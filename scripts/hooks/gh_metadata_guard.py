@@ -166,8 +166,8 @@ REVIEW_COMPLETED_TEXT = "Review completed"
 # **hook全体の上限は`.claude/settings.json`の60秒である。**超えるとhookが落ち、
 # 通る側に倒れるおそれがあるため、commitごとの確認は並列で行い（昇格は100件を超える）、
 # 検査ごとにも期限（`CHECK_DEADLINE_SECONDS`）を置く。**期限はhook全体ではなく、検査ごとに
-# 数え始める。**1つのcommandに`gh pr merge`が2つ以上あると、合計が60秒を超えうる（#822の
-# 作業リストの3）。
+# 数え始める。**合計は、hookの実行全体の期限（`HOOK_DEADLINE_SECONDS`）で切る**（#822の
+# 作業リストの3。1つのcommandに`gh pr merge`が2つ以上あると、検査ごとの期限の合計が60秒を超えうるため）。
 #
 # **最初の1回は遅い（#760）。**しばらく照会しない後の最初の`gh`は、endpointによらず
 # （`pr view`のgraphqlも`gh api`のRESTも）10.4〜10.7秒かかり、続く照会は0.4〜1秒で返る。
@@ -179,11 +179,24 @@ GH_TIMEOUT_SECONDS = 15
 # 終わるため、denyを出した後にprocessが残って時間切れになることもない。
 # **`gh pr merge`では、CodeRabbitの検査とレビューの記録の検査（#814 の作業リストの9）が
 # それぞれこの期限を持つ。**合わせて36秒になるので、`.claude/settings.json`でこのhookの
-# timeoutを60秒にした。合計がhookの60秒に収まる値にする（最初の遅れの後に残りの照会も収まる）。
+# timeoutを60秒にした。merge 1つの合計がhookの60秒に収まる値にする（最初の遅れの後に残りの照会も収まる）。
+# 1つのcommandに検査が並ぶときの合計は、`HOOK_DEADLINE_SECONDS`が切る。
 # **レビューの記録の検査では、gitの呼び出しも同じ期限の下で走る**（#822）。時間切れのhookは
 # 止める側に倒れない。
 CHECK_DEADLINE_SECONDS = 18
+# **hookの実行全体の期限（秒）**（#822の作業リストの3）。`main()`の始めから数える。検査ごとの期限は、
+# この全体の残りより後にならない。1つのcommandに`gh pr merge`が2つ以上あっても、`gh issue close`と
+# 並んでも、合計はここで切れる。gh と git の1回ごとのtimeoutも全体の残りで切る（`_gh_json`、
+# `review_coverage._git`）。並列の照会の後始末（`shutdown(wait=True)`）は、各workerのghが
+# 残りで切れるので、待ちも残りの中に収まる。値は`.claude/settings.json`のtimeout（60秒）から、
+# 余裕の10秒（`main()`より前のpythonの起動とimport、期限を超えた最後の呼び出しの後始末）を引いた。
+# `gh pr merge`1つの実測は約4秒（2026-11-29、container）で、最初の遅れ（#760）を入れても約15秒の見積もりである。
+HOOK_DEADLINE_SECONDS = 50
 COMMIT_CHECK_WORKERS = 16
+
+# `main()`が設定する、hookの実行全体の期限（`time.monotonic()`の値）。`None`なら全体の期限は無い
+# （moduleを直接呼ぶtestのため）。
+_hook_deadline = None
 
 # `gh pr merge`の値を取るoption。selector（PR番号・URL・branch）を探すときに値を飛ばす。
 MERGE_VALUE_OPTIONS = (
@@ -582,12 +595,22 @@ def _merge_selector(args):
     return None
 
 
+def _check_deadline():
+    """検査1つの期限。検査の`CHECK_DEADLINE_SECONDS`と、hookの実行全体の残りの早い方。"""
+    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    return deadline if _hook_deadline is None else min(deadline, _hook_deadline)
+
+
 def _gh_json(command, deadline=None):
     """`gh`を実行して標準出力を返す。**失敗は例外のまま上げる。**
 
     `deadline`（`time.monotonic()`の値）を渡すと、残りの時間を超えて待たない。
-    期限を過ぎていれば実行せず`TimeoutExpired`を上げる。
+    期限を過ぎていれば実行せず`TimeoutExpired`を上げる。**hookの実行全体の期限
+    （`_hook_deadline`）も見る。**`deadline`を渡さない呼び出し（`gh issue close`と
+    `gh project item-edit`の検査）も、全体の残りを超えて待たない（#822の作業リストの3）。
     """
+    if _hook_deadline is not None:
+        deadline = _hook_deadline if deadline is None else min(deadline, _hook_deadline)
     timeout = GH_TIMEOUT_SECONDS
     if deadline is not None:
         timeout = min(timeout, deadline - time.monotonic())
@@ -659,7 +682,7 @@ def _check_coderabbit_review(args, global_repo):
     """
     if _is_help(args):
         return
-    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    deadline = _check_deadline()
     repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
     selector = _merge_selector(args)
     try:
@@ -1010,7 +1033,7 @@ def _check_review_coverage(args, global_repo):
     """
     if _is_help(args):
         return
-    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    deadline = _check_deadline()
     repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
     selector = _merge_selector(args)
     try:
@@ -1065,6 +1088,9 @@ def _check_review_coverage(args, global_repo):
 
 
 def main():
+    # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。
+    global _hook_deadline
+    _hook_deadline = time.monotonic() + HOOK_DEADLINE_SECONDS
     skip = os.environ.get(SKIP_ENV) == "1"
     try:
         payload = hook_input.read_payload()
