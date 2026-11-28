@@ -489,6 +489,16 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 | Nit | 小さな問題。止めない | 直すか、理由を書いてresolveする |
 | Pre-existing | このPull Requestが持ち込んだのではない誤り | このPull Requestでは直さない。追跡Issueを作り、似たIssueがあればそこへ足す。resolveする前に作り、指摘に番号を書く。安全・電気・サーボの制限・配線図と基板に関わるものは`priority:high`にし、その作業リストより先に着手する（所有者の規則） |
 
+- **重さは作業者（Pull Requestを作る人かセッション）が付ける。**reviewerの報告に重さがあれば参考にし、
+  無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。
+- 作業者が付けた重さは、Pull Request本文の「自己レビュー」に書く。reviewerの重さが行のコメントに残っている
+  指摘で、同じ重さを付けたものは書かなくてよい。それ以外はすべて書く。`--comment`を付けずに走らせたレビューの
+  報告はPull Requestに残らないので、reviewerと同じ重さでも書く。
+- reviewerの重さより軽くした指摘（ImportantをNitかPre-existingにした、など）は、理由も書く。
+  「Importantが無ければ進める」という条件を、分類の付け替えで通さないためである。
+- **限界：**作業者が付けた重さを確かめるのは、所有者の承認が要るPull Requestでは所有者である（承認は本文の分類にも及ぶ）。
+  承認が要らないPull Request（[慎重に扱う path](#慎重に扱う-path)に当たらない文書だけの変更）では、誰も確かめない。
+
 レビュー役への指示は[AGENTS.md](AGENTS.md)の「レビュー役への指示」が持つ。`/code-review`は`CLAUDE.md`を読み、
 `CLAUDE.md`が`AGENTS.md`を読み込むためである。
 
