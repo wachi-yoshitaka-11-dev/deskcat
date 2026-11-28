@@ -491,14 +491,18 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 
 - **重さは作業者（Pull Requestを作る人かセッション）が付ける。** reviewerの報告に重さがあれば参考にし、
   無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。
-- 作業者が付けた重さは、Pull Request本文の「自己レビュー」に書く。reviewerの重さがPull Requestの行のコメントに
-  残っている指摘で、同じ重さを付けたものは書かなくてよい。それ以外はすべて書く。行のコメントに残らない報告
-  （`--comment`を付けずに走らせた`/code-review`、`fresh-context-reviewer`、`/security-review`など）の指摘は、
-  reviewerと同じ重さでも書く。
-- reviewerの重さから変えた指摘は、理由も書く。Importantは直すまでmergeしない、Pre-existingは追跡Issueを作る、
-  という扱いを、分類の付け替えで避けないためである。
+- 作業者が付けた重さは、Pull Request本文の「自己レビュー」に書く。書かなくてよいのは、Pull Requestの行のコメントに
+  Important・Nit・Pre-existingのどれかの名前で重さが書いてあり、作業者も同じ重さを付けた指摘だけである。
+  それ以外はすべて書く。別の物差し（CodeRabbitのMajorやNitpick、`/security-review`のHIGHなど）の指摘と、
+  行のコメントに残らない報告（`--comment`を付けずに走らせた`/code-review`、`fresh-context-reviewer`、
+  `/security-review`など）の指摘も書く。指摘の文に範囲の形（`A..B`）を書かない。この節の範囲は、
+  レビューの記録として読まれる。
+- reviewerの重さから変えた指摘は、理由も書く。表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、
+  分類の付け替えで避けないためである。理由は作業者の言葉で書く（[AI Agent Policy](docs/governance/ai-agent-policy.md)の
+  「ユーザーの発言を書かない」）。
 - **限界：** 作業者が付けた重さを確かめるのは、承認が要るPull Requestでは承認する人である。承認はcommitに付き、
-  本文には付かないので、承認の後に本文の重さを変えたら承認し直してもらう。承認が要らないPull Request
+  本文には付かない。承認の後に本文の重さを足すか変えたら、承認し直してもらう。hookは、承認し直したかを確かめない
+  （同じcommitへの古い承認のコメントで通る）。承認が要らないPull Request
   （[慎重に扱う path](#慎重に扱う-path)に当たらない文書だけの変更）では、誰も確かめない。
 
 レビュー役への指示は[AGENTS.md](AGENTS.md)の「レビュー役への指示」が持つ。`/code-review`は`CLAUDE.md`を読み、
