@@ -252,14 +252,53 @@ class ReviewRecordHookTests(unittest.TestCase):
                             response={"success": True, "status": "forked", "result": REPORT})
         self.assertEqual(rc.completed_ranges(rc.read_log(self.repo.log)), [(first, last)] * 3)
 
-    def test_background_session_does_not_stop_runs_that_are_not_recorded(self):
-        """もともと記録に数えない実行（PR 番号、範囲の無い引数など）は、`cli` でも止めない。
+    def test_background_session_denies_any_range_before_git(self):
+        """範囲の字句を渡した実行は、範囲が誤っていても、git を呼ぶ前に止める。
 
-        止める理由は「記録に数えられない」ことなので、はじめから数えない実行を止めても得るものが無い。
+        誤った範囲は記録しない理由が exit 1 の stderr にしか出ず、モデルに届かないまま background
+        で走る。git の repository の外（log の場所が無い）でも止める。git を呼ばずに見るためである。
+        """
+        session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        for args in ("high HEAD~2...HEAD", "nope..HEAD", "HEAD..HEAD~2", "HEAD..HEAD"):
+            with self.subTest(args=args):
+                code, output = self._skill("PreToolUse", args, session_env=session_env)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+        with tempfile.TemporaryDirectory() as outside:
+            payload = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": outside,
+                       "tool_use_id": "o", "agent_id": "a",
+                       "tool_input": {"skill": "code-review", "args": "a..b"}}
+            _, output = _hook(payload, outside, session_env=session_env)
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertFalse(self.repo.log.exists())
+
+    def test_background_session_denies_without_calling_git(self):
+        """範囲の字句があれば、git を一度も呼ばずに止める。
+
+        前に判定を git の呼び出し（log の場所、SHA への直し、祖先の確かめ）の後へ置いたとき、
+        git が遅いと hook が時間切れになり、止め損ねる形になった。PATH に、呼ばれたら印を
+        残して失敗する git だけを置いて走らせ、deny が出て、印が残らないことを見る。
+        """
+        with tempfile.TemporaryDirectory() as shim:
+            marker = Path(shim, "git-was-called")
+            git = Path(shim, "git")
+            git.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 1\n", encoding="utf-8")
+            git.chmod(0o755)
+            payload = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": self.repo.root,
+                       "tool_use_id": "g", "agent_id": "a",
+                       "tool_input": {"skill": "code-review", "args": f"{self.repo.shas[0]}..HEAD"}}
+            _, output = _hook(payload, self.repo.root,
+                              session_env={"CLAUDE_CODE_ENTRYPOINT": "cli", "PATH": shim})
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.assertFalse(marker.exists(), "deny の前に git を呼んだ")
+
+    def test_background_session_does_not_stop_runs_without_a_range(self):
+        """範囲の字句の無い実行（PR 番号など）は、`cli` でも止めない。もともと記録に数えない。
+
         PR へ指摘を投稿するだけの実行は、background でも結果を返せる。
         """
         session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        for args in ("high --max-findings all --comment 834", "high HEAD~2...HEAD", "nope..HEAD"):
+        for args in ("high --max-findings all --comment 834", "high --max-findings all"):
             with self.subTest(args=args):
                 code, output = self._skill("PreToolUse", args, session_env=session_env)
                 self.assertIsNone(output, f"止めてしまった: {output}")
