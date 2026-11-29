@@ -456,8 +456,8 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     別のshell（`bash -c`、`pwsh -Command`、`cmd /c`など）に渡したcommandは、検査が呼び出しとして
     読み解かないので、通りうる。
     Claude Codeのhookは、`.claude/settings.json`で登録したtoolにだけ働く。この repositoryの
-    PreToolUseの検査は、logへの書き込みを止めるもの（`review_record.py`）を除き、Bashのtoolにだけ
-    登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
+    PreToolUseの検査は、logへの書き込みを止めるものとSkill（`code-review`）の前の検査（どちらも`review_record.py`）を除き、
+    Bashのtoolにだけ登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
     （[ADR-0005](docs/decisions/0005-standard-development-os.md)でWindowsはsupportの対象外）。
     Windowsでは、Bashで`GH`や`gh.exe`と書いた呼び出しも通る。
     **Windowsのcloneで作業する間は、`gh`と`git`をBashのtoolで、小文字の`gh`で走らせる。**

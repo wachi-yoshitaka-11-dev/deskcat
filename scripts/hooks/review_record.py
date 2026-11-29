@@ -20,7 +20,9 @@
      （`CLAUDE_CODE_ENTRYPOINT` が `cli`）では、`context: fork` の skill は既定で background で走る。
      そのとき Skill の結果はレビューの報告ではなく起動の知らせになり、`report` が偽になる。
      `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動したセッションでは待つ形で走り、数えられる。
-     そのため、`cli` でこの env が `1` でないときは、subagent の中の `code-review` を deny する。
+     そのため、`cli` でこの env が `1` でないときは、範囲を記録できる subagent の中の `code-review` を
+     deny する。範囲を記録できる形だと確かめた後に見るので、もともと記録に数えない実行（PR 番号での
+     実行、範囲の無い実行など）は止めない。
      レビューを走らせても記録に残らず、merge の前の検査で初めて気付くのを防ぐ。数えられない実行を
      止めるだけなので、検査は緩まない。`cli` 以外（desktop の Code tab など）は止めない（`-p` は下の限界）。
      ほかの entrypoint（VS Code など）で background で走るかは確かめていない。
@@ -136,14 +138,6 @@ def _record(payload, event):
         return
     if not isinstance(tool_use_id, str) or not tool_use_id:
         return
-    if event == "PreToolUse" and _runs_in_background():
-        # 範囲や log の場所より先に見る。どれが正しくても、この実行は記録に数えられない。
-        _deny(
-            "このセッションでは、subagent の中の `/code-review` が background で走る。Skill の結果が"
-            " レビューの報告ではなく起動の知らせになるので、記録に数えられない（#828）。"
-            f"`{FOREGROUND_ENV}=1` を付けて起動したセッション（または desktop の Code tab の"
-            "セッション）で走らせる。"
-        )
     cwd = payload.get("cwd") or None
     path = review_coverage.log_path(cwd)
     if path is None:
@@ -163,6 +157,15 @@ def _record(payload, event):
             raise ValueError(f"範囲 {pair[0]}..{pair[1]} を2つの違う commit に直せないので、記録しない")
         if not review_coverage.is_ancestor(start, end, cwd):
             raise ValueError(f"範囲 {pair[0]}..{pair[1]} の始まりが終わりの祖先でないので、記録しない")
+        if _runs_in_background():
+            # 範囲を記録できる形だと確かめた後、記録の前に見る。もともと記録に数えない実行
+            # （PR 番号での実行、範囲の無い実行など）は止めない。止めても得るものが無い。
+            _deny(
+                "このセッションでは、subagent の中の `/code-review` が background で走る。Skill の結果が"
+                " レビューの報告ではなく起動の知らせになるので、記録に数えられない（#828）。"
+                f"`{FOREGROUND_ENV}=1` を付けて起動したセッション（または desktop の Code tab の"
+                "セッション）で走らせる。"
+            )
         _append(path, {**base, "event": "started", "from": start, "to": end,
                        "args": tool_input.get("args")})
     else:

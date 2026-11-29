@@ -252,6 +252,21 @@ class ReviewRecordHookTests(unittest.TestCase):
                             response={"success": True, "status": "forked", "result": REPORT})
         self.assertEqual(rc.completed_ranges(rc.read_log(self.repo.log)), [(first, last)] * 3)
 
+    def test_background_session_does_not_stop_runs_that_are_not_recorded(self):
+        """もともと記録に数えない実行（PR 番号、範囲の無い引数など）は、`cli` でも止めない。
+
+        止める理由は「記録に数えられない」ことなので、はじめから数えない実行を止めても得るものが無い。
+        PR へ指摘を投稿するだけの実行は、background でも結果を返せる。
+        """
+        session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        for args in ("high --max-findings all --comment 834", "high HEAD~2...HEAD", "nope..HEAD"):
+            with self.subTest(args=args):
+                code, output = self._skill("PreToolUse", args, session_env=session_env)
+                self.assertIsNone(output, f"止めてしまった: {output}")
+                self.assertEqual(code, 1)
+                self.assertIn("記録しない", _hook.stderr.decode("utf-8"))
+        self.assertFalse(self.repo.log.exists())
+
     def test_background_session_does_not_stop_other_calls(self):
         """止めるのは subagent の中の `code-review` の前の hook だけである。
 
