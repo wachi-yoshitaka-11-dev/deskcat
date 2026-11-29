@@ -7,7 +7,8 @@
    skill が `code-review` のものだけを記録する。
    - 前の hook：引数から範囲 `A..B` を1つだけ取り、A と B を 40 桁の SHA に直し、
      A が B の祖先であることを確かめて、`started` の行を書く。範囲が無い、2つ以上ある、
-     SHA に直せない、A が B の祖先でない、のどれでも記録しない。**実行そのものは止めない。**
+     SHA に直せない、A が B の祖先でない、のどれでも記録しない。**範囲を使えないことでは、
+     実行を止めない。**止めるのは、次の #828 の場合だけである。
      記録しない理由は stderr に出し、exit 1 で終える（黙って落とさない）。
    - 後の hook：`completed` の行に、完了の状態（`success`、`report`、`status`）を書く。
      `report` は、報告が指摘の一覧の形だったか（`review_coverage.is_findings_report`）。
@@ -22,6 +23,17 @@
      レビューを走らせても記録に残らず、merge の前の検査で初めて気付くのを防ぐ。数えられない実行を
      止めるだけなので、検査は緩まない。`cli` 以外（desktop の Code tab、`-p` など）は止めない。
      ほかの entrypoint（VS Code など）で background で走るかは確かめていない。
+     - env の値は `1` だけを「background を止めた」と見る。文書（skills.md）は `1` に設定したときと
+       書いている。`true` などを受け付けて、Claude Code がそれを on と読まなければ、background で
+       走って記録が黙って落ちる。`1` 以外は止める側（止めすぎ）に倒す。
+     - subagent の種類（fork か、前で走る agent か）は見ない。文書（sub-agents.md、skills.md）では、
+       `context: fork` の skill は fork mode の有無によらず skill の規則に従い、既定で background に
+       回る。待つのは `-p`、Agent SDK、workflow の agent、この env が `1` のときなどである。
+       実際に確かめたのは、fork の中の1件（2026-11-29）だけである。
+     - **限界：**判定は hook の process が受け継いだ `CLAUDE_CODE_ENTRYPOINT` を信じる。すでに別の
+       値がある shell から `claude` を起動したとき、Claude Code がその値を書き換えるかは確かめて
+       いない。書き換えなければ、background で走るのに止めず、記録から落ちる（merge の前の検査で
+       止まる）。
 2. **log を守る。**log の path への Write／Edit／MultiEdit／NotebookEdit と、log の file 名を
    含む Bash／PowerShell を拒否する。log を書くのはこの hook だけである。
 
