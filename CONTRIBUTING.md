@@ -456,8 +456,8 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     別のshell（`bash -c`、`pwsh -Command`、`cmd /c`など）に渡したcommandは、検査が呼び出しとして
     読み解かないので、通りうる。
     Claude Codeのhookは、`.claude/settings.json`で登録したtoolにだけ働く。この repositoryの
-    PreToolUseの検査は、logへの書き込みを止めるものとSkill（`code-review`）の前の検査（どちらも`review_record.py`）を除き、
-    Bashのtoolにだけ登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
+    PreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるもの
+    （どれも`review_record.py`）を除き、Bashのtoolにだけ登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
     （[ADR-0005](docs/decisions/0005-standard-development-os.md)でWindowsはsupportの対象外）。
     Windowsでは、Bashで`GH`や`gh.exe`と書いた呼び出しも通る。
     **Windowsのcloneで作業する間は、`gh`と`git`をBashのtoolで、小文字の`gh`で走らせる。**
@@ -778,10 +778,10 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 
 ## hookが止めたとき
 
-`.claude/settings.json`がhookとして起動するscriptのうち、下の表は6つ、**検査は13である。**
+`.claude/settings.json`がhookとして起動するscriptのうち、下の表は6つ、**検査は14である。**
 **この数は下の表と一致させる。**一致していない間、表に無いhookは「無い」ものとして読まれる。
 **数えるのは検査であってscriptではない。**`gh_metadata_guard.py`は1 scriptで7つを見る
-（同fileのdocstring「止める対象は7つである」）。表のPreToolUseの検査は、logへの書き込みを止めるものとSkill（`code-review`）の前の検査を除き、Bashのtoolのcommandだけを見る
+（同fileのdocstring「止める対象は7つである」）。表のPreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるものを除き、Bashのtoolのcommandだけを見る
 （正本は`.claude/settings.json`）。「解除の手段は無い」もBashのtoolでの話で、PowerShellのtoolでは働かない
 （[自己レビュー](#自己レビュー)の「hookが読まない呼び出し方」）。`review_record.py`は、止める検査のほかに
 レビューの記録を書く（範囲を使えないことでは、レビューを止めない。ターミナルのセッションの例外は、表の「Skill（`code-review`）の前」の行）。公開前の検査（`publication_guard_hook.py`）は、この表とは別に起動する。
@@ -805,6 +805,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 | `gh pr merge`の前 | `--subject`と`--body`／`--body-file`があるか | `scripts/hooks/gh_metadata_guard.py` |
 | `gh pr merge`の前 | レビューの記録が merge-base から head まで途切れずにつながっているか。本文の「自己レビュー」の範囲が手元の log の完了した記録と一致するか。慎重に扱うpathに触れるPull Requestで、本文の全体が`承認 <headの40桁のSHA>`だけの人のコメントがあるか。昇格では、範囲のつながりの代わりに、各commitがPull Requestを通ったか、記録を持つかを見る。**解除の手段は無い**（[自己レビュー](#自己レビュー)） | 同上 |
 | Write／Edit／MultiEdit／NotebookEdit／Bash／PowerShellの前 | レビューの記録のlog（`deskcat-review-log.jsonl`）へ書き込まないか。shellのcommandに、logの名前が無いか | `scripts/hooks/review_record.py` |
+| subagentからのWrite／Edit／MultiEdit／NotebookEdit の前、とSkill（`code-review`）の後 | 同じsessionで、subagentの中のSkill（`code-review`）が走っている間に、repositoryのworktreeかgitの共通のdirの中へWrite系で書き込まないか（止める）。Skillの後に、Skillを呼んだworktreeのHEAD、`git status`、追跡しているfileの変更の中身、refとstashの名前、worktreeの一覧が前と変わっていないか（無視されたfileと、追跡の外のfileの中身は見ない）（変わっていればexit 2でClaudeに知らせる。止めはしない）。Bashは字句で見ず、前後の比べで見つける。scratchpadなど作業ツリーの外への書き込みと、mainの文脈は止めない（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)） | `scripts/hooks/review_record.py` |
 | Skill（`code-review`）の前 | 範囲`A..B`を渡したsubagentの中の実行で、ターミナルのセッション（`CLAUDE_CODE_ENTRYPOINT`が`cli`）が`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けずに起動されていないか。付けていなければbackgroundで走り、記録に数えられないので止める（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)、[自己レビュー](#自己レビュー)） | 同上 |
 | `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
 | `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |
