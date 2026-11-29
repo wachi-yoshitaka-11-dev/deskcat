@@ -1162,11 +1162,21 @@ def _main():
                 hook_input.report("gh_metadata_guard: merge の前の検査の途中で予想しない例外が"
                                   f"出たので止める（{type(error).__name__}: {error}）")
                 return hook_input.BLOCK
-        elif head == ISSUE_CLOSE_SUBCOMMAND:
-            # **skipの指定に関わらず走らせる。**解除の手段を足さない（#693）。
-            _check_issue_close(args[2:], global_repo)
-        elif head == ITEM_EDIT_SUBCOMMAND:
-            _check_item_done(args[2:])
+        elif head in (ISSUE_CLOSE_SUBCOMMAND, ITEM_EDIT_SUBCOMMAND):
+            try:
+                if head == ISSUE_CLOSE_SUBCOMMAND:
+                    # **skipの指定に関わらず走らせる。**解除の手段を足さない（#693）。
+                    _check_issue_close(args[2:], global_repo)
+                else:
+                    _check_item_done(args[2:])
+            except Exception as error:
+                # 予想した例外は各検査が受けて deny する（`_unverifiable_close`）。それ以外
+                # （AttributeError など）で exit 1 になると、Claude Code は tool を止めず、受け入れ条件
+                # を確かめないまま Issue が閉じる。merge と同じく、分類を出して exit 2 で止める
+                # （#822 の作業リストの2）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
+                hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
+                                  f"出たので止める（{type(error).__name__}: {error}）")
+                return hook_input.BLOCK
     return 0
 
 
