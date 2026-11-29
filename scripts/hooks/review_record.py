@@ -75,7 +75,9 @@
      どの subagent の Write 系も止める。今の手順に、レビュー中に並べて書き込む作業は無い。
    - **限界：**止めるのは、レビュー役がふだん作業ツリーを変えるのを防ぐためで、悪意のある書き込み
      を防ぐものではない。
-     - 比べるのは、Skill を呼んだ cwd の worktree と worktree の一覧だけである。ほかの worktree の
+     - `git config` の変化と、ref の値の動き（`git branch -f`、`git update-ref` で名前を変えずに動かす）は
+       比べない。ref は名前の一覧だけを比べる（ほかの worktree の commit で知らせないため）。
+     - 比べるのは、Skill を呼んだ cwd の worktree と worktree の一覧（と、共通の ref と stash）だけである。ほかの worktree の
        中の file を Bash で変えても見つからない（Write 系は、どの worktree でも止める）。ほかの
        branch の ref も比べない。
      - 誤って知らせることがある。同じ worktree で別の session か main の会話が、レビューの間に
@@ -86,7 +88,8 @@
        ない側に倒れ、30分を超えるレビューは途中から守られない。Esc での中断や Skill の失敗で後の
        hook が来ないと、印が最長30分残り、その間は同じ session の subagent の Write 系が止まる
        （main の文脈は止まらない。deny の文に印の file の場所を書く）。知らせもその場合は出ない。
-     - 窓の検査の git は、1回ごとに `WINDOW_GIT_TIMEOUT_SECONDS`（5秒）で切る。切れたら止めない
+     - 窓の検査の git は、1回ごとに `WINDOW_GIT_TIMEOUT_SECONDS`（5秒）、hook ごとの合計を
+       `WINDOW_TOTAL_SECONDS`（15秒）で切り、index の lock を取らない（`GIT_OPTIONAL_LOCKS=0`）。切れたら止めない
        側に倒れる（hook ごとの時間切れも同じ）。cwd が repository の外の subagent は見ない。
      - 写しは追跡の外の file の中身も読む（`.gitignore` にあるものは除く）。build の出力や大きな
        一時の file が `.gitignore` に無いと、写しが時間切れになり、その実行では止めも知らせもしない
@@ -132,8 +135,13 @@ FOREGROUND_ENV = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
 # ごとの file として置く。作る・消すだけにして、読み直して書き戻すことをしない（同時に書いても消えない）。
 REVIEW_WINDOW_DIR = "deskcat-review-window"
 REVIEW_WINDOW_SECONDS = 30 * 60
-# 窓の検査で呼ぶ git の1回の上限。hook の上限（30秒）より十分に短くする。切れたら止めない側に倒れる。
+# 窓の検査で呼ぶ git の1回の上限と、1回の hook の中の窓の検査の git の合計の上限。hook の上限（30秒）
+# より十分に短くする。切れたら止めない側に倒れる（理由は stderr に出す）。
 WINDOW_GIT_TIMEOUT_SECONDS = 5
+WINDOW_TOTAL_SECONDS = 15
+# 窓の検査の git は index の lock を取らない（main の会話の `git add` などを失敗させない）。
+WINDOW_GIT_ENV = {"GIT_OPTIONAL_LOCKS": "0"}
+_window_deadline = None
 # 後の hook で、前の hook の写しと違うと知らせるときの exit code。PostToolUse の exit 2 の stderr は
 # Claude に届く（Claude Code の hooks の文書）。tool はもう走った後なので、止めはしない。
 CHANGED_NOTICE = 2
@@ -273,10 +281,29 @@ def _window_dir(common):
     return Path(common) / REVIEW_WINDOW_DIR
 
 
+def _start_window_clock():
+    global _window_deadline
+    _window_deadline = time.monotonic() + WINDOW_TOTAL_SECONDS
+
+
+def _window_timeout(args):
+    """この呼び出しに使える秒数。合計の期限を過ぎていれば `TimeoutExpired` を上げる。"""
+    remaining = WINDOW_GIT_TIMEOUT_SECONDS
+    if _window_deadline is not None:
+        remaining = min(remaining, _window_deadline - time.monotonic())
+    if remaining <= 0:
+        raise subprocess.TimeoutExpired(["git", *args], 0)
+    return remaining
+
+
 def _common_dir(cwd):
-    """git の共通の dir。窓の検査では、この1回だけを呼ぶ（上限は `WINDOW_GIT_TIMEOUT_SECONDS`）。"""
-    log = review_coverage.log_path(cwd, time.monotonic() + WINDOW_GIT_TIMEOUT_SECONDS)
-    return None if log is None else log.parent
+    """git の共通の dir。窓の検査では、hook ごとにこの1回だけを呼ぶ。"""
+    result = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=cwd,
+                            capture_output=True, text=True, encoding="utf-8",
+                            env=dict(os.environ, **WINDOW_GIT_ENV),
+                            timeout=_window_timeout(["rev-parse"]))
+    out = result.stdout.strip()
+    return Path(out) if result.returncode == 0 and out else None
 
 
 def _marker_name(tool_use_id):
@@ -284,9 +311,10 @@ def _marker_name(tool_use_id):
     return "".join(ch for ch in tool_use_id if ch.isalnum() or ch in "_-") + ".json"
 
 
-def _window_git(args, cwd):
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
-                            encoding="utf-8", timeout=WINDOW_GIT_TIMEOUT_SECONDS)
+def _window_git(args, cwd, stdin=None):
+    result = subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True, text=True,
+                            encoding="utf-8", env=dict(os.environ, **WINDOW_GIT_ENV),
+                            timeout=_window_timeout(args))
     if result.returncode != 0:
         raise subprocess.SubprocessError(f"git {' '.join(args)} が失敗した（{result.stderr.strip()}）")
     return result.stdout
@@ -304,16 +332,18 @@ def _snapshot(cwd):
     変更のあった file をさらに書き換えても変わらないので、中身も比べる。worktree は path だけを比べる
     （ほかの worktree の commit で HEAD の行が変わっても、知らせない）。
     """
-    untracked = [path for path in _window_git(["ls-files", "-o", "--exclude-standard", "-z"], cwd)
-                 .split("\0") if path]
-    contents = ""
-    if untracked:
-        result = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=cwd, input="\n".join(untracked),
-                                capture_output=True, text=True, encoding="utf-8",
-                                timeout=WINDOW_GIT_TIMEOUT_SECONDS)
-        contents = result.stdout if result.returncode == 0 else f"hash-object failed {result.returncode}"
+    # worktree の top から見る（`:/`）。入れ子の repository や worktree は dir の項目（`/` で終わる）
+    # として出るので外す（hash-object が読めず失敗する）。
+    untracked = [path for path in _window_git(["ls-files", "-o", "--exclude-standard", "-z", "--", ":/"], cwd)
+                 .split("\0") if path and not path.endswith("/")]
+    contents = _window_git(["hash-object", "--stdin-paths"], cwd, "\n".join(untracked)) if untracked else ""
     return {
         "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
+        # branch、tag、stash、notes の ref の名前と、stash の一覧（`git branch -D`、`git tag -d`、
+        # `git stash drop` を見つける）。ref の値は比べない（ほかの worktree の commit で知らせない）。
+        "refs": _digest(_window_git(["for-each-ref", "--format=%(refname)",
+                                     "refs/heads", "refs/tags", "refs/stash", "refs/notes"], cwd)
+                        + _window_git(["stash", "list"], cwd)),
         "status": sorted(_window_git(["status", "--porcelain=v1", "-uall"], cwd).splitlines()),
         "tracked": _digest(_window_git(["diff", "HEAD", "--binary"], cwd)),
         "untracked": _digest("\n".join(untracked) + "\n" + contents),
@@ -333,6 +363,8 @@ def _changes(before, after):
     lines.extend(changed[:CHANGED_LINES_SHOWN])
     if len(changed) > CHANGED_LINES_SHOWN:
         lines.append(f"status：ほか {len(changed) - CHANGED_LINES_SHOWN} 行")
+    if before.get("refs") != after.get("refs"):
+        lines.append("branch、tag、stash、notes のどれかが変わった（`git branch -a`、`git stash list` で確かめる）")
     if not changed:
         if before.get("tracked") != after.get("tracked"):
             lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
@@ -344,7 +376,13 @@ def _changes(before, after):
 
 
 def _sweep(directory, now):
-    """切れた印と、読めずに古い印を消す（後の hook が来なかった印を残し続けない）。"""
+    """切れた印と、読めずに古い印、残った一時の file を消す（後の hook が来なかった印を残し続けない）。"""
+    for temporary in directory.glob("*.tmp"):
+        try:
+            if now - temporary.stat().st_mtime >= REVIEW_WINDOW_SECONDS:
+                temporary.unlink(missing_ok=True)
+        except OSError:
+            continue
     for marker in directory.glob("*.json"):
         try:
             data = json.loads(marker.read_text(encoding="utf-8"))
@@ -378,9 +416,13 @@ def _review_window(payload, event):
     if not all(isinstance(value, str) and value for value in (agent_id, tool_use_id, session)):
         return None
     cwd = payload.get("cwd") or None
+    _start_window_clock()
     common = _common_dir(cwd)
     if common is None:
-        raise OSError("git の共通の dir が分からないので、レビューの間の印を置けない")
+        if event == "PreToolUse":
+            raise OSError("git の共通の dir が分からないので、レビューの間の印を置けない")
+        raise OSError("後の hook の cwd が repository の外なので、レビューの間の印を消せず、前後も比べられない"
+                      f"（印は {REVIEW_WINDOW_SECONDS // 60} 分で切れる）")
     directory = _window_dir(common)
     marker = directory / _marker_name(tool_use_id)
     now = time.time()
@@ -464,6 +506,7 @@ def _guard_review_window(payload, tool, tool_input):
     if not paths:
         return
     cwd = payload.get("cwd") or None
+    _start_window_clock()
     common = _common_dir(cwd)
     if common is None:
         return
@@ -548,8 +591,8 @@ def main():
                 # 印の失敗で、記録の理由を消さない。両方を出す。
                 hint = ""
                 if isinstance(error, subprocess.TimeoutExpired):
-                    hint = ("。追跡の外の大きな file などで、前後の写しが時間切れになった。"
-                            "この実行では、止めも知らせもしない")
+                    hint = ("。窓の検査の git が時間切れになった（追跡の外の大きな file などで、前後の写しに"
+                            "時間がかかることがある）。この実行では、止めも知らせもしない")
                 hook_input.report(f"review_record: レビューの間の印を扱えなかった"
                                   f"（{type(error).__name__}: {error}）{hint}")
                 if failure is None:
