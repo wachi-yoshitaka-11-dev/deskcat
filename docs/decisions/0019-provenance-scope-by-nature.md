@@ -85,7 +85,7 @@ Development Workflow、Hardware Safety Policy、ADR、`docs/hardware/`、`docs/p
    「行動の根拠になる」の**両方**を満たすものだけを含める。
    **「正本である」とだけ書かれていることは、それ自体では条件を満たさない。**
    現時点の該当は`machine-profiles.md`と`verified-commands.md`であり、
-   **どちらも両方を満たす**（根拠は AI Agent Policy の表）。
+   **どちらも両方を満たす**（根拠は AI Agent Policy の表。後に表をやめた）。
 4. **`docs/toolchains/`の各 file が対象かどうかを、AI Agent Policyへ表で書く。**
    `machine-profiles.md`と`verified-commands.md`は対象、`version-records/`と調査記録・templateは対象外とする。
    （後に、表をやめ、判定の結果だけを[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#作業開始時に読むもの)の「作業開始時に読むもの」へ移した。
@@ -116,7 +116,7 @@ Development Workflow、Hardware Safety Policy、ADR、`docs/hardware/`、`docs/p
 | リスク | 対策 |
 |---|---|
 | 性質での判定がぶれ、対象を落とす | 基準を1箇所（AI Agent Policy。後に`AGENTS.md`へ移した）に置き、`AGENTS.md`はリンクさせる。境界例は`docs/toolchains/`の表のように、判定した結果を追記していく（後に表をやめ、結果を`AGENTS.md`へ移した） |
-| 2つの範囲が別であることを忘れ、「`INSTRUCTION_SOURCES`に無いから対象外」と読む | **その読み方を両方の文書で明示的に禁じた。**`AGENTS.md`と AI Agent Policy の両方に書いてある（後に AI Agent Policy の側は`AGENTS.md`へ移した） |
+| 2つの範囲が別であることを忘れ、「`INSTRUCTION_SOURCES`に無いから対象外」と読む | **その読み方を両方の文書で明示的に禁じた。**`AGENTS.md`と AI Agent Policy の両方に書いてある（後に`review_gate.py`とともに`INSTRUCTION_SOURCES`は無くなった） |
 | `docs/toolchains/`の表が古くなる（後に表はやめた） | **機械照合していない。引き受ける。**表は判定例であって網羅の主張ではないと位置付け、基準（性質）を上位に置いた |
 | 出所検証の範囲が広がりすぎ、通常の作業が止まる | 対象は「従ってよいか」の判定であって、読むこと自体を禁じない。merge済みの版に従い、変更点を報告する運用は変えていない |
 
