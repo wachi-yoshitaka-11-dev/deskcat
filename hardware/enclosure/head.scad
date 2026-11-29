@@ -58,6 +58,25 @@ module check_lcd_bosses() {
 }
 check_lcd_bosses();
 
+// M3×6 の先が、前の壁の中の下穴に収まり、壁を貫かないこと。
+module check_lcd_screw() {
+    tip = LCD_SCREW_L - LCD_PCB.z - LCD_PANEL_T; // ねじの先が、前の壁の内側の面から入る量
+    echo(str("モデルの値（現物で確かめていない）：LCD のねじの先が前の壁に入る量 ", tip,
+             "、壁の中の下穴の深さ ", LCD_PILOT_INTO_WALL, "、下穴の奥に残る壁 ", WALL - LCD_PILOT_INTO_WALL));
+    assert(LCD_PILOT_INTO_WALL > tip, "LCD のねじの先が、前の壁の中の下穴の底に当たる");
+    assert(WALL - LCD_PILOT_INTO_WALL >= LCD_WALL_SKIN_MIN, "LCD の下穴の奥に残る前の壁が薄すぎる");
+}
+check_lcd_screw();
+
+// LCD のボスの下穴を、前の壁の中へ LCD_PILOT_INTO_WALL だけ伸ばす（殻からくり抜く）。
+module lcd_pilots_in_wall() {
+    hole = need(LCD_SCREW_HOLE_D, "LCD_SCREW_HOLE_D");
+    if (!is_undef(hole))
+        for (sx = [-1, 1], sz = [-1, 1])
+            translate([LCD_HOLE_X + sx * LCD_HOLE_PITCH.x / 2, HY0 + WALL - LCD_PILOT_INTO_WALL, LCD_CENTER_Z + sz * LCD_HOLE_PITCH.y / 2])
+                rotate([-90, 0, 0]) cylinder(d = hole, h = LCD_PILOT_INTO_WALL + 0.1);
+}
+
 // LCD の取付穴に合う M3 のボス。前の壁の内側から、基板の前の面まで。
 module lcd_bosses() {
     hole = need(LCD_SCREW_HOLE_D, "LCD_SCREW_HOLE_D");
@@ -98,6 +117,7 @@ module head_shell() {
         // 殻の中を、耳の付け根ごとくり抜く（耳が殻の中を埋めないように）
         head_outline(WALL);
         lcd_window();
+        lcd_pilots_in_wall();
         horn_seat();
         cable_slot();
         // 背を開ける（背のふたは別の部品）

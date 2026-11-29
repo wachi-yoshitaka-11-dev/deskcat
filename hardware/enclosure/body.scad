@@ -38,7 +38,13 @@ module body_shell() {
     pi_standoffs();
 }
 
-// Pi Zero W を右の壁の内側に立てる、M2.5 の柱4本。
+// Pi のねじの先が、柱の下穴の深さを超えないこと。基板の厚みは測っていないので 0 とみなす（厳しい側）。
+// 今の値（ねじ 6、柱 6）は、厚みを 0 とみなすと等しく、先が柱の底（右の壁の面）にちょうど届く。
+// 実際は基板の厚みの分だけ浅くなるので、先は柱の底に届かない。作業リストの3で確かめる。
+// 等しいときは通す（厚み 0 は起こらない前提の上の境目のため。柱を伸ばして Pi の位置を動かすほどではない）。
+assert(PI_SCREW_L <= PI_STANDOFF_H, "Pi のねじの先が、柱の下穴の底を超えて右の壁に当たる");
+
+// Pi Zero W を右の壁の内側に立てる、M2.5 の穴に合わせた柱4本。
 module pi_standoffs() {
     short = need(PI_HOLE_PITCH_SHORT, "PI_HOLE_PITCH_SHORT");
     hole = need(PI_SCREW_HOLE_D, "PI_SCREW_HOLE_D");
