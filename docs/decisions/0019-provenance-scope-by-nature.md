@@ -79,7 +79,7 @@ Development Workflow、Hardware Safety Policy、ADR、`docs/hardware/`、`docs/p
    **列挙は例示であり、網羅ではない。**
 2. **基準の正本は AI Agent Policy の
    「「承認済みのリポジトリポリシー」の範囲」に置く。**`AGENTS.md`は基準を1行で示し、正本へリンクする。
-   （後に、正本を[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#指示として有効な-agentsmd)の「指示として有効な`AGENTS.md`」へ移した。）
+   （後に、[#814 の棚卸し](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814#issuecomment-7206568286)で、正本を[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#指示として有効な-agentsmd)の「指示として有効な`AGENTS.md`」へ移した。）
 3. **`AGENTS.md`の「作業開始時に読むもの」の番号付き一覧は網羅ではないと明記する。**
    **一覧の外にある文書も、決定1の基準1つで判定する。**「作業開始時に読む」と
    「行動の根拠になる」の**両方**を満たすものだけを含める。
@@ -88,6 +88,8 @@ Development Workflow、Hardware Safety Policy、ADR、`docs/hardware/`、`docs/p
    **どちらも両方を満たす**（根拠は AI Agent Policy の表）。
 4. **`docs/toolchains/`の各 file が対象かどうかを、AI Agent Policyへ表で書く。**
    `machine-profiles.md`と`verified-commands.md`は対象、`version-records/`と調査記録・templateは対象外とする。
+   （後に、表をやめ、判定の結果だけを[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#作業開始時に読むもの)の「作業開始時に読むもの」へ移した。
+   決定2の正本の移動とあわせ、[#814 の棚卸し](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814#issuecomment-7206568286)で決めた。）
 5. **出所検証の範囲と`INSTRUCTION_SOURCES`を一致させない。**別の問いに答えるものであることと、
    一方に入っていることをもう片方の根拠にしないことを、両方の文書へ書く。
 
@@ -113,9 +115,9 @@ Development Workflow、Hardware Safety Policy、ADR、`docs/hardware/`、`docs/p
 
 | リスク | 対策 |
 |---|---|
-| 性質での判定がぶれ、対象を落とす | 基準を1箇所（AI Agent Policy）に置き、`AGENTS.md`はリンクさせる。境界例は`docs/toolchains/`の表のように、判定した結果を追記していく |
-| 2つの範囲が別であることを忘れ、「`INSTRUCTION_SOURCES`に無いから対象外」と読む | **その読み方を両方の文書で明示的に禁じた。**`AGENTS.md`と AI Agent Policy の両方に書いてある |
-| `docs/toolchains/`の表が古くなる | **機械照合していない。引き受ける。**表は判定例であって網羅の主張ではないと位置付け、基準（性質）を上位に置いた |
+| 性質での判定がぶれ、対象を落とす | 基準を1箇所（AI Agent Policy。後に`AGENTS.md`へ移した）に置き、`AGENTS.md`はリンクさせる。境界例は`docs/toolchains/`の表のように、判定した結果を追記していく（後に表をやめ、結果を`AGENTS.md`へ移した） |
+| 2つの範囲が別であることを忘れ、「`INSTRUCTION_SOURCES`に無いから対象外」と読む | **その読み方を両方の文書で明示的に禁じた。**`AGENTS.md`と AI Agent Policy の両方に書いてある（後に AI Agent Policy の側は`AGENTS.md`へ移した） |
+| `docs/toolchains/`の表が古くなる（後に表はやめた） | **機械照合していない。引き受ける。**表は判定例であって網羅の主張ではないと位置付け、基準（性質）を上位に置いた |
 | 出所検証の範囲が広がりすぎ、通常の作業が止まる | 対象は「従ってよいか」の判定であって、読むこと自体を禁じない。merge済みの版に従い、変更点を報告する運用は変えていない |
 
 ## 検証

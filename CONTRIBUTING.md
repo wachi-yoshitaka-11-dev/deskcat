@@ -110,12 +110,12 @@ Issueには次を含める。
 
 | 対象 | Issue | Pull Request |
 |---|---|---|
-| boardのmetadata記入漏れ。repositoryの変更ではない | 不要 | 不要。`Status: Done`を含む操作の承認区分は[AGENTS.md](AGENTS.md#承認の区分)の「承認の区分」に従う |
+| boardのmetadata記入漏れ。repositoryの変更ではない | 不要 | 不要。`Status: Done`を含む操作の承認区分は[承認の区分](#承認の区分)に従う |
 | typo、リンク修正、表記ゆれ、言い回しの修正で、**意味を変えないもの** | 不要 | **必要** |
 | 規約、仕様、安全、電気、protocol、GPIO、電源、toolchain、CI、依存の**意味**を変えるもの | **必須** | **必要** |
 | 複数のPull Requestに跨る、または他の作業をblockするもの | **必須** | **必要** |
 
-Issue不要の側でも、人間の承認が要るかは[Pull Requestのレビュー](#pull-requestのレビュー)が決める（文書や言葉だけの変更で[慎重に扱う path](#慎重に扱う-path)に当たらないものは、自動のレビューとセキュリティの確認が通れば要らない）。GitHub操作の承認区分は[AGENTS.md](AGENTS.md#承認の区分)の「承認の区分」に従う。
+Issue不要の側でも、人間の承認が要るかは[Pull Requestのレビュー](#pull-requestのレビュー)が決める（文書や言葉だけの変更で[慎重に扱う path](#慎重に扱う-path)に当たらないものは、自動のレビューとセキュリティの確認が通れば要らない）。GitHub操作の承認区分は[承認の区分](#承認の区分)に従う。
 判断に迷うものはIssue必須の側として扱う。安全に関わる範囲は緩めない。
 
 **「言い回しの修正」と「意味の変更」の境界は機械的に判定できない。**
@@ -123,6 +123,56 @@ Issue不要の側でも、人間の承認が要るかは[Pull Requestのレビ�
 
 **repositoryへの変更は、必ずPull Requestを通す。**Pull Requestを省いて`develop`へ入れる経路は設けない。**これは規則であり、今はGitHubもhookも直接pushを止めない**（`develop`には必須reviewも必須checkも無い。必須checkは[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8で置く）。
 boardのmetadata記入漏れはrepositoryの変更ではないため、Pull Requestという単位が無い。
+
+## 承認の区分
+
+AIの作業の承認の区分である（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの5で、AI Agent Policyの「責務マトリクス」から移した）。
+
+### AIが個別承認なしで実行できること
+
+依頼されたタスクとリポジトリの範囲内で、次を実行できる。
+
+- リポジトリ内のファイルを読む
+- 状態を変更せずGit statusと履歴を確認する
+- 既存仕様を整理する
+- ローカル文書を作成・編集する
+- 小さく可逆的なローカルコード変更を行う
+- 依頼された動作のテストを追加する
+- format、lint、unit test、buildを実行する
+- ログ、エラー、diff、取得済み測定値を分析する
+- `TBD`、リスク、regression、根拠不足を特定する
+- 公式資料から検証項目を抽出する
+- GitHubのcommentを投稿・修正する、Issue／Pull Request本文を修正する、review threadへ返信・resolveする、起票・Pull Request作成の直後または以後にmetadataを設定する（boardの`Status`を`Done`にする操作を除く）
+
+GitHubへの書き込みで個別承認なしに行える操作は上記の列挙に限る。列挙にない操作は人間の確認を要する。
+
+### 人間の確認が必要なこと
+
+- 部品、GPIO、電源、しきい値、機械的制限の最終決定
+- 回路変更と初回通電
+- 初回サーボ動作と可動域の拡張
+- 重要な新規外部依存またはtoolの導入
+- 資格情報または秘密鍵の取り扱い
+- GitHubのvisibility変更
+- push、release、deploy、外部公開
+- Issue／Pull Requestの作成、merge、close、reopen、commentの削除、boardの`Status`を`Done`にする操作
+- 上記の承認不要の列挙にない外部serviceへの書き込み
+- 既に依頼されていない破壊的な削除
+- 共有branch（`main`／`develop`）の履歴書き換え。**自分の未push・未mergeのbranchでのrebaseは含まない**（[Development Workflow](docs/governance/development-workflow.md)）
+- `unsafe`の導入
+- 安全境界またはsecurity境界の縮小
+
+### AIが影響する操作を停止する条件
+
+- 正確なハードウェア対象を特定できない。
+- 不明な電圧または電流を印加する可能性がある。
+- サーボ制限またはfail-safe動作が不明である。
+- 要求された値が公式制限と矛盾する。
+- 破壊的操作の対象が曖昧である。
+- 完了に必要なsecretを安全に利用できない。
+- 外部公開の範囲が不明確である。
+
+停止した操作から独立した作業は継続してよい。
 
 ## Issueの命名
 
@@ -531,7 +581,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   （`## 指摘の重さ`の見出しは`<details>`の外に置く）。
 - **Important以外の重さを付けた指摘には、その重さにした理由を書く。直さなかった指摘には、直さなかった理由を
   書く。** 表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。
-  ユーザーの発言を理由として書かない（AI Agent Policyの同じ節）。
+  ユーザーの発言を理由として書かない（[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)の同じ節）。
 - **[SECURITY.md](SECURITY.md)のいずれかの節が公開しないとする中身を含む指摘は、その行に「非公開」とだけ書く。**
   reviewerとそのreviewerが付けた重さ、作業者が付けた重さ、理由は書かず、「指摘の対応」の数
   （[レビューの自己改善](#レビューの自己改善)）にも入れない。書かないのは行の欄だけで、作業者は重さを付け、

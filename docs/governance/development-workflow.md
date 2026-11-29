@@ -24,7 +24,7 @@ Issueには次を記載する。
 
 **ただし、すべての気づきをIssueにしない。**typo、リンク修正、表記ゆれ、規約の言い回しは
 Issueを作らずPull Requestで直す。boardのmetadata記入漏れは直接直してよい。GitHub操作の承認区分は
-[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#承認の区分)の「承認の区分」に従う。
+[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)の「承認の区分」に従う。
 判断基準は[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md)に定める。
 
 ## 2. Issueの着手条件

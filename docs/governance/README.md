@@ -16,12 +16,12 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 
 | 文書 | 目的 |
 |---|---|
-| [AI Agent Policy](ai-agent-policy.md) | 権限、責務、根拠、不確実性、外部操作の境界 |
+| [AI Agent Policy](ai-agent-policy.md) | ハードウェアの値の根拠の優先順位、確度ラベル、推測してはならない値（ほかの節はAGENTS.mdとCONTRIBUTINGへ移した） |
 | [Development Workflow](development-workflow.md) | Issue、実装、検証、文書化、Gitの作業手順 |
 | [Hardware Safety Policy](hardware-safety-policy.md) | 電気、機構、ベンチ試験に関する必須安全規則 |
 | [公開asset register](published-asset-register.md) | 公開するbinary assetの出所と再配布許諾 |
 
-ルートの[AGENTS.md](../../AGENTS.md)は、AIエージェントが実行時に参照する簡潔な指示である。背景情報を重複させず、このディレクトリのポリシーを参照する。
+ルートの[AGENTS.md](../../AGENTS.md)は、AIエージェントが実行時に参照する簡潔な指示である。背景情報を重複させず、このディレクトリのポリシーを参照する。プロジェクト境界、出所の規則、ユーザーの発言を書かない規則は、AGENTS.mdが正本である。
 
 ## 文書言語
 

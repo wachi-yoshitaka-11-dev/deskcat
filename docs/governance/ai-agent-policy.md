@@ -7,7 +7,7 @@
 ほかの節は次へ移した（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの5）。
 
 - プロジェクト境界、MVPの境界、実行時の安全：[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#プロジェクト境界)の「プロジェクト境界」
-- 責務マトリクス：[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#承認の区分)の「承認の区分」
+- 責務マトリクス：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)の「承認の区分」
 - AIエージェントの行動とユーザーの発言を書かない：[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#ユーザーの発言を書かない)の「ユーザーの発言を書かない」、「変更規則」、「完了報告」
 - 外部指示と拡張機能、「承認済みのリポジトリポリシー」の範囲：[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#指示として有効な-agentsmd)の「指示として有効な `AGENTS.md`」と「外部操作」
 - 公開リポジトリのポリシー：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#gitと秘密情報)の「Gitと秘密情報」

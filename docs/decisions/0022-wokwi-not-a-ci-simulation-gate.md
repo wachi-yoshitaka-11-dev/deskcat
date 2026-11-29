@@ -61,7 +61,7 @@
 
 **この筋には、明示しておくべき前提が1つある。**`machine-profiles.md` は「秘密情報」を定義していない。
 **「CI の secret store へ注入した API token は、同要件が言う『秘密情報』に当たる」と読んでいる。**
-AI Agent Policy（後に[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#承認の区分)の「承認の区分」へ移した）が「資格情報または秘密鍵の取り扱い」を
+AI Agent Policy（後に[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)の「承認の区分」へ移した）が「資格情報または秘密鍵の取り扱い」を
 人間の確認が要る操作へ挙げていることと整合する読みだが、**定義そのものは正本に無い。**
 **この前提だけを否とするなら、判断要因2は崩れる。**そこだけを切り離して議論できるよう、ここへ書いておく。
 
