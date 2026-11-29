@@ -1082,6 +1082,10 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
             guard._late_hint(late),
             f" 照会が期限の中で終わらなかった（hook の実行全体の期限は{guard.HOOK_DEADLINE_SECONDS}秒、"
             f"gh の1回の上限は{guard.GH_TIMEOUT_SECONDS}秒）。" + tail)
+        # CodeRabbit の検査で並列の照会を待つ間に期限が尽きると、concurrent.futures の
+        # TimeoutError になる。これも同じ文にする。
+        self.assertEqual(guard._late_hint(guard.FuturesTimeout(), check_deadline=True),
+                         guard._late_hint(late, check_deadline=True))
         self.assertEqual(guard._late_hint(ValueError("x"), check_deadline=True), "")
 
     def test_deny_reasons_carry_the_late_hint_of_their_check(self):
