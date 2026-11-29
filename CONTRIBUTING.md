@@ -234,9 +234,8 @@ hotfix/<issue>-<short-name>
 **共有branch（`main`／`develop`）の履歴を書き換えない。**他者がpullした可能性のあるbranchも共有として扱う。
 判断に迷うものは共有として扱う。
 
-`main`から緊急hotfixを行った場合は、同じ修正を`develop`にも取り込む。
+`main`から緊急hotfixを行った場合は、同じ修正を直ちに`develop`にも取り込む。
 詳細は[ADR-0004](docs/decisions/0004-main-develop-branch-strategy.md)を参照する。
-Pull Request作成時は、通常のbaseが`develop`であることを確認する。
 
 ## 実装
 
@@ -341,10 +340,15 @@ Servoの行は[Development Workflow](docs/governance/development-workflow.md)の
 
 ### 完了の条件
 
-[AGENTS.md](AGENTS.md#完了報告)の「完了報告」の受け入れ条件・検証・安全制限に加えて、次を満たしたとき、変更を完了とする。
+次をすべて満たしたとき、変更を完了とする。
 
+- 目的と受け入れ条件を満たしている。
+- 範囲がIssue内に限定されている。
+- 必要なcheckが成功している。
+- 必要な実機checkが記録されている。
 - 既存動作に対して変更に見合うregression testを実行している。
 - 安全制限が引き続き強制される。
+- 新しいリスクと`TBD`を記録している。
 - 文書と実装が一致している。
 - 最終報告を別のcontributorが再現できる。
 
@@ -388,7 +392,7 @@ Wiring-Figure: not-applicable <配線を変えていない理由>
 
 同じ定数を複数のMarkdownファイルへコピーしない。代わりに正本へリンクする。
 
-複数componentに影響する判断や、戻すコストが高い判断にはADRを使う。
+複数componentに影響する判断や、戻すコストが高い判断、projectの慣例を定める判断にはADRを使う。
 現在の状態は正本へ集約し、日付付きの根拠・実験・訂正は履歴として参照する。
 TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
 本書の[過去事例](docs/runbooks/contributing-history.md)は現在の手順と分けて読む。
@@ -642,6 +646,23 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     承認するcommitのSHAを書いて残す（所有者の規則）。
 - 人間が見るもの：作るべきかどうか、後の作りを決める設計、示された証拠（testの出力、指摘）。
   検査が何を見逃し得るか言えないときは、すぐ承認せず、しっかりしたレビューを求める。
+
+#### レビューの観点
+
+次の観点を分けてreviewする。
+
+- 仕様適合性
+- 電気的な仮定
+- 機械的安全性
+- error handlingと復旧
+- concurrencyとownership
+- memoryとresource上限
+- protocol互換性
+- securityとsecret
+- regression
+- test不足
+
+AIによるreviewの指摘は、コード、公式文書、test、測定のいずれかで裏付けられるまでは仮説として扱う。
 
 #### 指摘の重さと扱い
 

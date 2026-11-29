@@ -7,11 +7,12 @@
 ほかの節は次へ移した（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの5）。
 
 - 作業単位（1節）：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#issueの範囲)の「Issueの範囲」と「Issueを立てずに直接反映してよい範囲」
-- 変更手順（3節）、コード規則（5節）、依存関係（6節）：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#実装)の「実装」
+- 変更手順（3節）：5・6・9番を[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#実装)の「実装」へ移した。ほかの番号は、既にある文と重なるので落とした（1・2・4番は[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業開始前)の「作業開始前」、3番は[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#セッションの役割)の「セッションの役割」、7番はAGENTS.mdの「変更規則」、8番は「検証」、10番は「文書」、11番はAGENTS.mdの「完了報告」）。3番の「期待される結果を内部的に言語化する」は、どこにも移していない
+- コード規則（5節）、依存関係（6節）：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#実装)の「実装」
 - 検証マトリクス（7節）、Definition of Done（12節）：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#検証)の「検証」
 - 文書更新（9節）：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#文書)の「文書」
 - Git workflow（10節）：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#branches)の「Branches」と「Gitと秘密情報」、[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#git-と公開)の「Git と公開」
-- Review（11節）：[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#レビュー役への指示)の「レビュー役への指示」
+- Review（11節）：[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#レビューの観点)の「レビューの観点」
 
 ## 2. Issueの着手条件
 
