@@ -22,7 +22,7 @@
      `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動したセッションでは待つ形で走り、数えられる。
      そのため、`cli` でこの env が `1` でないときは、subagent の中の `code-review` を deny する。
      レビューを走らせても記録に残らず、merge の前の検査で初めて気付くのを防ぐ。数えられない実行を
-     止めるだけなので、検査は緩まない。`cli` 以外（desktop の Code tab、`-p` など）は止めない。
+     止めるだけなので、検査は緩まない。`cli` 以外（desktop の Code tab など）は止めない（`-p` は下の限界）。
      ほかの entrypoint（VS Code など）で background で走るかは確かめていない。
      - env の値は `1` だけを「background を止めた」と見る。文書（skills.md）は `1` に設定したときと
        書いている。`true` などを受け付けて、Claude Code がそれを on と読まなければ、background で

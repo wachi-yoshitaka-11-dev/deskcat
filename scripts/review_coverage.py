@@ -341,8 +341,8 @@ def _main():
             f"::error::本文の「自己レビュー」に書いたレビューの範囲が、merge-base（{start[:7]}）"
             f"から head（{head[:7]}）までつながっていない。{reached[:7]} から先が抜けている。"
             " 抜けた範囲を subagent（fork）の `/code-review` で見て、範囲を本文に書く"
-            "（ターミナルのセッションは CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 で起動する。"
-            "CONTRIBUTING の「自己レビュー」）。",
+            "（ターミナルのセッションで走らせるときは CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 で"
+            "起動したものを使う。CONTRIBUTING の「自己レビュー」）。",
             file=sys.stderr,
         )
         return 1
