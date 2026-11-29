@@ -21,7 +21,8 @@
      そのとき Skill の結果はレビューの報告ではなく起動の知らせになり、`report` が偽になる。
      `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動したセッションでは待つ形で走り、数えられる。
      そのため、`cli` でこの env が `1` でないときは、記録と同じ規則（`parse_arg_range`）で範囲を
-     取れる subagent の中の `code-review` を deny する。git を呼ぶ前に見る（時間切れで止め損ねない）。
+     取れる subagent の中の `code-review` を deny する。この script の中では git を呼ぶ前に見る（時間切れで止め損ねない。
+     `.claude/settings.json` の起動の command は、`CLAUDE_PROJECT_DIR` が無いときだけ git で root を探す）。
      範囲が commit に直せるかは見ない（git が要る）。直せない範囲も止め、env を付けて起動し直した後に、
      今までどおり「記録しない」理由が stderr に出る。範囲を取れない実行（PR 番号での実行、`...`、
      先頭が `..` の path など）は、もともと記録に数えないので止めない。途中に `..` を含む path

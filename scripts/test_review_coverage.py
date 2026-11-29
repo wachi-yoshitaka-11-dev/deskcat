@@ -283,7 +283,9 @@ class ReviewRecordHookTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as shim:
             marker = Path(shim, "git-was-called")
             git = Path(shim, "git")
-            git.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 1\n", encoding="utf-8")
+            # 印は shell の組み込み（`:` と `>`）で作る。PATH をこの dir だけにするので、`touch`
+            # のような外の command は見つからず、印が決して作られない（それでは test が常に通る）。
+            git.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n", encoding="utf-8")
             git.chmod(0o755)
             payload = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": self.repo.root,
                        "tool_use_id": "g", "agent_id": "a",
