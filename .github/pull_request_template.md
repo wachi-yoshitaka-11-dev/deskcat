@@ -99,7 +99,14 @@ Closes #
 | 意図どおり | |
 | 影響が無い | |
 
-作業者が付けた重さ（指摘・付けた重さ・reviewerから変えたときは理由。行のコメントにImportant・Nit・Pre-existingの名前で重さが残り、同じ重さを付けた指摘だけは書かなくてよい。範囲の形（`A..B`）は書かない。[指摘の重さと扱い](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#指摘の重さと扱い)）:
+指摘ごとの重さ（すべての指摘を1件1行。reviewerの重さは名前のまま、無ければ「なし」。名前が違えば理由を書く。範囲の形（`A..B`）は書かない。[指摘の重さと扱い](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#指摘の重さと扱い)）:
+
+<details><summary>指摘ごとの重さ</summary>
+
+| 指摘 | 作業者の重さ | reviewerの重さ | 理由 |
+|---|---|---|---|
+
+</details>
 
 Pre-existingの追跡Issue:
 
