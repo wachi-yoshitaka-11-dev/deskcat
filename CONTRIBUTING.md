@@ -418,9 +418,17 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - 1巡は、レビューを1回走らせ、その指摘を直すまでとする。巡を重ねるのは危険度の高い変更でよく、
   すべてのPull Requestでは要らない。
 - **レビューの記録は、最後のcommitまで途切れずにつなぐ**（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの9）。
-  - commitしてから、`/code-review`をbackgroundのsubagentの中で、範囲`A..B`を明示して走らせる。
+  - commitしてから、`/code-review`をsubagent（fork）の中で、範囲`A..B`を明示して走らせる。
     Aは前の記録の終わりのSHA（初回はPull Requestのbaseとのmerge-base）、BはHEADである。
     範囲は1回に1つだけ書く。`...`（3点）とPR番号での実行は記録に数えない。
+    **範囲は前の記録の終わりからつなぐ。**baseからの全体で走らせ直しても、見るのは全体の差分になる。
+    forkへの依頼の文に書いた注文（「指摘はこの範囲だけ」など）は、`/code-review`には届かない。
+    `/code-review`に渡るのは引数だけである（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)）。
+  - **ターミナルのセッションは、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する。**
+    付けないと、forkの中の`/code-review`がbackgroundで走る。Skillの結果がレビューの報告ではなく起動の
+    知らせになり、記録に数えられない。`scripts/hooks/review_record.py`は、その形の実行を始める前に止める。
+    desktopのCode tabのセッションは、付けなくても待つ形で走る（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)）。
+    付けたセッションでは、Bashの`run_in_background`とbackgroundのsubagentが使えない。
   - **mainの文脈での実行と、ユーザーが打った`/code-review`は記録に数えない。**hookに
     `agent_id`も結果も届かず、レビューが終わったかを知る手段が無いためである。
   - 記録は`scripts/hooks/review_record.py`が、gitの共通のdirの`deskcat-review-log.jsonl`に書く。

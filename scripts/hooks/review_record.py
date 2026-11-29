@@ -3,8 +3,8 @@
 
 登録は `.claude/settings.json` の PreToolUse と PostToolUse である。役目は2つある。
 
-1. **記録する。**Skill の前と後の hook のうち、`agent_id` を持つもの（background の
-   subagent の中の実行）で、skill が `code-review` のものだけを記録する。
+1. **記録する。**Skill の前と後の hook のうち、`agent_id` を持つもの（subagent の中の実行）で、
+   skill が `code-review` のものだけを記録する。
    - 前の hook：引数から範囲 `A..B` を1つだけ取り、A と B を 40 桁の SHA に直し、
      A が B の祖先であることを確かめて、`started` の行を書く。範囲が無い、2つ以上ある、
      SHA に直せない、A が B の祖先でない、のどれでも記録しない。**実行そのものは止めない。**
@@ -14,6 +14,14 @@
    - 前と後は `tool_use_id` で組にする。判定は `scripts/review_coverage.py` が持つ。
    main の文脈での実行（`agent_id` が無い）は記録しない。2026-11-28 の実験で、
    main の文脈の Skill の後の hook には結果が届かず、レビューが終わったかを知る手段が無かった。
+   - **数えられない実行は、前の hook で止める**（#828）。ターミナルの対話のセッション
+     （`CLAUDE_CODE_ENTRYPOINT` が `cli`）では、`context: fork` の skill は既定で background で走る。
+     そのとき Skill の結果はレビューの報告ではなく起動の知らせになり、`report` が偽になる。
+     `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動したセッションでは待つ形で走り、数えられる。
+     そのため、`cli` でこの env が `1` でないときは、subagent の中の `code-review` を deny する。
+     レビューを走らせても記録に残らず、merge の前の検査で初めて気付くのを防ぐ。数えられない実行を
+     止めるだけなので、検査は緩まない。`cli` 以外（desktop の Code tab、`-p` など）は止めない。
+     ほかの entrypoint（VS Code など）で background で走るかは確かめていない。
 2. **log を守る。**log の path への Write／Edit／MultiEdit／NotebookEdit と、log の file 名を
    含む Bash／PowerShell を拒否する。log を書くのはこの hook だけである。
 
@@ -45,6 +53,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import review_coverage  # noqa: E402
 
 SKILL_NAME = "code-review"
+# background で走ることを確かめた entrypoint（#828）。ここに無いものは止めない（確かめていない）。
+BACKGROUND_ENTRYPOINTS = ("cli",)
+FOREGROUND_ENV = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 SHELL_TOOLS = ("Bash", "PowerShell")
 
@@ -67,6 +78,13 @@ def _deny(reason):
 def _is_review_skill(tool_input):
     name = tool_input.get("skill") if isinstance(tool_input, dict) else None
     return isinstance(name, str) and (name == SKILL_NAME or name.endswith(":" + SKILL_NAME))
+
+
+def _runs_in_background(environ=None):
+    """このセッションで、subagent の中の `code-review` が background で走るか（#828）。"""
+    environ = os.environ if environ is None else environ
+    return (environ.get("CLAUDE_CODE_ENTRYPOINT") in BACKGROUND_ENTRYPOINTS
+            and environ.get(FOREGROUND_ENV) != "1")
 
 
 def _append(path, record):
@@ -101,6 +119,14 @@ def _record(payload, event):
         return
     if not isinstance(tool_use_id, str) or not tool_use_id:
         return
+    if event == "PreToolUse" and _runs_in_background():
+        # 範囲や log の場所より先に見る。どれが正しくても、この実行は記録に数えられない。
+        _deny(
+            "このセッションでは、subagent の中の `/code-review` が background で走る。Skill の結果が"
+            " レビューの報告ではなく起動の知らせになるので、記録に数えられない（#828）。"
+            f"`{FOREGROUND_ENV}=1` を付けて起動したセッション（または desktop の Code tab の"
+            "セッション）で走らせる。"
+        )
     cwd = payload.get("cwd") or None
     path = review_coverage.log_path(cwd)
     if path is None:

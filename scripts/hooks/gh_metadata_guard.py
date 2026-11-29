@@ -937,7 +937,7 @@ def _check_promotion_commits(number, repo, base, head, deadline):
         _deny(
             f"昇格 PR #{number} の範囲に、PR を通らずに `develop` へ入り、その commit を含み"
             f"終わりが昇格の範囲の中にあるレビューの記録も無い commit がある: {shown}。"
-            "各 commit を `<sha>^..<sha>` の範囲で、background の subagent の `/code-review` で"
+            "各 commit を `<sha>^..<sha>` の範囲で、subagent（fork） の `/code-review` で"
             "見てから merge する（#814 の作業リストの9、#822）。"
         )
 
@@ -972,7 +972,7 @@ def _check_review_chain(number, base, head, body, deadline):
         _deny(
             f"PR #{number} のレビューの記録が、merge-base（{start[:7]}）から head（{head[:7]}）"
             f"までつながっていない。{reached[:7]} から先が抜けている。"
-            f" `{reached[:7]}..{head[:7]}` を background の subagent の `/code-review` で見る"
+            f" `{reached[:7]}..{head[:7]}` を subagent（fork） の `/code-review` で見る"
             "（CONTRIBUTING の「自己レビュー」）。main の文脈での実行と、ユーザーが打った"
             " `/code-review` は記録に数えない（#814 の作業リストの9）。"
         )
