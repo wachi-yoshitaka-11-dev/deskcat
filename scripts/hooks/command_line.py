@@ -393,7 +393,7 @@ def invocations(command, program, glued_separators=True):
     **`segments`で分けてから見る。**改行で区切った2行目以降も呼び出しである。
 
     `glued_separators`が真なら、前の語に付いた`;`／`&&`／`||`／`|`で区切って見つかった
-    呼び出しのうち、空白だけで分けたときに無いものを**後ろに足す**（`_split_glued_separators`。
+    呼び出しのうち、空白だけで分けたときに無いものを、**全行の前の呼び出しの後ろに足す**（`_split_glued_separators`。
     #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**まったく同じ
     呼び出しは足さない。**置換の中かどうかは見ない。**置換の中の`|`／`;`で切れた呼び出しも足すので、
     欠けたoptionを理由に止めすぎることがある（CONTRIBUTINGの「取り切れていないもの」）。
@@ -403,15 +403,18 @@ def invocations(command, program, glued_separators=True):
     通しやすい向きに倒れるためである。
     """
     found = []
+    added = []
     for segment in segments(command):
         plain = _invocations_in(segment, program)
         found.extend(plain)
         if glued_separators:
-            found.extend(
+            added.extend(
                 args for args in _invocations_in(_split_glued_separators(segment), program)
                 if args not in plain
             )
-    return found
+    # 足した分は、全行の前の呼び出しの後ろに置く。最初に見つかった呼び出しで決める hook
+    # （`branch_base_guard.py`）の判断を、前の行から足した呼び出しが変えないためである。
+    return found + added
 
 
 def _invocations_in(command, program):

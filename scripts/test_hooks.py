@@ -3245,6 +3245,18 @@ class CommandLineSegmentsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
+    def test_added_calls_come_after_every_line_of_the_plain_calls(self):
+        """前の行から足した呼び出しが、後ろの行の前の呼び出しより先に来ない（#843 の CodeRabbit）。
+
+        `branch_base_guard.py`は最初に見つかった branch の作成で決める。1行目から足した
+        `hotfix/`が先に来ると、2行目の`feature/tmp`の基点の検査を飛ばしていた。
+        """
+        command = "echo ok;git checkout -b hotfix/tmp\ngit checkout -b feature/tmp"
+        self.assertEqual(
+            command_line.invocations(command, "git"),
+            [["checkout", "-b", "feature/tmp"], ["checkout", "-b", "hotfix/tmp"]],
+        )
+
     def test_calls_split_by_a_glued_separator_are_added(self):
         """区切りの記号で切れた呼び出しを足す（#833の5〜7巡目）。
 
