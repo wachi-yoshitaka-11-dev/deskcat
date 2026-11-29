@@ -1054,8 +1054,9 @@ def _check_review_coverage(args, global_repo):
     **限界：**fork が範囲の全部を実際に読んだかまでは確かめない。所有者が画面から merge する
     経路はこの hook を通らない。hook が時間切れになると、止める側に倒れない（Claude Code の
     hook の時間切れは拒否にならない。timeout は `.claude/settings.json` で60秒にした）。
-    そのため git の呼び出しも、gh の照会と同じ期限（`CHECK_DEADLINE_SECONDS`）の下で走らせ、
-    超えたら deny する（#822）。
+    そのため git の呼び出しも、gh の照会と同じ期限（`_check_deadline()`。`CHECK_DEADLINE_SECONDS`
+    と hook の実行全体の期限の早い方）の下で走らせ、超えたら deny する（#822）。1つの command に
+    検査が並び、前の検査が全体の期限を使っていれば、検査の期限より早く期限切れになる。
     """
     if _is_help(args):
         return

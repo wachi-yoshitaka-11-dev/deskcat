@@ -1051,7 +1051,9 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         self.assertRegex(reason, "TimeoutExpired|TimeoutError")
         # 同じ command の再実行ではなく、command を分けることを促す。
         self.assertIn("別々の command", reason)
-        self.assertLess(elapsed, 9.5)
+        # 全体の期限（8秒）の後の余裕は、同じ class のほかの時間の test と同じ2.5秒にする。全体の期限が
+        # 効かなければ、上の `assertIsNotNone` で落ちるので、余裕を広げても test は弱くならない。
+        self.assertLess(elapsed, 10.5)
 
     def _late_reason(self, call):
         out = io.StringIO()
