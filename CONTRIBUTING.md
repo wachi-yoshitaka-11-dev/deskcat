@@ -556,6 +556,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、`hardware/breadboard/`、
   `hardware/breadboard-rebuild/`、`hardware/universal-board/`
 - 配線図の検査：`scripts/check_wiring_figure_sync.py`
+- 筐体のモデル（首の隙間、頭の大きさ、線の通り道。頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
 - サーボの制限：`crates/deskcat-servo/src/`
 - 通信が切れたときの止め方：`crates/deskcat-protocol/src/`、`docs/protocol/esp32-pi-protocol.md`
