@@ -1062,28 +1062,39 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
                 pass
         return json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecisionReason"]
 
-    def test_late_hint_names_only_the_limits_of_the_check(self):
-        """期限切れの文は、その検査に効く期限だけを挙げ、何が遅かったかを推測して書かない（#822）。
+    def test_late_hint_is_fixed_text(self):
+        """期限切れの文は、検査ごとの期限を持つ検査と持たない検査の2通りで、字のとおりに決まる（#822）。
 
-        CodeRabbit の検査は検査ごとの期限を持つ。close と item-edit の検査（どちらも
-        `_unverifiable_close` で deny する）は持たない。どちらの文も、並べる command に
-        item-edit を挙げる。レビューの記録の検査の文は `test_review_coverage` が見る。
+        何を書かないか（何が遅かったかの推測、範囲や PR を分ける手順）を言葉の一覧で確かめる
+        のではなく、文そのものを固定する。文を変えるときは、意図した変更としてこの test も変える。
+        """
+        late = subprocess.TimeoutExpired(["gh"], 1)
+        tail = ("1つの command に `gh pr merge`、`gh issue close`、`Done` にする"
+                " `gh project item-edit` を並べたときは、全体の期限で切れる。別々の command に"
+                "分けて実行する。1つだけでも起きるなら、時間を置いて再実行し、続けて起きるなら"
+                "所有者に相談する（#822）。")
+        self.assertEqual(
+            guard._late_hint(late, check_deadline=True),
+            f" 照会が期限の中で終わらなかった（検査の期限は{guard.CHECK_DEADLINE_SECONDS}秒、"
+            f"hook の実行全体の期限は{guard.HOOK_DEADLINE_SECONDS}秒、"
+            f"gh の1回の上限は{guard.GH_TIMEOUT_SECONDS}秒）。" + tail)
+        self.assertEqual(
+            guard._late_hint(late),
+            f" 照会が期限の中で終わらなかった（hook の実行全体の期限は{guard.HOOK_DEADLINE_SECONDS}秒、"
+            f"gh の1回の上限は{guard.GH_TIMEOUT_SECONDS}秒）。" + tail)
+        self.assertEqual(guard._late_hint(ValueError("x"), check_deadline=True), "")
+
+    def test_deny_reasons_carry_the_late_hint_of_their_check(self):
+        """CodeRabbit の検査は検査ごとの期限を持つ文を、close と item-edit の検査は持たない文を使う。
+
+        レビューの記録の検査の文は `test_review_coverage` が見る。
         """
         late = subprocess.TimeoutExpired(["gh"], 1)
         with mock.patch.object(guard, "_gh_json", side_effect=late):
             coderabbit = self._late_reason(lambda: guard._check_coderabbit_review(["7"], None))
+        self.assertIn(guard._late_hint(late, check_deadline=True), coderabbit)
         close = self._late_reason(lambda: guard._unverifiable_close(late))
-        for name, reason, has_check_deadline in (
-            ("CodeRabbit", coderabbit, True), ("close", close, False),
-        ):
-            with self.subTest(check=name):
-                self.assertIn("TimeoutExpired", reason)
-                self.assertIn("別々の command", reason)
-                self.assertIn("gh project item-edit", reason)
-                self.assertIn(f"{guard.HOOK_DEADLINE_SECONDS}秒", reason)
-                self.assertEqual("検査の期限" in reason, has_check_deadline)
-                for text in ("git", "昇格", "commit が多い"):
-                    self.assertNotIn(text, reason)
+        self.assertIn(guard._late_hint(late), close)
 
     def test_hook_deadline_does_not_outlive_main(self):
         """`main()` が設定した全体の期限は、終わった後に残らない（同じ process の後の検査を縛らない）。"""

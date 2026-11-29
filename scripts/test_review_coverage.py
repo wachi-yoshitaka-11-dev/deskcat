@@ -607,16 +607,11 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                     mock.patch.object(guard, "CHECK_DEADLINE_SECONDS", 0):
                 output = self._merge(ranges, refs=refs, squashed=(self.head,))
                 self.assertDenied(output, "TimeoutExpired")
-                # 取れる手当て（再実行、所有者への相談）を書き、範囲を分ける手順は書かない。
-                self.assertIn("時間を置いて再実行", _reason(output))
-                self.assertIn(f"検査の期限は{guard.CHECK_DEADLINE_SECONDS}秒", _reason(output))
-                # 範囲や PR を分ける手順は書かない。同じ文の中に「範囲」「PR」「昇格」と
-                # 「分け」が並ばないことを見る（「別々の command に分けて」は当たらない）。
-                for sentence in _reason(output).split("。"):
-                    self.assertNotRegex(sentence, "(範囲|PR|昇格).*分け")
-                # 何が遅かったかを推測して書かない。
-                for text in ("gh か git", "commit が多い"):
-                    self.assertNotIn(text, _reason(output))
+                # 文は検査ごとの期限を持つ検査の文である。文そのものは test_hooks の
+                # `test_late_hint_is_fixed_text` が字のとおりに固定する。
+                self.assertIn(
+                    guard._late_hint(subprocess.TimeoutExpired(["git"], 1), check_deadline=True),
+                    _reason(output))
 
     def test_other_failures_do_not_mention_the_deadline(self):
         self._log((self.base, self.head))
