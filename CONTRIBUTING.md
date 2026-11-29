@@ -490,33 +490,34 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 | Pre-existing | このPull Requestが持ち込んだのではない誤り | このPull Requestでは直さない。追跡Issueを作り、似たIssueがあればそこへ足す。resolveする前に作り、指摘に番号を書く。安全・電気・サーボの制限・配線図と基板に関わるものは`priority:high`にし、その作業リストより先に着手する（所有者の規則） |
 
 - **重さは作業者（Pull Requestを作る人かセッション）が付ける。** reviewerの報告に重さがあれば参考にし、
-  無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。ただし、このPull Requestの差分の外の指摘は
-  Pre-existingにする（[自己レビュー](#自己レビュー)、[Merge前の確認](#merge前の確認)）。
-- **レビュー役（reviewer）のすべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く。**
+  無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。ただし、`/security-review`の差分の外の指摘
+  （[自己レビュー](#自己レビュー)）と、[Merge前の確認](#merge前の確認)の範囲外の指摘は、Pre-existingにする。
+- **レビュー役（reviewer）のすべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く**
+  （下の、SECURITY.mdに当たる指摘を除く）。
   節は「自己レビュー」の直後に立てる（「自己レビュー」の節の`A..B`は、レビューの記録として読まれるため、その中に
   書かない）。1行に書くのは、指摘、reviewerとそのreviewerが付けた重さ（Major、HIGHなど、重さの名前のまま。
   無ければ「なし」）、作業者が付けた重さ、次の箇条の理由である。ユーザーの発言（指摘を含む）は書かない
   （[AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」）。
   同じ指摘が別の巡や別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。
-  SECURITY.mdに当たる指摘は、行にせず件数だけを書く（下の箇条）。レビュー役の指摘が1件も無ければ「指摘なし」と
-  書く。長くなるので`<details>`で畳んでよい（`## 指摘の重さ`の見出しは`<details>`の外に置く）。
+  SECURITY.mdに当たる指摘を除いて、レビュー役の指摘が1件も無ければ「指摘なし」と書く。長くなるので
+  `<details>`で畳んでよい（`## 指摘の重さ`の見出しは`<details>`の外に置く）。
 - **Important以外の重さを付けた指摘には、その重さにした理由を書く。直さなかった指摘には、直さなかった理由を
   書く。** 表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。
   ユーザーの発言を理由として書かない（AI Agent Policyの同じ節）。
-- **[SECURITY.md](SECURITY.md)が公開しないとする中身を含む指摘も、重さと扱いは上の表に従う。中身は公開の場
-  （Pull Request本文、追跡Issue、commit message、コメント）に書かない。** `## 指摘の重さ`の節には、その指摘の行を
-  書かず、「SECURITY.mdに当たる指摘 N件（所有者へ知らせた）」の1行だけを書く。「指摘の対応」の4つの数
-  （[レビューの自己改善](#レビューの自己改善)）にも入れない。数の増え方から、扱いが外に漏れるためである。
-  作業者は、公開の場の外で所有者へ知らせ、作業者が付けた重さと扱いを所有者が確かめるまでmergeしない
-  （AIの作業では、セッションの相手が所有者であることを確かめる。外部のcontributorはSECURITY.mdの報告経路を
-  使う）。SECURITY.mdが求めるすぐの手当て（revokeまたはrotate、actuatorの電源を切る）は、待たずに行う。
-  公開の場の外で知らせる経路は[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
+- **[SECURITY.md](SECURITY.md)が公開しないとする中身を含む指摘に当たったら、そのPull Requestの作業を止め、
+  所有者へ公開の場の外で知らせる。** 中身も、当たる指摘があったことも、公開の場（Pull Request本文、Issue、
+  commit message、コメント）に書かず、「指摘の対応」の数（[レビューの自己改善](#レビューの自己改善)）にも
+  入れない。SECURITY.mdが求めるすぐの手当て（[ハードウェア安全報告](SECURITY.md#ハードウェア安全報告)と
+  [秘密情報の露出](SECURITY.md#秘密情報の露出)の手順）は、待たずに行う。所有者が扱いを決めるまでmergeしない。
+  上の表の重さと扱い（追跡Issueと`priority:high`を含む）とどう結ぶかは、
+  [#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
 - **限界：** 作業者が付けた重さを確かめるのは、承認が要るPull Requestでは承認する人である。承認はcommitに付き、
   本文には付かない。承認の後に`## 指摘の重さ`の節を変えたら（指摘を足すときも）承認し直してもらう。
   本文だけを直してもheadは変わらないので、承認し直したかは承認のコメントの文面から見分けられず、hookも確かめない。
-  人間の承認が要らないPull Request（[Pull Requestのレビュー](#pull-requestのレビュー)）では、誰も確かめない。
-  SECURITY.mdに当たる指摘の重さは、承認する人には確かめられない（件数だけが見える）。確かめるのは、知らせを
-  受けた所有者である。`--comment`で行に出た中身は、この規則では防げない（#830）。
+  人間の承認が要らないPull Request（[Pull Requestのレビュー](#pull-requestのレビュー)）では、作業者が付けた重さを
+  誰も確かめない（SECURITY.mdに当たる指摘は、上の箇条のとおり所有者が扱いを決めるまでmergeしない）。
+  SECURITY.mdに当たる指摘は、本文からは見えず、承認する人も確かめられない。`--comment`で既に公開の行に
+  出たthreadの扱いは、#830で決める。
 
 レビュー役への指示は[AGENTS.md](AGENTS.md)の「レビュー役への指示」が持つ。`/code-review`は`CLAUDE.md`を読み、
 `CLAUDE.md`が`AGENTS.md`を読み込むためである。
