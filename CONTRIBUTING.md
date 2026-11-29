@@ -475,7 +475,8 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     止める側に倒れない。rebaseすると前の範囲のSHAがheadの祖先でなくなり、つながらなくなる（レビューし直す）。
   - **hookが読まない呼び出し方：**hookはうっかりを防ぐもので、意図的な迂回は前提にしない。
     別のshell（`bash -c`、`pwsh -Command`、`cmd /c`など）に渡したcommandは、検査が呼び出しとして
-    読み解かないので、通りうる。
+    読み解かないので、通りうる。`GH`や`gh.exe`と書いた呼び出しも`gh`として読まないので、それでghが
+    走る環境（大文字と小文字を区別しないfile system、WSL2）では通りうる。
     Claude Codeのhookは、`.claude/settings.json`で登録したtoolにだけ働く。この repositoryの
     PreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるもの
     （どれも`review_record.py`）を除き、Bashのtoolにだけ登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
