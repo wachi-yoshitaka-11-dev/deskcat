@@ -527,7 +527,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - サーボの制限：`crates/deskcat-servo/src/`
 - 通信が切れたときの止め方：`crates/deskcat-protocol/src/`、`docs/protocol/esp32-pi-protocol.md`
 
-`hardware/`のうち対象外は次だけである（`scripts/test_hooks.py`が、`hardware/`の追跡fileがすべて上の一覧かこの一覧のどちらかに入ることを検査する）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`。
+`hardware/`のうち対象外は次だけである（`scripts/test_hooks.py`が、`hardware/`の追跡fileがすべて上の一覧かこの一覧のどちらかに入ることを検査する）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`、`hardware/enclosure/`。
 
 ### Merge前の確認
 
