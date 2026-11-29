@@ -44,6 +44,27 @@ hookの一覧と回避手順は[hookが止めたとき](#hookが止めたとき)
 
 正確な部品、関連GPIO、電源、安全値が`TBD`のときはhardware driverへ着手しない。
 
+## 作業の受け渡し
+
+人間・PM・別のAIセッションから作業を渡すとき（指示書・引き継ぎ）は、次を守る。受け取る側の確かめ方は
+[AGENTS.md](AGENTS.md)の「セッションの役割」が持つ。
+
+- **次の担当に要ることは、IssueかPull Requestに書く。** 指示書（`WORK-INSTRUCTIONS-*.md`）は`.gitignore`で
+  外してあり、Gitに入らない。
+- **指示書を唯一の置き場にしない。** Issue／Pull RequestのURLを渡す。用の済んだ指示書は消してよい。
+- **基点を書く。** 対象のbase branchと、確かめたcommitの40桁のSHAと、確かめた日時を冒頭に書く。
+- **走らせる端末を書く。** [Machine Profiles](docs/toolchains/machine-profiles.md)の名前で書く。人が判断や
+  現物を担う段でも、セッションが走る端末を書く。
+- **触ってよい範囲と、触ってはいけないもの（file、Pull Requestの番号）を書く。**
+- **判断の出所を書く。** 誰の判断か（人間・PM・AI）を書く。承認の書き方は
+  [AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」に従う。未承認のものは
+  未承認と書き、PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
+- **完了の条件を書く。引き継ぐときは、成果と検証の記録の場所、未実行の確かめと残件を書く。**
+- **その作業に固有のことだけを書く。** この文書の中身（Pull Requestの規約、レビューの仕組み、検証のコマンド）を
+  写さない。定型が長いほど、その中の1行は読まれない。機械で確かめられる手順は、
+  [deskcat-preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md)の名前を挙げるだけでよい（skillを使えない人は、
+  記録した基点の版のそのfileの手順に従う）。
+
 ## Issueの範囲
 
 Issueには次を含める。

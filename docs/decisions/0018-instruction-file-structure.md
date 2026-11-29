@@ -40,7 +40,7 @@ ESP32 build、host workspace、Raspberry Pi の**コマンドと来歴**であ�
 flashの来歴を毎回読み込んでいた。`推測禁止`18行と`ハードウェア安全`11行も同様に、
 `docs/hardware/`と`firmware/`へ触れるときにだけ効く。
 
-**このリポジトリは同じ知見を既に持っている。**[作業指示書テンプレート](../governance/work-instruction-template.md)は
+**このリポジトリは同じ知見を既に持っている。**[作業指示書テンプレート](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ff01306432b8c17bf8daac4273fc351a46622f8c/docs/governance/work-instruction-template.md)（後に削除。要点は[CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)へ移した）は
 「**定型が長いほど、その中の1行は読まれない**」と書き、指示書から定型を落とす根拠にしている。
 **同じ規則を`AGENTS.md`へ適用していなかった。**
 
