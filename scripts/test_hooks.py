@@ -1295,6 +1295,20 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
             {"item": {"content": None}}, self.DONE_EDIT, "確認できないまま通さない"
         )
 
+    def test_unexpected_error_in_the_close_checks_blocks(self):
+        """予想しない例外（本文が文字列でなく AttributeError）でも、exit 2 で止める（#822 の作業リストの2）。
+
+        前は exit 1 で終わり、Claude Code は tool を止めず、受け入れ条件を確かめないまま閉じていた。
+        """
+        for command, fixture in (
+            (self.CLOSE, {"issue": {"number": 9, "body": ["x"]}}),
+            (self.DONE_EDIT, self._item(body=["x"])),
+        ):
+            with self.subTest(command=command):
+                code, output = self._run(fixture, command)
+                self.assertEqual(code, 2)
+                self.assertIsNone(output)
+
     def test_missing_selector_or_item_id_is_denied(self):
         self.assertDenied(self._issue(self.DONE_BODY), "gh issue close", "確認できない")
         self.assertDenied(
