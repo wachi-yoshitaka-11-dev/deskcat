@@ -490,15 +490,16 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 | Pre-existing | このPull Requestが持ち込んだのではない誤り | このPull Requestでは直さない。追跡Issueを作り、似たIssueがあればそこへ足す。resolveする前に作り、指摘に番号を書く。安全・電気・サーボの制限・配線図と基板に関わるものは`priority:high`にし、その作業リストより先に着手する（所有者の規則） |
 
 - **重さは作業者（Pull Requestを作る人かセッション）が付ける。** reviewerの報告に重さがあれば参考にし、
-  無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。
+  無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。ただし、この文書が重さを決めている指摘
+  （`/security-review`の差分の外の指摘はPre-existing、など）は、その重さにする。
 - **レビュー役（reviewer）のすべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く。**
   節は「自己レビュー」の直後に立てる（「自己レビュー」の節の`A..B`は、レビューの記録として読まれるため、その中に
   書かない）。1行に書くのは、指摘、reviewerとそのreviewerが付けた重さ（Major、HIGHなど、重さの名前のまま。
   無ければ「なし」）、作業者が付けた重さ、次の箇条の理由である。ユーザーの発言（指摘を含む）は書かない
   （[AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」）。
-  [SECURITY.mdの「脆弱性の報告」](SECURITY.md#脆弱性の報告)に当たる指摘は、中身を書かず「非公開」とし、
-  reviewerと重さだけを書く。同じ指摘が別の巡や別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。
-  指摘が無ければ「指摘なし」と書く。長くなるので`<details>`で畳んでよい。
+  [SECURITY.md](SECURITY.md)が公開しないとする中身は書かず、指摘の欄に「非公開」と書く（ほかの欄は書く）。
+  同じ指摘が別の巡や別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。
+  節に書く指摘が1件も無ければ「指摘なし」と書く。長くなるので`<details>`で畳んでよい。
 - **Important以外の重さを付けた指摘には、その重さにした理由を書く。直さなかった指摘には、直さなかった理由を
   書く。** 表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。
   ユーザーの発言を理由として書かない（AI Agent Policyの同じ節）。
