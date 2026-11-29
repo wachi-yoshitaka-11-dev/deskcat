@@ -859,10 +859,12 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
 
 
 class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
-    """`-Rowner/repo`の読み取りと、検査ごとの期限（#751、#822）。
+    """`-Rowner/repo`の読み取りと、検査ごとの期限と hook の実行全体の期限（#751、#822）。
 
-    期限（`CHECK_DEADLINE_SECONDS`）は hook 全体ではなく、検査ごとに数え始める。`gh pr merge` では
-    CodeRabbit の検査とレビューの記録の検査がそれぞれ持つ。
+    検査ごとの期限（`CHECK_DEADLINE_SECONDS`）は、検査ごとに数え始める。`gh pr merge` では
+    CodeRabbit の検査とレビューの記録の検査がそれぞれ持つ。それとは別に、hook の実行全体の期限
+    （`HOOK_DEADLINE_SECONDS`）が `main()` の始めから数え、検査ごとの期限と gh の1回の上限を切る
+    （#822 の作業リストの3）。1つの command に検査が並んでも、合計はここで切れる。
     """
 
     DONE = CodeRabbitReviewMergeGateTests.DONE
@@ -1028,17 +1030,34 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
                              self._hook_timeout())
 
     def test_hook_deadline_ends_several_merges_in_one_command(self):
-        """`gh pr merge` が2つ並んでも、hook の実行全体の期限で deny して終わる（#822 の作業リストの3）。
+        """`gh pr merge` が2つ並ぶと、merge をまたいだ合計が全体の期限で切れる（#822 の作業リストの3）。
 
-        検査ごとの期限（10秒）だけなら、どの検査も期限の中で通り、合計は全体の期限（3秒）を
-        大きく超える。全体の期限が検査ごとの期限と gh の1回の上限を切るので、期限の直後に終わる。
+        gh を1回0.5秒にすると、merge 1つは約4秒で、全体の期限（6秒）の中で通る。2つ並べると
+        約8秒かかり、検査ごとの期限（10秒）の中に収まるが、全体の期限で deny になって終わる。
+        全体の期限を merge ごとに作り直すと、2つ目も通ってしまう。
         """
-        elapsed, output = self._timed(self._fixture(sleep=0.6), deadline=10, timeout=10,
-                                      hook_deadline=3, merges=2)
+        fixture = self._fixture(sleep=0.5)
+        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=6, merges=1)
+        self.assertIsNone(output, f"merge 1つで止めた: {output}")
+        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=6, merges=2)
         self.assertIsNotNone(output, "全体の期限を超えたのに通した")
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertIn("TimeoutExpired", output["hookSpecificOutput"]["permissionDecisionReason"])
-        self.assertLess(elapsed, 5)
+        reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("TimeoutExpired", reason)
+        # 同じ command の再実行ではなく、command を分けることを促す。
+        self.assertIn("別々の command", reason)
+        self.assertLess(elapsed, 7.5)
+
+    def test_hook_deadline_does_not_outlive_main(self):
+        """`main()` が設定した全体の期限は、終わった後に残らない（同じ process の後の検査を縛らない）。"""
+        saved = guard._hook_deadline
+        try:
+            guard._hook_deadline = None
+            with mock.patch.object(guard.hook_input, "read_payload", return_value={}):
+                guard.main()
+            self.assertIsNone(guard._hook_deadline)
+        finally:
+            guard._hook_deadline = saved
 
     def test_one_call_is_cut_by_the_rest_of_the_hook_deadline(self):
         """全体の残りが短いときに始めた gh は、1回の上限ではなく、全体の残りで切れる。

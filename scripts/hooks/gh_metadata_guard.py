@@ -595,6 +595,22 @@ def _merge_selector(args):
     return None
 
 
+def _late_hint(error):
+    """期限切れの deny に足す、取れる手当て。期限切れでなければ空文字列。
+
+    範囲を分けて昇格する手順は書かない。head が `develop` でない PR は昇格と見なされず、
+    記録の鎖の判定で止まる（`PROMOTION_REFS`）。
+    """
+    if not isinstance(error, (subprocess.TimeoutExpired, FuturesTimeout)):
+        return ""
+    return (" gh か git の照会が時間内に終わらなかった（検査の期限は"
+            f"{CHECK_DEADLINE_SECONDS}秒、hook の実行全体の期限は{HOOK_DEADLINE_SECONDS}秒、"
+            f"gh の1回の上限は{GH_TIMEOUT_SECONDS}秒）。1つの command に `gh pr merge` や"
+            " `gh issue close` を並べたときは、全体の期限で切れる。別々の command に分けて実行する。"
+            " 1つだけでも起きるなら、gh の応答が遅いか、昇格の範囲の commit が多い。時間を置いて"
+            "再実行し、続けて起きるなら所有者に相談する（#822）。")
+
+
 def _check_deadline():
     """検査1つの期限。検査の`CHECK_DEADLINE_SECONDS`と、hookの実行全体の残りの早い方。"""
     deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
@@ -728,7 +744,7 @@ def _check_coderabbit_review(args, global_repo):
             AttributeError, TypeError, FuturesTimeout) as error:
         _deny(
             "`gh pr merge`の対象が、CodeRabbitのreviewを要する変更かを確認できなかった"
-            f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**"
+            f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{_late_hint(error)}"
             " この検査に解除の手段は無い（#688）。"
         )
     shown = ", ".join(f"`{name}`" for name in targets[:8])
@@ -789,7 +805,7 @@ def _acceptance_denial(number, body):
 def _unverifiable_close(error):
     _deny(
         "Issueのcloseの対象が、受け入れ条件を満たしているかを確認できなかった"
-        f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**"
+        f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{_late_hint(error)}"
         " この検査に解除の手段は無い（#693）。"
     )
 
@@ -1065,14 +1081,8 @@ def _check_review_coverage(args, global_repo):
         approved = _approved([item for page in comments for item in page], head)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError,
             AttributeError, TypeError, FuturesTimeout) as error:
-        # 期限切れのときは、読んだ人が取れる手当てを書く。範囲を分けて昇格する手順は書かない。
-        # head が `develop` でない PR は昇格と見なされず、記録の鎖の判定で止まる（`PROMOTION_REFS`）。
-        late = ""
-        if isinstance(error, (subprocess.TimeoutExpired, FuturesTimeout)):
-            late = (" gh か git の照会が時間内に終わらなかった（検査の期限は"
-                    f"{CHECK_DEADLINE_SECONDS}秒、gh の1回の上限は{GH_TIMEOUT_SECONDS}秒）。"
-                    "gh の応答が遅いときと、昇格の範囲の commit が多いときに起きうる。"
-                    "時間を置いて再実行し、続けて起きるなら所有者に相談する（#822）。")
+        # 期限切れのときは、読んだ人が取れる手当てを書く（`_late_hint`）。
+        late = _late_hint(error)
         _deny(
             "`gh pr merge` の前に、レビューの記録がつながっているかを確認できなかった"
             f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{late}"
@@ -1088,9 +1098,17 @@ def _check_review_coverage(args, global_repo):
 
 
 def main():
-    # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。
+    # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。終わったら戻す。同じprocessで
+    # 後から検査の関数を呼ぶ（testの）ときに、古い期限を引き継がせない。
     global _hook_deadline
     _hook_deadline = time.monotonic() + HOOK_DEADLINE_SECONDS
+    try:
+        return _main()
+    finally:
+        _hook_deadline = None
+
+
+def _main():
     skip = os.environ.get(SKIP_ENV) == "1"
     try:
         payload = hook_input.read_payload()

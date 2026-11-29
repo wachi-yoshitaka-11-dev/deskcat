@@ -609,7 +609,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                 self.assertDenied(output, "TimeoutExpired")
                 # 取れる手当て（再実行、所有者への相談）を書き、範囲を分ける手順は書かない。
                 self.assertIn("時間を置いて再実行", _reason(output))
-                self.assertNotIn("分け", _reason(output))
+                self.assertNotIn("範囲を分け", _reason(output))
 
     def test_other_failures_do_not_mention_the_deadline(self):
         self._log((self.base, self.head))
