@@ -52,12 +52,15 @@ hookの一覧と回避手順は[hookが止めたとき](#hookが止めたとき)
 - **次の担当に要ることは、IssueかPull Requestに書く。** 指示書（`WORK-INSTRUCTIONS-*.md`）は`.gitignore`で
   外してあり、Gitに入らない。
 - **指示書を唯一の置き場にしない。** Issue／Pull RequestのURLを渡す。用の済んだ指示書は消してよい。
-- **基点を書く。** 対象のbase branchと、確かめたcommitの40桁のSHAを冒頭に書く。
+- **基点を書く。** 対象のbase branchと、確かめたcommitの40桁のSHAと、確かめた日時を冒頭に書く。
 - **走らせる端末を書く。** [Machine Profiles](docs/toolchains/machine-profiles.md)の名前で書く。人が判断や
   現物を担う段でも、セッションが走る端末を書く。
 - **触ってよい範囲と、触ってはいけないもの（file、Pull Requestの番号）を書く。**
+- **判断の出所を書く。** 誰の判断か（人間・PM・AI）と、人間が承認済みか未承認かを分ける。
+- **完了の条件と、引き継ぐときは未実行の確かめと残件を書く。**
 - **その作業に固有のことだけを書く。** この文書の中身（Pull Requestの規約、レビューの仕組み、検証のコマンド）を
-  写さない。定型が長いほど、その中の1行は読まれない。
+  写さない。定型が長いほど、その中の1行は読まれない。機械で確かめられる手順は、
+  `.claude/skills/deskcat-preflight`の名前を挙げるだけでよい。
 
 ## Issueの範囲
 

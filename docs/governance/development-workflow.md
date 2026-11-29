@@ -47,7 +47,7 @@ Issueを作らずPull Requestで直す。boardのmetadata記入漏れは直接�
 
 1. working treeを確認する。
 2. `AGENTS.md`とリンクされた仕様を読む。
-3. 期待される結果を内部的に言語化する。引き継ぎがある場合は、[AGENTS.md](../../AGENTS.md)の「セッションの役割」に従って根拠の版・適用条件・承認の出所を照合する。渡し方は[CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)が持つ。
+3. 期待される結果を内部的に言語化する。引き継ぎがある場合は、[AGENTS.md](../../AGENTS.md)の「セッションの役割」に従って根拠の版・適用条件・判断の出所を照合する。渡し方は[CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)が持つ。
 4. リスクと`TBD`を特定する。
 5. テスト可能な最小の変更を設計する。
 6. 可能であれば、先に失敗するtestを追加または更新する。

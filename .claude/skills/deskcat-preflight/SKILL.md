@@ -13,7 +13,7 @@ description: DeskCatの作業で、着手前・push前・merge前・merge後に�
 **ここへ規則を書き写さない。**書き写すと同じ規則が3箇所になり、片方だけを見た判断が起きる。
 それは
 [CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)が
-禁じていることそのものである。
+指示書に禁じていることと同じである。
 
 **このskillが要る理由は、指示書へ定型を書き写す運用をやめたためである。**
 消えた分を人の記憶に置くと踏まれる。実行できるものは実行へ移す。
