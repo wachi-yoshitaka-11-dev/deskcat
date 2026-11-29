@@ -28,7 +28,9 @@ module body_shell() {
         // 後ろの壁の厚みの分を、左右の壁ごと切り離す（後ろの壁の板がここに入る）
         rear_slab();
         power_hole();
+        led_holes();
     }
+    led_sleeves();
     // 床の上の板（B1、B2）の位置決め
     translate([B1_POS.x, B1_POS.y, 0]) corner_guides([B1_SIZE.x, B1_SIZE.y], t = GUIDE_T);
     translate([B2_POS.x, B2_POS.y, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], t = GUIDE_T);
@@ -66,6 +68,47 @@ module power_hole() {
         translate([-WALL - 1, BODY_IN.y - POWER_HOLE_FROM_REAR, POWER_HOLE_Z])
             rotate([0, 90, 0]) cylinder(d = d, h = WALL + 2);
 }
+
+// LED を見せる前の壁の穴。外の面から窓（LED_WINDOW_D）、内側の面から LED の太さの受け（LED_SEAT_D）を
+// 掘り、窓の縁として LED_FRONT_SKIN を残す。y＝0 が前の壁の内側の面、y＝−WALL が外の面。
+module led_holes() {
+    for (x = LED_X) {
+        translate([x, -WALL - 1, LED_Z]) rotate([-90, 0, 0]) cylinder(d = LED_WINDOW_D, h = WALL + 2);
+        translate([x, -WALL + LED_FRONT_SKIN, LED_Z]) rotate([-90, 0, 0])
+            cylinder(d = LED_SEAT_D, h = WALL - LED_FRONT_SKIN + LED_SLEEVE_L + 1);
+    }
+}
+
+// LED を差し込む筒。前の壁の内側の面から後ろへ立てる（中は led_holes() の受けと同じ径）。
+module led_sleeves() {
+    for (x = LED_X)
+        translate([x, 0, LED_Z]) rotate([-90, 0, 0]) difference() {
+            cylinder(d = LED_SEAT_D + 2 * LED_SLEEVE_T, h = LED_SLEEVE_L);
+            translate([0, 0, -1]) cylinder(d = LED_SEAT_D, h = LED_SLEEVE_L + 2);
+        }
+}
+
+// LED の窓と筒が、前の壁の平らな所に収まり、B3 の位置決め、ふたの差し込む縁、前足に当たらないこと。
+module check_leds() {
+    r = LED_SEAT_D / 2 + LED_SLEEVE_T;            // 筒の外の半径
+    b3_x0 = B3_X - BOARD_GAP - GUIDE_T;           // B3 の位置決めの縁の左の端
+    b3_x1 = B3_X + BB601_SIZE.x + BOARD_GAP + GUIDE_T;
+    flat_x0 = CORNER_R - WALL;                     // 前の角の丸めが終わる所（内側）
+    lid_z = BODY_IN.z - LID_LIP - FIT;             // ふたの差し込む縁の下の端
+    paw_top = PAW_HEIGHT - FLOOR;                  // 前足の上の端（床の内側の面から）
+    assert(LED_WINDOW_D < LED_D - LED_TOL, "窓が LED より太く、LED が外へ抜ける");
+    assert(LED_FRONT_SKIN < WALL, "窓の縁が前の壁より厚い");
+    for (x = LED_X) {
+        assert(apart([x - r, x + r], [b3_x0, b3_x1]), str("LED の筒が B3 の位置決めの縁に当たる：x ", x));
+        assert(x - r >= flat_x0 && x + r <= BODY_IN.x - flat_x0, str("LED の筒が前の角の丸めに掛かる：x ", x));
+    }
+    assert(LED_Z + r <= lid_z, "LED の筒が、ふたの差し込む縁に当たる");
+    assert(LED_Z - r >= paw_top, "LED の窓が前足に掛かる");
+    echo(str("モデルの値（現物で確かめていない）：LED の筒の外の径 ", 2 * r, "、筒の上の端からふたの縁まで ",
+             lid_z - (LED_Z + r), "、B3 の位置決めの縁から左の筒まで ", min(LED_X) - r - b3_x1,
+             "、右の筒から前の角の丸めまで ", BODY_IN.x - flat_x0 - (max(LED_X) + r)));
+}
+check_leds();
 
 // コンセプト画像の前足。床の前の縁に、半球を2つ置く（見た目だけ）。
 module front_paws() {
