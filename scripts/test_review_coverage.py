@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -432,9 +433,9 @@ class ReviewRecordHookTests(unittest.TestCase):
         return link
 
     def test_review_window_stops_subagent_writes_to_the_repository(self):
-        """レビューの skill の間、同じ session の subagent は作業ツリーと Git の状態を変えられない（#828）。
+        """レビューの skill の間、同じ session の subagent は作業ツリーへ Write 系で書けない（#828）。
 
-        作業ツリーの外（scratchpad、/tmp）への書き込み、Git の状態を変えない git、main の文脈、
+        作業ツリーの外（scratchpad、/tmp）への書き込み、Bash（前後の比べで知らせる）、main の文脈、
         ほかの session は止めない。
         """
         first = self.repo.shas[0]
@@ -444,28 +445,12 @@ class ReviewRecordHookTests(unittest.TestCase):
             for name, result, denied in (
                 ("作業ツリーへの Write", self._tool("Write", {"file_path": inside, "content": "x"}), True),
                 ("相対 path の Edit", self._tool("Edit", {"file_path": "f.txt"}), True),
-                (".git の中への Write", self._tool("Write", {"file_path": str(Path(self.repo.root, ".git", "x"))}), True),
-                ("git worktree add", self._tool("Bash", {"command": f"git worktree add {outside}/w"}), True),
-                ("git -C で checkout", self._tool("Bash", {"command": f"cd /tmp && git -C {self.repo.root} checkout -- f.txt"}), True),
-                ("外に見える symlink を通した Write", self._tool("Write", {"file_path": str(self._link(outside))}), True),
                 ("cwd からの .. を含む相対 path", self._tool("Write", {"file_path": "x/../f.txt"}), True),
-                ("git branch -D", self._tool("Bash", {"command": "git branch -D old"}), True),
-                ("git branch -rd", self._tool("Bash", {"command": "git branch -rd origin/x"}), True),
-                ("git branch foo（作る）", self._tool("Bash", {"command": "git branch foo"}), True),
-                ("git tag v1（作る）", self._tool("Bash", {"command": "git tag v1"}), True),
-                ("git update-ref -d", self._tool("Bash", {"command": "git update-ref -d refs/heads/old"}), True),
-                ("git notes add", self._tool("Bash", {"command": "git notes add -m x"}), True),
-                ("git bisect start", self._tool("Bash", {"command": "git bisect start HEAD HEAD~1"}), True),
-                ("git -C . worktree add", self._tool("Bash", {"command": "git -C . worktree add /tmp/z"}), True),
-                ("git -c x=y -C . log", self._tool("Bash", {"command": "git -c x=y -C . log --oneline"}), False),
-                ("git branch --show-current", self._tool("Bash", {"command": "git branch --show-current"}), False),
-                ("git branch --contains", self._tool("Bash", {"command": "git branch --contains HEAD"}), False),
-                ("git tag --list", self._tool("Bash", {"command": "git tag --list 'v*'"}), False),
-                ("git worktree list", self._tool("Bash", {"command": "git worktree list"}), False),
-                ("git stash list", self._tool("Bash", {"command": "git stash list"}), False),
-                ("git notes show", self._tool("Bash", {"command": "git notes show HEAD"}), False),
+                ("外に見える symlink を通した Write", self._tool("Write", {"file_path": str(self._link(outside))}), True),
+                (".git の中への Write", self._tool("Write", {"file_path": str(Path(self.repo.root, ".git", "x"))}), True),
                 ("作業ツリーの外への Write", self._tool("Write", {"file_path": str(Path(outside, "a.json"))}), False),
-                ("git status", self._tool("Bash", {"command": "git status && git diff"}), False),
+                ("Bash の git（前後の比べで知らせる）", self._tool("Bash", {"command": f"git worktree add {outside}/w"}), False),
+                ("作業ツリーの外の repository の git", self._tool("Bash", {"command": f"cd {outside} && git init -q g"}), False),
                 ("main の文脈", self._tool("Write", {"file_path": inside}, agent=None), False),
                 ("ほかの session", self._tool("Write", {"file_path": inside}, session="s2"), False),
             ):
@@ -475,14 +460,86 @@ class ReviewRecordHookTests(unittest.TestCase):
         self._skill("PostToolUse", "x", tool_use_id="r1", response={"success": True, "result": REPORT})
         self.assertFalse(self._denied(self._tool("Write", {"file_path": inside})))
 
-    def test_review_window_expires(self):
-        """後の hook が来ずに印が残っても、`REVIEW_WINDOW_SECONDS` を過ぎたら止めない（止めない側に倒れる）。"""
+    def test_review_reports_changes_made_during_the_review(self):
+        """後の hook は写しを比べ、レビューの間に worktree が変わっていれば exit 2 で知らせる（#828）。
+
+        変わらなければ何も出さない。変わったもの（追跡の外の file）を名前で示し、別の session の
+        作業のせいのこともあると書く。
+        """
+        first = self.repo.shas[0]
+        self._skill("PreToolUse", f"{first}..HEAD", tool_use_id="q1")
+        self.assertEqual(
+            self._skill("PostToolUse", "x", tool_use_id="q1", response={"success": True, "result": REPORT}),
+            (0, None))
+        self._skill("PreToolUse", f"{first}..HEAD", tool_use_id="q2")
+        Path(self.repo.root, "left-by-review.txt").write_text("x", encoding="utf-8")
+        code, output = self._skill("PostToolUse", "x", tool_use_id="q2",
+                                   response={"success": True, "result": REPORT})
+        self.assertEqual((code, output), (2, None))
+        notice = _hook.stderr.decode("utf-8")
+        self.assertIn("left-by-review.txt", notice)
+        self.assertIn("別の session", notice)
+        # 印は後の hook で消える（知らせは1回だけ）。
+        self.assertEqual(list(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR).glob("*.json")), [])
+
+    def test_review_reports_further_changes_to_an_already_changed_file(self):
+        """前から変更のあった file をさらに書き換えても、status の行は変わらないが、中身の比べで知らせる。"""
+        Path(self.repo.root, "f.txt").write_text("before the review", encoding="utf-8")
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="m1")
+        Path(self.repo.root, "f.txt").write_text("changed during the review", encoding="utf-8")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="m1", response={"success": True, "result": REPORT})
+        self.assertEqual(code, 2)
+        self.assertIn("追跡している file の中身が変わった", _hook.stderr.decode("utf-8"))
+
+    def test_commit_in_another_worktree_is_not_reported(self):
+        """ほかの worktree の commit で、そちらの HEAD が変わっても知らせない（worktree は path だけを比べる）。"""
+        with tempfile.TemporaryDirectory() as parent:
+            other = str(Path(parent, "other"))
+            self.repo._git("worktree", "add", "-q", "-b", "other", other)
+            self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="o1")
+            subprocess.run(["git", "-C", other, *GIT_IDENTITY, "commit", "-q", "--allow-empty", "-m", "o"],
+                           check=True, capture_output=True)
+            result = self._skill("PostToolUse", "x", tool_use_id="o1",
+                                 response={"success": True, "result": REPORT})
+            self.repo._git("worktree", "remove", "--force", other)
+        self.assertEqual(result, (0, None))
+
+    def test_fix_run_does_not_open_the_window(self):
+        """`--fix` は直しを作業ツリーに書く実行なので、窓を開かない（止めも知らせもしない）。"""
+        self._skill("PreToolUse", f"--fix {self.repo.shas[0]}..HEAD", tool_use_id="x1")
+        self.assertFalse(self._denied(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})))
+        self.assertFalse(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR, "x1.json").exists())
+
+    def test_snapshot_timeout_is_reported(self):
+        """写しが時間切れになったら、止めも知らせもしないが、時間切れと stderr に出す。"""
+        with mock.patch.object(record, "WINDOW_GIT_TIMEOUT_SECONDS", 0.0001):
+            payload = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": self.repo.root,
+                       "tool_use_id": "t9", "session_id": "s1", "agent_id": "a",
+                       "tool_input": {"skill": "code-review", "args": "high --max-findings all"}}
+            raw = io.BytesIO()
+            err = io.TextIOWrapper(raw, encoding="utf-8")
+            with mock.patch.object(record.hook_input, "read_payload", return_value=payload), \
+                    contextlib.redirect_stderr(err):
+                code = record.main()
+                err.flush()
+        self.assertEqual(code, 1)
+        self.assertIn("時間切れ", raw.getvalue().decode("utf-8"))
+
+    def test_review_window_expires_and_is_swept(self):
+        """後の hook が来ずに印が残っても、`REVIEW_WINDOW_SECONDS` を過ぎたら止めない（止めない側に倒れる）。
+
+        新しい印を置くときに、切れた印と、読めずに古い印を消す。
+        """
         window = Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR)
         window.mkdir()
-        Path(window, "old.json").write_text(
-            json.dumps({"session": "s1", "at": time.time() - record.REVIEW_WINDOW_SECONDS - 1}),
-            encoding="utf-8")
+        old = time.time() - record.REVIEW_WINDOW_SECONDS - 1
+        Path(window, "old.json").write_text(json.dumps({"session": "s1", "at": old}), encoding="utf-8")
+        broken = Path(window, "broken.json")
+        broken.write_text('{"session"', encoding="utf-8")
+        os.utime(broken, (old, old))
         self.assertFalse(self._denied(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})))
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="r2")
+        self.assertEqual(sorted(m.name for m in window.glob("*.json")), ["r2.json"])
 
     def test_review_windows_of_two_reviews_do_not_erase_each_other(self):
         """2つのレビューの印は別の file なので、片方の後の hook でもう片方の印が消えない。"""
@@ -492,6 +549,8 @@ class ReviewRecordHookTests(unittest.TestCase):
         self._skill("PostToolUse", "x", tool_use_id="b1", session="s2",
                     response={"success": True, "result": REPORT})
         self.assertTrue(self._denied(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})))
+        self.assertEqual([m.name for m in Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR).glob("*.json")],
+                         ["a1.json"])
 
     def test_broken_marker_is_reported_not_silent(self):
         """読めない印は飛ばすが、黙らない（stderr に出す）。"""
@@ -502,10 +561,26 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertFalse(self._denied(result))
         self.assertIn("読めない", _hook.stderr.decode("utf-8"))
 
-    def test_log_protection_runs_even_inside_the_window(self):
-        """窓の検査の後でも、log の保護は走る（窓の検査で止めない command でも、log 名で止める）。"""
-        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="r5")
-        self.assertTrue(self._denied(self._tool("Bash", {"command": f"echo x >> .git/{rc.LOG_NAME}"})))
+    @unittest.skipIf(os.name == "nt", "git の包みを `#!/bin/sh` の script で置くため、POSIX でだけ走らせる")
+    def test_log_protection_runs_when_the_window_check_fails(self):
+        """窓の検査が例外を出しても、log の保護は走る（窓の検査で log の保護を飛ばさない）。
+
+        `git worktree list` だけが失敗する git の包みを PATH の先に置き、窓を開いた状態で log へ
+        Write させる。log の保護が deny し、窓の検査の失敗は stderr に出る。
+        """
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="r6")
+        real = shutil.which("git")
+        with tempfile.TemporaryDirectory() as shim:
+            git = Path(shim, "git")
+            git.write_text(f'#!/bin/sh\nfor a in "$@"; do [ "$a" = worktree ] && exit 1; done\nexec "{real}" "$@"\n',
+                           encoding="utf-8")
+            git.chmod(0o755)
+            payload = {"hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": self.repo.root,
+                       "tool_use_id": "w", "session_id": "s1", "agent_id": "agent-2",
+                       "tool_input": {"file_path": str(self.repo.log)}}
+            result = _hook(payload, self.repo.root,
+                           session_env={"PATH": f"{shim}{os.pathsep}{os.environ['PATH']}"})
+        self.assertTrue(self._denied(result), result)
 
     def test_denied_review_does_not_open_the_window(self):
         """記録の側が止めた実行（ターミナルの background）はレビューが走らないので、印を置かない。"""

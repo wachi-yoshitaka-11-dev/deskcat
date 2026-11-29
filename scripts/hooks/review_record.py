@@ -49,35 +49,51 @@
    含む Bash／PowerShell を拒否する。log を書くのはこの hook だけである。
 3. **レビューの間、subagent に作業ツリーを変えさせない**（#828 の作業リストの4）。subagent の中の
    Skill（`code-review`）の前の hook で、git の共通の dir の `REVIEW_WINDOW_DIR` に、Skill の
-   `tool_use_id` ごとの印の file（session と時刻）を作り、後の hook で消す。作る・消すだけにして、
-   読み直して書き戻すことはしない（worktree の session が同時に書いても、印が消えない）。
-   印がある間、同じ session の subagent（`agent_id` がある）からの次の呼び出しを拒否する。
-   - Write／Edit／MultiEdit／NotebookEdit で、path（realpath で比べる）がこの repository の worktree
-     のどれか、または git の共通の dir の中にあるもの。scratchpad や `/tmp` など、作業ツリーの外への
-     書き込みは止めない（レビュー役が、commit の写しや指摘の JSON を置くため）。worktree の一覧は、
-     窓が開いているときだけ取る。
-   - Bash／PowerShell で、読むだけでない git を呼ぶもの。**許す一覧で見る**（`READ_ONLY_GIT_COMMANDS`、
-     `READ_ONLY_GIT_FORMS`、一覧を出すだけの `branch`／`tag`、`config --get` など）。一覧に無い
-     subcommand は止める。書き換える subcommand を列挙すると抜けが尽きないため（1巡目のレビュー）。
-     global option（`-C`、`-c`、`--git-dir`、`--work-tree`）は飛ばしてから見る。
-   - main の文脈（`agent_id` が無い）は止めない。log の保護（2）を先に走らせ、この検査で例外が
-     出ても log の保護は抜けない。
+   `tool_use_id` ごとの印の file（session、時刻、Skill を呼んだ cwd の worktree の状態の写し）を作る。
+   写しは、HEAD、追跡の外も含む `git status --porcelain`、追跡している file と追跡の外の file の中身の
+   hash、worktree の path の一覧。`--fix` の実行（直しを書く）では窓を開かない。一時の名前に書いてから
+   置き換え、作る・消すだけにする（同時に書いても、書きかけを読んでも、印が壊れない）。切れた印は、
+   新しい印を置くときに消す。
+   - **止める：**印がある間（`REVIEW_WINDOW_SECONDS`、30分）、同じ session の subagent（`agent_id`
+     がある）からの Write／Edit／MultiEdit／NotebookEdit で、path（realpath で比べる）がこの
+     repository の worktree のどれか、または git の共通の dir の中にあるもの。scratchpad や `/tmp`
+     など、作業ツリーの外への書き込みは止めない（レビュー役が、commit の写しや指摘の JSON を置くため）。
+     worktree の一覧は、窓が開いているときだけ取る。main の文脈は止めない。log の保護（2）を先に
+     走らせ、この検査で例外が出ても log の保護は抜けない。
+   - **知らせる：**後の hook で写しを取り直して比べ、違えば exit 2（`CHANGED_NOTICE`）で、変わった
+     ものを stderr に出す。PostToolUse の exit 2 の stderr は Claude に届く。tool はもう走った後なので
+     止めはせず、変えたものは残る（#828 の2件、file の書き換えと一時の worktree は、どちらも後から
+     気付けば戻せる形だった）。
+   - Bash は見ない。字句で git を見分けて止める形は、止める一覧でも許す一覧でも穴が出た（#834 の
+     後の PR のレビューの1巡目と2巡目。`git branch -v foo`、`git apply --check --apply`、
+     `git diff --output=x`、作業ツリーの外の repository の git まで止める、など）。前後の比べなら、
+     redirect や `python -c` での変化も見つかる。
    - 見分けずに時間の窓で止める理由：hook の入力には、Skill が起こした subagent を指す値が無い
      （2026-11-29 に確かめた。SubagentStart にも起こした側の値は無く、`prompt_id` は session の中で
      時とともに替わる値で、レビューでない subagent も同じ値を持ちうる）。レビューの skill は、
      fork の下の general-purpose の subagent の中で走る。そのため、窓の間は、同じ session の
-     どの subagent の書き込みも止める。今の手順に、レビュー中に並べて書き込む作業は無い。
+     どの subagent の Write 系も止める。今の手順に、レビュー中に並べて書き込む作業は無い。
    - **限界：**止めるのは、レビュー役がふだん作業ツリーを変えるのを防ぐためで、悪意のある書き込み
-     を防ぐものではない。Bash は git の呼び出しの字句だけを見るので、`>` の redirect、`python -c` の
-     書き込み、`sed -i` などは抜ける。印は `REVIEW_WINDOW_SECONDS`（30分）で切れたものとして扱う
-     （2026-11-29 のレビューは長くて約9分だった）。切れた後は止めない側に倒れ、30分を超えるレビューは
-     途中から守られない。Esc での中断や Skill の失敗で後の hook が来ないと、印が最長30分残り、その間は
-     同じ session の subagent の書き込みが止まる（main の文脈は止まらない。deny の文に印の file の
-     場所を書く）。窓の検査の git は `WINDOW_GIT_TIMEOUT_SECONDS`（5秒）で切り、切れたら止めない側に
-     倒れる（hook ごとの時間切れも、止めない側に倒れる）。cwd が repository の外の subagent は見ない。
-     background で走った skill は後の hook がすぐ来るので、窓がすぐ閉じる（ターミナルで範囲を渡した
-     実行は、上の1で止める）。印を読めない・書けないとき、worktree の一覧を取れないときは止めないが、
-     黙らず stderr に出す。
+     を防ぐものではない。
+     - 比べるのは、Skill を呼んだ cwd の worktree と worktree の一覧だけである。ほかの worktree の
+       中の file を Bash で変えても見つからない（Write 系は、どの worktree でも止める）。ほかの
+       branch の ref も比べない。
+     - 誤って知らせることがある。同じ worktree で別の session か main の会話が、レビューの間に
+       作業すれば、その変化も知らせる（例：確かめ専用のセッション D は #824 の worktree でレビューを
+       走らせ、同じ worktree で B が作業している）。止めないので、害は読み違えだけである。知らせの文に
+       そのことを書く。
+     - 印は30分で切れたものとして扱う（2026-11-29 のレビューは長くて約9分だった）。切れた後は止め
+       ない側に倒れ、30分を超えるレビューは途中から守られない。Esc での中断や Skill の失敗で後の
+       hook が来ないと、印が最長30分残り、その間は同じ session の subagent の Write 系が止まる
+       （main の文脈は止まらない。deny の文に印の file の場所を書く）。知らせもその場合は出ない。
+     - 窓の検査の git は、1回ごとに `WINDOW_GIT_TIMEOUT_SECONDS`（5秒）で切る。切れたら止めない
+       側に倒れる（hook ごとの時間切れも同じ）。cwd が repository の外の subagent は見ない。
+     - 写しは追跡の外の file の中身も読む（`.gitignore` にあるものは除く）。build の出力や大きな
+       一時の file が `.gitignore` に無いと、写しが時間切れになり、その実行では止めも知らせもしない
+       （黙らず、時間切れと stderr に出す）。
+     - background で走った skill は後の hook がすぐ来るので、窓がすぐ閉じ、比べても変化は出ない
+       （ターミナルで範囲を渡した実行は、上の1で止める）。
+     - 印を読めない・書けないとき、写しを取れないときは止めないが、黙らず stderr に出す。
 
 **限界：**この hook は、fork が範囲の全部を実際に読んだかまでは確かめない。
 **止めるのはうっかりの書き込みで、意図的な偽りは前提にしない。**shell の command に log の名前が
@@ -94,6 +110,7 @@ exit 1 は、Claude Code では tool を止めないエラーとして扱われ�
 """
 
 import datetime
+import hashlib
 import json
 import os
 import subprocess
@@ -101,7 +118,6 @@ import sys
 import time
 from pathlib import Path
 
-import command_line
 import hook_input
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -118,25 +134,11 @@ REVIEW_WINDOW_DIR = "deskcat-review-window"
 REVIEW_WINDOW_SECONDS = 30 * 60
 # 窓の検査で呼ぶ git の1回の上限。hook の上限（30秒）より十分に短くする。切れたら止めない側に倒れる。
 WINDOW_GIT_TIMEOUT_SECONDS = 5
-# 窓の間に subagent に許す git（読むだけのもの）。ここに無い subcommand は止める（許す一覧）。
-READ_ONLY_GIT_COMMANDS = frozenset((
-    "blame", "cat-file", "describe", "diff", "for-each-ref", "grep", "log", "ls-files", "ls-tree",
-    "merge-base", "name-rev", "range-diff", "rev-list", "rev-parse", "shortlog", "show", "show-ref",
-    "status", "whatchanged",
-))
-# 形を見て許す subcommand：(subcommand, その次の字句) が読むだけの形。
-READ_ONLY_GIT_FORMS = frozenset((
-    ("worktree", "list"), ("stash", "list"), ("stash", "show"), ("notes", "show"), ("notes", "list"),
-    ("reflog", "show"),
-))
-# `branch` と `tag` は、名前を位置引数で渡すと作る形になる。次の option だけで、位置引数が無いか、
-# 位置引数が `LISTING_OPTIONS` の後の pattern だけのときに限り許す。
-LISTING_OPTIONS = frozenset((
-    "-l", "--list", "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--show-current",
-    "--contains", "--no-contains", "--merged", "--no-merged", "--points-at", "--sort", "--format",
-    "--column", "--no-column", "--color", "--no-color", "-n", "--ignore-case", "--omit-empty",
-))
-
+# 後の hook で、前の hook の写しと違うと知らせるときの exit code。PostToolUse の exit 2 の stderr は
+# Claude に届く（Claude Code の hooks の文書）。tool はもう走った後なので、止めはしない。
+CHANGED_NOTICE = 2
+# 知らせに並べる、変わった status の行の数の上限。
+CHANGED_LINES_SHOWN = 20
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 SHELL_TOOLS = ("Bash", "PowerShell")
 
@@ -267,9 +269,14 @@ def _same_path(candidate, target, cwd):
         return False
 
 
-def _window_dir(cwd):
-    log = review_coverage.log_path(cwd)
-    return None if log is None else log.parent / REVIEW_WINDOW_DIR
+def _window_dir(common):
+    return Path(common) / REVIEW_WINDOW_DIR
+
+
+def _common_dir(cwd):
+    """git の共通の dir。窓の検査では、この1回だけを呼ぶ（上限は `WINDOW_GIT_TIMEOUT_SECONDS`）。"""
+    log = review_coverage.log_path(cwd, time.monotonic() + WINDOW_GIT_TIMEOUT_SECONDS)
+    return None if log is None else log.parent
 
 
 def _marker_name(tool_use_id):
@@ -277,58 +284,161 @@ def _marker_name(tool_use_id):
     return "".join(ch for ch in tool_use_id if ch.isalnum() or ch in "_-") + ".json"
 
 
+def _window_git(args, cwd):
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                            encoding="utf-8", timeout=WINDOW_GIT_TIMEOUT_SECONDS)
+    if result.returncode != 0:
+        raise subprocess.SubprocessError(f"git {' '.join(args)} が失敗した（{result.stderr.strip()}）")
+    return result.stdout
+
+
+def _digest(text):
+    return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def _snapshot(cwd):
+    """Skill を呼んだ cwd の worktree の状態の写し。
+
+    HEAD、追跡の外も含む status、追跡している file の変更の中身（`git diff HEAD` の hash）、追跡の外の
+    file の中身（`git hash-object` の hash）、worktree の path の一覧。status の行だけでは、前から
+    変更のあった file をさらに書き換えても変わらないので、中身も比べる。worktree は path だけを比べる
+    （ほかの worktree の commit で HEAD の行が変わっても、知らせない）。
+    """
+    untracked = [path for path in _window_git(["ls-files", "-o", "--exclude-standard", "-z"], cwd)
+                 .split("\0") if path]
+    contents = ""
+    if untracked:
+        result = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=cwd, input="\n".join(untracked),
+                                capture_output=True, text=True, encoding="utf-8",
+                                timeout=WINDOW_GIT_TIMEOUT_SECONDS)
+        contents = result.stdout if result.returncode == 0 else f"hash-object failed {result.returncode}"
+    return {
+        "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
+        "status": sorted(_window_git(["status", "--porcelain=v1", "-uall"], cwd).splitlines()),
+        "tracked": _digest(_window_git(["diff", "HEAD", "--binary"], cwd)),
+        "untracked": _digest("\n".join(untracked) + "\n" + contents),
+        "worktrees": sorted(line for line in _window_git(["worktree", "list", "--porcelain"], cwd)
+                            .splitlines() if line.startswith("worktree ")),
+    }
+
+
+def _changes(before, after):
+    """2つの写しの違いを、人が読める行にする。違いが無ければ空の list。"""
+    lines = []
+    if before.get("head") != after.get("head"):
+        lines.append(f"HEAD：{str(before.get('head'))[:7]} → {str(after.get('head'))[:7]}")
+    old, new = set(before.get("status") or []), set(after.get("status") or [])
+    changed = [f"status：消えた行 {line!r}" for line in sorted(old - new)]
+    changed += [f"status：増えた行 {line!r}" for line in sorted(new - old)]
+    lines.extend(changed[:CHANGED_LINES_SHOWN])
+    if len(changed) > CHANGED_LINES_SHOWN:
+        lines.append(f"status：ほか {len(changed) - CHANGED_LINES_SHOWN} 行")
+    if not changed:
+        if before.get("tracked") != after.get("tracked"):
+            lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
+        if before.get("untracked") != after.get("untracked"):
+            lines.append("追跡の外の file の中身が変わった（`git status` で確かめる）")
+    if before.get("worktrees") != after.get("worktrees"):
+        lines.append("worktree の一覧が変わった（`git worktree list` で確かめる）")
+    return lines
+
+
+def _sweep(directory, now):
+    """切れた印と、読めずに古い印を消す（後の hook が来なかった印を残し続けない）。"""
+    for marker in directory.glob("*.json"):
+        try:
+            data = json.loads(marker.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("印の形が object でない")
+            expired = now - float(data.get("at", 0)) >= REVIEW_WINDOW_SECONDS
+        except (OSError, ValueError, TypeError, AttributeError):
+            try:
+                expired = now - marker.stat().st_mtime >= REVIEW_WINDOW_SECONDS
+            except OSError:
+                continue
+        if expired:
+            marker.unlink(missing_ok=True)
+
+
 def _review_window(payload, event):
-    """subagent の中の Skill（`code-review`）の前で印を置き、後で消す（#828 の作業リストの4）。"""
-    if not _is_review_skill(payload.get("tool_input")):
-        return
+    """subagent の中の Skill（`code-review`）の前で印と写しを置き、後で比べて消す（#828 の作業リストの4）。
+
+    後の hook で写しが違えば、知らせの文を返す（main が exit 2 で stderr に出す）。違わなければ None。
+    """
+    tool_input = payload.get("tool_input")
+    if not _is_review_skill(tool_input):
+        return None
+    args = tool_input.get("args")
+    if event == "PreToolUse" and isinstance(args, str) and "--fix" in args.split():
+        # `--fix` は直しを作業ツリーに書く実行なので、窓を開かない（止めも知らせもしない）。
+        return None
     agent_id = payload.get("agent_id")
     tool_use_id = payload.get("tool_use_id")
     session = payload.get("session_id")
     if not all(isinstance(value, str) and value for value in (agent_id, tool_use_id, session)):
-        return
-    directory = _window_dir(payload.get("cwd") or None)
-    if directory is None:
+        return None
+    cwd = payload.get("cwd") or None
+    common = _common_dir(cwd)
+    if common is None:
         raise OSError("git の共通の dir が分からないので、レビューの間の印を置けない")
+    directory = _window_dir(common)
     marker = directory / _marker_name(tool_use_id)
+    now = time.time()
     if event == "PreToolUse":
         directory.mkdir(parents=True, exist_ok=True)
-        marker.write_text(json.dumps({"session": session, "at": time.time()}), encoding="utf-8")
-    else:
+        _sweep(directory, now)
+        record = {"session": session, "at": now, "cwd": cwd, "snapshot": _snapshot(cwd)}
+        # 一時の名前（`.json` で終わらない）に書いてから置き換える。読む側が書きかけを読まない。
+        temporary = marker.with_name(marker.name + f".{os.getpid()}.tmp")
+        try:
+            temporary.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            os.replace(temporary, marker)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return None
+    try:
+        data = json.loads(marker.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    finally:
         marker.unlink(missing_ok=True)
+    before = data.get("snapshot") if isinstance(data, dict) else None
+    if not isinstance(before, dict):
+        raise ValueError(f"レビューの間の印 {marker} の形が違うので、前後を比べられない")
+    # 前の hook と同じ worktree で比べる（後の hook の cwd が違っても）。
+    lines = _changes(before, _snapshot(data.get("cwd") or cwd))
+    if not lines:
+        return None
+    return ("review_record: レビューの skill（`code-review`）が走っている間に、この worktree の状態が"
+            "変わった（#828 の作業リストの4）。レビュー役は file を変えない。変わったもの：\n- "
+            + "\n- ".join(lines)
+            + "\n戻すかどうかを確かめる。同じ worktree で別の session か main の会話が作業していれば、"
+            "そのせいのこともある。")
 
 
-def _review_running(payload, cwd):
+def _review_running(payload, directory):
     """同じ session の、切れていない印があるか。印を読めないものは、理由を stderr に出して飛ばす。"""
     session = payload.get("session_id")
-    if not isinstance(session, str) or not session:
-        return None
-    directory = _window_dir(cwd)
-    if directory is None or not directory.is_dir():
+    if not isinstance(session, str) or not session or not directory.is_dir():
         return None
     now = time.time()
     for marker in sorted(directory.glob("*.json")):
         try:
             data = json.loads(marker.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
+            if not isinstance(data, dict):
+                raise ValueError("印の形が object でない")
+            if data.get("session") == session and now - float(data.get("at", 0)) < REVIEW_WINDOW_SECONDS:
+                return marker
+        except (OSError, ValueError, TypeError) as error:
             hook_input.report(f"review_record: レビューの間の印 {marker} を読めない（{error}）")
-            continue
-        if isinstance(data, dict) and data.get("session") == session \
-                and now - float(data.get("at", 0)) < REVIEW_WINDOW_SECONDS:
-            return marker
     return None
 
 
-def _repository_roots(cwd):
+def _repository_roots(cwd, common):
     """この repository の worktree の path と、git の共通の dir。"""
-    result = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=cwd, capture_output=True,
-                            text=True, encoding="utf-8", timeout=WINDOW_GIT_TIMEOUT_SECONDS)
-    if result.returncode != 0:
-        raise subprocess.SubprocessError(f"git worktree list が失敗した（{result.stderr.strip()}）")
-    roots = [line[len("worktree "):] for line in result.stdout.splitlines()
-             if line.startswith("worktree ")]
-    log = review_coverage.log_path(cwd)
-    if log is not None:
-        roots.append(str(log.parent))
+    roots = [line[len("worktree "):] for line in _window_git(["worktree", "list", "--porcelain"], cwd)
+             .splitlines() if line.startswith("worktree ")]
+    roots.append(str(common))
     return [os.path.normcase(os.path.realpath(root)) for root in roots]
 
 
@@ -340,78 +450,34 @@ def _inside(candidate, roots, cwd):
     return any(target == root or target.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
 
 
-def _listing_only(args):
-    """`branch`／`tag` の引数が、一覧を出すだけの形か。位置引数は一覧の option の後の pattern だけ許す。"""
-    listing = False
-    for arg in args:
-        if arg.startswith("-"):
-            if arg.split("=", 1)[0] not in LISTING_OPTIONS:
-                return False
-            listing = True
-        elif not listing:
-            return False
-    return True
-
-
-def _read_only_git(args):
-    if not args:
-        return True
-    name = args[0]
-    if name in READ_ONLY_GIT_COMMANDS:
-        return True
-    if len(args) > 1 and (name, args[1]) in READ_ONLY_GIT_FORMS:
-        return True
-    if name in ("branch", "tag"):
-        return _listing_only(args[1:])
-    if name == "config":
-        return any(arg in ("--get", "--get-all", "--get-regexp", "--list", "-l") for arg in args[1:])
-    if name == "remote":
-        return all(arg in ("-v", "--verbose") for arg in args[1:])
-    if name == "apply":
-        return "--check" in args[1:]
-    return False
-
-
-def _changes_with_git(command):
-    """command の git の呼び出しに、読むだけでないものがあるか（許す一覧の外の subcommand）。"""
-    for args in command_line.invocations(command, "git"):
-        if not _read_only_git(command_line.skip_global_options(args, "git")):
-            return True
-    return False
-
-
 def _guard_review_window(payload, tool, tool_input):
-    """レビューの間、同じ session の subagent に作業ツリーと Git の状態を変えさせない（#828）。"""
+    """レビューの間、同じ session の subagent に作業ツリーへ Write 系で書かせない（#828）。
+
+    Bash は見ない（字句で git を見分ける形は、止める一覧でも許す一覧でも穴が出た）。Bash での
+    変化は、後の hook が写しを比べて知らせる（`_review_window`）。
+    """
     agent_id = payload.get("agent_id")
-    if not isinstance(agent_id, str) or not agent_id:
+    if not isinstance(agent_id, str) or not agent_id or tool not in WRITE_TOOLS:
+        return
+    paths = [tool_input.get(key) for key in ("file_path", "notebook_path", "path")]
+    paths = [value for value in paths if isinstance(value, str) and value]
+    if not paths:
         return
     cwd = payload.get("cwd") or None
-    if tool in SHELL_TOOLS:
-        command = tool_input.get("command")
-        if not (isinstance(command, str) and _changes_with_git(command)):
-            return
-        marker = _review_running(payload, cwd)
-        if marker is None:
-            return
-    elif tool in WRITE_TOOLS:
-        paths = [tool_input.get(key) for key in ("file_path", "notebook_path", "path")]
-        paths = [value for value in paths if isinstance(value, str) and value]
-        if not paths:
-            return
-        # 窓が開いているときだけ worktree の一覧を取る（ふだんの書き込みで git を増やさない）。
-        marker = _review_running(payload, cwd)
-        if marker is None:
-            return
-        roots = _repository_roots(cwd)
-        if not any(_inside(value, roots, cwd) for value in paths):
-            return
-    else:
+    common = _common_dir(cwd)
+    if common is None:
+        return
+    # 窓が開いているときだけ worktree の一覧を取る（ふだんの書き込みで git を増やさない）。
+    marker = _review_running(payload, _window_dir(common))
+    if marker is None:
+        return
+    if not any(_inside(value, _repository_roots(cwd, common), cwd) for value in paths):
         return
     _deny(
-        "レビューの skill（`code-review`）が走っている間は、subagent から作業ツリーと Git の状態を"
-        "変えられない（#828 の作業リストの4）。レビュー役は file を変えない。scratchpad など"
-        "作業ツリーの外への書き込みと、読むだけの git は止めない。レビューを中断したなどで印が残って"
-        f"いるなら、main の会話から `{marker}` を消す（印は {REVIEW_WINDOW_SECONDS // 60} 分で切れる）。"
+        "レビューの skill（`code-review`）が走っている間は、subagent からこの repository の作業ツリー"
+        "と git の dir へ書き込めない（#828 の作業リストの4）。レビュー役は file を変えない。scratchpad"
+        "など作業ツリーの外への書き込みは止めない。レビューを中断したなどで印が残っているなら、main の"
+        f"会話から `{marker}` を消す（印は {REVIEW_WINDOW_SECONDS // 60} 分で切れる）。"
     )
 
 
@@ -475,14 +541,26 @@ def main():
                 _record(payload, event)
             except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
                 failure = error
+            notice = None
             try:
-                _review_window(payload, event)
-            except (OSError, ValueError, TypeError) as error:
+                notice = _review_window(payload, event)
+            except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
                 # 印の失敗で、記録の理由を消さない。両方を出す。
-                hook_input.report(f"review_record: レビューの間の印を置けなかった"
-                                  f"（{type(error).__name__}: {error}）")
+                hint = ""
+                if isinstance(error, subprocess.TimeoutExpired):
+                    hint = ("。追跡の外の大きな file などで、前後の写しが時間切れになった。"
+                            "この実行では、止めも知らせもしない")
+                hook_input.report(f"review_record: レビューの間の印を扱えなかった"
+                                  f"（{type(error).__name__}: {error}）{hint}")
                 if failure is None:
                     return hook_input.NOTICE
+            if notice is not None:
+                # 変化の知らせはモデルに届けたいので、記録の失敗と重なっても exit 2 で返す。
+                hook_input.report(notice)
+                if failure is not None:
+                    hook_input.report(f"review_record: {event}/{tool} を記録できなかった"
+                                      f"（{type(failure).__name__}: {failure}）")
+                return CHANGED_NOTICE
             if failure is not None:
                 raise failure
     except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
