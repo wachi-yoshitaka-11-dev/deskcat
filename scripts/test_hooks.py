@@ -3226,22 +3226,20 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 )
 
     def test_command_substitution_on_one_line_is_still_missed(self):
-        """**引用の中の`$(...)`と`eval`の内側は今も素通りする。**
+        """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。引用の外の`$(...)`は、
-        `(`で語が切れるので拾う（#833）。**改行を挟んだ`$( )`の中の行も、行として拾う。**
-        その差を並べて固定する。**直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。置換の中の`(`／`)`／`;`で
+        語を切ると、閉じの`)`が区切りになり後ろの引数が落ちるので切らない（#833の2巡目）。
+        **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
+        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
         """
         for command in (
+            "echo $(git push origin develop)",
             'echo "$(git push origin develop)"',
             "eval 'git push origin develop'",
         ):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
-        self.assertEqual(
-            command_line.invocations("echo $(git push origin develop)", "git"),
-            [["push", "origin", "develop"]],
-        )
         self.assertEqual(
             command_line.invocations("MSG=$(\ngit push origin develop\n)", "git"),
             [["push", "origin", "develop"]],
@@ -3465,6 +3463,37 @@ class CommandLineSegmentsTests(unittest.TestCase):
         self.assertEqual(
             command_line.invocations("gh pr create --body 'a;b' --title x#y", "gh"),
             [["pr", "create", "--body", "a;b", "--title", "x#y"]],
+        )
+
+    def test_substitution_keeps_the_following_arguments(self):
+        """置換の後ろの引数を、前と同じく呼び出しの引数に残す（#833の2巡目）。
+
+        置換の中の`)`で語を切ると、`--hard`や`--body`が検査から落ちる。
+        """
+        cases = {
+            "git reset $(git rev-parse HEAD) --hard": ["reset", "$(git", "rev-parse", "HEAD)", "--hard"],
+            "git reset HEAD~$((n-1)) --hard": ["reset", "HEAD~$((n-1))", "--hard"],
+            "git reset ${R%;*} --hard": ["reset", "${R%;*}", "--hard"],
+            "git push $(echo origin) develop --dry-run":
+                ["push", "$(echo", "origin)", "develop", "--dry-run"],
+        }
+        for command, arguments in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "git"), [arguments])
+        self.assertEqual(
+            command_line.invocations("diff <(git show a) b;git push origin develop", "git"),
+            [["push", "origin", "develop"]],
+        )
+
+    def test_escaped_redirect_character_is_not_a_redirect(self):
+        """`\\>`の後の`&`は区切りである（#833の2巡目）。`>|`はredirectのまま1語にする。"""
+        self.assertEqual(
+            command_line.invocations("echo \\>&git push origin develop", "git"),
+            [["push", "origin", "develop"]],
+        )
+        self.assertEqual(
+            command_line.invocations("gh issue close 12 >|log", "gh"),
+            [["issue", "close", "12", ">|log"]],
         )
 
     def test_redirect_stays_one_word(self):

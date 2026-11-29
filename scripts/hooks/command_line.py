@@ -77,7 +77,7 @@ def tokenize(command):
     後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29、#833）。
     **redirectは分けない。**`2>/dev/null`、`2>&1`、`&>log`は前と同じく1語のままである。
     `shlex`の`punctuation_chars`は、続いた記号を1語にまとめ（`;(`、`)&&`）、redirectを
-    `2`、`>`、`/dev/null`に分けるので使わない（1巡目のレビューで実測した）。
+    `2`、`>`、`/dev/null`に分けるので使わない（2026-11-29、python3 3.12.3で実測した）。
     """
     try:
         return shlex.split(_pad_operators(command))
@@ -93,15 +93,24 @@ def _pad_operators(command):
     """引用と`\\`の外にある`_PADDED_OPERATORS`の前後に空白を入れる。
 
     `&&`と`||`は1語のまま切り出す。`|&`は`|`と`&`の2語になるが、どちらも`SEPARATORS`にある。
+    **置換（`$(...)`、`$((...))`、`${...}`、`<(...)`、`>(...)`）の中には入れない。**入れると
+    閉じの`)`が区切りになり、`git reset $(git rev-parse HEAD) --hard`の`--hard`が検査から
+    落ちる（#833の2巡目）。置換の中は#833の前と同じく語の一部として残すので、1行に収めた
+    `$(git push)`の中の呼び出しは拾わない（CONTRIBUTINGの「取り切れていないもの」）。
+    redirectの判定（`>&`、`<&`、`&>`、`>|`）は、`\\`で消した文字を前の文字として数えない。
     """
     out = []
     quote = None
+    closers = []
+    previous = ""
     index = 0
     length = len(command)
     while index < length:
         char = command[index]
+        following = command[index + 1] if index + 1 < length else ""
         if quote is None and char == "\\" and index + 1 < length:
             out.append(command[index:index + 2])
+            previous = ""
             index += 2
             continue
         if quote is not None:
@@ -116,24 +125,33 @@ def _pad_operators(command):
             continue
         if char in "'\"":
             quote = char
-            out.append(char)
-            index += 1
-            continue
-        if char in "&|" and command[index + 1:index + 2] == char:
-            # `&&`と`||`は1語のまま切り出す（`SEPARATORS`の語と同じ形にする）。
-            out.append(f" {char}{char} ")
+        elif (char == "$" and following in "({") or (char in "<>" and following == "("):
+            closers.append(")" if following == "(" else "}")
+            out.append(char + following)
+            previous = following
             index += 2
             continue
-        if char in _PADDED_OPERATORS:
-            previous = command[index - 1] if index else ""
-            following = command[index + 1] if index + 1 < length else ""
-            if char == "&" and (previous in "<>" or following == ">"):
-                out.append(char)
-            else:
-                out.append(f" {char} ")
+        elif closers:
+            if char == "(":
+                closers.append(")")
+            elif char == closers[-1]:
+                closers.pop()
+        elif char in "&|" and following == char:
+            # `&&`と`||`は1語のまま切り出す（`SEPARATORS`の語と同じ形にする）。
+            out.append(f" {char}{char} ")
+            previous = char
+            index += 2
+            continue
+        elif char in _PADDED_OPERATORS and not (
+            (char == "&" and (previous in ("<", ">") or following == ">"))
+            or (char == "|" and previous == ">")
+        ):
+            out.append(f" {char} ")
+            previous = char
             index += 1
             continue
         out.append(char)
+        previous = char
         index += 1
     return "".join(out)
 
