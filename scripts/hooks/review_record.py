@@ -77,9 +77,9 @@
      を防ぐものではない。
      - `git config` の変化と、ref の値の動き（`git branch -f`、`git update-ref` で名前を変えずに動かす）は
        比べない。ref は名前の一覧だけを比べる（ほかの worktree の commit で知らせないため）。
-     - 比べるのは、Skill を呼んだ cwd の worktree と worktree の一覧（と、共通の ref と stash）だけである。ほかの worktree の
-       中の file を Bash で変えても見つからない（Write 系は、どの worktree でも止める）。ほかの
-       branch の ref も比べない。
+     - 比べるのは、Skill を呼んだ cwd の worktree と worktree の一覧（と、共通の ref と stash の名前）だけ
+       である。ref と stash は repository の全体で共通なので、ほかの worktree の作業でも知らせが出うる。ほかの worktree の
+       中の file を Bash で変えても見つからない（Write 系は、どの worktree でも止める）。
      - 誤って知らせることがある。同じ worktree で別の session か main の会話が、レビューの間に
        作業すれば、その変化も知らせる（例：確かめ専用のセッション D は #824 の worktree でレビューを
        走らせ、同じ worktree で B が作業している）。止めないので、害は読み違えだけである。知らせの文に
@@ -296,14 +296,22 @@ def _window_timeout(args):
     return remaining
 
 
+_common_dir_error = ""
+
+
 def _common_dir(cwd):
-    """git の共通の dir。窓の検査では、hook ごとにこの1回だけを呼ぶ。"""
+    """git の共通の dir。窓の検査では、hook ごとにこの1回だけを呼ぶ。分からなければ None（理由は
+    `_common_dir_error` に残す）。"""
+    global _common_dir_error
     result = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=cwd,
                             capture_output=True, text=True, encoding="utf-8",
                             env=dict(os.environ, **WINDOW_GIT_ENV),
                             timeout=_window_timeout(["rev-parse"]))
     out = result.stdout.strip()
-    return Path(out) if result.returncode == 0 and out else None
+    if result.returncode == 0 and out:
+        return Path(out)
+    _common_dir_error = f"git rev-parse が exit {result.returncode}：{result.stderr.strip()}"
+    return None
 
 
 def _marker_name(tool_use_id):
@@ -324,11 +332,41 @@ def _digest(text):
     return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
 
 
+# これより大きい追跡の外の file は、中身を読まずに大きさと更新時刻で代える（写しを速く保つ）。
+WHOLE_FILE_BYTES = 1024 * 1024
+
+
+def _untracked_digest(path, cwd):
+    """追跡の外の項目1つの、中身の印。git を呼ばない（symlink や消えた file で写しが失敗しない）。
+
+    symlink は指す先の文字列、通常の file は中身（大きいものは大きさと更新時刻）、それ以外
+    （dir、消えた項目など）は種類だけで表す。
+    """
+    full = Path(cwd or ".") / path
+    try:
+        info = full.lstat()
+    except OSError:
+        return f"{path}\tmissing"
+    if full.is_symlink():
+        try:
+            return f"{path}\tlink\t{os.readlink(full)}"
+        except OSError:
+            return f"{path}\tlink"
+    if not full.is_file():
+        return f"{path}\tother"
+    if info.st_size > WHOLE_FILE_BYTES:
+        return f"{path}\tbig\t{info.st_size}\t{info.st_mtime_ns}"
+    try:
+        return f"{path}\t{hashlib.sha256(full.read_bytes()).hexdigest()}"
+    except OSError:
+        return f"{path}\tunreadable"
+
+
 def _snapshot(cwd):
     """Skill を呼んだ cwd の worktree の状態の写し。
 
     HEAD、追跡の外も含む status、追跡している file の変更の中身（`git diff HEAD` の hash）、追跡の外の
-    file の中身（`git hash-object` の hash）、worktree の path の一覧。status の行だけでは、前から
+    file の中身（`_untracked_digest`）、worktree の path の一覧。status の行だけでは、前から
     変更のあった file をさらに書き換えても変わらないので、中身も比べる。worktree は path だけを比べる
     （ほかの worktree の commit で HEAD の行が変わっても、知らせない）。
     """
@@ -336,7 +374,7 @@ def _snapshot(cwd):
     # として出るので外す（hash-object が読めず失敗する）。
     untracked = [path for path in _window_git(["ls-files", "-o", "--exclude-standard", "-z", "--", ":/"], cwd)
                  .split("\0") if path and not path.endswith("/")]
-    contents = _window_git(["hash-object", "--stdin-paths"], cwd, "\n".join(untracked)) if untracked else ""
+    contents = "\n".join(_untracked_digest(path, cwd) for path in untracked)
     return {
         "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
         # branch、tag、stash、notes の ref の名前と、stash の一覧（`git branch -D`、`git tag -d`、
@@ -364,7 +402,8 @@ def _changes(before, after):
     if len(changed) > CHANGED_LINES_SHOWN:
         lines.append(f"status：ほか {len(changed) - CHANGED_LINES_SHOWN} 行")
     if before.get("refs") != after.get("refs"):
-        lines.append("branch、tag、stash、notes のどれかが変わった（`git branch -a`、`git stash list` で確かめる）")
+        lines.append("branch、tag、stash、notes のどれかが変わった（`git branch -a`、`git stash list` で確かめる。"
+                     "ほかの worktree の作業のせいのこともある）")
     if not changed:
         if before.get("tracked") != after.get("tracked"):
             lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
@@ -421,8 +460,8 @@ def _review_window(payload, event):
     if common is None:
         if event == "PreToolUse":
             raise OSError("git の共通の dir が分からないので、レビューの間の印を置けない")
-        raise OSError("後の hook の cwd が repository の外なので、レビューの間の印を消せず、前後も比べられない"
-                      f"（印は {REVIEW_WINDOW_SECONDS // 60} 分で切れる）")
+        raise OSError("後の hook の cwd から git の共通の dir が分からないので、レビューの間の印を消せず、"
+                      f"前後も比べられない（{_common_dir_error}。印は {REVIEW_WINDOW_SECONDS // 60} 分で切れる）")
     directory = _window_dir(common)
     marker = directory / _marker_name(tool_use_id)
     now = time.time()
@@ -451,11 +490,11 @@ def _review_window(payload, event):
     lines = _changes(before, _snapshot(data.get("cwd") or cwd))
     if not lines:
         return None
-    return ("review_record: レビューの skill（`code-review`）が走っている間に、この worktree の状態が"
+    return ("review_record: レビューの skill（`code-review`）が走っている間に、この worktree（か共通の ref）の状態が"
             "変わった（#828 の作業リストの4）。レビュー役は file を変えない。変わったもの：\n- "
             + "\n- ".join(lines)
-            + "\n戻すかどうかを確かめる。同じ worktree で別の session か main の会話が作業していれば、"
-            "そのせいのこともある。")
+            + "\n戻すかどうかを確かめる。同じ worktree で別の session か main の会話が作業していれば"
+            "（ref と stash は、ほかの worktree の作業でも）、そのせいのこともある。")
 
 
 def _review_running(payload, directory):

@@ -554,6 +554,25 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("追跡の外の file の中身が変わった", _hook.stderr.decode("utf-8"))
 
+    def test_review_window_survives_symlinks_among_untracked_files(self):
+        """追跡の外に dir を指す symlink や壊れた symlink があっても、窓を開き、前後を比べられる。
+
+        前は `git hash-object` が exit 128 で失敗し、印が書かれず（止めない側に倒れ）、知らせも出なかった。
+        """
+        root = Path(self.repo.root)
+        Path(root, "sub").mkdir()
+        Path(root, "sub", "a.txt").write_text("a", encoding="utf-8")
+        os.symlink("sub", root / "linkdir")
+        os.symlink("nowhere", root / "broken")
+        code, _ = self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="y1")
+        self.assertEqual(code, 0, _hook.stderr.decode("utf-8"))
+        self.assertTrue(self._denied(self._tool("Write", {"file_path": str(root / "f.txt")})))
+        os.remove(root / "broken")
+        os.symlink("elsewhere", root / "broken")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="y1", response={"success": True, "result": REPORT})
+        self.assertEqual(code, 2)
+        self.assertIn("追跡の外の file の中身が変わった", _hook.stderr.decode("utf-8"))
+
     def test_review_window_expires_and_is_swept(self):
         """後の hook が来ずに印が残っても、`REVIEW_WINDOW_SECONDS` を過ぎたら止めない（止めない側に倒れる）。
 
