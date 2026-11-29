@@ -115,7 +115,7 @@ module check_leds() {
     assert(LED_Z + r <= lid_z, "LED の筒が、ふたの差し込む縁に当たる");
     assert(LED_Z - r >= paw_top, "LED の窓が前足に掛かる");
     echo(str("モデルの値（現物で確かめていない）：LED の筒の外の径 ", 2 * r, "、赤のつばの前の面から筒の後ろの端まで（下限。頭の入り込みと印刷の余裕を引いた後） ",
-             to_flange - seat_depth, "、LED の頭が前の面から出る量（上限） ", LED_DOME_IN_WINDOW - LED_FRONT_SKIN,
+             to_flange - seat_depth, "、LED の頭が前の面から出る量（上限。窓の縁が印刷で薄くなった値） ", LED_DOME_IN_WINDOW - (LED_FRONT_SKIN - LED_PRINT_ALLOW),
              "、筒の上の端からふたの縁まで ",
              lid_z - (LED_Z + r), "、B3 の位置決めの縁から左の筒まで ", min(LED_X) - r - b3_x1,
              "、右の筒から前の角の丸めまで ", BODY_IN.x - flat_x0 - (max(LED_X) + r)));
