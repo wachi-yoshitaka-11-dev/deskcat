@@ -15,7 +15,7 @@
 2. この `AGENTS.md`
 3. [AI Agent Policy](docs/governance/ai-agent-policy.md)
 4. [Development Workflow](docs/governance/development-workflow.md)
-5. [CONTRIBUTING の「自己レビュー」（通常開発版）](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)と[「承認の区分」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)、[「レビューの観点」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#レビューの観点)、[「完了の条件」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#完了の条件)。Issue・branch・Pull Request を作る前は、同じ CONTRIBUTING の[「Branches」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#branches)と[「作業リストの決まり」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業リストの決まり)も読む
+5. [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md) の全体。とくに[「自己レビュー」（通常開発版）](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)と[「承認の区分」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)。Issue・branch・Pull Request を作る前は、同じ CONTRIBUTING の[「Branches」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#branches)と[「作業リストの決まり」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業リストの決まり)も読む
 6. [Hardware Safety Policy](docs/governance/hardware-safety-policy.md)
 7. 承認済みの ADR、プロトコル、GPIO、電源、安全制限
 8. メーカー公式資料と実験結果

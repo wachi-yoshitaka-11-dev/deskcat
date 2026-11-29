@@ -246,9 +246,21 @@ hotfix/<issue>-<short-name>
 - buffer、queue、retry、timeout、入力sizeに上限を設ける。
 - 失敗を隠さず、型付きerror、log、counterを追加する。
 - 別の安全reviewなしに`unsafe`を追加しない。
-- テスト可能な最小の変更を設計する。
-- 可能であれば、先に失敗するtestを追加または更新する。
-- 最終diffに関係のない変更がないか確認する。
+### 変更手順
+
+各Issueでは次の順で作業する。
+
+1. working treeを確認する。
+2. `AGENTS.md`とリンクされた仕様を読む。
+3. 期待される結果を内部的に言語化する。引き継ぎがある場合は、[AGENTS.md](AGENTS.md)の「セッションの役割」に従って受け取った版・適用条件・判断の出所を照合する。渡し方は[CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)が持つ。
+4. リスクと`TBD`を特定する。
+5. テスト可能な最小の変更を設計する。
+6. 可能であれば、先に失敗するtestを追加または更新する。
+7. 依頼された動作だけを実装する。
+8. 変更に見合う検証一式を実行する。
+9. 最終diffに関係のない変更がないか確認する。
+10. 仕様を変更した場合は正本文書を更新する。
+11. 結果と残っている実機checkを記録する。
 
 ### Rust
 
