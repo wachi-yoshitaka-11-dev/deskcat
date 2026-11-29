@@ -96,14 +96,15 @@ module check_leds() {
     flat_x0 = CORNER_R - WALL;                     // 前の角の丸めが終わる所（内側）
     lid_z = BODY_IN.z - LID_LIP - FIT;             // ふたの差し込む縁の下の端
     paw_top = PAW_HEIGHT - FLOOR;                  // 前足の上の端（床の内側の面から）
-    assert(LED_WINDOW_D < LED_D - LED_TOL, "窓が LED より太く、LED が外へ抜ける");
+    assert(LED_WINDOW_D_MAX < LED_D - LED_TOL, "窓が（印刷で太くなると）LED より太く、LED が外へ抜ける");
     assert(LED_FRONT_SKIN < WALL, "窓の縁が前の壁より厚い");
     // 赤のつば（最大 LED_RED_FLANGE_D + LED_TOL）は受けより太くなりうるので、頭が窓の縁に着いたとき、
     // つばの前の面が筒の後ろの端より後ろにあること。長さとつばの厚みは公差で短い側・厚い側を取り、
-    // 頭が窓へ入り込むぶん（LED_DOME_IN_WINDOW）と、印刷のばらつき（LED_PRINT_ALLOW）を引く。
+    // 頭が窓へ入り込むぶん（LED_DOME_IN_WINDOW。窓は印刷で太くなった径）と、窓の縁の面と筒の後ろの端の
+    // 印刷のばらつき（LED_PRINT_ALLOW を2つ）を引く。
     seat_depth = WALL - LED_FRONT_SKIN + LED_SLEEVE_L;   // 窓の縁から筒の後ろの端まで
     // 窓の縁の面から、赤のつばの前の面まで（下限）
-    to_flange = (LED_RED_LEN - LED_TOL) - (LED_RED_FLANGE_T + LED_TOL) - LED_DOME_IN_WINDOW - LED_PRINT_ALLOW;
+    to_flange = (LED_RED_LEN - LED_TOL) - (LED_RED_FLANGE_T + LED_TOL) - LED_DOME_IN_WINDOW - 2 * LED_PRINT_ALLOW;
     assert(LED_RED_FLANGE_D + LED_TOL <= LED_SEAT_D || to_flange > seat_depth,
            "赤の LED のつばが、頭が窓の縁に着く前に筒に入り、受けに詰まる");
     assert(LED_PITCH > 2 * r, "LED の筒どうしが重なる");
@@ -114,7 +115,8 @@ module check_leds() {
     assert(LED_Z + r <= lid_z, "LED の筒が、ふたの差し込む縁に当たる");
     assert(LED_Z - r >= paw_top, "LED の窓が前足に掛かる");
     echo(str("モデルの値（現物で確かめていない）：LED の筒の外の径 ", 2 * r, "、赤のつばの前の面から筒の後ろの端まで（下限。頭の入り込みと印刷の余裕を引いた後） ",
-             to_flange - seat_depth, "、筒の上の端からふたの縁まで ",
+             to_flange - seat_depth, "、LED の頭が前の面から出る量（上限） ", LED_DOME_IN_WINDOW - LED_FRONT_SKIN,
+             "、筒の上の端からふたの縁まで ",
              lid_z - (LED_Z + r), "、B3 の位置決めの縁から左の筒まで ", min(LED_X) - r - b3_x1,
              "、右の筒から前の角の丸めまで ", BODY_IN.x - flat_x0 - (max(LED_X) + r)));
 }
