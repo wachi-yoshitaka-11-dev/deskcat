@@ -57,7 +57,7 @@ hookの一覧と回避手順は[hookが止めたとき](#hookが止めたとき)
   現物を担う段でも、セッションが走る端末を書く。
 - **触ってよい範囲と、触ってはいけないもの（file、Pull Requestの番号）を書く。**
 - **判断の出所を書く。** 誰の判断か（人間・PM・AI）を書く。承認の書き方は
-  [AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」に従う。未承認のものは
+  [AGENTS.md](AGENTS.md#ユーザーの発言を書かない)の「ユーザーの発言を書かない」に従う。未承認のものは
   未承認と書き、PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
 - **完了の条件を書く。引き継ぐときは、成果と検証の記録の場所、未実行の確かめと残件を書く。**
 - **その作業に固有のことだけを書く。** この文書の中身（Pull Requestの規約、レビューの仕組み、検証のコマンド）を
@@ -110,12 +110,12 @@ Issueには次を含める。
 
 | 対象 | Issue | Pull Request |
 |---|---|---|
-| boardのmetadata記入漏れ。repositoryの変更ではない | 不要 | 不要。`Status: Done`を含む操作の承認区分は[AI Agent Policy](docs/governance/ai-agent-policy.md#6-責務マトリクス)に従う |
+| boardのmetadata記入漏れ。repositoryの変更ではない | 不要 | 不要。`Status: Done`を含む操作の承認区分は[AGENTS.md](AGENTS.md#承認の区分)の「承認の区分」に従う |
 | typo、リンク修正、表記ゆれ、言い回しの修正で、**意味を変えないもの** | 不要 | **必要** |
 | 規約、仕様、安全、電気、protocol、GPIO、電源、toolchain、CI、依存の**意味**を変えるもの | **必須** | **必要** |
 | 複数のPull Requestに跨る、または他の作業をblockするもの | **必須** | **必要** |
 
-Issue不要の側でも、人間の承認が要るかは[Pull Requestのレビュー](#pull-requestのレビュー)が決める（文書や言葉だけの変更で[慎重に扱う path](#慎重に扱う-path)に当たらないものは、自動のレビューとセキュリティの確認が通れば要らない）。GitHub操作の承認区分は[AI Agent Policy](docs/governance/ai-agent-policy.md#6-責務マトリクス)に従う。
+Issue不要の側でも、人間の承認が要るかは[Pull Requestのレビュー](#pull-requestのレビュー)が決める（文書や言葉だけの変更で[慎重に扱う path](#慎重に扱う-path)に当たらないものは、自動のレビューとセキュリティの確認が通れば要らない）。GitHub操作の承認区分は[AGENTS.md](AGENTS.md#承認の区分)の「承認の区分」に従う。
 判断に迷うものはIssue必須の側として扱う。安全に関わる範囲は緩めない。
 
 **「言い回しの修正」と「意味の変更」の境界は機械的に判定できない。**
@@ -525,7 +525,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   節は「自己レビュー」の直後に立てる（「自己レビュー」の節の`A..B`は、レビューの記録として読まれるため、その中に
   書かない）。1行に書くのは、指摘、reviewerとそのreviewerが付けた重さ（Major、HIGHなど、重さの名前のまま。
   無ければ「なし」）、作業者が付けた重さ、次の箇条の理由である。ユーザーの発言（指摘を含む）は書かない
-  （[AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」）。
+  （[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)の「ユーザーの発言を書かない」）。
   同じ指摘が別の巡や別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。
   レビュー役の指摘が1件も無ければ「指摘なし」と書く。長くなるので`<details>`で畳んでよい
   （`## 指摘の重さ`の見出しは`<details>`の外に置く）。
@@ -560,8 +560,8 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 次のpathに触れるPull Requestは、CodeRabbitの`full review`と所有者の承認が要る。
 **`gh pr merge`の前に、`scripts/hooks/gh_metadata_guard.py`がCodeRabbitのreviewの完走を確かめる。**
 承認を得たら、本文の全体が`承認 <承認したheadの40桁のSHA>`の1行だけのコメントを残す（短いSHAは数えない）。hookはそのコメントがあるかを確かめる
-（botのコメントと、他の文を含むコメントは数えない）。承認があったこと・承認者・日時・出所・範囲の記録は、
-このコメントに書かず、Pull Requestの本文か別のコメントに書く（[AI Agent Policy](docs/governance/ai-agent-policy.md)の
+（botのコメントと、他の文を含むコメントは数えない）。承認の記録は、
+このコメントに書かず、Pull Requestの本文か別のコメントに書く（[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)の
 「ユーザーの発言を書かない」）。**これは記録の確認であって、承認そのものの確認ではない。**所有者とAIは
 同じaccountで書くため、書き手で見分けられない（承認の関門は[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの11）。
 この一覧とhookの一覧（`REVIEW_TARGET_PREFIXES`・`REVIEW_TARGET_FILES`）は一致させる。
@@ -1016,7 +1016,9 @@ Issue本文）に残るべきものは、成果物へ書く。**報告と成果�
 - commit前にstage対象pathとdiffを確認する。
 - build生成物をcommitしない。
 - **共有branch（`main`／`develop`）へforce pushしない。**自分の未push・未mergeのbranchでは使ってよい（[Development Workflow](docs/governance/development-workflow.md)）。
-- 許可なく第三者参考資料を公開しない。
+- 許可なく第三者参考資料を公開しない。ローカルで提供された参考資料は、再配布が明示的に許可されていない限り公開しない。
+- 永続文書に個人のローカルpathを書かない。
+- 外部のsource、font、image、design assetの出所とlicenseを確かめる。
 
 ## Security上の報告
 

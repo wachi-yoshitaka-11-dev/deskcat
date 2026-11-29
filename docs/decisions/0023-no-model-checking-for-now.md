@@ -249,7 +249,7 @@ ESP32以外のマイコンを扱うため念のため`grep -i`で当てたが、
 ### 6. tool の導入には、別の前提が要る
 
 `AGENTS.md`「開発端末の役割」は、**ツール導入を「対象 Issue、端末 profile、人間の確認が揃った開発端末だけ」**に限っている。
-[AI Agent Policy](../governance/ai-agent-policy.md)も「重要な新規外部依存またはtoolの導入」を人間の確認が要る操作へ挙げている。
+AI Agent Policy（後に[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#承認の区分)の「承認の区分」へ移した）も「重要な新規外部依存またはtoolの導入」を人間の確認が要る操作へ挙げている。
 **#325 の候補3自身も「導入する場合、tool の導入そのものは別 Issue にする」と定めている。**
 
 **この ADR では tool を選んでいない。**採否の判断だけを行う。

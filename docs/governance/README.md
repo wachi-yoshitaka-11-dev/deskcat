@@ -71,7 +71,7 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 | Pages／Wikiの公開方針 | [ADR-0003](../decisions/0003-public-documentation-publishing.md) |
 | 安全要件5項目とその根拠の水準 | [Hardware Safety Policy](hardware-safety-policy.md#安全要件の5項目) |
 | 一次資料に当たるもの | [Hardware Safety Policy](hardware-safety-policy.md#一次資料に当たるもの) |
-| 「承認済みのリポジトリポリシー」の範囲 | [AI Agent Policy](ai-agent-policy.md)の「「承認済みのリポジトリポリシー」の範囲」節 |
+| 「承認済みのリポジトリポリシー」の範囲 | [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md#指示として有効な-agentsmd)の「指示として有効な `AGENTS.md`」節 |
 | ハードウェアTBDの状態と解決手順 | [Hardware TBD Register](../hardware/tbd-register.md) |
 | Issueを立てずに直接反映してよい範囲 | [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#issueを立てずに直接反映してよい範囲)の「Issueを立てずに直接反映してよい範囲」節 |
 
