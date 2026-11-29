@@ -166,8 +166,8 @@ REVIEW_COMPLETED_TEXT = "Review completed"
 # **hook全体の上限は`.claude/settings.json`の60秒である。**超えるとhookが落ち、
 # 通る側に倒れるおそれがあるため、commitごとの確認は並列で行い（昇格は100件を超える）、
 # 検査ごとにも期限（`CHECK_DEADLINE_SECONDS`）を置く。**期限はhook全体ではなく、検査ごとに
-# 数え始める。**1つのcommandに`gh pr merge`が2つ以上あると、合計が60秒を超えうる（#822の
-# 作業リストの3）。
+# 数え始める。**合計は、hookの実行全体の期限（`HOOK_DEADLINE_SECONDS`）で切る**（#822の
+# 作業リストの3。1つのcommandに`gh pr merge`が2つ以上あると、検査ごとの期限の合計が60秒を超えうるため）。
 #
 # **最初の1回は遅い（#760）。**しばらく照会しない後の最初の`gh`は、endpointによらず
 # （`pr view`のgraphqlも`gh api`のRESTも）10.4〜10.7秒かかり、続く照会は0.4〜1秒で返る。
@@ -179,11 +179,24 @@ GH_TIMEOUT_SECONDS = 15
 # 終わるため、denyを出した後にprocessが残って時間切れになることもない。
 # **`gh pr merge`では、CodeRabbitの検査とレビューの記録の検査（#814 の作業リストの9）が
 # それぞれこの期限を持つ。**合わせて36秒になるので、`.claude/settings.json`でこのhookの
-# timeoutを60秒にした。合計がhookの60秒に収まる値にする（最初の遅れの後に残りの照会も収まる）。
+# timeoutを60秒にした。merge 1つの合計がhookの60秒に収まる値にする（最初の遅れの後に残りの照会も収まる）。
+# 1つのcommandに検査が並ぶときの合計は、`HOOK_DEADLINE_SECONDS`が切る。
 # **レビューの記録の検査では、gitの呼び出しも同じ期限の下で走る**（#822）。時間切れのhookは
 # 止める側に倒れない。
 CHECK_DEADLINE_SECONDS = 18
+# **hookの実行全体の期限（秒）**（#822の作業リストの3）。`main()`の始めから数える。検査ごとの期限は、
+# この全体の残りより後にならない。1つのcommandに`gh pr merge`が2つ以上あっても、`gh issue close`と
+# 並んでも、合計はここで切れる。gh と git の1回ごとのtimeoutも全体の残りで切る（`_gh_json`、
+# `review_coverage._git`）。並列の照会の後始末（`shutdown(wait=True)`）は、各workerのghが
+# 残りで切れるので、待ちも残りの中に収まる。値は`.claude/settings.json`のtimeout（60秒）から、
+# 余裕の10秒（`main()`より前のpythonの起動とimport、期限を超えた最後の呼び出しの後始末）を引いた。
+# `gh pr merge`1つの実測は約4秒（2026-11-29、container）で、最初の遅れ（#760）を入れても約15秒の見積もりである。
+HOOK_DEADLINE_SECONDS = 50
 COMMIT_CHECK_WORKERS = 16
+
+# `main()`が設定する、hookの実行全体の期限（`time.monotonic()`の値）。`None`なら全体の期限は無い
+# （moduleを直接呼ぶtestのため）。
+_hook_deadline = None
 
 # `gh pr merge`の値を取るoption。selector（PR番号・URL・branch）を探すときに値を飛ばす。
 MERGE_VALUE_OPTIONS = (
@@ -582,12 +595,47 @@ def _merge_selector(args):
     return None
 
 
+def _late_hint(error, check_deadline=False):
+    """期限切れの deny に足す、取れる手当て。期限切れでなければ空文字列。
+
+    書くのは、その検査に効く期限の値と、取れる手当てだけである。何が遅かったか（gh か git か、
+    commit が多いか）は推測して書かない。検査ごとに当たる原因が違い、外れた原因を書くと読んだ
+    人が見当違いの所を調べる。`check_deadline` は、検査ごとの期限を持つ検査（merge の前の
+    CodeRabbit とレビューの記録の検査）で真にする。Issue の close と `Done` にする item-edit の
+    検査は持たない。
+    範囲を分けて昇格する手順は書かない。head が `develop` でない PR は昇格と見なされず、
+    記録の鎖の判定で止まる（`PROMOTION_REFS`）。
+    """
+    if not isinstance(error, (subprocess.TimeoutExpired, FuturesTimeout)):
+        return ""
+    limits = []
+    if check_deadline:
+        limits.append(f"検査の期限は{CHECK_DEADLINE_SECONDS}秒")
+    limits.append(f"hook の実行全体の期限は{HOOK_DEADLINE_SECONDS}秒")
+    limits.append(f"gh の1回の上限は{GH_TIMEOUT_SECONDS}秒")
+    return (f" 照会が期限の中で終わらなかった（{'、'.join(limits)}）。"
+            "1つの command に `gh pr merge`、`gh issue close`、`Done` にする"
+            " `gh project item-edit` を並べたときは、全体の期限で切れる。別々の command に分けて"
+            "実行する。1つだけでも起きるなら、時間を置いて再実行し、続けて起きるなら"
+            "所有者に相談する（#822）。")
+
+
+def _check_deadline():
+    """検査1つの期限。検査の`CHECK_DEADLINE_SECONDS`と、hookの実行全体の残りの早い方。"""
+    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    return deadline if _hook_deadline is None else min(deadline, _hook_deadline)
+
+
 def _gh_json(command, deadline=None):
     """`gh`を実行して標準出力を返す。**失敗は例外のまま上げる。**
 
     `deadline`（`time.monotonic()`の値）を渡すと、残りの時間を超えて待たない。
-    期限を過ぎていれば実行せず`TimeoutExpired`を上げる。
+    期限を過ぎていれば実行せず`TimeoutExpired`を上げる。**hookの実行全体の期限
+    （`_hook_deadline`）も見る。**`deadline`を渡さない呼び出し（`gh issue close`と
+    `gh project item-edit`の検査）も、全体の残りを超えて待たない（#822の作業リストの3）。
     """
+    if _hook_deadline is not None:
+        deadline = _hook_deadline if deadline is None else min(deadline, _hook_deadline)
     timeout = GH_TIMEOUT_SECONDS
     if deadline is not None:
         timeout = min(timeout, deadline - time.monotonic())
@@ -659,7 +707,7 @@ def _check_coderabbit_review(args, global_repo):
     """
     if _is_help(args):
         return
-    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    deadline = _check_deadline()
     repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
     selector = _merge_selector(args)
     try:
@@ -706,6 +754,7 @@ def _check_coderabbit_review(args, global_repo):
         _deny(
             "`gh pr merge`の対象が、CodeRabbitのreviewを要する変更かを確認できなかった"
             f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**"
+            f"{_late_hint(error, check_deadline=True)}"
             " この検査に解除の手段は無い（#688）。"
         )
     shown = ", ".join(f"`{name}`" for name in targets[:8])
@@ -766,7 +815,7 @@ def _acceptance_denial(number, body):
 def _unverifiable_close(error):
     _deny(
         "Issueのcloseの対象が、受け入れ条件を満たしているかを確認できなかった"
-        f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**"
+        f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{_late_hint(error)}"
         " この検査に解除の手段は無い（#693）。"
     )
 
@@ -1005,12 +1054,13 @@ def _check_review_coverage(args, global_repo):
     **限界：**fork が範囲の全部を実際に読んだかまでは確かめない。所有者が画面から merge する
     経路はこの hook を通らない。hook が時間切れになると、止める側に倒れない（Claude Code の
     hook の時間切れは拒否にならない。timeout は `.claude/settings.json` で60秒にした）。
-    そのため git の呼び出しも、gh の照会と同じ期限（`CHECK_DEADLINE_SECONDS`）の下で走らせ、
-    超えたら deny する（#822）。
+    そのため git の呼び出しも、gh の照会と同じ期限（`_check_deadline()`。`CHECK_DEADLINE_SECONDS`
+    と hook の実行全体の期限の早い方）の下で走らせ、超えたら deny する（#822）。1つの command に
+    検査が並び、前の検査が全体の期限を使っていれば、検査の期限より早く期限切れになる。
     """
     if _is_help(args):
         return
-    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    deadline = _check_deadline()
     repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
     selector = _merge_selector(args)
     try:
@@ -1042,14 +1092,8 @@ def _check_review_coverage(args, global_repo):
         approved = _approved([item for page in comments for item in page], head)
     except (OSError, subprocess.SubprocessError, ValueError, KeyError,
             AttributeError, TypeError, FuturesTimeout) as error:
-        # 期限切れのときは、読んだ人が取れる手当てを書く。範囲を分けて昇格する手順は書かない。
-        # head が `develop` でない PR は昇格と見なされず、記録の鎖の判定で止まる（`PROMOTION_REFS`）。
-        late = ""
-        if isinstance(error, (subprocess.TimeoutExpired, FuturesTimeout)):
-            late = (" gh か git の照会が時間内に終わらなかった（検査の期限は"
-                    f"{CHECK_DEADLINE_SECONDS}秒、gh の1回の上限は{GH_TIMEOUT_SECONDS}秒）。"
-                    "gh の応答が遅いときと、昇格の範囲の commit が多いときに起きうる。"
-                    "時間を置いて再実行し、続けて起きるなら所有者に相談する（#822）。")
+        # 期限切れのときは、読んだ人が取れる手当てを書く（`_late_hint`）。
+        late = _late_hint(error, check_deadline=True)
         _deny(
             "`gh pr merge` の前に、レビューの記録がつながっているかを確認できなかった"
             f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{late}"
@@ -1065,6 +1109,17 @@ def _check_review_coverage(args, global_repo):
 
 
 def main():
+    # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。終わったら戻す。同じprocessで
+    # 後から検査の関数を呼ぶ（testの）ときに、古い期限を引き継がせない。
+    global _hook_deadline
+    _hook_deadline = time.monotonic() + HOOK_DEADLINE_SECONDS
+    try:
+        return _main()
+    finally:
+        _hook_deadline = None
+
+
+def _main():
     skip = os.environ.get(SKIP_ENV) == "1"
     try:
         payload = hook_input.read_payload()
