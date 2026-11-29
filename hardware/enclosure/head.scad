@@ -92,12 +92,11 @@ module cable_slot() {
 module head_shell() {
     difference() {
         union() {
-            difference() {
-                head_outline();
-                head_outline(WALL);
-            }
+            head_outline();
             ears();
         }
+        // 殻の中を、耳の付け根ごとくり抜く（耳が殻の中を埋めないように）
+        head_outline(WALL);
         lcd_window();
         horn_seat();
         cable_slot();

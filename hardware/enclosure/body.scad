@@ -23,18 +23,18 @@ module body_shell() {
             front_paws();
             tail();
         }
-        // 中をくり抜く（ふたは別の部品）
-        cube([BODY_IN.x, BODY_IN.y + 1, BODY_IN.z + 1]);
+        // 中をくり抜く（ふたは別の部品）。角は外形と同じ中心で丸め、壁の厚みを角でも保つ
+        linear_extrude(BODY_IN.z + 1) inner_plan(0);
         // 後ろの壁の厚みの分を、左右の壁ごと切り離す（後ろの壁の板がここに入る）
         rear_slab();
         power_hole();
     }
     // 床の上の板（B1、B2）の位置決め
-    translate([B1_POS.x, B1_POS.y, 0]) corner_guides([B1_SIZE.x, B1_SIZE.y]);
-    translate([B2_POS.x, B2_POS.y, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y]);
+    translate([B1_POS.x, B1_POS.y, 0]) corner_guides([B1_SIZE.x, B1_SIZE.y], t = GUIDE_T);
+    translate([B2_POS.x, B2_POS.y, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], t = GUIDE_T);
     // 前の壁の内側の B3（長い辺を横に、壁に貼る）
     translate([B3_X, 0, (BODY_IN.z - BB601_SIZE.y) / 2])
-        rotate([-90, 0, 0]) mirror([0, 1, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y]);
+        rotate([-90, 0, 0]) mirror([0, 1, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], t = GUIDE_T);
     pi_standoffs();
 }
 
@@ -86,7 +86,21 @@ module tail() {
 
 // --- 後ろの壁 ---------------------------------------------------------------
 
-// 板と、開口へ差し込む縁。ESP32 の USB の線を出す切り欠きを下の辺に開ける。
+// 胴の内側の平面の形（上から見た形）。inset だけ内へ寄せる。角は外形の丸めと同じ中心にする。
+module inner_plan(inset) {
+    rr = max(CORNER_R - WALL - inset, 0.5);
+    translate([inset, inset])
+        offset(r = rr) offset(delta = -rr) square([BODY_IN.x - 2 * inset, BODY_IN.y - 2 * inset]);
+}
+
+// 差し込む縁の平面の形（壁の内側に沿う、厚み WALL の輪）
+module lip_plan() {
+    difference() {
+        inner_plan(FIT);
+        inner_plan(FIT + WALL);
+    }
+}
+
 // 胴の外形（角を丸めた箱。ふたは含まない）
 module body_outline() {
     translate([-WALL, -WALL, -FLOOR])
@@ -99,6 +113,7 @@ module rear_slab() {
         cube([BODY_OUT.x + 2, WALL + 1, BODY_IN.z + FLOOR + 2]);
 }
 
+// 板と、開口へ差し込む縁。ESP32 の USB の線を出す切り欠きを下の辺に開ける。
 module rear_panel() {
     difference() {
         union() {
@@ -107,13 +122,15 @@ module rear_panel() {
                 body_outline();
                 rear_slab();
             }
-            // 差し込む縁（開口の内側へ入る）。上は、ふたの差し込みの縁の下で止める
-            translate([FIT, BODY_IN.y - REAR_LIP, 0])
-                difference() {
-                    cube([BODY_IN.x - 2 * FIT, REAR_LIP, BODY_IN.z - LID_LIP - FIT]);
-                    translate([WALL, -0.1, WALL])
-                        cube([BODY_IN.x - 2 * FIT - 2 * WALL, REAR_LIP + 0.2, BODY_IN.z]);
+            // 差し込む縁（開口の内側へ入る）。壁と床に沿う U の形で、角は内側の丸めに合わせる。
+            // 上は、ふたの差し込みの縁の下で止める
+            intersection() {
+                translate([-1, BODY_IN.y - REAR_LIP, 0]) cube([BODY_IN.x + 2, REAR_LIP, BODY_IN.z]);
+                union() {
+                    linear_extrude(BODY_IN.z - LID_LIP - FIT) lip_plan();
+                    linear_extrude(WALL) inner_plan(FIT);
                 }
+            }
         }
         usb_notch();
     }
@@ -129,18 +146,13 @@ module usb_notch() {
 // --- ふた -------------------------------------------------------------------
 
 // ふたは殻の上の縁に載せ、内側へ縁を差し込む。servo の本体を通す切り抜きと、
-// 耳を留めるねじ穴、縁から servo の切り抜きまでの線の切り込みを開ける。
+// 耳を留めるねじの下穴、後ろの縁から軸の位置までの線の切り込み（cable_slit）を開ける。
 module lid() {
     difference() {
         union() {
             translate([-WALL, -WALL, BODY_IN.z])
                 rounded_box([BODY_OUT.x, BODY_OUT.y, FLOOR], CORNER_R);
-            translate([FIT, FIT, BODY_IN.z - LID_LIP])
-                difference() {
-                    cube([BODY_IN.x - 2 * FIT, BODY_IN.y - 2 * FIT, LID_LIP]);
-                    translate([WALL, WALL, -0.1])
-                        cube([BODY_IN.x - 2 * FIT - 2 * WALL, BODY_IN.y - 2 * FIT - 2 * WALL, LID_LIP + 0.2]);
-                }
+            translate([0, 0, BODY_IN.z - LID_LIP]) linear_extrude(LID_LIP) lip_plan();
         }
         servo_cutout();
         cable_slit();
@@ -176,27 +188,51 @@ module cable_slit() {
 
 // --- 確かめ -----------------------------------------------------------------
 
-// servo の本体の底が、B1 の上の ESP32 に当たらないか。
+// servo の本体の底が、B1 の上の ESP32 と、その上の線に当たらないか。
 module check_servo_clearance() {
-    servo_bottom = BODY_IN.z + FLOOR - SG90_F;
-    top = B1_SIZE.z + ESP32_H_ON_B1 + ESP32_WIRE_SPACE;
-    echo(str("モデルの値（現物で確かめていない）：servo の本体の底 ", servo_bottom,
-             "、ESP32 の上の線の余裕の上 ", top, "、隙間 ", servo_bottom - top));
-    assert(servo_bottom > top + SERVO_BOTTOM_CLEAR,
-        str("servo の底 ", servo_bottom, " が ESP32 の上の線 ", top, " に近すぎる"));
+    h = need(ESP32_H_ON_B1, "ESP32_H_ON_B1");
+    ws = need(ESP32_WIRE_SPACE, "ESP32_WIRE_SPACE");
+    if (!is_undef(h) && !is_undef(ws)) {
+        servo_bottom = BODY_IN.z + FLOOR - SG90_F;
+        top = B1_SIZE.z + h + ws;
+        echo(str("モデルの値（現物で確かめていない）：servo の本体の底 ", servo_bottom,
+                 "、ESP32 の上の線の余裕の上 ", top, "、隙間 ", servo_bottom - top));
+        assert(servo_bottom > top + SERVO_BOTTOM_CLEAR,
+            str("servo の底 ", servo_bottom, " が ESP32 の上の線 ", top, " に近すぎる"));
+    }
 }
 
-// Pi を右の壁に立てたときの、胴の中への張り出し（柱、基板からヘッダーの先、線の余裕）。
-// B1 の右の、ESP32 の USB のための空き（正本の 28）と、奥行きで重なる範囲を出す。
-// 重なりは、USB の線の高さと Pi の下の端の高さ次第なので、作業リストの3で確かめる。
+// 2つの区間 [a0, a1] と [b0, b1] の重なりの長さ
+function span(a, b) = max(min(a[1], b[1]) - max(a[0], b[0]), 0);
+
+// Pi を右の壁に立てたときの張り出しと、B1 の上の ESP32 の空間を比べる。
+// 固いもの（Pi の基板とヘッダー、ESP32 の部品）どうしは重ならないことを assert で確かめる。
+// 線の余裕（Pi のヘッダーの先と、ESP32 の上）どうしの重なりは、線が曲がって逃げるので
+// assert にせず、大きさを ECHO に出して作業リストの3で確かめる。
 module check_pi_space() {
-    reach = PI_STANDOFF_H + PI_H_HEADER + PI_WIRE_SPACE;
-    x0 = BODY_IN.x - reach;
-    y_overlap = (B1_POS.y + B1_SIZE.y) - PI_POS_Y;
-    echo(str("モデルの値（現物で確かめていない）：Pi の張り出し ", reach, "（x ", x0, " から右の壁まで）、",
-             "B1 の右の USB の空きと奥行きで重なる長さ ", max(y_overlap, 0),
-             "、Pi の下の端の高さ ", PI_POS_Z));
-    assert(x0 > B2_POS.x + BB601_SIZE.x, "Pi の張り出しが B2 に掛かる");
+    hp = need(PI_H_HEADER, "PI_H_HEADER");
+    wp = need(PI_WIRE_SPACE, "PI_WIRE_SPACE");
+    he = need(ESP32_H_ON_B1, "ESP32_H_ON_B1");
+    we = need(ESP32_WIRE_SPACE, "ESP32_WIRE_SPACE");
+    if (!is_undef(hp) && !is_undef(wp) && !is_undef(he) && !is_undef(we)) {
+        rigid_x0 = BODY_IN.x - PI_STANDOFF_H - hp; // Pi の固いものの、いちばん内側
+        wire_x0 = rigid_x0 - wp;                  // 線の余裕まで含めた、いちばん内側
+        pi_y = [PI_POS_Y, PI_POS_Y + PI_SIZE.x];
+        pi_z = [PI_POS_Z, PI_POS_Z + PI_SIZE.y];
+        b1_x = [B1_POS.x, B1_POS.x + B1_SIZE.x];
+        b1_y = [B1_POS.y, B1_POS.y + B1_SIZE.y];
+        esp_top = B1_SIZE.z + he;       // 固いものの上
+        wire_top = esp_top + we;        // 線の余裕の上
+        // 固いもの：Pi は z が PI_POS_Z より上、ESP32 は esp_top より下。z で離れていれば重ならない
+        assert(pi_z[0] > esp_top || span([rigid_x0, BODY_IN.x], b1_x) == 0 || span(pi_y, b1_y) == 0,
+            "Pi の固いものが、B1 の上の ESP32 に掛かる");
+        ov = [span([wire_x0, BODY_IN.x], b1_x), span(pi_y, b1_y), span(pi_z, [0, wire_top])];
+        echo(str("モデルの値（現物で確かめていない）：Pi の張り出し ", BODY_IN.x - wire_x0,
+                 "（固いものは ", BODY_IN.x - rigid_x0, "）、Pi の下の端の高さ ", pi_z[0],
+                 "、ESP32 の上 ", esp_top, "。線の余裕どうしの重なり x ", ov[0], " × y ", ov[1], " × z ", ov[2]));
+        assert(wire_x0 > B2_POS.x + BB601_SIZE.x || span(pi_y, [B2_POS.y, B2_POS.y + BB601_SIZE.y]) == 0,
+            "Pi の張り出しが B2 に掛かる");
+    }
 }
 
 check_servo_clearance();

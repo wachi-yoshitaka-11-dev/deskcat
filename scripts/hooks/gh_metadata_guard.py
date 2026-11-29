@@ -132,6 +132,7 @@ REVIEW_TARGET_PREFIXES = (
     "hardware/breadboard/",
     "hardware/breadboard-rebuild/",
     "hardware/universal-board/",
+    "hardware/enclosure/",
 )
 REVIEW_TARGET_FILES = (
     ".claude/settings.json",
