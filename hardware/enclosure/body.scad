@@ -98,13 +98,21 @@ module check_leds() {
     paw_top = PAW_HEIGHT - FLOOR;                  // 前足の上の端（床の内側の面から）
     assert(LED_WINDOW_D < LED_D - LED_TOL, "窓が LED より太く、LED が外へ抜ける");
     assert(LED_FRONT_SKIN < WALL, "窓の縁が前の壁より厚い");
+    // 赤のつば（最大 LED_RED_FLANGE_D + LED_TOL）は受けより太くなりうるので、頭が窓の縁に着いたとき、
+    // つばの前の面が筒の後ろの端より後ろにあること。長さとつばの厚みは公差で短い側・厚い側を取る。
+    seat_depth = WALL - LED_FRONT_SKIN + LED_SLEEVE_L;   // 窓の縁から筒の後ろの端まで
+    to_flange = (LED_RED_LEN - LED_TOL) - (LED_RED_FLANGE_T + LED_TOL); // 赤の頭の先からつばの前の面まで（下限）
+    assert(LED_RED_FLANGE_D + LED_TOL <= LED_SEAT_D || to_flange > seat_depth,
+           "赤の LED のつばが、頭が窓の縁に着く前に筒に入り、受けに詰まる");
+    assert(LED_PITCH > 2 * r, "LED の筒どうしが重なる");
     for (x = LED_X) {
         assert(apart([x - r, x + r], [b3_x0, b3_x1]), str("LED の筒が B3 の位置決めの縁に当たる：x ", x));
         assert(x - r >= flat_x0 && x + r <= BODY_IN.x - flat_x0, str("LED の筒が前の角の丸めに掛かる：x ", x));
     }
     assert(LED_Z + r <= lid_z, "LED の筒が、ふたの差し込む縁に当たる");
     assert(LED_Z - r >= paw_top, "LED の窓が前足に掛かる");
-    echo(str("モデルの値（現物で確かめていない）：LED の筒の外の径 ", 2 * r, "、筒の上の端からふたの縁まで ",
+    echo(str("モデルの値（現物で確かめていない）：LED の筒の外の径 ", 2 * r, "、赤のつばの前の面から筒の後ろの端まで（下限） ",
+             to_flange - seat_depth, "、筒の上の端からふたの縁まで ",
              lid_z - (LED_Z + r), "、B3 の位置決めの縁から左の筒まで ", min(LED_X) - r - b3_x1,
              "、右の筒から前の角の丸めまで ", BODY_IN.x - flat_x0 - (max(LED_X) + r)));
 }
