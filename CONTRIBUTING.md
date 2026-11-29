@@ -480,8 +480,6 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     PreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるもの
     （どれも`review_record.py`）を除き、Bashのtoolにだけ登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
     （[ADR-0005](docs/decisions/0005-standard-development-os.md)でWindowsはsupportの対象外）。
-    Windowsでは、Bashで`GH`や`gh.exe`と書いた呼び出しも通る。
-    **Windowsのcloneで作業する間は、`gh`と`git`をBashのtoolで、小文字の`gh`で走らせる。**
 
 **自動reviewは行わない**（[ADR-0013](docs/decisions/0013-manual-only-coderabbit-review.md)）。
 [`.coderabbit.yaml`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.coderabbit.yaml)は
