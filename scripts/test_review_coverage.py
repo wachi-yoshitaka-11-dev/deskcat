@@ -609,9 +609,14 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                 self.assertDenied(output, "TimeoutExpired")
                 # 取れる手当て（再実行、所有者への相談）を書き、範囲を分ける手順は書かない。
                 self.assertIn("時間を置いて再実行", _reason(output))
-                # 「分け」は「別々の command に分けて」の中だけに出る（範囲や PR を分ける手順は書かない）。
-                self.assertEqual(_reason(output).count("分け"),
-                                 _reason(output).count("command に分けて"))
+                self.assertIn(f"検査の期限は{guard.CHECK_DEADLINE_SECONDS}秒", _reason(output))
+                # 範囲や PR を分ける手順は書かない。同じ文の中に「範囲」「PR」「昇格」と
+                # 「分け」が並ばないことを見る（「別々の command に分けて」は当たらない）。
+                for sentence in _reason(output).split("。"):
+                    self.assertNotRegex(sentence, "(範囲|PR|昇格).*分け")
+                # 何が遅かったかを推測して書かない。
+                for text in ("gh か git", "commit が多い"):
+                    self.assertNotIn(text, _reason(output))
 
     def test_other_failures_do_not_mention_the_deadline(self):
         self._log((self.base, self.head))
