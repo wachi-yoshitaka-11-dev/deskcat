@@ -408,21 +408,24 @@ def invocations(command, program, glued_separators=True):
             found.extend(
                 args for args in _invocations_in(_split_glued_separators(segment), program)
                 if args not in plain
-                and not any(_has_substitution(whole) and _is_cut_from(args, whole)
+                and not any(_has_substitution(whole[:len(args)]) and _is_cut_from(args, whole)
                             for whole in plain)
             )
     return found
 
 
 def _has_substitution(words):
-    """語に`$(`、`${`、バッククォートが含まれるか。`_is_cut_from`を当てるのは、このときだけである。
+    """語に`(`、`${`、バッククォートが含まれるか。`_is_cut_from`を当てるのは、このときだけである。
 
-    `${R%;*}`のように、`${...}`の中にも`;`を書ける。
+    `(`は、`$(`、`$((`、`<(`、`>(`、extglobの`@(`などをまとめて見る。`${R%;*}`のように、
+    `${...}`の中にも`;`を書ける。**見るのは、切れ目までの語だけである**（`whole[:len(args)]`）。
+    切れ目より後ろの別のcommandに置換があっても、区切りは本当の区切りである
+    （`git reset --hard; echo ${PWD}`の`--hard`を足す。#833の6巡目）。
 
     置換の無い呼び出しでは、区切りの記号で切れたものは本当の区切りであり、足す。
     `gh issue close 12 -c done;gh issue close 1`の`#1`を、切れ端と見て落としていた（#833）。
     """
-    return any("$(" in word or "${" in word or "`" in word for word in words)
+    return any("(" in word or "${" in word or "`" in word for word in words)
 
 
 def _is_cut_from(args, whole):
@@ -431,6 +434,7 @@ def _is_cut_from(args, whole):
     `gh pr create --body-file f $(cat x|tr a b) --project p`は、足す側の分け方では
     `--project`の前で切れる。切れた呼び出しを足すと、前は通っていたcommandを、欠けた
     optionを理由に止めてしまう。前の呼び出しの頭と、最後の語の前半まで一致するものは足さない。
+    `invocations`は、切れ目までに置換がある（`_has_substitution`）ときだけ、これを当てる。
     """
     if not args:
         return True

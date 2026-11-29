@@ -3261,6 +3261,14 @@ class CommandLineSegmentsTests(unittest.TestCase):
             ("git reset --hard;echo x", "git"): [["reset", "--hard;echo", "x"], ["reset", "--hard"]],
             ("gh issue close 12;echo done", "gh"):
                 [["issue", "close", "12;echo", "done"], ["issue", "close", "12"]],
+            # 切れ目より後ろの置換は、区切りを無視する理由にならない（#833の6巡目）。
+            ("git reset --hard; echo ${PWD}", "git"):
+                [["reset", "--hard;", "echo", "${PWD}"], ["reset", "--hard"]],
+            ('git reset --hard;echo "done $(date)"', "git"):
+                [["reset", "--hard;echo", "done $(date)"], ["reset", "--hard"]],
+            ("gh issue close 12 -c $(date);gh issue close 1", "gh"):
+                [["issue", "close", "12", "-c", "$(date);gh", "issue", "close", "1"],
+                 ["issue", "close", "1"]],
         }
         for (command, program), expected in cases.items():
             with self.subTest(command=command):
@@ -3276,9 +3284,12 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 [["pr", "create", "--body-file", "f", "$(cat", "x|tr", "a", "b)", "--project", "p"]],
             ("git reset `git rev-parse HEAD|head -1` --hard", "git"):
                 [["reset", "`git", "rev-parse", "HEAD|head", "-1`", "--hard"]],
-            # 限界：置換のある呼び出しでは、同じprogramの後ろの呼び出しも足さないことがある。
-            ("gh issue close 12 -c $(date);gh issue close 1", "gh"):
-                [["issue", "close", "12", "-c", "$(date);gh", "issue", "close", "1"]],
+            ("gh pr create --body-file <(cat x|tr a b) --project p", "gh"):
+                [["pr", "create", "--body-file", "<(cat", "x|tr", "a", "b)", "--project", "p"]],
+            ("git checkout -- @(a|b)", "git"): [["checkout", "--", "@(a|b)"]],
+            # 限界：切れ目までに置換がある呼び出しでは、同じprogramの後ろの呼び出しも足さないことがある。
+            ("gh issue close $(n) -c done;gh issue close $(n)", "gh"):
+                [["issue", "close", "$(n)", "-c", "done;gh", "issue", "close", "$(n)"]],
         }
         for (command, program), expected in cases.items():
             with self.subTest(command=command):
