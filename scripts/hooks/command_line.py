@@ -394,8 +394,8 @@ def invocations(command, program, glued_separators=True):
 
     `glued_separators`が真なら、前の語に付いた`;`／`&&`／`||`／`|`で区切って見つかった
     呼び出しのうち、空白だけで分けたときに無いものを**後ろに足す**（`_split_glued_separators`。
-    #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**前の呼び出しを
-    途中で切っただけのものは足さない（`_is_cut_from`）。足した分は置換の中で切られて引数が
+    #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**置換（`$(`、`${`、
+    バッククォート）を含む前の呼び出しを途中で切っただけのものは足さない（`_is_cut_from`）。足した分は置換の中で切られて引数が
     欠けることがあるので、止める側の hook だけが使う。
     「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を
     通しやすい向きに倒れるためである。
@@ -407,9 +407,22 @@ def invocations(command, program, glued_separators=True):
         if glued_separators:
             found.extend(
                 args for args in _invocations_in(_split_glued_separators(segment), program)
-                if not any(_is_cut_from(args, whole) for whole in plain)
+                if args not in plain
+                and not any(_has_substitution(whole) and _is_cut_from(args, whole)
+                            for whole in plain)
             )
     return found
+
+
+def _has_substitution(words):
+    """語に`$(`、`${`、バッククォートが含まれるか。`_is_cut_from`を当てるのは、このときだけである。
+
+    `${R%;*}`のように、`${...}`の中にも`;`を書ける。
+
+    置換の無い呼び出しでは、区切りの記号で切れたものは本当の区切りであり、足す。
+    `gh issue close 12 -c done;gh issue close 1`の`#1`を、切れ端と見て落としていた（#833）。
+    """
+    return any("$(" in word or "${" in word or "`" in word for word in words)
 
 
 def _is_cut_from(args, whole):

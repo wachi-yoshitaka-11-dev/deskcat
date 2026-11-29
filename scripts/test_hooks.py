@@ -3240,39 +3240,49 @@ class CommandLineSegmentsTests(unittest.TestCase):
             "a &&(git push origin develop)",
             "cat x|&git push origin develop",
             "echo \\>&git push origin develop",
+            "echo \\>|git push origin develop",
         ):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
-    def test_cut_judgment_still_drops_these_calls(self):
-        """**`_is_cut_from`は、次の呼び出しを切れ端と見て足さない。**#833の前と同じ形のままである。
+    def test_calls_split_without_a_substitution_are_added(self):
+        """置換の無い呼び出しでは、区切りの記号で切れた呼び出しを足す（#833の6巡目）。
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。**直したらこのtestが落ちる。**
+        前は`_is_cut_from`が切れ端と見て落とし、`gh issue close 12 -c done;gh issue close 1`の
+        `#1`と、`gh pr merge 12 --squash;gh pr merge 1`のPR #1が検査されずに通った。
         """
         cases = {
-            ("git reset --hard;echo x", "git"): [["reset", "--hard;echo", "x"]],
-            ("gh issue close 12;gh issue close 1", "gh"):
-                [["issue", "close", "12;gh", "issue", "close", "1"]],
-            ("echo \\>|git push origin develop", "git"): [],
+            ("gh issue close 12 -c done;gh issue close 1", "gh"): [
+                ["issue", "close", "12", "-c", "done;gh", "issue", "close", "1"],
+                ["issue", "close", "12", "-c", "done"], ["issue", "close", "1"]],
+            ("gh pr merge 12 --squash;gh pr merge 1", "gh"): [
+                ["pr", "merge", "12", "--squash;gh", "pr", "merge", "1"],
+                ["pr", "merge", "12", "--squash"], ["pr", "merge", "1"]],
+            ("git reset --hard;echo x", "git"): [["reset", "--hard;echo", "x"], ["reset", "--hard"]],
+            ("gh issue close 12;echo done", "gh"):
+                [["issue", "close", "12;echo", "done"], ["issue", "close", "12"]],
         }
         for (command, program), expected in cases.items():
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, program), expected)
 
-    def test_a_call_cut_by_the_glued_split_is_not_added(self):
-        """前の呼び出しを途中で切っただけのものは足さない（#833の4巡目の作り）。
+    def test_a_call_cut_inside_a_substitution_is_not_added(self):
+        """置換（`$(`、`${`、バッククォート）を含む呼び出しを途中で切っただけのものは足さない（#833）。
 
         足すと、`--project`などが欠けた呼び出しを理由に、前は通っていたcommandを止める。
         """
         cases = {
-            "gh pr create --body-file f $(cat x|tr a b) --project p":
+            ("gh pr create --body-file f $(cat x|tr a b) --project p", "gh"):
                 [["pr", "create", "--body-file", "f", "$(cat", "x|tr", "a", "b)", "--project", "p"]],
-            "gh issue close 9; gh issue close 12":
-                [["issue", "close", "9;", "gh", "issue", "close", "12"], ["issue", "close", "12"]],
+            ("git reset `git rev-parse HEAD|head -1` --hard", "git"):
+                [["reset", "`git", "rev-parse", "HEAD|head", "-1`", "--hard"]],
+            # 限界：置換のある呼び出しでは、同じprogramの後ろの呼び出しも足さないことがある。
+            ("gh issue close 12 -c $(date);gh issue close 1", "gh"):
+                [["issue", "close", "12", "-c", "$(date);gh", "issue", "close", "1"]],
         }
-        for command, expected in cases.items():
+        for (command, program), expected in cases.items():
             with self.subTest(command=command):
-                self.assertEqual(command_line.invocations(command, "gh"), expected)
+                self.assertEqual(command_line.invocations(command, program), expected)
 
     def test_command_substitution_on_one_line_is_still_missed(self):
         """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
@@ -3551,8 +3561,8 @@ class CommandLineSegmentsTests(unittest.TestCase):
         cases = {
             "gh issue close 2>/dev/null 12": [["issue", "close", "2>/dev/null", "12"]],
             "git checkout main 2>/dev/null": [["checkout", "main", "2>/dev/null"]],
-            "git log 2>&1|cat": [["log", "2>&1|cat"]],
-            "git log &>out;git status": [["log", "&>out;git", "status"], ["status"]],
+            "git log 2>&1|cat": [["log", "2>&1|cat"], ["log", "2>&1"]],
+            "git log &>out;git status": [["log", "&>out;git", "status"], ["log", "&>out"], ["status"]],
         }
         for command, expected in cases.items():
             with self.subTest(command=command):
