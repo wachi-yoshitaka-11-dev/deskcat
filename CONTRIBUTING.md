@@ -490,8 +490,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 | Pre-existing | このPull Requestが持ち込んだのではない誤り | このPull Requestでは直さない。追跡Issueを作り、似たIssueがあればそこへ足す。resolveする前に作り、指摘に番号を書く。安全・電気・サーボの制限・配線図と基板に関わるものは`priority:high`にし、その作業リストより先に着手する（所有者の規則） |
 
 - **重さは作業者（Pull Requestを作る人かセッション）が付ける。** reviewerの報告に重さがあれば参考にし、
-  無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。ただし、`/security-review`の差分の外の指摘
-  （[自己レビュー](#自己レビュー)）と、[Merge前の確認](#merge前の確認)の範囲外の指摘は、Pre-existingにする。
+  無ければ作業者が分類する。扱いは、作業者が付けた重さで決める。ほかの節が重さを決めている指摘は、その節に従う。
 - **レビュー役（reviewer）のすべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く**
   （下の、SECURITY.mdに当たる指摘を除く）。
   節は「自己レビュー」の直後に立てる（「自己レビュー」の節の`A..B`は、レビューの記録として読まれるため、その中に
@@ -504,20 +503,13 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **Important以外の重さを付けた指摘には、その重さにした理由を書く。直さなかった指摘には、直さなかった理由を
   書く。** 表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。
   ユーザーの発言を理由として書かない（AI Agent Policyの同じ節）。
-- **[SECURITY.md](SECURITY.md)が公開しないとする中身を含む指摘に当たったら、そのPull Requestの作業を止め、
-  所有者へ公開の場の外で知らせる。** 中身も、当たる指摘があったことも、公開の場（Pull Request本文、Issue、
-  commit message、コメント）に書かず、「指摘の対応」の数（[レビューの自己改善](#レビューの自己改善)）にも
-  入れない。SECURITY.mdが求めるすぐの手当て（[ハードウェア安全報告](SECURITY.md#ハードウェア安全報告)と
-  [秘密情報の露出](SECURITY.md#秘密情報の露出)の手順）は、待たずに行う。所有者が扱いを決めるまでmergeしない。
-  上の表の重さと扱い（追跡Issueと`priority:high`を含む）とどう結ぶかは、
-  [#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
+- **[SECURITY.md](SECURITY.md)が公開しないとする中身は、`## 指摘の重さ`の節にも公開の場にも書かず、
+  SECURITY.mdに従う。** この節との結び方は[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
 - **限界：** 作業者が付けた重さを確かめるのは、承認が要るPull Requestでは承認する人である。承認はcommitに付き、
   本文には付かない。承認の後に`## 指摘の重さ`の節を変えたら（指摘を足すときも）承認し直してもらう。
   本文だけを直してもheadは変わらないので、承認し直したかは承認のコメントの文面から見分けられず、hookも確かめない。
   人間の承認が要らないPull Request（[Pull Requestのレビュー](#pull-requestのレビュー)）では、作業者が付けた重さを
-  誰も確かめない（SECURITY.mdに当たる指摘は、上の箇条のとおり所有者が扱いを決めるまでmergeしない）。
-  SECURITY.mdに当たる指摘は、本文からは見えず、承認する人も確かめられない。`--comment`で既に公開の行に
-  出たthreadの扱いは、#830で決める。
+  誰も確かめない。
 
 レビュー役への指示は[AGENTS.md](AGENTS.md)の「レビュー役への指示」が持つ。`/code-review`は`CLAUDE.md`を読み、
 `CLAUDE.md`が`AGENTS.md`を読み込むためである。
