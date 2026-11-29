@@ -5,8 +5,10 @@
 `scripts/hooks/gh_metadata_guard.py`（`gh pr merge` の前の検査）、
 `.github/workflows/review-coverage.yml`（CI）が、この module の判定を共有する。
 
-**証拠に数えるのは、subagent（fork）の中で、範囲 `A..B` を明示して
-走らせた `/code-review` だけである。**main の文脈での実行と、ユーザーが打った
+**証拠に数えるのは、subagent の中（手順では fork）で、範囲 `A..B` を明示して走らせ、
+報告の形の結果を返した `/code-review` だけである。**ターミナルのセッションは
+`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動する（付けないと background で走り、記録の hook が
+始める前に止める。#828）。main の文脈での実行と、ユーザーが打った
 `/code-review` は、hook に `agent_id` も結果も届かないので数えない（2026-11-28 の実験）。
 
 範囲のつながりの判定（`uncovered`）：
@@ -339,7 +341,8 @@ def _main():
             f"::error::本文の「自己レビュー」に書いたレビューの範囲が、merge-base（{start[:7]}）"
             f"から head（{head[:7]}）までつながっていない。{reached[:7]} から先が抜けている。"
             " 抜けた範囲を subagent（fork）の `/code-review` で見て、範囲を本文に書く"
-            "（CONTRIBUTING の「自己レビュー」）。",
+            "（ターミナルのセッションは CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 で起動する。"
+            "CONTRIBUTING の「自己レビュー」）。",
             file=sys.stderr,
         )
         return 1

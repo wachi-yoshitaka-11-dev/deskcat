@@ -8,7 +8,8 @@
    - 前の hook：引数から範囲 `A..B` を1つだけ取り、A と B を 40 桁の SHA に直し、
      A が B の祖先であることを確かめて、`started` の行を書く。範囲が無い、2つ以上ある、
      SHA に直せない、A が B の祖先でない、のどれでも記録しない。**範囲を使えないことでは、
-     実行を止めない。**止めるのは、次の #828 の場合だけである。
+     実行を止めない。**Skill の呼び出しを止めるのは、下の「数えられない実行は、前の hook で
+     止める」（#828）の場合だけである（log を守る役目2は、別に Write や Bash を止める）。
      記録しない理由は stderr に出し、exit 1 で終える（黙って落とさない）。
    - 後の hook：`completed` の行に、完了の状態（`success`、`report`、`status`）を書く。
      `report` は、報告が指摘の一覧の形だったか（`review_coverage.is_findings_report`）。
@@ -28,12 +29,16 @@
        走って記録が黙って落ちる。`1` 以外は止める側（止めすぎ）に倒す。
      - subagent の種類（fork か、前で走る agent か）は見ない。文書（sub-agents.md、skills.md）では、
        `context: fork` の skill は fork mode の有無によらず skill の規則に従い、既定で background に
-       回る。待つのは `-p`、Agent SDK、workflow の agent、この env が `1` のときなどである。
-       実際に確かめたのは、fork の中の1件（2026-11-29）だけである。
-     - **限界：**判定は hook の process が受け継いだ `CLAUDE_CODE_ENTRYPOINT` を信じる。すでに別の
-       値がある shell から `claude` を起動したとき、Claude Code がその値を書き換えるかは確かめて
-       いない。書き換えなければ、background で走るのに止めず、記録から落ちる（merge の前の検査で
-       止まる）。
+       回る。待つのは、文書では `-p`、Agent SDK、workflow の agent、この env が `1` のときなどである。
+       desktop の Code tab が待つことは、実際のセッションで確かめた（2026-11-29）。`-p` の
+       entrypoint の値と、待つかどうかは確かめていない。background で走ることを実際に確かめたのは、
+       ターミナルの fork の中の1件（2026-11-29）だけである。
+     - **限界：**判定は hook の process が受け継いだ `CLAUDE_CODE_ENTRYPOINT` を信じる。すでに値が
+       ある shell から `claude` を起動したとき、Claude Code がその値を書き換えるかは確かめていない。
+       書き換えなければ、どちらの向きにも外れうる。`cli` でない値を受け継げば、background で走るのに
+       止めず、記録から落ちる（merge の前の検査で止まる）。ターミナルのセッションの中から起動した
+       `claude -p` が `cli` を受け継げば、待つ形で走るのに止める（目に見えて止まり、env を付ければ
+       通る）。
 2. **log を守る。**log の path への Write／Edit／MultiEdit／NotebookEdit と、log の file 名を
    含む Bash／PowerShell を拒否する。log を書くのはこの hook だけである。
 
