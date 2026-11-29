@@ -24,7 +24,8 @@ subcommandを位置で読む hook は、
 
 **改行もcommandの区切りである。**bashは改行で区切った両方をcommandとして読むが、`shlex`は
 改行を空白へ潰すため、**2行目以降の`git`／`gh`がcommand位置から消えていた**（#389）。
-`segments`で区切ってから語へ分ける。**語の切り方（`tokenize`）は変えていない。**
+`segments`で区切ってから語へ分ける。**#389では語の切り方（`tokenize`）を変えなかった。**
+#833で、引用の外の`;`／`|`／`(`／`)`／`&`の前後に空白を入れてから切るようにした（`tokenize`）。
 
 **同じ走査で、改行以外にも3つ揃えた。**bashが落とす語頭の`#`以降、bashが繋ぐ`\\`改行、
 bashが実行しないheredocのbodyである。**#389が挙げたのは改行だけだが、`segments`が
@@ -71,19 +72,70 @@ def tokenize(command):
     `shlex`が失敗するのは引用符が閉じていない場合である。**そのときは検査しない。**
     壊れたcommandはshell自身が落とすため、hookで二重に報告しない。
 
-    **`;`、`&`、`|`、`(`、`)`は、前の語に付いていても区切る**（`punctuation_chars`）。
+    **引用の外の`;`、`|`、`(`、`)`、`&`は、前後の語に付いていても区切る**（`_pad_operators`）。
     `shlex.split`は空白でしか分けないので、`cd x; gh issue close 12`の`x;`が1語になり、
     後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29、#833）。
-    `<`と`>`も別の語になるが、`SEPARATORS`に無いので、呼び出しの引数に残るだけである。
-    `#`は語の途中でも注釈として扱わない（`shlex.split`と同じ。`commenters`を空にする）。
+    **redirectは分けない。**`2>/dev/null`、`2>&1`、`&>log`は前と同じく1語のままである。
+    `shlex`の`punctuation_chars`は、続いた記号を1語にまとめ（`;(`、`)&&`）、redirectを
+    `2`、`>`、`/dev/null`に分けるので使わない（1巡目のレビューで実測した）。
     """
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    lexer.commenters = ""
     try:
-        return list(lexer)
+        return shlex.split(_pad_operators(command))
     except ValueError:
         return []
+
+
+# 前後に空白を入れて1語に切り出す記号。`&`は、redirect（`>&`、`<&`、`&>`）の中では入れない。
+_PADDED_OPERATORS = frozenset(";|()&")
+
+
+def _pad_operators(command):
+    """引用と`\\`の外にある`_PADDED_OPERATORS`の前後に空白を入れる。
+
+    `&&`と`||`は1語のまま切り出す。`|&`は`|`と`&`の2語になるが、どちらも`SEPARATORS`にある。
+    """
+    out = []
+    quote = None
+    index = 0
+    length = len(command)
+    while index < length:
+        char = command[index]
+        if quote is None and char == "\\" and index + 1 < length:
+            out.append(command[index:index + 2])
+            index += 2
+            continue
+        if quote is not None:
+            if char == quote:
+                quote = None
+            elif quote == '"' and char == "\\" and index + 1 < length:
+                out.append(command[index:index + 2])
+                index += 2
+                continue
+            out.append(char)
+            index += 1
+            continue
+        if char in "'\"":
+            quote = char
+            out.append(char)
+            index += 1
+            continue
+        if char in "&|" and command[index + 1:index + 2] == char:
+            # `&&`と`||`は1語のまま切り出す（`SEPARATORS`の語と同じ形にする）。
+            out.append(f" {char}{char} ")
+            index += 2
+            continue
+        if char in _PADDED_OPERATORS:
+            previous = command[index - 1] if index else ""
+            following = command[index + 1] if index + 1 < length else ""
+            if char == "&" and (previous in "<>" or following == ">"):
+                out.append(char)
+            else:
+                out.append(f" {char} ")
+            index += 1
+            continue
+        out.append(char)
+        index += 1
+    return "".join(out)
 
 
 def is_program(token, name):
@@ -246,8 +298,8 @@ def segments(command):
     有無だけを見ている。
     **返すのは、bodyが独立した行にあるときだけである。**1行で書いた
     `if false; then git push origin develop; fi`は**拾わない**（`_invocations_in`）。
-    落ちる語は書き方で変わる。`false;`と続けて書くと区切り語が現れず`if`で落ち、
-    `false ; then`と空けると`;`で戻ってから`then`で落ちる。**どちらも`git`まで届かない。**
+    `;`で戻ってから`then`で落ちる（`false;`と続けて書いても、#833から`;`は1語に切れる）。
+    **`git`まで届かない。**
 
     切るのは**引用の外の改行だけ**である。`\\`による行継続は、bashと同じく
     `\\`と改行を消して繋ぐ（**残すと`shlex`が改行を1語として返し、引数の位置がずれる**）。

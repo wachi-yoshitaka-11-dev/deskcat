@@ -3212,6 +3212,13 @@ class CommandLineSegmentsTests(unittest.TestCase):
             "cat x&&git push origin develop",
             "cat x|git push origin develop",
             "(git push origin develop)",
+            "(cd x)&&git push origin develop",
+            "cd x;(git push origin develop)",
+            "(cd x);git push origin develop",
+            "a &&(git push origin develop)",
+            "a||git push origin develop",
+            "cat x|&git push origin develop",
+            "echo $((1+2));git push origin develop",
         ):
             with self.subTest(command=command):
                 self.assertEqual(
@@ -3460,11 +3467,28 @@ class CommandLineSegmentsTests(unittest.TestCase):
             [["pr", "create", "--body", "a;b", "--title", "x#y"]],
         )
 
+    def test_redirect_stays_one_word(self):
+        """redirectは前と同じく1語のままにする（#833の1巡目）。
+
+        `2>/dev/null`を`2`、`>`、`/dev/null`に分けると、`gh issue close 2>/dev/null 12`の
+        対象を#2と読み、`git checkout main 2>/dev/null`の`2`と`/dev/null`をpathspecと読む。
+        """
+        cases = {
+            "gh issue close 2>/dev/null 12": ["gh", "issue", "close", "2>/dev/null", "12"],
+            "git checkout main 2>/dev/null": ["git", "checkout", "main", "2>/dev/null"],
+            "git log 2>&1|cat": ["git", "log", "2>&1", "|", "cat"],
+            "git log &>out;git status": ["git", "log", "&>out", ";", "git", "status"],
+            "echo x >&2": ["echo", "x", ">&2"],
+        }
+        for command, tokens in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.tokenize(command), tokens)
+
     def test_tokenize_still_treats_newline_as_whitespace(self):
         """**`tokenize`は改行を語として返さない。**語の切り方をhookが共有している。
 
         改行を語として返すようにすると、それらの判定まで動く。
-        **区切りの追加は`segments`側で持つ。**
+        **改行の区切りは`segments`側で持つ。**
         """
         self.assertEqual(
             command_line.tokenize("cat x\ngit push"), ["cat", "x", "git", "push"]
@@ -3606,8 +3630,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         **`BASH_CASES`と同じ仕組みで、一致しないことの方を測る。**引数の中身だけがずれる形も、
         起動の有無や回数がずれる形も入れてある。
 
-        **ここに在るのは乖離の全件ではない。**`;`の直前に空白が無い形は
-        `test_separator_without_a_leading_space_is_still_missed`が、引用の中の`\\`改行は
+        **ここに在るのは乖離の全件ではない。**引用の中の`\\`改行は
         `CodeRabbitGateTests.test_line_continuation_inside_the_body_is_still_missed`が固定しており、
         **bashと突き合わせる形では測っていない。**
         """
