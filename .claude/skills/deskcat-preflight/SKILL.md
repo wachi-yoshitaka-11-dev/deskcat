@@ -12,7 +12,7 @@ description: DeskCatの作業で、着手前・push前・merge前・merge後に�
 [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/AGENTS.md)である。
 **ここへ規則を書き写さない。**書き写すと同じ規則が3箇所になり、片方だけを見た判断が起きる。
 それは
-[作業指示書テンプレート](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/governance/work-instruction-template.md)が
+[CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)が
 禁じていることそのものである。
 
 **このskillが要る理由は、指示書へ定型を書き写す運用をやめたためである。**

@@ -44,6 +44,21 @@ hookの一覧と回避手順は[hookが止めたとき](#hookが止めたとき)
 
 正確な部品、関連GPIO、電源、安全値が`TBD`のときはhardware driverへ着手しない。
 
+## 作業の受け渡し
+
+人間・PM・別のAIセッションから作業を渡すとき（指示書・引き継ぎ）は、次を守る。受け取る側の確かめ方は
+[AGENTS.md](AGENTS.md)の「セッションの役割」が持つ。
+
+- **次の担当に要ることは、IssueかPull Requestに書く。** 指示書（`WORK-INSTRUCTIONS-*.md`）は`.gitignore`で
+  外してあり、Gitに入らない。
+- **指示書を唯一の置き場にしない。** Issue／Pull RequestのURLを渡す。用の済んだ指示書は消してよい。
+- **基点を書く。** 対象のbase branchと、確かめたcommitの40桁のSHAを冒頭に書く。
+- **走らせる端末を書く。** [Machine Profiles](docs/toolchains/machine-profiles.md)の名前で書く。人が判断や
+  現物を担う段でも、セッションが走る端末を書く。
+- **触ってよい範囲と、触ってはいけないもの（file、Pull Requestの番号）を書く。**
+- **その作業に固有のことだけを書く。** この文書の中身（Pull Requestの規約、レビューの仕組み、検証のコマンド）を
+  写さない。定型が長いほど、その中の1行は読まれない。
+
 ## Issueの範囲
 
 Issueには次を含める。
