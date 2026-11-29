@@ -495,9 +495,10 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   節は「自己レビュー」の直後に立てる（「自己レビュー」の節の`A..B`は、レビューの記録として読まれるため、その中に
   書かない）。1行に書くのは、指摘、reviewerとそのreviewerが付けた重さ（Major、HIGHなど、重さの名前のまま。
   無ければ「なし」）、作業者が付けた重さ、次の箇条の理由である。ユーザーの発言（指摘を含む）は書かない
-  （[AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」）。[SECURITY.md](SECURITY.md)が公開を禁じる中身（秘密情報、危険な正確なcommand）は、
-  指摘の行にも書かない。同じ指摘が別の巡や別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。
-  指摘が無ければ「無し」と書く。長くなるので`<details>`で畳んでよい。
+  （[AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」）。
+  [SECURITY.mdの「脆弱性の報告」](SECURITY.md#脆弱性の報告)に当たる指摘は、中身を書かず「非公開」とし、
+  reviewerと重さだけを書く。同じ指摘が別の巡や別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。
+  指摘が無ければ「指摘なし」と書く。長くなるので`<details>`で畳んでよい。
 - **Important以外の重さを付けた指摘には、その重さにした理由を書く。直さなかった指摘には、直さなかった理由を
   書く。** 表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。
   ユーザーの発言を理由として書かない（AI Agent Policyの同じ節）。
