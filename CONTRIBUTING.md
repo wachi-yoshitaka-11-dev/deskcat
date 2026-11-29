@@ -758,7 +758,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 （同fileのdocstring「止める対象は7つである」）。表のPreToolUseの検査は、logへの書き込みを止めるものとSkill（`code-review`）の前の検査を除き、Bashのtoolのcommandだけを見る
 （正本は`.claude/settings.json`）。「解除の手段は無い」もBashのtoolでの話で、PowerShellのtoolでは働かない
 （[自己レビュー](#自己レビュー)の「hookが読まない呼び出し方」）。`review_record.py`は、止める検査のほかに
-レビューの記録を書く（範囲を使えないことでは、レビューを止めない）。公開前の検査（`publication_guard_hook.py`）は、この表とは別に起動する。
+レビューの記録を書く（範囲を使えないことでは、レビューを止めない。ターミナルのセッションの例外は、表の「Skill（`code-review`）の前」の行）。公開前の検査（`publication_guard_hook.py`）は、この表とは別に起動する。
 
 **文書に書いても実行されないことが実測で分かっている。**
 [#204](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/204)、

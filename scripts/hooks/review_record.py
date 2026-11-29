@@ -20,10 +20,12 @@
      （`CLAUDE_CODE_ENTRYPOINT` が `cli`）では、`context: fork` の skill は既定で background で走る。
      そのとき Skill の結果はレビューの報告ではなく起動の知らせになり、`report` が偽になる。
      `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動したセッションでは待つ形で走り、数えられる。
-     そのため、`cli` でこの env が `1` でないときは、引数に範囲の字句（`..`）を渡した subagent の中の
-     `code-review` を deny する。git を呼ぶ前に見る（時間切れで止め損ねない）。範囲が誤っていても
-     止める（記録しない理由を、モデルに届く deny の文で返す）。範囲の字句の無い実行（PR 番号での実行
-     など）は、もともと記録に数えないので止めない。
+     そのため、`cli` でこの env が `1` でないときは、記録と同じ規則（`parse_arg_range`）で範囲を
+     取れる subagent の中の `code-review` を deny する。git を呼ぶ前に見る（時間切れで止め損ねない）。
+     範囲が commit に直せるかは見ない（git が要る）。直せない範囲も止め、env を付けて起動し直した後に、
+     今までどおり「記録しない」理由が stderr に出る。範囲を取れない実行（PR 番号での実行、`...`、
+     先頭が `..` の path など）は、もともと記録に数えないので止めない。途中に `..` を含む path
+     （`scripts/../X`）は、ref の名前（`origin/develop..HEAD`）と見分けられず、範囲として取るので止める。
      レビューを走らせても記録に残らず、merge の前の検査で初めて気付くのを防ぐ。数えられない実行を
      止めるだけなので、検査は緩まない。`cli` 以外（desktop の Code tab など）は止めない（`-p` は下の限界）。
      ほかの entrypoint（VS Code など）で background で走るかは確かめていない。
@@ -108,8 +110,12 @@ def _runs_in_background(environ=None):
 
 
 def _names_a_range(args):
-    """引数に範囲の字句（`..`）があるか。記録するつもりの実行かを、git を呼ばずに見分ける。"""
-    return isinstance(args, str) and ".." in args
+    """記録するつもりの実行か。記録と同じ規則（`review_coverage.parse_arg_range`）で、git を呼ばずに見る。
+
+    範囲の字句をちょうど1つ取れるときだけ真にする。`...`（3点）、先頭が `..` の path、範囲が
+    2つ以上ある、の引数は、記録の側でも範囲として読まないので偽にする（止めない）。
+    """
+    return review_coverage.parse_arg_range(args) is not None
 
 
 def _append(path, record):
@@ -145,10 +151,9 @@ def _record(payload, event):
     if not isinstance(tool_use_id, str) or not tool_use_id:
         return
     if event == "PreToolUse" and _runs_in_background() and _names_a_range(tool_input.get("args")):
-        # git を呼ぶ前に見る。git が遅くて hook が時間切れになっても、止め損ねない。範囲の字句を
-        # 渡した実行は、範囲が正しくても誤っていても止める（誤っていれば、記録しない理由が
-        # exit 1 の stderr にしか出ず、モデルに届かないまま background で走る）。範囲の字句の
-        # 無い実行（PR 番号での実行など）は、もともと記録に数えないので止めない。
+        # git を呼ぶ前に見る。git が遅くて hook が時間切れになっても、止め損ねない。記録と同じ
+        # 規則で範囲を取れる実行は、範囲が commit に直せるかを確かめる前に止める。範囲を取れない
+        # 実行（PR 番号での実行、`...` など）は、もともと記録に数えないので止めない。
         _deny(
             "このセッションでは、subagent の中の `/code-review` が background で走る。Skill の結果が"
             " レビューの報告ではなく起動の知らせになるので、記録に数えられない（#828）。"

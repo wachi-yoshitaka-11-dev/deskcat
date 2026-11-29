@@ -253,13 +253,13 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertEqual(rc.completed_ranges(rc.read_log(self.repo.log)), [(first, last)] * 3)
 
     def test_background_session_denies_any_range_before_git(self):
-        """範囲の字句を渡した実行は、範囲が誤っていても、git を呼ぶ前に止める。
+        """記録と同じ規則で範囲を取れる実行は、commit に直せない範囲でも、git を呼ぶ前に止める。
 
-        誤った範囲は記録しない理由が exit 1 の stderr にしか出ず、モデルに届かないまま background
-        で走る。git の repository の外（log の場所が無い）でも止める。git を呼ばずに見るためである。
+        commit に直せるかは git が要るので見ない。git の repository の外（log の場所が無い）でも
+        止める。git を呼ばずに見るためである。
         """
         session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        for args in ("high HEAD~2...HEAD", "nope..HEAD", "HEAD..HEAD~2", "HEAD..HEAD"):
+        for args in ("nope..HEAD", "HEAD..HEAD~2", "HEAD..HEAD", "high origin/develop..HEAD"):
             with self.subTest(args=args):
                 code, output = self._skill("PreToolUse", args, session_env=session_env)
                 self.assertEqual(code, 0)
@@ -272,6 +272,7 @@ class ReviewRecordHookTests(unittest.TestCase):
             self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertFalse(self.repo.log.exists())
 
+    @unittest.skipIf(os.name == "nt", "偽の git を `#!/bin/sh` の script で置くため、POSIX でだけ走らせる")
     def test_background_session_denies_without_calling_git(self):
         """範囲の字句があれば、git を一度も呼ばずに止める。
 
@@ -289,16 +290,19 @@ class ReviewRecordHookTests(unittest.TestCase):
                        "tool_input": {"skill": "code-review", "args": f"{self.repo.shas[0]}..HEAD"}}
             _, output = _hook(payload, self.repo.root,
                               session_env={"CLAUDE_CODE_ENTRYPOINT": "cli", "PATH": shim})
-            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
             self.assertFalse(marker.exists(), "deny の前に git を呼んだ")
+            self.assertIsNotNone(output, "deny が出なかった")
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_background_session_does_not_stop_runs_without_a_range(self):
-        """範囲の字句の無い実行（PR 番号など）は、`cli` でも止めない。もともと記録に数えない。
+        """記録の規則で範囲を取れない実行は、`cli` でも止めない。もともと記録に数えない。
 
-        PR へ指摘を投稿するだけの実行は、background でも結果を返せる。
+        PR 番号での実行、範囲の無い引数、`...`（3点）、先頭が `..` の path。PR へ指摘を投稿する
+        だけの実行は、background でも結果を返せる。
         """
         session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
-        for args in ("high --max-findings all --comment 834", "high --max-findings all"):
+        for args in ("high --max-findings all --comment 834", "high --max-findings all",
+                     "high HEAD~2...HEAD", "high ../deskcat-other/scripts/foo.py"):
             with self.subTest(args=args):
                 code, output = self._skill("PreToolUse", args, session_env=session_env)
                 self.assertIsNone(output, f"止めてしまった: {output}")
