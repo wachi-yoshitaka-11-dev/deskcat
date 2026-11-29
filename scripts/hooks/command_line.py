@@ -24,8 +24,8 @@ subcommandを位置で読む hook は、
 
 **改行もcommandの区切りである。**bashは改行で区切った両方をcommandとして読むが、`shlex`は
 改行を空白へ潰すため、**2行目以降の`git`／`gh`がcommand位置から消えていた**（#389）。
-`segments`で区切ってから語へ分ける。**#389では語の切り方（`tokenize`）を変えなかった。**
-#833で、引用の外の`;`／`|`／`(`／`)`／`&`の前後に空白を入れてから切るようにした（`tokenize`）。
+`segments`で区切ってから語へ分ける。**語の切り方（`tokenize`）は変えていない。**
+前の語に付いた`;`／`&&`／`||`／`|`は、`invocations`が別に分けて、見つかった呼び出しを足す（#833）。
 
 **同じ走査で、改行以外にも3つ揃えた。**bashが落とす語頭の`#`以降、bashが繋ぐ`\\`改行、
 bashが実行しないheredocのbodyである。**#389が挙げたのは改行だけだが、`segments`が
@@ -71,53 +71,38 @@ def tokenize(command):
 
     `shlex`が失敗するのは引用符が閉じていない場合である。**そのときは検査しない。**
     壊れたcommandはshell自身が落とすため、hookで二重に報告しない。
-
-    **引用の外の`;`、`|`、`(`、`)`、`&`は、前後の語に付いていても区切る**（`_pad_operators`）。
-    `shlex.split`は空白でしか分けないので、`cd x; gh issue close 12`の`x;`が1語になり、
-    後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29、#833）。
-    **redirectは分けない。**`2>/dev/null`、`2>&1`、`&>log`は前と同じく1語のままである。
-    `shlex`の`punctuation_chars`は、続いた記号を1語にまとめ（`;(`、`)&&`）、redirectを
-    `2`、`>`、`/dev/null`に分けるので使わない（2026-11-29、python3 3.12.3で実測した）。
     """
     try:
-        return shlex.split(_pad_operators(command))
+        return shlex.split(command)
     except ValueError:
         return []
 
 
-# 前後に空白を入れて1語に切り出す記号。`&`は、redirect（`>&`、`<&`、`&>`）の中では入れない。
-_PADDED_OPERATORS = frozenset(";|()&")
+def _split_glued_separators(command):
+    """引用と`\\`の外の`;`、`&&`、`||`、`|`の前後に空白を入れる（#833）。
 
-
-def _pad_operators(command):
-    """引用と`\\`の外にある`_PADDED_OPERATORS`の前後に空白を入れる。
-
-    `&&`と`||`は1語のまま切り出す。`|&`は`|`と`&`の2語になるが、どちらも`SEPARATORS`にある。
-    **置換（`$(...)`、`$((...))`、`${...}`、`<(...)`、`>(...)`）の中には入れない。**入れると
-    閉じの`)`が区切りになり、`git reset $(git rev-parse HEAD) --hard`の`--hard`が検査から
-    落ちる（#833の2巡目）。置換の中は#833の前と同じく語の一部として残すので、1行に収めた
-    `$(git push)`の中の呼び出しは拾わない（CONTRIBUTINGの「取り切れていないもの」）。
-    redirectの判定（`>&`、`<&`、`&>`、`>|`）は、`\\`で消した文字を前の文字として数えない。
+    `shlex.split`は空白でしか分けないので、`cd x; gh issue close 12`の`x;`が1語になり、
+    後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29）。
+    **置換の中かどうかは見ない。**この分け方で取った呼び出しは、`invocations`が前の分け方の
+    呼び出しに**足すだけ**なので、置換の中で切って引数が欠けても、前の呼び出しは残る。
+    `>|`（redirect）の`|`には入れない。
     """
     out = []
     quote = None
-    closers = []
-    previous = ""
     index = 0
     length = len(command)
     while index < length:
         char = command[index]
-        following = command[index + 1] if index + 1 < length else ""
+        pair = command[index:index + 2]
         if quote is None and char == "\\" and index + 1 < length:
-            out.append(command[index:index + 2])
-            previous = ""
+            out.append(pair)
             index += 2
             continue
         if quote is not None:
             if char == quote:
                 quote = None
             elif quote == '"' and char == "\\" and index + 1 < length:
-                out.append(command[index:index + 2])
+                out.append(pair)
                 index += 2
                 continue
             out.append(char)
@@ -125,33 +110,15 @@ def _pad_operators(command):
             continue
         if char in "'\"":
             quote = char
-        elif (char == "$" and following in "({") or (char in "<>" and following == "("):
-            closers.append(")" if following == "(" else "}")
-            out.append(char + following)
-            previous = following
+        elif pair in ("&&", "||"):
+            out.append(f" {pair} ")
             index += 2
             continue
-        elif closers:
-            if char == "(":
-                closers.append(")")
-            elif char == closers[-1]:
-                closers.pop()
-        elif char in "&|" and following == char:
-            # `&&`と`||`は1語のまま切り出す（`SEPARATORS`の語と同じ形にする）。
-            out.append(f" {char}{char} ")
-            previous = char
-            index += 2
-            continue
-        elif char in _PADDED_OPERATORS and not (
-            (char == "&" and (previous in ("<", ">") or following == ">"))
-            or (char == "|" and previous == ">")
-        ):
+        elif char == ";" or (char == "|" and command[index - 1:index] != ">"):
             out.append(f" {char} ")
-            previous = char
             index += 1
             continue
         out.append(char)
-        previous = char
         index += 1
     return "".join(out)
 
@@ -316,8 +283,9 @@ def segments(command):
     有無だけを見ている。
     **返すのは、bodyが独立した行にあるときだけである。**1行で書いた
     `if false; then git push origin develop; fi`は**拾わない**（`_invocations_in`）。
-    `;`で戻ってから`then`で落ちる（`false;`と続けて書いても、#833から`;`は1語に切れる）。
-    **`git`まで届かない。**
+    落ちる語は書き方で変わる。`false;`と続けて書くと区切り語が現れず`if`で落ち、
+    `false ; then`と空けると`;`で戻ってから`then`で落ちる。**どちらも`git`まで届かない。**
+    （#833で足す側の分け方では`false;`も`;`で戻るが、`then`で落ちるのは同じである。）
 
     切るのは**引用の外の改行だけ**である。`\\`による行継続は、bashと同じく
     `\\`と改行を消して繋ぐ（**残すと`shlex`が改行を1語として返し、引数の位置がずれる**）。
@@ -417,17 +385,45 @@ def segments(command):
     return [segment for segment in found if segment.strip()]
 
 
-def invocations(command, program):
+def invocations(command, program, glued_separators=True):
     """`program`の呼び出しごとに、続く引数の並びを返す。
 
     `cd x && gh pr create ...`は拾い、`echo gh pr create ...`は拾わない。
 
     **`segments`で分けてから見る。**改行で区切った2行目以降も呼び出しである。
+
+    `glued_separators`が真なら、前の語に付いた`;`／`&&`／`||`／`|`で区切って見つかった
+    呼び出しのうち、空白だけで分けたときに無いものを**後ろに足す**（`_split_glued_separators`。
+    #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**前の呼び出しを
+    途中で切っただけのものは足さない（`_is_cut_from`）。足した分は置換の中で切られて引数が
+    欠けることがあるので、止める側の hook だけが使う。
+    「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を
+    通しやすい向きに倒れるためである。
     """
     found = []
     for segment in segments(command):
-        found.extend(_invocations_in(segment, program))
+        plain = _invocations_in(segment, program)
+        found.extend(plain)
+        if glued_separators:
+            found.extend(
+                args for args in _invocations_in(_split_glued_separators(segment), program)
+                if not any(_is_cut_from(args, whole) for whole in plain)
+            )
     return found
+
+
+def _is_cut_from(args, whole):
+    """`args`が、`whole`を区切りの記号で途中から切ったものか（同じものも含む）。
+
+    `gh pr create --body-file f $(cat x|tr a b) --project p`は、足す側の分け方では
+    `--project`の前で切れる。切れた呼び出しを足すと、前は通っていたcommandを、欠けた
+    optionを理由に止めてしまう。前の呼び出しの頭と、最後の語の前半まで一致するものは足さない。
+    """
+    if not args:
+        return True
+    head, last = args[:-1], args[-1]
+    return (len(whole) >= len(args) and whole[:len(head)] == head
+            and whole[len(head)].startswith(last))
 
 
 def _invocations_in(command, program):

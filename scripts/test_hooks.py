@@ -3205,25 +3205,59 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
     def test_separator_without_a_leading_space_is_caught(self):
-        """`;`／`&&`／`|`／`(`の前後に空白が無い形も拾う（#833。前は`x;`が1語になり素通りした）。"""
+        """`;`／`&&`／`||`／`|`の前後に空白が無い形も拾う（#833。前は`x;`が1語になり素通りした）。"""
         for command in (
             "cat x; git push origin develop",
             "cat x;git push origin develop",
             "cat x&&git push origin develop",
             "cat x|git push origin develop",
-            "(git push origin develop)",
             "(cd x)&&git push origin develop",
-            "cd x;(git push origin develop)",
             "(cd x);git push origin develop",
-            "a &&(git push origin develop)",
             "a||git push origin develop",
-            "cat x|&git push origin develop",
             "echo $((1+2));git push origin develop",
+            "v=${x%(*};git push origin develop",
         ):
             with self.subTest(command=command):
                 self.assertEqual(
                     command_line.invocations(command, "git"), [["push", "origin", "develop"]]
                 )
+
+    def test_separator_without_a_leading_space_is_not_added_for_evidence(self):
+        """`glued_separators=False`では、前と同じく空白だけで分ける（`stop_claim_guard.py`が使う）。"""
+        self.assertEqual(
+            command_line.invocations("cat x;git push origin develop", "git", glued_separators=False),
+            [],
+        )
+
+    def test_glued_paren_and_background_are_still_missed(self):
+        """**`(`／`)`／`&`の前後に空白が無い形は今も素通りする。**#833では`;`／`&&`／`||`／`|`だけを足した。
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。**直したらこのtestが落ちる。**
+        """
+        for command in (
+            "(git push origin develop)",
+            "cd x;(git push origin develop)",
+            "a &&(git push origin develop)",
+            "cat x|&git push origin develop",
+            "echo \\>&git push origin develop",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "git"), [])
+
+    def test_a_call_cut_by_the_glued_split_is_not_added(self):
+        """前の呼び出しを途中で切っただけのものは足さない（#833の4巡目の作り）。
+
+        足すと、`--project`などが欠けた呼び出しを理由に、前は通っていたcommandを止める。
+        """
+        cases = {
+            "gh pr create --body-file f $(cat x|tr a b) --project p":
+                [["pr", "create", "--body-file", "f", "$(cat", "x|tr", "a", "b)", "--project", "p"]],
+            "gh issue close 9; gh issue close 12":
+                [["issue", "close", "9;", "gh", "issue", "close", "12"], ["issue", "close", "12"]],
+        }
+        for command, expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "gh"), expected)
 
     def test_command_substitution_on_one_line_is_still_missed(self):
         """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
@@ -3455,7 +3489,8 @@ class CommandLineSegmentsTests(unittest.TestCase):
         後ろの`gh`を拾わず、closeの検査が掛からずに通った。引用の中の`;`は区切らない。
         """
         for command in ("cd /x; gh issue close 12", "true;gh issue close 12",
-                        "cd /x&&gh issue close 12", "(gh issue close 12)"):
+                        "cd /x&&gh issue close 12", "a||gh issue close 12",
+                        "cat x|gh issue close 12"):
             with self.subTest(command=command):
                 self.assertEqual(
                     command_line.invocations(command, "gh"), [["issue", "close", "12"]]
@@ -3485,12 +3520,8 @@ class CommandLineSegmentsTests(unittest.TestCase):
             [["push", "origin", "develop"]],
         )
 
-    def test_escaped_redirect_character_is_not_a_redirect(self):
-        """`\\>`の後の`&`は区切りである（#833の2巡目）。`>|`はredirectのまま1語にする。"""
-        self.assertEqual(
-            command_line.invocations("echo \\>&git push origin develop", "git"),
-            [["push", "origin", "develop"]],
-        )
+    def test_noclobber_redirect_is_not_a_pipe(self):
+        """`>|`はredirectのまま1語にする（#833）。"""
         self.assertEqual(
             command_line.invocations("gh issue close 12 >|log", "gh"),
             [["issue", "close", "12", ">|log"]],
@@ -3503,15 +3534,15 @@ class CommandLineSegmentsTests(unittest.TestCase):
         対象を#2と読み、`git checkout main 2>/dev/null`の`2`と`/dev/null`をpathspecと読む。
         """
         cases = {
-            "gh issue close 2>/dev/null 12": ["gh", "issue", "close", "2>/dev/null", "12"],
-            "git checkout main 2>/dev/null": ["git", "checkout", "main", "2>/dev/null"],
-            "git log 2>&1|cat": ["git", "log", "2>&1", "|", "cat"],
-            "git log &>out;git status": ["git", "log", "&>out", ";", "git", "status"],
-            "echo x >&2": ["echo", "x", ">&2"],
+            "gh issue close 2>/dev/null 12": [["issue", "close", "2>/dev/null", "12"]],
+            "git checkout main 2>/dev/null": [["checkout", "main", "2>/dev/null"]],
+            "git log 2>&1|cat": [["log", "2>&1|cat"]],
+            "git log &>out;git status": [["log", "&>out;git", "status"], ["status"]],
         }
-        for command, tokens in cases.items():
+        for command, expected in cases.items():
             with self.subTest(command=command):
-                self.assertEqual(command_line.tokenize(command), tokens)
+                program = "gh" if command.startswith("gh") else "git"
+                self.assertEqual(command_line.invocations(command, program), expected)
 
     def test_tokenize_still_treats_newline_as_whitespace(self):
         """**`tokenize`は改行を語として返さない。**語の切り方をhookが共有している。

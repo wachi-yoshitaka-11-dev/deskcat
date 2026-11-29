@@ -882,6 +882,13 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 - **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
   `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
   `coderabbit_gate.py`が拾わない（実測）。**#389より前から同じである。**
+- **`(`／`)`／`&`の前後に空白が無い形。**`cd x;(git push)`、`a &&(git push)`、`cat x|&git push`は
+  `(git`や`&git`が1語になり、`git`がcommand位置から外れる。**bashは実行する。**
+  `;`／`&&`／`||`／`|`は、前の語に付いていても区切った呼び出しを足す（#833）。
+  足すのは止める側のhookだけで、`stop_claim_guard.py`は前と同じく空白だけで分ける。
+  足した呼び出しのうち、前の呼び出しを途中で切っただけのものは足さない。**この判定は、呼び出しの頭と
+  最後の語の前半の一致だけで見るので、本当に別の呼び出しでも、前の呼び出しの切れ端と同じ形なら足さない**
+  （`gh issue close 9;gh issue close 9`の2つ目など。止めない側に倒れる）。
 - **heredocのbodyを、bodyをcommandとして実行する側へ流した場合。**`bash <<'EOF' … EOF`／
   `sh <<EOF`／`ssh host <<EOF`のbodyはbashが実行するが、hookはbodyを落とすため見ない。
   **`cat > file <<EOF`のためにbodyを落としており、受け取る側の綴りで絞っていない。**
