@@ -121,12 +121,11 @@ module rear_slab() {
 // 後ろの壁の差し込む縁の範囲（左右の脚と床の帯。U の形で、後ろは開く）。
 // どれも y＝BODY_IN.y まで伸ばし、後ろの壁の板（y＝BODY_IN.y から）に接する。
 // 胴の内側の後ろの角は直角なので、脚は左右の壁に沿ってまっすぐ置ける。
-REAR_LIP_H = BODY_IN.z - LID_LIP - FIT; // 上は、ふたの差し込みの縁の下で止める
+// 位置と高さは params.scad の REAR_LIP_Y0、REAR_LIP_LEG_X、REAR_LIP_H。
 module rear_lip() {
-    y0 = BODY_IN.y - REAR_LIP;
-    for (x = [FIT, BODY_IN.x - FIT - WALL])
-        translate([x, y0, 0]) cube([WALL, REAR_LIP, REAR_LIP_H]);
-    translate([FIT, y0, 0]) cube([BODY_IN.x - 2 * FIT, REAR_LIP, WALL]);
+    for (x = REAR_LIP_LEG_X)
+        translate([x, REAR_LIP_Y0, 0]) cube([WALL, BODY_IN.y - REAR_LIP_Y0, REAR_LIP_H]);
+    translate([FIT, REAR_LIP_Y0, 0]) cube([BODY_IN.x - 2 * FIT, BODY_IN.y - REAR_LIP_Y0, WALL]);
 }
 
 // 板と、開口へ差し込む縁。ESP32 の USB の線を出す切り欠きを下の辺に開ける。
@@ -211,6 +210,8 @@ module check_servo_clearance() {
 
 // 2つの区間 [a0, a1] と [b0, b1] の重なりの長さ
 function span(a, b) = max(min(a[1], b[1]) - max(a[0], b[0]), 0);
+// 2つの区間が、隙間を空けて離れているか（接しているだけのときは false）
+function apart(a, b) = a[1] < b[0] || b[1] < a[0];
 
 // Pi を右の壁に立てたときの張り出しを、B1 と、その右の ESP32 の USB の空き（正本の 28）を
 // 合わせた範囲と比べる。
@@ -234,20 +235,30 @@ module check_pi_space() {
         esp_top = B1_SIZE.z + he;       // 測った高さの上
         wire_top = esp_top + we;        // 線の余裕の上
         rigid = [span(rigid_x, esp_x), span(pi_y, esp_y), span(pi_z, [0, esp_top])];
-        assert(rigid[0] * rigid[1] * rigid[2] == 0,
-            str("Pi の固いものが、B1 の上の ESP32 と USB の空きに掛かる（x ", rigid[0], " × y ", rigid[1],
+        assert(apart(rigid_x, esp_x) || apart(pi_y, esp_y) || pi_z[0] > esp_top,
+            str("Pi の固いものが、B1 の上の ESP32 と USB の空きに掛かるか接する（x ", rigid[0], " × y ", rigid[1],
                 " × z ", rigid[2], "）"));
-        ov = [span(wire_x, esp_x), span(pi_y, esp_y), span(pi_z, [0, wire_top])];
+        // 線の余裕どうしの重なりは、ESP32 のある B1 の上だけで数える（USB の空きの上に ESP32 の線は無い）
+        b1_x = [B1_POS.x, B1_POS.x + B1_SIZE.x];
+        ov = [span(wire_x, b1_x), span(pi_y, esp_y), span(pi_z, [0, wire_top])];
         echo(str("モデルの値（現物で確かめていない）：Pi の張り出し ", BODY_IN.x - wire_x[0],
                  "（固いものは ", BODY_IN.x - rigid_x[0], "）、Pi の下の端の高さ ", pi_z[0],
                  "、ESP32 の測った高さの上 ", esp_top, "。Pi の固いものは、USB の空きの上に x ", rigid[0],
                  " × y ", rigid[1], " で掛かる（USB の線のプラグの高さは測っていない）。",
-                 "線の余裕どうしの重なり x ", ov[0], " × y ", ov[1], " × z ", ov[2]));
-        assert(span(wire_x, [B2_POS.x, B2_POS.x + BB601_SIZE.x]) * span(pi_y, [B2_POS.y, B2_POS.y + BB601_SIZE.y]) == 0,
-            "Pi の張り出しが B2 に掛かる");
-        lip_x = [BODY_IN.x - FIT - WALL, BODY_IN.x - FIT];
-        lip_y = [BODY_IN.y - REAR_LIP, BODY_IN.y];
-        assert(span(wire_x, lip_x) * span(pi_y, lip_y) == 0, "Pi が後ろの壁の差し込みの縁に掛かる");
+                 "線の余裕どうしの B1 の上での重なり x ", ov[0], " × y ", ov[1], " × z ", ov[2]));
+        assert(apart(wire_x, [B2_POS.x, B2_POS.x + BB601_SIZE.x]) || apart(pi_y, [B2_POS.y, B2_POS.y + BB601_SIZE.y]),
+            "Pi の張り出しが B2 に掛かるか接する");
+        // 後ろの壁の差し込みの縁（右の脚と床の帯）。Pi の y の範囲が縁の前の面より前なら、どちらにも掛からない
+        lip_y = [REAR_LIP_Y0, BODY_IN.y];
+        assert(apart(pi_y, lip_y), "Pi が後ろの壁の差し込みの縁に掛かるか接する");
+        // 頭の線の束は、ふたの切り込み（cable_slit）から胴の中へ下り、Pi の線の余裕の上を通る
+        sw = need(CABLE_SLIT_W, "CABLE_SLIT_W");
+        if (!is_undef(sw)) {
+            slit_x = [SERVO_AXIS.x + HEAD_CABLE_X - sw / 2, SERVO_AXIS.x + HEAD_CABLE_X + sw / 2];
+            slit_y = [SERVO_AXIS.y, BODY_IN.y];
+            echo(str("モデルの値（現物で確かめていない）：ふたの切り込み（頭の線の束が下りる所）と、",
+                     "Pi の線の余裕の重なり x ", span(slit_x, wire_x), " × y ", span(slit_y, pi_y)));
+        }
     }
 }
 
