@@ -432,6 +432,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         link.symlink_to(Path(self.repo.root, "f.txt"))
         return link
 
+    @unittest.skipIf(os.name == "nt", "symlink を作るため、POSIX でだけ走らせる（Windows は developer mode が要る）")
     def test_review_window_stops_subagent_writes_to_the_repository(self):
         """レビューの skill の間、同じ session の subagent は作業ツリーへ Write 系で書けない（#828）。
 
@@ -540,6 +541,7 @@ class ReviewRecordHookTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn("branch、tag、stash、notes", _hook.stderr.decode("utf-8"))
 
+    @unittest.skipIf(os.name == "nt", "symlink を作るため、POSIX でだけ走らせる（Windows は developer mode が要る）")
     def test_review_window_opens_beside_a_nested_repository_and_symlinks(self):
         """入れ子の repository、dir を指す symlink、壊れた symlink が追跡の外にあっても、窓を開き、比べられる。
 
@@ -558,6 +560,30 @@ class ReviewRecordHookTests(unittest.TestCase):
         code, _ = self._skill("PostToolUse", "x", tool_use_id="n1", response={"success": True, "result": REPORT})
         self.assertEqual(code, 2)
         self.assertIn("new.txt", _hook.stderr.decode("utf-8"))
+
+    def test_change_of_a_tracked_file_is_shown_beside_new_untracked_files(self):
+        """前から ` M` の file の書き換えは、追跡の外の file ができても、知らせの中に別の行で出る。"""
+        Path(self.repo.root, "f.txt").write_text("before", encoding="utf-8")
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="u1")
+        Path(self.repo.root, "f.txt").write_text("during", encoding="utf-8")
+        Path(self.repo.root, "left.txt").write_text("x", encoding="utf-8")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="u1", response={"success": True, "result": REPORT})
+        self.assertEqual(code, 2)
+        notice = _hook.stderr.decode("utf-8")
+        self.assertIn("left.txt", notice)
+        self.assertIn("追跡している file の中身が変わった", notice)
+
+    def test_external_diff_driver_does_not_run_for_the_snapshot(self):
+        """写しの `git diff` は、利用者の外部の diff の道具を動かさない。"""
+        with tempfile.TemporaryDirectory() as tool_dir:
+            marker = Path(tool_dir, "ran")
+            tool = Path(tool_dir, "ext-diff")
+            tool.write_text(f"#!/bin/sh\n: > '{marker}'\n", encoding="utf-8")
+            tool.chmod(0o755)
+            self.repo._git("config", "diff.external", str(tool))
+            Path(self.repo.root, "f.txt").write_text("changed", encoding="utf-8")
+            self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="e1")
+            self.assertFalse(marker.exists(), "写しが外部の diff の道具を動かした")
 
     def test_review_window_expires_and_is_swept(self):
         """後の hook が来ずに印が残っても、`REVIEW_WINDOW_SECONDS` を過ぎたら止めない（止めない側に倒れる）。

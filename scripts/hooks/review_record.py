@@ -91,6 +91,8 @@
      - 窓の検査の git は、1回ごとに `WINDOW_GIT_TIMEOUT_SECONDS`（5秒）、hook ごとの合計を
        `WINDOW_TOTAL_SECONDS`（15秒）で切り、index の lock を取らない（`GIT_OPTIONAL_LOCKS=0`）。切れたら止めない
        側に倒れる（hook ごとの時間切れも同じ）。cwd が repository の外の subagent は見ない。
+     - `.gitignore` で無視された file（`.claude/settings.local.json`、`.env` など）は、Bash で変えても
+       見つけない（status に出ない）。Write 系での書き込みは、path で止める。
      - 追跡の外の file は、できた・消えたは見つけるが（status の行）、前から在る file の中身の書き換え
        は見つけない。中身まで比べる形は、file の数や大きさ、symlink で時間切れや見逃しが続いたので外した
        （#828 の作業リストの4の PR のレビューの3〜5巡目）。
@@ -346,7 +348,10 @@ def _snapshot(cwd):
     return {
         "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
         "status": sorted(_window_git(["status", "--porcelain=v1", "-uall"], cwd).splitlines()),
-        "tracked": _digest(_window_git(["diff", "HEAD", "--binary"], cwd)),
+        # 利用者の外部の diff の道具や textconv を動かさない（遅い道具で時間切れ、毎回違う出力で誤って
+        # 知らせることを防ぐ）。
+        "tracked": _digest(_window_git(["diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv",
+                                        "--no-color"], cwd)),
         # ref の名前と stash の一覧（`git branch -D`、`git tag -d`、`git stash drop` を見つける）。
         # ref の値は比べない（ほかの worktree の commit で知らせない）。
         "refs": _digest(_window_git(["for-each-ref", "--format=%(refname)",
@@ -371,7 +376,9 @@ def _changes(before, after):
     if before.get("refs") != after.get("refs"):
         lines.append("branch、tag、stash、notes のどれかが変わった（`git branch -a`、`git stash list` で確かめる。"
                      "ほかの worktree の作業のせいのこともある）")
-    if not changed and before.get("tracked") != after.get("tracked"):
+    # status の行が変わっても、追跡している file の中身の変化は別に示す（前から ` M` の file の書き換えが、
+    # 新しい `??` の行に隠れないように）。
+    if before.get("tracked") != after.get("tracked"):
         lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
     if before.get("worktrees") != after.get("worktrees"):
         lines.append("worktree の一覧が変わった（`git worktree list` で確かめる）")
@@ -512,6 +519,10 @@ def _guard_review_window(payload, tool, tool_input):
     _start_window_clock()
     common = _common_dir(cwd)
     if common is None:
+        # repository の外の cwd でも出るので、git が理由を返したときだけ知らせる。
+        if "not a git repository" not in _common_dir_error:
+            hook_input.report(f"review_record: レビューの間の検査で、git の共通の dir が分からない"
+                              f"（{_common_dir_error}）。止めずに通す")
         return
     # 窓が開いているときだけ worktree の一覧を取る（ふだんの書き込みで git を増やさない）。
     marker = _review_running(payload, _window_dir(common))
@@ -595,7 +606,8 @@ def main():
                 hint = ""
                 if isinstance(error, subprocess.TimeoutExpired):
                     hint = ("。窓の検査の git が時間切れになった（大きな worktree や遅い disk で、前後の写しに"
-                            "時間がかかることがある）。この実行では、止めも知らせもしない")
+                            "時間がかかることがある）。この実行では前後を比べない。後の hook で起きたときは"
+                            "印が残り、30分で切れるまで同じ session の subagent の Write 系を止める")
                 hook_input.report(f"review_record: レビューの間の印を扱えなかった"
                                   f"（{type(error).__name__}: {error}）{hint}")
                 if failure is None:
