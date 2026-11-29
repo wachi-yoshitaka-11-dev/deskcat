@@ -101,6 +101,10 @@ Closes #
 
 Pre-existingの追跡Issue:
 
+## 指摘の重さ
+
+<!-- レビュー役のすべての指摘を1件1行で書く。無ければ「指摘なし」と書く（CONTRIBUTINGの「指摘の重さと扱い」）。 -->
+
 ## Review thread
 
 **この節はmerge直前に確認して更新する。**作成時点ではthreadが無いため空欄でよい。
