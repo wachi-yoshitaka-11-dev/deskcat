@@ -3245,11 +3245,11 @@ class CommandLineSegmentsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
-    def test_calls_split_without_a_substitution_are_added(self):
-        """置換の無い呼び出しでは、区切りの記号で切れた呼び出しを足す（#833の6巡目）。
+    def test_calls_split_by_a_glued_separator_are_added(self):
+        """区切りの記号で切れた呼び出しを足す（#833の5〜7巡目）。
 
-        前は`_is_cut_from`が切れ端と見て落とし、`gh issue close 12 -c done;gh issue close 1`の
-        `#1`と、`gh pr merge 12 --squash;gh pr merge 1`のPR #1が検査されずに通った。
+        前は切れ端と見て落とし、`gh issue close 12 -c done;gh issue close 1`の`#1`と、
+        `gh pr merge 12 --squash;gh pr merge 1`のPR #1が検査されずに通った。
         """
         cases = {
             ("gh issue close 12 -c done;gh issue close 1", "gh"): [
@@ -3268,28 +3268,25 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 [["reset", "--hard;echo", "done $(date)"], ["reset", "--hard"]],
             ("gh issue close 12 -c $(date);gh issue close 1", "gh"):
                 [["issue", "close", "12", "-c", "$(date);gh", "issue", "close", "1"],
-                 ["issue", "close", "1"]],
+                 ["issue", "close", "12", "-c", "$(date)"], ["issue", "close", "1"]],
         }
         for (command, program), expected in cases.items():
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, program), expected)
 
-    def test_a_call_cut_inside_a_substitution_is_not_added(self):
-        """置換（`$(`、`${`、バッククォート）を含む呼び出しを途中で切っただけのものは足さない（#833）。
+    def test_a_call_cut_inside_a_substitution_is_still_added(self):
+        """**置換の中の`|`／`;`で切れた呼び出しも足す。止めすぎになる。**（#833の7巡目で手当てをやめた）
 
-        足すと、`--project`などが欠けた呼び出しを理由に、前は通っていたcommandを止める。
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。前の分け方の呼び出しは先頭に
+        そのまま残り、切れた呼び出しが後ろに足される。**直したらこのtestが落ちる。**
         """
         cases = {
-            ("gh pr create --body-file f $(cat x|tr a b) --project p", "gh"):
-                [["pr", "create", "--body-file", "f", "$(cat", "x|tr", "a", "b)", "--project", "p"]],
-            ("git reset `git rev-parse HEAD|head -1` --hard", "git"):
-                [["reset", "`git", "rev-parse", "HEAD|head", "-1`", "--hard"]],
-            ("gh pr create --body-file <(cat x|tr a b) --project p", "gh"):
-                [["pr", "create", "--body-file", "<(cat", "x|tr", "a", "b)", "--project", "p"]],
-            ("git checkout -- @(a|b)", "git"): [["checkout", "--", "@(a|b)"]],
-            # 限界：切れ目までに置換がある呼び出しでは、同じprogramの後ろの呼び出しも足さないことがある。
-            ("gh issue close $(n) -c done;gh issue close $(n)", "gh"):
-                [["issue", "close", "$(n)", "-c", "done;gh", "issue", "close", "$(n)"]],
+            ("gh pr create --body-file f $(cat x|tr a b) --project p", "gh"): [
+                ["pr", "create", "--body-file", "f", "$(cat", "x|tr", "a", "b)", "--project", "p"],
+                ["pr", "create", "--body-file", "f", "$(cat", "x"]],
+            ("git reset `git rev-parse HEAD|head -1` --hard", "git"): [
+                ["reset", "`git", "rev-parse", "HEAD|head", "-1`", "--hard"],
+                ["reset", "`git", "rev-parse", "HEAD"]],
         }
         for (command, program), expected in cases.items():
             with self.subTest(command=command):
@@ -3539,7 +3536,8 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_substitution_keeps_the_following_arguments(self):
         """置換の後ろの引数を、前と同じく呼び出しの引数に残す（#833の2巡目）。
 
-        置換の中の`)`で語を切ると、`--hard`や`--body`が検査から落ちる。
+        置換の中の`)`で語を切ると、`--hard`や`--body`が検査から落ちる。**前の分け方の呼び出しは
+        先頭に必ず残る**ので、先頭を見る（足した呼び出しは後ろに並ぶ）。
         """
         cases = {
             "git reset $(git rev-parse HEAD) --hard": ["reset", "$(git", "rev-parse", "HEAD)", "--hard"],
@@ -3550,7 +3548,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         }
         for command, arguments in cases.items():
             with self.subTest(command=command):
-                self.assertEqual(command_line.invocations(command, "git"), [arguments])
+                self.assertEqual(command_line.invocations(command, "git")[0], arguments)
         self.assertEqual(
             command_line.invocations("diff <(git show a) b;git push origin develop", "git"),
             [["push", "origin", "develop"]],

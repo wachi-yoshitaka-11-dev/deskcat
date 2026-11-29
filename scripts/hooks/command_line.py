@@ -394,9 +394,11 @@ def invocations(command, program, glued_separators=True):
 
     `glued_separators`が真なら、前の語に付いた`;`／`&&`／`||`／`|`で区切って見つかった
     呼び出しのうち、空白だけで分けたときに無いものを**後ろに足す**（`_split_glued_separators`。
-    #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**置換（`$(`、`${`、
-    バッククォート）を含む前の呼び出しを途中で切っただけのものは足さない（`_is_cut_from`）。足した分は置換の中で切られて引数が
-    欠けることがあるので、止める側の hook だけが使う。
+    #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**まったく同じ
+    呼び出しは足さない。**置換の中かどうかは見ない。**置換の中の`|`／`;`で切れた呼び出しも足すので、
+    欠けたoptionを理由に止めすぎることがある（CONTRIBUTINGの「取り切れていないもの」）。
+    置換の切れ目を見分ける手当ては、レビューの巡ごとに別の形で外れたのでやめた（#833の7巡目）。
+    足した分は引数が欠けることがあるので、止める側の hook だけが使う。
     「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を
     通しやすい向きに倒れるためである。
     """
@@ -408,39 +410,8 @@ def invocations(command, program, glued_separators=True):
             found.extend(
                 args for args in _invocations_in(_split_glued_separators(segment), program)
                 if args not in plain
-                and not any(_has_substitution(whole[:len(args)]) and _is_cut_from(args, whole)
-                            for whole in plain)
             )
     return found
-
-
-def _has_substitution(words):
-    """語に`(`、`${`、バッククォートが含まれるか。`_is_cut_from`を当てるのは、このときだけである。
-
-    `(`は、`$(`、`$((`、`<(`、`>(`、extglobの`@(`などをまとめて見る。`${R%;*}`のように、
-    `${...}`の中にも`;`を書ける。**見るのは、切れ目までの語だけである**（`whole[:len(args)]`）。
-    切れ目より後ろの別のcommandに置換があっても、区切りは本当の区切りである
-    （`git reset --hard; echo ${PWD}`の`--hard`を足す。#833の6巡目）。
-
-    置換の無い呼び出しでは、区切りの記号で切れたものは本当の区切りであり、足す。
-    `gh issue close 12 -c done;gh issue close 1`の`#1`を、切れ端と見て落としていた（#833）。
-    """
-    return any("(" in word or "${" in word or "`" in word for word in words)
-
-
-def _is_cut_from(args, whole):
-    """`args`が、`whole`を区切りの記号で途中から切ったものか（同じものも含む）。
-
-    `gh pr create --body-file f $(cat x|tr a b) --project p`は、足す側の分け方では
-    `--project`の前で切れる。切れた呼び出しを足すと、前は通っていたcommandを、欠けた
-    optionを理由に止めてしまう。前の呼び出しの頭と、最後の語の前半まで一致するものは足さない。
-    `invocations`は、切れ目までに置換がある（`_has_substitution`）ときだけ、これを当てる。
-    """
-    if not args:
-        return True
-    head, last = args[:-1], args[-1]
-    return (len(whole) >= len(args) and whole[:len(head)] == head
-            and whole[len(head)].startswith(last))
 
 
 def _invocations_in(command, program):
