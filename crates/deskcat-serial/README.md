@@ -40,7 +40,7 @@ message型、検証、上限付きline受信は[`deskcat-protocol`](../deskcat-p
 
 ## 実deviceのbackend（`SerialDevice`）
 
-`serial2`でportを開く。crateの選定は[Development Workflow](../../docs/governance/development-workflow.md)の
+`serial2`でportを開く。crateの選定は[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#依存関係)の「依存関係」の
 依存追加の手順に従い、`Cargo.toml`のcommentへ8項目（必要性・公式性・保守状況・target・
 license・security・build負荷・代替）を記録した。**`serialport`は採らなかった。**
 MPL-2.0であり、`nix`／`bitflags`／`unescaper`とCの`libudev`を引く。

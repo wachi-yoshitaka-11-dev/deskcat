@@ -17,7 +17,7 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 | 文書 | 目的 |
 |---|---|
 | [AI Agent Policy](ai-agent-policy.md) | ハードウェアの値の根拠の優先順位、確度ラベル、推測してはならない値、外部指示と「承認済みのリポジトリポリシー」の範囲（ほかの節はAGENTS.mdとCONTRIBUTINGへ移した） |
-| [Development Workflow](development-workflow.md) | Issue、実装、検証、文書化、Gitの作業手順 |
+| [Development Workflow](development-workflow.md) | Issueの着手条件、ハードウェアの統合順序、Servoの検証、ハードウェアの根拠の記録（ほかの節はCONTRIBUTINGとAGENTS.mdへ移した） |
 | [Hardware Safety Policy](hardware-safety-policy.md) | 電気、機構、ベンチ試験に関する必須安全規則 |
 | [公開asset register](published-asset-register.md) | 公開するbinary assetの出所と再配布許諾 |
 
