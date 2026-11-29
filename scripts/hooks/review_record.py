@@ -50,8 +50,8 @@
 3. **レビューの間、subagent に作業ツリーを変えさせない**（#828 の作業リストの4）。subagent の中の
    Skill（`code-review`）の前の hook で、git の共通の dir の `REVIEW_WINDOW_DIR` に、Skill の
    `tool_use_id` ごとの印の file（session、時刻、Skill を呼んだ cwd の worktree の状態の写し）を作る。
-   写しは、HEAD、追跡の外も含む `git status --porcelain`、追跡している file と追跡の外の file の中身の
-   hash、worktree の path の一覧。`--fix` の実行（直しを書く）では窓を開かない。一時の名前に書いてから
+   写しは、HEAD、追跡の外も含む `git status --porcelain`、追跡している file の変更の中身の hash、
+   ref と stash の名前、worktree の path の一覧。`--fix` の実行（直しを書く）では窓を開かない。一時の名前に書いてから
    置き換え、作る・消すだけにする（同時に書いても、書きかけを読んでも、印が壊れない）。切れた印は、
    新しい印を置くときに消す。
    - **止める：**印がある間（`REVIEW_WINDOW_SECONDS`、30分）、同じ session の subagent（`agent_id`
@@ -91,9 +91,11 @@
      - 窓の検査の git は、1回ごとに `WINDOW_GIT_TIMEOUT_SECONDS`（5秒）、hook ごとの合計を
        `WINDOW_TOTAL_SECONDS`（15秒）で切り、index の lock を取らない（`GIT_OPTIONAL_LOCKS=0`）。切れたら止めない
        側に倒れる（hook ごとの時間切れも同じ）。cwd が repository の外の subagent は見ない。
-     - 写しは追跡の外の file の中身も読む（`.gitignore` にあるものは除く）。build の出力や大きな
-       一時の file が `.gitignore` に無いと、写しが時間切れになり、その実行では止めも知らせもしない
-       （黙らず、時間切れと stderr に出す）。
+     - 追跡の外の file は、できた・消えたは見つけるが（status の行）、前から在る file の中身の書き換え
+       は見つけない。中身まで比べる形は、file の数や大きさ、symlink で時間切れや見逃しが続いたので外した
+       （#828 の作業リストの4の PR のレビューの3〜5巡目）。
+     - 写しの git が時間切れになると、その実行では止めも知らせもしない（黙らず、時間切れと stderr に
+       出す）。
      - background で走った skill は後の hook がすぐ来るので、窓がすぐ閉じ、比べても変化は出ない
        （ターミナルで範囲を渡した実行は、上の1で止める）。
      - 印を読めない・書けないとき、写しを取れないときは止めないが、黙らず stderr に出す。
@@ -303,6 +305,7 @@ def _common_dir(cwd):
     """git の共通の dir。窓の検査では、hook ごとにこの1回だけを呼ぶ。分からなければ None（理由は
     `_common_dir_error` に残す）。"""
     global _common_dir_error
+    _common_dir_error = ""
     result = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=cwd,
                             capture_output=True, text=True, encoding="utf-8",
                             env=dict(os.environ, **WINDOW_GIT_ENV),
@@ -332,59 +335,23 @@ def _digest(text):
     return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()
 
 
-# これより大きい追跡の外の file は、中身を読まずに大きさと更新時刻で代える（写しを速く保つ）。
-WHOLE_FILE_BYTES = 1024 * 1024
-
-
-def _untracked_digest(path, cwd):
-    """追跡の外の項目1つの、中身の印。git を呼ばない（symlink や消えた file で写しが失敗しない）。
-
-    symlink は指す先の文字列、通常の file は中身（大きいものは大きさと更新時刻）、それ以外
-    （dir、消えた項目など）は種類だけで表す。
-    """
-    full = Path(cwd or ".") / path
-    try:
-        info = full.lstat()
-    except OSError:
-        return f"{path}\tmissing"
-    if full.is_symlink():
-        try:
-            return f"{path}\tlink\t{os.readlink(full)}"
-        except OSError:
-            return f"{path}\tlink"
-    if not full.is_file():
-        return f"{path}\tother"
-    if info.st_size > WHOLE_FILE_BYTES:
-        return f"{path}\tbig\t{info.st_size}\t{info.st_mtime_ns}"
-    try:
-        return f"{path}\t{hashlib.sha256(full.read_bytes()).hexdigest()}"
-    except OSError:
-        return f"{path}\tunreadable"
-
-
 def _snapshot(cwd):
     """Skill を呼んだ cwd の worktree の状態の写し。
 
-    HEAD、追跡の外も含む status、追跡している file の変更の中身（`git diff HEAD` の hash）、追跡の外の
-    file の中身（`_untracked_digest`）、worktree の path の一覧。status の行だけでは、前から
-    変更のあった file をさらに書き換えても変わらないので、中身も比べる。worktree は path だけを比べる
-    （ほかの worktree の commit で HEAD の行が変わっても、知らせない）。
+    HEAD、追跡の外も含む status の行（追跡の外の file ができた・消えたも見える）、追跡している file の
+    変更の中身（`git diff HEAD` の hash）、branch・tag・stash・notes の ref の名前と stash の一覧、
+    worktree の path の一覧。status の行だけでは、前から変更のあった file をさらに書き換えても
+    変わらないので、追跡している file は中身も比べる。追跡の外の file の中身は比べない（限界）。
     """
-    # worktree の top から見る（`:/`）。入れ子の repository や worktree は dir の項目（`/` で終わる）
-    # として出るので外す（hash-object が読めず失敗する）。
-    untracked = [path for path in _window_git(["ls-files", "-o", "--exclude-standard", "-z", "--", ":/"], cwd)
-                 .split("\0") if path and not path.endswith("/")]
-    contents = "\n".join(_untracked_digest(path, cwd) for path in untracked)
     return {
         "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
-        # branch、tag、stash、notes の ref の名前と、stash の一覧（`git branch -D`、`git tag -d`、
-        # `git stash drop` を見つける）。ref の値は比べない（ほかの worktree の commit で知らせない）。
+        "status": sorted(_window_git(["status", "--porcelain=v1", "-uall"], cwd).splitlines()),
+        "tracked": _digest(_window_git(["diff", "HEAD", "--binary"], cwd)),
+        # ref の名前と stash の一覧（`git branch -D`、`git tag -d`、`git stash drop` を見つける）。
+        # ref の値は比べない（ほかの worktree の commit で知らせない）。
         "refs": _digest(_window_git(["for-each-ref", "--format=%(refname)",
                                      "refs/heads", "refs/tags", "refs/stash", "refs/notes"], cwd)
                         + _window_git(["stash", "list"], cwd)),
-        "status": sorted(_window_git(["status", "--porcelain=v1", "-uall"], cwd).splitlines()),
-        "tracked": _digest(_window_git(["diff", "HEAD", "--binary"], cwd)),
-        "untracked": _digest("\n".join(untracked) + "\n" + contents),
         "worktrees": sorted(line for line in _window_git(["worktree", "list", "--porcelain"], cwd)
                             .splitlines() if line.startswith("worktree ")),
     }
@@ -404,11 +371,8 @@ def _changes(before, after):
     if before.get("refs") != after.get("refs"):
         lines.append("branch、tag、stash、notes のどれかが変わった（`git branch -a`、`git stash list` で確かめる。"
                      "ほかの worktree の作業のせいのこともある）")
-    if not changed:
-        if before.get("tracked") != after.get("tracked"):
-            lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
-        if before.get("untracked") != after.get("untracked"):
-            lines.append("追跡の外の file の中身が変わった（`git status` で確かめる）")
+    if not changed and before.get("tracked") != after.get("tracked"):
+        lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
     if before.get("worktrees") != after.get("worktrees"):
         lines.append("worktree の一覧が変わった（`git worktree list` で確かめる）")
     return lines
@@ -459,7 +423,7 @@ def _review_window(payload, event):
     common = _common_dir(cwd)
     if common is None:
         if event == "PreToolUse":
-            raise OSError("git の共通の dir が分からないので、レビューの間の印を置けない")
+            raise OSError(f"git の共通の dir が分からないので、レビューの間の印を置けない（{_common_dir_error}）")
         raise OSError("後の hook の cwd から git の共通の dir が分からないので、レビューの間の印を消せず、"
                       f"前後も比べられない（{_common_dir_error}。印は {REVIEW_WINDOW_SECONDS // 60} 分で切れる）")
     directory = _window_dir(common)
@@ -630,7 +594,7 @@ def main():
                 # 印の失敗で、記録の理由を消さない。両方を出す。
                 hint = ""
                 if isinstance(error, subprocess.TimeoutExpired):
-                    hint = ("。窓の検査の git が時間切れになった（追跡の外の大きな file などで、前後の写しに"
+                    hint = ("。窓の検査の git が時間切れになった（大きな worktree や遅い disk で、前後の写しに"
                             "時間がかかることがある）。この実行では、止めも知らせもしない")
                 hook_input.report(f"review_record: レビューの間の印を扱えなかった"
                                   f"（{type(error).__name__}: {error}）{hint}")

@@ -540,38 +540,24 @@ class ReviewRecordHookTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn("branch、tag、stash、notes", _hook.stderr.decode("utf-8"))
 
-    def test_review_sees_untracked_files_beside_a_nested_repository(self):
-        """入れ子の repository（dir の項目）があっても、追跡の外の file の中身の変化を見つける。
+    def test_review_window_opens_beside_a_nested_repository_and_symlinks(self):
+        """入れ子の repository、dir を指す symlink、壊れた symlink が追跡の外にあっても、窓を開き、比べられる。
 
-        前は dir の項目を hash-object に渡して失敗し、前後の hash が同じになって黙っていた。
-        """
-        subprocess.run(["git", "init", "-q", str(Path(self.repo.root, "nested"))], check=True)
-        note = Path(self.repo.root, "note.txt")
-        note.write_text("before", encoding="utf-8")
-        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="n1")
-        note.write_text("after", encoding="utf-8")
-        code, _ = self._skill("PostToolUse", "x", tool_use_id="n1", response={"success": True, "result": REPORT})
-        self.assertEqual(code, 2)
-        self.assertIn("追跡の外の file の中身が変わった", _hook.stderr.decode("utf-8"))
-
-    def test_review_window_survives_symlinks_among_untracked_files(self):
-        """追跡の外に dir を指す symlink や壊れた symlink があっても、窓を開き、前後を比べられる。
-
-        前は `git hash-object` が exit 128 で失敗し、印が書かれず（止めない側に倒れ）、知らせも出なかった。
+        追跡の外の file は、できた・消えたを status の行で見つける（中身の書き換えは見つけない。限界）。
         """
         root = Path(self.repo.root)
+        subprocess.run(["git", "init", "-q", str(root / "nested")], check=True)
         Path(root, "sub").mkdir()
         Path(root, "sub", "a.txt").write_text("a", encoding="utf-8")
         os.symlink("sub", root / "linkdir")
         os.symlink("nowhere", root / "broken")
-        code, _ = self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="y1")
+        code, _ = self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="n1")
         self.assertEqual(code, 0, _hook.stderr.decode("utf-8"))
         self.assertTrue(self._denied(self._tool("Write", {"file_path": str(root / "f.txt")})))
-        os.remove(root / "broken")
-        os.symlink("elsewhere", root / "broken")
-        code, _ = self._skill("PostToolUse", "x", tool_use_id="y1", response={"success": True, "result": REPORT})
+        Path(root, "new.txt").write_text("x", encoding="utf-8")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="n1", response={"success": True, "result": REPORT})
         self.assertEqual(code, 2)
-        self.assertIn("追跡の外の file の中身が変わった", _hook.stderr.decode("utf-8"))
+        self.assertIn("new.txt", _hook.stderr.decode("utf-8"))
 
     def test_review_window_expires_and_is_swept(self):
         """後の hook が来ずに印が残っても、`REVIEW_WINDOW_SECONDS` を過ぎたら止めない（止めない側に倒れる）。
