@@ -56,11 +56,14 @@ hookの一覧と回避手順は[hookが止めたとき](#hookが止めたとき)
 - **走らせる端末を書く。** [Machine Profiles](docs/toolchains/machine-profiles.md)の名前で書く。人が判断や
   現物を担う段でも、セッションが走る端末を書く。
 - **触ってよい範囲と、触ってはいけないもの（file、Pull Requestの番号）を書く。**
-- **判断の出所を書く。** 誰の判断か（人間・PM・AI）と、人間が承認済みか未承認かを分ける。
-- **完了の条件と、引き継ぐときは未実行の確かめと残件を書く。**
+- **判断の出所を書く。** 誰の判断か（人間・PM・AI）を書く。承認は[AGENTS.md](AGENTS.md)の「ユーザーの発言を書かない」の
+  とおり、あったこと・承認者・日時・出所・範囲だけを書く。PMの続行の判定やAIの「承認済み」の申告だけで、
+  承認済みにしない。
+- **完了の条件を書く。引き継ぐときは、成果と検証の記録の場所、未実行の確かめと残件を書く。**
 - **その作業に固有のことだけを書く。** この文書の中身（Pull Requestの規約、レビューの仕組み、検証のコマンド）を
   写さない。定型が長いほど、その中の1行は読まれない。機械で確かめられる手順は、
-  `.claude/skills/deskcat-preflight`の名前を挙げるだけでよい。
+  [deskcat-preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md)の名前を挙げるだけでよい（skillを使えない人は、
+  そのfileのcommandを走らせる）。
 
 ## Issueの範囲
 
