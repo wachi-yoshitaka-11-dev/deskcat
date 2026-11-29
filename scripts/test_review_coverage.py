@@ -166,16 +166,24 @@ class _Repo:
         return Path(self.root, ".git", rc.LOG_NAME)
 
 
-def _hook(payload, cwd, raw=None):
+# セッションの起動の仕方を表す env。test を走らせるセッションの値を hook に渡さない（#828）。
+# ターミナルのセッションで走らせると、渡した値で記録の hook が止めてしまう。
+SESSION_ENV = ("CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
+
+
+def _hook(payload, cwd, raw=None, session_env=None):
     """記録の hook を、Claude Code と同じく UTF-8 の byte で入力して走らせる。
 
     既定の文字コードを cp932 にする（Windows の既定）。前に `PYTHONIOENCODING=utf-8` で走らせて
     いたため、hook が cp932 で読んで ASCII でない本文を落とすことを隠していた（2026-11-28）。
+    `session_env` は、hook に見せる `SESSION_ENV` の値である（既定は、どれも無し）。
     """
     data = raw if raw is not None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    env = {key: value for key, value in os.environ.items() if key not in SESSION_ENV}
+    env.update(session_env or {}, PYTHONIOENCODING="cp932", PYTHONUTF8="0")
     result = subprocess.run(
         [sys.executable, RECORD_HOOK], input=data, capture_output=True, cwd=cwd, timeout=60,
-        env=dict(os.environ, PYTHONIOENCODING="cp932", PYTHONUTF8="0"),
+        env=env,
     )
     text = result.stdout.decode("utf-8").strip()
     _hook.stderr = result.stderr
@@ -190,15 +198,137 @@ class ReviewRecordHookTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def _skill(self, event, args, agent=True, tool_use_id="t1", response=None):
+    def _skill(self, event, args, agent=True, tool_use_id="t1", response=None, session_env=None,
+               skill="code-review"):
         payload = {"hook_event_name": event, "tool_name": "Skill", "cwd": self.repo.root,
                    "tool_use_id": tool_use_id,
-                   "tool_input": {"skill": "code-review", "args": args}}
+                   "tool_input": {"skill": skill, "args": args}}
         if agent:
             payload["agent_id"] = "agent-1"
         if response is not None:
             payload["tool_response"] = response
-        return _hook(payload, self.repo.root)
+        return _hook(payload, self.repo.root, session_env=session_env)
+
+    # 2026-11-29 に、ターミナルの対話のセッションで fork の中の Skill が返した結果の全文（#828）。
+    LAUNCHED = ('Skill "code-review" launched (forked execution, running in the background).\n\n'
+                "Running in the background as @code-review")
+
+    def test_background_session_is_denied_before_the_review(self):
+        """ターミナル（`cli`）で background を止めていないセッションでは、前の hook で止める（#828）。
+
+        止めないと、Skill の結果が起動の知らせ（`LAUNCHED`）になり、記録に数えられないまま
+        merge の前の検査で初めて気付く。範囲が正しくても止め、何も記録しない。
+        """
+        first = self.repo.shas[0]
+        for value in (None, "0", "true"):
+            session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+            if value is not None:
+                session_env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = value
+            with self.subTest(value=value):
+                code, output = self._skill("PreToolUse", f"{first}..HEAD", session_env=session_env)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+                self.assertIn("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1", reason)
+                self.assertIn("#828", reason)
+        self.assertFalse(self.repo.log.exists())
+        # 止めなかった場合に何が起きるか：起動の知らせは報告の形でないので数えない。
+        self.assertFalse(rc.is_findings_report(self.LAUNCHED))
+
+    def test_sessions_that_wait_are_recorded(self):
+        """background を止めた `cli`、desktop、entrypoint の無い環境（CI など）は止めずに記録する。"""
+        first, _, last = self.repo.shas
+        for index, session_env in enumerate((
+            {"CLAUDE_CODE_ENTRYPOINT": "cli", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"},
+            {"CLAUDE_CODE_ENTRYPOINT": "claude-desktop"},
+            {},
+        )):
+            key = f"w{index}"
+            with self.subTest(session_env=session_env):
+                code, output = self._skill("PreToolUse", f"{first}..HEAD", tool_use_id=key,
+                                           session_env=session_env)
+                self.assertEqual((code, output), (0, None))
+                self._skill("PostToolUse", "x", tool_use_id=key, session_env=session_env,
+                            response={"success": True, "status": "forked", "result": REPORT})
+        self.assertEqual(rc.completed_ranges(rc.read_log(self.repo.log)), [(first, last)] * 3)
+
+    def test_background_session_denies_any_range_before_git(self):
+        """記録と同じ規則で範囲を取れる実行は、commit に直せない範囲でも、git を呼ぶ前に止める。
+
+        commit に直せるかは git が要るので見ない。git の repository の外（log の場所が無い）でも
+        止める。git を呼ばずに見るためである。
+        """
+        session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        for args in ("nope..HEAD", "HEAD..HEAD~2", "HEAD..HEAD", "high origin/develop..HEAD"):
+            with self.subTest(args=args):
+                code, output = self._skill("PreToolUse", args, session_env=session_env)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+        with tempfile.TemporaryDirectory() as outside:
+            payload = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": outside,
+                       "tool_use_id": "o", "agent_id": "a",
+                       "tool_input": {"skill": "code-review", "args": "a..b"}}
+            _, output = _hook(payload, outside, session_env=session_env)
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertFalse(self.repo.log.exists())
+
+    @unittest.skipIf(os.name == "nt", "偽の git を `#!/bin/sh` の script で置くため、POSIX でだけ走らせる")
+    def test_background_session_denies_without_calling_git(self):
+        """範囲の字句があれば、git を一度も呼ばずに止める。
+
+        前に判定を git の呼び出し（log の場所、SHA への直し、祖先の確かめ）の後へ置いたとき、
+        git が遅いと hook が時間切れになり、止め損ねる形になった。PATH に、呼ばれたら印を
+        残して失敗する git だけを置いて走らせ、deny が出て、印が残らないことを見る。
+        """
+        with tempfile.TemporaryDirectory() as shim:
+            marker = Path(shim, "git-was-called")
+            git = Path(shim, "git")
+            # 印は shell の組み込み（`:` と `>`）で作る。PATH をこの dir だけにするので、`touch`
+            # のような外の command は見つからず、印が決して作られない（それでは test が常に通る）。
+            git.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n", encoding="utf-8")
+            git.chmod(0o755)
+            payload = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": self.repo.root,
+                       "tool_use_id": "g", "agent_id": "a",
+                       "tool_input": {"skill": "code-review", "args": f"{self.repo.shas[0]}..HEAD"}}
+            _, output = _hook(payload, self.repo.root,
+                              session_env={"CLAUDE_CODE_ENTRYPOINT": "cli", "PATH": shim})
+            self.assertFalse(marker.exists(), "deny の前に git を呼んだ")
+            self.assertIsNotNone(output, "deny が出なかった")
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_background_session_does_not_stop_runs_without_a_range(self):
+        """記録の規則で範囲を取れない実行は、`cli` でも止めない。もともと記録に数えない。
+
+        PR 番号での実行、範囲の無い引数、`...`（3点）、先頭が `..` の path。PR へ指摘を投稿する
+        だけの実行は、background でも結果を返せる。
+        """
+        session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        for args in ("high --max-findings all --comment 834", "high --max-findings all",
+                     "high HEAD~2...HEAD", "high ../deskcat-other/scripts/foo.py"):
+            with self.subTest(args=args):
+                code, output = self._skill("PreToolUse", args, session_env=session_env)
+                self.assertIsNone(output, f"止めてしまった: {output}")
+                self.assertEqual(code, 1)
+                self.assertIn("記録しない", _hook.stderr.decode("utf-8"))
+        self.assertFalse(self.repo.log.exists())
+
+    def test_background_session_does_not_stop_other_calls(self):
+        """止めるのは subagent の中の `code-review` の前の hook だけである。
+
+        main の文脈の実行、ほかの skill、後の hook は、`cli` でも止めない（記録の規則は今までどおり）。
+        """
+        session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
+        first = self.repo.shas[0]
+        for name, call in (
+            ("main の文脈", lambda: self._skill("PreToolUse", f"{first}..HEAD", agent=False,
+                                               session_env=session_env)),
+            ("ほかの skill", lambda: self._skill("PreToolUse", f"{first}..HEAD", skill="simplify",
+                                                session_env=session_env)),
+            ("後の hook", lambda: self._skill("PostToolUse", "x", session_env=session_env,
+                                             response={"success": True, "result": self.LAUNCHED})),
+        ):
+            with self.subTest(call=name):
+                self.assertEqual(call(), (0, None))
 
     def test_fork_run_is_recorded_with_full_shas(self):
         first, _, last = self.repo.shas
