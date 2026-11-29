@@ -1,10 +1,16 @@
 // 胴と頭で使う形の部品（#829）。寸法の値は持たない。params.scad の後に include する。
 
-// 角を丸めた箱。[x, y, z] の外形を、原点から正の向きに置く。
-module rounded_box(size, r) {
-    rr = min(r, size.x / 2, size.y / 2);
-    hull() for (x = [rr, size.x - rr], y = [rr, size.y - rr])
-        translate([x, y, 0]) cylinder(r = rr, h = size.z);
+// 上から見て角を丸めた形（2D）。[x, y] を原点から正の向きに置く。
+// 前（y が小さい側）の2つの角は rf、後ろの2つの角は rb で丸める。0 は直角。
+module rounded_plan(size, rf, rb) {
+    e = 0.01;
+    hull() for (x = [0, 1], y = [0, 1]) {
+        r = y == 0 ? rf : rb;
+        if (r > 0)
+            translate([x == 0 ? r : size.x - r, y == 0 ? r : size.y - r]) circle(r = r);
+        else
+            translate([x == 0 ? 0 : size.x - e, y == 0 ? 0 : size.y - e]) square(e);
+    }
 }
 
 // 基板の外形の位置決め。四隅に L 字の低い縁を立てる（テープで貼る面の目印）。

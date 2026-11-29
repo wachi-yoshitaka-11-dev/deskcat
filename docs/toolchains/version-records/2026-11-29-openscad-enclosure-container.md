@@ -10,8 +10,9 @@ Record ID: VR-2026-11-29-OPENSCAD-ENCLOSURE-CONTAINER
 Date: 2026-11-29
 Machine profile: CAD（候補。machine-profiles.md の Profile一覧に、この記録と同じ変更で足した）
 Operator role: AI agent（OpenSCAD の導入は人が行った。container の作業用の user は sudo を使えない）
-Repository commit: 906042c3（develop base）
-Working tree clean: no（#829 の hardware/enclosure/ を足した差分の上で実行した）
+Repository commit: ce8e767e（feature/829-printed-enclosure。最初の実行は 906042c3 の develop の上）
+Working tree clean: no（ce8e767e の上に、#829 のレビューの3回目の指摘の直しを足した差分で実行した。
+  下の外形と結果は、この記録を足した commit の .scad から出したもの）
 
 OS name / version: Ubuntu 24.04.5 LTS
 CPU architecture / userspace: x86_64 / 64 bit
@@ -23,7 +24,7 @@ OpenSCAD source: Ubuntu 24.04 の標準 repository（apt）。container を作�
 Commands run / Actual result:
   hardware/enclosure/ で、verified-commands.md の「筐体の 3D モデル（OpenSCAD）」の6行を実行した。
   STL の5つ（body-shell、body-rear、body-lid、head-shell、head-back）: 出力に成功。ERROR と WARNING なし。
-    外形（STL の頂点の最小と最大から）: body-shell 159.79 × 132.38 × 57.4、body-rear 125.64 × 6.4 × 57.4、
+    外形（STL の頂点の最小と最大から）: body-shell 159.79 × 132.38 × 57.4、body-rear 134.8 × 6.4 × 57.4、
     body-lid 134.8 × 124.8 × 6.4、head-shell 109.0 × 57.6 × 100.0、head-back 109.0 × 6.4 × 80.0（mm）。
     どれも Bambu Lab A1 mini の 180 × 180 × 180（slicer の設定値）の内に収まる。
   assembly.scad: assert がすべて通った。ECHO の値は「モデルの値（現物で確かめていない）」で、
