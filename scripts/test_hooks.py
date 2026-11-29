@@ -3244,6 +3244,21 @@ class CommandLineSegmentsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
+    def test_cut_judgment_still_drops_these_calls(self):
+        """**`_is_cut_from`は、次の呼び出しを切れ端と見て足さない。**#833の前と同じ形のままである。
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。**直したらこのtestが落ちる。**
+        """
+        cases = {
+            ("git reset --hard;echo x", "git"): [["reset", "--hard;echo", "x"]],
+            ("gh issue close 12;gh issue close 1", "gh"):
+                [["issue", "close", "12;gh", "issue", "close", "1"]],
+            ("echo \\>|git push origin develop", "git"): [],
+        }
+        for (command, program), expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, program), expected)
+
     def test_a_call_cut_by_the_glued_split_is_not_added(self):
         """前の呼び出しを途中で切っただけのものは足さない（#833の4巡目の作り）。
 
