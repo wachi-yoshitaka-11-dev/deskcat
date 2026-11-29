@@ -494,15 +494,14 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **すべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く。** 節は「自己レビュー」の直後に立てる
   （「自己レビュー」の節の範囲は、レビューの記録として読まれるため、その中に書かない）。1行に書くのは、指摘、
   reviewerとそのreviewerが付けた重さ（名前のまま。無ければ「なし」）、作業者が付けた重さである。同じ指摘が別の巡や
-  別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。長くなるので`<details>`で畳んでよい。
-- 次のときは理由も書く。reviewerの重さ（「なし」を除く）のどれかと違う名前の重さを付けたとき。reviewerの重さが
-  「なし」だけの指摘に、Important以外を付けたとき。`/code-review`の`important`・`nit`・`pre_existing`は、
-  Important・Nit・Pre-existingと同じ名前とみなす。表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、
-  分類の付け替えで避けないためである。ユーザーの発言を理由として書かない
+  別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。指摘が無ければ「無し」と書く。
+  長くなるので`<details>`で畳んでよい。
+- **Important以外の重さを付けた指摘と、直さなかった指摘には、理由を書く。** 表の扱い（Importantは直す、
+  Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。ユーザーの発言を理由として書かない
   （[AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」）。
 - **限界：** 作業者が付けた重さを確かめるのは、承認が要るPull Requestでは承認する人である。承認はcommitに付き、
-  本文には付かない。承認の後に重さの記載を変えたら承認し直してもらうが、本文だけを直してもheadは変わらないので、
-  承認し直したかは承認のコメントの文面から見分けられず、hookも確かめない。承認が要らないPull Request
+  本文には付かない。承認の後に`## 指摘の重さ`の節を変えたら（指摘を足すときも）承認し直してもらう。
+  本文だけを直してもheadは変わらないので、承認し直したかは承認のコメントの文面から見分けられず、hookも確かめない。承認が要らないPull Request
   （[慎重に扱う path](#慎重に扱う-path)に当たらない文書や言葉だけの変更）では、誰も確かめない。
 
 レビュー役への指示は[AGENTS.md](AGENTS.md)の「レビュー役への指示」が持つ。`/code-review`は`CLAUDE.md`を読み、
