@@ -503,14 +503,16 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **Important以外の重さを付けた指摘には、その重さにした理由を書く。直さなかった指摘には、直さなかった理由を
   書く。** 表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。
   ユーザーの発言を理由として書かない（AI Agent Policyの同じ節）。
-- **[SECURITY.md](SECURITY.md)が公開しないとする中身を含む指摘は、行の指摘の欄に中身を書かず、
-  「非公開（#830）」とだけ書く。** 重さと扱いの欄も書かず、「指摘の対応」の数にも入れない。
-  扱いは[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
+- **[SECURITY.md](SECURITY.md)のいずれかの節が公開しないとする中身を含む指摘は、その行に「非公開」とだけ書く。**
+  reviewerとそのreviewerが付けた重さ、作業者が付けた重さ、理由は書かず、「指摘の対応」の数
+  （[レビューの自己改善](#レビューの自己改善)）にも入れない。書かないのは行の欄だけで、作業者は重さを付け、
+  扱いは上の表とほかの節に従う。公開の場での扱いは
+  [#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
 - **限界：** 作業者が付けた重さを確かめるのは、承認が要るPull Requestでは承認する人である。承認はcommitに付き、
   本文には付かない。承認の後に`## 指摘の重さ`の節を変えたら（指摘を足すときも）承認し直してもらう。
   本文だけを直してもheadは変わらないので、承認し直したかは承認のコメントの文面から見分けられず、hookも確かめない。
   人間の承認が要らないPull Request（[Pull Requestのレビュー](#pull-requestのレビュー)）では、作業者が付けた重さを
-  誰も確かめない。「非公開（#830）」の行は、重さを書かないので、承認する人も確かめられない。
+  誰も確かめない。「非公開」の行は、重さを書かないので、承認する人も確かめられない。
 
 レビュー役への指示は[AGENTS.md](AGENTS.md)の「レビュー役への指示」が持つ。`/code-review`は`CLAUDE.md`を読み、
 `CLAUDE.md`が`AGENTS.md`を読み込むためである。
