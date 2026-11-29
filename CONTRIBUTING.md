@@ -498,8 +498,9 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   無ければ「なし」）、作業者が付けた重さ、次の箇条の理由である。ユーザーの発言（指摘を含む）は書かない
   （[AI Agent Policy](docs/governance/ai-agent-policy.md)の「ユーザーの発言を書かない」）。
   [SECURITY.md](SECURITY.md)が公開しないとする中身は書かず、指摘の欄に「非公開」と書く
-  （ほかの欄は、中身に触れずに書く）。中身はSECURITY.mdの非公開の報告の経路で扱い、承認する人はその経路で
-  重さを確かめる。
+  （ほかの欄は、中身に触れずに書く）。中身はこの節では扱わない。作業者は直さずに止め、中身を書かないで、
+  公開の場（Pull Request、Issue、そのコメント）ではなく所有者へ直接（AIの作業ではセッションの会話で）知らせる。
+  扱いの経路は[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
   同じ指摘が別の巡や別のreviewerから出たら1行にまとめ、reviewerと重さをすべて書く。
   節に書く指摘が1件も無ければ「指摘なし」と書く。長くなるので`<details>`で畳んでよい
   （`## 指摘の重さ`の見出しは`<details>`の外に置く）。
