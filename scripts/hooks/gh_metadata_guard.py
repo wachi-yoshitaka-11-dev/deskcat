@@ -595,20 +595,31 @@ def _merge_selector(args):
     return None
 
 
-def _late_hint(error):
+def _late_hint(error, check_deadline=False, git=False):
     """期限切れの deny に足す、取れる手当て。期限切れでなければ空文字列。
 
+    文は、その検査が何を使うかで組む。`check_deadline` は検査ごとの期限を持つか（merge の前の
+    2つの検査）、`git` は git を呼ぶか（レビューの記録の検査だけ）である。Issue の close と
+    `Done` にする item-edit の検査はどちらも持たない。使わないものを理由に挙げると、読んだ人が
+    見当違いの所を調べる。昇格の範囲の commit の多さは、検査ごとの期限を持つ検査（どちらも
+    昇格の範囲の commit を見る）でだけ挙げる。
     範囲を分けて昇格する手順は書かない。head が `develop` でない PR は昇格と見なされず、
     記録の鎖の判定で止まる（`PROMOTION_REFS`）。
     """
     if not isinstance(error, (subprocess.TimeoutExpired, FuturesTimeout)):
         return ""
-    return (" gh か git の照会が時間内に終わらなかった（検査の期限は"
-            f"{CHECK_DEADLINE_SECONDS}秒、hook の実行全体の期限は{HOOK_DEADLINE_SECONDS}秒、"
-            f"gh の1回の上限は{GH_TIMEOUT_SECONDS}秒）。1つの command に `gh pr merge` や"
-            " `gh issue close` を並べたときは、全体の期限で切れる。別々の command に分けて実行する。"
-            " 1つだけでも起きるなら、gh の応答が遅いか、昇格の範囲の commit が多い。時間を置いて"
-            "再実行し、続けて起きるなら所有者に相談する（#822）。")
+    limits = []
+    if check_deadline:
+        limits.append(f"検査の期限は{CHECK_DEADLINE_SECONDS}秒")
+    limits.append(f"hook の実行全体の期限は{HOOK_DEADLINE_SECONDS}秒")
+    limits.append(f"gh の1回の上限は{GH_TIMEOUT_SECONDS}秒")
+    source = "gh か git" if git else "gh"
+    single = "gh の応答が遅いか、昇格の範囲の commit が多い。" if check_deadline else "gh の応答が遅い。"
+    return (f" {source} の照会が時間内に終わらなかった（{'、'.join(limits)}）。"
+            "1つの command に `gh pr merge`、`gh issue close`、`Done` にする"
+            " `gh project item-edit` を並べたときは、全体の期限で切れる。別々の command に分けて"
+            f"実行する。1つだけでも起きるなら、{single}時間を置いて再実行し、続けて起きるなら"
+            "所有者に相談する（#822）。")
 
 
 def _check_deadline():
@@ -744,7 +755,8 @@ def _check_coderabbit_review(args, global_repo):
             AttributeError, TypeError, FuturesTimeout) as error:
         _deny(
             "`gh pr merge`の対象が、CodeRabbitのreviewを要する変更かを確認できなかった"
-            f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{_late_hint(error)}"
+            f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**"
+            f"{_late_hint(error, check_deadline=True)}"
             " この検査に解除の手段は無い（#688）。"
         )
     shown = ", ".join(f"`{name}`" for name in targets[:8])
@@ -1082,7 +1094,7 @@ def _check_review_coverage(args, global_repo):
     except (OSError, subprocess.SubprocessError, ValueError, KeyError,
             AttributeError, TypeError, FuturesTimeout) as error:
         # 期限切れのときは、読んだ人が取れる手当てを書く（`_late_hint`）。
-        late = _late_hint(error)
+        late = _late_hint(error, check_deadline=True, git=True)
         _deny(
             "`gh pr merge` の前に、レビューの記録がつながっているかを確認できなかった"
             f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{late}"

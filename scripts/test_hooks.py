@@ -10,6 +10,8 @@ hookを子processとして起動し、stdinへhookの入力JSONを渡して、**
 """
 
 import atexit
+import contextlib
+import io
 import json
 import os
 import re
@@ -1030,23 +1032,58 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
                              self._hook_timeout())
 
     def test_hook_deadline_ends_several_merges_in_one_command(self):
-        """`gh pr merge` が2つ並ぶと、merge をまたいだ合計が全体の期限で切れる（#822 の作業リストの3）。
+        """`gh pr merge` が並ぶと、merge をまたいだ合計が全体の期限で切れる（#822 の作業リストの3）。
 
-        gh を1回0.5秒にすると、merge 1つは約4秒で、全体の期限（6秒）の中で通る。2つ並べると
-        約8秒かかり、検査ごとの期限（10秒）の中に収まるが、全体の期限で deny になって終わる。
-        全体の期限を merge ごとに作り直すと、2つ目も通ってしまう。
+        gh を1回0.5秒にすると、merge 1つは約4秒で、全体の期限（8秒）の中で通る。3つ並べると
+        約12秒かかり、どの検査も検査ごとの期限（10秒）の中に収まるが、全体の期限で deny になって
+        終わる。全体の期限を merge ごとに作り直すと、3つとも通ってしまう。merge 1つの側に約4秒の
+        余裕を取り、遅い runner で merge 1つが止まらないようにする。
         """
         fixture = self._fixture(sleep=0.5)
-        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=6, merges=1)
+        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=1)
         self.assertIsNone(output, f"merge 1つで止めた: {output}")
-        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=6, merges=2)
+        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=3)
         self.assertIsNotNone(output, "全体の期限を超えたのに通した")
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
         reason = output["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertIn("TimeoutExpired", reason)
         # 同じ command の再実行ではなく、command を分けることを促す。
         self.assertIn("別々の command", reason)
-        self.assertLess(elapsed, 7.5)
+        self.assertLess(elapsed, 9.5)
+
+    def _late_reason(self, call):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                call()
+            except SystemExit:
+                pass
+        return json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecisionReason"]
+
+    def test_late_hint_names_only_what_the_check_uses(self):
+        """期限切れの文は、その検査が使わない期限、git、昇格の範囲を挙げない（#822）。
+
+        CodeRabbit の検査は検査ごとの期限を持ち、gh だけを呼ぶ。close と item-edit の検査
+        （どちらも `_unverifiable_close` で deny する）は、検査ごとの期限も git も持たない。
+        どちらの文も、並べる command に item-edit を挙げる。
+        """
+        late = subprocess.TimeoutExpired(["gh"], 1)
+        with mock.patch.object(guard, "_gh_json", side_effect=late):
+            coderabbit = self._late_reason(lambda: guard._check_coderabbit_review(["7"], None))
+        close = self._late_reason(lambda: guard._unverifiable_close(late))
+        for name, reason, present, absent in (
+            ("CodeRabbit", coderabbit, ("検査の期限", "昇格"), ("git",)),
+            ("close", close, (), ("検査の期限", "git", "昇格")),
+        ):
+            with self.subTest(check=name):
+                self.assertIn("TimeoutExpired", reason)
+                self.assertIn("別々の command", reason)
+                self.assertIn("gh project item-edit", reason)
+                self.assertIn(f"{guard.HOOK_DEADLINE_SECONDS}秒", reason)
+                for text in present:
+                    self.assertIn(text, reason)
+                for text in absent:
+                    self.assertNotIn(text, reason)
 
     def test_hook_deadline_does_not_outlive_main(self):
         """`main()` が設定した全体の期限は、終わった後に残らない（同じ process の後の検査を縛らない）。"""
