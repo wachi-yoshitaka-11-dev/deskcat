@@ -1309,6 +1309,25 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIsNone(output)
 
+    def test_close_after_a_semicolon_is_checked(self):
+        """`cd x; gh issue close` の形でも close の検査が掛かる（#833。前は掛からずに閉じた）。"""
+        self.assertDenied(
+            self._issue(self.OPEN_BODY), "cd /x; " + self.CLOSE, "#9", "2件"
+        )
+
+    def test_unexpected_error_in_the_create_checks_blocks(self):
+        """create の検査の予想しない例外でも、exit 2 で止める（#833）。
+
+        UTF-8 でない `--body-file` は `UnicodeDecodeError` になり、前は exit 1 で通していた。
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory, "body.md")
+            body.write_bytes(b"\xff\xfe")
+            command = f"gh pr create --project deskcat --base develop --title x --body-file {body}"
+            code, output = self._run({}, command)
+        self.assertEqual(code, 2)
+        self.assertIsNone(output)
+
     def test_missing_selector_or_item_id_is_denied(self):
         self.assertDenied(self._issue(self.DONE_BODY), "gh issue close", "確認できない")
         self.assertDenied(
@@ -3185,34 +3204,37 @@ class CommandLineSegmentsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
-    def test_separator_without_a_leading_space_is_still_missed(self):
-        """**`;`／`&&`の直前に空白が無い形は今も素通りする。**#389では直していない。
-
-        `shlex`は空白でしか語を切らないため、`x;`が1語になり`git`がcommand位置から
-        外れる。**bashは両方を実行する。**
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGの「取り切れていないもの」も直す。
-        """
+    def test_separator_without_a_leading_space_is_caught(self):
+        """`;`／`&&`／`|`／`(`の前後に空白が無い形も拾う（#833。前は`x;`が1語になり素通りした）。"""
         for command in (
             "cat x; git push origin develop",
             "cat x;git push origin develop",
             "cat x&&git push origin develop",
+            "cat x|git push origin develop",
+            "(git push origin develop)",
         ):
             with self.subTest(command=command):
-                self.assertEqual(command_line.invocations(command, "git"), [])
+                self.assertEqual(
+                    command_line.invocations(command, "git"), [["push", "origin", "develop"]]
+                )
 
     def test_command_substitution_on_one_line_is_still_missed(self):
-        """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**#389では直していない。
+        """**引用の中の`$(...)`と`eval`の内側は今も素通りする。**
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。
-        **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。引用の外の`$(...)`は、
+        `(`で語が切れるので拾う（#833）。**改行を挟んだ`$( )`の中の行も、行として拾う。**
+        その差を並べて固定する。**直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
         """
         for command in (
-            "echo $(git push origin develop)",
+            'echo "$(git push origin develop)"',
             "eval 'git push origin develop'",
         ):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
+        self.assertEqual(
+            command_line.invocations("echo $(git push origin develop)", "git"),
+            [["push", "origin", "develop"]],
+        )
         self.assertEqual(
             command_line.invocations("MSG=$(\ngit push origin develop\n)", "git"),
             [["push", "origin", "develop"]],
@@ -3421,8 +3443,25 @@ class CommandLineSegmentsTests(unittest.TestCase):
             command_line.invocations("echo 'x\ngit push origin develop", "git"), []
         )
 
+    def test_separator_attached_to_the_previous_word_still_splits(self):
+        """`;`などが前の語に付いていても区切る（#833）。
+
+        前は`shlex.split`で分けていたので、`cd x; gh issue close 12`の`x;`が1語になり、
+        後ろの`gh`を拾わず、closeの検査が掛からずに通った。引用の中の`;`は区切らない。
+        """
+        for command in ("cd /x; gh issue close 12", "true;gh issue close 12",
+                        "cd /x&&gh issue close 12", "(gh issue close 12)"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    command_line.invocations(command, "gh"), [["issue", "close", "12"]]
+                )
+        self.assertEqual(
+            command_line.invocations("gh pr create --body 'a;b' --title x#y", "gh"),
+            [["pr", "create", "--body", "a;b", "--title", "x#y"]],
+        )
+
     def test_tokenize_still_treats_newline_as_whitespace(self):
-        """**`tokenize`は変えていない。**語の切り方をhookが共有している。
+        """**`tokenize`は改行を語として返さない。**語の切り方をhookが共有している。
 
         改行を語として返すようにすると、それらの判定まで動く。
         **区切りの追加は`segments`側で持つ。**

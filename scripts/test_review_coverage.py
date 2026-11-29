@@ -291,6 +291,14 @@ class ReviewRecordHookTests(unittest.TestCase):
             # のような外の command は見つからず、印が決して作られない（それでは test が常に通る）。
             git.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n", encoding="utf-8")
             git.chmod(0o755)
+            # 陽性の対照：`cli` でない session では git を呼ぶので、印が残る。残らなければ、
+            # 偽の git が呼ばれても印ができない形であり、下の「印が残らない」は何も示さない（#833）。
+            control = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": self.repo.root,
+                       "tool_use_id": "c", "agent_id": "a",
+                       "tool_input": {"skill": "code-review", "args": f"{self.repo.shas[0]}..HEAD"}}
+            _hook(control, self.repo.root, session_env={"PATH": shim})
+            self.assertTrue(marker.exists(), "偽の git が呼ばれても印が残らない")
+            marker.unlink()
             payload = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": self.repo.root,
                        "tool_use_id": "g", "agent_id": "a",
                        "tool_input": {"skill": "code-review", "args": f"{self.repo.shas[0]}..HEAD"}}

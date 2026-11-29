@@ -70,9 +70,18 @@ def tokenize(command):
 
     `shlex`が失敗するのは引用符が閉じていない場合である。**そのときは検査しない。**
     壊れたcommandはshell自身が落とすため、hookで二重に報告しない。
+
+    **`;`、`&`、`|`、`(`、`)`は、前の語に付いていても区切る**（`punctuation_chars`）。
+    `shlex.split`は空白でしか分けないので、`cd x; gh issue close 12`の`x;`が1語になり、
+    後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29、#833）。
+    `<`と`>`も別の語になるが、`SEPARATORS`に無いので、呼び出しの引数に残るだけである。
+    `#`は語の途中でも注釈として扱わない（`shlex.split`と同じ。`commenters`を空にする）。
     """
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
-        return shlex.split(command)
+        return list(lexer)
     except ValueError:
         return []
 

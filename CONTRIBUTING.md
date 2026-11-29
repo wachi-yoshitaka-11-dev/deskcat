@@ -864,7 +864,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   （2026-08-28に[PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)が
   base `main`で作られ、変更まで1時間17分かかった）。
 - **`gh issue create`には`--base`を要求しない。**option自体が存在しない。
-- **`--help`／`-h`が付いた呼び出しは、`gh_metadata_guard.py`の6つの検査すべてを抜ける。**helpの表示は何も作らず、
+- **`--help`／`-h`が付いた呼び出しは、`gh_metadata_guard.py`の7つの検査すべてを抜ける。**helpの表示は何も作らず、
   mergeもしないため、誤検知しか生まない。**2026-08-28に`gh issue create --help`、
   `gh pr create --help`、`gh pr merge --help`の3つとも拒否されることを実測した。
   hookが要求するoption名を`--help`で調べる手段そのものが塞がっていた。**
@@ -877,19 +877,11 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 - **`gh`や`git`を、alias、shell function、`xargs`、`sh -c`の内側から起動した場合。**
   hookはcommandの字句だけを見るため、呼び出しとして拾えない。
   **推測で拾わないのは、誤検知がhookごと無効化される側の失敗だからである。**
-- **1行に収めた`$(...)`と、引用の中の`$(...)`、および`eval`の内側。**実行されるのに
-  呼び出しとして拾えない。**引用の外で改行を挟む`$( )`の中の行は、行として拾う。**
+- **引用の中の`$(...)`と、`eval`の内側。**実行されるのに呼び出しとして拾えない。
+  **引用の外の`$(...)`は、`(`で語が切れるので拾う。引用の外で改行を挟む`$( )`の中の行も、行として拾う。**
 - **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
   `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
   `coderabbit_gate.py`が拾わない（実測）。**#389より前から同じである。**
-- **`;`／`&&`の直前に空白が無い形。**`cat x; git push origin develop`は`x;`が1語になり、
-  `git`がcommand位置から外れる。**bashは両方を実行する。**`shlex`が空白でしか語を切らない
-  ためであり、**改行の対応（[#389](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/389)）では直していない。****#389と同じ失敗型である。**
-  **同じ形で`worktree_guard.py`も丸ごと抜ける。**`cd sub; git reset --hard`、
-  `(git reset --hard)`、`git reset --hard|cat`はいずれも素通りする（2026-09-17実測）。
-  **この穴で失うものは、hookによって違う。**申告の監査漏れで済む側と、
-  **戻らない未commitの変更**が消える側がある。`SEPARATORS`に`|`／`(`／`)`は入っているが、
-  **空白で囲まれていない限り`shlex`が語を切らないため届かない。**
 - **heredocのbodyを、bodyをcommandとして実行する側へ流した場合。**`bash <<'EOF' … EOF`／
   `sh <<EOF`／`ssh host <<EOF`のbodyはbashが実行するが、hookはbodyを落とすため見ない。
   **`cat > file <<EOF`のためにbodyを落としており、受け取る側の綴りで絞っていない。**
