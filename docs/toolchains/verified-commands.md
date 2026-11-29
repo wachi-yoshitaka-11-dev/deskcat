@@ -158,6 +158,27 @@ cargo test --locked -p deskcat-protocol
 2026-08-26 再検証節にある。
 **主張するのは build と lint と test までであり、実 serial port と ESP32 との通信は含まない。**
 
+## 筐体の 3D モデル（OpenSCAD）
+
+**2026-11-29 に検証した**（[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829) の作業リストの2）。
+CAD（候補）profile の端末で、`hardware/enclosure/` にて実行する。**Rust と ESP32 toolchain は要らない。**
+
+```bash
+openscad -D 'PART="shell"' -o body-shell.stl body.scad
+openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
+openscad -D 'PART="lid"'   -o body-lid.stl   body.scad
+openscad -D 'PART="shell"' -o head-shell.stl head.scad
+openscad -D 'PART="back"'  -o head-back.stl  head.scad
+openscad -o /tmp/assembly.stl assembly.scad
+```
+
+**検証したのは OpenSCAD 2021.01 である。**別の版で通ることは主張しない。
+最後の行は組んだ形の確かめで、出力の STL は使わない（`ECHO` の値と `assert` を見る）。
+**同じ入力から出しても、STL の三角形の並び順は毎回変わり、file のハッシュは一致しない**
+（2026-11-29 に、ふたを2回出して比べた。行を並べ替えると一致した）。STL の差分は、形の変化を示さない。
+実行した版と結果は [Version Record](version-records/2026-11-29-openscad-enclosure-container.md) にある。
+**主張するのは STL の出力と、モデルの `assert` が通ることまでであり、印刷と現物への当て合わせは含まない。**
+
 ## まだコマンドが無いもの
 
 **Raspberry Pi の実機試験（実 serial port、ESP32 との通信）と HIL には、まだ正式なコマンドが無い。**
