@@ -15,7 +15,7 @@
 2. この `AGENTS.md`
 3. [AI Agent Policy](docs/governance/ai-agent-policy.md)
 4. [Development Workflow](docs/governance/development-workflow.md)
-5. [CONTRIBUTING の「自己レビュー」（通常開発版）](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)。Issue・branch・Pull Request を作る前は、同じ CONTRIBUTING の[「Branches」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#branches)と[「作業リストの決まり」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業リストの決まり)も読む
+5. [CONTRIBUTING の「自己レビュー」（通常開発版）](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)と[「承認の区分」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)。Issue・branch・Pull Request を作る前は、同じ CONTRIBUTING の[「Branches」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#branches)と[「作業リストの決まり」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業リストの決まり)も読む
 6. [Hardware Safety Policy](docs/governance/hardware-safety-policy.md)
 7. 承認済みの ADR、プロトコル、GPIO、電源、安全制限
 8. メーカー公式資料と実験結果
@@ -64,11 +64,14 @@
 
 ## プロジェクト境界
 
-- ESP32 は LCD、入力センサ、環境センサ、サーボ、即時安全制御を担当する。
-- Raspberry Pi は感情、状態、自律行動、ログ、API を担当する。
-- 安全な角度、速度、加速度、通信断処理は ESP32 が強制する。
+- ESP32 は LCD、入力センサ、環境センサ、サーボ、即時安全制御、コマンドの構文と値域の検証、ハードウェア状態・fault・counter の報告を担当する。
+- Raspberry Pi は感情、状態、自律行動、ログ、API、ユーザー設定の永続化、ESP32 との状態同期を担当する。
+- AI は、公式仕様、物理的な測定、安全と公開に対する人間の責任を代替しない。
+- 安全な角度、速度、加速度、通信断処理は ESP32 が強制する。Pi は動作を要求できるが、その実行が妥当かつ安全であることは ESP32 が独立して保証する。
 - Pi–ESP32 間の通信は UART 上の JSON Lines とする。pin と接続の条件は [GPIO Assignment](docs/hardware/gpio-assignment.md) の `Pi–ESP32間のtransport` 節が正本である。
-- 初期 MVP にカメラ、マイク、音声、画像アセット、OTA は含めない。
+- 初期 MVP は、LCD の猫の表情、撫でられたときの喜ぶ反応、軽く叩かれたときの驚く反応、安全な首振り、ESP32–Pi 間の状態とコマンドの交換、Pi が管理する短い独り言とする。
+- 初期 MVP にカメラ、マイク、音声、画像アセット、OTA、未検証の部品値に基づくハードウェア制御は含めない。
+- **LLM に実行時の安全判断（サーボ制限、電源処理、コマンド値域、watchdog 復旧、通信断時動作）をさせない。**設定範囲をテストできる決定論的なコード経路で実装する。
 
 ## 推測禁止
 
@@ -103,6 +106,7 @@
 
 - **Issue と Pull Request の規則は [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md) が正本である。**一 Issue 一目的、作業リスト、必ず Pull Request を通すこと、共有 branch の扱いを含む。ここへ写さない。
 - 既存の未コミット変更を確認し、関係のない差分を変更しない。
+- タスクの範囲を黙って広げない。事実、仮定、提案、仮説を区別して書く。
 - 最終形を一度に作らず、単体から統合へ進める。
 - ハードウェア依存コード、プロトコル、ドメイン判断を分離する。
 - GPIO と安全値をコードへ散在させない。
@@ -140,14 +144,14 @@
 
 ## ユーザーの発言を書かない
 
-- **ユーザーの発言（承認、回答、指示、決定、指摘）は、原文でも要旨でも、Issue・Pull Request・コメント・commit・repo の file のどこにも書かない。**
-- 承認は、あったこと・承認者・日時・出所（どのセッションか）・範囲（AIの問い、または実行した操作の側の言葉）だけを書く。
-- 観察の申告は上の禁止の例外であり、AIの言葉で事実として書く。
-- 正本は [AI Agent Policy](docs/governance/ai-agent-policy.md) の「ユーザーの発言を書かない」である。**ここへ再掲しない。**
+- **この節が正本である。ユーザーの発言（承認、回答、指示、決定、指摘）は、原文でも要旨でも書かない。**Issue、Pull Request、コメント、commit、repo の file、実行記録、報告のどれにも書かない。
+- **承認**は、承認があったこと、承認者、日時、出所（どのセッションか）、範囲（どの操作か）だけを書く。範囲は、AI が出した問い、または AI が実行した操作の側の言葉で書く。ユーザーの言い回しを範囲の根拠として写さない。
+- **観察の申告**は上の禁止の例外であり、事実として AI の言葉で書く（例: 「ユーザーの目視で、動いたと報告があった」）。ユーザーの言い回しは写さない。
+- この規則は、承認の「文面」を記録せよと読める他の規則に優先する。Hardware Safety Policy が一次資料の乙に求める「出所・日付・原文」は、メーカー資料の記録であり、この規則の対象ではない。
 
 ## 外部操作
 
-次は対象と影響を確認してから行う。
+次は対象と影響を確認してから行う。個別の承認なしでよい操作、人間の確認が要る操作、操作を止める条件は[CONTRIBUTING の「承認の区分」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)が持つ。
 
 - 依存パッケージの追加・更新
 - 外部 API への書き込み
@@ -169,6 +173,7 @@
 - 実行できなかった検証
 - 実機確認が必要な項目
 - 残存リスクと `TBD`
+- 次に安全に実行できる作業
 
 受け入れ条件、必要な検証、安全制限を満たすまで完了扱いにしない。
 
