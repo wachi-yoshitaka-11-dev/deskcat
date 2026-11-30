@@ -986,8 +986,10 @@ baseで決まる。
 mergeされ、検証の経緯や測定値がcommitに残らない（`main`昇格の#383で、merge commit `afc86cf`の
 messageがGitHubの既定のまま入った）。`scripts/hooks/gh_metadata_guard.py`が省略を止める。
 
+**`--match-head-commit`に、mergeするheadの40桁のSHAを1つ渡す。**確認の画面で許可した後に別のcommitがpushされても、ghがheadの違いで止め、許可していないheadをmergeさせない。hookは、無い・短い・2つ以上・PRのheadと違う、のどれでも止める（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの11）。
+
 ```bash
-gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path>
+gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
 ```
 
 squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「未merge」と判定する。
