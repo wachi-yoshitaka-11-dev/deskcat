@@ -27,7 +27,7 @@ hook は期限（`deadline`、`time.monotonic()` の値）を渡し、git の呼
 **限界：**
 - hook は、fork が範囲の全部を実際に読んだかまでは確かめない。
 - 所有者が画面から merge する経路は、手元の hook を通らない。その経路では CI だけが見るので、
-  PR の本文に書いた範囲を信じるしかない。
+  PR の本文の「自己レビュー」の範囲の欄に書いた範囲を信じるしかない。
 """
 
 import argparse
@@ -43,6 +43,10 @@ LOG_NAME = "deskcat-review-log.jsonl"
 
 # PR の本文で範囲を探す節。template（`.github/pull_request_template.md`）の見出しと同じ。
 BODY_SECTION = "自己レビュー"
+
+# 節の中の範囲の欄の始まりと終わりの印。template と同じ。この2行の間だけを読む（#825）。
+BODY_FIELD_START = "<!-- review-ranges -->"
+BODY_FIELD_END = "<!-- /review-ranges -->"
 
 # 本文の範囲は backtick で囲んだ `<hex>..<hex>` だけを読む。`...`（3点）は範囲として読まない。
 BODY_RANGE_RE = re.compile(r"`([0-9a-fA-F]{7,40})\.\.([0-9a-fA-F]{7,40})`")
@@ -287,9 +291,31 @@ def body_section(body):
     return "\n".join(out)
 
 
+def body_field(body):
+    """「自己レビュー」の節の中の、範囲の欄（`BODY_FIELD_START` と `BODY_FIELD_END` の行の間）の文字列。
+
+    印は、前後の空白を除くと印だけの行である。欄の外の文（チェックの行、指摘の対応の説明）は
+    読まない（#825）。**形が崩れていれば `None` を返す**（範囲0本として止める側に倒す）：
+    始まりか終わりが無い、どちらかが2つ以上ある、終わりが始まりより前にある。
+    """
+    lines = body_section(body).splitlines()
+    starts = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_START]
+    ends = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_END]
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        return None
+    return "\n".join(lines[starts[0] + 1:ends[0]])
+
+
 def body_ranges(body):
-    """本文の「自己レビュー」の節に書いた範囲の字句 `(A, B)` の一覧。"""
-    return BODY_RANGE_RE.findall(body_section(body))
+    """本文の「自己レビュー」の節の、範囲の欄に書いた範囲の字句 `(A, B)` の一覧。"""
+    return BODY_RANGE_RE.findall(body_field(body) or "")
+
+
+def broken_field_message():
+    """範囲の欄が無いか崩れているときに知らせる文。hook と CI で同じ文にする。"""
+    return ("本文の「自己レビュー」に範囲の欄が無いか、欄の形が崩れている。"
+            f"`{BODY_FIELD_START}` と `{BODY_FIELD_END}` を1行ずつ、この順に書き、"
+            "その間に範囲を書く（`.github/pull_request_template.md`）。")
 
 
 def resolve_ranges(pairs, cwd=None, deadline=None):
@@ -335,10 +361,15 @@ def _main():
     ranges, unresolved = resolve_ranges(pairs)
     if unresolved:
         print("::warning::" + skipped_ranges_message(unresolved), file=sys.stderr)
+    # 欄の確かめは、つながりの判定と切り離す。merge-base と head が同じ（つなぐものが無い）でも、
+    # 欄が無いか崩れていれば止める（#825 の受け入れ条件）。
+    if body_field(body) is None:
+        print("::error::" + broken_field_message(), file=sys.stderr)
+        return 1
     reached = uncovered(start, head, ranges)
     if reached:
         print(
-            f"::error::本文の「自己レビュー」に書いたレビューの範囲が、merge-base（{start[:7]}）"
+            f"::error::本文の「自己レビュー」の範囲の欄に書いたレビューの範囲が、merge-base（{start[:7]}）"
             f"から head（{head[:7]}）までつながっていない。{reached[:7]} から先が抜けている。"
             " 抜けた範囲を subagent（fork）の `/code-review` で見て、範囲を本文に書く"
             "（ターミナルのセッションで走らせるときは CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 で"
