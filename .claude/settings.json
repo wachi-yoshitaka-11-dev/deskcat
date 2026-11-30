@@ -33,6 +33,12 @@
             "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/worktree_guard.py\" ] && exec python3 \"$R/scripts/hooks/worktree_guard.py\" || exit 0",
             "timeout": 30,
             "statusMessage": "未 commit の変更を失う git 操作を確認"
+          },
+          {
+            "type": "command",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/git_hook_bypass_guard.py\" ] && exec python3 \"$R/scripts/hooks/git_hook_bypass_guard.py\" || exit 0",
+            "timeout": 30,
+            "statusMessage": "git の hook を飛ばす操作を確認"
           }
         ]
       },
