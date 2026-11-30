@@ -40,6 +40,8 @@ HOLES = {
 }
 
 # 節点（電気的に同じ点）。(ID, 信号・極性, その点にある物)
+# 並びは、PSU の＋から PSU の−へ電流が通る順にする。プローブを当てる点の検査（run_checks）が、
+# この並びを点の連なりの順として使う（#860）。
 NETS = [
     ("N1", "PSU の＋（MF-R135 の手前）", [
         "PSU の＋端子", "新しい線（PSU＋）", "穴:A赤", "MF-R135 の足1"]),
@@ -172,16 +174,21 @@ def run_checks():
         if n not in net_ids:
             errors.append(f"{pid}: 節点が無い: {n}")
     # 点の節点（PROBES に手で書いた値）を、配線のデータと照らせる範囲で確かめる（#860）。
-    # 拾えない誤り：負荷・部品の区間の境目が1点ずれる誤り（例：P7 を N3 にする）。順が
-    # 崩れないので拾えない。拾うには区間の種類のデータが要るが、足していない。
-    pnet = {pid: n for pid, _, n in PROBES}
+    # 拾えない誤り（限界）：
+    # - 名前の検査は、PROBES の点の名前が NETS の点の名前と完全に一致する点（今は P3・P4・
+    #   P10・P11 の4点）にだけ効く。名前が変わると、何も言わずに外れる（例：MF-R135 の足2 の
+    #   名前を3つの表とも変え、P4 を N1 にすると、誤りは0件になる）。
+    # - 負荷の区間の境目が1点ずれる誤り（P7 を N3、P8 を N2）は、順が崩れないので拾えない。
+    #   拾うには区間の種類のデータが要るが、足していない。
+    if len(ids) != len(PROBES):
+        errors.append("点の識別子が重複している")
     for pid, name, n in PROBES:
         if name in point_net and point_net[name] != n:
             errors.append(f"{pid}: 節点が節点の表と違う（{n}、表では {point_net[name]}）")
     order = [nid for nid, _, _ in NETS]
-    seq = [order.index(pnet[pid]) for pid, _, _ in PROBES if pnet[pid] in order]
+    seq = [order.index(n) for _, _, n in PROBES if n in order]
     if seq != sorted(seq) or sorted(set(seq)) != list(range(len(order))):
-        errors.append("点の連なりが節点の順（N1→N2→N3→N4）に進まない")
+        errors.append(f"点の連なりが節点の順（{'→'.join(order)}）に進まない")
     for k, (num, a, b, _) in enumerate(INTERVALS):
         if num != k + 1 or a not in ids or b not in ids:
             errors.append(f"区間{num}: 番号か点が不正")
