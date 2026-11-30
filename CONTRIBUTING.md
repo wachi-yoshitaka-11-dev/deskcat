@@ -715,18 +715,17 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
   ユーザーの発言を理由として書かない（[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)の同じ節）。
 - **[SECURITY.md](SECURITY.md)が公開しないとする中身を含む指摘は、公開の場に書かない**
   （[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)）。中身は、SECURITY.mdのいずれかの節が
-  公開しないとするものすべてで、例は「脆弱性の報告」に挙がる項目、「ハードウェア安全報告」が機微とする情報、
+  公開しないとするものすべてで、例は「脆弱性の報告」に挙がる項目、「ハードウェア安全報告」の危険な正確なcommand、
   実際の秘密情報である。公開の場は、このrepositoryで誰でも読めるすべての場所で、例はIssueとそのコメント、
   Pull Requestのtitle・本文・行のコメント・review thread、commit message、branch名、repositoryのfileである。
   この箇条は、上の表とほかの節（[自己レビュー](#自己レビュー)、[Merge前の確認](#merge前の確認)など）より先に効く。
   - 本文の`## 指摘の重さ`の節では、その行に「非公開」とだけ書く。reviewerとそのreviewerが付けた重さ、
     作業者が付けた重さ、理由は書かず、「指摘の対応」の数（[レビューの自己改善](#レビューの自己改善)）にも入れない。
   - 作業者は、中身に重さ（Important／Nit／Pre-existing）を付けて、公開の場の外で所有者に伝える
-    （作業セッションでは、セッションの確認の画面で伝える。実際の秘密情報は値を写さず、場所（fileと行）だけを伝える）。
-    **扱いのすべて（push、merge、CodeRabbitに依頼する時期、記録を残す場所を含む）は所有者が決め、決めるまでその
-    branchをpushせず、mergeせず、CodeRabbitにも依頼しない。**ただし、実際の秘密情報のrevoke・rotateは、
-    SECURITY.mdの「秘密情報の露出」に従い、待たずに行う。残す場所の例は、SECURITY.mdの非公開の報告の場
-    （GitHubのPrivate vulnerability reporting）である。
+    （作業セッションでは、セッションの確認の画面で伝える）。実際の秘密情報は、値を書かず、SECURITY.mdの
+    「秘密情報の露出」に従う。**扱いのすべて（push、merge、CodeRabbitに依頼する時期、記録を残す場所を含む）は
+    所有者が決め、決めるまでそのbranchをpushせず、mergeせず、CodeRabbitにも依頼しない。**
+    残す場所の例は、SECURITY.mdの非公開の報告の場（GitHubのPrivate vulnerability reporting）である。
   - Pre-existingでも、公開の追跡Issueを作らない。公開の行に既に出たthreadは、先に消すか隠すかを所有者が決め
     （commentの削除は[人間の確認](#人間の確認が必要なこと)が要る）、その後で理由を書かずにresolveする。
 - **限界：** 作業者が付けた重さを確かめるのは、承認が要るPull Requestでは承認する人である。承認はcommitに付き、
@@ -734,9 +733,9 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
   本文だけを直してもheadは変わらないので、承認し直したかは承認のコメントの文面から見分けられず、hookも確かめない。
   人間の承認が要らないPull Request（[Pull Requestのレビュー](#pull-requestのレビュー)）では、作業者が付けた重さを
   誰も確かめない。「非公開」の行は、重さを書かないので、承認する人も確かめられない。
-- **限界（公開の場に書かない箇条）：** 守れるのは指摘の文だけで、直すcommitとPull Requestの差分は公開になり、
-  差分から中身が分かりうる。CodeRabbitは、依頼すると指摘を自分で公開の行に投稿する。当たる指摘に気づく前の依頼は
-  この箇条では防げない。隠したcommentは、開けば読める。巡の数、レビューの範囲`A..B`、「非公開」の行から、
+- **限界（公開の場に書かない箇条）：** 守れるのは指摘の文だけで、pushしたcommitとPull Requestの差分は公開になり、
+  差分から中身が分かりうる。所有者が決めるまでは、当たる指摘と関係の無い直しもそのbranchへpushできない。
+  CodeRabbitは、依頼すると指摘を自分で公開の行に投稿する。当たる指摘に気づく前の依頼はこの箇条では防げない。隠したcommentは、開けば読める。巡の数、レビューの範囲`A..B`、「非公開」の行から、
   当たる指摘があったこと自体は分かる。`/code-review`に`--comment`を付けても、hookは止めない。作業セッションは、確認の画面の
   相手が所有者かを確かめられない。外部のcontributorのPull Requestでの経路は決めていない。
 
