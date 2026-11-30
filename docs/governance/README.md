@@ -45,7 +45,32 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 
 ## Single Source of Truth
 
-[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#single-source-of-truth)の「Single Source of Truth」へ移した。
+各プロジェクト情報には、正本となる場所を一つだけ定める。
+
+| 情報 | 正本 |
+|---|---|
+| 長期的なアーキテクチャ判断 | `docs/decisions/` |
+| 正確な部品識別情報とデータシート根拠 | `docs/hardware/hardware-bom.md` |
+| GPIO割り当て | `docs/hardware/gpio-assignment.md` |
+| 電源構成と電流予算 | `docs/hardware/power-budget.md` |
+| サーボ制限とfail-safe動作 | `docs/hardware/servo-safety-limits.md` |
+| ESP32–Pi間のwire protocol | `docs/protocol/esp32-pi-protocol.md` |
+| 開発端末の役割とtoolchain選定 | `docs/toolchains/` |
+| 検証済みのbuild／lint／test／flashコマンドと来歴 | `docs/toolchains/verified-commands.md` |
+| 開発・運用手順 | `docs/runbooks/` |
+| 公開文書のsource | RootのMarkdownと`docs/` |
+| 公開binary assetの出所と許諾 | [公開asset register](published-asset-register.md) |
+| Pages／Wikiの公開方針 | [ADR-0003](../decisions/0003-public-documentation-publishing.md) |
+| 安全要件5項目とその根拠の水準 | [Hardware Safety Policy](hardware-safety-policy.md#安全要件の5項目) |
+| 一次資料に当たるもの | [Hardware Safety Policy](hardware-safety-policy.md#一次資料に当たるもの) |
+| 「承認済みのリポジトリポリシー」の範囲 | [AI Agent Policy](ai-agent-policy.md)の「「承認済みのリポジトリポリシー」の範囲」節 |
+| ハードウェアTBDの状態と解決手順 | [Hardware TBD Register](../hardware/tbd-register.md) |
+| Issueを立てずに直接反映してよい範囲 | [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#issueを立てずに直接反映してよい範囲)の「Issueを立てずに直接反映してよい範囲」節 |
+
+同じ値を複数の文書で再定義しない。他の文書からは正本の定義へリンクする。
+**この表に足す用語は、3箇所以上の file で説明なしに使われ、かつADR番号に紐づかないものに限る**
+（ADR単位の概念は[docs/decisions/README.md](../decisions/README.md)が既に索引している。
+[ADR-0024](../decisions/0024-terminology-index-in-single-source-of-truth.md)）。
 
 ## ポリシー変更
 

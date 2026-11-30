@@ -142,7 +142,7 @@ ADR単位の概念（`docs/decisions/README.md`の一覧表）は、**既に番�
 
 **採らない。**候補4本文が指摘するとおり、**定義が2箇所になる。**背景節の実測のとおり
 既に単一の正本がある用語について、二つ目の定義を作れば、
-[Single Source of Truth](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#single-source-of-truth)の
+[Single Source of Truth](../governance/README.md#single-source-of-truth)の
 「同じ値を複数の文書で再定義しない」に反する。**この ADR が実測した「隙間は索引の欠如で
 あって定義の欠如ではない」という事実（背景節）と最も相性が悪い選択肢である。**
 
