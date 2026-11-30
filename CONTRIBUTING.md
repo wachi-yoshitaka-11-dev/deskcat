@@ -655,13 +655,16 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **CI（lint、test、build）が通らない間はmergeしない。**`develop`と`main`のbranch protectionに
   required status checksを置く（所有者の規則）。**まだ置いていない**（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の
   作業リストの8）。置くまでは、CIが赤でもGitHubはmergeを止めない。
-- **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付け、
-  指摘をPull Requestの行に投稿する。
+- **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
+  `--comment`は、作業者が見る前にすべての指摘を公開の行に投稿するので、[SECURITY.md](SECURITY.md)が
+  公開しないとする中身を含む指摘を、投稿の前に外せないためである（[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)）。
+  指摘は、Pull Request本文の`## 指摘の重さ`の節に残す（[指摘の重さと扱い](#指摘の重さと扱い)）。
 - **[慎重に扱う path](#慎重に扱う-path)に触れるPull Requestでは、加えてCodeRabbitに`full review`で依頼する**
   （所有者の規則。2つ目の独立したレビュー役として使う）。手順は
   [手動で依頼する前に状態を確認する](#手動で依頼する前に状態を確認する)にある。
 - **誤りのレビューとセキュリティのレビューの指摘が未解決の間はmergeしない。**指摘は、直すか、
-  理由を書いてresolveする。
+  理由を書いてresolveする。SECURITY.mdが公開しないとする中身を含む指摘は、[指摘の重さと扱い](#指摘の重さと扱い)の
+  「公開の場に書かない」の箇条に従う。
 - **人間の承認は、作った人ではなく変更の中身で決める。**
   - 文書や言葉だけの変更：自動のレビューとセキュリティの確認が通れば要らない。
     ただし[慎重に扱う path](#慎重に扱う-path)に当たる文書を除く。
@@ -711,16 +714,32 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 - **Important以外の重さを付けた指摘には、その重さにした理由を書く。直さなかった指摘には、直さなかった理由を
   書く。** 表の扱い（Importantは直す、Pre-existingは追跡Issueを作る）を、分類の付け替えで避けないためである。
   ユーザーの発言を理由として書かない（[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)の同じ節）。
-- **[SECURITY.md](SECURITY.md)のいずれかの節が公開しないとする中身を含む指摘は、その行に「非公開」とだけ書く。**
-  reviewerとそのreviewerが付けた重さ、作業者が付けた重さ、理由は書かず、「指摘の対応」の数
-  （[レビューの自己改善](#レビューの自己改善)）にも入れない。書かないのは行の欄だけで、作業者は重さを付け、
-  扱いは上の表とほかの節に従う。公開の場での扱いは
-  [#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)で決める。
+- **[SECURITY.md](SECURITY.md)が公開しないとする中身を含む指摘は、公開の場に書かない**
+  （[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)）。中身は、SECURITY.mdのいずれかの節が
+  公開しないとするものすべてで、例は「脆弱性の報告」に挙がる項目、「ハードウェア安全報告」の危険な正確なcommand、
+  実際の秘密情報である。公開の場は、このrepositoryで誰でも読めるすべての場所で、例はIssueとそのコメント、
+  Pull Requestのtitle・本文・行のコメント・review thread、commit message、branch名、repositoryのfileである。
+  この箇条は、上の表とほかの節（[自己レビュー](#自己レビュー)、[Merge前の確認](#merge前の確認)など）より先に効く。
+  - 本文の`## 指摘の重さ`の節では、その行に「非公開」とだけ書く。reviewerとそのreviewerが付けた重さ、
+    作業者が付けた重さ、理由は書かず、「指摘の対応」の数（[レビューの自己改善](#レビューの自己改善)）にも入れない。
+  - 作業者は、中身に重さ（Important／Nit／Pre-existing）を付けて、公開の場の外で所有者に伝える
+    （作業セッションでは、セッションの確認の画面で伝える）。実際の秘密情報は、値を書かず、SECURITY.mdの
+    「秘密情報の露出」に従う。**扱いのすべて（push、merge、CodeRabbitに依頼する時期、記録を残す場所を含む）は
+    所有者が決め、決めるまでそのbranchをpushせず、mergeせず、CodeRabbitにも依頼しない。**
+    実際の秘密情報のrevoke・rotateは、ほかの扱いの決定を待たない。資格情報の扱いは[人間の確認](#人間の確認が必要なこと)が
+    要るので、作業者はすぐ所有者に伝え、所有者がSECURITY.mdの「秘密情報の露出」に従って行う。残す場所の例は、SECURITY.mdの非公開の報告の場（GitHubのPrivate vulnerability reporting）である。
+  - Pre-existingでも、公開の追跡Issueを作らない。公開の行に既に出たthreadは、先に消すか隠すかを所有者が決め
+    （commentの削除は[人間の確認](#人間の確認が必要なこと)が要る）、その後で理由を書かずにresolveする。
 - **限界：** 作業者が付けた重さを確かめるのは、承認が要るPull Requestでは承認する人である。承認はcommitに付き、
   本文には付かない。承認の後に`## 指摘の重さ`の節を変えたら（指摘を足すときも）承認し直してもらう。
   本文だけを直してもheadは変わらないので、承認し直したかは承認のコメントの文面から見分けられず、hookも確かめない。
   人間の承認が要らないPull Request（[Pull Requestのレビュー](#pull-requestのレビュー)）では、作業者が付けた重さを
   誰も確かめない。「非公開」の行は、重さを書かないので、承認する人も確かめられない。
+- **限界（公開の場に書かない箇条）：** 守れるのは指摘の文だけで、pushしたcommitとPull Requestの差分は公開になり、
+  差分から中身が分かりうる。所有者が決めるまでは、当たる指摘と関係の無い直しもそのbranchへpushできない。
+  CodeRabbitは、依頼すると指摘を自分で公開の行に投稿する。当たる指摘に気づく前の依頼はこの箇条では防げない。隠したcommentは、開けば読める。巡の数、レビューの範囲`A..B`、「非公開」の行から、
+  当たる指摘があったこと自体は分かる。`/code-review`に`--comment`を付けても、hookは止めない。作業セッションは、確認の画面の
+  相手が所有者かを確かめられない。外部のcontributorのPull Requestでの経路は決めていない。
 
 レビュー役への指示は[AGENTS.md](AGENTS.md)の「レビュー役への指示」が持つ。`/code-review`は`CLAUDE.md`を読み、
 `CLAUDE.md`が`AGENTS.md`を読み込むためである。
@@ -780,6 +799,8 @@ base が`develop`でも`main`でも適用する。
 追跡Issueへ回してからresolveする（[指摘の重さと扱い](#指摘の重さと扱い)）。
 
 **threadは、直すか、理由を書いてresolveする。**理由を書かずにresolveしない。
+ただし、SECURITY.mdが公開しないとする中身を含む指摘は、追跡Issueへ回さず、理由も書かない
+（[指摘の重さと扱い](#指摘の重さと扱い)の「公開の場に書かない」の箇条）。
 
 #### GitHubが強制しないもの
 
