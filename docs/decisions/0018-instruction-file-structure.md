@@ -52,7 +52,7 @@ flashの来歴を毎回読み込んでいた。`推測禁止`18行と`ハード�
 
 - **`AGENTS.md`は「毎session読む価値があるもの」だけを持つべきである。**
   対象が限られる指示を常時載せると、常時効く指示の可読性を下げる
-- **コマンドを2箇所に置かない。**このリポジトリの[Single Source of Truth](../governance/README.md#single-source-of-truth)は
+- **コマンドを2箇所に置かない。**このリポジトリの[Single Source of Truth](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#single-source-of-truth)は
   同じ値の再定義を禁じている。**path限定のruleへコマンドを写すと、正本が2つになる**
 - **`AGENTS.md`はGitHub Pagesへ公開・renderされるが、`.claude/`は公開されない。**
   検証済みコマンドの正本を`.claude/`へ移すと、**公開文書から消える**
@@ -194,7 +194,7 @@ path限定で正しく届く。**採らない。**`.claude/`は公開されな�
 「まだ正式な command がない」としていた。**前者2つは 2026-08-20 と 2026-08-26 に検証済みである。**
 `CONTRIBUTING.md`は`AGENTS.md`の「作業開始時に読むもの」に挙がり、`review_gate.py`の
 `INSTRUCTION_SOURCES`でもある。**この決定で正本へのリンクへ直した。**
-[Single Source of Truth](../governance/README.md#single-source-of-truth)が禁じている複製が、
+[Single Source of Truth](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#single-source-of-truth)が禁じている複製が、
 **実際に片方だけ古くなる形で表面化していた。**この決定はこの重複を解消する。
 
 ## 影響

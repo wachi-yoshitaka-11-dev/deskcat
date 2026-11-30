@@ -78,7 +78,7 @@ workspaceの判断は[ADR-0001](docs/decisions/0001-monorepo-layout.md)を参照
 
 ## 現在のblocker
 
-**未確定の物理情報は[TBD一覧](docs/hardware/tbd-register.md)が正本である。**この節では列挙しない。複製すると、解決済みの項目が未確定として残り続ける（[Single Source of Truth](docs/governance/README.md#single-source-of-truth)）。
+**未確定の物理情報は[TBD一覧](docs/hardware/tbd-register.md)が正本である。**この節では列挙しない。複製すると、解決済みの項目が未確定として残り続ける（[Single Source of Truth](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#single-source-of-truth)）。
 
 確定した部品識別情報は[Hardware BOM](docs/hardware/hardware-bom.md)にある。**例の候補値をfirmwareへ転記しない。**
 
