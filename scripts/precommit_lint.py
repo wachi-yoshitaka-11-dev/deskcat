@@ -30,6 +30,8 @@ workspace の root と読まない）も、走らせなかったことを出し�
   見送って通す。その端末では形式の誤りが commit を通り、CI（ruff と rustfmt）で初めて見つかる。
 - 警告は作業ツリーを見た結果である。staged の内容そのものではなく、stage していない変更でも出る。
   Rust は workspace の全体を見るので、staged でない `.rs` の形式の誤りでも出る。
+- 道具が PATH にあっても起動できない（launcher が無い interpreter を指すなど、`OSError`）ときも、
+  走らせなかったことを出して通す（`_start`）。git の失敗は受けない。
 - この script そのものが壊れて（git が失敗するなど）0 以外で終わると、hook は commit を止める。
 - workspace の `members` に入っていない crate の `.rs` は、`cargo fmt --all` が見ない。
 - ruff は PATH にある版を使う。CI の版（0.17.6）と違えば、結果が CI と違いうる。`.pyi` と
@@ -79,12 +81,16 @@ def _cargo_fmt_unavailable(cargo, directory):
     - `cargo locate-project --workspace` が、その dir の `Cargo.toml` を指すか。worktree の下では、
       firmware の cargo が上位の workspace を拾う（docs/toolchains/verified-commands.md）。
     """
-    if subprocess.run([cargo, "fmt", "--version"], cwd=directory, capture_output=True).returncode:
+    try:
+        version = subprocess.run([cargo, "fmt", "--version"], cwd=directory, capture_output=True)
+        located = subprocess.run(
+            [cargo, "locate-project", "--workspace", "--message-format", "plain"],
+            cwd=directory, capture_output=True, text=True,
+        )
+    except OSError as error:
+        return f"cargo を起動できない（{type(error).__name__}）"
+    if version.returncode:
         return "cargo fmt を起動できない（toolchain か rustfmt が無い）"
-    located = subprocess.run(
-        [cargo, "locate-project", "--workspace", "--message-format", "plain"],
-        cwd=directory, capture_output=True, text=True,
-    )
     expected = os.path.realpath(os.path.join(directory, "Cargo.toml"))
     if located.returncode or os.path.realpath(located.stdout.strip()) != expected:
         return "cargo がこの dir を workspace の root と読まない"
@@ -93,6 +99,21 @@ def _cargo_fmt_unavailable(cargo, directory):
 
 def _skip(tool, what):
     print(f"precommit_lint: {tool} が無いので、{what}を走らせなかった（CI が検査する）。", file=sys.stderr)
+
+
+def _start(tool, what, command, cwd):
+    """道具を走らせ、終了 code を返す。起動できなければ（`OSError`）出して `None` を返す。
+
+    PATH にある launcher が無い interpreter を指すと、`shutil.which` は path を返すが、
+    起動で `OSError` になる。受けないと例外が hook の外へ出て commit が止まり、
+    「hook は警告だけ」に反する（#858 の CodeRabbit の指摘）。
+    """
+    try:
+        return subprocess.run(command, cwd=cwd).returncode
+    except OSError as error:
+        print(f"precommit_lint: {tool} を起動できない（{type(error).__name__}）ので、"
+              f"{what}を走らせなかった（CI が検査する）。", file=sys.stderr)
+        return None
 
 
 def main():
@@ -106,9 +127,8 @@ def main():
         ruff = shutil.which("ruff")
         if ruff is None:
             _skip("ruff", "ruff check ")
-        elif subprocess.run(
-            [ruff, "check", *RUFF_ARGS, "--force-exclude", "--", *python_files], cwd=root,
-        ).returncode:
+        elif _start("ruff", "ruff check ",
+                    [ruff, "check", *RUFF_ARGS, "--force-exclude", "--", *python_files], root):
             # 止めない（docstring の「hook は警告だけ」）。
             print("precommit_lint: 警告：ruff check が通らなかった"
                   "（commit は止めない。CI の Ruff check が止める）。", file=sys.stderr)
@@ -126,7 +146,8 @@ def main():
                     print(f"precommit_lint: {workspace} では {reason}ので、cargo fmt を走らせなかった"
                           "（CI が検査する）。", file=sys.stderr)
                     continue
-                if subprocess.run([cargo, "fmt", "--all", "--", "--check"], cwd=directory).returncode:
+                if _start("cargo", f"{workspace} の cargo fmt ",
+                          [cargo, "fmt", "--all", "--", "--check"], directory):
                     # 止めない（docstring の「hook は警告だけ」）。
                     print(f"precommit_lint: 警告：{workspace} の cargo fmt --check が通らなかった"
                           "（commit は止めない。CI の rustfmt が検査する）。", file=sys.stderr)

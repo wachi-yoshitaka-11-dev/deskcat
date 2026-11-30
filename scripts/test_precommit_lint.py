@@ -149,6 +149,29 @@ class PrecommitLintTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertIn("workspace の root と読まない", stderr)
 
+    def _broken(self, name):
+        """PATH にあるが起動できない道具。shebang が無い interpreter を指す。"""
+        script = self.bin / name
+        script.write_text("#!/nonexistent/interpreter\n", encoding="utf-8")
+        script.chmod(0o755)
+
+    def test_ruff_that_cannot_start_is_skipped_with_a_notice(self):
+        # #858 の CodeRabbit の指摘。起動の OSError で commit を止めない。
+        self._broken("ruff")
+        self._stage("a.py")
+        code, stderr, _ = self._run()
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("ruff を起動できない", stderr)
+        self.assertNotIn("Traceback", stderr)
+
+    def test_cargo_that_cannot_start_is_skipped_with_a_notice(self):
+        self._broken("cargo")
+        self._stage("src/lib.rs")
+        code, stderr, _ = self._run()
+        self.assertEqual(code, 0, stderr)
+        self.assertIn("cargo を起動できない", stderr)
+        self.assertNotIn("Traceback", stderr)
+
     def test_deleted_files_are_not_checked(self):
         self._stage("a.py")
         self._git("commit", "-q", "-m", "x")
