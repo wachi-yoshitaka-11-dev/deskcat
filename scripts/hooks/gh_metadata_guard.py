@@ -56,7 +56,7 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    （`_check_issue_close`／`_check_item_done`）。
 
 7. `gh pr merge`の対象Pull Requestで、レビューの記録が merge-base から head まで
-   途切れずにつながっていない。本文の「自己レビュー」に書いた範囲が手元の log の完了した
+   途切れずにつながっていない。本文の「自己レビュー」の範囲の欄に書いた範囲が手元の log の完了した
    記録と一致しない。慎重に扱うpathに触れるのに、head の SHA を書いた承認のコメントが無い
    （#814 の作業リストの9）。#815・#816 でレビューしていない commit を本文に「自己レビューで
    見た」と書き、#817 ではレビューしていない直しを commit・push した。**この検査は
@@ -989,14 +989,17 @@ def _check_review_chain(number, base, head, body, deadline):
         f"{a[:7]}..{b[:7]}" for a, b in written if (a, b) not in logged_set]
     if missing:
         _deny(
-            f"PR #{number} の本文の「自己レビュー」に書いた範囲のうち、手元の log に完了した"
+            f"PR #{number} の本文の「自己レビュー」の範囲の欄に書いた範囲のうち、手元の log に完了した"
             f"記録が無いものがある: {', '.join(missing)}。本文には、記録のある範囲だけを書く"
             "（CI は本文の範囲を読む。#814 の作業リストの9）。"
         )
     body_reached = review_coverage.uncovered(start, head, written, ancestor)
+    if body_reached and review_coverage.body_field(body) is None:
+        # CI と同じ文で知らせる（`review_coverage.broken_field_message`。#825）。
+        _deny(f"PR #{number} の" + review_coverage.broken_field_message())
     if body_reached:
         _deny(
-            f"PR #{number} の本文の「自己レビュー」に書いた範囲が、merge-base（{start[:7]}）から"
+            f"PR #{number} の本文の「自己レビュー」の範囲の欄に書いた範囲が、merge-base（{start[:7]}）から"
             f" head（{head[:7]}）までつながっていない。{body_reached[:7]} から先の範囲を"
             "本文に書く。"
         )
@@ -1041,7 +1044,7 @@ def _check_review_coverage(args, global_repo):
 
     1. 手元の log（`scripts/hooks/review_record.py` が書く）の完了した記録の範囲が、
        PR の base と head の merge-base から head までつながっている。
-    2. PR の本文の「自己レビュー」に書いた範囲が、すべて log の完了した記録にある。
+    2. PR の本文の「自己レビュー」の範囲の欄に書いた範囲が、すべて log の完了した記録にある。
        そのうえで、本文の範囲もつながっている（CI が読むのは本文だけなので、本文を log に結び付ける）。
     3. 慎重に扱う path に触れる PR では、本文の全体が `承認 <head の 40 桁の SHA>` だけの人のコメントがある。
        **これは記録の確認であって、承認そのものの確認ではない。**所有者と AI は同じ

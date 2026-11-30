@@ -797,14 +797,15 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                                          "success": True, "report": True}) + "\n")
 
     def _merge(self, body_ranges=(), files=("README.md",), comments=(), refs=("develop", "x"),
-               squashed=()):
+               squashed=(), body=None):
         """`_check_review_coverage` を process の中で呼ぶ。`gh` は差し替える。
 
         `gh` の shim を使わないのは、Windows で shim を起動できないためである（#819）。
         git は一時の repository で本物を使う。
         """
-        body = _self_review("、".join(
-            f"`{a[:7]}..{b[:7]}`" for a, b in body_ranges))
+        if body is None:
+            body = _self_review("、".join(
+                f"`{a[:7]}..{b[:7]}`" for a, b in body_ranges))
 
         def fake_gh(command, deadline=None):
             if command[:2] == ["pr", "view"]:
@@ -865,6 +866,19 @@ class ReviewCoverageMergeTests(unittest.TestCase):
     def test_body_must_reach_head_too(self):
         self._log((self.base, self.head))
         self.assertDenied(self._merge([]), "本文")
+
+    def test_ranges_outside_the_field_are_not_read(self):
+        # #825：欄の外に書いた範囲は、記録があってつながっていても数えない。
+        self._log((self.base, self.head))
+        whole = f"`{self.base[:7]}..{self.head[:7]}`"
+        self.assertDenied(self._merge(body=_self_review("", after=f"指摘の対応：{whole}")),
+                          "つながっていない")
+
+    def test_broken_field_is_denied_with_the_ci_message(self):
+        self._log((self.base, self.head))
+        whole = f"`{self.base[:7]}..{self.head[:7]}`"
+        self.assertDenied(self._merge(body=f"## 自己レビュー\n{whole}\n"),
+                          rc.broken_field_message())
 
     def test_unreadable_body_range_is_skipped_like_ci(self):
         # rebase の前の範囲（もう読めない commit）が本文に残っていても、CI と同じく飛ばす。

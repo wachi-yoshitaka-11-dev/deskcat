@@ -27,7 +27,7 @@ hook は期限（`deadline`、`time.monotonic()` の値）を渡し、git の呼
 **限界：**
 - hook は、fork が範囲の全部を実際に読んだかまでは確かめない。
 - 所有者が画面から merge する経路は、手元の hook を通らない。その経路では CI だけが見るので、
-  PR の本文に書いた範囲を信じるしかない。
+  PR の本文の「自己レビュー」の範囲の欄に書いた範囲を信じるしかない。
 """
 
 import argparse
@@ -311,6 +311,13 @@ def body_ranges(body):
     return BODY_RANGE_RE.findall(body_field(body) or "")
 
 
+def broken_field_message():
+    """範囲の欄が無いか崩れているときに知らせる文。hook と CI で同じ文にする。"""
+    return ("本文の「自己レビュー」に範囲の欄が無いか、欄の形が崩れている。"
+            f"`{BODY_FIELD_START}` と `{BODY_FIELD_END}` を1行ずつ、この順に書き、"
+            "その間に範囲を書く（`.github/pull_request_template.md`）。")
+
+
 def resolve_ranges(pairs, cwd=None, deadline=None):
     """字句の範囲を 40 桁に直す。直せないものは `unresolved` に入れて返す。"""
     resolved, unresolved = [], []
@@ -356,16 +363,11 @@ def _main():
         print("::warning::" + skipped_ranges_message(unresolved), file=sys.stderr)
     reached = uncovered(start, head, ranges)
     if reached and body_field(body) is None:
-        print(
-            "::error::本文の「自己レビュー」に範囲の欄が無いか、欄の形が崩れている。"
-            f"`{BODY_FIELD_START}` と `{BODY_FIELD_END}` を1行ずつ、この順に書き、"
-            "その間に範囲を書く（`.github/pull_request_template.md`）。",
-            file=sys.stderr,
-        )
+        print("::error::" + broken_field_message(), file=sys.stderr)
         return 1
     if reached:
         print(
-            f"::error::本文の「自己レビュー」に書いたレビューの範囲が、merge-base（{start[:7]}）"
+            f"::error::本文の「自己レビュー」の範囲の欄に書いたレビューの範囲が、merge-base（{start[:7]}）"
             f"から head（{head[:7]}）までつながっていない。{reached[:7]} から先が抜けている。"
             " 抜けた範囲を subagent（fork）の `/code-review` で見て、範囲を本文に書く"
             "（ターミナルのセッションで走らせるときは CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 で"
