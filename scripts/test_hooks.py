@@ -3810,6 +3810,10 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git -C /x commit --no-verify -m x",
             "cd /x && git commit -n -m x",
             "cd /x;git commit -n -m x",
+            "git commit -m -- -n",
+            # 止めすぎ（`_commit_skips_hooks` の docstring）。語がちょうど `-n` なら位置を見ない。
+            "git commit -m -n",
+            "git commit -F msg.txt -- -n",
         ):
             with self.subTest(command=command):
                 self.assertDenied(command, "--no-verify")
@@ -3839,6 +3843,11 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "export GIT_CONFIG_KEY_0=core.hooksPath",
             "cd /x;GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
             "env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x git commit -m x",
+            "sudo GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "declare -x GIT_CONFIG_KEY_0=core.hooksPath",
+            "if true; then export GIT_CONFIG_KEY_0=core.hooksPath; fi",
+            # 止めすぎ（docstring の4）。引数の中の同じ文字列でも止める。
+            "echo GIT_CONFIG_KEY_0=core.hooksPath",
         ):
             with self.subTest(command=command):
                 self.assertDenied(command, "環境変数")
@@ -3852,6 +3861,11 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git config set core.hooksPath x",
             "git config core.hooksPath get",
             "git config core.hooksPath /dev/null --local",
+            "git config --unset-al core.hooksPath",
+            "git config -- core.hooksPath -x",
+            # 止めすぎ（docstring の5）。読む形の無い読み出しも止める。
+            "git config core.hooksPath",
+            "git config --show-origin core.hooksPath",
         ):
             with self.subTest(command=command):
                 self.assertDenied(command, "core.hooksPath")
@@ -3861,7 +3875,6 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git commit -m x",
             "git commit -am x",
             "git commit -m 'no -n here'",
-            "git commit -F msg.txt -- -n",
             "git -c core.hooksPath=.githooks commit -m x",
             "git push",
             "git push -n origin develop",
@@ -3877,10 +3890,8 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git commit -m\"Add main\"",
             "git commit -m \"-n flag\"",
             "git commit -C HEAD --amend",
-            "git config core.hooksPath",
-            "git config --show-origin core.hooksPath",
-            "echo GIT_CONFIG_KEY_0=core.hooksPath",
-            "grep GIT_CONFIG_PARAMETERS=core.hooksPath notes.md",
+            "git config --get core.hooksPath .githooks",
+            "git config --show-origin --get core.hooksPath",
         ):
             with self.subTest(command=command):
                 self.assertAllowed(command)

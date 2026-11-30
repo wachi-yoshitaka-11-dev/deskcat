@@ -13,11 +13,12 @@ Claude Code の PreToolUse hook として、Bash の tool の command の前に�
 3. `git -c core.hooksPath=<値>` の値が `.githooks` でない形と、`git --config-env core.hooksPath=…`。
    `.githooks` は `scripts/README.md` が勧める形なので通す。`./.githooks` などの書き方の違いは
    止める側に倒れる。
-4. command の位置の代入（`export`／`env` の後ろを含む）で、`GIT_CONFIG_` で始まる変数の値に
-   `hooksPath` が入る形（`GIT_CONFIG_PARAMETERS`、`GIT_CONFIG_COUNT`／`GIT_CONFIG_KEY_n`／
-   `GIT_CONFIG_VALUE_n`）。値が `.githooks` でも止める。引数の中の文字列（`echo …`）は見ない。
-5. `git config` で `core.hooksPath` を書き換える形（key の後ろに値がある形、`--unset`、`unset`、
-   `set` など）。読み出し（`git config core.hooksPath`、`--get`、`get`）は通す。項目10の本文に無い形だが、目的が同じなので足した
+4. `GIT_CONFIG_` で始まる変数への代入で、値に `hooksPath` が入る形（`GIT_CONFIG_PARAMETERS`、
+   `GIT_CONFIG_KEY_n` など）。command の文字列の全体から字句で探すので、`echo` や `grep` の
+   引数の中の同じ文字列でも止める（止めすぎ）。値が `.githooks` でも止める。
+5. `core.hooksPath` を含む `git config` のうち、読む形（`--get`、`get` など）が key より前に無いもの。
+   書き換えの形を1つずつ見分けずに止める。読む形の無い読み出し（`git config core.hooksPath`）も
+   止める（止めすぎ。`--get` を付ければ通る）。項目10の本文に無い形だが、目的が同じなので足した
    （判断：TL）。
 
 `--no-verify` は、git が受ける短縮（`--no-veri` まで）も止める。key の名前は大文字と小文字を
@@ -33,6 +34,7 @@ core.hooksPath=.githooks`（別の tree の `.githooks` を走らせる）。こ
 """
 
 import json
+import re
 import sys
 
 import command_line
@@ -41,12 +43,12 @@ import hook_input
 HOOKS_PATH_KEY = "core.hookspath"
 ALLOWED_HOOKS_PATH = ".githooks"
 NO_VERIFY_PREFIX = "--no-veri"
-CONFIG_WRITE_FORMS = ("--unset", "--unset-all", "--replace-all", "--add", "unset", "set")
+CONFIG_READ_FORMS = ("--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "get", "list")
+ENV_ASSIGNMENT_RE = re.compile(r"GIT_CONFIG_[A-Za-z0-9_]*=(?:\"[^\"]*\"|'[^']*'|\S*)")
 # `git commit` の短い option のうち値を取るもの。`-u` と `-S` は値を同じ語に付けるときだけ取る。
 COMMIT_VALUE_LETTERS = "mFCctuS"
 COMMIT_SEPARATE_VALUE_LETTERS = "mFCct"
-# 後ろに代入を並べる語。`export GIT_CONFIG_KEY_0=…`、`env GIT_CONFIG_…=… git …`。
-ASSIGNING_PREFIXES = frozenset({"export", "env"})
+
 
 
 def _deny(reason):
@@ -80,8 +82,15 @@ def _commit_skips_hooks(args):
     """`--no-verify` か、短い option のまとまりの中の `-n` があるかを見る。
 
     まとまりは、値を取る文字（`COMMIT_VALUE_LETTERS`）の手前までを見る。その文字より後ろは値である
-    （`-uno`、`-mAdd`）。値を取る文字でまとまりが終わるときは、次の語も値として飛ばす（`-m "-n"`）。
+    （`-uno`、`-mAdd`）。値を取る文字でまとまりが終わるときは、次の語も値として飛ばす（`-m "-n flag"`）。
+
+    **語がちょうど `-n` か `--no-verify` なら、位置を見ずに止める。**`--` の後ろでも、値の位置でも
+    止める。`-m -- -n` は、`--` を `-m` の値として読ませて `-n` を通す形だった（2巡目のレビュー）。
+    そのため、本文がちょうど `-n` の commit（`-m -n`）と、`-n` という名前の path（`-- -n`）も止める
+    （止めすぎ）。
     """
+    if any(word in ("-n", "--no-verify") for word in args):
+        return True
     options = _options(args)
     index = 0
     while index < len(options):
@@ -129,44 +138,30 @@ def _global_hooks_path(prefix):
 
 
 def _config_writes_hooks_path(args):
-    """`core.hooksPath` を書き換えるかを見る。
+    """`core.hooksPath` を含む `git config` を、読み出しと分かるもの以外は書き換えと読む。
 
-    key の後ろに値の語があるか、消す・足す形（`CONFIG_WRITE_FORMS`）があれば、書き換えと読む。
-    `git config core.hooksPath` と `git config get core.hooksPath` は読み出しなので通す。
+    読み出しと見るのは、読む形（`CONFIG_READ_FORMS`）が key より前にあるときだけである
+    （`git config --get core.hooksPath`、`git config get core.hooksPath`）。それ以外は止める側に倒す。
+    `git config core.hooksPath`（読む形の無い読み出し）も止める。`--get` を付ければ通る。
     """
     lowered = [word.lower() for word in args]
     if HOOKS_PATH_KEY not in lowered:
         return False
-    if any(word in CONFIG_WRITE_FORMS for word in lowered):
-        return True
-    after_key = lowered[lowered.index(HOOKS_PATH_KEY) + 1:]
-    return any(not word.startswith("-") for word in after_key)
+    before_key = lowered[: lowered.index(HOOKS_PATH_KEY)]
+    return not any(word in CONFIG_READ_FORMS for word in before_key)
 
 
 def _env_hooks_path(command):
     """`GIT_CONFIG_` で始まる変数へ、hooksPath を入れる代入を返す。無ければ `None`。
 
-    見るのは command の位置の代入（`VAR=… git …`）と、`export`／`env` の後ろの代入だけである。
-    `echo GIT_CONFIG_…` のような引数の中の文字列は見ない。前の語に付いた区切り
-    （`cd x;GIT_CONFIG_…`）も、`invocations` と同じく分けて見る。
+    **command の文字列の全体から字句で探す。**代入が command の位置にあるかは見ない。
+    `sudo`、`declare -x`、`if …; then export …` などの書き方を1つずつ追うと、レビューの巡ごとに
+    別の形が漏れたためである（#814 の作業リストの10の2巡目）。そのため、`echo` や `grep` の引数の中の
+    同じ文字列でも止める（止めすぎ）。
     """
-    for segment in command_line.segments(command):
-        for text in (segment, command_line._split_glued_separators(segment)):
-            at_command_position = True
-            for word in command_line.tokenize(text):
-                if word in command_line.SEPARATORS:
-                    at_command_position = True
-                    continue
-                if not at_command_position:
-                    continue
-                if word in ASSIGNING_PREFIXES:
-                    continue
-                name, separator, value = word.partition("=")
-                if separator and not word.startswith("-"):
-                    if name.startswith("GIT_CONFIG_") and "hookspath" in value.lower():
-                        return word
-                    continue
-                at_command_position = False
+    for match in ENV_ASSIGNMENT_RE.finditer(command):
+        if "hookspath" in match.group(0).lower():
+            return match.group(0)
     return None
 
 
@@ -193,9 +188,10 @@ def _check(command):
             _deny("`git push --no-verify` は git の hook を飛ばすので止める。外して push する"
                   "（#814 の作業リストの10。解除の手段は無い）。")
         if subcommand == "config" and _config_writes_hooks_path(options):
-            _deny("`git config` で `core.hooksPath` を書き換えている。後の commit がすべて `.githooks` の"
-                  "検査を飛ばしうるので止める。変える必要があるなら所有者に頼む"
-                  "（`scripts/README.md`、#814 の作業リストの10。解除の手段は無い）。")
+            _deny("`git config` の `core.hooksPath` を、key より前に読む形（`--get`／`get`）が無いので、"
+                  "書き換えとみなして止める。書き換えると、後の commit がすべて `.githooks` の検査を"
+                  "飛ばしうる。読むだけなら `git config --get core.hooksPath` にする。変える必要があるなら"
+                  "所有者に頼む（`scripts/README.md`、#814 の作業リストの10。解除の手段は無い）。")
 
 
 def main():
