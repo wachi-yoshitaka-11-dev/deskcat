@@ -3814,9 +3814,14 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git commit -m -- -na",
             "git commit -m -- --no-veri",
             "git commit --message -- -na",
+            "git commit -nmfix1",
+            "git commit -nm日本語",
+            "git commit -nF-",
+            "git commit -anm\"x y\"",
             # 止めすぎ（module の docstring の1）。語の位置を見ない。
             "git commit -m -n",
             "git commit -F msg.txt -- -n",
+            "git commit -m \"-n flag\"",
         ):
             with self.subTest(command=command):
                 self.assertDenied(command, "--no-verify")
@@ -3895,7 +3900,6 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "GIT_CONFIG_NOSYSTEM=1 git status",
             "git commit -uno -m x",
             "git commit -m\"Add main\"",
-            "git commit -m \"-n flag\"",
             "git commit -C HEAD --amend",
             "git config --get core.hooksPath .githooks",
         ):

@@ -9,11 +9,11 @@ Claude Code の PreToolUse hook として、Bash の tool の command の前に�
 止める形（どれも deny。解除の手段は置かない）：
 
 1. `git commit` の後ろの語のどこかに、`--no-verify`（git が受ける短縮の `--no-veri` まで）か、
-   `-n` を含む短い option のまとまり（`-n`、`-nm`、`-an` など）がある形。まとまりは英字だけの語
-   （`-[A-Za-z]+`）とし、値を取る文字（`m`、`F`、`C`、`c`、`t`、`u`、`S`）の手前までを見る
-   （`-uno`、`-mAdd` は通す）。**語の位置は見ない。**`--` の後ろでも、`-m` の値でも止める。
-   そのため、本文がちょうど `-n` の commit（`-m -n`）、`-n` という名前の path（`-- -n`）も止める
-   （止めすぎ）。`-m "-n flag"` のような空白を含む語は見ない。
+   `-n` を含む短い option のまとまり（`-n`、`-nm`、`-an`、`-nmfix1` など）がある形。まとまりは
+   `-` 1つで始まる語とし、先頭から、値を取る文字（`m`、`F`、`C`、`c`、`t`、`u`、`S`）か英字でない
+   文字の手前までを見る（`-uno`、`-mAdd` は通す）。**語の位置は見ない。**`--` の後ろでも、`-m` の
+   値でも止める。そのため、本文が `-n` で始まる commit（`-m -n`、`-m "-n flag"`）と、`-n` という
+   名前の path（`-- -n`）も止める（止めすぎ）。
 2. `git push` の後ろの語のどこかに `--no-verify`（短縮を含む）がある形。push の `-n` は dry run なので
    止めない。
 3. `git -c core.hooksPath=<値>` の値が `.githooks` でない形と、`git --config-env core.hooksPath=…`。
@@ -35,14 +35,14 @@ key の名前は大文字と小文字を区別しない（git と同じ）。
 **止めない形（限界）**：上の環境変数、git の alias、`bash -c` などに渡した command、Write の tool で
 `.git/config` を書き換えること、`(`／`)`／`&` の前後に空白が無い形（`command_line` の限界）、
 Bash の tool を通らない git（Python の subprocess の中など）、`git merge`／`git rebase` などの
-`--no-verify`（項目10の本文は commit と push を名指しする）、`include.path` や `GIT_CONFIG_GLOBAL`
+`--no-verify`（項目10の本文は commit と push を名指しする）、`git config --remove-section core`／
+`--rename-section core …`／`remove-section`／`rename-section`（key の名前を書かずに消す・移す）、`include.path` や `GIT_CONFIG_GLOBAL`
 で別の設定 file を読ませること、`git -C <別の tree> -c core.hooksPath=.githooks`（別の tree の
 `.githooks` を走らせる）。この hook は、うっかり hook を飛ばすことを止めるもので、意図した回避は
 前提にしない。
 """
 
 import json
-import re
 import sys
 
 import command_line
@@ -54,7 +54,6 @@ NO_VERIFY_PREFIX = "--no-veri"
 CONFIG_READ_FORMS = ("--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l", "get", "list")
 # `git commit` の短い option のうち値を取るもの。まとまりの中で、この文字より後ろは値である。
 COMMIT_VALUE_LETTERS = "mFCctuS"
-SHORT_CLUSTER_RE = re.compile(r"-[A-Za-z]+")
 
 def _deny(reason):
     json.dump(
@@ -77,13 +76,13 @@ def _skips_verify(word):
 
 
 def _cluster_has_n(word):
-    """英字だけの短い option のまとまりで、値を取る文字より前に `n` があるか。"""
-    if not SHORT_CLUSTER_RE.fullmatch(word):
+    """`-` 1つで始まる語で、値を取る文字か英字でない文字より前に `n` があるか。"""
+    if not word.startswith("-") or word.startswith("--"):
         return False
     for letter in word[1:]:
         if letter == "n":
             return True
-        if letter in COMMIT_VALUE_LETTERS:
+        if letter in COMMIT_VALUE_LETTERS or not ("a" <= letter.lower() <= "z"):
             return False
     return False
 
