@@ -226,6 +226,35 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDenied(command)
 
+    def test_misplaced_repo_option_does_not_hide_the_subcommand(self):
+        """**`-R` を値を続けて書くか、group と subcommand の間に置いても、検査が抜けない**（#873）。
+
+        直す前は、`gh -Ro/r pr merge` と `gh pr -R o/r merge` を `args[:2]` で見分けられず、
+        create と merge の検査がすべて掛からなかった。gh の読み方に頼らず、止める側に倒す。
+        """
+        for command in (
+            "gh -Ro/r pr merge 7",
+            "gh pr -R o/r merge 7",
+            "gh pr --repo o/r merge 7",
+            "gh -Ro/r pr create --title t --body b",
+            "gh pr -R o/r create --title t --body b",
+            "gh -Ro/r issue create --title t",
+            "gh issue -R o/r create --title t",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="読めない option")
+
+    def test_misplaced_repo_option_on_other_subcommands_is_allowed(self):
+        """検査する組が後ろに無ければ、止めない（`gh pr list` などの読むだけの command）。"""
+        for command in (
+            "gh -Ro/r pr list",
+            "gh pr -R o/r list",
+            "gh pr -R o/r view 7",
+            "gh issue view 5 --comment create",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
     def test_global_options_do_not_hide_the_merge_subcommand(self):
         """merge側も同じである。messageの検査が素通りしていた。"""
         self.assertDenied(
@@ -1222,6 +1251,21 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
 
     def test_close_with_all_checked_is_allowed(self):
         self.assertAllowed(self._issue(self.DONE_BODY), self.CLOSE)
+
+    def test_misplaced_repo_option_does_not_hide_close_or_done(self):
+        """**`-R` の置き方で close と `Done` の検査が抜けない**（#873）。
+
+        受け入れ条件が未チェックの Issue でも、直す前は下の形で close と `Done` が通った。
+        """
+        issue, item = self._issue(self.OPEN_BODY), self._item(body=self.OPEN_BODY)
+        for fixture, command in (
+            (issue, "gh -Ro/r issue close 9"),
+            (issue, "gh issue -R o/r close 9"),
+            (item, "gh -Ro/r " + self.DONE_EDIT[3:]),
+            (item, "gh project --format json " + self.DONE_EDIT[11:]),
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(fixture, command, "読めない option")
 
     def test_issue_without_the_section_is_denied(self):
         self.assertDenied(

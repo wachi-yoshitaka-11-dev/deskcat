@@ -98,6 +98,36 @@ ITEM_EDIT_SUBCOMMAND = ("project", "item-edit")
 # boardの`Status`fieldの`Done`のoption id（2026-11-02に`gh project field-list 5`で実測した値）。
 # **boardを作り直すと変わり、検査は素通りになる。**`Done`への変更だけを見る。
 STATUS_DONE_OPTION_ID = "98236657"
+
+# 上の検査する組をすべて。subcommandを読み違えて検査が抜ける形を見つけるのに使う（#873）。
+GUARDED_SUBCOMMANDS = CREATE_SUBCOMMANDS + (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND,
+                                            ITEM_EDIT_SUBCOMMAND)
+
+
+def _misplaced_option_hides(args):
+    """global optionを外した後の`args`が、検査する組をoptionの陰に隠しているかを返す。
+
+    **gh の解釈を当てに行かず、止める側に倒す**（#873。判断：TL）。次の2つの形では、
+    `args[:2]` が検査する組にならず、検査が掛からなかった。
+
+    - `gh -Ro/r pr merge`：値を続けた `-Ro/r` を global option と読まないので、
+      先頭が `-` で始まる語のまま残る。
+    - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
+
+    どちらかの形で、後ろに検査する組の2語がこの順に現れれば、隠れたと見なす。gh が
+    これらの形を受け付けて実行するかは確かめていない。`-h` も `-` で始まる語なので、
+    `gh -h pr merge` も止まる（止めすぎの側）。
+    """
+    if not args or tuple(args[:2]) in GUARDED_SUBCOMMANDS:
+        return None
+    leading_option = args[0].startswith("-")
+    for group, subcommand in GUARDED_SUBCOMMANDS:
+        option_after_group = (len(args) > 1 and args[0] == group and args[1].startswith("-"))
+        if not (leading_option or option_after_group):
+            continue
+        if group in args and subcommand in args[args.index(group) + 1:]:
+            return (group, subcommand)
+    return None
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
 # `### 測定可能な受け入れ条件`＝#236・#237）。「受け入れ条件」を含む見出しを節の始まりにする。
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
@@ -1226,6 +1256,15 @@ def _main():
             or command_line.global_option_value(args, "gh", "-R")
         )
         args = command_line.skip_global_options(args, "gh")
+        hidden = _misplaced_option_hides(args)
+        if hidden:
+            # **skipの指定に関わらず止める。**解除の手段を足さない（#873）。
+            _deny(
+                f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option がある"
+                f"（{args[:3]}）。`-R` などを値を続けて書くか、`{hidden[0]}` と `{hidden[1]}` の"
+                "間に置くと、hook がこの command を見分けられず、検査が抜ける。option は"
+                f" `gh {' '.join(hidden)} -R owner/repo …` のように subcommand の後ろに置く（#873）。"
+            )
         head = tuple(args[:2])
         if head in CREATE_SUBCOMMANDS:
             try:
