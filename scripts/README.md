@@ -59,7 +59,7 @@ bot／noreply形式のmailboxを例外とする。接尾辞だけがbot形のmai
 |---|---|---|
 | `check_publication.py` | 投稿本文・commit message・staged additionsを共通判定で検査する | 手動commandとgit hook |
 | `test_publication_guard.py` | 合成データで判定、CLI、Claude Code hook、git hookを検証する | Pages workflowとlocal |
-| `precommit_lint.py` | stagedの`.py`に`ruff check --select E4,E7,E9,F`（CIと同じ規則。広げるかは決めていない）を、stagedの`.rs`を含むworkspace（rootと`firmware/esp32`）に`cargo fmt --all -- --check`を走らせる。**道具が無い端末では、走らせなかったことを1行出して通す**（Docs / Review の端末にはruffもRustも入れない。CIの`python-lint.yml`、`host.yml`、`firmware.yml`が拾う）。clippyはCIだけで走らせる。全体のformat（`ruff format`）はまだ入れない（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの6） | `.githooks/pre-commit` |
+| `precommit_lint.py` | stagedの`.py`のstagedの中身に`ruff check --isolated --select E4,E7,E9,F`（CIと同じ規則。広げるかは決めていない）を走らせ、違反があれば止める。stagedの`.rs`を含むworkspace（rootと`firmware/esp32`）には`cargo fmt --all -- --check`を走らせ、**Rustは警告だけで止めない**。**道具が無い端末では、走らせなかったことを1行出して通す**（Docs / Review の端末にはruffもRustも入れない。CIの`python-lint.yml`、`host.yml`、`firmware.yml`が拾う）。clippyはCIだけで走らせる。全体のformat（`ruff format`）はまだ入れない（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの6） | `.githooks/pre-commit` |
 | `test_precommit_lint.py` | 偽のruffとcargoで、呼び出しの対象、workspaceの分け方、道具が無いときの扱いを検証する | Pages workflowとlocal |
 | `hooks/publication_guard_hook.py` | `gh`の本文・title・API fieldを投稿前に検査する | Claude Codeのhook |
 | `lib/publication_guard.py` | 個人情報・ネットワーク識別子・秘密情報の共通判定とローカル設定を扱う | import専用 |

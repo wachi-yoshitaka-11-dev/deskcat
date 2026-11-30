@@ -3,10 +3,15 @@
 
 `.githooks/pre-commit` が、公開前の検査の後に呼ぶ。
 
-- Python：`ruff check --select E4,E7,E9,F` を、staged の `.py` に走らせる。規則は CI
-  （`.github/workflows/python-lint.yml`）と同じにする（`RUFF_SELECT`）。広げるかは決めていない。
+- Python：staged の `.py` の**staged の中身**（`git show :path`）を、`ruff check --isolated
+  --select E4,E7,E9,F --stdin-filename path -` に流す。違反があれば commit を止める。規則と
+  option は CI（`.github/workflows/python-lint.yml`）と同じにする（`RUFF_ARGS`）。広げるかは
+  決めていない。`--isolated` で、端末の利用者の ruff の設定を読ませない。
 - Rust：`cargo fmt --all -- --check` を、staged の `.rs` を含む workspace で走らせる。
   root の workspace と、`firmware/esp32`（別の workspace で、esp の toolchain が要る）を分ける。
+  **Rust は警告だけで、commit を止めない**（判断：TL）。`cargo fmt --all` は作業ツリーの
+  workspace の全体を見るので、止めると、stage していない変更や他人の `.rs` で関係の無い commit が
+  止まる。漏れは CI の rustfmt が止める。
 
 **道具が無い端末では、走らせなかったことを1行出して通す。**Docs / Review の端末には ruff も
 Rust も入れられない（docs/toolchains/machine-profiles.md）。止めると、その端末で commit
@@ -21,9 +26,8 @@ workspace の root と読まない）も、走らせなかったことを出し�
 **限界**：
 - 道具が無い、`cargo fmt` を起動できない、cargo が workspace を取り違える、のどれでも、止めずに
   見送って通す。その端末では形式の誤りが commit を通り、CI（ruff と rustfmt）で初めて見つかる。
-- 検査するのは作業ツリーの file であり、staged の内容そのものではない。一部だけを stage した
-  file は、stage していない変更も含めて検査する。
-- `cargo fmt --all` は workspace の全体を見る。staged でない `.rs` の形式の誤りでも止まる。
+- Rust の警告は、作業ツリーの workspace の全体を見た結果である。staged の内容そのものではなく、
+  staged でない `.rs` の形式の誤りでも出る。
 - workspace の `members` に入っていない crate の `.rs` は、`cargo fmt --all` が見ない。
 - ruff は PATH にある版を使う。CI の版（0.17.6）と違えば、結果が CI と違いうる。`.pyi` と
   `.ipynb` は見ない。
@@ -35,8 +39,8 @@ import subprocess
 import sys
 
 FIRMWARE_WORKSPACE = "firmware/esp32"
-# CI の `ruff check --select` と同じ値にする。片方だけ変えると、commit と CI で結果が食い違う。
-RUFF_SELECT = "E4,E7,E9,F"
+# CI の `ruff check` と同じ option にする。片方だけ変えると、commit と CI で結果が食い違う。
+RUFF_ARGS = ["--isolated", "--select", "E4,E7,E9,F"]
 
 
 def _staged_files(root):
@@ -100,8 +104,17 @@ def main():
         ruff = shutil.which("ruff")
         if ruff is None:
             _skip("ruff", "ruff check ")
-        elif subprocess.run([ruff, "check", "--select", RUFF_SELECT, "--force-exclude", "--", *python_files], cwd=root).returncode:
-            failed = True
+        else:
+            for path in python_files:
+                staged = subprocess.run(
+                    ["git", "show", f":{path}"], cwd=root, check=True, capture_output=True,
+                ).stdout
+                checked = subprocess.run(
+                    [ruff, "check", *RUFF_ARGS, "--stdin-filename", path, "-"],
+                    cwd=root, input=staged,
+                )
+                if checked.returncode:
+                    failed = True
 
     workspaces = _rust_workspaces(paths)
     if workspaces:
@@ -117,8 +130,9 @@ def main():
                           "（CI が検査する）。", file=sys.stderr)
                     continue
                 if subprocess.run([cargo, "fmt", "--all", "--", "--check"], cwd=directory).returncode:
-                    print(f"precommit_lint: {workspace} の cargo fmt --check が通らなかった。", file=sys.stderr)
-                    failed = True
+                    # 止めない（docstring の「Rust は警告だけ」）。
+                    print(f"precommit_lint: 警告：{workspace} の cargo fmt --check が通らなかった"
+                          "（commit は止めない。CI の rustfmt が検査する）。", file=sys.stderr)
 
     return 1 if failed else 0
 
