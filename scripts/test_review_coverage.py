@@ -797,7 +797,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                                          "success": True, "report": True}) + "\n")
 
     def _merge(self, body_ranges=(), files=("README.md",), comments=(), refs=("develop", "x"),
-               squashed=(), body=None):
+               squashed=(), body=None, args=None):
         """`_check_review_coverage` を process の中で呼ぶ。`gh` は差し替える。
 
         `gh` の shim を使わないのは、Windows で shim を起動できないためである（#819）。
@@ -834,7 +834,8 @@ class ReviewCoverageMergeTests(unittest.TestCase):
             with mock.patch.object(guard, "_gh_json", fake_gh), \
                     contextlib.redirect_stdout(out):
                 try:
-                    guard._check_review_coverage(["7"], None)
+                    guard._check_review_coverage(
+                        ["7", "--match-head-commit", self.head] if args is None else args, None)
                 except SystemExit:
                     pass
         finally:
@@ -848,6 +849,54 @@ class ReviewCoverageMergeTests(unittest.TestCase):
 
     def test_no_record_is_denied(self):
         self.assertDenied(self._merge(), "つながっていない")
+
+    def _connected(self):
+        """記録と本文の範囲が head までつながった状態にする。pin の検査だけが残る。"""
+        self._log((self.base, self.head))
+        return [(self.base, self.head)]
+
+    def test_merge_without_a_pinned_head_is_denied(self):
+        # 確認の画面で待つ間に push された commit を merge させない（#853 の CodeRabbit の指摘）。
+        ranges = self._connected()
+        self.assertDenied(self._merge(ranges, args=["7"]), "`--match-head-commit`")
+
+    def test_short_or_repeated_pins_are_denied(self):
+        ranges = self._connected()
+        for args in (
+            ["7", "--match-head-commit", self.head[:7]],
+            ["7", "--match-head-commit", self.head + "0"],
+            ["7", "--match-head-commit"],
+            ["7", "--match-head-commit", self.head, "--match-head-commit", self.head],
+            ["7", "--match-head-commit", self.head, f"--match-head-commit={self.mid}"],
+            # `--subject` の値は件名であって、pin ではない。
+            ["7", "--subject", "--match-head-commit", self.head],
+        ):
+            with self.subTest(args=args):
+                self.assertDenied(self._merge(ranges, args=args), "`--match-head-commit`")
+
+    def test_pin_other_than_the_head_is_denied(self):
+        ranges = self._connected()
+        output = self._merge(ranges, args=["7", "--match-head-commit", self.mid])
+        self.assertDenied(output, "違う")
+        self.assertIn(self.mid[:7], _reason(output))
+
+    def test_pinned_head_is_allowed_in_both_forms(self):
+        ranges = self._connected()
+        for args in (
+            ["7", "--match-head-commit", self.head.upper()],
+            ["7", f"--match-head-commit={self.head}"],
+            ["7", "--subject", "s", "--match-head-commit", self.head],
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(self._merge(ranges, args=args))
+
+    def test_approval_of_another_sha_is_denied_even_with_the_pin(self):
+        # 慎重に扱う path では、承認のコメントの SHA、pin、head の3つが合わなければ止める。
+        ranges = self._connected()
+        files = ("scripts/hooks/gh_metadata_guard.py",)
+        self.assertDenied(self._merge(ranges, files=files, comments=[f"承認 {self.mid}"]),
+                          "承認のコメントが無い")
+        self.assertIsNone(self._merge(ranges, files=files, comments=[f"承認 {self.head}"]))
 
     def test_connected_records_and_body_are_allowed(self):
         ranges = [(self.base, self.mid), (self.mid, self.head)]
