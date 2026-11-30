@@ -3837,6 +3837,8 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
             "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x",
             "export GIT_CONFIG_KEY_0=core.hooksPath",
+            "cd /x;GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x git commit -m x",
         ):
             with self.subTest(command=command):
                 self.assertDenied(command, "環境変数")
@@ -3848,6 +3850,8 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git config --unset core.hooksPath",
             "git config unset core.hooksPath",
             "git config set core.hooksPath x",
+            "git config core.hooksPath get",
+            "git config core.hooksPath /dev/null --local",
         ):
             with self.subTest(command=command):
                 self.assertDenied(command, "core.hooksPath")
@@ -3869,6 +3873,14 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git log -n 3",
             "echo git commit --no-verify",
             "GIT_CONFIG_NOSYSTEM=1 git status",
+            "git commit -uno -m x",
+            "git commit -m\"Add main\"",
+            "git commit -m \"-n flag\"",
+            "git commit -C HEAD --amend",
+            "git config core.hooksPath",
+            "git config --show-origin core.hooksPath",
+            "echo GIT_CONFIG_KEY_0=core.hooksPath",
+            "grep GIT_CONFIG_PARAMETERS=core.hooksPath notes.md",
         ):
             with self.subTest(command=command):
                 self.assertAllowed(command)
