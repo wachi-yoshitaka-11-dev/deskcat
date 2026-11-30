@@ -3810,6 +3810,8 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git -C /x commit --no-verify -m x",
             # 値を次の語で取る global option の後ろの subcommand も読む（PR #847 の review 指摘）。
             "git --attr-source HEAD commit --no-verify -m x",
+            "git --shallow-file x commit --no-verify -m x",
+            # `=` でつないだ形は前から止まる。網羅のために置く（回帰の test ではない）。
             "git --attr-source=HEAD commit --no-verify -m x",
             "cd /x && git commit -n -m x",
             "cd /x;git commit -n -m x",
@@ -3831,7 +3833,8 @@ class GitHookBypassGuardTests(unittest.TestCase):
 
     def test_push_without_verification_is_denied(self):
         for command in ("git push --no-verify", "git push --no-verify origin develop",
-                        "git -c credential.helper= push --no-verify"):
+                        "git -c credential.helper= push --no-verify",
+                        "git --shallow-file x push --no-verify"):
             with self.subTest(command=command):
                 self.assertDenied(command, "git push --no-verify")
 

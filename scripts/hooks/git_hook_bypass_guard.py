@@ -38,7 +38,9 @@ Bash の tool を通らない git（Python の subprocess の中など）、`git
 `--no-verify`（項目10の本文は commit と push を名指しする）、`git config --remove-section core`／
 `--rename-section core …`／`remove-section`／`rename-section`（key の名前を書かずに消す・移す）、`include.path` や `GIT_CONFIG_GLOBAL`
 で別の設定 file を読ませること、`git -C <別の tree> -c core.hooksPath=.githooks`（別の tree の
-`.githooks` を走らせる）。この hook は、うっかり hook を飛ばすことを止めるもので、意図した回避は
+`.githooks` を走らせる）、値を次の語で取る git の global option のうち `command_line.GLOBAL_VALUE_OPTIONS`
+に無いものの後ろの command（値を subcommand と読む。表に足したのは git 2.43.0 で確かめたものだけで、
+git のすべての版の option を網羅したとは確かめていない）。この hook は、うっかり hook を飛ばすことを止めるもので、意図した回避は
 前提にしない。
 """
 
