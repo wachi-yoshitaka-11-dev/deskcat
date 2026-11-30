@@ -177,6 +177,59 @@ class BodyRangesTests(unittest.TestCase):
                 self.assertEqual(rc.body_ranges(body), [])
 
 
+class BodySectionTests(unittest.TestCase):
+    """「自己レビュー」の節の切り出し（#849）。"""
+
+    RNG = "`1111111..2222222`"
+
+    def test_headings_inside_a_code_fence_do_not_close_the_section(self):
+        for fence in ("```", "~~~", "````", "  ```"):
+            with self.subTest(fence=fence):
+                body = _self_review(f"{self.RNG}\n{fence}text\n## 結果\n# 題\n{fence.strip()}")
+                self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
+
+    def test_a_fenced_self_review_heading_does_not_open_the_section(self):
+        example = _self_review("`aaaaaaa..bbbbbbb`")
+        body = (f"## 結果\n```markdown\n{example}```\n"
+                + _self_review(self.RNG) + "## Review thread\n")
+        self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
+
+    def test_two_self_review_headings_read_no_range(self):
+        # 始まりの印と終わりの印が別の節にあっても、その間を欄として読まない。
+        start, end = rc.BODY_FIELD_START, rc.BODY_FIELD_END
+        cases = {
+            "印が別の節": f"## 自己レビュー\n{start}\n{self.RNG}\n## 自己レビュー\n{end}\n",
+            "どちらの節も整う": _self_review(self.RNG) + _self_review("`3333333..4444444`"),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertEqual(rc.body_section(body), "")
+                self.assertEqual(rc.body_ranges(body), [])
+
+    def test_a_level_one_heading_closes_the_section(self):
+        body = (f"## 自己レビュー\n{rc.BODY_FIELD_START}\n{self.RNG}\n"
+                f"# 付録\n`3333333..4444444`\n{rc.BODY_FIELD_END}\n")
+        self.assertEqual(rc.body_ranges(body), [])
+        self.assertEqual(rc.body_section("# 自己レビュー\n" + self.RNG), "")
+
+    def test_lower_headings_and_quotes_do_not_close_the_section(self):
+        body = _self_review(f"### 内訳\n{self.RNG}\n> ## 結果")
+        self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
+
+    def test_an_unclosed_fence_reads_no_range(self):
+        cases = {
+            "閉じが無い": _self_review(f"{self.RNG}\n```\n"),
+            "閉じが短い": _self_review(f"{self.RNG}\n````\n```"),
+            "閉じの字が違う": _self_review(f"{self.RNG}\n```\n~~~"),
+            "閉じの後ろに字": _self_review(f"{self.RNG}\n```\n``` x"),
+            "ほかの節で閉じない": "## 結果\n```\n" + _self_review(self.RNG),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertEqual(rc.body_section(body), "")
+                self.assertEqual(rc.body_ranges(body), [])
+
+
 class _Repo:
     """3 commit の履歴を持つ一時の repository。"""
 

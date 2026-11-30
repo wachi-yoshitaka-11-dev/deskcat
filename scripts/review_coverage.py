@@ -44,6 +44,9 @@ LOG_NAME = "deskcat-review-log.jsonl"
 # PR の本文で範囲を探す節。template（`.github/pull_request_template.md`）の見出しと同じ。
 BODY_SECTION = "自己レビュー"
 
+# 本文の code fence の開き（#849）。group(1) は開きの字の並び。
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
 # 節の中の範囲の欄の始まりと終わりの印。template と同じ。この2行の間だけを読む（#825）。
 BODY_FIELD_START = "<!-- review-ranges -->"
 BODY_FIELD_END = "<!-- /review-ranges -->"
@@ -279,15 +282,35 @@ def uncovered(base_sha, head_sha, ranges, ancestor=is_ancestor):
 
 
 def body_section(body):
-    """PR の本文の「自己レビュー」の節の文字列。無ければ空文字列。"""
+    """PR の本文の「自己レビュー」の節の文字列。無ければ空文字列。
+
+    見出しは、行の頭の `# ` か `## ` である。節は次の見出しで閉じる（`###` 以下では閉じない）。
+    **code fence の中の行は見出しと読まない**（#849）。fence は、行の頭の空白0〜3個のあとに
+    backtick か tilde が3個以上で開き、同じ字が開きと同じ数以上並び、後ろが空白だけの行で閉じる。
+
+    **読み違えたときは止める側に倒す**（空文字列を返し、範囲0本になる）：
+    - fence の外の「自己レビュー」の見出しが2つ以上ある（どちらの節が正しいかを決めない）。
+    - 本文の終わりまで fence が閉じない。
+
+    限界：行の頭が backtick 3個で始まる inline code の行も fence の開きと読む。後ろに閉じる行が
+    あると、その間の見出しを読み飛ばし、節が長く読まれる。閉じる行が無ければ未閉じとして止まる。
+    """
     lines = (body or "").splitlines()
-    out, inside = [], False
+    out, inside, headings, fence = [], False, 0, None
     for line in lines:
-        if line.startswith("## "):
-            inside = line[3:].strip() == BODY_SECTION
+        if fence:
+            if re.match(rf"^ {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$", line):
+                fence = None
+        elif match := FENCE_OPEN_RE.match(line):
+            fence = match.group(1)
+        elif line.startswith(("# ", "## ")):
+            inside = line.split(" ", 1)[1].strip() == BODY_SECTION and line.startswith("## ")
+            headings += inside
             continue
         if inside:
             out.append(line)
+    if fence or headings > 1:
+        return ""
     return "\n".join(out)
 
 
