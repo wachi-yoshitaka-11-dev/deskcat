@@ -913,7 +913,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   （2026-08-28に[PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)が
   base `main`で作られ、変更まで1時間17分かかった）。
 - **`gh issue create`には`--base`を要求しない。**option自体が存在しない。
-- **`--help`／`-h`が付いた呼び出しは、`gh_metadata_guard.py`の6つの検査すべてを抜ける。**helpの表示は何も作らず、
+- **`--help`／`-h`が付いた呼び出しは、`gh_metadata_guard.py`の7つの検査すべてを抜ける。**helpの表示は何も作らず、
   mergeもしないため、誤検知しか生まない。**2026-08-28に`gh issue create --help`、
   `gh pr create --help`、`gh pr merge --help`の3つとも拒否されることを実測した。
   hookが要求するoption名を`--help`で調べる手段そのものが塞がっていた。**
@@ -931,14 +931,19 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 - **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
   `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
   `coderabbit_gate.py`が拾わない（実測）。**#389より前から同じである。**
-- **`;`／`&&`の直前に空白が無い形。**`cat x; git push origin develop`は`x;`が1語になり、
-  `git`がcommand位置から外れる。**bashは両方を実行する。**`shlex`が空白でしか語を切らない
-  ためであり、**改行の対応（[#389](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/389)）では直していない。****#389と同じ失敗型である。**
-  **同じ形で`worktree_guard.py`も丸ごと抜ける。**`cd sub; git reset --hard`、
-  `(git reset --hard)`、`git reset --hard|cat`はいずれも素通りする（2026-09-17実測）。
-  **この穴で失うものは、hookによって違う。**申告の監査漏れで済む側と、
-  **戻らない未commitの変更**が消える側がある。`SEPARATORS`に`|`／`(`／`)`は入っているが、
-  **空白で囲まれていない限り`shlex`が語を切らないため届かない。**
+- **`(`／`)`／`&`の前後に空白が無い形。**`cd x;(git push)`、`a &&(git push)`、`cat x|&git push`は
+  `(git`や`&git`が1語になり、`git`がcommand位置から外れる。**bashは実行する。**
+  `;`／`&&`／`||`／`|`は、前の語に付いていても区切った呼び出しを足す（#833）。
+  足すのは止める側のhookだけで、`stop_claim_guard.py`は前と同じく空白だけで分ける。
+  **置換の中かどうかは見ないので、置換（`$(...)`、`<(...)`、バッククォートなど）の中の`|`／`;`でも
+  切った呼び出しを足す。止めすぎになる。**`gh pr merge 12 --squash --subject $(git log -1 --format=%s|cut -c1-50) --body-file m.md`は、
+  `|`で切れた呼び出しを足し、`--body-file`が無いとして止める。#833の前は、この形を理由には止めなかった。
+  `gh issue create`／`gh pr create`の検査も同じく当たる。
+  denyの文は足した呼び出しに足りないものを示し、置換の中で切れたとは書かない。置換の中で`|`／`;`を
+  使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。置換の切れ目を見分ける手当ては、レビューの巡ごとに
+  別の形で外れたのでやめた（#833の7巡目）。
+- **`\>|`の後の`|`。**`\`で消した`>`をredirectと読むので、`echo \>|git push`の
+  `git`を拾わない。#833の前も拾っていなかった。1つだけの`&`は、もともと区切らない（上の項目）。
 - **heredocのbodyを、bodyをcommandとして実行する側へ流した場合。**`bash <<'EOF' … EOF`／
   `sh <<EOF`／`ssh host <<EOF`のbodyはbashが実行するが、hookはbodyを落とすため見ない。
   **`cat > file <<EOF`のためにbodyを落としており、受け取る側の綴りで絞っていない。**

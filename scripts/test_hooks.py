@@ -1309,6 +1309,25 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIsNone(output)
 
+    def test_close_after_a_semicolon_is_checked(self):
+        """`cd x; gh issue close` の形でも close の検査が掛かる（#833。前は掛からずに閉じた）。"""
+        self.assertDenied(
+            self._issue(self.OPEN_BODY), "cd /x; " + self.CLOSE, "#9", "2件"
+        )
+
+    def test_unexpected_error_in_the_create_checks_blocks(self):
+        """create の検査の予想しない例外でも、exit 2 で止める（#833）。
+
+        UTF-8 でない `--body-file` は `UnicodeDecodeError` になり、前は exit 1 で通していた。
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory, "body.md")
+            body.write_bytes(b"\xff\xfe")
+            command = f"gh pr create --project deskcat --base develop --title x --body-file {body}"
+            code, output = self._run({}, command)
+        self.assertEqual(code, 2)
+        self.assertIsNone(output)
+
     def test_missing_selector_or_item_id_is_denied(self):
         self.assertDenied(self._issue(self.DONE_BODY), "gh issue close", "確認できない")
         self.assertDenied(
@@ -3185,30 +3204,117 @@ class CommandLineSegmentsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
-    def test_separator_without_a_leading_space_is_still_missed(self):
-        """**`;`／`&&`の直前に空白が無い形は今も素通りする。**#389では直していない。
-
-        `shlex`は空白でしか語を切らないため、`x;`が1語になり`git`がcommand位置から
-        外れる。**bashは両方を実行する。**
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGの「取り切れていないもの」も直す。
-        """
+    def test_separator_without_a_leading_space_is_caught(self):
+        """`;`／`&&`／`||`／`|`の前後に空白が無い形も拾う（#833。前は`x;`が1語になり素通りした）。"""
         for command in (
             "cat x; git push origin develop",
             "cat x;git push origin develop",
             "cat x&&git push origin develop",
+            "cat x|git push origin develop",
+            "(cd x)&&git push origin develop",
+            "(cd x);git push origin develop",
+            "a||git push origin develop",
+            "echo $((1+2));git push origin develop",
+            "v=${x%(*};git push origin develop",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    command_line.invocations(command, "git"), [["push", "origin", "develop"]]
+                )
+
+    def test_separator_without_a_leading_space_is_not_added_for_evidence(self):
+        """`glued_separators=False`では、前と同じく空白だけで分ける（`stop_claim_guard.py`が使う）。"""
+        self.assertEqual(
+            command_line.invocations("cat x;git push origin develop", "git", glued_separators=False),
+            [],
+        )
+
+    def test_glued_paren_and_background_are_still_missed(self):
+        """**`(`／`)`／`&`の前後に空白が無い形は今も素通りする。**#833では`;`／`&&`／`||`／`|`だけを足した。
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。**直したらこのtestが落ちる。**
+        """
+        for command in (
+            "(git push origin develop)",
+            "cd x;(git push origin develop)",
+            "a &&(git push origin develop)",
+            "cat x|&git push origin develop",
+            "echo \\>&git push origin develop",
+            "echo \\>|git push origin develop",
         ):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
-    def test_command_substitution_on_one_line_is_still_missed(self):
-        """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**#389では直していない。
+    def test_added_calls_come_after_every_line_of_the_plain_calls(self):
+        """前の行から足した呼び出しが、後ろの行の前の呼び出しより先に来ない（#843 の CodeRabbit）。
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。
+        `branch_base_guard.py`は最初に見つかった branch の作成で決める。1行目から足した
+        `hotfix/`が先に来ると、2行目の`feature/tmp`の基点の検査を飛ばしていた。
+        """
+        command = "echo ok;git checkout -b hotfix/tmp\ngit checkout -b feature/tmp"
+        self.assertEqual(
+            command_line.invocations(command, "git"),
+            [["checkout", "-b", "feature/tmp"], ["checkout", "-b", "hotfix/tmp"]],
+        )
+
+    def test_calls_split_by_a_glued_separator_are_added(self):
+        """区切りの記号で切れた呼び出しを足す（#833の5〜7巡目）。
+
+        前は切れ端と見て落とし、`gh issue close 12 -c done;gh issue close 1`の`#1`と、
+        `gh pr merge 12 --squash;gh pr merge 1`のPR #1が検査されずに通った。
+        """
+        cases = {
+            ("gh issue close 12 -c done;gh issue close 1", "gh"): [
+                ["issue", "close", "12", "-c", "done;gh", "issue", "close", "1"],
+                ["issue", "close", "12", "-c", "done"], ["issue", "close", "1"]],
+            ("gh pr merge 12 --squash;gh pr merge 1", "gh"): [
+                ["pr", "merge", "12", "--squash;gh", "pr", "merge", "1"],
+                ["pr", "merge", "12", "--squash"], ["pr", "merge", "1"]],
+            ("git reset --hard;echo x", "git"): [["reset", "--hard;echo", "x"], ["reset", "--hard"]],
+            ("gh issue close 12;echo done", "gh"):
+                [["issue", "close", "12;echo", "done"], ["issue", "close", "12"]],
+            # 切れ目より後ろの置換は、区切りを無視する理由にならない（#833の6巡目）。
+            ("git reset --hard; echo ${PWD}", "git"):
+                [["reset", "--hard;", "echo", "${PWD}"], ["reset", "--hard"]],
+            ('git reset --hard;echo "done $(date)"', "git"):
+                [["reset", "--hard;echo", "done $(date)"], ["reset", "--hard"]],
+            ("gh issue close 12 -c $(date);gh issue close 1", "gh"):
+                [["issue", "close", "12", "-c", "$(date);gh", "issue", "close", "1"],
+                 ["issue", "close", "12", "-c", "$(date)"], ["issue", "close", "1"]],
+        }
+        for (command, program), expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, program), expected)
+
+    def test_a_call_cut_inside_a_substitution_is_still_added(self):
+        """**置換の中の`|`／`;`で切れた呼び出しも足す。止めすぎになる。**（#833の7巡目で手当てをやめた）
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。前の分け方の呼び出しは先頭に
+        そのまま残り、切れた呼び出しが後ろに足される。**直したらこのtestが落ちる。**
+        """
+        cases = {
+            ("gh pr create --body-file f $(cat x|tr a b) --project p", "gh"): [
+                ["pr", "create", "--body-file", "f", "$(cat", "x|tr", "a", "b)", "--project", "p"],
+                ["pr", "create", "--body-file", "f", "$(cat", "x"]],
+            ("git reset `git rev-parse HEAD|head -1` --hard", "git"): [
+                ["reset", "`git", "rev-parse", "HEAD|head", "-1`", "--hard"],
+                ["reset", "`git", "rev-parse", "HEAD"]],
+        }
+        for (command, program), expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, program), expected)
+
+    def test_command_substitution_on_one_line_is_still_missed(self):
+        """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。置換の中の`(`／`)`／`;`で
+        語を切ると、閉じの`)`が区切りになり後ろの引数が落ちるので切らない（#833の2巡目）。
         **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
         **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
         """
         for command in (
             "echo $(git push origin develop)",
+            'echo "$(git push origin develop)"',
             "eval 'git push origin develop'",
         ):
             with self.subTest(command=command):
@@ -3421,11 +3527,74 @@ class CommandLineSegmentsTests(unittest.TestCase):
             command_line.invocations("echo 'x\ngit push origin develop", "git"), []
         )
 
+    def test_separator_attached_to_the_previous_word_still_splits(self):
+        """`;`などが前の語に付いていても区切る（#833）。
+
+        前は`shlex.split`で分けていたので、`cd x; gh issue close 12`の`x;`が1語になり、
+        後ろの`gh`を拾わず、closeの検査が掛からずに通った。引用の中の`;`は区切らない。
+        """
+        for command in ("cd /x; gh issue close 12", "true;gh issue close 12",
+                        "cd /x&&gh issue close 12", "a||gh issue close 12",
+                        "cat x|gh issue close 12"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    command_line.invocations(command, "gh"), [["issue", "close", "12"]]
+                )
+        self.assertEqual(
+            command_line.invocations("gh pr create --body 'a;b' --title x#y", "gh"),
+            [["pr", "create", "--body", "a;b", "--title", "x#y"]],
+        )
+
+    def test_substitution_keeps_the_following_arguments(self):
+        """置換の後ろの引数を、前と同じく呼び出しの引数に残す（#833の2巡目）。
+
+        置換の中の`)`で語を切ると、`--hard`や`--body`が検査から落ちる。**前の分け方の呼び出しは
+        先頭に必ず残る**ので、先頭を見る（足した呼び出しは後ろに並ぶ）。
+        """
+        cases = {
+            "git reset $(git rev-parse HEAD) --hard": ["reset", "$(git", "rev-parse", "HEAD)", "--hard"],
+            "git reset HEAD~$((n-1)) --hard": ["reset", "HEAD~$((n-1))", "--hard"],
+            "git reset ${R%;*} --hard": ["reset", "${R%;*}", "--hard"],
+            "git push $(echo origin) develop --dry-run":
+                ["push", "$(echo", "origin)", "develop", "--dry-run"],
+        }
+        for command, arguments in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "git")[0], arguments)
+        self.assertEqual(
+            command_line.invocations("diff <(git show a) b;git push origin develop", "git"),
+            [["push", "origin", "develop"]],
+        )
+
+    def test_noclobber_redirect_is_not_a_pipe(self):
+        """`>|`はredirectのまま1語にする（#833）。"""
+        self.assertEqual(
+            command_line.invocations("gh issue close 12 >|log", "gh"),
+            [["issue", "close", "12", ">|log"]],
+        )
+
+    def test_redirect_stays_one_word(self):
+        """redirectは前と同じく1語のままにする（#833の1巡目）。
+
+        `2>/dev/null`を`2`、`>`、`/dev/null`に分けると、`gh issue close 2>/dev/null 12`の
+        対象を#2と読み、`git checkout main 2>/dev/null`の`2`と`/dev/null`をpathspecと読む。
+        """
+        cases = {
+            "gh issue close 2>/dev/null 12": [["issue", "close", "2>/dev/null", "12"]],
+            "git checkout main 2>/dev/null": [["checkout", "main", "2>/dev/null"]],
+            "git log 2>&1|cat": [["log", "2>&1|cat"], ["log", "2>&1"]],
+            "git log &>out;git status": [["log", "&>out;git", "status"], ["log", "&>out"], ["status"]],
+        }
+        for command, expected in cases.items():
+            with self.subTest(command=command):
+                program = "gh" if command.startswith("gh") else "git"
+                self.assertEqual(command_line.invocations(command, program), expected)
+
     def test_tokenize_still_treats_newline_as_whitespace(self):
-        """**`tokenize`は変えていない。**語の切り方をhookが共有している。
+        """**`tokenize`は改行を語として返さない。**語の切り方をhookが共有している。
 
         改行を語として返すようにすると、それらの判定まで動く。
-        **区切りの追加は`segments`側で持つ。**
+        **改行の区切りは`segments`側で持つ。**
         """
         self.assertEqual(
             command_line.tokenize("cat x\ngit push"), ["cat", "x", "git", "push"]
@@ -3567,8 +3736,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         **`BASH_CASES`と同じ仕組みで、一致しないことの方を測る。**引数の中身だけがずれる形も、
         起動の有無や回数がずれる形も入れてある。
 
-        **ここに在るのは乖離の全件ではない。**`;`の直前に空白が無い形は
-        `test_separator_without_a_leading_space_is_still_missed`が、引用の中の`\\`改行は
+        **ここに在るのは乖離の全件ではない。**引用の中の`\\`改行は
         `CodeRabbitGateTests.test_line_continuation_inside_the_body_is_still_missed`が固定しており、
         **bashと突き合わせる形では測っていない。**
         """

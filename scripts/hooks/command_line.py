@@ -25,6 +25,7 @@ subcommandを位置で読む hook は、
 **改行もcommandの区切りである。**bashは改行で区切った両方をcommandとして読むが、`shlex`は
 改行を空白へ潰すため、**2行目以降の`git`／`gh`がcommand位置から消えていた**（#389）。
 `segments`で区切ってから語へ分ける。**語の切り方（`tokenize`）は変えていない。**
+前の語に付いた`;`／`&&`／`||`／`|`は、`invocations`が別に分けて、見つかった呼び出しを足す（#833）。
 
 **同じ走査で、改行以外にも3つ揃えた。**bashが落とす語頭の`#`以降、bashが繋ぐ`\\`改行、
 bashが実行しないheredocのbodyである。**#389が挙げたのは改行だけだが、`segments`が
@@ -75,6 +76,51 @@ def tokenize(command):
         return shlex.split(command)
     except ValueError:
         return []
+
+
+def _split_glued_separators(command):
+    """引用と`\\`の外の`;`、`&&`、`||`、`|`の前後に空白を入れる（#833）。
+
+    `shlex.split`は空白でしか分けないので、`cd x; gh issue close 12`の`x;`が1語になり、
+    後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29）。
+    **置換の中かどうかは見ない。**この分け方で取った呼び出しは、`invocations`が前の分け方の
+    呼び出しに**足すだけ**なので、置換の中で切って引数が欠けても、前の呼び出しは残る。
+    `>|`（redirect）の`|`には入れない。
+    """
+    out = []
+    quote = None
+    index = 0
+    length = len(command)
+    while index < length:
+        char = command[index]
+        pair = command[index:index + 2]
+        if quote is None and char == "\\" and index + 1 < length:
+            out.append(pair)
+            index += 2
+            continue
+        if quote is not None:
+            if char == quote:
+                quote = None
+            elif quote == '"' and char == "\\" and index + 1 < length:
+                out.append(pair)
+                index += 2
+                continue
+            out.append(char)
+            index += 1
+            continue
+        if char in "'\"":
+            quote = char
+        elif pair in ("&&", "||"):
+            out.append(f" {pair} ")
+            index += 2
+            continue
+        elif char == ";" or (char == "|" and command[index - 1:index] != ">"):
+            out.append(f" {char} ")
+            index += 1
+            continue
+        out.append(char)
+        index += 1
+    return "".join(out)
 
 
 def is_program(token, name):
@@ -239,6 +285,7 @@ def segments(command):
     `if false; then git push origin develop; fi`は**拾わない**（`_invocations_in`）。
     落ちる語は書き方で変わる。`false;`と続けて書くと区切り語が現れず`if`で落ち、
     `false ; then`と空けると`;`で戻ってから`then`で落ちる。**どちらも`git`まで届かない。**
+    （#833で足す側の分け方では`false;`も`;`で戻るが、`then`で落ちるのは同じである。）
 
     切るのは**引用の外の改行だけ**である。`\\`による行継続は、bashと同じく
     `\\`と改行を消して繋ぐ（**残すと`shlex`が改行を1語として返し、引数の位置がずれる**）。
@@ -338,17 +385,36 @@ def segments(command):
     return [segment for segment in found if segment.strip()]
 
 
-def invocations(command, program):
+def invocations(command, program, glued_separators=True):
     """`program`の呼び出しごとに、続く引数の並びを返す。
 
     `cd x && gh pr create ...`は拾い、`echo gh pr create ...`は拾わない。
 
     **`segments`で分けてから見る。**改行で区切った2行目以降も呼び出しである。
+
+    `glued_separators`が真なら、前の語に付いた`;`／`&&`／`||`／`|`で区切って見つかった
+    呼び出しのうち、空白だけで分けたときに無いものを、**全行の前の呼び出しの後ろに足す**（`_split_glued_separators`。
+    #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**まったく同じ
+    呼び出しは足さない。**置換の中かどうかは見ない。**置換の中の`|`／`;`で切れた呼び出しも足すので、
+    欠けたoptionを理由に止めすぎることがある（CONTRIBUTINGの「取り切れていないもの」）。
+    置換の切れ目を見分ける手当ては、レビューの巡ごとに別の形で外れたのでやめた（#833の7巡目）。
+    足した分は引数が欠けることがあるので、止める側の hook だけが使う。
+    「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を
+    通しやすい向きに倒れるためである。
     """
     found = []
+    added = []
     for segment in segments(command):
-        found.extend(_invocations_in(segment, program))
-    return found
+        plain = _invocations_in(segment, program)
+        found.extend(plain)
+        if glued_separators:
+            added.extend(
+                args for args in _invocations_in(_split_glued_separators(segment), program)
+                if args not in plain
+            )
+    # 足した分は、全行の前の呼び出しの後ろに置く。最初に見つかった呼び出しで決める hook
+    # （`branch_base_guard.py`）の判断を、前の行から足した呼び出しが変えないためである。
+    return found + added
 
 
 def _invocations_in(command, program):
