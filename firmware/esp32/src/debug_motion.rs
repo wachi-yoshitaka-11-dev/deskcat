@@ -30,7 +30,7 @@ const READ_BYTES: usize = 32;
 const IDLE_SLEEP_MS: u64 = 20;
 /// main loopへ渡す事象を溜める件数の上限。一般値で、安全要件の5項目に効かない。満杯の間は、読み取りthreadが
 /// 送る側で待つ（`std::sync::mpsc::sync_channel`）。入力は人が打つ行であり、上限のない確保を避けるための値である
-/// （`docs/governance/development-workflow.md`の「real-timeまたは長時間動作するpathでは、上限のないallocationを避ける」）。
+/// （`CONTRIBUTING.md`の「Rust」の「real-timeまたは長時間動作するpathでは、上限のないallocationを避ける」）。
 const EVENT_QUEUE_CAPACITY: usize = 16;
 /// 読み取りthreadのstack（byte）。`crate::touch`のconsole threadと同じ大きさで、足りるかは実機で確かめていない。
 const THREAD_STACK_BYTES: usize = 6144;
