@@ -573,7 +573,7 @@ def _check_merge(args):
         )
     if not _has_option(args, "--subject", "-t"):
         # 値は使わず、有無だけを見る。`-t`は結合形（`-ts`）でも値を渡せるため、
-        # `_option_value`ではなく`_has_option`を使う。
+        # `_option_value`ではなく`_has_option`を使う（結合形は、後の`_pinned_head`が止める。#870）。
         _deny(
             "`gh pr merge`に`--subject`が無い。"
             " `--subject`と`--body-file`の両方を明示する（CONTRIBUTINGの「Merge方式」）。"
@@ -1034,6 +1034,79 @@ def _approved(comments, head):
     return False
 
 
+# `--match-head-commit` の値。40 桁の16進だけを数える。短い SHA は deny にする（どの commit かが
+# 曖昧になり、承認した head と照らせない）。
+FULL_SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
+
+
+def _match_head_values(args):
+    """`gh pr merge` の `--match-head-commit` の値を、繰り返し分すべて返す。
+
+    値を取る option（`MERGE_VALUE_OPTIONS`）の直後の語は値なので飛ばす
+    （`--subject --match-head-commit` の `--match-head-commit` は件名である）。
+    """
+    values = []
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--match-head-commit":
+            if index + 1 < len(args):
+                values.append(args[index + 1])
+            else:
+                values.append("")
+            index += 2
+            continue
+        if arg.startswith("--match-head-commit="):
+            values.append(arg[len("--match-head-commit="):])
+        elif arg in MERGE_VALUE_OPTIONS:
+            index += 2
+            continue
+        index += 1
+    return values
+
+
+def _is_short_cluster(arg):
+    """`-` 1つの後に2文字以上が続く語（`-st`、`-tSubject`）かを返す。`--` で始まる語は当たらない。
+
+    **gh の解釈を当てに行かず、止める側に倒す**（#870 の CodeRabbit の指摘。判断：TL）。
+    `-st --match-head-commit=H` を gh が `--squash --subject` と読めば、`--match-head-commit=H` は
+    件名の値になり、pin が効かない。`_match_head_values` はこの読み方をしないので、hook は pin が
+    あると見て通してしまう。gh が実際にそう読むかは確かめていない。値を続けた形（`-ts`、`-Ro/r`）は
+    次の語を食わないはずだが、読み方を当てにしないため、**わざと広く止める。**英字に限らず2文字
+    以上で当てる。値の語も見るので、`-` で始まる件名や本文（`--subject -ab`、`--body "- …"`）も
+    止まる（`=` でつなぐか `--body-file` を使えば通る）。
+    """
+    return arg.startswith("-") and not arg.startswith("--") and len(arg) > 2
+
+
+def _pinned_head(args):
+    """merge を縛る head の SHA を返す。無いか、1つでないか、40 桁でなければ deny する。
+
+    **確認の画面で待つ間に push された commit を、前の承認で merge させない**（#853 の
+    CodeRabbit の指摘）。hook が読む head は、command の開始の時点のものである。
+    `gh pr merge` を `.claude/settings.json` で `ask` にすると（#814 の作業リストの11）、hook の後に
+    所有者の確認が入り、その間に head が進みうる。`--match-head-commit` を渡すと、gh が実行の時点の head を照らし、
+    違えば merge しない。値が2つ以上あると gh がどれを使うかに頼ることになるので、1つに限る。
+    **まとめた短い option（`-st`）と値を続けた短い option（`-ts`、`-Ro/r`）は止める**（`_is_short_cluster`。#870）。
+    """
+    clustered = [arg for arg in args if _is_short_cluster(arg)]
+    if clustered:
+        _deny(
+            f"`gh pr merge` に、まとめて書いた短い option か、値を続けて書いた短い option がある（{clustered}）。"
+            " gh がどう読むかによっては、後ろの `--match-head-commit` が別の option の値として"
+            "食われ、hook の読みと gh の読みがずれる。分けて書けば通る（`-s -t s`、`-R owner/repo`、"
+            "`-` で始まる件名は `--subject=-ab`。CONTRIBUTING の「Merge方式」）。"
+        )
+    values = _match_head_values(args)
+    if len(values) != 1 or not FULL_SHA_RE.fullmatch(values[0]):
+        _deny(
+            "`gh pr merge` に、head の 40 桁の SHA を書いた `--match-head-commit` が1つだけ無い"
+            f"（読めた値: {values or '無し'}）。承認した head に merge を縛るために必須である"
+            "（短い SHA も通さない。CONTRIBUTING の「Merge方式」）。"
+        )
+    return values[0].lower()
+
+
 # 昇格の Pull Request の (base, head)。CONTRIBUTING の「Branches」の共有 branch である。
 PROMOTION_REFS = ("main", "develop")
 
@@ -1065,6 +1138,7 @@ def _check_review_coverage(args, global_repo):
     """
     if _is_help(args):
         return
+    pinned = _pinned_head(args)
     deadline = _check_deadline()
     repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
     selector = _merge_selector(args)
@@ -1075,6 +1149,12 @@ def _check_review_coverage(args, global_repo):
         info = json.loads(_gh_json(view, deadline))
         number, body = info["number"], info.get("body") or ""
         base, head = info["baseRefOid"], info["headRefOid"]
+        # 慎重に扱う path に触れない PR でも見る。確認の画面で許可した head に縛る。
+        if pinned != head.lower():
+            _deny(
+                f"`--match-head-commit` の値（{pinned[:7]}）が、PR #{number} の head（{head[:7]}）と"
+                "違う。確認の画面で許可した head でなければ merge させない。"
+            )
         repo = re.match(r"https://[^/]+/([^/]+/[^/]+)/pull/\d+", info["url"]).group(1)
         # 昇格（`develop` → `main`）は、範囲のつながりの代わりに、各 commit が PR を通ったか、
         # レビューの記録を持つかを見る。squash の commit は記録の SHA と別物なので、

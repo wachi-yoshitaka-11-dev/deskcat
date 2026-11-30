@@ -1,4 +1,16 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(gh pr merge *)",
+      "Bash(gh * pr merge *)",
+      "Bash(gh pr * merge *)",
+      "Bash(gh * pr * merge *)",
+      "Bash(gh api *merge*)",
+      "Bash(gh api *Merge*)",
+      "Bash(gh * api *merge*)",
+      "Bash(gh * api *Merge*)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
