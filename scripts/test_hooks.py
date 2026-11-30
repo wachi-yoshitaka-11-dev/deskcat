@@ -512,8 +512,12 @@ class GhMetadataGuardTests(unittest.TestCase):
             )
             self.assertAllowed(f"gh pr merge 1 {PIN} -s -t s --body-file {body}")
 
-    def test_subject_short_form_with_attached_value_is_accepted(self):
-        """**`-ts`（`-t`＋値の結合形）でも`--subject`ありと判定する。**
+    def test_subject_short_form_with_attached_value_is_denied(self):
+        """**`-ts`（`-t`＋値の結合形）は、merge では止める**（#870 の CodeRabbit の指摘。判断：TL）。
+
+        まとめた短い option は、gh の読み方次第で後ろの `--match-head-commit` を値として食い、
+        hook の読みとずれる。そのため `_pinned_head` が、`--subject` の有無より前に止める。
+        下は、それ以前の `_has_option` の経緯である（`_check_merge` は今も `_has_option` で見る）。
 
         `gh`の`-t`はpflagの短縮string flagであり、`-ts`は`-t s`と同じ意味に
         なる。`_option_value`はこの結合形を読まず、`-ts`を指定していても
@@ -527,10 +531,11 @@ class GhMetadataGuardTests(unittest.TestCase):
                 "x\n\n本文",
                 encoding="utf-8",
             )
-            self.assertAllowed(f"gh pr merge 1 {PIN} --squash -ts --body-file {body}")
-            self.assertAllowed(
-                f"gh pr merge 1 {PIN} --merge -ts --body-file {body}"
-            )
+            for mode in ("--squash", "--merge"):
+                self.assertDenied(
+                    f"gh pr merge 1 {PIN} {mode} -ts --body-file {body}",
+                    contains="まとめて書いた短い option",
+                )
 
     def test_unrelated_commands_are_allowed(self):
         """`gh`以外と、`gh`の他のsubcommandは通す。"""
@@ -901,6 +906,13 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
                 "DESKCAT_TEST_GH": json.dumps({**fixture, "log": str(log)})})
             return [json.loads(line) for line in log.read_text().splitlines()]
 
+    def _views(self, command, view):
+        """照会の回数。まとめた短い option のある merge は、記録の検査が照会の前に止める（#870）。"""
+        clustered = any(guard._is_short_cluster(arg) for arg in command.split())
+        if view[0] == "pr" and clustered:
+            return self.VIEWS["pr"] - 1
+        return self.VIEWS[view[0]]
+
     def test_attached_repo_option_selects_the_repository(self):
         """`-Rowner/repo`でも、照会へ`-R owner/repo`を渡す。"""
         issue = {"issue": {"number": 9, "body": "## 受け入れ条件\n- [ ] a\n"}}
@@ -914,8 +926,10 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
             with self.subTest(command=command):
                 # merge の前は、CodeRabbit の確認とレビューの記録の検査が、それぞれ `pr view` を
                 # 呼ぶ（#814 の作業リストの9）。どの照会も同じ repository を見ることを確かめる。
+                # `-Rowner/target` の merge は、記録の検査が照会の前に止める（#870。まとめた短い
+                # option）ので、照会は CodeRabbit の確認の1回になる。
                 calls = [c for c in self._logged(command, fixture) if c[:2] == view]
-                self.assertEqual(len(calls), self.VIEWS[view[0]], calls)
+                self.assertEqual(len(calls), self._views(command, view), calls)
                 for call in calls:
                     self.assertIn("-R", call)
                     self.assertEqual(call[call.index("-R") + 1], "owner/target")
@@ -930,7 +944,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 calls = [c for c in self._logged(command, fixture) if c[:2] == view]
-                self.assertEqual(len(calls), self.VIEWS[view[0]], calls)
+                self.assertEqual(len(calls), self._views(command, view), calls)
                 for call in calls:
                     self.assertNotIn("-R", call)
 
@@ -947,7 +961,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         pr = {"files": [self.TARGET], "commits": {"a": {"check_runs": [self.DONE]}}}
         command = f"gh pr merge 7 {PIN} -r -Rowner/target --subject s --body-file {{body}}"
         calls = [c for c in self._logged(command, pr) if c[:2] == ["pr", "view"]]
-        self.assertEqual(len(calls), self.VIEWS["pr"], calls)
+        self.assertEqual(len(calls), self._views(command, ["pr", "view"]), calls)
         for call in calls:
             self.assertEqual(call[call.index("-R") + 1], "owner/target")
 

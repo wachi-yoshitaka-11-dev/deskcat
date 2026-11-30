@@ -573,7 +573,7 @@ def _check_merge(args):
         )
     if not _has_option(args, "--subject", "-t"):
         # 値は使わず、有無だけを見る。`-t`は結合形（`-ts`）でも値を渡せるため、
-        # `_option_value`ではなく`_has_option`を使う。
+        # `_option_value`ではなく`_has_option`を使う（結合形は、後の`_pinned_head`が止める。#870）。
         _deny(
             "`gh pr merge`に`--subject`が無い。"
             " `--subject`と`--body-file`の両方を明示する（CONTRIBUTINGの「Merge方式」）。"
@@ -1065,6 +1065,19 @@ def _match_head_values(args):
     return values
 
 
+def _is_short_cluster(arg):
+    """`-` 1つの後に2文字以上が続く語（`-st`、`-tSubject`）かを返す。`--` で始まる語は当たらない。
+
+    **gh の解釈を当てに行かず、止める側に倒す**（#870 の CodeRabbit の指摘。判断：TL）。
+    `-st --match-head-commit=H` を gh が `--squash --subject` と読めば、`--match-head-commit=H` は
+    件名の値になり、pin が効かない。`_match_head_values` はこの読み方をしないので、hook は pin が
+    あると見て通してしまう。gh が実際にそう読むかは確かめていない。英字に限らず2文字以上で当てる
+    （`-R` の値の続け書き `-Ro/r` も同じずれを生みうる）。値の語も見るので、`-` で始まる件名
+    （`--subject -ab`）も止まる。
+    """
+    return arg.startswith("-") and not arg.startswith("--") and len(arg) > 2
+
+
 def _pinned_head(args):
     """merge を縛る head の SHA を返す。無いか、1つでないか、40 桁でなければ deny する。
 
@@ -1073,7 +1086,16 @@ def _pinned_head(args):
     `gh pr merge` を `.claude/settings.json` で `ask` にすると（#814 の作業リストの11）、hook の後に
     所有者の確認が入り、その間に head が進みうる。`--match-head-commit` を渡すと、gh が実行の時点の head を照らし、
     違えば merge しない。値が2つ以上あると gh がどれを使うかに頼ることになるので、1つに限る。
+    **まとめた短い option（`-st`）と値を続けた短い option（`-ts`、`-Ro/r`）は止める**（`_is_short_cluster`。#870）。
     """
+    clustered = [arg for arg in args if _is_short_cluster(arg)]
+    if clustered:
+        _deny(
+            f"`gh pr merge` に、まとめて書いた短い option か、値を続けて書いた短い option がある（{clustered}）。"
+            " gh がどう読むかによっては、後ろの `--match-head-commit` が別の option の値として"
+            "食われ、hook の読みと gh の読みがずれる。分けて書けば通る（`-s -t s`、`-R owner/repo`、"
+            "`-` で始まる件名は `--subject=-ab`。CONTRIBUTING の「Merge方式」）。"
+        )
     values = _match_head_values(args)
     if len(values) != 1 or not FULL_SHA_RE.fullmatch(values[0]):
         _deny(
