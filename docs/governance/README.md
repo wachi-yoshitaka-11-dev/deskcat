@@ -25,7 +25,7 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 
 ## 文書言語
 
-[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#文書言語)の「文書言語」へ移した。
+[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md#文書言語)の「文書言語」へ移した。
 
 ## 権限の優先順位
 
