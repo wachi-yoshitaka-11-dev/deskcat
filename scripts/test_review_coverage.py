@@ -133,16 +133,48 @@ class FindingsReportTests(unittest.TestCase):
                 self.assertFalse(rc.is_findings_report(result))
 
 
+def _self_review(field, before="", after=""):
+    """「自己レビュー」の節に、範囲の欄（印で囲んだ `field`）と、その前後の文を置いた本文。"""
+    return (f"## 自己レビュー\n{before}\n{rc.BODY_FIELD_START}\n{field}\n"
+            f"{rc.BODY_FIELD_END}\n{after}\n")
+
+
 class BodyRangesTests(unittest.TestCase):
-    def test_only_the_self_review_section_is_read(self):
+    def test_only_the_field_in_the_self_review_section_is_read(self):
         body = (
             "## 結果\n`aaaaaaa..bbbbbbb`\n"
-            "## 自己レビュー\n範囲は `1111111..2222222`、`2222222..3333333` で、"
-            "`4444444...5555555` は読まない。\n"
-            "## Review thread\n`6666666..7777777`\n"
+            + _self_review(
+                "範囲は `1111111..2222222`、`2222222..3333333` で、`4444444...5555555` は読まない。",
+                before="- [x] チェックの行 `8888888..9999999`",
+                after="指摘の対応：`ccccccc..ddddddd` を直した。",
+            )
+            + "## Review thread\n`6666666..7777777`\n"
         )
         self.assertEqual(rc.body_ranges(body),
                          [("1111111", "2222222"), ("2222222", "3333333")])
+
+    def test_markers_may_have_surrounding_whitespace(self):
+        body = (f"## 自己レビュー\n  {rc.BODY_FIELD_START}\t\n`1111111..2222222`\n"
+                f" {rc.BODY_FIELD_END} \n")
+        self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
+
+    def test_broken_field_reads_no_range(self):
+        # 欄が無い、形が崩れた本文では、範囲が無いものとして止める（緩めない。#825）。
+        start, end, rng = rc.BODY_FIELD_START, rc.BODY_FIELD_END, "`1111111..2222222`"
+        cases = {
+            "欄が無い": f"## 自己レビュー\n{rng}\n",
+            "終わりが無い": f"## 自己レビュー\n{start}\n{rng}\n",
+            "始まりが無い": f"## 自己レビュー\n{rng}\n{end}\n",
+            "終わりが先": f"## 自己レビュー\n{end}\n{rng}\n{start}\n",
+            "始まりが2つ": f"## 自己レビュー\n{start}\n{rng}\n{start}\n{rng}\n{end}\n",
+            "終わりが2つ": f"## 自己レビュー\n{start}\n{rng}\n{end}\n{rng}\n{end}\n",
+            "印の行に他の字": f"## 自己レビュー\n{start} 範囲\n{rng}\n{end}\n",
+            "節の外の欄": f"## 結果\n{start}\n{rng}\n{end}\n## 自己レビュー\n",
+            "本文が無い": None,
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertEqual(rc.body_ranges(body), [])
 
 
 class _Repo:
@@ -771,8 +803,8 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         `gh` の shim を使わないのは、Windows で shim を起動できないためである（#819）。
         git は一時の repository で本物を使う。
         """
-        body = "## 自己レビュー\n" + "、".join(
-            f"`{a[:7]}..{b[:7]}`" for a, b in body_ranges) + "\n"
+        body = _self_review("、".join(
+            f"`{a[:7]}..{b[:7]}`" for a, b in body_ranges))
 
         def fake_gh(command, deadline=None):
             if command[:2] == ["pr", "view"]:
@@ -1053,9 +1085,9 @@ class CiEntryPointTests(unittest.TestCase):
 
     def test_connected_body_passes_and_gap_fails(self):
         base, mid, head = self.repo.shas
-        ok = self._run(f"## 自己レビュー\n`{base[:7]}..{mid[:7]}` `{mid[:7]}..{head[:7]}`\n")
+        ok = self._run(_self_review(f"`{base[:7]}..{mid[:7]}` `{mid[:7]}..{head[:7]}`"))
         self.assertEqual(ok.returncode, 0, ok.stderr)
-        gap = self._run(f"## 自己レビュー\n`{base[:7]}..{mid[:7]}`\n")
+        gap = self._run(_self_review(f"`{base[:7]}..{mid[:7]}`"))
         self.assertEqual(gap.returncode, 1)
         self.assertIn("つながっていない", gap.stderr)
 
@@ -1064,13 +1096,24 @@ class CiEntryPointTests(unittest.TestCase):
         # つながっていれば通す。読めない範囲だけでは通さない。
         base, mid, head = self.repo.shas
         gone = "`dead111..beef222`"
-        ok = self._run(f"## 自己レビュー\n{gone} `{base[:7]}..{head[:7]}`\n")
+        ok = self._run(_self_review(f"{gone} `{base[:7]}..{head[:7]}`"))
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertIn("::warning::", ok.stderr)
         self.assertIn("dead111..beef222", ok.stderr)
-        only_gone = self._run(f"## 自己レビュー\n{gone}\n")
+        only_gone = self._run(_self_review(f"{gone}"))
         self.assertEqual(only_gone.returncode, 1)
         self.assertIn("つながっていない", only_gone.stderr)
+
+    def test_ranges_outside_the_field_are_not_read(self):
+        # #825：説明の文に書いた範囲は、つながっていても数えない。欄が無ければ、そう知らせて止める。
+        base, _, head = self.repo.shas
+        whole = f"`{base[:7]}..{head[:7]}`"
+        outside = self._run(_self_review("", after=f"指摘の対応：{whole} を直した。"))
+        self.assertEqual(outside.returncode, 1)
+        self.assertIn("つながっていない", outside.stderr)
+        no_field = self._run(f"## 自己レビュー\n{whole}\n")
+        self.assertEqual(no_field.returncode, 1)
+        self.assertIn("範囲の欄が無いか", no_field.stderr)
 
 
 if __name__ == "__main__":

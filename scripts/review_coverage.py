@@ -44,6 +44,10 @@ LOG_NAME = "deskcat-review-log.jsonl"
 # PR の本文で範囲を探す節。template（`.github/pull_request_template.md`）の見出しと同じ。
 BODY_SECTION = "自己レビュー"
 
+# 節の中の範囲の欄の始まりと終わりの印。template と同じ。この2行の間だけを読む（#825）。
+BODY_FIELD_START = "<!-- review-ranges -->"
+BODY_FIELD_END = "<!-- /review-ranges -->"
+
 # 本文の範囲は backtick で囲んだ `<hex>..<hex>` だけを読む。`...`（3点）は範囲として読まない。
 BODY_RANGE_RE = re.compile(r"`([0-9a-fA-F]{7,40})\.\.([0-9a-fA-F]{7,40})`")
 
@@ -287,9 +291,24 @@ def body_section(body):
     return "\n".join(out)
 
 
+def body_field(body):
+    """「自己レビュー」の節の中の、範囲の欄（`BODY_FIELD_START` と `BODY_FIELD_END` の行の間）の文字列。
+
+    印は、前後の空白を除くと印だけの行である。欄の外の文（チェックの行、指摘の対応の説明）は
+    読まない（#825）。**形が崩れていれば `None` を返す**（範囲0本として止める側に倒す）：
+    始まりか終わりが無い、どちらかが2つ以上ある、終わりが始まりより前にある。
+    """
+    lines = body_section(body).splitlines()
+    starts = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_START]
+    ends = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_END]
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        return None
+    return "\n".join(lines[starts[0] + 1:ends[0]])
+
+
 def body_ranges(body):
-    """本文の「自己レビュー」の節に書いた範囲の字句 `(A, B)` の一覧。"""
-    return BODY_RANGE_RE.findall(body_section(body))
+    """本文の「自己レビュー」の節の、範囲の欄に書いた範囲の字句 `(A, B)` の一覧。"""
+    return BODY_RANGE_RE.findall(body_field(body) or "")
 
 
 def resolve_ranges(pairs, cwd=None, deadline=None):
@@ -336,6 +355,14 @@ def _main():
     if unresolved:
         print("::warning::" + skipped_ranges_message(unresolved), file=sys.stderr)
     reached = uncovered(start, head, ranges)
+    if reached and body_field(body) is None:
+        print(
+            "::error::本文の「自己レビュー」に範囲の欄が無いか、欄の形が崩れている。"
+            f"`{BODY_FIELD_START}` と `{BODY_FIELD_END}` を1行ずつ、この順に書き、"
+            "その間に範囲を書く（`.github/pull_request_template.md`）。",
+            file=sys.stderr,
+        )
+        return 1
     if reached:
         print(
             f"::error::本文の「自己レビュー」に書いたレビューの範囲が、merge-base（{start[:7]}）"

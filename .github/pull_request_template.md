@@ -86,7 +86,11 @@ Closes #
 
 使ったレビューとeffort:
 
-レビューの範囲（backtickで囲んだ`A..B`をすべて。読むのは16進の7〜40桁の字句だけで、AとBにはcommitの40桁のSHAを書く（短いSHAは曖昧になると飛ばされる。`HEAD`や、16進でない名前は読まない）。[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)）:
+レビューの範囲（次の2行の印の間に、backtickで囲んだ`A..B`をすべて書く。hookとCIは印の間だけを読み、印の外の`A..B`は読まない。印を消すと範囲が無いものとして止まる。AとBにはcommitの40桁のSHAを書く（読むのは16進の7〜40桁の字句だけで、短いSHAは曖昧になると飛ばされる。`HEAD`や、16進でない名前は読まない）。[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)）:
+
+<!-- review-ranges -->
+
+<!-- /review-ranges -->
 
 巡の数:
 
