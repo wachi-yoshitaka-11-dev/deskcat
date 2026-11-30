@@ -977,7 +977,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 
 ## hookが止めたとき
 
-`.claude/settings.json`がhookとして起動するscriptのうち、下の表は6つ、**検査は14である。**
+`.claude/settings.json`がhookとして起動するscriptのうち、下の表は7つ、**検査は15である。**
 **この数は下の表と一致させる。**一致していない間、表に無いhookは「無い」ものとして読まれる。
 **数えるのは検査であってscriptではない。**`gh_metadata_guard.py`は1 scriptで7つを見る
 （同fileのdocstring「止める対象は7つである」）。表のPreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるものを除き、Bashのtoolのcommandだけを見る
@@ -1008,6 +1008,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 | Skill（`code-review`）の前 | 範囲`A..B`を渡したsubagentの中の実行で、ターミナルのセッション（`CLAUDE_CODE_ENTRYPOINT`が`cli`）が`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けずに起動されていないか。付けていなければbackgroundで走り、記録に数えられないので止める（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)、[自己レビュー](#自己レビュー)） | 同上 |
 | `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
 | `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |
+| `git commit`／`git push`／`git config`と、`core.hooksPath`を変える`git -c`の前 | gitのhook（`.githooks/`）を飛ばさないか（`git commit`の`--no-verify`／`-n`、`git push --no-verify`、`.githooks`以外を指す`core.hooksPath`、`git config`での`core.hooksPath`の書き換え）。**解除の手段は無い**。環境変数で変える形は止めない。止めない形と、止めすぎる形（本文がちょうど`-n`のcommit、`config`の直後に`--get`の無い読み出し）はfileのdocstringが持つ（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの10） | `scripts/hooks/git_hook_bypass_guard.py` |
 | 応答を終える前 | 完了の主張に、対応するtool呼び出しがあるか | `scripts/hooks/stop_claim_guard.py` |
 
 **判定は字句だけで行う。**意味は判定しない。

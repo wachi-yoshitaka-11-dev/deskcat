@@ -3777,6 +3777,150 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 self.assertEqual(command_line.segments(command), [])
 
 
+GIT_HOOK_BYPASS_GUARD = str(SCRIPTS_ROOT / "hooks" / "git_hook_bypass_guard.py")
+
+
+class GitHookBypassGuardTests(unittest.TestCase):
+    """git の hook を飛ばす操作を止める hook の test（#814 の作業リストの10）。
+
+    **止めない形も、止める形と同じだけ見る。**`.githooks` を指す形と、push の `-n`（dry run）を
+    止めると、勧めている書き方まで使えなくなる。
+    """
+
+    def assertDenied(self, command, contains=None):
+        code, output = _invoke(GIT_HOOK_BYPASS_GUARD, command)
+        self.assertEqual(code, 0, command)
+        self.assertIsNotNone(output, f"通してしまった: {command}")
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny", command)
+        if contains:
+            self.assertIn(contains, _reason(output))
+
+    def assertAllowed(self, command):
+        code, output = _invoke(GIT_HOOK_BYPASS_GUARD, command)
+        self.assertEqual(code, 0, command)
+        self.assertIsNone(output, f"止めてしまった: {command}")
+
+    def test_commit_without_verification_is_denied(self):
+        for command in (
+            "git commit --no-verify -m x",
+            "git commit --no-veri -m x",
+            "git commit -n -m x",
+            "git commit -nm x",
+            "git commit -anm x",
+            "git -C /x commit --no-verify -m x",
+            # 値を次の語で取る global option の後ろの subcommand も読む（PR #847 の review 指摘）。
+            "git --attr-source HEAD commit --no-verify -m x",
+            "git --shallow-file x commit --no-verify -m x",
+            # `=` でつないだ形は前から止まる。網羅のために置く（回帰の test ではない）。
+            "git --attr-source=HEAD commit --no-verify -m x",
+            "cd /x && git commit -n -m x",
+            "cd /x;git commit -n -m x",
+            "git commit -m -- -n",
+            "git commit -m -- -na",
+            "git commit -m -- --no-veri",
+            "git commit --message -- -na",
+            "git commit -nmfix1",
+            "git commit -nm日本語",
+            "git commit -nF-",
+            "git commit -anm\"x y\"",
+            # 止めすぎ（module の docstring の1）。語の位置を見ない。
+            "git commit -m -n",
+            "git commit -F msg.txt -- -n",
+            "git commit -m \"-n flag\"",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, "--no-verify")
+
+    def test_push_without_verification_is_denied(self):
+        for command in ("git push --no-verify", "git push --no-verify origin develop",
+                        "git -c credential.helper= push --no-verify",
+                        "git --shallow-file x push --no-verify"):
+            with self.subTest(command=command):
+                self.assertDenied(command, "git push --no-verify")
+
+    def test_hooks_path_change_is_denied(self):
+        for command in (
+            "git -c core.hooksPath=/dev/null commit -m x",
+            "git -c core.hookspath= commit -m x",
+            "git -c CORE.HOOKSPATH=./.githooks commit -m x",
+            "git -c core.hooksPath commit -m x",
+            "git --config-env core.hooksPath=H commit -m x",
+            "git --config-env=core.hooksPath=H commit -m x",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, "hook の場所を変えている")
+
+    def test_hooks_path_through_the_environment_is_not_checked(self):
+        """環境変数の形は止めない（module の docstring。3巡で収まらず限界にした）。"""
+        for command in (
+            "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x",
+            "export GIT_CONFIG_KEY_0=core.hooksPath",
+            "cd /x;GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x git commit -m x",
+            "sudo GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "declare -x GIT_CONFIG_KEY_0=core.hooksPath",
+            "if true; then export GIT_CONFIG_KEY_0=core.hooksPath; fi",
+            "echo GIT_CONFIG_KEY_0=core.hooksPath",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_config_write_of_hooks_path_is_denied(self):
+        for command in (
+            "git config core.hooksPath /dev/null",
+            "git config --local core.hooksPath .githooks",
+            "git config --unset core.hooksPath",
+            "git config unset core.hooksPath",
+            "git config set core.hooksPath x",
+            "git config core.hooksPath get",
+            "git config core.hooksPath /dev/null --local",
+            "git config --unset-al core.hooksPath",
+            "git config -- core.hooksPath -x",
+            "git config --comment get core.hooksPath /dev/null",
+            "git config --file list core.hooksPath x",
+            # 止めすぎ（module の docstring の4）。`config` の直後が読む形でない読み出しも止める。
+            "git config core.hooksPath",
+            "git config --show-origin core.hooksPath",
+            "git config --show-origin --get core.hooksPath",
+            "git config --local --get core.hooksPath",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, "core.hooksPath")
+
+    def test_commands_that_keep_the_hooks_pass(self):
+        for command in (
+            "git commit -m x",
+            "git commit -am x",
+            "git commit -m 'no -n here'",
+            "git -c core.hooksPath=.githooks commit -m x",
+            "git --attr-source HEAD commit -m x",
+            "git push",
+            "git push -n origin develop",
+            "git push --dry-run",
+            "git config --get core.hooksPath",
+            "git config get core.hooksPath",
+            "git config --list",
+            "git config user.name x",
+            "git log -n 3",
+            "echo git commit --no-verify",
+            "GIT_CONFIG_NOSYSTEM=1 git status",
+            "git commit -uno -m x",
+            "git commit -m\"Add main\"",
+            "git commit -C HEAD --amend",
+            "git config --get core.hooksPath .githooks",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_unreadable_input_blocks(self):
+        result = subprocess.run(
+            [sys.executable, GIT_HOOK_BYPASS_GUARD], input=b"\xff\xfe", capture_output=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("git_hook_bypass_guard", result.stderr.decode("utf-8"))
+
+
 class HookPayloadShapeTests(unittest.TestCase):
     """**hookが、mappingでない入力で落ちないことを確かめる**（#242）。
 
@@ -3786,7 +3930,7 @@ class HookPayloadShapeTests(unittest.TestCase):
     **後から足したhookもこの一覧へ入れる。**一覧に無いhookは、壊れても静かに素通りする。
     """
 
-    HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD)
+    HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD, GIT_HOOK_BYPASS_GUARD)
 
     MALFORMED = (
         "[]",
