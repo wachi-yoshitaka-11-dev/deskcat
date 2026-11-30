@@ -3808,6 +3808,9 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git commit -nm x",
             "git commit -anm x",
             "git -C /x commit --no-verify -m x",
+            # 値を次の語で取る global option の後ろの subcommand も読む（PR #847 の review 指摘）。
+            "git --attr-source HEAD commit --no-verify -m x",
+            "git --attr-source=HEAD commit --no-verify -m x",
             "cd /x && git commit -n -m x",
             "cd /x;git commit -n -m x",
             "git commit -m -- -n",
@@ -3888,6 +3891,7 @@ class GitHookBypassGuardTests(unittest.TestCase):
             "git commit -am x",
             "git commit -m 'no -n here'",
             "git -c core.hooksPath=.githooks commit -m x",
+            "git --attr-source HEAD commit -m x",
             "git push",
             "git push -n origin develop",
             "git push --dry-run",
