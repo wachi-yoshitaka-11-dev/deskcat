@@ -106,14 +106,17 @@ args = sys.argv[1:]
 if args[:2] == ["pr", "view"]:
     # base と head を指定しない fixture では、どちらも作業ツリーの HEAD にする。
     # merge-base と head が同じなので、レビューの記録の検査（#814 の作業リストの9）は
-    # 範囲を要さずに通る。記録の検査そのものは ReviewCoverageMergeTests が見る。
+    # 範囲を要さずに通る。ただし本文の範囲の欄は、つなぐものが無くても要る（#825）ので、
+    # 本文を指定しない fixture では、空の範囲の欄だけを持つ本文にする。
+    # 記録の検査そのものは ReviewCoverageMergeTests が見る。
     import subprocess
     here = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
                           text=True).stdout.strip()
     print(json.dumps({{"number": 7, "url": "https://github.com/o/r/pull/7",
                       "baseRefOid": fixture.get("base", here),
                       "headRefOid": fixture.get("head", here),
-                      "body": fixture.get("body", "")}}))
+                      "body": fixture.get("body", "## 自己レビュー\\n<!-- review-ranges -->\\n"
+                                                  "<!-- /review-ranges -->\\n")}}))
 elif args[:2] == ["issue", "view"]:
     print(json.dumps(fixture["issue"]))
 elif args[:2] == ["api", "graphql"]:
