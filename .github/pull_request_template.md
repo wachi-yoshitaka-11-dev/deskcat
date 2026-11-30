@@ -4,6 +4,12 @@
 
 Closes #
 
+<!-- 作業リストの最後の項目でなく、Issueを閉じないpull requestでは`Refs: #N`を使う（CONTRIBUTINGの「関連Issueの書き方」）。 -->
+
+## 作業リストの項目
+
+<!-- このpull requestが埋める、Issueの作業リストの項目を書く（CONTRIBUTINGの「作業リストの決まり」）。Issueが不要な変更では「Issueなし：」と理由を書く（この節は消さない）。 -->
+
 ## 範囲
 
 対象:
@@ -80,6 +86,12 @@ Closes #
 
 使ったレビューとeffort:
 
+レビューの範囲（次の2行の印の間に、backtickで囲んだ`A..B`をすべて書く。hookとCIは印の間だけを読み、印の外の`A..B`は読まない。印を消すと範囲が無いものとして止まる。AとBにはcommitの40桁のSHAを書く（読むのは16進の7〜40桁の字句だけで、短いSHAは曖昧になると飛ばされる。`HEAD`や、16進でない名前は読まない）。[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)）:
+
+<!-- review-ranges -->
+
+<!-- /review-ranges -->
+
 巡の数:
 
 指摘の対応（[指摘の重さと扱い](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#指摘の重さと扱い)）:
@@ -93,13 +105,28 @@ Closes #
 
 Pre-existingの追跡Issue:
 
+## 指摘の重さ
+
+<!-- レビュー役のすべての指摘を1件1行で書く。無ければ「指摘なし」と書く（CONTRIBUTINGの「指摘の重さと扱い」）。 -->
+
 ## Review thread
 
 **この節はmerge直前に確認して更新する。**作成時点ではthreadが無いため空欄でよい。
 
 - [ ] CodeRabbitに依頼した場合、checkの**説明文**を読み、`Review completed`であることを確かめた。`Review rate limited`と`Review skipped`は**`pass`と表示されるがreviewは走っていない**（[GitHubが強制しないもの](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#githubが強制しないもの)）
 - [ ] 未解決のreview threadが0件である（GraphQLの`reviewThreads.isResolved`で確認した。REST APIのcomment一覧では判定できない）
-- [ ] 承認が要る変更では、承認するcommitのSHAを書いた承認のコメントがある
+- [ ] 承認が要る変更では、承認するcommitのSHAを書いた承認のコメントがある。[慎重に扱う path](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#慎重に扱う-path)に触れる変更では、そのコメントの本文の全体が`承認 <承認したheadの40桁のSHA>`の1行だけで、承認の日時や範囲の記録は、この本文か別のコメントに書いた
+
+## 消した規則
+
+<!-- 規則を消した場合は、消した規則ごとに移した先かやめた理由を書く。消していなければ「無し」と書く。 -->
+
+| 消した規則 | 扱い | 移した先／やめた理由 |
+|---|---|---|
+
+## 戻し方
+
+<!-- mergeの後に戻すとき、何を戻せばよいか（revertするcommit、一緒に戻す設定やIssueの記述）。 -->
 
 ## Riskと残作業
 

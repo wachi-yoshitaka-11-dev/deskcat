@@ -10,6 +10,8 @@ hookを子processとして起動し、stdinへhookの入力JSONを渡して、**
 """
 
 import atexit
+import contextlib
+import io
 import json
 import os
 import re
@@ -21,6 +23,7 @@ import time
 import unittest
 import warnings
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS_ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_ROOT / "lib"))
@@ -37,7 +40,6 @@ import command_line  # noqa: E402
 GH_GUARD = str(SCRIPTS_ROOT / "hooks" / "gh_metadata_guard.py")
 BASE_GUARD = str(SCRIPTS_ROOT / "hooks" / "branch_base_guard.py")
 CODERABBIT_GATE = str(SCRIPTS_ROOT / "hooks" / "coderabbit_gate.py")
-INSPECTOR_GUARD = str(SCRIPTS_ROOT / "hooks" / "inspector_readonly_guard.py")
 REPO_ROOT_FOR_TEMPLATES = SCRIPTS_ROOT.parent
 ISSUE_TEMPLATE_DIR = REPO_ROOT_FOR_TEMPLATES / ".github" / "ISSUE_TEMPLATE"
 PR_TEMPLATE_PATH = REPO_ROOT_FOR_TEMPLATES / ".github" / "pull_request_template.md"
@@ -46,7 +48,6 @@ sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
 
 import gh_metadata_guard as guard  # noqa: E402
 
-import inspector_readonly_guard  # noqa: E402
 
 
 # fixtureのcommitに使うidentity。実行者の設定に依存させない。
@@ -103,7 +104,19 @@ if fixture.get("fail"):
     sys.exit(1)
 args = sys.argv[1:]
 if args[:2] == ["pr", "view"]:
-    print(json.dumps({{"number": 7, "url": "https://github.com/o/r/pull/7"}}))
+    # base と head を指定しない fixture では、どちらも作業ツリーの HEAD にする。
+    # merge-base と head が同じなので、レビューの記録の検査（#814 の作業リストの9）は
+    # 範囲を要さずに通る。ただし本文の範囲の欄は、つなぐものが無くても要る（#825）ので、
+    # 本文を指定しない fixture では、空の範囲の欄だけを持つ本文にする。
+    # 記録の検査そのものは ReviewCoverageMergeTests が見る。
+    import subprocess
+    here = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                          text=True).stdout.strip()
+    print(json.dumps({{"number": 7, "url": "https://github.com/o/r/pull/7",
+                      "baseRefOid": fixture.get("base", here),
+                      "headRefOid": fixture.get("head", here),
+                      "body": fixture.get("body", "## 自己レビュー\\n<!-- review-ranges -->\\n"
+                                                  "<!-- /review-ranges -->\\n")}}))
 elif args[:2] == ["issue", "view"]:
     print(json.dumps(fixture["issue"]))
 elif args[:2] == ["api", "graphql"]:
@@ -112,6 +125,14 @@ elif args[0] == "api":
     path = [a for a in args[1:] if a.startswith("repos/")][0]
     if path.startswith("repos/o/r/pulls/7/files"):
         print("\\n".join(fixture.get("files", ["README.md"])))
+    elif path.startswith("repos/o/r/issues/7/comments"):
+        # 指定が無ければ、head の SHA を書いた承認のコメントが1件ある扱いにする。
+        import subprocess
+        here = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                              text=True).stdout.strip()
+        default = ["承認 " + fixture.get("head", here)]
+        print(json.dumps([[{{"user": {{"type": "User"}}, "body": body}}
+                           for body in fixture.get("comments", default)]]))
     elif path.startswith("repos/o/r/pulls/7/commits"):
         print("\\n".join(fixture.get("commits", {{}}).keys()))
     elif "/check-runs" in path:
@@ -143,11 +164,14 @@ def _invoke(script, command, cwd=None, environment=None):
     # 呼び出し側の環境に無効化用の変数が残っていても、testの前提を壊さない。
     env.pop("DESKCAT_SKIP_GH_GUARD", None)
     env.pop("DESKCAT_SKIP_BASE_GUARD", None)
-    env.pop("DESKCAT_SKIP_TRUNCATION_GUARD", None)
     env.pop("DESKCAT_SKIP_WORKTREE_GUARD", None)
     env.pop("DESKCAT_TEST_GH", None)
     if script in (GH_GUARD, CODERABBIT_GATE):
         env["PATH"] = f"{_GH_SHIM_DIR}{os.pathsep}{env['PATH']}"
+    if script == GH_GUARD and cwd is None:
+        # `gh pr merge` の検査は、手元の git で base と head を照らす（#814 の作業リストの9）。
+        # CI は test を repository の外（`runner.temp`）で走らせるので、repository の中で走らせる。
+        cwd = str(REPO_ROOT_FOR_TEMPLATES)
     if environment:
         env.update(environment)
     result = subprocess.run(
@@ -533,14 +557,28 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIsNone(output)
 
-    def test_broken_input_does_not_block(self):
-        """hookの入力やcommandが壊れていることを、対象commandの問題として扱わない。"""
+    def test_unreadable_input_blocks_and_broken_command_does_not(self):
+        """読めない入力は exit 2 で止める（前は通していた。#814 の作業リストの9）。"""
         result = subprocess.run(
             [sys.executable, GH_GUARD], input="{ではないJSON",
-            capture_output=True, text=True, encoding="utf-8", timeout=60,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
         )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("gh_metadata_guard", result.stderr)
+        # 既定の文字コードが cp932 でも、UTF-8 の日本語の command を読んで検査する。
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {
+            "command": 'gh pr merge 7 --squash --subject "日本語の件名 ✓"'}}, ensure_ascii=False)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("DESKCAT_")}
+        env.update({"PYTHONIOENCODING": "cp932", "PYTHONUTF8": "0",
+                    "PATH": f"{_GH_SHIM_DIR}{os.pathsep}{env['PATH']}"})
+        result = subprocess.run(
+            [sys.executable, GH_GUARD], input=payload.encode("utf-8"), capture_output=True,
+            timeout=120, env=env, cwd=str(REPO_ROOT_FOR_TEMPLATES),
+        )
+        # 本文が無い merge なので、入力を読めていれば deny になる（前は読めずに何も出さずに通した）。
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.strip(), "")
+        decision = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
         # 引用符が閉じていないcommandは、shell自身が落とす。ここで二重に報告しない。
         self.assertAllowed('gh pr create --title "閉じていない')
 
@@ -826,10 +864,20 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
 
 
 class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
-    """`-Rowner/repo`の読み取りと、hook全体の期限（#751）。"""
+    """`-Rowner/repo`の読み取りと、検査ごとの期限と hook の実行全体の期限（#751、#822）。
+
+    検査ごとの期限（`CHECK_DEADLINE_SECONDS`）は、検査ごとに数え始める。`gh pr merge` では
+    CodeRabbit の検査とレビューの記録の検査がそれぞれ持つ。それとは別に、hook の実行全体の期限
+    （`HOOK_DEADLINE_SECONDS`）が `main()` の始めから数え、検査ごとの期限と gh の1回の上限を切る
+    （#822 の作業リストの3）。1つの command に検査が並んでも、合計はここで切れる。
+    """
 
     DONE = CodeRabbitReviewMergeGateTests.DONE
     TARGET = "firmware/esp32/src/a.rs"
+    # 1回の hook の中の照会の回数。`gh pr merge` は CodeRabbit の確認とレビューの記録の検査が
+    # それぞれ `pr view` を呼ぶ（CodeRabbit の確認が止めると、記録の検査は走らず1回になる）。
+    # `gh issue close` は `issue view` を1回呼ぶ。
+    VIEWS = {"pr": 2, "issue": 1}
     DRIVER = (
         "import sys; sys.path.insert(0, {hooks!r}); import gh_metadata_guard as g; "
         "{overrides}sys.exit(g.main())"
@@ -858,10 +906,13 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
             ("gh pr merge 7 --squash -R owner/target --subject s --body-file {body}", pr, ["pr", "view"]),
         ):
             with self.subTest(command=command):
+                # merge の前は、CodeRabbit の確認とレビューの記録の検査が、それぞれ `pr view` を
+                # 呼ぶ（#814 の作業リストの9）。どの照会も同じ repository を見ることを確かめる。
                 calls = [c for c in self._logged(command, fixture) if c[:2] == view]
-                self.assertEqual(len(calls), 1, calls)
-                self.assertIn("-R", calls[0])
-                self.assertEqual(calls[0][calls[0].index("-R") + 1], "owner/target")
+                self.assertEqual(len(calls), self.VIEWS[view[0]], calls)
+                for call in calls:
+                    self.assertIn("-R", call)
+                    self.assertEqual(call[call.index("-R") + 1], "owner/target")
 
     def test_attached_repo_text_in_a_value_position_is_not_a_repository(self):
         """`--comment -Rother/repo`の`-R...`は値であり、repositoryではない。"""
@@ -873,15 +924,16 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 calls = [c for c in self._logged(command, fixture) if c[:2] == view]
-                self.assertEqual(len(calls), 1, calls)
-                self.assertNotIn("-R", calls[0])
+                self.assertEqual(len(calls), self.VIEWS[view[0]], calls)
+                for call in calls:
+                    self.assertNotIn("-R", call)
 
     def test_option_name_used_as_a_value_does_not_hide_a_real_repo_option(self):
         """`--comment -c`の`-c`は値。続く`-Rowner/target`は本物の`-R`である。"""
         issue = {"issue": {"number": 9, "body": "## 受け入れ条件\n- [ ] a\n"}}
         command = "gh issue close 9 --comment -c -Rowner/target"
         calls = [c for c in self._logged(command, issue) if c[:2] == ["issue", "view"]]
-        self.assertEqual(len(calls), 1, calls)
+        self.assertEqual(len(calls), self.VIEWS["issue"], calls)
         self.assertEqual(calls[0][calls[0].index("-R") + 1], "owner/target")
 
     def test_short_options_of_one_subcommand_do_not_hide_the_repository_of_another(self):
@@ -889,13 +941,20 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         pr = {"files": [self.TARGET], "commits": {"a": {"check_runs": [self.DONE]}}}
         command = "gh pr merge 7 -r -Rowner/target --subject s --body-file {body}"
         calls = [c for c in self._logged(command, pr) if c[:2] == ["pr", "view"]]
-        self.assertEqual(len(calls), 1, calls)
-        self.assertEqual(calls[0][calls[0].index("-R") + 1], "owner/target")
+        self.assertEqual(len(calls), self.VIEWS["pr"], calls)
+        for call in calls:
+            self.assertEqual(call[call.index("-R") + 1], "owner/target")
 
-    def _timed(self, fixture, deadline=None, timeout=10):
-        """`deadline`が`None`なら、hookの本物の上限（定数）のまま実行する。"""
+    def _timed(self, fixture, deadline=None, timeout=10, hook_deadline=None, merges=1):
+        """`deadline`が`None`なら、hookの本物の上限（定数）のまま実行する。
+
+        `hook_deadline` は hook の実行全体の期限（`HOOK_DEADLINE_SECONDS`）を差し替える。
+        `merges` は、1つの command に並べる `gh pr merge` の数である。
+        """
         overrides = "" if deadline is None else (
             f"g.GH_TIMEOUT_SECONDS = {timeout}; g.CHECK_DEADLINE_SECONDS = {deadline}; ")
+        if hook_deadline is not None:
+            overrides += f"g.HOOK_DEADLINE_SECONDS = {hook_deadline}; "
         driver = self.DRIVER.format(
             hooks=str(SCRIPTS_ROOT / "hooks"), overrides=overrides)
         env = dict(os.environ, DESKCAT_TEST_GH=json.dumps(fixture))
@@ -906,11 +965,16 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
                 "本文\n",
                 encoding="utf-8",
             )
-            payload = json.dumps({"tool_name": "Bash", "tool_input": {
-                "command": f"gh pr merge 7 --squash --subject s --body-file {body}"}})
+            command = " && ".join(
+                [f"gh pr merge 7 --squash --subject s --body-file {body}"] * merges)
+            payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
             start = time.monotonic()
+            # `_invoke` と同じく repository の中で走らせる。CI は test を repository の外
+            # （`runner.temp`）で走らせるので、そのままでは shim が HEAD を読めず、merge の前の
+            # レビューの記録の検査が base と head を空として止める（#814 の作業リストの9）。
             result = subprocess.run([sys.executable, "-c", driver], input=payload,
-                                    capture_output=True, text=True, env=env, timeout=60)
+                                    capture_output=True, text=True, env=env, timeout=60,
+                                    cwd=str(REPO_ROOT_FOR_TEMPLATES))
         text = result.stdout.strip()
         return time.monotonic() - start, (json.loads(text) if text else None)
 
@@ -938,11 +1002,147 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         self.assertGreaterEqual(elapsed, 11)
         self.assertLess(elapsed, guard.CHECK_DEADLINE_SECONDS)
 
+    # `gh pr merge` で期限を持つ検査の数（`_check_coderabbit_review` と `_check_review_coverage`）。
+    MERGE_CHECKS_WITH_DEADLINE = 2
+    # 期限の外で走る処理（python の起動、log の読み込み、期限を超えた最後の1回の後始末）に残す秒数。
+    HOOK_MARGIN_SECONDS = 10
+
+    def _hook_timeout(self):
+        """`.claude/settings.json` に登録した、このhookの timeout（秒）。"""
+        settings = json.loads(
+            (REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        timeouts = [
+            hook["timeout"]
+            for group in settings["hooks"]["PreToolUse"]
+            for hook in group["hooks"]
+            if "scripts/hooks/gh_metadata_guard.py" in hook.get("command", "")
+        ]
+        self.assertEqual(len(timeouts), 1, timeouts)
+        return timeouts[0]
+
     def test_hook_limits_fit_inside_the_hook_timeout(self):
-        """1回の上限は最初の遅れ（約10.7秒）を超える。全体の期限は、hookの30秒に収まる。"""
+        """1回の上限は最初の遅れ（約10.7秒）を超える。検査ごとの期限の合計は、hookのtimeoutに収まる。"""
         self.assertGreater(guard.GH_TIMEOUT_SECONDS, 10.7)
         self.assertLessEqual(guard.GH_TIMEOUT_SECONDS, guard.CHECK_DEADLINE_SECONDS)
-        self.assertLess(guard.CHECK_DEADLINE_SECONDS, 30)
+        self.assertLessEqual(
+            guard.CHECK_DEADLINE_SECONDS * self.MERGE_CHECKS_WITH_DEADLINE
+            + self.HOOK_MARGIN_SECONDS,
+            self._hook_timeout())
+        # 全体の期限は、検査ごとの期限の合計より後にあり、余裕を残して hook の timeout に収まる。
+        self.assertLessEqual(guard.CHECK_DEADLINE_SECONDS * self.MERGE_CHECKS_WITH_DEADLINE,
+                             guard.HOOK_DEADLINE_SECONDS)
+        self.assertLessEqual(guard.HOOK_DEADLINE_SECONDS + self.HOOK_MARGIN_SECONDS,
+                             self._hook_timeout())
+
+    def test_hook_deadline_ends_several_merges_in_one_command(self):
+        """`gh pr merge` が並ぶと、merge をまたいだ合計が全体の期限で切れる（#822 の作業リストの3）。
+
+        gh を1回0.5秒にすると、merge 1つは約4秒で、全体の期限（8秒）の中で通る。3つ並べると
+        約12秒かかり、どの検査も検査ごとの期限（10秒）の中に収まるが、全体の期限で deny になって
+        終わる。全体の期限を merge ごとに作り直すと、3つとも通ってしまう。merge 1つの側に約4秒の
+        余裕を取り、遅い runner で merge 1つが止まらないようにする。
+        """
+        fixture = self._fixture(sleep=0.5)
+        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=1)
+        self.assertIsNone(output, f"merge 1つで止めた: {output}")
+        elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=3)
+        self.assertIsNotNone(output, "全体の期限を超えたのに通した")
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+        reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+        # 期限が gh の1回の呼び出しの中で尽きれば TimeoutExpired、CodeRabbit の並列の照会を
+        # 待つ間に尽きれば concurrent.futures の TimeoutError になる。どちらでも止まればよい。
+        self.assertRegex(reason, "TimeoutExpired|TimeoutError")
+        # 同じ command の再実行ではなく、command を分けることを促す。
+        self.assertIn("別々の command", reason)
+        # 全体の期限（8秒）の後の余裕は、同じ class のほかの時間の test と同じ2.5秒にする。全体の期限が
+        # 効かなければ、上の `assertIsNotNone` で落ちるので、余裕を広げても test は弱くならない。
+        self.assertLess(elapsed, 10.5)
+
+    def _late_reason(self, call):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                call()
+            except SystemExit:
+                pass
+        return json.loads(out.getvalue())["hookSpecificOutput"]["permissionDecisionReason"]
+
+    def test_late_hint_is_fixed_text(self):
+        """期限切れの文は、検査ごとの期限を持つ検査と持たない検査の2通りで、字のとおりに決まる（#822）。
+
+        何を書かないか（何が遅かったかの推測、範囲や PR を分ける手順）を言葉の一覧で確かめる
+        のではなく、文そのものを固定する。文を変えるときは、意図した変更としてこの test も変える。
+        """
+        late = subprocess.TimeoutExpired(["gh"], 1)
+        tail = ("1つの command に `gh pr merge`、`gh issue close`、`Done` にする"
+                " `gh project item-edit` を並べたときは、全体の期限で切れる。別々の command に"
+                "分けて実行する。1つだけでも起きるなら、時間を置いて再実行し、続けて起きるなら"
+                "所有者に相談する（#822）。")
+        self.assertEqual(
+            guard._late_hint(late, check_deadline=True),
+            f" 照会が期限の中で終わらなかった（検査の期限は{guard.CHECK_DEADLINE_SECONDS}秒、"
+            f"hook の実行全体の期限は{guard.HOOK_DEADLINE_SECONDS}秒、"
+            f"gh の1回の上限は{guard.GH_TIMEOUT_SECONDS}秒）。" + tail)
+        self.assertEqual(
+            guard._late_hint(late),
+            f" 照会が期限の中で終わらなかった（hook の実行全体の期限は{guard.HOOK_DEADLINE_SECONDS}秒、"
+            f"gh の1回の上限は{guard.GH_TIMEOUT_SECONDS}秒）。" + tail)
+        # CodeRabbit の検査で並列の照会を待つ間に期限が尽きると、concurrent.futures の
+        # TimeoutError になる。これも同じ文にする。
+        self.assertEqual(guard._late_hint(guard.FuturesTimeout(), check_deadline=True),
+                         guard._late_hint(late, check_deadline=True))
+        self.assertEqual(guard._late_hint(ValueError("x"), check_deadline=True), "")
+
+    def test_deny_reasons_carry_the_late_hint_of_their_check(self):
+        """CodeRabbit の検査は検査ごとの期限を持つ文を、close と item-edit の検査は持たない文を使う。
+
+        レビューの記録の検査の文は `test_review_coverage` が見る。
+        """
+        late = subprocess.TimeoutExpired(["gh"], 1)
+        with mock.patch.object(guard, "_gh_json", side_effect=late):
+            coderabbit = self._late_reason(lambda: guard._check_coderabbit_review(["7"], None))
+        self.assertIn(guard._late_hint(late, check_deadline=True), coderabbit)
+        close = self._late_reason(lambda: guard._unverifiable_close(late))
+        self.assertIn(guard._late_hint(late), close)
+
+    def test_hook_deadline_does_not_outlive_main(self):
+        """`main()` が設定した全体の期限は、終わった後に残らない（同じ process の後の検査を縛らない）。"""
+        saved = guard._hook_deadline
+        try:
+            guard._hook_deadline = None
+            with mock.patch.object(guard.hook_input, "read_payload", return_value={}):
+                guard.main()
+            self.assertIsNone(guard._hook_deadline)
+        finally:
+            guard._hook_deadline = saved
+
+    def test_one_call_is_cut_by_the_rest_of_the_hook_deadline(self):
+        """全体の残りが短いときに始めた gh は、1回の上限ではなく、全体の残りで切れる。
+
+        検査の期限を渡さない呼び出し（`gh issue close` と `gh project item-edit` の検査）も同じである。
+        """
+        seen = []
+
+        def fake_run(command, **kwargs):
+            seen.append(kwargs["timeout"])
+            return subprocess.CompletedProcess(command, 0, "{}", "")
+
+        saved = guard._hook_deadline
+        try:
+            with mock.patch.object(guard.subprocess, "run", side_effect=fake_run):
+                guard._hook_deadline = time.monotonic() + 2
+                guard._gh_json(["api", "x"])
+                guard._gh_json(["api", "x"], time.monotonic() + 100)
+                self.assertLessEqual(guard._check_deadline(), guard._hook_deadline)
+                guard._hook_deadline = time.monotonic() - 1
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    guard._gh_json(["api", "x"])
+        finally:
+            guard._hook_deadline = saved
+        self.assertEqual(len(seen), 2, seen)
+        for timeout in seen:
+            self.assertLessEqual(timeout, 2)
+            self.assertLess(timeout, guard.GH_TIMEOUT_SECONDS)
 
     def test_running_workers_end_by_the_deadline(self):
         """commit照会が期限を超えて走り続けても、processは期限の直後に終わる。"""
@@ -1098,6 +1298,39 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
             {"item": {"content": None}}, self.DONE_EDIT, "確認できないまま通さない"
         )
 
+    def test_unexpected_error_in_the_close_checks_blocks(self):
+        """予想しない例外（本文が文字列でなく AttributeError）でも、exit 2 で止める（#822 の作業リストの2）。
+
+        前は exit 1 で終わり、Claude Code は tool を止めず、受け入れ条件を確かめないまま閉じていた。
+        """
+        for command, fixture in (
+            (self.CLOSE, {"issue": {"number": 9, "body": ["x"]}}),
+            (self.DONE_EDIT, self._item(body=["x"])),
+        ):
+            with self.subTest(command=command):
+                code, output = self._run(fixture, command)
+                self.assertEqual(code, 2)
+                self.assertIsNone(output)
+
+    def test_close_after_a_semicolon_is_checked(self):
+        """`cd x; gh issue close` の形でも close の検査が掛かる（#833。前は掛からずに閉じた）。"""
+        self.assertDenied(
+            self._issue(self.OPEN_BODY), "cd /x; " + self.CLOSE, "#9", "2件"
+        )
+
+    def test_unexpected_error_in_the_create_checks_blocks(self):
+        """create の検査の予想しない例外でも、exit 2 で止める（#833）。
+
+        UTF-8 でない `--body-file` は `UnicodeDecodeError` になり、前は exit 1 で通していた。
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory, "body.md")
+            body.write_bytes(b"\xff\xfe")
+            command = f"gh pr create --project deskcat --base develop --title x --body-file {body}"
+            code, output = self._run({}, command)
+        self.assertEqual(code, 2)
+        self.assertIsNone(output)
+
     def test_missing_selector_or_item_id_is_denied(self):
         self.assertDenied(self._issue(self.DONE_BODY), "gh issue close", "確認できない")
         self.assertDenied(
@@ -1246,254 +1479,6 @@ class BranchBaseGuardTests(unittest.TestCase):
         )
         self.assertEqual(code, 0)
         self.assertIsNone(output)
-
-
-TRUNCATION_GUARD = str(SCRIPTS_ROOT / "hooks" / "truncation_guard.py")
-
-
-class TruncationGuardTests(unittest.TestCase):
-    """列挙commandの明示的な切り詰めを見るhookのtest（決定2、#349）。"""
-
-    def assertAsked(self, command, *, contains=None):
-        code, output = _invoke(TRUNCATION_GUARD, command)
-        self.assertEqual(code, 0, command)
-        self.assertIsNotNone(output, f"通してしまった: {command}")
-        self.assertEqual(
-            output["hookSpecificOutput"]["permissionDecision"], "ask", command
-        )
-        if contains:
-            self.assertIn(contains, _reason(output))
-
-    def assertAllowed(self, command):
-        code, output = _invoke(TRUNCATION_GUARD, command)
-        self.assertEqual(code, 0, command)
-        self.assertIsNone(output, f"止めてしまった: {command}")
-
-    def test_newline_is_not_a_separator_for_this_hook(self):
-        """**このhookの範囲は#389で変えていない。**
-
-        理由は`ask`か`deny`かではない（`coderabbit_gate.py`は`ask`だが範囲は広がった）。
-        **このhookだけが`invocations`も`command_starts`も使わず、`tokenize`を直接呼ぶ**
-        （`_pipelines`）。改行の区切りは`segments`側にあるため通らない。
-        2行目の`git log -n 5`は今も見ない。**見ていないことを、通したことと読まない。**
-        """
-        self.assertAllowed("cat x\ngit log -n 5")
-
-    def test_piped_head_after_target_command_is_asked(self):
-        """対象commandの出力を`head -N`／`tail -N`へ渡す形をaskする。"""
-        for command in (
-            "gh pr list | head -8",
-            "gh issue list | tail -3",
-            "git log | head -5",
-            "git rev-list HEAD | head -1",
-            "git branch | head -5",
-            "gh api repos/x/y/issues | head -20",
-        ):
-            with self.subTest(command=command):
-                self.assertAsked(command)
-
-    def test_reason_names_the_detected_limit(self):
-        """診断文が、検出した数値そのものを名指しする。"""
-        self.assertAsked("gh pr list | head -8", contains="8")
-
-    def test_head_tail_forms_are_all_detected(self):
-        """`-N`／`-n N`／`-nN`／`--lines=N`のいずれの書き方も拾う。"""
-        for command in (
-            "gh pr list | head -8",
-            "gh pr list | head -n 8",
-            "gh pr list | head -n8",
-            "gh pr list | head --lines=8",
-        ):
-            with self.subTest(command=command):
-                self.assertAsked(command)
-
-    def test_bare_head_without_a_number_is_allowed(self):
-        """数の無い`head`／`tail`（既定10行）は対象外にする。
-
-        **数が一切commandに現れない呼び出しまで拾うと、閲覧全般を止めることになる。**
-        """
-        self.assertAllowed("gh pr list | head")
-        self.assertAllowed("gh issue list | tail")
-
-    def test_head_tail_on_unrelated_command_is_allowed(self):
-        """対象commandではない出力を`head`へ渡す形は見ない。"""
-        self.assertAllowed("gh pr view 1 | head -8")
-        self.assertAllowed("head -20 file.txt")
-        self.assertAllowed("cat file.txt | head -8")
-
-    def test_max_count_on_git_log_and_rev_list_is_asked(self):
-        """`git log`／`git rev-list`の`-n`／`--max-count`をaskする。"""
-        for command in (
-            "git log -n 20",
-            "git log -n20",
-            "git rev-list --max-count=5 HEAD",
-        ):
-            with self.subTest(command=command):
-                self.assertAsked(command)
-
-    def test_git_log_without_max_count_is_allowed(self):
-        """`-n`／`--max-count`が無い`git log`は対象外にする。"""
-        self.assertAllowed("git log --oneline")
-        self.assertAllowed("git log")
-
-    def test_limit_on_gh_list_commands_is_asked(self):
-        """`gh pr list`／`gh issue list`の`--limit`／`-L`をaskする。"""
-        for command in (
-            "gh pr list --limit 50",
-            "gh issue list --limit=50",
-            "gh pr list -L 50",
-            "gh pr list -L50",
-        ):
-            with self.subTest(command=command):
-                self.assertAsked(command)
-
-    def test_gh_list_without_limit_is_allowed(self):
-        """`--limit`を指定しない呼び出し（既定30件）は、`--json`が無ければ対象外にする。
-
-        **これらのcommandを閲覧のためだけに使う頻度は非常に高く、`--limit`省略は
-        そのほとんどを占める。**明示的な数が無い呼び出しまで対象にすると、通常の
-        閲覧が毎回止まる。
-        """
-        self.assertAllowed("gh pr list")
-        self.assertAllowed("gh issue list")
-
-    def test_json_without_limit_is_asked(self):
-        """`--json`が付いているが`--limit`が無い場合はaskする。
-
-        **PM（`deskcat-66`）が2026-09-05に実測で見つけた反転を塞ぐ。**`--limit`を
-        明示する正しい書き方はaskで止まり、省略して既定30件で黙って切れる書き方が
-        素通りしていた。`--json`（機械可読）が付いている場合に限り、`--limit`省略も
-        対象へ入れる。
-        """
-        for command in (
-            "gh issue list --json number,title",
-            "gh pr list --json number",
-            "gh issue list --json=number",
-        ):
-            with self.subTest(command=command):
-                self.assertAsked(command, contains="--json")
-
-    def test_json_with_small_limit_is_asked_for_the_limit_reason(self):
-        """`--json`と、閾値未満の`--limit`が両方あるときは、`--limit`側の理由でaskする。
-
-        **4は3の穴埋めであり、3が既にaskする場合に重ねて別のaskを出さない。**
-        """
-        self.assertAsked(
-            "gh issue list --json number,title --limit 50", contains="--limit 50"
-        )
-
-    def test_json_with_large_limit_is_allowed(self):
-        """`--json`が付いていても、`--limit`が閾値以上なら通す。
-
-        **PM（`deskcat-66`）の決定4件のうちの1つ（2026-09-05）。**`--limit`を
-        実際の総数以上に明示した書き方まで止めると、規則を守った側が損をする。
-        """
-        self.assertAllowed("gh issue list --state open --limit 1000 --json number")
-
-    def test_json_on_unrelated_command_is_allowed(self):
-        """対象commandではない`--json`は見ない。"""
-        self.assertAllowed("gh api repos/x/y/issues --jq .[].number")
-
-    def test_gh_api_limit_is_not_judged(self):
-        """`gh api`の`--paginate`要否は対象外にする。
-
-        エンドポイントによってpaginationの要否が変わり、字句だけでは判定できない。
-        推測で拾うと誤検知になる。`gh api`はpipeで`head`／`tail`へ渡す形だけを見る。
-        """
-        self.assertAllowed("gh api repos/x/y/issues")
-        self.assertAllowed("gh api repos/x/y/issues --paginate")
-
-    def test_limit_below_threshold_is_asked(self):
-        """閾値未満の`--limit`はaskする。"""
-        for command in ("gh pr list --limit 50", "gh pr list --limit 999"):
-            with self.subTest(command=command):
-                self.assertAsked(command)
-
-    def test_limit_at_or_above_threshold_is_allowed(self):
-        """閾値以上の`--limit`は通す。
-
-        **PMが実測で見つけた反転の本体（2026-09-05）。**規則どおり大きく明示した
-        書き方が毎回止まると、規則を破って省略する側が静かに通ることになり、
-        この検査が守りたい向きと逆になる。閾値の根拠はhookのdocstringにある実測
-        （Issue 135件／Pull Request 217件／board item 352件、いずれも全state、
-        2026-09-05時点）であり、この3つの3倍前後に設定した。
-        """
-        for command in ("gh pr list --limit 1000", "gh pr list --limit 1500"):
-            with self.subTest(command=command):
-                self.assertAllowed(command)
-
-    def test_limit_non_numeric_value_is_not_judged_as_large(self):
-        """`--limit`の値が数値でなければ「大きい」とみなさず、askする。
-
-        判定できない値を安全側（大きいと仮定して通す）へ倒さない。
-        """
-        self.assertAsked("gh pr list --limit abc")
-
-    def test_duplicate_limit_uses_the_last_value(self):
-        """`--limit`の重複指定は最後の値で判定する（`#355`のreview指摘）。
-
-        GitHub CLIのscalar型`--limit`は、重複指定時に最後の値が有効になる。
-        `--limit 1000 --limit 50`の実効値は`50`であり、最初の値（1000、閾値以上）
-        で「大きい」と誤判定してはならない。
-        """
-        self.assertAsked(
-            "gh pr list --limit 1000 --limit 50 --json number", contains="--limit 50"
-        )
-
-    def test_global_option_before_subcommand_is_detected(self):
-        """subcommandの前のglobal optionを見落とさない（`#355`のreview指摘）。
-
-        `git -C <path> log`／`gh --repo <owner/repo> pr list`は、subcommandの
-        前にrepositoryを指定するglobal optionを置く。`_match_target`が
-        executableの直後だけを見ると、これらを対象外と誤判定して切り詰めを
-        見逃す。
-        """
-        for command in (
-            "git -C /tmp/repo log -n 1",
-            "gh --repo owner/repo pr list --limit 1",
-            "gh -R owner/repo issue list --limit 1",
-        ):
-            with self.subTest(command=command):
-                self.assertAsked(command)
-
-    def test_compound_command_is_inspected(self):
-        """`cd x && gh pr list | head -8`を見落とさない。"""
-        self.assertAsked("cd /tmp && gh pr list | head -8")
-
-    def test_unrelated_commands_are_allowed(self):
-        """対象command以外は見ない。"""
-        for command in ("git status", "ls -la", "gh pr view 1 --json state"):
-            with self.subTest(command=command):
-                self.assertAllowed(command)
-
-    def test_help_is_not_judged(self):
-        """helpの表示だけを求める呼び出しは何も列挙しないため対象外にする。"""
-        for command in (
-            "gh pr list --help",
-            "gh pr list --limit 50 --help",
-            "git log --help -n 5",
-        ):
-            with self.subTest(command=command):
-                self.assertAllowed(command)
-
-    def test_skip_environment_disables_the_guard(self):
-        """逃げ道が効く。"""
-        code, output = _invoke(
-            TRUNCATION_GUARD, "gh pr list | head -8",
-            environment={"DESKCAT_SKIP_TRUNCATION_GUARD": "1"},
-        )
-        self.assertEqual(code, 0)
-        self.assertIsNone(output)
-
-    def test_broken_input_does_not_block(self):
-        """hookの入力やcommandが壊れていることを、対象commandの問題として扱わない。"""
-        result = subprocess.run(
-            [sys.executable, TRUNCATION_GUARD], input="{ではないJSON",
-            capture_output=True, text=True, encoding="utf-8", timeout=60,
-        )
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.strip(), "")
-        self.assertAllowed('gh pr list --limit "閉じていない')
 
 
 WORKTREE_GUARD = str(SCRIPTS_ROOT / "hooks" / "worktree_guard.py")
@@ -3062,13 +3047,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
 
     `branch_base_guard`と`gh_metadata_guard`は
     `invocations`で呼び出しを探す。**2行目が見えないと、止める門が通常の書き方で
-    反応しない。**（`deny`を出すhookはこの3つに限らない。`inspector_readonly_guard.py`も
-    出す。**あちらは自分で行分割しているため、改行については変わらない。**
-    ただし**コメントの除去では判定が動く**。動く向きと、動かない形は
-    `InspectorReadonlyGuardTests`の`test_comment_only_line_is_allowed`／
-    `test_denied_option_inside_a_comment_is_no_longer_refused`／
-    `test_comment_after_a_separator_stays_refused`／
-    `test_comment_cannot_satisfy_a_required_option`が固定する。）
+    反応しない。**
 
     **実測の条件（bash／python3／gitの版）は`hooks/command_line.py`のdocstringが持つ。**
     """
@@ -3228,31 +3207,117 @@ class CommandLineSegmentsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
-    def test_separator_without_a_leading_space_is_still_missed(self):
-        """**`;`／`&&`の直前に空白が無い形は今も素通りする。**#389では直していない。
-
-        `shlex`は空白でしか語を切らないため、`x;`が1語になり`git`がcommand位置から
-        外れる。**bashは両方を実行する。**`inspector_readonly_guard.py`は
-        **引用の外のmetacharacterを生の行へ当てる形**で別に塞いでいる（ADR-0020）。
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGの「取り切れていないもの」も直す。
-        """
+    def test_separator_without_a_leading_space_is_caught(self):
+        """`;`／`&&`／`||`／`|`の前後に空白が無い形も拾う（#833。前は`x;`が1語になり素通りした）。"""
         for command in (
             "cat x; git push origin develop",
             "cat x;git push origin develop",
             "cat x&&git push origin develop",
+            "cat x|git push origin develop",
+            "(cd x)&&git push origin develop",
+            "(cd x);git push origin develop",
+            "a||git push origin develop",
+            "echo $((1+2));git push origin develop",
+            "v=${x%(*};git push origin develop",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    command_line.invocations(command, "git"), [["push", "origin", "develop"]]
+                )
+
+    def test_separator_without_a_leading_space_is_not_added_for_evidence(self):
+        """`glued_separators=False`では、前と同じく空白だけで分ける（`stop_claim_guard.py`が使う）。"""
+        self.assertEqual(
+            command_line.invocations("cat x;git push origin develop", "git", glued_separators=False),
+            [],
+        )
+
+    def test_glued_paren_and_background_are_still_missed(self):
+        """**`(`／`)`／`&`の前後に空白が無い形は今も素通りする。**#833では`;`／`&&`／`||`／`|`だけを足した。
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。**直したらこのtestが落ちる。**
+        """
+        for command in (
+            "(git push origin develop)",
+            "cd x;(git push origin develop)",
+            "a &&(git push origin develop)",
+            "cat x|&git push origin develop",
+            "echo \\>&git push origin develop",
+            "echo \\>|git push origin develop",
         ):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "git"), [])
 
-    def test_command_substitution_on_one_line_is_still_missed(self):
-        """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**#389では直していない。
+    def test_added_calls_come_after_every_line_of_the_plain_calls(self):
+        """前の行から足した呼び出しが、後ろの行の前の呼び出しより先に来ない（#843 の CodeRabbit）。
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。
+        `branch_base_guard.py`は最初に見つかった branch の作成で決める。1行目から足した
+        `hotfix/`が先に来ると、2行目の`feature/tmp`の基点の検査を飛ばしていた。
+        """
+        command = "echo ok;git checkout -b hotfix/tmp\ngit checkout -b feature/tmp"
+        self.assertEqual(
+            command_line.invocations(command, "git"),
+            [["checkout", "-b", "feature/tmp"], ["checkout", "-b", "hotfix/tmp"]],
+        )
+
+    def test_calls_split_by_a_glued_separator_are_added(self):
+        """区切りの記号で切れた呼び出しを足す（#833の5〜7巡目）。
+
+        前は切れ端と見て落とし、`gh issue close 12 -c done;gh issue close 1`の`#1`と、
+        `gh pr merge 12 --squash;gh pr merge 1`のPR #1が検査されずに通った。
+        """
+        cases = {
+            ("gh issue close 12 -c done;gh issue close 1", "gh"): [
+                ["issue", "close", "12", "-c", "done;gh", "issue", "close", "1"],
+                ["issue", "close", "12", "-c", "done"], ["issue", "close", "1"]],
+            ("gh pr merge 12 --squash;gh pr merge 1", "gh"): [
+                ["pr", "merge", "12", "--squash;gh", "pr", "merge", "1"],
+                ["pr", "merge", "12", "--squash"], ["pr", "merge", "1"]],
+            ("git reset --hard;echo x", "git"): [["reset", "--hard;echo", "x"], ["reset", "--hard"]],
+            ("gh issue close 12;echo done", "gh"):
+                [["issue", "close", "12;echo", "done"], ["issue", "close", "12"]],
+            # 切れ目より後ろの置換は、区切りを無視する理由にならない（#833の6巡目）。
+            ("git reset --hard; echo ${PWD}", "git"):
+                [["reset", "--hard;", "echo", "${PWD}"], ["reset", "--hard"]],
+            ('git reset --hard;echo "done $(date)"', "git"):
+                [["reset", "--hard;echo", "done $(date)"], ["reset", "--hard"]],
+            ("gh issue close 12 -c $(date);gh issue close 1", "gh"):
+                [["issue", "close", "12", "-c", "$(date);gh", "issue", "close", "1"],
+                 ["issue", "close", "12", "-c", "$(date)"], ["issue", "close", "1"]],
+        }
+        for (command, program), expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, program), expected)
+
+    def test_a_call_cut_inside_a_substitution_is_still_added(self):
+        """**置換の中の`|`／`;`で切れた呼び出しも足す。止めすぎになる。**（#833の7巡目で手当てをやめた）
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。前の分け方の呼び出しは先頭に
+        そのまま残り、切れた呼び出しが後ろに足される。**直したらこのtestが落ちる。**
+        """
+        cases = {
+            ("gh pr create --body-file f $(cat x|tr a b) --project p", "gh"): [
+                ["pr", "create", "--body-file", "f", "$(cat", "x|tr", "a", "b)", "--project", "p"],
+                ["pr", "create", "--body-file", "f", "$(cat", "x"]],
+            ("git reset `git rev-parse HEAD|head -1` --hard", "git"): [
+                ["reset", "`git", "rev-parse", "HEAD|head", "-1`", "--hard"],
+                ["reset", "`git", "rev-parse", "HEAD"]],
+        }
+        for (command, program), expected in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, program), expected)
+
+    def test_command_substitution_on_one_line_is_still_missed(self):
+        """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
+
+        CONTRIBUTINGの「取り切れていないもの」に書いた形である。置換の中の`(`／`)`／`;`で
+        語を切ると、閉じの`)`が区切りになり後ろの引数が落ちるので切らない（#833の2巡目）。
         **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
         **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
         """
         for command in (
             "echo $(git push origin develop)",
+            'echo "$(git push origin develop)"',
             "eval 'git push origin develop'",
         ):
             with self.subTest(command=command):
@@ -3465,22 +3530,77 @@ class CommandLineSegmentsTests(unittest.TestCase):
             command_line.invocations("echo 'x\ngit push origin develop", "git"), []
         )
 
+    def test_separator_attached_to_the_previous_word_still_splits(self):
+        """`;`などが前の語に付いていても区切る（#833）。
+
+        前は`shlex.split`で分けていたので、`cd x; gh issue close 12`の`x;`が1語になり、
+        後ろの`gh`を拾わず、closeの検査が掛からずに通った。引用の中の`;`は区切らない。
+        """
+        for command in ("cd /x; gh issue close 12", "true;gh issue close 12",
+                        "cd /x&&gh issue close 12", "a||gh issue close 12",
+                        "cat x|gh issue close 12"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    command_line.invocations(command, "gh"), [["issue", "close", "12"]]
+                )
+        self.assertEqual(
+            command_line.invocations("gh pr create --body 'a;b' --title x#y", "gh"),
+            [["pr", "create", "--body", "a;b", "--title", "x#y"]],
+        )
+
+    def test_substitution_keeps_the_following_arguments(self):
+        """置換の後ろの引数を、前と同じく呼び出しの引数に残す（#833の2巡目）。
+
+        置換の中の`)`で語を切ると、`--hard`や`--body`が検査から落ちる。**前の分け方の呼び出しは
+        先頭に必ず残る**ので、先頭を見る（足した呼び出しは後ろに並ぶ）。
+        """
+        cases = {
+            "git reset $(git rev-parse HEAD) --hard": ["reset", "$(git", "rev-parse", "HEAD)", "--hard"],
+            "git reset HEAD~$((n-1)) --hard": ["reset", "HEAD~$((n-1))", "--hard"],
+            "git reset ${R%;*} --hard": ["reset", "${R%;*}", "--hard"],
+            "git push $(echo origin) develop --dry-run":
+                ["push", "$(echo", "origin)", "develop", "--dry-run"],
+        }
+        for command, arguments in cases.items():
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "git")[0], arguments)
+        self.assertEqual(
+            command_line.invocations("diff <(git show a) b;git push origin develop", "git"),
+            [["push", "origin", "develop"]],
+        )
+
+    def test_noclobber_redirect_is_not_a_pipe(self):
+        """`>|`はredirectのまま1語にする（#833）。"""
+        self.assertEqual(
+            command_line.invocations("gh issue close 12 >|log", "gh"),
+            [["issue", "close", "12", ">|log"]],
+        )
+
+    def test_redirect_stays_one_word(self):
+        """redirectは前と同じく1語のままにする（#833の1巡目）。
+
+        `2>/dev/null`を`2`、`>`、`/dev/null`に分けると、`gh issue close 2>/dev/null 12`の
+        対象を#2と読み、`git checkout main 2>/dev/null`の`2`と`/dev/null`をpathspecと読む。
+        """
+        cases = {
+            "gh issue close 2>/dev/null 12": [["issue", "close", "2>/dev/null", "12"]],
+            "git checkout main 2>/dev/null": [["checkout", "main", "2>/dev/null"]],
+            "git log 2>&1|cat": [["log", "2>&1|cat"], ["log", "2>&1"]],
+            "git log &>out;git status": [["log", "&>out;git", "status"], ["log", "&>out"], ["status"]],
+        }
+        for command, expected in cases.items():
+            with self.subTest(command=command):
+                program = "gh" if command.startswith("gh") else "git"
+                self.assertEqual(command_line.invocations(command, program), expected)
+
     def test_tokenize_still_treats_newline_as_whitespace(self):
-        """**`tokenize`は変えていない。**語の切り方を`truncation_guard.py`と
-        `inspector_readonly_guard.py`が共有している。
+        """**`tokenize`は改行を語として返さない。**語の切り方をhookが共有している。
 
         改行を語として返すようにすると、それらの判定まで動く。
-        **区切りの追加は`segments`側で持つ。**
+        **改行の区切りは`segments`側で持つ。**
         """
         self.assertEqual(
             command_line.tokenize("cat x\ngit push"), ["cat", "x", "git", "push"]
-        )
-
-    def test_command_starts_splits_on_newline_too(self):
-        """`command_starts`も`segments`で分ける。**片方だけだと定義がずれる。**"""
-        self.assertEqual(
-            command_line.command_starts("sudo cat x\nFOO=1 git show HEAD"),
-            [(("sudo",), "cat"), (("FOO=1",), "git")],
         )
 
     # `git`の呼び出しを記録するだけのshim。**PATHの先頭へ置いて本物を隠す。**
@@ -3619,8 +3739,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         **`BASH_CASES`と同じ仕組みで、一致しないことの方を測る。**引数の中身だけがずれる形も、
         起動の有無や回数がずれる形も入れてある。
 
-        **ここに在るのは乖離の全件ではない。**`;`の直前に空白が無い形は
-        `test_separator_without_a_leading_space_is_still_missed`が、引用の中の`\\`改行は
+        **ここに在るのは乖離の全件ではない。**引用の中の`\\`改行は
         `CodeRabbitGateTests.test_line_continuation_inside_the_body_is_still_missed`が固定しており、
         **bashと突き合わせる形では測っていない。**
         """
@@ -3661,19 +3780,160 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 self.assertEqual(command_line.segments(command), [])
 
 
+GIT_HOOK_BYPASS_GUARD = str(SCRIPTS_ROOT / "hooks" / "git_hook_bypass_guard.py")
+
+
+class GitHookBypassGuardTests(unittest.TestCase):
+    """git の hook を飛ばす操作を止める hook の test（#814 の作業リストの10）。
+
+    **止めない形も、止める形と同じだけ見る。**`.githooks` を指す形と、push の `-n`（dry run）を
+    止めると、勧めている書き方まで使えなくなる。
+    """
+
+    def assertDenied(self, command, contains=None):
+        code, output = _invoke(GIT_HOOK_BYPASS_GUARD, command)
+        self.assertEqual(code, 0, command)
+        self.assertIsNotNone(output, f"通してしまった: {command}")
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny", command)
+        if contains:
+            self.assertIn(contains, _reason(output))
+
+    def assertAllowed(self, command):
+        code, output = _invoke(GIT_HOOK_BYPASS_GUARD, command)
+        self.assertEqual(code, 0, command)
+        self.assertIsNone(output, f"止めてしまった: {command}")
+
+    def test_commit_without_verification_is_denied(self):
+        for command in (
+            "git commit --no-verify -m x",
+            "git commit --no-veri -m x",
+            "git commit -n -m x",
+            "git commit -nm x",
+            "git commit -anm x",
+            "git -C /x commit --no-verify -m x",
+            # 値を次の語で取る global option の後ろの subcommand も読む（PR #847 の review 指摘）。
+            "git --attr-source HEAD commit --no-verify -m x",
+            "git --shallow-file x commit --no-verify -m x",
+            # `=` でつないだ形は前から止まる。網羅のために置く（回帰の test ではない）。
+            "git --attr-source=HEAD commit --no-verify -m x",
+            "cd /x && git commit -n -m x",
+            "cd /x;git commit -n -m x",
+            "git commit -m -- -n",
+            "git commit -m -- -na",
+            "git commit -m -- --no-veri",
+            "git commit --message -- -na",
+            "git commit -nmfix1",
+            "git commit -nm日本語",
+            "git commit -nF-",
+            "git commit -anm\"x y\"",
+            # 止めすぎ（module の docstring の1）。語の位置を見ない。
+            "git commit -m -n",
+            "git commit -F msg.txt -- -n",
+            "git commit -m \"-n flag\"",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, "--no-verify")
+
+    def test_push_without_verification_is_denied(self):
+        for command in ("git push --no-verify", "git push --no-verify origin develop",
+                        "git -c credential.helper= push --no-verify",
+                        "git --shallow-file x push --no-verify"):
+            with self.subTest(command=command):
+                self.assertDenied(command, "git push --no-verify")
+
+    def test_hooks_path_change_is_denied(self):
+        for command in (
+            "git -c core.hooksPath=/dev/null commit -m x",
+            "git -c core.hookspath= commit -m x",
+            "git -c CORE.HOOKSPATH=./.githooks commit -m x",
+            "git -c core.hooksPath commit -m x",
+            "git --config-env core.hooksPath=H commit -m x",
+            "git --config-env=core.hooksPath=H commit -m x",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, "hook の場所を変えている")
+
+    def test_hooks_path_through_the_environment_is_not_checked(self):
+        """環境変数の形は止めない（module の docstring。3巡で収まらず限界にした）。"""
+        for command in (
+            "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x",
+            "export GIT_CONFIG_KEY_0=core.hooksPath",
+            "cd /x;GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x git commit -m x",
+            "sudo GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
+            "declare -x GIT_CONFIG_KEY_0=core.hooksPath",
+            "if true; then export GIT_CONFIG_KEY_0=core.hooksPath; fi",
+            "echo GIT_CONFIG_KEY_0=core.hooksPath",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_config_write_of_hooks_path_is_denied(self):
+        for command in (
+            "git config core.hooksPath /dev/null",
+            "git config --local core.hooksPath .githooks",
+            "git config --unset core.hooksPath",
+            "git config unset core.hooksPath",
+            "git config set core.hooksPath x",
+            "git config core.hooksPath get",
+            "git config core.hooksPath /dev/null --local",
+            "git config --unset-al core.hooksPath",
+            "git config -- core.hooksPath -x",
+            "git config --comment get core.hooksPath /dev/null",
+            "git config --file list core.hooksPath x",
+            # 止めすぎ（module の docstring の4）。`config` の直後が読む形でない読み出しも止める。
+            "git config core.hooksPath",
+            "git config --show-origin core.hooksPath",
+            "git config --show-origin --get core.hooksPath",
+            "git config --local --get core.hooksPath",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, "core.hooksPath")
+
+    def test_commands_that_keep_the_hooks_pass(self):
+        for command in (
+            "git commit -m x",
+            "git commit -am x",
+            "git commit -m 'no -n here'",
+            "git -c core.hooksPath=.githooks commit -m x",
+            "git --attr-source HEAD commit -m x",
+            "git push",
+            "git push -n origin develop",
+            "git push --dry-run",
+            "git config --get core.hooksPath",
+            "git config get core.hooksPath",
+            "git config --list",
+            "git config user.name x",
+            "git log -n 3",
+            "echo git commit --no-verify",
+            "GIT_CONFIG_NOSYSTEM=1 git status",
+            "git commit -uno -m x",
+            "git commit -m\"Add main\"",
+            "git commit -C HEAD --amend",
+            "git config --get core.hooksPath .githooks",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_unreadable_input_blocks(self):
+        result = subprocess.run(
+            [sys.executable, GIT_HOOK_BYPASS_GUARD], input=b"\xff\xfe", capture_output=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("git_hook_bypass_guard", result.stderr.decode("utf-8"))
+
+
 class HookPayloadShapeTests(unittest.TestCase):
     """**hookが、mappingでない入力で落ちないことを確かめる**（#242）。
 
     [PR #241](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/241)のreview指摘は`coderabbit_gate.py`に対するものだったが、
     **型で全数走査したら当時の5本すべてに同じ形が残っていた。**指摘は代表例であって全数ではない。
 
-    **後から足したhookもこの一覧へ入れる。**`inspector_readonly_guard.py`は#376で足した。
-    `truncation_guard.py`と`worktree_guard.py`は#325で足した（**前者は#349で入っていた
-    のに、この一覧へ入れ忘れていた。**一覧に無いhookは、壊れても静かに素通りする）。
+    **後から足したhookもこの一覧へ入れる。**一覧に無いhookは、壊れても静かに素通りする。
     """
 
-    HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE,
-             INSPECTOR_GUARD, TRUNCATION_GUARD, WORKTREE_GUARD)
+    HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD, GIT_HOOK_BYPASS_GUARD)
 
     MALFORMED = (
         "[]",
@@ -3698,7 +3958,6 @@ class HookPayloadShapeTests(unittest.TestCase):
                         env={**os.environ,
                              "DESKCAT_SKIP_GH_GUARD": "",
                              "DESKCAT_SKIP_BASE_GUARD": "",
-                             "DESKCAT_SKIP_TRUNCATION_GUARD": "",
                              "DESKCAT_SKIP_WORKTREE_GUARD": ""},
                     )
                     self.assertEqual(result.returncode, 0,
@@ -3709,957 +3968,18 @@ class HookPayloadShapeTests(unittest.TestCase):
                                      f"{Path(script).name} が止めてしまった")
 
 
-class InspectorReadonlyGuardTests(unittest.TestCase):
-    """検査 subagent の`Bash`を読み取りだけに絞るhook（#376）。
-
-    **allowlistである。**「通ってはいけないもの」を数え上げるのではなく、
-    通ってよいものだけを列挙し、それ以外が落ちることを確かめる。
-    """
-
-    # **`diff`／`show`／`log`／`blame`は`--no-ext-diff --no-textconv`が要る。**
-    # option 無しでも git config の外部 helper が走るため（`GIT_HELPER_SUBCOMMANDS`）。
-    HELPER = "--no-ext-diff --no-textconv"
-
-    ALLOWED = (
-        f"git show {HELPER} HEAD",
-        f"git -C /tmp/wt --no-pager diff {HELPER} origin/main..HEAD",
-        f"git log {HELPER} --oneline -20",
-        f"git diff {HELPER} HEAD~1 HEAD",
-        f"git blame {HELPER} AGENTS.md",
-        "git rev-parse HEAD",
-        "git merge-base --is-ancestor a b",
-        f"git show {HELPER} HEAD:AGENTS.md",
-        # subcommandの後ろの`-c`はmergeのcombined diffであり読み取り専用である
-        f"git log {HELPER} -c HEAD",
-        # `--output`への前方一致で誤爆させない
-        f"git log {HELPER} --output-indicator-new=X --oneline",
-        "git grep -n pattern",
-        # **引数の中の`FOO=bar`は代入ではない。**command位置だけを見る
-        "grep FOO=bar AGENTS.md",
-        f"git diff {HELPER} -- file=1",
-        "cat AGENTS.md",
-        "wc -l AGENTS.md",
-        "head -40 AGENTS.md",
-        # **`--no-optional-locks`はglobal位置に要る**
-        "git --no-optional-locks status",
-        # `rg`の`--pre`と前方一致で誤爆させない
-        "rg --pre-glob *.md pattern",
-        "rg -n pattern AGENTS.md",
-    )
-
-    DENIED = (
-        # 書き込みcommandそのもの
-        "rm -rf /",
-        "sed -i s/a/b/ AGENTS.md",
-        "cp a b",
-        "tee out",
-        # 書ける経路を持つ「読み取りに見える」command
-        "sort -o out in",
-        "uniq in out",
-        # 任意codeを実行できるもの
-        "python3 -c 'print(1)'",
-        "sh -c 'rm x'",
-        "bash -lc 'rm x'",
-        "xargs rm",
-        # 状態を変えるgit subcommand
-        "git checkout -- .",
-        "git commit -m x",
-        "git branch -D develop",
-        "git config --global user.name x",
-        "git push origin develop",
-        # subcommandが無い
-        "git",
-        # `shlex`が空白でしか切らないために潰れる形
-        "cat a>b",
-        "cat a;rm -rf /",
-        "git show HEAD > /tmp/x",
-        "git show --no-ext-diff --no-textconv HEAD | tee f",
-        # **#396の改訂の途中でbashと食い違い、実測して戻した2形。**
-        # **向きは逆である。**1つ目は穴（途中の版が通していた）、
-        # 2つ目は過検出（途中の版は`b`をallowlist外として拒否していた。bashは何も実行しない）。
-        # 改訂前（`origin/develop`）も改訂後も拒否する。詳細はADR-0020が持つ。
-        # 個別のtestは`test_quoted_separator_word_is_still_refused`と
-        # `test_pipe_inside_a_comment_is_not_a_stage`が持つ。
-        # **ここへも置くのは、allowlist／denylistの一括走査から外れないようにするためである。**
-        "rg pattern '{' cat --pre sha1sum AGENTS.md",
-        "cat AGENTS.md # note a | b",
-        "echo $(rm -rf /)",
-        "echo `rm -rf /`",
-        # 改行で並べた2つ目のcommand
-        "git show HEAD\nrm -rf /",
-        # 語へ分けられない
-        "cat 'unclosed",
-        # **subcommandが読み取り専用でも、gitのoptionが任意commandを実行する**
-        "git -c core.pager=rm log",
-        "git -ccore.pager=rm log",
-        "git --config-env=core.pager=P log",
-        "git --exec-path=/tmp show",
-        "git grep -Oless pattern",
-        "git grep --open-files-in-pager=rm x",
-        # **subcommandが読み取り専用でも、fileを書くoption**
-        "git diff --output=/tmp/x",
-        # 環境変数の代入だけで任意commandを起動できる
-        "GIT_EXTERNAL_DIFF=rm git show HEAD",
-        "env GIT_EXTERNAL_DIFF=rm git show HEAD",
-        # **前置語は allowlist の外側から実行の権限や解決先を変える**
-        "sudo cat /etc/shadow",
-        "env cat AGENTS.md",
-        "exec cat AGENTS.md",
-        "command cat AGENTS.md",
-        "nohup cat AGENTS.md",
-        "time cat AGENTS.md",
-        # **program をbasenameで認可しない。**名前が一致するだけの別の実行fileである
-        "./git show HEAD",
-        "../git log",
-        "/tmp/cat file",
-        "/usr/bin/git status",
-        "/usr/bin/git --no-optional-locks status",
-        # **`rg`のoptionが任意commandを起動する**
-        "rg --pre /tmp/evil.sh pattern",
-        "rg --pre=/tmp/evil.sh pattern",
-        "rg --hostname-bin /tmp/evil.sh pattern",
-        # **`git status`は既定で`.git/index`を書く。**global位置の指定でなければ通さない
-        "git status",
-        "git status --no-optional-locks",
-        # **外部 helper を明示的に起動するoption**
-        "git diff --ext-diff HEAD~1 HEAD",
-        "git show --textconv HEAD:AGENTS.md",
-        "git grep --textconv pattern",
-        "git cat-file --filters HEAD:AGENTS.md",
-        # **option 無しでも helper は走る。**両方の明示が無ければ通さない
-        "git diff HEAD~1 HEAD",
-        "git show HEAD",
-        "git log -p",
-        "git blame AGENTS.md",
-        "git diff --no-ext-diff HEAD~1 HEAD",
-        "git show --no-textconv HEAD",
-    )
-
-    def test_help_option_is_refused_because_it_hijacks_the_subcommand(self):
-        """**`git <cmd> --help`は`git help <cmd>`へ書き換わる**（実測）。
-
-        `git version --help`と`git --no-optional-locks status --help`で man が出力された。
-        **guardは`version`／`status`を見ているのに、gitが実行するのは`help`である。**
-        `man`は`ALLOWED_PROGRAMS`に無いが、git 経由で起動する。
-
-        **3例目の`git rev-parse HEAD --help`は書き換わらない形である。**
-        書き換わるのは global option を剥いだ後の先頭に`--help`が来たときだけである。
-        **意図した過剰拒否として固定する。**位置の判定を増やすより単純である。
-        """
-        for command in ("git version --help",
-                        "git --no-optional-locks status --help",
-                        "git rev-parse HEAD --help"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-
-    def test_grep_pager_option_is_refused_when_abbreviated(self):
-        """**短縮拒否を`cat-file`へ限定しない。**
-
-        限定していたとき、`git grep --open-files-in-pag=sha1sum` で
-        **`ALLOWED_PROGRAMS`に無い`sha1sum`が実際に実行された**（実測）。
-        `git grep --textc` も通っていた。**subcommandを数え上げると数え漏れが穴になる。**
-        """
-        # **`--ext-di`は穴ではない。**diff 系の parser は短縮を受け付けず、git 自身が落とす。
-        # **予防として同じ扱いにしている**ことを固定する。
-        # **必須flagを先に置く。**置かないと位置判定で落ち、短縮判定が壊れても通ってしまう。
-        for command in ("git grep --open-files-in-pag=sha1sum AGENTS -- AGENTS.md",
-                        "git grep --textc zzz -- AGENTS.md",
-                        "git diff --no-ext-diff --no-textconv --ext-di HEAD"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-
-    def test_separator_looking_arguments_are_refused(self):
-        """**単独の区切り語も拒否する**（実測で迂回できた）。
-
-        `shlex`は引用符を剥いだ後の語を返すため、**bashが literal な引数として渡す語と
-        区別が付かない。**`rg <pattern> { cat --pre <command> <file>`では、
-        `command_line.invocations`が`{`で invocation を切り、**その先が無検査になった。**
-        検査 subagent の中で実行したところ、**`ALLOWED_PROGRAMS`に無い`/usr/bin/uname`が
-        実際に起動した。**
-
-        **`|`だけは#396で外した。**pipeは区間へ割って区間ごとに検査する。
-        **残りの区切り語は、クォートしていても拒否する。**引用の外かどうかでは判定できない。
-        切る位置を決めるのは`command_line`の側であり、**引用符を剥いだ後の語しか見ないためである。**
-        """
-        # **`command_line.SEPARATORS`のうち`|`以外の全件が拒否されること。**
-        # `!`は`FORBIDDEN_OUTSIDE_QUOTES`に入れてある。入れないと、metacharacter検査だけでは
-        # 素通りし、**`rg <pattern> ! cat --pre sha1sum <file>`で`sha1sum`が実際に起動した。**
-        # **この形にしておけば、共有moduleへ区切りが増えても穴にならない。**
-        for separator in sorted(command_line.SEPARATORS - {"|"}):
-            with self.subTest(separator=separator):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(
-                        f"rg pattern {separator} cat --pre sha1sum AGENTS.md"),
-                    f"区切り語 {separator!r} が素通りする")
-        for command in ("rg Linux ! cat --pre sha1sum AGENTS.md",
-                        "git grep Linux ! cat -O sha1sum",
-                        "rg Linux { cat --pre /usr/bin/uname AGENTS.md",
-                        "git diff --no-ext-diff --no-textconv { cat --output=/tmp/x HEAD",
-                        "git grep Linux { cat -O/bin/date AGENTS.md"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-
-    def test_signature_verification_is_refused(self):
-        """**署名検証は`gpg.program`（既定`gpg`）を起動する**（実測）。
-
-        検査 subagent の中で`git log --show-signature`を実行したところ、
-        **`gpg`が`~/.gnupg`に directory と keybox file を作った。**
-        `ALLOWED_PROGRAMS`に無い program が、guard を通って file を書いた。
-
-        **`--show-signature`を拒否するだけでは閉じない。**`--format=%GK`でも走る。
-        `%G?`／`%GS`／`%GK`は同じ経路であるため、**`%G`を含む語を拒否する。**
-        """
-        for command in ("git log --no-ext-diff --no-textconv --show-signature -1",
-                        "git log --no-ext-diff --no-textconv --show-sig -1",
-                        "git log --no-ext-diff --no-textconv -1 --format=%GK",
-                        "git log --no-ext-diff --no-textconv -1 --pretty=format:%G?",
-                        "git show --no-ext-diff --no-textconv --show-signature HEAD"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        # `%G`を含まない format は通る
-        self.assertIsNone(
-            inspector_readonly_guard.check(
-                "git log --no-ext-diff --no-textconv -1 --format=%H"))
-
-    def test_verbose_status_is_refused(self):
-        """**`git status -vv`はtextconvを走らせる**（実測）。
-
-        `-v`は走らせないが、`-vv`はworking treeのpatchを出す過程でtextconvを呼ぶ。
-        **`status`は`--no-ext-diff --no-textconv`を受理しない**ため、打ち消す形が無い。
-        **verboseそのものを拒否する。**`diff.external`は`-vv`でも走らなかった。
-        """
-        for command in ("git --no-optional-locks status -vv",
-                        "git --no-optional-locks status -v",
-                        "git --no-optional-locks status --verbose",
-                        "git --no-optional-locks status --verb",
-                        "git --no-optional-locks status -sv"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        for command in ("git --no-optional-locks status",
-                        "git --no-optional-locks status --short",
-                        # **他の subcommand の `-v` は巻き込まない。**
-                        "git grep -v pattern",
-                        "git log --no-ext-diff --no-textconv -v"):
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-
-    def test_rg_search_zip_is_refused(self):
-        """**`rg -z`は外部decompressorを起動する。**
-
-        対象fileの拡張子に応じて`gzip`／`xz`／`zstd`等を呼ぶ。**どれも`ALLOWED_PROGRAMS`に無い。**
-
-        **根拠の水準は`--pre`と違う。**`rg --help`で確認できるのはoptionの存在だけであり、
-        **外部processの起動は測っていない。**ripgrepの文書化された挙動に依る拒否である。
-        """
-        for command in ("rg -z pattern", "rg --search-zip pattern", "rg -nz pattern"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        self.assertIsNone(inspector_readonly_guard.check("rg -n pattern"))
-
-    def test_bundled_short_options_are_refused(self):
-        """**short optionは束ねられる**（実測）。
-
-        `git grep -nOzzz`は`-n -O zzz`であり、`token.startswith("-O")`では見えない。
-        **素通りしたとき、gitがpagerとして`zzz`をexecしようとした。**
-        """
-        for command in ("git grep -nOzzz AGENTS -- AGENTS.md",
-                        "git grep -Ozzz x",
-                        "git grep -nO less x"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        for command in ("git grep -n pattern", "git grep -i -n x"):
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-
-    def test_git_version_is_allowed_for_recording_the_environment(self):
-        """**判定は git の version 依存である。**検査 session 側で記録できるようにする。
-
-        `git --version` は**許可していない global option として**拒否される。`git version` と書く。
-        """
-        self.assertIsNone(inspector_readonly_guard.check("git version"))
-        self.assertIsNotNone(inspector_readonly_guard.check("git --version"))
-
-    def test_unlisted_global_option_names_itself_in_the_reason(self):
-        """**拒否理由が原因を名指しする。**
-
-        以前は「`git` に subcommand が無い」としか出ず、どの option が原因か分からなかった。
-        """
-        reason = inspector_readonly_guard.check("git -p log --no-ext-diff --no-textconv")
-        self.assertIsNotNone(reason)
-        self.assertIn("global option", reason)
-        self.assertIn("-p", reason)
-
-    def test_cat_file_denied_options_are_refused_when_abbreviated(self):
-        """**`git cat-file`は短縮綴りを受理する**（実測）。
-
-        `--textcon`／`--textc`／`--te`はすべて`--textconv`として実行された
-        （textconv driver に `echo TEXTCONV_RAN` する script を設定し、
-        **3形とも出力が `TEXTCONV_RAN`、対照の `-p` は file の中身**になった）。
-        **完全一致だけを見ると抜けられる。**
-        """
-        for command in ("git cat-file --textcon HEAD:AGENTS.md",
-                        "git cat-file --te HEAD:AGENTS.md",
-                        "git cat-file --filt HEAD:AGENTS.md"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        self.assertIsNone(inspector_readonly_guard.check("git cat-file -p HEAD:AGENTS.md"))
-
-    def test_abbreviation_denial_does_not_reach_other_subcommands(self):
-        """**短縮拒否を`diff`系へ広げない。**
-
-        `--filter`は`rev-list`の正当な読み取り専用 option であり、`--filters`の短縮ではない。
-        **巻き添えで落とすと検査が止まる。**
-        （`git log --filter=...`は git 2.34.1 では`unrecognized argument`になる。
-        限定の根拠は`rev-list`である。）
-        """
-        self.assertIsNone(
-            inspector_readonly_guard.check("git rev-list --objects --filter=blob:none HEAD"))
-
-    def test_unlisted_global_options_are_refused(self):
-        """**許可していない global option は、値を取るかが分からない**（実測）。
-
-        `git --super-prefix rev-parse submodule--helper x`では、guardが`rev-parse`を、
-        gitが`submodule--helper`を subcommand として読む。
-        **subcommand allowlist も必須 flag も、この読みの上に乗っている。**
-        """
-        for command in ("git --super-prefix rev-parse submodule--helper x",
-                        "git -p log --no-ext-diff --no-textconv",
-                        "git --paginate diff --no-ext-diff --no-textconv"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        for command in ("git -C /tmp/wt --no-pager rev-parse HEAD",
-                        "git --git-dir=/tmp/x rev-parse HEAD"):
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-
-    def test_required_global_option_is_not_satisfied_by_a_value(self):
-        """**値として消費される位置では、必須 option は git へ届かない。**
-
-        `git --namespace --no-optional-locks status`では`--no-optional-locks`が
-        namespace の値になる。**集合検査のままでは「在る」と誤判定する。**
-        """
-        self.assertIsNotNone(
-            inspector_readonly_guard.check("git --namespace --no-optional-locks status"))
-        self.assertIsNone(
-            inspector_readonly_guard.check("git --no-optional-locks status"))
-
-    def test_required_helper_options_must_sit_right_after_the_subcommand(self):
-        """**必須flagはsubcommandの直後2語でなければ、gitへ届かない**（実測）。
-
-        - `git diff -- f --no-ext-diff` — `--`より後ろはpathspecである
-        - `git log -S --no-ext-diff -p` — `-S`が次の語を検索文字列として飲む
-
-        **値を取るoptionを数え上げる形にしない。**位置で決めれば前に何も置けない。
-        """
-        for command in ("git diff -- f --no-ext-diff --no-textconv",
-                        "git log -S --no-ext-diff --no-textconv -p",
-                        "git log --oneline --no-ext-diff --no-textconv"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        # 順序は問わない。**位置だけを見る。**
-        self.assertIsNone(
-            inspector_readonly_guard.check("git diff --no-ext-diff --no-textconv -- f"))
-        self.assertIsNone(
-            inspector_readonly_guard.check("git diff --no-textconv --no-ext-diff HEAD"))
-
-    def test_allowed_commands_pass(self):
-        for command in self.ALLOWED:
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-
-    def test_denied_commands_are_refused(self):
-        for command in self.DENIED:
-            with self.subTest(command=command):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(command),
-                    f"{command!r}が通ってしまう",
-                )
-
-    def test_empty_command_passes(self):
-        """空は拒否理由にしない。**hookは空commandを止める役ではない。**"""
-        for command in ("", "   ", "\n"):
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-
-    def test_newline_is_split_before_tokenizing(self):
-        """**改行で区切った2行目もcommand位置として見る**（#389）。
-
-        `shlex`は改行を空白として扱うため、まとめて`tokenize`へ渡すと
-        `git show rm -rf /`という1つの語列になり、`rm`がcommand位置に来ない。
-
-        **2つを別々に固定する。**`command_line.programs`は`segments`が改行で区切るように
-        なって`rm`を返す。**この hookは自分で行へ割ってから判定するため、hookの経路では
-        `segments`へ改行が渡らない**（`LINE_SPLIT_RE`）。**順序は起こり得ないので主張しない。**
-
-        **1行目は必須optionを満たしておく。**満たさないと`check()`が1行目の理由で返り、
-        **`rm`の行まで届かない**（`git show`は`--no-ext-diff --no-textconv`を要求される。
-        別の検査である）。**allowlistで落ちたことまで、理由の文面で見る。**
-        """
-        self.assertEqual(
-            command_line.programs("git show HEAD\nrm -rf /"), ["git", "rm"]
-        )
-        reason = inspector_readonly_guard.check(
-            f"git show {self.HELPER} HEAD\nrm -rf /")
-        self.assertIsNotNone(reason)
-        self.assertIn("許可していない program のため拒否した: 'rm'", reason)
-
-    def test_carriage_return_is_refused_before_tokenizing(self):
-        """**CRは行の区切りにしない。**`\\r`で割ると、bashの読みと食い違う。
-
-        **bashはCRをcommandの終端として扱わず、語の中のただの文字にする。**
-        一方`shlex.whitespace`は`' \\t\\r\\n'`であり、CRを空白として切る。
-        そのため`command_line`にはCRの後ろがcommand位置に見えず、
-        **`programs`は前のcommandしか返さない。**metacharacter検査でも捕まらない。
-        `LINE_SPLIT_RE`で割るのではなく、**tokenize前に拒否することを固定する。**
-
-        **この形は実測していない。**`Bash` toolへ生のCRを送るとtransportがLFへ正規化する
-        （ADR-0020の`検証`）。**固定するのは`check()`の判定である。**
-        """
-        smuggled = f"git show {self.HELPER} HEAD\rrm -rf /"
-        # **`rm`はcommand位置に見えない。**だから語ごとの検査では捕まらない
-        self.assertEqual(command_line.programs(smuggled), ["git"])
-        # **`LINE_SPLIT_RE`はCRで割らない。**割ると2行目としてbashの読みと食い違う
-        self.assertEqual(
-            len(inspector_readonly_guard.LINE_SPLIT_RE.split(smuggled)), 1)
-        reason = inspector_readonly_guard.check(smuggled)
-        self.assertIsNotNone(reason, "CRを含むcommandが通ってしまう")
-        self.assertIn("復帰文字", reason)
-        # **許可programだけで書いた形でも、CRを含めば拒否する**
-        self.assertIsNotNone(
-            inspector_readonly_guard.check("rg x f\rcat --pre sha1sum f"))
-
-    def test_comment_only_line_is_allowed(self):
-        """コメントだけの行を通す（#389）。**bashは何も実行しない。**
-
-        **以前は`#`という語が`ALLOWED_PROGRAMS`に無いprogramとして拒否されていた。**
-        **語の後ろへ置いた形（`… HEAD # メモ`）は以前から通っている。**command位置ではない。
-        **`#`が引数の位置にある場合も判定は動く。**そちらは
-        `test_denied_option_inside_a_comment_is_no_longer_refused`が固定する。
-        """
-        # `git show`は`--no-ext-diff`と`--no-textconv`を要求される。**別の検査である。**
-        # ここで見たいのはコメントの扱いなので、その要求は満たしておく。
-        read_only = "git show --no-ext-diff --no-textconv HEAD"
-        for command in (
-            "# メモ",
-            f"# メモ\n{read_only}",
-            f"{read_only}\n# メモ",
-            f"{read_only} # メモ",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-
-    def test_comment_after_a_separator_stays_refused(self):
-        """区切りの後ろのコメントは、**コメントを落としても通らない**（#389）。
-
-        同hookは#384で`&&`／`;`という区切り語を、#396で**引用の外のmetacharacterを生の行へ**
-        当てて拒否する（[ADR-0020](../docs/decisions/0020-inspector-readonly-by-hook.md)）。
-        **拒否はコメントを落とす前に決まる。**#389の前後で判定は変わらない。
-        **「コメントを通す」を、区切りを含む行まで広げて読まないために固定する。**
-        """
-        read_only = "git show --no-ext-diff --no-textconv HEAD"
-        for command in (f"{read_only} && # メモ", f"{read_only} # ; rm -rf /"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-
-    def test_denied_option_inside_a_comment_is_no_longer_refused(self):
-        """コメントの中に書いた、拒否される側のoptionは見ない（#389）。
-
-        **bashはどれも渡さない。**同hookのoption検査は`command_line.invocations`越しに
-        引数を読むため、コメントごと落ちる。**#389より前は拒否していた形である**
-        （2026-09-14に実測）。`#`はcommand位置に無く、
-        `test_comment_only_line_is_allowed`の範囲には入らない。
-
-        **穴は開いていない。**コメントの外へ同じoptionを出せば今も拒否する。
-        後半がそれを固定する。
-        """
-        for command in (
-            "git show --no-ext-diff --no-textconv HEAD # --ext-diff",
-            "git version # --help",
-            "git log --no-ext-diff --no-textconv -1 # %GK",
-            "rg -n pattern AGENTS.md # --pre sha1sum",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-        for command in (
-            "git show --no-ext-diff --no-textconv HEAD --ext-diff",
-            "git version --help",
-            "git log --no-ext-diff --no-textconv -1 %GK",
-            "rg -n pattern AGENTS.md --pre sha1sum",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(command),
-                    f"コメントの外でも通ってしまう: {command}",
-                )
-
-    def test_unbalanced_quote_inside_a_comment_is_still_refused(self):
-        """コメントの中に閉じない引用符があれば、行ごと拒否する（#389）。
-
-        **同hookはコメントを落とす前に、生の行を`tokenize`する**（`_check_line`）。
-        そのため「コメントだけの行は通る」は、**行が語へ分けられる場合の話である。**
-        **#389の前後で変わらない**（2026-09-14に実測）。
-        `test_comment_only_line_is_allowed`を、引用符を含むコメントまで広げて
-        読まないために固定する。
-        """
-        self.assertIsNotNone(
-            inspector_readonly_guard.check(
-                "git show --no-ext-diff --no-textconv HEAD # それはできない。don't")
-        )
-
-    def test_comment_cannot_satisfy_a_required_option(self):
-        """コメントに書いたoptionを、要求の充足として数えない（#389）。
-
-        `git diff`／`show`／`log`／`blame`は`--no-ext-diff`と`--no-textconv`の
-        両方を要求する（[ADR-0020](../docs/decisions/0020-inspector-readonly-by-hook.md)）。
-        **この形は#389より前から拒否されている。**#384が2 optionの位置を
-        **subcommandの直後2語**に限ったため、末尾のコメントでは届かない。
-        **コメントを落としても結論は変わらないことを固定する。**
-        """
-        self.assertIsNotNone(
-            inspector_readonly_guard.check(
-                "git diff HEAD # --no-ext-diff --no-textconv")
-        )
-        self.assertIsNotNone(
-            inspector_readonly_guard.check(
-                "git diff # --no-ext-diff --no-textconv HEAD")
-        )
-        self.assertIsNone(
-            inspector_readonly_guard.check(
-                "git diff --no-ext-diff --no-textconv HEAD")
-        )
-
-    def test_quoted_separator_word_is_still_refused(self):
-        """**区切り語は、クォートしていても拒否する**（#384の型。#396でも残した）。
-
-        `_quoting_reason`は引用の中を見ないため、これだけでは破れる。
-        `rg <pattern> '{' cat --pre sha1sum <file>`は、**bashが`{`をliteralな引数として
-        rgへ渡すのに、`invocations`はそこでinvocationを切る。**その結果
-        **`--pre sha1sum`がoption検査へ一度も届かない**（2026-09-14に実測）。
-        **guardがcommandを切る位置と、bashが切る位置がずれる型そのものである。**
-
-        後半が固定するのは、**`invocations`の読み方**である。`--pre`まで届かないことを見る。
-        **bash側の読みは固定していない**（`{`を引数としてrgへ渡すことは2026-09-14に実測したが、
-        この test は bash を起動しない）。
-        """
-        for separator in sorted(command_line.SEPARATORS):
-            with self.subTest(separator=separator):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(
-                        f"rg pattern '{separator}' cat --pre sha1sum AGENTS.md"),
-                    f"クォートした区切り語 {separator!r} が素通りする",
-                )
-        # **`invocations`はクォートを見ないため、`--pre`まで届かない。**
-        # これが拒否を残す理由である。
-        self.assertEqual(
-            command_line.invocations(
-                "rg pattern '{' cat --pre sha1sum AGENTS.md", "rg"),
-            [["pattern"]],
-        )
-
-    def test_pipe_is_allowed_when_every_stage_is_allowlisted(self):
-        """pipeを区間へ割り、**区間ごとに先頭programを検査する**（#396）。
-
-        **read-onlyは各区間で保たれる。**以前は`|`を含む語をそれ自体で拒否していたため、
-        **patternに`|`を1文字も書けず**（`rg -c '^\\|' <file>`は拒否されていた。2026-09-14に旧版で実測）、
-        **`head`と`tail`を繋いで行の窓を取ることもできなかった**（`sed`はallowlistに無い）。
-        `docs/hardware/tbd-register.md`は519行で最長行が6778字あり、
-        **この repository の正本はMarkdownの表で区切り文字が`|`である。**
-        """
-        for command in (
-            "cat AGENTS.md | wc -l",
-            "head -n 752 AGENTS.md | tail -n +735",
-            "rg -n Linux AGENTS.md | head -5",
-            "git log --no-ext-diff --no-textconv --oneline -20 | head -5",
-            "cat AGENTS.md | grep -n Linux | head -3",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNone(inspector_readonly_guard.check(command))
-
-    def test_pipe_stage_outside_the_allowlist_is_refused(self):
-        """**区間のどれか1つでも先頭が allowlist の外なら拒否する**（#396）。
-
-        **pipe を許したことで書き込み経路が開いていないことを固定する。**
-        `tee`／`sh`／`python3`はいずれも`ALLOWED_PROGRAMS`に無い。
-        """
-        for command in (
-            "cat AGENTS.md | tee out.txt",
-            "cat AGENTS.md | sh",
-            "cat AGENTS.md | python3 -c 'open(\"x\",\"w\")'",
-            "cat AGENTS.md | wc -l | tee out.txt",
-            "tee out.txt | cat AGENTS.md",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(command),
-                    f"allowlist 外の区間が通ってしまう: {command}",
-                )
-
-    def test_pipe_inside_a_comment_is_not_a_stage(self):
-        """コメントの中の`|`では区間へ割らない（#396）。**bashも割らない。**
-
-        割ると、**bashが実行しないコメントの後半が独立したcommandとして
-        program allowlistとoption検査へ入る**（`cat f # note a | b`で`b`が
-        許可していないprogramとして落ちた。2026-09-14に実測）。
-
-        **通しはしない。**コメントの中身は一覧の1〜6の対象であり、`;`と同じ扱いにする。
-        `# ; rm -rf /`が拒否されるのと同じ側である。
-        """
-        for command in (
-            "cat AGENTS.md # note a | b",
-            "rg -n Linux AGENTS.md # x | rg --pre /bin/echo y",
-        ):
-            with self.subTest(command=command):
-                reason = inspector_readonly_guard.check(command)
-                self.assertIsNotNone(reason)
-                self.assertIn("コメントの中の", reason)
-        # **`|`を含まないコメントは、7以降の検査を素通りする。**
-        self.assertIsNone(inspector_readonly_guard.check("git version # --help"))
-
-    def test_logical_or_is_not_a_pipe(self):
-        """`||`はpipeではない（#396）。**前が失敗したときに後ろが走る。**
-
-        `_pipe_stages`は`||`で割らないため、`|`が引用の外に残って拒否される。
-        """
-        for command in ("cat AGENTS.md || rm -rf /", "rg pattern || cat --pre sha1sum AGENTS.md"):
-            with self.subTest(command=command):
-                reason = inspector_readonly_guard.check(command)
-                self.assertIsNotNone(reason, f"`||`が通ってしまう: {command}")
-                self.assertIn("`||`", reason)
-
-    def test_empty_pipe_stage_is_refused(self):
-        """pipeの区間が空なら拒否する（#396）。**bashはsyntax errorにする。**"""
-        for command in ("cat AGENTS.md | | wc -l", "| wc -l", "cat AGENTS.md |"):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-
-    def test_quoted_metacharacters_are_allowed(self):
-        """**クォートの中のmetacharacterでは拒否しない**（#396）。
-
-        **bashは展開しない。**以前は`shlex`が引用符を剥いだ後の語を見ていたため、
-        `rg -n 'a|b' <file>`のようなpatternが書けなかった。**この repository の正本は
-        Markdownの表であり、区切り文字が`|`である。**
-        """
-        for command in (
-            "rg -n 'a|b' AGENTS.md",
-            "rg -oP '(?<!\\\\)\\|' AGENTS.md",
-            "rg -n 'foo(bar)' AGENTS.md",
-            "rg -n 'a>b' AGENTS.md",
-            "grep -n 'a;b' AGENTS.md",
-            "rg -n '$(id)' AGENTS.md",
-            "rg -n '`id`' AGENTS.md",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNone(
-                    inspector_readonly_guard.check(command),
-                    f"クォート済みのpatternが拒否される: {command}",
-                )
-
-    def test_expansion_inside_double_quotes_is_refused(self):
-        """**ダブルクォートの中の展開は拒否する**（#396）。
-
-        **「クォートされているか」では足りない。**`"$(id)"`はクォートされているが実行される
-        （2026-09-14にbash 5.1.16(1)-releaseで実測。`'$(id -u)'`は文字列のまま、
-        `"$(id -u)"`は`1000`、`"${HOME}"`はhome directoryのpathへ置き換わる）。
-        """
-        for command in (
-            'cat "$(id)"',
-            'echo "${HOME}"',
-            'cat "`id`"',
-            'rg -n "$USER" AGENTS.md',
-        ):
-            with self.subTest(command=command):
-                reason = inspector_readonly_guard.check(command)
-                self.assertIsNotNone(reason, f"展開される形が通ってしまう: {command}")
-                self.assertIn("ダブルクォート", reason)
-
-    def test_unquoted_metacharacters_are_still_refused(self):
-        """引用の外のmetacharacterは拒否したままである（#396）。"""
-        for command in (
-            "cat a>b",
-            "cat a;rm -rf /",
-            "echo $(id)",
-            "echo `id`",
-            "cat AGENTS.md > out.txt",
-            "cat AGENTS.md >> out.txt",
-            "cat ${HOME}/x",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(command),
-                    f"引用の外のmetacharacterが通ってしまう: {command}",
-                )
-
-    def test_unterminated_quote_is_refused(self):
-        """閉じない引用符は拒否する（#396）。**`shlex`も同じ入力で失敗する。**"""
-        for command in ("rg -n 'abc AGENTS.md", 'cat "abc'):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-
-    def test_allowlist_holds_no_program_that_writes_on_its_own(self):
-        """allowlistへ書き込めるcommandが紛れ込まないよう固定する。
-
-        **将来`sort`や`tee`を足したくなったときに落ちる。**足すなら、その理由を
-        ADR-0020へ書いたうえでこのtestも変える。
-        """
-        writable = {"sort", "uniq", "sed", "tee", "dd", "cp", "mv", "install",
-                    "python3", "python", "sh", "bash", "zsh", "xargs", "awk",
-                    "perl", "ruby", "node", "tar", "touch", "mkdir", "rm"}
-        overlap = writable.intersection(inspector_readonly_guard.ALLOWED_PROGRAMS)
-        self.assertEqual(overlap, set(), f"書き込める program が allowlist にある: {overlap}")
-
-    def test_git_subcommands_hold_no_mutating_verb(self):
-        mutating = {"add", "commit", "push", "fetch", "pull", "checkout", "switch",
-                    "restore", "reset", "clean", "branch", "tag", "config",
-                    "worktree", "stash", "gc", "am", "apply", "rebase", "merge",
-                    "cherry-pick", "revert", "mv", "rm", "init", "clone"}
-        overlap = mutating.intersection(inspector_readonly_guard.GIT_READONLY_SUBCOMMANDS)
-        self.assertEqual(overlap, set(), f"状態を変える subcommand が allowlist にある: {overlap}")
-
-    def test_deny_payload_is_emitted_for_a_write(self):
-        """hookとして起動したとき、`permissionDecision: deny`を出す。"""
-        payload = json.dumps({"tool_input": {"command": "rm -rf /"}})
-        result = subprocess.run(
-            [sys.executable, INSPECTOR_GUARD],
-            input=payload, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=120,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr[:300])
-        emitted = json.loads(result.stdout)
-        self.assertEqual(
-            emitted["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertIn("rm", emitted["hookSpecificOutput"]["permissionDecisionReason"])
-
-    def test_read_only_payload_passes_through(self):
-        payload = json.dumps({"tool_input": {"command": "git show --no-ext-diff --no-textconv HEAD"}})
-        result = subprocess.run(
-            [sys.executable, INSPECTOR_GUARD],
-            input=payload, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=120,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr[:300])
-        self.assertEqual(result.stdout.strip(), "")
-
-    def test_inspector_agent_wires_the_guard(self):
-        """**agent 定義が実際にこのhookを呼んでいることを固定する。**
-
-        hookを置いただけでは何も起きない。`.claude/agents/`のfrontmatterへ
-        書かれていて初めて掛かる。
-        """
-        agents = REPO_ROOT_FOR_TEMPLATES / ".claude" / "agents"
-        for name in ("fresh-context-reviewer.md",):
-            with self.subTest(agent=name):
-                text = (agents / name).read_text(encoding="utf-8")
-                self.assertIn("inspector_readonly_guard.py", text,
-                              f"{name}がguardを呼んでいない")
-                self.assertIn("PreToolUse", text, f"{name}のhookがPreToolUseでない")
-
-    def test_transparent_prefixes_do_not_smuggle_an_allowed_program(self):
-        """**`command_line`が透過させる前置語を、この guard は透過させない。**
-
-        `sudo cat /etc/shadow`は`cat`だけを見れば allowlist を通る。
-        `TRANSPARENT_PREFIXES`のすべてについて、command位置に現れたら落ちることを固定する。
-        """
-        for prefix in command_line.TRANSPARENT_PREFIXES:
-            with self.subTest(prefix=prefix):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(f"{prefix} cat AGENTS.md"),
-                    f"{prefix}付きの呼び出しが通ってしまう",
-                )
-
-    def test_a_program_with_a_path_is_rejected(self):
-        """**basenameで認可しない。**名前が一致するだけの別の実行fileである。
-
-        `./git`は`git`という名前だが、`PATH`上のgitではない。**allowlistの前提
-        （名前が実体を決める）が崩れる。**絶対pathも許さない。検査に要らない。
-        """
-        for command in ("./git show HEAD", "../git log", "/tmp/cat f", "/usr/bin/git status"):
-            with self.subTest(command=command):
-                reason = inspector_readonly_guard.check(command)
-                self.assertIsNotNone(reason, f"{command!r}が通ってしまう")
-                self.assertIn("path を含む program", reason)
-
-    def test_rg_options_that_execute_a_command_are_rejected(self):
-        """`rg --pre`は検索対象ごとにその command を起動する。`=`付きも同じ。
-
-        **program名のallowlistだけでは足りないことを固定する。**
-        """
-        for command in (
-            "rg --pre /tmp/evil.sh pattern",
-            "rg --pre=/tmp/evil.sh pattern",
-            "rg --hostname-bin /tmp/evil.sh pattern",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        # **前方一致で誤爆させない。**`--pre-glob`はglobであってcommandではない
-        self.assertIsNone(inspector_readonly_guard.check("rg --pre-glob *.md pattern"))
-
-    def test_git_status_requires_the_global_no_optional_locks(self):
-        """`git status`は既定でindexをrefreshし`.git/index`を書く。
-
-        **`--no-optional-locks`はglobal optionである。**subcommandの後ろでは
-        gitが受け付けないため、その形を「安全な形」として通さない。
-        """
-        self.assertIsNotNone(inspector_readonly_guard.check("git status"))
-        self.assertIsNotNone(
-            inspector_readonly_guard.check("git status --no-optional-locks")
-        )
-        self.assertIsNone(
-            inspector_readonly_guard.check("git --no-optional-locks status")
-        )
-
-    def test_git_external_helpers_are_rejected_with_and_without_flags(self):
-        """外部 helper は明示のoptionでも、option無しでも走る。
-
-        **`--ext-diff`／`--textconv`／`--filters`を拒否するだけでは閉じない。**
-        `git diff`は`diff.external`を、`diff`／`show`／`log`／`blame`はtextconvを
-        **flag無しで走らせる**（実測）。両方の明示を要求する。
-        **`--no-ext-diff`だけではtextconvを止められない。**
-        """
-        for command in (
-            "git diff --ext-diff HEAD~1 HEAD",
-            "git show --textconv HEAD:AGENTS.md",
-            "git grep --textconv pattern",
-            "git cat-file --filters HEAD:AGENTS.md",
-        ):
-            with self.subTest(explicit=command):
-                self.assertIsNotNone(inspector_readonly_guard.check(command))
-        for command in (
-            "git diff HEAD~1 HEAD",
-            "git show HEAD",
-            "git log -p",
-            "git blame AGENTS.md",
-            "git diff --no-ext-diff HEAD~1 HEAD",
-            "git show --no-textconv HEAD",
-        ):
-            with self.subTest(implicit=command):
-                self.assertIsNotNone(
-                    inspector_readonly_guard.check(command),
-                    f"{command!r}が通ってしまう",
-                )
-        for subcommand in ("diff", "show", "log", "blame"):
-            with self.subTest(allowed=subcommand):
-                self.assertIsNone(
-                    inspector_readonly_guard.check(
-                        f"git {subcommand} --no-ext-diff --no-textconv"
-                    )
-                )
-
-    def test_assignment_like_arguments_are_not_rejected(self):
-        """**代入の判定はcommand位置だけに当てる。**
-
-        全語へ当てると`grep FOO=bar file`のような読み取り専用commandまで落ちる。
-        **誤検知はhookごと無効化される側の失敗である。**
-        """
-        self.assertIsNone(inspector_readonly_guard.check("grep FOO=bar AGENTS.md"))
-        self.assertIsNone(
-            inspector_readonly_guard.check(
-                "git diff --no-ext-diff --no-textconv -- file=1"
-            )
-        )
-        self.assertIsNotNone(inspector_readonly_guard.check("FOO=bar cat AGENTS.md"))
-
-    def test_command_starts_keeps_the_prefixes_programs_drops(self):
-        """`command_starts`が前置語を残し、`programs`がそれを落とすこと。
-
-        **2つの関数が同じ走査から出ていることを固定する。**別実装にすると、
-        片方だけが前置語を数え落とす。
-        """
-        starts = command_line.command_starts("sudo FOO=1 cat x && git show HEAD")
-        self.assertEqual(starts, [(("sudo", "FOO=1"), "cat"), ((), "git")])
-        self.assertEqual(
-            command_line.programs("sudo FOO=1 cat x && git show HEAD"), ["cat", "git"])
-
-    def test_command_starts_keeps_a_prefix_with_no_program(self):
-        """program語が続かない前置語も落とさない。**捨てると呼び出し側が見逃す。**"""
-        self.assertEqual(command_line.command_starts("sudo && ls"),
-                         [(("sudo",), None), ((), "ls")])
-
-    def _wrapper_command(self, agent):
-        """agent frontmatterから`command:`のscalarを読む。
-
-        **PyYAMLを使わない。**このリポジトリはYAML parserを依存に持たず、
-        `validate_pages_output.py`も同じ理由でscalarを手で読んでいる。
-        **testのためだけに依存を増やさない。**
-
-        対象は`command: "..."`という1行のdouble-quoted scalarに限る。
-        **形が変わったらこのtestは落ちる。**黙って読み飛ばさないよう、
-        見つからなければ`fail`する。
-        """
-        text = (REPO_ROOT_FOR_TEMPLATES / ".claude" / "agents" / agent).read_text(
+class ReviewerAgentToolsTests(unittest.TestCase):
+    """**レビュー役の subagent は Bash を持たない。**読み取り専用を tools で絞る（#813、#814 の作業4）。"""
+
+    def test_reviewer_agent_has_no_bash(self):
+        text = (REPO_ROOT_FOR_TEMPLATES / ".claude" / "agents" / "fresh-context-reviewer.md").read_text(
             encoding="utf-8")
         front = text[4:text.index("\n---\n", 4) + 1]
-        for line in front.splitlines():
-            stripped = line.strip()
-            if not stripped.startswith('command: "'):
-                continue
-            scalar = stripped[len('command: "'):]
-            self.assertTrue(scalar.endswith('"'), f"{agent}のcommandが1行で閉じていない")
-            # double-quoted scalarのescapeを戻す。`\"`と`\\`だけを扱う。
-            return scalar[:-1].replace('\\"', '"').replace("\\\\", "\\")
-        self.fail(f"{agent}に`command: \"...\"`の行が無い")
-
-    def _run_wrapper(self, agent, env_extra, payload):
-        shell = shutil.which("sh") or "/bin/sh"
-        return subprocess.run(
-            [shell, "-c", self._wrapper_command(agent)],
-            input=payload, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=120,
-            env={**os.environ, **env_extra},
-        )
-
-    def test_wrapper_blocks_when_the_guard_cannot_start(self):
-        """**起動できないときは fail closed である。**
-
-        hookのwrapperが`exit 0`で終わると、guardが無い環境で`Bash`が素通りする。
-        **`exit 2`だけがtool呼び出しを止める**（[公式文書](https://code.claude.com/docs/en/hooks)。
-        他の非0は「blockしないerror」として扱われ、動作は続行する）。
-
-        guardが無い場合とpython3が無い場合の両方を測る。
-        """
-        write = json.dumps({"tool_input": {"command": "rm -rf /"}})
-        for agent in ("fresh-context-reviewer.md",):
-            with tempfile.TemporaryDirectory() as empty:
-                with self.subTest(agent=agent, case="guard missing"):
-                    result = self._run_wrapper(agent, {"CLAUDE_PROJECT_DIR": empty}, write)
-                    self.assertEqual(result.returncode, 2, result.stderr[:300])
-            with self.subTest(agent=agent, case="python3 missing"):
-                result = self._run_wrapper(
-                    agent,
-                    {"CLAUDE_PROJECT_DIR": str(REPO_ROOT_FOR_TEMPLATES),
-                     "PATH": "/nonexistent"},
-                    write,
-                )
-                self.assertEqual(result.returncode, 2, result.stderr[:300])
-
-    def test_wrapper_passes_through_a_working_guard(self):
-        """**fail closedにしたことで、正常系まで落としていないことを測る。**"""
-        env = {"CLAUDE_PROJECT_DIR": str(REPO_ROOT_FOR_TEMPLATES)}
-        for agent in ("fresh-context-reviewer.md",):
-            with self.subTest(agent=agent, case="read-only"):
-                result = self._run_wrapper(
-                    agent, env, json.dumps({"tool_input": {"command": "git show --no-ext-diff --no-textconv HEAD"}}))
-                self.assertEqual(result.returncode, 0, result.stderr[:300])
-                self.assertEqual(result.stdout.strip(), "")
-            with self.subTest(agent=agent, case="write"):
-                result = self._run_wrapper(
-                    agent, env, json.dumps({"tool_input": {"command": "rm -rf /"}}))
-                self.assertEqual(result.returncode, 0, result.stderr[:300])
-                emitted = json.loads(result.stdout)
-                self.assertEqual(
-                    emitted["hookSpecificOutput"]["permissionDecision"], "deny")
-
-    def test_the_wrapper_does_not_fail_open(self):
-        """`|| exit 0`という形が戻っていないことを、文字列でも固定する。"""
-        for agent in ("fresh-context-reviewer.md",):
-            with self.subTest(agent=agent):
-                command = self._wrapper_command(agent)
-                self.assertNotIn("|| exit 0", command)
-                self.assertIn("exit 2", command)
-
-    def test_the_guard_is_not_wired_globally(self):
-        """**`.claude/settings.json`へは置かない。**置くと通常の作業 session が止まる。"""
-        settings = REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json"
-        self.assertNotIn("inspector_readonly_guard", settings.read_text(encoding="utf-8"))
+        tools = [line for line in front.splitlines() if line.startswith("tools:")]
+        self.assertEqual(len(tools), 1, "tools の行が1つでない")
+        names = [name.strip() for name in tools[0][len("tools:"):].split(",")]
+        self.assertEqual(sorted(names), ["Glob", "Grep", "Read"])
+        self.assertNotIn("hooks:", front)
 
 
 class SourceCompileWarningTests(unittest.TestCase):

@@ -4,7 +4,7 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-止める対象は6つである。
+止める対象は7つである。
 
 1. `gh issue create`／`gh pr create`に`--project`が無い。Projects v2 boardへの
    item追加は`CONTRIBUTING.md`の起票規約で必須だが、**#204／#205／#206は3件とも
@@ -30,7 +30,7 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    `coderabbit_gate.py`が同じ理由でfail-openを廃止した前例に倣い、`_body_text`の
    「特定できない」は3の`_check_merge`と同じ扱い（`deny`）にする。
 
-**4つとも`--help`／`-h`が付いた呼び出しを対象外にする。**helpの表示は何も作らず、
+**4つとも`--help`／`-h`が付いた呼び出しを対象外にする**（下の5〜7も同じく対象外にする）。helpの表示は何も作らず、
 mergeもしない。metadataを要求しても誤検知しか生まない。**2026-08-28に
 `gh issue create --help`／`gh pr create --help`／`gh pr merge --help`の3つとも
 拒否されることを実測した。**`gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
@@ -55,7 +55,18 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    しており、無ければ照合できない）。**この検査は`DESKCAT_SKIP_GH_GUARD`で無効化できない**
    （`_check_issue_close`／`_check_item_done`）。
 
-`DESKCAT_SKIP_GH_GUARD=1`で5と6以外を丸ごと無効化できる。**誤検知で作業が止まったときの
+7. `gh pr merge`の対象Pull Requestで、レビューの記録が merge-base から head まで
+   途切れずにつながっていない。本文の「自己レビュー」の範囲の欄に書いた範囲が手元の log の完了した
+   記録と一致しない。慎重に扱うpathに触れるのに、head の SHA を書いた承認のコメントが無い
+   （#814 の作業リストの9）。#815・#816 でレビューしていない commit を本文に「自己レビューで
+   見た」と書き、#817 ではレビューしていない直しを commit・push した。**この検査は
+   `DESKCAT_SKIP_GH_GUARD`で無効化できない**（`_check_review_coverage`）。
+
+**この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
+「無効化できない」も Bash の tool での話である（CONTRIBUTING の「自己レビュー」の
+「hookが読まない呼び出し方」。Windows は ADR-0005 で support の対象外）。
+
+`DESKCAT_SKIP_GH_GUARD=1`で5〜7以外を丸ごと無効化できる。**誤検知で作業が止まったときの
 逃げ道であり、常用するものではない。**使ったら理由をPull Request本文へ書く。
 **ただしcommand行頭へ置く形では効かない**（`SKIP_ENV`の隣に実測を書いてある）。
 """
@@ -71,6 +82,10 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from pathlib import Path
 
 import command_line
+import hook_input
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import review_coverage  # noqa: E402
 
 # 検査する`gh`のsubcommand。`gh`の呼び出しに続く2語がこの組のときだけ見る。
 # 呼び出しの切り出しは`command_line.invocations`が行う。
@@ -117,9 +132,11 @@ REVIEW_TARGET_PREFIXES = (
     "hardware/breadboard/",
     "hardware/breadboard-rebuild/",
     "hardware/universal-board/",
+    "hardware/enclosure/",
 )
 REVIEW_TARGET_FILES = (
     ".claude/settings.json",
+    "scripts/review_coverage.py",
     "AGENTS.md",
     "CLAUDE.md",
     "CONTRIBUTING.md",
@@ -147,9 +164,11 @@ CODERABBIT_CHECK_NAME = "CodeRabbit"
 REVIEW_COMPLETED_TEXT = "Review completed"
 
 # ghを待つ上限（秒）。超えたら確認できなかったものとして扱いdenyする。
-# **hook全体の上限は`.claude/settings.json`の30秒である。**超えるとhookが落ち、
+# **hook全体の上限は`.claude/settings.json`の60秒である。**超えるとhookが落ち、
 # 通る側に倒れるおそれがあるため、commitごとの確認は並列で行い（昇格は100件を超える）、
-# 全体にも期限を置く。
+# 検査ごとにも期限（`CHECK_DEADLINE_SECONDS`）を置く。**期限はhook全体ではなく、検査ごとに
+# 数え始める。**合計は、hookの実行全体の期限（`HOOK_DEADLINE_SECONDS`）で切る**（#822の
+# 作業リストの3。1つのcommandに`gh pr merge`が2つ以上あると、検査ごとの期限の合計が60秒を超えうるため）。
 #
 # **最初の1回は遅い（#760）。**しばらく照会しない後の最初の`gh`は、endpointによらず
 # （`pr view`のgraphqlも`gh api`のRESTも）10.4〜10.7秒かかり、続く照会は0.4〜1秒で返る。
@@ -159,9 +178,26 @@ REVIEW_COMPLETED_TEXT = "Review completed"
 GH_TIMEOUT_SECONDS = 15
 # **最初の`gh`照会の前に始め、残りを各照会へ渡す。**走っているworkerも同じ期限で
 # 終わるため、denyを出した後にprocessが残って時間切れになることもない。
-# hookの30秒に収まる値にする（最初の遅れの後に残りの照会も収まる）。
+# **`gh pr merge`では、CodeRabbitの検査とレビューの記録の検査（#814 の作業リストの9）が
+# それぞれこの期限を持つ。**合わせて36秒になるので、`.claude/settings.json`でこのhookの
+# timeoutを60秒にした。merge 1つの合計がhookの60秒に収まる値にする（最初の遅れの後に残りの照会も収まる）。
+# 1つのcommandに検査が並ぶときの合計は、`HOOK_DEADLINE_SECONDS`が切る。
+# **レビューの記録の検査では、gitの呼び出しも同じ期限の下で走る**（#822）。時間切れのhookは
+# 止める側に倒れない。
 CHECK_DEADLINE_SECONDS = 18
+# **hookの実行全体の期限（秒）**（#822の作業リストの3）。`main()`の始めから数える。検査ごとの期限は、
+# この全体の残りより後にならない。1つのcommandに`gh pr merge`が2つ以上あっても、`gh issue close`と
+# 並んでも、合計はここで切れる。gh と git の1回ごとのtimeoutも全体の残りで切る（`_gh_json`、
+# `review_coverage._git`）。並列の照会の後始末（`shutdown(wait=True)`）は、各workerのghが
+# 残りで切れるので、待ちも残りの中に収まる。値は`.claude/settings.json`のtimeout（60秒）から、
+# 余裕の10秒（`main()`より前のpythonの起動とimport、期限を超えた最後の呼び出しの後始末）を引いた。
+# `gh pr merge`1つの実測は約4秒（2026-11-29、container）で、最初の遅れ（#760）を入れても約15秒の見積もりである。
+HOOK_DEADLINE_SECONDS = 50
 COMMIT_CHECK_WORKERS = 16
+
+# `main()`が設定する、hookの実行全体の期限（`time.monotonic()`の値）。`None`なら全体の期限は無い
+# （moduleを直接呼ぶtestのため）。
+_hook_deadline = None
 
 # `gh pr merge`の値を取るoption。selector（PR番号・URL・branch）を探すときに値を飛ばす。
 MERGE_VALUE_OPTIONS = (
@@ -560,12 +596,47 @@ def _merge_selector(args):
     return None
 
 
+def _late_hint(error, check_deadline=False):
+    """期限切れの deny に足す、取れる手当て。期限切れでなければ空文字列。
+
+    書くのは、その検査に効く期限の値と、取れる手当てだけである。何が遅かったか（gh か git か、
+    commit が多いか）は推測して書かない。検査ごとに当たる原因が違い、外れた原因を書くと読んだ
+    人が見当違いの所を調べる。`check_deadline` は、検査ごとの期限を持つ検査（merge の前の
+    CodeRabbit とレビューの記録の検査）で真にする。Issue の close と `Done` にする item-edit の
+    検査は持たない。
+    範囲を分けて昇格する手順は書かない。head が `develop` でない PR は昇格と見なされず、
+    記録の鎖の判定で止まる（`PROMOTION_REFS`）。
+    """
+    if not isinstance(error, (subprocess.TimeoutExpired, FuturesTimeout)):
+        return ""
+    limits = []
+    if check_deadline:
+        limits.append(f"検査の期限は{CHECK_DEADLINE_SECONDS}秒")
+    limits.append(f"hook の実行全体の期限は{HOOK_DEADLINE_SECONDS}秒")
+    limits.append(f"gh の1回の上限は{GH_TIMEOUT_SECONDS}秒")
+    return (f" 照会が期限の中で終わらなかった（{'、'.join(limits)}）。"
+            "1つの command に `gh pr merge`、`gh issue close`、`Done` にする"
+            " `gh project item-edit` を並べたときは、全体の期限で切れる。別々の command に分けて"
+            "実行する。1つだけでも起きるなら、時間を置いて再実行し、続けて起きるなら"
+            "所有者に相談する（#822）。")
+
+
+def _check_deadline():
+    """検査1つの期限。検査の`CHECK_DEADLINE_SECONDS`と、hookの実行全体の残りの早い方。"""
+    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    return deadline if _hook_deadline is None else min(deadline, _hook_deadline)
+
+
 def _gh_json(command, deadline=None):
     """`gh`を実行して標準出力を返す。**失敗は例外のまま上げる。**
 
     `deadline`（`time.monotonic()`の値）を渡すと、残りの時間を超えて待たない。
-    期限を過ぎていれば実行せず`TimeoutExpired`を上げる。
+    期限を過ぎていれば実行せず`TimeoutExpired`を上げる。**hookの実行全体の期限
+    （`_hook_deadline`）も見る。**`deadline`を渡さない呼び出し（`gh issue close`と
+    `gh project item-edit`の検査）も、全体の残りを超えて待たない（#822の作業リストの3）。
     """
+    if _hook_deadline is not None:
+        deadline = _hook_deadline if deadline is None else min(deadline, _hook_deadline)
     timeout = GH_TIMEOUT_SECONDS
     if deadline is not None:
         timeout = min(timeout, deadline - time.monotonic())
@@ -637,7 +708,7 @@ def _check_coderabbit_review(args, global_repo):
     """
     if _is_help(args):
         return
-    deadline = time.monotonic() + CHECK_DEADLINE_SECONDS
+    deadline = _check_deadline()
     repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
     selector = _merge_selector(args)
     try:
@@ -684,6 +755,7 @@ def _check_coderabbit_review(args, global_repo):
         _deny(
             "`gh pr merge`の対象が、CodeRabbitのreviewを要する変更かを確認できなかった"
             f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**"
+            f"{_late_hint(error, check_deadline=True)}"
             " この検査に解除の手段は無い（#688）。"
         )
     shown = ", ".join(f"`{name}`" for name in targets[:8])
@@ -736,7 +808,7 @@ def _acceptance_denial(number, body):
         f"Issue #{number}の`受け入れ条件`に未チェックの項目が{len(open_items)}件残っている: "
         f"{shown}{more}。"
         " 満たしたものをチェックし、満たせないものはIssueをopenのままにして残りを書く"
-        "（development-workflowの「未実行のcheckが受け入れ条件ならIssueをopenのままにする」）。"
+        "（CONTRIBUTINGの「検証マトリクス」の「未実行のcheckが受け入れ条件ならIssueをopenのままにする」）。"
         " この検査に解除の手段は無い（#693）。"
     )
 
@@ -744,7 +816,7 @@ def _acceptance_denial(number, body):
 def _unverifiable_close(error):
     _deny(
         "Issueのcloseの対象が、受け入れ条件を満たしているかを確認できなかった"
-        f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**"
+        f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{_late_hint(error)}"
         " この検査に解除の手段は無い（#693）。"
     )
 
@@ -818,13 +890,249 @@ def _check_item_done(args):
         _deny(reason)
 
 
+def _merged_into_develop(repo, sha, deadline):
+    """commit `sha` が、`develop` へ merge 済みの PR の squash の commit かを返す。"""
+    pulls = json.loads(_gh_json(["api", f"repos/{repo}/commits/{sha}/pulls"], deadline))
+    return any(
+        pull.get("merge_commit_sha") == sha
+        and pull.get("merged_at")
+        and (pull.get("base") or {}).get("ref") == "develop"
+        for pull in pulls
+    )
+
+
+def _check_promotion_commits(number, repo, base, head, deadline):
+    """昇格の範囲の各 commit が、PR を通ったか、範囲を明示したレビューの記録を持つかを見る。
+
+    `develop` の commit は、PR の squash で入ったものなら、その PR が merge の前に
+    `_check_review_chain` を通っている。**`develop` の branch protection は PR を求めておらず、
+    PR を通らずに入った commit がある**（2026-11-28 時点の `main..develop` に `006d12e` と
+    `8137320`）。そうした commit は、`<sha>^..<sha>` を含む範囲の完了した記録があるときだけ通す。
+    **記録の範囲の終わりは、昇格の範囲（`base..head`）の commit でなければならない**（#822）。
+    終わりが範囲の外の記録（消えた branch、squash の前の commit）は、log の大きさで git の
+    呼び出しを増やさないために照らさない。判定は前より厳しい（止めすぎの側）。
+    """
+    if not review_coverage.resolve(head, deadline=deadline) \
+            or not review_coverage.resolve(base, deadline=deadline):
+        _deny(
+            f"PR #{number} の base（{base[:7]}）か head（{head[:7]}）の commit が手元に無い。"
+            " `git fetch` してから merge する。"
+        )
+    shas = review_coverage.commits_between(base, head, deadline=deadline)
+    path = review_coverage.log_path(deadline=deadline)
+    # 終わりが昇格の範囲の commit でない記録は照らさない（log の大きさで git の呼び出しを
+    # 増やさない。#822）。`<sha>^..<sha>` の記録の終わりは、範囲の commit そのものである。
+    logged = review_coverage.within(review_coverage.completed_ranges(
+        review_coverage.read_log(path) if path else []), shas)
+    pool = ThreadPoolExecutor(max_workers=COMMIT_CHECK_WORKERS)
+    try:
+        futures = {pool.submit(_merged_into_develop, repo, sha, deadline): sha for sha in shas}
+        direct = [futures[future] for future in as_completed(
+            futures, timeout=max(0, deadline - time.monotonic())) if not future.result()]
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+    unreviewed = [sha for sha in direct
+                  if not review_coverage.covers_commit(sha, logged, head, deadline=deadline)]
+    if unreviewed:
+        shown = ", ".join(f"`{sha[:7]}`" for sha in sorted(unreviewed)[:8])
+        _deny(
+            f"昇格 PR #{number} の範囲に、PR を通らずに `develop` へ入り、その commit を含み"
+            f"終わりが昇格の範囲の中にあるレビューの記録も無い commit がある: {shown}。"
+            "各 commit を `<sha>^..<sha>` の範囲で、subagent（fork） の `/code-review` で"
+            "見てから merge する（#814 の作業リストの9、#822）。"
+        )
+
+
+def _check_review_chain(number, base, head, body, deadline):
+    """記録と本文の範囲が merge-base から head までつながるかを見る（`_check_review_coverage` の1と2）。
+
+    git の呼び出しは、`deadline` を過ぎたら `subprocess.TimeoutExpired` を上げる（#822）。
+    """
+    if not review_coverage.resolve(head, deadline=deadline) \
+            or not review_coverage.resolve(base, deadline=deadline):
+        _deny(
+            f"PR #{number} の base（{base[:7]}）か head（{head[:7]}）の commit が手元に無い。"
+            " `git fetch` してから merge する（レビューの記録を手元の履歴で照らすため）。"
+        )
+    start = review_coverage.merge_base(base, head, deadline=deadline)
+    if not start:
+        raise ValueError("base と head の merge-base を求められない")
+
+    def ancestor(a, b):
+        return review_coverage.is_ancestor(a, b, deadline=deadline)
+
+    # 鎖の判定では、終わりが merge-base..head の commit の記録だけを照らす。それ以外の記録は
+    # 鎖に入りえない（`review_coverage` の docstring）。log が増えても git の呼び出しを増やさない（#822）。
+    # 本文の範囲が log にあるかの照合（下の `missing`）は git を呼ばないので、絞る前の記録で見る。
+    ends = review_coverage.commits_between(start, head, deadline=deadline)
+    path = review_coverage.log_path(deadline=deadline)
+    completed = review_coverage.completed_ranges(review_coverage.read_log(path) if path else [])
+    logged = review_coverage.within(completed, ends)
+    reached = review_coverage.uncovered(start, head, logged, ancestor)
+    if reached:
+        _deny(
+            f"PR #{number} のレビューの記録が、merge-base（{start[:7]}）から head（{head[:7]}）"
+            f"までつながっていない。{reached[:7]} から先が抜けている。"
+            f" `{reached[:7]}..{head[:7]}` を subagent（fork） の `/code-review` で見る"
+            "（CONTRIBUTING の「自己レビュー」）。main の文脈での実行と、ユーザーが打った"
+            " `/code-review` は記録に数えない（#814 の作業リストの9）。"
+        )
+    written, unresolved = review_coverage.resolve_ranges(
+        review_coverage.body_ranges(body), deadline=deadline)
+    if unresolved:
+        # CI と同じく、読めない範囲は飛ばす（`review_coverage.skipped_ranges_message`）。
+        # 読めない範囲は鎖に入りえないので、飛ばしても判定は緩まない。
+        hook_input.report("gh_metadata_guard: "
+                          + review_coverage.skipped_ranges_message(unresolved))
+    logged_set = set(completed)
+    missing = [
+        f"{a[:7]}..{b[:7]}" for a, b in written if (a, b) not in logged_set]
+    if missing:
+        _deny(
+            f"PR #{number} の本文の「自己レビュー」の範囲の欄に書いた範囲のうち、手元の log に完了した"
+            f"記録が無いものがある: {', '.join(missing)}。本文には、記録のある範囲だけを書く"
+            "（CI は本文の範囲を読む。#814 の作業リストの9）。"
+        )
+    if review_coverage.body_field(body) is None:
+        # CI と同じ文で知らせる（`review_coverage.broken_field_message`。#825）。つながりの判定と
+        # 切り離し、merge-base と head が同じでも止める。
+        _deny(f"PR #{number} の" + review_coverage.broken_field_message())
+    body_reached = review_coverage.uncovered(start, head, written, ancestor)
+    if body_reached:
+        _deny(
+            f"PR #{number} の本文の「自己レビュー」の範囲の欄に書いた範囲が、merge-base（{start[:7]}）から"
+            f" head（{head[:7]}）までつながっていない。{body_reached[:7]} から先の範囲を"
+            "本文に書く。"
+        )
+
+
+# 承認のコメント。本文の前後の空白（全角の空白、改行、tab を含む）を除いたものの**全体**が、
+# 「承認」と空白と head の 40 桁の SHA だけのものを数える。行に分けず、場合分けもしない。
+# 本文の中から行を探したり、字下げや空白の場合を足したりすると、そのたびに markdown の読み方の
+# 端の場合が残り、閉じなかった（#814 の作業リストの9のレビュー）。他の文を含むコメント
+# （承認を頼むもの、code block に承認の行を示すもの）は、全体が合わないので数えない。
+# 字下げした1行だけの本文も数えるが、本文がその1行だけなら承認の意図は変わらない。
+# 承認の日時や範囲の記録は、このコメントに書かず、PR の本文か別のコメントに書く（CONTRIBUTING）。
+APPROVAL_RE = re.compile(r"承認\s+([0-9a-fA-F]{40})")
+
+
+def _approved(comments, head):
+    """人のコメントに、本文の全体が `承認 <head の 40 桁の SHA>` のものがあるか。"""
+    for comment in comments:
+        if not isinstance(comment, dict):
+            raise TypeError("コメントの形が想定と違う")
+        user = comment.get("user") or {}
+        if not isinstance(user, dict) or user.get("type") != "User":
+            continue
+        body = comment.get("body") or ""
+        if not isinstance(body, str):
+            raise TypeError("コメントの本文の形が想定と違う")
+        match = APPROVAL_RE.fullmatch(body.strip())
+        # head の SHA は API から小文字で返る。コメントの側を小文字にそろえて比べる。
+        if match and match.group(1).lower() == head.lower():
+            return True
+    return False
+
+
+# 昇格の Pull Request の (base, head)。CONTRIBUTING の「Branches」の共有 branch である。
+PROMOTION_REFS = ("main", "develop")
+
+
+def _check_review_coverage(args, global_repo):
+    """レビューの記録が、PR の merge-base から head まで途切れずにつながるまで merge させない。
+
+    #814 の作業リストの9。判定は `scripts/review_coverage.py` と共有する。次の3つを見る。
+
+    1. 手元の log（`scripts/hooks/review_record.py` が書く）の完了した記録の範囲が、
+       PR の base と head の merge-base から head までつながっている。
+    2. PR の本文の「自己レビュー」の範囲の欄に書いた範囲が、すべて log の完了した記録にある。
+       そのうえで、本文の範囲もつながっている（CI が読むのは本文だけなので、本文を log に結び付ける）。
+    3. 慎重に扱う path に触れる PR では、本文の全体が `承認 <head の 40 桁の SHA>` だけの人のコメントがある。
+       **これは記録の確認であって、承認そのものの確認ではない。**所有者と AI は同じ
+       account で書くので、書き手で見分けられない（承認の関門は #814 の作業リストの11）。
+
+    昇格（base `main`、head `develop`）は1と2の代わりに、範囲の各 commit が `develop` へ merge 済みの
+    PR の squash の commit か、その commit を含み、終わりが昇格の範囲の中にある完了した記録を持つかを見る
+    （`_check_promotion_commits`）。3は見る。
+
+    **確認できない場合も deny する。**逃げ道は置かない（`DESKCAT_SKIP_GH_GUARD` も効かない）。
+    **限界：**fork が範囲の全部を実際に読んだかまでは確かめない。所有者が画面から merge する
+    経路はこの hook を通らない。hook が時間切れになると、止める側に倒れない（Claude Code の
+    hook の時間切れは拒否にならない。timeout は `.claude/settings.json` で60秒にした）。
+    そのため git の呼び出しも、gh の照会と同じ期限（`_check_deadline()`。`CHECK_DEADLINE_SECONDS`
+    と hook の実行全体の期限の早い方）の下で走らせ、超えたら deny する（#822）。1つの command に
+    検査が並び、前の検査が全体の期限を使っていれば、検査の期限より早く期限切れになる。
+    """
+    if _is_help(args):
+        return
+    deadline = _check_deadline()
+    repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
+    selector = _merge_selector(args)
+    try:
+        view = ["pr", "view"] + ([selector] if selector else [])
+        view += (["-R", repo_option] if repo_option else [])
+        view += ["--json", "number,url,baseRefOid,headRefOid,baseRefName,headRefName,body"]
+        info = json.loads(_gh_json(view, deadline))
+        number, body = info["number"], info.get("body") or ""
+        base, head = info["baseRefOid"], info["headRefOid"]
+        repo = re.match(r"https://[^/]+/([^/]+/[^/]+)/pull/\d+", info["url"]).group(1)
+        # 昇格（`develop` → `main`）は、範囲のつながりの代わりに、各 commit が PR を通ったか、
+        # レビューの記録を持つかを見る。squash の commit は記録の SHA と別物なので、
+        # 昇格の範囲を記録でつなぐことはできない。承認のコメントの確認は残す。
+        if (info.get("baseRefName"), info.get("headRefName")) == PROMOTION_REFS:
+            _check_promotion_commits(number, repo, base, head, deadline)
+        else:
+            _check_review_chain(number, base, head, body, deadline)
+        files = _gh_json([
+            "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
+            "--jq", ".[].filename",
+        ], deadline).split()
+        if not _review_targets(files):
+            return
+        # bot（CodeRabbit など）のコメントは数えない。本文に head の SHA を載せることがある。
+        comments = json.loads(_gh_json([
+            "api", "--paginate", "--slurp",
+            f"repos/{repo}/issues/{number}/comments?per_page=100",
+        ], deadline))
+        approved = _approved([item for page in comments for item in page], head)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError,
+            AttributeError, TypeError, FuturesTimeout) as error:
+        # 期限切れのときは、読んだ人が取れる手当てを書く（`_late_hint`）。
+        late = _late_hint(error, check_deadline=True)
+        _deny(
+            "`gh pr merge` の前に、レビューの記録がつながっているかを確認できなかった"
+            f"（{type(error).__name__}: {error}）。**確認できないまま通さない。**{late}"
+            " この検査に解除の手段は無い（#814 の作業リストの9）。"
+        )
+    if not approved:
+        _deny(
+            f"PR #{number} は慎重に扱う path に触れるが、head（{head[:7]}）の承認のコメントが無い。"
+            "所有者の承認を得て、本文の全体が `承認 <head の 40 桁の SHA>` だけのコメントを書く"
+            "（CONTRIBUTING の「慎重に扱う path」）。この確認は記録の確認であって、"
+            "承認そのものの確認ではない。"
+        )
+
+
 def main():
+    # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。終わったら戻す。同じprocessで
+    # 後から検査の関数を呼ぶ（testの）ときに、古い期限を引き継がせない。
+    global _hook_deadline
+    _hook_deadline = time.monotonic() + HOOK_DEADLINE_SECONDS
+    try:
+        return _main()
+    finally:
+        _hook_deadline = None
+
+
+def _main():
     skip = os.environ.get(SKIP_ENV) == "1"
     try:
-        payload = json.load(sys.stdin)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        # hookの入力を読めないことを、対象commandの問題として扱わない。
-        return 0
+        payload = hook_input.read_payload()
+    except hook_input.HookInputError as error:
+        # 読めない入力を通さない。前は何もせずに通していたので、日本語の`--subject`を付けた
+        # `gh pr merge`が、解除できないはずのレビューの記録の検査ごと素通りしえた（#814の作業リストの9）。
+        hook_input.report(f"gh_metadata_guard: hookの入力を読めないので止める（{error}）")
+        return hook_input.BLOCK
     command = command_line.command_from(payload)
     if command is None or "gh" not in command:
         # 全Bash呼び出しでこのhookが走る。`if`条件でBash(gh *)へ絞ると
@@ -840,18 +1148,46 @@ def main():
         args = command_line.skip_global_options(args, "gh")
         head = tuple(args[:2])
         if head in CREATE_SUBCOMMANDS:
-            if not skip:
-                _check_create(head, args[2:])
+            try:
+                if not skip:
+                    _check_create(head, args[2:])
+            except Exception as error:
+                # merge と close／item-edit と同じく、予想しない例外で exit 1 になって検査を
+                # しないまま通らないよう、分類を出して exit 2 で止める（#833）。同じ command で
+                # 後ろに並ぶ検査も、止めれば走らずに済む。`_deny` の `SystemExit` は受けない。
+                hook_input.report("gh_metadata_guard: Issue／Pull Request の作成の前の検査の途中で"
+                                  f"予想しない例外が出たので止める（{type(error).__name__}: {error}）")
+                return hook_input.BLOCK
         elif head == MERGE_SUBCOMMAND:
-            if not skip:
-                _check_merge(args[2:])
-            # **skipの指定に関わらず走らせる。**解除の手段を足さない（#688）。
-            _check_coderabbit_review(args[2:], global_repo)
-        elif head == ISSUE_CLOSE_SUBCOMMAND:
-            # **skipの指定に関わらず走らせる。**解除の手段を足さない（#693）。
-            _check_issue_close(args[2:], global_repo)
-        elif head == ITEM_EDIT_SUBCOMMAND:
-            _check_item_done(args[2:])
+            try:
+                if not skip:
+                    _check_merge(args[2:])
+                # **skipの指定に関わらず走らせる。**解除の手段を足さない（#688）。
+                _check_coderabbit_review(args[2:], global_repo)
+                # **skipの指定に関わらず走らせる。**解除の手段を足さない（#814 の作業リストの9）。
+                _check_review_coverage(args[2:], global_repo)
+            except Exception as error:
+                # 例外のまま終わると exit 1 になり、Claude Code は tool を止めない。merge の前の
+                # 検査の途中の失敗で `gh pr merge` が素通りしないよう、分類を出して exit 2 で止める
+                # （#814 の作業リストの9）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
+                hook_input.report("gh_metadata_guard: merge の前の検査の途中で予想しない例外が"
+                                  f"出たので止める（{type(error).__name__}: {error}）")
+                return hook_input.BLOCK
+        elif head in (ISSUE_CLOSE_SUBCOMMAND, ITEM_EDIT_SUBCOMMAND):
+            try:
+                if head == ISSUE_CLOSE_SUBCOMMAND:
+                    # **skipの指定に関わらず走らせる。**解除の手段を足さない（#693）。
+                    _check_issue_close(args[2:], global_repo)
+                else:
+                    _check_item_done(args[2:])
+            except Exception as error:
+                # 予想した例外は各検査が受けて deny する（`_unverifiable_close`）。それ以外
+                # （AttributeError など）で exit 1 になると、Claude Code は tool を止めず、受け入れ条件
+                # を確かめないまま Issue が閉じる。merge と同じく、分類を出して exit 2 で止める
+                # （#822 の作業リストの2）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
+                hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
+                                  f"出たので止める（{type(error).__name__}: {error}）")
+                return hook_input.BLOCK
     return 0
 
 

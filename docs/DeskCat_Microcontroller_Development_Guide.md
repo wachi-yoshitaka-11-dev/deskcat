@@ -2463,7 +2463,7 @@ Pi は信頼できる同一装置内の相手でも、通信データは検証�
 - **ページ範囲を伴う内容の要約は記載しない。**原著作物の構成に依存した記述となり、
   再配布可否を確認できない資料の公開に近づくため、保守的側に倒す。
 - 上記は[README](https://github.com/wachi-yoshitaka-11-dev/deskcat#参考資料と生成data)と
-  [AI Agent Policy](governance/ai-agent-policy.md)の公開規則を、本書へ適用したものである。
+  [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#gitと秘密情報)の「Gitと秘密情報」の公開規則を、本書へ適用したものである。
 - **再配布可否が未確認の資料由来の記録は、その事実（unknown）を書いたままにする。**
   「再配布可能な内容だけで構成する」のように、未確認の状態を確認済みへ書き換えない。
   再配布可否が確認できるまで、当該記録の公開は人間または法務レビューの承認を必要とする。

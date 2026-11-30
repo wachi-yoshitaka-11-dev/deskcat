@@ -228,7 +228,7 @@ def _gh_invocation_matches(command, subcommand, disqualifying_flags=()):
     証拠として数えない（`gh pr merge --auto`は要件が揃うまでの予約であり、
     mergeの完了ではない）。
     """
-    for args in command_line.invocations(command, "gh"):
+    for args in command_line.invocations(command, "gh", glued_separators=False):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
         # **このhookは「やった証拠」として読む側である。**外さないと、実際に
         # 実行したmergeを証拠として数えない側へ倒れる。
@@ -246,7 +246,7 @@ def _git_invocation_matches(command, subcommand, disqualifying_flags=()):
     `disqualifying_flags`のいずれかを伴う呼び出しは証拠として数えない
     （`git push --dry-run`は実際には何も送信しない）。
     """
-    for args in command_line.invocations(command, "git"):
+    for args in command_line.invocations(command, "git", glued_separators=False):
         # global optionを外す。**`gh`側と同じ理由である**（#325）。
         # `git -C <path> push`は実際にpushしている。**外さないと、実際に押した後の
         # 「pushしました」を証拠なしとして止める側へ倒れる。**

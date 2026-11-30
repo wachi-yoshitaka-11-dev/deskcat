@@ -40,6 +40,7 @@ OS は上記の標準OSに従う。次の表は、標準OS の上で profile ご
 | ESP32 Flash / HIL | flash、serial monitor、実機検証 | ESP32 Build 要件、`espflash`、`libudev` と USB permission、対象ボード、人間の監視。**実機 Linux に限る** | 未確認の周辺回路やサーボ出力、VM と container 上での実行 |
 | Raspberry Pi Runtime | `deskcatd` の実行、実機ログ | Pi Zero W、対応 Raspberry Pi OS、Rust 実行物、Git または配布物 | ESP32 toolchain |
 | Raspberry Pi Direct Build | Pi 上での最小 build 検証 | Runtime 要件、Rust stable、Cargo、native linker、空き容量 | Cross compiler |
+| CAD（候補） | 筐体の 3D モデル（`hardware/enclosure/`）の編集と、印刷用の STL の出力 | Docs / Review 要件、OpenSCAD（CLI で STL を出す）。USB 不要のため Docker 上の Linux でもよい。2026-11-29 に開発の container で OpenSCAD 2021.01 を確かめた（[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7249730316)） | Rust、ESP-IDF、USB ドライバ、実機、slicer と印刷機（印刷は人が行う） |
 | CI | 再現可能な自動検証 | 固定 runner（`ubuntu-24.04`）、pin 済み action、秘密情報を使わない build | flash と無人実機駆動 |
 
 `python3` は文書検証 script（`scripts/*.py`）の実行に必要である。標準OSである実機 Linux には既に存在する。
