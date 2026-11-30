@@ -244,6 +244,15 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDenied(command, contains="読めない option")
 
+    def test_misplaced_repo_option_is_denied_even_when_the_words_are_values(self):
+        """後ろの2語は値の位置でも数える。読むだけの command も止まる（わざと広く止める。#873）。"""
+        for command in (
+            "gh pr -R o/r list --search merge",
+            "gh -Ro/r issue list --label close",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="読めない option")
+
     def test_misplaced_repo_option_on_other_subcommands_is_allowed(self):
         """検査する組が後ろに無ければ、止めない（`gh pr list` などの読むだけの command）。"""
         for command in (

@@ -115,8 +115,12 @@ def _misplaced_option_hides(args):
     - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
 
     どちらかの形で、後ろに検査する組の2語がこの順に現れれば、隠れたと見なす。gh が
-    これらの形を受け付けて実行するかは確かめていない。`-h` も `-` で始まる語なので、
-    `gh -h pr merge` も止まる（止めすぎの側）。
+    これらの形を受け付けて実行するかは確かめていない。
+
+    **後ろの語は値の位置かどうかを区別せず、わざと広く探す。**group の後の最初の option で
+    ない語だけを見ると、`gh pr -R o/r merge` の `o/r` を subcommand と読み、また抜ける。
+    そのため次も止まる（止めすぎの側）：`gh -h pr merge`、`gh pr -R o/r list --search merge`、
+    `gh -Ro/r issue list --label close`。`-R` を subcommand の後ろに置けば通る。
     """
     if not args or tuple(args[:2]) in GUARDED_SUBCOMMANDS:
         return None
