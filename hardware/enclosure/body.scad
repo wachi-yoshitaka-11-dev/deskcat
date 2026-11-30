@@ -22,6 +22,7 @@ module body_shell() {
             body_outline();
             front_paws();
             tail();
+            feet();
         }
         // 中をくり抜く（ふたは別の部品）。角は外形と同じ中心で丸め、壁の厚みを角でも保つ
         linear_extrude(BODY_IN.z + 1) inner_plan(0);
@@ -29,14 +30,15 @@ module body_shell() {
         rear_slab();
         power_hole();
         led_holes();
+        vent_holes();
     }
     led_sleeves();
     // 床の上の板（B1、B2）の位置決め
     translate([B1_POS.x, B1_POS.y, 0]) corner_guides([B1_SIZE.x, B1_SIZE.y], t = GUIDE_T);
     translate([B2_POS.x, B2_POS.y, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], t = GUIDE_T);
     // 前の壁の内側の B3（長い辺を横に、壁に貼る）
-    translate([B3_X, 0, (BODY_IN.z - BB601_SIZE.y) / 2])
-        rotate([-90, 0, 0]) mirror([0, 1, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], t = GUIDE_T);
+    translate([B3_X, 0, B3_Z])
+        rotate([-90, 0, 0]) mirror([0, 1, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], len = B3_GUIDE_LEN, t = GUIDE_T);
     pi_standoffs();
 }
 
@@ -122,13 +124,100 @@ module check_leds() {
 }
 check_leds();
 
-// コンセプト画像の前足。床の前の縁に、半球を2つ置く（見た目だけ）。
+// 通気の穴（作業リストの7）。吸う穴は床の ENV-01 の真下、吐く穴は右の壁の高い所。
+module vent_holes() {
+    for (x = VENT_IN_X)
+        translate([x - VENT_W / 2, VENT_IN_Y[0], -FLOOR - 1]) cube([VENT_W, VENT_IN_Y[1] - VENT_IN_Y[0], FLOOR + 2]);
+    for (y = VENT_OUT_Y)
+        translate([BODY_IN.x - 1, y - VENT_W / 2, VENT_OUT_Z[0]]) cube([WALL + 2, VENT_W, VENT_OUT_Z[1] - VENT_OUT_Z[0]]);
+}
+
+// 後ろの仮の脚（作業リストの7）。作業リストの8で後ろ足に置き換える。
+module feet() {
+    for (p = FOOT_POS)
+        translate([p.x, p.y, -FLOOR - FOOT_H]) cylinder(d = FOOT_D, h = FOOT_H + 0.01);
+}
+
+// ENV-01 の本体の範囲。a 行の穴と 1 列の穴から板の縁までの距離（TBD）を 0〜ENV_POS_TOL の幅で見込み、
+// B3 は位置決めの縁の中で BOARD_GAP だけ動くとする。返すのは [[x の最小, x の最大], [z の最小, z の最大]] の、
+// いちばん広い範囲と、どの場合にも本体が掛かる範囲。
+function env_x(e) = let(
+        x_right = B3_X + BB601_SIZE.x,                              // 板の右の辺（1 列の側）
+        c0 = x_right - e - (ENV_COLS[1] - 1) * BB_PITCH,            // 15 列の穴
+        c1 = x_right - e - (ENV_COLS[0] - 1) * BB_PITCH,            // 10 列の穴
+        over = (ENV_BOARD.x - (ENV_COLS[1] - ENV_COLS[0]) * BB_PITCH) / 2)
+    [c0 - over, c1 + over];
+
+module check_vents() {
+    lid_z = BODY_IN.z - LID_LIP - FIT;
+    flat = CORNER_R - WALL;                               // 前の角の丸めが終わる所（内側）
+    b3_guide_x = [B3_X - BOARD_GAP - GUIDE_T + B3_GUIDE_LEN, B3_X + BB601_SIZE.x + BOARD_GAP + GUIDE_T - B3_GUIDE_LEN]; // 下の角の位置決めの内の端
+    // ENV-01 の本体：e は 1 列の穴から右の辺までの距離（0〜ENV_POS_TOL）、B3 の左右の動き BOARD_GAP も足す
+    wide = [env_x(ENV_POS_TOL)[0] - BOARD_GAP, env_x(0)[1] + BOARD_GAP];
+    env_low = B3_Z - BOARD_GAP - ENV_BOARD.y;             // a 行の穴が板の下の辺にあり、板が下へ動いた場合
+    assert(env_low >= ENV_FLOOR_CLEAR, str("ENV-01 の本体の下の端（", env_low, "）が床に近すぎる"));
+    assert(wide[0] >= b3_guide_x[0] && wide[1] <= b3_guide_x[1], "ENV-01 の本体が B3 の下の角の位置決めに掛かる");
+    for (e = [0, ENV_POS_TOL], d = [-BOARD_GAP, BOARD_GAP]) {
+        r = env_x(e) + [d, d];
+        hit = [for (x = VENT_IN_X) if (span([x - VENT_W / 2, x + VENT_W / 2], r)) x];
+        assert(len(hit) > 0, str("ENV-01 の下に吸う穴が無い（1 列から辺まで ", e, "、板のずれ ", d, "）"));
+    }
+    // 吸う穴（床）：床に貼る板の位置決めの下に掛からない（掛かると板でふさがる）。前の角の丸めと脚を避ける
+    b1_y0 = B1_POS.y - BOARD_GAP - GUIDE_T;               // B1 の位置決めの前の端（B2 はさらに後ろ）
+    assert(VENT_IN_Y[1] + VENT_EDGE <= b1_y0, "吸う穴が、床に貼る B1 の下に掛かる");
+    assert(VENT_IN_Y[0] >= VENT_EDGE, "吸う穴が前の壁に近すぎる");
+    for (x = VENT_IN_X) {
+        assert(x - VENT_W / 2 >= flat + VENT_EDGE && x + VENT_W / 2 <= BODY_IN.x - flat - VENT_EDGE, str("吸う穴が前の角の丸めに掛かる：x ", x));
+        for (p = FOOT_POS)
+            assert(apart([x - VENT_W / 2, x + VENT_W / 2], [p.x - FOOT_D / 2 - VENT_EDGE, p.x + FOOT_D / 2 + VENT_EDGE])
+                   || !span([VENT_IN_Y[0], VENT_IN_Y[1]], [p.y - FOOT_D / 2 - VENT_EDGE, p.y + FOOT_D / 2 + VENT_EDGE]),
+                   str("吸う穴が脚に掛かる：x ", x));
+        // 前足の下へ伸ばした所（外形を囲む四角で見る。厳しい側）
+        for (px = PAW_X)
+            assert(apart([x - VENT_W / 2, x + VENT_W / 2], [px - PAW_R - VENT_EDGE, px + PAW_R + VENT_EDGE])
+                   || VENT_IN_Y[0] >= -WALL + PAW_DEPTH + VENT_EDGE,
+                   str("吸う穴が前足の下の支えに掛かる：x ", x));
+    }
+    for (i = [1 : len(VENT_IN_X) - 1]) assert(VENT_IN_X[i] - VENT_IN_X[i - 1] >= VENT_W + VENT_EDGE, "吸う穴どうしが近すぎる");
+    // 脚：4つ以上で、胴の内側の真ん中を前後左右から囲む（前だけだと後ろへ傾く）。重さの中心は測っていないので、
+    // 内側の真ん中で代える
+    c = [BODY_IN.x / 2, BODY_IN.y / 2];
+    sup = concat([for (px = PAW_X) [px, -WALL]], FOOT_POS);   // 前足2つと、後ろの仮の脚
+    assert(len(sup) >= 4, "支えが4つより少ない");
+    for (sx = [-1, 1], sy = [-1, 1])
+        assert(len([for (p = sup) if (sx * (p.x - c.x) > 0 && sy * (p.y - c.y) > 0) p]) > 0,
+               str("胴の真ん中の", sx < 0 ? "左" : "右", sy < 0 ? "前" : "後ろ", "に支えが無い"));
+    assert(FOOT_H > 0, "支えの高さが 0 で、底の隙間が無い");
+    // 吐く穴
+    pi_y0 = PI_POS_Y - PI_STANDOFF_D / 2;                 // Pi の前の端（柱の外を含む）
+    tail_y = BODY_IN.y - TAIL_FROM_REAR - TAIL_D / 2;     // 尻尾の付け根の前の端
+    for (y = VENT_OUT_Y) {
+        assert(y - VENT_W / 2 >= flat + VENT_EDGE, str("吐く穴が前の角の丸めに掛かる：y ", y));
+        assert(y + VENT_W / 2 + VENT_EDGE <= pi_y0, str("吐く穴が Pi の後ろに入る：y ", y));
+        assert(y + VENT_W / 2 + VENT_EDGE <= tail_y, str("吐く穴が尻尾に掛かる：y ", y));
+    }
+    for (i = [1 : len(VENT_OUT_Y) - 1]) assert(VENT_OUT_Y[i] - VENT_OUT_Y[i - 1] >= VENT_W + VENT_EDGE, "吐く穴どうしが近すぎる");
+    assert(VENT_OUT_Z[1] + VENT_EDGE <= lid_z, "吐く穴が、ふたの差し込む縁に掛かる");
+    echo(str("モデルの値（現物で確かめていない）：ENV-01 の本体の x ", wide, "（幅を見込んだ範囲）、下の端 ", env_low,
+             "、吸う穴の面積 ", len(VENT_IN_X) * VENT_W * (VENT_IN_Y[1] - VENT_IN_Y[0]),
+             "、吐く穴の面積 ", len(VENT_OUT_Y) * VENT_W * (VENT_OUT_Z[1] - VENT_OUT_Z[0]), "、底の隙間 ", FOOT_H));
+}
+check_vents();
+
+// コンセプト画像の前足。床の前の縁に、半球を2つ置く。底の外形のまま FOOT_H だけ下へ伸ばし、胴の前の支えにする。
 module front_paws() {
-    for (x = [BODY_IN.x / 2 - PAW_SPACING / 2, BODY_IN.x / 2 + PAW_SPACING / 2])
-        translate([x, -WALL, -FLOOR]) intersection() {
-            scale([1, PAW_DEPTH / PAW_R, PAW_HEIGHT / PAW_R]) sphere(r = PAW_R);
-            translate([-PAW_R, -PAW_DEPTH, 0]) cube([2 * PAW_R, PAW_DEPTH + PAW_R, PAW_HEIGHT]);
+    for (x = PAW_X)
+        translate([x, -WALL, -FLOOR]) {
+            paw();
+            translate([0, 0, -FOOT_H]) linear_extrude(FOOT_H + 0.01) projection(cut = true) translate([0, 0, -0.01]) paw();
         }
+}
+
+module paw() {
+    intersection() {
+        scale([1, PAW_DEPTH / PAW_R, PAW_HEIGHT / PAW_R]) sphere(r = PAW_R);
+        translate([-PAW_R, -PAW_DEPTH, 0]) cube([2 * PAW_R, PAW_DEPTH + PAW_R, PAW_HEIGHT]);
+    }
 }
 
 // コンセプト画像の尻尾。右の壁の外の後ろ寄りに、上へ巻いた形（見た目だけ）。
