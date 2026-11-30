@@ -1,4 +1,7 @@
 #!/bin/sh
 set -eu
 repo_root=$(git rev-parse --show-toplevel) || exit 2
-exec python3 "$repo_root/scripts/check_publication.py" --staged
+python3 "$repo_root/scripts/check_publication.py" --staged
+# ruff と cargo がある端末だけ、staged の Python と Rust を検査し、警告を出す（止めない。
+# 止めるのは CI。#814 の作業リストの6）。
+exec python3 "$repo_root/scripts/precommit_lint.py"

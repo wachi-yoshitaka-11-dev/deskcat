@@ -177,6 +177,59 @@ class BodyRangesTests(unittest.TestCase):
                 self.assertEqual(rc.body_ranges(body), [])
 
 
+class BodySectionTests(unittest.TestCase):
+    """「自己レビュー」の節の切り出し（#849）。"""
+
+    RNG = "`1111111..2222222`"
+
+    def test_headings_inside_a_code_fence_do_not_close_the_section(self):
+        for fence in ("```", "~~~", "````", "  ```"):
+            with self.subTest(fence=fence):
+                body = _self_review(f"{self.RNG}\n{fence}text\n## 結果\n# 題\n{fence.strip()}")
+                self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
+
+    def test_a_fenced_self_review_heading_does_not_open_the_section(self):
+        example = _self_review("`aaaaaaa..bbbbbbb`")
+        body = (f"## 結果\n```markdown\n{example}```\n"
+                + _self_review(self.RNG) + "## Review thread\n")
+        self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
+
+    def test_two_self_review_headings_read_no_range(self):
+        # 始まりの印と終わりの印が別の節にあっても、その間を欄として読まない。
+        start, end = rc.BODY_FIELD_START, rc.BODY_FIELD_END
+        cases = {
+            "印が別の節": f"## 自己レビュー\n{start}\n{self.RNG}\n## 自己レビュー\n{end}\n",
+            "どちらの節も整う": _self_review(self.RNG) + _self_review("`3333333..4444444`"),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertEqual(rc.body_section(body), "")
+                self.assertEqual(rc.body_ranges(body), [])
+
+    def test_a_level_one_heading_closes_the_section(self):
+        body = (f"## 自己レビュー\n{rc.BODY_FIELD_START}\n{self.RNG}\n"
+                f"# 付録\n`3333333..4444444`\n{rc.BODY_FIELD_END}\n")
+        self.assertEqual(rc.body_ranges(body), [])
+        self.assertEqual(rc.body_section("# 自己レビュー\n" + self.RNG), "")
+
+    def test_lower_headings_and_quotes_do_not_close_the_section(self):
+        body = _self_review(f"### 内訳\n{self.RNG}\n> ## 結果")
+        self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
+
+    def test_an_unclosed_fence_reads_no_range(self):
+        cases = {
+            "閉じが無い": _self_review(f"{self.RNG}\n```\n"),
+            "閉じが短い": _self_review(f"{self.RNG}\n````\n```"),
+            "閉じの字が違う": _self_review(f"{self.RNG}\n```\n~~~"),
+            "閉じの後ろに字": _self_review(f"{self.RNG}\n```\n``` x"),
+            "ほかの節で閉じない": "## 結果\n```\n" + _self_review(self.RNG),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                self.assertEqual(rc.body_section(body), "")
+                self.assertEqual(rc.body_ranges(body), [])
+
+
 class _Repo:
     """3 commit の履歴を持つ一時の repository。"""
 
@@ -797,7 +850,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                                          "success": True, "report": True}) + "\n")
 
     def _merge(self, body_ranges=(), files=("README.md",), comments=(), refs=("develop", "x"),
-               squashed=(), body=None):
+               squashed=(), body=None, args=None):
         """`_check_review_coverage` を process の中で呼ぶ。`gh` は差し替える。
 
         `gh` の shim を使わないのは、Windows で shim を起動できないためである（#819）。
@@ -834,7 +887,8 @@ class ReviewCoverageMergeTests(unittest.TestCase):
             with mock.patch.object(guard, "_gh_json", fake_gh), \
                     contextlib.redirect_stdout(out):
                 try:
-                    guard._check_review_coverage(["7"], None)
+                    guard._check_review_coverage(
+                        ["7", "--match-head-commit", self.head] if args is None else args, None)
                 except SystemExit:
                     pass
         finally:
@@ -848,6 +902,54 @@ class ReviewCoverageMergeTests(unittest.TestCase):
 
     def test_no_record_is_denied(self):
         self.assertDenied(self._merge(), "つながっていない")
+
+    def _connected(self):
+        """記録と本文の範囲が head までつながった状態にする。pin の検査だけが残る。"""
+        self._log((self.base, self.head))
+        return [(self.base, self.head)]
+
+    def test_merge_without_a_pinned_head_is_denied(self):
+        # 確認の画面で待つ間に push された commit を merge させない（#853 の CodeRabbit の指摘）。
+        ranges = self._connected()
+        self.assertDenied(self._merge(ranges, args=["7"]), "`--match-head-commit`")
+
+    def test_short_or_repeated_pins_are_denied(self):
+        ranges = self._connected()
+        for args in (
+            ["7", "--match-head-commit", self.head[:7]],
+            ["7", "--match-head-commit", self.head + "0"],
+            ["7", "--match-head-commit"],
+            ["7", "--match-head-commit", self.head, "--match-head-commit", self.head],
+            ["7", "--match-head-commit", self.head, f"--match-head-commit={self.mid}"],
+            # `--subject` の値は件名であって、pin ではない。
+            ["7", "--subject", "--match-head-commit", self.head],
+        ):
+            with self.subTest(args=args):
+                self.assertDenied(self._merge(ranges, args=args), "`--match-head-commit`")
+
+    def test_pin_other_than_the_head_is_denied(self):
+        ranges = self._connected()
+        output = self._merge(ranges, args=["7", "--match-head-commit", self.mid])
+        self.assertDenied(output, "違う")
+        self.assertIn(self.mid[:7], _reason(output))
+
+    def test_pinned_head_is_allowed_in_both_forms(self):
+        ranges = self._connected()
+        for args in (
+            ["7", "--match-head-commit", self.head.upper()],
+            ["7", f"--match-head-commit={self.head}"],
+            ["7", "--subject", "s", "--match-head-commit", self.head],
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(self._merge(ranges, args=args))
+
+    def test_approval_of_another_sha_is_denied_even_with_the_pin(self):
+        # 慎重に扱う path では、承認のコメントの SHA、pin、head の3つが合わなければ止める。
+        ranges = self._connected()
+        files = ("scripts/hooks/gh_metadata_guard.py",)
+        self.assertDenied(self._merge(ranges, files=files, comments=[f"承認 {self.mid}"]),
+                          "承認のコメントが無い")
+        self.assertIsNone(self._merge(ranges, files=files, comments=[f"承認 {self.head}"]))
 
     def test_connected_records_and_body_are_allowed(self):
         ranges = [(self.base, self.mid), (self.mid, self.head)]
@@ -1023,12 +1125,12 @@ class ReviewCoverageMergeTests(unittest.TestCase):
             (self.mid, (self.base, self.head)),  # 終わりが head そのもの
             (self.head, (self.mid, self.head)),  # commit が head と同じ
         )
-        for direct, record in cases:
-            with self.subTest(direct=direct[:7], record=(record[0][:7], record[1][:7])):
+        for direct, entry in cases:
+            with self.subTest(direct=direct[:7], record=(entry[0][:7], entry[1][:7])):
                 Path(self.repo.log).unlink(missing_ok=True)
                 squashed = tuple(sha for sha in (self.mid, self.head) if sha != direct)
                 self.assertDenied(self._merge(refs=promotion, squashed=squashed), direct[:7])
-                self._log(record)
+                self._log(entry)
                 self.assertIsNone(self._merge(refs=promotion, squashed=squashed))
 
     def test_promotion_git_calls_do_not_grow_with_distinct_records(self):

@@ -248,6 +248,44 @@ class Bench18NodeCheckTests(unittest.TestCase):
         errors = module.run_checks()
         self.assertTrue(any("PSU の＋と−" in e for e in errors), errors)
 
+    def with_probe_net(self, module, pid, net):
+        module.PROBES = [(p, what, (net if p == pid else n))
+                         for p, what, n in module.PROBES]
+        return module.run_checks()
+
+    def test_probe_net_against_node_table_is_checked(self):
+        """MF-R135 の足1（P3）を N2 にすると、節点の表と食い違うので落ちる（#860）。"""
+        errors = self.with_probe_net(self.load(), "P3", "N2")
+        self.assertTrue(any(e.startswith("P3: 節点が節点の表と違う") for e in errors), errors)
+
+    def test_probe_net_going_back_is_rejected(self):
+        """B穴1の端子（P5）を N1 にすると、点の連なりで節点が戻るので落ちる（#860）。"""
+        errors = self.with_probe_net(self.load(), "P5", "N1")
+        self.assertTrue(any("節点の順" in e for e in errors), errors)
+
+    def test_shifted_load_boundary_is_a_known_limit(self):
+        """負荷の区間の境目のずれ（P7 を N3、P8 を N2）は拾えない。限界として固定する（#860）。"""
+        self.assertEqual(self.with_probe_net(self.load(), "P7", "N3"), [])
+        self.assertEqual(self.with_probe_net(self.load(), "P8", "N2"), [])
+
+    def test_renamed_point_escapes_the_name_check(self):
+        """名前が NETS と一致しなくなった点は、名前の検査から外れる。限界として固定する（#860）。"""
+        module = self.load()
+        old, new = "MF-R135 の足2", "MF-R135 の足2（B1側）"
+        module.NETS = [(nid, sig, [new if p == old else p for p in pts])
+                       for nid, sig, pts in module.NETS]
+        module.HOLES = {h: [new if i == old else i for i in items]
+                        for h, items in module.HOLES.items()}
+        module.LINKS = [(lid, what, (new if a == old else a), (new if b == old else b), c, note)
+                        for lid, what, a, b, c, note in module.LINKS]
+        self.assertEqual(self.with_probe_net(module, "P4", "N1"), [])
+
+    def test_duplicate_probe_id_is_rejected(self):
+        """同じ識別子の点が2行あると落ちる（#860）。"""
+        module = self.load()
+        module.PROBES = module.PROBES + [module.PROBES[7]]
+        self.assertTrue(any("識別子が重複" in e for e in module.run_checks()))
+
 
 if __name__ == "__main__":
     unittest.main()

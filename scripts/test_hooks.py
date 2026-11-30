@@ -41,6 +41,12 @@ GH_GUARD = str(SCRIPTS_ROOT / "hooks" / "gh_metadata_guard.py")
 BASE_GUARD = str(SCRIPTS_ROOT / "hooks" / "branch_base_guard.py")
 CODERABBIT_GATE = str(SCRIPTS_ROOT / "hooks" / "coderabbit_gate.py")
 REPO_ROOT_FOR_TEMPLATES = SCRIPTS_ROOT.parent
+# `gh pr merge` を縛る head（#814 の項目11の直し。hook は `--match-head-commit` を必須にする）。
+# gh の shim は、fixture が head を指定しなければ、作業ツリーの HEAD を head として答える。
+PIN = "--match-head-commit " + subprocess.run(
+    ["git", "-C", str(REPO_ROOT_FOR_TEMPLATES), "rev-parse", "HEAD"],
+    capture_output=True, text=True, check=True,
+).stdout.strip()
 ISSUE_TEMPLATE_DIR = REPO_ROOT_FOR_TEMPLATES / ".github" / "ISSUE_TEMPLATE"
 PR_TEMPLATE_PATH = REPO_ROOT_FOR_TEMPLATES / ".github" / "pull_request_template.md"
 
@@ -431,16 +437,16 @@ class GhMetadataGuardTests(unittest.TestCase):
 
     def test_merge_message_without_trailers_is_allowed(self):
         """messageの中身は見ない。trailerが無くても、`--subject`と本文があれば通す。"""
-        self.assertAllowed('gh pr merge 1 --squash --subject s --body "本文だけ"')
-        self.assertAllowed('gh pr merge 1 --subject s --body "本文だけ"')
-        self.assertAllowed('gh pr merge 1 --rebase --subject s --body "本文だけ"')
+        self.assertAllowed(f'gh pr merge 1 {PIN} --squash --subject s --body "本文だけ"')
+        self.assertAllowed(f'gh pr merge 1 {PIN} --subject s --body "本文だけ"')
+        self.assertAllowed(f'gh pr merge 1 {PIN} --rebase --subject s --body "本文だけ"')
 
     def test_merge_strategy_allows_main_promotion(self):
         """`--merge`（`main`昇格）も、`--subject`と本文があれば通す。"""
         self.assertAllowed(
-            'gh pr merge 383 --merge --subject "s" --body "develop を main へ昇格する"'
+            f'gh pr merge 383 {PIN} --merge --subject "s" --body "develop を main へ昇格する"'
         )
-        self.assertAllowed('gh pr merge 383 -m --subject s --body "本文"')
+        self.assertAllowed(f'gh pr merge 383 {PIN} -m --subject s --body "本文"')
 
     def test_merge_strategy_still_requires_a_message(self):
         """**`--merge`でも、messageの指定そのものは省略できない。**
@@ -448,10 +454,10 @@ class GhMetadataGuardTests(unittest.TestCase):
         省略するとGitHubが既定messageを合成する。`afc86cf`（`#383`）で実際に起きた損失である。
         """
         self.assertDenied(
-            "gh pr merge 383 --merge", contains="messageを確認できない"
+            f"gh pr merge 383 {PIN} --merge", contains="messageを確認できない"
         )
         self.assertDenied(
-            "gh pr merge 383 -m --subject s", contains="messageを確認できない"
+            f"gh pr merge 383 {PIN} -m --subject s", contains="messageを確認できない"
         )
 
     def test_merge_strategy_requires_subject_not_just_body(self):
@@ -471,17 +477,17 @@ class GhMetadataGuardTests(unittest.TestCase):
             body = Path(directory) / "body.txt"
             body.write_text("develop を main へ昇格する", encoding="utf-8")
             self.assertDenied(
-                f"gh pr merge 383 --merge --body-file {body}",
+                f"gh pr merge 383 {PIN} --merge --body-file {body}",
                 contains="`--subject`が無い",
             )
             self.assertDenied(
-                f"gh pr merge 383 -m --body-file {body}",
+                f"gh pr merge 383 {PIN} -m --body-file {body}",
                 contains="`--subject`が無い",
             )
             self.assertAllowed(
-                f'gh pr merge 383 --merge --subject "s" --body-file {body}'
+                f'gh pr merge 383 {PIN} --merge --subject "s" --body-file {body}'
             )
-            self.assertAllowed(f"gh pr merge 383 -m -t s -F {body}")
+            self.assertAllowed(f"gh pr merge 383 {PIN} -m -t s -F {body}")
 
     def test_squash_strategy_requires_subject_too(self):
         """**`--squash`も`--subject`が無ければ拒否する（`#423`）。**
@@ -489,7 +495,7 @@ class GhMetadataGuardTests(unittest.TestCase):
         strategyを問わず`--subject`を見る。
         """
         self.assertDenied(
-            'gh pr merge 1 --squash --body '
+            f'gh pr merge 1 {PIN} --squash --body '
             '"x\n\n本文"',
             contains="`--subject`が無い",
         )
@@ -501,10 +507,10 @@ class GhMetadataGuardTests(unittest.TestCase):
             )
             # 短縮形（`-s`／`-t`）でも同じ判定になることを確かめる。
             self.assertDenied(
-                f"gh pr merge 1 -s --body-file {body}",
+                f"gh pr merge 1 {PIN} -s --body-file {body}",
                 contains="`--subject`が無い",
             )
-            self.assertAllowed(f"gh pr merge 1 -s -t s --body-file {body}")
+            self.assertAllowed(f"gh pr merge 1 {PIN} -s -t s --body-file {body}")
 
     def test_subject_short_form_with_attached_value_is_accepted(self):
         """**`-ts`（`-t`＋値の結合形）でも`--subject`ありと判定する。**
@@ -521,9 +527,9 @@ class GhMetadataGuardTests(unittest.TestCase):
                 "x\n\n本文",
                 encoding="utf-8",
             )
-            self.assertAllowed(f"gh pr merge 1 --squash -ts --body-file {body}")
+            self.assertAllowed(f"gh pr merge 1 {PIN} --squash -ts --body-file {body}")
             self.assertAllowed(
-                f"gh pr merge 1 --merge -ts --body-file {body}"
+                f"gh pr merge 1 {PIN} --merge -ts --body-file {body}"
             )
 
     def test_unrelated_commands_are_allowed(self):
@@ -692,7 +698,7 @@ class GhMetadataGuardTests(unittest.TestCase):
 class CodeRabbitReviewMergeGateTests(unittest.TestCase):
     """対象fileを含むPull Requestは、CodeRabbitのreviewが完走するまでmergeさせない（#688）。"""
 
-    MERGE = "gh pr merge 7 --squash --subject s --body-file {body}"
+    MERGE = f"gh pr merge 7 {PIN} --squash --subject s --body-file {{body}}"
     DONE = {"name": "CodeRabbit", "status": "completed", "conclusion": "success",
             "output": {"title": "Finished", "summary": "Result: Success - Review completed"}}
     SKIPPED = {"name": "CodeRabbit", "status": "completed", "conclusion": "skipped",
@@ -832,7 +838,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
 
     def test_promotion_is_checked_like_any_other(self):
         """base `main`の昇格（`--merge`）にも同じ検査を掛ける。"""
-        command = "gh pr merge 7 --merge --subject s --body-file {body}"
+        command = f"gh pr merge 7 {PIN} --merge --subject s --body-file {{body}}"
         self.assertDenied(
             self._pr(["firmware/esp32/src/a.rs"], a=[self.SKIPPED]),
             "firmware/esp32/src/a.rs", command=command,
@@ -902,8 +908,8 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         for command, fixture, view in (
             ("gh issue close 9 -Rowner/target", issue, ["issue", "view"]),
             ("gh issue close 9 -R owner/target", issue, ["issue", "view"]),
-            ("gh pr merge 7 --squash -Rowner/target --subject s --body-file {body}", pr, ["pr", "view"]),
-            ("gh pr merge 7 --squash -R owner/target --subject s --body-file {body}", pr, ["pr", "view"]),
+            (f"gh pr merge 7 {PIN} --squash -Rowner/target --subject s --body-file {{body}}", pr, ["pr", "view"]),
+            (f"gh pr merge 7 {PIN} --squash -R owner/target --subject s --body-file {{body}}", pr, ["pr", "view"]),
         ):
             with self.subTest(command=command):
                 # merge の前は、CodeRabbit の確認とレビューの記録の検査が、それぞれ `pr view` を
@@ -920,7 +926,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         pr = {"files": [self.TARGET], "commits": {"a": {"check_runs": [self.DONE]}}}
         for command, fixture, view in (
             ("gh issue close 9 --comment -Rother/repo", issue, ["issue", "view"]),
-            ("gh pr merge 7 --squash --subject -Rother/repo --body-file {body}", pr, ["pr", "view"]),
+            (f"gh pr merge 7 {PIN} --squash --subject -Rother/repo --body-file {{body}}", pr, ["pr", "view"]),
         ):
             with self.subTest(command=command):
                 calls = [c for c in self._logged(command, fixture) if c[:2] == view]
@@ -939,7 +945,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
     def test_short_options_of_one_subcommand_do_not_hide_the_repository_of_another(self):
         """`pr merge`の`-r`は`--rebase`（値なし）。`issue close`の`-r`（`--reason`）と混ぜない。"""
         pr = {"files": [self.TARGET], "commits": {"a": {"check_runs": [self.DONE]}}}
-        command = "gh pr merge 7 -r -Rowner/target --subject s --body-file {body}"
+        command = f"gh pr merge 7 {PIN} -r -Rowner/target --subject s --body-file {{body}}"
         calls = [c for c in self._logged(command, pr) if c[:2] == ["pr", "view"]]
         self.assertEqual(len(calls), self.VIEWS["pr"], calls)
         for call in calls:
@@ -966,7 +972,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
                 encoding="utf-8",
             )
             command = " && ".join(
-                [f"gh pr merge 7 --squash --subject s --body-file {body}"] * merges)
+                [f"gh pr merge 7 {PIN} --squash --subject s --body-file {body}"] * merges)
             payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
             start = time.monotonic()
             # `_invoke` と同じく repository の中で走らせる。CI は test を repository の外

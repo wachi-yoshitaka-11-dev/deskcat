@@ -90,6 +90,11 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python3 "$GITHUB_WORKSPACE/scripts/test_review_coverage.py"
 
+      - name: Test pre-commit lint
+        # commit の前の ruff と cargo fmt の呼び出し（#814 の作業リストの6）。
+        working-directory: ${{ runner.temp }}
+        run: python3 "$GITHUB_WORKSPACE/scripts/test_precommit_lint.py"
+
       - name: Test publication guard
         working-directory: ${{ runner.temp }}
         run: python3 "$GITHUB_WORKSPACE/scripts/test_publication_guard.py"
