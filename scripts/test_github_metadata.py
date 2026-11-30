@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Metadata policy and transport/recovery tests; no live objects created."""
 import copy
-import json
 from pathlib import Path
 import subprocess
 import tempfile

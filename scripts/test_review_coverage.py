@@ -1072,12 +1072,12 @@ class ReviewCoverageMergeTests(unittest.TestCase):
             (self.mid, (self.base, self.head)),  # 終わりが head そのもの
             (self.head, (self.mid, self.head)),  # commit が head と同じ
         )
-        for direct, record in cases:
-            with self.subTest(direct=direct[:7], record=(record[0][:7], record[1][:7])):
+        for direct, entry in cases:
+            with self.subTest(direct=direct[:7], record=(entry[0][:7], entry[1][:7])):
                 Path(self.repo.log).unlink(missing_ok=True)
                 squashed = tuple(sha for sha in (self.mid, self.head) if sha != direct)
                 self.assertDenied(self._merge(refs=promotion, squashed=squashed), direct[:7])
-                self._log(record)
+                self._log(entry)
                 self.assertIsNone(self._merge(refs=promotion, squashed=squashed))
 
     def test_promotion_git_calls_do_not_grow_with_distinct_records(self):

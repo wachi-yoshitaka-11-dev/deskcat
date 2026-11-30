@@ -169,7 +169,9 @@ def run_checks():
     for pid, _, n in PROBES:
         if n not in net_ids:
             errors.append(f"{pid}: 節点が無い: {n}")
-    pnet = {pid: n for pid, _, n in PROBES}
+    # 区間の点が正しい節点にあるかの検査に使うはずの表に見えるが、検査は書かれていない。意図が
+    # 分からないので消さない（#814 の作業リストの6の3巡目のレビュー。#860 で扱う）。
+    pnet = {pid: n for pid, _, n in PROBES}  # noqa: F841
     for k, (num, a, b, _) in enumerate(INTERVALS):
         if num != k + 1 or a not in ids or b not in ids:
             errors.append(f"区間{num}: 番号か点が不正")
