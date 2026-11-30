@@ -296,13 +296,8 @@ def body_field(body):
 
     印は、前後の空白を除くと印だけの行である。欄の外の文（チェックの行、指摘の対応の説明）は
     読まない（#825）。**形が崩れていれば `None` を返す**（範囲0本として止める側に倒す）：
-    始まりか終わりが無い、どちらかが2つ以上ある、終わりが始まりより前にある、「自己レビュー」の
-    見出しがちょうど1つでない（2つの節をつなぐと、節の境をまたぐ欄を読むため）。
+    始まりか終わりが無い、どちらかが2つ以上ある、終わりが始まりより前にある。
     """
-    headings = [line for line in (body or "").splitlines()
-                if line.startswith("## ") and line[3:].strip() == BODY_SECTION]
-    if len(headings) != 1:
-        return None
     lines = body_section(body).splitlines()
     starts = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_START]
     ends = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_END]

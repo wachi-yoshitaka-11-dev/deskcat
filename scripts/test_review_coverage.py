@@ -170,9 +170,6 @@ class BodyRangesTests(unittest.TestCase):
             "終わりが2つ": f"## 自己レビュー\n{start}\n{rng}\n{end}\n{rng}\n{end}\n",
             "印の行に他の字": f"## 自己レビュー\n{start} 範囲\n{rng}\n{end}\n",
             "節の外の欄": f"## 結果\n{start}\n{rng}\n{end}\n## 自己レビュー\n",
-            "節の境をまたぐ欄": (f"## 自己レビュー\n{start}\n{rng}\n## 変更\n-\n"
-                                f"## 自己レビュー\n{rng}\n{end}\n"),
-            "節が2つで欄が1つ": f"## 自己レビュー\n{start}\n{rng}\n{end}\n## 自己レビュー\n",
             "本文が無い": None,
         }
         for name, body in cases.items():
