@@ -338,7 +338,9 @@ def broken_field_message():
     """範囲の欄が無いか崩れているときに知らせる文。hook と CI で同じ文にする。"""
     return ("本文の「自己レビュー」に範囲の欄が無いか、欄の形が崩れている。"
             f"`{BODY_FIELD_START}` と `{BODY_FIELD_END}` を1行ずつ、この順に書き、"
-            "その間に範囲を書く（`.github/pull_request_template.md`）。")
+            "その間に範囲を書く（`.github/pull_request_template.md`）。"
+            "印が整っていても、本文の code fence が閉じていないか、"
+            "fence の外に「## 自己レビュー」の見出しが2つ以上あると、欄を読まない。")
 
 
 def resolve_ranges(pairs, cwd=None, deadline=None):
