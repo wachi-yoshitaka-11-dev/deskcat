@@ -56,6 +56,15 @@ top-level directoryを列挙すると検査対象と起動条件がずれる。�
 - merge-baseと祖先の関係を求めるため`fetch-depth: 0`、tokenをscriptから読めないよう`persist-credentials: false`を指定する。
 - 判定のscriptはbaseの版を使い、baseにまだ無いときだけPull Requestの版を使う。**限界：**このworkflowのfileそのものはPull Request側の版で動くので、workflowを書き換えたPull Requestは検査を変えられる（`.github/`は慎重に扱うpathなので、所有者の承認が要る）。
 
+### `scripts-checks.yml` — ハードウェアの検査とstressのtest
+
+- どのworkflowからも呼ばれていなかった4つを走らせる（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの7）。
+  `hardware/universal-board/check_star_point.py`（GNDのstar pointの規則を基板ファイルから確かめる）、
+  `scripts/test_overview_generate.py`、`scripts/test_link_stress.py`、`hardware/measurement/test_adc_stream_rate.py`である。
+- **`paths`で絞らない。**毎回走らせ、required status checkにできる形にする。jobの`name`を変えるときは、branch protectionも直す。
+- どれも標準libraryだけで動き、networkへ出ない。`runner.temp`から絶対pathと`python3 -I`で起動し、repository rootをcurrent directoryとして要求しないことも確かめる。
+- 権限は`contents: read`だけである。`persist-credentials: false`でcheckoutがtokenを残さない。
+
 ### `host.yml` — host workspace
 
 - **実機、firmware、ESP-IDF、ESP32 toolchainを触らない。**`firmware/esp32`はroot workspaceから
