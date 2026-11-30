@@ -3,7 +3,8 @@
 
 `.githooks/pre-commit` が、公開前の検査の後に呼ぶ。
 
-- Python：`ruff check`（既定の規則）を、staged の `.py` に走らせる。
+- Python：`ruff check --select E4,E7,E9,F` を、staged の `.py` に走らせる。規則は CI
+  （`.github/workflows/python-lint.yml`）と同じにする（`RUFF_SELECT`）。広げるかは決めていない。
 - Rust：`cargo fmt --all -- --check` を、staged の `.rs` を含む workspace で走らせる。
   root の workspace と、`firmware/esp32`（別の workspace で、esp の toolchain が要る）を分ける。
 
@@ -34,6 +35,8 @@ import subprocess
 import sys
 
 FIRMWARE_WORKSPACE = "firmware/esp32"
+# CI の `ruff check --select` と同じ値にする。片方だけ変えると、commit と CI で結果が食い違う。
+RUFF_SELECT = "E4,E7,E9,F"
 
 
 def _staged_files(root):
@@ -97,7 +100,7 @@ def main():
         ruff = shutil.which("ruff")
         if ruff is None:
             _skip("ruff", "ruff check ")
-        elif subprocess.run([ruff, "check", "--force-exclude", "--", *python_files], cwd=root).returncode:
+        elif subprocess.run([ruff, "check", "--select", RUFF_SELECT, "--force-exclude", "--", *python_files], cwd=root).returncode:
             failed = True
 
     workspaces = _rust_workspaces(paths)

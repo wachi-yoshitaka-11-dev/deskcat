@@ -169,7 +169,6 @@ def run_checks():
     for pid, _, n in PROBES:
         if n not in net_ids:
             errors.append(f"{pid}: 節点が無い: {n}")
-    pnet = {pid: n for pid, _, n in PROBES}
     for k, (num, a, b, _) in enumerate(INTERVALS):
         if num != k + 1 or a not in ids or b not in ids:
             errors.append(f"区間{num}: 番号か点が不正")

@@ -105,7 +105,7 @@ class PrecommitLintTests(unittest.TestCase):
         name, directory, args = calls[0].split("|")
         self.assertEqual(name, "ruff")
         self.assertEqual(Path(directory).resolve(), self.repo.resolve())
-        self.assertEqual(args, "check --force-exclude -- a.py pkg/b.py")
+        self.assertEqual(args, "check --select E4,E7,E9,F --force-exclude -- a.py pkg/b.py")
 
     def test_ruff_failure_blocks(self):
         self._tool("ruff", code=1)
