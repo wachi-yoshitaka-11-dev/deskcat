@@ -16,11 +16,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: scripts-checks-${{ github.workflow }}-${{ github.ref }}
-  # push の実行は取り消さない。取り消すと、その commit に成否が残らない。
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   check:
     name: Check hardware and stress scripts
@@ -36,8 +31,7 @@ jobs:
 
       # どれも標準 library だけで動き、network へ出ない。
       # repository root を current directory として暗黙に要求しないことも確かめるため、
-      # `runner.temp` から絶対 path で起動する。最初の process は `-I` で current directory の
-      # module を読まない（script が起動する子の process には `-I` が付かないものがある）。
+      # `runner.temp` から絶対 path で、`python3 -I` で起動する。
       - name: Check GND star point
         # GND の star point の規則を、基板ファイル `hardware/deskcat.kicad_pcb` から確かめる。
         working-directory: ${{ runner.temp }}

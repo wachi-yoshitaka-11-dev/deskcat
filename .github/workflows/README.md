@@ -62,8 +62,7 @@ top-level directoryを列挙すると検査対象と起動条件がずれる。�
   `hardware/universal-board/check_star_point.py`（GNDのstar pointの規則を基板ファイルから確かめる）、
   `scripts/test_overview_generate.py`、`scripts/test_link_stress.py`、`hardware/measurement/test_adc_stream_rate.py`である。
 - **`paths`で絞らない。**毎回走らせ、required status checkにできる形にする。jobの`name`を変えるときは、branch protectionも直す。
-- どれも標準libraryだけで動き、networkへ出ない。`runner.temp`から絶対pathで起動し、repository rootをcurrent directoryとして要求しないことも確かめる。最初のprocessは`python3 -I`で起動する（scriptが起動する子のprocessには`-I`が付かないものがある）。
-- pushの実行は取り消さない（`cancel-in-progress`はPull Requestのときだけ）。取り消すと、そのcommitに成否が残らない。
+- どれも標準libraryだけで動き、networkへ出ない。`runner.temp`から絶対pathで、`python3 -I`で起動し、repository rootをcurrent directoryとして要求しないことも確かめる。
 - 権限は`contents: read`だけである。`persist-credentials: false`でcheckoutがtokenを残さない。
 
 ### `host.yml` — host workspace
