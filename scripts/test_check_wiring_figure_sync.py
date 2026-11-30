@@ -248,6 +248,25 @@ class Bench18NodeCheckTests(unittest.TestCase):
         errors = module.run_checks()
         self.assertTrue(any("PSU の＋と−" in e for e in errors), errors)
 
+    def with_probe_net(self, module, pid, net):
+        module.PROBES = [(p, what, (net if p == pid else n))
+                         for p, what, n in module.PROBES]
+        return module.run_checks()
+
+    def test_probe_net_against_node_table_is_checked(self):
+        """MF-R135 の足1（P3）を N2 にすると、節点の表と食い違うので落ちる（#860）。"""
+        errors = self.with_probe_net(self.load(), "P3", "N2")
+        self.assertTrue(any(e.startswith("P3: 節点が節点の表と違う") for e in errors), errors)
+
+    def test_probe_net_going_back_is_rejected(self):
+        """B穴1の端子（P5）を N1 にすると、点の連なりで節点が戻るので落ちる（#860）。"""
+        errors = self.with_probe_net(self.load(), "P5", "N1")
+        self.assertTrue(any("節点の順" in e for e in errors), errors)
+
+    def test_shifted_boundary_is_a_known_limit(self):
+        """負荷の区間の境目のずれ（P7 を N3）は拾えない。限界として固定する（#860）。"""
+        self.assertEqual(self.with_probe_net(self.load(), "P7", "N3"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

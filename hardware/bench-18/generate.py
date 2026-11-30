@@ -14,6 +14,8 @@ plug、X4・X5 の行き先。
 - すべての点は、ちょうど1つの節点（電気的に同じ点）に入る。
 - 1つの穴に入る2本は、同じ節点にある（穴の中で2本がつながる）。
 - 節点が期待した4つで、PSU の＋と−、W+ の両端などが混ざらない。
+- プローブを当てる点の名前が節点の表の点と同じなら、同じ節点にある。点を順にたどると、
+  節点は N1→N2→N3→N4 の順に進み、戻らない。
 
 使い方: `python3 -I hardware/bench-18/generate.py`（標準ライブラリだけを使う。ADR-0006）。
 `--check` を付けると、検査だけを行い、生成した内容が file と一致するかを確かめる。
@@ -169,9 +171,17 @@ def run_checks():
     for pid, _, n in PROBES:
         if n not in net_ids:
             errors.append(f"{pid}: 節点が無い: {n}")
-    # 区間の点が正しい節点にあるかの検査に使うはずの表に見えるが、検査は書かれていない。意図が
-    # 分からないので消さない（#814 の作業リストの6の3巡目のレビュー。#860 で扱う）。
-    pnet = {pid: n for pid, _, n in PROBES}  # noqa: F841
+    # 点の節点（PROBES に手で書いた値）を、配線のデータと照らせる範囲で確かめる（#860）。
+    # 拾えない誤り：負荷・部品の区間の境目が1点ずれる誤り（例：P7 を N3 にする）。順が
+    # 崩れないので拾えない。拾うには区間の種類のデータが要るが、足していない。
+    pnet = {pid: n for pid, _, n in PROBES}
+    for pid, name, n in PROBES:
+        if name in point_net and point_net[name] != n:
+            errors.append(f"{pid}: 節点が節点の表と違う（{n}、表では {point_net[name]}）")
+    order = [nid for nid, _, _ in NETS]
+    seq = [order.index(pnet[pid]) for pid, _, _ in PROBES if pnet[pid] in order]
+    if seq != sorted(seq) or sorted(set(seq)) != list(range(len(order))):
+        errors.append("点の連なりが節点の順（N1→N2→N3→N4）に進まない")
     for k, (num, a, b, _) in enumerate(INTERVALS):
         if num != k + 1 or a not in ids or b not in ids:
             errors.append(f"区間{num}: 番号か点が不正")
