@@ -1,0 +1,51 @@
+name: Hardware scripts
+
+# どの workflow からも呼ばれていなかった、残す検査と test を走らせる（#814 の作業リストの7）。
+# **path で絞らない。**毎回走らせ、required status check にできる形にする（作業リストの8）。
+# path で絞った workflow を required にすると、走らない Pull Request で check が出ず、
+# merge できなくなるか、走るべき変更で走らずに通る。
+# job の `name` は required status check の名前になるので、変えるときは branch protection も直す。
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check hardware and stress scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # この後の step が Pull Request 側の script を実行する。
+          # checkout が残す token を、その script から読めないようにする。
+          persist-credentials: false
+
+      # どれも標準 library だけで動き、network へ出ない。
+      # repository root を current directory として暗黙に要求しないことも確かめるため、
+      # `runner.temp` から絶対 path で、`python3 -I` で起動する。
+      - name: Check GND star point
+        # GND の star point の規則を、基板ファイル `hardware/deskcat.kicad_pcb` から確かめる。
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$GITHUB_WORKSPACE/hardware/universal-board/check_star_point.py"
+
+      - name: Test overview generator
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$GITHUB_WORKSPACE/scripts/test_overview_generate.py"
+
+      - name: Test link stress
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$GITHUB_WORKSPACE/scripts/test_link_stress.py"
+
+      - name: Test ADC stream parser
+        # board を使わず、合成した byte 列で parser を確かめる。
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$GITHUB_WORKSPACE/hardware/measurement/test_adc_stream_rate.py"
