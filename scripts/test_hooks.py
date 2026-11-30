@@ -516,7 +516,8 @@ class GhMetadataGuardTests(unittest.TestCase):
         """**`-ts`（`-t`＋値の結合形）は、merge では止める**（#870 の CodeRabbit の指摘。判断：TL）。
 
         まとめた短い option は、gh の読み方次第で後ろの `--match-head-commit` を値として食い、
-        hook の読みとずれる。そのため `_pinned_head` が、`--subject` の有無より前に止める。
+        hook の読みとずれうる。`-ts` は食わないはずだが、gh の読み方を当てにせず、わざと広く止める
+        （`_pinned_head`。`--subject` の有無を見る `_check_merge` の後に走る）。
         下は、それ以前の `_has_option` の経緯である（`_check_merge` は今も `_has_option` で見る）。
 
         `gh`の`-t`はpflagの短縮string flagであり、`-ts`は`-t s`と同じ意味に

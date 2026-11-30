@@ -1011,7 +1011,8 @@ mergeされ、検証の経緯や測定値がcommitに残らない（`main`昇格
 messageがGitHubの既定のまま入った）。`scripts/hooks/gh_metadata_guard.py`が省略を止める。
 
 **`--match-head-commit`に、mergeするheadの40桁のSHAを1つ渡す。**確認の画面で許可した後に別のcommitがpushされても、ghがheadの違いで止め、許可していないheadをmergeさせない。hookは、無い・短い・2つ以上・PRのheadと違う、のどれでも止める（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの11）。
-**短いoptionは1つずつ分けて書き、値は空白で区切るか長い形で書く。**`-st`のようにまとめた短いoptionや、`-ts`・`-Ro/r`のように値を続けた短いoptionがあると、hookは止める。ghの読み方によっては後ろの`--match-head-commit`が値として食われ、hookの読みとずれるためである（#870のCodeRabbitの指摘）。値の語も見るので、`-`で始まる件名（`--subject -ab`）も止まる。
+
+**短いoptionは1つずつ分けて書き、値は空白で区切るか長い形で書く。**`-st`のようにまとめた短いoptionや、`-ts`・`-Ro/r`のように値を続けた短いoptionがあると、hookは止める。`-st`のように値を取るoptionで終わるまとめ方は、後ろの`--match-head-commit`を値として食い、hookの読みとずれうる（#870のCodeRabbitの指摘）。値を続けた形（`-ts`、`-Ro/r`）は食わないはずだが、ghの読み方を当てにしないため、**わざと広く止める。**値の語も見るので、`-`で始まる件名や本文（`--subject -ab`、`--body "- …"`）も止まる。`--subject=-ab`のように`=`でつなぐか、`--body-file`を使う。
 
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>

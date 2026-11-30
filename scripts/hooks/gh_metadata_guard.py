@@ -1071,9 +1071,10 @@ def _is_short_cluster(arg):
     **gh の解釈を当てに行かず、止める側に倒す**（#870 の CodeRabbit の指摘。判断：TL）。
     `-st --match-head-commit=H` を gh が `--squash --subject` と読めば、`--match-head-commit=H` は
     件名の値になり、pin が効かない。`_match_head_values` はこの読み方をしないので、hook は pin が
-    あると見て通してしまう。gh が実際にそう読むかは確かめていない。英字に限らず2文字以上で当てる
-    （`-R` の値の続け書き `-Ro/r` も同じずれを生みうる）。値の語も見るので、`-` で始まる件名
-    （`--subject -ab`）も止まる。
+    あると見て通してしまう。gh が実際にそう読むかは確かめていない。値を続けた形（`-ts`、`-Ro/r`）は
+    次の語を食わないはずだが、読み方を当てにしないため、**わざと広く止める。**英字に限らず2文字
+    以上で当てる。値の語も見るので、`-` で始まる件名や本文（`--subject -ab`、`--body "- …"`）も
+    止まる（`=` でつなぐか `--body-file` を使えば通る）。
     """
     return arg.startswith("-") and not arg.startswith("--") and len(arg) > 2
 
