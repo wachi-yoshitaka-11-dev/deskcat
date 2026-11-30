@@ -222,8 +222,8 @@ OFFBOARD = [
      "A18 側を抜いておく。挿す前に、gpio-assignment.md の `信号線をつないでよい条件` の6の開放側の値を読む"),
     ("X4", "B1:D7", "SERVO_SIG", "サーボの plug の黄の穴",
      "D7 側を抜いておく。挿すのは #17 のサーボの試験、または #18 の段0・段1（docs/hardware/servo-safety-limits.md の「#18の校正（案）」の段0の2）の手順と承認に従うときだけ"),
-    ("X5", "B1:-30", "GND", "端子台S の −（ESP32 の GND をサーボの GND と共通にする線。EXP-034 の Wiring revision、組み直す前の基準線。Git の履歴にある組み直す前の hardware/breadboard/layout.svg）",
-     "−30 側を抜いておく。条件は X4 と同じ。#18 の段0・段1では、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（同じ段0の2）"),
+    ("X5", "B1:-30", "GND", "共通 GND（この組み直しの配置での線。`PROTO-02` を使う最終の構成（案B）では、ESP32 の GND の戻りは B1 のレール穴を通さず、J8− から ESP32 board の GND pin へ直接つなぐ。universal-board/plan.md の A7）（ESP32 の GND をサーボの GND と共通にする線）",
+     "−30 側を抜いておく。条件は X4 と同じ。#18 の試験の間は、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（同じ段0の2）。端子台S は #18 の試験の間だけの物である。組み直す前の基準線（EXP-034 の Wiring revision）は Git の履歴にある組み直す前の hardware/breadboard/layout.svg"),
 ]
 
 # 首を通る14本（LCD 側は MSP2807 の pin 番号。#34 の決定）。
@@ -792,10 +792,9 @@ def draw_external(out):
         color = COLOR_HEX[NECK_COLOR[n]]
         out.append(f'<line x1="{x}" y1="{top + 34}" x2="{x}" y2="{y}" stroke="{color}" stroke-width="2.6"/>')
     # Pi・サーボ: B1 の左。板の外へ出る線の行き先。
-    groups = {"Pi Zero W（板には載らない）": [], "サーボ側（端子台S・サーボの plug。板には載らない）": []}
+    groups = {"板の外（Pi・サーボの信号・共通 GND）": []}
     for xid, h, _net, far, _state in OFFBOARD:
-        key = "Pi Zero W（板には載らない）" if far.startswith("Pi") else "サーボ側（端子台S・サーボの plug。板には載らない）"
-        groups[key].append(offboard_end(xid, far))
+        groups["板の外（Pi・サーボの信号・共通 GND）"].append(offboard_end(xid, far))
     for title, pts in groups.items():
         if not pts:
             continue
@@ -840,7 +839,7 @@ NOTES = [
     "LCD へ行く長い線は同じ信号の LCD の線の色。それ以外は、手持ちと挿し済みの線に合わせて振った。色は線の ID で決め、結線表の `色` 欄と同じ。",
     "灰の四角＝穴。金の丸＝ピン。ベージュ＝抵抗（板に沿わせて寝かせる）。太い線＝硬いジャンパー（被覆あり）。",
     "白丸と曲線＝柔らかい線（S番号、両端に同じ番号）。点線の曲線＝組み直した直後は ESP32 側を抜いておく線。",
-    "板の外へ出る線（X番号）は、線の色の曲線で左の枠（Pi・サーボ側）へ向かう。白抜きの丸＝板の端を抜いたままの線。点線の曲線＝抜いたまま、または Pi・サーボ側を挿していない線。紫の丸＝首を通る LCD の線（数字は LCD の pin 番号）。",
+    "板の外へ出る線（X番号）は、線の色の曲線で左の枠（板の外）へ向かう。白抜きの丸＝板の端を抜いたままの線。点線の曲線＝抜いたまま、または板の外の側を挿していない線。紫の丸＝首を通る LCD の線（数字は LCD の pin 番号）。",
     "＋の列＝3V3、−の列＝GND（主板の下側の1組だけ）。5 V の線は S18 だけで、ADC-5V の分圧へ行く。",
     "サーボの電源・Pi の給電はブレッドボードを通さない（power-budget.md、#34）。",
     "溝の幅、L 行から電源列までの距離は写真からの目安。部品の足の長さと硬いジャンパーの長さは現物で合わせる。",
@@ -994,7 +993,7 @@ def build_table():
     L.append("## 載せないもの")
     L.append("")
     L.append("- `MEAS-02`（Arduino）の線（A0・GND）と、EXP-030 の Arduino 用の 10 kΩ 分圧（a10–a12、b12–b14）。測定器であり、必要なら実機側が試験のときに足す。")
-    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。shunt はサーボの電流を通すのでブレッドボードに載せない。GPIO32 の線は今の配線に無く、足すかどうかは #17・#405 で決める（J2-7 の列 B1 K18・L18 を空けてある）。")
+    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。shunt はサーボの電流を通すのでブレッドボードに載せない。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（universal-board/plan.md の A6。R20 の開放のときの保護が決まるまでつながない。同じ plan.md の`未決の一覧`）。J2-7 の列 B1 K18・L18 を空けてある。")
     L.append("")
     return "\n".join(L) + "\n"
 

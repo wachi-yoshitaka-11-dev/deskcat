@@ -47,7 +47,7 @@
 //! # 要求の結果と振る舞いの表
 //!
 //! Piが送る要求（`hello`（`startup`だけ）、`get_status`、`set_expression`）と、返りうる結果の
-//! **全数**である。`ping`と、`port_reopen`・`resync`の`hello`は送らない。[`crate::disposition::disposition`]が
+//! **全数**である。`port_reopen`・`resync`の`hello`は送らない。`ping`は表の外で、下の「`ping`」に書く。[`crate::disposition::disposition`]が
 //! この表を関数にしたもので、`tests/disposition.rs`が`ErrorCode::ALL`の全codeを走査して表と一致することを、
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
@@ -71,6 +71,15 @@
 //! `set_expression`の再送が新しい`id`なのは、通常commandの`rate_limited`は最終的な拒否であり、改めて要求する
 //! 場合は新しい`id`を使うため（§9）。`hello`の`rate_limited`の再送とACKが無いときの再送だけが、同じ`(sid, id)`を扱う。
 //! `stale_session`の再開の`hello`は、新しい`id`である。
+//!
+//! # `ping`（生きている印。`PROTO-TBD-010`の案）
+//!
+//! ESP32は、現在のPi sessionのdecodeできたframeを受けるたびに通信の生存を記録する（Protocol §5.7）。Piは、
+//! 最後にframeを書き出してから[`PING_INTERVAL_MS`]（1000 ms。EXP-066）が空いたら`ping`を1つ送る。**間隔が`None`なら送らない**
+//! （testが差し替える場合）。`startup`の`hello`が済むまでは送らない。
+//! 結果は[`crate::disposition::disposition`]の`Request::Ping`に従う。`ok`は何もせず、`stale_session`は再開、
+//! 他の拒否と無応答（再送の予算は`deskcat-serial`が同じ`(sid, id)`で使う）は数えて次の間隔に任せる。
+//! 終了はしない。`ping`の結果で、表情や`get_status`の流れは変わらない。
 //!
 //! # 再開（通常commandが`stale_session`で拒否された場合）
 //!
@@ -175,20 +184,24 @@
 //!
 //! **`serial link`に送り手の認証は無い。**`UART`は配線で結んだ1対1の物理linkであり、
 //! protocolも認証を持たない。`sid`の一致は**sessionの新しさ**であって、認可ではない。
-//! このprocessがeventから起こすのは**表情の変更だけ**であり、サーボを動かす経路は繋いでいない
-//! （`play_motion`は送らない。`PROTO-TBD-008`が未確定である）。繰り返し届くeventは、
+//! このprocessがeventから起こすのは表情の変更と、サーボを動かす`play_motion`である。**サーボを動かす
+//! 経路は繋いだが、[`crate::motion::MOTION_CONFIG`]が`None`の間は送らない**（`PROTO-TBD-008`が未確定である。
+//! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。繰り返し届くeventは、
 //! [`deskcat_domain::Mind`]の同種eventの抑制と、`set_expression`を同時に1件しか応答待ちにしない
 //! こと（[`crate::expression_sync`]）の2段で抑える。**eventには`(sid, id)`のduplicate判定を
 //! 適用しない**（`deskcat-serial`の`PeerSession::accept_event`が、eventの再送とduplicateの扱いを
 //! §9で未確定としている）。
-//! **eventに特権的な動作（サーボ、電源、設定の変更）を繋ぐ前に、送り手の認証の境界と、
-//! 繰り返し届くeventの扱いを決めること。**
+//! **eventに特権的な動作（サーボ、電源、設定の変更）を繋ぐ前に（サーボは、送り始める前。
+//! `MOTION_CONFIG`を`Some`にする前）、送り手の認証の境界と、
+//! 繰り返し届くeventの扱いを決めること。**サーボは[`crate::motion`]の「値を入れる前に」が
+//! この条件を持つ。
 //!
 //! [#491の決定]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965360345
 
 use deskcat_domain::Output as CompanionOutput;
 use deskcat_domain::{
-    Ambient, Companion, ContactEvent, Expression, Face, LocalMinutes, Millis, Mind, Reaction,
+    Ambient, Companion, ContactEvent, Expression, Face, LocalMinutes, Millis, Mind, MotionIntent,
+    NeckRequest, Reaction,
 };
 use deskcat_protocol::{
     AckStatus, ErrorCode, Frame, Hello, HelloReason, Message, Outcome, SetExpression, ShowText,
@@ -202,6 +215,7 @@ use std::num::NonZeroU64;
 
 use crate::disposition::{Answer, Disposition, Request, disposition};
 use crate::expression_sync::{ExpressionSync, SILENT_RETRY_LIMIT, from_status_name, to_wire};
+use crate::motion::{MOTION_CONFIG, MotionConfig, play_motion};
 
 /// 通常commandが`stale_session`で拒否されてから再開してよい回数。**暫定値。**
 ///
@@ -218,6 +232,13 @@ pub const STATUS_RETRY_LIMIT: u32 = 3;
 ///
 /// §5.1は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。
 pub const HELLO_RETRY_LIMIT: u32 = 3;
+
+/// `ping`（§5.7）を送る間隔（ms）。**`None`の間は`ping`を送らない。**
+///
+/// 1000 msは、EXP-066で到着の間隔を測った条件（Piが1000 msごとに送る）と同じ値である。別の間隔の分布は測っていない。
+/// ESP32の`loss timeout`（7000 ms、`HW-TBD-017`）より十分短い（`PROTO-TBD-010`）。値はこの1か所だけが持つ。
+/// 最後に送ったframe（`ping`に限らない）からこの間隔が空いたら、`ping`を1つ送る。
+pub const PING_INTERVAL_MS: Option<NonZeroU64> = NonZeroU64::new(1_000);
 
 /// 終了コード: sessionをやり直すための再起動を求める（`EX_TEMPFAIL`）。
 pub const EXIT_SESSION_REDO: u8 = 75;
@@ -315,8 +336,18 @@ pub struct DaemonCounters {
     pub set_expression_stopped_silent: u64,
     /// messageにできなかった`set_expression`。
     pub input_faults: u64,
-    /// 反応が首の動きを求めたが、送らなかった回数（`PROTO-TBD-008`）。
+    /// 反応が首の動きを求めたが、送らなかった回数（`PROTO-TBD-008`。値が未決の間は常にここへ数える）。
     pub motions_not_sent: u64,
+    /// 送信queueへ入れた`play_motion`。
+    pub motions_sent: u64,
+    /// 送信queueへ入れた`ping`（再送を除く）。間隔が`None`の間は0のまま。
+    pub ping_sent: u64,
+    /// 拒否された`ping`。再送も終了もせず、次の間隔の`ping`に任せる。
+    pub ping_rejected: u64,
+    /// ACK timeoutと再送の予算を使い切っても、ACKが無かった`ping`。
+    pub ping_no_response: u64,
+    /// 送る前の検査（[`crate::motion::play_motion`]、`check_bounds`）またはencodeに失敗し、送らなかった回数。
+    pub motion_input_faults: u64,
     /// 受け取った`environment`。
     pub environment_events: u64,
     /// 3つの量がそろわず、`Companion`へ渡さなかった`environment`。
@@ -362,6 +393,36 @@ struct CompanionLink {
     local: Option<LocalMinutes>,
 }
 
+/// 実機確認用の表情の送信（Issue #514。`--probe-expression`／`--probe-interval-ms`）。
+///
+/// `set_expression`だけを送る。**`play_motion`は送らない。**欲しい表情を`expression`と`Neutral`で交互に
+/// 切り替える（同じ表情は`ExpressionSync`が送り直さないため、`Neutral`を挟まないと2回目が出ない）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExpressionProbe {
+    /// 送る表情。`Neutral`は交互の相手と同じで意味が無いので、CLIが拒否する。
+    pub expression: Expression,
+    /// 切り替えの間隔（ms）。値の根拠は無い。実機確認の観察のための値である。
+    pub interval_ms: NonZeroU64,
+}
+
+#[derive(Debug)]
+struct ProbeState {
+    config: ExpressionProbe,
+    /// 次に切り替える時刻。`status`が届いて送れる状態になるまでは`None`（時計を始めない）。
+    next_ms: Option<u64>,
+    /// 今の欲しい表情が`config.expression`か。
+    showing: bool,
+}
+
+/// 最後にframeを書き出した周（`ping`の間隔の起点）。
+#[derive(Debug, Clone, Copy)]
+struct LastTx {
+    /// その周の時刻。
+    at: Millis,
+    /// その周の後の`SessionCounters::bytes_out`。増えたら書き出しがあった。
+    bytes_out: u64,
+}
+
 /// linkの一生。
 #[derive(Debug)]
 pub struct Daemon {
@@ -371,12 +432,22 @@ pub struct Daemon {
     /// 無ければ`Companion`を使わない（`with_companion`）。
     companion: Option<CompanionLink>,
     sync: ExpressionSync,
+    /// 無ければ表情の試験送信をしない（`with_expression_probe`）。
+    probe: Option<ProbeState>,
     identity: Identity,
     counters: DaemonCounters,
     speech_pending: Option<(String, u32, NonZeroU64)>,
     speech_in_flight: Option<u32>,
     last_speech_sent_at: Option<u64>,
     speech_disabled: bool,
+    /// 首の動きの値。`None`の間は`play_motion`を送らない（`PROTO-TBD-008`）。
+    motion_config: Option<MotionConfig>,
+    /// まだ送っていない首の動きの意図。新しい意図が来たら置き換える。
+    motion_pending: Option<MotionIntent>,
+    /// `ping`を送る間隔。`None`なら送らない（[`PING_INTERVAL_MS`]）。
+    ping_interval_ms: Option<NonZeroU64>,
+    /// 最後にframeを書き出した周の時刻と、その時の`bytes_out`。`ping`の間隔の起点（再送とACKも含む）。
+    last_tx: Option<LastTx>,
     /// まだ送れていない`hello`の`reason`（`startup`だけ）。
     hello_to_send: Option<HelloReason>,
     /// 送ったがまだACKを受けていない`hello`の、送信時刻。
@@ -411,12 +482,17 @@ impl Daemon {
             mind,
             companion: None,
             sync: ExpressionSync::new(),
+            probe: None,
             identity,
             counters: DaemonCounters::default(),
             speech_pending: None,
             speech_in_flight: None,
             last_speech_sent_at: None,
             speech_disabled: false,
+            motion_config: MOTION_CONFIG,
+            motion_pending: None,
+            ping_interval_ms: PING_INTERVAL_MS,
+            last_tx: None,
             hello_to_send: None,
             hello_sent: None,
             hello_msg: None,
@@ -432,9 +508,37 @@ impl Daemon {
         }
     }
 
+    /// 首の動きの値を差し替える。**testのためである。**製品は[`MOTION_CONFIG`]だけを使う。
+    #[must_use]
+    pub fn with_motion_config(mut self, config: Option<MotionConfig>) -> Self {
+        self.motion_config = config;
+        self
+    }
+
+    /// `ping`の間隔を差し替える。**testのためである。**製品は[`PING_INTERVAL_MS`]だけを使う。
+    #[must_use]
+    pub fn with_ping_interval(mut self, interval_ms: Option<NonZeroU64>) -> Self {
+        self.ping_interval_ms = interval_ms;
+        self
+    }
+
+    /// 実機確認のため、`set_expression`を一定の間隔で送る（[`ExpressionProbe`]）。
+    ///
+    /// **`Companion`と併用しない**（`Companion`も欲しい表情を書き換える。CLIが`--no-companion`を要求する）。
+    #[must_use]
+    pub fn with_expression_probe(mut self, probe: ExpressionProbe) -> Self {
+        self.probe = Some(ProbeState {
+            config: probe,
+            next_ms: None,
+            showing: false,
+        });
+        self
+    }
+
     /// `Companion`を使う。吹き出しは`bubble_duration_ms`で送り、`None`なら送らずに数える。
     ///
-    /// 首振りは送らない（`PROTO-TBD-008`）。`shaken`（Protocol §4.3a）を受けたら`Companion::on_shake`へ渡す。
+    /// 首振り（揺れと休憩のお知らせ）は`Mind`の首の意図と同じ経路で扱う。値が`None`の間（`PROTO-TBD-008`）は
+    /// 送らず数える。寝ている間は出さない。`shaken`（Protocol §4.3a）を受けたら`Companion::on_shake`へ渡す。
     #[must_use]
     pub fn with_companion(mut self, companion: Companion, bubble_duration_ms: Option<u32>) -> Self {
         self.companion = Some(CompanionLink {
@@ -595,14 +699,18 @@ impl Daemon {
         }
         self.apply_reaction(reaction);
         self.tick_companion(now_ms);
+        self.tick_probe(now_ms);
         self.send_hello(now_ms);
         self.send_expression(now_ms);
         self.send_speech(now_ms);
+        self.send_motion(now_ms);
+        self.send_ping(now_ms);
         if let Some(reason) = self.exit {
             return Step::Exit(reason);
         }
 
         let write = self.session.pump_write(transport);
+        self.note_tx(now_ms);
         if let ConnectionState::Stopped(reason) = self.session.state() {
             return Step::Exit(ExitReason::SessionStopped(reason));
         }
@@ -742,7 +850,16 @@ impl Daemon {
                     Answer::NoResponse => unreachable!("ACKから無応答は作らない"),
                 }
             }
-            // `ping`は送らない。`OutstandingKind`は拡張されうるため、未知の種別も何もしない。
+            OutstandingKind::Ping => match disposition(Request::Ping, answer) {
+                Disposition::Resume => self.request_resume(),
+                Disposition::NextInterval => {
+                    self.counters.ping_rejected += 1;
+                    log::warn!("pingが拒否された。次の間隔で送る: code={:?}", ack.code);
+                }
+                // 受理された。印はESP32が受け取った時点で成立している。
+                _ => {}
+            },
+            // `OutstandingKind`は拡張されうるため、未知の種別も何もしない。
             _ => {}
         }
     }
@@ -902,7 +1019,7 @@ impl Daemon {
         self.apply_companion(output, held);
     }
 
-    /// `Companion`の出力を、表情の希望と吹き出しの予約にする。首振りは送らず数える。
+    /// `Companion`の出力を、表情の希望と吹き出しの予約にする。首振りは`Mind`の首の意図と同じ経路（`queue_motion`）へ渡す。
     ///
     /// `held`は、この出力を求める前に`Companion`が`Neutral`以外の顔を持ち、それが今の希望だったか。
     /// 持っていなかった（後から`Mind`が上書きした）なら、`Companion`の`Neutral`はその顔を消さない。
@@ -928,10 +1045,27 @@ impl Daemon {
                 None => self.counters.companion_bubbles_unsent += 1,
             }
         }
-        if output.neck.is_some() {
-            self.counters.motions_not_sent += 1;
-            log::debug!("首の動きの意図は送らない（PROTO-TBD-008）");
+        if let Some(NeckRequest::Sway) = output.neck {
+            self.queue_motion(MotionIntent::Sway);
         }
+    }
+
+    fn tick_probe(&mut self, now_ms: u64) {
+        let ready = self.sync.is_ready();
+        let Some(probe) = &mut self.probe else {
+            return;
+        };
+        if !ready || probe.next_ms.is_some_and(|at| now_ms < at) {
+            return;
+        }
+        probe.showing = !probe.showing;
+        probe.next_ms = Some(now_ms.saturating_add(probe.config.interval_ms.get()));
+        let expression = if probe.showing {
+            probe.config.expression
+        } else {
+            Expression::Neutral
+        };
+        self.sync.set_desired(expression);
     }
 
     fn apply_reaction(&mut self, reaction: Reaction) {
@@ -941,10 +1075,24 @@ impl Daemon {
         {
             self.sync.set_desired(expression);
         }
-        if reaction.motion.is_some() {
-            // motion名は`PROTO-TBD-008`で未確定であり、サーボの安全制限はESP32が強制する。
+        if let Some(intent) = reaction.motion {
+            self.queue_motion(intent);
+        }
+    }
+
+    /// 首の動きの意図を、送る予約にする。`Mind`と`Companion`の両方がここを通る。
+    ///
+    /// 値は`PROTO-TBD-008`で未確定の間`None`であり、その間は送らず数える。
+    /// 寝ている間（夜の時間帯）と、probe中も送らず数える。サーボの安全制限はESP32が強制する。
+    fn queue_motion(&mut self, intent: MotionIntent) {
+        if self.motion_config.is_some() && self.probe.is_none() && !self.companion_asleep() {
+            // 送る前に次の意図が来たら、前の意図は捨てる。送らなかったものとして数える。
+            if self.motion_pending.replace(intent).is_some() {
+                self.counters.motions_not_sent += 1;
+            }
+        } else {
             self.counters.motions_not_sent += 1;
-            log::debug!("首の動きの意図は送らない（PROTO-TBD-008）");
+            log::debug!("首の動きの意図は送らない（値が未確定、寝ている間、またはprobe中）");
         }
     }
 
@@ -973,6 +1121,15 @@ impl Daemon {
                             == Disposition::AskAgain =>
                     {
                         self.status_not_delivered();
+                    }
+                    // 再送は同じ`(sid, id)`で`deskcat-serial`が済ませた。送り直さず、次の間隔の`ping`に任せる。
+                    OutstandingKind::Ping => {
+                        debug_assert_eq!(
+                            disposition(Request::Ping, Answer::NoResponse),
+                            Disposition::NextInterval
+                        );
+                        self.counters.ping_no_response += 1;
+                        log::warn!("pingに応答が無い。次の間隔で送る: id={id}");
                     }
                     OutstandingKind::ShowText if self.speech_in_flight == Some(*id) => {
                         self.speech_in_flight = None;
@@ -1126,6 +1283,99 @@ impl Daemon {
                 self.counters.input_faults += 1;
                 self.sync.input_fault();
             }
+        }
+    }
+
+    /// 値が決まっているときだけ、意図を`play_motion`にして1回送る。**追跡も再送もしない**（module `motion`の範囲）。
+    fn send_motion(&mut self, now_ms: u64) {
+        // 積んだ後に寝入った（同じ周の`tick_companion`、または送信queueが満杯で持ち越した間）なら送らない。
+        if self.motion_pending.is_some() && self.companion_asleep() {
+            self.motion_pending = None;
+            self.counters.motions_not_sent += 1;
+            return;
+        }
+        let (Some(intent), Some(config)) = (self.motion_pending, self.motion_config) else {
+            return;
+        };
+        if !self.startup_complete() {
+            return;
+        }
+        let message = match play_motion(intent, &config) {
+            Ok(payload) => Message::PlayMotion(payload),
+            Err(err) => {
+                self.motion_pending = None;
+                self.counters.motion_input_faults += 1;
+                log::error!("play_motionにできない。送らない: {err}");
+                return;
+            }
+        };
+        if let Err(err) = message.check_bounds() {
+            self.motion_pending = None;
+            self.counters.motion_input_faults += 1;
+            log::error!("play_motionの送信前検査に失敗した。送らない: {err}");
+            return;
+        }
+        match self.session.send(message, now_ms) {
+            Ok(id) => {
+                self.motion_pending = None;
+                self.counters.motions_sent += 1;
+                log::info!("play_motion_queued id={id} intent={intent:?} pi_uptime_ms={now_ms}");
+            }
+            Err(SendError::Dropped) => {
+                log::debug!("play_motionの送信queueが満杯。次の周で再試行する");
+            }
+            Err(SendError::Stopped(_) | SendError::IdSpaceExhausted) => {}
+            Err(err) => {
+                self.motion_pending = None;
+                self.counters.motion_input_faults += 1;
+                log::error!("play_motionを送れない。送り直さない: {err}");
+            }
+        }
+    }
+
+    /// 書き出しがあった周を、`ping`の間隔の起点として覚える。
+    fn note_tx(&mut self, now_ms: u64) {
+        let out = self.session.counters().bytes_out;
+        if self.last_tx.is_none_or(|last| out != last.bytes_out) {
+            self.last_tx = Some(LastTx {
+                at: Millis(now_ms),
+                bytes_out: out,
+            });
+        }
+    }
+
+    /// 間隔が決まっているときだけ、最後に書き出してから間隔が空いたら`ping`を1つ送る（Protocol §5.7）。
+    ///
+    /// `startup`の`hello`が済むまでは送らない（`stale_session`で拒否される）。値が`None`の間は何もしない。
+    /// 送信queueが満杯なら、次の周で再試行する。ACKは追跡し、結果に依らず再送も終了もしない（[`Disposition::NextInterval`]）。
+    fn send_ping(&mut self, now_ms: u64) {
+        let Some(interval) = self.ping_interval_ms else {
+            return;
+        };
+        if !self.startup_complete() {
+            return;
+        }
+        // 送信queueに積んだframeがあれば、それが書き出されるまで待つ（書き出しが印になる）。
+        if self.session.pending_out() > 0 {
+            return;
+        }
+        if let Some(last) = self.last_tx
+            && now_ms.saturating_sub(last.at.0) < interval.get()
+        {
+            return;
+        }
+        match self.session.send(Message::Ping, now_ms) {
+            Ok(id) => {
+                // `ping`は必ず追跡対象に分類される。
+                let tracked = self.peer.note_sent(id, Message::Ping, now_ms);
+                debug_assert_eq!(tracked, Some(OutstandingKind::Ping));
+                self.counters.ping_sent += 1;
+                log::debug!("ping_queued id={id} pi_uptime_ms={now_ms}");
+            }
+            Err(SendError::Dropped) => log::debug!("pingの送信queueが満杯。次の周で再試行する"),
+            // 停止は`step`が`Session`の状態から見る。
+            Err(SendError::Stopped(_) | SendError::IdSpaceExhausted) => {}
+            Err(err) => log::error!("pingを送れない: {err}"),
         }
     }
 

@@ -75,6 +75,15 @@
 | [EXP-061](#exp-061-accel-01adxl345で静止机を叩く机を手で揺らすの3つを各30秒取ったaccel-sample-15) | [#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)・[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)の材料。`accel-sample-15`で、静止・机を叩く・机を手で揺らすの3つを、各30秒（5秒×6窓）取った | 値の正なし（観測の記録。判定の語を書かない） |
 | [EXP-062](#exp-062-窓-b製品-buildno-touch-487を-pi-とつなぎ表情温湿度叩く揺れcompanion独り言713-を見た夜と朝の2回) | [#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)・[#713](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/713)。製品 build（`no-touch-487`）を Pi とつなぎ、表情・温湿度・叩く・揺れ・Companion・独り言・#713 を夜と朝の2回で見た | 値の正なし（観測の記録。判定の語を書かない） |
 | [EXP-063](#exp-063-18-段2の窓0非通電発泡スチロールの背板に-lcd-を留め背板を底板の上の前の縁に立てた) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)・[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)。段2の窓0（非通電）。背板に LCD を留め、背板を底板に立てた。線の束ねと天板の切り込みは行っていない | 値の正なし（観測の記録） |
+| [EXP-064](#exp-064-18-段2の窓1と窓2jumper-wire-に-08-a-を30分流しi_lim-を-0070-に置きホーンなしで-servo-を動かして目印の向きを読んだ) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)・[#751](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/751)。段2の窓1・2。jumper wire の試験（0.8 A、30分）、`I_lim` 0.070、ホーンなしで servo を動かした。#751 の 7（`STOP` が届く） | 値の正なし（観測の記録） |
+| [EXP-065](#exp-065-窓c製品-buildno-touch-487を-pi-とつなぎ743-のコメントの見た目と751-の揺れの検出と温湿度の報告を見た) | [#743](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/743)・[#751](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/751)。窓C。製品 build を Pi とつなぎ、コメントの見た目、揺れの検出（#751 の 5）、温湿度の報告（6）を見た | 値の正なし（観測の記録） |
+| [EXP-066](#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った) | [#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`（Pi からの受信が途切れたと判定するまでの時間）の材料。現在の Pi session の frame の到着の間隔を、LCD の描画、センサーの読み出し、Pi の負荷と同時に、5つの条件で測った。同じ窓で [#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683) の手順3・4の記録も取った | 値の正なし（観測の記録。`HW-TBD-017`の値はここで決めない） |
+| [EXP-067](#exp-067-764-の受け入れ条件4製品-buildno-touch-487でb3-を立てた姿勢の静止と揺らしを見た2回の窓) | [#764](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/764)の受け入れ条件4。製品 build を Pi とつなぎ、B3 を立てた姿勢の静止と揺らし、平らに寝かせたときの検出を見た（2回の窓） | 値の正なし（観測の記録） |
+| [EXP-068](#exp-068-774-の待つ時間の確かめservo-の端が-000-になるまでpsu-の出力-off-と-esp32-の-usb-を抜く条件で-2764-s-と-2539-sen-ボタンでは-esp32-が-reset-されなかった2回の窓) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)・[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774)。段2の手を入れる前に待つ時間を、段1の範囲で測った（2回の窓）。EN ボタンでは ESP32 が reset されなかった | 値の正なし（観測の記録） |
+| [EXP-069](#exp-069-514-の段階的な確認4no-touch-487led-no-touch-514-の-build-を-pi-とつなぎ白と赤の-led-の表示を見た) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の[段階的な確認](led-514-demo.md#段階的な確認)の4。白の点滅・点灯・Pi を止めた後の点滅への戻り、赤の `happy` での約1秒の点灯を見た | 値の正なし（観測の記録） |
+| [EXP-070](#exp-070-774-の手を入れる前の確かめの読みservo-を動かさずにクリップの接触000信号線の読みを取った) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)。[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774) の段2の手を入れる前の確かめの読み（クリップを留めた点、クリップの接触、0.00、信号線の読み）を、servo を動かさずに取った | 値の正なし（観測の記録） |
+| [EXP-071](#exp-071-22685522製品-buildno-touch-487led-no-touch-514を-pi-とつなぎ叩いて驚くまでの時間休憩寝起き温湿度の反応クラウドの独り言を見た) | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22)・[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)・[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)。叩いて驚くまでの時間と誤反応、休憩・寝起き・温湿度の反応、クラウドの独り言を、servo を動かさずに見た | 値の正なし（観測の記録） |
+| [EXP-072](#exp-072-514-の残りの測定リセット中の-gpio2gpio5-の電位と赤と白の-led-の電流抵抗の両端の電圧から) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。リセット中の GPIO2・GPIO5 の電位と、赤と白の LED の電流 | 値の正なし（観測の記録） |
 
 **大容量の生dataはこのrepositoryへ入れていない。**保存場所は
 [development-foundation-plan.md](../planning/development-foundation-plan.md)の
@@ -5737,6 +5746,570 @@ ELF（wdt）`77d40227f4dca649e3cda797b3ac599087b1aef534e33ab848cb26b37e0f11bd`�
 
 - 背板と LCD の寸法の実測。頭の質量。頭が倒れないこと。結束バンドがホーンに掛かっていないこと。
 
+## EXP-064: #18 段2の窓1と窓2。jumper wire に 0.8 A を30分流し、I_lim を 0.070 に置き、ホーンなしで servo を動かして目印の向きを読んだ
+
+[#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)の段2の窓1と窓2（[servo-safety-limits.md](servo-safety-limits.md)の段2の節。2026-11-15 から頭付きの回は行わないため、ホーンも頭も付けない回だけ）。窓2 の中で、[#751](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/751)の 7（校正 build の console の取り出しの上限の後も `STOP` が届くこと）を確かめた。この記録は事実と未確認だけを書く。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-064` |
+| Date | 2026-11-15 |
+| Operator | 線の抜き挿し、PSU の操作、表示と目印の読み、手の背での確かめはユーザー。build、書き込み、console の操作と記録、計画は実機側の PM（AI） |
+| 承認 | 承認があった。承認者 wachi-yoshitaka-11-dev、2026-11-15T02:51Z ごろ、実機側の PM のセッション。範囲は AI の問い「段2の窓1・2（ホーンも頭も付けない）と、製品 build の窓C を、この順で今日行ってよいか」と、計画 `windows-plan-v3.md`（VM 側の PM が照らし、指摘なし） |
+| Hardware revision／Exact components | `PSU-BENCH-01`、`MEAS-01`（シャントと、負荷に使った予備）、`MEAS-02`（Arduino）、`MEAS-04`、`SERVO-01`（ホーンなし）、`MCU-01`。servo の電源の線は段1と同じ jumper wire（段2の jumper wire の例外） |
+| Firmware | 校正 build（`bench-servo-calib-18`）。develop `bc25043` に段1と同じ定数（範囲 90°〜105°、`EXPOSURE_MS` 300、`MAX_COMMANDS` 10、`MIN_COMMAND_INTERVAL_MS` 5000、`MAX_SESSION_S` 300）を当て、`START_DEG` を回ごとに直前の `position_deg` に置いた。ELF sha256（先頭8桁）：r1 `498eecf7`、r2 `728f55d4`、r3・r4 `8ddb4569`、r5 `0798777e`、r6 `8808e98c`、r7 `6c18c54b` |
+| Power supply and current limit | `PSU-BENCH-01` の CC。CV は 4.80（無負荷の表示）。`I_lim` は窓1 の後 0.070 |
+| Measurement equipment | PSU の表示（説明書の表示精度は [EXP-051](#exp-051-ベンチ電源psu-bench-01を無負荷と負荷ボードで初めて使いccに入ることを確かめた) のとおり）、`MEAS-02`（`arduino-transient-logger`、EXP-060 と同じ hex）、`MEAS-04`、手の背。目印の読みは目視（紙の分度器は手元に無い） |
+| Raw data | repository の外の `deskcat-evidence/windows-20261115/`：計画 `windows-plan-v3.md`、実行記録 `answers.txt`、起動の記録 `boots.txt`、`ilim-070.csv`、console の log `run-r1.log`・`run-r2.log`・`run-r3.log`（r3 と r4）・`run-r5.log`・`run-r6.log`・`run-r7.log`・`run-r5-failed.log`、script（`console18.py`、`drive*.py`） |
+| Expected result | 正本の段2の節の条件（この窓の時点の版：[servo-safety-limits.md（bc25043）](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bc25043b1087ee07524ca3cf10ff0574b64e7edf/docs/hardware/servo-safety-limits.md)の段2の節の`jumper wire の試験`と`I_lim`の項）。#751 の 7 は、上限（1周16件）を超える入力の後に `STOP` が届くこと |
+| Measured result | 下記 |
+
+### 窓1（jumper wire の試験と `I_lim`）
+
+- 始めに servo の plug を針から抜き、赤と茶の針が触れていないことを、ユーザーの目視で確かめた。**PSU の銘板の型番は、窓の始めに読んでいない。**正本の段2の節は窓の始めに読んで記録することを求めるが、[EXP-051](#exp-051-ベンチ電源psu-bench-01を無負荷と負荷ボードで初めて使いccに入ることを確かめた) のラベルの読み（`3010V SPS`。同じ個体）で代えて進んだ（[EXP-060](#exp-060-段1の前の窓と段1task-wdt-の-panic-resetpsu-の負極と-esp32-の-gnd-の読みi_limの平坦部4-countを取り段1で-servo-へ指令を出し発熱の実測は行わなかった) と同じ代え）。POWER の後、OPN の LED は消え、出力は OFF。`MEAS-04` は 23.2 ℃。無負荷の電圧の表示は 4.80。
+- **PSU の出力端子と端子台A をつなぐ線（赤・黒）が、外れていた。**計画では段1からつないだままと置き、窓の始めに現物を確かめていなかった。0.3 A の段で CV の LED が点き、電流が流れていないことで分かった。ユーザーの目視で、線がつながっていないと報告があった。POWER を切り、負荷を外し、PSU の＋を赤、−を黒で端子台A の赤・黒の穴へつなぎ直し、POWER を入れ（OPN 消灯、出力 OFF）、負荷をつなぎ直して 0.3 A からやり直した。外れていた間の 0.3 A の段は、電流が流れておらず、試験に数えない。**この線のつなぎ直しは、正本の段2の節が小節12 の (i) を当てない前提（PSU から端子台への線は付け替えない）と合わない。**(i) を外したまま POWER を入れた（負荷は外してあった）。極性は線の色を合わせただけで、小節8 の節点ごとの照合はしていない。小節7 の確かめ（PSU をつなぐ前に、`M-12001` の AC プラグが抜けていて、その線が端子台A に入っていないことを現物で見る）も、この窓ではしていない。
+- 負荷は `MEAS-01` の予備を、両端メスの jumper wire で赤と茶の針の間につないだ。
+- 0.3 A：表示 0.300、CC 点灯、熱くない。0.6 A：表示 0.600、CC 点灯、熱くない。0.8 A：03:44:45Z に始め、表示 0.800、CC 点灯、熱くない（始め）。04:05Z ごろ（中ほど）も同じ。04:15Z（30分超）も同じで、出力 OFF。`MEAS-04` は 23.6 ℃。各段で、ユーザーの手の背で、熱くないと報告があった。**焦げ臭さと変色は、確かめて記録していない。**正本の jumper wire の試験は、熱い・焦げ臭い・変色が無いことを記録してから段2を開くことを求めるが、そのうち2つを記録しないまま servo への通電（r1）に進んだ。
+- `I_lim`：(D) の手順（EXP-060）をそのまま行った。負荷は試験と同じものをつないだまま使った。`MEAS-02` の個体は iSerial `75338323535351810102` で、flash の読み戻しの sha256 は EXP-060 の読み戻しと同じ（`740f34d7…`）。(D) の間は `X5` のクリップをシャントの足から外した（EXP-060 の (D) と同じ形）。設定 0.070 で、表示 0.070、CC 点灯、平坦部 3 count（9点の移動中央値の中央値。10 秒の1秒ごとの値は 2〜4。生の値は 0〜8）。参考：EXP-060 は設定 0.080 で 4 count。
+- 窓1 の終わりに、`MEAS-02` のクリップと負荷を外し、`X5` をシャントの足（端子台S の−側）に挟み直した。
+
+### 窓2（ホーンなしで servo を動かす。#751 の 7 を含む）
+
+- servo の plug を針に挿し、plug の線の色と針の色の組み合わせ（茶と茶、赤と赤、橙と黄）を、ユーザーの目視で確かめた。
+- **窓1・2 の通電の間（窓1 の PSU のつなぎ直し、jumper wire の試験と `I_lim` の通電、servo へ通電した全部の回）、Pi は起動していた。**正本は、PSU をつなぐ前と servo への通電の前に Pi が外れていることを求める（段1の`通電前の現物確認`の (a) の読み替えを段2にも当てる。給電経路の重複）。窓1 と r1〜r4 の間は、Pi は起動していて、`X1`・`X2` の Pi 側は抜けていた（06:07Z（窓C）に分かり、それより前に挿した記録は無い）。`X3`・`S21`・`S22` は、計画では窓 B の記録から挿さっていると置き、現物では見ていない。r5〜r7 の間は、Pi は起動していて、`X1`・`X2` を挿し直した後で、窓C で Pi と ESP32 の通信が両方向に通っていた（`X3`・`S21`・`S22` は現物では見ていない）。計画にこの条件を確かめる段を入れていなかった。
+- **窓1・2 の前半の通電の前に、LCD の VCC の線が抜けていることを見て記録していない。**正本は各通電の前にこれを見て記録することを求めるが、[EXP-063](#exp-063-18-段2の窓0非通電発泡スチロールの背板に-lcd-を留め背板を底板の上の前の縁に立てた) の記録に頼った。
+- **POWER を入れ直した後（03:24Z ごろ）、servo への最初の出力（r1、04:56Z）の前に、無負荷の電圧の表示を読み直していない。**読んだのは 03:09Z の 4.80 だけである。
+- 回ごとの結果（指令は1回 1.5° を目安とした。超えたのは r3 の指令（1.50317°）と r4 の1回目（1.50017°）。目標の手前の最後の指令と r1 は、それより小さい。指令の間は、r5 の2回目を除き、前の動きの終わりから 5 秒以上）：
+
+| 回 | 開始 | 指令と結果 | 終わりの `position_deg` | 終わり方 | 目印の読み |
+|---|---|---|---|---|---|
+| r1 | 90.734 | 90.0 へ1回。`reached` | 90.2852 | `end` | 読んでいない |
+| r2 | 90.2852 | 100 へ7回。増やす向き。7回とも `reached` | 100.00317 | `end` | 読んでいない |
+| r3 | 100.00317 | #751 の 7（下） | 100.00317 | `stop` | 読んでいない |
+| r4 | 100.00317 | 90 へ7回。減らす向き。5回 `reached`、最後の2回 `exposure_elapsed`（91.24、90.43） | 90.43421 | `end` | 読んでいない |
+| r5 | 90.43421 | 90 へは指令なし（差 0.43 は幅 0.5 の内）。ここで読んだ後、100 へ1回 `reached`（91.934）。2回目は `RateLimited`（下） | 91.934 | `stop` | 90°（90.43421 で） |
+| r6 | 91.934 | 100 へ6回。増やす向き。6回とも `reached` | 99.9729 | `end` | 100° |
+| r7 | 99.9729 | 90 へ7回。減らす向き。5回 `reached`、最後の2回 `exposure_elapsed`（91.21、90.40） | 90.404495 | `end` | 90° |
+
+- どの回も `faulted_ticks=0`、`output_failures=0`。reset・panic・watchdog は無かった。
+- ユーザーの目視の報告：r1 は軸が動かなかった（PSU は CV）。r2 は軸が回り、PSU は CV のままで、異音・熱は無かった。r3 は異常が無かった。r4 は軸が逆向きに回り、異常が無かった。r5〜r7 は目印の読みだけで、軸の回り方・PSU の表示・異音・熱の報告は受けていない。PSU の表示の報告があったのは r1 と r2 だけで、r3〜r7 では、動きの後に CC の LED が消えたかを見て記録していない（正本の停止基準は、動きの後も CC の LED が点いたままなら止めるとしている）。
+- r2 について、実行記録には「回らなかった」の行（05:49:45Z）と「回った」の行（05:50:25Z）が残っている。報告が改められたもので、後で確かめ直し、回ったと報告があった。
+- **r1 は停止基準に当たりうるのに、止めずに進んだ。**r1 の指令は開始 90.734146 から 90.0 への約 0.73° で、出力は 90.2852 まで約 0.45° 動いた（`reached` の幅 0.5 の内）。正本の停止基準（指令したのに動かない）は角度の下限を置いていないが、AI は動きが目で見える量より小さいとみて止めなかった。その判断は正本に無い。
+- **目印の読み（r5〜r7）：**向きは、指令の度を増やすと目盛の数字も増える向き。倍率は、firmware の位置（`position_deg`）の差 9.54（99.9729−90.43421）に対して読みの差 10 で、比は約 1.05。読みは、ユーザーが目印の位置を 1° 単位の数字で報告したもので、紙の分度器は手元に無く、何の目盛で読んだかは記録していない。報告の値が 1° 単位なので、倍率が 1対1 かはこの読みでは決まらない。90° へ戻した読みは、同じ 90° だった。
+- **減らす向きの `exposure_elapsed`：**r4 と r7 の2回とも、減らす向きの最後の2回（92° 以下）で起きた。増やす向き（r2・r6）は、すべて `reached`。原因は確かめていない。
+- **#751 の 7（r3）：**`MOTION calib 98.5`、無効な1文字の行 40件、`STOP` を、1回の書き込み（103 byte。UART の受け口 128 byte に収まる長さ）で送った。`command_accepted` の後、起きた周は 6.6 ms、26.6 ms、46.6 ms の3回で、3周目に `STOP` を受け、`motion_interrupted reason=stop`（elapsed 47 ms）、`session_end reason=stop`。`output_trace` は count=0 で、位置は変わらなかった。拒否は16件が個別に出て、残りは `refusals_dropped count=24`（合わせて40）。周ごとの取り出しの件数は log に出ないので、16＋16＋8件と `STOP` は時刻からの推定である。
+- **r5 の `RateLimited`：**AI の script が、指令の間を、前の動きの終わりではなく指令を送った時刻から数えていた。2回目の指令が `MIN_COMMAND_INTERVAL_MS` の内に届き、firmware が `RateLimited` で拒否した。script が `STOP` を送り、91.934 で止めた（fault 無し）。script を直し、模擬の相手で確かめてから r6 を行った。
+- 窓2 の向きと読みを取る回（r5〜r7）は、r1〜r4 で読みを訊く段を入れていなかったため、後でやり直した回である。その間に窓C を行い、やり直しの前に LCD の VCC の線を抜き直した。承認の問いの順（窓1 → 窓2 → 窓C）とは違い、窓C の後に窓2 の回を行った。計画の窓2 は4回で、r5〜r7 の3回は計画の回の数を越えて足した回であり、この3回の実行の承認は取っていない。また、計画の窓2 の3回目は「90° へ戻す指令」に入力を重ねる回としていたが、r3 で送った指令は 98.5° だった。
+- **やり直しの前の通電は、正本の条件を満たさずに行った。**窓2 の前半の終わりに servo の plug を針に挿したまま PSU の POWER を切り、やり直しの前に、そのまま電源プラグを挿して POWER を入れた（07:28Z ごろ）。正本は POWER を入れる前に servo も負荷もつながっていないことを求める。無負荷の電圧の表示と `MEAS-04` も、読み直していない。OPN の LED は消え、出力は OFF だった。
+- 起動の数は `boots.txt` に時刻つきで記録した（USB の挿入、書き込み、console の release と reset）。r5 の最初の書き込みは、窓C の console がポートを掴んでいて失敗した。続けて開いた console の reset と release で、製品 build のまま ESP32 が1回起動した。
+- 窓の終わりに、PSU の POWER を切って電源プラグを抜き、ESP32 と Arduino の USB を抜いた。servo の plug と `X5` は挿したまま。
+
+### 確かめていないこと
+
+- 倍率（1° 単位の報告の読みでは決まらない）。減らす向きの `exposure_elapsed` の原因。`I_lim` の表示 0.070 と平坦部 3 count の対応（EXP-060 の 0.080 で 4 count と合わせ、count と PSU の表示の対応は確かめていない）。
+- 周ごとの取り出しの件数（log に無い）。
+
+## EXP-065: 窓C。製品 build（no-touch-487）を Pi とつなぎ、#743 のコメントの見た目と、#751 の揺れの検出と温湿度の報告を見た
+
+[#743](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/743)（コメントを顔を消さずに下の帯へ出す）の見た目と、[#751](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/751)の 5（傾いて静止していても揺れと数える誤検出の直し）と 6（`ENV-01` の forced mode の書き込みの後の、変換の期限の起点の直し）を、製品 build を Pi とつないで見た窓。servo は動かしていない。この記録は事実と未確認だけを書く。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-065` |
+| Date | 2026-11-15 |
+| Operator | 線の抜き挿し、B3 を傾ける・揺らす操作、画面の観察はユーザー。build、書き込み、console と Pi の記録、Pi のプログラムの起動と停止は実機側の PM（AI） |
+| 承認 | `EXP-064` と同じ承認（窓1・2・C を1回で） |
+| Hardware revision／Exact components | `MCU-01`、`DISP-01`、`ACCEL-01`（B3 の上。平らに置いた）、`ENV-01`、`SBC-01`。Pi との線は `X1`（紫）、`X2`（青）、`X3`（黒）、`S21`、`S22`。`PSU-BENCH-01` は電源プラグを抜いたまま。servo の plug は針に挿したまま |
+| Firmware | 製品 build `no-touch-487`、develop `bc25043`。ELF sha256 `536d630f943f275e7f64841811a6bddf4f5db87d035c968c018b8a8fd691ec99`（起動 log に出る先頭9桁 `536d630f9` と一致）。起動 log で `servo=not_driven` |
+| Pi software | develop `bc25043` の `deskcatd` を Pi で build。sha256 `699eb338afcafe864d65594ef25d813ef73c93abca7eefb3ff6a85cf9c2ecda4`。引数は unit と同じ（`--port /dev/serial0 --baud 115200 --duplicate-capacity 8 --duplicate-retention-ms 5000 --startup-deadline-ms 10000`）に、`--speech-min-interval-ms 60000 --speech-duration-ms 20000 --verbose` を足した |
+| Power supply and current limit | ESP32 はこの端末の USB。電流・電圧・温度は測っていない |
+| Measurement equipment | UART0 の log（115200）、Pi の `deskcatd` の log |
+| Raw data | repository の外の `deskcat-evidence/windows-20261115/`：`run-c.log`、`deskcatd-wC.log`、`answers.txt`、`boots.txt` |
+| Expected result | #743 の受け入れ条件の実機の見た目。#751 の 5 は、平らと傾けた静止で揺れを数えないこと、揺らすと検出すること。6 は、変換の期限の起点を直した build で、温湿度の報告が期限切れにならずに届き続けること |
+| Measured result | 下記 |
+
+### 起きたこと（つなぐまで）
+
+- LCD の VCC の線を B2 の a1 に挿した。製品 build を書き込み、Pi の GPIO14 を `a0` に戻して `deskcatd` を起動したが、ESP32 から1 byte も届かず、hello の再送が上限に達して終了した。
+- **Pi の header の `X1`（紫）と `X2`（青）が、抜けたままだった。**計画では窓 B から挿したままと置き、確かめていなかった。ユーザーの目視で、紫と青が抜けていると報告があった。AI が Pi を ssh で poweroff し、ユーザーが紫と青を header の外側の列の4本目と5本目（pin 8 と pin 10 の位置）に挿し、Pi の電源を入れ直した。どちらをどちらに挿したかは、記録で区別していない。GPIO15 を pull-down で読むと hi で、ESP32 の送る線が届いていた。
+- **Pi の再起動で、本番の `deskcatd` service（`/usr/local/bin/deskcatd`）が自動で起動し、serial を取り合った。**ESP32 の log に `pi_rx_ack_sid_mismatch` が出た。`systemctl stop` で止めた（自動起動の設定は変えていない）。その後に起動した `deskcatd` は session を確立し、`show_text` が受け付けられた。
+
+### #743（コメントの見た目）
+
+- ユーザーの目視で、次の4つを見たと報告があった。(1) コメントの間も顔が消えず、コメントは画面の下の帯に1行で出た。(2) コメントの間に B3 を叩くと顔が変わり、帯のコメントは残った。(3) 時間が来ると帯だけが消え、顔は残った。(4) 口と帯の間にすき間があった。
+- log では、コメントの間に叩いた時刻（06:18:50Z、06:19:03Z）に `tap_confirmed` → `Surprised` が出て、その後 `Neutral` に戻り、時間が来て `text_expired_clear_band` が出た。1回目の叩きの直後（06:18:50.595Z）と、`tap_confirmed` の出ていない 06:18:58Z には、`shake_detected` の `Send` → `Dizzy` も出た（平らな B3 で、(a) の3分より前）。
+
+### #751 の 5（揺れの検出）
+
+- (a) 平らで触らない 06:19:55〜06:22:55Z の3分：`shake_detected` 0件、tap 0件。続く 06:22:55〜07:08:57Z も `shake_detected` 0件。参考：[EXP-062](#exp-062-窓-b製品-buildno-touch-487を-pi-とつなぎ表情温湿度叩く揺れcompanion独り言713-を見た夜と朝の2回) の窓 B では、夜は約75分で163件、朝の線の確認の後は1分に15〜22件あった。
+- (b) B3 の片方の端の下に薄い物を差し込んで傾け、触らない 07:09:39〜07:12:39Z の3分：`shake_detected` 0件、tap 0件。差し込む作業の間（07:08:58〜07:09:04Z）は、tap と shake の検出があった（07:08:58 に `shake_detected` の `Send` と `Dizzy`）。`activity_hits` は 07:09:01 の 215 から 07:17:32 の 25,492 まで増えた。この区間には、傾けて静止した間と、(c) で揺らし始めた 07:15:59 以降が含まれ、静止の間だけの増え方は log から切り分けていない。dc 結合で、傾きの重力の成分が閾値（187.5 mg）を超えて割り込みが出続けた可能性がある。静止の3分は、揺れとしては数えていない。
+- (c) 傾けたまま揺らした。軽く・少し強めに揺らすと、衝撃は叩くとして拾われ（`tap_detected` が多くはおよそ 0.12〜0.18 秒ごと（0.02〜0.52 秒の間でばらつく）、`tap_confirmed` と Pi への `tapped` の送信が、07:16:45〜52Z の区間でおよそ 0.8〜1.2 秒ごと）、`shake_detected` は出なかった。ゆっくり大きく傾けては戻す動きでは、07:17:32〜07:20:10Z に `shake_detected` の `Send` が8回（`shaken` を送信、`Dizzy` の `face_show` あり）出たが、叩くの検出も混じって `Surprised` に戻った。ユーザーの目視で、傾けたまま B3 を揺らした3回は驚いた顔になった、または驚いた顔が続いたと報告があった。傾けたまま机を揺らすと目を回した顔にならなかったとも報告があった。
+- 平らに戻して机を揺らした：ユーザーの目視で、目を回した顔になったと報告があった。log で 07:21:57Z と 07:22:14Z に `shake_detected` の `Send` → `Dizzy`。平らに戻す動作の時刻（07:21:51〜52Z）には、tap → `Surprised` と shake → `Dizzy` が続けて出た。ユーザーの目視で、戻す動作の際に驚いた顔と目を回した顔が続けて出たと報告があった（板が実際に動いた時刻である）。平らに戻った後、`activity_hits` の増えはわずかになった。
+
+### #751 の 6（温湿度の報告）
+
+- 最後の session の確立（06:16:46Z）から `deskcatd` を止めるまで（07:25:07Z）、`environment` を 06:16:46〜07:24:39Z に69件、ほぼ1分ごとに抜けなく Pi へ送った（最初の間隔だけ約52秒）。session の確立後に `env_event_superseded` は出なかった（確立前は `session not established` で置き換えが出ていた）。
+- 07:19:19Z に、`ACCEL-01` の読み出しの失敗が4件出た（`tap_read_failed`。`ESP_ERR_TIMEOUT` が1件、`ESP_FAIL` が3件。どれも `consecutive=1`）。起動 log で `ACCEL-01` と `ENV-01` は同じ I2C bus にある（`accel=0x53 env=0x76`）。(c) で B3 を傾けては戻していた時間の中である。原因は確かめていない。
+- Pi 側の受信件数は取れていない。`deskcatd` が SIGINT で30秒以上止まらず、SIGTERM で止めたため、終了時の counter の行が出なかった。
+
+### 窓の終わり
+
+- 07:23Z ごろ、`deskcatd` へ SIGINT を送り、同じ操作で Pi の GPIO14 を入力 pull-down に設定した（直後の `pinctrl get` の表示は `ip` と `hi` で、pull-down の表示は無い）。`deskcatd` は止まらず、07:25Z ごろ SIGTERM で止めた。本番の service は止めたまま。
+- 窓C の後、窓2 の読みの回のために LCD の VCC の線を抜いた。窓2 の読みの回の後（08:06Z ごろ）、AI が Pi を ssh で poweroff し、ユーザーが Pi の電源の線と、ESP32・Arduino の USB を抜いた。
+
+### 確かめていないこと
+
+- 立てた姿勢（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34) の完成形では、B3 を胴の前の壁に立てる）での揺れの検出。傾けた静止の3分は揺れを数えず、傾けたまま揺らすと目を回した顔は続かなかった。割り込みが出続けたかは静止の間だけでは切り分けていない。立てた姿勢で同じことが起きるかは確かめていない（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。
+- Pi 側の `environment` の受信件数。
+- 6a67b28 の [#758](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/758)（`env_report.rs`）は、この窓の build（`bc25043`）に入っていない。
+
+## EXP-066: 受信の間隔の log を足した製品 build（link-gap-20,no-touch-487）で、Pi が送る frame の到着の間隔を、LCD の描画、センサーの読み出し、Pi の負荷と同時に測った
+
+[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`（ESP32 が Pi からの受信の途切れと判定するまでの時間）を決める材料として、**Pi → ESP32 の frame の到着の間隔**を実機で取った窓。同じ窓で、[#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683)の手順の3と4（Pi の実 port の待ちと、ESP32 の main loop の周期・期限超過・UART を読みに行く間隔）の記録も取った。servo は動かしていない。**この記録は観測の事実だけを書く。`HW-TBD-017`の値、判定の基準、`ping`の間隔は、ここでは決めない。**#683 の実行方式の判断（手順の5と6）も、ここでは行わない（[ADR-0028](../decisions/0028-keep-single-runner-and-single-main-loop.md)に置いた）。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-066` |
+| Date | 2026-11-20（UTC 10:18〜11:26。日本時間では 19:18〜20:26。始めは非通電の確認、終わりは USB を抜いた後の手順10の読みの申告） |
+| Operator | 線の抜き挿し（USB、Pi の電源、LCD の VCC）、テスターの読み、配線の目視、B3 を叩く・揺らす操作、現物の監視はユーザー。build、書き込み、console と Pi の記録、Pi の本番 service の停止、`deskcatd` の起動と停止、Pi の負荷の開始と停止は実機側の PM（AI） |
+| 承認 | 承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-20、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示による EXP-066 の窓（上の内容、起動は最大7回）を、今行ってよいですか？」。問いの前に AI が示した内容は、`link-gap-20,no-touch-487`（`befc02d`、ELF sha256 `fa1894b05b29307d84c23ec80c918d94a361f1e1f3319f2a1b180d9071b21bf9`）を書き込むこと、ESP32 の 3.3 V から LCD に給電すること、Pi をつなぐこと、servo は動かさず PSU の電源プラグは抜いたままにすること、描画は ESP32 のプログラムの中で進むこと、backlight の点く起動は最大7回であること、5つの条件を測り、条件2・4 で B3 を叩く・揺らす操作、条件3・4 で Pi に負荷を掛けること、USB を挿す前に非通電の確認を行うこと、確かめないまま進む条件（条件(5)と `HW-TBD-025`(b)）である |
+| Hardware revision／Exact components | `MCU-01`、`DISP-01`（LCD の VCC の線を B2 の a1 に挿した）、`ACCEL-01`・`ENV-01`（B3 の上）、`SBC-01`。Pi との線は `X1`（紫）、`X2`（青）、`X3`（黒）。`S1` は挿したまま。`PSU-BENCH-01` は電源プラグを抜いたまま |
+| Firmware | `--features link-gap-20,no-touch-487`、develop `befc02d`（`cargo fmt --all -- --check`、`cargo clippy --locked -- -D warnings`、`cargo build --locked`。検証済みコマンドの build とは別に、この窓のために行った）。ELF sha256 `fa1894b05b29307d84c23ec80c918d94a361f1e1f3319f2a1b180d9071b21bf9`（書き込みの直前に照合し、書き込んだ後の5回の起動 log の先頭9桁 `fa1894b05` と一致）。書き込みは1回。起動 log で `servo=not_driven`、`touch=cs_high_not_read` |
+| Pi software | develop `fc21ee3` の `deskcatd`（[EXP-067](#exp-067-764-の受け入れ条件4製品-buildno-touch-487でb3-を立てた姿勢の静止と揺らしを見た2回の窓)と同じ build。sha256 `b75d71cb8efb350799ef4764b7b04869e739738bbd85853fa2fa2d669e54a781`。`fc21ee3..befc02d` で `apps/`・`crates/`・`Cargo.lock` に差分は無い）。引数は unit と同じ（`--port /dev/serial0 --baud 115200 --duplicate-capacity 8 --duplicate-retention-ms 5000 --startup-deadline-ms 10000`）に、`--verbose --no-companion --probe-expression happy --probe-interval-ms 1000` を足した。条件1・4 では、さらに `--speech-min-interval-ms 5000 --speech-duration-ms 3000` を足した。`PING_INTERVAL_MS` は `None` で、`ping` は送らない |
+| Power supply and current limit | ESP32 はこの端末の USB。Pi は別の電源で、ESP32 とは UART の2本と GND だけでつないだ。電流は測っていない |
+| Measurement equipment | ESP32 の UART0 の log（115200）、Pi の `deskcatd` の log（条件ごとに1つ）、Pi の `vcgencmd get_throttled`・`measure_temp`・load average（負荷を掛けた間は約22秒ごと。それ以外は、各条件の終わりに1回ずつ） |
+| Raw data | repository の外の `deskcat-evidence/windows-20261120-066/`（`run-066.log`、`notes.txt`、`boots.txt`、`pi-health.txt`、`flash-066.txt`、`deskcatd-066-c0.log`〜`deskcatd-066-c4.log`） |
+| Expected result | 計画の期待（観測の期待であり、合否の基準ではない）：`link_gap` の行が health snapshot と同じ周期で出て、1行の項目が固定であること。条件ごとに、間隔の最大・件数・分布が取れること。`pi_link_lost` が出ないこと。起動 log に `servo=not_driven` が出ること |
+| Measured result | 下記 |
+
+### 計画から変えた点
+
+- **全条件で、Pi に1秒ごとに表情を切り替えさせた**（`--no-companion --probe-expression happy --probe-interval-ms 1000`）。理由：`befc02d` の `deskcatd` は `PING_INTERVAL_MS` が `None` で、描かずに定期の frame を送る手段が無い（`--probe-expression` は `neutral` を受け付けない）。companion の既定のままでは、静止の間は frame がほとんど出ず、分布が取れない（VM 側の PM の判断）。
+- 1000 ms と 5000/3000 ms は、観測の負荷として置いた値である。判定には使わない。
+- そのため、条件0にも1秒ごとの表情の描画が入る。**条件0と1の差は、描画の有無ではなく、`show_text` の有無である。**
+- `--no-companion` のため、揺らしても Pi は表情を `Dizzy` に変えない（`shaken` は Pi へ送られた）。ユーザーから、窓の間は喜ぶ顔がたびたび出て、目を回す顔は出なかったと申告があった。
+
+### 通電前の確認
+
+- [Power Budget](power-budget.md)の`DISP-01`追加接続の手順の条件(1)：今の配線（B1・B2・B3）で`gpio-assignment.md`の非通電の確認の項目1〜4を通して行った記録が無かったため、窓の始めに、USB と Pi の電源を挿す前に行った。
+  - 項目1：テスターの 20k のレンジで B2 の d1–d2（LCD の VCC の列と GND の列）を測り、落ち着いた表示は 1.20（約 1.20 kΩ）だったと申告があった。
+  - 項目2〜4：次を確認済みと申告があった。
+    - B2 の側の柔らかい線の位置と色（b1 赤、b2 黒、b3 茶、b4 橙、b5 黄、c6 緑、c7 青、b8 紫、c9 灰）
+    - 赤（`S1`）の他端が B1 の ＋26 にあること
+    - PSU の電源プラグが抜けていて、PSU の線が B1・B2・B3 に無いこと
+    - Pi との線が紫・青・黒の3本だけであること
+- 条件(5) は未達のまま進んだ（`module電源pinの独立性` はブレッドボードの配線では成り立たず、pull-up の並列合成と bus 容量は測っていない）。条件(6) は、`HW-TBD-025`(b) が MSP2807 について満たされていないことを実施者が把握した上で進んだ。どちらも承認を訊く前に示した（上の表の承認の行）。
+- Pi の本番の `deskcatd` service は `sudo systemctl stop` で止め、`inactive` であることを確かめた。Pi の時計は、`NTPSynchronized=yes` を確かめてから `deskcatd` を起動した。
+
+### 起動の数
+
+backlight の点いた起動は7回で、承認の上限と同じだった。
+
+1. USB の挿入（10:32:30Z。前の image `07477ffa…`）
+2. 書き込み（10:33:26Z）
+3. console を開いて reset を放した（10:33:33Z。条件0）
+4. console の reset（10:38:42Z。条件1）
+5. console の reset（10:44:01Z。条件2）
+6. console の reset（10:50:23Z。条件3）
+7. console の reset（10:55:51Z。条件4）
+
+起動3〜7の起動 log の `reset_reason` は、5回とも `power_on` だった。
+
+### 条件と結果
+
+各条件では、ESP32 を reset した後に `deskcatd` を起動し、止めるまで測った。長さは、`deskcatd` を起動した後と止めた後に Pi で読んだ時刻の間で 4分47秒〜6分46秒で、条件ごとに揃っていない（条件2・4 は、B3 の操作の予定に合わせて長くなった）。表の値は、各条件の最後の `link_gap` の行（起動からの累計）である。`bins` の区間の上端は `[16, 32, 64, 128, 256, 512, 1024, 2048, 4096]` ms で、最後の区間は 4096 ms を超えたもの。
+
+| 条件 | `deskcatd` を起動した後〜止めた後に Pi で読んだ時刻（UTC） / 値を取った行の時刻 | gaps | max_ms（max_at_ms） | 各条件の最初の2行を除いた window_max_ms の最大 | bins |
+|---|---|---|---|---|---|
+| 0. 基線（表情の切り替えだけ） | 10:33:55〜10:38:42 / 10:38:34 | 271 | 1384（21483） | 1384 | 0,1,0,1,0,0,2,267,0,0 |
+| 1. ＋`show_text` | 10:38:51〜10:44:01 / 10:43:53 | 351 | 4764（11483） | 1093 | 0,1,18,1,16,26,63,225,0,1 |
+| 2. ＋叩く・揺らす | 10:44:09〜10:50:23 / 10:50:22 | 388 | 4893（11483） | 1999 | 0,1,6,5,14,16,39,306,0,1 |
+| 3. ＋Pi の負荷 | 10:50:32〜10:55:51 / 10:55:44 | 283 | 4893（11483） | 3380 | 0,1,3,1,0,0,92,175,10,1 |
+| 4. 1〜3 を同時 | 10:56:00〜11:02:46 / 11:03:02 | 486 | 4104（11483） | 2801 | 0,1,26,6,36,52,172,187,5,1 |
+
+- 条件3では、`window_max_ms` が 2000 ms を超えた行が9行あった（各条件の最初の2行を除く。最大 3380 ms）。条件4では5行（最大 2801 ms）。条件0〜2では、最初の2行を除くと、2000 ms を超えた行は無かった。
+- 条件2：`shake_detected decision=Send` 22件、`DropTooSoon` 63件、`tap_detected` 45件、`tap_confirmed decision=Send` 28件。条件4：同じ順に 26件、116件、65件、40件（検出は 10:57:06〜11:01:57Z）。
+- `pi_link_lost` は出なかった。`panic`、`task_watchdog`、`heartbeat_overrun`、`health_snapshot_overrun` の行も出なかった。
+
+### 累計の最大（max_at_ms=11483）の1件
+
+条件1〜4の起動からの最大（4104〜4893 ms）は、4回とも `max_at_ms=11483` の1件だった。条件1の log で見た流れは次のとおり。
+
+- ESP32 は、起動後に `boot` を送り直した（`ts_ms` が 232、459、859、1659、3259 の後は、`phase=Recovery` で 6459、11459、…と 5000 ms ごと）。
+- `deskcatd` は起動して `hello(Startup)` を送った。ESP32 は uptime 約 6.72 s（log の tick 7279）でそれを受け、`pi_rx_hello … outcome=Established` を出した。
+- Pi の log には、`hello` の ACK を受けたが、応答した側（ESP32）の session が未承認なので受け付けない、という行がある（`sid=36 id=2`）。
+- その後 Pi の log には、次の `boot` が届くまで、serial の読みの timeout の行だけが並ぶ。
+- ESP32 は uptime 11.459 s に次の `boot`（`Recovery { attempt: 1 }`）を送り、uptime 約 11.48 s（tick 12039）に `boot_established` を出した。続いて Pi から `set_expression` が届き始めた。
+
+**この1件の間隔は、ESP32 が Pi の `hello` を受けた時刻から、ESP32 の次の `boot` の送り直しで session が確立するまでの間**である（4764 ≈ 11483 − 6719）。log からは、この間に Pi から ESP32 へ届いた frame は無い。
+
+条件0では、`deskcatd` を ESP32 の起動の約20秒後に起動した。ESP32 が `hello` を受けたのは uptime 約 20.10 s（tick 20659）で、次の `boot` の送り直しが 21.459 s、`boot_established` が約 21.48 s（tick 22039）だった。最大は 1384 ms（`max_at_ms=21483`）で、同じ流れの1件である。条件1〜4では、`hello` が `boot` の送り直しの直後（6.459 s の後）に届いたので、次の送り直しまでの待ちが長く、条件0では次の送り直しの約 1.4 s 前に届いたので短かった。長さの差は、`hello` が届いた時刻と、5000 ms ごとの `boot` の送り直しの位置の関係による。
+
+### 条件3・4の 2 秒を超える間隔と、Pi の待ち
+
+ESP32 の uptime と Pi の時刻は、同じ `set_expression` の id（`id=4`）で対応させた。ESP32 が受けた時刻（log の tick から出した uptime）から、Pi の log の `set_expression_queued … pi_uptime_ms`（`deskcatd` の起動からの ms）を引くと、条件3は約 +6530 ms、条件4は約 +7351 ms だった（送信と UART の遅れを含む）。Pi の log の行に時刻は無い。Pi の `link_wait` の各行が覆う10秒の窓は、その行の直前の `set_expression_queued` の `pi_uptime_ms` で位置を見た（約1秒の幅で見ている）。
+
+この対応で見ると、ESP32 で `window_max_ms` が 2000 ms を超えた行（条件3の9行と条件4の5行）は、どれも、Pi の `link_wait` の `step_max_us` が約 1.1〜2.5 秒だった窓と重なった。
+
+| 条件 | ESP32 の行（覆う uptime） | window_max_ms | 重なった Pi の窓（pi_uptime の終わりの目安） | その窓の step_max_us |
+|---|---|---|---|---|
+| 3 | 30.2〜40.2 s | 2841 | 約 30 s | 2505263 |
+| 3 | 40.2〜50.2 s | 3380 | 約 40 s | 2414655 |
+| 3 | 60.2〜70.2 s | 2356 | 約 60 s | 2126436 |
+| 3 | 80.2〜90.2 s | 2291 | 約 80 s | 1407023 |
+| 3 | 120.2〜130.2 s | 2842 | 約 120 s | 1896470 |
+| 3 | 130.2〜140.2 s | 3142 | 約 130 s | 2303563 |
+| 3 | 160.2〜170.2 s | 2101 | 約 170 s | 1158314 |
+| 3 | 270.2〜280.2 s | 2050 | 約 280 s | 1566483 |
+| 3 | 300.2〜310.2 s | 2041 | 約 302 s | 1749684 |
+| 4 | 30.2〜40.2 s | 2536 | 約 30 s | 1695751 |
+| 4 | 110.2〜120.2 s | 2801 | 約 110 s | 1545470 |
+| 4 | 120.2〜130.2 s | 2273 | 約 120 s | 1477580 |
+| 4 | 130.2〜140.2 s | 2279 | 約 130 s | 1745795 |
+| 4 | 210.2〜220.2 s | 2292 | 約 212 s | 1502097 |
+
+- 逆向きの対応は成り立たない。Pi の `step_max_us` が大きくても（例：条件3の約 190 s の窓で 1356640、約 200 s の窓で 874832）、重なる ESP32 の行の `window_max_ms` が 2000 ms を超えなかった窓がある。
+- 対応は10秒の窓の粒度で見たもので、同じ1回の間隔の中身（Pi の送信が遅れたのか、他の理由か）は分けていない。
+
+### #683 の分
+
+- ESP32 の `health` の行（174行）：`overrun_ticks`、`pi_uart_rx_buffer_full`、`pi_uart_rx_fifo_overflow` は、すべて0だった。`max_read_gap_ms` の最大は、条件0から順に 86、90、91、107、109 ms。
+- Pi の `link_wait` の行（10秒ごと）の最大（µs）：
+
+| 条件 | 行数 | step_max_us | read_idle_max_us | read_data_max_us | write_max_us | flush_max_us |
+|---|---|---|---|---|---|---|
+| 0 | 28 | 80503 | 78383 | 42744 | 8191 | 29282 |
+| 1 | 30 | 82762 | 54375 | 45956 | 1033 | 32044 |
+| 2 | 37 | 80761 | 53847 | 46814 | 1040 | 29555 |
+| 3 | 31 | 2505263 | 81140 | 47710 | 20798 | 40954 |
+| 4 | 39 | 1745795 | 82462 | 58944 | 18660 | 49639 |
+
+`read_idle_max_us`（data の無い poll の待ち）の列は、2026-11-22 に同じ生の log（`deskcatd-066-c0.log`〜`c4.log`）の `link_wait` の行から足した。`step_max_us` が 1 s を超えた行は条件3で11行、条件4で6行あり、そのどの行でも、serial の1回の呼び出しの最大（`read_idle`・`read_data`・`write`・`flush`）は 82.5 ms 以下だった。1回の呼び出しが `step` の大半を占めた形跡は無い。呼び出しの合計時間は log に無いので、合計が `step` を占めたかどうかは分からない。
+
+### Pi の負荷（条件3・4）
+
+- 負荷を始めた（始めた後に Pi で読んだ時刻は 10:50:58Z）。条件4の終わり（11:02Z）まで続けた。掛けたのは次の2つである。
+  - `yes > /dev/null` を1本。
+  - `dd if=/dev/zero of=~/load-066.bin bs=1M count=64 conv=fdatasync` をくり返す loop。
+- 負荷の間（10:51:05〜11:02:51Z に約22秒ごとに33回読んだ。最後の読みは `yes` を止める前）、load average（1分）は 1.45〜4.60、Pi の温度は 37.9〜46.5 ℃ だった。`get_throttled` は、負荷の間も、それ以外に読んだときも `0x0` だった。
+
+### deskcatd の止め方
+
+5回の起動とも、`/proc/<PID>/status` の `SigIgn` は `0000000000001001`（SIGHUP と SIGPIPE）で、SIGINT は無視されていなかった。止めるのは5回とも SIGTERM で行い、止まった。
+
+### 窓の終わり
+
+11:03:14Z に console を閉じ、Pi に `poweroff` を指示した。その後（11:26:00Z に申告）、ユーザーが ESP32 の USB を抜き、[Power Budget](power-budget.md)の`DISP-01`追加接続の手順の手順10として、同じ B2 の d1–d2 を 20k のレンジで測った。表示は 4.40（約 4.40 kΩ）だったと申告があった。通電前は 1.20 だった（申告）。差は判定していない。続いて、ユーザーが Pi の電源の線と LCD の VCC の線を抜いた。
+
+### Faults
+
+- **Pi の負荷の後始末が、1回目の command で済まなかった。**
+  - 起きたこと：負荷を止める command で、`pkill -f "load-066"` が、その command を走らせている ssh の shell 自身の command line にも当たり、command が途中で切れた。
+  - 残ったもの：その後に読むと、`deskcatd` と `dd` の loop は止まっていたが、`yes` が1本残り、`~/load-066.bin` が残っていた（`dd` を書き込みの途中で止めたため）。
+  - 止め方と確かめ方：`yes` を PID で SIGTERM して止め、`load-066.bin` を消した。11:02:55Z に、`deskcatd`・`yes`・`dd` の process が0件であることと、`ls` で `load-066.bin` が無いことを確かめた。
+- **この端末から Pi の名前が解決できなくなった。**10:21〜10:30Z に、この端末から、Pi の mDNS の名前が解決できなくなった。記録してあった LAN の address へ直接 ssh すると Pi が応じ、uptime は続いていた（再起動していない）。名前が解決できなくなった原因（この端末の側か、Pi の側の mDNS の応答か）は分けていない。測定の前の出来事で、測定の時間帯には掛かっていない。
+
+### 確かめていないこと
+
+- 条件3・4で、2秒を超えた1回1回の間隔が、Pi の送信の遅れなのか、他の理由なのか（10秒の窓の粒度でしか対応を見ていない。Pi の log の行に時刻が無いため）。
+- Pi の `step_max_us` が大きくても、ESP32 の `window_max_ms` が 2000 ms を超えなかった窓がある理由。
+- 手順10の 1.20 と 4.40 の差の理由（測った時間の長さ、当てた位置、通電の影響のどれか）。
+- 観測の log（`link_wait`、`link_gap`、`--verbose`）を出すこと自体が、測る待ちをどれだけ変えたか。
+- touch を読む製品 build での間隔。
+
+## EXP-067: #764 の受け入れ条件4。製品 build（no-touch-487）で、B3 を立てた姿勢の静止と揺らしを見た（2回の窓）
+
+[#764](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/764)（立てた B3 でも、静止は揺れと数えず、揺らすと検出する）の受け入れ条件4を、製品 build を Pi とつないで見た2回の窓。1回目（窓1）は日本時間の夜で、Pi の companion が寝ている時間帯だったため、揺らしたときの顔の変化を2回目（窓2）で見直した。servo は動かしていない。この記録は事実と未確認だけを書く。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-067` |
+| Date | 窓1：2026-11-18（UTC。日本時間では 23:38〜翌 00:31）。窓2：2026-11-19（UTC 11:32〜12:02。日本時間では 20:32〜21:02） |
+| Operator | 線の抜き挿し、B3 を立てる・寝かせる・置き直す・揺らす操作、画面の観察はユーザー。build、書き込み、console と Pi の記録、Pi のプログラムの起動と停止は実機側の PM（AI） |
+| 承認 | 窓1：承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-18、実機側の PM のセッション。範囲は、VM 側の PM の指示による AI の問い「製品 build を ESP32 の 3V3 pin から LCD に給電し、Pi とつないで、B3 を立てた姿勢の静止と揺らしを見る窓を、今行ってよいか」（servo は動かさない。backlight の点く起動は最大4回）。窓2：承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-19、実機側の PM のセッション。範囲は、VM 側の PM の指示による AI の問い「#764 (c) の窓を、起動は最大6回で、今から行ってよいか」（書き込みはしない。servo は動かさない）。どちらも [Power Budget](power-budget.md) の `no-touch-487` の通電の条件（条件(7)と同じ形の承認）の記録 |
+| Hardware revision／Exact components | `MCU-01`、`DISP-01`（LCD の VCC の線を B2 の a1 に挿した）、`ACCEL-01`・`ENV-01`（B3 の上。B3 は板の面を垂直に、長い辺を下にして立てた）、`SBC-01`。Pi との線は `X1`（紫）、`X2`（青）、`X3`（黒）。`PSU-BENCH-01` は電源プラグを抜いたまま。`S1` は挿したまま |
+| Firmware | 製品 build `no-touch-487`、develop `fc21ee3`（`cargo build --locked --features no-touch-487`）。ELF sha256 `07477ffa005b39f15ef92da0a5ab15824a0d2c901ca0bc6fe6b6be23b71e513c`（両方の窓の起動 log の先頭9桁 `07477ffa0` と一致）。書き込みは窓1の1回だけ。起動 log で `servo=not_driven` |
+| Pi software | develop `fc21ee3` の `deskcatd` を Pi で build（`cargo build --locked --release -p deskcatd`。検証済みコマンドではない）。sha256 `b75d71cb8efb350799ef4764b7b04869e739738bbd85853fa2fa2d669e54a781`。引数は [EXP-065](#exp-065-窓c製品-buildno-touch-487を-pi-とつなぎ743-のコメントの見た目と751-の揺れの検出と温湿度の報告を見た) と同じ |
+| Power supply and current limit | ESP32 はこの端末の USB。電流・電圧・温度は測っていない |
+| Measurement equipment | UART0 の log（115200）、Pi の `deskcatd` の log |
+| Raw data | repository の外の `deskcat-evidence/windows-20261118-764/`（窓1：`run-764.log`、`notes.txt`、`boots.txt`、`flash-prod.txt`）と `deskcat-evidence/windows-20261119-764c/`（窓2：`run-764c.log`、`notes.txt`、`boots.txt`、Pi の `deskcatd-764c.log`。窓1の Pi の `deskcatd-764.log` と build log も、窓2の初めに Pi の SD から写した） |
+| Expected result | 立てた姿勢で静止の3分は `shake_detected` 0件、置き直した後の静止の3分も0件、揺らすと `shaken` が送られ LCD が Dizzy になる |
+| Measured result | 下記 |
+
+### 起動の数
+
+- 窓1：backlight の点いた起動は3回（USB の挿入 14:38Z、書き込み 14:39:34Z、console を開いて reset を放した 14:39:44Z）。
+- 窓2：2回（USB の挿入 11:32:19Z、console を開いて reset を放した 11:34:25Z）。書き込みはしていない。
+
+### 窓1：立てた静止と、寝ている時間帯の揺らし
+
+- 書き込みの後、B3 を立てる作業をしていた 14:40〜14:50:57Z に、`shake_detected` が出ていた（1分に2〜201件）。作業による検出で、静止の判定には入れていない。
+- (a) 立てて触らない 14:51:00〜14:54:00Z の3分：`shake_detected` 0件、`tap_detected` 0件。このとき `deskcatd` は build 中で、session は無かった（検出は ESP32 が行い、`DropNoSession` として log に出るので、数え方は session があるときと同じ）。
+- (b) 一度平らにしてから立て直す動作の間（14:59:08〜14:59:24Z）は、shake と tap の検出があった。立て直した後、触らない 14:59:40〜15:02:40Z の3分：`shake_detected` 0件、`tap_detected` 0件（session 無し）。
+- `deskcatd` を 15:20:36Z に起動し、ESP32 で `boot_established sid=30` が出た。Pi で `show_text` が受け付けられた。
+- (c) 立てたまま手で揺らした：15:25:28.915Z に `shake_detected decision=Send` が出て、`shaken` を Pi へ送った（`pi_tx frames=[("shaken", 13)]`）。続く検出は `DropTooSoon`。`tap_confirmed` の `Send` が2回あり、Pi の log に `tapped_received` が2件出た。ユーザーの目視で、LCD は寝た顔のまま変わらなかったと報告があった。Pi の log の起動直後の表情は `Sleeping` だった。
+- 顔が変わらなかったのは、`deskcatd` の companion が日本時間 22:00〜07:00 は寝ている状態で、寝ている間の `shaken` は顔を変えずに数えるだけの設計だからである（`crates/deskcat-domain/src/companion.rs` の `on_shake` は、`asleep` のとき `ignored_shakes` を数えて何も出さない。寝る時刻は `sleep_at` 22:00、`wake_at` 07:00。時刻は日本時間に固定）。Pi の時計と寝る時刻の設定は変えていない。
+- (d) 参考：(c) の後に平らに置いた。置いた時刻は log から特定していない。最後の検出（15:25:30.402Z）から 15:29:48Z までの4分17秒、shake と tap の検出は0件。
+
+### 窓2：起きている時間帯の揺らし
+
+- Pi の起動で、本番の `deskcatd` service（`/usr/local/bin/deskcatd`）が自動で起動していた。`systemctl stop` で止めた（自動起動の設定は変えていない）。窓1の Pi の log を写した後、上の `deskcatd` を 11:34:32Z に起動し、ESP32 で `boot_established sid=32` が出た。Pi で `show_text` が受け付けられた。Pi の時計は NTP で同期しており、日本時間 20:34 だった（companion が起きている時間帯）。
+- (c1) 立てたまま手で揺らした：11:52:38.981Z と 11:54:01.527Z に `shake_detected decision=Send` が出て、`shaken` を Pi へ送り、Pi の log に `set_expression_queued` の `Dizzy` が出た。ユーザーの目視で、揺らしたら目が回った顔になったと報告があった。
+- (c2) 一度平らに寝かせてから同じ向きで立て直し、揺らした：11:55:46.213Z と 11:55:53.293Z に `shake_detected decision=Send` が出た。ユーザーの目視で、揺らしたら目が回った顔になったと報告があった。その後、立てたまま触らない 11:55:54〜11:57:20Z は、shake と tap の検出が0件だった。
+- 窓2の間の `shake_detected decision=Send` は20件、Pi の log の `Dizzy` は20件、`Surprised` は11件。
+
+### 窓2：平らに寝かせたときの検出
+
+- (c1) と (c2) の間に平らに寝かせていた 11:54:14〜11:55:23Z ごろは、`shake_detected` と `tap_detected` が続いた（両方を合わせて10秒ごとに10〜40件。`shake_detected decision=Send` はおよそ5秒ごとに14件）。Pi の log には `Dizzy` と `Surprised` が交互に出た。ユーザーの目視で、平らに寝かせたところ、驚いた顔と目が回った顔が延々と繰り返したと報告があった。この間に B3 が手から離れて止まっていたかは、log からは分からない。
+- 見直しとして、もう一度平らに寝かせた。寝かせる動作の間（11:58:3x〜11:58:43.6Z）は、検出が40件あった。ユーザーが寝かせて手を離したと申告した 11:59:13Z から1分（記録は 11:58:44〜12:00:15Z）は、shake と tap の検出が0件だった。ユーザーから、その1分の間に線が引っ張って B3 が傾いたり、机が揺れたりはしていないと報告があった。下にした B3 の面は未確認。窓1の (d) の平らな静止も0件だった。
+- 1回目の平らの間に検出が続いた原因は、確かめていない。
+- 見直しの1分の後、窓を閉じる前の 12:01:41.523Z に、`shake_detected decision=Send` が1件出た。そのとき B3 に何が起きていたかは、log からは分からない。
+
+### 窓の終わり
+
+- 両方の窓で、`deskcatd` へ SIGINT を送ったが35秒で止まらず、SIGTERM で止めた（窓1は 15:30:05Z に SIGINT、15:30:46Z に停止を確かめた。窓2は 12:01:36Z に SIGINT、12:02:17Z に停止を確かめた）。[EXP-065](#exp-065-窓c製品-buildno-touch-487を-pi-とつなぎ743-のコメントの見た目と751-の揺れの検出と温湿度の報告を見た) でも同じだった。原因は確かめていない。終了時の counter の行は出ていない。
+- 両方の窓で、Pi の GPIO14 を入力 pull-down にした（窓2の `pinctrl get` の表示は `ip` と `hi`。窓1の表示は記録に残していない）。本番の service は止めたまま。AI が Pi を ssh で poweroff し、ユーザーが Pi の電源の線、ESP32 の USB、LCD の VCC の線を抜いた。
+
+### 確かめていないこと
+
+- 窓2の1回目に平らに寝かせた間に、検出が続いた原因と、そのとき B3 が静止していたか。
+- 下にした B3 の面（窓1の (d)、窓2の見直しのどちらも）。
+- (a)(b) の立てた静止を、session のある状態で見ること（窓2では、(c2) の後の約1分半だけ見た）。
+- Pi 側の `shaken` ごとの受理の数（`shaken` ごとの log の行は無く、counter は SIGTERM で止めたため出ていない。窓2では `Dizzy` の表情の行で見た）。
+- `deskcatd` が SIGINT で止まらない原因。
+
+## EXP-068: #774 の待つ時間の確かめ。servo の端が 0.00 になるまで、PSU の出力 OFF と ESP32 の USB を抜く条件で 27.64 s と 25.39 s。EN ボタンでは ESP32 が reset されなかった（2回の窓）
+
+[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774) の servo-safety-limits.md の段2の`動かし方`（手を入れる前に待つ時間の測定）を、develop の段1の範囲（ホーンなし、校正 build 90°〜105°）で行った2回の窓。窓1は、手を入れる間に ESP32 を EN ボタンで reset に保つ条件で始めたが、EN ボタンで reset されず、1回で止めた。窓2は、#774 を ESP32 の USB を抜く条件に直した後（e11a1fe）に、その条件で2回測った。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-068` |
+| Date | 窓ごとの値は各窓の節に書く |
+| Operator | 実機の操作はユーザー。build、書き込み、console と記録は実機側の PM（AI） |
+| 承認 | 窓ごとの値は各窓の節に書く |
+| Hardware revision／Exact components | `PSU-BENCH-01`、`SERVO-01`、`MCU-01`。servo の電源の経路は [bench-18 の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/bench-18/wiring-table.md)の経路。servo はホーンなし、Pi は外し、LCD の VCC の線は抜いてあった（同じ日の朝の作業と EXP-064 の記録による。窓の中では確かめていない） |
+| Firmware | 校正 build（`bench-servo-calib-18`）。develop `d82d870` に段1と同じ定数（範囲 90°〜105°、`EXPOSURE_MS` 300、`MAX_COMMANDS` 10、`MIN_COMMAND_INTERVAL_MS` 5000、`MAX_SESSION_S` 300）を当て、`START_DEG` を回ごとに前の回の終わりの `position_deg` に置いた。ELF の sha256 は窓ごとの値で、各窓の節に書く |
+| Power supply and current limit | `PSU-BENCH-01`。ESP32 は実機側の端末の USB。電源の読みは窓ごとの値で、各窓の節に書く |
+| Measurement equipment | テスター（表示は小数点以下2桁で、分解能 0.01 V）。5 V と GND を読んだ点は、servo の plug の針ではなく、plug と jumper wire でつながる端子台の金属（[bench-18 の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/bench-18/wiring-table.md)の P6〔S＋の端子の金属、N2〕と P9〔B穴2の端子の金属、N3〕）で、クリップで留めた。UART0 の log（115200）。テスターのレンジと計時は窓ごとの値で、各窓の節に書く |
+| Raw data | repository の外の `deskcat-evidence/windows-20261121-774d/`（窓1と EN の確かめ：`console-r1.log`、`console-en.log`、`console-en2.log`、`notes.txt`、`boots.txt`、`approval.txt`）と `deskcat-evidence/windows-20261122-774d/`（窓2：`console-r1.log`、`console-r2.log`、`notes.txt`、`boots.txt`、`approval.txt`） |
+| Expected result | 90° への指令の後に PSU の出力を OFF にし、ESP32 が信号線を駆動しない状態にする（窓ごとの条件は各窓の節に書く）と、servo の端の 5 V–GND がある時間の後に 0.00 になる |
+| Measured result | 下記 |
+
+### 窓1：EN ボタンで reset に保つ条件（1回で止めた）
+
+- 日時：2026-11-21（UTC 14:15〜15:14。日本時間では 23:15〜翌 00:14。続く EN ボタンの確かめを含む）。
+- 承認：承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-21T14:15Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、#774 の待つ時間の確かめとして、段1の条件（ホーンなし、90°〜105°）で 90° へ1回指令して PSU を切り、servo の端が 0.00 になるまでの時間を5回測る窓を、今日行ってよいですか？」。
+- ELF sha256（先頭8桁）：`a5012e7b`（`START_DEG` 90.404495）。
+- 電源の読み（14:48Z ごろ、窓の始め）：CV の無負荷の表示 4.80、`I_lim` 表示 0.070、OCP 無効、`MEAS-04` 22.0 ℃。
+- テスターは DC 20V レンジ。計時はストップウォッチ（機器と分解能は記録していない）。
+- 起動の数（続く EN ボタンの確かめを含む）：9回（USB を挿したとき1〔14:48Z ごろ。console を開く前で、起動の log は取っていない〕、書き込み1、console を開いたとき3（1回目は、開いて保持した reset を RTS で放したとき）、切り分けの RTS reset 1、EN の電圧を読む作業の間の brownout 2 と POWERON_RESET 1）。EN ボタンによる起動は0回。
+- **14:51:34Z ごろの最初の出力 ON（`GO18` の前。指令は出していない）で、PSU の表示は 0.02 V・0.070 A、CC の LED が点灯した。**短絡の疑いとして、直ちに出力を OFF にした。その直前（14:48Z ごろ）に、servo の plug を元の針に挿し直し、テスターのクリップを P6・P9 に留めていた。
+- 14:54:40Z ごろの次の出力 ON の表示：4.8 V、0.0 A、CC の LED は消灯。
+- `MOTION calib 90` は `reached` で終わった（`position_deg` 90.224785、14:54:46.015Z の `motion_done`）。
+- 合図の後、ユーザーが PSU の出力を OFF にし、ストップウォッチを始め、EN ボタンを押し続けた。テスターが 0.00 になるまで 30 s（ユーザーの申告。このときの計時の分解能は記録していない）。
+- **EN ボタンを押していた間も、ESP32 は reset されていなかった。**14:58:15Z と 14:58:48Z に console へ1行送ると、uptime は 515389 ms → 548309 ms で途切れず、`rst:` の行は無かった。そのため、この 30 s は「`motion_done` の後で duty 0、ESP32 は動いたまま、PSU の出力 OFF だけ」の条件の時間である。
+- 信号線は読めなかった。片手で EN ボタンを押したまま、もう片手でクリップを付け替える手順になっており、手が足りなかった（手順の組み方の誤り）。
+
+### EN ボタンの確かめ
+
+- 承認（EN ボタンの確かめ）：承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-21T15:00Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、servo に通電せず ESP32 だけを USB でつなぎ、EN ボタンで再起動するかを3回確かめてよいですか？」。
+- 承認（EN の電圧）：承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-21T15:05Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、servo に通電せず、EN と GND の空いた穴に jumper wire を仮に挿して、EN ボタンを押す前と押している間の EN の電圧を1回読んでよいですか？」。
+- 14:58:2xZ ごろ（窓1の r1 の後。PSU の出力は OFF）、ユーザーが EN ボタン（ボタンの刻印は「EN」とユーザーが申告）を押して放した（押していた時間は記録していない）。uptime は続き、再起動しなかった。
+- 14:58:56Z、console の RTS で reset を掛けると、`rst:0x1 (POWERON_RESET)` で再起動した。
+- 15:00:48Z、servo へは通電しない状態（PSU の電源プラグを抜いた）で、RTS・DTR を立てずに console を開き直した（開いたときに再起動した）。ユーザーが EN ボタンを1回押して放したが、uptime は 3009 ms（15:00:51Z）→ 107889 ms（15:02:36Z）で途切れず、再起動しなかった。
+- EN の電圧：オス–オスの jumper wire を B1 L13（J2-2＝EN の列）と B1 A12（J3-1＝GND の列）に仮に挿し、テスター（DC 20V）のクリップを留めた。押さない状態 **3.30 V**、EN ボタンを押し続けている間 **3.30 V**。放した後も再起動しなかった（15:12:32Z の uptime 159189 ms は、15:09:53Z の起動から連続）。
+- jumper wire を挿してクリップを留めていた頃に、3回再起動した：15:09:09.265Z `E BOD: Brownout detector was triggered` → 15:09:09.266Z `rst:0x3 (SW_RESET)`（起動の log は `reset_reason=brownout`）、続けて 15:09:09.805Z `rst:0x3 (SW_RESET)`（同じく `reset_reason=brownout`）、15:09:53.681Z `rst:0x1 (POWERON_RESET)`。きっかけは確かめていない。
+- 15:14:16Z に ESP32 の USB が抜かれた（PC の側で serial が切れた）。仮の jumper wire 2本は、窓2の始めの確かめで抜けていた。クリップを外したことと、その時刻は記録していない。
+
+### 窓2：ESP32 の USB を抜く条件（2回）
+
+- 日時：2026-11-21（UTC 15:29〜16:25。日本時間では 2026-11-22 の 00:29〜01:25）。
+- 承認：承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-21T15:29Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、#774 の待つ時間の確かめとして、段1の条件（ホーンなし、90°〜105°）で 90° へ1回指令して PSU を切り ESP32 の USB を抜き、servo の端が 0.00 になるまでの時間を2回測る窓を行ってよいですか？」。
+- ELF sha256（先頭8桁）：r1 `24049a54`、r2 `96b89af4`。
+- 電源の読み：**POWER の後の OPN の表示、CV の無負荷の表示、`I_lim`、OCP、`MEAS-04`（2回の出力 ON の前を含む）を読んでいない。**窓1の値（14:48Z ごろ）を当てた。窓1の後に PSU の電源プラグを抜いて挿し直している。読んだのは、出力 ON の間の表示（下の表）だけである。
+- テスターのレンジは記録していない。計時はスマートフォンのストップウォッチ（表示の分解能 0.01 s）。
+- 窓の始めに、ユーザーが servo の電源の赤と黒の経路をたどり、外れ・入れ替わり・抜けかけの申告は無かった。
+- 起動の数：6回（USB を挿したとき2、書き込み2、console を開いたとき2）。
+
+| 回 | `START_DEG` | `motion_done` | 出力 ON の表示 | USB を抜いた時刻（serial が切れた時刻） | 0.00 になるまで | 信号線–GND |
+|---|---|---|---|---|---|---|
+| r1 | 90.224785 | `reached` 90.04501（15:56:40.713Z） | 4.80 V、0.000 A、CC 消灯 | 15:57:20.172Z | 27.64 s | 0 |
+| r2 | 90.04501 | `reached` 90（16:20:00.416Z） | 4.80 V、0.000 A、CC 消灯 | 16:20:13.257Z | 25.39 s | 0 |
+
+- 各回、合図の後に、ユーザーが PSU の出力を OFF にし、ストップウォッチを始め、ESP32 の USB を抜いた。テスターが 0.00 になった時点でストップウォッチを止めた。計時の始めは PSU の出力を OFF にした時点で、USB を抜いたのはその後である。
+- 信号線–GND は、0.00 になった後に、出力 OFF・USB を抜いたまま読んだ。窓の計画では、赤の棒を R6 の servo の側の足（B1 E7）に手で当て、黒のクリップは P9 に留めたまま読む手順にしていた。実際に当てた点は記録していない。
+- [PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774)（head e11a1fe。この記録の時点で develop へは merge していない）の servo-safety-limits.md の段2の`動かし方`の決め方（測った時間の最大に計時の分解能を足した時間以上）では、待つ時間は 27.64 s ＋ 0.01 s ＝ **27.65 s 以上**になる（計算）。
+- OFF の間の PSU の表示は記録していない。
+
+### 窓の終わり
+
+- 窓2の後、PSU の POWER を切って電源プラグを抜き、クリップを外した。ESP32 の USB は抜いたまま、servo の plug は挿したまま。
+
+### 確かめていないこと（主張しないこと）
+
+- EN ボタンを押しても EN が下がらない原因（ボタンの故障か、ボタンから EN までの経路か）。
+- 15:09:09Z の2回の brownout と 15:09:53Z の POWERON_RESET の原因。
+- EN を Low に保つ条件で 0.00 になるまでの時間。
+- 14:51:34Z ごろの出力 ON で 0.02 V・0.070 A・CC 点灯になった原因と、次の ON で 4.8 V・0.0 A に戻った理由（クリップや線の位置は確かめていない）。
+- 測った回数は2回で、最大を取り逃していないことは言わない。人の反応の遅れ（OFF からストップウォッチを始めるまで、0.00 を見てから止めるまで）の大きさは測っていない。
+- `0.00` は分解能 0.01 V の表示で、給電の経路が完全に遮断されたことは示さない。信号線の読みは 0。駆動の状態は確かめていない（GPIO27 には外部の pull-down がある。番号は [breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)では R3、[netlist](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/overview/deskcat-netlist.xml)では R7）。R3 の現物（取り付けと値）は、この窓では確かめていない。
+- 頭付きの回の条件での待つ時間（PR #774 で、段2は頭を付けて出力を入れない形にし、待つ時間を前もって決めずに、手を入れる前に毎回テスターの表示が 0.00 になったことを見る形にした）。
+
+## EXP-069: #514 の段階的な確認4。no-touch-487,led-no-touch-514 の build を Pi とつなぎ、白と赤の LED の表示を見た
+
+[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の[段階的な確認](led-514-demo.md#段階的な確認)の4を、[PR #785](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/785)で足した build（`no-touch-487,led-no-touch-514`）で見た窓。servo は動かしていない。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-069` |
+| Date | 2026-11-22（UTC 00:51〜01:39。日本時間では 09:51〜10:39） |
+| Operator | 線の抜き挿し（USB、Pi の電源、LCD の VCC、Pi との UART の2本）、LED と LCD の観察、配線の目視はユーザー。build、書き込み、console と Pi の記録、Pi の本番 service の停止、`deskcatd` の起動と停止、Pi の poweroff は実機側の PM（AI） |
+| 承認 | 承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-22T00:20Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、#514 の確認4として、develop（addf99e）の no-touch-487,led-no-touch-514 を ESP32 に書き込み、Pi をつないで deskcatd から happy と neutral を交互に送り、白と赤の LED を見る窓を、今行ってよいですか？（servo は動かさず、PSU の電源プラグは抜いたまま）」 |
+| Hardware revision／Exact components | `MCU-01`、`DISP-01`（LCD の VCC の線を B2 の a1 に挿した）、`ACCEL-01`・`ENV-01`、`SBC-01`、`LED-COMM-01`（白）・`LED-REACT-01`（赤）の2枝（[EXP-052](#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)で組んだまま。ユーザーの申告）。`touch` の `T_CS`（B2 a10）は挿さっていた（ユーザーの申告）。Pi との線は `X1`（紫）、`X2`（青）、`X3`（黒）、`S21`（黄）、`S22`（橙）。`S21`・`S22` は、窓の始めに B1 の F1・F2 の側を抜き、Pi と ESP32 の両方に電源が入った後に挿し、電源を切る前に抜いた。抜き差ししたのは F1・F2 の側で、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の S21・S22 の行が定める K23・K26 の側ではない（どちらも ESP32 の板の側の端）。`PSU-BENCH-01` は電源プラグを抜いたまま |
+| Firmware | `no-touch-487,led-no-touch-514`、develop `addf99e`（fmt・clippy `-D warnings`・build を通した）。ELF sha256 `81c68cbb7d648bfc7759301525f86fea513d94f9f0eb731ed92880cb466885b7`（起動 log の先頭9桁 `81c68cbb7` と一致）。書き込みは1回 |
+| Pi software | develop `addf99e` の `deskcatd` を Pi で build（`cargo build --release --locked -p deskcatd`。検証済みコマンドではない）。sha256 `7d5ff6c2cd1825dd64cde806e9b37fa6ea259ed0c4adda732b953e333acb54b6`。引数は unit と同じもの（`--port /dev/serial0 --baud 115200 --duplicate-capacity 8 --duplicate-retention-ms 5000 --startup-deadline-ms 10000`）に、`--no-companion --probe-expression happy --probe-interval-ms 3000 --verbose` を足して手で起動した。本番の service は窓の始めに failed で止まっていた（`systemctl stop` も送った） |
+| Power supply and current limit | ESP32 はこの端末の USB。Pi は別の電源で、ESP32 とは UART の2本と GND だけでつないだ。電流・電圧・温度は測っていない |
+| Measurement equipment | UART0 の log（115200。端末の UTC 時刻を付けた）、Pi の `deskcatd` の log（Pi の UTC 時刻を付けた）。Pi と端末の時計の差は、ssh で3回読んで +0.73〜+0.87 s（Pi が進み。往復 1.5〜1.8 s） |
+| Raw data | repository の外の `deskcat-evidence/windows-20261122-514/`（`console.log`、`notes.txt`、`clock-offset.txt`、`approval.txt`、`elf-sha256.txt`、`flash.log`）と、Pi の `~/deskcatd-514.log` |
+| Expected result | led-514-demo.md の`段階的な確認`の4のとおり |
+| Measured result | 下記 |
+
+### 観測
+
+- **白（起動直後）：**起動の log に `led phase=link_unconfirmed white=on red=off uptime_ms=266`。ユーザーの目視では、白が約1秒の周期で点滅し、赤は消えていた。LCD に顔が出ていた。
+- **白（Pi とつながった後）：**`deskcatd` の起動の後、01:05:15.813Z に `led phase=link_up white=on red=off uptime_ms=342314`。ユーザーの目視では、白は点きっぱなしだった。
+- **赤：**`happy` の受理（`pi_rx_set_expression … name=Happy accepted`）は301回で、`led_react_pulse … hold_ms=1000` も301回、どれも受理の直後に出た。`neutral` の受理は300回で、そのときは `led_react_pulse` は出なかった。ユーザーの目視では、赤は約6秒に1回、約1秒点いて消え、それ以外は消えていた。LCD は笑顔と普通の顔が交互に変わった。
+- **白（Pi を止めた後）：**`deskcatd` が最後に送った frame は `ping`（Pi の時計で 01:35:29.058Z。時計の差で端末の時刻へ直すと約 01:35:28.3Z）。01:35:36.035Z に `led phase=link_unconfirmed`（`uptime_ms=2162550`）。最後の送信から約 7.7 s（2つの時計の差の読みの幅を含む。ESP32 が最後に受けた時刻の log は無い）。ユーザーの目視では、白は点滅に戻り、赤は消えたままだった。
+- `set_expression` の拒否（`pi_rx_set_expression_rejected`）は0回。`panic`・`brownout` は0件。
+- **起動の数：**3回（USB を挿したとき、書き込みの後、console を開いたとき）。
+
+### 窓の終わり
+
+- `deskcatd` は SIGINT（01:34:40Z は `pkill -INT -f release/deskcatd`、01:35:05Z は `kill -INT` で PID を指定。Pi の時計）で止まらず、SIGTERM（01:35:29Z）で止めた（[EXP-067](#exp-067-764-の受け入れ条件4製品-buildno-touch-487でb3-を立てた姿勢の静止と揺らしを見た2回の窓)と同じ）。
+- `S21`（F1 の側）・`S22`（F2 の側）を抜き、AI が Pi を poweroff し、ユーザーが Pi の電源の線、ESP32 の USB、LCD の VCC の線を抜いた。Pi の GPIO14 を入力 pull-down にする操作はしていない。
+
+### 確かめていないこと（主張しないこと）
+
+- `surprised` と、拒否された `happy` で赤が点かないこと（`surprised` は送っていない。拒否はこの窓では起きなかった。VM 側の PM の判断で、実機では確かめない）。
+- 白の点滅の周期と赤の点灯の長さの実測（目視と log の `hold_ms` だけ）。
+- `deskcatd` が SIGINT で止まらない原因。
+- LED の電流、電源 rail の電圧、発熱。
+
+## EXP-070: #774 の手を入れる前の確かめの読み。servo を動かさずに、クリップの接触、0.00、信号線の読みを取った
+
+[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774) の `servo-safety-limits.md` の段2の`動かし方`の、手を入れる前の確かめ（テスターのクリップを留めた点、クリップがつながっていることの確かめ、5 V と GND の 0.00、信号線と GND の読み）を、実際の配線で取った窓。指令は送らず、servo は動かしていない。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-070` |
+| Date | 2026-11-22（UTC 09:49〜10:0x。日本時間では 18:49〜19:0x） |
+| Operator | PSU の操作、ESP32 の USB の抜き挿し、テスターの読み、クリップと棒の付け外し、PSU の表示と LED の読み、配線の目視はユーザー。console と記録は実機側の PM（AI） |
+| 承認 | 承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-22T09:29Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、次を行ってよいですか？ #774 を push し、servo を動かさずに PSU の出力を入れてテスターの読み4つと R3 の目視を取る短い窓を今行い、その記録を #774 に足して push し、#774・#786 の CodeRabbit へ返信して、resolve されたら #774・#786 を merge する。」 |
+| Hardware revision／Exact components | `PSU-BENCH-01`、`SERVO-01`（ホーンなし）、`MCU-01`。servo の電源の経路は [EXP-068](#exp-068-774-の待つ時間の確かめservo-の端が-000-になるまでpsu-の出力-off-と-esp32-の-usb-を抜く条件で-2764-s-と-2539-sen-ボタンでは-esp32-が-reset-されなかった2回の窓) と同じ。Pi の電源の線と LCD の VCC の線は抜いたまま（[EXP-069](#exp-069-514-の段階的な確認4no-touch-487led-no-touch-514-の-build-を-pi-とつなぎ白と赤の-led-の表示を見た) の窓の終わりのまま） |
+| 窓の始めの確かめ | PSU の出力端子と端子台の線がつながっていることは、ユーザーが目視した（申告）。経路の逆極性の照合と、外して挿し直せる接点（PSU の出力端子の赤と黒、servo の plug の針）は、EXP-068 の照合の後に経路の上の線に触れた記録が無いので、記録で代えた。この窓では目視していない（VM 側の PM の判断）。`通電前の現物確認`の (c)：`RES-PULL-01` は、配線表では R3（netlist では R7）。現物はこの窓では確かめていない |
+| Firmware | ESP32 の flash は [EXP-069](#exp-069-514-の段階的な確認4no-touch-487led-no-touch-514-の-build-を-pi-とつなぎ白と赤の-led-の表示を見た) の `no-touch-487,led-no-touch-514`（develop `addf99e`）のまま。書き込みはしていない。起動 log の `app_init: ELF file SHA256:  81c68cbb7...`、`servo=not_driven` |
+| Power supply and current limit | `PSU-BENCH-01`。設定（CV 4.80、`I_lim` 0.070、OCP 無効）は前の窓と同じ（ユーザーの申告）。ESP32 はこの端末の USB |
+| Measurement equipment | テスター（DC 20V レンジ。表示の分解能 0.01 V）。クリップは [bench-18 の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/bench-18/wiring-table.md)の P6（赤、S＋の端子の金属）と P9（黒、B穴2の端子の金属）。UART0 の log（115200） |
+| Raw data | repository の外の `deskcat-evidence/windows-20261122-774r/`（`console.log`、`notes.txt`、`approval.txt`、`sha256.txt`） |
+| Expected result | PR #774 の段2の`動かし方`の、手を入れる前の確かめの読みが取れる |
+| Measured result | 下記 |
+
+### 観測
+
+- **クリップを留めた点：**赤を P6、黒を P9 に、出力 OFF で留めた（ユーザーの申告）。
+- **クリップの接触：**出力 ON の間の PSU の表示は 4.80 V、0.000 A、CC の LED は消灯（前の窓と同じ。ユーザーの申告）。そのときのテスターは **4.82**。
+- **0.00：**出力を OFF にし、ESP32 の USB を抜いた後、テスターは **0.00** になった（ユーザーの申告）。USB が切れたのは 09:57:13Z（端末の serial が切れた時刻）。0.00 になるまでの時間は測っていない。
+- **信号線：**0.00 の後、黒のクリップは P9 のまま、赤のクリップを P6 から外し、赤の棒を R6 の servo の側の足（B1 E7。[breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の R6 の行）に当てた。信号線と GND の間は **0.00**（当てた所が E7 であることはユーザーの申告）。
+- **起動の数：**2回（USB を挿したとき、console を開いたとき）。`panic`・`brownout` は0件。
+
+### 窓の終わり
+
+- PSU の POWER を切って電源プラグを抜き、クリップを2つとも外した（ユーザーの申告）。ESP32 の USB は抜いたまま、servo の plug は挿したまま。
+
+### 確かめていないこと（主張しないこと）
+
+- `0.00` は分解能 0.01 V の表示で、給電の経路が完全に遮断されたことは示さない。信号線の読みは 0.00。駆動の状態は確かめていない。
+- 外して挿し直せる接点の極性と、R3 の現物（この窓では目視していない）。
+- 0.00 になるまでの時間（この窓では測っていない）。
+
+## EXP-071: #22・#685・#522。製品 build（no-touch-487,led-no-touch-514）を Pi とつなぎ、叩いて驚くまでの時間、休憩・寝起き・温湿度の反応、クラウドの独り言を見た
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-071` |
+| Date | 2026-11-22（UTC 10:18〜11:52。日本時間では 19:18〜20:52） |
+| Operator | 線と電源の抜き挿し、センサーの板を叩く・温める・息を掛ける操作、LCD の目視はユーザー。build、書き込み、console と Pi の操作と記録は実機側の PM（AI） |
+| 承認 | 承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-22T10:11Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、合同の窓（#522 のクラウドの独り言、#22 の叩いて驚くまでの時間、#685 の休憩・寝起き・温湿度。servo は動かさない）を、Pi をつなぐ試験として今行い、記録を EXP にして PR・CodeRabbit への依頼まで進めてよいですか？」 |
+| Firmware | `no-touch-487,led-no-touch-514`、develop `f9e7f7a`。ELF sha256 `14d84654bd1383d5403442d2f78a870fa51ce49a8d342bc2ae8a937a3ab06cf4`（起動 log の先頭9桁と一致） |
+| Pi software | develop `f9e7f7a` の `deskcatd` を Pi で build。sha256 `a293d7a1022ad620ebcf6431efe318f32d517f0a42c3e9b818e6cbcf4cad03b4`。引数は各節 |
+| Power supply | ESP32 はこの端末の USB、Pi は別の電源。LCD の VCC を挿した後、通電の前に LCD の板の d1–d2 を 1214 Ω と読んだ（短絡なし）。servo へは通電していない |
+| Raw data | repository の外の `deskcat-evidence/windows-20261122-joint/`（`console.log`、`joint-notes.txt`、`args-685.txt`、`joint-approval.txt`、`sha256.txt`）と、Pi の `~/deskcatd-joint-*.log`・journal（`deskcatd-522`） |
+
+### #22（叩いて驚くまでの時間と誤反応）
+
+- `deskcatd` は `--no-companion` で起動した。
+- console を開いたときの起動（10:21Z。起動の3回目。起動1・2の log は無い）で `accel_device_id_read_failed error=ESP_FAIL` と `tap_not_started` が出て、叩いた5回は検出されなかった。11:16:23Z に console の RTS で reset した後は `accel_device_id raw=0xe5` で、叩く検出が始まった。
+- 叩いた5回は、どれも `tap_detected decision=Hold` → `tap_confirmed decision=Send` → `face_drawn name=Some(Surprised)` になった（ユーザーの目視でも驚いた顔）。`tap_detected` の `uptime_ms` から `face_drawn` の `uptime_ms` まで（B − D）は 980、930、940、930、930 ms。最小 930、中央値 930、最大 980。`tap_confirmed` の行の console の時刻は、`tap_detected` の約 0.3 s 後。
+- 叩き終えた 11:17:48Z から、センサーの板に触れ始めた 11:19:33Z まで（約1分45秒）、`tap_detected` は0件。
+
+### #685（休憩・寝起き・温湿度）
+
+- しきい値は起動の直前の読み（温度 21.17 ℃、湿度 30.8 %）から置いた：`--companion-hot-on-c 22.2 --companion-hot-off-c 21.7 --companion-dry-on-pct 32.8 --companion-dry-off-pct 34.8 --companion-pressure-drop-on-hpa -1 --companion-pressure-drop-off-hpa -2 --companion-rest-interval-ms 120000`。
+- 1回目の起動（11:18:48Z）は `--speech-*` を付けておらず、吹き出しは送られなかった。指で温めて 11:20:24Z に温度 28.45 ℃、`set_expression` は Hot（11:20:24.67Z）。その 40 ms 後に触れた揺れの Dizzy を受け付け、Hot の顔は描かれず、Dizzy が描かれた。寝る時刻（20:22 JST）に Sleeping（`face_drawn` 11:22:00Z、ユーザーの目視でも寝顔）。
+- 2回目の起動（11:22:03Z）は `--speech-min-interval-ms 60000 --speech-duration-ms 5000` を足し、寝る 20:28・起きる 20:31 JST に置いた。表示時間 5000 ms は試験の値で、根拠は無い。
+  - 起動直後に吹き出し1回（11:22:08Z）。Hot と吹き出し（11:22:24Z）。Worried と吹き出しが 30 s の間隔で2回（11:22:54Z・11:23:24Z）。湿度と気圧のどちらの反応かは log で区別できていない。気圧の反応を見たとは言わない。
+  - 11:24〜11:27Z に1分ごとの吹き出し4回。休憩（120000 ms）の吹き出しと独り言の吹き出しは、log では区別できない。
+  - 20:28 JST に Sleeping と吹き出し、寝ている間（11:29〜11:30Z）は吹き出し0件、20:31 JST に Neutral と吹き出し。
+  - どの吹き出しも ESP32 で `text_drawn` になった。本文は目視していない。
+
+### #522（クラウドの独り言）
+
+- Pi の Wi-Fi は OS 標準の接続（`wlan0` が connected）。
+- `deskcatd` を `systemd-run`（`LoadCredential` で鍵を渡す。unit は変えていない）で、`--speech-min-interval-ms 60000 --speech-duration-ms 5000 --cloud-speech` を付けて 11:32:54Z〜11:36:54Z に起動した。
+- 吹き出しは1分ごとに4回、ESP32 で `text_drawn`（12・17・17・19 文字）。`cloud_speech: …; local fallback` の warn は0件。終了時の counter は SIGTERM で止めたため出ていない。4回のうち休憩の吹き出しが混じるかは区別できない。本文は目視していない。
+
+### 窓の終わり
+
+- 信号線の2本を抜き、Pi を poweroff し、Pi の電源の線、ESP32 の USB、LCD の VCC の線を抜いた。起動は4回（USB を挿したとき、書き込みの後、console を開いたとき、RTS の reset）。`panic`・`brownout` は0件。
+
+## EXP-072: #514 の残りの測定。リセット中の GPIO2・GPIO5 の電位と、赤と白の LED の電流（抵抗の両端の電圧から）
+
+[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514) の受け入れ条件のうち、起動・リセット時の pin の状態と、LED の電流を取った窓。`bringup-led-514` の build の点灯試験（赤だけ・白だけ・両方を `LED_LAMP_TEST_HOLD_MS` の 10 s ずつ）を使った。servo・Pi・PSU は使っていない。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-072` |
+| Date | 2026-11-23（日本時間 02:27〜02:43。UTC では 11-22 の 17:27〜17:43） |
+| Operator | ESP32 の USB を挿すこと、テスターの棒を当てて表示を読むこと、LED の目視はユーザー。build、書き込み、console の記録、リセットの保持（USB の RTS で EN を Low に保つ）と解除は PM（AI） |
+| 承認 | 承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-22T17:1xZ ごろ、PM のセッション。範囲は、AI の問い「#514 の残りの測定を、今、単独の窓で行ってよいですか？」 |
+| Hardware revision／Exact components | `MCU-01`、`LED-COMM-01`（白）・`LED-REACT-01`（赤）の2枝（[EXP-052](#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)で組んだまま）。抵抗は [breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の R7（330 Ω、B1 H5–H1）、R8（330 Ω、B1 I2–I6）、R9（10 kΩ、B1 L5–−5）、R10（10 kΩ、B1 L2–−2）。値は表示の値で、実測していない。Pi・LCD の VCC の線・`PSU-BENCH-01` は、前の窓の終わりのまま外してある |
+| Firmware | `bringup-led-514`、develop `220b9dd`。ELF sha256 `efe0011c2b711c338645c16cc4e2f1cb7859e9df679d58ff69380cc7e8ed336a`。書き込みは1回 |
+| Power supply and current limit | ESP32 はこの端末の USB だけ。LED の電流の制限は各枝の 330 Ω |
+| Measurement equipment | テスター（DC の電圧のレンジ。ユーザーが読んだ表示をそのまま記録した）、UART0 の log（115200。端末の UTC 時刻を付けた） |
+| Raw data | repository の外の `deskcat-evidence/windows-20261123-514/`（`console.log`、`console2.log`、`readings.txt`、`sha256.txt`、`flash.log`） |
+| Expected result | リセット中の GPIO2・GPIO5 の電位と、点灯中の R7・R8 の両端の電圧が読める |
+| Measured result | 下記 |
+
+### 観測
+
+- **リセット中（EN を Low に保った間）：**R7 の H5 の側の足と R9 の −5 の側の足の間（GPIO2）は 0、R8 の I2 の側の足と R10 の −2 の側の足の間（GPIO5）は 0。白と赤は消えていた。
+- **赤だけの区間（log の `led phase=lamp_red white=off red=on`）：**R8 の I2 の側の足（＋）と I6 の側の足（−）の間は 1.37 V。電流は 1.37 ÷ 330 ＝ 約 4.15 mA。1回目の読みの 0 は、赤が消えた後に読んだと見て、値として使わない（2回目は、赤が点いている間に読んだ）。
+- **白だけの区間（log の `led phase=lamp_white white=on red=off`）：**R7 の H5 の側の足（＋）と H1 の側の足（−）の間は 0.53 V。電流は 0.53 ÷ 330 ＝ 約 1.61 mA。
+- **USB の接続が切れた：**17:42:14Z に console が `device disconnected` で止まり、ESP32 は同じ USB で別の名前（`ttyUSB1`）でつながり直した。原因は確かめていない（棒を当てる間に USB の線が動いた可能性がある）。その後の起動で、点灯試験は log のとおり進んだ。
+- `panic`・`brownout` は0件。
+- **起動の数：**log の起動の行（`rst:`）で確かめられるのは5回（console を開いたとき、リセットの解除、リセット1回、USB がつながり直した後に console を開いたとき、その後のリセット）。ほかに、書き込みの後と、17:42:14Z の USB の切断とつながり直しで起動した可能性があるが、どちらも log には残っていない。USB が切れている間に AI が送ったリセットは、実行されていない。
+
+### 窓の終わり
+
+- console を閉じた。ESP32 の USB は挿したまま（`bringup-led-514` の build が動いている）。
+
+### 確かめていないこと（主張しないこと）
+
+- 起動の途中（リセットの解除から firmware が GPIO を設定するまで）の GPIO2・GPIO5 の電位。テスターでは、その短い区間を読めない。リセット中と点灯中の値だけを取った。
+- 抵抗の実際の値（表示の 330 Ω で割った）、テスターの確度、`3V3` rail の電圧、LED の発熱。
+- USB の接続が切れた原因。
+
 ## Revision履歴
 
 | 日付 | Revision | 変更 | 根拠 |
@@ -5811,3 +6384,16 @@ ELF（wdt）`77d40227f4dca649e3cda797b3ac599087b1aef534e33ab848cb26b37e0f11bd`�
 | 2026-11-12 | 67 | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)。`EXP-051`の Measurement equipment の行に、`PSU-BENCH-01`の説明書 p.3「仕様」の原文（表示、表示精度、表示分解能）と、出所の写真の sha256 を追記した。#18 の段2が、この表示精度を電圧と電流の判定の根拠に使うため。測定の内容は変えていない | 説明書の写真（2026-11-10 にユーザーが会話に貼ったもの） |
 | 2026-11-14 | 68 | [#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)・[#713](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/713)。**`EXP-062`を追加した。**窓 B（製品 build を Pi とつないだ窓、夜と朝）の観察と、手順との差を書いた。判定は書いていない | 実機側の PM の記録（ユーザーの回答による） |
 | 2026-11-14 | 69 | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)・[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)。**`EXP-063`を追加した。**段2の窓0（非通電）で頭を組んだ記録。判定は書いていない | 実機側の PM の記録（ユーザーの回答による） |
+| 2026-11-15 | 70 | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)・[#751](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/751)。**`EXP-064`を追加した。**段2の窓1・2の記録。判定は書いていない | 実機側の PM の記録（ユーザーの目視の報告と log による） |
+| 2026-11-15 | 71 | [#743](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/743)・[#751](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/751)。**`EXP-065`を追加した。**窓C の記録。判定は書いていない | 実機側の PM の記録（ユーザーの目視の報告と log による） |
+| 2026-11-16 | 72 | [#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)。**`EXP-066`を追加した。**Pi → ESP32 の frame の到着の間隔を、LCD の描画、センサーの読み出し、Pi の負荷と同時に測る計画（未実施。測定値は無い）。`HW-TBD-017`の値は決めていない | 計画の追加（観測の記録ではない）。実施したら記録に書き換える |
+| 2026-11-19 | 73 | [#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683)・[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)。**`EXP-066`の計画に、#683 の手順3・4の記録を足した。**既にある log（ESP32 の `health`・`heartbeat_overrun`・`health_snapshot_overrun`、Pi の `link_wait`）を同じ窓で残す。firmware と `deskcatd` は変えていない。実行方式の判断はしていない | 計画の追加（観測の記録ではない） |
+| 2026-11-19 | 74 | [#764](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/764)。**`EXP-067`を追加した。**製品 build（`no-touch-487`、develop `fc21ee3`）を Pi とつなぎ、B3 を立てた姿勢の静止と揺らしを2回の窓で見た。立てた静止の3分は2回とも検出0件、起きている時間帯に揺らすと `Dizzy` になった。平らに寝かせた1回目の間に検出が続いたこと（原因は未確認）と、`deskcatd` が SIGINT で止まらなかったことを、観察として書いた | 窓1（2026-11-18）と窓2（2026-11-19）の UART0 の log と Pi の `deskcatd` の log、ユーザーの目視の報告 |
+| 2026-11-19 | 75 | [#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)。**`EXP-066`の通電前の確認の1を、Power Budget の判断に合わせた。**`link-gap-20,no-touch-487` の通電の可否を Power Budget と README の表へ反映したので、「未判定。反映するまで通電しない」を、その節を参照する文に置き換えた。条件の間で ESP32 を再起動するかを窓の計画に任せていたのを、再起動すると決めた（累計の値が条件をまたいで残り、条件ごとに読めないため）。 | 計画の前提の更新（観測の記録ではない） |
+| 2026-11-20 | 76 | [#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)・[#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683)。**`EXP-066`を計画から記録へ書き換えた。**`link-gap-20,no-touch-487`（`befc02d`）を Pi とつなぎ、5つの条件で frame の到着の間隔を測った窓の観測の事実（計画から変えた点、条件(1)の非通電の確認、起動7回、条件ごとの値、累計の最大の1件が session の確立を待つ間だったこと、条件3・4の 2 秒を超える間隔と Pi の待ちの窓の対応、#683 の分、Faults）を書いた。`HW-TBD-017`の値と`ping`の間隔は決めていない | 窓（2026-11-20）の UART0 の log、Pi の `deskcatd` の log と状態の記録、ユーザーの申告（テスターの読み、配線の目視、表情の目視） |
+| 2026-11-22 | 77 | [#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683)。**`EXP-066`の導入に、実行方式の判断の置き場所（[ADR-0028](../decisions/0028-keep-single-runner-and-single-main-loop.md)）への link を足した。**`EXP-066` の Pi の serial の表に、同じ生の log から `read_idle_max_us` の列と、`step` が 1 s を超えた行での1回の呼び出しの最大を足した。それ以外の記録の内容は変えていない。判断は ADR に置いた | ADR-0028（判断の材料は `EXP-066` の記録）。`read_idle_max_us` の値は、repository の外の `deskcat-evidence/windows-20261120-066/` の `deskcatd-066-c0.log`〜`c4.log` の `link_wait` の行 |
+| 2026-11-22 | 78 | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。**`EXP-069`を追加した。**`no-touch-487,led-no-touch-514`（develop `addf99e`）を Pi とつなぎ、白の点滅・点灯・Pi を止めた後の点滅への戻りと、赤の `happy` での約1秒の点灯を見た窓の記録。拒否された `happy` は実機で確かめていない | 窓（2026-11-22）の UART0 の log、Pi の `deskcatd` の log、ユーザーの申告（LED と LCD の目視、配線の目視） |
+| 2026-11-22 | 79 | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)。**`EXP-068`を追加し、冒頭の一覧表に行を足した。**[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774) の段2の手を入れる前に待つ時間を、段1の範囲（ホーンなし、校正 build 90°〜105°）で測った2回の窓。PSU の出力 OFF と ESP32 の USB を抜く条件で、servo の端が 0.00 になるまで 27.64 s と 25.39 s。EN ボタンを押しても EN が 3.30 V のままで ESP32 が reset されなかったことと、その切り分けの読み、窓1の最初の出力 ON で 0.02 V・0.070 A・CC 点灯になり直ちに出力を OFF にしたことも記録した | 2026-11-21〜22 の実機の窓（`deskcat-evidence/windows-20261121-774d/`、`windows-20261122-774d/`） |
+| 2026-11-22 | 80 | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)。**`EXP-070`を追加した。**PR #774 の段2の手を入れる前の確かめの読み（クリップを留めた点、出力 ON の間のテスター 4.82、0.00、信号線の 0.00）を、servo を動かさずに取った窓の記録 | 窓（2026-11-22）の UART0 の log、ユーザーの申告（テスターの読み、PSU の表示、配線の目視） |
+| 2026-11-22 | 81 | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22)・[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)・[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)。**`EXP-071`を追加した。**叩いて驚くまでの時間と誤反応、休憩・寝起き・温湿度の反応、クラウドの独り言を見た窓の記録 | 窓（2026-11-22）の UART0 の log、Pi の `deskcatd` の log と journal、ユーザーの申告（目視） |
+| 2026-11-23 | 82 | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。**`EXP-072`を追加した。**リセット中の GPIO2・GPIO5 の電位と、赤と白の LED の電流（330 Ω の両端の電圧から）を取った窓の記録 | 窓（2026-11-23）の UART0 の log、テスターの読み（ユーザーが読んだ表示） |

@@ -9,7 +9,8 @@ use std::io;
 use std::num::NonZeroU64;
 
 use deskcat_domain::{
-    Companion, Config as CompanionConfig, LOCAL_SPEECH_LINES, LocalMinutes, Millis, Mind, Timing,
+    Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
+    Mind, Timing,
 };
 use deskcat_protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, ErrorCode, ExpressionName, Frame, HeadTouched,
@@ -20,10 +21,11 @@ use deskcat_serial::{
     ConnectionState, DuplicatePolicy, PeerSession, SerialConfig, Session, StopReason, Transport,
 };
 use deskcatd::daemon::{
-    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, HELLO_RETRY_LIMIT, Identity, RESUME_LIMIT,
-    STATUS_RETRY_LIMIT, Step,
+    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
+    Identity, PING_INTERVAL_MS, RESUME_LIMIT, STATUS_RETRY_LIMIT, Step,
 };
 use deskcatd::expression_sync::{SILENT_RETRY_LIMIT, TRANSIENT_RETRY_LIMIT};
+use deskcatd::motion::{MOTION_CONFIG, MotionConfig, MotionSpec};
 
 const PI_SID: u32 = 1000;
 const ESP_SID: u32 = 2000;
@@ -389,6 +391,80 @@ fn a_touch_sends_happy_and_time_returns_it_to_neutral() {
     assert_eq!(run(&mut d, &mut t, 3_200), Step::Continue);
     assert_eq!(expressions(&t.sent()), [ExpressionName::Neutral]);
     assert_eq!(d.counters().motions_not_sent, 1, "首の動きは送らない");
+}
+
+/// 最後に送った`set_expression`のid。
+fn last_expression_id(frames: &[Frame]) -> u32 {
+    frames
+        .iter()
+        .rev()
+        .find(|f| matches!(f.message, Message::SetExpression(_)))
+        .expect("set_expressionを送った")
+        .envelope
+        .id
+}
+
+#[test]
+fn the_probe_sends_only_set_expression_alternating_with_neutral_and_never_play_motion() {
+    let d = daemon().with_expression_probe(ExpressionProbe {
+        expression: Expression::Happy,
+        interval_ms: NonZeroU64::new(1_000).expect("0ではない"),
+    });
+    let (mut d, mut t) = established_with(d, "neutral");
+    let mut all = t.sent();
+    // 確立の直後に、最初のhappyが出ている。ACKを返してから周期を回す。
+    let first = last_expression_id(&all);
+    t.feed(ack(first, AckStatus::Ok, None), ESP_SID, 400);
+    let mut now = 100;
+    // 切り替えは1000 msごと。間のACKで、1件ずつ送る。
+    for _ in 0..4 {
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        let sent = t.sent();
+        if sent
+            .iter()
+            .any(|f| matches!(f.message, Message::SetExpression(_)))
+        {
+            let id = last_expression_id(&sent);
+            t.feed(ack(id, AckStatus::Ok, None), ESP_SID, 500 + id);
+        }
+        all.extend(sent);
+        now += 1_000;
+    }
+    assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+    all.extend(t.sent());
+    let names = expressions(&all);
+    for (i, name) in names.iter().enumerate() {
+        let want = if i % 2 == 0 {
+            ExpressionName::Happy
+        } else {
+            ExpressionName::Neutral
+        };
+        assert_eq!(*name, want, "{i}番目: happyとneutralの交互");
+    }
+    assert!(expressions(&all).len() >= 3, "繰り返し送る");
+    assert!(
+        all.iter()
+            .all(|f| !matches!(f.message, Message::PlayMotion(_))),
+        "play_motionは送らない"
+    );
+}
+
+#[test]
+fn the_probe_waits_for_the_session_and_sends_nothing_by_default() {
+    let mut d = daemon().with_expression_probe(ExpressionProbe {
+        expression: Expression::Happy,
+        interval_ms: NonZeroU64::new(1_000).expect("0ではない"),
+    });
+    let mut t = Fake::default();
+    d.on_connected();
+    assert_eq!(run(&mut d, &mut t, 5_000), Step::Continue);
+    assert!(expressions(&t.sent()).is_empty(), "statusの前は送らない");
+
+    // 引数なしは何も足さない。
+    let (mut plain, mut pt) = established("neutral");
+    let _ = pt.sent();
+    assert_eq!(run(&mut plain, &mut pt, 10_000), Step::Continue);
+    assert!(expressions(&pt.sent()).is_empty());
 }
 
 #[test]
@@ -1459,7 +1535,7 @@ fn a_hot_environment_shows_one_bubble_and_the_hot_expression_and_sends_no_motion
 }
 
 #[test]
-fn a_shaken_event_makes_the_companion_show_dizzy_and_requests_no_motion_to_send() {
+fn a_shaken_event_makes_the_companion_show_dizzy_and_counts_the_unsent_neck_request() {
     let (mut d, mut t) = with_companion(Some(4_000), 12);
     let _ = t.sent();
 
@@ -1467,8 +1543,9 @@ fn a_shaken_event_makes_the_companion_show_dizzy_and_requests_no_motion_to_send(
     assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
     assert_eq!(expressions(&t.sent()), [ExpressionName::Dizzy]);
     assert_eq!(d.counters().shaken_received, 1);
-    // 首振りの要求は送らず、数える（`PROTO-TBD-008`）。
+    // 値が未決の間は、首振りの要求を送らず数える（`PROTO-TBD-008`）。
     assert_eq!(d.counters().motions_not_sent, 1);
+    assert_eq!(d.counters().motions_sent, 0);
 }
 
 #[test]
@@ -1552,8 +1629,10 @@ fn the_rest_notice_is_a_bubble_and_the_neck_request_is_only_counted() {
 
 #[test]
 fn without_a_valid_clock_the_companion_does_not_tick() {
-    let mut d =
-        daemon().with_companion(Companion::new(CompanionConfig::MVP, Millis(0)), Some(4_000));
+    // `ping`（製品の間隔は1000 ms）はCompanionと関係が無いので止め、何も送らないことだけを見る。
+    let mut d = daemon()
+        .with_ping_interval(None)
+        .with_companion(Companion::new(CompanionConfig::MVP, Millis(0)), Some(4_000));
     d.set_local_minutes(None);
     let (mut d, mut t) = established_with(d, "neutral");
     let _ = t.sent();
@@ -1695,4 +1774,401 @@ fn an_expired_companion_face_does_not_clear_a_later_mind_face() {
     // `Happy`はMindの保つ時間で終わる。
     assert_eq!(run(&mut d, &mut t, 8_000), Step::Continue);
     assert_eq!(expressions(&t.sent()), [ExpressionName::Neutral]);
+}
+
+/// **test用の仮の値である。校正の値ではなく、`MOTION_CONFIG`へ写さない。**
+const TEST_MOTION: MotionConfig = MotionConfig {
+    sway: MotionSpec {
+        speed: 0.5,
+        repeat: 2,
+    },
+    speed_max: 0.5,
+    repeat_max: 2,
+};
+
+fn play_motions(frames: &[Frame]) -> Vec<deskcat_protocol::PlayMotion> {
+    frames
+        .iter()
+        .filter_map(|f| match &f.message {
+            Message::PlayMotion(p) => Some(p.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn touch(d: &mut Daemon, t: &mut Fake) -> Vec<Frame> {
+    t.feed(
+        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+        ESP_SID,
+        4,
+    );
+    assert_eq!(run(d, t, 100), Step::Continue);
+    t.sent()
+}
+
+#[test]
+fn while_the_motion_values_are_undecided_a_touch_sends_no_play_motion() {
+    // 製品の値（`PROTO-TBD-008`）は未決である。
+    assert_eq!(MOTION_CONFIG, None);
+    let (mut d, mut t) = established("neutral");
+    let _ = t.sent();
+
+    let sent = touch(&mut d, &mut t);
+    assert!(play_motions(&sent).is_empty());
+    assert_eq!(
+        expressions(&sent),
+        [ExpressionName::Happy],
+        "表情は変わらず送る"
+    );
+    assert_eq!(d.counters().motions_not_sent, 1);
+    assert_eq!(d.counters().motions_sent, 0);
+}
+
+#[test]
+fn with_values_a_touch_sends_one_play_motion_built_from_them() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+
+    let sent = touch(&mut d, &mut t);
+    let motions = play_motions(&sent);
+    assert_eq!(motions.len(), 1);
+    assert_eq!(motions[0].name, "sway");
+    assert_eq!(motions[0].speed.get().to_bits(), 0.5_f32.to_bits());
+    assert_eq!(motions[0].repeat, 2);
+    assert_eq!(
+        expressions(&sent),
+        [ExpressionName::Happy],
+        "表情の送信は変わらない"
+    );
+    assert_eq!(d.counters().motions_sent, 1);
+    assert_eq!(d.counters().motions_not_sent, 0);
+
+    // 同じ送信が繰り返されない。
+    assert_eq!(run(&mut d, &mut t, 200), Step::Continue);
+    assert!(play_motions(&t.sent()).is_empty());
+}
+
+#[test]
+fn the_play_motion_is_encoded_as_the_section_5_3_shape() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    t.feed(
+        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+        ESP_SID,
+        4,
+    );
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    // `sent()`で復号する前の、wire上の行を見る。
+    let written = String::from_utf8(t.written.clone()).expect("UTF-8");
+    let line = written
+        .lines()
+        .find(|l| l.contains(r#""type":"play_motion""#))
+        .expect("play_motionの行がある");
+    assert!(
+        line.contains(r#""payload":{"name":"sway","speed":0.5,"repeat":2}"#),
+        "{line}"
+    );
+}
+
+#[test]
+fn values_over_the_limit_are_not_sent_and_are_counted() {
+    let mut over = TEST_MOTION;
+    over.sway.repeat = over.repeat_max + 1;
+    let (mut d, mut t) = established_with(daemon().with_motion_config(Some(over)), "neutral");
+    let _ = t.sent();
+
+    let sent = touch(&mut d, &mut t);
+    assert!(play_motions(&sent).is_empty());
+    assert_eq!(d.counters().motion_input_faults, 1);
+    assert_eq!(d.counters().motions_sent, 0);
+    assert_eq!(expressions(&sent), [ExpressionName::Happy]);
+}
+
+#[test]
+fn the_probe_sends_no_play_motion_even_when_motion_values_are_given() {
+    let d = daemon()
+        .with_motion_config(Some(TEST_MOTION))
+        .with_expression_probe(ExpressionProbe {
+            expression: Expression::Happy,
+            interval_ms: NonZeroU64::new(1_000).expect("0ではない"),
+        });
+    let (mut d, mut t) = established_with(d, "neutral");
+    let _ = t.sent();
+
+    let sent = touch(&mut d, &mut t);
+    assert!(play_motions(&sent).is_empty());
+    assert_eq!(d.counters().motions_sent, 0);
+    assert_eq!(d.counters().motions_not_sent, 1);
+}
+
+#[test]
+fn a_motion_intent_replaced_before_it_is_sent_is_counted_as_not_sent() {
+    let timing = Timing {
+        same_kind_cooldown_ms: 0,
+        ..Timing::MVP
+    };
+    let (mut d, mut t) = established_with(
+        daemon_with(timing).with_motion_config(Some(TEST_MOTION)),
+        "neutral",
+    );
+    let _ = t.sent();
+
+    // 1回の読みで2つ届くと、送る前に次の意図が前の意図を置き換える。
+    t.feed(
+        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+        ESP_SID,
+        4,
+    );
+    t.feed(
+        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+        ESP_SID,
+        5,
+    );
+    let second = t.reads.pop_back().expect("2つ目").expect("bytes");
+    let mut first = t.reads.pop_back().expect("1つ目").expect("bytes");
+    first.extend(second);
+    t.reads.push_back(Ok(first));
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1, "送るのは1回");
+    assert_eq!(d.counters().motions_sent, 1);
+    assert_eq!(d.counters().motions_not_sent, 1, "置き換えで捨てた分");
+}
+
+fn with_companion_and_motion(hour: u8) -> (Daemon, Fake) {
+    let mut d = daemon()
+        .with_motion_config(Some(TEST_MOTION))
+        .with_companion(Companion::new(CompanionConfig::MVP, Millis(0)), Some(4_000));
+    d.set_local_minutes(LocalMinutes::new(hour, 0));
+    established_with(d, "neutral")
+}
+
+#[test]
+fn with_values_a_shaken_event_sends_one_play_motion_and_the_same_expression() {
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+
+    t.feed(Message::Shaken, ESP_SID, 4);
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    let sent = t.sent();
+    let motions = play_motions(&sent);
+    assert_eq!(motions.len(), 1);
+    assert_eq!(motions[0].name, "sway");
+    assert_eq!(expressions(&sent), [ExpressionName::Dizzy]);
+    assert_eq!(d.counters().motions_sent, 1);
+    assert_eq!(d.counters().motions_not_sent, 0);
+}
+
+#[test]
+fn with_values_the_rest_notice_sends_the_bubble_and_one_play_motion() {
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+
+    assert_eq!(run(&mut d, &mut t, 25 * 60 * 1000), Step::Continue);
+    let sent = t.sent();
+    assert_eq!(texts(&sent), ["ひと休みしよう"]);
+    assert_eq!(play_motions(&sent).len(), 1);
+    assert_eq!(d.counters().motions_sent, 1);
+    assert_eq!(d.counters().motions_not_sent, 0);
+}
+
+#[test]
+fn with_values_nothing_moves_the_neck_while_the_companion_sleeps() {
+    let (mut d, mut t) = with_companion_and_motion(23);
+    let sent = t.sent();
+    assert_eq!(expressions(&sent), [ExpressionName::Sleeping]);
+    assert_eq!(texts(&sent), ["おやすみ"]);
+    let id = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(id, AckStatus::Ok, None), ESP_SID, 4);
+
+    // 揺れ、撫でる、休憩の時間のどれでも、寝ている間は首を動かさない。
+    t.feed(Message::Shaken, ESP_SID, 5);
+    t.feed(
+        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+        ESP_SID,
+        6,
+    );
+    assert_eq!(run(&mut d, &mut t, 200), Step::Continue);
+    assert_eq!(run(&mut d, &mut t, 26 * 60 * 1000), Step::Continue);
+    assert!(play_motions(&t.sent()).is_empty());
+    assert_eq!(d.counters().motions_sent, 0);
+}
+
+#[test]
+fn the_probe_sends_no_play_motion_for_a_companion_neck_request_either() {
+    // `Companion`との併用はCLIが拒否するが、daemon単体でもprobe中は積まない。
+    let mut d = daemon()
+        .with_motion_config(Some(TEST_MOTION))
+        .with_companion(Companion::new(CompanionConfig::MVP, Millis(0)), Some(4_000))
+        .with_expression_probe(ExpressionProbe {
+            expression: Expression::Happy,
+            interval_ms: NonZeroU64::new(1_000).expect("0ではない"),
+        });
+    d.set_local_minutes(LocalMinutes::new(12, 0));
+    let (mut d, mut t) = established_with(d, "neutral");
+    let _ = t.sent();
+
+    t.feed(Message::Shaken, ESP_SID, 4);
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    assert!(play_motions(&t.sent()).is_empty());
+    assert_eq!(d.counters().motions_sent, 0);
+    assert_eq!(d.counters().motions_not_sent, 1);
+}
+
+#[test]
+fn a_motion_queued_before_the_companion_falls_asleep_in_the_same_step_is_not_sent() {
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+
+    // 撫でる入力で積んだ後、同じ周の`tick_companion`で夜に入って寝入る。
+    t.feed(
+        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+        ESP_SID,
+        4,
+    );
+    d.set_local_minutes(LocalMinutes::new(23, 0));
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    assert!(d.companion_asleep());
+    assert!(play_motions(&t.sent()).is_empty());
+    assert_eq!(d.counters().motions_sent, 0);
+    assert_eq!(d.counters().motions_not_sent, 1);
+}
+
+fn pings(frames: &[Frame]) -> usize {
+    frames
+        .iter()
+        .filter(|f| matches!(f.message, Message::Ping))
+        .count()
+}
+
+#[test]
+fn the_product_ping_interval_is_1000_ms() {
+    // EXP-066で到着の間隔を測った条件と同じ値（`HW-TBD-017`）。
+    assert_eq!(PING_INTERVAL_MS, NonZeroU64::new(1_000));
+}
+
+#[test]
+fn no_ping_is_sent_while_the_interval_is_none() {
+    let (mut d, mut t) = established_with(daemon().with_ping_interval(None), "neutral");
+    let _ = t.sent();
+    for now in [1_000, 10_000, 100_000, 1_000_000] {
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+    }
+    assert_eq!(pings(&t.sent()), 0);
+    assert_eq!(d.counters().ping_sent, 0);
+}
+
+#[test]
+fn a_ping_is_sent_each_interval_when_nothing_else_is_sent() {
+    let interval = NonZeroU64::new(1_000).unwrap();
+    let (mut d, mut t) = established_with(daemon().with_ping_interval(Some(interval)), "neutral");
+    let _ = t.sent();
+    // 間隔が空く前は送らない。
+    assert_eq!(run(&mut d, &mut t, 500), Step::Continue);
+    assert_eq!(pings(&t.sent()), 0);
+    // 間隔ごとに1つ。
+    let mut ids = Vec::new();
+    for now in [1_500, 2_600, 3_700] {
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        let sent = t.sent();
+        assert_eq!(pings(&sent), 1, "now={now}");
+        let id = find_id(&sent, |m| matches!(m, Message::Ping)).expect("ping");
+        // ACKを返す（返さないと、ACK timeoutの再送が書き出されて起点が動く）。
+        t.feed(ack(id, AckStatus::Ok, None), ESP_SID, 20);
+        ids.push(id);
+        // 同じ周の続きでは、もう送らない。
+        assert_eq!(run(&mut d, &mut t, now + 10), Step::Continue);
+        assert_eq!(pings(&t.sent()), 0, "now={now}");
+    }
+    assert!(
+        ids.windows(2).all(|w| w[0] < w[1]),
+        "新しいidで送る: {ids:?}"
+    );
+    assert_eq!(d.counters().ping_sent, 3);
+}
+
+#[test]
+fn a_ping_is_not_sent_right_after_another_frame() {
+    let interval = NonZeroU64::new(1_000).unwrap();
+    let (mut d, mut t) = established_with(daemon().with_ping_interval(Some(interval)), "neutral");
+    let _ = t.sent();
+    // 間隔が空く直前に`set_expression`を送る。
+    t.feed(
+        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+        ESP_SID,
+        4,
+    );
+    assert_eq!(run(&mut d, &mut t, 900), Step::Continue);
+    let sent = t.sent();
+    assert_eq!(expressions(&sent), [ExpressionName::Happy]);
+    assert_eq!(pings(&sent), 0);
+    // ACKを返し、再送を起こさない（再送も書き出しなので起点になる）。
+    let expression_id = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(expression_id, AckStatus::Ok, None), ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 910), Step::Continue);
+    let _ = t.sent();
+    // 最初の起点からは間隔が空いたが、最後に送ってからは空いていない。
+    assert_eq!(run(&mut d, &mut t, 1_500), Step::Continue);
+    assert_eq!(pings(&t.sent()), 0);
+    // 最後に送ってから間隔が空いた。
+    assert_eq!(run(&mut d, &mut t, 1_950), Step::Continue);
+    assert_eq!(pings(&t.sent()), 1);
+}
+
+#[test]
+fn a_ping_is_not_sent_before_the_startup_is_complete() {
+    let interval = NonZeroU64::new(1).unwrap();
+    let mut d = daemon().with_ping_interval(Some(interval));
+    let mut t = Fake::default();
+    d.on_connected();
+    assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
+    assert_eq!(run(&mut d, &mut t, 5), Step::Continue);
+    assert_eq!(pings(&t.sent()), 0, "helloのACKが済むまで送らない");
+}
+
+#[test]
+fn the_ping_result_never_stops_the_daemon_and_stale_session_resumes() {
+    let interval = NonZeroU64::new(1_000).unwrap();
+    let (mut d, mut t) = established_with(daemon().with_ping_interval(Some(interval)), "neutral");
+    let _ = t.sent();
+    assert_eq!(run(&mut d, &mut t, 1_500), Step::Continue);
+    let id = find_id(&t.sent(), |m| matches!(m, Message::Ping)).expect("ping");
+    // 固定的な拒否でも終了しない。
+    t.feed(rejected(id, ErrorCode::HardwareUnavailable), ESP_SID, 10);
+    assert_eq!(run(&mut d, &mut t, 1_600), Step::Continue);
+    assert_eq!(d.counters().ping_rejected, 1);
+    assert_eq!(d.counters().resumes, 0);
+    // 次の間隔で、新しいidの`ping`を送る。
+    assert_eq!(run(&mut d, &mut t, 2_700), Step::Continue);
+    let next = find_id(&t.sent(), |m| matches!(m, Message::Ping)).expect("ping");
+    assert!(next > id);
+    // `stale_session`は通常commandと同じく再開する。
+    t.feed(rejected(next, ErrorCode::StaleSession), ESP_SID, 11);
+    assert_eq!(run(&mut d, &mut t, 2_800), Step::Continue);
+    assert_eq!(d.counters().resumes, 1);
+}
+
+#[test]
+fn an_unanswered_ping_is_counted_and_the_next_interval_sends_a_new_one() {
+    let interval = NonZeroU64::new(1_000).unwrap();
+    let (mut d, mut t) = established_with(daemon().with_ping_interval(Some(interval)), "neutral");
+    let _ = t.sent();
+    let mut now = 1_500;
+    assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+    let first = find_id(&t.sent(), |m| matches!(m, Message::Ping)).expect("ping");
+    // ACKが無いまま、再送の予算を使い切る。
+    for _ in 0..40 {
+        now += 700;
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+    }
+    assert!(d.counters().ping_no_response >= 1);
+    assert_eq!(d.counters().resumes, 0);
+    let later = t.sent();
+    assert!(
+        later
+            .iter()
+            .any(|f| matches!(f.message, Message::Ping) && f.envelope.id > first),
+        "取り下げた後も、新しいidの`ping`を送る"
+    );
 }
