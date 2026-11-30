@@ -158,7 +158,7 @@ GitHubへの書き込みで個別承認なしに行える操作は上記の列�
 - Issue／Pull Requestの作成、merge、close、reopen、commentの削除、boardの`Status`を`Done`にする操作
 - 上記の承認不要の列挙にない外部serviceへの書き込み
 - 既に依頼されていない破壊的な削除
-- 共有branch（`main`／`develop`）の履歴書き換え。**自分の未push・未mergeのbranchでのrebaseは含まない**（[Development Workflow](docs/governance/development-workflow.md)）
+- 共有branch（`main`／`develop`）の履歴書き換え。**自分の未push・未mergeのbranchでのrebaseは含まない**（[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」）
 - `unsafe`の導入
 - 安全境界またはsecurity境界の縮小
 
@@ -234,9 +234,8 @@ hotfix/<issue>-<short-name>
 **共有branch（`main`／`develop`）の履歴を書き換えない。**他者がpullした可能性のあるbranchも共有として扱う。
 判断に迷うものは共有として扱う。
 
-`main`から緊急hotfixを行った場合は、同じ修正を`develop`にも取り込む。
-詳細は[ADR-0004](docs/decisions/0004-main-develop-branch-strategy.md)と
-[Development Workflow](docs/governance/development-workflow.md)を参照する。
+`main`から緊急hotfixを行った場合は、同じ修正を直ちに`develop`にも取り込む。
+詳細は[ADR-0004](docs/decisions/0004-main-develop-branch-strategy.md)を参照する。
 
 ## 実装
 
@@ -247,7 +246,73 @@ hotfix/<issue>-<short-name>
 - buffer、queue、retry、timeout、入力sizeに上限を設ける。
 - 失敗を隠さず、型付きerror、log、counterを追加する。
 - 別の安全reviewなしに`unsafe`を追加しない。
-- 必要性、support、保守状況、license、代替を確認せずdependencyを追加しない。
+### 変更手順
+
+各Issueでは次の順で作業する。
+
+1. working treeを確認する。
+2. `AGENTS.md`とリンクされた仕様を読む。
+3. 期待される結果を内部的に言語化する。引き継ぎがある場合は、[AGENTS.md](AGENTS.md)の「セッションの役割」に従って受け取った版・適用条件・判断の出所を照合する。渡し方は[CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)が持つ。
+4. リスクと`TBD`を特定する。
+5. テスト可能な最小の変更を設計する。
+6. 可能であれば、先に失敗するtestを追加または更新する。
+7. 依頼された動作だけを実装する。
+8. 変更に見合う検証一式を実行する。
+9. 最終diffに関係のない変更がないか確認する。
+10. 仕様を変更した場合は正本文書を更新する。
+11. 結果と残っている実機checkを記録する。
+
+### Rust
+
+- Rustを主要言語とする。
+- ESP32は、初期段階ではESP-IDFベースのRust環境を対象とする。
+- 互換性のあるRust、ESP-IDF、target、crateのversionを、現在の公式文書で確認する。
+- 再現可能なapplication buildにlockfileが必要なprojectでは、lockfileを維持する。
+- 保守対象のコードではwarningをfailureとして扱う。
+- 単位、ID、状態、検証済みの値を型で区別する。
+- real-timeまたは長時間動作するpathでは、上限のないallocationを避ける。
+
+### ハードウェア依存コード
+
+- device register、CRC、calibration、変換処理の詳細はadapter内に閉じ込める。
+- 共有busごとに明示的なownerとlocking規則を定める。
+- 初期化の依存関係を明示する。
+
+### Interrupt
+
+ISRでは次を実行してよい。
+
+- 発生源の特定とclear
+- 最小限のdataまたはtimestampの取得
+- queue、task、flagへの通知
+- overflow counterの増加
+
+ISRでは次を実行してはならない。
+
+- allocation
+- blocking
+- JSONのparseまたはserialize
+- 長いI2CまたはSPI transaction
+- frame描画
+- サーボtrajectoryの実行
+- 長いlogの出力
+
+### 依存関係
+
+依存を追加する前に、次を記録する。
+
+- standard libraryまたは現在の依存では不足する理由
+- 公式projectとpackageの識別情報
+- 保守状況
+- 対応するtargetとtoolchain
+- license
+- security上の考慮事項
+- 該当する場合はbinary sizeとruntimeへの影響
+- 検討した、より単純な代替案
+
+可能であれば、依存だけを更新する変更はfeature作業から分離する。
+
+生成された指示に記載されているという理由だけでtoolを導入しない。文書化された用途と再現可能なsetupがあるtoolだけを追加する。
 
 ## 検証
 
@@ -266,6 +331,38 @@ host workspaceはrepository rootで、ESP32 firmwareは`firmware/esp32`で検証
 - 実行できなかった確認
 
 PC testはLCD、電気、timing、sensor、機構の検証を代替しない。
+
+### 検証マトリクス
+
+存在し、変更に関係するcheckを実行する。
+
+| 変更種別 | 最低限のcheck |
+|---|---|
+| Markdownのみ | 構造、リンク、参照path、整合性 |
+| 純粋なRust logic | format、lint、unit test |
+| Protocol | format、lint、unit test、境界値、不正入力、互換性test |
+| ESP32設定 | buildと文書化されたハードウェアreview |
+| Driver | host logic test、ESP32 build、独立したdevice test |
+| Integration | component regression、組み合わせtest、counterとlog |
+| Release | clean build、final profile、受け入れtest、fault test |
+
+Servoの行は[Development Workflow](docs/governance/development-workflow.md)の7節に残す（安全要件に効くので、[#813](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/813)の作業リストの2で扱う）。
+
+未実行のcheckが受け入れ条件ならIssueをopenのままにする。
+
+### 完了の条件
+
+次をすべて満たしたとき、変更を完了とする。
+
+- 目的と受け入れ条件を満たしている。
+- 範囲がIssue内に限定されている。
+- 必要なcheckが成功している。
+- 必要な実機checkが記録されている。
+- 既存動作に対して変更に見合うregression testを実行している。
+- 安全制限が引き続き強制される。
+- 新しいリスクと`TBD`を記録している。
+- 文書と実装が一致している。
+- 最終報告を別のcontributorが再現できる。
 
 ## ハードウェア実験
 
@@ -303,8 +400,11 @@ Wiring-Figure: not-applicable <配線を変えていない理由>
 - サーボ安全
 - toolchain
 - build、flash、test手順
+- 受け入れ条件
 
-複数componentに影響する判断や、戻すコストが高い判断にはADRを使う。
+同じ定数を複数のMarkdownファイルへコピーしない。代わりに正本へリンクする。
+
+複数componentに影響する判断や、戻すコストが高い判断、projectの慣例を定める判断にはADRを使う。
 現在の状態は正本へ集約し、日付付きの根拠・実験・訂正は履歴として参照する。
 TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
 本書の[過去事例](docs/runbooks/contributing-history.md)は現在の手順と分けて読む。
@@ -558,6 +658,23 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     承認するcommitのSHAを書いて残す（所有者の規則）。
 - 人間が見るもの：作るべきかどうか、後の作りを決める設計、示された証拠（testの出力、指摘）。
   検査が何を見逃し得るか言えないときは、すぐ承認せず、しっかりしたレビューを求める。
+
+#### レビューの観点
+
+次の観点を分けてreviewする。
+
+- 仕様適合性
+- 電気的な仮定
+- 機械的安全性
+- error handlingと復旧
+- concurrencyとownership
+- memoryとresource上限
+- protocol互換性
+- securityとsecret
+- regression
+- test不足
+
+AIによるreviewの指摘は、コード、公式文書、test、測定のいずれかで裏付けられるまでは仮説として扱う。
 
 #### 指摘の重さと扱い
 
@@ -1069,10 +1186,17 @@ Issue本文）に残るべきものは、成果物へ書く。**報告と成果�
 - `.env`、資格情報、token、秘密鍵をcommitしない。
 - commit前にstage対象pathとdiffを確認する。
 - build生成物をcommitしない。
-- **共有branch（`main`／`develop`）へforce pushしない。**自分の未push・未mergeのbranchでは使ってよい（[Development Workflow](docs/governance/development-workflow.md)）。
+- **共有branch（`main`／`develop`）へforce pushしない。**自分の未push・未mergeのbranchでは使ってよい（[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」）。
 - 許可なく第三者参考資料を公開しない。ローカルで提供された参考資料は、再配布が明示的に許可されていない限り公開しない。
 - 永続文書に個人のローカルpathを書かない。
 - 外部のsource、font、image、design assetの出所とlicenseを確かめる。
+- 関係のないfileを整形しない。
+- 未使用に見えるという理由だけで不明なfileを削除しない。
+- 可能な限り復元可能な操作を使用する。
+- 一つのcommitには一つのまとまった目的だけを含める。
+- 命令形のsummaryを使用する。
+- 指示なしにユーザーのcommitをamendまたはrewriteしない。
+- 外部へ書き込む前に正確なremoteとbranchを確認する。
 
 ## Security上の報告
 

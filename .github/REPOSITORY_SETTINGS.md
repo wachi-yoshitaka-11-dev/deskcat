@@ -128,7 +128,7 @@ SHA固定は改竄耐性を与えるが、更新機構がなければ修正版�
 `.github/dependabot.yml`の[`target-branch`](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#target-branch)
 `develop`が適用されるのはversion updateである。Dependabot security updateは
 repositoryのdefault branchである`main`を対象にする。
-Security updateを`main`へmergeした場合は、[Development Workflow](../docs/governance/development-workflow.md#branch)の
+Security updateを`main`へmergeした場合は、[CONTRIBUTING](../CONTRIBUTING.md#branches)の「Branches」の
 hotfix規則に従い、同じ修正を直ちに`develop`へ取り込む。両branchへ自動で反映されると仮定しない。
 
 - [x] `firmware/esp32`のcargo ecosystemを追加する（2026-08-10、[#41](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/41)）

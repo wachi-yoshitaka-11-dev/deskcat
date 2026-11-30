@@ -808,7 +808,7 @@ def _acceptance_denial(number, body):
         f"Issue #{number}の`受け入れ条件`に未チェックの項目が{len(open_items)}件残っている: "
         f"{shown}{more}。"
         " 満たしたものをチェックし、満たせないものはIssueをopenのままにして残りを書く"
-        "（development-workflowの「未実行のcheckが受け入れ条件ならIssueをopenのままにする」）。"
+        "（CONTRIBUTINGの「検証マトリクス」の「未実行のcheckが受け入れ条件ならIssueをopenのままにする」）。"
         " この検査に解除の手段は無い（#693）。"
     )
 
