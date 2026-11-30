@@ -14,8 +14,18 @@ Rust も入れられない（docs/toolchains/machine-profiles.md）。止める�
 clippy は走らせない。workspace の build が要り、commit のたびに走らせる重さに見合わないため、
 CI だけで走らせる（判断：TL）。
 
-**限界**：検査するのは作業ツリーの file であり、staged の内容そのものではない。一部だけを
-stage した file は、stage していない変更も含めて検査する。
+`cargo fmt` を走らせられない workspace（toolchain か rustfmt が無い、cargo がその dir を
+workspace の root と読まない）も、走らせなかったことを出して通す（`_cargo_fmt_unavailable`）。
+
+**限界**：
+- 道具が無い、`cargo fmt` を起動できない、cargo が workspace を取り違える、のどれでも、止めずに
+  見送って通す。その端末では形式の誤りが commit を通り、CI（ruff と rustfmt）で初めて見つかる。
+- 検査するのは作業ツリーの file であり、staged の内容そのものではない。一部だけを stage した
+  file は、stage していない変更も含めて検査する。
+- `cargo fmt --all` は workspace の全体を見る。staged でない `.rs` の形式の誤りでも止まる。
+- workspace の `members` に入っていない crate の `.rs` は、`cargo fmt --all` が見ない。
+- ruff は PATH にある版を使う。CI の版（0.17.6）と違えば、結果が CI と違いうる。`.pyi` と
+  `.ipynb` は見ない。
 """
 
 import os
@@ -48,6 +58,29 @@ def _rust_workspaces(paths):
     return sorted(workspaces)
 
 
+def _cargo_fmt_unavailable(cargo, directory):
+    """その workspace で `cargo fmt` を走らせられない理由。走らせられるなら `None`。
+
+    cargo が PATH にあっても走らせられないことがある。止めると、形式の誤りでないのに commit が
+    止まり、形式の誤りと読み違える。そのため、走らせる前に2つを確かめる。
+
+    - `cargo fmt --version` が通るか。`firmware/esp32` は toolchain を `esp-1.95.0.0` に固定し、
+      その toolchain の無い端末では失敗する。rustfmt の component の無い端末でも失敗する。
+    - `cargo locate-project --workspace` が、その dir の `Cargo.toml` を指すか。worktree の下では、
+      firmware の cargo が上位の workspace を拾う（docs/toolchains/verified-commands.md）。
+    """
+    if subprocess.run([cargo, "fmt", "--version"], cwd=directory, capture_output=True).returncode:
+        return "cargo fmt を起動できない（toolchain か rustfmt が無い）"
+    located = subprocess.run(
+        [cargo, "locate-project", "--workspace", "--message-format", "plain"],
+        cwd=directory, capture_output=True, text=True,
+    )
+    expected = os.path.realpath(os.path.join(directory, "Cargo.toml"))
+    if located.returncode or os.path.realpath(located.stdout.strip()) != expected:
+        return "cargo がこの dir を workspace の root と読まない"
+    return None
+
+
 def _skip(tool, what):
     print(f"precommit_lint: {tool} が無いので、{what}を走らせなかった（CI が検査する）。", file=sys.stderr)
 
@@ -75,6 +108,11 @@ def main():
         else:
             for workspace in workspaces:
                 directory = os.path.join(root, workspace)
+                reason = _cargo_fmt_unavailable(cargo, directory)
+                if reason:
+                    print(f"precommit_lint: {workspace} では {reason}ので、cargo fmt を走らせなかった"
+                          "（CI が検査する）。", file=sys.stderr)
+                    continue
                 if subprocess.run([cargo, "fmt", "--all", "--", "--check"], cwd=directory).returncode:
                     print(f"precommit_lint: {workspace} の cargo fmt --check が通らなかった。", file=sys.stderr)
                     failed = True

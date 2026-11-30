@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
 
       - name: Install ruff
-        # 版を固定する。上げるときは、この値と CONTRIBUTING の記述を同時に変える。
+        # 版を固定する。上げるときは、この値と scripts/precommit_lint.py の docstring の版を同時に変える。
         # runner の python3 は外から管理された環境なので、使い捨ての venv に入れる。
         run: |
           python3 -m venv "$RUNNER_TEMP/ruff-venv"

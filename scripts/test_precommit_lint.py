@@ -55,6 +55,24 @@ class PrecommitLintTests(unittest.TestCase):
         )
         script.chmod(0o755)
 
+    def _cargo(self, code=0, version_code=0, locate=None):
+        """偽の cargo。`fmt --version` は `version_code` で終わり、記録しない。
+
+        `locate-project` は `locate`（未指定なら、その dir の `Cargo.toml`）を出し、記録しない。
+        それ以外の呼び出しは記録し、`code` で終わる。
+        """
+        located = f"printf '%s\\n' '{locate}'" if locate else "printf '%s/Cargo.toml\\n' \"$(pwd)\""
+        script = self.bin / "cargo"
+        script.write_text(
+            "#!/bin/sh\n"
+            f"if [ \"$*\" = 'fmt --version' ]; then exit {version_code}; fi\n"
+            f"if [ \"$1\" = 'locate-project' ]; then {located}; exit 0; fi\n"
+            f"printf '%s|%s|%s\\n' 'cargo' \"$(pwd)\" \"$*\" >> '{self.log}'\n"
+            f"exit {code}\n",
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+
     def _run(self):
         result = subprocess.run(
             [sys.executable, str(SCRIPT)], cwd=self.repo, capture_output=True, text=True,
@@ -96,7 +114,7 @@ class PrecommitLintTests(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_cargo_fmt_runs_once_per_workspace(self):
-        self._tool("cargo")
+        self._cargo()
         self._stage("crates/x/src/lib.rs", "apps/y/main.rs", "firmware/esp32/src/main.rs")
         code, _, calls = self._run()
         self.assertEqual(code, 0)
@@ -106,11 +124,28 @@ class PrecommitLintTests(unittest.TestCase):
             self.assertEqual(call.split("|")[2], "fmt --all -- --check")
 
     def test_cargo_fmt_failure_blocks_and_names_the_workspace(self):
-        self._tool("cargo", code=1)
+        self._cargo(code=1)
         self._stage("firmware/esp32/src/main.rs")
         code, stderr, _ = self._run()
         self.assertEqual(code, 1)
         self.assertIn("firmware/esp32", stderr)
+
+    def test_cargo_fmt_that_cannot_start_is_skipped_with_a_notice(self):
+        self._cargo(code=1, version_code=1)
+        self._stage("firmware/esp32/src/main.rs")
+        code, stderr, calls = self._run()
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+        self.assertIn("firmware/esp32 では cargo fmt を起動できない", stderr)
+
+    def test_workspace_resolved_elsewhere_is_skipped_with_a_notice(self):
+        # worktree の下で、firmware の cargo が上位の workspace を拾った場合。
+        self._cargo(code=1, locate="/elsewhere/Cargo.toml")
+        self._stage("firmware/esp32/src/main.rs")
+        code, stderr, calls = self._run()
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [])
+        self.assertIn("workspace の root と読まない", stderr)
 
     def test_deleted_files_are_not_checked(self):
         self._stage("a.py")
