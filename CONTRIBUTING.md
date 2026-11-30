@@ -878,6 +878,30 @@ promptに答える人がいない`-p`の実行では拒否される。**資料�
 （`dontAsk`と`bypassPermissions`での扱いも、読んだ範囲に記述が無い）。
 そのため、規則に反すると字句と記録で決まるものは`deny`にし、`ask`に頼るのは人間の判断が要る`full review`（初回、再依頼の条件に当たりうる場合、判定できない場合）と、本文を読めず判定できない経路に限った。
 
+**mergeは所有者が確認の画面で許可する**（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの11）。
+承認のコメントは所有者とAIが同じaccountで書くので、書き手で見分けられない。そのため`.claude/settings.json`の
+permissionsで、mergeを`ask`にした。規則は、ghを直接呼ぶ形の8つである。
+`gh pr merge`の4つ（`Bash(gh pr merge *)`、`Bash(gh * pr merge *)`、`Bash(gh pr * merge *)`、`Bash(gh * pr * merge *)`）と、
+`gh api`の4つ（`Bash(gh api *merge*)`、`Bash(gh api *Merge*)`、`Bash(gh * api *merge*)`、`Bash(gh * api *Merge*)`）である。
+
+- 当たる形（2026-11-30、claude 2.1.332の`-p`で実測）：`gh pr merge`、前に`cd … &&`や環境変数の代入を付けた形、
+  `-R …`／`--repo …`を`pr`の前か後ろに挟んだ形、`gh api`でRESTの`pulls/<n>/merge`と`repos/<o>/<r>/merges`を呼ぶ形、
+  GraphQLの`mergePullRequest`・`mergeBranch`・`enablePullRequestAutoMerge`を書いた形。
+  `/usr/bin/gh pr merge`と、ghの前に別のcommandを置く形（`env`、`exec`、`xargs`、`timeout`、`nice`）も当たったが、
+  理由と範囲は未確認なので、当たることを頼りにしない。そうした形が当たらなくても、規則は1つずつ足さない。
+- 当たらない形：別のshellを通す形（`bash -c '…'`など）。ほかに、alias、PowerShellのtool、Bashのtoolを通らないmerge、
+  GraphQLの`enqueuePullRequest`（mergeの字句が無い）、fileから読ませたquery（`-F query=@file`、`--input`）も当たらない。
+  GitHubの画面からのmergeは対象の外である。
+- 止めすぎ：`pr`と`merge`の語がこの順に並ぶghのcommand（本文に`gh pr merge`や`pr merge`を含む`gh issue comment --body '…'`など）と、
+  `gh api`の後ろにmergeの字句がある読み出し（`--jq .mergeable`など）も確認の画面になる。本文は`--body-file`で渡し、
+  PRの状態は`gh pr view --json mergeable,state`で読めば当たらない。
+- 確認の画面が人に出るかは、`-p`の実測では見えず**未確認である**。公式資料（permissionsとpermission modesの各ページ）は、
+  明示した`ask`の規則はどのmodeでも自動で許可されず、auto modeと`bypassPermissions`でも確認の画面を出すと書く。
+  これはpermissionsの規則の`ask`の話で、上の段落のhookの`ask`とは別の仕組みである。
+  `dontAsk`と`-p`では拒否される。上の2026-11-19の通り抜けの原因も未確認なので、**必ず届くとは書かない**。
+- projectの規則は、セッションが読む`.claude/settings.json`に含まれているときに効く。読むのは起動したfolderのbranchの版と
+  見込まれるが**未確認である**。そのため、規則を含まない古いbranchのfolderで起動したセッションには効かない見込みである。
+
 **mergeの前の検査はhookが強制する**（`scripts/hooks/gh_metadata_guard.py`。[#688](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/688)）。
 `gh pr merge`の前に、Pull Requestの変更fileが[慎重に扱う path](#慎重に扱う-path)のどれかを含み、
 かつ**どのcommitでも**CodeRabbitのreviewが完走していなければdenyする。完走の後に対応commitを足して
