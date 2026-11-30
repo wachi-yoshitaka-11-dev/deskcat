@@ -24,7 +24,6 @@ class PrecommitLintTests(unittest.TestCase):
         self.repo = base / "repo"
         self.bin = base / "bin"
         self.log = base / "calls.log"
-        self.stdin_log = base / "stdin.log"
         self.repo.mkdir()
         self.bin.mkdir()
         os.symlink(GIT, self.bin / "git")
@@ -46,15 +45,11 @@ class PrecommitLintTests(unittest.TestCase):
         self._git("add", *paths)
 
     def _tool(self, name, code=0):
-        """呼ばれたら名前・dir・引数を1行で記録し、`code` で終わる偽の道具を置く。
-
-        引数の最後が `-` なら、stdin を `self.stdin_log` に足す（PATH に cat が無いので、shell の read で写す）。
-        """
+        """呼ばれたら名前・dir・引数を1行で記録し、`code` で終わる偽の道具を置く。"""
         script = self.bin / name
         script.write_text(
             "#!/bin/sh\n"
             f"printf '%s|%s|%s\\n' '{name}' \"$(pwd)\" \"$*\" >> '{self.log}'\n"
-            f"for last in \"$@\"; do :; done; if [ \"$last\" = '-' ]; then while IFS= read -r line; do printf '%s\\n' \"$line\"; done >> '{self.stdin_log}'; fi\n"
             f"exit {code}\n",
             encoding="utf-8",
         )
@@ -106,26 +101,18 @@ class PrecommitLintTests(unittest.TestCase):
         self._stage("a.py", "notes.md", "pkg/b.py")
         code, _, calls = self._run()
         self.assertEqual(code, 0)
-        self.assertEqual(len(calls), 2)
-        for call, path in zip(calls, ["a.py", "pkg/b.py"]):
-            name, directory, args = call.split("|")
-            self.assertEqual(name, "ruff")
-            self.assertEqual(Path(directory).resolve(), self.repo.resolve())
-            self.assertEqual(args, f"check --isolated --select E4,E7,E9,F --stdin-filename {path} -")
+        self.assertEqual(len(calls), 1)
+        name, directory, args = calls[0].split("|")
+        self.assertEqual(name, "ruff")
+        self.assertEqual(Path(directory).resolve(), self.repo.resolve())
+        self.assertEqual(args, "check --isolated --select E4,E7,E9,F --force-exclude -- a.py pkg/b.py")
 
-    def test_ruff_reads_the_staged_content_not_the_working_tree(self):
-        self._tool("ruff")
-        self._stage("a.py")
-        (self.repo / "a.py").write_text("unstaged = 2\n", encoding="utf-8")
-        code, _, _ = self._run()
-        self.assertEqual(code, 0)
-        self.assertEqual(self.stdin_log.read_text(encoding="utf-8"), "x = 1\n")
-
-    def test_ruff_failure_blocks(self):
+    def test_ruff_failure_only_warns(self):
         self._tool("ruff", code=1)
         self._stage("a.py")
-        code, _, _ = self._run()
-        self.assertEqual(code, 1)
+        code, stderr, _ = self._run()
+        self.assertEqual(code, 0)
+        self.assertIn("警告", stderr)
 
     def test_cargo_fmt_runs_once_per_workspace(self):
         self._cargo()

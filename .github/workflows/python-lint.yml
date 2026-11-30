@@ -2,7 +2,8 @@ name: Python lint
 
 # Python の file を ruff で検査する（#814 の作業リストの6）。
 # 規則は E4、E7、E9、F だけを `--select` で選び、設定の file は置かない。広げるかは決めていない。
-# `--isolated` で、ほかの設定の file を読ませない。hook（scripts/precommit_lint.py の RUFF_ARGS）と同じ option にする。`ruff format --check` は入れない。
+# `--isolated` で、ほかの設定の file を読ませない。hook（scripts/precommit_lint.py の RUFF_ARGS）と同じ option にする。
+# hook は警告だけで commit を止めない。止めるのはこの job である（判断：TL）。`ruff format --check` は入れない。
 # 全体の format は、ruff を入れた開発端末で行うまで入れない（Docs / Review の端末には
 # ruff を入れられないため。docs/toolchains/machine-profiles.md）。
 #
