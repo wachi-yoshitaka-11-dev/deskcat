@@ -140,8 +140,8 @@ class PublicationEntrypoints(unittest.TestCase):
             (root / "scripts" / "lib").mkdir(parents=True)
             (root / ".githooks").mkdir()
             for relative in ("scripts/check_publication.py", "scripts/lib/publication_guard.py",
-                             "scripts/lib/publish_guards.py", ".githooks/pre-commit",
-                             ".githooks/commit-msg"):
+                             "scripts/lib/publish_guards.py", "scripts/precommit_lint.py",
+                             ".githooks/pre-commit", ".githooks/commit-msg"):
                 shutil.copy2(ROOT / relative, root / relative)
             (root / "note.txt").write_text(private_address())
             subprocess.run(["git", "add", "note.txt"], cwd=root, check=True)
@@ -167,8 +167,8 @@ class PublicationEntrypoints(unittest.TestCase):
             (root / "scripts" / "lib").mkdir(parents=True)
             (root / ".githooks").mkdir()
             for relative in ("scripts/check_publication.py", "scripts/lib/publication_guard.py",
-                             "scripts/lib/publish_guards.py", ".githooks/pre-commit",
-                             ".githooks/commit-msg"):
+                             "scripts/lib/publish_guards.py", "scripts/precommit_lint.py",
+                             ".githooks/pre-commit", ".githooks/commit-msg"):
                 shutil.copy2(ROOT / relative, root / relative)
             for key, value in (("user.name", "Example User"),
                                ("user.email", "writer@example.invalid")):

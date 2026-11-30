@@ -1,0 +1,48 @@
+name: Python lint
+
+# Python の file を ruff で検査する（#814 の作業リストの6）。
+# 規則は ruff の既定だけで、設定の file は置かない。`ruff format --check` は入れない。
+# 全体の format は、ruff を入れた開発端末で行うまで入れない（Docs / Review の端末には
+# ruff を入れられないため。docs/toolchains/machine-profiles.md）。
+#
+# **path の指定を置かない。**項目8で required status checks の候補にするため、どの PR でも
+# 走らせる。path で起動を決めると、その path に触れない PR で check が出ず、merge できなくなる。
+# job の名前（`Ruff check`）は required の名前になるので、変えない。
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+  push:
+    branches:
+      - develop
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-lint-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Ruff check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ruff
+        # 版を固定する。上げるときは、この値と CONTRIBUTING の記述を同時に変える。
+        # runner の python3 は外から管理された環境なので、使い捨ての venv に入れる。
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ruff-venv"
+          "$RUNNER_TEMP/ruff-venv/bin/python" -m pip install --disable-pip-version-check "ruff==0.17.6"
+          "$RUNNER_TEMP/ruff-venv/bin/ruff" --version
+
+      - name: Ruff check
+        run: '"$RUNNER_TEMP/ruff-venv/bin/ruff" check --output-format=github .'
