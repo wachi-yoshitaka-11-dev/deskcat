@@ -30,7 +30,7 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    `coderabbit_gate.py`が同じ理由でfail-openを廃止した前例に倣い、`_body_text`の
    「特定できない」は3の`_check_merge`と同じ扱い（`deny`）にする。
 
-**4つとも`--help`／`-h`が付いた呼び出しを対象外にする。**helpの表示は何も作らず、
+**4つとも`--help`／`-h`が付いた呼び出しを対象外にする**（下の5〜7も同じく対象外にする）。helpの表示は何も作らず、
 mergeもしない。metadataを要求しても誤検知しか生まない。**2026-08-28に
 `gh issue create --help`／`gh pr create --help`／`gh pr merge --help`の3つとも
 拒否されることを実測した。**`gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
@@ -1144,8 +1144,16 @@ def _main():
         args = command_line.skip_global_options(args, "gh")
         head = tuple(args[:2])
         if head in CREATE_SUBCOMMANDS:
-            if not skip:
-                _check_create(head, args[2:])
+            try:
+                if not skip:
+                    _check_create(head, args[2:])
+            except Exception as error:
+                # merge と close／item-edit と同じく、予想しない例外で exit 1 になって検査を
+                # しないまま通らないよう、分類を出して exit 2 で止める（#833）。同じ command で
+                # 後ろに並ぶ検査も、止めれば走らずに済む。`_deny` の `SystemExit` は受けない。
+                hook_input.report("gh_metadata_guard: Issue／Pull Request の作成の前の検査の途中で"
+                                  f"予想しない例外が出たので止める（{type(error).__name__}: {error}）")
+                return hook_input.BLOCK
         elif head == MERGE_SUBCOMMAND:
             try:
                 if not skip:
@@ -1158,7 +1166,6 @@ def _main():
                 # 例外のまま終わると exit 1 になり、Claude Code は tool を止めない。merge の前の
                 # 検査の途中の失敗で `gh pr merge` が素通りしないよう、分類を出して exit 2 で止める
                 # （#814 の作業リストの9）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
-                # merge 以外の subcommand の扱いは変えない。
                 hook_input.report("gh_metadata_guard: merge の前の検査の途中で予想しない例外が"
                                   f"出たので止める（{type(error).__name__}: {error}）")
                 return hook_input.BLOCK
