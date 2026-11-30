@@ -170,6 +170,9 @@ class BodyRangesTests(unittest.TestCase):
             "終わりが2つ": f"## 自己レビュー\n{start}\n{rng}\n{end}\n{rng}\n{end}\n",
             "印の行に他の字": f"## 自己レビュー\n{start} 範囲\n{rng}\n{end}\n",
             "節の外の欄": f"## 結果\n{start}\n{rng}\n{end}\n## 自己レビュー\n",
+            "節の境をまたぐ欄": (f"## 自己レビュー\n{start}\n{rng}\n## 変更\n-\n"
+                                f"## 自己レビュー\n{rng}\n{end}\n"),
+            "節が2つで欄が1つ": f"## 自己レビュー\n{start}\n{rng}\n{end}\n## 自己レビュー\n",
             "本文が無い": None,
         }
         for name, body in cases.items():
@@ -880,6 +883,12 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         self.assertDenied(self._merge(body=f"## 自己レビュー\n{whole}\n"),
                           rc.broken_field_message())
 
+    def test_broken_field_is_denied_even_with_nothing_to_chain(self):
+        # merge-base と head が同じ（つなぐものが無い）でも、欄が無ければ止める（#825）。
+        self.head = self.base
+        self.assertDenied(self._merge(body="## 自己レビュー\n"), rc.broken_field_message())
+        self.assertIsNone(self._merge(body=_self_review("")))
+
     def test_unreadable_body_range_is_skipped_like_ci(self):
         # rebase の前の範囲（もう読めない commit）が本文に残っていても、CI と同じく飛ばす。
         self._log((self.base, self.head))
@@ -1088,8 +1097,10 @@ class CiEntryPointTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def _run(self, body):
+    def _run(self, body, same=False):
         base, _, head = self.repo.shas
+        if same:
+            head = base
         env = dict(os.environ, PR_BODY=body, PYTHONIOENCODING="utf-8")
         return subprocess.run(
             [sys.executable, str(SCRIPTS_ROOT / "review_coverage.py"), "--base", base,
@@ -1128,6 +1139,14 @@ class CiEntryPointTests(unittest.TestCase):
         no_field = self._run(f"## 自己レビュー\n{whole}\n")
         self.assertEqual(no_field.returncode, 1)
         self.assertIn("範囲の欄が無いか", no_field.stderr)
+
+    def test_broken_field_fails_even_with_nothing_to_chain(self):
+        # merge-base と head が同じでも、欄が無ければ止める。欄があれば、つなぐものが無いので通す。
+        no_field = self._run("## 自己レビュー\n", same=True)
+        self.assertEqual(no_field.returncode, 1)
+        self.assertIn("範囲の欄が無いか", no_field.stderr)
+        empty = self._run(_self_review(""), same=True)
+        self.assertEqual(empty.returncode, 0, empty.stderr)
 
 
 if __name__ == "__main__":

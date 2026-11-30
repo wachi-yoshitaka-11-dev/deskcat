@@ -993,10 +993,11 @@ def _check_review_chain(number, base, head, body, deadline):
             f"記録が無いものがある: {', '.join(missing)}。本文には、記録のある範囲だけを書く"
             "（CI は本文の範囲を読む。#814 の作業リストの9）。"
         )
-    body_reached = review_coverage.uncovered(start, head, written, ancestor)
-    if body_reached and review_coverage.body_field(body) is None:
-        # CI と同じ文で知らせる（`review_coverage.broken_field_message`。#825）。
+    if review_coverage.body_field(body) is None:
+        # CI と同じ文で知らせる（`review_coverage.broken_field_message`。#825）。つながりの判定と
+        # 切り離し、merge-base と head が同じでも止める。
         _deny(f"PR #{number} の" + review_coverage.broken_field_message())
+    body_reached = review_coverage.uncovered(start, head, written, ancestor)
     if body_reached:
         _deny(
             f"PR #{number} の本文の「自己レビュー」の範囲の欄に書いた範囲が、merge-base（{start[:7]}）から"

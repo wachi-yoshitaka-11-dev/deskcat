@@ -296,8 +296,13 @@ def body_field(body):
 
     印は、前後の空白を除くと印だけの行である。欄の外の文（チェックの行、指摘の対応の説明）は
     読まない（#825）。**形が崩れていれば `None` を返す**（範囲0本として止める側に倒す）：
-    始まりか終わりが無い、どちらかが2つ以上ある、終わりが始まりより前にある。
+    始まりか終わりが無い、どちらかが2つ以上ある、終わりが始まりより前にある、「自己レビュー」の
+    見出しがちょうど1つでない（2つの節をつなぐと、節の境をまたぐ欄を読むため）。
     """
+    headings = [line for line in (body or "").splitlines()
+                if line.startswith("## ") and line[3:].strip() == BODY_SECTION]
+    if len(headings) != 1:
+        return None
     lines = body_section(body).splitlines()
     starts = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_START]
     ends = [i for i, line in enumerate(lines) if line.strip() == BODY_FIELD_END]
@@ -361,10 +366,12 @@ def _main():
     ranges, unresolved = resolve_ranges(pairs)
     if unresolved:
         print("::warning::" + skipped_ranges_message(unresolved), file=sys.stderr)
-    reached = uncovered(start, head, ranges)
-    if reached and body_field(body) is None:
+    # 欄の確かめは、つながりの判定と切り離す。merge-base と head が同じ（つなぐものが無い）でも、
+    # 欄が無いか崩れていれば止める（#825 の受け入れ条件）。
+    if body_field(body) is None:
         print("::error::" + broken_field_message(), file=sys.stderr)
         return 1
+    reached = uncovered(start, head, ranges)
     if reached:
         print(
             f"::error::本文の「自己レビュー」の範囲の欄に書いたレビューの範囲が、merge-base（{start[:7]}）"
