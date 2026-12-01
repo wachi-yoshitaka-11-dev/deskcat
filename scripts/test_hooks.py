@@ -3221,6 +3221,24 @@ class GhMisplacedOptionTests(unittest.TestCase):
         self.assertNotIn("subcommand として読めない option", _reason(output))
         self.assertIn("`gh pr merge`", _reason(output))
 
+    def test_repo_option_joined_with_equals_reaches_the_merge_checks(self):
+        """`--repo=o/r` と `--repo=`（値が空）は、読めない語として止めず、merge の本来の検査に進む（#874）。
+
+        gh 2.106.0 は `gh --repo= pr list` を実行し、今の repository として読んだ（2026-12-01 に実測）。
+        hook も値の空な `--repo` として読むので、gh と読み方が揃っている。
+        """
+        for command in ("gh --repo=o/r pr merge 5", "gh --repo= pr merge 5"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    command_line.skip_global_options(command.split()[1:], "gh"),
+                    ["pr", "merge", "5"],
+                )
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertNotIn("subcommand として読めない option", _reason(output))
+                self.assertIn("`gh pr merge`", _reason(output))
+
     def test_reason_does_not_copy_the_command_words(self):
         """理由の文に command の語（本文の値になりうる）を書き写さない（#874）。"""
         reason = command_line.gh_misplaced_option_reason(("pr", "comment"))
@@ -3249,6 +3267,11 @@ class GhMisplacedOptionTests(unittest.TestCase):
             (GH_GUARD, 'gh "" pr merge 5'),
             (CODERABBIT_GATE, 'gh pr "" comment 7 --body "@coderabbitai full review"'),
             (PUBLICATION_GUARD, 'gh pr "" comment 5 --body "safe"'),
+            # `shlex` は `$''` を `$` の1語にするが、bash は空の引数にして gh に渡す。
+            (GH_GUARD, "gh pr $'' merge 5 --squash"),
+            (PUBLICATION_GUARD, "gh pr $'' comment 5 --body safe"),
+            (CODERABBIT_GATE, 'gh pr $"" comment 7 --body "@coderabbitai full review"'),
+            (GH_GUARD, "gh $'' pr merge 5"),
         ):
             with self.subTest(hook=hook, command=command):
                 code, output = _invoke(hook, command)
@@ -3264,6 +3287,38 @@ class GhMisplacedOptionTests(unittest.TestCase):
                     code, output = _invoke(hook, command)
                     self.assertEqual(code, 0, command)
                     self.assertIsNone(output, f"止めてしまった: {command}")
+
+    def test_words_after_the_pair_are_not_checked_for_shape(self):
+        """照らす組の後ろの語には、subcommand の形の検査を掛けない（#874）。"""
+        hides = command_line.gh_misplaced_option_hides
+        for args in (
+            ["pr", "merge", "5", "--subject", "x y", "$", ""],
+            ["pr", "comment", "5", "--body", "Hello, World!"],
+            ["api", "repos/o/r/issues/5/comments", "-f", "body=$''"],
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(hides(args, (("pr", "merge"), ("pr", "comment"), ("api",))))
+
+    def test_guarded_names_have_the_subcommand_shape(self):
+        """hook が照らす組の名前は、どれも `SUBCOMMAND_WORD` の形をしている（#874）。
+
+        形をしていない名前を照らすと、`_hides_subcommand` がその名前を隠す語と見なし、
+        正しく書いた command まで止める。
+        """
+        import coderabbit_gate
+        import gh_metadata_guard
+        import publication_guard_hook
+
+        pairs = (
+            list(gh_metadata_guard.GUARDED_SUBCOMMANDS)
+            + list(coderabbit_gate.COMMENT_SUBCOMMANDS)
+            + [coderabbit_gate.API_SUBCOMMAND]
+            + list(publication_guard_hook.POST_COMMANDS)
+            + list(command_line.GH_SUBCOMMAND_ALIASES)
+        )
+        for word in {word for pair in pairs for word in pair}:
+            with self.subTest(word=word):
+                self.assertIsNotNone(command_line.SUBCOMMAND_WORD.fullmatch(word))
 
     def test_aliases_resolve_to_the_original_pair(self):
         head = command_line.gh_command_head

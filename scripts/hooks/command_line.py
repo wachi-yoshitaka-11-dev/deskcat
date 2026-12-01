@@ -57,6 +57,7 @@ Issueで書いたものを含み、日付の無いものが同じ日の測定だ
 """
 
 import os
+import re
 import shlex
 
 # commandの区切り。ここより後ろは新しいcommandとして読む。
@@ -569,12 +570,20 @@ def gh_command_head(args, length=2):
     return GH_SUBCOMMAND_ALIASES.get(head, head)
 
 
+# gh の group と subcommand の名前の形（`pr`、`merge`、`item-edit`）。
+SUBCOMMAND_WORD = re.compile(r"[a-z][a-z0-9-]*")
+
+
 def _hides_subcommand(word):
     """subcommand の位置にあって、hook が subcommand として読めない語かを返す。
 
-    `-` で始まる option と、空の語（`gh pr "" merge`。#874）である。
+    **隠す語を並べず、subcommand の形をしていない語をすべて隠す語と見なす**（#874）。
+    並べる形では、`-` で始まる option、空の語（`gh pr "" merge`）、`$''`（`shlex` は `$` の
+    1語にするが、bash は空の引数にして gh に渡す）と、見つかるたびに足すことになり、
+    抜けが続いた。hook が照らす組の名前（`pr`、`merge`、`item-edit`、`api` など）は、どれも
+    `SUBCOMMAND_WORD` の形をしている。
     """
-    return word == "" or word.startswith("-")
+    return SUBCOMMAND_WORD.fullmatch(word) is None
 
 
 def gh_misplaced_option_hides(args, commands):
@@ -592,8 +601,8 @@ def gh_misplaced_option_hides(args, commands):
     - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
     - `gh --method POST api …`：値を取る長い option が前にある（gh は実行する）。
       `_global_prefix` が gh では知らない `--` 始まりで止めるので、先頭の形として捕まる。
-    - `gh pr "" merge`：group と subcommand の間に空の引数がある。**空の語は option と同じに
-      扱う**（`_hides_subcommand`）。
+    - `gh pr "" merge`、`gh pr $'' merge`：group と subcommand の間に空の引数がある。
+      **subcommand の形をしていない語は、すべて option と同じに扱う**（`_hides_subcommand`）。
 
     gh 2.106.0 は、いずれの形も受け付けて実行する（2026-12-01 に実測。#874。`gh pr -R o/r list`、
     `gh -Ro/r pr list`、`gh --method GET api …`、`gh pr "" view`。最後のものは空の語を
@@ -637,10 +646,11 @@ def gh_misplaced_option_reason(hidden):
     値が来うるので、書き写すと、`publication_guard_hook.py` が隠すはずの秘密が理由の文に出る。
     """
     where = (
-        f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）や `--repo` 以外の option、空の引数を置く"
+        f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）、`-R`／`--repo` 以外の option、"
+        "空の引数のいずれかを置く"
         if len(hidden) == 1
-        else f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）や `--repo` 以外の option、空の引数を"
-        f"置くか、`{hidden[0]}` と `{hidden[1]}` の間に option や空の引数を置く"
+        else f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）、`-R`／`--repo` 以外の option、"
+        f"空の引数のいずれかを置くか、`{hidden[0]}` と `{hidden[1]}` の間に option や空の引数を置く"
     )
     return (
         f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option か空の引数がある。"
