@@ -2,8 +2,9 @@
 # 固定しただけでは修正版が届かないため、更新を独立したPull Requestとして受け取る。
 # 同じ理由で、host workspaceとfirmware/esp32のCargo依存も対象にする。
 # 二つは別のlockfileを持つため、directoryを分けて登録する。
-# Pull Requestに作られた時点で`type:*`・`priority:*`・assigneeを付けるため、
+# Pull Requestに作られた時点で`area:*`・`type:*`・`priority:*`・assigneeを付けるため、
 # 各ecosystemに`priority:normal`とassigneeを指定する（#899）。
+# github-actionsは、CIに当たるareaが無いので`area:docs`を使う。
 # version updatesのPull Requestだけに効く。`target-branch`がdefaultでないbranchを指すため、
 # security updatesのPull Requestには付かない。手で付け、priorityは内容で決める。
 # boardへの追加と`Status`・日付はこのfileでは指定できない。
@@ -22,6 +23,7 @@ updates:
     labels:
       - "type:maintenance"
       - "priority:normal"
+      - "area:docs"
   - package-ecosystem: "cargo"
     directory: "/"
     schedule:
