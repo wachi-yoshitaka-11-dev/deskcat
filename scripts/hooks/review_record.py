@@ -357,8 +357,11 @@ def _snapshot(cwd):
         # 知らせることを防ぐ）。
         "tracked": _digest(_window_git(["diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv",
                                         "--no-color"], cwd)),
-        # index の各 file の mode と blob の hash（中身を流さず、diff の道具も通らない）。
-        "index": _digest(_window_git(["ls-files", "--stage"], cwd)),
+        # index の各 file の mode と blob の hash（中身を流さず、diff の道具も通らない）。`ls-files` は
+        # cwd の下だけを出すので、木の根で走らせる（pathspec は環境の設定で読み方が変わるので使わない。
+        # #868 の CodeRabbit の指摘）。
+        "index": _digest(_window_git(["ls-files", "--stage"],
+                                     _window_git(["rev-parse", "--show-toplevel"], cwd).strip())),
         # ref の名前と stash の一覧（`git branch -D`、`git tag -d`、`git stash drop` を見つける）。
         # ref の値は比べない（ほかの worktree の commit で知らせない）。
         "refs": _digest(_window_git(["for-each-ref", "--format=%(refname)",

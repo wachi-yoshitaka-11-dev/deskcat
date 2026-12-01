@@ -293,8 +293,8 @@ class ReviewRecordHookTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def _skill(self, event, args, agent=True, tool_use_id="t1", response=None, session_env=None,
-               skill="code-review", session="s1"):
-        payload = {"hook_event_name": event, "tool_name": "Skill", "cwd": self.repo.root,
+               skill="code-review", session="s1", cwd=None):
+        payload = {"hook_event_name": event, "tool_name": "Skill", "cwd": cwd or self.repo.root,
                    "tool_use_id": tool_use_id, "session_id": session,
                    "tool_input": {"skill": skill, "args": args}}
         if agent:
@@ -696,6 +696,26 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertIn("index", notice)
         self.assertNotIn("status：", notice)
         self.assertNotIn("追跡している file の中身が変わった", notice)
+
+    def test_change_of_only_the_index_is_reported_from_a_subdirectory(self):
+        """cwd が subdir でも、root の `MM` の file の staged の版だけの変化を知らせる（#868 の CodeRabbit の指摘）。
+
+        `git ls-files` は cwd の下の file だけを出すので、木の全体を出す形にしないと見落とす。
+        """
+        sub = Path(self.repo.root, "sub")
+        sub.mkdir()
+        path = Path(self.repo.root, "f.txt")
+        path.write_text("index-1", encoding="utf-8")
+        self.repo._git("add", "f.txt")
+        path.write_text("worktree", encoding="utf-8")
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="i2", cwd=str(sub))
+        blob = subprocess.run(["git", "-C", self.repo.root, "hash-object", "-w", "--stdin"], input="index-2",
+                              capture_output=True, text=True, check=True).stdout.strip()
+        self.repo._git("update-index", "--cacheinfo", f"100644,{blob},f.txt")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="i2", response={"success": True, "result": REPORT},
+                              cwd=str(sub))
+        self.assertEqual(code, 2)
+        self.assertIn("index", _hook.stderr.decode("utf-8"))
 
     def test_review_reports_deleted_branches_and_stashes(self):
         """branch の削除と stash の drop は、status に出ないが、ref と stash の比べで知らせる。"""
