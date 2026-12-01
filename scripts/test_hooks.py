@@ -3288,6 +3288,36 @@ class GhMisplacedOptionTests(unittest.TestCase):
                     self.assertEqual(code, 0, command)
                     self.assertIsNone(output, f"止めてしまった: {command}")
 
+    def test_shell_quoting_in_the_subcommand_position_is_denied(self):
+        """subcommand の位置の、shell が別の語に展開しうる語は、その場で止める（#874）。
+
+        bash は `$'merge'`・`{merge,}`・`comment$''` を `merge`／`comment` に展開して gh に渡す。
+        `shlex` の語には組の語が残らないので、後ろを探すと見つからずに抜けていた。
+        """
+        for hook, command in (
+            (GH_GUARD, "gh pr $'merge' 5 --squash"),
+            (GH_GUARD, "gh pr {merge,} 5"),
+            (GH_GUARD, "gh $'pr' merge 5"),
+            (GH_GUARD, 'gh pr ${X:-merge} 5'),
+            (PUBLICATION_GUARD, "gh pr comment$'' 5 --body safe"),
+            (CODERABBIT_GATE, "gh pr $'comment' 7 --body '@coderabbitai full review'"),
+            (PUBLICATION_GUARD, "gh $'api' repos/o/r/issues/5/comments -f body=x"),
+        ):
+            with self.subTest(hook=hook, command=command):
+                code, output = _invoke(hook, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(
+                    output["hookSpecificOutput"]["permissionDecision"], "deny", command
+                )
+        # 照らさない group の後ろや、組の後ろの語には掛けない。
+        for command in ("gh repo $'view'", "gh pr list --search $'x'", "gh --version"):
+            for hook in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
+                with self.subTest(hook=hook, command=command):
+                    code, output = _invoke(hook, command)
+                    self.assertEqual(code, 0, command)
+                    self.assertIsNone(output, f"止めてしまった: {command}")
+
     def test_words_after_the_pair_are_not_checked_for_shape(self):
         """照らす組の後ろの語には、subcommand の形の検査を掛けない（#874）。"""
         hides = command_line.gh_misplaced_option_hides

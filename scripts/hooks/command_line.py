@@ -586,6 +586,19 @@ def _hides_subcommand(word):
     return SUBCOMMAND_WORD.fullmatch(word) is None
 
 
+# `gh_misplaced_option_hides` が、どの組かを決められないまま止めたときに返す値。
+UNREADABLE = ("?",)
+
+
+def _unreadable(word):
+    """subcommand の位置にあって、shell の引用や展開で別の語に変わりうる語かを返す（#874）。
+
+    subcommand の形をしていない語のうち、空の語と `-` で始まる option を除いたもの。
+    空の語と option は、後ろに照らす組の語を探す（`gh pr "" view`、`gh --version` を通すため）。
+    """
+    return _hides_subcommand(word) and word != "" and not word.startswith("-")
+
+
 def gh_misplaced_option_hides(args, commands):
     """global option を外した後の `gh` の `args` が、照らす組を option の陰に隠しているかを返す。
 
@@ -616,6 +629,11 @@ def gh_misplaced_option_hides(args, commands):
     （`api`）は、先頭が option なら後ろのどこにあっても止める**ので、`gh -Ro/r issue list --search api`
     も止まる。`-R` を subcommand の後ろに置けば通る。
 
+    **shell の引用と展開は再現しない**（このmoduleの冒頭の限界と同じ）。subcommand の位置の
+    読めない語は止めるが、command の名前の位置の展開（`$'gh' pr merge`）や、変数の展開
+    （`gh pr "$EMPTY" merge`）は取れない。展開の書き方は数え切れないので、ここで追い切らない
+    （#874。判断：TL）。
+
     **git には要らない。**git 2.43.0 は値を続けた `-C/tmp`・`-ccore.pager=cat` を
     `unknown option` で拒み（2026-12-01 に実測）、group と subcommand の間という位置も無い。
     """
@@ -624,6 +642,12 @@ def gh_misplaced_option_hides(args, commands):
                       if target in commands and alias not in commands)
     if not args or any(tuple(args[:len(pair)]) == pair for pair in commands):
         return None
+    groups = {pair[0] for pair in commands if len(pair) == 2}
+    if _unreadable(args[0]) or (len(args) > 1 and args[0] in groups and _unreadable(args[1])):
+        # 後ろに照らす組の語を探さず、その場で止める（#874）。bash は `$'merge'`・
+        # `{merge,}`・`comment$''` を `merge`／`comment` に展開して gh に渡すが、`shlex` の
+        # 語には組の語が残らないので、探すと見つからずに抜ける。
+        return UNREADABLE
     leading_option = _hides_subcommand(args[0])
     for pair in commands:
         if len(pair) == 1:
@@ -642,9 +666,18 @@ def gh_misplaced_option_hides(args, commands):
 def gh_misplaced_option_reason(hidden):
     """`gh_misplaced_option_hides` が見つけた組について、止める理由の文を返す。
 
+    `UNREADABLE` のときは、subcommand の位置の語を読めないことを書く。
+
     **command の語を理由に書き写さない**（#874）。隠れた組の前には `--body <本文>` のような
     値が来うるので、書き写すと、`publication_guard_hook.py` が隠すはずの秘密が理由の文に出る。
     """
+    if hidden == UNREADABLE:
+        return (
+            "subcommand の位置に、hook が subcommand として読めない語がある（`$'…'`、`$\"…\"`、"
+            "`{…}`、`$` や `\\` を含む語、大文字で始まる語など）。shell はこれを別の語に展開しうるが、"
+            "hook は展開を再現しないので、検査が抜ける。group と subcommand は、引用や展開を使わずに"
+            "そのまま書く（例 `gh pr merge 5`。#874）。"
+        )
     where = (
         f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）、`-R`／`--repo` 以外の option、"
         "空の引数のいずれかを置く"
@@ -653,7 +686,7 @@ def gh_misplaced_option_reason(hidden):
         f"空の引数のいずれかを置くか、`{hidden[0]}` と `{hidden[1]}` の間に option や空の引数を置く"
     )
     return (
-        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option か空の引数がある。"
+        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option や空の引数などの語がある。"
         f"{where}と、hook がこの command を見分けられず、検査が抜ける"
         f"（空白で区切った `-R o/r` と `--repo o/r` は `{hidden[0]}` の前でも読める）。"
         "`-R` などの option は、実行したい subcommand の後ろに置く（例 `gh pr list -R owner/repo`。#873・#874）。"
