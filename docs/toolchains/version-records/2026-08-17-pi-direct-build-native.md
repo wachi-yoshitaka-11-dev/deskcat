@@ -623,7 +623,7 @@ Next action:
   `Container / VM / native:` は `native（実機）` である。
 - **対象機の同一性を install より前に確認した。**`/sys/firmware/devicetree/base/model` が
   `Raspberry Pi Zero W Rev 1.1` を返すことを確認してから toolchain を導入した。
-  [AI Agent Policy](../../governance/ai-agent-policy.md) の「正確なハードウェア対象を
+  [AI Agent Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/ai-agent-policy.md) の「正確なハードウェア対象を
   特定できない」場合の停止規則に対応する。
 
 **現物裏面の silkscreen による確認は SSH では代替できない。**この点は human が実施済みで

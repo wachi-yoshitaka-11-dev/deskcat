@@ -346,7 +346,7 @@ PC testはLCD、電気、timing、sensor、機構の検証を代替しない。
 | Integration | component regression、組み合わせtest、counterとlog |
 | Release | clean build、final profile、受け入れtest、fault test |
 
-Servoの行は[Development Workflow](docs/governance/development-workflow.md)の7節に残す（安全要件に効くので、[#813](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/813)の作業リストの2で扱う）。
+Servoの行は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)の9節にある（安全要件に効くため）。
 
 未実行のcheckが受け入れ条件ならIssueをopenのままにする。
 
@@ -767,7 +767,7 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`（hook と CI が共有するレビューの記録の判定）
-- 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`docs/governance/ai-agent-policy.md`、`docs/governance/development-workflow.md`
+- 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`
 - 基板（KiCadのfile）：`hardware/deskcat.kicad_pcb`、`hardware/deskcat.kicad_sch`、`hardware/deskcat.kicad_pro`、

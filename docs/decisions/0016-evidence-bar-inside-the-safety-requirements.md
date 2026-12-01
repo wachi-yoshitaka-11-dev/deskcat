@@ -55,7 +55,7 @@
   `RDS(on)`が`ID`=−15 Aでだけ規定されている、といった形である。
   **同等品の値を使う場合は、同等だと言える条件を満たす必要がある**
   （2026-08-26に明記した。[#237](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/237)。
-  条件の正本は[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の
+  条件の正本は[hardware-safety-policy.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md)の
   `5項目の中での根拠の水準`であり、**ここへ再掲しない**）。**「同じような部品だから」は同等性の根拠ではない**
 - **どこにも公開されていない場合は、却下理由にはしないが、比較する実在値を別に立てる
   までは通らない。****非公開の値と桁は比べられない**
@@ -99,7 +99,7 @@
 4. **Bで済ませるときは4つを満たす。**比較する最悪値を実在する値で示す。余裕を数で書く。
    公開値が無いことと代わりの担保を記録する。**Aを代替しない**
 5. **迷ったらAとして扱う**
-6. 正本は[Hardware Safety Policy](../governance/hardware-safety-policy.md)の
+6. 正本は[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md)の
    「5項目の中での根拠の水準」である
 7. §2「必須の根拠」の「販売業者の掲載情報は十分な根拠にならない」は、**識別（どの品か）に
    対する規則**であることを明記する。定格の値についてはこの決定が種別ごとの要求を定める

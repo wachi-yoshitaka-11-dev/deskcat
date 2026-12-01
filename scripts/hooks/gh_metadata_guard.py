@@ -151,8 +151,6 @@ REVIEW_TARGET_FILES = (
     "docs/hardware/gpio-assignment.md",
     "docs/hardware/power-budget.md",
     "docs/hardware/servo-safety-limits.md",
-    "docs/governance/ai-agent-policy.md",
-    "docs/governance/development-workflow.md",
     "docs/governance/hardware-safety-policy.md",
     "hardware/deskcat.kicad_pcb",
     "hardware/deskcat.kicad_sch",
