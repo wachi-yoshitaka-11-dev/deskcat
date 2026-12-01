@@ -42,6 +42,7 @@ module body_shell() {
     usb_fork();
     usb_claws();
     j5_claws();
+    proto02_standoffs();
 }
 
 // Pi のねじの先が、柱の下穴の深さを超えないこと。基板の厚みは測っていないので 0 とみなす（厳しい側）。
@@ -83,6 +84,33 @@ module usb_claws() {
             translate([USB_CABLE_W, 0, 0]) cube([USB_CLAW_T, USB_CLAW_T, USB_ROUTE_Z[1] - USB_ROUTE_Z[0] + USB_CLAW_T]); // 外の柱
         }
 }
+
+// 電源の基板（PROTO-02）を右の壁に留める柱4本。四隅の取付穴から M3×6 のなべ小ねじをねじ込む（作業リストの7）。
+module proto02_standoffs() {
+    for (p = PROTO02_MOUNT)
+        translate([BODY_IN.x, p[0], p[1]]) rotate([0, -90, 0]) difference() {
+            cylinder(d = PROTO02_STANDOFF_D, h = PROTO02_STANDOFF_H);
+            translate([0, 0, -0.1]) cylinder(d = LCD_SCREW_HOLE_D, h = PROTO02_STANDOFF_H + 0.2);
+        }
+}
+// ねじの先が柱の底（壁の面）を超えない（基板の厚みを 0 とみなす。Pi の柱と同じ考え方）。
+// 柱は、はんだ面の導体とはんだの盛りを壁に触れさせない高さにする。
+assert(LCD_SCREW_L <= PROTO02_STANDOFF_H, "電源の基板のねじの先が、柱の底を超えて右の壁に当たる");
+assert(PROTO02_STANDOFF_H >= PROTO02_SOLDER_SIDE + 1, "電源の基板のはんだ面が右の壁に近い");
+// 柱が、右の上の段の貫通の穴と、J5 の爪に当たらない
+for (p = PROTO02_MOUNT) {
+    r = PROTO02_STANDOFF_D / 2;
+    for (s = side_slots(up_blocks(true)))
+        assert(apart([p[0] - r, p[0] + r], [s[0] - VENT_EDGE, s[1] + VENT_EDGE]) || apart([p[1] - r, p[1] + r], [s[2] - VENT_EDGE, s[3] + VENT_EDGE]),
+               "電源の基板の柱が右の上の貫通の穴に掛かる");
+    for (y = J5_CLAW_Y) assert(apart([p[0] - r, p[0] + r], [y - USB_CLAW_T / 2, y + USB_CLAW_T / 2]), "電源の基板の柱が J5 の爪に当たる");
+}
+
+// J5 の爪が、右の壁の穴（貫通と溝）の上に載らない（溝の裏の薄い所に付けない）
+for (y = J5_CLAW_Y, s = concat(side_slots(VENT_SIDE_UP), side_slots(VENT_SIDE_LOW)))
+    assert(apart([y - USB_CLAW_T / 2, y + USB_CLAW_T / 2], [s[0] - VENT_EDGE, s[1] + VENT_EDGE])
+           || apart([J5_ROUTE_Z[0] - USB_CLAW_T, J5_ROUTE_Z[1] + USB_CLAW_T], [s[2] - VENT_EDGE, s[3] + VENT_EDGE]),
+           str("J5 の爪（y ", y, "）が右の壁の穴に掛かる"));
 
 // 電源の線（J5 へ）を右の壁の内側で支える爪。USB の爪を右の壁へ鏡にした形。
 module j5_claws() {
@@ -424,7 +452,7 @@ module cable_notch() {
 // --- ふた -------------------------------------------------------------------
 
 // ふたは殻の上の縁に載せ、内側へ縁を差し込む。servo の本体を通す切り抜きと、
-// 耳を留めるねじの下穴、後ろの縁から軸の位置までの線の切り込み（cable_slit）を開ける。
+// 耳を留めるねじの下穴、servo の切り抜きから右の縁までの線の切り込み（cable_slit）を開ける。
 module lid() {
     difference() {
         union() {
@@ -452,16 +480,34 @@ module servo_cutout() {
     }
 }
 
-// 線の切り込み：頭の底の線の出口の真下（軸から HEAD_CABLE_X、HEAD_CABLE_Y）から、ふたの右の縁まで横に入れる。
-// 正本は縁からとだけ書く。右の縁にしたのは選択で、頭を前寄りにしたため出口からいちばん近い縁であり、
+// 線の切り込み：servo の切り抜きの右の縁（軸から LID_SLIT_X0）から、ふたの右の縁まで、軸から LID_SLIT_Y の所に横に入れる
+// （判断：TL、2026-12-01。線の余りは assembly.scad の lcd_slack_checks）。
+// 正本は縁からとだけ書く。右の縁にしたのは選択で、頭の出口（前の右）からいちばん近い縁であり、
 // 首がまっすぐのとき、切り込みの大部分が頭の下に隠れるため。束はそこから胴の中へ下り、頭の下の B2 へ行く。
-// servo の線は、servo がふたの下に下がるので胴の中にあり、この切り込みを通らない。
+// servo の線がこの切り込みを通るかは、線が servo の本体から出る高さで決まる。高さと線の長さは記録が無いので、測って決める
+// （本体のうち胴の中にあるのは、底から BODY_IN.z − LID_LIP − (BODY_IN.z + FLOOR − SG90_F) ＝ 約 10.6 まで）。
 module cable_slit() {
     w = need(CABLE_SLIT_W, "CABLE_SLIT_W");
     if (!is_undef(w))
-        translate([SERVO_AXIS.x + HEAD_CABLE_X - w / 2, SERVO_AXIS.y + HEAD_CABLE_Y - w / 2, BODY_IN.z - LID_LIP - 1])
-            cube([BODY_IN.x - SERVO_AXIS.x - HEAD_CABLE_X + w / 2 + WALL + 1, w, LID_LIP + FLOOR + 2]);
+        translate([SERVO_AXIS.x + LID_SLIT_X0 - 0.01, SERVO_AXIS.y + LID_SLIT_Y - w / 2, BODY_IN.z - LID_LIP - 1])
+            cube([BODY_IN.x - SERVO_AXIS.x - LID_SLIT_X0 + WALL + 1, w, LID_LIP + FLOOR + 2]);
 }
+// 切り込みが、servo の耳のねじの下穴に掛からない（耳は切り込みの左の servo の上にある）。
+// 切り込みは servo の切り抜きにつながるので、切り抜きの縁に残る肉が、耳を留めるねじの下穴を割らないことを見る。
+module check_cable_slit() {
+    w = need(CABLE_SLIT_W, "CABLE_SLIT_W");
+    pitch = need(SG90_EAR_HOLE_PITCH, "SG90_EAR_HOLE_PITCH");
+    off = need(SG90_SHAFT_OFFSET, "SG90_SHAFT_OFFSET");
+    if (!is_undef(w) && !is_undef(pitch) && !is_undef(off)) {
+        cy = -off; // 本体の長さの中心（軸から）
+        for (s = [-1, 1])
+            assert(apart([LID_SLIT_Y - w / 2, LID_SLIT_Y + w / 2], [cy + s * pitch / 2 - SG90_EAR_PILOT_D, cy + s * pitch / 2 + SG90_EAR_PILOT_D]),
+                   "ふたの線の切り込みが、servo の耳のねじの下穴の前後の幅に掛かる");
+        // ふたの前の縁の差し込み（LID_LIP）と LED の筒より後ろ
+        assert(SERVO_AXIS.y + LID_SLIT_Y - w / 2 > LED_SLEEVE_L + WALL, "ふたの線の切り込みが前の壁の近くに来る");
+    }
+}
+check_cable_slit();
 
 // --- 確かめ -----------------------------------------------------------------
 
@@ -500,6 +546,14 @@ module check_layout() {
     if (!is_undef(hp) && !is_undef(he) && !is_undef(wp)) {
         g = BOARD_GAP;
         lid_z = BODY_IN.z - LID_LIP - FIT;
+        // J5 の口：列1 の縁（基板の後ろの縁）、J5 の足の行の高さ
+        j5_mouth_y = PROTO02_POS[0] + PROTO02_SIZE.x;
+        j5_mouth_z = [for (r = J5_ROWS) proto02_hole(2, r)[1]];
+        j5_claw_y0 = min(J5_CLAW_Y) - USB_CLAW_T / 2;
+        // J8・W1 の穴の位置と曲げ半径
+        j8_y = [for (h = J8_HOLES) proto02_hole(h[0], h[1])[0]];
+        j8_z = [for (h = J8_HOLES) proto02_hole(h[0], h[1])[1]];
+        j8_r = 4 * WIRE_111641_D;
         r_led = LED_SEAT_D / 2 + LED_SLEEVE_T;
         cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2;
         servo_y = SERVO_AXIS.y - SG90_SHAFT_OFFSET;
@@ -522,11 +576,15 @@ module check_layout() {
             ["電源の線の立ち上がり", [[NOTCH_X - POWER_CABLE_D / 2, NOTCH_X + POWER_CABLE_D / 2], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], [0, J5_ROUTE_Z[1]]]],
             ["電源の線の渡り", [[NOTCH_X - POWER_CABLE_D / 2, BODY_IN.x], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], J5_ROUTE_Z]],
             ["電源の線の右の壁の爪と線", [[BODY_IN.x - POWER_CABLE_D - 1 - USB_CLAW_T, BODY_IN.x], [min(J5_CLAW_Y) - USB_CLAW_T / 2, max(J5_CLAW_Y) + USB_CLAW_T / 2], [J5_ROUTE_Z[0] - USB_CLAW_T, J5_ROUTE_Z[1]]]],
-            ["電源の基板の下の線の曲げの空き", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [0, PROTO02_POS[1]]]],
+            ["電源の基板の下の線の曲げの空き", [[BODY_IN.x - PROTO02_TB_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [0, PROTO02_POS[1]]]],
+            // J5 の口（列1 の縁、y＝基板の後ろの縁）から爪の前の縁までの、まっすぐ挿す所と S 字の曲げ
+            ["J5 の口の前の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [j5_mouth_y, j5_claw_y0], [j5_mouth_z[0] - J5_COND_R / 4, J5_ROUTE_Z[1]]]],
+            // J8・W1 の線を、口の高さから基板の上の端まで、部品面の内側で胴の内へ曲げる空き
+            ["J8・W1 の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH - 2 * j8_r, BODY_IN.x - PROTO02_DEPTH], [min(j8_y) - j8_r, max(j8_y) + j8_r], [min(j8_z), PROTO02_POS[1] + PROTO02_SIZE.y]]],
         ];
         // 挿してつながっている組（B1 と USB のプラグ、B3 と ENV-01）と、線を受ける組（曲げの空きの中に置く
         // USB の線の受け）と、電源の線の続いた区間（立ち上がり・渡り・爪）は、互いに接するか中にあるので比べない
-        joined = [[0, 4], [2, 3], [4, 5], [13, 14], [14, 15]];
+        joined = [[0, 4], [2, 3], [4, 5], [13, 14], [14, 15], [12, 17]];
         for (i = [0 : len(items) - 1], j = [0 : len(items) - 1])
             if (i < j && len([for (k = joined) if (k == [i, j]) k]) == 0)
                 assert(!hits(items[i][1], items[j][1]), str(items[i][0], " と ", items[j][0], " が重なる"));
@@ -537,8 +595,20 @@ module check_layout() {
         assert(d_usb >= 9, str("ENV-01 が USB のプラグと曲げに近い：", d_usb));
         assert(d_pi >= 40, str("ENV-01 が Pi に近い：", d_pi));
         assert(PI_POS.y + PI_PLAN.y + 1 <= REAR_LIP_Y0, "Pi が後ろの壁の差し込みの縁に近い");
+        // J5 の口までの区間（判断：TL）：まっすぐ挿す長さと、S 字の曲げの長さ √(d(4R − d))（d が 2R 以上なら 2R）が、
+        // 爪の前の縁と口の間に収まる。d は、壁ぎわの線の中心から口までの、x と z のずれを合わせた量。
+        // 口の x は分からない（端子台の口の高さは M4 で未確認）ので、部品の先（いちばん内側）とみなす（厳しい側）
+        j5_d = norm([(BODY_IN.x - (POWER_CABLE_D + 1) / 2) - (BODY_IN.x - PROTO02_DEPTH),
+                     (J5_ROUTE_Z[0] + POWER_CABLE_D / 2) - (j5_mouth_z[0] + j5_mouth_z[1]) / 2]);
+        j5_need = J5_STRAIGHT + (j5_d < 2 * J5_COND_R ? sqrt(j5_d * (4 * J5_COND_R - j5_d)) : 2 * J5_COND_R);
+        assert(j5_need + J5_BEND_MARGIN <= j5_claw_y0 - j5_mouth_y,
+               str("J5 の口の前の線の曲げが、余裕 ", J5_BEND_MARGIN, " を残して爪と口の間に収まらない：", j5_need, " > ", j5_claw_y0 - j5_mouth_y));
+        assert(min(j5_mouth_z) - (PI_STANDOFF_H + hp) >= J5_PIN_CLEAR, "J5 の口の高さが、Pi の裸の pin の先に近い");
         echo(str("モデルの値（現物で確かめていない）：ENV-01 から USB のプラグと曲げまで ", d_usb, "、Pi まで ", d_pi,
-                 "、電源の基板の上の端（", PROTO02_POS[1] + PROTO02_SIZE.y, "）、床から基板の下の端まで ", PROTO02_POS[1]));
+                 "、電源の基板の上の端（", PROTO02_POS[1] + PROTO02_SIZE.y, "）、床から基板の下の端まで ", PROTO02_POS[1],
+                 "、J5 の口の前の曲げ：要る長さ ", j5_need, "（ずれ ", j5_d, "）／爪までの長さ ", j5_claw_y0 - j5_mouth_y,
+                 "、J5 の口の高さ ", j5_mouth_z, "（裸の pin の先から ", min(j5_mouth_z) - (PI_STANDOFF_H + hp), "）",
+                 "、J8・W1 の穴の高さ ", j8_z, "、曲げ半径 ", j8_r, "、電源の基板の柱 ", PROTO02_MOUNT));
     }
 }
 

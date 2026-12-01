@@ -56,14 +56,7 @@ module ears() {
     for (s = [-1, 1]) {
         xc = s * (HEAD_W / 2 - EAR_INSET - EAR_BASE / 2);
         yf = HY0 + EAR_Y;
-        difference() {
-            ear_solid(xc, yf);
-            // 前の面のくぼみ。耳を先の周りに縮めて、後ろから前へ寄せた形で削る
-            intersection() {
-                translate([xc, -EAR_LEN + EAR_CUP, HEAD_H]) scale([0.7, 1, 0.75]) translate([-xc, 0, -HEAD_H]) ear_solid(xc, yf);
-                translate([-HEAD_W, -HEAD_D, HEAD_SHELL_H + EAR_CUP_FROM]) cube([2 * HEAD_W, 2 * HEAD_D, HEAD_H]);
-            }
-        }
+        ear_solid(xc, yf);
     }
 }
 
@@ -129,13 +122,30 @@ module horn_seat() {
     translate([0, 0, -1]) cylinder(d = HORN_CENTER_HOLE_D, h = FLOOR + 2);
 }
 
-// 底の後ろの右の、線を通す切り欠き。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
+// 底の前の右の、線を通す切り欠き。奥の端（出口）は (HEAD_CABLE_X, HEAD_CABLE_Y) で、そこから右の側面の
+// 下の縁まで横に開け、線を挿したまま横から滑り込ませる。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
 module cable_slot() {
     w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
     if (!is_undef(w))
-        translate([HEAD_CABLE_X - w / 2, HY1 - WALL - BACK_LIP - w, -1])
-            cube([w, w + BACK_LIP + WALL + 1, FLOOR + 2]);
+        hull() {
+            translate([HEAD_CABLE_X, HEAD_CABLE_Y, -1]) cylinder(d = w, h = FLOOR + 2);
+            translate([HEAD_W / 2 + 1 - 0.01, HEAD_CABLE_Y - w / 2, -1]) cube([0.01, w, FLOOR + 2]);
+        }
 }
+
+// 切り欠きが、ホーンの受けの溝と中心の穴に掛からない（溝の縁から 1 以上）。
+module check_cable_slot() {
+    long = need(HORN_ARM_LONG, "HORN_ARM_LONG");
+    w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
+    if (!is_undef(long) && !is_undef(w)) {
+        // x の向きの腕（y＝±HORN_ARM_W/2＋FIT）と、切り欠きの前後の縁の離れ
+        gap = min(abs(HEAD_CABLE_Y) - w / 2 - (HORN_ARM_W / 2 + FIT), HEAD_CABLE_X - w / 2 - (HORN_ARM_W / 2 + FIT));
+        echo(str("モデルの値（現物で確かめていない）：頭の底の線の切り欠きと、ホーンの受けの溝の離れ ", gap));
+        assert(gap >= 1, "頭の底の線の切り欠きが、ホーンの受けの溝に近すぎる");
+        assert(HEAD_CABLE_Y + w / 2 < 0 && HEAD_CABLE_X - w / 2 > HORN_CENTER_HOLE_D / 2, "切り欠きの向きが、この確かめの前提（前の右）と合わない");
+    }
+}
+check_cable_slot();
 
 module head_shell() {
     difference() {
