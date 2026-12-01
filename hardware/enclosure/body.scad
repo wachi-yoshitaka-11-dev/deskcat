@@ -641,6 +641,12 @@ module check_layout() {
         for (i = [0 : len(items) - 1], j = [0 : len(items) - 1])
             if (i < j && len([for (k = joined) if (k == [i, j]) k]) == 0)
                 assert(!hits(items[i][1], items[j][1]), str(items[i][0], " と ", items[j][0], " が重なる"));
+        // Q1 の本体（座りが未定なので上端は最大の PROTO02_Q1_H）が、J8・W1 の線の曲げの空きに掛からない。
+        // 部品の箱（items[8]）は Q1 を含むので、Q1 だけの箱で曲げの箱（items[18]）と比べる
+        q1 = proto02_hole(PROTO02_Q1_HOLE[0], PROTO02_Q1_HOLE[1]);
+        q1_box = [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T - PROTO02_Q1_H, BODY_IN.x],
+                  [q1[0] - PROTO02_Q1_BODY[0] / 2, q1[0] + PROTO02_Q1_BODY[0] / 2], [q1[1] - PROTO02_Q1_BODY[1] / 2, q1[1] + PROTO02_Q1_BODY[1] / 2]];
+        assert(!hits(q1_box, items[18][1]), str("Q1 の本体（上端 ", PROTO02_Q1_H, "）が ", items[18][0], " に掛かる"));
         // 離れの条件（判断：TL）：ENV-01 は、USB のプラグと曲げから 9 以上、Pi から 40 以上
         env_wide = [items[3][1][0], items[3][1][1]];
         d_usb = gap2(env_wide, [USB_SPACE[0], USB_SPACE[1]]);

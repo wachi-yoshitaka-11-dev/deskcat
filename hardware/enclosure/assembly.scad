@@ -118,7 +118,10 @@ module cable_checks() {
 SCAN_THETA = false;
 module lcd_slack_checks() {
     g = neck_gap();
-    if (!is_undef(g)) {
+    // tie_head と tie_slit は HEAD_CABLE_SLOT と CABLE_SLIT_W を使うので、cable_checks と同じく TBD では数えない
+    w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
+    ws = need(CABLE_SLIT_W, "CABLE_SLIT_W");
+    if (!is_undef(g) && !is_undef(w) && !is_undef(ws)) {
         hy0 = -HEAD_AXIS_FROM_FRONT;
         pin_y = hy0 + WALL + LCD_PANEL_T + LCD_PCB.z + LCD_WIRE_ROOT; // 基板の背の面から根元を立てた点
         pins = [for (i = [0 : LCD_HEADER_PINS - 1])

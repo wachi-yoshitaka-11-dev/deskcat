@@ -257,8 +257,12 @@ PROTO02_PCB_T = 1.6;         // [資料] hardware-bom.md の PROTO-02 の行（�
 PROTO02_SOLDER_SIDE = 2;     // [一般値] はんだ面の芯線（111641 の導体 0.75）と、はんだの盛りの高さの見込み。測っていない
 PROTO02_STANDOFF_H = 6;      // [一般値] 壁から基板の裏までの柱の高さ。ねじ 6 が、基板の厚みを 0 とみなしても柱の底を超えない
 PROTO02_STANDOFF_D = 7;      // [一般値] 柱の外径
-PROTO02_PART_H = 18.9;       // [資料] 部品面からいちばん高い部品の上端まで。F1（MF-R135）の高さ B の最大（plan.md の`寸法の出所`）
-PROTO02_DEPTH = PROTO02_STANDOFF_H + PROTO02_PCB_T + PROTO02_PART_H; // [計算] 26.5。右の壁の内側から部品の先まで
+PROTO02_F1_H = 18.9;         // [資料] F1（MF-R135）の部品面からの高さ B の最大（plan.md の`寸法の出所`）
+PROTO02_Q1_H = 20.9;         // [資料] Q1（2SJ334）の部品面から本体の上端までの最大の見込み。座りが未定なので最大で数える（plan.md の M2）
+PROTO02_Q1_HOLE = [10, 7];    // [正本] Q1 の真ん中の足（D）の穴（plan.md の部品の表。S (10,8)、D (10,7)、G (10,6)）
+PROTO02_Q1_BODY = [4.5, 10];  // [資料] Q1 の本体の厚み（列の向き）と長さ（行の向き）。datasheet の外形（plan.md の`F1 と Q1 の間隔`と図の説明）
+PROTO02_PART_H = max(PROTO02_F1_H, PROTO02_Q1_H); // [計算] 20.9。部品面からいちばん高い部品の上端まで
+PROTO02_DEPTH = PROTO02_STANDOFF_H + PROTO02_PCB_T + PROTO02_PART_H; // [計算] 28.5。右の壁の内側から部品の先まで
 PROTO02_TB_H = 11;           // [選択] 端子台（114217）の部品面からの高さの見込み。口の高さ（plan.md の M4）と合わせて現物で確かめる
 PROTO02_TB_DEPTH = PROTO02_STANDOFF_H + PROTO02_PCB_T + PROTO02_TB_H; // [計算] 右の壁の内側から端子台の先まで
 // 柱の中心 [y, z]（4本）
@@ -433,7 +437,7 @@ assert(is_list(LCD_BUNDLE_DS) && len(LCD_BUNDLE_DS) > 0, "LCD_BUNDLE_DS は [ ] 
 // 線から決まる首の角度の上限。留め位置の誤差の最悪で、どの束の太さでも、余りが ±45° で LCD_SLACK_MIN[0]、
 // この角度までで LCD_SLACK_MIN[1] 以上残る、いちばん大きい角度（SCAN_THETA で 46° から 1° 刻みで探して 81°。束 5 と 8 で決まる）から 1° 下げた
 // （毎回の assert は 5° おき。1° おきは SCAN_THETA のときに assert する）
-// （判断：TL）。`TBD`：モデルの値であり、束の太さを測って数え直し、通電せずに手で回して確かめるまで確定しない。
+// （判断：TL）。`TBD`：モデルの値であり、束の太さを測って数え直し、通電せず出力軸も回さずに、ホーンに嵌めない頭を首の軸の位置で回して確かめるまで確定しない。
 // #18 へは確定値ではなく上限の候補として申し送る（enclosure-and-neck.md）。
 NECK_CABLE_MAX = 80;       // [計算]
 LCD_HEADER_X = LCD_PCB.x / 2 - 2; // [選択] LCD の header の pin の x（基板の右の端から 2。測っていない）
