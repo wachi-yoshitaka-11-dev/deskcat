@@ -505,7 +505,8 @@ module servo_cutout() {
 // （判断：TL、2026-12-01。線の余りは assembly.scad の lcd_slack_checks）。
 // 正本は縁からとだけ書く。右の縁にしたのは選択で、頭の底の溝（軸の右）からいちばん近い縁であり、
 // 首がまっすぐのとき、切り込みの大部分が頭の下に隠れるため。束はそこから胴の中へ下り、頭の下の B2 へ行く。
-// 束は、切り込みの前と後ろに開けた穴1つずつに結束バンドを通して、軸から右へ LCD_TIE_SLIT_X の所に留める。
+// 束は、切り込みの前の床に左右に並べた穴2つの間の橋へ結束バンドで留め、切り込みの前の縁へ寄せる（LCD_TIE_SLIT_SIDE）。
+// 留め位置は軸から右へ LCD_TIE_SLIT_X。束の前後の位置は束の太さで決まる（切り込みの中で前後に動かない）。
 // servo の線がこの切り込みを通るかは、線が servo の本体から出る高さで決まる。高さと線の長さは記録が無いので、測って決める
 // （本体のうち胴の中にあるのは、底から SG90_F − FLOOR ＝ 約 14.6 まで。servo の下ではふたの下の面は BODY_IN.z で、
 // 差し込みの縁 LID_LIP は周りにしかない）。
@@ -514,12 +515,14 @@ module cable_slit() {
     if (!is_undef(w)) {
         translate([SERVO_AXIS.x + LID_SLIT_X0 - 0.01, SERVO_AXIS.y + LID_SLIT_Y - w / 2, BODY_IN.z - LID_LIP - 1])
             cube([BODY_IN.x - SERVO_AXIS.x - LID_SLIT_X0 + WALL + 1, w, LID_LIP + FLOOR + 2]);
-        for (y = lid_tie_holes_y(w))
-            translate([SERVO_AXIS.x + LCD_TIE_SLIT_X, SERVO_AXIS.y + y, BODY_IN.z - 1]) cylinder(d = LCD_TIE_HOLE_D, h = FLOOR + 2);
+        for (p = lid_tie_holes(w))
+            translate([SERVO_AXIS.x + p.x, SERVO_AXIS.y + p.y, BODY_IN.z - 1]) cylinder(d = LCD_TIE_HOLE_D, h = FLOOR + 2);
     }
 }
-// ふたの留め穴の中心の y（軸から）。切り込みの前と後ろ
-function lid_tie_holes_y(w) = [for (s = [-1, 1]) LID_SLIT_Y + s * (w / 2 + LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D / 2)];
+// ふたの留め穴の中心（軸から）。切り込みの寄せる縁から LCD_TIE_HOLE_GAP 離し、留め位置の左と右に橋の幅だけ離して並べる
+function lid_tie_holes(w) = [for (s = [-1, 1])
+    [LCD_TIE_SLIT_X + s * (LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D) / 2,
+     LID_SLIT_Y + LCD_TIE_SLIT_SIDE * (w / 2 + LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D / 2)]];
 // 切り込みが、servo の耳のねじの下穴に掛からない（耳は切り込みの左の servo の上にある）。
 // 切り込みは servo の切り抜きにつながるので、切り抜きの縁に残る肉が、耳を留めるねじの下穴を割らないことを見る。
 module check_cable_slit() {
@@ -534,13 +537,16 @@ module check_cable_slit() {
         // ふたの前の縁の差し込み（LID_LIP）と LED の筒より後ろ
         assert(SERVO_AXIS.y + LID_SLIT_Y - w / 2 > LED_SLEEVE_L + WALL, "ふたの線の切り込みが前の壁の近くに来る");
         // 留め穴：誤差の幅の留め位置が切り込みの中にあり、穴が servo の切り抜き・耳の下穴・前の差し込みの縁から離れる
-        assert(LCD_TIE_SLIT_X - LCD_TIE_TOL - LCD_BUNDLE_D / 2 >= LID_SLIT_X0, "ふたの留め位置が切り込みの左の端より左に来る");
-        assert(SERVO_AXIS.x + LCD_TIE_SLIT_X + LCD_TIE_TOL + LCD_BUNDLE_D / 2 <= BODY_IN.x, "ふたの留め位置が切り込みの右の端より右に来る");
-        assert(LCD_TIE_SLIT_X - LCD_TIE_HOLE_D / 2 - VENT_EDGE >= SG90_D / 2 + FIT, "ふたの留め穴が servo の切り抜きに近い");
-        for (y = lid_tie_holes_y(w)) {
-            assert(SERVO_AXIS.y + y - LCD_TIE_HOLE_D / 2 >= FIT + WALL + VENT_EDGE, "ふたの留め穴が前の差し込みの縁に掛かる");
+        dmax = max(LCD_BUNDLE_DS);
+        assert(abs(LCD_TIE_SLIT_SIDE) == 1, "LCD_TIE_SLIT_SIDE は −1（前）か 1（後ろ）");
+        assert(min(LCD_BUNDLE_DS) > 0 && dmax <= w, "数える束の太さが、切り込みの幅に入らない");
+        assert(LCD_TIE_SLIT_X - LCD_TIE_TOL - dmax / 2 >= LID_SLIT_X0, "ふたの留め位置が切り込みの左の端より左に来る");
+        assert(SERVO_AXIS.x + LCD_TIE_SLIT_X + LCD_TIE_TOL + dmax / 2 <= BODY_IN.x, "ふたの留め位置が切り込みの右の端より右に来る");
+        for (p = lid_tie_holes(w)) {
+            assert(p.x - LCD_TIE_HOLE_D / 2 - VENT_EDGE >= SG90_D / 2 + FIT, "ふたの留め穴が servo の切り抜きに近い");
+            assert(SERVO_AXIS.y + p.y - LCD_TIE_HOLE_D / 2 >= FIT + WALL + VENT_EDGE, "ふたの留め穴が前の差し込みの縁に掛かる");
             for (s = [-1, 1])
-                assert(norm([LCD_TIE_SLIT_X, y - (cy + s * pitch / 2)]) >= LCD_TIE_HOLE_D / 2 + SG90_EAR_PILOT_D / 2 + VENT_EDGE,
+                assert(norm([p.x, p.y - (cy + s * pitch / 2)]) >= LCD_TIE_HOLE_D / 2 + SG90_EAR_PILOT_D / 2 + VENT_EDGE,
                        "ふたの留め穴が servo の耳のねじの下穴に近い");
         }
     }
