@@ -3,7 +3,7 @@
 //! [Issue #16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16) の受け入れ条件
 //! （Device識別情報とcalibration処理の検証、raw値と変換値の観測）のうち、この段階では
 //! Chip ID と補正係数の読み出し、forced mode での測定開始、raw burst read を扱う。
-//! byte の復号・補償演算は host test 可能な `deskcat-env` が担う。
+//! byte の復号・補償演算は host test 可能な `deskcat_core::sensor::env` が担う。
 //!
 //! 製品buildは、`crate::env_report::EnvReporter`が同じdriverを呼んで60 sごとに測る（#487。`crate::i2c_bus`でtapとbusを共有する）。
 //! `main()`は`crate::run_i2c_bringup`からこのdriverを呼び、生byteをlogへ出す
@@ -59,7 +59,7 @@ use esp_idf_svc::sys::EspError;
 
 use crate::config;
 #[cfg(any(feature = "env-sample-16", deskcat_product_mode))]
-use deskcat_env::{CALIB_H_LEN, CALIB_TP_LEN, RAW_LEN};
+use deskcat_core::sensor::env::{CALIB_H_LEN, CALIB_TP_LEN, RAW_LEN};
 
 /// Chip ID register。Bosch BME280 Data Sheet Revision 1.24（module doc参照）。
 const REG_CHIP_ID: u8 = 0xD0;
@@ -146,7 +146,7 @@ impl Bme280 {
     }
 
     /// §4.2.2 Table 16 の連続した補正レジスタ 2 領域を読む。
-    /// byte の解釈は `deskcat_env::decode_calibration` が行う。
+    /// byte の解釈は `deskcat_core::sensor::env::decode_calibration` が行う。
     #[cfg(any(feature = "env-sample-16", deskcat_product_mode))]
     pub fn read_calibration(
         &self,

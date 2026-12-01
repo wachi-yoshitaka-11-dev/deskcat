@@ -4,7 +4,7 @@
 
 ## 実施前
 
-1. #15 の実機結果と使用した firmware commit、tap 設定、配線を記録する。しきい値、持続時間、最小間隔は [`deskcat-tap`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/crates/deskcat-tap/src/lib.rs) の暫定値であり、#15 の結果により評価する。この手順で変更しない。
+1. #15 の実機結果と使用した firmware commit、tap 設定、配線を記録する。しきい値、持続時間、最小間隔は [`deskcat_core::sensor::tap`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/crates/deskcat-core/src/sensor/tap/mod.rs) の暫定値であり、#15 の結果により評価する。この手順で変更しない。
 2. [`firmware/esp32/README.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build構成と通電) の構成表と [`power-budget.md`](../hardware/power-budget.md) の `DISP-01` 追加接続の手順を確認する。既定の製品 build は現時点で通電不可と記録されている。`tap-21,face-21,bringup-display-13` のデモ構成を使う場合も、同手順の前提と条件(7)の当日の人間の承認を満たす。Pi–ESP32 の信号線と給電は [`gpio-assignment.md`](../hardware/gpio-assignment.md) の `Pi–ESP32間のtransport` 節の条件に従う。**同節「信号線をつないでよい条件」3の承認済み試験に #22 は含まれていない。#22 のための Pi 接続は別途人間の承認が得られるまで行わない。**この手順は接続の承認を代替しない。
 3. ESP32 Flash / HIL 端末と Pi Runtime 端末を用意する。build の確定コマンドは [`verified-commands.md`](../toolchains/verified-commands.md) を参照する。Pi の実 serial port と HIL に検証済みコマンドはまだ無い。ESP32 の UART0 (USB) のログと Pi の `deskcatd` の stderr（systemd なら journal）を別々に、欠落しない形で保存する。UART1 は protocol に使う。servo 出力を使わない。
 4. firmware と Pi の build commit、build 構成、各 device・配線 revision、給電条件、作業者、日時、ログの保存場所を記録する。実機の条件と停止基準は [`Hardware Safety Policy`](../governance/hardware-safety-policy.md) に従う。
@@ -15,7 +15,7 @@ session が確立し、LCD の bring-up と neutral 描画が終わった状態�
 
 | 場所 | 期待するログ | 読み方 |
 |---|---|---|
-| ESP32 UART0 | `tap_detected decision=Send ... sent=N`（**製品 build は保留するため、見つけたときは `tap_detected decision=Hold`、送るときは `tap_confirmed decision=Send ... sent=N`**）、`tap_event_poll_start uptime_ms=A`、`pi_tx frames=[("tapped", E)]` | filter を通過し、同じ `sid` の `id=E` を UART1 に書いたこと。`D` は、送った `tapped` に対応する `tap_detected` の行（`tap-21` 構成は `decision=Send`、製品 build は `decision=Hold`）の `uptime_ms`（検出した `poll` の開始時刻）。同じ試行の `decision=DropTooSoon` 等の行は `D` に使わない。`A` は `tapped` を送ると決めた `poll` の開始時刻（`tap-21` 構成は検出した `poll`。**製品 build は保留（`deskcat_tap::TAP_CONFIRM_MS`）の後なので、検出より保留（`deskcat_tap::TAP_CONFIRM_MS`）の分以上後**）。`pi_uart_write_failed`／`pi_uart_write_stalled` がないことも確認する |
+| ESP32 UART0 | `tap_detected decision=Send ... sent=N`（**製品 build は保留するため、見つけたときは `tap_detected decision=Hold`、送るときは `tap_confirmed decision=Send ... sent=N`**）、`tap_event_poll_start uptime_ms=A`、`pi_tx frames=[("tapped", E)]` | filter を通過し、同じ `sid` の `id=E` を UART1 に書いたこと。`D` は、送った `tapped` に対応する `tap_detected` の行（`tap-21` 構成は `decision=Send`、製品 build は `decision=Hold`）の `uptime_ms`（検出した `poll` の開始時刻）。同じ試行の `decision=DropTooSoon` 等の行は `D` に使わない。`A` は `tapped` を送ると決めた `poll` の開始時刻（`tap-21` 構成は検出した `poll`。**製品 build は保留（`deskcat_core::sensor::tap::TAP_CONFIRM_MS`）の後なので、検出より保留（`deskcat_core::sensor::tap::TAP_CONFIRM_MS`）の分以上後**）。`pi_uart_write_failed`／`pi_uart_write_stalled` がないことも確認する |
 | Pi stderr | `tapped_received sid=S id=E esp_ts_ms=... pi_uptime_ms=... total=N` | 現在の ESP32 session で event が受理されたこと。`total` は daemon 起動からの受理件数で、Mind の cooldown で抑えた分も含む |
 | Pi stderr | `set_expression_queued id=C name=Surprised ...` | 感情 state が驚きを選び、表情 command を queue に入れたこと |
 | ESP32 UART0 | `pi_rx_set_expression sid=... id=C name=Surprised accepted`、`face_show name=Surprised`、`face_drawn name=Some(Surprised) uptime_ms=B` | command の受理、描画開始、最後の帯の後の描画完了。ACK 受理だけでは描画完了を意味しない |

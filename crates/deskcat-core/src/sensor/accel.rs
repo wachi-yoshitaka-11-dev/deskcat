@@ -3,15 +3,15 @@
 //!
 //! I2Cは知らない。レジスタへ書く(address, 値)の列と、読んだbyteの読み方と、集計だけを持ち、
 //! I2Cを動かすのは`firmware/esp32`の`crate::accel`・`crate::accel_sample`である（hostでtestできるように分けた）。
-//! tap検出の設定は`deskcat-tap`が持つ。**`BW_RATE`・`POWER_CTL`・`INT_ENABLE`・`INT_SOURCE`のaddressと、`BW_RATE_100_HZ`・`POWER_CTL_MEASURE`の値は、
-//! `deskcat-tap`の定数をそのまま再利用する**（二重に持たない。出所は同crateのcrate doc）。
+//! tap検出の設定は`sensor::tap`が持つ。**`BW_RATE`・`POWER_CTL`・`INT_ENABLE`・`INT_SOURCE`のaddressと、`BW_RATE_100_HZ`・`POWER_CTL_MEASURE`の値は、
+//! `sensor::tap`の定数をそのまま再利用する**（二重に持たない。出所は同moduleのdoc）。
 //!
 //! # 出所
 //!
 //! Analog Devices ADXL345 Data Sheet **Rev. E**（`datasheet.octopart.com`が配る版）を、PDFから文字を抽出して読んだ。
 //! register map（`DATA_FORMAT`・`DATAX0`〜`DATAZ1`・`FIFO_CTL`・`FIFO_STATUS`。`INT_SOURCE`のD0＝Overrunの読み方も）、
 //! Table 1（Sensitivity・Scale Factor・0 g Output）、Table 21（g range）、`FIFO`の節による。
-//! **`docs/hardware/sensor-datasheet-notes.md`が正とするRev. Gは、ブラウザで取得済みだが、CLI（curl）からは取得できず、この crate の register は Rev. G で読んでいない。**
+//! **`docs/hardware/sensor-datasheet-notes.md`が正とするRev. Gは、ブラウザで取得済みだが、CLI（curl）からは取得できず、この module の register は Rev. G で読んでいない。**
 //! 同文書がRev. Gで確認済みとして持つのは`BW_RATE`・`DATA_FORMAT`・Device IDなどで、`FIFO_CTL`・`FIFO_STATUS`・`DATAX0`のaddressと`INT_SOURCE`のOverrun bitは載っていない。
 //! Rev. E と Rev. G で、これらの記述が同じかは、独立に確認していない。
 //!
@@ -26,12 +26,10 @@
 //! - 0 g Output は X・Y が±150 mg、Z が±250 mg（Table 1）。静止の読みからこの値は直接出ない
 //!   （重力が乗るため）。**offsetの主張は、姿勢が分かる向きでの読みに限る。**
 
-#![no_std]
-
 // `BW_RATE`（`0x2C`）・`POWER_CTL`（`0x2D`）・`INT_ENABLE`（`0x2E`）のaddressと、`BW_RATE`の100 Hz（`0x0A`）、`POWER_CTL`の`Measure`（D3＝`0x08`）は、
-// `deskcat-tap`の定数を再利用する。`INT_SOURCE`（`0x30`）のaddressも同じ（`deskcat_tap::REG_INT_SOURCE`）。
-// この crate が持つのは、D0の`Overrun`の読み方（[`is_overrun`]）だけである。
-pub use deskcat_tap::{
+// `sensor::tap`の定数を再利用する。`INT_SOURCE`（`0x30`）のaddressも同じ（`super::tap::REG_INT_SOURCE`）。
+// この module が持つのは、D0の`Overrun`の読み方（[`is_overrun`]）だけである。
+pub use super::tap::{
     BW_RATE_100_HZ, POWER_CTL_MEASURE, REG_BW_RATE, REG_INT_ENABLE, REG_POWER_CTL,
 };
 /// `DATA_FORMAT`（address `0x31`）。reset値`0x00`。

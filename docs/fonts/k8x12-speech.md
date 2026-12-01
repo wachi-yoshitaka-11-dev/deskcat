@@ -29,7 +29,7 @@ script は archive の SHA-256 を固定してから k8x12.bdf を読む。入�
 文字を取得し、重複を除いて Unicode scalar 順に並べる。文字集合の SHA-256 を
 script に固定し、codec の対応が変われば生成を止める。全3,584字に公式 archive の
 字形があることを検査し、#23 の既存22字も残す。
-生成先は `crates/deskcat-face/src/speech_glyphs.rs` である。
+生成先は `crates/deskcat-core/src/face/speech_glyphs.rs` である。
 各字形は8×12 cell の行ごとの1 byte として記録し、bit 7 が左端に対応する。
 元 archive と全文字 font は repository に置かない。新しい package や実行時依存は無い。
 bitmap 本体は3,584×12 = 43,008 byte、Unicode scalar と bitmap を組にした

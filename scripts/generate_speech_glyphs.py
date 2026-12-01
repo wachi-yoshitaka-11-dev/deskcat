@@ -19,7 +19,7 @@ from zipfile import ZipFile
 
 ARCHIVE_SHA256 = "305ab94915ec3c8e1ada08f493ee5bfdd21e2710a97d7c4d4272444d8e18ff40"
 SOURCE = Path("crates/deskcat-domain/src/local_speech.rs")
-OUTPUT = Path("crates/deskcat-face/src/speech_glyphs.rs")
+OUTPUT = Path("crates/deskcat-core/src/face/speech_glyphs.rs")
 FONT_ASCENT = 10
 GLYPH_WIDTH = 8
 GLYPH_HEIGHT = 12

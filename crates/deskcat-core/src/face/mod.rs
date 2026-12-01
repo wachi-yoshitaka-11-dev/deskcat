@@ -1,6 +1,6 @@
 //! `set_expression`（Protocol §5.2）の表情を、LCD上の矩形の列として返す。
 //!
-//! このcrateはLCDもSPIも知らない。名前から「どの矩形をどの色で、どの順に塗るか」を返すだけであり、
+//! このmoduleはLCDもSPIも知らない。名前から「どの矩形をどの色で、どの順に塗るか」を返すだけであり、
 //! 塗るのは`firmware/esp32`の`crate::display`である（hostでtestできるように分けた）。
 //!
 //! # 値の扱い

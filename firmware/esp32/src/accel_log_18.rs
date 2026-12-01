@@ -39,12 +39,12 @@
 //!
 //! # 書き込み
 //!
-//! `deskcat_accel::SETUP`の順に書く（`accel-sample-15`と同じ。`INT_ENABLE`を0にするので、tapの機能も止まる）。**Device IDが`0xE5`のときだけ書く。**
+//! `deskcat_core::sensor::accel::SETUP`の順に書く（`accel-sample-15`と同じ。`INT_ENABLE`を0にするので、tapの機能も止まる）。**Device IDが`0xE5`のときだけ書く。**
 //! 一致しなければ何も書かず、threadを終える。`POWER_CTL`をstandbyへ戻す書き込みは足さない（電源が落ちるまで測定が続く）。
 //!
 //! # 確かめていないこと
 //!
-//! - **実機では動かしていない。**host testは無い（firmware crateはhostで動かせない）。復号・設定値は`deskcat_accel`のhost testが持つ。
+//! - **実機では動かしていない。**host testは無い（firmware crateはhostで動かせない）。復号・設定値は`deskcat_core::sensor::accel`のhost testが持つ。
 //! - 別threadの優先度・core固定が、servoの周期（`tick_min_ms`／`tick_max_ms`）に影響しないこと。
 //! - 1行のlogがUART0（115200 baud想定）へ出る時間。poll 1回の読み出しが最大8件のとき、1行が長くなり、連続して出すと、
 //!   他のthreadのlogを遅らせうる（main taskは動作中にlogを出さない）。
@@ -54,7 +54,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use deskcat_accel::{decode_sample, fifo_entries, is_overrun, SampleFault};
+use deskcat_core::sensor::accel::{decode_sample, fifo_entries, is_overrun, SampleFault};
 use esp_idf_svc::hal::cpu::Core;
 use esp_idf_svc::hal::delay::FreeRtos;
 use esp_idf_svc::hal::gpio::{InputPin, OutputPin};
@@ -196,9 +196,9 @@ fn run(mut driver: I2cDriver<'static>, started: Instant, deadline: Duration, sto
     }
     log::info!(
         "accel_log_18_configured data_format=0x{:02x} bw_rate=0x{:02x} fifo_ctl=0x{:02x} poll_interval_ms={POLL_INTERVAL_MS} warmup={WARMUP_SAMPLES}",
-        deskcat_accel::DATA_FORMAT_FULL_RES_2G,
-        deskcat_accel::BW_RATE_100_HZ,
-        deskcat_accel::FIFO_CTL_STREAM
+        deskcat_core::sensor::accel::DATA_FORMAT_FULL_RES_2G,
+        deskcat_core::sensor::accel::BW_RATE_100_HZ,
+        deskcat_core::sensor::accel::FIFO_CTL_STREAM
     );
 
     let mut counters = Counters::default();

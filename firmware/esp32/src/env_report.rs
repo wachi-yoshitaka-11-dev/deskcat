@@ -16,8 +16,8 @@
 //!
 //! 測定を始めたら、すぐにmain loopへ戻る。読みに行くのは、変換の時間が過ぎた後の周回である。
 //! 変換の時間は§9.1の式から取る。最大は`1.25 + 2.3·T + (2.3·P + 0.575) + (2.3·H + 0.575)` ms（T・P・Hはoversampling倍率）で、
-//! ×1／×1／×1は9.3 msである（`crate::env_sample`のdocが同じ式を引く）。`deskcat_env::CONVERSION_MAX_MS`はそれを切り上げた値である。
-//! 読みに行って`measuring`が立っていたら、[`POLL_INTERVAL_MS`]後に読み直し、`deskcat_env::DEADLINE_MS`を過ぎても終わらなければ
+//! ×1／×1／×1は9.3 msである（`crate::env_sample`のdocが同じ式を引く）。`deskcat_core::sensor::env::CONVERSION_MAX_MS`はそれを切り上げた値である。
+//! 読みに行って`measuring`が立っていたら、[`POLL_INTERVAL_MS`]後に読み直し、`deskcat_core::sensor::env::DEADLINE_MS`を過ぎても終わらなければ
 //! `not_ready`として数え、その周期の測定を捨てる。**1周回で行うI2C transactionは3回以下である**（下の「1周回の仕事」）。
 //! 実際に待つのは1 tick（`CONFIG_FREERTOS_HZ=100`で10 ms）単位である。
 //!
@@ -35,7 +35,7 @@
 //!
 //! # 送ってよい値（`environment` event）
 //!
-//! 測定が1回終わるたびに、範囲内の量だけを[`Environment`]へ詰める（`deskcat_env::Reading::publishable`）。**範囲外の量は省き、
+//! 測定が1回終わるたびに、範囲内の量だけを[`Environment`]へ詰める（`deskcat_core::sensor::env::Reading::publishable`）。**範囲外の量は省き、
 //! `out_of_range`へ数える。**送れる量が1つも無ければ、eventを作らない。**確立前に作ったeventは最新の1件だけ持ち**
 //! （古い1件は`superseded`へ数えて捨てる）、sessionが確立した後の最初の周回で送る。**送った後は持たない**（同じ値を送り直さない）。
 //! **欠測の周期（失敗、範囲外のみ、送れる量が無い周期）は、持っている未送出の1件も捨てる**（`stale_dropped`）。値は測定時刻を持たないため、
@@ -51,11 +51,11 @@
 //! # 確かめていないこと
 //!
 //! **このmoduleの振る舞いは、host testでも実機でも確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
-//! `esp_idf_svc`へ依存するため、host testでは動かせない。範囲の判定は`deskcat_env`のhost testが固定している。
+//! `esp_idf_svc`へ依存するため、host testでは動かせない。範囲の判定は`deskcat_core::sensor::env`のhost testが固定している。
 //! 実機の確認（`ENV-01`が周期どおりに測れること、`environment`がPiへ届くこと、tapの検出が遅れないこと）は、
 //! 実機の統合が持つ。**周期と変換待ちの実測は無い。**
 
-use deskcat_env::{
+use deskcat_core::sensor::env::{
     check_calibration_ready, check_identity, check_measurement_ready, classify_io_error,
     compensate, decode_calibration, decode_raw, start_conversion, Calibration, IoFault,
     RegisterFault,
@@ -256,7 +256,7 @@ impl EnvReporter {
         if let Err(err) = humidity {
             return self.io_fault("ctrl_hum_write", err, cycle_ms);
         }
-        // 周期と変換の期限は、forced modeの書き込みが成功した後の時刻から数える（順序は deskcat_env が固定する）。
+        // 周期と変換の期限は、forced modeの書き込みが成功した後の時刻から数える（順序は deskcat_core::sensor::env が固定する）。
         let sensor = &self.sensor;
         let bus = &self.bus;
         let forced = start_conversion(

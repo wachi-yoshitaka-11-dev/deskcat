@@ -842,7 +842,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "docs/hardware/bom.md", "docs/experiments/exp-1.md",
             "scripts/README.md", "scripts/test_hooks.py", "docs/CONTRIBUTING.md",
             "crates/deskcat-pi/src/lib.rs", "crates/deskcat-protocol/Cargo.toml",
-            "crates/deskcat-face/src/lib.rs", "crates/deskcat-env/src/lib.rs",
+            "crates/deskcat-core/src/lib.rs", "crates/deskcat-core/src/sensor/env.rs",
             "firmware/esp32/Cargo.toml", "firmware/esp32/srcx/a.rs",
             "hardware/README.md", "hardware/measurement/test_adc_stream_rate.py",
             "hardware/wokwi/esp32-boot-pulls/diagram.json",

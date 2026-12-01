@@ -13,11 +13,7 @@ on:
       # crates/だけの変更でfirmware buildが壊れても検知できない。
       - "crates/deskcat-protocol/**"
       - "crates/deskcat-servo/**"
-      - "crates/deskcat-face/**"
-      - "crates/deskcat-accel/**"
-      - "crates/deskcat-tap/**"
-      - "crates/deskcat-env/**"
-      - "crates/deskcat-touch/**"
+      - "crates/deskcat-core/**"
       - ".github/workflows/firmware.yml"
   push:
     branches:
@@ -29,11 +25,7 @@ on:
       - "Cargo.lock"
       - "crates/deskcat-protocol/**"
       - "crates/deskcat-servo/**"
-      - "crates/deskcat-face/**"
-      - "crates/deskcat-accel/**"
-      - "crates/deskcat-tap/**"
-      - "crates/deskcat-env/**"
-      - "crates/deskcat-touch/**"
+      - "crates/deskcat-core/**"
       - ".github/workflows/firmware.yml"
   workflow_dispatch:
 
