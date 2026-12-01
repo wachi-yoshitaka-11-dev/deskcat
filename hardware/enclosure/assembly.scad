@@ -90,6 +90,7 @@ module cable_checks() {
             }
         }
         dmax = max(LCD_BUNDLE_DS);
+        assert(min(LCD_BUNDLE_DS) > 0 && dmax <= w, "数える束の太さが、頭の底の溝の幅に入らない");
         // 束が servo の本体の上に来ない：頭の切り欠きのどの点も、軸から servo の本体の角＋束の半分の太さ＋1 より外
         rc = sqrt(pow(SG90_B / 2 + abs(SG90_SHAFT_OFFSET), 2) + pow(SG90_D / 2, 2));
         r_slot = HEAD_CABLE_X - w / 2; // 切り欠きは x ≥ これ の帯（前後にまっすぐ）
@@ -110,9 +111,10 @@ module cable_checks() {
 // みなさない（摩擦と曲がりで止まりうる）。寄せた向きの位置は束の太さで決まり、縁に沿う向きには LCD_TIE_TOL の
 // 誤差の最悪で数える（頭は前後、ふたは左右）。束の太さは測っていないので、LCD_BUNDLE_DS のどの太さでも通す。
 // 曲がりとたるみは式に無い。B2 の挿し口が板の後ろの端に来ると、束は J8 の曲げを避けて回る（LCD_PATH_ALLOW）。
-// 角度は ±45° と、線から決まる上限 ±NECK_CABLE_MAX（その間は 5° おき）で見る。
-// -D SCAN_THETA=true を渡すと、束の太さごとに、余りが ±45° から 1° おきに見て下限を保ついちばん大きい角度を ECHO に出す
-// （NECK_CABLE_MAX を出し直すときに使う。数十秒かかる）。
+// 毎回の確かめは、±45° と、線から決まる上限 ±NECK_CABLE_MAX と、その間の 5° おきで見る（1° おきは時間がかかるため）。
+// -D SCAN_THETA=true を渡すと、束の太さごとに、余りを ±46° から 1° おきに見て下限を保ついちばん大きい角度を ECHO に出し、
+// それが NECK_CABLE_MAX 以上であること（46° から上限まで 1° おきに下限を保つこと）を assert する。走査は、余りの assert より
+// 先に行う（下限を割る太さでも角度を出すため）。NECK_CABLE_MAX を出し直すときと、束の太さを測って数え直すときに使う（数分かかる）。
 SCAN_THETA = false;
 module lcd_slack_checks() {
     g = neck_gap();
@@ -135,15 +137,17 @@ module lcd_slack_checks() {
             smax = worst(NECK_CABLE_MAX, bd);
             echo(str("モデルの値（現物で確かめていない）：束 ", bd, " で、LCD の線の余り（線 ", LCD_WIRE_LEN, " の申告から）0° ", s0,
                      "、±45° ", s45, "、±", NECK_CABLE_MAX, "° ", smax, "（下限 ", LCD_SLACK_MIN, "）"));
+            if (SCAN_THETA) {
+                bad = [for (A = [46 : 1 : 120]) if (worst(A, bd) < LCD_SLACK_MIN[1]) A];
+                top = len(bad) == 0 ? 120 : bad[0] - 1;
+                echo(str("モデルの値（現物で確かめていない）：束 ", bd, " で、余りが下限を保ついちばん大きい角度 ",
+                         len(bad) == 0 ? ">= 120" : top));
+                assert(top >= NECK_CABLE_MAX, str("束 ", bd, "、±", top + 1, "° で LCD の線の余りが下限を割る（1° おきの走査）"));
+            }
             assert(s45 >= LCD_SLACK_MIN[0], str("束 ", bd, "、±45° で LCD の線の余りが下限を割る：", s45));
             for (A = [50 : 5 : NECK_CABLE_MAX - 1])
                 assert(worst(A, bd) >= LCD_SLACK_MIN[1], str("束 ", bd, "、±", A, "° で LCD の線の余りが下限を割る：", worst(A, bd)));
             assert(smax >= LCD_SLACK_MIN[1], str("束 ", bd, "、±", NECK_CABLE_MAX, "° で LCD の線の余りが下限を割る：", smax));
-            if (SCAN_THETA) {
-                bad = [for (A = [46 : 1 : 120]) if (worst(A, bd) < LCD_SLACK_MIN[1]) A];
-                echo(str("モデルの値（現物で確かめていない）：束 ", bd, " で、余りが下限を保ついちばん大きい角度 ",
-                         len(bad) == 0 ? ">= 120" : bad[0] - 1));
-            }
         }
     }
 }
