@@ -177,7 +177,7 @@ GitHubへの書き込みで個別承認なしに行える操作は上記の列�
 ## Issueの命名
 
 Issue titleにprefixを付けない。`<概要>`だけの素の説明文にする。
-種別は`type:bug`／`type:feature`／`type:decision`／`type:experiment`／`type:maintenance`labelで表現する。
+種別は`type:bug`／`type:feature`／`type:decision`／`type:experiment`／`type:maintenance`／`type:implementation`labelで表現する。
 GitHubのIssue一覧はlabelを常にtitleの横に表示するため、titleにも同じ情報を重複して書く必要がない。
 
 `[Bug]`のようなbracket prefixや、`FND-001`／`GH-005`のような連番付きID形式は使わない。
