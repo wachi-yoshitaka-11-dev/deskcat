@@ -39,7 +39,7 @@ bit定義・pin定義・「規則を定義した」など別の意味であり�
 古い書き方だけを見ていたためである。**
 
 **どちらも問われているのは上限側である。**SG90は`5 V`を入れてよいか、BME280 moduleは
-`5 V`直結の可否である。**供給電圧の動作の下限は、[Hardware Safety Policy](../governance/hardware-safety-policy.md#5項目以外の扱い)の
+`5 V`直結の可否である。**供給電圧の動作の下限は、[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md#5項目以外の扱い)の
 対応表により一般値で開始してよい側にあり、この決定の動機には含まれない。**
 `HW-TBD-035`は、この格が決まらないために開いたままである。同行は
 「Q&A欄の回答を根拠として採るかは人間の判断であり、機械的には決まらない」と書いている。
@@ -127,7 +127,7 @@ datasheetと仕様表だけを一次資料とする。
 6. **この区分は根拠の格だけを定める。**AとBのどちらを要求するかはADR-0016が決める。
    **Aの値を乙で満たしても、要求はAのままである**
 7. 正本は[Hardware Safety Policy](../governance/hardware-safety-policy.md)の
-   「[一次資料に当たるもの](../governance/hardware-safety-policy.md#一次資料に当たるもの)」である
+   「[一次資料に当たるもの](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md#一次資料に当たるもの)」である
 8. **この区分は、安全要件5項目に効く値だけを対象とする。**5項目に効かない値は
    一般値で開始してよく、**甲乙丙を通す必要は無い。出所を問わない**（ADR-0014）
 

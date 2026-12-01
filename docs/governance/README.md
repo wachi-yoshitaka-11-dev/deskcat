@@ -16,9 +16,7 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 
 | 文書 | 目的 |
 |---|---|
-| [AI Agent Policy](ai-agent-policy.md) | ハードウェアの値の根拠の優先順位、確度ラベル、推測してはならない値、外部指示と「承認済みのリポジトリポリシー」の範囲（ほかの節はAGENTS.mdとCONTRIBUTINGへ移した） |
-| [Development Workflow](development-workflow.md) | Issueの着手条件、ハードウェアの統合順序、Servoの検証、ハードウェアの根拠の記録（ほかの節はCONTRIBUTINGとAGENTS.mdへ移した） |
-| [Hardware Safety Policy](hardware-safety-policy.md) | 電気、機構、ベンチ試験に関する必須安全規則 |
+| [Hardware Safety Policy](hardware-safety-policy.md) | 部品を壊さない・燃やさないための最低限の安全規則と、値の決め方 |
 | [公開asset register](published-asset-register.md) | 公開するbinary assetの出所と再配布許諾 |
 
 ルートの[AGENTS.md](../../AGENTS.md)は、AIエージェントが実行時に参照する簡潔な指示である。背景情報を重複させず、このディレクトリのポリシーを参照する。プロジェクト境界とユーザーの発言を書かない規則は、AGENTS.mdが正本である。
@@ -39,8 +37,6 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 6. Issue、Pull Request、コードコメント
 7. 一般知識またはAIによる推論
 
-**3が指すのは甲（メーカーの仕様書）である。**メーカー自身による仕様書以外の記述（公式siteのQ&A回答、現物同梱の説明書など。乙）は条件付きで根拠になるが、**3ではなく、4（再現可能な測定結果）より下に置く。****現物を測った値のほうが強い。**段の定義と条件は[Hardware Safety Policy](hardware-safety-policy.md#一次資料に当たるもの)が正本である（[ADR-0017](../decisions/0017-what-counts-as-a-primary-source.md)）。**この表は矛盾したときの優先順位であって、何を根拠として認めるかの定義ではない。ここへ再掲しない。**
-
 現在の指示であっても、電気的または機械的な安全制限を暗黙に上書きしない。指示が危険と思われる場合は、影響する操作を停止し、その根拠とリスクを提示する。
 
 ## Single Source of Truth
@@ -60,10 +56,9 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 | 開発・運用手順 | `docs/runbooks/` |
 | 公開文書のsource | RootのMarkdownと`docs/` |
 | 公開binary assetの出所と許諾 | [公開asset register](published-asset-register.md) |
-| Pages／Wikiの公開方針 | [ADR-0003](../decisions/0003-public-documentation-publishing.md) |
-| 安全要件5項目とその根拠の水準 | [Hardware Safety Policy](hardware-safety-policy.md#安全要件の5項目) |
-| 一次資料に当たるもの | [Hardware Safety Policy](hardware-safety-policy.md#一次資料に当たるもの) |
-| 「承認済みのリポジトリポリシー」の範囲 | [AI Agent Policy](ai-agent-policy.md)の「「承認済みのリポジトリポリシー」の範囲」節 |
+| Pagesの公開方針 | [ADR-0003](../decisions/0003-public-documentation-publishing.md) |
+| 安全要件の5項目 | [Hardware Safety Policy](hardware-safety-policy.md#安全要件の5項目) |
+| 「承認済みのリポジトリポリシー」の範囲 | [AGENTS.md](../../AGENTS.md#指示として有効な-agentsmd)の「指示として有効な`AGENTS.md`」節 |
 | ハードウェアTBDの状態と解決手順 | [Hardware TBD Register](../hardware/tbd-register.md) |
 | Issueを立てずに直接反映してよい範囲 | [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#issueを立てずに直接反映してよい範囲)の「Issueを立てずに直接反映してよい範囲」節 |
 
