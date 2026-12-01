@@ -42,8 +42,13 @@ module neck_checks() {
         r = sqrt(pow(HEAD_W / 2, 2) + pow(HEAD_D / 2, 2));
         echo(str("モデルの値（現物で確かめていない）：頭の底の角がふたに触れる傾き ",
                  atan(g / r), " 度（軸から ", r, " の点）"));
-        // 回しても、頭の底はふたの外へ出ない（ふたの上で傾いたときの受けが、どの角度でもある）
-        assert(r < min(BODY_OUT.x, BODY_OUT.y) / 2, "回すと頭の底の角がふたの外へ出る");
+        // 軸を前寄り（前の壁から SERVO_AXIS.y）に置いたので、頭の底の角は、回すとふたの前の縁の外へ出る。
+        // 頭の底とふたは平らで、隙間は角度で変わらない（外へ出ても胴には当たらない）。前へ傾いたときは、
+        // ふたの前の縁（軸から SERVO_AXIS.y + WALL）で受ける。その傾きを出す（いちばん大きい側）。
+        d_front = SERVO_AXIS.y + WALL;
+        echo(str("モデルの値（現物で確かめていない）：頭が前へ傾いて、底がふたの前の縁に触れる傾き ",
+                 atan(g / d_front), " 度（軸から ", d_front, "）"));
+        assert(d_front < r, "ふたの前の縁が頭の底の外にあり、前へ傾いたときの受けを出せない");
     }
 }
 
@@ -53,12 +58,13 @@ module cable_checks() {
     ws = need(CABLE_SLIT_W, "CABLE_SLIT_W");
     if (!is_undef(g) && !is_undef(w) && !is_undef(ws)) {
         // 頭の底の切り欠きの中心（頭の座標。head.scad の cable_slot と同じ式）
-        p = [HEAD_CABLE_X, HY1 - WALL - BACK_LIP - w / 2];
+        p = [HEAD_CABLE_X, HEAD_CABLE_Y];
+        assert(abs(HEAD_CABLE_Y - (HY1 - WALL - BACK_LIP - w / 2)) < 1e-6, "HEAD_CABLE_Y が head.scad の切り欠きの位置と合わない");
         // ふたの切り込みの、頭の切り欠きにいちばん近い点（軸からの座標。body.scad の cable_slit）
-        // 切り込みは軸の位置（y＝0）から後ろの縁（y＝BODY_IN.y / 2）まで。その上でいちばん近い点を取る
+        // 切り込みは出口の真下（x＝HEAD_CABLE_X）から右の縁（x＝BODY_IN.x − SERVO_AXIS.x）まで、y＝HEAD_CABLE_Y
         for (a = ANGLES) {
             pa = rot(p, a);
-            q = [HEAD_CABLE_X, min(max(pa.y, 0), BODY_IN.y / 2)];
+            q = [min(max(pa.x, HEAD_CABLE_X), BODY_IN.x - SERVO_AXIS.x), HEAD_CABLE_Y];
             d = norm(pa - q);
             echo(str("モデルの値（現物で確かめていない）：", a, " 度で、線の出口どうしの水平の離れ ", d,
                      "、まっすぐ渡す長さ ", sqrt(d * d + g * g)));

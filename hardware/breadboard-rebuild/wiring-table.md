@@ -62,47 +62,51 @@
 
 ## 柔らかい線（両端オス）
 
-| ID | 端1 | 端2 | 信号 | 色 | 組み直した直後 |
-|---|---|---|---|---|---|
-| S1 | B1 ＋26 | B2 b1 | 3V3（J2-1 から） | 赤 | 挿す |
-| S2 | B1 −26 | B2 b2 | GND | 黒 | 挿す |
-| S3 | B1 ＋27 | B3 b10 | 3V3（J2-1 から） | 赤 | 挿す |
-| S4 | B1 −27 | B3 b11 | GND | 黒 | 挿す |
-| S5 | B1 A14 | B2 b3 | GPIO22（LCD-CS） | 茶 | 挿す |
-| S6 | B1 A23 | B2 b4 | GPIO16（LCD-RST） | 橙 | 挿す |
-| S7 | B1 A22 | B2 b5 | GPIO17（LCD-DC） | 黄 | 挿す |
-| S8 | B1 A13 | B2 c6 | GPIO23（LCD-MOSI） | 緑 | 挿す |
-| S9 | B1 A20 | B2 c7 | GPIO18（LCD-SCLK） | 青 | 挿す |
-| S10 | B1 A24 | B2 b8 | GPIO4（LCD-BL） | 紫 | 挿す |
-| S11 | B1 A19 | B2 c9 | GPIO19（LCD-MISO） | 灰 | 挿す |
-| S12 | B1 A17 | B2 b10 | GPIO21（TOUCH-CS） | 青 | 挿す |
-| S13 | B1 K16 | B2 b11 | GPIO34（TOUCH-IRQ） | 灰 | 挿す |
-| S14 | B1 K20 | B3 g3 | GPIO25（I2C SDA） | 白 | 挿す |
-| S15 | B1 K21 | B3 g2 | GPIO26（I2C SCL） | 茶 | 挿す |
-| S16 | B1 K14 | B3 f14 | GPIO36（ADC-3V3） | 白 | 挿す |
-| S17 | B1 K19 | B1 G4 | GPIO33（ADC-5V） | 緑 | 挿す |
-| S18 | B1 K30 | B1 G8 | 5V（J2-19 の 5V pin） | 青 | G8 側を先に挿し、K30 側を後に挿す（5 V の端を最後にする） |
-| S19 | B1 A26 | B1 G5 | GPIO2（LED-COMM） | 橙 | 挿す（USB を挿す前に挿し、窓の間は抜き差ししない。実機側の PM の決定、2026-10-31） |
-| S20 | B1 A21 | B1 G2 | GPIO5（LED-REACT） | 黄 | 挿す（USB を挿す前に挿し、窓の間は抜き差ししない。実機側の PM の決定、2026-10-31） |
-| S21 | B1 K23 | B1 F1 | GPIO14（PI-UART-RX） | 黄 | K23 側を抜いておく。挿すのは gpio-assignment.md の `信号線をつないでよい条件` を満たすときだけ（ESP32 側の端で抜き差しする） |
-| S22 | B1 K26 | B1 F2 | GPIO13（PI-UART-TX） | 橙 | K26 側を抜いておく。条件は S21 と同じ |
-| S23 | B1 K22 | B1 F3 | GPIO27（SERVO-PWM） | 黄 | 挿す |
-| S24 | B3 h3 | B3 b13 | GPIO25（I2C SDA） | 緑 | 挿す |
-| S25 | B3 h2 | B3 b15 | GPIO26（I2C SCL） | 橙 | 挿す |
-| S26 | B3 c10 | B3 の5列（ACCEL-01 上段の Vs）の、上段より上の空き穴（a 行） | 3V3（J2-1 から） | 赤 | 挿す |
-| S27 | B3 d11 | B3 の4列（ACCEL-01 上段の GND）の、上段より上の空き穴（a 行） | GND | 黒 | 挿す |
-| S28 | B3 の6列（ACCEL-01 上段の CS）の、上段より上の空き穴（a 行） | B3 の3列（ACCEL-01 上段の VDD）の、上段より上の空き穴（a 行） | 3V3（J2-1 から） | 赤 | 挿す |
-| S29 | B3 g4 | B3 i11 | GND | 黒 | 挿す |
+長さは、ユーザーの申告（2026-12-01、#829 の作業セッション C）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。
+
+| ID | 端1 | 端2 | 信号 | 色 | 長さ | 組み直した直後 |
+|---|---|---|---|---|---|---|
+| S1 | B1 ＋26 | B2 b1 | 3V3（J2-1 から） | 赤 | 20 cm | 挿す |
+| S2 | B1 −26 | B2 b2 | GND | 黒 | 20 cm | 挿す |
+| S3 | B1 ＋27 | B3 b10 | 3V3（J2-1 から） | 赤 | 20 cm | 挿す |
+| S4 | B1 −27 | B3 b11 | GND | 黒 | 20 cm | 挿す |
+| S5 | B1 A14 | B2 b3 | GPIO22（LCD-CS） | 茶 | 20 cm | 挿す |
+| S6 | B1 A23 | B2 b4 | GPIO16（LCD-RST） | 橙 | 20 cm | 挿す |
+| S7 | B1 A22 | B2 b5 | GPIO17（LCD-DC） | 黄 | 20 cm | 挿す |
+| S8 | B1 A13 | B2 c6 | GPIO23（LCD-MOSI） | 緑 | 20 cm | 挿す |
+| S9 | B1 A20 | B2 c7 | GPIO18（LCD-SCLK） | 青 | 20 cm | 挿す |
+| S10 | B1 A24 | B2 b8 | GPIO4（LCD-BL） | 紫 | 20 cm | 挿す |
+| S11 | B1 A19 | B2 c9 | GPIO19（LCD-MISO） | 灰 | 20 cm | 挿す |
+| S12 | B1 A17 | B2 b10 | GPIO21（TOUCH-CS） | 青 | 20 cm | 挿す |
+| S13 | B1 K16 | B2 b11 | GPIO34（TOUCH-IRQ） | 灰 | 20 cm | 挿す |
+| S14 | B1 K20 | B3 g3 | GPIO25（I2C SDA） | 白 | 20 cm | 挿す |
+| S15 | B1 K21 | B3 g2 | GPIO26（I2C SCL） | 茶 | 20 cm | 挿す |
+| S16 | B1 K14 | B3 f14 | GPIO36（ADC-3V3） | 白 | 20 cm | 挿す |
+| S17 | B1 K19 | B1 G4 | GPIO33（ADC-5V） | 緑 | 20 cm | 挿す |
+| S18 | B1 K30 | B1 G8 | 5V（J2-19 の 5V pin） | 青 | 20 cm | G8 側を先に挿し、K30 側を後に挿す（5 V の端を最後にする） |
+| S19 | B1 A26 | B1 G5 | GPIO2（LED-COMM） | 橙 | 20 cm | 挿す（USB を挿す前に挿し、窓の間は抜き差ししない。実機側の PM の決定、2026-10-31） |
+| S20 | B1 A21 | B1 G2 | GPIO5（LED-REACT） | 黄 | 20 cm | 挿す（USB を挿す前に挿し、窓の間は抜き差ししない。実機側の PM の決定、2026-10-31） |
+| S21 | B1 K23 | B1 F1 | GPIO14（PI-UART-RX） | 黄 | 20 cm | K23 側を抜いておく。挿すのは gpio-assignment.md の `信号線をつないでよい条件` を満たすときだけ（ESP32 側の端で抜き差しする） |
+| S22 | B1 K26 | B1 F2 | GPIO13（PI-UART-TX） | 橙 | 20 cm | K26 側を抜いておく。条件は S21 と同じ |
+| S23 | B1 K22 | B1 F3 | GPIO27（SERVO-PWM） | 黄 | 20 cm | 挿す |
+| S24 | B3 h3 | B3 b13 | GPIO25（I2C SDA） | 緑 | 20 cm | 挿す |
+| S25 | B3 h2 | B3 b15 | GPIO26（I2C SCL） | 橙 | 20 cm | 挿す |
+| S26 | B3 c10 | B3 の5列（ACCEL-01 上段の Vs）の、上段より上の空き穴（a 行） | 3V3（J2-1 から） | 赤 | 20 cm | 挿す |
+| S27 | B3 d11 | B3 の4列（ACCEL-01 上段の GND）の、上段より上の空き穴（a 行） | GND | 黒 | 20 cm | 挿す |
+| S28 | B3 の6列（ACCEL-01 上段の CS）の、上段より上の空き穴（a 行） | B3 の3列（ACCEL-01 上段の VDD）の、上段より上の空き穴（a 行） | 3V3（J2-1 から） | 赤 | 20 cm | 挿す |
+| S29 | B3 g4 | B3 i11 | GND | 黒 | 20 cm | 挿す |
 
 ## 板の外へ出る線（柔らかい線）
 
-| ID | 板の端 | 板の外の端 | 信号 | 色 | 組み直した直後 |
-|---|---|---|---|---|---|
-| X1 | B1 D5 | Pi の header pin 8（GPIO14 `TXD`） | PI_TXD（Pi pin 8 TXD 側） | 紫 | 板の側を挿す。Pi の header 側は挿していない（EXP-052）。以後の抜き差しは S21 の K23 側で行い、Pi の header 側では抜き差ししない |
-| X2 | B1 D6 | Pi の header pin 10（GPIO15 `RXD`） | PI_RXD（Pi pin 10 RXD 側） | 青 | 板の側を挿す。Pi の header 側は挿していない（EXP-052）。以後の抜き差しは S22 の K26 側で行い、Pi の header 側では抜き差ししない |
-| X3 | B1 A18 | Pi の header pin 39（GND） | GND | 黒 | A18 側を抜いておく。挿す前に、gpio-assignment.md の `信号線をつないでよい条件` の6の開放側の値を読む |
-| X4 | B1 D7 | サーボの plug の黄の穴 | SERVO_SIG（サーボの黄の線の側） | 黄 | D7 側を抜いておく。挿すのは #17 のサーボの試験、または #18 の段0・段1（docs/hardware/servo-safety-limits.md の「#18の校正（案）」の段0の2）の手順と承認に従うときだけ |
-| X5 | B1 −30 | 共通 GND（この組み直しの配置での線。`PROTO-02` を使う最終の構成（案B）では、ESP32 の GND の戻りは B1 のレール穴を通さず、J8− から ESP32 board の GND pin へ直接つなぐ。universal-board/plan.md の A7）（ESP32 の GND をサーボの GND と共通にする線） | GND | 黒 | −30 側を抜いておく。条件は X4 と同じ。#18 の試験の間は、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（同じ段0の2）。端子台S は #18 の試験の間だけの物である。組み直す前の基準線（EXP-034 の Wiring revision）は Git の履歴にある組み直す前の hardware/breadboard/layout.svg |
+長さは、ユーザーの申告（2026-12-01、#829 の作業セッション C）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。
+
+| ID | 板の端 | 板の外の端 | 信号 | 色 | 長さ | 組み直した直後 |
+|---|---|---|---|---|---|---|
+| X1 | B1 D5 | Pi の header pin 8（GPIO14 `TXD`） | PI_TXD（Pi pin 8 TXD 側） | 紫 | 20 cm | 板の側を挿す。Pi の header 側は挿していない（EXP-052）。以後の抜き差しは S21 の K23 側で行い、Pi の header 側では抜き差ししない |
+| X2 | B1 D6 | Pi の header pin 10（GPIO15 `RXD`） | PI_RXD（Pi pin 10 RXD 側） | 青 | 20 cm | 板の側を挿す。Pi の header 側は挿していない（EXP-052）。以後の抜き差しは S22 の K26 側で行い、Pi の header 側では抜き差ししない |
+| X3 | B1 A18 | Pi の header pin 39（GND） | GND | 黒 | 20 cm | A18 側を抜いておく。挿す前に、gpio-assignment.md の `信号線をつないでよい条件` の6の開放側の値を読む |
+| X4 | B1 D7 | サーボの plug の黄の穴 | SERVO_SIG（サーボの黄の線の側） | 黄 | 20 cm | D7 側を抜いておく。挿すのは #17 のサーボの試験、または #18 の段0・段1（docs/hardware/servo-safety-limits.md の「#18の校正（案）」の段0の2）の手順と承認に従うときだけ |
+| X5 | B1 −30 | 共通 GND（この組み直しの配置での線。`PROTO-02` を使う最終の構成（案B）では、ESP32 の GND の戻りは B1 のレール穴を通さず、J8− から ESP32 board の GND pin へ直接つなぐ。universal-board/plan.md の A7）（ESP32 の GND をサーボの GND と共通にする線） | GND | 黒 | 20 cm | −30 側を抜いておく。条件は X4 と同じ。#18 の試験の間は、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（同じ段0の2）。端子台S は #18 の試験の間だけの物である。組み直す前の基準線（EXP-034 の Wiring revision）は Git の履歴にある組み直す前の hardware/breadboard/layout.svg |
 
 ## 首を通る LCD の14本（メスオス線のオス側を直接挿す）
 

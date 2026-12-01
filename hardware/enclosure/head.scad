@@ -16,26 +16,55 @@ $fn = 48;
 HY0 = -HEAD_AXIS_FROM_FRONT; // 殻の前の面
 HY1 = HY0 + HEAD_D;          // 殻の背の面
 
-// 前から見て角を丸めた形を、前の面から後ろへ押し出す。inset だけ内へ寄せる。
-// 奥行きは前の面（inset だけ後ろ）から、背の面の先まで。
-module head_outline(inset = 0) {
+// 前から見た形（角を HEAD_R で丸める）。inset だけ内へ寄せる。
+module head_profile(inset) {
     w = HEAD_W - 2 * inset;
-    h = HEAD_SHELL_H - 2 * inset;
     rr = HEAD_R - inset;
-    dd = HEAD_D - inset + (inset > 0 ? 1 : 0);
-    translate([0, HY0 + inset + dd, 0]) rotate([90, 0, 0]) linear_extrude(dd)
-        translate([-w / 2, inset]) offset(r = rr) offset(delta = -rr) square([w, h]);
+    translate([-w / 2, inset]) offset(r = rr) offset(delta = -rr) square([w, HEAD_SHELL_H - 2 * inset]);
 }
 
-// コンセプト画像の耳（見た目だけ）。
-module ears() {
-    for (s = [-1, 1])
-        hull() {
-            translate([s * (HEAD_W / 2 - EAR_INSET - EAR_BASE / 2), HY0 + HEAD_D * 0.4, HEAD_SHELL_H - HEAD_R / 2])
-                scale([EAR_BASE / 2, HEAD_D * 0.2, 1]) cylinder(r = 1, h = 1);
-            translate([s * (HEAD_W / 2 - EAR_INSET - EAR_BASE * 0.3), HY0 + HEAD_D * 0.4, HEAD_H - 1.5])
-                sphere(r = 1.5);
+// 前から見た形の、厚み t の板を y に置く（y から後ろへ t）。
+module head_slab(y, inset, t = 0.01) {
+    translate([0, y + t, 0]) rotate([90, 0, 0]) linear_extrude(t) head_profile(inset);
+}
+
+// 前から見た形を前の面から後ろへ押し出し、前の面の縁を HEAD_FRONT_R で丸める。inset だけ内へ寄せ、
+// 縁の丸めは外と同じ中心にする（壁の厚みを縁でも保つ）。奥行きは前の面（inset だけ後ろ）から、背の面の先まで。
+module head_outline(inset = 0) {
+    rf = max(HEAD_FRONT_R - inset, 0.5);
+    y0 = HY0 + inset;
+    dd = HEAD_D - inset + (inset > 0 ? 1 : 0);
+    hull() {
+        for (a = [0 : 15 : 90]) head_slab(y0 + rf * (1 - cos(a)), inset + rf * (1 - sin(a)));
+        head_slab(y0 + rf, inset, dd - rf);
+    }
+}
+
+// コンセプト画像の耳（見た目だけ）。前の面を立て、後ろへ厚くして横から見て三角にする。
+module ear_solid(xc, yf) {
+    hull() {
+        // 根元：前の面から後ろへ EAR_LEN の長さの、前の角を丸めた板
+        translate([xc, yf, HEAD_SHELL_H - HEAD_R]) hull() {
+            translate([0, EAR_FRONT, 0]) scale([EAR_BASE / 2, EAR_FRONT, 1]) cylinder(r = 1, h = 1);
+            translate([0, EAR_LEN - 1, 0]) scale([EAR_BASE / 2, 1, 1]) cylinder(r = 1, h = 1);
         }
+        translate([xc, yf + EAR_TIP_R * 0.8, HEAD_H - EAR_TIP_R]) scale([1, 0.8, 1]) sphere(r = EAR_TIP_R);
+    }
+}
+
+module ears() {
+    for (s = [-1, 1]) {
+        xc = s * (HEAD_W / 2 - EAR_INSET - EAR_BASE / 2);
+        yf = HY0 + EAR_Y;
+        difference() {
+            ear_solid(xc, yf);
+            // 前の面のくぼみ。耳を先の周りに縮めて、後ろから前へ寄せた形で削る
+            intersection() {
+                translate([xc, -EAR_LEN + EAR_CUP, HEAD_H]) scale([0.7, 1, 0.75]) translate([-xc, 0, -HEAD_H]) ear_solid(xc, yf);
+                translate([-HEAD_W, -HEAD_D, HEAD_SHELL_H + EAR_CUP_FROM]) cube([2 * HEAD_W, 2 * HEAD_D, HEAD_H]);
+            }
+        }
+    }
 }
 
 // LCD の基板の中心は、頭の x＝0（軸の上）、z＝LCD_CENTER_Z に置く。

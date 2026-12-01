@@ -20,55 +20,78 @@ module body_shell() {
     difference() {
         union() {
             body_outline();
-            front_paws();
-            tail();
-            feet();
+            legs();
         }
         // 中をくり抜く（ふたは別の部品）。角は外形と同じ中心で丸め、壁の厚みを角でも保つ
         linear_extrude(BODY_IN.z + 1) inner_plan(0);
         // 後ろの壁の厚みの分を、左右の壁ごと切り離す（後ろの壁の板がここに入る）
         rear_slab();
-        power_hole();
         led_holes();
         vent_holes();
     }
+    // 下の縁の丸めの内側の肉（外形の中だけ。外の丸みからはみ出さない）
+    intersection() {
+        inner_fill();
+        body_outline();
+    }
     led_sleeves();
-    // 床の上の板（B1、B2）の位置決め
-    translate([B1_POS.x, B1_POS.y, 0]) corner_guides([B1_SIZE.x, B1_SIZE.y], t = GUIDE_T);
-    translate([B2_POS.x, B2_POS.y, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], t = GUIDE_T);
-    // 前の壁の内側の B3（長い辺を横に、壁に貼る）
-    translate([B3_X, 0, B3_Z])
-        rotate([-90, 0, 0]) mirror([0, 1, 0]) corner_guides([BB601_SIZE.x, BB601_SIZE.y], len = B3_GUIDE_LEN, t = GUIDE_T);
+    // 床に寝かせる3枚の板の位置決め
+    for (b = [[B1_POS, B1_PLAN], [B2_POS, B2_PLAN], [B3_POS, B3_PLAN]])
+        translate([b[0].x, b[0].y, 0]) corner_guides(b[1], t = GUIDE_T);
     pi_standoffs();
+    usb_fork();
+    usb_claws();
+    j5_claws();
 }
 
 // Pi のねじの先が、柱の下穴の深さを超えないこと。基板の厚みは測っていないので 0 とみなす（厳しい側）。
-// 今の値（ねじ 6、柱 6）は、厚みを 0 とみなすと等しく、先が柱の底（右の壁の面）にちょうど届く。
+// 今の値（ねじ 6、柱 6）は、厚みを 0 とみなすと等しく、先が柱の底（床の面）にちょうど届く。
 // 実際は基板の厚みの分だけ浅くなるので、先は柱の底に届かない。作業リストの3で確かめる。
 // 等しいときは通す（厚み 0 は起こらない前提の上の境目のため。柱を伸ばして Pi の位置を動かすほどではない）。
-assert(PI_SCREW_L <= PI_STANDOFF_H, "Pi のねじの先が、柱の下穴の底を超えて右の壁に当たる");
+assert(PI_SCREW_L <= PI_STANDOFF_H, "Pi のねじの先が、柱の下穴の底を超えて床に当たる");
 
-// Pi Zero W を右の壁の内側に立てる、M2.5 の穴に合わせた柱4本。
+// Pi Zero W を床に寝かせる、M2.5 の穴に合わせた柱4本。
 module pi_standoffs() {
     short = need(PI_HOLE_PITCH_SHORT, "PI_HOLE_PITCH_SHORT");
     hole = need(PI_SCREW_HOLE_D, "PI_SCREW_HOLE_D");
-    if (!is_undef(short) && !is_undef(hole)) {
-        z0 = PI_POS_Z + (PI_SIZE.y - short) / 2;
-        for (dy = [0, PI_HOLE_PITCH_LONG], dz = [0, short])
-            translate([BODY_IN.x, PI_POS_Y + PI_HOLE_EDGE + dy, z0 + dz])
-                rotate([0, -90, 0]) difference() {
-                    cylinder(d = PI_STANDOFF_D, h = PI_STANDOFF_H);
-                    translate([0, 0, -0.1]) cylinder(d = hole, h = PI_STANDOFF_H + 0.2);
-                }
-    }
+    if (!is_undef(short) && !is_undef(hole))
+        for (p = pi_holes())
+            translate([p.x, p.y, 0]) difference() {
+                cylinder(d = PI_STANDOFF_D, h = PI_STANDOFF_H);
+                translate([0, 0, -0.1]) cylinder(d = hole, h = PI_STANDOFF_H + 0.2);
+            }
 }
 
-// 電源の線の入口（左の壁の後ろ寄り。正本）
-module power_hole() {
-    d = need(POWER_HOLE_D, "POWER_HOLE_D");
-    if (!is_undef(d))
-        translate([-WALL - 1, BODY_IN.y - POWER_HOLE_FROM_REAR, POWER_HOLE_Z])
-            rotate([0, 90, 0]) cylinder(d = d, h = WALL + 2);
+// Pi の取付穴の中心（上から見た x, y）。長い辺は前後の向き。
+function pi_holes() = [for (dx = [0, PI_HOLE_PITCH_SHORT], dy = [0, PI_HOLE_PITCH_LONG])
+    [PI_POS.x + PI_HOLE_EDGE + dx, PI_POS.y + PI_HOLE_EDGE + dy]];
+
+// ESP32 の USB の線の受け。プラグの先に床から立てる柱2本で、線を挟んで横へずれないようにする
+// （上は開ける。線の重さをプラグに掛けないため）。
+module usb_fork() {
+    cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2;
+    for (s = [-1, 1])
+        translate([cx + s * (USB_CABLE_W / 2 + USB_FORK_T / 2) - USB_FORK_T / 2, USB_FORK_Y - USB_FORK_T / 2, 0])
+            cube([USB_FORK_T, USB_FORK_T, USB_FORK_H]);
+}
+
+// ESP32 の USB の線を、左の壁ぞいに支える爪。壁から出した L の形で、上を開けて線を落とし込む。
+module usb_claws() {
+    for (y = USB_CLAW_Y)
+        translate([0, y - USB_CLAW_T / 2, USB_ROUTE_Z[0] - USB_CLAW_T]) {
+            cube([USB_CABLE_W + USB_CLAW_T, USB_CLAW_T, USB_CLAW_T]);                 // 底
+            translate([USB_CABLE_W, 0, 0]) cube([USB_CLAW_T, USB_CLAW_T, USB_ROUTE_Z[1] - USB_ROUTE_Z[0] + USB_CLAW_T]); // 外の柱
+        }
+}
+
+// 電源の線（J5 へ）を右の壁の内側で支える爪。USB の爪を右の壁へ鏡にした形。
+module j5_claws() {
+    w = POWER_CABLE_D + 1;
+    for (y = J5_CLAW_Y)
+        translate([BODY_IN.x, y - USB_CLAW_T / 2, J5_ROUTE_Z[0] - USB_CLAW_T]) mirror([1, 0, 0]) {
+            cube([w + USB_CLAW_T, USB_CLAW_T, USB_CLAW_T]);
+            translate([w, 0, 0]) cube([USB_CLAW_T, USB_CLAW_T, J5_ROUTE_Z[1] - J5_ROUTE_Z[0] + USB_CLAW_T]);
+        }
 }
 
 // LED を見せる前の壁の穴。外の面から窓（LED_WINDOW_D）、内側の面から LED の太さの受け（LED_SEAT_D）を
@@ -90,14 +113,11 @@ module led_sleeves() {
         }
 }
 
-// LED の窓と筒が、前の壁の平らな所に収まり、B3 の位置決め、ふたの差し込む縁、前足に当たらないこと。
+// LED の窓と筒が、前の壁の平らな所に収まり、ふたの差し込む縁に当たらないこと。
 module check_leds() {
     r = LED_SEAT_D / 2 + LED_SLEEVE_T;            // 筒の外の半径
-    b3_x0 = B3_X - BOARD_GAP - GUIDE_T;           // B3 の位置決めの縁の左の端
-    b3_x1 = B3_X + BB601_SIZE.x + BOARD_GAP + GUIDE_T;
     flat_x0 = CORNER_R - WALL;                     // 前の角の丸めが終わる所（内側）
     lid_z = BODY_IN.z - LID_LIP - FIT;             // ふたの差し込む縁の下の端
-    paw_top = PAW_HEIGHT - FLOOR;                  // 前足の上の端（床の内側の面から）
     assert(LED_WINDOW_D_MAX < LED_D - LED_TOL, "窓が（印刷で太くなると）LED より太く、LED が外へ抜ける");
     assert(LED_FRONT_SKIN < WALL, "窓の縁が前の壁より厚い");
     // 赤のつば（最大 LED_RED_FLANGE_D + LED_TOL）は受けより太くなりうるので、頭が窓の縁に着いたとき、
@@ -110,128 +130,158 @@ module check_leds() {
     assert(LED_RED_FLANGE_D + LED_TOL <= LED_SEAT_D || to_flange > seat_depth,
            "赤の LED のつばが、頭が窓の縁に着く前に筒に入り、受けに詰まる");
     assert(LED_PITCH > 2 * r, "LED の筒どうしが重なる");
-    for (x = LED_X) {
-        assert(apart([x - r, x + r], [b3_x0, b3_x1]), str("LED の筒が B3 の位置決めの縁に当たる：x ", x));
+    for (x = LED_X)
         assert(x - r >= flat_x0 && x + r <= BODY_IN.x - flat_x0, str("LED の筒が前の角の丸めに掛かる：x ", x));
-    }
     assert(LED_Z + r <= lid_z, "LED の筒が、ふたの差し込む縁に当たる");
-    assert(LED_Z - r >= paw_top, "LED の窓が前足に掛かる");
     echo(str("モデルの値（現物で確かめていない）：LED の筒の外の径 ", 2 * r, "、赤のつばの前の面から筒の後ろの端まで（下限。頭の入り込みと印刷の余裕を引いた後） ",
              to_flange - seat_depth, "、LED の頭が前の面から出る量（上限。窓の縁が印刷で薄くなった値） ", LED_DOME_IN_WINDOW - (LED_FRONT_SKIN - LED_PRINT_ALLOW),
-             "、筒の上の端からふたの縁まで ",
-             lid_z - (LED_Z + r), "、B3 の位置決めの縁から左の筒まで ", min(LED_X) - r - b3_x1,
+             "、筒の上の端からふたの縁まで ", lid_z - (LED_Z + r),
              "、右の筒から前の角の丸めまで ", BODY_IN.x - flat_x0 - (max(LED_X) + r)));
 }
 check_leds();
 
-// 通気の穴（作業リストの7）。吸う穴は床の ENV-01 の真下、吐く穴は右の壁の高い所。
+// --- 通気の穴 ---------------------------------------------------------------
+
+// 横の区画の各スリットの [y0, y1, z0, z1]
+function side_slots(blocks) = [for (b = blocks, k = [0 : b[2] - 1])
+    [b[0], b[0] + VENT_LEN, b[1] + k * VENT_PITCH, b[1] + k * VENT_PITCH + VENT_W]];
+// 床のスリットの [x0, x1]。m が真のときは左右の鏡の位置
+function floor_slots(m) = [for (x = VENT_FLOOR_X) let(c = m ? BODY_IN.x - x : x) [c - VENT_W / 2, c + VENT_W / 2]];
+
+// 左右の壁と床の穴。貫通（through）か、外から VENT_GROOVE_D の溝かを、区画ごとに選ぶ。
 module vent_holes() {
-    for (x = VENT_IN_X)
-        translate([x - VENT_W / 2, VENT_IN_Y[0], -FLOOR - 1]) cube([VENT_W, VENT_IN_Y[1] - VENT_IN_Y[0], FLOOR + 2]);
-    for (y = VENT_OUT_Y)
-        translate([BODY_IN.x - 1, y - VENT_W / 2, VENT_OUT_Z[0]]) cube([WALL + 2, VENT_W, VENT_OUT_Z[1] - VENT_OUT_Z[0]]);
+    // x0 の壁（左）と x1 の壁（右）。through なら壁を貫く
+    module side(blocks, right, through) {
+        d = through ? WALL + 2 : VENT_GROOVE_D + 1;
+        x = right ? (through ? BODY_IN.x - 1 : BODY_IN.x + WALL - VENT_GROOVE_D) : -WALL - 1;
+        for (s = side_slots(blocks)) translate([x, s[0], s[2]]) cube([d, s[1] - s[0], s[3] - s[2]]);
+    }
+    side(up_blocks(true), true, true);      // 右の上の後ろ：貫通（吐く）
+    side(up_blocks(false), true, false);    // 右の上の前：溝（内側に電源の基板）
+    side(up_blocks(false), false, true);    // 左の上の前：貫通（吐く）
+    side(up_blocks(true), false, false);    // 左の上の後ろ：溝
+    side(VENT_SIDE_LOW, false, true);   // 左の下：貫通（吸う）
+    side(VENT_SIDE_LOW, true, false);   // 右の下：溝
+    for (s = floor_slots(false))        // 床の左：貫通（吸う）
+        translate([s[0], VENT_FLOOR_Y[0], -FLOOR - 1]) cube([VENT_W, VENT_FLOOR_Y[1] - VENT_FLOOR_Y[0], FLOOR + 2]);
+    for (s = floor_slots(true))         // 床の右：溝
+        translate([s[0], VENT_FLOOR_Y[0], -FLOOR - 1]) cube([VENT_W, VENT_FLOOR_Y[1] - VENT_FLOOR_Y[0], VENT_GROOVE_D + 1]);
+    for (x = VENT_FLOOR_MID_X)          // 床の真ん中：貫通（吸う）
+        translate([x - VENT_W / 2, VENT_FLOOR_MID_Y[0], -FLOOR - 1]) cube([VENT_W, VENT_FLOOR_MID_Y[1] - VENT_FLOOR_MID_Y[0], FLOOR + 2]);
 }
+assert(VENT_GROOVE_D < WALL && VENT_GROOVE_D < FLOOR, "溝が壁か床を貫く");
 
-// 後ろの仮の脚（作業リストの7）。作業リストの8で後ろ足に置き換える。
-module feet() {
-    for (p = FOOT_POS)
-        translate([p.x, p.y, -FLOOR - FOOT_H]) cylinder(d = FOOT_D, h = FOOT_H + 0.01);
-}
-
-// ENV-01 の本体の範囲。a 行の穴と 1 列の穴から板の縁までの距離（TBD）を 0〜ENV_POS_TOL の幅で見込み、
-// B3 は位置決めの縁の中で BOARD_GAP だけ動くとする。返すのは [[x の最小, x の最大], [z の最小, z の最大]] の、
-// いちばん広い範囲と、どの場合にも本体が掛かる範囲。
-function env_x(e) = let(
-        x_right = B3_X + BB601_SIZE.x,                              // 板の右の辺（1 列の側）
-        c0 = x_right - e - (ENV_COLS[1] - 1) * BB_PITCH,            // 15 列の穴
-        c1 = x_right - e - (ENV_COLS[0] - 1) * BB_PITCH,            // 10 列の穴
-        over = (ENV_BOARD.x - (ENV_COLS[1] - ENV_COLS[0]) * BB_PITCH) / 2)
-    [c0 - over, c1 + over];
+// ENV-01 の本体の上から見た範囲 [[x0, x1], [y0, y1]]。e は、a 行の穴から板の左の辺まで、1 列の穴から
+// 板の後ろの辺までの距離（どちらも 0〜ENV_POS_TOL）。本体はピンの列から左へ ENV_BOARD.y だけ板の外へ出る。
+function env_box(e) = let(
+        yc = B3_POS.y + B3_PLAN.y - e - ((ENV_COLS[0] + ENV_COLS[1]) / 2 - 1) * BB_PITCH)
+    [[B3_POS.x + e - ENV_BOARD.y, B3_POS.x + e], [yc - ENV_BOARD.x / 2, yc + ENV_BOARD.x / 2]];
 
 module check_vents() {
     lid_z = BODY_IN.z - LID_LIP - FIT;
-    flat = CORNER_R - WALL;                               // 前の角の丸めが終わる所（内側）
-    b3_guide_x = [B3_X - BOARD_GAP - GUIDE_T + B3_GUIDE_LEN, B3_X + BB601_SIZE.x + BOARD_GAP + GUIDE_T - B3_GUIDE_LEN]; // 下の角の位置決めの内の端
-    // ENV-01 の本体：e は 1 列の穴から右の辺までの距離（0〜ENV_POS_TOL）、B3 の左右の動き BOARD_GAP も足す
-    wide = [env_x(ENV_POS_TOL)[0] - BOARD_GAP, env_x(0)[1] + BOARD_GAP];
-    env_low = B3_Z - BOARD_GAP - ENV_BOARD.y;             // a 行の穴が板の下の辺にあり、板が下へ動いた場合
-    assert(env_low >= ENV_FLOOR_CLEAR, str("ENV-01 の本体の下の端（", env_low, "）が床に近すぎる"));
-    assert(wide[0] >= b3_guide_x[0] && wide[1] <= b3_guide_x[1], "ENV-01 の本体が B3 の下の角の位置決めに掛かる");
-    for (e = [0, ENV_POS_TOL], d = [-BOARD_GAP, BOARD_GAP]) {
-        r = env_x(e) + [d, d];
-        hit = [for (x = VENT_IN_X) if (span([x - VENT_W / 2, x + VENT_W / 2], r)) x];
-        assert(len(hit) > 0, str("ENV-01 の下に吸う穴が無い（1 列から辺まで ", e, "、板のずれ ", d, "）"));
+    fill = EDGE_R_SIDE - WALL;                 // 横の下の縁の丸めの内側の肉の高さと幅
+    flat = CORNER_R - WALL;                    // 前の角の丸めが終わる所（内側）
+    // 横の区画
+    for (s = side_slots(concat(VENT_SIDE_UP, VENT_SIDE_LOW))) {
+        assert(s[0] >= flat + VENT_EDGE, str("横の穴が前の角の丸めに掛かる：y ", s[0]));
+        assert(s[1] + VENT_EDGE <= REAR_LIP_Y0, str("横の穴が後ろの壁の差し込みの縁に掛かる：y ", s[1]));
+        assert(s[2] >= fill + VENT_EDGE, str("横の穴が下の縁の丸めの肉に掛かる：z ", s[2]));
+        assert(s[3] + VENT_EDGE <= lid_z, str("横の穴が、ふたの差し込む縁に掛かる：z ", s[3]));
     }
-    // 吸う穴（床）：床に貼る板の位置決めの下に掛からない（掛かると板でふさがる）。前の角の丸めと脚を避ける
-    b1_y0 = B1_POS.y - BOARD_GAP - GUIDE_T;               // B1 の位置決めの前の端（B2 はさらに後ろ）
-    assert(VENT_IN_Y[1] + VENT_EDGE <= b1_y0, "吸う穴が、床に貼る B1 の下に掛かる");
-    assert(VENT_IN_Y[0] >= VENT_EDGE, "吸う穴が前の壁に近すぎる");
-    for (x = VENT_IN_X) {
-        assert(x - VENT_W / 2 >= flat + VENT_EDGE && x + VENT_W / 2 <= BODY_IN.x - flat - VENT_EDGE, str("吸う穴が前の角の丸めに掛かる：x ", x));
-        for (p = FOOT_POS)
-            assert(apart([x - VENT_W / 2, x + VENT_W / 2], [p.x - FOOT_D / 2 - VENT_EDGE, p.x + FOOT_D / 2 + VENT_EDGE])
-                   || !span([VENT_IN_Y[0], VENT_IN_Y[1]], [p.y - FOOT_D / 2 - VENT_EDGE, p.y + FOOT_D / 2 + VENT_EDGE]),
-                   str("吸う穴が脚に掛かる：x ", x));
-        // 前足の下へ伸ばした所（外形を囲む四角で見る。厳しい側）
-        for (px = PAW_X)
-            assert(apart([x - VENT_W / 2, x + VENT_W / 2], [px - PAW_R - VENT_EDGE, px + PAW_R + VENT_EDGE])
-                   || VENT_IN_Y[0] >= -WALL + PAW_DEPTH + VENT_EDGE,
-                   str("吸う穴が前足の下の支えに掛かる：x ", x));
+    // 区画どうしは重ならない（同じ壁の上の段と下の段）
+    for (a = VENT_SIDE_UP, b = VENT_SIDE_LOW)
+        assert(apart([a[0], a[0] + VENT_LEN], [b[0], b[0] + VENT_LEN])
+               || b[1] + (b[2] - 1) * VENT_PITCH + VENT_W + VENT_EDGE <= a[1], "横の上の段と下の段が重なる");
+    // 右の上の段の貫通の区画の内側に、電源の基板が来ない
+    for (s = side_slots(up_blocks(true)))
+        assert(apart([s[0], s[1]], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x])
+               || s[2] >= PROTO02_POS[1] + PROTO02_SIZE.y + VENT_EDGE, "右の上の穴を電源の基板がふさぐ");
+    // 左の下の段（貫通）は ENV-01 の横にあり、USB のプラグと線の受けがその前に来ない
+    for (b = VENT_SIDE_LOW, e = [0, ENV_POS_TOL]) {
+        yc = (env_box(e)[1][0] + env_box(e)[1][1]) / 2;
+        assert(yc > b[0] && yc < b[0] + VENT_LEN, str("左の下の穴が ENV-01 の横に無い（e ", e, "）"));
     }
-    for (i = [1 : len(VENT_IN_X) - 1]) assert(VENT_IN_X[i] - VENT_IN_X[i - 1] >= VENT_W + VENT_EDGE, "吸う穴どうしが近すぎる");
-    // 脚：4つ以上で、胴の内側の真ん中を前後左右から囲む（前だけだと後ろへ傾く）。重さの中心は測っていないので、
-    // 内側の真ん中で代える
+    assert(USB_SPACE[0][0] >= 2 * VENT_EDGE + USB_CABLE_W, "USB のプラグが左の壁に寄りすぎ、左の下の穴をふさぐ");
+    // 床の区画
+    all_floor = concat([for (m = [false, true], s = floor_slots(m)) [s, VENT_FLOOR_Y]],
+                       [for (x = VENT_FLOOR_MID_X) [[x - VENT_W / 2, x + VENT_W / 2], VENT_FLOOR_MID_Y]]);
+    for (r = all_floor) {
+        assert(r[0][0] >= fill + VENT_EDGE && r[0][1] <= BODY_IN.x - fill - VENT_EDGE, str("床の穴が横の下の縁の丸めの肉に掛かる：x ", r[0][0]));
+        // 脚の上に来ない（脚と脚の間から空気が入る）。脚は上から見た円の組ごとに、太い方の半径で見る
+        for (l = LEGS, i = [0 : len(l[0]) - 1], j = [i : len(l[0]) - 1])
+            assert(rect_seg_gap(r, [l[0][i].x, l[0][i].y], [l[0][j].x, l[0][j].y])
+                   >= max(l[0][i][2], l[0][j][2]) + VENT_EDGE, str("床の穴が脚に掛かる：x ", r[0][0], "、脚 ", l));
+    }
+    if (len(VENT_FLOOR_X) > 1)
+        for (i = [1 : len(VENT_FLOOR_X) - 1]) assert(VENT_FLOOR_X[i] - VENT_FLOOR_X[i - 1] >= VENT_W + VENT_EDGE, "床の穴どうしが近すぎる");
+    // USB の線の受けの柱の下に来ない
+    fork_x = let(cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2) [cx - USB_CABLE_W / 2 - USB_FORK_T - VENT_EDGE, cx + USB_CABLE_W / 2 + USB_FORK_T + VENT_EDGE];
+    fork_y = [USB_FORK_Y - USB_FORK_T / 2 - VENT_EDGE, USB_FORK_Y + USB_FORK_T / 2 + VENT_EDGE];
+    for (r = all_floor) assert(apart(r[0], fork_x) || apart(r[1], fork_y), "床の穴が USB の線の受けの下に入る");
+    // 床の貫通の穴は、どの板の下にも入らない（板でふさがる）。位置決めの縁を含めた範囲で見る
+    g = BOARD_GAP + GUIDE_T;
+    thru = concat([for (s = floor_slots(false)) [s, VENT_FLOOR_Y]],
+                  [for (x = VENT_FLOOR_MID_X) [[x - VENT_W / 2, x + VENT_W / 2], VENT_FLOOR_MID_Y]]);
+    for (b = [[B1_POS, B1_PLAN], [B2_POS, B2_PLAN], [B3_POS, B3_PLAN]], r = thru)
+        assert(apart(r[0], [b[0].x - g, b[0].x + b[1].x + g]) || apart(r[1], [b[0].y - g, b[0].y + b[1].y + g]),
+               str("床の穴が板の下に入る：x ", r[0][0]));
+    // ENV-01 のすぐ前：どの位置の幅でも、左の区画のスリットが ENV-01 の本体の x の範囲に1本以上まるごと入り、
+    // 区画の後ろの端が本体の前の縁の手前 VENT_FLOOR_ENV_GAP 以内にある（真下は脚と板で埋まる。判断：TL）
+    for (e = [0, ENV_POS_TOL]) {
+        eb = env_box(e);
+        hit = [for (s = floor_slots(false)) if (s[0] >= eb[0][0] && s[1] <= eb[0][1]) s];
+        assert(len(hit) > 0, str("ENV-01 の前に床の穴が無い（e ", e, "）"));
+        assert(VENT_FLOOR_Y[1] <= eb[1][0] && eb[1][0] - VENT_FLOOR_Y[1] <= VENT_FLOOR_ENV_GAP,
+               str("床の左の区画が ENV-01 の本体の前の縁から離れている（e ", e, "）"));
+    }
+    // 吸う穴の面積は、脚を変える前（844）を下回らない（判断：TL、2026-12-01）
+    assert(len(VENT_FLOOR_X) * VENT_W * (VENT_FLOOR_Y[1] - VENT_FLOOR_Y[0])
+           + len(VENT_FLOOR_MID_X) * VENT_W * (VENT_FLOOR_MID_Y[1] - VENT_FLOOR_MID_Y[0])
+           + len(side_slots(VENT_SIDE_LOW)) * VENT_W * VENT_LEN >= 844, "吸う穴の面積が前より小さい");
+    // 脚の底が、胴の内側の真ん中を前後左右から囲む。重さの中心は測っていない
+    // （Pi と電源の基板は右寄り、頭は前寄り。押して傾かないかは作業リストの3で確かめる）
     c = [BODY_IN.x / 2, BODY_IN.y / 2];
-    sup = concat([for (px = PAW_X) [px, -WALL]], FOOT_POS);   // 前足2つと、後ろの仮の脚
-    assert(len(sup) >= 4, "支えが4つより少ない");
     for (sx = [-1, 1], sy = [-1, 1])
-        assert(len([for (p = sup) if (sx * (p.x - c.x) > 0 && sy * (p.y - c.y) > 0) p]) > 0,
-               str("胴の真ん中の", sx < 0 ? "左" : "右", sy < 0 ? "前" : "後ろ", "に支えが無い"));
-    assert(FOOT_H > 0, "支えの高さが 0 で、底の隙間が無い");
-    // 吐く穴
-    pi_y0 = PI_POS_Y - PI_STANDOFF_D / 2;                 // Pi の前の端（柱の外を含む）
-    tail_y = BODY_IN.y - TAIL_FROM_REAR - TAIL_D / 2;     // 尻尾の付け根の前の端
-    for (y = VENT_OUT_Y) {
-        assert(y - VENT_W / 2 >= flat + VENT_EDGE, str("吐く穴が前の角の丸めに掛かる：y ", y));
-        assert(y + VENT_W / 2 + VENT_EDGE <= pi_y0, str("吐く穴が Pi の後ろに入る：y ", y));
-        assert(y + VENT_W / 2 + VENT_EDGE <= tail_y, str("吐く穴が尻尾に掛かる：y ", y));
+        assert(len([for (l = LEGS, p = l[0]) if (sx * (p.x - c.x) > 0 && sy * (p.y - c.y) > 0) p]) > 0,
+               str("胴の真ん中の", sx < 0 ? "左" : "右", sy < 0 ? "前" : "後ろ", "に脚が無い"));
+    assert(LEG_H > 0, "脚の厚みが 0 で、底の隙間が無い");
+    for (l = LEGS) assert((1 + LEG_SINK) * l[1] >= LEG_H + 1, str("脚の上の端が胴の底に届かない：", l));
+    // 脚は胴の外形（上から見た四角）の内側に収める。横と前へはみ出させない。後ろは、後ろの壁の下まで
+    for (l = LEGS, p = l[0]) {
+        assert(p.x - p[2] >= -WALL - 1e-6 && p.x + p[2] <= BODY_IN.x + WALL + 1e-6, str("脚が胴の横からはみ出る：", l));
+        assert(p.y - p[2] >= -WALL - 1e-6 && p.y + p[2] <= BODY_IN.y + WALL + 1e-6, str("脚が胴の前か後ろからはみ出る：", l));
     }
-    for (i = [1 : len(VENT_OUT_Y) - 1]) assert(VENT_OUT_Y[i] - VENT_OUT_Y[i - 1] >= VENT_W + VENT_EDGE, "吐く穴どうしが近すぎる");
-    assert(VENT_OUT_Z[1] + VENT_EDGE <= lid_z, "吐く穴が、ふたの差し込む縁に掛かる");
-    echo(str("モデルの値（現物で確かめていない）：ENV-01 の本体の x ", wide, "（幅を見込んだ範囲）、下の端 ", env_low,
-             "、吸う穴の面積 ", len(VENT_IN_X) * VENT_W * (VENT_IN_Y[1] - VENT_IN_Y[0]),
-             "、吐く穴の面積 ", len(VENT_OUT_Y) * VENT_W * (VENT_OUT_Z[1] - VENT_OUT_Z[0]), "、底の隙間 ", FOOT_H));
+    mid_area = len(VENT_FLOOR_MID_X) * VENT_W * (VENT_FLOOR_MID_Y[1] - VENT_FLOOR_MID_Y[0]);
+    echo(str("モデルの値（現物で確かめていない）：吸う穴の面積 ",
+             len(VENT_FLOOR_X) * VENT_W * (VENT_FLOOR_Y[1] - VENT_FLOOR_Y[0]) + mid_area + len(side_slots(VENT_SIDE_LOW)) * VENT_W * VENT_LEN,
+             "（床の左 ", len(VENT_FLOOR_X) * VENT_W * (VENT_FLOOR_Y[1] - VENT_FLOOR_Y[0]), "、床の真ん中 ", mid_area, "、左の下 ", len(side_slots(VENT_SIDE_LOW)) * VENT_W * VENT_LEN, "）、吐く穴の面積 ",
+             len(side_slots(VENT_SIDE_UP)) * VENT_W * VENT_LEN, "（右 ", len(side_slots(up_blocks(true))) * VENT_W * VENT_LEN,
+             "、左 ", len(side_slots(up_blocks(false))) * VENT_W * VENT_LEN, "）、底の隙間 ", LEG_H,
+             "、ENV-01 の本体 ", env_box(0), "〜", env_box(ENV_POS_TOL)));
 }
 check_vents();
 
-// コンセプト画像の前足。床の前の縁に、半球を2つ置く。底の外形のまま FOOT_H だけ下へ伸ばし、胴の前の支えにする。
-module front_paws() {
-    for (x = PAW_X)
-        translate([x, -WALL, -FLOOR]) {
-            paw();
-            translate([0, 0, -FOOT_H]) linear_extrude(FOOT_H + 0.01) projection(cut = true) translate([0, 0, -0.01]) paw();
-        }
-}
+// 2つの点を結ぶ線分と、点の距離
+function pt_seg(p, a, b) = let(ab = b - a, t = max(0, min(1, ((p - a) * ab) / max(ab * ab, 1e-9)))) norm(p - (a + t * ab));
+// 四角 [[x0, x1], [y0, y1]] と線分 ab の距離（四角の縁を 0.5 ごとに見る。脚の中心の線分は穴の外にあるので、縁の上の最小で足りる）
+function rect_seg_gap(r, a, b) = min(concat(
+    [for (x = [r[0][0] : 0.5 : r[0][1]], y = [r[1][0], r[1][1]]) pt_seg([x, y], a, b)],
+    [for (y = [r[1][0] : 0.5 : r[1][1]], x = [r[0][0], r[0][1]]) pt_seg([x, y], a, b)]));
 
-module paw() {
-    intersection() {
-        scale([1, PAW_DEPTH / PAW_R, PAW_HEIGHT / PAW_R]) sphere(r = PAW_R);
-        translate([-PAW_R, -PAW_DEPTH, 0]) cube([2 * PAW_R, PAW_DEPTH + PAW_R, PAW_HEIGHT]);
-    }
-}
-
-// コンセプト画像の尻尾。右の壁の外の後ろ寄りに、上へ巻いた形（見た目だけ）。
-// 後ろの壁には付けない（正本：後ろの壁には何も付けない）。
-module tail() {
-    translate([BODY_IN.x + WALL - 1, BODY_IN.y - TAIL_FROM_REAR, -FLOOR + TAIL_D / 2])
-        for (i = [0 : TAIL_SEGMENTS - 1]) {
-            a0 = i * 90 / TAIL_SEGMENTS;
-            a1 = (i + 1) * 90 / TAIL_SEGMENTS;
-            hull() {
-                translate([TAIL_R * (1 - cos(a0)), 0, TAIL_R * sin(a0)]) sphere(d = TAIL_D);
-                translate([TAIL_R * (1 - cos(a1)), 0, TAIL_R * sin(a1)]) sphere(d = TAIL_D);
+// 香箱座りの脚。上から見た円の列を隣どうしで包んでつないだ形を、楕円の断面で丸め、底を机の面で平らに切る。
+// 底は z＝−FLOOR − LEG_H（机）。胴の中へ出た所は、殻のくり抜きで消える。後ろの壁の下へ出た所は、後ろの壁が
+// 抜けるよう、胴の底より FIT 下で切る。
+module legs() {
+    z0 = -FLOOR - LEG_H;
+    difference() {
+        for (l = LEGS)
+            intersection() {
+                for (i = [0 : len(l[0]) - 2]) hull() for (p = [l[0][i], l[0][i + 1]])
+                    translate([p.x, p.y, z0 + LEG_SINK * l[1]]) scale([p[2], p[2], l[1]]) sphere(r = 1, $fn = 32);
+                translate([-100, -100, z0]) cube([400, 400, 200]);
             }
-        }
+        translate([-WALL - 20, BODY_IN.y, -FLOOR - FIT]) cube([BODY_OUT.x + 40, WALL + 20, max([for (l = LEGS) l[1]]) + 1]);
+    }
 }
 
 // --- 後ろの壁 ---------------------------------------------------------------
@@ -257,9 +307,64 @@ module outer_plan() {
     translate([-WALL, -WALL]) rounded_plan([BODY_OUT.x, BODY_OUT.y], CORNER_R, CORNER_R_REAR);
 }
 
-// 胴の外形（角を丸めた箱。ふたは含まない）
+// 横から見た形。前の面の下の縁だけを EDGE_R_FRONT で丸める（上と後ろは四角）。x の向きに長く押し出す。
+module side_profile() {
+    z0 = -FLOOR; z1 = BODY_IN.z + FLOOR; y0 = -WALL; y1 = BODY_IN.y + WALL;
+    translate([-WALL - 1, 0, 0]) rotate([90, 0, 90]) linear_extrude(BODY_OUT.x + 2)
+        hull() {
+            translate([y0 + EDGE_R_FRONT, z0 + EDGE_R_FRONT]) circle(r = EDGE_R_FRONT);
+            translate([y0, z1 - 0.01]) square(0.01);
+            translate([y1 - 0.01, z0]) square([0.01, z1 - z0]);
+        }
+}
+
+// 前から見た形。左右の面の下の縁だけを EDGE_R_SIDE で丸める（上は四角）。y の向きに長く押し出す。
+module front_profile() {
+    z0 = -FLOOR; z1 = BODY_IN.z + FLOOR; x0 = -WALL; x1 = BODY_IN.x + WALL;
+    translate([0, BODY_IN.y + WALL + 1, 0]) rotate([90, 0, 0]) linear_extrude(BODY_OUT.y + 2)
+        hull() {
+            for (x = [x0 + EDGE_R_SIDE, x1 - EDGE_R_SIDE]) translate([x, z0 + EDGE_R_SIDE]) circle(r = EDGE_R_SIDE);
+            translate([x0, z1 - 0.01]) square([x1 - x0, 0.01]);
+        }
+}
+
+// 胴の外形（上から見た形、横から見た形、前から見た形の重なり。ふたは含まない）
 module body_outline() {
-    translate([0, 0, -FLOOR]) linear_extrude(BODY_IN.z + FLOOR) outer_plan();
+    intersection() {
+        translate([0, 0, -FLOOR]) linear_extrude(BODY_IN.z + FLOOR) outer_plan();
+        side_profile();
+        front_profile();
+    }
+}
+
+// 下の縁の丸めの内側の肉。内側の直角の角に、外の丸めと同じ中心の丸み（半径 R − WALL）を残して足す。
+// 左右の下の縁は後ろの端（BODY_IN.y）まで通す。後ろの壁の差し込みの縁は、この肉を避けて削る（fill_clear）。
+module inner_fill() {
+    rs = EDGE_R_SIDE - WALL;
+    for (m = [0, 1]) translate([m * BODY_IN.x, 0, 0]) mirror([m, 0, 0])
+        rotate([-90, 0, 0]) linear_extrude(BODY_IN.y) mirror([0, 1, 0]) fill_corner(rs);
+    rf = EDGE_R_FRONT - WALL;
+    translate([BODY_IN.x, 0, 0]) rotate([0, -90, 0]) linear_extrude(BODY_IN.x) fill_corner(rf);
+}
+
+// 角 (0, 0) から正の向きの、半径 r の丸みの外の肉（2D）
+module fill_corner(r) {
+    difference() {
+        square([r, r]);
+        translate([r, r]) circle(r = r);
+    }
+}
+
+// 後ろの壁の差し込みの縁が、左右の下の縁の肉に当たらないよう、FIT だけ大きく削る形。
+// 差し込む縁の奥行き（y が BODY_IN.y − REAR_LIP − 1 から BODY_IN.y）と、中の空間（x ≥ 0、z ≥ 0）だけに掛ける。
+module fill_clear() {
+    rs = EDGE_R_SIDE - WALL;
+    for (m = [0, 1]) translate([m * BODY_IN.x, 0, 0]) mirror([m, 0, 0])
+        translate([0, BODY_IN.y - REAR_LIP - 1, 0]) rotate([-90, 0, 0]) linear_extrude(REAR_LIP + 1) mirror([0, 1, 0])
+            difference() {
+                square([rs + FIT, rs + FIT]);
+                translate([rs, rs]) circle(r = rs - FIT);
+            }
 }
 
 // 後ろの壁の厚みの板の範囲
@@ -289,15 +394,31 @@ module rear_panel() {
             }
             rear_lip();
         }
-        usb_notch();
+        fill_clear();
+        cable_notch();
     }
 }
 
-module usb_notch() {
-    w = need(USB_CABLE_D, "USB_CABLE_D");
-    if (!is_undef(w))
-        translate([B1_POS.x + B1_SIZE.x, BODY_IN.y - REAR_LIP - 1, -FLOOR - 1])
-            cube([w + 2 * BOARD_GAP, REAR_LIP + WALL + 2, FLOOR + w + 1]);
+// 電源の線を入れる切り欠き。後ろの壁の下の辺の、NOTCH_X の位置（尻尾の位置）。上の角を NOTCH_R で丸める。
+module cable_notch() {
+    p = need(POWER_CABLE_D, "POWER_CABLE_D");
+    if (!is_undef(p)) {
+        w = p + 2 * BOARD_GAP;
+        h = FLOOR + p + BOARD_GAP;
+        translate([NOTCH_X - w / 2, BODY_IN.y - REAR_LIP - 1, -FLOOR - 1]) rotate([90, 0, 0]) mirror([0, 0, 1])
+            linear_extrude(REAR_LIP + WALL + 2)
+                union() {
+                    hull() {
+                        square([w, 0.01]);
+                        for (x = [NOTCH_R, w - NOTCH_R]) translate([x, h + 1 - NOTCH_R]) circle(r = NOTCH_R);
+                    }
+                    // 下の口：板の下の辺で NOTCH_R だけ広げて面取りし、線を切り欠きへ導く（板の下の辺に乗って挟まれないように）
+                    hull() {
+                        translate([-NOTCH_R, 0]) square([w + 2 * NOTCH_R, 1]);
+                        translate([0, 1 + NOTCH_R]) square([w, 0.01]);
+                    }
+                }
+    }
 }
 
 // --- ふた -------------------------------------------------------------------
@@ -331,89 +452,98 @@ module servo_cutout() {
     }
 }
 
-// 線の切り込み：ふたの後ろの縁から、軸の位置（奥行きの真ん中）まで。頭の底の切り欠きの真下に置く
-// （HEAD_CABLE_X）。正本は縁からとだけ書く。
-// 後ろの縁にしたのは選択で、B2 が後ろ寄りにあるため。servo の線は、servo がふたの下に下がるので、
-// 胴の中にあり、この切り込みを通らない（正本の「同じふたの切り込みから」は、天板がふたの上にあった形）。
+// 線の切り込み：頭の底の線の出口の真下（軸から HEAD_CABLE_X、HEAD_CABLE_Y）から、ふたの右の縁まで横に入れる。
+// 正本は縁からとだけ書く。右の縁にしたのは選択で、頭を前寄りにしたため出口からいちばん近い縁であり、
+// 首がまっすぐのとき、切り込みの大部分が頭の下に隠れるため。束はそこから胴の中へ下り、頭の下の B2 へ行く。
+// servo の線は、servo がふたの下に下がるので胴の中にあり、この切り込みを通らない。
 module cable_slit() {
     w = need(CABLE_SLIT_W, "CABLE_SLIT_W");
     if (!is_undef(w))
-        translate([SERVO_AXIS.x + HEAD_CABLE_X - w / 2, SERVO_AXIS.y, BODY_IN.z - LID_LIP - 1])
-            cube([w, BODY_IN.y - SERVO_AXIS.y + WALL + 1, LID_LIP + FLOOR + 2]);
+        translate([SERVO_AXIS.x + HEAD_CABLE_X - w / 2, SERVO_AXIS.y + HEAD_CABLE_Y - w / 2, BODY_IN.z - LID_LIP - 1])
+            cube([BODY_IN.x - SERVO_AXIS.x - HEAD_CABLE_X + w / 2 + WALL + 1, w, LID_LIP + FLOOR + 2]);
 }
 
 // --- 確かめ -----------------------------------------------------------------
 
-// servo の本体の底が、B1 の上の ESP32 と、その上の線に当たらないか。
+// servo の本体の底が、B1 の上の ESP32 と、その上の線、板どうしの線の束（WIRE_TOP）、USB の線の通り道に当たらないか。
 module check_servo_clearance() {
     h = need(ESP32_H_ON_B1, "ESP32_H_ON_B1");
     ws = need(ESP32_WIRE_SPACE, "ESP32_WIRE_SPACE");
     if (!is_undef(h) && !is_undef(ws)) {
         servo_bottom = BODY_IN.z + FLOOR - SG90_F;
-        top = B1_SIZE.z + h + ws;
+        top = max(B1_SIZE.z + h + ws, WIRE_TOP);
         echo(str("モデルの値（現物で確かめていない）：servo の本体の底 ", servo_bottom,
-                 "、ESP32 の上の線の余裕の上 ", top, "、隙間 ", servo_bottom - top));
+                 "、ESP32 の上の線と板どうしの線の束の上 ", top, "、隙間 ", servo_bottom - top));
         assert(servo_bottom > top + SERVO_BOTTOM_CLEAR,
             str("servo の底 ", servo_bottom, " が ESP32 の上の線 ", top, " に近すぎる"));
     }
+    assert(USB_ROUTE_Z[0] > WIRE_TOP && USB_ROUTE_Z[1] + USB_CLAW_T <= BODY_IN.z - LID_LIP - FIT,
+           "USB の線の通り道が、線の束の上とふたの差し込む縁の下の間に無い");
 }
 
 // 2つの区間 [a0, a1] と [b0, b1] の重なりの長さ
 function span(a, b) = max(min(a[1], b[1]) - max(a[0], b[0]), 0);
 // 2つの区間が、隙間を空けて離れているか（接しているだけのときは false）
 function apart(a, b) = a[1] < b[0] || b[1] < a[0];
+// 箱 [[x0, x1], [y0, y1], [z0, z1]] どうしが重なるか（接しているだけのときは重ならない）
+function hits(a, b) = span(a[0], b[0]) > 0 && span(a[1], b[1]) > 0 && span(a[2], b[2]) > 0;
+// 上から見た2つの四角 [[x0, x1], [y0, y1]] の間の距離（重なれば 0）
+function gap2(a, b) = let(dx = max(a[0][0] - b[0][1], b[0][0] - a[0][1], 0), dy = max(a[1][0] - b[1][1], b[1][0] - a[1][1], 0))
+    sqrt(dx * dx + dy * dy);
 
-// Pi を右の壁に立てたときの張り出しを、B1 と、その右の ESP32 の USB の空き（正本の 28）を
-// 合わせた範囲と比べる。
-// - 固いもの（Pi の基板とヘッダー）と、ESP32 の測った高さまでの箱は、重ならないことを assert で確かめる
-//   （x と y では重なるので、高さで離れている必要がある）
-// - USB の線のプラグの高さは測っていない。線の余裕（Pi のヘッダーの先と、ESP32 の上）どうしの
-//   重なりと合わせて、ECHO に出し、作業リストの3で確かめる
-// - Pi の箱と、後ろの壁の差し込みの縁が重ならないことを assert で確かめる
-module check_pi_space() {
+// 胴の中の物を箱で表し、どの2つも重ならないことを確かめる。高さの分からない物（プラグ、線の曲げ）は、
+// [選択] の見込みの箱で表す。重ならないのはモデルの上でのことで、作業リストの3で現物を置いて確かめる。
+module check_layout() {
     hp = need(PI_H_HEADER, "PI_H_HEADER");
-    wp = need(PI_WIRE_SPACE, "PI_WIRE_SPACE");
     he = need(ESP32_H_ON_B1, "ESP32_H_ON_B1");
-    we = need(ESP32_WIRE_SPACE, "ESP32_WIRE_SPACE");
-    if (!is_undef(hp) && !is_undef(wp) && !is_undef(he) && !is_undef(we)) {
-        rigid_x = [BODY_IN.x - PI_STANDOFF_H - hp, BODY_IN.x]; // Pi の固いもの（柱、基板、ヘッダー）
-        wire_x = [rigid_x[0] - wp, BODY_IN.x];                 // 線の余裕まで含めた範囲
-        pi_y = [PI_POS_Y, PI_POS_Y + PI_SIZE.x];
-        pi_z = [PI_POS_Z, PI_POS_Z + PI_SIZE.y];
-        esp_x = [B1_POS.x, B1_POS.x + B1_SIZE.x + B1_USB_SPACE]; // B1 と USB の空き
-        esp_y = [B1_POS.y, B1_POS.y + B1_SIZE.y];
-        esp_top = B1_SIZE.z + he;       // 測った高さの上
-        wire_top = esp_top + we;        // 線の余裕の上
-        rigid = [span(rigid_x, esp_x), span(pi_y, esp_y), span(pi_z, [0, esp_top])];
-        assert(apart(rigid_x, esp_x) || apart(pi_y, esp_y) || pi_z[0] > esp_top,
-            str("Pi の固いものが、B1 の上の ESP32 と USB の空きに掛かるか接する（x ", rigid[0], " × y ", rigid[1],
-                " × z ", rigid[2], "）"));
-        // 線の余裕どうしの重なりは、ESP32 のある B1 の上だけで数える（USB の空きの上に ESP32 の線は無い）
-        b1_x = [B1_POS.x, B1_POS.x + B1_SIZE.x];
-        ov = [span(wire_x, b1_x), span(pi_y, esp_y), span(pi_z, [0, wire_top])];
-        echo(str("モデルの値（現物で確かめていない）：Pi の張り出し ", BODY_IN.x - wire_x[0],
-                 "（固いものは ", BODY_IN.x - rigid_x[0], "）、Pi の下の端の高さ ", pi_z[0],
-                 "、ESP32 の測った高さの上 ", esp_top, "。Pi の固いものは、USB の空きの上に x ", rigid[0],
-                 " × y ", rigid[1], " で掛かる（USB の線のプラグの高さは測っていない）。",
-                 "線の余裕どうしの B1 の上での重なり x ", ov[0], " × y ", ov[1], " × z ", ov[2]));
-        assert(apart(wire_x, [B2_POS.x, B2_POS.x + BB601_SIZE.x]) || apart(pi_y, [B2_POS.y, B2_POS.y + BB601_SIZE.y]),
-            "Pi の張り出しが B2 に掛かるか接する");
-        // 後ろの壁の差し込みの縁（右の脚と床の帯）。Pi の y の範囲が縁の前の面より前なら、どちらにも掛からない
-        lip_y = [REAR_LIP_Y0, BODY_IN.y];
-        assert(apart(pi_y, lip_y), "Pi が後ろの壁の差し込みの縁に掛かるか接する");
-        // 頭の線の束は、ふたの切り込み（cable_slit）から胴の中へ下り、Pi の線の余裕の上を通る
-        sw = need(CABLE_SLIT_W, "CABLE_SLIT_W");
-        if (!is_undef(sw)) {
-            slit_x = [SERVO_AXIS.x + HEAD_CABLE_X - sw / 2, SERVO_AXIS.x + HEAD_CABLE_X + sw / 2];
-            slit_y = [SERVO_AXIS.y, BODY_IN.y];
-            echo(str("モデルの値（現物で確かめていない）：ふたの切り込み（頭の線の束が下りる所）と、",
-                     "Pi の線の余裕の重なり x ", span(slit_x, wire_x), " × y ", span(slit_y, pi_y)));
-        }
+    wp = need(PI_WIRE_SPACE, "PI_WIRE_SPACE");
+    if (!is_undef(hp) && !is_undef(he) && !is_undef(wp)) {
+        g = BOARD_GAP;
+        lid_z = BODY_IN.z - LID_LIP - FIT;
+        r_led = LED_SEAT_D / 2 + LED_SLEEVE_T;
+        cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2;
+        servo_y = SERVO_AXIS.y - SG90_SHAFT_OFFSET;
+        box = function (p, s, z) [[p.x - g, p.x + s.x + g], [p.y - g, p.y + s.y + g], z];
+        items = [
+            ["B1（ESP32 を挿した大きい板）", box(B1_POS, B1_PLAN, [0, B1_SIZE.z + he])],
+            ["B2（LCD の板）", box(B2_POS, B2_PLAN, [0, BB601_SIZE.z])],
+            ["B3（センサの板）", box(B3_POS, B3_PLAN, [0, BB601_SIZE.z])],
+            ["ENV-01 の本体", [[env_box(0)[0][0], env_box(ENV_POS_TOL)[0][1]], [env_box(ENV_POS_TOL)[1][0], env_box(0)[1][1]], [0, BB601_SIZE.z + ENV_BOARD.y]]],
+            ["ESP32 の USB のプラグと曲げ", [USB_SPACE[0], USB_SPACE[1], [0, B1_SIZE.z + he + USB_CABLE_W]]],
+            ["USB の線の受け", [[cx - USB_CABLE_W / 2 - USB_FORK_T, cx + USB_CABLE_W / 2 + USB_FORK_T], [USB_FORK_Y - USB_FORK_T / 2, USB_FORK_Y + USB_FORK_T / 2], [0, USB_FORK_H]]],
+            ["Pi（柱・基板・ピン）", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [0, PI_STANDOFF_H + hp]]],
+            ["Pi の給電のプラグの空き", [PI_PLUG_SPACE[0], PI_PLUG_SPACE[1], [0, PI_STANDOFF_H + hp]]],
+            ["電源の基板（PROTO-02）", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_POS[1], PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            ["servo の本体", [[SERVO_AXIS.x - SG90_D / 2, SERVO_AXIS.x + SG90_D / 2], [servo_y - SG90_B / 2, servo_y + SG90_B / 2], [BODY_IN.z + FLOOR - SG90_F, BODY_IN.z]]],
+            ["LED の筒", [[min(LED_X) - r_led, max(LED_X) + r_led], [0, LED_SLEEVE_L], [LED_Z - r_led, LED_Z + r_led]]],
+            ["後ろの壁の差し込みの縁", [[0, BODY_IN.x], [REAR_LIP_Y0, BODY_IN.y], [0, WALL]]],
+            ["Pi のピンの線の余裕", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [PI_STANDOFF_H + hp, PI_STANDOFF_H + hp + wp]]],
+            // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ
+            ["電源の線の立ち上がり", [[NOTCH_X - POWER_CABLE_D / 2, NOTCH_X + POWER_CABLE_D / 2], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], [0, J5_ROUTE_Z[1]]]],
+            ["電源の線の渡り", [[NOTCH_X - POWER_CABLE_D / 2, BODY_IN.x], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], J5_ROUTE_Z]],
+            ["電源の線の右の壁の爪と線", [[BODY_IN.x - POWER_CABLE_D - 1 - USB_CLAW_T, BODY_IN.x], [min(J5_CLAW_Y) - USB_CLAW_T / 2, max(J5_CLAW_Y) + USB_CLAW_T / 2], [J5_ROUTE_Z[0] - USB_CLAW_T, J5_ROUTE_Z[1]]]],
+            ["電源の基板の下の線の曲げの空き", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [0, PROTO02_POS[1]]]],
+        ];
+        // 挿してつながっている組（B1 と USB のプラグ、B3 と ENV-01）と、線を受ける組（曲げの空きの中に置く
+        // USB の線の受け）と、電源の線の続いた区間（立ち上がり・渡り・爪）は、互いに接するか中にあるので比べない
+        joined = [[0, 4], [2, 3], [4, 5], [13, 14], [14, 15]];
+        for (i = [0 : len(items) - 1], j = [0 : len(items) - 1])
+            if (i < j && len([for (k = joined) if (k == [i, j]) k]) == 0)
+                assert(!hits(items[i][1], items[j][1]), str(items[i][0], " と ", items[j][0], " が重なる"));
+        // 離れの条件（判断：TL）：ENV-01 は、USB のプラグと曲げから 9 以上、Pi から 40 以上
+        env_wide = [items[3][1][0], items[3][1][1]];
+        d_usb = gap2(env_wide, [USB_SPACE[0], USB_SPACE[1]]);
+        d_pi = gap2(env_wide, [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y]]);
+        assert(d_usb >= 9, str("ENV-01 が USB のプラグと曲げに近い：", d_usb));
+        assert(d_pi >= 40, str("ENV-01 が Pi に近い：", d_pi));
+        assert(PI_POS.y + PI_PLAN.y + 1 <= REAR_LIP_Y0, "Pi が後ろの壁の差し込みの縁に近い");
+        echo(str("モデルの値（現物で確かめていない）：ENV-01 から USB のプラグと曲げまで ", d_usb, "、Pi まで ", d_pi,
+                 "、電源の基板の上の端（", PROTO02_POS[1] + PROTO02_SIZE.y, "）、床から基板の下の端まで ", PROTO02_POS[1]));
     }
 }
 
 check_servo_clearance();
-check_pi_space();
+check_layout();
 
 // --- 出力 -------------------------------------------------------------------
 
