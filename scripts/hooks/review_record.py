@@ -352,7 +352,8 @@ def _snapshot(cwd):
     """
     # `git diff` と `ls-files` は cwd の下に限られうる（`diff.relative` の設定、`ls-files` の既定）ので、
     # 木の根で走らせる（pathspec は環境の設定で読み方が変わるので使わない。#868 の CodeRabbit の指摘、#897）。
-    top = _window_git(["rev-parse", "--show-toplevel"], cwd).strip()
+    # 末尾の改行だけを取る（`.strip()` は末尾が空白の dir 名を削り、別の path で走らせる）。
+    top = _window_git(["rev-parse", "--show-toplevel"], cwd).rstrip("\n")
     return {
         "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
         "status": sorted(_window_git(["status", "--porcelain=v1", "-uall"], cwd).splitlines()),
