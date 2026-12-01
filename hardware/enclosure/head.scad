@@ -122,14 +122,14 @@ module horn_seat() {
     translate([0, 0, -1]) cylinder(d = HORN_CENTER_HOLE_D, h = FLOOR + 2);
 }
 
-// 底の前の右の、線を通す切り欠き。奥の端（出口）は (HEAD_CABLE_X, HEAD_CABLE_Y) で、そこから右の側面の
-// 下の縁まで横に開け、線を挿したまま横から滑り込ませる。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
+// 底の右の、線を通す切り欠き。前の端（出口）は (HEAD_CABLE_X, HEAD_CABLE_Y) で、そこから背の縁まで前後に
+// まっすぐ開け、頭の中の束を背の開口から挿したまま滑り込ませる。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
 module cable_slot() {
     w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
     if (!is_undef(w))
         hull() {
             translate([HEAD_CABLE_X, HEAD_CABLE_Y, -1]) cylinder(d = w, h = FLOOR + 2);
-            translate([HEAD_W / 2 + 1 - 0.01, HEAD_CABLE_Y - w / 2, -1]) cube([0.01, w, FLOOR + 2]);
+            translate([HEAD_CABLE_X - w / 2, HY1 + 1 - 0.01, -1]) cube([w, 0.01, FLOOR + 2]);
         }
 }
 
@@ -138,11 +138,12 @@ module check_cable_slot() {
     long = need(HORN_ARM_LONG, "HORN_ARM_LONG");
     w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
     if (!is_undef(long) && !is_undef(w)) {
-        // x の向きの腕（y＝±HORN_ARM_W/2＋FIT）と、切り欠きの前後の縁の離れ
-        gap = min(abs(HEAD_CABLE_Y) - w / 2 - (HORN_ARM_W / 2 + FIT), HEAD_CABLE_X - w / 2 - (HORN_ARM_W / 2 + FIT));
+        // 切り欠きは前後にまっすぐ背の縁まで通るので、x の向きの腕（長さ long＋FIT）の先との離れで見る。
+        // y の向きの腕（x＝±HORN_ARM_W/2＋FIT）とは、切り欠きの左の縁の方が外にある
+        gap = HEAD_CABLE_X - w / 2 - (long + FIT);
         echo(str("モデルの値（現物で確かめていない）：頭の底の線の切り欠きと、ホーンの受けの溝の離れ ", gap));
         assert(gap >= 1, "頭の底の線の切り欠きが、ホーンの受けの溝に近すぎる");
-        assert(HEAD_CABLE_Y + w / 2 < 0 && HEAD_CABLE_X - w / 2 > HORN_CENTER_HOLE_D / 2, "切り欠きの向きが、この確かめの前提（前の右）と合わない");
+        assert(HEAD_CABLE_X - w / 2 > HORN_ARM_W / 2 + FIT, "切り欠きの向きが、この確かめの前提（右）と合わない");
     }
 }
 check_cable_slot();

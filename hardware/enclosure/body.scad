@@ -464,7 +464,7 @@ module lid() {
     }
 }
 
-// servo の軸は、胴の幅と奥行きの真ん中（正本）。本体の長さは y の向きに置く（選択）。
+// servo の軸は SERVO_AXIS（左右の真ん中、前寄り。params.scad）。本体の長さは y の向きに置く（選択）。
 module servo_cutout() {
     off = need(SG90_SHAFT_OFFSET, "SG90_SHAFT_OFFSET");
     pitch = need(SG90_EAR_HOLE_PITCH, "SG90_EAR_HOLE_PITCH");
