@@ -87,16 +87,37 @@ module usb_claws() {
 
 // 電源の基板（PROTO-02）を右の壁に留める柱4本。四隅の取付穴から M3×6 のなべ小ねじをねじ込む（作業リストの7）。
 module proto02_standoffs() {
-    for (p = PROTO02_MOUNT)
+    for (p = PROTO02_MOUNT) {
         translate([BODY_IN.x, p[0], p[1]]) rotate([0, -90, 0]) difference() {
             cylinder(d = PROTO02_STANDOFF_D, h = PROTO02_STANDOFF_H);
             translate([0, 0, -0.1]) cylinder(d = LCD_SCREW_HOLE_D, h = PROTO02_STANDOFF_H + 0.2);
         }
+        if (proto02_on_groove(p)) {
+            b = proto02_pad(p);
+            difference() {
+                translate([BODY_IN.x - PROTO02_PAD_T, b[0][0], b[1][0]]) cube([PROTO02_PAD_T + 0.01, b[0][1] - b[0][0], b[1][1] - b[1][0]]);
+                translate([BODY_IN.x + 0.1, p[0], p[1]]) rotate([0, -90, 0]) cylinder(d = LCD_SCREW_HOLE_D, h = PROTO02_PAD_T + 0.2);
+            }
+        }
+    }
 }
+// 柱の根元が、右の壁の溝の区画の裏に来るか（溝は貫通しない区画。貫通の区画は下の assert が柱を離す）
+function proto02_on_groove(p) = let(r = PROTO02_STANDOFF_D / 2)
+    len([for (s = side_slots(up_blocks(false))) if (!apart([p[0] - r, p[0] + r], [s[0], s[1]]) && !apart([p[1] - r, p[1] + r], [s[2], s[3]])) 1]) > 0;
+// 台の [y の範囲, z の範囲]
+function proto02_pad(p) = let(h = PROTO02_STANDOFF_D / 2 + PROTO02_PAD_MARGIN) [[p[0] - h, p[0] + h], [p[1] - h, p[1] + h]];
 // ねじの先が柱の底（壁の面）を超えない（基板の厚みを 0 とみなす。Pi の柱と同じ考え方）。
 // 柱は、はんだ面の導体とはんだの盛りを壁に触れさせない高さにする。
 assert(LCD_SCREW_L <= PROTO02_STANDOFF_H, "電源の基板のねじの先が、柱の底を超えて右の壁に当たる");
 assert(PROTO02_STANDOFF_H >= PROTO02_SOLDER_SIDE + 1, "電源の基板のはんだ面が右の壁に近い");
+// 台は柱の根元に収まり、はんだ面に触れない。台の上と下の縁は、溝の上と下の肉の帯に載る（溝を幅いっぱいにまたぐ）
+assert(PROTO02_STANDOFF_H - PROTO02_PAD_T >= PROTO02_SOLDER_SIDE + 1, "柱の台が電源の基板のはんだ面に近い");
+for (p = PROTO02_MOUNT) if (proto02_on_groove(p)) {
+    b = proto02_pad(p);
+    for (s = side_slots(up_blocks(false)))
+        if (!apart(b[0], [s[0], s[1]]) && !apart(b[1], [s[2], s[3]]))
+            assert(s[2] >= b[1][0] && s[3] <= b[1][1], "柱の台が、溝を上下の幅いっぱいにまたいでいない");
+}
 // 柱が、右の上の段の貫通の穴と、J5 の爪に当たらない
 for (p = PROTO02_MOUNT) {
     r = PROTO02_STANDOFF_D / 2;
@@ -482,16 +503,23 @@ module servo_cutout() {
 
 // 線の切り込み：servo の切り抜きの右の縁（軸から LID_SLIT_X0）から、ふたの右の縁まで、軸から LID_SLIT_Y の所に横に入れる
 // （判断：TL、2026-12-01。線の余りは assembly.scad の lcd_slack_checks）。
-// 正本は縁からとだけ書く。右の縁にしたのは選択で、頭の出口（前の右）からいちばん近い縁であり、
+// 正本は縁からとだけ書く。右の縁にしたのは選択で、頭の底の溝（軸の右）からいちばん近い縁であり、
 // 首がまっすぐのとき、切り込みの大部分が頭の下に隠れるため。束はそこから胴の中へ下り、頭の下の B2 へ行く。
+// 束は、切り込みの前と後ろに開けた穴1つずつに結束バンドを通して、軸から右へ LCD_TIE_SLIT_X の所に留める。
 // servo の線がこの切り込みを通るかは、線が servo の本体から出る高さで決まる。高さと線の長さは記録が無いので、測って決める
-// （本体のうち胴の中にあるのは、底から BODY_IN.z − LID_LIP − (BODY_IN.z + FLOOR − SG90_F) ＝ 約 10.6 まで）。
+// （本体のうち胴の中にあるのは、底から SG90_F − FLOOR ＝ 約 14.6 まで。servo の下ではふたの下の面は BODY_IN.z で、
+// 差し込みの縁 LID_LIP は周りにしかない）。
 module cable_slit() {
     w = need(CABLE_SLIT_W, "CABLE_SLIT_W");
-    if (!is_undef(w))
+    if (!is_undef(w)) {
         translate([SERVO_AXIS.x + LID_SLIT_X0 - 0.01, SERVO_AXIS.y + LID_SLIT_Y - w / 2, BODY_IN.z - LID_LIP - 1])
             cube([BODY_IN.x - SERVO_AXIS.x - LID_SLIT_X0 + WALL + 1, w, LID_LIP + FLOOR + 2]);
+        for (y = lid_tie_holes_y(w))
+            translate([SERVO_AXIS.x + LCD_TIE_SLIT_X, SERVO_AXIS.y + y, BODY_IN.z - 1]) cylinder(d = LCD_TIE_HOLE_D, h = FLOOR + 2);
+    }
 }
+// ふたの留め穴の中心の y（軸から）。切り込みの前と後ろ
+function lid_tie_holes_y(w) = [for (s = [-1, 1]) LID_SLIT_Y + s * (w / 2 + LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D / 2)];
 // 切り込みが、servo の耳のねじの下穴に掛からない（耳は切り込みの左の servo の上にある）。
 // 切り込みは servo の切り抜きにつながるので、切り抜きの縁に残る肉が、耳を留めるねじの下穴を割らないことを見る。
 module check_cable_slit() {
@@ -505,6 +533,16 @@ module check_cable_slit() {
                    "ふたの線の切り込みが、servo の耳のねじの下穴の前後の幅に掛かる");
         // ふたの前の縁の差し込み（LID_LIP）と LED の筒より後ろ
         assert(SERVO_AXIS.y + LID_SLIT_Y - w / 2 > LED_SLEEVE_L + WALL, "ふたの線の切り込みが前の壁の近くに来る");
+        // 留め穴：誤差の幅の留め位置が切り込みの中にあり、穴が servo の切り抜き・耳の下穴・前の差し込みの縁から離れる
+        assert(LCD_TIE_SLIT_X - LCD_TIE_TOL - LCD_BUNDLE_D / 2 >= LID_SLIT_X0, "ふたの留め位置が切り込みの左の端より左に来る");
+        assert(SERVO_AXIS.x + LCD_TIE_SLIT_X + LCD_TIE_TOL + LCD_BUNDLE_D / 2 <= BODY_IN.x, "ふたの留め位置が切り込みの右の端より右に来る");
+        assert(LCD_TIE_SLIT_X - LCD_TIE_HOLE_D / 2 - VENT_EDGE >= SG90_D / 2 + FIT, "ふたの留め穴が servo の切り抜きに近い");
+        for (y = lid_tie_holes_y(w)) {
+            assert(SERVO_AXIS.y + y - LCD_TIE_HOLE_D / 2 >= FIT + WALL + VENT_EDGE, "ふたの留め穴が前の差し込みの縁に掛かる");
+            for (s = [-1, 1])
+                assert(norm([LCD_TIE_SLIT_X, y - (cy + s * pitch / 2)]) >= LCD_TIE_HOLE_D / 2 + SG90_EAR_PILOT_D / 2 + VENT_EDGE,
+                       "ふたの留め穴が servo の耳のねじの下穴に近い");
+        }
     }
 }
 check_cable_slit();
@@ -567,9 +605,9 @@ module check_layout() {
             ["USB の線の受け", [[cx - USB_CABLE_W / 2 - USB_FORK_T, cx + USB_CABLE_W / 2 + USB_FORK_T], [USB_FORK_Y - USB_FORK_T / 2, USB_FORK_Y + USB_FORK_T / 2], [0, USB_FORK_H]]],
             ["Pi（柱・基板・ピン）", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [0, PI_STANDOFF_H + hp]]],
             ["Pi の給電のプラグの空き", [PI_PLUG_SPACE[0], PI_PLUG_SPACE[1], [0, PI_STANDOFF_H + hp]]],
-            ["電源の基板（PROTO-02）", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_POS[1], PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            ["電源の基板（PROTO-02）の下の部品", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_POS[1], PROTO02_UPPER_Z0]]],
             ["servo の本体", [[SERVO_AXIS.x - SG90_D / 2, SERVO_AXIS.x + SG90_D / 2], [servo_y - SG90_B / 2, servo_y + SG90_B / 2], [BODY_IN.z + FLOOR - SG90_F, BODY_IN.z]]],
-            ["LED の筒", [[min(LED_X) - r_led, max(LED_X) + r_led], [0, LED_SLEEVE_L], [LED_Z - r_led, LED_Z + r_led]]],
+            ["LED の筒・本体・脚", [[min(LED_X) - r_led, max(LED_X) + r_led], [0, LED_BODY_BACK + LED_LEG_SPACE], [LED_Z - r_led, LED_Z + r_led]]],
             ["後ろの壁の差し込みの縁", [[0, BODY_IN.x], [REAR_LIP_Y0, BODY_IN.y], [0, WALL]]],
             ["Pi のピンの線の余裕", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [PI_STANDOFF_H + hp, PI_STANDOFF_H + hp + wp]]],
             // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ
@@ -581,10 +619,19 @@ module check_layout() {
             ["J5 の口の前の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [j5_mouth_y, j5_claw_y0], [j5_mouth_z[0] - J5_COND_R / 4, J5_ROUTE_Z[1]]]],
             // J8・W1 の線を、口の高さから基板の上の端まで、部品面の内側で胴の内へ曲げる空き
             ["J8・W1 の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH - 2 * j8_r, BODY_IN.x - PROTO02_DEPTH], [min(j8_y) - j8_r, max(j8_y) + j8_r], [min(j8_z), PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            ["電源の基板（PROTO-02）の上の部品と線", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            // 電源の基板の前の上の角（部品の無い所）の、基板と柱だけの箱
+            ["電源の基板の前の上の角の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_POS[0], PROTO02_UPPER_Y0], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
         ];
+        pads = [for (p = PROTO02_MOUNT) if (proto02_on_groove(p)) let(b = proto02_pad(p)) [[BODY_IN.x - PROTO02_PAD_T, BODY_IN.x], b[0], b[1]]];
+        // 柱の台：電源の基板の部品の箱（台は基板の裏の、壁と基板の間）と、J5 の道（立ち上がり・渡り・爪・口の前の曲げ）から離れる
+        // （台の内の面と基板の裏の離れは、上の PROTO02_SOLDER_SIDE の assert が見る）
+        for (b = pads, k = [13, 14, 15, 17]) assert(!hits(b, items[k][1]), str("柱の台と ", items[k][0], " が重なる"));
+        // 基板の後ろの縁より後ろへ出た台は、基板の後ろの縁の外の線（J5 の口の前の曲げ）と離れる（上の k = 17 で見る）
         // 挿してつながっている組（B1 と USB のプラグ、B3 と ENV-01）と、線を受ける組（曲げの空きの中に置く
-        // USB の線の受け）と、電源の線の続いた区間（立ち上がり・渡り・爪）は、互いに接するか中にあるので比べない
-        joined = [[0, 4], [2, 3], [4, 5], [13, 14], [14, 15], [12, 17]];
+        // USB の線の受け）と、電源の線の続いた区間（立ち上がり・渡り・爪）と、電源の基板を分けた3つの箱は、
+        // 互いに接するか中にあるので比べない
+        joined = [[0, 4], [2, 3], [4, 5], [13, 14], [14, 15], [12, 17], [8, 19], [8, 20], [19, 20]];
         for (i = [0 : len(items) - 1], j = [0 : len(items) - 1])
             if (i < j && len([for (k = joined) if (k == [i, j]) k]) == 0)
                 assert(!hits(items[i][1], items[j][1]), str(items[i][0], " と ", items[j][0], " が重なる"));

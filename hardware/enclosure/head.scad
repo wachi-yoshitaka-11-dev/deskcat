@@ -124,14 +124,20 @@ module horn_seat() {
 
 // 底の右の、線を通す切り欠き。前の端（出口）は (HEAD_CABLE_X, HEAD_CABLE_Y) で、そこから背の縁まで前後に
 // まっすぐ開け、頭の中の束を背の開口から挿したまま滑り込ませる。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
+// 束は、溝の右の床に前後に並べた穴2つの間の橋へ結束バンドで留め、溝の右の縁へ寄せる（留め位置は LCD_TIE_HEAD_Y）。
 module cable_slot() {
     w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
-    if (!is_undef(w))
+    if (!is_undef(w)) {
         hull() {
             translate([HEAD_CABLE_X, HEAD_CABLE_Y, -1]) cylinder(d = w, h = FLOOR + 2);
             translate([HEAD_CABLE_X - w / 2, HY1 + 1 - 0.01, -1]) cube([w, 0.01, FLOOR + 2]);
         }
+        for (y = head_tie_holes_y()) translate([head_tie_holes_x(w), y, -1]) cylinder(d = LCD_TIE_HOLE_D, h = FLOOR + 2);
+    }
 }
+// 頭の留め穴の中心。溝の右の縁から LCD_TIE_HOLE_GAP 離し、留め位置の前と後ろに橋の幅だけ離して並べる
+function head_tie_holes_x(w) = HEAD_CABLE_X + w / 2 + LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D / 2;
+function head_tie_holes_y() = [for (s = [-1, 1]) LCD_TIE_HEAD_Y + s * (LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D) / 2];
 
 // 切り欠きが、ホーンの受けの溝と中心の穴に掛からない（溝の縁から 1 以上）。
 module check_cable_slot() {
@@ -144,6 +150,10 @@ module check_cable_slot() {
         echo(str("モデルの値（現物で確かめていない）：頭の底の線の切り欠きと、ホーンの受けの溝の離れ ", gap));
         assert(gap >= 1, "頭の底の線の切り欠きが、ホーンの受けの溝に近すぎる");
         assert(HEAD_CABLE_X - w / 2 > HORN_ARM_W / 2 + FIT, "切り欠きの向きが、この確かめの前提（右）と合わない");
+        // 留め位置（誤差の幅を含む）が溝の前の端より後ろにあり、留め穴が頭の右の壁とホーンの受けから離れる
+        assert(LCD_TIE_HEAD_Y - LCD_TIE_TOL >= HEAD_CABLE_Y, "頭の留め位置が溝の前の端より前に来る");
+        assert(head_tie_holes_x(w) + LCD_TIE_HOLE_D / 2 + VENT_EDGE <= HEAD_W / 2 - WALL, "頭の留め穴が右の壁に近い");
+        assert(head_tie_holes_x(w) - LCD_TIE_HOLE_D / 2 >= long + FIT + 1, "頭の留め穴がホーンの受けの溝に近い");
     }
 }
 check_cable_slot();
