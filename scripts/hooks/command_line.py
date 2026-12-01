@@ -548,6 +548,78 @@ def global_option_value(tokens, program, option):
     return values.get(option)
 
 
+# gh の subcommand の別名（gh 2.106.0 の、組ごとの `--help` の ALIASES で確かめた。#873・#874）。
+# hook が照らす組のうち、別名を持つのは create の2つだけだった。**別名のまま照らすと、
+# 元の組の検査が掛からない。**新しく組を照らす hook は、その組の ALIASES を見て、ここへ足す。
+GH_SUBCOMMAND_ALIASES = {("pr", "new"): ("pr", "create"), ("issue", "new"): ("issue", "create")}
+
+
+def gh_command_head(args, length=2):
+    """global option を外した後の `gh` の `args` から、先頭の組を別名を解いて返す。"""
+    head = tuple(args[:length])
+    return GH_SUBCOMMAND_ALIASES.get(head, head)
+
+
+def gh_misplaced_option_hides(args, commands):
+    """global option を外した後の `gh` の `args` が、照らす組を option の陰に隠しているかを返す。
+
+    `commands` は、hook が照らす組（`("pr", "merge")` のような2語か、`("api",)` のような1語）。
+    照らす組の別名（`GH_SUBCOMMAND_ALIASES`）も、ここで足して探す。隠れていれば、
+    見つかった組を返す。無ければ `None`。
+
+    **gh の解釈を当てに行かず、止める側に倒す**（#873・#874。判断：TL）。次の2つの形では、
+    先頭の語が照らす組にならず、hook が command を見分けられなかった。
+
+    - `gh -Ro/r pr merge`：値を続けた `-Ro/r` を `skip_global_options` が global option と
+      読まないので、先頭が `-` で始まる語のまま残る。
+    - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
+
+    gh 2.106.0 は、どちらの形も受け付けて実行する（2026-12-01、`gh pr -R o/r list` と
+    `gh -Ro/r pr list` で実測。#874）。
+
+    **後ろの語は値の位置かどうかを区別せず、わざと広く探す。**group の後の最初の option で
+    ない語だけを見ると、`gh pr -R o/r merge` の `o/r` を subcommand と読み、また抜ける。
+    そのため次も止まる（止めすぎの側）：`gh -h pr merge`、`gh pr --help merge`、
+    `gh pr -R o/r list --search merge`、`gh -Ro/r issue list --label close`。`-R` を
+    subcommand の後ろに置けば通る。
+
+    **git には要らない。**git 2.43.0 は値を続けた `-C/tmp`・`-ccore.pager=cat` を
+    `unknown option` で拒み（2026-12-01 に実測）、group と subcommand の間という位置も無い。
+    """
+    commands = tuple(commands)
+    commands += tuple(alias for alias, target in GH_SUBCOMMAND_ALIASES.items()
+                      if target in commands and alias not in commands)
+    if not args or any(tuple(args[:len(pair)]) == pair for pair in commands):
+        return None
+    leading_option = args[0].startswith("-")
+    for pair in commands:
+        if len(pair) == 1:
+            if leading_option and pair[0] in args:
+                return pair
+            continue
+        group, subcommand = pair
+        option_after_group = len(args) > 1 and args[0] == group and args[1].startswith("-")
+        if not (leading_option or option_after_group):
+            continue
+        if group in args and subcommand in args[args.index(group) + 1:]:
+            return pair
+    return None
+
+
+def gh_misplaced_option_reason(args, hidden):
+    """`gh_misplaced_option_hides` が見つけた組について、止める理由の文を返す。"""
+    where = (
+        f"`{hidden[0]}` の前に `-R` などを値を続けて書く"
+        if len(hidden) == 1
+        else f"`-R` などを値を続けて書くか、`{hidden[0]}` と `{hidden[1]}` の間に置く"
+    )
+    return (
+        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option がある"
+        f"（{list(args[:3])}）。{where}と、hook がこの command を見分けられず、検査が抜ける。"
+        "`-R` などの option は、実行したい subcommand の後ろに置く（例 `gh pr list -R owner/repo`。#873）。"
+    )
+
+
 def command_from(payload):
     """hookの入力から`tool_input.command`を返す。取り出せなければ`None`。
 
