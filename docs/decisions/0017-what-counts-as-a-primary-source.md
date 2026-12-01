@@ -126,7 +126,7 @@ datasheetと仕様表だけを一次資料とする。
    入れるとメーカーのQ&A回答1文が現物の実測より強くなる
 6. **この区分は根拠の格だけを定める。**AとBのどちらを要求するかはADR-0016が決める。
    **Aの値を乙で満たしても、要求はAのままである**
-7. 正本は[Hardware Safety Policy](../governance/hardware-safety-policy.md)の
+7. 正本は[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md)の
    「[一次資料に当たるもの](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md#一次資料に当たるもの)」である
 8. **この区分は、安全要件5項目に効く値だけを対象とする。**5項目に効かない値は
    一般値で開始してよく、**甲乙丙を通す必要は無い。出所を問わない**（ADR-0014）

@@ -74,7 +74,7 @@ AI Agent Policy（後に[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev
 **#325 本文自身も、採る場合の条件として「flash と実機試験の代替ではないことを検証節へ明記する」を挙げている。**
 
 **この ADR は安全要件5項目の根拠水準に触れない。**要求する水準の正本は
-[Hardware Safety Policy](../governance/hardware-safety-policy.md)の「5項目の中での根拠の水準」であり
+[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md)の「5項目の中での根拠の水準」であり
 （[ADR-0016](0016-evidence-bar-inside-the-safety-requirements.md)）、**ここへ再掲しない。**
 同 policy は「**この節に「一律で一次資料または実測」とは書かない**」と明記している。
 
