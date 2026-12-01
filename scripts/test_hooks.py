@@ -244,11 +244,26 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDenied(command, contains="読めない option")
 
+    def test_create_aliases_are_checked_as_create(self):
+        """**gh の別名 `new` でも create の検査が掛かる**（#873。直す前は `gh pr new` が素通りした）。"""
+        for command in (
+            "gh pr new --title t --body b",
+            "gh issue new --title t",
+            "gh -R o/r pr new --title t --body b",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="--project")
+        for command in ("gh pr -R o/r new --title t --body b", "gh -Ro/r issue new --title t"):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="読めない option")
+
     def test_misplaced_repo_option_is_denied_even_when_the_words_are_values(self):
         """後ろの2語は値の位置でも数える。読むだけの command も止まる（わざと広く止める。#873）。"""
         for command in (
             "gh pr -R o/r list --search merge",
             "gh -Ro/r issue list --label close",
+            "gh -h pr merge",
+            "gh pr --help merge",
         ):
             with self.subTest(command=command):
                 self.assertDenied(command, contains="読めない option")

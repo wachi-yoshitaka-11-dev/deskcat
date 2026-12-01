@@ -100,8 +100,11 @@ ITEM_EDIT_SUBCOMMAND = ("project", "item-edit")
 STATUS_DONE_OPTION_ID = "98236657"
 
 # 上の検査する組をすべて。subcommandを読み違えて検査が抜ける形を見つけるのに使う（#873）。
+# gh の subcommand の別名（gh 2.106.0 の `--help` の ALIASES で確かめた。#873）。検査する5つの組の
+# うち、別名を持つのは create の2つだけだった。別名のまま照らすと、create の検査が掛からない。
+SUBCOMMAND_ALIASES = {("pr", "new"): PR_CREATE_SUBCOMMAND, ("issue", "new"): ("issue", "create")}
 GUARDED_SUBCOMMANDS = CREATE_SUBCOMMANDS + (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND,
-                                            ITEM_EDIT_SUBCOMMAND)
+                                            ITEM_EDIT_SUBCOMMAND) + tuple(SUBCOMMAND_ALIASES)
 
 
 def _misplaced_option_hides(args):
@@ -119,7 +122,8 @@ def _misplaced_option_hides(args):
 
     **後ろの語は値の位置かどうかを区別せず、わざと広く探す。**group の後の最初の option で
     ない語だけを見ると、`gh pr -R o/r merge` の `o/r` を subcommand と読み、また抜ける。
-    そのため次も止まる（止めすぎの側）：`gh -h pr merge`、`gh pr -R o/r list --search merge`、
+    そのため次も止まる（止めすぎの側）：`gh -h pr merge`、`gh pr --help merge`（help の位置が subcommand より
+    前なので、`_is_help` の手前で止まる）、`gh pr -R o/r list --search merge`、
     `gh -Ro/r issue list --label close`。`-R` を subcommand の後ろに置けば通る。
     """
     if not args or tuple(args[:2]) in GUARDED_SUBCOMMANDS:
@@ -1266,10 +1270,12 @@ def _main():
             _deny(
                 f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option がある"
                 f"（{args[:3]}）。`-R` などを値を続けて書くか、`{hidden[0]}` と `{hidden[1]}` の"
-                "間に置くと、hook がこの command を見分けられず、検査が抜ける。option は"
-                f" `gh {' '.join(hidden)} -R owner/repo …` のように subcommand の後ろに置く（#873）。"
+                "間に置くと、hook がこの command を見分けられず、検査が抜ける。`-R` などの option は、"
+                "実行したい subcommand の後ろに置く（例 `gh pr list -R owner/repo`。#873）。"
             )
         head = tuple(args[:2])
+        # 別名（`gh pr new`）は、元の組として検査する（#873）。
+        head = SUBCOMMAND_ALIASES.get(head, head)
         if head in CREATE_SUBCOMMANDS:
             try:
                 if not skip:
