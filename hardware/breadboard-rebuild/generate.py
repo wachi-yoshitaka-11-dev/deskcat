@@ -918,6 +918,12 @@ def end_text(e):
     return f"B3 の{col}列（ACCEL-01 上段の {pin}）の、上段より上の空き穴（a 行）"
 
 
+
+# 柔らかい線の長さ。出所はユーザーの申告（2026-12-01、#829 の作業セッション C）。測っていない。
+# 板の外へ出る線は、2本をつないで 40 cm にもできる（同じ申告）。筐体の中で届くかは #829 の作業リストの3で見る。
+SOFT_LEN = "20 cm"
+SOFT_LEN_NOTE = "長さは、ユーザーの申告（2026-12-01、#829 の作業セッション C）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。"
+
 def build_table():
     L = []
     L.append("<!-- generate.py が生成する。手で直さない。 -->")
@@ -962,17 +968,21 @@ def build_table():
     L.append("")
     L.append("## 柔らかい線（両端オス）")
     L.append("")
-    L.append("| ID | 端1 | 端2 | 信号 | 色 | 組み直した直後 |")
-    L.append("|---|---|---|---|---|---|")
+    L.append(SOFT_LEN_NOTE)
+    L.append("")
+    L.append("| ID | 端1 | 端2 | 信号 | 色 | 長さ | 組み直した直後 |")
+    L.append("|---|---|---|---|---|---|---|")
     for sid, a, b, net, state in SOFT:
-        L.append(f"| {sid} | {end_text(a)} | {end_text(b)} | {net_text(net)} | {id_color(sid, net)[0]} | {state or '挿す'} |")
+        L.append(f"| {sid} | {end_text(a)} | {end_text(b)} | {net_text(net)} | {id_color(sid, net)[0]} | {SOFT_LEN} | {state or '挿す'} |")
     L.append("")
     L.append("## 板の外へ出る線（柔らかい線）")
     L.append("")
-    L.append("| ID | 板の端 | 板の外の端 | 信号 | 色 | 組み直した直後 |")
-    L.append("|---|---|---|---|---|---|")
+    L.append(SOFT_LEN_NOTE)
+    L.append("")
+    L.append("| ID | 板の端 | 板の外の端 | 信号 | 色 | 長さ | 組み直した直後 |")
+    L.append("|---|---|---|---|---|---|---|")
     for xid, h, net, far, state in OFFBOARD:
-        L.append(f"| {xid} | {hole_name(parse_hole(h))} | {far} | {net_text(net)} | {id_color(xid, net)[0]} | {state} |")
+        L.append(f"| {xid} | {hole_name(parse_hole(h))} | {far} | {net_text(net)} | {id_color(xid, net)[0]} | {SOFT_LEN} | {state} |")
     L.append("")
     L.append("## 首を通る LCD の14本（メスオス線のオス側を直接挿す）")
     L.append("")

@@ -177,7 +177,7 @@ GitHubへの書き込みで個別承認なしに行える操作は上記の列�
 ## Issueの命名
 
 Issue titleにprefixを付けない。`<概要>`だけの素の説明文にする。
-種別は`type:bug`／`type:feature`／`type:decision`／`type:experiment`／`type:maintenance`labelで表現する。
+種別は`type:bug`／`type:feature`／`type:decision`／`type:experiment`／`type:maintenance`／`type:implementation`labelで表現する。
 GitHubのIssue一覧はlabelを常にtitleの横に表示するため、titleにも同じ情報を重複して書く必要がない。
 
 `[Bug]`のようなbracket prefixや、`FND-001`／`GH-005`のような連番付きID形式は使わない。
@@ -346,7 +346,7 @@ PC testはLCD、電気、timing、sensor、機構の検証を代替しない。
 | Integration | component regression、組み合わせtest、counterとlog |
 | Release | clean build、final profile、受け入れtest、fault test |
 
-Servoの行は[Development Workflow](docs/governance/development-workflow.md)の7節に残す（安全要件に効くので、[#813](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/813)の作業リストの2で扱う）。
+Servoの行は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)の9節にある（安全要件に効くため）。
 
 未実行のcheckが受け入れ条件ならIssueをopenのままにする。
 
@@ -588,7 +588,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - 新しいcontextのsubagent（`.claude/agents/fresh-context-reviewer.md`）か`/code-review`で差分をレビューする。
   subagentは`Bash`を持たずgitを使えないため、呼ぶ側がbaseとの差分を
   作業ツリーの外のfileに書き出し、そのpathを渡す。置き場所はセッションのscratchpadにする（subagentが許可なしで読める。ほかの場所は許可を求められ、backgroundのsubagentでは拒否されうる）。
-  作業ツリーはレビューするheadと同じcommitにしておく（subagentは周りのコードを作業ツリーから読む）。
+  作業ツリーはレビューするheadと同じcommitにしておく。レビューの前に、呼ぶ側が`git status --porcelain --untracked-files=all`で、未commitの変更（staged、unstaged、追跡の外）が無いことを確かめる（subagentも`/code-review`も周りのコードを作業ツリーから読むので、未commitの変更があるとcommitと違う中身を読む）。
   差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を
   変えるときは、変えた文書のうちbaseに在ったものごとにbaseの版（`git show <base>:<path>`）も同じ置き場所に書き出し、元のpathと書き出したfileのpathの組を渡す。
   subagentはmerge前の基準を使わない。baseの版が無ければレビューせずにそう報告し、baseに無い新しい文書は基準にせずレビューの対象としてだけ読む。
@@ -767,7 +767,7 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`（hook と CI が共有するレビューの記録の判定）
-- 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`docs/governance/ai-agent-policy.md`、`docs/governance/development-workflow.md`
+- 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`
 - 基板（KiCadのfile）：`hardware/deskcat.kicad_pcb`、`hardware/deskcat.kicad_sch`、`hardware/deskcat.kicad_pro`、
@@ -1014,6 +1014,8 @@ messageがGitHubの既定のまま入った）。`scripts/hooks/gh_metadata_guar
 
 **短いoptionは1つずつ分けて書き、値は空白で区切るか長い形で書く。**`-st`のようにまとめた短いoptionや、`-ts`・`-Ro/r`のように値を続けた短いoptionがあると、hookは止める。`-st`のように値を取るoptionで終わるまとめ方は、後ろの`--match-head-commit`を値として食い、hookの読みとずれうる（#870のCodeRabbitの指摘）。値を続けた形（`-ts`、`-Ro/r`）は食わないはずだが、ghの読み方を当てにしないため、**わざと広く止める。**値の語も見るので、`-`で始まる件名や本文（`--subject -ab`、`--body "- …"`）も止まる。`--subject=-ab`のように`=`でつなぐか、`--body-file`を使う。
 
+**`-R`（`--repo`）は、subcommandの後ろに置くか、subcommandより前なら空白で区切る（`--repo`は`--repo=o/r`のように`=`でつないでもよい）。**`gh -Ro/r pr merge`のように値を続けてsubcommandより前に置くか、`gh pr -R o/r merge`のようにgroupとsubcommandの間に置くと、hookが`gh pr merge`などを見分けられず、作成・merge・close・`Done`の前の検査が抜けていた。後ろに検査する組の語が現れるこの形は、`gh_metadata_guard.py`（[#873](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/873)）と、`publication_guard_hook.py`・`coderabbit_gate.py`（[#874](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/874)。`gh api`も含む）が止める。`gh --method POST api`や`gh --body X pr comment`のように、値を取る長いoptionをsubcommandより前に置く形と、groupとsubcommandの間に空の引数を置く形（`gh pr "" merge`）や、groupの直後にshellが展開しうる語を置く形（`gh pr $'merge'`）も、同じく止める（ghは実行する）。optionや空の引数の後ろに置いた展開の語（`gh pr -R o/r $'merge'`）は取れない（hookはshellの展開を再現しない）。ghの別名の`gh pr new`と`gh issue new`も、createとして検査する（hookが検査する5つの組のうち、別名を持つのはcreateの2つだけだった。`gh pr create --help`などの組ごとのALIASESで確かめた）。公開の前の秘密の検査と、完了の主張の証拠（`stop_claim_guard.py`）も、別名を元の組として読む（#874）。2語は値の位置でも数えるので、`gh pr -R o/r list --search merge`のような読むだけのcommandも止まる（わざと広く止める）。gh 2.106.0は、これらの形を受け付けて実行する（読むだけの`gh pr -R o/r list`、`gh -Ro/r pr list`、`gh --method GET api …`、`gh pr "" view`で確かめた。#874）。
+
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
 ```
@@ -1054,7 +1056,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 | `gh pr merge`の前 | `--subject`と`--body`／`--body-file`があるか | `scripts/hooks/gh_metadata_guard.py` |
 | `gh pr merge`の前 | レビューの記録が merge-base から head まで途切れずにつながっているか。本文の「自己レビュー」の範囲が手元の log の完了した記録と一致するか。慎重に扱うpathに触れるPull Requestで、本文の全体が`承認 <headの40桁のSHA>`だけの人のコメントがあるか。昇格では、範囲のつながりの代わりに、各commitがPull Requestを通ったか、記録を持つかを見る。**解除の手段は無い**（[自己レビュー](#自己レビュー)） | 同上 |
 | Write／Edit／MultiEdit／NotebookEdit／Bash／PowerShellの前 | レビューの記録のlog（`deskcat-review-log.jsonl`）へ書き込まないか。shellのcommandに、logの名前が無いか | `scripts/hooks/review_record.py` |
-| subagentからのWrite／Edit／MultiEdit／NotebookEdit の前、とSkill（`code-review`）の後 | 同じsessionで、subagentの中のSkill（`code-review`）が走っている間に、repositoryのworktreeかgitの共通のdirの中へWrite系で書き込まないか（止める）。Skillの後に、Skillを呼んだworktreeのHEAD、`git status`、追跡しているfileの変更の中身、refとstashの名前、worktreeの一覧が前と変わっていないか（無視されたfileと、追跡の外のfileの中身は見ない）（変わっていればexit 2でClaudeに知らせる。止めはしない）。Bashは字句で見ず、前後の比べで見つける。scratchpadなど作業ツリーの外への書き込みと、mainの文脈は止めない（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)） | `scripts/hooks/review_record.py` |
+| subagentからのWrite／Edit／MultiEdit／NotebookEdit の前、とSkill（`code-review`）の後 | 同じsessionで、subagentの中のSkill（`code-review`）が走っている間に、repositoryのworktreeかgitの共通のdirの中へWrite系で書き込まないか（止める）。Skillの後に、Skillを呼んだworktreeのHEAD、`git status`、追跡しているfileの変更の中身、indexの中身、refとstashの名前、worktreeの一覧が前と変わっていないか（無視されたfileと、追跡の外のfileの中身は見ない）（変わっていればexit 2でClaudeに知らせる。止めはしない）。Bashは字句で見ず、前後の比べで見つける。scratchpadなど作業ツリーの外への書き込みと、mainの文脈は止めない（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)） | `scripts/hooks/review_record.py` |
 | Skill（`code-review`）の前 | 範囲`A..B`を渡したsubagentの中の実行で、ターミナルのセッション（`CLAUDE_CODE_ENTRYPOINT`が`cli`）が`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けずに起動されていないか。付けていなければbackgroundで走り、記録に数えられないので止める（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)、[自己レビュー](#自己レビュー)） | 同上 |
 | `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
 | `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |

@@ -13,7 +13,7 @@ subcommandを位置で読む hook は、
 （2026-09-17に`gh_metadata_guard.py`で実測。#325）。
 
 **語がcommand位置にあるかを見る。**単に`gh`という語を探すと、`echo gh pr merge`のような
-引数を呼び出しと読んでしまう。実際にそれで、merge後に報告するhook（2026-11に削除）が誤報告した。
+引数を呼び出しと読んでしまう。
 `gh_metadata_guard.py`なら誤って拒否する（偽陽性でhookごと無効化される側の失敗である）。
 
 **判定は字句だけで行う。**shellの意味論は再現しない。次は取れない。
@@ -57,6 +57,7 @@ Issueで書いたものを含み、日付の無いものが同じ日の測定だ
 """
 
 import os
+import re
 import shlex
 
 # commandの区切り。ここより後ろは新しいcommandとして読む。
@@ -471,6 +472,14 @@ GLOBAL_FLAGS = {
 }
 
 
+# 知らない`--`始まりの語を飛ばさず、そこで止める program（#874）。**gh は`--method POST`の
+# ように値を取る長い option を subcommand より前でも受け付け、実行する**（gh 2.106.0 で
+# `gh --method GET api …`を実測、2026-12-01）。1語として飛ばすと値の`POST`を先頭の語として
+# 読み、`gh_misplaced_option_hides`が隠れた`api`を見つけず、秘密の検査が抜けていた。
+# 止めると先頭が`-`で始まる語のまま残り、隠れた組として止まる（止めすぎの側）。
+STOP_AT_UNKNOWN_LONG = frozenset({"gh"})
+
+
 def _global_prefix(tokens, program):
     """global optionの並びを読み、`(subcommandが始まるindex, 値の対応)`を返す。
 
@@ -497,7 +506,7 @@ def _global_prefix(tokens, program):
             _record_value(values, name, value)
             index += 1
             continue
-        if token.startswith("--") or token in flags:
+        if token in flags or (token.startswith("--") and program not in STOP_AT_UNKNOWN_LONG):
             index += 1
             continue
         break
@@ -523,18 +532,16 @@ def skip_global_options(tokens, program):
     **先頭の語だけを見るhookはこの形を取り落とす。**
 
     **値を伴うoptionは2語、それ以外の`--`始まりと`GLOBAL_FLAGS`は1語として飛ばす。**
+    ただし`STOP_AT_UNKNOWN_LONG`の program（gh）では、知らない`--`始まりで止める（#874）。
     値を伴う側を先に見る。逆にすると`gh --repo x pr list`の`x`をsubcommandと読む。
 
-    2026-09-16に[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)で、列挙commandの切り詰めを検査していたhook（2026-11に削除）から移した。**2つ目のhookが同じ読み飛ばしを
-    要った時点で、複製ではなくここへ置く**（このmoduleの「同じ判定を各hookへ複製しない」）。
-    **移したのはそのhookの版だが、規則はpushを検査していたhook（2026-11に削除）の版に揃えた。**
-    前者は`-C`しか知らず、**`git --no-pager reset --hard`と`git -c key=value reset --hard`が
-    subcommandを取り落として素通りしていた**（2026-09-16実測。git 2.43.0／
-    python3 3.11.15／Linux x86_64）。**私有の版を残さない。**
+    **2つ目のhookが同じ読み飛ばしを要った時点で、複製ではなくここへ置く**
+    （このmoduleの「同じ判定を各hookへ複製しない」）。`-C`だけを知る形では、
+    **`git --no-pager reset --hard`と`git -c key=value reset --hard`のsubcommandを取り落とす。**
+    **私有の版を残さない。**
 
-    **subcommandを位置で読んでいた5 hookも、後からここへ寄せた**
-    （`gh_metadata_guard.py`／`coderabbit_gate.py`／merge後に報告するhook（2026-11に削除）／
-    `stop_claim_guard.py`／`branch_base_guard.py`）。**`gh --repo o/r pr create`で
+    **subcommandを位置で読んでいたhookも、後からここへ寄せた**
+    （`gh_metadata_guard.py`／`coderabbit_gate.py`／`stop_claim_guard.py`／`branch_base_guard.py`）。**`gh --repo o/r pr create`で
     `deny`が素通りすることを実測している**（2026-09-17）。
     """
     index, _ = _global_prefix(tokens, program)
@@ -549,6 +556,146 @@ def global_option_value(tokens, program, option):
     """
     _, values = _global_prefix(tokens, program)
     return values.get(option)
+
+
+# gh の subcommand の別名（gh 2.106.0 の、組ごとの `--help` の ALIASES で確かめた。#873・#874）。
+# hook が照らす組のうち、別名を持つのは create の2つだけだった。**別名のまま照らすと、
+# 元の組の検査が掛からない。**新しく組を照らす hook は、その組の ALIASES を見て、ここへ足す。
+GH_SUBCOMMAND_ALIASES = {("pr", "new"): ("pr", "create"), ("issue", "new"): ("issue", "create")}
+
+
+def gh_command_head(args, length=2):
+    """global option を外した後の `gh` の `args` から、先頭の組を別名を解いて返す。"""
+    head = tuple(args[:length])
+    return GH_SUBCOMMAND_ALIASES.get(head, head)
+
+
+# gh の group と subcommand の名前の形（`pr`、`merge`、`item-edit`）。
+SUBCOMMAND_WORD = re.compile(r"[a-z][a-z0-9-]*")
+
+
+def _hides_subcommand(word):
+    """subcommand の位置にあって、hook が subcommand として読めない語かを返す。
+
+    **隠す語を並べず、subcommand の形をしていない語をすべて隠す語と見なす**（#874）。
+    並べる形では、`-` で始まる option、空の語（`gh pr "" merge`）、`$''`（`shlex` は `$` の
+    1語にするが、bash は空の引数にして gh に渡す）と、見つかるたびに足すことになり、
+    抜けが続いた。このうち option と空の語以外は、`_unreadable` でその場で止める。hook が照らす組の名前（`pr`、`merge`、`item-edit`、`api` など）は、どれも
+    `SUBCOMMAND_WORD` の形をしている。
+    """
+    return SUBCOMMAND_WORD.fullmatch(word) is None
+
+
+# `gh_misplaced_option_hides` が、どの組かを決められないまま止めたときに返す値。
+UNREADABLE = ("?",)
+
+
+def _unreadable(word):
+    """subcommand の位置にあって、shell の引用や展開で別の語に変わりうる語かを返す（#874）。
+
+    subcommand の形をしていない語のうち、空の語と `-` で始まる option を除いたもの。
+    空の語と option は、後ろに照らす組の語を探す（`gh pr "" view`、`gh --version` を通すため）。
+    """
+    return _hides_subcommand(word) and word != "" and not word.startswith("-")
+
+
+def gh_misplaced_option_hides(args, commands):
+    """global option を外した後の `gh` の `args` が、照らす組を option の陰に隠しているかを返す。
+
+    `commands` は、hook が照らす組（`("pr", "merge")` のような2語か、`("api",)` のような1語）。
+    照らす組の別名（`GH_SUBCOMMAND_ALIASES`）も、ここで足して探す。隠れていれば、
+    見つかった組を返す。無ければ `None`。
+
+    **gh の解釈を当てに行かず、止める側に倒す**（#873・#874。判断：TL）。次の形では、
+    先頭の語が照らす組にならず、hook が command を見分けられなかった。
+
+    - `gh -Ro/r pr merge`：値を続けた `-Ro/r` を `skip_global_options` が global option と
+      読まないので、先頭が `-` で始まる語のまま残る。
+    - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
+    - `gh --method POST api …`：値を取る長い option が前にある（gh は実行する）。
+      `_global_prefix` が gh では知らない `--` 始まりで止めるので、先頭の形として捕まる。
+    - `gh pr "" merge`：group と subcommand の間に空の引数がある。
+      **subcommand の形をしていない語は、すべて option と同じに扱う**（`_hides_subcommand`）。
+    - `gh pr $'' merge`、`gh pr $'merge'`、`gh pr {merge,}`：subcommand の位置（先頭の語と、
+      照らす group の直後の語）に、shell が展開しうる語がある。後ろを探さずに `UNREADABLE` を
+      返す（`_unreadable`）。先頭の語には照らす組かどうかを問わず掛けるので、`gh $'repo' view`、
+      `gh Pr list`、`gh 5` のような読むだけの command も止まる（止めすぎの側）。
+
+    gh 2.106.0 は、いずれの形も受け付けて実行する（2026-12-01 に実測。#874。`gh pr -R o/r list`、
+    `gh -Ro/r pr list`、`gh --method GET api …`、`gh pr "" view`。最後のものは空の語を
+    「今の branch の PR」として読んだ）。`gh -Ro/r api …` と `gh "" pr list` は gh が拒むが、
+    止める側に倒して同じく止める。止めすぎの例の `gh Pr list` と `gh 5` も、gh は
+    `unknown command` で拒む（2026-12-01 に実測）。
+
+    **後ろの語は値の位置かどうかを区別せず、わざと広く探す。**group の後の最初の option で
+    ない語だけを見ると、`gh pr -R o/r merge` の `o/r` を subcommand と読み、また抜ける。
+    そのため次も止まる（止めすぎの側）：`gh -h pr merge`、`gh pr --help merge`、
+    `gh pr -R o/r list --search merge`、`gh -Ro/r issue list --label close`。**1語の組
+    （`api`）は、先頭が option なら後ろのどこにあっても止める**ので、`gh -Ro/r issue list --search api`
+    も止まる。`-R` を subcommand の後ろに置けば通る。
+
+    **shell の引用と展開は再現しない**（このmoduleの冒頭の限界と同じ）。subcommand の位置の
+    読めない語は止めるが、command の名前の位置の展開（`$'gh' pr merge`）と、option や空の
+    引数の後ろに置いた展開の語（`gh pr -R o/r $'merge'`、`gh -Ro/r pr $'merge'`）は取れない。展開の書き方は数え切れないので、ここで追い切らない
+    （#874。判断：TL）。
+
+    **git には要らない。**git 2.43.0 は値を続けた `-C/tmp`・`-ccore.pager=cat` を
+    `unknown option` で拒み（2026-12-01 に実測）、group と subcommand の間という位置も無い。
+    """
+    commands = tuple(commands)
+    commands += tuple(alias for alias, target in GH_SUBCOMMAND_ALIASES.items()
+                      if target in commands and alias not in commands)
+    if not args or any(tuple(args[:len(pair)]) == pair for pair in commands):
+        return None
+    groups = {pair[0] for pair in commands if len(pair) == 2}
+    if _unreadable(args[0]) or (len(args) > 1 and args[0] in groups and _unreadable(args[1])):
+        # 後ろに照らす組の語を探さず、その場で止める（#874）。bash は `$'merge'`・
+        # `{merge,}`・`comment$''` を `merge`／`comment` に展開して gh に渡すが、`shlex` の
+        # 語には組の語が残らないので、探すと見つからずに抜ける。
+        return UNREADABLE
+    leading_option = _hides_subcommand(args[0])
+    for pair in commands:
+        if len(pair) == 1:
+            if leading_option and pair[0] in args:
+                return pair
+            continue
+        group, subcommand = pair
+        option_after_group = len(args) > 1 and args[0] == group and _hides_subcommand(args[1])
+        if not (leading_option or option_after_group):
+            continue
+        if group in args and subcommand in args[args.index(group) + 1:]:
+            return pair
+    return None
+
+
+def gh_misplaced_option_reason(hidden):
+    """`gh_misplaced_option_hides` が見つけた組について、止める理由の文を返す。
+
+    `UNREADABLE` のときは、subcommand の位置の語を読めないことを書く。
+
+    **command の語を理由に書き写さない**（#874）。隠れた組の前には `--body <本文>` のような
+    値が来うるので、書き写すと、`publication_guard_hook.py` が隠すはずの秘密が理由の文に出る。
+    """
+    if hidden == UNREADABLE:
+        return (
+            "subcommand の位置に、hook が subcommand として読めない語がある（`$'…'`、`$\"…\"`、"
+            "`{…}`、`$` や `\\` を含む語、大文字で始まる語など）。shell はこれを別の語に展開しうるが、"
+            "hook は展開を再現しないので、検査が抜ける。group と subcommand は、引用や展開を使わずに"
+            "そのまま書く（例 `gh pr merge 5`。#874）。"
+        )
+    where = (
+        f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）、`-R`／`--repo` 以外の option、"
+        "空の引数のいずれかを置く"
+        if len(hidden) == 1
+        else f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）、`-R`／`--repo` 以外の option、"
+        f"空の引数のいずれかを置くか、`{hidden[0]}` と `{hidden[1]}` の間に option や空の引数を置く"
+    )
+    return (
+        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option や空の引数などの語がある。"
+        f"{where}と、hook がこの command を見分けられず、検査が抜ける"
+        f"（空白で区切った `-R o/r` と `--repo o/r` は `{hidden[0]}` の前でも読める）。"
+        "`-R` などの option は、実行したい subcommand の後ろに置く（例 `gh pr list -R owner/repo`。#873・#874）。"
+    )
 
 
 def command_from(payload):

@@ -244,6 +244,8 @@ class PublicationEntrypoints(unittest.TestCase):
             review = self._hook('gh pr review 1 --body "' + mailbox("person") + '"')
             self.assertIn('"permissionDecision": "deny"', review.stdout)
             safe = self._hook('gh pr review 1 --body "' + mailbox("noreply") + '"')
+            # hook が落ちても stdout は空になるので、終了の値も見る。
+            self.assertEqual(safe.returncode, 0)
             self.assertEqual(safe.stdout, "")
             self.assertIn("NOT checked", safe.stderr)
             unreadable = self._hook("gh issue comment 1 --body-file /missing/body.txt")
@@ -256,19 +258,65 @@ class PublicationEntrypoints(unittest.TestCase):
         api = self._hook('gh api -X POST repos/owner/repo/issues/1/comments -f body="' + value + '"')
         self.assertIn('"permissionDecision": "deny"', api.stdout)
         raw_at = self._hook("gh api -X POST repos/owner/repo/issues/1/comments -f body=@missing-file")
+        # 通す形は、hook が落ちても stdout は空になるので、終了の値も見る。
+        self.assertEqual(raw_at.returncode, 0)
         self.assertEqual(raw_at.stdout, "")
         typed_at = self._hook("gh api -X POST repos/owner/repo/issues/1/comments -F body=@missing-file")
         self.assertIn('"permissionDecision": "deny"', typed_at.stdout)
         graphql = self._hook("gh api graphql -f 'query=query($id: ID!){node(id: $id){id}}'")
+        self.assertEqual(graphql.returncode, 0)
         self.assertEqual(graphql.stdout, "")
         missing = self._hook("gh api -X POST repos/owner/repo/issues/1/comments")
         self.assertIn('"permissionDecision": "deny"', missing.stdout)
         metadata = self._hook("gh issue edit 1 --add-label type:maintenance")
+        self.assertEqual(metadata.returncode, 0)
         self.assertEqual(metadata.stdout, "")
         approval = self._hook("gh pr review 1 --approve")
+        self.assertEqual(approval.returncode, 0)
         self.assertEqual(approval.stdout, "")
         expanded = self._hook('gh issue comment 1 --body "$BODY"')
         self.assertIn('"permissionDecision": "deny"', expanded.stdout)
+
+    def test_claude_hook_is_not_hidden_by_repo_option_placement_or_aliases(self):
+        """`-R` の置き方と gh の別名で、秘密の検査が抜けない（#874）。
+
+        直す前の `develop`（`ed75df3`）では、下の止める形はどれも素通りした。
+        """
+        value = private_address()
+        for command in (
+            f'gh pr -R o/r comment 5 --body "{value}"',
+            f'gh -Ro/r pr comment 5 --body "{value}"',
+            f'gh issue -R o/r comment 5 --body "{value}"',
+            f'gh pr -R o/r review 5 --comment --body "{value}"',
+            f'gh -Ro/r issue edit 5 --body "{value}"',
+            # gh は `gh --method POST api …` を実行する（`gh -Ro/r api` は gh が拒む）。
+            f'gh --method POST api repos/o/r/issues/5/comments -f body="{value}"',
+            f'gh -Ro/r api repos/o/r/issues/5/comments -f body="{value}"',
+            # 値が先頭の3語に入る形でも、理由の文に値を書き写さない。
+            f'gh pr --body "{value}" comment 5',
+            f'gh --body "{value}" pr comment 5',
+            # 値に秘密が無くても、読めない形は止める（本文を読まずに通さない）。
+            'gh pr -R o/r comment 5 --body "safe"',
+        ):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn('"permissionDecision": "deny"', result.stdout)
+                self.assertNotIn(value, result.stdout + result.stderr)
+        for command in (f'gh pr new --title t --body "{value}"',
+                        f'gh issue new --title "{value}" --body "safe"'):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn('"permissionDecision": "deny"', result.stdout)
+                # 読めない形として止めたのではなく、本文を読んで秘密として止めた。
+                self.assertIn("Publication scan blocked GitHub text", result.stdout)
+                self.assertNotIn(value, result.stdout + result.stderr)
+        for command in ('gh pr comment 5 -R o/r --body "safe"', "gh pr -R o/r list",
+                        "gh -Ro/r issue view 5", 'gh pr new --title t --body "safe"'):
+            with self.subTest(command=command):
+                # hook が落ちても stdout は空になるので、終了の値も見る。
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":

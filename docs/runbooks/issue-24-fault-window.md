@@ -188,7 +188,7 @@ python3 scripts/link_stress.py --mode flood --count 2000 --port <device> --baud 
 
 `--sid` は省く（実行ごとにランダム。ESP32 は置き換えられた sid を retired として覚え、その sid の `hello` を `stale_session` で拒否する。現在の sid のままの再実行は、同じ `id` なら確立したときの ACK が返る）。`--count` は出発点であり、確定値ではない。**1 回ごとに ESP32 の log の拒否の行の数を数え、script が表示する `expected_rejections`
 と突き合わせる（`corpus`・`noise`・`oversize` は送った行の数、`newline-free` は 1、`flood` は 0）。**3.3 の 1〜3 を判定する。`flood` は baud が上限の速さで送る。`recovered=no` が溢れと同時に出たら、確認だけを送り直して判定する（`--mode flood --count 0`。溢れで改行が落ち、確認の行が前の行と連結された可能性がある）。溢れが出た場合は、`--count` を半分にして
-同じ手順を繰り返し、溢れない最大を記録する（測定値であり、上限の決定ではない）。
+同じ手順を繰り返し、初めて溢れなかった数を記録する。**これは「溢れなかった数」であり、溢れない最大ではない**（半分にしていくので、溢れた数との間は試していない）。最大と書くなら、その間も試す。どちらも測定値であり、上限の決定ではない。
 
 終わったら `sudo systemctl start deskcatd` し、手順 1 の基線の確認をやり直す。
 

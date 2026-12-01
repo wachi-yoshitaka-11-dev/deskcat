@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """`link_stress.py`の回帰test。port を開かず、送る byte 列の性質だけを確かめる（Issue #24）。"""
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
@@ -73,6 +76,51 @@ class LinkStressTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(out.returncode, 2)
+
+    def _dump(self, mode, count):
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / "link_stress.py"), "--mode", mode, "--count", str(count), "--dump"],
+            capture_output=True,
+            check=False,
+        )
+
+    def _accepted(self, mode, count):
+        """引数の検査だけを通す。`run` を差し替えるので、payload は作らず、port も開かない。"""
+        argv = ["--mode", mode, "--count", str(count), "--dump"]
+        with mock.patch.object(ls, "run", return_value=0) as run, \
+                contextlib.redirect_stderr(io.StringIO()):
+            try:
+                ls.main(argv)
+            except SystemExit as error:
+                self.assertEqual(error.code, 2, (mode, count))
+                self.assertFalse(run.called)
+                return False
+        self.assertTrue(run.called)
+        return True
+
+    def test_negative_count_is_rejected(self):
+        # 負の数では stress の入力が無いまま recovered=yes を出しうる（#863 の指摘10）
+        for mode in ls.MODES:
+            out = self._dump(mode, -1)
+            self.assertEqual(out.returncode, 2, mode)
+            self.assertEqual(out.stdout, b"", mode)
+
+    def test_zero_count_is_rejected_where_count_is_the_stress(self):
+        # count が stress の量になる mode では 0 も拒む。flood の 0 は確認だけを送り直す使い方（runbook）があるので通す
+        for mode in ("noise", "oversize", "newline-free"):
+            self.assertFalse(self._accepted(mode, 0), mode)
+            self.assertTrue(self._accepted(mode, 1), mode)
+        self.assertTrue(self._accepted("flood", 0))
+        self.assertTrue(self._accepted("corpus", 0))
+
+    def test_flood_count_that_reaches_probe_id_is_rejected(self):
+        # flood の id（100 から）が確認の PROBE_ID に届く数は拒む（#863 の指摘9）。境目の両側を見る
+        # 上限の式は flood の id が 100 から始まることに拠るので、そこも確かめる
+        self.assertEqual([json.loads(line)["id"] for line in ls.build_payload("flood", 3, 1)], [100, 101, 102])
+        limit = ls.PROBE_ID - 100
+        self.assertTrue(self._accepted("flood", limit))
+        self.assertFalse(self._accepted("flood", limit + 1))
+        self.assertTrue(self._accepted("noise", limit + 1))
 
 
 if __name__ == "__main__":

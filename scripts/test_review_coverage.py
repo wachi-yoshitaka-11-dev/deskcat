@@ -236,6 +236,11 @@ class _Repo:
     def __init__(self, directory):
         self.root = directory
         self._git("init", "-q", "-b", "main")
+        # 開発者の global・system の `core.hooksPath` の hook を fixture の commit で動かさない（#868）。
+        # repository の config に空の dir を指せば、ほかの worktree（`git worktree add`）の commit にも効く。
+        hooks = Path(directory, ".git", "no-hooks")
+        hooks.mkdir()
+        self._git("config", "core.hooksPath", str(hooks))
         self.shas = []
         for index in range(3):
             Path(directory, "f.txt").write_text(str(index), encoding="utf-8")
@@ -288,8 +293,8 @@ class ReviewRecordHookTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def _skill(self, event, args, agent=True, tool_use_id="t1", response=None, session_env=None,
-               skill="code-review", session="s1"):
-        payload = {"hook_event_name": event, "tool_name": "Skill", "cwd": self.repo.root,
+               skill="code-review", session="s1", cwd=None):
+        payload = {"hook_event_name": event, "tool_name": "Skill", "cwd": cwd or self.repo.root,
                    "tool_use_id": tool_use_id, "session_id": session,
                    "tool_input": {"skill": skill, "args": args}}
         if agent:
@@ -519,6 +524,10 @@ class ReviewRecordHookTests(unittest.TestCase):
         return code == 0 and output is not None \
             and output["hookSpecificOutput"]["permissionDecision"] == "deny"
 
+    def assertAllowed(self, result):
+        """止めない結果は、exit 0 で出力が無いこと（`_denied` が False なだけでは exit 1・2 も通る。#868）。"""
+        self.assertEqual(result, (0, None))
+
     def _link(self, outside):
         """作業ツリーの外に置いた、作業ツリーの中の file への symlink。"""
         link = Path(outside, "looks-outside.txt")
@@ -549,10 +558,13 @@ class ReviewRecordHookTests(unittest.TestCase):
                 ("ほかの session", self._tool("Write", {"file_path": inside}, session="s2"), False),
             ):
                 with self.subTest(call=name):
-                    self.assertEqual(self._denied(result), denied, result)
+                    if denied:
+                        self.assertTrue(self._denied(result), result)
+                    else:
+                        self.assertAllowed(result)
         # 後の hook で窓が閉じれば、止めない。
         self._skill("PostToolUse", "x", tool_use_id="r1", response={"success": True, "result": REPORT})
-        self.assertFalse(self._denied(self._tool("Write", {"file_path": inside})))
+        self.assertAllowed(self._tool("Write", {"file_path": inside}))
 
     def test_review_reports_changes_made_during_the_review(self):
         """後の hook は写しを比べ、レビューの間に worktree が変わっていれば exit 2 で知らせる（#828）。
@@ -601,7 +613,7 @@ class ReviewRecordHookTests(unittest.TestCase):
     def test_fix_run_does_not_open_the_window(self):
         """`--fix` は直しを作業ツリーに書く実行なので、窓を開かない（止めも知らせもしない）。"""
         self._skill("PreToolUse", f"--fix {self.repo.shas[0]}..HEAD", tool_use_id="x1")
-        self.assertFalse(self._denied(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})))
+        self.assertAllowed(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))}))
         self.assertFalse(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR, "x1.json").exists())
 
     def test_snapshot_timeout_is_reported(self):
@@ -619,6 +631,110 @@ class ReviewRecordHookTests(unittest.TestCase):
                 err.flush()
         self.assertEqual(code, 1)
         self.assertIn("時間切れ", raw.getvalue().decode("utf-8"))
+
+    def _post_in_process(self, tool_use_id, **patches):
+        """後の hook を、この process の中で走らせる（`record` の関数を差し替えるため）。exit と stderr を返す。"""
+        payload = {"hook_event_name": "PostToolUse", "tool_name": "Skill", "cwd": self.repo.root,
+                   "tool_use_id": tool_use_id, "session_id": "s1", "agent_id": "agent-1",
+                   "tool_input": {"skill": "code-review", "args": f"{self.repo.shas[0]}..HEAD"},
+                   "tool_response": {"success": True, "result": REPORT}}
+        raw = io.BytesIO()
+        err = io.TextIOWrapper(raw, encoding="utf-8")
+        with contextlib.ExitStack() as stack:
+            for name, error in patches.items():
+                stack.enter_context(mock.patch.object(record, name, side_effect=error))
+            stack.enter_context(mock.patch.object(record.hook_input, "read_payload", return_value=payload))
+            stack.enter_context(contextlib.redirect_stderr(err))
+            code = record.main()
+            err.flush()
+        return code, raw.getvalue().decode("utf-8")
+
+    def test_timeout_hint_says_whether_the_marker_is_left(self):
+        """後の hook の時間切れの知らせは、印が残るかを、実際に印が残るかに合わせて書く（#868）。
+
+        印を消した後の2つ目の写しで切れたら、印は残らない。印を消す前（git の共通の dir）で切れたら、残る。
+        """
+        marker_dir = Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR)
+        timeout = subprocess.TimeoutExpired(["git", "status"], 5)
+        for name, patch, left in (("2つ目の写し", "_snapshot", False), ("git の共通の dir", "_common_dir", True)):
+            with self.subTest(at=name):
+                tool_use_id = f"h-{patch}"
+                self.assertEqual(self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id=tool_use_id),
+                                 (0, None), _hook.stderr)
+                code, stderr = self._post_in_process(tool_use_id, **{patch: timeout})
+                self.assertEqual(code, 1)
+                self.assertIn("時間切れ", stderr)
+                self.assertEqual(Path(marker_dir, f"{tool_use_id}.json").exists(), left)
+                self.assertEqual("それが残り" in stderr, left, stderr)
+
+    def test_timeout_hint_hedges_when_no_marker_was_placed(self):
+        """前の hook が印を置かない `--fix` の実行でも、後の hook の時間切れの知らせは「置いていれば」と書く（#868）。"""
+        self.assertEqual(self._skill("PreToolUse", f"--fix {self.repo.shas[0]}..HEAD", tool_use_id="h-fix"),
+                         (0, None), _hook.stderr)
+        self.assertFalse(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR, "h-fix.json").exists())
+        code, stderr = self._post_in_process(
+            "h-fix", _common_dir=subprocess.TimeoutExpired(["git", "rev-parse"], 5))
+        self.assertEqual(code, 1)
+        self.assertIn("前の hook が印を置いていれば", stderr)
+
+    def test_change_of_only_the_index_is_reported(self):
+        """`MM` の file の staged の版だけを変えても、次の commit に入る中身の変化として知らせる（#868）。
+
+        status の行（`MM` のまま）と `git diff HEAD`（HEAD と作業ツリー）は変わらない。
+        """
+        path = Path(self.repo.root, "f.txt")
+        path.write_text("index-1", encoding="utf-8")
+        self.repo._git("add", "f.txt")
+        path.write_text("worktree", encoding="utf-8")
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="i1")
+        blob = subprocess.run(["git", "-C", self.repo.root, "hash-object", "-w", "--stdin"], input="index-2",
+                              capture_output=True, text=True, check=True).stdout.strip()
+        self.repo._git("update-index", "--cacheinfo", f"100644,{blob},f.txt")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="i1", response={"success": True, "result": REPORT})
+        self.assertEqual(code, 2)
+        notice = _hook.stderr.decode("utf-8")
+        self.assertIn("index", notice)
+        self.assertNotIn("status：", notice)
+        self.assertNotIn("追跡している file の中身が変わった", notice)
+
+    def test_change_of_only_the_index_is_reported_from_a_subdirectory(self):
+        """cwd が subdir でも、root の `MM` の file の staged の版だけの変化を知らせる（#868 の CodeRabbit の指摘）。
+
+        `git ls-files` は cwd の下の file だけを出すので、木の全体を出す形にしないと見落とす。
+        """
+        sub = Path(self.repo.root, "sub")
+        sub.mkdir()
+        path = Path(self.repo.root, "f.txt")
+        path.write_text("index-1", encoding="utf-8")
+        self.repo._git("add", "f.txt")
+        path.write_text("worktree", encoding="utf-8")
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="i2", cwd=str(sub))
+        blob = subprocess.run(["git", "-C", self.repo.root, "hash-object", "-w", "--stdin"], input="index-2",
+                              capture_output=True, text=True, check=True).stdout.strip()
+        self.repo._git("update-index", "--cacheinfo", f"100644,{blob},f.txt")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="i2", response={"success": True, "result": REPORT},
+                              cwd=str(sub))
+        self.assertEqual(code, 2)
+        self.assertIn("index", _hook.stderr.decode("utf-8"))
+
+    def test_change_of_a_root_file_is_reported_from_a_subdirectory_with_relative_diff(self):
+        """`diff.relative=true` と subdir の cwd でも、root の ` M` の file の書き換えを知らせる（#897）。
+
+        `git diff HEAD` は、この設定で cwd の下だけを比べるので、木の根で走らせないと見落とす。
+        """
+        self.repo._git("config", "diff.relative", "true")
+        sub = Path(self.repo.root, "sub")
+        sub.mkdir()
+        path = Path(self.repo.root, "f.txt")
+        path.write_text("worktree-1", encoding="utf-8")
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="r1", cwd=str(sub))
+        path.write_text("worktree-2", encoding="utf-8")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="r1", response={"success": True, "result": REPORT},
+                              cwd=str(sub))
+        self.assertEqual(code, 2)
+        notice = _hook.stderr.decode("utf-8")
+        self.assertIn("追跡している file の中身が変わった", notice)
+        self.assertNotIn("status：", notice)
 
     def test_review_reports_deleted_branches_and_stashes(self):
         """branch の削除と stash の drop は、status に出ないが、ref と stash の比べで知らせる。"""
@@ -666,8 +782,13 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertIn("left.txt", notice)
         self.assertIn("追跡している file の中身が変わった", notice)
 
+    @unittest.skipIf(os.name == "nt", "外部の diff の道具を sh の script で作るため、POSIX でだけ走らせる")
     def test_external_diff_driver_does_not_run_for_the_snapshot(self):
-        """写しの `git diff` は、利用者の外部の diff の道具を動かさない。"""
+        """写しの `git diff` は、利用者の外部の diff の道具を動かさない。
+
+        先に、ふつうの `git diff` でその道具が動くことを確かめる（動かない道具では、何も確かめない）。
+        hook が exit 0 で写しを取り終え、印を置いたことも確かめる（`git diff` の前に失敗しても通らない。#868）。
+        """
         with tempfile.TemporaryDirectory() as tool_dir:
             marker = Path(tool_dir, "ran")
             tool = Path(tool_dir, "ext-diff")
@@ -675,7 +796,12 @@ class ReviewRecordHookTests(unittest.TestCase):
             tool.chmod(0o755)
             self.repo._git("config", "diff.external", str(tool))
             Path(self.repo.root, "f.txt").write_text("changed", encoding="utf-8")
-            self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="e1")
+            self.repo._git("diff", "--ext-diff")
+            self.assertTrue(marker.exists(), "fixture の外部の diff の道具が動かない")
+            marker.unlink()
+            result = self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="e1")
+            self.assertEqual(result, (0, None), _hook.stderr)
+            self.assertTrue(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR, "e1.json").exists())
             self.assertFalse(marker.exists(), "写しが外部の diff の道具を動かした")
 
     def test_review_window_expires_and_is_swept(self):
@@ -693,7 +819,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         leftover = Path(window, "r0.json.1.tmp")
         leftover.write_text("{", encoding="utf-8")
         os.utime(leftover, (old, old))
-        self.assertFalse(self._denied(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})))
+        self.assertAllowed(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))}))
         self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="r2")
         self.assertEqual(sorted(m.name for m in window.glob("*.json")), ["r2.json"])
         self.assertFalse(leftover.exists())
@@ -715,7 +841,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         window.mkdir()
         Path(window, "cut.json").write_text('{"session": "s1", "at"', encoding="utf-8")
         result = self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})
-        self.assertFalse(self._denied(result))
+        self.assertAllowed(result)
         self.assertIn("読めない", _hook.stderr.decode("utf-8"))
 
     @unittest.skipIf(os.name == "nt", "git の包みを `#!/bin/sh` の script で置くため、POSIX でだけ走らせる")
@@ -756,7 +882,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="r3",
                     session_env={"CLAUDE_CODE_ENTRYPOINT": "cli"})
         self.assertFalse(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR).exists())
-        self.assertFalse(self._denied(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})))
+        self.assertAllowed(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))}))
 
     def test_unrecorded_review_still_opens_the_window(self):
         """範囲の無い実行（PR 番号など）は記録しないが、レビューは走るので印を置く。"""

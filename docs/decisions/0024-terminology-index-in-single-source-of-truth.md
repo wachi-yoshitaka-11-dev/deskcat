@@ -68,8 +68,8 @@
 判定しており、「定義fileを除いた参照元の数」ではない）。「独立した定義を持つfileが1つだけである」ことは、
 出現fileの全て（TBD台帳は`baae66a`時点で27、`4649e6a`時点で28）を開いて確認してはいない。
 **確認したのは、各用語について定義そのものを
-持つと見出しから分かるfile（[Hardware Safety Policy](../governance/hardware-safety-policy.md)の
-`### 安全要件の5項目`と`#### 一次資料に当たるもの`、[AI Agent Policy](../governance/ai-agent-policy.md)の
+持つと見出しから分かるfile（[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md)の
+`### 安全要件の5項目`と`#### 一次資料に当たるもの`、[AI Agent Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/ai-agent-policy.md)の
 `### 「承認済みのリポジトリポリシー」の範囲`、[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/097a677801eefa7342512c8fc0abe684b9a72407/CONTRIBUTING.md#後始末fixupの範囲)の
 `### 後始末（fixup）の範囲`、および`docs/hardware/tbd-register.md`自体）と、
 残りのfileのうち数件を無作為に開き、**定義を書き直さずその用語をそのまま使っている
@@ -168,8 +168,8 @@ Single Source of Truth表へ、ADR番号を持たない用語の行を数行足�
    | 情報 | 正本 |
    |---|---|
    | 安全要件5項目とその根拠の水準 | [Hardware Safety Policy](../governance/hardware-safety-policy.md#安全要件の5項目) |
-   | 一次資料に当たるもの | [Hardware Safety Policy](../governance/hardware-safety-policy.md#一次資料に当たるもの) |
-   | 「承認済みのリポジトリポリシー」の範囲 | [AI Agent Policy](../governance/ai-agent-policy.md)の「「承認済みのリポジトリポリシー」の範囲」節 |
+   | 一次資料に当たるもの | [Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md#一次資料に当たるもの) |
+   | 「承認済みのリポジトリポリシー」の範囲 | [AI Agent Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/ai-agent-policy.md)の「「承認済みのリポジトリポリシー」の範囲」節 |
    | ハードウェアTBDの状態と解決手順 | [Hardware TBD Register](../hardware/tbd-register.md) |
    | Issueを立てずに直接反映してよい範囲（後始末／`fixup`を含む） | [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/097a677801eefa7342512c8fc0abe684b9a72407/CONTRIBUTING.md#後始末fixupの範囲)の「後始末（`fixup`）の範囲」節 |
 

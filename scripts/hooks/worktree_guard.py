@@ -13,8 +13,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 **`.claude/settings.json`が起動するhookに、捨てる側を見るものが無かった**
 （2026-09-16に`.claude/settings.json`と`scripts/hooks/`を読んで確認した）。
 見ているのは、作る側（`branch_base_guard.py`）、
-申告する側（`gh_metadata_guard.py`／`coderabbit_gate.py`）、数える側
-（`truncation_guard.py`。2026-11に削除）、主張する側（`stop_claim_guard.py`）である。
+申告する側（`gh_metadata_guard.py`／`coderabbit_gate.py`）、主張する側
+（`stop_claim_guard.py`）である。
 
 **失った未commitの変更は戻らない。**commit済みのものはreflogから戻せるが、
 未commitの変更はどこにも残らない。**この検査が守るのはその差である。**

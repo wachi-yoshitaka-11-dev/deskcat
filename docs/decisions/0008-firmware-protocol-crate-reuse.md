@@ -116,7 +116,7 @@ root workspaceの`exclude`は維持し、lockfileは2つに分かれたままに
 |---|---|
 | ESP toolchainのrustcが共有crateのMSRVを満たさない | `deskcat-protocol`の`rust-version`を両toolchainの下限で明示し、実際にその版でbuildとtestを通す。ESP toolchainの版を上げるときに再確認する |
 | `crates/`の変更がfirmware buildを壊す | `.github/workflows/firmware.yml`の`paths`へ`crates/deskcat-protocol/**`を加え、CIで検知する |
-| host専用のdependencyが無自覚に入る | `framing`をserde非依存に保つ。新しいdependencyは[Development Workflow](../governance/development-workflow.md)の手順で判断する（後にこの手順は[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#依存関係)の「依存関係」へ移した） |
+| host専用のdependencyが無自覚に入る | `framing`をserde非依存に保つ。新しいdependencyは[Development Workflow](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/development-workflow.md)の手順で判断する（後にこの手順は[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#依存関係)の「依存関係」へ移した） |
 | flash sizeが想定を超える | #6の実機bring-upで測る。超える場合は選択肢Cへ退避し、`framing`だけを共有する |
 
 ## 検証

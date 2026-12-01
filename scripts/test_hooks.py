@@ -40,6 +40,7 @@ import command_line  # noqa: E402
 GH_GUARD = str(SCRIPTS_ROOT / "hooks" / "gh_metadata_guard.py")
 BASE_GUARD = str(SCRIPTS_ROOT / "hooks" / "branch_base_guard.py")
 CODERABBIT_GATE = str(SCRIPTS_ROOT / "hooks" / "coderabbit_gate.py")
+PUBLICATION_GUARD = str(SCRIPTS_ROOT / "hooks" / "publication_guard_hook.py")
 REPO_ROOT_FOR_TEMPLATES = SCRIPTS_ROOT.parent
 # `gh pr merge` を縛る head（#814 の項目11の直し。hook は `--match-head-commit` を必須にする）。
 # gh の shim は、fixture が head を指定しなければ、作業ツリーの HEAD を head として答える。
@@ -225,6 +226,59 @@ class GhMetadataGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertDenied(command)
+
+    def test_misplaced_repo_option_does_not_hide_the_subcommand(self):
+        """**`-R` を値を続けて書くか、group と subcommand の間に置いても、検査が抜けない**（#873）。
+
+        直す前は、`gh -Ro/r pr merge` と `gh pr -R o/r merge` を `args[:2]` で見分けられず、
+        create と merge の検査がすべて掛からなかった。gh の読み方に頼らず、止める側に倒す。
+        """
+        for command in (
+            "gh -Ro/r pr merge 7",
+            "gh pr -R o/r merge 7",
+            "gh pr --repo o/r merge 7",
+            "gh -Ro/r pr create --title t --body b",
+            "gh pr -R o/r create --title t --body b",
+            "gh -Ro/r issue create --title t",
+            "gh issue -R o/r create --title t",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="読めない option")
+
+    def test_create_aliases_are_checked_as_create(self):
+        """**gh の別名 `new` でも create の検査が掛かる**（#873。直す前は `gh pr new` が素通りした）。"""
+        for command in (
+            "gh pr new --title t --body b",
+            "gh issue new --title t",
+            "gh -R o/r pr new --title t --body b",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="--project")
+        for command in ("gh pr -R o/r new --title t --body b", "gh -Ro/r issue new --title t"):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="読めない option")
+
+    def test_misplaced_repo_option_is_denied_even_when_the_words_are_values(self):
+        """後ろの2語は値の位置でも数える。読むだけの command も止まる（わざと広く止める。#873）。"""
+        for command in (
+            "gh pr -R o/r list --search merge",
+            "gh -Ro/r issue list --label close",
+            "gh -h pr merge",
+            "gh pr --help merge",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="読めない option")
+
+    def test_misplaced_repo_option_on_other_subcommands_is_allowed(self):
+        """検査する組が後ろに無ければ、止めない（`gh pr list` などの読むだけの command）。"""
+        for command in (
+            "gh -Ro/r pr list",
+            "gh pr -R o/r list",
+            "gh pr -R o/r view 7",
+            "gh issue view 5 --comment create",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
 
     def test_global_options_do_not_hide_the_merge_subcommand(self):
         """merge側も同じである。messageの検査が素通りしていた。"""
@@ -755,8 +809,6 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "docs/hardware/power-budget.md",
             "docs/hardware/servo-safety-limits.md",
             "docs/governance/hardware-safety-policy.md",
-            "docs/governance/ai-agent-policy.md",
-            "docs/governance/development-workflow.md",
             ".github/workflows/pages.yml",
             "scripts/hooks/gh_metadata_guard.py",
             ".githooks/pre-commit",
@@ -1222,6 +1274,21 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
 
     def test_close_with_all_checked_is_allowed(self):
         self.assertAllowed(self._issue(self.DONE_BODY), self.CLOSE)
+
+    def test_misplaced_repo_option_does_not_hide_close_or_done(self):
+        """**`-R` の置き方で close と `Done` の検査が抜けない**（#873）。
+
+        受け入れ条件が未チェックの Issue でも、直す前は下の形で close と `Done` が通った。
+        """
+        issue, item = self._issue(self.OPEN_BODY), self._item(body=self.OPEN_BODY)
+        for fixture, command in (
+            (issue, "gh -Ro/r issue close 9"),
+            (issue, "gh issue -R o/r close 9"),
+            (item, "gh -Ro/r " + self.DONE_EDIT[3:]),
+            (item, "gh project --format json " + self.DONE_EDIT[11:]),
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(fixture, command, "読めない option")
 
     def test_issue_without_the_section_is_denied(self):
         self.assertDenied(
@@ -1976,6 +2043,25 @@ class StopClaimGuardTests(unittest.TestCase):
                     f"証拠として数えなかった: {command}",
                 )
 
+    def test_create_alias_counts_as_evidence(self):
+        """gh の別名 `gh issue new` も、`issue create` の証拠として数える（#874）。
+
+        直す前は数えず、本当に起票した後の主張を止める側へ倒れていた。
+        """
+        sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
+        import stop_claim_guard
+
+        for command in ("gh issue new --title t --body b",
+                        "gh --repo o/r issue new --title t --body b"):
+            with self.subTest(command=command):
+                self.assertTrue(
+                    stop_claim_guard._gh_invocation_matches(command, ("issue", "create")),
+                    f"証拠として数えなかった: {command}",
+                )
+        self.assertFalse(
+            stop_claim_guard._gh_invocation_matches("gh issue list", ("issue", "create"))
+        )
+
     def _write_transcript(self, entries):
         path = Path(self._tmpdir.name) / "transcript.jsonl"
         with open(path, "w", encoding="utf-8") as handle:
@@ -2384,6 +2470,38 @@ class CodeRabbitGateTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertAsked(command)
+
+    def test_misplaced_repo_option_is_denied(self):
+        """`-R` の置き方で宛先と本文を読み違える形は、本文を見ずに`deny`する（#874）。
+
+        直す前の `develop`（`ed75df3`）では、どれも`ask`が出ずに素通りした。
+        """
+        for command in (
+            'gh pr -R o/r comment 7 --body "@coderabbitai full review"',
+            'gh -Ro/r pr comment 7 --body "@coderabbitai full review"',
+            'gh issue -R o/r comment 7 --body "@coderabbitai full review"',
+            'gh pr -R o/r review 7 --comment --body "@coderabbitai full review"',
+            "gh -Ro/r api repos/o/r/issues/7/comments -f 'body=@coderabbitai full review'",
+            # gh が実行する形（値を取る長い option が前にある）。
+            "gh --method POST api repos/o/r/issues/7/comments -f 'body=@coderabbitai full review'",
+            'gh --body "@coderabbitai full review" pr comment 7',
+            # 本文に`@coderabbitai`が無くても止める（この形では本文を読み違えうるため）。
+            'gh pr -R o/r comment 7 --body "thanks"',
+        ):
+            with self.subTest(command=command):
+                code, output = _invoke(CODERABBIT_GATE, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(
+                    output["hookSpecificOutput"]["permissionDecision"], "deny", command
+                )
+                self.assertIn("subcommand として読めない option", _reason(output))
+
+    def test_repo_option_after_the_subcommand_is_still_asked(self):
+        """`-R` を subcommand の後ろに置けば、今までどおり`ask`で止まる（#874）。"""
+        self.assertAsked('gh pr comment 7 -R o/r --body "@coderabbitai full review"')
+        self.assertAllowed("gh pr -R o/r list")
+        self.assertAllowed("gh -Ro/r pr view 7")
 
     # ---- #781: `full`の付かない`review`と、走った後の`full review`は`deny` ----
 
@@ -3027,6 +3145,232 @@ class GlobalOptionTests(unittest.TestCase):
             command_line.global_option_value(["--repo", "a/x", "--repo", "b/y", "pr"], "gh", "--repo"),
             "b/y",
         )
+
+
+class GhMisplacedOptionTests(unittest.TestCase):
+    """`command_line.gh_misplaced_option_hides` と別名の表（#873・#874）。"""
+
+    PAIRS = (("pr", "comment"), ("pr", "create"), ("api",))
+
+    def test_hidden_pairs_and_single_word_commands_are_found(self):
+        hides = command_line.gh_misplaced_option_hides
+        for args, expected in (
+            (["pr", "-R", "o/r", "comment", "5"], ("pr", "comment")),
+            (["-Ro/r", "pr", "comment", "5"], ("pr", "comment")),
+            (["-Ro/r", "api", "repos/o/r/issues"], ("api",)),
+            # 照らす組の別名も、自動で足して探す。
+            (["pr", "-R", "o/r", "new"], ("pr", "new")),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(hides(args, self.PAIRS), expected)
+        for args in (
+            ["pr", "comment", "5", "-R", "o/r"],
+            ["api", "repos/o/r/issues"],
+            ["pr", "new", "--title", "t"],
+            ["pr", "-R", "o/r", "list"],
+            ["-Ro/r", "issue", "view", "5"],
+            [],
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(hides(args, self.PAIRS))
+
+    def test_gh_stops_at_unknown_long_options(self):
+        """gh では知らない `--` 始まりを飛ばさず、隠れた組として止める（#874）。
+
+        gh は `gh --method GET api …` を実行する（2026-12-01 に実測）。1語として飛ばすと、
+        値の `POST` を先頭の語と読み、隠れた `api` を見つけなかった。git は今までどおり飛ばす。
+        """
+        skip = command_line.skip_global_options
+        self.assertEqual(skip(["--method", "POST", "api", "x"], "gh")[0], "--method")
+        self.assertEqual(skip(["--repo", "o/r", "pr", "list"], "gh"), ["pr", "list"])
+        self.assertEqual(skip(["--repo=o/r", "pr", "list"], "gh"), ["pr", "list"])
+        self.assertEqual(skip(["--no-pager", "log"], "git"), ["log"])
+        self.assertEqual(
+            command_line.gh_misplaced_option_hides(
+                skip(["--method", "POST", "api", "x"], "gh"), self.PAIRS
+            ),
+            ("api",),
+        )
+        for command in ("gh --subject foo pr merge 5", "gh --body x issue create --title t"):
+            with self.subTest(command=command):
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(
+                    output["hookSpecificOutput"]["permissionDecision"], "deny", command
+                )
+
+    def test_version_help_and_options_after_the_subcommand_still_pass(self):
+        """`gh --version`、`gh --help`、subcommand の後ろの option は、今までどおり通す（#874）。"""
+        hooks = (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD)
+        for command in ("gh --version", "gh --help"):
+            for hook in hooks:
+                with self.subTest(command=command, hook=hook):
+                    code, output = _invoke(hook, command)
+                    self.assertEqual(code, 0, command)
+                    self.assertIsNone(output, f"止めてしまった: {command}")
+        # 後ろの option は隠れた組にならず、merge の本来の検査に進む（ここでは本文が
+        # 無いので、その理由で止まる。読めない option としては止めない）。
+        args = command_line.skip_global_options(["pr", "merge", "5", "--subject", "foo"], "gh")
+        self.assertIsNone(command_line.gh_misplaced_option_hides(args, (("pr", "merge"),)))
+        code, output = _invoke(GH_GUARD, "gh pr merge 5 --subject foo")
+        self.assertEqual(code, 0)
+        self.assertIsNotNone(output)
+        self.assertNotIn("subcommand として読めない option", _reason(output))
+        self.assertIn("`gh pr merge`", _reason(output))
+
+    def test_repo_option_joined_with_equals_reaches_the_merge_checks(self):
+        """`--repo=o/r` と `--repo=`（値が空）は、読めない語として止めず、merge の本来の検査に進む（#874）。
+
+        gh 2.106.0 は `gh --repo= pr list` を実行し、今の repository として読んだ（2026-12-01 に実測）。
+        hook も値の空な `--repo` として読むので、gh と読み方が揃っている。
+        """
+        for command in ("gh --repo=o/r pr merge 5", "gh --repo= pr merge 5"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    command_line.skip_global_options(command.split()[1:], "gh"),
+                    ["pr", "merge", "5"],
+                )
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertNotIn("subcommand として読めない option", _reason(output))
+                self.assertIn("`gh pr merge`", _reason(output))
+
+    def test_reason_does_not_copy_the_command_words(self):
+        """理由の文に command の語（本文の値になりうる）を書き写さない（#874）。"""
+        reason = command_line.gh_misplaced_option_reason(("pr", "comment"))
+        self.assertIn("`gh pr comment`", reason)
+        self.assertNotIn("[", reason)
+        for hook, command in (
+            (CODERABBIT_GATE, "gh --body SENTINEL874 pr comment 5"),
+            (CODERABBIT_GATE, "gh pr --body SENTINEL874 comment 5"),
+            (GH_GUARD, "gh --body SENTINEL874 pr merge 5"),
+            (PUBLICATION_GUARD, "gh pr --body SENTINEL874 comment 5"),
+        ):
+            with self.subTest(hook=hook, command=command):
+                code, output = _invoke(hook, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertNotIn("SENTINEL874", _reason(output))
+
+    def test_empty_argument_does_not_hide_the_subcommand(self):
+        """空の引数で組が隠れない（#874）。
+
+        直す前は `gh pr "" merge --squash` と `gh pr "" comment --body <本文>` が検査を素通りした。
+        gh は `gh pr "" view` を実行する（空の語を「今の branch の PR」として読む）。
+        """
+        for hook, command in (
+            (GH_GUARD, 'gh pr "" merge --squash'),
+            (GH_GUARD, 'gh "" pr merge 5'),
+            (CODERABBIT_GATE, 'gh pr "" comment 7 --body "@coderabbitai full review"'),
+            (PUBLICATION_GUARD, 'gh pr "" comment 5 --body "safe"'),
+            # `shlex` は `$''` を `$` の1語にするが、bash は空の引数にして gh に渡す。
+            (GH_GUARD, "gh pr $'' merge 5 --squash"),
+            (PUBLICATION_GUARD, "gh pr $'' comment 5 --body safe"),
+            (CODERABBIT_GATE, 'gh pr $"" comment 7 --body "@coderabbitai full review"'),
+            (GH_GUARD, "gh $'' pr merge 5"),
+        ):
+            with self.subTest(hook=hook, command=command):
+                code, output = _invoke(hook, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(
+                    output["hookSpecificOutput"]["permissionDecision"], "deny", command
+                )
+        # 照らす組でなければ、空の引数があっても今までどおり通す。
+        for command in ('gh pr "" view 5', 'gh issue "" list'):
+            for hook in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
+                with self.subTest(hook=hook, command=command):
+                    code, output = _invoke(hook, command)
+                    self.assertEqual(code, 0, command)
+                    self.assertIsNone(output, f"止めてしまった: {command}")
+
+    def test_shell_quoting_in_the_subcommand_position_is_denied(self):
+        """subcommand の位置の、shell が別の語に展開しうる語は、その場で止める（#874）。
+
+        bash は `$'merge'`・`{merge,}`・`comment$''` を `merge`／`comment` に展開して gh に渡す。
+        `shlex` の語には組の語が残らないので、後ろを探すと見つからずに抜けていた。
+        """
+        for hook, command in (
+            (GH_GUARD, "gh pr $'merge' 5 --squash"),
+            (GH_GUARD, "gh pr {merge,} 5"),
+            (GH_GUARD, "gh $'pr' merge 5"),
+            (GH_GUARD, 'gh pr ${X:-merge} 5'),
+            (PUBLICATION_GUARD, "gh pr comment$'' 5 --body safe"),
+            (CODERABBIT_GATE, "gh pr $'comment' 7 --body '@coderabbitai full review'"),
+            (PUBLICATION_GUARD, "gh $'api' repos/o/r/issues/5/comments -f body=x"),
+        ):
+            with self.subTest(hook=hook, command=command):
+                code, output = _invoke(hook, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(
+                    output["hookSpecificOutput"]["permissionDecision"], "deny", command
+                )
+        # 照らさない group の後ろや、組の後ろの語には掛けない。
+        for command in ("gh repo $'view'", "gh pr list --search $'x'", "gh --version"):
+            for hook in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
+                with self.subTest(hook=hook, command=command):
+                    code, output = _invoke(hook, command)
+                    self.assertEqual(code, 0, command)
+                    self.assertIsNone(output, f"止めてしまった: {command}")
+
+    def test_words_after_the_pair_are_not_checked_for_shape(self):
+        """照らす組の後ろの語には、subcommand の形の検査を掛けない（#874）。"""
+        hides = command_line.gh_misplaced_option_hides
+        for args in (
+            ["pr", "merge", "5", "--subject", "x y", "$", ""],
+            ["pr", "comment", "5", "--body", "Hello, World!"],
+            ["api", "repos/o/r/issues/5/comments", "-f", "body=$''"],
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(hides(args, (("pr", "merge"), ("pr", "comment"), ("api",))))
+
+    def test_guarded_names_have_the_subcommand_shape(self):
+        """hook が照らす組の名前は、どれも `SUBCOMMAND_WORD` の形をしている（#874）。
+
+        形をしていない名前を照らすと、`_hides_subcommand` がその名前を隠す語と見なし、
+        正しく書いた command まで止める。
+        """
+        import coderabbit_gate
+        import gh_metadata_guard
+        import publication_guard_hook
+
+        pairs = (
+            list(gh_metadata_guard.GUARDED_SUBCOMMANDS)
+            + list(coderabbit_gate.COMMENT_SUBCOMMANDS)
+            + [coderabbit_gate.API_SUBCOMMAND]
+            + list(publication_guard_hook.POST_COMMANDS)
+            + list(command_line.GH_SUBCOMMAND_ALIASES)
+        )
+        for word in {word for pair in pairs for word in pair}:
+            with self.subTest(word=word):
+                self.assertIsNotNone(command_line.SUBCOMMAND_WORD.fullmatch(word))
+
+    def test_aliases_resolve_to_the_original_pair(self):
+        head = command_line.gh_command_head
+        self.assertEqual(head(["pr", "new", "--title", "t"]), ("pr", "create"))
+        self.assertEqual(head(["issue", "new"]), ("issue", "create"))
+        self.assertEqual(head(["pr", "merge", "5"]), ("pr", "merge"))
+
+    def test_git_rejects_attached_global_values(self):
+        """git には同じ抜けが無い、という判断の前提を固定する（#874）。
+
+        git は値を続けた `-C<path>`／`-c<key=value>` を `unknown option` で拒む
+        （git 2.43.0 で実測）。group と subcommand の間という位置も無い。**この test が
+        落ちたら、git の版でこの前提が崩れている。**git 側の hook を調べ直す。
+        """
+        for option in ("-C/tmp", "-ccore.pager=cat"):
+            with self.subTest(option=option):
+                # stderr の英語の文を見るので、git の訳を止める。
+                result = subprocess.run(
+                    ["git", option, "rev-parse", "--is-inside-work-tree"],
+                    capture_output=True, text=True, check=False,
+                    env={**os.environ, "LC_ALL": "C"},
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unknown option", result.stderr)
 
 
 class CommandFromTests(unittest.TestCase):

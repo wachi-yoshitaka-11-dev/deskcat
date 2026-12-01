@@ -98,6 +98,13 @@ ITEM_EDIT_SUBCOMMAND = ("project", "item-edit")
 # boardの`Status`fieldの`Done`のoption id（2026-11-02に`gh project field-list 5`で実測した値）。
 # **boardを作り直すと変わり、検査は素通りになる。**`Done`への変更だけを見る。
 STATUS_DONE_OPTION_ID = "98236657"
+
+# 上の検査する組をすべて。subcommandを読み違えて検査が抜ける形を見つけるのに使う（#873）。
+# 別名（`gh pr new` など）の表と、隠れた組を探す判定は `command_line` が持つ（#874）。
+GUARDED_SUBCOMMANDS = CREATE_SUBCOMMANDS + (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND,
+                                            ITEM_EDIT_SUBCOMMAND)
+
+
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
 # `### 測定可能な受け入れ条件`＝#236・#237）。「受け入れ条件」を含む見出しを節の始まりにする。
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
@@ -144,8 +151,6 @@ REVIEW_TARGET_FILES = (
     "docs/hardware/gpio-assignment.md",
     "docs/hardware/power-budget.md",
     "docs/hardware/servo-safety-limits.md",
-    "docs/governance/ai-agent-policy.md",
-    "docs/governance/development-workflow.md",
     "docs/governance/hardware-safety-policy.md",
     "hardware/deskcat.kicad_pcb",
     "hardware/deskcat.kicad_sch",
@@ -1226,7 +1231,12 @@ def _main():
             or command_line.global_option_value(args, "gh", "-R")
         )
         args = command_line.skip_global_options(args, "gh")
-        head = tuple(args[:2])
+        hidden = command_line.gh_misplaced_option_hides(args, GUARDED_SUBCOMMANDS)
+        if hidden:
+            # **skipの指定に関わらず止める。**解除の手段を足さない（#873）。
+            _deny(command_line.gh_misplaced_option_reason(hidden))
+        # 別名（`gh pr new`）は、元の組として検査する（#873）。
+        head = command_line.gh_command_head(args)
         if head in CREATE_SUBCOMMANDS:
             try:
                 if not skip:

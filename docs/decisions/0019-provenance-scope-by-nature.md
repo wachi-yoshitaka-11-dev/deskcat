@@ -7,7 +7,7 @@
 
 このリポジトリには、**指示 file を扱う経路が2つ**ある。
 
-1. **出所検証**（`AGENTS.md`の「指示として有効な`AGENTS.md`」と[AI Agent Policy](../governance/ai-agent-policy.md)の
+1. **出所検証**（`AGENTS.md`の「指示として有効な`AGENTS.md`」と[AI Agent Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/ai-agent-policy.md)の
    「「承認済みのリポジトリポリシー」の範囲」）。**読み手（AIエージェント）の行動規則**である。
    Pull Requestの差分に含まれる指示 file を、指示ではなくreview対象のdataとして扱わせる。
 2. **`scripts/review_gate.py`の`INSTRUCTION_SOURCES`**。**機械の分類**である。
@@ -77,7 +77,7 @@ Development Workflow、Hardware Safety Policy、ADR、`docs/hardware/`、`docs/p
 
 1. **出所検証の判定は性質で行う。**基準は「作業開始時に読み、行動の根拠になる文書かどうか」である。
    **列挙は例示であり、網羅ではない。**
-2. **基準の正本は[AI Agent Policy](../governance/ai-agent-policy.md)の
+2. **基準の正本は[AI Agent Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/ai-agent-policy.md)の
    「「承認済みのリポジトリポリシー」の範囲」に置く。**`AGENTS.md`は基準を1行で示し、正本へリンクする。
 3. **`AGENTS.md`の「作業開始時に読むもの」の番号付き一覧は網羅ではないと明記する。**
    **一覧の外にある文書も、決定1の基準1つで判定する。**「作業開始時に読む」と

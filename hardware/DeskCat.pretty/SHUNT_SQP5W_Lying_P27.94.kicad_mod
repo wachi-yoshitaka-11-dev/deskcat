@@ -4,7 +4,7 @@
 	(generator_version "8.0")
 	(layer "F.Cu")
 	(property "Reference" "REF**"
-		(at 0 -27.5 0)
+		(at 0 -30.5 0)
 		(layer "F.SilkS")
 		(uuid "ce82d197-14f4-4229-a767-98ff43868616")
 		(effects

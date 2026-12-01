@@ -20,7 +20,7 @@
 本projectは学習とプロト開発である。動けばよく、火と破損を避ける。
 一方で現行の運用は、**すべてのハードウェア値に着手前の一次資料を要求している**
 （[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/AGENTS.md)の
-「推測禁止」8分類と、[Hardware Safety Policy](../governance/hardware-safety-policy.md)の
+「推測禁止」8分類と、[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/31e704b7db48c20d2fd0ffef9f2c92a07a39a5e8/docs/governance/hardware-safety-policy.md)の
 「必須の根拠」10項目）。
 
 **この水準は、目的に対して一様に厳しすぎる。**外すと部品が死ぬものと、外すと動かないだけの

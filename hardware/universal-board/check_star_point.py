@@ -17,6 +17,12 @@ star の側の端 B から先。R20 の足2、J5−、J7−、J8−、R18 の足
    したがって J5−・J7−・J8−・R18 と B の間の導体に servo の電流は流れない（B と J5− の間の短い導体だけが、
    全部の戻りを一緒に運ぶ）。**R18 の足2 の導体は B の穴に直接つく**（B と J5− の間の導体の途中につかない）。C1・C2 の−も、J7−・J8−・R18 と導体を共有しない別の導体で node へつく（C1 と C2 の間は共有してよい）。
 5. 導体の端と折れ曲がり、通る穴は、基板に実在する穴（`Dwgs.User` の円）の上にある。四隅の穴は無い。
+6. **違う net の導体どうしは触れない**（交わる、重なる、端が乗るのどれも）。**導体の上にある pad は、その導体と同じ net である。**
+   net ごとの図は同じ net の導体だけでつくるので、この検査が無いと、違う net の導体が触れて shunt を迂回する形を見逃す。
+   1〜4 の検査より先に行う。KiCad の DRC の代わりではない（DRC は導体の幅と間隔も見る）。
+7. **規則が名前で引く足（R20 の足1・2、J5−、J6−、J7−、J8−、R18 の足2、C1・C2 の−、W1 の足1）は、それぞれ1つだけある。**
+   KiCad では同じ番号の足が複数あってよいので、ほかの部品の同じ番号の足は受け入れ、規則6と図はすべての足を見る。
+   名前で引く足は、規則が「ここが1点」と置いている所なので、2つあれば NG にする。
 
 基板ファイル（`hardware/deskcat.kicad_pcb`）の `B.Cu` の導体と、部品の pad の位置・net だけを読む。導体は直線（`segment`）だけを読み、`B.Cu` 以外の層の `segment` と、`arc`・`via`・`zone` が1つでもあれば NG にする（片面基板で、芯線は直線だけのため）。
 KiCad は使わず、標準ライブラリだけで動く（ADR-0006）。90 度の倍数の回転を読む（KiCad の向き：画面で反時計回り）。
@@ -72,10 +78,73 @@ def _report(errors):
     return 0
 
 
-def main():
-    text = PCB.read_text(encoding="utf-8")
+def _touches(a1, a2, b1, b2):
+    """2 本の線分が1点でも共有するか（交わる、重なる、端が乗る）。座標は mm。"""
+    def cross(o, p, q):
+        return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+
+    def within(p, a, b):
+        return min(a[0], b[0]) - 1e-6 <= p[0] <= max(a[0], b[0]) + 1e-6 \
+            and min(a[1], b[1]) - 1e-6 <= p[1] <= max(a[1], b[1]) + 1e-6
+
+    d1, d2 = cross(b1, b2, a1), cross(b1, b2, a2)
+    d3, d4 = cross(a1, a2, b1), cross(a1, a2, b2)
+    if ((d1 > 1e-6 and d2 < -1e-6) or (d1 < -1e-6 and d2 > 1e-6)) \
+            and ((d3 > 1e-6 and d4 < -1e-6) or (d3 < -1e-6 and d4 > 1e-6)):
+        return True
+    return any(abs(d) <= 1e-6 and within(p, s, e) for d, p, s, e in (
+        (d1, a1, b1, b2), (d2, a2, b1, b2), (d3, b1, a1, a2), (d4, b2, a1, a2)))
+
+
+def _named_duplicates(used, all_pads):
+    """規則が名前で引いた (部品, 番号) のうち、足が2つ以上あるものを NG の文の list で返す。"""
+    count = {}
+    for ref, num, _, _ in all_pads:
+        count[(ref, num)] = count.get((ref, num), 0) + 1
+    return [f"{ref} の足 {num} が {count[(ref, num)]} つある（規則が名前で引く足は1つだけ）"
+            for ref, num in sorted(used) if count.get((ref, num), 0) > 1]
+
+
+def _contacts(segs_by_net, all_pads):
+    """違う net の導体どうし、導体と違う net の pad が触れている所を、NG の文の list で返す。
+
+    `all_pads` は `(部品, 番号, 位置, net)` の list で、同じ番号の足が複数あっても足ごとに持つ
+    （KiCad では、4本足のスイッチや取付穴のように、同じ番号の足が複数あってよい）。
+    """
+    found = []
+    items = [(net, s) for net, segs in sorted(segs_by_net.items()) for s in segs]
+    for i, (net_a, (a1, a2)) in enumerate(items):
+        for net_b, (b1, b2) in items[i + 1:]:
+            if net_a != net_b and _touches(a1, a2, b1, b2):
+                found.append(f"{net_a} の導体 {a1}–{a2} と {net_b} の導体 {b1}–{b2} が触れている")
+    for net, segs in sorted(segs_by_net.items()):
+        for ref, num, p, pnet in sorted(all_pads):
+            if pnet != net and any(_touches(p, p, a, b) for a, b in segs):
+                found.append(f"{net} の導体が {ref} の足 {num}（net {pnet or 'なし'}）の上を通る")
+    return found
+
+
+class _Named(dict):
+    """規則が名前で引いた (部品, 番号) を `used` に残す dict。規則7の対象を、規則が実際に引いた名前から作る。"""
+
+    def __init__(self, used):
+        super().__init__()
+        self.used = used
+
+    def __getitem__(self, key):
+        self.used.add(key)
+        return super().__getitem__(key)
+
+    def __contains__(self, key):
+        self.used.add(key)
+        return super().__contains__(key)
+
+
+def main(pcb=PCB):
+    text = Path(pcb).read_text(encoding="utf-8")
     nets = dict((n, name) for n, name in re.findall(r'^\t\(net (\d+) "([^"]*)"\)', text, re.M))
-    pads, padnet = {}, {}
+    used = set()
+    pads, padnet, all_pads = _Named(used), _Named(used), []
     for fp in blocks(text, "footprint "):
         ref = re.search(r'\(property "Reference" "([^"]+)"', fp).group(1)
         at = re.search(r'\n\t\t\(at ([-\d.]+) ([-\d.]+)( [-\d.]+)?\)', fp)
@@ -88,9 +157,14 @@ def main():
         for pad in blocks(fp, "pad "):
             num = re.match(r'\(pad "([^"]*)"', pad).group(1)
             px, py = map(float, re.search(r'\(at ([-\d.]+) ([-\d.]+)', pad).groups())
-            pads[(ref, num)] = (round(fx + px * cs + py * sn, 3), round(fy - px * sn + py * cs, 3))
+            point = (round(fx + px * cs + py * sn, 3), round(fy - px * sn + py * cs, 3))
             m = re.search(r'\(net (\d+) "([^"]*)"\)', pad)
-            padnet[(ref, num)] = m.group(2) if m else ""
+            net = m.group(2) if m else ""
+            # 同じ番号の足が複数あってよい（KiCad）。規則6と図は足ごとの list を見る。
+            # 部品の足を名前で引く規則1〜4は最初の足を使い、その足が1つだけであることを規則7で確かめる
+            all_pads.append((ref, num, point, net))
+            pads.setdefault((ref, num), point)
+            padnet.setdefault((ref, num), net)
     holes = set()
     for c in blocks(text, "gr_circle"):
         if '"Dwgs.User"' not in c:
@@ -122,10 +196,12 @@ def main():
                 off.add((round((q[0] - ORIGIN[0] - X0) / PITCH + 1), round((q[1] - ORIGIN[1] - Y0) / PITCH + 1)))
     for h in sorted(off):
         errors.append(f"導体が基板に無い穴 {h}（列, 行）を通る")
+    # 6. 違う net の導体と pad が触れない。net ごとの図（下の graph）は同じ net の導体だけでつくるので、先に見る
+    errors.extend(_contacts(segs_by_net, all_pads))
 
     def graph(netname):
         segs = segs_by_net.get(netname, [])
-        points = {p for s in segs for p in s} | {pads[k] for k, v in padnet.items() if v == netname}
+        points = {p for s in segs for p in s} | {p for _, _, p, v in all_pads if v == netname}
         # 同じ net の 2 本の芯線が互いの内側で交わる点も節点にする
         for i, (a1, a2) in enumerate(segs):
             for b1, b2 in segs[i + 1:]:
@@ -171,9 +247,7 @@ def main():
         if k not in pads:
             errors.append(f"部品 {k[0]} の足 {k[1]} が基板ファイルに無い")
     if errors:
-        for e in errors:
-            print("NG:", e, file=sys.stderr)
-        return 1
+        return _report(errors + _named_duplicates(used, all_pads))
     # 1. shunt は ADC-SHUNT（servo の側）と GND（star の側）の間だけにある
     if padnet[(SHUNT, "1")] != "/ADC-SHUNT" or padnet[(SHUNT, "2")] != "/GND":
         errors.append(f"{SHUNT} の足1 が /ADC-SHUNT、足2 が /GND でない（{padnet[(SHUNT, '1')]}、{padnet[(SHUNT, '2')]}）")
@@ -265,7 +339,7 @@ def main():
             cr = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
             return abs(cr) < 1e-6 and min(a[0], b[0]) - 1e-6 <= p[0] <= max(a[0], b[0]) + 1e-6 \
                 and min(a[1], b[1]) - 1e-6 <= p[1] <= max(a[1], b[1]) + 1e-6
-        on_a = {k for k, p in pads.items() if any(on_seg(p, a, b) for a, b in segs_by_net.get("/ADC-SHUNT", []))}
+        on_a = {(r, n) for r, n, p, _ in all_pads if any(on_seg(p, a, b) for a, b in segs_by_net.get("/ADC-SHUNT", []))}
         want = {J6M, (SHUNT, "1"), ("W1", "1")}
         if on_a != want:
             errors.append(f"/ADC-SHUNT の導体の上の pad が J6−・R20 の足1・W1 の3つだけでない（余り {sorted(on_a - want)}、不足 {sorted(want - on_a)}）")
@@ -276,6 +350,8 @@ def main():
     for k in (J5M, J7M, J8M, R18_2):
         if pads[k] in A:
             errors.append(f"{k[0]} の足が /ADC-SHUNT の導体の上にある")
+    # 7. 規則が名前で引いた足は1つだけ（2つあると、上の規則は最初の足しか見ていない）
+    errors.extend(_named_duplicates(used, all_pads))
     return _report(errors)
 
 
