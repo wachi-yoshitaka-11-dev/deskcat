@@ -3029,28 +3029,66 @@ class CodeRabbitGateTests(unittest.TestCase):
             self.assertAsked(f"gh api repos/o/r/issues/1/comments --input {body}")
 
     def test_input_file_strings_outside_body_are_read(self):
-        """`body`の外（GraphQLの`variables`など）に置いた依頼も見る。"""
-        with tempfile.TemporaryDirectory() as directory:
-            body = Path(directory) / "body.json"
-            body.write_text(json.dumps({
-                "body": "x",
-                "query": "mutation($b: String!) { addComment(input: {body: $b}) { id } }",
-                "variables": {"b": "@coderabbitai review"},
-            }), encoding="utf-8")
-            self.assertDecision(
-                "deny", f"gh api graphql --input {body}",
-                contains="手動で依頼する前に状態を確認する",
-            )
+        """top levelの`body`が無い形（GraphQLの`query`・`variables`、PRのreviewの`comments[].body`）も見る。
 
-    def test_input_file_that_is_not_a_json_body_asks(self):
-        """解けないJSON、top levelに文字列の`body`が無いJSONは`ask`（判定できないことを素通りにしない）。"""
+        **`body`が無いことを理由に`ask`へ下げない。**下げると、規則に反する依頼の`deny`が`ask`になる。
+        同じkeyが2回あるJSONは、`json.loads`の既定では後の値だけが残る。**全部の値を見る。**
+        """
+        cases = (
+            ("graphql.json", json.dumps({
+                "query": "mutation($b: String!) { addComment(input: {subjectId: \"x\", body: $b}) { clientMutationId } }",
+                "variables": {"b": "@coderabbitai review"},
+            }), "gh api graphql --input {}"),
+            ("review.json", json.dumps({
+                "event": "COMMENT",
+                "comments": [{"path": "a.py", "line": 1, "body": "@coderabbitai review"}],
+            }), "gh api repos/o/r/pulls/1/reviews --input {}"),
+            ("duplicate.json", '{"body": "@coderabbitai review", "body": "ok"}',
+             "gh api repos/o/r/issues/1/comments --input {}"),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            for name, content, command in cases:
+                with self.subTest(name=name):
+                    path = Path(directory) / name
+                    path.write_text(content, encoding="utf-8")
+                    self.assertDecision(
+                        "deny", command.format(path),
+                        contains="手動で依頼する前に状態を確認する",
+                    )
+
+    def test_only_real_line_breaks_split_lines(self):
+        """行は`\\r\\n`・`\\r`・`\\n`だけで分ける。
+
+        **`splitlines()`はU+2028などでも切る。**mentionと`review`の間に置くと別の行になり、素通りした。
+        """
+        for separator in (" ", " ", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85"):
+            with self.subTest(separator=repr(separator)):
+                self.assertEqual(
+                    coderabbit_gate._review_kinds(f"@coderabbitai{separator}review"), {"bare"}
+                )
+        for separator in ("\r\n", "\r", "\n"):
+            with self.subTest(separator=repr(separator)):
+                self.assertEqual(
+                    coderabbit_gate._review_kinds(f"@coderabbitai{separator}review"), set()
+                )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "body.json"
+            path.write_text(json.dumps({"body": "@coderabbitai full review"}), encoding="utf-8")
+            self.assertAsked(f"gh api repos/o/r/issues/1/comments --input {path}")
+
+    def test_input_file_that_cannot_be_judged_asks(self):
+        """解けないJSON（入れ子が深すぎるものを含む）と、文字列が1つも無いJSONは`ask`。
+
+        **hookが落ちると判定が出ないまま通る。**`json.loads`が`RecursionError`を出すほど深いJSONも`ask`にする。
+        """
+        deep = '{"body": "@coderabbitai review", "x": ' + "[" * 100000 + "]" * 100000 + "}"
         with tempfile.TemporaryDirectory() as directory:
             for name, content in (
                 ("broken.json", '{"body": "@coderabbitai full review"'),
                 ("plain.txt", "@coderabbitai rate limit"),
-                ("list.json", '["@coderabbitai full review"]'),
-                ("nobody.json", '{"query": "@coderabbitai rate limit"}'),
-                ("number.json", '{"body": 1}'),
+                ("deep.json", deep),
+                ("numbers.json", '{"body": 1, "n": [2, null, true]}'),
+                ("empty.json", "[]"),
             ):
                 with self.subTest(name=name):
                     path = Path(directory) / name
@@ -3059,6 +3097,30 @@ class CodeRabbitGateTests(unittest.TestCase):
                         f"gh api repos/o/r/issues/1/comments --input {path}",
                         contains="読めない",
                     )
+
+    def test_deeply_nested_input_file_is_still_read(self):
+        """`json.loads`が解ける深さの入れ子は、辿って分類する。**再帰で辿るとhookが落ちていた**（3000段で再現した）。"""
+        deep = '{"body": "@coderabbitai review", "x": ' + "[" * 3000 + "]" * 3000 + "}"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "deep.json"
+            path.write_text(deep, encoding="utf-8")
+            self.assertDecision(
+                "deny", f"gh api repos/o/r/issues/1/comments --input {path}",
+                contains="手動で依頼する前に状態を確認する",
+            )
+
+    def test_body_file_that_is_not_utf8_asks(self):
+        """UTF-8でない本文のfileは`ask`。**`UnicodeDecodeError`は`OSError`ではなく、hookが落ちていた。**"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "b.bin"
+            path.write_bytes(b"@coderabbitai review \xff\xfe")
+            for command in (
+                f"gh pr comment 1 --body-file {path}",
+                f"gh api repos/o/r/issues/1/comments --input {path}",
+                f"gh api -X POST repos/o/r/issues/1/comments -F body=@{path}",
+            ):
+                with self.subTest(command=command):
+                    self.assertAsked(command, contains="読めない")
 
     def test_field_value_from_a_file_is_read(self):
         """`-F key=@<path>`の値をfileから読む。

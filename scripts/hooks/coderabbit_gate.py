@@ -170,6 +170,9 @@ def _deny(reason):
 # `full review`。`full-review`の表記の揺れも`full`付きとして扱う（`ask`の側に残す）。
 FULL_REVIEW = re.compile(r"\bfull[\s\-]+review\b")
 
+# 行の区切り。**`str.splitlines()`は使わない**（`_review_kinds`の注を見る）。
+LINE_BREAK = re.compile(r"\r\n|\r|\n")
+
 
 def _review_kinds(text):
     """`@coderabbitai`と同じ行にある`review`の種類を返す。戻りは`{"full", "bare"}`の部分集合。
@@ -185,7 +188,10 @@ def _review_kinds(text):
     **止めすぎる側へ倒す。**
     """
     kinds = set()
-    for line in text.lower().splitlines():
+    # **改行（`\r\n`／`\r`／`\n`）だけで分ける。**`splitlines()`はU+2028・U+2029・`\x0b`・
+    # `\x0c`・`\x1c`〜`\x1e`・`\x85`でも切るため、mentionと`review`の間にそれを置くと
+    # 別の行になって素通りした（#863 PR3 の自己レビューで見つけた）。
+    for line in LINE_BREAK.split(text.lower()):
         if MENTION not in line:
             continue
         rest = line.split(MENTION, 1)[1]
@@ -263,17 +269,33 @@ def _read_body(path, source):
         reason = f"`{source}`の読み出しに失敗した: {error}"
         _note(f"{reason}ため判定できない")
         return [], [reason]
+    except UnicodeDecodeError as error:
+        # **`OSError`ではない。**捕まえないとhookが落ち、判定が出ないまま通った。
+        reason = f"`{source}`のfileをUTF-8として読めない: {error}"
+        _note(f"{reason}ため判定できない")
+        return [], [reason]
+
+
+class _Pairs(list):
+    """JSONのobject。**同じkeyが2回あっても、値を全部残す**（`json.loads`の既定は後の値だけを残す）。"""
 
 
 def _json_strings(value):
-    """JSONを解いた値の中の文字列を、入れ子まで全件返す（keyは含めない）。"""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        value = list(value.values())
-    if isinstance(value, list):
-        return [text for item in value for text in _json_strings(item)]
-    return []
+    """JSONを解いた値の中の文字列を、入れ子まで全件返す（keyは含めない）。
+
+    **再帰しない。**入れ子のとても深いJSONで`RecursionError`を出さないよう、stackで辿る。
+    """
+    found = []
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            found.append(item)
+        elif isinstance(item, _Pairs):
+            stack.extend(v for _, v in reversed(item))
+        elif isinstance(item, list):
+            stack.extend(reversed(item))
+    return found
 
 
 def _read_input_body(path, source):
@@ -283,25 +305,28 @@ def _read_input_body(path, source):
     本文の改行が`\\n`の2文字になって全体が1行になり、mentionの行に無関係な文の`review`まで
     入る。**正当な`full review`の初回が`bare`として`deny`されうる**（#863 の指摘8。関数で再現した）。
 
-    **解けない、またはtop levelに文字列の`body`が無いときは、読めなかったものとして返す**
-    （`ask`。判定できないことを素通りにしない）。**`body`だけでなく、JSONの中の文字列を全件返す。**
-    GraphQLの`query`や`variables`にもcommentの本文を置けるため、`body`だけを見ると
-    別のfieldに置いた依頼が抜ける。
+    **形を問わず、JSONの中の文字列を全件返す。**本文はtop levelの`body`だけでなく、
+    GraphQLの`query`・`variables`や、PRのreviewの`comments[].body`にも置ける。
+    **同じkeyが2回ある値も全部返す。**GitHubがどちらを採るかを確かめていないため、見る側へ倒す。
+
+    **解けないとき（`RecursionError`を含む）と、文字列が1つも無いときは、読めなかったものとして返す**
+    （`ask`。判定できないことを素通りにしない）。
     """
     texts, reasons = _read_body(path, source)
     if reasons:
         return texts, reasons
     try:
-        payload = json.loads(texts[0])
-    except ValueError as error:
-        reason = f"`{source}`のfileをJSONとして解けない: {error}"
+        payload = json.loads(texts[0], object_pairs_hook=_Pairs)
+    except (ValueError, RecursionError) as error:
+        reason = f"`{source}`のfileをJSONとして解けない: {type(error).__name__}: {error}"
         _note(f"{reason}ため判定できない")
         return [], [reason]
-    if not isinstance(payload, dict) or not isinstance(payload.get("body"), str):
-        reason = f"`{source}`のJSONのtop levelに文字列の`body`が無い"
+    strings = _json_strings(payload)
+    if not strings:
+        reason = f"`{source}`のJSONに文字列が1つも無い"
         _note(f"{reason}ため判定できない")
         return [], [reason]
-    return _json_strings(payload), []
+    return strings, []
 
 
 def _texts(args, is_api=False):
@@ -531,7 +556,8 @@ def _check(subcommand, args, global_repo=None):
             " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
             " 読めない経路を「reviewではない」と扱うと、その経路が抑制を外す手段になる。"
             " 投げてよいか人間へ確認する。"
-            " **reviewを含まない操作なら、本文をfileへ書いて`--body-file`で渡すと判定できる。**"
+            " **reviewを含まない操作なら、本文をfileへ書いて`--body-file`で渡すと判定できる"
+            "（`gh api`なら`-f body=...`で渡す）。**"
         )
 
 
