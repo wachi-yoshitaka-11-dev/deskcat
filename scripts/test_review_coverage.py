@@ -717,6 +717,25 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("index", _hook.stderr.decode("utf-8"))
 
+    def test_change_of_a_root_file_is_reported_from_a_subdirectory_with_relative_diff(self):
+        """`diff.relative=true` と subdir の cwd でも、root の ` M` の file の書き換えを知らせる（#897）。
+
+        `git diff HEAD` は、この設定で cwd の下だけを比べるので、木の根で走らせないと見落とす。
+        """
+        self.repo._git("config", "diff.relative", "true")
+        sub = Path(self.repo.root, "sub")
+        sub.mkdir()
+        path = Path(self.repo.root, "f.txt")
+        path.write_text("worktree-1", encoding="utf-8")
+        self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id="r1", cwd=str(sub))
+        path.write_text("worktree-2", encoding="utf-8")
+        code, _ = self._skill("PostToolUse", "x", tool_use_id="r1", response={"success": True, "result": REPORT},
+                              cwd=str(sub))
+        self.assertEqual(code, 2)
+        notice = _hook.stderr.decode("utf-8")
+        self.assertIn("追跡している file の中身が変わった", notice)
+        self.assertNotIn("status：", notice)
+
     def test_review_reports_deleted_branches_and_stashes(self):
         """branch の削除と stash の drop は、status に出ないが、ref と stash の比べで知らせる。"""
         self.repo._git("branch", "kept")
