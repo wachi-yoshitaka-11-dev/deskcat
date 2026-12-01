@@ -13,7 +13,7 @@ subcommandを位置で読む hook は、
 （2026-09-17に`gh_metadata_guard.py`で実測。#325）。
 
 **語がcommand位置にあるかを見る。**単に`gh`という語を探すと、`echo gh pr merge`のような
-引数を呼び出しと読んでしまう。実際にそれで、merge後に報告するhook（2026-11に削除）が誤報告した。
+引数を呼び出しと読んでしまう。
 `gh_metadata_guard.py`なら誤って拒否する（偽陽性でhookごと無効化される側の失敗である）。
 
 **判定は字句だけで行う。**shellの意味論は再現しない。次は取れない。
@@ -525,16 +525,13 @@ def skip_global_options(tokens, program):
     **値を伴うoptionは2語、それ以外の`--`始まりと`GLOBAL_FLAGS`は1語として飛ばす。**
     値を伴う側を先に見る。逆にすると`gh --repo x pr list`の`x`をsubcommandと読む。
 
-    2026-09-16に[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)で、列挙commandの切り詰めを検査していたhook（2026-11に削除）から移した。**2つ目のhookが同じ読み飛ばしを
-    要った時点で、複製ではなくここへ置く**（このmoduleの「同じ判定を各hookへ複製しない」）。
-    **移したのはそのhookの版だが、規則はpushを検査していたhook（2026-11に削除）の版に揃えた。**
-    前者は`-C`しか知らず、**`git --no-pager reset --hard`と`git -c key=value reset --hard`が
-    subcommandを取り落として素通りしていた**（2026-09-16実測。git 2.43.0／
-    python3 3.11.15／Linux x86_64）。**私有の版を残さない。**
+    **2つ目のhookが同じ読み飛ばしを要った時点で、複製ではなくここへ置く**
+    （このmoduleの「同じ判定を各hookへ複製しない」）。`-C`だけを知る形では、
+    **`git --no-pager reset --hard`と`git -c key=value reset --hard`のsubcommandを取り落とす。**
+    **私有の版を残さない。**
 
-    **subcommandを位置で読んでいた5 hookも、後からここへ寄せた**
-    （`gh_metadata_guard.py`／`coderabbit_gate.py`／merge後に報告するhook（2026-11に削除）／
-    `stop_claim_guard.py`／`branch_base_guard.py`）。**`gh --repo o/r pr create`で
+    **subcommandを位置で読んでいたhookも、後からここへ寄せた**
+    （`gh_metadata_guard.py`／`coderabbit_gate.py`／`stop_claim_guard.py`／`branch_base_guard.py`）。**`gh --repo o/r pr create`で
     `deny`が素通りすることを実測している**（2026-09-17）。
     """
     index, _ = _global_prefix(tokens, program)

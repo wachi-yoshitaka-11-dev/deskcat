@@ -927,6 +927,30 @@ class ReviewCoverageMergeTests(unittest.TestCase):
             with self.subTest(args=args):
                 self.assertDenied(self._merge(ranges, args=args), "`--match-head-commit`")
 
+    def test_clustered_short_options_are_denied(self):
+        # gh が `-st` を `--squash --subject` と読めば、後ろの pin が件名の値に食われる（#870 の
+        # CodeRabbit の指摘）。gh の読み方に頼らず、まとめた短い option は止める。
+        ranges = self._connected()
+        for args in (
+            ["7", "--subject", "s", "-st", f"--match-head-commit={self.head}"],
+            ["7", "-sd", "--match-head-commit", self.head],
+            ["7", "-tSubject", "--match-head-commit", self.head],
+            ["7", "-Ro/r", "--match-head-commit", self.head],
+            # 値の語も見る。`-` で始まる件名も止まる（止めすぎの側）。
+            ["7", "--subject", "-ab", "--match-head-commit", self.head],
+        ):
+            with self.subTest(args=args):
+                self.assertDenied(self._merge(ranges, args=args), "まとめて書いた短い option")
+
+    def test_single_short_options_are_allowed(self):
+        ranges = self._connected()
+        for args in (
+            ["7", "-s", "-d", "-t", "s", "-F", "b", "--match-head-commit", self.head],
+            ["7", "--subject=-ab", "--match-head-commit", self.head],
+        ):
+            with self.subTest(args=args):
+                self.assertIsNone(self._merge(ranges, args=args))
+
     def test_pin_other_than_the_head_is_denied(self):
         ranges = self._connected()
         output = self._merge(ranges, args=["7", "--match-head-commit", self.mid])
