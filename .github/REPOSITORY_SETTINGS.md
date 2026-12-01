@@ -54,8 +54,11 @@ CI導入前:
 allow_force_pushes:               false
 allow_deletions:                  false
 enforce_admins:                   false
-required_pull_request_reviews:    有効（pull requestを必須にする）
-required_approving_review_count:  0
+required_pull_request_reviews:
+  required_approving_review_count: 0
+  dismiss_stale_reviews:           false
+  require_code_owner_reviews:      false
+  require_last_push_approval:      false
 required_status_checks:           null
 required_conversation_resolution: true
 ```
@@ -247,11 +250,11 @@ deployは引き続き`main`から実行できる。制限されるのは方針�
 Wiki: 無効（`has_wiki: false`。2026-12-01に[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)で無効にし、読み戻した）。
 中身は案内用の`Home.md` 1件だけで、同じ案内はREADMEとPagesにある。無効にしても中身は消えず、有効に戻せば戻る（[Disabling wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/disabling-wikis)）。
 有効に戻すときは、先にSettings → Features → Wikisの「Restrict editing to collaborators only」が有効かを画面で確かめる。この値はAPIで読めず、無効だと誰でもWikiを編集できる。
-Wikiの無効は[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)の決定（2026-12-01、所有者が承認）であり、[ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)のWikiの記述より優先する。ADR-0003の扱いは#813の項目4で決める。
+Wikiの無効は、所有者が承認した設定の変更である（[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)、2026-12-01、PMのセッションの確認の画面）。[ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)のWikiの記述より優先する扱いはTLの判断であり、ADR-0003の扱いは#813の項目4で決める。
 
 承認済み方針:
 
-- [x] [ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)で`docs/`とPagesの責務と正本を決定する（ADR-0003のWikiの決定は#884で置き換わった。ADRの扱いは#813の項目4）
+- [x] [ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)で`docs/`とPagesの責務と正本を決定する
 - [x] RootのMarkdownと`docs/`を正本とし、Pagesを正本から生成する
 - [x] [#26](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/26)でPages workflowを実装する
 - [x] Workflowと`github-pages` environmentの両方でdeploy元を`main`に限定する
