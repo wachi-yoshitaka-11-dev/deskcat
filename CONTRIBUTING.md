@@ -1014,6 +1014,8 @@ messageがGitHubの既定のまま入った）。`scripts/hooks/gh_metadata_guar
 
 **短いoptionは1つずつ分けて書き、値は空白で区切るか長い形で書く。**`-st`のようにまとめた短いoptionや、`-ts`・`-Ro/r`のように値を続けた短いoptionがあると、hookは止める。`-st`のように値を取るoptionで終わるまとめ方は、後ろの`--match-head-commit`を値として食い、hookの読みとずれうる（#870のCodeRabbitの指摘）。値を続けた形（`-ts`、`-Ro/r`）は食わないはずだが、ghの読み方を当てにしないため、**わざと広く止める。**値の語も見るので、`-`で始まる件名や本文（`--subject -ab`、`--body "- …"`）も止まる。`--subject=-ab`のように`=`でつなぐか、`--body-file`を使う。
 
+**`-R`（`--repo`）は、subcommandの後ろに置くか、subcommandより前なら空白で区切る。**`gh -Ro/r pr merge`のように値を続けてsubcommandより前に置くか、`gh pr -R o/r merge`のようにgroupとsubcommandの間に置くと、hookが`gh pr merge`などを見分けられず、作成・merge・close・`Done`の前の検査が抜けていた。後ろに検査する組の2語が現れるこの形は、`gh_metadata_guard.py`が止める（[#873](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/873)）。ghの別名の`gh pr new`と`gh issue new`も、createとして検査する（hookが検査する5つの組のうち、別名を持つのはcreateの2つだけだった。`gh pr create --help`などの組ごとのALIASESで確かめた）。2語は値の位置でも数えるので、`gh pr -R o/r list --search merge`のような読むだけのcommandも止まる（わざと広く止める）。ghがこれらの形を受け付けて実行するかは確かめていない。
+
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
 ```
