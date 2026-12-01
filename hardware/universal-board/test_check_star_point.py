@@ -74,29 +74,45 @@ class CheckStarPointTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("が触れている", err)
 
-    def _with_second_w1_pad(self, hole):
-        """W1 に、同じ番号 "1"・同じ net（/ADC-SHUNT）の足をもう1つ、穴 `hole`（列, 行）に足した写しの本文。
+    def _with_second_pad(self, ref, num, hole):
+        """部品 `ref` に、番号 `num` の足と同じ net の足をもう1つ、穴 `hole`（列, 行）に足した写しの本文。
 
         KiCad では同じ番号の足が複数あってよい（4本足のスイッチ、取付穴など）。
         """
-        footprint = next(fp for fp in csp.blocks(self.text, "footprint ") if '(property "Reference" "W1"' in fp)
-        pad = next(csp.blocks(footprint, "pad "))
-        origin = csp.hole_mm(15, 10)  # W1 の位置（回転なし）
+        footprint = next(fp for fp in csp.blocks(self.text, "footprint ") if f'(property "Reference" "{ref}"' in fp)
+        at = csp.re.search(r"\n\t\t\(at ([-\d.]+) ([-\d.]+)( [-\d.]+)?\)", footprint)
+        self.assertIsNone(at.group(3), f"{ref} は回転していない前提")
+        pad = next(b for b in csp.blocks(footprint, "pad ") if b.startswith(f'(pad "{num}"'))
         x, y = csp.hole_mm(*hole)
-        moved = pad.replace("(at 0 0)", f"(at {round(x - origin[0], 3)} {round(y - origin[1], 3)})", 1)
+        moved = csp.re.sub(r"\(at [-\d.]+ [-\d.]+\)",
+                           f"(at {round(x - float(at.group(1)), 3)} {round(y - float(at.group(2)), 3)})", pad, count=1)
         self.assertNotEqual(moved, pad)
         return self.text.replace(footprint, footprint.replace(pad, pad + "\n\t\t" + moved, 1), 1)
 
+    def _net_of(self, ref, num):
+        footprint = next(fp for fp in csp.blocks(self.text, "footprint ") if f'(property "Reference" "{ref}"' in fp)
+        pad = next(b for b in csp.blocks(footprint, "pad ") if b.startswith(f'(pad "{num}"'))
+        return csp.re.search(r'\(net \d+ "([^"]*)"\)', pad).group(1)
+
     def test_second_pad_with_same_number_is_checked_where_it_is(self):
-        # 2つ目の足を /GND の導体（列 21 を縦に通る）の上に置く。足を番号で1つに縮めると、この接触を見逃す
-        code, err = self._run(text=self._with_second_w1_pad((21, 10)))
+        # 規則が名前で引かない足（J7 の +）の2つ目を、/GND の導体（列 21 を縦に通る）の上に置く。
+        # 足を番号で1つに縮めると、この接触を見逃す
+        code, err = self._run(text=self._with_second_pad("J7", "+", (21, 10)))
         self.assertEqual(code, 1)
-        self.assertIn(f"{GND} の導体が W1 の足 1（net {ADC_SHUNT}）の上を通る", err)
+        self.assertIn(f"{GND} の導体が J7 の足 +（net {self._net_of('J7', '+')}）の上を通る", err)
 
     def test_second_pad_with_same_number_off_conductors_passes(self):
-        # 同じ番号の足があること自体は止めない。導体に触れない所なら、規則は満たされたまま
-        code, err = self._run(text=self._with_second_w1_pad((2, 1)))
+        # 規則が名前で引かない足なら、同じ番号の足があること自体は止めない
+        code, err = self._run(text=self._with_second_pad("J7", "+", (2, 1)))
         self.assertEqual(code, 0, err)
+
+    def test_second_pad_of_a_named_terminal_is_rejected(self):
+        # J7−（Pi の GND）の2つ目の足。同じ net なので規則6は通り、規則4は最初の足しか見ないので、
+        # 2つ目の足が J8 の枝につながっても見逃す。名前で引く足は1つだけであることを規則7で止める
+        for ref, num in (("J7", "-"), ("W1", "1")):
+            code, err = self._run(text=self._with_second_pad(ref, num, (2, 1)))
+            self.assertEqual(code, 1, (ref, num))
+            self.assertIn(f"{ref} の足 {num} が 2 つある", err)
 
 
 class TouchesTest(unittest.TestCase):
