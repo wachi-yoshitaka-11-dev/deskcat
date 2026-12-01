@@ -20,7 +20,7 @@ deskcat-protocol = { path = "../../crates/deskcat-protocol" }
 deskcat-serial = { path = "../../crates/deskcat-serial" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-ureq = { version = "=3.4.1", default-features = false, features = ["json", "native-tls"] }
+ureq = { version = "=3.5.2", default-features = false, features = ["json", "native-tls"] }
 # **facadeだけに依存する。**loggerの実装はbinary側が選ぶ（`deskcat-serial`と同じ方針）。
 log = "0.4"
 
