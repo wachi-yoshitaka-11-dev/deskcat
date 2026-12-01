@@ -301,6 +301,8 @@ def _window_timeout(args):
 
 
 _common_dir_error = ""
+# 後の hook が印を消したか。窓の検査が時間切れになったとき、印が残るかを知らせ分ける（#868）。
+_window_marker_removed = False
 
 
 def _common_dir(cwd):
@@ -341,9 +343,12 @@ def _snapshot(cwd):
     """Skill を呼んだ cwd の worktree の状態の写し。
 
     HEAD、追跡の外も含む status の行（追跡の外の file ができた・消えたも見える）、追跡している file の
-    変更の中身（`git diff HEAD` の hash）、branch・tag・stash・notes の ref の名前と stash の一覧、
-    worktree の path の一覧。status の行だけでは、前から変更のあった file をさらに書き換えても
-    変わらないので、追跡している file は中身も比べる。追跡の外の file の中身は比べない（限界）。
+    変更の中身（`git diff HEAD` の hash）、index の中身（`git diff --cached` の hash）、branch・tag・stash・
+    notes の ref の名前と stash の一覧、worktree の path の一覧。status の行だけでは、前から変更のあった
+    file をさらに書き換えても変わらないので、追跡している file は中身も比べる。`git diff HEAD` は
+    HEAD と作業ツリーを比べ、index を見ないので、次の commit に入る中身（index）は別に比べる（`MM` の
+    file の staged の版だけを変えても、status の行と `git diff HEAD` は変わらない。#868）。追跡の外の
+    file の中身は比べない（限界）。
     """
     return {
         "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
@@ -352,6 +357,8 @@ def _snapshot(cwd):
         # 知らせることを防ぐ）。
         "tracked": _digest(_window_git(["diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv",
                                         "--no-color"], cwd)),
+        "index": _digest(_window_git(["diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv",
+                                      "--no-color"], cwd)),
         # ref の名前と stash の一覧（`git branch -D`、`git tag -d`、`git stash drop` を見つける）。
         # ref の値は比べない（ほかの worktree の commit で知らせない）。
         "refs": _digest(_window_git(["for-each-ref", "--format=%(refname)",
@@ -380,6 +387,9 @@ def _changes(before, after):
     # 新しい `??` の行に隠れないように）。
     if before.get("tracked") != after.get("tracked"):
         lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
+    # 前の写しに index が無い印（この比べを足す前の版が置いた印）では比べない（無い値との違いで知らせない）。
+    if "index" in before and before.get("index") != after.get("index"):
+        lines.append("次の commit に入る中身（index）が変わった（`git diff --cached` で確かめる）")
     if before.get("worktrees") != after.get("worktrees"):
         lines.append("worktree の一覧が変わった（`git worktree list` で確かめる）")
     return lines
@@ -413,6 +423,8 @@ def _review_window(payload, event):
 
     後の hook で写しが違えば、知らせの文を返す（main が exit 2 で stderr に出す）。違わなければ None。
     """
+    global _window_marker_removed
+    _window_marker_removed = False
     tool_input = payload.get("tool_input")
     if not _is_review_skill(tool_input):
         return None
@@ -454,6 +466,7 @@ def _review_window(payload, event):
         return None
     finally:
         marker.unlink(missing_ok=True)
+        _window_marker_removed = True
     before = data.get("snapshot") if isinstance(data, dict) else None
     if not isinstance(before, dict):
         raise ValueError(f"レビューの間の印 {marker} の形が違うので、前後を比べられない")
@@ -606,8 +619,12 @@ def main():
                 hint = ""
                 if isinstance(error, subprocess.TimeoutExpired):
                     hint = ("。窓の検査の git が時間切れになった（大きな worktree や遅い disk で、前後の写しに"
-                            "時間がかかることがある）。この実行では前後を比べない。後の hook で起きたときは"
-                            "印が残り、30分で切れるまで同じ session の subagent の Write 系を止める")
+                            "時間がかかることがある）。この実行では前後を比べない")
+                    # 後の hook は印を消してから2つ目の写しを取る。印が残るのは、消す前に時間切れに
+                    # なったときだけである（前の hook では、写しの後に印を置くので残らない。#868）。
+                    if event == "PostToolUse" and not _window_marker_removed:
+                        hint += (f"。印が残り、{REVIEW_WINDOW_SECONDS // 60}分で切れるまで同じ session の"
+                                 "subagent の Write 系を止める")
                 hook_input.report(f"review_record: レビューの間の印を扱えなかった"
                                   f"（{type(error).__name__}: {error}）{hint}")
                 if failure is None:
