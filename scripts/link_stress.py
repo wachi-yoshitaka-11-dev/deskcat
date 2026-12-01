@@ -270,6 +270,12 @@ def main(argv=None):
         args.sid = random.SystemRandom().randrange(1, 0xFFFFFFFF)
     if not (0 < args.sid <= 0xFFFFFFFF):
         p.error("--sid は 1 以上 u32 以下")
+    # 負の数は stress の入力を作らず、hello と確認だけを送って recovered=yes を出しうる
+    if args.count < 0:
+        p.error("--count は 0 以上")
+    # flood の id は 100 から順に振る。確認の PROBE_ID と重なると、flood の応答だけで recovered=yes になる
+    if args.mode == "flood" and 100 + args.count > PROBE_ID:
+        p.error(f"flood の --count は {PROBE_ID - 100} 以下（id が確認の {PROBE_ID} と重ならないように）")
     return run(args)
 
 

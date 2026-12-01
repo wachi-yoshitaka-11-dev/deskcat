@@ -74,6 +74,27 @@ class LinkStressTest(unittest.TestCase):
         )
         self.assertEqual(out.returncode, 2)
 
+    def _dump(self, mode, count):
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / "link_stress.py"), "--mode", mode, "--count", str(count), "--dump"],
+            capture_output=True,
+            check=False,
+        )
+
+    def test_negative_count_is_rejected(self):
+        # 負の数では stress の入力が無いまま recovered=yes を出しうる（#863 の指摘10）
+        for mode in ls.MODES:
+            out = self._dump(mode, -1)
+            self.assertEqual(out.returncode, 2, mode)
+            self.assertEqual(out.stdout, b"", mode)
+        self.assertEqual(self._dump("noise", 0).returncode, 0)
+
+    def test_flood_count_that_reaches_probe_id_is_rejected(self):
+        # flood の id（100 から）が確認の PROBE_ID に届く数は拒む（#863 の指摘9）
+        limit = ls.PROBE_ID - 100
+        self.assertEqual(self._dump("flood", limit + 1).returncode, 2)
+        self.assertNotIn(ls.PROBE_ID, {100 + i for i in range(limit)})
+
 
 if __name__ == "__main__":
     unittest.main()

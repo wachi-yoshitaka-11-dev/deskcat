@@ -17,6 +17,9 @@ star の側の端 B から先。R20 の足2、J5−、J7−、J8−、R18 の足
    したがって J5−・J7−・J8−・R18 と B の間の導体に servo の電流は流れない（B と J5− の間の短い導体だけが、
    全部の戻りを一緒に運ぶ）。**R18 の足2 の導体は B の穴に直接つく**（B と J5− の間の導体の途中につかない）。C1・C2 の−も、J7−・J8−・R18 と導体を共有しない別の導体で node へつく（C1 と C2 の間は共有してよい）。
 5. 導体の端と折れ曲がり、通る穴は、基板に実在する穴（`Dwgs.User` の円）の上にある。四隅の穴は無い。
+6. **違う net の導体どうしは触れない**（交わる、重なる、端が乗るのどれも）。**導体の上にある pad は、その導体と同じ net である。**
+   net ごとの図は同じ net の導体だけでつくるので、この検査が無いと、違う net の導体が触れて shunt を迂回する形を見逃す。
+   1〜4 の検査より先に行う。KiCad の DRC の代わりではない（DRC は導体の幅と間隔も見る）。
 
 基板ファイル（`hardware/deskcat.kicad_pcb`）の `B.Cu` の導体と、部品の pad の位置・net だけを読む。導体は直線（`segment`）だけを読み、`B.Cu` 以外の層の `segment` と、`arc`・`via`・`zone` が1つでもあれば NG にする（片面基板で、芯線は直線だけのため）。
 KiCad は使わず、標準ライブラリだけで動く（ADR-0006）。90 度の倍数の回転を読む（KiCad の向き：画面で反時計回り）。
@@ -72,8 +75,41 @@ def _report(errors):
     return 0
 
 
-def main():
-    text = PCB.read_text(encoding="utf-8")
+def _touches(a1, a2, b1, b2):
+    """2 本の線分が1点でも共有するか（交わる、重なる、端が乗る）。座標は mm。"""
+    def cross(o, p, q):
+        return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+
+    def within(p, a, b):
+        return min(a[0], b[0]) - 1e-6 <= p[0] <= max(a[0], b[0]) + 1e-6 \
+            and min(a[1], b[1]) - 1e-6 <= p[1] <= max(a[1], b[1]) + 1e-6
+
+    d1, d2 = cross(b1, b2, a1), cross(b1, b2, a2)
+    d3, d4 = cross(a1, a2, b1), cross(a1, a2, b2)
+    if ((d1 > 1e-6 and d2 < -1e-6) or (d1 < -1e-6 and d2 > 1e-6)) \
+            and ((d3 > 1e-6 and d4 < -1e-6) or (d3 < -1e-6 and d4 > 1e-6)):
+        return True
+    return any(abs(d) <= 1e-6 and within(p, s, e) for d, p, s, e in (
+        (d1, a1, b1, b2), (d2, a2, b1, b2), (d3, b1, a1, a2), (d4, b2, a1, a2)))
+
+
+def _contacts(segs_by_net, pads, padnet):
+    """違う net の導体どうし、導体と違う net の pad が触れている所を、NG の文の list で返す。"""
+    found = []
+    items = [(net, s) for net, segs in sorted(segs_by_net.items()) for s in segs]
+    for i, (net_a, (a1, a2)) in enumerate(items):
+        for net_b, (b1, b2) in items[i + 1:]:
+            if net_a != net_b and _touches(a1, a2, b1, b2):
+                found.append(f"{net_a} の導体 {a1}–{a2} と {net_b} の導体 {b1}–{b2} が触れている")
+    for net, segs in sorted(segs_by_net.items()):
+        for key, p in sorted(pads.items()):
+            if padnet[key] != net and any(_touches(p, p, a, b) for a, b in segs):
+                found.append(f"{net} の導体が {key[0]} の足 {key[1]}（net {padnet[key] or 'なし'}）の上を通る")
+    return found
+
+
+def main(pcb=PCB):
+    text = Path(pcb).read_text(encoding="utf-8")
     nets = dict((n, name) for n, name in re.findall(r'^\t\(net (\d+) "([^"]*)"\)', text, re.M))
     pads, padnet = {}, {}
     for fp in blocks(text, "footprint "):
@@ -122,6 +158,8 @@ def main():
                 off.add((round((q[0] - ORIGIN[0] - X0) / PITCH + 1), round((q[1] - ORIGIN[1] - Y0) / PITCH + 1)))
     for h in sorted(off):
         errors.append(f"導体が基板に無い穴 {h}（列, 行）を通る")
+    # 6. 違う net の導体と pad が触れない。net ごとの図（下の graph）は同じ net の導体だけでつくるので、先に見る
+    errors.extend(_contacts(segs_by_net, pads, padnet))
 
     def graph(netname):
         segs = segs_by_net.get(netname, [])

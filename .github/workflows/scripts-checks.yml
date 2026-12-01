@@ -37,6 +37,11 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python3 -I "$GITHUB_WORKSPACE/hardware/universal-board/check_star_point.py"
 
+      - name: Test GND star point checker
+        # 基板ファイルの写しに違う net の導体を足し、上の検査が止めることを確かめる（#863）。
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$GITHUB_WORKSPACE/hardware/universal-board/test_check_star_point.py"
+
       - name: Test overview generator
         working-directory: ${{ runner.temp }}
         run: python3 -I "$GITHUB_WORKSPACE/scripts/test_overview_generate.py"
