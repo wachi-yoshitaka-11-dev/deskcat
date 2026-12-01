@@ -1236,7 +1236,7 @@ def _main():
         hidden = command_line.gh_misplaced_option_hides(args, GUARDED_SUBCOMMANDS)
         if hidden:
             # **skipの指定に関わらず止める。**解除の手段を足さない（#873）。
-            _deny(command_line.gh_misplaced_option_reason(args, hidden))
+            _deny(command_line.gh_misplaced_option_reason(hidden))
         # 別名（`gh pr new`）は、元の組として検査する（#873）。
         head = command_line.gh_command_head(args)
         if head in CREATE_SUBCOMMANDS:

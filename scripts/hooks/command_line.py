@@ -471,6 +471,14 @@ GLOBAL_FLAGS = {
 }
 
 
+# 知らない`--`始まりの語を飛ばさず、そこで止める program（#874）。**gh は`--method POST`の
+# ように値を取る長い option を subcommand より前でも受け付け、実行する**（gh 2.106.0 で
+# `gh --method GET api …`を実測、2026-12-01）。1語として飛ばすと値の`POST`を先頭の語として
+# 読み、`gh_misplaced_option_hides`が隠れた`api`を見つけず、秘密の検査が抜けていた。
+# 止めると先頭が`-`で始まる語のまま残り、隠れた組として止まる（止めすぎの側）。
+STOP_AT_UNKNOWN_LONG = frozenset({"gh"})
+
+
 def _global_prefix(tokens, program):
     """global optionの並びを読み、`(subcommandが始まるindex, 値の対応)`を返す。
 
@@ -497,7 +505,7 @@ def _global_prefix(tokens, program):
             _record_value(values, name, value)
             index += 1
             continue
-        if token.startswith("--") or token in flags:
+        if token in flags or (token.startswith("--") and program not in STOP_AT_UNKNOWN_LONG):
             index += 1
             continue
         break
@@ -523,6 +531,7 @@ def skip_global_options(tokens, program):
     **先頭の語だけを見るhookはこの形を取り落とす。**
 
     **値を伴うoptionは2語、それ以外の`--`始まりと`GLOBAL_FLAGS`は1語として飛ばす。**
+    ただし`STOP_AT_UNKNOWN_LONG`の program（gh）では、知らない`--`始まりで止める（#874）。
     値を伴う側を先に見る。逆にすると`gh --repo x pr list`の`x`をsubcommandと読む。
 
     **2つ目のhookが同じ読み飛ばしを要った時点で、複製ではなくここへ置く**
@@ -573,15 +582,19 @@ def gh_misplaced_option_hides(args, commands):
     - `gh -Ro/r pr merge`：値を続けた `-Ro/r` を `skip_global_options` が global option と
       読まないので、先頭が `-` で始まる語のまま残る。
     - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
+    - `gh --method POST api …`：値を取る長い option が前にある（gh は実行する）。
+      `_global_prefix` が gh では知らない `--` 始まりで止めるので、先頭の形として捕まる。
 
     gh 2.106.0 は、どちらの形も受け付けて実行する（2026-12-01、`gh pr -R o/r list` と
-    `gh -Ro/r pr list` で実測。#874）。
+    `gh -Ro/r pr list` で実測。#874）。`gh -Ro/r api …` は gh が `unknown shorthand flag` で拒むが、
+    止める側に倒して同じく止める。
 
     **後ろの語は値の位置かどうかを区別せず、わざと広く探す。**group の後の最初の option で
     ない語だけを見ると、`gh pr -R o/r merge` の `o/r` を subcommand と読み、また抜ける。
     そのため次も止まる（止めすぎの側）：`gh -h pr merge`、`gh pr --help merge`、
-    `gh pr -R o/r list --search merge`、`gh -Ro/r issue list --label close`。`-R` を
-    subcommand の後ろに置けば通る。
+    `gh pr -R o/r list --search merge`、`gh -Ro/r issue list --label close`。**1語の組
+    （`api`）は、先頭が option なら後ろのどこにあっても止める**ので、`gh -Ro/r issue list --search api`
+    も止まる。`-R` を subcommand の後ろに置けば通る。
 
     **git には要らない。**git 2.43.0 は値を続けた `-C/tmp`・`-ccore.pager=cat` を
     `unknown option` で拒み（2026-12-01 に実測）、group と subcommand の間という位置も無い。
@@ -606,17 +619,22 @@ def gh_misplaced_option_hides(args, commands):
     return None
 
 
-def gh_misplaced_option_reason(args, hidden):
-    """`gh_misplaced_option_hides` が見つけた組について、止める理由の文を返す。"""
+def gh_misplaced_option_reason(hidden):
+    """`gh_misplaced_option_hides` が見つけた組について、止める理由の文を返す。
+
+    **command の語を理由に書き写さない**（#874）。隠れた組の前には `--body <本文>` のような
+    値が来うるので、書き写すと、`publication_guard_hook.py` が隠すはずの秘密が理由の文に出る。
+    """
     where = (
-        f"`{hidden[0]}` の前に `-R` などを値を続けて書く"
+        f"`{hidden[0]}` の前に `-R` などを値を続けて書くか、値を取る option を置く"
         if len(hidden) == 1
-        else f"`-R` などを値を続けて書くか、`{hidden[0]}` と `{hidden[1]}` の間に置く"
+        else f"`-R` などを値を続けて書くか、`{hidden[0]}` の前か `{hidden[0]}` と `{hidden[1]}` の"
+        "間に option を置く"
     )
     return (
-        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option がある"
-        f"（{list(args[:3])}）。{where}と、hook がこの command を見分けられず、検査が抜ける。"
-        "`-R` などの option は、実行したい subcommand の後ろに置く（例 `gh pr list -R owner/repo`。#873）。"
+        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option がある。"
+        f"{where}と、hook がこの command を見分けられず、検査が抜ける。"
+        "`-R` などの option は、実行したい subcommand の後ろに置く（例 `gh pr list -R owner/repo`。#873・#874）。"
     )
 
 

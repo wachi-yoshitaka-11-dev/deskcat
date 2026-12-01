@@ -530,7 +530,7 @@ def main():
             # 読み違えるため、`@coderabbitai`の有無を判定できない。`ask`にしないのは、
             # 字句だけで決まる形であり、`-R`を後ろへ置けば同じ操作ができるからである。
             # `publication_guard_hook.py`も同じ形を止める。
-            _deny(command_line.gh_misplaced_option_reason(args, hidden))
+            _deny(command_line.gh_misplaced_option_reason(hidden))
         head = command_line.gh_command_head(args)
         try:
             _dispatch(head, args, global_repo)

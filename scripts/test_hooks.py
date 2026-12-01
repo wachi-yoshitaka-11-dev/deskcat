@@ -40,6 +40,7 @@ import command_line  # noqa: E402
 GH_GUARD = str(SCRIPTS_ROOT / "hooks" / "gh_metadata_guard.py")
 BASE_GUARD = str(SCRIPTS_ROOT / "hooks" / "branch_base_guard.py")
 CODERABBIT_GATE = str(SCRIPTS_ROOT / "hooks" / "coderabbit_gate.py")
+PUBLICATION_GUARD = str(SCRIPTS_ROOT / "hooks" / "publication_guard_hook.py")
 REPO_ROOT_FOR_TEMPLATES = SCRIPTS_ROOT.parent
 # `gh pr merge` を縛る head（#814 の項目11の直し。hook は `--match-head-commit` を必須にする）。
 # gh の shim は、fixture が head を指定しなければ、作業ツリーの HEAD を head として答える。
@@ -2483,6 +2484,9 @@ class CodeRabbitGateTests(unittest.TestCase):
             'gh issue -R o/r comment 7 --body "@coderabbitai full review"',
             'gh pr -R o/r review 7 --comment --body "@coderabbitai full review"',
             "gh -Ro/r api repos/o/r/issues/7/comments -f 'body=@coderabbitai full review'",
+            # gh が実行する形（値を取る長い option が前にある）。
+            "gh --method POST api repos/o/r/issues/7/comments -f 'body=@coderabbitai full review'",
+            'gh --body "@coderabbitai full review" pr comment 7',
             # 本文に`@coderabbitai`が無くても止める（この形では本文を読み違えうるため）。
             'gh pr -R o/r comment 7 --body "thanks"',
         ):
@@ -3171,6 +3175,57 @@ class GhMisplacedOptionTests(unittest.TestCase):
         ):
             with self.subTest(args=args):
                 self.assertIsNone(hides(args, self.PAIRS))
+
+    def test_gh_stops_at_unknown_long_options(self):
+        """gh では知らない `--` 始まりを飛ばさず、隠れた組として止める（#874）。
+
+        gh は `gh --method GET api …` を実行する（2026-12-01 に実測）。1語として飛ばすと、
+        値の `POST` を先頭の語と読み、隠れた `api` を見つけなかった。git は今までどおり飛ばす。
+        """
+        skip = command_line.skip_global_options
+        self.assertEqual(skip(["--method", "POST", "api", "x"], "gh")[0], "--method")
+        self.assertEqual(skip(["--repo", "o/r", "pr", "list"], "gh"), ["pr", "list"])
+        self.assertEqual(skip(["--repo=o/r", "pr", "list"], "gh"), ["pr", "list"])
+        self.assertEqual(skip(["--no-pager", "log"], "git"), ["log"])
+        self.assertEqual(
+            command_line.gh_misplaced_option_hides(
+                skip(["--method", "POST", "api", "x"], "gh"), self.PAIRS
+            ),
+            ("api",),
+        )
+        for command in ("gh --subject foo pr merge 5", "gh --body x issue create --title t"):
+            with self.subTest(command=command):
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(
+                    output["hookSpecificOutput"]["permissionDecision"], "deny", command
+                )
+
+    def test_version_help_and_options_after_the_subcommand_still_pass(self):
+        """`gh --version`、`gh --help`、subcommand の後ろの option は、今までどおり通す（#874）。"""
+        hooks = (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD)
+        for command in ("gh --version", "gh --help"):
+            for hook in hooks:
+                with self.subTest(command=command, hook=hook):
+                    code, output = _invoke(hook, command)
+                    self.assertEqual(code, 0, command)
+                    self.assertIsNone(output, f"止めてしまった: {command}")
+        # 後ろの option は隠れた組にならず、merge の本来の検査に進む（ここでは本文が
+        # 無いので、その理由で止まる。読めない option としては止めない）。
+        args = command_line.skip_global_options(["pr", "merge", "5", "--subject", "foo"], "gh")
+        self.assertIsNone(command_line.gh_misplaced_option_hides(args, (("pr", "merge"),)))
+        code, output = _invoke(GH_GUARD, "gh pr merge 5 --subject foo")
+        self.assertEqual(code, 0)
+        self.assertIsNotNone(output)
+        self.assertNotIn("subcommand として読めない option", _reason(output))
+        self.assertIn("`gh pr merge`", _reason(output))
+
+    def test_reason_does_not_copy_the_command_words(self):
+        """理由の文に command の語（本文の値になりうる）を書き写さない（#874）。"""
+        reason = command_line.gh_misplaced_option_reason(("pr", "comment"))
+        self.assertIn("`gh pr comment`", reason)
+        self.assertNotIn("[", reason)
 
     def test_aliases_resolve_to_the_original_pair(self):
         head = command_line.gh_command_head

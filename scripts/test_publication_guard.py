@@ -282,7 +282,12 @@ class PublicationEntrypoints(unittest.TestCase):
             f'gh issue -R o/r comment 5 --body "{value}"',
             f'gh pr -R o/r review 5 --comment --body "{value}"',
             f'gh -Ro/r issue edit 5 --body "{value}"',
+            # gh は `gh --method POST api …` を実行する（`gh -Ro/r api` は gh が拒む）。
+            f'gh --method POST api repos/o/r/issues/5/comments -f body="{value}"',
             f'gh -Ro/r api repos/o/r/issues/5/comments -f body="{value}"',
+            # 値が先頭の3語に入る形でも、理由の文に値を書き写さない。
+            f'gh pr --body "{value}" comment 5',
+            f'gh --body "{value}" pr comment 5',
             # 値に秘密が無くても、読めない形は止める（本文を読まずに通さない）。
             'gh pr -R o/r comment 5 --body "safe"',
         ):
