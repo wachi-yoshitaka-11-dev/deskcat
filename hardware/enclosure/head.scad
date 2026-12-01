@@ -16,26 +16,48 @@ $fn = 48;
 HY0 = -HEAD_AXIS_FROM_FRONT; // 殻の前の面
 HY1 = HY0 + HEAD_D;          // 殻の背の面
 
-// 前から見て角を丸めた形を、前の面から後ろへ押し出す。inset だけ内へ寄せる。
-// 奥行きは前の面（inset だけ後ろ）から、背の面の先まで。
-module head_outline(inset = 0) {
+// 前から見た形（角を HEAD_R で丸める）。inset だけ内へ寄せる。
+module head_profile(inset) {
     w = HEAD_W - 2 * inset;
-    h = HEAD_SHELL_H - 2 * inset;
     rr = HEAD_R - inset;
-    dd = HEAD_D - inset + (inset > 0 ? 1 : 0);
-    translate([0, HY0 + inset + dd, 0]) rotate([90, 0, 0]) linear_extrude(dd)
-        translate([-w / 2, inset]) offset(r = rr) offset(delta = -rr) square([w, h]);
+    translate([-w / 2, inset]) offset(r = rr) offset(delta = -rr) square([w, HEAD_SHELL_H - 2 * inset]);
 }
 
-// コンセプト画像の耳（見た目だけ）。
-module ears() {
-    for (s = [-1, 1])
-        hull() {
-            translate([s * (HEAD_W / 2 - EAR_INSET - EAR_BASE / 2), HY0 + HEAD_D * 0.4, HEAD_SHELL_H - HEAD_R / 2])
-                scale([EAR_BASE / 2, HEAD_D * 0.2, 1]) cylinder(r = 1, h = 1);
-            translate([s * (HEAD_W / 2 - EAR_INSET - EAR_BASE * 0.3), HY0 + HEAD_D * 0.4, HEAD_H - 1.5])
-                sphere(r = 1.5);
+// 前から見た形の、厚み t の板を y に置く（y から後ろへ t）。
+module head_slab(y, inset, t = 0.01) {
+    translate([0, y + t, 0]) rotate([90, 0, 0]) linear_extrude(t) head_profile(inset);
+}
+
+// 前から見た形を前の面から後ろへ押し出し、前の面の縁を HEAD_FRONT_R で丸める。inset だけ内へ寄せ、
+// 縁の丸めは外と同じ中心にする（壁の厚みを縁でも保つ）。奥行きは前の面（inset だけ後ろ）から、背の面の先まで。
+module head_outline(inset = 0) {
+    rf = max(HEAD_FRONT_R - inset, 0.5);
+    y0 = HY0 + inset;
+    dd = HEAD_D - inset + (inset > 0 ? 1 : 0);
+    hull() {
+        for (a = [0 : 15 : 90]) head_slab(y0 + rf * (1 - cos(a)), inset + rf * (1 - sin(a)));
+        head_slab(y0 + rf, inset, dd - rf);
+    }
+}
+
+// コンセプト画像の耳（見た目だけ）。前の面を立て、後ろへ厚くして横から見て三角にする。
+module ear_solid(xc, yf) {
+    hull() {
+        // 根元：前の面から後ろへ EAR_LEN の長さの、前の角を丸めた板
+        translate([xc, yf, HEAD_SHELL_H - HEAD_R]) hull() {
+            translate([0, EAR_FRONT, 0]) scale([EAR_BASE / 2, EAR_FRONT, 1]) cylinder(r = 1, h = 1);
+            translate([0, EAR_LEN - 1, 0]) scale([EAR_BASE / 2, 1, 1]) cylinder(r = 1, h = 1);
         }
+        translate([xc, yf + EAR_TIP_R * 0.8, HEAD_H - EAR_TIP_R]) scale([1, 0.8, 1]) sphere(r = EAR_TIP_R);
+    }
+}
+
+module ears() {
+    for (s = [-1, 1]) {
+        xc = s * (HEAD_W / 2 - EAR_INSET - EAR_BASE / 2);
+        yf = HY0 + EAR_Y;
+        ear_solid(xc, yf);
+    }
 }
 
 // LCD の基板の中心は、頭の x＝0（軸の上）、z＝LCD_CENTER_Z に置く。
@@ -100,13 +122,43 @@ module horn_seat() {
     translate([0, 0, -1]) cylinder(d = HORN_CENTER_HOLE_D, h = FLOOR + 2);
 }
 
-// 底の後ろの右の、線を通す切り欠き。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
+// 底の右の、線を通す切り欠き。前の端（出口）は (HEAD_CABLE_X, HEAD_CABLE_Y) で、そこから背の縁まで前後に
+// まっすぐ開け、頭の中の束を背の開口から挿したまま滑り込ませる。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
+// 束は、溝の右の床に前後に並べた穴2つの間の橋へ結束バンドで留め、溝の右の縁へ寄せる（留め位置は LCD_TIE_HEAD_Y）。
 module cable_slot() {
     w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
-    if (!is_undef(w))
-        translate([HEAD_CABLE_X - w / 2, HY1 - WALL - BACK_LIP - w, -1])
-            cube([w, w + BACK_LIP + WALL + 1, FLOOR + 2]);
+    if (!is_undef(w)) {
+        hull() {
+            translate([HEAD_CABLE_X, HEAD_CABLE_Y, -1]) cylinder(d = w, h = FLOOR + 2);
+            translate([HEAD_CABLE_X - w / 2, HY1 + 1 - 0.01, -1]) cube([w, 0.01, FLOOR + 2]);
+        }
+        for (y = head_tie_holes_y()) translate([head_tie_holes_x(w), y, -1]) cylinder(d = LCD_TIE_HOLE_D, h = FLOOR + 2);
+    }
 }
+// 頭の留め穴の中心。溝の右の縁から LCD_TIE_HOLE_GAP 離し、留め位置の前と後ろに橋の幅だけ離して並べる
+function head_tie_holes_x(w) = HEAD_CABLE_X + w / 2 + LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D / 2;
+function head_tie_holes_y() = [for (s = [-1, 1]) LCD_TIE_HEAD_Y + s * (LCD_TIE_HOLE_GAP + LCD_TIE_HOLE_D) / 2];
+
+// 切り欠きが、ホーンの受けの溝と中心の穴に掛からない（溝の縁から 1 以上）。
+module check_cable_slot() {
+    long = need(HORN_ARM_LONG, "HORN_ARM_LONG");
+    w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
+    if (!is_undef(long) && !is_undef(w)) {
+        // 切り欠きは前後にまっすぐ背の縁まで通るので、x の向きの腕（長さ long＋FIT）の先との離れで見る。
+        // y の向きの腕（x＝±HORN_ARM_W/2＋FIT）とは、切り欠きの左の縁の方が外にある
+        gap = HEAD_CABLE_X - w / 2 - (long + FIT);
+        echo(str("モデルの値（現物で確かめていない）：頭の底の線の切り欠きと、ホーンの受けの溝の離れ ", gap));
+        assert(gap >= 1, "頭の底の線の切り欠きが、ホーンの受けの溝に近すぎる");
+        assert(HEAD_CABLE_X - w / 2 > HORN_ARM_W / 2 + FIT, "切り欠きの向きが、この確かめの前提（右）と合わない");
+        // 留め位置（誤差の幅を含む）が溝の前の端より後ろにあり、留め穴が頭の右の壁とホーンの受けから離れる
+        assert(LCD_TIE_HEAD_Y - LCD_TIE_TOL >= HEAD_CABLE_Y, "頭の留め位置が溝の前の端より前に来る");
+        // 背のふたの差し込みの縁（head_back の BACK_LIP の帯）は、背の開口の前に BACK_LIP の幅で床に載るので、その帯より前に置く
+        assert(max(head_tie_holes_y()) + LCD_TIE_HOLE_D / 2 <= HY1 - WALL - BACK_LIP, "頭の留め穴の後ろの縁が、背のふたの差し込みの縁の帯（HY1 − WALL − BACK_LIP）に掛かる");
+        assert(head_tie_holes_x(w) + LCD_TIE_HOLE_D / 2 + VENT_EDGE <= HEAD_W / 2 - WALL, "頭の留め穴が右の壁に近い");
+        assert(head_tie_holes_x(w) - LCD_TIE_HOLE_D / 2 >= long + FIT + 1, "頭の留め穴がホーンの受けの溝に近い");
+    }
+}
+check_cable_slot();
 
 module head_shell() {
     difference() {
