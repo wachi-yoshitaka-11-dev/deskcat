@@ -32,7 +32,7 @@
 
 CI導入前:
 
-- [x] solo bootstrap中はpull requestを必須にしない
+- [x] `develop`ではsolo bootstrap中はpull requestを必須にしない（`main`はpull requestを必須にしている。必須承認review数は`0`で、`enforce_admins`が`false`のため管理者はbypassできる）
 - [x] 存在しないstatus checkを必須にしない
 - 必須承認review数: solo bootstrap中は`0`
 - `develop`は`Require conversation resolution before merging`のみ有効化し、required status checkと必須reviewは設定しない
@@ -54,6 +54,7 @@ CI導入前:
 allow_force_pushes:               false
 allow_deletions:                  false
 enforce_admins:                   false
+required_pull_request_reviews:    有効（pull requestを必須にする）
 required_approving_review_count:  0
 required_status_checks:           null
 required_conversation_resolution: true
@@ -71,6 +72,8 @@ required_conversation_resolution: true
 | `allow_force_pushes` | `false` | force pushを禁止 |
 | `allow_deletions` | `false` | Rulesetに加えてprotection側でも削除を防ぐ |
 | `enforce_admins` | `false` | 管理者は強制mergeできる。CONTRIBUTINGは未解決のthreadを残してmergeしないと定める |
+
+blockされることは[PR #88](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/88)で確かめた（2026-08-10。threadをunresolveすると`mergeStateStatus`が`BLOCKED`、resolveすると`CLEAN`）。
 
 **`Review rate limited`はcheckが`pass`と表示されGitHubは止めない**ため、その確認は手作業として残している（[CONTRIBUTING](../CONTRIBUTING.md#githubが強制しないもの)）。
 
@@ -243,6 +246,8 @@ deployは引き続き`main`から実行できる。制限されるのは方針�
 
 Wiki: 無効（`has_wiki: false`。2026-12-01に[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)で無効にし、読み戻した）。
 中身は案内用の`Home.md` 1件だけで、同じ案内はREADMEとPagesにある。無効にしても中身は消えず、有効に戻せば戻る（[Disabling wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/disabling-wikis)）。
+有効に戻すときは、先にSettings → Features → Wikisの「Restrict editing to collaborators only」が有効かを画面で確かめる。この値はAPIで読めず、無効だと誰でもWikiを編集できる。
+Wikiの無効は[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)の決定（2026-12-01、所有者が承認）であり、[ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)のWikiの記述より優先する。ADR-0003の扱いは#813の項目4で決める。
 
 承認済み方針:
 
