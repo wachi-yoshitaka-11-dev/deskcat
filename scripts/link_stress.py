@@ -257,7 +257,7 @@ def main(argv=None):
     p.add_argument("--mode", choices=MODES, required=True)
     p.add_argument("--port", help="serial device（--dump では不要）")
     p.add_argument("--baud", type=int, help="--dump では不要。baud は PROTO-TBD-001 のため既定値を持たせない")
-    p.add_argument("--count", type=int, default=100, help="行数（newline-free は KiB）")
+    p.add_argument("--count", type=int, default=100, help="行数（newline-free は KiB）。0 以上。noise・oversize・newline-free は 1 以上、flood は 0〜%d（0 は確認だけを送る）" % (PROBE_ID - 100))
     p.add_argument("--sid", type=int, help="hello の sid。省くと実行ごとにランダムに選ぶ（ESP32 は置き換えられた sid を retired として覚え、その sid の hello を stale_session で拒否するため）")
     p.add_argument("--probe-timeout-s", type=float, default=5.0)
     p.add_argument("--drain-timeout-s", type=float, default=300.0, help="flood の応答を待つ時間の上限（応答は要求より大きい）")
@@ -270,6 +270,16 @@ def main(argv=None):
         args.sid = random.SystemRandom().randrange(1, 0xFFFFFFFF)
     if not (0 < args.sid <= 0xFFFFFFFF):
         p.error("--sid は 1 以上 u32 以下")
+    # 負の数は stress の入力を作らず、hello と確認だけを送って recovered=yes を出しうる
+    if args.count < 0:
+        p.error("--count は 0 以上")
+    # count が stress の量になる mode では 0 も同じ（newline-free は改行だけで expected_rejections=1 と食い違う）。
+    # flood の 0 は確認だけを送り直す使い方があるので残す（docs/runbooks/issue-24-fault-window.md）。corpus は count を使わない
+    if args.mode in ("noise", "oversize", "newline-free") and args.count < 1:
+        p.error(f"{args.mode} の --count は 1 以上")
+    # flood の id は 100 から順に振る。確認の PROBE_ID と重なると、flood の応答だけで recovered=yes になる
+    if args.mode == "flood" and 100 + args.count > PROBE_ID:
+        p.error(f"flood の --count は {PROBE_ID - 100} 以下（id が確認の {PROBE_ID} と重ならないように）")
     return run(args)
 
 
