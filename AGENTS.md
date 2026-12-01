@@ -77,7 +77,7 @@
 ## 推測禁止
 
 - **安全要件の5項目に効く値**（電源電圧の上限、pin の電圧、電流の上限、サーボの可動域など）は、
-  **AI の記憶で決めない。**データシートの値（最小・最大が載っていれば余裕の大きい側。代表値しか無ければ代表値でよい）か、測った値で確かめる。
+  **AI の記憶で決めない。**値の決め方は[Hardware Safety Policy の「値の決め方」](docs/governance/hardware-safety-policy.md#値の決め方)に従う。
 - **それ以外の値**（I2C アドレスと速度、しきい値、pull-up など）は、AI の記憶を含む一般値で始め、動かして確かめる。
 - 5項目と値の決め方の正本は [Hardware Safety Policy](docs/governance/hardware-safety-policy.md) である。ここへ再掲しない。
 
@@ -86,7 +86,7 @@
 - **サーボを ESP32 から給電しない。**外部 5 V 系を使い、ESP32 と GND を共通化する。
 - **サーボ安全制限をデバッグ経路からも迂回させない。**
 - **初回通電、初回サーボ動作、回路変更後の試験は人間の監視を必要とする。**
-- **ロジック電圧、電源経路、起動時 GPIO（サーボの PWM 線と LCD の reset／backlight）が未確認なら実機駆動しない。**確かめ方はデータシートの値（値の採り方は上の「推測禁止」と同じ）か実測で足りる。
+- **ロジック電圧、電源経路、起動時 GPIO（サーボの PWM 線と LCD の reset／backlight）が未確認なら実機駆動しない。**確かめ方は[Hardware Safety Policy の「値の決め方」](docs/governance/hardware-safety-policy.md#値の決め方)に従う。
 - 危険、異音、発熱、拘束、電圧降下を認めたら試験を停止する。
 - **メーカーが想定していない内部構造・情報を、不可逆な手段で取得しない。**詳細は
   [Hardware Safety Policy](docs/governance/hardware-safety-policy.md)の
