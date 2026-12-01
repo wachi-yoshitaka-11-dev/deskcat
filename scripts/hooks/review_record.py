@@ -350,18 +350,18 @@ def _snapshot(cwd):
     file の staged の版だけを変えても、status の行と `git diff HEAD` は変わらない。#868）。追跡の外の
     file の中身は比べない（限界）。
     """
+    # `git diff` と `ls-files` は cwd の下に限られうる（`diff.relative` の設定、`ls-files` の既定）ので、
+    # 木の根で走らせる（pathspec は環境の設定で読み方が変わるので使わない。#868 の CodeRabbit の指摘、#897）。
+    top = _window_git(["rev-parse", "--show-toplevel"], cwd).strip()
     return {
         "head": _window_git(["rev-parse", "HEAD"], cwd).strip(),
         "status": sorted(_window_git(["status", "--porcelain=v1", "-uall"], cwd).splitlines()),
         # 利用者の外部の diff の道具や textconv を動かさない（遅い道具で時間切れ、毎回違う出力で誤って
         # 知らせることを防ぐ）。
         "tracked": _digest(_window_git(["diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv",
-                                        "--no-color"], cwd)),
-        # index の各 file の mode と blob の hash（中身を流さず、diff の道具も通らない）。`ls-files` は
-        # cwd の下だけを出すので、木の根で走らせる（pathspec は環境の設定で読み方が変わるので使わない。
-        # #868 の CodeRabbit の指摘）。
-        "index": _digest(_window_git(["ls-files", "--stage"],
-                                     _window_git(["rev-parse", "--show-toplevel"], cwd).strip())),
+                                        "--no-color"], top)),
+        # index の各 file の mode と blob の hash（中身を流さず、diff の道具も通らない）。
+        "index": _digest(_window_git(["ls-files", "--stage"], top)),
         # ref の名前と stash の一覧（`git branch -D`、`git tag -d`、`git stash drop` を見つける）。
         # ref の値は比べない（ほかの worktree の commit で知らせない）。
         "refs": _digest(_window_git(["for-each-ref", "--format=%(refname)",
