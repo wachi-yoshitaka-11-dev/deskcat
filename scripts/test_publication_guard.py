@@ -270,6 +270,39 @@ class PublicationEntrypoints(unittest.TestCase):
         expanded = self._hook('gh issue comment 1 --body "$BODY"')
         self.assertIn('"permissionDecision": "deny"', expanded.stdout)
 
+    def test_claude_hook_is_not_hidden_by_repo_option_placement_or_aliases(self):
+        """`-R` の置き方と gh の別名で、秘密の検査が抜けない（#874）。
+
+        直す前の `develop`（`ed75df3`）では、下の止める形はどれも素通りした。
+        """
+        value = private_address()
+        for command in (
+            f'gh pr -R o/r comment 5 --body "{value}"',
+            f'gh -Ro/r pr comment 5 --body "{value}"',
+            f'gh issue -R o/r comment 5 --body "{value}"',
+            f'gh pr -R o/r review 5 --comment --body "{value}"',
+            f'gh -Ro/r issue edit 5 --body "{value}"',
+            f'gh -Ro/r api repos/o/r/issues/5/comments -f body="{value}"',
+            # 値に秘密が無くても、読めない形は止める（本文を読まずに通さない）。
+            'gh pr -R o/r comment 5 --body "safe"',
+        ):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn('"permissionDecision": "deny"', result.stdout)
+                self.assertNotIn(value, result.stdout + result.stderr)
+        for command in (f'gh pr new --title t --body "{value}"',
+                        f'gh issue new --title "{value}" --body "safe"'):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn('"permissionDecision": "deny"', result.stdout)
+                # 読めない形として止めたのではなく、本文を読んで秘密として止めた。
+                self.assertIn("Publication scan blocked GitHub text", result.stdout)
+                self.assertNotIn(value, result.stdout + result.stderr)
+        for command in ('gh pr comment 5 -R o/r --body "safe"', "gh pr -R o/r list",
+                        "gh -Ro/r issue view 5", 'gh pr new --title t --body "safe"'):
+            with self.subTest(command=command):
+                self.assertEqual(self._hook(command).stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()
