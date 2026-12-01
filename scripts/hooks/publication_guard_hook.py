@@ -91,7 +91,11 @@ def _api_payloads(args: list[str]) -> list[str]:
 
 def _texts(args: list[str]) -> list[str] | None:
     args = list(command_line.skip_global_options(args, "gh"))
-    head = tuple(args[:2])
+    hidden = command_line.gh_misplaced_option_hides(args, tuple(sorted(POST_COMMANDS)) + (("api",),))
+    if hidden:
+        # 読めない形は、秘密を読まずに通さない（#874。判断：TL）。
+        raise ScanError(command_line.gh_misplaced_option_reason(hidden))
+    head = command_line.gh_command_head(args)
     if head in POST_COMMANDS:
         if any(value in ("-h", "--help") for value in args[2:]):
             return None
