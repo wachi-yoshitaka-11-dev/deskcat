@@ -25,7 +25,7 @@ star の側の端 B から先。R20 の足2、J5−、J7−、J8−、R18 の足
    名前で引く足は、規則が「ここが1点」と置いている所なので、2つあれば NG にする。
 
 基板ファイル（`hardware/deskcat.kicad_pcb`）の `B.Cu` の導体と、部品の pad の位置・net だけを読む。導体は直線（`segment`）だけを読み、`B.Cu` 以外の層の `segment` と、`arc`・`via`・`zone` が1つでもあれば NG にする（片面基板で、芯線は直線だけのため）。
-KiCad は使わず、標準ライブラリだけで動く（ADR-0006）。90 度の倍数の回転を読む（KiCad の向き：画面で反時計回り）。
+KiCad は使わず、標準ライブラリだけで動く（#913）。90 度の倍数の回転を読む（KiCad の向き：画面で反時計回り）。
 
 使い方: `python3 -I hardware/universal-board/check_star_point.py`。規則を満たせば `OK` を出して 0 で終わる。
 """

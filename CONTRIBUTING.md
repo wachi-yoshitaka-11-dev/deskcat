@@ -106,7 +106,7 @@ Issueには次を含める。
 
 **Issueが要るかどうかと、Pull Requestが要るかどうかは別の問いである。**この2つを1つの段に
 まとめていたため、規約文書のtypoを直すのにIssueまで要る状態になっていた
-（[ADR-0011](docs/decisions/0011-issue-optional-pull-request-required.md)）。列を分ける。
+（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。列を分ける。
 
 | 対象 | Issue | Pull Request |
 |---|---|---|
@@ -203,7 +203,7 @@ GitHubのIssue一覧はlabelを常にtitleの横に表示するため、titleに
 実績値へ更新する。[Pull request](#pull-request)節を参照する。
 
 **milestoneはIssueだけに設定する。Pull Requestには設定しない**
-（[ADR-0012](docs/decisions/0012-milestones-count-issues-only.md)）。milestoneは節目までに
+（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。milestoneは節目までに
 出すものを数える道具であり、Pull Requestはその手段である。両方に付けると、1つのIssueを
 何本のPull Requestに割ったかでmilestoneの件数が動く。
 
@@ -235,7 +235,7 @@ hotfix/<issue>-<short-name>
 判断に迷うものは共有として扱う。
 
 `main`から緊急hotfixを行った場合は、同じ修正を直ちに`develop`にも取り込む。
-詳細は[ADR-0004](docs/decisions/0004-main-develop-branch-strategy.md)を参照する。
+詳細は[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)を参照する。
 
 ## 実装
 
@@ -318,7 +318,7 @@ ISRでは次を実行してはならない。
 
 変更に関係する検証commandをすべて実行する。**root READMEとcomponent READMEはcommandを持たない。**
 
-host workspaceはrepository rootで、ESP32 firmwareは`firmware/esp32`で検証する。**確定したcommandの正本は[検証済みコマンド](docs/toolchains/verified-commands.md)である**（[ADR-0018](docs/decisions/0018-instruction-file-structure.md)で`AGENTS.md`とroot READMEから移した）。**まだ正式なcommandが無いのは、Raspberry Piの実機試験（実serial port、ESP32との通信）とHILである。**同文書の「まだコマンドが無いもの」が正本であり、ここでは列挙しない。
+host workspaceはrepository rootで、ESP32 firmwareは`firmware/esp32`で検証する。**確定したcommandの正本は[検証済みコマンド](docs/toolchains/verified-commands.md)である**（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)で`AGENTS.md`とroot READMEから移した）。**まだ正式なcommandが無いのは、Raspberry Piの実機試験（実serial port、ESP32との通信）とHILである。**同文書の「まだコマンドが無いもの」が正本であり、ここでは列挙しない。
 
 今後の変更では次を報告する。
 
@@ -404,7 +404,7 @@ Wiring-Figure: not-applicable <配線を変えていない理由>
 
 同じ定数を複数のMarkdownファイルへコピーしない。代わりに正本へリンクする。
 
-複数componentに影響する判断や、戻すコストが高い判断、projectの慣例を定める判断にはADRを使う。
+複数componentに影響する判断や、戻すコストが高い判断、projectの慣例を定める判断は、label `type:decision` のIssueに書いてcloseする（[#904](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/904)でADRをやめた）。
 現在の状態は正本へ集約し、日付付きの根拠・実験・訂正は履歴として参照する。
 TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
 本書の[過去事例](docs/runbooks/contributing-history.md)は現在の手順と分けて読む。
@@ -455,9 +455,9 @@ gh pr create --base develop --title "<title>" --body-file <path> \
   --assignee "<login>"
 ```
 
-**「作成時でなければならない」という縛りは廃止した**（[ADR-0013](docs/decisions/0013-manual-only-coderabbit-review.md)）。
+**「作成時でなければならない」という縛りは廃止した**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
 理由はCodeRabbitが対象判定をPull Requestの作成直後に行うことだけであり、
-**自動reviewを廃止したため判定そのものが無い。**当時の実測はADR-0013へ移した。
+**自動reviewを廃止したため判定そのものが無い。**当時の実測は、#910 が指す元の決定の記録にある。
 
 labelは引き続き必須である。仕分けに要る。
 boardへのitem追加はPull Requestが存在しないと行えないため、作成直後に行う。
@@ -515,10 +515,10 @@ commitの参照が自動で出るが、何が済んで何が残ったかは書�
 （`deskcat`、`https://github.com/users/wachi-yoshitaka-11-dev/projects/5`）へitemとして
 追加して`Status`を設定する。boardが進行管理の正本であり、boardに無いPull Requestは
 `Pull request merged` workflowの対象にならず、merge済みかどうかがboard上で追えない。
-**milestoneは設定しない**（[ADR-0012](docs/decisions/0012-milestones-count-issues-only.md)）。
+**milestoneは設定しない**（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。
 
 labelは[labelは必ず付ける](#labelは必ず付ける)に従い、`gh pr create --label`で指定する。
-**時期の縛りは無い**（[ADR-0013](docs/decisions/0013-manual-only-coderabbit-review.md)）。
+**時期の縛りは無い**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
 
 board上のworkflow構成は[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)に記録する。
 
@@ -644,9 +644,9 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     Claude Codeのhookは、`.claude/settings.json`で登録したtoolにだけ働く。この repositoryの
     PreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるもの
     （どれも`review_record.py`）を除き、Bashのtoolにだけ登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
-    （[ADR-0005](docs/decisions/0005-standard-development-os.md)でWindowsはsupportの対象外）。
+    （[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)でWindowsはsupportの対象外）。
 
-**自動reviewは行わない**（[ADR-0013](docs/decisions/0013-manual-only-coderabbit-review.md)）。
+**自動reviewは行わない**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
 [`.coderabbit.yaml`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.coderabbit.yaml)は
 `enabled: false`だけを持つ。CodeRabbitへは[慎重に扱う path](#慎重に扱う-path)に触れるときに手動で依頼する。
 
@@ -804,7 +804,7 @@ base が`develop`でも`main`でも適用する。
 
 #### GitHubが強制しないもの
 
-**自動reviewは行わない**（[ADR-0013](docs/decisions/0013-manual-only-coderabbit-review.md)）。
+**自動reviewは行わない**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
 そのため`Review skipped`は**既定の状態であり、異常ではない。**以下は**手動で依頼した
 reviewの結果を読むため**、および過去の観測を履歴として残すためにある。
 allowlistに言及する記述は、廃止前の設定に対する観測である。
@@ -815,7 +815,7 @@ allowlistに言及する記述は、廃止前の設定に対する観測であ�
 |---|---|---|---|
 | `Review in progress` | `pending` | 未完了 | — |
 | **`Review rate limited`** | **`pass`** | **実行されていない** | 毎時の枠切れ。**対象判定は通っている** |
-| **`Review skipped`** | **`pass`** | **実行されていない** | 自動reviewを行わない設定である（ADR-0013）。**自動review側では既定の状態であり、異常ではない。**手動依頼が空振りした場合もこの表示になる |
+| **`Review skipped`** | **`pass`** | **実行されていない** | 自動reviewを行わない設定である（#910）。**自動review側では既定の状態であり、異常ではない。**手動依頼が空振りした場合もこの表示になる |
 
 `pending`のままmergeしないのは当然として、**`pass`でも中身が`Review rate limited`または
 `Review skipped`ならreviewは走っていない。**merge前にCodeRabbitのcheckの説明文を読む。
@@ -939,7 +939,7 @@ headは`develop`であり、**`develop`へcommitが入るとPull Requestのhead�
 
 > **依頼したreviewの指摘に対応したcommitは、自己レビューで見る。ここで投げ直さない。**
 > 投げ直すと1つのPull Requestでreviewを何度も消費する。
-> （[観測記録](docs/runbooks/coderabbit-review-observations.md)。回数の扱いは[ADR-0025](docs/decisions/0025-coderabbit-rate-limit-retry.md)）
+> （[観測記録](docs/runbooks/coderabbit-review-observations.md)。回数の扱いは[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）
 
 **増えたcommitは自己レビューで見る。**規則1の1回は、その昇格で開始したreviewに対する1回である。
 **Pull Requestを作り直した回数ではない。**昇格の差分は1回のreviewで閉じないが、
@@ -1082,7 +1082,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 
 `branch_base_guard.py`は、基点を明示した場合（`git checkout -b <name> <start>`）と
 `hotfix/`で始まるbranchを対象外にする。`hotfix/`は`main`から作るのが正しい
-（[ADR-0004](docs/decisions/0004-main-develop-branch-strategy.md)）。
+（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。
 
 ### 取り切れていないもの
 

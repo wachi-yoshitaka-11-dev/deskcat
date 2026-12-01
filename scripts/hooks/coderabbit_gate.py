@@ -88,7 +88,7 @@ METHOD_OPTIONS = ("-X", "--method")
 
 # 止める対象。**`review`という語が現れたら止める。**
 # `full review`は完全なreview、`review`はincrementalで、**どちらも枠を1件消費する。**
-# incrementalはADR-0013で自動reviewを無効にしているこのrepositoryでは必ず空振りするが、
+# incrementalは#910の決定で自動reviewを無効にしているこのrepositoryでは必ず空振りするが、
 # **空振りでも枠は消える**（2026-08-24、PR #191で実際に焼いた）。
 #
 # **語の並びを列挙するのではなく、`review`の1語だけを見る。**列挙すると
@@ -470,7 +470,7 @@ def _check(subcommand, args, global_repo=None):
     if "bare" in kinds:
         _deny(
             f"`{' '.join(subcommand)}`で`{MENTION}`へ`full`の付かない`review`を投げようとしている。"
-            " **このrepositoryは自動reviewを行わない（ADR-0013）ため、`review`は新しい変更だけを"
+            " **このrepositoryは自動reviewを行わない（#910）ため、`review`は新しい変更だけを"
             "見るため、reviewがまだ走っていないPRでは空振りし、枠だけ消費する。**"
             f" {CONTRIBUTING_SECTION}を開く。初回は`@coderabbitai full review`、"
             "依頼したreviewが走った後の対応commitには投げ直さない。"

@@ -9,7 +9,7 @@ on:
       # 検証が要る。paths外にするとこのworkflowは起動せず、壊れたまま通る。
       - "Cargo.toml"
       - "Cargo.lock"
-      # firmwareがpath dependencyで使うcrate（ADR-0008とその追記）。ここを外すと、
+      # firmwareがpath dependencyで使うcrate（#915 の path dependency の決定とその追記）。ここを外すと、
       # crates/だけの変更でfirmware buildが壊れても検知できない。
       - "crates/deskcat-protocol/**"
       - "crates/deskcat-servo/**"
