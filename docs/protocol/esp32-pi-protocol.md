@@ -1366,7 +1366,7 @@ crates/deskcat-protocol/tests/fixtures/
 ```
 
 形式と追加規則はそのdirectoryのREADMEを参照する。**期待値をRust側のtest codeへ埋め込まず、
-言語に依存しないJSON fileとして持つ。**[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)が
+言語に依存しないJSON fileとして持つ。**[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)が固定URLで指す元のmonorepo構成の決定（Protocolの所有の節）が
 「コードを共有するかどうかにかかわらず、両側が共通JSON fixtureとprotocol conformance testに
 合格しなければならない」と定めているためである。同じdirectoryをfirmware側からpath参照するか
 複製するかは、同じIssueのcrate共有方針の決定に従う。
