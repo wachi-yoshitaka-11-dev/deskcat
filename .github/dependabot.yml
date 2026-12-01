@@ -2,8 +2,10 @@
 # 固定しただけでは修正版が届かないため、更新を独立したPull Requestとして受け取る。
 # 同じ理由で、host workspaceとfirmware/esp32のCargo依存も対象にする。
 # 二つは別のlockfileを持つため、directoryを分けて登録する。
-# CONTRIBUTINGのPull Requestのmetadataの決まり（`type:*`・`priority:*`・assignee）を、
-# 作られた時点で満たすため、各ecosystemに`priority:normal`とassigneeを指定する（#899）。
+# Pull Requestに作られた時点で`type:*`・`priority:*`・assigneeを付けるため、
+# 各ecosystemに`priority:normal`とassigneeを指定する（#899）。
+# version updatesのPull Requestだけに効く。`target-branch`がdefaultでないbranchを指すため、
+# security updatesのPull Requestには付かない。手で付け、priorityは内容で決める。
 # boardへの追加と`Status`・日付はこのfileでは指定できない。
 version: 2
 updates:
@@ -36,7 +38,6 @@ updates:
       - "area:raspberry-pi"
       # root workspaceの唯一のmemberは`crates/deskcat-protocol`である。依存更新が
       # ESP32-Pi間のwire動作へ影響しうるため、protocolのtriageからも見えるようにする。
-      # `.coderabbit.yaml`のauto review allowlistにも含まれる。
       - "area:protocol"
   - package-ecosystem: "cargo"
     directory: "/firmware/esp32"
