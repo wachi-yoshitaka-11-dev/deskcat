@@ -624,7 +624,8 @@ def gh_misplaced_option_hides(args, commands):
     gh 2.106.0 は、いずれの形も受け付けて実行する（2026-12-01 に実測。#874。`gh pr -R o/r list`、
     `gh -Ro/r pr list`、`gh --method GET api …`、`gh pr "" view`。最後のものは空の語を
     「今の branch の PR」として読んだ）。`gh -Ro/r api …` と `gh "" pr list` は gh が拒むが、
-    止める側に倒して同じく止める。
+    止める側に倒して同じく止める。止めすぎの例の `gh Pr list` と `gh 5` も、gh は
+    `unknown command` で拒む（2026-12-01 に実測）。
 
     **後ろの語は値の位置かどうかを区別せず、わざと広く探す。**group の後の最初の option で
     ない語だけを見ると、`gh pr -R o/r merge` の `o/r` を subcommand と読み、また抜ける。

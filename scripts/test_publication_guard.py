@@ -306,7 +306,10 @@ class PublicationEntrypoints(unittest.TestCase):
         for command in ('gh pr comment 5 -R o/r --body "safe"', "gh pr -R o/r list",
                         "gh -Ro/r issue view 5", 'gh pr new --title t --body "safe"'):
             with self.subTest(command=command):
-                self.assertEqual(self._hook(command).stdout, "")
+                # hook が落ちても stdout は空になるので、終了の値も見る。
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":

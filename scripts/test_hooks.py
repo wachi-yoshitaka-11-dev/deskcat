@@ -3365,9 +3365,11 @@ class GhMisplacedOptionTests(unittest.TestCase):
         """
         for option in ("-C/tmp", "-ccore.pager=cat"):
             with self.subTest(option=option):
+                # stderr の英語の文を見るので、git の訳を止める。
                 result = subprocess.run(
                     ["git", option, "rev-parse", "--is-inside-work-tree"],
                     capture_output=True, text=True, check=False,
+                    env={**os.environ, "LC_ALL": "C"},
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("unknown option", result.stderr)
