@@ -54,6 +54,7 @@ PR_TEMPLATE_PATH = REPO_ROOT_FOR_TEMPLATES / ".github" / "pull_request_template.
 sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
 
 import gh_metadata_guard as guard  # noqa: E402
+import coderabbit_gate  # noqa: E402
 
 
 
@@ -2877,8 +2878,10 @@ class CodeRabbitGateTests(unittest.TestCase):
             body = Path(directory) / "b.md"
             body.write_text("@coderabbitai rate limit", encoding="utf-8")
             self.assertAllowed(f"gh pr comment 1 --body-file {body}")
+            payload = Path(directory) / "b.json"
+            payload.write_text('{"body": "@coderabbitai rate limit"}', encoding="utf-8")
             self.assertAllowed(
-                f"gh api repos/o/r/issues/1/comments --input {body}"
+                f"gh api repos/o/r/issues/1/comments --input {payload}"
             )
 
     def test_unrelated_commands_are_allowed(self):
@@ -2998,6 +3001,64 @@ class CodeRabbitGateTests(unittest.TestCase):
             self.assertAllowed(
                 f"gh api repos/o/r/issues/1/comments --input {harmless}"
             )
+
+    def test_input_file_is_parsed_as_json(self):
+        """`--input`のfileをJSONとして解き、本文の改行で行を分けてから分類する（#863 の指摘8）。
+
+        **JSONのまま分類すると、改行が`\\n`の2文字になり全体が1行になる。**
+        mentionの行に無関係な文の`review`が入り、正当な`full review`の初回が`bare`で`deny`された。
+        """
+        text = (
+            "@coderabbitai full review\n\n"
+            "Fixes for the points raised in the previous review."
+        )
+        raw = json.dumps({"body": text})
+        self.assertNotIn("\n", raw)
+        self.assertEqual(coderabbit_gate._review_kinds(raw), {"full", "bare"})
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "body.json"
+            body.write_text(raw, encoding="utf-8")
+            texts, unreadable = coderabbit_gate._texts(
+                ["repos/o/r/issues/1/comments", "--input", str(body)], is_api=True
+            )
+            self.assertEqual(unreadable, [])
+            kinds = set()
+            for found in texts:
+                kinds |= coderabbit_gate._review_kinds(found)
+            self.assertEqual(kinds, {"full"})
+            self.assertAsked(f"gh api repos/o/r/issues/1/comments --input {body}")
+
+    def test_input_file_strings_outside_body_are_read(self):
+        """`body`の外（GraphQLの`variables`など）に置いた依頼も見る。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "body.json"
+            body.write_text(json.dumps({
+                "body": "x",
+                "query": "mutation($b: String!) { addComment(input: {body: $b}) { id } }",
+                "variables": {"b": "@coderabbitai review"},
+            }), encoding="utf-8")
+            self.assertDecision(
+                "deny", f"gh api graphql --input {body}",
+                contains="手動で依頼する前に状態を確認する",
+            )
+
+    def test_input_file_that_is_not_a_json_body_asks(self):
+        """解けないJSON、top levelに文字列の`body`が無いJSONは`ask`（判定できないことを素通りにしない）。"""
+        with tempfile.TemporaryDirectory() as directory:
+            for name, content in (
+                ("broken.json", '{"body": "@coderabbitai full review"'),
+                ("plain.txt", "@coderabbitai rate limit"),
+                ("list.json", '["@coderabbitai full review"]'),
+                ("nobody.json", '{"query": "@coderabbitai rate limit"}'),
+                ("number.json", '{"body": 1}'),
+            ):
+                with self.subTest(name=name):
+                    path = Path(directory) / name
+                    path.write_text(content, encoding="utf-8")
+                    self.assertAsked(
+                        f"gh api repos/o/r/issues/1/comments --input {path}",
+                        contains="読めない",
+                    )
 
     def test_field_value_from_a_file_is_read(self):
         """`-F key=@<path>`の値をfileから読む。

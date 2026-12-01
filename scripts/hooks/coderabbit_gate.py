@@ -265,6 +265,45 @@ def _read_body(path, source):
         return [], [reason]
 
 
+def _json_strings(value):
+    """JSONを解いた値の中の文字列を、入れ子まで全件返す（keyは含めない）。"""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [text for item in value for text in _json_strings(item)]
+    return []
+
+
+def _read_input_body(path, source):
+    """`gh api --input`のfileをJSONとして解き、本文の候補を返す。戻りは`_read_body`と同じ形。
+
+    **`--input`のfileはrequestのbodyそのもの（JSON）である。**JSONのまま分類すると、
+    本文の改行が`\\n`の2文字になって全体が1行になり、mentionの行に無関係な文の`review`まで
+    入る。**正当な`full review`の初回が`bare`として`deny`されうる**（#863 の指摘8。関数で再現した）。
+
+    **解けない、またはtop levelに文字列の`body`が無いときは、読めなかったものとして返す**
+    （`ask`。判定できないことを素通りにしない）。**`body`だけでなく、JSONの中の文字列を全件返す。**
+    GraphQLの`query`や`variables`にもcommentの本文を置けるため、`body`だけを見ると
+    別のfieldに置いた依頼が抜ける。
+    """
+    texts, reasons = _read_body(path, source)
+    if reasons:
+        return texts, reasons
+    try:
+        payload = json.loads(texts[0])
+    except ValueError as error:
+        reason = f"`{source}`のfileをJSONとして解けない: {error}"
+        _note(f"{reason}ため判定できない")
+        return [], [reason]
+    if not isinstance(payload, dict) or not isinstance(payload.get("body"), str):
+        reason = f"`{source}`のJSONのtop levelに文字列の`body`が無い"
+        _note(f"{reason}ため判定できない")
+        return [], [reason]
+    return _json_strings(payload), []
+
+
 def _texts(args, is_api=False):
     """引数として渡された本文の候補を返す。
 
@@ -283,9 +322,11 @@ def _texts(args, is_api=False):
         body_file_options = BODY_FILE_OPTIONS + ("-F",)
     found = _option_values(args, body_options)
     unreadable = []
-    for option in (body_file_options, INPUT_OPTIONS):
+    for option, reader in (
+        (body_file_options, _read_body), (INPUT_OPTIONS, _read_input_body),
+    ):
         for path in _option_values(args, option):
-            texts, reasons = _read_body(path, option[0])
+            texts, reasons = reader(path, option[0])
             found.extend(texts)
             unreadable.extend(reasons)
     # `-F key=@path`は値をfileから読む。**`key=@path`という文字列のままでは
