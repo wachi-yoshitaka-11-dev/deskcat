@@ -233,7 +233,8 @@ def _gh_invocation_matches(command, subcommand, disqualifying_flags=()):
         # **このhookは「やった証拠」として読む側である。**外さないと、実際に
         # 実行したmergeを証拠として数えない側へ倒れる。
         args = command_line.skip_global_options(args, "gh")
-        if tuple(args[:2]) == subcommand and not any(
+        # 別名（`gh issue new`）も、元の組の証拠として数える（#874）。
+        if command_line.gh_command_head(args) == subcommand and not any(
             flag in args for flag in disqualifying_flags
         ):
             return True
