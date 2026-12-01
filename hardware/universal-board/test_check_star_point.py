@@ -38,9 +38,9 @@ class CheckStarPointTest(unittest.TestCase):
         nets = dict((name, n) for n, name in csp.re.findall(r'^\t\(net (\d+) "([^"]*)"\)', self.text, csp.re.M))
         self.gnd, self.adc = nets[GND], nets[ADC_SHUNT]
 
-    def _run(self, extra=""):
-        """写しの基板に `extra` の導体を足して検査し、(終了コード, stderr) を返す。"""
-        text = self.text
+    def _run(self, extra="", text=None):
+        """写しの基板（既定は commit された基板）に `extra` の導体を足して検査し、(終了コード, stderr) を返す。"""
+        text = self.text if text is None else text
         if extra:
             index = text.index("\t(segment")
             text = text[:index] + extra + text[index:]
@@ -73,6 +73,16 @@ class CheckStarPointTest(unittest.TestCase):
         code, err = self._run(extra)
         self.assertEqual(code, 1)
         self.assertIn("が触れている", err)
+
+
+    def test_duplicate_pad_number_is_rejected(self):
+        # 足は (部品, 番号) で引くので、同じ番号の足が2つあると片方の位置を見ない。読めないとして止める
+        footprint = next(fp for fp in csp.blocks(self.text, "footprint ") if '(property "Reference" "W1"' in fp)
+        pad = next(csp.blocks(footprint, "pad "))
+        doubled = footprint.replace(pad, pad + "\n\t\t" + pad, 1)
+        code, err = self._run(text=self.text.replace(footprint, doubled, 1))
+        self.assertEqual(code, 1)
+        self.assertIn("W1 に番号 '1' の足が2つ以上あり", err)
 
 
 class TouchesTest(unittest.TestCase):

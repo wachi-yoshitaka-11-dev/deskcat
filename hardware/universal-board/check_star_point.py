@@ -123,6 +123,10 @@ def main(pcb=PCB):
         fx, fy = float(at.group(1)), float(at.group(2))
         for pad in blocks(fp, "pad "):
             num = re.match(r'\(pad "([^"]*)"', pad).group(1)
+            if (ref, num) in pads:
+                # 足は (部品, 番号) で引くので、同じ番号の足が2つあると片方の位置を見ない（規則6が見逃す）
+                print(f"NG: {ref} に番号 {num!r} の足が2つ以上あり、この検査は読めない", file=sys.stderr)
+                return 1
             px, py = map(float, re.search(r'\(at ([-\d.]+) ([-\d.]+)', pad).groups())
             pads[(ref, num)] = (round(fx + px * cs + py * sn, 3), round(fy - px * sn + py * cs, 3))
             m = re.search(r'\(net (\d+) "([^"]*)"\)', pad)

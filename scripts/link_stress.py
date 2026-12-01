@@ -273,6 +273,10 @@ def main(argv=None):
     # 負の数は stress の入力を作らず、hello と確認だけを送って recovered=yes を出しうる
     if args.count < 0:
         p.error("--count は 0 以上")
+    # count が stress の量になる mode では 0 も同じ（newline-free は改行だけで expected_rejections=1 と食い違う）。
+    # flood の 0 は確認だけを送り直す使い方があるので残す（docs/runbooks/issue-24-fault-window.md）。corpus は count を使わない
+    if args.mode in ("noise", "oversize", "newline-free") and args.count < 1:
+        p.error(f"{args.mode} の --count は 1 以上")
     # flood の id は 100 から順に振る。確認の PROBE_ID と重なると、flood の応答だけで recovered=yes になる
     if args.mode == "flood" and 100 + args.count > PROBE_ID:
         p.error(f"flood の --count は {PROBE_ID - 100} 以下（id が確認の {PROBE_ID} と重ならないように）")
