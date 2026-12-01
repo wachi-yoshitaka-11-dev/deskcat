@@ -569,6 +569,14 @@ def gh_command_head(args, length=2):
     return GH_SUBCOMMAND_ALIASES.get(head, head)
 
 
+def _hides_subcommand(word):
+    """subcommand の位置にあって、hook が subcommand として読めない語かを返す。
+
+    `-` で始まる option と、空の語（`gh pr "" merge`。#874）である。
+    """
+    return word == "" or word.startswith("-")
+
+
 def gh_misplaced_option_hides(args, commands):
     """global option を外した後の `gh` の `args` が、照らす組を option の陰に隠しているかを返す。
 
@@ -576,7 +584,7 @@ def gh_misplaced_option_hides(args, commands):
     照らす組の別名（`GH_SUBCOMMAND_ALIASES`）も、ここで足して探す。隠れていれば、
     見つかった組を返す。無ければ `None`。
 
-    **gh の解釈を当てに行かず、止める側に倒す**（#873・#874。判断：TL）。次の2つの形では、
+    **gh の解釈を当てに行かず、止める側に倒す**（#873・#874。判断：TL）。次の形では、
     先頭の語が照らす組にならず、hook が command を見分けられなかった。
 
     - `gh -Ro/r pr merge`：値を続けた `-Ro/r` を `skip_global_options` が global option と
@@ -584,9 +592,12 @@ def gh_misplaced_option_hides(args, commands):
     - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
     - `gh --method POST api …`：値を取る長い option が前にある（gh は実行する）。
       `_global_prefix` が gh では知らない `--` 始まりで止めるので、先頭の形として捕まる。
+    - `gh pr "" merge`：group と subcommand の間に空の引数がある。**空の語は option と同じに
+      扱う**（`_hides_subcommand`）。
 
-    gh 2.106.0 は、どちらの形も受け付けて実行する（2026-12-01、`gh pr -R o/r list` と
-    `gh -Ro/r pr list` で実測。#874）。`gh -Ro/r api …` は gh が `unknown shorthand flag` で拒むが、
+    gh 2.106.0 は、いずれの形も受け付けて実行する（2026-12-01 に実測。#874。`gh pr -R o/r list`、
+    `gh -Ro/r pr list`、`gh --method GET api …`、`gh pr "" view`。最後のものは空の語を
+    「今の branch の PR」として読んだ）。`gh -Ro/r api …` と `gh "" pr list` は gh が拒むが、
     止める側に倒して同じく止める。
 
     **後ろの語は値の位置かどうかを区別せず、わざと広く探す。**group の後の最初の option で
@@ -604,14 +615,14 @@ def gh_misplaced_option_hides(args, commands):
                       if target in commands and alias not in commands)
     if not args or any(tuple(args[:len(pair)]) == pair for pair in commands):
         return None
-    leading_option = args[0].startswith("-")
+    leading_option = _hides_subcommand(args[0])
     for pair in commands:
         if len(pair) == 1:
             if leading_option and pair[0] in args:
                 return pair
             continue
         group, subcommand = pair
-        option_after_group = len(args) > 1 and args[0] == group and args[1].startswith("-")
+        option_after_group = len(args) > 1 and args[0] == group and _hides_subcommand(args[1])
         if not (leading_option or option_after_group):
             continue
         if group in args and subcommand in args[args.index(group) + 1:]:
@@ -626,14 +637,15 @@ def gh_misplaced_option_reason(hidden):
     値が来うるので、書き写すと、`publication_guard_hook.py` が隠すはずの秘密が理由の文に出る。
     """
     where = (
-        f"`{hidden[0]}` の前に `-R` などを値を続けて書くか、値を取る option を置く"
+        f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）や `--repo` 以外の option、空の引数を置く"
         if len(hidden) == 1
-        else f"`-R` などを値を続けて書くか、`{hidden[0]}` の前か `{hidden[0]}` と `{hidden[1]}` の"
-        "間に option を置く"
+        else f"`{hidden[0]}` の前に、値を続けた `-R`（`-Ro/r`）や `--repo` 以外の option、空の引数を"
+        f"置くか、`{hidden[0]}` と `{hidden[1]}` の間に option や空の引数を置く"
     )
     return (
-        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option がある。"
-        f"{where}と、hook がこの command を見分けられず、検査が抜ける。"
+        f"`gh {' '.join(hidden)}` の前に、hook が subcommand として読めない option か空の引数がある。"
+        f"{where}と、hook がこの command を見分けられず、検査が抜ける"
+        f"（空白で区切った `-R o/r` と `--repo o/r` は `{hidden[0]}` の前でも読める）。"
         "`-R` などの option は、実行したい subcommand の後ろに置く（例 `gh pr list -R owner/repo`。#873・#874）。"
     )
 

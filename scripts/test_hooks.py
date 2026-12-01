@@ -3226,6 +3226,44 @@ class GhMisplacedOptionTests(unittest.TestCase):
         reason = command_line.gh_misplaced_option_reason(("pr", "comment"))
         self.assertIn("`gh pr comment`", reason)
         self.assertNotIn("[", reason)
+        for hook, command in (
+            (CODERABBIT_GATE, "gh --body SENTINEL874 pr comment 5"),
+            (CODERABBIT_GATE, "gh pr --body SENTINEL874 comment 5"),
+            (GH_GUARD, "gh --body SENTINEL874 pr merge 5"),
+            (PUBLICATION_GUARD, "gh pr --body SENTINEL874 comment 5"),
+        ):
+            with self.subTest(hook=hook, command=command):
+                code, output = _invoke(hook, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertNotIn("SENTINEL874", _reason(output))
+
+    def test_empty_argument_does_not_hide_the_subcommand(self):
+        """空の引数で組が隠れない（#874）。
+
+        直す前は `gh pr "" merge --squash` と `gh pr "" comment --body <本文>` が検査を素通りした。
+        gh は `gh pr "" view` を実行する（空の語を「今の branch の PR」として読む）。
+        """
+        for hook, command in (
+            (GH_GUARD, 'gh pr "" merge --squash'),
+            (GH_GUARD, 'gh "" pr merge 5'),
+            (CODERABBIT_GATE, 'gh pr "" comment 7 --body "@coderabbitai full review"'),
+            (PUBLICATION_GUARD, 'gh pr "" comment 5 --body "safe"'),
+        ):
+            with self.subTest(hook=hook, command=command):
+                code, output = _invoke(hook, command)
+                self.assertEqual(code, 0, command)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(
+                    output["hookSpecificOutput"]["permissionDecision"], "deny", command
+                )
+        # 照らす組でなければ、空の引数があっても今までどおり通す。
+        for command in ('gh pr "" view 5', 'gh issue "" list'):
+            for hook in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
+                with self.subTest(hook=hook, command=command):
+                    code, output = _invoke(hook, command)
+                    self.assertEqual(code, 0, command)
+                    self.assertIsNone(output, f"止めてしまった: {command}")
 
     def test_aliases_resolve_to_the_original_pair(self):
         head = command_line.gh_command_head
