@@ -51,7 +51,7 @@
    Skill（`code-review`）の前の hook で、git の共通の dir の `REVIEW_WINDOW_DIR` に、Skill の
    `tool_use_id` ごとの印の file（session、時刻、Skill を呼んだ cwd の worktree の状態の写し）を作る。
    写しは、HEAD、追跡の外も含む `git status --porcelain`、追跡している file の変更の中身の hash、
-   ref と stash の名前、worktree の path の一覧。`--fix` の実行（直しを書く）では窓を開かない。一時の名前に書いてから
+   index の中身（次の commit に入る中身）の hash、ref と stash の名前、worktree の path の一覧。`--fix` の実行（直しを書く）では窓を開かない。一時の名前に書いてから
    置き換え、作る・消すだけにする（同時に書いても、書きかけを読んでも、印が壊れない）。切れた印は、
    新しい印を置くときに消す。
    - **止める：**印がある間（`REVIEW_WINDOW_SECONDS`、30分）、同じ session の subagent（`agent_id`
@@ -343,7 +343,7 @@ def _snapshot(cwd):
     """Skill を呼んだ cwd の worktree の状態の写し。
 
     HEAD、追跡の外も含む status の行（追跡の外の file ができた・消えたも見える）、追跡している file の
-    変更の中身（`git diff HEAD` の hash）、index の中身（`git diff --cached` の hash）、branch・tag・stash・
+    変更の中身（`git diff HEAD` の hash）、index の中身（`git ls-files --stage` の hash）、branch・tag・stash・
     notes の ref の名前と stash の一覧、worktree の path の一覧。status の行だけでは、前から変更のあった
     file をさらに書き換えても変わらないので、追跡している file は中身も比べる。`git diff HEAD` は
     HEAD と作業ツリーを比べ、index を見ないので、次の commit に入る中身（index）は別に比べる（`MM` の
@@ -357,8 +357,8 @@ def _snapshot(cwd):
         # 知らせることを防ぐ）。
         "tracked": _digest(_window_git(["diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv",
                                         "--no-color"], cwd)),
-        "index": _digest(_window_git(["diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv",
-                                      "--no-color"], cwd)),
+        # index の各 file の mode と blob の hash（中身を流さず、diff の道具も通らない）。
+        "index": _digest(_window_git(["ls-files", "--stage"], cwd)),
         # ref の名前と stash の一覧（`git branch -D`、`git tag -d`、`git stash drop` を見つける）。
         # ref の値は比べない（ほかの worktree の commit で知らせない）。
         "refs": _digest(_window_git(["for-each-ref", "--format=%(refname)",
@@ -620,11 +620,13 @@ def main():
                 if isinstance(error, subprocess.TimeoutExpired):
                     hint = ("。窓の検査の git が時間切れになった（大きな worktree や遅い disk で、前後の写しに"
                             "時間がかかることがある）。この実行では前後を比べない")
-                    # 後の hook は印を消してから2つ目の写しを取る。印が残るのは、消す前に時間切れに
+                    # 後の hook は印を消してから2つ目の写しを取る。印が残りうるのは、消す前に時間切れに
                     # なったときだけである（前の hook では、写しの後に印を置くので残らない。#868）。
+                    # そこでは git の共通の dir が分からず、前の hook が印を置いたか（`--fix` や前の hook の
+                    # 失敗では置かない）を確かめられないので、「置いていれば」と書く。
                     if event == "PostToolUse" and not _window_marker_removed:
-                        hint += (f"。印が残り、{REVIEW_WINDOW_SECONDS // 60}分で切れるまで同じ session の"
-                                 "subagent の Write 系を止める")
+                        hint += (f"。前の hook が印を置いていれば、それが残り、{REVIEW_WINDOW_SECONDS // 60}分で"
+                                 "切れるまで同じ session の subagent の Write 系を止める")
                 hook_input.report(f"review_record: レビューの間の印を扱えなかった"
                                   f"（{type(error).__name__}: {error}）{hint}")
                 if failure is None:

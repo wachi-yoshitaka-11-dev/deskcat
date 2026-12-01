@@ -588,7 +588,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - 新しいcontextのsubagent（`.claude/agents/fresh-context-reviewer.md`）か`/code-review`で差分をレビューする。
   subagentは`Bash`を持たずgitを使えないため、呼ぶ側がbaseとの差分を
   作業ツリーの外のfileに書き出し、そのpathを渡す。置き場所はセッションのscratchpadにする（subagentが許可なしで読める。ほかの場所は許可を求められ、backgroundのsubagentでは拒否されうる）。
-  作業ツリーはレビューするheadと同じcommitにし、未commitの変更が無い状態（`git status --porcelain`が空）にしておく（subagentは周りのコードを作業ツリーから読むので、未commitの変更があるとcommitに無い中身を読む）。
+  作業ツリーはレビューするheadと同じcommitにし、未commitの変更が無い状態（`.claude/worktrees/`の行を除いて`git status --porcelain`が空）にしておく（subagentは周りのコードを作業ツリーから読むので、未commitの変更があるとcommitに無い中身を読む）。
   差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を
   変えるときは、変えた文書のうちbaseに在ったものごとにbaseの版（`git show <base>:<path>`）も同じ置き場所に書き出し、元のpathと書き出したfileのpathの組を渡す。
   subagentはmerge前の基準を使わない。baseの版が無ければレビューせずにそう報告し、baseに無い新しい文書は基準にせずレビューの対象としてだけ読む。
@@ -1056,7 +1056,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 | `gh pr merge`の前 | `--subject`と`--body`／`--body-file`があるか | `scripts/hooks/gh_metadata_guard.py` |
 | `gh pr merge`の前 | レビューの記録が merge-base から head まで途切れずにつながっているか。本文の「自己レビュー」の範囲が手元の log の完了した記録と一致するか。慎重に扱うpathに触れるPull Requestで、本文の全体が`承認 <headの40桁のSHA>`だけの人のコメントがあるか。昇格では、範囲のつながりの代わりに、各commitがPull Requestを通ったか、記録を持つかを見る。**解除の手段は無い**（[自己レビュー](#自己レビュー)） | 同上 |
 | Write／Edit／MultiEdit／NotebookEdit／Bash／PowerShellの前 | レビューの記録のlog（`deskcat-review-log.jsonl`）へ書き込まないか。shellのcommandに、logの名前が無いか | `scripts/hooks/review_record.py` |
-| subagentからのWrite／Edit／MultiEdit／NotebookEdit の前、とSkill（`code-review`）の後 | 同じsessionで、subagentの中のSkill（`code-review`）が走っている間に、repositoryのworktreeかgitの共通のdirの中へWrite系で書き込まないか（止める）。Skillの後に、Skillを呼んだworktreeのHEAD、`git status`、追跡しているfileの変更の中身、refとstashの名前、worktreeの一覧が前と変わっていないか（無視されたfileと、追跡の外のfileの中身は見ない）（変わっていればexit 2でClaudeに知らせる。止めはしない）。Bashは字句で見ず、前後の比べで見つける。scratchpadなど作業ツリーの外への書き込みと、mainの文脈は止めない（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)） | `scripts/hooks/review_record.py` |
+| subagentからのWrite／Edit／MultiEdit／NotebookEdit の前、とSkill（`code-review`）の後 | 同じsessionで、subagentの中のSkill（`code-review`）が走っている間に、repositoryのworktreeかgitの共通のdirの中へWrite系で書き込まないか（止める）。Skillの後に、Skillを呼んだworktreeのHEAD、`git status`、追跡しているfileの変更の中身、indexの中身、refとstashの名前、worktreeの一覧が前と変わっていないか（無視されたfileと、追跡の外のfileの中身は見ない）（変わっていればexit 2でClaudeに知らせる。止めはしない）。Bashは字句で見ず、前後の比べで見つける。scratchpadなど作業ツリーの外への書き込みと、mainの文脈は止めない（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)） | `scripts/hooks/review_record.py` |
 | Skill（`code-review`）の前 | 範囲`A..B`を渡したsubagentの中の実行で、ターミナルのセッション（`CLAUDE_CODE_ENTRYPOINT`が`cli`）が`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けずに起動されていないか。付けていなければbackgroundで走り、記録に数えられないので止める（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)、[自己レビュー](#自己レビュー)） | 同上 |
 | `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
 | `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |

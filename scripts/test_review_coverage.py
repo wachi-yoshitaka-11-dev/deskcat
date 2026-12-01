@@ -665,7 +665,7 @@ class ReviewRecordHookTests(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertIn("時間切れ", stderr)
                 self.assertEqual(Path(marker_dir, f"{tool_use_id}.json").exists(), left)
-                self.assertEqual("印が残り" in stderr, left, stderr)
+                self.assertEqual("それが残り" in stderr, left, stderr)
 
     def test_change_of_only_the_index_is_reported(self):
         """`MM` の file の staged の版だけを変えても、次の commit に入る中身の変化として知らせる（#868）。
