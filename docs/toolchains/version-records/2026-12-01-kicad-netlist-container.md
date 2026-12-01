@@ -5,6 +5,8 @@
 [Version Record Template](../version-record-template.md)に沿い、この作業の実行環境と範囲を記録する。
 Rust・ESP32・Raspberry Pi の項目は、この作業で使っていないため省く。
 
+- 最終有効な検証日時: 2026-12-01
+
 ```text
 Record ID: VR-2026-12-01-KICAD-NETLIST-CONTAINER
 Date: 2026-12-01
@@ -12,6 +14,8 @@ Machine profile: Docs / Review に KiCad を追加（2026-11-15 の記録と同�
   KiCad を扱う profile は無い）
 Operator role: AI agent（KiCad の導入は人がホストから root で行った（docker exec -u root）。
   container の作業用の user は sudo を使えない。版の確かめは AI が行った）
+  導入の承認: 承認者 wachi-yoshitaka-11-dev、2026-12-01、出所は PM のセッションの確認の画面（PM の中継）、
+  範囲は AI の問い「KiCad を入れるため、ホストで md の6行を打ってもらえますか」
 Repository commit: 8c95f41c（develop base）
 Working tree clean: no（#862 の回路図の注記2つの差分で実行した）
 
@@ -35,6 +39,11 @@ Commands run / Actual result:
   kicad-cli pcb drc --schematic-parity --severity-all（deskcat.kicad_pcb）: 注記の前後とも、違反 0、未接続 0、
     footprint の誤り 0。
   python3 -I hardware/overview/generate.py --check: OK（SCHEMATIC_SHA256 と NETLIST_SHA256 を新しい組に直した後）。
+
+Expected result: 注記の前後で netlist の違いが <date> の行だけで、ERC と DRC の件数と種類が変わらない（注記は部品・配線・net を変えないため）
+Generated artifact identity: hardware/overview/deskcat-netlist.xml の sha256 は、hardware/overview/generate.py の NETLIST_SHA256 と同じ
+  （--check が照らす。値はそこが持ち、ここへ写さない）
+Log or evidence path: この記録の本文（ERC・DRC の report は作業用の複製に出し、repository に置いていない）
 
 Known differences from documented profile:
   machine-profiles.md に KiCad の扱いが無い。この記録は、この container でこの版の kicad-cli が
