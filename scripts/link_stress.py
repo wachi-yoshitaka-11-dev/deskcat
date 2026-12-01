@@ -257,7 +257,7 @@ def main(argv=None):
     p.add_argument("--mode", choices=MODES, required=True)
     p.add_argument("--port", help="serial device（--dump では不要）")
     p.add_argument("--baud", type=int, help="--dump では不要。baud は PROTO-TBD-001 のため既定値を持たせない")
-    p.add_argument("--count", type=int, default=100, help="行数（newline-free は KiB）")
+    p.add_argument("--count", type=int, default=100, help="行数（newline-free は KiB）。0 以上。noise・oversize・newline-free は 1 以上、flood は 0〜%d（0 は確認だけを送る）" % (PROBE_ID - 100))
     p.add_argument("--sid", type=int, help="hello の sid。省くと実行ごとにランダムに選ぶ（ESP32 は置き換えられた sid を retired として覚え、その sid の hello を stale_session で拒否するため）")
     p.add_argument("--probe-timeout-s", type=float, default=5.0)
     p.add_argument("--drain-timeout-s", type=float, default=300.0, help="flood の応答を待つ時間の上限（応答は要求より大きい）")

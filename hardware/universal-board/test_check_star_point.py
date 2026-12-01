@@ -74,15 +74,29 @@ class CheckStarPointTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("が触れている", err)
 
+    def _with_second_w1_pad(self, hole):
+        """W1 に、同じ番号 "1"・同じ net（/ADC-SHUNT）の足をもう1つ、穴 `hole`（列, 行）に足した写しの本文。
 
-    def test_duplicate_pad_number_is_rejected(self):
-        # 足は (部品, 番号) で引くので、同じ番号の足が2つあると片方の位置を見ない。読めないとして止める
+        KiCad では同じ番号の足が複数あってよい（4本足のスイッチ、取付穴など）。
+        """
         footprint = next(fp for fp in csp.blocks(self.text, "footprint ") if '(property "Reference" "W1"' in fp)
         pad = next(csp.blocks(footprint, "pad "))
-        doubled = footprint.replace(pad, pad + "\n\t\t" + pad, 1)
-        code, err = self._run(text=self.text.replace(footprint, doubled, 1))
+        origin = csp.hole_mm(15, 10)  # W1 の位置（回転なし）
+        x, y = csp.hole_mm(*hole)
+        moved = pad.replace("(at 0 0)", f"(at {round(x - origin[0], 3)} {round(y - origin[1], 3)})", 1)
+        self.assertNotEqual(moved, pad)
+        return self.text.replace(footprint, footprint.replace(pad, pad + "\n\t\t" + moved, 1), 1)
+
+    def test_second_pad_with_same_number_is_checked_where_it_is(self):
+        # 2つ目の足を /GND の導体（列 21 を縦に通る）の上に置く。足を番号で1つに縮めると、この接触を見逃す
+        code, err = self._run(text=self._with_second_w1_pad((21, 10)))
         self.assertEqual(code, 1)
-        self.assertIn("W1 に番号 '1' の足が2つ以上あり", err)
+        self.assertIn(f"{GND} の導体が W1 の足 1（net {ADC_SHUNT}）の上を通る", err)
+
+    def test_second_pad_with_same_number_off_conductors_passes(self):
+        # 同じ番号の足があること自体は止めない。導体に触れない所なら、規則は満たされたまま
+        code, err = self._run(text=self._with_second_w1_pad((2, 1)))
+        self.assertEqual(code, 0, err)
 
 
 class TouchesTest(unittest.TestCase):

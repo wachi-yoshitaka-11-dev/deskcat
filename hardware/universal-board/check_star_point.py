@@ -93,8 +93,12 @@ def _touches(a1, a2, b1, b2):
         (d1, a1, b1, b2), (d2, a2, b1, b2), (d3, b1, a1, a2), (d4, b2, a1, a2)))
 
 
-def _contacts(segs_by_net, pads, padnet):
-    """違う net の導体どうし、導体と違う net の pad が触れている所を、NG の文の list で返す。"""
+def _contacts(segs_by_net, all_pads):
+    """違う net の導体どうし、導体と違う net の pad が触れている所を、NG の文の list で返す。
+
+    `all_pads` は `(部品, 番号, 位置, net)` の list で、同じ番号の足が複数あっても足ごとに持つ
+    （KiCad では、4本足のスイッチや取付穴のように、同じ番号の足が複数あってよい）。
+    """
     found = []
     items = [(net, s) for net, segs in sorted(segs_by_net.items()) for s in segs]
     for i, (net_a, (a1, a2)) in enumerate(items):
@@ -102,16 +106,16 @@ def _contacts(segs_by_net, pads, padnet):
             if net_a != net_b and _touches(a1, a2, b1, b2):
                 found.append(f"{net_a} の導体 {a1}–{a2} と {net_b} の導体 {b1}–{b2} が触れている")
     for net, segs in sorted(segs_by_net.items()):
-        for key, p in sorted(pads.items()):
-            if padnet[key] != net and any(_touches(p, p, a, b) for a, b in segs):
-                found.append(f"{net} の導体が {key[0]} の足 {key[1]}（net {padnet[key] or 'なし'}）の上を通る")
+        for ref, num, p, pnet in sorted(all_pads):
+            if pnet != net and any(_touches(p, p, a, b) for a, b in segs):
+                found.append(f"{net} の導体が {ref} の足 {num}（net {pnet or 'なし'}）の上を通る")
     return found
 
 
 def main(pcb=PCB):
     text = Path(pcb).read_text(encoding="utf-8")
     nets = dict((n, name) for n, name in re.findall(r'^\t\(net (\d+) "([^"]*)"\)', text, re.M))
-    pads, padnet = {}, {}
+    pads, padnet, all_pads = {}, {}, []
     for fp in blocks(text, "footprint "):
         ref = re.search(r'\(property "Reference" "([^"]+)"', fp).group(1)
         at = re.search(r'\n\t\t\(at ([-\d.]+) ([-\d.]+)( [-\d.]+)?\)', fp)
@@ -123,14 +127,15 @@ def main(pcb=PCB):
         fx, fy = float(at.group(1)), float(at.group(2))
         for pad in blocks(fp, "pad "):
             num = re.match(r'\(pad "([^"]*)"', pad).group(1)
-            if (ref, num) in pads:
-                # 足は (部品, 番号) で引くので、同じ番号の足が2つあると片方の位置を見ない（規則6が見逃す）
-                print(f"NG: {ref} に番号 {num!r} の足が2つ以上あり、この検査は読めない", file=sys.stderr)
-                return 1
             px, py = map(float, re.search(r'\(at ([-\d.]+) ([-\d.]+)', pad).groups())
-            pads[(ref, num)] = (round(fx + px * cs + py * sn, 3), round(fy - px * sn + py * cs, 3))
+            point = (round(fx + px * cs + py * sn, 3), round(fy - px * sn + py * cs, 3))
             m = re.search(r'\(net (\d+) "([^"]*)"\)', pad)
-            padnet[(ref, num)] = m.group(2) if m else ""
+            net = m.group(2) if m else ""
+            # 同じ番号の足が複数あってよい（KiCad）。規則6と図は足ごとの list を見る。
+            # 部品の足を名前で引く規則1〜4は、最初の足を使う
+            all_pads.append((ref, num, point, net))
+            pads.setdefault((ref, num), point)
+            padnet.setdefault((ref, num), net)
     holes = set()
     for c in blocks(text, "gr_circle"):
         if '"Dwgs.User"' not in c:
@@ -163,11 +168,11 @@ def main(pcb=PCB):
     for h in sorted(off):
         errors.append(f"導体が基板に無い穴 {h}（列, 行）を通る")
     # 6. 違う net の導体と pad が触れない。net ごとの図（下の graph）は同じ net の導体だけでつくるので、先に見る
-    errors.extend(_contacts(segs_by_net, pads, padnet))
+    errors.extend(_contacts(segs_by_net, all_pads))
 
     def graph(netname):
         segs = segs_by_net.get(netname, [])
-        points = {p for s in segs for p in s} | {pads[k] for k, v in padnet.items() if v == netname}
+        points = {p for s in segs for p in s} | {p for _, _, p, v in all_pads if v == netname}
         # 同じ net の 2 本の芯線が互いの内側で交わる点も節点にする
         for i, (a1, a2) in enumerate(segs):
             for b1, b2 in segs[i + 1:]:
