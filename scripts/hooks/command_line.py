@@ -580,7 +580,7 @@ def _hides_subcommand(word):
     **隠す語を並べず、subcommand の形をしていない語をすべて隠す語と見なす**（#874）。
     並べる形では、`-` で始まる option、空の語（`gh pr "" merge`）、`$''`（`shlex` は `$` の
     1語にするが、bash は空の引数にして gh に渡す）と、見つかるたびに足すことになり、
-    抜けが続いた。hook が照らす組の名前（`pr`、`merge`、`item-edit`、`api` など）は、どれも
+    抜けが続いた。このうち option と空の語以外は、`_unreadable` でその場で止める。hook が照らす組の名前（`pr`、`merge`、`item-edit`、`api` など）は、どれも
     `SUBCOMMAND_WORD` の形をしている。
     """
     return SUBCOMMAND_WORD.fullmatch(word) is None
@@ -614,8 +614,12 @@ def gh_misplaced_option_hides(args, commands):
     - `gh pr -R o/r merge`：group（`pr`）と subcommand（`merge`）の間に option がある。
     - `gh --method POST api …`：値を取る長い option が前にある（gh は実行する）。
       `_global_prefix` が gh では知らない `--` 始まりで止めるので、先頭の形として捕まる。
-    - `gh pr "" merge`、`gh pr $'' merge`：group と subcommand の間に空の引数がある。
+    - `gh pr "" merge`：group と subcommand の間に空の引数がある。
       **subcommand の形をしていない語は、すべて option と同じに扱う**（`_hides_subcommand`）。
+    - `gh pr $'' merge`、`gh pr $'merge'`、`gh pr {merge,}`：subcommand の位置（先頭の語と、
+      照らす group の直後の語）に、shell が展開しうる語がある。後ろを探さずに `UNREADABLE` を
+      返す（`_unreadable`）。先頭の語には照らす組かどうかを問わず掛けるので、`gh $'repo' view`、
+      `gh Pr list`、`gh 5` のような読むだけの command も止まる（止めすぎの側）。
 
     gh 2.106.0 は、いずれの形も受け付けて実行する（2026-12-01 に実測。#874。`gh pr -R o/r list`、
     `gh -Ro/r pr list`、`gh --method GET api …`、`gh pr "" view`。最後のものは空の語を
@@ -630,8 +634,8 @@ def gh_misplaced_option_hides(args, commands):
     も止まる。`-R` を subcommand の後ろに置けば通る。
 
     **shell の引用と展開は再現しない**（このmoduleの冒頭の限界と同じ）。subcommand の位置の
-    読めない語は止めるが、command の名前の位置の展開（`$'gh' pr merge`）や、変数の展開
-    （`gh pr "$EMPTY" merge`）は取れない。展開の書き方は数え切れないので、ここで追い切らない
+    読めない語は止めるが、command の名前の位置の展開（`$'gh' pr merge`）と、option や空の
+    引数の後ろに置いた展開の語（`gh pr -R o/r $'merge'`、`gh -Ro/r pr $'merge'`）は取れない。展開の書き方は数え切れないので、ここで追い切らない
     （#874。判断：TL）。
 
     **git には要らない。**git 2.43.0 は値を続けた `-C/tmp`・`-ccore.pager=cat` を
