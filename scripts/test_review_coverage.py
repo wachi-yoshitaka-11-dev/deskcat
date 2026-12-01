@@ -667,6 +667,16 @@ class ReviewRecordHookTests(unittest.TestCase):
                 self.assertEqual(Path(marker_dir, f"{tool_use_id}.json").exists(), left)
                 self.assertEqual("それが残り" in stderr, left, stderr)
 
+    def test_timeout_hint_hedges_when_no_marker_was_placed(self):
+        """前の hook が印を置かない `--fix` の実行でも、後の hook の時間切れの知らせは「置いていれば」と書く（#868）。"""
+        self.assertEqual(self._skill("PreToolUse", f"--fix {self.repo.shas[0]}..HEAD", tool_use_id="h-fix"),
+                         (0, None), _hook.stderr)
+        self.assertFalse(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR, "h-fix.json").exists())
+        code, stderr = self._post_in_process(
+            "h-fix", _common_dir=subprocess.TimeoutExpired(["git", "rev-parse"], 5))
+        self.assertEqual(code, 1)
+        self.assertIn("前の hook が印を置いていれば", stderr)
+
     def test_change_of_only_the_index_is_reported(self):
         """`MM` の file の staged の版だけを変えても、次の commit に入る中身の変化として知らせる（#868）。
 
