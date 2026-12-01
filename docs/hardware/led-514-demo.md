@@ -94,7 +94,7 @@ ESP32 boardの`3V3` pinから外部負荷を取ること（段階B-2a）は、[H
 
 UART0のlogには、赤を点けるたびに`led_react_pulse uptime_ms=<…> hold_ms=<…>`が出る。区間が変わるたびに`led phase=<lamp_red|lamp_white|lamp_both|link_unconfirmed|link_up> white=<on|off> red=<on|off> uptime_ms=<…>`が出る。点滅の1回ごとには出さない。pinの初期化に失敗すると`led_init_error`を出し、LEDを使わずに起動を続ける。片方のpinだけ初期化できた後に失敗した場合、そのpinはDropで無効（内部pullなし）へ戻り、消灯は外部pullだけが保つ。書き込みの失敗は`led_write_error`として数える。値と根拠は`firmware/esp32/src/config.rs`の`LED_*`定数、動作は`firmware/esp32/src/led.rs`が持つ。
 
-**build端末と書き込み。**buildはESP32 Build profile（build-only）で、Hyper-V上のLinux VM（`systemd-detect-virt`＝`microsoft`）で行う。**この作業端末にはUSB deviceが無く、flashできない。**flashと実機試験は、USBを使える実機LinuxのESP32 Flash / HIL端末で行う（[Machine Profiles](../toolchains/machine-profiles.md)）。
+**build端末と書き込み。**buildはESP32 Build profile（build-only）で行う。flashと実機試験は、USBを使える実機LinuxのESP32 Flash / HIL端末で行う（[Machine Profiles](../toolchains/machine-profiles.md)）。
 
 **検証の記録。**develop `e7ae286`（#487のB1・B2、#532、#534、#518、#535、#536、#539、#540、#537、#543、#541の後）を取り込んだ、firmwareがこの文書と同じ版のtreeで、`cargo fmt --all -- --check`と、`cargo clippy --all-targets --locked -- -D warnings`／`cargo build --locked`を既定、`bringup-led-514`、`bringup-display-13,bringup-led-514`の3構成で実行し、すべて成功した。**main checkoutの`.embuild`（ESP-IDF一式）と、前の複製の`target`のcacheを使ったbuildであり、clean buildではない。Version Recordは作っていない。**`bench-servo-test-17`は、当時は#474の`compile_error!`のため対象外だった。点灯試験と点滅の時刻計算（`outputs_at`／`next_change_ms`）は、repository外の使い捨てのtestで確かめた（firmware crateはhostでtestを走らせる仕組みを持たない）。**この検証の記録の時点では、flashと実機起動はしていない。**2026-10-12の書き込みと起動は[EXP-025](experiment-log.md#exp-025-追加ledの点灯試験赤だけ白だけ両方)にある。
 
