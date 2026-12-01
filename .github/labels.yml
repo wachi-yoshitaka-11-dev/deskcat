@@ -67,6 +67,9 @@
 - name: type:maintenance
   color: "EDEDED"
   description: ツール、依存関係、リポジトリの保守
+- name: type:implementation
+  color: "0E8A16"
+  description: 決まった図面・手順を実行するだけ。設計の判断を持たない
 - name: priority:critical
   color: "B60205"
   description: 安全、セキュリティ、または開発全体の阻害要因

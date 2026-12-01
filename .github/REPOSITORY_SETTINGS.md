@@ -17,7 +17,7 @@
 - [x] 利用目的が生じるまでDiscussionsを無効
 - [x] Private vulnerability reportingを有効
 - [x] Secret scanningとpush protectionを有効
-- [x] GitHub標準label 9件のdescriptionとDeskCat固有label 17件を`.github/labels.yml`に同期（GitHub側 計26件）
+- [x] GitHub標準label 9件のdescriptionとDeskCat固有label 18件を`.github/labels.yml`に同期（GitHub側 計27件。2026-12-01に[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)で読み戻した）
 - [x] `.github/MILESTONES.md`のM0–M6 title／descriptionを同期
 - [x] `main`へのforce pushを禁止
 - [x] `main`の削除を禁止
@@ -357,59 +357,18 @@ merge済みのfeature branch（`chore/repository-hardening`等）の自動削除
 - Pages workflow: [run 30338761812](https://github.com/wachi-yoshitaka-11-dev/deskcat/actions/runs/30338761812)でbuild／deploy成功
 - 公開物の`404.html`: HTTP 200でread-back確認済み
 - Pages APIの`custom_404` metadata: `false`
-- Wiki: 有効
-- Wiki content: 日本語の案内用`Home.md` 1件だけ
-- Wiki URL: `https://github.com/wachi-yoshitaka-11-dev/deskcat/wiki`
-- Wiki commit（**2026-07-29のgit read-back時点**のhead）: `9ec03b743bbab0b70cdeece179706007b4523a3d`（下記のgit read-backを参照）
-- Wiki commit（履歴）: `8402a8e8e2622f27af0d7707709aa66b6d3cd0e1`。2026-07-29のidentity是正で現在の`master`履歴から到達できなくなった
 
-上の2行は2026-07-28時点の値ではなく、2026-07-29のread-back結果である。
-- Wiki運用: [GitHub Wiki入口の保守](../docs/runbooks/github-wiki-home.md)
+Wiki: 無効（`has_wiki: false`。2026-12-01に[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)で無効にし、読み戻した）。
+中身は案内用の`Home.md` 1件だけで、同じ案内はREADMEとPagesにある。無効にしても中身は消えず、有効に戻せば戻る（[Disabling wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/disabling-wikis)）。
 
 承認済み方針:
 
-- [x] [ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)で`docs/`、Pages、Wikiの責務と正本を決定する
+- [x] [ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)で`docs/`とPagesの責務と正本を決定する（ADR-0003のWikiの決定は#884で置き換わった。ADRの扱いは#813の項目4）
 - [x] RootのMarkdownと`docs/`を正本とし、Pagesを正本から生成する
-- [x] Wikiを日本語の入口ページに限定し、独自の技術仕様やlive statusを置かない
 - [x] [#26](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/26)でPages workflowを実装する
-- [x] [#27](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/27)でWikiの既定Homeを入口ページへ置き換える
 - [x] Workflowと`github-pages` environmentの両方でdeploy元を`main`に限定する
 - [x] Stagingでsecret、個人path、local専用資料、未承認形式を検査する
 - [x] `docs/`はMarkdownだけを複製し、画像等が人手のreviewを経ずに公開されないようにする
-
-### Wikiのgit read-back（2026-07-29）
-
-Wikiは独立repositoryとしてcloneでき、内容は機械的に確認できる。手順は[GitHub Wiki入口の保守](../docs/runbooks/github-wiki-home.md)を参照する。
-
-- Files: `Home.md` 1件
-- Head commit: `9ec03b743bbab0b70cdeece179706007b4523a3d`
-- Commit identity: 全commitが`wachi-yoshitaka-11-dev`のnoreply address
-- Link: 延べ12件（一意11件）すべてHTTP 200。数え方はrunbookを参照
-- Secret様pattern／個人path: 0件
-- 二重管理: なし（ADR-0003の方針どおり案内のみ）
-
-Wikiのcommit identityは、2026-07-29に既存2 commitを書き換えて是正した。
-経緯と対象SHAはrunbookの「Commit identityの是正記録」を参照する。
-
-### Wikiの編集権限（2026-07-29に目視確認）
-
-- [x] Wikiの「Restrict editing to collaborators only」が有効であること
-
-Settings → Features → Wikis の目視結果:
-
-```text
-[x] Wikis
-[x] Restrict editing to collaborators only
-```
-
-Wikiはcollaboratorだけが編集でき、閲覧はpublicのままである。
-READMEとPagesの両方からWikiへ導線があるため、この設定が無効だと
-任意のGitHubユーザーによる改竄・誘導の経路になる。無効化しない。
-
-この項目はGitHub UIでしか確認できない。REST APIは`has_wiki`、
-GraphQLは`hasWikiEnabled`のみを返し、いずれも機能の有効／無効であって
-編集権限ではない（2026-07-29にschema introspectionで確認）。
-Wikiの設定を変更した場合は、この節を目視結果で更新する。
 
 ## Projects
 
