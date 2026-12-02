@@ -10,7 +10,7 @@
 //!
 //! [`MAX_DEBUG_LINE_BYTES`]は読む側のbufferの上限であり、安全要件の値ではない。
 //!
-//! [`MotionDispatch::handle_debug`]: crate::MotionDispatch::handle_debug
+//! [`MotionDispatch::handle_debug`]: crate::safety::MotionDispatch::handle_debug
 
 /// 1行の最大長（byte。改行を含まない）。呼び出し側のbufferの大きさを揃えるための一般値で、
 /// 安全要件の5項目に効かない。

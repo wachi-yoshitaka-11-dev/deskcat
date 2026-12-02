@@ -27,7 +27,7 @@
 //! `calibrated pulse conversion`（`Command処理`の後段）はこのcrateの範囲外であり、
 //! calibration値（`HW-TBD-010`）が未確定なため単位を確定できない。
 //!
-//! [`Limiter`]: crate::Limiter
+//! [`Limiter`]: crate::safety::Limiter
 //! [`docs/hardware/servo-safety-limits.md`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md
 //! [Hardware Safety Policy]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/governance/hardware-safety-policy.md
 //! [`servo-safety-limits.md`の`Command処理`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md#command処理
@@ -102,7 +102,7 @@ impl fmt::Display for LimitsError {
     }
 }
 
-impl std::error::Error for LimitsError {}
+impl core::error::Error for LimitsError {}
 
 /// 上限1つ分の、`承認値`と`設定可能なhard bound`。
 ///
@@ -254,7 +254,7 @@ impl PositionRange {
 /// `秒あたり受理motion command数`、`Command timeout`）は**この型が持たない。**
 /// 時間と電流に関わる強制はこのcrateの範囲外である。
 ///
-/// [`Limiter`]: crate::Limiter
+/// [`Limiter`]: crate::safety::Limiter
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ServoLimits {
     position: PositionRange,
@@ -353,15 +353,15 @@ impl ServoLimits {
 /// **幅を広げても`最大加速度`は破れない。**[`Limiter::step`]は減速の上限を、
 /// 幅が許す**最短**の間隔（1 stepで確実に使える減速量）と**最長**の間隔
 /// （1 stepで進みうる距離）で見積もる。実際の間隔が幅のどこに来ても見積もりより楽になる。
-/// `tests/trajectory.rs`の幅11通り×49,440 stepのtestで、譲りは1度も起きなかった。
+/// `tests/safety_trajectory.rs`の幅11通り×49,440 stepのtestで、譲りは1度も起きなかった。
 ///
 /// **代償は速さである。**幅を広げるほど見積もりが保守的になり、境界への接近が遅くなる。
-/// 幅を周期の9割にしたtestでは、到達に模擬5.0秒かかった（`tests/trajectory.rs`のtest値。
+/// 幅を周期の9割にしたtestでは、到達に模擬5.0秒かかった（`tests/safety_trajectory.rs`のtest値。
 /// **正本の値ではない**）。**違反ではなく遅さとして現れるので、実測のjitterに見合う
 /// 最小の幅を渡すこと。**
 ///
-/// [`Limiter::step`]: crate::Limiter::step
-/// [`ClampReport::acceleration_bound_conceded`]: crate::ClampReport::acceleration_bound_conceded
+/// [`Limiter::step`]: crate::safety::Limiter::step
+/// [`ClampReport::acceleration_bound_conceded`]: crate::safety::ClampReport::acceleration_bound_conceded
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ControlPeriod {
     nominal_s: f32,

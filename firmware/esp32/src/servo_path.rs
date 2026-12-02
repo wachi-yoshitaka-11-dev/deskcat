@@ -12,7 +12,7 @@
 // 製品buildは`product()`が`None`を返すため、`ServoPath`の中身は呼ばれない。
 #![allow(dead_code)]
 
-use deskcat_servo::{
+use deskcat_core::safety::{
     ControlPeriod, Drive, LimiterCounters, MotionRequest, MotionSink, Rejection, Setpoint,
     StopLatch,
 };

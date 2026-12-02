@@ -20,7 +20,7 @@
 
 #![allow(clippy::float_cmp)]
 
-use deskcat_servo::{
+use deskcat_core::safety::{
     Cap, CommandSource, ControlPeriod, Limiter, MotionCatalog, MotionRequest, OutputDecimator,
     PositionRange, ServoLimits,
 };

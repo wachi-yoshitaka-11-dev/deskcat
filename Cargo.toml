@@ -12,7 +12,6 @@ members = [
     "crates/deskcat-core",
     "crates/deskcat-domain",
     "crates/deskcat-serial",
-    "crates/deskcat-servo",
 ]
 exclude = ["firmware/esp32"]
 

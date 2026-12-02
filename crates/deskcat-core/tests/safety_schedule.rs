@@ -2,7 +2,7 @@
 //!
 //! `TEST_`の値はこのtestだけの入力であり、制御周期の値の出所ではない。
 
-use deskcat_servo::{StopLatch, TickSchedule};
+use deskcat_core::safety::{StopLatch, TickSchedule};
 
 /// **test用の値。**
 const TEST_PERIOD_MS: u32 = 7;

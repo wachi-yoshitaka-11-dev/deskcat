@@ -20,11 +20,11 @@
 //!
 //! **`単一commandの最大変化量`は、この保証に入れていない。**`Limiter::step`がそれで制限するのは、
 //! 加速度のclampより前の要求値だけであり、測った間隔が制御周期の許容幅の中で揺れると、1 stepの
-//! 移動量はそれを超えうる（`deskcat_servo`のdocが保つと書くのも位置・速度・加速度の3つである）。
+//! 移動量はそれを超えうる（`deskcat_core::safety`のdocが保つと書くのも位置・速度・加速度の3つである）。
 //! 1 stepあたりか1 commandあたりかも、正本がまだ決めていない（[#19の残件](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5892732352)）。
 //!
 //! **この保証はcodeを読んで立てたものである。**`LimitedServo`、dutyの量子化、latchを実行して
-//! 確かめた試験は、hostにもtargetにも無い（testがあるのは`deskcat_servo`の`Limiter`だけである）。
+//! 確かめた試験は、hostにもtargetにも無い（testがあるのは`deskcat_core::safety`の`Limiter`だけである）。
 //!
 //! **保証は、[`LimitedServo::new`]または[`LimitedServo::resume`]から[`LimitedServo::stop`]までの
 //! 区間ごとである。**`stop`はその境界であり、dutyを0にするだけで、軌道の制限を受けない（減速しない）。
@@ -37,7 +37,7 @@
 //! # 角度を出せるのは、limiterを所有する[`LimitedServo`]だけである
 //!
 //! **`bench-servo-test-17`付きのbuildを除くbuildで、このmoduleの外から角度を指定してpulseを出す入口は
-//! [`LimitedServo::tick`]だけである。**[`LimitedServo`]は[`Sg90`]と`deskcat_servo::Limiter`を
+//! [`LimitedServo::tick`]だけである。**[`LimitedServo`]は[`Sg90`]と`deskcat_core::safety::Limiter`を
 //! **1つずつ所有**し、外へ出す操作は[`LimitedServo::new`]、[`LimitedServo::resume`]、
 //! [`LimitedServo::admit`]、[`LimitedServo::tick`]、[`LimitedServo::stop`]、
 //! [`LimitedServo::counters`]、[`LimitedServo::fault_counters`]だけである（#19の受け入れ条件2・3、`AGENTS.md`
@@ -87,7 +87,7 @@
 //! - **測った間隔が制御周期（`ControlPeriod`）の外にある**（[`TickError::Rejected`]。各`tick`の間隔と、`Limiter`へ渡す窓の間隔の両方）。
 //!   長すぎる場合（遅れ）にそのまま続けると、`Limiter`に残った速度で次の位置を設定することになり、
 //!   その間の位置の列が`Limiter`の制限を満たさなくなる。短すぎる場合は、`Limiter`がその間隔では
-//!   `最大加速度`を保証できない（`deskcat_servo::Limiter::step`のdocの「`dt_s`は
+//!   `最大加速度`を保証できない（`deskcat_core::safety::Limiter::step`のdocの「`dt_s`は
 //!   `ControlPeriod`の範囲内でなければならない」）。**jitterが許容幅を超えると、そこで新しい位置を設定しなくなる**（LEDCは最後のdutyを出し続けうる）。
 //!   新しい位置を設定しない側に倒れる既知の性質である
 //!   **#18の段0で観察した超過は、jitterではなかった。**ESP32のLEDCでは`ledc_set_duty_and_update`が、前の更新が効くまで
@@ -126,7 +126,7 @@
 //!
 //! **`Limiter::step`は出力する`tick`（[`crate::config::SERVO_OUTPUT_DECIMATION_TICKS`]（N）回の`tick`に1回）でだけ進め、
 //! その`dt`には窓（最後の出力から今回の出力までに測った時間）を渡す。LEDCへの出力（`set_duty`）もその`tick`だけである。**
-//! 出力する`tick`の判定は`deskcat_servo::OutputDecimator`が持つ（hostでtestできる）。数えるのは、間隔の検査を通した
+//! 出力する`tick`の判定は`deskcat_core::safety::OutputDecimator`が持つ（hostでtestできる）。数えるのは、間隔の検査を通した
 //! `tick`だけで、`new`／`resume`の後の基準の`tick`の次からN回目が最初の出力である。Nは回ごとの実行承認の値ではなく、設計の定数である。
 //! （ADR-0027の決定1は、はじめ「`Limiter`は毎`tick`進める」だったが、決定3を揺れる間隔でも満たすため、この形に改めた。
 //! ADR-0027の「追記」参照。）
@@ -139,7 +139,7 @@
 //!   間引いた`tick`は[`LimitedServo::tick`]が`Ok(None)`を返し、「出した位置」を作らない
 //! - **出力の列は、`Limiter`が測った間隔（窓）で制限した列そのものである。**速度と加速度の上限は、`Limiter::step`の保証が
 //!   そのまま効く（窓の間隔が許容の内側で揺れても、窓の間隔`T_k`で数えて上限を超えない。ADR-0027の決定3）。
-//!   `deskcat_servo`の`tests/decimation.rs`が、N（1〜6）、各`tick`の間隔の揺れ、再targetの位相を総当たりして確かめている
+//!   `deskcat_core`の`tests/safety_decimation.rs`が、N（1〜6）、各`tick`の間隔の揺れ、再targetの位相を総当たりして確かめている
 //!   （窓の許容の内側で`acceleration_bound_conceded`も立たない）
 //! - **代償。**出力（servoへ届く位置）の更新がN `tick`に1回になるのは、間引きそのものの代償で、旧設計と同じである。
 //!   この変更で増える代償は、`Limiter`の速度の変化が窓の単位になる（1回の出力で変えられる速度は`最大加速度 × 窓`まで）ことと、
@@ -241,7 +241,7 @@
 use core::fmt;
 use std::time::Instant;
 
-use deskcat_servo::{
+use deskcat_core::safety::{
     AdmittedTarget, ControlPeriod, Limiter, LimiterCounters, LimitsError, MotionCatalog,
     MotionRequest, OutputDecimator, Rejection, ServoLimits, Setpoint,
 };
@@ -393,7 +393,7 @@ pub struct ServoFaultCounters {
     pub faulted_ticks: u32,
 }
 
-/// [`Sg90`]と`deskcat_servo::Limiter`を1つずつ所有し、limiterを通った出力だけを出す
+/// [`Sg90`]と`deskcat_core::safety::Limiter`を1つずつ所有し、limiterを通った出力だけを出す
 /// （module doc参照）。
 ///
 /// **値を持たない。**制限（`ServoLimits`）、制御周期（`ControlPeriod`）、受理するmotion名

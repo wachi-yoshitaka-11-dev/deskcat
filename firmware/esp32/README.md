@@ -47,29 +47,27 @@ ESP32 Build profileの端末で、このディレクトリにて実行する。*
 
 ## host crateの再利用
 
-`deskcat-servo`と`deskcat-core`をpath dependencyで使う。wire protocolの実装、
+`deskcat-core`をpath dependencyで使う。wire protocolの実装、
 servoのhard limitとtrajectory limitingの実装、`set_expression`の表情の図形と受理の判定の順序、`accel-sample-15`のADXL345連続測定の設定値と復号・統計、tap検出の設定値と`tapped`の送出条件、BME280の生値と補正係数からの補償計算、`touch-sample-14`のXPT2046の制御byteと応答の復号を、
 それぞれhostのtestとfirmwareで1つに保つためである。
 判断の記録は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)にある
-（`deskcat-servo`と、`deskcat-core`へ束ねる前の`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch`は元の決定の追記。wire protocolは、元の決定が決めた`deskcat-protocol`を`deskcat-core`の`protocol`へ移したもの。`deskcat-core`へ束ねたのは#903）。
+（`deskcat-core`へ束ねる前の`deskcat-servo`・`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch`は元の決定の追記。wire protocolは、元の決定が決めた`deskcat-protocol`を`deskcat-core`の`protocol`へ移したもの。`deskcat-core`へ束ねたのは#903）。
 
 ```toml
-deskcat-servo = { path = "../../crates/deskcat-servo" }
 deskcat-core = { path = "../../crates/deskcat-core" }
 ```
 
 - root workspaceの`exclude = ["firmware/esp32"]`は**維持する。**lockfileはroot `Cargo.lock`と
   このディレクトリの`Cargo.lock`の2つに分かれたままでよい。
 - **共有crateの`rust-version`は、host（1.97.1）とESP toolchain（rustc 1.95.0-nightly）の
-  両方を満たす下限にしてある。**`crates/deskcat-servo/Cargo.toml`と
-  `crates/deskcat-core/Cargo.toml`が理由込みで宣言している。
+  両方を満たす下限にしてある。**`crates/deskcat-core/Cargo.toml`が理由込みで宣言している。
   ここを上げるとfirmwareのbuildが`rustc 1.95.0-nightly is not supported`でcompile前に止まる。
-- `crates/deskcat-servo/**`と`crates/deskcat-core/**`の変更でも
+- `crates/deskcat-core/**`の変更でも
   `.github/workflows/firmware.yml`が発火する。
   host側だけの変更でfirmware buildが壊れるのを検知するためである。
 - `bench-servo-test-17`付きのbuildを除くbuildで、`src/servo.rs`を通って角度を出せるのは、同fileの`LimitedServo`だけである。`bench-servo-test-17`付きのbuildは、`Sg90::move_to_angle_once`でlimiterを通らずに1回動かす（`src/servo.rs`のmodule docの例外段落）。
   `bench-servo-test-17`単独の指令角は規約上の105度、派生の`bench-servo-90-17`は規約上の90度である。実機の機械的中央は未確認（`HW-TBD-010`）。buildと実行の条件は[servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md#初回動作の実行手順人間とaiの作業順序)に従う。
-  `Sg90`と`deskcat-servo`の`Limiter`を1つずつ所有し、`Limiter`も`Setpoint`も受理済みのtargetも
+  `Sg90`と`deskcat_core::safety`の`Limiter`を1つずつ所有し、`Limiter`も`Setpoint`も受理済みのtargetも
   外から受け取らず、`tick`の間隔を自分で測る。**成立の条件**（`bench-servo-test-17`の経路を除く、
   `LedcDriver`を直接作る経路は型では止められない、`unsafe`を使わない）は同fileのmodule docにある。
   **既定buildの`main()`はservoを駆動しない。**
@@ -99,7 +97,7 @@ build構成の説明を書き写さない（featureの一覧と、各featureが�
 | （既定・製品） | 初期化と点灯。点けたまま表情を描く。**LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る。**タッチ（`X`・`Y`・`Z1`）を20 msごとに読み、状態機械で撫でを判定する | **ADXL345のDevice IDが`0xE5`のときだけ書く**。INT線を使わず`INT_SOURCE`をI2Cで読む | **Chip IDが`0x60`のときだけ書く**（`ctrl_hum`、`ctrl_meas`。forced・×1・IIR off。60 sごとに1回測る。`src/env_report.rs`） | `boot`、ACK、`status`、`tapped`・`shaken`（IDが一致した場合）、`head_touched`（撫でと判定した場合）、`environment`（測れた量だけ。session確立後） | **不可**（`TBD`。`touch panel`の駆動電流の上界が無い。Power Budgetの`製品build（featureなし）の通電の条件`） | `deskcat_core::face`、`deskcat_core::sensor::tap`、`deskcat_core::sensor::touch`、`deskcat_core::sensor::env`、`src/touch.rs`（撫での判定の値）、`src/led.rs`（GPIO2／GPIO5。白の点灯／点滅と、`happy`を受理したときの赤の1秒点灯。上の`crate::led`の段落） |
 | `no-touch-487`（単独。`link-gap-20`との併用は下の`link-gap-20,no-touch-487`の行。既定・製品の変種） | 初期化と点灯。点けたまま表情を描く（既定・製品と同じ）。**タッチは読まない** | 既定・製品と同じ | 既定・製品と同じ | 既定・製品と同じ。ただし`head_touched`は送らない | **可**（`DISP-01`追加接続の手順のうち、当てるものはPower Budgetの節が挙げる。LEDは駆動しない（GPIO2・GPIO5に触れない）。条件(7)の承認は実行する日。Power Budgetの`touchを読まない製品build（no-touch-487）の通電の条件`。実機では`EXP-062`・`EXP-065`で動かした） | `deskcat_core::face`、`deskcat_core::sensor::tap`、`deskcat_core::sensor::env`、`src/touch.rs`の`IdleTouch` |
 | `no-touch-487,led-no-touch-514`（#514。`no-touch-487`にLEDだけを戻す） | `no-touch-487`と同じ | 既定・製品と同じ | 既定・製品と同じ | `no-touch-487`と同じ | **可**（`touch`の`T_CS`を挿した配線に限る。`no-touch-487`と同じ条件に、LEDの2枝（白＝GPIO2、赤＝GPIO5）を足す。足す電流と熱の余裕は、2026-10-12にユーザーが承認した`led-514-demo.md`の`3V3 pinへ負荷を足す条件`のとおり。条件(7)の承認は実行する日。Power Budgetの`touchを読まない製品build（no-touch-487）の通電の条件`。実機で動かした記録は`EXP-069`） | `src/led.rs`、`src/config.rs`の`LED_*` |
-| `link-gap-20`（単独、または`no-touch-487`とだけ併用。製品buildに受信の間隔のlogを足す。#20の`HW-TBD-017`の実測用） | 併用の相手と同じ（単独は既定・製品、`no-touch-487`付きはそのとおり） | 同じ | 同じ | 同じ。UART0にlog（`link_gap`の行。初回だけ`link_gap_bins`の行も）を足すだけで、Piへ送るものは変えない | **可**（`no-touch-487`付きだけ。I/Oが`no-touch-487`と同じでUART0のlogが増えるだけであり、条件と承認はPower Budgetの`no-touch-487`の節による。単独は既定・製品と同じく不可（`TBD`）。`no-touch-487`との併用の実機の結果は[EXP-066](../../docs/hardware/experiment-log.md)） | `crates/deskcat-servo`の`RxGapStats`、`src/pi_link.rs`の`log_link_gap` |
+| `link-gap-20`（単独、または`no-touch-487`とだけ併用。製品buildに受信の間隔のlogを足す。#20の`HW-TBD-017`の実測用） | 併用の相手と同じ（単独は既定・製品、`no-touch-487`付きはそのとおり） | 同じ | 同じ | 同じ。UART0にlog（`link_gap`の行。初回だけ`link_gap_bins`の行も）を足すだけで、Piへ送るものは変えない | **可**（`no-touch-487`付きだけ。I/Oが`no-touch-487`と同じでUART0のlogが増えるだけであり、条件と承認はPower Budgetの`no-touch-487`の節による。単独は既定・製品と同じく不可（`TBD`）。`no-touch-487`との併用の実機の結果は[EXP-066](../../docs/hardware/experiment-log.md)） | `crates/deskcat-core`の`safety`の`RxGapStats`、`src/pi_link.rs`の`log_link_gap` |
 | `bringup-i2c-15-16` | 触れない | 書かない（Device IDを読むだけ） | 書かない（Chip IDを読むだけ） | `boot`、ACK、`status` | `ACCEL-01`／`ENV-01`単体bring-upの手順で可 | — |
 | `env-sample-16`（単独） | 触れない | 書かない（Device IDを読むだけ） | **Chip IDが`0x60`のときだけ** `ctrl_hum` と `ctrl_meas` へ書き、forced測定を1回行う。raw・補償値・fault件数と、変換の所要時間（`env_conversion`）はUART0へlog | `boot`、ACK、`status`（センサー値は載せない） | **不可**（新しい書き込みを含む構成の通電手順と承認は未確定） | `deskcat_core::sensor::env` |
 | `env-sample-16-slow`（単独。`env-sample-16`を含む） | 触れない | 書かない（Device IDを読むだけ） | 上と同じ。ただしoversamplingを温度・気圧・湿度とも×16にして変換を遅くする | 上と同じ | **不可**（実機未確認） | `deskcat_core::sensor::env` |
@@ -107,7 +105,7 @@ build構成の説明を書き写さない（featureの一覧と、各featureが�
 | `accel-sample-15`（単独） | 触れない | **Device IDが`0xE5`のときだけ**、`POWER_CTL`・`INT_ENABLE`（tapを止める）・`BW_RATE`・`DATA_FORMAT`・`FIFO_CTL`へ書き、±2 g・100 Hzの連続測定を始める。FIFOを読み、raw値と窓ごとの統計をUART0へlog | 書かない（Chip IDを読むだけ） | `boot`、ACK、`status`（センサー値は載せない） | **不可**（新しい書き込みを含む構成の通電手順と承認は未確定。2026-10-17にユーザーが承認した1回の通電が[EXP-033](../../docs/hardware/experiment-log.md#exp-033-accel-01adxl345の静止sampleaccel-sample-15の初回通電)にあり、この表の可否を変えない） | `deskcat_core::sensor::accel`、`deskcat_core::sensor::tap`（`INT_SOURCE`のaddress） |
 | `touch-sample-14`（単独） | 初期化しない。`LCD-CS`（GPIO22）をHighに固定するだけ | 書かない（Device IDを読むだけ） | 書かない（Chip IDを読むだけ） | `boot`、ACK、`status` | **不可**（`EXP-038`はこの表の「不可」のまま、条件6つを満たさずにユーザーの承認を得て1回書き込んだ。touch用5本は`EXP-041`の終わりに足した状態のまま（同記録の「終わりの状態」）で、その後の現物は確認していない。`EXP-041`も同じく「不可」のまま、ユーザーの承認を得て1回書き込んだ。実機に書き込んだのはdevelop `79f29ea`の版（`EXP-038`）とdevelop `b9a04e8`の版（`EXP-041`。`T_IRQ`の変化と`MARK`のlog、busの持ち方の置き換えを含む）である。Power Budgetにこの構成の手順が無い。LCD module上のXPT2046はLCDのVCCで動くため、LCDのVCCを抜いたまま起動しない。実機側でユーザーの新たな承認が要る） | `deskcat_core::sensor::touch`、`src/touch.rs` |
 | `touch-lcd-14`（単独） | 初期化と点灯。表情を帯ごとに塗り続ける。**LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る**（製品buildも同じ型。握り続ける型は`touch-sample-14`だけ） | 書かない（Device IDを読むだけ） | 書かない（Chip IDを読むだけ） | `boot`、ACK、`status`。`set_expression`は`hardware_unavailable`で拒否する | **不可**（`EXP-041`はこの表の「不可」のまま、ユーザーの承認を得て1回書き込んだ（develop `b9a04e8`の版）。LCDのVCC・9本・touch用5本が挿さった構成の手順と承認が要る。Power Budgetにこの構成の手順が無い） | `deskcat_core::sensor::touch`、`deskcat_core::face`、`src/touch_lcd.rs` |
-| `debug-motion-19`（単独。製品buildには入らない） | 触れない | 書かない（Device IDを読むだけ） | 書かない（Chip IDを読むだけ） | `boot`、ACK、`status`。UART0のconsoleから読んだ`MOTION <name> <target>`は、servoを駆動せず、catalogが空のため全て拒否する。`set_expression`は`hardware_unavailable`で拒否する | **不可**（Power Budgetにこの構成の手順が無い。実機では動かしていない） | `src/debug_motion.rs`、`crates/deskcat-servo` |
+| `debug-motion-19`（単独。製品buildには入らない） | 触れない | 書かない（Device IDを読むだけ） | 書かない（Chip IDを読むだけ） | `boot`、ACK、`status`。UART0のconsoleから読んだ`MOTION <name> <target>`は、servoを駆動せず、catalogが空のため全て拒否する。`set_expression`は`hardware_unavailable`で拒否する | **不可**（Power Budgetにこの構成の手順が無い。実機では動かしていない） | `src/debug_motion.rs`、`crates/deskcat-core/src/safety/` |
 | `bringup-display-13` | 初期化と点灯。fillと四隅patternの後に消灯 | 書かない | 書かない | 同上 | `DISP-01`追加接続の手順で可 | — |
 | `face-21` | 初期化と点灯。点けたまま表情を描く | 書かない | 書かない | 同上。`set_expression`に受理のACKを返しうる | **不可**（`ACCEL-01`／`ENV-01`単体の手順は`bringup-i2c-15-16`単独限定、`DISP-01`の手順は`bringup-display-13`必須） | `deskcat_core::face` |
 | `face-21,bringup-display-13` | bring-upの後も点灯のまま表情を描く（bring-upの間は`set_expression`を`busy`で拒否） | 書かない | 書かない | 同上 | `DISP-01`追加接続の手順で可（条件(7)の承認は実行する日） | `deskcat_core::face` |
