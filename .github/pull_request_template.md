@@ -27,7 +27,7 @@ Closes #
 ## 仕様への影響
 
 - [ ] 仕様変更なし
-- [ ] ADR
+- [ ] 決定の Issue（`type:decision`）
 - [ ] Protocol
 - [ ] GPIO
 - [ ] Power

@@ -14,7 +14,7 @@ Claude CodeのPreToolUse hookとして、`git checkout -b`／`git switch -c`の�
 古いままで一致してしまい、**本当の失敗（remoteから遅れていること）を検出できない。**
 branchを作る頻度は低いため、その都度fetchする方を採る。
 
-`hotfix/`で始まるbranchは対象外である。`main`から作るのが正しい（ADR-0004）。
+`hotfix/`で始まるbranchは対象外である。`main`から作るのが正しい（#909）。
 
 `DESKCAT_SKIP_BASE_GUARD=1`で無効化できる。**意図して別の基点から作る場合の
 逃げ道である。**使ったら理由を残す。
