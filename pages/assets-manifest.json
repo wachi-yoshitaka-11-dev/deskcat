@@ -12,7 +12,7 @@
   "assets": [
     {
       "path": "css/style.scss",
-      "note": "Pages siteのstylesheet。themeのSCSSは読み込まず、配色、typography、chrome、card、table、code block、responsive layout、a11yを自前で持つ（ADR-0009）"
+      "note": "Pages siteのstylesheet。themeのSCSSは読み込まず、配色、typography、chrome、card、table、code block、responsive layout、a11yを自前で持つ（#914 の自前layoutの決定）"
     },
     {
       "path": "deskcat-paw.svg",

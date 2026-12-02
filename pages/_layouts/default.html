@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Pages siteのbase layout。ADR-0009に従い、themeのlayoutではなくこのfileを正本とする。
+  Pages siteのbase layout。#914 の自前layoutの決定に従い、themeのlayoutではなくこのfileを正本とする。
   `pages/_config.yml`の`theme`宣言はreview済みのinertなbaseとして残してあり、
   Caymanのlayoutとstylesheetはここへ届かない。
 
@@ -69,7 +69,7 @@
 
     <footer class="dc-footer">
       <p class="dc-footer-note">
-        このsiteは、<a href="{{ '/docs/decisions/0003-public-documentation-publishing.html' | relative_url }}">ADR-0003</a>に従ってrepository内のMarkdownから生成されます。技術情報の正本はrepositoryであり、PagesやWiki上で独立した仕様を管理しません。
+        このsiteは、<a href="https://github.com/{{ site.repository }}/issues/914">公開の決定</a>に従ってrepository内のMarkdownから生成されます。技術情報の正本はrepositoryであり、PagesやWiki上で独立した仕様を管理しません。
       </p>
       <p class="dc-footer-links">
         <a href="https://github.com/{{ site.repository }}">Repository</a>

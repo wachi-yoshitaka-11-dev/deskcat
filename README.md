@@ -50,7 +50,6 @@ configs/                   秘密情報を含まない設定例
 deploy/                    Raspberry Pi deployment artifact
 docs/architecture/         アーキテクチャ（予定文書の一覧）
 docs/backlog/              初期Issue定義
-docs/decisions/            ADR
 docs/governance/           AI、workflow、安全方針
 docs/hardware/             ハードウェア情報の正式な定義元
 docs/planning/             複数Issueにまたがる開発計画

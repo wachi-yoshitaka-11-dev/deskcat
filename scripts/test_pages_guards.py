@@ -962,7 +962,7 @@ class SymlinkBoundaryTests(PublishGuardTestCase):
 
 
 class LayoutBoundaryTests(PublishGuardTestCase):
-    """`pages/_layouts/`の公開境界（ADR-0009）。
+    """`pages/_layouts/`の公開境界（#914 の自前layoutの決定）。
 
     layoutは全pageのHTMLを決めるため、assetより影響が大きい。`pages/assets/`と
     同じく、列挙したexact pathだけを公開し、列挙外は失敗させる。
