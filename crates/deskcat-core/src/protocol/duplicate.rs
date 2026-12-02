@@ -7,7 +7,7 @@
 //! # このcrateに置く理由
 //!
 //! 当初は`crates/deskcat-serial`（host専用）に置いていた（Issue #12）。Issue #19で、host
-//! （`deskcat-serial`）とfirmware（`deskcat-servo`経由）の両方が同じ実装を使うために、
+//! （`deskcat-serial`）とfirmware（`deskcat-servo`経由。#903で`crate::safety`へ移した）の両方が同じ実装を使うために、
 //! 両方が既に依っているこのcrateへ移した。**履歴の振る舞いは変えていない。**変えたのは、
 //! crateの境界をまたぐために要った2点だけである（[`Lookup`]から`#[non_exhaustive]`を外した、
 //! [`DuplicatePolicy::new`]の拒否を[`DuplicatePolicyError`]で返す）。`deskcat-serial`は
@@ -124,10 +124,11 @@ impl DuplicatePolicy {
 
 /// [`DuplicateHistory::lookup`]の結果。
 ///
-/// **`#[non_exhaustive]`にしない。**別のcrate（`deskcat-serial`）と`crate::safety`（移す前の`deskcat-servo`）の`match`が
+/// **`#[non_exhaustive]`にしない。**別のcrate（`deskcat-serial`）の`match`が
 /// 網羅的であることを保ち、種類を足したときにcompileで止めるためである。`_`の腕で受けると、
 /// 新しい種類を黙って「実行する」側か「実行しない」側へ倒すことになる。`deskcat-serial`に
 /// あった間は同じcrateの中の`match`だけだったので、付いていても網羅的に書けた。
+/// `crate::safety`の`match`も網羅的に書く（#903の前は別のcrate（`deskcat-servo`）にあった）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lookup<'a, R> {
     /// 未処理の`id`である。処理してよい。処理したら[`DuplicateHistory::record`]で結果を残す。
