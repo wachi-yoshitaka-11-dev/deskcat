@@ -5,7 +5,7 @@
 
 use core::time::Duration;
 
-use deskcat_protocol::{DuplicatePolicy, Frame, Message, decode_line};
+use deskcat_core::protocol::{DuplicatePolicy, Frame, Message, decode_line};
 use deskcat_servo::{
     Cap, CommandSource, ControlPeriod, DebugRefusal, DedupOutcome, Limiter, MotionCatalog,
     MotionDecision, MotionDispatch, MotionRequest, MotionSession, PositionRange, Rejection,

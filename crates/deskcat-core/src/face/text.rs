@@ -3,7 +3,7 @@
 //! k8x12 の ASCII・JIS X 0208 非漢字・第一水準を使う。画面の下の帯（[`super::TEXT_BAND_TOP`] から下。#743）に1行で出す仮 layout と最大表示時間は
 //! PROTO-TBD-007 の実機測定前の暫定値であり、protocol の最終制限ではない。
 
-use deskcat_protocol::ErrorCode;
+use crate::protocol::ErrorCode;
 
 use super::{SCREEN_WIDTH, TEXT_BAND_HEIGHT, TEXT_BAND_TOP};
 
@@ -175,8 +175,8 @@ impl Default for TextPresentation {
 mod tests {
     use super::*;
     use crate::face::{SCREEN_HEIGHT, shapes};
+    use crate::protocol::ExpressionName;
     use deskcat_domain::LOCAL_SPEECH_LINES;
-    use deskcat_protocol::ExpressionName;
 
     #[test]
     fn every_local_line_has_a_glyph_and_fits_the_provisional_row() {

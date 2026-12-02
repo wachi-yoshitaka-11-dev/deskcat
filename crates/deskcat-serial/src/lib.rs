@@ -1,7 +1,7 @@
 //! Host側のserial session。
 //!
 //! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`である。message型、検証、
-//! 上限付きline受信は[`deskcat_protocol`]が持ち、**このcrateは再実装しない。**
+//! 上限付きline受信は[`deskcat_core::protocol`]が持ち、**このcrateは再実装しない。**
 //!
 //! # 範囲
 //!
@@ -20,7 +20,7 @@
 //!   （[Issue #12]、`crates/deskcat-serial/src/peer.rs`）
 //! - 現在sessionのduplicate履歴（[`DuplicateHistory`]）。保持件数と保持期間
 //!   （`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側から受け取る。
-//!   **定義は`crates/deskcat-protocol/src/duplicate.rs`にある**（Issue #19で、hostとfirmwareが
+//!   **定義は`crates/deskcat-core/src/protocol/duplicate.rs`にある**（Issue #19で、hostとfirmwareが
 //!   共用するために移した）。[`duplicate`]はそのmoduleのre-exportであり、以前のpathを保つ
 //! - [`Session`]と[`PeerSession`]をまたいだ受信と送信の判断（[`handle_frame`]、
 //!   [`handle_boot`]、[`retry_due_requests`]）。受信frameの振り分け（`ack`の相関、
@@ -57,7 +57,7 @@
 //! # 例
 //!
 //! ```
-//! use deskcat_protocol::{Hello, HelloReason, Message};
+//! use deskcat_core::protocol::{Hello, HelloReason, Message};
 //! use deskcat_serial::{ConnectionState, SerialConfig, Session};
 //!
 //! // port名とbaudは呼び出し側が渡す。既定値を持たせない。
@@ -82,8 +82,8 @@
 pub mod config;
 pub mod coordinator;
 pub mod device;
-/// `deskcat_protocol::duplicate`のre-export（Issue #19で移した。以前のpathを保つ）。
-pub use deskcat_protocol::duplicate;
+/// `deskcat_core::protocol::duplicate`のre-export（Issue #19で移した。以前のpathを保つ）。
+pub use deskcat_core::protocol::duplicate;
 pub mod ids;
 pub mod outbox;
 pub mod peer;

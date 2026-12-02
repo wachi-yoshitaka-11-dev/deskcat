@@ -1,6 +1,6 @@
 //! Health snapshot。
 //!
-//! 起動からの uptime、heartbeat の連番、および `crates/deskcat-protocol` の
+//! 起動からの uptime、heartbeat の連番、および `deskcat_core::protocol` の
 //! [`ProtocolCounters`] を保持する。
 //!
 //! **新しい counter 型を作らない。**Protocol counter は同 crate の
@@ -27,7 +27,7 @@
 
 use std::time::Instant;
 
-use deskcat_protocol::{DisplayStatus, ProtocolCounters, SensorStatus, ServoStatus, Status};
+use deskcat_core::protocol::{DisplayStatus, ProtocolCounters, SensorStatus, ServoStatus, Status};
 use deskcat_servo::LimiterCounters;
 
 /// 未初期化の subsystem に使う状態名。
@@ -37,7 +37,7 @@ use deskcat_servo::LimiterCounters;
 /// `Peripherals::take()` を呼ばず、display も servo も sensor も存在しないため、
 /// それらの語を使うと実態より強い主張になる。
 ///
-/// `deskcat_protocol::limits::MAX_STATE_NAME_BYTES`（16）に収まる。
+/// `deskcat_core::protocol::limits::MAX_STATE_NAME_BYTES`（16）に収まる。
 const UNKNOWN_STATE: &str = "unknown";
 
 /// Firmware task の health。
@@ -151,7 +151,7 @@ impl Health {
     /// [`ProtocolCounters`] をそのまま `Status::protocol` へ載せる。
     ///
     /// `firmware` は §4.6 の例に合わせて package version だけを入れる
-    /// （`deskcat_protocol::limits::MAX_FIRMWARE_BYTES` = 64 に収まる）。
+    /// （`deskcat_core::protocol::limits::MAX_FIRMWARE_BYTES` = 64 に収まる）。
     /// 未初期化の subsystem は [`UNKNOWN_STATE`] で埋める。
     ///
     /// **`limiter`は`LimitedServo`を持つbuildだけが`Some`で渡す**（`servo.limiter`、§4.6）。持たないbuildは

@@ -72,7 +72,9 @@ use std::process::ExitCode;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use deskcat_protocol::{AckStatus, Frame, Hello, HelloReason, Message, Outcome, ShowText, limits};
+use deskcat_core::protocol::{
+    AckStatus, Frame, Hello, HelloReason, Message, Outcome, ShowText, limits,
+};
 use deskcat_serial::{
     ConnectionState, DuplicatePolicy, OutstandingKind, PeerSession, Pump, Received, RetryOutcome,
     SendError, SerialConfig, SerialDevice, Session, handle_frame, retry_due_requests,
@@ -669,7 +671,7 @@ mod logger {
 mod tests {
     use std::io::Cursor;
 
-    use deskcat_protocol::{Ack, Envelope, ErrorCode, decode_line};
+    use deskcat_core::protocol::{Ack, Envelope, ErrorCode, decode_line};
 
     use super::*;
 
@@ -830,7 +832,7 @@ mod tests {
                 id: 1,
                 ts_ms: 0,
             },
-            Message::Boot(deskcat_protocol::Boot {
+            Message::Boot(deskcat_core::protocol::Boot {
                 firmware: "fake".to_owned(),
                 board: "fake".to_owned(),
                 reset_reason: "power_on".to_owned(),

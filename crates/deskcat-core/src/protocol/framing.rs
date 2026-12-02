@@ -1,22 +1,25 @@
 //! byte列を上限付きでlineへ切り出すframer（§8手順1〜4、6）。
 //!
 //! この層はJSONもUTF-8も解釈しない。byteを蓄え、`\n`でlineを切り、上限を超えた行を
-//! 次の`\n`まで破棄するところまでを持つ。UTF-8の検証と[`crate::decode_line`]への
-//! 受け渡しは[`crate::receiver`]が行う。
+//! 次の`\n`まで破棄するところまでを持つ。UTF-8の検証と[`crate::protocol::decode_line`]への
+//! 受け渡しは[`crate::protocol::receiver`]が行う。
 //!
 //! # 上限
 //!
 //! bufferは構築時に[`Box`]で確保し、それ以降**伸びない**。`push`を持たない型を使うことで、
 //! 「上限のないbufferを作らない」を規律ではなく型の性質にしている。
-//! 容量の意味は[`crate::limits::MAX_LINE_BODY_BYTES`]を参照する。
+//! 容量の意味は[`crate::protocol::limits::MAX_LINE_BODY_BYTES`]を参照する。
 //!
 //! # `\r`の除去
 //!
 //! §8手順4「改行受信時に、直前にある任意のcarriage returnを除去する」はこの層が持つ。
-//! [`crate::decode_line`]も末尾の`\r`を落とすが、あちらは1 lineだけを単体で渡された場合の
+//! [`crate::protocol::decode_line`]も末尾の`\r`を落とすが、あちらは1 lineだけを単体で渡された場合の
 //! ための処理である。framerを通した行には`\r`が残らないため、二重には効かない。
 
-use crate::limits;
+use alloc::boxed::Box;
+use alloc::vec;
+
+use crate::protocol::limits;
 
 /// framerが切り出した事象。
 ///
@@ -67,7 +70,7 @@ enum Pending {
 
 /// 上限付きのincremental line framer。
 ///
-/// 使い方は[`crate::receiver::LineReceiver`]を参照する。byte列だけを扱いたい場合に直接使う。
+/// 使い方は[`crate::protocol::receiver::LineReceiver`]を参照する。byte列だけを扱いたい場合に直接使う。
 #[derive(Debug)]
 pub struct LineFramer {
     /// 構築後は伸びない。`Box<[u8]>`は`push`を持たないため、上限が型の性質になる。

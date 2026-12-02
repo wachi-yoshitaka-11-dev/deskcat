@@ -545,9 +545,9 @@ use crate::touch::TouchSampler;
 #[cfg(feature = "touch-lcd-14")]
 use crate::touch_lcd::TouchLcd;
 #[cfg(deskcat_reads_touch)]
-use deskcat_protocol::HeadTouched;
+use deskcat_core::protocol::HeadTouched;
 #[cfg(any(feature = "tap-21", deskcat_product_mode))]
-use deskcat_protocol::Message;
+use deskcat_core::protocol::Message;
 
 /// `run_display_bringup`がLCDと同じbusに足すtouchの型。製品buildは撫でを判定し、LCDを描く試験buildは読まない（`crate::touch`）。
 #[cfg(deskcat_reads_touch)]
@@ -877,7 +877,7 @@ fn main() {
     ))]
     if let Some(drawer) = face_drawer.as_mut() {
         face.set_ready();
-        drawer.show(deskcat_protocol::ExpressionName::Neutral);
+        drawer.show(deskcat_core::protocol::ExpressionName::Neutral);
     }
 
     // **I2Cのbring-upは、`bringup-display-13`付きbuildではLCDのbring-upが終わってから行う。**
@@ -1129,7 +1129,7 @@ fn main() {
                         {
                             let mut drawer = FaceDrawer::new(lcd);
                             face.set_ready();
-                            drawer.show(deskcat_protocol::ExpressionName::Neutral);
+                            drawer.show(deskcat_core::protocol::ExpressionName::Neutral);
                             face_drawer = Some(drawer);
                         }
                         #[cfg(not(any(feature = "face-21", deskcat_product_mode)))]
@@ -2305,7 +2305,7 @@ fn wait_for_bench_confirmation() -> bool {
 
 /// Health snapshot を 1 行の JSON として log へ出す。
 ///
-/// `crates/deskcat-protocol` の `Status` をそのまま serialize する。
+/// `deskcat_core::protocol` の `Status` をそのまま serialize する。
 /// **これが「counter schema を protocol status へ使用できる」ことの実物である。**
 /// 出力するのは `status` の payload であり、envelope を付けた wire line ではない
 /// （health snapshotをwireへ送るにはsessionが要る。#12。Pi linkの`boot`用に選ぶ`sid`は

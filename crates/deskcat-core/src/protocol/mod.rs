@@ -1,6 +1,6 @@
 //! DeskCatのESP32–Raspberry Pi wire protocolの型、検証、共有conformance fixture。
 //!
-//! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`である。このcrateは仕様を
+//! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`である。このmoduleは仕様を
 //! 置き換えない。仕様がDraftである間、`v: 1`が一致してもwire互換は保証されず、
 //! 互換の根拠は共有fixtureの一致である（§11、§12.1）。
 //!
@@ -18,7 +18,7 @@
 //! - byte列からlineを組み立てる上限付きreceiver（§8手順1〜6、Issue #10）。
 //!   分割受信、1回のreadに含まれる複数line、CRLF、invalid UTF-8の分類、
 //!   oversize行の破棄と上限付きprefixからのidentity復元を含む
-//! - 共有conformance fixture（`tests/fixtures/`）
+//! - 共有conformance fixture（`crates/deskcat-core/tests/fixtures/`）
 //! - 現在sessionのduplicate履歴（§8手順8、§9、[`duplicate`]）。保持件数と保持期間
 //!   （`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側から受け取り、値を持たない
 //!
@@ -38,7 +38,7 @@
 //! # 例
 //!
 //! ```
-//! use deskcat_protocol::{Message, decode_line};
+//! use deskcat_core::protocol::{Message, decode_line};
 //!
 //! let line = r#"{"v":1,"sid":90312,"id":907,"ts_ms":54000,"type":"ping","payload":{}}"#;
 //! let frame = decode_line(line).expect("valid line");
@@ -50,7 +50,7 @@
 //! 分類済みerrorで失敗する例:
 //!
 //! ```
-//! use deskcat_protocol::{ErrorCode, decode_line};
+//! use deskcat_core::protocol::{ErrorCode, decode_line};
 //!
 //! let line = r#"{"v":2,"sid":1,"id":1,"ts_ms":0,"type":"nope","payload":{}}"#;
 //! let err = decode_line(line).expect_err("unsupported version");

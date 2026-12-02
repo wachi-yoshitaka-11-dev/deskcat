@@ -116,7 +116,8 @@ name = "deskcat-core"
 version = "0.1.0"
 dependencies = [
  "deskcat-domain",
- "deskcat-protocol",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -124,18 +125,10 @@ name = "deskcat-domain"
 version = "0.1.0"
 
 [[package]]
-name = "deskcat-protocol"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "deskcat-serial"
 version = "0.1.0"
 dependencies = [
- "deskcat-protocol",
+ "deskcat-core",
  "libc",
  "log",
  "serial2",
@@ -145,7 +138,7 @@ dependencies = [
 name = "deskcat-servo"
 version = "0.1.0"
 dependencies = [
- "deskcat-protocol",
+ "deskcat-core",
 ]
 
 [[package]]
@@ -154,7 +147,6 @@ version = "0.1.0"
 dependencies = [
  "deskcat-core",
  "deskcat-domain",
- "deskcat-protocol",
  "deskcat-serial",
  "log",
  "serde",

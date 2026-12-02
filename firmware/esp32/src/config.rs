@@ -5,7 +5,7 @@
 
 /// Board-configuration ID。
 ///
-/// `crates/deskcat-protocol` の fixture が `"esp32"` を使っており、それへ揃える。
+/// `crates/deskcat-core/tests/fixtures/` の protocol の fixture が `"esp32"` を使っており、それへ揃える。
 /// 値の意味は同 crate の `Boot` message の `board` field である。
 pub const BOARD: &str = "esp32";
 

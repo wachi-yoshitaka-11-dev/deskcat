@@ -24,7 +24,7 @@
 use std::time::Instant;
 
 use deskcat_core::face::Painter;
-use deskcat_protocol::ExpressionName;
+use deskcat_core::protocol::ExpressionName;
 
 use crate::display::Ili9341;
 use crate::touch::TouchSampler;

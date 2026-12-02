@@ -246,7 +246,7 @@ fn rejects_a_motion_name_that_is_not_in_the_catalog() {
     assert_eq!(rejection, Rejection::UnknownMotion);
     assert_eq!(
         rejection.code(),
-        deskcat_protocol::ErrorCode::InvalidPayload,
+        deskcat_core::protocol::ErrorCode::InvalidPayload,
         "Protocol §7は「列挙外の値」をinvalid_payloadとしている"
     );
     assert_eq!(limiter.counters().rejected_invalid_payload, 1);
@@ -285,7 +285,7 @@ fn rejects_targets_that_are_not_finite() {
         assert_eq!(rejection, Rejection::NonFiniteTarget);
         assert_eq!(
             rejection.code(),
-            deskcat_protocol::ErrorCode::InvalidPayload,
+            deskcat_core::protocol::ErrorCode::InvalidPayload,
             "構造的に不正であり、clampよりrejectを優先する"
         );
         assert_eq!(limiter.counters().rejected_invalid_payload, 1);
@@ -341,7 +341,7 @@ fn rejects_targets_outside_the_hard_range_instead_of_clamping_them() {
         assert_eq!(rejection, Rejection::TargetOutOfHardRange);
         assert_eq!(
             rejection.code(),
-            deskcat_protocol::ErrorCode::OutOfRange,
+            deskcat_core::protocol::ErrorCode::OutOfRange,
             "Protocol §5.3は「値そのものが許容範囲外」をout_of_rangeとしている"
         );
         assert_eq!(limiter.counters().rejected_out_of_range, 1);
@@ -551,7 +551,7 @@ fn an_interval_outside_the_control_period_is_rejected() {
     assert_eq!(rejection, Rejection::IntervalOutsideControlPeriod);
     assert_eq!(
         rejection.code(),
-        deskcat_protocol::ErrorCode::OutOfRange,
+        deskcat_core::protocol::ErrorCode::OutOfRange,
         "§5.3は「値そのものが許容範囲外」をout_of_rangeとしている"
     );
     assert_eq!(limiter.counters().rejected_out_of_range, 1);

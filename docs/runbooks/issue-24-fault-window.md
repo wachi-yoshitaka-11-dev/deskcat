@@ -106,7 +106,7 @@ ESP32 の `status.protocol` の counter は、**今の firmware では増えな�
    （`pi_uart_rx_buffer_full` などが増える）。溢れた rate と回数を**測定値として記録する**。溢れ自体は不合格にしない
    （流量制限が未実装で、溢れは予想される）。溢れの後に 1・2 が成り立つことを見る。
 
-host の `stress.rs` は、**同じ種類の入力**（分類済みの不正な行は同じ fixture、ランダムな不正 UTF-8 の行、上限を超える行、改行のない入力）の**parser だけ**を確かめる。
+host の `protocol_stress.rs`（`crates/deskcat-core/tests/`。#903 で `stress.rs` から改名）は、**同じ種類の入力**（分類済みの不正な行は同じ fixture、ランダムな不正 UTF-8 の行、上限を超える行、改行のない入力）の**parser だけ**を確かめる。
 `noise`・`oversize`・`newline-free` の byte 列は script と host test で別である（組み立て中の byte 数が上限を超えない、流した行数と結果の数が
 一致する、拒否が counter の field に分類できる、流し終えた後に復帰する）。**UART、ring buffer、main loop の読み取り間隔は
 試さない。**
@@ -174,7 +174,7 @@ host の `stress.rs` は、**同じ種類の入力**（分類済みの不正な�
 ### 手順 6: 不正・高 rate の入力
 
 **`deskcatd` を止めてから行う**（`sudo systemctl stop deskcatd`。Pi の再起動後は本番の service が自動で起動していないか
-`systemctl is-active deskcatd` で確かめる）。`link_stress.py` と、それが読む fixture（`crates/deskcat-protocol/tests/fixtures/`）を
+`systemctl is-active deskcatd` で確かめる）。`link_stress.py` と、それが読む fixture（`crates/deskcat-core/tests/fixtures/`）を
 **Pi に置き、Pi の UART（`/dev/serial0`）を使う。**PC の USB serial は ESP32 の UART0（debug）であり、Pi link ではない
 （PC から流しても Pi link の受信は試さない）。
 

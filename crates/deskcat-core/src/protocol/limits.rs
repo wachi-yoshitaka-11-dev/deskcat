@@ -9,9 +9,9 @@
 //! `\u00XX`（1 byte→6 byte）へ広げる。したがって**全fieldが上限内でも、encode後の行が
 //! [`MAX_LINE_BYTES`]を超えることがある。**
 //!
-//! この場合`encode_line`が[`crate::ErrorCode::LineTooLong`]を返すため、黙って上限を
+//! この場合`encode_line`が[`crate::protocol::ErrorCode::LineTooLong`]を返すため、黙って上限を
 //! 超えた行がwireへ出ることはない。しかし「field上限を守れば行長も収まる」とは言えない。
-//! `tests/limits.rs`が検査しているのは、**escapeが起きない文字での**worst caseだけである。
+//! `tests/protocol_limits.rs`が検査しているのは、**escapeが起きない文字での**worst caseだけである。
 //! escapeを含むworst caseは同fileが別testで「検出されること」を固定している。
 //!
 //! escape後のwire sizeまで含めた上限の確定は`PROTO-TBD-002`に含める。
@@ -24,10 +24,10 @@
 //! 収めるのに必要なbyte数」に計算可能なworst caseは無い。だからTBDなのである。
 //!
 //! したがってここに`OVERSIZE_PREFIX_BYTES`のような定数を置かない。
-//! [`crate::framing::LineFramer`]は、既に保持している行bufferをそのままprefixとして使う。
+//! [`crate::protocol::framing::LineFramer`]は、既に保持している行bufferをそのままprefixとして使う。
 //! これは新しい数を決めずに済む退化した上限であり、追加のmemoryも要らない。
 //! `PROTO-TBD-002`が「行長上限より十分小さいこと」を求めているとおり、後から
-//! [`crate::framing::LineFramer::with_prefix_budget`]で縮められる。**縮めることは純粋な制限**
+//! [`crate::protocol::framing::LineFramer::with_prefix_budget`]で縮められる。**縮めることは純粋な制限**
 //! であり、いま復元できない行が復元できるようになることはない。
 
 /// 実装が受理するwire protocolのmajor version（`v`）。
@@ -52,7 +52,7 @@ pub const MAX_LINE_BYTES: usize = 1024;
 ///
 /// **受信bufferの容量にはこちらを使う。**[`MAX_LINE_BYTES`]をそのまま容量にすると、
 /// 上限ちょうどの行を1 byte分多く受け入れてしまい、`line_too_long`の判定が
-/// [`crate::decode_line`]側と受信側の2箇所に分かれる。
+/// [`crate::protocol::decode_line`]側と受信側の2箇所に分かれる。
 ///
 /// CRLFで終わる行では、`\r`もbodyとして数える。改行の直前の`\r`は改行を受けた時点で
 /// 取り除くが、それまではbufferを占めるためである。したがってCRLFの行は`\n`だけの行より
@@ -90,7 +90,7 @@ pub const MAX_DETAIL_BYTES: usize = 128;
 /// （field名を短くしてもなお超えた）。state名はこの上限が6か所（`display.state`・`display.expression`・
 /// `servo.state`・`sensors`の3つ）に効くため、下げると行長の余裕が最も大きく空く。
 /// **既知のstate名とexpression名の最長は`surprised`（9 byte）である**
-/// （`tests/limits.rs`の`known_state_names_fit_in_the_limit`が検査する）。
+/// （`tests/protocol_limits.rs`の`known_state_names_fit_in_the_limit`が検査する）。
 pub const MAX_STATE_NAME_BYTES: usize = 16;
 
 /// `show_text.text`のbyte上限。
@@ -98,7 +98,7 @@ pub const MAX_STATE_NAME_BYTES: usize = 16;
 /// **行長から計算した値であり、表示の都合で決めた値ではない。**escapeが起きない文字で
 /// `text`をこの長さまで詰め、envelopeの全integerを宣言した幅の最大値に、`duration_ms`を
 /// `u32`の最大値にした行が、改行を含めてちょうど[`MAX_LINE_BYTES`]になる。1 byte増やすと収まらないことを
-/// `tests/limits.rs`が検査する。
+/// `tests/protocol_limits.rs`が検査する。
 ///
 /// §5.4が求めるLCDのlayoutとmemoryに基づく上限は`PROTO-TBD-007`（layoutとmemoryの測定）
 /// であり、この値より小さくなりうる。**この値をlayout上の上限として扱わない。**

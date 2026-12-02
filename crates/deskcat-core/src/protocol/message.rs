@@ -34,10 +34,14 @@
 //! その上限をdisplayとfirmwareの実装に置いており、ここで数を決めれば推測になる。
 //! 型の幅（`u32`）で縛る。
 
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::String;
+
 use serde::{Deserialize, Serialize};
 
-use crate::error::{DecodeError, ErrorCode};
-use crate::limits;
+use crate::protocol::error::{DecodeError, ErrorCode};
+use crate::protocol::limits;
 
 /// 受理するmessageと、そのtype固有payload。
 ///
@@ -113,9 +117,9 @@ impl Message {
 
     /// wire上の`type`が既知の名前なら、その`'static`な綴りを返す。
     ///
-    /// [`Self::type_str`]の逆写像である。上限付きprefixからの復元（[`crate::prefix`]）が、
+    /// [`Self::type_str`]の逆写像である。上限付きprefixからの復元（[`crate::protocol::prefix`]）が、
     /// 所有権を持たずにtypeを判定するために使う。綴りが両方向で一致していることは、
-    /// `tests/conformance.rs`が共有fixtureの`expect.type`に対して検査する。
+    /// `tests/protocol_conformance.rs`が共有fixtureの`expect.type`に対して検査する。
     #[must_use]
     pub fn known_type_name(name: &[u8]) -> Option<&'static str> {
         Self::TYPE_NAMES
@@ -169,7 +173,7 @@ impl Message {
     /// type固有のfield間整合を検査する。
     ///
     /// [`Self::check_bounds`]が値の範囲を見るのに対し、こちらはfieldの組み合わせを見る。
-    /// [`crate::decode_line`]と[`crate::encode_line`]の両方がこの関数を呼ぶ。**送信側と
+    /// [`crate::protocol::decode_line`]と[`crate::protocol::encode_line`]の両方がこの関数を呼ぶ。**送信側と
     /// 受信側で規則を二重実装しないための単一の入口である。**新しいtypeがshape規則を
     /// 持ったときは、ここへ足せば両経路へ同時に効く。
     ///
@@ -506,7 +510,7 @@ pub enum ExpressionName {
 }
 
 impl ExpressionName {
-    /// 全ての名前。`status.display.expression`のbyte上限の検査（`tests/limits.rs`）が列挙に使う。
+    /// 全ての名前。`status.display.expression`のbyte上限の検査（`tests/protocol_limits.rs`）が列挙に使う。
     pub const ALL: [Self; 8] = [
         Self::Neutral,
         Self::Happy,

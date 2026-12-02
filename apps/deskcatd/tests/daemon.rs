@@ -8,14 +8,14 @@ use std::collections::VecDeque;
 use std::io;
 use std::num::NonZeroU64;
 
-use deskcat_domain::{
-    Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
-    Mind, Timing,
-};
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, ErrorCode, ExpressionName, Frame, HeadTouched,
     HelloReason, Message, ProtocolCounters, SensorStatus, ServoStatus, Status, decode_line,
     encode_line, limits,
+};
+use deskcat_domain::{
+    Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
+    Mind, Timing,
 };
 use deskcat_serial::{
     ConnectionState, DuplicatePolicy, PeerSession, SerialConfig, Session, StopReason, Transport,
@@ -219,7 +219,7 @@ fn established_with(mut d: Daemon, shown: &str) -> (Daemon, Fake) {
 #[test]
 fn speech_candidates_satisfy_protocol_bounds_and_control_rules() {
     for line in LOCAL_SPEECH_LINES {
-        let message = Message::ShowText(deskcat_protocol::ShowText {
+        let message = Message::ShowText(deskcat_core::protocol::ShowText {
             text: (*line).to_owned(),
             duration_ms: u32::MAX,
         });
@@ -1481,10 +1481,10 @@ fn cell_set_expression_without_any_ack_stops_after_the_limit_and_resumes_when_th
 // ---- Companion（#685）----
 
 fn environment(t: Option<f32>, h: Option<f32>, p: Option<f32>) -> Message {
-    Message::Environment(deskcat_protocol::Environment {
-        temperature_c: t.and_then(deskcat_protocol::FiniteF32::new),
-        humidity_pct: h.and_then(deskcat_protocol::FiniteF32::new),
-        pressure_hpa: p.and_then(deskcat_protocol::FiniteF32::new),
+    Message::Environment(deskcat_core::protocol::Environment {
+        temperature_c: t.and_then(deskcat_core::protocol::FiniteF32::new),
+        humidity_pct: h.and_then(deskcat_core::protocol::FiniteF32::new),
+        pressure_hpa: p.and_then(deskcat_core::protocol::FiniteF32::new),
     })
 }
 
@@ -1786,7 +1786,7 @@ const TEST_MOTION: MotionConfig = MotionConfig {
     repeat_max: 2,
 };
 
-fn play_motions(frames: &[Frame]) -> Vec<deskcat_protocol::PlayMotion> {
+fn play_motions(frames: &[Frame]) -> Vec<deskcat_core::protocol::PlayMotion> {
     frames
         .iter()
         .filter_map(|f| match &f.message {

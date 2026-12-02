@@ -327,23 +327,23 @@ impl RetryPolicy {
 
 /// 現在sessionのduplicate履歴の保持件数と保持期間（§9、`PROTO-TBD-005`）。
 ///
-/// **定義は`deskcat_protocol::DuplicatePolicy`にある**（Issue #19で、hostとfirmwareが共用する
+/// **定義は`deskcat_core::protocol::DuplicatePolicy`にある**（Issue #19で、hostとfirmwareが共用する
 /// ために移した）。以前のpath（`deskcat_serial::config::DuplicatePolicy`）を保つためにre-exportする。
 /// **既定値を持たない**ことも、[`ReconnectPolicy::provisional`]や[`RetryPolicy::provisional`]の
 /// ような仮の値を持たないことも、移す前と同じである。
-/// **`DuplicatePolicy::new`のerror型は、[`ConfigError`]から`deskcat_protocol::DuplicatePolicyError`に
+/// **`DuplicatePolicy::new`のerror型は、[`ConfigError`]から`deskcat_core::protocol::DuplicatePolicyError`に
 /// 変わった。**[`ConfigError`]が要る呼び出し側は、下の`From`で変換する（`?`、`map_err(ConfigError::from)`）。
-pub use deskcat_protocol::DuplicatePolicy;
+pub use deskcat_core::protocol::DuplicatePolicy;
 
-/// `DuplicatePolicy::new`の拒否（`deskcat_protocol::DuplicatePolicyError`）を、このcrateの
+/// `DuplicatePolicy::new`の拒否（`deskcat_core::protocol::DuplicatePolicyError`）を、このcrateの
 /// [`ConfigError`]の同名の2つへ写す。種類は変えない。
-impl From<deskcat_protocol::DuplicatePolicyError> for ConfigError {
-    fn from(err: deskcat_protocol::DuplicatePolicyError) -> Self {
+impl From<deskcat_core::protocol::DuplicatePolicyError> for ConfigError {
+    fn from(err: deskcat_core::protocol::DuplicatePolicyError) -> Self {
         match err {
-            deskcat_protocol::DuplicatePolicyError::ZeroDuplicateCapacity => {
+            deskcat_core::protocol::DuplicatePolicyError::ZeroDuplicateCapacity => {
                 Self::ZeroDuplicateCapacity
             }
-            deskcat_protocol::DuplicatePolicyError::ZeroDuplicateRetention => {
+            deskcat_core::protocol::DuplicatePolicyError::ZeroDuplicateRetention => {
                 Self::ZeroDuplicateRetention
             }
         }

@@ -20,7 +20,7 @@ LCDのpinは`docs/hardware/gpio-assignment.md`の`信号inventory`が正本で�
 
 `crate::led`（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)）は`LED-COMM`（GPIO2）と`LED-REACT`（GPIO5）を駆動する。**既定の製品buildは、起動時に両pinを出力にして消灯側へ設定し、白（GPIO2）を、通信の見張りが生きていなければ1秒周期で点滅させ、Piの`set_expression`で`happy`を受理したら赤（GPIO5）を1秒点ける。**LEDの2枝を配線していない台では、pinを駆動しても電流の流れる先が無い。`bringup-led-514` featureを付けた試験buildは、その前に点灯試験（赤→白→両方）を行う。`bringup-display-13`とも組み合わせられる。**白は、Piからの受信の見張り（`PiLink::link_alive`。loss timeoutは`LINK_LOSS_TIMEOUT_MS`、見張りは`boot`の確立から始まる。#20）が生きている間は点灯し、それ以外は点滅する。**`BootSession::is_established`は、Piが止まっても下りないので点灯に使わない。赤の`happy`点灯は、`pi_link`が受理した`set_expression`だけで点く（LCDを描けない状態では拒否されるため点かない）。**この製品buildの動作は、build-onlyの確認までで、実機で動かした記録は無い。**配線と試験の手順は[led-514-demo.md](../../docs/hardware/led-514-demo.md)が持つ。実機での点灯の観察は[EXP-025](../../docs/hardware/experiment-log.md#exp-025-追加ledの点灯試験赤だけ白だけ両方)にある。
 
-heartbeat と health snapshot は、いずれのbuildでもloopが動き続け、ESP logger の log にのみ出す（どのbuildでも出る。[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)より前の`pi-protocol-mode`はloggingを止めており、出力されなかった。`src/console.rs`参照）。**「log へ出す」は「serial へ出ない」ではない。**logger の出力は UART0（USB）を通って serial monitor に現れる。送らないのは、protocol の message として application の serial link（#11）へ流すことである。周期は `src/config.rs` が持ち、**いずれも暫定値である**（一次資料の根拠が無い）。health snapshot は `crates/deskcat-protocol` の `Status` を組み立てて JSON 1 行として出す。**`ProtocolCounters` はすべて 0 のままである。**いずれのbuildにも`ProtocolCounters`を増やす経路が無いためである（`src/health.rs`のmodule doc参照）。
+heartbeat と health snapshot は、いずれのbuildでもloopが動き続け、ESP logger の log にのみ出す（どのbuildでも出る。[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)より前の`pi-protocol-mode`はloggingを止めており、出力されなかった。`src/console.rs`参照）。**「log へ出す」は「serial へ出ない」ではない。**logger の出力は UART0（USB）を通って serial monitor に現れる。送らないのは、protocol の message として application の serial link（#11）へ流すことである。周期は `src/config.rs` が持ち、**いずれも暫定値である**（一次資料の根拠が無い）。health snapshot は `deskcat_core::protocol` の `Status` を組み立てて JSON 1 行として出す。**`ProtocolCounters` はすべて 0 のままである。**いずれのbuildにも`ProtocolCounters`を増やす経路が無いためである（`src/health.rs`のmodule doc参照）。
 
 `src/protocol.rs`の`PiSession`は`hello`のsession遷移、`ping`／`get_status`への応答、`stale_session`の判定を実装し、`crates/deskcat-serial/src/peer.rs`（Pi側、Issue #12）と対になる。Pi linkを持つbuildでは、`src/pi_link.rs`の`PiLink`がPi linkのUARTから受けた行をdecodeし、`hello`／`ping`／`get_status`をこの型へ渡して応答を書き、`boot`のACKを`BootSession`へ渡す（#487）。**Pi linkはGPIOのUARTである**（`PI-UART-TX`＝GPIO13、`PI-UART-RX`＝GPIO14。pinと接続の条件の正は[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`Pi–ESP32間のtransport`節）。`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）以外のすべてのbuild（既定buildを含む）が、UART0以外のUART（UART1）をこの2本へ割り当てて使う（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)。`bench-servo-test-17`のbuildは、#17の測定用buildとしてPi linkを持たない）。**既定buildも起動のたびにGPIO13をTXとして駆動し、既定buildでもJTAG debugは使えない**（gpio-assignment.mdの`PI-UART-TX`行）。**UART0（board上のUSB-UARTブリッジ、GPIO1／GPIO3）は書き込みとdebug logに使う。**例外として、`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）は、servoを動かす前に人間が入力する確認の語をstdin（UART0）から読む（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)。`src/main.rs`の`wait_for_bench_confirmation`）。`touch-sample-14`の試験buildも、操作の区切りの`MARK`をstdin（UART0）から別threadで読む（[#14](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/14)、`src/touch.rs`。Pi linkのUARTではない）。`debug-motion-19`の試験build（製品buildには入らない）も、`MOTION <name> <target>`の行をstdin（UART0）から別threadで読む（[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)、`src/debug_motion.rs`。Pi linkのUARTではない）。#487より前は、UART0をbuild時のfeatureでdebug logとPi–ESP32 protocol streamのどちらかへ排他的に使っていた。詳細は`docs/protocol/esp32-pi-protocol.md`§2、`src/console.rs`参照。Pi linkを持つbuildは、`src/boot_session.rs`の`BootSession`が`boot`のACK待ち・再送・`stale_session`受信時の`sid`選び直しを行い（[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446) PR B）、受信の異常（ring bufferの満杯など）を数えてhealth snapshotの行へ出す（#487）。**Piとつないでよい場面と条件は、gpio-assignment.mdの`信号線をつないでよい条件`が持つ**（とくに条件3（つないでよい試験）と条件5（給電の構成）。ここへ書き写さない。protocolの既知の制約は`src/console.rs`）。**host testと実機での動作確認はまだ無いため、session確立の成立は主張しない**（確かめていないことは`src/pi_link.rs`のmodule doc「確かめていないこと」）。`sid`の生成方法は`src/main.rs`の`generate_sid`が決める（`PROTO-TBD-011`のうち生成方法を部分解決。PR A）。この型（`PiSession`）自体は生成方法を持たない。
 
@@ -47,14 +47,13 @@ ESP32 Build profileの端末で、このディレクトリにて実行する。*
 
 ## host crateの再利用
 
-`deskcat-protocol`、`deskcat-servo`、`deskcat-core`をpath dependencyで使う。wire protocolの実装、
+`deskcat-servo`と`deskcat-core`をpath dependencyで使う。wire protocolの実装、
 servoのhard limitとtrajectory limitingの実装、`set_expression`の表情の図形と受理の判定の順序、`accel-sample-15`のADXL345連続測定の設定値と復号・統計、tap検出の設定値と`tapped`の送出条件、BME280の生値と補正係数からの補償計算、`touch-sample-14`のXPT2046の制御byteと応答の復号を、
 それぞれhostのtestとfirmwareで1つに保つためである。
 判断の記録は[ADR-0008](../../docs/decisions/0008-firmware-protocol-crate-reuse.md)にある
-（`deskcat-servo`と、`deskcat-core`へ束ねる前の`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch`は同ADRの追記。`deskcat-core`へ束ねたのは#903）。
+（`deskcat-servo`と、`deskcat-core`へ束ねる前の`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch`は同ADRの追記。wire protocolは、同ADRが決めた`deskcat-protocol`を`deskcat-core`の`protocol`へ移したもの。`deskcat-core`へ束ねたのは#903）。
 
 ```toml
-deskcat-protocol = { path = "../../crates/deskcat-protocol" }
 deskcat-servo = { path = "../../crates/deskcat-servo" }
 deskcat-core = { path = "../../crates/deskcat-core" }
 ```
@@ -62,10 +61,10 @@ deskcat-core = { path = "../../crates/deskcat-core" }
 - root workspaceの`exclude = ["firmware/esp32"]`は**維持する。**lockfileはroot `Cargo.lock`と
   このディレクトリの`Cargo.lock`の2つに分かれたままでよい。
 - **共有crateの`rust-version`は、host（1.97.1）とESP toolchain（rustc 1.95.0-nightly）の
-  両方を満たす下限にしてある。**`crates/deskcat-protocol/Cargo.toml`、
-  `crates/deskcat-servo/Cargo.toml`、`crates/deskcat-core/Cargo.toml`が理由込みで宣言している。
+  両方を満たす下限にしてある。**`crates/deskcat-servo/Cargo.toml`と
+  `crates/deskcat-core/Cargo.toml`が理由込みで宣言している。
   ここを上げるとfirmwareのbuildが`rustc 1.95.0-nightly is not supported`でcompile前に止まる。
-- `crates/deskcat-protocol/**`、`crates/deskcat-servo/**`、`crates/deskcat-core/**`の変更でも
+- `crates/deskcat-servo/**`と`crates/deskcat-core/**`の変更でも
   `.github/workflows/firmware.yml`が発火する。
   host側だけの変更でfirmware buildが壊れるのを検知するためである。
 - `bench-servo-test-17`付きのbuildを除くbuildで、`src/servo.rs`を通って角度を出せるのは、同fileの`LimitedServo`だけである。`bench-servo-test-17`付きのbuildは、`Sg90::move_to_angle_once`でlimiterを通らずに1回動かす（`src/servo.rs`のmodule docの例外段落）。

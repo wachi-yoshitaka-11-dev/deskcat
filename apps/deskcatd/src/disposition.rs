@@ -5,7 +5,7 @@
 //! 全`ErrorCode`と全要求の組み合わせが決まった振る舞いを持つことは、testが
 //! `ErrorCode::ALL`を走査して固定している（`tests/disposition.rs`）。
 
-use deskcat_protocol::ErrorCode;
+use deskcat_core::protocol::ErrorCode;
 
 /// Piが送る要求の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

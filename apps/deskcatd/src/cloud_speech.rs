@@ -9,8 +9,8 @@ use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use deskcat_core::face::text::TextLayout;
+use deskcat_core::protocol::{Message, ShowText};
 use deskcat_domain::{Expression, LocalMinutes};
-use deskcat_protocol::{Message, ShowText};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};

@@ -1,6 +1,6 @@
 //! 不正・高rateの入力に対する受信器の上限と復帰のtest（Issue #24）。
 //!
-//! `framing.rs`は1件ずつの境界を、`conformance.rs`は1行ずつの分類を確かめる。このtestが足すのは、
+//! `protocol_framing.rs`は1件ずつの境界を、`protocol_conformance.rs`は1行ずつの分類を確かめる。このtestが足すのは、
 //! **混ぜて大量に流したときの性質**である。
 //!
 //! - どれだけ流しても、組み立て中のbyte数が`capacity()`を超えない（bufferを伸ばさない）。
@@ -15,7 +15,7 @@
 //!
 //! 乱数は固定seedのxorshiftである。失敗を再現できるようにするため、実行ごとに変えない。
 
-use deskcat_protocol::{Cause, ErrorCode, LineReceiver, Outcome, limits};
+use deskcat_core::protocol::{Cause, ErrorCode, LineReceiver, Outcome, limits};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 

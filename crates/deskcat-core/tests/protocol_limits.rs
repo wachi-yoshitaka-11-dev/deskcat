@@ -5,7 +5,7 @@
 //! 確認する。上限定数を動かしたときに、この検査が破綻を検知する。**`play_motion.name`だけは
 //! 個別の上限が無く、詰められない**ため例外である（該当のcaseの注記）。
 
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, Environment, ErrorCode, ExpressionName,
     FiniteF32, Frame, HeadTouched, Hello, HelloReason, Lifted, LimiterStatus, Message, PlayMotion,
     ProtocolCounters, SensorStatus, ServoStatus, SetExpression, ShowText, Status, encode_line,
@@ -251,7 +251,7 @@ fn string_limits_are_enforced_at_the_boundary() {
     );
     let line = encode_line(&at_limit).expect("at limit encodes");
     assert_eq!(
-        deskcat_protocol::decode_line(&line).expect("at limit decodes"),
+        deskcat_core::protocol::decode_line(&line).expect("at limit decodes"),
         at_limit
     );
 
@@ -299,7 +299,7 @@ fn encode_and_decode_reject_over_limit_fields_with_the_same_code() {
         filled(limits::MAX_RESET_REASON_BYTES),
     );
     let decode_err =
-        deskcat_protocol::decode_line(&over_limit_line).expect_err("over limit is rejected");
+        deskcat_core::protocol::decode_line(&over_limit_line).expect_err("over limit is rejected");
     assert_eq!(decode_err.code(), encode_err.code());
 }
 
@@ -355,7 +355,7 @@ fn ok_acks_may_carry_a_code() {
 
     let line = encode_line(&frame).expect("an ok ack with a code is still valid");
     assert_eq!(
-        deskcat_protocol::decode_line(&line).expect("and decodes back"),
+        deskcat_core::protocol::decode_line(&line).expect("and decodes back"),
         frame
     );
 }
@@ -391,7 +391,8 @@ fn shape_is_checked_before_bounds_on_both_paths() {
         r#"{{"v":1,"sid":1,"id":1,"ts_ms":0,"type":"ack","payload":{{"reply_sid":1,"reply_to":1,"status":"rejected","detail":"{}"}}}}"#,
         filled(limits::MAX_DETAIL_BYTES + 1),
     );
-    let decode_err = deskcat_protocol::decode_line(&line).expect_err("both rules are violated");
+    let decode_err =
+        deskcat_core::protocol::decode_line(&line).expect_err("both rules are violated");
     assert_eq!(decode_err.code(), encode_err.code());
 }
 
@@ -405,11 +406,12 @@ fn line_length_is_enforced_at_the_boundary() {
     let pad = limits::MAX_LINE_BYTES - 1 - head.len() - tail.len();
     let at_limit = format!("{head}{}{tail}\n", "a".repeat(pad));
     assert_eq!(at_limit.len(), limits::MAX_LINE_BYTES);
-    deskcat_protocol::decode_line(&at_limit).expect("a line at the limit is accepted");
+    deskcat_core::protocol::decode_line(&at_limit).expect("a line at the limit is accepted");
 
     let over_limit = format!("{head}{}{tail}\n", "a".repeat(pad + 1));
     assert_eq!(over_limit.len(), limits::MAX_LINE_BYTES + 1);
-    let err = deskcat_protocol::decode_line(&over_limit).expect_err("one byte over is rejected");
+    let err =
+        deskcat_core::protocol::decode_line(&over_limit).expect_err("one byte over is rejected");
     assert_eq!(err.code(), ErrorCode::LineTooLong);
 }
 
@@ -423,7 +425,7 @@ fn the_newline_counts_toward_the_line_limit() {
     let without_newline = format!("{head}{}{tail}", "a".repeat(pad));
     assert_eq!(without_newline.len(), limits::MAX_LINE_BYTES);
 
-    let err = deskcat_protocol::decode_line(&without_newline)
+    let err = deskcat_core::protocol::decode_line(&without_newline)
         .expect_err("the newline is counted even when it is absent");
     assert_eq!(err.code(), ErrorCode::LineTooLong);
 }
@@ -454,7 +456,8 @@ fn max_text_bytes_is_the_largest_that_fits_in_the_line_limit() {
         u32::MAX,
     );
     assert_eq!(one_more.len(), limits::MAX_LINE_BYTES + 1);
-    let err = deskcat_protocol::decode_line(&one_more).expect_err("one byte over the line limit");
+    let err =
+        deskcat_core::protocol::decode_line(&one_more).expect_err("one byte over the line limit");
     assert_eq!(err.code(), ErrorCode::LineTooLong);
 }
 
@@ -485,7 +488,7 @@ fn show_text_bounds_are_enforced_on_both_paths() {
             r#"{{"v":1,"sid":1,"id":1,"ts_ms":0,"type":"show_text","payload":{{"text":{},"duration_ms":0}}}}"#,
             serde_json::to_string(&text).expect("a string serializes"),
         );
-        let decode_err = deskcat_protocol::decode_line(&line).expect_err("is rejected");
+        let decode_err = deskcat_core::protocol::decode_line(&line).expect_err("is rejected");
         assert_eq!(decode_err.code(), encode_err.code());
     }
 }
