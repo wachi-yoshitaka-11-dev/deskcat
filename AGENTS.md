@@ -86,7 +86,7 @@
 - **サーボを ESP32 から給電しない。**外部 5 V 系を使い、ESP32 と GND を共通化する。
 - **サーボ安全制限をデバッグ経路からも迂回させない。**
 - **初回通電、初回サーボ動作、回路変更後の試験は人間の監視を必要とする。**
-- **ロジック電圧、電源経路、起動時 GPIO（サーボの PWM 線と LCD の reset／backlight）が未確認なら実機駆動しない。**確かめ方は、5項目に効く値と同じく [Hardware Safety Policy](docs/governance/hardware-safety-policy.md#値の決め方) の「値の決め方」に従う。
+- **ロジック電圧、電源経路、起動時 GPIO（サーボの PWM 線と LCD の reset／backlight）が未確認なら実機駆動しない。**確かめ方は、5項目に効く値と同じく [Hardware Safety Policy](docs/governance/hardware-safety-policy.md#値の決め方) の「値の決め方」に従う。起動時の出力は同じ policy の [§4](docs/governance/hardware-safety-policy.md#4-logic信号とgpio) で確かめる。
 - 危険、異音、発熱、拘束、電圧降下を認めたら試験を停止する。
 - **メーカーが想定していない内部構造・情報を、不可逆な手段で取得しない。**詳細は
   [Hardware Safety Policy](docs/governance/hardware-safety-policy.md)の
