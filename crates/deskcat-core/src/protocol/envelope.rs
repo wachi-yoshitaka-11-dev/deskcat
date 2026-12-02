@@ -1,6 +1,6 @@
 //! Envelope（§3）と、envelopeとmessageを組にしたframe。
 
-use crate::message::Message;
+use crate::protocol::message::Message;
 
 /// すべてのmessageが持つenvelope field（§3）。
 ///
@@ -11,7 +11,7 @@ use crate::message::Message;
 /// 幅を選んだ根拠はここに複製しない。複製すると、片方だけを見た判断が起きる。
 ///
 /// 宣言した幅に収まらない値、負数、非整数は、envelopeとして復元できないため
-/// [`crate::ErrorCode::InvalidEnvelope`]で拒否する。
+/// [`crate::protocol::ErrorCode::InvalidEnvelope`]で拒否する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Envelope {
     /// Protocol major version。

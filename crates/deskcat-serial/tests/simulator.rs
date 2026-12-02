@@ -17,7 +17,7 @@ use core::time::Duration;
 use std::collections::VecDeque;
 use std::io;
 
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     Ack, AckStatus, Boot, Cause, DisplayStatus, Envelope, ErrorCode, Frame, Hello, HelloReason,
     Message, Outcome, ProtocolCounters, SensorStatus, ServoStatus, Status, decode_line,
     encode_line, limits,
@@ -415,7 +415,7 @@ fn multiple_interleaved_log_and_protocol_lines_all_resolve_correctly() {
 /// 既定`CRLF`。`docs/protocol/esp32-pi-protocol.md`§2参照）。#446のPR Aまでの`pi-protocol-mode`は
 /// `write_line`（stdio経由）でUART0へframeを出しており、その行末はこの変換を経て`\r\n`になっていた
 /// （今の送信経路は`UartDriver::write`であり、§2のとおり`\n`終端になるはずである）。**この
-/// testは、その行末で受信側が実際に正しく復元できることを確認する**（`crates/deskcat-protocol`
+/// testは、その行末で受信側が実際に正しく復元できることを確認する**（`crates/deskcat-core`の`protocol`
 /// の`framing.rs`単体testが`\r`除去を確認しているが、`Session::pump_read`を通した
 /// 統合levelでは、それまで`\n`終端のfixtureしか使っていなかった）。
 #[test]
@@ -1308,7 +1308,7 @@ mod peer_protocol {
         ProtocolCounters, Pump, SensorStatus, ServoStatus, Sim, Status, config, connected_session,
         decode_line, encode_line, limits,
     };
-    use deskcat_protocol::{Environment, ExpressionName, HeadTouched, Lifted, SetExpression};
+    use deskcat_core::protocol::{Environment, ExpressionName, HeadTouched, Lifted, SetExpression};
     use deskcat_serial::{
         BootOutcome, OutstandingKind, PeerRejection, PeerSession, Received, RetryOutcome,
         RetryPolicy, Session, handle_boot, handle_frame, retry_due_requests,
@@ -1564,7 +1564,7 @@ mod peer_protocol {
 
     // 受け入れ条件の`duplicate_expired`: `boot`単独では、正規のtrafficで容量超過は
     // 起きない（1 sessionにつき1つの`id`しか処理しないため）。容量の境界そのものは
-    // `crates/deskcat-protocol/src/duplicate.rs`（Issue #19で移した）の
+    // `crates/deskcat-core/src/protocol/duplicate.rs`（Issue #19で移した）の
     // `an_id_evicted_by_capacity_is_expired_not_new`が検査する。保持期間を過ぎた再送は
     // `a_repeated_boot_is_not_executed_twice`が公開APIを通して検査する。
 

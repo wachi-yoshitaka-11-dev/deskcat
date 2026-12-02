@@ -9,7 +9,7 @@
 //! `\u00XX`（1 byte→6 byte）へ広げる。したがって**全fieldが上限内でも、encode後の行が
 //! [`MAX_LINE_BYTES`]を超えることがある。**
 //!
-//! この場合`encode_line`が[`crate::ErrorCode::LineTooLong`]を返すため、黙って上限を
+//! この場合`encode_line`が[`crate::protocol::ErrorCode::LineTooLong`]を返すため、黙って上限を
 //! 超えた行がwireへ出ることはない。しかし「field上限を守れば行長も収まる」とは言えない。
 //! `tests/limits.rs`が検査しているのは、**escapeが起きない文字での**worst caseだけである。
 //! escapeを含むworst caseは同fileが別testで「検出されること」を固定している。
@@ -24,10 +24,10 @@
 //! 収めるのに必要なbyte数」に計算可能なworst caseは無い。だからTBDなのである。
 //!
 //! したがってここに`OVERSIZE_PREFIX_BYTES`のような定数を置かない。
-//! [`crate::framing::LineFramer`]は、既に保持している行bufferをそのままprefixとして使う。
+//! [`crate::protocol::framing::LineFramer`]は、既に保持している行bufferをそのままprefixとして使う。
 //! これは新しい数を決めずに済む退化した上限であり、追加のmemoryも要らない。
 //! `PROTO-TBD-002`が「行長上限より十分小さいこと」を求めているとおり、後から
-//! [`crate::framing::LineFramer::with_prefix_budget`]で縮められる。**縮めることは純粋な制限**
+//! [`crate::protocol::framing::LineFramer::with_prefix_budget`]で縮められる。**縮めることは純粋な制限**
 //! であり、いま復元できない行が復元できるようになることはない。
 
 /// 実装が受理するwire protocolのmajor version（`v`）。
@@ -52,7 +52,7 @@ pub const MAX_LINE_BYTES: usize = 1024;
 ///
 /// **受信bufferの容量にはこちらを使う。**[`MAX_LINE_BYTES`]をそのまま容量にすると、
 /// 上限ちょうどの行を1 byte分多く受け入れてしまい、`line_too_long`の判定が
-/// [`crate::decode_line`]側と受信側の2箇所に分かれる。
+/// [`crate::protocol::decode_line`]側と受信側の2箇所に分かれる。
 ///
 /// CRLFで終わる行では、`\r`もbodyとして数える。改行の直前の`\r`は改行を受けた時点で
 /// 取り除くが、それまではbufferを占めるためである。したがってCRLFの行は`\n`だけの行より

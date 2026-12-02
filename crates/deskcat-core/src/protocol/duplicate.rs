@@ -15,6 +15,10 @@
 //! 値を呼び出し側から受け取る形（Issue #12）のまま移したので、`PROTO-TBD-005`の値を
 //! 先取りしない。
 //!
+//! #903で`deskcat-core`の`protocol`へ移したとき、`no_std`で使うために、entryの表を`std`の`HashMap`から
+//! `alloc`の`BTreeMap`へ替えた。使う操作（`get`・`insert`・`remove`・`len`・`is_empty`・`clear`）は同じで、
+//! 表の並び順には頼らない（捨てる順は`order`が持つ）。
+//!
 //! # `sid`を持たない理由
 //!
 //! 履歴は**現在sessionの分だけ**を持つ（§8手順8「duplicate照会は現在のsessionだけを対象とする」）。
@@ -36,7 +40,7 @@
 //! `id` 5の初回送出を失い、`id` 6が処理された後で5を再送した場合）。実行しない側へ倒れる
 //! 誤判定であり、二重実行は起こさない。
 
-use std::collections::{HashMap, VecDeque};
+use alloc::collections::{BTreeMap, VecDeque};
 
 use core::num::NonZeroUsize;
 use core::time::Duration;
@@ -144,11 +148,11 @@ struct Entry<R> {
 
 /// 現在sessionのduplicate履歴。
 ///
-/// `R`は保持する結果の型である（`boot`ならPiが返した[`crate::Ack`]）。
+/// `R`は保持する結果の型である（`boot`ならPiが返した[`crate::protocol::Ack`]）。
 #[derive(Debug, Clone)]
 pub struct DuplicateHistory<R> {
     policy: DuplicatePolicy,
-    entries: HashMap<u32, Entry<R>>,
+    entries: BTreeMap<u32, Entry<R>>,
     /// 記録した順の`id`。保持件数と保持期間の両方で、先頭（最古）から捨てる。
     order: VecDeque<u32>,
     /// これまでに記録した最大`id`。履歴から消えた後も「処理済み」を判定するために残す。
@@ -162,7 +166,7 @@ impl<R> DuplicateHistory<R> {
     pub fn new(policy: DuplicatePolicy) -> Self {
         Self {
             policy,
-            entries: HashMap::new(),
+            entries: BTreeMap::new(),
             order: VecDeque::new(),
             highest_recorded: None,
         }

@@ -15,7 +15,7 @@
 //!
 //! 乱数は固定seedのxorshiftである。失敗を再現できるようにするため、実行ごとに変えない。
 
-use deskcat_protocol::{Cause, ErrorCode, LineReceiver, Outcome, limits};
+use deskcat_core::protocol::{Cause, ErrorCode, LineReceiver, Outcome, limits};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 

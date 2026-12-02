@@ -21,7 +21,7 @@
 //! - `velocity and acceleration limiting` → [`Limiter::step`]
 //! - `state and clamp-counter report`のcounter → [`Limiter::counters`]と[`Setpoint::clamps`]
 //!
-//! **含まないもの。**`protocol validation`（`crates/deskcat-protocol`）、
+//! **含まないもの。**`protocol validation`（`crates/deskcat-core`の`protocol`）、
 //! `calibrated pulse conversion`（calibration値が`HW-TBD-010`で未確定）、
 //! `hardware PWM`（実機）。
 //!
@@ -69,7 +69,7 @@
 
 use core::fmt;
 
-use deskcat_protocol::ErrorCode;
+use deskcat_core::protocol::ErrorCode;
 
 use crate::counters::{ClampReport, LimiterCounters};
 use crate::limits::{ControlPeriod, LimitsError, ServoLimits};

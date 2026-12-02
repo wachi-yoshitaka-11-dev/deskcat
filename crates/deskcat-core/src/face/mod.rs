@@ -10,7 +10,7 @@
 //! 画面の寸法は`firmware/esp32/src/display.rs`の`WIDTH`／`HEIGHT`の複製であり、firmware側が
 //! 一致を検査する。
 
-use deskcat_protocol::{ErrorCode, ExpressionName, SetExpression};
+use crate::protocol::{ErrorCode, ExpressionName, SetExpression};
 
 pub mod text;
 
@@ -178,7 +178,8 @@ const WORRIED: [Rect; 14] = [
 
 /// `name`の表情を塗る矩形を、塗る順に返す。先頭は、コメントの帯より上の背景である。表情の矩形は帯にかからない。
 ///
-/// 未知の名前（`ExpressionName`は`non_exhaustive`）には`None`を返す。呼び出し側は拒否する。
+/// 未知の名前には`None`を返す。呼び出し側は拒否する。`ExpressionName`は`non_exhaustive`だが、
+/// 同じcrateの中（`protocol`）にあるため、この`match`には効かない。variantを足すと、ここがcompile errorになる（#903）。
 #[must_use]
 pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {
     match name {
@@ -190,7 +191,6 @@ pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {
         ExpressionName::Hot => Some(&HOT),
         ExpressionName::Cold => Some(&COLD),
         ExpressionName::Worried => Some(&WORRIED),
-        _ => None,
     }
 }
 

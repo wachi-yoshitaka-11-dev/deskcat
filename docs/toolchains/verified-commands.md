@@ -104,11 +104,11 @@ CIでの成否は、この変更を含むPull Requestのcheck結果で確認す�
 `firmware/esp32` は root workspace から `exclude` している。firmware の manifest は
 `[workspace]` 節を持たないため、**exclude を外すと firmware の build が壊れる。**
 
-firmware は `crates/deskcat-protocol`、`crates/deskcat-servo`、`crates/deskcat-core` を path dependency で使う
-（[ADR-0008](../decisions/0008-firmware-protocol-crate-reuse.md)。`deskcat-servo` は同 ADR の追記。`deskcat-core` は、同 ADR の追記で足した `deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch` と `deskcat-env` を #903 で束ねたもの）。
+firmware は `crates/deskcat-servo` と `crates/deskcat-core` を path dependency で使う
+（[ADR-0008](../decisions/0008-firmware-protocol-crate-reuse.md)。`deskcat-servo` は同 ADR の追記。`deskcat-core` は、同 ADR が決めた `deskcat-protocol` と、同 ADR の追記で足した `deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch` と `deskcat-env` を #903 で束ねたもの）。
 **これらの crate の `rust-version` は host と ESP toolchain の両方を満たす下限にしてある。**
 上げると firmware の build が compile 前に停止する。
-**`crates/deskcat-protocol/`、`crates/deskcat-servo/`、`crates/deskcat-core/` を変更したら、host だけでなく ESP32 build も回す。**
+**`crates/deskcat-servo/`、`crates/deskcat-core/` を変更したら、host だけでなく ESP32 build も回す。**
 `deskcat-servo` の下限の根拠は [Version Record](version-records/2026-09-29-esp32-build-servo-limiter-native-linux.md) にある。
 
 ### flash と serial monitor
@@ -151,6 +151,8 @@ cargo test --locked -p deskcat-protocol
 ```
 
 **検証したのはこの 2 crate である。**他の crate で通ることは主張しない。
+**`deskcat-protocol` は #903 で `crates/deskcat-core` の `protocol` へ移し、crate としては無くなった。
+上の `-p deskcat-protocol` の記録は、移す前のものである。`-p deskcat-core` を Pi で走らせた記録は無い。**
 **`-p` で 1 crate ずつ絞る。**Pi Zero W の使用可能 memory は実測 426 MiB であり、
 **`--workspace` を一度に回した場合は未検証である。**実行した版と実測値
 （依存 16 crate を含む clean build 22 分 24 秒、peak 単一 process RSS 247364 kB、OOM なし、

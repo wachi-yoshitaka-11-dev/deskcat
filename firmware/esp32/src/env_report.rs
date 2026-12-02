@@ -55,12 +55,12 @@
 //! 実機の確認（`ENV-01`が周期どおりに測れること、`environment`がPiへ届くこと、tapの検出が遅れないこと）は、
 //! 実機の統合が持つ。**周期と変換待ちの実測は無い。**
 
+use deskcat_core::protocol::{Environment, FiniteF32};
 use deskcat_core::sensor::env::{
     check_calibration_ready, check_identity, check_measurement_ready, classify_io_error,
     compensate, decode_calibration, decode_raw, start_conversion, Calibration, IoFault,
     RegisterFault,
 };
-use deskcat_protocol::{Environment, FiniteF32};
 use esp_idf_svc::sys::{EspError, ESP_ERR_TIMEOUT};
 
 use crate::env::Bme280;

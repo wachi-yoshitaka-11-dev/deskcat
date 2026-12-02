@@ -26,7 +26,7 @@
 //! 取り違えることも起こらない。escape sequenceを含む綴り（`s`を`\u0073`と書いたもの）は
 //! 既知keyとして扱わず、そのpairを読み飛ばす。
 
-use crate::message::Message;
+use crate::protocol::message::Message;
 
 /// 上限付きprefixから復元できたenvelope。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

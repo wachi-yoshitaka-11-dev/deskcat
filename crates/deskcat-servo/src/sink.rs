@@ -5,7 +5,7 @@
 //! **このmoduleは値を持たない。**name→targetの表は呼び出し側が渡す（表の値はPROTO-TBD-008と
 //! HW-TBD-010の後）。sinkが無い（`None`）ときは、catalogが空でないbuildでも`UnknownMotion`で拒否する。
 
-use deskcat_protocol::PlayMotion;
+use deskcat_core::protocol::PlayMotion;
 
 use crate::{
     AdmittedTarget, CommandSource, DebugRefusal, Limiter, LimiterCounters, MotionDecision,

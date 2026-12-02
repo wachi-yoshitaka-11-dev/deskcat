@@ -1,21 +1,23 @@
 [package]
 name = "deskcat-core"
 version = "0.1.0"
-description = "firmwareとhostが共有する、busを知らない純粋なlogic（センサーの設定・復号・判定、表情の図形）"
+description = "firmwareとhostが共有する、busを知らない純粋なlogic（wire protocol、センサーの設定・復号・判定、表情の図形）"
 edition.workspace = true
 # workspaceの`rust-version`を継承しない。このcrateは`firmware/esp32`からもpath dependencyで使うため（ADR-0008）、
 # host（1.97.1）とESP toolchain（`esp-1.95.0.0` = rustc 1.95.0-nightly）の両方を満たす下限を宣言する。
 # 1.97のままにすると、firmware側のbuildが「rustc 1.95.0-nightly is not supported」でcompile前に停止する。
-# 移す前の`deskcat-tap`・`deskcat-accel`・`deskcat-touch`・`deskcat-env`・`deskcat-face`の宣言（1.95）を引き継いだ（#903）。
+# 移す前の`deskcat-tap`・`deskcat-accel`・`deskcat-touch`・`deskcat-env`・`deskcat-face`・`deskcat-protocol`の宣言（1.95）を引き継いだ（#903）。
 # 上げるときはESP toolchainの版と同時に判断する。
 rust-version = "1.95"
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-# `face`が`ErrorCode`・`ExpressionName`・`SetExpression`を使う。protocolはstdを使うため、このcrateは
-# attributeではno_stdでも、protocolを通してstdを推移的に引く。protocolをこのcrateの`protocol`へ移す（#903の作業リスト3）と解ける。
-deskcat-protocol = { path = "../deskcat-protocol" }
+# `protocol`がwire形式のserializeとdeserializeに使う。no_stdで使うため、workspaceの宣言（std込み）を継承せず、
+# `default-features = false`と`alloc`で宣言する（#903の作業リスト3）。版の範囲はworkspaceの宣言と同じ`1`である。
+# hostでは、他のmemberがstd込みで使うため、featureの統合でstdも有効になる。
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc", "raw_value"] }
 
 [dev-dependencies]
 # `face::text`のtestだけが、Piの独り言の定型文（`LOCAL_SPEECH_LINES`）がglyph表に収まることを確かめるために使う。

@@ -7,8 +7,8 @@
 
 使う前に **`deskcatd` を止める**（同じ port を 2 つの process が開くと、行が混ざる）。
 
-入力の出所のうち `corpus` と `hello`・`get_status` の行は `crates/deskcat-protocol/tests/fixtures/{valid,invalid}.json` で、
-host の `crates/deskcat-protocol/tests/stress.rs` も同じ fixture を使う。`noise`・`oversize`・`newline-free` はこの script が
+入力の出所のうち `corpus` と `hello`・`get_status` の行は `crates/deskcat-core/tests/fixtures/{valid,invalid}.json` で、
+host の `crates/deskcat-core/tests/protocol_stress.rs` も同じ fixture を使う。`noise`・`oversize`・`newline-free` はこの script が
 自分で作る（host test が作る byte 列とは別。同じ種類の入力の性質を host で確かめている）。
 
 モード:
@@ -39,9 +39,9 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-FIXTURES = REPO / "crates" / "deskcat-protocol" / "tests" / "fixtures"
+FIXTURES = REPO / "crates" / "deskcat-core" / "tests" / "fixtures"
 
-# 仕様 §2。crates/deskcat-protocol/src/limits.rs の MAX_LINE_BYTES（改行を含む）。
+# 仕様 §2。crates/deskcat-core/src/protocol/limits.rs の MAX_LINE_BYTES（改行を含む）。
 MAX_LINE_BYTES = 1024
 SEED = 0x24
 

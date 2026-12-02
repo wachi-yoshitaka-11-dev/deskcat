@@ -19,7 +19,7 @@
 //! ここに含まない。**「望ましい状態」はdomain層の概念であり、`lib.rs`の
 //! module docが定める「domain動作はこのcrateに入らない」という範囲の外にある。
 
-use deskcat_protocol::{AckStatus, Boot, Frame, Message};
+use deskcat_core::protocol::{AckStatus, Boot, Frame, Message};
 
 use crate::peer::{
     AcceptedStatus, BootHandled, BootOutcome, CorrelatedAck, OutstandingAction, OutstandingKind,
@@ -320,7 +320,7 @@ pub fn retry_due_requests(
 
 #[cfg(test)]
 mod tests {
-    use deskcat_protocol::error::{DecodeError, ErrorCode};
+    use deskcat_core::protocol::error::{DecodeError, ErrorCode};
 
     use super::keeps_status_sync;
     use crate::session::{SendError, StopReason};

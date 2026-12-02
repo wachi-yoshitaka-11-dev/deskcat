@@ -4,7 +4,7 @@ Host側のserial session。上限付きのread／write、切断の観測、再�
 上限のある送信queueを持つ。
 
 wire仕様の正本は[ESP32–Pi Protocol](../../docs/protocol/esp32-pi-protocol.md)である。
-message型、検証、上限付きline受信は[`deskcat-protocol`](../deskcat-protocol/README.md)が持ち、
+message型、検証、上限付きline受信は[`deskcat_core::protocol`](../deskcat-core/src/protocol/README.md)が持ち、
 **このcrateは再実装しない。**
 
 ## 範囲
@@ -23,7 +23,7 @@ message型、検証、上限付きline受信は[`deskcat-protocol`](../deskcat-p
   `get_status`／`set_expression`への応答の相関（[Issue #12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)）
 - 現在sessionのduplicate履歴（`DuplicateHistory`）。保持件数と保持期間
   （`PROTO-TBD-005`）は`DuplicatePolicy`として呼び出し側から受け取り、値を持たない。
-  **定義は`crates/deskcat-protocol/src/duplicate.rs`にある**（hostとfirmwareで共用するために
+  **定義は`crates/deskcat-core/src/protocol/duplicate.rs`にある**（hostとfirmwareで共用するために
   [Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)で移した）。
   このcrateは`deskcat_serial::duplicate`ごとre-exportし、以前のpathを保つ
 - 受信frameの振り分け（`handle_frame`、`src/coordinator.rs`）。`ack`の相関、`status`の受理、
@@ -175,7 +175,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 | idle | 4秒で`retries=80`、**`timeouts=0`**。「dataが無いだけ」をtimeoutとして数えていない |
 | 相手を落とす | 切断を観測（`disconnects=1`）し、再接続へ入って上限で停止 |
 | 未承認の`sid`の`hello`のACK（実行A。相手は`hello`を受けると、`boot`と同じ`sid`でACKを返す。`boot`はまだ送っていない） | `hello`の結果として受理せず、`unapproved_hello_acks=1`、`unmatched_acks=0` |
-| `boot`を受信（実行A。相手は上のACKの0.2秒後に`crates/deskcat-protocol/tests/fixtures/valid.json`の`boot_minimal`を送り、`get_status`を受けるとACKと同じfileの`status_snapshot`を続けて返す） | `Established`へ移り、`boot`のACKと`get_status`を送出。`get_status`のACKを相関させ（logの`ackを相関した: request=GetStatus`）、続く`status`を応答として扱う（`solicited=true`） |
+| `boot`を受信（実行A。相手は上のACKの0.2秒後に`crates/deskcat-core/tests/fixtures/valid.json`の`boot_minimal`を送り、`get_status`を受けるとACKと同じfileの`status_snapshot`を続けて返す） | `Established`へ移り、`boot`のACKと`get_status`を送出。`get_status`のACKを相関させ（logの`ackを相関した: request=GetStatus`）、続く`status`を応答として扱う（`solicited=true`） |
 | `get_status`にACKが来ない（実行B。相手は実行Aと同じだが、`get_status`に応答しない） | ACK timeout（`SerialConfig::new`の既定の`RetryPolicy::provisional`。500 ms、`max_retries`は1）の後に同じ`id`で1回送り直し（偽のESP32が`id=3`の`get_status`を2回受信した）、予算を使い切って取り下げる（logの`応答待ちを取り下げた`） |
 | `--ping-count 3`（実行C1。相手は実行Aと同じだが、`ping`にもACKを返す） | `pings_sent=3 ping_acks=3 ping_rejected=0 ping_retries=0 ping_gave_up=0`。logの順は、`ping`をqueueへ入れる→そのACKを相関→次の`ping`、の繰り返し。偽のESP32は`ping`の`id`4・5・6を各1回受信した |
 | `--ping-count 3`（実行C2。相手は実行C1と同じだが、1件目の`ping`にだけACKを返す） | `pings_sent=3 ping_acks=1 ping_rejected=0 ping_retries=2 ping_gave_up=2`。偽のESP32が`ping`の`id`5・6を各2回受信し（同じ`id`で1回再送）、予算を使い切って取り下げる（logの`応答待ちを取り下げた`）。ESP32側のlogとの突き合わせは、偽のESP32のため行っていない |

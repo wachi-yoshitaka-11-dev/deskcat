@@ -174,7 +174,7 @@ host の `stress.rs` は、**同じ種類の入力**（分類済みの不正な�
 ### 手順 6: 不正・高 rate の入力
 
 **`deskcatd` を止めてから行う**（`sudo systemctl stop deskcatd`。Pi の再起動後は本番の service が自動で起動していないか
-`systemctl is-active deskcatd` で確かめる）。`link_stress.py` と、それが読む fixture（`crates/deskcat-protocol/tests/fixtures/`）を
+`systemctl is-active deskcatd` で確かめる）。`link_stress.py` と、それが読む fixture（`crates/deskcat-core/tests/fixtures/`）を
 **Pi に置き、Pi の UART（`/dev/serial0`）を使う。**PC の USB serial は ESP32 の UART0（debug）であり、Pi link ではない
 （PC から流しても Pi link の受信は試さない）。
 

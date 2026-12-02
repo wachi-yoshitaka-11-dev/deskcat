@@ -129,7 +129,7 @@ SKIP_ENV = "DESKCAT_SKIP_GH_GUARD"
 # 同じ一覧にする（`scripts/test_hooks.py`が両者の一致を検査する）。
 REVIEW_TARGET_PREFIXES = (
     "firmware/esp32/src/",
-    "crates/deskcat-protocol/src/",
+    "crates/deskcat-core/src/protocol/",
     "crates/deskcat-servo/src/",
     ".github/workflows/",
     "scripts/hooks/",

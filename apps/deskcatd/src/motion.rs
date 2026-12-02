@@ -28,8 +28,8 @@
 //! - `same_kind_cooldown_ms`が安全要件の5項目に効くかを、やり直して判定する
 //!   （`deskcat-domain`の`mind.rs`の`Timing`のdoc）。
 
+use deskcat_core::protocol::{FiniteF32, PlayMotion};
 use deskcat_domain::MotionIntent;
-use deskcat_protocol::{FiniteF32, PlayMotion};
 
 /// [`MotionIntent::Sway`]に対応するmotion名。サーボの安全に効かない識別子である。
 pub const SWAY_NAME: &str = "sway";

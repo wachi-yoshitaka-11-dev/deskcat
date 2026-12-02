@@ -8,7 +8,7 @@
 //! command ageの拒否条件は`PROTO-TBD-013`のままである。この型は後二者を判定しない。
 //! retired `sid`の保持は`PROTO-TBD-011`であり、firmwareの`PiSession`が扱う。
 
-use deskcat_protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
+use deskcat_core::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
 
 use crate::{CommandSource, DedupOutcome, MotionCatalog, MotionDedup, MotionRequest, Rejection};
 

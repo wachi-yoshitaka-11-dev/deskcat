@@ -1,10 +1,10 @@
-# deskcat-protocol
+# `deskcat_core::protocol`
 
 ESP32–Raspberry Pi protocolのRust実装。型付きenvelope、message、error code、1 lineの
 decode／encode、および共有conformance fixtureを提供する。
 
-**wire仕様の正本は[`docs/protocol/esp32-pi-protocol.md`](../../docs/protocol/esp32-pi-protocol.md)である。**
-このcrateは仕様を置き換えない。仕様がDraftである間、`v: 1`が一致してもwire互換は保証されず、
+**wire仕様の正本は[`docs/protocol/esp32-pi-protocol.md`](../../../../docs/protocol/esp32-pi-protocol.md)である。**
+このmoduleは仕様を置き換えない。仕様がDraftである間、`v: 1`が一致してもwire互換は保証されず、
 互換の根拠は共有fixtureの一致である（§11、§12.1）。
 
 ## 範囲
@@ -20,8 +20,8 @@ decode／encode、および共有conformance fixtureを提供する。
 - error code（§7）と、それを計上する`status`のcounterへの対応付け
 - 1 lineのdecodeとencode、およびその検証順序
 - byte列からlineを組み立てる上限付きreceiver（§8手順1〜6、Issue #10）
-- 共有conformance fixture（[`tests/fixtures/`](tests/fixtures/README.md)）
-- 現在sessionのduplicate履歴（§8手順8、§9、`src/duplicate.rs`）。保持件数と保持期間
+- 共有conformance fixture（[`crates/deskcat-core/tests/fixtures/`](../../tests/fixtures/README.md)）
+- 現在sessionのduplicate履歴（§8手順8、§9、`crates/deskcat-core/src/protocol/duplicate.rs`）。保持件数と保持期間
   （`PROTO-TBD-005`）は`DuplicatePolicy`として呼び出し側から受け取り、値を持たない。
   Issue #12が`crates/deskcat-serial`に作ったものを、hostとfirmwareで共用するためにIssue #19で移した
 
@@ -34,7 +34,7 @@ decode／encode、および共有conformance fixtureを提供する。
 
 §4.7の完了・fault event、`show_choices`、`protocol_fault`の型は起こしていない。
 仕様が意味を決めていないfield（`head_touched.strength`、`tapped.magnitude_g`）も型に持たない。
-理由は`src/message.rs`のmodule docに置き、ここには複製しない。
+理由は`crates/deskcat-core/src/protocol/message.rs`のmodule docに置き、ここには複製しない。
 
 ## 検証順序
 
@@ -60,7 +60,7 @@ type固有schemaでdeserializeする。serdeのadjacently tagged enumでは失�
 
 ## 受信器（byte列からline、#10）
 
-`src/framing.rs`、`src/prefix.rs`、`src/receiver.rs`の3層に分ける。責務の詳細は
+`crates/deskcat-core/src/protocol/framing.rs`、`crates/deskcat-core/src/protocol/prefix.rs`、`crates/deskcat-core/src/protocol/receiver.rs`の3層に分ける。責務の詳細は
 `cargo doc --open`で読む。ここには**判断の理由だけ**を残す。
 
 | 層 | 役割 |
@@ -83,7 +83,7 @@ bufferは構築時に`Box<[u8]>`で確保する。`push`が無いため伸びな
 同じcodeで並んでしまう。
 
 CRLFで終わる行では`\r`もbody予算を使う。§2は上限に`\r`を含めるかを書いていないため、
-この振る舞いは`PROTO-TBD-002`への入力として`tests/fixtures/framing.json`が固定している。
+この振る舞いは`PROTO-TBD-002`への入力として`crates/deskcat-core/tests/fixtures/framing.json`が固定している。
 
 ### oversizeは検知した時点で1回だけ返す
 
@@ -107,12 +107,12 @@ wireへ出す`code`とは別に`cause`を持つ。**JSONの不正とenvelopeの�
 
 ## 上限
 
-`src/limits.rs`にまとめている。いずれも仕様が`Candidate`または`TBD`としている段階の
+`crates/deskcat-core/src/protocol/limits.rs`にまとめている。いずれも仕様が`Candidate`または`TBD`としている段階の
 暫定値であり、確定値として扱わない。
 
 - `MAX_LINE_BYTES`は改行を含む1 lineの上限（§2の候補値、`PROTO-TBD-002`）。
 - string上限は勘で置かず、**escapeが起きない文字であれば**`MAX_LINE_BYTES`から導出できることを
-  `tests/limits.rs`が検査する。各message typeについて、全string fieldを上限まで、
+  `crates/deskcat-core/tests/protocol_limits.rs`が検査する。各message typeについて、全string fieldを上限まで、
   全integerを最大値まで詰めたlineが収まることを確認している。**`play_motion.name`だけは個別の
   上限が無く（行の最大長が縛る）、詰めていない。**
 
@@ -123,11 +123,11 @@ encode後の行が`MAX_LINE_BYTES`を超えることがあり、その場合`enc
 escape後のwire sizeまで含めた上限の確定は`PROTO-TBD-002`に含める。
 
 integer widthは`PROTO-TBD-003`として保留されていたものを確定した。**値と根拠の正本は仕様§3の表**であり、
-ここには複製しない。実装上の宣言は`src/envelope.rs`の型を見る。
+ここには複製しない。実装上の宣言は`crates/deskcat-core/src/protocol/envelope.rs`の型を見る。
 
 ## 検証
 
-**commandの正本は[検証済みコマンド](../../docs/toolchains/verified-commands.md)である。**
-repository rootで実行する。**ここへcommandを写さない**（[ADR-0018](../../docs/decisions/0018-instruction-file-structure.md)）。
+**commandの正本は[検証済みコマンド](../../../../docs/toolchains/verified-commands.md)である。**
+repository rootで実行する。**ここへcommandを写さない**（[ADR-0018](../../../../docs/decisions/0018-instruction-file-structure.md)）。
 
 lint levelはroot `Cargo.toml`の`[workspace.lints]`が持つため、`-D warnings`は要らない。
