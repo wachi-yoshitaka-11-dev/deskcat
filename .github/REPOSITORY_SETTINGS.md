@@ -1,6 +1,6 @@
 # Repository設定計画
 
-> 最終remote確認: 2026-12-01（[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。この文書は今の設定だけを持つ。過去の設定、事故、照合の記録はGitの履歴にある。
+> 最終remote確認: 2026-12-02（branch protectionは[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8、ほかは2026-12-01の[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。この文書は今の設定だけを持つ。過去の設定、事故、照合の記録はGitの履歴にある。
 
 ## 確認済み
 
@@ -24,23 +24,16 @@
 - `main`の`enforce_admins`は**有効化しない**（`false`）。2026-08-22にrepository所有者が不要と判断した決定であり、driftではないので、照合で未解決として再度上げない。**そのため管理者はforce pushと削除の禁止に拘束されず、`main`でこの2つを止めているのはGovernanceの規約とユーザー承認である**
 - [x] Repository description、homepage、topicsを設定
 - [x] `delete_branch_on_merge`を有効化
-- [x] `develop`: Branch protectionで`Require conversation resolution before merging`**だけ**を有効化（下記「[developのbranch protection](#developのbranch-protection)」）。**必須reviewと必須status checkは設定しない**
+- [x] `develop`: Branch protectionでrequired status checks、Pull Requestの必須（承認0）、`Require conversation resolution before merging`を有効化し、管理者にも適用する（`enforce_admins`は`true`。下記「[developのbranch protection](#developのbranch-protection)」）
 - [x] `develop`のbranch削除だけをRepository Rulesetで禁止（下記「[developの削除の禁止](#developの削除の禁止)」）
-- `develop`へのGit／GitHub操作は、Governanceのforce push禁止、通常作業での直接commit禁止、ユーザー承認で管理する
+- [x] `main`: required status checksを有効化（下記「[Branch protectionの値](#branch-protectionの値)」）
 
 ## Branch protectionの時期
 
-CI導入前:
-
-- [x] `develop`ではsolo bootstrap中はpull requestを必須にしない（`main`はpull requestを必須にしている。必須承認review数は`0`で、`enforce_admins`が`false`のため管理者はbypassできる）
 - [x] 存在しないstatus checkを必須にしない
-- 必須承認review数: solo bootstrap中は`0`
-- `develop`は`Require conversation resolution before merging`のみ有効化し、required status checkと必須reviewは設定しない
-
-安定したCI導入後:
-
-- [ ] 実在するformat／lint／test checkを必須化
-- [ ] CIの信頼性が十分な場合にbranchの最新化を必須化
+- [x] 必須承認review数は`0`（所有者は自分のPull RequestをGitHubでapproveできないため。REST APIの`required_approving_review_count`は「0 to not require reviewers」）
+- [x] pathで絞らないcheckをrequiredにした（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。pathで絞っているPages（`Build and validate`）、Firmware（`Format, lint, and build`）、Host（`Format, lint, and test`）はrequiredにしていない。pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるためである。常に起動する形へ変えるかは[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト6で決める
+- branchの最新化（`strict`）は必須にしない（`false`）。必須にすると`develop`が進むたびに開いているPull Requestへ`develop`を取り込むことになり、merge-baseが動いて本文のレビューの範囲を取り直すことになる
 - [ ] 外部contributionにreviewを必須化
 - 必須承認review数: 外部contribution受付時は`1`
 - [ ] signed commitとlinear historyを別途評価
@@ -59,24 +52,34 @@ required_pull_request_reviews:
   dismiss_stale_reviews:           false
   require_code_owner_reviews:      false
   require_last_push_approval:      false
-required_status_checks:           null
+required_status_checks:
+  strict: false
+  checks（どれもapp_id 15368＝GitHub Actions）:
+    - Ruff check
+    - Check hardware and stress scripts
 required_conversation_resolution: true
 ```
 
+`main`のrequiredは、base `main`のPull Request（昇格とDependabot security update）でも走る2つだけである。
+`Verify review ranges reach the head`と`Verify wiring figure is updated with wiring records`はbase `develop`だけで走るので、`main`では required にしない。
+
 ### developのbranch protection
 
-目的は**未解決review threadを残したmergeをGitHub側で止める**ことである。
+目的は、**Pull Requestを通さない変更、requiredのcheckが通らない変更、未解決review threadを残したmergeを、管理者を含めてGitHub側で止める**ことである。
 
 | 項目 | 値 | 理由 |
 |---|---|---|
 | `required_conversation_resolution` | **`true`** | 本設定の目的。未解決threadがあると`mergeStateStatus`が`BLOCKED`になる |
-| `required_pull_request_reviews` | **`null`** | 設定していない。**CONTRIBUTINGはrepositoryへの変更に必ずPull Requestを通すと定めるが、この設定が無い間は`develop`への直接commitをGitHubが止めない。**必須checkの設定は#814の作業リストの8で扱う |
-| `required_status_checks` | `null` | CIの安定を確認してから別途判断する（上記「Branch protectionの時期」） |
+| `required_pull_request_reviews` | 有り、`required_approving_review_count` **`0`**（ほかの3項目は`false`） | CONTRIBUTINGの「repositoryへの変更は必ずPull Requestを通す」をGitHub側で強制する。承認数は上記「Branch protectionの時期」 |
+| `required_status_checks` | `strict` `false`。checks（どれもapp_id 15368＝GitHub Actions）：`Ruff check`、`Check hardware and stress scripts`、`Verify review ranges reach the head`、`Verify wiring figure is updated with wiring records` | pathで絞らないcheckだけを選んだ。app_idを指定し、ほかのappが同じ名前のcheckを出しても満たさないようにする |
 | `allow_force_pushes` | `false` | force pushを禁止 |
 | `allow_deletions` | `false` | Rulesetに加えてprotection側でも削除を防ぐ |
-| `enforce_admins` | `false` | 管理者は強制mergeできる。CONTRIBUTINGは未解決のthreadを残してmergeしないと定める |
+| `enforce_admins` | **`true`** | 所有者とAIは同じaccountで動く。`false`だと、上の設定がそのaccountを止めない（GitHubの文書は、既定ではbranch protectionの制限が管理者に適用されないと書く）。**管理者の直接pushが実際に拒まれることは、まだ試していない** |
 
-blockされることは[PR #88](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/88)で確かめた（2026-08-10。threadをunresolveすると`mergeStateStatus`が`BLOCKED`、resolveすると`CLEAN`）。
+conversation resolutionでblockされることは[PR #88](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/88)で確かめた（2026-08-10。threadをunresolveすると`mergeStateStatus`が`BLOCKED`、resolveすると`CLEAN`）。
+requiredのcheckは、設定の後に開いているPull Requestで required として表示されることを確かめた（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメント）。**PRのreopenでcheckが作られるかは未確認である。**
+
+設定の前と後の値と戻す手順は、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメントにある。
 
 **`Review rate limited`はcheckが`pass`と表示されGitHubは止めない**ため、その確認は手作業として残している（[CONTRIBUTING](../CONTRIBUTING.md#githubが強制しないもの)）。
 
@@ -96,7 +99,7 @@ bypass_actors: []（current_user_can_bypass: never。管理者も含めbypassで
 昇格Pull Request（`develop`→`main`）ではheadになる。`delete_branch_on_merge`はheadが使い捨てのbranchかどうかを
 区別せずに削除するため、このrulesetで`develop`の削除を禁止する。
 
-このrulesetは削除だけを禁止し、review必須化やstatus check必須化は含まない。
+このrulesetは削除だけを禁止する。reviewとstatus checkの必須はbranch protection側にある。
 `delete_branch_on_merge`はrepository全体で有効のままとする。無効化すると、
 merge済みのfeature branchの自動削除が失われ、手動cleanupの運用に戻るため、ここでは選ばない。
 
