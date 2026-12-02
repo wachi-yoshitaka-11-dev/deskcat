@@ -242,7 +242,7 @@ session resetによる（§3.1）。
 ## 検証
 
 **commandの正本は[検証済みコマンド](../../docs/toolchains/verified-commands.md)である。**
-repository rootで実行する。**ここへcommandを写さない**（[ADR-0018](../../docs/decisions/0018-instruction-file-structure.md)）。
+repository rootで実行する。**ここへcommandを写さない**（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
 
 lint levelはroot `Cargo.toml`の`[workspace.lints]`が持つため、`-D warnings`は要らない。
 

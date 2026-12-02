@@ -2,7 +2,7 @@
 
 > 状態: Linux x86_64 で検証済み（初回 2026-08-06、現行 tree に対する最新の検証 2026-08-10）。Flash / HIL 手順は未検証
 > 適用範囲: ESP32 Build profileとESP32 Flash / HIL profile
-> 前提OS: 実機のLinux（[ADR-0005](../decisions/0005-standard-development-os.md)）。flashは実機Linuxに限る
+> 前提OS: 実機のLinux（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。flashは実機Linuxに限る
 
 ## 目的
 
@@ -17,7 +17,7 @@
 | Linux x86_64 の build-only 経路（1、3〜8節） | 検証済み。[Version Record](../toolchains/version-records/2026-08-06-esp32-build-linux.md) |
 | 2節の `rustup component add` | 未実行。検証時は installer の `--profile default` で `rustfmt` と Clippy を導入したため、この command 自体は通していない |
 | 3節の `cargo install espflash` | **2026-08-20 に実行した**（`espflash` 4.5.0）。Flash / HIL profile 専用であり、**ESP32 Build profile では導入しない。**記録は [Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md) |
-| Windows | 対象外。[ADR-0005](../decisions/0005-standard-development-os.md) により support しない |
+| Windows | 対象外。[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により support しない |
 | 9節（Flash への移行） | **2026-08-20 に実施した**（[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)）。flash と起動記録、chip 識別まで。記録は [Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)。**周辺回路と servo には触れていない** |
 
 code block はすべて Linux で実行する形式で記載している。
@@ -64,7 +64,7 @@ build-only 検証は Docker 上の Linux で行ってよい。flash と serial m
 
 ### Windows（対象外）
 
-[ADR-0005](../decisions/0005-standard-development-os.md)により、Windows は support 対象外である。この節の手順は実行しない。
+[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)により、Windows は support 対象外である。この節の手順は実行しない。
 
 2026-07-27 時点では MSVC host 環境と Visual Studio Build Tools を候補として記載していたが、いずれの端末でも実行しておらず、検証根拠は存在しない。Windows 上の VM および Docker は USB passthrough を提供しないため、flash も成立しない。
 
@@ -284,7 +284,7 @@ application の `Cargo.lock` を追跡する。template 由来の `.gitignore` �
 
 最小 source が未確認 GPIO、LCD、sensor、servo を初期化しないことを確認してから実行する。`firmware/esp32` で実行する。
 
-**ここは toolchain 導入後の動作確認としての再掲である。****command の正本は[検証済みコマンド](../toolchains/verified-commands.md)であり、正本が変わったらここを合わせる**（[ADR-0018](../decisions/0018-instruction-file-structure.md)）。
+**ここは toolchain 導入後の動作確認としての再掲である。****command の正本は[検証済みコマンド](../toolchains/verified-commands.md)であり、正本が変わったらここを合わせる**（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
 
 ```bash
 . "$HOME/export-esp.sh"
@@ -323,7 +323,7 @@ Clippy は ESP-IDF target でも動作することを確認済みである。実
 
 **flash と serial monitor は 2026-08-20 に #6 で実施した**（記録は [Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。**次の前提は、以降の flash でも満たすまで実行しない。**
 
-- 実機 Linux 端末である。VM と container 上での flash は [ADR-0005](../decisions/0005-standard-development-os.md) で対象外とした
+- 実機 Linux 端末である。VM と container 上での flash は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により対象外である
 - exact board と USB-UART を確認済み
 - unknown output を駆動しない firmware
 - servo 電源を切り離している

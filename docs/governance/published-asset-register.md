@@ -2,7 +2,7 @@
 
 > 状態: Active
 > 適用範囲: GitHub Pagesへ公開するimage、font、その他のbinary
-> 方針: [ADR-0003](../decisions/0003-public-documentation-publishing.md)
+> 方針: [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)
 
 ## 目的
 

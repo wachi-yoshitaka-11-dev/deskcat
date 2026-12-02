@@ -309,7 +309,7 @@ def validate(record, item, known, expected=None, context=None, repository_only=F
     if not values["assignees"]:
         add("assignees", "responsible person", "do not infer a historical assignee", "pending")
     if record["kind"] == "pr" and values["milestone"] is not None:
-        add("milestone", None, "ADR-0012")
+        add("milestone", None, "#909: milestone is Issue-only")
     if record["kind"] == "issue" and not values["milestone"]:
         add("milestone", "M0–M7 milestone", "select from scope evidence", "pending")
     elif record["kind"] == "issue" and not re.match(r"^M[0-7](?:\s|$)", record["milestone"]["title"]):

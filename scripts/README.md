@@ -100,7 +100,7 @@ bot／noreply形式のmailboxを例外とする。接尾辞だけがbot形のmai
 
 ## 実行環境の前提
 
-**Python 3の標準ライブラリだけ**を前提とする（[ADR-0006](../docs/decisions/0006-validation-script-language.md)）。
+**Python 3の標準ライブラリだけ**を前提とする（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
 サードパーティpackageを導入しない。virtualenvも要らない。
 
 Localでのbuild前検査:

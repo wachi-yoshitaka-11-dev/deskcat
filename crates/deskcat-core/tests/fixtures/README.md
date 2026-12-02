@@ -3,8 +3,8 @@
 `docs/protocol/esp32-pi-protocol.md` §12が要求する共有fixtureを置く。
 
 **Rust側に期待値を埋め込まず、言語に依存しないJSON fileとして持つ。**
-ADR-0001が「コードを共有するかどうかにかかわらず、両側が共通JSON fixtureとprotocol
-conformance testに合格しなければならない」と定めているためである。firmware側の実装
+`docs/protocol/esp32-pi-protocol.md` §12（必須fixtureとtest）が、環境が許す範囲で、hostとfirmwareの両実装が同じfixtureを
+使うよう求めているためである。コードを共有するかどうかによらず両側が読めるよう、言語に依存しない形にする。firmware側の実装
 （Issue #10）は、この同じfileを読んで検証する。
 
 ## File
