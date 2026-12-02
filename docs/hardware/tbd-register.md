@@ -21,7 +21,7 @@
 |---|---|---|---|---|---|---|---|
 | HW-TBD-008 | P0 | GPIO割り当て | Board／module回路図＋競合review | すべてのhardware driver | [#2](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/2)、[#803](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803) | Joint | **004によりBlocked**（**001と003は2026-08-15、002は2026-09-06にclose。006と029も解決済み**）。下書きは[gpio-assignment.md](gpio-assignment.md)にあるが、[競合check](gpio-assignment.md#競合check)に未完了項目が残る。**001のcloseでpin配列の前提は成立した** |
 | HW-TBD-009 | P0 | 電源予算とbackfeed review | 部品電流＋回路図＋測定計画 | Servoと全体統合 | [#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525) | Joint | **004**、007、**021、022、023、024、025**、および**028、030、034**によりBlocked（**001と003は2026-08-15、002は2026-09-06にclose。006と029も解決済み。029は2026-08-12にclose**。下書きは[power-budget.md](power-budget.md)にあるが、実測値が皆無。021と022が解決するまで合成給電（段階C）へ進めず、**合成給電の実測と受け入れが始まらない**。段階Aと段階B-1は021／022に依存せず実施できる。**段階B-2は021／022には依存しないが、共通条件の025と、経路別の023（B-2a）または024（B-2b）にBlockedされている。****025(a)は`HW-TBD-004`に加えて、3.3 V rail下限の両立方式の決定にもBlockedされている**（2026-08-12に判明）。B-2の3.3 V側の実測はingress部品の選定にも要るため、023と024はその選定も止めている。**なお2026-08-12に、`PSU-PI-01`の5 VがRaspberry Pi公式の要求する5.1 Vと一致しないことが判明した。**予算の判定に使う最低電圧は`028`(a)として未確定であり、**この差の可否は評価できない**（`007`）。**034は2026-08-16に追加した。**同日に方式1（独立した外部観測）を採用済みだが、close条件が未達であり、**閾値が確定しても、測定値から受け入れの合否を導けない。**未解決なのは方式の選択ではなく、測定器の採否とclose条件である**（全数は`HW-TBD-034`の`必要な根拠`欄）**） |
-| HW-TBD-010 | P1 | サーボの機械的可動域とneutral | 監視下calibration | 首振り動作の受け入れ | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18) | Human | 007–009、**026**、および首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。段2の出力を入れる回は、039〜041 が揃うまで止める（[servo-safety-limits](servo-safety-limits.md)の`段2の止め`。2026-11-30、[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)） |
+| HW-TBD-010 | P1 | サーボの機械的可動域とneutral | 監視下calibration | 首振り動作の受け入れ | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18) | Human | 007–009、**026**、および首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。段2の止めは[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で置き換えた（2026-12-02。[servo-safety-limits](servo-safety-limits.md)の`段2の止め`） |
 | HW-TBD-011 | P1 | サーボの速度／加速度制限 | 電流・動作試験 | Motion profile | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)、[#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18) | Joint | 010によりBlocked |
 | HW-TBD-013 | P1 | 軽打／持ち上げしきい値 | サーボ動作を含む取得済みraw sample | 軽打／持ち上げ動作の受け入れ | [#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15) | Joint | 004、008によりBlocked |
 | HW-TBD-014 | P1 | 最終serial baudと最大line length | Pi／ESP32 transport test | Protocol v1の受け入れ | [#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802) | Joint | 候補値あり |
@@ -31,15 +31,15 @@
 | HW-TBD-020 | P1 | 実行時のサーボ安全制御（採用する検知／予防手段、電流しきい値と判定時間、連続動作時間の上限、duty cycle窓と上限、検知時の物理動作、復帰条件、秒あたり受理command数、単一commandの最大変化量、command timeout、duplicate履歴の保持期間とretry window、retired sessionの保持件数と期間） | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | 長時間動作とM6耐久試験 | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)、[#24](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/24) | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-005／011／012／013／014未解決によりBlocked |
 | HW-TBD-036 | P2 | **PiとESP32の間のUART（`PI-UART-TX`／`PI-UART-RX`）で、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路。**検証の構成では、PiとESP32を別電源で給電する（2026-09-28決定。最終構成の給電経路は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)の実装設計の見直しで決める）。ESP32の入力の上限はVDD＋0.3 Vであり、ESP32の電源が切れているときにPiの送信線がHighだと上限を超える。**2026-09-28、ユーザーの決定で、対策を手持ち品で決めた。**2本の信号線にそれぞれ直列4.7 kΩ（流れ込む電流は計算で最大約0.7 mA）を入れ、UARTの信号線は両方の電源が入っている間だけつなぐ（電源を切る前に外す）。予期しない電源断（cableの抜け、PCのsleepなど）では手順が働かず、直列抵抗だけが電流を抑える。**残るのは、流れ込んでよい電流がESP32にもPiにも公開されておらず、0.7 mAが安全だという保証が無いこと**と、PC–Pi間の電流経路を確認していないことである。ユーザーはこの弱点を記録したうえで対策を採った。正本: [gpio-assignment.md](gpio-assignment.md)の`Pi–ESP32間のtransport`節 | 流れ込み電流の許容値を示す一次資料、または実測 | なし（2026-09-28以降、信号線の接続は`gpio-assignment.md`の`信号線をつないでよい条件`に従って行い、この行では止めない） | [#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)、[#803](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803) | Joint | 対策を決定済み（2026-09-28、ユーザー決定。購入なし）。保証値が無いことを弱点として記録している。接続を止めないためP2とし、最終構成の給電経路（#405）を決めるときに再評価する。**2026-11-23に、経路は案Bに決まった（ユーザーの決定。記録は[power-budget.md](power-budget.md)の`ESP32の給電経路`）。再評価（PiとESP32が同じ節点から給電されるときの、J8の線が抜けた場合の片側給電と、UARTの4.7 kΩ・X3の扱い）は[#803](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803)が受け持つ。案Bの最終構成は`gpio-assignment.md`の条件5（別々に給電）と両立せず、条件5との関係は#405の見直しで改めて決める。それまで案Bの構成ではPiとESP32のUARTの信号線とGNDの線をつながない。**決定の記録: [#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488) |
 | HW-TBD-038 | P0 | **`PROTO-02`の構成で、servoの戻りがshunt（R20）を通らなくなったときに、3.3 Vの入力（GPIO32・GPIO27）へ回る電位の保護。**(a) R20またはその足のはんだ付けが開放になると、servoのGND（`ADC-SHUNT`の節点）はBへの道を失って電位が上がり、servoの戻りはESP32を通って`X5`からBへ回りうる。回り先は、W1からGPIO32の保護diode（W1をつないだとき）と、servoの信号入力から`SERVO-SIG`・R19（回路図の番号。B1の配線表のR6）を通ってGPIO27（high-Zの間は3.3 Vを超えうる）の2つである。(b) 案Bの構成で`J8`−（`X5`）だけが外れると、ESP32の戻りの電流がW1と`SERVO-SIG`の線を通りうる。どちらも5 Vになりうる節点を3.3 Vの入力へつなぐ状態である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`電圧違いのpinへ挿す`）。正本: [hardware/universal-board/plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md)の`未決の一覧`、[power-budget.md](power-budget.md)の`ESP32の給電経路`の`J8`の枝の項 | 保護の要否と、要るなら部品と構成の決定（計算または一次資料による） | (a) `PROTO-02`のW1をGPIO32（`J2-7`）へつなぐこと、`PROTO-02`の`J6`からservoへ給電すること。(b) 案Bの構成で`J8`からESP32へ給電すること（[power-budget.md](power-budget.md)の`案Bを採る条件`の(d)に入れてある）。いずれも[power-budget.md](power-budget.md)の`サーボ接続前`checklistが拾う | [#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) | Joint | Open（2026-11-24、#512で登録。保護の要否と部品は未定） |
-| HW-TBD-039 | P1 | **#18 の段2の頭なしの回で、指令の間に servo（`SERVO-01`）の内部の止めに当たったときに、拘束の間に servo が耐えられる熱の量。**判定に効く数である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`5項目の中での根拠の水準`、`servoの持続的拘束`）。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 一次資料。出所は無い。同じ節は、頭を付けた拘束について、この量は出所が無く非破壊で得られないと書いている | #18 の段2の出力を入れる回 | なし（未起票） | Joint | Open（2026-11-30、[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録） |
-| HW-TBD-040 | P1 | **#18 の段2の頭なしの回で、servo が内部の止めに当たってから PSU の出力を OFF にするまでの時間の上限。**今の手順で当たったと分かるのは、exposure が終わった後に人が PSU の電流の表示を見ることだけである。判定に効く数である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`5項目の中での根拠の水準`）。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 上限を与える手段と、その値の根拠（一次資料または実測）。出所は無い | #18 の段2の出力を入れる回 | なし（未起票） | Joint | Open（2026-11-30、[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録） |
-| HW-TBD-041 | P1 | **#18 の段2の`決め方`の margin に使う、軸の実移動の上限。**`倍率の実測`は、`exposure_elapsed` で終わった指令でも、その指令の最後の `position_deg` で倍率 k を出し、軸がその位置に着いたことを確かめない。そのため `D × k` は軸の実移動の上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | #18 の段2の出力を入れる回 | なし（未起票） | Joint | Open（2026-11-30、[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録） |
+| HW-TBD-039 | P1 | **#18 の段2の頭なしの回で、指令の間に servo（`SERVO-01`）の内部の止めに当たったときに、拘束の間に servo が耐えられる熱の量。**判定に効く数である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`5項目の中での根拠の水準`、`servoの持続的拘束`）。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 一次資料。出所は無い。同じ節は、頭を付けた拘束について、この量は出所が無く非破壊で得られないと書いている | #18 の段2の出力を入れる回 | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936) | Joint | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で判定の方法を置き換えた（2026-12-02。[servo-safety-limits](servo-safety-limits.md)の`段2の止め`）。2026-11-30に[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録した |
+| HW-TBD-040 | P1 | **#18 の段2の頭なしの回で、servo が内部の止めに当たってから PSU の出力を OFF にするまでの時間の上限。**今の手順で当たったと分かるのは、exposure が終わった後に人が PSU の電流の表示を見ることだけである。判定に効く数である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`5項目の中での根拠の水準`）。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 上限を与える手段と、その値の根拠（一次資料または実測）。出所は無い | #18 の段2の出力を入れる回 | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936) | Joint | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で判定の方法を置き換えた（2026-12-02。[servo-safety-limits](servo-safety-limits.md)の`段2の止め`）。2026-11-30に[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録した |
+| HW-TBD-041 | P1 | **#18 の段2の`決め方`の margin に使う、軸の実移動の上限。**`倍率の実測`は、`exposure_elapsed` で終わった指令でも、その指令の最後の `position_deg` で倍率 k を出し、軸がその位置に着いたことを確かめない。そのため `D × k` は軸の実移動の上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | #18 の段2の出力を入れる回 | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936) | Joint | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で判定の方法を置き換えた（2026-12-02。[servo-safety-limits](servo-safety-limits.md)の`段2の止め`）。2026-11-30に[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録した |
 
 ## 現在状態と根拠の読み方
 
-以下の14項目は項目別表で読む。004・023・024・025は現在の判定を短く記載し、以前の行全文を[判断記録](tbd-register-history.md)へ移した。007・021・022・026・027・028・030・034・035・037は、現在の判定を含む元の行全文を判断記録の該当節へ移し、書き直すまでその節を現在の判定の読み先とする（各項目の状態欄の案内に従う）。
-判断記録の古いOpen／Blockedや「まだ無い」は当時の記述であり、現在状態を更新する場所ではない。ただし、上の10項目の元の行全文は、書き直すまで現在の判定を含む。
-値・安全条件の正本は各行のリンク先、状態と妨げる対象はこの台帳が持つ（上の10項目の状態は、書き直すまで判断記録の該当節が持つ）。
+以下の14項目は項目別表で読む。004・023・024・025・035は現在の判定を短く記載し、以前の行全文を[判断記録](tbd-register-history.md)へ移した。007・021・022・026・027・028・030・034・037は、現在の判定を含む元の行全文を判断記録の該当節へ移し、書き直すまでその節を現在の判定の読み先とする（各項目の状態欄の案内に従う）。
+判断記録の古いOpen／Blockedや「まだ無い」は当時の記述であり、現在状態を更新する場所ではない。ただし、上の9項目の元の行全文は、書き直すまで現在の判定を含む。
+値・安全条件の正本は各行のリンク先、状態と妨げる対象はこの台帳が持つ（上の9項目の状態は、書き直すまで判断記録の該当節が持つ）。
 
 ### HW-TBD-004
 
@@ -200,9 +200,9 @@
 |---|---|
 | 優先度 | P0 |
 | 妨げる対象 | servoへの給電、`SERVO-PWM`の駆動条件の確定、servoの実機動作全般 |
-| 対応Issue | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)、[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801) |
+| 対応Issue | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)、[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)、[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936) |
 | Owner | Human |
-| 状態 | Open。現在の判定を含む元の行全文は、[tbd-register-history.md の HW-TBD-035](tbd-register-history.md#hw-tbd-035)にある。不足している情報／判断・必要な根拠・状態の各欄は、そこで読む。証拠契約が記録先とする「この台帳の行」は、この項目別表の状態欄を指す。|
+| 状態 | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で置き換えた（2026-12-02。`SERVO-01`は`M-12001`（公称5 V）から給電して使う）。以前の行全文は、[tbd-register-history.md の HW-TBD-035](tbd-register-history.md#hw-tbd-035)にある。|
 
 ### HW-TBD-037
 
@@ -264,7 +264,6 @@ Issueは受け入れ条件を満たせばcloseされるが、`TBD`は根拠の�
 
 | 行 | 対応Issueが無い理由 |
 |---|---|
-| HW-TBD-039、HW-TBD-040、HW-TBD-041 | 2026-11-30に[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録した。#862 はこれらが揃うまで試験を止める側であり、値を得る作業は範囲に持たない。その作業を範囲に持つIssueはまだ無い |
 | なし（2026-11-23の時点） | 2026-11-23に、閉じたIssueだけを指していた行と`なし（未起票）`の行のすべてへ、残りを受け持つIssueを起票して足した |
 
 2026-11-23まで`HW-TBD-014`がここにあった（transport testを受け入れ条件に持つIssueが無かった）。同日に[#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802)を起票して列へ足した。
@@ -349,36 +348,11 @@ Lowと解釈する電圧の上限が要る。それは`HW-TBD-026`の`制御logi
 
 ### HW-TBD-035の証拠契約
 
-**closeに必要な記録をここで一意に定める。**「メーカーが4.8–6 Vと言っている」という主張だけでは
-closeしない。**Q&A欄の回答は、それ単独ではこの行を閉じる根拠にならない。**
-次の4点がすべて揃うまでOpenとする。
+2026-12-02に[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で置き換えた（`SERVO-01`は`M-12001`（公称5 V）から給電して使う）。
+根拠は、メーカーの`SG90`のページの答え（4.8–6 V）と[EXP-028](experiment-log.md)である。仕様表の`4.8v`は、トルクと速度の値を書いた条件の1つの値で、上限ではないと読む（上限は答えの6 V）。
 
-| # | 条件 | 記録先 | 記録する内容 |
-|---|---|---|---|
-| 1 | **現物の品の特定**、または**現物に適用できるメーカー資料** | この台帳の`HW-TBD-035`行 | `SG90 Digital`／`SG90 Analog`／`SG90 360 degree`のどれであるかと、その判定根拠。**寸法の実測は3品目を除外する手段になる**（`23×12.2x29mm` 対 `23×12.5x22mm`）。**Digitalと Analogは寸法が同一のため、寸法では分離できない。**`Operating speed`も**Analog側ページが自己矛盾しているため判別に使えない**（箇条書き`0.12`／同ページの`PRODUCT CONFIGURE TABLE`は`0.1`） |
-| 2 | **servo入力電圧の実測** | この台帳の`HW-TBD-035`行 | 下の測定条件と、測定した電圧値 |
-| 3 | **測定条件の記録** | 同上 | 下記の条件を満たしたことと、満たせなかった条件 |
-| 4 | **合否判定の基準** | 同上 | 判定に使った上限・下限と、その出所 |
-
-**条件ごとの追跡先。**条件1〜3は[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)（サーボ電気動作のcharacterization）の範囲である。同Issueの受け入れ条件は`正確なservo dataを記録した`・`外部電源と電流制限を記録した`・`5 Vと3.3 Vのtransientを取得した`を持つ。**ただし`servoの入力端での電圧測定`を名指ししてはいない。**#17を追跡先に置くのはservoの電気動作の検証がそこへ集約されているためであり、**条件2・3の文言そのものはこの台帳が持つ。****品の特定そのものは`HW-TBD-026`（同じく#17）が持つ。****条件4が待っていた規則は、2026-08-26に決まった（[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定））。**メーカー自身による仕様書以外の記述（乙）は3条件を満たすときだけ根拠にできる。**この行の`4.8–6 V`は、その乙の条件2（どの品に対する記述かが特定できる）を満たさない**（同名3品があり現物がどれか未確定）。**[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定）の乙の条件番号であり、この節の条件1〜4とは別の体系である。****したがって条件4に残るのは規則の判断ではなく、条件1が解けた後の適用であり、それは条件1〜3と同じ#17の範囲である。****`対応Issue`列を#17単独へ改めた**（2026-08-26。従来は#193を併記していた）。**条件そのものも判定基準もここで変えていない。****2026-11-23、#17のcloseの後の残りを受け持つ[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)を起票して列へ足した。**#17の記載は消さない（`closeしたIssue番号の扱い`）。
-
-測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**
-
-- **servo railの、servoの入力端で測る。**電源側やbreadboard railの別の点で測ると、
-  経路の電圧降下を含めた実際の入力電圧が分からない
-- **servoが動作している状態と停止している状態の両方で測る。**起動時の突入電流で
-  railが落ちるため、静止時の値だけでは入力電圧の範囲を示せない
-- 給電経路は`PSU-SERVO-01`の実構成とする。**別の電源で測った値を代用しない**
-
-**判定基準はこの行では確定していない。**「5 Vを入れてよい」と言うには、この品が受け入れて
-よい電圧の上限が要る。**その上限の出所として何を採るかが、この行の未解決の本体である。**
-
-- 現物が`SG90 360 degree`だと確定すれば、**仕様表の`4.8v-6V`が使える**
-- `SG90 Digital`／`SG90 Analog`だと確定した場合、**仕様表は`4.8v`単独であり、上限の出所が無い。**
-  Q&A欄の回答を採るか、メーカーへ問い合わせるか、4.8 V供給へ変えるかの**判断が要る**
-
-**したがって条件1が解けるまで、条件4の判定基準は決まらない。**測定値だけを記録して
-「5 Vで問題なかった」と結論しない。**`HW-TBD-035`は`HW-TBD-026`の品の特定に従属する。**
+**限界：**異常が無かった記録は、無負荷の単発の指令（EXP-028）である。記録された電圧は`M-12001`の無負荷の出力`+5.35 V`（テスターの読み）で、servoの入力端の電圧は動作中も停止中も測っていない。
+メーカーの答えは`SG90 Digital`の製品ページのReviewsの中にあり、利用者の問いは電流についてだった。現物は`Digital`と`Analog`を分けていない。
 
 ### HW-TBD-020のfield単位の正
 
