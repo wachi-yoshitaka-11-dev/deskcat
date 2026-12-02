@@ -127,7 +127,7 @@ pub trait Drive {
     /// `stop`の失敗。
     type StopError;
 
-    /// 1 tick進める。`Some`は出力した値の報告（[`Applied`]。出力の口が`Setpoint`を消費して返したもの）。
+    /// 1 tick進める。`Some`は出力した値の報告（[`Applied`]。出力の口が、出力に成功した後に`Setpoint`を消費して作る約束であり、型では強制しない）。
     ///
     /// # Errors
     ///

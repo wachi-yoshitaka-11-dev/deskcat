@@ -88,9 +88,10 @@
 //!
 //! **#903の作業リスト4bは、この例外を広げず、残すだけである。**`bench-servo-test-17`・`bench-servo-90-17`は、
 //! `servo-safety-limits.md`の`初回動作の実行手順`のstep`build`と`単発動作`が使うので、limiterを通らない
-//! 例外として残す（判断：TL、2026-12-02）。4bで新しく作った迂回ではない。`move_to_angle_once`は同featureの
+//! 例外として残す（根拠は同手順と、所有者が承認した#903の作業リスト4bの文）。4bで新しく作った迂回ではない。`move_to_angle_once`は同featureの
 //! cfgの中だけにあり、製品のbuildと`bench-servo-calib-18`のbuildの出力の口（`apply`と`stop`）には現れない。
-//! 黙って動かさない仕組みは、他のfeatureとの併用を止める`compile_error!`（`main.rs`の先頭）、
+//! 黙って動かさない仕組みは、Pi linkで送る`tap-21`や、単独で使う試験buildとの併用を止める
+//! `compile_error!`（`main.rs`の先頭。試験のfeatureどうしの併用をすべて止めるものではない）、
 //! `GO17`の入力待ちとNVSの単発latch（`main.rs`の`run_servo_bench_test`）、人の立ち会いでのflash（同手順の
 //! step`build`）である。benchをやめるかは別の判断である（#18か#903の作業リスト6）。
 //!

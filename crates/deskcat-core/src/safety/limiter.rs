@@ -254,8 +254,11 @@ pub struct MotionRequest<'a> {
 /// **この型を呼び出し側で作れない。**[`Limiter::step`]だけが作る。
 ///
 /// **`Clone`と`Copy`を持たない。**出力の口は`Setpoint`を値で受け取って消費し、出した値の報告として
-/// [`Applied`]を返す（[`Setpoint::into_applied`]）。同じ`Setpoint`を2回出せないので、古い値を後で
-/// 出し直して速度と加速度の制限を通らずに位置を跳ばす経路が型の上で無い（#903の作業リスト4b）。
+/// [`Applied`]を返す（[`Setpoint::into_applied`]）。**同じ`Setpoint`を2回出せない**（#903の作業リスト4b）。
+///
+/// **型が止めるのは、同じ`Setpoint`の出し直しまでである。**[`Limiter`]は`Clone`なので、複製した
+/// `Limiter`の`step`で同じ値の`Setpoint`を作り直すことは型では止めない。firmwareでは、`Limiter`と
+/// 出力の口（`Sg90`の`apply`）をどちらもprivateに持つ`LimitedServo`が、それを塞ぐ。
 #[derive(Debug, PartialEq)]
 pub struct Setpoint {
     position: f32,
@@ -297,7 +300,8 @@ impl Setpoint {
 
     /// 出力した後に、出した値の報告へ変える。**`Setpoint`を消費する。**
     ///
-    /// 出力の口が、出力に成功した後に呼ぶ。[`Applied`]は報告であり、出力の口へ渡せない。
+    /// 出力の口が、出力に成功した後に呼ぶ**約束である。型では強制しない**（`pub`なので、出力せずに
+    /// 呼ぶこともできる）。[`Applied`]は報告であり、出力の口へ渡せない。
     #[must_use]
     pub const fn into_applied(self) -> Applied {
         Applied {
@@ -312,6 +316,8 @@ impl Setpoint {
 /// 出力した[`Setpoint`]の報告（log・試験の記録用）。
 ///
 /// **出力の口へ渡せない。**作れるのは[`Setpoint::into_applied`]だけで、`Setpoint`を消費する。
+/// 「出力した」は、出力の口が出力に成功した後に作るという約束であり、型の保証ではない
+/// （[`Setpoint::into_applied`]のdoc）。
 /// 読み出しは`Setpoint`と同じ名前と型である。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Applied {
