@@ -2,8 +2,8 @@
 
 > 状態: Accepted policy
 > 日付: 2026-07-27
-> 更新: 2026-08-07 標準OSを追加（[ADR-0005](../decisions/0005-standard-development-os.md)、判断日2026-08-06）
-> 更新: 2026-08-07 検証script実行 runtime を追加（[ADR-0006](../decisions/0006-validation-script-language.md)、判断日2026-08-06）
+> 更新: 2026-08-07 標準OSを追加（[当時の標準OSの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0005-standard-development-os.md)、判断日2026-08-06）
+> 更新: 2026-08-07 検証script実行 runtime を追加（[当時の検証scriptの言語の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0006-validation-script-language.md)、判断日2026-08-06）
 
 DeskCat は複数端末で作業する。すべての端末へ同じツールを導入せず、担当する作業に必要な最小環境だけを用意する。
 

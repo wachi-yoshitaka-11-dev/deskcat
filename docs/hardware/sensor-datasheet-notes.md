@@ -427,7 +427,7 @@ Issue `#16`は`未実施`／`開放`と書いていた。**[experiment-log.md](e
 **上の列挙は、`docs/`と`firmware/`を`J3`で全数走査した結果のうちMarkdownの正本と、
 走査では出てこないIssue `#16`を並べたものである（2026-09-22）。**
 **走査にはこれ以外に`firmware/esp32/src/main.rs`の`run_i2c_bringup`のdoc commentが掛かり、同じ変更で更新した。**
-**走査で当たった他のfile**（`firmware/esp32/README.md`、`docs/toolchains/esp32-rust-toolchain.md`、`docs/decisions/0016-*.md`）**は、ESP32-DevKitCのheader `J2`／`J3`と逆極性保護MOSFET`2SJ334`であり、この`J3`とは別物である。**
+**走査で当たった他のfile**（`firmware/esp32/README.md`、`docs/toolchains/esp32-rust-toolchain.md`、[当時の安全要件の中の証拠の水準の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0016-evidence-bar-inside-the-safety-requirements.md)）**は、ESP32-DevKitCのheader `J2`／`J3`と逆極性保護MOSFET`2SJ334`であり、この`J3`とは別物である。**
 **ただし網羅を主張しない。**走査の対象外に置いた既知の古い記述が4つある。
 
 1. [power-budget.md](power-budget.md)。`J3`の状態により読み直しが要る記述が12行ある。別の変更と並行するため今回触らない。
