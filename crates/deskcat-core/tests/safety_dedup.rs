@@ -12,7 +12,7 @@
 //! `admit`には[`Limiter::admit`]を包んだclosureを渡し、呼ばれた回数と[`Limiter::counters`]で
 //! 確かめる。**wireの`play_motion`の受信と、firmwareのsessionへの組み込み（`pi_link.rs`）は試していない**
 //! （`esp_idf_svc`へ依存するため、host testでは動かせない。sessionとcatalogの共用経路は
-//! `tests/dispatch.rs`で検査する）。
+//! `tests/safety_dispatch.rs`で検査する）。
 
 use core::time::Duration;
 

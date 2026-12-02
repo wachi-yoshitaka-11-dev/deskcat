@@ -43,7 +43,7 @@
 //!
 //! `now_ms`は単調に増加する値を渡す（[`DuplicateHistory::record`]の契約）。firmwareでは
 //! `std::time::Instant`（`CLOCK_MONOTONIC`）から取る前提である（firmwareの`pi_link.rs`は`Health::uptime_ms`を渡す）。
-//! 時刻が戻った場合の振る舞いは、[`DuplicateHistory::record`]のdocと`tests/dedup.rs`のtest 9による。
+//! 時刻が戻った場合の振る舞いは、[`DuplicateHistory::record`]のdocと`tests/safety_dedup.rs`のtest 9による。
 //!
 //! # 値を持たない
 //!

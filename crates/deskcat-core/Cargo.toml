@@ -20,9 +20,14 @@ serde = { version = "1", default-features = false, features = ["derive", "alloc"
 serde_json = { version = "1", default-features = false, features = ["alloc", "raw_value"] }
 # `safety::limiter`の`braking_velocity`が使う`sqrt`と`floor`は、`f32`のmethodとしてはstdにしか無く、
 # coreのfloat mathはまだstableでない。no_stdで同じ計算をするために使う（#903の作業リスト4a）。
-# 保守はRustのprojectの`rust-lang/compiler-builtins`、ライセンスはMIT。既定のfeature（`arch`）だけを使う。
-# stdの`f32::sqrt`／`floor`とビット単位で一致することは`tests/safety_libm_parity.rs`が確かめる。
-libm = "0.2"
+# 保守はRustのprojectの`rust-lang/compiler-builtins`、ライセンスはMIT。
+# **既定のfeature（`arch`）を切る。**`arch`があると、x86ではhostだけがCPUの命令（`sqrtss`）で計算し、
+# ESP32（xtensa。`arch`の実装が無い）とは別の経路になる。切ると、hostでもESP32でも同じソフトの実装を通り、
+# `tests/safety_libm_parity.rs`がESP32で動くcodeを確かめることになる。
+# 確かめた範囲：そのソフトの実装が、正しく丸めたsqrt（hostの`f32::sqrt`）と`[1, 4)`の全てのf32と平方数の前後で一致し、
+# `floorf`がhostの`f32::floor`と一致すること。**移す前のESP32が使っていたlibcの`sqrtf`と一致するかは、
+# それが正しく丸めることに頼っており、確かめていない。**
+libm = { version = "0.2", default-features = false }
 
 [dev-dependencies]
 # `face::text`のtestだけが、Piの独り言の定型文（`LOCAL_SPEECH_LINES`）がglyph表に収まることを確かめるために使う。

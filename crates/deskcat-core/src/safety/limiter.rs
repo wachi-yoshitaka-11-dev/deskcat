@@ -429,7 +429,7 @@ impl Limiter {
     /// 1 stepで使える減速量は`最大加速度 × dt_s`である。**`dt_s`が縮むと後者だけが縮む。**
     /// 契約を持たずに任意の間隔を受けると、ここで`最大加速度`が破れた
     /// （`10.0`の次に`0.02`で加速度125、`0.001`で2500。逆に大きくした場合は40のまま。
-    /// `tests/trajectory.rs`のtest値で上限は40。**正本の値ではない**）。
+    /// `tests/safety_trajectory.rs`のtest値で上限は40。**正本の値ではない**）。
     ///
     /// # 許容幅の内側では3つのboundをすべて保つ
     ///
@@ -440,7 +440,7 @@ impl Limiter {
     ///
     /// これにより、実際の間隔が許容幅のどこに来ても見積もりより楽になり、
     /// **境界へ速度を持ち越さず、位置clampが発火せず、`最大加速度`も破れない。**
-    /// `tests/trajectory.rs`の幅11通り×49,440 stepのtestで、位置の逸脱0、譲り0回だった。
+    /// `tests/safety_trajectory.rs`の幅11通り×49,440 stepのtestで、位置の逸脱0、譲り0回だった。
     ///
     /// **代償は速さである。**幅を広げるほど境界への接近が保守的になる。
     /// **違反ではなく遅さとして現れる。**
@@ -544,7 +544,7 @@ impl Limiter {
     /// 連続時間の式は離散時間では**緩すぎる。**1 stepが`dt`秒の刻みで減速すると、
     /// 最後のstepが境界をわずかに越え、そこで位置clampが速度を切り落とす。
     /// その切り落としは`最大加速度`を超える減速になる
-    /// （`tests/trajectory.rs`のtest値で 45 対 上限 40。**正本の値ではない**）。
+    /// （`tests/safety_trajectory.rs`のtest値で 45 対 上限 40。**正本の値ではない**）。
     ///
     /// # 使う式
     ///
@@ -581,8 +581,9 @@ impl Limiter {
         }
         // 1 stepで進みうる距離は、契約が許す**最大**の間隔で決まる。
         let quantum = unit * self.period.longest_s();
-        // `f32::sqrt`と`f32::floor`はstdにしか無いので、no_stdでは`libm`の同じ計算を使う（#903の作業リスト4a）。
-        // 結果がstdとビット単位で一致することは`tests/safety_libm_parity.rs`が確かめる。
+        // `f32::sqrt`と`f32::floor`はstdにしか無いので、no_stdでは`libm`のソフトの実装を使う（#903の作業リスト4a）。
+        // `tests/safety_libm_parity.rs`は、hostで、これが正しく丸めたsqrtとstdの`floor`にビット単位で一致することを
+        // 確かめる。移す前のESP32のlibcの`sqrtf`と一致するかは、それが正しく丸めることに頼っており、確かめていない。
         let steps = libm::floorf((libm::sqrtf(1.0 + 8.0 * distance / quantum) - 1.0) / 2.0);
         let ramp = steps.max(0.0) * unit;
 
