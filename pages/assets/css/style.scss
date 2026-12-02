@@ -1,7 +1,7 @@
 ---
 ---
 
-// Pages siteのstylesheet。ADR-0009に従い、themeのSCSSは読み込まない。
+// Pages siteのstylesheet。#914 の自前layoutの決定に従い、themeのSCSSは読み込まない。
 //
 // 以前はここで`@import "{{ site.theme }}"`によりCaymanのSCSSを取り込み、その上へ
 // 配色とtypographyを被せていた。Caymanのlayoutに縛られるとhero、nav card、favicon、
@@ -970,8 +970,8 @@ a {
 //
 // **`display: flex`にしてはならない。**この`<p>`の中身はテキストと`<a>`が混在した
 // inline内容であり、flexにすると匿名のテキスト塊と`<a>`がそれぞれ別のflex itemに
-// なる。**段落が「このsiteは、」「ADR-0003」「に従って…」の3カラムへ割れる。**
-// **公開時に実際にそうなった**（`ADR-`と`0003`がカラム幅に収まらず2行に割れた）。
+// なる。**段落が「このsiteは、」「（リンク）」「に従って…」の3カラムへ割れる。**
+// **公開時に実際にそうなった**（リンクの文字列がカラム幅に収まらず2行に割れた）。
 // `::before`を横に置く目的でflexを使うと、この形の段落では必ず壊れる。
 // `padding-left`と絶対配置なら、字下げの見た目を保ったままinline flowを壊さない。
 .dc-footer-note {

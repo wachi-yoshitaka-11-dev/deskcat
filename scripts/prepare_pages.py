@@ -26,7 +26,7 @@ DRIVE_LETTER_RE = re.compile(r"^[A-Za-z]:")
 PORTAL_FILES = ("_config.yml", "index.md", "404.md")
 
 # 自前layoutは`pages/_layouts/`へ置き、ここに列挙したexact pathだけを公開する
-# （ADR-0009）。`pages/assets/`と同じ考え方であり、列挙外のfileがdirectoryに
+# （#914 の自前layoutの決定）。`pages/assets/`と同じ考え方であり、列挙外のfileがdirectoryに
 # あればbuildを失敗させる。「置いたのに公開されない」も「置いたら黙って公開
 # される」も作らない。
 #

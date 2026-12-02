@@ -7,7 +7,7 @@
 同文書は「同じ語の一覧を2箇所に書くと、片方だけを広げた状態で『走査した』と
 言えてしまう」と明記しており、ここへ複製するとまさにその形になる。
 
-command 3)のgrepは`docs/hardware docs/decisions docs/toolchains`配下のtracked
+command 3)のgrepは`docs/hardware docs/toolchains`配下のtracked
 Markdownしか見ない。GitHubのIssue本文・Pull Request本文・commentはどの引数にも
 入らず、台帳への登録漏れを生む経路になっている（[#289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/289)）。
 

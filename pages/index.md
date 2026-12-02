@@ -32,7 +32,6 @@ DeskCatは、ESP32とRaspberry Pi Zero Wで構成する、机上で静かに振�
 
 - [Governance](docs/governance/README.md)
 - [Hardware Safety Policy](docs/governance/hardware-safety-policy.md)
-- [Architecture Decision Records](docs/decisions/README.md)
 {: .dc-cards .dc-tone-2}
 
 ## ハードウェアと通信

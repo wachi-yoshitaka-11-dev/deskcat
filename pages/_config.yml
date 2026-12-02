@@ -5,7 +5,7 @@ url: https://wachi-yoshitaka-11-dev.github.io
 baseurl: /deskcat
 repository: wachi-yoshitaka-11-dev/deskcat
 # layoutとstylesheetは`pages/_layouts/`と`pages/assets/css/style.scss`が正本で
-# あり、このthemeの出力は生成siteへ届かない（ADR-0009）。
+# あり、このthemeの出力は生成siteへ届かない（#914 の自前layoutの決定）。
 #
 # それでも宣言を残すのは、`theme`keyを削除すると`github-pages` gemの
 # `Configuration::DEFAULTS`が`jekyll-theme-primer`を当てるためである。review済みの

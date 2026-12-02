@@ -454,7 +454,7 @@ HW-TBD-018は、fail-safe sequenceとrecovery／reconnect動作の両方が確�
 
 | 区分 | 対象 |
 |---|---|
-| 対象 | `docs/hardware/`配下、`docs/decisions/`、`docs/toolchains/` |
+| 対象 | `docs/hardware/`配下、`docs/toolchains/` |
 | 対象外 | `docs/backlog/`、`docs/toolchains/version-records/`、Issue本文 |
 
 version-recordは実施時点のsnapshotであり、遡って改変しない。
@@ -465,11 +465,11 @@ version-recordは実施時点のsnapshotであり、遡って改変しない。
 
 ```bash
 # 1) 対象範囲の全出現
-grep -rn "TBD" docs/hardware docs/decisions docs/toolchains \
+grep -rn "TBD" docs/hardware docs/toolchains \
   --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md
 
 # 2) 識別子参照を除いた「本文のTBD」
-grep -rnE "TBD" docs/hardware docs/decisions docs/toolchains \
+grep -rnE "TBD" docs/hardware docs/toolchains \
   --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md \
   | grep -vE "(HW|PROTO)-TBD-[0-9]{3}"
 ```
@@ -491,7 +491,7 @@ grep -rnE "TBD" docs/hardware docs/decisions docs/toolchains \
 2 の絞り込みは次で行う。「TBD台帳」という台帳名も識別子と同じ扱いで外す。
 
 ```bash
-grep -rnE "TBD" docs/hardware docs/decisions docs/toolchains \
+grep -rnE "TBD" docs/hardware docs/toolchains \
   --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md \
   | grep -E "(HW|PROTO)-TBD-[0-9]{3}" \
   | sed -E 's/(HW|PROTO)-TBD-[0-9]{3}//g; s/TBD ?台帳|TBD register//g' \
@@ -552,7 +552,7 @@ patternは2群からなる。**群ごとに正本を1つだけ置く。**同じ�
 ```bash
 # 群A（正本はhardware-bom.md）と群B（正本はこの節）を合わせて走査する。
 grep -rnE "未購入|購入|発注|未選定|未確定|Required|Blocked|手配|調達|未実装|未測定|未確認|未検証" \
-  docs/hardware docs/decisions docs/toolchains \
+  docs/hardware docs/toolchains \
   --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md
 ```
 
