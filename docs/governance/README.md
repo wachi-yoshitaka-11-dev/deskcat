@@ -37,7 +37,7 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 6. Issue、Pull Request、コードコメント
 7. 一般知識またはAIによる推論
 
-「決定のIssue」は、[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)を起票した2026-12-01以降に承認して close した label `type:decision` のIssueを指し、close した時点の本文を読む。それより前に close した label `type:decision` のIssueは6に当たる。そこで決めたことを根拠にするときは、正本の文書にあるものを使い、正本の文書に無いものは決定のIssueとして起票し直す。DeskCat の文書の「決定のIssue」は、どれもこの意味である。
+「決定のIssue」は、[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)を起票した2026-12-01以降に承認して completed で close した label `type:decision` のIssueを指し、close した時点の本文を読む。それより前に close した label `type:decision` のIssueは6に当たる。そこで決めたことを根拠にするときは、正本の文書にあるものを使い、正本の文書に無いものは決定のIssueとして起票し直す。DeskCat の文書の「決定のIssue」は、どれもこの意味である。
 
 現在の指示であっても、電気的または機械的な安全制限を暗黙に上書きしない。指示が危険と思われる場合は、影響する操作を停止し、その根拠とリスクを提示する。
 
