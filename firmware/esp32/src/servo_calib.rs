@@ -74,14 +74,14 @@
 //!   通常の待ち（`delay_ms(公称周期)`。tick単位へ切り上げる）、consoleの処理、判定の後のtick1回（limiterの計算と
 //!   PWMの設定）の分だけ、期限を超えうる。残りが公称周期以下になった周は、tickの整数倍へ切り下げた時間だけ待って止める。
 //! - **`MAX_ACCELERATION_DEG_S2`と速度上限・制御周期の組み合わせが`acceleration_bound_conceded`を立てないことは、
-//!   この実装では確かめていない。**`Limiter::step`のdocは、許容幅の内側で立たないとする（`deskcat_servo`の
+//!   この実装では確かめていない。**`Limiter::step`のdocは、許容幅の内側で立たないとする（`deskcat_core::safety`の
 //!   `tests/trajectory.rs`の組み合わせで1度も立たなかった）が、この校正buildの値で確かめた試験は無い。
 //!   立てば`TickError::AccelerationConceded`でlatchし、回を終える（出力しない）。
 
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
-use deskcat_servo::{
+use deskcat_core::safety::{
     drain::drain_bounded, parse_debug_line, Cap, CommandSource, ControlPeriod, LimiterCounters,
     LimitsError, MotionCatalog, MotionRequest, PositionRange, Rejection, ServoLimits,
 };
@@ -171,7 +171,7 @@ fn classify(line: &str) -> Command<'_> {
     }
 }
 
-/// 拒否の理由。名前は`deskcat_servo::Rejection`の変数名をそのまま出し、校正buildが足す3つを足す。
+/// 拒否の理由。名前は`deskcat_core::safety::Rejection`の変数名をそのまま出し、校正buildが足す3つを足す。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Refusal {
     Limiter(Rejection),

@@ -8,9 +8,11 @@
 //! command ageの拒否条件は`PROTO-TBD-013`のままである。この型は後二者を判定しない。
 //! retired `sid`の保持は`PROTO-TBD-011`であり、firmwareの`PiSession`が扱う。
 
-use deskcat_core::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
+use crate::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
 
-use crate::{CommandSource, DedupOutcome, MotionCatalog, MotionDedup, MotionRequest, Rejection};
+use crate::safety::{
+    CommandSource, DedupOutcome, MotionCatalog, MotionDedup, MotionRequest, Rejection,
+};
 
 /// Pi sessionと`ESP32` bootの現在状態。firmwareが受信ごとに渡す。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

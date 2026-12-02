@@ -18,7 +18,7 @@
 // 検査が緩くなる。近似で足りる箇所では`EPSILON`を明示的に使っている。
 #![allow(clippy::float_cmp)]
 
-use deskcat_servo::{
+use deskcat_core::safety::{
     Cap, CommandSource, ControlPeriod, Limiter, LimiterCounters, MotionCatalog, MotionRequest,
     PositionRange, Rejection, ServoLimits,
 };
@@ -787,7 +787,7 @@ fn an_inconsistent_control_period_is_refused() {
         assert!(
             matches!(
                 ControlPeriod::new(nominal, tolerance),
-                Err(deskcat_servo::LimitsError::InvalidControlPeriod)
+                Err(deskcat_core::safety::LimitsError::InvalidControlPeriod)
             ),
             "period ({nominal}, {tolerance}) must be refused"
         );
@@ -811,7 +811,7 @@ fn a_control_period_whose_upper_bound_overflows_is_refused() {
     assert!(
         matches!(
             ControlPeriod::new(f32::MAX, f32::MAX / 2.0),
-            Err(deskcat_servo::LimitsError::InvalidControlPeriod)
+            Err(deskcat_core::safety::LimitsError::InvalidControlPeriod)
         ),
         "a period whose nominal + tolerance is not finite must be refused"
     );
@@ -994,7 +994,7 @@ fn counters_saturate_instead_of_wrapping() {
 fn a_cap_whose_approved_value_exceeds_its_hard_bound_is_refused() {
     assert!(matches!(
         Cap::new(TEST_MAX_VELOCITY_HARD, TEST_MAX_VELOCITY, "max_velocity"),
-        Err(deskcat_servo::LimitsError::ApprovedExceedsHard {
+        Err(deskcat_core::safety::LimitsError::ApprovedExceedsHard {
             field: "max_velocity"
         })
     ));
@@ -1004,11 +1004,11 @@ fn a_cap_whose_approved_value_exceeds_its_hard_bound_is_refused() {
 fn a_negative_or_non_finite_cap_is_refused() {
     assert!(matches!(
         Cap::new(-1.0, TEST_MAX_VELOCITY, "max_velocity"),
-        Err(deskcat_servo::LimitsError::Negative { .. })
+        Err(deskcat_core::safety::LimitsError::Negative { .. })
     ));
     assert!(matches!(
         Cap::new(f32::NAN, TEST_MAX_VELOCITY, "max_velocity"),
-        Err(deskcat_servo::LimitsError::NotFinite { .. })
+        Err(deskcat_core::safety::LimitsError::NotFinite { .. })
     ));
 }
 
@@ -1022,7 +1022,7 @@ fn a_position_range_that_is_not_nested_is_refused() {
             TEST_APPROVED_MAX,
             TEST_HARD_MAX
         ),
-        Err(deskcat_servo::LimitsError::RangeOutOfOrder)
+        Err(deskcat_core::safety::LimitsError::RangeOutOfOrder)
     ));
     assert!(matches!(
         PositionRange::new(
@@ -1031,7 +1031,7 @@ fn a_position_range_that_is_not_nested_is_refused() {
             TEST_HARD_MAX,
             TEST_APPROVED_MAX
         ),
-        Err(deskcat_servo::LimitsError::RangeOutOfOrder)
+        Err(deskcat_core::safety::LimitsError::RangeOutOfOrder)
     ));
     assert!(matches!(
         PositionRange::new(
@@ -1040,7 +1040,7 @@ fn a_position_range_that_is_not_nested_is_refused() {
             TEST_APPROVED_MIN,
             TEST_HARD_MAX
         ),
-        Err(deskcat_servo::LimitsError::RangeOutOfOrder)
+        Err(deskcat_core::safety::LimitsError::RangeOutOfOrder)
     ));
 }
 
@@ -1062,7 +1062,7 @@ fn a_neutral_outside_the_approved_range_is_refused() {
             Cap::new(TEST_MAX_ACCELERATION, TEST_MAX_ACCELERATION_HARD, "a").expect("cap"),
             Cap::new(TEST_MAX_STEP, TEST_MAX_STEP_HARD, "s").expect("cap"),
         ),
-        Err(deskcat_servo::LimitsError::NeutralOutsideApprovedRange)
+        Err(deskcat_core::safety::LimitsError::NeutralOutsideApprovedRange)
     ));
 }
 

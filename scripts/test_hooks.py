@@ -805,7 +805,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "firmware/esp32/src/main.rs",
             "crates/deskcat-core/src/protocol/mod.rs",
             "crates/deskcat-core/src/protocol/duplicate.rs",
-            "crates/deskcat-servo/src/lib.rs",
+            "crates/deskcat-core/src/safety/mod.rs",
             "docs/protocol/esp32-pi-protocol.md",
             "docs/hardware/gpio-assignment.md",
             "docs/hardware/power-budget.md",

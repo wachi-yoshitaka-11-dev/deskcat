@@ -67,12 +67,14 @@
 //!
 //! [`servo-safety-limits.md`の`Command処理`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md#command処理
 
+use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
 
-use deskcat_core::protocol::ErrorCode;
+use crate::protocol::ErrorCode;
 
-use crate::counters::{ClampReport, LimiterCounters};
-use crate::limits::{ControlPeriod, LimitsError, ServoLimits};
+use crate::safety::counters::{ClampReport, LimiterCounters};
+use crate::safety::limits::{ControlPeriod, LimitsError, ServoLimits};
 
 /// Commandの出所。
 ///
@@ -161,7 +163,7 @@ pub enum Rejection {
     ///
     /// §5.3 が「実行中trajectoryによるresourceの一時的な占有」を`busy`としている。
     /// **[`Limiter::admit`]は返さない。**占有の判定は、trajectoryを持つ呼び出し側が行い、
-    /// [`crate::MotionDedup::admit_once`]の`admit`のclosureから返す。そのため
+    /// [`crate::safety::MotionDedup::admit_once`]の`admit`のclosureから返す。そのため
     /// [`LimiterCounters`]には数えない（Protocolの`busy` counterが数える）。
     Busy,
 }
@@ -198,7 +200,7 @@ impl fmt::Display for Rejection {
     }
 }
 
-impl std::error::Error for Rejection {}
+impl core::error::Error for Rejection {}
 
 /// [`Limiter::admit`]を通ったtarget。
 ///
@@ -579,7 +581,9 @@ impl Limiter {
         }
         // 1 stepで進みうる距離は、契約が許す**最大**の間隔で決まる。
         let quantum = unit * self.period.longest_s();
-        let steps = (((1.0 + 8.0 * distance / quantum).sqrt() - 1.0) / 2.0).floor();
+        // `f32::sqrt`と`f32::floor`はstdにしか無いので、no_stdでは`libm`の同じ計算を使う（#903の作業リスト4a）。
+        // 結果がstdとビット単位で一致することは`tests/safety_libm_parity.rs`が確かめる。
+        let steps = libm::floorf((libm::sqrtf(1.0 + 8.0 * distance / quantum) - 1.0) / 2.0);
         let ramp = steps.max(0.0) * unit;
 
         // 今回の step で境界を越えないための上限は、実際の間隔で決まる。

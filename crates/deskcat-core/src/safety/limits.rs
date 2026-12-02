@@ -27,7 +27,7 @@
 //! `calibrated pulse conversion`（`Command処理`の後段）はこのcrateの範囲外であり、
 //! calibration値（`HW-TBD-010`）が未確定なため単位を確定できない。
 //!
-//! [`Limiter`]: crate::Limiter
+//! [`Limiter`]: crate::safety::Limiter
 //! [`docs/hardware/servo-safety-limits.md`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md
 //! [Hardware Safety Policy]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/governance/hardware-safety-policy.md
 //! [`servo-safety-limits.md`の`Command処理`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md#command処理
@@ -102,7 +102,7 @@ impl fmt::Display for LimitsError {
     }
 }
 
-impl std::error::Error for LimitsError {}
+impl core::error::Error for LimitsError {}
 
 /// 上限1つ分の、`承認値`と`設定可能なhard bound`。
 ///
@@ -254,7 +254,7 @@ impl PositionRange {
 /// `秒あたり受理motion command数`、`Command timeout`）は**この型が持たない。**
 /// 時間と電流に関わる強制はこのcrateの範囲外である。
 ///
-/// [`Limiter`]: crate::Limiter
+/// [`Limiter`]: crate::safety::Limiter
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ServoLimits {
     position: PositionRange,
@@ -360,8 +360,8 @@ impl ServoLimits {
 /// **正本の値ではない**）。**違反ではなく遅さとして現れるので、実測のjitterに見合う
 /// 最小の幅を渡すこと。**
 ///
-/// [`Limiter::step`]: crate::Limiter::step
-/// [`ClampReport::acceleration_bound_conceded`]: crate::ClampReport::acceleration_bound_conceded
+/// [`Limiter::step`]: crate::safety::Limiter::step
+/// [`ClampReport::acceleration_bound_conceded`]: crate::safety::ClampReport::acceleration_bound_conceded
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ControlPeriod {
     nominal_s: f32,

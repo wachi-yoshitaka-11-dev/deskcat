@@ -4,15 +4,15 @@
 //! 下の`MotionDispatch`は使わない））。
 //!
 //! UART0のconsole（stdin）を別threadで読み、`MOTION <name> <target>`の形の行を main loop へ渡す。
-//! 行の読み方は`deskcat_servo::parse_debug_line`、判定は`crate::pi_link::PiLink::on_debug_line`を通る
-//! `deskcat_servo::MotionDispatch::handle_debug`である。**この module は読んで渡すだけで、
+//! 行の読み方は`deskcat_core::safety::parse_debug_line`、判定は`crate::pi_link::PiLink::on_debug_line`を通る
+//! `deskcat_core::safety::MotionDispatch::handle_debug`である。**この module は読んで渡すだけで、
 //! `boot`の確立もcatalogも判定しない。**debug経路だけが飛ばせる検査は、Piのsession（`sid`）とduplicate（`id`）だけである
 //! （`handle_debug`のdoc）。
 //!
 //! **このbuildもservoを駆動しない。**`LimitedServo`も`Limiter`も作らず、`Sg90`・LEDC・`SERVO-PWM`（GPIO27）にも
 //! 触れない（`crate::pi_link`のmodule doc「`play_motion`」）。catalogは空のままなので、**debugの指示も全て
 //! `UnknownMotion`で拒否され、logに残る。**debugの指示がPi由来と同じ`Limiter`（同じcounter）へ届くことは、
-//! `deskcat_servo`のhost testが示す範囲であり、firmwareでは`LimitedServo`を作る後続の変更まで届かない。
+//! `deskcat_core::safety`のhost testが示す範囲であり、firmwareでは`LimitedServo`を作る後続の変更まで届かない。
 //!
 //! **別threadで読む。**`stdin.read`が入力を待つのか`WouldBlock`を返すのかは、`crate::touch`と同じく
 //! どちらでもmain loopが止まらないようにするためである（`touch_console`が実機で動いた前例は
@@ -22,7 +22,7 @@ use std::io::{ErrorKind, Read};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use deskcat_servo::MAX_DEBUG_LINE_BYTES;
+use deskcat_core::safety::MAX_DEBUG_LINE_BYTES;
 
 /// 読み取りthreadが1回に読む上限（byte）。
 const READ_BYTES: usize = 32;

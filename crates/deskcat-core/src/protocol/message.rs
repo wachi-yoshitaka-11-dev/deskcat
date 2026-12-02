@@ -12,9 +12,9 @@
 //! 受理する名前は、firmwareのmotion catalogが持つ方針である。motion名をこのcrateに書くと
 //! `PROTO-TBD-008`を先取りするためである。`speed`と`repeat`の上限値も、ここでは決めない。
 //! 型の幅が縛るだけである。**受信した`play_motion`をcatalogと上限で判定してservoへ渡す経路は、まだ無い（`pi_link.rs`は拒否ACKまでで、servoへ渡さない）**
-//! （§5.3、`firmware/esp32`の`pi_link.rs`）。catalogの型（`deskcat-servo`の`MotionCatalog`。
+//! （§5.3、`firmware/esp32`の`pi_link.rs`）。catalogの型（`crate::safety`の`MotionCatalog`。
 //! 既定は空で何も受理しない）と、名前が無いときの拒否（`Rejection::UnknownMotion`）は
-//! `deskcat-servo`にある。まだ無いのは、catalogの中身の名前と、`speed`／`repeat`の上限である。
+//! `crate::safety`にある。まだ無いのは、catalogの中身の名前と、`speed`／`repeat`の上限である。
 //! 上限値は、決める前に、安全要件の5項目に効くかを`docs/governance/hardware-safety-policy.md`で
 //! 判定する。上限が決まる前にmotionを受理しない（§5.3の有効化の条件）。
 //!
@@ -342,8 +342,8 @@ pub struct ServoStatus {
 /// `status.payload.servo.limiter`（§4.6）。servo limiterのclampとrejectionの累計。
 ///
 /// **`ProtocolCounters`とは別である。**`ProtocolCounters`はwireの拒否と抑制を数える（§4.6の表）。
-/// こちらはlimiterが作用した回数であり、`deskcat-servo`の`LimiterCounters`と1対1に対応する
-/// （変換は`deskcat-servo`の`From<LimiterCounters>`が持つ。全fieldを書かないとcompileが通らない）。
+/// こちらはlimiterが作用した回数であり、`crate::safety`の`LimiterCounters`と1対1に対応する
+/// （変換は`crate::safety`の`From<LimiterCounters>`が持つ。全fieldを書かないとcompileが通らない）。
 /// 各fieldの意味と飽和の扱いは`LimiterCounters`が正本である。
 /// **field名を短くしたのは、`status`の行が[`limits::MAX_LINE_BYTES`]に収まるためである**
 /// （`limits::MAX_STATE_NAME_BYTES`のdoc）。対応表は§4.6にある。

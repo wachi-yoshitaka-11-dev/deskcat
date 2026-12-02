@@ -124,7 +124,7 @@ impl DuplicatePolicy {
 
 /// [`DuplicateHistory::lookup`]の結果。
 ///
-/// **`#[non_exhaustive]`にしない。**別のcrate（`deskcat-serial`、`deskcat-servo`）の`match`が
+/// **`#[non_exhaustive]`にしない。**別のcrate（`deskcat-serial`）と`crate::safety`（移す前の`deskcat-servo`）の`match`が
 /// 網羅的であることを保ち、種類を足したときにcompileで止めるためである。`_`の腕で受けると、
 /// 新しい種類を黙って「実行する」側か「実行しない」側へ倒すことになる。`deskcat-serial`に
 /// あった間は同じcrateの中の`match`だけだったので、付いていても網羅的に書けた。

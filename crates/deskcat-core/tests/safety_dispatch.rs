@@ -6,7 +6,7 @@
 use core::time::Duration;
 
 use deskcat_core::protocol::{DuplicatePolicy, ErrorCode, Frame, Message, decode_line};
-use deskcat_servo::{
+use deskcat_core::safety::{
     DedupOutcome, MotionCatalog, MotionDecision, MotionDispatch, MotionSession, Rejection,
 };
 

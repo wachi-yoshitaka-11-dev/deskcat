@@ -87,7 +87,7 @@ CIでの成否は、この変更を含むPull Requestのcheck結果で確認す�
 
 **`mem-probe-23` feature（[#23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)）を有効にする場合は、既定構成に加えて`cargo clippy`と`cargo build`へ`--features mem-probe-23,face-21,tap-21`を足したものも通す。**製品buildと同じ構成（`face-21`と`tap-21`は製品経路のcfgを持つ。ただしタッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）に、空きheapと main taskのstackのlogを足す試験buildである。`bringup-display-13`とも組み合わせられ、`env-sample-16`・`accel-sample-15`・`touch-sample-14`・`touch-lcd-14`・`bringup-i2c-15-16`・`bringup-led-514`・`bench-servo-test-17`・`debug-motion-19`とは併用できない（`compile_error!`）。**このfeatureのbuildだけが`unsafe`を持つ。**`firmware/esp32/src/main.rs`の先頭の`cfg_attr`が`unsafe_code`の水準を持ち、featureなしのbuildは`forbid`のままである。firmware CIの`Build test modes`がこの構成を確認する。build-onlyであり、実機の通電の記録は無い。
 
-**`link-gap-20` feature（[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`の実測用）を有効にする場合は、既定構成に加えて`cargo clippy`と`cargo build`へ`--features link-gap-20`と`--features link-gap-20,no-touch-487`を足したものも通す。**現在のPi sessionのframeの到着の間隔を数え、health snapshotと同じ周期で1行logへ出す試験buildである。`LINK_LOSS_TIMEOUT_MS`・`LinkWatch`の判定・servo出力は変えず、`unsafe`を持たない。製品経路のcfgを外さず（`no-touch-487`と同じ扱い）、併用してよいのは`no-touch-487`だけである（`compile_error!`）。数える部分（`RxGapStats`）は`crates/deskcat-servo`にあり、hostの`cargo test --workspace --locked`が確認する。`link-gap-20,no-touch-487`は、develop `befc02d`のbuildを実機で走らせた記録がある（[EXP-066](../hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)）。それより後の版は実機で走らせていない。単独の`link-gap-20`はbuild-onlyであり、実機の通電の記録は無い。firmware CIの`Build test modes`に両構成を足した。CIの結果はこの変更を含むPull Requestのcheckで確認する。
+**`link-gap-20` feature（[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`の実測用）を有効にする場合は、既定構成に加えて`cargo clippy`と`cargo build`へ`--features link-gap-20`と`--features link-gap-20,no-touch-487`を足したものも通す。**現在のPi sessionのframeの到着の間隔を数え、health snapshotと同じ周期で1行logへ出す試験buildである。`LINK_LOSS_TIMEOUT_MS`・`LinkWatch`の判定・servo出力は変えず、`unsafe`を持たない。製品経路のcfgを外さず（`no-touch-487`と同じ扱い）、併用してよいのは`no-touch-487`だけである（`compile_error!`）。数える部分（`RxGapStats`）は`crates/deskcat-core`の`safety`にあり、hostの`cargo test --workspace --locked`が確認する。`link-gap-20,no-touch-487`は、develop `befc02d`のbuildを実機で走らせた記録がある（[EXP-066](../hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)）。それより後の版は実機で走らせていない。単独の`link-gap-20`はbuild-onlyであり、実機の通電の記録は無い。firmware CIの`Build test modes`に両構成を足した。CIの結果はこの変更を含むPull Requestのcheckで確認する。
 
 **`led-no-touch-514` feature（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)）を有効にする場合は、既定構成に加えて`cargo clippy`と`cargo build`へ`--features no-touch-487,led-no-touch-514`を足したものも通す。**`no-touch-487`の製品buildに`crate::led`だけを戻す構成で、`no-touch-487`なしと、それ以外のfeatureとの併用は`compile_error!`で止める。`cargo fmt`にはfeatureを付けない。firmware CIの`Build test modes`にこの構成を足した。CIの結果はこの変更を含むPull Requestのcheckで確認する。実機で通電した記録は[EXP-069](../hardware/experiment-log.md#exp-069-514-の段階的な確認4no-touch-487led-no-touch-514-の-build-を-pi-とつなぎ白と赤の-led-の表示を見た)（develop `addf99e` の build）。
 
@@ -104,12 +104,12 @@ CIでの成否は、この変更を含むPull Requestのcheck結果で確認す�
 `firmware/esp32` は root workspace から `exclude` している。firmware の manifest は
 `[workspace]` 節を持たないため、**exclude を外すと firmware の build が壊れる。**
 
-firmware は `crates/deskcat-servo` と `crates/deskcat-core` を path dependency で使う
-（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)。`deskcat-servo` は元の決定の追記。`deskcat-core` は、元の決定が決めた `deskcat-protocol` と、元の決定の追記で足した `deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch` と `deskcat-env` を #903 で束ねたもの）。
-**これらの crate の `rust-version` は host と ESP toolchain の両方を満たす下限にしてある。**
+firmware は `crates/deskcat-core` を path dependency で使う
+（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)。`deskcat-core` は、元の決定が決めた `deskcat-protocol` と、元の決定の追記で足した `deskcat-servo`・`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch` と `deskcat-env` を #903 で束ねたもの）。
+**この crate の `rust-version` は host と ESP toolchain の両方を満たす下限にしてある。**
 上げると firmware の build が compile 前に停止する。
-**`crates/deskcat-servo/`、`crates/deskcat-core/` を変更したら、host だけでなく ESP32 build も回す。**
-`deskcat-servo` の下限の根拠は [Version Record](version-records/2026-09-29-esp32-build-servo-limiter-native-linux.md) にある。
+**`crates/deskcat-core/` を変更したら、host だけでなく ESP32 build も回す。**
+`deskcat-core` の `safety`（移す前の `deskcat-servo`）の下限の根拠は [Version Record](version-records/2026-09-29-esp32-build-servo-limiter-native-linux.md) にある。
 
 ### flash と serial monitor
 
