@@ -81,12 +81,6 @@ requiredのcheckは、設定の後に開いているPull Requestで required と
 
 設定の前と後の値と戻す手順は、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメントにある。
 
-`Ruff check`は`pull_request`の既定のtypesと`branches: [develop, main]`で起動する。baseを付け替えただけのPull Requestでは起動せず、requiredのまま待ちになる。
-新しいcommitのpushで起動する（範囲は[CONTRIBUTING](../CONTRIBUTING.md#自己レビュー)の「自己レビュー」に従う）。
-
-DependabotのPull Requestも、本文の範囲の欄が要る（`Verify review ranges reach the head`がrequiredのため）。
-範囲の取り方は[CONTRIBUTING](../CONTRIBUTING.md#自己レビュー)の「自己レビュー」に従う（[#917](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/917)・[#918](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/918)）。
-
 **`Review rate limited`はcheckが`pass`と表示されGitHubは止めない**ため、その確認は手作業として残している（[CONTRIBUTING](../CONTRIBUTING.md#githubが強制しないもの)）。
 
 ### developの削除の禁止
