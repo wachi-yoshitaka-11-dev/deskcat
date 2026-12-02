@@ -141,6 +141,7 @@ heartbeat 1 本目より前の出力。**host 側の serial port が USB enumera
 **2026-08-26 に検証した**（[#11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11) の前半）。
 Raspberry Pi Direct Build profile の端末で、source tree の root にて実行する。
 **ESP32 toolchain は要らない。**
+**下の block の最後の行（`-p deskcat-protocol`）は、移す前の記録であり、今は走らない**（#903 で crate が無くなった。下の注を参照）。
 
 ```bash
 cargo build --locked -p deskcat-serial

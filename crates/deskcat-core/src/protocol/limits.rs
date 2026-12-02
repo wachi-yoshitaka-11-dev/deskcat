@@ -11,7 +11,7 @@
 //!
 //! この場合`encode_line`が[`crate::protocol::ErrorCode::LineTooLong`]を返すため、黙って上限を
 //! 超えた行がwireへ出ることはない。しかし「field上限を守れば行長も収まる」とは言えない。
-//! `tests/limits.rs`が検査しているのは、**escapeが起きない文字での**worst caseだけである。
+//! `tests/protocol_limits.rs`が検査しているのは、**escapeが起きない文字での**worst caseだけである。
 //! escapeを含むworst caseは同fileが別testで「検出されること」を固定している。
 //!
 //! escape後のwire sizeまで含めた上限の確定は`PROTO-TBD-002`に含める。
@@ -90,7 +90,7 @@ pub const MAX_DETAIL_BYTES: usize = 128;
 /// （field名を短くしてもなお超えた）。state名はこの上限が6か所（`display.state`・`display.expression`・
 /// `servo.state`・`sensors`の3つ）に効くため、下げると行長の余裕が最も大きく空く。
 /// **既知のstate名とexpression名の最長は`surprised`（9 byte）である**
-/// （`tests/limits.rs`の`known_state_names_fit_in_the_limit`が検査する）。
+/// （`tests/protocol_limits.rs`の`known_state_names_fit_in_the_limit`が検査する）。
 pub const MAX_STATE_NAME_BYTES: usize = 16;
 
 /// `show_text.text`のbyte上限。
@@ -98,7 +98,7 @@ pub const MAX_STATE_NAME_BYTES: usize = 16;
 /// **行長から計算した値であり、表示の都合で決めた値ではない。**escapeが起きない文字で
 /// `text`をこの長さまで詰め、envelopeの全integerを宣言した幅の最大値に、`duration_ms`を
 /// `u32`の最大値にした行が、改行を含めてちょうど[`MAX_LINE_BYTES`]になる。1 byte増やすと収まらないことを
-/// `tests/limits.rs`が検査する。
+/// `tests/protocol_limits.rs`が検査する。
 ///
 /// §5.4が求めるLCDのlayoutとmemoryに基づく上限は`PROTO-TBD-007`（layoutとmemoryの測定）
 /// であり、この値より小さくなりうる。**この値をlayout上の上限として扱わない。**

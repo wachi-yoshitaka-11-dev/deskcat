@@ -119,7 +119,7 @@ impl Message {
     ///
     /// [`Self::type_str`]の逆写像である。上限付きprefixからの復元（[`crate::protocol::prefix`]）が、
     /// 所有権を持たずにtypeを判定するために使う。綴りが両方向で一致していることは、
-    /// `tests/conformance.rs`が共有fixtureの`expect.type`に対して検査する。
+    /// `tests/protocol_conformance.rs`が共有fixtureの`expect.type`に対して検査する。
     #[must_use]
     pub fn known_type_name(name: &[u8]) -> Option<&'static str> {
         Self::TYPE_NAMES
@@ -510,7 +510,7 @@ pub enum ExpressionName {
 }
 
 impl ExpressionName {
-    /// 全ての名前。`status.display.expression`のbyte上限の検査（`tests/limits.rs`）が列挙に使う。
+    /// 全ての名前。`status.display.expression`のbyte上限の検査（`tests/protocol_limits.rs`）が列挙に使う。
     pub const ALL: [Self; 8] = [
         Self::Neutral,
         Self::Happy,
