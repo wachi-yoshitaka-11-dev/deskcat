@@ -791,10 +791,10 @@ fn run_motion(
         match tick_result {
             // 何も出力しなかった（targetが無い、基準のtick、または間引いたtick）。位置は最後に出力した値のままにする。
             Ok(None) => {}
-            Ok(Some(setpoint)) => {
+            Ok(Some(applied)) => {
                 output_trace.record_raw(this_tick);
                 // 出力したtickの位置だけを「出した位置」とする（間引いたtickでは`Limiter`は進まず、`Setpoint`も作られない）。
-                position = setpoint.position();
+                position = applied.position();
                 position_min = position_min.min(position);
                 position_max = position_max.max(position);
                 if (position - target).abs() <= REACHED_TOLERANCE_DEG {

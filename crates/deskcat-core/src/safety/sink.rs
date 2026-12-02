@@ -8,8 +8,8 @@
 use crate::protocol::PlayMotion;
 
 use crate::safety::{
-    AdmittedTarget, CommandSource, DebugRefusal, Limiter, LimiterCounters, MotionDecision,
-    MotionDispatch, MotionRequest, MotionSession, Rejection, Setpoint,
+    AdmittedTarget, Applied, CommandSource, DebugRefusal, Limiter, LimiterCounters, MotionDecision,
+    MotionDispatch, MotionRequest, MotionSession, Rejection,
 };
 
 /// motion commandを`Limiter::admit`へ通す入口。Piとdebugは同じ実装へ届く。
@@ -127,12 +127,12 @@ pub trait Drive {
     /// `stop`の失敗。
     type StopError;
 
-    /// 1 tick進める。`Some`は出力した位置。
+    /// 1 tick進める。`Some`は出力した値の報告（[`Applied`]。出力の口が`Setpoint`を消費して返したもの）。
     ///
     /// # Errors
     ///
     /// 出力できず、以後も出さない失敗。
-    fn tick(&mut self) -> Result<Option<Setpoint>, Self::TickError>;
+    fn tick(&mut self) -> Result<Option<Applied>, Self::TickError>;
 
     /// 出力を止める。
     ///
@@ -147,8 +147,8 @@ pub trait Drive {
 pub enum DriveOutcome<T, S> {
     /// 出力しなかった（targetが無い、または間引いた）。
     Idle,
-    /// 出力した。
-    Output(Setpoint),
+    /// 出力した。値は出した値の報告である。
+    Output(Applied),
     /// `tick`が失敗したので`stop`を呼んだ。**`stop`の失敗は握りつぶさずここに残す。**
     Stopped {
         /// `tick`の失敗。
@@ -162,7 +162,7 @@ pub enum DriveOutcome<T, S> {
 pub fn drive_tick<D: Drive>(drive: &mut D) -> DriveOutcome<D::TickError, D::StopError> {
     match drive.tick() {
         Ok(None) => DriveOutcome::Idle,
-        Ok(Some(setpoint)) => DriveOutcome::Output(setpoint),
+        Ok(Some(applied)) => DriveOutcome::Output(applied),
         Err(tick_error) => DriveOutcome::Stopped {
             tick_error,
             stop: drive.stop(),

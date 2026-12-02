@@ -191,7 +191,7 @@ impl Drive for FakeDrive {
     type TickError = &'static str;
     type StopError = &'static str;
 
-    fn tick(&mut self) -> Result<Option<deskcat_core::safety::Setpoint>, &'static str> {
+    fn tick(&mut self) -> Result<Option<deskcat_core::safety::Applied>, &'static str> {
         match self.ticks.remove(0) {
             Ok(_) => Ok(None),
             Err(err) => Err(err),

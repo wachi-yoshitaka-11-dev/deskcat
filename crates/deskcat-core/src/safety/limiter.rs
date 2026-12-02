@@ -252,7 +252,11 @@ pub struct MotionRequest<'a> {
 /// 1 step分の出力。
 ///
 /// **この型を呼び出し側で作れない。**[`Limiter::step`]だけが作る。
-#[derive(Debug, Clone, Copy, PartialEq)]
+///
+/// **`Clone`と`Copy`を持たない。**出力の口は`Setpoint`を値で受け取って消費し、出した値の報告として
+/// [`Applied`]を返す（[`Setpoint::into_applied`]）。同じ`Setpoint`を2回出せないので、古い値を後で
+/// 出し直して速度と加速度の制限を通らずに位置を跳ばす経路が型の上で無い（#903の作業リスト4b）。
+#[derive(Debug, PartialEq)]
 pub struct Setpoint {
     position: f32,
     velocity: f32,
@@ -267,7 +271,7 @@ impl Setpoint {
     /// `承認値`の範囲は`設定可能なhard bound`の内側なので、hard boundも超えない
     /// （受け入れ条件2）。
     #[must_use]
-    pub const fn position(self) -> f32 {
+    pub const fn position(&self) -> f32 {
         self.position
     }
 
@@ -275,19 +279,70 @@ impl Setpoint {
     ///
     /// 大きさが`最大速度`の`承認値`を超えないことが型の契約である。
     #[must_use]
-    pub const fn velocity(self) -> f32 {
+    pub const fn velocity(&self) -> f32 {
         self.velocity
     }
 
     /// Commandの出所。
     #[must_use]
-    pub const fn source(self) -> CommandSource {
+    pub const fn source(&self) -> CommandSource {
         self.source
     }
 
     /// このstepで作用したclamp。machine-readableな報告に使う。
     #[must_use]
-    pub const fn clamps(self) -> ClampReport {
+    pub const fn clamps(&self) -> ClampReport {
+        self.clamps
+    }
+
+    /// 出力した後に、出した値の報告へ変える。**`Setpoint`を消費する。**
+    ///
+    /// 出力の口が、出力に成功した後に呼ぶ。[`Applied`]は報告であり、出力の口へ渡せない。
+    #[must_use]
+    pub const fn into_applied(self) -> Applied {
+        Applied {
+            position: self.position,
+            velocity: self.velocity,
+            source: self.source,
+            clamps: self.clamps,
+        }
+    }
+}
+
+/// 出力した[`Setpoint`]の報告（log・試験の記録用）。
+///
+/// **出力の口へ渡せない。**作れるのは[`Setpoint::into_applied`]だけで、`Setpoint`を消費する。
+/// 読み出しは`Setpoint`と同じ名前と型である。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Applied {
+    position: f32,
+    velocity: f32,
+    source: CommandSource,
+    clamps: ClampReport,
+}
+
+impl Applied {
+    /// 出したstepの終端位置（command単位）。[`Setpoint::position`]と同じ値である。
+    #[must_use]
+    pub const fn position(&self) -> f32 {
+        self.position
+    }
+
+    /// 出したstepの終端速度（command単位毎秒）。[`Setpoint::velocity`]と同じ値である。
+    #[must_use]
+    pub const fn velocity(&self) -> f32 {
+        self.velocity
+    }
+
+    /// Commandの出所。[`Setpoint::source`]と同じ値である。
+    #[must_use]
+    pub const fn source(&self) -> CommandSource {
+        self.source
+    }
+
+    /// 出したstepで作用したclamp。[`Setpoint::clamps`]と同じ値である。
+    #[must_use]
+    pub const fn clamps(&self) -> ClampReport {
         self.clamps
     }
 }
