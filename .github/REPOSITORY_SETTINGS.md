@@ -32,7 +32,7 @@
 
 - [x] 存在しないstatus checkを必須にしない
 - [x] 必須承認review数は`0`（所有者は自分のPull RequestをGitHubでapproveできないため。REST APIの`required_approving_review_count`は「0 to not require reviewers」）
-- [x] pathで絞らずに毎回走るcheckをrequiredにした（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。pathで絞っているPages（`Build and validate`）、Firmware（`Format, lint, and build`）、Host（`Format, lint, and test`）はrequiredにしていない。pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるためである。常に起動する形へ変えるかは[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト6で決める
+- [x] pathで絞らないcheckをrequiredにした（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。pathで絞っているPages（`Build and validate`）、Firmware（`Format, lint, and build`）、Host（`Format, lint, and test`）はrequiredにしていない。pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるためである。常に起動する形へ変えるかは[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト6で決める
 - branchの最新化（`strict`）は必須にしない（`false`）。必須にすると`develop`が進むたびに開いているPull Requestへ`develop`を取り込むことになり、merge-baseが動いて本文のレビューの範囲を取り直すことになる
 - [ ] 外部contributionにreviewを必須化
 - 必須承認review数: 外部contribution受付時は`1`
@@ -71,7 +71,7 @@ required_conversation_resolution: true
 |---|---|---|
 | `required_conversation_resolution` | **`true`** | 本設定の目的。未解決threadがあると`mergeStateStatus`が`BLOCKED`になる |
 | `required_pull_request_reviews` | 有り、`required_approving_review_count` **`0`**（ほかの3項目は`false`） | CONTRIBUTINGの「repositoryへの変更は必ずPull Requestを通す」をGitHub側で強制する。承認数は上記「Branch protectionの時期」 |
-| `required_status_checks` | `strict` `false`。checks（どれもapp_id 15368＝GitHub Actions）：`Ruff check`、`Check hardware and stress scripts`、`Verify review ranges reach the head`、`Verify wiring figure is updated with wiring records` | pathで絞らずに毎回走るcheckだけを選んだ。app_idを指定し、ほかのappが同じ名前のcheckを出しても満たさないようにする |
+| `required_status_checks` | `strict` `false`。checks（どれもapp_id 15368＝GitHub Actions）：`Ruff check`、`Check hardware and stress scripts`、`Verify review ranges reach the head`、`Verify wiring figure is updated with wiring records` | pathで絞らないcheckだけを選んだ。app_idを指定し、ほかのappが同じ名前のcheckを出しても満たさないようにする |
 | `allow_force_pushes` | `false` | force pushを禁止 |
 | `allow_deletions` | `false` | Rulesetに加えてprotection側でも削除を防ぐ |
 | `enforce_admins` | **`true`** | 所有者とAIは同じaccountで動く。`false`だと、上の設定がそのaccountを止めない（GitHubの文書は、既定ではbranch protectionの制限が管理者に適用されないと書く）。**管理者の直接pushが実際に拒まれることは、まだ試していない** |
@@ -80,6 +80,14 @@ conversation resolutionでblockされることは[PR #88](https://github.com/wac
 requiredのcheckは、設定の後に開いているPull Requestで required として表示されることを確かめた（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメント）。**PRのreopenでcheckが作られるかは未確認である。**
 
 設定の前と後の値と戻す手順は、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメントにある。
+
+**requiredのcheckが作られない場合がある。**`Ruff check`は`pull_request`の既定のtypes（opened、synchronize、reopened）でだけ起動するので、
+Pull Requestのbaseを`develop`へ付け替えても走らず、Pendingのまま止まる。そのときはPull Requestのbranchへpushし直すと、synchronizeで走る。
+
+**DependabotのPull Request**（version updateは`develop`へ来る）は、本文にレビューの範囲が無いので`Verify review ranges reach the head`で落ち、
+`enforce_admins`が`true`のため管理者もmergeできない。レビューを走らせて範囲を本文へ書き足すと、本文の編集（edited）で走り直して通る
+（[#917](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/917)・[#918](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/918)）。
+Dependabotが本文を書き直したら、範囲を書き足し直す。
 
 **`Review rate limited`はcheckが`pass`と表示されGitHubは止めない**ため、その確認は手作業として残している（[CONTRIBUTING](../CONTRIBUTING.md#githubが強制しないもの)）。
 
