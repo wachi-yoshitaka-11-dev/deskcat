@@ -123,7 +123,8 @@ pub use decimation::OutputDecimator;
 pub use dedup::{DedupOutcome, MotionDedup};
 pub use dispatch::{DebugRefusal, MotionDecision, MotionDispatch, MotionSession};
 pub use limiter::{
-    AdmittedTarget, CommandSource, Limiter, MotionCatalog, MotionRequest, Rejection, Setpoint,
+    AdmittedTarget, Applied, CommandSource, Limiter, MotionCatalog, MotionRequest, Rejection,
+    Setpoint,
 };
 pub use limits::{Cap, ControlPeriod, LimitsError, PositionRange, ServoLimits};
 pub use link::{

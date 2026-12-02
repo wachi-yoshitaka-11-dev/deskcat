@@ -3,8 +3,8 @@
 //! `TEST_`の値はこのtestだけの入力であり、途切れの判定時間の値の出所ではない。
 
 use deskcat_core::safety::{
-    CommandSource, Drive, LimiterCounters, LinkVerdict, LinkWatch, MotionRequest, MotionSink,
-    Rejection, Setpoint, StopLatch, fail_safe_on_loss,
+    Applied, CommandSource, Drive, LimiterCounters, LinkVerdict, LinkWatch, MotionRequest,
+    MotionSink, Rejection, StopLatch, fail_safe_on_loss,
 };
 
 /// **test用の値。**
@@ -155,7 +155,7 @@ impl MotionSink for FakeDrive {
 impl Drive for FakeDrive {
     type TickError = ();
     type StopError = ();
-    fn tick(&mut self) -> Result<Option<Setpoint>, ()> {
+    fn tick(&mut self) -> Result<Option<Applied>, ()> {
         Ok(None)
     }
     fn stop(&mut self) -> Result<(), ()> {
