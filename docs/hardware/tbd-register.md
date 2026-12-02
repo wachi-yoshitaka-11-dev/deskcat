@@ -360,7 +360,7 @@ closeしない。**Q&A欄の回答は、それ単独ではこの行を閉じる�
 | 3 | **測定条件の記録** | 同上 | 下記の条件を満たしたことと、満たせなかった条件 |
 | 4 | **合否判定の基準** | 同上 | 判定に使った上限・下限と、その出所 |
 
-**条件ごとの追跡先。**条件1〜3は[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)（サーボ電気動作のcharacterization）の範囲である。同Issueの受け入れ条件は`正確なservo dataを記録した`・`外部電源と電流制限を記録した`・`5 Vと3.3 Vのtransientを取得した`を持つ。**ただし`servoの入力端での電圧測定`を名指ししてはいない。**#17を追跡先に置くのはservoの電気動作の検証がそこへ集約されているためであり、**条件2・3の文言そのものはこの台帳が持つ。****品の特定そのものは`HW-TBD-026`（同じく#17）が持つ。****条件4が待っていた規則は、2026-08-26に[ADR-0017](../decisions/0017-what-counts-as-a-primary-source.md)として決まった。**メーカー自身による仕様書以外の記述（乙）は3条件を満たすときだけ根拠にできる。**この行の`4.8–6 V`は、その乙の条件2（どの品に対する記述かが特定できる）を満たさない**（同名3品があり現物がどれか未確定）。**ADR-0017の乙の条件番号であり、この節の条件1〜4とは別の体系である。****したがって条件4に残るのは規則の判断ではなく、条件1が解けた後の適用であり、それは条件1〜3と同じ#17の範囲である。****`対応Issue`列を#17単独へ改めた**（2026-08-26。従来は#193を併記していた）。**条件そのものも判定基準もここで変えていない。****2026-11-23、#17のcloseの後の残りを受け持つ[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)を起票して列へ足した。**#17の記載は消さない（`closeしたIssue番号の扱い`）。
+**条件ごとの追跡先。**条件1〜3は[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)（サーボ電気動作のcharacterization）の範囲である。同Issueの受け入れ条件は`正確なservo dataを記録した`・`外部電源と電流制限を記録した`・`5 Vと3.3 Vのtransientを取得した`を持つ。**ただし`servoの入力端での電圧測定`を名指ししてはいない。**#17を追跡先に置くのはservoの電気動作の検証がそこへ集約されているためであり、**条件2・3の文言そのものはこの台帳が持つ。****品の特定そのものは`HW-TBD-026`（同じく#17）が持つ。****条件4が待っていた規則は、2026-08-26に決まった（[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定））。**メーカー自身による仕様書以外の記述（乙）は3条件を満たすときだけ根拠にできる。**この行の`4.8–6 V`は、その乙の条件2（どの品に対する記述かが特定できる）を満たさない**（同名3品があり現物がどれか未確定）。**[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定）の乙の条件番号であり、この節の条件1〜4とは別の体系である。****したがって条件4に残るのは規則の判断ではなく、条件1が解けた後の適用であり、それは条件1〜3と同じ#17の範囲である。****`対応Issue`列を#17単独へ改めた**（2026-08-26。従来は#193を併記していた）。**条件そのものも判定基準もここで変えていない。****2026-11-23、#17のcloseの後の残りを受け持つ[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)を起票して列へ足した。**#17の記載は消さない（`closeしたIssue番号の扱い`）。
 
 測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**
 
@@ -649,7 +649,7 @@ commit `52661b9` に対して実行した。**件数は文書を変更すれば�
 | Revision履歴 | 34 | 過去時点の記録。`power-budget.md`と`hardware-bom.md`のRevision履歴が長いため件数が大きい |
 | 規則文・状態ラベル・確定済み記述 | 23 | 表header、`Required`／`Blocked`の凡例、確定済みの購入履歴への言及など |
 | 発注状態のみ | 21 | 部品は決まっており購入していないだけ。**調達はIssueで追う**（[購入待ちリスト](hardware-bom.md#購入待ちリスト)節が方針を持つ） |
-| 文書運用・toolchain状態 | 13 | ADR-0002／0004／0007、[machine-profiles.md](../toolchains/machine-profiles.md)、toolchain索引。安全・電気・機械項目ではない |
+| 文書運用・toolchain状態 | 13 | [当時の役割別の開発環境の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0002-role-based-development-environments.md)、[当時のbranch運用の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0004-main-develop-branch-strategy.md)、[当時のreview範囲の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0007-review-scope-and-self-review.md)、[machine-profiles.md](../toolchains/machine-profiles.md)、toolchain索引。安全・電気・機械項目ではない |
 | 未分類 | 0 | — |
 | **新規登録** | **2行（1件）** | **`HW-TBD-032`**（`LCD-RST`／`LCD-CS`のpull-upと`LCD-BL`のpull-down）。[gpio-assignment.md](gpio-assignment.md#信号inventory)の受け入れchecklistが「**未実装のため要対応**」と書いていたが、`HW-TBD-027`は`SERVO-PWM`のpull-downだけを対象としており含んでいなかった |
 

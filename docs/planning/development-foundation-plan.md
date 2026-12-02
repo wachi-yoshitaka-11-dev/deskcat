@@ -26,13 +26,13 @@
 |---|---|---|
 | 0: リポジトリ安全確認 | 完了 | `docs/runbooks/repository-safety-baseline.md` |
 | 1: AI エージェント基盤 | 完了 | `AGENTS.md`、`docs/governance/` |
-| 2: リポジトリ構成 | 完了 | ADR-0001、責務 README |
+| 2: リポジトリ構成 | 完了 | [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md)、責務 README |
 | 3: ハードウェア基準資料 | 進行中 | 資料作成済み。実部品の型番・回路・実測待ち |
 | 4: README／GitHub 基盤 | 完了 | ラベル、マイルストーン、脆弱性報告、`main`最小保護を適用済み。文書言語を日本語中心に統一し、commit `19853d0`で`origin/main`へ公開済み |
-| 4A: 公開ドキュメント基盤 | 完了 | [ADR-0003](../decisions/0003-public-documentation-publishing.md)に従い、[#26](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/26)のPagesと[#27](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/27)のWiki入口を公開し、read-backを確認済み |
+| 4A: 公開ドキュメント基盤 | 完了 | [当時の公開の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0003-public-documentation-publishing.md)（Wiki の部分はやめた決定）に従い、[#26](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/26)のPagesと[#27](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/27)のWiki入口を公開し、read-backを確認済み |
 | 5: 初期バックログ | 完了 | 初期Issue 24件を[#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)〜[#24](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/24)として作成し、GitHubへlive statusを移行済み |
 | 6: 実装開始ゲート | レビュー済み・未通過 | `docs/runbooks/implementation-readiness-review.md` |
-| #5の作業区分a: 開発環境の情報整理 | 完了 | `docs/toolchains/`、役割別 setup runbook、ADR-0002 |
+| #5の作業区分a: 開発環境の情報整理 | 完了 | `docs/toolchains/`、役割別 setup runbook、[当時の役割別の開発環境の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0002-role-based-development-environments.md) |
 | #5の作業区分b: 開発端末での検証 | 未着手 | ESP32 Build profile 端末での生成・clean build 待ち |
 
 ## 次のMVP成果と依存（2026-09-27照合）
@@ -318,7 +318,7 @@ B-2の経路別条件（未解決）→ 3点定常電流 + 電源/pin/単体動�
 
 ## Phase 2: リポジトリ・アーキテクチャの決定
 
-### 2.1 ADR-0001 の作成
+### 2.1 [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md) の作成
 
 - [x] モノレポを採用するか決める
 - [x] ESP32 ファームウェアの配置を決める
@@ -375,7 +375,7 @@ deskcat/
 
 ### 2.3 リポジトリ構成の作成
 
-- [x] ADR-0001 に従ってディレクトリを作成する
+- [x] [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md) に従ってディレクトリを作成する
 - [x] Git が空ディレクトリを追跡しないことを考慮する
 - [x] 必要なディレクトリには役割を説明する README を置く
 - [x] ビルド成果物用ディレクトリを `.gitignore` へ追加する
@@ -395,7 +395,7 @@ deskcat/
 
 ### Phase 2 完了条件
 
-- [x] ADR-0001 が承認されている
+- [x] [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md) が承認されている
 - [x] 各トップレベル・ディレクトリの責務が明確である
 - [x] リポジトリ構成が ADR と一致している
 - [x] ESP32、Pi、プロトコル、ハードウェア資料の境界が明確である
@@ -610,7 +610,7 @@ deskcat/
 ### 4.7 GitHub 設定
 
 - [x] default branch が `main` であることを確認する
-- [x] [ADR-0004](../decisions/0004-main-develop-branch-strategy.md)で`main`を安定版、`develop`を通常開発の統合先と決める
+- [x] [当時のbranch運用の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0004-main-develop-branch-strategy.md)で`main`を安定版、`develop`を通常開発の統合先と決める
 - [x] GitHub Pagesのdeploy元を`main`だけに維持する
 - [x] branch protection の段階的な導入条件を決める
 - [x] solo bootstrap 中は 0、外部 contribution を受け入れる段階では 1 review と決める
@@ -672,7 +672,7 @@ deskcat/
 
 ### 方針決定と実装
 
-- [x] [ADR-0003](../decisions/0003-public-documentation-publishing.md)で`docs/`とPagesの正本関係、公開範囲、navigation方針を承認する
+- [x] [当時の公開の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0003-public-documentation-publishing.md)で`docs/`とPagesの正本関係、公開範囲、navigation方針を承認する
 - [x] Wikiを公開文書への入口ページに限定する
 - [x] GitHub公式Jekyll Actionを採用し、追加依存、保守状況、license、代替をreviewする
 - [x] Pull RequestでPages buildとlink checkだけを実行するworkflowを準備する
@@ -699,7 +699,7 @@ deskcat/
 
 - [x] Phase 0 のリモート残作業をGitHub基盤整備の直接完了作業に含める
 - [x] 完了済みの AI エージェント基盤設定は遡及 Issue 化せず、永続文書を証拠とする
-- [x] 完了済みの ADR-0001 とリポジトリ構成は遡及 Issue 化せず、ADR と Git 差分を証拠とする
+- [x] 完了済みの [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md) とリポジトリ構成は遡及 Issue 化せず、ADR と Git 差分を証拠とする
 - [x] ハードウェア基準資料の確定作業を #1～#3 に定義する
 - [x] GitHub 基盤整備を直接完了の作業として定義する
 - [x] 各 Issue に依存関係と受け入れ条件を記載する
@@ -817,7 +817,7 @@ deskcat/
 - [x] Change 1: リポジトリ安全確認と `.gitignore`
 - [x] Change 2: `docs/governance/` のリポジトリ固有方針
 - [x] Change 3: ルート `AGENTS.md`
-- [x] Change 4: ADR-0001
+- [x] Change 4: [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md)
 - [x] Change 5: リポジトリ構成
 - [x] Change 6: ハードウェア基準資料のテンプレート
 - [x] Change 7: README と貢献・セキュリティ文書

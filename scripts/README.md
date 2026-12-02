@@ -171,7 +171,7 @@ sourceのASCII art（`FAVICON_ART_32`／`FAVICON_ART_16`）から組み立てる
 別の手段で押さえている。
 
 `_site/`にも`.pages-src/`と同じ拡張子allowlistとsize上限を課す。上のsummaryは
-2026-08-21時点の実測である（自前layout導入後。[ADR-0009](../docs/decisions/0009-pages-own-layout.md)）。
+2026-08-21時点の実測である（自前layout導入後。[当時のPagesの自前layoutの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0009-pages-own-layout.md)）。
 7種類すべてが許可済み・上限内であり、どちらの判定も現状no-opである。Jekyllやpluginが
 将来別の拡張子を生成したときに、気付かないまま公開せず止めるために置いている。
 

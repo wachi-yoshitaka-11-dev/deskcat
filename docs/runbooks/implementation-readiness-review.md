@@ -25,7 +25,7 @@ flashの前提条件のうちこの1件は解消した。**#6の可否はflash�
 | `.env`がignore対象で履歴に存在しない | Pass | `repository-safety-baseline.md` |
 | 一時参考fileを削除済み | Pass | Repository検証 |
 | Governanceが有効 | Pass | `AGENTS.md`、`docs/governance/` |
-| Repository境界を決定済み | Pass | ADR-0001 |
+| Repository境界を決定済み | Pass | [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md) |
 | READMEから必要な正本へlink済み | Pass | Root `README.md` |
 
 ## Hardware gate
@@ -47,10 +47,10 @@ Peripheral driverまたはservo出力は、いずれもこのgateを通過して
 | 確認項目 | 結果 | 次に必要な作業 |
 |---|---|---|
 | Rustを主要言語とする | Pass | 既存project decision |
-| ESP32 workspaceを分離する | ArchitectureとしてPass | ADR-0001 |
+| ESP32 workspaceを分離する | ArchitectureとしてPass | [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md) |
 | 公式情報による互換性調査 | Pass | `docs/toolchains/esp32-rust-toolchain.md` |
 | 互換性のあるRust／ESP-IDF version | build検証済み | 追加作業なし。#5（PR #40）で確定し、#86でCIの`ubuntu-24.04`から再現した。証拠は[開発端末の記録](../toolchains/version-records/2026-08-06-esp32-build-linux.md)と[CIの記録](../toolchains/version-records/2026-08-10-esp32-build-ci.md)の2件 |
-| 再現可能なbuild／flash／monitor command | Partial | **buildは検証済み。**確定commandは[検証済みコマンド](../toolchains/verified-commands.md)にある（[ADR-0018](../decisions/0018-instruction-file-structure.md)で`AGENTS.md`とroot READMEから移した）。**flashとserial monitorは2026-08-20に#6で検証した**（`espflash flash --monitor`。記録は[Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。**Piのbuild・lint・testは2026-08-26に検証済みであり、[検証済みコマンド](../toolchains/verified-commands.md)へ反映済みである。残るのはPiの実機試験（実serial port、ESP32との通信）とHILである** |
+| 再現可能なbuild／flash／monitor command | Partial | **buildは検証済み。**確定commandは[検証済みコマンド](../toolchains/verified-commands.md)にある（[当時の指示fileの構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0018-instruction-file-structure.md)で`AGENTS.md`とroot READMEから移した）。**flashとserial monitorは2026-08-20に#6で検証した**（`espflash flash --monitor`。記録は[Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。**Piのbuild・lint・testは2026-08-26に検証済みであり、[検証済みコマンド](../toolchains/verified-commands.md)へ反映済みである。残るのはPiの実機試験（実serial port、ESP32との通信）とHILである** |
 | Draft protocolが存在する | Review用としてPass | #4 |
 | 承認済みprotocol制限とfixture | Partial | #9でschema群のfixtureとhost実装の合格を確認済み。session判定・duplicate replay・budgetの3群は#12、firmware側の合格は#10 |
 | Host／firmware workspaceが存在する | Pass | firmware workspaceは#5／#40、host workspaceは#9で作成した |

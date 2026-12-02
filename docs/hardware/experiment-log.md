@@ -38,7 +38,7 @@
 | [EXP-024](#exp-024-deskcatdの常駐systemdをpiへ導入し電源投入での起動とfailedからの戻しを確かめた) | [#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)の受け入れ条件4。deskcatdのsystemd unitの導入、Piの起動での自動の開始、failedとreset-failedでの戻し、ESP32のfirmwareの特定 | 値の正なし（観察の記録。電源の適否は判断していない） |
 | [EXP-025](#exp-025-追加ledの点灯試験赤だけ白だけ両方) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の追加LED（白＝GPIO2、赤＝GPIO5）の点灯試験（赤だけ・白だけ・両方） | 値の正なし（観察の記録。起動時の電位・電流・rail電圧は計測していない） |
 | [EXP-026](#exp-026-piの独り言show_textをlcdへ出し受理と拒否のackと表情の戻りを確かめた) | [#23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)の実機確認。Piの`deskcatd`の独り言（`show_text`）、受理と拒否のACK、表示期限の後の表情の戻り | 値の正なし（試験の記録。描画時間とRAMの最大使用量は測っていない） |
-| [EXP-027](#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した) | [#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)の[ADR-0026](../decisions/0026-cloud-speech-generation.md)の決定2・3・5・7が確認を求める項目のうち、Piの上の作業（直接build、キーなしのHTTPS接続、systemd credential、偽ESP32での常駐） | 値の正なし（観察の記録。ADR-0026の確認項目を満たしたとは書かない。実ESP32との常駐と`--cloud-speech`有効時は未確認） |
+| [EXP-027](#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した) | [#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)の[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定2・3・5・7が確認を求める項目のうち、Piの上の作業（直接build、キーなしのHTTPS接続、systemd credential、偽ESP32での常駐） | 値の正なし（観察の記録。[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の確認項目を満たしたとは書かない。実ESP32との常駐と`--cloud-speech`有効時は未確認） |
 | [EXP-028](#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)の初回のサーボ動作の試み（測定用build `bench-servo-test-17`、ジャンパー線の接続、PTC直列。2回） | 値の正なし（観察の記録。サーボの線の並び、電流・transient、1回目の動きが指令だったことは確かめていない。**#17の受け入れ条件は満たしていない**） |
 | [EXP-029](#exp-029-piのserial_linkで実portgpio-uartdevserial0を開き行の往復とprotocolの往復と信号線を外したときの観察を行った) | [#11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11)の実port（GPIO UARTの`/dev/serial0`、115200）での`serial_link`の実行（600秒）と、信号線を抜いた観察（少なくとも1分55秒）。存在しないpathのopen失敗をPi上で別に見た（実portの切断ではない） | 値の正なし（観察の記録。`boot`→ACK→`get_status`→`status`と`ping` 3件のACKを実portで観察した。切断は観測されず、**#11の受け入れ条件3・4は実portで得られていない**。非通電の確認の項目2〜4と条件6の数値は申告だけ） |
 | [EXP-030](#exp-030-sg90の測定用buildgo17入りでサーボを接続しない状態と接続した状態のpwmac投入と動作時の5-vと33-vの変化をarduinoで記録した) | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)の受け入れ条件2・5・6（段1・段1b・段2と再駆動2回） | 値の正なし（観察の記録。条件5の値は`HW-TBD-034`が未解決のため合否を導かない） |
@@ -111,7 +111,7 @@
   - USB idは`2341:0043`（Arduino SA, Uno R3 CDC ACM）として認識。**serial番号は記録しない**
   - **DeskCat側へは一切接続していない。**Arduino単体とPCだけで完結する
   - 開発端末: 実機のLinux（Ubuntu 24.04.4、kernel 7.0.0-28-generic、x86_64、
-    `systemd-detect-virt: none`）。ADR-0005の要求を満たす
+    `systemd-detect-virt: none`）。[当時の標準OSの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0005-standard-development-os.md)の要求を満たす
 - **回路 revision**: 配線は治具のみ。`A0` → Arduinoの`3V3` pin、`A1` → Arduinoの`GND`。
   **抵抗を入れていない。**分圧も外部電源も使っていない。
   2 channelへ意図的に異なる電圧を入れて、channel帰属の入れ替わりを検出できる形にした
@@ -2628,7 +2628,7 @@ Piの起動で`deskcatd`が自動で始まった。ESP32側の端を外した間
 
 ## EXP-027: Pi Zero Wでdeskcatdを直接buildし、HTTPS接続とsystemd credentialと偽ESP32での常駐を観察した
 
-[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)の[ADR-0026](../decisions/0026-cloud-speech-generation.md)の決定2・3・5・7が、クラウド経路を有効にする前に確かめるよう求める項目のうち、Piの上の作業を観察した。**この記録は観察だけを書く。ADRの確認項目を満たしたとは書かない。**`--cloud-speech`は有効にしていない。本物のAPIキーはPiに置いていない。ダミー値（キーではない文字列）の値は、記録に書かない。
+[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)の[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定2・3・5・7が、クラウド経路を有効にする前に確かめるよう求める項目のうち、Piの上の作業を観察した。**この記録は観察だけを書く。ADRの確認項目を満たしたとは書かない。**`--cloud-speech`は有効にしていない。本物のAPIキーはPiに置いていない。ダミー値（キーではない文字列）の値は、記録に書かない。
 
 | 項目 | 内容 |
 |---|---|
@@ -2642,7 +2642,7 @@ Piの起動で`deskcatd`が自動で始まった。ESP32側の端を外した間
 | Configuration | `ureq =3.4.1`（`json`・`native-tls`）、`ureq-proto 0.6.4`、`native-tls 0.2.18`、`openssl 0.10.81`、`openssl-sys 0.9.117`（`Cargo.lock`）。OSの`openssl`3.5.6-1~deb13u2+rpt1、`ca-certificates`20250419、`pkg-config`1.8.1-4は導入済み。`libssl-dev`は、下の(1)で導入した |
 | Measurement equipment | 使っていない。Pi上の`time`、`/proc`、`journalctl`、`systemctl`、`systemd-analyze`、`openssl s_client`、samplingのscript（(1)は`sleep 5`を挟むloop、(4)は5秒ごと） |
 | Procedure | 下の(1)〜(4) |
-| Expected result | ADR-0026の決定2・3・5・7が確認を求める内容（Piでのbuild、HTTPS接続、systemd credentialの動作、常駐時のmemoryと時間） |
+| Expected result | [当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定2・3・5・7が確認を求める内容（Piでのbuild、HTTPS接続、systemd credentialの動作、常駐時のmemoryと時間） |
 | Measured result | 下記 |
 | Faults | 下記 |
 | Conclusion | 下記 |
@@ -2714,7 +2714,7 @@ unitは、develop `6621423`の`deploy/systemd/deskcatd.service`（sha256 `395be6
 
 ### (4) 偽のESP32（PTY、Python）を相手にした`deskcatd`の常駐のmemoryと時間
 
-**この節の観察は、「偽のESP32（PTY、Python）を相手にした`deskcatd`の常駐のmemoryと時間」である。実ESP32との常駐、`--cloud-speech`有効時の常駐memory、HTTPS client実行中のピークは未確認である。ADR-0026の決定2の「常駐時のmemory・時間」は、この範囲では満たしていない。**
+**この節の観察は、「偽のESP32（PTY、Python）を相手にした`deskcatd`の常駐のmemoryと時間」である。実ESP32との常駐、`--cloud-speech`有効時の常駐memory、HTTPS client実行中のピークは未確認である。[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定2の「常駐時のmemory・時間」は、この範囲では満たしていない。**
 
 - 偽のESP32：`fake_esp.py`（67行、sha256 `5bdc39ecbd8c50a859989c32850096c3fa4301974d2e2ce11b3954f86b28c688`。この作業の観察の道具で、repositoryへ入れていない）。PTYのmasterを持ち、`deskcatd`の実binaryをPTYのslaveにつなぐ。`hello`（`esp32-pi-protocol.md`§5.1）へ`boot`（§4.1）と`ack`（§6）を返し、`get_status`（§5.6）へ`ack`と`status`（§4.6）を返し、それ以外のPi→ESP32のmessageへ`status: ok`の`ack`を返す。**protocolへの適合の確認ではない**（envelopeの検証、再送、拒否、`reply_sid`の整合などは試していない）。実UARTと実ESP32には触れていない
 - 実行：2026-10-16T13:58:08Z〜14:28:11Z。`deskcatd`（sha256 `ebfd1c9dea69e79d52639d87ab12aef59e19681e114df46307a69c5f683bb51f`、`6621423`のdebug build）を、`--speech-min-interval-ms 60000 --speech-duration-ms 5000`で起動した（`--cloud-speech`と`--verbose`は付けていない）。`--duplicate-capacity 8 --duplicate-retention-ms 5000`はunitと同じ値。`--startup-deadline-ms`はunitの`10000`ではなく`60000`を使った。loginユーザーで手で起動し、systemdのunitは使っていない
@@ -2754,7 +2754,7 @@ unitは、develop `6621423`の`deploy/systemd/deskcatd.service`（sha256 `395be6
 
 ### この記録が主張しないこと
 
-- ADR-0026の決定2・3・5・7の確認項目を満たしたこと。特に、`--cloud-speech`有効時の常駐memory・時間、HTTPS client実行中のピーク、キーを使うAPI要求、`$2`の月額上限とWorkspaceのscope（決定3・5。人間の作業）
+- [当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定2・3・5・7の確認項目を満たしたこと。特に、`--cloud-speech`有効時の常駐memory・時間、HTTPS client実行中のピーク、キーを使うAPI要求、`$2`の月額上限とWorkspaceのscope（決定3・5。人間の作業）
 - 実ESP32との常駐、ローカル独り言のLCD表示（別の確認。#16・#595）
 - `rustls`構成、他のHTTPS clientとの比較。**`ureq`と`native-tls`を確定した、とも書かない**
 - 時間の差（19分32秒と39分03秒）、Wi-Fiの切断の原因、(3)(a)の空の値の行が無視される理由
@@ -5068,7 +5068,7 @@ ESP32のlog：1回目`19f0ea679a88273c0df2bc8f4c68db7fbe6faff80a170a2d350ec41847
 
 ## EXP-053: 専用キーをPiへ置き、偽ESP32を相手に`--cloud-speech`を4件通した
 
-[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)で、ユーザーが発行した専用キーをPiへ置き、現在のdevelopの`deskcatd`が`--cloud-speech`でクラウドの独り言を取れるかを観測した。**キーの値、長さ、hashはこの記録に書かない。**ESP32は使っていない（`S21`・`S22`・`X3`は抜いたままという前提で作業した。Piからは確認できない）。**この記録は観察だけを書く。ADR-0026の確認項目を満たしたとは書かない。**
+[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)で、ユーザーが発行した専用キーをPiへ置き、現在のdevelopの`deskcatd`が`--cloud-speech`でクラウドの独り言を取れるかを観測した。**キーの値、長さ、hashはこの記録に書かない。**ESP32は使っていない（`S21`・`S22`・`X3`は抜いたままという前提で作業した。Piからは確認できない）。**この記録は観察だけを書く。[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の確認項目を満たしたとは書かない。**
 
 | 項目 | 内容 |
 |---|---|
@@ -5116,7 +5116,7 @@ ESP32のlog：1回目`19f0ea679a88273c0df2bc8f4c68db7fbe6faff80a170a2d350ec41847
 
 **確認していないこと：**
 
-- 決定5の3条件は、どれも確認していない。(1)実accountで月額`$2`を設定できたこと（2026-10-29のユーザーの申告だけ）、(2)キーがその専用Workspaceだけで使えること、(3)上限が実際に効くこと。ログの画面の「DeskCat」が、(1)の専用・非Default Workspaceと同じものであることも、同じ申告に頼っている。**これらの確認が済むまで、ADR-0026の決定5を満たしたと扱わない**
+- 決定5の3条件は、どれも確認していない。(1)実accountで月額`$2`を設定できたこと（2026-10-29のユーザーの申告だけ）、(2)キーがその専用Workspaceだけで使えること、(3)上限が実際に効くこと。ログの画面の「DeskCat」が、(1)の専用・非Default Workspaceと同じものであることも、同じ申告に頼っている。**これらの確認が済むまで、[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定5を満たしたと扱わない**
 - Consoleの「使用量」画面への計上（下の「Consoleの観察」）。`anthropic-workspace-id`は`deskcatd`が記録しない
 - 実ESP32・LCDでの表示、Wi-Fiを切った状態での失敗の分類とfallback、1日の回数の上限の実際の効き方、HTTPS client実行中のmemoryのピーク（上の11,732 kBは5秒ごとのsampling）
 - 本番のunitで`--cloud-speech`を有効にした運転。**この記録の範囲では有効にしていない**
@@ -5130,7 +5130,7 @@ ESP32のlog：1回目`19f0ea679a88273c0df2bc8f4c68db7fbe6faff80a170a2d350ec41847
 
 **この観察から言えること：**ログでは、Workspace「DeskCat」の下に、時刻と件数が合う`claude-haiku-5-5`の要求が4件ある。**言えないこと：**上限が効くこと、キーがそのWorkspaceだけで使えること（他のWorkspaceに同じキーが使えないことは試していない）、使用量の画面への計上。
 
-**ADR-0026の決定5との関係。**決定5は、月額`$2`の上限が有効でキーがその専用Workspaceだけで使えると確認するまで、クラウド経路を有効にしないと定める。この窓の前にあった記録は、2026-10-29のユーザーの申告（#522のcomment「専用 Workspace と月額上限の設定」）だけで、上限が効くことも、キーのscopeも、確認していなかった。**この窓は、その確認の前に`--cloud-speech`で実APIへ4試行を送った（実装では1試行が`count_tokens`と`messages`の2要求なので、キーを付けた要求は最大8件。実際の要求数は取得していない）。**送った内容は、固定の発話指示、感情enum、大まかな時刻帯だけ（`deskcatd`の実装どおり。送信内容そのものは取得していない）。確認が済むまで、本番のunitでは有効にしない
+**[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定5との関係。**決定5は、月額`$2`の上限が有効でキーがその専用Workspaceだけで使えると確認するまで、クラウド経路を有効にしないと定める。この窓の前にあった記録は、2026-10-29のユーザーの申告（#522のcomment）だけで、上限が効くことも、キーのscopeも、確認していなかった。**この窓は、その確認の前に`--cloud-speech`で実APIへ4試行を送った（実装では1試行が`count_tokens`と`messages`の2要求なので、キーを付けた要求は最大8件。実際の要求数は取得していない）。**送った内容は、固定の発話指示、感情enum、大まかな時刻帯だけ（`deskcatd`の実装どおり。送信内容そのものは取得していない）。確認が済むまで、本番のunitでは有効にしない
 
 ### Next safe step
 
@@ -5343,7 +5343,7 @@ ESP32のlog `1fddde68c2f89d9385faaae1863950065d902fe36cfc61c265b735f79e09f8fb`�
 
 ## EXP-059: 段0の5回目の窓。#708入りの校正buildで、出力を3 tickに1回へ間引いた動作の、tickの間隔と出力したtickの時間を取り、STOP・Busy・RateLimited・max_commandsの後を観察した
 
-[#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)の段0を、出力を3 tickに1回へ間引く直し（[#708](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/708)、[ADR-0027](../decisions/0027-servo-output-decimation-for-ledc-update-latency.md)）の入った校正buildでやり直した。`EXP-055`〜`EXP-058`では、tickの間隔が許容を必ず外れ、動作が約101〜141 msで止まっていた。**サーボの電源を入れる操作は行っていない（ACプラグを挿す操作は依頼しておらず、行っていない。ACが抜けていることの個別の申告は無い）。Piは使っていない。新しい線は足していない。**実行の承認：実機側のPMが「ユーザーが2026-11-07に（原文省略）と答えた」と伝えた。伝えられた承認は数えられないが、作業セッションは取り直していない（ユーザーの作業はUSBの抜き挿しだけで、挿した後の返事は、挿した）。**この記録は事実と未確認だけを書く。**
+[#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)の段0を、出力を3 tickに1回へ間引く直し（[#708](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/708)、[当時のservo出力の間引きの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0027-servo-output-decimation-for-ledc-update-latency.md)）の入った校正buildでやり直した。`EXP-055`〜`EXP-058`では、tickの間隔が許容を必ず外れ、動作が約101〜141 msで止まっていた。**サーボの電源を入れる操作は行っていない（ACプラグを挿す操作は依頼しておらず、行っていない。ACが抜けていることの個別の申告は無い）。Piは使っていない。新しい線は足していない。**実行の承認：実機側のPMが「ユーザーが2026-11-07に（原文省略）と答えた」と伝えた。伝えられた承認は数えられないが、作業セッションは取り直していない（ユーザーの作業はUSBの抜き挿しだけで、挿した後の返事は、挿した）。**この記録は事実と未確認だけを書く。**
 
 | 項目 | 内容 |
 |---|---|
@@ -5559,7 +5559,7 @@ ESP32のlog `3b67add0a0ca4a6e6c4f5e72d52dc37319e25d4ab2c48e4a58948dd449d0ad68`�
 ### 段1（同じ日。servo を接続して指令を出した）
 
 - **承認：**作業セッションでユーザーへ直接1問。問「servo を動かす段1を行ってよいですか。servo はホーンなしで、90°〜105°の内側だけを1方向ずつ動かします。電源は PSU で、電流の上限は今日決めた 0.080、電圧は 4.80 V です。今日測らなかった2項目は、GND の4つの読みと、電流の上限からの計算で代えます。4.80 V は servo の製品ページの仕様表の値で、#17 では 5 V で動かしています。」答えは承認（原文は省略）（原本は repository の外）。
-- **値（実機側の PMが置いた）：**CV の設定 4.80 V（依頼の文の値。ユーザーが電圧表示部を見ながら V-COARSE・V-FINE で合わせた。数字は読み返してもらっていない。**出力端では読んでいない**）。電圧の出所は servo-safety-limits.md の、製品ページの仕様表 `Operating voltage: 4.8v`（Q&A 欄の `4.8–6 V` は ADR-0017 で採れない）。**HW-TBD-035 は Open のまま。**EXP-045 は #17 で `M-12001` の 5 V で動かした記録。`I_lim` は 0.080（(D) の設定のまま、触っていない）。build は ESP32 に入っていた calib（`468169f8…`、EXP-059 の config）。**ただし 2回目の準備で `START_DEG` を書き換えた版（`e2b44d6d…`）を ESP32 に書き込んだため、承認の文が示した build とは違う版が今の ESP32 に入っている**（下）。回の数：105°→90° の1方向、1回。出力 ON は1回につき 5 分まで。
+- **値（実機側の PMが置いた）：**CV の設定 4.80 V（依頼の文の値。ユーザーが電圧表示部を見ながら V-COARSE・V-FINE で合わせた。数字は読み返してもらっていない。**出力端では読んでいない**）。電圧の出所は servo-safety-limits.md の、製品ページの仕様表 `Operating voltage: 4.8v`（Q&A 欄の `4.8–6 V` は [当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定） で採れない）。**HW-TBD-035 は Open のまま。**EXP-045 は #17 で `M-12001` の 5 V で動かした記録。`I_lim` は 0.080（(D) の設定のまま、触っていない）。build は ESP32 に入っていた calib（`468169f8…`、EXP-059 の config）。**ただし 2回目の準備で `START_DEG` を書き換えた版（`e2b44d6d…`）を ESP32 に書き込んだため、承認の文が示した build とは違う版が今の ESP32 に入っている**（下）。回の数：105°→90° の1方向、1回。出力 ON は1回につき 5 分まで。
 - **12(vi)（出力端の電圧）はこの回は読んでいない。****4.80 V の設定での出力端の読みは無い。`EXP-051` は 5.00 V 設定の読み（5.02 V）である。**ユーザーは却下した（理由は記録しない。ai-agent-policy.md）。代えた根拠：`EXP-051` で同じ個体を 5.00 V に設定し、`DT830B` で出力端を読んだ記録（5.02 V、差 0.02 V）。
 - **正本の一覧の (ii)・(iv) は、この回の実行承認で置き換えを明示して段1へ進んだ**（(ii) は 小節9の4つの読み（全部0）、(iv) は `I_lim`（4 count、設定 0.080）と EXP-045 の抵抗の読みからの `P＝I²R` の見積もり）。
 - **手作業の並び：**(1) POWER を切る、抵抗のクリップ2本を外す、`X5` のクリップを端子台Sの−の穴のシャントの足に挟む（ユーザーの答え：やった）。(2) POWER を入れ、出力 OFF のまま電圧表示部を 4.80 に合わせる（答え：OCP LED は点いていない）。(3) 出力端の電圧の読み：行わない（上）。(4) 出力 OFF のまま servo のプラグを、赤・茶・黄の jumper wire の針に挿す（答え：挿した）。(5) 出力 ON（答え：ONにした）。**`X5` の板側の端（`B1 −30`）が挿さっていなかった：**ユーザーの質問（黒いクリップ付きコードの接続についての確認。原文は省略）に、依頼の抜けと答え、板側を挿してもらった（答え：挿した）。**黄の線（信号）の挿し先も、PM の並びに無く、作業セッションが足した**（servo の黄の穴 → 黄の jumper wire の針。`X4`）。
@@ -5865,7 +5865,7 @@ ELF（wdt）`77d40227f4dca649e3cda797b3ac599087b1aef534e33ab848cb26b37e0f11bd`�
 
 ## EXP-066: 受信の間隔の log を足した製品 build（link-gap-20,no-touch-487）で、Pi が送る frame の到着の間隔を、LCD の描画、センサーの読み出し、Pi の負荷と同時に測った
 
-[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`（ESP32 が Pi からの受信の途切れと判定するまでの時間）を決める材料として、**Pi → ESP32 の frame の到着の間隔**を実機で取った窓。同じ窓で、[#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683)の手順の3と4（Pi の実 port の待ちと、ESP32 の main loop の周期・期限超過・UART を読みに行く間隔）の記録も取った。servo は動かしていない。**この記録は観測の事実だけを書く。`HW-TBD-017`の値、判定の基準、`ping`の間隔は、ここでは決めない。**#683 の実行方式の判断（手順の5と6）も、ここでは行わない（[ADR-0028](../decisions/0028-keep-single-runner-and-single-main-loop.md)に置いた）。
+[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`（ESP32 が Pi からの受信の途切れと判定するまでの時間）を決める材料として、**Pi → ESP32 の frame の到着の間隔**を実機で取った窓。同じ窓で、[#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683)の手順の3と4（Pi の実 port の待ちと、ESP32 の main loop の周期・期限超過・UART を読みに行く間隔）の記録も取った。servo は動かしていない。**この記録は観測の事実だけを書く。`HW-TBD-017`の値、判定の基準、`ping`の間隔は、ここでは決めない。**#683 の実行方式の判断（手順の5と6）も、ここでは行わない（[当時の単一runnerの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0028-keep-single-runner-and-single-main-loop.md)（やめた決定）に置いた）。
 
 | 項目 | 内容 |
 |---|---|

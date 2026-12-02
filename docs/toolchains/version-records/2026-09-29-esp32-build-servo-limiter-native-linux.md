@@ -11,7 +11,7 @@
 `crates/deskcat-protocol`のtestとlintが通ること（`deskcat-servo`の`rust-version = "1.95"`の根拠）、
 (2) `firmware/esp32`が`deskcat-servo`をpath dependencyで使う状態で、既定構成と`bringup-display-13`の
 format、lint、buildが通ること（[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)、
-[ADR-0008](../../decisions/0008-firmware-protocol-crate-reuse.md)の追記）。
+[当時のpath dependencyの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0008-firmware-protocol-crate-reuse.md)の追記）。
 **検証済みcommandへ格上げする記録ではなく、この1回の実施記録である**（`bringup-display-13`の扱いは
 [検証済みコマンド](../verified-commands.md)が持つ。ここで変えない）。
 
@@ -152,5 +152,5 @@ Conclusion: Partial。**build-onlyの範囲（(0)のhost workspace、(1)の2 cra
 
 Next action: limiterを通る実動作の監視下試験は#19の受け入れ条件7であり、#18の実測値と
   [servo-safety-limits.md](../../hardware/servo-safety-limits.md)の`承認の状態`の項目6の条件(a)〜(c)がそろってから行う。
-  ESP toolchainの版を上げるときは(1)をやり直す（[ADR-0008](../../decisions/0008-firmware-protocol-crate-reuse.md)）。
+  ESP toolchainの版を上げるときは(1)をやり直す（[当時のpath dependencyの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0008-firmware-protocol-crate-reuse.md)）。
 ```

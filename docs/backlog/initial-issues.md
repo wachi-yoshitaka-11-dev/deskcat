@@ -401,14 +401,14 @@ Wikiを仕様の正本にせず、DeskCatの公開文書へ案内する日本語
 - Milestone: M1 ESP32 Bring-up
 - Labels: `area:firmware`、`type:experiment`、`priority:high`
 - 起票時の状態: 公式情報の調査は完了。ESP32 Build profile端末での生成とbuildは未実施
-- 依存関係: ADR-0001、Governance
+- 依存関係: [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md)、Governance
 
 ### 準備済みの調査
 
 - [ESP32 Rust Toolchain](../toolchains/esp32-rust-toolchain.md)
 - [Machine Profiles](../toolchains/machine-profiles.md)
 - [ESP32開発端末Setup](../runbooks/esp32-development-machine-setup.md)
-- [ADR-0002](../decisions/0002-role-based-development-environments.md)
+- [当時の役割別の開発環境の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0002-role-based-development-environments.md)
 
 記載したversionは、clean buildを記録するまで候補である。文書端末には開発toolを導入していない。
 
@@ -493,7 +493,7 @@ Tool version、完全なbuild log、生成設定、正確な公式文書link。
 
 - Milestone: M1 ESP32 Bring-up
 - Labels: `area:raspberry-pi`、`type:experiment`、`priority:high`
-- 依存関係: ADR-0001
+- 依存関係: [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md)
 
 調査済み候補と実機checklistは、[Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md)と[Raspberry Pi開発端末Setup](../runbooks/raspberry-pi-development-machine-setup.md)に準備済みである。Pi Zero WH実機での検証は未実施である。
 

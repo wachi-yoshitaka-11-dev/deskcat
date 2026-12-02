@@ -254,7 +254,7 @@ Wikiの無効は、所有者が承認した設定の変更である（[#884](htt
 
 承認済み方針:
 
-- [x] [ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)で`docs/`とPagesの責務と正本を決定する
+- [x] [当時の公開の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0003-public-documentation-publishing.md)で`docs/`とPagesの責務と正本を決定する
 - [x] RootのMarkdownと`docs/`を正本とし、Pagesを正本から生成する
 - [x] [#26](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/26)でPages workflowを実装する
 - [x] Workflowと`github-pages` environmentの両方でdeploy元を`main`に限定する

@@ -93,7 +93,7 @@ Next action: 下記「この記録が主張しないこと」に挙げた項目
 混在しているためである。
 
 - `cargo fmt` ／ `cargo clippy` ／ `cargo build` は `firmware/esp32` でしか動かない。
-  root workspace が `firmware/esp32` を `exclude` しているためである（[ADR-0008](../../decisions/0008-firmware-protocol-crate-reuse.md)）
+  root workspace が `firmware/esp32` を `exclude` しているためである（[当時のpath dependencyの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0008-firmware-protocol-crate-reuse.md)）
 - `espflash` へ渡している `target/xtensa-esp32-espidf/release/deskcat-esp32` も
   `firmware/esp32` 起点である
 - 一方 `ESPTOOL` と `IDFPY` は `firmware/esp32/.embuild/...` と **repository root 起点**で書かれている
@@ -358,7 +358,7 @@ toggle してから読み出した（`RTS` → `EN`、`DTR` → `IO0`。`esptool
 - **USB 抜き差しによる電源再投入後の起動出力は、上と同じ構造的理由で取得していない**
 - **周辺回路と servo は含まない。**`Peripherals::take()` を呼んでおらず、GPIO へ触れていない
 - **共有 conformance fixture への合格は主張しない。**`status` payload を serialize しただけで、
-  envelope を付けた wire line として送っていない。ADR-0008 の未達項目は残る
+  envelope を付けた wire line として送っていない。[当時のpath dependencyの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0008-firmware-protocol-crate-reuse.md) の未達項目は残る
 - **「brownout も reset も起きなかった」を電圧が正常だった根拠にしない**（#6 と同じ）
 
 ### 端末側の差（この端末の事情であり、repository の構成に由来しない）
