@@ -5,7 +5,7 @@
 
 **この文書が検証済みコマンドの正本である。**以前は[AGENTS.md](../../AGENTS.md)が
 コマンドと来歴の両方を持っていた。**`AGENTS.md`は毎sessionのcontextへ全文が入るため、
-firmwareを触らないsessionもESP32のbuild手順を読み込んでいた**（[ADR-0018](../decisions/0018-instruction-file-structure.md)）。
+firmwareを触らないsessionもESP32のbuild手順を読み込んでいた**（2026-09-09の決定。今も効く部分は[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
 
 **ここへ来歴を集約し、コマンドの実行時参照は`.claude/rules/`が持つ。**
 `.claude/rules/`はpath限定で読み込まれ、この文書へリンクする。**コマンドを両方へ書かない。**
@@ -105,7 +105,7 @@ CIでの成否は、この変更を含むPull Requestのcheck結果で確認す�
 `[workspace]` 節を持たないため、**exclude を外すと firmware の build が壊れる。**
 
 firmware は `crates/deskcat-servo` と `crates/deskcat-core` を path dependency で使う
-（[ADR-0008](../decisions/0008-firmware-protocol-crate-reuse.md)。`deskcat-servo` は同 ADR の追記。`deskcat-core` は、同 ADR が決めた `deskcat-protocol` と、同 ADR の追記で足した `deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch` と `deskcat-env` を #903 で束ねたもの）。
+（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)。`deskcat-servo` は元の決定の追記。`deskcat-core` は、元の決定が決めた `deskcat-protocol` と、元の決定の追記で足した `deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch` と `deskcat-env` を #903 で束ねたもの）。
 **これらの crate の `rust-version` は host と ESP toolchain の両方を満たす下限にしてある。**
 上げると firmware の build が compile 前に停止する。
 **`crates/deskcat-servo/`、`crates/deskcat-core/` を変更したら、host だけでなく ESP32 build も回す。**

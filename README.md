@@ -63,7 +63,7 @@ tests/hil/                 Hardware-in-the-Loop test
 scripts/                   再現可能な開発補助script
 ```
 
-workspaceの判断は[ADR-0001](docs/decisions/0001-monorepo-layout.md)を参照する。
+workspaceの判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)を参照する。
 
 ## 最初に読むもの
 
@@ -89,7 +89,7 @@ workspaceの判断は[ADR-0001](docs/decisions/0001-monorepo-layout.md)を参照
 
 **コマンドと来歴の正本は[検証済みコマンド](docs/toolchains/verified-commands.md)である。**
 host workspace、ESP32 firmware、Raspberry Pi の実行手順と、それぞれが何を主張し何を主張しないかを持つ。
-**この README へコマンドを写さない**（[ADR-0018](docs/decisions/0018-instruction-file-structure.md)）。
+**この README へコマンドを写さない**（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
 
 **以前はこの節が command と来歴を重複して持っており、実際に古くなっていた。**
 2026-09-09 の時点で、ESP32 の「現行 tree に対する最新の検証」を 2026-08-10 と書いていたが、

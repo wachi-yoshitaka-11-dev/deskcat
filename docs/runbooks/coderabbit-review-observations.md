@@ -7,7 +7,7 @@
 [CONTRIBUTINGの「GitHubが強制しないもの」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md#githubが強制しないもの)が持つ。
 **そこを読めば足りる。**この文書を読むのは、**見た文言が既知かどうかを調べるとき**だけでよい。
 
-自動reviewは行わない（[ADR-0013](../decisions/0013-manual-only-coderabbit-review.md)）。
+自動reviewは行わない（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
 そのため`Review skipped`は既定の状態である。allowlistに言及する記述は、廃止前の設定に対する観測である。
 
 **新しい文言を見たら、推測せずここへ追記する。**
@@ -62,7 +62,7 @@ gh api --paginate "repos/<owner>/<repo>/commits/<sha>/statuses?per_page=100" \
 reviewが届き、actionable comment 2件がmerge済みPull Requestへ付いた。
 GitHubはthreadが存在しないものをblockできない。**reviewの到着を待たずに0件を「解決済み」と読まない。**
 
-**自動reviewは行わない**（[ADR-0013](../decisions/0013-manual-only-coderabbit-review.md)）。
+**自動reviewは行わない**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
 既定では[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md#自己レビュー)が唯一のreviewである。
 
 **手動で依頼するのは、意味上criticalな変更に対してだけ、自己レビューの後である。**

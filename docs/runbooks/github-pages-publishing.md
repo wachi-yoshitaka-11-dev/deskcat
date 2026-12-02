@@ -2,7 +2,7 @@
 
 > 状態: Verified — 2026-07-28に初回build／deployと公開結果を確認済み
 > 対象Issue: [#26](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/26)
-> 方針: [ADR-0003](../decisions/0003-public-documentation-publishing.md)
+> 方針: [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)
 
 ## 目的
 
@@ -33,7 +33,7 @@ GitHub公式のJekyll Pages Actionを使用する。
 
 いずれのAction repositoryもarchivedではない。`actions/jekyll-build-pages`が使用するGitHub Pages Jekyll runtimeはMIT License、`pages/_config.yml`が宣言するCayman themeはCC0-1.0で、いずれのrepositoryもarchivedではない。
 
-[ADR-0009](../decisions/0009-pages-own-layout.md)以降、layoutとstylesheetの正本は`pages/_layouts/`と`pages/assets/css/style.scss`であり、**Cayman themeの出力は生成siteへ届かない。**それでも`theme`宣言を残すのは、keyを削除すると`github-pages` gemの`Configuration::DEFAULTS`が`jekyll-theme-primer`を当て、reviewしていないthemeが暗黙に有効化されるためである。review済みのCaymanをinertなbaseとして固定する。
+2026-08-21の決定（今は[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)）以降、layoutとstylesheetの正本は`pages/_layouts/`と`pages/assets/css/style.scss`であり、**Cayman themeの出力は生成siteへ届かない。**それでも`theme`宣言を残すのは、keyを削除すると`github-pages` gemの`Configuration::DEFAULTS`が`jekyll-theme-primer`を当て、reviewしていないthemeが暗黙に有効化されるためである。review済みのCaymanをinertなbaseとして固定する。
 
 自前layoutが読み込む外部fontは次の1件である。
 
@@ -107,11 +107,11 @@ Asset追加前に[公開asset register](../governance/published-asset-register.m
 - 列挙したfileがsymlinkまたはreparse pointである
 - 拡張子が`.html`でない
 
-`pages/assets/css/style.scss`はthemeのSCSSを読み込まず、配色、typography、chrome、card、table、blockquote、code block、responsive layout、a11yを自前で持つ（[ADR-0009](../decisions/0009-pages-own-layout.md)）。Sassのcompileはこの端末では実行できず、GitHub ActionsのPR buildが唯一の検証経路である。**layoutを変更したときは、CIで数往復する前提を置く。**この端末でできるのは、layoutのliquidを展開した静的mockupをbrowserで確認することまでである。
+`pages/assets/css/style.scss`はthemeのSCSSを読み込まず、配色、typography、chrome、card、table、blockquote、code block、responsive layout、a11yを自前で持つ（[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)）。Sassのcompileはこの端末では実行できず、GitHub ActionsのPR buildが唯一の検証経路である。**layoutを変更したときは、CIで数往復する前提を置く。**この端末でできるのは、layoutのliquidを展開した静的mockupをbrowserで確認することまでである。
 
 `favicon.ico`は`prepare_pages.py`が32 x 32と16 x 16のpixel artから組み立て、`_layouts/default.html`が`<link rel="icon">`で参照する。以前はCaymanのlayoutがこのlinkをコメントアウトしたまま配信していたため、生成したfaviconはどのpageからも参照されていなかった。**同じ状態を繰り返さないため、`validate_pages_output.py`は生成HTMLがfaviconを参照していることを要求する。**
 
-`validate_pages_output.py`は生成CSSについても次を検査する（[ADR-0009](../decisions/0009-pages-own-layout.md)）。
+`validate_pages_output.py`は生成CSSについても次を検査する（[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)）。
 
 - Cayman固有の識別子が含まれない（theme SCSSを再びimportしたことの目印）
 - `url(...)`のtargetが、HTMLの`href`／`src`と同じ規則で解決する。`data:`と`javascript:`は拒否する

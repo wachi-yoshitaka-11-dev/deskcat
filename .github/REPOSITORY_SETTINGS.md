@@ -9,7 +9,7 @@
 - Default branch: `main`
 - Stable／Pages branch: `main`
 - Integration branch: `develop`
-- Branch strategy: [ADR-0004](../docs/decisions/0004-main-develop-branch-strategy.md)
+- Branch strategy: [#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)
 
 ## 認証後の適用結果
 
@@ -92,7 +92,7 @@ rules:      [{type: deletion}]
 bypass_actors: []（current_user_can_bypass: never。管理者も含めbypassできない）
 ```
 
-`develop`は[ADR-0004](../docs/decisions/0004-main-develop-branch-strategy.md)が定める恒久的な統合branchであり、
+`develop`は[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)が定める恒久的な統合branchであり、
 昇格Pull Request（`develop`→`main`）ではheadになる。`delete_branch_on_merge`はheadが使い捨てのbranchかどうかを
 区別せずに削除するため、このrulesetで`develop`の削除を禁止する。
 
@@ -250,7 +250,7 @@ deployは引き続き`main`から実行できる。制限されるのは方針�
 Wiki: 無効（`has_wiki: false`。2026-12-01に[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)で無効にし、読み戻した）。
 中身は案内用の`Home.md` 1件だけで、同じ案内はREADMEとPagesにある。無効にしても中身は消えず、有効に戻せば戻る（[Disabling wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/disabling-wikis)）。
 有効に戻すときは、先にSettings → Features → Wikisの「Restrict editing to collaborators only」が有効かを画面で確かめる。この値はAPIで読めず、無効だと誰でもWikiを編集できる。
-Wikiの無効は、所有者が承認した設定の変更である（[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)、2026-12-01、PMのセッションの確認の画面）。[ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)のWikiの記述より優先する扱いはTLの判断であり、ADR-0003の扱いは#813の項目4で決める。
+Wikiの無効は、所有者が承認した設定の変更である（[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)、2026-12-01、PMのセッションの確認の画面）。元の決定のWikiの部分をやめたことは、[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)の「やめた決定」にある（#813の項目4、#904）。
 
 承認済み方針:
 

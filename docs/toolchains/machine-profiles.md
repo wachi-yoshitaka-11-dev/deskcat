@@ -9,8 +9,8 @@ DeskCat は複数端末で作業する。すべての端末へ同じツールを
 
 ## 標準OS
 
-[ADR-0005](../decisions/0005-standard-development-os.md)に従い、開発環境の標準OSは**実機の Linux**とする。
-Windows は support 対象外であり、DeskCat の検証根拠として扱わない。macOS は ADR-0005 で判断していない。
+[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)に従い、開発環境の標準OSは**実機の Linux**とする。
+Windows は support 対象外であり、DeskCat の検証根拠として扱わない。macOS は #913 の標準 OS の決定で判断していない。
 Raspberry Pi 側の 2 profile は対象外で、引き続き Raspberry Pi OS を使う。
 
 Docker 上の Linux を使ってよいのは、USB を必要としない作業だけである。
@@ -20,7 +20,7 @@ Docker 上の Linux を使ってよいのは、USB を必要としない作業�
 | 文書検証、Markdown link 検査 | 使ってよい | USB と実機を触らない |
 | host Rust の build、test、lint | 使ってよい | USB と実機を触らない |
 | ESP32 の build-only 検証 | 使ってよい | flash しないため USB を必要としない |
-| flash、serial monitor、実機試験 | **使わない** | 実機の USB device と board identity を直接確認する必要があるため、実機 Linux に限る。VM と container 上での実行は [ADR-0005](../decisions/0005-standard-development-os.md) で対象外とした |
+| flash、serial monitor、実機試験 | **使わない** | 実機の USB device と board identity を直接確認する必要があるため、実機 Linux に限る。VM と container 上での実行は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により対象外である |
 
 Docker、VM、実機のいずれで実行したかは、[Version Record Template](version-record-template.md) の
 `Container / VM / native:` へ記録する。container で得た結果を、実機の根拠として扱わない。
@@ -44,8 +44,8 @@ OS は上記の標準OSに従う。次の表は、標準OS の上で profile ご
 | CI | 再現可能な自動検証 | 固定 runner（`ubuntu-24.04`）、pin 済み action、秘密情報を使わない build | flash と無人実機駆動 |
 
 `python3` は文書検証 script（`scripts/*.py`）の実行に必要である。標準OSである実機 Linux には既に存在する。
-macOS は [ADR-0005](../decisions/0005-standard-development-os.md) で判断していないため、ここでも前提に置かない。
-[ADR-0006](../decisions/0006-validation-script-language.md) に従い、これらの script は標準ライブラリだけを使うため、
+macOS は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) で判断していないため、ここでも前提に置かない。
+[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) に従い、これらの script は標準ライブラリだけを使うため、
 package の追加導入も virtualenv も要らない。ESP32 Build 以降の profile は ESP-IDF が Python を必須化するため、
 別途導入する必要はない。
 

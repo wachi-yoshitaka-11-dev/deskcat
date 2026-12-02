@@ -30,12 +30,14 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 情報が矛盾する場合は、次の順序を使用する。
 
 1. 現在のユーザー指示
-2. 承認済みの安全制限、GPIO割り当て、プロトコル仕様、ADR
+2. 承認済みの安全制限、GPIO割り当て、プロトコル仕様、決定のIssue
 3. メーカーのデータシート、ボード回路図、公式SDK文書
 4. 再現可能な測定結果と実験記録
 5. [DeskCat マイコン開発技術ガイド](../DeskCat_Microcontroller_Development_Guide.md)
 6. Issue、Pull Request、コードコメント
 7. 一般知識またはAIによる推論
+
+「決定のIssue」は、[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)を起票した2026-12-01以降に承認して close した label `type:decision` のIssueを指し、close した時点の本文を読む。それより前に close した label `type:decision` のIssueは6に当たる。そこで決めたことを根拠にするときは、正本の文書にあるものを使い、正本の文書に無いものは決定のIssueとして起票し直す。DeskCat の文書の「決定のIssue」は、どれもこの意味である。
 
 現在の指示であっても、電気的または機械的な安全制限を暗黙に上書きしない。指示が危険と思われる場合は、影響する操作を停止し、その根拠とリスクを提示する。
 
@@ -45,7 +47,7 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 
 | 情報 | 正本 |
 |---|---|
-| 長期的なアーキテクチャ判断 | `docs/decisions/` |
+| 長期的なアーキテクチャ判断 | 決定のIssue（[#904](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/904)でADRをやめた） |
 | 正確な部品識別情報とデータシート根拠 | `docs/hardware/hardware-bom.md` |
 | GPIO割り当て | `docs/hardware/gpio-assignment.md` |
 | 電源構成と電流予算 | `docs/hardware/power-budget.md` |
@@ -56,16 +58,16 @@ Pagesから公開対象外のCONTRIBUTING等へは絶対URLでリンクするた
 | 開発・運用手順 | `docs/runbooks/` |
 | 公開文書のsource | RootのMarkdownと`docs/` |
 | 公開binary assetの出所と許諾 | [公開asset register](published-asset-register.md) |
-| Pagesの公開方針 | [ADR-0003](../decisions/0003-public-documentation-publishing.md) |
+| Pagesの公開方針 | [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914) |
 | 安全要件の5項目 | [Hardware Safety Policy](hardware-safety-policy.md#安全要件の5項目) |
 | 「承認済みのリポジトリポリシー」の範囲 | [AGENTS.md](../../AGENTS.md#指示として有効な-agentsmd)の「指示として有効な`AGENTS.md`」節 |
 | ハードウェアTBDの状態と解決手順 | [Hardware TBD Register](../hardware/tbd-register.md) |
 | Issueを立てずに直接反映してよい範囲 | [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#issueを立てずに直接反映してよい範囲)の「Issueを立てずに直接反映してよい範囲」節 |
 
 同じ値を複数の文書で再定義しない。他の文書からは正本の定義へリンクする。
-**この表に足す用語は、3箇所以上の file で説明なしに使われ、かつADR番号に紐づかないものに限る**
-（ADR単位の概念は[docs/decisions/README.md](../decisions/README.md)が既に索引している。
-[ADR-0024](../decisions/0024-terminology-index-in-single-source-of-truth.md)）。
+**この表に足す用語は、3箇所以上の file で説明なしに使われ、かつ決定のIssueに紐づかないものに限る**
+（決定単位の概念は、決定のIssueが持つ。
+[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
 
 ## ポリシー変更
 
