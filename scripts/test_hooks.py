@@ -1549,7 +1549,7 @@ class BranchBaseGuardTests(unittest.TestCase):
         self.assertAllowed("git checkout -b chore/1-x origin/develop")
 
     def test_hotfix_branch_is_out_of_scope(self):
-        """`hotfix/`は`main`から作るのが正しい（ADR-0004）。"""
+        """`hotfix/`は`main`から作るのが正しい（#909）。"""
         self._at_old_base()
         self.assertAllowed("git checkout -b hotfix/1-x")
 

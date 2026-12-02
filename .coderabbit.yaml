@@ -2,9 +2,9 @@
 
 # CodeRabbitの自動reviewを行わない。
 #
-# 判断と経緯は[ADR-0013](docs/decisions/0013-manual-only-coderabbit-review.md)にある。
-# 以前はlabel allowlistで高リスク変更だけを自動reviewしていた（ADR-0007の決定1）。
-# **その運用を廃止した。**reviewは、意味上criticalな変更に対して自己レビューの後で
+# 判断と経緯は[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)にある。
+# 以前はlabel allowlistで高リスク変更だけを自動reviewしていた（#910 の「やめた決定」）。
+# **その運用を廃止した。**reviewは、慎重に扱うpathに触れるPull Requestに対して自己レビューの後で
 # 手動で依頼する。手順は`CONTRIBUTING.md`の「手動で依頼する前に状態を確認する」にある。
 #
 # `enabled: false`だけを置く。`labels`と`base_branches`はauto reviewの発火条件であり、
@@ -37,9 +37,9 @@ reviews:
   # かつrepositoryが決めていない数字を入れることになる。**`scripts/`へdocstringを書くか
   # どうかは別の判断であり、ここでは決めていない。**
   #
-  # ADR-0013の決定1「`.coderabbit.yaml`は`reviews.auto_review.enabled: false`だけを持つ」も、
+  # #910 の決定「`.coderabbit.yaml`は`reviews.auto_review.enabled: false`だけを持つ」も、
   # 上のblockの「効かない設定を残さない」も、**auto reviewの発火条件についての判断である**
-  # （同ADRの選択肢Aが「`labels`と`base_branches`を外し」と書いている）。
+  # （元の決定の選択肢Aが「`labels`と`base_branches`を外し」と書いている）。
   # **`pre_merge_checks`は発火条件ではない。**
   #
   # **`off`はquoteする。**schemaが要求するのはstring enum（`off`／`warning`／`error`）だが、
