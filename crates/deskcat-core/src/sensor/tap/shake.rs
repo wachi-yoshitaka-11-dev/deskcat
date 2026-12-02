@@ -22,7 +22,7 @@
 //! 値は[`SHAKE`]が持つ。**暫定の一般値であり、根拠・確定の手段・確かめていないことは[`SHAKE`]のdocに1か所だけ書く。**
 //! 値は安全要件の5項目に効かない（外れても、揺れの誤検出か検出漏れになるだけで、何も壊れない）。
 
-use crate::{
+use super::{
     BW_RATE_100_HZ, DUR, INT_ENABLE_SINGLE_TAP, POWER_CTL_MEASURE, REG_BW_RATE, REG_DUR,
     REG_INT_ENABLE, REG_POWER_CTL, REG_TAP_AXES, REG_THRESH_TAP, TAP_AXES, THRESH_TAP,
 };
@@ -165,7 +165,7 @@ impl Writes {
 }
 
 /// 検出を始めるために書く(address, 値)の列。**この順に書く。**
-/// `shake`が`None`なら[`crate::SETUP`]と同じ（Activityを設定しない）。`Some`なら、`INT_ENABLE`へActivityを足し、
+/// `shake`が`None`なら[`super::SETUP`]と同じ（Activityを設定しない）。`Some`なら、`INT_ENABLE`へActivityを足し、
 /// `THRESH_ACT`と`ACT_INACT_CTL`を割り込みの有効化より前に書く。**測定を始める書き込みは最後のまま**である。
 #[must_use]
 pub fn registers(shake: Option<&ShakeConfig>) -> Writes {
@@ -264,7 +264,7 @@ impl ShakeFilter {
     pub fn on_activity(&mut self, now_ms: u64, session_established: bool) -> ShakeDecision {
         self.counters.activity_hits = self.counters.activity_hits.saturating_add(1);
         // 前の読みもActivityだったなら、同じ立ちっぱなしの続きである。数えない（揺れは立ったり消えたりする）。
-        if !std::mem::replace(&mut self.armed, false) {
+        if !core::mem::replace(&mut self.armed, false) {
             return ShakeDecision::Counting;
         }
         // 窓を過ぎていたら、このActivityを新しい窓の最初にする。時計が戻ったとき（`now_ms < start`）は経過0として窓を続ける。
@@ -363,7 +363,10 @@ mod tests {
 
     #[test]
     fn without_a_config_the_setup_is_the_tap_only_setup() {
-        assert_eq!(registers(None).as_slice(), crate::SETUP.as_slice());
+        assert_eq!(
+            registers(None).as_slice(),
+            crate::sensor::tap::SETUP.as_slice()
+        );
     }
 
     #[test]

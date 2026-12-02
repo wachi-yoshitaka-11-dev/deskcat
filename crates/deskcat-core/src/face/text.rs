@@ -1,11 +1,11 @@
 //! #23 の日本語独り言を、LCD/SPI を知らずに 8×12 glyph と画面上の cell へ変換する。
 //!
-//! k8x12 の ASCII・JIS X 0208 非漢字・第一水準を使う。画面の下の帯（[`crate::TEXT_BAND_TOP`] から下。#743）に1行で出す仮 layout と最大表示時間は
+//! k8x12 の ASCII・JIS X 0208 非漢字・第一水準を使う。画面の下の帯（[`super::TEXT_BAND_TOP`] から下。#743）に1行で出す仮 layout と最大表示時間は
 //! PROTO-TBD-007 の実機測定前の暫定値であり、protocol の最終制限ではない。
 
 use deskcat_protocol::ErrorCode;
 
-use crate::{SCREEN_WIDTH, TEXT_BAND_HEIGHT, TEXT_BAND_TOP};
+use super::{SCREEN_WIDTH, TEXT_BAND_HEIGHT, TEXT_BAND_TOP};
 
 #[path = "speech_glyphs.rs"]
 mod glyphs;
@@ -174,7 +174,7 @@ impl Default for TextPresentation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SCREEN_HEIGHT, shapes};
+    use crate::face::{SCREEN_HEIGHT, shapes};
     use deskcat_domain::LOCAL_SPEECH_LINES;
     use deskcat_protocol::ExpressionName;
 

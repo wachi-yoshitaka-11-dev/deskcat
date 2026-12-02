@@ -1,6 +1,6 @@
 //! `ACCEL-01`（ADXL345）のtap検出の設定と、`tapped`（Protocol §4.3）を送ってよいかの判定（Issue #21、F1）。
 //!
-//! このcrateはI2Cを知らない。レジスタへ書く(address, 値)の列と、`INT_SOURCE`のbyteの読み方と、
+//! このmoduleはI2Cを知らない。レジスタへ書く(address, 値)の列と、`INT_SOURCE`のbyteの読み方と、
 //! 送出の条件を返すだけであり、I2Cを動かすのは`firmware/esp32`の`crate::accel`である（hostでtestできるように分けた）。
 //!
 //! # 出所
@@ -8,7 +8,7 @@
 //! レジスタの`address`・`bit`・`scale factor`の出所は、**Analog Devices `ADXL345` Data Sheet Rev. 0**（`SparkFun`が
 //! hostする版。`docs/hardware/sensor-datasheet-notes.md`が既に引用している）である。Table 16 Register Map（p.14）、
 //! `THRESH_TAP`・`DUR`（p.15）、`BW_RATE`（Table 16、p.14）、`TAP_AXES`・`POWER_CTL`（p.16）、`INT_ENABLE`・`INT_SOURCE`（p.17）、
-//! tap検出の節（p.20）による。**このcrateが使うレジスタの記述が、同文書が正とするRev. Gと同じかは、独立に確認していない**
+//! tap検出の節（p.20）による。**このmoduleが使うレジスタの記述が、同文書が正とするRev. Gと同じかは、独立に確認していない**
 //! （Rev. GをCLIから取得できなかった）。
 //!
 //! 製品buildの`tapped`は、タッチの接触中と離れた直後も送らない（[`touch_blocks_tap`]。画面を撫でる力が加速度に伝わると推定しているため
@@ -59,7 +59,7 @@ pub const BW_RATE_100_HZ: u8 = 0x0A;
 /// **g-range。**`DATA_FORMAT`（address 0x31）は**書かない**。reset値は`0x00`で、範囲は**±2 g**（10 bit。Table 16 p.14、range bitsはp.17）である。
 /// **この範囲と閾値の関係は、データシートから確かめていない。**`THRESH_TAP`は独自のscale（0xFF＝約16 g。p.15）を持つが、
 /// 範囲（2 g）を超える閾値が実際に届くかは分からない（範囲を超える入力が飽和するなら届かない、という推論はあるが、確かめていない）。
-/// **2 gを超える調整が届くかは、実機で確かめる**（このcrateは範囲を広げない。必要になったら`DATA_FORMAT`を書く）。
+/// **2 gを超える調整が届くかは、実機で確かめる**（このmoduleは範囲を広げない。必要になったら`DATA_FORMAT`を書く）。
 ///
 /// **実機で詰める。**届かなければ`0x14`（1.25 g）まで下げる。静止中に`tapped`が出続けるなら上げる（2 gを超える調整の可否は上のとおり未確認。`tap_detected`のlogの
 /// `int_source`で、どの状態で立ったかを見る）。変えるたびにflashが要るため、最初の値を適当に選ばない。

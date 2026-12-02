@@ -40,7 +40,7 @@
 //!
 //! 送り手は`--text`をそのまま送るだけで、字を選ばない。送るときの注意は次のとおり。
 //!
-//! - **glyph表に無い字を含む`text`は、`MissingGlyph`で丸ごと拒否される**（`crates/deskcat-face/src/text.rs`の
+//! - **glyph表に無い字を含む`text`は、`MissingGlyph`で丸ごと拒否される**（`crates/deskcat-core/src/face/text.rs`の
 //!   `TextLayout::new`。描画の途中までは出さない）。`TextLayout::new`は先頭から1字ずつ、`MAX_TEXT_CHARS`を超える前に
 //!   表で引くため、21字の入力でも、途中に未収録の字があると`TooLong`ではなく`MissingGlyph`の拒否になり、境界を測れない。
 //!   境界を測る入力には、収録済みの字（下の表は`醐`と`M`）だけを使う。
@@ -49,7 +49,7 @@
 //!   その場合は`show_text を送れない`を出し、ACKは得られず、終了code 1になる。
 //! - 884 byteを日本語で作るなら、`醐`を294字（882 byte）に`MM`を足す。
 //!
-//! 窓で送る4点（`MAX_TEXT_CHARS`と`MAX_TEXT_DURATION_MS`は`crates/deskcat-face/src/text.rs`の値で、現版は
+//! 窓で送る4点（`MAX_TEXT_CHARS`と`MAX_TEXT_DURATION_MS`は`crates/deskcat-core/src/face/text.rs`の値で、現版は
 //! 320 ÷ (8×2) = 20と30000。値が変わっていたら読み直す）:
 //!
 //! | 目的 | 引数 | 期待するACK（LCDが使える場合） |

@@ -350,14 +350,14 @@ fn parse_speech(
         && let Some(config) = speech
         && (config.min_interval_ms.get() < crate::cloud_speech::MIN_INTERVAL_SECS * 1000
             || config.duration_ms == 0
-            || config.duration_ms > deskcat_face::text::MAX_TEXT_DURATION_MS)
+            || config.duration_ms > deskcat_core::face::text::MAX_TEXT_DURATION_MS)
     {
         return Err(CliError::Invalid {
             flag: "--cloud-speech",
             reason: format!(
                 "間隔は{}ms以上、表示時間は1..={}msが必要",
                 crate::cloud_speech::MIN_INTERVAL_SECS * 1000,
-                deskcat_face::text::MAX_TEXT_DURATION_MS
+                deskcat_core::face::text::MAX_TEXT_DURATION_MS
             ),
         });
     }

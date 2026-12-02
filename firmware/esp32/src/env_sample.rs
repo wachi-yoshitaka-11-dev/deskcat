@@ -8,7 +8,7 @@
 //! 各 poll は有限 timeout の I2C transaction だけを行い、変換時間は待たずに
 //! main loop へ戻す。log は `crate::console` により UART0 へ出す。
 
-use deskcat_env::{
+use deskcat_core::sensor::env::{
     check_calibration_ready, check_identity, check_measurement_ready, classify_io_error,
     compensate, decode_calibration, decode_raw, Calibration, IoFault, RegisterFault,
 };

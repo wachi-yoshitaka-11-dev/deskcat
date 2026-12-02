@@ -14,8 +14,8 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
+deskcat-core = { path = "../../crates/deskcat-core" }
 deskcat-domain = { path = "../../crates/deskcat-domain" }
-deskcat-face = { path = "../../crates/deskcat-face" }
 deskcat-protocol = { path = "../../crates/deskcat-protocol" }
 deskcat-serial = { path = "../../crates/deskcat-serial" }
 serde = { workspace = true }

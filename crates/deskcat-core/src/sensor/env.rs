@@ -1,14 +1,12 @@
 //! `ENV-01` の BME280 生値と補正係数から温度・気圧・相対湿度を計算する。
 //!
 //! I2C と測定設定は firmware の責務。レジスタの byte の組み立ては
-//! host で境界を試験できるよう、この crate の純粋な関数に置く。
+//! host で境界を試験できるよう、この module の純粋な関数に置く。
 //!
 //! 出所: [Bosch Sensortec BME280 Data sheet, BST-BME280-DS001-24,
 //! Revision 1.24 (February 2024)](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf)。
 //! §4.2.2 Table 16 が補正係数の符号・bit 幅、§4.2.3 (pp.25–26) が整数補償式と
 //! 出力形式、§5.4.7–5.4.9 が生値の形式を定める。
-
-#![no_std]
 
 /// BME280 の読み出し済み補正係数。各 field の型はデータシート §4.2.2 Table 16 に従う。
 ///
@@ -754,7 +752,7 @@ mod tests {
     /// 独立に求めた期待値。1 行 = (係数, raw 値, 温度 0.01 °C, 気圧 Q24.8 Pa, 湿度 Q22.10 %RH,
     /// Bosch driver の 0.01 Pa 単位の気圧, Bosch driver の湿度 Q22.10)。
     ///
-    /// **出し方**（どちらも Python の任意精度整数。この crate の Rust 実装とは別の実装）:
+    /// **出し方**（どちらも Python の任意精度整数。この module の Rust 実装とは別の実装）:
     ///
     /// 1. 前 5 列: Bosch BME280 Data sheet Rev. 1.24 §4.2.3 の 32 bit 温度・64 bit 気圧・32 bit 湿度の
     ///    整数補償式を、`>>`（負数は床方向）で Python に書いて計算した。**datasheet 本文はこの追加の

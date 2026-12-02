@@ -12,7 +12,7 @@
 //!
 //! # 描画と出力
 //!
-//! `deskcat_face::Painter` で neutral → happy → surprised を、帯 [`BAND_ROWS`] 行ずつ塗り続ける（製品の `crate::face` と同じ帯）。
+//! `deskcat_core::face::Painter` で neutral → happy → surprised を、帯 [`BAND_ROWS`] 行ずつ塗り続ける（製品の `crate::face` と同じ帯）。
 //! `touch_lcd_window` は [`WINDOW_STRIPES`] 本ごとに、窓内の帯 1 本の所要時間の平均と最大（`fill_rect` の呼び出しの前後）と、起動からの帯の本数・
 //! LCD の失敗の件数・タッチの SPI の失敗の件数を UART0 へ出す。タッチの raw は `touch_raw`／`touch_window`（`crate::touch`）。
 //!
@@ -23,7 +23,7 @@
 
 use std::time::Instant;
 
-use deskcat_face::Painter;
+use deskcat_core::face::Painter;
 use deskcat_protocol::ExpressionName;
 
 use crate::display::Ili9341;
@@ -64,7 +64,7 @@ impl TouchLcd {
         // 表情の背景は帯（`TEXT_BAND_TOP`から下）を塗らないため、最初に1回だけ黒く塗る。
         if let Err(err) = lcd.fill_rect(
             0,
-            deskcat_face::TEXT_BAND_TOP,
+            deskcat_core::face::TEXT_BAND_TOP,
             crate::display::WIDTH - 1,
             crate::display::HEIGHT - 1,
             crate::display::color::BLACK,

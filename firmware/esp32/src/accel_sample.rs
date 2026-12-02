@@ -1,6 +1,6 @@
 //! #15 の試験 build 専用の ADXL345 連続測定。bus はこの main-loop task が所有する。
 //!
-//! 設定値・復号・統計は `deskcat_accel` が持つ（host test 済み。ここへ再掲しない）。
+//! 設定値・復号・統計は `deskcat_core::sensor::accel` が持つ（host test 済み。ここへ再掲しない）。
 //! `POLL_INTERVAL_MS` ごとに `FIFO_STATUS` を読み、溜まった件数だけ（上限 [`MAX_READS_PER_POLL`]）
 //! 6 byte を読み出す。FIFO は Stream mode（最後の 32 件）なので、main loop の周期が
 //! 揺れても 320 ms（100 Hz で 32 件）までは取りこぼさない。`INT_SOURCE` の Overrun を
@@ -16,13 +16,13 @@
 //!
 //! # 確かめていないこと
 //!
-//! - host test は `deskcat_accel` の復号と統計だけである。この file の現在の I2C 手順は ESP32 build と Clippy までで、
+//! - host test は `deskcat_core::sensor::accel` の復号と統計だけである。この file の現在の I2C 手順は ESP32 build と Clippy までで、
 //!   実機では動かしていない（`EXP-033` の版との違いは上のとおり）。overrun を起こす条件や I2C のエラー時の挙動も確かめていない。
 //! - warm-up の件数 [`WARMUP_SAMPLES`] は、turn-on 時間（100 Hz で約 11.1 ms、Rev. E Table 1 注）より
 //!   十分長い一般値であり、安全要件の 5 項目に効かない。
 //! - 窓の長さと窓数は、noise を見るための暫定の一般値。
 
-use deskcat_accel::{
+use deskcat_core::sensor::accel::{
     decode_sample, fifo_entries, is_overrun, mean_magnitude_mlsb, mlsb_to_mg, SampleFault, Stats,
 };
 use esp_idf_svc::hal::i2c::I2cDriver;
@@ -107,9 +107,9 @@ impl AccelSampler {
                     self.state = State::Collect;
                     log::info!(
                         "accel_sample_configured data_format=0x{:02x} bw_rate=0x{:02x} fifo_ctl=0x{:02x} poll_interval_ms={POLL_INTERVAL_MS} warmup={WARMUP_SAMPLES} window={WINDOW_SAMPLES} windows={WINDOWS}",
-                        deskcat_accel::DATA_FORMAT_FULL_RES_2G,
-                        deskcat_accel::BW_RATE_100_HZ,
-                        deskcat_accel::FIFO_CTL_STREAM
+                        deskcat_core::sensor::accel::DATA_FORMAT_FULL_RES_2G,
+                        deskcat_core::sensor::accel::BW_RATE_100_HZ,
+                        deskcat_core::sensor::accel::FIFO_CTL_STREAM
                     );
                 }
                 Err(err) => self.io_fault("configure", &err),
@@ -162,7 +162,7 @@ impl AccelSampler {
         self.consecutive_errors = 0;
     }
 
-    fn accept(&mut self, sample: deskcat_accel::Sample) {
+    fn accept(&mut self, sample: deskcat_core::sensor::accel::Sample) {
         if self.warmup_left > 0 {
             self.warmup_left -= 1;
             return;

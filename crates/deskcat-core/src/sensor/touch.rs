@@ -1,7 +1,7 @@
 //! `TOUCH-01`（XPT2046）の制御byteと応答の復号、raw sampleの列から「触れた・離れた」と撫でのeventを導く状態機械
 //! （Issue #14）。
 //!
-//! このcrateはSPIもGPIOも知らない。SPIで送るbyte列と、受け取った3 byteの読み方と、sampleの列の判定だけを持つ
+//! このmoduleはSPIもGPIOも知らない。SPIで送るbyte列と、受け取った3 byteの読み方と、sampleの列の判定だけを持つ
 //! （hostでtestできるように分けた。SPIを動かすのは`firmware/esp32`の`crate::touch`）。
 //!
 //! # 出所
@@ -13,12 +13,10 @@
 //!
 //! # 値の扱い
 //!
-//! [`TouchConfig`]のしきい値・連続sample数・撫での移動量は、**このcrateは値を持たない。**呼び出し側が渡す。実機のraw sample
+//! [`TouchConfig`]のしきい値・連続sample数・撫での移動量は、**このmoduleは値を持たない。**呼び出し側が渡す。実機のraw sample
 //! （idle時のnoiseと、触れたときの値）を取るまで根拠のある値が無く、仮の値をここへ書くと正本の値に見えるためである
-//! （[AGENTS.md](../../../AGENTS.md)の推測禁止）。testの値は、境界の挙動を見るための入力であり、推奨値ではない。
+//! （[AGENTS.md](../../../../AGENTS.md)の推測禁止）。testの値は、境界の挙動を見るための入力であり、推奨値ではない。
 //! **触覚の感度は安全要件の5項目に効かない**（外れても誤検出や検出漏れになるだけで、何も壊れない）。
-
-#![cfg_attr(not(test), no_std)]
 
 /// XPT2046が1回の変換に要する転送の長さ（byte）。制御byte、結果の上位、結果の下位の3回（各8 clock、計24 clock）。
 pub const FRAME_LEN: usize = 3;
@@ -75,7 +73,7 @@ pub const fn decode_12bit(rx: [u8; FRAME_LEN]) -> u16 {
     ((((rx[1] as u16) << 8) | rx[2] as u16) >> 3) & 0x0FFF
 }
 
-/// 1回のsample。`pressure`は呼び出し側が決めた「押しの強さ」で、大きいほど強い。**このcrateは`pressure`の求め方を知らない**
+/// 1回のsample。`pressure`は呼び出し側が決めた「押しの強さ」で、大きいほど強い。**このmoduleは`pressure`の求め方を知らない**
 /// （`Z1`をそのまま使うか、`Z1`と`Z2`と`X`から接触抵抗を求めた値を反転するかは、実機のraw sampleを取ってから決める）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sample {

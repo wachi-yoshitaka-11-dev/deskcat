@@ -1,14 +1,14 @@
 //! `TOUCH-01`（XPT2046）の読み出し。3 つの型がある。bus はどれもこの main-loop task が使う。
 //!
-//! - [`StrokeDetector`]：製品 build の撫での判定。状態機械（`deskcat_touch::TouchTracker`）で撫でを判定し、呼び出し側が
+//! - [`StrokeDetector`]：製品 build の撫での判定。状態機械（`deskcat_core::sensor::touch::TouchTracker`）で撫でを判定し、呼び出し側が
 //!   `head_touched` を Pi へ送る（#21）。
 //! - [`TouchSampler`]：#14 の試験 build（`touch-sample-14`、`touch-lcd-14`）の raw 読み出し。下の段落と「出力と、確かめていないこと」。
 //! - [`IdleTouch`]：LCD を描く試験 build と `no-touch-487` が、touch を読まずに持つ device。
 //!
-//! 制御 byte と 3 byte 応答の復号は `deskcat_touch` が持つ（host test 済み。ここへ再掲しない）。
+//! 制御 byte と 3 byte 応答の復号は `deskcat_core::sensor::touch` が持つ（host test 済み。ここへ再掲しない）。
 //! 試験 build（[`TouchSampler`]）は `POLL_INTERVAL_MS` ごとに `X`・`Y`・`Z1`・`Z2` を 1 回ずつ読み（4 回の転送で 1 sample）、`T_IRQ`（`TOUCH-IRQ`）の level とあわせて
-//! UART0 の log へ出す。**状態機械（`deskcat_touch::TouchTracker`）はこの build へ配線しない。**しきい値の根拠になる raw sample を
-//! 取る build であり、仮の値を入れない（`deskcat_touch` の module doc）。
+//! UART0 の log へ出す。**状態機械（`deskcat_core::sensor::touch::TouchTracker`）はこの build へ配線しない。**しきい値の根拠になる raw sample を
+//! 取る build であり、仮の値を入れない（`deskcat_core::sensor::touch` の module doc）。
 //!
 //! # 配線と bus の共有
 //!
@@ -46,7 +46,7 @@
 //! **実機で動かしたのは、`touch-sample-14` の `EXP-038`（develop `79f29ea`）と `EXP-041`（develop `b9a04e8`）の版、`touch-lcd-14` の `EXP-041` の版である**
 //! （どれも touch 用 5 本を足した配線で、SPI の失敗なしに `touch_raw` と `touch_window` が出た。`EXP-041` の版は `T_IRQ` の変化と `MARK` の log、
 //! `crate::spi_port` の bus の持ち方を含む。`touch-lcd-14` は LCD を描きながら 157 秒読み、`touch_spi_errors_total=0`。`docs/hardware/experiment-log.md`）。
-//! 24 clock の転送での bit 位置（`deskcat_touch::decode_12bit`）と、`T_CS` が High の間 `T_DO` が線を駆動しないことは未確認である。
+//! 24 clock の転送での bit 位置（`deskcat_core::sensor::touch::decode_12bit`）と、`T_CS` が High の間 `T_DO` が線を駆動しないことは未確認である。
 //! `T_IRQ` の level と X/Y/Z の値の関係は、`EXP-038` の観測（`irq_low=1` の 201 sample と idle の sample）に限り、一般化していない。
 //! `T_IRQ` は poll で読み、ISR は使わない（資料は、制御 byte を送る間は `PENIRQ` が無効になるため、割り込みを mask するよう勧める）。
 //!
@@ -76,7 +76,7 @@ use std::time::{Duration, Instant};
 
 use std::rc::Rc;
 
-use deskcat_touch::{
+use deskcat_core::sensor::touch::{
     decode_12bit, frame, Channel, Sample, TouchConfig, TouchEvent, TouchTracker, FRAME_LEN,
 };
 use esp_idf_svc::hal::gpio::{Input, InputPin, Output, OutputPin, PinDriver, Pull};
@@ -108,7 +108,7 @@ const MARK_IDLE_SLEEP_MS: u64 = 20;
 const MARK_THREAD_STACK_BYTES: usize = 6144;
 
 /// 製品 build の撫での判定（[`StrokeDetector`]）に渡す値。**MVP の値として採った**（採った根拠と日は `docs/hardware/tbd-register.md` の `HW-TBD-012`）。
-/// 触覚の感度は安全要件の 5 項目に効かない（外れても誤検出か見逃しになるだけで、何も壊れない。`deskcat_touch` の module doc）。値の置き場はここで、`deskcat_touch` は値を持たない。
+/// 触覚の感度は安全要件の 5 項目に効かない（外れても誤検出か見逃しになるだけで、何も壊れない。`deskcat_core::sensor::touch` の module doc）。値の置き場はここで、`deskcat_core::sensor::touch` は値を持たない。
 ///
 /// `pressure` には `Z1` の raw 値をそのまま使う。根拠は `EXP-038` と `EXP-041`（`docs/hardware/experiment-log.md`）の観測である：`EXP-038` の idle の `z1` は
 /// 0〜69（A・C の窓）、`irq_low=1` の塊 9 個のうち 8 個の `z1` は 213 以上で、残る 1 個は 1 sample で `z1`=2（`x`=0、`y`=4095）だった。`EXP-041` の五点の `z1` の中央値は 342〜2251。
@@ -132,7 +132,7 @@ pub const STROKE_TRAVEL: u32 = 600;
 /// 集計のscriptと原本は、この値を決めた時点で他の担当は開いていない。**実測の窓ではない。**当初の250 msでは止まらず、1000 msでも1020・2180 msの2件が残るため3000 msにした。
 /// **値は、Pi側の`Happy`の保持時間（`crates/deskcat-domain/src/mind.rs`の`Timing::MVP`の`happy_hold_ms`）に合わせた**（撫でて`Happy`が出ている間に、撫でた後の揺れで`Surprised`に上書きされるのを止めるため）。
 /// **Pi側の値を変えたら、この値を見直す**（ここでは同期させる仕組みを作っていない）。代わりに、撫でて離れてからこの間の本物の叩きも捨てる（`dropped_touch`に数える）。デモの見え方としては許容と判断した。
-/// 接触の始まりの側は、この値ではなく`deskcat_tap::TAP_CONFIRM_MS`の保留が受ける（接触が「触れた」と判定される前の10〜260 msのtap）。
+/// 接触の始まりの側は、この値ではなく`deskcat_core::sensor::tap::TAP_CONFIRM_MS`の保留が受ける（接触が「触れた」と判定される前の10〜260 msのtap）。
 /// **値は、製品buildを書き込む実機の窓で、離れた後のtapの遅れを数えてから詰める。**
 pub const TAP_HOLDOFF_AFTER_RELEASE_MS: u64 = 3000;
 
@@ -429,7 +429,7 @@ impl IdleTouch {
     }
 }
 
-/// 製品 build の撫での判定。LCD と bus を共有し、[`POLL_INTERVAL_MS`] ごとに `X`・`Y`・`Z1` を読んで `deskcat_touch::TouchTracker` へ渡す
+/// 製品 build の撫での判定。LCD と bus を共有し、[`POLL_INTERVAL_MS`] ごとに `X`・`Y`・`Z1` を読んで `deskcat_core::sensor::touch::TouchTracker` へ渡す
 /// （module doc「配線と bus の共有」）。`T_IRQ` は読まない（状態機械の入力ではない）。
 ///
 /// [`StrokeDetector::poll`] は、状態機械が `Stroke` を出した poll で、Pi link の session が確立していれば、接触の始まりからの時間（ms）を返す。
@@ -492,9 +492,9 @@ impl StrokeDetector {
     }
 
     /// 接触中か、離れてから [`TAP_HOLDOFF_AFTER_RELEASE_MS`] 未満か。**検出が止まっている間（SPI の失敗が続いた後）も `true`**（接触を読めないため）。
-    /// `true` の間の tap は `tapped` として送らない（`deskcat_tap::touch_detection_blocks_tap`）。
+    /// `true` の間の tap は `tapped` として送らない（`deskcat_core::sensor::tap::touch_detection_blocks_tap`）。
     pub fn tap_blocked(&self, now_ms: u64) -> bool {
-        deskcat_tap::touch_detection_blocks_tap(
+        deskcat_core::sensor::tap::touch_detection_blocks_tap(
             self.enabled,
             self.tracker.is_touching(),
             self.released_at_ms,
