@@ -103,18 +103,18 @@ GitHubとのcompare-and-swapは無いためread/write間の競合余地は残る
 |---|---|
 | ローカルapply | 既存認証でAPI更新と再取得。不一致・API失敗で完了を止める。このcommandを通った操作に効く |
 | ローカルcheck/audit | CLI/MCP/UIなど経路を問わず保存済みの実値を事後検出。実行時点だけを見る |
-| Metadata audit CI | Issue/PRイベントと手動dispatchでrepository内fieldだけをread-back。Project・日付・条件の意味は未検査。trusted baseのcodeを使い、PR headをtoken付きで実行しない |
+| Metadata audit CI | Issue/PRイベントと手動dispatchでrepository内fieldだけをread-back。Project・日付・条件の意味は未検査。PRでは`pull_request`で起動し、workflowのfileはPRのmerge commitの版で動く（PRが自分の検査を変えられる。tokenはreadだけでsecretは無い）。scriptはbaseのSHAからcheckoutし、PR headは実行しない。merge conflictのある間は起動しないので、conflictを解いてから見る（#943） |
 | 既存Bash hook | create option/template、mergeの`--subject`／本文の事前検査。実値検査と同義ではなく、MCP/UI/Codexを網羅しない |
 | merge前後 | merge実施者がcheckを行う。CI checkは現在必須ではなく、管理者を含む全merge経路の強制停止にはならない |
 
 CIは短期`GITHUB_TOKEN`のread権限のみ。Project tokenや新しいsecretは追加しない。
 イベントを受けないProject UI変更、無効化したworkflow、GitHubが再イベントを抑止する操作は
-継続監視されない。ローカル全件auditで検出する。workflowはbaseへmerge・必要なmain昇格後に
-有効になり、このPR自身の未merge版で実効性を主張しない。
+継続監視されない。ローカル全件auditで検出する。Issueイベントではdefault branch（`main`）の版の
+workflowが動くため、変更はmain昇格後に有効になる。PRイベントではPRのmerge commitの版が動く。
 
 将来CIを必須にする判断材料: label/assignee/milestoneの欠落をmerge条件にできる一方、
 Projectsや意味の検証は保証しない。現在の`Verify repository metadata (Projects excluded)`は
-`pull_request_target`のbaseで動くため、PR headの検証証拠ではない。**そのままrequired checkに
+baseのSHAのscriptで動き、workflowのfileはPRの版で動く（PRが自分の検査を変えられる）ため、PR headの検証証拠ではない。**そのままrequired checkに
 登録しない。**必須化には、trusted codeを維持して対象PR headへcheckを供給する設計、
 forkやlabel更新の再実行、管理者例外、両baseでのcheck供給を別途確認する。
 本変更ではbranch protection/ruleset/enforce_adminsを変更しない。
