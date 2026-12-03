@@ -24,7 +24,7 @@
 | メーカー | TowerPro | 現物ラベル（`TOWER PRO Micro servo 9g SG90`）。[HW-TBD-006](tbd-register.md)で解決済み |
 | 正確なmodel／suffix | SG90 | 同上 |
 | データシートrevision | **公式のdatasheet PDFは無い。**一次資料は公式製品ページの仕様表だけである（[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。revision表記なし）。従来引いていた[Soldered_101246.pdf](https://www.mouser.com/catalog/specsheets/Soldered_101246.pdf)は**TowerPro発行と確認できず、取得もできない**（2026-08-24。正はBOM） | メーカーの製品ページ |
-| 定格電圧範囲 | 4.8–6 V | **Digital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来する。**仕様表の記載は`Operating voltage: 4.8v`だけで、Analog側ページは`Reviews (0)`である。**どちらの品かが未確定であり、variantに依存しない定格として扱わない。****そして`PSU-SERVO-01`が供給する5 Vは、この2品の仕様表の`4.8v`より上である。****なお同名の3品目`SG90 360 degree`は仕様表が`Operating voltage: 4.8v-6V`を載せており、どの品かによって仕様表の裏付けの有無が変わる**（連続回転で寸法も異なるため別物の可能性が高い）。**2026-08-28に現物の高さを実測した（[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。27 mm）。**`23×12.2x29mm`（Digital／Analog）側に近く、`23×12.5x22mm`（360 degree）とは5 mm差があるため、**`SG90 360 degree`ではないと判定した。**`Digital`と`Analog`は寸法が同一で、この実測では分離できない。未確定のまま残る。**5 Vを入れてよいかは[tbd-register HW-TBD-035](tbd-register.md)で追跡する。この表では決めない**（2026-08-24。正はBOM） |
+| 定格電圧範囲 | 4.8–6 V | **Digital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来する。**仕様表の記載は`Operating voltage: 4.8v`だけで、Analog側ページは`Reviews (0)`である。**上限の扱いは[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)が持つ。****なお同名の3品目`SG90 360 degree`は仕様表が`Operating voltage: 4.8v-6V`を載せており、どの品かによって仕様表の裏付けの有無が変わる**（連続回転で寸法も異なるため別物の可能性が高い）。**2026-08-28に現物の高さを実測した（[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。27 mm）。**`23×12.2x29mm`（Digital／Analog）側に近く、`23×12.5x22mm`（360 degree）とは5 mm差があるため、**`SG90 360 degree`ではないと判定した。**`Digital`と`Analog`は寸法が同一で、この実測では分離できない。未確定のまま残る。**5 V（`M-12001`）で使うことは[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。この表では決めない**（2026-08-24。正はBOM） |
 | 無負荷電流 | **TBD** | 測定（**一次資料に記載が無い**。正はBOM） |
 | 動作電流 | **TBD**（0.5–2 Aと負荷依存で幅が広い。**`データシート値`という表記を2026-08-24に外した。**この値もDigital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来する（Analog側は`Reviews (0)`）。**値は変えていない。**確定は`HW-TBD-010`／`011`の範囲である） | 測定（**一次資料に記載が無い**。正はBOM） |
 | Stall／peak電流 | **TBD**（実測必須。[HW-TBD-010／011](tbd-register.md)、`power-budget.md`測定計画） | 測定（**一次資料に記載が無い**。正はBOM） |
@@ -33,7 +33,7 @@
 | 許容最小pulse | **TBD**。**2026-08-24に、一次資料に記載が無いことを確認した** | **一次資料に記載が無い。**残るのは無負荷試験（[tbd-register HW-TBD-026](tbd-register.md)） |
 | Neutral pulse | **TBD** | Calibration |
 | 許容最大pulse | **TBD**。**2026-08-24に、一次資料に記載が無いことを確認した** | **一次資料に記載が無い。**残るのは無負荷試験（[tbd-register HW-TBD-026](tbd-register.md)） |
-| Dead band width | **1 us**（`SG90 Digital`／`SG90 Analog`の両ページ共通）。**確定した運用値ではない。****同名の3品目`SG90 360 degree`については確認していない。**この`1 us`は2品の仕様表だけを出所とし、**3品目は2026-08-28の実測（27 mm、[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)）で除外できたが、`Digital`と`Analog`の分離はできていないため、variantに依存しない値として扱わない**（`定格電圧範囲`行と同じ扱いである。[tbd-register HW-TBD-035の証拠契約](tbd-register.md#hw-tbd-035の証拠契約)の条件1）。一次資料が示す制御信号の電気仕様であり、**許容pulse幅範囲の代わりにならない**（範囲の内側の分解能に当たる量である）。**この値だけでpulse幅範囲を導かない** | 公式製品ページの仕様表（[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。2026-08-24取得）。**正は[tbd-register HW-TBD-026](tbd-register.md)である**（`SERVO-01`にはこの項目を載せる列が無い） |
+| Dead band width | **1 us**（`SG90 Digital`／`SG90 Analog`の両ページ共通）。**確定した運用値ではない。****同名の3品目`SG90 360 degree`については確認していない。**この`1 us`は2品の仕様表だけを出所とし、**3品目は2026-08-28の実測（27 mm、[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)）で除外できたが、`Digital`と`Analog`の分離はできていないため、variantに依存しない値として扱わない**（[tbd-register HW-TBD-026](tbd-register.md#hw-tbd-026)）。一次資料が示す制御信号の電気仕様であり、**許容pulse幅範囲の代わりにならない**（範囲の内側の分解能に当たる量である）。**この値だけでpulse幅範囲を導かない** | 公式製品ページの仕様表（[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。2026-08-24取得）。**正は[tbd-register HW-TBD-026](tbd-register.md)である**（`SERVO-01`にはこの項目を載せる列が無い） |
 
 **modelは確定したが、駆動条件はまだ確定していない。**上表で`TBD`が残る項目は、
 一般的なhobby servoの値やdatasheetの代表値を確定値として使用しない。
@@ -164,7 +164,7 @@ Piの取るべき動作が異なるためである。拘束は物理的な干渉
 | `HW-TBD-009` | backfeed review | サーボ側からESP32へ電流が回り込む経路を検出できない |
 | `HW-TBD-010` | 機械的可動域とneutral | calibration済みの最小・neutral・最大位置が無いまま駆動し、機械端へ衝突する |
 | `HW-TBD-011` | 速度／加速度制限 | 最大角速度・角加速度が未定のまま駆動する |
-| `HW-TBD-035` | **servoへ入れてよい電圧。**`PSU-SERVO-01`は5 Vを供給するが、仕様表の`Operating voltage`は`4.8v`単独であり、`4.8–6 V`はメーカーのQ&A回答1文だけに依る | servoへ入れてよい電圧が未確認のまま5 Vを供給する。**過電圧側の余裕が不明のまま通電することになる** |
+| `HW-TBD-035` | servoへ入れてよい電圧 | **[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。**`SERVO-01`は`M-12001`（公称5 V）から給電して使う。**台帳で解決済みへ移るまで、この行は未解決として数える**（状態は[台帳の HW-TBD-035](tbd-register.md#hw-tbd-035)） |
 | `HW-TBD-026` | SG90の電気的駆動条件（制御logic要件、PWM周期／rate、許容pulse幅範囲） | ESP32の3.3 V出力でSG90のlogic入力を確実に駆動できるかが未確認のまま配線する。PWM周期とpulse幅範囲も一般値で置くことになり、`HW-TBD-010`のcalibrationが基準を持たない |
 | `HW-TBD-017`／`PROTO-TBD-010` | 通信断の検知方式（heartbeat source、loss timeout） | 断を検知できず、fail-safeが起動しない |
 | `HW-TBD-018`／`PROTO-TBD-013` | 通信断時のfail-safe sequenceと**recovery／reconnect動作** | 断を検知しても取るべき動作が未定。復帰時の再有効化条件も未定なら、断から戻った直後に条件を満たさないまま駆動しうる。stale commandの拒否条件が未定なら、断の前後で受理すべきcommandを判別できない |
@@ -244,7 +244,7 @@ field単位の正は[TBD台帳](tbd-register.md)に定義しており、一部�
 | `HW-TBD-007`（電源とpower budget） | servoは専用の`M-12001`から給電し、ESP32はPCのUSBから給電する。servoの電流でESP32の電源が落ちる経路を作らない |
 | `HW-TBD-009`（backfeed） | 解決しない。servoとESP32が共有するのは信号線とGNDだけである。残余riskとして`初回動作の実行手順`に記録する |
 | `HW-TBD-010`／`HW-TBD-011`（可動域、速度・加速度） | この駆動が測る対象である。値が決まるまでは、狭い仮の制限で駆動する（初回は単発command。#18・#19はそのbuildに書く仮の制限） |
-| `HW-TBD-035`（servoへ入れてよい電圧） | 解決しない。`M-12001`の5 Vを監視下で入れて観察する（同行の解決手段(3)にあたる）。同行は(3)が`HW-TBD-007`／`009`のgateに従うとするが、この例外の中では、その2行を上の行の扱いで代える（どちらも解決はしていない）。**段1（`PSU-BENCH-01`）では、入れる電圧は小節の4が持つ**（回ごとの承認が置く値で、上限は5 V）。扱いはこの行のとおりで、監視下で観察し、解決はしない（4.8 V など5 V 未満を置いても、同じ扱いである） |
+| `HW-TBD-035`（servoへ入れてよい電圧） | この駆動では解決しない。2026-12-02に[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（`M-12001`から給電して使う）。**段1（`PSU-BENCH-01`）では、入れる電圧は小節の4が持つ**（回ごとの承認が置く値で、上限は5 V） |
 | `HW-TBD-026`（logic閾値、PWM周期、pulse幅） | 解決しない。一般的な値で駆動し、観察を記録する |
 | `HW-TBD-017`／`018`（通信断） | 該当しない。測定用のbuildはPiとの通信linkを持たない |
 | `HW-TBD-019`／`HW-TBD-027`（起動時の状態、外部pull-down） | 解決しない。`RES-PULL-01`の実装状況を`通電前の現物確認`で記録する |
@@ -475,22 +475,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 `020`／`026`／`027`／`035`ほか）もこの承認だけでは解決しておらず、Blockedのまま
 残る**（`HW-TBD-017`／`018`は本手順にPi通信linkが無いため該当しない）。
 
-- `HW-TBD-035`（servoへ入れてよい電圧）は、[tbd-register.md](tbd-register.md)の
-  `HW-TBD-035`行が残る解決手段として(1)メーカーへの問い合わせ、(2)4.8 V供給への変更、
-  (3)監視下で5 Vを入れて観察する、の3つを挙げており、**この試験は(3)に近い。**ただし
-  同行は「(3)は通電を伴うため`HW-TBD-007`／`009`のgateに従う」と明記しており、
-  **その2行は未解決のままである。**したがってこの試験を実行しても、
-  `HW-TBD-035`は単独では解決しない。Digital／Analogを識別しないというユーザー決定に
-  より、乙（メーカー自身による仕様書以外の記述）の条件2（品種特定）は満たせないままで
-  あり、5 Vは、メーカーQ&A回答（品種未特定）の範囲内というだけの判断である。
-  **この「識別しない」という決定と、[tbd-register.md](tbd-register.md)の`HW-TBD-026`が
-  追記する「Digital／Analogの分離は`HW-TBD-035`の判断には影響しない（どちらも仕様表は
-  `4.8v`単独）」は、異なる主張であり矛盾しない。**後者が言うのは「識別できても、
-  仕様表（甲）の記載が両品とも`4.8v`である事実は変わらない」ということであり、
-  前者が言うのは「識別できれば、Digital側ページのQ&A回答（乙）をその個体に
-  適用してよいかどうかの条件2を満たせた可能性がある」ということである。**識別しない
-  という決定は、後者の可能性（乙の条件2を満たす経路）を閉じるものであり、前者
-  （甲がそもそも4.8vしか無いという事実）には影響しない。**
+- `HW-TBD-035`（servoへ入れてよい電圧）は、この承認では解決しなかった。2026-12-02に[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（`M-12001`から給電して使う。根拠と限界は同Issue）。
 - `HW-TBD-009`（backfeed）はservoの内部回路図が非公開のため机上reviewで排除できない。
   **ESP32とservoの電源を分離した構成（下記`電源準備`）は、片方だけ電源が落ちる状況をむしろ生みうる。**
   この経路を遮断する対策（追加部品等）は無く、人間の監視だけに委ねている。
@@ -900,7 +885,7 @@ firmware（`firmware/esp32/src/servo.rs`、
    - 使わない：速度、到達までの時間、追従、動作中の電流。
    - **速度と加速度の制限を測る段では、比べる相手を別に決める**（同決定の7。段1の`I_lim`ではその受け入れ条件は取れない）。
 
-**4. CV の電圧（電圧違いのpin、5項目）。**値は**その回の実行承認が置く。「`M-12001`と同じ 5 V だから」とは書かない。**servo へ入れてよい電圧は [HW-TBD-035](tbd-register.md) が持ち、**Open である**（servo へ入れてよい電圧を確認した文書が無い。製品ページの仕様表は `Operating voltage: 4.8v` だけで、`4.8–6 V`は Q&A 欄の1文であり、旧基準（[#912](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/912)の「やめた決定」にある一次資料の区分）の条件を満たさず採れない。今のpolicyで採れるかは決めていない（#912）。**この小節は、5 V を入れてよいとは決めない。案：回ごとの承認が置く値の上限は 5 V とし、それを超える値は置かない**（`PSU-BENCH-01`は 0–30 V を出せ、OVP は無い前提〔5〕のため）。毎回、servo をつなぐ前に、出力端で`DT830B`で測って記録する。段1で servo に通電している間（PSU の出力が ON の間）、電圧と電流のつまみに触れない。**例外は窓の (D)（段2で行い直すものを含む）と、段2の jumper wire の試験だけで、電流のつまみを出力 OFF の間だけ動かす（電圧のつまみには触れない）。**OVP は説明書に記述が無く、無い前提にする（5）。
+**4. CV の電圧（電圧違いのpin、5項目）。**値は**その回の実行承認が置く。「`M-12001`と同じ 5 V だから」とは書かない。**servo へ入れる電圧は [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936) で決めた（`M-12001`（公称 5 V）から給電して使う）。**案：回ごとの承認が置く値の上限は 5 V とし、それを超える値は置かない**（`PSU-BENCH-01`は 0–30 V を出せ、OVP は無い前提〔5〕のため）。毎回、servo をつなぐ前に、出力端で`DT830B`で測って記録する。段1で servo に通電している間（PSU の出力が ON の間）、電圧と電流のつまみに触れない。**例外は窓の (D)（段2で行い直すものを含む）と、段2の jumper wire の試験だけで、電流のつまみを出力 OFF の間だけ動かす（電圧のつまみには触れない）。**OVP は説明書に記述が無く、無い前提にする（5）。
 
 **5. 保護機能。**段1は OCP を無効にする（[#711 の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711#issuecomment-6707654178)の4）。OVP は無い前提にする（説明書に記述が無い）。
 
