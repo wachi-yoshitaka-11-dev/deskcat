@@ -38,8 +38,8 @@ updates:
       - "type:maintenance"
       - "priority:normal"
       - "area:raspberry-pi"
-      # root workspaceの唯一のmemberは`crates/deskcat-protocol`である。依存更新が
-      # ESP32-Pi間のwire動作へ影響しうるため、protocolのtriageからも見えるようにする。
+      # root workspaceのmemberは`apps/deskcatd`と`crates/deskcat-core`である（#903）。`deskcat-core`の`protocol`の
+      # 依存更新がESP32-Pi間のwire動作へ影響しうるため、protocolのtriageからも見えるようにする。
       - "area:protocol"
   - package-ecosystem: "cargo"
     directory: "/firmware/esp32"

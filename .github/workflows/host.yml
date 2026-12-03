@@ -91,3 +91,10 @@ jobs:
       # `tests/`配下にあり`--workspace`に含まれる。
       - name: Test
         run: cargo test --workspace --locked
+
+      # `deskcat-core`が`alloc`だけ（stdなし）でbuildできることを確かめる（#903）。上の`--workspace`の
+      # buildでは、ほかのmemberがstd込みで使うため、featureの統合でserdeとserde_jsonのstdが有効になり、
+      # これを確かめられない。`-p`で`deskcat-core`だけを選ぶと、依存のfeatureはこのcrateの宣言だけで決まる。
+      # crateは`#![no_std]`なので、code自身がstdを使えばcompileが止まる。no_stdのtargetでのbuildではない。
+      - name: Build deskcat-core without std
+        run: cargo build -p deskcat-core --lib --locked

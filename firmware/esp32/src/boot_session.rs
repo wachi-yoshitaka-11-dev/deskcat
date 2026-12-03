@@ -16,7 +16,7 @@
 //! いずれも確定していない。[`BootRetryPolicy::provisional`]が返す値は
 //! `apps/deskcatd/src/serial`の`ReconnectPolicy::provisional`と同じ扱いで
 //! （`RetryPolicy::provisional`は`max_retries`が§9の確定値であり、これとは
-//! 扱いが異なる。`apps/deskcatd/src/serial/config.rs`294〜296行参照）、
+//! 扱いが異なる。`apps/deskcatd/src/serial/config.rs`の`RetryPolicy::provisional`のdoc参照）、
 //! 「上限が有限である」という性質だけを満たす仮置きであり、数値そのものに
 //! 根拠は無い。「通常再送の間隔が単調に伸びる」はbackoff係数だけでは決まらず、値の
 //! 大小関係にも依る（通常再送の最後の間隔

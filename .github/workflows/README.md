@@ -12,7 +12,7 @@ buildを実行するworkflowは、そのbuild commandが確定してから追加
 | # | 対象 | 状態 |
 |---|---|---|
 | 1 | root Cargo workspace作成後のhost format、lint、unit test | **`host.yml`で実施**（[#129](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/129)） |
-| 2 | protocol fixture test | **`host.yml`で実施**（[#129](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/129)）。fixture testは`crates/deskcat-protocol/tests/`にあり`cargo test --workspace`に含まれるため、`#1`と同じworkflowで満たす |
+| 2 | protocol fixture test | **`host.yml`で実施**（[#129](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/129)）。fixture testは`crates/deskcat-core/tests/`（`protocol_*.rs`）にあり`cargo test --workspace`に含まれるため、`#1`と同じworkflowで満たす |
 | 3 | toolchain固定後のESP32 cross-build | **`firmware.yml`で実施**（[#42](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/42)） |
 | 4 | toolとversion選定後の文書検査 | **`pages.yml`で実施**（[#26](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/26)） |
 
