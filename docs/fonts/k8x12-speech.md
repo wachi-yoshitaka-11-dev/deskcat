@@ -22,7 +22,7 @@ python3 scripts/generate_speech_glyphs.py /path/to/k8x12_bdf_2021-05-05.zip --ch
 ```
 
 script は archive の SHA-256 を固定してから k8x12.bdf を読む。入力文字は
-`crates/deskcat-domain/src/local_speech.rs` の `LOCAL_SPEECH_LINES` の3文、
+`apps/deskcatd/src/domain/local_speech.rs` の `LOCAL_SPEECH_LINES` の3文、
 表示可能な ASCII（U+0020–U+007E）、JIS X 0208 の非漢字領域（1–8区。記号、
 ひらがな、カタカナ、全角英数字、ギリシャ文字、キリル文字、罫線を含む）、
 第一水準漢字（16–47区）である。Python 標準の `iso2022_jp` codec から割当済みの

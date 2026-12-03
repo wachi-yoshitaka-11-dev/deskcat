@@ -29,9 +29,5 @@ serde_json = { version = "1", default-features = false, features = ["alloc", "ra
 # それが正しく丸めることに頼っており、確かめていない。**
 libm = { version = "0.2", default-features = false }
 
-[dev-dependencies]
-# `face::text`のtestだけが、Piの独り言の定型文（`LOCAL_SPEECH_LINES`）がglyph表に収まることを確かめるために使う。
-deskcat-domain = { path = "../deskcat-domain" }
-
 [lints]
 workspace = true

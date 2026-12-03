@@ -290,7 +290,7 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 ///
 /// **この値は理論値ではなく安全側の見込みである。**`boot`のACK（§6の例で約115 byte）に
 /// 続けて`get_status`等の別messageが即座に届く場合（`coordinator::handle_boot`が
-/// ACK後に同期送信する。`crates/deskcat-serial/src/coordinator.rs`参照）を想定し、
+/// ACK後に同期送信する。`apps/deskcatd/src/serial/coordinator.rs`参照）を想定し、
 /// hardware FIFO（128 byte）の4倍を確保して複数行分の余裕を見た。この余裕（4倍）は、
 /// main loopが次に`read`を呼ぶまで、受信bufferだけで溢れないための根拠である。
 /// **このring bufferが実機で溢れないことはbuildでは示せない。**実機確認の項目とする

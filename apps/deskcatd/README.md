@@ -14,6 +14,16 @@
 - アイドル時の独り言
 - 設定、API、ストレージの統合
 
+## module
+
+Piだけが使うcodeは、#903でこのcrateのmoduleにまとめた（移す前は`crates/`の別のcrateだった）。
+
+| module | 責務 | 移す前 |
+|---|---|---|
+| [`serial`](src/serial/README.md) | host側のserial session。上限付きI/O、切断の観測、再接続の上限とrate limit、上限のある送信queue、実deviceのbackend | `crates/deskcat-serial`（#11） |
+| [`domain`](src/domain/README.md) | 感情、接触event、行動判断、純粋ロジック | `crates/deskcat-domain`（#491） |
+| [`config`](src/config/README.md) | 型付き設定のparseと検証の基盤。ほかのmoduleは、まだ使っていない | `crates/deskcat-config` |
+
 ## 現在の実装
 
 [Issue #491](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491)の段階2bとして、libraryを作成した
@@ -24,7 +34,7 @@ binary（`src/main.rs`）、stderrのlogger、引数、起動からの期限（w
 （`--help`を参照）。
 
 #23 の Host 段階では、`--speech-min-interval-ms` と `--speech-duration-ms` を両方指定した場合に限り、
-`deskcat-domain` の固定文候補を `show_text` として送る。最短間隔と表示時間の運用値は未確定で、
+`domain`（`src/domain/`）の固定文候補を `show_text` として送る。最短間隔と表示時間の運用値は未確定で、
 systemd unit には指定していないため既定は off である。送信前には protocol の文字列制限を検査し、
 拒否と無応答を分類して counter と log に残す。firmware は `show_text` を受けて描画へ渡し、ACK を返す（#587）が、
 実 LCD での表示は未確認である。
@@ -50,7 +60,7 @@ deskcatd <必須の引数> --no-companion --probe-expression happy --probe-inter
 
 [Issue #685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)の休憩・寝起き・環境の反応を、1回の実機の窓で
 確かめるための試験用の引数である。**運用では付けない。**systemdのunitにも指定しない。Piの時計は動かさず、`Config::MVP`
-（`crates/deskcat-domain/src/companion.rs`）の値だけを起動時に上書きする。**指定した項目だけ**を上書きし、1つも指定しなければ
+（`apps/deskcatd/src/domain/companion.rs`）の値だけを起動時に上書きする。**指定した項目だけ**を上書きし、1つも指定しなければ
 `Config::MVP`と同じである。値はすべて一般値の初期値で、安全要件の5項目に効かない。首振り・motionの経路と安全制限は変えない。
 
 | 引数 | 上書きする値 | 形式 |

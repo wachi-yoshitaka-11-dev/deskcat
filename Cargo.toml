@@ -3,15 +3,12 @@
 # `firmware/esp32`は必ず`exclude`する。firmwareのmanifestは`[workspace]`節を持たないため、
 # excludeしないとcargoがこのworkspaceのpackageとして扱い、firmware専用のtarget、
 # `rust-toolchain.toml`、`.cargo/config.toml`でのbuildが壊れる。
-# 分離自体はADR-0001（docs/decisions/0001-monorepo-layout.md）の決定である。
+# 分離自体は #915 の決定である。
 [workspace]
 resolver = "3"
 members = [
     "apps/deskcatd",
-    "crates/deskcat-config",
     "crates/deskcat-core",
-    "crates/deskcat-domain",
-    "crates/deskcat-serial",
 ]
 exclude = ["firmware/esp32"]
 
@@ -26,7 +23,7 @@ publish = false
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
-# `deskcat-config`のTOML parse専用。「display」(serializer)は責務(parseと検証)に
+# `apps/deskcatd`の`config`のTOML parse専用。「display」(serializer)は責務(parseと検証)に
 # 無いため落とし、build footprintを絞る。
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 

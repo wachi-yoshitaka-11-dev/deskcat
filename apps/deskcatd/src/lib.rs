@@ -1,8 +1,9 @@
 //! `deskcatd`のlibrary部分。接触eventから表情を決め、ESP32へ送る（Issue #491 段階2b）。
 //!
-//! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`、感情の判断は`deskcat-domain`、
-//! serial linkと送受信の相関は`deskcat-serial`である。**ここで再実装しない。**
-//! このcrateが持つのは、それらをつなぐ呼び出し側（linkの一生）だけである。
+//! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`、感情の判断は[`domain`]、
+//! serial linkと送受信の相関は[`serial`]である。**ほかのmoduleで再実装しない。**
+//! [`domain`]・[`serial`]・[`config`]は、#903で`crates/deskcat-domain`・`crates/deskcat-serial`・`crates/deskcat-config`から
+//! このcrateのmoduleへ移した（どれもPiだけが使う）。残りのmoduleが持つのは、それらをつなぐ呼び出し側（linkの一生）だけである。
 //!
 //! # 範囲
 //!
@@ -21,10 +22,13 @@
 
 pub mod cli;
 pub mod cloud_speech;
+pub mod config;
 pub mod daemon;
 pub mod disposition;
+pub mod domain;
 pub mod expression_sync;
 pub mod motion;
 pub mod runner;
+pub mod serial;
 pub mod sid;
 pub mod watchdog;

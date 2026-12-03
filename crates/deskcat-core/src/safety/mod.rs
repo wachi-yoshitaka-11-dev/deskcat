@@ -42,7 +42,7 @@
 //!
 //! duplicate suppressionは、PR #251のときにはこのcrateの範囲外とし、共通の履歴型を
 //! `deskcat-protocol`（今の`crate::protocol`）へ抽出する後続について「`PROTO-TBD-005` が未確定なうちは着手しない。」
-//! としていた。理由は値を先取りしないことだった。Issue #12で`crates/deskcat-serial`の
+//! としていた。理由は値を先取りしないことだった。Issue #12で`crates/deskcat-serial`（#903で`apps/deskcatd`の`serial`へ移した）の
 //! `DuplicateHistory`が保持件数と保持期間を`DuplicatePolicy`として呼び出し側から受け取る形になり、
 //! その理由は抽出しても守れるようになった。そこでIssue #19で、`DuplicateHistory`を
 //! `deskcat-protocol`（今の`crate::protocol`。#903で移した）へ、hostとfirmwareで共用できるように移した。firmwareの`pi_link.rs`は

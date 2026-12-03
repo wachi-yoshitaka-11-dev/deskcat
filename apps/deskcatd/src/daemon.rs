@@ -78,7 +78,7 @@
 //! 最後にframeを書き出してから[`PING_INTERVAL_MS`]（1000 ms。EXP-066）が空いたら`ping`を1つ送る。**間隔が`None`なら送らない**
 //! （testが差し替える場合）。`startup`の`hello`が済むまでは送らない。
 //! 結果は[`crate::disposition::disposition`]の`Request::Ping`に従う。`ok`は何もせず、`stale_session`は再開、
-//! 他の拒否と無応答（再送の予算は`deskcat-serial`が同じ`(sid, id)`で使う）は数えて次の間隔に任せる。
+//! 他の拒否と無応答（再送の予算は`serial`が同じ`(sid, id)`で使う）は数えて次の間隔に任せる。
 //! 終了はしない。`ping`の結果で、表情や`get_status`の流れは変わらない。
 //!
 //! # 再開（通常commandが`stale_session`で拒否された場合）
@@ -112,8 +112,8 @@
 //! 同じ予算（[`HELLO_RETRY_LIMIT`]。暫定値で、`PROTO-TBD-011`の確定値ではない）を使い切れば終了する。
 //! **新しい`id`の`startup`は、ACKの喪失では送らない。**`hello`が既に処理済みで、ACKだけが失われていた場合に、
 //! 「`startup`なのに`sid`が現在のPi sessionと同じ」（§5.1の整合規則）で`invalid_payload`になるためである。
-//! `deskcat-serial`の`PeerSession::note_hello_sent`は`hello`を自動再送の対象にしないが、それは
-//! `deskcat-serial`の側の取り決めであり、`deskcatd`が自分で`Session::resend`で同じ`(sid, id)`を再送することと
+//! `serial`の`PeerSession::note_hello_sent`は`hello`を自動再送の対象にしないが、それは
+//! `serial`の側の取り決めであり、`deskcatd`が自分で`Session::resend`で同じ`(sid, id)`を再送することと
 //! 矛盾しない。
 //!
 //! **`hello`は同時に1つだけである（不変条件）。**新しい`hello`を送ってよいかは`Daemon::hello_gate`だけが決め、
@@ -132,7 +132,7 @@
 //! `Pi`が起動する前に`ESP32`が出した`boot`がportに残っていても、
 //! `step`は最初に`hello`を積み、その後で`boot`を処理する。`boot`へのACK（commandではない）と、確立に続く
 //! `get_status`は`hello`の後に出る。`hello`のACKは`boot`の後に届くが、最初の確立では`PeerSession`が`hello`の
-//! 待ちを残す（`deskcat-serial`の`pending_hello`のdoc）ので、相関する。
+//! 待ちを残す（`serial`の`pending_hello`のdoc）ので、相関する。
 //! 先に`get_status`を送ると、ESP32が`stale_session`で拒否する往復が毎回起こる。
 //! `hello`のACKが続けて届く間に再開を重ねると、ESP32が既に現在のPi sessionとした`sid`への`startup`になり、
 //! §5.1の整合規則（`startup`なのに`sid`が現在のPi sessionと同じ）で`invalid_payload`になる。
@@ -149,7 +149,7 @@
 //! # 起動直後の`hello`の拒否は届かない
 //!
 //! Piの起動直後は、ESP32の`sid`が未承認である。`hello`へのACKは、`ok`でも拒否でも
-//! `deskcat-serial`が`UnapprovedHelloAck`として受理しない（§6）ので、**拒否のcode（`stale_session`の
+//! `serial`が`UnapprovedHelloAck`として受理しない（§6）ので、**拒否のcode（`stale_session`の
 //! 衝突を含む）はこのcrateに届かない。**ESP32が`boot`を再送すれば確立する（§10.2手順5）が、
 //! `hello`が拒否されていて`boot`も再送されなければ、確立しないまま動き続ける。この経路は
 //! 起動からの期限（[`crate::watchdog::StartupWatchdog`]）で受け持つ。確立と`hello`の結果がそろわないまま期限を
@@ -187,9 +187,9 @@
 //! このprocessがeventから起こすのは表情の変更と、サーボを動かす`play_motion`である。**サーボを動かす
 //! 経路は繋いだが、[`crate::motion::MOTION_CONFIG`]が`None`の間は送らない**（`PROTO-TBD-008`が未確定である。
 //! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。繰り返し届くeventは、
-//! [`deskcat_domain::Mind`]の同種eventの抑制と、`set_expression`を同時に1件しか応答待ちにしない
+//! [`crate::domain::Mind`]の同種eventの抑制と、`set_expression`を同時に1件しか応答待ちにしない
 //! こと（[`crate::expression_sync`]）の2段で抑える。**eventには`(sid, id)`のduplicate判定を
-//! 適用しない**（`deskcat-serial`の`PeerSession::accept_event`が、eventの再送とduplicateの扱いを
+//! 適用しない**（`serial`の`PeerSession::accept_event`が、eventの再送とduplicateの扱いを
 //! §9で未確定としている）。
 //! **eventに特権的な動作（サーボ、電源、設定の変更）を繋ぐ前に（サーボは、送り始める前。
 //! `MOTION_CONFIG`を`Some`にする前）、送り手の認証の境界と、
@@ -198,18 +198,18 @@
 //!
 //! [#491の決定]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965360345
 
-use deskcat_core::protocol::{
-    AckStatus, ErrorCode, Frame, Hello, HelloReason, Message, Outcome, SetExpression, ShowText,
-};
-use deskcat_domain::Output as CompanionOutput;
-use deskcat_domain::{
+use crate::domain::Output as CompanionOutput;
+use crate::domain::{
     Ambient, Companion, ContactEvent, Expression, Face, LocalMinutes, Millis, Mind, MotionIntent,
     NeckRequest, Reaction,
 };
-use deskcat_serial::{
+use crate::serial::{
     BootOutcome, ConnectionState, CorrelatedAck, OutstandingKind, PeerCounters, PeerRejection,
     PeerSession, Pump, Received, RetryOutcome, SendError, Session, SessionCounters, StopReason,
     Transport, handle_frame, retry_due_requests,
+};
+use deskcat_core::protocol::{
+    AckStatus, ErrorCode, Frame, Hello, HelloReason, Message, Outcome, SetExpression, ShowText,
 };
 use std::num::NonZeroU64;
 
@@ -768,7 +768,7 @@ impl Daemon {
                 self.hello_msg = None;
                 self.hello_retry_due = None;
             }
-            // 拒否と未定義のtypeは、`deskcat-serial`がlogとcounterへ残している。
+            // 拒否と未定義のtypeは、`serial`がlogとcounterへ残している。
             _ => {}
         }
     }
@@ -859,8 +859,6 @@ impl Daemon {
                 // 受理された。印はESP32が受け取った時点で成立している。
                 _ => {}
             },
-            // `OutstandingKind`は拡張されうるため、未知の種別も何もしない。
-            _ => {}
         }
     }
 
@@ -1098,7 +1096,7 @@ impl Daemon {
 
     fn on_retry_outcomes(&mut self, outcomes: &[RetryOutcome]) {
         for outcome in outcomes {
-            // 再送と再送の失敗は、`deskcat-serial`がlogへ残している。
+            // 再送と再送の失敗は、`serial`がlogへ残している。
             if let RetryOutcome::GaveUp(id, kind) = outcome {
                 match kind {
                     // 結果は不明だが、状態設定commandはidempotentである（§9）。新しい`id`で送り直す。
@@ -1122,7 +1120,7 @@ impl Daemon {
                     {
                         self.status_not_delivered();
                     }
-                    // 再送は同じ`(sid, id)`で`deskcat-serial`が済ませた。送り直さず、次の間隔の`ping`に任せる。
+                    // 再送は同じ`(sid, id)`で`serial`が済ませた。送り直さず、次の間隔の`ping`に任せる。
                     OutstandingKind::Ping => {
                         debug_assert_eq!(
                             disposition(Request::Ping, Answer::NoResponse),
