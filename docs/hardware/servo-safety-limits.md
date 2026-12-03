@@ -164,7 +164,7 @@ Piの取るべき動作が異なるためである。拘束は物理的な干渉
 | `HW-TBD-009` | backfeed review | サーボ側からESP32へ電流が回り込む経路を検出できない |
 | `HW-TBD-010` | 機械的可動域とneutral | calibration済みの最小・neutral・最大位置が無いまま駆動し、機械端へ衝突する |
 | `HW-TBD-011` | 速度／加速度制限 | 最大角速度・角加速度が未定のまま駆動する |
-| `HW-TBD-035` | servoへ入れてよい電圧 | **[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。**`SERVO-01`は`M-12001`（公称5 V）から給電して使う。状態は[台帳の HW-TBD-035](tbd-register.md#hw-tbd-035) |
+| `HW-TBD-035` | servoへ入れてよい電圧 | **[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。**`SERVO-01`は`M-12001`（公称5 V）から給電して使う。**台帳で解決済みへ移るまで、この行は未解決として数える**（状態は[台帳の HW-TBD-035](tbd-register.md#hw-tbd-035)） |
 | `HW-TBD-026` | SG90の電気的駆動条件（制御logic要件、PWM周期／rate、許容pulse幅範囲） | ESP32の3.3 V出力でSG90のlogic入力を確実に駆動できるかが未確認のまま配線する。PWM周期とpulse幅範囲も一般値で置くことになり、`HW-TBD-010`のcalibrationが基準を持たない |
 | `HW-TBD-017`／`PROTO-TBD-010` | 通信断の検知方式（heartbeat source、loss timeout） | 断を検知できず、fail-safeが起動しない |
 | `HW-TBD-018`／`PROTO-TBD-013` | 通信断時のfail-safe sequenceと**recovery／reconnect動作** | 断を検知しても取るべき動作が未定。復帰時の再有効化条件も未定なら、断から戻った直後に条件を満たさないまま駆動しうる。stale commandの拒否条件が未定なら、断の前後で受理すべきcommandを判別できない |
