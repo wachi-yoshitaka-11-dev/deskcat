@@ -110,7 +110,7 @@
 //!   （`duty_start`を立ててから2回目のPWMの周期の頭。立てた位相に依って約20〜40 ms後）、critical sectionの中でbusy-waitする
 //!   （ESP-IDF v5.5.3 `components/hal/esp32/include/hal/ledc_ll.h:483-489`、`components/esp_driver_ledc/src/ledc.c:1596-1611`）。
 //!   制御周期20 ms・PWM 50 Hzでは、2回目の出力から`set_duty`が最大約23 ms止まり、間隔が約30〜40 msになる
-//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。判断は[ADR-0027](../../../docs/decisions/0027-servo-output-decimation-for-ledc-update-latency.md)
+//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定
 //!   と[Issue #705](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/705)。**この実装は`set_duty`をN tickに1回へ間引く**（下の「出力の間引き」。[Issue #708](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/708)）。
 //!   **間引いて`tick`の間隔が許容の内側に戻ることは、実機（#18の段0）で確かめるまで主張しない**
 //! - **`Limiter::step`の後にPWMの出力が失敗した**（[`TickError::Output`]）。`Limiter`だけが1 step進み、
@@ -138,14 +138,14 @@
 //! 取り直さない。**したがって、一度動き始めたら、targetに着いた後も制御周期で`tick`を呼び続ける。**
 //! 呼ぶのを止めてから再開すると、測った間隔が制御周期の外になり、latchする。
 //!
-//! # 出力の間引き（Issue #708、ADR-0027）
+//! # 出力の間引き（Issue #708、#915 の間引きの決定）
 //!
 //! **`Limiter::step`は出力する`tick`（[`crate::config::SERVO_OUTPUT_DECIMATION_TICKS`]（N）回の`tick`に1回）でだけ進め、
 //! その`dt`には窓（最後の出力から今回の出力までに測った時間）を渡す。LEDCへの出力（`set_duty`）もその`tick`だけである。**
 //! 出力する`tick`の判定は`deskcat_core::safety::OutputDecimator`が持つ（hostでtestできる）。数えるのは、間隔の検査を通した
 //! `tick`だけで、`new`／`resume`の後の基準の`tick`の次からN回目が最初の出力である。Nは回ごとの実行承認の値ではなく、設計の定数である。
-//! （ADR-0027の決定1は、はじめ「`Limiter`は毎`tick`進める」だったが、決定3を揺れる間隔でも満たすため、この形に改めた。
-//! ADR-0027の「追記」参照。）
+//! （#915 の間引きの決定の、元の決定1は、はじめ「`Limiter`は毎`tick`進める」だったが、決定3を揺れる間隔でも満たすため、この形に改めた。
+//! #915 が固定 URL で指す元の決定の「追記」参照。）
 //!
 //! - **各`tick`の間隔は、毎回検査する**（間引いた`tick`でも）。呼び出し側が渡した`ControlPeriod`の外ならlatchする
 //!   （[`TickError::Rejected`]）。**`Limiter`が持つ`ControlPeriod`は、これをN倍した窓の許容**（公称 N×、許容 N×）である。
@@ -154,7 +154,7 @@
 //!   `resume_position`（[`Stopped::resume_position`]）も、`stop`の後の位置の記録も、最後に出力した値である。
 //!   間引いた`tick`は[`LimitedServo::tick`]が`Ok(None)`を返し、「出した位置」を作らない
 //! - **出力の列は、`Limiter`が測った間隔（窓）で制限した列そのものである。**速度と加速度の上限は、`Limiter::step`の保証が
-//!   そのまま効く（窓の間隔が許容の内側で揺れても、窓の間隔`T_k`で数えて上限を超えない。ADR-0027の決定3）。
+//!   そのまま効く（窓の間隔が許容の内側で揺れても、窓の間隔`T_k`で数えて上限を超えない。#915 の間引きの決定。元の決定3）。
 //!   `deskcat_core`の`tests/safety_decimation.rs`が、N（1〜6）、各`tick`の間隔の揺れ、再targetの位相を総当たりして確かめている
 //!   （窓の許容の内側で`acceleration_bound_conceded`も立たない）
 //! - **代償。**出力（servoへ届く位置）の更新がN `tick`に1回になるのは、間引きそのものの代償で、旧設計と同じである。
@@ -169,7 +169,7 @@
 //!   TRMで未確認なことから、compile時には検査できない。**出力した`tick`の時間をlogに残して確かめる**
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
 //! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする
-//!   （ADR-0027の「リスクと対策」。#19の設計を縛る）
+//!   （#915 の間引きの決定の「残るリスク」。元の決定の「リスクと対策」。#19の設計を縛る）
 //!
 //! # 止めた後の再開
 //!

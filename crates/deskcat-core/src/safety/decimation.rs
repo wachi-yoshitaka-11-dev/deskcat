@@ -1,5 +1,5 @@
 //! PWMへの出力をN tickに1回へ間引く時刻の判定（Issue #708、
-//! [ADR-0027](../../../docs/decisions/0027-servo-output-decimation-for-ledc-update-latency.md)）。
+//! [#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定）。
 //!
 //! # 何をするか
 //!
@@ -12,7 +12,7 @@
 //! 呼び出し側（firmwareの`LimitedServo::tick`）は、出力すると答えたtickでだけ`Limiter::step`を呼び、
 //! `dt`に**最後の出力から今回の出力までに測った時間（窓）**を渡す。出力の列が、`Limiter`が測った間隔で制限した
 //! 列そのものになるので、窓の間隔が許容の内側で揺れても、速度と加速度の上限は`Limiter::step`の保証のとおり、
-//! 窓の間隔`T_k`で数えて超えない（ADR-0027の決定3）。`Limiter`の`ControlPeriod`は、各tickの`ControlPeriod`を
+//! 窓の間隔`T_k`で数えて超えない（#915 の間引きの決定。元の決定3）。`Limiter`の`ControlPeriod`は、各tickの`ControlPeriod`を
 //! N倍した窓の許容である（各tickの間隔が許容の内側なら、N個の和は、f32の丸めの境界ぎりぎりを除き窓の許容の内側。外れたときは`Limiter::step`がrejectしてlatchする（安全側））。各tickの間隔の検査は
 //! 呼び出し側が毎tick行う。
 //!
