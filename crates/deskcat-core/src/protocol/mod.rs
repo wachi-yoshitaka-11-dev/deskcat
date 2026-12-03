@@ -28,9 +28,9 @@
 //! - session state、受理budget、遷移cooldown（Issue #12）
 //! - hardwareに依存する値と処理
 //!
-//! duplicate履歴は、当初Issue #12が`crates/deskcat-serial`（host専用。#903で`apps/deskcatd`の`serial`へ移した）に作り、このcrateの
+//! duplicate履歴は、当初Issue #12が`crates/deskcat-serial`（host専用。#903で`apps/deskcatd`の`serial`へ移した）に作り、当時の`deskcat-protocol`（今のこのmodule）の
 //! 範囲外としていた。Issue #19で、host（当時の`deskcat-serial`）とfirmware（`deskcat-servo`経由。#903で`crate::safety`へ移した）が
-//! 同じ実装を使うために、このcrateへ移した。#12が`DuplicateHistory`を、保持件数と保持期間を
+//! 同じ実装を使うために、`deskcat-protocol`へ移した。#12が`DuplicateHistory`を、保持件数と保持期間を
 //! 呼び出し側から受け取る形にしていたため、`PROTO-TBD-005`の値を先取りせずに移せる。
 //! **履歴をいつ照会し、いつ破棄するか（session state）は、引き続き所有者（`apps/deskcatd`の`serial`の
 //! `PeerSession`、firmwareのsession）が持つ。**

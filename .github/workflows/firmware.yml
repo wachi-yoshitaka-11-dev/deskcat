@@ -11,8 +11,6 @@ on:
       - "Cargo.lock"
       # firmwareがpath dependencyで使うcrate（#915 の path dependency の決定）。ここを外すと、
       # crates/だけの変更でfirmware buildが壊れても検知できない。
-      - "crates/deskcat-protocol/**"
-      - "crates/deskcat-servo/**"
       - "crates/deskcat-core/**"
       - ".github/workflows/firmware.yml"
   push:
@@ -23,8 +21,6 @@ on:
       - "firmware/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "crates/deskcat-protocol/**"
-      - "crates/deskcat-servo/**"
       - "crates/deskcat-core/**"
       - ".github/workflows/firmware.yml"
   workflow_dispatch:
@@ -117,7 +113,9 @@ jobs:
         run: cargo build --locked
 
       # 製品buildのほか、既存の試験構成と#21のデモを確認する。
-      # #17の105度・90度の測定用buildもcompileだけを確かめる。flashはしない。
+      # #17の105度・90度の測定用buildと、#711のtask WDTの検証buildもcompileだけを確かめる。flashはしない。
+      # `bench-servo-calib-18`と`accel-log-18`は入れない。`src/config.rs`の`SERVO_CALIB_18_*`が`None`の間は、
+      # `calib_18_required`で設計どおりcompileが止まる（`docs/toolchains/verified-commands.md`の「ESP32 firmware」節の`bench-servo-calib-18`の段落）。
       - name: Build test modes
         run: |
           for features in \
@@ -143,7 +141,8 @@ jobs:
             debug-motion-19 \
             debug-motion-19,face-21,tap-21 \
             bench-servo-test-17 \
-            bench-servo-90-17; do
+            bench-servo-90-17 \
+            bench-wdt-711; do
             cargo clippy --all-targets --locked --features "$features" -- -D warnings
             cargo build --locked --features "$features"
           done

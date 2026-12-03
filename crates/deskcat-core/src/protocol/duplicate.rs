@@ -4,11 +4,11 @@
 //! 保持件数と保持期間は[`DuplicatePolicy`]として呼び出し側から受け取り、
 //! **このmoduleは値を決めない**（同型のdoc参照）。
 //!
-//! # このcrateに置く理由
+//! # このmoduleに置く理由
 //!
 //! 当初は`crates/deskcat-serial`（host専用。#903で`apps/deskcatd`の`serial`へ移した）に置いていた（Issue #12）。Issue #19で、host
 //! （当時の`deskcat-serial`）とfirmware（`deskcat-servo`経由。#903で`crate::safety`へ移した）の両方が同じ実装を使うために、
-//! 両方が既に依っているこのcrateへ移した。**履歴の振る舞いは変えていない。**変えたのは、
+//! 両方が既に依っていた`deskcat-protocol`（#903で`deskcat-core`の`protocol`へ移した。今のこのmodule）へ移した。**履歴の振る舞いは変えていない。**変えたのは、
 //! crateの境界をまたぐために要った2点だけである（[`Lookup`]から`#[non_exhaustive]`を外した、
 //! [`DuplicatePolicy::new`]の拒否を[`DuplicatePolicyError`]で返す）。`apps/deskcatd`の`serial`は
 //! `deskcatd::serial::duplicate`としてre-exportしている（#903の前は`deskcat_serial::duplicate`）。
@@ -78,7 +78,7 @@ impl core::error::Error for DuplicatePolicyError {}
 /// 現在sessionのduplicate履歴の保持件数と保持期間（§9、`PROTO-TBD-005`）。
 ///
 /// **既定値を持たない。**`provisional()`も用意しない。`PROTO-TBD-005`は保持期間、
-/// retry window、保持件数の上限のいずれも未確定であり、仮の値もこのcrateでは決めない。
+/// retry window、保持件数の上限のいずれも未確定であり、仮の値もこのmoduleでは決めない。
 /// 呼び出し側が値と、その値を選んだ根拠を持つ。
 ///
 /// 期間は§13の`PROTO-TBD-005`行が定める下限（遅延messageの最大生存時間＋再送window）を
