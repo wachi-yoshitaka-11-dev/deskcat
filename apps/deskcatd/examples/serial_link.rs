@@ -33,7 +33,7 @@
 //! 1. この実行体の`hello`にESP32がACKを返す。初回の接続で`boot`より先に届いたACKは、ESP32の
 //!    `sid`をまだ承認していないため`hello`の結果として受理せず、`unapproved_hello_acks`へ数える
 //!    （仕様§6）。届く順序とESP32の状態によって数え方は変わる。その正本は`PeerSession`の
-//!    `pending_hello`のdocと、`tests/simulator.rs`の`hello`への`ack`を扱うtestである。
+//!    `pending_hello`のdocと、`tests/serial_simulator.rs`の`hello`への`ack`を扱うtestである。
 //! 2. ESP32が`boot`を送る（起動後の再送、または`hello`による再開）。`boot`が届く条件は仕様§4.1の
 //!    表と「`hello`による再開」が持つ。この実行体はACKを返し、`get_status`を送る。
 //! 3. ESP32が`get_status`へACKと`status`を返す。`status`のcounterは0のままである
@@ -1621,7 +1621,7 @@ mod logger {
     /// loggerを1度だけ入れる。
     ///
     /// `set_boxed_logger`ではなく`set_logger`を使うのは、`log`の`std` featureを
-    /// 要求しないためである（`tests/simulator.rs`と同じ理由）。
+    /// 要求しないためである（`tests/serial_simulator.rs`と同じ理由）。
     ///
     /// `level`より下は`log`側で捨てられる。
     ///
