@@ -1,9 +1,9 @@
 //! Pi peer sessionの状態（ESP32側）。
 //!
-//! `crates/deskcat-serial`の`peer`module（Piがtrackする「ESP32 peer」の鏡像）と同じ形で、
+//! `apps/deskcatd/src/serial`の`peer`module（Piがtrackする「ESP32 peer」の鏡像）と同じ形で、
 //! ESP32がtrackする「Pi peer」の状態を持つ。仕様の正本は
 //! `docs/protocol/esp32-pi-protocol.md`の§3.1・§5.1・§5.6・§5.7・§6・§8であり、
-//! `crates/deskcat-serial/src/peer.rs`のmodule docと同じ理由で、単位時間あたりの
+//! `apps/deskcatd/src/serial/peer.rs`のmodule docと同じ理由で、単位時間あたりの
 //! 受理上限、session遷移budget、cooldown（`PROTO-TBD-012`）、retired session保持件数
 //! （`PROTO-TBD-011`）は**ここでは実装しない。**
 //!
@@ -18,7 +18,7 @@
 //! （`PROTO-TBD-011`のうち生成方法を部分解決。
 //! [#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446) PR A）。
 //! この型自体は生成方法を持たず、呼び出し側が選んだ値を受け取るだけである
-//! （`crates/deskcat-serial`の`Session::new`が`sid`を呼び出し側から受け取るのと
+//! （`apps/deskcatd/src/serial`の`Session::new`が`sid`を呼び出し側から受け取るのと
 //! 同じ設計判断である）。
 
 use std::collections::VecDeque;
@@ -27,7 +27,7 @@ use deskcat_core::protocol::{Ack, AckStatus, ErrorCode, Hello, HelloReason, Mess
 
 /// retired session集合の上限。**暫定値であり、確定値ではない。**
 ///
-/// 正本は`PROTO-TBD-011`。`crates/deskcat-serial/src/peer.rs`の
+/// 正本は`PROTO-TBD-011`。`apps/deskcatd/src/serial/peer.rs`の
 /// `RETIRED_CAPACITY`と同じ理由の仮の値である。
 const RETIRED_CAPACITY: usize = 4;
 

@@ -104,35 +104,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
-name = "deskcat-config"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
-]
-
-[[package]]
 name = "deskcat-core"
 version = "0.1.0"
 dependencies = [
- "deskcat-domain",
  "libm",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "deskcat-domain"
-version = "0.1.0"
-
-[[package]]
-name = "deskcat-serial"
-version = "0.1.0"
-dependencies = [
- "deskcat-core",
- "libc",
- "log",
- "serial2",
 ]
 
 [[package]]
@@ -140,12 +117,12 @@ name = "deskcatd"
 version = "0.1.0"
 dependencies = [
  "deskcat-core",
- "deskcat-domain",
- "deskcat-serial",
+ "libc",
  "log",
  "serde",
  "serde_json",
  "serial2",
+ "toml",
  "ureq",
 ]
 

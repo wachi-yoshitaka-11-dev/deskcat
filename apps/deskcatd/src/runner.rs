@@ -7,8 +7,8 @@ use std::io;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use deskcat_domain::{LocalSpeech, Millis, SpeechCounters};
-use deskcat_serial::Transport;
+use crate::domain::{LocalSpeech, Millis, SpeechCounters};
+use crate::serial::Transport;
 
 use crate::cloud_speech::{CloudSpeech, Context, Failure};
 use crate::daemon::{Daemon, EXIT_SESSION_REDO, ExitReason, Step};

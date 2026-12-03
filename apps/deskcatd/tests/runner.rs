@@ -17,11 +17,11 @@ use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, Frame, Message, ProtocolCounters, SensorStatus,
     ServoStatus, Status, decode_line, encode_line, limits,
 };
-use deskcat_domain::{Expression, LOCAL_SPEECH_LINES, Millis, Mind, Timing};
-use deskcat_serial::{DuplicatePolicy, PeerSession, SerialConfig, Session, Transport};
 use deskcatd::cloud_speech::{Client, CloudSpeech, Context, Failure};
 use deskcatd::daemon::{Daemon, EXIT_SESSION_REDO, ExitReason, Identity, Step};
+use deskcatd::domain::{Expression, LOCAL_SPEECH_LINES, Millis, Mind, Timing};
 use deskcatd::runner::{RunEnd, SpeechConfig, run_loop, run_loop_with_cloud, run_loop_with_speech};
+use deskcatd::serial::{DuplicatePolicy, PeerSession, SerialConfig, Session, Transport};
 use deskcatd::watchdog::StartupWatchdog;
 
 const PI_SID: u32 = 1000;

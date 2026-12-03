@@ -25,12 +25,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
-use deskcat_domain::{Companion, Millis, Mind, Timing};
-use deskcat_serial::{PeerSession, SerialConfig, SerialDevice, Session};
 use deskcatd::cli::{self, Parsed};
 use deskcatd::cloud_speech::{ClaudeClient, CloudSpeech, Failure};
 use deskcatd::daemon::{Daemon, EXIT_FATAL, EXIT_SESSION_REDO, Identity};
+use deskcatd::domain::{Companion, Millis, Mind, Timing};
 use deskcatd::runner::run_loop_with_cloud;
+use deskcatd::serial::{PeerSession, SerialConfig, SerialDevice, Session};
 use deskcatd::sid::sid_from_os;
 use deskcatd::watchdog::StartupWatchdog;
 
@@ -177,7 +177,7 @@ fn main() -> ExitCode {
 /// stderrへ出すlogger。journaldがstderrを拾う。
 ///
 /// **libraryは`log` facadeだけに依存し、実装の選択は呼び出し側に残す**（`Cargo.toml`の方針）。
-/// 依存を増やさないため、`deskcat-serial`の`serial_link`と同じ形で自前で書く。
+/// 依存を増やさないため、`examples/serial_link.rs`と同じ形で自前で書く。
 mod logger {
     use std::io::Write as _;
     use std::sync::atomic::{AtomicU64, Ordering};

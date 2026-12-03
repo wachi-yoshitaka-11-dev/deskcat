@@ -174,25 +174,8 @@ impl Default for TextPresentation {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::face::{SCREEN_HEIGHT, shapes};
+    use crate::face::shapes;
     use crate::protocol::ExpressionName;
-    use deskcat_domain::LOCAL_SPEECH_LINES;
-
-    #[test]
-    fn every_local_line_has_a_glyph_and_fits_the_provisional_row() {
-        for line in LOCAL_SPEECH_LINES {
-            let layout = TextLayout::new(line).unwrap();
-            assert_eq!(layout.len(), line.chars().count());
-            for i in 0..layout.len() {
-                let cell = layout.cell(i).unwrap();
-                assert!(cell.x + GLYPH_WIDTH * SCALE <= SCREEN_WIDTH);
-                assert!(cell.y >= TEXT_BAND_TOP);
-                assert!(cell.y + GLYPH_HEIGHT * SCALE <= SCREEN_HEIGHT);
-                assert!(cell.rows.iter().any(|row| *row != 0));
-            }
-            assert!(layout.cell(layout.len()).is_none());
-        }
-    }
 
     #[test]
     fn missing_glyph_is_classified_before_any_drawing() {
