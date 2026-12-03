@@ -70,6 +70,17 @@ linkの上で起きたerrorである。openの`ENOENT`／`EACCES`／`EBUSY`はUS
 一時的なものだが、`classify`はこれらを`Fatal`にする。再接続のloopは、openの失敗を
 `Session::begin_reconnect()`が`None`を返すまで単純に再試行する。
 
+## examplesをPiでbuildする前に
+
+下の2つのexample（`show_text_probe`・`serial_link`）は`deskcatd`のexampleであり、`deskcatd`の依存
+（`ureq`、`native-tls`、`openssl`）ごとbuildされる。**#903で移す前の`deskcat-serial`とは違い、Piには
+`libssl-dev`が要る。**`libssl-dev`が無いPiで、`deskcatd`のbuildが`openssl-sys`で止まった記録は
+[EXP-027](../../../../docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)にある（#903で移す前のtree）。
+そのときの表示は、OpenSSLが`pkg-config`のsearch pathに見つからないというものだった。
+EXP-027の時点で、そのPiには`pkg-config`が導入済みだった。`pkg-config`が無いPiでどうなるかは確かめていない。
+Pi上の検証済みのcommandと、`deskcatd`がまだ検証済みではないことは、
+[検証済みコマンド](../../../../docs/toolchains/verified-commands.md#raspberry-pi)の`Raspberry Pi`の節が正本である。
+
 ## 任意の`show_text`を送る（`show_text_probe` example）
 
 [Issue #23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)の残作業である`PROTO-TBD-007`
