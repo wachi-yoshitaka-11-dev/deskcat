@@ -202,7 +202,7 @@
 | 妨げる対象 | servoへの給電、`SERVO-PWM`の駆動条件の確定、servoの実機動作全般 |
 | 対応Issue | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)、[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)、[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936) |
 | Owner | Human |
-| 状態 | [#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で置き換えた（2026-12-02）。[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)を閉じるとき（main の後）に解決済みへ移す。`SERVO-01`は`M-12001`（公称5 V）から給電して使う。以前の行全文は、[tbd-register-history.md の HW-TBD-035](tbd-register-history.md#hw-tbd-035)にある。|
+| 状態 | Open。[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で置き換えた（2026-12-02）。[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)を閉じたら（main の後）、[closeしたIssue番号の扱い](#closeしたissue番号の扱い)のとおり解決手順の1〜8を確かめ、満たしていれば解決済みへ移す。`SERVO-01`は`M-12001`（公称5 V）から給電して使う。以前の行全文は、[tbd-register-history.md の HW-TBD-035](tbd-register-history.md#hw-tbd-035)にある。|
 
 ### HW-TBD-037
 
