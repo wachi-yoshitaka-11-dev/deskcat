@@ -1,11 +1,15 @@
 name: Metadata audit
 
 # Read-only repository metadata. Projects require local authenticated check.
-# Run trusted base code, never the PR head (including fork PRs).
+# pull_request (not pull_request_target, which GitHub blocks on public repos
+# by default since 2026-12-02; #943): this workflow file runs from the PR merge
+# commit, so a PR can change its own check (same standing as review-coverage.yml).
+# The token is read-only and no secret is used. The script is checked out from
+# the base SHA, never the PR head. No run while the PR has a merge conflict.
 on:
   issues:
     types: [opened, edited, labeled, unlabeled, assigned, unassigned, milestoned, demilestoned, closed, reopened]
-  pull_request_target:
+  pull_request:
     branches: [main, develop]
     types: [opened, edited, labeled, unlabeled, assigned, unassigned, milestoned, demilestoned, closed, reopened, synchronize, ready_for_review]
   workflow_dispatch:
