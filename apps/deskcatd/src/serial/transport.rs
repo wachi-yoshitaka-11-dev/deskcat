@@ -104,7 +104,7 @@ impl IoDisposition {
 /// **公開しない。**現状は`handle_io_error`（private）へ渡すだけで、公開署名に出ない。
 /// 利用者のいない公開APIを増やさない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum IoOp {
+pub(in crate::serial) enum IoOp {
     /// transportからの読み出し。
     Read,
     /// transportへの書き出し。

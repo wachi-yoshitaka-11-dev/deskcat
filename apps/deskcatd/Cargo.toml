@@ -27,6 +27,8 @@ toml = { workspace = true }
 # `tracing-log`で`log`のrecordを吸えるため選択を潰さない。
 log = "0.4"
 
+# 下の`serial2`と`libc`の根拠は、#11 の選定の時点（2026-08-24）の記録で、#903 で移しただけである。
+#
 # 実serial deviceのbackend（`src/serial/device.rs`）に要る。`unsafe_code = "forbid"`のため
 # termiosを自前で叩けず、standard libraryだけでは実現できない。
 #

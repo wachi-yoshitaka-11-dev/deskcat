@@ -3,7 +3,7 @@
 # `firmware/esp32`は必ず`exclude`する。firmwareのmanifestは`[workspace]`節を持たないため、
 # excludeしないとcargoがこのworkspaceのpackageとして扱い、firmware専用のtarget、
 # `rust-toolchain.toml`、`.cargo/config.toml`でのbuildが壊れる。
-# 分離自体は #915 の決定である。
+# 分離自体は #915 が固定 URL で指す元の monorepo 構成の決定である。
 [workspace]
 resolver = "3"
 members = [

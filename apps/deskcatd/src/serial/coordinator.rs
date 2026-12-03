@@ -16,7 +16,7 @@
 //! - 応答待ちの要求がACK timeoutを超えたら、同じ`id`で再送する（§9）
 //!
 //! **desired stateとの比較（§10.1 step6）や、状態設定commandの送出（step7）は
-//! ここに含まない。**「望ましい状態」はdomain層の概念であり、`lib.rs`の
+//! ここに含まない。**「望ましい状態」はdomain層の概念であり、`serial`の`mod.rs`の
 //! module docが定める「domain動作は`serial`に入らない」という範囲の外にある。
 
 use deskcat_core::protocol::{AckStatus, Boot, Frame, Message};
