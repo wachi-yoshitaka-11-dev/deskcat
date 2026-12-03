@@ -3,7 +3,7 @@ name = "deskcat-core"
 version = "0.1.0"
 description = "firmwareとhostが共有する、busを知らない純粋なlogic（wire protocol、センサーの設定・復号・判定、表情の図形、servoの安全制限）"
 edition.workspace = true
-# workspaceの`rust-version`を継承しない。このcrateは`firmware/esp32`からもpath dependencyで使うため（ADR-0008）、
+# workspaceの`rust-version`を継承しない。このcrateは`firmware/esp32`からもpath dependencyで使うため（#915 の path dependency の決定）、
 # host（1.97.1）とESP toolchain（`esp-1.95.0.0` = rustc 1.95.0-nightly）の両方を満たす下限を宣言する。
 # 1.97のままにすると、firmware側のbuildが「rustc 1.95.0-nightly is not supported」でcompile前に停止する。
 # 移す前の`deskcat-tap`・`deskcat-accel`・`deskcat-touch`・`deskcat-env`・`deskcat-face`・`deskcat-protocol`・`deskcat-servo`の宣言（1.95）を引き継いだ（#903）。
