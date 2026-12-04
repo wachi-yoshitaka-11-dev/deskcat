@@ -3235,9 +3235,10 @@ class CodeRabbitGateTests(unittest.TestCase):
 
 
 class CodeRabbitGateWordTests(unittest.TestCase):
-    """`gh api`の本文の値に`coderabbit`の語とbackslashの両方があれば、少なくとも`ask`にする（#947。判断：TL）。
+    """`gh api`の本文の値にbackslashが1つでもあれば、語の有無によらず`ask`にする（#947。判断：TL）。
 
     GraphQLの`query`の文字列リテラルのescapeで、今の判定をすり抜ける形を止める。
+    `coderabbit`の語そのものをescapeで書く形も含む（CodeRabbitの#958のLinked Issuesの指摘）。
     **読み解かない。**判定は#947 の前（`08ffa98f`）のままで、そこで通っていたものだけを`ask`に上げる。
     見るのは本文の値だけである（`-f`／`-F`の値、`-F key=@<path>`のfileの中身、`--input`のJSONを解いた文字列）。
     `--jq`などの本文でない値と宛先のpathは見ない。
@@ -3357,11 +3358,36 @@ class CodeRabbitGateWordTests(unittest.TestCase):
             )
             self.assertEqual(self._decision(f"gh api graphql --input {query}"), "ask")
 
-    def test_api_without_the_word_is_allowed(self):
-        """`coderabbit`の語が無い`gh api`は、今までどおり通る。"""
+    def test_escaped_word_is_not_passed(self):
+        """語そのものをescapeで書く形は、`-f`でも`--input`でも`ask`になる（#958のCodeRabbitの指摘）。"""
+        B = self.B
+        query = self._query("@" + B + "u0063oderabbitai " + B + "u0072eview")
+        self.assertNotIn("coderabbit", query.lower())
+        self.assertEqual(self._decision(
+            "gh api graphql -f " + shlex.quote("query=" + query)), "ask")
+        with tempfile.TemporaryDirectory() as directory:
+            payload = Path(directory) / "w.json"
+            payload.write_text(json.dumps({"query": query}), encoding="utf-8")
+            self.assertEqual(self._decision(f"gh api graphql --input {payload}"), "ask")
+
+    def test_backslash_without_the_word_is_asked(self):
+        """語の無い本文でも、backslashがあれば`ask`になる（意図どおり。判断：TL）。"""
+        B = self.B
         for command in (
-            "gh api graphql -f " + shlex.quote(
-                "query=" + self._query("hello " + self.B + "u0072eview")),
+            "gh api graphql -f " + shlex.quote("query=" + self._query("hello " + B + "u0072eview")),
+            "gh api repos/o/r/issues/1/comments -f " + shlex.quote("body=C:" + B + "path"),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+
+    def test_api_without_backslash_is_allowed(self):
+        """backslashも`coderabbit`の語も無い`gh api`は、今までどおり通る。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "n.json"
+            body.write_text(json.dumps({"body": "日本語の本文\n二行目"}), encoding="utf-8")
+            self.assertIsNone(self._decision(f"gh api -X PATCH repos/o/r/issues/1 --input {body}"))
+        for command in (
+            "gh api graphql -f " + shlex.quote("query=" + self._query("hello review")),
             "gh api repos/o/r/issues/1/comments -f 'body=thanks'",
             "gh api -X POST repos/o/r/issues/1/labels -f 'labels[]=bug'",
         ):
