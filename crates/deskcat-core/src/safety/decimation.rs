@@ -26,7 +26,7 @@
 
 /// 出力する時刻の判定。
 ///
-/// **N（`interval`）は呼び出し側が渡す。**このcrateは値を決めない
+/// **N（`interval`）は呼び出し側が渡す。**このmoduleは値を決めない
 /// （firmwareは`config.rs`の設計定数を渡す）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutputDecimator {

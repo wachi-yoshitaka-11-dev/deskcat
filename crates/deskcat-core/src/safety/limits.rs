@@ -24,7 +24,7 @@
 //!
 //! **この moduleは単位を決めない。**位置は「command単位」、速度は「command単位毎秒」、
 //! 加速度は「command単位毎秒毎秒」として扱い、**degreeともpulse widthとも解釈しない。**
-//! `calibrated pulse conversion`（`Command処理`の後段）はこのcrateの範囲外であり、
+//! `calibrated pulse conversion`（`Command処理`の後段）はこのmoduleの範囲外であり、
 //! calibration値（`HW-TBD-010`）が未確定なため単位を確定できない。
 //!
 //! [`Limiter`]: crate::safety::Limiter
@@ -252,7 +252,7 @@ impl PositionRange {
 ///
 /// 同表の残りの行（`最大連続電流`、`最大連続動作時間`、`最大duty cycle`、
 /// `秒あたり受理motion command数`、`Command timeout`）は**この型が持たない。**
-/// 時間と電流に関わる強制はこのcrateの範囲外である。
+/// 時間と電流に関わる強制はこのmoduleの範囲外である。
 ///
 /// [`Limiter`]: crate::safety::Limiter
 #[derive(Debug, Clone, Copy, PartialEq)]

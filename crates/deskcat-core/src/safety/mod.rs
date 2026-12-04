@@ -1,6 +1,6 @@
 //! Servoのhard limit強制とtrajectory limiting（Issue #19）。
 //!
-//! # このcrateは境界値を持たない
+//! # このmoduleは境界値を持たない
 //!
 //! 可動域、速度、加速度、`単一commandの最大変化量`、`Neutral位置`、受理するmotion名は
 //! **すべて呼び出し側から受け取る。**`docs/hardware/servo-safety-limits.md`の
@@ -36,18 +36,18 @@
 //! - `velocity and acceleration limiting`（[`Limiter::step`]）
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
 //! - 同じcommandの再送でmotionを二重に始めない層（[`MotionDedup`]。Issue #19の受け入れ条件4の
-//!   うち、この層まで）。**このcrateは履歴を実装しない。**`crate::protocol`の`DuplicateHistory`を
+//!   うち、この層まで）。**このmoduleは履歴を実装しない。**`crate::protocol`の`DuplicateHistory`を
 //!   使う側である
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
 //!
-//! duplicate suppressionは、PR #251のときにはこのcrateの範囲外とし、共通の履歴型を
+//! duplicate suppressionは、PR #251のときには当時の`deskcat-servo`の範囲外とし、共通の履歴型を
 //! `deskcat-protocol`（今の`crate::protocol`）へ抽出する後続について「`PROTO-TBD-005` が未確定なうちは着手しない。」
 //! としていた。理由は値を先取りしないことだった。Issue #12で`crates/deskcat-serial`（#903で`apps/deskcatd`の`serial`へ移した）の
 //! `DuplicateHistory`が保持件数と保持期間を`DuplicatePolicy`として呼び出し側から受け取る形になり、
 //! その理由は抽出しても守れるようになった。そこでIssue #19で、`DuplicateHistory`を
 //! `deskcat-protocol`（今の`crate::protocol`。#903で移した）へ、hostとfirmwareで共用できるように移した。firmwareの`pi_link.rs`は
 //! [`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
-//! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。**このcrateは履歴の実装を持たない**（`crate::protocol`の
+//! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。**このmoduleは履歴の実装を持たない**（`crate::protocol`の
 //! `DuplicateHistory`を使う）
 //!
 //! 含まないもの:
@@ -55,7 +55,7 @@
 //! - `protocol validation`（`crates/deskcat-core`の`protocol`）
 //! - `calibrated pulse conversion`と`hardware PWM`（calibration値が`TBD`、PWMは実機）
 //! - `単位時間あたりの受理数`（`rate_limited`）と`実行中trajectoryの占有`の判定（`busy`の型[`Rejection::Busy`]はあるが、`Limiter::admit`は返さない）
-//! - wireの`play_motion`の受信と振り分け。firmwareの`pi_link.rs`が行い、このcrateは含まない
+//! - wireの`play_motion`の受信と振り分け。firmwareの`pi_link.rs`が行い、このmoduleは含まない
 //!   （受け入れる名前と上限は未決である。Protocol §5.3と`PROTO-TBD-008`）
 //! - servoの駆動、GPIO、通電に関わる一切
 //!

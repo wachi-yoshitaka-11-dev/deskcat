@@ -5,7 +5,7 @@
 //! [`crate::protocol::ProtocolCounters`]を流用しない。同型に**clampを数えるfieldは無く**、
 //! Protocol §4.6のcounter対応表もclamp用のfieldを定義していない。
 //! 追加すればwire schemaの変更になり、正本は`docs/protocol/esp32-pi-protocol.md`である。
-//! **このcrateでwire schemaを変えない。**
+//! **このmoduleでwire schemaを変えない。**
 //! wireの`status.servo.limiter`（`crate::protocol::LimiterStatus`）は`ProtocolCounters`とは別の型で、
 //! 本crateは`From<LimiterCounters>`で変換だけを持つ（§4.6）。
 //!
@@ -21,7 +21,7 @@
 //!
 //! すべて`u32`で、`saturating_add`で加算する。wrapさせない。wrapすると
 //! 「clampが起きていない」と読める値へ戻り、安全側の判断ができなくなる。
-//! 幅と飽和時の扱いの正本は`PROTO-TBD-006`であり、**このcrateでは決めない。**
+//! 幅と飽和時の扱いの正本は`PROTO-TBD-006`であり、**このmoduleでは決めない。**
 //! ここで`u32`を採るのは[`crate::protocol::ProtocolCounters`]の各fieldに揃えるためである。
 //!
 //! [`Rejection::code`]: crate::safety::Rejection::code
