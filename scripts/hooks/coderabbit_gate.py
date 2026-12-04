@@ -624,6 +624,55 @@ def _dispatch(head, args, global_repo):
             # 読み取りと明示されている。**commentは投げられない。**
             return
         _check(API_SUBCOMMAND, rest, global_repo)
+        _ask_if_coderabbit_word(rest)
+
+
+# `gh api`の生のcommandに、この語とbackslashの両方が現れたら、少なくとも`ask`にする
+# （#947。語は大文字と小文字を区別しない）。
+CODERABBIT_WORD = "coderabbit"
+BACKSLASH = "\\"
+
+
+def _ask_if_coderabbit_word(args):
+    """`gh api`の生のcommandに`coderabbit`の語とbackslashの両方があれば`ask`にする（#947。判断：TL）。
+
+    **`_check`がdenyもaskも出さなかったときにだけ届く**（denyはその場で終わり、askは`AskStop`で抜ける）。
+    見るのは、引数と、`--input`・`-F key=@<path>`で読むfileの中身（生のまま）と、`_texts`が返す本文
+    （`--input`のJSONを解いた文字列を含む）である。
+
+    **GraphQLやghの読み方をhookの中で再現しない。**GraphQLの`query`の文字列リテラルのescape
+    （`\\u0072eview`など）で今の判定をすり抜ける形は、読み解いて判定しきろうとすると、読み方の境目
+    （解けるか、宛先はどこか）の読み違いのたびに片側の誤りが戻った（自己レビューで5巡収まらなかった）。
+    **読み解かず、`coderabbit`の語とescapeの印（backslash）があれば人間へ確認する。**
+    **backslashの無い呼び出しは、今までどおり判定する。**escapeの無い本文は今の判定で正しく読めており、
+    `gh api`での`rate limit`などを`ask`に変えるのは#947 の目的の外である。
+
+    **残る形**（判断：TL）：
+    - escapeを含む正当な`full review`をGraphQLで出すと、生の文の`review`で`deny`になることがある（直す前から）。
+    - `coderabbit`の語そのものをescapeで書く形（`@\\u0063oderabbitai`）は、この見張りでは見えず素通りする。
+      手順の誤りでは起きない形である。backslashだけで`ask`にすると、`json.dumps`が日本語を`\\uXXXX`にした
+      `--input`が多く当たり、普段の操作の`ask`が増えるので閉じない。
+    """
+    texts, _ = _texts(args, is_api=True)
+    raw = list(args) + texts
+    paths = _option_values(args, INPUT_OPTIONS)
+    for value in _option_values(args, FIELD_FILE_OPTIONS):
+        _, separator, right = value.partition("=")
+        if separator and right.startswith("@"):
+            paths.append(right[1:])
+    for path in paths:
+        found, _ = _read_body(path, "`coderabbit`の語の確認")
+        raw.extend(found)
+    if (any(CODERABBIT_WORD in text.lower() for text in raw)
+            and any(BACKSLASH in text for text in raw)):
+        _ask(
+            f"`gh api`の呼び出しに`{CODERABBIT_WORD}`の語とescape（backslash）がある。"
+            " **escapeなどで書かれた本文は、reviewを投げるかをhookで判定しきれない**（#947）。"
+            " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
+            " 投げてよいか人間へ確認する。"
+            f" CodeRabbitへの依頼は`gh pr comment`で`{MENTION} full review`と書く"
+            f"（{CONTRIBUTING_SECTION}）。"
+        )
 
 
 if __name__ == "__main__":
