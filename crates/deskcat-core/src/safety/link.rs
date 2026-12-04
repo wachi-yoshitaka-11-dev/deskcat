@@ -4,7 +4,7 @@
 //! **値を持たない。**途切れたと判定するまでの時間は呼び出し側が渡す（製品buildの値は`firmware/esp32`の`LINK_LOSS_TIMEOUT_MS`。HW-TBD-017）。
 //! `None`の間は、途切れたと判定しない。復帰後の再開はこのmoduleの範囲外である（HW-TBD-018）。
 
-use crate::Drive;
+use crate::safety::Drive;
 
 /// [`LinkWatch::check`]の結果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

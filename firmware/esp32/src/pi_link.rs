@@ -14,7 +14,7 @@
 //! | `show_text` | 現在のPi sessionと`boot`のACKを確認し、LCDが使える場合は`crate::face::FaceDrawer::show_text`へ渡す。受理なら`ok`、文字・時間が描画範囲外なら`out_of_range`、LCDが使えなければ`busy`または`hardware_unavailable`、session未確立なら`stale_session`のACKを書く |
 //! | （受信ではない）`tapped`、`shaken`（揺れの設定に値が入ったときだけ） | 製品buildと`tap-21`試験buildが、bootのACKを受けた後に[`send_event`]で書く。受信の振り分けとは別の経路である（`crate::tap`） |
 //! | `boot` | `unknown_type`の拒否ACKを書く（§8の表「方向が逆のsession確立message」） |
-//! | `play_motion` | session権限（現在のPi `sid`でない、またはESP32の`boot`がACKされていない間は`stale_session`。§4.1、§8手順8）→`deskcat_servo::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない**（[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)） |
+//! | `play_motion` | session権限（現在のPi `sid`でない、またはESP32の`boot`がACKされていない間は`stale_session`。§4.1、§8手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない**（[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)） |
 //! | `status` | 応答しない（ESP32→Piのmessageである）。logで分類する |
 //! | decodeで拒否した行 | oversizeの行から`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は`line_too_long`の拒否ACKを書く（§7）。それ以外はlogで分類し、応答しない（§2の既知の逸脱） |
 //!
@@ -76,13 +76,13 @@ use deskcat_core::protocol::{
     encode_line, Ack, AckStatus, Cause, DuplicatePolicy, ErrorCode, Frame, LineReceiver, Message,
     Outcome, PlayMotion, Rejection,
 };
-use deskcat_servo::{
+use deskcat_core::safety::{
     admit_pi, drive_tick, fail_safe_on_loss, DedupOutcome, Drive, DriveOutcome, LimiterCounters,
     LinkWatch, MotionCatalog, MotionDecision, MotionDispatch, MotionSession, MotionSink, PiMotion,
     TickSchedule,
 };
 #[cfg(feature = "link-gap-20")]
-use deskcat_servo::{RxGapStats, RX_GAP_BIN_UPPER_MS};
+use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
 use esp_idf_svc::hal::uart::UartDriver;
 
 use crate::boot_session::{BootSession, HelloAccepted};
@@ -178,11 +178,11 @@ impl PiLink {
     /// `boot_established`は`BootSession::is_established`である。`boot`がACKされていない間（§4.1の停止状態を含む）は、
     /// Pi由来と同じく`admit`へ届かず拒否する。**session（`sid`）・duplicateの検査は通らない**
     /// （`MotionDispatch::handle_debug`のdoc）。**`LimitedServo`を作らない間は何も渡さず、`UnknownMotion`で拒否する**（`on_play_motion`と同じ）。
-    /// debugの指示が同じ`Limiter`（同じcounter）へ届くことは、`deskcat_servo`のhost testが示す。
+    /// debugの指示が同じ`Limiter`（同じcounter）へ届くことは、`deskcat_core::safety`のhost testが示す。
     /// firmwareでは、`LimitedServo`を作る後続の変更まで、limiterに届かない。
     #[cfg(feature = "debug-motion-19")]
     pub fn on_debug_line(&mut self, line: &str, boot_established: bool) {
-        let motion = match deskcat_servo::parse_debug_line(line) {
+        let motion = match deskcat_core::safety::parse_debug_line(line) {
             Ok(motion) => motion,
             Err(err) => {
                 log::warn!("debug_motion_unparsed reason={err:?}");
@@ -191,7 +191,7 @@ impl PiLink {
         };
         let name = motion.name;
         let sink = self.servo.as_mut().map(|path| path as &mut dyn MotionSink);
-        let result = deskcat_servo::admit_debug(
+        let result = deskcat_core::safety::admit_debug(
             &self.motion_dispatch,
             boot_established,
             name,

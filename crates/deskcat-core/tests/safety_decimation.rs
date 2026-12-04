@@ -1,4 +1,4 @@
-//! 出力の間引き（Issue #708、ADR-0027）の網羅test。
+//! 出力の間引き（Issue #708、#915 の間引きの決定）の網羅test。
 //!
 //! # ここに出てくる数値は test 用である
 //!
@@ -20,7 +20,7 @@
 
 #![allow(clippy::float_cmp)]
 
-use deskcat_servo::{
+use deskcat_core::safety::{
     Cap, CommandSource, ControlPeriod, Limiter, MotionCatalog, MotionRequest, OutputDecimator,
     PositionRange, ServoLimits,
 };
@@ -226,7 +226,7 @@ fn nominal_interval_never_exceeds_the_bounds_for_any_phase() {
 }
 
 /// **各tickの間隔が許容幅の内側で揺れても、窓の間隔`T_k`で数えた加速度は上限を超えない**
-/// （ADR-0027の決定3。`Limiter`は窓の間隔で制限するため）。譲り（`acceleration_bound_conceded`）も立たない。
+/// （#915 の間引きの決定。元の決定3。`Limiter`は窓の間隔で制限するため）。譲り（`acceleration_bound_conceded`）も立たない。
 /// 許容の90%まで揺らす3値（公称・公称±90%）で、N・揺れ幅・seed・再targetの位相を総当たりする。
 #[test]
 fn jitter_inside_the_tolerance_never_exceeds_the_bounds() {

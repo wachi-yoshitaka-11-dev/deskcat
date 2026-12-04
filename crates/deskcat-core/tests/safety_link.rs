@@ -2,9 +2,9 @@
 //!
 //! `TEST_`の値はこのtestだけの入力であり、途切れの判定時間の値の出所ではない。
 
-use deskcat_servo::{
-    CommandSource, Drive, LimiterCounters, LinkVerdict, LinkWatch, MotionRequest, MotionSink,
-    Rejection, Setpoint, StopLatch, fail_safe_on_loss,
+use deskcat_core::safety::{
+    Applied, CommandSource, Drive, LimiterCounters, LinkVerdict, LinkWatch, MotionRequest,
+    MotionSink, Rejection, StopLatch, fail_safe_on_loss,
 };
 
 /// **test用の値。**
@@ -155,7 +155,7 @@ impl MotionSink for FakeDrive {
 impl Drive for FakeDrive {
     type TickError = ();
     type StopError = ();
-    fn tick(&mut self) -> Result<Option<Setpoint>, ()> {
+    fn tick(&mut self) -> Result<Option<Applied>, ()> {
         Ok(None)
     }
     fn stop(&mut self) -> Result<(), ()> {
@@ -222,7 +222,7 @@ fn after_a_loss_a_new_motion_is_refused_even_when_the_link_returns() {
 
 // --- RxGapStats（HW-TBD-017の実測用。観測だけで、判定を変えない） ---
 
-use deskcat_servo::{RX_GAP_BIN_UPPER_MS, RX_GAP_BINS, RxGapStats};
+use deskcat_core::safety::{RX_GAP_BIN_UPPER_MS, RX_GAP_BINS, RxGapStats};
 
 #[test]
 fn gap_stats_first_frame_is_only_a_baseline() {

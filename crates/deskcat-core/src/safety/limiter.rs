@@ -67,12 +67,14 @@
 //!
 //! [`servo-safety-limits.md`の`Command処理`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md#command処理
 
+use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
 
-use deskcat_core::protocol::ErrorCode;
+use crate::protocol::ErrorCode;
 
-use crate::counters::{ClampReport, LimiterCounters};
-use crate::limits::{ControlPeriod, LimitsError, ServoLimits};
+use crate::safety::counters::{ClampReport, LimiterCounters};
+use crate::safety::limits::{ControlPeriod, LimitsError, ServoLimits};
 
 /// Commandの出所。
 ///
@@ -161,7 +163,7 @@ pub enum Rejection {
     ///
     /// §5.3 が「実行中trajectoryによるresourceの一時的な占有」を`busy`としている。
     /// **[`Limiter::admit`]は返さない。**占有の判定は、trajectoryを持つ呼び出し側が行い、
-    /// [`crate::MotionDedup::admit_once`]の`admit`のclosureから返す。そのため
+    /// [`crate::safety::MotionDedup::admit_once`]の`admit`のclosureから返す。そのため
     /// [`LimiterCounters`]には数えない（Protocolの`busy` counterが数える）。
     Busy,
 }
@@ -198,7 +200,7 @@ impl fmt::Display for Rejection {
     }
 }
 
-impl std::error::Error for Rejection {}
+impl core::error::Error for Rejection {}
 
 /// [`Limiter::admit`]を通ったtarget。
 ///
@@ -250,7 +252,14 @@ pub struct MotionRequest<'a> {
 /// 1 step分の出力。
 ///
 /// **この型を呼び出し側で作れない。**[`Limiter::step`]だけが作る。
-#[derive(Debug, Clone, Copy, PartialEq)]
+///
+/// **`Clone`と`Copy`を持たない。**出力の口は`Setpoint`を値で受け取って消費し、出した値の報告として
+/// [`Applied`]を返す（[`Setpoint::into_applied`]）。**同じ`Setpoint`を2回出せない**（#903の作業リスト4b）。
+///
+/// **型が止めるのは、同じ`Setpoint`の出し直しまでである。**[`Limiter`]は`Clone`なので、複製した
+/// `Limiter`の`step`で同じ値の`Setpoint`を作り直すことは型では止めない。firmwareでは、`Limiter`と
+/// 出力の口（`Sg90`の`apply`）をどちらもprivateに持つ`LimitedServo`が、それを塞ぐ。
+#[derive(Debug, PartialEq)]
 pub struct Setpoint {
     position: f32,
     velocity: f32,
@@ -265,7 +274,7 @@ impl Setpoint {
     /// `承認値`の範囲は`設定可能なhard bound`の内側なので、hard boundも超えない
     /// （受け入れ条件2）。
     #[must_use]
-    pub const fn position(self) -> f32 {
+    pub const fn position(&self) -> f32 {
         self.position
     }
 
@@ -273,19 +282,73 @@ impl Setpoint {
     ///
     /// 大きさが`最大速度`の`承認値`を超えないことが型の契約である。
     #[must_use]
-    pub const fn velocity(self) -> f32 {
+    pub const fn velocity(&self) -> f32 {
         self.velocity
     }
 
     /// Commandの出所。
     #[must_use]
-    pub const fn source(self) -> CommandSource {
+    pub const fn source(&self) -> CommandSource {
         self.source
     }
 
     /// このstepで作用したclamp。machine-readableな報告に使う。
     #[must_use]
-    pub const fn clamps(self) -> ClampReport {
+    pub const fn clamps(&self) -> ClampReport {
+        self.clamps
+    }
+
+    /// 出力した後に、出した値の報告へ変える。**`Setpoint`を消費する。**
+    ///
+    /// 出力の口が、出力に成功した後に呼ぶ**約束である。型では強制しない**（`pub`なので、出力せずに
+    /// 呼ぶこともできる）。[`Applied`]は報告であり、出力の口へ渡せない。
+    #[must_use]
+    pub const fn into_applied(self) -> Applied {
+        Applied {
+            position: self.position,
+            velocity: self.velocity,
+            source: self.source,
+            clamps: self.clamps,
+        }
+    }
+}
+
+/// 出力した[`Setpoint`]の報告（log・試験の記録用）。
+///
+/// **出力の口へ渡せない。**作れるのは[`Setpoint::into_applied`]だけで、`Setpoint`を消費する。
+/// 「出力した」は、出力の口が出力に成功した後に作るという約束であり、型の保証ではない
+/// （[`Setpoint::into_applied`]のdoc）。
+/// 読み出しは`Setpoint`と同じ名前と型である。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Applied {
+    position: f32,
+    velocity: f32,
+    source: CommandSource,
+    clamps: ClampReport,
+}
+
+impl Applied {
+    /// 出したstepの終端位置（command単位）。[`Setpoint::position`]と同じ値である。
+    #[must_use]
+    pub const fn position(&self) -> f32 {
+        self.position
+    }
+
+    /// 出したstepの終端速度（command単位毎秒）。[`Setpoint::velocity`]と同じ値である。
+    #[must_use]
+    pub const fn velocity(&self) -> f32 {
+        self.velocity
+    }
+
+    /// Commandの出所。[`Setpoint::source`]と同じ値である。
+    #[must_use]
+    pub const fn source(&self) -> CommandSource {
+        self.source
+    }
+
+    /// 出したstepで作用したclamp。[`Setpoint::clamps`]と同じ値である。
+    #[must_use]
+    pub const fn clamps(&self) -> ClampReport {
         self.clamps
     }
 }
@@ -427,7 +490,7 @@ impl Limiter {
     /// 1 stepで使える減速量は`最大加速度 × dt_s`である。**`dt_s`が縮むと後者だけが縮む。**
     /// 契約を持たずに任意の間隔を受けると、ここで`最大加速度`が破れた
     /// （`10.0`の次に`0.02`で加速度125、`0.001`で2500。逆に大きくした場合は40のまま。
-    /// `tests/trajectory.rs`のtest値で上限は40。**正本の値ではない**）。
+    /// `tests/safety_trajectory.rs`のtest値で上限は40。**正本の値ではない**）。
     ///
     /// # 許容幅の内側では3つのboundをすべて保つ
     ///
@@ -438,7 +501,7 @@ impl Limiter {
     ///
     /// これにより、実際の間隔が許容幅のどこに来ても見積もりより楽になり、
     /// **境界へ速度を持ち越さず、位置clampが発火せず、`最大加速度`も破れない。**
-    /// `tests/trajectory.rs`の幅11通り×49,440 stepのtestで、位置の逸脱0、譲り0回だった。
+    /// `tests/safety_trajectory.rs`の幅11通り×49,440 stepのtestで、位置の逸脱0、譲り0回だった。
     ///
     /// **代償は速さである。**幅を広げるほど境界への接近が保守的になる。
     /// **違反ではなく遅さとして現れる。**
@@ -542,7 +605,7 @@ impl Limiter {
     /// 連続時間の式は離散時間では**緩すぎる。**1 stepが`dt`秒の刻みで減速すると、
     /// 最後のstepが境界をわずかに越え、そこで位置clampが速度を切り落とす。
     /// その切り落としは`最大加速度`を超える減速になる
-    /// （`tests/trajectory.rs`のtest値で 45 対 上限 40。**正本の値ではない**）。
+    /// （`tests/safety_trajectory.rs`のtest値で 45 対 上限 40。**正本の値ではない**）。
     ///
     /// # 使う式
     ///
@@ -579,7 +642,10 @@ impl Limiter {
         }
         // 1 stepで進みうる距離は、契約が許す**最大**の間隔で決まる。
         let quantum = unit * self.period.longest_s();
-        let steps = (((1.0 + 8.0 * distance / quantum).sqrt() - 1.0) / 2.0).floor();
+        // `f32::sqrt`と`f32::floor`はstdにしか無いので、no_stdでは`libm`のソフトの実装を使う（#903の作業リスト4a）。
+        // `tests/safety_libm_parity.rs`は、hostで、これが正しく丸めたsqrtとstdの`floor`にビット単位で一致することを
+        // 確かめる。移す前のESP32のlibcの`sqrtf`と一致するかは、それが正しく丸めることに頼っており、確かめていない。
+        let steps = libm::floorf((libm::sqrtf(1.0 + 8.0 * distance / quantum) - 1.0) / 2.0);
         let ramp = steps.max(0.0) * unit;
 
         // 今回の step で境界を越えないための上限は、実際の間隔で決まる。

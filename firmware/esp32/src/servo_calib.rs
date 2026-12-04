@@ -50,7 +50,7 @@
 //!   LEDCが最後のdutyを出し続けることを、timeout（sdkconfigの値）で限る）。**登録は`Sg90::new`の後**であり、`GO18`を待つ間（期限が無い）は登録しない。
 //!   登録後の待ちは`IDLE_POLL_MS`（20 ms）・制御周期・tick単位の待ちだけで、`session`・`run_motion`・`ended`の各loopの周ごとに餌付けする。
 //!   tickの間隔の実測は18.44〜21.55 ms（EXP-059）で、timeout（既定5 s）より2桁小さい。実機の通し（10動作）で誤ってresetしないことは[EXP-060](../../../docs/hardware/experiment-log.md)の(A)で確かめた。**calibがhangしたときに止まることは確かめていない。**
-//! - **LEDCへの出力は、N tickに1回へ間引く**（`config::SERVO_OUTPUT_DECIMATION_TICKS`、ADR-0027、Issue #708。Nは`servo_calib_18_confirmed`の
+//! - **LEDCへの出力は、N tickに1回へ間引く**（`config::SERVO_OUTPUT_DECIMATION_TICKS`、#915 の間引きの決定、Issue #708。Nは`servo_calib_18_confirmed`の
 //!   `output_decimation_ticks=`に出す。回ごとの実行承認の値ではない）。`Limiter`は出力するtickでだけ進み、窓（最後の出力からの時間）の間隔で制限する（`servo.rs`のmodule doc）。**`position_deg`・`position_min_deg`・
 //!   `position_max_deg`・`reached`の判定・`stop`の後の位置は、出力したtickの位置だけで更新する**（間引いたtickには位置が作られない）。
 //!   したがって`reached`は、出力した位置が`REACHED_TOLERANCE_DEG`の内側に`REACHED_TICKS`回続いたとき（出力の数で数える）である。
@@ -74,14 +74,14 @@
 //!   通常の待ち（`delay_ms(公称周期)`。tick単位へ切り上げる）、consoleの処理、判定の後のtick1回（limiterの計算と
 //!   PWMの設定）の分だけ、期限を超えうる。残りが公称周期以下になった周は、tickの整数倍へ切り下げた時間だけ待って止める。
 //! - **`MAX_ACCELERATION_DEG_S2`と速度上限・制御周期の組み合わせが`acceleration_bound_conceded`を立てないことは、
-//!   この実装では確かめていない。**`Limiter::step`のdocは、許容幅の内側で立たないとする（`deskcat_servo`の
-//!   `tests/trajectory.rs`の組み合わせで1度も立たなかった）が、この校正buildの値で確かめた試験は無い。
+//!   この実装では確かめていない。**`Limiter::step`のdocは、許容幅の内側で立たないとする（`deskcat_core::safety`の
+//!   `tests/safety_trajectory.rs`の組み合わせで1度も立たなかった）が、この校正buildの値で確かめた試験は無い。
 //!   立てば`TickError::AccelerationConceded`でlatchし、回を終える（出力しない）。
 
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
-use deskcat_servo::{
+use deskcat_core::safety::{
     drain::drain_bounded, parse_debug_line, Cap, CommandSource, ControlPeriod, LimiterCounters,
     LimitsError, MotionCatalog, MotionRequest, PositionRange, Rejection, ServoLimits,
 };
@@ -114,7 +114,7 @@ const MIN_COMMAND_INTERVAL_MS: u32 =
     calib_18_required(config::SERVO_CALIB_18_MIN_COMMAND_INTERVAL_MS);
 const MAX_SESSION_S: u32 = calib_18_required(config::SERVO_CALIB_18_MAX_SESSION_S);
 /// LEDCへの出力を間引く間隔（制御周期の数）。**回ごとの実行承認の値ではなく、設計の定数**
-/// （`config::SERVO_OUTPUT_DECIMATION_TICKS`、ADR-0027）。
+/// （`config::SERVO_OUTPUT_DECIMATION_TICKS`、#915 の間引きの決定）。
 const OUTPUT_DECIMATION_TICKS: u32 = config::SERVO_OUTPUT_DECIMATION_TICKS;
 
 // Nの下限の必要条件（`N × 制御周期 ≥ PWMの周期 × 2`）。十分条件は検査できない（`config::decimation_meets_pwm_floor`のdoc）。
@@ -171,7 +171,7 @@ fn classify(line: &str) -> Command<'_> {
     }
 }
 
-/// 拒否の理由。名前は`deskcat_servo::Rejection`の変数名をそのまま出し、校正buildが足す3つを足す。
+/// 拒否の理由。名前は`deskcat_core::safety::Rejection`の変数名をそのまま出し、校正buildが足す3つを足す。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Refusal {
     Limiter(Rejection),
@@ -791,10 +791,10 @@ fn run_motion(
         match tick_result {
             // 何も出力しなかった（targetが無い、基準のtick、または間引いたtick）。位置は最後に出力した値のままにする。
             Ok(None) => {}
-            Ok(Some(setpoint)) => {
+            Ok(Some(applied)) => {
                 output_trace.record_raw(this_tick);
                 // 出力したtickの位置だけを「出した位置」とする（間引いたtickでは`Limiter`は進まず、`Setpoint`も作られない）。
-                position = setpoint.position();
+                position = applied.position();
                 position_min = position_min.min(position);
                 position_max = position_max.max(position);
                 if (position - target).abs() <= REACHED_TOLERANCE_DEG {

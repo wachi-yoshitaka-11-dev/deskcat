@@ -6,7 +6,7 @@
 use core::time::Duration;
 
 use deskcat_core::protocol::{DuplicatePolicy, ErrorCode, Frame, Message, PlayMotion, decode_line};
-use deskcat_servo::{
+use deskcat_core::safety::{
     Cap, ControlPeriod, DebugRefusal, Drive, DriveOutcome, Limiter, LimiterSink, MotionCatalog,
     MotionDecision, MotionDispatch, MotionSession, MotionSink, PiMotion, PositionRange, Rejection,
     ServoLimits, admit_debug, admit_pi, drive_tick,
@@ -191,7 +191,7 @@ impl Drive for FakeDrive {
     type TickError = &'static str;
     type StopError = &'static str;
 
-    fn tick(&mut self) -> Result<Option<deskcat_servo::Setpoint>, &'static str> {
+    fn tick(&mut self) -> Result<Option<deskcat_core::safety::Applied>, &'static str> {
         match self.ticks.remove(0) {
             Ok(_) => Ok(None),
             Err(err) => Err(err),

@@ -20,11 +20,11 @@
 //!
 //! **`単一commandの最大変化量`は、この保証に入れていない。**`Limiter::step`がそれで制限するのは、
 //! 加速度のclampより前の要求値だけであり、測った間隔が制御周期の許容幅の中で揺れると、1 stepの
-//! 移動量はそれを超えうる（`deskcat_servo`のdocが保つと書くのも位置・速度・加速度の3つである）。
+//! 移動量はそれを超えうる（`deskcat_core::safety`のdocが保つと書くのも位置・速度・加速度の3つである）。
 //! 1 stepあたりか1 commandあたりかも、正本がまだ決めていない（[#19の残件](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5892732352)）。
 //!
 //! **この保証はcodeを読んで立てたものである。**`LimitedServo`、dutyの量子化、latchを実行して
-//! 確かめた試験は、hostにもtargetにも無い（testがあるのは`deskcat_servo`の`Limiter`だけである）。
+//! 確かめた試験は、hostにもtargetにも無い（testがあるのは`deskcat_core::safety`の`Limiter`だけである）。
 //!
 //! **保証は、[`LimitedServo::new`]または[`LimitedServo::resume`]から[`LimitedServo::stop`]までの
 //! 区間ごとである。**`stop`はその境界であり、dutyを0にするだけで、軌道の制限を受けない（減速しない）。
@@ -37,7 +37,7 @@
 //! # 角度を出せるのは、limiterを所有する[`LimitedServo`]だけである
 //!
 //! **`bench-servo-test-17`付きのbuildを除くbuildで、このmoduleの外から角度を指定してpulseを出す入口は
-//! [`LimitedServo::tick`]だけである。**[`LimitedServo`]は[`Sg90`]と`deskcat_servo::Limiter`を
+//! [`LimitedServo::tick`]だけである。**[`LimitedServo`]は[`Sg90`]と`deskcat_core::safety::Limiter`を
 //! **1つずつ所有**し、外へ出す操作は[`LimitedServo::new`]、[`LimitedServo::resume`]、
 //! [`LimitedServo::admit`]、[`LimitedServo::tick`]、[`LimitedServo::stop`]、
 //! [`LimitedServo::counters`]、[`LimitedServo::fault_counters`]だけである（#19の受け入れ条件2・3、`AGENTS.md`
@@ -47,9 +47,14 @@
 //!   制限・制御周期・受理するmotion名を受け取り、**この型の中で速度0の`Limiter`を作る。**
 //!   呼び出し側が進めておいた`Limiter`（位置を合わせたまま速度を持たせたもの等）を渡す経路が無い
 //! - **`Setpoint`も`AdmittedTarget`も外から受け取らない。**`admit`は受理したtargetを内部に持ち、
-//!   `tick`はそのtargetへ向けて**自分の**`Limiter::step`を呼び、結果を出力する。
-//!   `Setpoint`は`Copy`であり、出力を受け取る入口があると、古い値を後で出し直して
-//!   速度と加速度の制限を通らずに位置を跳ばせてしまうためである
+//!   `tick`はそのtargetへ向けて**自分の**`Limiter::step`を呼び、結果を`Sg90`の`apply`へ渡す。
+//!   **角度の口は`Sg90`の`apply(Setpoint)`であり、このmoduleのprivateである。**呼ぶのは
+//!   [`LimitedServo::tick`]だけで、moduleの外から、別に作った`Limiter`の`Setpoint`を`Sg90`へ
+//!   渡す経路は無い。`apply`は`Setpoint`を値で受け取って消費し、出した値の報告（`Applied`）を返す。
+//!   `Setpoint`は`Clone`も`Copy`も持たないので、同じ`Setpoint`を2回出して、古い値で
+//!   速度と加速度の制限を通らずに位置を跳ばすことはできない（#903の作業リスト4b）。
+//!   Issue #903の「角度の口`apply(Setpoint)`」には、このprivateの`apply`が当たる。型の名前は
+//!   `Sg90`のままである（安全の正本の手順が`Sg90::move_to_angle_once`などを名指しするため）
 //! - **制御周期の間隔を呼び出し側から受け取らない。**`tick`は前回の`tick`からの経過時間と、
 //!   最後の出力からの経過時間（窓）を単調時計（`std::time::Instant`）で**自分で測り**、前者は毎回検査し、後者を
 //!   `Limiter::step`へ渡す。
@@ -63,7 +68,9 @@
 //!   それを禁じている（`src/main.rs`先頭の`cfg_attr`。`mem-probe-23`のbuildは`deny`で、`mem_probe`だけが`allow`する）。止めた後は[`Stopped`]になり、
 //!   [`Stopped`]から[`Sg90`]を取り出す手段は無い
 //! - [`Sg90`]が外へ出すのは[`Sg90::new`]と[`Sg90::stop`]（dutyを0へ戻す。角度を指定しない）
-//!   だけであり、角度を出す関数はこのmoduleのprivateである
+//!   だけであり、角度を出す関数（`apply`）はこのmoduleのprivateである。**出力の口は`apply`（角度）と
+//!   `stop`（duty 0）の2つで、`stop`は角度を出さない。**例外は`bench-servo-test-17`付きのbuildの
+//!   `Sg90::move_to_angle_once`だけである（下の例外段落）
 //! - Pi由来でもdebug由来でも、`MotionRequest::source`で判定を分けない（`Limiter::admit`のdoc）
 //!
 //! **型が塞ぐのは、このmoduleを通る経路までである。**LEDC timer・channel・pinを[`Sg90::new`]へ
@@ -79,6 +86,15 @@
 //! 露出時間は安全な保持時間の主張ではない（`crate::config::SERVO_BENCH_TEST_EXPOSURE_MS`）。
 //! limiterを通す駆動は、#18・#19のbuildで扱う（同節）。
 //!
+//! **#903の作業リスト4bは、この例外を広げず、残すだけである。**`bench-servo-test-17`・`bench-servo-90-17`は、
+//! `servo-safety-limits.md`の`初回動作の実行手順`のstep`build`と`単発動作`が使うので、limiterを通らない
+//! 例外として残す（根拠は同手順と、所有者が承認した#903の作業リスト4bの文）。4bで新しく作った迂回ではない。`move_to_angle_once`は同featureの
+//! cfgの中だけにあり、製品のbuildと`bench-servo-calib-18`のbuildの出力の口（`apply`と`stop`）には現れない。
+//! 黙って動かさない仕組みは、Pi linkで送る`tap-21`や、単独で使う試験buildとの併用を止める
+//! `compile_error!`（`main.rs`の先頭。試験のfeatureどうしの併用をすべて止めるものではない）、
+//! `GO17`の入力待ちとNVSの単発latch（`main.rs`の`run_servo_bench_test`）、人の立ち会いでのflash（同手順の
+//! step`build`）である。benchをやめるかは別の判断である（#18か#903の作業リスト6）。
+//!
 //! # 制御周期の外の間隔、加速度の譲り、出力の失敗ではlatchする
 //!
 //! 次のどれかが起きたら、**以後の`tick`は何も設定せず、`Limiter`も進めず、[`TickError::Faulted`]を
@@ -87,14 +103,14 @@
 //! - **測った間隔が制御周期（`ControlPeriod`）の外にある**（[`TickError::Rejected`]。各`tick`の間隔と、`Limiter`へ渡す窓の間隔の両方）。
 //!   長すぎる場合（遅れ）にそのまま続けると、`Limiter`に残った速度で次の位置を設定することになり、
 //!   その間の位置の列が`Limiter`の制限を満たさなくなる。短すぎる場合は、`Limiter`がその間隔では
-//!   `最大加速度`を保証できない（`deskcat_servo::Limiter::step`のdocの「`dt_s`は
+//!   `最大加速度`を保証できない（`deskcat_core::safety::Limiter::step`のdocの「`dt_s`は
 //!   `ControlPeriod`の範囲内でなければならない」）。**jitterが許容幅を超えると、そこで新しい位置を設定しなくなる**（LEDCは最後のdutyを出し続けうる）。
 //!   新しい位置を設定しない側に倒れる既知の性質である
 //!   **#18の段0で観察した超過は、jitterではなかった。**ESP32のLEDCでは`ledc_set_duty_and_update`が、前の更新が効くまで
 //!   （`duty_start`を立ててから2回目のPWMの周期の頭。立てた位相に依って約20〜40 ms後）、critical sectionの中でbusy-waitする
 //!   （ESP-IDF v5.5.3 `components/hal/esp32/include/hal/ledc_ll.h:483-489`、`components/esp_driver_ledc/src/ledc.c:1596-1611`）。
 //!   制御周期20 ms・PWM 50 Hzでは、2回目の出力から`set_duty`が最大約23 ms止まり、間隔が約30〜40 msになる
-//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。判断は[ADR-0027](../../../docs/decisions/0027-servo-output-decimation-for-ledc-update-latency.md)
+//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定
 //!   と[Issue #705](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/705)。**この実装は`set_duty`をN tickに1回へ間引く**（下の「出力の間引き」。[Issue #708](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/708)）。
 //!   **間引いて`tick`の間隔が許容の内側に戻ることは、実機（#18の段0）で確かめるまで主張しない**
 //! - **`Limiter::step`の後にPWMの出力が失敗した**（[`TickError::Output`]）。`Limiter`だけが1 step進み、
@@ -122,14 +138,14 @@
 //! 取り直さない。**したがって、一度動き始めたら、targetに着いた後も制御周期で`tick`を呼び続ける。**
 //! 呼ぶのを止めてから再開すると、測った間隔が制御周期の外になり、latchする。
 //!
-//! # 出力の間引き（Issue #708、ADR-0027）
+//! # 出力の間引き（Issue #708、#915 の間引きの決定）
 //!
 //! **`Limiter::step`は出力する`tick`（[`crate::config::SERVO_OUTPUT_DECIMATION_TICKS`]（N）回の`tick`に1回）でだけ進め、
 //! その`dt`には窓（最後の出力から今回の出力までに測った時間）を渡す。LEDCへの出力（`set_duty`）もその`tick`だけである。**
-//! 出力する`tick`の判定は`deskcat_servo::OutputDecimator`が持つ（hostでtestできる）。数えるのは、間隔の検査を通した
+//! 出力する`tick`の判定は`deskcat_core::safety::OutputDecimator`が持つ（hostでtestできる）。数えるのは、間隔の検査を通した
 //! `tick`だけで、`new`／`resume`の後の基準の`tick`の次からN回目が最初の出力である。Nは回ごとの実行承認の値ではなく、設計の定数である。
-//! （ADR-0027の決定1は、はじめ「`Limiter`は毎`tick`進める」だったが、決定3を揺れる間隔でも満たすため、この形に改めた。
-//! ADR-0027の「追記」参照。）
+//! （#915 の間引きの決定の、元の決定1は、はじめ「`Limiter`は毎`tick`進める」だったが、決定3を揺れる間隔でも満たすため、この形に改めた。
+//! #915 が固定 URL で指す元の決定の「追記」参照。）
 //!
 //! - **各`tick`の間隔は、毎回検査する**（間引いた`tick`でも）。呼び出し側が渡した`ControlPeriod`の外ならlatchする
 //!   （[`TickError::Rejected`]）。**`Limiter`が持つ`ControlPeriod`は、これをN倍した窓の許容**（公称 N×、許容 N×）である。
@@ -138,8 +154,8 @@
 //!   `resume_position`（[`Stopped::resume_position`]）も、`stop`の後の位置の記録も、最後に出力した値である。
 //!   間引いた`tick`は[`LimitedServo::tick`]が`Ok(None)`を返し、「出した位置」を作らない
 //! - **出力の列は、`Limiter`が測った間隔（窓）で制限した列そのものである。**速度と加速度の上限は、`Limiter::step`の保証が
-//!   そのまま効く（窓の間隔が許容の内側で揺れても、窓の間隔`T_k`で数えて上限を超えない。ADR-0027の決定3）。
-//!   `deskcat_servo`の`tests/decimation.rs`が、N（1〜6）、各`tick`の間隔の揺れ、再targetの位相を総当たりして確かめている
+//!   そのまま効く（窓の間隔が許容の内側で揺れても、窓の間隔`T_k`で数えて上限を超えない。#915 の間引きの決定。元の決定3）。
+//!   `deskcat_core`の`tests/safety_decimation.rs`が、N（1〜6）、各`tick`の間隔の揺れ、再targetの位相を総当たりして確かめている
 //!   （窓の許容の内側で`acceleration_bound_conceded`も立たない）
 //! - **代償。**出力（servoへ届く位置）の更新がN `tick`に1回になるのは、間引きそのものの代償で、旧設計と同じである。
 //!   この変更で増える代償は、`Limiter`の速度の変化が窓の単位になる（1回の出力で変えられる速度は`最大加速度 × 窓`まで）ことと、
@@ -153,7 +169,7 @@
 //!   TRMで未確認なことから、compile時には検査できない。**出力した`tick`の時間をlogに残して確かめる**
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
 //! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする
-//!   （ADR-0027の「リスクと対策」。#19の設計を縛る）
+//!   （#915 の間引きの決定の「残るリスク」。元の決定の「リスクと対策」。#19の設計を縛る）
 //!
 //! # 止めた後の再開
 //!
@@ -241,8 +257,8 @@
 use core::fmt;
 use std::time::Instant;
 
-use deskcat_servo::{
-    AdmittedTarget, ControlPeriod, Limiter, LimiterCounters, LimitsError, MotionCatalog,
+use deskcat_core::safety::{
+    AdmittedTarget, Applied, ControlPeriod, Limiter, LimiterCounters, LimitsError, MotionCatalog,
     MotionRequest, OutputDecimator, Rejection, ServoLimits, Setpoint,
 };
 use esp_idf_svc::hal::gpio::OutputPin;
@@ -318,14 +334,17 @@ impl<'d> Sg90<'d> {
         })
     }
 
-    /// 角度規約の度でpulseを出す。**privateであり、[`LimitedServo::tick`]だけが呼ぶ**
-    /// （module doc参照）。
+    /// 角度の口。`Setpoint`の位置（角度規約の度）でpulseを出し、**`Setpoint`を消費して**出した値の
+    /// 報告を返す。**privateであり、[`LimitedServo::tick`]だけが呼ぶ**（module doc参照）。
     ///
     /// dutyへ直接量子化し（最も近い整数）、`bounds`の内側へclampする。**量子化しても、設定する
-    /// dutyは承認値の位置範囲の両端を変換した値の内側に収まる。**
-    fn output_angle(&mut self, angle_deg: f32, bounds: DutyBounds) -> Result<(), EspError> {
-        let duty = (self.exact_duty(angle_deg).round() as u32).clamp(bounds.low, bounds.high);
-        self.driver.set_duty(duty)
+    /// dutyは承認値の位置範囲の両端を変換した値の内側に収まる。**失敗しても`Setpoint`は戻らない
+    /// （同じ値を出し直さない）。
+    fn apply(&mut self, setpoint: Setpoint, bounds: DutyBounds) -> Result<Applied, EspError> {
+        let duty =
+            (self.exact_duty(setpoint.position()).round() as u32).clamp(bounds.low, bounds.high);
+        self.driver.set_duty(duty)?;
+        Ok(setpoint.into_applied())
     }
 
     /// 指定した角度（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）へ**1回だけ**動かす
@@ -368,7 +387,7 @@ impl<'d> Sg90<'d> {
     }
 }
 
-/// 承認値の位置範囲の両端を、dutyの整数の内側へ丸めた範囲（[`Sg90::output_angle`]が使う）。
+/// 承認値の位置範囲の両端を、dutyの整数の内側へ丸めた範囲（[`Sg90::apply`]が使う）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct DutyBounds {
     low: u32,
@@ -393,7 +412,7 @@ pub struct ServoFaultCounters {
     pub faulted_ticks: u32,
 }
 
-/// [`Sg90`]と`deskcat_servo::Limiter`を1つずつ所有し、limiterを通った出力だけを出す
+/// [`Sg90`]と`deskcat_core::safety::Limiter`を1つずつ所有し、limiterを通った出力だけを出す
 /// （module doc参照）。
 ///
 /// **値を持たない。**制限（`ServoLimits`）、制御周期（`ControlPeriod`）、受理するmotion名
@@ -648,11 +667,11 @@ impl<'d> LimitedServo<'d> {
     /// **何も設定せず`Ok(None)`を返す場合が3つある。**targetが無い（まだ`admit`していない）とき、
     /// `new`／`resume`の後でtargetがあるときの最初の`tick`（時刻の基準を取るだけ。
     /// module docの「間隔の基準と、tickを呼び続ける前提」）、**間引いて出力しない`tick`**（このとき`Limiter`は進めない）
-    /// である。最後は`Setpoint`を返さない（呼び出し側が「出した位置」として扱わないため）。起動時の出力は
+    /// である。最後は報告を返さない（呼び出し側が「出した位置」として扱わないため）。起動時の出力は
     /// `HW-TBD-019`で未確定であり、`servo-safety-limits.md`の`起動時とdriver故障時の動作`が
     /// 「承認されるまで、安全状態は『未検証の動作出力を行わない』とする」としているためである。
     ///
-    /// 返す`Setpoint`は**出力した値の報告**（log用。量子化の前の値）である。これを受け取る入口は無い。
+    /// 返す[`Applied`]は**出力した値の報告**（log用。量子化の前の値）である。出力の口へ渡せない。
     /// `Some`は「このtickでLEDCへ設定した」ことを表す。
     ///
     /// # Errors
@@ -662,7 +681,7 @@ impl<'d> LimitedServo<'d> {
     /// Setpointが返った場合は[`TickError::AccelerationConceded`]（どちらも何も設定しない）、
     /// PWMの出力に失敗した場合は[`TickError::Output`]を返し、どれもここでlatchする。
     /// latchの後は[`TickError::Faulted`]を返す。どれも[`ServoFaultCounters`]に数える。
-    pub fn tick(&mut self) -> Result<Option<Setpoint>, TickError> {
+    pub fn tick(&mut self) -> Result<Option<Applied>, TickError> {
         if self.faulted {
             self.faults.faulted_ticks = self.faults.faulted_ticks.saturating_add(1);
             return Err(TickError::Faulted);
@@ -701,13 +720,16 @@ impl<'d> LimitedServo<'d> {
             self.faults.acceleration_conceded = self.faults.acceleration_conceded.saturating_add(1);
             return Err(TickError::AccelerationConceded);
         }
-        if let Err(err) = self.servo.output_angle(setpoint.position(), self.bounds) {
-            self.faulted = true;
-            self.faults.output_failures = self.faults.output_failures.saturating_add(1);
-            return Err(TickError::Output(err));
-        }
-        self.resume_position = setpoint.position();
-        Ok(Some(setpoint))
+        let applied = match self.servo.apply(setpoint, self.bounds) {
+            Ok(applied) => applied,
+            Err(err) => {
+                self.faulted = true;
+                self.faults.output_failures = self.faults.output_failures.saturating_add(1);
+                return Err(TickError::Output(err));
+            }
+        };
+        self.resume_position = applied.position();
+        Ok(Some(applied))
     }
 
     /// dutyを0へ戻し（[`Sg90::stop`]）、**自分を消費して**[`Stopped`]を返す。

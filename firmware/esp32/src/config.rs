@@ -103,7 +103,7 @@ pub const SERVO_PWM_GPIO: u8 = 27;
 pub const SERVO_PWM_FREQUENCY_HZ: u32 = 50;
 
 /// LEDCへの出力（`set_duty`）と`Limiter`の1 stepを、N tick（制御周期）に1回にするときのN。
-/// [ADR-0027](../../../docs/decisions/0027-servo-output-decimation-for-ledc-update-latency.md)、Issue #708。
+/// [#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定、Issue #708。
 ///
 /// **回ごとの実行承認の値ではなく、設計の定数である。**ESP32のLEDCは`ledc_set_duty_and_update`が
 /// 前の更新の効くまで（約40.1〜40.2 ms。2回目のPWMの周期の頭）critical sectionの中でbusy-waitする

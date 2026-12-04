@@ -28,7 +28,7 @@
 use std::time::Instant;
 
 use deskcat_core::protocol::{DisplayStatus, ProtocolCounters, SensorStatus, ServoStatus, Status};
-use deskcat_servo::LimiterCounters;
+use deskcat_core::safety::LimiterCounters;
 
 /// 未初期化の subsystem に使う状態名。
 ///

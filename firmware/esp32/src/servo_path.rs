@@ -12,9 +12,8 @@
 // 製品buildは`product()`が`None`を返すため、`ServoPath`の中身は呼ばれない。
 #![allow(dead_code)]
 
-use deskcat_servo::{
-    ControlPeriod, Drive, LimiterCounters, MotionRequest, MotionSink, Rejection, Setpoint,
-    StopLatch,
+use deskcat_core::safety::{
+    Applied, ControlPeriod, Drive, LimiterCounters, MotionRequest, MotionSink, Rejection, StopLatch,
 };
 use esp_idf_svc::sys::EspError;
 
@@ -130,7 +129,7 @@ impl Drive for ServoPath<'_> {
     type TickError = TickError;
     type StopError = EspError;
 
-    fn tick(&mut self) -> Result<Option<Setpoint>, TickError> {
+    fn tick(&mut self) -> Result<Option<Applied>, TickError> {
         match &mut self.state {
             State::Running(servo) => servo.tick(),
             State::Stopped(_) | State::Taken => Ok(None),

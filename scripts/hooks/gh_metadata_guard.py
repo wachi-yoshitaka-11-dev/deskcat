@@ -130,7 +130,7 @@ SKIP_ENV = "DESKCAT_SKIP_GH_GUARD"
 REVIEW_TARGET_PREFIXES = (
     "firmware/esp32/src/",
     "crates/deskcat-core/src/protocol/",
-    "crates/deskcat-servo/src/",
+    "crates/deskcat-core/src/safety/",
     ".github/workflows/",
     "scripts/hooks/",
     ".githooks/",

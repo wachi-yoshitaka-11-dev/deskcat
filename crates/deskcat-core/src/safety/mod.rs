@@ -36,18 +36,18 @@
 //! - `velocity and acceleration limiting`（[`Limiter::step`]）
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
 //! - 同じcommandの再送でmotionを二重に始めない層（[`MotionDedup`]。Issue #19の受け入れ条件4の
-//!   うち、この層まで）。**このcrateは履歴を実装しない。**`deskcat_core::protocol`の`DuplicateHistory`を
+//!   うち、この層まで）。**このcrateは履歴を実装しない。**`crate::protocol`の`DuplicateHistory`を
 //!   使う側である
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
 //!
 //! duplicate suppressionは、PR #251のときにはこのcrateの範囲外とし、共通の履歴型を
-//! `deskcat-protocol`（今の`deskcat_core::protocol`）へ抽出する後続について「`PROTO-TBD-005` が未確定なうちは着手しない。」
+//! `deskcat-protocol`（今の`crate::protocol`）へ抽出する後続について「`PROTO-TBD-005` が未確定なうちは着手しない。」
 //! としていた。理由は値を先取りしないことだった。Issue #12で`crates/deskcat-serial`の
 //! `DuplicateHistory`が保持件数と保持期間を`DuplicatePolicy`として呼び出し側から受け取る形になり、
 //! その理由は抽出しても守れるようになった。そこでIssue #19で、`DuplicateHistory`を
-//! `deskcat-protocol`（今の`deskcat_core::protocol`。#903で移した）へ、hostとfirmwareで共用できるように移した。firmwareの`pi_link.rs`は
+//! `deskcat-protocol`（今の`crate::protocol`。#903で移した）へ、hostとfirmwareで共用できるように移した。firmwareの`pi_link.rs`は
 //! [`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
-//! `play_motion`の型は`deskcat_core::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。**このcrateは履歴の実装を持たない**（`deskcat_core::protocol`の
+//! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。**このcrateは履歴の実装を持たない**（`crate::protocol`の
 //! `DuplicateHistory`を使う）
 //!
 //! 含まないもの:
@@ -64,7 +64,7 @@
 //! 値はすべて呼び出し側が渡す。**次の数値はdoc test用であり、正本の値ではない。**
 //!
 //! ```
-//! use deskcat_servo::{
+//! use deskcat_core::safety::{
 //!     Cap, CommandSource, ControlPeriod, Limiter, MotionCatalog, MotionRequest, PositionRange,
 //!     ServoLimits,
 //! };
@@ -123,7 +123,8 @@ pub use decimation::OutputDecimator;
 pub use dedup::{DedupOutcome, MotionDedup};
 pub use dispatch::{DebugRefusal, MotionDecision, MotionDispatch, MotionSession};
 pub use limiter::{
-    AdmittedTarget, CommandSource, Limiter, MotionCatalog, MotionRequest, Rejection, Setpoint,
+    AdmittedTarget, Applied, CommandSource, Limiter, MotionCatalog, MotionRequest, Rejection,
+    Setpoint,
 };
 pub use limits::{Cap, ControlPeriod, LimitsError, PositionRange, ServoLimits};
 pub use link::{

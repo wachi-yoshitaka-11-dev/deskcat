@@ -4,7 +4,7 @@
 //! 露出とsessionの期限の確認とwatchdogの給電へ戻る。残りはqueueに残り、次の周で取り出す
 //! （`STOP`もqueueの順に届く。捨てない）。servoの出力はここを通らない（`Limiter`だけが出す）。
 
-use std::ops::ControlFlow;
+use core::ops::ControlFlow;
 
 /// 取り出しの結果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

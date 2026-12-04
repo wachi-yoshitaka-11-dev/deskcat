@@ -2,11 +2,11 @@
 //!
 //! # Protocol counterではない
 //!
-//! [`deskcat_core::protocol::ProtocolCounters`]を流用しない。同型に**clampを数えるfieldは無く**、
+//! [`crate::protocol::ProtocolCounters`]を流用しない。同型に**clampを数えるfieldは無く**、
 //! Protocol §4.6のcounter対応表もclamp用のfieldを定義していない。
 //! 追加すればwire schemaの変更になり、正本は`docs/protocol/esp32-pi-protocol.md`である。
 //! **このcrateでwire schemaを変えない。**
-//! wireの`status.servo.limiter`（`deskcat_core::protocol::LimiterStatus`）は`ProtocolCounters`とは別の型で、
+//! wireの`status.servo.limiter`（`crate::protocol::LimiterStatus`）は`ProtocolCounters`とは別の型で、
 //! 本crateは`From<LimiterCounters>`で変換だけを持つ（§4.6）。
 //!
 //! `firmware/esp32/src/health.rs`が`overrun_ticks`などを「Protocol counterではない」と
@@ -22,9 +22,9 @@
 //! すべて`u32`で、`saturating_add`で加算する。wrapさせない。wrapすると
 //! 「clampが起きていない」と読める値へ戻り、安全側の判断ができなくなる。
 //! 幅と飽和時の扱いの正本は`PROTO-TBD-006`であり、**このcrateでは決めない。**
-//! ここで`u32`を採るのは[`deskcat_core::protocol::ProtocolCounters`]の各fieldに揃えるためである。
+//! ここで`u32`を採るのは[`crate::protocol::ProtocolCounters`]の各fieldに揃えるためである。
 //!
-//! [`Rejection::code`]: crate::Rejection::code
+//! [`Rejection::code`]: crate::safety::Rejection::code
 
 /// 1回のstepで作用した制限。
 ///
@@ -64,7 +64,7 @@ pub struct ClampReport {
     /// 減速量）と**最長**の間隔（1 stepで進みうる距離）で見積もる。実際の間隔が
     /// [`ControlPeriod`]の許容幅のどこに来ても見積もりより楽になるため、
     /// **境界へ速度を持ち越さず、位置clampが発火せず、`最大加速度`も破れない。**
-    /// `tests/trajectory.rs`の許容幅11通り×49,440 stepのtestで、
+    /// `tests/safety_trajectory.rs`の許容幅11通り×49,440 stepのtestで、
     /// **この flag は1度も立たなかった。**
     ///
     /// **したがって、これは「起きないはずのこと」の検出器である。**立った場合は
@@ -75,7 +75,7 @@ pub struct ClampReport {
     /// ときに譲るのは加速度の側だけである（機構への押し付けは安全要件5項目の
     /// 「servoの持続的拘束」に直接効く）。
     ///
-    /// [`ControlPeriod`]: crate::ControlPeriod
+    /// [`ControlPeriod`]: crate::safety::ControlPeriod
     pub acceleration_bound_conceded: bool,
 }
 
@@ -168,7 +168,7 @@ impl LimiterCounters {
 ///
 /// **全fieldを分解して書く**（`..`を使わない）。`LimiterCounters`にfieldを足すと、ここがcompileできなくなり、
 /// wireへ出し忘れない。field名の対応は§4.6の表が持つ。
-impl From<LimiterCounters> for deskcat_core::protocol::LimiterStatus {
+impl From<LimiterCounters> for crate::protocol::LimiterStatus {
     fn from(counters: LimiterCounters) -> Self {
         let LimiterCounters {
             clamped_position,
@@ -196,7 +196,7 @@ impl From<LimiterCounters> for deskcat_core::protocol::LimiterStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deskcat_core::protocol::LimiterStatus;
+    use crate::protocol::LimiterStatus;
 
     /// 8個のcounterが、互いに違う値のまま、対応するwireのfieldへ入る。
     #[test]

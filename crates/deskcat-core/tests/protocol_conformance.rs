@@ -2,7 +2,7 @@
 //!
 //! fixtureは`tests/fixtures/`のJSON fileであり、Rust側に期待値を埋め込まない。
 //! firmware側の実装（Issue #10）が同じfileで検証できるようにするためである
-//! （ADR-0001「両側が共通JSON fixtureとprotocol conformance testに合格しなければならない」）。
+//! （#915 が固定 URL で指す元の monorepo 構成の決定「両側が共通JSON fixtureとprotocol conformance testに合格しなければならない」）。
 
 use deskcat_core::protocol::{Cause, LineReceiver, Message, Outcome, decode_line, encode_line};
 use serde::Deserialize;

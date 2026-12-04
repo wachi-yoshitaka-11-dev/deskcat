@@ -6,7 +6,7 @@
 use core::time::Duration;
 
 use deskcat_core::protocol::{DuplicatePolicy, Frame, Message, decode_line};
-use deskcat_servo::{
+use deskcat_core::safety::{
     Cap, CommandSource, ControlPeriod, DebugRefusal, DedupOutcome, Limiter, MotionCatalog,
     MotionDecision, MotionDispatch, MotionRequest, MotionSession, PositionRange, Rejection,
     ServoLimits, parse_debug_line,
@@ -194,7 +194,7 @@ fn debug_cannot_skip_the_catalog() {
     );
     assert_eq!(
         limiter.counters(),
-        deskcat_servo::LimiterCounters::default()
+        deskcat_core::safety::LimiterCounters::default()
     );
 
     // 空のcatalogでは、debugも全て拒否される。
@@ -236,7 +236,7 @@ fn debug_is_refused_while_boot_is_not_established() {
     assert_eq!(result, Err(DebugRefusal::BootNotEstablished));
     assert_eq!(
         limiter.counters(),
-        deskcat_servo::LimiterCounters::default(),
+        deskcat_core::safety::LimiterCounters::default(),
         "a refused debug command does not reach the limiter"
     );
 
