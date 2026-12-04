@@ -6,15 +6,15 @@
 //! **確認していない値を既定として固定しない。**足りなければ起動せず、終了1にする（[`CliError`]）。
 //! 値の暫定の置き場所は、`deploy/systemd/deskcatd.service`の1か所だけである。
 //!
-//! 同じ引数を重ねたときは、後の値で上書きする（`deskcat-serial`の`serial_link`と同じ。検出しない）。
-//! baudの0は、ここでは検査しない。`SerialConfig::new`が弾く（判断は`deskcat-serial`に置く）。
+//! 同じ引数を重ねたときは、後の値で上書きする（`examples/serial_link.rs`と同じ。検出しない）。
+//! baudの0は、ここでは検査しない。`SerialConfig::new`が弾く（判断は`serial`に置く）。
 
 use std::fmt;
 use std::num::NonZeroU64;
 use std::time::Duration;
 
-use deskcat_domain::{Config as CompanionConfig, Expression, LocalMinutes};
-use deskcat_serial::DuplicatePolicy;
+use crate::domain::{Config as CompanionConfig, Expression, LocalMinutes};
+use crate::serial::DuplicatePolicy;
 
 use crate::daemon::ExpressionProbe;
 use crate::expression_sync::from_status_name;
@@ -875,7 +875,7 @@ mod tests {
 
     #[test]
     fn overridden_config_drives_a_companion() {
-        use deskcat_domain::{Bubble, Companion, Face, Millis};
+        use crate::domain::{Bubble, Companion, Face, Millis};
         let Ok(Parsed::Run(args)) = with_extra(&[
             "--companion-rest-interval-ms",
             "1000",

@@ -13,19 +13,19 @@ use deskcat_core::protocol::{
     HelloReason, Message, ProtocolCounters, SensorStatus, ServoStatus, Status, decode_line,
     encode_line, limits,
 };
-use deskcat_domain::{
-    Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
-    Mind, Timing,
-};
-use deskcat_serial::{
-    ConnectionState, DuplicatePolicy, PeerSession, SerialConfig, Session, StopReason, Transport,
-};
 use deskcatd::daemon::{
     Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
     Identity, PING_INTERVAL_MS, RESUME_LIMIT, STATUS_RETRY_LIMIT, Step,
 };
+use deskcatd::domain::{
+    Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
+    Mind, Timing,
+};
 use deskcatd::expression_sync::{SILENT_RETRY_LIMIT, TRANSIENT_RETRY_LIMIT};
 use deskcatd::motion::{MOTION_CONFIG, MotionConfig, MotionSpec};
+use deskcatd::serial::{
+    ConnectionState, DuplicatePolicy, PeerSession, SerialConfig, Session, StopReason, Transport,
+};
 
 const PI_SID: u32 = 1000;
 const ESP_SID: u32 = 2000;

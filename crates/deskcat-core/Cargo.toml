@@ -27,11 +27,10 @@ serde_json = { version = "1", default-features = false, features = ["alloc", "ra
 # 確かめた範囲：そのソフトの実装が、正しく丸めたsqrt（hostの`f32::sqrt`）と`[1, 4)`の全てのf32と平方数の前後で一致し、
 # `floorf`がhostの`f32::floor`と一致すること。**移す前のESP32が使っていたlibcの`sqrtf`と一致するかは、
 # それが正しく丸めることに頼っており、確かめていない。**
-libm = { version = "0.2", default-features = false }
-
-[dev-dependencies]
-# `face::text`のtestだけが、Piの独り言の定型文（`LOCAL_SPEECH_LINES`）がglyph表に収まることを確かめるために使う。
-deskcat-domain = { path = "../deskcat-domain" }
+# **`force-soft-floats`も付ける**（#903）。`default-features = false`だけでは、ほかのcrateがlibmを既定のfeatureで
+# 使ったとき、featureの統合で`arch`が戻り、上の一致のtestが黙ってCPUの命令どうしの比較になる。
+# `force-soft-floats`は`arch`があってもソフトの実装を選ばせる。
+libm = { version = "0.2", default-features = false, features = ["force-soft-floats"] }
 
 [lints]
 workspace = true

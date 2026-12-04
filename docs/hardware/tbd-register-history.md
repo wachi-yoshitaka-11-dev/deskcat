@@ -100,11 +100,46 @@
 
 ## HW-TBD-035
 
-> 縮約時（base `935dbd5`）に表から移した行全文。現在の判定を含む。書き直すまで、この行が現在の判定の読み先であり、項目別表は[tbd-register.md](tbd-register.md#hw-tbd-035)。本文中の相対 link は、その時点の版（`935dbd5`）へ固定した。
+> 縮約時（base `935dbd5`）に表から移した行全文。2026-12-02に[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で置き換えた。現在の判定は[tbd-register.md](tbd-register.md#hw-tbd-035)の項目別表が持つ。置き換える前の証拠契約は、下の[HW-TBD-035の証拠契約（2026-12-02まで）](#hw-tbd-035の証拠契約2026-12-02まで)にある。本文中の相対 link は、その時点の版（`935dbd5`）へ固定した。
 
 | ID | 優先度 | 不足している情報／判断 | 必要な根拠 | 妨げる対象 | 対応Issue | Owner | 状態 |
 |---|---|---|---|---|---|---|---|
 | HW-TBD-035 | P0 | **servoへ入れてよい電圧。**`PSU-SERVO-01`はM-12001（5 V）から分岐したservo railであり、**この5 Vをservoへ入れてよいかを確認した文書が無い。**[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/hardware/hardware-bom.md) `SERVO-01`の`定格電圧範囲`は`4.8–6 V`だが、**2026-08-24の一次資料確認で、この範囲の出所が仕様表ではなく`SG90 Digital`ページのQ&A欄にある`admin`（メーカー側）の回答だと判明した**（2021-11-07。`Voltages from 4.8V - 6V are fine.`）。**製品ページの仕様表が載せる電圧は`Operating voltage: 4.8v`だけであり、供給予定の5 Vはこれより上である。**つまり**5 Vの可否は、仕様表ではなくQ&A欄の1文だけに依っている。**しかも**`SG90 Analog`ページは`Reviews (0)`でこの記述が無く、現物がどちらの品かも未確定である**（`HW-TBD-026`）。**そして同名の3品目`SG90 360 degree`は、仕様表そのものが`Operating voltage: 4.8v-6V`を載せている。****つまりどの品かによって、`4.8–6 V`に仕様表の裏付けがあるかどうかが変わる。**3品目は`Operating Angle: 360 degree`の連続回転で寸法も`23×12.5x22mm`（他2品は`23×12.2x29mm`）と異なるため、**現物とは別物である可能性が高い。**2026-08-28の実測（27 mm、[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)）で`SG90 360 degree`ではないと判定した（下の証拠契約の条件1。**Digitalと Analogの分離は未達のまま**）。**[power-budget.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/hardware/power-budget.md)の`許容電圧範囲`の積集合は3.3 V railの周辺module3点とESP32の`VDD33`だけを対象としており、servoを含まない。**servo railは5 Vで別系統のため積集合の対象外であるが、**代わりに確認する項目も存在しない。****したがってservoの入力電圧は、どの文書でも適合を確認されていない。**扱いは`HW-TBD-004`の`moduleへ入れてよい電圧`と同じ型である（IC・部品の定格から基板・製品の許容入力を導かない） | **メーカーの一次資料では埋まらない見込みである。**公式のdatasheetが存在せず（`HW-TBD-026`）、仕様表は`4.8v`単独である。**Q&A欄の回答を根拠として採ってよいかは2026-08-26に決まった**（[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定）。メーカー自身による仕様書以外の記述は3条件を満たすときだけ使える）。**この行の`4.8–6 V`は、その乙の条件2（どの品に対する記述かが特定できる）を満たさないため、現状では採れない。**採れないあいだに残る手段は、(1) メーカーへの問い合わせ、(2) 4.8 Vを供給する構成へ変える、(3) 監視下で5 Vを入れて挙動を観察する、のいずれかである。**(3)は通電を伴うため`007`／`009`のgateに従う。****この行では5 Vを入れてよいと決めない。****closeに必要な記録は[HW-TBD-035の証拠契約](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/hardware/tbd-register.md#hw-tbd-035の証拠契約)に定める。**関連は[servo-safety-limits.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/hardware/servo-safety-limits.md#サーボ識別情報)の識別情報表と[power-budget.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/hardware/power-budget.md)の`許容電圧範囲` | servoへの給電、`SERVO-PWM`の駆動条件の確定、servoの実機動作全般 | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)、[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801) | Human | Open（**2026-08-24に登録した。**`HW-TBD-026`の調査で判明した、追跡されていなかった項目である。**2026-08-26に、Q&A欄の回答を根拠として採ってよいかの規則が決まった**（[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定）。乙は3条件を満たすときだけ使える）。**この行の`4.8–6 V`は、その乙の条件2（どの品に対する記述かが特定できる）を満たしていない**（**下の証拠契約の条件番号とは別の体系である。**理由と追跡先は[HW-TBD-035の証拠契約](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/hardware/tbd-register.md#hw-tbd-035の証拠契約)が持つ）。**したがって残るのは規則の判断ではなく品の特定であり、`対応Issue`列を[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)単独へ改めた**（2026-08-26。従来は[#193](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/193)を併記していた））。**2026-08-25に、証拠契約の項目1のうち「3品目`SG90 360 degree`の除外／該当」を決める判定基準を確定した。****項目1の全体を解く基準ではない。**寸法で分離できるのは3品目だけであり、**`Digital`と`Analog`の判別には使えない**（両者は寸法が同一である）。**その分離は試みない**（通電を要して`007`／`009`によりBlockedであり、かつこの行の判断には影響しない。どちらも仕様表は`4.8v`単独である）。判定は寸法で行い、**高さが29 mm前後なら`Digital`または`Analog`、22 mm前後なら`360 degree`である**（正は`HW-TBD-026`の状態欄。**ここへ再掲しない**）。**3ページの仕様表は2026-08-25に一次資料から直接再確認した。****この判定が[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定）の段を決める。**`360 degree`なら仕様表そのものが`Operating voltage: 4.8v-6V`を載せているため**甲（メーカーの仕様書）**になり、他2品なら**仕様表は`4.8v`単独で、`4.8–6 V`の出所はQ&A欄の`admin`回答だけ＝乙（メーカー自身による仕様書以外の記述）**にとどまる。**そして寸法の実測は、どちらに転んでも要る。**同policyは**甲についても「どの品に対する仕様書かが特定できること」を要求し、「これは乙の条件2と同じ問題であり、甲だから免除されるのではない」と明記している。****つまりこの実測は、乙の条件2を解くためだけでなく、甲を使う場合の前提としても必要である。****したがって項目1を解かないまま条件4（合否判定の基準）を決めると、根拠の強さを取り違える。****2026-08-28に高さを実測した（[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。27 mm。正は`HW-TBD-026`の状態欄。ここへ再掲しない）。**[PR #258](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/258)がIssue本文の記述をこの行へ反映し漏らしていたため、2026-08-29に反映する。**`SG90 360 degree`ではないと判定できたため、[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定）の段は乙（メーカー自身による仕様書以外の記述）に確定した。****ただし`Digital`と`Analog`の分離はこの実測ではできず、項目1が求める「現物の品の特定」は`Digital`か`Analog`のどちらであるかの1点が未達のまま残る。この行はcloseしない**）。**2026-08-30、人間が袋に`TH270`と印字されていることを報告した。**現物識別（証拠契約の項目1）の新しい手掛かりになりうるため調査した。**結論は「不明」である。**TowerPro公式site（SG90 Digital／Analog／360 degreeの3ページ、Downloadページ）、servodatabase等のSG90関連の実在ページ、主要な販売代理店ページのいずれにも`TH270`という文字列は見つからなかった。**実在が確認できた`TH270`は4件あり、いずれもservoとも本リポジトリの部品とも無関係である**（DMC／Daniels製crimp tool用turret head `M22520/1-12`、Standard Motor Products製throttle position sensor、Sencor製weather station用sensor、Tommy Hilfiger腕時計の型番）。**Web検索toolの要約が「Tower Pro TH270 SG90 Micro Servo」という趣旨の記述を返したことが複数回あったが、実際の検索結果リンクの中にその表題を持つものは1件も無く、要約段階での誤生成と判断した。この記述を採らない**（[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/AGENTS.md) 推測禁止。丙にも該当しない出所不明の記述）。**したがって`TH270`は現物識別にも`HW-TBD-035`の根拠にも使えない。**袋の表示自体（`TH270`のみ、他に記載なし）は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/935dbd59edd041108d0708eb4a2f2e23c8030d64/docs/hardware/hardware-bom.md) `SERVO-01`へ記録した。**項目1の未達（`Digital`／`Analog`の判別）はこの調査によっても変わらない** |
+
+### HW-TBD-035の証拠契約（2026-12-02まで）
+
+> 2026-12-02にtbd-register.md から移した（develop `259501b`の版）。[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定で置き換えた前の、当時の記録である。
+
+**closeに必要な記録をここで一意に定める。**「メーカーが4.8–6 Vと言っている」という主張だけでは
+closeしない。**Q&A欄の回答は、それ単独ではこの行を閉じる根拠にならない。**
+次の4点がすべて揃うまでOpenとする。
+
+| # | 条件 | 記録先 | 記録する内容 |
+|---|---|---|---|
+| 1 | **現物の品の特定**、または**現物に適用できるメーカー資料** | この台帳の`HW-TBD-035`行 | `SG90 Digital`／`SG90 Analog`／`SG90 360 degree`のどれであるかと、その判定根拠。**寸法の実測は3品目を除外する手段になる**（`23×12.2x29mm` 対 `23×12.5x22mm`）。**Digitalと Analogは寸法が同一のため、寸法では分離できない。**`Operating speed`も**Analog側ページが自己矛盾しているため判別に使えない**（箇条書き`0.12`／同ページの`PRODUCT CONFIGURE TABLE`は`0.1`） |
+| 2 | **servo入力電圧の実測** | この台帳の`HW-TBD-035`行 | 下の測定条件と、測定した電圧値 |
+| 3 | **測定条件の記録** | 同上 | 下記の条件を満たしたことと、満たせなかった条件 |
+| 4 | **合否判定の基準** | 同上 | 判定に使った上限・下限と、その出所 |
+
+**条件ごとの追跡先。**条件1〜3は[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)（サーボ電気動作のcharacterization）の範囲である。同Issueの受け入れ条件は`正確なservo dataを記録した`・`外部電源と電流制限を記録した`・`5 Vと3.3 Vのtransientを取得した`を持つ。**ただし`servoの入力端での電圧測定`を名指ししてはいない。**#17を追跡先に置くのはservoの電気動作の検証がそこへ集約されているためであり、**条件2・3の文言そのものはこの台帳が持つ。****品の特定そのものは`HW-TBD-026`（同じく#17）が持つ。****条件4が待っていた規則は、2026-08-26に決まった（[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定））。**メーカー自身による仕様書以外の記述（乙）は3条件を満たすときだけ根拠にできる。**この行の`4.8–6 V`は、その乙の条件2（どの品に対する記述かが特定できる）を満たさない**（同名3品があり現物がどれか未確定）。**[当時の一次資料の区分の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0017-what-counts-as-a-primary-source.md)（やめた決定）の乙の条件番号であり、この節の条件1〜4とは別の体系である。****したがって条件4に残るのは規則の判断ではなく、条件1が解けた後の適用であり、それは条件1〜3と同じ#17の範囲である。****`対応Issue`列を#17単独へ改めた**（2026-08-26。従来は#193を併記していた）。**条件そのものも判定基準もここで変えていない。****2026-11-23、#17のcloseの後の残りを受け持つ[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)を起票して列へ足した。**#17の記載は消さない（`closeしたIssue番号の扱い`）。
+
+測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**
+
+- **servo railの、servoの入力端で測る。**電源側やbreadboard railの別の点で測ると、
+  経路の電圧降下を含めた実際の入力電圧が分からない
+- **servoが動作している状態と停止している状態の両方で測る。**起動時の突入電流で
+  railが落ちるため、静止時の値だけでは入力電圧の範囲を示せない
+- 給電経路は`PSU-SERVO-01`の実構成とする。**別の電源で測った値を代用しない**
+
+**判定基準はこの行では確定していない。**「5 Vを入れてよい」と言うには、この品が受け入れて
+よい電圧の上限が要る。**その上限の出所として何を採るかが、この行の未解決の本体である。**
+
+- 現物が`SG90 360 degree`だと確定すれば、**仕様表の`4.8v-6V`が使える**
+- `SG90 Digital`／`SG90 Analog`だと確定した場合、**仕様表は`4.8v`単独であり、上限の出所が無い。**
+  Q&A欄の回答を採るか、メーカーへ問い合わせるか、4.8 V供給へ変えるかの**判断が要る**
+
+**したがって条件1が解けるまで、条件4の判定基準は決まらない。**測定値だけを記録して
+「5 Vで問題なかった」と結論しない。**`HW-TBD-035`は`HW-TBD-026`の品の特定に従属する。**
 
 ## HW-TBD-037
 

@@ -14,9 +14,9 @@
 //! 再送間隔・backoff係数・通常再送の回数・recovery間隔・recovery budget
 //! （`PROTO-TBD-017`）と、`sid`選び直し回数の上限（`PROTO-TBD-011`の残り）は、
 //! いずれも確定していない。[`BootRetryPolicy::provisional`]が返す値は
-//! `crates/deskcat-serial`の`ReconnectPolicy::provisional`と同じ扱いで
+//! `apps/deskcatd/src/serial`の`ReconnectPolicy::provisional`と同じ扱いで
 //! （`RetryPolicy::provisional`は`max_retries`が§9の確定値であり、これとは
-//! 扱いが異なる。`crates/deskcat-serial/src/config.rs`294〜296行参照）、
+//! 扱いが異なる。`apps/deskcatd/src/serial/config.rs`の`RetryPolicy::provisional`のdoc参照）、
 //! 「上限が有限である」という性質だけを満たす仮置きであり、数値そのものに
 //! 根拠は無い。「通常再送の間隔が単調に伸びる」はbackoff係数だけでは決まらず、値の
 //! 大小関係にも依る（通常再送の最後の間隔

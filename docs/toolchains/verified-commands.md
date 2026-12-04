@@ -141,7 +141,7 @@ heartbeat 1 本目より前の出力。**host 側の serial port が USB enumera
 **2026-08-26 に検証した**（[#11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11) の前半）。
 Raspberry Pi Direct Build profile の端末で、source tree の root にて実行する。
 **ESP32 toolchain は要らない。**
-**下の block の最後の行（`-p deskcat-protocol`）は、移す前の記録であり、今は走らない**（#903 で crate が無くなった。下の注を参照）。
+**下の block の `-p deskcat-serial` の3行と `-p deskcat-protocol` の行は、移す前の記録であり、今は走らない**（#903 で crate が無くなった。下の注を参照）。
 
 ```bash
 cargo build --locked -p deskcat-serial
@@ -154,8 +154,14 @@ cargo test --locked -p deskcat-protocol
 **検証したのはこの 2 crate である。**他の crate で通ることは主張しない。
 **`deskcat-protocol` は #903 で `crates/deskcat-core` の `protocol` へ移し、crate としては無くなった。
 上の `-p deskcat-protocol` の記録は、移す前のものである。`-p deskcat-core` を Pi で走らせた記録は無い。**
+**`deskcat-serial` は #903 で `apps/deskcatd` の `serial` へ移し、crate としては無くなった。
+上の `-p deskcat-serial` の記録は、移す前の tree のものである。**
+`-p deskcatd` は、Pi Zero W で `cargo build` を行った記録がある
+（[EXP-027](../hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)。移す前の tree。`libssl-dev` が要る）が、
+**検証済みコマンドではない。`-p deskcatd` の clippy と test を Pi で走らせた記録は見つかっていない。**
+`deskcatd` は、移す前の `deskcat-serial` が持たなかった依存（`ureq`、`native-tls`、`openssl`）を引く。下の実測値は `deskcatd` には当たらない。
 **`-p` で 1 crate ずつ絞る。**Pi Zero W の使用可能 memory は実測 426 MiB であり、
-**`--workspace` を一度に回した場合は未検証である。**実行した版と実測値
+**`--workspace` を一度に回した場合は未検証である。**実行した版と、移す前の `-p deskcat-serial` の実測値
 （依存 16 crate を含む clean build 22 分 24 秒、peak 単一 process RSS 247364 kB、OOM なし、
 138 tests passed）は [Version Record](version-records/2026-08-17-pi-direct-build-native.md) の
 2026-08-26 再検証節にある。
