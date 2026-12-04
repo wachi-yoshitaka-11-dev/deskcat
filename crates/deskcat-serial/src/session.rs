@@ -9,7 +9,7 @@
 use core::time::Duration;
 use std::io;
 
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     Envelope, Frame, LineReceiver, Message, Outcome, encode_line, error::DecodeError,
 };
 
@@ -77,7 +77,7 @@ pub struct SessionCounters {
     pub bytes_out: u64,
     /// 復元できたframe数。
     pub frames_in: u64,
-    /// 拒否したline数（分類は[`deskcat_protocol::Rejection`]が持つ）。
+    /// 拒否したline数（分類は[`deskcat_core::protocol::Rejection`]が持つ）。
     pub rejected_in: u64,
     /// 送信queueが**溢れて**捨てた件数。輻輳の指標である。
     pub dropped_out: u64,
@@ -448,7 +448,7 @@ impl Session {
     ) -> Result<(), SendError> {
         let frame = Frame::new(
             Envelope {
-                v: deskcat_protocol::limits::PROTOCOL_VERSION,
+                v: deskcat_core::protocol::limits::PROTOCOL_VERSION,
                 sid: self.sid,
                 id,
                 ts_ms,

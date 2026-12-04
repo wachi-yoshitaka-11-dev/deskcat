@@ -14,8 +14,8 @@
 //!   **`stale_session`の拒否は内容の拒否ではない**（sessionが未確立なだけである）。再開の後に送り直す。
 //! - 表情の見た目の送り直し（古いrelative motionの再実行）はしない（§10.1手順8）。
 
+use deskcat_core::protocol::ExpressionName;
 use deskcat_domain::Expression;
-use deskcat_protocol::ExpressionName;
 
 /// 一時的な拒否（`busy`、`rate_limited`、`duplicate_expired`）の後に、同じ表情を送り直してよい連続の回数。
 /// **暫定値であり、根拠は無い。**「有限である」という性質だけを満たす。超えたら、内容の拒否と同じに扱う。

@@ -11,7 +11,7 @@ use std::os::fd::AsRawFd;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, ErrorCode, ExpressionName, Frame, HeadTouched,
     Message, ProtocolCounters, SensorStatus, ServoStatus, Status, decode_line, encode_line, limits,
 };

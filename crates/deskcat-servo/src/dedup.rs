@@ -50,7 +50,7 @@
 //! 保持件数と保持期間（`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側が渡す。
 //! **defaultを持たない。**
 
-use deskcat_protocol::{DuplicateHistory, DuplicatePolicy, ErrorCode, Lookup};
+use deskcat_core::protocol::{DuplicateHistory, DuplicatePolicy, ErrorCode, Lookup};
 
 use crate::limiter::Rejection;
 

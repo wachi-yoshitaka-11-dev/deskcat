@@ -37,7 +37,7 @@ use deskcat_core::face::{
     text::{TextError, TextLayout, TextPresentation},
     DisplayState, Painter,
 };
-use deskcat_protocol::ExpressionName;
+use deskcat_core::protocol::ExpressionName;
 
 use crate::display::Ili9341;
 

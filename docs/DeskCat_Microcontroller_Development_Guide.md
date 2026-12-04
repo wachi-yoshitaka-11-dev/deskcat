@@ -1524,7 +1524,7 @@ Pi から目標角だけを受け、ESP32 が一定周期で補間する構造�
   置き場所となる crate が無いためである。以下の項目は、fixture を作成したあとに
   検証する対象であって、現時点で実行できる手順ではない。
   **fixture が揃うまで Phase 8 の合否を判定しない。**
-  作成後は `crates/deskcat-protocol/tests/fixtures/` を基準に、host と firmware が
+  作成後は `crates/deskcat-core/tests/fixtures/` を基準に、host と firmware が
   同一 file で合格することをもって判定する。
 - ACK の相関が `(reply_sid, reply_to)` で成立し、旧 session の ACK を受理しない
   - **応答側envelope自身の `sid`** も検証する。`reply_sid`／`reply_to` が現在の要求と一致していても、

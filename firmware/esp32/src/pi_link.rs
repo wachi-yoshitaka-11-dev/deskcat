@@ -72,7 +72,7 @@
 use std::time::Duration;
 
 use deskcat_core::face::DisplayState;
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     encode_line, Ack, AckStatus, Cause, DuplicatePolicy, ErrorCode, Frame, LineReceiver, Message,
     Outcome, PlayMotion, Rejection,
 };

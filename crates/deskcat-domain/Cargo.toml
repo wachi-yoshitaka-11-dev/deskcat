@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 # 依存を持たない。serial、file、network、GPIO、GUIへ依存させない（README）。
-# wire形式（`deskcat-protocol`）への変換は`apps/deskcatd`が持つ（Issue #491）。
+# wire形式（`deskcat_core::protocol`）への変換は`apps/deskcatd`が持つ（Issue #491）。
 [dependencies]
 
 [lints]

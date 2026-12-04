@@ -4,7 +4,7 @@
 //! ここも直す（食い違えばtestが落ちる）。`ErrorCode::ALL`を走査するので、codeが増えると
 //! このtestが「期待を足せ」と落ちる。
 
-use deskcat_protocol::ErrorCode;
+use deskcat_core::protocol::ErrorCode;
 use deskcatd::disposition::{Answer, Disposition, Request, disposition};
 
 use Disposition::{

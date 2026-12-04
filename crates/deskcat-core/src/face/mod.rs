@@ -10,7 +10,7 @@
 //! 画面の寸法は`firmware/esp32/src/display.rs`の`WIDTH`／`HEIGHT`の複製であり、firmware側が
 //! 一致を検査する。
 
-use deskcat_protocol::{ErrorCode, ExpressionName, SetExpression};
+use crate::protocol::{ErrorCode, ExpressionName, SetExpression};
 
 pub mod text;
 
@@ -178,7 +178,9 @@ const WORRIED: [Rect; 14] = [
 
 /// `name`の表情を塗る矩形を、塗る順に返す。先頭は、コメントの帯より上の背景である。表情の矩形は帯にかからない。
 ///
-/// 未知の名前（`ExpressionName`は`non_exhaustive`）には`None`を返す。呼び出し側は拒否する。
+/// 今の`ExpressionName`のvariantには、すべて`Some`を返す。`ExpressionName`は`non_exhaustive`だが、
+/// 同じcrateの中（`protocol`）にあるため、この`match`には効かない。variantを足すと、ここがcompile errorになる（#903）。
+/// `None`は、表情を持たない名前を拒否する将来の防御として型に残している（呼び出し側は拒否する）。
 #[must_use]
 pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {
     match name {
@@ -190,7 +192,6 @@ pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {
         ExpressionName::Hot => Some(&HOT),
         ExpressionName::Cold => Some(&COLD),
         ExpressionName::Worried => Some(&WORRIED),
-        _ => None,
     }
 }
 
@@ -228,7 +229,8 @@ pub enum DisplayState {
 /// # Errors
 ///
 /// - `ErrorCode::OutOfRange`: `transition_ms`が[`MAX_TRANSITION_MS`]を超える。
-/// - `ErrorCode::InvalidPayload`: 名前に対応する表情が無い（`ExpressionName`は`non_exhaustive`）。
+/// - `ErrorCode::InvalidPayload`: 名前に対応する表情が無い。今のvariantはすべて表情を持つので、この経路には届かない
+///   （[`shapes`]の`None`と同じく、将来の防御として残している。#903）。
 /// - `ErrorCode::StaleSession`: `sid`が現在のPi sessionでない。
 /// - `ErrorCode::HardwareUnavailable`: 表情を描かない構成である（`face-21`を持たないbuild。待っても受け付けられない。§7）。
 /// - `ErrorCode::Busy`: LCDがbring-upの試験で塞がっている（終われば受け付けられる。§7）。

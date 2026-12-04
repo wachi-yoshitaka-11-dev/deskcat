@@ -13,11 +13,11 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use deskcat_domain::{Expression, LOCAL_SPEECH_LINES, Millis, Mind, Timing};
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, Frame, Message, ProtocolCounters, SensorStatus,
     ServoStatus, Status, decode_line, encode_line, limits,
 };
+use deskcat_domain::{Expression, LOCAL_SPEECH_LINES, Millis, Mind, Timing};
 use deskcat_serial::{DuplicatePolicy, PeerSession, SerialConfig, Session, Transport};
 use deskcatd::cloud_speech::{Client, CloudSpeech, Context, Failure};
 use deskcatd::daemon::{Daemon, EXIT_SESSION_REDO, ExitReason, Identity, Step};

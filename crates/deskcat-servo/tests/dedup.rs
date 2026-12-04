@@ -16,7 +16,7 @@
 
 use core::time::Duration;
 
-use deskcat_protocol::{DuplicatePolicy, ErrorCode};
+use deskcat_core::protocol::{DuplicatePolicy, ErrorCode};
 use deskcat_servo::{
     AdmittedTarget, Cap, CommandSource, ControlPeriod, DedupOutcome, Limiter, LimiterCounters,
     MotionCatalog, MotionDedup, MotionRequest, PositionRange, Rejection, ServoLimits,

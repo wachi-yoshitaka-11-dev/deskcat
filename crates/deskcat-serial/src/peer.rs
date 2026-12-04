@@ -20,7 +20,7 @@
 use core::time::Duration;
 use std::collections::{HashMap, VecDeque};
 
-use deskcat_protocol::{Ack, AckStatus, Boot, ErrorCode, Frame, Message, Status};
+use deskcat_core::protocol::{Ack, AckStatus, Boot, ErrorCode, Frame, Message, Status};
 
 use crate::config::{DuplicatePolicy, RetryPolicy};
 use crate::duplicate::{DuplicateHistory, Lookup};
@@ -756,7 +756,7 @@ impl PeerSession {
 
 #[cfg(test)]
 mod tests {
-    use deskcat_protocol::{DisplayStatus, ProtocolCounters, SensorStatus, ServoStatus};
+    use deskcat_core::protocol::{DisplayStatus, ProtocolCounters, SensorStatus, ServoStatus};
 
     use core::time::Duration;
 
@@ -1110,7 +1110,7 @@ mod tests {
         assert_eq!(
             peer.note_sent(
                 3,
-                super::Message::ShowText(deskcat_protocol::ShowText {
+                super::Message::ShowText(deskcat_core::protocol::ShowText {
                     text: "こんにちは".to_owned(),
                     duration_ms: 1,
                 }),
@@ -1159,10 +1159,10 @@ mod tests {
     #[test]
     fn note_sent_does_not_track_a_message_it_cannot_classify() {
         let mut peer = PeerSession::new(policy());
-        let hello = super::Message::Hello(deskcat_protocol::Hello {
+        let hello = super::Message::Hello(deskcat_core::protocol::Hello {
             host: "deskcatd".to_owned(),
             version: "0.1.0".to_owned(),
-            reason: deskcat_protocol::HelloReason::Resync,
+            reason: deskcat_core::protocol::HelloReason::Resync,
         });
 
         assert_eq!(peer.note_sent(1, hello, 0), None);

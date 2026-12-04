@@ -16,7 +16,6 @@ doc = false
 [dependencies]
 deskcat-core = { path = "../../crates/deskcat-core" }
 deskcat-domain = { path = "../../crates/deskcat-domain" }
-deskcat-protocol = { path = "../../crates/deskcat-protocol" }
 deskcat-serial = { path = "../../crates/deskcat-serial" }
 serde = { workspace = true }
 serde_json = { workspace = true }

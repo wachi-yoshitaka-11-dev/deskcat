@@ -15,7 +15,7 @@
 //!
 //! - serial、file、network、GPIO、GUI。**時計も読まない。**時刻は呼び出し側が
 //!   [`Millis`]で渡す。同じ入力列から必ず同じ出力列が出る
-//! - wire形式（`deskcat-protocol`）への変換。`apps/deskcatd`が持つ
+//! - wire形式（`deskcat_core::protocol`）への変換。`apps/deskcatd`が持つ
 //! - 首の角度、速度、回数。motion名は`PROTO-TBD-008`で未確定であり、サーボの安全制限は
 //!   設計上ESP32が強制する分担である（AGENTS.mdのプロジェクト境界）
 //! - 表情の見た目（#21のコメントの決定）

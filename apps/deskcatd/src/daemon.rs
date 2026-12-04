@@ -198,13 +198,13 @@
 //!
 //! [#491の決定]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965360345
 
+use deskcat_core::protocol::{
+    AckStatus, ErrorCode, Frame, Hello, HelloReason, Message, Outcome, SetExpression, ShowText,
+};
 use deskcat_domain::Output as CompanionOutput;
 use deskcat_domain::{
     Ambient, Companion, ContactEvent, Expression, Face, LocalMinutes, Millis, Mind, MotionIntent,
     NeckRequest, Reaction,
-};
-use deskcat_protocol::{
-    AckStatus, ErrorCode, Frame, Hello, HelloReason, Message, Outcome, SetExpression, ShowText,
 };
 use deskcat_serial::{
     BootOutcome, ConnectionState, CorrelatedAck, OutstandingKind, PeerCounters, PeerRejection,
@@ -981,7 +981,7 @@ impl Daemon {
         self.apply_companion(output, held);
     }
 
-    fn on_environment(&mut self, environment: &deskcat_protocol::Environment, now_ms: u64) {
+    fn on_environment(&mut self, environment: &deskcat_core::protocol::Environment, now_ms: u64) {
         let (Some(temperature), Some(humidity), Some(pressure)) = (
             environment.temperature_c,
             environment.humidity_pct,
@@ -1402,7 +1402,7 @@ impl Daemon {
             text: text.to_owned(),
             duration_ms,
         });
-        // `deskcat-protocol`が§5.4のbyte長と§7の制御文字を一箇所で検査する。
+        // `deskcat_core::protocol`が§5.4のbyte長と§7の制御文字を一箇所で検査する。
         if let Err(err) = message.check_bounds() {
             self.speech_pending = None;
             self.speech_disabled = true;

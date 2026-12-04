@@ -4,7 +4,7 @@
 //! firmware側の実装（Issue #10）が同じfileで検証できるようにするためである
 //! （ADR-0001「両側が共通JSON fixtureとprotocol conformance testに合格しなければならない」）。
 
-use deskcat_protocol::{Cause, LineReceiver, Message, Outcome, decode_line, encode_line};
+use deskcat_core::protocol::{Cause, LineReceiver, Message, Outcome, decode_line, encode_line};
 use serde::Deserialize;
 
 const VALID: &str = include_str!("fixtures/valid.json");

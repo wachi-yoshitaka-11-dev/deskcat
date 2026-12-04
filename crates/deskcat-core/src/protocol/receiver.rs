@@ -1,7 +1,7 @@
 //! byte列からframeを取り出す上限付きreceiver（§8手順1〜7）。
 //!
-//! [`crate::framing::LineFramer`]がbyteをlineへ切り、この層がUTF-8を検証して
-//! [`crate::decode_line`]へ渡す。**`decode_line`が`&str`を取るため、byte列から`str`への
+//! [`crate::protocol::framing::LineFramer`]がbyteをlineへ切り、この層がUTF-8を検証して
+//! [`crate::protocol::decode_line`]へ渡す。**`decode_line`が`&str`を取るため、byte列から`str`への
 //! 境界はここにある。**
 //!
 //! # 分類であって、送出の判断ではない
@@ -12,7 +12,7 @@
 //! # 例
 //!
 //! ```
-//! use deskcat_protocol::{LineReceiver, Outcome};
+//! use deskcat_core::protocol::{LineReceiver, Outcome};
 //!
 //! let mut receiver = LineReceiver::with_protocol_limit();
 //! let mut frames = 0;
@@ -36,11 +36,13 @@
 //! assert_eq!(receiver.pending(), 0);
 //! ```
 
-use crate::decode::decode_line;
-use crate::envelope::Frame;
-use crate::error::{DecodeError, ErrorCode};
-use crate::framing::{Framed, LineFramer};
-use crate::prefix::{self, PrefixEnvelope};
+use alloc::format;
+
+use crate::protocol::decode::decode_line;
+use crate::protocol::envelope::Frame;
+use crate::protocol::error::{DecodeError, ErrorCode};
+use crate::protocol::framing::{Framed, LineFramer};
+use crate::protocol::prefix::{self, PrefixEnvelope};
 
 /// 1 lineぶんの受信結果。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,7 +66,7 @@ pub enum Cause {
         /// UTF-8として妥当だった先頭からのbyte数。
         valid_up_to: usize,
     },
-    /// UTF-8としては読めたが、[`crate::decode_line`]の検証で落ちた。
+    /// UTF-8としては読めたが、[`crate::protocol::decode_line`]の検証で落ちた。
     ///
     /// **JSONの不正とenvelopeの不正は、ここでは区別が付かない。**`decode_line`が
     /// どちらも`invalid_envelope`として返すためである。区別が必要になった時点で、
@@ -107,10 +109,10 @@ impl Rejection {
     /// oversizeの場合は上限付きprefixからの復元結果である（§8手順6）。
     /// `None`のときは相関応答を組み立てられないため、呼び出し側は計数だけを行う。
     ///
-    /// **oversize以外では常に`None`である。**[`crate::decode_line`]はerror時に
+    /// **oversize以外では常に`None`である。**[`crate::protocol::decode_line`]はerror時に
     /// envelopeを返さないため、この層からは分からない。§8手順7が要求する
     /// 「identityを復元できる場合の拒否ACK」に必要な情報であり、#12で
-    /// [`crate::prefix::recover_identity`]を拡張点として使う。
+    /// [`crate::protocol::prefix::recover_identity`]を拡張点として使う。
     #[must_use]
     pub const fn identity(&self) -> Option<(u32, u32)> {
         self.identity
@@ -134,7 +136,7 @@ impl Rejection {
 
 /// [`LineReceiver::feed`]の結果。
 ///
-/// 保証は[`crate::framing::Progress`]と同じで、**片方向である。`outcome`が`None`なら
+/// 保証は[`crate::protocol::framing::Progress`]と同じで、**片方向である。`outcome`が`None`なら
 /// `consumed`は入力長に等しい。**逆は成り立たず、`outcome`が`Some`でも`consumed`が
 /// 入力長に等しいことも、0であることもある。
 #[derive(Debug)]
@@ -165,9 +167,9 @@ impl LineReceiver {
         }
     }
 
-    /// 仕様§2の候補値（[`crate::limits::MAX_LINE_BODY_BYTES`]）で作る。
+    /// 仕様§2の候補値（[`crate::protocol::limits::MAX_LINE_BODY_BYTES`]）で作る。
     ///
-    /// この容量なら、bufferを通ったlineは必ず[`crate::decode_line`]の行長判定も通る。
+    /// この容量なら、bufferを通ったlineは必ず[`crate::protocol::decode_line`]の行長判定も通る。
     /// `line_too_long`の出所がframerの1箇所だけになる。
     #[must_use]
     pub fn with_protocol_limit() -> Self {
@@ -299,8 +301,8 @@ fn interpret(event: Framed<'_>, capacity: usize) -> Outcome {
 #[cfg(test)]
 mod tests {
     use super::{Cause, LineReceiver, Outcome};
-    use crate::error::ErrorCode;
-    use crate::limits;
+    use crate::protocol::error::ErrorCode;
+    use crate::protocol::limits;
 
     fn collect(receiver: &mut LineReceiver, input: &[u8]) -> Vec<Outcome> {
         let mut outcomes = Vec::new();

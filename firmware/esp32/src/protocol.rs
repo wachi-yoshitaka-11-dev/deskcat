@@ -23,7 +23,7 @@
 
 use std::collections::VecDeque;
 
-use deskcat_protocol::{Ack, AckStatus, ErrorCode, Hello, HelloReason, Message, Status};
+use deskcat_core::protocol::{Ack, AckStatus, ErrorCode, Hello, HelloReason, Message, Status};
 
 /// retired session集合の上限。**暫定値であり、確定値ではない。**
 ///

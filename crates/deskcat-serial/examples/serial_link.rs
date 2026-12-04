@@ -122,7 +122,7 @@ use std::process::ExitCode;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     AckStatus, ErrorCode, FiniteF32, Frame, Hello, HelloReason, Message, Outcome, PlayMotion,
 };
 use deskcat_serial::{
@@ -1354,7 +1354,7 @@ fn pump_until_break(
 #[cfg(test)]
 mod simulator_tests {
     use super::*;
-    use deskcat_protocol::{Ack, Envelope, decode_line, limits};
+    use deskcat_core::protocol::{Ack, Envelope, decode_line, limits};
     use std::io::{self, Cursor};
 
     struct PartialWire {
@@ -1638,7 +1638,7 @@ mod logger {
 
 #[cfg(test)]
 mod tests {
-    use deskcat_protocol::{Ack, Boot, ErrorCode};
+    use deskcat_core::protocol::{Ack, Boot, ErrorCode};
     use deskcat_serial::{BootHandled, CorrelatedAck};
 
     use super::*;

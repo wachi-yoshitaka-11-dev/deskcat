@@ -1,6 +1,6 @@
 //! `ErrorCode`とstatus counterの対応が、全codeについて成立していることを検査する。
 //!
-//! `tests/conformance.rs`の`invalid_fixtures_map_to_a_status_counter`は、
+//! `tests/protocol_conformance.rs`の`invalid_fixtures_map_to_a_status_counter`は、
 //! **invalid fixtureに現れるcodeしか走査しない。**そこに現れないcodeの対応漏れは
 //! 検出できない。実際に`hardware_unavailable`と`duplicate_expired`は
 //! `counter_field()`が`None`のまま残っていた。
@@ -9,7 +9,7 @@
 //! この別crateで`match`を書いてもwildcard armが必要になるため、variantを足したときの
 //! compile errorが起きない。**網羅性はcrate側の`const _`が守り、このtestはその一覧を使う。
 
-use deskcat_protocol::{ErrorCode, ProtocolCounters};
+use deskcat_core::protocol::{ErrorCode, ProtocolCounters};
 
 /// 全`ErrorCode`がstatus counterへ対応する（§4.6のcounter対応表）。
 #[test]

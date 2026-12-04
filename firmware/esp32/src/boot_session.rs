@@ -27,7 +27,7 @@
 //! # `protocol_fault`はwireへ出さない
 //!
 //! §4.1は終端を`protocol_fault`で報告すると定めるが、`protocol_fault`のwire表現は
-//! `PROTO-TBD-018`が未確定であり（`#446`の対象外）、`deskcat_protocol::Message`に
+//! `PROTO-TBD-018`が未確定であり（`#446`の対象外）、`deskcat_core::protocol::Message`に
 //! 対応するvariantが無い。**したがってこのmoduleは`protocol_fault`をwireへ送らない。**
 //! 「送出を止める」という動作面だけを実装する（`boot`送出を止めた状態で`main()`は
 //! 戻らずheartbeat／health snapshotのloopを続ける）。servo出力の無効化は、
@@ -75,7 +75,7 @@
 
 use std::time::Duration;
 
-use deskcat_protocol::{
+use deskcat_core::protocol::{
     encode_line, limits, Ack, AckStatus, Boot, Envelope, ErrorCode, Frame, Message,
 };
 use esp_idf_svc::hal::delay::TickType;

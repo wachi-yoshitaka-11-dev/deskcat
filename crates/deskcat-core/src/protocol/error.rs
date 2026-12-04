@@ -1,5 +1,6 @@
 //! Error code（§7）とdecode失敗の分類。
 
+use alloc::string::String;
 use core::fmt;
 
 use serde::{Deserialize, Serialize};

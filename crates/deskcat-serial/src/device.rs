@@ -268,7 +268,7 @@ impl Transport for SerialDevice {
     fn flush(&mut self) -> io::Result<()> {
         // `serial2`の`flush`は`tcdrain`であり、byteが物理的に出るまで待つ。
         // `set_raw`がRTS/CTSとXON/XOFFの両方を切っているため、待ち時間は
-        // 行長の上限（`deskcat_protocol::limits::MAX_LINE_BYTES`）÷ baudで抑えられる。
+        // 行長の上限（`deskcat_core::protocol::limits::MAX_LINE_BYTES`）÷ baudで抑えられる。
         // **値をここへ複製しない。**同定数は`PROTO-TBD-002`待ちのCandidateであり、
         // 書き写すと片方だけが古くなる。
         // **flow controlを有効にすると、この上限が無くなる。**
@@ -307,7 +307,7 @@ mod tests {
     use std::io;
     use std::time::Duration;
 
-    use deskcat_protocol::{Envelope, Frame, Message, Outcome, encode_line, limits};
+    use deskcat_core::protocol::{Envelope, Frame, Message, Outcome, encode_line, limits};
     use serial2::SerialPort;
 
     use super::SerialDevice;
