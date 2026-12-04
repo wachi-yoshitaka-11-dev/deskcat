@@ -405,7 +405,7 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(["area:docs", "priority:critical", "priority:high", "type:decision", "type:maintenance"],
                              m.related_expectations(self.api, self.plan)["labels"])
 
-    def test_explicit_conditional_label_is_expected_and_only_inherited_ones_compared(self):
+    def test_explicit_conditional_label_is_expected_and_only_area_type_priority_compared(self):
         issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
         with self.related_plan(issues, ["type:maintenance", "priority:high", "area:docs", "status:blocked"]):
             self.plan["context"]["blocked"] = True
@@ -426,10 +426,10 @@ class RecoveryTests(unittest.TestCase):
                     self.run_plan()
         self.assertEqual([], self.api.writes)
 
-    def test_non_conditional_labels_other_than_three_families_still_follow_issues(self):
-        issues = {1: ["type:maintenance", "priority:high", "area:docs", "documentation", "needs:decision"]}
+    def test_labels_outside_the_scheme_are_not_copied(self):
+        issues = {1: ["type:maintenance", "priority:high", "area:docs", "documentation", "help wanted"]}
         with self.related_plan(issues):
-            self.assertEqual(["area:docs", "documentation", "priority:high", "type:maintenance"],
+            self.assertEqual(["area:docs", "priority:high", "type:maintenance"],
                              m.related_expectations(self.api, self.plan)["labels"])
 
     def test_context_conditional_labels_kept_on_existing_pr_without_explicit_labels(self):

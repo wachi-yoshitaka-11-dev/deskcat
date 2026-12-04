@@ -516,7 +516,7 @@ commitの参照が自動で出るが、何が済んで何が残ったかは書�
 追加して`Status`を設定する。boardが進行管理の正本であり、boardに無いPull Requestは
 `Pull request merged` workflowの対象にならず、merge済みかどうかがboard上で追えない。
 **milestoneは設定しない**（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。
-ただし`status:blocked`／`needs:*`はIssueから写さず、[起票時に設定する項目](#起票時に設定する項目)の「該当時のみ」に従い、そのPull Requestに当てはまるときだけ付ける。`scripts/github_metadata.py`では、planの`context`（`labels`を書くときは`expected`）に明示したときだけ付く（[#946](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/946)）。
+ただし`status:blocked`／`needs:*`はIssueから写さず、[起票時に設定する項目](#起票時に設定する項目)の「該当時のみ」に従い、そのPull Requestに当てはまるときだけ付ける。`scripts/github_metadata.py`では、planの`context`で明示する。`labels`を書くときは、`expected`にも同じものを書く（[#946](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/946)）。
 
 labelは[labelは必ず付ける](#labelは必ず付ける)に従い、`gh pr create --label`で指定する。
 **時期の縛りは無い**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
