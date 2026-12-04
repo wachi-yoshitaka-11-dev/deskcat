@@ -1,18 +1,11 @@
 name: Firmware
 
 on:
+  # PRでは`paths`で絞らずに常に起動し、下の`Decide whether firmware is affected`の
+  # stepで、変更のfileが対象に当たるかを見る（#903の作業リスト7）。`paths`で絞ると、
+  # 当たらないPRではcheckが作られず、このjobをrequired status checkにできない。
+  # 当たらないPRでは、以降のstepを飛ばして成功で終える。対象の一覧はそのstepが持つ。
   pull_request:
-    paths:
-      - "firmware/**"
-      # root workspaceのmanifestも対象にする。`exclude = ["firmware/esp32"]`を
-      # 落とすとfirmware buildが壊れるため、firmware/配下を触らない変更でも
-      # 検証が要る。paths外にするとこのworkflowは起動せず、壊れたまま通る。
-      - "Cargo.toml"
-      - "Cargo.lock"
-      # firmwareがpath dependencyで使うcrate（#915 の path dependency の決定）。ここを外すと、
-      # crates/だけの変更でfirmware buildが壊れても検知できない。
-      - "crates/deskcat-core/**"
-      - ".github/workflows/firmware.yml"
   push:
     branches:
       - main
@@ -49,12 +42,67 @@ jobs:
           # Pages workflowと同じ理由。この後のstepがPR側のcodeをrunner上で扱うため、
           # checkoutが残すtokenを読めないようにする。保存先はPages workflowの注記を参照する。
           persist-credentials: false
+          # 下のstepでbaseとheadのmerge-baseを求めるため、履歴を切り詰めない。
+          fetch-depth: 0
+
+      # PRの変更のfileが、firmwareのbuildに効くpathに当たるかを見る。当たらなければ
+      # `run=false`にし、以降のstepを飛ばす（jobは成功で終わる）。`push`と
+      # `workflow_dispatch`は、`on.push.paths`で絞るか人が起動するので、常に`run=true`にする。
+      #
+      # 対象（`on.push.paths`と同じ一覧。片方だけを変えない）:
+      # - `firmware/**`
+      # - root の`Cargo.toml`・`Cargo.lock`。`exclude = ["firmware/esp32"]`を落とすと
+      #   firmware buildが壊れるため、firmware/配下を触らない変更でも検証が要る
+      # - `crates/deskcat-core/**`。firmwareがpath dependencyで使う
+      #   （#915 の path dependency の決定）。外すと、crates/だけの変更でfirmware buildが
+      #   壊れても検知できない
+      # - この workflow の file
+      #
+      # 値は環境変数で渡す（review-coverage.ymlと同じ形）。PRの本文とtitleは使わない。
+      # baseかheadのcommitを読めないときは、飛ばさずに失敗させる（壊れたまま通さない）。
+      - name: Decide whether firmware is affected
+        id: scope
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GATE_BASE: ${{ github.event.pull_request.base.sha }}
+          GATE_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "event=${EVENT_NAME}: 常に build する。"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for sha in "$GATE_BASE" "$GATE_HEAD"; do
+            if ! git cat-file -e "${sha}^{commit}"; then
+              echo "::error::commit（${sha:0:7}）を clone の中で読めない。"
+              exit 1
+            fi
+          done
+          if ! changed="$(git diff --name-only "$GATE_BASE...$GATE_HEAD")"; then
+            echo "::error::変更の file を取れない。"
+            exit 1
+          fi
+          run=false
+          while IFS= read -r path; do
+            case "$path" in
+              firmware/*|Cargo.toml|Cargo.lock|crates/deskcat-core/*|.github/workflows/firmware.yml)
+                echo "対象に当たる: $path"
+                run=true
+                ;;
+            esac
+          done <<< "$changed"
+          if [ "$run" = false ]; then
+            echo "firmware の build に効く変更が無いので、以降の step を飛ばす。"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
 
       # `.embuild`はcacheしない。`.cargo/config.toml`が
       # `ESP_IDF_TOOLS_INSTALL_DIR = "workspace"`を固定しており、ESP-IDF本体と
       # managed toolがここへ入る。#5の実測で4.4 GBであり、repositoryあたりの
       # cache上限10 GBに対して大きい。LRU evictionで他のcacheを追い出す。
       - name: Cache cargo registry and target
+        if: steps.scope.outputs.run == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -78,6 +126,7 @@ jobs:
       # `GITHUB_TOKEN`を読むため、このstepだけへ渡す。権限はjobの
       # `permissions`（`contents: read`）のままで、増やさない。
       - name: Install Xtensa Rust toolchain
+        if: steps.scope.outputs.run == 'true'
         uses: esp-rs/xtensa-toolchain@ec6d36527049a7f4fb2cb0c1a644668c1bb8a2a4 # v1.7.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -92,6 +141,7 @@ jobs:
       # `version`入力とrust-toolchain.tomlは「要求」であって、runnerに入った
       # 実体の記録ではない。両者が食い違ったときに気づけるようにする。
       - name: Record toolchain versions
+        if: steps.scope.outputs.run == 'true'
         run: |
           rustup show active-toolchain
           rustc --version --verbose
@@ -104,12 +154,15 @@ jobs:
           command -v ldproxy
 
       - name: Format
+        if: steps.scope.outputs.run == 'true'
         run: cargo fmt --all -- --check
 
       - name: Lint
+        if: steps.scope.outputs.run == 'true'
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Build
+        if: steps.scope.outputs.run == 'true'
         run: cargo build --locked
 
       # 製品buildのほか、既存の試験構成と#21のデモを確認する。
@@ -117,6 +170,7 @@ jobs:
       # `bench-servo-calib-18`と`accel-log-18`は入れない。`src/config.rs`の`SERVO_CALIB_18_*`が`None`の間は、
       # `calib_18_required`で設計どおりcompileが止まる（`docs/toolchains/verified-commands.md`の「ESP32 firmware」節の`bench-servo-calib-18`の段落）。
       - name: Build test modes
+        if: steps.scope.outputs.run == 'true'
         run: |
           for features in \
             bringup-i2c-15-16 \

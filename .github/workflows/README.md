@@ -83,6 +83,7 @@ top-level directoryを列挙すると検査対象と起動条件がずれる。�
 ### `firmware.yml` — ESP32 firmware
 
 - `firmware/esp32`で`cargo fmt --all -- --check`、`cargo clippy --all-targets --locked -- -D warnings`、`cargo build --locked`を実行する。
+- PRでは`paths`で絞らずに常に起動し、最初のstepで変更のfileがfirmwareのbuildに効くpathに当たるかを見る。当たらなければ、以降のstepを飛ばして成功で終える（#903。対象の一覧はworkflow内のコメント）。required status checkに入れられる形にするためである。`push`は今のまま`paths`で絞る。
 - 権限は`contents: read`だけである。secretとwrite権限を渡さない。
 - Xtensa toolchainは`esp-rs/xtensa-toolchain`をcommit SHAへ固定して導入する。
   **GitHub所有ではない唯一のActionであり、`patterns_allowed`へ個別に許可している**
