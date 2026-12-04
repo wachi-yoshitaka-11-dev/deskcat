@@ -79,19 +79,23 @@ jobs:
               exit 1
             fi
           done
-          if ! changed="$(git diff --name-only "$GATE_BASE...$GATE_HEAD")"; then
+          # `--no-renames`：renameを検出させず、移す前と後のpathを両方出す（対象の外へ移した
+          # fileを見落とさない）。`-z`と`core.quotePath=false`：ASCIIでないpathを引用符と
+          # escapeで包ませず、NULで区切って読む（`firmware/*`に当たらなくなるのを防ぐ）。
+          changed="$RUNNER_TEMP/firmware-changed-paths"
+          if ! git -c core.quotePath=false diff --no-renames --name-only -z "$GATE_BASE...$GATE_HEAD" > "$changed"; then
             echo "::error::変更の file を取れない。"
             exit 1
           fi
           run=false
-          while IFS= read -r path; do
+          while IFS= read -r -d '' path; do
             case "$path" in
               firmware/*|Cargo.toml|Cargo.lock|crates/deskcat-core/*|.github/workflows/firmware.yml)
                 echo "対象に当たる: $path"
                 run=true
                 ;;
             esac
-          done <<< "$changed"
+          done < "$changed"
           if [ "$run" = false ]; then
             echo "firmware の build に効く変更が無いので、以降の step を飛ばす。"
           fi
