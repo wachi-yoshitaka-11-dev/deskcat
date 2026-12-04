@@ -1,6 +1,6 @@
 # Repository設定計画
 
-> 最終remote確認: 2026-12-02（branch protectionは[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8、ほかは2026-12-01の[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。この文書は今の設定だけを持つ。過去の設定、事故、照合の記録はGitの履歴にある。
+> 最終remote確認: 2026-12-04（`develop`と`main`のrequired status checksを[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト7の後に読み戻した。branch protectionのほかの値は2026-12-02の[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8、ほかは2026-12-01の[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。この文書は今の設定だけを持つ。過去の設定、事故、照合の記録はGitの履歴にある。
 
 ## 確認済み
 
@@ -32,7 +32,8 @@
 
 - [x] 存在しないstatus checkを必須にしない
 - [x] 必須承認review数は`0`（所有者は自分のPull RequestをGitHubでapproveできないため。REST APIの`required_approving_review_count`は「0 to not require reviewers」）
-- [x] pathで絞らないcheckをrequiredにした（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。pathで絞っているPages（`Build and validate`）、Firmware（`Format, lint, and build`）、Host（`Format, lint, and test`）はrequiredにしていない。pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるためである。常に起動する形へ変えるかは[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト6で決める
+- [x] pathで絞らないcheckをrequiredにした（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。pathで絞っているPages（`Build and validate`）とHost（`Format, lint, and test`）はrequiredにしていない。pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるためである
+- [x] Firmware（`Format, lint, and build`）を`develop`のrequiredに足した（2026-12-04、[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト7）。Pull Requestでは`paths`で絞らずに常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる形にした後である（[`.github/workflows/README.md`](workflows/README.md)）。`main`のrequiredには足していない。`main`に足すかは、次の昇格で決める（判断：TL、2026-12-04）。飛ばしてsuccessになったcheckがrequiredを満たすことは、[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で確かめた（Firmwareのrun 47384920203は以降のstepをskippedにしてsuccess。2026-12-04T17:16:33Zに`gh pr checks 965 --required`で必須の5つがpass、17:17:43Zに`mergeStateStatus`が`CLEAN`）
 - branchの最新化（`strict`）は必須にしない（`false`）。必須にすると`develop`が進むたびに開いているPull Requestへ`develop`を取り込むことになり、merge-baseが動いて本文のレビューの範囲を取り直すことになる
 - [ ] 外部contributionにreviewを必須化
 - 必須承認review数: 外部contribution受付時は`1`
@@ -71,7 +72,7 @@ required_conversation_resolution: true
 |---|---|---|
 | `required_conversation_resolution` | **`true`** | 本設定の目的。未解決threadがあると`mergeStateStatus`が`BLOCKED`になる |
 | `required_pull_request_reviews` | 有り、`required_approving_review_count` **`0`**（ほかの3項目は`false`） | CONTRIBUTINGの「repositoryへの変更は必ずPull Requestを通す」をGitHub側で強制する。承認数は上記「Branch protectionの時期」 |
-| `required_status_checks` | `strict` `false`。checks（どれもapp_id 15368＝GitHub Actions）：`Ruff check`、`Check hardware and stress scripts`、`Verify review ranges reach the head`、`Verify wiring figure is updated with wiring records` | pathで絞らないcheckだけを選んだ。app_idを指定し、ほかのappが同じ名前のcheckを出しても満たさないようにする |
+| `required_status_checks` | `strict` `false`。checks（どれもapp_id 15368＝GitHub Actions）：`Ruff check`、`Check hardware and stress scripts`、`Verify review ranges reach the head`、`Verify wiring figure is updated with wiring records`、`Format, lint, and build`（Firmware。2026-12-04に足した） | pathで絞らないcheckだけを選んだ。app_idを指定し、ほかのappが同じ名前のcheckを出しても満たさないようにする |
 | `allow_force_pushes` | `false` | force pushを禁止 |
 | `allow_deletions` | `false` | Rulesetに加えてprotection側でも削除を防ぐ |
 | `enforce_admins` | **`true`** | 所有者とAIは同じaccountで動く。`false`だと、上の設定がそのaccountを止めない（GitHubの文書は、既定ではbranch protectionの制限が管理者に適用されないと書く）。**管理者の直接pushが実際に拒まれることは、まだ試していない** |
