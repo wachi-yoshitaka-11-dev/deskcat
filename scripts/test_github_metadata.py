@@ -374,6 +374,46 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(m.Failure, "metadata changed"):
                 self.run_plan()
 
+    def related_plan(self, issues, labels=None):
+        """#946: PR plan whose corresponding Issues are served by number."""
+        self.plan["kind"] = "pr"
+        self.api.r = record("pr")
+        self.plan["context"] = {"related_issues": sorted(issues), "areas": ["area:docs"], "blocked": False, "needs": [], "source": "fixture"}
+        if labels is not None:
+            self.plan["expected"]["labels"] = labels
+        get = self.api.record
+        def serve(n):
+            if n not in issues:
+                return get(n)
+            r = record("issue", n)
+            r["labels"] = [{"name": v} for v in issues[n]]
+            return r
+        return patch.object(self.api, "record", side_effect=serve)
+
+    def test_conditional_issue_labels_are_not_copied_to_pr(self):
+        issues = {1: ["type:maintenance", "priority:high", "area:docs", "status:blocked", "needs:hardware-test"]}
+        with self.related_plan(issues):
+            self.assertEqual(["area:docs", "priority:high", "type:maintenance"],
+                             m.related_expectations(self.api, self.plan)["labels"])
+            self.assertEqual([], self.run_plan()["findings"])
+        self.assertEqual(["area:docs", "priority:high", "type:maintenance"], m.actual(self.api.r, None)["labels"])
+
+    def test_inherited_labels_of_several_issues_are_still_united(self):
+        issues = {1: ["type:maintenance", "priority:high", "area:docs"],
+                  2: ["type:decision", "priority:critical", "area:docs", "needs:decision"]}
+        with self.related_plan(issues):
+            self.assertEqual(["area:docs", "priority:critical", "priority:high", "type:decision", "type:maintenance"],
+                             m.related_expectations(self.api, self.plan)["labels"])
+
+    def test_explicit_conditional_label_is_expected_and_only_inherited_ones_compared(self):
+        issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
+        with self.related_plan(issues, ["type:maintenance", "priority:high", "area:docs", "status:blocked"]):
+            self.assertEqual(["area:docs", "priority:high", "status:blocked", "type:maintenance"],
+                             m.related_expectations(self.api, self.plan)["labels"])
+        with self.related_plan(issues, ["type:maintenance", "priority:low", "area:docs", "status:blocked"]):
+            with self.assertRaisesRegex(m.Failure, "differs from explicitly corresponding Issues"):
+                m.related_expectations(self.api, self.plan)
+
     def test_cli_exit_codes_and_error_snapshot(self):
         output = Path(self.directory.name) / "audit.json"
         with patch.object(m, "GitHub", return_value=self.api), patch.object(m, "snapshot", side_effect=m.Failure("denied")), patch("sys.stderr"):

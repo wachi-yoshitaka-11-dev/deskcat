@@ -439,6 +439,12 @@ def validate_plan(plan):
             raise Failure("create labels do not match conditional context")
 
 
+# #946: only these label families follow the corresponding Issues onto a PR.
+# status:*/needs:* apply "only when relevant" (CONTRIBUTING), so a PR gets them
+# only when the plan names them in expected.labels.
+INHERITED_LABEL_PREFIXES = ("area:", "type:", "priority:")
+
+
 def related_expectations(api, plan):
     """Only compare corresponding Issues when explicitly identified by the operator."""
     expected = dict(plan["expected"])
@@ -451,9 +457,15 @@ def related_expectations(api, plan):
             raise Failure("corresponding Issue is a PR")
         for field in ("labels", "assignees"):
             derived = sorted({value for r in records for value in actual(r, None)[field]})
-            if field in expected and sorted(expected[field]) != derived:
+            explicit = sorted(expected.get(field, []))
+            if field == "labels":
+                derived = [v for v in derived if v.startswith(INHERITED_LABEL_PREFIXES)]
+                compared = [v for v in explicit if v.startswith(INHERITED_LABEL_PREFIXES)]
+            else:
+                compared = explicit
+            if field in expected and compared != derived:
                 raise Failure("PR " + field + " differs from explicitly corresponding Issues; resolve scope first")
-            expected[field] = derived
+            expected[field] = sorted(set(derived) | set(explicit))
     return expected
 
 
