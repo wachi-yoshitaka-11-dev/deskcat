@@ -806,6 +806,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "crates/deskcat-core/src/protocol/mod.rs",
             "crates/deskcat-core/src/protocol/duplicate.rs",
             "crates/deskcat-core/src/safety/mod.rs",
+            "crates/deskcat-core/Cargo.toml",
             "docs/protocol/esp32-pi-protocol.md",
             "docs/hardware/gpio-assignment.md",
             "docs/hardware/power-budget.md",
@@ -843,7 +844,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         outside = [
             "docs/hardware/bom.md", "docs/experiments/exp-1.md",
             "scripts/README.md", "scripts/test_hooks.py", "docs/CONTRIBUTING.md",
-            "crates/deskcat-pi/src/lib.rs", "crates/deskcat-core/Cargo.toml",
+            "crates/deskcat-pi/src/lib.rs",
             "crates/deskcat-core/src/lib.rs", "crates/deskcat-core/src/sensor/env.rs",
             "firmware/esp32/Cargo.toml", "firmware/esp32/srcx/a.rs",
             "hardware/README.md", "hardware/measurement/test_adc_stream_rate.py",

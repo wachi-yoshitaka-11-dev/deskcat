@@ -143,6 +143,8 @@ REVIEW_TARGET_PREFIXES = (
 )
 REVIEW_TARGET_FILES = (
     ".claude/settings.json",
+    # libmのfeature（`force-soft-floats`）が、limiterの`braking_velocity`の計算の経路を決める（#903）。
+    "crates/deskcat-core/Cargo.toml",
     "scripts/review_coverage.py",
     "AGENTS.md",
     "CLAUDE.md",
