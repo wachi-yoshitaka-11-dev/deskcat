@@ -3323,6 +3323,38 @@ class CodeRabbitGateWordTests(unittest.TestCase):
                 "query=" + self._query("@coderabbitai rate limit" + self.B + "n"))
         ), "ask")
 
+    def test_backslash_outside_the_body_is_not_read(self):
+        """本文でない値（`--jq`）のbackslashと、`--input`のJSONのescapeでは`ask`にしない（TLの判断）。
+
+        CodeRabbitの状態を読むだけの呼び出しと、複数行の本文の`--input`は、今までどおり通る。
+        GraphQLの`query`の`\\u0072`は、JSONを解いた後も残るので今までどおり`ask`になる。
+        """
+        for command in (
+            "gh api \"repos/o/r/commits/abc/check-runs\" --jq "
+            + shlex.quote('.check_runs[]|select(.app.slug=="coderabbitai")|"' + self.B
+                          + '(.status) ' + self.B + '(.conclusion)"'),
+            "gh api --paginate repos/o/r/issues/1/comments --jq "
+            + shlex.quote('.[]|select(.user.login=="coderabbitai[bot]")|"' + self.B + '(.created_at)"'),
+        ):
+            with self.subTest(command=command):
+                self.assertIn(self.B, command)
+                self.assertIsNone(self._decision(command))
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "b.json"
+            body.write_text(
+                json.dumps({"body": "CodeRabbit のreview枠\n二行目"}), encoding="utf-8"
+            )
+            self.assertIn(self.B, body.read_text(encoding="utf-8"))
+            self.assertIsNone(self._decision(
+                f"gh api -X PATCH repos/o/r/issues/947 --input {body}"
+            ))
+            query = Path(directory) / "q.json"
+            query.write_text(
+                json.dumps({"query": self._query("@coderabbitai " + self.B + "u0072eview")}),
+                encoding="utf-8",
+            )
+            self.assertEqual(self._decision(f"gh api graphql --input {query}"), "ask")
+
     def test_api_without_the_word_is_allowed(self):
         """`coderabbit`の語が無い`gh api`は、今までどおり通る。"""
         for command in (

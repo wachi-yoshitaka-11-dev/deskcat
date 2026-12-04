@@ -627,42 +627,38 @@ def _dispatch(head, args, global_repo):
         _ask_if_coderabbit_word(rest)
 
 
-# `gh api`の生のcommandに、この語とbackslashの両方が現れたら、少なくとも`ask`にする
+# `gh api`の本文に、この語とbackslashの両方が現れたら、少なくとも`ask`にする
 # （#947。語は大文字と小文字を区別しない）。
 CODERABBIT_WORD = "coderabbit"
 BACKSLASH = "\\"
 
 
 def _ask_if_coderabbit_word(args):
-    """`gh api`の生のcommandに`coderabbit`の語とbackslashの両方があれば`ask`にする（#947。判断：TL）。
+    """`gh api`の本文に`coderabbit`の語とbackslashの両方があれば`ask`にする（#947。判断：TL）。
 
     **`_check`がdenyもaskも出さなかったときにだけ届く**（denyはその場で終わり、askは`AskStop`で抜ける）。
-    見るのは、引数と、`--input`・`-F key=@<path>`で読むfileの中身（生のまま）と、`_texts`が返す本文
-    （`--input`のJSONを解いた文字列を含む）である。
+    **見るのは本文の値だけである**（`_texts`が返すもの）。`-f`／`--raw-field`／`-F`／`--field`の値、
+    `-F key=@<path>`で読むfileの中身、`--input`のJSONを解いた文字列である。
+    `--jq`・`-H`・`--template`の値と宛先のpathは見ない（読むだけの呼び出しの`\\(.x)`などで当たるため）。
+    `--input`のbackslashは、**JSONを解いた文字列で見る。**生のfileで見ると、複数行の本文（JSONの`\\n`）や
+    `json.dumps`が日本語にした`\\uXXXX`がいつも当たる。JSONとして解けない`--input`は、`_check`が先に`ask`にする。
 
     **GraphQLやghの読み方をhookの中で再現しない。**GraphQLの`query`の文字列リテラルのescape
     （`\\u0072eview`など）で今の判定をすり抜ける形は、読み解いて判定しきろうとすると、読み方の境目
     （解けるか、宛先はどこか）の読み違いのたびに片側の誤りが戻った（自己レビューで5巡収まらなかった）。
     **読み解かず、`coderabbit`の語とescapeの印（backslash）があれば人間へ確認する。**
+    GraphQLのescapeはJSONを解いた後も`\\u0072`のまま残るので、`--input`でも当たる。
     **backslashの無い呼び出しは、今までどおり判定する。**escapeの無い本文は今の判定で正しく読めており、
     `gh api`での`rate limit`などを`ask`に変えるのは#947 の目的の外である。
 
     **残る形**（判断：TL）：
     - escapeを含む正当な`full review`をGraphQLで出すと、生の文の`review`で`deny`になることがある（直す前から）。
     - `coderabbit`の語そのものをescapeで書く形（`@\\u0063oderabbitai`）は、この見張りでは見えず素通りする。
-      手順の誤りでは起きない形である。backslashだけで`ask`にすると、`json.dumps`が日本語を`\\uXXXX`にした
-      `--input`が多く当たり、普段の操作の`ask`が増えるので閉じない。
+      手順の誤りでは起きない形である。backslashだけで`ask`にすると普段の操作の`ask`が増えるので閉じない。
+    - 本文に直接backslashがあり、`coderabbit`の語もある形（`-f body='CodeRabbit C:\\path'`など）は、
+      reviewでなくても`ask`になる（止めすぎの側）。
     """
-    texts, _ = _texts(args, is_api=True)
-    raw = list(args) + texts
-    paths = _option_values(args, INPUT_OPTIONS)
-    for value in _option_values(args, FIELD_FILE_OPTIONS):
-        _, separator, right = value.partition("=")
-        if separator and right.startswith("@"):
-            paths.append(right[1:])
-    for path in paths:
-        found, _ = _read_body(path, "`coderabbit`の語の確認")
-        raw.extend(found)
+    raw, _ = _texts(args, is_api=True)
     if (any(CODERABBIT_WORD in text.lower() for text in raw)
             and any(BACKSLASH in text for text in raw)):
         _ask(
