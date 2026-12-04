@@ -3234,7 +3234,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                 )
 
 
-class CodeRabbitGateWordTests(unittest.TestCase):
+class CodeRabbitGateBackslashTests(unittest.TestCase):
     """`gh api`の本文の値にbackslashが1つでもあれば、語の有無によらず`ask`にする（#947。判断：TL）。
 
     GraphQLの`query`の文字列リテラルのescapeで、今の判定をすり抜ける形を止める。

@@ -650,6 +650,8 @@ def _ask_if_backslash_in_body(args):
 
     **意図どおり**（判断：TL）：backslashを含む`gh api`の本文は、`coderabbit`の語が無くても`ask`になる
     （escapeを説明する本文、Windowsのpathなど。止めすぎの側）。
+    **読むだけのGraphQLのqueryも当たる。**`gh api graphql`は読むだけのqueryもPOSTで送るので、
+    文字列にbackslashがあれば（`search(query: "label:\\"x\\"")`の`\\"`など）`ask`になる。
     **残る形**（判断：TL）：escapeを含む正当な`full review`をGraphQLで出すと、生の文の`review`で
     `deny`になることがある（直す前から）。
     """
