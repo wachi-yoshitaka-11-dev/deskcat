@@ -33,7 +33,7 @@
 - [x] 存在しないstatus checkを必須にしない
 - [x] 必須承認review数は`0`（所有者は自分のPull RequestをGitHubでapproveできないため。REST APIの`required_approving_review_count`は「0 to not require reviewers」）
 - [x] pathで絞らないcheckをrequiredにした（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。pathで絞っているPages（`Build and validate`）とHost（`Format, lint, and test`）はrequiredにしていない。pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるためである
-- [x] Firmware（`Format, lint, and build`）を`develop`のrequiredに足した（2026-12-04、[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト7）。Pull Requestでは`paths`で絞らずに常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる形にした後である（[`.github/workflows/README.md`](workflows/README.md)）。`main`のrequiredには足していない。`main`に足すかは、次の昇格で決める（判断：TL、2026-12-04）。飛ばしてsuccessになったcheckがrequiredを満たすかは未確認である
+- [x] Firmware（`Format, lint, and build`）を`develop`のrequiredに足した（2026-12-04、[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト7）。Pull Requestでは`paths`で絞らずに常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる形にした後である（[`.github/workflows/README.md`](workflows/README.md)）。`main`のrequiredには足していない。`main`に足すかは、次の昇格で決める（判断：TL、2026-12-04）。飛ばしてsuccessになったcheckがrequiredを満たすことは、[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で確かめた（Firmwareのrun 47384920203は以降のstepをskippedにしてsuccess。2026-12-04T17:16:33Zに`gh pr checks 965 --required`で必須の5つがpass、17:17:43Zに`mergeStateStatus`が`CLEAN`）
 - branchの最新化（`strict`）は必須にしない（`false`）。必須にすると`develop`が進むたびに開いているPull Requestへ`develop`を取り込むことになり、merge-baseが動いて本文のレビューの範囲を取り直すことになる
 - [ ] 外部contributionにreviewを必須化
 - 必須承認review数: 外部contribution受付時は`1`
