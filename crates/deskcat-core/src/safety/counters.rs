@@ -7,7 +7,7 @@
 //! 追加すればwire schemaの変更になり、正本は`docs/protocol/esp32-pi-protocol.md`である。
 //! **このmoduleでwire schemaを変えない。**
 //! wireの`status.servo.limiter`（`crate::protocol::LimiterStatus`）は`ProtocolCounters`とは別の型で、
-//! 本crateは`From<LimiterCounters>`で変換だけを持つ（§4.6）。
+//! このmoduleは`From<LimiterCounters>`で変換だけを持つ（§4.6）。
 //!
 //! `firmware/esp32/src/health.rs`が`overrun_ticks`などを「Protocol counterではない」と
 //! 明記して別に持っているのと同じ形である。
