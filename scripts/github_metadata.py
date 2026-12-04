@@ -439,12 +439,12 @@ def validate_plan(plan):
             raise Failure("create labels do not match conditional context")
 
 
-# #946: only these label families follow the corresponding Issues onto a PR.
-# Any other label (status:*, needs:*, legacy ones such as `bug`) is not copied:
-# status:blocked/needs:* apply "only when relevant" (CONTRIBUTING), so a PR gets
-# them only when the plan states them, in expected.labels or, when labels are
-# omitted, in context.blocked/context.needs.
-INHERITED_LABEL_PREFIXES = ("area:", "type:", "priority:")
+# #946: status:*/needs:* apply "only when relevant" (CONTRIBUTING), so they are
+# not copied from the corresponding Issues. A PR gets them only when the plan
+# states them: in context.blocked/context.needs, or in expected.labels when the
+# plan writes labels (then they must agree with context before any write).
+# Every other label still follows the corresponding Issues as before.
+CONDITIONAL_LABEL_PREFIXES = ("status:", "needs:")
 
 
 def related_expectations(api, plan):
@@ -457,18 +457,20 @@ def related_expectations(api, plan):
         records = [api.record(n) for n in context["related_issues"]]
         if any(r["kind"] != "issue" for r in records):
             raise Failure("corresponding Issue is a PR")
+        stated = sorted(context.get("needs", []) + (["status:blocked"] if context.get("blocked") else []))
         for field in ("labels", "assignees"):
             derived = sorted({value for r in records for value in actual(r, None)[field]})
             explicit = sorted(expected.get(field, []))
+            compared = explicit
             if field == "labels":
-                derived = [v for v in derived if v.startswith(INHERITED_LABEL_PREFIXES)]
-                compared = [v for v in explicit if v.startswith(INHERITED_LABEL_PREFIXES)]
-            else:
-                compared = explicit
+                derived = [v for v in derived if not v.startswith(CONDITIONAL_LABEL_PREFIXES)]
+                compared = [v for v in explicit if not v.startswith(CONDITIONAL_LABEL_PREFIXES)]
             if field in expected and compared != derived:
                 raise Failure("PR " + field + " differs from explicitly corresponding Issues; resolve scope first")
-            if field == "labels" and "labels" not in expected:
-                explicit = context.get("needs", []) + (["status:blocked"] if context.get("blocked") else [])
+            if field == "labels":
+                if "labels" in expected and sorted(set(explicit) - set(compared)) != stated:
+                    raise Failure("PR conditional labels differ from context; resolve before writing")
+                explicit = stated
             expected[field] = sorted(set(derived) | set(explicit))
     return expected
 

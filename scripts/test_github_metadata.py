@@ -408,11 +408,29 @@ class RecoveryTests(unittest.TestCase):
     def test_explicit_conditional_label_is_expected_and_only_inherited_ones_compared(self):
         issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
         with self.related_plan(issues, ["type:maintenance", "priority:high", "area:docs", "status:blocked"]):
+            self.plan["context"]["blocked"] = True
             self.assertEqual(["area:docs", "priority:high", "status:blocked", "type:maintenance"],
                              m.related_expectations(self.api, self.plan)["labels"])
         with self.related_plan(issues, ["type:maintenance", "priority:low", "area:docs", "status:blocked"]):
+            self.plan["context"]["blocked"] = True
             with self.assertRaisesRegex(m.Failure, "differs from explicitly corresponding Issues"):
                 m.related_expectations(self.api, self.plan)
+
+    def test_explicit_conditional_label_differing_from_context_stops_before_write(self):
+        issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
+        for labels, blocked in ((["type:maintenance", "priority:high", "area:docs", "status:blocked"], False),
+                                (["type:maintenance", "priority:high", "area:docs"], True)):
+            with self.subTest(labels=labels, blocked=blocked), self.related_plan(issues, labels):
+                self.plan["context"]["blocked"] = blocked
+                with self.assertRaisesRegex(m.Failure, "conditional labels differ from context"):
+                    self.run_plan()
+        self.assertEqual([], self.api.writes)
+
+    def test_non_conditional_labels_other_than_three_families_still_follow_issues(self):
+        issues = {1: ["type:maintenance", "priority:high", "area:docs", "documentation", "needs:decision"]}
+        with self.related_plan(issues):
+            self.assertEqual(["area:docs", "documentation", "priority:high", "type:maintenance"],
+                             m.related_expectations(self.api, self.plan)["labels"])
 
     def test_context_conditional_labels_kept_on_existing_pr_without_explicit_labels(self):
         issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
