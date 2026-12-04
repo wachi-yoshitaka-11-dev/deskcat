@@ -217,9 +217,9 @@ Log or evidence path: この文書へ全文を掲載する。
     tree cf3fcdb4。同節の後半に、記録と異なるtoolchainを要求した場合の停止も含む
   記録本体が挙げるsha256 0f9d4918... は最後の節の実行結果である。
 Known differences from documented profile:
-  - 本記録はLinux（bash）で実行した。runbookのWindows節はADR-0005により対象外となり、
+  - 本記録はLinux（bash）で実行した。runbookのWindows節は[当時の標準OSの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0005-standard-development-os.md)により対象外となり、
     PowerShell表記のcommand例も残っていない
-  - espupは既定の`--targets all`ではなく`--targets esp32`に絞った（ADR-0002の最小環境方針）。
+  - espupは既定の`--targets all`ではなく`--targets esp32`に絞った（[当時の役割別の開発環境の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0002-role-based-development-environments.md)の最小環境方針）。
     runbookもこの形を正式なcommandとして記載している
   - ldproxyは`--version`を実装しないため、版は`cargo install --list`で確認した
   - 初回のbuild log採取は`--locked`と版pinを付けずに実行した。review指摘を受けて

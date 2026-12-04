@@ -15,9 +15,9 @@ on:
   push:
     branches:
       - main
-      # `develop`への直接commitはPull Requestを経ないため、これが無いと検査が一切走らない。
-      # CONTRIBUTINGは変更に必ずPull Requestを通すと定めるが、GitHubは直接commitを止めない。
-      # 入ってしまった場合に、壊れたlinkを`main`への昇格Pull Requestまで持ち越さない。
+      # `develop`のbranch protectionはPull Requestを必須にし、管理者にも適用している
+      # （`.github/REPOSITORY_SETTINGS.md`）。それでも設定が外れて直接commitが入った場合に、
+      # 壊れたlinkを`main`への昇格Pull Requestまで持ち越さないため、`develop`のpushでも走らせる。
       # 成果物のuploadとdeployは`github.ref == 'refs/heads/main'`でgateしているため、
       # `develop`では検証だけが走り、公開はされない。
       - develop

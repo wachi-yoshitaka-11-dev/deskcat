@@ -16,7 +16,7 @@
 既存 3 記録の `Container / VM / native:` はいずれも `VM` である
 （[ESP32 Build](2026-08-06-esp32-build-linux.md)、[CI](2026-08-10-esp32-build-ci.md)、
 [Host Rust](2026-08-10-host-rust-linux.md)）。
-[ADR-0005](../../decisions/0005-standard-development-os.md) は実機 Linux を標準と定めているが、
+[当時の標準OSの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0005-standard-development-os.md) は実機 Linux を標準と定めているが、
 **その標準環境で取得した記録が 1 件も無かった。**
 
 ## 記録

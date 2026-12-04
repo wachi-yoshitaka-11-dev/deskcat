@@ -2,7 +2,7 @@
 
 > 状態: Active
 > 適用範囲: GitHub Pagesへ公開するimage、font、その他のbinary
-> 方針: [ADR-0003](../decisions/0003-public-documentation-publishing.md)
+> 方針: [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)
 
 ## 目的
 
@@ -99,5 +99,5 @@ Assetを追加する前に、次をすべて満たす。
 | 日付 | 内容 |
 |---|---|
 | 2026-07-29 | `pages/assets/deskcat-concept.jpg`を登録。1254 x 1254から720 x 720へ縮小した版のSHA-256を記録 |
-| 2026-08-21 | `pages/assets/deskcat-paw.svg`と`favicon.ico`を登録。登録要件5のSHA-256をbinary assetへ限定し、text assetと生成binaryはdiff reviewで担保する旨を明記（[ADR-0009](../decisions/0009-pages-own-layout.md)） |
+| 2026-08-21 | `pages/assets/deskcat-paw.svg`と`favicon.ico`を登録。登録要件5のSHA-256をbinary assetへ限定し、text assetと生成binaryはdiff reviewで担保する旨を明記（[当時のPagesの自前layoutの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0009-pages-own-layout.md)） |
 | 2026-08-23 | `pages/assets/deskcat-paw-tile.svg`を登録。背景の透かしを2枚のmask layerから1枚のtileへ変更した（[#185](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/185)） |

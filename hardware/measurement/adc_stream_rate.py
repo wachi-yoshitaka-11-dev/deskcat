@@ -7,7 +7,7 @@
 正本は docs/hardware/power-budget.md の `Sample rateとlog形式` と
 `手持ち候補に固有の制約: SRAMと取得方式` であり、合格条件も要件値もここへ再掲しない。
 
-Python 3 の標準ライブラリだけを使う（ADR-0006）。pyserial は導入しない。
+Python 3 の標準ライブラリだけを使う（#913）。pyserial は導入しない。
 """
 
 from __future__ import annotations

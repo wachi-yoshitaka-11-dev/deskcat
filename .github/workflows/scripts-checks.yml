@@ -1,7 +1,7 @@
 name: Hardware scripts
 
 # どの workflow からも呼ばれていなかった、残す検査と test を走らせる（#814 の作業リストの7）。
-# **path で絞らない。**毎回走らせ、required status check にできる形にする（作業リストの8）。
+# **path で絞らない。**`develop` と `main` の required status checks にしている（作業リストの8。`.github/REPOSITORY_SETTINGS.md`）。
 # path で絞った workflow を required にすると、走らない Pull Request で check が出ず、
 # merge できなくなるか、走るべき変更で走らずに通る。
 # job の `name` は required status check の名前になるので、変えるときは branch protection も直す。

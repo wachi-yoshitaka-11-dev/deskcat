@@ -21,7 +21,7 @@
 
 | 作業 | 巡 | 内容 |
 |---|---|---|
-| [#384](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/384) | 22巡以上 | 17〜20巡で「guardの判定位置がbashとずれる」型の実体ある欠陥が出た（[ADR-0020](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/b7cb5290715eded3530c7626d92bef5df3361540/docs/decisions/0020-inspector-readonly-by-hook.md)）。別の実体ある欠陥が22巡目にも出た（`scripts/hooks/inspector_readonly_guard.py`のコメント） |
+| [#384](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/384) | 22巡以上 | 17〜20巡で「guardの判定位置がbashとずれる」型の実体ある欠陥が出た（[当時の検査subagentのread-onlyの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/b7cb5290715eded3530c7626d92bef5df3361540/docs/decisions/0020-inspector-readonly-by-hook.md)（やめた決定））。別の実体ある欠陥が22巡目にも出た（`scripts/hooks/inspector_readonly_guard.py`のコメント） |
 | [#396](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/396) | 9巡 | 9巡すべてが実体のある欠陥だった（[PR #400](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/400)） |
 | [#397](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/397) | 7巡 | 要件照合Passは7巡中5巡が0件で、早期に収束していた。残りはcommit messageの書き方と指示語の先行詞（[#398](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/398)） |
 | #389（[PR #395](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/395)） | 11巡 | 実装への指摘は2巡で尽き、残り9巡は前の巡で自分が書き足した説明文が次の巡の指摘源になったものだった |

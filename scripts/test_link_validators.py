@@ -81,7 +81,6 @@ REQUIRED_HTML = (
     "docs/backlog/index.html",
     "docs/governance/index.html",
     "docs/governance/hardware-safety-policy.html",
-    "docs/decisions/index.html",
     "docs/hardware/index.html",
     "docs/planning/index.html",
     "docs/protocol/index.html",

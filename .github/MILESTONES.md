@@ -10,7 +10,7 @@
 
 - repository安全基準をreview済み
 - Governanceと`AGENTS.md`が有効
-- ADR-0001とrepository構成が存在
+- [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md)とrepository構成が存在
 - ハードウェア情報の正式文書が存在
 - READMEとGitHub templateが存在
 - 初期backlogが準備済み

@@ -70,7 +70,7 @@ literalな全セクタ検査には`badblocks -w`（root必須・完全破壊）�
 Record ID: 2026-08-12-sd01-health-check
 Date: 2026-08-12
 Machine profile: 該当なし（Machine Profilesに部品health check用のprofileが無い）
-  適用される制約は[ADR-0005](../decisions/0005-standard-development-os.md)の
+  適用される制約は[当時の標準OSの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0005-standard-development-os.md)の
   「実機Linux」であり、これは満たしている。
 Operator role: 開発者（human）の監督下でのAI agent作業。card挿入、
   root権限を要するcommand、tool導入と撤去はhumanが実行した

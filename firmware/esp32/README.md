@@ -37,7 +37,7 @@ heartbeat と health snapshot は、いずれのbuildでもloopが動き続け�
 ## Build
 
 **commandの正本は[検証済みコマンド](../../docs/toolchains/verified-commands.md)である。**
-ESP32 Build profileの端末で、このディレクトリにて実行する。**ここへcommandを写さない**（[ADR-0018](../../docs/decisions/0018-instruction-file-structure.md)）。
+ESP32 Build profileの端末で、このディレクトリにて実行する。**ここへcommandを写さない**（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
 
 `export-esp.sh`を読み込まないと失敗する。`ESP_IDF_TOOLS_INSTALL_DIR=workspace`のため、ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。`.embuild/`と`target/`は`.gitignore`で除外し、applicationの`Cargo.lock`は追跡する。
 
@@ -50,8 +50,8 @@ ESP32 Build profileの端末で、このディレクトリにて実行する。*
 `deskcat-servo`と`deskcat-core`をpath dependencyで使う。wire protocolの実装、
 servoのhard limitとtrajectory limitingの実装、`set_expression`の表情の図形と受理の判定の順序、`accel-sample-15`のADXL345連続測定の設定値と復号・統計、tap検出の設定値と`tapped`の送出条件、BME280の生値と補正係数からの補償計算、`touch-sample-14`のXPT2046の制御byteと応答の復号を、
 それぞれhostのtestとfirmwareで1つに保つためである。
-判断の記録は[ADR-0008](../../docs/decisions/0008-firmware-protocol-crate-reuse.md)にある
-（`deskcat-servo`と、`deskcat-core`へ束ねる前の`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch`は同ADRの追記。wire protocolは、同ADRが決めた`deskcat-protocol`を`deskcat-core`の`protocol`へ移したもの。`deskcat-core`へ束ねたのは#903）。
+判断の記録は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)にある
+（`deskcat-servo`と、`deskcat-core`へ束ねる前の`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch`は元の決定の追記。wire protocolは、元の決定が決めた`deskcat-protocol`を`deskcat-core`の`protocol`へ移したもの。`deskcat-core`へ束ねたのは#903）。
 
 ```toml
 deskcat-servo = { path = "../../crates/deskcat-servo" }

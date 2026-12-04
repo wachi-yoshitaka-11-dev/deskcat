@@ -73,7 +73,7 @@ bot／noreply形式のmailboxを例外とする。接尾辞だけがbot形のmai
 | `test_table_columns.py` | 上記2つの穴（エスケープしたパイプを区切りと数える／末尾パイプ省略で1セルずれる）を実在した事故の形で再現する単体testと、fixture repositoryへ実際にcommitして子processで起動し、exit codeと診断（file:line、header列数、実列数）まで検査する回帰test | Pages workflowとlocal |
 | `report_promotion_closing_keywords.py` | base が`main`の昇格Pull Requestで、範囲内commitに含まれる`Closes #N`等のclosing keywordを検出して**報告のみ**行う（[#289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/289)）。`closingIssuesReferences`はPull Request本文からしか計算されず、範囲内の個々のcommitは見ない。**mergeを止めない。検出しても消せない**（共有branchの履歴を書き換えない）。`--check-issue-state`で参照先Issueの状態（OPEN／CLOSED）を`gh`で確認できる（既定では確認しない。CIのjobは`gh`の認証を持たないため付けない） | Promotion closing keywords workflowとlocal |
 | `test_promotion_closing_keywords.py` | closing keyword検出（大小文字、複数keyword、`disclose`等の語の一部を拾わないこと）の単体testと、fixture repositoryへ実際にcommitして子processで起動し、常にexit 0（報告のみ）であることを検証する回帰test | Pages workflowとlocal |
-| `scan_procurement_mentions.py` | GitHubのIssue／Pull Request本文・commentから、調達状態を示す語（`docs/hardware/tbd-register.md`のcommand 3)群Aと同じ語）を走査し**報告のみ**行う（[#289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/289)）。同文書のcommand 3)は`docs/hardware docs/decisions docs/toolchains`のtracked Markdownしか見ず、GitHub側のIssue本文・PR本文・commentはどの引数にも入らない。**走査語はtbd-register.mdの群A行から読み取り、ここへ複製しない**（複製すると同文書が警告する「片方だけを広げた状態で走査したと言えてしまう」形になる）。ヒットの分類は`tbd-register.md`の区別の基準に従って人が行う。**CIには組み込まない**（GitHub APIのrate limitが未測定であり、走査頻度は手動運用とする）。`gh`をsubprocessで呼ぶため実行には認証済みの`gh`が要る | local（手動実行） |
+| `scan_procurement_mentions.py` | GitHubのIssue／Pull Request本文・commentから、調達状態を示す語（`docs/hardware/tbd-register.md`のcommand 3)群Aと同じ語）を走査し**報告のみ**行う（[#289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/289)）。同文書のcommand 3)は`docs/hardware docs/toolchains`のtracked Markdownしか見ず、GitHub側のIssue本文・PR本文・commentはどの引数にも入らない。**走査語はtbd-register.mdの群A行から読み取り、ここへ複製しない**（複製すると同文書が警告する「片方だけを広げた状態で走査したと言えてしまう」形になる）。ヒットの分類は`tbd-register.md`の区別の基準に従って人が行う。**CIには組み込まない**（GitHub APIのrate limitが未測定であり、走査頻度は手動運用とする）。`gh`をsubprocessで呼ぶため実行には認証済みの`gh`が要る | local（手動実行） |
 | `test_procurement_mentions.py` | 語の一覧抽出（実repositoryの`tbd-register.md`に対して行う）、pattern構築、`gh api graphql`のpagination・本文/comment両方のヒット検出を、`_run_gh`をmockして検証する回帰test。networkへは出ない | Pages workflowとlocal |
 | `test_instruction_entrypoint.py` | このrepository自身のindexが契約を満たすことと、mode 120000のentry、link先のpath文字列だけの内容、CRLF、未追跡のそれぞれで上のscriptが失敗することを検証する。fixtureはmode 120000をGit indexへ直接登録するため、OSのsymlink作成権限に依存しない。**modeと内容は独立に検査する**（片方だけを直して通らないことを確認する） | Pages workflowとlocal |
 | `check_wiring_figure_sync.py` | `docs/hardware/experiment-log.md`の`Wiring revision`の行が追加・変更され、`hardware/breadboard/layout.svg`が変わっていなければ落とす。**字句だけで判定し、図が記録と合うかは見ない。**図に関係しない変更は、Pull Request本文の`Wiring-Figure: not-applicable <理由>`（10字以上。`<...>`の雛形のままは不可）で通す。diffの起点はmerge base | Wiring figure sync workflowとlocal |
@@ -100,7 +100,7 @@ bot／noreply形式のmailboxを例外とする。接尾辞だけがbot形のmai
 
 ## 実行環境の前提
 
-**Python 3の標準ライブラリだけ**を前提とする（[ADR-0006](../docs/decisions/0006-validation-script-language.md)）。
+**Python 3の標準ライブラリだけ**を前提とする（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
 サードパーティpackageを導入しない。virtualenvも要らない。
 
 Localでのbuild前検査:
@@ -171,7 +171,7 @@ sourceのASCII art（`FAVICON_ART_32`／`FAVICON_ART_16`）から組み立てる
 別の手段で押さえている。
 
 `_site/`にも`.pages-src/`と同じ拡張子allowlistとsize上限を課す。上のsummaryは
-2026-08-21時点の実測である（自前layout導入後。[ADR-0009](../docs/decisions/0009-pages-own-layout.md)）。
+2026-08-21時点の実測である（自前layout導入後。[当時のPagesの自前layoutの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0009-pages-own-layout.md)）。
 7種類すべてが許可済み・上限内であり、どちらの判定も現状no-opである。Jekyllやpluginが
 将来別の拡張子を生成したときに、気付かないまま公開せず止めるために置いている。
 

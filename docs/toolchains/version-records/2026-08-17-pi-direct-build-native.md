@@ -611,7 +611,7 @@ Next action:
 **profile 文書と runbook のどちらにも、対象機の shell へ到達する手段の記述が無い。**
 [Machine Profiles](../machine-profiles.md) が `実機 Linux に限る` と `人間の監視` を課すのは
 `ESP32 Flash / HIL` profile であり、`Raspberry Pi Direct Build` には課していない。
-[ADR-0005](../../decisions/0005-standard-development-os.md) の container / VM に関する制限も
+[当時の標準OSの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0005-standard-development-os.md) の container / VM に関する制限も
 「Raspberry Pi 側の 2 profile は対象外」と定めている。
 [runbook](../../runbooks/raspberry-pi-development-machine-setup.md) は開始条件に
 「安定した電源と network がある」を挙げるが、shell への到達手段には触れていない。

@@ -27,7 +27,7 @@
 | `rail_logger.py` | **Raspberry Pi 側。**`vcgencmd` を一定間隔で polling し、再起動をまたいで残る CSV へ追記する |
 
 `adc_stream_rate.py` は **Python 3 の標準ライブラリだけ**を使う
-（[ADR-0006](../../docs/decisions/0006-validation-script-language.md)）。`pyserial` は導入しない。
+（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。`pyserial` は導入しない。
 
 ## なぜ burst capture ではなく連続 streaming か
 
@@ -38,7 +38,7 @@ ESP32 側が burst capture を採った理由がそもそも当てはまらな�
 
 ## 前提
 
-- 実機 Linux（[ADR-0005](../../docs/decisions/0005-standard-development-os.md)）
+- 実機 Linux（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）
 - `arduino-cli` と `arduino:avr` core。導入した版は Version Record へ記録する
 - serial device を開ける権限。`dialout` group へ追加したうえで、**再 login していない session では
   `sg dialout -c '...'` で包む**

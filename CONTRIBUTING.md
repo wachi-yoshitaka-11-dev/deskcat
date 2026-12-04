@@ -121,7 +121,7 @@ Issue不要の側でも、人間の承認が要るかは[Pull Requestのレビ�
 **「言い回しの修正」と「意味の変更」の境界は機械的に判定できない。**
 **迷ったら「意味を変えるもの」として扱う。**
 
-**repositoryへの変更は、必ずPull Requestを通す。**Pull Requestを省いて`develop`へ入れる経路は設けない。**これは規則であり、今はGitHubもhookも直接pushを止めない**（`develop`には必須reviewも必須checkも無い。必須checkは[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8で置く）。
+**repositoryへの変更は、必ずPull Requestを通す。**Pull Requestを省いて`develop`へ入れる経路は設けない。`develop`のbranch protectionでPull Requestを必須にし、管理者にも適用している（`enforce_admins`は`true`。[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。**管理者の直接pushが実際に拒まれることは、まだ試していない。**値は[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)にある。
 boardのmetadata記入漏れはrepositoryの変更ではないため、Pull Requestという単位が無い。
 
 ## 承認の区分
@@ -653,8 +653,10 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 ### Pull Requestのレビュー
 
 - **CI（lint、test、build）が通らない間はmergeしない。**`develop`と`main`のbranch protectionに
-  required status checksを置く（所有者の規則）。**まだ置いていない**（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の
-  作業リストの8）。置くまでは、CIが赤でもGitHubはmergeを止めない。
+  required status checksを置いている（所有者の規則。[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。
+  required にしているのは、pathで絞らないcheckだけである（どのcheckかは[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
+  pathで絞っているPages・Firmware・Hostのcheckはrequiredでないので、赤でもGitHubはmergeを止めない。赤のままmergeしない。
+  `main`は`enforce_admins`が`false`なので、管理者はrequiredのcheckが通らなくてもmergeできる。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
   `--comment`は、作業者が見る前にすべての指摘を公開の行に投稿するので、[SECURITY.md](SECURITY.md)が
   公開しないとする中身を含む指摘を、投稿の前に外せないためである（[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)）。
@@ -793,9 +795,9 @@ base が`develop`でも`main`でも適用する。
 未解決threadが1件でもあれば`mergeStateStatus`が`BLOCKED`になり、mergeできない。
 **手作業でthreadを数える必要はない。**
 
-**ただし強制されるのは管理者以外である。**`develop`は`enforce_admins`を`false`にしており
-（[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）、
-管理者は`BLOCKED`のままmergeできる。**未解決を残してmergeしない。**範囲外の指摘はPre-existingとして
+**ただし`main`で強制されるのは管理者以外である。**`develop`は`enforce_admins`を`true`にしており管理者にも強制するが、
+`main`は`false`である（[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
+`main`では管理者は`BLOCKED`のままmergeできる。**未解決を残してmergeしない。**範囲外の指摘はPre-existingとして
 追跡Issueへ回してからresolveする（[指摘の重さと扱い](#指摘の重さと扱い)）。
 
 **threadは、直すか、理由を書いてresolveする。**理由を書かずにresolveしない。

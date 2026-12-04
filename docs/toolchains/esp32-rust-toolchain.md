@@ -96,8 +96,8 @@ ESP-WROOM-32D の datasheet v2.7 には **PSRAM を内蔵する variant の記�
 - SDK を workspace 管理にして、端末全体の外部 `IDF_PATH` 依存を減らす。
 - simulator、container、CI は最小 build の成立後に独立して判断する。
   **このうち simulator（Wokwi）は判断済みである。**`Wokwi` は `false` のまま据え置く
-  （[ADR-0022](../decisions/0022-wokwi-not-a-ci-simulation-gate.md)）。
-  **判断の範囲と理由は同 ADR が持つ。ここへ複製しない。**
+  （[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
+  **判断の範囲と理由は同Issueが持つ。ここへ複製しない。**
 - `master` の ESP-IDF は再現性と公式サポートの観点から選ばない。
 
 なお、この表の値は上記 template commit における各項目の default と一致する。2026-08-06 時点の [ESP-IDF stable ドキュメント](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/index.html)は v6.0.2 を指していたが、review 済み commit が提示する `v5.5.3` を採用した。最新版を自動的に採用しない方針（[更新規則](README.md#更新規則)）に従う。この stable の値は時間とともに変わるため、比較する場合は再取得して日付とともに記録する。
@@ -120,7 +120,7 @@ ESP-WROOM-32D の datasheet v2.7 には **PSRAM を内蔵する variant の記�
 - `esptool` は flash を行う端末だけで必須。**chip 識別の確認に要る**（[chip 識別の満たし方](#chip-識別の満たし方)）。**`espflash` では代替できない。****2026-08-20 に、pin 済み ESP-IDF v5.5.3 の tool 一式へ含まれることを確認した**（`esptool` 4.12.0。追加導入は不要）。記録は [Version Record](version-records/2026-08-20-esp32-flash-boot-native.md)
 - `cargo-espflash` は任意。初期手順では command surface を増やさない
 
-host は [ADR-0005](../decisions/0005-standard-development-os.md) の標準OS である実機 Linux を対象とする。ESP-IDF が公式に列挙する OS package と、`espup` が出力する environment export が必要になる。
+host は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) の標準OS である実機 Linux を対象とする。ESP-IDF が公式に列挙する OS package と、`espup` が出力する environment export が必要になる。
 
 詳細は [ESP32 開発端末セットアップ](../runbooks/esp32-development-machine-setup.md) を参照する。
 
@@ -216,7 +216,7 @@ lockfile、clean build）をすべて記録している。
   「container で得た結果を実機の根拠として扱わない」という制限は、**flash と実機試験に掛かる**ものである
 - 本記録は build-only であり、flash、serial monitor、実機起動を一切主張しない。それらは #6 の範囲である
 
-標準OSは [ADR-0005](../decisions/0005-standard-development-os.md) により実機 Linux であり、
+標準OSは [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により実機 Linux であり、
 Windows は対象外のため再現対象に含めない。**CI は Windows ではなく Linux であり、この除外に当たらない。**
 
 **CI だけでは `Verified` へ上げられなかった。**残っていた chip の識別は CI では代替できず、**実機での flash を要した。**2026-08-20 に実機 Linux で実施して満たしたため昇格した。**「CI が通ったから昇格できる」ではない。**

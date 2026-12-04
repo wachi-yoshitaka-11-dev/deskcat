@@ -91,6 +91,6 @@ top-level directoryを列挙すると検査対象と起動条件がずれる。�
 - `.embuild`はcacheしない。理由はworkflow内のコメントを参照する。
 - flashとserial monitorは実行しない。
 
-required status checkの必須化はまだ行っていない。CIの安定を確認してから別途判断する。
+required status checkにしているcheckと、pathで絞るworkflowをrequiredにしない理由は[Repository設定](../REPOSITORY_SETTINGS.md)にある。
 
 Hardware-in-the-Loop testは通常のhosted CIから分離する。

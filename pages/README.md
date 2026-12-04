@@ -16,7 +16,7 @@
   - 実機の外観、部品構成、動作を示すものではない旨を、page上へ明記する。
   - [公開asset register](../docs/governance/published-asset-register.md)へ出所と再配布許諾を登録する。
 
-Concept素材を許すのは、[ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)の判断要因「新規参加者が主要文書へ辿りやすくする」に資するためである。装飾のために技術的な断りを省略してはならない。
+Concept素材を許すのは、[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)の公開の決定の判断要因「新規参加者が主要文書へ辿りやすくする」に資するためである。装飾のために技術的な断りを省略してはならない。
 
 ## 公開対象
 
@@ -49,7 +49,7 @@ Hardware写真や技術図のような文書向けimageはここへ置かない�
 
 ## Layoutとstylesheet
 
-[ADR-0009](../docs/decisions/0009-pages-own-layout.md)に従い、**layoutとstylesheetの正本はこのdirectoryにある。**themeのlayoutもSCSSも生成siteへ届かない。
+[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)の自前layoutの決定に従い、**layoutとstylesheetの正本はこのdirectoryにある。**themeのlayoutもSCSSも生成siteへ届かない。
 
 `pages/_layouts/`には次の3枚だけを置く。公開対象は`scripts/prepare_pages.py`の`PORTAL_LAYOUTS`が列挙したexact pathに限られ、列挙外のfileを置くとbuildが失敗する。
 
@@ -90,4 +90,4 @@ pageが`post`へ落ちることはなく、postが`page`へ落ちることもな
 
 `scripts/validate_doc_links.py`はrepository全体の追跡Markdownを検査する。そのうちlinkをstaging root基準で解決するのは、この2 fileだけである。他のfileのlinkは、そのfile自身の位置から解決する。link先を変更したら同scriptを実行する。
 
-方針は[ADR-0003](../docs/decisions/0003-public-documentation-publishing.md)、操作手順は[GitHub Pages公開runbook](../docs/runbooks/github-pages-publishing.md)を参照する。
+方針は[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)、操作手順は[GitHub Pages公開runbook](../docs/runbooks/github-pages-publishing.md)を参照する。

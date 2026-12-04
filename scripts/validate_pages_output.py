@@ -24,7 +24,6 @@ REQUIRED_FILES = (
     "docs/backlog/index.html",
     "docs/governance/index.html",
     "docs/governance/hardware-safety-policy.html",
-    "docs/decisions/index.html",
     "docs/hardware/index.html",
     "docs/planning/index.html",
     "docs/protocol/index.html",
@@ -47,11 +46,11 @@ NAVIGATION_ATTRIBUTES = frozenset({"href", "src", "xlink:href"})
 # `Trim()`へ渡すURL前後の文字。ASCII制御文字と空白だけを対象にする。
 URL_TRIM_CHARACTERS = "".join(chr(code) for code in range(0x00, 0x21))
 
-# ADR-0009: layoutとstylesheetは自前で持ち、themeの出力は生成siteへ届かない。
+# #914 の自前layoutの決定: layoutとstylesheetは自前で持ち、themeの出力は生成siteへ届かない。
 # 再びtheme SCSSをimportすると、これらの識別子が生成CSSへ現れる。
 #
 # **配色やfontを一般に禁止するものではない。**themeが戻ってきたことの目印だけを見る。
-# 検査対象をCSSに限るのは、`docs/`の文書がADR-0009やrunbookの中でこれらの語を
+# 検査対象をCSSに限るのは、`docs/`の文書が決定やrunbookの中でこれらの語を
 # 引用しており、HTMLやMarkdownまで対象にすると自分の文書で落ちるためである。
 THEME_LEAK_MARKERS = (
     "#157878",  # Caymanのteal。`.page-header`のgradientと`theme-color`に出る
