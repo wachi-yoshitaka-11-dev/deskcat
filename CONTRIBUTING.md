@@ -511,12 +511,12 @@ commitの参照が自動で出るが、何が済んで何が残ったかは書�
   条件だけである。満たしていない条件には付けない。
 - Issueをcloseする場合は、上の手順に従い、このコメントは要らない。
 
-作成時に、対応するIssueと同じassignee・labelを設定し、Projects v2 board
+作成時に、対応するIssueと同じassigneeと、下の文の範囲のlabelを設定し、Projects v2 board
 （`deskcat`、`https://github.com/users/wachi-yoshitaka-11-dev/projects/5`）へitemとして
 追加して`Status`を設定する。boardが進行管理の正本であり、boardに無いPull Requestは
 `Pull request merged` workflowの対象にならず、merge済みかどうかがboard上で追えない。
 **milestoneは設定しない**（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。
-Issueから写すlabelは`area:*`・`type:*`・`priority:*`だけである。`status:blocked`／`needs:*`は写さず、[起票時に設定する項目](#起票時に設定する項目)の「該当時のみ」に従い、そのPull Requestに当てはまるときだけ付ける（[#946](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/946)）。
+Issueから写すlabelは`area:*`・`type:*`・`priority:*`だけである。`status:blocked`／`needs:*`は写さず、[起票時に設定する項目](#起票時に設定する項目)の「該当時のみ」に従い、そのPull Requestに当てはまるときだけ付ける。`scripts/github_metadata.py`では、planの`context`（または`expected`）に明示したときだけ付く（[#946](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/946)）。
 
 labelは[labelは必ず付ける](#labelは必ず付ける)に従い、`gh pr create --label`で指定する。
 **時期の縛りは無い**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。

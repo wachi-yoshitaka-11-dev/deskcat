@@ -68,7 +68,7 @@ Issue templateの表示名を明示する場合はplanの`template`へ書く。
 完全なexpected（label/assignee/Status/両日付、Issueならmilestone）とcontextが必要。
 PRのStart dateには`@created`を使える。contextの`related_issues`へ対応Issue番号の配列を
 指定すると現在のlabel/assigneeをAPIで照合する。昇格で複数typeになることを拒否しない。
-対応Issueから写すlabelは`area:*`・`type:*`・`priority:*`だけである。`status:*`・`needs:*`は、`expected`の`labels`へ明示したときだけPRに付く（[#946](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/946)）。
+対応Issueから写すlabelは`area:*`・`type:*`・`priority:*`だけで、ほかのlabelは写さない。`status:blocked`・`needs:*`は、planの`context`（`labels`を書くときは`expected`）に明示したときだけPRに付く（[#946](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/946)）。
 対応Issueや条件付きlabelの意味を本文の正規表現だけから推定しない。
 
 closeは`state: closed`、`Status: Done`、`Target date: @closed`を同じplanへ書く。

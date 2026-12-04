@@ -440,8 +440,10 @@ def validate_plan(plan):
 
 
 # #946: only these label families follow the corresponding Issues onto a PR.
-# status:*/needs:* apply "only when relevant" (CONTRIBUTING), so a PR gets them
-# only when the plan names them in expected.labels.
+# Any other label (status:*, needs:*, legacy ones such as `bug`) is not copied:
+# status:blocked/needs:* apply "only when relevant" (CONTRIBUTING), so a PR gets
+# them only when the plan states them, in expected.labels or, when labels are
+# omitted, in context.blocked/context.needs.
 INHERITED_LABEL_PREFIXES = ("area:", "type:", "priority:")
 
 
@@ -465,6 +467,8 @@ def related_expectations(api, plan):
                 compared = explicit
             if field in expected and compared != derived:
                 raise Failure("PR " + field + " differs from explicitly corresponding Issues; resolve scope first")
+            if field == "labels" and "labels" not in expected:
+                explicit = context.get("needs", []) + (["status:blocked"] if context.get("blocked") else [])
             expected[field] = sorted(set(derived) | set(explicit))
     return expected
 

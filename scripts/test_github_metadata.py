@@ -414,6 +414,15 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(m.Failure, "differs from explicitly corresponding Issues"):
                 m.related_expectations(self.api, self.plan)
 
+    def test_context_conditional_labels_kept_on_existing_pr_without_explicit_labels(self):
+        issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
+        with self.related_plan(issues):
+            self.plan["context"].update(blocked=True, needs=["needs:decision"])
+            self.api.r["labels"] += [{"name": "status:blocked"}, {"name": "needs:decision"}]
+            self.assertEqual([], self.run_plan()["findings"])
+        self.assertEqual(["area:docs", "needs:decision", "priority:high", "status:blocked", "type:maintenance"],
+                         m.actual(self.api.r, None)["labels"])
+
     def test_cli_exit_codes_and_error_snapshot(self):
         output = Path(self.directory.name) / "audit.json"
         with patch.object(m, "GitHub", return_value=self.api), patch.object(m, "snapshot", side_effect=m.Failure("denied")), patch("sys.stderr"):
