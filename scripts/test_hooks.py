@@ -3235,10 +3235,12 @@ class CodeRabbitGateTests(unittest.TestCase):
 
 
 class CodeRabbitGateWordTests(unittest.TestCase):
-    """`gh api`の生のcommandに`coderabbit`の語とbackslashの両方があれば、少なくとも`ask`にする（#947。判断：TL）。
+    """`gh api`の本文の値に`coderabbit`の語とbackslashの両方があれば、少なくとも`ask`にする（#947。判断：TL）。
 
     GraphQLの`query`の文字列リテラルのescapeで、今の判定をすり抜ける形を止める。
     **読み解かない。**判定は#947 の前（`08ffa98f`）のままで、そこで通っていたものだけを`ask`に上げる。
+    見るのは本文の値だけである（`-f`／`-F`の値、`-F key=@<path>`のfileの中身、`--input`のJSONを解いた文字列）。
+    `--jq`などの本文でない値と宛先のpathは見ない。
     """
 
     B = "\\"  # GraphQLのリテラルの中のbackslash
@@ -3288,8 +3290,8 @@ class CodeRabbitGateWordTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertEqual(self._decision(command), expected, command)
 
-    def test_files_are_read_raw(self):
-        """`--input`と`-F key=@<path>`で読むfileの中身も見る。"""
+    def test_file_bodies_are_read(self):
+        """`--input`（JSONを解いた文字列）と`-F key=@<path>`で読むfileの中身も見る。"""
         a = self._query("@coderabbitai " + self.B + "u0072eview")
         with tempfile.TemporaryDirectory() as directory:
             payload = Path(directory) / "a.json"
