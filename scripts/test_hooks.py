@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -3232,6 +3233,173 @@ class CodeRabbitGateTests(unittest.TestCase):
                 self.assertEqual(
                     output["hookSpecificOutput"]["permissionDecision"], "ask"
                 )
+
+
+class CodeRabbitGateBackslashTests(unittest.TestCase):
+    """`gh api`の本文の値にbackslashが1つでもあれば、語の有無によらず`ask`にする（#947。判断：TL）。
+
+    GraphQLの`query`の文字列リテラルのescapeで、今の判定をすり抜ける形を止める。
+    `coderabbit`の語そのものをescapeで書く形も含む（CodeRabbitの#958のLinked Issuesの指摘）。
+    **読み解かない。**判定は#947 の前（`08ffa98f`）のままで、そこで通っていたものだけを`ask`に上げる。
+    見るのは本文の値だけである（`-f`／`-F`の値、`-F key=@<path>`のfileの中身、`--input`のJSONを解いた文字列）。
+    `--jq`などの本文でない値と宛先のpathは見ない。
+    """
+
+    B = "\\"  # GraphQLのリテラルの中のbackslash
+
+    @classmethod
+    def _query(cls, literal):
+        return (
+            'mutation { addComment(input: {subjectId: "PR_x", body: "%s"}) '
+            "{ clientMutationId } }" % literal
+        )
+
+    def _decision(self, command):
+        code, output = _invoke(CODERABBIT_GATE, command)
+        self.assertEqual(code, 0, command)
+        return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
+
+    def test_escaped_bodies_are_not_passed(self):
+        """Issue #947 の再現の例A〜Fと、自己レビューで出た形。どれも素通りしない。
+
+        `08ffa98f`ではA・B・block string・まとめたoption・`graphql?x=1`が素通りした。
+        """
+        B = self.B
+        a = self._query("@coderabbitai " + B + "u0072eview")
+        for name, command, expected in (
+            ("A（実際はbare）", "gh api graphql -f " + shlex.quote("query=" + a), "ask"),
+            ("B（実際はfull）", "gh api graphql -f " + shlex.quote(
+                "query=" + self._query("@coderabbitai full" + B + "u0020review")), "ask"),
+            # 残る形：escapeを含む正当な`full review`は、生の文の`review`で`deny`になる（直す前から）。
+            ("C（実際はfull）", "gh api graphql -f " + shlex.quote(
+                "query=" + self._query("@coderabbitai " + B + "u0066ull review")), "deny"),
+            ("D（実際はbare）", "gh api graphql -f " + shlex.quote(
+                "query=" + self._query("@coderabbitai " + B + "u0072eview" + B + "n full review")), "ask"),
+            # 残る形：`review`の無い本文を、生の文で`bare`と読む（直す前から。止めすぎの側）。
+            ("E（実際はreviewなし）", "gh api graphql -f " + shlex.quote(
+                "query=" + self._query("@coderabbitai full" + B + "n review")), "deny"),
+            ("F（escapeなし）", "gh api graphql -f " + shlex.quote(
+                "query=" + self._query("@coderabbitai full review")), "ask"),
+            ("block string", "gh api graphql -f " + shlex.quote(
+                'query=mutation { a(body: """@coderabbitai ' + B + 'u0072eview""") }'), "ask"),
+            ("まとめたoption", "gh api -iX POST graphql -f " + shlex.quote("query=" + a), "ask"),
+            ("宛先のquery string", "gh api 'graphql?x=1' -f " + shlex.quote("query=" + a), "ask"),
+            ("RESTのquery=", "gh api repos/o/r/issues/1/comments -f "
+             + shlex.quote('query=@coderabbitai "full review"'), "ask"),
+            ("大文字", "gh api graphql -f " + shlex.quote(
+                "query=" + self._query("@CodeRabbitAI " + B + "u0072eview")), "ask"),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(self._decision(command), expected, command)
+
+    def test_file_bodies_are_read(self):
+        """`--input`（JSONを解いた文字列）と`-F key=@<path>`で読むfileの中身も見る。"""
+        a = self._query("@coderabbitai " + self.B + "u0072eview")
+        with tempfile.TemporaryDirectory() as directory:
+            payload = Path(directory) / "a.json"
+            payload.write_text(json.dumps({"query": a}), encoding="utf-8")
+            raw = Path(directory) / "a.graphql"
+            raw.write_text(a, encoding="utf-8")
+            for command in (
+                f"gh api graphql --input {payload}",
+                f"gh api graphql -F query=@{raw}",
+                f"gh api graphql --field=query=@{raw}",
+            ):
+                with self.subTest(command=command):
+                    self.assertEqual(self._decision(command), "ask")
+
+    def test_word_without_backslash_is_judged_as_before(self):
+        """語はあるがbackslashが無い`gh api`は、今までどおり判定する（`rate limit`は素通り）。"""
+        with tempfile.TemporaryDirectory() as directory:
+            payload = Path(directory) / "r.json"
+            payload.write_text('{"body": "@coderabbitai rate limit"}', encoding="utf-8")
+            for command in (
+                "gh api repos/o/r/issues/1/comments -f 'body=@coderabbitai rate limit'",
+                f"gh api repos/o/r/issues/1/comments --input {payload}",
+                "gh api graphql -f " + shlex.quote(
+                    "query=" + self._query("@coderabbitai rate limit")),
+            ):
+                with self.subTest(command=command):
+                    self.assertIsNone(self._decision(command))
+        # 同じ`rate limit`でも、backslashがあれば`ask`（escapeの中身を判定しきれないため）。
+        self.assertEqual(self._decision(
+            "gh api graphql -f " + shlex.quote(
+                "query=" + self._query("@coderabbitai rate limit" + self.B + "n"))
+        ), "ask")
+
+    def test_backslash_outside_the_body_is_not_read(self):
+        """本文でない値（`--jq`）のbackslashと、`--input`のJSONのescapeでは`ask`にしない（TLの判断）。
+
+        CodeRabbitの状態を読むだけの呼び出しと、複数行の本文の`--input`は、今までどおり通る。
+        GraphQLの`query`の`\\u0072`は、JSONを解いた後も残るので今までどおり`ask`になる。
+        """
+        for command in (
+            "gh api \"repos/o/r/commits/abc/check-runs\" --jq "
+            + shlex.quote('.check_runs[]|select(.app.slug=="coderabbitai")|"' + self.B
+                          + '(.status) ' + self.B + '(.conclusion)"'),
+            "gh api --paginate repos/o/r/issues/1/comments --jq "
+            + shlex.quote('.[]|select(.user.login=="coderabbitai[bot]")|"' + self.B + '(.created_at)"'),
+        ):
+            with self.subTest(command=command):
+                self.assertIn(self.B, command)
+                self.assertIsNone(self._decision(command))
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "b.json"
+            body.write_text(
+                json.dumps({"body": "CodeRabbit のreview枠\n二行目"}), encoding="utf-8"
+            )
+            self.assertIn(self.B, body.read_text(encoding="utf-8"))
+            self.assertIsNone(self._decision(
+                f"gh api -X PATCH repos/o/r/issues/947 --input {body}"
+            ))
+            query = Path(directory) / "q.json"
+            query.write_text(
+                json.dumps({"query": self._query("@coderabbitai " + self.B + "u0072eview")}),
+                encoding="utf-8",
+            )
+            self.assertEqual(self._decision(f"gh api graphql --input {query}"), "ask")
+
+    def test_escaped_word_is_not_passed(self):
+        """語そのものをescapeで書く形は、`-f`でも`--input`でも`ask`になる（#958のCodeRabbitの指摘）。"""
+        B = self.B
+        query = self._query("@" + B + "u0063oderabbitai " + B + "u0072eview")
+        self.assertNotIn("coderabbit", query.lower())
+        self.assertEqual(self._decision(
+            "gh api graphql -f " + shlex.quote("query=" + query)), "ask")
+        with tempfile.TemporaryDirectory() as directory:
+            payload = Path(directory) / "w.json"
+            payload.write_text(json.dumps({"query": query}), encoding="utf-8")
+            self.assertEqual(self._decision(f"gh api graphql --input {payload}"), "ask")
+
+    def test_backslash_without_the_word_is_asked(self):
+        """語の無い本文でも、backslashがあれば`ask`になる（意図どおり。判断：TL）。"""
+        B = self.B
+        for command in (
+            "gh api graphql -f " + shlex.quote("query=" + self._query("hello " + B + "u0072eview")),
+            "gh api repos/o/r/issues/1/comments -f " + shlex.quote("body=C:" + B + "path"),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+
+    def test_api_without_backslash_is_allowed(self):
+        """backslashも`coderabbit`の語も無い`gh api`は、今までどおり通る。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "n.json"
+            body.write_text(json.dumps({"body": "日本語の本文\n二行目"}), encoding="utf-8")
+            self.assertIsNone(self._decision(f"gh api -X PATCH repos/o/r/issues/1 --input {body}"))
+        for command in (
+            "gh api graphql -f " + shlex.quote("query=" + self._query("hello review")),
+            "gh api repos/o/r/issues/1/comments -f 'body=thanks'",
+            "gh api -X POST repos/o/r/issues/1/labels -f 'labels[]=bug'",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+
+    def test_read_only_api_is_still_allowed(self):
+        """読み取りと明示した`gh api`は、`coderabbit`の語があっても見ない（今までどおり）。"""
+        self.assertIsNone(self._decision(
+            "gh api -X GET repos/o/r/commits/abc/check-runs -f 'check_name=CodeRabbit'"
+        ))
 
 
 class GlobalOptionTests(unittest.TestCase):
