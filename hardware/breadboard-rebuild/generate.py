@@ -11,7 +11,7 @@
   つながる範囲ごとに、ピン・板の外の端・抵抗とLEDの端が期待する信号名が1つにそろう（混ざらない）。
   逆に、同じ信号名の端はすべて1つの導体につながる（断線しない）。
 
-使い方: `python3 hardware/breadboard-rebuild/generate.py`（標準ライブラリだけを使う。ADR-0006）。
+使い方: `python3 hardware/breadboard-rebuild/generate.py`（標準ライブラリだけを使う。#913）。
 `--check` を付けると、検査だけを行い、生成した内容が file と一致するかを確かめる。
 """
 

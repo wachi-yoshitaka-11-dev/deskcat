@@ -33,12 +33,12 @@
 //!
 //! # register・timingの根拠
 //!
-//! tap検出のレジスタ（`crate::accel`の`configure_tap`・`read_int_source`）の出所は、`deskcat_tap`のcrate docが持つ
+//! tap検出のレジスタ（`crate::accel`の`configure_tap`・`read_int_source`）の出所は、`deskcat_core::sensor::tap`のmodule docが持つ
 //! （**Rev. 0**を読んだ。**Rev. Gと同じかは独立に確認していない**）。
 //!
-//! 連続測定のregister（`configure_sampling`・`read_fifo_status`・`read_sample_bytes`）の出所は、`deskcat_accel`のcrate docが持つ
+//! 連続測定のregister（`configure_sampling`・`read_fifo_status`・`read_sample_bytes`）の出所は、`deskcat_core::sensor::accel`のmodule docが持つ
 //! （**Rev. E**を読んだ。**Rev. Gと同じかは独立に確認していない**）。連続測定も`read_int_source`でOverrunを読む。
-//! addressは上のtapと同じ`deskcat_tap::REG_INT_SOURCE`で、Overrun（D0）の読み方の出所は`deskcat_accel`のcrate docである。
+//! addressは上のtapと同じ`deskcat_core::sensor::tap::REG_INT_SOURCE`で、Overrun（D0）の読み方の出所は`deskcat_core::sensor::accel`のmodule docである。
 //!
 //! 一次資料は**Analog Devices ADXL345 Data Sheet Rev. G**
 //! （<https://www.analog.com/media/en/technical-documentation/data-sheets/adxl345.pdf>、
@@ -123,49 +123,49 @@ impl Adxl345 {
         Ok(buf[0])
     }
 
-    /// tap検出の設定を書く（`deskcat_tap::shake::registers`の順。`shake`が`None`なら`deskcat_tap::SETUP`と同じ）。
+    /// tap検出の設定を書く（`deskcat_core::sensor::tap::shake::registers`の順。`shake`が`None`なら`deskcat_core::sensor::tap::SETUP`と同じ）。
     /// 最初に失敗した書き込みで止めて`Err`を返す。1 transactionごとに[`READ_TIMEOUT_TICKS`]で有限時間に返る。
     /// `shake`が`Some`のときは、揺れの設定も書く（書くregisterは`registers`が持つ。ここへ再掲しない）。
     pub fn configure_tap(
         &self,
         i2c: &mut I2cDriver<'_>,
-        shake: Option<&deskcat_tap::shake::ShakeConfig>,
+        shake: Option<&deskcat_core::sensor::tap::shake::ShakeConfig>,
     ) -> Result<(), EspError> {
-        for &(register, value) in deskcat_tap::shake::registers(shake).as_slice() {
+        for &(register, value) in deskcat_core::sensor::tap::shake::registers(shake).as_slice() {
             i2c.write(self.address, &[register, value], READ_TIMEOUT_TICKS)?;
         }
         Ok(())
     }
 
-    /// `INT_SOURCE`（`0x30`）を読む。**読むとtapのbitが消える**（`deskcat_tap`のcrate doc）。
+    /// `INT_SOURCE`（`0x30`）を読む。**読むとtapのbitが消える**（`deskcat_core::sensor::tap`のmodule doc）。
     pub fn read_int_source(&self, i2c: &mut I2cDriver<'_>) -> Result<u8, EspError> {
         let mut buf = [0u8; 1];
         i2c.write_read(
             self.address,
-            &[deskcat_tap::REG_INT_SOURCE],
+            &[deskcat_core::sensor::tap::REG_INT_SOURCE],
             &mut buf,
             READ_TIMEOUT_TICKS,
         )?;
         Ok(buf[0])
     }
 
-    /// 連続測定の設定を書く（`deskcat_accel::SETUP`の順）。最初に失敗した書き込みで止めて`Err`を返す。
+    /// 連続測定の設定を書く（`deskcat_core::sensor::accel::SETUP`の順）。最初に失敗した書き込みで止めて`Err`を返す。
     /// 1 transactionごとに[`READ_TIMEOUT_TICKS`]で有限時間に返る。
     #[cfg_attr(not(feature = "accel-sample-15"), allow(dead_code))]
     pub fn configure_sampling(&self, i2c: &mut I2cDriver<'_>) -> Result<(), EspError> {
-        for (register, value) in deskcat_accel::SETUP {
+        for (register, value) in deskcat_core::sensor::accel::SETUP {
             i2c.write(self.address, &[register, value], READ_TIMEOUT_TICKS)?;
         }
         Ok(())
     }
 
-    /// `FIFO_STATUS`（`0x39`）を読む。生byteを返す（entriesは`deskcat_accel::fifo_entries`）。
+    /// `FIFO_STATUS`（`0x39`）を読む。生byteを返す（entriesは`deskcat_core::sensor::accel::fifo_entries`）。
     #[cfg_attr(not(feature = "accel-sample-15"), allow(dead_code))]
     pub fn read_fifo_status(&self, i2c: &mut I2cDriver<'_>) -> Result<u8, EspError> {
         let mut buf = [0u8; 1];
         i2c.write_read(
             self.address,
-            &[deskcat_accel::REG_FIFO_STATUS],
+            &[deskcat_core::sensor::accel::REG_FIFO_STATUS],
             &mut buf,
             READ_TIMEOUT_TICKS,
         )?;
@@ -173,13 +173,13 @@ impl Adxl345 {
     }
 
     /// `DATAX0`から6 byteを1 transactionで読む（datasheetは複数byteの一括読み出しを勧める）。
-    /// Stream modeでは、読むたびにFIFOの先頭が1件進む。**復号は呼び出し側**（`deskcat_accel::decode_sample`）。
+    /// Stream modeでは、読むたびにFIFOの先頭が1件進む。**復号は呼び出し側**（`deskcat_core::sensor::accel::decode_sample`）。
     #[cfg_attr(not(feature = "accel-sample-15"), allow(dead_code))]
     pub fn read_sample_bytes(&self, i2c: &mut I2cDriver<'_>) -> Result<[u8; 6], EspError> {
         let mut buf = [0u8; 6];
         i2c.write_read(
             self.address,
-            &[deskcat_accel::REG_DATAX0],
+            &[deskcat_core::sensor::accel::REG_DATAX0],
             &mut buf,
             READ_TIMEOUT_TICKS,
         )?;

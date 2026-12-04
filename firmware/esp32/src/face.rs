@@ -1,7 +1,7 @@
 //! `set_expression`（Protocol §5.2）の受理状態と、LCDへの表情の描画（[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。
 //! #23 の日本語 `show_text` 描画 adapter も持つ。Pi link からの受信・ACKは`crate::pi_link`が扱う。
 //!
-//! 表情の図形と、受理の判定の順序、帯への分け方は`deskcat_face`が持つ（hostでtestできる）。
+//! 表情の図形と、受理の判定の順序、帯への分け方は`deskcat_core::face`が持つ（hostでtestできる）。
 //! このmoduleは、それをLCD driver（`crate::display`）とPi link（`crate::pi_link`）へつなぐだけである。
 //!
 //! # 構成
@@ -13,7 +13,7 @@
 //!   **製品buildと`face-21`付き試験buildは、Pi commandを受けなくても、描ける状態になった時点（製品と`face-21`単独は起動直後、
 //!   `bringup-display-13`との組み合わせはbring-upが済んだ時点）で`neutral`を1回描く。**
 //! - `FaceDrawer`: LCD driverを持ち、受けた表情を帯1本ずつ塗る。コメントは下の帯
-//!   （`deskcat_face::TEXT_BAND_TOP`から下。#743）だけに描き、表情は帯より上だけを塗るため、コメントの間も顔は消えず、
+//!   （`deskcat_core::face::TEXT_BAND_TOP`から下。#743）だけに描き、表情は帯より上だけを塗るため、コメントの間も顔は消えず、
 //!   表情の変更は反映される。期限が来たら帯だけを消す。1回の`FaceDrawer::poll`で帯かglyphを1本だけ
 //!   塗ってmain loopへ戻るため、描画の間もheartbeatとPi linkの受信は止まらない見込みである
 //!   （`crate::display_test`の同じ方式。**実機では確かめていない**）。
@@ -21,7 +21,7 @@
 //! # 確かめていないこと
 //!
 //! **このmoduleの振る舞いは、実機でも確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
-//! `esp_idf_svc`へ依存するため、host testでは動かせない。判定と帯の分け方は`deskcat_face`のhost
+//! `esp_idf_svc`へ依存するため、host testでは動かせない。判定と帯の分け方は`deskcat_core::face`のhost
 //! testが固定している。LCDに表情が出ること、1帯の所要時間、描画中の受信は実機の確認が要る
 //! （#21の実機統合）。切り替えの補間はしない。`transition_ms`は上限の検査だけに使い、受けた表情へ
 //! 即座に描き替える。
@@ -32,7 +32,7 @@
 
 use std::time::Instant;
 
-use deskcat_face::{
+use deskcat_core::face::{
     color,
     text::{TextError, TextLayout, TextPresentation},
     DisplayState, Painter,
@@ -45,9 +45,9 @@ use crate::display::Ili9341;
 /// `crate::display_test::BAND_ROWS`と同じ値であり、1帯は320×16×2 byte（約10 KB）である。
 pub const FACE_BAND_ROWS: u16 = 16;
 
-// `deskcat_face`の画面の寸法は、`display`の寸法の複製である。向きを変えたときに食い違えば止める。
-const _: () = assert!(deskcat_face::SCREEN_WIDTH == crate::display::WIDTH);
-const _: () = assert!(deskcat_face::SCREEN_HEIGHT == crate::display::HEIGHT);
+// `deskcat_core::face`の画面の寸法は、`display`の寸法の複製である。向きを変えたときに食い違えば止める。
+const _: () = assert!(deskcat_core::face::SCREEN_WIDTH == crate::display::WIDTH);
+const _: () = assert!(deskcat_core::face::SCREEN_HEIGHT == crate::display::HEIGHT);
 
 /// `set_expression`の受理状態。
 #[derive(Debug)]
@@ -148,7 +148,7 @@ impl<'d> FaceDrawer<'d> {
             painter: None,
             painter_name: None,
             text: None,
-            band_clear_y: deskcat_face::TEXT_BAND_TOP,
+            band_clear_y: deskcat_core::face::TEXT_BAND_TOP,
             text_next_index: 0,
             text_started_at: None,
             presentation: TextPresentation::new(),
@@ -184,7 +184,7 @@ impl<'d> FaceDrawer<'d> {
                 self.record_text_rejection(error);
             })?;
         self.text = Some(layout);
-        self.band_clear_y = deskcat_face::TEXT_BAND_TOP;
+        self.band_clear_y = deskcat_core::face::TEXT_BAND_TOP;
         self.text_next_index = 0;
         self.text_started_at = Some(Instant::now());
         log::info!(
@@ -232,7 +232,7 @@ impl<'d> FaceDrawer<'d> {
         if self.presentation.expire(now_ms) {
             self.text = None;
             self.text_started_at = None;
-            self.band_clear_y = deskcat_face::TEXT_BAND_TOP;
+            self.band_clear_y = deskcat_core::face::TEXT_BAND_TOP;
             log::info!("text_expired_clear_band");
         }
         if self.band_clear_y < crate::display::HEIGHT {
@@ -302,7 +302,7 @@ impl<'d> FaceDrawer<'d> {
         self.text_started_at = None;
         self.presentation.cancel();
         self.band_clear_y = if clear_band {
-            deskcat_face::TEXT_BAND_TOP
+            deskcat_core::face::TEXT_BAND_TOP
         } else {
             crate::display::HEIGHT
         };

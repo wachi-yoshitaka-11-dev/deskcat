@@ -428,7 +428,7 @@ budget値は`PROTO-TBD-017`に含める。
 
 正確なtouch hardwareが確定するまで、`strength`の意味と範囲は`TBD`とする。比較可能なstrengthが存在しない場合、値を捏造せずfieldを省略する。
 
-製品build（構成ごとの動作は`firmware/esp32/README.md`の「build構成と通電」の表）は、`TOUCH-01`（XPT2046）のraw値を状態機械（`crates/deskcat-touch`）へ渡し、撫でと判定した時点で`head_touched`を送る。**送るのは1回の接触につき1回**で、状態機械が撫でを出した時点である（離れるのを待たない）。ただし、接触の途中でSPIの転送が失敗すると、firmwareはその接触の状態を捨て、その後を別の接触として数える。そのため、指を置いたままの1回の操作で2回送りうる。`duration_ms`は、送る時点までの接触の時間（触れたと判定してから撫でと判定するまで、ms）であり、離れるまでの時間ではない。送るのは**`boot`のACKを受けてsessionが確立した後だけ**で、その前の撫では送らず捨てる（捨てた数はfirmwareのlogに数える。`status`のcounterへは出さない）。`strength`は持たず、省略する。判定のしきい値・連続sample数・移動量・pollの間隔の**値は`firmware/esp32/src/touch.rs`の定数とそのdocが持つ**（ここへ再掲しない）。firmwareは`head_touched`のACKを待たず、再送しない（`tapped`と同じ。§4.3）。書き込みに失敗した`head_touched`は失われ、firmwareのlogにだけ残る。
+製品build（構成ごとの動作は`firmware/esp32/README.md`の「build構成と通電」の表）は、`TOUCH-01`（XPT2046）のraw値を状態機械（`deskcat_core::sensor::touch`）へ渡し、撫でと判定した時点で`head_touched`を送る。**送るのは1回の接触につき1回**で、状態機械が撫でを出した時点である（離れるのを待たない）。ただし、接触の途中でSPIの転送が失敗すると、firmwareはその接触の状態を捨て、その後を別の接触として数える。そのため、指を置いたままの1回の操作で2回送りうる。`duration_ms`は、送る時点までの接触の時間（触れたと判定してから撫でと判定するまで、ms）であり、離れるまでの時間ではない。送るのは**`boot`のACKを受けてsessionが確立した後だけ**で、その前の撫では送らず捨てる（捨てた数はfirmwareのlogに数える。`status`のcounterへは出さない）。`strength`は持たず、省略する。判定のしきい値・連続sample数・移動量・pollの間隔の**値は`firmware/esp32/src/touch.rs`の定数とそのdocが持つ**（ここへ再掲しない）。firmwareは`head_touched`のACKを待たず、再送しない（`tapped`と同じ。§4.3）。書き込みに失敗した`head_touched`は失われ、firmwareのlogにだけ残る。
 
 ### 4.3 `tapped`
 
@@ -438,7 +438,7 @@ budget値は`PROTO-TBD-017`に含める。
 
 正確なevent classifierと報告するmagnitudeの意味は、選定したaccelerometerと実験根拠を必要とする。
 
-製品buildと`tap-21`試験build（構成ごとの動作は`firmware/esp32/README.md`の「build構成と通電」の表）は、ADXL345の単tapを検出し、**空のpayload（`{}`）の`tapped`**を送る（`magnitude_g`は持たない。上の例の`magnitude_g`は§3の表が「持たない」と決めている）。送るのは**`boot`のACKを受けてsessionが確立した後だけ**で、前の`tapped`から最小間隔未満のtapは送らず捨てる。**製品buildは、タッチ（§4.2）が触れている間と、離れてから一定の間のtapも送らず捨てる**（画面を撫でる力が加速度センサーに伝わってtapと判定され、撫でたのに`Surprised`が混ざる、と推定している。`EXP-044`は原因を確かめていない）。**SPIの失敗が続いてタッチの検出が止まった後は、接触を読めないため、離れてから一定の間が過ぎてもtapを送らず捨て続ける。****さらに、tapを見つけてもすぐには送らず、一定の間保留する（送るのは見つけてから`TAP_CONFIRM_MS`（`crates/deskcat-tap`の定数）以上後。超える分はtapを読む周期とmain loopの遅れによる）。保留の間にタッチの接触が始まれば、そのtapは捨てる**（接触が「触れた」と判定されるより前に出るtapがあるため。叩いてから`tapped`が届くまでが保留の分だけ遅れる。保留の間にtap検出が止まったときの1件と、Piとのsessionが入れ替わったとき（新しいPi `sid`の`hello`による遷移を含む。この遷移でESP32の`sid`は変わらない）の1件も捨てて数える（前のsessionのtapを、新しいsessionで送らない））。保留は1件だけで、保留の間に見つけた2件目のtapは、最小間隔未満として捨てる（先の1件を残す）。`tap-21`試験buildはタッチを読まないので、これらの条件を持たず、見つけたらすぐ送る。捨てた数はfirmwareのlogに数える（`status`のcounterへは出さない）。閾値・持続時間・最小間隔・pollの間隔・保留の時間・タッチが離れてから送らない時間は暫定の一般値であり、**保留の時間と離れてから送らない時間の根拠は`EXP-044`の旧buildのlogの机上の再集計であって、実測の窓ではない**。実機の窓で詰める。**値は`crates/deskcat-tap`のcrate docと定数（保留の時間を含む）、離れてから送らない時間は`firmware/esp32/src/touch.rs`の定数が持つ**（ここへ再掲しない。閾値は、tapが重力の約1 gを含む未filterのデータで検出されるため、1 gより十分上に置く）。最小間隔は§8.2の送出の上限（`PROTO-TBD-012`）が決まるまでの置き場であり、決まれば置き換える。firmwareは`tapped`のACKを待たず、再送しない（eventは要求ではない。§8の表。ACKの要否は§9の受け入れ前TBDのままである）。書き込みに失敗した`tapped`は失われ、firmwareのlogにだけ残る。
+製品buildと`tap-21`試験build（構成ごとの動作は`firmware/esp32/README.md`の「build構成と通電」の表）は、ADXL345の単tapを検出し、**空のpayload（`{}`）の`tapped`**を送る（`magnitude_g`は持たない。上の例の`magnitude_g`は§3の表が「持たない」と決めている）。送るのは**`boot`のACKを受けてsessionが確立した後だけ**で、前の`tapped`から最小間隔未満のtapは送らず捨てる。**製品buildは、タッチ（§4.2）が触れている間と、離れてから一定の間のtapも送らず捨てる**（画面を撫でる力が加速度センサーに伝わってtapと判定され、撫でたのに`Surprised`が混ざる、と推定している。`EXP-044`は原因を確かめていない）。**SPIの失敗が続いてタッチの検出が止まった後は、接触を読めないため、離れてから一定の間が過ぎてもtapを送らず捨て続ける。****さらに、tapを見つけてもすぐには送らず、一定の間保留する（送るのは見つけてから`TAP_CONFIRM_MS`（`deskcat_core::sensor::tap`の定数）以上後。超える分はtapを読む周期とmain loopの遅れによる）。保留の間にタッチの接触が始まれば、そのtapは捨てる**（接触が「触れた」と判定されるより前に出るtapがあるため。叩いてから`tapped`が届くまでが保留の分だけ遅れる。保留の間にtap検出が止まったときの1件と、Piとのsessionが入れ替わったとき（新しいPi `sid`の`hello`による遷移を含む。この遷移でESP32の`sid`は変わらない）の1件も捨てて数える（前のsessionのtapを、新しいsessionで送らない））。保留は1件だけで、保留の間に見つけた2件目のtapは、最小間隔未満として捨てる（先の1件を残す）。`tap-21`試験buildはタッチを読まないので、これらの条件を持たず、見つけたらすぐ送る。捨てた数はfirmwareのlogに数える（`status`のcounterへは出さない）。閾値・持続時間・最小間隔・pollの間隔・保留の時間・タッチが離れてから送らない時間は暫定の一般値であり、**保留の時間と離れてから送らない時間の根拠は`EXP-044`の旧buildのlogの机上の再集計であって、実測の窓ではない**。実機の窓で詰める。**値は`deskcat_core::sensor::tap`のmodule docと定数（保留の時間を含む）、離れてから送らない時間は`firmware/esp32/src/touch.rs`の定数が持つ**（ここへ再掲しない。閾値は、tapが重力の約1 gを含む未filterのデータで検出されるため、1 gより十分上に置く）。最小間隔は§8.2の送出の上限（`PROTO-TBD-012`）が決まるまでの置き場であり、決まれば置き換える。firmwareは`tapped`のACKを待たず、再送しない（eventは要求ではない。§8の表。ACKの要否は§9の受け入れ前TBDのままである）。書き込みに失敗した`tapped`は失われ、firmwareのlogにだけ残る。
 
 ### 4.3a `shaken`
 
@@ -450,7 +450,7 @@ budget値は`PROTO-TBD-017`に含める。
 
 `ACCEL-01`（ADXL345）のActivity（`INT_SOURCE`のD4）を、`tapped`と同じ`INT_SOURCE`の読みから取り、**窓の中でActivityが一定の回数以上立ったとき**に送る（1回の叩きでもActivityは立ちうるため、回数は2以上である）。送るのは**`boot`のACKを受けてsessionが確立した後だけ**で、前の`shaken`から最小間隔未満の揺れは送らず捨てる。**捨てた数はfirmwareのlogに数える**（`status`のcounterへは出さない）。firmwareは`shaken`のACKを待たず、再送しない（`tapped`と同じ。§4.3）。書き込みに失敗した`shaken`は失われ、firmwareのlogにだけ残る。`tapped`のタッチ・保留の条件（§4.3）は持たない。
 
-**閾値（`THRESH_ACT`）・軸とac／dc結合・窓の長さ・必要な回数・最小間隔は、暫定の値が`crates/deskcat-tap`の`shake`の`SHAKE`にある**（ここへ再掲しない。根拠は同じ場所が持つ）。`SHAKE`が`None`なら、揺れの検出を有効にしない（Activityの設定を書かず、`INT_ENABLE`はtapだけのまま、`shaken`を送らない）。**servoの振動で誤って出ないことは、#15の受け入れ条件（机とサーボの振動の試料）の後に実機で詰める。**最小間隔は§8.2の送出の上限（`PROTO-TBD-012`）が決まるまでの置き場であり、決まれば置き換える。Pi側は`shaken`を`Companion::on_shake`へ渡す。
+**閾値（`THRESH_ACT`）・軸とac／dc結合・窓の長さ・必要な回数・最小間隔は、暫定の値が`deskcat_core::sensor::tap`の`shake`の`SHAKE`にある**（ここへ再掲しない。根拠は同じ場所が持つ）。`SHAKE`が`None`なら、揺れの検出を有効にしない（Activityの設定を書かず、`INT_ENABLE`はtapだけのまま、`shaken`を送らない）。**servoの振動で誤って出ないことは、#15の受け入れ条件（机とサーボの振動の試料）の後に実機で詰める。**最小間隔は§8.2の送出の上限（`PROTO-TBD-012`）が決まるまでの置き場であり、決まれば置き換える。Pi側は`shaken`を`Companion::on_shake`へ渡す。
 
 ### 4.4 `lifted`
 
@@ -1366,10 +1366,10 @@ crates/deskcat-protocol/tests/fixtures/
 ```
 
 形式と追加規則はそのdirectoryのREADMEを参照する。**期待値をRust側のtest codeへ埋め込まず、
-言語に依存しないJSON fileとして持つ。**[ADR-0001](../decisions/0001-monorepo-layout.md)が
+言語に依存しないJSON fileとして持つ。**[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)が固定URLで指す元のmonorepo構成の決定（Protocolの所有の節）が
 「コードを共有するかどうかにかかわらず、両側が共通JSON fixtureとprotocol conformance testに
 合格しなければならない」と定めているためである。同じdirectoryをfirmware側からpath参照するか
-複製するかは、同ADRのcrate共有方針の決定に従う。
+複製するかは、同じIssueのcrate共有方針の決定に従う。
 
 fixtureは最低限、次の5群をすべて含む。上の一覧と表がその内訳である。**現時点で揃っているのはSchema群とFraming／parse群である。**
 
@@ -1388,7 +1388,7 @@ budget群はparameterの数値自体が未確定である。
 
 したがって**この節はまだ「両側が検証済み」の根拠にならない。**現時点で確定したのは、schema層と
 Framing／parse層について、**host workspaceのRust実装**がfixtureに合格することである。#10が実装した
-受信器はfirmwareからもpath dependencyで使うが（[ADR-0008](../decisions/0008-firmware-protocol-crate-reuse.md)）、
+受信器はfirmwareからもpath dependencyで使うが（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）、
 根拠はcross compileが通ることまでであり、**実機上でのfixture実行はまだ行っていない。**
 残る3群は#12を待つ。`v: 1`が確定版を意味するのは、5群すべてが揃い両側のparserが
 合格した時点である（[§11](#11-versioning)）。
@@ -1416,7 +1416,7 @@ Framing／parse層について、**host workspaceのRust実装**がfixtureに合
 | PROTO-TBD-013 | Stale commandの拒否条件（command age、session遷移後の未ACK commandの扱い） | Reconnect試験とfail-safe試験。[HW-TBD-018](../hardware/tbd-register.md)の通信断時fail-safe／reconnect条件、および[HW-TBD-020](../hardware/tbd-register.md)のCommand timeout fieldと対で確定する。Command timeoutの実測値はhardware側、stale commandの拒否条件はProtocol側を正とする。**サーボ出力の有効化条件に含まれる**（[servo-safety-limits](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)） |
 | PROTO-TBD-014 | 実行時安全制限の超過を報告するfault eventの名前とpayload schema。拘束／過負荷、最大連続動作時間の超過、duty cycle上限の超過を、payload fieldまたはcodeで**区別できる**こと | [Servo Safety Limits](../hardware/servo-safety-limits.md#拘束stallと過負荷)の検知手段確定後。[HW-TBD-020](../hardware/tbd-register.md)と対で確定する。**サーボ出力の有効化条件に含まれる**（[servo-safety-limits](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)） |
 | PROTO-TBD-015 | Draft schema revisionの表明方法（envelope fieldかout-of-band照合か） | Draft間の相互接続が必要になった時点。fixture一致で足りるなら追加しない |
-| PROTO-TBD-016 | §12のconformance fixtureの実体作成と配置。**schema群とframing／parse群は`crates/deskcat-protocol/tests/fixtures/`へ配置済み**（schema群と行長境界・CRLF・invalid JSONは[#9](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/9)、byte単位の分割受信とinvalid UTF-8は[#10](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/10)）。残るのはsession判定、duplicate replay、budgetと応答の3群と、実機上でのfirmware側の合格確認 | 残る3群は受信側のstateを必要とするため[#12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)。firmware側はhost workspaceのRust実装をpath dependencyで再利用しており（[ADR-0008](../decisions/0008-firmware-protocol-crate-reuse.md)）、cross compileまでは確認済みで実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)を待つ。budget群は`PROTO-TBD-011`／`012`／`017`の確定を待つ |
+| PROTO-TBD-016 | §12のconformance fixtureの実体作成と配置。**schema群とframing／parse群は`crates/deskcat-protocol/tests/fixtures/`へ配置済み**（schema群と行長境界・CRLF・invalid JSONは[#9](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/9)、byte単位の分割受信とinvalid UTF-8は[#10](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/10)）。残るのはsession判定、duplicate replay、budgetと応答の3群と、実機上でのfirmware側の合格確認 | 残る3群は受信側のstateを必要とするため[#12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)。firmware側はhost workspaceのRust実装をpath dependencyで再利用しており（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）、cross compileまでは確認済みで実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)を待つ。budget群は`PROTO-TBD-011`／`012`／`017`の確定を待つ |
 | PROTO-TBD-017 | `boot`再送契約のparameter（初期間隔、backoff係数、通常再送の回数、recovery間隔、**無応答時に送出を止めるまでの有限recovery budget**、**同一`(sid, id)`の最大再送回数**、**`rate_limited`で拒否されたときのcooldown後再送を含む上限**）。recovery budgetの総待ち時間は`PROTO-TBD-012`の拒否ACK最悪送出待ち時間以上とする。終了条件そのものは§4.1で確定済み | 起動時のlink確立latency測定とreconnect試験 |
 | PROTO-TBD-018 | **`protocol_fault`のwire表現**（message type名とpayload schema）。本文は終端報告を`protocol_fault`で行うと複数箇所で定めているが、**`crates/deskcat-protocol`の`Message`にそれを表す variant が無く、現状の実装では符号化できない。**`PROTO-TBD-014`は実行時安全制限のfault eventであり、**これとは別物である**（畳まないこと） | 終端報告を実装する時点で確定する。**§3の`id`枯渇の終端報告は、予約した上限値の`id`でちょうど1件送ると定めているため、payloadに`id`と枯渇の区別を持たせるかを併せて決める。**wire formatの追加になるため、§11のversion規則に従う |
 
@@ -1429,7 +1429,7 @@ Framing／parse層について、**host workspaceのRust実装**がfixtureに合
 | 2026-07-31 | Draft 2 review | ACKと完了eventへ`reply_sid`を追加し、要求送信側の再起動後に旧sessionの応答を誤認するcaseを修正 |
 | 2026-08-10 | Draft 2 fixture | §3のinteger widthを確定し、§7へ単一lineの検証で決まるcodeの対応付けを追加（分類と送出の判断を分ける）。§12.1をschema群のfixture作成済みの状態へ更新。wire formatは変更していない |
 | 2026-08-15 | Draft 2 sync | [PR #122](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/122)。`PROTO-TBD-009`の解決方法が`正確なtouch controllerと実験`のままだったため、**touch controllerが`XPT2046`と確定した**ことを反映した（[HW-TBD-003](../hardware/tbd-register.md)はclose）。**protocolの仕様は変えていない。**残る作業は同ICのdatasheetでのtouch strengthの意味づけと実験である |
-| 2026-08-15 | Draft 2 framing | [Issue #10](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/10)。§12.1のFraming／parse群を**作成済み**へ更新した。byte単位の分割受信とinvalid UTF-8のfixtureが揃い、host workspaceのRust実装が合格する。firmwareは同じ実装をpath dependencyで使う（[ADR-0008](../decisions/0008-firmware-protocol-crate-reuse.md)）が、**実機上でのfixture実行は未実施**である。**wire formatは変更していない。** |
+| 2026-08-15 | Draft 2 framing | [Issue #10](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/10)。§12.1のFraming／parse群を**作成済み**へ更新した。byte単位の分割受信とinvalid UTF-8のfixtureが揃い、host workspaceのRust実装が合格する。firmwareは同じ実装をpath dependencyで使う（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）が、**実機上でのfixture実行は未実施**である。**wire formatは変更していない。** |
 | 2026-08-16 | Draft 2 counters | [Issue #132](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/132)。§4.6の`protocol` counterへ`hardware_unavailable`と`duplicate_expired`を追加し、§7の全error codeがcounterへ対応する状態にした。**これは`status`のwire format変更である。**過去のentryと違い「変更していない」ではない。`status.payload.protocol`に必須fieldが2本増え、旧schemaの`status`は新schemaで`invalid_payload`になる。**Draft schemaは互換性の対象外であり**（下の「Draft schemaの互換性」）、互換の根拠はconformance fixtureの一致であるため`v`は上げない。**`status`を送出する実装はまだ存在しない**（firmwareはcross compileまでで、`src/main.rs`はprotocol crateを呼び出していない）。counterの発火条件と保持parameterは`PROTO-TBD-005`／`PROTO-TBD-006`のままであり、確定させていない |
 | 2026-08-17 | Draft 2 id exhaustion | [Issue #141](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/141)。`PROTO-TBD-003`の残り（送信側が`id`の上限に達したときの動作）を確定した。**wrapさせず、上限で新しい`(sid, id)`を要する送出を止め`protocol_fault`で報告する。**復帰は§3.1が既に定めた停止状態の経路（processの再起動、運用者の明示的なsession reset）に限り、**`sid`変更の契機を増やさない。**wrapを退けたのは、`(sid, id)`の一意性が失われ、§9が挙げる「`id`だけで判定する実装」と同型の失敗を送信側から作り込むためである。`id`枯渇でsessionを張り直す案は退けた。新しい`sid`の`hello`には`reason: startup`が要り（§5.1）、その意味は「Piのprocessを起動した」であって、再起動していないprocessが名乗ると§11の「必須fieldの意味の変更」に当たる。`boot`には`reason`に当たるfieldが無く、同じ問題を`reset_reason`で抱える。**wire formatは変更していない。**envelope field、`hello`の`reason`の値集合、error code、counterのいずれも増やしていない。§5.1のsession遷移契機も増やしていない。`status`のcounterの幅と飽和時の扱いは`PROTO-TBD-006`へ移した。あわせて[PR #142](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/142)のreview指摘により、終端報告用の`id`の予約を採番の直列化として明示し、既存語だった「運用者の明示的なsession reset」の定義を§3.1へ置いた。**どちらも受信側の判定規則を増やしていない** |
 | 2026-08-18 | Draft 2 recovery sync | [PR #146](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/146)のreview指摘。**§4.1の`boot`再送が枯渇した場合の復帰を「processの再起動が要る」としており、§3.1と§12のfixture表の「process再起動または運用者の明示的なsession reset」と食い違っていた。**狭い側だけが§4.1にあり、hostとfirmwareが違う復帰条件を実装しうる。**§3.1とfixture表へ揃えた。**`sid`選び直し上限の行も同じ文言であり、id枯渇だけを狭くする根拠は無い。**あわせて`PROTO-TBD-018`を新設し、`protocol_fault`のwire表現が未定義であることを登録した。**本文は終端報告を`protocol_fault`で行うと定めるが、`Message`に対応するvariantが無く符号化できない。**`PROTO-TBD-014`は実行時安全制限のfault eventであって別物であり、そこへ畳んでいない。****wire formatは変更していない。規則の追加も数値の変更もしていない** |

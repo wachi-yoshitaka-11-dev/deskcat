@@ -16,7 +16,7 @@
 [plan.md](plan.md)、部品の資料は hardware-bom.md・power-budget.md である。
 **資料に無い寸法・色は推測で決めず、破線で描き、`TBD` と注記する**（下の `TBD`）。
 
-使い方: `python3 hardware/universal-board/render_view.py`（標準ライブラリだけを使う。ADR-0006）。
+使い方: `python3 hardware/universal-board/render_view.py`（標準ライブラリだけを使う。#913）。
 `--check` を付けると、図を書かずに、(1) 生成した内容が file と一致するか、(2) file の中の
 `data-*` から読んだ部品・足・導体が基板ファイルと一致するかを確かめる。
 
@@ -26,8 +26,8 @@
 - 端子台 `114217`（Cixi Wanjie `WJEK254-2.54-02P-140-00A`）：幅 5.54 × 奥行 6.20、足 0.80 角。
   出所はメーカー図面 `WJEK254-2.54-XXP-1YY-00A.pdf`。外形の幅と奥行は footprint の `F.Fab` と同じ。
 - PTC `MF-R135`（Bourns）：幅 A 最大 8.9、厚み E 最大 3.0（真上から見た形は 幅 8.9 × 厚み 3.0）。
-  出所は datasheet `mfr.pdf`。外見（黄色い円盤、ラジアルリード、刻印 `R135`）の出所は hardware-bom.md の
-  Revision 89（2026-09-08、現物の照合）。
+  出所は datasheet `mfr.pdf`。外見（黄色い円盤、ラジアルリード、刻印 `R135`）の出所は
+  docs/hardware/hardware-bom-history.md の Revision 89（2026-09-08、現物の照合）。
 - `2SJ334`（東芝）：本体 厚み 4.5 × 長さ 10（真上から見た形）。出所は datasheet `2sj334.pdf`。
 - セメント抵抗 `SQP5WJ0R1B`（R20。`MEAS-01` の shunt）：長さ 22.0 × 幅 10.0、足の径 0.8、足の長さ 38 ± 3（本体の両側）。
   高さ H は表に無い。出所は秋月 g117836 と datasheet `CementResistor.pdf` p.3。
@@ -37,7 +37,7 @@
 - 凡例の用途と部品の役目の出所：hardware-bom.md の `PROT-OC-01`・`PROT-RP-01`・`WIRE-PWR-01` の行（R18 は
   plan.md の部品表の行。BOM に Gate の抵抗の行が無いことは plan.md の「BOM に無いもの」）、tbd-register.md の `HW-TBD-030`、Issue #405（段階Cの実装）・#525（段階Cの初回通電の前提）の題。
 
-色の出所：PTC の黄は hardware-bom.md の Revision 89。端子台の緑は秋月 114217 の商品ページ。R20 の白は datasheet `CementResistor.pdf` p.3 の写真。
+色の出所：PTC の黄は hardware-bom-history.md の Revision 89。端子台の緑は秋月 114217 の商品ページ。R20 の白は datasheet `CementResistor.pdf` p.3 の写真。
 基板（100517）・C1・C2（108426）・Q1（102846）・R18（125103）の色は、秋月の商品写真による。
 
 TBD（資料に無いので推測せず、破線または注記にした）：
@@ -84,7 +84,7 @@ NET_COLOR = {
     "/GND": COLOR_HEX["黒"], "/Q1-GATE": COLOR_HEX["緑"], "/ADC-SHUNT": COLOR_HEX["紫"],
 }
 NET_SHORT = {"/5V-IN": "5V-IN", "/5V-PTC": "5V-PTC", "/5V-NODE": "5V-NODE", "/GND": "GND", "/Q1-GATE": "Q1-GATE", "/ADC-SHUNT": "ADC-SHUNT"}
-C_PTC = "#e6c53c"             # 黄色（現物の記録：hardware-bom.md の Revision 89）
+C_PTC = "#e6c53c"             # 黄色（現物の記録：hardware-bom-history.md の Revision 89）
 C_TB = "#3f9a52"              # 端子台の本体の緑（秋月 114217 の商品ページ「本体色：緑」）
 C_SHUNT = "#ffffff"           # セメント抵抗の白（datasheet CementResistor.pdf p.3 の写真）
 C_BOARD = "#dcd69c"           # 基板の淡い黄緑（FR-4。秋月 100517 の商品写真）
@@ -465,7 +465,7 @@ FRONT_NOTES = [
     "servo の戻りは J6− → A → R20 → B と流れ、B で初めてほかの GND に合流する（check_star_point.py が確かめる）。",
     "金の丸＝足の穴（＋・−・a・b・G・D・S・1・2・A・B は足の名前）。灰の四角＝穴。太い線＝はんだ面の芯線。",
     "R18 は足が2本で、縦の2つの穴（1・2）に入る。現物は立てて挿すが、図は2つの穴の間に本体を置いた記号で描く（ブレッドボードの図の抵抗と同じ）。",
-    "F1（黄色い円盤）：真上からは幅 8.9 × 厚み 3.0。現物の外見は hardware-bom.md の Revision 89。Q1：太い白線は刻印面の側（後ろ向き）。R20 は横に寝かせた本体 22 × 10 mm。C1・C2 は径 8 mm。",
+    "F1（黄色い円盤）：真上からは幅 8.9 × 厚み 3.0。現物の外見は hardware-bom-history.md の Revision 89。Q1：太い白線は刻印面の側（後ろ向き）。R20 は横に寝かせた本体 22 × 10 mm。C1・C2 は径 8 mm。",
     "破線＝資料に無い寸法（TBD）：端子台のねじの位置・径と電線の口の幅（plan.md の M7）。R20 の足の間隔 11 穴は設計の値で確定（足を曲げる側が選ぶ）。R20 の高さ H は TBD。",
     "色：PTC の黄は現物の記録、R20 の白は datasheet の写真、ほかの部品と基板は秋月の商品ページ・写真による。",
     "端子台の口の向きは、口の帯とそこから出る曲線で示す。曲線の行き先が板の外（M-12001・servo・Pi・B1）。ブレッドボードの図の「板の外へ出る線」と同じ描き方。W1 の破線は、ふたの側（行1の縁）へ出る線。",

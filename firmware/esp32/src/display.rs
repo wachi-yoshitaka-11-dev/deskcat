@@ -346,10 +346,13 @@ impl<'d> Ili9341<'d> {
 
     /// k8x12 の1文字を2倍に拡大して書く。1 cell 分だけを stack buffer に置く。
     ///
-    /// bitmap と配置は LCD/SPI を知らない deskcat-face が決める。ここでは
+    /// bitmap と配置は LCD/SPI を知らない `deskcat_core::face` が決める。ここでは
     /// RGB565 への展開と SPI 転送だけを行い、背景を黒、文字を白にする。
-    pub fn draw_glyph_cell(&mut self, cell: deskcat_face::text::GlyphCell) -> Result<(), EspError> {
-        use deskcat_face::text::{GLYPH_HEIGHT, GLYPH_WIDTH, SCALE};
+    pub fn draw_glyph_cell(
+        &mut self,
+        cell: deskcat_core::face::text::GlyphCell,
+    ) -> Result<(), EspError> {
+        use deskcat_core::face::text::{GLYPH_HEIGHT, GLYPH_WIDTH, SCALE};
 
         let width = GLYPH_WIDTH * SCALE;
         let height = GLYPH_HEIGHT * SCALE;

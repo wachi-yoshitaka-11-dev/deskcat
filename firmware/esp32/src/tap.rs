@@ -3,10 +3,10 @@
 //! 製品buildと`tap-21`試験buildがこのmoduleを使う。起動時のI2C bring-upが返す`I2cDriver`を持ち続け、
 //! [`TapDetector::configure`]でtap検出を設定し、[`TapDetector::poll`]が[`POLL_INTERVAL_MS`]ごとに
 //! `INT_SOURCE`をI2Cで読む（**割り込みのINT線は使わない。配線は要らない**）。tapを見つけたら
-//! `deskcat_tap::TapFilter`が送ってよいかを決める（bootのACK後だけ、前の`tapped`から最小間隔以上、製品buildはタッチの接触中と離れた直後でない）。
-//! **製品buildは、tapを見つけてもすぐには送らず、`deskcat_tap::TAP_CONFIRM_MS`保留する**（待つ間に接触が始まれば捨てる）。保留は1件だけで、
+//! `deskcat_core::sensor::tap::TapFilter`が送ってよいかを決める（bootのACK後だけ、前の`tapped`から最小間隔以上、製品buildはタッチの接触中と離れた直後でない）。
+//! **製品buildは、tapを見つけてもすぐには送らず、`deskcat_core::sensor::tap::TAP_CONFIRM_MS`保留する**（待つ間に接触が始まれば捨てる）。保留は1件だけで、
 //! 待つ間の2件目は最小間隔未満として捨てる（先の1件を残す）。保留中にPiとのsessionが入れ替わったら（`BootSession::session_epoch`が変わったら）、保留中の1件を捨てる。`tap-21`試験buildはタッチを読まないので保留せず、見つけたらすぐ送る。
-//! 設定値・出所・暫定であることは`deskcat_tap`のcrate docが持つ（**ここへ再掲しない**）。
+//! 設定値・出所・暫定であることは`deskcat_core::sensor::tap`のmodule docが持つ（**ここへ再掲しない**）。
 //!
 //! # I2C driverの所有
 //!
@@ -31,7 +31,7 @@
 //! # 確かめていないこと
 //!
 //! **このmoduleの振る舞いは、host testでも実機でも確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
-//! `esp_idf_svc`へ依存するため、host testでは動かせない。判定は`deskcat_tap`のhost testが固定している。
+//! `esp_idf_svc`へ依存するため、host testでは動かせない。判定は`deskcat_core::sensor::tap`のhost testが固定している。
 //! 実機の確認（指で軽く叩いて`tapped`がPiへ届くこと、閾値の適否、誤検出）は#21の実機統合が持つ。`configure`は、測定modeへ入れた直後に`INT_SOURCE`を
 //! 1回読んで捨てる（過渡でtapのbitが立つかは確かめていない。立っても誤った`tapped`を送らないための備えである）。
 
@@ -41,10 +41,10 @@
 
 use crate::accel::Adxl345;
 use crate::i2c_bus::SharedI2c;
-use deskcat_tap::shake::{ShakeConfig, ShakeDecision, ShakeFilter};
-use deskcat_tap::{Decision, TapFilter};
+use deskcat_core::sensor::tap::shake::{ShakeConfig, ShakeDecision, ShakeFilter};
+use deskcat_core::sensor::tap::{Decision, TapFilter};
 
-/// `INT_SOURCE`を読む間隔（ms）。**暫定の一般値である**（安全要件の5項目に効かない）。データレート（`deskcat_tap::BW_RATE_100_HZ`＝100 Hz＝10 ms）の
+/// `INT_SOURCE`を読む間隔（ms）。**暫定の一般値である**（安全要件の5項目に効かない）。データレート（`deskcat_core::sensor::tap::BW_RATE_100_HZ`＝100 Hz＝10 ms）の
 /// 2倍にした。tapのbitは読むまで残るため、読み損ねは起きない。
 pub const POLL_INTERVAL_MS: u64 = 20;
 /// 続けて失敗したらtap検出をやめる回数。暫定の一般値である。
@@ -55,7 +55,7 @@ pub const MAX_CONSECUTIVE_ERRORS: u32 = 5;
 pub struct PollEvents {
     /// `tapped`を送る。
     pub tapped: bool,
-    /// `shaken`を送る（揺れの検出が有効なときだけ`true`になる。`deskcat_tap::shake`）。
+    /// `shaken`を送る（揺れの検出が有効なときだけ`true`になる。`deskcat_core::sensor::tap::shake`）。
     pub shaken: bool,
 }
 
@@ -64,7 +64,7 @@ pub struct TapDetector {
     accel: Adxl345,
     i2c: SharedI2c,
     filter: TapFilter,
-    /// 揺れの検出。`deskcat_tap::shake::SHAKE`が`None`なら`None`で、Activityを設定せず、`shaken`も送らない。
+    /// 揺れの検出。`deskcat_core::sensor::tap::shake::SHAKE`が`None`なら`None`で、Activityを設定せず、`shaken`も送らない。
     shake_config: Option<ShakeConfig>,
     shake: Option<ShakeFilter>,
     next_poll_ms: u64,
@@ -80,11 +80,13 @@ impl TapDetector {
             i2c,
             // 製品buildだけが保留する。`tap-21`試験buildはタッチを読まないので、保留しない。
             #[cfg(deskcat_product_mode)]
-            filter: TapFilter::with_confirmation(deskcat_tap::TAP_CONFIRM_MS),
+            filter: TapFilter::with_confirmation(deskcat_core::sensor::tap::TAP_CONFIRM_MS),
             #[cfg(not(deskcat_product_mode))]
             filter: TapFilter::new(),
             next_poll_ms: 0,
-            shake_config: deskcat_tap::shake::active(deskcat_tap::shake::SHAKE),
+            shake_config: deskcat_core::sensor::tap::shake::active(
+                deskcat_core::sensor::tap::shake::SHAKE,
+            ),
             shake: None,
             consecutive_errors: 0,
             enabled: false,
@@ -114,10 +116,10 @@ impl TapDetector {
                 self.next_poll_ms = now_ms + POLL_INTERVAL_MS;
                 log::info!(
                     "tap_configured bw_rate=0x{:02x} thresh_tap=0x{:02x} dur=0x{:02x} tap_axes=0x{:02x} poll_interval_ms={POLL_INTERVAL_MS}",
-                    deskcat_tap::BW_RATE_100_HZ,
-                    deskcat_tap::THRESH_TAP,
-                    deskcat_tap::DUR,
-                    deskcat_tap::TAP_AXES
+                    deskcat_core::sensor::tap::BW_RATE_100_HZ,
+                    deskcat_core::sensor::tap::THRESH_TAP,
+                    deskcat_core::sensor::tap::DUR,
+                    deskcat_core::sensor::tap::TAP_AXES
                 );
             }
             Err(err) => log::error!("tap_configure_failed error={err}"),
@@ -130,7 +132,7 @@ impl TapDetector {
     }
 
     /// 時刻に達していれば、保留中のtapを決め（`TapFilter::on_tick`）、`INT_SOURCE`を1回読む。**送るべきevent（`tapped`と`shaken`）を[`PollEvents`]で返す。**
-    /// `touch_blocks`は、タッチの接触中か離れた直後か（`deskcat_tap::touch_blocks_tap`。タッチを読まないbuildは`false`）。
+    /// `touch_blocks`は、タッチの接触中か離れた直後か（`deskcat_core::sensor::tap::touch_blocks_tap`。タッチを読まないbuildは`false`）。
     /// 接触中か直後のtapは捨てて`dropped_touch`に数える。保留する構成では、見つけた周期ではなく、保留が明けた周期に`tapped`を`true`にする。
     /// 1周期に`tapped`が`true`なのは高々1回である（保留が明けた周期に新しく見つけたtapは、最小間隔未満として捨てる）。
     /// `session_epoch`は`BootSession::session_epoch`（sessionが入れ替わったら、保留中の1件を捨てる。`TapFilter::on_session`）。
@@ -183,7 +185,7 @@ impl TapDetector {
                         }
                     }
                 }
-                if !deskcat_tap::is_single_tap(int_source) {
+                if !deskcat_core::sensor::tap::is_single_tap(int_source) {
                     return events;
                 }
                 let decision = self

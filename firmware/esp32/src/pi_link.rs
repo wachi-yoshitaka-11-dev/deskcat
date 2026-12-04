@@ -10,7 +10,7 @@
 //! | `hello` | `crate::protocol::PiSession::handle_hello`のACKを書く。受理した場合は、その後に`BootSession::on_hello_accepted`を呼ぶ（§5.1の手順4・5） |
 //! | `ping` | `PiSession::handle_ping`のACKを書く |
 //! | `get_status` | `PiSession::handle_get_status`のACKと`status`を書く（下記） |
-//! | `set_expression` | `deskcat_face::judge`で判定する（session→値の範囲→LCDの準備の順。§8）。受理なら`crate::face::FaceState`へ記録して`ok`のACKを書く。拒否なら該当のcodeの拒否ACKを書く。**製品buildと`face-21`試験buildが受理できる。表情を持たない試験buildは`hardware_unavailable`、bring-upの間は`busy`で拒否する**（§7） |
+//! | `set_expression` | `deskcat_core::face::judge`で判定する（session→値の範囲→LCDの準備の順。§8）。受理なら`crate::face::FaceState`へ記録して`ok`のACKを書く。拒否なら該当のcodeの拒否ACKを書く。**製品buildと`face-21`試験buildが受理できる。表情を持たない試験buildは`hardware_unavailable`、bring-upの間は`busy`で拒否する**（§7） |
 //! | `show_text` | 現在のPi sessionと`boot`のACKを確認し、LCDが使える場合は`crate::face::FaceDrawer::show_text`へ渡す。受理なら`ok`、文字・時間が描画範囲外なら`out_of_range`、LCDが使えなければ`busy`または`hardware_unavailable`、session未確立なら`stale_session`のACKを書く |
 //! | （受信ではない）`tapped`、`shaken`（揺れの設定に値が入ったときだけ） | 製品buildと`tap-21`試験buildが、bootのACKを受けた後に[`send_event`]で書く。受信の振り分けとは別の経路である（`crate::tap`） |
 //! | `boot` | `unknown_type`の拒否ACKを書く（§8の表「方向が逆のsession確立message」） |
@@ -71,7 +71,7 @@
 
 use std::time::Duration;
 
-use deskcat_face::DisplayState;
+use deskcat_core::face::DisplayState;
 use deskcat_protocol::{
     encode_line, Ack, AckStatus, Cause, DuplicatePolicy, ErrorCode, Frame, LineReceiver, Message,
     Outcome, PlayMotion, Rejection,
@@ -447,8 +447,11 @@ impl PiLink {
             }
             Message::SetExpression(command) => {
                 let current = self.pi.pi_sid() == Some(sid);
-                let reply = match deskcat_face::judge(&command, current, face.state.display_state())
-                {
+                let reply = match deskcat_core::face::judge(
+                    &command,
+                    current,
+                    face.state.display_state(),
+                ) {
                     Ok(name) => {
                         face.state.request(name);
                         log::info!("pi_rx_set_expression sid={sid} id={id} name={name:?} accepted");
@@ -480,7 +483,7 @@ impl PiLink {
                         DisplayState::Ready => match face.drawer.as_deref_mut() {
                             Some(drawer) => drawer
                                 .show_text(&command.text, command.duration_ms, now_ms)
-                                .map_err(deskcat_face::text::TextError::code),
+                                .map_err(deskcat_core::face::text::TextError::code),
                             None => {
                                 log::error!(
                                     "pi_rx_show_text_ready_without_drawer sid={sid} id={id}"
