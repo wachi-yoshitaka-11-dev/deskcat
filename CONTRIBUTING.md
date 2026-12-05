@@ -1105,6 +1105,9 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   hookが要求するoption名を`--help`で調べる手段そのものが塞がっていた。**
   判定は完全一致であり、`--title -h`のように値として`-h`を渡した呼び出しも
   検査を抜ける。**字句だけで区別する手立てが無い。**
+  **ただし`gh pr merge`の3つの検査は、値の位置の`--help`／`-h`では抜けない。**値を取るoptionの直後の語を値として読み、
+  `-`で始まる語の直後の`--help`／`-h`もhelpと見なさない（[#867](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/867)）。
+  ほかの4つの検査は今のままである。
 - **`gh api`や画面からIssueをcloseする経路。**closeの検査は`gh issue close`と`gh project item-edit`の字句だけを見る。
   **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
 - **squash messageをstdin（`-F -`）で渡す経路。**hookからは読めないため、

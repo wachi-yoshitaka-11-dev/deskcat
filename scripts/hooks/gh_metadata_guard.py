@@ -271,6 +271,8 @@ TEMPLATE_OPTIONS = ("--template", "-T")
 # **完全一致だけを見る。**`_has_option`の連結判定を当てると`-hello`がhelpになる。
 # 代わりに`--title -h`のように値としての`-h`を拾い、**その呼び出しは検査を抜ける。**
 # 字句だけで区別する手立てが無い。CONTRIBUTINGの「取り切れていないもの」に載せる。
+# **merge の3つの検査は、値の位置の`--help`／`-h`では抜けない**（`_is_help`へ
+# `MERGE_VALUE_OPTIONS`を渡す。#867）。ほかの4つの検査は今のままである。
 HELP_OPTIONS = ("--help", "-h")
 
 
