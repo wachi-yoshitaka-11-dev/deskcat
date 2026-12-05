@@ -2973,12 +2973,14 @@ class CodeRabbitGateTests(unittest.TestCase):
             ' -f body="@coderabbitai full review"'
         )
 
-    def test_read_method_declared_last_is_still_allowed(self):
-        """**後勝ちは両方向へ効く。**最後が読み取りなら素通りさせる。
+    def test_read_method_declared_last_is_asked(self):
+        """`-X`が2つ以上あれば、最後が読み取りでも`ask`にする（#963 の最小形の案4。判断：TL）。
 
-        `-X POST -X GET`で`gh`が投げるのはGETである。ここを止めると誤検知になる。
+        `-X POST -X GET`で`gh`が投げるのはGETであり、止めすぎの側である。
+        **どれが効くかの読み方に頼らない。**つなげた`-XPOST`を読み落として、
+        `-X GET -XPOST`が読み取り扱いで素通りした（#963）。
         """
-        self.assertAllowed(
+        self.assertAsked(
             "gh api -X POST -X GET repos/o/r/issues/1/comments"
             ' -f body="@coderabbitai full review"'
         )
@@ -3400,6 +3402,130 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
         self.assertIsNone(self._decision(
             "gh api -X GET repos/o/r/commits/abc/check-runs -f 'check_name=CodeRabbit'"
         ))
+
+
+class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
+    """hookが読み切れない形は、読み解かずに少なくとも`ask`にする（#963。判断：TL）。
+
+    Issue #963 の本文の6形と、作業リスト1（issuecomment-7432067299）で実測した4形の再現である。
+    直す前（develop `10d3ccdd`）は、本文の6形のうち`$'...'`以外と、4形のどれもが素通りした
+    （`$'...'`は、#958 のbackslashの`ask`で既に止まる）。
+    """
+
+    REVIEW = "@coderabbitai review"
+    FULL = "@coderabbitai full review"
+
+    def _decision(self, command, cwd=None):
+        code, output = _invoke(CODERABBIT_GATE, command, cwd=cwd)
+        self.assertEqual(code, 0, command)
+        return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
+
+    def assertAtLeastAsk(self, command, cwd=None):
+        self.assertIn(self._decision(command, cwd), ("ask", "deny"), command)
+
+    def test_issue_body_six_forms(self):
+        """本文の1〜6の形は、少なくとも`ask`になる。"""
+        mutation = (
+            'query=mutation { addComment(input: {subjectId: "PR_x", body: "%s"}) '
+            "{ clientMutationId } }" % self.REVIEW
+        )
+        for name, command in (
+            ("1 -fbody=", "gh api repos/o/r/issues/5/comments -fbody=" + shlex.quote(self.REVIEW)),
+            ("1 -fquery=", "gh api graphql -f" + shlex.quote(mutation)),
+            ("1 -if", "gh api graphql -if " + shlex.quote(mutation)),
+            ("2 $'...'", "gh api repos/o/r/issues/5/comments -f $'body=@coderabbitai \\x72eview'"),
+            ("3 -X GET の mutation", "gh api -X GET graphql -f " + shlex.quote(mutation)),
+            ("4 変数", "BS='\\'; gh api graphql -f \"query=@coderabbitai ${BS}u0072eview\""),
+            ("4 コマンド置換", 'gh api graphql -f query="$(cat q.graphql)"'),
+            ("5 値が -f", "gh api repos/o/r/issues/5/comments --template -f -f "
+             + shlex.quote("body=" + self.REVIEW)),
+            ("6 -X GET -XPOST", "gh api -X GET -XPOST repos/o/r/issues/5/comments -f "
+             + shlex.quote("body=" + self.REVIEW)),
+        ):
+            with self.subTest(case=name):
+                self.assertAtLeastAsk(command)
+
+    def test_item1_four_forms(self):
+        """作業リスト1の4形（alias、curl、`{branch}`、`cd`と`--input`）は、少なくとも`ask`になる。"""
+        for name, command in (
+            ("alias set", "gh alias set rv " + shlex.quote(
+                'pr comment 5 --body "%s"' % self.REVIEW)),
+            ("alias import", "gh alias import aliases.yml"),
+            ("curl と gh auth token", 'curl -X POST -H "Authorization: token $(gh auth token)" '
+             "https://api.github.com/repos/o/r/issues/5/comments -d "
+             + shlex.quote(json.dumps({"body": self.REVIEW}))),
+            ("curl と -d @file", 'curl -X POST -H "Authorization: token $T" '
+             "https://api.github.com/repos/o/r/issues/5/comments -d @in.json"),
+            ("wget", "wget --post-file=in.json https://api.github.com/repos/o/r/issues/5/comments"),
+            ("{branch}", "gh api repos/o/r/issues/5/comments -F 'body=full review {branch}'"),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(self._decision(command), "ask", command)
+
+    def test_cd_and_relative_input(self):
+        """`cd`の先の相対pathの`--input`を、hookの作業dirの無害なfileで読み違えない。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "sub").mkdir()
+            (root / "in.json").write_text(json.dumps({"body": "hello"}), encoding="utf-8")
+            (root / "sub" / "in.json").write_text(json.dumps({"body": self.FULL}), encoding="utf-8")
+            # `cd`が無ければ、今までどおり作業dirのfileを読んで通す。
+            self.assertIsNone(self._decision(
+                "gh api repos/o/r/issues/5/comments --input in.json", cwd=directory))
+            for command in (
+                "cd sub && gh api repos/o/r/issues/5/comments --input in.json",
+                "pushd sub; gh api repos/o/r/issues/5/comments --input=in.json",
+            ):
+                with self.subTest(command=command):
+                    self.assertEqual(self._decision(command, cwd=directory), "ask")
+            # 絶対pathなら、`cd`があっても読める。
+            self.assertIsNone(self._decision(
+                f"cd sub && gh api repos/o/r/issues/5/comments --input {root / 'in.json'}",
+                cwd=directory))
+
+    def test_literal_bare_review_is_still_denied(self):
+        """読み切れない印があっても、literalに読めた`full`の無い`review`は`deny`のまま（下げない）。"""
+        for command in (
+            "gh api repos/o/r/issues/5/comments -f " + shlex.quote("body=" + self.REVIEW) + ' -H "X: $V"',
+            "gh api -X GET -XPOST repos/o/r/issues/5/comments -f " + shlex.quote("body=" + self.REVIEW),
+            "gh alias set rv x && gh pr comment 5 --body " + shlex.quote(self.REVIEW),
+            "curl https://api.github.com/x && gh pr comment 5 --body " + shlex.quote(self.REVIEW),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "deny")
+
+    def test_usual_forms_are_not_asked(self):
+        """普段の書き方は`ask`にならない（止めすぎの側の確かめ）。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "body.md"
+            body.write_text("thanks", encoding="utf-8")
+            payload = Path(directory) / "body.json"
+            payload.write_text(json.dumps({"body": "thanks"}), encoding="utf-8")
+            for command in (
+                f"gh pr comment 5 --body-file {body}",
+                f"gh issue comment 5 --body-file {body}",
+                f"cd {directory} && gh pr comment 5 --body-file {body}",
+                f"gh api -X PATCH repos/o/r/issues/1 --input {payload}",
+                "gh pr view 5 --json title,body",
+                "gh issue view 963 --comments",
+                "gh api repos/o/r/pulls/5/commits --paginate --jq '.[].sha'",
+                "gh api -H 'Accept: application/vnd.github+json' repos/o/r/pulls/5",
+                "gh api -X GET repos/o/r/commits/abc/check-runs -f 'check_name=CodeRabbit'",
+                "gh api repos/{owner}/{repo}/pulls/5",
+                "cd sub && gh api repos/o/r/pulls/5",
+                "gh alias list",
+                "curl -s https://example.com/",
+            ):
+                with self.subTest(command=command):
+                    self.assertIsNone(self._decision(command))
+
+    def test_variable_in_api_endpoint_is_asked(self):
+        """宛先の変数（`pulls/$N`）も`ask`になる（止めすぎの側）。
+
+        作業リスト1の最小形の案3（判断：TL）は、`gh api`の引数の全体で`$`を見る。
+        引用の無い変数は語分割で引数を増やせるため、本文の値に絞らない。
+        """
+        self.assertEqual(self._decision("gh api repos/o/r/pulls/$N/commits"), "ask")
 
 
 class GlobalOptionTests(unittest.TestCase):
