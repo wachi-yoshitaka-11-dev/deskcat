@@ -69,6 +69,12 @@ https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
 このhookでは、数えない側が安全側である（証拠を求めるだけで、誤って通さない）。
 `-ew`のようにまとめた短いoptionは見ないので、数えてしまう側に残る。
 
+**起票では、区切り（`;`・`&&`・`||`・`|`）を含む最初の語までだけを見る**（`_until_separator`）。
+このhookは語に付いた区切りを分けずに読む（`glued_separators=False`）ので、切らないと
+`--help;`が外す語に当たらず、`--body b; ls -h`の後ろのcommandの`-h`で本当の起票が外れる。
+引用の中に区切りの字がある値（`--title "a;b" --web`）はそこで切れ、後ろの`--web`を見ないので、
+数えてしまう側に残る。redirectを続けた形（`--help>out.txt`）も同じく残る。
+
 ## 無限loop防止
 
 **同じ主張分類に対してblockするのは1回だけとし、2回目は通す**（PMの訂正3、
@@ -79,6 +85,7 @@ https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -101,6 +108,8 @@ CLAIM_CATEGORIES = {
         # helpを出すだけ、browserのformを開くだけの呼び出しは、Issueを作らない（#891）。
         "disqualifying_flags": ("--help", "-h", "--web", "-w"),
         "disqualifying_prefixes": ("--help=", "--web="),
+        # 語に付いた区切りまでだけを見る。起票だけに限る（ほかの組は #891 の対象外）。
+        "stop_at_separator": True,
     },
     "merge": {
         "phrases": ("mergeしました", "mergeした"),
@@ -231,14 +240,35 @@ def _tool_uses_since_last_human_turn(entries):
     return tool_uses
 
 
+# 語に付いたまま残る区切り。`command_line._split_glued_separators`が分けるものと同じ4つである。
+GLUED_SEPARATOR = re.compile(r";|&&|\|\||\|")
+
+
+def _until_separator(args):
+    """区切りを含む最初の語までの`args`を返す。その語は、区切りの前の部分だけを残す（#891）。
+
+    **引用の中かどうかは見ない。**語に分けた後なので、引用は残っていない。
+    """
+    kept = []
+    for arg in args:
+        match = GLUED_SEPARATOR.search(arg)
+        if match:
+            if arg[:match.start()]:
+                kept.append(arg[:match.start()])
+            break
+        kept.append(arg)
+    return kept
+
+
 def _gh_invocation_matches(command, subcommand, disqualifying_flags=(),
-                           disqualifying_prefixes=()):
+                           disqualifying_prefixes=(), stop_at_separator=False):
     """`command`が`gh <subcommand>`の呼び出しかを見る。
 
     `disqualifying_flags`のいずれかを伴う呼び出しは、subcommandが一致しても
     証拠として数えない（`gh pr merge --auto`は要件が揃うまでの予約であり、
     mergeの完了ではない）。`disqualifying_prefixes`のいずれかで始まる語を伴う
     呼び出しも数えない（`gh issue create --web=true`。#891）。
+    `stop_at_separator`が真なら、外す語を、区切りを含む最初の語までの範囲で探す。
     """
     for args in command_line.invocations(command, "gh", glued_separators=False):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
@@ -246,10 +276,12 @@ def _gh_invocation_matches(command, subcommand, disqualifying_flags=(),
         # 実行したmergeを証拠として数えない側へ倒れる。
         args = command_line.skip_global_options(args, "gh")
         # 別名（`gh issue new`）も、元の組の証拠として数える（#874）。
-        if (
-            command_line.gh_command_head(args) == subcommand
-            and not any(flag in args for flag in disqualifying_flags)
-            and not any(arg.startswith(disqualifying_prefixes) for arg in args)
+        if command_line.gh_command_head(args) != subcommand:
+            continue
+        if stop_at_separator:
+            args = _until_separator(args)
+        if not any(flag in args for flag in disqualifying_flags) and not any(
+            arg.startswith(disqualifying_prefixes) for arg in args
         ):
             return True
     return False
@@ -293,7 +325,8 @@ def _category_has_evidence(category, tool_uses):
             continue
         gh_subcommand = spec.get("gh_subcommand")
         if gh_subcommand is not None and _gh_invocation_matches(
-            command, gh_subcommand, disqualifying_flags, disqualifying_prefixes
+            command, gh_subcommand, disqualifying_flags, disqualifying_prefixes,
+            spec.get("stop_at_separator", False),
         ):
             return True
         git_subcommand = spec.get("git_subcommand")
