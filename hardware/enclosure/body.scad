@@ -5,7 +5,8 @@
 //   rear_panel()  後ろの壁（抜いて外せる。何も付けない。正本）
 //   lid()         ふた（servo を留める。線の切り込み）
 //   leg_parts()   脚4本（殻と別に刷り、上の面の突起を床の下の止まり穴へ差し込む）
-// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"legs"、"assembly"）。
+//   peg_test()    脚のはまりの試し刷り（床と同じ厚みの小さい板と、左の後ろ足1本）
+// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"legs"、"peg-test"、"assembly"）。
 //   openscad -D 'PART="shell"' -o body-shell.stl body.scad
 
 include <params.scad>
@@ -437,6 +438,51 @@ module check_leg_pegs() {
 }
 check_leg_pegs();
 
+// --- 脚のはまりの試し刷り --------------------------------------------------------
+// 殻を刷る前に、左の後ろ足1本と、その3つの止まり穴を開けた床と同じ厚みの小さい板を刷り、はまり具合を確かめる
+// （判断：TL）。形は作り直さず、legs()・leg_parts()・leg_peg_holes() をそのまま切り出して使う。
+PEG_TEST_LEG = 2;          // [選択] 試す脚（LEGS の番号。2 は左の後ろ足）
+PEG_TEST_MARGIN = 3;       // [選択] 板を、脚の上の面より外へ広げる幅
+PEG_TEST_SHIFT = 60;       // [選択] 出力で、脚を板の右へずらす量（板と重ねない）
+// 試す脚を囲む上から見た範囲（脚の円の外まで）
+function peg_test_box() = let(l = LEGS[PEG_TEST_LEG], m = 1)
+    [[min([for (p = l[0]) p.x - p[2]]) - m, max([for (p = l[0]) p.x + p[2]]) + m],
+     [min([for (p = l[0]) p.y - p[2]]) - m, max([for (p = l[0]) p.y + p[2]]) + m]];
+module peg_test_region() {
+    b = peg_test_box();
+    translate([b[0][0], b[1][0], -FLOOR - LEG_H - 10]) cube([b[0][1] - b[0][0], b[1][1] - b[1][0], LEG_H + FLOOR + 20]);
+}
+// 試す脚1本（leg_parts() から切り出す）
+module peg_test_leg() {
+    intersection() {
+        leg_parts();
+        peg_test_region();
+    }
+}
+// 床と同じ厚み（z＝−FLOOR〜0）の板。形は、試す脚の上の面を PEG_TEST_MARGIN だけ外へ広げたもの。止まり穴は殻と同じ module で開ける
+module peg_test_plate() {
+    difference() {
+        translate([0, 0, -FLOOR]) linear_extrude(FLOOR) offset(r = PEG_TEST_MARGIN)
+            projection(cut = true) translate([0, 0, FLOOR + 0.01]) intersection() {
+                legs();
+                peg_test_region();
+            }
+        leg_peg_holes();
+    }
+}
+// 試す脚の範囲に、ほかの脚が入らない。板と、ずらした脚が重ならず、どちらも印刷できる大きさに収まる
+module check_peg_test() {
+    b = peg_test_box();
+    for (i = [0 : len(LEGS) - 1]) if (i != PEG_TEST_LEG)
+        for (p = LEGS[i][0])
+            assert(apart([p.x - p[2], p.x + p[2]], b[0]) || apart([p.y - p[2], p.y + p[2]], b[1]),
+                   str("試し刷りの範囲に、ほかの脚が入る：", i));
+    assert(b[0][1] + PEG_TEST_MARGIN < b[0][0] + PEG_TEST_SHIFT, "試し刷りの板と脚が重なる");
+    assert(b[0][1] + PEG_TEST_SHIFT - (b[0][0] - PEG_TEST_MARGIN) <= BED.x && b[1][1] - b[1][0] + 2 * PEG_TEST_MARGIN <= BED.y,
+           "試し刷りが印刷できる大きさに収まらない");
+}
+check_peg_test();
+
 // --- 後ろの壁 ---------------------------------------------------------------
 
 // 胴の内側の平面の形（上から見た形）。inset だけ内へ寄せる。角は外形の丸めと同じ中心にする
@@ -782,6 +828,11 @@ else if (PART == "rear") rear_panel();
 else if (PART == "lid") lid();
 // 脚は机に当たる平らな底をベッドに着け、突起を上に向ける
 else if (PART == "legs") translate([0, 0, FLOOR + LEG_H]) leg_parts();
+// 試し刷り：板は床の下の面を、脚は机に当たる底をベッドに着ける。脚は板の右へずらして並べる
+else if (PART == "peg-test") {
+    translate([0, 0, FLOOR]) peg_test_plate();
+    translate([PEG_TEST_SHIFT, 0, FLOOR + LEG_H]) peg_test_leg();
+}
 else if (PART == "assembly") {
     color("ivory") body_shell();
     color("ivory") leg_parts();

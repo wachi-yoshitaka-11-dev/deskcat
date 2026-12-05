@@ -11,9 +11,10 @@ Record ID: VR-2026-12-05-OPENSCAD-ENCLOSURE-LEGS-CONTAINER
 Date: 2026-12-05
 Machine profile: CAD（候補）
 Operator role: AI agent
-Repository commit: 4141339d（fix-829-separate-legs の branch。base は develop 34987468）
-Working tree clean: no（4141339d の上に、自己レビューの1巡目と2巡目の指摘の直しを足した差分で実行した。
-  下の結果は、この記録を足した commit の .scad から出したもの）
+Repository commit: この記録を最後に直した commit（fix-829-separate-legs の branch の最後の head。
+  40桁は Pull Request の本文に書く。base は develop 34987468）
+Working tree clean: no（直しを commit する前の作業ツリーで実行し、同じ内容を commit した。
+  下の結果は、その最後の head の .scad から出したもの）
 
 OS name / version: Ubuntu 24.04.5 LTS（/etc/os-release）
 CPU architecture / userspace: x86_64（uname -m）
@@ -23,15 +24,15 @@ OpenSCAD: 2021.01（openscad --version）
 
 Commands run / Actual result:
   hardware/enclosure/ で、verified-commands.md の「筐体の 3D モデル（OpenSCAD）」のうち、
-  body-shell・body-legs の出力と assembly.scad の行を実行した。
-  body-shell.stl、body-legs.stl: 出力に成功。ERROR と WARNING なし。
+  body-shell・body-legs・body-peg-test の出力と assembly.scad の行を実行した。
+  body-shell.stl、body-legs.stl、body-peg-test.stl: 出力に成功。ERROR と WARNING なし。
   assembly.scad: assert がすべて通った（check_leg_pegs を含む）。
-  STL の閉じ方: 頂点の座標の一致（丸めない）で辺を数え、body-shell と body-legs のどちらも
+  STL の閉じ方: 頂点の座標の一致（丸めない）で辺を数え、body-shell、body-legs、body-peg-test のどれも
     各辺に面が2つだけ付く。面積 0 の三角形は無い。
   組んだ形の照合: 新しい body-shell と body-legs の体積の和と、元の body-shell（develop 34987468）の体積の差は、
     止まり穴と突起の体積の差の計算値と合う（外から見える形は変えていない）。
-  -D LEG_PEG_D=5.4（効かせる突起を上限まで太くした値）で PART="legs" を出し、出力に成功した。
-    -D LEG_PEG_D=5.5 では、上限（LEG_PEG_HOLE_D + LEG_PEG_MAX_OVER）の assert で止まった。
+  -D LEG_PEG_D=5.2（効かせる突起を上限まで太くした値）で PART="legs" を出し、出力に成功した。
+    -D LEG_PEG_D=5.3 では、上限（LEG_PEG_HOLE_D + LEG_PEG_MAX_OVER）の assert で止まった。
   body-rear、body-lid、head-shell、head-back は、この変更で .scad の形が変わらないので出し直していない。
 
 Known differences from documented profile:

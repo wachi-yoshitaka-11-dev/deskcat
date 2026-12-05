@@ -11,7 +11,7 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 | [`body.scad`](body.scad) | 胴の殻、後ろの壁、ふた、脚4本 |
 | [`head.scad`](head.scad) | 頭の殻、背のふた |
 | [`assembly.scad`](assembly.scad) | 頭と胴を首の高さで組んだ形。隙間・傾き・線の離れを `ECHO` に出し、`assert` で確かめる。印刷しない |
-| `*.stl` | 印刷用の STL（6つ）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
+| `*.stl` | 印刷用の STL（7つ。うち1つは脚のはまりの試し刷り）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
 
 ## `TBD` の扱い
 
@@ -32,6 +32,7 @@ openscad -D 'PART="shell"' -o body-shell.stl body.scad
 openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
 openscad -D 'PART="lid"'   -o body-lid.stl   body.scad
 openscad -D 'PART="legs"'  -o body-legs.stl  body.scad
+openscad -D 'PART="peg-test"' -o body-peg-test.stl body.scad
 openscad -D 'PART="shell"' -o head-shell.stl head.scad
 openscad -D 'PART="back"'  -o head-back.stl  head.scad
 ```
@@ -41,7 +42,7 @@ openscad -D 'PART="back"'  -o head-back.stl  head.scad
 
 ## 印刷のしかた
 
-刷るのは、`develop` のこの directory にある STL の6つである。`.scad` を変えたら、上の「出力」で出し直してから刷る。
+刷るのは、`develop` のこの directory にある STL の7つである。`.scad` を変えたら、上の「出力」で出し直してから刷る。
 
 | file | 置く向き（ベッドに着ける面） |
 |---|---|
@@ -49,6 +50,7 @@ openscad -D 'PART="back"'  -o head-back.stl  head.scad
 | `body-rear.stl` | 板の外の面（差し込む縁を上に） |
 | `body-lid.stl` | ふたの上の面（差し込む縁を上に） |
 | `body-legs.stl` | 脚4本の、机に当たる平らな底（突起を上に）。4本を組んだ位置のまま1枚に並べてある |
+| `body-peg-test.stl` | 試し刷り。板は床の下の面（穴の口を下に）、脚は机に当たる平らな底（突起を上に）。1枚に並べてある |
 | `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に） |
 | `head-back.stl` | 板の外の面 |
 
@@ -71,6 +73,11 @@ openscad -D 'PART="back"'  -o head-back.stl  head.scad
 **試し刷り：**胴の全体の前に、床の板と、Pi・B1・B2・B3 の受けの部分だけを薄く刷り、基板を当てて位置を確かめる
 （厚みと形は [選択]。作業リストの7）。
 
+**脚のはまりの試し刷り：**胴の殻を刷る前に、`body-peg-test.stl` を刷る。中身は、左の後ろ足1本と、その3つの止まり穴を
+開けた床と同じ厚みの小さい板で、穴と突起は殻と脚と同じ形である。脚を板に押し込み、下の「脚の付け方」の4のとおり
+はまり具合を確かめる。合うまで直すのは脚の側の値だけで、刷り直すのはこの試し刷りだけでよい。合ってから殻と脚を刷る
+（合いを確かめるために殻を刷り直さないため。判断：TL）。
+
 刷った後は、サポートを取り、下穴、LED の窓と受け、線の切り欠き、床の下の止まり穴と脚の突起に残ったものを除く。
 
 ## 脚の付け方
@@ -83,16 +90,17 @@ openscad -D 'PART="back"'  -o head-back.stl  head.scad
    胴の下の同じ位置へ当てる。
 3. 突起を止まり穴に合わせ、脚の上の面が床に着くまで手で押し込む。突起3つの並びは脚ごとに違い、向きと場所が
    合ったときだけ3つとも穴に揃う。揃わなければ、脚の向きか場所が違う。
-4. 3つのうち1つが効かせる突起で、残りの2つは位置決めの突起である（位置決めの穴には隙間 0.2 があり、留める力は持たない）。
+4. 3つのうち真ん中寄りの1つが効かせる突起で、残りの2つは位置決めの突起である（位置決めの穴には隙間 0.2 があり、
+   留める力は持たない見込み。刷ると隙間が無くなることもある）。
    効かせる突起の径 `LEG_PEG_D` と止まり穴の径 `LEG_PEG_HOLE_D` は `params.scad` の [一般値] で、どちらも 5 から始める。
    印刷で穴は細く、突起は太くなりがちなので、押し込むきつさになる見込み。**殻の穴の径は変えない**（殻は刷り直しが重いため）。
    調整は脚の側の `LEG_PEG_D` だけで行う。
    - **緩くて抜けるとき：**`params.scad` の `LEG_PEG_D` を太くして、脚だけ（`body-legs.stl`）を出し直して刷り直す。
      胴の殻は刷り直さない。
    - **固くて入らないとき：**`LEG_PEG_D` を細くして、同じく脚だけを刷り直す。
-   - 接着剤は任意である（使わなくてよい。使うなら PLA に使えるもの）。
-   - 太くしても留まらなければ、接着剤で留める（今は手元に無いので、要るときに相談する）。床に台を足して穴を深くはしない。
-   - `LEG_PEG_D` は、穴より `LEG_PEG_MAX_OVER`（0.4）までしか太くできない（`body.scad` の `assert` で止まる）。
+   - **位置決めの突起がきつくて入らないとき：**`params.scad` の `LEG_LOC_PEG_D` を細くして、脚だけを刷り直す。
+   - `LEG_PEG_D` は、穴より `LEG_PEG_MAX_OVER`（0.2）までしか太くできない（`body.scad` の `assert` で止まる。殻の穴の周りを割らないため）。
+   - 接着剤は任意である。太くしても留まらないときに使うかは、#829 で決める。床に台を足して穴を深くはしない。
 5. 合ったときの `LEG_PEG_D` と、押し込んだときの手応えは、#829 のコメントに残す（作業リストの3）。その値を正とする。
 
 ## 安全
