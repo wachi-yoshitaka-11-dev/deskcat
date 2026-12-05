@@ -82,8 +82,8 @@ AI は候補比較、文書化、定型コード生成を大きく加速する�
 
 対策は、正式仕様、決定記録（決定の Issue）、受け入れテストを、プロジェクトの判断基準線として維持することである。
 ただしこれらは「ハードウェアの事実」の根拠ではない。部品の挙動、電圧、timing、範囲のうち、
-[安全要件5項目](governance/hardware-safety-policy.md#安全要件の5項目)に効く値は、
-メーカー公式資料または実測を根拠とする（[Governance の権限の優先順位](governance/README.md#権限の優先順位)）。
+[安全要件5項目](governance/hardware-safety-policy.md#安全要件の5項目)に効く値の根拠は、
+[Hardware Safety Policy の値の決め方](governance/hardware-safety-policy.md#値の決め方)による（[Governance の権限の優先順位](governance/README.md#権限の優先順位)）。
 5項目に効かない値は、[同ポリシーの値の決め方](governance/hardware-safety-policy.md#値の決め方)により
 一般値で開始してよい。
 決定の Issue とテストが決めるのは、その根拠をどう採用し、何を受け入れ条件とするかである。
