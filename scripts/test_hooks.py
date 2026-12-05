@@ -3536,13 +3536,31 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 with self.subTest(command=command):
                     self.assertIsNone(self._decision(command))
 
-    def test_variable_in_api_endpoint_is_asked(self):
-        """宛先の変数（`pulls/$N`）も`ask`になる（止めすぎの側）。
+    def test_variable_only_matters_when_the_call_may_write(self):
+        """`$`は、書き込みになりうる呼び出しだけで`ask`にする（判断：TL）。
 
-        作業リスト1の最小形の案3（判断：TL）は、`gh api`の引数の全体で`$`を見る。
-        引用の無い変数は語分割で引数を増やせるため、本文の値に絞らない。
+        読むだけの呼び出しの変数は、待ち受けのloopなどで普段使う。書き込みになりうるとは、
+        本文のoptionがあるか、`-X`がGET以外か、宛先が`graphql`のときである。
+        **残る形**：読むだけに見える`$`が展開されて書き込みのoptionになる形（`gh api $OPTS …`）。
         """
-        self.assertEqual(self._decision("gh api repos/o/r/pulls/$N/commits"), "ask")
+        for command in (
+            "gh api repos/$R/commits/$SHA/check-runs",
+            "gh api -X GET repos/$R/pulls/5",
+            'gh api "repos/o/r/pulls/$N/commits" --jq ".[].sha"',
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+        for command in (
+            'gh api repos/o/r/issues/5/comments -f "body=$X"',
+            'gh api repos/$R/issues/5/comments -F "body=@$F"',
+            "gh api -X PATCH repos/$R/issues/5 -f title=x",
+            "gh api -X POST repos/$R/issues/5/labels",
+            "gh api --method=DELETE repos/$R/issues/5/labels/x",
+            "gh api graphql -f 'query=query($o:String!){repository(owner:$o,name:\"r\"){id}}' -F o=x",
+            "gh api -X GET graphql -f 'query={viewer{login}}' -F o=$V",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
 
 
 class GlobalOptionTests(unittest.TestCase):

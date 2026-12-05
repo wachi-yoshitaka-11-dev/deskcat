@@ -685,13 +685,36 @@ def _is_graphql(arg):
     return arg.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1] == "graphql"
 
 
+# 書き込みの本文を渡すoption（`gh api --help`）。
+WRITE_FIELD_OPTIONS = ("-f", "--raw-field", "-F", "--field") + INPUT_OPTIONS
+
+
+def _may_write(args):
+    """`gh api`の呼び出しが書き込みになりうるか（#963。判断：TL）。
+
+    本文のoption（`-f`・`-F`・`--field`・`--raw-field`・`--input`）があるか、`-X`／`--method`に
+    GET・HEAD以外があるか、宛先が`graphql`なら真。**読むだけの変数（`pulls/$N`）は`ask`にしない。**
+    つなげた短いoption（`-fbody=$X`）は、`_unreadable_api_args`が別に挙げる。
+    **残る形**：読むだけに見える呼び出しの`$`が、展開されて書き込みのoptionになる形（`gh api $OPTS …`）。
+    """
+    if any(
+        arg in WRITE_FIELD_OPTIONS or arg.startswith(tuple(o + "=" for o in WRITE_FIELD_OPTIONS))
+        for arg in args
+    ):
+        return True
+    if any(m.lower() not in READ_ONLY_METHODS for m in _option_values(args, METHOD_OPTIONS)):
+        return True
+    return any(_is_graphql(arg) for arg in args)
+
+
 def _unreadable_api_args(args, changes_dir):
     """`gh api`の引数のうち、hookが読み切れないものの説明を返す（#963。判断：TL）。
 
     **読み解かない。**bashの展開もghの読み方も再現せず、読み違えうる印があれば挙げる。
     呼び出し側は、挙がれば`ask`にする（止めすぎの側。普段の書き方では当たらない見込み）。
 
-    - `$`とバッククォート：変数・コマンド置換・`$'...'`は、bashが解いた後の文字列をhookが見られない
+    - `$`とバッククォート：変数・コマンド置換・`$'...'`は、bashが解いた後の文字列をhookが見られない。
+      **書き込みになりうる呼び出しだけで見る**（`_may_write`。読むだけの呼び出しの変数は普段使うため。判断：TL）
     - つなげた短いoption（`-fbody=...`・`-if`・`-XPOST`）：hookは`-f`と値が分かれた形だけを読む
     - 値を取るoptionの値が`-`で始まる形：続くoptionを値として読み落とす
     - `-X`／`--method`が2つ以上：どれが効くかの読み方に頼らない
@@ -699,7 +722,7 @@ def _unreadable_api_args(args, changes_dir):
     - 同じcommandの中の`cd`と相対pathの`--input`：hookは自分の作業dirのfileを読む
     """
     reasons = []
-    if any("$" in arg or "`" in arg for arg in args):
+    if _may_write(args) and any("$" in arg or "`" in arg for arg in args):
         reasons.append("`$`かバッククォートによる展開がある")
     method_count = 0
     for index, arg in enumerate(args):
