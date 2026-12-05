@@ -12,6 +12,7 @@ hookを子processとして起動し、stdinへhookの入力JSONを渡して、**
 import atexit
 import contextlib
 import io
+import itertools
 import json
 import os
 import re
@@ -2248,6 +2249,70 @@ class StopClaimGuardTests(unittest.TestCase):
         self.assertBlocked(
             "mergeしました",
             [TRANSCRIPT_HUMAN_STRING, _assistant_tool_use("Bash", "gh pr merge 1 --auto")],
+        )
+
+    def test_issue_create_help_and_web_are_not_evidence(self):
+        """`gh issue create`／`gh issue new` の `--help`・`--web` は、起票の証拠にならない（#891）。
+
+        help を出すだけ、browser の form を開くだけで、Issue を作らない。create と new で
+        振る舞いを割らない。`=` でつないだ形も数えない。
+        """
+        cases = itertools.count()
+        for subcommand in ("create", "new"):
+            for flag in ("--help", "-h", "--web", "-w", "--help=true", "--web=true"):
+                for command in (
+                    f"gh issue {subcommand} {flag}",
+                    f"gh issue {subcommand} --title t --body b {flag}",
+                    f"gh --repo o/r issue {subcommand} {flag} --title t",
+                ):
+                    with self.subTest(command=command):
+                        # 同じ分類を止めるのは1回だけなので、形ごとに別の scratchpad で走らせる。
+                        self.assertBlocked(
+                            "起票しました",
+                            [TRANSCRIPT_HUMAN_STRING, _assistant_tool_use("Bash", command)],
+                            scratchpad=self._scratchpad(f"case_{next(cases)}"),
+                        )
+
+    def test_ordinary_issue_create_is_still_evidence(self):
+        """ふつうの起票は、今までどおり証拠に数える（#891）。
+
+        `--web` で form を開いた後に、同じ回でふつうに起票していれば、そちらを証拠に数える。
+        `--label help` のように、語の一部に help や web を含むだけの引数では外さない。
+        """
+        for command in (
+            "gh issue create --title t --body b",
+            "gh issue new --title t --body b",
+            "gh issue create --title t --body-file b.md --label help-wanted --project deskcat",
+            "gh issue create --title --webhook --body b",
+            "gh issue create --web; gh issue create --title t --body b",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(
+                    "起票しました",
+                    [TRANSCRIPT_HUMAN_STRING, _assistant_tool_use("Bash", command)],
+                )
+
+    def test_help_like_value_is_not_counted_as_evidence(self):
+        """値がたまたま `-h`・`--web` と同じ語のときも、証拠に数えない（#891。判断：TL）。
+
+        値を取る option を読み解かない。この hook では、数えない側が安全側である
+        （証拠を求めるだけで、誤って通さない）。
+        """
+        for index, command in enumerate(("gh issue create --title -h --body b",
+                                         "gh issue create --title --web --body b")):
+            with self.subTest(command=command):
+                self.assertBlocked(
+                    "起票しました",
+                    [TRANSCRIPT_HUMAN_STRING, _assistant_tool_use("Bash", command)],
+                    scratchpad=self._scratchpad(f"case_{index}"),
+                )
+
+    def test_help_does_not_disqualify_other_categories(self):
+        """`--help`・`--web` を外すのは起票だけで、ほかの組の証拠の判定は変えない（#891 の対象外）。"""
+        self.assertAllowed(
+            "mergeしました",
+            [TRANSCRIPT_HUMAN_STRING,
+             _assistant_tool_use("Bash", "gh pr merge 1 --squash --subject --help")],
         )
 
     def test_push_on_a_later_line_is_evidence(self):

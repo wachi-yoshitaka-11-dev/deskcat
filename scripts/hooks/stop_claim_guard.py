@@ -62,6 +62,13 @@ https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
 の`disqualifying_flags`に列挙し、これらのflagを伴う呼び出しは証拠として数えない
 （[#355](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/355)の`full review`で見つかった）。
 
+`gh issue create`／`gh issue new`の`--help`・`-h`（helpを出すだけ）と`--web`・`-w`（browserのformを
+開くだけ）も、Issueを作らないので証拠として数えない（#891）。`--help=…`・`--web=…`のように`=`で
+つないだ形も数えない（`disqualifying_prefixes`）。**値を取るoptionは読み解かない。**引数のどこかに
+これらの語があれば数えないので、`--title -h`のように値がたまたま同じ語のときも数えない。
+このhookでは、数えない側が安全側である（証拠を求めるだけで、誤って通さない）。
+`-ew`のようにまとめた短いoptionは見ないので、数えてしまう側に残る。
+
 ## 無限loop防止
 
 **同じ主張分類に対してblockするのは1回だけとし、2回目は通す**（PMの訂正3、
@@ -91,6 +98,9 @@ CLAIM_CATEGORIES = {
     "起票": {
         "phrases": ("起票しました", "起票した"),
         "gh_subcommand": ("issue", "create"),
+        # helpを出すだけ、browserのformを開くだけの呼び出しは、Issueを作らない（#891）。
+        "disqualifying_flags": ("--help", "-h", "--web", "-w"),
+        "disqualifying_prefixes": ("--help=", "--web="),
     },
     "merge": {
         "phrases": ("mergeしました", "mergeした"),
@@ -221,12 +231,14 @@ def _tool_uses_since_last_human_turn(entries):
     return tool_uses
 
 
-def _gh_invocation_matches(command, subcommand, disqualifying_flags=()):
+def _gh_invocation_matches(command, subcommand, disqualifying_flags=(),
+                           disqualifying_prefixes=()):
     """`command`が`gh <subcommand>`の呼び出しかを見る。
 
     `disqualifying_flags`のいずれかを伴う呼び出しは、subcommandが一致しても
     証拠として数えない（`gh pr merge --auto`は要件が揃うまでの予約であり、
-    mergeの完了ではない）。
+    mergeの完了ではない）。`disqualifying_prefixes`のいずれかで始まる語を伴う
+    呼び出しも数えない（`gh issue create --web=true`。#891）。
     """
     for args in command_line.invocations(command, "gh", glued_separators=False):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
@@ -234,8 +246,10 @@ def _gh_invocation_matches(command, subcommand, disqualifying_flags=()):
         # 実行したmergeを証拠として数えない側へ倒れる。
         args = command_line.skip_global_options(args, "gh")
         # 別名（`gh issue new`）も、元の組の証拠として数える（#874）。
-        if command_line.gh_command_head(args) == subcommand and not any(
-            flag in args for flag in disqualifying_flags
+        if (
+            command_line.gh_command_head(args) == subcommand
+            and not any(flag in args for flag in disqualifying_flags)
+            and not any(arg.startswith(disqualifying_prefixes) for arg in args)
         ):
             return True
     return False
@@ -264,6 +278,7 @@ def _category_has_evidence(category, tool_uses):
     spec = CLAIM_CATEGORIES[category]
     tool_name = spec.get("tool")
     disqualifying_flags = spec.get("disqualifying_flags", ())
+    disqualifying_prefixes = spec.get("disqualifying_prefixes", ())
     for block in tool_uses:
         name = block.get("name")
         if tool_name is not None:
@@ -278,7 +293,7 @@ def _category_has_evidence(category, tool_uses):
             continue
         gh_subcommand = spec.get("gh_subcommand")
         if gh_subcommand is not None and _gh_invocation_matches(
-            command, gh_subcommand, disqualifying_flags
+            command, gh_subcommand, disqualifying_flags, disqualifying_prefixes
         ):
             return True
         git_subcommand = spec.get("git_subcommand")
