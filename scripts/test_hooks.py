@@ -3536,39 +3536,25 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 with self.subTest(command=command):
                     self.assertIsNone(self._decision(command))
 
-    def test_variable_only_matters_when_the_call_may_write(self):
-        """`$`は、書き込みになりうる呼び出しだけで`ask`にする（判断：TL）。
+    def test_any_expansion_in_api_is_asked_even_when_reading(self):
+        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`ask`にする（判断：TL）。
 
-        読むだけの呼び出しの変数は、待ち受けのloopなどで普段使う。書き込みになりうるとは、
-        本文のoptionがあるか、`-X`がGET以外か、宛先が`graphql`のときである。
-        **残る形**：読むだけに見える`$`が展開されて書き込みのoptionになる形（`gh api $OPTS …`）。
-        """
-        for command in (
-            "gh api repos/$R/commits/$SHA/check-runs",
-            "gh api -X GET repos/$R/pulls/5",
-            'gh api "repos/o/r/pulls/$N/commits" --jq ".[].sha"',
-        ):
-            with self.subTest(command=command):
-                self.assertIsNone(self._decision(command))
-        for command in (
-            'gh api repos/o/r/issues/5/comments -f "body=$X"',
-            'gh api repos/$R/issues/5/comments -F "body=@$F"',
-            "gh api -X PATCH repos/$R/issues/5 -f title=x",
-            "gh api -X POST repos/$R/issues/5/labels",
-            "gh api --method=DELETE repos/$R/issues/5/labels/x",
-            "gh api graphql -f 'query=query($o:String!){repository(owner:$o,name:\"r\"){id}}' -F o=x",
-            "gh api -X GET graphql -f 'query={viewer{login}}' -F o=$V",
-        ):
-            with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
-
-    def test_expansion_other_than_plain_variable_is_asked_even_when_reading(self):
-        """読むだけの呼び出しでも、素の変数以外の展開は`ask`にする（3巡目の自己レビュー。判断：TL）。
-
-        置換の中では別の書き込みが走り、`$'-f'`・`${IFS}`は書き込みのoptionを作れる。
+        読むだけの変数を許す線（書き込みになりうる呼び出しだけで見る、素の変数だけを許す）は、
+        自己レビューの3巡目・4巡目で、そのたびに新しい素通りが出た。`shlex`は`$'raw-field'`を
+        `$raw-field`にするので、素の変数と見分けられない。**読むだけの呼び出しは、宛先と値を
+        literalで書けば通る。**
         """
         inner = "gh api repos/o/r/issues/5/comments -f body=x --jq .id"
         for command in (
+            # 止めすぎの側（意図どおり）：読むだけの変数。
+            "gh api repos/$R/commits/$SHA/check-runs",
+            "gh api -X GET repos/$R/pulls/5",
+            'gh api "repos/o/r/pulls/$N/commits" --jq ".[].sha"',
+            # 書き込みの変数。
+            'gh api repos/o/r/issues/5/comments -f "body=$X"',
+            'gh api repos/$R/issues/5/comments -F "body=@$F"',
+            "gh api graphql -f 'query=query($o:String!){repository(owner:$o,name:\"r\"){id}}' -F o=x",
+            # 3巡目：置換・バッククォートの中の書き込み、固定の綴りで作るoption。
             f'gh api "repos/o/r/pulls/$({inner})"',
             f'gh api repos/o/r/pulls/5 --jq "$({inner})"',
             f'gh api "repos/o/r/pulls/`{inner}`"',
@@ -3577,15 +3563,15 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             "gh api repos/o/r/issues/5/comments $\"-f\" 'body=hello'",
             "gh api repos/o/r/issues/5/comments${IFS}-f${IFS}body=hello",
             "gh api repos/o/r/issues/5/comments $'-X' $'POST'",
+            # 4巡目：中身が英字で始まる`$'…'`・`$"…"`、括弧の無い`$IFS`、optionを入れた変数。
+            "gh api repos/o/r/issues/5/comments --$'raw-field' 'body=hello'",
+            "gh api repos/o/r/issues/5/comments --$\"raw-field\" 'body=hello'",
+            "gh api $\"graphql\" --$'raw-field' 'query={viewer{login}}'",
+            "gh api repos/o/r/issues/5/comments$IFS-f$IFS'body=hello'",
+            "X=-f; gh api repos/o/r/issues/5/comments $X 'body=hello'",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
-        for command in (
-            "gh api repos/$R/commits/$SHA/check-runs",
-            "gh api -X GET repos/$R/pulls/5",
-        ):
-            with self.subTest(command=command):
-                self.assertIsNone(self._decision(command))
 
 
 class GlobalOptionTests(unittest.TestCase):
