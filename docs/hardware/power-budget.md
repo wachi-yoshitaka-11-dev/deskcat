@@ -2965,7 +2965,7 @@ sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026
 
 **`RDS(on)`が運用電流（約1.0 A）で規定されていないことについて、
 旧区分（[#912](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/912)の「やめた決定」）の`B-1`として扱う。**
-`Bで済ませるときの条件`（[Hardware Safety Policy](../governance/hardware-safety-policy.md)）への当てはめは次のとおりである。
+`Bで済ませるときの条件`（[当時のHardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#bで済ませるときの条件)。#893 で無くなった節）への当てはめは次のとおりである。
 
 | 条件 | 当てはめ |
 |---|---|
