@@ -450,6 +450,20 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertAllowed(command)
 
+    def test_help_as_an_option_value_does_not_skip_the_merge_message_check(self):
+        """値を取る option の直後の `--help`／`-h` は値であり、help と見なさない（#867）。
+
+        前は `_is_help` が完全一致だけを見ていたので、`--body --help` で `_check_merge` が
+        検査の前に return し、`--subject` が無くても通っていた。
+        """
+        for command, reason in (
+            (f"gh pr merge 1 {PIN} --squash --body --help", "`--subject`が無い"),
+            (f"gh pr merge 1 {PIN} --squash -b -h", "`--subject`が無い"),
+            (f"gh pr merge 1 {PIN} --squash --body-file --help", "messageを確認できない"),
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains=reason)
+
     def test_help_is_matched_only_as_a_whole_word(self):
         """`-h`の連結判定をしない。`-help`や`-hello`をhelpと読まない。
 
@@ -928,7 +942,49 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         )
 
     def test_help_is_not_checked(self):
-        self.assertAllowed({"fail": True}, command="gh pr merge --help")
+        for command in (
+            "gh pr merge --help",
+            "gh pr merge -h",
+            "gh pr merge 7 --help",
+            "gh pr merge -R owner/repo 7 -h",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed({"fail": True}, command=command)
+
+    def test_help_as_an_option_value_is_checked(self):
+        """値を取る option の直後の `--help`／`-h` で、merge の前の検査が抜けない（#867）。
+
+        CodeRabbit の検査（gh が失敗する fixture で deny）まで届くことを見る。
+        """
+        for value in ("--subject --help", "-t -h", "--body --help --subject s",
+                      "-A -h --subject s", "-R --help --subject s"):
+            command = f"gh pr merge 7 {PIN} --squash {value} --body-file {{body}}"
+            with self.subTest(command=command):
+                self.assertDenied({"fail": True}, "確認できないまま通さない", command=command)
+
+    def test_help_after_another_option_is_checked(self):
+        """一覧に無い option の直後の `--help` も help と見なさず、検査を掛ける側に倒す（#867）。
+
+        `-st --help` は、gh が `-s -t --help` と読めば `--help` が件名になる。読み解かない。
+        """
+        for command in (
+            f"gh pr merge 7 {PIN} -st --help --body-file {{body}}",
+            f"gh pr merge 7 {PIN} --squash --help",
+            f"gh pr merge 7 {PIN} --subject -x -h --body-file {{body}}",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied({"fail": True}, command=command)
+
+    def test_help_as_an_option_value_does_not_skip_the_review_coverage_check(self):
+        """レビューの記録の検査（`_check_review_coverage`）も、`--subject --help` で抜けない（#867）。
+
+        CodeRabbit の検査を通る PR（対象の file に触れない）で、pin の無い merge が
+        `_pinned_head` で止まることを見る。
+        """
+        self.assertDenied(
+            self._pr(["README.md"], a=[self.SKIPPED]), "--match-head-commit",
+            command="gh pr merge 7 --squash --subject --help --body-file {body}",
+        )
 
 
 class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
