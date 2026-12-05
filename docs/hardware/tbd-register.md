@@ -92,7 +92,7 @@
 |---|---|
 | 優先度 | P0 |
 | 不足している情報／判断 | (a) 3V3 pinの外部供給可能電流、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
-| 必要な根拠 | [部品同定・資料・限定判断](tbd-register-history.md#hw-tbd-023)。(a)はboard levelで非公開。上限は、同定したLDOの資料で押さえる。LDOの資料の電流は外枠であり、熱とESP32自身の消費を含めて資料で押さえられなければ、B-2aを許可しない。既存の限定の承認は`妨げる対象`の行のとおり。使う電流で3V3が保たれるかの実測は、動作点の確かめとして別に行う。リンク先の「実測でしか埋まらない」は、[#962](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/962)でこの形に置き換えた。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
+| 必要な根拠 | [部品同定・資料・限定判断](tbd-register-history.md#hw-tbd-023)。(a)はboard levelで非公開、実測が必要。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
 | 妨げる対象 | B-2a。(a)未確定では許可しない。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
 | 対応Issue | [#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#804](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/804) |
 | Owner | Human |
