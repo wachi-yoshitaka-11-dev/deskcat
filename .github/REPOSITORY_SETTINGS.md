@@ -338,14 +338,10 @@ rebase mergeを選んだ場合、それは規約違反であって設定の不�
 （上記「認証後の適用結果」）。secret scanningは、全branchのGitの履歴と、Issue・Pull Requestの本文と
 commentを走査する。push protectionは、そのうち一部のpatternをpushの時点で止めるもので、範囲は
 secret scanningより狭い。
-**これはGitHubの仕様であり、こちらの実測ではない。**読んだ公式文書と日付は
-[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)にある。
+**これはGitHubの仕様であり、こちらの実測ではない。**出所は
+[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)と
+[About secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning)（2026-12-06に読んだ）である。
 確認したのは両設定が有効であることだけである。
-
-**自前で全体走査を足せば、GitHubが検出しないものまで見られる。**個人pathと、repository levelで
-検出を無効にしているnon-provider patternがそれに当たりうる（下記「残る隙間」）。それでも追加しないのは、次の弊害が
-得られる範囲より大きいと判断したためである。provider patternの維持をGitHubに任せられることも理由に
-含めるが、これは公式文書に明記の無い推論である。
 
 自前で全体走査を持つと、`scripts/lib/publish_guards.py`のpatternに一致する検出器自身のpattern定義と
 そのfixtureを通すための除外一覧が必要になる。除外は**最も編集されるfile**を対象にすることになり、
@@ -364,15 +360,12 @@ credentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す�
 `AGENTS.md`が「永続文書に個人のlocal pathを記載しない」と定めており、**この範囲は規約と
 reviewが担保する。**継続的な機械検査は無い。
 
-**push protectionが止めないsecretがある。**push protectionは、Issue・Pull Requestの本文とcomment、
-対応していないpattern、古い形式のtoken、public repositoryで50 MBを超えるpush、時間切れになったpush、
-bypassされたpushを止めない（出所は上記の[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)と、
-[About push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection)、
-[Troubleshooting secret scanning](https://docs.github.com/en/code-security/secret-scanning/troubleshooting-secret-scanning-and-push-protection/troubleshooting-secret-scanning)）。
+**push protectionが止めないsecretがある。**push protectionは、対応していないpattern、
+public repositoryで50 MBを超えるpush、時間切れになったpush、bypassされたpushを止めない。
+古い形式のtokenには効かない場合がある。出所は上記の[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)と、
+[About push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection)・
+[Troubleshooting secret scanning](https://docs.github.com/en/code-security/secret-scanning/troubleshooting-secret-scanning-and-push-protection/troubleshooting-secret-scanning)（どちらも2026-12-06に読んだ）である。
 secret scanningが検出するpatternなら、そのalertで事後に知り、そのcredentialを失効させる。
-**secret scanningも検出しないpatternは、alertも出ない。**repository levelのnon-provider patternの検出は
-`disabled`であり、検知範囲の扱いは
-[Repository Safety Baseline](../docs/runbooks/repository-safety-baseline.md)に従う。
 
 ## 保留
 
