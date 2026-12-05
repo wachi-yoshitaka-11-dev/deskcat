@@ -64,6 +64,7 @@ GitHubの読み方と、読めないときに通さない扱いは
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -577,11 +578,17 @@ def main():
         # **判定は`command_line.command_from`が持つ。**5本のhookへ複製しない（#242）。
         _note("hookの入力からcommandを取り出せなかったため判定できない")
         return 0
+    pending_ask = _outside_gh_reason(command)
     if "gh" not in command:
         # 全Bash呼び出しでこのhookが走る。`if`条件でBash(gh *)へ絞ると
         # `cd x && gh pr comment`が素通りするため、絞らずここで安く抜ける。
+        if pending_ask:
+            _emit_ask(pending_ask)
         return 0
-    pending_ask = None
+    # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える（#963）。
+    changes_dir = any(
+        command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
+    )
     for args in command_line.invocations(command, "gh"):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
         global_repo = (
@@ -590,7 +597,7 @@ def main():
         )
         args = command_line.skip_global_options(args, "gh")
         hidden = command_line.gh_misplaced_option_hides(
-            args, COMMENT_SUBCOMMANDS + (API_SUBCOMMAND,)
+            args, COMMENT_SUBCOMMANDS + (API_SUBCOMMAND,) + ALIAS_SUBCOMMANDS + TOKEN_SUBCOMMANDS
         )
         if hidden:
             # **本文を見ずに`deny`する**（#874。判断：TL）。この形では宛先も本文も
@@ -600,7 +607,7 @@ def main():
             _deny(command_line.gh_misplaced_option_reason(hidden))
         head = command_line.gh_command_head(args)
         try:
-            _dispatch(head, args, global_repo)
+            _dispatch(head, args, global_repo, changes_dir)
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
@@ -609,22 +616,163 @@ def main():
     return 0
 
 
-def _dispatch(head, args, global_repo):
+def _dispatch(head, args, global_repo, changes_dir=False):
     """1つの`gh`呼び出しを検査する。`ask`は`AskStop`、`deny`は終了で返す。"""
     if head in COMMENT_SUBCOMMANDS:
         _check(head, args[2:], global_repo)
+    elif head in ALIAS_SUBCOMMANDS:
+        # **aliasの中身は読まない。**作った後の`gh <alias>`は、hookから依頼かどうかを
+        # 判定できない（#963 の作業リスト1で、alias経由の依頼の素通りを実測した）。
+        _ask(
+            f"`gh {' '.join(head)}`でaliasを作ろうとしている。"
+            f" **aliasを経た呼び出しは、`{MENTION}`へreviewを投げるかをhookで判定できない**（#963）。"
+            " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
+            " 作ってよいか人間へ確認する。"
+        )
+    elif head in TOKEN_SUBCOMMANDS or _shows_token(head, args):
+        _ask(_TOKEN_REASON)
     elif tuple(args[:1]) == API_SUBCOMMAND:
         rest = args[1:]
+        unreadable = _unreadable_api_args(rest, changes_dir)
         methods = [m.lower() for m in _option_values(rest, METHOD_OPTIONS)]
         # **最後の`-X`が効く。**`gh`のmethodは単一の文字列option
         # （`gh api --help`の`-X, --method string`）であり、複数回渡すと後勝ちになる。
         # **`any()`で見ると`-X GET -X POST`が読み取り扱いになって素通りする**
         # （2026-08-28に実測）。**渡されていなければ見る側へ倒す。**
-        if methods and methods[-1] in READ_ONLY_METHODS:
+        # **hookが読み切れない引数があれば、早く抜けない**（#963）。つなげた`-XPOST`は
+        # `_option_values`に拾われず、`-X GET`だけが見えて読み取り扱いになった。
+        # **`graphql`の宛先も早く抜けない。**`-X GET`でもmutationを書けるためである（#963）。
+        if (
+            not unreadable
+            and methods and methods[-1] in READ_ONLY_METHODS
+            and not any(_is_graphql(arg) for arg in rest)
+        ):
             # 読み取りと明示されている。**commentは投げられない。**
             return
         _check(API_SUBCOMMAND, rest, global_repo)
+        if unreadable:
+            _ask(
+                f"`gh api`の引数をhookで読み切れない（{'／'.join(unreadable)}）。"
+                f" **`{MENTION}`へreviewを投げようとしているかを判定できない**（#963）。"
+                " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
+                " 投げてよいか人間へ確認する。"
+                " **reviewを含まない操作なら、本文をliteralで書くか、絶対pathのfileを"
+                "`--input`で渡すと判定できる。**"
+            )
         _ask_if_backslash_in_body(rest)
+
+
+# aliasを作るsubcommand（#963）。
+ALIAS_SUBCOMMANDS = (("alias", "set"), ("alias", "import"))
+
+# 作業dirを変えるcommand（#963）。
+DIRECTORY_CHANGERS = ("cd", "pushd")
+
+# `gh api`の値を取るoption（`gh api --help`）。値が`-`で始まる形は、hookが読み違える（#963）。
+API_VALUE_OPTIONS = (
+    "-f", "--raw-field", "-F", "--field", "-H", "--header", "-X", "--method",
+    "--input", "-q", "--jq", "-t", "--template", "--cache", "--hostname",
+    "-p", "--preview",
+)
+
+# `-F`の値の`{owner}`・`{repo}`・`{branch}`を、`gh`が置き換える（`gh help api`）。hookは置き換える前を見る。
+# `{owner}`・`{repo}`は`GH_REPO`などから取るので、command の外から語を入れられる（#963 の自己レビュー）。
+PLACEHOLDERS = ("{owner}", "{repo}", "{branch}")
+
+
+def _is_graphql(arg):
+    """`gh api`の宛先が`graphql`か。query stringの付いた形（`graphql?x=1`）も含める。"""
+    return arg.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1] == "graphql"
+
+
+def _unreadable_api_args(args, changes_dir):
+    """`gh api`の引数のうち、hookが読み切れないものの説明を返す（#963。判断：TL）。
+
+    **読み解かない。**bashの展開もghの読み方も再現せず、読み違えうる印があれば挙げる。
+    呼び出し側は、挙がれば`ask`にする（止めすぎの側。普段の書き方では当たらない見込み）。
+
+    - `$`とバッククォート：変数・コマンド置換・`$'...'`は、bashが解いた後の文字列をhookが見られない
+    - つなげた短いoption（`-fbody=...`・`-if`・`-XPOST`）：hookは`-f`と値が分かれた形だけを読む
+    - 値を取るoptionの値が`-`で始まる形：続くoptionを値として読み落とす
+    - `-X`／`--method`が2つ以上：どれが効くかの読み方に頼らない
+    - `-F`の値の`{owner}`・`{repo}`・`{branch}`：`gh`が置き換えた後の文字列をhookが見られない
+    - 同じcommandの中の`cd`と相対pathの`--input`：hookは自分の作業dirのfileを読む
+    """
+    reasons = []
+    if any("$" in arg or "`" in arg for arg in args):
+        reasons.append("`$`かバッククォートによる展開がある")
+    method_count = 0
+    for index, arg in enumerate(args):
+        if arg.startswith("-") and not arg.startswith("--") and len(arg) > 2:
+            reasons.append(f"つなげた短いoption`{arg[:2]}…`がある")
+            if arg.startswith("-X"):
+                method_count += 1
+        elif arg in METHOD_OPTIONS or arg.startswith("--method="):
+            method_count += 1
+        if arg in API_VALUE_OPTIONS and index + 1 < len(args) and args[index + 1].startswith("-"):
+            reasons.append(f"`{arg}`の値が`-`で始まる")
+    if method_count > 1:
+        reasons.append("`-X`／`--method`が2つ以上ある")
+    if any(
+        placeholder in value
+        for value in _option_values(args, FIELD_FILE_OPTIONS)
+        for placeholder in PLACEHOLDERS
+    ):
+        reasons.append("`-F`の値に`gh`が置き換える`{owner}`・`{repo}`・`{branch}`がある")
+    if changes_dir and any(
+        path != "-" and not os.path.isabs(path)
+        for path in _option_values(args, INPUT_OPTIONS)
+    ):
+        reasons.append("同じcommandの中に`cd`があり、`--input`が相対pathである")
+    # 同じ理由を重ねて書かない（順は残す）。
+    return list(dict.fromkeys(reasons))
+
+
+# `curl`・`wget`でGitHubのAPIへ書けば、このhookの`gh`の見張りを通らない（#963）。
+HTTP_CLIENTS = ("curl", "wget")
+GITHUB_API_HOST = "api.github.com"
+# 引用の中（`"$(gh auth token)"`）は`gh`の呼び出しとして取れないので、生の文字列でも探す（止めすぎの側）。
+GH_AUTH_TOKEN = re.compile(
+    r"\bgh\s+auth\s+(?:token\b|status\b[^\n]*?(?:\s-t\b|--show-token))"
+)
+
+# tokenを出す`gh`のsubcommand（#963 の自己レビュー）。`gh auth status`は`-t`／`--show-token`のときだけ出す。
+TOKEN_SUBCOMMANDS = (("auth", "token"),)
+SHOW_TOKEN_OPTIONS = ("-t", "--show-token")
+
+_TOKEN_REASON = (
+    "`gh`のtokenを取り出そうとしている。"
+    " **取り出したtokenで書けば、このhookの`gh`の見張りを通らない**（#963）。"
+    " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
+    " 実行してよいか人間へ確認する。GitHubへの書き込みは`gh`で行う。"
+)
+
+
+def _shows_token(head, args):
+    """`gh auth status`に`-t`／`--show-token`が付いているか。"""
+    return head == ("auth", "status") and any(
+        arg in SHOW_TOKEN_OPTIONS or arg.startswith("--show-token=") for arg in args[2:]
+    )
+
+
+def _outside_gh_reason(command):
+    """`gh`の見張りを経ずにGitHubへ書きうるcommandなら、`ask`の理由を返す（#963。判断：TL）。
+
+    **宛先やmethodを読み解かない。**`curl`・`wget`で`api.github.com`へ向かう形と、
+    `gh auth token`でtokenを取り出す形は、読むだけでも`ask`にする（止めすぎの側）。
+    """
+    to_api = GITHUB_API_HOST in command.lower() and any(
+        command_line.invocations(command, name) for name in HTTP_CLIENTS
+    )
+    if not (to_api or GH_AUTH_TOKEN.search(command)):
+        return None
+    return (
+        "`gh`の見張りを経ずにGitHubのAPIへ書きうるcommandである"
+        "（`curl`・`wget`で`api.github.com`へ向かうか、`gh auth token`でtokenを取り出している）。"
+        f" **`{MENTION}`へreviewを投げようとしているかを判定できない**（#963）。"
+        " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
+        " 実行してよいか人間へ確認する。GitHubへの書き込みは`gh`で行う。"
+    )
 
 
 # `gh api`の本文の値にbackslashが1つでもあれば、少なくとも`ask`にする（#947。判断：TL）。
