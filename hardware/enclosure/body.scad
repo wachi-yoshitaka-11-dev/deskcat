@@ -4,7 +4,7 @@
 //   body_shell()  胴の殻（床・前・左右の壁。後ろとふたは開いている）
 //   rear_panel()  後ろの壁（抜いて外せる。何も付けない。正本）
 //   lid()         ふた（servo を留める。線の切り込み）
-//   leg_parts()   脚4本（殻と別に刷り、上の面の突起を床の下の止まり穴へ差し込む）
+//   leg_parts()   脚4本（殻と別に刷り、上の面の爪を床の貫く穴へ押し込んで掛け、位置決めの突起を止まり穴へ差し込む）
 //   peg_test_plate()、peg_test_leg()  脚のはまりの試し刷り（床と同じ厚みの小さい板と、左の後ろ足1本）
 // 出力は PART で選ぶ（"shell"、"rear"、"lid"、"legs"、"peg-test"、"assembly"）。
 //   openscad -D 'PART="shell"' -o body-shell.stl body.scad
@@ -21,7 +21,7 @@ $fn = 48;
 // 脚は別の部品（leg_parts()）で、殻には、脚のうち床の下の面（z＝−FLOOR）より上で、横の下の縁の丸めの下に出る所
 // だけを残す（前足の外の後ろの端。高さ 1 ほど）。殻に残すと底は z＝−FLOOR で平らなまま、組んだ形は脚が一体だった
 // ときと同じになる。床の下の面が平らな範囲では、脚の z ≥ −FLOOR の所は床の中に入るので足さない（同じ平面で
-// 重ねると、STL の辺が閉じなくなる）。床の下の面に、脚の突起を受ける止まり穴を開ける（床は貫かない）。
+// 重ねると、STL の辺が閉じなくなる）。床に、脚の爪を受ける貫く穴と座ぐり、位置決めの突起を受ける止まり穴を開ける。
 module body_shell() {
     difference() {
         union() {
@@ -341,14 +341,47 @@ module legs() {
 }
 
 // 脚4本の部品（組んだ位置のまま）。legs() のうち床の下の面（z＝−FLOOR）より下の所で、上の面は平ら。
-// 上の面に、床の止まり穴へ差し込む丸い突起を立てる。机に当たる下の面と、外から見える形は legs() と同じ。
+// 上の面に、床の貫く穴へ押し込む爪（腕2枚。逃げの溝の底から立てる）と、止まり穴へ差し込む位置決めの丸い突起2つを立てる。
+// 机に当たる下の面と、外から見える形は legs() と同じ（溝は上の面の中に収める）。
 module leg_parts() {
-    intersection() {
-        legs();
-        translate([-100, -100, -FLOOR - LEG_H - 1]) cube([400, 400, LEG_H + 1]);
+    difference() {
+        intersection() {
+            legs();
+            translate([-100, -100, -FLOOR - LEG_H - 1]) cube([400, 400, LEG_H + 1]);
+        }
+        for (ps = LEG_PEGS) leg_clip_slot(ps[0]);
     }
-    for (ps = LEG_PEGS, k = [0 : len(ps) - 1])
-        translate([ps[k].x, ps[k].y, -FLOOR - 0.01]) cylinder(d = leg_peg_d(k), h = LEG_PEG_L + 0.01);
+    for (ps = LEG_PEGS) leg_clip(ps[0]);
+    for (ps = LEG_PEGS, k = [1 : len(ps) - 1])
+        translate([ps[k].x, ps[k].y, -FLOOR - 0.01]) cylinder(d = LEG_LOC_PEG_D, h = LEG_PEG_L + 0.01);
+}
+
+// 爪の寸法（組んだ位置。z は胴の座標）。腕2枚は x の向きに並び、x の向きにたわむ。
+function clip_hx() = LEG_CLIP_GAP / 2 + LEG_CLIP_T;                    // 腕の外の面の、中心からの x
+function clip_zc() = -LEG_CLIP_CB_D + LEG_CLIP_Z_GAP;                  // 爪の掛かる面
+function clip_ztop() = clip_zc() + LEG_CLIP_H;                         // 爪の先（腕の上の端）
+function clip_zroot() = clip_zc() - LEG_CLIP_L;                        // 腕の付け根（逃げの溝の底）
+function clip_ramp() = LEG_CLIP_DELTA / tan(LEG_CLIP_RAMP_DEG);        // 入る側の斜面の高さ
+// 上から見た四角の片側の半分の幅 [x, y]：殻の貫く穴、座ぐり、脚の逃げの溝
+function clip_hole_half() = [clip_hx(), LEG_CLIP_W / 2 + LEG_CLIP_HOLE_GAP];
+function clip_cb_half() = [clip_hx() + LEG_CLIP_DELTA + LEG_CLIP_CB_GAP, LEG_CLIP_W / 2 + LEG_CLIP_HOLE_GAP];
+function clip_slot_half() = [clip_hx() + LEG_CLIP_SLOT_GAP, LEG_CLIP_W / 2 + LEG_CLIP_SLOT_GAP];
+function clip_rect(p, h) = [[p.x - h.x, p.x + h.x], [p.y - h.y, p.y + h.y]];
+
+// 爪：腕2枚と、その外の面の爪。爪の掛かる面は軸に直角（z の向きに平ら）、入る側は斜面。
+module leg_clip(p) {
+    translate([p.x, p.y, 0]) for (sx = [-1, 1]) mirror([sx < 0 ? 1 : 0, 0, 0]) {
+        translate([LEG_CLIP_GAP / 2, -LEG_CLIP_W / 2, clip_zroot() - 0.01]) cube([LEG_CLIP_T, LEG_CLIP_W, clip_ztop() - clip_zroot() + 0.01]);
+        // 爪の断面（x と z）を y の向きに押し出す
+        translate([0, LEG_CLIP_W / 2, 0]) rotate([90, 0, 0]) linear_extrude(LEG_CLIP_W)
+            polygon([[clip_hx() - 0.01, clip_zc()], [clip_hx() + LEG_CLIP_DELTA, clip_zc()],
+                     [clip_hx() + LEG_CLIP_DELTA, clip_ztop() - clip_ramp()], [clip_hx() - 0.01, clip_ztop()]]);
+    }
+}
+// 脚の上の面から腕の付け根まで彫る逃げの溝
+module leg_clip_slot(p) {
+    h = clip_slot_half();
+    translate([p.x - h.x, p.y - h.y, clip_zroot()]) cube([2 * h.x, 2 * h.y, -FLOOR - clip_zroot() + 0.01]);
 }
 
 // 脚のうち、床の下の面より上で、横の下の縁の丸めの下（床の下の面が平らな範囲 x の外）に出る所。殻に付ける。
@@ -363,18 +396,35 @@ module leg_rims() {
     }
 }
 
-// 各組の k 番目の突起と止まり穴の径。0 番目が効かせる突起、ほかは位置決めの突起
-function leg_peg_d(k) = k == 0 ? LEG_PEG_D : LEG_LOC_PEG_D;
-function leg_hole_d(k) = k == 0 ? LEG_PEG_HOLE_D : LEG_LOC_HOLE_D;
-
-// 床の下の面の止まり穴。口を LEG_PEG_CHAMFER だけ面取りする。
+// 床の穴。爪の所は、床を貫く四角い穴（下の面の口を面取りする）と、床の上の面の側の座ぐり。
+// 位置決めの所は、床の下の面の止まり穴（口を LEG_PEG_CHAMFER だけ面取りする。床は貫かない）。
 module leg_peg_holes() {
-    for (ps = LEG_PEGS, k = [0 : len(ps) - 1])
-        translate([ps[k].x, ps[k].y, -FLOOR - 0.01]) {
-            cylinder(d = leg_hole_d(k), h = LEG_PEG_HOLE_DEPTH + 0.01);
-            cylinder(d1 = leg_hole_d(k) + 2 * LEG_PEG_CHAMFER, d2 = leg_hole_d(k), h = LEG_PEG_CHAMFER + 0.01);
+    for (ps = LEG_PEGS) {
+        p = ps[0];
+        h = clip_hole_half();
+        c = clip_cb_half();
+        ch = LEG_CLIP_HOLE_CHAMFER;
+        translate([p.x - h.x, p.y - h.y, -FLOOR - 0.01]) cube([2 * h.x, 2 * h.y, FLOOR - LEG_CLIP_CB_D + 0.02]);
+        hull() {
+            translate([p.x - h.x - ch, p.y - h.y - ch, -FLOOR - 0.01]) cube([2 * (h.x + ch), 2 * (h.y + ch), 0.01]);
+            translate([p.x - h.x, p.y - h.y, -FLOOR + ch]) cube([2 * h.x, 2 * h.y, 0.01]);
         }
+        translate([p.x - c.x, p.y - c.y, -LEG_CLIP_CB_D]) cube([2 * c.x, 2 * c.y, LEG_CLIP_CB_D + 0.01]);
+        for (k = [1 : len(ps) - 1])
+            translate([ps[k].x, ps[k].y, -FLOOR - 0.01]) {
+                cylinder(d = LEG_LOC_HOLE_D, h = LEG_PEG_HOLE_DEPTH + 0.01);
+                cylinder(d1 = LEG_LOC_HOLE_D + 2 * LEG_PEG_CHAMFER, d2 = LEG_LOC_HOLE_D, h = LEG_PEG_CHAMFER + 0.01);
+            }
+    }
 }
+
+// 床の上の面に載る位置決めの L 字の縁（lib.scad の corner_guides(size, len = 6, t = GUIDE_T)）の、上から見た四角
+function guide_rects(pos, size, len = 6, t = GUIDE_T) = let(g = BOARD_GAP)
+    [for (cx = [0, 1], cy = [0, 1]) let(x0 = pos.x + (cx == 0 ? -g - t : size.x + g), y0 = pos.y + (cy == 0 ? -g - t : size.y + g),
+                                       xl = cx == 0 ? x0 : x0 - len + t, yl = cy == 0 ? y0 : y0 - len + t)
+        each [[[xl, xl + len], [y0, y0 + t]], [[x0, x0 + t], [yl, yl + len]]]];
+// 脚の断面の、机から zh の高さでの、上から見た円の半径（中心の線から）
+function leg_r_at(p, rz, zh) = let(dz = (zh - LEG_SINK * rz) / rz) p[2] * sqrt(max(0, 1 - dz * dz));
 
 // 点 p と四角 [[x0, x1], [y0, y1]] の距離（中なら 0）
 function pt_rect(p, r) = norm([max(r[0][0] - p.x, 0, p.x - r[0][1]), max(r[1][0] - p.y, 0, p.y - r[1][1])]);
@@ -384,20 +434,40 @@ function pt_leg(p, pts) = min([for (i = [0 : len(pts) - 2]) pt_seg(p, [pts[i].x,
 function tri_sides(t) = let(a = norm(t[0] - t[1]), b = norm(t[1] - t[2]), c = norm(t[2] - t[0])) [min(a, b, c), a + b + c - min(a, b, c) - max(a, b, c), max(a, b, c)];
 function tri_height(t) = let(u = t[1] - t[0], v = t[2] - t[0]) abs(u.x * v.y - u.y * v.x) / tri_sides(t)[2];
 
-// 脚の突起と止まり穴の確かめ。止まり穴は床を貫かず、床の平らな下の面の中にあり、床の穴と Pi の柱の下穴から離れる。
-// 突起は脚の上の面の中に収まる。突起の並びで、脚の向きと場所が1つに決まる。脚を並べた1枚が印刷できる大きさに収まる。
+// 脚の爪・位置決めの突起と、床の穴の確かめ。位置決めの止まり穴は床を貫かない。爪の貫く穴と座ぐりと止まり穴は、
+// 床の平らな下の面の中にあり、床の穴と Pi の柱から離れる。座ぐりは、床の上の面に載る物（板の位置決めの縁、Pi の柱、
+// USB の線の受け、下の縁の丸めの内側の肉、後ろの壁の差し込みの縁）から離れる。爪の先は床の上の面より出ない。
+// 脚の逃げの溝は脚の上の面の中に収まり、溝の下に肉が残る。突起の並びで、脚の向きと場所が1つに決まる。
+// 脚を並べた1枚が印刷できる大きさに収まる。留める力の見込みの数を echo で出す（params.scad の「留める力の根拠」）。
 module check_leg_pegs() {
-    hr = max(LEG_PEG_HOLE_D, LEG_LOC_HOLE_D) / 2 + LEG_PEG_CHAMFER;     // 止まり穴の口の半径（太いほう）
-    // 効かせる突起は、緩いときに太くする（脚だけ刷り直す）ので、穴より LEG_PEG_MAX_OVER まで太くてよい
-    assert(LEG_PEG_D <= LEG_PEG_HOLE_D + LEG_PEG_MAX_OVER, "効かせる突起が、止まり穴より太くしてよい上限を超える");
+    hr = LEG_LOC_HOLE_D / 2 + LEG_PEG_CHAMFER;     // 位置決めの止まり穴の口の半径
+    hh = clip_hole_half() + [LEG_CLIP_HOLE_CHAMFER, LEG_CLIP_HOLE_CHAMFER]; // 爪の貫く穴の口（面取りを含む）
+    cb = clip_cb_half();
+    sl = clip_slot_half();
     assert(LEG_LOC_PEG_D < LEG_LOC_HOLE_D, "位置決めの突起が、位置決めの止まり穴より細くない");
     assert(LEG_PEG_L > 0 && LEG_PEG_L < LEG_PEG_HOLE_DEPTH, "脚の突起の先が止まり穴の底に当たる");
     assert(FLOOR - LEG_PEG_HOLE_DEPTH >= LEG_PEG_FLOOR_SKIN - 1e-6, "止まり穴が床の上の面に近い（床を貫きうる）");
+    // 爪の形
+    assert(LEG_CLIP_GAP >= 2 * LEG_CLIP_DELTA + 0.2, "腕2枚の間の隙間が、2枚が δ ずつたわむ分に足りない");
+    assert(LEG_CLIP_H >= clip_ramp(), "爪の高さが、入る側の斜面の高さより低い");
+    assert(LEG_CLIP_Z_GAP >= 0 && clip_zc() >= -LEG_CLIP_CB_D, "爪の掛かる面が座ぐりの底より下（穴を抜けきらない）");
+    assert(clip_ztop() <= 0, "爪の先が床の上の面より上に出る（前足の上の板が浮く）");
+    assert(LEG_CLIP_CB_D > 0 && FLOOR - LEG_CLIP_CB_D >= LEG_PEG_FLOOR_SKIN - 1e-6, "座ぐりの下に残る床が薄い");
+    assert(LEG_CLIP_HOLE_CHAMFER < FLOOR - LEG_CLIP_CB_D, "貫く穴の口の面取りが座ぐりまで届く");
+    // 腕のひずみが折れない目安を超えない
+    strain = 1.5 * LEG_CLIP_DELTA * LEG_CLIP_T / (LEG_CLIP_L * LEG_CLIP_L);
+    assert(strain <= PLA_STRAIN_LIMIT, str("腕のひずみが PLA の折れない目安を超える：", strain));
     // 床の下の面が平らな範囲（横の下の縁の丸めと前の面の下の縁の丸めの内側。後ろは後ろの壁の手前まで）
     flat_x = [-WALL + EDGE_R_SIDE, BODY_IN.x + WALL - EDGE_R_SIDE];
     flat_y = [-WALL + EDGE_R_FRONT, BODY_IN.y];
+    // 床の上の面で、下の縁の丸めの内側の肉と後ろの壁の差し込みの縁の内側
+    top_x = [EDGE_R_SIDE - WALL, BODY_IN.x - (EDGE_R_SIDE - WALL)];
+    top_y = [EDGE_R_FRONT - WALL, REAR_LIP_Y0];
     floor_holes = concat([for (m = [false, true], s = floor_slots(m)) [s, VENT_FLOOR_Y]],
                          [for (x = VENT_FLOOR_MID_X) [[x - VENT_W / 2, x + VENT_W / 2], VENT_FLOOR_MID_Y]]);
+    guides = [for (b = [[B1_POS, B1_PLAN], [B2_POS, B2_PLAN], [B3_POS, B3_PLAN]]) each guide_rects(b[0], b[1])];
+    fork = let(cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2)
+        [[[cx - USB_CABLE_W / 2 - USB_FORK_T, cx + USB_CABLE_W / 2 + USB_FORK_T], [USB_FORK_Y - USB_FORK_T / 2, USB_FORK_Y + USB_FORK_T / 2]]];
     assert(len(LEG_PEGS) == len(LEGS), "LEG_PEGS と LEGS の数が違う");
     for (i = [0 : len(LEGS) - 1]) {
         l = LEGS[i];
@@ -406,18 +476,40 @@ module check_leg_pegs() {
         // 殻に付ける所（leg_rims）は横の下の縁の丸めの下だけなので、上の面は前の下の縁の丸めに掛からないこと
         assert(min([for (p = l[0]) p.y]) - top >= flat_y[0], str("脚の上の面が前の下の縁の丸めの下に出る：", i));
         assert(len(LEG_PEGS[i]) == 3, "突起は1本の脚に3つ");
-        for (p = LEG_PEGS[i]) {
-            assert(p.x - hr >= flat_x[0] + VENT_EDGE && p.x + hr <= flat_x[1] - VENT_EDGE
-                   && p.y - hr >= flat_y[0] + VENT_EDGE && p.y + hr <= flat_y[1] - VENT_EDGE,
-                   str("止まり穴が床の平らな下の面からはみ出る：", p));
-            assert(pt_leg(p, l[0]) + max(LEG_PEG_D, LEG_LOC_PEG_D) / 2 + VENT_EDGE <= top, str("脚の突起が脚の上の面からはみ出る：", p));
-            for (r = floor_holes)
-                assert(pt_rect(p, r) >= hr + VENT_EDGE, str("止まり穴が床の穴に掛かる：", p));
-            for (q = pi_holes())
-                assert(norm([p.x - q.x, p.y - q.y]) >= hr + PI_STANDOFF_D / 2 + VENT_EDGE, str("止まり穴が Pi の柱の下に入る：", p));
+        // 爪：貫く穴は床の平らな下の面の中、座ぐりは床の上の面の載る物から離れる
+        p = LEG_PEGS[i][0];
+        hole = clip_rect(p, hh);
+        cbr = clip_rect(p, cb);
+        assert(hole[0][0] >= flat_x[0] + VENT_EDGE && hole[0][1] <= flat_x[1] - VENT_EDGE
+               && hole[1][0] >= flat_y[0] + VENT_EDGE && hole[1][1] <= flat_y[1] - VENT_EDGE,
+               str("爪の貫く穴が床の平らな下の面からはみ出る：", p));
+        assert(cbr[0][0] >= top_x[0] + VENT_EDGE && cbr[0][1] <= top_x[1] - VENT_EDGE
+               && cbr[1][0] >= top_y[0] + VENT_EDGE && cbr[1][1] <= top_y[1] - VENT_EDGE,
+               str("座ぐりが、下の縁の丸めの内側の肉か後ろの壁の差し込みの縁に掛かる：", p));
+        for (r = floor_holes) assert(gap2(hole, r) >= VENT_EDGE && gap2(cbr, r) >= VENT_EDGE, str("爪の穴か座ぐりが床の穴に掛かる：", p));
+        for (q = pi_holes()) assert(pt_rect(q, hole) >= PI_STANDOFF_D / 2 + VENT_EDGE && pt_rect(q, cbr) >= PI_STANDOFF_D / 2 + VENT_EDGE,
+                                    str("爪の穴か座ぐりが Pi の柱に掛かる：", p));
+        for (r = guides) assert(gap2(cbr, r) >= VENT_EDGE, str("座ぐりが板の位置決めの縁に掛かる：", p));
+        for (r = fork) assert(gap2(cbr, r) >= VENT_EDGE, str("座ぐりが USB の線の受けに掛かる：", p));
+        // 逃げの溝は、上の面から付け根までのどの高さでも脚の断面の中に収まり、溝の下に肉が残る
+        zh_root = clip_zroot() + FLOOR + LEG_H;    // 付け根の、机からの高さ
+        assert(zh_root >= LEG_CLIP_SKIN_MIN, str("逃げの溝の下に残る肉が薄い：", zh_root));
+        assert(pt_leg(p, l[0]) + norm(sl) + VENT_EDGE <= min(top, leg_r_at(l[0][0], l[1], zh_root)),
+               str("逃げの溝が脚の上の面か断面からはみ出る：", p));
+        // 位置決めの突起
+        for (k = [1 : len(LEG_PEGS[i]) - 1]) {
+            q = LEG_PEGS[i][k];
+            assert(q.x - hr >= flat_x[0] + VENT_EDGE && q.x + hr <= flat_x[1] - VENT_EDGE
+                   && q.y - hr >= flat_y[0] + VENT_EDGE && q.y + hr <= flat_y[1] - VENT_EDGE,
+                   str("止まり穴が床の平らな下の面からはみ出る：", q));
+            assert(pt_leg(q, l[0]) + LEG_LOC_PEG_D / 2 + VENT_EDGE <= top, str("脚の突起が脚の上の面からはみ出る：", q));
+            for (r = floor_holes) assert(pt_rect(q, r) >= hr + VENT_EDGE, str("止まり穴が床の穴に掛かる：", q));
+            for (c = pi_holes()) assert(norm([q.x - c.x, q.y - c.y]) >= hr + PI_STANDOFF_D / 2 + VENT_EDGE, str("止まり穴が Pi の柱の下に入る：", q));
+            // 止まり穴（下から 1.6）と座ぐり（上から 1.0）は高さが重なるので、上から見て離す。溝とも離す
+            assert(pt_rect(q, cbr) >= hr + VENT_EDGE && pt_rect(q, hole) >= hr + VENT_EDGE, str("止まり穴が爪の穴か座ぐりに近い：", q));
+            assert(pt_rect(q, clip_rect(p, sl)) >= LEG_LOC_PEG_D / 2 + VENT_EDGE, str("位置決めの突起が逃げの溝に近い：", q));
         }
-        for (j = [0 : len(LEG_PEGS[i]) - 1], k = [0 : len(LEG_PEGS[i]) - 1]) if (j < k)
-            assert(norm(LEG_PEGS[i][j] - LEG_PEGS[i][k]) >= 2 * hr + VENT_EDGE, str("同じ脚の止まり穴どうしが近い：", i));
+        assert(norm(LEG_PEGS[i][1] - LEG_PEGS[i][2]) >= 2 * hr + VENT_EDGE, str("同じ脚の止まり穴どうしが近い：", i));
         // 向きが1つに決まる：3点が一直線に並ばず（高さ 2 以上）、辺の長さがどれも 1 以上違う（回しても揃わず、
         // 鏡の形の反対側の脚にも合わない）
         sd = tri_sides(LEG_PEGS[i]);
@@ -430,9 +522,21 @@ module check_leg_pegs() {
     // 脚を組んだ位置のまま1枚に並べる。上から見た外の範囲（円の半径で数える）が印刷できる大きさに収まる
     xs = [for (l = LEGS, p = l[0]) each [p.x - p[2], p.x + p[2]]];
     ys = [for (l = LEGS, p = l[0]) each [p.y - p[2], p.y + p[2]]];
-    assert(max(xs) - min(xs) <= BED.x && max(ys) - min(ys) <= BED.y && LEG_H + LEG_PEG_L <= BED.z, "脚の1枚が印刷できる大きさに収まらない");
-    echo(str("モデルの値（現物で確かめていない）：脚の突起 長さ ", LEG_PEG_L, "・1本に3つ（効かせる1つ 径 ", LEG_PEG_D, "、穴 ", LEG_PEG_HOLE_D,
-             "／位置決めの2つ 径 ", LEG_LOC_PEG_D, "、穴 ", LEG_LOC_HOLE_D, "）、止まり穴の深さ ", LEG_PEG_HOLE_DEPTH, "（床の上に ", FLOOR - LEG_PEG_HOLE_DEPTH, " 残す）、脚の上の面の半径 前足 ",
+    assert(max(xs) - min(xs) <= BED.x && max(ys) - min(ys) <= BED.y && LEG_H + max(LEG_PEG_L, clip_ztop() + FLOOR) <= BED.z,
+           "脚の1枚が印刷できる大きさに収まらない");
+    // 留める力の見込み（腕1枚を、付け根で固定した一様な片持ちの梁とみなす）
+    f_bend = LEG_CLIP_W * pow(LEG_CLIP_T, 3) * PLA_E * LEG_CLIP_DELTA / (4 * pow(LEG_CLIP_L, 3));   // N
+    ta = tan(LEG_CLIP_RAMP_DEG);
+    f_push = f_bend * (LEG_CLIP_MU + ta) / (1 - LEG_CLIP_MU * ta);
+    f_shear = LEG_CLIP_H * LEG_CLIP_W * PLA_LAYER_SHEAR;                                              // N
+    w_leg = LEG_LEGS_VOLUME / len(LEGS) * PLA_DENSITY * 9.81 / 1000;                                  // N
+    assert(LEG_CLIP_MU * ta < 1, "爪の斜面が急すぎて、押しても入らない");
+    assert(2 * f_shear >= w_leg, "爪の切れる力が、脚1本の重さより小さい");
+    echo(str("モデルの値（現物で確かめていない）：爪 δ ", LEG_CLIP_DELTA, "・t ", LEG_CLIP_T, "・w ", LEG_CLIP_W, "・高さ ", LEG_CLIP_H, "・L ", LEG_CLIP_L,
+             "、腕のひずみ ", strain * 100, " %（目安 ", PLA_STRAIN_LIMIT * 100, " %）、たわめる力 ", f_bend, " N・押す力 ", f_push, " N（腕1枚）、",
+             2 * f_push, " N（脚1本）、切れる力 ", f_shear, " N（腕1枚）、脚1本の重さ ", w_leg, " N、座ぐりの深さ ", LEG_CLIP_CB_D,
+             "、爪の先から床の上の面まで ", -clip_ztop(), "、逃げの溝の下の肉 ", clip_zroot() + FLOOR + LEG_H,
+             "、位置決めの突起 径 ", LEG_LOC_PEG_D, "・穴 ", LEG_LOC_HOLE_D, "・長さ ", LEG_PEG_L, "、脚の上の面の半径 前足 ",
              leg_top_r(LEGS[0][0][0], LEGS[0][1]), "・後ろ足 ", leg_top_r(LEGS[2][0][0], LEGS[2][1]),
              "、突起の三角形の辺 前足 ", sf, "・後ろ足 ", sh, "、脚の1枚の範囲 ", max(xs) - min(xs), " × ", max(ys) - min(ys)));
 }
