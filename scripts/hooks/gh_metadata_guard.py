@@ -30,11 +30,17 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    `coderabbit_gate.py`が同じ理由でfail-openを廃止した前例に倣い、`_body_text`の
    「特定できない」は3の`_check_merge`と同じ扱い（`deny`）にする。
 
-**4つとも`--help`／`-h`が付いた呼び出しを対象外にする**（下の5〜7も同じく対象外にする）。helpの表示は何も作らず、
+**helpの表示だけを求める呼び出し（`--help`／`-h`）は、1〜4の対象外にする**（下の5〜7も同じく対象外にする）。helpの表示は何も作らず、
 mergeもしない。metadataを要求しても誤検知しか生まない。**2026-08-28に
 `gh issue create --help`／`gh pr create --help`／`gh pr merge --help`の3つとも
 拒否されることを実測した。**`gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
 明示をCONTRIBUTINGが要求しているのに、**そのoption名を`--help`で確認できなかった。**
+
+**`gh pr merge`の前の検査（3・5・7）は、値の位置の`--help`／`-h`では抜けない**（#867）。
+値を取るoption（`MERGE_VALUE_OPTIONS`）の直後の語を値として読み、`-`で始まる語の直後の
+`--help`／`-h`もhelpと見なさない。**本当にhelpを求めても、`gh pr merge 7 --squash --help`は
+わざと止める**（optionの名前は`gh pr merge --help`で調べる）。作成とcloseの検査（1・2・4・6）は
+完全一致だけを見るので、`--title -h`のような値の`-h`でも抜ける。
 
 **判定は字句だけで行う。**意味は判定しない。
 
@@ -259,8 +265,9 @@ LABEL_OPTIONS = ("--label", "-l")
 TEMPLATE_OPTIONS = ("--template", "-T")
 
 # helpの表示だけを求める呼び出し。**何も作らないため、metadataを要求しない。**
-# **4つの検査すべてに効かせる**（`_check_create`と`_check_merge`の先頭。前者は
-# `_check_body_sections`も呼ぶ）。**同 file の docstring が「4つとも」と書いている方が正しい。**
+# **docstringの1〜7の検査すべてで見る**（`_check_create`（1・2・4）、`_check_merge`（3）、
+# `_check_coderabbit_review`（5）、`_check_issue_close`と`_check_item_done`（6）、
+# `_check_review_coverage`（7）の先頭）。
 #
 # `gh <sub> <cmd> --help`は option 一覧の確認に使う。**ここを拒否すると、hookが
 # 要求しているoption名を調べる手段そのものが塞がる。**2026-08-28に
@@ -269,8 +276,10 @@ TEMPLATE_OPTIONS = ("--template", "-T")
 # `gh pr merge`では`--subject`と`--body-file`の名前がそこにある。
 #
 # **完全一致だけを見る。**`_has_option`の連結判定を当てると`-hello`がhelpになる。
-# 代わりに`--title -h`のように値としての`-h`を拾い、**その呼び出しは検査を抜ける。**
-# 字句だけで区別する手立てが無い。CONTRIBUTINGの「取り切れていないもの」に載せる。
+# 代わりに、作成とcloseの検査（1・2・4・6）は`--title -h`のように値としての`-h`も拾い、
+# **その呼び出しは検査を抜ける**（CONTRIBUTINGの「取り切れていないもの」に載せる）。
+# **`gh pr merge`の前の検査（3・5・7）は抜けない。**`_is_help`へ`MERGE_VALUE_OPTIONS`を渡し、
+# 値を取るoptionの直後の語を値として読む（#867）。
 HELP_OPTIONS = ("--help", "-h")
 
 
@@ -291,9 +300,35 @@ def _has_option(args, *names):
     return False
 
 
-def _is_help(args):
-    """helpの表示だけを求める呼び出しかを返す。**完全一致だけを見る。**"""
-    return any(arg in HELP_OPTIONS for arg in args)
+def _is_help(args, value_options=None):
+    """helpの表示だけを求める呼び出しかを返す。**完全一致だけを見る。**
+
+    `value_options`（値を取る option の一覧）を渡すと、次の2つを help と見なさない（#867）。
+
+    - 一覧の option の直後の語。値である（`--subject --help` の `--help` は件名）。
+    - `-` で始まる語の直後の `--help`／`-h`。一覧に無い option（`-st` のようにまとめた短い option を
+      含む）が値を取るかを読み解かず、**検査を掛ける側に倒す。**`gh pr merge 7 --squash --help` も
+      help と見なさない（`gh pr merge --help` で調べれば済む）。
+
+    `value_options` を渡さない呼び出し（merge 以外の検査）は、今までどおり完全一致だけを見る。
+    """
+    if value_options is None:
+        return any(arg in HELP_OPTIONS for arg in args)
+    previous = None
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg in value_options:
+            previous = args[index + 1] if index + 1 < len(args) else arg
+            index += 2
+            continue
+        if arg in HELP_OPTIONS:
+            if previous is not None and previous.startswith("-"):
+                return False
+            return True
+        previous = arg
+        index += 1
+    return False
 
 
 def _option_value(args, *names):
@@ -568,7 +603,7 @@ def _check_merge(args):
     commitに残らない（main昇格の`#383`／`afc86cf`）。strategyを問わず見る。
     helpの表示は何もmergeしないため対象外である。
     """
-    if _is_help(args):
+    if _is_help(args, MERGE_VALUE_OPTIONS):
         return
     text, source = _body_text(args)
     if text is None:
@@ -713,7 +748,7 @@ def _check_coderabbit_review(args, global_repo):
     base（`main`の昇格を含む）は区別しない。CONTRIBUTINGの昇格の節1も、範囲が
     慎重に扱うpathに触れるときに手動reviewの対象と定めている。
     """
-    if _is_help(args):
+    if _is_help(args, MERGE_VALUE_OPTIONS):
         return
     deadline = _check_deadline()
     repo_option = _repo_option(args, global_repo, MERGE_VALUE_OPTIONS)
@@ -1143,7 +1178,7 @@ def _check_review_coverage(args, global_repo):
     と hook の実行全体の期限の早い方）の下で走らせ、超えたら deny する（#822）。1つの command に
     検査が並び、前の検査が全体の期限を使っていれば、検査の期限より早く期限切れになる。
     """
-    if _is_help(args):
+    if _is_help(args, MERGE_VALUE_OPTIONS):
         return
     pinned = _pinned_head(args)
     deadline = _check_deadline()
