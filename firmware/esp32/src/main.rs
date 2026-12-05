@@ -572,8 +572,8 @@ type BusTouch = IdleTouch;
 /// **台帳（`HW-TBD-004`）の状態は、このdocでは更新していない**）。
 /// addressは一般値で開始してよい側であり
 /// （[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
-/// `I2C addressの選択`節「addressは一般値で開始してよい側である」（hardware-safety-policy.mdの
-/// 対応表に基づく分類）、同節「どちらのaddressを採るか」の項「上の材料には電気的な優劣が無く、実装コストの差だけ
+/// `I2C addressの選択`節「addressは一般値で開始してよい側である」（節が無くなる前のhardware-safety-policy.mdの
+/// 対応表に基づく分類。今は同policyの`値の決め方`がaddressを5項目に効かない値に挙げている）、同節「どちらのaddressを採るか」の項「上の材料には電気的な優劣が無く、実装コストの差だけ
 /// である」）、`SDO`配線を決める側（現物作業）がこの値と異なる配線を選ぶ場合は、この
 /// 定数を実際の配線へ合わせて直す。`ENV-01`側も`GND`側を前提にした
 /// （[`ENV_I2C_ADDRESS`]参照）。
