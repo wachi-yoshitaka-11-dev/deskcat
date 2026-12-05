@@ -85,7 +85,7 @@ module usb_claws() {
         }
 }
 
-// 電源の基板（PROTO-02）を右の壁に留める柱4本。四隅の取付穴から M3×6 のなべ小ねじをねじ込む（作業リストの7）。
+// 電源の基板（PROTO-02）を右の壁に留める柱4本。四隅の取付穴からタッピンねじ 2.6×6（LCD と同じ）をねじ込む（作業リストの7）。
 module proto02_standoffs() {
     for (p = PROTO02_MOUNT) {
         translate([BODY_IN.x, p[0], p[1]]) rotate([0, -90, 0]) difference() {
