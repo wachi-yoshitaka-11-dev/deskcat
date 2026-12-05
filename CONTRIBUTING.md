@@ -657,7 +657,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   required status checksを置いている（所有者の規則。[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。
   required にしているのは、pathで絞らないcheckだけである（どのcheckかは[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
   pathで絞っているPages・Hostのcheckはrequiredでないので、赤でもGitHubはmergeを止めない。赤のままmergeしない。
-  Firmwareのcheckは、`develop`ではrequiredであり、`main`ではrequiredでない。
+  Firmwareのcheckは、`develop`と`main`のどちらでもrequiredである。
   `main`は`enforce_admins`が`false`なので、管理者はrequiredのcheckが通らなくてもmergeできる。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
   `--comment`は、作業者が見る前にすべての指摘を公開の行に投稿するので、[SECURITY.md](SECURITY.md)が
