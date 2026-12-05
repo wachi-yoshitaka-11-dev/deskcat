@@ -597,7 +597,7 @@ def main():
         )
         args = command_line.skip_global_options(args, "gh")
         hidden = command_line.gh_misplaced_option_hides(
-            args, COMMENT_SUBCOMMANDS + (API_SUBCOMMAND,)
+            args, COMMENT_SUBCOMMANDS + (API_SUBCOMMAND,) + ALIAS_SUBCOMMANDS + TOKEN_SUBCOMMANDS
         )
         if hidden:
             # **本文を見ずに`deny`する**（#874。判断：TL）。この形では宛先も本文も
@@ -629,6 +629,8 @@ def _dispatch(head, args, global_repo, changes_dir=False):
             " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
             " 作ってよいか人間へ確認する。"
         )
+    elif head in TOKEN_SUBCOMMANDS or _shows_token(head, args):
+        _ask(_TOKEN_REASON)
     elif tuple(args[:1]) == API_SUBCOMMAND:
         rest = args[1:]
         unreadable = _unreadable_api_args(rest, changes_dir)
@@ -673,8 +675,9 @@ API_VALUE_OPTIONS = (
     "-p", "--preview",
 )
 
-# 値の`{branch}`を、`gh`が今のbranchの名前で置き換える（`gh help api`）。hookは置き換える前を見る。
-BRANCH_PLACEHOLDER = "{branch}"
+# `-F`の値の`{owner}`・`{repo}`・`{branch}`を、`gh`が置き換える（`gh help api`）。hookは置き換える前を見る。
+# `{owner}`・`{repo}`は`GH_REPO`などから取るので、command の外から語を入れられる（#963 の自己レビュー）。
+PLACEHOLDERS = ("{owner}", "{repo}", "{branch}")
 
 
 def _is_graphql(arg):
@@ -692,7 +695,7 @@ def _unreadable_api_args(args, changes_dir):
     - つなげた短いoption（`-fbody=...`・`-if`・`-XPOST`）：hookは`-f`と値が分かれた形だけを読む
     - 値を取るoptionの値が`-`で始まる形：続くoptionを値として読み落とす
     - `-X`／`--method`が2つ以上：どれが効くかの読み方に頼らない
-    - `-F`の値の`{branch}`：`gh`が置き換えた後の文字列をhookが見られない
+    - `-F`の値の`{owner}`・`{repo}`・`{branch}`：`gh`が置き換えた後の文字列をhookが見られない
     - 同じcommandの中の`cd`と相対pathの`--input`：hookは自分の作業dirのfileを読む
     """
     reasons = []
@@ -710,8 +713,12 @@ def _unreadable_api_args(args, changes_dir):
             reasons.append(f"`{arg}`の値が`-`で始まる")
     if method_count > 1:
         reasons.append("`-X`／`--method`が2つ以上ある")
-    if any(BRANCH_PLACEHOLDER in value for value in _option_values(args, FIELD_FILE_OPTIONS)):
-        reasons.append(f"`-F`の値に`{BRANCH_PLACEHOLDER}`がある")
+    if any(
+        placeholder in value
+        for value in _option_values(args, FIELD_FILE_OPTIONS)
+        for placeholder in PLACEHOLDERS
+    ):
+        reasons.append("`-F`の値に`gh`が置き換える`{owner}`・`{repo}`・`{branch}`がある")
     if changes_dir and any(
         path != "-" and not os.path.isabs(path)
         for path in _option_values(args, INPUT_OPTIONS)
@@ -724,7 +731,28 @@ def _unreadable_api_args(args, changes_dir):
 # `curl`・`wget`でGitHubのAPIへ書けば、このhookの`gh`の見張りを通らない（#963）。
 HTTP_CLIENTS = ("curl", "wget")
 GITHUB_API_HOST = "api.github.com"
-GH_AUTH_TOKEN = re.compile(r"\bgh\s+auth\s+token\b")
+# 引用の中（`"$(gh auth token)"`）は`gh`の呼び出しとして取れないので、生の文字列でも探す（止めすぎの側）。
+GH_AUTH_TOKEN = re.compile(
+    r"\bgh\s+auth\s+(?:token\b|status\b[^\n]*?(?:\s-t\b|--show-token))"
+)
+
+# tokenを出す`gh`のsubcommand（#963 の自己レビュー）。`gh auth status`は`-t`／`--show-token`のときだけ出す。
+TOKEN_SUBCOMMANDS = (("auth", "token"),)
+SHOW_TOKEN_OPTIONS = ("-t", "--show-token")
+
+_TOKEN_REASON = (
+    "`gh`のtokenを取り出そうとしている。"
+    " **取り出したtokenで書けば、このhookの`gh`の見張りを通らない**（#963）。"
+    " CodeRabbitのreview枠は共有資源であり、AIの判断で消費してよいものではない。"
+    " 実行してよいか人間へ確認する。GitHubへの書き込みは`gh`で行う。"
+)
+
+
+def _shows_token(head, args):
+    """`gh auth status`に`-t`／`--show-token`が付いているか。"""
+    return head == ("auth", "status") and any(
+        arg in SHOW_TOKEN_OPTIONS or arg.startswith("--show-token=") for arg in args[2:]
+    )
 
 
 def _outside_gh_reason(command):

@@ -3462,6 +3462,23 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertEqual(self._decision(command), "ask", command)
 
+    def test_self_review_round1_forms(self):
+        """自己レビューの1巡目で出た形（aliasの前のoption、`{owner}`・`{repo}`、tokenの別の出し方）。"""
+        for name, command, expected in (
+            ("alias の後の option", "gh alias --help=false set rv 'pr view 5'", "deny"),
+            ("alias の前の option", "gh --flag alias set rv 'pr view 5'", "deny"),
+            ("{repo}", "gh api repos/x/y/issues/5/comments -F 'body=hi @coderabbitai {repo}'", "ask"),
+            ("{owner}", "gh api repos/x/y/issues/5/comments -F 'body={owner}'", "ask"),
+            ("auth の引用", 'gh auth "token"', "ask"),
+            ("auth status -t", "gh auth status -t", "ask"),
+            ("auth status --show-token", "gh auth status --show-token", "ask"),
+            ("置換の中の status -t", 'python3 x.py "$(gh auth status --show-token 2>&1)"', "ask"),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(self._decision(command), expected, command)
+        # tokenを出さない`gh auth status`は通る。
+        self.assertIsNone(self._decision("gh auth status"))
+
     def test_cd_and_relative_input(self):
         """`cd`の先の相対pathの`--input`を、hookの作業dirの無害なfileで読み違えない。"""
         with tempfile.TemporaryDirectory() as directory:
