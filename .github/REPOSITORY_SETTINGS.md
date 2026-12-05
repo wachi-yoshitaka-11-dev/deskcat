@@ -334,14 +334,17 @@ rebase mergeを選んだ場合、それは規約違反であって設定の不�
 
 ### 自前の全体走査scriptは追加しない
 
-**事後の検出はGitHubのsecret scanningが持ち、push protectionはその前段である。**両方`enabled`である
-（上記「認証後の適用結果」）。secret scanningは、全branchのGitの履歴と、Issue・Pull Requestの本文と
-commentを走査する。push protectionは、そのうち一部のpatternをpushの時点で止めるもので、範囲は
-secret scanningより狭い。
+**GitHubのsecret scanningとpush protectionが両方`enabled`である**（上記「認証後の適用結果」）。
+secret scanningは、全branchのGitの履歴と、Issue・Pull Requestの本文とcommentを走査する。
+push protectionは、そのうち一部のpatternをpushの時点で止める。
 **これはGitHubの仕様であり、こちらの実測ではない。**出所は
-[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)と
-[About secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning)（2026-12-06に読んだ）である。
+[About secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning)と
+[Troubleshooting secret scanning](https://docs.github.com/en/code-security/secret-scanning/troubleshooting-secret-scanning-and-push-protection/troubleshooting-secret-scanning)
+（どちらも2026-12-05に読んだ）、要点は[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)にある。
 確認したのは両設定が有効であることだけである。
+
+**自前の走査を足せば、GitHubが見ないpatternも見られる。**それでも、次の段落の弊害
+（除外を保ちながら検出力を保てない）の方が重いので、足さない（判断：#898）。
 
 自前で全体走査を持つと、`scripts/lib/publish_guards.py`のpatternに一致する検出器自身のpattern定義と
 そのfixtureを通すための除外一覧が必要になる。除外は**最も編集されるfile**を対象にすることになり、
@@ -359,13 +362,6 @@ credentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す�
 `scripts/lib/publish_guards.py`にある。
 `AGENTS.md`が「永続文書に個人のlocal pathを記載しない」と定めており、**この範囲は規約と
 reviewが担保する。**継続的な機械検査は無い。
-
-**push protectionが止めないsecretがある。**push protectionは、対応していないpattern、
-public repositoryで50 MBを超えるpush、時間切れになったpush、bypassされたpushを止めない。
-古い形式のtokenには効かない場合がある。出所は上記の[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)と、
-[About push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection)・
-[Troubleshooting secret scanning](https://docs.github.com/en/code-security/secret-scanning/troubleshooting-secret-scanning-and-push-protection/troubleshooting-secret-scanning)（どちらも2026-12-06に読んだ）である。
-secret scanningが検出するpatternなら、そのalertで事後に知り、そのcredentialを失効させる。
 
 ## 保留
 
