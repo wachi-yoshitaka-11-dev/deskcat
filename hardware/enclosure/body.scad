@@ -5,7 +5,7 @@
 //   rear_panel()  後ろの壁（抜いて外せる。何も付けない。正本）
 //   lid()         ふた（servo を留める。線の切り込み）
 //   leg_parts()   脚4本（殻と別に刷り、上の面の突起を床の下の止まり穴へ差し込む）
-//   peg_test()    脚のはまりの試し刷り（床と同じ厚みの小さい板と、左の後ろ足1本）
+//   peg_test_plate()、peg_test_leg()  脚のはまりの試し刷り（床と同じ厚みの小さい板と、左の後ろ足1本）
 // 出力は PART で選ぶ（"shell"、"rear"、"lid"、"legs"、"peg-test"、"assembly"）。
 //   openscad -D 'PART="shell"' -o body-shell.stl body.scad
 
@@ -440,10 +440,7 @@ check_leg_pegs();
 
 // --- 脚のはまりの試し刷り --------------------------------------------------------
 // 殻を刷る前に、左の後ろ足1本と、その3つの止まり穴を開けた床と同じ厚みの小さい板を刷り、はまり具合を確かめる
-// （判断：TL）。形は作り直さず、legs()・leg_parts()・leg_peg_holes() をそのまま切り出して使う。
-PEG_TEST_LEG = 2;          // [選択] 試す脚（LEGS の番号。2 は左の後ろ足）
-PEG_TEST_MARGIN = 3;       // [選択] 板を、脚の上の面より外へ広げる幅
-PEG_TEST_SHIFT = 60;       // [選択] 出力で、脚を板の右へずらす量（板と重ねない）
+// （判断：TL）。形は作り直さず、legs()・leg_parts()・leg_peg_holes() をそのまま切り出して使う。値は params.scad の PEG_TEST_*。
 // 試す脚を囲む上から見た範囲（脚の円の外まで）
 function peg_test_box() = let(l = LEGS[PEG_TEST_LEG], m = 1)
     [[min([for (p = l[0]) p.x - p[2]]) - m, max([for (p = l[0]) p.x + p[2]]) + m],

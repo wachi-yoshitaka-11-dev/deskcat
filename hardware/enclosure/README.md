@@ -8,7 +8,7 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 |---|---|
 | [`params.scad`](params.scad) | **寸法の正本。**値ごとに出所（資料、正本、計算、一般値、選択）か `TBD` を書く |
 | [`lib.scad`](lib.scad) | 胴と頭で使う形の部品。寸法の値は持たない |
-| [`body.scad`](body.scad) | 胴の殻、後ろの壁、ふた、脚4本 |
+| [`body.scad`](body.scad) | 胴の殻、後ろの壁、ふた、脚4本、脚のはまりの試し刷り |
 | [`head.scad`](head.scad) | 頭の殻、背のふた |
 | [`assembly.scad`](assembly.scad) | 頭と胴を首の高さで組んだ形。隙間・傾き・線の離れを `ECHO` に出し、`assert` で確かめる。印刷しない |
 | `*.stl` | 印刷用の STL（7つ。うち1つは脚のはまりの試し刷り）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
@@ -96,7 +96,7 @@ openscad -D 'PART="back"'  -o head-back.stl  head.scad
    印刷で穴は細く、突起は太くなりがちなので、押し込むきつさになる見込み。**殻の穴の径は変えない**（殻は刷り直しが重いため）。
    調整は脚の側の `LEG_PEG_D` だけで行う。
    - **緩くて抜けるとき：**`params.scad` の `LEG_PEG_D` を太くして、脚だけ（`body-legs.stl`）を出し直して刷り直す。
-     胴の殻は刷り直さない。
+     胴の殻は刷り直さない。試し刷りのあいだは `body-peg-test.stl` を刷り直し、`body-legs.stl` は合ってから刷る。
    - **固くて入らないとき：**`LEG_PEG_D` を細くして、同じく脚だけを刷り直す。
    - **位置決めの突起がきつくて入らないとき：**`params.scad` の `LEG_LOC_PEG_D` を細くして、脚だけを刷り直す。
    - `LEG_PEG_D` は、穴より `LEG_PEG_MAX_OVER`（0.2）までしか太くできない（`body.scad` の `assert` で止まる。殻の穴の周りを割らないため）。

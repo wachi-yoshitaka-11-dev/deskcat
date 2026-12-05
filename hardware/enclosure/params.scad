@@ -520,4 +520,8 @@ LEG_PEG_HIND = let(a = [HIND_PTS[0].x, HIND_PTS[0].y], b = [HIND_PTS[1].x, HIND_
     [a + (b - a) / 3 + LEG_PEG_HIND_OFF * [-d.y, d.x], a, b];
 function mirror_xy(ps) = [for (p = ps) [BODY_IN.x - p.x, p.y]];
 LEG_PEGS = [LEG_PEG_FORE, mirror_xy(LEG_PEG_FORE), LEG_PEG_HIND, mirror_xy(LEG_PEG_HIND)]; // LEGS と同じ順
+// 脚のはまりの試し刷り（body.scad の peg_test_plate()・peg_test_leg()、PART="peg-test"）
+PEG_TEST_LEG = 2;          // [選択] 試す脚（LEGS の番号。2 は左の後ろ足）
+PEG_TEST_MARGIN = 3;       // [選択] 板を、脚の上の面より外へ広げる幅
+PEG_TEST_SHIFT = 60;       // [選択] 出力で、脚を板の右へずらす量（板と重ねない）
 
