@@ -4,7 +4,8 @@
 //   body_shell()  胴の殻（床・前・左右の壁。後ろとふたは開いている）
 //   rear_panel()  後ろの壁（抜いて外せる。何も付けない。正本）
 //   lid()         ふた（servo を留める。線の切り込み）
-// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"assembly"）。
+//   leg_parts()   脚4本（殻と別に刷り、上の面の突起を床の下の止まり穴へ差し込む）
+// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"legs"、"assembly"）。
 //   openscad -D 'PART="shell"' -o body-shell.stl body.scad
 
 include <params.scad>
@@ -16,12 +17,17 @@ $fn = 48;
 
 // --- 胴の殻 -----------------------------------------------------------------
 
+// 脚は別の部品（leg_parts()）で、殻には、脚のうち床の下の面（z＝−FLOOR）より上で、横の下の縁の丸めの下に出る所
+// だけを残す（前足の外の後ろの端。高さ 1 ほど）。殻に残すと底は z＝−FLOOR で平らなまま、組んだ形は脚が一体だった
+// ときと同じになる。床の下の面が平らな範囲では、脚の z ≥ −FLOOR の所は床の中に入るので足さない（同じ平面で
+// 重ねると、STL の辺が閉じなくなる）。床の下の面に、脚の突起を受ける止まり穴を開ける（床は貫かない）。
 module body_shell() {
     difference() {
         union() {
             body_outline();
-            legs();
+            leg_rims();
         }
+        leg_peg_holes();
         // 中をくり抜く（ふたは別の部品）。角は外形と同じ中心で丸め、壁の厚みを角でも保つ
         linear_extrude(BODY_IN.z + 1) inner_plan(0);
         // 後ろの壁の厚みの分を、左右の壁ごと切り離す（後ろの壁の板がここに入る）
@@ -332,6 +338,71 @@ module legs() {
         translate([-WALL - 20, BODY_IN.y, -FLOOR - FIT]) cube([BODY_OUT.x + 40, WALL + 20, max([for (l = LEGS) l[1]]) + 1]);
     }
 }
+
+// 脚4本の部品（組んだ位置のまま）。legs() のうち床の下の面（z＝−FLOOR）より下の所で、上の面は平ら。
+// 上の面に、床の止まり穴へ差し込む丸い突起を立てる。机に当たる下の面と、外から見える形は legs() と同じ。
+module leg_parts() {
+    intersection() {
+        legs();
+        translate([-100, -100, -FLOOR - LEG_H - 1]) cube([400, 400, LEG_H + 1]);
+    }
+    for (l = LEGS, p = leg_pegs(l))
+        translate([p.x, p.y, -FLOOR - 0.01]) cylinder(d = LEG_PEG_D, h = LEG_PEG_L + 0.01);
+}
+
+// 脚のうち、床の下の面より上で、横の下の縁の丸めの下（床の下の面が平らな範囲 x の外）に出る所。殻に付ける。
+module leg_rims() {
+    intersection() {
+        legs();
+        translate([-100, -100, -FLOOR]) cube([400, 400, 200]);
+        union() {
+            translate([-100, -100, -FLOOR]) cube([100 - WALL + EDGE_R_SIDE, 400, 200]);
+            translate([BODY_IN.x + WALL - EDGE_R_SIDE, -100, -FLOOR]) cube([100, 400, 200]);
+        }
+    }
+}
+
+// 床の下の面の止まり穴。口を LEG_PEG_CHAMFER だけ面取りする。
+module leg_peg_holes() {
+    for (l = LEGS, p = leg_pegs(l))
+        translate([p.x, p.y, -FLOOR - 0.01]) {
+            cylinder(d = LEG_PEG_HOLE_D, h = LEG_PEG_HOLE_DEPTH + 0.01);
+            cylinder(d1 = LEG_PEG_HOLE_D + 2 * LEG_PEG_CHAMFER, d2 = LEG_PEG_HOLE_D, h = LEG_PEG_CHAMFER + 0.01);
+        }
+}
+
+// 脚の突起と止まり穴の確かめ。止まり穴は床を貫かず、床の平らな下の面の中にあり、床の穴と Pi の柱の下穴から離れる。
+// 突起は脚の上の面の中に収まる。脚を並べた1枚が印刷できる大きさに収まる。
+module check_leg_pegs() {
+    hr = LEG_PEG_HOLE_D / 2 + LEG_PEG_CHAMFER;     // 止まり穴の口の半径
+    assert(LEG_PEG_D < LEG_PEG_HOLE_D, "脚の突起が止まり穴より太い");
+    assert(LEG_PEG_L > 0 && LEG_PEG_L < LEG_PEG_HOLE_DEPTH, "脚の突起の先が止まり穴の底に当たる");
+    assert(FLOOR - LEG_PEG_HOLE_DEPTH >= LEG_PEG_FLOOR_SKIN - 1e-6, "止まり穴が床の上の面に近い（床を貫きうる）");
+    // 床の下の面が平らな範囲（横の下の縁の丸めと前の面の下の縁の丸めの内側。後ろは後ろの壁の手前まで）
+    flat_x = [-WALL + EDGE_R_SIDE, BODY_IN.x + WALL - EDGE_R_SIDE];
+    flat_y = [-WALL + EDGE_R_FRONT, BODY_IN.y];
+    floor_holes = concat([for (m = [false, true], s = floor_slots(m)) [s, VENT_FLOOR_Y]],
+                         [for (x = VENT_FLOOR_MID_X) [[x - VENT_W / 2, x + VENT_W / 2], VENT_FLOOR_MID_Y]]);
+    for (l = LEGS, p = leg_pegs(l)) {
+        assert(p.x - hr >= flat_x[0] + VENT_EDGE && p.x + hr <= flat_x[1] - VENT_EDGE
+               && p.y - hr >= flat_y[0] + VENT_EDGE && p.y + hr <= flat_y[1] - VENT_EDGE,
+               str("止まり穴が床の平らな下の面からはみ出る：", p));
+        assert(LEG_PEG_D / 2 + VENT_EDGE <= leg_top_r(p, l[1]), str("脚の突起が脚の上の面からはみ出る：", p));
+        for (r = floor_holes)
+            assert(rect_seg_gap(r, [p.x, p.y], [p.x, p.y]) >= hr + VENT_EDGE, str("止まり穴が床の穴に掛かる：", p));
+        for (q = pi_holes())
+            assert(norm([p.x - q.x, p.y - q.y]) >= hr + PI_STANDOFF_D / 2 + VENT_EDGE, str("止まり穴が Pi の柱の下に入る：", p));
+    }
+    // 脚を組んだ位置のまま1枚に並べる。上から見た外の範囲（円の半径で数える）が印刷できる大きさに収まる
+    xs = [for (l = LEGS, p = l[0]) each [p.x - p[2], p.x + p[2]]];
+    ys = [for (l = LEGS, p = l[0]) each [p.y - p[2], p.y + p[2]]];
+    assert(max(xs) - min(xs) <= BED.x && max(ys) - min(ys) <= BED.y && LEG_H + LEG_PEG_L <= BED.z, "脚の1枚が印刷できる大きさに収まらない");
+    echo(str("モデルの値（現物で確かめていない）：脚の突起 径 ", LEG_PEG_D, "・長さ ", LEG_PEG_L, "、止まり穴 径 ", LEG_PEG_HOLE_D,
+             "・深さ ", LEG_PEG_HOLE_DEPTH, "（床の上に ", FLOOR - LEG_PEG_HOLE_DEPTH, " 残す）、脚の上の面の半径 前足 ",
+             leg_top_r(LEGS[0][0][0], LEGS[0][1]), "・後ろ足 ", leg_top_r(LEGS[2][0][0], LEGS[2][1]),
+             "、脚の1枚の範囲 ", max(xs) - min(xs), " × ", max(ys) - min(ys)));
+}
+check_leg_pegs();
 
 // --- 後ろの壁 ---------------------------------------------------------------
 
@@ -676,8 +747,11 @@ check_layout();
 if (PART == "shell") body_shell();
 else if (PART == "rear") rear_panel();
 else if (PART == "lid") lid();
+// 脚は机に当たる平らな底をベッドに着け、突起を上に向ける
+else if (PART == "legs") translate([0, 0, FLOOR + LEG_H]) leg_parts();
 else if (PART == "assembly") {
     color("ivory") body_shell();
+    color("ivory") leg_parts();
     color("wheat") rear_panel();
     color("ivory", 0.6) lid();
 } else if (PART != "none") assert(false, str("PART が不明: ", PART));
