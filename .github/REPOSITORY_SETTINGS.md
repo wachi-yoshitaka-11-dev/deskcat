@@ -334,9 +334,14 @@ rebase mergeを選んだ場合、それは規約違反であって設定の不�
 
 ### 自前の全体走査scriptは追加しない
 
-**GitHubのsecret scanningとpush protectionが同じ範囲を既に見ている。**両方`enabled`である
-（上記「認証後の適用結果」）。GitHub側は履歴も含めて走査し、patternの維持もGitHubが行う。
-**これはGitHubの仕様であり、こちらの実測ではない。**確認したのは両設定が有効であることだけである。
+**事後の検出はGitHubのsecret scanningが持ち、push protectionはその前段である。**両方`enabled`である
+（上記「認証後の適用結果」）。secret scanningは、全branchのGitの履歴と、Issue・Pull Requestの本文と
+commentを走査する。push protectionは、そのうち一部のpatternをpushの時点で止めるもので、範囲は
+secret scanningより狭い。patternの維持もGitHubが行う。自前で全体走査を足して増えるのは、
+pushの時点で止められるpatternだけである。
+**これはGitHubの仕様であり、こちらの実測ではない。**読んだ公式文書と日付は
+[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)にある。
+確認したのは両設定が有効であることだけである。
 
 自前で全体走査を持つと、`scripts/lib/publish_guards.py`のpatternに一致する検出器自身のpattern定義と
 そのfixtureを通すための除外一覧が必要になる。除外は**最も編集されるfile**を対象にすることになり、
@@ -354,6 +359,11 @@ credentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す�
 `scripts/lib/publish_guards.py`にある。
 `AGENTS.md`が「永続文書に個人のlocal pathを記載しない」と定めており、**この範囲は規約と
 reviewが担保する。**継続的な機械検査は無い。
+
+**push protectionが止めないsecretは、事後に知る。**push protectionは、対応していないpattern、
+古い形式のtoken、public repositoryで50 MBを超えるpush、時間切れになったpush、bypassされたpushを
+止めない（出所は上記の[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)）。
+止まらなかったものはsecret scanningのalertで事後に知り、そのcredentialを失効させる。
 
 ## 保留
 
