@@ -511,11 +511,12 @@ commitの参照が自動で出るが、何が済んで何が残ったかは書�
   条件だけである。満たしていない条件には付けない。
 - Issueをcloseする場合は、上の手順に従い、このコメントは要らない。
 
-作成時に、対応するIssueと同じassignee・labelを設定し、Projects v2 board
+作成時に、対応するIssueと同じassigneeと、同じ`area:*`・`type:*`・`priority:*`のlabelを設定し、Projects v2 board
 （`deskcat`、`https://github.com/users/wachi-yoshitaka-11-dev/projects/5`）へitemとして
 追加して`Status`を設定する。boardが進行管理の正本であり、boardに無いPull Requestは
 `Pull request merged` workflowの対象にならず、merge済みかどうかがboard上で追えない。
 **milestoneは設定しない**（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。
+ただし`status:blocked`／`needs:*`はIssueから写さず、[起票時に設定する項目](#起票時に設定する項目)の「該当時のみ」に従い、そのPull Requestに当てはまるときだけ付ける。`scripts/github_metadata.py`での扱いは[GitHub metadataの操作と読み戻し](docs/runbooks/github-metadata.md#読み取りと操作)が持つ（[#946](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/946)）。
 
 labelは[labelは必ず付ける](#labelは必ず付ける)に従い、`gh pr create --label`で指定する。
 **時期の縛りは無い**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
@@ -655,7 +656,8 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **CI（lint、test、build）が通らない間はmergeしない。**`develop`と`main`のbranch protectionに
   required status checksを置いている（所有者の規則。[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。
   required にしているのは、pathで絞らないcheckだけである（どのcheckかは[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-  pathで絞っているPages・Firmware・Hostのcheckはrequiredでないので、赤でもGitHubはmergeを止めない。赤のままmergeしない。
+  pathで絞っているPages・Hostのcheckはrequiredでないので、赤でもGitHubはmergeを止めない。赤のままmergeしない。
+  Firmwareのcheckは、`develop`ではrequiredであり、`main`ではrequiredでない。
   `main`は`enforce_admins`が`false`なので、管理者はrequiredのcheckが通らなくてもmergeできる。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
   `--comment`は、作業者が見る前にすべての指摘を公開の行に投稿するので、[SECURITY.md](SECURITY.md)が
@@ -779,7 +781,7 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 - 配線図の検査：`scripts/check_wiring_figure_sync.py`
 - 筐体のモデル（首の隙間、頭の大きさ、線の通り道。頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
-- サーボの制限：`crates/deskcat-core/src/safety/`
+- サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
 - 通信が切れたときの止め方：`crates/deskcat-core/src/protocol/`、`docs/protocol/esp32-pi-protocol.md`
 
 `hardware/`のうち対象外は次だけである（`scripts/test_hooks.py`が、`hardware/`の追跡fileがすべて上の一覧かこの一覧のどちらかに入ることを検査する）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`。

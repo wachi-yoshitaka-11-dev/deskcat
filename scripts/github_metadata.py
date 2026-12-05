@@ -439,6 +439,16 @@ def validate_plan(plan):
             raise Failure("create labels do not match conditional context")
 
 
+# #946: only the repository's own label families follow the corresponding
+# Issues onto a PR. status:*/needs:* apply "only when relevant" (CONTRIBUTING),
+# so a PR gets them only when the plan states them: in context.blocked/
+# context.needs, and also in expected.labels when the plan writes labels (both
+# must agree before any write). Labels outside the scheme (GitHub defaults such
+# as `bug`) are not copied, and an update without expected.labels drops them.
+INHERITED_LABEL_PREFIXES = ("area:", "type:", "priority:")
+CONDITIONAL_LABEL_PREFIXES = ("status:", "needs:")
+
+
 def related_expectations(api, plan):
     """Only compare corresponding Issues when explicitly identified by the operator."""
     expected = dict(plan["expected"])
@@ -449,11 +459,22 @@ def related_expectations(api, plan):
         records = [api.record(n) for n in context["related_issues"]]
         if any(r["kind"] != "issue" for r in records):
             raise Failure("corresponding Issue is a PR")
+        stated = sorted(context.get("needs", []) + (["status:blocked"] if context.get("blocked") else []))
         for field in ("labels", "assignees"):
             derived = sorted({value for r in records for value in actual(r, None)[field]})
-            if field in expected and sorted(expected[field]) != derived:
+            explicit = sorted(expected.get(field, []))
+            compared = explicit
+            if field == "labels":
+                derived = [v for v in derived if v.startswith(INHERITED_LABEL_PREFIXES)]
+                compared = [v for v in explicit if v.startswith(INHERITED_LABEL_PREFIXES)]
+            if field in expected and compared != derived:
                 raise Failure("PR " + field + " differs from explicitly corresponding Issues; resolve scope first")
-            expected[field] = derived
+            if field == "labels" and "labels" in expected:
+                if [v for v in explicit if v.startswith(CONDITIONAL_LABEL_PREFIXES)] != stated:
+                    raise Failure("PR conditional labels differ from context; resolve before writing")
+            elif field == "labels":
+                explicit = stated
+            expected[field] = sorted(set(derived) | set(explicit))
     return expected
 
 

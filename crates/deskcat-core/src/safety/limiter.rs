@@ -243,7 +243,7 @@ pub struct MotionRequest<'a> {
     ///
     /// **名前付きmotionからこの値を解決するのは呼び出し側である。**
     /// 解決表はcalibration（`HW-TBD-010`）と受理するmotion名（Protocol §5.3）が
-    /// 未確定なため、このcrateが持たない。
+    /// 未確定なため、このmoduleが持たない。
     pub target: f32,
     /// Commandの出所。**制限の判断では読まない。**
     pub source: CommandSource,
