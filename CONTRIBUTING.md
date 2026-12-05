@@ -1099,15 +1099,15 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   （2026-08-28に[PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)が
   base `main`で作られ、変更まで1時間17分かかった）。
 - **`gh issue create`には`--base`を要求しない。**option自体が存在しない。
-- **`--help`／`-h`が付いた呼び出しは、`gh_metadata_guard.py`の7つの検査すべてを抜ける。**helpの表示は何も作らず、
+- **helpの表示だけを求める呼び出し（`gh pr create --help`など）は、`gh_metadata_guard.py`の7つの検査（同fileのdocstringの1〜7）すべてを抜ける。**helpの表示は何も作らず、
   mergeもしないため、誤検知しか生まない。**2026-08-28に`gh issue create --help`、
   `gh pr create --help`、`gh pr merge --help`の3つとも拒否されることを実測した。
   hookが要求するoption名を`--help`で調べる手段そのものが塞がっていた。**
-  判定は完全一致であり、`--title -h`のように値として`-h`を渡した呼び出しも
-  検査を抜ける。**字句だけで区別する手立てが無い。**
-  **ただし`gh pr merge`の3つの検査は、値の位置の`--help`／`-h`では抜けない。**値を取るoptionの直後の語を値として読み、
+  作成とcloseの検査（同fileのdocstringの1・2・4・6）の判定は完全一致であり、`--title -h`のように
+  値として`-h`を渡した呼び出しも検査を抜ける。
+  **`gh pr merge`の前の検査（3・5・7）は、値の位置の`--help`／`-h`では抜けない。**値を取るoptionの直後の語を値として読み、
   `-`で始まる語の直後の`--help`／`-h`もhelpと見なさない（[#867](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/867)）。
-  ほかの4つの検査は今のままである。
+  **本当にhelpを求めても`gh pr merge 7 --squash --help`はわざと止める**ので、optionの名前は`gh pr merge --help`で調べる。
 - **`gh api`や画面からIssueをcloseする経路。**closeの検査は`gh issue close`と`gh project item-edit`の字句だけを見る。
   **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
 - **squash messageをstdin（`-F -`）で渡す経路。**hookからは読めないため、
