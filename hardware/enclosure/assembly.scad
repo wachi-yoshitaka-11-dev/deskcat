@@ -165,6 +165,7 @@ cable_checks();
 lcd_slack_checks();
 
 color("ivory") body_shell();
+color("ivory") leg_parts();
 color("wheat") rear_panel();
 color("ivory", 0.5) lid();
 g0 = neck_gap();

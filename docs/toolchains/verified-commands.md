@@ -176,11 +176,15 @@ CAD（候補）profile の端末で、`hardware/enclosure/` にて実行する�
 openscad -D 'PART="shell"' -o body-shell.stl body.scad
 openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
 openscad -D 'PART="lid"'   -o body-lid.stl   body.scad
+openscad -D 'PART="legs"'  -o body-legs.stl  body.scad
+openscad -D 'PART="peg-test"' -o body-peg-test.stl body.scad
 openscad -D 'PART="shell"' -o head-shell.stl head.scad
 openscad -D 'PART="back"'  -o head-back.stl  head.scad
 openscad -o /tmp/assembly.stl assembly.scad
 ```
 
+脚の行（`PART="legs"`）と、脚のはまりの試し刷りの行（`PART="peg-test"`）は、脚を胴の殻と別の部品にしたときに足した（2026-12-05、#829 の作業リスト4 の B。同じ profile と版で、
+殻と組んだ形とあわせて ERROR と WARNING が無いことを確かめた。記録は [Version Record](version-records/2026-12-05-openscad-enclosure-legs-container.md)）。
 **検証したのは OpenSCAD 2021.01 である。**別の版で通ることは主張しない。
 最後の行は組んだ形の確かめで、出力の STL は使わない（`ECHO` の値と `assert` を見る）。
 **同じ入力から出しても、STL の三角形の並び順は毎回変わり、file のハッシュは一致しない**
