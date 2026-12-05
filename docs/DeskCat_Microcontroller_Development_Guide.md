@@ -267,8 +267,10 @@ Pi が不正な角度や過大な速度を指示しても、ESP32 側で拒否�
 5. ESP32 が結果または拒否理由を返す。
 
 この flow は[正本の protocol](protocol/esp32-pi-protocol.md)の Draft 2 に基づく設計であり、
-**検証済みの動作ではない**。conformance fixture が未作成（`PROTO-TBD-016`）で、
-host と firmware の実装も存在しないため、どの message も相互接続で確認していない。
+**検証済みの動作ではない**。host と firmware の実装はあるが、conformance fixture の状態は
+仕様の [§12.1](protocol/esp32-pi-protocol.md#121-fixtureの所在) と `PROTO-TBD-016` の行を正とし、
+実機で firmware 側が fixture に合格した記録はまだ無い。実機で両側をつないだ観察
+（[実験記録](hardware/experiment-log.md)）は、fixture の合格の代わりにしない。
 
 入力の意味付けと人格判断は Pi、安全な実行は ESP32 という境界を維持する。
 
