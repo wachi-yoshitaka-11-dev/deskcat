@@ -324,8 +324,8 @@ function rect_seg_gap(r, a, b) = min(concat(
     [for (y = [r[1][0] : 0.5 : r[1][1]], x = [r[0][0], r[0][1]]) pt_seg([x, y], a, b)]));
 
 // 香箱座りの脚。上から見た円の列を隣どうしで包んでつないだ形を、楕円の断面で丸め、底を机の面で平らに切る。
-// 底は z＝−FLOOR − LEG_H（机）。胴の中へ出た所は、殻のくり抜きで消える。後ろの壁の下へ出た所は、後ろの壁が
-// 抜けるよう、胴の底より FIT 下で切る。
+// 底は z＝−FLOOR − LEG_H（机）。後ろの壁の下へ出た所は、後ろの壁が抜けるよう、胴の底より FIT 下で切る。
+// この形は、床の下の面（z＝−FLOOR）で leg_parts()（脚の部品）と leg_rims()（殻に付ける所）に分けて使う。
 module legs() {
     z0 = -FLOOR - LEG_H;
     difference() {
@@ -346,7 +346,7 @@ module leg_parts() {
         legs();
         translate([-100, -100, -FLOOR - LEG_H - 1]) cube([400, 400, LEG_H + 1]);
     }
-    for (l = LEGS, p = leg_pegs(l))
+    for (ps = LEG_PEGS, p = ps)
         translate([p.x, p.y, -FLOOR - 0.01]) cylinder(d = LEG_PEG_D, h = LEG_PEG_L + 0.01);
 }
 
@@ -364,18 +364,26 @@ module leg_rims() {
 
 // 床の下の面の止まり穴。口を LEG_PEG_CHAMFER だけ面取りする。
 module leg_peg_holes() {
-    for (l = LEGS, p = leg_pegs(l))
+    for (ps = LEG_PEGS, p = ps)
         translate([p.x, p.y, -FLOOR - 0.01]) {
             cylinder(d = LEG_PEG_HOLE_D, h = LEG_PEG_HOLE_DEPTH + 0.01);
             cylinder(d1 = LEG_PEG_HOLE_D + 2 * LEG_PEG_CHAMFER, d2 = LEG_PEG_HOLE_D, h = LEG_PEG_CHAMFER + 0.01);
         }
 }
 
+// 点 p と四角 [[x0, x1], [y0, y1]] の距離（中なら 0）
+function pt_rect(p, r) = norm([max(r[0][0] - p.x, 0, p.x - r[0][1]), max(r[1][0] - p.y, 0, p.y - r[1][1])]);
+// 点 p と、脚の中心の線（円の列 [x, y, r] の折れ線）の距離
+function pt_leg(p, pts) = min([for (i = [0 : len(pts) - 2]) pt_seg(p, [pts[i].x, pts[i].y], [pts[i + 1].x, pts[i + 1].y])]);
+// 3点の三角形の辺の長さ（短い順）と、いちばん長い辺に対する高さ
+function tri_sides(t) = let(a = norm(t[0] - t[1]), b = norm(t[1] - t[2]), c = norm(t[2] - t[0])) [min(a, b, c), a + b + c - min(a, b, c) - max(a, b, c), max(a, b, c)];
+function tri_height(t) = let(u = t[1] - t[0], v = t[2] - t[0]) abs(u.x * v.y - u.y * v.x) / tri_sides(t)[2];
+
 // 脚の突起と止まり穴の確かめ。止まり穴は床を貫かず、床の平らな下の面の中にあり、床の穴と Pi の柱の下穴から離れる。
-// 突起は脚の上の面の中に収まる。脚を並べた1枚が印刷できる大きさに収まる。
+// 突起は脚の上の面の中に収まる。突起の並びで、脚の向きと場所が1つに決まる。脚を並べた1枚が印刷できる大きさに収まる。
 module check_leg_pegs() {
     hr = LEG_PEG_HOLE_D / 2 + LEG_PEG_CHAMFER;     // 止まり穴の口の半径
-    assert(LEG_PEG_D < LEG_PEG_HOLE_D, "脚の突起が止まり穴より太い");
+    assert(LEG_PEG_D <= LEG_PEG_HOLE_D, "脚の突起が止まり穴より太い（変えるのは LEG_PEG_D で、穴は突起以上の径にしておく）");
     assert(LEG_PEG_L > 0 && LEG_PEG_L < LEG_PEG_HOLE_DEPTH, "脚の突起の先が止まり穴の底に当たる");
     assert(FLOOR - LEG_PEG_HOLE_DEPTH >= LEG_PEG_FLOOR_SKIN - 1e-6, "止まり穴が床の上の面に近い（床を貫きうる）");
     // 床の下の面が平らな範囲（横の下の縁の丸めと前の面の下の縁の丸めの内側。後ろは後ろの壁の手前まで）
@@ -383,24 +391,43 @@ module check_leg_pegs() {
     flat_y = [-WALL + EDGE_R_FRONT, BODY_IN.y];
     floor_holes = concat([for (m = [false, true], s = floor_slots(m)) [s, VENT_FLOOR_Y]],
                          [for (x = VENT_FLOOR_MID_X) [[x - VENT_W / 2, x + VENT_W / 2], VENT_FLOOR_MID_Y]]);
-    for (l = LEGS, p = leg_pegs(l)) {
-        assert(p.x - hr >= flat_x[0] + VENT_EDGE && p.x + hr <= flat_x[1] - VENT_EDGE
-               && p.y - hr >= flat_y[0] + VENT_EDGE && p.y + hr <= flat_y[1] - VENT_EDGE,
-               str("止まり穴が床の平らな下の面からはみ出る：", p));
-        assert(LEG_PEG_D / 2 + VENT_EDGE <= leg_top_r(p, l[1]), str("脚の突起が脚の上の面からはみ出る：", p));
-        for (r = floor_holes)
-            assert(rect_seg_gap(r, [p.x, p.y], [p.x, p.y]) >= hr + VENT_EDGE, str("止まり穴が床の穴に掛かる：", p));
-        for (q = pi_holes())
-            assert(norm([p.x - q.x, p.y - q.y]) >= hr + PI_STANDOFF_D / 2 + VENT_EDGE, str("止まり穴が Pi の柱の下に入る：", p));
+    assert(len(LEG_PEGS) == len(LEGS), "LEG_PEGS と LEGS の数が違う");
+    for (i = [0 : len(LEGS) - 1]) {
+        l = LEGS[i];
+        top = leg_top_r(l[0][0], l[1]);            // 上の面の、中心の線からの半径（脚の中で同じ太さ）
+        assert(len([for (p = l[0]) if (p[2] != l[0][0][2]) 1]) == 0, "脚の太さが場所で違う（上の面の確かめは同じ太さを前提にしている）");
+        // 殻に付ける所（leg_rims）は横の下の縁の丸めの下だけなので、上の面は前の下の縁の丸めに掛からないこと
+        assert(min([for (p = l[0]) p.y]) - top >= flat_y[0], str("脚の上の面が前の下の縁の丸めの下に出る：", i));
+        assert(len(LEG_PEGS[i]) == 3, "突起は1本の脚に3つ");
+        for (p = LEG_PEGS[i]) {
+            assert(p.x - hr >= flat_x[0] + VENT_EDGE && p.x + hr <= flat_x[1] - VENT_EDGE
+                   && p.y - hr >= flat_y[0] + VENT_EDGE && p.y + hr <= flat_y[1] - VENT_EDGE,
+                   str("止まり穴が床の平らな下の面からはみ出る：", p));
+            assert(pt_leg(p, l[0]) + LEG_PEG_D / 2 + VENT_EDGE <= top, str("脚の突起が脚の上の面からはみ出る：", p));
+            for (r = floor_holes)
+                assert(pt_rect(p, r) >= hr + VENT_EDGE, str("止まり穴が床の穴に掛かる：", p));
+            for (q = pi_holes())
+                assert(norm([p.x - q.x, p.y - q.y]) >= hr + PI_STANDOFF_D / 2 + VENT_EDGE, str("止まり穴が Pi の柱の下に入る：", p));
+        }
+        for (j = [0 : len(LEG_PEGS[i]) - 1], k = [0 : len(LEG_PEGS[i]) - 1]) if (j < k)
+            assert(norm(LEG_PEGS[i][j] - LEG_PEGS[i][k]) >= 2 * hr + VENT_EDGE, str("同じ脚の止まり穴どうしが近い：", i));
+        // 向きが1つに決まる：3点が一直線に並ばず（高さ 2 以上）、辺の長さがどれも 1 以上違う（回しても揃わず、
+        // 鏡の形の反対側の脚にも合わない）
+        sd = tri_sides(LEG_PEGS[i]);
+        assert(tri_height(LEG_PEGS[i]) >= 2 && sd[1] - sd[0] >= 1 && sd[2] - sd[1] >= 1,
+               str("突起の三角形で、脚の向きと左右が1つに決まらない：", i));
     }
+    // 前足と後ろ足の三角形が違う（入れ違えても揃わない）
+    sf = tri_sides(LEG_PEGS[0]); sh = tri_sides(LEG_PEGS[2]);
+    assert(max([for (k = [0 : 2]) abs(sf[k] - sh[k])]) >= 1, "前足と後ろ足の突起の三角形が同じ");
     // 脚を組んだ位置のまま1枚に並べる。上から見た外の範囲（円の半径で数える）が印刷できる大きさに収まる
     xs = [for (l = LEGS, p = l[0]) each [p.x - p[2], p.x + p[2]]];
     ys = [for (l = LEGS, p = l[0]) each [p.y - p[2], p.y + p[2]]];
     assert(max(xs) - min(xs) <= BED.x && max(ys) - min(ys) <= BED.y && LEG_H + LEG_PEG_L <= BED.z, "脚の1枚が印刷できる大きさに収まらない");
-    echo(str("モデルの値（現物で確かめていない）：脚の突起 径 ", LEG_PEG_D, "・長さ ", LEG_PEG_L, "、止まり穴 径 ", LEG_PEG_HOLE_D,
+    echo(str("モデルの値（現物で確かめていない）：脚の突起 径 ", LEG_PEG_D, "・長さ ", LEG_PEG_L, "・1本に3つ、止まり穴 径 ", LEG_PEG_HOLE_D,
              "・深さ ", LEG_PEG_HOLE_DEPTH, "（床の上に ", FLOOR - LEG_PEG_HOLE_DEPTH, " 残す）、脚の上の面の半径 前足 ",
              leg_top_r(LEGS[0][0][0], LEGS[0][1]), "・後ろ足 ", leg_top_r(LEGS[2][0][0], LEGS[2][1]),
-             "、脚の1枚の範囲 ", max(xs) - min(xs), " × ", max(ys) - min(ys)));
+             "、突起の三角形の辺 前足 ", sf, "・後ろ足 ", sh, "、脚の1枚の範囲 ", max(xs) - min(xs), " × ", max(ys) - min(ys)));
 }
 check_leg_pegs();
 

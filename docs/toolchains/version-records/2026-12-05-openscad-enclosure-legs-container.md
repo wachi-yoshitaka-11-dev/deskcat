@@ -1,0 +1,40 @@
+# Version Record: #829 筐体の脚を別の部品にした STL の出力（container）
+
+> 判定: `Partial`。STL の出力とモデルの `assert` は通った。印刷と現物への当て合わせはしていない。
+
+[Version Record Template](../version-record-template.md)に沿い、この作業の実行環境と範囲を記録する。
+Rust・ESP32・Raspberry Pi の項目は、この作業で使っていないため省く。
+端末と OpenSCAD の版は [2026-11-29 の記録](2026-11-29-openscad-enclosure-container.md) と同じ profile である。
+
+```text
+Record ID: VR-2026-12-05-OPENSCAD-ENCLOSURE-LEGS-CONTAINER
+Date: 2026-12-05
+Machine profile: CAD（候補）
+Operator role: AI agent
+Repository commit: 4141339d（fix-829-separate-legs の branch。base は develop 34987468）
+Working tree clean: no（4141339d の上に、自己レビューの1巡目の指摘の直しを足した差分で実行した。
+  下の結果は、この記録を足した commit の .scad から出したもの）
+
+OS name / version: Ubuntu 24.04.5 LTS（/etc/os-release）
+CPU architecture / userspace: x86_64（uname -m）
+Container / VM / native: container（Docker。/.dockerenv がある）
+
+OpenSCAD: 2021.01（openscad --version）
+
+Commands run / Actual result:
+  hardware/enclosure/ で、verified-commands.md の「筐体の 3D モデル（OpenSCAD）」のうち、
+  body-shell・body-legs の出力と assembly.scad の行を実行した。
+  body-shell.stl、body-legs.stl: 出力に成功。ERROR と WARNING なし。
+  assembly.scad: assert がすべて通った（check_leg_pegs を含む）。
+  STL の閉じ方: 頂点の座標の一致（丸めない）で辺を数え、body-shell と body-legs のどちらも
+    各辺に面が2つだけ付く。面積 0 の三角形は無い。
+  組んだ形の照合: 新しい body-shell と body-legs の体積の和と、元の body-shell（develop 34987468）の体積の差は、
+    止まり穴と突起の体積の差の計算値と合う（外から見える形は変えていない）。
+  body-rear、body-lid、head-shell、head-back は、この変更で .scad の形が変わらないので出し直していない。
+
+Known differences from documented profile:
+  別の版の OpenSCAD、別の端末は確かめていない。画面での表示はしていない。
+
+Conclusion: Partial（STL の出力と assert は成功。slicer への読み込み、印刷、脚のはめ合いは未実施）
+Next action: 印刷と、脚の突起の合いの確かめは人が行う（#829 の作業リストの3）。
+```
