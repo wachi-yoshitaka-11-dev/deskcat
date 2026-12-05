@@ -12,7 +12,7 @@ Date: 2026-12-05
 Machine profile: CAD（候補）
 Operator role: AI agent
 Repository commit: 4141339d（fix-829-separate-legs の branch。base は develop 34987468）
-Working tree clean: no（4141339d の上に、自己レビューの1巡目の指摘の直しを足した差分で実行した。
+Working tree clean: no（4141339d の上に、自己レビューの1巡目と2巡目の指摘の直しを足した差分で実行した。
   下の結果は、この記録を足した commit の .scad から出したもの）
 
 OS name / version: Ubuntu 24.04.5 LTS（/etc/os-release）
@@ -30,6 +30,8 @@ Commands run / Actual result:
     各辺に面が2つだけ付く。面積 0 の三角形は無い。
   組んだ形の照合: 新しい body-shell と body-legs の体積の和と、元の body-shell（develop 34987468）の体積の差は、
     止まり穴と突起の体積の差の計算値と合う（外から見える形は変えていない）。
+  -D LEG_PEG_D=5.4（効かせる突起を上限まで太くした値）で PART="legs" を出し、出力に成功した。
+    -D LEG_PEG_D=5.5 では、上限（LEG_PEG_HOLE_D + LEG_PEG_MAX_OVER）の assert で止まった。
   body-rear、body-lid、head-shell、head-back は、この変更で .scad の形が変わらないので出し直していない。
 
 Known differences from documented profile:
