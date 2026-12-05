@@ -3562,6 +3562,31 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
 
+    def test_expansion_other_than_plain_variable_is_asked_even_when_reading(self):
+        """読むだけの呼び出しでも、素の変数以外の展開は`ask`にする（3巡目の自己レビュー。判断：TL）。
+
+        置換の中では別の書き込みが走り、`$'-f'`・`${IFS}`は書き込みのoptionを作れる。
+        """
+        inner = "gh api repos/o/r/issues/5/comments -f body=x --jq .id"
+        for command in (
+            f'gh api "repos/o/r/pulls/$({inner})"',
+            f'gh api repos/o/r/pulls/5 --jq "$({inner})"',
+            f'gh api "repos/o/r/pulls/`{inner}`"',
+            f'gh api -X GET "repos/o/r/pulls/$({inner})"',
+            "gh api repos/o/r/issues/5/comments $'-f' 'body=hello'",
+            "gh api repos/o/r/issues/5/comments $\"-f\" 'body=hello'",
+            "gh api repos/o/r/issues/5/comments${IFS}-f${IFS}body=hello",
+            "gh api repos/o/r/issues/5/comments $'-X' $'POST'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+        for command in (
+            "gh api repos/$R/commits/$SHA/check-runs",
+            "gh api -X GET repos/$R/pulls/5",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+
 
 class GlobalOptionTests(unittest.TestCase):
     """`command_line`のglobal optionの読み飛ばし（#472）。"""

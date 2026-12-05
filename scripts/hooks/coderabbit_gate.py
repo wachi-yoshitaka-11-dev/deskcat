@@ -707,6 +707,26 @@ def _may_write(args):
     return any(_is_graphql(arg) for arg in args)
 
 
+# 素の変数（`$`の後が英字・数字・`_`）。読むだけの呼び出しで許すのはこれだけである（判断：TL）。
+PLAIN_VARIABLE = re.compile(r"\$[A-Za-z0-9_]+")
+
+
+def _has_expansion(arg, strict):
+    """引数にbashの展開の印があるか（#963。判断：TL）。
+
+    `strict`（書き込みになりうる呼び出し）なら、`$`とバッククォートがあれば真。
+    読むだけの呼び出しでは、素の変数（`$R`・`$SHA`）を除いて見る。**`$(`・バッククォート・
+    `$'`・`$"`・`${`は、読むだけでも真にする。**置換の中では別の書き込みが走り、`$'-f'`・`${IFS}`は
+    書き込みのoptionを作れる（3巡目の自己レビュー）。`shlex`は`$'-f'`を`$-f`にするので、
+    `$`の後ろが素の変数の形でなければ真、で見る（印を数えない）。
+    """
+    if "`" in arg:
+        return True
+    if strict:
+        return "$" in arg
+    return "$" in PLAIN_VARIABLE.sub("", arg)
+
+
 def _unreadable_api_args(args, changes_dir):
     """`gh api`の引数のうち、hookが読み切れないものの説明を返す（#963。判断：TL）。
 
@@ -714,7 +734,7 @@ def _unreadable_api_args(args, changes_dir):
     呼び出し側は、挙がれば`ask`にする（止めすぎの側。普段の書き方では当たらない見込み）。
 
     - `$`とバッククォート：変数・コマンド置換・`$'...'`は、bashが解いた後の文字列をhookが見られない。
-      **書き込みになりうる呼び出しだけで見る**（`_may_write`。読むだけの呼び出しの変数は普段使うため。判断：TL）
+      **読むだけの呼び出しでは、素の変数（`$R`・`$SHA`）だけを許す**（`_has_expansion`。判断：TL）
     - つなげた短いoption（`-fbody=...`・`-if`・`-XPOST`）：hookは`-f`と値が分かれた形だけを読む
     - 値を取るoptionの値が`-`で始まる形：続くoptionを値として読み落とす
     - `-X`／`--method`が2つ以上：どれが効くかの読み方に頼らない
@@ -722,7 +742,7 @@ def _unreadable_api_args(args, changes_dir):
     - 同じcommandの中の`cd`と相対pathの`--input`：hookは自分の作業dirのfileを読む
     """
     reasons = []
-    if _may_write(args) and any("$" in arg or "`" in arg for arg in args):
+    if any(_has_expansion(arg, strict=_may_write(args)) for arg in args):
         reasons.append("`$`かバッククォートによる展開がある")
     method_count = 0
     for index, arg in enumerate(args):
