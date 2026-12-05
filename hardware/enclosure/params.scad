@@ -249,9 +249,10 @@ PROTO02_SIZE = [72, 47.5];
 PROTO02_BEND = 17;           // [一般値] J6・J7 の口から床へ出た線を曲げる空き。CABLE-PI-PWR-01 の外径 3.8（BOM）の約4倍
                              // （動かさない線の曲げ半径の一般の目安）に、外径の半分を足した値。資料の値ではない（plan.md の M6）
 PROTO02_POS  = [5, PROTO02_BEND]; // [選択]／[計算] [前の壁の内側から y, 床から z]
-// 留め方：右の壁に刷った柱4本に、四隅の取付穴からタッピンねじ 2.6×6（LCD と同じねじ。#829 の 2026-12-04 からのコメント。判断：TL（2026-12-04））で留める。
+// 留め方：右の壁に刷った柱4本に、四隅の取付穴からタッピンねじ 2.6×6 の4本で留める（LCD と同じねじ。判断：TL（2026-12-04）。
+// https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7416437079。8本あり、LCD 4本と合わせて足りる：https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7416481384）。
 // 溝では支えない（#829 の作業リストの7、判断：TL。2026-11-30 に左の壁で決め、2026-12-01 に右の壁へ移した）。
-// 柱の下穴は LCD と同じ LCD_SCREW_HOLE_D。柱でこのねじが合うかは、基板を作った後（#405）に確かめる。
+// 柱の下穴は LCD と同じ LCD_SCREW_HOLE_D。2.5 は LCD のボスで合った結果による。柱は刷る向きが違うので、#405 で基板を作った後に確かめる。
 PROTO02_HOLE_PITCH = [66, 41.5]; // [資料] 取付穴の間隔 [長辺, 短辺]。plan.md の`寸法の出所`（秋月の寸法図 p517-dimm.pdf）
 // 取付穴は板の中央に対称にあるとみなす（plan.md の A13 と同じ前提）。なので 180° 回しても柱の位置は変わらない。
 PROTO02_PCB_T = 1.6;         // [資料] hardware-bom.md の PROTO-02 の行（板厚）
@@ -350,7 +351,7 @@ LCD_HOLE_FROM_FAR_END = 3.00;       // [資料]
 LCD_HOLE_X = -LCD_PCB.x / 2 + LCD_HOLE_FROM_FAR_END + LCD_HOLE_PITCH.x / 2; // [計算] −1.96
 LCD_HOLE_D     = 3.20;              // [資料] 4-∅3.20
 LCD_HOLE_RING_D = 4.70;             // [資料] 4-∅4.70（図に併記。何の径かは図に書いていない）
-LCD_SCREW      = 2.6;               // [資料] タッピンねじ 2.6×6（#829 の 2026-12-04 のコメント。判断：TL（2026-12-04））。初めの M3 が LCD の ∅3.20 の取付穴に通ることは、2026-11-29 に所有者が現物で確かめた（作業セッション C への申告）
+LCD_SCREW      = 2.6;               // [資料] タッピンねじ 2.6×6（https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7416437079。判断：TL（2026-12-04））。初めの M3 が LCD の ∅3.20 の取付穴に通ることは、2026-11-29 に所有者が現物で確かめた（作業セッション C への申告）
 LCD_T_TOTAL    = 5.60;              // [資料] Total Thickness excluding Header ±0.2
 LCD_H_HEADER   = 12.78;             // [資料] Total height (include Header)
 // 表示の部品（タッチパネル）の外形。前の図の LCD TP：69.20 × 50.00、遠い端から 6.40。
@@ -386,11 +387,11 @@ EAR_TIP_R = 4;   // [選択] 耳の先の丸め
 // 頭の座標：x＝servo の軸から右、y＝軸から後ろ、z＝頭の底の下面から上
 LCD_CENTER_Z = HEAD_SHELL_H / 2 + 2;   // [選択] 殻の高さの真ん中より少し上
 LCD_PANEL_T = LCD_T_TOTAL - LCD_PCB.z; // [計算] 4.0。基板の前の面から表示の面まで
-LCD_SCREW_HOLE_D = 2.5;    // [一般値＋余裕] ボスの下穴。タッピンねじ 2.6×6 が現物で合った（#829 のコメント、2026-12-05）。硬すぎれば手で広げる
-// LCD を留めるねじは、タッピンねじ 2.6×6（判断：TL（2026-12-04））。初めのなべ小ねじ M3×6 は、この下穴に入らなかった（#829 の 2026-12-04 からのコメント）。
-// 2.6×6 で LCD を頭に留められ、顔の表に変化が出なかったことを、所有者が現物で確かめた（#829 のコメント、2026-12-05）。
+LCD_SCREW_HOLE_D = 2.5;    // [一般値＋余裕] ボスの下穴。タッピンねじ 2.6×6 が現物で合った（https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7416437079）。硬すぎれば手で広げる
+// LCD を留めるねじは、タッピンねじ 2.6×6（判断：TL（2026-12-04））。初めのなべ小ねじ M3×6 は、この下穴に入らなかった（https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7406410438）。
+// 2.6×6 で LCD を頭に留められ、顔の表に変化が出なかったことを、所有者が現物で確かめた（https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7416846538）。
 // 基板 1.60 とボス 4.0 を通ると先が 0.4 余り、前の壁に当たる。ボスの長さは表示の位置を決める値なので変えず、下穴を前の壁の中へ深くする（前の面は貫かない）。
-LCD_SCREW_L = 6;            // [資料] タッピンねじ 2.6×6 の長さ（#829 のコメント、2026-12-04）
+LCD_SCREW_L = 6;            // [資料] タッピンねじ 2.6×6 の長さ（https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7416437079）
 LCD_PILOT_INTO_WALL = 1.0;  // [選択] 下穴を前の壁の中へ深くする量。ねじの先の余り 0.4 に 0.6 の逃げを足した
 LCD_WALL_SKIN_MIN = 1.0;    // [一般値] 下穴の奥に残す前の壁の厚みの下限（前の面に穴やへこみを出さないため）
 LCD_BOSS_D = LCD_HOLE_RING_D; // [選択] ボスの外径を図の ∅4.70 の円に収める（基板の部品に触れないため）
