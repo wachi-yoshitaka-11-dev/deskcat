@@ -28,7 +28,13 @@ Commands run / Actual result:
   body-shell.stl、body-legs.stl、body-peg-test.stl: 出力に成功。ERROR と WARNING なし。
   assembly.scad: assert がすべて通った（check_leg_pegs を含む）。
   STL の閉じ方: 頂点の座標の一致（丸めない）で辺を数え、body-shell、body-legs、body-peg-test のどれも
-    各辺に面が2つだけ付く。面積 0 の三角形は無い。
+    各辺に面が2つだけ付く。
+  面積 0 の三角形: 頂点の座標を倍精度で読み、2辺の外積がちょうど 0 になる三角形を数えた。
+    body-shell.stl は 11372 のうち3つ（STL の 1696 行、12959 行、13001 行から始まる面。頂点が一直線に並ぶ）。
+    body-legs.stl（6632）と body-peg-test.stl（2968）は 0。
+    body-shell.stl の3つは OpenSCAD の出力のままで、直していない（STL は手で直さない）。
+  面積がほぼ 0 の三角形: body-peg-test.stl の 9613 行から始まる面は、面積が約 1.7e-6 mm² で、
+    底の面の別の三角形に重なる。これも出力のままで、直していない。
   組んだ形の照合: 新しい body-shell と body-legs の体積の和と、元の body-shell（develop 34987468）の体積の差は、
     止まり穴と突起の体積の差の計算値と合う（外から見える形は変えていない）。
   -D LEG_PEG_D=5.2（効かせる突起を上限まで太くした値）で PART="legs" を出し、出力に成功した。
