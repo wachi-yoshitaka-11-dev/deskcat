@@ -1,8 +1,8 @@
 //! 共有conformance fixtureに対するtest。
 //!
 //! fixtureは`tests/fixtures/`のJSON fileであり、Rust側に期待値を埋め込まない。
-//! firmware側の実装が同じfileで検証できるようにするためである
-//! （両側が共通JSON fixtureとprotocol conformance testに合格する）。
+//! 同じfileをfirmware側の実装の検証にも使えるようにするためである。
+//! このtestは、hostの側で、共有fixtureのうち今あるfileを確かめる。
 
 use deskcat_core::protocol::{Cause, LineReceiver, Message, Outcome, decode_line, encode_line};
 use serde::Deserialize;

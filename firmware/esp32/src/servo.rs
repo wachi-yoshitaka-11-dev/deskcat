@@ -514,7 +514,7 @@ pub enum TickError {
     /// 返した。**出力せず**、ここでlatchする。crateのdocはこのflagを「立ったら実装の前提が
     /// 破れている」としている。`Limiter`はこのstep分だけ進んでいる。
     AccelerationConceded,
-    /// 前の`tick`でlatchしている。**何も出力せず、`Limiter`も進めていない。**
+    /// それより前のどれかの`tick`でlatchしている。**何も出力せず、`Limiter`も進めていない。**
     Faulted,
 }
 
