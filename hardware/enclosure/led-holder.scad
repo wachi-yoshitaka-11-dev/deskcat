@@ -2,8 +2,10 @@
 // 電源の基板の前の上の柱に上から載せ、立てた板を前の壁と柱の間に下ろし、前の爪を赤と白の LED の筒の間の谷に載せる。
 // LED 2本を後ろから前の壁の筒へ押し当てる。線とつなぎ目は胴の中で垂らす（受ける部品は無い）。
 // 座標は胴の内側（params.scad）。刷るときは上の面（LED_HOLD_TOP）を下にする（PART="holder"）。
+// 差し板（PART="shims"）：L を載せた後、立てた板と前の壁の間へ上から差す4枚（厚み LED_SHIM_T）。寝かせて刷る（厚みが z）。
 //
 // 出力：openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
+//       openscad -D 'PART="shims"' -o led-shims.stl led-holder.scad
 include <params.scad>
 
 PART = "holder";
@@ -76,5 +78,10 @@ module led_holder(zd = 0, part = "all") {
     }
 }
 
+// 差し板1枚（組んだ位置。x LED_SHIM_X、前の面は前の壁の内側、下の端は z lift）
+module led_shim(t, lift = 0) translate([LED_SHIM_X[0], 0, lift]) cube([LED_SHIM_X[1] - LED_SHIM_X[0], t, LED_SHIM_H]);
+
 if (PART == "holder") translate([0, 0, LED_HOLD_TOP]) rotate([180, 0, 0]) led_holder();
+else if (PART == "shims") for (i = [0 : len(LED_SHIM_T) - 1]) // 寝かせて x に並べる（厚みが z）
+    translate([i * (LED_SHIM_X[1] - LED_SHIM_X[0] + 5), 0, 0]) cube([LED_SHIM_X[1] - LED_SHIM_X[0], LED_SHIM_H, LED_SHIM_T[i]]);
 else if (PART != "none") assert(false, str("PART が不明: ", PART));
