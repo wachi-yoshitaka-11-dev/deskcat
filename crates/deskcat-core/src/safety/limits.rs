@@ -5,9 +5,8 @@
 //! 正本は[`docs/hardware/servo-safety-limits.md`]の`動作制限`表であり、同表は
 //! 12行のうち`最大連続電流`を除く全行が`承認値 TBD`／`設定可能なhard bound TBD`である
 //! （その`最大連続電流`も「**firmwareへ直接は設定しない**」と同表が定めている）。
-//! 節が無くなる前の[Hardware Safety Policy][policy-af993458]の対応表は`サーボPWM、可動域、速度、加速度`を
-//! 「一次資料または実測」の側に置いていた（**一般値で開始してよい側ではない。**）。
-//! 今の[Hardware Safety Policy]の`値の決め方`も、servoの可動域を5項目に効く値に挙げている。
+//! [Hardware Safety Policy]の`値の決め方`は、servoの可動域を5項目に効く値に挙げている
+//! （**一般値で開始してよい側ではない。**）。速度と加速度も`動作制限`表で`TBD`であり、このmoduleは一般値で埋めない。
 //!
 //! したがってこの moduleが持つのは**型と検査だけ**である。値は呼び出し側が渡す。
 //! **[`Default`]を実装しない。**実装すると数値を選ぶことになる。
@@ -31,7 +30,6 @@
 //! [`Limiter`]: crate::safety::Limiter
 //! [`docs/hardware/servo-safety-limits.md`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md
 //! [Hardware Safety Policy]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/governance/hardware-safety-policy.md
-//! [policy-af993458]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目以外の扱い
 //! [`servo-safety-limits.md`の`Command処理`]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/docs/hardware/servo-safety-limits.md#command処理
 
 use core::fmt;
@@ -385,9 +383,7 @@ impl ControlPeriod {
     /// **有限の上限を持たない契約ができてしまう。**
     ///
     /// **上限の定数は決めていない。**「和が有限であること」だけを要求する。
-    /// 何秒までを許すかは[`ControlPeriod`]の値の話であり、この型は決めない
-    /// （[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)は
-    /// 境界値を決めずに実装している）。
+    /// 何秒までを許すかは[`ControlPeriod`]の値の話であり、この型は決めない。
     pub fn new(nominal_s: f32, tolerance_s: f32) -> Result<Self, LimitsError> {
         if !nominal_s.is_finite() || !tolerance_s.is_finite() {
             return Err(LimitsError::InvalidControlPeriod);

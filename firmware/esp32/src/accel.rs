@@ -1,7 +1,7 @@
 //! `ACCEL-01`（ADXL345）のI2C driver。
 //!
-//! [Issue #15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15) の受け入れ条件
-//! （Device IDと正確な変換の検証、offsetとnoiseの測定など）のうち、この段階では
+//! このmoduleは、ADXL345の仕事
+//! （Device IDと正確な変換の検証、offsetとnoiseの測定など）のうち、
 //! **Device ID (register `0x00`) の読み出しに加え、`accel-sample-15`のための連続測定の設定とFIFOの読み出し**
 //! （`configure_sampling`・`read_fifo_status`・`read_sample_bytes`）**を扱う**（[AGENTS.md](../../../AGENTS.md)
 //! 「最終形を一度に作らず、単体から統合へ進める」）。calibration（offsetの補正）は別途進める。
@@ -11,16 +11,16 @@
 //! pin割り当ては
 //! [`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
 //! の`信号inventory`が正本である。`ACCEL-SDA`はGPIO25、`ACCEL-SCL`はGPIO26であり、
-//! いずれも`ENV-01`（[Issue #16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16)、
-//! [`crate::env`]）と共有するbusである（同文書の`信号inventory`の`ACCEL-SDA`／`ACCEL-SCL`／`ENV-SDA`／
+//! いずれも`ENV-01`（[`crate::env`]）と共有するbusである（同文書の`信号inventory`の`ACCEL-SDA`／`ACCEL-SCL`／`ENV-SDA`／
 //! `ENV-SCL`の各行。`ENV-SDA`／`ENV-SCL`の行に「ACCEL-01と共有」とある）。**このmoduleはbus
 //! (`I2cDriver`)を所有しない。**[`crate::env::Bme280`]と同じ理由（呼び出し側が1つの
 //! busを作り、2つのdriverで共有する）で、[`Adxl345`]は自分のI2C addressだけを持ち、
-//! 各methodは呼び出し側が渡す`&mut I2cDriver`を借りる。**`#16`のdriverと重複する
+//! 各methodは呼び出し側が渡す`&mut I2cDriver`を借りる。**`ENV-01`のdriverと重複する
 //! コードがあっても、2つしか無いうちは共通化しない**（3つ目が来たら検討する）。
 //!
 //! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節、
-//! 2026-09-06決定。[`crate::env`]と同じ根拠。**ここへ再掲しない**）。
+//! 2026-09-06決定。
+//! [`crate::env`]と同じ根拠。**ここへ再掲しない**）。
 //!
 //! # I2C addressについて
 //!
@@ -83,8 +83,7 @@ pub const EXPECTED_DEVICE_ID: u8 = 0xE5;
 /// **`esp_idf_svc::hal::delay::BLOCK`（無期限）を使わない。**`SDA`がLowのまま固着した
 /// 場合（配線ミス、jumper未設定など）に呼び出しが返らず、`main()`がheartbeatのloopへ
 /// 到達しないため、人には「何も出ない」以外の情報が届かない。それでは「ハングした」
-/// 「起動していない」「センサが無い」を区別できない
-/// （[Issue #451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)）。
+/// 「起動していない」「センサが無い」を区別できない。
 ///
 /// 値と導出は[`crate::config::I2C_TRANSACTION_TIMEOUT_MS`]が正本である。
 /// **ここへ再掲しない。**[`crate::env`]も同じ定数から同じ換算で作る。

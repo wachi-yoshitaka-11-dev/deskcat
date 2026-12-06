@@ -12,11 +12,10 @@
 //! **この型はbyte列やUART peripheralを持たない。**`Hello`／`Ping`／`GetStatus`を
 //! 受け取り、返すべき[`Message`]を返すだけである。Pi linkのUARTから届いた行は
 //! `crate::pi_link::PiLink`がdecodeしてこの型へ渡し、返った[`Message`]をPi linkへ書く。
-//! Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外のすべて。`#487`）だけでcompileする。
+//! Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外のすべて）だけでcompileする。
 //!
 //! ESP32自身の`sid`の生成方法は`main.rs`の`generate_sid`が決める
-//! （`PROTO-TBD-011`のうち生成方法を部分解決。
-//! [#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446) PR A）。
+//! （`PROTO-TBD-011`のうち生成方法）。
 //! この型自体は生成方法を持たず、呼び出し側が選んだ値を受け取るだけである
 //! （`apps/deskcatd/src/serial`の`Session::new`が`sid`を呼び出し側から受け取るのと
 //! 同じ設計判断である）。

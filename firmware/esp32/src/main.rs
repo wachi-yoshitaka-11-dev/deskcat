@@ -1,50 +1,43 @@
-//! DeskCat ESP32 の最小firmware。
-//!
-//! [Issue #6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)、
-//! [Issue #7](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/7)、
-//! [Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)
-//! の受け入れ条件に対応する。
+//! DeskCat ESP32 の最小firmware。次を行う。
 //!
 //! - firmware build identity を出す
 //! - board-configuration ID を出す
 //! - reset reason を出す
-//! - **rate limit 付きの heartbeat と health snapshot を出し続ける**（#7）
+//! - **rate limit 付きの heartbeat と health snapshot を出し続ける**
 //! - `ACCEL-01`（ADXL345）／`ENV-01`（BME280）のDevice ID／Chip IDを読み、生byteを
-//!   logへ出す（[#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)／
-//!   [#16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16)）。
+//!   logへ出す。
 //!   **一致判定は、`run_i2c_bringup`自身は行わない。**生byteをlogへ残すだけで、識別の断定は
 //!   log を読む人間の責務とする（[`run_i2c_bringup`]参照）。**ただし製品buildと`tap-21`付きbuildでは、呼び出し側（`start_product_sensors`、`start_tap`）が
 //!   `ACCEL-01`のDevice IDを`0xE5`と比べ、一致したときだけtapの設定を書く。**
 //!   **製品buildは、起動後にこのbusを`ENV-01`の周期測定と共有する**（`crate::i2c_bus`、`crate::env_report`）。
 //! - Pi link（UART1、`PI-UART-TX`＝GPIO13、`PI-UART-RX`＝GPIO14）で`boot`のACK待ち・再送・
-//!   `sid`選び直しを行う（`crate::boot_session`。[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)
-//!   PR B、[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)）。受信の異常
+//!   `sid`選び直しを行う（`crate::boot_session`）。受信の異常
 //!   （ring bufferの満杯など）を数える（`drain_uart_events`）。制約は`crate::console`の
 //!   module docにまとめてある
 //! - **既定の製品buildは`ENV-01`（BME280）を60 sごとに測り、session確立後に`environment`をPiへ送る**（`crate::env_report`。
 //!   forced・×1・IIR off。変換を待つ間もmain loopを止めない。送る条件は`docs/protocol/esp32-pi-protocol.md`の§4.5）。**実機では動かしていない。**
 //! - **既定の製品buildは`DISP-01`（LCD）を描画し、tap入力を読む。`SERVO-PWM`・`ADC-*`はdriveしない。**
 //!   **`TOUCH-*`のうち`TOUCH-CS`（GPIO21）を使い、LCDと同じbusでtouchを読む。**`TOUCH-IRQ`は取らない。
-//!   状態機械で撫でを判定し、bootのACK後に`head_touched`を送る（#21、`crate::touch::StrokeDetector`。
+//!   状態機械で撫でを判定し、bootのACK後に`head_touched`を送る（`crate::touch::StrokeDetector`。
 //!   送る条件はprotocol §4.2）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
 //!   **この型の製品buildを実機で動かした記録はまだ無い。**共有の型が実機で動いた記録は`touch-lcd-14`の`EXP-041`だけで、
-//!   `EXP-039`〜`EXP-041`の製品build（develop `4a1ad55`の版）は、移す前のbusを握り続ける型である。
+//!   `EXP-039`〜`EXP-041`の製品build（develop `4a1ad55`の版）は、busを握り続ける別の型である。
 //!   [`crate::servo`]はcross-compile確認用にcompileするだけであり、既定buildの`main()`からは呼ばない。
 //!   製品buildと`bringup-display-13`／`face-21`の試験buildは、
 //!   [`run_display_bringup`]経由でLCDを初期化してbacklightを点ける。`bringup-display-13`は単色fill・四隅patternを
-//!   main loopの中で1段ずつ進め、`face-21`は点けたまま`set_expression`の表情を描く（`crate::face`）（`crate::display_test`、[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)。
+//!   main loopの中で1段ずつ進め、`face-21`は点けたまま`set_expression`の表情を描く（`crate::face`）（`crate::display_test`。
 //!   **試験buildでの有効化の手順は下の「`DISP-01`のbring-upを有効にする手順」節。**）。
 //!   `bench-servo-test-17` feature付きbuildが[`run_servo_bench_test`]経由で、`bench-servo-calib-18` feature付きbuildが
-//!   `crate::servo_calib`経由で、servoを呼ぶ（[Issue #17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)。
+//!   `crate::servo_calib`経由で、servoを呼ぶ（
 //!   詳細は[`crate::servo`]と[`run_servo_bench_test`]のdoc参照）。
-//! - **#514の追加LED（`LED-COMM`＝GPIO2、`LED-REACT`＝GPIO5）は`crate::led`が駆動する**
-//!   （[Issue #514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)）。既定の製品buildは、
+//! - **追加LED（`LED-COMM`＝GPIO2、`LED-REACT`＝GPIO5）は`crate::led`が駆動する。**
+//!   既定の製品buildは、
 //!   白の表示（Piからの受信の見張りが生きている間は点灯、それ以外は点滅）と、`set_expression`で
 //!   `happy`を受理したときの赤の1秒点灯を行う。`bringup-led-514` feature付きbuildは、その前に点灯試験
 //!   （赤→白→両方）を行う。このfeatureは`bringup-display-13`とも組み合わせられる（pinが重ならない）。
 //!   **実機で動かした記録は、点灯試験用のbuildだけである。**
 //!
-//! # buildの構成（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)）
+//! # buildの構成
 //!
 //! **製品buildは既定build（featureなし）である。**Pi link、LCDの表情描画、tap入力、
 //! heartbeat／health snapshotを1本のmain loopで回す（thread は使わない）。
@@ -56,33 +49,29 @@
 //!
 //! | 試験feature | その試験buildで有効になるもの | 製品buildとの関係 |
 //! |---|---|---|
-//! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDに触れず、ADXL345へ設定を書かない | 従来のfeatureなしbuildの単体bring-upを保つ |
+//! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDに触れず、ADXL345へ設定を書かない | I2Cだけの単体bring-up |
 //! | `env-sample-16` | BME280のChip IDが一致した場合だけ補正係数を読み、forced測定を1回行う。raw・補償値・faultはUART0にlog | 単独指定のみ。実機未確認で通電不可。Pi linkのpayloadは変更しない |
 //! | `env-sample-16-slow` | `env-sample-16`に加え、BME280の温度・気圧・湿度のoversamplingを×16にして変換を遅くする（Bosch §9.1でmax 112.8 ms）。変換の所要時間を`env_conversion`としてlogする | `env-sample-16`を含み、同じく単独指定のみ。実機未確認で通電不可 |
-//! | `env-sample-16-repeat` | `env-sample-16-slow`に加え、×16の変換を最初の変換の開始から30秒、130 ms周期で繰り返し、変換がheartbeatの時刻を何度もまたぐ状態を作る（#16の「遅い変換が上位taskをblockしない」の観察用）。`env_conversion`は毎回`seq`・`started_ms`付きで、`env_raw`・`env_reading`は1回目だけlogする | `env-sample-16-slow`を含み、同じく単独指定のみ。実機未確認で通電不可 |
-//! | `accel-sample-15` | ADXL345のDevice IDが`0xE5`のときだけ、±2 g・100 Hz・FIFO Streamの連続測定を設定し、raw値と窓ごとの統計をUART0にlog（#15、`crate::accel_sample`）。tapの機能は止める（`INT_ENABLE`＝0） | 単独指定のみ。通電は2026-10-17の1回だけ（`EXP-033`）で、新しい書き込みを含む構成の通電手順と承認は未確定。Pi linkのpayloadは変更しない |
-//! | `touch-sample-14` | `TOUCH-01`（XPT2046）の raw 読み出し。SPI3（GPIO18/23/19）、`TOUCH-CS`＝GPIO21、`TOUCH-IRQ`＝GPIO34 で X・Y・Z1・Z2 を読み、IRQ の level とあわせて UART0 に log（#14、`crate::touch`）。`T_IRQ` の変化の時刻と、console から受けた `MARK` の時刻も log する（条件 6 の突き合わせ用）。LCD は初期化せず、`LCD-CS`（GPIO22）を High に固定する。状態機械は配線しない | 単独指定のみ。touch 用 5 本を足した配線で、`EXP-038`（develop `79f29ea`。raw を取った）と `EXP-041`（develop `b9a04e8`。`T_IRQ` の変化と `MARK` の log、`crate::spi_port` の bus の持ち方を含む版で、`MARK` 31 件に `touch_mark` 31 件、SPI の失敗 0 件）の版を実機に書き込んで動かした。次の通電・書き込みにも実機側の新たな承認が要る。Pi link の payload は変更しない |
-//! | `touch-lcd-14` | LCDを初期化して点灯し、表情（neutral→happy→surprised）を帯1本ずつ塗り続けながら、同じSPI host（SPI3）で`TOUCH-01`のrawを読む（#14の受け入れ条件「LCD通信による許容できないdata lossがない」の観察用、`crate::touch_lcd`）。LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る。帯の途中ではタッチを読まない。console（stdin）は読まず、`MARK`は受け付けない（`T_IRQ`の変化は`touch-sample-14`と同じくlogする）。状態機械は配線しない | 単独指定のみ。**製品buildも同じ共有の型を使う。busを握り続ける型は`touch-sample-14`だけ**（`crate::spi_port`）。`set_expression`は`hardware_unavailable`で拒否する。`EXP-041`で、develop `b9a04e8`の版を、LCDのVCC・9本・touch用5本が挿さった配線に書き込み、157秒動かした（帯7000本、`lcd_errors_total=0`、`touch_spi_errors_total=0`、LCDの乱れは目視の申告に無い）。次の通電・書き込みにも実機側の新たな承認が要る。Pi linkのpayloadは変更しない |
+//! | `env-sample-16-repeat` | `env-sample-16-slow`に加え、×16の変換を最初の変換の開始から30秒、130 ms周期で繰り返し、変換がheartbeatの時刻を何度もまたぐ状態を作る（「遅い変換が上位taskをblockしない」の観察用）。`env_conversion`は毎回`seq`・`started_ms`付きで、`env_raw`・`env_reading`は1回目だけlogする | `env-sample-16-slow`を含み、同じく単独指定のみ。実機未確認で通電不可 |
+//! | `accel-sample-15` | ADXL345のDevice IDが`0xE5`のときだけ、±2 g・100 Hz・FIFO Streamの連続測定を設定し、raw値と窓ごとの統計をUART0にlog（`crate::accel_sample`）。tapの機能は止める（`INT_ENABLE`＝0） | 単独指定のみ。通電は2026-10-17の1回だけ（`EXP-033`）で、新しい書き込みを含む構成の通電手順と承認は未確定。Pi linkのpayloadは変更しない |
+//! | `touch-sample-14` | `TOUCH-01`（XPT2046）の raw 読み出し。SPI3（GPIO18/23/19）、`TOUCH-CS`＝GPIO21、`TOUCH-IRQ`＝GPIO34 で X・Y・Z1・Z2 を読み、IRQ の level とあわせて UART0 に log（`crate::touch`）。`T_IRQ` の変化の時刻と、console から受けた `MARK` の時刻も log する（操作との突き合わせ用）。LCD は初期化せず、`LCD-CS`（GPIO22）を High に固定する。状態機械は配線しない | 単独指定のみ。touch 用 5 本を足した配線で、`EXP-038`（develop `79f29ea`。raw を取った）と `EXP-041`（develop `b9a04e8`。`T_IRQ` の変化と `MARK` の log、`crate::spi_port` の bus の持ち方を含む版で、`MARK` 31 件に `touch_mark` 31 件、SPI の失敗 0 件）の版を実機に書き込んで動かした。次の通電・書き込みにも実機側の新たな承認が要る。Pi link の payload は変更しない |
+//! | `touch-lcd-14` | LCDを初期化して点灯し、表情（neutral→happy→surprised）を帯1本ずつ塗り続けながら、同じSPI host（SPI3）で`TOUCH-01`のrawを読む（「LCD通信による許容できないdata lossがない」ことの観察用、`crate::touch_lcd`）。LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る。帯の途中ではタッチを読まない。console（stdin）は読まず、`MARK`は受け付けない（`T_IRQ`の変化は`touch-sample-14`と同じくlogする）。状態機械は配線しない | 単独指定のみ。**製品buildも同じ共有の型を使う。busを握り続ける型は`touch-sample-14`だけ**（`crate::spi_port`）。`set_expression`は`hardware_unavailable`で拒否する。`EXP-041`で、develop `b9a04e8`の版を、LCDのVCC・9本・touch用5本が挿さった配線に書き込み、157秒動かした（帯7000本、`lcd_errors_total=0`、`touch_spi_errors_total=0`、LCDの乱れは目視の申告に無い）。次の通電・書き込みにも実機側の新たな承認が要る。Pi linkのpayloadは変更しない |
 //! | `bringup-display-13` | LCDの初期化、backlightの点灯、単色fillと四隅pattern | 表情とtapは有効にしない。描画の間のPi linkの受信とheartbeatは`crate::display_test`のmodule docを参照 |
-//! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`IdleTouch`が出力Highにして保ち、touchを読まず、`head_touched`を送らず、LED（GPIO2・GPIO5）に触れない（#487。`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`は`link-gap-20`・`led-no-touch-514`とこのfeatureだけ製品経路のcfgから外さず、併用はその2つ以外を`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件` |
-//! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す（#514）。白は、Piからの受信の見張り（`crate::pi_link::PiLink::link_alive`。loss timeoutは`LINK_LOSS_TIMEOUT_MS`、見張りは`boot`の確立から始まる。[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）が生きている間は点灯し、それ以外は点滅する。赤は`happy`の受理で1秒点く（製品buildと同じ） | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。実機で動かした記録は`docs/hardware/experiment-log.md`の`EXP-069` |
-//! | `bringup-led-514` | #514の追加LED（GPIO2／GPIO5）の点灯試験（赤→白→両方）と、その後の白の表示（`crate::led`）。製品buildにある赤の`happy`点灯も同じ経路を持つ。このfeatureだけのbuildは表情を持たないため`set_expression`を受理せず、赤は点灯試験の区間だけ点く。`face-21`と組み合わせたbuildは`happy`を受理し、赤を1秒点ける（この併用は`compile_error!`で止めていない） | 表情とtapは有効にしない。`bringup-display-13`とも組み合わせられる |
-//! | `face-21` | LCDの初期化とbacklightの点灯を保ち、`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く（#21、`crate::face`） | `bringup-display-13`とも組み合わせられる。**表情を持たない試験buildは`set_expression`を`hardware_unavailable`で拒否する** |
-//! | `tap-21` | ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読み、bootのACK後に`tapped`を送る（#21のF1、`crate::tap`）。ADXL345のDevice IDが`0xE5`のときだけ設定を書き、I2Cのdriverを持ち続ける（一致しなければ何も書かず、driverを手放す） | INT線は使わない（配線は要らない）。`face-21`・`bringup-display-13`とも組み合わせられる。**試験buildのうち`tap-21`も`accel-sample-15`も持たないものは、ADXL345へ書き込まず、Device IDを読むだけである**（既定・製品buildは`tap-21`と同じく書く） |
-//! | `mem-probe-23` | health snapshotと同じ周期で、空きheap・起動からの最小の空きheap・main taskのstackのhigh water markを1行logへ出す（#23の`PROTO-TBD-007`、`crate::mem_probe`）。**このfeatureのbuildだけが`unsafe`を持つ**（`unsafe_code`を`deny`へ下げ、`mem_probe`の3呼び出しだけ`allow`） | logを足すだけで、LCD・Pi link・tapの挙動は変えない。featureを指定すると製品経路のcfgが外れるので、製品buildと同じ構成で測るときは`face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`bringup-display-13`とも組み合わせられる。単独の試験build（`env-sample-16`・`accel-sample-15`・`touch-sample-14`・`touch-lcd-14`）、`bringup-i2c-15-16`、`bringup-led-514`、`bench-servo-test-17`、`debug-motion-19`とは併用できない（`compile_error!`） |
-//! | `link-gap-20` | 現在のPi sessionのframeの到着の間隔を数え、health snapshotと同じ周期で1行logへ出す（#20の`HW-TBD-017`の実測用、`deskcat_core::safety::RxGapStats`、`crate::pi_link::PiLink::log_link_gap`）。**観測だけを足す。**`LINK_LOSS_TIMEOUT_MS`・`LinkWatch`の判定・servo出力・Pi linkの応答は変えない。`unsafe`は持たない | **製品buildの経路を外さない**（`no-touch-487`と同じ扱い。`build.rs`）。LCDの描画・`ENV-01`の周期測定・撫での判定・LEDが製品buildと同じ負荷で動く（`no-touch-487`と併用すると、touchを読まず、撫での判定とLEDは動かない）。併用してよいのは`no-touch-487`だけで、他のfeatureとは併用できない（`compile_error!`）。通電してよいのは`no-touch-487`と併用したときだけである（`firmware/esp32/README.md`の表）。実機の結果は[EXP-066](../../../docs/hardware/experiment-log.md)（`no-touch-487`と併用） |
-//! | `debug-motion-19` | UART0のconsoleから`MOTION <name> <target>`の行を別threadで読み、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す（#19の受け入れ条件3、`crate::debug_motion`、`crate::pi_link::PiLink::on_debug_line`）。**servoを駆動せず、`LimitedServo`も`Limiter`も作らない。catalogが空のため、debugの指示も全て拒否される。同じ`Limiter`（同じcounter）を通ることは、`deskcat_core::safety`のhost testが示す範囲である** | **製品buildには入らない**（featureなし）。featureを指定すると製品経路のcfgが外れる。Pi linkを持つ。`bench-servo-test-17`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`compile_error!`）。実機では動かしていない |
-//! | `bench-servo-test-17` | servoの単発bench試験（#17の測定用build） | **Pi linkを外す。**正本`docs/hardware/servo-safety-limits.md`の`測定のための駆動（承認の状態の項目6）`節が、測定用のbuildは「Piとの通信linkを持たない」と定めているためである |
-//! | `bench-servo-calib-18` | #18の校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、`LimitedServo`（`Limiter`を通る）だけでservoを駆動する（`crate::servo_calib`。仕様は`docs/hardware/servo-safety-limits.md`の`校正buildの仕様（案）`）。NVSのlatchは使わず、起動のたびに`GO18`を待つ | **Pi link・heartbeat・I2C（`accel-log-18`を足したbuildを除く）・LCDを持たない。専用の`main`を持つ。**`config.rs`の`SERVO_CALIB_18_*`が`None`の間はcompileが止まる（値は回ごとの実行承認が決める）。単独の試験buildで、`accel-log-18`以外の試験featureとは併用できない（`compile_error!`）。実機の結果は[EXP-060](../../../docs/hardware/experiment-log.md)（通しの10動作。`accel-log-18`なし） |
-//! | `accel-log-18` | `bench-servo-calib-18`の校正buildへ足す。別threadでADXL345（`ACCEL-01`）のDevice IDが`0xE5`のときだけ連続測定を設定し、raw値をUART0へlogする（#15・#22の材料を#18の段2の窓で同時に取る。`crate::accel_log_18`）。servoの制御・limiter・露出・停止の動作と順序は変えない | **`bench-servo-calib-18`と併用する**（単独は`compile_error!`）。校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。実機では動かしていない |
-//! | `bench-wdt-711` | #711のtask WDTの検証build。main taskをTWDTへ登録し、**その後は一度もfeedしない**。約timeout（sdkconfigの値）でpanicしてresetし、再起動後の`reset_reason`が`task_watchdog`になることを実機で見る（`crate::task_wdt`） | **servo・LEDC・GPIO27・Pi link・I2C・LCDに触れない。専用の`main`を持つ。**製品buildと校正buildには、hangを起こすcommandを入れていない。単独の試験buildで、他の試験featureとは併用できない（`compile_error!`）。実機の結果は[EXP-060](../../../docs/hardware/experiment-log.md)の (A) |
+//! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`IdleTouch`が出力Highにして保ち、touchを読まず、`head_touched`を送らず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`は`link-gap-20`・`led-no-touch-514`とこのfeatureだけ製品経路のcfgから外さず、併用はその2つ以外を`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件` |
+//! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す。白は、Piからの受信の見張り（`crate::pi_link::PiLink::link_alive`。loss timeoutは`LINK_LOSS_TIMEOUT_MS`、見張りは`boot`の確立から始まる）が生きている間は点灯し、それ以外は点滅する。赤は`happy`の受理で1秒点く（製品buildと同じ） | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。実機で動かした記録は`docs/hardware/experiment-log.md`の`EXP-069` |
+//! | `bringup-led-514` | 追加LED（GPIO2／GPIO5）の点灯試験（赤→白→両方）と、その後の白の表示（`crate::led`）。製品buildにある赤の`happy`点灯も同じ経路を持つ。このfeatureだけのbuildは表情を持たないため`set_expression`を受理せず、赤は点灯試験の区間だけ点く。`face-21`と組み合わせたbuildは`happy`を受理し、赤を1秒点ける（この併用は`compile_error!`で止めていない） | 表情とtapは有効にしない。`bringup-display-13`とも組み合わせられる |
+//! | `face-21` | LCDの初期化とbacklightの点灯を保ち、`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く（`crate::face`） | `bringup-display-13`とも組み合わせられる。**表情を持たない試験buildは`set_expression`を`hardware_unavailable`で拒否する** |
+//! | `tap-21` | ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読み、bootのACK後に`tapped`を送る（`crate::tap`）。ADXL345のDevice IDが`0xE5`のときだけ設定を書き、I2Cのdriverを持ち続ける（一致しなければ何も書かず、driverを手放す） | INT線は使わない（配線は要らない）。`face-21`・`bringup-display-13`とも組み合わせられる。**試験buildのうち`tap-21`も`accel-sample-15`も持たないものは、ADXL345へ書き込まず、Device IDを読むだけである**（既定・製品buildは`tap-21`と同じく書く） |
+//! | `mem-probe-23` | health snapshotと同じ周期で、空きheap・起動からの最小の空きheap・main taskのstackのhigh water markを1行logへ出す（`PROTO-TBD-007`の測定用、`crate::mem_probe`）。**このfeatureのbuildだけが`unsafe`を持つ**（`unsafe_code`を`deny`へ下げ、`mem_probe`の3呼び出しだけ`allow`） | logを足すだけで、LCD・Pi link・tapの挙動は変えない。featureを指定すると製品経路のcfgが外れるので、製品buildと同じ構成で測るときは`face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`bringup-display-13`とも組み合わせられる。単独の試験build（`env-sample-16`・`accel-sample-15`・`touch-sample-14`・`touch-lcd-14`）、`bringup-i2c-15-16`、`bringup-led-514`、`bench-servo-test-17`、`debug-motion-19`とは併用できない（`compile_error!`） |
+//! | `link-gap-20` | 現在のPi sessionのframeの到着の間隔を数え、health snapshotと同じ周期で1行logへ出す（`HW-TBD-017`の実測用、`deskcat_core::safety::RxGapStats`、`crate::pi_link::PiLink::log_link_gap`）。**観測だけを足す。**`LINK_LOSS_TIMEOUT_MS`・`LinkWatch`の判定・servo出力・Pi linkの応答は変えない。`unsafe`は持たない | **製品buildの経路を外さない**（`no-touch-487`と同じ扱い。`build.rs`）。LCDの描画・`ENV-01`の周期測定・撫での判定・LEDが製品buildと同じ負荷で動く（`no-touch-487`と併用すると、touchを読まず、撫での判定とLEDは動かない）。併用してよいのは`no-touch-487`だけで、他のfeatureとは併用できない（`compile_error!`）。通電してよいのは`no-touch-487`と併用したときだけである（`firmware/esp32/README.md`の表）。実機の結果は[EXP-066](../../../docs/hardware/experiment-log.md)（`no-touch-487`と併用） |
+//! | `debug-motion-19` | UART0のconsoleから`MOTION <name> <target>`の行を別threadで読み、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す（`crate::debug_motion`、`crate::pi_link::PiLink::on_debug_line`）。**servoを駆動せず、`LimitedServo`も`Limiter`も作らない。catalogが空のため、debugの指示も全て拒否される。同じ`Limiter`（同じcounter）を通ることは、`deskcat_core::safety`のhost testが示す範囲である** | **製品buildには入らない**（featureなし）。featureを指定すると製品経路のcfgが外れる。Pi linkを持つ。`bench-servo-test-17`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`compile_error!`）。実機では動かしていない |
+//! | `bench-servo-test-17` | servoの単発bench試験（測定用build） | **Pi linkを外す。**正本`docs/hardware/servo-safety-limits.md`の`測定のための駆動（承認の状態の項目6）`節が、測定用のbuildは「Piとの通信linkを持たない」と定めているためである |
+//! | `bench-servo-calib-18` | サーボの校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、`LimitedServo`（`Limiter`を通る）だけでservoを駆動する（`crate::servo_calib`。仕様は`docs/hardware/servo-safety-limits.md`の`校正buildの仕様（案）`）。NVSのlatchは使わず、起動のたびに`GO18`を待つ | **Pi link・heartbeat・I2C（`accel-log-18`を足したbuildを除く）・LCDを持たない。専用の`main`を持つ。**`config.rs`の`SERVO_CALIB_18_*`が`None`の間はcompileが止まる（値は回ごとの実行承認が決める）。単独の試験buildで、`accel-log-18`以外の試験featureとは併用できない（`compile_error!`）。実機の結果は[EXP-060](../../../docs/hardware/experiment-log.md)（通しの10動作。`accel-log-18`なし） |
+//! | `accel-log-18` | `bench-servo-calib-18`の校正buildへ足す。別threadでADXL345（`ACCEL-01`）のDevice IDが`0xE5`のときだけ連続測定を設定し、raw値をUART0へlogする（サーボの振動の材料を校正の段2の窓で同時に取る。`crate::accel_log_18`）。servoの制御・limiter・露出・停止の動作と順序は変えない | **`bench-servo-calib-18`と併用する**（単独は`compile_error!`）。校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。実機では動かしていない |
+//! | `bench-wdt-711` | task WDTの検証build。main taskをTWDTへ登録し、**その後は一度もfeedしない**。約timeout（sdkconfigの値）でpanicしてresetし、再起動後の`reset_reason`が`task_watchdog`になることを実機で見る（`crate::task_wdt`） | **servo・LEDC・GPIO27・Pi link・I2C・LCDに触れない。専用の`main`を持つ。**製品buildと校正buildには、hangを起こすcommandを入れていない。単独の試験buildで、他の試験featureとは併用できない（`compile_error!`）。実機の結果は[EXP-060](../../../docs/hardware/experiment-log.md)の (A) |
 //! | `bench-servo-90-17` | 上の単発bench試験で、指令角だけを規約上の90度にする | `bench-servo-test-17`を含む。90度が機械的中央かどうかは未確認（`HW-TBD-010`） |
 //!
-//! `#487`のPR B1より前は、`pi-protocol-mode` featureを付けたbuildだけがPi linkを持ち、LCD／I2Cの
-//! bring-upと排他だった。`#487`でfeatureをやめ、Pi linkを製品buildへ入れた。
-//!
-//! **既定buildは、起動のたびにGPIO13（`PI-UART-TX`）をUARTのTXとして駆動する。**`#487`のPR B1より前は、
-//! `pi-protocol-mode`を付けたときだけだった（PR Aより前は、どのbuildもGPIO13をUARTに使っていなかった）。GPIO13／GPIO14に基板上の部品はつながっていない
+//! **既定buildは、起動のたびにGPIO13（`PI-UART-TX`）をUARTのTXとして駆動する。**GPIO13／GPIO14に基板上の部品はつながっていない
 //! （`docs/hardware/gpio-assignment.md`の`Pi–ESP32間のtransport`節、公式回路図で確かめたもの。
 //! 現物の導通は測っていない）。**GPIO13／GPIO14はJTAG（`MTCK`／`MTMS`）を兼ねるため、既定buildでは
 //! JTAG debugを使えない**（同文書の`PI-UART-TX`／`PI-UART-RX`行）。
@@ -94,31 +83,26 @@
 //! `peripherals.ledc.timer0`／`channel0`を追加で渡し、Pi link関連を渡さない。製品buildと`bringup-led-514` feature付きbuildは
 //! GPIO2とGPIO5を`crate::led`へ渡す。
 //!
-//! **I2Cはこの版でも実機通電していない。**この版の検証は`cargo build`でのcross-compile
-//! 確認までであり、実機へflashして確認するのは別工程である（[Hardware Safety
+//! 実機へflashして確認するのは人間の監視下で行う別工程である（[Hardware Safety
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
-//! 操作」。初回配線revisionでの初回通電は人間監視下で行う）。
-//! **2026-09-24追記（#472）: 上の2文は`4486de5`の時点の記述である。**2026-09-22に`35bcc36`の
+//! 操作」）。2026-09-22に`35bcc36`の
 //! buildで`ACCEL-01`／`ENV-01`へ初回通電し、Device ID読み出しに応答を得た記録が
 //! [EXP-015](../../../docs/hardware/experiment-log.md)にある。それより後のbuildの実機の記録は、
 //! 構成ごとに同じ文書の`EXP-021`（`tap-21`）、`EXP-033`（`accel-sample-15`）などにあり、記録の無い構成は実機で動かしていない。
 //!
 //! **Protocol sessionはまだ確立を主張しない。**`boot`のACK待ち・再送・`stale_session`受信時の
-//! `sid`選び直しは実装した（[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446) PR B、
+//! `sid`選び直しは実装した（
 //! `crate::boot_session`参照）が、実機での動作確認（受信経路がring buffer溢れなく動くか、実際に
 //! `boot`→ACKが成立するか）はまだ無い（`crate::pi_link`のmodule doc「確かめていないこと」）。
 //! Pi→ESP32方向の受信は、main loopから`crate::pi_link::PiLink`へ渡す。
-//! `#446`より前は`boot=`というlog行を出していたが、その行は`#446`のPR Aで削除した。
-//! `boot=`行を目視で確認していた作業（`#7`／`#13`等）があれば、`boot=`行が
-//! 無くなったことを踏まえて確認し直すこと。
 //!
 //! **Task Watchdog Timer の timeout は ESP-IDF の既定値のままである。**`sdkconfig.defaults` が足した watchdog の項目は
-//! `CONFIG_ESP_TASK_WDT_PANIC=y` だけである（[Issue #711](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711)。
+//! `CONFIG_ESP_TASK_WDT_PANIC=y` だけである（
 //! 発火したら警告で止めず panic して reset する）。**全ての build が同じ `sdkconfig` を使うので、この設定は全 build に効く**
-//! （製品 build を含む。従来は警告だけだった）。登録するのは idle task（既定。両 core）と、main task である。
+//! （製品 build を含む）。登録するのは idle task（既定。両 core）と、main task である。
 //! **main task を登録する build は、`bench-servo-calib-18`、`bench-wdt-711`（servo に触れない）、そして製品 build
 //! （`deskcat_product_mode`。既定、`no-touch-487`、`led-no-touch-514`、`link-gap-20`。servo は駆動しない）である**
-//! （`crate::task_wdt`。[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の条件1）。製品 build は、初期化の後・loop の直前に登録し、
+//! （`crate::task_wdt`）。製品 build は、初期化の後・loop の直前に登録し、
 //! loop の各周の初めに1回 feed する。登録できなければ `product_wdt_unavailable` を出し、watchdog なしで動く（servo を駆動しないため。
 //! servo を駆動する製品 build にするときは、`bench-servo-calib-18` と同じく、登録できなければ servo を動かさない扱いへ変える）。
 //! **製品 build の登録と feed は実機では確かめていない**（`bench-wdt-711` が登録した main task を feed しないと panic reset することは
@@ -130,7 +114,7 @@
 //! `post_read_yield_ms` の譲りを含む）と、`uart.read` の待ち（`until` まで。heartbeat の期限で最大約 `config::HEARTBEAT_PERIOD_MS`＋1 tick）で決まる。feed は周の先頭にあり、gap は2つの周にまたがるので、
 //! 上限は `max_read_gap_ms` の2倍と read の待ちの和である。
 //! 実測は、[EXP-066](../../../docs/hardware/experiment-log.md)の5条件（`link-gap-20,no-touch-487`、LCD の描画・センサーの読み出し・Pi の負荷と同時）で
-//! 最大 86、90、91、107、109 ms、[EXP-062](../../../docs/hardware/experiment-log.md)の窓 B（`no-touch-487`）の #713 の項（Pi が不正な行を114行送った後）で最大 71 ms である。
+//! 最大 86、90、91、107、109 ms、[EXP-062](../../../docs/hardware/experiment-log.md)の窓 B（`no-touch-487`、Pi が不正な行を114行送った後）で最大 71 ms である。
 //! **これは観測した最大であり、上限ではない。**
 //! 1周を長くしうるもので、実測の最大に入っていないか、所要時間を測っていないものは次のとおり。
 //! - I2C の1 transaction は `config::I2C_TRANSACTION_TIMEOUT_MS`（100 ms）で返る（`crate::i2c_bus`）。1周に複数回あれば、その分が足される。
@@ -158,39 +142,36 @@
 //!
 //! この節は`bringup-display-13`を使う試験の通電条件を扱う。製品buildの通電条件は、
 //! `docs/hardware/power-budget.md`の正式な手順が揃うまで未確定である。
-//! `run_display_bringup`は、二つの給電経路のいずれかで使う。**元々は**電流制限つき外部3.3 V
-//! 電源（段階B-2b）を使った`DISP-01`（MSP2807）の初回通電手順に対応していた。**この段階B-2bが要求する「設定する
-//! 電流制限値の上限を決めるためのmodule側の安全な上限」は引き続き未解決のままである**
+//! `run_display_bringup`は、二つの給電経路のいずれかで使う。一つは電流制限つき外部3.3 V
+//! 電源（段階B-2b）を使った`DISP-01`（MSP2807）の初回通電である。**この段階B-2bが要求する「設定する
+//! 電流制限値の上限を決めるためのmodule側の安全な上限」は未解決である**
 //! （[tbd-register.md](../../../docs/hardware/tbd-register.md)の`HW-TBD-024`行）。
 //! B-2bの給電構成も確定していない（[power-budget.md](../../../docs/hardware/power-budget.md)の
 //! `DISP-01`初回通電の手順（給電構成の確定待ち）が、B-2bを採る場合の実行前提として
-//! 2点を挙げている）。**[Issue #451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)より前、
-//! `run_display_bringup`は既定buildでも無条件に呼ばれ、その中で`lcd.backlight_on()`を
-//! 実行していた。**そのため`DISP-01`が配線されているだけでbacklightへ給電された。
-//! **#451当時は、このfeatureを指定した試験buildだけがLCDを使う構成へ変えた。**
-//! #487以後、featureなしの製品buildもLCDを使う。`bringup-display-13`は、
+//! 2点を挙げている）。
+//! featureなしの製品buildもLCDを使う。`bringup-display-13`は、
 //! 試験構成で単色fill・四隅patternを描くモードを選ぶ。
 //!
-//! **`#461`（2026-09-23）が認めたのは、B-2bではなくESP32`3V3` pinからの通常接続である。**
-//! `#445`が`ACCEL-01`／`ENV-01`に採った経路（B-2bではなく`3V3` pin）と同じであり、
+//! **もう一つは、`#461`（2026-09-23）が認めたESP32`3V3` pinからの通常接続である。**
+//! `ACCEL-01`／`ENV-01`と同じ経路（B-2bではなく`3V3` pin）であり、
 //! B-2bの前提2点は`3V3` pin経路には掛からない。**`3V3` pin経路での`DISP-01`
 //! bring-up手順は[power-budget.md](../../../docs/hardware/power-budget.md)の
-//! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ**（`#13`が
-//! 作成した。`ACCEL-01`／`ENV-01`が同じ`3V3` railへ既に接続済みの状態
+//! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ**（
+//! `ACCEL-01`／`ENV-01`が同じ`3V3` railへ既に接続済みの状態
 //! （[EXP-015](../../../docs/hardware/experiment-log.md)）へ`DISP-01`を追加する場合を扱い、
 //! `ACCEL-01`／`ENV-01`単体bring-upの手順とは別節である）。`#461`は接続そのものを
-//! 許可するだけで、`run_display_bringup`（初期化・backlight点灯を行い、fill・四隅patternをmain loopの中で進める。`#487`）を
+//! 許可するだけで、`run_display_bringup`（初期化・backlight点灯を行い、fill・四隅patternをmain loopの中で進める）を
 //! `3V3` pin経路で呼んでよいかは決めない。**`#461`の余裕解析はbacklightが点灯した状態を含む
 //! （通常動作の合計にbacklightのtypical値とILI9341ロジック50 mAが入っている）。
 //! `run_display_bringup`が追加で引く負荷は無い。**したがって上記の新設手順は、この余裕解析を
-//! そのまま前提とし（[tbd-register.md](../../../docs/hardware/tbd-register.md)の`HW-TBD-024`行、
-//! 2026-09-23追記）、余裕の再計算はしていない。**
+//! そのまま前提とし（[tbd-register.md](../../../docs/hardware/tbd-register.md)の`HW-TBD-024`行）、
+//! 余裕の再計算はしていない。**
 //! `3V3` pin経路の初回接続も、B-2bと同じく人間の監視下で行い、異音・発熱・変色・異臭を
 //! 認めたら直ちに停止する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」、[tbd-register.md](../../../docs/hardware/tbd-register.md)の
 //! `HW-TBD-024`行が持つ停止基準）。結果は[experiment-log.md](../../../docs/hardware/experiment-log.md)の`EXP`の形で記録し、測った値は
 //! [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)「値の決め方」のとおり書く（§10は試験の様式を定めない）。
-//! **`#13`が書く手順にも、人間の監視は`#461`を待たずに掛かっている**
+//! **この手順にも、人間の監視は掛かっている**
 //! （policy §7は「回路を変えた後の試験」を条件なしで定めている）。
 //!
 //! **B-2b経由でこのfeatureを有効にする場合、B-2bの前提2つが解けたら、人間が次の手順で行う。**
@@ -218,7 +199,7 @@
 
 // **`unsafe_code`の水準はここで持つ**（`Cargo.toml`の`[lints.rust]`には置かない。`forbid`は
 // moduleの`allow`で下げられないため）。featureなしのbuild（製品build）は`forbid`のままである。
-// `mem-probe-23`（#23の計測用。`src/mem_probe.rs`のmodule doc）を付けたbuildだけが`deny`へ下げ、
+// `mem-probe-23`（計測用。`src/mem_probe.rs`のmodule doc）を付けたbuildだけが`deny`へ下げ、
 // `mem_probe`の中の`#![allow(unsafe_code)]`が3つの`unsafe`を許す。他のmoduleの`unsafe`は`deny`で止まる。
 #![cfg_attr(not(feature = "mem-probe-23"), forbid(unsafe_code))]
 #![cfg_attr(feature = "mem-probe-23", deny(unsafe_code))]
@@ -235,7 +216,7 @@
 compile_error!(
     "no-touch-487は単独で使う。併用してよいのはlink-gap-20とled-no-touch-514だけである。"
 );
-// `led-no-touch-514`（#514）は`no-touch-487`の製品buildにLEDだけを戻す。`no-touch-487`なしでは意味を持たないので止める。
+// `led-no-touch-514`は`no-touch-487`の製品buildにLEDだけを戻す。`no-touch-487`なしでは意味を持たないので止める。
 #[cfg(all(feature = "led-no-touch-514", not(feature = "no-touch-487")))]
 compile_error!("led-no-touch-514はno-touch-487と併せて使う。");
 #[cfg(any(
@@ -243,7 +224,7 @@ compile_error!("led-no-touch-514はno-touch-487と併せて使う。");
     all(feature = "led-no-touch-514", feature = "link-gap-20")
 ))]
 compile_error!("led-no-touch-514は、no-touch-487以外のfeatureと併用しない。");
-// `link-gap-20`（#20の受信の間隔の計測）は製品経路を外さない（`build.rs`）。他のfeatureを足すと製品経路が外れ、
+// `link-gap-20`（受信の間隔の計測）は製品経路を外さない（`build.rs`）。他のfeatureを足すと製品経路が外れ、
 // 製品buildと同じ負荷の下で測るという目的を満たさないので止める。併用してよいのは`no-touch-487`だけである
 // （`no-touch-487`も製品経路を外さない。touchを読まない製品buildの下で測る）。
 #[cfg(all(feature = "link-gap-20", not(deskcat_product_mode)))]
@@ -256,8 +237,8 @@ mod accel_log_18;
 mod accel_sample;
 // Pi link（UART1）の`boot`の受理確認・再送。**`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）と`bench-servo-calib-18`のbuildだけは持たない。**
 // 正本`docs/hardware/servo-safety-limits.md`の`測定のための駆動（承認の状態の項目6）`節が、
-// 測定用のbuildは「Piとの通信linkを持たない」と定めているためである（`#487`でfeatureの排他を
-// やめたときの例外である（`bench-servo-calib-18`も同じ）。featureどうしの排他ではない。Pi linkを外すだけである）。
+// 測定用のbuildは「Piとの通信linkを持たない」と定めているためである（`bench-servo-calib-18`も同じ。
+// featureどうしの排他ではない。Pi linkを外すだけである）。
 // `tap-21`は、検出を`tapped`としてPi linkで送る。測定用build（`bench-servo-test-17`）はPi linkを
 // 持たないため、この2つは併用できない。併用すると`boot_session`と`pi_link`が無いことで
 // 分かりにくいcompile errorになるので、ここで理由を示して止める。
@@ -358,7 +339,7 @@ compile_error!(
      bench-servo-test-17、touch-sample-14、touch-lcd-14、mem-probe-23、env-sample-16、accel-sample-15、\
      bringup-i2c-15-16、bringup-led-514とは併用しない。"
 );
-// `bench-servo-calib-18`（#18の校正build）も、Pi link（`boot_session`、UART1）をcompileしない
+// `bench-servo-calib-18`（サーボの校正build）も、Pi link（`boot_session`、UART1）をcompileしない
 // （`docs/hardware/servo-safety-limits.md`の`校正buildの仕様`の`Pi link`行）。単独の試験buildである。
 #[cfg(all(
     feature = "bench-servo-calib-18",
@@ -386,7 +367,7 @@ compile_error!(
 // `accel-log-18`は、`bench-servo-calib-18`の校正buildへ加速度のlogを足すfeatureであり、単独ではbuildしない。
 #[cfg(all(feature = "accel-log-18", not(feature = "bench-servo-calib-18")))]
 compile_error!("accel-log-18はbench-servo-calib-18と併用する（単独ではbuildしない）。");
-// `bench-wdt-711`（#711のtask WDTの検証build）も単独の試験buildである。servoに触れず、Pi link・I2C・LCDを持たない。
+// `bench-wdt-711`（task WDTの検証build）も単独の試験buildである。servoに触れず、Pi link・I2C・LCDを持たない。
 #[cfg(all(
     feature = "bench-wdt-711",
     any(
@@ -598,8 +579,7 @@ const ENV_I2C_ADDRESS: u8 = 0x76;
 /// 同節が根拠（実効pull-up 約2.42 kΩは規定`Cb`上限でもStandard-modeの
 /// rise time制約を満たす。Fast-modeは成立しない）。**ただし同節が明記するとおり、
 /// 「rise timeの制約に余裕がある」ことと「実効抵抗がStandard-modeの規定範囲内にあることの
-/// 確認」は別であり、後者はこの変更の時点でも未達のまま残る**（[#2](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/2)
-/// の受け入れchecklist項目。この変更はその項目を閉じない）。
+/// 確認」は別であり、この定数は後者を確かめない**（同文書の受け入れchecklist項目）。
 const I2C_BAUDRATE_HZ: u32 = 100_000;
 
 /// `ResetReason` を Protocol の語彙（snake_case）へ写す。
@@ -1016,7 +996,7 @@ fn main() {
         log::error!("pi_uart_event_queue_missing (受信の異常を数えない)");
     }
 
-    // `boot`のACK待ち・再送sessionを開始する（`#446` PR B、`crate::boot_session`参照）。
+    // `boot`のACK待ち・再送sessionを開始する（`crate::boot_session`参照）。
     // `sid`は起動のたびに1回だけ選ぶ（§3）。`stale_session`を受けたときの選び直しは
     // `BootSession`内部が行うため、ここで選び直さない。
     #[cfg(not(feature = "bench-servo-test-17"))]
@@ -1037,7 +1017,7 @@ fn main() {
     #[cfg(feature = "debug-motion-19")]
     let debug_console = debug_motion::DebugConsole::start();
 
-    // main taskをtask watchdogへ登録する（#487の条件1。`crate::task_wdt::ProductWatchdog`）。
+    // main taskをtask watchdogへ登録する（`crate::task_wdt::ProductWatchdog`）。
     // **初期化（LCD・I2C・Pi linkのdriver・`boot`の最初の送信）の後、loopの直前**であり、初期化の間は登録していない
     // （初期化の所要時間はtimeoutに含めない。この間もIDLE taskの監視は効く）。購読を手放さない（dropすると外れる）。
     #[cfg(deskcat_product_mode)]
@@ -1045,8 +1025,8 @@ fn main() {
     #[cfg(deskcat_product_mode)]
     let mut product_wdt = task_wdt::ProductWatchdog::register(&mut twdt, peripherals.twdt);
 
-    // **`main()` から戻らない。**#6 の firmware は戻っていたため、task が進み続けて
-    // いるかを外から確認できなかった。
+    // **`main()` から戻らない。**戻ると、task が進み続けて
+    // いるかを外から確認できない。
     loop {
         // 各周の初めに1回だけ餌付けする。1周の最悪の長さとtimeoutの関係は、module docの`Task Watchdog Timer`の段落。
         #[cfg(deskcat_product_mode)]
@@ -1374,7 +1354,7 @@ fn main() {
         // 0.46.2 `delay.rs`89〜95行）が1 tickへ切り上げ、`CONFIG_FREERTOS_HZ=100`（生成された`sdkconfig`、
         // debug profile）では1 tick＝10 msになる。1 tickのblockは次のtickの割り込みで解けるため、
         // 実際の待ちは0〜10 msであり、dataが届けばそれより早く戻る。ring bufferにdataが残っている間は
-        // `read`がblockせずに戻るため、その周は下の`post_read_yield_ms`で譲る（Issue #713）。
+        // `read`がblockせずに戻るため、その周は下の`post_read_yield_ms`で譲る。
         #[cfg(not(feature = "bench-servo-test-17"))]
         {
             drain_uart_events(&uart, &mut health);
@@ -1421,7 +1401,7 @@ fn main() {
             }
             // ring bufferにdataがあった周は、最初の`NON_BLOCK`の読みで戻り、blockしない
             // （esp-idf-hal 0.46.2 `uart.rs`1179〜1246行）。受信が続くと毎周この経路になり、
-            // IDLE taskへ時間が回らないため、dataを返した周は処理の後にFreeRTOSへ譲る（Issue #713）。
+            // IDLE taskへ時間が回らないため、dataを返した周は処理の後にFreeRTOSへ譲る。
             // blockした後にdataが届いた周も`Ok(n)`を返すので、その周は余分に1 tick譲る。
             if let Some(ms) = post_read_yield_ms(read.as_ref().map_or(0, |n| *n)) {
                 FreeRtos::delay_ms(ms);
@@ -1439,7 +1419,7 @@ fn main() {
 /// （1 tick以上）のblockで既に譲っている。**譲るときは必ず1 ms以上を返す**（`delay_ms(0)`の
 /// `vTaskDelay(0)`は同じ優先度以上のtaskにしか譲らず、優先度の低いIDLE taskは回らない。
 /// `sleep_ms_until`と同じ理由）。1 msは1 tickへ切り上がる
-/// （`CONFIG_FREERTOS_HZ=100`では10 ms）ため、値は新しく置かず、1 tickに任せる（Issue #713）。
+/// （`CONFIG_FREERTOS_HZ=100`では10 ms）ため、値は新しく置かず、1 tickに任せる。
 ///
 /// firmware crateは`harness = false`でhostのtestを持たない。この関数の性質は、下の定数式が
 /// build時に確かめる（満たさなければ、このfirmwareはcompileできない）。
@@ -1556,9 +1536,9 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// `bootloader_random_enable()`を呼んでいるか、second-stage bootloader実行中の
 /// いずれかを満たさない限り、RNGの出力は「pseudo-random only」と明記する。
 /// このfirmwareはWi-Fi／Bluetoothを一切初期化しない（`Peripherals::take()`は呼ぶが、
-/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。`#446` PR B、`#487`。根拠は、`docs/hardware/power-budget.md`の
-/// `ACCEL-01`／`ENV-01`単体bring-upの手順`条件(3)の根拠`が記録する走査である。#487のPR B1の後にも、
-/// `src`・`Cargo.toml`・`sdkconfig.defaults`でcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
+/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は、`docs/hardware/power-budget.md`の
+/// `ACCEL-01`／`ENV-01`単体bring-upの手順`条件(3)の根拠`が記録する走査で、
+/// `src`・`Cargo.toml`・`sdkconfig.defaults`はcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
 /// （呼ぶには`unsafe`が要る）。**したがって乱数側を使っても、
 /// 上記の非衝突要件に対する根拠のある確率は示せない。**
 ///
@@ -1585,14 +1565,14 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 ///
 /// この消去は`run_servo_bench_test`の単発latch（namespace `bench17`）も消す。
 /// servoの安全に関わる性質であり、正本は`docs/hardware/servo-safety-limits.md`の
-/// `初回動作の実行手順`の`再武装`stepへの2026-09-30追記である（ここへ書き写さない）。
+/// `初回動作の実行手順`の`再武装`stepである（ここへ書き写さない）。
 ///
 /// counterが`0`から数え直された後にESP32が送る小さい`sid`が、受信側のretired
 /// session集合に残っている値と一致すれば衝突する。この衝突は、protocol側の
 /// `stale_session`回復（§3.1「`sid`が衝突した場合」。ACKで`stale_session`を
 /// 受けたら新しい`sid`を選び直して再送する）で扱う対象である。**この回復経路は
-/// `crate::boot_session::BootSession::reselect_sid`が実装している
-/// （`#446` PR B）。**選び直しの回数には上限がある（`BootRetryPolicy`の
+/// `crate::boot_session::BootSession::reselect_sid`が実装している。**
+/// 選び直しの回数には上限がある（`BootRetryPolicy`の
 /// `sid_reselect_limit`）ため、counterが`0`から数え直された後に連続して選ぶ
 /// `sid`が、上限+1回分以上retired session集合に含まれていると衝突から
 /// 抜けられないまま終端しうる。
@@ -1600,13 +1580,12 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// # NVSが使えない場合
 ///
 /// `EspDefaultNvsPartition::take()`／`EspNvs::new`／`get_u32`／`set_u32`の
-/// いずれかが失敗した場合、`health.uptime_ms()`の下位32 bitへ縮退する
-/// （旧`sid_from_uptime`と同じ値）。**この経路では非衝突を主張しない。**
+/// いずれかが失敗した場合、`health.uptime_ms()`の下位32 bitへ縮退する。
+/// **この経路では非衝突を主張しない。**
 /// 値は起動からの経過時間であり、`generate_sid`より前に走る処理（bring-up）の所要時間が
 /// 起動ごとに大きく変わらなければ、起動ごとに近い小さい値になる。§3の要件を
 /// 満たさないまま`boot`を送る。エラーは`log::error!`で分類し、UART0（USB）の
-/// debug logへ出る（`#487`のPR Aより前、Pi linkを持つbuild（当時の`pi-protocol-mode`）は
-/// loggingを止めており、出力されなかった）。
+/// debug logへ出る。
 /// counterは持たない（`boot_session`のmodule doc「停止理由の区別」参照）。
 #[cfg(not(any(
     feature = "bench-servo-test-17",
@@ -1674,12 +1653,8 @@ const fn sid_from_uptime(ts_ms: u64) -> u32 {
 /// `main`のloopが使う`next_heartbeat`によるdeadline schedulingとは別の、bring-up専用の
 /// 簡易版である。[`FreeRtos::delay_ms`]はmodule doc冒頭が引用するとおりOSへyieldする。
 ///
-/// **LCDのbring-upはもうこの関数を使わない**（`#487`）。CodeRabbitのreview
-/// （[#415](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/415)）は、`run_display_bringup`が
-/// main loopの開始より前に複数のSPI転送（単色fill×5、四隅pattern）を連続実行しており、その間
-/// heartbeatが一度も出ないことを指摘した。この関数はそのとき足した簡易版だった。`#487`からは、
-/// LCDの描画をmain loopの中で1段ずつ進め（`crate::display_test`）、本来のheartbeatを描画の間も
-/// 回す構造にした（見込みの範囲は`crate::display_test`のmodule doc）。
+/// **LCDのbring-upはこの関数を使わない。**LCDの描画はmain loopの中で1段ずつ進め（`crate::display_test`）、
+/// 本来のheartbeatを描画の間も回す（見込みの範囲は`crate::display_test`のmodule doc）。
 fn service_bringup_step(health: &mut Health, step: &str) {
     FreeRtos::delay_ms(1);
     // **`bringup_hb`と`hb`は別の名前にする。**main loopの`hb seq=`（`config::HEARTBEAT_PERIOD_MS`
@@ -1697,8 +1672,7 @@ fn service_bringup_step(health: &mut Health, step: &str) {
 /// `DISP-01`を初期化してbacklightを点け、driverを返す。あわせて、同じbusにtouchのdeviceを足して`TOUCH-CS`をHighに保つ
 /// （[`BusTouch`]。製品buildは`crate::touch::StrokeDetector`でmain loopから読み、LCDを描く試験buildと`no-touch-487`は`crate::touch::IdleTouch`で読まない）。
 ///
-/// `bringup-display-13`付きbuildでは、呼び出し側がfillと四隅patternをmain loopの中で進める（`crate::display_test`。
-/// `#487`のPR B1より前は、この関数が1回の呼び出しで描き切っていた）。controllerのIDは読まない（`crate::display`のmodule doc）。
+/// `bringup-display-13`付きbuildでは、呼び出し側がfillと四隅patternをmain loopの中で進める（`crate::display_test`）。controllerのIDは読まない（`crate::display`のmodule doc）。
 /// 初期化の後に、書き込んだMADCTLの値と論理座標の幅・高さを`display_madctl`の行としてlogへ出す。
 ///
 /// **どの段階で失敗しても、この関数はpanicしない。**driverの作成か初期化に失敗したら
@@ -1737,7 +1711,7 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
     let bus = match SpiDriver::new(spi3, sclk, mosi, Some(miso), &DriverConfig::new()) {
         Ok(driver) => Rc::new(driver),
         Err(err) => {
-            // 以前は`Ili9341::new`の中で失敗し、同じ名前で出ていた（`docs/hardware/power-budget.md`の`DISP-01`追加接続の手順が待つ名前）。
+            // `docs/hardware/power-budget.md`の`DISP-01`追加接続の手順が待つ名前で出す。
             log::error!("display_driver_new_failed error={err}");
             return (None, None);
         }
@@ -1980,9 +1954,7 @@ struct I2cBringup {
 
 /// `ACCEL-01`（ADXL345）と`ENV-01`（BME280）のDevice ID／Chip IDを読み、生byteをlogへ出す。
 ///
-/// [Issue #15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)／
-/// [Issue #16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16)の
-/// bring-up手順の1工程である。**一致判定はここでは行わない。**`crate::accel::Adxl345`・
+/// `ACCEL-01`／`ENV-01`のbring-up手順の1工程である。**一致判定はここでは行わない。**`crate::accel::Adxl345`・
 /// `crate::env::Bme280`が返す生byteをそのままlogへ出すだけであり、期待値
 /// （`0xE5`／`0x60`）との一致は、logを読む人間の判断とする。**この関数へ判定を持ち込まない。**
 /// **ただし製品buildと`tap-21`付きbuildでは、この関数が返す生byte（`ACCEL-01`の`accel_id`）を、呼び出し側の`start_product_sensors`／`start_tap`が`0xE5`と比べ、
@@ -2016,17 +1988,15 @@ struct I2cBringup {
 /// ユーザーの申告であって測定で確かめられておらず、**付いていない場合と、付いていても
 /// 品質に問題がある場合の両方が残る。**下記のbus配線側の未完了も併せて見る。
 ///
-/// **bus自体の配線も、まだ完了していない。**`ACCEL-SDA`／`ACCEL-SCL`の外部pull-upは
+/// **bus配線の確認も残っている。**`ACCEL-SDA`／`ACCEL-SCL`の外部pull-upは
 /// breadboardへ実装済みだが（`docs/hardware/gpio-assignment.md`の`競合check`節の
 /// 受け入れchecklist「すべての外部pull-upが3.3Vへ接続され」の項目、2026-09-07）、
 /// I2C実効pull-upが有効範囲内であることの確認（`Cb`未測定）と、ESP32電源投入前に
-/// 外部moduleがpinを駆動していないことの非通電導通checkは、**moduleがESP32へ配線
-/// されるまで検証対象が存在しない**として`#15`／`#16`側へ送られている
-/// （同文書冒頭の`#2`のclose条件ではない項目一覧、(3)・(5)）。**したがってこの関数を
+/// 外部moduleがpinを駆動していないことの非通電導通checkは済んでいない
+/// （同文書冒頭の項目一覧、(3)・(5)）。**したがってこの関数を
 /// 実機で動かす前に、これらの現物確認が要る。**
-/// **2026-09-24追記（#472）: この段落の配線についての記述は、2026-09-22の
-/// [EXP-015](../../../docs/hardware/experiment-log.md)の記録と合わない。**同記録は、両moduleを
-/// GPIO25／GPIO26・`3V3`・`GND`へ配線して通電したと書いている。同記録は、`module電源pinの独立性`／
+/// **ただし、これらの確認の前に通電した記録がある。**[EXP-015](../../../docs/hardware/experiment-log.md)は、両moduleを
+/// GPIO25／GPIO26・`3V3`・`GND`へ配線して通電したと書いている。上の確認は、未通電の現物の話ではなく、残っている確認である。同記録は、`module電源pinの独立性`／
 /// `pin header対応`の確認（`docs/hardware/power-budget.md`の`ACCEL-01／ENV-01単体bring-upの手順`の
 /// 条件(5)(a)）が未達のまま、`Cb`が未測定のまま通電したと書いている。
 ///
@@ -2036,7 +2006,7 @@ struct I2cBringup {
 ///
 /// **無期限（`esp_idf_svc::hal::delay::BLOCK`）は使わない。**`crate::accel`・`crate::env`が
 /// [`crate::config::I2C_TRANSACTION_TIMEOUT_MS`]から換算したtick数を
-/// `I2cDriver::write_read`へ渡す（[#451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)。
+/// `I2cDriver::write_read`へ渡す（
 /// 値と導出は同定数のdocが正本であり、**ここへ再掲しない**）。**これにより、busが低のまま
 /// 固着した状態（`SDA`の地絡、jumper未設定など）でもこの関数は`Err`を分類してlogへ出し、
 /// `main()`のheartbeat loopへ到達する。**「ハングした」と「センサが応答しない」を、人が
@@ -2122,7 +2092,7 @@ fn run_i2c_bringup(
     })
 }
 
-/// `SERVO-01`（SG90）の単発bench試験（[Issue #17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）。
+/// `SERVO-01`（SG90）の単発bench試験。
 /// `bench-servo-test-17` feature付きbuildだけがこの関数を呼ぶ。承認の状態は
 /// [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
 /// `承認の状態`節が正本（ここへ再掲しない）。
@@ -2132,7 +2102,7 @@ fn run_i2c_bringup(
 /// この関数はESP32起動のたびに呼ばれる。**起動だけでは動かさない。**latchが立っていなければ、
 /// 人間がUART0のconsoleへ[`BENCH_CONFIRM_TOKEN`]を入力して改行するまで待つ
 /// （[`wait_for_bench_confirmation`]）。書き込みの後のreset、記録用の読み取りがportを開いたときの
-/// DTR／RTSのreset、brownout resetなど、人間が意図しない起動では動かない（#17）。
+/// DTR／RTSのreset、brownout resetなど、人間が意図しない起動では動かない。
 /// 確認を受けた後、**実際にPWMで動かす前に**NVSへ実行済みflagをcommitする
 /// （`EspNvs::set_u8`。`unsafe`は増やさない）。commit済みなら次回起動時にskipする。
 /// flagのcommit自体に失敗した場合はservoを動かさずに抜ける（誤判定を避けるため
@@ -2141,8 +2111,7 @@ fn run_i2c_bringup(
 /// `再武装`step参照）。
 ///
 /// 確認の入力を待つ間と`config::SERVO_BENCH_TEST_ARM_DELAY_MS`の間、heartbeatは出ない。人間は
-/// `servo_bench_test_waiting_for_confirmation`／`servo_bench_test_arm_delay_start`等のlogで状況を判断する
-/// （検討経緯・前提の検証状況はPR本文参照）。
+/// `servo_bench_test_waiting_for_confirmation`／`servo_bench_test_arm_delay_start`等のlogで状況を判断する。
 ///
 /// 既存の`bench-servo-test-17`単独では、規約上の中央から
 /// `config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`だけ+側の角度を1回指令する。
@@ -2308,7 +2277,7 @@ fn wait_for_bench_confirmation() -> bool {
 /// `deskcat_core::protocol` の `Status` をそのまま serialize する。
 /// **これが「counter schema を protocol status へ使用できる」ことの実物である。**
 /// 出力するのは `status` の payload であり、envelope を付けた wire line ではない
-/// （health snapshotをwireへ送るにはsessionが要る。#12。Pi linkの`boot`用に選ぶ`sid`は
+/// （health snapshotをwireへ送るにはsessionが要る。Pi linkの`boot`用に選ぶ`sid`は
 /// `generate_sid`参照。両者は別の判断である）。
 ///
 /// Pi linkのUARTの観測（`crate::health::UartObservations`）も同じ行に出し、受信を読みに行く

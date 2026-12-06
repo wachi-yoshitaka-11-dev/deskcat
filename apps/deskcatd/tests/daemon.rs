@@ -1478,7 +1478,7 @@ fn cell_set_expression_without_any_ack_stops_after_the_limit_and_resumes_when_th
     assert_eq!(d.counters().set_expression_stopped_silent, 2);
 }
 
-// ---- Companion（#685）----
+// ---- Companion ----
 
 fn environment(t: Option<f32>, h: Option<f32>, p: Option<f32>) -> Message {
     Message::Environment(deskcat_core::protocol::Environment {

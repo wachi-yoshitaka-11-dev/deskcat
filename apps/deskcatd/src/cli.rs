@@ -1,6 +1,6 @@
 //! 引数の解析。
 //!
-//! **必須の値は、すべて既定値を持たない。**device名は未確認であり（確定はIssue #11の後半）、baudの正本は
+//! **必須の値は、すべて既定値を持たない。**device名は未確認であり、baudの正本は
 //! `PROTO-TBD-001`、duplicate履歴の正本は`PROTO-TBD-005`で、いずれも未確定である。起動の期限に対応するTBDの
 //! 登録は無く、値の根拠も無い（`ESP32`の起動時間は未測定）。
 //! **確認していない値を既定として固定しない。**足りなければ起動せず、終了1にする（[`CliError`]）。
@@ -63,7 +63,7 @@ pub struct Args {
     pub no_companion: bool,
     /// `Companion`の値。上書きが無ければ`Config::MVP`と同じ。`--no-companion`のときは使わない。
     pub companion: CompanionConfig,
-    /// 実機確認用の表情の送信（Issue #514）。両方の引数がある場合だけ。`--no-companion`が要る。
+    /// 実機確認用の表情の送信。両方の引数がある場合だけ。`--no-companion`が要る。
     pub probe: Option<ExpressionProbe>,
     /// `Debug`まで出す。
     pub verbose: bool,

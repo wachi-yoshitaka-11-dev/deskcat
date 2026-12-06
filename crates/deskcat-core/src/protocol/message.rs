@@ -1,13 +1,12 @@
 //! Message typeとtype固有payload。
 //!
-//! Issue #4がreviewで承認した最小集合（`boot`、`hello`、`ping`、`get_status`、`status`、`ack`）に、
-//! Issue #527で`set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`を
-//! 足した。足したtypeのfieldは、安全要件の5項目（`docs/governance/hardware-safety-policy.md`）の
+//! typeは、最小集合（`boot`、`hello`、`ping`、`get_status`、`status`、`ack`）と、
+//! `set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`、`shaken`（§4.3a）、
+//! `play_motion`（§5.3）である。`play_motion`以外のtypeのfieldは、安全要件の5項目（`docs/governance/hardware-safety-policy.md`）の
 //! どれにも効かない。5項目のうちmessageが関わりうるのはservoの持続的拘束だけであり、
-//! servoを動かす経路は`play_motion`（§5.3）だけで、Issue #527ではそれを足さなかったためである。
-//! `play_motion`はIssue #19で足した（下記）。`shaken`（§4.3a）はIssue #685で足した。
+//! servoを動かす経路は`play_motion`だけだからである。
 //!
-//! **`play_motion`（§5.3）は、Issue #19で型だけを足した。**受信して型に解釈できることと、
+//! **`play_motion`は、型だけを持つ。**受信して型に解釈できることと、
 //! servoを動かしてよいことは別である。`name`は閉じたenumにせず、有界でない`String`とする。
 //! 受理する名前は、firmwareのmotion catalogが持つ方針である。motion名をこのmoduleに書くと
 //! `PROTO-TBD-008`を先取りするためである。`speed`と`repeat`の上限値も、ここでは決めない。
@@ -631,7 +630,7 @@ impl<'de> Deserialize<'de> for FiniteF32 {
     /// **`f32::deserialize`を直接使わない。**`firmware/esp32`のbuild（`esp-1.95.0.0`、
     /// `xtensa-esp32-espidf`）で、`serde_json`がJSONの数を`f32`として読む関数の生成が
     /// LLVM の Xtensa backend の内部エラー（`Cannot select: ... XtensaISD::PCREL_WRAPPER`）で
-    /// 止まった（#527）。`f64`として読む形は同じbuildが通る。
+    /// 止まった。`f64`として読む形は同じbuildが通る。
     ///
     /// 狭めた結果が有限でなければ、下の検査で拒否する。
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -647,7 +646,7 @@ impl<'de> Deserialize<'de> for FiniteF32 {
 /// `environment`のpayload（§4.5）。
 ///
 /// §4.5は「選定したsensorが対応する測定量だけを含める」と定めるため、どのfieldも
-/// 省略できる。値の範囲はsensor（#16）で決まるため、有限であることだけを検査する。
+/// 省略できる。値の範囲はsensorで決まるため、有限であることだけを検査する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Environment {
     /// 気温（℃）。

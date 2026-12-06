@@ -112,8 +112,7 @@ impl MotionDispatch {
         }))
     }
 
-    /// debug由来のmotion指示を、ESP32の`boot`の確立の検査とcatalogの名前の検査の後で`admit`へ渡す
-    /// （Issue #19の受け入れ条件3）。
+    /// debug由来のmotion指示を、ESP32の`boot`の確立の検査とcatalogの名前の検査の後で`admit`へ渡す。
     ///
     /// **`boot_established`とcatalogと`admit`は[`MotionDispatch::handle`]と同じ基準で通る。**
     /// `boot_established`が偽（`boot`がACKされていない間。Protocol §4.1の停止状態を含む）なら、

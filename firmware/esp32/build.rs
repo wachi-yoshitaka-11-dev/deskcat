@@ -24,7 +24,7 @@ fn main() {
             println!("cargo:rustc-cfg=deskcat_reads_touch");
             println!("cargo:rustc-cfg=deskcat_product_led");
         } else if std::env::var_os("CARGO_FEATURE_LED_NO_TOUCH_514").is_some() {
-            // `led-no-touch-514`は、touchを読まない製品buildにLEDだけを戻す（#514。`Cargo.toml`の注記）。
+            // `led-no-touch-514`は、touchを読まない製品buildにLEDだけを戻す（`Cargo.toml`の注記）。
             println!("cargo:rustc-cfg=deskcat_product_led");
         }
     }
@@ -34,11 +34,11 @@ fn main() {
     // buildされる。生成物は記録と対応しなくなるが、buildは成功するため気づけない。
     //
     // `[env]`ではこの変数を保護できない。managed installを前提としており`IDF_PATH`を
-    // 固定値にできないためである。開発端末のsetup手順は「build前に毎回確認する」と
-    // していたが、確認は付け忘れる。ここで止める。manifestへ`unsafe_code = "forbid"`を
+    // 固定値にできないためである。build前の手での確認は
+    // 付け忘れるので、ここで止める。manifestへ`unsafe_code = "forbid"`を
     // 置いたのと同じ考え方で、人の注意に依存させない。
     //
-    // **このguardが効くのは`IDF_PATH`が実在するESP-IDFを指す場合である**（#102で実測）。
+    // **このguardが効くのは`IDF_PATH`が実在するESP-IDFを指す場合である**（実測した）。
     // 依存の`esp-idf-sys`のbuild scriptが先に走り、`IDF_PATH`を検出すると
     // `ESP_IDF_VERSION`のpinを破棄する。指す先が実在しなければ`esp-idf-sys`が
     // 先に失敗するため、ここへは到達しない。**そちらはbuildが止まるので安全側であり、
@@ -52,7 +52,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=IDF_PATH");
     println!("cargo:rerun-if-env-changed={allow_external}");
 
-    // 空文字は未設定として扱う。ただし**この分岐へ実buildで到達しない**（#102で実測）。
+    // 空文字は未設定として扱う。ただし**この分岐へ実buildで到達しない**（実測した）。
     // `export IDF_PATH=`だけが走った端末では、ここより先に`esp-idf-sys`が空文字を
     // 「空pathのcustom repository」（`idf_path: Some("")`）と解釈して失敗する。
     // どのみちbuildできないため、この`filter`はbuild script単体での意味づけに留まる。

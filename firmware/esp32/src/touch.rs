@@ -1,8 +1,8 @@
 //! `TOUCH-01`（XPT2046）の読み出し。3 つの型がある。bus はどれもこの main-loop task が使う。
 //!
 //! - [`StrokeDetector`]：製品 build の撫での判定。状態機械（`deskcat_core::sensor::touch::TouchTracker`）で撫でを判定し、呼び出し側が
-//!   `head_touched` を Pi へ送る（#21）。
-//! - [`TouchSampler`]：#14 の試験 build（`touch-sample-14`、`touch-lcd-14`）の raw 読み出し。下の段落と「出力と、確かめていないこと」。
+//!   `head_touched` を Pi へ送る。
+//! - [`TouchSampler`]：試験 build（`touch-sample-14`、`touch-lcd-14`）の raw 読み出し。下の段落と「出力と、確かめていないこと」。
 //! - [`IdleTouch`]：LCD を描く試験 build と `no-touch-487` が、touch を読まずに持つ device。
 //!
 //! 制御 byte と 3 byte 応答の復号は `deskcat_core::sensor::touch` が持つ（host test 済み。ここへ再掲しない）。
@@ -50,7 +50,7 @@
 //! `T_IRQ` の level と X/Y/Z の値の関係は、`EXP-038` の観測（`irq_low=1` の 201 sample と idle の sample）に限り、一般化していない。
 //! `T_IRQ` は poll で読み、ISR は使わない（資料は、制御 byte を送る間は `PENIRQ` が無効になるため、割り込みを mask するよう勧める）。
 //!
-//! # 操作との突き合わせ（#14 条件 6）
+//! # 操作との突き合わせ
 //!
 //! 上の raw の log に加えて、2 つを出す。どちらも操作と `T_IRQ` を時刻（起動からの ms）で突き合わせるためで、しきい値や判定には使わない。
 //!
@@ -129,7 +129,7 @@ pub const STROKE_TRAVEL: u32 = 600;
 /// 外れても、撫でに`Surprised`が混ざるか、離れた直後の本物の叩きを落とすだけで、何も壊れない）。
 /// **根拠は机上の再集計である。**`EXP-044`の旧buildのlogを実機側が再集計したところ、離れてから600・820 msにtapが出ていた（2件。`Happy`を上書きしうる位置）。
 /// さらに、離れてから1000 ms以上〜3秒に出るtap（7件）のうち、離れて1020 ms・2180 msの2件は、直前3秒以内に`Happy`が受理されていた。
-/// 集計のscriptと原本は、この値を決めた時点で他の担当は開いていない。**実測の窓ではない。**当初の250 msでは止まらず、1000 msでも1020・2180 msの2件が残るため3000 msにした。
+/// 集計のscriptと原本は、ほかの担当が確かめていない。**実測の窓ではない。**250 msでは止まらず、1000 msでも1020・2180 msの2件が残るため3000 msにする。
 /// **値は、Pi側の`Happy`の保持時間（`apps/deskcatd/src/domain/mind.rs`の`Timing::MVP`の`happy_hold_ms`）に合わせた**（撫でて`Happy`が出ている間に、撫でた後の揺れで`Surprised`に上書きされるのを止めるため）。
 /// **Pi側の値を変えたら、この値を見直す**（ここでは同期させる仕組みを作っていない）。代わりに、撫でて離れてからこの間の本物の叩きも捨てる（`dropped_touch`に数える）。デモの見え方としては許容と判断した。
 /// 接触の始まりの側は、この値ではなく`deskcat_core::sensor::tap::TAP_CONFIRM_MS`の保留が受ける（接触が「触れた」と判定される前の10〜260 msのtap）。

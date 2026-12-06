@@ -206,20 +206,18 @@ const fn keeps_status_sync(err: &SendError) -> bool {
 /// | `SendError` | 予約 | 理由 |
 /// |---|---|---|
 /// | `Dropped` | 残す | 送信queueが満杯だっただけであり、書き出せば空く |
-/// | `Stopped` | 残す（以前と同じ） | この`Session`は停止から戻らない。**停止した`Session`へは[`retry_due_requests`]が再試行しない** |
-/// | `IdSpaceExhausted` | 残す（以前と同じ） | `id`を払い出せず、この`Session`も停止する。扱いは`Stopped`と同じ |
+/// | `Stopped` | 残す | この`Session`は停止から戻らない。**停止した`Session`へは[`retry_due_requests`]が再試行しない** |
+/// | `IdSpaceExhausted` | 残す | `id`を払い出せず、この`Session`も停止する。扱いは`Stopped`と同じ |
 /// | `Encode` | 消す | 同じ`get_status`をencodeし直しても、`Session`を替えても結果は変わらない |
 /// | `EmptyPayload` | 消す | 内部経路では起こらない（`session.rs`の`encode_and_enqueue`）。起きた場合も入力が同じなら同じ結果になる |
 ///
 /// `Dropped`以外は`log::error!`を出す（この呼び出し1回につき1行）。予約を消す場合は
-/// [`PeerSession::clear_status_sync_pending`]を呼ぶ。**以前は停止した`Session`へも
-/// 毎tick送り直し、`log::warn!`を出し続けた**（#472）。
+/// [`PeerSession::clear_status_sync_pending`]を呼ぶ。
 /// `Dropped`で再試行する回数に上限は無い（queueが空くまで待つ）。
 ///
-/// **`Stopped`／`IdSpaceExhausted`で予約を残すことと、session reset（§3.1）の後の扱いは
-/// 変えていない。**変えたのは、停止した同じ`Session`へ送り直さないことだけである。
-/// 残した予約を、別の`Session`を渡した[`retry_due_requests`]が送りうるのは以前と同じである。
-/// `Encode`／`EmptyPayload`では予約を消すため、以前と違い、reset後の`Session`でも送らない。
+/// **`Stopped`／`IdSpaceExhausted`で残した予約は、停止した同じ`Session`へは送り直さない。**
+/// 別の`Session`（session reset（§3.1）の後など）を渡した[`retry_due_requests`]は送りうる。
+/// `Encode`／`EmptyPayload`では予約を消すため、reset後の`Session`でも送らない。
 /// reset後に`get_status`を送る順序（§10.2）と、`PeerSession`に残る旧sessionの要求の扱いは、
 /// `serial`の呼び出し側が決める。
 fn try_send_get_status(session: &mut Session, peer: &mut PeerSession, now_ms: u64) {
@@ -291,7 +289,7 @@ pub fn retry_due_requests(
     now_ms: u64,
 ) -> Vec<RetryOutcome> {
     // **停止した`Session`へは送り直さない。**停止から戻らないため、毎tick失敗して
-    // logを出し続けるだけになる（#472）。予約の扱いは`try_send_get_status`の表が持つ。
+    // logを出し続けるだけになる。予約の扱いは`try_send_get_status`の表が持つ。
     if peer.status_sync_pending() && !matches!(session.state(), ConnectionState::Stopped(_)) {
         try_send_get_status(session, peer, now_ms);
     }
@@ -325,7 +323,7 @@ mod tests {
     use super::keeps_status_sync;
     use crate::serial::session::{SendError, StopReason};
 
-    /// `SendError`の5種すべてについて、予約を残すかを固定する（#472）。
+    /// `SendError`の5種すべてについて、予約を残すかを固定する。
     ///
     /// **予約を残すか消すかは`keeps_status_sync`だけが決める**（`try_send_get_status`は
     /// その戻り値でmarkかclearを選ぶ）。`Encode`／`EmptyPayload`は`get_status`の送信を通しては

@@ -6,11 +6,9 @@
 //!
 //! # なぜ1段ずつ進めるか
 //!
-//! [#487]のPR B1より前は、`run_display_bringup`が5色のfillと四隅patternを1回の呼び出しで
-//! 描き切り、色ごとに[`config::DISPLAY_HOLD_MS`]の`FreeRtos::delay_ms`を挟んでいた。
-//! その間main loopへ戻らないため、heartbeatは描画段階の境界の`bringup_hb`だけだった。
-//! またLCDを描くbuildはPi linkを持たなかった（当時の`pi-protocol-mode`と排他）。どちらも
-//! [#13]の受け入れ条件6「更新中も通信とwatchdogがactiveである」を示せない理由だった。
+//! 5色のfillと四隅patternを1回の呼び出しで描き切り、色ごとに`FreeRtos::delay_ms`を挟むと、
+//! その間main loopへ戻らず、heartbeatとPi linkの受信が止まる。それでは
+//! 「更新中も通信とwatchdogがactiveである」を示せない。
 //!
 //! このmoduleは描画を小さな段に分け、[`DisplayBringup::poll`]が1回に1段だけ描いて戻る。
 //! 1段は、画面の横幅いっぱいで[`BAND_ROWS`]行の帯1本、または四隅patternの要素1つである（`y_axis`だけは
@@ -30,14 +28,14 @@
 //! # logの行
 //!
 //! 行の名前（`display_fill`、`display_pattern_element`、`display_corner_pattern`、
-//! `display_pattern_hold`）は、1回で描き切っていた頃と同じにする。`docs/hardware/power-budget.md`の
+//! `display_pattern_hold`）は変えない。`docs/hardware/power-budget.md`の
 //! `DISP-01`追加接続の手順が、完了の証拠としてこれらの行を挙げているためである。bring-upを終えた印の
-//! `display_bringup_done`だけは#487で足した行であり、同手順の手順9の完了の証拠には挙がっていない。
+//! `display_bringup_done`は、同手順の手順9の完了の証拠には挙がっていない。
 //!
-//! **どちらの行も`elapsed_us`の意味は変わる。以前の値（`docs/hardware/experiment-log.md`の
+//! **どちらの行の`elapsed_us`も、1回で描き切ったときの値（`docs/hardware/experiment-log.md`の
 //! `EXP-016`〜`EXP-018`）と直接比べない。**
 //!
-//! **失敗したときの振る舞いは、1回で描き切っていた頃と同じにする**（`docs/hardware/power-budget.md`の
+//! **失敗したときの振る舞いは次のとおりである**（`docs/hardware/power-budget.md`の
 //! `DISP-01`追加接続の手順9の「失敗時の扱い」が、この振る舞いを前提にしている）。
 //! - 単色fill：ある色の帯が1本でも失敗したら、`display_fill_failed`を出し、その色の残りの帯を
 //!   描かず、`display_fill`の行も保持も出さずに次の色へ進む。**`display_fill`の行は、その色の
@@ -58,7 +56,7 @@
 //! # 四隅pattern
 //!
 //! 四隅と2本の軸を描き、論理座標の四隅と向きを実機の写真で確かめられるようにする
-//! （受け入れ条件「四隅とorientationが正しい」、[#13]）。座標は**論理座標**
+//! （受け入れ条件「四隅とorientationが正しい」）。座標は**論理座標**
 //! （[`display::MADCTL_LANDSCAPE`]の向き、[`display::WIDTH`]×[`display::HEIGHT`]）である。
 //! 色が入れ替わって見えても判別できるよう、**色だけでなく大きさと線の形でも区別する。**
 //!
@@ -86,12 +84,8 @@
 //!
 //! 最後の保持（`display_pattern_hold`）が済むと、[`DisplayBringup::poll`]は終わった状態
 //! （[`DisplayBringup::is_done`]）で返り、呼び出し側（`main()`）が手放す。driverが持つ`LCD-BL`の
-//! pinが解放され、backlightが消える（1回で描き切っていた頃に`run_display_bringup`から戻ったときと
-//! 同じである）。**`face-21`付きbuildだけは手放さず、表情の描画へ渡すため、backlightは点いたままである**
+//! pinが解放され、backlightが消える。**`face-21`付きbuildだけは手放さず、表情の描画へ渡すため、backlightは点いたままである**
 //! （`crate::face`）。失敗で終えるときは、[`DisplayBringup::poll`]がその場で[`None`]を返して手放す。
-//!
-//! [#13]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13
-//! [#487]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487
 
 use std::time::Instant;
 
@@ -251,7 +245,7 @@ impl<'d> DisplayBringup<'d> {
                     }
                 } else {
                     // `display_corner_pattern`の`elapsed_us`は四隅と軸の合計であり、背景を含めない。
-                    // 以前の値と比べられるかはmodule doc「logの行」。背景の時間は捨てる。
+                    // 1回で描き切ったときの値と比べられるかはmodule doc「logの行」。背景の時間は捨てる。
                     Step::Corner {
                         index: 0,
                         drawn_us: 0,
