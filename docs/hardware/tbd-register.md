@@ -126,7 +126,7 @@
 
 2026-11-10（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)）：featureなしの製品buildの通電は、`touch`の5本の挿し有無にかかわらず、`XPT2046`が`touch panel`へ流す駆動電流に上界が無く、[power-budget.md](power-budget.md#製品buildfeatureなしの通電の条件)が`TBD`として持つ。この行が問う`MSP2807`の電流の上限とは別の未確認で、この行の状態は変えない。
 
-2026-12-06（[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）：上の`TBD`は、`touch`の`T_CS`を挿した配線に限り、資料（`XPT2046`の駆動電流の上限と`PD`＝00、ESP32 TRMのSPIの1回の操作）とコードの変換の割合（compile時に確かめる）で決めた（[power-budget.md](power-budget.md#製品buildfeatureなしの通電の条件)）。挿さない配線は上界が無いまま通電しない。この行の状態は変えない。
+2026-12-06（[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）：上の`TBD`は、`touch`の`T_CS`を挿した配線に限り、資料（`XPT2046`の`PD`＝00、ESP32 TRMのSPIの1回の操作、瞬間の電流の上限として`U2`の電流制限）とコードの変換の割合（compile時に確かめる）で決めた（[power-budget.md](power-budget.md#製品buildfeatureなしの通電の条件)）。挿さない配線は上界が無いまま通電しない。この行の状態は変えない。
 
 ### HW-TBD-025
 
