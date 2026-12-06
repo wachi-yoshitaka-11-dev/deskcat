@@ -267,8 +267,10 @@ Pi が不正な角度や過大な速度を指示しても、ESP32 側で拒否�
 5. ESP32 が結果または拒否理由を返す。
 
 この flow は[正本の protocol](protocol/esp32-pi-protocol.md)の Draft 2 に基づく設計であり、
-**検証済みの動作ではない**。conformance fixture が未作成（`PROTO-TBD-016`）で、
-host と firmware の実装も存在しないため、どの message も相互接続で確認していない。
+**検証済みの動作ではない**。conformance fixture の状態は、仕様の
+[§12.1](protocol/esp32-pi-protocol.md#121-fixtureの所在) と `PROTO-TBD-016` の行を正とする。
+`play_motion` の motion の catalog は空で、サーボへの反映は製品 build にまだ無い
+（仕様の `PROTO-TBD-008`、[`firmware/esp32/README.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)）。
 
 入力の意味付けと人格判断は Pi、安全な実行は ESP32 という境界を維持する。
 
@@ -1520,12 +1522,11 @@ Pi から目標角だけを受け、ESP32 が一定周期で補間する構造�
 
 - 共有 conformance fixture に両側が合格する
 
-  **この fixture はまだ存在しない**（`PROTO-TBD-016`）。Rust workspace が未生成で、
-  置き場所となる crate が無いためである。以下の項目は、fixture を作成したあとに
-  検証する対象であって、現時点で実行できる手順ではない。
-  **fixture が揃うまで Phase 8 の合否を判定しない。**
-  作成後は `crates/deskcat-core/tests/fixtures/` を基準に、host と firmware が
-  同一 file で合格することをもって判定する。
+  fixture の所在と、作成済みの群・残る群は、仕様の
+  [§12.1](protocol/esp32-pi-protocol.md#121-fixtureの所在) と `PROTO-TBD-016` の行を正とする。
+  **残る群が揃い、実機で firmware 側が合格するまで、Phase 8 の合否を判定しない。**
+  判定は `crates/deskcat-core/tests/fixtures/` を基準に、host と firmware が
+  同一 file で合格することをもって行う。
 - ACK の相関が `(reply_sid, reply_to)` で成立し、旧 session の ACK を受理しない
   - **応答側envelope自身の `sid`** も検証する。`reply_sid`／`reply_to` が現在の要求と一致していても、
     応答側envelopeの `sid` が現在の相手sessionと異なるACKは拒否する。fixtureには、`reply_sid`と

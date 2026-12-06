@@ -17,9 +17,12 @@ from lib.publication_guard import (
 
 
 ROOT = Path(__file__).resolve().parent.parent
-CLI = ROOT / "scripts" / "check_publication.py"
-HOOK = ROOT / "scripts" / "hooks" / "publication_guard_hook.py"
 EMPTY = Configuration(False, ())
+# CLI と hook は、自分の path から決めた repository root の `.publication.local.json` を読む。
+# 手元にこの file があっても結果が変わらないよう、file の無い一時の root へ写して走らせる（#902）。
+ISOLATED_FILES = ("scripts/check_publication.py", "scripts/lib/publication_guard.py",
+                  "scripts/lib/publish_guards.py", "scripts/hooks/publication_guard_hook.py",
+                  "scripts/hooks/command_line.py")
 
 
 def private_address():
@@ -105,18 +108,31 @@ class PublicationPatterns(unittest.TestCase):
 
 
 class PublicationEntrypoints(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(directory.cleanup)
+        root = Path(directory.name)
+        for relative in ISOLATED_FILES:
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / relative, root / relative)
+        if (root / CONFIG_NAME).exists():
+            raise RuntimeError("isolated root must not contain the local configuration")
+        cls.cli = root / "scripts" / "check_publication.py"
+        cls.hook = root / "scripts" / "hooks" / "publication_guard_hook.py"
+
     def test_manual_command_reports_partial_coverage_without_values(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "body.txt"
             value = private_address()
             path.write_text(value)
-            run = subprocess.run([sys.executable, str(CLI), "--file", str(path)],
+            run = subprocess.run([sys.executable, str(self.cli), "--file", str(path)],
                                  capture_output=True, text=True, check=False)
             self.assertEqual(run.returncode, 1)
             self.assertIn("NOT checked", run.stdout)
             self.assertIn("private IP", run.stderr)
             self.assertNotIn(value, run.stdout + run.stderr)
-            missing = subprocess.run([sys.executable, str(CLI), "--file", str(path) + ".missing"],
+            missing = subprocess.run([sys.executable, str(self.cli), "--file", str(path) + ".missing"],
                                      capture_output=True, text=True, check=False)
             self.assertEqual(missing.returncode, 2)
 
@@ -229,7 +245,7 @@ class PublicationEntrypoints(unittest.TestCase):
             self.assertEqual(forged.returncode, 1)
 
     def _hook(self, command):
-        return subprocess.run([sys.executable, str(HOOK)],
+        return subprocess.run([sys.executable, str(self.hook)],
                               input=json.dumps({"tool_input": {"command": command}}),
                               capture_output=True, text=True, check=False)
 

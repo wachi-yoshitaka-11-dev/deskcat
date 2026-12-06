@@ -80,7 +80,7 @@ module check_lcd_bosses() {
 }
 check_lcd_bosses();
 
-// M3×6 の先が、前の壁の中の下穴に収まり、壁を貫かないこと。
+// LCD のねじ（タッピンねじ 2.6×6）の先が、前の壁の中の下穴に収まり、壁を貫かないこと。
 module check_lcd_screw() {
     tip = LCD_SCREW_L - LCD_PCB.z - LCD_PANEL_T; // ねじの先が、前の壁の内側の面から入る量
     echo(str("モデルの値（現物で確かめていない）：LCD のねじの先が前の壁に入る量 ", tip,
@@ -99,7 +99,7 @@ module lcd_pilots_in_wall() {
                 rotate([-90, 0, 0]) cylinder(d = hole, h = LCD_PILOT_INTO_WALL + 0.1);
 }
 
-// LCD の取付穴に合う M3 のボス。前の壁の内側から、基板の前の面まで。
+// LCD の取付穴に合うボス。前の壁の内側から、基板の前の面まで。
 module lcd_bosses() {
     hole = need(LCD_SCREW_HOLE_D, "LCD_SCREW_HOLE_D");
     if (!is_undef(hole))

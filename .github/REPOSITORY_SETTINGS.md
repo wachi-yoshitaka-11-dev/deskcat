@@ -1,6 +1,6 @@
 # Repository設定計画
 
-> 最終remote確認: 2026-12-04（`develop`と`main`のrequired status checksを[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト7の後に読み戻した。branch protectionのほかの値は2026-12-02の[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8、ほかは2026-12-01の[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。この文書は今の設定だけを持つ。過去の設定、事故、照合の記録はGitの履歴にある。
+> 最終remote確認: 2026-12-05（`develop`と`main`の`required_status_checks`・`enforce_admins`・`required_conversation_resolution`・`required_approving_review_count`を、[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)で`main`のrequiredにFirmwareを足した後に読み戻した。branch protectionのほかの値は2026-12-02の[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8、ほかは2026-12-01の[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。この文書は今の設定だけを持つ。過去の設定、事故、照合の記録はGitの履歴にある。
 
 ## 確認済み
 
@@ -33,7 +33,7 @@
 - [x] 存在しないstatus checkを必須にしない
 - [x] 必須承認review数は`0`（所有者は自分のPull RequestをGitHubでapproveできないため。REST APIの`required_approving_review_count`は「0 to not require reviewers」）
 - [x] pathで絞らないcheckをrequiredにした（2026-12-02、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。pathで絞っているPages（`Build and validate`）とHost（`Format, lint, and test`）はrequiredにしていない。pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるためである
-- [x] Firmware（`Format, lint, and build`）を`develop`のrequiredに足した（2026-12-04、[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト7）。Pull Requestでは`paths`で絞らずに常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる形にした後である（[`.github/workflows/README.md`](workflows/README.md)）。`main`のrequiredには足していない。`main`に足すかは、次の昇格で決める（判断：TL、2026-12-04）。飛ばしてsuccessになったcheckがrequiredを満たすことは、[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で確かめた（Firmwareのrun 47384920203は以降のstepをskippedにしてsuccess。2026-12-04T17:16:33Zに`gh pr checks 965 --required`で必須の5つがpass、17:17:43Zに`mergeStateStatus`が`CLEAN`）
+- [x] Firmware（`Format, lint, and build`）を`develop`のrequiredに足した（2026-12-04、[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト7）。Pull Requestでは`paths`で絞らずに常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる形にした後である（[`.github/workflows/README.md`](workflows/README.md)）。`main`のrequiredにも足した（2026-12-05、#903。承認の記録は[#967](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/967)の本文）。飛ばしてsuccessになったcheckがrequiredを満たすことは、base `develop`の[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で確かめた（Firmwareのrun 47384920203は以降のstepをskippedにしてsuccess。2026-12-04T17:16:33Zに`gh pr checks 965 --required`で必須の5つがpass、17:17:43Zに`mergeStateStatus`が`CLEAN`）。base `main`のPull Requestでは、飛ばす側をまだ通っていない（未確認）
 - branchの最新化（`strict`）は必須にしない（`false`）。必須にすると`develop`が進むたびに開いているPull Requestへ`develop`を取り込むことになり、merge-baseが動いて本文のレビューの範囲を取り直すことになる
 - [ ] 外部contributionにreviewを必須化
 - 必須承認review数: 外部contribution受付時は`1`
@@ -58,10 +58,11 @@ required_status_checks:
   checks（どれもapp_id 15368＝GitHub Actions）:
     - Ruff check
     - Check hardware and stress scripts
+    - Format, lint, and build
 required_conversation_resolution: true
 ```
 
-`main`のrequiredは、base `main`のPull Request（昇格とDependabot security update）でも走る2つだけである。
+`main`のrequiredは、base `main`のPull Request（昇格とDependabot security update）でも走る3つだけである。Firmware（`Format, lint, and build`）は、`pull_request`をbaseで絞っていないので、base `main`のPull Requestでも走る。
 `Verify review ranges reach the head`と`Verify wiring figure is updated with wiring records`はbase `develop`だけで走るので、`main`では required にしない。
 
 ### developのbranch protection

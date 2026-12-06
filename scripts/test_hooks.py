@@ -450,6 +450,20 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertAllowed(command)
 
+    def test_help_as_an_option_value_does_not_skip_the_merge_message_check(self):
+        """値を取る option の直後の `--help`／`-h` は値であり、help と見なさない（#867）。
+
+        前は `_is_help` が完全一致だけを見ていたので、`--body --help` で `_check_merge` が
+        検査の前に return し、`--subject` が無くても通っていた。
+        """
+        for command, reason in (
+            (f"gh pr merge 1 {PIN} --squash --body --help", "`--subject`が無い"),
+            (f"gh pr merge 1 {PIN} --squash -b -h", "`--subject`が無い"),
+            (f"gh pr merge 1 {PIN} --squash --body-file --help", "messageを確認できない"),
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains=reason)
+
     def test_help_is_matched_only_as_a_whole_word(self):
         """`-h`の連結判定をしない。`-help`や`-hello`をhelpと読まない。
 
@@ -769,6 +783,8 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
                "output": {"title": "Review rate limited", "summary": "Rate limited"}}
     PENDING = {"name": "CodeRabbit", "status": "in_progress", "conclusion": None,
                "output": {"title": "Review in progress", "summary": ""}}
+    # CodeRabbit の検査だけが出す、確認できないときの理由の文（範囲の検査とは区別できる）。
+    UNVERIFIABLE = "CodeRabbitのreviewを要する変更かを確認できなかった"
 
     def _run(self, fixture, command=None, environment=None):
         with tempfile.TemporaryDirectory() as directory:
@@ -928,7 +944,52 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         )
 
     def test_help_is_not_checked(self):
-        self.assertAllowed({"fail": True}, command="gh pr merge --help")
+        for command in (
+            "gh pr merge --help",
+            "gh pr merge -h",
+            "gh pr merge 7 --help",
+            "gh pr merge -R owner/repo 7 -h",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed({"fail": True}, command=command)
+
+    def test_help_as_an_option_value_is_checked(self):
+        """値を取る option の直後の `--help`／`-h` で、merge の前の検査が抜けない（#867）。
+
+        CodeRabbit の検査（gh が失敗する fixture で deny）まで届くことを見る。理由は、CodeRabbit の
+        検査だけが出す文で見る。「確認できないまま通さない」は範囲の検査も出すので、CodeRabbit の
+        検査だけが `_is_help(args)` に戻っても通ってしまう（#975 の CodeRabbit の指摘）。
+        """
+        for value in ("--subject --help", "-t -h", "--body --help --subject s",
+                      "-A -h --subject s", "-R --help --subject s"):
+            command = f"gh pr merge 7 {PIN} --squash {value} --body-file {{body}}"
+            with self.subTest(command=command):
+                self.assertDenied({"fail": True}, self.UNVERIFIABLE, command=command)
+
+    def test_help_after_another_option_is_checked(self):
+        """一覧に無い option の直後の `--help` も help と見なさず、検査を掛ける側に倒す（#867）。
+
+        `-st --help` は、gh が `-s -t --help` と読めば `--help` が件名になる。読み解かない。
+        `_check_merge` が先に止めないよう件名と本文を付け、CodeRabbit の検査だけが出す文で見る。
+        """
+        for command in (
+            f"gh pr merge 7 {PIN} -st --help --subject s --body-file {{body}}",
+            f"gh pr merge 7 {PIN} --squash --help --subject s --body-file {{body}}",
+            f"gh pr merge 7 {PIN} --subject -x -h --body-file {{body}}",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied({"fail": True}, self.UNVERIFIABLE, command=command)
+
+    def test_help_as_an_option_value_does_not_skip_the_review_coverage_check(self):
+        """レビューの記録の検査（`_check_review_coverage`）も、`--subject --help` で抜けない（#867）。
+
+        CodeRabbit の検査を通る PR（対象の file に触れない）で、pin の無い merge が
+        `_pinned_head` で止まることを見る。
+        """
+        self.assertDenied(
+            self._pr(["README.md"], a=[self.SKIPPED]), "--match-head-commit",
+            command="gh pr merge 7 --squash --subject --help --body-file {body}",
+        )
 
 
 class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
@@ -2973,12 +3034,14 @@ class CodeRabbitGateTests(unittest.TestCase):
             ' -f body="@coderabbitai full review"'
         )
 
-    def test_read_method_declared_last_is_still_allowed(self):
-        """**後勝ちは両方向へ効く。**最後が読み取りなら素通りさせる。
+    def test_read_method_declared_last_is_asked(self):
+        """`-X`が2つ以上あれば、最後が読み取りでも`ask`にする（#963 の最小形の案4。判断：TL）。
 
-        `-X POST -X GET`で`gh`が投げるのはGETである。ここを止めると誤検知になる。
+        `-X POST -X GET`で`gh`が投げるのはGETであり、止めすぎの側である。
+        **どれが効くかの読み方に頼らない。**つなげた`-XPOST`を読み落として、
+        `-X GET -XPOST`が読み取り扱いで素通りした（#963）。
         """
-        self.assertAllowed(
+        self.assertAsked(
             "gh api -X POST -X GET repos/o/r/issues/1/comments"
             ' -f body="@coderabbitai full review"'
         )
@@ -3400,6 +3463,176 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
         self.assertIsNone(self._decision(
             "gh api -X GET repos/o/r/commits/abc/check-runs -f 'check_name=CodeRabbit'"
         ))
+
+
+class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
+    """hookが読み切れない形は、読み解かずに少なくとも`ask`にする（#963。判断：TL）。
+
+    Issue #963 の本文の6形と、作業リスト1（issuecomment-7432067299）で実測した4形の再現である。
+    直す前（develop `10d3ccdd`）は、本文の6形のうち`$'...'`以外と、4形のどれもが素通りした
+    （`$'...'`は、#958 のbackslashの`ask`で既に止まる）。
+    """
+
+    REVIEW = "@coderabbitai review"
+    FULL = "@coderabbitai full review"
+
+    def _decision(self, command, cwd=None):
+        code, output = _invoke(CODERABBIT_GATE, command, cwd=cwd)
+        self.assertEqual(code, 0, command)
+        return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
+
+    def assertAtLeastAsk(self, command, cwd=None):
+        self.assertIn(self._decision(command, cwd), ("ask", "deny"), command)
+
+    def test_issue_body_six_forms(self):
+        """本文の1〜6の形は、少なくとも`ask`になる。"""
+        mutation = (
+            'query=mutation { addComment(input: {subjectId: "PR_x", body: "%s"}) '
+            "{ clientMutationId } }" % self.REVIEW
+        )
+        for name, command in (
+            ("1 -fbody=", "gh api repos/o/r/issues/5/comments -fbody=" + shlex.quote(self.REVIEW)),
+            ("1 -fquery=", "gh api graphql -f" + shlex.quote(mutation)),
+            ("1 -if", "gh api graphql -if " + shlex.quote(mutation)),
+            ("2 $'...'", "gh api repos/o/r/issues/5/comments -f $'body=@coderabbitai \\x72eview'"),
+            ("3 -X GET の mutation", "gh api -X GET graphql -f " + shlex.quote(mutation)),
+            ("4 変数", "BS='\\'; gh api graphql -f \"query=@coderabbitai ${BS}u0072eview\""),
+            ("4 コマンド置換", 'gh api graphql -f query="$(cat q.graphql)"'),
+            ("5 値が -f", "gh api repos/o/r/issues/5/comments --template -f -f "
+             + shlex.quote("body=" + self.REVIEW)),
+            ("6 -X GET -XPOST", "gh api -X GET -XPOST repos/o/r/issues/5/comments -f "
+             + shlex.quote("body=" + self.REVIEW)),
+        ):
+            with self.subTest(case=name):
+                self.assertAtLeastAsk(command)
+
+    def test_item1_four_forms(self):
+        """作業リスト1の4形（alias、curl、`{branch}`、`cd`と`--input`）は、少なくとも`ask`になる。"""
+        for name, command in (
+            ("alias set", "gh alias set rv " + shlex.quote(
+                'pr comment 5 --body "%s"' % self.REVIEW)),
+            ("alias import", "gh alias import aliases.yml"),
+            ("curl と gh auth token", 'curl -X POST -H "Authorization: token $(gh auth token)" '
+             "https://api.github.com/repos/o/r/issues/5/comments -d "
+             + shlex.quote(json.dumps({"body": self.REVIEW}))),
+            ("curl と -d @file", 'curl -X POST -H "Authorization: token $T" '
+             "https://api.github.com/repos/o/r/issues/5/comments -d @in.json"),
+            ("wget", "wget --post-file=in.json https://api.github.com/repos/o/r/issues/5/comments"),
+            ("{branch}", "gh api repos/o/r/issues/5/comments -F 'body=full review {branch}'"),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(self._decision(command), "ask", command)
+
+    def test_self_review_round1_forms(self):
+        """自己レビューの1巡目で出た形（aliasの前のoption、`{owner}`・`{repo}`、tokenの別の出し方）。"""
+        for name, command, expected in (
+            ("alias の後の option", "gh alias --help=false set rv 'pr view 5'", "deny"),
+            ("alias の前の option", "gh --flag alias set rv 'pr view 5'", "deny"),
+            ("{repo}", "gh api repos/x/y/issues/5/comments -F 'body=hi @coderabbitai {repo}'", "ask"),
+            ("{owner}", "gh api repos/x/y/issues/5/comments -F 'body={owner}'", "ask"),
+            ("auth の引用", 'gh auth "token"', "ask"),
+            ("auth status -t", "gh auth status -t", "ask"),
+            ("auth status --show-token", "gh auth status --show-token", "ask"),
+            ("置換の中の status -t", 'python3 x.py "$(gh auth status --show-token 2>&1)"', "ask"),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(self._decision(command), expected, command)
+        # tokenを出さない`gh auth status`は通る。
+        self.assertIsNone(self._decision("gh auth status"))
+
+    def test_cd_and_relative_input(self):
+        """`cd`の先の相対pathの`--input`を、hookの作業dirの無害なfileで読み違えない。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "sub").mkdir()
+            (root / "in.json").write_text(json.dumps({"body": "hello"}), encoding="utf-8")
+            (root / "sub" / "in.json").write_text(json.dumps({"body": self.FULL}), encoding="utf-8")
+            # `cd`が無ければ、今までどおり作業dirのfileを読んで通す。
+            self.assertIsNone(self._decision(
+                "gh api repos/o/r/issues/5/comments --input in.json", cwd=directory))
+            for command in (
+                "cd sub && gh api repos/o/r/issues/5/comments --input in.json",
+                "pushd sub; gh api repos/o/r/issues/5/comments --input=in.json",
+            ):
+                with self.subTest(command=command):
+                    self.assertEqual(self._decision(command, cwd=directory), "ask")
+            # 絶対pathなら、`cd`があっても読める。
+            self.assertIsNone(self._decision(
+                f"cd sub && gh api repos/o/r/issues/5/comments --input {root / 'in.json'}",
+                cwd=directory))
+
+    def test_literal_bare_review_is_still_denied(self):
+        """読み切れない印があっても、literalに読めた`full`の無い`review`は`deny`のまま（下げない）。"""
+        for command in (
+            "gh api repos/o/r/issues/5/comments -f " + shlex.quote("body=" + self.REVIEW) + ' -H "X: $V"',
+            "gh api -X GET -XPOST repos/o/r/issues/5/comments -f " + shlex.quote("body=" + self.REVIEW),
+            "gh alias set rv x && gh pr comment 5 --body " + shlex.quote(self.REVIEW),
+            "curl https://api.github.com/x && gh pr comment 5 --body " + shlex.quote(self.REVIEW),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "deny")
+
+    def test_usual_forms_are_not_asked(self):
+        """普段の書き方は`ask`にならない（止めすぎの側の確かめ）。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "body.md"
+            body.write_text("thanks", encoding="utf-8")
+            payload = Path(directory) / "body.json"
+            payload.write_text(json.dumps({"body": "thanks"}), encoding="utf-8")
+            for command in (
+                f"gh pr comment 5 --body-file {body}",
+                f"gh issue comment 5 --body-file {body}",
+                f"cd {directory} && gh pr comment 5 --body-file {body}",
+                f"gh api -X PATCH repos/o/r/issues/1 --input {payload}",
+                "gh pr view 5 --json title,body",
+                "gh issue view 963 --comments",
+                "gh api repos/o/r/pulls/5/commits --paginate --jq '.[].sha'",
+                "gh api -H 'Accept: application/vnd.github+json' repos/o/r/pulls/5",
+                "gh api -X GET repos/o/r/commits/abc/check-runs -f 'check_name=CodeRabbit'",
+                "gh api repos/{owner}/{repo}/pulls/5",
+                "cd sub && gh api repos/o/r/pulls/5",
+                "gh alias list",
+                "curl -s https://example.com/",
+            ):
+                with self.subTest(command=command):
+                    self.assertIsNone(self._decision(command))
+
+    def test_any_expansion_in_api_is_asked_even_when_reading(self):
+        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`ask`にする（判断：TL）。
+
+        読むだけの変数を許す線（書き込みになりうる呼び出しだけで見る、素の変数だけを許す）は、
+        自己レビューの3巡目・4巡目で、そのたびに新しい素通りが出た。`shlex`は`$'raw-field'`を
+        `$raw-field`にするので、素の変数と見分けられない。**読むだけの呼び出しは、宛先と値を
+        literalで書けば通る。**
+        """
+        inner = "gh api repos/o/r/issues/5/comments -f body=x --jq .id"
+        for command in (
+            # 止めすぎの側（意図どおり）：読むだけの変数。
+            "gh api repos/$R/commits/$SHA/check-runs",
+            "gh api -X GET repos/$R/pulls/5",
+            'gh api "repos/o/r/pulls/$N/commits" --jq ".[].sha"',
+            # 書き込みの変数。
+            'gh api repos/o/r/issues/5/comments -f "body=$X"',
+            'gh api repos/$R/issues/5/comments -F "body=@$F"',
+            "gh api graphql -f 'query=query($o:String!){repository(owner:$o,name:\"r\"){id}}' -F o=x",
+            # 3巡目：置換・バッククォートの中の書き込み、固定の綴りで作るoption。
+            f'gh api "repos/o/r/pulls/$({inner})"',
+            f'gh api repos/o/r/pulls/5 --jq "$({inner})"',
+            f'gh api "repos/o/r/pulls/`{inner}`"',
+            f'gh api -X GET "repos/o/r/pulls/$({inner})"',
+            "gh api repos/o/r/issues/5/comments $'-f' 'body=hello'",
+            "gh api repos/o/r/issues/5/comments $\"-f\" 'body=hello'",
+            "gh api repos/o/r/issues/5/comments${IFS}-f${IFS}body=hello",
+            "gh api repos/o/r/issues/5/comments $'-X' $'POST'",
+            # 4巡目：中身が英字で始まる`$'…'`・`$"…"`、括弧の無い`$IFS`、optionを入れた変数。
+            "gh api repos/o/r/issues/5/comments --$'raw-field' 'body=hello'",
+            "gh api repos/o/r/issues/5/comments --$\"raw-field\" 'body=hello'",
+            "gh api $\"graphql\" --$'raw-field' 'query={viewer{login}}'",
+            "gh api repos/o/r/issues/5/comments$IFS-f$IFS'body=hello'",
+            "X=-f; gh api repos/o/r/issues/5/comments $X 'body=hello'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
 
 
 class GlobalOptionTests(unittest.TestCase):
