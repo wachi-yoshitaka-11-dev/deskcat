@@ -5,7 +5,7 @@
 //! 可動域、速度、加速度、`単一commandの最大変化量`、`Neutral位置`、受理するmotion名は
 //! **すべて呼び出し側から受け取る。**`docs/hardware/servo-safety-limits.md`の
 //! `動作制限`表はこれらの行が`TBD`であり、`docs/governance/hardware-safety-policy.md`の
-//! `値の決め方`は、servoの可動域を5項目に効く値に挙げている。
+//! `値の決め方`は、servoの可動域を5項目に効く値に挙げている。速度と加速度も`動作制限`表で`TBD`であり、一般値で埋めない。
 //! 確定は`HW-TBD-010`／`011`／`020`と Issue #18 の calibration である。
 //!
 //! **[`Default`]を数値付きで実装しない。**[`MotionCatalog::empty`]と

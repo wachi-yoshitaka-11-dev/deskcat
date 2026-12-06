@@ -268,9 +268,9 @@ fn string_limits_are_enforced_at_the_boundary() {
 
 /// 上限超過について、`encode_line`と`decode_line`が同じcodeを返す。
 ///
-/// **encodeに検査を足したことで、decode側の判定が要らなくなったわけではない。**
-/// 他実装が送ってきたlineは受信側でしか止められない。送信側の検査は追加であって
-/// 置き換えではないことを、両経路で同じcodeが返ることとして固定する。
+/// **encode側に検査があっても、decode側の判定は要る。**
+/// 他実装が送ってきたlineは受信側でしか止められない。送信側の検査は受信側の検査を
+/// 置き換えないことを、両経路で同じcodeが返ることとして固定する。
 #[test]
 fn encode_and_decode_reject_over_limit_fields_with_the_same_code() {
     let over_limit = Frame::new(
@@ -332,8 +332,8 @@ fn rejected_acks_without_a_code_are_refused_by_encode() {
 /// `ok`に`code`が付いていても拒否しない。
 ///
 /// §6が要求するのは「`rejected`の場合はcodeを含める」ことだけである。**これ以上に
-/// 厳しくすると、仕様上妥当なpeerが送るACKをencodeできなくなる。**送信前検証を
-/// 足したことで規則が強くなっていないことを、ここで固定する。
+/// 厳しくすると、仕様上妥当なpeerが送るACKをencodeできなくなる。**送信前検証が
+/// 仕様より強い規則になっていないことを、ここで固定する。
 #[test]
 fn ok_acks_may_carry_a_code() {
     let frame = Frame::new(

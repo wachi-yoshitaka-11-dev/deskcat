@@ -1537,8 +1537,8 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// いずれかを満たさない限り、RNGの出力は「pseudo-random only」と明記する。
 /// このfirmwareはWi-Fi／Bluetoothを一切初期化しない（`Peripherals::take()`は呼ぶが、
 /// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は、`docs/hardware/power-budget.md`の
-/// `ACCEL-01`／`ENV-01`単体bring-upの手順`条件(3)の根拠`が記録する走査である。
-/// `src`・`Cargo.toml`・`sdkconfig.defaults`でcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
+/// `ACCEL-01`／`ENV-01`単体bring-upの手順`条件(3)の根拠`が記録する走査で、
+/// `src`・`Cargo.toml`・`sdkconfig.defaults`はcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
 /// （呼ぶには`unsafe`が要る）。**したがって乱数側を使っても、
 /// 上記の非衝突要件に対する根拠のある確率は示せない。**
 ///
@@ -1580,8 +1580,8 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// # NVSが使えない場合
 ///
 /// `EspDefaultNvsPartition::take()`／`EspNvs::new`／`get_u32`／`set_u32`の
-/// いずれかが失敗した場合、`health.uptime_ms()`の下位32 bitへ縮退する
-/// 。**この経路では非衝突を主張しない。**
+/// いずれかが失敗した場合、`health.uptime_ms()`の下位32 bitへ縮退する。
+/// **この経路では非衝突を主張しない。**
 /// 値は起動からの経過時間であり、`generate_sid`より前に走る処理（bring-up）の所要時間が
 /// 起動ごとに大きく変わらなければ、起動ごとに近い小さい値になる。§3の要件を
 /// 満たさないまま`boot`を送る。エラーは`log::error!`で分類し、UART0（USB）の
@@ -1995,8 +1995,8 @@ struct I2cBringup {
 /// 外部moduleがpinを駆動していないことの非通電導通checkは済んでいない
 /// （同文書冒頭の項目一覧、(3)・(5)）。**したがってこの関数を
 /// 実機で動かす前に、これらの現物確認が要る。**
-/// [EXP-015](../../../docs/hardware/experiment-log.md)は、両moduleを
-/// GPIO25／GPIO26・`3V3`・`GND`へ配線して通電したと書いている。同記録は、`module電源pinの独立性`／
+/// **ただし、これらの確認の前に通電した記録がある。**[EXP-015](../../../docs/hardware/experiment-log.md)は、両moduleを
+/// GPIO25／GPIO26・`3V3`・`GND`へ配線して通電したと書いている。上の確認は、未通電の現物の話ではなく、残っている確認である。同記録は、`module電源pinの独立性`／
 /// `pin header対応`の確認（`docs/hardware/power-budget.md`の`ACCEL-01／ENV-01単体bring-upの手順`の
 /// 条件(5)(a)）が未達のまま、`Cb`が未測定のまま通電したと書いている。
 ///

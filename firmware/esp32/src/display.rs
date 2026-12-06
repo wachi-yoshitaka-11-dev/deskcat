@@ -50,8 +50,7 @@
 //!   読み出しdataを`SDA`（この配線では`MOSI`の線）へ出すと描いており、その場合は読み出しの
 //!   たびにcontrollerとESP32が同じ線を駆動しうる。moduleをどちらに設定しているかは、
 //!   moduleを改変しない方法では確かめられない。**読んでも識別に使えず、線の衝突の
-//!   おそれだけが残るため、読み出しのcodeを削除した。**読み出しのcodeは commit `213a107`
-//!   に残る。controllerの識別は、moduleのsilkと資料、およびこの節が挙げるcommandが実機で
+//!   おそれだけが残るため、読み出さない。**controllerの識別は、moduleのsilkと資料、およびこの節が挙げるcommandが実機で
 //!   期待どおりに効いたこと（`EXP-018`）で記録する。
 //! - Display Serial Interface Timing（4-line SPI system、§18.3.4 p.242）。
 //!   `twc`（write clock cycle）min 100ns → 最大10 MHz、`trc`（read clock cycle）min 150ns

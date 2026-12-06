@@ -327,8 +327,8 @@ impl RetryPolicy {
 /// `serial`の中のpath（`deskcatd::serial::config::DuplicatePolicy`）で使えるようにre-exportする。
 /// **既定値を持たず**、[`ReconnectPolicy::provisional`]や[`RetryPolicy::provisional`]の
 /// ような仮の値も持たない。
-/// **`DuplicatePolicy::new`のerror型は、[`ConfigError`]から`deskcat_core::protocol::DuplicatePolicyError`に
-/// 変わった。**[`ConfigError`]が要る呼び出し側は、下の`From`で変換する（`?`、`map_err(ConfigError::from)`）。
+/// **`DuplicatePolicy::new`のerror型は`deskcat_core::protocol::DuplicatePolicyError`である**（[`ConfigError`]ではない）。
+/// [`ConfigError`]が要る呼び出し側は、下の`From`で変換する（`?`、`map_err(ConfigError::from)`）。
 pub use deskcat_core::protocol::DuplicatePolicy;
 
 /// `DuplicatePolicy::new`の拒否（`deskcat_core::protocol::DuplicatePolicyError`）を、`serial`の
