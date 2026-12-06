@@ -5,7 +5,8 @@
 //! 可動域、速度、加速度、`単一commandの最大変化量`、`Neutral位置`、受理するmotion名は
 //! **すべて呼び出し側から受け取る。**`docs/hardware/servo-safety-limits.md`の
 //! `動作制限`表はこれらの行が`TBD`であり、`docs/governance/hardware-safety-policy.md`の
-//! 対応表が`サーボPWM、可動域、速度、加速度`を「一次資料または実測」の側へ置いている。
+//! 節が無くなる前の版（`af993458`）の対応表が`サーボPWM、可動域、速度、加速度`を「一次資料または実測」の側へ置いていた
+//! （今の同policyの`値の決め方`も、servoの可動域を5項目に効く値に挙げている）。
 //! 確定は`HW-TBD-010`／`011`／`020`と Issue #18 の calibration である。
 //!
 //! **[`Default`]を数値付きで実装しない。**[`MotionCatalog::empty`]と
