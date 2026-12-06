@@ -1,6 +1,6 @@
-// LED の床の部品（#829 作業リスト4 の B）。寸法は params.scad の「LED の押さえの部品と床の部品」の節。
-// 押さえの部品を掛けた後に、たるみの溝より後ろで下ろし、取っ手を押して赤と白の両端メスの筒の下へ
-// 後ろから水平に滑り込ませる（赤の下は、吊りの後ろで左へ渡した延ばし）。左右の縁を押さえの部品の唇に挟ませ、舌の上の爪を後ろの止めの前に落として止める。
+// LED の床の部品（#829 作業リスト4 の B）。寸法は params.scad の「LED の押さえの部品・線の受けの部品・床の部品」の節。
+// 線の受けの部品（led-tray.scad）を載せた後に、たるみの溝より後ろで下ろし、取っ手を押して赤と白の両端メスの筒の下へ
+// 後ろから水平に滑り込ませる（赤の下は、吊りの後ろで左へ渡した延ばし）。左右の縁を線の受けの部品の唇に挟ませ、舌の上の爪を後ろの止めの前に落として止める。
 // 座標は胴の内側（params.scad）。刷るときは床の下の面を下にする（PART="floor"）。
 //
 // 出力：openscad -D 'PART="floor"' -o led-floor.stl led-floor.scad
@@ -13,15 +13,19 @@ module led_floor_tongue() {
     fz = LED_FLOOR_Z;
     tg = LED_FLOOR_TONGUE;
     hd = LED_FLOOR_HANDLE;
-    st = LED_HOLD_STOP;
+    st = LED_TRAY_STOP;
     y1 = LED_FLOOR_Y[1];
     translate([tg[0][0], tg[1] - 0.5, fz[0]]) cube([tg[0][1] - tg[0][0], y1 - tg[1] + 0.5, fz[1] - fz[0]]); // 床へ 0.5 食い込ませる
     // 爪：前の面は斜め（差し込むとき止めに当たって舌を下へ押す）、後ろの面は垂直（抜けを止める）
     translate([st[0][0], 0, 0]) rotate([90, 0, 90]) linear_extrude(st[0][1] - st[0][0])
         polygon([[y1 - 1, fz[1]], [y1, fz[1]], [y1, fz[1] + LED_FLOOR_CLAW_H]]);
     // 取っ手：床と同じ高さの板（舌へ 1 食い込ませる）と、指で押す所
-    translate([hd[0][0], hd[1][0] - 1, fz[0]]) cube([hd[0][1] - hd[0][0], hd[1][1] - hd[1][0] + 1, fz[1] - fz[0]]);
-    translate([hd[0][0], hd[2][0], fz[0]]) cube([hd[0][1] - hd[0][0], hd[1][1] - hd[2][0], hd[2][1] - fz[0]]);
+    // 止めの後ろの端より後ろは LED_FLOOR_HANDLE_RAISE だけ高くする（差し込む途中に下がっても J8・W1 の線に当たらない）
+    hr = LED_FLOOR_HANDLE_RAISE;
+    translate([hd[0][0], hd[1][0] - 1, fz[0]]) cube([hd[0][1] - hd[0][0], hr[0] + 0.5 - (hd[1][0] - 1), fz[1] - fz[0]]);
+    translate([hd[0][0], hr[0], fz[0] + hr[1]]) cube([hd[0][1] - hd[0][0], hd[1][1] - hr[0], fz[1] - fz[0]]);
+    translate([hd[0][0], hr[0], fz[1] - 0.01]) cube([hd[0][1] - hd[0][0], 0.5, hr[1] + 0.02]); // 段のつなぎ
+    translate([hd[0][0], hd[2][0], fz[0] + hr[1]]) cube([hd[0][1] - hd[0][0], hd[1][1] - hd[2][0], hd[2][1] - fz[0] - hr[1]]);
 }
 
 // dy は後ろへずらした量（滑り込ませる途中の確かめ）。tongue_dz は舌を下げた量（爪が止めをくぐるとき。舌の根元を軸に回す）。
