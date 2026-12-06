@@ -1803,6 +1803,35 @@ class TopCheckoutGuardTests(unittest.TestCase):
             "hook が fetch した",
         )
 
+    def test_inherited_git_location_variables_are_ignored(self):
+        """読み先を変える環境変数が別の repository を指していても、上の checkout の HEAD で決める。
+
+        別の repository は HEAD と `origin/develop` が同じにしてある。変数が効くと、遅れた上の checkout を
+        「同じ」と読んで通してしまう（#877 の CodeRabbit の指摘）。
+        """
+        other = str(Path(self.directory) / "other")
+        os.mkdir(other)
+        _git(other, "init", "--quiet", ".")
+        (Path(other) / "a.md").write_text("a\n", encoding="utf-8")
+        _git(other, "add", "a.md")
+        _git(other, "commit", "--quiet", "-m", "other")
+        _git(other, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self._top_at(self.old)
+        git_dir = str(Path(other) / ".git")
+        for environment in (
+            {"GIT_DIR": git_dir},
+            {"GIT_DIR": git_dir, "GIT_WORK_TREE": other},
+            {"GIT_COMMON_DIR": git_dir},
+            {"GIT_DIR": git_dir, "GIT_INDEX_FILE": str(Path(git_dir) / "index"),
+             "GIT_OBJECT_DIRECTORY": str(Path(git_dir) / "objects")},
+        ):
+            with self.subTest(environment=sorted(environment)):
+                code, output = _invoke(self.hook, "gh pr merge 5", cwd=self.work, environment=environment)
+                self.assertEqual(code, 0)
+                self.assertIsNotNone(output, "別の repository を読んで通してしまった")
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn(self.old[:12], _reason(output))
+
     def test_hook_in_linked_worktree_is_not_checked(self):
         """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。"""
         self._top_at("trunk")

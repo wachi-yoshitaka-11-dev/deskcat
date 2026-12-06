@@ -49,6 +49,10 @@ fallback で worktree の hook が起動された場合である。worktree の 
 **判定は字句だけで行う。**`gh` の呼び出しの拾い方と、拾えない形（`sh -c` の内側、1行の `$(...)`
 など）は `command_line.py` と CONTRIBUTING の「取り切れていないもの」が持つ。
 
+**git は、受け継いだ読み先の環境変数（`GIT_DIR`、`GIT_WORK_TREE`、`GIT_INDEX_FILE` など。一覧は
+`GIT_LOCATION_ENV`）を消して呼ぶ。**残すと、`git -C` で上の checkout を指しても別の repository を読み、
+その HEAD と `origin/develop` が同じなら、上の checkout が遅れていても通してしまう。
+
 **比べるのは commit だけで、上の checkout の未 commit の変更は見ない。**SHA が同じでも、
 `scripts/hooks/` に手の変更があれば、その版で走る。この Issue の対象外とする。
 
@@ -69,6 +73,7 @@ PM に知らせるよう書く。この hook は上の checkout を自動では�
 """
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -83,6 +88,16 @@ TRUNK = "origin/develop"
 TRUNK_BRANCH = "develop"
 # git の呼び出しの合計の上限（秒）。settings.json の timeout（30秒）より短くする。
 GIT_BUDGET_SECONDS = 15
+# git の読み先（repository・作業ツリー・index・object・ref・設定）を変える環境変数。hook の process が
+# 受け継いでいると、`git -C CHECKOUT_ROOT` でも別の repository を読む（#877 の CodeRabbit の指摘）。
+# 一覧は `git rev-parse --local-env-vars`（git 2.43）の出力に、ref の名前空間と探し方を変える3つを足したもの。
+GIT_LOCATION_ENV = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+    "GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
+    "GIT_SHALLOW_FILE", "GIT_COMMON_DIR",
+    "GIT_NAMESPACE", "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+)
 
 
 def _write_subcommands():
@@ -120,6 +135,9 @@ class _Git:
 
     def __init__(self):
         self.deadline = time.monotonic() + GIT_BUDGET_SECONDS
+        # 受け継いだ読み先の変数を消し、`CHECKOUT_ROOT` そのものを読む。`GIT_CONFIG_KEY_<n>`／
+        # `GIT_CONFIG_VALUE_<n>` は `GIT_CONFIG_COUNT` が無ければ読まれない。
+        self.env = {key: value for key, value in os.environ.items() if key not in GIT_LOCATION_ENV}
 
     def run(self, *args, check=True):
         """標準出力を返す。`check` が偽なら、終了コード 1 で `None` を返す（`--is-ancestor` など）。"""
@@ -130,7 +148,7 @@ class _Git:
             result = subprocess.run(
                 ["git", "-C", str(CHECKOUT_ROOT), *args],
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
-                timeout=remaining, check=False,
+                timeout=remaining, check=False, env=self.env,
             )
         except subprocess.TimeoutExpired:
             raise GitError(f"git {args[0]}: timeout（{GIT_BUDGET_SECONDS}秒の上限）") from None
