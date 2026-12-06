@@ -157,7 +157,8 @@ module lcd_slack_checks() {
                 assert(worst(A, bd) >= LCD_SLACK_MIN[1], str("束 ", bd, "、±", A, "° で LCD の線の余りが下限を割る：", worst(A, bd)));
             assert(smax >= LCD_SLACK_MIN[1], str("束 ", bd, "、±", NECK_CABLE_MAX, "° で LCD の線の余りが下限を割る：", smax));
         }
-        // LED の押さえの部品と床の部品（#829 作業リスト4 の B。判断：TL、2026-12-06）が、束の道から LED_BUNDLE_GAP 以上離れる。
+        // LED の押さえの部品と床の部品（#829 作業リスト4 の B。判断：TL、2026-12-06）が、左右に動ける幅（LED_HOLD_SHIFT_X、
+        // LED_FLOOR_SHIFT_X。led_bundle_boxes の箱は、その分だけ x に広げてある）の最悪でも、束の道から LED_BUNDLE_GAP 以上離れる。
         // 束の道は、ふたの留め位置（束の太さと誤差 TIE_DS ごと）から B2 の挿し口（向き4通りの全部）へのまっすぐな線とみなす
         // （首の角度とたるみは見ない）。箱との距離は線の上で凸なので、三分探索で最小を探す（60回で幅は 1e-10 以下）
         box_d = function (b, p) norm([for (k = [0 : 2]) max(0, b[k][0] - p[k], p[k] - b[k][1])]);
