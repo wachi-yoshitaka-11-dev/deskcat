@@ -69,7 +69,7 @@ pub const I2C_TRANSACTION_TIMEOUT_MS: u64 = 100;
 /// `DISP-01`のbring-upで、単色fillの各色と向きのpatternを表示したまま保つ時間（milliseconds）。
 ///
 /// bring-upの確認（単色fill、color order、四隅とorientation）を写真で残すための待ちである。
-/// 待たないと、各色を描いた直後に次の色を描き、patternも描いた直後にdriverのDropでbacklightが消えるので、
+/// 待たないと、各色を描いた直後に次の色を描き、patternも描いた直後にdriverのDropでbacklightが消える（`docs/hardware/experiment-log.md`の`EXP-017`。sourceの読解による説明であり実測ではない）ので、
 /// 人が撮る時間が無い。
 ///
 /// **一般値である。一次資料に基づく値ではない。**表示を保つ時間は

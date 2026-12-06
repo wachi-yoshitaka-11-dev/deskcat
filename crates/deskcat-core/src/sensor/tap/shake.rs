@@ -14,8 +14,8 @@
 //!
 //! `THRESH_ACT`（address 0x24、unsigned、62.5 mg/LSB、0は予期しない動作になりうる）、`ACT_INACT_CTL`（address 0x27。D7が
 //! ACT ac/dc、D6〜D4が`ACT_X`／`Y`／`Z` enable）、`INT_ENABLE`と`INT_SOURCE`のD4（Activity）は、**Analog Devices ADXL345 Data Sheet
-//! Rev. E**（`datasheet.octopart.com`が配る販売店の写し）による。
-//! ac結合の記述（`ACT_INACT_CTL`の節）も同じRev. Eによる。**公式のRev. Gとは照合していない**（CLIから取得できない）。`docs/hardware/sensor-datasheet-notes.md`にも同じことを書いた。
+//! Rev. E**（`datasheet.octopart.com`が配る販売店の写し。2026-11-11にPDFから文字を抽出して読んだ）による。
+//! ac結合の記述（`ACT_INACT_CTL`の節）は、同じRev. Eを2026-11-15に読み直した。**公式のRev. Gとは照合していない**（CLIから取得できない）。`docs/hardware/sensor-datasheet-notes.md`にも同じことを書いた。
 //!
 //! # 値の扱い
 //!

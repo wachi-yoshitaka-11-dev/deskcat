@@ -53,7 +53,7 @@
 //! | `env-sample-16` | BME280のChip IDが一致した場合だけ補正係数を読み、forced測定を1回行う。raw・補償値・faultはUART0にlog | 単独指定のみ。実機未確認で通電不可。Pi linkのpayloadは変更しない |
 //! | `env-sample-16-slow` | `env-sample-16`に加え、BME280の温度・気圧・湿度のoversamplingを×16にして変換を遅くする（Bosch §9.1でmax 112.8 ms）。変換の所要時間を`env_conversion`としてlogする | `env-sample-16`を含み、同じく単独指定のみ。実機未確認で通電不可 |
 //! | `env-sample-16-repeat` | `env-sample-16-slow`に加え、×16の変換を最初の変換の開始から30秒、130 ms周期で繰り返し、変換がheartbeatの時刻を何度もまたぐ状態を作る（「遅い変換が上位taskをblockしない」の観察用）。`env_conversion`は毎回`seq`・`started_ms`付きで、`env_raw`・`env_reading`は1回目だけlogする | `env-sample-16-slow`を含み、同じく単独指定のみ。実機未確認で通電不可 |
-//! | `accel-sample-15` | ADXL345のDevice IDが`0xE5`のときだけ、±2 g・100 Hz・FIFO Streamの連続測定を設定し、raw値と窓ごとの統計をUART0にlog（`crate::accel_sample`）。tapの機能は止める（`INT_ENABLE`＝0） | 単独指定のみ。通電は1回だけ（`EXP-033`）で、新しい書き込みを含む構成の通電手順と承認は未確定。Pi linkのpayloadは変更しない |
+//! | `accel-sample-15` | ADXL345のDevice IDが`0xE5`のときだけ、±2 g・100 Hz・FIFO Streamの連続測定を設定し、raw値と窓ごとの統計をUART0にlog（`crate::accel_sample`）。tapの機能は止める（`INT_ENABLE`＝0） | 単独指定のみ。通電は2026-10-17の1回だけ（`EXP-033`）で、新しい書き込みを含む構成の通電手順と承認は未確定。Pi linkのpayloadは変更しない |
 //! | `touch-sample-14` | `TOUCH-01`（XPT2046）の raw 読み出し。SPI3（GPIO18/23/19）、`TOUCH-CS`＝GPIO21、`TOUCH-IRQ`＝GPIO34 で X・Y・Z1・Z2 を読み、IRQ の level とあわせて UART0 に log（`crate::touch`）。`T_IRQ` の変化の時刻と、console から受けた `MARK` の時刻も log する（操作との突き合わせ用）。LCD は初期化せず、`LCD-CS`（GPIO22）を High に固定する。状態機械は配線しない | 単独指定のみ。touch 用 5 本を足した配線で、`EXP-038`（develop `79f29ea`。raw を取った）と `EXP-041`（develop `b9a04e8`。`T_IRQ` の変化と `MARK` の log、`crate::spi_port` の bus の持ち方を含む版で、`MARK` 31 件に `touch_mark` 31 件、SPI の失敗 0 件）の版を実機に書き込んで動かした。次の通電・書き込みにも実機側の新たな承認が要る。Pi link の payload は変更しない |
 //! | `touch-lcd-14` | LCDを初期化して点灯し、表情（neutral→happy→surprised）を帯1本ずつ塗り続けながら、同じSPI host（SPI3）で`TOUCH-01`のrawを読む（「LCD通信による許容できないdata lossがない」ことの観察用、`crate::touch_lcd`）。LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る。帯の途中ではタッチを読まない。console（stdin）は読まず、`MARK`は受け付けない（`T_IRQ`の変化は`touch-sample-14`と同じくlogする）。状態機械は配線しない | 単独指定のみ。**製品buildも同じ共有の型を使う。busを握り続ける型は`touch-sample-14`だけ**（`crate::spi_port`）。`set_expression`は`hardware_unavailable`で拒否する。`EXP-041`で、develop `b9a04e8`の版を、LCDのVCC・9本・touch用5本が挿さった配線に書き込み、157秒動かした（帯7000本、`lcd_errors_total=0`、`touch_spi_errors_total=0`、LCDの乱れは目視の申告に無い）。次の通電・書き込みにも実機側の新たな承認が要る。Pi linkのpayloadは変更しない |
 //! | `bringup-display-13` | LCDの初期化、backlightの点灯、単色fillと四隅pattern | 表情とtapは有効にしない。描画の間のPi linkの受信とheartbeatは`crate::display_test`のmodule docを参照 |
@@ -85,7 +85,7 @@
 //!
 //! 実機へflashして確認するのは人間の監視下で行う別工程である（[Hardware Safety
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
-//! 操作」）。`35bcc36`の
+//! 操作」）。2026-09-22に`35bcc36`の
 //! buildで`ACCEL-01`／`ENV-01`へ初回通電し、Device ID読み出しに応答を得た記録が
 //! [EXP-015](../../../docs/hardware/experiment-log.md)にある。それより後のbuildの実機の記録は、
 //! 構成ごとに同じ文書の`EXP-021`（`tap-21`）、`EXP-033`（`accel-sample-15`）などにあり、記録の無い構成は実機で動かしていない。
@@ -152,7 +152,7 @@
 //! featureなしの製品buildもLCDを使う。`bringup-display-13`は、
 //! 試験構成で単色fill・四隅patternを描くモードを選ぶ。
 //!
-//! **もう一つは、`#461`が認めたESP32`3V3` pinからの通常接続である。**
+//! **もう一つは、`#461`（2026-09-23）が認めたESP32`3V3` pinからの通常接続である。**
 //! `ACCEL-01`／`ENV-01`と同じ経路（B-2bではなく`3V3` pin）であり、
 //! B-2bの前提2点は`3V3` pin経路には掛からない。**`3V3` pin経路での`DISP-01`
 //! bring-up手順は[power-budget.md](../../../docs/hardware/power-budget.md)の
@@ -575,7 +575,7 @@ const ENV_I2C_ADDRESS: u8 = 0x76;
 /// I2C busのbaudrate。Standard-mode（100 kHz）。
 ///
 /// [`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
-/// `初回bring-upのmode決定`節が、初回bring-upで採るmodeをStandard-mode（100 kHz）と決めている。
+/// `初回bring-upのmode決定`節「2026-09-06に、初回bring-upで採るmodeをStandard-mode（100 kHz）と決定した」。
 /// 同節が根拠（実効pull-up 約2.42 kΩは規定`Cb`上限でもStandard-modeの
 /// rise time制約を満たす。Fast-modeは成立しない）。**ただし同節が明記するとおり、
 /// 「rise timeの制約に余裕がある」ことと「実効抵抗がStandard-modeの規定範囲内にあることの
@@ -1990,7 +1990,7 @@ struct I2cBringup {
 ///
 /// **bus配線の確認も残っている。**`ACCEL-SDA`／`ACCEL-SCL`の外部pull-upは
 /// breadboardへ実装済みだが（`docs/hardware/gpio-assignment.md`の`競合check`節の
-/// 受け入れchecklist「すべての外部pull-upが3.3Vへ接続され」の項目）、
+/// 受け入れchecklist「すべての外部pull-upが3.3Vへ接続され」の項目、2026-09-07）、
 /// I2C実効pull-upが有効範囲内であることの確認（`Cb`未測定）と、ESP32電源投入前に
 /// 外部moduleがpinを駆動していないことの非通電導通checkは済んでいない
 /// （同文書冒頭の項目一覧、(3)・(5)）。**したがってこの関数を

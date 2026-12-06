@@ -16,7 +16,8 @@
 //!
 //! 一次資料は**ILI9341 Datasheet V1.11**
 //! （<https://cdn-shop.adafruit.com/datasheets/ILI9341.pdf>、
-//! sha256 `a9bbfdf6d078f54a6aca7a56cba91246905358d3a4ed738817bfd3f582b5741c`。
+//! sha256 `a9bbfdf6d078f54a6aca7a56cba91246905358d3a4ed738817bfd3f582b5741c`、2026-09-17取得。
+//! 2026-09-28に取り直して同じsha256であることを確かめた。
 //! `docs/hardware/gpio-assignment.md`が§18.2.1・§12.1／§12.2を既に引用しているものと同一文書）。
 //!
 //! - Software Reset (01h、§8.2.2 p.90)。**書込み後5msec待つ**（同節`Restriction`）。

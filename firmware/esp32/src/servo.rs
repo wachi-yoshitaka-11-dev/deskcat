@@ -76,7 +76,7 @@
 //!
 //! **例外は`bench-servo-test-17`の`Sg90::move_to_angle_once`である。**limiterを通らない。
 //! 同featureのbuildでだけcompileされる。このbuildはservoの初回の駆動のためのものであり、
-//! `servo-safety-limits.md`の`承認の状態`の項目6と
+//! `servo-safety-limits.md`の`承認の状態`の項目6（2026-09-28、ユーザーの決定）と
 //! `測定のための駆動`節が定める、狭い仮の制限で強制する単発のbuildである（1回の起動で1 command、
 //! 動作角のclamp、露出時間の後にdutyを0、NVSのlatch。`main.rs`の`run_servo_bench_test`）。
 //! **clampの幅は一次資料にも実測にも基づかない暫定値であり**（`crate::config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`）、

@@ -20,7 +20,8 @@ serde_json = { version = "1", default-features = false, features = ["alloc", "ra
 # `safety::limiter`の`braking_velocity`が使う`sqrt`と`floor`は、`f32`のmethodとしてはstdにしか無く、
 # coreのfloat mathはまだstableでない。no_stdで同じ計算をするために使う。
 # 保守はRustのprojectの`rust-lang/compiler-builtins`、ライセンスはMIT。
-# `Cargo.lock`（rootと`firmware/esp32`）はどちらも0.2.16に固定している。
+# 保守状況（crates.ioのAPIで2026-12-04に確かめた）：使う0.2.16は2026-01-24公開で、その時点の最新。
+# 直近90日のdownloadは約2億。`Cargo.lock`（rootと`firmware/esp32`）はどちらも0.2.16に固定している。
 # 代替：
 # - coreの`f32::sqrt`／`floor`：no_stdでは使えない（上のとおり、まだstableでない）。
 # - `num-traits`の`Float`：no_stdでは`libm` featureで、結局このcrateを呼ぶ。依存が1つ増えるだけである。

@@ -11,7 +11,7 @@
 //! すべて UART0 の log。`accel_raw` は設定後の最初の [`RAW_LOG_SAMPLES`] 件（warm-up を除く）の
 //! 生値（LSB）。`accel_window` は [`WINDOW_SAMPLES`] 件ごとの平均・標準偏差（mLSB は LSB の 1/1000）と
 //! 最小・最大（LSB）。[`WINDOWS`] 窓で終わる。**この file の現在の手順は、実機で動かした記録が無い。**
-//! 実機へ書き込んだ版（`docs/hardware/experiment-log.md` の `EXP-033`）は、`INT_SOURCE` の Overrun を
+//! 2026-10-17 に実機へ書き込んだ版（`docs/hardware/experiment-log.md` の `EXP-033`）は、`INT_SOURCE` の Overrun を
 //! FIFO の読み出しの**後**に読み、連続失敗の数え方も今と違う。`mean_mg_typ` も、平均を LSB へ切り捨ててから換算していた（今は mLSB から 1 回の丸めで換算する）。
 //!
 //! # 確かめていないこと

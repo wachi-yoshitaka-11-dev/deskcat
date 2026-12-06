@@ -7,7 +7,7 @@
 //!
 //! 製品buildは、`crate::env_report::EnvReporter`が同じdriverを呼んで60 sごとに測る（`crate::i2c_bus`でtapとbusを共有する）。
 //! `main()`は`crate::run_i2c_bringup`からこのdriverを呼び、生byteをlogへ出す
-//! （一致判定はしない。`main.rs`のmodule doc参照）。**`35bcc36`のbuildをESP32へ書き込み、ESP32`3V3` pin給電で
+//! （一致判定はしない。`main.rs`のmodule doc参照）。**2026-09-22に、`35bcc36`のbuildをESP32へ書き込み、ESP32`3V3` pin給電で
 //! `ACCEL-01`／`ENV-01`へ初回通電して、この読み出しに応答を得た**（生byte `0x60`。
 //! 一致判定はしていない。記録は[EXP-015](../../../docs/hardware/experiment-log.md)が正本であり、
 //! **ここへ再掲しない**）。**それより後の変更を含むbuildは、実機で動かした記録が無い。**
@@ -30,7 +30,7 @@
 //! [`Bme280`]は自分のI2C addressだけを持ち、各methodは呼び出し側が渡す
 //! `&mut I2cDriver`を借りる。
 //!
-//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節）。ESP32内蔵のweak pull-upは有効にしない。同文書の`I2C busの実効
+//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節、2026-09-06決定）。ESP32内蔵のweak pull-upは有効にしない。同文書の`I2C busの実効
 //! pull-up`節が導出したpull-up値（ADXL345側`01C`並列5.00 kΩ ∥ 外部4.7 kΩ ≈ 2.42 kΩ）は
 //! 外部pull-upだけを前提にしており、ESP32内蔵pull-up（typ 45 kΩ）を含めていないため。
 //!

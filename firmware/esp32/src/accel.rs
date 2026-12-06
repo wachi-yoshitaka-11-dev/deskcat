@@ -18,7 +18,8 @@
 //! 各methodは呼び出し側が渡す`&mut I2cDriver`を借りる。**`ENV-01`のdriverと重複する
 //! コードがあっても、2つしか無いうちは共通化しない**（3つ目が来たら検討する）。
 //!
-//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節。
+//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節、
+//! 2026-09-06決定。
 //! [`crate::env`]と同じ根拠。**ここへ再掲しない**）。
 //!
 //! # I2C addressについて
@@ -52,7 +53,7 @@
 //!   生byteを返すだけで、ADXL345であると断定しない）。
 //!
 //! `main()`は`crate::run_i2c_bringup`からこのdriverを呼び、生byteをlogへ出す
-//! （`run_i2c_bringup`は一致判定をしない。`tap-21`付きbuildでは呼び出し側の`start_tap`が判定する。`main.rs`のmodule doc参照）。**`35bcc36`のbuildをESP32へ書き込み、ESP32`3V3` pin給電で
+//! （`run_i2c_bringup`は一致判定をしない。`tap-21`付きbuildでは呼び出し側の`start_tap`が判定する。`main.rs`のmodule doc参照）。**2026-09-22に、`35bcc36`のbuildをESP32へ書き込み、ESP32`3V3` pin給電で
 //! `ACCEL-01`／`ENV-01`へ初回通電して、この読み出しに応答を得た**（生byte `0xe5`。
 //! 一致判定はしていない。記録は[EXP-015](../../../docs/hardware/experiment-log.md)が正本であり、
 //! **ここへ再掲しない**）。**それより後の変更を含むbuildの実機の記録は、tap用の`configure_tap`が`EXP-021`（`read_int_source`は`EXP-021`と`EXP-033`の両方で動いた）、連続測定用の`configure_sampling`・`read_fifo_status`・`read_sample_bytes`が`EXP-033`にある（`EXP-033`で書き込んだ版は、overrunの確認の位置などが今のcodeと違う。`crate::accel_sample`のmodule doc）。それ以外の変更を含むbuildは、実機で動かした記録が無い。**
