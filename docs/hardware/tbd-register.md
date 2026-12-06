@@ -126,7 +126,7 @@
 
 2026-11-10（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)）：featureなしの製品buildの通電は、`touch`の5本の挿し有無にかかわらず、`XPT2046`が`touch panel`へ流す駆動電流に上界が無く、[power-budget.md](power-budget.md#製品buildfeatureなしの通電の条件)が`TBD`として持つ。この行が問う`MSP2807`の電流の上限とは別の未確認で、この行の状態は変えない。
 
-2026-12-07（[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）：上の`TBD`のうち、`touch`の`T_CS`を挿した配線で`XPT2046`が駆動しうる時間の割合の上界（平均0.38 %以下、compile時に1 %以下を確かめる）は、資料とコードの行で決めた。駆動の瞬間の電流の上界は、`XPT2046`の資料の50 mAが使う側への要求であり、`touch panel`の層の抵抗が探した資料のどれにも無いので、`TBD`のまま残る（[power-budget.md](power-budget.md#製品buildfeatureなしの通電の条件)の`残るTBD`）。製品buildは通電しない。この行の状態は変えない。
+2026-12-07（[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）：上の`TBD`のうち、`touch`の`T_CS`を挿した配線で`XPT2046`が駆動しうる時間の割合の上界（平均0.38 %以下、compile時に1 %以下を確かめる）は、資料とコードの行で決めた。駆動の瞬間の電流の上界は、`XPT2046`の資料の50 mAが使う側への要求であり、`touch panel`の層の抵抗が探した資料のどれにも無いので、`TBD`のまま残る（[power-budget.md](power-budget.md#製品buildfeatureなしの通電の条件)の`残るTBD`）。製品buildは通電しない。この`TBD`を扱う先は[#998](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/998)である。この行の状態は変えない。
 
 ### HW-TBD-025
 

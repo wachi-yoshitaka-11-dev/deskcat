@@ -885,11 +885,13 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 ##### 製品build（featureなし）の通電の条件
 
-[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)で、駆動の時間の割合の上界までは資料とコードの行で決めた（下の`分かったこと`）。残る`TBD`は、駆動の瞬間の電流の上界である（下の`残るTBD`）。
+[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**
 
 **`DISP-01`追加接続の手順の条件(2)は、この`TBD`の理由ではない。**条件(2)の本文が挙げる理由は、`#13`のbring-upの受け入れ条件（初期化・fill・四隅・timing）を確かめる材料であり、電流や熱の条件ではない。製品buildは、その試験を行わない。
 
-**残るTBD。**製品buildは`TOUCH-CS`（GPIO21）で`XPT2046`を読み（`firmware/esp32/README.md`の「build構成と通電」の表）、`XPT2046`は変換の間`touch panel`を駆動する。**駆動の瞬間の電流に、資料の上界が無い。**`XPT2046`の資料の`X`・`Y`の駆動電流の50 mA（100 ms保持）は、同表の注2が使う側に求める値（「50 mAを超えない」）であり、chipが電流を縛る値ではない。駆動switchの導通抵抗（`YP`・`XP`が5 Ω、`YN`・`XN`が6 Ω）は、min・maxの欄が無く、上界にならない。`touch panel`の層の抵抗は、下の`探した資料`のどれにも無い。この上界が決まれば、下の割合の上界と掛けて平均の熱を出し、瞬間の値で`3V3` railの頂点を出せる。平均の熱には、変換の外の`XPT2046`の電流（下の(1)から、合わせて約0.9 mA）を足す。内部参考onの780 µAと約20 µA（約0.80 mA。`PD`＝00の制御byteを一度も送らない経路では、referenceがonのまま残る。power-downの3 µAは`DCLK`＝`IOVDD`の条件で、Mode 0のidleは`DCLK`がlowなので当たらない）、`PENIRQ`のpull-up（3.366 V ÷ 36 kΩ ≈ 93.5 µA）、静止電流650 µA × 割合である。`U2`の電流制限（`Ilimit` min 1.25 A／max 1.6 A。UMW `LD1117`の資料p.5の`Current limitting`行で、`Conditions`の欄は空。この文書の`B-2a`の`実施条件（保護）`の行）は、上界に使わない。`U2`が電流制限に入ると出力の電圧が落ち、`U2`の降下が入力側へ寄ると推定する（電流制限での出力のふるまいは資料に無い）。そうなると、下の`3V3 pinの限界（2026-12-06）`の熱の式（`Vdrop` 1.7 V）が当たらず、railも許容の下限を割りうる。50 mAを超える電流は、経路の部品（`XPT2046`）の電流の上限に当たる（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)）。
+**残るTBD。**製品buildは`TOUCH-CS`（GPIO21）で`XPT2046`を読み（`firmware/esp32/README.md`の「build構成と通電」の表）、`XPT2046`は変換の間`touch panel`を駆動する。その瞬間の電流は、資料で決まらない。`touch panel`の層の抵抗が、下の`探した資料`のどれにも無いためである（`XPT2046`の資料の駆動電流の50 mAは、同表の注2が使う側に求める値で、chipが電流を縛る値ではない）。瞬間の電流の上界が決まれば、下の割合の上界と合わせて、熱とrailを確かめられる。
+
+この`TBD`を扱う先は[#998](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/998)（実際に流れる値が資料で決まらないときの、所有者の1件ごとの受け入れによる通電を、policyに足すかを決める）である。
 
 **探した資料（2026-12-07、[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）。**どれにも`touch panel`の層の抵抗は無い。PDFのsha256は、この文書の`DISP-01`の資料の記録と一致した。
 - LCDWIKI `2.8inch SPI Module MSP2807 User Manual`（Rev1.0、`https://www.lcdwiki.com/res/MSP2807/2.8inch_SPI_Module_MSP2807_User_Manual_EN.pdf`、sha256 `0e0d3e57ca24213841907d845e509545819ec7303f0f43584c521a3f57a1d72c`）。
@@ -899,9 +901,9 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 - LCDWIKIの製品の頁（`http://www.lcdwiki.com/2.8inch_SPI_Module_ILI9341_SKU:MSP2807`）。
 - panel `HSD028309 A2`のメーカーの資料は、見つからなかった。
 
-**分かったこと。**(1)と(4)は資料、(2)と(3)はコードの行である。
+**資料とコードで決まったもの（[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）。**(1)と(4)は資料、(2)と(3)はコードの行である。
 
-1. **資料**（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`行・`IRQ polarity／type`行・`Reset／起動sequence`行。XPTEKの`表1 XPT2046電気特性表`）。`PD`＝00は変換の間だけ上電し、`CS`をhighにすると直ちにpower-downに入る。静止電流は内部参考offでmax 650 µA、内部参考onで780 µA（max欄なし）、power-downは3 µA（条件は`CS`＝`DCLK`＝`DIN`＝`IOVDD`）。電源投入後は、`PD1`＝0を書くまでreferenceがonのままで、`PD0`＝0を書くまで約20 µAを流す。`PENIRQ`の内部pull-upは36〜67 kΩ。
+1. **資料**（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`行・`IRQ polarity／type`行・`Reset／起動sequence`行。XPTEKの`表1 XPT2046電気特性表`）。`PD`＝00は変換の間だけ上電し、`CS`をhighにすると直ちにpower-downに入る。
 2. **コード。**制御byteは`PD`＝00である（`crates/deskcat-core/src/sensor/touch.rs`の`control_byte`）。1回の変換は、`TOUCH-CS`をlowにして3 byte（24 clock）を1回転送し、成否によらずhighへ戻す（`firmware/esp32/src/touch.rs`の`convert`）。製品buildで`XPT2046`へ転送するのは`StrokeDetector::read_sample`だけで、`STROKE_CHANNELS`の3回である。その`poll`は転送の前に次の時刻を`POLL_INTERVAL_MS`（20 ms）後に決め、呼び出し元は`firmware/esp32/src/main.rs`のmain loopの1か所である。時刻（`health.uptime_ms()`）はmsの切り捨てで、次の時刻は`now_ms`＋20から決まり、遅れを取り戻さないので、変換は平均で19 msに最大1回である（変換どうしの間隔は、転送が遅れればそれより短くなりうるが、熱に効くのは平均である）。clockは`SPI_CLOCK_HZ`（1 MHz。下の`SPIのclock`）。busはDMAなし（`main.rs`の`DriverConfig::new()`）で、`esp-idf-hal` 0.46.2は64 byte以下の転送を`spi_transaction_t`の1個にする（`SpiDeviceDriver::transfer`から`spi_transfer_equal_transactions`）。
 3. **compile時の検査。**`firmware/esp32/src/touch.rs`の`MAX_TOUCH_DRIVE_DUTY_PPM`（1 %）。`STROKE_CHANNELS`の数 × 24 clock ÷ `SPI_CLOCK_HZ` ÷（`POLL_INTERVAL_MS` − 1 ms）がこれを超えるとbuildが止まる。**検査が見るのは、この3つの定数だけである。**`read_sample`は`STROKE_CHANNELS`をloopで変換し、`convert`を呼ぶのはそこだけだが、`poll`が`read_sample`を1回だけ呼ぶことは、上の(2)のコードの行で確かめたことであり、compile時には縛らない。
 4. **資料（ESP32のSPI）：1回のSPIの操作は、始めてから終わるまでhardwareが1回のburstで送る。**[ESP32 Technical Reference Manual](https://documentation.espressif.com/esp32_technical_reference_manual_en.pdf) Version 5.9（Espressif、2026-12-06取得、sha256 `1007b90e6fafc16541d693d7444b63e1c5b01e46e60cce9b6810e02340a64b82`）による。
@@ -917,7 +919,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 **SPIのclock（確かめたこと）。**実際のclockは、資料の式とコードの行で1 MHzに決まる。[ESP32 Technical Reference Manual](https://documentation.espressif.com/esp32_technical_reference_manual_en.pdf) Version 5.9の20.4節は、masterのclockを`APB_CLK`を(`SPI_CLKCNT_N`＋1)(`SPI_CLKDIV_PRE`＋1)で割った値とし、7.2節の`Table 7.2-2`はCPU_CLKの160 MHzを`PLL_CLK`（320 MHz）÷ 2で作り、`Table 7.2-4`はCPU_CLKの源が`PLL_CLK`なら`APB_CLK`を80 MHzとする。ESP-IDF v5.5.3では、CPUの周波数の既定は160 MHz（`components/esp_system/port/soc/esp32/Kconfig.cpu`の`default ESP_DEFAULT_CPU_FREQ_MHZ_160`）で、`rtc_clk.c`は160 MHzを`SOC_CPU_CLK_SRC_PLL`の320 MHz ÷ 2で作る。power managementは既定でoff（`components/esp_pm/Kconfig`の`PM_ENABLE`の`default n`）である。`firmware/esp32/sdkconfig.defaults`は、どちらも変えていない。SPIのclockの源の既定はAPB（`components/soc/esp32/include/soc/clk_tree_defs.h`の`SPI_CLK_SRC_DEFAULT = SOC_MOD_CLK_APB`）で、`spi_master.c`の`spi_bus_add_device`はその周波数を`esp_clk_tree_src_get_freq_hz`で読む。`components/hal/esp32/clk_tree_hal.c`は、CPUの源が`PLL`なら`CLK_LL_AHB_MAX_FREQ_MHZ`（`clk_tree_ll.h`で80 MHz）を返す。ESP32は前段の分周を持たない（`spi_ll.h`に`SPI_LL_SUPPORT_CLK_SRC_PRE_DIV`が無い）。`spi_ll.h`の`spi_ll_master_cal_clock`は、n＝2〜64について`pre`＝round(80 MHz ÷ n ÷ 1 MHz)とし、誤差が最も小さい組（同じなら大きいn）を選ぶ。80 MHz ÷ (2 × 40)＝1 MHzで誤差0になり、n＝40、`pre`＝2を選ぶ。**この決定は、`sdkconfig.defaults`がCPUの周波数とpower managementを既定のままにしている間に限る。**変えたら、この段落を見直す。
 
-**`T_CS`を挿さない配線では、割合の上界も成り立たない。**module側の`T_CS`・`T_CLK`・`T_DIN`が浮き、`module`のpull-upは`TBD`である（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Module pull-up`行）。`T_CS`がlowに浮くと、firmwareの転送の外でも変換が続きうる。瞬間の電流の上界も無い（上の`残るTBD`）。
+**`T_CS`を挿さない配線では、割合の上界も成り立たない。**module側の`T_CS`・`T_CLK`・`T_DIN`が浮き、`module`のpull-upは`TBD`である（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Module pull-up`行）。`T_CS`がlowに浮くと、firmwareの転送の外でも変換が続きうる。
 
 **記録として指すだけのもの。**これまでの窓（`EXP-038`・`EXP-041`・`EXP-044`）は、記録として指すだけで、この節の根拠にしない。
 
