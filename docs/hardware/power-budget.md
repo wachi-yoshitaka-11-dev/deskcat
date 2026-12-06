@@ -1392,7 +1392,7 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 
 ##### PiのOTG port供給能力に一次資料が無い（2026-08-22の調査）
 
-**この項目はboardの資料が無い。埋める道は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従う。**調査の結果を残す。**次に同じ空振りを繰り返さないためである。**
+**この項目は実測しか道が無い。**今の確かめ方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従う（2026-12-06、#971）。調査の結果を残す。**次に同じ空振りを繰り返さないためである。**
 
 - Raspberry Piの Product Information Portal（`pip.raspberrypi.com`）で公開されているのは
   **Zero（非W）V1.3のreduced schematics**（文書番号 `RP-008366-DS`）**だけである。**
@@ -1402,7 +1402,7 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 - 「電源入力とOTGコネクターの電源・GNDは銅トレースのみで直結」というforumのmoderatorの記述があるが、
   **公式engineerの回答ではなく一次資料ではない。**
 
-**したがって`未確認`という記載は妥当であり、埋めるには、boardの資料の外で[値の決め方](../governance/hardware-safety-policy.md#値の決め方)が認める道が要る。**
+**したがって`未確認`という記載は妥当であり、埋めるには実測が要る。**
 
 いずれの通電も、人が電源を落とせる状態で監視して行う。
 
@@ -1499,9 +1499,9 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 **したがって「この電流なら何度上がるか」を書ける材料が無い。**
 
 **次の3つを、案Aのgateを開けない条件へ加える。**従来の条件（Pi側の最低電圧が未確定であること）に足す。
-**2026-09-30追記。**この3つは、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で案Aを採るなら要る確認である。
+**2026-09-30追記。**この3つは、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で案Aを採るなら要る確認である。1の「一次資料または実測」の今の確かめ方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従う（2026-12-06、#971）。
 
-1. **PiのUSB OTG portの電流制限の有無と値**（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従う。**未確認**）
+1. **PiのUSB OTG portの電流制限の有無と値**（一次資料または実測。**未確認**）
 2. **短絡時にこの経路を守るものの特定**（`PROT-OC-01`の実装、またはport側の保護の確認。**どちらも未了**）
 3. **温度上昇の評価方法**（`HW-TBD-022`の換算方法の確定に従属する）
 
