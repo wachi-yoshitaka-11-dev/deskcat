@@ -89,6 +89,26 @@ def _api_payloads(args: list[str]) -> list[str]:
     return parts
 
 
+HELP_OPTIONS = ("-h", "--help")
+# shell が消すか書き換える語の字（redirect・展開・brace）。hook の見る語と gh の受け取る語が違いうる。
+_SHELL_REWRITE = re.compile(r"[<>$`{}]")
+
+
+def _is_help(args: list[str]) -> bool:
+    """help の表示だけを求める呼び出しかを返す（#977）。
+
+    gh の option を読み解かず、**怪しければ走査を掛ける側に倒す**（#947 の判断）。
+    `--help`／`-h` のほかに `-` で始まる語か、shell が書き換える字を含む語が1つでもあれば
+    help と見なさない。値を取る option の直後の `--help`（値として読まれる）、
+    後の `--help=false`、redirect の先の `--help` は、どれもこれで help から外れる。
+    本当の help でも `gh pr create --fill --help` は走査に回る（`--help` だけで引けば済む）。
+    """
+    if not any(arg in HELP_OPTIONS for arg in args):
+        return False
+    return all(arg in HELP_OPTIONS or not (arg.startswith("-") or _SHELL_REWRITE.search(arg))
+               for arg in args)
+
+
 def _texts(args: list[str]) -> list[str] | None:
     args = list(command_line.skip_global_options(args, "gh"))
     hidden = command_line.gh_misplaced_option_hides(args, tuple(sorted(POST_COMMANDS)) + (("api",),))
@@ -97,7 +117,7 @@ def _texts(args: list[str]) -> list[str] | None:
         raise ScanError(command_line.gh_misplaced_option_reason(hidden))
     head = command_line.gh_command_head(args)
     if head in POST_COMMANDS:
-        if any(value in ("-h", "--help") for value in args[2:]):
+        if _is_help(args[2:]):
             return None
         body = _body(args[2:])
         title = _option(args[2:], "--title", "-t") if head[1] in ("create", "edit") else None
@@ -108,6 +128,9 @@ def _texts(args: list[str]) -> list[str] | None:
         if body is None and (head[1] != "edit" or title is None):
             if head[1] == "edit":
                 return None  # Metadata-only edit; no text is supplied.
+            if any(value in HELP_OPTIONS for value in args[2:]):
+                raise ScanError("--help/-h was not read as help because other options or shell "
+                                "syntax are present; run `gh " + " ".join(head) + " --help` alone")
             raise ScanError("GitHub text was not supplied in readable arguments")
         return [value for value in (title, body) if value is not None]
     if args[:1] == ["api"]:
