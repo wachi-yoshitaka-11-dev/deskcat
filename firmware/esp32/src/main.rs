@@ -157,7 +157,8 @@
 //! # `DISP-01`のbring-upを有効にする手順
 //!
 //! この節は`bringup-display-13`を使う試験の通電条件を扱う。製品buildの通電条件は、
-//! `docs/hardware/power-budget.md`の正式な手順が揃うまで未確定である。
+//! `docs/hardware/power-budget.md`の`製品build（featureなし）の通電の条件`節が持つ。`no-touch-487`を付けた製品buildは、
+//! 同書の`touchを読まない製品build（no-touch-487）の通電の条件`節が持つ。
 //! `run_display_bringup`は、二つの給電経路のいずれかで使う。**元々は**電流制限つき外部3.3 V
 //! 電源（段階B-2b）を使った`DISP-01`（MSP2807）の初回通電手順に対応していた。**この段階B-2bが要求する「設定する
 //! 電流制限値の上限を決めるためのmodule側の安全な上限」は引き続き未解決のままである**
