@@ -58,9 +58,10 @@ module led_holder(zd = 0, part = "all") {
         b = LED_HOLD_BAR;
         translate([LED_HOLD_X0, b[0][0], b[1]]) cube([cx[1] - LED_HOLD_X0, b[0][1] - b[0][0], LED_HOLD_TOP - b[1]]);
         translate([cx[0], LED_HOLD_COL_Y[1] - 0.2, b[1]]) cube([cx[1] - cx[0], b[0][0] - LED_HOLD_COL_Y[1] + 0.4, LED_HOLD_TOP - b[1]]);
-        // 背骨（棒からたるみの溝へ）。左は 2 × t、右は t
-        for (x = [[LED_HOLD_X0, 2 * t], [LED_HOLD_TROUGH[0][1] - t, t]])
-            translate([x[0], b[0][0], LED_HOLD_TROUGH[2][0]]) cube([x[1], LED_HOLD_SPINE_Y1 - b[0][0], LED_HOLD_TOP - LED_HOLD_TROUGH[2][0]]);
+        // 背骨（棒からたるみの溝へ）。左は赤の左右の腕の間、右はたるみの溝の右の壁の前
+        sl = LED_HOLD_SPINE_L;
+        translate([sl[0][0], b[0][0], sl[1]]) cube([sl[0][1] - sl[0][0], LED_HOLD_SPINE_Y1 + t - b[0][0], LED_HOLD_TOP - sl[1]]);
+        translate([LED_HOLD_TROUGH[0][1] - t, b[0][0], LED_HOLD_TROUGH[2][0]]) cube([t, LED_HOLD_SPINE_Y1 - b[0][0], LED_HOLD_TOP - LED_HOLD_TROUGH[2][0]]);
         // たるみの溝（上が開いた箱）
         tr = LED_HOLD_TROUGH;
         difference() {

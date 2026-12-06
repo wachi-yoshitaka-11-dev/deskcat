@@ -1,6 +1,6 @@
 // LED の床の部品（#829 作業リスト4 の B）。寸法は params.scad の「LED の押さえの部品と床の部品」の節。
-// 押さえの部品を掛けた後に、たるみの溝より後ろで下ろし、取っ手を押して白の LED の脚と両端メスの筒の下へ
-// 後ろから水平に滑り込ませる。左右の縁を押さえの部品の唇に挟ませ、舌の上の爪を後ろの止めの前に落として止める。
+// 押さえの部品を掛けた後に、たるみの溝より後ろで下ろし、取っ手を押して赤と白の両端メスの筒の下へ
+// 後ろから水平に滑り込ませる（赤の下は、吊りの後ろで左へ渡した延ばし）。左右の縁を押さえの部品の唇に挟ませ、舌の上の爪を後ろの止めの前に落として止める。
 // 座標は胴の内側（params.scad）。刷るときは床の下の面を下にする（PART="floor"）。
 //
 // 出力：openscad -D 'PART="floor"' -o led-floor.stl led-floor.scad
@@ -39,6 +39,14 @@ module led_floor(dy = 0, tongue_dz = 0) translate([0, dy, 0]) {
     }
     for (x = [fx[0] - e[0], fx[1]]) translate([x, e[1], fz[0]]) cube([e[0], fy[1] - e[1], fz[1] - fz[0]]); // 唇に入る縁
     for (x = [fx[0], fx[1] - t]) translate([x, fy[0], fz[1]]) cube([t, fy[1] - fy[0], LED_FLOOR_WALL_TOP - fz[1]]); // 左右の壁
+    // 赤の筒の下：渡し（吊りの後ろの端より後ろで、床の左の端から左へ）と延ばし（赤の筒の下へ前へ）。
+    // 渡しの右の端は、舌の切り込みの左の端まで。床の左の端の後ろを、渡しまで延ばしてつなぐ
+    rd = LED_FLOOR_RED;
+    by = LED_FLOOR_BRIDGE_Y;
+    xr = tg[0][0] - tg[2];
+    translate([rd[0][0], by[0], fz[0]]) cube([xr - rd[0][0], by[1] - by[0], fz[1] - fz[0]]);
+    translate([rd[0][0], rd[1], fz[0]]) cube([rd[0][1] - rd[0][0], by[1] - rd[1], fz[1] - fz[0]]);
+    translate([fx[0], fy[1] - 0.5, fz[0]]) cube([xr - fx[0], by[1] - fy[1] + 0.5, fz[1] - fz[0]]);
     a = atan2(tongue_dz, fy[1] - tg[1]);
     translate([0, tg[1], fz[0]]) rotate([-a, 0, 0]) translate([0, -tg[1], -fz[0]]) led_floor_tongue();
 }

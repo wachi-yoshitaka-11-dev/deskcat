@@ -315,9 +315,14 @@ J5_PIN_CLEAR = 15;       // [選択] 口の高さで、Pi の裸の pin の先�
 // 上へ出て、胴の内へ向けて曲げる（判断：TL）。曲げ半径は外径の4倍（一般値）。
 // 曲げる高さは基板の上の縁（行1 の縁）まで上げず、上の端を J8_BEND_TOP で止める（判断：TL、2026-12-06）。
 // 前の形では、線の曲げの箱が基板の上の縁（z 64.5）まで届き、その上に LED の床の部品・唇・爪の舌を置く空きが無かった。
-J8_BEND_TOP = 58.0;      // [選択] J8・W1 の線の曲げの上の端（床から）。線の中心 57.2 は、口の高さ（約 46.4。plan.md の M4 で未確認）
-                         // に曲げ半径 6.2 を足した 52.6 より上。床の部品の下の面（最悪 60.03）と 1.23、唇（59.83）と 1.03、
-                         // 爪の舌（差し込む途中 59.75）と 0.95 空く（基板の高さのばらつき +0.8 を見込んだ線の上の端 58.8 に対して）
+J8_TB_MOUTH = 3.10;      // [資料] 端子台 114217 の足の列から口の面まで（奥行 6.20 の半分。plan.md の部品の寸法の表）
+J8_STRAIGHT = J5_STRAIGHT; // [一般値] 口からまっすぐ出す長さ（J5 と同じ値）
+// 曲げの上の端は、J8 の口の z（行8 の穴 ＋ J8_TB_MOUTH、約 46.4）＋ まっすぐ出す長さ ＋ 曲げ半径 ＋ 線の半径 以上
+// （body.scad の check_layout が assert する）。口の基板の面からの高さ（plan.md の M4）は未確認で、#405 で基板を作るときに
+// 口の位置が図面と違えば、この assert が止める。その時は TL に戻す（床の部品・唇・舌との空きが変わるため）。
+J8_BEND_TOP = 58.4;      // [選択] J8・W1 の線の曲げの上の端（床から）。上の assert が通る最小の値（要るのは約 58.37）。
+                         // 基板の高さのばらつき +0.8 を見込んだ線の上の端 59.2 に対し、床の部品の下の面（最悪 60.03）と 0.83、
+                         // 唇（最悪 59.83）と 0.63、爪の舌（差し込む途中、最悪 59.75）と 0.55 空く
 WIRE_111641_D = 1.55;    // [資料] hardware-bom.md の WIRE-PWR-01 の行
 J8_HOLES = [[12, 8], [13, 8], [15, 10]]; // [資料] plan.md の J8 ＋・−と W1 の穴（列, 行）
 // PROTO-02 の端の穴の中心から板の縁まで [長辺の向き, 短辺の向き]（plan.md の A13）。列1 は後ろ、行1 は上
@@ -377,19 +382,25 @@ LED_HOLD_T = 0.8;       // [一般値] 薄い壁の厚み（ノズル 0.4 の2�
 // 押し当て：LED の脚の間を通る1枚の板。前の面で LED の後ろの面を押す。下の端は 45° の斜めで、上から下ろすとき
 // LED の上の縁に乗って後ろへ逃げる。
 LED_HOLD_PAD = [0.6, 64.0, 68.4, 8.3]; // [選択] [x の半幅, 前の面の下の端, 上の端, 後ろの端]。脚（中心から ±1.27）の間を片側 0.37 空けて通る
-LED_HOLD_YF = 3.35;     // [選択] 押し当ての前の面（たわむ前）。予圧（たわみ）は、位置のずれを見込んで 2.0〜LED_HOLD_MAX_DEFLECT
+LED_HOLD_YF = 3.35;     // [選択] 押し当ての前の面（たわむ前）。上から下ろすとき、押し当てが LED の筒（後ろの端 LED_SLEEVE_L ＋ 印刷 0.3）
+                        // の上に当たらない、いちばん前の値。予圧の最小を大きくするには前へ寄せたいが、筒で決まる
 // 腕：LED ごとに左右2本のつづら折り。縦の板（y の厚み LED_HOLD_T、z LED_HOLD_ARM_Z0〜LED_HOLD_TOP）を
 // 間隔 LED_HOLD_ZZ_P で LED_HOLD_ZZ_N 枚並べ、上下を交互に渡す。前の端は押し当てのつなぎ、後ろの端はたるみの溝へ。
-// ばね（[計算]。a は縦の板の曲がる長さ 5.3（板の高さ − 渡しの厚み）、b は渡しの長さ（間隔）、t は板の厚み、
-// I は腕の幅 × t³ / 12。式は k = E·I / (N·a²·(a/3 + b))、たわみ δ での根元のひずみ ε = δ·t / (2·N·a·(a/3 + b))。
-// E 3500 MPa、許すひずみ 1 % は PLA の [一般値]）：腕1本の k 0.350 N/mm、LED ごとの力は予圧 2.0 で 1.40 N、
-// 6.2 で 4.34 N。たわみの上限 6.43（ひずみ 1 %）。
-LED_HOLD_ARM_X = [1.4, 4.6]; // [選択] 腕の x（LED の中心から片側）。赤の右と白の左の腕の間を 0.8 空ける
+// ばね（[計算]。曲がる板は N − 1 枚（いちばん後ろの板は、たるみの溝へつなぐ動かない塊の中にある）。a は縦の板の
+// 曲がる長さ 5.3（板の高さ − 渡しの厚み）、b は渡しの長さ（間隔）、t は板の厚み、I は腕の幅 × t³ / 12。
+// 式は k = E·I / ((N − 1)·a²·(a/3 + b))、たわみ δ での根元のひずみ ε = δ·t / (2·(N − 1)·a·(a/3 + b))）：
+// 腕1本の k 0.295 N/mm、たわみの上限（ひずみ 1 %）6.44。LED ごとの力（腕2本）は、予圧 1.25〜5.45 で 0.74〜3.22 N
+// （最小は揺れ 10 g の 0.034 N の約 22 倍）。たわみの上限 ≥ 予圧の最大を、下の assert が確かめる。
+LED_HOLD_ARM_X = [1.4, 4.1]; // [選択] 腕の x（LED の中心から片側）。外の端は、赤の左の腕を LCD の14本の束の道（最悪の一般値）から
+                             // 0.5 以上離す値（assembly.scad の lcd_slack_checks が assert する）。4.6 では 0.04 しか空かない
 LED_HOLD_ARM_Z0 = 68.4; // [選択] 腕の下の端。LED の胴の上の端（中心から 1.4 で 68.25）より上
 LED_HOLD_ZZ_Y0 = 8.2;   // [選択] いちばん前の縦の板の前の面
 LED_HOLD_ZZ_P = 1.97;   // [選択] 縦の板の間隔
-LED_HOLD_ZZ_N = 13;     // [選択] 縦の板の枚数
+LED_HOLD_ZZ_N = 14;     // [選択] 縦の板の枚数（曲がるのは N − 1 枚）
 LED_HOLD_SPINE_Y1 = 34.5; // [選択] 背骨（棒からたるみの溝へ）の後ろの端
+// 左の背骨は赤の左右の腕の間に置く（LCD の14本の束の道を避ける。x 88 では束に当たる）。腕と 0.8、押し当てのつなぎ
+// （上の端 LED_HOLD_PAD[2] ＋ LED_HOLD_T）と 0.8 空ける
+LED_HOLD_SPINE_L = [[LED_X[0] - 0.6, LED_X[0] + 0.6], LED_HOLD_PAD[2] + 2 * LED_HOLD_T]; // [選択] [x の範囲, 下の端]
 // たるみの溝：両端メスの余りを折り返して入れる、上が開いた箱。両端メス 20 cm の余り（4本で約 660、太さ 1.5）を
 // 詰まり具合 0.5 で見込んだ約 2340 mm³ に対し、中は 21.4 × 24.9 × 4.7 ≈ 2500 mm³。
 LED_HOLD_TROUGH = [[LED_HOLD_X0, 111], [LED_HOLD_SPINE_Y1, 61], [69, LED_HOLD_TOP]]; // [選択] 外形
@@ -407,8 +418,8 @@ LED_HOLD_HANG_Z = [60.85, 67.9, 69, 35]; // [選択] [下の端, 前寄りの上
 LED_HOLD_LIP = [0.6, 0.5, 0.6, 0.1]; // [選択] 唇の [x の出, 下の唇の厚み, 上の唇の厚み, 床の部品との隙間]
 LED_HOLD_STOP = [[104, 106], [56.5, 57.5]]; // [選択] 後ろの止め（床の部品の爪を受ける）の x と y
 
-// 床の部品（led-floor.scad）。白の筒の下を受ける板。前の端は、押し当てが 6.2 たわんだときの後ろの端より後ろ。
-LED_FLOOR_Z = [61.45, 62.25]; // [選択] 床の下の面と上の面。筒の下の端（最悪 63.48）と 0.23 空く。線（J8・W1 の上の端の最悪 58.8）と 1.23 空く
+// 床の部品（led-floor.scad）。白の筒の下を受ける板（赤の筒の下は、下の LED_FLOOR_RED）。前の端は、押し当てが LED_HOLD_MAX_DEFLECT（5.45）たわんだときの後ろの端より後ろ。
+LED_FLOOR_Z = [61.45, 62.25]; // [選択] 床の下の面と上の面。筒の下の端（最悪 63.48）と 0.23 空く。線（J8・W1 の上の端の最悪 59.2）と 0.83 空く
 LED_FLOOR_X = [101.36, 108.64]; // [選択] 床の x（白の中心から ±3.64）
 LED_FLOOR_Y = [15, 56.4];  // [選択] 床の y
 LED_FLOOR_EDGE = [0.96, 28.6]; // [選択] 唇に入る縁の [x の出, 前の端の y]
@@ -417,13 +428,47 @@ LED_FLOOR_WALL_TOP = 67.6; // [選択] 左右の壁の上の端
 // たわみ、止めの下をくぐる。くぐった後は爪の後ろの垂直な面が止めに当たり、後ろへ抜けない。外すときは、舌から後ろへ
 // 延ばした取っ手を下へ押して爪を止めの下へ逃がし、後ろへ引く。舌のたわみ 0.8 でのひずみは約 0.9 %（[計算]。
 // ε = 3·t·δ / (2·L²)、L は切り込みの長さ。許すひずみ 1 % は PLA の [一般値]）。たわんだ舌の下の面（最悪 59.75）は、
-// J8・W1 の線（上の端の最悪 58.8）と 0.95 空く
+// J8・W1 の線（上の端の最悪 59.2）と 0.55 空く
+// 赤の筒の下：床を、吊りの後ろの端より後ろで左へ渡し（渡し）、赤の筒の後ろの端の下へ前へ延ばす（延ばし）。
+// 赤の吊りと唇は無い（左の吊りを置くと LCD の束の道に当たる）。延ばしは渡しから片持ちで出る。延ばしの前の端は、束の道
+// （最悪の一般値）から 0.5 以上離れる所（assembly.scad の lcd_slack_checks が assert する）。赤の脚は 26.0 以上（資料）なので、
+// 筒の後ろの端は y 39.5 より後ろにあり、延ばしは筒の後ろを 3.5 以上受ける
+LED_FLOOR_RED = [[LED_X[0] - (LED_X[1] - LED_FLOOR_X[0]), LED_X[0] + (LED_FLOOR_X[1] - LED_X[1])], 36]; // [選択] 延ばしの [x（赤の中心から ±3.64）, 前の端の y]
+LED_FLOOR_BRIDGE_Y = [LED_HOLD_HANG_Y[1] + 0.5, LED_HOLD_HANG_Y[1] + 2.1]; // [選択] 渡しの y。左の吊りの後ろの端と 0.5 空ける
 LED_FLOOR_TONGUE = [[103.5, 106.5], 46, 0.8]; // [選択] 舌の [x の範囲, 切り込みの前の端の y, 切り込みの幅]
 LED_FLOOR_CLAW_H = 0.8; // [選択] 爪の高さ（床の上の面から）。後ろの止めの下の端と 0.7 重なる
 LED_FLOOR_HANDLE = [[104, 106], [56.4, 66], [62, 68]]; // [選択] 取っ手（舌から後ろへ延ばす）[x, y, [指で押す所の前の端の y, 上の端]]。白の2本の線の間を通る
-LED_HOLD_MAX_DEFLECT = 6.2; // [計算] 押し当てが後ろへ動く量の上限。予圧の下限 2.0 に、位置のずれの幅 4.2（LED の後ろの面 2.4、柱 ±0.3、部品の印刷 ±0.6）を足した
+LED_HOLD_E = 3500;      // [一般値] PLA の弾性率（MPa）
+LED_HOLD_EPS = 0.01;    // [一般値] 腕の根元に許すひずみ
+LED_HOLD_POS_TOL = [LED_PRINT_ALLOW, 2 * LED_PRINT_ALLOW]; // [一般値] 位置のずれ（両向き）[柱, 部品の印刷]
+// 予圧（押し当てが後ろへたわむ量）の幅：LED の後ろの面の幅に、柱と部品のずれを両向きに見込む
+LED_HOLD_PRELOAD = [LED_BACK_RANGE[0] - LED_HOLD_YF - LED_HOLD_POS_TOL[0] - LED_HOLD_POS_TOL[1],
+                    LED_BACK_RANGE[1] - LED_HOLD_YF + LED_HOLD_POS_TOL[0] + LED_HOLD_POS_TOL[1]]; // [計算] 1.25〜5.45
+LED_HOLD_MAX_DEFLECT = LED_HOLD_PRELOAD[1]; // [計算] 押し当てが後ろへ動く量の上限
+function led_hold_zz_a() = LED_HOLD_TOP - LED_HOLD_ARM_Z0 - LED_HOLD_T;  // [計算] 5.3
+function led_hold_k() = let(a = led_hold_zz_a(), i = (LED_HOLD_ARM_X[1] - LED_HOLD_ARM_X[0]) * pow(LED_HOLD_T, 3) / 12)
+    LED_HOLD_E * i / ((LED_HOLD_ZZ_N - 1) * a * a * (a / 3 + LED_HOLD_ZZ_P)); // [計算] 腕1本の k（N/mm）
+function led_hold_deflect_max() = let(a = led_hold_zz_a())
+    LED_HOLD_EPS * 2 * (LED_HOLD_ZZ_N - 1) * a * (a / 3 + LED_HOLD_ZZ_P) / LED_HOLD_T; // [計算] ひずみ LED_HOLD_EPS までのたわみ
+assert(led_hold_deflect_max() >= LED_HOLD_PRELOAD[1],
+       str("押さえの部品の腕：予圧の最大 ", LED_HOLD_PRELOAD[1], " が、ひずみ ", LED_HOLD_EPS, " までのたわみ ", led_hold_deflect_max(), " を超える"));
 
 // 押さえの部品・床の部品・両端メスの筒を包む箱（body.scad の check_layout が、ほかの物の箱と比べる）
+// LCD の14本の束の道（ふたの留め位置から B2 の挿し口へのまっすぐな線）と比べる箱（assembly.scad の lcd_slack_checks）。
+// 束の道は押さえの部品の左の端の近くを通るので、腕・押し当て・背骨・床の部品の赤の下を1つずつ比べる
+LED_BUNDLE_GAP = 0.5;   // [選択] 束の表面からの空きの下限（押さえの部品の置き位置のずれも、この中で見る）
+function led_bundle_boxes() = let(
+    w = LED_HOLD_ARM_X[1] - LED_HOLD_ARM_X[0],
+    pad_low = LED_HOLD_PAD[1] - (LED_HOLD_PAD[3] - LED_HOLD_YF))
+concat(
+    [for (lx = LED_X, s = [-1, 1]) let(x0 = s > 0 ? lx + LED_HOLD_ARM_X[0] : lx - LED_HOLD_ARM_X[1])
+        [str("押さえの部品の腕（x ", x0, "）"), [[x0, x0 + w], [LED_HOLD_YF, LED_HOLD_SPINE_Y1 + 0.1], [LED_HOLD_ARM_Z0, LED_HOLD_TOP]]]],
+    [for (lx = LED_X) [str("押さえの部品の押し当て（x ", lx, "）"), [[lx - LED_HOLD_PAD[0], lx + LED_HOLD_PAD[0]],
+        [LED_HOLD_YF, LED_HOLD_PAD[3] + LED_HOLD_MAX_DEFLECT], [pad_low, LED_HOLD_PAD[2] + LED_HOLD_T]]]],
+    [["押さえの部品の左の背骨", [LED_HOLD_SPINE_L[0], [LED_HOLD_BAR[0][0], LED_HOLD_SPINE_Y1 + LED_HOLD_T], [LED_HOLD_SPINE_L[1], LED_HOLD_TOP]]],
+     ["床の部品の赤の下の延ばし", [LED_FLOOR_RED[0], [LED_FLOOR_RED[1], LED_FLOOR_BRIDGE_Y[1]], LED_FLOOR_Z]],
+     ["床の部品の渡し", [[LED_FLOOR_RED[0][0], LED_FLOOR_TONGUE[0][0] - LED_FLOOR_TONGUE[2]], LED_FLOOR_BRIDGE_Y, LED_FLOOR_Z]]]);
+
 function led_holder_boxes() = let(
     pad_low = LED_HOLD_PAD[1] - (LED_HOLD_PAD[3] - LED_HOLD_YF),
     jw = LED_JUMPER_W / 2 + LED_LEG_PITCH / 2)
@@ -431,13 +476,15 @@ function led_holder_boxes() = let(
     ["押さえの部品の立てた柱", [LED_HOLD_COL_X, LED_HOLD_COL_Y, [LED_HOLD_COL_Z0, LED_HOLD_TOP]]],
     ["押さえの部品の柱に載せる板", [LED_HOLD_COL_X, [LED_HOLD_COL_Y[0], LED_HOLD_POST[0] + PROTO02_STANDOFF_D / 2 + 0.5],
         [LED_HOLD_POST[1] + PROTO02_STANDOFF_D / 2 + FIT, LED_HOLD_POST[1] + PROTO02_STANDOFF_D / 2 + FIT + LED_HOLD_SEAT_T]]],
-    ["押さえの部品の棒・腕・背骨", [[LED_HOLD_X0, LED_HOLD_COL_X[1]], [LED_HOLD_COL_Y[1] - 0.2, LED_HOLD_SPINE_Y1 + 0.1], [LED_HOLD_ARM_Z0, LED_HOLD_TOP]]],
+    ["押さえの部品の棒", [[LED_HOLD_X0, LED_HOLD_COL_X[1]], [LED_HOLD_COL_Y[1] - 0.2, LED_HOLD_BAR[0][1]], [LED_HOLD_BAR[1], LED_HOLD_TOP]]],
+    ["押さえの部品の腕と背骨", [[min(LED_X) - LED_HOLD_ARM_X[1], LED_HOLD_TROUGH[0][1]], [LED_HOLD_BAR[0][1], LED_HOLD_SPINE_Y1 + 0.1], [LED_HOLD_ARM_Z0, LED_HOLD_TOP]]],
     ["押さえの部品の押し当て", [[min(LED_X) - LED_HOLD_PAD[0], max(LED_X) + LED_HOLD_PAD[0]],
         [LED_HOLD_YF, LED_HOLD_PAD[3] + LED_HOLD_MAX_DEFLECT], [pad_low, LED_HOLD_PAD[2]]]],
     ["押さえの部品のたるみの溝", LED_HOLD_TROUGH],
     ["押さえの部品のつなぎ目の受け", [LED_HOLD_RCV[0], LED_HOLD_RCV[1], [LED_HOLD_RCV[2][0], LED_HOLD_TROUGH[2][0] + LED_HOLD_T]]],
     ["押さえの部品の吊りと床の部品", [[LED_HOLD_HANG_X[0], LED_HOLD_HANG_X[1] + LED_HOLD_T], [LED_FLOOR_Y[0], LED_FLOOR_HANDLE[1][1]],
         [LED_HOLD_HANG_Z[0], LED_HOLD_HANG_Z[2]]]],
+    ["床の部品の赤の下（延ばしと渡し）", [[LED_FLOOR_RED[0][0], LED_FLOOR_TONGUE[0][0] - LED_FLOOR_TONGUE[2]], [LED_FLOOR_RED[1], LED_FLOOR_BRIDGE_Y[1]], LED_FLOOR_Z]],
     ["両端メスの筒（脚に差した所）", [[min(LED_X) - jw, max(LED_X) + jw],
         [LED_BACK_RANGE[0] + LED_LEG_L_RANGE[0] - LED_JUMPER_IN, LED_BACK_RANGE[1] + LED_LEG_L_RANGE[1] - LED_JUMPER_IN + LED_JUMPER_L],
         [LED_Z - LED_JUMPER_W / 2, LED_Z + LED_JUMPER_W / 2]]],

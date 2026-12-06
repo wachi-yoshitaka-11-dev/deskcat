@@ -647,6 +647,9 @@ module check_layout() {
         // Q1 の本体（座りが未定なので上端は最大の PROTO02_Q1_H）：PROTO02_PART_H を PROTO02_Q1_H 以上で数えるので、
         // Q1 と J8・W1 の線の曲げの箱（items[18]）は作り方の上で重ならない。Q1 は、z が PROTO02_UPPER_Z0 より下の分が
         // 部品の下の箱（items[8]）に、上の分が上の部品と線の箱（items[19]）に入る
+        // J8 の線の曲げ（判断：TL、2026-12-06）：口の z ＋ まっすぐ出す長さ ＋ 曲げ半径 ＋ 線の半径が、曲げの上の端に収まる
+        for (h = [J8_HOLES[0], J8_HOLES[1]]) let(need = proto02_hole(h[0], h[1])[1] + J8_TB_MOUTH + J8_STRAIGHT + j8_r + WIRE_111641_D / 2)
+            assert(need <= J8_BEND_TOP, str("J8 の線の曲げが J8_BEND_TOP に収まらない：", need, " > ", J8_BEND_TOP));
         // LED の押さえの部品・床の部品・両端メスの筒（led-holder.scad、led-floor.scad）を箱で表し、LED の箱（items[10]）を
         // 除くすべての箱と比べる。LED の箱とは、押し当てと筒が意図して入る。部品どうし・LED・脚・筒・線の道の重なりは、
         // 箱ではなく形で確かめた（PR に書く）
