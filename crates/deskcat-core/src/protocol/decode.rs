@@ -201,8 +201,8 @@ fn payload_is_object(payload: &RawValue) -> bool {
 /// # 送信前の検証
 ///
 /// serializeの前に`Message::check_shape`（crate内部）と[`Message::check_bounds`]を、
-/// **[`decode_line`]の手順6→7と同じ順で**呼ぶ。この関数が、自分のdecoderが受理しない
-/// frameをwireへ出さないための検査である。
+/// **[`decode_line`]の手順6→7と同じ順で**呼ぶ。この関数が、shapeと上限について、自分のdecoderが受理しない
+/// frameをwireへ出さないための検査である。envelopeの`v`は検査しない（[`decode_line`]が`unsupported_version`で拒む）。
 ///
 /// 順序を揃えるのは、両方に違反するframeで返るcodeを送受信で一致させるためである。
 /// 逆順にすると、`rejected`かつ`code`無しで`detail`も上限超過のACKが、encodeでは

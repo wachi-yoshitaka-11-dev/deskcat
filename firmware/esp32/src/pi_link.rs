@@ -1,6 +1,6 @@
 //! Pi linkの受信の振り分けと、Pi linkのUARTへの書き込み（§8）。
 //!
-//! Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外のすべて）で使う。main loopがPi linkの
+//! Pi linkを持つbuild（`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`のどれも有効にしないbuild。`main.rs`の`mod pi_link`の`cfg`が正本）で使う。main loopがPi linkの
 //! UARTから読んだbyteを[`PiLink::on_bytes`]へ渡す。`PiLink`は行を組み立ててdecodeし、受信の順に
 //! 次のとおり扱う。
 //!

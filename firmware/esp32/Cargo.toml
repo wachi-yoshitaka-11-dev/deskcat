@@ -15,7 +15,7 @@ harness = false # do not use the built-in cargo test harness -> resolve rust-ana
 # **製品buildは既定build（featureなし）である**。Pi link、LCDの表情描画、
 # tap入力、heartbeat／health snapshotを1本のmain loopで回す。安全値がTBDのservo出力はまだ有効にしない。
 # 下に列挙した試験featureを指定すると既存の試験構成を選ぶ。各試験featureは加える向きにする。
-# 例外は`bench-servo-test-17`だけであり、Pi linkを外す（下の注記）。
+# 例外は`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`であり、Pi linkを外す（下の注記と`src/main.rs`の`mod pi_link`の`cfg`）。
 # 構成の一覧は`src/main.rs`のmodule doc「buildの構成」節が持つ。
 default = []
 # ACCEL-01／ENV-01のID読み出しだけを試す。

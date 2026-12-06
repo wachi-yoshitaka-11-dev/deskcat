@@ -2,7 +2,7 @@
 //!
 //! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`、感情の判断は[`domain`]、
 //! serial linkと送受信の相関は[`serial`]である。**ほかのmoduleで再実装しない。**
-//! [`domain`]・[`serial`]・[`config`]は、Piだけが使うのでこのcrateのmoduleに置く。残りのmoduleが持つのは、それらをつなぐ呼び出し側（linkの一生）と、[`cloud_speech`]である。[`cloud_speech`]はClaudeで独り言を生成し、1日の予算の上限を強制して、その状態を予算fileへ永続化する。
+//! [`domain`]・[`serial`]・[`config`]は、Piだけが使うのでこのcrateのmoduleに置く。残りのmoduleが持つのは、それらをつなぐ呼び出し側（linkの一生）と、[`cloud_speech`]（下の「含むもの」）である。
 //!
 //! # 範囲
 //!

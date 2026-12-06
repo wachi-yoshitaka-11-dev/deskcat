@@ -1,6 +1,6 @@
 //! `boot`の受理確認・再送（§4.1）と、`sid`選び直し（§3.1「`sid`が衝突した場合」）。
 //!
-//! Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外のすべて）で使う。`main.rs`の`generate_sid`が選んだ`sid`で
+//! Pi linkを持つbuild（`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`のどれも有効にしないbuild。`main.rs`の`mod pi_link`の`cfg`が正本）で使う。`main.rs`の`generate_sid`が選んだ`sid`で
 //! `boot`を送り、`crate::pi_link::PiLink`がPi linkのUART（`PI-UART-RX`）から受けて渡す`ack`を待つ。§4.1の終了条件の表が定める**state遷移**
 //! （いつ再送するか、いつ`sid`を選び直すか、いつ止めるか）を実装する。featureの各構成での
 //! build（`cargo build`／`cargo clippy`）が通ることはcompileが通ることの根拠であり、**state遷移が
