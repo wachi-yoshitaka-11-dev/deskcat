@@ -153,7 +153,7 @@ const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
 /// 切り捨て（`crate::health::Health::uptime_ms`）で、次の時刻を `now_ms` ＋ [`POLL_INTERVAL_MS`] から決め遅れを取り戻さないので、変換が平均で
 /// （[`POLL_INTERVAL_MS`] − 1 ms）に最大 1 回になるためである（割合は熱に効く平均で見る）。**見るのはこの 3 つの定数だけで、
 /// [`StrokeDetector::poll`] が [`StrokeDetector::read_sample`] を 1 回だけ呼ぶことは compile 時には縛らない。**
-/// **上限を緩めるのは、その節を見直す変更と同じ変更の中だけである。**
+/// **上限を緩めるのは、その節を見直し、人間の承認を得た変更の中だけである。**
 pub const MAX_TOUCH_DRIVE_DUTY_PPM: u128 = 10_000;
 
 const _: () = assert!(
