@@ -1,4 +1,4 @@
-//! #14 の試験 build `touch-lcd-14` 専用。LCD を描き続けながら、同じ SPI host で `TOUCH-01`（XPT2046）の raw を読む。
+//! 試験 build `touch-lcd-14` 専用。LCD を描き続けながら、同じ SPI host で `TOUCH-01`（XPT2046）の raw を読む。
 //!
 //! 受け入れ条件「LCD 通信による許容できない data loss がない」を実機で観察するための build である。
 //!

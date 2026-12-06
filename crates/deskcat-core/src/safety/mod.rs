@@ -1,12 +1,11 @@
-//! Servoのhard limit強制とtrajectory limiting（Issue #19）。
+//! Servoのhard limit強制とtrajectory limiting。
 //!
 //! # このmoduleは境界値を持たない
 //!
 //! 可動域、速度、加速度、`単一commandの最大変化量`、`Neutral位置`、受理するmotion名は
 //! **すべて呼び出し側から受け取る。**`docs/hardware/servo-safety-limits.md`の
 //! `動作制限`表はこれらの行が`TBD`であり、`docs/governance/hardware-safety-policy.md`の
-//! 節が無くなる前の版（`af993458`）の対応表が`サーボPWM、可動域、速度、加速度`を「一次資料または実測」の側へ置いていた
-//! （今の同policyの`値の決め方`も、servoの可動域を5項目に効く値に挙げている）。
+//! `値の決め方`は、servoの可動域を5項目に効く値に挙げている。
 //! 確定は`HW-TBD-010`／`011`／`020`と Issue #18 の calibration である。
 //!
 //! **[`Default`]を数値付きで実装しない。**[`MotionCatalog::empty`]と
@@ -36,17 +35,12 @@
 //! - `motion-name/target validation`と`hard range clamp or rejection`（[`Limiter::admit`]）
 //! - `velocity and acceleration limiting`（[`Limiter::step`]）
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
-//! - 同じcommandの再送でmotionを二重に始めない層（[`MotionDedup`]。Issue #19の受け入れ条件4の
-//!   うち、この層まで）。**このmoduleは履歴を実装しない。**`crate::protocol`の`DuplicateHistory`を
+//! - 同じcommandの再送でmotionを二重に始めない層（[`MotionDedup`]）。**このmoduleは履歴を実装しない。**`crate::protocol`の`DuplicateHistory`を
 //!   使う側である
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
 //!
-//! duplicate suppressionは、PR #251のときには当時の`deskcat-servo`の範囲外とし、共通の履歴型を
-//! `deskcat-protocol`（今の`crate::protocol`）へ抽出する後続について「`PROTO-TBD-005` が未確定なうちは着手しない。」
-//! としていた。理由は値を先取りしないことだった。Issue #12で`crates/deskcat-serial`（#903で`apps/deskcatd`の`serial`へ移した）の
-//! `DuplicateHistory`が保持件数と保持期間を`DuplicatePolicy`として呼び出し側から受け取る形になり、
-//! その理由は抽出しても守れるようになった。そこでIssue #19で、`DuplicateHistory`を
-//! `deskcat-protocol`（今の`crate::protocol`。#903で移した）へ、hostとfirmwareで共用できるように移した。firmwareの`pi_link.rs`は
+//! `DuplicateHistory`は、hostとfirmwareで共用できるように`crate::protocol`にあり、保持件数と保持期間を
+//! `DuplicatePolicy`として呼び出し側から受け取る（`PROTO-TBD-005`の値を先取りしない）。firmwareの`pi_link.rs`は
 //! [`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
 //! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。**このmoduleは履歴の実装を持たない**（`crate::protocol`の
 //! `DuplicateHistory`を使う）

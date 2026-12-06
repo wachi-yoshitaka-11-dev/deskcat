@@ -1,4 +1,4 @@
-//! Host側のserial session（#903で`crates/deskcat-serial`から移した）。
+//! Host側のserial session。
 //!
 //! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`である。message型、検証、
 //! 上限付きline受信は[`deskcat_core::protocol`]が持ち、**このmoduleは再実装しない。**
@@ -17,11 +17,11 @@
 //!   `serial2`を使ってportを開き、切断のerrnoと読みのtimeoutを契約どおりに正規化する
 //! - ESP32 peer sessionの状態（[`PeerSession`]）。`boot`のsession遷移、duplicate履歴、
 //!   `hello`／`boot`以外の`stale_session`判定、Piが送った要求への応答の相関
-//!   （[Issue #12]、`apps/deskcatd/src/serial/peer.rs`）
+//!   （`apps/deskcatd/src/serial/peer.rs`）
 //! - 現在sessionのduplicate履歴（[`DuplicateHistory`]）。保持件数と保持期間
 //!   （`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側から受け取る。
-//!   **定義は`crates/deskcat-core/src/protocol/duplicate.rs`にある**（Issue #19で、hostとfirmwareが
-//!   共用するために移した）。[`duplicate`]はそのmoduleのre-exportであり、以前のpathを保つ
+//!   **定義は`crates/deskcat-core/src/protocol/duplicate.rs`にある**（hostとfirmwareが
+//!   共用する）。[`duplicate`]はそのmoduleのre-exportである
 //! - [`Session`]と[`PeerSession`]をまたいだ受信と送信の判断（[`handle_frame`]、
 //!   [`handle_boot`]、[`retry_due_requests`]）。受信frameの振り分け（`ack`の相関、
 //!   `status`の受理、現在sessionのeventの受け渡し）、`boot`確立後の`get_status`送出（§10.1 step1〜4）と、
@@ -34,7 +34,7 @@
 //!   （`SerialPort::pair`）までである。実機でのdevice名の確定（Pi側は`/dev/serial0`を使う。
 //!   Piでは`ttyAMA0`を指すことを確かめた（`docs/hardware/experiment-log.md`の`EXP-020`）。
 //!   開けることとUARTでの通信は確かめていない。`docs/hardware/gpio-assignment.md`の`Pi側の設定`）と、実機での
-//!   read／write、切断、再接続、partial I/Oの確認は[Issue #11]の後半に残る
+//!   read／write、切断、再接続、partial I/Oの確認
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
 //!   §10.1 step6（実際のstateとdesired stateの比較）とstep7（安全な状態設定command
 //!   の送出）も、「望ましい状態」がdomainの概念であるため同じ理由で含まない
@@ -42,8 +42,7 @@
 //!   未確定であり、値を推測しない。[`PeerSession`]はこれらのbudgetに依存しない
 //!   部分だけを扱う（`peer`モジュールのdoc参照）
 //! - **serial portを開き直しただけの状態同期**（§10.2、`hello(reason: port_reopen)`
-//!   経由）。§10.1（ESP32再起動）とは別の経路であり、2026-09-21時点でこれを要求する
-//!   受け入れ条件はどのopen Issueにも無い（[Issue #12]の本文に観測として記録した）
+//!   経由）。§10.1（ESP32再起動）とは別の経路である
 //!
 //! # 暫定値について
 //!
@@ -75,14 +74,11 @@
 //! let id = session.send(hello, 40).expect("queueへ入る");
 //! assert_eq!(id, 1);
 //! ```
-//!
-//! [Issue #11]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11
-//! [Issue #12]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12
 
 pub mod config;
 pub mod coordinator;
 pub mod device;
-/// `deskcat_core::protocol::duplicate`のre-export（Issue #19で移した。以前のpathを保つ）。
+/// `deskcat_core::protocol::duplicate`のre-export。
 pub use deskcat_core::protocol::duplicate;
 pub mod ids;
 pub mod outbox;

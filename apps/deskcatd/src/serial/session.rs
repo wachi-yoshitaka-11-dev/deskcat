@@ -1,10 +1,10 @@
 //! 接続stateと、上限付きのread／writeを持つsession。
 //!
 //! **domain動作を含めない。**感情、性格、行動判断、独り言はここに入らない。
-//! 公開するのはconnection stateとcounterだけである（Issue #11の目的文）。
+//! 公開するのはconnection stateとcounterだけである。
 //!
 //! session遷移の確定、duplicate履歴、受理budgetは**この層では扱わない**。
-//! それらは受信側のstateを要し、Issue #12の範囲である。
+//! それらは受信側のstateを要するため、`peer`と`coordinator`が扱う。
 
 use core::time::Duration;
 use std::io;

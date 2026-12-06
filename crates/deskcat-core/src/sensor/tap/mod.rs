@@ -1,4 +1,4 @@
-//! `ACCEL-01`（ADXL345）のtap検出の設定と、`tapped`（Protocol §4.3）を送ってよいかの判定（Issue #21、F1）。
+//! `ACCEL-01`（ADXL345）のtap検出の設定と、`tapped`（Protocol §4.3）を送ってよいかの判定。
 //!
 //! このmoduleはI2Cを知らない。レジスタへ書く(address, 値)の列と、`INT_SOURCE`のbyteの読み方と、
 //! 送出の条件を返すだけであり、I2Cを動かすのは`firmware/esp32`の`crate::accel`である（hostでtestできるように分けた）。
@@ -46,9 +46,6 @@ pub const REG_INT_SOURCE: u8 = 0x30;
 pub const BW_RATE_100_HZ: u8 = 0x0A;
 
 /// `THRESH_TAP`の出発点。0x18＝24 × 62.5 mg＝**1.5 g**。**暫定の一般値である。**
-///
-/// **経緯。**当初の出発点は1 g（0x10）だった。決定の記録は
-/// [Issue #21のcomment](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21#issuecomment-6075036433)にある。
 ///
 /// **重力との干渉。**tapは**未filterのデータ**で検出される（p.20）ため、読みに重力の約1 gが含まれる。鉛直を向いた軸（基板を
 /// 水平に置けばZ）の静止時の読みが閾値に近いと、noiseとoffsetで閾値を跨ぎ続け、何もしていないのに単tapが出うる。
@@ -103,7 +100,7 @@ pub const MIN_TAP_INTERVAL_MS: u64 = 500;
 /// そのtapは捨てる（`DropTouch`）。**暫定の一般値である**（安全要件の5項目に効かない。外れても、撫でに`Surprised`が混ざるか、
 /// 叩いてから`Surprised`までが遅れるだけで、何も壊れない）。
 /// **根拠は机上の再集計である。**`EXP-044`の旧buildのlogを実機側が再集計したところ、タッチが「触れた」と判定される前の10〜260 ms
-/// （多くは60〜90 ms）にtapが出ていた（11件）。集計のscriptと原本は、この値を決めた時点で他の担当は開いていない。**実測の窓ではない。**
+/// （多くは60〜90 ms）にtapが出ていた（11件）。**実測の窓ではない。**
 /// 叩いてから`Surprised`までが、この分だけ遅れる（遅れは許容と判断した）。**送出は、見つけてから300 ms以上後である。**
 /// 超える分は、tapを読む周期（`firmware/esp32/src/tap.rs`の`POLL_INTERVAL_MS`＝20 ms。実際にpollした時刻から次を積む）とmain loopの遅れによる（上限は保証しない）。**実機の窓で詰める。**
 /// [`MIN_TAP_INTERVAL_MS`]以下でなければならない（待つ間の2件目のtapを、最小間隔の判定と矛盾なく捨てるため。下の`const`の検査）。
@@ -112,7 +109,7 @@ pub const TAP_CONFIRM_MS: u64 = 300;
 const _: () = assert!(TAP_CONFIRM_MS <= MIN_TAP_INTERVAL_MS);
 
 /// タッチが触れている間、または離れてから`holdoff_ms`未満のとき`true`。製品buildはこの間のtapを送らない
-/// （画面を撫でる力が加速度センサーに伝わって単tapと判定され、撫でたのに`Surprised`が混ざる、と推定している。`EXP-044`は原因を確かめていない。#21）。
+/// （画面を撫でる力が加速度センサーに伝わって単tapと判定され、撫でたのに`Surprised`が混ざる、と推定している。`EXP-044`は原因を確かめていない）。
 /// `released_at_ms`は、接触が終わった時刻（`None`は、まだ一度も離れていない）。
 #[must_use]
 pub const fn touch_blocks_tap(

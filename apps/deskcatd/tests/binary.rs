@@ -1,7 +1,7 @@
 //! `deskcatd`の実行体を、擬似端末（PTY）につないで確かめる。
 //!
 //! 子processとして実binaryを起動し、PTYのmaster側を偽の`ESP32`にする。確かめるのは、終了コードと、
-//! 出力にある行の有無だけである。**確かめないもの**: 実port、Pi・ESP32の実機（#11の後半）、systemd上の起動。
+//! 出力にある行の有無だけである。**確かめないもの**: 実port、Pi・ESP32の実機、systemd上の起動。
 //! Linux専用である（slaveのpathを`/proc/self/fd`から得る）。
 
 #![cfg(target_os = "linux")]

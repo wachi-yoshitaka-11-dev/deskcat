@@ -1,5 +1,4 @@
-//! 製品buildで、Piの`play_motion`とdebugの指示、`tick`／`stop`、`status`の`servo.limiter`が通る経路
-//! （[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)）。
+//! 製品buildで、Piの`play_motion`とdebugの指示、`tick`／`stop`、`status`の`servo.limiter`が通る経路。
 //!
 //! **値は[`LINK_LOSS_TIMEOUT_MS`]のほかは持たない。**制限・制御周期・初期位置・name→targetの表は、HW-TBD-010／011／019／020と
 //! PROTO-TBD-008が決まるまで`None`であり、[`product`]は`None`を返す（`LimitedServo`を作らない。

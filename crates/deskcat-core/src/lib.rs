@@ -1,4 +1,4 @@
-//! firmware（`firmware/esp32`）とhost（`apps/deskcatd`）が共有する、busを知らない純粋なlogic（#903）。
+//! firmware（`firmware/esp32`）とhost（`apps/deskcatd`）が共有する、busを知らない純粋なlogic。
 //!
 //! I2C・SPI・LCD・ESP-IDFには依存しない。レジスタへ書く値の列、読んだbyteの読み方、判定、表情の図形だけを持ち、
 //! hostでtestできる。busを動かすのはfirmwareである。

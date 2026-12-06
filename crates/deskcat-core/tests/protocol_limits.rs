@@ -232,8 +232,7 @@ fn strings_needing_json_escapes_can_exceed_the_line_limit() {
 /// 上限ちょうどのstringは受理し、1 byte超えたら`out_of_range`で拒否する。
 ///
 /// **拒否は送信側で起きる。**`encode_line`が`check_bounds`を通すため、上限を超えたframeは
-/// そもそもwireへ出ない。以前はencodeが通り、同じcrateのdecoderだけが拒否していた。
-/// 公開APIが自分で受理しないframeを作れる状態だったのを、ここで固定し直している。
+/// そもそもwireへ出ない。公開APIが自分で受理しないframeを作れないことを、ここで固定する。
 #[test]
 fn string_limits_are_enforced_at_the_boundary() {
     let at_limit = Frame::new(
@@ -306,7 +305,7 @@ fn encode_and_decode_reject_over_limit_fields_with_the_same_code() {
 /// `rejected`で`code`が無いACKは、encode時点で`invalid_payload`として拒否する。
 ///
 /// §6は「`rejected`の場合はmachine-readableな`code`を含める」と定めている。decode側は
-/// 以前からこれを検査していた。encode側にも同じ検査を通し、規則を破ったACKを
+/// これを検査する。encode側にも同じ検査を通し、規則を破ったACKを
 /// wireへ出さない。
 #[test]
 fn rejected_acks_without_a_code_are_refused_by_encode() {

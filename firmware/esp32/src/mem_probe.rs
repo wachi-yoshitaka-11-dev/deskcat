@@ -1,4 +1,4 @@
-//! #23 の `PROTO-TBD-007`（LCD layout と memory 測定）のための RAM 計測 log。
+//! `PROTO-TBD-007`（LCD layout と memory 測定）のための RAM 計測 log。
 //!
 //! **`mem-probe-23` feature を付けた試験 build だけが、この module を持つ。**既定 build（製品 build）は
 //! この module をcompileせず、`unsafe`も持たない。この feature は log を足すだけで、LCD・Pi link・tap の

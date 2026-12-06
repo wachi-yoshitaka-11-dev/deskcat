@@ -395,7 +395,7 @@ fn panic_worker(name: &str) -> (CloudSpeech, Arc<AtomicUsize>, std::path::PathBu
     (worker, calls, dir)
 }
 
-/// #23の「cloudのfailure時にローカルへfallbackする」のうち、依頼の時点の失敗（`submit`のErr）の根拠は、
+/// 「cloudのfailure時にローカルへfallbackする」のうち、依頼の時点の失敗（`submit`のErr）の根拠は、
 /// このtest（A）、下のrunnerのtest（B）、`runner.rs`の`submit`がErrなら`note_failure`してローカルの行を
 /// `queue_speech`する1行の分岐の3つを合わせたものである。**Bだけでは根拠にしない。**
 ///

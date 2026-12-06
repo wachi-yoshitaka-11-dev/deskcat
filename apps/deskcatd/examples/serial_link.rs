@@ -2,12 +2,12 @@
 //!
 //! `SerialDevice`を開き、`Session`のpumpを回し、切断したら方針の範囲で再接続する。
 //! **`serial`はloopを持たない**（`Session`はtransportを所有せず、pumpの引数で受け取る）
-//! ため、その呼び出し側をここに1つ置く。[Issue #11]の後半（Pi実機）は、これを走らせる。
+//! ため、その呼び出し側をここに1つ置く。Pi実機での確認は、これを走らせる。
 //!
 //! # これで確かめられること／確かめられないこと
 //!
 //! 行の層では、open、byteのread／write、行の復元、切断の観測、再接続の上限、partial I/Oを確かめられる。
-//! protocolの層は、次のように[`deskcatd::serial::PeerSession`]（[Issue #12]、
+//! protocolの層は、次のように[`deskcatd::serial::PeerSession`]（
 //! `apps/deskcatd/src/serial/peer.rs`と`coordinator.rs`）へつないである。
 //!
 //! - 接続のたびに`hello`を送り、その`id`を[`deskcatd::serial::PeerSession::note_hello_sent`]で記録する。
@@ -25,8 +25,8 @@
 //! - 通常時はpumpの1周ごとに[`deskcatd::serial::retry_due_requests`]を呼ぶ。ACK timeoutした`ping`と`get_status`を
 //!   同じ`id`で送り直し（仕様§9）、確立の直後にqueueへ入れられなかった`get_status`を送る。
 //!
-//! **ESP32が`boot`→ACKより先の往復に応えるのは、`firmware/esp32`を[Issue #487]のPR B2
-//! （[PR #529]）以降のsourceから、Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外）で書き込んだ場合である。**PR B2で、
+//! **ESP32が`boot`→ACKより先の往復に応えるのは、`firmware/esp32`を
+//! Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外）で書き込んだ場合である。**
 //! ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`にはACKの直後に`status`を返す
 //! （`firmware/esp32/src/pi_link.rs`のmodule doc）。そのため、実機で次の往復が成り立つはずである。
 //!
@@ -50,7 +50,7 @@
 //! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`と、診断用`ping`3件への
 //! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使う
 //! （`apps/deskcatd/src/serial/README.md`の「host（VM）で確認済みの挙動」）。
-//! **実portでのlink喪失判定と再接続は未確認である。**[Issue #11]で追跡する。
+//! **実portでのlink喪失判定と再接続は未確認である。**
 //! 記録するときは「行が通った」と「protocolが成立した」を書き分ける。
 //!
 //! # 使い方
@@ -76,7 +76,7 @@
 //! これは「`ping`へのACKを相関した」ことの根拠であり、`boot`→ACK→`get_status`→`status`の往復の成立とは
 //! 別に記録する。
 //!
-//! `--motion-expire-after-ms <ms>`は#12の拒否経路の診断を有効にする。`--seconds`も必須で、
+//! `--motion-expire-after-ms <ms>`はmotionの拒否経路（duplicate・期限切れ・stale）の診断を有効にする。`--seconds`も必須で、
 //! `--ping-count`とは同時に使わない。**実行前にfirmwareが`b3d86ce`以降でcatalogが空の
 //! 拒否専用buildであると確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
 //! 実在しそうなmotion名は使わない。firmwareの暫定保持期間は`pi_link.rs`の
@@ -110,12 +110,7 @@
 //! **device名を出力へ書かない。**`Version Record Template`が禁じている項目であり、
 //! この出力をそのまま記録へ貼れるようにしておく。開いた事実だけを出す。
 //!
-//! [Issue #11]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11
-//! [Issue #12]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12
 //! [EXP-029]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/docs/hardware/experiment-log.md
-//! [Issue #446]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446
-//! [Issue #487]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487
-//! [PR #529]: https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/529
 
 use std::io::Read;
 use std::process::ExitCode;
@@ -300,7 +295,7 @@ fn hello(reason: HelloReason) -> Message {
     })
 }
 
-/// `hello`をqueueへ入れ、ESP32からのACKをこの`hello`と相関させるために記録する（#12）。
+/// `hello`をqueueへ入れ、ESP32からのACKをこの`hello`と相関させるために記録する。
 fn send_hello(
     session: &mut Session,
     peer: &mut PeerSession,
@@ -325,7 +320,7 @@ fn send_hello(
     }
 }
 
-/// `--ping-count`が指す`ping`の送信を、1件ずつ直列に進める状態（#12）。
+/// `--ping-count`が指す`ping`の送信を、1件ずつ直列に進める状態。
 ///
 /// **周期も間隔も持たない**（heartbeatの送り元は`PROTO-TBD-010`が決める）。ESP32 sessionが
 /// 確立するたびに`total`件を数え直し、直前の`ping`が決着（ACKの相関、または再送予算の使い切りによる

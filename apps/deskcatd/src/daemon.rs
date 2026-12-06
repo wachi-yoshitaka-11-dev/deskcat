@@ -393,7 +393,7 @@ struct CompanionLink {
     local: Option<LocalMinutes>,
 }
 
-/// 実機確認用の表情の送信（Issue #514。`--probe-expression`／`--probe-interval-ms`）。
+/// 実機確認用の表情の送信（`--probe-expression`／`--probe-interval-ms`）。
 ///
 /// `set_expression`だけを送る。**`play_motion`は送らない。**欲しい表情を`expression`と`Neutral`で交互に
 /// 切り替える（同じ表情は`ExpressionSync`が送り直さないため、`Neutral`を挟まないと2回目が出ない）。

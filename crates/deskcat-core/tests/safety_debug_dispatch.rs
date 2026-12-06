@@ -1,4 +1,4 @@
-//! debugの指示が、Piの指示と同じcatalog・同じlimiter（同じcounter）を通ること（Issue #19の受け入れ条件3）。
+//! debugの指示が、Piの指示と同じcatalog・同じlimiter（同じcounter）を通ること。
 //!
 //! `TEST_`の値とmotion名はこのtestだけの入力であり、`servo-safety-limits.md`の`動作制限`表の
 //! `承認値`でもhard boundでもない。このfileの値を正本へ写さない。

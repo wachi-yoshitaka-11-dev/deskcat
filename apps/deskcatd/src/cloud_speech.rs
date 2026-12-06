@@ -1,4 +1,4 @@
-//! #522: Claudeで独り言を1文生成する。HTTPと予算fileのI/Oは専用workerだけで行う。
+//! Claudeで独り言を1文生成する。HTTPと予算fileのI/Oは専用workerだけで行う。
 //! APIキー、応答本文、ライブラリのerror文字列はlogへ渡さない。
 
 use std::fs::{self, OpenOptions};
@@ -592,7 +592,7 @@ mod tests {
 
     #[test]
     fn time_band_reports_afternoon_not_morning_at_utc_six() {
-        // UTC 06:00 は JST 15:00。CodeRabbitが#599で示した、朝と送ってしまう時刻。
+        // UTC 06:00 は JST 15:00。UTCの時刻のまま判定すると朝と送ってしまう時刻。
         assert_eq!(band_at_utc(UTC_MIDNIGHT + 6 * 3600), Some(2));
     }
 

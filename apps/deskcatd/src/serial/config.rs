@@ -1,6 +1,6 @@
 //! Serial linkの設定値。
 //!
-//! **port名とbaudはsecretではなく設定として扱う**（Issue #11の受け入れ条件）。
+//! **port名とbaudはsecretではなく設定として扱う**。
 //! `serial`は値を埋め込まず、呼び出し側から受け取る。
 //!
 //! `config`（型付き設定と検証。`apps/deskcatd/src/config/`）へは、まだ移していない。将来そちらへ移す前提で、
@@ -61,14 +61,10 @@ impl core::error::Error for ConfigError {}
 /// **既定値を持たない。**`Default`を実装していないのは意図的である。
 /// device名（`/dev/serial0`など）を「たぶんこれ」で埋めると、確認していない値が
 /// 設定の既定として固定される。`/dev/serial0`が`ttyAMA0`を指すことは`docs/hardware/experiment-log.md`の`EXP-020`で確かめたが、
-/// 開けることとUARTでの通信は確認されていない
-/// （[Issue #8]の受け入れ条件に含まれず、確定は[Issue #11]の後半に残る）。
+/// 開けることとUARTでの通信は確認されていない。
 ///
 /// baudも同様に呼び出し側が渡す。仕様§2の`115200`は`Candidate`であり、
 /// 確定値は`PROTO-TBD-001`である。
-///
-/// [Issue #8]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/8
-/// [Issue #11]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SerialConfig {
     /// Serial deviceのpath。
@@ -327,10 +323,10 @@ impl RetryPolicy {
 
 /// 現在sessionのduplicate履歴の保持件数と保持期間（§9、`PROTO-TBD-005`）。
 ///
-/// **定義は`deskcat_core::protocol::DuplicatePolicy`にある**（Issue #19で、hostとfirmwareが共用する
-/// ために移した）。`serial`の中のpath（`deskcatd::serial::config::DuplicatePolicy`。#903の前は`deskcat_serial::config::DuplicatePolicy`）を保つためにre-exportする。
-/// **既定値を持たない**ことも、[`ReconnectPolicy::provisional`]や[`RetryPolicy::provisional`]の
-/// ような仮の値を持たないことも、移す前と同じである。
+/// **定義は`deskcat_core::protocol::DuplicatePolicy`にある**（hostとfirmwareが共用する）。
+/// `serial`の中のpath（`deskcatd::serial::config::DuplicatePolicy`）で使えるようにre-exportする。
+/// **既定値を持たず**、[`ReconnectPolicy::provisional`]や[`RetryPolicy::provisional`]の
+/// ような仮の値も持たない。
 /// **`DuplicatePolicy::new`のerror型は、[`ConfigError`]から`deskcat_core::protocol::DuplicatePolicyError`に
 /// 変わった。**[`ConfigError`]が要る呼び出し側は、下の`From`で変換する（`?`、`map_err(ConfigError::from)`）。
 pub use deskcat_core::protocol::DuplicatePolicy;
@@ -358,7 +354,7 @@ mod tests {
 
     /// `max_retries`は§9のDraft 2 policy（「ACKが必要なcommandはtimeout後に
     /// 1回retryする」）が確定した値であり、`PROTO-TBD-011`（`hello`専用）待ちの
-    /// 暫定値ではない。当初この値を誤って暫定扱い（5）にしていた回帰を防ぐ。
+    /// 暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
     #[test]
     fn provisional_max_retries_matches_the_confirmed_protocol_value() {
         assert_eq!(

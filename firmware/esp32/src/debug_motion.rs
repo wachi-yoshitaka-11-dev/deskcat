@@ -1,5 +1,4 @@
-//! debug consoleから、motion指示を1行ずつ受ける（[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)の
-//! 受け入れ条件3。`debug-motion-19` feature付きのbuildが持つ。**`bench-servo-calib-18`のbuildも、
+//! debug consoleから、motion指示を1行ずつ受ける（`debug-motion-19` feature付きのbuildが持つ。**`bench-servo-calib-18`のbuildも、
 //! 読み取りthreadだけをこのmoduleから使う**（`crate::servo_calib`。行の判定は`crate::servo_calib`が行い、
 //! 下の`MotionDispatch`は使わない））。
 //!

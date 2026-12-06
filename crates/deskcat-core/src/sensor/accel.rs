@@ -1,5 +1,4 @@
-//! `ACCEL-01`（ADXL345）の連続測定の設定、生データの復号、静止時の統計
-//! （[Issue #15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)）。
+//! `ACCEL-01`（ADXL345）の連続測定の設定、生データの復号、静止時の統計。
 //!
 //! I2Cは知らない。レジスタへ書く(address, 値)の列と、読んだbyteの読み方と、集計だけを持ち、
 //! I2Cを動かすのは`firmware/esp32`の`crate::accel`・`crate::accel_sample`である（hostでtestできるように分けた）。

@@ -1,4 +1,4 @@
-//! #18の校正build（`bench-servo-calib-18` feature付きのbuildだけが持つ）。
+//! サーボの校正build（`bench-servo-calib-18` feature付きのbuildだけが持つ）。
 //!
 //! 仕様は[servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の`#18の校正（案）`の
 //! `校正buildの仕様（案）`節だけである（**この文書へ値も規則も写さない**）。この文書が書くのは、
@@ -10,7 +10,7 @@
 //!
 //! # 加速度のlog（`accel-log-18` feature）
 //!
-//! `accel-log-18`を足したbuildだけが、`crate::accel_log_18`の別threadで加速度のraw sampleをlogへ出す（#15・#22の材料。
+//! `accel-log-18`を足したbuildだけが、`crate::accel_log_18`の別threadで加速度のraw sampleをlogへ出す（サーボの振動の材料。
 //! servoの制御・limiter・露出・停止の動作と順序は変えない）。足すのは、`run`の中の起動（`session`の前）と停止の伝達（`session`の後）、
 //! `run_motion`の`servo_calib_18_motion_clock`の1行（`stop`の後に出す）だけである。このfeatureのbuildだけがI2Cを持つ（下の「持たないもの」の例外）。
 //!
@@ -46,11 +46,11 @@
 //!   生成された`sdkconfig`で100なら10 ms）で待つ。最初のtickの前に1 tick待って、tickの境に揃えてから刻む。
 //!   実機での間隔は[EXP-059](../../../docs/hardware/experiment-log.md)で測った（commandごとに`tick_min_ms`／`tick_max_ms`をlogに出す。`CONTROL_PERIOD_TOLERANCE_MS`を
 //!   決めるための値である）。
-//! - **main taskをtask watchdogへ登録する**（Issue #711。`sdkconfig.defaults`の`CONFIG_ESP_TASK_WDT_PANIC=y`と組で、main taskが止まったまま
+//! - **main taskをtask watchdogへ登録する**（`sdkconfig.defaults`の`CONFIG_ESP_TASK_WDT_PANIC=y`と組で、main taskが止まったまま
 //!   LEDCが最後のdutyを出し続けることを、timeout（sdkconfigの値）で限る）。**登録は`Sg90::new`の後**であり、`GO18`を待つ間（期限が無い）は登録しない。
 //!   登録後の待ちは`IDLE_POLL_MS`（20 ms）・制御周期・tick単位の待ちだけで、`session`・`run_motion`・`ended`の各loopの周ごとに餌付けする。
 //!   tickの間隔の実測は18.44〜21.55 ms（EXP-059）で、timeout（既定5 s）より2桁小さい。実機の通し（10動作）で誤ってresetしないことは[EXP-060](../../../docs/hardware/experiment-log.md)の(A)で確かめた。**calibがhangしたときに止まることは確かめていない。**
-//! - **LEDCへの出力は、N tickに1回へ間引く**（`config::SERVO_OUTPUT_DECIMATION_TICKS`、#915 の間引きの決定、Issue #708。Nは`servo_calib_18_confirmed`の
+//! - **LEDCへの出力は、N tickに1回へ間引く**（`config::SERVO_OUTPUT_DECIMATION_TICKS`、#915 の間引きの決定。Nは`servo_calib_18_confirmed`の
 //!   `output_decimation_ticks=`に出す。回ごとの実行承認の値ではない）。`Limiter`は出力するtickでだけ進み、窓（最後の出力からの時間）の間隔で制限する（`servo.rs`のmodule doc）。**`position_deg`・`position_min_deg`・
 //!   `position_max_deg`・`reached`の判定・`stop`の後の位置は、出力したtickの位置だけで更新する**（間引いたtickには位置が作られない）。
 //!   したがって`reached`は、出力した位置が`REACHED_TOLERANCE_DEG`の内側に`REACHED_TICKS`回続いたとき（出力の数で数える）である。
@@ -308,7 +308,7 @@ pub fn run() -> ! {
         }
     };
 
-    // main taskをtask watchdogへ登録する（Issue #711。`crate::task_wdt::register_main_task`）。
+    // main taskをtask watchdogへ登録する（`crate::task_wdt::register_main_task`）。
     // **`Sg90::new`の後、`session`の前**であり、`GO18`を待つ間（人を待つ。期限が無い）は登録していない。
     // 登録後の待ちは、全て`IDLE_POLL_MS`・制御周期・数tickの待ちであり、各loopの周ごとに`feed`する。
     // 登録できなければ、servoを動かさずに終える（`servo`をdropするとLEDCがGPIO27をlowへ固定する）。

@@ -1,6 +1,6 @@
 //! 任意の`show_text`を1件ESP32へ送り、ACKを表示する試験用の送り手。
 //!
-//! [Issue #23]の残作業である`PROTO-TBD-007`（textの上限とLCDのlayout・memoryの計測。
+//! `PROTO-TBD-007`（textの上限とLCDのlayout・memoryの計測。
 //! `docs/protocol/esp32-pi-protocol.md` §13）を実機の窓で測るために、`deskcatd`の固定の独り言3文
 //! （10・10・13字）では出せない入力を送る。**`deskcatd`のoptionにはしない。**製品の動作を変えず、
 //! 試験の入力だけをここで作る。`serial_link`と同じく、`serial`が持たないloopの呼び出し側をここに置く。
@@ -64,8 +64,6 @@
 //! （`firmware/esp32/src/pi_link.rs`）、使えない間は上のどの行も`hardware_unavailable`か`busy`で返り、
 //! `out_of_range`は来ない。
 //! **期待するACKは、現版のfirmwareを読んだ予想であり、実機で測った結果ではない。**測るのが目的である。
-//!
-//! [Issue #23]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23
 
 use std::io::Read;
 use std::process::ExitCode;

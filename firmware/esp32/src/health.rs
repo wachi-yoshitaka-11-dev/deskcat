@@ -7,23 +7,21 @@
 //! [`ProtocolCounters`] をそのまま使う。各 field の意味の正本は Protocol §4.6 の
 //! counter 対応表であり、ここへ再掲しない。
 //!
-//! **この`Health`型はsession state（#12）を持たない。**Pi linkの`boot`の受理確認・
+//! **この`Health`型はsession stateを持たない。**Pi linkの`boot`の受理確認・
 //! 再送は`crate::boot_session`が、`hello`等の受理は`crate::protocol::PiSession`が持ち、
 //! Pi linkの受信の振り分けは`crate::pi_link`が持つ。
 //! どの構成でも[`ProtocolCounters`]を増やす経路は無いため、**すべて 0 のままである**。
 //! ここで示すのは「counter schema を `status` へ載せられる」ことであって、
 //! 「counter が動いている」ことではない。
 //!
-//! # Pi linkのUARTの観測（[#487]）
+//! # Pi linkのUARTの観測
 //!
 //! [`UartObservations`]は、Pi linkのUART（UART1）の受信で起きた異常のeventの数と、
 //! main loopが受信を読みに行く間隔の最大値を持つ。**Protocol counterではない**
 //! （§4.6の`protocol`へ載せない。eventごとの`pi_uart_event`のwarnの行と、health snapshotの行に出す）。受信のring buffer
-//! （`config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`）が溢れたかどうかは、以前はどこからも
-//! 観測できなかった（`crate::console`のmodule doc (2)）。数え方と限界は`main.rs`の
+//! （`config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`）が溢れたかどうかを、これで観測する
+//! （`crate::console`のmodule doc (2)）。数え方と限界は`main.rs`の
 //! `drain_uart_events`のdocが持つ。
-//!
-//! [#487]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487
 
 use std::time::Instant;
 
@@ -109,7 +107,7 @@ impl Health {
     /// 型は `u64` である。Protocol §3 が `ts_ms` に `u64` を採ったのは
     /// 「`u32`は約49.7日でwrapし、長時間動作で`ts_ms`の単調性が崩れる」ためであり、
     /// **`u32` で持たない。**`Envelope::ts_ms` へそのまま載せられる型に揃えてある。
-    /// Pi linkの`crate::boot_session`（`#446` PR B）は、この値を`Envelope::ts_ms`へ載せている。
+    /// Pi linkの`crate::boot_session`は、この値を`Envelope::ts_ms`へ載せている。
     ///
     /// [`Instant`] は単調性が型の契約であるため、この値も単調非減少である。
     /// `Duration::as_millis()` は `u128` を返すので飽和させるが、飽和しても
@@ -157,7 +155,7 @@ impl Health {
     /// **`limiter`は`LimitedServo`を持つbuildだけが`Some`で渡す**（`servo.limiter`、§4.6）。持たないbuildは
     /// `None`を渡し、`servo.limiter`は省略される。**0を渡して省略の代わりにしない。**省略は「limiterが
     /// 無い」、全て0は「limiterがあり、作用が1度も無い」であり、取り違えると「clampが起きていない」と
-    /// 読める。現在のbuildは`LimitedServo`を作らないため、全ての呼び出しが`None`である（#19）。
+    /// 読める。現在のbuildは`LimitedServo`を作らないため、全ての呼び出しが`None`である。
     pub fn to_status(&self, limiter: Option<LimiterCounters>) -> Status {
         Status {
             firmware: env!("CARGO_PKG_VERSION").to_owned(),

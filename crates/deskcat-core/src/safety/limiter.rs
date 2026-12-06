@@ -254,7 +254,7 @@ pub struct MotionRequest<'a> {
 /// **この型を呼び出し側で作れない。**[`Limiter::step`]だけが作る。
 ///
 /// **`Clone`と`Copy`を持たない。**出力の口は`Setpoint`を値で受け取って消費し、出した値の報告として
-/// [`Applied`]を返す（[`Setpoint::into_applied`]）。**同じ`Setpoint`を2回出せない**（#903の作業リスト4b）。
+/// [`Applied`]を返す（[`Setpoint::into_applied`]）。**同じ`Setpoint`を2回出せない**。
 ///
 /// **型が止めるのは、同じ`Setpoint`の出し直しまでである。**[`Limiter`]は`Clone`なので、複製した
 /// `Limiter`の`step`で同じ値の`Setpoint`を作り直すことは型では止めない。firmwareでは、`Limiter`と
@@ -642,9 +642,9 @@ impl Limiter {
         }
         // 1 stepで進みうる距離は、契約が許す**最大**の間隔で決まる。
         let quantum = unit * self.period.longest_s();
-        // `f32::sqrt`と`f32::floor`はstdにしか無いので、no_stdでは`libm`のソフトの実装を使う（#903の作業リスト4a）。
+        // `f32::sqrt`と`f32::floor`はstdにしか無いので、no_stdでは`libm`のソフトの実装を使う。
         // `tests/safety_libm_parity.rs`は、hostで、これが正しく丸めたsqrtとstdの`floor`にビット単位で一致することを
-        // 確かめる。移す前のESP32のlibcの`sqrtf`と一致するかは、それが正しく丸めることに頼っており、確かめていない。
+        // 確かめる。ESP32のlibcの`sqrtf`と一致するかは、それが正しく丸めることに頼っており、確かめていない。
         let steps = libm::floorf((libm::sqrtf(1.0 + 8.0 * distance / quantum) - 1.0) / 2.0);
         let ramp = steps.max(0.0) * unit;
 

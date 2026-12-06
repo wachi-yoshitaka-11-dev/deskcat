@@ -7,7 +7,7 @@
 //! # 分類であって、送出の判断ではない
 //!
 //! [`Rejection`]は§7の分類と、復元できた`(sid, id)`を持つだけである。それを相手へ返すか、
-//! 計数だけにするかは方向と§8.2の送出上限に従い、session stateを持つ層（#11、#12）が決める。
+//! 計数だけにするかは方向と§8.2の送出上限に従い、session stateを持つ層が決める。
 //!
 //! # 例
 //!
@@ -111,8 +111,8 @@ impl Rejection {
     ///
     /// **oversize以外では常に`None`である。**[`crate::protocol::decode_line`]はerror時に
     /// envelopeを返さないため、この層からは分からない。§8手順7が要求する
-    /// 「identityを復元できる場合の拒否ACK」に必要な情報であり、#12で
-    /// [`crate::protocol::prefix::recover_identity`]を拡張点として使う。
+    /// 「identityを復元できる場合の拒否ACK」に必要な情報であり、
+    /// 復元の拡張点は[`crate::protocol::prefix::recover_identity`]である。
     #[must_use]
     pub const fn identity(&self) -> Option<(u32, u32)> {
         self.identity

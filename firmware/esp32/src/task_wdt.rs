@@ -1,11 +1,9 @@
-//! main taskをtask watchdog（TWDT）へ登録する処理と、その検証専用build（`bench-wdt-711`）の本体
-//! （[Issue #711](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711)）。
+//! main taskをtask watchdog（TWDT）へ登録する処理と、その検証専用build（`bench-wdt-711`）の本体。
 //!
 //! **servoを駆動するbuildは、[`register_main_task`]で登録する。**main taskが止まったまま、LEDCが最後のdutyを
 //! 出し続けてservoを拘束し続けることを、timeoutで限るためである。`bench-servo-calib-18`
 //! （`crate::servo_calib`）が呼ぶ。**製品build（`deskcat_product_mode`。既定、`no-touch-487`、
-//! `led-no-touch-514`、`link-gap-20`）も、servoを駆動しないが、同じ関数で登録する**（[`ProductWatchdog`]。
-//! [Issue #487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の条件1。servoを出すより前に、
+//! `led-no-touch-514`、`link-gap-20`）も、servoを駆動しないが、同じ関数で登録する**（[`ProductWatchdog`]。servoを出すより前に、
 //! main loopが止まったときにresetする経路を、servoの無い構成で先に動かすためである）。
 //!
 //! **この関数は設定を決めない。**timeout・idle taskの監視・panicは、`TWDTConfig::new()`＝sdkconfigの値のままである

@@ -27,21 +27,18 @@ toml = { workspace = true }
 # `tracing-log`で`log`のrecordを吸えるため選択を潰さない。
 log = "0.4"
 
-# 下の`serial2`と`libc`の根拠は、#11 の選定（2026-08-24）の記録をもとにし、その後の追記を含む。#903 で移した。
-#
 # 実serial deviceのbackend（`src/serial/device.rs`）に要る。`unsafe_code = "forbid"`のため
 # termiosを自前で叩けず、standard libraryだけでは実現できない。
 #
 # - 必要性: `std::fs::File`はbaud、character size、parity、raw modeを設定できない。
 #   設定しないまま開くと、直前に誰が使ったかで振る舞いが変わる
 # - 公式性: https://github.com/de-vri-es/serial2-rs / https://crates.io/crates/serial2
-# - 保守状況: 0.2.38は2026-07-31 release。直近90日のdownloadは約520万（2026-08-24時点のcrates.io）
 # - target と toolchain: `libc`経由でunixを広く覆う。Pi側の候補target
-#   `arm-unknown-linux-gnueabihf`もその範囲にある（未検証。#11後半で確かめる）
+#   `arm-unknown-linux-gnueabihf`もその範囲にある（未検証）
 # - license: `BSD-2-Clause OR Apache-2.0`。repositoryのMITとどちらも permissive で衝突しない
 # - security: buildscriptを持たない。`unsafe`はcrate内部のsyscall呼び出しにあり、
 #   workspaceの`unsafe_code = "forbid"`はこちらのcodeにのみ効く（依存の内部には及ばない）
-# - binary sizeとruntimeへの影響: **どちらも測っていない**（測ることは#903の範囲の外である）。runtimeについて言えるのは、
+# - binary sizeとruntimeへの影響: **どちらも測っていない**。runtimeについて言えるのは、
 #   sourceを読んだ範囲で`read`／`write`が`poll`1回とsyscall 1回であり、
 #   呼び出しごとのallocationを持たないことである
 # - build負荷（上の項目とは別に記録する。**これが選定の決め手である**）:
@@ -85,7 +82,7 @@ libc = "0.2"
 name = "serial_link"
 test = true
 
-# 任意の`show_text`を1件送る試験用の送り手（#23）。同じく単体testを`cargo test --workspace`に含める。
+# 任意の`show_text`を1件送る試験用の送り手。同じく単体testを`cargo test --workspace`に含める。
 [[example]]
 name = "show_text_probe"
 test = true

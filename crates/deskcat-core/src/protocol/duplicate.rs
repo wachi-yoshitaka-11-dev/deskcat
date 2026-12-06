@@ -6,18 +6,11 @@
 //!
 //! # このmoduleに置く理由
 //!
-//! 当初は`crates/deskcat-serial`（host専用。#903で`apps/deskcatd`の`serial`へ移した）に置いていた（Issue #12）。Issue #19で、host
-//! （当時の`deskcat-serial`）とfirmware（`deskcat-servo`経由。#903で`crate::safety`へ移した）の両方が同じ実装を使うために、
-//! 両方が既に依っていた`deskcat-protocol`（#903で`deskcat-core`の`protocol`へ移した。今のこのmodule）へ移した。**履歴の振る舞いは変えていない。**変えたのは、
-//! crateの境界をまたぐために要った2点だけである（[`Lookup`]から`#[non_exhaustive]`を外した、
-//! [`DuplicatePolicy::new`]の拒否を[`DuplicatePolicyError`]で返す）。`apps/deskcatd`の`serial`は
-//! `deskcatd::serial::duplicate`としてre-exportしている（#903の前は`deskcat_serial::duplicate`）。
-//! 値を呼び出し側から受け取る形（Issue #12）のまま移したので、`PROTO-TBD-005`の値を
-//! 先取りしない。
+//! host（`apps/deskcatd`の`serial`）とfirmware（`crate::safety`経由）の両方が同じ実装を使うため、
+//! 両方が依るこのmoduleに置く。`apps/deskcatd`の`serial`は`deskcatd::serial::duplicate`としてre-exportしている。
+//! 値は呼び出し側から受け取るので、`PROTO-TBD-005`の値を先取りしない。
 //!
-//! #903で`deskcat-core`の`protocol`へ移したとき、`no_std`で使うために、entryの表を`std`の`HashMap`から
-//! `alloc`の`BTreeMap`へ替えた。使う操作（`get`・`insert`・`remove`・`len`・`is_empty`・`clear`）は同じで、
-//! 表の並び順には頼らない（捨てる順は`order`が持つ）。
+//! `no_std`で使うために、entryの表は`alloc`の`BTreeMap`である。表の並び順には頼らない（捨てる順は`order`が持つ）。
 //!
 //! # `sid`を持たない理由
 //!
@@ -126,9 +119,8 @@ impl DuplicatePolicy {
 ///
 /// **`#[non_exhaustive]`にしない。**別のcrate（`apps/deskcatd`の`serial`）の`match`が
 /// 網羅的であることを保ち、種類を足したときにcompileで止めるためである。`_`の腕で受けると、
-/// 新しい種類を黙って「実行する」側か「実行しない」側へ倒すことになる。`deskcat-serial`（今の`apps/deskcatd`の`serial`）に
-/// あった間は同じcrateの中の`match`だけだったので、付いていても網羅的に書けた。
-/// `crate::safety`の`match`も網羅的に書く（#903の前は別のcrate（`deskcat-servo`）にあった）。
+/// 新しい種類を黙って「実行する」側か「実行しない」側へ倒すことになる。
+/// `crate::safety`の`match`も網羅的に書く。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lookup<'a, R> {
     /// 未処理の`id`である。処理してよい。処理したら[`DuplicateHistory::record`]で結果を残す。

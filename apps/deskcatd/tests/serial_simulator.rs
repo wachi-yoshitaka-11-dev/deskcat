@@ -360,8 +360,8 @@ fn invalid_utf8_noise_interleaved_with_a_protocol_line_does_not_corrupt_the_next
 /// debug logとprotocol行が複数回混ざっても、protocol行はすべて正しい順序で
 /// 復元される。
 ///
-/// fixtureの1行目（`main_task: Started on CPU0`）は、#487より前の§2の既知の例外（ESP32のUART0を
-/// Pi linkと共有していた頃の、ESP32→Pi方向の起動時出力）の見た目を模した行であり、それ以降のASCII log行（`hb`／
+/// fixtureの1行目（`main_task: Started on CPU0`）は、ESP32の起動時のconsole出力
+/// （ESP32のUART0をPi linkと共有した場合のESP32→Pi方向の出力）の見た目を模した行であり、それ以降のASCII log行（`hb`／
 /// `heartbeat_overrun`）は例外の対象外の場面を模した仮想の行である。**混ぜる
 /// protocol行（`ping`）は実際にはPi→ESP32方向であり、この fixture は実際の
 /// wire上のbyte streamを再現したものではない**（上の単発testと同じ理由）。
@@ -412,12 +412,11 @@ fn multiple_interleaved_log_and_protocol_lines_all_resolve_correctly() {
 /// `\r\n`終端の行も正しく復元される。
 ///
 /// ESP-IDFのconsole出力は既定で`\n`を`\r\n`へ変換する（`CONFIG_LIBC_STDOUT_LINE_ENDING`
-/// 既定`CRLF`。`docs/protocol/esp32-pi-protocol.md`§2参照）。#446のPR Aまでの`pi-protocol-mode`は
-/// `write_line`（stdio経由）でUART0へframeを出しており、その行末はこの変換を経て`\r\n`になっていた
-/// （今の送信経路は`UartDriver::write`であり、§2のとおり`\n`終端になるはずである）。**この
+/// 既定`CRLF`。`docs/protocol/esp32-pi-protocol.md`§2参照）。stdio経由で出した行の行末は
+/// この変換を経て`\r\n`になる（Pi linkの送信経路は`UartDriver::write`であり、§2のとおり`\n`終端になるはずである）。**この
 /// testは、その行末で受信側が実際に正しく復元できることを確認する**（`crates/deskcat-core`の`protocol`
-/// の`framing.rs`単体testが`\r`除去を確認しているが、`Session::pump_read`を通した
-/// 統合levelでは、それまで`\n`終端のfixtureしか使っていなかった）。
+/// の`framing.rs`単体testが`\r`除去を確認しているが、ここでは`Session::pump_read`を通した
+/// 統合levelで確かめる）。
 #[test]
 fn a_crlf_terminated_line_decodes_the_same_as_lf_terminated() {
     let mut line = ping_line(1).into_bytes();
@@ -1079,10 +1078,9 @@ mod logging {
         CAPTURE.with_borrow_mut(std::mem::take)
     }
 
-    /// 停止した`Session`へは`get_status`を送り直さず、logも出し続けない（#472）。
+    /// 停止した`Session`へは`get_status`を送り直さず、logも出し続けない。
     ///
-    /// **以前は予約がある限り毎tick`send`を呼び、`Stopped`の`log::warn!`を1行ずつ出していた。**
-    /// 予約そのものは残る（以前と同じ。reset後の扱いは変えていない）。
+    /// 予約そのものは残る。
     #[test]
     fn a_stopped_session_does_not_repeat_the_status_sync_attempt() {
         install();
@@ -1109,7 +1107,7 @@ mod logging {
         assert!(peer.status_sync_pending(), "予約は残る（以前と同じ）");
     }
 
-    /// `id`空間を使い切った`Session`へも、`get_status`を送り直さない（#472）。
+    /// `id`空間を使い切った`Session`へも、`get_status`を送り直さない。
     ///
     /// `IdSpaceExhausted`は`Session`を停止させる。**失敗した1回の後は、tickを重ねても
     /// `get_status`のlogが増えない。**
@@ -1294,7 +1292,7 @@ fn the_reconnect_budget_is_restored_by_peer_response_not_by_bytes() {
     );
 }
 
-/// [`PeerSession`]の受け入れ条件（Issue #12）: `boot`のsession遷移、`ping`／
+/// [`PeerSession`]の受け入れ条件: `boot`のsession遷移、`ping`／
 /// `get_status`への応答の相関、`duplicate_expired`、`stale_session`の遮蔽。
 ///
 /// `Session`はbyte<->frameの往復だけを持つ（`peer.rs`のmodule doc参照）。ここでは
@@ -1564,7 +1562,7 @@ mod peer_protocol {
 
     // 受け入れ条件の`duplicate_expired`: `boot`単独では、正規のtrafficで容量超過は
     // 起きない（1 sessionにつき1つの`id`しか処理しないため）。容量の境界そのものは
-    // `crates/deskcat-core/src/protocol/duplicate.rs`（Issue #19で移した）の
+    // `crates/deskcat-core/src/protocol/duplicate.rs`の
     // `an_id_evicted_by_capacity_is_expired_not_new`が検査する。保持期間を過ぎた再送は
     // `a_repeated_boot_is_not_executed_twice`が公開APIを通して検査する。
 
@@ -1613,7 +1611,7 @@ mod peer_protocol {
         );
     }
 
-    /// 受け入れ条件（Issue #12）: reconnect時に現在状態を同期する。
+    /// reconnect時に現在状態を同期する。
     ///
     /// `boot`でESP32 sessionを確立したら、ACKに続けて`get_status`を自動で送信し、
     /// 応答を追跡する（§10.1 step1〜4）。`apps/deskcatd/src/serial/coordinator.rs`が
@@ -1662,8 +1660,8 @@ mod peer_protocol {
 
     /// `get_status`のqueueへの投入が失敗しても、session確立という事実は失われない。
     ///
-    /// 以前の実装は`?`で早期returnしており、この場合に`Err`だけを返して
-    /// `BootOutcome::Established`を呼び出し側から隠していた。`PeerSession`の
+    /// `?`で早期returnすると、この場合に`Err`だけを返して
+    /// `BootOutcome::Established`を呼び出し側から隠す。`PeerSession`の
     /// session状態は`handle_boot`の時点で既に確定しているため、続く送信の
     /// 失敗で見えなくしてはならない。
     #[test]
@@ -1702,7 +1700,7 @@ mod peer_protocol {
         );
     }
 
-    /// 受け入れ条件（Issue #12）: `boot`確立直後の`get_status`送信が失敗しても、
+    /// `boot`確立直後の`get_status`送信が失敗しても、
     /// outboxが空けば次のtickで再試行して送り切る。
     ///
     /// §10.1は通信断からのrecovery手順である。その最初の一歩（step4）が
@@ -1770,7 +1768,7 @@ mod peer_protocol {
         assert_eq!(peer.outstanding_len(), 1, "追跡している要求は増えていない");
     }
 
-    /// 受け入れ条件（Issue #12）: retryで同じidを使用する。
+    /// retryで同じidを使用する。
     ///
     /// ACK timeoutを超えた`ping`を、`apps/deskcatd/src/serial/coordinator.rs`の
     /// `retry_due_requests`が同じ`id`のままwireへ送り直す（§9）。
@@ -1809,7 +1807,7 @@ mod peer_protocol {
         assert_eq!(resent.message, Message::Ping);
     }
 
-    /// 受け入れ条件（Issue #12）: retry予算を使い切ったら取り下げる。
+    /// retry予算を使い切ったら取り下げる。
     #[test]
     fn retry_due_requests_gives_up_after_exhausting_the_budget() {
         let mut peer = PeerSession::new(super::duplicate_policy());
@@ -1835,9 +1833,8 @@ mod peer_protocol {
 
     /// `retry_due_requests`は`session.config().retry()`が持つ方針を実際に読む。
     ///
-    /// `SerialConfig`が`RetryPolicy`を保持するようになった後、`retry_due_requests`が
-    /// 別途受け取っていた`policy`引数と食い違いうる状態だった。関数からその引数を
-    /// 外し、`session.config()`から読むよう直した（[`Session::begin_reconnect`]が
+    /// 方針を別の引数で受け取ると`SerialConfig`の`RetryPolicy`と食い違いうるため、
+    /// `session.config()`から読む（[`Session::begin_reconnect`]が
     /// `self.config.reconnect()`を読むのと同じ形）。ここでは、`with_retry`で
     /// configへ持たせた短いACK timeoutが実際に効くことを確認する。
     #[test]
@@ -1915,7 +1912,7 @@ mod peer_protocol {
         sent[1].envelope.id
     }
 
-    /// 受け入れ条件（Issue #12）: `ping`にACKが返る。
+    /// `ping`にACKが返る。
     ///
     /// wireから受けたACKを[`handle_frame`]が`ping`と相関し、要求を完了させる。
     #[test]
@@ -1942,7 +1939,7 @@ mod peer_protocol {
         assert_eq!(peer.outstanding_len(), status_id_pending, "pingは完了した");
     }
 
-    /// 受け入れ条件（Issue #12）: `get_status`にACKと`status`が返る。
+    /// `get_status`にACKと`status`が返る。
     ///
     /// ACKを相関した後に届いた`status`は応答（`solicited`）として受理し、
     /// その次の`status`は定期のもの（§4.6）として区別する。
@@ -2002,7 +1999,7 @@ mod peer_protocol {
         assert_eq!(peer.outstanding_len(), 0, "拒否は終端の応答である");
     }
 
-    /// 受け入れ条件（Issue #12）: Piがsession追跡をresetする（§10.1 step2）。
+    /// Piがsession追跡をresetする（§10.1 step2）。
     ///
     /// ESP32が再起動して新しい`sid`の`boot`を送ると、旧sessionの未完了要求、
     /// `status`の待ち、duplicate履歴を破棄する。旧sessionから遅れて届いたACKは
@@ -2068,7 +2065,7 @@ mod peer_protocol {
         );
     }
 
-    /// 受け入れ条件（Issue #12）: duplicateが2回実行されない。
+    /// duplicateが2回実行されない。
     ///
     /// 同じ`(sid, id)`の`boot`を何度受けても、session遷移と`get_status`の送出（§10.1の
     /// step2〜4）は1回だけであり、再送には保持したACKをそのまま返す。保持期間を過ぎた
@@ -2221,7 +2218,7 @@ mod peer_protocol {
         assert!(drain_sent(&mut pi).is_empty(), "応答しない");
     }
 
-    /// `set_expression`へのACKを、Piが送った要求と相関できる（§6、#491）。
+    /// `set_expression`へのACKを、Piが送った要求と相関できる（§6）。
     #[test]
     fn a_set_expression_ack_is_correlated_with_the_outstanding_request() {
         let mut peer = PeerSession::new(super::duplicate_policy());
