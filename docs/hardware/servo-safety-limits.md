@@ -37,7 +37,7 @@
 
 **modelは確定したが、駆動条件はまだ確定していない。**上表で`TBD`が残る項目は、
 一般的なhobby servoの値やdatasheetの代表値を確定値として使用しない。
-とくにpulse幅とstall電流は、実機のcalibrationと測定で決める。
+pulse幅の許容範囲（[HW-TBD-026](tbd-register.md#hw-tbd-026)）は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)で決め、neutralと使うpulseの範囲は、その内側で実機のcalibrationで決める。stall電流は測定で確かめる。
 
 **一次資料に記載が無いことが確認できた項目は、記載が無いという結論として記録する。**
 無い記載を一般値で埋めない。一次資料から得られた値を記録する場合も、
