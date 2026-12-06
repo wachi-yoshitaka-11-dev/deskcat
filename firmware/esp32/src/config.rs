@@ -36,7 +36,7 @@ pub const HEALTH_SNAPSHOT_PERIOD_MS: u32 = 10_000;
 ///
 /// **一般値である。一次資料に基づく値ではない。**I2C読み出しのtimeout値は
 /// [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の
-/// 安全要件5項目のいずれにも効かないため、同policyの`5項目以外の扱い`により一般値で
+/// 安全要件5項目のいずれにも効かないため、同policyの`値の決め方`により一般値で
 /// 開始してよい（[AGENTS.md](../../../AGENTS.md)「推測禁止」の後段。**`TBD`にしない。**）。
 /// **どの値が5項目に効くかの判定は同policyが正本であり、ここへ5項目を再掲しない。**
 ///

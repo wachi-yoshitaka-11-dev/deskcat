@@ -188,10 +188,10 @@
 //! `3V3` pin経路の初回接続も、B-2bと同じく人間の監視下で行い、異音・発熱・変色・異臭を
 //! 認めたら直ちに停止する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」、[tbd-register.md](../../../docs/hardware/tbd-register.md)の
-//! `HW-TBD-024`行が持つ停止基準）。結果は[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
-//! 「ベンチ試験記録」の形式で記録する。**`#13`が書く手順にも、これらは`#461`を待たずに
-//! 掛かっている**（§7は「新しい配線revisionの初回通電」、§10はbench試験記録の形式を、
-//! いずれも条件なしで定めている）。
+//! `HW-TBD-024`行が持つ停止基準）。結果は[experiment-log.md](../../../docs/hardware/experiment-log.md)の`EXP`の形で記録し、測った値は
+//! [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)「値の決め方」のとおり書く（§10は試験の様式を定めない）。
+//! **`#13`が書く手順にも、人間の監視は`#461`を待たずに掛かっている**
+//! （policy §7は「回路を変えた後の試験」を条件なしで定めている）。
 //!
 //! **B-2b経由でこのfeatureを有効にする場合、B-2bの前提2つが解けたら、人間が次の手順で行う。**
 //!
@@ -572,8 +572,8 @@ type BusTouch = IdleTouch;
 /// **台帳（`HW-TBD-004`）の状態は、このdocでは更新していない**）。
 /// addressは一般値で開始してよい側であり
 /// （[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
-/// `I2C addressの選択`節「addressは一般値で開始してよい側である」（hardware-safety-policy.mdの
-/// 対応表に基づく分類）、同節「どちらのaddressを採るか」の項「上の材料には電気的な優劣が無く、実装コストの差だけ
+/// `I2C addressの選択`節「addressは一般値で開始してよい側である」（節が無くなる前のhardware-safety-policy.mdの
+/// 対応表に基づく分類。今は同policyの`値の決め方`がaddressを5項目に効かない値に挙げている）、同節「どちらのaddressを採るか」の項「上の材料には電気的な優劣が無く、実装コストの差だけ
 /// である」）、`SDO`配線を決める側（現物作業）がこの値と異なる配線を選ぶ場合は、この
 /// 定数を実際の配線へ合わせて直す。`ENV-01`側も`GND`側を前提にした
 /// （[`ENV_I2C_ADDRESS`]参照）。

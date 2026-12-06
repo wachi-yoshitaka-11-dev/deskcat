@@ -334,9 +334,17 @@ rebase mergeを選んだ場合、それは規約違反であって設定の不�
 
 ### 自前の全体走査scriptは追加しない
 
-**GitHubのsecret scanningとpush protectionが同じ範囲を既に見ている。**両方`enabled`である
-（上記「認証後の適用結果」）。GitHub側は履歴も含めて走査し、patternの維持もGitHubが行う。
-**これはGitHubの仕様であり、こちらの実測ではない。**確認したのは両設定が有効であることだけである。
+**GitHubのsecret scanningとpush protectionが両方`enabled`である**（上記「認証後の適用結果」）。
+secret scanningは、全branchのGitの履歴と、Issue・Pull Requestの本文とcommentなどを走査する。
+push protectionは、そのうち一部のpatternをpushの時点で止める。
+**これはGitHubの仕様であり、こちらの実測ではない。**出所は
+[About secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning)と
+[Troubleshooting secret scanning](https://docs.github.com/en/code-security/secret-scanning/troubleshooting-secret-scanning-and-push-protection/troubleshooting-secret-scanning)
+（どちらも2026-12-05に読んだ）、要点は[#898の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/898#issuecomment-7439578739)にある。
+実測で確かめたのは両設定が有効であることである。
+
+**自前の走査を足せば、GitHubが見ないpattern（個人pathなど。下記「残る隙間」）も見られる。**それでも、次の段落の弊害
+（除外を保ちながら検出力を保てない）の方が重いので、足さない（判断：#898）。
 
 自前で全体走査を持つと、`scripts/lib/publish_guards.py`のpatternに一致する検出器自身のpattern定義と
 そのfixtureを通すための除外一覧が必要になる。除外は**最も編集されるfile**を対象にすることになり、
