@@ -90,23 +90,24 @@ def _api_payloads(args: list[str]) -> list[str]:
 
 
 HELP_OPTIONS = ("-h", "--help")
-# shell が消すか書き換える語の字（redirect・展開・brace・glob・comment）。hook の見る語と gh の受け取る語が違いうる。
-_SHELL_REWRITE = re.compile(r"[<>$`{}*?\[#]")
+# help と並べてよい語。英数字で始まり、shell が書き換えない字だけでできた語（Issue・PR の番号、
+# URL、branch 名）。**拒む字を数えず、許す字を数える。**拒む字の一覧（redirect・展開・glob・
+# tilde など）は、自己レビューの巡ごとに別の字で外れた（#977）。
+_PLAIN_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:@%+,=-]*")
 
 
 def _is_help(args: list[str]) -> bool:
     """help の表示だけを求める呼び出しかを返す（#977）。
 
     gh の option を読み解かず、**怪しければ走査を掛ける側に倒す**（#947 の判断）。
-    `--help`／`-h` のほかに `-` で始まる語か、shell が書き換える字を含む語が1つでもあれば
-    help と見なさない。値を取る option の直後の `--help`（値として読まれる）、
-    後の `--help=false`、redirect の先の `--help` は、どれもこれで help から外れる。
+    `--help`／`-h` のほかの語が1つでも `_PLAIN_WORD` に合わなければ help と見なさない。
+    `-` で始まる語（値を取る option の直後の `--help` は値として読まれる。後の `--help=false`）と、
+    shell が書き換えうる語（redirect の先、展開、glob、tilde）は、どれもこれで help から外れる。
     本当の help でも `gh pr create --fill --help` は走査に回る（`--help` だけで引けば済む）。
     """
     if not any(arg in HELP_OPTIONS for arg in args):
         return False
-    return all(arg in HELP_OPTIONS or not (arg.startswith("-") or _SHELL_REWRITE.search(arg))
-               for arg in args)
+    return all(arg in HELP_OPTIONS or _PLAIN_WORD.fullmatch(arg) for arg in args)
 
 
 def _texts(args: list[str]) -> list[str] | None:

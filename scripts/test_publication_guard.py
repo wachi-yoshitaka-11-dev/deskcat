@@ -374,12 +374,20 @@ class PublicationEntrypoints(unittest.TestCase):
         result = self._hook("gh pr create --fill --help")
         self.assertIn('"permissionDecision": "deny"', result.stdout)
         self.assertIn("--help", result.stdout)
-        # shell が glob で `-` で始まる語に書き換えうる語があれば、help と見なさない。
+        # shell が `-` で始まる語に書き換えうる語（glob、tilde）があれば、help と見なさない。
         for command in ("gh issue comment 5 --help *", "gh issue comment 5 --help [-]-body=x",
-                        "gh issue comment 5 --help ?"):
+                        "gh issue comment 5 --help ?", "gh issue comment 5 --help ~ ~-",
+                        "gh issue comment 5 --help ~+"):
             with self.subTest(command=command):
                 result = self._hook(command)
-                self.assertIn('"permissionDecision": "deny"', result.stdout)
+                self.assertIn("was not read as help", result.stdout)
+        # 番号・URL・branch 名と並べた help は、今のとおり通す。
+        for command in ("gh pr comment https://github.com/o/r/pull/5 --help",
+                        "gh pr edit fix/977-x --help"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":
