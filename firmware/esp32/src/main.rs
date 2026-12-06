@@ -44,8 +44,8 @@
 //! I2Cのbring-upは起動時に1回走る（`bringup-display-13`付きbuildでは、LCDの
 //! bring-upの後にmain loopの中で1回。下の`i2c_pending`を参照）。logはどのbuildでもUART0（USB）へ出る
 //! （`crate::console`）。表の試験featureを指定すると既存の試験構成を選び、
-//! 試験feature同士は加える向きにする。**例外は`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`だけであり、Pi linkを
-//! 外す**（下の表。正本の要求による）。そのため、Pi linkで送る`tap-21`とは併用できない（`compile_error!`で止める）。
+//! 試験feature同士は加える向きにする。**例外は`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`の3つだけであり、Pi linkを
+//! 外す**（Pi linkを持たないbuildの列挙は、この文だけに置く。`mod pi_link`の`cfg`と一致させる）。servoの2つは正本の要求により（下の表）、`bench-wdt-711`は単独の試験buildだからである。そのため、Pi linkで送る`tap-21`とは併用できない（`compile_error!`で止める）。
 //!
 //! | 試験feature | その試験buildで有効になるもの | 製品buildとの関係 |
 //! |---|---|---|
@@ -235,10 +235,10 @@ mod accel;
 mod accel_log_18;
 #[cfg(feature = "accel-sample-15")]
 mod accel_sample;
-// Pi link（UART1）の`boot`の受理確認・再送。**`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）、`bench-servo-calib-18`、`bench-wdt-711`のbuildだけは持たない。**
+// Pi link（UART1）の`boot`の受理確認・再送。**Pi linkを持たないbuild（module doc「buildの構成」節）は持たない。**
 // 正本`docs/hardware/servo-safety-limits.md`の`測定のための駆動（承認の状態の項目6）`節が、
 // 測定用のbuildは「Piとの通信linkを持たない」と定めているためである（`bench-servo-calib-18`も同じ。
-// featureどうしの排他ではない。Pi linkを外すだけである）。`bench-wdt-711`は単独の試験buildで、Pi linkを使わない。
+// featureどうしの排他ではない。Pi linkを外すだけである）。
 // `tap-21`は、検出を`tapped`としてPi linkで送る。測定用build（`bench-servo-test-17`）はPi linkを
 // 持たないため、この2つは併用できない。併用すると`boot_session`と`pi_link`が無いことで
 // 分かりにくいcompile errorになるので、ここで理由を示して止める。
@@ -648,7 +648,7 @@ fn next_deadline(deadline: u64, period_ms: u32, now: u64) -> (u64, bool) {
 /// 待ち時間が `u32` に収まらない場合は `u32::MAX` で頭打ちにする。頭打ちにしても
 /// 次の周回で残りを待ち直すだけであり、期限を飛ばさない。
 ///
-/// Pi linkを持つbuild（`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`のどれも有効にしないbuild）は、この関数の代わりに
+/// この関数を使うのは`bench-servo-test-17`のbuildだけである。Pi linkを持つbuild（module doc「buildの構成」節）は、この関数の代わりに
 /// `UartDriver::read`のtimeoutで待つ（main loop参照。同じく1 ms以上へ丸める）。
 #[cfg(feature = "bench-servo-test-17")]
 fn sleep_ms_until(until: u64, now: u64) {

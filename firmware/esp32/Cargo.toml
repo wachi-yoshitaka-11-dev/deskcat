@@ -15,7 +15,7 @@ harness = false # do not use the built-in cargo test harness -> resolve rust-ana
 # **製品buildは既定build（featureなし）である**。Pi link、LCDの表情描画、
 # tap入力、heartbeat／health snapshotを1本のmain loopで回す。安全値がTBDのservo出力はまだ有効にしない。
 # 下に列挙した試験featureを指定すると既存の試験構成を選ぶ。各試験featureは加える向きにする。
-# 例外は`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`であり、Pi linkを外す（下の注記と`src/main.rs`の`mod pi_link`の`cfg`）。
+# 例外としてPi linkを外すfeatureがある。どれかは`src/main.rs`のmodule doc「buildの構成」節が持つ。
 # 構成の一覧は`src/main.rs`のmodule doc「buildの構成」節が持つ。
 default = []
 # ACCEL-01／ENV-01のID読み出しだけを試す。
@@ -39,7 +39,7 @@ accel-sample-15 = []
 # `main.rs`のmodule doc、`servo.rs`のmodule doc参照）。
 # **このfeature付きbuildはPi linkを持たない。**同文書の`測定のための駆動（承認の状態の項目6）`節が、
 # 測定用のbuildは「Piとの通信linkを持たない」と定めているためである。featureを加える向きにする中で、
-# ただ1つの例外である（featureどうしの排他ではない。このbuildはPi linkを外すだけであり、
+# Pi linkを外す例外の1つである（featureどうしの排他ではない。このbuildはPi linkを外すだけであり、
 # `bringup-display-13`と組み合わせることは禁じていない。ただしPi linkで`tapped`を送る`tap-21`とは併用できず、`main.rs`の`compile_error!`で止める）。
 bench-servo-test-17 = []
 # 90度指令用。元のbench構成を含み、指令角だけを規約上の中央にする。

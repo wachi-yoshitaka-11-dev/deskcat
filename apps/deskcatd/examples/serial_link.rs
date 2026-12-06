@@ -26,7 +26,7 @@
 //!   同じ`id`で送り直し（仕様§9）、確立の直後にqueueへ入れられなかった`get_status`を送る。
 //!
 //! **ESP32が`boot`→ACKより先の往復に応えるのは、`firmware/esp32`を
-//! Pi linkを持つbuild（`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`のどれも有効にしないbuild。`firmware/esp32/src/main.rs`の`mod pi_link`の`cfg`が正本）で書き込んだ場合である。**
+//! Pi linkを持つbuild（どのbuildが持つかは`firmware/esp32/src/main.rs`のmodule doc「buildの構成」節）で書き込んだ場合である。**
 //! ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`にはACKの直後に`status`を返す
 //! （`firmware/esp32/src/pi_link.rs`のmodule doc）。そのため、実機で次の往復が成り立つはずである。
 //!

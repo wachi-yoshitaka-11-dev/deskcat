@@ -15,8 +15,7 @@
 //!
 //! # Pi linkを持つbuildを実際のPi hostへ接続する範囲
 //!
-//! Pi linkを持つのは、`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`のどれも有効にしないすべてのbuild（製品buildである既定buildを含む）
-//! である（`main.rs`の`mod pi_link`の`cfg`）。
+//! 製品buildである既定buildはPi linkを持つ。どのbuildが持つかは`main.rs`のmodule doc「buildの構成」節が持つ。
 //!
 //! **接続してよい場面と条件は、`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`が
 //! 持つ**（とくに条件3（つないでよい試験）と条件5（給電の構成））。**ここへ書き写さない。**
