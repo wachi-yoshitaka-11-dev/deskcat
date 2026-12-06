@@ -1,6 +1,6 @@
 // LED の押さえの部品 L（#829 作業リスト4 の B）。寸法は params.scad の「LED の押さえの部品・線の受けの部品・床の部品」の節。
 // 電源の基板の前の上の柱に上から載せ、立てた板を前の壁と柱の間に下ろし、前の爪を赤と白の LED の筒の間の谷に載せる。
-// LED 2本を後ろから前の壁の筒へ押し当てる。線のつなぎ目と余りは、別の部品（led-tray.scad）が受ける。
+// LED 2本を後ろから前の壁の筒へ押し当てる。線とつなぎ目は胴の中で垂らす（受ける部品は無い）。
 // 座標は胴の内側（params.scad）。刷るときは上の面（LED_HOLD_TOP）を下にする（PART="holder"）。
 //
 // 出力：openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
@@ -41,7 +41,7 @@ module led_holder(zd = 0, part = "all") {
     }
     if (part != "mov") {
         // 立てた板（前の壁と、柱・電源の基板の前の端の間）と、柱の上に載せる板
-        // 立てた板は台形（右の縁は LED_HOLD_XR。傾いたときの横の振れで R の柱に当たらない）。棒とつなぎの右の端も、この縁で切る
+        // 立てた板は台形（右の縁は LED_HOLD_XR。傾いたときの横の振れでも LED_HOLD_XR_LIMIT を越えない）。棒とつなぎの右の端も、この縁で切る
         seat_z = LED_HOLD_POST[1] + PROTO02_STANDOFF_D / 2 + FIT;
         translate([0, LED_HOLD_COL_Y[1], 0]) rotate([90, 0, 0]) linear_extrude(LED_HOLD_COL_Y[1] - LED_HOLD_COL_Y[0])
             polygon(concat([[cx[0], LED_HOLD_COL_Z0]], LED_HOLD_XR, [[cx[0], LED_HOLD_TOP]]));
@@ -63,10 +63,16 @@ module led_holder(zd = 0, part = "all") {
         // 後ろの横の梁（腕のいちばん後ろの板を含む。左の壁から右の背骨まで）
         translate([sl[0][0], LED_HOLD_Y_LAST, LED_HOLD_ARM_Z0]) cube([sr[1] - sl[0][0], LED_HOLD_Y1 - LED_HOLD_Y_LAST, LED_HOLD_TOP - LED_HOLD_ARM_Z0]);
         // 前の爪（赤と白の LED の筒の間の谷に載る板）と、棒へのつなぎ
-        vx = LED_HOLD_VSTOP_X - LED_HOLD_VSTOP_HW;
         vl = LED_HOLD_VSTOP_LINK;
-        translate([vx, LED_HOLD_VSTOP_Y[0], LED_HOLD_VSTOP_Z0]) cube([2 * LED_HOLD_VSTOP_HW, LED_HOLD_VSTOP_Y[1] - LED_HOLD_VSTOP_Y[0], LED_HOLD_TOP - LED_HOLD_VSTOP_Z0]);
-        translate([vx, LED_HOLD_VSTOP_Y[1] - 0.2, vl[0]]) cube([2 * LED_HOLD_VSTOP_HW, vl[1] - LED_HOLD_VSTOP_Y[1] + 0.2, LED_HOLD_TOP - vl[0]]);
+        // 上の面の両の角は 45° の面取り（傾いたときに角がふたの縁へ上がらない。平らな所は ±LED_HOLD_VSTOP_TOP_FLAT）
+        hw = LED_HOLD_VSTOP_HW;
+        fl = LED_HOLD_VSTOP_TOP_FLAT;
+        tp = LED_HOLD_TOP;
+        for (c = [[LED_HOLD_VSTOP_Y[0], LED_HOLD_VSTOP_Y[1], LED_HOLD_VSTOP_Z0], [LED_HOLD_VSTOP_Y[1] - 0.2, vl[1], vl[0]]]) // 爪と、棒へのつなぎ
+            translate([0, c[1], 0]) rotate([90, 0, 0]) linear_extrude(c[1] - c[0])
+                polygon([[LED_HOLD_VSTOP_X - hw, c[2]], [LED_HOLD_VSTOP_X + hw, c[2]],
+                         [LED_HOLD_VSTOP_X + hw, tp - (hw - fl)], [LED_HOLD_VSTOP_X + fl, tp],
+                         [LED_HOLD_VSTOP_X - fl, tp], [LED_HOLD_VSTOP_X - hw, tp - (hw - fl)]]);
     }
 }
 
