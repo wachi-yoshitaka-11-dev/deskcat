@@ -91,9 +91,9 @@
 | 項目 | 現在の判定 |
 |---|---|
 | 優先度 | P0 |
-| 不足している情報／判断 | (a) 3V3 pinの外部供給可能電流、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
-| 必要な根拠 | [部品同定・資料・限定判断](tbd-register-history.md#hw-tbd-023)。(a)はboard levelで非公開。2026-12-06から`U2`の資料で決める（`TJ` 125 ℃・0.8 A。[電源文書](power-budget.md#3v3-pinの限界2026-12-06)。#971）。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
-| 妨げる対象 | B-2a。(a)未確定では許可しない。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
+| 不足している情報／判断 | (a) 3V3 pinの外部供給可能電流（2026-12-06から資料で決める。必要な根拠の欄）、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
+| 必要な根拠 | [部品同定・資料・限定判断](tbd-register-history.md#hw-tbd-023)。(a)はboard levelで非公開。2026-12-06から`U2`の資料で決める（`TJ` 125 ℃と、1 A×80%の小さい方。今の前提で約0.54 A。[電源文書](power-budget.md#3v3-pinの限界2026-12-06)。#971）。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
+| 妨げる対象 | B-2a。(c)（保護）が満たされない限り許可しない（(a)は2026-12-06から資料で決める）。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
 | 対応Issue | [#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#804](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/804) |
 | Owner | Human |
 | 状態 | Open |
@@ -116,7 +116,7 @@
 #461は残余riskの受け入れ判断であり、
 上限値や下流module保護の証明ではない。通常動作と故障時を分けた計算、R5の公差不明、
 未知の枝、U1の保証範囲と熱の限定は[元の行全文](tbd-register-history.md#hw-tbd-024)で読む。
-2026-12-06（#971）：`3V3` pinの限界を`U2`の資料で決めた（`TJ` 125 ℃・0.8 A）。`R5`の先の短絡のときの見積もり`TJ`約141 ℃はこれを超え、所有者が`PROT-OC-01`（#405）まで残る危険として受け入れた（[電源文書](power-budget.md#3v3-pinの限界2026-12-06)）。
+2026-12-06（#971）：`3V3` pinの限界を`U2`の資料で決めた（`TJ` 125 ℃。今の前提で約0.54 A）。`R5`の先の短絡のときの見積もり（#514のLEDを含めて`TJ`約144.8 ℃）はこれを超え、所有者が、3.3 V側の故障を実際に抑える対策（#405で決める）が入るまで残る危険として受け入れた。5 Vの入口の`PROT-OC-01`はこの故障を止めない（[電源文書](power-budget.md#3v3-pinの限界2026-12-06)）。
 接続許可とfirmware実行の承認も別である。実行には[電源文書](power-budget.md)の
 `DISP-01`追加接続手順の条件(1)〜(7)・停止条件を用い、人間の当日の判断を得る。
 
@@ -136,7 +136,7 @@
 | 妨げる対象 | B-2a／B-2bとも。(b)は**moduleの上の部品の特定と、その部品の資料の値**を判定する（2026-12-06、#971で[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の言い方に合わせた。それまでは「現物回路確認の手続き」と書いていた）。HW-TBD-024の通常接続判断・電流上界計算を代替にしない |
 | 対応Issue | [#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)、[#556](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556) |
 | Owner | Human |
-| 状態 | Open（(b)のDISP-01が残る。2026-10-27：段階CではDISP-01を使わず、最終の構成での確認は#405の見直しへ渡す） |
+| 状態 | Open（(b)のDISP-01が残る。2026-12-06：ACCEL-01の写真の保管先（`TBD`）と、ENV-01の刻印での特定も残る。2026-10-27：段階CではDISP-01を使わず、最終の構成での確認は#405の見直しへ渡す） |
 
 (a)のrail値は条件付きの設計判断であり、
 無条件の保証値ではない。ILI9341ロジック単体負荷を前提とする下限の再導出条件は

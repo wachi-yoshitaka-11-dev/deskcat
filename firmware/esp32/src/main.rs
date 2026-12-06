@@ -189,9 +189,9 @@
 //! 認めたら直ちに停止する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」、[tbd-register.md](../../../docs/hardware/tbd-register.md)の
 //! `HW-TBD-024`行が持つ停止基準）。結果は[experiment-log.md](../../../docs/hardware/experiment-log.md)の`EXP`の形で記録し、測った値は
-//! [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)「値の決め方」のとおり書く。**`#13`が書く手順にも、
-//! 人間の監視は`#461`を待たずに掛かっている**（policy §7は「回路を変えた後の試験」を条件なしで定めている。
-//! §10は試験の様式を定めない）。
+//! [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)「値の決め方」のとおり書く（§10は試験の様式を定めない）。
+//! **`#13`が書く手順にも、人間の監視は`#461`を待たずに掛かっている**
+//! （policy §7は「回路を変えた後の試験」を条件なしで定めている）。
 //!
 //! **B-2b経由でこのfeatureを有効にする場合、B-2bの前提2つが解けたら、人間が次の手順で行う。**
 //!
