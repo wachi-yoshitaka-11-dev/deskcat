@@ -885,7 +885,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 ##### 製品build（featureなし）の通電の条件
 
-[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**ただし、所有者が1件ごとに危険と条件を受け入れた通電は、その条件で行ってよい（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」）。受け入れは、この`TBD`を閉じない。
+[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**ただし、所有者が1件ごとに危険と条件を受け入れた通電は、その条件で行ってよい（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」）。受け入れは、この`TBD`を閉じない。受け入れた通電にも、`DISP-01`追加接続の手順の条件(1)・(3)〜(7)と停止条件はそのまま当たる（条件(2)は次の段落のとおり、この節に当てない）。受け入れで外れるのは、資料で決まらない値の`TBD`による不可だけである。
 
 **`DISP-01`追加接続の手順の条件(2)は、この`TBD`の理由ではない。**条件(2)の本文が挙げる理由は、`#13`のbring-upの受け入れ条件（初期化・fill・四隅・timing）を確かめる材料であり、電流や熱の条件ではない。製品buildは、その試験を行わない。
 
