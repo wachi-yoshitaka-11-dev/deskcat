@@ -1635,6 +1635,220 @@ class BranchBaseGuardTests(unittest.TestCase):
         self.assertIsNone(output)
 
 
+TOP_CHECKOUT_GUARD = str(SCRIPTS_ROOT / "hooks" / "top_checkout_guard.py")
+
+
+class TopCheckoutGuardTests(unittest.TestCase):
+    """hook を走らせる上の checkout が `origin/develop` と違うときに gh の書き込みを止める hook の test（#877）。
+
+    hook は自分の file の置き場所（`__file__`）で照らす checkout を決める。fixture repository へ
+    `scripts/` を複製し、**複製した hook を起動する。**cwd は別の linked worktree に置き、作業している
+    worktree の HEAD と取り違えないことも同時に確かめる。
+    """
+
+    def setUp(self):
+        self.directory = tempfile.mkdtemp()
+        self.addCleanup(guards.remove_tree, Path(self.directory))
+        self.top = str(Path(self.directory) / "top")
+        root = self.top
+        os.mkdir(root)
+        _git(root, "init", "--quiet", ".")
+        (Path(root) / "note.md").write_text("最初\n", encoding="utf-8")
+        _git(root, "add", "note.md")
+        _git(root, "commit", "--quiet", "-m", "first")
+        self.old = _git(root, "rev-parse", "HEAD").strip()
+        (Path(root) / "note.md").write_text("最初\n進んだ\n", encoding="utf-8")
+        _git(root, "commit", "--quiet", "-am", "second")
+        _git(root, "branch", "--force", "trunk", "HEAD")
+        _git(root, "remote", "add", "origin", root)
+        _git(root, "config", "remote.origin.fetch", "+refs/heads/trunk:refs/remotes/origin/develop")
+        _git(root, "fetch", "--quiet", "origin")
+        # hook は追跡の外の file として置く。HEAD を動かしても消えない。
+        shutil.copytree(SCRIPTS_ROOT, Path(root) / "scripts",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        (Path(root) / ".git" / "info" / "exclude").write_text("scripts/\n", encoding="utf-8")
+        self.hook = str(Path(root) / "scripts" / "hooks" / "top_checkout_guard.py")
+        # 作業している worktree。HEAD は trunk と違う branch にする。
+        self.work = str(Path(self.directory) / "work")
+        _git(root, "worktree", "add", "--quiet", "-b", "feature", self.work, self.old)
+
+    def _top_at(self, start):
+        _git(self.top, "checkout", "--quiet", "-B", "develop", start)
+
+    def _run(self, command, hook=None):
+        code, output = _invoke(hook or self.hook, command, cwd=self.work)
+        self.assertEqual(code, 0, command)
+        return output
+
+    def assertDecision(self, command, decision, hook=None):
+        output = self._run(command, hook)
+        self.assertIsNotNone(output, f"通してしまった: {command}")
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], decision, command)
+        return _reason(output)
+
+    def assertAllowed(self, command, hook=None):
+        self.assertIsNone(self._run(command, hook), f"止めてしまった: {command}")
+
+    WRITES = (
+        "gh pr merge 5 --squash",
+        "gh issue comment 5 --body x",
+        "gh pr comment 5 --body x",
+        "gh pr review 5 --approve",
+        "gh issue edit 5 --title x",
+        "gh pr edit 5 --body x",
+        "gh issue create --title x --body y",
+        "gh pr new --title x --body y",
+        "gh issue close 5",
+        "gh project item-edit --id x",
+        "gh -R owner/repo pr merge 5",
+        "cd x && gh pr merge 5",
+        "git status\ngh issue comment 5 --body x",
+        "gh --hostname github.com pr merge 5",
+        # `gh` の綴りが command の文字列に無くても、bash は gh として実行する（#877 の自己レビュー）。
+        '"g"h pr merge 5',
+        'g""h issue comment 5 --body x',
+    )
+
+    def test_stale_checkout_denies_writes(self):
+        """上の checkout が `origin/develop` より遅れていれば、書き込みを止め、進めるよう知らせる。"""
+        self._top_at(self.old)
+        for command in self.WRITES:
+            with self.subTest(command=command):
+                reason = self.assertDecision(command, "deny")
+                self.assertIn("merge --ff-only origin/develop", reason)
+                self.assertIn(self.old[:12], reason)
+
+    def test_stale_checkout_asks_for_other_gh_calls(self):
+        """書き込みと見分けていない gh の呼び出しは ask にする。読みと書きをこの hook で区別しない。"""
+        self._top_at(self.old)
+        for command in (
+            "gh pr view 5",
+            "gh api repos/o/r/issues/5",
+            "gh api -X PATCH repos/o/r/issues/5 -f state=closed",
+            "gh label create x",
+        ):
+            with self.subTest(command=command):
+                self.assertDecision(command, "ask")
+
+    def test_same_checkout_allows_gh(self):
+        """上の checkout の HEAD が `origin/develop` と同じなら、書き込みも止めない。
+
+        cwd の worktree は `origin/develop` と違う branch にあり、そちらは照らさない。
+        """
+        self._top_at("trunk")
+        for command in self.WRITES + ("gh pr view 5",):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_detached_head_at_trunk_is_allowed(self):
+        """branch の名前は見ず、SHA だけを比べる。"""
+        _git(self.top, "checkout", "--quiet", "--detach", "trunk")
+        self.assertAllowed("gh pr merge 5")
+
+    def test_other_branch_and_ahead_are_denied(self):
+        """意図して別の branch にある場合も、`origin/develop` より進んでいる場合も止める。
+
+        fast-forward ではそろわない（進んでいる）か、別の branch を動かしてしまう（別の branch・
+        detached）ので、`merge --ff-only` を示さず、PM に知らせるよう書く。
+        """
+        cases = (
+            ("別の branch の祖先", lambda: _git(self.top, "checkout", "--quiet", "-B", "main", self.old)),
+            ("detached HEAD", lambda: _git(self.top, "checkout", "--quiet", "--detach", self.old)),
+            ("develop で進んでいる", self._top_ahead),
+        )
+        for name, arrange in cases:
+            with self.subTest(case=name):
+                arrange()
+                reason = self.assertDecision("gh pr merge 5", "deny")
+                self.assertNotIn("merge --ff-only", reason)
+                self.assertIn("PM に知らせる", reason)
+
+    def _top_ahead(self):
+        self._top_at("trunk")
+        (Path(self.top) / "note.md").write_text("先へ\n", encoding="utf-8")
+        _git(self.top, "commit", "--quiet", "-am", "ahead")
+
+    def test_unexpected_error_blocks(self):
+        """書き込みの組を借りる module が壊れていても、exit 1 で通さず exit 2 で止める。"""
+        self._top_at(self.old)
+        (Path(self.top) / "scripts" / "hooks" / "gh_metadata_guard.py").write_text(
+            "raise ImportError('壊れた')\n", encoding="utf-8")
+        code, output = _invoke(self.hook, "gh pr merge 5", cwd=self.work)
+        self.assertEqual(code, 2)
+        self.assertIsNone(output)
+
+    def test_without_gh_nothing_is_checked(self):
+        """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。"""
+        self._top_at(self.old)
+        for command in (
+            "git status",
+            f"git -C {self.top} merge --ff-only origin/develop",
+            "echo gh pr merge 5",
+            "cat > note.md <<'EOF'\ngh pr merge 5\nEOF\n",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_missing_trunk_asks(self):
+        """`origin/develop` を照らせないときは、書き込みも読みも ask にする。fetch はしない。"""
+        self._top_at("trunk")
+        _git(self.top, "update-ref", "-d", "refs/remotes/origin/develop")
+        for command in ("gh pr merge 5", "gh pr view 5"):
+            with self.subTest(command=command):
+                reason = self.assertDecision(command, "ask")
+                self.assertIn("照らせない", reason)
+                self.assertIn("ref が無い", reason)
+        self.assertEqual(
+            _git(self.top, "for-each-ref", "refs/remotes/origin/develop").strip(), "",
+            "hook が fetch した",
+        )
+
+    def test_inherited_git_location_variables_are_ignored(self):
+        """読み先を変える環境変数が別の repository を指していても、上の checkout の HEAD で決める。
+
+        別の repository は HEAD と `origin/develop` が同じにしてある。変数が効くと、遅れた上の checkout を
+        「同じ」と読んで通してしまう（#877 の CodeRabbit の指摘）。
+        """
+        other = str(Path(self.directory) / "other")
+        os.mkdir(other)
+        _git(other, "init", "--quiet", ".")
+        (Path(other) / "a.md").write_text("a\n", encoding="utf-8")
+        _git(other, "add", "a.md")
+        _git(other, "commit", "--quiet", "-m", "other")
+        _git(other, "update-ref", "refs/remotes/origin/develop", "HEAD")
+        self._top_at(self.old)
+        git_dir = str(Path(other) / ".git")
+        for environment in (
+            {"GIT_DIR": git_dir},
+            {"GIT_DIR": git_dir, "GIT_WORK_TREE": other},
+            {"GIT_COMMON_DIR": git_dir},
+            {"GIT_DIR": git_dir, "GIT_INDEX_FILE": str(Path(git_dir) / "index"),
+             "GIT_OBJECT_DIRECTORY": str(Path(git_dir) / "objects")},
+        ):
+            with self.subTest(environment=sorted(environment)):
+                code, output = _invoke(self.hook, "gh pr merge 5", cwd=self.work, environment=environment)
+                self.assertEqual(code, 0)
+                self.assertIsNotNone(output, "別の repository を読んで通してしまった")
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn(self.old[:12], _reason(output))
+
+    def test_hook_in_linked_worktree_is_not_checked(self):
+        """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。"""
+        self._top_at("trunk")
+        shutil.copytree(Path(self.top) / "scripts", Path(self.work) / "scripts",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        hook = str(Path(self.work) / "scripts" / "hooks" / "top_checkout_guard.py")
+        self.assertAllowed("gh pr merge 5", hook=hook)
+
+    def test_registered_in_settings(self):
+        """`.claude/settings.json` の Bash の PreToolUse に登録してある。"""
+        settings = json.loads(
+            (REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        commands = [hook["command"] for entry in settings["hooks"]["PreToolUse"]
+                    if entry["matcher"] == "Bash" for hook in entry["hooks"]]
+        self.assertTrue(any("scripts/hooks/top_checkout_guard.py" in c for c in commands))
+
+
 WORKTREE_GUARD = str(SCRIPTS_ROOT / "hooks" / "worktree_guard.py")
 
 
@@ -4906,7 +5120,8 @@ class HookPayloadShapeTests(unittest.TestCase):
     **後から足したhookもこの一覧へ入れる。**一覧に無いhookは、壊れても静かに素通りする。
     """
 
-    HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD, GIT_HOOK_BYPASS_GUARD)
+    HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD, GIT_HOOK_BYPASS_GUARD,
+             TOP_CHECKOUT_GUARD)
 
     MALFORMED = (
         "[]",
