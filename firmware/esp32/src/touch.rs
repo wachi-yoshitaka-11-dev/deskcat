@@ -146,14 +146,11 @@ const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
 
 /// 製品 build で、`XPT2046` が touch panel を駆動しうる時間の割合の上限（ppm。10 000 ppm＝1 %）。
 ///
-/// **安全要件の 5 項目（電流）に効く。**根拠と、製品 build の通電の可否の正本は `docs/hardware/power-budget.md` の
-/// `製品build（featureなし）の通電の条件` 節であり、ここへ再掲しない。
 /// 下の assert は、[`STROKE_CONVERSIONS_PER_POLL`] × 24 clock ÷ [`SPI_CLOCK_HZ`] ÷（[`POLL_INTERVAL_MS`] − 1 ms）がこの上限以下であることを
 /// compile 時に確かめる（poll の間隔、clock、[`STROKE_CHANNELS`] の数を変えて割合が上限を超えると build が止まる）。− 1 ms は、poll の時刻が ms の
 /// 切り捨て（`crate::health::Health::uptime_ms`）で、次の時刻を `now_ms` ＋ [`POLL_INTERVAL_MS`] から決め遅れを取り戻さないので、変換が平均で
-/// （[`POLL_INTERVAL_MS`] − 1 ms）に最大 1 回になるためである（割合は熱に効く平均で見る）。**見るのはこの 3 つの定数だけで、
+/// （[`POLL_INTERVAL_MS`] − 1 ms）に最大 1 回になるためである（割合は平均で見る）。**見るのはこの 3 つの定数だけで、
 /// [`StrokeDetector::poll`] が [`StrokeDetector::read_sample`] を 1 回だけ呼ぶことは compile 時には縛らない。**
-/// **上限を緩めるのは、その節を見直し、人間の承認を得た変更の中だけである。**
 pub const MAX_TOUCH_DRIVE_DUTY_PPM: u128 = 10_000;
 
 const _: () = assert!(
@@ -161,7 +158,7 @@ const _: () = assert!(
     POLL_INTERVAL_MS > 1
         && STROKE_CONVERSIONS_PER_POLL as u128 * CLOCKS_PER_CONVERSION * 1_000 * 1_000_000
             <= MAX_TOUCH_DRIVE_DUTY_PPM * SPI_CLOCK_HZ as u128 * (POLL_INTERVAL_MS as u128 - 1),
-    "touch の変換の割合が MAX_TOUCH_DRIVE_DUTY_PPM を超える（docs/hardware/power-budget.md の製品buildの通電の条件）"
+    "touch の変換の割合が MAX_TOUCH_DRIVE_DUTY_PPM を超える"
 );
 
 const STROKE_CONFIG: TouchConfig = match TouchConfig::new(
