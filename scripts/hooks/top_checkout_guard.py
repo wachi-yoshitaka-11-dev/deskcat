@@ -49,27 +49,50 @@ fallback で worktree の hook が起動された場合である。worktree の 
 **判定は字句だけで行う。**`gh` の呼び出しの拾い方と、拾えない形（`sh -c` の内側、1行の `$(...)`
 など）は `command_line.py` と CONTRIBUTING の「取り切れていないもの」が持つ。
 
-**解除の環境変数は持たない。**止まったら、上の checkout を進める
-（`git -C <上の checkout> merge --ff-only origin/develop`）。この hook は上の checkout を自動では進めない。
+**比べるのは commit だけで、上の checkout の未 commit の変更は見ない。**SHA が同じでも、
+`scripts/hooks/` に手の変更があれば、その版で走る。この Issue の対象外とする。
+
+**`gh` の綴りで先に抜けない。**`"g"h pr merge` や `g""h` は、command の文字列に `gh` の綴りが
+無くても、bash は gh として実行し、`command_line.invocations` も呼び出しとして拾う。呼び出しの有無は
+`invocations` で決める。
+
+**照らす途中の失敗で通さない。**git の呼び出しは合わせて `GIT_BUDGET_SECONDS` の中に収め、
+`.claude/settings.json` の timeout（30秒）より先に終える。timeout や git の失敗は「照らせない」として
+ask にし、理由に git の失敗の文を出す。予想しない例外（書き込みの組を借りる module の import の失敗を
+含む）は exit 2 で止める。
+
+**解除の環境変数は持たない。**止まったら、上の checkout を `origin/develop` にそろえる。
+上の checkout が `develop` の branch にあり、HEAD が `origin/develop` の祖先のときだけ、理由の文に
+`git -C <上の checkout> merge --ff-only origin/develop` を示す。進んでいる場合や別の branch に
+ある場合は、fast-forward では直らないか、別の branch を動かしてしまうので、command を示さず
+PM に知らせるよう書く。この hook は上の checkout を自動では進めない。
 """
 
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import command_line
 import hook_input
-from gh_metadata_guard import GUARDED_SUBCOMMANDS
-from publication_guard_hook import POST_COMMANDS
 
 # この file が置かれた checkout。hook はこの版で走る。
 CHECKOUT_ROOT = Path(__file__).resolve().parent.parent.parent
 TRUNK = "origin/develop"
-GIT_TIMEOUT_SECONDS = 10
+TRUNK_BRANCH = "develop"
+# git の呼び出しの合計の上限（秒）。settings.json の timeout（30秒）より短くする。
+GIT_BUDGET_SECONDS = 15
 
-# 既存の hook が書き込みとして見分けている `gh` の組。ここで新しく並べない。
-WRITE_SUBCOMMANDS = tuple(sorted(set(GUARDED_SUBCOMMANDS) | set(POST_COMMANDS)))
+
+def _write_subcommands():
+    """既存の hook が書き込みとして見分けている `gh` の組。ここで新しく並べない。
+
+    `gh` の呼び出しがあるときだけ import する（gh を含まない呼び出しで重い module を読まない）。
+    """
+    from gh_metadata_guard import GUARDED_SUBCOMMANDS
+    from publication_guard_hook import POST_COMMANDS
+    return tuple(sorted(set(GUARDED_SUBCOMMANDS) | set(POST_COMMANDS)))
 
 
 def _decide(decision, reason):
@@ -88,90 +111,130 @@ def _decide(decision, reason):
     raise SystemExit(0)
 
 
-def _git(*args):
-    """`CHECKOUT_ROOT` で git を走らせ、成功なら標準出力を、失敗なら `None` を返す。"""
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(CHECKOUT_ROOT), *args],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=GIT_TIMEOUT_SECONDS, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
-    return result.stdout.strip()
+class GitError(Exception):
+    """上の checkout で git が失敗した。文は失敗の分類と git の出力。"""
+
+
+class _Git:
+    """`CHECKOUT_ROOT` で git を走らせる。呼び出しの合計を `GIT_BUDGET_SECONDS` に収める。"""
+
+    def __init__(self):
+        self.deadline = time.monotonic() + GIT_BUDGET_SECONDS
+
+    def run(self, *args, check=True):
+        """標準出力を返す。`check` が偽なら、終了コード 1 で `None` を返す（`--is-ancestor` など）。"""
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise GitError(f"git {args[0]}: 時間の上限（{GIT_BUDGET_SECONDS}秒）を使い切った")
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(CHECKOUT_ROOT), *args],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=remaining, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise GitError(f"git {args[0]}: timeout（{GIT_BUDGET_SECONDS}秒の上限）") from None
+        except OSError as error:
+            raise GitError(f"git {args[0]}: 起動できない（{error}）") from None
+        if result.returncode == 1 and not check:
+            return None
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip().splitlines()
+            raise GitError(f"git {args[0]}: 終了コード {result.returncode}"
+                           f"（{detail[0] if detail else '出力なし'}）")
+        return result.stdout.strip()
 
 
 def _checkout_state():
-    """上の checkout の状態を返す。
+    """上の checkout の状態を `(state, head, trunk, git)` で返す。
 
-    `("same", head, trunk)`、`("differs", head, trunk)`、`("worktree", None, None)`、
-    `("unknown", None, None)` のどれか。
+    state は `"same"`、`"differs"`、`"worktree"` のどれか。照らせなければ `GitError`。
     """
-    dirs = _git("rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir")
-    if dirs is None or len(dirs.splitlines()) != 2:
-        return "unknown", None, None
-    git_dir, common_dir = dirs.splitlines()
-    if Path(git_dir).resolve() != Path(common_dir).resolve():
-        return "worktree", None, None
-    head = _git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-    trunk = _git("rev-parse", "--verify", "--quiet", f"refs/remotes/{TRUNK}^{{commit}}")
-    if not head or not trunk:
-        return "unknown", head, trunk
-    return ("same" if head == trunk else "differs"), head, trunk
+    git = _Git()
+    dirs = git.run("rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir").splitlines()
+    if len(dirs) != 2:
+        raise GitError("git rev-parse: git の dir を読めない")
+    if Path(dirs[0]).resolve() != Path(dirs[1]).resolve():
+        return "worktree", None, None, git
+    head = git.run("rev-parse", "--verify", "HEAD^{commit}")
+    trunk = git.run("rev-parse", "--verify", "--quiet", f"refs/remotes/{TRUNK}^{{commit}}", check=False)
+    if not trunk:
+        raise GitError(f"`{TRUNK}` の ref が無い（`git fetch origin` が一度も済んでいない）")
+    return ("same" if head == trunk else "differs"), head, trunk, git
+
+
+def _remedy(head, trunk, git):
+    """上の checkout をそろえる方法の文。fast-forward で直る場合だけ command を示す。"""
+    where = f"上の checkout（{CHECKOUT_ROOT}）の HEAD {head[:12]} が `{TRUNK}` {trunk[:12]} と違う。"
+    why = "hook は上の checkout の版で走るので、develop で review を経た hook が効いていないことがある。"
+    try:
+        branch = git.run("symbolic-ref", "--quiet", "--short", "HEAD", check=False)
+        behind = git.run("merge-base", "--is-ancestor", head, trunk, check=False) is not None
+    except GitError as error:
+        branch, behind = None, False
+        why += f"（そろえ方を決められなかった：{error}）"
+    if branch == TRUNK_BRANCH and behind:
+        how = (f"上の checkout を進めてから再実行する（`git -C {CHECKOUT_ROOT} merge --ff-only {TRUNK}`）。"
+               "進められないときは止まって PM に知らせる。")
+    else:
+        state = (f"`{branch}` の branch にある" if branch and branch != TRUNK_BRANCH
+                 else "detached HEAD である" if not branch
+                 else f"`{TRUNK}` の祖先ではない（進んでいるか分かれている）")
+        how = (f"上の checkout は {state}ので、fast-forward ではそろわない。"
+               "手で戻さず、止まって PM に知らせる。")
+    return where + why + how + "（#877）"
 
 
 def _gh_calls(command):
-    """`gh` の呼び出しを、書き込みとして見分けたもの（または隠したもの）があるかで分ける。
-
-    `(呼び出しがあるか, 書き込みがあるか)` を返す。
-    """
-    found = False
-    write = False
-    for args in command_line.invocations(command, "gh"):
-        found = True
-        args = command_line.skip_global_options(args, "gh")
-        if command_line.gh_misplaced_option_hides(args, WRITE_SUBCOMMANDS):
-            write = True
-        elif command_line.gh_command_head(args) in WRITE_SUBCOMMANDS:
-            write = True
-    return found, write
+    """`gh` の呼び出しを拾い、`(呼び出しがあるか, 書き込みと見分けたものがあるか)` を返す。"""
+    calls = [command_line.skip_global_options(args, "gh")
+             for args in command_line.invocations(command, "gh")]
+    if not calls:
+        return False, False
+    writes = _write_subcommands()
+    write = any(command_line.gh_misplaced_option_hides(args, writes)
+                or command_line.gh_command_head(args) in writes for args in calls)
+    return True, write
 
 
-def main():
+def _main():
     try:
         payload = hook_input.read_payload()
     except hook_input.HookInputError as error:
         hook_input.report(f"top_checkout_guard: hookの入力を読めないので止める（{error}）")
         return hook_input.BLOCK
     command = command_line.command_from(payload)
-    if command is None or "gh" not in command:
-        # 全 Bash 呼び出しで走る。git を呼ぶ前に安く抜ける。
+    if command is None:
         return 0
     found, write = _gh_calls(command)
     if not found:
         return 0
-    state, head, trunk = _checkout_state()
-    if state in ("same", "worktree"):
-        return 0
-    if state == "unknown":
+    try:
+        state, head, trunk, git = _checkout_state()
+    except GitError as error:
         _decide(
             "ask",
             f"hook を走らせる上の checkout（{CHECKOUT_ROOT}）の HEAD を `{TRUNK}` と照らせない"
-            f"（HEAD={head or '?'}／{TRUNK}={trunk or '?'}）。`git fetch origin` が一度も済んでいないか、"
-            "git が失敗している。照らせないまま gh を通さないので確認する（#877）。",
+            f"（{error}）。照らせないまま gh を通さないので確認する（#877）。",
         )
-    remedy = (
-        f"上の checkout（{CHECKOUT_ROOT}）の HEAD {head[:12]} が `{TRUNK}` {trunk[:12]} と違う。"
-        "hook は上の checkout の版で走るので、develop で直した hook が効いていないことがある。"
-        f"上の checkout を進めてから再実行する（`git -C {CHECKOUT_ROOT} merge --ff-only {TRUNK}`。"
-        "進められないときは止まって PM に知らせる。#877）。"
-    )
+    if state in ("same", "worktree"):
+        return 0
+    remedy = _remedy(head, trunk, git)
     if write:
         _decide("deny", remedy)
     _decide("ask", remedy + " この gh の呼び出しは書き込みと見分けていないが、読みと書きを"
             "この hook では区別しないので確認する。")
+
+
+def main():
+    try:
+        return _main()
+    except Exception as error:
+        # 例外のまま exit 1 で終わると、Claude Code は tool を止めない。`_decide` の
+        # `SystemExit` は `Exception` ではないので受けない。
+        hook_input.report("top_checkout_guard: 予想しない例外が出たので止める"
+                          f"（{type(error).__name__}: {error}）")
+        return hook_input.BLOCK
 
 
 if __name__ == "__main__":

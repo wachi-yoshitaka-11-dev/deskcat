@@ -1065,7 +1065,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 | `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
 | `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |
 | `git commit`／`git push`／`git config`と、`core.hooksPath`を変える`git -c`の前 | gitのhook（`.githooks/`）を飛ばさないか（`git commit`の`--no-verify`／`-n`、`git push --no-verify`、`.githooks`以外を指す`core.hooksPath`、`git config`での`core.hooksPath`の書き換え）。**解除の手段は無い**。環境変数で変える形は止めない。止めない形と、止めすぎる形（本文がちょうど`-n`のcommit、`config`の直後に`--get`の無い読み出し）はfileのdocstringが持つ（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの10） | `scripts/hooks/git_hook_bypass_guard.py` |
-| `gh`の呼び出しの前 | hookを走らせる上のcheckout（hookのfileが置かれたcheckout）のHEADが`origin/develop`と同じか。違えば、書き込みと見分けた組（`gh_metadata_guard.py`と`publication_guard_hook.py`が見る組）を**拒否**し、それ以外の`gh`は`ask`にする。照らせないとき（`origin/develop`のrefが無いなど）は`ask`。**fetchはしない**ので、誰もfetchしていなければ遅れに気づけない。意図して別のbranchにある場合も止める。解除の手段は無く、上のcheckoutを進める（fileのdocstring。[#877](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/877)） | `scripts/hooks/top_checkout_guard.py` |
+| `gh`の呼び出しの前 | hookを走らせる上のcheckout（hookのfileが置かれたcheckout）のHEADが`origin/develop`と同じか。違えば、書き込みと見分けた組（`gh_metadata_guard.py`と`publication_guard_hook.py`が見る組）を**拒否**し、それ以外の`gh`は`ask`にする。照らせないとき（`origin/develop`のrefが無いなど）は`ask`。**fetchはしない**ので、誰もfetchしていなければ遅れに気づけない。意図して別のbranchにある場合も止める。解除の手段は無く、上のcheckoutを`origin/develop`にそろえる（fast-forwardでそろわないときはPMに知らせる。fileのdocstring。[#877](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/877)） | `scripts/hooks/top_checkout_guard.py` |
 | 応答を終える前 | 完了の主張に、対応するtool呼び出しがあるか | `scripts/hooks/stop_claim_guard.py` |
 
 **判定は字句だけで行う。**意味は判定しない。

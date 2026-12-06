@@ -1704,6 +1704,9 @@ class TopCheckoutGuardTests(unittest.TestCase):
         "cd x && gh pr merge 5",
         "git status\ngh issue comment 5 --body x",
         "gh --hostname github.com pr merge 5",
+        # `gh` の綴りが command の文字列に無くても、bash は gh として実行する（#877 の自己レビュー）。
+        '"g"h pr merge 5',
+        'g""h issue comment 5 --body x',
     )
 
     def test_stale_checkout_denies_writes(self):
@@ -1743,11 +1746,36 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertAllowed("gh pr merge 5")
 
     def test_other_branch_and_ahead_are_denied(self):
-        """意図して別の branch にある場合も、`origin/develop` より進んでいる場合も止める。"""
-        _git(self.top, "checkout", "--quiet", "-B", "other", "trunk")
+        """意図して別の branch にある場合も、`origin/develop` より進んでいる場合も止める。
+
+        fast-forward ではそろわない（進んでいる）か、別の branch を動かしてしまう（別の branch・
+        detached）ので、`merge --ff-only` を示さず、PM に知らせるよう書く。
+        """
+        cases = (
+            ("別の branch の祖先", lambda: _git(self.top, "checkout", "--quiet", "-B", "main", self.old)),
+            ("detached HEAD", lambda: _git(self.top, "checkout", "--quiet", "--detach", self.old)),
+            ("develop で進んでいる", self._top_ahead),
+        )
+        for name, arrange in cases:
+            with self.subTest(case=name):
+                arrange()
+                reason = self.assertDecision("gh pr merge 5", "deny")
+                self.assertNotIn("merge --ff-only", reason)
+                self.assertIn("PM に知らせる", reason)
+
+    def _top_ahead(self):
+        self._top_at("trunk")
         (Path(self.top) / "note.md").write_text("先へ\n", encoding="utf-8")
         _git(self.top, "commit", "--quiet", "-am", "ahead")
-        self.assertDecision("gh pr merge 5", "deny")
+
+    def test_unexpected_error_blocks(self):
+        """書き込みの組を借りる module が壊れていても、exit 1 で通さず exit 2 で止める。"""
+        self._top_at(self.old)
+        (Path(self.top) / "scripts" / "hooks" / "gh_metadata_guard.py").write_text(
+            "raise ImportError('壊れた')\n", encoding="utf-8")
+        code, output = _invoke(self.hook, "gh pr merge 5", cwd=self.work)
+        self.assertEqual(code, 2)
+        self.assertIsNone(output)
 
     def test_without_gh_nothing_is_checked(self):
         """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。"""
@@ -1769,6 +1797,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 reason = self.assertDecision(command, "ask")
                 self.assertIn("照らせない", reason)
+                self.assertIn("ref が無い", reason)
         self.assertEqual(
             _git(self.top, "for-each-ref", "refs/remotes/origin/develop").strip(), "",
             "hook が fetch した",
