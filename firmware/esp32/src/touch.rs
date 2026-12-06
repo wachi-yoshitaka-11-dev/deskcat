@@ -150,13 +150,14 @@ const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
 /// `製品build（featureなし）の通電の条件` 節であり、ここへ再掲しない（その節は通電の可否を `TBD` として持つ）。
 /// 下の assert は、[`STROKE_CONVERSIONS_PER_POLL`] × 24 clock ÷ [`SPI_CLOCK_HZ`] ÷（[`POLL_INTERVAL_MS`] − 1 ms）がこの上限以下であることを
 /// compile 時に確かめる（poll の間隔、clock、[`STROKE_CHANNELS`] の数を変えて割合が上限を超えると build が止まる）。− 1 ms は、poll の時刻が ms の
-/// 切り捨て（`crate::health::Health::uptime_ms`）なので、実際の間隔がその分縮みうるためである。**見るのはこの 3 つの定数だけで、
+/// 切り捨て（`crate::health::Health::uptime_ms`）で、次の時刻を `now_ms` ＋ [`POLL_INTERVAL_MS`] から決め遅れを取り戻さないので、変換が平均で
+/// （[`POLL_INTERVAL_MS`] − 1 ms）に最大 1 回になるためである（割合は熱に効く平均で見る）。**見るのはこの 3 つの定数だけで、
 /// [`StrokeDetector::poll`] が [`StrokeDetector::read_sample`] を 1 回だけ呼ぶことは compile 時には縛らない。**
 /// **上限を緩めるのは、その節の見直しと所有者の承認の後だけである。**
 pub const MAX_TOUCH_DRIVE_DUTY_PPM: u128 = 10_000;
 
 const _: () = assert!(
-    // 変換の数 × clock の数 ÷ clock（Hz）÷ 間隔（ms ÷ 1000）× 10^6 ≤ 上限（ppm）を、割り算の切り捨てを避けて掛け算で比べる。
+    // 変換の数 × clock の数 ÷ clock（Hz）÷（（間隔 − 1 ms）÷ 1000）× 10^6 ≤ 上限（ppm）を、割り算の切り捨てを避けて掛け算で比べる。
     POLL_INTERVAL_MS > 1
         && STROKE_CONVERSIONS_PER_POLL as u128 * CLOCKS_PER_CONVERSION * 1_000 * 1_000_000
             <= MAX_TOUCH_DRIVE_DUTY_PPM * SPI_CLOCK_HZ as u128 * (POLL_INTERVAL_MS as u128 - 1),
