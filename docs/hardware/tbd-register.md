@@ -132,7 +132,7 @@
 |---|---|
 | 優先度 | P0 |
 | 不足している情報／判断 | B-2共通条件。(a) moduleとしての許容電圧範囲、(b) 全moduleの安全な電流上限（moduleの上の5項目に効く部品の特定と、その部品の資料の値） |
-| 必要な根拠 | (a) [電源文書の許容電圧範囲](power-budget.md#段階b-2の測定)の限定付き設計判断を使う。(b) ACCEL-01（現物の刻印と接写。写真の保管先は`TBD`）／ENV-01（moduleの資料の部品表と回路図）は、5項目に効く部品が載っていないことを確認済み。DISP-01は未達。[判定の出所と訂正](tbd-register-history.md#hw-tbd-025) |
+| 必要な根拠 | (a) [電源文書の許容電圧範囲](power-budget.md#段階b-2の測定)の限定付き設計判断を使う。(b) ACCEL-01（現物の刻印と接写）／ENV-01（moduleの資料の部品表と回路図。刻印での特定を試した記録は無い）は、5項目に効く部品が載っていないことを確認済みとしている。**ACCEL-01の写真の保管先は`TBD`であり、policyの「読み取りを写真で残す」を満たしたかは、保管先が分かるまで確かめられていない。**DISP-01は未達。[判定の出所と訂正](tbd-register-history.md#hw-tbd-025) |
 | 妨げる対象 | B-2a／B-2bとも。(b)は**moduleの上の部品の特定と、その部品の資料の値**を判定する（2026-12-06、#971で[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の言い方に合わせた。それまでは「現物回路確認の手続き」と書いていた）。HW-TBD-024の通常接続判断・電流上界計算を代替にしない |
 | 対応Issue | [#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)、[#556](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556) |
 | Owner | Human |
