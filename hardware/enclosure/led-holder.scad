@@ -1,5 +1,5 @@
 // LED の押さえの部品（#829 作業リスト4 の B）。寸法は params.scad の「LED の押さえの部品と床の部品」の節。
-// 電源の基板の前の上の柱に上から載せて掛け、LED 2本を後ろから前の壁の筒へ押し当てる。
+// 電源の基板の前の上の柱に上から載せて掛け、前の爪を赤と白の LED の筒の間の谷に載せ、LED 2本を後ろから前の壁の筒へ押し当てる。
 // 座標は胴の内側（params.scad）。刷るときは上の面（LED_HOLD_TOP）を下にする（PART="holder"）。
 //
 // 出力：openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
@@ -8,13 +8,11 @@ include <params.scad>
 PART = "holder";
 
 // 押し当て：LED の脚の間を通る1枚の板。前の面の下の端から後ろへ 45° で下がる斜め（上から下ろすときに LED の上の縁に乗る）。
-// 上の端は、腕へのつなぎ（厚み LED_HOLD_T）へ 0.4 食い込ませて、部品を1つにつなぐ
+// 上の端は、腕の前のつなぎ（z LED_HOLD_LINK_Z0 から、厚み LED_HOLD_T）へ 0.4 食い込ませて、部品を1つにつなぐ
 module led_holder_pad(lx) {
     p = LED_HOLD_PAD;
     translate([lx - p[0], 0, 0]) rotate([90, 0, 90]) linear_extrude(2 * p[0])
         polygon([[LED_HOLD_YF, p[2] + 0.4], [LED_HOLD_YF, p[1]], [p[3], p[1] - (p[3] - LED_HOLD_YF)], [p[3], p[2] + 0.4]]);
-    // 押し当てから左右の腕へのつなぎ
-    translate([lx - LED_HOLD_ARM_X[0], LED_HOLD_YF, p[2]]) cube([2 * LED_HOLD_ARM_X[0], p[3] - LED_HOLD_YF, LED_HOLD_T]);
 }
 
 // 腕1本のつづら折り。原点は腕の左の端の x。zd は押し当てが後ろへ動いた量（確かめのとき。刷る形は 0）。
@@ -22,15 +20,15 @@ module led_holder_pad(lx) {
 module led_holder_zigzag(zd, mov) {
     t = LED_HOLD_T;
     n = LED_HOLD_ZZ_N;
-    w = LED_HOLD_ARM_X[1] - LED_HOLD_ARM_X[0];
+    w = LED_HOLD_ARM[1];
     h = LED_HOLD_TOP - LED_HOLD_ARM_Z0;
     zp = LED_HOLD_ZZ_P - zd / (n - 1);
     y_last = LED_HOLD_ZZ_Y0 + (n - 1) * LED_HOLD_ZZ_P;
     if (mov) {
         for (i = [0 : n - 2]) translate([0, LED_HOLD_ZZ_Y0 + zd + i * zp, LED_HOLD_ARM_Z0]) cube([w, t, h]);
         for (i = [0 : n - 2]) translate([0, LED_HOLD_ZZ_Y0 + zd + i * zp, i % 2 == 0 ? LED_HOLD_TOP - t : LED_HOLD_ARM_Z0]) cube([w, zp + t, t]);
-        // 前の端：押し当てのつなぎへ
-        translate([0, LED_HOLD_YF + zd, LED_HOLD_ARM_Z0]) cube([w, LED_HOLD_ZZ_Y0 - LED_HOLD_YF + t, t]);
+        // 前のつなぎ：LED の胴の上を通って押し当てへ（いちばん前の板の途中につく）
+        translate([0, LED_HOLD_YF + zd, LED_HOLD_LINK_Z0]) cube([w, LED_HOLD_ZZ_Y0 - LED_HOLD_YF + t, t]);
     } else {
         translate([0, y_last, LED_HOLD_ARM_Z0]) cube([w, t, h]);
         // 後ろの端：たるみの溝の床へ
@@ -42,13 +40,12 @@ module led_holder_zigzag(zd, mov) {
 module led_holder(zd = 0, part = "all") {
     t = LED_HOLD_T;
     cx = LED_HOLD_COL_X;
-    arm_x0 = function (lx, s) s > 0 ? lx + LED_HOLD_ARM_X[0] : lx - LED_HOLD_ARM_X[1];
     if (part != "fix") {
-        for (lx = LED_X, s = [-1, 1]) translate([arm_x0(lx, s), 0, 0]) led_holder_zigzag(zd, true);
+        for (lx = LED_X) translate([lx + LED_HOLD_ARM[0], 0, 0]) led_holder_zigzag(zd, true);
         translate([0, zd, 0]) for (lx = LED_X) led_holder_pad(lx);
     }
     if (part != "mov") {
-        for (lx = LED_X, s = [-1, 1]) translate([arm_x0(lx, s), 0, 0]) led_holder_zigzag(zd, false);
+        for (lx = LED_X) translate([lx + LED_HOLD_ARM[0], 0, 0]) led_holder_zigzag(zd, false);
         // 立てた柱（基板の裏と右の壁の間、柱の前）と、柱の上に載せる板
         seat_z = LED_HOLD_POST[1] + PROTO02_STANDOFF_D / 2 + FIT;
         translate([cx[0], LED_HOLD_COL_Y[0], LED_HOLD_COL_Z0]) cube([cx[1] - cx[0], LED_HOLD_COL_Y[1] - LED_HOLD_COL_Y[0], LED_HOLD_TOP - LED_HOLD_COL_Z0]);
@@ -58,10 +55,15 @@ module led_holder(zd = 0, part = "all") {
         b = LED_HOLD_BAR;
         translate([LED_HOLD_X0, b[0][0], b[1]]) cube([cx[1] - LED_HOLD_X0, b[0][1] - b[0][0], LED_HOLD_TOP - b[1]]);
         translate([cx[0], LED_HOLD_COL_Y[1] - 0.2, b[1]]) cube([cx[1] - cx[0], b[0][0] - LED_HOLD_COL_Y[1] + 0.4, LED_HOLD_TOP - b[1]]);
-        // 背骨（棒からたるみの溝へ）。左は赤の左右の腕の間、右はたるみの溝の右の壁の前
+        // 背骨（棒からたるみの溝へ）。左は赤の腕の左の固い壁、右はたるみの溝の右の壁の前
         sl = LED_HOLD_SPINE_L;
         translate([sl[0][0], b[0][0], sl[1]]) cube([sl[0][1] - sl[0][0], LED_HOLD_SPINE_Y1 + t - b[0][0], LED_HOLD_TOP - sl[1]]);
         translate([LED_HOLD_TROUGH[0][1] - t, b[0][0], LED_HOLD_TROUGH[2][0]]) cube([t, LED_HOLD_SPINE_Y1 - b[0][0], LED_HOLD_TOP - LED_HOLD_TROUGH[2][0]]);
+        // 前の爪（赤と白の LED の筒の間の谷に載る板）と、棒へのつなぎ
+        vx = LED_HOLD_VSTOP_X - LED_HOLD_VSTOP_HW;
+        vl = LED_HOLD_VSTOP_LINK;
+        translate([vx, LED_HOLD_VSTOP_Y[0], LED_HOLD_VSTOP_Z0]) cube([2 * LED_HOLD_VSTOP_HW, LED_HOLD_VSTOP_Y[1] - LED_HOLD_VSTOP_Y[0], LED_HOLD_TOP - LED_HOLD_VSTOP_Z0]);
+        translate([vx, LED_HOLD_VSTOP_Y[1] - 0.2, vl[0]]) cube([2 * LED_HOLD_VSTOP_HW, vl[1] - LED_HOLD_VSTOP_Y[1] + 0.2, LED_HOLD_TOP - vl[0]]);
         // たるみの溝（上が開いた箱）
         tr = LED_HOLD_TROUGH;
         difference() {

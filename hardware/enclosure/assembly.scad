@@ -157,20 +157,24 @@ module lcd_slack_checks() {
                 assert(worst(A, bd) >= LCD_SLACK_MIN[1], str("束 ", bd, "、±", A, "° で LCD の線の余りが下限を割る：", worst(A, bd)));
             assert(smax >= LCD_SLACK_MIN[1], str("束 ", bd, "、±", NECK_CABLE_MAX, "° で LCD の線の余りが下限を割る：", smax));
         }
-        // LED の押さえの部品と床の部品（#829 作業リスト4 の B。判断：TL、2026-12-06）が、左右に動ける幅（LED_HOLD_SHIFT_X、
-        // LED_FLOOR_SHIFT_X。led_bundle_boxes の箱は、その分だけ x に広げてある）の最悪でも、束の道から LED_BUNDLE_GAP 以上離れる。
-        // 束の道は、ふたの留め位置（束の太さと誤差 TIE_DS ごと）から B2 の挿し口（向き4通りの全部）へのまっすぐな線とみなす
-        // （首の角度とたるみは見ない）。箱との距離は線の上で凸なので、三分探索で最小を探す（60回で幅は 1e-10 以下）
+        // LED の押さえの部品と床の部品（#829 作業リスト4 の B。判断：TL、2026-12-06）が、束の道から LED_BUNDLE_GAP 以上離れる
+        // （固い所は [0]、ばねの所は [1]）。束の道は、ふたの留め位置（束の太さと誤差 TIE_DS ごと）から B2 の挿し口（向き4通りの
+        // 全部）へのまっすぐな線とみなす（首の角度とたるみは見ない）。押さえの部品の位置は、浮いた高さ h（0〜LED_HOLD_LIFT_MAX）
+        // ごとに、x を LED_HOLD_X_TOL ＋ 爪の遊び（led_hold_play）だけ左右へ広げ、z を上へ h、下へ傾きの下がり（led_hold_drop）
+        // だけ広げる。床の部品は x にさらに LED_FLOOR_SHIFT_X を足す。
+        // 箱との距離は線の上で凸なので、三分探索で最小を探す（60回で幅は 1e-10 以下）
         box_d = function (b, p) norm([for (k = [0 : 2]) max(0, b[k][0] - p[k], p[k] - b[k][1])]);
         seg_d = function (b, q, e, lo = 0, hi = 1, n = 60) n == 0 ? box_d(b, q + (e - q) * lo)
             : let(m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3)
               box_d(b, q + (e - q) * m1) <= box_d(b, q + (e - q) * m2) ? seg_d(b, q, e, lo, m2, n - 1) : seg_d(b, q, e, m1, hi, n - 1);
+        moved = function (b, h, s) let(sx = LED_HOLD_X_TOL + led_hold_play(h) + s)
+            [[b[0][0] - sx, b[0][1] + sx], b[1], [b[2][0] - led_hold_drop(b[0][0]), b[2][1] + h]];
         for (bx = led_bundle_boxes()) {
-            dmin = min([for (bd = LCD_BUNDLE_DS, dq = TIE_DS, H = B2_HOLE_SETS, c = H)
+            dmin = min([for (h = [0 : LED_HOLD_LIFT_MAX / 3 : LED_HOLD_LIFT_MAX + 1e-9], bd = LCD_BUNDLE_DS, dq = TIE_DS, H = B2_HOLE_SETS, c = H)
                 let(ts = tie_slit(bd), q = [SERVO_AXIS.x + ts.x + dq, SERVO_AXIS.y + ts.y, lid_under])
-                seg_d(bx[1], q, [c.x, c.y, B2_HOLE_Z]) - bd / 2]);
-            echo(str("モデルの値（現物で確かめていない）：LCD の束の道と", bx[0], "の空き ", dmin));
-            assert(dmin >= LED_BUNDLE_GAP, str("LCD の束の道が", bx[0], "に近い：", dmin, " < ", LED_BUNDLE_GAP));
+                seg_d(moved(bx[1], h, bx[3]), q, [c.x, c.y, B2_HOLE_Z]) - bd / 2]);
+            echo(str("モデルの値（現物で確かめていない）：LCD の束の道と", bx[0], "の空き ", dmin, "（下限 ", LED_BUNDLE_GAP[bx[2]], "）"));
+            assert(dmin >= LED_BUNDLE_GAP[bx[2]], str("LCD の束の道が", bx[0], "に近い：", dmin, " < ", LED_BUNDLE_GAP[bx[2]]));
         }
     }
 }
