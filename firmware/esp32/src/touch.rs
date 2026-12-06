@@ -147,7 +147,7 @@ const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
 /// 製品 build で、`XPT2046` が touch panel を駆動しうる時間の割合の上限（ppm。10 000 ppm＝1 %）。
 ///
 /// **安全要件の 5 項目（電流）に効く。**根拠と、製品 build の通電の可否の正本は `docs/hardware/power-budget.md` の
-/// `製品build（featureなし）の通電の条件` 節であり、ここへ再掲しない（その節は通電の可否を `TBD` として持つ）。
+/// `製品build（featureなし）の通電の条件` 節であり、ここへ再掲しない。
 /// 下の assert は、[`STROKE_CONVERSIONS_PER_POLL`] × 24 clock ÷ [`SPI_CLOCK_HZ`] ÷（[`POLL_INTERVAL_MS`] − 1 ms）がこの上限以下であることを
 /// compile 時に確かめる（poll の間隔、clock、[`STROKE_CHANNELS`] の数を変えて割合が上限を超えると build が止まる）。− 1 ms は、poll の時刻が ms の
 /// 切り捨て（`crate::health::Health::uptime_ms`）で、次の時刻を `now_ms` ＋ [`POLL_INTERVAL_MS`] から決め遅れを取り戻さないので、変換が平均で
