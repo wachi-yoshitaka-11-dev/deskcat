@@ -1,0 +1,47 @@
+// LED の床の部品（#829 作業リスト4 の B）。寸法は params.scad の「LED の押さえの部品と床の部品」の節。
+// 押さえの部品を掛けた後に、たるみの溝より後ろで下ろし、取っ手を押して白の LED の脚と両端メスの筒の下へ
+// 後ろから水平に滑り込ませる。左右の縁を押さえの部品の唇に挟ませ、舌の上の爪を後ろの止めの前に落として止める。
+// 座標は胴の内側（params.scad）。刷るときは床の下の面を下にする（PART="floor"）。
+//
+// 出力：openscad -D 'PART="floor"' -o led-floor.stl led-floor.scad
+include <params.scad>
+
+PART = "floor";
+
+// 舌（切り込みの前の端から後ろ）と、その上の爪、後ろへ延ばした取っ手
+module led_floor_tongue() {
+    fz = LED_FLOOR_Z;
+    tg = LED_FLOOR_TONGUE;
+    hd = LED_FLOOR_HANDLE;
+    st = LED_HOLD_STOP;
+    y1 = LED_FLOOR_Y[1];
+    translate([tg[0][0], tg[1] - 0.5, fz[0]]) cube([tg[0][1] - tg[0][0], y1 - tg[1] + 0.5, fz[1] - fz[0]]); // 床へ 0.5 食い込ませる
+    // 爪：前の面は斜め（差し込むとき止めに当たって舌を下へ押す）、後ろの面は垂直（抜けを止める）
+    translate([st[0][0], 0, 0]) rotate([90, 0, 90]) linear_extrude(st[0][1] - st[0][0])
+        polygon([[y1 - 1, fz[1]], [y1, fz[1]], [y1, fz[1] + LED_FLOOR_CLAW_H]]);
+    // 取っ手：床と同じ高さの板（舌へ 1 食い込ませる）と、指で押す所
+    translate([hd[0][0], hd[1][0] - 1, fz[0]]) cube([hd[0][1] - hd[0][0], hd[1][1] - hd[1][0] + 1, fz[1] - fz[0]]);
+    translate([hd[0][0], hd[2][0], fz[0]]) cube([hd[0][1] - hd[0][0], hd[1][1] - hd[2][0], hd[2][1] - fz[0]]);
+}
+
+// dy は後ろへずらした量（滑り込ませる途中の確かめ）。tongue_dz は舌を下げた量（爪が止めをくぐるとき。舌の根元を軸に回す）。
+// 刷る形はどちらも 0
+module led_floor(dy = 0, tongue_dz = 0) translate([0, dy, 0]) {
+    t = LED_HOLD_T;
+    fx = LED_FLOOR_X;
+    fy = LED_FLOOR_Y;
+    fz = LED_FLOOR_Z;
+    e = LED_FLOOR_EDGE;
+    tg = LED_FLOOR_TONGUE;
+    difference() {
+        translate([fx[0], fy[0], fz[0]]) cube([fx[1] - fx[0], fy[1] - fy[0], fz[1] - fz[0]]);   // 床
+        translate([tg[0][0] - tg[2], tg[1], fz[0] - 1]) cube([tg[0][1] - tg[0][0] + 2 * tg[2], fy[1] - tg[1] + 1, fz[1] - fz[0] + 2]); // 舌の周りの切り込み
+    }
+    for (x = [fx[0] - e[0], fx[1]]) translate([x, e[1], fz[0]]) cube([e[0], fy[1] - e[1], fz[1] - fz[0]]); // 唇に入る縁
+    for (x = [fx[0], fx[1] - t]) translate([x, fy[0], fz[1]]) cube([t, fy[1] - fy[0], LED_FLOOR_WALL_TOP - fz[1]]); // 左右の壁
+    a = atan2(tongue_dz, fy[1] - tg[1]);
+    translate([0, tg[1], fz[0]]) rotate([-a, 0, 0]) translate([0, -tg[1], -fz[0]]) led_floor_tongue();
+}
+
+if (PART == "floor") translate([0, 0, -LED_FLOOR_Z[0]]) led_floor();
+else if (PART != "none") assert(false, str("PART が不明: ", PART));
