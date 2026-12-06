@@ -136,6 +136,29 @@ pub const STROKE_TRAVEL: u32 = 600;
 /// **値は、製品buildを書き込む実機の窓で、離れた後のtapの遅れを数えてから詰める。**
 pub const TAP_HOLDOFF_AFTER_RELEASE_MS: u64 = 3000;
 
+/// 製品 build（[`StrokeDetector`]）が 1 poll で変換するチャネル。[`StrokeDetector::read_sample`] はこの並びのとおりに読み、
+/// [`STROKE_CONVERSIONS_PER_POLL`] はこの長さである（2 つを食い違わせないため、同じ定数から取る）。
+const STROKE_CHANNELS: [Channel; 3] = [Channel::X, Channel::Y, Channel::Z1];
+/// 製品 build の 1 poll の変換の数。
+pub const STROKE_CONVERSIONS_PER_POLL: usize = STROKE_CHANNELS.len();
+/// 1 回の変換の clock の数（[`FRAME_LEN`] byte × 8）。
+const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
+
+/// 製品 build で、`XPT2046` が touch panel を駆動しうる時間の割合の上限（ppm。10 000 ppm＝1 %）。
+///
+/// **安全要件の 5 項目（電流）に効く。**根拠と条件の正本は `docs/hardware/power-budget.md` の
+/// `製品build（featureなし）の通電の条件` 節であり、ここへ再掲しない。下の assert は、1 poll の変換の数 × 24 clock ÷ [`SPI_CLOCK_HZ`]
+/// ÷ [`POLL_INTERVAL_MS`] がこの上限以下であることを compile 時に確かめる（poll の間隔を縮める、clock を下げる、変換を足すと build が止まる）。
+/// **上限を緩めるのは、その節の見直しと所有者の承認の後だけである。**
+pub const MAX_TOUCH_DRIVE_DUTY_PPM: u128 = 10_000;
+
+const _: () = assert!(
+    // 変換の数 × clock の数 ÷ clock（Hz）÷ 間隔（ms ÷ 1000）× 10^6 ≤ 上限（ppm）を、割り算の切り捨てを避けて掛け算で比べる。
+    STROKE_CONVERSIONS_PER_POLL as u128 * CLOCKS_PER_CONVERSION * 1_000 * 1_000_000
+        <= MAX_TOUCH_DRIVE_DUTY_PPM * SPI_CLOCK_HZ as u128 * POLL_INTERVAL_MS as u128,
+    "touch の変換の割合が MAX_TOUCH_DRIVE_DUTY_PPM を超える（docs/hardware/power-budget.md の製品buildの通電の条件）"
+);
+
 const STROKE_CONFIG: TouchConfig = match TouchConfig::new(
     STROKE_PRESS_THRESHOLD,
     STROKE_RELEASE_THRESHOLD,
@@ -557,10 +580,12 @@ impl StrokeDetector {
         }
     }
 
+    /// [`STROKE_CHANNELS`] の順に 1 回ずつ変換する（変換の数は [`STROKE_CONVERSIONS_PER_POLL`]。compile 時の assert が見る数と同じ）。
     fn read_sample(&mut self) -> Result<Sample, EspError> {
-        let x = convert(&mut self.bus, &mut self.cs, Channel::X)?;
-        let y = convert(&mut self.bus, &mut self.cs, Channel::Y)?;
-        let z1 = convert(&mut self.bus, &mut self.cs, Channel::Z1)?;
+        let [x_channel, y_channel, z1_channel] = STROKE_CHANNELS;
+        let x = convert(&mut self.bus, &mut self.cs, x_channel)?;
+        let y = convert(&mut self.bus, &mut self.cs, y_channel)?;
+        let z1 = convert(&mut self.bus, &mut self.cs, z1_channel)?;
         Ok(Sample { pressure: z1, x, y })
     }
 
