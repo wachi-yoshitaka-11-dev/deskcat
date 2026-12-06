@@ -91,10 +91,10 @@
 | 項目 | 現在の判定 |
 |---|---|
 | 優先度 | P0 |
-| 不足している情報／判断 | (a) 3V3 pinの外部供給可能電流、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
-| 必要な根拠 | [部品同定・資料・限定判断](tbd-register-history.md#hw-tbd-023)。(a)はboard levelで非公開、実測が必要。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
-| 妨げる対象 | B-2a。(a)未確定では許可しない。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
-| 対応Issue | [#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#804](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/804) |
+| 不足している情報／判断 | (a) 3V3 pinの外部供給可能電流（2026-12-06から資料で決める。必要な根拠の欄）、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
+| 必要な根拠 | [部品同定・資料・限定判断](tbd-register-history.md#hw-tbd-023)。(a)はboard levelで非公開。2026-12-06から`U2`の資料で決める（`TJ` 125 ℃から出す電流と、1 A×80%の小さい方。今の前提で538.8 mA。周りの温度の上界は`TBD`〔#405〕。538.8 mAは資料の`Rθja` 88 ℃/Wで出した値で、資料は`Rθja`が実装で変わると書いており、このboardの値は資料に無い（周りの温度と並ぶ、確かめていない条件）。[電源文書](power-budget.md#3v3-pinの限界2026-12-06)。#971）。今の接続で、ESP32が電源に求める容量（`I_VDD` min 0.5 A）が流れ続けると置いた場合と、`DISP-01`の`R5`の先の短絡のときは、125 ℃を超える。これは**受け入れた残る危険**である（2026-12-06T04:07:55Zの所有者の承認。条件：firmwareがWi-Fi・Bluetoothを使わない。期限：3.3 V側の対策〔#405〕が入るまで）。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
+| 妨げる対象 | B-2a。(c)（保護）が満たされない限り許可しない（(a)は2026-12-06から資料で決める）。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
+| 対応Issue | [#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)、[#804](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/804) |
 | Owner | Human |
 | 状態 | Open |
 
@@ -107,7 +107,7 @@
 |---|---|
 | 優先度 | P0 |
 | 不足している情報／判断 | MSP2807が耐えられる電流の上限。U1の供給能力だけでは決まらない |
-| 必要な根拠 | [調査・測定・#461の承認と計算](tbd-register-history.md#hw-tbd-024)。公開資料と非通電導通測定ではbacklight経路・LED個数を確定できず、上限は未解決。非破壊の原則を維持する |
+| 必要な根拠 | [調査・測定・#461の承認と計算](tbd-register-history.md#hw-tbd-024)。公開資料と非通電導通測定ではbacklight経路・LED個数を確定できず、上限は未解決。分解して確かめない（[測定は現物を改変しない](../governance/hardware-safety-policy.md#測定は現物を改変しない)） |
 | 妨げる対象 | B-2（B-2a／B-2b）とB-2bの制限値決定。**DISP-01のESP32 3V3 pinへの通常接続（backlight点灯、ACCEL-01／ENV-01への追加を含む）は#461の承認範囲**。B-2・外部電源・段階Cへ広げない。**2026-10-27：段階Cの測定4は、MSP2807を接続せず行わない（[power-budget.md](power-budget.md)の`MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、#556）`節）** |
 | 対応Issue | [#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)、[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)、[#556](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556) |
 | Owner | Human |
@@ -116,6 +116,7 @@
 #461は残余riskの受け入れ判断であり、
 上限値や下流module保護の証明ではない。通常動作と故障時を分けた計算、R5の公差不明、
 未知の枝、U1の保証範囲と熱の限定は[元の行全文](tbd-register-history.md#hw-tbd-024)で読む。
+2026-12-06（#971）：`3V3` pinの限界を`U2`の資料で決めた（`TJ` 125 ℃。今の前提で538.8 mA）。`R5`の先の短絡のときはこれを超え、所有者が、3.3 V側の対策（#405）が入るまで残る危険として受け入れた（2026-12-06T04:07:55Z）。5 Vの入口の`PROT-OC-01`はこの故障を止めない（[電源文書](power-budget.md#3v3-pinの限界2026-12-06)）。
 接続許可とfirmware実行の承認も別である。実行には[電源文書](power-budget.md)の
 `DISP-01`追加接続手順の条件(1)〜(7)・停止条件を用い、人間の当日の判断を得る。
 
@@ -130,12 +131,12 @@
 | 項目 | 現在の判定 |
 |---|---|
 | 優先度 | P0 |
-| 不足している情報／判断 | B-2共通条件。(a) moduleとしての許容電圧範囲、(b) 全moduleの安全な電流上限／代替の現物回路確認 |
-| 必要な根拠 | (a) [電源文書の許容電圧範囲](power-budget.md#段階b-2の測定)の限定付き設計判断を使う。(b) ACCEL-01／ENV-01は確認済み、DISP-01は未達。[判定の出所と訂正](tbd-register-history.md#hw-tbd-025) |
-| 妨げる対象 | B-2a／B-2bとも。(b)は**電流の大きさでなく現物回路確認の手続き**を判定する。HW-TBD-024の通常接続判断・電流上界計算を代替にしない |
+| 不足している情報／判断 | B-2共通条件。(a) moduleとしての許容電圧範囲、(b) 全moduleの安全な電流上限（moduleの上の5項目に効く部品の特定と、その部品の資料の値） |
+| 必要な根拠 | (a) [電源文書の許容電圧範囲](power-budget.md#段階b-2の測定)の限定付き設計判断を使う。(b) ACCEL-01（現物の刻印と接写）は、5項目に効く部品が載っていないことを確認済みとしている。ENV-01は、moduleの資料の部品表と回路図で同じことを確かめたが、**刻印を試すまで未了**とする（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)は、まず刻印で特定し、できないときだけmoduleの資料を使う順番を決めており、刻印を試した記録が無い。2026-12-06、#971）。今の`3V3` pinの接続は、既にある承認による。`ACCEL-01`と`ENV-01`は#445、`DISP-01`は#461（[HW-TBD-024](#hw-tbd-024)）、LEDは[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)である。`ACCEL-01`と`ENV-01`の確かめを誰がいつ行うかは、後のIssueで決める。**ACCEL-01の写真の保管先は`TBD`であり、policyの「読み取りを写真で残す」を満たしたかは、保管先が分かるまで確かめられていない。**DISP-01は未達。[判定の出所と訂正](tbd-register-history.md#hw-tbd-025) |
+| 妨げる対象 | B-2a／B-2bとも。(b)は**moduleの上の部品の特定と、その部品の資料の値**を判定する（2026-12-06、#971で[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の言い方に合わせた。それまでは「現物回路確認の手続き」と書いていた）。HW-TBD-024の通常接続判断・電流上界計算を代替にしない |
 | 対応Issue | [#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)、[#556](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556) |
 | Owner | Human |
-| 状態 | Open（(b)のDISP-01が残る。2026-10-27：段階CではDISP-01を使わず、最終の構成での確認は#405の見直しへ渡す） |
+| 状態 | Open（(b)のDISP-01が残る。2026-12-06：ACCEL-01の写真の保管先（`TBD`）と、ENV-01の刻印での特定も残る。2026-10-27：段階CではDISP-01を使わず、最終の構成での確認は#405の見直しへ渡す） |
 
 (a)のrail値は条件付きの設計判断であり、
 無条件の保証値ではない。ILI9341ロジック単体負荷を前提とする下限の再導出条件は
