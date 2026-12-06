@@ -136,8 +136,8 @@ pub const STROKE_TRAVEL: u32 = 600;
 /// **値は、製品buildを書き込む実機の窓で、離れた後のtapの遅れを数えてから詰める。**
 pub const TAP_HOLDOFF_AFTER_RELEASE_MS: u64 = 3000;
 
-/// 製品 build（[`StrokeDetector`]）が 1 poll で変換するチャネル。[`StrokeDetector::read_sample`] はこの並びのとおりに読み、
-/// [`STROKE_CONVERSIONS_PER_POLL`] はこの長さである（2 つを食い違わせないため、同じ定数から取る）。
+/// 製品 build（[`StrokeDetector`]）が 1 poll で変換するチャネルの並び（`X`、`Y`、`Z1`）。[`StrokeDetector::read_sample`] はこの並びを loop で
+/// 変換し、製品 build で `convert` を呼ぶのはそこだけである。下の assert は、この並びの長さを 1 poll の変換の数として数える。
 const STROKE_CHANNELS: [Channel; 3] = [Channel::X, Channel::Y, Channel::Z1];
 /// 製品 build の 1 poll の変換の数。
 pub const STROKE_CONVERSIONS_PER_POLL: usize = STROKE_CHANNELS.len();
@@ -146,16 +146,20 @@ const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
 
 /// 製品 build で、`XPT2046` が touch panel を駆動しうる時間の割合の上限（ppm。10 000 ppm＝1 %）。
 ///
-/// **安全要件の 5 項目（電流）に効く。**根拠と条件の正本は `docs/hardware/power-budget.md` の
-/// `製品build（featureなし）の通電の条件` 節であり、ここへ再掲しない。下の assert は、1 poll の変換の数 × 24 clock ÷ [`SPI_CLOCK_HZ`]
-/// ÷ [`POLL_INTERVAL_MS`] がこの上限以下であることを compile 時に確かめる（poll の間隔を縮める、clock を下げる、変換を足すと build が止まる）。
+/// **安全要件の 5 項目（電流）に効く。**根拠と、製品 build の通電の可否の正本は `docs/hardware/power-budget.md` の
+/// `製品build（featureなし）の通電の条件` 節であり、ここへ再掲しない（その節は通電の可否を `TBD` として持つ）。
+/// 下の assert は、[`STROKE_CONVERSIONS_PER_POLL`] × 24 clock ÷ [`SPI_CLOCK_HZ`] ÷（[`POLL_INTERVAL_MS`] − 1 ms）がこの上限以下であることを
+/// compile 時に確かめる（poll の間隔、clock、[`STROKE_CHANNELS`] の数を変えて割合が上限を超えると build が止まる）。− 1 ms は、poll の時刻が ms の
+/// 切り捨て（`crate::health::Health::uptime_ms`）なので、実際の間隔がその分縮みうるためである。**見るのはこの 3 つの定数だけで、
+/// [`StrokeDetector::poll`] が [`StrokeDetector::read_sample`] を 1 回だけ呼ぶことは compile 時には縛らない。**
 /// **上限を緩めるのは、その節の見直しと所有者の承認の後だけである。**
 pub const MAX_TOUCH_DRIVE_DUTY_PPM: u128 = 10_000;
 
 const _: () = assert!(
     // 変換の数 × clock の数 ÷ clock（Hz）÷ 間隔（ms ÷ 1000）× 10^6 ≤ 上限（ppm）を、割り算の切り捨てを避けて掛け算で比べる。
-    STROKE_CONVERSIONS_PER_POLL as u128 * CLOCKS_PER_CONVERSION * 1_000 * 1_000_000
-        <= MAX_TOUCH_DRIVE_DUTY_PPM * SPI_CLOCK_HZ as u128 * POLL_INTERVAL_MS as u128,
+    POLL_INTERVAL_MS > 1
+        && STROKE_CONVERSIONS_PER_POLL as u128 * CLOCKS_PER_CONVERSION * 1_000 * 1_000_000
+            <= MAX_TOUCH_DRIVE_DUTY_PPM * SPI_CLOCK_HZ as u128 * (POLL_INTERVAL_MS as u128 - 1),
     "touch の変換の割合が MAX_TOUCH_DRIVE_DUTY_PPM を超える（docs/hardware/power-budget.md の製品buildの通電の条件）"
 );
 
@@ -580,12 +584,14 @@ impl StrokeDetector {
         }
     }
 
-    /// [`STROKE_CHANNELS`] の順に 1 回ずつ変換する（変換の数は [`STROKE_CONVERSIONS_PER_POLL`]。compile 時の assert が見る数と同じ）。
+    /// [`STROKE_CHANNELS`] の順に 1 回ずつ変換する。**製品 build で `convert` を呼ぶのはこの loop だけである**（変換の数は
+    /// [`STROKE_CONVERSIONS_PER_POLL`]。compile 時の assert が見る数と同じ）。失敗した変換で止め、残りは変換しない。
     fn read_sample(&mut self) -> Result<Sample, EspError> {
-        let [x_channel, y_channel, z1_channel] = STROKE_CHANNELS;
-        let x = convert(&mut self.bus, &mut self.cs, x_channel)?;
-        let y = convert(&mut self.bus, &mut self.cs, y_channel)?;
-        let z1 = convert(&mut self.bus, &mut self.cs, z1_channel)?;
+        let mut values = [0_u16; STROKE_CONVERSIONS_PER_POLL];
+        for (value, channel) in values.iter_mut().zip(STROKE_CHANNELS) {
+            *value = convert(&mut self.bus, &mut self.cs, channel)?;
+        }
+        let [x, y, z1] = values;
         Ok(Sample { pressure: z1, x, y })
     }
 
