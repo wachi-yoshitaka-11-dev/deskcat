@@ -885,7 +885,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 ##### 製品build（featureなし）の通電の条件
 
-[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲であり、条件は[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)で決めた。**featureなしの製品buildは、`touch`の`T_CS`を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-up（[gpio-assignment.md](gpio-assignment.md)）とfirmwareの出力Highで保つ配線に限り、`3V3` pin給電で通電してよい。**実行する日に、条件(7)と同じ形で人間から1件承認を得る。製品buildはLED（GPIO2・GPIO5）を駆動する（`firmware/esp32/build.rs`の`deskcat_product_led`）ので、前提は[回路案](led-514-demo.md)の配線でもある。`DISP-01`追加接続の手順のうち当てるものは、下の`touchを読まない製品build（no-touch-487）の通電の条件`の節の最後の箇条と同じである。
+[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲であり、条件は[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)で決めた。**featureなしの製品buildは、`touch`の`T_CS`を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-up（[gpio-assignment.md](gpio-assignment.md)）でhighに保つ配線に限り、`3V3` pin給電で通電してよい。**firmwareは、加えて`TOUCH-CS`を出力Highにする（`StrokeDetector`の作成が失敗した経路では、highに保つのはpull-upだけになる）。実行する日に、条件(7)と同じ形で人間から1件承認を得る。製品buildはLED（GPIO2・GPIO5）を駆動する（`firmware/esp32/build.rs`の`deskcat_product_led`）ので、前提は[回路案](led-514-demo.md)の配線でもある。`DISP-01`追加接続の手順のうち当てるものは、下の`touchを読まない製品build（no-touch-487）の通電の条件`の節の最後の箇条と同じである。
 
 **`DISP-01`追加接続の手順の条件(2)は、この節の条件ではない。**条件(2)の本文が挙げる理由は、`#13`のbring-upの受け入れ条件（初期化・fill・四隅・timing）を確かめる材料であり、電流や熱の条件ではない。製品buildは、その試験を行わない。
 
@@ -900,7 +900,8 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
    - Register 20.1（`SPI_CMD_REG`）の`SPI_USR`：「An SPI operation will be triggered when this bit is set. The bit will be cleared once the operation is done.」
    - 20.3節：「When not using DMA, the maximum length of data received/sent in one burst is 64 bytes.」
    - 20.3.4節：送る・受けるdataは、16 × 32 bitのdata buffer（`SPI_W0_REG`〜`SPI_W15_REG`）に置く。
-   - TRMは、操作の途中のclockについて別に書いていない。この節は、上の記述（`SPI_USR`で始めた1回の操作を、bufferから1回のburstで送り終える）を、1回の転送の中でclockが途中で止まらないことの根拠として採る。
+   - TRMは、操作の途中のclockについて別に書いていない。
+   - **事実とするもの**は、上のTRMの記述と、下のESP-IDFのsourceの行である。**そこから採るもの**は、「`SPI_USR`で始めた1回の操作の中でclockが続く」として、駆動の時間の上限を出すことである。
    - driverの側は、ESP-IDF v5.5.3（firmwareの`ESP_IDF_VERSION`）の`components/esp_driver_spi/src/gpspi/spi_master.c`の行で確かめた。DMAなしでは、`spi_new_trans`がbufferへ書いてから（`spi_hal_push_tx_buffer`。`spi_hal_iram.c`から`spi_ll.h`の`spi_ll_write_buffer`）`SPI_USR`を立てて操作を始め（`spi_hal_user_start`。`spi_ll.h`の`spi_ll_user_start`）、終わり（`spi_hal_usr_is_done`）を待ってから`spi_post_trans`がbufferから読み出す（`spi_hal_fetch_result`。`spi_ll.h`の`spi_ll_read_buffer`）。始めてから終わるまでの間に、driverがbufferに触れる行は無い。
    - [ESP-IDFの文書](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32/api-reference/peripherals/spi_master.html)の`Transaction Duration`の「If DMA is not enabled, the CPU has to write and read each byte from the FIFO by itself.」は、上の同じ行（操作の前の`spi_hal_push_tx_buffer`と、終わった後の`spi_hal_fetch_result`）が行う、bufferへの出し入れを指す。
 
@@ -911,7 +912,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 温度の増分は約1.1 mA × 149.6 ℃/A ≈ **0.16 ℃**（149.6 ℃/Aは`Vdrop` 1.7 V × `Rθja` 88 ℃/W。下の`3V3 pinの限界（2026-12-06）`の式）。compile時の上限1 %では約1.4 mA、約0.21 ℃である。
 
-**余裕との比。**LEDを足した故障時（`DISP-01`の`R5`の先の短絡）の`TSD`（150 ℃）までの余裕は約5.2 ℃である（下の`3V3 pinの限界（2026-12-06）`の表、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`）。駆動の外の項（約0.9 mA）を引いて、駆動だけでこれを使い切るには平均約33.9 mA、割合で約**68 %**が要る。見込みの0.38 %とは約**180倍**、compile時の上限の1 %とは約**68倍**の差がある。ふだんの動作では、電流の上限（538.8 mA）まで約269 mA（同じ表の`今の接続・ふだん`）あり、この増分はその内側である。故障時に125 ℃を超えることは`3V3 pinの限界（2026-12-06）`の節が残る危険として受け入れており、この節の増分は、`TSD`までの余裕を約0.16 ℃（上限で約0.21 ℃）縮める。
+**余裕との比。**LEDを足した故障時（`DISP-01`の`R5`の先の短絡）の`TSD`（150 ℃）までの余裕は約5.2 ℃である（下の`3V3 pinの限界（2026-12-06）`の表、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`）。駆動の外の項（約0.9 mA）を引いて、駆動だけでこれを使い切るには平均約33.9 mA、割合で約**68 %**が要る。見込みの0.38 %とは約**180倍**、compile時の上限の1 %とは約**68倍**の差がある。ふだんの動作では、電流の上限（538.8 mA）まで約269 mA（同じ表の`今の接続・ふだん`）あり、この増分はその内側である。`3V3 pinの限界（2026-12-06）`の節の受け入れの範囲（今の接続：`ACCEL-01`・`ENV-01`・`DISP-01`・#514のLED）に、`XPT2046`の項は入っていない。故障時の`TSD`までの余裕を約0.16 ℃（上限で約0.21 ℃）縮めることは、この節の条件として別に承認を受ける。
 
 **SPIのclock（確かめたこと）。**実際のclockは、資料の式とコードの行で1 MHzに決まる。[ESP32 Technical Reference Manual](https://documentation.espressif.com/esp32_technical_reference_manual_en.pdf) Version 5.9の20.4節は、masterのclockを`APB_CLK`を(`SPI_CLKCNT_N`＋1)(`SPI_CLKDIV_PRE`＋1)で割った値とし、7.2節の`Table 7.2-2`はCPU_CLKの160 MHzを`PLL_CLK`（320 MHz）÷ 2で作り、`Table 7.2-4`はCPU_CLKの源が`PLL_CLK`なら`APB_CLK`を80 MHzとする。ESP-IDF v5.5.3では、CPUの周波数の既定は160 MHz（`components/esp_system/port/soc/esp32/Kconfig.cpu`の`default ESP_DEFAULT_CPU_FREQ_MHZ_160`）で、`rtc_clk.c`は160 MHzを`SOC_CPU_CLK_SRC_PLL`の320 MHz ÷ 2で作る。power managementは既定でoff（`components/esp_pm/Kconfig`の`PM_ENABLE`の`default n`）である。`firmware/esp32/sdkconfig.defaults`は、どちらも変えていない。SPIのclockの源の既定はAPB（`components/soc/esp32/include/soc/clk_tree_defs.h`の`SPI_CLK_SRC_DEFAULT = SOC_MOD_CLK_APB`）で、`spi_master.c`の`spi_bus_add_device`はその周波数を`esp_clk_tree_src_get_freq_hz`で読む。`components/hal/esp32/clk_tree_hal.c`は、CPUの源が`PLL`なら`CLK_LL_AHB_MAX_FREQ_MHZ`（`clk_tree_ll.h`で80 MHz）を返す。ESP32は前段の分周を持たない（`spi_ll.h`に`SPI_LL_SUPPORT_CLK_SRC_PRE_DIV`が無い）。`spi_ll.h`の`spi_ll_master_cal_clock`は、n＝2〜64について`pre`＝round(80 MHz ÷ n ÷ 1 MHz)とし、誤差が最も小さい組（同じなら大きいn）を選ぶ。80 MHz ÷ (2 × 40)＝1 MHzで誤差0になり、n＝40、`pre`＝2を選ぶ。**この決定は、`sdkconfig.defaults`がCPUの周波数とpower managementを既定のままにしている間に限る。**変えたら、この段落を見直す。
 
