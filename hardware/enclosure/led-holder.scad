@@ -56,8 +56,11 @@ module led_holder(zd = 0, part = "all") {
         translate([LED_HOLD_X0, b[0][0], b[1]]) cube([cx[1] - LED_HOLD_X0, b[0][1] - b[0][0], LED_HOLD_TOP - b[1]]);
         translate([cx[0], LED_HOLD_COL_Y[1] - 0.2, b[1]]) cube([cx[1] - cx[0], b[0][0] - LED_HOLD_COL_Y[1] + 0.4, LED_HOLD_TOP - b[1]]);
         // 背骨（棒からたるみの溝へ）。左は赤の腕の左の固い壁、右はたるみの溝の右の壁の前
+        // 左の固い壁の前の端（赤のつばの上）は、LED_HOLD_WALL_FRONT の高さより上だけ
         sl = LED_HOLD_SPINE_L;
-        translate([sl[0][0], b[0][0], sl[1]]) cube([sl[0][1] - sl[0][0], LED_HOLD_SPINE_Y1 + t - b[0][0], LED_HOLD_TOP - sl[1]]);
+        wf = LED_HOLD_WALL_FRONT;
+        translate([sl[0][0], b[0][0], wf[1]]) cube([sl[0][1] - sl[0][0], wf[0] + 0.2 - b[0][0], LED_HOLD_TOP - wf[1]]);
+        translate([sl[0][0], wf[0], sl[1]]) cube([sl[0][1] - sl[0][0], LED_HOLD_SPINE_Y1 + t - wf[0], LED_HOLD_TOP - sl[1]]);
         translate([LED_HOLD_TROUGH[0][1] - t, b[0][0], LED_HOLD_TROUGH[2][0]]) cube([t, LED_HOLD_SPINE_Y1 - b[0][0], LED_HOLD_TOP - LED_HOLD_TROUGH[2][0]]);
         // 前の爪（赤と白の LED の筒の間の谷に載る板）と、棒へのつなぎ
         vx = LED_HOLD_VSTOP_X - LED_HOLD_VSTOP_HW;
