@@ -374,6 +374,12 @@ class PublicationEntrypoints(unittest.TestCase):
         result = self._hook("gh pr create --fill --help")
         self.assertIn('"permissionDecision": "deny"', result.stdout)
         self.assertIn("--help", result.stdout)
+        # shell が glob で `-` で始まる語に書き換えうる語があれば、help と見なさない。
+        for command in ("gh issue comment 5 --help *", "gh issue comment 5 --help [-]-body=x",
+                        "gh issue comment 5 --help ?"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn('"permissionDecision": "deny"', result.stdout)
 
 
 if __name__ == "__main__":

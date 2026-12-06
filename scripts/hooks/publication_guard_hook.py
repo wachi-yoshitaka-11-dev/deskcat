@@ -90,8 +90,8 @@ def _api_payloads(args: list[str]) -> list[str]:
 
 
 HELP_OPTIONS = ("-h", "--help")
-# shell が消すか書き換える語の字（redirect・展開・brace）。hook の見る語と gh の受け取る語が違いうる。
-_SHELL_REWRITE = re.compile(r"[<>$`{}]")
+# shell が消すか書き換える語の字（redirect・展開・brace・glob・comment）。hook の見る語と gh の受け取る語が違いうる。
+_SHELL_REWRITE = re.compile(r"[<>$`{}*?\[#]")
 
 
 def _is_help(args: list[str]) -> bool:
