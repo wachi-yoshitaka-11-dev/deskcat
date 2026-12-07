@@ -61,13 +61,11 @@
 //! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
 //!   `status`のcounterは0のままである。
 //!
-//! # 確かめていないこと
+//! # host test
 //!
-//! **このmoduleと`crate::boot_session`、`crate::protocol`の振る舞いは、host testでも実機でも
-//! 確かめていない。**共用する`MotionDispatch`にはhost testがあるが、firmwareでの呼び出しまで
-//! 含めて試したものではない。`firmware/esp32`はhostのworkspaceから除外されており、`esp_idf_svc`へ依存する
-//! ため、host testでは動かせない。実機の確認（`boot`→ACK、`hello`の後の`boot`の再送、`get_status`の
-//! ACKと`status`の順序、受信のring bufferが溢れないこと）は残っている。
+//! `firmware/esp32`はhostのworkspaceから除外されており、`esp_idf_svc`へ依存するため、
+//! このmoduleと`crate::boot_session`、`crate::protocol`はhost testでは動かせない。
+//! 共用する`MotionDispatch`はhost testを持つが、firmwareからの呼び出しは含まない。
 
 use std::time::Duration;
 

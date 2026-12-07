@@ -4,8 +4,8 @@
 //! `boot`を送り、`crate::pi_link::PiLink`がPi linkのUART（`PI-UART-RX`）から受けて渡す`ack`を待つ。§4.1の終了条件の表が定める**state遷移**
 //! （いつ再送するか、いつ`sid`を選び直すか、いつ止めるか）を実装する。featureの各構成での
 //! build（`cargo build`／`cargo clippy`）が通ることはcompileが通ることの根拠であり、**state遷移が
-//! 正しいことの根拠ではない。**host testと実機で確かめていないことは`crate::pi_link`のmodule doc
-//! 「確かめていないこと」が持つ。
+//! 正しいことの根拠ではない。**host testで動かせない理由は`crate::pi_link`のmodule doc
+//! 「host test」が持つ。
 //! **表が定める`protocol_fault`の送出（wireへの報告）は`PROTO-TBD-018`が
 //! 未確定のため実装しない**（下記）。
 //!

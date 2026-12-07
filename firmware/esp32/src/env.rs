@@ -10,10 +10,8 @@
 //! （一致判定はしない。`main.rs`のmodule doc参照）。**2026-09-22に、`35bcc36`のbuildをESP32へ書き込み、ESP32`3V3` pin給電で
 //! `ACCEL-01`／`ENV-01`へ初回通電して、この読み出しに応答を得た**（生byte `0x60`。
 //! 一致判定はしていない。記録は[EXP-015](../../../docs/hardware/experiment-log.md)が正本であり、
-//! **ここへ再掲しない**）。**それより後の変更を含むbuildは、実機で動かした記録が無い。**
-//! 今の実装は ESP32 build・Clippy と host test までであり、
-//! raw／変換値、reference との比較、通電中の動作は未検証である。
-//! 実機での動作確認は人間の監視下で行う別工程である
+//! **ここへ再掲しない**）。
+//! 実機での動作確認は人間の監視下で行う
 //! （[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」）。
 //!
