@@ -436,7 +436,8 @@ module rear_lip() {
 }
 
 // 板と、開口へ差し込む縁。電源の線（M-12001）を入れる切り欠き（cable_notch）を下の辺に開ける。
-// ESP32 の USB の線は外へ出さない（params.scad の線の通り道の節）。組んだ現物では、#405 まで後ろの壁を外したまま使う（README）。
+// 組んだ現物では、#405 まで後ろの壁を外したまま使い、ESP32 の USB の線を後ろの開口から外へ出す。#405 の後は後ろの壁を戻し、
+// USB の線は胴の中にしまう（README の「組んだ現物との違い」と「安全」）。
 module rear_panel() {
     difference() {
         union() {
@@ -621,7 +622,9 @@ module check_layout() {
             ["LED の筒・本体・脚", [[min(LED_X) - r_led, max(LED_X) + r_led], [0, LED_BODY_BACK + LED_LEG_SPACE], [LED_Z - r_led, LED_Z + r_led]]],
             ["後ろの壁の差し込みの縁", [[0, BODY_IN.x], [REAR_LIP_Y0, BODY_IN.y], [0, WALL]]],
             ["Pi のピンの線の余裕", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [PI_STANDOFF_H + hp, PI_STANDOFF_H + hp + wp]]],
-            // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ
+            // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ。
+            // この3つの箱は前の道のまま。新しい道（手1）は README の記述だけ。#405 の前の受けの PR で、道を箱にして
+            // J5_ROUTE_Z を確かめる（判断：TL、2026-12-07）
             ["電源の線の立ち上がり", [[NOTCH_X - POWER_CABLE_D / 2, NOTCH_X + POWER_CABLE_D / 2], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], [0, J5_ROUTE_Z[1]]]],
             ["電源の線の渡り", [[NOTCH_X - POWER_CABLE_D / 2, BODY_IN.x], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], J5_ROUTE_Z]],
             ["電源の線の右の壁の爪と線", [[BODY_IN.x - POWER_CABLE_D - 1 - USB_CLAW_T, BODY_IN.x], [min(J5_CLAW_Y) - USB_CLAW_T / 2, max(J5_CLAW_Y) + USB_CLAW_T / 2], [J5_ROUTE_Z[0] - USB_CLAW_T, J5_ROUTE_Z[1]]]],
