@@ -41,9 +41,9 @@ host側がUHSをnegotiateしていなければ、cardの性能とは別の理由
 **下回った場合は、hostのbus modeとclockを記録したうえで
 「card起因と切り分けられない」と書く。**「たぶん正常」で通さない。
 
-> **判定の閾値（10 MB/s）は[Revision 0](sd-health-check-history.md#revision履歴)から変えていない。**この段落は当初
+> **判定の閾値（10 MB/s）は[Revision 0](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sd-health-check-history.md#revision履歴)から変えていない。**この段落は当初
 > 「High Speed（25 MHz）で動作していれば」と具体的なclock値を書いていたが、
-> **その値を一次資料で確かめていなかったため削除した**（[Revision 2](sd-health-check-history.md#revision履歴)）。
+> **その値を一次資料で確かめていなかったため削除した**（[Revision 2](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sd-health-check-history.md#revision履歴)）。
 > 実測したhostのclockは33 MHzであり、当初書いた値とも一致しない。
 
 **カバー範囲。**`f3write`はmount済みfile systemの**空き領域**を埋める。したがって
@@ -58,7 +58,7 @@ literalな全セクタ検査には`badblocks -w`（root必須・完全破壊）�
 この区別を結果欄に書く。
 
 > **「SD card全般にSMARTが無い」とは書かない。**この記録は当初そう書いていたが、
-> **誤りである**（[Revision 5](sd-health-check-history.md#revision履歴)で訂正）。Physical Layer Simplified Specification Ver 9.10の
+> **誤りである**（[Revision 5](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sd-health-check-history.md#revision履歴)で訂正）。Physical Layer Simplified Specification Ver 9.10の
 > **Section 8.4.7（SD Express CardのPower and Thermal Management）**は、hostが
 > `SMART / Health Information Log`から得たcomposite temperatureを使ってよいと記している。
 > **SD ExpressはNVMe interfaceを持つため、SMARTが利用できる。**
@@ -717,5 +717,5 @@ version recordは別途要る。本記録の範囲外であり作成していな
 
 ## Revision履歴
 
-[従来のRevision履歴](sd-health-check-history.md#revision履歴)を参照する。
+[従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sd-health-check-history.md#revision履歴)を参照する。
 今後は手動連番を追加せず、GitのcommitとIssue／PR・実験ログで版を識別する。
