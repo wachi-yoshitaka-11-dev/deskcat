@@ -673,7 +673,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
       1段ずつ進めること。Piをつなぐかどうか。backlightが点く起動の回数（USBを挿した時点の起動、
       monitorや`espflash`が起動し直す分、書き込みの前に前のimageが動く区間を含める）。**承認した
       回数を超えそうなときは、通電の前に人間へ確かめる**
-- [ ] (8) `HW-TBD-042`（[tbd-register.md](tbd-register.md)）：書き込むbuildの`XPT2046`の電流が資料で決まっているか、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」の箇条により、この通電について1件ごとに得た所有者の受け入れがあり、通電の前に作業のIssueのコメントに記録してある。受け入れを求めるときは、浮かない配線と替える条件を、同箇条のとおり示す。この手順で書き込むbuild（`bringup-display-13`を含む構成）と、この手順を当てる`no-touch-487`の構成は、どれも`IdleTouch`を持ち、`XPT2046`の電流が資料で決まっていない（`touchを読まない製品build（no-touch-487）の通電の条件`の節の`XPT2046`の電流の箇条）。条件(7)の承認は、この受け入れの代わりにならない。手順1の配線は`T_CS`が浮くので受け入れの対象にならず、手順1のままでは(8)を満たせない。(8)は人の現場判断で外せる条件ではない
+- [ ] (8) `HW-TBD-042`（[tbd-register.md](tbd-register.md)）：書き込むbuildの`XPT2046`の電流が資料で決まっているか、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」の箇条により、この通電について1件ごとに得た所有者の受け入れがあり、通電の前に作業のIssueのコメントに記録してある。受け入れを求めるときは、同箇条が挙げる項目をすべて示す。配線は浮かない配線とし、`XPT2046`の電流の上界が資料に無いことを危険の中身に示す。この手順で書き込むbuild（`bringup-display-13`を含む構成）と、この手順を当てる`no-touch-487`の構成は、どれも`IdleTouch`を持ち、`XPT2046`の電流が資料で決まっていない（`touchを読まない製品build（no-touch-487）の通電の条件`の節の`XPT2046`の電流の箇条）。条件(7)の承認は、この受け入れの代わりにならない。手順1の配線は`T_CS`が浮くので受け入れの対象にならず、手順1のままでは(8)を満たせない。(8)は人の現場判断で外せる条件ではない
 
 1. [人間] `DISP-01`を配線する（`VCC`→ESP32の`3V3` pin（`ACCEL-01`／`ENV-01`と共通のrail）、
    `GND`→`GND`、`LCD-CS`→GPIO22、`LCD-DC`→GPIO17、`LCD-RST`→GPIO16、`LCD-MOSI`→GPIO23、
