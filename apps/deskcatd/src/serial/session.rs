@@ -4,7 +4,8 @@
 //! 公開するのはconnection stateとcounterだけである。
 //!
 //! session遷移の確定、duplicate履歴、受理budgetは**この層では扱わない**。
-//! それらは受信側のstateを要するため、`peer`と`coordinator`が扱う。
+//! sessionの判定とduplicate履歴は`peer`が持つ。受理budgetとsession遷移budgetは未確定で、
+//! 実装していない（`PROTO-TBD-012`。`peer`のmodule doc）。
 
 use core::time::Duration;
 use std::io;
