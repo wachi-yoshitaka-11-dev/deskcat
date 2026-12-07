@@ -91,9 +91,9 @@
 | 項目 | 現在の判定 |
 |---|---|
 | 優先度 | P0 |
-| 不足している情報／判断 | (a) 3V3 pinの外部供給可能電流（2026-12-06から資料で決める。必要な根拠の欄）、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
+| 不足している情報／判断 | (a) `U2`の出力の全体の限界（`3V3` pinから外へ出せる量ではない。2026-12-06から資料で決める。必要な根拠の欄）、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
 | 必要な根拠 | [部品同定・資料・限定判断](tbd-register-history.md#hw-tbd-023)。(a)はboard levelで非公開。2026-12-06から`U2`の資料で決める（`TJ` 125 ℃から出す電流と、1 A×80%の小さい方。今の前提で538.8 mA。周りの温度の上界は`TBD`〔#405〕。538.8 mAは資料の`Rθja` 88 ℃/Wで出した値で、資料は`Rθja`が実装で変わると書いており、このboardの値は資料に無い（周りの温度と並ぶ、確かめていない条件）。[電源文書](power-budget.md#3v3-pinの限界2026-12-06)。#971）。今の接続で、ESP32が電源に求める容量（`I_VDD` min 0.5 A）が流れ続けると置いた場合と、`DISP-01`の`R5`の先の短絡のときは、125 ℃を超える。これは**受け入れた残る危険**である（2026-12-06T04:07:55Zの所有者の承認。条件：firmwareがWi-Fi・Bluetoothを使わない。期限：3.3 V側の対策〔#405〕が入るまで）。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
-| 妨げる対象 | B-2a。(c)（保護）が満たされない限り許可しない（(a)は2026-12-06から資料で決める）。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
+| 妨げる対象 | B-2a。(c)（保護）が満たされない限り許可しない（(a)は2026-12-06から資料で決める。値が決まったことは、B-2aの`実施条件（定格）`を満たしたことではない〔[電源文書](power-budget.md#b-2a-3v3-pinから給電する経路)。#982〕）。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
 | 対応Issue | [#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)、[#804](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/804) |
 | Owner | Human |
 | 状態 | Open |
