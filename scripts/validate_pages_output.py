@@ -918,8 +918,7 @@ def main(argv=None):
         ids_by_file[html_path] = identifiers
 
     # idが1件も取れない場合、生成物ではなく検査側が壊れている可能性が高い。
-    # 実際に一度、patternへ制御文字が混入して全fileで0件になり、
-    # 25件のanchorをすべて誤検出した。0件を正常として通さない。
+    # そのまま進むと、すべてのanchorを誤検出する。0件を正常として通さない。
     if scannable_html_count > 0 and sum(
         len(identifiers) for identifiers in ids_by_file.values()
     ) == 0:

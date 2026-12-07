@@ -1433,7 +1433,7 @@ class OutputValidatorFaviconTests(OutputValidatorTestCase):
     """生成HTMLがfaviconを参照していることを要求する。
 
     `favicon.ico`を生成していても、layoutが`<link rel="icon">`を出さなければ
-    どのpageからも参照されない。実際にその状態で長く配信されていた。
+    どのpageからも参照されない。
     """
 
     def test_page_without_a_favicon_link_fails(self):
@@ -1655,7 +1655,7 @@ class FixtureCleanupTests(unittest.TestCase):
 
     このharnessはgit repositoryをfixtureとして作る。Gitのobjectはread-onlyで
     作られるため、素の`shutil.rmtree`では消えず、`ignore_errors=True`と組み合わせると
-    失敗が握りつぶされて一時directoryへ溜まり続ける。実際に1実行あたり3件溜めていた。
+    失敗が握りつぶされて一時directoryへ溜まり続ける。
     """
 
     def test_remove_tree_deletes_read_only_files(self):

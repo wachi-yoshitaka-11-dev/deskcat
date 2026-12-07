@@ -172,8 +172,7 @@ def main(argv=None):
     problems = []
     checked = 0
     # 検査したlinkの一覧。件数だけでは、環境によって走査範囲が変わっても
-    # `BROKEN=0`が揃うため同等性を確認できない。実際にWindowsで229件、
-    # Linux CIで243件と食い違った。内容のdigestを出して環境間で突き合わせる。
+    # `BROKEN=0`が揃うため同等性を確認できない。内容のdigestを出して環境間で突き合わせる。
     checked_targets = []
     scanned = 0
 
@@ -208,8 +207,7 @@ def main(argv=None):
             markdown_files.append(candidate)
 
     # 走査対象が0件なら、検査が働いていない。追跡fileの列挙か絞り込みが壊れている。
-    # 実際に一度、helperの戻り値を配列で包んだことで列挙が集合自身になり、
-    # 0件のまま「BROKEN=0」を報告した。0件を正常として通さない。
+    # 0件のまま「BROKEN=0」を報告させない。0件を正常として通さない。
     if not markdown_files:
         raise guards.ValidationError(
             "No tracked Markdown files resolved. The link check is not working."

@@ -522,7 +522,7 @@ class GhMetadataGuardTests(unittest.TestCase):
     def test_merge_strategy_still_requires_a_message(self):
         """**`--merge`でも、messageの指定そのものは省略できない。**
 
-        省略するとGitHubが既定messageを合成する。`afc86cf`で実際に起きた損失である。
+        省略するとGitHubが既定messageを合成する。
         """
         self.assertDenied(
             f"gh pr merge 383 {PIN} --merge", contains="messageを確認できない"
@@ -3411,7 +3411,7 @@ class CodeRabbitGateTests(unittest.TestCase):
     def test_only_real_line_breaks_split_lines(self):
         """行は`\\r\\n`・`\\r`・`\\n`だけで分ける。
 
-        **`splitlines()`はU+2028などでも切る。**mentionと`review`の間に置くと別の行になり、素通りした。
+        **`splitlines()`はU+2028などでも切る。**mentionと`review`の間に置くと別の行になり、素通りする。
         """
         for separator in (" ", " ", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85"):
             with self.subTest(separator=repr(separator)):
@@ -3451,7 +3451,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                     )
 
     def test_deeply_nested_input_file_is_still_read(self):
-        """`json.loads`が解ける深さの入れ子は、辿って分類する。**再帰で辿るとhookが落ちていた**（3000段で再現した）。"""
+        """`json.loads`が解ける深さの入れ子は、辿って分類する。**再帰で辿るとhookが落ちる**（3000段で再現した）。"""
         deep = '{"body": "@coderabbitai review", "x": ' + "[" * 3000 + "]" * 3000 + "}"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "deep.json"
@@ -3462,7 +3462,7 @@ class CodeRabbitGateTests(unittest.TestCase):
             )
 
     def test_body_file_that_is_not_utf8_asks(self):
-        """UTF-8でない本文のfileは`ask`。**`UnicodeDecodeError`は`OSError`ではなく、hookが落ちていた。**"""
+        """UTF-8でない本文のfileは`ask`。**`UnicodeDecodeError`は`OSError`ではないので、`OSError`だけを受けるとhookが落ちる。**"""
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "b.bin"
             path.write_bytes(b"@coderabbitai review \xff\xfe")
@@ -4100,7 +4100,7 @@ class GhMisplacedOptionTests(unittest.TestCase):
         """subcommand の位置の、shell が別の語に展開しうる語は、その場で止める。
 
         bash は `$'merge'`・`{merge,}`・`comment$''` を `merge`／`comment` に展開して gh に渡す。
-        `shlex` の語には組の語が残らないので、後ろを探すと見つからずに抜けていた。
+        `shlex` の語には組の語が残らないので、後ろを探しても見つからずに抜ける。
         """
         for hook, command in (
             (GH_GUARD, "gh pr $'merge' 5 --squash"),
@@ -4280,9 +4280,9 @@ class CommandLineSegmentsTests(unittest.TestCase):
         )
 
     def test_the_walk_without_segments_counted_a_comment_as_a_refspec(self):
-        """コメントを落とさない走査では、`# develop`の`develop`が引数に残っていた。
+        """コメントを落とさない走査では、`# develop`の`develop`が引数に残る。
 
-        引数を読むhookは、これを引数として数えていた。同じ走査で直した。
+        引数を読むhookは、これを引数として数えてしまう。
         """
         command = "git push origin main # develop"
         self.assertEqual(
@@ -4574,7 +4574,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 )
 
     def test_existing_separators_still_split(self):
-        """`;`／`&&`／`&`／`|`／`!`／`{`で検出できていた形を落とさない。"""
+        """`;`／`&&`／`&`／`|`／`!`／`{`で区切る形を落とさない。"""
         for separator in (";", "&&", "&", "|", "!", "{"):
             command = f"cat x {separator} git push origin develop"
             with self.subTest(separator=separator):

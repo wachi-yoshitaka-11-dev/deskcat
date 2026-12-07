@@ -852,7 +852,7 @@ class RequiredSourceTrackingTests(PublishGuardTestCase):
 
         `.pages-src/`へfileを入れる経路は4つあり、symlinkとreparse pointは
         どの経路でも同じ理由で拒否する。asset経路だけを塞いでも、portal fileと
-        root documentから同じことができる。実際に両方で外部内容が公開できた。
+        root documentから同じことができる。
         """
         outside = self.track(
             os.path.join(tempfile.gettempdir(), f"deskcat-outside-{uuid.uuid4().hex}.txt")

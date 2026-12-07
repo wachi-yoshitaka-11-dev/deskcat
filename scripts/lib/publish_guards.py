@@ -156,7 +156,7 @@ FILE_SIZE_LIMIT = 4 * 1024 * 1024
 class ValidationError(Exception):
     """検査を継続できない状態。各scriptのmainがstderrへ出してexit 1にする。
 
-    PowerShell版の`throw`に相当する。問題を1件ずつ集計するpathとは区別し、
+    問題を1件ずつ集計するpathとは区別し、
     検査自体が成立しない場合にだけ使う。
     """
 
@@ -164,13 +164,11 @@ class ValidationError(Exception):
 def get_file_text(path):
     """fileをtextとして読む。空fileは空文字列にする。
 
-    PowerShellの`Get-Content -Raw`は空fileに対して`$null`を返し、そのまま正規表現へ
-    渡すと例外になって「問題を報告して失敗」ではなく「検査自体がcrash」した。
-    Python側でも同じ事故を避けるため、読み出しはここへ集約する。
+    空fileを値の無いまま正規表現へ渡すと、例外になって「問題を報告して失敗」ではなく
+    「検査自体がcrash」する。それを避けるため、読み出しはここへ集約する。
 
     `newline=''`で改行を変換せず、fenceと見出しの走査がCRLFでも同じ行を見るようにする。
-    UTF-8のBOMはPowerShellと同様に取り除く。PowerShellはUTF-16のBOMも判別するが、
-    ここでは合わせない。`.gitattributes`が追跡textをUTF-8／LFへ正規化しており、
+    UTF-8のBOMは取り除く。UTF-16のBOMは判別しない。`.gitattributes`が追跡textをUTF-8／LFへ正規化しており、
     UTF-16のsourceは想定しない。不正byteは置換文字にして、読み出しでは失敗させない。
     """
     with open(path, "r", encoding="utf-8-sig", newline="", errors="replace") as handle:
@@ -465,7 +463,7 @@ def get_extension(path):
     """`[System.IO.Path]::GetExtension`と同じ規則で拡張子を返す。
 
     `os.path.splitext`とは`.gitignore`のようなleading-dot名で結果が違う。
-    拡張子allowlistの判定に使うため、旧実装と同じ規則を保つ。
+    拡張子allowlistの判定に使う。
     """
     separators = _directory_separators()
     for index in range(len(path) - 1, -1, -1):
@@ -499,10 +497,9 @@ def iter_tree(root):
     """root配下の全entryを`(path, is_directory)`で返す。
 
     reparse pointは項目として列挙するが、その配下へは降りない。
-    PowerShellの`Get-ChildItem -Recurse -Force`と同じ挙動であり、`_site`の外に
-    実体があるfileを内側のfileとして数えないために必要である。
-    `is_directory`はreparse pointを解決した結果で決める。PowerShellの
-    `PSIsContainer`と同じく、directoryへのjunctionはcontainerとして扱う。
+    `_site`の外に実体があるfileを内側のfileとして数えないためである。
+    `is_directory`はreparse pointを解決した結果で決める。directoryへのjunctionは
+    directoryとして扱う。
     """
     stack = [root]
     while stack:
@@ -535,8 +532,7 @@ def remove_tree(path):
     """pathを取り除く。file、directory、reparse pointのどれでもよい。
 
     read-onlyのfileも対象にする。Gitのobjectはread-onlyで作られるため、素の
-    `shutil.rmtree`では消せない。PowerShellの`Remove-Item -Recurse -Force`が
-    形と属性を問わず消せていたのに合わせる。
+    `shutil.rmtree`では消せない。形と属性を問わず消す。
 
     reparse pointは中身を辿らずlinkだけを外す。target側を消さないためである。
     消せたかどうかをboolで返す。呼び出し側が握りつぶすか報告するかを決める。
@@ -577,7 +573,7 @@ def ordinal_sort_key(value):
 
     .NETのOrdinal比較はUTF-16 code unit単位である。Pythonの既定はcode point順で、
     BMP外の文字とU+E000..U+FFFFの相対順が食い違う。digestを環境間で突き合わせる
-    以上、並び順の定義まで旧実装と一致させる。
+    ため、並び順をこの定義に固定する。
     """
     return value.encode("utf-16-be", errors="surrogatepass")
 
