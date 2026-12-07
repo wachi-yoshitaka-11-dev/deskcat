@@ -1869,7 +1869,7 @@ firmwareが右上の座標に指定した色は、1行目ではGREEN、2行目�
 
 **flashごとの表は、試験中にその場で作った。**本記録の時刻・log・見え方は、その表から写した。
 
-### 構成（[Hardware Safety Policy](../governance/hardware-safety-policy.md)「10. ベンチ試験記録」の項目）
+### 構成（[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#10-ベンチ試験記録)「10. ベンチ試験記録」の項目）
 
 | 項目 | 内容 |
 |---|---|
