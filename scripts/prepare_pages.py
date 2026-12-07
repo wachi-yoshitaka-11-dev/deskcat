@@ -25,8 +25,8 @@ DRIVE_LETTER_RE = re.compile(r"^[A-Za-z]:")
 
 PORTAL_FILES = ("_config.yml", "index.md", "404.md")
 
-# 自前layoutは`pages/_layouts/`へ置き、ここに列挙したexact pathだけを公開する
-# （#914 の自前layoutの決定）。`pages/assets/`と同じ考え方であり、列挙外のfileがdirectoryに
+# 自前layoutは`pages/_layouts/`へ置き、ここに列挙したexact pathだけを公開する。
+# `pages/assets/`と同じ考え方であり、列挙外のfileがdirectoryに
 # あればbuildを失敗させる。「置いたのに公開されない」も「置いたら黙って公開
 # される」も作らない。
 #
@@ -124,7 +124,7 @@ def is_unsafe_manifest_path(relative):
     それに任せると判定がOSごとに変わる。drive letter、slash、backslashを明示して、
     どのOSでも同じ形を拒否する。公開境界の判定は環境非依存でfail-closedに保つ。
 
-    `os.path.isabs`は使わない。上の3つが、それが拒否していた形（`/x`、`\\x`、UNC、
+    `os.path.isabs`は使わない。上の3つが、それが拒否する形（`/x`、`\\x`、UNC、
     `C:\\x`）をすべて覆う。冗長に残すとWindowsでは常にそちらが先に一致し、明示rule
     のどれを壊しても結果が変わらないため、回帰をtestで捕まえられなくなる。
 
@@ -148,8 +148,7 @@ def link_rejection(repository_relative, source, tracked_symlinks):
     になるため、stagingの最後にあるreparse point検査では捕まらない。binaryのSHA-256も
     辿った先から計算されて一致する。link 1本でrepository外の内容が公開できてしまう。
 
-    判定を1箇所に集めるのは、経路ごとに書くと今回のように一部だけguardが抜けるからである。
-    実際、移行元のPowerShell実装は`docs/`にだけguardを持っていた。
+    判定を1箇所に集めるのは、経路ごとに書くと一部だけguardが抜けるからである。
 
     Gitのmodeを先に見る。`core.symlinks=false`のcheckoutでは、working tree上の実体が
     regular fileになり、属性だけでは判定が環境ごとに変わる。
@@ -236,9 +235,7 @@ def _favicon_image(art):
 def build_favicon(arts=(FAVICON_ART_32, FAVICON_ART_16)):
     """複数寸法のpixel artを1つのICOへまとめる。
 
-    以前のfaviconは1 x 1の単色placeholderで、themeのlayoutが`<link rel="icon">`を
-    コメントアウトしていたため実際には使われていなかった。自前layoutがlinkを持つ
-    ため、ここで生成する内容がそのままtabへ出る。
+    自前layoutが`<link rel="icon">`を持つため、ここで生成する内容がそのままtabへ出る。
     """
     images = [_favicon_image(art) for art in arts]
     offset = 6 + 16 * len(images)

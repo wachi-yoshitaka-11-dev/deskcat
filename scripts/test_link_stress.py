@@ -99,7 +99,7 @@ class LinkStressTest(unittest.TestCase):
         return True
 
     def test_negative_count_is_rejected(self):
-        # 負の数では stress の入力が無いまま recovered=yes を出しうる（#863 の指摘10）
+        # 負の数では stress の入力が無いまま recovered=yes を出しうる
         for mode in ls.MODES:
             out = self._dump(mode, -1)
             self.assertEqual(out.returncode, 2, mode)
@@ -114,7 +114,7 @@ class LinkStressTest(unittest.TestCase):
         self.assertTrue(self._accepted("corpus", 0))
 
     def test_flood_count_that_reaches_probe_id_is_rejected(self):
-        # flood の id（100 から）が確認の PROBE_ID に届く数は拒む（#863 の指摘9）。境目の両側を見る
+        # flood の id（100 から）が確認の PROBE_ID に届く数は拒む。境目の両側を見る
         # 上限の式は flood の id が 100 から始まることに拠るので、そこも確かめる
         self.assertEqual([json.loads(line)["id"] for line in ls.build_payload("flood", 3, 1)], [100, 101, 102])
         limit = ls.PROBE_ID - 100

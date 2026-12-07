@@ -9,7 +9,7 @@
 
 command 3)のgrepは`docs/hardware docs/toolchains`配下のtracked
 Markdownしか見ない。GitHubのIssue本文・Pull Request本文・commentはどの引数にも
-入らず、台帳への登録漏れを生む経路になっている（[#289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/289)）。
+入らず、台帳への登録漏れを生む経路になっている。
 
 **この検査は報告のみで、何も止めない。**「古い」と「不要」は語だけでは
 区別できず、日付を打った過去の事実として残す記述を誤って問題として報告し
@@ -17,7 +17,7 @@ Markdownしか見ない。GitHubのIssue本文・Pull Request本文・commentは
 規則文等）は、`tbd-register.md`の[区別の基準](../docs/hardware/tbd-register.md#区別の基準)
 に従って人が行う。
 
-GitHub APIのrate limitは未測定であり、走査頻度に影響しうる（#305）。
+GitHub APIのrate limitは未測定であり、走査頻度に影響しうる。
 """
 
 import argparse
@@ -133,12 +133,10 @@ def _next_cursor(page, label):
     **続きがあると言いながらcursorが無い応答は、黙って捨てない。**捨てると、この
     scriptが直そうとしている取りこぼしそのものになる。
 
-    **connectionごとに判定を分けない。**分けていたため、同じ形の応答で3通りの結果に
-    なっていた。commentの1ページ目は`ValidationError`、2ページ目以降は残りを黙って
+    **connectionごとに判定を分けない。**分けると、同じ形の応答で3通りの結果に
+    なる。commentの1ページ目は`ValidationError`、2ページ目以降は残りを黙って
     落として正常終了、`issues`／`pullRequests`は同じ応答を取り続けて**無限loop**で
-    ある（3つとも実測）。2ページ目以降の分は
-    [#321](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/321)のfull reviewで
-    指摘された。**guardを各所へ書くのではなく、判定をここへ寄せる。**
+    ある（3つとも実測）。**guardを各所へ書くのではなく、判定をここへ寄せる。**
 
     `label`は診断のためにcaller側が渡す（どのconnectionのどのnodeか）。
     """
@@ -194,8 +192,8 @@ def _fetch_kind(owner, repo, field, singular, state_enum, states):
     """`issues`または`pullRequests`connectionを全ページ取得する。
 
     **commentも全ページ取る**（`_complete_comments`）。
-    **cursorの判定は`_next_cursor`が持つ。**ここへ複製しない。複製していたため、
-    `hasNextPage`が真で`endCursor`が`null`の応答で**無限loop**になっていた
+    **cursorの判定は`_next_cursor`が持つ。**ここへ複製しない。複製すると、
+    `hasNextPage`が真で`endCursor`が`null`の応答で**無限loop**になる
     （`cursor`が`None`に戻り、同じ1ページ目を取り続ける。実測）。
     """
     query = _QUERY.format(field=field, state_enum=state_enum)

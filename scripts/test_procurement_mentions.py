@@ -243,10 +243,9 @@ class ScanKindTests(unittest.TestCase):
     def test_missing_cursor_on_a_later_page_is_an_error(self):
         """**2ページ目以降でも、cursorの欠落を黙って捨てない。**
 
-        1ページ目と2ページ目以降で判定を分けていたため、後者だけ素通りしていた
+        1ページ目と2ページ目以降で判定を分けると、後者だけ素通りする
         （loopが正常終了し、それより後のcommentを落とす）。
-        [#321](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/321)のfull review
-        で指摘された。**1ページ目のtestだけでは、この形は捕まらない。**
+        **1ページ目のtestだけでは、この形は捕まらない。**
         """
         nodes = [{
             "number": 11,
@@ -276,8 +275,8 @@ class ScanKindTests(unittest.TestCase):
     def test_missing_cursor_on_the_outer_connection_is_an_error(self):
         """**外側のconnectionでも、cursorの欠落を黙って進めない。**
 
-        judgementを複製していたため、`hasNextPage`が真で`endCursor`が`null`の応答で
-        `cursor`が`None`に戻り、**同じ1ページ目を取り続ける無限loop**になっていた
+        judgementを複製すると、`hasNextPage`が真で`endCursor`が`null`の応答で
+        `cursor`が`None`に戻り、**同じ1ページ目を取り続ける無限loop**になる
         （実測）。**commentの側だけ直しても、この形は残る。**
         """
         node = {"number": 1, "url": "u1", "body": "", "comments": {"nodes": []}}
@@ -309,8 +308,7 @@ class RunGhFailureTests(unittest.TestCase):
     """`gh`の起動失敗とtimeoutのtest。
 
     **`main()`は`ValidationError`だけをhandlerで受ける。**捕まえないと、定義した
-    診断の代わりにtracebackが出る
-    （[#323](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/323)）。
+    診断の代わりにtracebackが出る。
     """
 
     def test_timeout_and_start_failure_become_validation_errors(self):

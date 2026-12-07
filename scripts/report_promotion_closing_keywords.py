@@ -4,8 +4,7 @@
 base が`main`のPull Requestでは、範囲内commit（squash mergeで`develop`へ入った
 それぞれの個別commit）の`Closes #N`等が**merge時に発火する**。GitHubの
 `closingIssuesReferences`はPull Request**本文**からしか計算されないため、範囲内の
-個々のcommit messageに書かれたclosing keywordは、本文を見るだけでは検出できない
-（[#289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/289)）。
+個々のcommit messageに書かれたclosing keywordは、本文を見るだけでは検出できない。
 
 実例: 2026-09-01の[#300](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/300)で
 範囲内commitに`Closes #294`／`Closes #298`／`Closes #296`があり、3件とも対象Issueが

@@ -19,7 +19,7 @@ from lib.publication_guard import (
 ROOT = Path(__file__).resolve().parent.parent
 EMPTY = Configuration(False, ())
 # CLI と hook は、自分の path から決めた repository root の `.publication.local.json` を読む。
-# 手元にこの file があっても結果が変わらないよう、file の無い一時の root へ写して走らせる（#902）。
+# 手元にこの file があっても結果が変わらないよう、file の無い一時の root へ写して走らせる。
 ISOLATED_FILES = ("scripts/check_publication.py", "scripts/lib/publication_guard.py",
                   "scripts/lib/publish_guards.py", "scripts/hooks/publication_guard_hook.py",
                   "scripts/hooks/command_line.py")
@@ -294,10 +294,7 @@ class PublicationEntrypoints(unittest.TestCase):
         self.assertIn('"permissionDecision": "deny"', expanded.stdout)
 
     def test_claude_hook_is_not_hidden_by_repo_option_placement_or_aliases(self):
-        """`-R` の置き方と gh の別名で、秘密の検査が抜けない（#874）。
-
-        直す前の `develop`（`ed75df3`）では、下の止める形はどれも素通りした。
-        """
+        """`-R` の置き方と gh の別名で、秘密の検査が抜けない。"""
         value = private_address()
         for command in (
             f'gh pr -R o/r comment 5 --body "{value}"',
@@ -335,9 +332,9 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
 
     def test_claude_hook_does_not_skip_the_scan_for_help_in_a_value_position(self):
-        """値の位置などの `--help`／`-h` で、本文と件名の走査が抜けない（#977）。
+        """値の位置などの `--help`／`-h` で、本文と件名の走査が抜けない。
 
-        直す前の `develop`（`78b0856`）では、下の止める形はどれも素通りした。gh はその語を
+        下の止める形では、gh はその語を
         値として読むか、後の `--help=false` を採るか、shell が redirect の先として消すので、
         help を出さずに投稿しうる。
         """

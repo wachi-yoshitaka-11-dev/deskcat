@@ -19,7 +19,7 @@ import time
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "hooks"))
-import gh_metadata_guard  # noqa: E402 - reuse #348's template selection/heading rules
+import gh_metadata_guard  # noqa: E402 - reuse the template selection/heading rules
 
 REPO = "wachi-yoshitaka-11-dev/deskcat"
 OWNER = "wachi-yoshitaka-11-dev"
@@ -439,7 +439,7 @@ def validate_plan(plan):
             raise Failure("create labels do not match conditional context")
 
 
-# #946: only the repository's own label families follow the corresponding
+# Only the repository's own label families follow the corresponding
 # Issues onto a PR. status:*/needs:* apply "only when relevant" (CONTRIBUTING),
 # so a PR gets them only when the plan states them: in context.blocked/
 # context.needs, and also in expected.labels when the plan writes labels (both

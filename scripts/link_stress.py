@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Pi–ESP32 link へ、不正・高 rate の行を流す試験用の送り手（Issue #24）。
 
-**製品の動作を変えない。**`deskcatd` の option にせず、試験の入力だけをここで作る。標準ライブラリだけを使う
-（#913）。実機の窓で、サーボを接続していない no-touch-487 の製品 build に対して使う。手順と合否は
+**製品の動作を変えない。**`deskcatd` の option にせず、試験の入力だけをここで作る。標準ライブラリだけを使う。
+実機の窓で、サーボを接続していない no-touch-487 の製品 build に対して使う。手順と合否は
 `docs/runbooks/issue-24-fault-window.md` が持つ。
 
 使う前に **`deskcatd` を止める**（同じ port を 2 つの process が開くと、行が混ざる）。

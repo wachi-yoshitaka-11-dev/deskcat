@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`validate_table_columns.py`の回帰test。
 
-この検査は過去2回、手で数えて逆向きに外れている（#289）。**単体testはその2つの穴
+この検査は過去2回、手で数えて逆向きに外れている。**単体testはその2つの穴
 （エスケープしたパイプを区切りと数える／末尾パイプ省略で1セルずれる）を、
 実在した事故の形で再現する。**関数を直接importするcaseと、子processとして起動し
 exit codeと診断出力まで検査するcaseの両方を持つ。
@@ -83,7 +83,7 @@ class SplitCellsTests(unittest.TestCase):
         r"""`\\|`（backslash 2個）はエスケープされたbackslashに続く実区切り。
 
         2個目のbackslashだけを見て判定すると、直前の連続数を無視して常に
-        エスケープと扱ってしまう（full reviewの指摘）。ここでは2個の行で
+        エスケープと扱ってしまう。ここでは2個の行で
         パイプが区切りとして働き、3個の行では区切りにならないことを確認する。
         """
         two_backslashes = [c.strip() for c in check.split_cells(r"a\\|b")]
@@ -174,16 +174,15 @@ class FindMismatchesTests(unittest.TestCase):
 class HeaderDelimiterMatchTests(unittest.TestCase):
     """header行と区切り行のセル数が一致しない対のtest。
 
-    **GFMはこのblockを表として扱わない。**以前は区切り行のセル数を見ずに表を開き、
-    続く行を不一致として報告していた（偽陽性。
-    [#323](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/323)）。
+    **GFMはこのblockを表として扱わない。**区切り行のセル数を見ずに表を開くと、
+    続く行を不一致として報告する（偽陽性）。
     **偽陽性はCIを落とすため、偽陰性より高くつく。**
     """
 
     def test_mismatched_pair_with_a_body_row_is_not_a_table(self):
         """`| h |`＋`| --- | --- |`＋`| 1 | 2 |`は表ではない。
 
-        以前はここで表を開き、3行目を「header 1列／この行 2列」として報告していた。
+        ここで表を開くと、3行目を「header 1列／この行 2列」として報告してしまう。
         """
         text = "| h |\n| --- | --- |\n| 1 | 2 |\n"
         self.assertEqual(check.find_mismatches(text), ([], 0, 0))
@@ -191,7 +190,7 @@ class HeaderDelimiterMatchTests(unittest.TestCase):
     def test_mismatched_pair_without_a_body_row_is_not_a_table(self):
         """body行が無い場合も表として数えない。
 
-        以前は`tables`だけ増えて通っていた。**通る側の誤りは気付きにくい。**
+        表として数えると、`tables`だけ増えて通る。**通る側の誤りは気付きにくい。**
         """
         text = "| h |\n| --- | --- |\n"
         self.assertEqual(check.find_mismatches(text), ([], 0, 0))
