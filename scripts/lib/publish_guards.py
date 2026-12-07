@@ -164,8 +164,7 @@ class ValidationError(Exception):
 def get_file_text(path):
     """fileをtextとして読む。空fileは空文字列にする。
 
-    空fileを値の無いまま正規表現へ渡すと、例外になって「問題を報告して失敗」ではなく
-    「検査自体がcrash」する。それを避けるため、読み出しはここへ集約する。
+    文字コード、BOM、改行の扱いを揃えるため、読み出しはここへ集約する。
 
     `newline=''`で改行を変換せず、fenceと見出しの走査がCRLFでも同じ行を見るようにする。
     UTF-8のBOMは取り除く。UTF-16のBOMは判別しない。`.gitattributes`が追跡textをUTF-8／LFへ正規化しており、
@@ -532,7 +531,8 @@ def remove_tree(path):
     """pathを取り除く。file、directory、reparse pointのどれでもよい。
 
     read-onlyのfileも対象にする。Gitのobjectはread-onlyで作られるため、素の
-    `shutil.rmtree`では消せない。形と属性を問わず消す。
+    `shutil.rmtree`では消せない。配下のentryへ書き込みの許可を足してから消し、
+    消えたかを返す。
 
     reparse pointは中身を辿らずlinkだけを外す。target側を消さないためである。
     消せたかどうかをboolで返す。呼び出し側が握りつぶすか報告するかを決める。
@@ -572,8 +572,8 @@ def ordinal_sort_key(value):
     """`[StringComparer]::Ordinal`と同じ順序を与えるsort key。
 
     .NETのOrdinal比較はUTF-16 code unit単位である。Pythonの既定はcode point順で、
-    BMP外の文字とU+E000..U+FFFFの相対順が食い違う。digestを環境間で突き合わせる
-    ため、並び順をこの定義に固定する。
+    BMP外の文字とU+E000..U+FFFFの相対順が食い違う。並び順はどの環境でも
+    同じであれば足りるが、この定義を変えると、同じ入力のdigestが変わる。
     """
     return value.encode("utf-16-be", errors="surrogatepass")
 

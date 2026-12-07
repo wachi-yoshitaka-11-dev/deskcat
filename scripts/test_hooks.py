@@ -3411,7 +3411,7 @@ class CodeRabbitGateTests(unittest.TestCase):
     def test_only_real_line_breaks_split_lines(self):
         """行は`\\r\\n`・`\\r`・`\\n`だけで分ける。
 
-        **`splitlines()`はU+2028などでも切る。**mentionと`review`の間に置くと別の行になり、素通りする。
+        **`splitlines()`はU+2028などでも切る。**`splitlines()`で分けると、mentionと`review`の間に置いた字で別の行になり、素通りする。
         """
         for separator in (" ", " ", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85"):
             with self.subTest(separator=repr(separator)):
@@ -4100,7 +4100,7 @@ class GhMisplacedOptionTests(unittest.TestCase):
         """subcommand の位置の、shell が別の語に展開しうる語は、その場で止める。
 
         bash は `$'merge'`・`{merge,}`・`comment$''` を `merge`／`comment` に展開して gh に渡す。
-        `shlex` の語には組の語が残らないので、後ろを探しても見つからずに抜ける。
+        `shlex` の語には組の語が残らず、後ろを探しても見つからない。そのため、その場で止める。
         """
         for hook, command in (
             (GH_GUARD, "gh pr $'merge' 5 --squash"),
@@ -4268,7 +4268,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         r"""行継続では、`segments`を通さない走査は改行1文字を語として返す。
 
         `git push \`改行`origin develop`の第1引数が改行1文字になるため、
-        **引数を読むhookは`origin`を読めない。**
+        **この走査で引数を読むと、`origin`を読めない。**
         """
         command = "git push \\\n  origin develop"
         self.assertEqual(
@@ -4282,7 +4282,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_the_walk_without_segments_counted_a_comment_as_a_refspec(self):
         """コメントを落とさない走査では、`# develop`の`develop`が引数に残る。
 
-        引数を読むhookは、これを引数として数えてしまう。
+        この走査で引数を読むと、これを引数として数える。`invocations`はコメントを落とす。
         """
         command = "git push origin main # develop"
         self.assertEqual(
