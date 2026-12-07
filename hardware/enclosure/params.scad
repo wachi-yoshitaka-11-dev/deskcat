@@ -157,8 +157,10 @@ LED_RED_FLANGE_T = 1.0; // [資料] 赤のつばの厚み
 LED_SEAT_D   = LED_D + LED_TOL + 2 * FIT; // [計算] 5.9。LED の胴の径の上限に、はめ合いの隙間を足した受けの径（つばは入れない）
 // LED の受けの中のずれ（LED の中心が受けの中心から片側へ動ける量）：刷った殻の白の筒と手元の LED を、試しの部品の
 // 目盛りで読んだ値（#829 の issuecomment-7484703211・7484810876、2026-12-07。J 58・R 83・I 52・K 51）。受けの径 − LED の径が
-// 0.6 より大きく 0.9 より小さい。赤の筒は白と同じ寸法・同じ板とみなした［仮定］。受けの奥の約 1.0 と LED の傾きは読んでいない
-LED_SEAT_PLAY = [0.3, 0.45]; // [実測] 片側のずれの [下の端, 上の端]。今までの出所の無い見込み（片側 0.9）に代える
+// 0.6 より大きく 0.9 より小さい。赤の筒は白と同じ寸法・同じ板とみなした［仮定］。受けの奥の約 1.0 と LED の傾きは読んでいない。
+// 押し当てが LED の中心を押す確かめ（led_hold_pad_center_margin）に使う。両端メスの筒の下の端（LED_HOUSING_BOTTOM）は、
+// 赤の筒を読んでいないので、資料の値から出した 0.6 のまま（弱めない）
+LED_SEAT_PLAY = [0.3, 0.45]; // [実測] 片側のずれの [下の端, 上の端]
 LED_WINDOW_D = 3.5;   // [選択] 外から見える窓の径。LED_D より細くして、LED が外へ抜けないようにする。窓の半径を
                       // 頭の丸みの半径（2.35）より十分小さくし、窓が印刷で太くなっても入り込みの深さがほとんど変わらないようにする
 LED_FRONT_SKIN = 1.0; // [一般値] 窓の縁として前の壁に残す厚み（LCD_WALL_SKIN_MIN と同じ考え）
@@ -457,7 +459,7 @@ LED_HOLD_SPINE_R = [111.2, 112.0]; // [選択] 右の背骨（棒から後ろの
 // 上から載せる板。下の面の両の角が2本の筒の上の丸みに載り、L の x と、左の下がりを決める。y は筒の長さの中
 LED_HOLD_VSTOP_TOP_FLAT = 0.3; // [選択] 前の爪の上の面の平らな所の半幅。外は 45° の面取り（ふたの縁の assert）
 LED_HOLD_VSTOP_HW = 1.3;  // [選択] 爪の半幅。筒の間の z LED_Z での隙間 1.7 が、筒の径の印刷のばらつきで 2.0 まで広がっても、爪が印刷で 0.3 細くても（2.3）載る
-LED_HOLD_VSTOP_Y = [0.3, LED_SLEEVE_L - 0.3]; // [選択] 爪の y（前の壁と 0.3、筒の後ろの端の内）
+LED_HOLD_VSTOP_Y = [LED_HOLD_GAP0, LED_SLEEVE_L - 0.3]; // [選択] 爪の y（前の壁と、立てた板と同じ LED_HOLD_GAP0 を空ける。印刷のずれのきつい側の和 0.6 でも当たらない。後ろは筒の後ろの端の内）
 function led_sleeve_r() = LED_SEAT_D / 2 + LED_SLEEVE_T; // [計算] 4.15。筒の外の半径
 LED_HOLD_VSTOP_X = (LED_X[0] + LED_X[1]) / 2; // [計算] 100。谷の中心
 // 筒の中心から爪の角までの高さ。dr は筒の半径の印刷のずれ、dw は爪の半幅の印刷のずれ
@@ -483,7 +485,9 @@ assert(led_hold_deflect_max() >= LED_HOLD_PRELOAD_MAX,
 // 谷が低い向き（左が下がる）の差は LED_HOLD_TILT_DZ、谷が高い向き（右が下がる）の差は LED_HOLD_TILT_DZ_R。
 // 谷より左の所は、谷からの距離に比例して下がる（led_hold_drop）
 LED_HOLD_TILT_DZ = -LED_HOLD_SEAT_DZ[0] + LED_HOLD_POS_TOL[1] + LED_HOLD_POS_TOL[0]; // [計算] 1.69
-LED_HOLD_TILT_DZ_R = LED_HOLD_SEAT_DZ[1] + LED_HOLD_POS_TOL[1] + LED_HOLD_POS_TOL[0]; // [計算] 1.45
+// 柱の上の板は、形では柱の上に FIT 浮かせてあり、組むと柱に着くまで下がる（LED_HOLD_SEAT_DROP）。右が下がる向きにだけ足す
+LED_HOLD_SEAT_DROP = FIT; // [計算] 0.3
+LED_HOLD_TILT_DZ_R = LED_HOLD_SEAT_DZ[1] + LED_HOLD_POS_TOL[1] + LED_HOLD_POS_TOL[0] + LED_HOLD_SEAT_DROP; // [計算] 1.75
 LED_HOLD_TILT_SPAN = (LED_HOLD_SEAT_X[0] + LED_HOLD_SEAT_X[1]) / 2 - LED_HOLD_VSTOP_X; // [計算] 22.85。谷から柱の上の板の真ん中まで
 // 横の振れ（判断：TL、2026-12-06。前の形にもあった見落としを、この巡で足した）：傾くと、軸（谷と柱の上の板を結ぶ線。
 // 高さは柱の上の板の下の面から前の爪の下の面まで）より下の所は、軸からの高さに比例して横へ振れる。左が下がると下の所は
@@ -501,7 +505,8 @@ LED_HOLD_XR = [for (z = [LED_HOLD_COL_Z0, LED_HOLD_POST[1] + PROTO02_STANDOFF_D 
 for (z = [LED_HOLD_TILT_Z[0], LED_HOLD_TILT_Z[0] + LED_HOLD_SEAT_T])
     assert(LED_HOLD_SEAT_X[1] <= led_hold_xr_max(z), str("柱の上に載せる板の右の端が、傾いたときの横の振れで LED_HOLD_XR_LIMIT を越える（z ", z, "）"));
 assert(led_hold_xr(LED_HOLD_COL_Z0) - LED_HOLD_COL_X[0] >= 4, str("立てた板の下の端の幅が狭い：", led_hold_xr(LED_HOLD_COL_Z0) - LED_HOLD_COL_X[0]));
-// 右が下がる傾きで、軸より下の所は左へ振れる（下の端で約 4.1）。立てた板の左は、名目の形と振れた形を重なりの確かめで見た（PR に書く）
+// 右が下がる傾きで、軸より下の所は左へ振れる（下の端で約 4.8）。振れた板の左の縁（下の端で x 107.2、印刷を引いて 106.9）は、B2 の箱（x 104.9 まで）と
+// LED の筒・本体・脚の箱（x 109.15 まで、z 61.85 から。その高さでの振れは 0.27）から離れる（check_layout の箱で数えた）
 // 後ろへ倒れる回転（柱の中心のまわり。前が上がり、後ろが下がる）：L の重心は柱より後ろにあり、予圧の反力（y の向き）は
 // 柱の中心より上に掛かる。前の爪は谷に下から載るだけなので、この回転を止めない。止めるのは、立てた板の下の端が前の壁に
 // 当たる所。回転の最大は、板の前の面と前の壁の間に差し板を入れた後に残る隙間（LED_SHIM_GAP_MAX）を板の長さで割った角と、倒す力で板が曲がる角
@@ -579,8 +584,12 @@ assert(LED_SHIM_LIFT < LED_HOLD_COL_Z0, "差し板の下の端が、立てた板
 // 変わる。前の爪（x 谷）は谷に高く載る分、柱の上の板は柱の高さの分だけ上がり、その間と左は直線で延ばす。さらに部品の
 // 印刷と、後ろへ倒れる回転で前が上がる分を足す。前の爪は幅があるので、傾くと角が上がる。上の面の角を 45° で面取りし、
 // 平らな所を ±LED_HOLD_VSTOP_TOP_FLAT にして、上がる分を平らな所の端までにする
+// 谷より左（f > 1）では、柱の上の板が下がるほど上がる（直線を延ばすと符号が変わる）。そこでは柱の側を、高い最悪 POS_TOL[0]
+// ではなく、低い最悪（柱が POS_TOL[0] 低く、板が LED_HOLD_SEAT_DROP 下がる）で取る
 function led_hold_high(x, y) = let(f = ((LED_HOLD_SEAT_X[0] + LED_HOLD_SEAT_X[1]) / 2 - x) / LED_HOLD_TILT_SPAN)
-    LED_HOLD_SEAT_DZ[1] * f + LED_HOLD_POS_TOL[0] * (1 - f) + LED_PRINT_ALLOW + led_hold_pitch_rise(y); // [計算] 名目からの上がり
+    LED_HOLD_SEAT_DZ[1] * f
+    + (f <= 1 ? LED_HOLD_POS_TOL[0] * (1 - f) : (LED_HOLD_POS_TOL[0] + LED_HOLD_SEAT_DROP) * (f - 1))
+    + LED_PRINT_ALLOW + led_hold_pitch_rise(y); // [計算] 名目からの上がり
 LED_HOLD_TILT_MAX = max(LED_HOLD_TILT_DZ, LED_HOLD_TILT_DZ_R) / LED_HOLD_TILT_SPAN; // [計算] 傾きの最大（rad）
 assert(LED_LID_UNDER[0] - (LED_HOLD_TOP + led_hold_high(LED_HOLD_VSTOP_X, LED_HOLD_VSTOP_Y[0]) + LED_HOLD_TILT_MAX * LED_HOLD_VSTOP_TOP_FLAT) >= 0,
        str("押さえの部品の前の爪の上の端が、ふたの差し込む縁に当たる：", LED_LID_UNDER[0] - (LED_HOLD_TOP + led_hold_high(LED_HOLD_VSTOP_X, LED_HOLD_VSTOP_Y[0]) + LED_HOLD_TILT_MAX * LED_HOLD_VSTOP_TOP_FLAT)));
@@ -595,9 +604,10 @@ for (d = [-LED_PRINT_ALLOW / 2, 0, LED_PRINT_ALLOW / 2])
            str("押さえの部品が、ふたの下で ", led_hold_lift(d, d), " 浮けて、前の爪が谷から抜ける（", led_hold_escape(d, d), "）"));
 
 // 両端メスの筒の下の端と、J8・W1 の線の曲げの上の端（判断：TL、2026-12-06）。筒は赤の下で J8 の曲げの箱と上から見て重なりうる。
-// 筒の下の端：名目（LED_Z − 筒の太さの半分）から、受けの中での LED の垂れ（試しの部品で読んだ片側のずれの上の端
-// LED_SEAT_PLAY[1]）、受けの位置の印刷 0.3、脚の太さ 0.05、筒の寸法 0.05、筒の中での脚の片寄り 0.25 を引いた最悪（[一般値]）
-LED_HOUSING_BOTTOM = LED_Z - LED_JUMPER_W / 2 - LED_SEAT_PLAY[1] - LED_PRINT_ALLOW - 0.05 - 0.05 - 0.25; // [計算] 63.63
+// 筒の下の端：名目（LED_Z − 筒の太さの半分）から、受けの中での LED の垂れ 0.6（受けの半径 2.95 − LED の半径の下限 2.35）、
+// 受けの位置の印刷 0.3、脚の太さ 0.05、筒の寸法 0.05、筒の中での脚の片寄り 0.25 を引いた最悪（[一般値]）。
+// LED が受けの中で傾いて筒が後ろで下がる分は入れていない（後ろの押し当てが LED の後ろの面を立てて押すとみなした。確かめていない）
+LED_HOUSING_BOTTOM = LED_Z - LED_JUMPER_W / 2 - (LED_SEAT_D / 2 - (LED_D - LED_TOL) / 2) - LED_PRINT_ALLOW - 0.05 - 0.05 - 0.25; // [計算] 63.48
 // 筒の垂れ：線の重さで脚がたわみ、筒の後ろの端が下がる（[計算]。脚 ∅LED_LEG_D、長さ 30、銅の E 110 GPa の柔らかい側、筒 0.15 g と
 // 線 1 g を全部脚が持つ最悪で約 0.3。値は [一般値] で、量っていない）
 LED_HOUSING_SAG = 0.3; // [計算]
