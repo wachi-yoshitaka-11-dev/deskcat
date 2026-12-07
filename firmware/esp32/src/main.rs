@@ -20,8 +20,7 @@
 //!   **`TOUCH-*`のうち`TOUCH-CS`（GPIO21）を使い、LCDと同じbusでtouchを読む。**`TOUCH-IRQ`は取らない。
 //!   状態機械で撫でを判定し、bootのACK後に`head_touched`を送る（`crate::touch::StrokeDetector`。
 //!   送る条件はprotocol §4.2）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
-//!   **この型の製品buildを実機で動かした記録はまだ無い。**共有の型が実機で動いた記録は`touch-lcd-14`の`EXP-041`だけで、
-//!   `EXP-039`〜`EXP-041`の製品build（develop `4a1ad55`の版）は、busを握り続ける別の型である。
+//!   **この型の製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。**
 //!   [`crate::servo`]はcross-compile確認用にcompileするだけであり、既定buildの`main()`からは呼ばない。
 //!   製品buildと`bringup-display-13`／`face-21`の試験buildは、
 //!   [`run_display_bringup`]経由でLCDを初期化してbacklightを点ける。`bringup-display-13`は単色fill・四隅patternを
@@ -103,7 +102,7 @@
 //! （`crate::task_wdt`）。製品 build は、初期化の後・loop の直前に登録し、
 //! loop の各周の初めに1回 feed する。登録できなければ `product_wdt_unavailable` を出し、watchdog なしで動く（servo を駆動しないため。
 //! servo を駆動する製品 build にするときは、`bench-servo-calib-18` と同じく、登録できなければ servo を動かさない扱いへ変える）。
-//! **製品 build の登録と feed は実機では確かめていない**（`bench-wdt-711` が登録した main task を feed しないと panic reset することは
+//! **製品 build の登録と feed を実機で確かめた記録は、[README](../README.md)の「現在の状態」が持つ**（`bench-wdt-711` が登録した main task を feed しないと panic reset することは
 //! [EXP-060](../../../docs/hardware/experiment-log.md)で確かめた）。
 //!
 //! **timeout と、製品 build の loop の1周の長さの関係。**timeout は `CONFIG_ESP_TASK_WDT_TIMEOUT_S`（`sdkconfig.defaults` は設定せず、
