@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """レビューの記録の範囲が、PR の base から head まで途切れずにつながっているかを判定する。
 
-#814 の作業リストの9。`scripts/hooks/review_record.py`（手元の log を書く hook）、
+`scripts/hooks/review_record.py`（手元の log を書く hook）、
 `scripts/hooks/gh_metadata_guard.py`（`gh pr merge` の前の検査）、
 `.github/workflows/review-coverage.yml`（CI）が、この module の判定を共有する。
 
 **証拠に数えるのは、subagent の中（手順では fork）で、範囲 `A..B` を明示して走らせ、
 報告の形の結果を返した `/code-review` だけである。**ターミナルのセッションは
 `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動する（付けないと background で走り、記録の hook が
-始める前に止める。#828）。main の文脈での実行と、ユーザーが打った
+始める前に止める）。main の文脈での実行と、ユーザーが打った
 `/code-review` は、hook に `agent_id` も結果も届かないので数えない（2026-11-28 の実験）。
 
 範囲のつながりの判定（`uncovered`）：
@@ -17,7 +17,7 @@
   到達点を B まで進める。B が head の祖先でない範囲（rebase の前の範囲など）は使わない。
 - 到達点が head に届けば、つながっている。
 
-**git を呼ぶ回数：**log は clone ごとに消えずに増え続ける（#822）。`gh pr merge` の前の
+**git を呼ぶ回数：**log は clone ごとに消えずに増え続ける。`gh pr merge` の前の
 hook は、log の範囲を先に `within` で、終わり（`to`）が merge-base..head の commit のものだけに
 絞る（git の呼び出しは `rev-list` の1回）。終わりがそれ以外の範囲は、つながりの判定に使われえない
 （終わりが head の祖先なら、merge-base かその祖先であり、到達点より先へ進めない）。
@@ -44,10 +44,10 @@ LOG_NAME = "deskcat-review-log.jsonl"
 # PR の本文で範囲を探す節。template（`.github/pull_request_template.md`）の見出しと同じ。
 BODY_SECTION = "自己レビュー"
 
-# 本文の code fence の開き（#849）。group(1) は開きの字の並び。
+# 本文の code fence の開き。group(1) は開きの字の並び。
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
-# 節の中の範囲の欄の始まりと終わりの印。template と同じ。この2行の間だけを読む（#825）。
+# 節の中の範囲の欄の始まりと終わりの印。template と同じ。この2行の間だけを読む。
 BODY_FIELD_START = "<!-- review-ranges -->"
 BODY_FIELD_END = "<!-- /review-ranges -->"
 
@@ -115,7 +115,7 @@ def commits_between(base, head, cwd=None, deadline=None):
 def within(ranges, ends):
     """範囲 `(from, to)` のうち、終わり（`to`）が `ends`（SHA の集合）に入るものだけを、重複を除いて返す。
 
-    git を呼ばない。log の範囲を、照らし合わせる前に PR の commit で絞るために使う（#822）。
+    git を呼ばない。log の範囲を、照らし合わせる前に PR の commit で絞るために使う。
     同じ範囲を何度もレビューすると、log に同じ範囲の記録が重なる。重なった分だけ git を
     呼ばないよう、重複を除く。
     """
@@ -128,7 +128,7 @@ def covers_commit(sha, ranges, head, cwd=None, deadline=None):
 
     範囲 `(a, b)` が含むのは、a が `sha^` の祖先（同じを含む）で、`sha` が b の祖先（同じを含む）の
     ときである。b は `head` の祖先に限る（呼ぶ側が `within` で絞る）。
-    **git を呼ぶ回数は、範囲の本数によらず3回である**（#822）。範囲ごとに祖先かを問わず、
+    **git を呼ぶ回数は、範囲の本数によらず3回である**。範囲ごとに祖先かを問わず、
     `sha^` の祖先の集合と、`sha` から `head` までの子孫の集合を1回ずつ取り、集合で照らす。
     求められなければ例外を上げる。
     """
@@ -285,7 +285,7 @@ def body_section(body):
     """PR の本文の「自己レビュー」の節の文字列。無ければ空文字列。
 
     見出しは、行の頭の `# ` か `## ` である。節は次の見出しで閉じる（`###` 以下では閉じない）。
-    **code fence の中の行は見出しと読まない**（#849）。fence は、行の頭の空白0〜3個のあとに
+    **code fence の中の行は見出しと読まない**。fence は、行の頭の空白0〜3個のあとに
     backtick か tilde が3個以上で開き、同じ字が開きと同じ数以上並び、後ろが空白だけの行で閉じる。
 
     **読み違えたときは止める側に倒す**（空文字列を返し、範囲0本になる）：
@@ -318,7 +318,7 @@ def body_field(body):
     """「自己レビュー」の節の中の、範囲の欄（`BODY_FIELD_START` と `BODY_FIELD_END` の行の間）の文字列。
 
     印は、前後の空白を除くと印だけの行である。欄の外の文（チェックの行、指摘の対応の説明）は
-    読まない（#825）。**形が崩れていれば `None` を返す**（範囲0本として止める側に倒す）：
+    読まない。**形が崩れていれば `None` を返す**（範囲0本として止める側に倒す）：
     始まりか終わりが無い、どちらかが2つ以上ある、終わりが始まりより前にある。
     """
     lines = body_section(body).splitlines()
@@ -387,7 +387,7 @@ def _main():
     if unresolved:
         print("::warning::" + skipped_ranges_message(unresolved), file=sys.stderr)
     # 欄の確かめは、つながりの判定と切り離す。merge-base と head が同じ（つなぐものが無い）でも、
-    # 欄が無いか崩れていれば止める（#825 の受け入れ条件）。
+    # 欄が無いか崩れていれば止める。
     if body_field(body) is None:
         print("::error::" + broken_field_message(), file=sys.stderr)
         return 1

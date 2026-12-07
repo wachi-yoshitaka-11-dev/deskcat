@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`scripts/precommit_lint.py` の test（#814 の作業リストの6）。
+"""`scripts/precommit_lint.py` の test。
 
 本物の ruff と cargo は使わない。PATH には git と、呼ばれたら引数と dir を記録する偽の道具だけを
 置く。CI の runner には本物の cargo があるので、PATH をそのまま継ぐと「道具が無い」場合を作れない。
@@ -156,7 +156,7 @@ class PrecommitLintTests(unittest.TestCase):
         script.chmod(0o755)
 
     def test_ruff_that_cannot_start_is_skipped_with_a_notice(self):
-        # #858 の CodeRabbit の指摘。起動の OSError で commit を止めない。
+        # 起動の OSError で commit を止めない。
         self._broken("ruff")
         self._stage("a.py")
         code, stderr, _ = self._run()

@@ -17,7 +17,7 @@ netlist（`deskcat-netlist.xml`）を入力にして生成し、手で直さな�
 - netlist の各節点について、その節点の pin を持つ部品のまとまり（板・Pi・サーボなど）が、
   図の同じ節点の線だけでつながっている（線の抜け・余分の検出）。決まっていない所（`TBD`）は除く。
 
-使い方: `python3 -I hardware/overview/generate.py`（標準ライブラリだけ。#913）。
+使い方: `python3 -I hardware/overview/generate.py`（標準ライブラリだけ）。
 `--check` を付けると、検査し、生成した内容が file と一致するかを確かめる。
 netlist の書き出し（回路図を変えたら行う）:
 `kicad-cli sch export netlist --format kicadxml -o hardware/overview/deskcat-netlist.xml hardware/deskcat.kicad_sch`

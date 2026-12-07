@@ -46,7 +46,7 @@ NAVIGATION_ATTRIBUTES = frozenset({"href", "src", "xlink:href"})
 # `Trim()`へ渡すURL前後の文字。ASCII制御文字と空白だけを対象にする。
 URL_TRIM_CHARACTERS = "".join(chr(code) for code in range(0x00, 0x21))
 
-# #914 の自前layoutの決定: layoutとstylesheetは自前で持ち、themeの出力は生成siteへ届かない。
+# layoutとstylesheetは自前で持ち、themeの出力は生成siteへ届かない。
 # 再びtheme SCSSをimportすると、これらの識別子が生成CSSへ現れる。
 #
 # **配色やfontを一般に禁止するものではない。**themeが戻ってきたことの目印だけを見る。
@@ -598,8 +598,7 @@ def _check_favicon_links(
     """生成HTMLがfaviconを参照していることを確認する。
 
     `favicon.ico`を生成していても、layoutが`<link rel="icon">`を出していなければ
-    どのpageからも参照されない。実際にtheme由来のlayoutがこのlinkをコメント
-    アウトしたまま配信しており、その状態が長く気付かれなかった。存在するだけの
+    どのpageからも参照されない。存在するだけの
     fileを「公開されている」と数えないため、参照側を検査する。
 
     `href`が実在するかどうかは既存のlink検査が見る。ここでは`rel`の有無だけを見る。

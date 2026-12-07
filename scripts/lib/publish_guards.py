@@ -30,9 +30,8 @@ import urllib.parse
 # 入力長を16倍にしても横ばいで、指数的増加は観測されない。
 # 反復部の文字クラスへ`-`を追加する場合は曖昧になるため、この前提が崩れる。
 #
-# 最後の1件だけがcase-insensitiveかつ行頭起点である。PowerShell版の`(?im)`は
-# その位置以降にだけ効いていた。Pythonは式の途中のglobal flagを許さないため、
-# scoped group `(?i:...)`で同じ範囲へ限定し、`^`のためにMULTILINEをmodule全体へ与える。
+# 最後の1件だけがcase-insensitiveかつ行頭起点である。Pythonは式の途中のglobal flagを
+# 許さないため、scoped group `(?i:...)`でその1件へ限定し、`^`のためにMULTILINEをmodule全体へ与える。
 SECRET_PATTERN = "|".join(
     [
         r"gh[pousr]_[A-Za-z0-9]{20,}",

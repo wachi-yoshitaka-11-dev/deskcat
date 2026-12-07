@@ -197,10 +197,7 @@ def main(argv=None):
         raise guards.ValidationError(_zero_tracked_diagnostics(root))
 
     # symlinkは走査しない。symlinkを解決する環境では、実体とlinkで同じ内容を2回
-    # 走査して件数が二重になる。実際にWindows（`core.symlinks=false`）で229件、
-    # Linux CIで243件と食い違ったことがある。当時の差は`AGENTS.md`へのsymlinkだった
-    # `CLAUDE.md`である。`CLAUDE.md`は現在は通常fileであり
-    # （`validate_instruction_entrypoint.py`が検査する）、この判定は残す。
+    # 走査して件数が二重になる。
     #
     # 判定はfile属性ではなくGitのmode（120000）で行う。作業ツリー上の実体は
     # checkout環境で変わるため、属性で判定すると走査対象そのものが環境ごとに変わる。
@@ -226,7 +223,6 @@ def main(argv=None):
     # fenceが閉じていないと、それ以降の行がすべて「fence内」と見なされ、link検査も
     # 見出し収集も静かに素通りする。減るのは`LINKS=`の件数だけで`BROKEN=0`は変わらず、
     # 結果からは「壊れたlinkが無い」と「そもそも見ていない」を区別できない。
-    # 実際にconflict解消で閉じfenceが1本残り、link 5件が検査対象から消えている。
     #
     # anchor収集より前に打ち切る。走査を続けると、fenceが壊れたfileのanchorが
     # 欠けた状態で他fileのlinkと突き合わされ、無関係な「Broken anchor」が

@@ -25,8 +25,8 @@ DRIVE_LETTER_RE = re.compile(r"^[A-Za-z]:")
 
 PORTAL_FILES = ("_config.yml", "index.md", "404.md")
 
-# 自前layoutは`pages/_layouts/`へ置き、ここに列挙したexact pathだけを公開する
-# （#914 の自前layoutの決定）。`pages/assets/`と同じ考え方であり、列挙外のfileがdirectoryに
+# 自前layoutは`pages/_layouts/`へ置き、ここに列挙したexact pathだけを公開する。
+# `pages/assets/`と同じ考え方であり、列挙外のfileがdirectoryに
 # あればbuildを失敗させる。「置いたのに公開されない」も「置いたら黙って公開
 # される」も作らない。
 #
@@ -236,9 +236,7 @@ def _favicon_image(art):
 def build_favicon(arts=(FAVICON_ART_32, FAVICON_ART_16)):
     """複数寸法のpixel artを1つのICOへまとめる。
 
-    以前のfaviconは1 x 1の単色placeholderで、themeのlayoutが`<link rel="icon">`を
-    コメントアウトしていたため実際には使われていなかった。自前layoutがlinkを持つ
-    ため、ここで生成する内容がそのままtabへ出る。
+    自前layoutが`<link rel="icon">`を持つため、ここで生成する内容がそのままtabへ出る。
     """
     images = [_favicon_image(art) for art in arts]
     offset = 6 + 16 * len(images)

@@ -4,7 +4,7 @@
 framing、再同期、checksum、予約bit、block欠番、取りこぼしの集計を、
 合成した byte 列に対して確認する。**実機を占有せずに回せる。**
 
-Python 3 の標準ライブラリだけを使う（#913）。
+Python 3 の標準ライブラリだけを使う。
 
     python3 hardware/measurement/test_adc_stream_rate.py
 """

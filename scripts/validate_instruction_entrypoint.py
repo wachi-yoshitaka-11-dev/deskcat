@@ -3,8 +3,8 @@
 一致することを検査する。
 
 Windowsの`core.symlinks=false`でcheckoutすると、mode 120000のentryはlink先のpathを
-内容とする通常fileになる。`CLAUDE.md`が`AGENTS.md`へのsymlinkだった間、その環境では
-内容がlink先のpath文字列だけになり、`@AGENTS.md`のimport行がfileに存在しなかった。
+内容とする通常fileになる。`CLAUDE.md`が`AGENTS.md`へのsymlinkなら、その環境では
+内容がlink先のpath文字列だけになり、`@AGENTS.md`のimport行がfileに存在しない。
 その状態でtoolが何を読むかはここでは主張しない。**import行を持たない記録を通さない**
 ことだけを検査する。
 
