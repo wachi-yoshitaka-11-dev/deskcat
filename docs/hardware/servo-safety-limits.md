@@ -506,7 +506,7 @@ firmware（`firmware/esp32/src/servo.rs`、
   cycleでこの予算内に収める調整を行っていない**（そのための実測自体が`HW-TBD-010`／
   `011`で未完了である）。250 mA予算の遵守はこの試験の対象外であり、電流を制限する
   手段は人間による外部5 V電源の監視・遮断だけである。
-- [Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)は、
+- 当時の[Hardware Safety Policy §6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ)（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の版）は、
   最初のPWM出力前に行う7項目（正確なservo model確認、電圧・電流・PWM周期・pulse
   width要件の確認、hornまたは機械負荷の除去、**故障電流を制限する手段の明記**
   （手段が無い場合は無いことと代わりに何が守るのかを書く。2026-09-22改定。
@@ -641,7 +641,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 4. **`電源準備`（人間）** サーボの電源をまだ入れない。ESP32側だけ電源を入れられる
    状態にする（ESP32はPCのUSBから給電する。servoの外部5 V系とは電源を分離する）。
    **2026-09-28追記: 項目6の構成では、servoの電源は`M-12001`（servo専用）から`MF-R135`を経て供給する。**
-   手やcableを、サーボが動きうる範囲の外へ置く（[Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)のPWM出力前7項目の1つ）。
+   手やcableを、サーボが動きうる範囲の外へ置く（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy §6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ)のPWM出力前7項目の1つ。今の[§6](../governance/hardware-safety-policy.md#6-サーボ)にもある）。
 5. **`build`（AI。flashは人間の立ち会いのもとでAIまたは人間）** 既存の105度指令には`cargo build --locked --features bench-servo-test-17`、2026-10-19に承認された90度指令には`cargo build --locked --features bench-servo-90-17`を使って
    AIがfirmwareをbuildし、ESP32 Flash／HIL profileの端末でflashする（`espflash`）。**flashの
    実行者は、[power-budget.md](power-budget.md)の`ACCEL-01`／`ENV-01`単体bring-upの手順8と同じである**
@@ -921,7 +921,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 - 2回目以降は、`START_DEG`の行の(i)か(ii)を行う。
 - 軸の先に目印を付け、周りに置いた紙の目盛で位置を読む。**指令角の変化に対して軸が回る向き**（最初の回は105°からのため、指令角を減らす向きで読む）と、**指令の度の変化と軸の回転の変化が同じ大きさか**を読む。
 - 1つの回で動かす向きは1つ（90°→105°、または105°→90°）。
-- この段は可動域を広げないため、[Hardware Safety Policy](../governance/hardware-safety-policy.md#6-サーボ) §6の電流・電圧の記録は、範囲を広げる段の Pull Request で扱う。この段で見るのは、唸り・異音・熱と ESP32 の log（reset・brownout）に加えて、CC の LED と PSU の表示である（小節の2・3、停止基準）。
+- この段は可動域を広げないため、[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ) §6の電流・電圧の記録（段2の`記録すること`が引き継ぐ）は、範囲を広げる段の Pull Request で扱う。この段で見るのは、唸り・異音・熱と ESP32 の log（reset・brownout）に加えて、CC の LED と PSU の表示である（小節の2・3、停止基準）。
 
 #### 段2（頭を付けずに、決めた範囲の内側で動かす）
 
