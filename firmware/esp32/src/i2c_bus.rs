@@ -1,4 +1,4 @@
-//! `ACCEL-01`（ADXL345）と`ENV-01`（BME280）が共有するI2C bus（`GPIO25`＝SDA、`GPIO26`＝SCL）の持ち方（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)）。
+//! `ACCEL-01`（ADXL345）と`ENV-01`（BME280）が共有するI2C bus（`GPIO25`＝SDA、`GPIO26`＝SCL）の持ち方。
 //!
 //! 製品buildは、`crate::tap::TapDetector`と`crate::env_report::EnvReporter`が1つの`I2cDriver`を共有する。
 //! **どちらもmain loopの同じtaskから呼ぶので、bus（`I2cDriver`）を取り合うのは、1つのtransactionの間だけである。**

@@ -8,14 +8,14 @@
 //!
 //! 含むもの:
 //!
-//! - envelope（§3）とIssue #4が承認した最小message type（`boot`、`hello`、`ping`、
-//!   `get_status`、`status`、`ack`）、およびIssue #527で足したtype（`set_expression`、
-//!   `show_text`、`head_touched`、`tapped`、`lifted`、`environment`）、およびIssue #19で足した
-//!   `play_motion`、およびIssue #685で足した`shaken`。含めないtypeと
+//! - envelope（§3）と最小message type（`boot`、`hello`、`ping`、
+//!   `get_status`、`status`、`ack`）、および`set_expression`、
+//!   `show_text`、`head_touched`、`tapped`、`lifted`、`environment`、
+//!   `play_motion`、`shaken`。含めないtypeと
 //!   その理由は[`message`]のmodule docにある
 //! - error code（§7）と、それを計上するcounterへの対応付け
 //! - 1 lineのdecodeとencode、および検証順序
-//! - byte列からlineを組み立てる上限付きreceiver（§8手順1〜6、Issue #10）。
+//! - byte列からlineを組み立てる上限付きreceiver（§8手順1〜6）。
 //!   分割受信、1回のreadに含まれる複数line、CRLF、invalid UTF-8の分類、
 //!   oversize行の破棄と上限付きprefixからのidentity復元を含む
 //! - 共有conformance fixture（`crates/deskcat-core/tests/fixtures/`）
@@ -24,15 +24,13 @@
 //!
 //! 含まないもの:
 //!
-//! - serial deviceのopen、read／write、切断と再接続（Issue #11）
-//! - session state、受理budget、遷移cooldown（Issue #12）
+//! - serial deviceのopen、read／write、切断と再接続
+//! - session state、受理budget、遷移cooldown
 //! - hardwareに依存する値と処理
 //!
-//! duplicate履歴は、当初Issue #12が`crates/deskcat-serial`（host専用。#903で`apps/deskcatd`の`serial`へ移した）に作り、当時の`deskcat-protocol`（今のこのmodule）の
-//! 範囲外としていた。Issue #19で、host（当時の`deskcat-serial`）とfirmware（`deskcat-servo`経由。#903で`crate::safety`へ移した）が
-//! 同じ実装を使うために、`deskcat-protocol`へ移した。#12が`DuplicateHistory`を、保持件数と保持期間を
-//! 呼び出し側から受け取る形にしていたため、`PROTO-TBD-005`の値を先取りせずに移せる。
-//! **履歴をいつ照会し、いつ破棄するか（session state）は、引き続き所有者（`apps/deskcatd`の`serial`の
+//! duplicate履歴は、host（`apps/deskcatd`の`serial`）とfirmware（`crate::safety`経由）が同じ実装を使うために、
+//! このmoduleに置く。保持件数と保持期間は呼び出し側から受け取るので、`PROTO-TBD-005`の値を先取りしない。
+//! **履歴をいつ照会し、いつ破棄するか（session state）は、所有者（`apps/deskcatd`の`serial`の
 //! `PeerSession`、firmwareのsession）が持つ。**
 //!
 //! # 例

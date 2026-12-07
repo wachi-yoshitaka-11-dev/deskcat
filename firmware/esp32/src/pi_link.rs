@@ -1,6 +1,6 @@
 //! Pi linkの受信の振り分けと、Pi linkのUARTへの書き込み（§8）。
 //!
-//! Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外のすべて。`#487`）で使う。main loopがPi linkの
+//! Pi linkを持つbuild（どのbuildが持つかは`main.rs`のmodule doc「buildの構成」節）で使う。main loopがPi linkの
 //! UARTから読んだbyteを[`PiLink::on_bytes`]へ渡す。`PiLink`は行を組み立ててdecodeし、受信の順に
 //! 次のとおり扱う。
 //!
@@ -14,7 +14,7 @@
 //! | `show_text` | 現在のPi sessionと`boot`のACKを確認し、LCDが使える場合は`crate::face::FaceDrawer::show_text`へ渡す。受理なら`ok`、文字・時間が描画範囲外なら`out_of_range`、LCDが使えなければ`busy`または`hardware_unavailable`、session未確立なら`stale_session`のACKを書く |
 //! | （受信ではない）`tapped`、`shaken`（揺れの設定に値が入ったときだけ） | 製品buildと`tap-21`試験buildが、bootのACKを受けた後に[`send_event`]で書く。受信の振り分けとは別の経路である（`crate::tap`） |
 //! | `boot` | `unknown_type`の拒否ACKを書く（§8の表「方向が逆のsession確立message」） |
-//! | `play_motion` | session権限（現在のPi `sid`でない、またはESP32の`boot`がACKされていない間は`stale_session`。§4.1、§8手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない**（[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)） |
+//! | `play_motion` | session権限（現在のPi `sid`でない、またはESP32の`boot`がACKされていない間は`stale_session`。§4.1、§8手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない** |
 //! | `status` | 応答しない（ESP32→Piのmessageである）。logで分類する |
 //! | decodeで拒否した行 | oversizeの行から`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は`line_too_long`の拒否ACKを書く（§7）。それ以外はlogで分類し、応答しない（§2の既知の逸脱） |
 //!
@@ -63,11 +63,9 @@
 //!
 //! # 確かめていないこと
 //!
-//! **このmoduleと`crate::boot_session`、`crate::protocol`の振る舞いは、host testでも実機でも
-//! 確かめていない。**共用する`MotionDispatch`にはhost testがあるが、firmwareでの呼び出しまで
-//! 含めて試したものではない。`firmware/esp32`はhostのworkspaceから除外されており、`esp_idf_svc`へ依存する
-//! ため、host testでは動かせない。実機の確認（`boot`→ACK、`hello`の後の`boot`の再送、`get_status`の
-//! ACKと`status`の順序、受信のring bufferが溢れないこと）はIssue #446と#12が追跡する。
+//! `firmware/esp32`はhostのworkspaceから除外されており、`esp_idf_svc`へ依存するため、
+//! このmoduleと`crate::boot_session`、`crate::protocol`はhost testでは動かせない。
+//! 共用する`MotionDispatch`はhost testを持つが、firmwareからの呼び出しは含まない。
 
 use std::time::Duration;
 
@@ -173,7 +171,7 @@ impl PiLink {
     }
 
     /// debug consoleの1行を、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す
-    /// （`debug-motion-19` feature付きのbuildだけ。[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)の受け入れ条件3）。
+    /// （`debug-motion-19` feature付きのbuildだけ）。
     ///
     /// `boot_established`は`BootSession::is_established`である。`boot`がACKされていない間（§4.1の停止状態を含む）は、
     /// Pi由来と同じく`admit`へ届かず拒否する。**session（`sid`）・duplicateの検査は通らない**

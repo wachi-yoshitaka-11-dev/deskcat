@@ -1,4 +1,4 @@
-//! #15 の試験 build 専用の ADXL345 連続測定。bus はこの main-loop task が所有する。
+//! 試験 build（`accel-sample-15`）専用の ADXL345 連続測定。bus はこの main-loop task が所有する。
 //!
 //! 設定値・復号・統計は `deskcat_core::sensor::accel` が持つ（host test 済み。ここへ再掲しない）。
 //! `POLL_INTERVAL_MS` ごとに `FIFO_STATUS` を読み、溜まった件数だけ（上限 [`MAX_READS_PER_POLL`]）

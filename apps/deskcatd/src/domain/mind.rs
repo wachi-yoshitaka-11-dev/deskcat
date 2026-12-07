@@ -58,7 +58,7 @@ pub enum Expression {
 /// 首の動きの意図。角度、速度、回数を持たない。
 ///
 /// motion名と範囲は`PROTO-TBD-008`で未確定である。wireの`play_motion`へ変換するのは
-/// `deskcatd`であり、PROTO-TBD-008が決まるまで送らない（Issue #491の段階2への申し送り）。
+/// `deskcatd`であり、PROTO-TBD-008が決まるまで送らない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MotionIntent {
     /// 首を左右に小さく振る。
@@ -111,7 +111,7 @@ pub struct Timing {
 
 impl Timing {
     /// MVPの初期値。**慣行や実測に基づく値ではない。**実機で撫で・tapを試して観察し、
-    /// 決める（Issue #491の段階3）。
+    /// 決める。
     pub const MVP: Self = Self {
         happy_hold_ms: 3000,
         surprised_hold_ms: 2000,

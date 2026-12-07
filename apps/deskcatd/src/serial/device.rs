@@ -55,7 +55,7 @@
 //! 既定では、portをcloseするときに`DTR`が落ちる。**本projectの`ESP32` boardで
 //! `DTR`／`RTS`が自動resetへ繋がっているかは確認していない。**繋がっていれば、
 //! 再接続のたびに`ESP32`が再起動することになり、`boot`／`hello`のhandshake
-//! （[Issue #12]）に直接効く。
+//! に直接効く。
 //!
 //! **確認していない以上、ここでは決めない。**現物の確認と、再起動させるか否かの判断は
 //! protocol側の話であり、backendが黙って選ぶことではない。**触らない**（＝既定のまま）。
@@ -67,7 +67,6 @@
 //! 開く場合だけである（Pi linkの試験中に、PCのserial monitorで`ESP32`のdebug logを読む場合も
 //! これに当たる。再起動が起きるかは確かめていない）。
 //!
-//! [Issue #12]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12
 //! [`Pump::TimedOut`]: crate::serial::Pump::TimedOut
 //! [`SessionCounters::timeouts`]: crate::serial::SessionCounters::timeouts
 
@@ -133,7 +132,7 @@ impl SerialDevice {
     /// use deskcatd::serial::{Pump, SerialConfig, SerialDevice, Session};
     ///
     /// // device名は呼び出し側が設定として渡す。**ここに実機の名前を書かない。**
-    /// // 実機のdevice名は現物で確かめておらず、確定はIssue #11の後半である。
+    /// // 実機のdevice名は現物で確かめていない。
     /// let config = SerialConfig::new("/dev/example", 115_200)?;
     /// let mut session = Session::new(config.clone(), 90_312);
     ///
@@ -151,7 +150,7 @@ impl SerialDevice {
     ///
     ///     loop {
     ///         let read = session.pump_read(&mut device, |outcome| {
-    ///             let _ = outcome; // 上位（Issue #12）が受け取る
+    ///             let _ = outcome; // 上位（`PeerSession`）が受け取る
     ///         });
     ///         let write = session.pump_write(&mut device);
     ///
@@ -209,7 +208,7 @@ impl SerialDevice {
                 // あり`unsafe`を要さない（workspaceは`unsafe_code = "forbid"`である）。
                 //
                 // **VM上では確認できない。**driverが`CLOCAL`を受け付けなければ、
-                // `serial2`の読み戻し検証がopenを失敗させる。実機での確認は#11の後半に残る。
+                // `serial2`の読み戻し検証がopenを失敗させる。実機では確かめていない。
                 #[cfg(unix)]
                 {
                     settings.as_termios_mut().c_cflag |= libc::CLOCAL;

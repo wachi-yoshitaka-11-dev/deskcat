@@ -1,19 +1,17 @@
 //! `ENV-01`（BME280）のI2C driver。
 //!
-//! [Issue #16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16) の受け入れ条件
-//! （Device識別情報とcalibration処理の検証、raw値と変換値の観測）のうち、この段階では
+//! BME280の仕事
+//! （Device識別情報とcalibration処理の検証、raw値と変換値の観測）のうち、
 //! Chip ID と補正係数の読み出し、forced mode での測定開始、raw burst read を扱う。
 //! byte の復号・補償演算は host test 可能な `deskcat_core::sensor::env` が担う。
 //!
-//! 製品buildは、`crate::env_report::EnvReporter`が同じdriverを呼んで60 sごとに測る（#487。`crate::i2c_bus`でtapとbusを共有する）。
+//! 製品buildは、`crate::env_report::EnvReporter`が同じdriverを呼んで60 sごとに測る（`crate::i2c_bus`でtapとbusを共有する）。
 //! `main()`は`crate::run_i2c_bringup`からこのdriverを呼び、生byteをlogへ出す
 //! （一致判定はしない。`main.rs`のmodule doc参照）。**2026-09-22に、`35bcc36`のbuildをESP32へ書き込み、ESP32`3V3` pin給電で
 //! `ACCEL-01`／`ENV-01`へ初回通電して、この読み出しに応答を得た**（生byte `0x60`。
 //! 一致判定はしていない。記録は[EXP-015](../../../docs/hardware/experiment-log.md)が正本であり、
-//! **ここへ再掲しない**）。**それより後の変更を含むbuildは、実機で動かした記録が無い。**
-//! この追加実装も VM の ESP32 build・Clippy と host test までであり、
-//! raw／変換値、reference との比較、通電中の動作は未検証である。
-//! 実機での動作確認は人間の監視下で行う別工程である
+//! **ここへ再掲しない**）。
+//! 実機での動作確認は人間の監視下で行う
 //! （[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」）。
 //!
@@ -22,16 +20,15 @@
 //! pin割り当ては
 //! [`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
 //! の`信号inventory`が正本である。`ENV-SDA`はGPIO25、`ENV-SCL`はGPIO26であり、いずれも
-//! `ACCEL-01`（[Issue #15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)）
+//! `ACCEL-01`
 //! と共有するbusである（同文書の`信号inventory`の`ENV-SCL`行「ACCEL-01と共有」が、`ACCEL-SCL`行と同じ
 //! GPIO26であることと一致）。
 //! **このmoduleはbus(`I2cDriver`)を所有しない。**呼び出し側（`main.rs`）が1つのbusを
-//! 作り、`Adxl345`（`#15`側のdriver、`crate::accel`）と共有する設計であるため、
+//! 作り、`Adxl345`（`crate::accel`）と共有する設計であるため、
 //! [`Bme280`]は自分のI2C addressだけを持ち、各methodは呼び出し側が渡す
 //! `&mut I2cDriver`を借りる。
 //!
-//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節、
-//! 2026-09-06決定）。ESP32内蔵のweak pull-upは有効にしない。同文書の`I2C busの実効
+//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節、2026-09-06決定）。ESP32内蔵のweak pull-upは有効にしない。同文書の`I2C busの実効
 //! pull-up`節が導出したpull-up値（ADXL345側`01C`並列5.00 kΩ ∥ 外部4.7 kΩ ≈ 2.42 kΩ）は
 //! 外部pull-upだけを前提にしており、ESP32内蔵pull-up（typ 45 kΩ）を含めていないため。
 //!
@@ -97,8 +94,7 @@ const CTRL_MEAS_FORCED: u8 = 0xB5;
 ///
 /// **`esp_idf_svc::hal::delay::BLOCK`（無期限）を使わない。**理由と値の正本は
 /// [`crate::accel`]側の同名定数と同じであり（`SDA`固着時に呼び出しが返らないと、
-/// 人には「何も出ない」以外の情報が届かない。
-/// [Issue #451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)）、
+/// 人には「何も出ない」以外の情報が届かない）、
 /// 値と導出は[`crate::config::I2C_TRANSACTION_TIMEOUT_MS`]が持つ。**ここへ再掲しない。**
 const READ_TIMEOUT_TICKS: TickType_t =
     TickType::new_millis(config::I2C_TRANSACTION_TIMEOUT_MS).ticks();

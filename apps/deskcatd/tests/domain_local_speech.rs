@@ -1,4 +1,4 @@
-//! #23 のローカル独り言。時計と間隔は test が与える。
+//! ローカル独り言。時計と間隔は test が与える。
 
 use std::num::NonZeroU64;
 
@@ -73,7 +73,7 @@ fn candidates_are_nonempty_and_have_no_control_characters() {
 
 /// 定型文のどの文字にもglyphがあり、仮の1行に収まる。
 ///
-/// #903で`crates/deskcat-core`の`face::text`の単体testから移した（`deskcat-core`がhostのcodeに依存しないため）。
+/// `deskcat-core`がhostのcodeに依存しないため、`face::text`の単体testではなくここに置く。
 /// 見るのは`face::text`の公開の口だけである。
 #[test]
 fn every_local_line_has_a_glyph_and_fits_the_provisional_row() {

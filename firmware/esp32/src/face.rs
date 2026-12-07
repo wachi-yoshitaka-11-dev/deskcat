@@ -1,5 +1,5 @@
-//! `set_expression`（Protocol §5.2）の受理状態と、LCDへの表情の描画（[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。
-//! #23 の日本語 `show_text` 描画 adapter も持つ。Pi link からの受信・ACKは`crate::pi_link`が扱う。
+//! `set_expression`（Protocol §5.2）の受理状態と、LCDへの表情の描画。
+//! 日本語の `show_text` の描画 adapter も持つ。Pi link からの受信・ACKは`crate::pi_link`が扱う。
 //!
 //! 表情の図形と、受理の判定の順序、帯への分け方は`deskcat_core::face`が持つ（hostでtestできる）。
 //! このmoduleは、それをLCD driver（`crate::display`）とPi link（`crate::pi_link`）へつなぐだけである。
@@ -13,7 +13,7 @@
 //!   **製品buildと`face-21`付き試験buildは、Pi commandを受けなくても、描ける状態になった時点（製品と`face-21`単独は起動直後、
 //!   `bringup-display-13`との組み合わせはbring-upが済んだ時点）で`neutral`を1回描く。**
 //! - `FaceDrawer`: LCD driverを持ち、受けた表情を帯1本ずつ塗る。コメントは下の帯
-//!   （`deskcat_core::face::TEXT_BAND_TOP`から下。#743）だけに描き、表情は帯より上だけを塗るため、コメントの間も顔は消えず、
+//!   （`deskcat_core::face::TEXT_BAND_TOP`から下）だけに描き、表情は帯より上だけを塗るため、コメントの間も顔は消えず、
 //!   表情の変更は反映される。期限が来たら帯だけを消す。1回の`FaceDrawer::poll`で帯かglyphを1本だけ
 //!   塗ってmain loopへ戻るため、描画の間もheartbeatとPi linkの受信は止まらない見込みである
 //!   （`crate::display_test`の同じ方式。**実機では確かめていない**）。
@@ -54,7 +54,7 @@ const _: () = assert!(deskcat_core::face::SCREEN_HEIGHT == crate::display::HEIGH
 pub struct FaceState {
     display: DisplayState,
     requested: Option<ExpressionName>,
-    /// `happy`の受理が、赤LED（#514）にまだ渡されていないか。描画の`requested`とは別に持つ
+    /// `happy`の受理が、赤LEDにまだ渡されていないか。描画の`requested`とは別に持つ
     /// （描画が最新だけを残すのに対し、LEDは受理を取りこぼさないため）。
     react_pending: bool,
 }

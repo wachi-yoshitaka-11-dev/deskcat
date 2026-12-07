@@ -1,4 +1,4 @@
-//! 純粋なtrajectory test（Issue #19 の受け入れ条件6）。
+//! 純粋なtrajectory test。
 //!
 //! # ここに出てくる数値は test 用である
 //!

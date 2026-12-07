@@ -1,4 +1,4 @@
-//! 製品buildの`ENV-01`（BME280）の周期測定と、`environment` eventの材料づくり（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)）。
+//! 製品buildの`ENV-01`（BME280）の周期測定と、`environment` eventの材料づくり。
 //!
 //! 製品build（featureなし）だけがこのmoduleを持つ。`crate::tap::TapDetector`と同じI2C bus（`crate::i2c_bus`）を、
 //! main loopの同じtaskから借りる。**ISRからは呼ばない。**

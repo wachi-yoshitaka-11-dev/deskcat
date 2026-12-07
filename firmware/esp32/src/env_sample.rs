@@ -1,4 +1,4 @@
-//! #16 の試験 build 専用の測定（既定は起動ごとに一回。`env-sample-16-repeat` は繰り返す）。bus はこの main-loop task が所有し、
+//! 試験 build（`env-sample-16`）専用の BME280 の測定（既定は起動ごとに一回。`env-sample-16-repeat` は繰り返す）。bus はこの main-loop task が所有し、
 //! `env::Bme280` は各 transaction の間だけ借りる。
 //!
 //! Bosch BME280 Data Sheet BST-BME280-DS001-24 Rev. 1.24 §4.1, §4.2.2,
@@ -38,7 +38,7 @@ const POLL_INTERVAL_MS: u64 = 10;
 const DEADLINE_MS: u64 = 30;
 #[cfg(feature = "env-sample-16-slow")]
 const DEADLINE_MS: u64 = 150;
-/// `env-sample-16-repeat` の繰り返し。#16 の「遅い変換が上位 task を block しない」を、変換が
+/// `env-sample-16-repeat` の繰り返し。「遅い変換が上位 task を block しない」を、変換が
 /// heartbeat（1000 ms）の時刻を何度もまたぐ状態で観察する。`env-sample-16`／`-slow` の動き
 /// （起動ごとに 1 回）は変えない。
 ///

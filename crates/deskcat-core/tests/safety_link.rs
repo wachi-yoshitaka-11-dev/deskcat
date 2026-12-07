@@ -1,4 +1,4 @@
-//! `LinkWatch`と`fail_safe_on_loss`の振る舞い（Issue #20）。
+//! `LinkWatch`と`fail_safe_on_loss`の振る舞い。
 //!
 //! `TEST_`の値はこのtestだけの入力であり、途切れの判定時間の値の出所ではない。
 

@@ -1,5 +1,4 @@
-//! Piからの受信が途切れたことの判定と、途切れたときに`stop`を呼ぶ関数
-//! （[Issue #20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
+//! Piからの受信が途切れたことの判定と、途切れたときに`stop`を呼ぶ関数。
 //!
 //! **値を持たない。**途切れたと判定するまでの時間は呼び出し側が渡す（製品buildの値は`firmware/esp32`の`LINK_LOSS_TIMEOUT_MS`。HW-TBD-017）。
 //! `None`の間は、途切れたと判定しない。復帰後の再開はこのmoduleの範囲外である（HW-TBD-018）。
@@ -144,7 +143,7 @@ pub const RX_GAP_BINS: usize = 10;
 pub const RX_GAP_BIN_UPPER_MS: [u64; RX_GAP_BINS - 1] =
     [16, 32, 64, 128, 256, 512, 1024, 2048, 4096];
 
-/// Piからのframeの到着の間隔の統計（Issue #20、`HW-TBD-017`の実測用）。
+/// Piからのframeの到着の間隔の統計（`HW-TBD-017`の実測用）。
 ///
 /// **観測だけを持つ。**[`LinkWatch`]へも`Drive`へも触れず、途切れの判定とサーボ出力を変えない。
 /// 値の量は固定（区間は[`RX_GAP_BINS`]個）で、記録のたびに増えるものは無い。

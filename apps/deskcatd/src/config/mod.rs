@@ -1,4 +1,4 @@
-//! 型付き設定のparseと検証（#903で`crates/deskcat-config`から移した）。
+//! 型付き設定のparseと検証。
 //!
 //! 責務はREADME（apps/deskcatd/src/config/README.md）が定める。TOMLのparse、値の検証、
 //! 秘密情報を含まない安全なdefault、秘密情報への明示的な環境変数override、

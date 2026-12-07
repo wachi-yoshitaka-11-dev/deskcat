@@ -1,8 +1,8 @@
 //! `tests/fixtures/framing.json`に対するtest。
 //!
-//! §12が要求するFraming／parse群のうち、byte単位の分割受信とinvalid UTF-8を担う（Issue #10）。
+//! §12が要求するFraming／parse群のうち、byte単位の分割受信とinvalid UTF-8を担う。
 //! 期待値はRust側へ埋め込まず、言語に依存しないJSON fileへ置く。firmware側の実装も
-//! 同じfileで検証できるようにするためである（#915 が固定 URL で指す元の monorepo 構成の決定）。
+//! 同じfileで検証できるようにするためである。
 //!
 //! **各caseは複数の切り方で回す。**期待する結果はchunkの切り方に依存しない、というのが
 //! この群の中心的な不変条件である（受け入れ条件「任意位置で分割したmessageをparseできる」）。

@@ -1,10 +1,10 @@
 //! `boot`の受理確認・再送（§4.1）と、`sid`選び直し（§3.1「`sid`が衝突した場合」）。
 //!
-//! Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外のすべて。`#487`）で使う（`#446` PR B）。`main.rs`の`generate_sid`が選んだ`sid`で
-//! `boot`を送り、`crate::pi_link::PiLink`がPi linkのUART（`PI-UART-RX`、`#487`）から受けて渡す`ack`を待つ。§4.1の終了条件の表が定める**state遷移**
+//! Pi linkを持つbuild（どのbuildが持つかは`main.rs`のmodule doc「buildの構成」節）で使う。`main.rs`の`generate_sid`が選んだ`sid`で
+//! `boot`を送り、`crate::pi_link::PiLink`がPi linkのUART（`PI-UART-RX`）から受けて渡す`ack`を待つ。§4.1の終了条件の表が定める**state遷移**
 //! （いつ再送するか、いつ`sid`を選び直すか、いつ止めるか）を実装する。featureの各構成での
 //! build（`cargo build`／`cargo clippy`）が通ることはcompileが通ることの根拠であり、**state遷移が
-//! 正しいことの根拠ではない。**host testと実機で確かめていないことは`crate::pi_link`のmodule doc
+//! 正しいことの根拠ではない。**確かめていないことは`crate::pi_link`のmodule doc
 //! 「確かめていないこと」が持つ。
 //! **表が定める`protocol_fault`の送出（wireへの報告）は`PROTO-TBD-018`が
 //! 未確定のため実装しない**（下記）。
@@ -27,7 +27,7 @@
 //! # `protocol_fault`はwireへ出さない
 //!
 //! §4.1は終端を`protocol_fault`で報告すると定めるが、`protocol_fault`のwire表現は
-//! `PROTO-TBD-018`が未確定であり（`#446`の対象外）、`deskcat_core::protocol::Message`に
+//! `PROTO-TBD-018`が未確定であり、`deskcat_core::protocol::Message`に
 //! 対応するvariantが無い。**したがってこのmoduleは`protocol_fault`をwireへ送らない。**
 //! 「送出を止める」という動作面だけを実装する（`boot`送出を止めた状態で`main()`は
 //! 戻らずheartbeat／health snapshotのloopを続ける）。servo出力の無効化は、
@@ -39,11 +39,9 @@
 //! # 停止理由の区別
 //!
 //! 停止理由は[`TerminalReason`]（[`Phase::Terminated`]が保持する）として内部stateに
-//! 持ち、終端したときにUART0（USB）のdebug logへ出す（`#487`。それより前、Pi linkを持つbuild
-//! （当時の`pi-protocol-mode`）はloggingを止めており、出力されなかった）。`Health`の
-//! `ProtocolCounters`はまだwireへ送る経路が無い（`#12`）。したがって`counter`は
-//! 増やさない——増やしても読む経路が無いcounterになる（`#448`で同じ理由から
-//! `boot_serialize_errors`を削除した判断に揃えた）。`TerminalReason`として
+//! 持ち、終端したときにUART0（USB）のdebug logへ出す。`Health`の
+//! `ProtocolCounters`はまだwireへ送る経路が無い。したがって`counter`は
+//! 増やさない——増やしても読む経路が無いcounterになる。`TerminalReason`として
 //! 区別を保持し、将来`status`をwireへ送る段になったら`ProtocolCounters`へ写せる形に
 //! しておく。
 //!
@@ -67,11 +65,9 @@
 //! `boot`の送出（`boot_tx`。1行の全byteをtx ring bufferへ積み終えた時点であり、wireへ出た
 //! 時点ではない。`crate::pi_link::write_line`のcomment参照）、`status: ok`での確立（`boot_established`）、`sid`の
 //! 選び直し（`boot_sid_reselected`）、終端（`boot_terminated`）、`hello`による再開（`boot_resumed`）を`log`へ出す。
-//! [#446]の受け入れ条件4（実機での`boot`→ACK）の試験で、ESP32側で何が起きたかを
+//! 実機での`boot`→ACKの試験で、ESP32側で何が起きたかを
 //! Pi側のlogと突き合わせるためである。出力先はUART0（USB）であり、Pi linkの
 //! UARTには出ない（`crate::console`参照）。
-//!
-//! [#446]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446
 
 use std::time::Duration;
 
@@ -249,15 +245,15 @@ pub struct BootSession {
 
 impl BootSession {
     /// `boot`のACKを受け、Piとのsessionが確立しているか（`Phase::Established`）。
-    /// event（`tapped`）を送ってよいかの判定（Issue #21、F1）と、`play_motion`を`stale_session`で
-    /// 拒否するかの判定（Issue #19、§4.1）に使う。
+    /// event（`tapped`）を送ってよいかの判定と、`play_motion`を`stale_session`で
+    /// 拒否するかの判定（§4.1）に使う。
     #[must_use]
     pub fn is_established(&self) -> bool {
         matches!(self.phase, Phase::Established)
     }
 
     /// `Phase::Established`へ入った回数（`wrapping_add`）。保留中のtapが、sessionの入れ替わり（ESP32の`sid`が変わらない
-    /// `hello`による遷移を含む）を越えて送られないよう、`deskcat_core::sensor::tap::TapFilter::on_session`へ渡す（Issue #21）。
+    /// `hello`による遷移を含む）を越えて送られないよう、`deskcat_core::sensor::tap::TapFilter::on_session`へ渡す。
     #[must_use]
     // `tap-21`も製品buildも持たない試験構成では、呼ぶ側（`main.rs`のtapのpoll）が無く、読まれない。
     #[cfg_attr(not(any(feature = "tap-21", deskcat_product_mode)), allow(dead_code))]
@@ -601,7 +597,7 @@ fn duration_to_ms(duration: Duration) -> u64 {
 /// **切り上げる。**1ms以上は`TickType::new_millis`（esp-idf-hal 0.46.2
 /// `delay.rs`89〜95行）が切り上げる。0msは0 tick（`delay::NON_BLOCK`）になり
 /// `UartRxDriver::read`が即時returnする（`uart.rs`1211〜1217行）。**main loopは0 msを渡さず、
-/// 1 ms以上へ丸めてから渡す**（`#487`。0 tickの`read`はyieldせずに戻るため。`main.rs`のmain
+/// 1 ms以上へ丸めてから渡す**（0 tickの`read`はyieldせずに戻るため。`main.rs`のmain
 /// loopのcomment）。
 pub fn ticks_until(remaining: Duration) -> esp_idf_svc::hal::delay::TickType_t {
     TickType::from(remaining).into()

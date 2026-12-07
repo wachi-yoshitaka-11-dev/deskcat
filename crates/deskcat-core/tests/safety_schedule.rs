@@ -1,4 +1,4 @@
-//! `TickSchedule`と`StopLatch`の振る舞い（Issue #19）。
+//! `TickSchedule`と`StopLatch`の振る舞い。
 //!
 //! `TEST_`の値はこのtestだけの入力であり、制御周期の値の出所ではない。
 

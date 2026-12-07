@@ -1,5 +1,4 @@
-//! `TOUCH-01`（XPT2046）の制御byteと応答の復号、raw sampleの列から「触れた・離れた」と撫でのeventを導く状態機械
-//! （Issue #14）。
+//! `TOUCH-01`（XPT2046）の制御byteと応答の復号、raw sampleの列から「触れた・離れた」と撫でのeventを導く状態機械。
 //!
 //! このmoduleはSPIもGPIOも知らない。SPIで送るbyte列と、受け取った3 byteの読み方と、sampleの列の判定だけを持つ
 //! （hostでtestできるように分けた。SPIを動かすのは`firmware/esp32`の`crate::touch`）。
