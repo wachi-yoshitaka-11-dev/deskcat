@@ -25,6 +25,7 @@ file 名と Record ID は初回検証日で固定し、以後の再検証でも�
 | [#512 PROTO-02 の基板ファイルの更新と DRC (実機 Linux x86_64)](2026-11-23-kicad-pcb-native-linux.md) | Docs / Review＋KiCad | `Partial` | 2026-11-23 | 2026-11-24 |
 | [#829 筐体の 3D モデルの STL の出力 (container)](2026-11-29-openscad-enclosure-container.md) | CAD（候補） | `Partial` | 2026-11-29 | 2026-11-29 |
 | [#862 回路図の注記と netlist の書き出し (container)](2026-12-01-kicad-netlist-container.md) | Docs / Review＋KiCad | `Partial` | 2026-12-01 | 2026-12-01 |
+| [#903 製品 build の書き込みと起動 (実機 Linux x86_64)](2026-12-07-product-build-flash-native.md) | ESP32 Build・ESP32 Flash / HIL | `Partial` | 2026-12-07 | 2026-12-07 |
 
 **同じ profile の記録も、端末・日時・対象作業を区別する。**`2026-08-06`と`2026-08-10`は VM 上、
 `2026-08-15`の2件は実機で取得した。`2026-10-16`の #16 記録は VM 上の当該差分に限る。
