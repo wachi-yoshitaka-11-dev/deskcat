@@ -68,7 +68,7 @@ Toolchainのbuild-only spikeはperipheral pinの選定なしで進められる�
 |---|---|---|
 | Issue／PR template | ローカルでPass | Repository更新後に公開 |
 | Labelとmilestone | Remoteへ適用済み | 2026-07-28検証済み |
-| 初期Issue定義 | ローカルでPass | `docs/backlog/initial-issues.md` |
+| 初期Issue定義 | ローカルでPass | [初期Issue定義](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/backlog/initial-issues.md) |
 | GitHub Issue作成 | Pending | 基盤文書を公開後、依存順に作成 |
 | Private vulnerability reporting | Enabled | 2026-07-28検証済み |
 | Branch protection | 最小保護を適用済み | Force pushと削除を無効化。PR／status要件は保留 |

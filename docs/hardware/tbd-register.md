@@ -435,7 +435,7 @@ HW-TBD-018は、fail-safe sequenceとrecovery／reconnect動作の両方が確�
 | 区分 | 対象 |
 |---|---|
 | 対象 | `docs/hardware/`配下、`docs/toolchains/` |
-| 対象外 | `docs/backlog/`、`docs/toolchains/version-records/`、Issue本文 |
+| 対象外 | `docs/toolchains/version-records/`、Issue本文 |
 
 version-recordは実施時点のsnapshotであり、遡って改変しない。
 `docs/protocol/`の未決事項は`PROTO-TBD-*`として別に管理するため、この照合には含めない

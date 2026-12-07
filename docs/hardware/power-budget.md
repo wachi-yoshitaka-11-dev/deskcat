@@ -11,7 +11,7 @@
 | DISP-01の通常接続 | [HW-TBD-024](tbd-register.md#hw-tbd-024) | 本書の`DISP-01`追加接続手順。接続判断と当日の実行承認は別 |
 | 3点の定常電流測定 | [HW-TBD-025](tbd-register.md#hw-tbd-025)・[HW-TBD-024](tbd-register.md#hw-tbd-024) | [段階B-2の測定](#段階b-2の測定)。B-2a／B-2bの条件を混用しない |
 | 合成給電・案Aを採る場合の再試験 | [過電流保護](#過電流保護段階cのgate)・[経路部品と定格](#経路部品と定格) | [ESP32の給電経路](#esp32の給電経路)。段階C全条件と安全な再開判断を要する |
-| 次の製品作業 | [MVPの実行順序](../planning/development-foundation-plan.md) | #464で整理した開始条件と完了条件を区別する |
+| 次の製品作業 | [MVPの実行順序](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/planning/development-foundation-plan.md) | #464で整理した開始条件と完了条件を区別する |
 
 過去の判断・訂正とRevisionの記録は消した。消す前の版は[判断記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md)で読める。
 手順の条件・停止条件、測定値の導出は本書に残る。入口だけで通電を決めない。
