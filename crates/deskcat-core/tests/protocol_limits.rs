@@ -6,20 +6,38 @@
 //! 個別の上限が無く、詰められない**ため例外である（該当のcaseの注記）。
 
 use deskcat_core::protocol::{
-    Ack, AckStatus, Boot, DisplayStatus, Envelope, Environment, ErrorCode, ExpressionName,
-    FiniteF32, Frame, HeadTouched, Hello, HelloReason, Lifted, LimiterStatus, Message, PlayMotion,
-    ProtocolCounters, SensorStatus, ServoStatus, SetExpression, ShowText, Status, encode_line,
-    limits,
+    Ack, AckStatus, Boot, DecodeError, DisplayStatus, Envelope, Environment, ErrorCode,
+    ExpressionName, FiniteF32, Frame, HeadTouched, Hello, HelloReason, Lifted, LimiterStatus,
+    Message, PlayMotion, ProtocolCounters, SensorStatus, ServoStatus, SetExpression, ShowText,
+    Status, encode_line, limits,
 };
 
-/// 最悪のenvelope。`v`は受理される値ではなく、宣言した幅の最大値を使う。
+/// 最悪のenvelopeのうち、`encode_line`が送れる形。`sid`・`id`・`ts_ms`は幅の最大値、
+/// `v`は送れる唯一の値[`limits::PROTOCOL_VERSION`]である（`encode_line`は他の`v`を拒む）。
+/// `v`を宣言した幅の最大値へ広げるのは[`encode_worst_case`]である。
 fn worst_case_envelope() -> Envelope {
     Envelope {
-        v: u16::MAX,
+        v: limits::PROTOCOL_VERSION,
         sid: u32::MAX,
         id: u32::MAX,
         ts_ms: u64::MAX,
     }
+}
+
+/// `message`を[`worst_case_envelope`]でencodeし、`v`を宣言した幅の最大値（`u16::MAX`）へ
+/// 書き換えた行を返す。
+///
+/// **行長の上限は`v`の受理される値ではなく、宣言した幅の最大値で見る。**`v`が上がっても
+/// 上限の根拠が崩れないようにするためである。`encode_line`は`v`を確かめるので、
+/// 送れる`v`でencodeした後に、`v`の桁だけを広げる。行長の検査（`LineTooLong`）は広げる前の
+/// 行に対して`encode_line`が行うため、呼び出し側は広げた後の長さを自分で確かめる。
+fn encode_worst_case(message: Message) -> Result<String, DecodeError> {
+    let line = encode_line(&Frame::new(worst_case_envelope(), message))?;
+    let sent = format!("{{\"v\":{},", limits::PROTOCOL_VERSION);
+    let rest = line
+        .strip_prefix(&sent)
+        .unwrap_or_else(|| panic!("an encoded line starts with {sent}: {line}"));
+    Ok(format!("{{\"v\":{},{rest}", u16::MAX))
 }
 
 /// JSON encodeで長さが変わらない文字で埋める。
@@ -169,9 +187,7 @@ fn longest_finite_f32() -> FiniteF32 {
 fn worst_case_lines_without_escapes_fit_in_the_line_limit() {
     for message in worst_case_messages() {
         let type_name = message.type_str();
-        let frame = Frame::new(worst_case_envelope(), message);
-
-        let line = encode_line(&frame)
+        let line = encode_worst_case(message)
             .unwrap_or_else(|err| panic!("{type_name}: worst case exceeds the line limit: {err}"));
 
         assert!(
@@ -233,7 +249,7 @@ fn strings_needing_json_escapes_can_exceed_the_line_limit() {
 ///
 /// **拒否は送信側で起きる。**`encode_line`が`check_bounds`を通すため、上限を超えたframeは
 /// そもそもwireへ出ない。文字列の上限を超えるframeを公開APIが送れないことを、ここで固定する。
-/// このtestが固定するのは`Boot`の文字列の上限だけである（上限ちょうどは3つのfield、1 byte超えは`firmware`で確かめる）。`v`のように`encode_line`が検査せず、`decode_line`だけが拒むものもある。
+/// このtestが固定するのは`Boot`の文字列の上限だけである（上限ちょうどは3つのfield、1 byte超えは`firmware`で確かめる）。`v`は`encode_line`も確かめ、`tests/protocol_conformance.rs`の`encode_rejects_a_version_that_decode_rejects`が固定する。
 #[test]
 fn string_limits_are_enforced_at_the_boundary() {
     let at_limit = Frame::new(
@@ -437,11 +453,8 @@ fn the_newline_counts_toward_the_line_limit() {
 /// 勘で置いた値ではなく、行長とenvelopeのworst caseから決まる値であることの検査である。
 #[test]
 fn max_text_bytes_is_the_largest_that_fits_in_the_line_limit() {
-    let at_limit = Frame::new(
-        worst_case_envelope(),
-        worst_case_show_text(limits::MAX_TEXT_BYTES),
-    );
-    let line = encode_line(&at_limit).expect("the worst case at the text limit fits");
+    let line = encode_worst_case(worst_case_show_text(limits::MAX_TEXT_BYTES))
+        .expect("the worst case at the text limit fits");
     assert_eq!(line.len(), limits::MAX_LINE_BYTES);
 
     // textを1 byte増やした同じworst caseを、wire lineとして手で組む。encode_lineはbyte上限で
@@ -510,8 +523,7 @@ fn worst_case_status_line_len() -> usize {
         .into_iter()
         .find(|message| matches!(message, Message::Status(_)))
         .expect("the worst cases include a status");
-    let line = encode_line(&Frame::new(worst_case_envelope(), status))
-        .expect("the worst case status fits in the line limit");
+    let line = encode_worst_case(status).expect("the worst case status fits in the line limit");
     line.len()
 }
 
@@ -539,11 +551,7 @@ fn omitting_the_limiter_makes_the_status_shorter() {
         .expect("the worst cases include a status");
     let mut without = (*status).clone();
     without.servo.limiter = None;
-    let line = encode_line(&Frame::new(
-        worst_case_envelope(),
-        Message::Status(Box::new(without)),
-    ))
-    .expect("encodes");
+    let line = encode_worst_case(Message::Status(Box::new(without))).expect("encodes");
     assert!(line.len() < with_limiter);
     assert!(
         !line.contains("limiter"),
@@ -616,11 +624,7 @@ fn an_all_zero_limiter_is_written_not_omitted() {
         .expect("the worst cases include a status");
     let mut zero = (*status).clone();
     zero.servo.limiter = Some(LimiterStatus::default());
-    let line = encode_line(&Frame::new(
-        worst_case_envelope(),
-        Message::Status(Box::new(zero)),
-    ))
-    .expect("encodes");
+    let line = encode_worst_case(Message::Status(Box::new(zero))).expect("encodes");
     assert!(
         line.contains(
             r#""limiter":{"pos":0,"step":0,"vel":0,"brake":0,"acc":0,"conceded":0,"rej_payload":0,"rej_range":0}"#

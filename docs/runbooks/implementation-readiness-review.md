@@ -52,7 +52,7 @@ Peripheral driverまたはservo出力は、いずれもこのgateを通過して
 | 互換性のあるRust／ESP-IDF version | build検証済み | 追加作業なし。#5（PR #40）で確定し、#86でCIの`ubuntu-24.04`から再現した。証拠は[開発端末の記録](../toolchains/version-records/2026-08-06-esp32-build-linux.md)と[CIの記録](../toolchains/version-records/2026-08-10-esp32-build-ci.md)の2件 |
 | 再現可能なbuild／flash／monitor command | Partial | **buildは検証済み。**確定commandは[検証済みコマンド](../toolchains/verified-commands.md)にある（[当時の指示fileの構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0018-instruction-file-structure.md)で`AGENTS.md`とroot READMEから移した）。**flashとserial monitorは2026-08-20に#6で検証した**（`espflash flash --monitor`。記録は[Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。**Piのbuild・lint・testは2026-08-26に検証済みであり、[検証済みコマンド](../toolchains/verified-commands.md)へ反映済みである。残るのはPiの実機試験（実serial port、ESP32との通信）とHILである** |
 | Draft protocolが存在する | Review用としてPass | #4 |
-| 承認済みprotocol制限とfixture | Partial | #9でschema群のfixtureとhost実装の合格を確認済み。session判定・duplicate replay・budgetの3群は#12、firmware側の合格は#10 |
+| 承認済みprotocol制限とfixture | Partial | #9でschema群のfixtureとhost実装の合格を確認済み。session判定・duplicate replay・budgetの3群は#12、firmware側の合格は#10（追記 2026-12-07：#12は2026-11-29にclose。3群の扱いは[protocol §12.1](../protocol/esp32-pi-protocol.md#121-fixtureの所在)） |
 | Host／firmware workspaceが存在する | Pass | firmware workspaceは#5／#40、host workspaceは#9で作成した |
 
 **`build検証済み`という状態語の正本は[ESP32 Rust Toolchain](../toolchains/esp32-rust-toolchain.md)である。**
