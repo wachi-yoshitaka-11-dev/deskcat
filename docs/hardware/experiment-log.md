@@ -84,7 +84,7 @@
 | [EXP-070](#exp-070-774-の手を入れる前の確かめの読みservo-を動かさずにクリップの接触000信号線の読みを取った) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)。[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774) の段2の手を入れる前の確かめの読み（クリップを留めた点、クリップの接触、0.00、信号線の読み）を、servo を動かさずに取った | 値の正なし（観測の記録） |
 | [EXP-071](#exp-071-22685522製品-buildno-touch-487led-no-touch-514を-pi-とつなぎ叩いて驚くまでの時間休憩寝起き温湿度の反応クラウドの独り言を見た) | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22)・[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)・[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)。叩いて驚くまでの時間と誤反応、休憩・寝起き・温湿度の反応、クラウドの独り言を、servo を動かさずに見た | 値の正なし（観測の記録） |
 | [EXP-072](#exp-072-514-の残りの測定リセット中の-gpio2gpio5-の電位と赤と白の-led-の電流抵抗の両端の電圧から) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。リセット中の GPIO2・GPIO5 の電位と、赤と白の LED の電流 | 値の正なし（観測の記録） |
-| [EXP-073](#exp-073-903-作業リスト9製品-build-の窓の前にpi-との-gnd-の線信号線をつないでよい条件6を確かめた) | [#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903) 作業リスト9。製品 build の窓の前の、Pi との GND の線の確かめ（信号線をつないでよい条件6） | [gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件` |
+| [EXP-073](#exp-073-903-作業リスト9製品-build-の窓の前にpi-との-gnd-の線信号線をつないでよい条件6を一部だけ確かめpi-とつないだ) | [#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903) 作業リスト9。製品 build の窓の前に、Pi との GND の線（信号線をつないでよい条件6）を一部だけ確かめ、Pi とつないだ | [gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件` |
 
 **大容量の生dataはこのrepositoryへ入れていない。**保存場所は
 [development-foundation-plan.md](../planning/development-foundation-plan.md)の
@@ -6311,9 +6311,9 @@ ESP32 の uptime と Pi の時刻は、同じ `set_expression` の id（`id=4`�
 - 抵抗の実際の値（表示の 330 Ω で割った）、テスターの確度、`3V3` rail の電圧、LED の発熱。
 - USB の接続が切れた原因。
 
-## EXP-073: #903 作業リスト9。製品 build の窓の前に、Pi との GND の線（信号線をつないでよい条件6）を確かめた
+## EXP-073: #903 作業リスト9。製品 build の窓の前に、Pi との GND の線（信号線をつないでよい条件6）を一部だけ確かめ、Pi とつないだ
 
-[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9で、製品 build（feature なし）を Pi とつなぐ窓の前に、[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`の6（GND の線の確かめ）を行った記録。**この EXP は条件6の分だけを持つ。**窓の結果は[firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の「現在の状態」が持つ。手順は[power-budget.md](power-budget.md)の`通電前の配線確認手順`と`確認の方法`による。
+[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9で、製品 build（feature なし）を Pi とつなぐ窓の前に、[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`の6（GND の線の確かめ）を一部だけ行い、Pi とつないだ記録。**この EXP は条件6の分だけを持つ。**窓の結果は[firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の「現在の状態」が持つ。手順は[power-budget.md](power-budget.md)の`通電前の配線確認手順`と`確認の方法`による。
 
 | 項目 | 内容 |
 |---|---|
@@ -6330,21 +6330,28 @@ ESP32 の uptime と Pi の時刻は、同じ `set_expression` の id（`id=4`�
 
 ### 観測
 
-**条件6のうち、この窓で行ったのは導通側の読みだけである。開放側の読みと、`X1`・`X2` の Pi の側と直列抵抗の目視は行っておらず、条件6のその部分は満たしていない。**下の「代えた」は、その部分を満たしたという意味ではない。
+**条件6は満たしていない。**
 
-- **テスター自身の確かめ：**棒同士を当てて 0 付近、離して `1`（範囲外）。表示の数字は中継されていない。
-- **導通側：**`X3` を挿したまま、Pi の pin 34（GND）と ESP32 の板の GND の印刷のある pin の1つ（どの pin かは確かめていない）の間が 0 付近（表示の数字は中継されていない）。数秒見て変わらなかった。
-- **開放側：**この窓では測っていない。前の窓の記録の値（[EXP-062](#exp-062-窓-b製品-buildno-touch-487を-pi-とつなぎ表情温湿度叩く揺れcompanion独り言713-を見た夜と朝の2回)の非通電の読みの、`X3` を挿す前の `1`（範囲外））と、所有者の観察（2026-11-23 の記録の後、この日の変更のほかに配線を変えていない）で代えた。所有者の判断を PM が受け、TL は異論なし。
-- **`X1`・`X2` の Pi の側と UART の直列抵抗（`R4`・`R5`）の確かめ：**この窓では測っていない。配線表の `R4`・`R5`・`S21`・`S22`・`X1`・`X2` の行と、上と同じ所有者の観察で代えた（扱いは開放側と同じ）。
+行ったこと：
+
+- **テスター自身の確かめ：**棒同士を当てて 0 付近、離して `1`（範囲外）。表示の数字は聞いていない。
+- **導通側：**`X3` を挿したまま、Pi の pin 34（GND）と ESP32 の板の GND の印刷のある pin の1つ（どの pin かは聞いていない）の間が 0 付近。数秒見て変わらなかった。表示の数字は聞いていない。
 - **Pi の header の線の目視：**`X1`・`X2`・`X3` は、押す前から3本とも Pi の header に奥まで挿さっていた（所有者の目視の報告）。押していない。
+
+省いたこと：
+
+- **開放側の読み**（`X3` を抜いた状態の同じ2点）。前の窓の記録の値（[EXP-062](#exp-062-窓-b製品-buildno-touch-487を-pi-とつなぎ表情温湿度叩く揺れcompanion独り言713-を見た夜と朝の2回)の非通電の読みの、`X3` を挿す前の `1`（範囲外））と、所有者の観察（2026-11-23 の記録の後、この日の変更のほかに配線を変えていない）で代えた。
+- **`X1`・`X2` の Pi の側の pin、直列抵抗（`R4`・`R5`）、`S21`・`S22` の端の目視。**配線表の行と、上と同じ所有者の観察で代えた。
+- **表示の数字**（テスター自身の確かめと導通側）。
+- **読む前に回路に電圧が無いこと（0 V）のテスターでの確かめ。**ESP32 の USB、Pi の電源の線、`PSU-BENCH-01` の電源プラグが抜けていることは、所有者の目視。
+
+条件6を一部しか確かめないまま、UART と GND をつないだ。gpio-assignment.md の条件6と、受け入れの範囲から外れている。所有者のその場の判断があり（[issuecomment-7482784245](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7482784245)）、PM が受け、TL は異論を出さなかった。TL が異論を出さなかったのは誤りだった。
+
+導通側が 0 付近で変わらなかったので、GND が共通だったことは定性的には示せている。正本の合格の判定（表示の数字と開放側の比べ）はしていない。
 
 ### 確かめていないこと（主張しないこと）
 
-- 導通側で当てた ESP32 の GND の pin がどれか。
-- 開放側の、この日の読み。
-- `X1`・`X2` の Pi の側の pin と、直列抵抗（`R4`・`R5`）の、この日の目視。
-- 導通側で当てた ESP32 の GND の pin に、線が挿さっていなかったか。
-- 読む前に、回路に電圧が無いこと（0 V）をテスターで確かめたか（電源の線と USB とプラグが抜けていることは所有者の目視）。
+- 導通側で当てた ESP32 の GND の pin がどれか。その pin に線が挿さっていなかったか。
 
 ## Revision履歴
 
