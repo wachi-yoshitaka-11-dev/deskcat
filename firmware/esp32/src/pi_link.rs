@@ -61,7 +61,7 @@
 //! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
 //!   `status`のcounterは0のままである。
 //!
-//! # host test
+//! # 確かめていないこと
 //!
 //! `firmware/esp32`はhostのworkspaceから除外されており、`esp_idf_svc`へ依存するため、
 //! このmoduleと`crate::boot_session`、`crate::protocol`はhost testでは動かせない。
