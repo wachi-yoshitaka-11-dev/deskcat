@@ -637,11 +637,12 @@ function led_holder_boxes() = let(
         [LED_BACK_RANGE[0] + LED_LEG_L_RANGE[0] - LED_JUMPER_IN, LED_BACK_RANGE[1] + LED_LEG_L_RANGE[1] - LED_JUMPER_IN + LED_JUMPER_L],
         [LED_Z - LED_JUMPER_W / 2, LED_Z + LED_JUMPER_W / 2]]],
 ];
-// 差し板の通り道（led_holder_boxes の [1]）とほかの物の重なり（2026-12-06 の承認の条件「形を作る段で確かめる」）。
+// 差し板の通り道（led_holder_boxes の [1]）とほかの物の重なり（2026-12-06 に所有者が承認した差し板の形の条件。承認の日時・出所・範囲の記録は #829 の issuecomment-7457044576）。
 // 殻の中の物の箱（電源の基板の部品と線・前の上の柱・J8 の曲げ・B1〜B3 など）とは、body.scad の check_layout が比べる
 // （led_holder_boxes と items の全部。ただし LED の筒・本体・脚の箱 items[10] は除く）。ふたの差し込む縁とは、上の LED_SHIM_H の assert。
 // ここでは、check_layout が比べない2つを比べる：LED の筒・本体・脚の箱（items[10] と同じ式）と、押さえの部品の箱。
-// 立てた板の箱（[0]）は、差し板が板の前の面に沿って入るので、意図して接する（比べない）
+// 立てた板の箱（[0]）とは y で 1.2 重なる（通り道は y 0〜1.8、板は y 0.6 から）。通り道は隙間が最大のときの範囲で、差し板は
+// 板の前の面と前の壁の間に入る物だから、意図して重ねてある（比べない）
 function led_box_overlap(a, b) = min([for (i = [0 : 2]) min(a[i][1], b[i][1]) - max(a[i][0], b[i][0])]) > 0;
 LED_SHIM_PATH_BOX = led_holder_boxes()[1][1];
 LED_SLEEVE_BOX = [[min(LED_X) - led_sleeve_r(), max(LED_X) + led_sleeve_r()], [0, LED_BODY_BACK + LED_LEG_SPACE], [LED_Z - led_sleeve_r(), LED_Z + led_sleeve_r()]];
