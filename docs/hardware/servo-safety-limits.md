@@ -479,8 +479,8 @@ firmware（`firmware/esp32/src/servo.rs`、
 - `HW-TBD-009`（backfeed）はservoの内部回路図が非公開のため机上reviewで排除できない。
   **ESP32とservoの電源を分離した構成（下記`電源準備`）は、片方だけ電源が落ちる状況をむしろ生みうる。**
   この経路を遮断する対策（追加部品等）は無く、人間の監視だけに委ねている。
-- `HW-TBD-026`（logic閾値・PWM周期・pulse幅）は、[Hardware Safety Policy](../governance/hardware-safety-policy.md)の`5項目以外の扱い`対応表で
-  一次資料または実測を要する側に分類される。**「5項目に効かないので一般値でよい」
+- `HW-TBD-026`（logic閾値・PWM周期・pulse幅）は、当時の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目以外の扱い)の`5項目以外の扱い`対応表で
+  一次資料または実測を要する側に分類されていた（この節は[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)で無くなった。今の決め方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)である）。**「5項目に効かないので一般値でよい」
   という扱いはしていない。**一般的な慣行値を使うこと自体が、この承認が受容した
   未解決の、一次資料または実測を要する項目である。
 - **信号（PWM pulse）を止めても、servoが駆動を止める保証は無い。**Analog servoなら信号停止で
@@ -506,7 +506,7 @@ firmware（`firmware/esp32/src/servo.rs`、
   cycleでこの予算内に収める調整を行っていない**（そのための実測自体が`HW-TBD-010`／
   `011`で未完了である）。250 mA予算の遵守はこの試験の対象外であり、電流を制限する
   手段は人間による外部5 V電源の監視・遮断だけである。
-- [Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)は、
+- 当時の[Hardware Safety Policy §6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ)（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の版）は、
   最初のPWM出力前に行う7項目（正確なservo model確認、電圧・電流・PWM周期・pulse
   width要件の確認、hornまたは機械負荷の除去、**故障電流を制限する手段の明記**
   （手段が無い場合は無いことと代わりに何が守るのかを書く。2026-09-22改定。
@@ -641,7 +641,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 4. **`電源準備`（人間）** サーボの電源をまだ入れない。ESP32側だけ電源を入れられる
    状態にする（ESP32はPCのUSBから給電する。servoの外部5 V系とは電源を分離する）。
    **2026-09-28追記: 項目6の構成では、servoの電源は`M-12001`（servo専用）から`MF-R135`を経て供給する。**
-   手やcableを、サーボが動きうる範囲の外へ置く（[Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)のPWM出力前7項目の1つ）。
+   手やcableを、サーボが動きうる範囲の外へ置く（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy §6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ)のPWM出力前7項目の1つ。今の[§6](../governance/hardware-safety-policy.md#6-サーボ)にもある）。
 5. **`build`（AI。flashは人間の立ち会いのもとでAIまたは人間）** 既存の105度指令には`cargo build --locked --features bench-servo-test-17`、2026-10-19に承認された90度指令には`cargo build --locked --features bench-servo-90-17`を使って
    AIがfirmwareをbuildし、ESP32 Flash／HIL profileの端末でflashする（`espflash`）。**flashの
    実行者は、[power-budget.md](power-budget.md)の`ACCEL-01`／`ENV-01`単体bring-upの手順8と同じである**
@@ -921,7 +921,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 - 2回目以降は、`START_DEG`の行の(i)か(ii)を行う。
 - 軸の先に目印を付け、周りに置いた紙の目盛で位置を読む。**指令角の変化に対して軸が回る向き**（最初の回は105°からのため、指令角を減らす向きで読む）と、**指令の度の変化と軸の回転の変化が同じ大きさか**を読む。
 - 1つの回で動かす向きは1つ（90°→105°、または105°→90°）。
-- この段は可動域を広げないため、[Hardware Safety Policy](../governance/hardware-safety-policy.md#6-サーボ) §6の電流・電圧の記録は、範囲を広げる段の Pull Request で扱う。この段で見るのは、唸り・異音・熱と ESP32 の log（reset・brownout）に加えて、CC の LED と PSU の表示である（小節の2・3、停止基準）。
+- この段は可動域を広げないため、[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ) §6の電流・電圧の記録は、範囲を広げる段の Pull Request で扱う。この段で見るのは、唸り・異音・熱と ESP32 の log（reset・brownout）に加えて、CC の LED と PSU の表示である（小節の2・3、停止基準）。
 
 #### 段2（頭を付けずに、決めた範囲の内側で動かす）
 
@@ -971,7 +971,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 
 **動かし方：**90° から、105° の側と 75° の側へ、1回の指令 1.5° 以内で進める（1.5° は運用上の値で、firmware の上限 `MAX_STEP_DEG` 2° の内。速度・加速度は段1の値のままにし、上げない）。各指令を送る前に、手・鉛筆・定規・紙を押さえる物が、指し棒の回る範囲の外にあることを、人が見て AI へ伝え、AI はそれを受けてから送る（[Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)の「手やcableを動作範囲の外へ置く」）。手や道具を範囲へ入れる間は（点を打つ、指し棒を付け外しするときを含む）、PSU の出力を OFF にし、ESP32 の USB を抜く（ESP32 の給電は USB だけである。ESP32 の 5V pin は ADC-5V の分圧の R11 にだけつながり（[wiring-table.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の R11・S18）、Pi は上の`電源`の読み替えで当てる`通電前の現物確認`の (a) のとおり外れている。USB を抜くと ESP32 は動かず、GPIO27 は servo の信号線を駆動しない。信号線は R3 の pull-down で GND へつながる。PSU が OFF で、信号線を駆動するものも無いので、servo へ力が入る経路は無い）。USB を抜くと、その校正 build の回は終わる。手を入れるのは、PSU の出力を OFF にし、ESP32 の USB を抜いた後、servo の側の 5 V と GND のテスターの表示が 0.00（そのレンジの分解能）になったことを見て記録した後にする。テスターは、窓の始めに、出力 OFF でクリップを、plug と jumper wire でつながる端子台の金属（[bench-18 の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/bench-18/wiring-table.md)の P6・P9）に留め、留めた点を記録する。0.00 にならなければ、手と道具を範囲へ入れず、報告する。その窓で最初に手や道具を範囲へ入れる前に一度、PSU の出力を OFF にし ESP32 の USB を抜いて、5 V と GND の表示が 0.00 になったことを見て記録した後に、黒のクリップは P9 に留めたまま、赤のクリップを P6 から外し、赤の棒を信号線の点（[breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の R6 の servo の側の足、B1 E7）に当てて信号線と GND の間を読み、当てた点と読みを記録する。表示が 0.00 でなければ、手と道具を範囲へ入れず、報告する。読んだ後は、赤のクリップを P6 へ戻す。0.00 の判定にクリップを使うのは、留めた後（P6 へ戻した後を含む）の出力 ON の間に、テスターの表示が 0.00 でない値を示したことを見て記録した後に限る（クリップがつながっていることの確かめ）。示さなければ、出力を OFF にし、手と道具を範囲へ入れず、報告する。0.00 になるまでの時間は、PR #786 の EXP-068 で 25〜28 s ほどだったが、待つ時間の根拠には使わない。手と道具を範囲の外へ出したことを人が AI へ伝えてから、ESP32 の USB を挿して起動 log を確かめ、出力を ON にし（ON にする前の条件は、上の`各通電の前に真であること`のうち、場面を限った項では「servo へ出力を出す前」の項、場面を限らない項では CV の項を除くすべてによる。CV の項は、その窓で servo をつなぐ前に1回確かめる）、次の指令は新しい回として、下の `START_DEG` の規則と `GO18` で始める。回の数は、窓の実行承認で上限を置く（上限は窓の計画で、指令の数から出す）。範囲 75°〜105° の外へは指令しない。1回の command の数は `MAX_COMMANDS` の内側にし、超えるときは回を分ける。各回の `START_DEG` は前の回の最後の log の `position_deg` で作り直す（`START_DEG` の行の (i)）。**各指令の間は指し棒の先を見続け、出力が止まった後に棒の先が動いたと見たときは、停止基準の「指令していないのに動く」に当てて止め、報告する。見続けられなかった指令の後も、同じく止めて報告する。出力を ON にした後、次の指令を送る前（次の回では `GO18` の前）に、比べる点（棒の先が前に止まっていた所の点）があるときだけ、棒の先がその点と揃っていることを見る。揃っていなければ、その指令を出さず、停止基準の「指令していないのに動く」に当てて止め、報告する**（`START_DEG` が実機の位置と違うと、最初の出力が速度の制限を受けないため。`START_DEG` の行）。
 
-**記録すること（[Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)の「電流、電圧、noise、干渉、機械的clearance」）：**各回の、出力 ON の間の PSU の電流と電圧の表示と CC の LED（確度は主張しない）。各指令の前と後の PSU の電流の表示。唸り・異音と ESP32 の log（reset・brownout）。手を入れる前の確かめ（上の`動かし方`のとおり）の読みと結果：テスターのクリップを留めた点、クリップがつながっていることの確かめ（出力 ON の間に示した 0.00 でない値）、最初に手を入れる前の信号線と GND の間の読みと当てた点、手を入れる前ごとの 5 V と GND の 0.00 の記録。
+**記録すること（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy §6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ)の「電流、電圧、noise、干渉、機械的clearance」）：**各回の、出力 ON の間の PSU の電流と電圧の表示と CC の LED（確度は主張しない）。各指令の前と後の PSU の電流の表示。唸り・異音と ESP32 の log（reset・brownout）。手を入れる前の確かめ（上の`動かし方`のとおり）の読みと結果：テスターのクリップを留めた点、クリップがつながっていることの確かめ（出力 ON の間に示した 0.00 でない値）、最初に手を入れる前の信号線と GND の間の読みと当てた点、手を入れる前ごとの 5 V と GND の 0.00 の記録。
 
 **決め方：**software limit の案は、指令の 75° と 105°（`75° の側の扱い`で狭めた場合は、その端）とする。margin は、`押し込む前の隙間の実測`で当たらないことを確かめた前の向きから ±30° と、案の端での頭の向きの見込みの差として、両側で 30° − (D × k + 10°) を出して記録する（D と k は`倍率の実測`。k は両側の大きい方の誤差の上側。10° は段3で頭を押し込むときの向きのずれの上限）。どちらかの側で 0° 以下なら、案を作らず、報告する。両側が終わった後、頭なしで指し棒を付けたまま、105° の側と 75° の側から 90° へ戻す回を合わせて3回行い、戻るたびに棒の先を紙に点で写して、最初の 90° の点と重なるかを見て記録する（重ならなければ、2点の間を定規で読み、`倍率の実測`の式で軸の角度に直して記録する。受け入れ条件3）。案の値は、測定の後に`動作制限`表を埋める Pull Request で承認を受ける（受け入れ条件7）。
 
