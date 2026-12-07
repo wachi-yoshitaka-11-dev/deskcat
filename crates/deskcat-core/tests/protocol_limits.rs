@@ -249,7 +249,7 @@ fn strings_needing_json_escapes_can_exceed_the_line_limit() {
 ///
 /// **拒否は送信側で起きる。**`encode_line`が`check_bounds`を通すため、上限を超えたframeは
 /// そもそもwireへ出ない。文字列の上限を超えるframeを公開APIが送れないことを、ここで固定する。
-/// このtestが固定するのは`Boot`の文字列の上限だけである（上限ちょうどは3つのfield、1 byte超えは`firmware`で確かめる）。`v`のように`encode_line`が検査せず、`decode_line`だけが拒むものもある。
+/// このtestが固定するのは`Boot`の文字列の上限だけである（上限ちょうどは3つのfield、1 byte超えは`firmware`で確かめる）。`v`は`encode_line`も確かめ、`tests/protocol_conformance.rs`の`encode_rejects_a_version_that_decode_rejects`が固定する。
 #[test]
 fn string_limits_are_enforced_at_the_boundary() {
     let at_limit = Frame::new(

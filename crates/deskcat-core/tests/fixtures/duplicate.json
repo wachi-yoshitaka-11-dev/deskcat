@@ -78,7 +78,7 @@
     },
     {
       "name": "unrecorded_id_below_the_highest_is_expired",
-      "note": "記録した最大id以下で履歴に無いidは、処理したが失われたものとみなす（idは同一session内で単調増加、§3）。未処理でもexpiredになるが、実行しない側へ倒れ、二重実行は起こさない。",
+      "note": "記録した最大id以下で履歴に無いidは、処理したが失われたものとみなす（idは同一session内で単調増加、§3）。未処理でもexpiredになるが、実行しない側へ倒れ、二重実行は起こさない。**このcaseはcrates/deskcat-core/src/protocol/duplicate.rs:30-34の近似を固定している。§9の要求ではない。別の実装はこのcaseを外してよい。**",
       "capacity": 4,
       "retention_ms": 1000,
       "steps": [
