@@ -375,7 +375,7 @@ recovery／reconnect動作は`HW-TBD-018`の範囲に含める。fail-safe seque
      hobby servoの慣行値を使っていること。
    - サーボの電源をRaspberry Piと同じM-12001から分岐する**構成自体**は
      2026-08-05に人の判断として確定済みだが（[hardware-bom.md](hardware-bom.md)
-     `PSU-SERVO-01`の[Revision 5](hardware-bom-history.md#revision履歴)）、分岐点の接続部材と上流の過電流保護部品
+     `PSU-SERVO-01`の[Revision 5](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)）、分岐点の接続部材と上流の過電流保護部品
      （`PROT-OC-01`）の物理的な実装・検証状況は、下記残余riskのとおり
      `通電前の現物確認`まで確認できないこと。
 4. **ユーザーから、承認の回答を得た。**この回答は2026-09-22の当初承認

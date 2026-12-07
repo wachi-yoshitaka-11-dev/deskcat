@@ -407,7 +407,7 @@ Wiring-Figure: not-applicable <配線を変えていない理由>
 複数componentに影響する判断や、戻すコストが高い判断、projectの慣例を定める判断は、label `type:decision` のIssueに書いてcloseする（[#904](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/904)でADRをやめた）。
 現在の状態は正本へ集約し、日付付きの根拠・実験・訂正は履歴として参照する。
 TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
-本書の[過去事例](docs/runbooks/contributing-history.md)は現在の手順と分けて読む。
+本書の[過去事例](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/runbooks/contributing-history.md)は現在の手順と分けて読む。
 
 ### 文書言語
 
@@ -949,7 +949,7 @@ headは`develop`であり、**`develop`へcommitが入るとPull Requestのhead�
 **Pull Requestを作り直した回数ではない。**昇格の差分は1回のreviewで閉じないが、
 それは投げ直す理由にならない。**枠は1件/時であり、待ち時間も同じだけ積む。**
 
-[昇格PRを作り直した経緯](docs/runbooks/contributing-history.md#昇格prを作り直した経緯)を参照する。AI同士で受け渡した指示も正本と照合する。
+[昇格PRを作り直した経緯](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/runbooks/contributing-history.md#昇格prを作り直した経緯)を参照する。AI同士で受け渡した指示も正本と照合する。
 
 **5. 昇格Pull Requestを作るのは、範囲が確定してからである。**上の3で立てたIssueが
 すべて`develop`へ入った後に作る。
