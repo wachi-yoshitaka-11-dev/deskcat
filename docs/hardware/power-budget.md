@@ -13,7 +13,7 @@
 | 合成給電・案Aを採る場合の再試験 | [過電流保護](#過電流保護段階cのgate)・[経路部品と定格](#経路部品と定格) | [ESP32の給電経路](#esp32の給電経路)。段階C全条件と安全な再開判断を要する |
 | 次の製品作業 | [MVPの実行順序](../planning/development-foundation-plan.md) | #464で整理した開始条件と完了条件を区別する |
 
-過去の判断・訂正とRevisionは[判断記録](power-budget-history.md)へ分離した。
+過去の判断・訂正とRevisionの記録は消した。消す前の版は[判断記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md)で読める。
 手順の条件・停止条件、測定値の導出は本書に残る。入口だけで通電を決めない。
 
 ## 確定している制約
@@ -29,7 +29,7 @@
 
 この図はarchitecture案であり、最終配線図でも通電許可でもない。
 単一入力源の案は維持する。単一ACアダプターへの限定は撤回済みだが、複数構成の採用は決めていない。
-[決定日・撤回理由と旧記述](power-budget-history.md#電源rail構成案の旧記述)を参照する。
+[決定日・撤回理由と旧記述](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#電源rail構成案の旧記述)を参照する。
 
 ```text
 スイッチングACアダプター(USB ACアダプター) MicroBオス 5V3A（秋月 M-12001）— 単一入力源
@@ -115,7 +115,7 @@ Piの給電は段階Aのadapter（段階表のA行）である。
 - 3本をつなぐ条件と、通電前の配線の確認は、同節の`信号線をつないでよい条件`が持つ
 - この扱いを、GNDを共通にしたときのPC–Pi間の電流経路を確かめた根拠にしない（`HW-TBD-036`）
 
-接続判断の現在状態は[HW-TBD-023](tbd-register.md#hw-tbd-023)・[HW-TBD-024](tbd-register.md#hw-tbd-024)、負荷側の共通条件は[HW-TBD-025](tbd-register.md#hw-tbd-025)を参照する。[接続判断の経緯](power-budget-history.md#接続判断の経緯)は現在状態の代わりに使わない。
+接続判断の現在状態は[HW-TBD-023](tbd-register.md#hw-tbd-023)・[HW-TBD-024](tbd-register.md#hw-tbd-024)、負荷側の共通条件は[HW-TBD-025](tbd-register.md#hw-tbd-025)を参照する。[接続判断の経緯](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#接続判断の経緯)は現在状態の代わりに使わない。
 
 **手段によっては外部電源の追加購入が要る。**
 **部品待ちになるのはCだけだが、部品待ちでないこととgate不要は別である。**
@@ -146,19 +146,18 @@ gateも経路ごとに違う。
 | 項目 | 内容 |
 |---|---|
 | 測る量 | **定常電流**（MSP2807のbacklight点灯とLCD描画、I2C通信を継続した状態） |
-| 許容電圧範囲 | 周辺module3点が**moduleとして受け入れてよい電圧**の積集合とESP32のlogic levelから決める。IC単体の積集合ではない。この行が値の正であり、**3.234–3.366 Vを暫定の根拠に基づく設計判断として運用する**。無条件の保証値・worst-caseの境界ではない。導出・適用条件・backlightがU1を経由する場合の再導出条件は下記`3.3 V railの許容電圧範囲`・`3.3 V rail下限の設計判断`。module別の状態は[HW-TBD-004](tbd-register.md#hw-tbd-004)・[HW-TBD-025](tbd-register.md#hw-tbd-025)、[旧判断と訂正](power-budget-history.md#許容電圧範囲の判断記録)を参照する |
+| 許容電圧範囲 | 周辺module3点が**moduleとして受け入れてよい電圧**の積集合とESP32のlogic levelから決める。IC単体の積集合ではない。この行が値の正であり、**3.234–3.366 Vを暫定の根拠に基づく設計判断として運用する**。無条件の保証値・worst-caseの境界ではない。導出・適用条件・backlightがU1を経由する場合の再導出条件は下記`3.3 V railの許容電圧範囲`・`3.3 V rail下限の設計判断`。module別の状態は[HW-TBD-004](tbd-register.md#hw-tbd-004)・[HW-TBD-025](tbd-register.md#hw-tbd-025)、[旧判断と訂正](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#許容電圧範囲の判断記録)を参照する |
 | **全moduleの安全な電流上限** | 経路によらず周辺module3点それぞれの安全な電流上限が必要。B-2bでは設定電流制限の上限、B-2aではregulatorのtrip点がmoduleに安全かを判定する。moduleの資料の値に加え、moduleの上の5項目に効く部品（regulator、level shifterなど）を、moduleの資料の有無によらず特定し、その部品の資料の値を確かめる（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)。2026-12-06、#971で「現物回路の確認」から言い換えた）。満たさないmoduleへB-2で給電しない。**module別の充足状態・根拠は[HW-TBD-025](tbd-register.md#hw-tbd-025)**。単体通常接続の判断をこの測定のgateへ流用しない |
-| **単体bring-upとB-2の区別（2026-09-21追記）** | 単体bring-upと3点合算の定常電流測定は別の範囲。現在の適用範囲は[HW-TBD-023](tbd-register.md#hw-tbd-023)・[HW-TBD-024](tbd-register.md#hw-tbd-024)、手順は本書の対象別bring-up節を読む。[2026-09-21以降の判断とpull-up電流上界の計算](power-budget-history.md#単体bring-upの判断とpull-up計算)を保存している。上界計算は負荷側の現物確認やB-2bの保護設定値を代替しない |
+| **単体bring-upとB-2の区別（2026-09-21追記）** | 単体bring-upと3点合算の定常電流測定は別の範囲。現在の適用範囲は[HW-TBD-023](tbd-register.md#hw-tbd-023)・[HW-TBD-024](tbd-register.md#hw-tbd-024)、手順は本書の対象別bring-up節を読む。[2026-09-21以降の判断とpull-up電流上界の計算](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#単体bring-upの判断とpull-up計算)は、消す前の版で読める。上界計算は負荷側の現物確認やB-2bの保護設定値を代替しない |
 | 5 V railとPi | 使わない。合成給電ではないため段階Cのgateの対象外である |
 | 停止手順 | 給電元を切る（B-2aはUSB cableをhost側から抜く、B-2bは電源出力を切る）。これは**停止手順であって保護機構ではない。**人が手を掛けられる状態で行い、無人で継続しない |
 
 この2つの共通条件（許容電圧範囲、全moduleの安全な電流上限）の追跡は
 [HW-TBD-025](tbd-register.md)で行う。**MSP2807の上限は未公開であり（`HW-TBD-024`）、
 これが得られるまではB-2aもB-2bも実施できない。**
-**ただし2026-09-28のユーザー決定により、今の接続のままの電流測定はこの規則の例外とする（次の段落）。**
+**ただし、今の接続のままの電流測定はこの規則の例外とする（次の段落）。**
 
-**今の接続のままB-2aとして測る（2026-09-28、ユーザー決定）。**ユーザーは、段階B-2の電流を今の接続のまま測ると決めた。
-決定の記録は[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)のコメントにある。
+**今の接続のままB-2aとして測る。**段階B-2の電流は、今の接続のまま測る（2026-09-28に所有者が決定。記録は[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)のコメント）。
 
 - **対象の構成:** `ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）と`DISP-01`（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）を、ESP32 boardの`3V3` pinから給電する構成。
   **両Issueで接続が認められ、すでに通電して使っている。**経路はB-2aにあたる。B-2bは対象外である。
@@ -167,7 +166,7 @@ gateも経路ごとに違う。
   接続そのものは両Issueで認められて通電しており、測定で増えるのはshunt 1本だけである。
   2026-09-28の当時は、同節のとおり、B-2aの実施条件を満たす手段は実測しか残っておらず循環しているとし、その実測をこの決定で行うとした。
   **2026-12-06（#971）から、定格の側の限界の値は`U2`の資料で決まるようになった（`3V3 pinの限界（2026-12-06）`）。この測定は、B-2aの`実施条件（定格）`を満たすものではない（2026-12-07の判断で明記した。#982）。`U2`の出力の全体を判定できるまで、その条件は満たされない（下記`B-2a: 3V3 pinから給電する経路`）。保護の側は未確定のままである。**
-- **変わらないこと:** MSP2807の安全な電流上限は未公開のままである（`HW-TBD-024`）。**測った値は確度が未取得の読みとして扱い、しきい値との照合にそのまま使わない。**`MEAS-01`の読みは`U2`の出力の全体のうち`3V3` pinから外のmoduleの分だけなので、board自身とGPIOから出る負荷の上界が無い間は、確度が取れても照合に使わない（2026-12-07、#982。下記`B-2a: 3V3 pinから給電する経路`の`停止条件（電流）`）。
+- **変わらないこと:** MSP2807の安全な電流上限は未公開のままである（`HW-TBD-024`）。**測った値は確度が未取得の読みとして扱い、しきい値との照合にそのまま使わない。**`MEAS-01`の読みは`U2`の出力の全体のうち`3V3` pinから外のmoduleの分だけなので、board自身とGPIOから出る負荷の資料の値の上界が無い間は、確度が取れても照合に使わない（2026-12-07、#982。下記`B-2a: 3V3 pinから給電する経路`の`停止条件（電流）`）。
   B-2aの`停止条件（電圧）`と`停止条件（その他）`（brownout、reset、LCDの表示異常、regulator周辺の発熱）は適用する。
   `停止条件（電流）`は数値を持たない。2026-09-28の決定では、基にする`3V3` pinの定格が未確定のためとした。2026-12-07（#982）からの理由は、限界は決まった（`3V3 pinの限界（2026-12-06）`）が、`MEAS-01`の読みからは`U2`の出力の全体を判定できないためである（下記`B-2a: 3V3 pinから給電する経路`の`停止条件（電流）`）。
 - **実施:** shuntを入れる配線替えは、通電前に配線を確かめてから行い、人間が監視する。停止手順は上の共通条件表のとおり（USB cableをhost側から抜く）。
@@ -265,7 +264,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 1. [人間] [gpio-assignment.md](gpio-assignment.md)の`電源pinの短絡・誤配線の確認（非通電）`の
    うち、`DISP-01`に適用される項目（項目1〜4）がすべて完了していることを確認する。**同表は
    2026-09-22に`ACCEL-01`／`ENV-01`向けの項目5〜7が追加され、7項目になっている**
-   （[gpio-assignment.md](gpio-assignment.md) [Revision 36](gpio-assignment-history.md#revision履歴)）。
+   （[gpio-assignment.md](gpio-assignment.md) [Revision 36](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴)）。
 2. [人間] 電源に手を掛けられる状態（コンセント／電源出力ボタンへすぐ手が届く）を確保する。
 3. [人間] 給電を開始する。**AIはこの操作を行わない。**
 4. [人間] 次のいずれかを認めた場合、直ちに給電を止める。
@@ -307,7 +306,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
       Pi link（UART1）を持ち、GPIO13をTXとして駆動する。この手順の配線（手順1）にGPIO13は無く、
       駆動しても接続先が無い（`gpio-assignment.md`の`PI-UART-TX`行）
 - [ ] (3) 電流の余裕計算（`B-2b を採る決定と MSP2807 の電流制限（2026-09-07）`節の
-      2026-09-22追記、[Revision 117](power-budget-history.md#revision履歴)）を確認した
+      2026-09-22追記、[Revision 117](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)）を確認した
 - [ ] (4) `DISP-01`が`3V3` pinへ接続されていない（この節の条件(1)〜(6)はすべて、
       `ACCEL-01`／`ENV-01`だけを`3V3` pinへ接続する場合の前提である。`DISP-01`を追加接続する
       場合は、この節の条件ではなく`DISP-01`追加接続のbring-upの手順が持つ条件(1)〜(7)を
@@ -834,7 +833,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 **条件(1)の根拠。**[gpio-assignment.md](gpio-assignment.md)の項目2（一覧との目視照合）・項目3
 （逆極性・電圧違いpinの確認）が求める確認内容は給電元によらず成立し、そのまま適用する。項目4
 （給電経路の重複確認）はB-2b経由の接続を前提に元々書かれていたが、[gpio-assignment.md](gpio-assignment.md)
-[Revision 39](gpio-assignment-history.md#revision履歴)で、給電元（B-2bか`3V3` pinか）ごとに参照先の節が変わる形へ更新済みである。この手順
+[Revision 39](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴)で、給電元（B-2bか`3V3` pinか）ごとに参照先の節が変わる形へ更新済みである。この手順
 （`3V3` pin経路）を実施する際は、項目4が定める判定基準「単一経路であること」（`3V3` pinの1系統
 だけから受電し、USBの5V・外部3.3V電源等が同時に到達しないこと）を適用する。
 
@@ -1115,7 +1114,7 @@ hostではなくregulatorである**。したがってgateは`3V3`側に置く�
 | 実施条件（定格） | `U2`の出力の全体（board自身、GPIOから出る負荷、`3V3` pinから外のmoduleの和。`3V3` pinから外へ出せる量ではない）の限界を**[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従って確認する**。boardの資料に無いため、載っている部品`U2`の資料で決める（2026-12-06、#971。下記`3V3 pinの限界（2026-12-06）`）。基にする電流は電気的特性の範囲1 A、温度は`TJ` 125 ℃である。**この行が決まっても、B-2aを採るかは決まらない**（`実施条件（保護）`は満たされていない）。**限界の値が資料で決まったことと、`U2`の出力の全体がその内側にあると示せることは別であり、全体を判定できるまで、この条件は満たされない。**判定できるとは、全体を確度の分かる方法で測れるか、board自身とGPIOから出る負荷の上界を資料の値で持ち、`3V3` pinから外のmoduleの分を確度の分かる方法で測れることをいう。`負荷表`と下記`3V3 pinの限界（2026-12-06）`の見積もり（ESP32 board 100 mAなど）を足した値は、判定に使わない。限界の節の`今の接続`の箇条の「ふだんの動作は…限界の内側である」と、同節の表の余裕の差も、見積もりとして読み、判定には使わない（2026-12-07、#982） |
 | 実施条件（保護） | board上regulatorの過電流保護／短絡保護の有無と動作（制限電流、折り返し特性、熱shutdownの有無）を**[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従って確認する**。**保護が無い、または確認できない場合はB-2aを採らない**（B-2bへ移る。**ただしB-2bにも固有の条件があり、共通条件は両経路に掛かる**）。**2026-08-15時点で確認は完了していない。**`U2`＝UMW `LD1117-3.3`は電流制限`Ilimit` min 1.25 A／max 1.6 Aと熱shutdown`TSD` typ 150 ℃を持つことまでは確定したが、**短絡保護の有無と折り返し特性はdatasheetに記載が無い。記載が無いことを「保護が無い」とも「保護がある」とも読まない**（[AGENTS.md](../../AGENTS.md) 推測禁止）。**この項目が求めているのは短絡・配線ミス時の動作であり、そこが未確定である以上、この条件は満たされていない。****あわせて分かったのは、電流制限のtrip点がこの品の定格1 Aより上にあり、`IOUT` 1.0–1.25 Aの区間は電流制限が動作しない範囲だということである。**この区間で熱shutdownが働くかは放熱条件次第でありdatasheetからは決まらない（`HW-TBD-023`(c)） |
 | 電流の上限 | `U2`の電気的特性の範囲1 Aの**80%**（この文書のderating規則と揃える）。**定格そのものを上限にしない**。2026-12-06から、これと`TJ` 125 ℃から出す電流の小さい方とする（下記`3V3 pinの限界（2026-12-06）`。今の前提で538.8 mA）。上限がかかる量は、`U2`の出力の全体である（`実施条件（定格）`） |
-| 停止条件（電流） | **`U2`の出力の全体を判定できるまで（`実施条件（定格）`）、電流は数値で止めない。**`MEAS-01`を通るのは`3V3` pinから外のmoduleの分だけで、board自身とGPIOから出る負荷は通らない。board自身の分の上界は記録に無く（下記`3V3 pinの限界（2026-12-06）`）、読みの確度も未取得である（`DT830Bを電流測定に使うときの制約（2026-08-21）`）。そのため、読みをどの数値と比べても、全体が上限の内側にあるとは言えない。**読みは記録するだけで、合格にも停止にも使わない。**止めるのは`停止条件（電圧）`と`停止条件（その他）`である。**判定できるようになった後は、`U2`の出力の全体がこの上限に達した時点で中止する。**下記の限界の節の`所有者の承認`が受け入れたのは、ESP32が電源に求める容量を流し続けると置いた場合と、`DISP-01`の`R5`の先の短絡の2つだけである。判定できるまでの間に、boardのmoduleの外の負荷で全体が上限を超える場合と、読みの確度が無いことは、受け入れに入っておらず、電流では検出もできない（2026-12-07、#982） |
+| 停止条件（電流） | **`U2`の出力の全体を判定できるまで（`実施条件（定格）`）、電流は数値で止めない。**`MEAS-01`を通るのは`3V3` pinから外のmoduleの分だけで、board自身とGPIOから出る負荷は通らない。board自身の分の資料の値の上界は記録に無く（下記`3V3 pinの限界（2026-12-06）`）、読みの確度も未取得である（`DT830Bを電流測定に使うときの制約（2026-08-21）`）。そのため、読みをどの数値と比べても、全体が上限の内側にあるとは言えない。**読みは記録するだけで、合格にも停止にも使わない。**止めるのは`停止条件（電圧）`と`停止条件（その他）`である。**判定できるようになった後は、`U2`の出力の全体がこの上限に達した時点で中止する。**下記の限界の節の`所有者の承認`が受け入れたのは、ESP32が電源に求める容量を流し続けると置いた場合と、`DISP-01`の`R5`の先の短絡の2つだけである。判定できるまでの間に、boardのmoduleの外の負荷で全体が上限を超える場合と、読みの確度が無いことは、受け入れに入っておらず、電流では検出もできない（2026-12-07、#982） |
 | 停止条件（電圧） | `3V3` railの電圧が共通の許容電圧範囲を外れた時点で中止する。**下限割れはregulatorが電流を出しきれていない兆候**であり、`MEAS-01`両端の読みにかかわらず中止する |
 | 停止条件（その他） | ESP32のbrownout、reset、LCDの表示異常、**regulator周辺の発熱**を認めた場合も中止する |
 | 上限に達した場合 | `U2`の出力の全体が上限に収まらないということであり（`停止条件（電流）`の、判定できるようになった後の場合。判定できるまでは`MEAS-01`の読みをこの行の引き金にしない）、**枠を超えたまま続けない。**B-2bへ移るか、段階Cまで延期する（**2026-10-27更新：段階CではMSP2807を測らない。#405の見直しまで残る**（`MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、#556）`））。あわせて`配線・保護表`のとおり別途3.3 V regulatorを追加する構成の検討へ戻る |
@@ -1160,7 +1159,7 @@ ICの供給能力は上限を与えるだけであり、datasheetのNote 1は`R�
   | センサ2つだけ・ふだん | 101.5 | 59.6 | +65.4 | +90.4 | +437.2 |
   | センサ2つだけ・ESP32が0.5Aを流し続けると置く | 501.5 | 119.4 | +5.6 | +30.6 | +37.2 |
 
-  ESP32が0.5Aを流し続けると置いた構成は、ESP32 boardのmoduleの外の負荷（USB-UARTブリッジ、電源LED）を数えていない（上界が記録に無い）。そのため、125 ℃までの余裕が小さい行は確かではない。`R5`先短絡は、`R5`の公差を読めていない（抵抗が小さければ電流は増える）。
+  ESP32が0.5Aを流し続けると置いた構成は、ESP32 boardのmoduleの外の負荷（USB-UARTブリッジ、電源LED）を数えていない（資料の値の上界が記録に無い）。そのため、125 ℃までの余裕が小さい行は確かではない。`R5`先短絡は、`R5`の公差を読めていない（抵抗が小さければ電流は増える）。
 
   **表は`XPT2046`の電流を入れていない。**`R5`先短絡（故障）の行の余りも、`XPT2046`の電流を含まない。`IdleTouch`を持つbuildでは、referenceがonのままでありえ、その電流は`TBD`である（`touchを読まない製品build（no-touch-487）の通電の条件`の節の`XPT2046`の電流の箇条、`HW-TBD-042`）。表の数字は変えない。
 - **今の接続。**ふだんの動作（`ACCEL-01`・`ENV-01`・`DISP-01`・#514のLED）は、上の表のとおり限界の内側である。この見積もりは、firmwareがWi-Fi・Bluetoothを使わない前提（`DISP-01`追加接続の手順の条件(3)の(d)）に立つ。**この前提が崩れたら見直す。**
@@ -1200,7 +1199,7 @@ ICの供給能力は上限を与えるだけであり、datasheetのNote 1は`R�
    決まらず、`IOUT` 1.0–1.25 Aの区間は電流制限が動作しない**（同上）
 3. **B-2bは`3V3` pinを使わないため、regulatorの定格も保護も条件にならず、`HW-TBD-023`の
    循環を経路ごと回避できる**
-4. **同じ形の循環を、この文書は2026-08-09（[Revision 17](power-budget-history.md#revision履歴)）に既に解いている。**「案が確定するまで
+4. **同じ形の循環を、この文書は2026-08-09（[Revision 17](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)）に既に解いている。**「案が確定するまで
    通電しない」という書き方から、「経路を絞り、電流制限と監視を付けたbring-upを許可する」という
    書き方へ変えたのが先例である
 
@@ -1209,13 +1208,13 @@ ICの供給能力は上限を与えるだけであり、datasheetのNote 1は`R�
 
 B-2bの選択と、通常接続の限定判断は別である。現在の適用範囲は
 [HW-TBD-023](tbd-register.md#hw-tbd-023)と[HW-TBD-024](tbd-register.md#hw-tbd-024)、
-承認時の残余risk・#445と#461の区別は[判断経緯](power-budget-history.md#b-2bと通常接続の判断経緯)を参照する。
+承認時の残余risk・#445と#461の区別は[判断経緯](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#b-2bと通常接続の判断経緯)を参照する。
 以下の2点限定の計算はACCEL-01／ENV-01を対象とし、MSP2807を含めない。
 
 この2点限定の給電について、`U2`の余裕を確認した(MSP2807を含まない場合)。想定合計電流は、ESP32-WROOM-32D board(Wi-Fi/BT不使用時)+ ADXL345(140µA typ)+ BME280(測定mode時、後述)の合計として見積もる。ESP32-WROOM-32D boardの電流は、本file後半の`負荷表`節（Wi-Fi idle行）が挙げる文献値約80〜100mAを用いる。**`実施前に満たす条件`(3)がWi-Fi/BT不使用を前提とするのに対し、この値は`Wi-Fi idle`（Wi-Fi機能自体は初期化されているが通信していない状態）の文献値であり、Wi-Fi機能を一切初期化しない現在のfirmwareの状態とは厳密には異なる。Wi-Fi idleはWi-Fi不使用より消費電流が高い側（保守側）だと考えられるが、その関係を示す一次資料は確認していない。****この値を`U2`の出力側電流（`Iout`）として扱う**（`負荷表`の当該行は`ESP32 3V3出力`ではなく`Logic`railの board電流として記録されたものであり、`U2`出力側の負荷という位置づけは本行が置く解釈である）。参考として、Espressif公式[ESP32 Series Datasheet v5.3](https://documentation.espressif.com/esp32_datasheet_en.pdf) Table 4-2「Power Consumption by Power Modes」(4.3節、p.30)はchip単体のModem-sleep・240MHz dual-coreの電流を30〜68mAと記載している。**ただし100mAとの差(約32mA)がboard上の他の消費(WROOM内のflash、USB-UARTブリッジ、電源LED)を覆うかどうかは確認していない。**bridgeの品種も特定していないため、「100mAが保守的である」とは断定しない。BME280は`sensor-datasheet-notes.md`の`消費電流`行（Bosch datasheet由来）が湿度測定340µA(max)・気圧測定714µA(max)・温度測定350µA(max)を挙げており、単純合算では約1.4mAとなる（`負荷表`の「<1mA」は同時発生を想定しない書き方であり、単純合算の約1.4mAより保守的ではない。以下ではこの1.4mAを用いる）。以上より`Iout`の合計は約101.5 mAとなる（ADXL345 0.14mA＋BME280 1.4mA＋ESP32 100mA＝101.54mA、小数第2位を四捨五入）。`U2`の電気的特性の範囲1A（資料は出力電流を定格として載せていない）に対する電流の余裕は1A÷101.5mAで約9.85倍。2026-12-06に決めた限界（`3V3 pinの限界（2026-12-06）`、538.8 mA）までの差は437.2 mA（同節の表の`センサ2つだけ・ふだん`）。
 
 **損失の計算には`U2`自身の`Iq`（quiescent current）も要る。**`Iq`は`U2`（UMW LD1117-3.3）のdatasheetの規格値（実測値ではない）で確認済みであり（[UMW LD1117 datasheet](https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf)の`9.Electrical Characteristics`、`Quiescent Current`行。typ 5 mA／max 10 mA。本file`5 V側への換算には根拠が要る`の段落に既存記録がある。行番号は版により
-動くため節の見出しで参照する）、`Iq`は`U2`の`Iout`定格を消費しない（`Iout`に含めない）が、`Vin`側からそのまま流れて損失に加わる（`Iin ≒ Iout + Iq`）ため、**保守側として`Iq` max 10 mAを損失計算に加える。**損失(Vin=5V、Schottky降下を無視した保守値、`Vdrop`≈1.7V)は約222.6mW（`Vdrop`×`Iout`の172.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約19.6℃（222.6mW×88℃/W。`Rθja`＝88℃/Wの出所は[HW-TBD-023の判断記録](tbd-register-history.md#hw-tbd-023)行が既存記録として持つ値であり、datasheet上の位置はp.3の`7.Absolute Maximum Ratings`の表である（2026-12-06に記録した。`3V3 pinの限界（2026-12-06）`）。この文書はその既存記録をそのまま用いる）、ambient 40℃(仮定)で`TJ`は約59.6℃。`U2`のdatasheetが持つ温度関連の値は**熱shutdown`TSD` typ 150℃**であり（[HW-TBD-023の判断記録](tbd-register-history.md#hw-tbd-023)。この値を記録したのは`power-budget.md`自身の[Revision 45](power-budget-history.md#revision履歴)である）、この`power-budget.md`自身は`TJ(max)`（絶対最大接合温度）としての値を記録していない（2026-12-06訂正：資料は`TJ`を絶対最大定格150 ℃・推奨動作条件125 ℃として載せており、`3V3 pinの限界（2026-12-06）`に記録した）。**`tbd-register.md`の`HW-TBD-023`は「datasheetのNote 1が与えるPD(max)=(TJ(max)-Tamb)/Rθjaに`TJ(max)` 150℃と`Rθja` 88℃/Wを入れる」という形でこの2つを同じ150℃の数値として扱っているが、これは`TSD`とは別の観点（絶対最大定格）からの言及であり、同行自身も`TSD`と`TJ(max)`が同一の150℃であることを明示的に述べてはいない。****したがって以下の余裕は「`TSD`（熱shutdownが動作し始める温度のtyp値）までの余裕」であり、`TJ(max)`までの余裕ではない。**`TSD`とambientの差110℃÷温度上昇19.590…℃（四捨五入前）で、`Rθja`がdatasheetの88℃/Wより約5.62倍悪化すると`TSD`に届く計算になる。**board-levelの内訳を確認していない不確かさが結論に影響しないことを、ESP32の項を仮に2倍(約200mA)へ置いて確認した。**その場合`Iout`合計は約201.5mA、電流の余裕は`U2`の範囲1A比で約4.96倍、損失は約392.6mW（`Vdrop`×`Iout`の342.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約34.550…℃(四捨五入前。ambient 40℃で`TJ`約74.55℃)、`TSD`までの悪化許容倍率は約3.18倍（110℃÷34.550…℃、四捨五入前の値から算出。基準ケースと同じ丸め方に揃えた）であり、結論(実装依存性は結論を変えない、`TSD`に対しても十分な余裕がある)は変わらない。`I_VDD`(min 0.5A。[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet v2.8](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf) Table 14「Recommended Operating Conditions」。**これはEspressifが電源側に要求する供給能力の下限（規格値）であり、実際の消費電流の見積りではない。**したがって上の損失と温度上昇の見積もり（2倍試算を含む）には0.5Aを入れない。この確認は「`U2`が規格上要求される供給能力を満たせるか」だけを見る)の確認は、`U2`の範囲1Aから残る余力（1A−101.5mAで約898.5mA）が0.5Aを上回るとしていた。**2026-12-06：この比べ方は、101.5 mAに入っているESP32 boardの分を2回数えていたため、使わない。**決めた限界との照らしは、`3V3 pinの限界（2026-12-06）`の`計算`と`ESP32が電源に求める容量`の行が持つ。ESP32が0.5 Aを流し続けると置いた構成は、board上のmoduleの外の負荷（USB-UARTブリッジ、電源LED）を数えていないため、確かではない。この段落の見積もりは、Wi-Fi/BT不使用、ambient 40℃(仮定)、Vin=5V(保守側の見積り)の前提に立つ。
+動くため節の見出しで参照する）、`Iq`は`U2`の`Iout`定格を消費しない（`Iout`に含めない）が、`Vin`側からそのまま流れて損失に加わる（`Iin ≒ Iout + Iq`）ため、**保守側として`Iq` max 10 mAを損失計算に加える。**損失(Vin=5V、Schottky降下を無視した保守値、`Vdrop`≈1.7V)は約222.6mW（`Vdrop`×`Iout`の172.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約19.6℃（222.6mW×88℃/W。`Rθja`＝88℃/Wの出所は[HW-TBD-023の判断記録](tbd-register-history.md#hw-tbd-023)行が既存記録として持つ値であり、datasheet上の位置はp.3の`7.Absolute Maximum Ratings`の表である（2026-12-06に記録した。`3V3 pinの限界（2026-12-06）`）。この文書はその既存記録をそのまま用いる）、ambient 40℃(仮定)で`TJ`は約59.6℃。`U2`のdatasheetが持つ温度関連の値は**熱shutdown`TSD` typ 150℃**であり（[HW-TBD-023の判断記録](tbd-register-history.md#hw-tbd-023)。この値を記録したのは`power-budget.md`自身の[Revision 45](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)である）、この`power-budget.md`自身は`TJ(max)`（絶対最大接合温度）としての値を記録していない（2026-12-06訂正：資料は`TJ`を絶対最大定格150 ℃・推奨動作条件125 ℃として載せており、`3V3 pinの限界（2026-12-06）`に記録した）。**`tbd-register.md`の`HW-TBD-023`は「datasheetのNote 1が与えるPD(max)=(TJ(max)-Tamb)/Rθjaに`TJ(max)` 150℃と`Rθja` 88℃/Wを入れる」という形でこの2つを同じ150℃の数値として扱っているが、これは`TSD`とは別の観点（絶対最大定格）からの言及であり、同行自身も`TSD`と`TJ(max)`が同一の150℃であることを明示的に述べてはいない。****したがって以下の余裕は「`TSD`（熱shutdownが動作し始める温度のtyp値）までの余裕」であり、`TJ(max)`までの余裕ではない。**`TSD`とambientの差110℃÷温度上昇19.590…℃（四捨五入前）で、`Rθja`がdatasheetの88℃/Wより約5.62倍悪化すると`TSD`に届く計算になる。**board-levelの内訳を確認していない不確かさが結論に影響しないことを、ESP32の項を仮に2倍(約200mA)へ置いて確認した。**その場合`Iout`合計は約201.5mA、電流の余裕は`U2`の範囲1A比で約4.96倍、損失は約392.6mW（`Vdrop`×`Iout`の342.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約34.550…℃(四捨五入前。ambient 40℃で`TJ`約74.55℃)、`TSD`までの悪化許容倍率は約3.18倍（110℃÷34.550…℃、四捨五入前の値から算出。基準ケースと同じ丸め方に揃えた）であり、結論(実装依存性は結論を変えない、`TSD`に対しても十分な余裕がある)は変わらない。`I_VDD`(min 0.5A。[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet v2.8](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf) Table 14「Recommended Operating Conditions」。**これはEspressifが電源側に要求する供給能力の下限（規格値）であり、実際の消費電流の見積りではない。**したがって上の損失と温度上昇の見積もり（2倍試算を含む）には0.5Aを入れない。この確認は「`U2`が規格上要求される供給能力を満たせるか」だけを見る)の確認は、`U2`の範囲1Aから残る余力（1A−101.5mAで約898.5mA）が0.5Aを上回るとしていた。**2026-12-06：この比べ方は、101.5 mAに入っているESP32 boardの分を2回数えていたため、使わない。**決めた限界との照らしは、`3V3 pinの限界（2026-12-06）`の`計算`と`ESP32が電源に求める容量`の行が持つ。ESP32が0.5 Aを流し続けると置いた構成は、board上のmoduleの外の負荷（USB-UARTブリッジ、電源LED）を数えていないため、確かではない。この段落の見積もりは、Wi-Fi/BT不使用、ambient 40℃(仮定)、Vin=5V(保守側の見積り)の前提に立つ。
 
 **MSP2807の電流制限値。**初回設定値は**暫定の初期候補**であり、**単独で通電を許可する値ではない。**
 LCD Wikiのtypical消費「0.31 W」（≈94 mA）を上回るという以外の根拠を持たず、**その「0.31 W」自体が
@@ -1860,7 +1859,7 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
    **したがってこの項目は「条件を満たして閉じる」のではなく「AIが条件を課さないことを提案し、人間が承認して閉じる」。**
    **Pi側の嵌合接点の定格は`TBD`のまま残る。**
 4. **GND戻り経路**: 往路と同じ電流を通すため、同じ規則で選ぶ。**線材は`111641`で同じ品であり、
-   許容電流の読み取り値も往路と同じ**（周囲25〜40℃・2条密着で約6.0〜6.9 A。[Revision 77](power-budget-history.md#revision履歴)が
+   許容電流の読み取り値も往路と同じ**（周囲25〜40℃・2条密着で約6.0〜6.9 A。[Revision 77](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)が
    往路2本とGND戻りの3行へ同時に読み取り値を入れている）。**導体の許容電流評価について、
    2026-08-29に人間が下した「`PROT-OC-01`の`Ihold` 1.35 Aに対し約4.4〜4.9倍の余裕は足りる」
    という判断の対象は`WIRE-PWR-01`（導体）そのものであり、往路・戻り路を区別していない。
@@ -2764,7 +2763,7 @@ servo branchは上記の正式改訂の手順による。それ以外のbranch�
 | Logic | ESP-WROOM-32D board | 1 | 約80〜100mA（WiFi idle） | 約240mA（WiFi TX時、文献値） | 短時間で最大約500mA相当のspikeが報告例あり | [ESP32技術資料](https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf)を含む複数の技術資料（[参考](https://lastminuteengineers.com/esp32-sleep-modes-power-consumption/)） | **文献値。実測前** |
 | Logic | Raspberry Pi Zero W | 1 | 約140mA（公式spec） | 実測未定 | Stress時最大約350mAの報告例あり | [Raspberry Pi公式spec](https://www.raspberrypi.com/products/raspberry-pi-zero-w/) | **文献値。実測前** |
 | ESP32 3V3出力 | MSP2807（LCD＋backlight＋touch） | 1 | TBD（メーカー未公開） | TBD | TBD | 秋月商品ページに電流記載なし。logic IOが3.3V TTLのため3.3V給電とする（`電源rail構成案`参照）。backlight込みの電流次第では3V3 pinの供給能力を超える可能性があり、その場合は別途3.3V regulatorが必要。2026-10-01に周辺module3点を合わせた電源pinの電流を読んだ（[experiment-log.md](experiment-log.md)の`EXP-019`。MSP2807単独の値ではない） | Blocked（**入手済み・単独の実測は未実施**） |
-| ESP32 3V3出力 | ADXL345（accelerometer） | 1 | 140µA typ（ODR ≥ 100Hz。standbyは0.1µA typ） | **TBD**（`HW-TBD-025`(b)） | **TBD**（`HW-TBD-025`(b)） | 消費電流の出典は[ADXL345 Data Sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/adxl345.pdf) Rev. G Table 1 page 4およびTable 7 page 13（**data rate別の表で最大は140µAである。ただしtyp値であり、datasheetにmax欄は無い**）。**旧記載はDigi-Keyの解説記事を出典としていたが、2026-08-12にメーカー一次資料へ差し替えた**（[Revision 37](power-budget-history.md#revision履歴)）。**Logic 5V railへは直結しない。****確認前の安全規則である**（ICの動作上限3.6Vも絶対最大定格3.9Vも超えうるため。**IC定格だけからはmodule boardの許容入力電圧は決まらない**）。**moduleへ入れてよい電圧の判定は、module上の部品の現物確認を加えて済んでいる**（[HW-TBD-004](tbd-register.md#hw-tbd-004)。判定の出所と承認は[元の行全文](tbd-register-history.md#hw-tbd-004)。ここへ再掲しない）。**headerからICまでの経路は未確認のまま残る**（同行）。**旧記載の「M-06724はregulator非搭載のため3.3V直結必須」は、根拠資料（秋月 商品ページ。現在404）を失ったため2026-08-12に削除した**（[Revision 36](power-budget-history.md#revision履歴)） | **文献値。実測前** |
+| ESP32 3V3出力 | ADXL345（accelerometer） | 1 | 140µA typ（ODR ≥ 100Hz。standbyは0.1µA typ） | **TBD**（`HW-TBD-025`(b)） | **TBD**（`HW-TBD-025`(b)） | 消費電流の出典は[ADXL345 Data Sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/adxl345.pdf) Rev. G Table 1 page 4およびTable 7 page 13（**data rate別の表で最大は140µAである。ただしtyp値であり、datasheetにmax欄は無い**）。**旧記載はDigi-Keyの解説記事を出典としていたが、2026-08-12にメーカー一次資料へ差し替えた**（[Revision 37](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)）。**Logic 5V railへは直結しない。****確認前の安全規則である**（ICの動作上限3.6Vも絶対最大定格3.9Vも超えうるため。**IC定格だけからはmodule boardの許容入力電圧は決まらない**）。**moduleへ入れてよい電圧の判定は、module上の部品の現物確認を加えて済んでいる**（[HW-TBD-004](tbd-register.md#hw-tbd-004)。判定の出所と承認は[元の行全文](tbd-register-history.md#hw-tbd-004)。ここへ再掲しない）。**headerからICまでの経路は未確認のまま残る**（同行）。**旧記載の「M-06724はregulator非搭載のため3.3V直結必須」は、根拠資料（秋月 商品ページ。現在404）を失ったため2026-08-12に削除した**（[Revision 36](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)） | **文献値。実測前** |
 | ESP32 3V3出力 | BME280（environment sensor） | 1 | 数µA〜1mA未満（測定mode時） | 無視できるほど小さい想定 | 無視できるほど小さい想定 | Bosch公式BME280データシート（一般値）。現物付属説明書の電源電圧DC1.71～3.6Vのため5V直結不可（Logic 5V railへは直結しない） | **文献値。実測前** |
 | ESP32 3V3出力 | #514の白・赤LEDと起動用pull | 各2 | TBD（白の3.3 Vでの点灯量は未確認） | 最大約24.4 mA（3.6 V、330 Ω−5%のLED枝×2と、許容差の記録が無いため5 kΩとして見積もった10 kΩ pull×2から計算した値。実測ではない。GPIOの電流が`3V3` pinを通るかは記録が無く、安全側の仮定として数えた） | 同左 | [初回デモ回路案](led-514-demo.md)。合成給電の差分計算は上の「#514のLEDを追加する場合の差分」 | 回路案・実機未確認 |
 | Servo | TowerPro SG90 | 1 | 数十〜数百mA（動作時、負荷依存） | **250 mAを予算として割り当て**（`ingressに必要な定格の見積もり`）。実測値はTBD | **動作電流としてのメーカー回答値は0.5〜2 A（負荷依存の広い範囲）。**この欄が指すtransient／peak電流そのものは未確定である（実測が要る。`HW-TBD-010`／`011`）。**`データシート値`という表記を2026-08-24に外した。****この値はメーカーが`operation current`として述べたものであり、transient／peak／stallの実測ではない**（`The operation current for our SG90 is about 0.5A - 2A.`）。**2026-08-25に、この欄の中で種別を書き分けた**（[#193](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/193)）。**値は落としていない。`TBD`へ戻したのでもない**（[PR #194](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/194)の判断は維持する）。**250 mAの予算、`確度`欄の`文献値。実測必須`、gate値はいずれも変えていない。** | [TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)（**公式のdatasheet PDFは無い。**この0.5〜2 Aは仕様表ではなくDigital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来し、**Analog側ページは`Reviews (0)`である。どちらの品かが未確定なため、variantに依存しない値として扱わない。**正は[hardware-bom.md](hardware-bom.md) `SERVO-01`） | **文献値。実測必須（`tbd-register.md` HW-TBD-010／011。model自体はHW-TBD-006で解決済み）。予算250 mAと実測の扱いは変えていない** |
@@ -3055,7 +3054,7 @@ sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026
 - **承認内容の2は依然として必要である。**MOSFETはingressに1個入るだけであり、
   **その下流の手配線区間（端子台でVBUSとGNDを入れ替える誤り）は守れない**（上表の逆接可否）。
   **2026-09-09に訂正: 「通電前の配線確認手順は、まだ書かれていない」としていたが誤りだった。**
-  同手順は前日の[Revision 72](power-budget-history.md#revision履歴)（2026-08-25）で既に作成済みであり（[`通電前の配線確認手順`](#通電前の配線確認手順)節）、この節が新設された時点で既に古かった。
+  同手順は前日の[Revision 72](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)（2026-08-25）で既に作成済みであり（[`通電前の配線確認手順`](#通電前の配線確認手順)節）、この節が新設された時点で既に古かった。
 - **実装方法（向き、ゲート抵抗の値、基板上の配置）は決めていない。**品番と定格を確定しただけである。
 - **`配線・保護表`の`逆極性保護`行は`Blocked`のままである。**`HW-TBD-030`もcloseしない。
 
@@ -3647,14 +3646,14 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 
 - **`Peak電流`や`定常電流`のしきい値との照合に、確度が未取得の読みをそのまま使わない。**
   しきい値を下回る読みは、**実電流がhardwareの上限を下回ることを証明しない。**
-  `B-2a: 3V3 pinから給電する経路`では、`MEAS-01`の読みは`U2`の出力の全体のうち`3V3` pinから外のmoduleの分だけなので、board自身とGPIOから出る負荷の上界が無い間は、確度が取れても照合に使わない（2026-12-07、#982。`B-2a: 3V3 pinから給電する経路`の`停止条件（電流）`）。
+  `B-2a: 3V3 pinから給電する経路`では、`MEAS-01`の読みは`U2`の出力の全体のうち`3V3` pinから外のmoduleの分だけなので、board自身とGPIOから出る負荷の資料の値の上界が無い間は、確度が取れても照合に使わない（2026-12-07、#982。`B-2a: 3V3 pinから給電する経路`の`停止条件（電流）`）。
 - **合否の最悪ケース余裕を出すには、range別の確度が要る（電流端子を使う場合はburden voltageも要る）。確度は未取得である。**
 - **段階B-2以降の電流gateは`Blocked`のままである。**この節はgateを開けない。
 - 代替として**特性の判っているshuntか、確度が公開されている測定器**を使う道がある。
   **どちらも未選定であり、購入待ちリストにも載せていない**（必要性が確定していないためである）。
-  **2026-09-28にshuntを選んだ（次の項目）。**確度が公開されている測定器は購入しない（同日のユーザー決定。次の項目）。
-- **2026-09-28、ユーザーが電流の測り方を決めた**（[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)のコメントに記録）。段階B-2、servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）、段階Cの電流は、手持ちのshunt（[hardware-bom.md](hardware-bom.md)の`MEAS-01`、0.1 Ω）の両端電圧から求める。DT830Bの電流端子は使わない。
-  **同日、ユーザーは測定器を追加で購入しないと決め、段階B-2の電流を、今の接続（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)・[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)で認めた構成）のまま、`MEAS-01`の両端電圧を手持ちの`DT830B`で読んで測ると決めた**（[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)のコメントに記録）。`MEAS-01`はbreadboardに挿して使い、はんだ付けしないため、抵抗値は許容差±5 %、温度係数±300 ppm/℃で扱い、校正しない（値は[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)の2026-09-28の調査コメントが、秋月の商品ページが示す資料`CementResistor.pdf`から読んだもの。同資料はメーカー名を本文に持たない）。**この扱いは、はんだ付けせずに使う場合に限る。**同資料ははんだ付け後の抵抗値の変化を±(2 %＋0.05 Ω)と規定しており、0.1 Ωに対して大きいため、段階C以降に`MEAS-01`をはんだ付けして使う場合は、この扱いを当てはめない。**`DT830B`は電圧rangeでも確度を取得できないため、測定値の確かさは評価できない。この制約は測定結果とあわせて記録する。**測った値を電流のgateの合否にどう使うかは、この節の上の規則（確度が未取得の読みを、しきい値との照合にそのまま使わない。B-2aでは、`MEAS-01`の読みは、board自身とGPIOから出る負荷の上界が無い間は、確度が取れても照合に使わない）に従う。段階B-2の実施条件（`段階B-2の測定`）の改訂は、別のPull Requestで行う。
+  **2026-09-28にshuntを選んだ（次の項目）。**確度が公開されている測定器は購入しない（次の項目）。
+- **電流の測り方**（2026-09-28に所有者が決定。[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)のコメントに記録）：段階B-2、servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）、段階Cの電流は、手持ちのshunt（[hardware-bom.md](hardware-bom.md)の`MEAS-01`、0.1 Ω）の両端電圧から求める。DT830Bの電流端子は使わない。
+  **測定器は追加で購入しない。段階B-2の電流は、今の接続（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)・[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)で認めた構成）のまま、`MEAS-01`の両端電圧を手持ちの`DT830B`で読んで測る**（同日に所有者が決定。[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)のコメントに記録）。`MEAS-01`はbreadboardに挿して使い、はんだ付けしないため、抵抗値は許容差±5 %、温度係数±300 ppm/℃で扱い、校正しない（値は[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)の2026-09-28の調査コメントが、秋月の商品ページが示す資料`CementResistor.pdf`から読んだもの。同資料はメーカー名を本文に持たない）。**この扱いは、はんだ付けせずに使う場合に限る。**同資料ははんだ付け後の抵抗値の変化を±(2 %＋0.05 Ω)と規定しており、0.1 Ωに対して大きいため、段階C以降に`MEAS-01`をはんだ付けして使う場合は、この扱いを当てはめない。**`DT830B`は電圧rangeでも確度を取得できないため、測定値の確かさは評価できない。この制約は測定結果とあわせて記録する。**測った値を電流のgateの合否にどう使うかは、この節の上の規則（確度が未取得の読みを、しきい値との照合にそのまま使わない。B-2aでは、`MEAS-01`の読みは、board自身とGPIOから出る負荷の資料の値の上界が無い間は、確度が取れても照合に使わない）に従う。段階B-2の実施条件（`段階B-2の測定`）の改訂は、別のPull Requestで行う。
 
 **この節が定めたのは、`MEAS-01`の両端電圧を電圧rangeで読む方式までである（2026-09-28の決定）。**読みを合否に使える条件は定めていない。
 **それは`電流の測定点と読みの確かさの基準`が`#525`へ送っている。**
@@ -4030,7 +4029,7 @@ PiのconnectorとPCB traceを通る。
 | 項目 | 定義した規則 | 数値 | **確定／従属／一次資料無し** | 状態 |
 |---|---|---|---|---|
 | **(a)** Pi入力で許容する最低電圧 | Piの入力端で、メーカーが示す動作範囲の下限を下回らないこと | **対象外**（2026-09-06。**下記`(a)を要件から外す（2026-09-06、PM決定）`のとおり、受け入れ試験の閾値として要求しない**） | **一次資料無し。**この点は変わらない（下記`(a)の一次資料は存在しない`）。**PM（`deskcat-f2`）が2026-09-06に、要件から外す決定を下した**（Owner `Joint`。[HW-TBD-028](tbd-register.md)） | **対象外。**一次資料に最低電圧も許容範囲も無いことを確認したうえで、受け入れ試験の閾値としては要求しないと決定した（下記`(a)を要件から外す（2026-09-06、PM決定）`） |
-| **(b)** ESP32入力／3.3 Vで許容する最低電圧 | 2つに分ける。**ESP32 boardの5 V入力**はboard上regulatorが3.3 Vを出し続けられる入力電圧を下回らないこと。**3.3 V rail**は`3.3 V railの許容電圧範囲`の下限を下回らないこと | 5 V入力: **4.6 V**（**2026-08-15に現物の`U2`＝UMW `LD1117-3.3`のdatasheetによる値になった。**`IOUT = 1 A`（この品の定格上限）でのdropout最大1.30 Vから導いており、より軽い負荷なら要求は下がる）。3.3 V rail: `許容電圧範囲`行の下限に従う（**再掲しない**） | **2つに分かれる。****5 V入力側は確定**（現物の`U2`のdatasheetによる。ただし`3V3`から取ってよい電流の上限は`HW-TBD-023`(a)に従属し、**閾値として公表するかは未判断**）。**3.3 V rail側は従属**（`HW-TBD-025`(a)と`HW-TBD-004`）。**あわせて`PROT-OC-01`のPTCが5 V経路へ直列の電圧降下を持ち込む**（初期抵抗0.065〜0.115 Ω・トリップ後0.17 Ωから、1 Aで115〜170 mV相当。**2026-08-26にPTCへ変更してから抵抗が上側へ寄る点が新たに効く**（トリップを繰り返すたびに上側へ寄る）。`方式をPTCへ変更した（2026-08-26、人間の判断）`） | 5 V入力は**現物の一次資料に基づく**（`HW-TBD-023`(b)(c)は2026-08-15に確定）。**ただし`3V3`から取ってよい電流の上限は別途未確定である**（`HW-TBD-023`(a)）。**3.3 V railの下限は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値であり、同節の`この3.234 Vを「無条件の保証最小出力」として扱わない`を併せて読む**）。**2026-09-08に訂正した。**それ以前は「3.3 V railは確定しない（`暫定値の下限は、そのままでは成立しない`の3経路）」と書いており、[Revision 88](power-budget-history.md#revision履歴)を反映していなかった。**残るのは`HW-TBD-004`（module一般としての受け入れ電圧範囲）であって、railの下限ではない。****(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
+| **(b)** ESP32入力／3.3 Vで許容する最低電圧 | 2つに分ける。**ESP32 boardの5 V入力**はboard上regulatorが3.3 Vを出し続けられる入力電圧を下回らないこと。**3.3 V rail**は`3.3 V railの許容電圧範囲`の下限を下回らないこと | 5 V入力: **4.6 V**（**2026-08-15に現物の`U2`＝UMW `LD1117-3.3`のdatasheetによる値になった。**`IOUT = 1 A`（この品の定格上限）でのdropout最大1.30 Vから導いており、より軽い負荷なら要求は下がる）。3.3 V rail: `許容電圧範囲`行の下限に従う（**再掲しない**） | **2つに分かれる。****5 V入力側は確定**（現物の`U2`のdatasheetによる。ただし`3V3`から取ってよい電流の上限は`HW-TBD-023`(a)に従属し、**閾値として公表するかは未判断**）。**3.3 V rail側は従属**（`HW-TBD-025`(a)と`HW-TBD-004`）。**あわせて`PROT-OC-01`のPTCが5 V経路へ直列の電圧降下を持ち込む**（初期抵抗0.065〜0.115 Ω・トリップ後0.17 Ωから、1 Aで115〜170 mV相当。**2026-08-26にPTCへ変更してから抵抗が上側へ寄る点が新たに効く**（トリップを繰り返すたびに上側へ寄る）。`方式をPTCへ変更した（2026-08-26、人間の判断）`） | 5 V入力は**現物の一次資料に基づく**（`HW-TBD-023`(b)(c)は2026-08-15に確定）。**ただし`3V3`から取ってよい電流の上限は別途未確定である**（`HW-TBD-023`(a)）。**3.3 V railの下限は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値であり、同節の`この3.234 Vを「無条件の保証最小出力」として扱わない`を併せて読む**）。**2026-09-08に訂正した。**それ以前は「3.3 V railは確定しない（`暫定値の下限は、そのままでは成立しない`の3経路）」と書いており、[Revision 88](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を反映していなかった。**残るのは`HW-TBD-004`（module一般としての受け入れ電圧範囲）であって、railの下限ではない。****(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
 | **(c)** 最大定常ripple | 下記`(c)(d)の導出規則`。DC設定誤差とrippleを足した**瞬時値**が許容電圧範囲の内側に収まること | **数値は従属**（ESP32側）。**Pi側は対象外** | **従属。**ESP32側の数値は(b)の下限に従属する。**合否判定はさらに`HW-TBD-034`に従属する**（未観測区間があるため、閾値が確定しても測定値から合格を導けない）。**Pi側は(a)が対象外のため、恒久的に数値を持てない**（下記`(a)を要件から外す（2026-09-06、PM決定）`） | ESP32側は(b)の下限が決まるまで確定しない。**Pi側は対象外（2026-09-06）** |
 | **(d)** 最大transient droopと継続時間 | 同上にdroopを加える。**許容するdroopの深さは許容電圧範囲の下限まで**であり、**そこを外れた状態の許容継続時間は0である** | **深さは従属（ESP32側）。Pi側は対象外。継続時間は0で確定** | **2つに分かれる。****継続時間0は確定済み**（この行で唯一の確定値である。**(a)を要件から外しても変わらない**）。**深さはESP32側が(b)に従属し、Pi側は(a)が対象外のため恒久的に数値を持てない。**合否判定はさらに`HW-TBD-034`に従属する | ESP32側の深さは(b)に従属。**Pi側は対象外（2026-09-06）**。継続時間0は確定のまま |
 | **(e)** connector／wireで許容する最大温度上昇 | 経路上の各部品について、**そのメーカーが許容電流を定義した温度上昇条件**を超えないこと。経路の上限は各部品の値の最小値とする | **数値は従属** | **従属。**`HW-TBD-021`／`HW-TBD-022`／`HW-TBD-007`。**2026-08-26に`HW-TBD-021`の方式がヒューズ＋ホルダからPTCへ変更されたため**（`方式をPTCへ変更した（2026-08-26、人間の判断）`）、**以前ここに記録していた「ヒューズホルダ（`FUC-03A`）は定格が一次資料に無く、従属先が解けても数値が出ない」という一次資料無し要素は無くなった。**PTCはスルーホール品を基板へ直付けするため、ホルダという経路要素自体が存在しない。**ただし(e)全体の従属状態は変わらない。**`HW-TBD-021`／`HW-TBD-022`／`HW-TBD-007`の他の経路要素（嵌合接点、`CABLE-PI-PWR-01`等）は引き続き未選定・未確認である | 経路部品が未選定（`HW-TBD-021`／`HW-TBD-022`／`HW-TBD-007`）。**一次資料に無い温度上昇値を代わりに置かない** |
@@ -4198,8 +4197,8 @@ samplingが止まる区間**と、**burst captureのwindowの外**も観測で�
 | 項目 | 測れる段階 | 測定のgate | **合否判定** |
 |---|---|---|---|
 | (a) Pi入力の最低電圧 | **段階A**（Piを単体でアダプターから起動） | **DMMで直流値を読むだけなら不要**（追加購入も不要）。**`ADC-5V`でdroopまで見るならdividerの実装と検証が要る**（抵抗は入手済み。実装と検証が残る）。**[#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247)の診断作業としての観測は、以下の合否判定と無関係に行える** | **対象外（2026-09-06、PM決定。復帰条件を満たすまで合否判定なし）。**閾値`HW-TBD-028`(a)を受け入れ試験の要件から外したため（`(a)を要件から外す（2026-09-06、PM決定）`）。復帰条件（可変電源の調達、またはPi Zero W向け一次資料の公開）が満たされない限り、この項目の合否は判定しない |
-| (b) ESP32入力／3.3 Vの最低電圧 | 5 V入力側は**段階B-1**。3.3 V rail側は周辺moduleを足す**段階B-2** | 段階B-1は**不要**。段階B-2は**必要** | **Blocked。**5 V入力側の4.6 Vは**2026-08-15に現物の`U2`のdatasheetによる値になった**ため、部品未確認を理由とするBlockedは解消した（閾値として確定させるかは`HW-TBD-028`で扱う）。**3.3 V rail側の閾値は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値である**）。**2026-09-08に訂正した。**それ以前は「閾値そのものが未確定」と書いており、[Revision 88](power-budget-history.md#revision履歴)を反映していなかった。**この項目が引き続きBlockedである理由は閾値の不在ではなく、下記の未観測区間である。****加えて、測定系がESP32自身であることによる未観測区間がある**（`HW-TBD-034`）。**(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
-| (c) 最大定常ripple | 段階A／B-1で各railを単独で、段階Cで合成後を測る。**両者を混ぜない** | **段階を問わず`ADC-5V`／`ADC-3V3`のdivider（10 kΩ／10 kΩ）の実装と検証が要る。**rippleはDMMでは捉えられず、この文書が定める測定手段はADC loggingだけである。**抵抗は入手済みであり**（`hardware-bom.md`の`MEAS-01`）、**残るのは実装と検証である。**段階Cはこれに加えて段階Cのgateが要る | **ESP32側はBlocked。**5 V入力側と3.3 V rail側の下限はいずれも確定しているが（3.3 V railは`3.3 V rail下限の設計判断`節。**2026-09-08に訂正した。**それ以前は「下限が決まらないと不等式を評価できない」と書いており、[Revision 88](power-budget-history.md#revision履歴)を反映していなかった）、**下限が決まっても、未観測区間があるため測定値から合格を導けない**（`HW-TBD-034`）。**Pi側は対象外**（(a)を要件から外したため。`(a)を要件から外す（2026-09-06、PM決定）`） |
+| (b) ESP32入力／3.3 Vの最低電圧 | 5 V入力側は**段階B-1**。3.3 V rail側は周辺moduleを足す**段階B-2** | 段階B-1は**不要**。段階B-2は**必要** | **Blocked。**5 V入力側の4.6 Vは**2026-08-15に現物の`U2`のdatasheetによる値になった**ため、部品未確認を理由とするBlockedは解消した（閾値として確定させるかは`HW-TBD-028`で扱う）。**3.3 V rail側の閾値は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値である**）。**2026-09-08に訂正した。**それ以前は「閾値そのものが未確定」と書いており、[Revision 88](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を反映していなかった。**この項目が引き続きBlockedである理由は閾値の不在ではなく、下記の未観測区間である。****加えて、測定系がESP32自身であることによる未観測区間がある**（`HW-TBD-034`）。**(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
+| (c) 最大定常ripple | 段階A／B-1で各railを単独で、段階Cで合成後を測る。**両者を混ぜない** | **段階を問わず`ADC-5V`／`ADC-3V3`のdivider（10 kΩ／10 kΩ）の実装と検証が要る。**rippleはDMMでは捉えられず、この文書が定める測定手段はADC loggingだけである。**抵抗は入手済みであり**（`hardware-bom.md`の`MEAS-01`）、**残るのは実装と検証である。**段階Cはこれに加えて段階Cのgateが要る | **ESP32側はBlocked。**5 V入力側と3.3 V rail側の下限はいずれも確定しているが（3.3 V railは`3.3 V rail下限の設計判断`節。**2026-09-08に訂正した。**それ以前は「下限が決まらないと不等式を評価できない」と書いており、[Revision 88](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を反映していなかった）、**下限が決まっても、未観測区間があるため測定値から合格を導けない**（`HW-TBD-034`）。**Pi側は対象外**（(a)を要件から外したため。`(a)を要件から外す（2026-09-06、PM決定）`） |
 | (d) 最大transient droopと継続時間 | **段階C**（servo起動過渡を含む）。段階A／B-1では出ない | **必要。**段階Cのgateに加えて、(c)と同じく`ADC-5V`／`ADC-3V3`のdividerの実装と検証が要る（抵抗は入手済み） | **継続時間0は確定している。**ESP32側の深さの下限も(b)のとおり2026-09-06に確定した。**この項目が引き続きBlockedである理由は下限の不在ではなく、sample間・reset中・capture window外の未観測区間があるため、「継続時間0」規則をsampleした測定値から合格にできないことである**（`(c)(d)の導出規則`、`ESP32自身のADCは測定対象から独立していない`、`HW-TBD-034`）。**Pi側の深さは(a)を要件から外したため対象外** |
 | (e) connector／wireの最大温度上昇 | **段階C**。`HW-TBD-021`／`HW-TBD-022`の部品が揃ってから | **必要** | **Blocked。**経路部品が未選定で、比較対象となるメーカー定義の温度上昇条件が存在しない |
 
@@ -4282,6 +4281,6 @@ rippleはDMMで代替できない。
 
 ## Revision履歴
 
-[従来のRevision履歴](power-budget-history.md#revision履歴)を参照する。過去の番号・日付・根拠は保持し、
+[従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を参照する。過去の番号・日付・根拠は保持し、
 重複した93も再採番しない。今後は手動連番を追加せずGitのcommitとIssue／PRで版を識別する。
 部品・配線・実験のrevisionとは別であり、それらの識別は続ける。

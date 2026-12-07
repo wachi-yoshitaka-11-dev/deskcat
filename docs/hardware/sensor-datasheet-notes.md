@@ -182,13 +182,13 @@ ICの値はメーカーdatasheetで決まるが、module boardの値（jumper構
 | [Analog Devices ADXL345製品ページ](https://www.analog.com/en/products/adxl345.html) | curlは上行と同じく失敗する。**このURL自体をブラウザで開いたことは確認していない**（`analog.com`のブラウザ経由の取得はdatasheet PDFで確認した）。[hardware-bom.md](hardware-bom.md) `ACCEL-01`が公式文書欄に載せているURLと同じである |
 | 秋月 M-06724 商品ページ | **404**（`gM-06724`／`g106724`とも） |
 | [Octopartがhostする ADXL345 Data Sheet](https://datasheet.octopart.com/ADXL345BCCZ.-Analog-Devices-datasheet-43345133.pdf) | **2026-08-12にcurlで取得した。Rev. E**（`/Author: Analog Devices, Inc.`、作成日2015-05-28、40page）。**公式Rev. Gとの差分照合に用いた。電気的特性はRev. Gと一致した**（Rev. G の`REVISION HISTORY`によれば`5/2022—Rev. F to Rev. G`の変更はpackage情報と推奨はんだ付けprofileのみである） |
-| [SparkFunがhostするADXL345 Data Sheet](https://www.sparkfun.com/datasheets/Sensors/Accelerometer/ADXL345.pdf) | **Rev. 0**（作成日2009-05-29、24page）。2026-08-12に開けた。**[Revision 4](sensor-datasheet-notes-history.md#revision履歴)の時点ではこれが唯一開けた版であり、下表の値の出典であった。現在は公式Rev. Gを正とする**（差は下記のとおり） |
+| [SparkFunがhostするADXL345 Data Sheet](https://www.sparkfun.com/datasheets/Sensors/Accelerometer/ADXL345.pdf) | **Rev. 0**（作成日2009-05-29、24page）。2026-08-12に開けた。**[Revision 4](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sensor-datasheet-notes-history.md#revision履歴)の時点ではこれが唯一開けた版であり、下表の値の出典であった。現在は公式Rev. Gを正とする**（差は下記のとおり） |
 | Mouser mirror（`mouser.com/datasheet/2/609/ADXL345-1517570.pdf`） | **取得できない。**curlはHTTP 200を返すが、実体はPDFではなく`Access to this page has been denied.`のHTMLである（2026-08-12確認） |
 
 **下表のICの値は、公式のRev. Gで確認した範囲である（ただし`tap検出のregister`行は、Rev. 0で読んだ値で、page番号もRev. 0のものである。`揺れ検出のregister`行は、Rev. Eで読んだ値で、Rev. Gとは照合していない）。**page番号はRev. Gのもので、
 PDFのpage indexと印字page（`Rev. G | N of 36`）は一致する。
 
-**Rev. 0（[Revision 4](sensor-datasheet-notes-history.md#revision履歴)までの出典）とRev. Gには差がある。**
+**Rev. 0（[Revision 4](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sensor-datasheet-notes-history.md#revision履歴)までの出典）とRev. Gには差がある。**
 
 | 項目 | Rev. 0 | Rev. G |
 |---|---|---|
@@ -499,5 +499,5 @@ M-06724に何が実装済みかが未確認である以上、外付けの要否�
 
 ## Revision履歴
 
-[従来のRevision履歴](sensor-datasheet-notes-history.md#revision履歴)を参照する。
+[従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sensor-datasheet-notes-history.md#revision履歴)を参照する。
 今後は手動連番を追加せず、GitのcommitとIssue／PR・実験ログで版を識別する。
