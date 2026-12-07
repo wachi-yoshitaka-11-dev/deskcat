@@ -147,7 +147,7 @@ module lcd_slack_checks() {
                          tops[i] >= 120 ? ">= 120" : tops[i],
                          tops[i] < NECK_CABLE_MAX + 1 ? str("（NECK_CABLE_MAX＋1＝", NECK_CABLE_MAX + 1, " より下。下限を割る）") : ""));
             assert(min(tops) >= NECK_CABLE_MAX + 1, str("1° おきの走査で、いちばん低い角度 ", min(tops), " が NECK_CABLE_MAX＋1＝",
-                   NECK_CABLE_MAX + 1, " より下（どこかの束で、上限の候補までに LCD の線の余りが下限を割る）"));
+                   NECK_CABLE_MAX + 1, " より下（どこかの束で、NECK_CABLE_MAX までに LCD の線の余りが下限を割る）"));
         }
         for (bd = LCD_BUNDLE_DS) {
             s0 = worst(0, bd);

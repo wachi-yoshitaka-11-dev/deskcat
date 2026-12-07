@@ -461,7 +461,7 @@ assert(is_list(LCD_BUNDLE_DS) && len(LCD_BUNDLE_DS) > 0, "LCD_BUNDLE_DS は [ ] 
 // LCD_TIE_EDGE_TOL を入れた値。束 5 と 8 で決まる。入れる前は 81° だった）から 1° 下げた
 // （毎回の assert は 5° おき。1° おきは SCAN_THETA のときに assert する）
 // （判断：TL）。`TBD`：モデルの値であり、束の太さを測って数え直し、通電せず出力軸も回さずに、ホーンを軸に付けずに（付いていれば外して）、頭を首の軸の位置で回して確かめるまで確定しない。
-// #18 へは確定値ではなく上限の候補として申し送る（enclosure-and-neck.md）。
+// #18 の可動域の上限の候補ではない。可動域は #18 が Hardware Safety Policy の「値の決め方」で確かめて決める（enclosure-and-neck.md）。
 NECK_CABLE_MAX = 78;       // [計算]
 LCD_HEADER_X = LCD_PCB.x / 2 - 2; // [選択] LCD の header の pin の x（基板の右の端から 2。測っていない）
 LCD_HEADER_PINS = 14;      // [資料] MSP2807 の 14 pin
