@@ -334,6 +334,61 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
+    def test_claude_hook_does_not_skip_the_scan_for_help_in_a_value_position(self):
+        """値の位置などの `--help`／`-h` で、本文と件名の走査が抜けない（#977）。
+
+        直す前の `develop`（`78b0856`）では、下の止める形はどれも素通りした。gh はその語を
+        値として読むか、後の `--help=false` を採るか、shell が redirect の先として消すので、
+        help を出さずに投稿しうる。
+        """
+        value = private_address()
+        for command in (
+            f'gh issue comment 5 --body "{value}" --title --help',
+            f'gh issue create --title "{value}" --body -h',
+            f'gh pr create --title t --body "{value}" --base --help',
+            f'gh pr comment 5 -b "{value}" -R -h',
+            f'gh issue edit 5 --title "{value}" --add-label --help',
+            f'gh pr review 5 --comment -b "{value}" --help --help=false',
+            f'gh issue comment 5 --body "{value}" > --help',
+        ):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn("Publication scan blocked GitHub text", result.stdout)
+                self.assertNotIn(value, result.stdout + result.stderr)
+        # 本文が値の位置の `--help` そのものでも、読める本文として走査して通す。
+        for command in ("gh issue comment 5 --body --help", "gh pr create --title -h --body safe"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("NOT checked", result.stderr)
+        # 本当の help は、今のとおり走査せずに通す。
+        for command in ("gh issue comment --help", "gh pr create -h", "gh issue comment 5 --help",
+                        "gh pr review -h", "gh -R o/r issue edit --help"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Publication scan", result.stderr)
+        # ほかの option と並べた help は、本文が無ければ止め、`--help` だけで引くよう案内する。
+        result = self._hook("gh pr create --fill --help")
+        self.assertIn('"permissionDecision": "deny"', result.stdout)
+        self.assertIn("--help", result.stdout)
+        # shell が `-` で始まる語に書き換えうる語（glob、tilde）があれば、help と見なさない。
+        for command in ("gh issue comment 5 --help *", "gh issue comment 5 --help [-]-body=x",
+                        "gh issue comment 5 --help ?", "gh issue comment 5 --help ~ ~-",
+                        "gh issue comment 5 --help ~+"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn("was not read as help", result.stdout)
+        # 番号・URL・branch 名と並べた help は、今のとおり通す。
+        for command in ("gh pr comment https://github.com/o/r/pull/5 --help",
+                        "gh pr edit fix/977-x --help"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()

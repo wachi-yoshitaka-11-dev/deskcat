@@ -1,4 +1,4 @@
-//! [Issue #514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の追加LEDの
+//! 追加LEDの
 //! bring-up。`LED-COMM`（白、GPIO2）と`LED-REACT`（赤、GPIO5）を駆動する。どちらもHighで点灯する。
 //!
 //! **製品build（featureなし）、`link-gap-20`単独、`no-touch-487,led-no-touch-514`、`bringup-led-514` feature付きbuildがcompileする（`no-touch-487`単独は持たない）。**それ以外の試験buildは

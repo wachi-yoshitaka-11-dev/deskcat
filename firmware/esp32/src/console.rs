@@ -4,21 +4,18 @@
 //! `bench-servo-test-17`はservoを動かす前の確認の語を読み（`main.rs`の`wait_for_bench_confirmation`）、
 //! `touch-sample-14`は操作の区切りの`MARK`を別threadで読む（`crate::touch`のmodule doc））。Pi–ESP32 protocol streamは
 //! UART0を使わず、`main.rs`がUART0以外のUARTを`PI-UART-TX`（GPIO13）／
-//! `PI-UART-RX`（GPIO14）へ割り当てて使う（[#487]。pinと接続の条件の正は
+//! `PI-UART-RX`（GPIO14）へ割り当てて使う（pinと接続の条件の正は
 //! `docs/hardware/gpio-assignment.md`の`Pi–ESP32間のtransport`節）。そのため
 //! どのbuildでも、`init_log_mode`が
 //! `esp_idf_svc::log::EspLogger`を初期化し、logはUART0へ出る（ESP-IDFのconsoleがUART0で
 //! あることは、debug profileで生成された`sdkconfig`で確かめた。範囲は
 //! `docs/protocol/esp32-pi-protocol.md`§2）。
 //!
-//! **[#487]より前、Pi linkを持つbuild（`pi-protocol-mode`。#487で廃止した）はUART0をprotocol streamへ使い、loggingを
-//! 止めていた**（[#446]、`silence_logging`）。Pi linkがUART0から外れたため、
-//! loggingを止める理由は無くなり、`silence_logging`は削除した。
+//! Pi linkはUART0を使わないので、Pi linkを持つbuildもloggingを止めない。
 //!
 //! # Pi linkを持つbuildを実際のPi hostへ接続する範囲
 //!
-//! Pi linkを持つのは、`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）以外のすべてのbuild（製品buildである既定buildを含む）
-//! である（#487。`main.rs`のmodule doc「buildの構成」）。
+//! 製品buildである既定buildはPi linkを持つ。どのbuildが持つかは`main.rs`のmodule doc「buildの構成」節が持つ。
 //!
 //! **接続してよい場面と条件は、`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`が
 //! 持つ**（とくに条件3（つないでよい試験）と条件5（給電の構成））。**ここへ書き写さない。**
@@ -40,7 +37,7 @@
 //! (2) 受信経路がsoftware ring buffer（512 byte、
 //! `config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`）を溢れさせずに動くかは、buildでは
 //! 示せず実機でしか確認できない（同定数のdoc「容量の根拠」参照）。**こちらは
-//! 未確認のまま残っている項目である。**#487から、UART driverのevent（ring bufferの満杯、FIFOの
+//! 未確認のまま残っている項目である。**UART driverのevent（ring bufferの満杯、FIFOの
 //! 溢れ）を数えてhealth snapshotの行へ出す**（`main.rs`の`drain_uart_events`）。ただし数えた回数は
 //! 起きた回数の下限であり（同関数のdoc「数えられない場合」）、**0件でも溢れなかったことの証明には
 //! ならない。**実機で`boot`→ACKが成立しても、同じく溢れなかったことの根拠にはならない。
@@ -53,9 +50,6 @@
 //!
 //! §2との関係、既知の逸脱、行長・line endingの扱いは
 //! `docs/protocol/esp32-pi-protocol.md`§2が正本として持つ。
-//!
-//! [#446]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446
-//! [#487]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487
 
 /// debug logを初期化する（module doc参照）。
 pub fn init_log_mode() {

@@ -1,4 +1,4 @@
-//! ADXL345のtap検出を、main loopの中で周期的に読む（[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)、F1）。
+//! ADXL345のtap検出を、main loopの中で周期的に読む。
 //!
 //! 製品buildと`tap-21`試験buildがこのmoduleを使う。起動時のI2C bring-upが返す`I2cDriver`を持ち続け、
 //! [`TapDetector::configure`]でtap検出を設定し、[`TapDetector::poll`]が[`POLL_INTERVAL_MS`]ごとに
@@ -13,7 +13,7 @@
 //! ADXL345のDevice IDが`0xE5`のとき（製品buildは`main.rs`の`start_product_sensors`、`tap-21`付き試験buildは`start_tap`が確かめる）、
 //! `TapDetector`が起動時のI2C bring-upの`I2cDriver`を持つ。**一致しなければ何も書かず、`TapDetector`を作らない。**
 //! `tap-21`付き試験buildは、このとき`I2cDriver`も手放す。
-//! **製品buildは、同じ`I2cDriver`を`crate::env_report::EnvReporter`と共有する**（`crate::i2c_bus`。#487）。
+//! **製品buildは、同じ`I2cDriver`を`crate::env_report::EnvReporter`と共有する**（`crate::i2c_bus`）。
 //! **製品buildは、Device IDが一致しなくても`I2cDriver`を手放さない**（`EnvReporter`が持ち続ける）。
 //! 共有しても、tapのbitは読むまで残るので、envのtransactionが挟まってもtapの検出は落ちない（読みが遅れるだけである）。
 //! `tap-21`付き試験buildは、envと共有しない（今は誰も`ENV-01`を読まない）。

@@ -1,4 +1,4 @@
-//! 不正・高rateの入力に対する受信器の上限と復帰のtest（Issue #24）。
+//! 不正・高rateの入力に対する受信器の上限と復帰のtest。
 //!
 //! `protocol_framing.rs`は1件ずつの境界を、`protocol_conformance.rs`は1行ずつの分類を確かめる。このtestが足すのは、
 //! **混ぜて大量に流したときの性質**である。

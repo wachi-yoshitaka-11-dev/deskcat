@@ -6,7 +6,7 @@
 //! # 値の扱い
 //!
 //! 矩形の座標と色、[`MAX_TRANSITION_MS`]は**表示の見た目と受理の上限であり、安全要件の5項目に効かない。**
-//! 最小の図形で始めた暫定の値である。デザインは後で決める（#21の決定。コンセプト画像に沿う）。
+//! 最小の図形で始めた暫定の値である。デザインは後で決める（コンセプト画像に沿う）。
 //! 画面の寸法は`firmware/esp32/src/display.rs`の`WIDTH`／`HEIGHT`の複製であり、firmware側が
 //! 一致を検査する。
 
@@ -52,7 +52,7 @@ pub struct Rect {
 }
 
 /// コメント（`show_text`）を出す下の帯の上端。帯は`TEXT_BAND_TOP`から画面の下端まで（高さ[`TEXT_BAND_HEIGHT`]）。
-/// 表情の矩形は全部これより上にあり、表情を描いても帯は塗られない（#743）。
+/// 表情の矩形は全部これより上にあり、表情を描いても帯は塗られない。
 pub const TEXT_BAND_TOP: u16 = 212;
 /// コメントの帯の高さ。
 pub const TEXT_BAND_HEIGHT: u16 = SCREEN_HEIGHT - TEXT_BAND_TOP;
@@ -179,10 +179,10 @@ const WORRIED: [Rect; 14] = [
 /// `name`の表情を塗る矩形を、塗る順に返す。先頭は、コメントの帯より上の背景である。表情の矩形は帯にかからない。
 ///
 /// 今の`ExpressionName`のvariantには、すべて`Some`を返す。`ExpressionName`は`non_exhaustive`だが、
-/// 同じcrateの中（`protocol`）にあるため、この`match`には効かない。variantを足すと、ここがcompile errorになる（#903）。
+/// 同じcrateの中（`protocol`）にあるため、この`match`には効かない。variantを足すと、ここがcompile errorになる。
 /// `None`は、表情を持たない名前を拒否する将来の防御として型に残している。拒否するのは[`judge`]の経路である
 /// （`ErrorCode::InvalidPayload`を返す）。firmwareの描画（`FaceDrawer::show`、`touch_lcd.rs`）は、
-/// [`Painter::new`]の`None`を拒否しない（#903）。
+/// [`Painter::new`]の`None`を拒否しない。
 #[must_use]
 pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {
     match name {
@@ -232,7 +232,7 @@ pub enum DisplayState {
 ///
 /// - `ErrorCode::OutOfRange`: `transition_ms`が[`MAX_TRANSITION_MS`]を超える。
 /// - `ErrorCode::InvalidPayload`: 名前に対応する表情が無い。今のvariantはすべて表情を持つので、この経路には届かない
-///   （[`shapes`]の`None`と同じく、将来の防御として残している。#903）。
+///   （[`shapes`]の`None`と同じく、将来の防御として残している）。
 /// - `ErrorCode::StaleSession`: `sid`が現在のPi sessionでない。
 /// - `ErrorCode::HardwareUnavailable`: 表情を描かない構成である（`face-21`を持たないbuild。待っても受け付けられない。§7）。
 /// - `ErrorCode::Busy`: LCDがbring-upの試験で塞がっている（終われば受け付けられる。§7）。

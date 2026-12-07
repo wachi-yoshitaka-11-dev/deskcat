@@ -1,8 +1,8 @@
 //! `TOUCH-01`（XPT2046）の読み出し。3 つの型がある。bus はどれもこの main-loop task が使う。
 //!
 //! - [`StrokeDetector`]：製品 build の撫での判定。状態機械（`deskcat_core::sensor::touch::TouchTracker`）で撫でを判定し、呼び出し側が
-//!   `head_touched` を Pi へ送る（#21）。
-//! - [`TouchSampler`]：#14 の試験 build（`touch-sample-14`、`touch-lcd-14`）の raw 読み出し。下の段落と「出力と、確かめていないこと」。
+//!   `head_touched` を Pi へ送る。
+//! - [`TouchSampler`]：試験 build（`touch-sample-14`、`touch-lcd-14`）の raw 読み出し。下の段落と「出力と、確かめていないこと」。
 //! - [`IdleTouch`]：LCD を描く試験 build と `no-touch-487` が、touch を読まずに持つ device。
 //!
 //! 制御 byte と 3 byte 応答の復号は `deskcat_core::sensor::touch` が持つ（host test 済み。ここへ再掲しない）。
@@ -50,7 +50,7 @@
 //! `T_IRQ` の level と X/Y/Z の値の関係は、`EXP-038` の観測（`irq_low=1` の 201 sample と idle の sample）に限り、一般化していない。
 //! `T_IRQ` は poll で読み、ISR は使わない（資料は、制御 byte を送る間は `PENIRQ` が無効になるため、割り込みを mask するよう勧める）。
 //!
-//! # 操作との突き合わせ（#14 条件 6）
+//! # 操作との突き合わせ
 //!
 //! 上の raw の log に加えて、2 つを出す。どちらも操作と `T_IRQ` を時刻（起動からの ms）で突き合わせるためで、しきい値や判定には使わない。
 //!
@@ -129,12 +129,37 @@ pub const STROKE_TRAVEL: u32 = 600;
 /// 外れても、撫でに`Surprised`が混ざるか、離れた直後の本物の叩きを落とすだけで、何も壊れない）。
 /// **根拠は机上の再集計である。**`EXP-044`の旧buildのlogを実機側が再集計したところ、離れてから600・820 msにtapが出ていた（2件。`Happy`を上書きしうる位置）。
 /// さらに、離れてから1000 ms以上〜3秒に出るtap（7件）のうち、離れて1020 ms・2180 msの2件は、直前3秒以内に`Happy`が受理されていた。
-/// 集計のscriptと原本は、この値を決めた時点で他の担当は開いていない。**実測の窓ではない。**当初の250 msでは止まらず、1000 msでも1020・2180 msの2件が残るため3000 msにした。
+/// 集計のscriptと原本は、ほかの担当が確かめていない。**実測の窓ではない。**250 msでは止まらず、1000 msでも1020・2180 msの2件が残るため3000 msにする。
 /// **値は、Pi側の`Happy`の保持時間（`apps/deskcatd/src/domain/mind.rs`の`Timing::MVP`の`happy_hold_ms`）に合わせた**（撫でて`Happy`が出ている間に、撫でた後の揺れで`Surprised`に上書きされるのを止めるため）。
 /// **Pi側の値を変えたら、この値を見直す**（ここでは同期させる仕組みを作っていない）。代わりに、撫でて離れてからこの間の本物の叩きも捨てる（`dropped_touch`に数える）。デモの見え方としては許容と判断した。
 /// 接触の始まりの側は、この値ではなく`deskcat_core::sensor::tap::TAP_CONFIRM_MS`の保留が受ける（接触が「触れた」と判定される前の10〜260 msのtap）。
 /// **値は、製品buildを書き込む実機の窓で、離れた後のtapの遅れを数えてから詰める。**
 pub const TAP_HOLDOFF_AFTER_RELEASE_MS: u64 = 3000;
+
+/// 製品 build（[`StrokeDetector`]）が 1 poll で変換するチャネルの並び（`X`、`Y`、`Z1`）。[`StrokeDetector::read_sample`] はこの並びを loop で
+/// 変換し、製品 build で `convert` を呼ぶのはそこだけである。下の assert は、この並びの長さを 1 poll の変換の数として数える。
+const STROKE_CHANNELS: [Channel; 3] = [Channel::X, Channel::Y, Channel::Z1];
+/// 製品 build の 1 poll の変換の数。
+pub const STROKE_CONVERSIONS_PER_POLL: usize = STROKE_CHANNELS.len();
+/// 1 回の変換の clock の数（[`FRAME_LEN`] byte × 8）。
+const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
+
+/// 製品 build で、`XPT2046` が touch panel を駆動しうる時間の割合の上限（ppm。10 000 ppm＝1 %）。
+///
+/// 下の assert は、[`STROKE_CONVERSIONS_PER_POLL`] × 24 clock ÷ [`SPI_CLOCK_HZ`] ÷（[`POLL_INTERVAL_MS`] − 1 ms）がこの上限以下であることを
+/// compile 時に確かめる（poll の間隔、clock、[`STROKE_CHANNELS`] の数を変えて割合が上限を超えると build が止まる）。− 1 ms は、poll の時刻が ms の
+/// 切り捨て（`crate::health::Health::uptime_ms`）で、次の時刻を `now_ms` ＋ [`POLL_INTERVAL_MS`] から決め遅れを取り戻さないので、変換が平均で
+/// （[`POLL_INTERVAL_MS`] − 1 ms）に最大 1 回になるためである（割合は平均で見る）。**見るのはこの 3 つの定数だけで、
+/// [`StrokeDetector::poll`] が [`StrokeDetector::read_sample`] を 1 回だけ呼ぶことは compile 時には縛らない。**
+pub const MAX_TOUCH_DRIVE_DUTY_PPM: u128 = 10_000;
+
+const _: () = assert!(
+    // 変換の数 × clock の数 ÷ clock（Hz）÷（（間隔 − 1 ms）÷ 1000）× 10^6 ≤ 上限（ppm）を、割り算の切り捨てを避けて掛け算で比べる。
+    POLL_INTERVAL_MS > 1
+        && STROKE_CONVERSIONS_PER_POLL as u128 * CLOCKS_PER_CONVERSION * 1_000 * 1_000_000
+            <= MAX_TOUCH_DRIVE_DUTY_PPM * SPI_CLOCK_HZ as u128 * (POLL_INTERVAL_MS as u128 - 1),
+    "touch の変換の割合が MAX_TOUCH_DRIVE_DUTY_PPM を超える"
+);
 
 const STROKE_CONFIG: TouchConfig = match TouchConfig::new(
     STROKE_PRESS_THRESHOLD,
@@ -557,10 +582,14 @@ impl StrokeDetector {
         }
     }
 
+    /// [`STROKE_CHANNELS`] の順に 1 回ずつ変換する。**製品 build で `convert` を呼ぶのはこの loop だけである**（変換の数は
+    /// [`STROKE_CONVERSIONS_PER_POLL`]。compile 時の assert が見る数と同じ）。失敗した変換で止め、残りは変換しない。
     fn read_sample(&mut self) -> Result<Sample, EspError> {
-        let x = convert(&mut self.bus, &mut self.cs, Channel::X)?;
-        let y = convert(&mut self.bus, &mut self.cs, Channel::Y)?;
-        let z1 = convert(&mut self.bus, &mut self.cs, Channel::Z1)?;
+        let mut values = [0_u16; STROKE_CONVERSIONS_PER_POLL];
+        for (value, channel) in values.iter_mut().zip(STROKE_CHANNELS) {
+            *value = convert(&mut self.bus, &mut self.cs, channel)?;
+        }
+        let [x, y, z1] = values;
         Ok(Sample { pressure: z1, x, y })
     }
 

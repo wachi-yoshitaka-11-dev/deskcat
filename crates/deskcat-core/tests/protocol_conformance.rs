@@ -1,8 +1,8 @@
 //! 共有conformance fixtureに対するtest。
 //!
 //! fixtureは`tests/fixtures/`のJSON fileであり、Rust側に期待値を埋め込まない。
-//! firmware側の実装（Issue #10）が同じfileで検証できるようにするためである
-//! （#915 が固定 URL で指す元の monorepo 構成の決定「両側が共通JSON fixtureとprotocol conformance testに合格しなければならない」）。
+//! 同じfileをfirmware側の実装の検証にも使えるようにするためである。
+//! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`が読む）。
 
 use deskcat_core::protocol::{Cause, LineReceiver, Message, Outcome, decode_line, encode_line};
 use serde::Deserialize;
@@ -68,8 +68,8 @@ fn invalid_doc() -> InvalidDoc {
 
 /// fixtureが空でも成功してしまうtestにしない。
 ///
-/// 件数の下限は、#9の受け入れ条件が要求するcase群に、#527が足したcaseを加えて数えたものである。
-/// #12などがcaseを追加するため上限は設けない。
+/// 件数の下限は、要るcase群を数えたものである。
+/// caseは増えるため上限は設けない。
 #[test]
 fn fixtures_are_not_empty() {
     assert!(
@@ -179,9 +179,9 @@ fn invalid_fixtures_map_to_a_status_counter() {
 }
 
 // ---------------------------------------------------------------------------
-// byte経路（Issue #10）を通しても、`decode_line`と同じ結論になることを固定する。
+// byte経路を通しても、`decode_line`と同じ結論になることを固定する。
 //
-// #10が足したのはbyte列からlineを組み立てる層だけであり、schemaの解釈は変えていない。
+// byte経路はbyte列からlineを組み立てる層であり、schemaの解釈は持たない。
 // 同じfixtureを両方の入口へ流して、そのことを検査する。
 // ---------------------------------------------------------------------------
 

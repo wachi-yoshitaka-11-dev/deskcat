@@ -1,7 +1,6 @@
-//! #18の校正build（`bench-servo-calib-18`）に足す、加速度（`ACCEL-01`、ADXL345）のraw sampleのlog
-//! （`accel-log-18` feature。[Issue #15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)の
-//! 「サーボの振動のsample」と、[Issue #22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22)の
-//! 「サーボ自身の振動でeventを繰り返しtriggerしない」の材料を、#18の段2の窓で同時に取るためのもの）。
+//! サーボの校正build（`bench-servo-calib-18`）に足す、加速度（`ACCEL-01`、ADXL345）のraw sampleのlog
+//! （`accel-log-18` feature。「サーボの振動のsample」と、
+//! 「サーボ自身の振動でeventを繰り返しtriggerしない」の材料を、校正の段2の窓で同時に取るためのもの）。
 //!
 //! **servoの制御・`Limiter`・露出・停止の動作と順序は変えない。**`crate::servo_calib`が足すのは、
 //! 回が始まる前の[`start`]の呼び出しと、回が終わった後の[`AccelLog::stop`]の呼び出しと、

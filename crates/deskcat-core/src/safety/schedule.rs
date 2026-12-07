@@ -1,4 +1,4 @@
-//! `tick`を制御周期で刻む時刻の判定（[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)）。
+//! `tick`を制御周期で刻む時刻の判定。
 //!
 //! [`TickSchedule`]は「今`tick`を呼ぶ時刻か」と「次の期限」だけを答える。**値を持たない**
 //! （周期は呼び出し側が渡す。製品buildの周期は`TBD`で、値が無い間は作らない）。

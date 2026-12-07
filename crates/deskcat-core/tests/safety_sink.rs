@@ -1,4 +1,4 @@
-//! `admit_pi`・`admit_debug`・`drive_tick`の振る舞い（Issue #19）。
+//! `admit_pi`・`admit_debug`・`drive_tick`の振る舞い。
 //!
 //! `TEST_`の値とmotion名はこのtestだけの入力であり、`servo-safety-limits.md`の`動作制限`表の
 //! `承認値`でもhard boundでもない。このfileの値を正本へ写さない。

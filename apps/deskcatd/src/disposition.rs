@@ -131,8 +131,8 @@ const fn set_expression_rejected(code: Option<ErrorCode>) -> Disposition {
             Disposition::RetryLater
         }
         // 内容の拒否。`hardware_unavailable`は「待っても受け付けられない」（§7）。
-        // `unknown_type`のACKは、現行のfirmwareからは返らない（`firmware/esp32/src/pi_link.rs`の
-        // `other`腕は`set_expression`に応答しない。処理を足すのは#21）。返るなら、内容の拒否として止める。
+        // `unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は
+        // 逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。返るなら、内容の拒否として止める。
         _ => Disposition::StopSending,
     }
 }

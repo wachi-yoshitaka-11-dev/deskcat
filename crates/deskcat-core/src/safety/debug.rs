@@ -1,4 +1,4 @@
-//! debug consoleの1行を、motion指示へ読む（Issue #19の受け入れ条件3）。
+//! debug consoleの1行を、motion指示へ読む。
 //!
 //! 形式は`MOTION <name> <target>`（空白区切り）である。**この層は読むだけで、判定しない。**
 //! 名前がcatalogにあるか、targetが有限か、範囲の内か、clampが要るかは、

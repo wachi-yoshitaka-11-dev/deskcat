@@ -1,4 +1,4 @@
-//! `ACCEL-01`（ADXL345）の揺れの検出（`shaken`。Protocol §4.3a。Issue #685）。
+//! `ACCEL-01`（ADXL345）の揺れの検出（`shaken`。Protocol §4.3a）。
 //!
 //! tapと同じく、I2Cを知らない。Activityの設定の(address, 値)の列と、`INT_SOURCE`のActivity bitの読み方と、
 //! 「窓の中でActivityがN回立ったら揺れ」の判定と、送出の条件を返すだけである（I2Cを動かすのは`firmware/esp32`の`crate::tap`）。
@@ -15,7 +15,7 @@
 //! `THRESH_ACT`（address 0x24、unsigned、62.5 mg/LSB、0は予期しない動作になりうる）、`ACT_INACT_CTL`（address 0x27。D7が
 //! ACT ac/dc、D6〜D4が`ACT_X`／`Y`／`Z` enable）、`INT_ENABLE`と`INT_SOURCE`のD4（Activity）は、**Analog Devices ADXL345 Data Sheet
 //! Rev. E**（`datasheet.octopart.com`が配る販売店の写し。2026-11-11にPDFから文字を抽出して読んだ）による。
-//! ac結合の記述（`ACT_INACT_CTL`の節。Issue #764）は、同じRev. Eを2026-11-15に読み直した。**公式のRev. Gとは照合していない**（CLIから取得できない）。`docs/hardware/sensor-datasheet-notes.md`にも同じことを書いた。
+//! ac結合の記述（`ACT_INACT_CTL`の節）は、同じRev. Eを2026-11-15に読み直した。**公式のRev. Gとは照合していない**（CLIから取得できない）。`docs/hardware/sensor-datasheet-notes.md`にも同じことを書いた。
 //!
 //! # 値の扱い
 //!
@@ -102,7 +102,7 @@ impl ShakeConfig {
 /// - `thresh_act`＝3（187.5 mg）。`act_inact_ctl`＝`0xEE`（`Activity`も`Inactivity`も**ac結合**・X・Y）。`link`＝true。`thresh_inact`＝2（125 mg）。`time_inact`＝0。
 ///   窓2000 ms、3回、最小間隔5000 ms。
 ///
-/// **根拠（Issue #764）。**
+/// **根拠。**
 /// - 出所：Analog Devices ADXL345 Data Sheet Rev. E（モジュール冒頭の「出所」）。ac結合のActivityは、検出の開始時の加速度を基準値として、差が`THRESH_ACT`を超えたら立つ
 ///   （`ACT_INACT_CTL`の節）。dc結合は重力が閾値を超える姿勢で立ち続けうる。`EXP-065`の(c)は、傾けて揺らしたとき多くは検出せず、原因を切り分けていない。
 /// - 基準値の取り直し：datasheetはActivityの基準値の更新を直接書かない。`POWER_CTL`のLink（Link Bitの節）は、Activityの検出の開始をInactivityの検出まで遅らせる。
@@ -119,7 +119,7 @@ impl ShakeConfig {
 /// - `EXP-061`は水平のsampleで、立てた姿勢のsampleは無い。製品buildは`DATA_FORMAT`を書かず（10 bit）、`EXP-061`はfull-resである。
 /// - servoの振動での誤検出と、`shaken`がPiへ届くこと。
 ///
-/// **確定させる手段：**servoの振動のsample（#18の段2の後）と、B3を立てた姿勢での実機の静止・置き直し・揺らし（#764の受け入れ条件4）。
+/// **確定させる手段：**servoの振動のsample（#18の段2の後）と、B3を立てた姿勢での実機の静止・置き直し・揺らし。
 pub const SHAKE: Option<ShakeConfig> = Some(ShakeConfig {
     thresh_act: 3,
     act_inact_ctl: 0xEE,
@@ -352,10 +352,10 @@ mod tests {
         let config = SHAKE.expect("製品の値が入っている");
         assert!(config.is_valid());
         assert_eq!(active(SHAKE), SHAKE);
-        // ac結合（D7＝1。重力に依らない。Issue #764）で、X・Yだけ（Zを入れない）。
+        // ac結合（D7＝1。重力に依らない）で、X・Yだけ（Zを入れない）。
         assert_eq!(config.act_inact_ctl & 0b1000_0000, 0b1000_0000);
         assert_eq!(config.act_inact_ctl & ACT_AXES_MASK, 0b0110_0000);
-        // Link＋ac結合のInactivity（X・Y）で、置き直しの後に基準値を取り直す（Issue #764）。
+        // Link＋ac結合のInactivity（X・Y）で、置き直しの後に基準値を取り直す。
         assert!(config.link);
         assert_eq!(config.act_inact_ctl & 0b0000_1000, 0b0000_1000);
         assert_eq!(config.act_inact_ctl & INACT_AXES_MASK, 0b0000_0110);
@@ -469,7 +469,7 @@ mod tests {
 
     #[test]
     fn sustained_activity_without_a_quiet_read_is_not_a_shake() {
-        // 基準との差が閾値を超えたままだと、`INT_SOURCE`を読むたびにActivityが立っている（Issue #751の5）。
+        // 基準との差が閾値を超えたままだと、`INT_SOURCE`を読むたびにActivityが立っている。
         let mut f = ShakeFilter::new(TEST);
         for t in (0..1_000).step_by(10) {
             assert_eq!(f.on_activity(t, true), ShakeDecision::Counting);
@@ -594,7 +594,7 @@ mod tests {
         assert_eq!(hit(&mut f, 4_100, true), ShakeDecision::Send);
     }
 
-    // ---- 立てた（傾けた）姿勢の模擬（Issue #764）。製品の値（`SHAKE`）でADXL345のActivityを模擬し、`ShakeFilter`へ通す。 ----
+    // ---- 立てた（傾けた）姿勢の模擬。製品の値（`SHAKE`）でADXL345のActivityを模擬し、`ShakeFilter`へ通す。 ----
     //
     // **模擬はdatasheet Rev. Eの記述の読みであり、実機の挙動ではない。**読み：
     // - ac結合のActivity：検出の開始時の加速度を基準値とし、差の大きさが`THRESH_ACT`を超えたら立つ（`ACT_INACT_CTL`の節）。
@@ -796,7 +796,7 @@ mod tests {
 
     #[test]
     fn after_being_put_down_in_another_posture_rest_counts_nothing_and_shaking_is_still_counted() {
-        // 持ち上げて置き直す（#22）。起動時と別の姿勢になっても、静止は数えず、揺らすと数える。
+        // 持ち上げて置き直す。起動時と別の姿勢になっても、静止は数えず、揺らすと数える。
         let config = SHAKE.unwrap();
         for from in POSTURES {
             for to in POSTURES {

@@ -81,7 +81,7 @@ struct WireEnvelope<'a> {
 ///
 /// 返す[`ErrorCode`]は**分類**である。そのcodeを相手へ返すかどうかはこの関数では決まらない。
 /// 送出の可否は方向（§8の拒否時の動作）と§8.2の送出上限に従い、session stateを持つ
-/// 呼び出し側（Issue #11、#12）が判断する。とくに次の2つは、分類できても応答しない場合がある。
+/// 呼び出し側が判断する。とくに次の2つは、分類できても応答しない場合がある。
 ///
 /// - [`ErrorCode::LineTooLong`]は、§7により`(sid, id)`を**復元できた場合にだけ**返してよい。
 ///   復元は上限付きprefix（`PROTO-TBD-002`）に対して行う。**この関数はprefixからの
@@ -201,8 +201,8 @@ fn payload_is_object(payload: &RawValue) -> bool {
 /// # 送信前の検証
 ///
 /// serializeの前に`Message::check_shape`（crate内部）と[`Message::check_bounds`]を、
-/// **[`decode_line`]の手順6→7と同じ順で**呼ぶ。この関数が、自分のdecoderが受理しない
-/// frameをwireへ出さないための検査である。
+/// **[`decode_line`]の手順6→7と同じ順で**呼ぶ。この関数が、shapeと上限について、自分のdecoderが受理しない
+/// frameをwireへ出さないための検査である。envelopeの`v`は検査しない（[`decode_line`]が`unsupported_version`で拒む）。
 ///
 /// 順序を揃えるのは、両方に違反するframeで返るcodeを送受信で一致させるためである。
 /// 逆順にすると、`rejected`かつ`code`無しで`detail`も上限超過のACKが、encodeでは

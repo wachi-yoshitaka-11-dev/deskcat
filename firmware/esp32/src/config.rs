@@ -13,7 +13,7 @@ pub const BOARD: &str = "esp32";
 ///
 /// **暫定値である。**Protocol §5.7 が決めた `ping`（Pi→ESP32）の間隔とは別のもので（同節）、
 /// この値に一次資料の根拠は無い。
-/// serial link（#11）と session（#12）が入って用途が決まった時点で置き換える。
+/// 用途が決まった時点で置き換える。
 ///
 /// この定数が heartbeat の rate limit そのものである。**長期の出力 rate は
 /// `1 / この周期` を超えない。**保証の正確な範囲（slot ごとに 1 回 ＝ burst 1。
@@ -68,21 +68,19 @@ pub const I2C_TRANSACTION_TIMEOUT_MS: u64 = 100;
 
 /// `DISP-01`のbring-upで、単色fillの各色と向きのpatternを表示したまま保つ時間（milliseconds）。
 ///
-/// [Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)の条件2〜4
-/// （単色fill、color order、四隅とorientation）を写真で残すための待ちである。以前は各色を
-/// 描いた直後に次の色を描いていた。patternも描いた直後に`run_display_bringup`が戻り、
-/// driverのDropでbacklightが消える（`docs/hardware/experiment-log.md`の`EXP-017`。sourceの
-/// 読解による説明であり実測ではない）。どちらも、人が撮る時間が無かった。
+/// bring-upの確認（単色fill、color order、四隅とorientation）を写真で残すための待ちである。
+/// 待たないと、各色を描いた直後に次の色を描き、patternも描いた直後にdriverのDropでbacklightが消える（`docs/hardware/experiment-log.md`の`EXP-017`。sourceの読解による説明であり実測ではない）ので、
+/// 人が撮る時間が無い。
 ///
 /// **一般値である。一次資料に基づく値ではない。**表示を保つ時間は
 /// [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の安全要件5項目の
 /// いずれにも効かない。外した場合の帰結は「撮り直す」に留まる。**どの値が5項目に効くかの判定は
 /// 同policyが正本であり、ここへ5項目を再掲しない。**この待ちはbacklightの点灯時間を延ばすが、
-/// 流れる電流は変えない。`#461`の余裕解析はbacklightが点灯した状態を含む
+/// 流れる電流は変えない。電源の余裕の解析はbacklightが点灯した状態を含む
 /// （`main.rs`のmodule doc「`DISP-01`のbring-upを有効にする手順」節）。
 ///
 /// 5色とpatternの合計でこの値の6倍だけ、`run_i2c_bringup`のlog（`accel_device_id`・
-/// `env_chip_id`）が遅れて出る。**#487からは、それに描画の時間と、描画の段ごとの待ち（main loopが
+/// `env_chip_id`）が遅れて出る。**それに描画の時間と、描画の段ごとの待ち（main loopが
 /// 1段ごとに最大1 tick＝0〜10 ms待つ。描く段は約100。`crate::display_test`）が加わる**（計算であり、
 /// 実測ではない。待ちは上限の見積もりである）。
 #[cfg(feature = "bringup-display-13")]
@@ -103,7 +101,7 @@ pub const SERVO_PWM_GPIO: u8 = 27;
 pub const SERVO_PWM_FREQUENCY_HZ: u32 = 50;
 
 /// LEDCへの出力（`set_duty`）と`Limiter`の1 stepを、N tick（制御周期）に1回にするときのN。
-/// [#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定、Issue #708。
+/// [#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定。
 ///
 /// **回ごとの実行承認の値ではなく、設計の定数である。**ESP32のLEDCは`ledc_set_duty_and_update`が
 /// 前の更新の効くまで（約40.1〜40.2 ms。2回目のPWMの周期の頭）critical sectionの中でbusy-waitする
@@ -242,10 +240,7 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 /// （両端で検証する）とする115200 bpsを使う（`PROTO-TBD-001`、最終baudは未確定）。
 /// 直列4.7 kΩを入れたままこのbaudで通信できるかは、初回の接続で確かめる
 /// （`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`4）。
-///
-/// **`#487`より前は、UART0のconsole（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える
-/// ことを根拠にしていた。**Pi linkがUART0から外れたため、その根拠は無くなった
-/// （UART0のconsoleとは別のUARTであり、揃える必要が無い）。
+/// Pi linkはUART0のconsoleとは別のUARTであり、console（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える必要は無い。
 #[cfg(not(feature = "bench-servo-test-17"))]
 pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 
@@ -275,16 +270,16 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// その間はring bufferが貯まり続ける。**このNVS操作の所要時間は未確認
 /// （下記）。
 ///
-/// **`#487`から、`read`と`read`の間にUART0へのdebug log出力も入る。**Pi linkを持つbuildが
-/// loggingを止めなくなったためである（`crate::console`参照）。`bringup-display-13`付きbuildでは、
+/// **`read`と`read`の間にUART0へのdebug log出力も入る。**Pi linkを持つbuildも
+/// loggingを止めないためである（`crate::console`参照）。`bringup-display-13`付きbuildでは、
 /// LCDの描画の1段（`crate::display_test`）と、LCDのbring-upの後に1回だけ走るI2Cのbring-up（`main.rs`の`i2c_pending`）も入る。heartbeat、health snapshot
 /// （JSON 1行）、`boot_tx`等のlogを書いている間も、この`read`は呼ばれない。**log出力の
 /// 所要時間は測っていない。**consoleがbyteを送り終えるまで戻らない場合、所要時間は
 /// logのbyte数に比例する。UART0のbaudは生成された`sdkconfig`の`CONFIG_ESP_CONSOLE_UART_BAUDRATE`
-/// で`115200`と確かめた（`#487`、ESP-IDF v5.5.3、debug profileのbuild出力）。Pi linkも115200 bpsであるため、その間にPi linkへ
+/// で`115200`と確かめた（ESP-IDF v5.5.3、debug profileのbuild出力）。Pi linkも115200 bpsであるため、その間にPi linkへ
 /// 届きうるbyte数はlogのbyte数と同程度になる（計算であり、実測ではない）。health snapshotの
 /// 1行の長さも測っていない。**この見込みが512 byteに収まるかは確かめていない。**
-/// `#487`から、溢れはUART driverのevent（`UART_BUFFER_FULL`／`UART_FIFO_OVF`）として数え、
+/// 溢れはUART driverのevent（`UART_BUFFER_FULL`／`UART_FIFO_OVF`）として数え、
 /// 読みに行く間隔の最大値と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`、
 /// `crate::health::UartObservations`）。**eventが数えられなかった場合もありうる**（同関数のdoc）。
 ///
@@ -332,13 +327,13 @@ pub const PI_PROTOCOL_UART_READ_CHUNK_BYTES: usize = 256;
 #[cfg(not(feature = "bench-servo-test-17"))]
 pub const PI_PROTOCOL_UART_EVENT_QUEUE_LEN: usize = 32;
 
-/// `LED-COMM`（白、[Issue #514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)）の
+/// `LED-COMM`（白）の
 /// GPIO番号。出所は[gpio-assignment.md](../../../docs/hardware/gpio-assignment.md)の`信号inventory`。
 /// `SERVO_PWM_GPIO`と同じく確認用途のみ（[`crate::led::Leds::new`]の`debug_assert_eq!`。debug buildだけ）。
 #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
 pub const LED_COMM_GPIO: u8 = 2;
 
-/// `LED-REACT`（赤、#514）のGPIO番号。出所と用途は[`LED_COMM_GPIO`]と同じ。
+/// `LED-REACT`（赤）のGPIO番号。出所と用途は[`LED_COMM_GPIO`]と同じ。
 #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
 pub const LED_REACT_GPIO: u8 = 5;
 

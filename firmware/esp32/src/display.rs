@@ -1,7 +1,6 @@
 //! `DISP-01`（MSP2807、controller ILI9341）のSPI driver。
 //!
-//! [Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13) の受け入れ条件
-//! （controller識別・単色fill・color order・四隅とorientation・更新timing）に対応する。
+//! controller識別・単色fill・color order・四隅とorientation・更新timingを扱う。
 //! 実機での結果は`docs/hardware/experiment-log.md`の`EXP-016`〜`EXP-018`にある。
 //!
 //! # 配線の根拠
@@ -9,8 +8,7 @@
 //! pin割り当ては [`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
 //! の`信号inventory`が正本である。ここでは`LCD-SCLK`(GPIO18)／`LCD-MOSI`(GPIO23)／
 //! `LCD-MISO`(GPIO19)／`LCD-CS`(GPIO22)／`LCD-DC`(GPIO17)／`LCD-RST`(GPIO16)の6本だけを
-//! 扱う。`TOUCH-CS`(GPIO21)は同一SPI busを共有するが、touch driverは別Issue
-//! （[#14](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/14)）の範囲であり、
+//! 扱う。`TOUCH-CS`(GPIO21)は同一SPI busを共有するが、touch driverは`crate::touch`であり、
 //! このmoduleは触れない。`LCD-BL`(GPIO4)はbacklightの点灯／消灯だけを扱う
 //! （PWM調光は将来検討、`信号inventory`の同行）。
 //!
@@ -19,8 +17,7 @@
 //! 一次資料は**ILI9341 Datasheet V1.11**
 //! （<https://cdn-shop.adafruit.com/datasheets/ILI9341.pdf>、
 //! sha256 `a9bbfdf6d078f54a6aca7a56cba91246905358d3a4ed738817bfd3f582b5741c`、2026-09-17取得。
-//! 2026-09-28に取り直して同じsha256であることを確かめた。以前はここに末尾の`c`が抜けた
-//! 63文字を書いていた。
+//! 2026-09-28に取り直して同じsha256であることを確かめた。
 //! `docs/hardware/gpio-assignment.md`が§18.2.1・§12.1／§12.2を既に引用しているものと同一文書）。
 //!
 //! - Software Reset (01h、§8.2.2 p.90)。**書込み後5msec待つ**（同節`Restriction`）。
@@ -54,8 +51,7 @@
 //!   読み出しdataを`SDA`（この配線では`MOSI`の線）へ出すと描いており、その場合は読み出しの
 //!   たびにcontrollerとESP32が同じ線を駆動しうる。moduleをどちらに設定しているかは、
 //!   moduleを改変しない方法では確かめられない。**読んでも識別に使えず、線の衝突の
-//!   おそれだけが残るため、読み出しのcodeを削除した。**読み出しのcodeは commit `213a107`
-//!   に残る。controllerの識別は、moduleのsilkと資料、およびこの節が挙げるcommandが実機で
+//!   おそれだけが残るため、読み出さない。**controllerの識別は、moduleのsilkと資料、およびこの節が挙げるcommandが実機で
 //!   期待どおりに効いたこと（`EXP-018`）で記録する。
 //! - Display Serial Interface Timing（4-line SPI system、§18.3.4 p.242）。
 //!   `twc`（write clock cycle）min 100ns → 最大10 MHz、`trc`（read clock cycle）min 150ns
@@ -210,10 +206,9 @@ impl<'d> Ili9341<'d> {
     /// commandを送り、CSXをlowにする。`body`をその中で実行し、`body`の成否に
     /// 関わらずCSXを解放する。
     ///
-    /// CodeRabbit review（[#415](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/415)）
-    /// の指摘: 以前は`command()`／`read_id()`／`fill_rect()`がそれぞれ独立に
-    /// `?`でSPIエラーを伝播しており、途中の`self.bus.write`／`self.bus.read`が
-    /// 失敗するとCSXがLow（assert状態）のまま関数を抜けていた。次のcommandは
+    /// `command()`／`read_id()`／`fill_rect()`がそれぞれ独立に
+    /// `?`でSPIエラーを伝播すると、途中の`self.bus.write`／`self.bus.read`が
+    /// 失敗したときにCSXがLow（assert状態）のまま関数を抜ける。次のcommandは
     /// `cs.set_low()`を呼ぶが既にLowであり、controllerからは前のtransactionの
     /// 続きに見えかねない。**この関数はCSXの解放をbodyの結果と切り離して保証する。**
     /// `body`が失敗した場合はそのerrorを返す（CSX解放自体が別途失敗しても、
@@ -295,11 +290,10 @@ impl<'d> Ili9341<'d> {
     /// # Errors
     ///
     /// `x1 < x0`、`y1 < y0`、`x1 >= WIDTH`、`y1 >= HEIGHT`のいずれかを満たす場合、
-    /// SPIへは何も送らず`ESP_ERR_INVALID_ARG`を返す。CodeRabbit review
-    /// （[#415](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/415)）の指摘:
-    /// 以前は`debug_assert!`のみで、release buildでは前提を検査しなかった
+    /// SPIへは何も送らず`ESP_ERR_INVALID_ARG`を返す。
+    /// `debug_assert!`だけではrelease buildで前提を検査しない
     /// （`overflow-checks`既定offのため、満たさない場合`x1 - x0 + 1`等が無音でwrapし、
-    /// 無関係なpixel数とCASET/PASET値を送りかねなかった）。CASET/PASETの一次資料の
+    /// 無関係なpixel数とCASET/PASET値を送りかねない）。CASET/PASETの一次資料の
     /// 制約「SC[15:0] always must be equal to or less than EC[15:0]」と同じ前提を、
     /// ここで実行時に検証する。
     pub fn fill_rect(

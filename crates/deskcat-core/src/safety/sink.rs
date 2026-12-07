@@ -1,5 +1,5 @@
 //! Piの`play_motion`とdebugの指示が同じ入口（[`MotionSink`]）へ届く共通の関数と、
-//! `tick`のエラーで必ず`stop`を呼ぶ関数（[Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)）。
+//! `tick`のエラーで必ず`stop`を呼ぶ関数。
 //!
 //! firmwareの`LimitedServo`と、host testの[`LimiterSink`]が[`MotionSink`]を実装する。
 //! **このmoduleは値を持たない。**name→targetの表は呼び出し側が渡す（表の値はPROTO-TBD-008と
