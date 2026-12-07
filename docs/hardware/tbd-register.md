@@ -34,6 +34,7 @@
 | HW-TBD-039 | P1 | **#18 の段2の頭なしの回で、指令の間に servo（`SERVO-01`）の内部の止めに当たったときに、拘束の間に servo が耐えられる熱の量。**5項目に効く値である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`、[`servoの持続的拘束`](../governance/hardware-safety-policy.md#安全要件の5項目)）。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 一次資料。出所は無い。同じ節は、頭を付けた拘束について、この量は出所が無く非破壊で得られないと書いている | #18 の段2の出力を入れる回 | なし（未起票） | Joint | Open（2026-11-30、[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録） |
 | HW-TBD-040 | P1 | **#18 の段2の頭なしの回で、servo が内部の止めに当たってから PSU の出力を OFF にするまでの時間の上限。**今の手順で当たったと分かるのは、exposure が終わった後に人が PSU の電流の表示を見ることだけである。5項目に効く値である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`）。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 上限を与える手段と、その値の根拠（一次資料または実測）。出所は無い | #18 の段2の出力を入れる回 | なし（未起票） | Joint | Open（2026-11-30、[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録） |
 | HW-TBD-041 | P1 | **#18 の段2の`決め方`の margin に使う、軸の実移動の上限。**`倍率の実測`は、`exposure_elapsed` で終わった指令でも、その指令の最後の `position_deg` で倍率 k を出し、軸がその位置に着いたことを確かめない。そのため `D × k` は軸の実移動の上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の`段2（頭を付けずに、決めた範囲の内側で動かす）`の`段2の止め` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | #18 の段2の出力を入れる回 | なし（未起票） | Joint | Open（2026-11-30、[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録） |
+| HW-TBD-042 | P0 | **`IdleTouch`を持つbuild（`firmware/esp32/README.md`の「build構成と通電」の表の下の段落）での`XPT2046`（`TOUCH-01`）の電源電流。**`IdleTouch`は`PD1`＝0の制御byteを送らないので、referenceがonのままでありうる。資料の値は内部参考onの780 µA（`VCC`＝+2.7 Vなどの条件での代表値。maxの欄は無い）と、`PD0`＝0までの約20 µAだけで、3.3 Vでの値は無い。`T_CS`を挿さない配線では入力が浮く。5項目に効く値である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`）。正本: [power-budget.md](power-budget.md)の`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流の箇条 | 3.3 Vでのreference onの電源電流の資料の値か実測、または`XPT2046`のreferenceをoffにする制御byteを送るfirmwareの変更とその資料の根拠 | `IdleTouch`を持つbuildの通電（受け入れによる通電を除く） | なし（未起票） | Joint | Open（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)で登録） |
 
 ## 現在状態と根拠の読み方
 
@@ -268,6 +269,7 @@ Issueは受け入れ条件を満たせばcloseされるが、`TBD`は根拠の�
 | 行 | 対応Issueが無い理由 |
 |---|---|
 | HW-TBD-039、HW-TBD-040、HW-TBD-041 | 2026-11-30に[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録した。#862 はこれらが揃うまで試験を止める側であり、値を得る作業は範囲に持たない。その作業を範囲に持つIssueはまだ無い |
+| HW-TBD-042 | 2026-12-07に[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)で登録した。#996 は前提の食い違いを直して`TBD`として記録する側であり、値を得る作業もfirmwareの変更も範囲に持たない。その作業を範囲に持つIssueはまだ無い |
 | なし（2026-11-23の時点） | 2026-11-23に、閉じたIssueだけを指していた行と`なし（未起票）`の行のすべてへ、残りを受け持つIssueを起票して足した |
 
 2026-11-23まで`HW-TBD-014`がここにあった（transport testを受け入れ条件に持つIssueが無かった）。同日に[#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802)を起票して列へ足した。
