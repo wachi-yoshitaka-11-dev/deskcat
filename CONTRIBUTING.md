@@ -158,9 +158,10 @@ GitHubへの書き込みで個別承認なしに行える操作は上記の列�
 - Issue／Pull Requestの作成、merge、close、reopen、commentの削除、boardの`Status`を`Done`にする操作
 - 上記の承認不要の列挙にない外部serviceへの書き込み
 - 既に依頼されていない破壊的な削除
-- 共有branch（`main`／`develop`）の履歴書き換え。**自分の未push・未mergeのbranchでのrebaseは含まない**（[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」）
 - `unsafe`の導入
 - 安全境界またはsecurity境界の縮小
+
+共有branchの履歴書き換えとforce pushは、確認で許す操作ではない。[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」が持つ。
 
 ### AIが影響する操作を停止する条件
 
@@ -231,8 +232,8 @@ hotfix/<issue>-<short-name>
 
 一つのbranchを、一Issue、一つのreview可能な目的に絞る。
 
-**共有branch（`main`／`develop`）の履歴を書き換えない。**他者がpullした可能性のあるbranchも共有として扱う。
-判断に迷うものは共有として扱う。
+共有branchは`main`と`develop`である。他者がpullした可能性のあるbranchと、判断に迷うものも共有として扱う。
+共有branchで行わない操作は[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」が持つ。
 
 `main`から緊急hotfixを行った場合は、同じ修正を直ちに`develop`にも取り込む。
 詳細は[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)を参照する。
@@ -655,9 +656,8 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 
 - **CI（lint、test、build）が通らない間はmergeしない。**`develop`と`main`のbranch protectionに
   required status checksを置いている（所有者の規則。[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。
-  required にしているのは、pathで絞らないcheckだけである（どのcheckかは[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-  pathで絞っているPages・Hostのcheckはrequiredでないので、赤でもGitHubはmergeを止めない。赤のままmergeしない。
-  Firmwareのcheckは、`develop`と`main`のどちらでもrequiredである。
+  どのcheckがrequiredかは[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)が持つ。
+  requiredでないcheckは、赤でもGitHubはmergeを止めない。赤のままmergeしない。
   `main`は`enforce_admins`が`false`なので、管理者はrequiredのcheckが通らなくてもmergeできる。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
   `--comment`は、作業者が見る前にすべての指摘を公開の行に投稿するので、[SECURITY.md](SECURITY.md)が
@@ -788,19 +788,15 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 
 ### Merge前の確認
 
-**未解決のreview threadが0件であることを確認するまでmergeしない。**
-base が`develop`でも`main`でも適用する。
+**未解決のreview threadを残してmergeしない。**数え方はbaseで分ける。
 
-**これはGitHubが強制する。**`main`と`develop`の双方でbranch protectionの
-`Require conversation resolution before merging`を有効にしている（2026-08-10 設定・動作確認済み。
-[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-未解決threadが1件でもあれば`mergeStateStatus`が`BLOCKED`になり、mergeできない。
-**手作業でthreadを数える必要はない。**
+- **base が`develop`では、GitHubに任せる。手作業でthreadを数える必要はない。**`develop`はbranch protectionの
+  `Require conversation resolution before merging`を管理者にも強制しており、未解決threadが1件でもあれば
+  `mergeStateStatus`が`BLOCKED`になる（[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
+- **base が`main`の昇格では、merge前に[preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md#merge前)で0件を確かめる。**
+  `main`は`enforce_admins`が`false`であり、管理者は`BLOCKED`のままmergeできる。
 
-**ただし`main`で強制されるのは管理者以外である。**`develop`は`enforce_admins`を`true`にしており管理者にも強制するが、
-`main`は`false`である（[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-`main`では管理者は`BLOCKED`のままmergeできる。**未解決を残してmergeしない。**範囲外の指摘はPre-existingとして
-追跡Issueへ回してからresolveする（[指摘の重さと扱い](#指摘の重さと扱い)）。
+範囲外の指摘はPre-existingとして追跡Issueへ回してからresolveする（[指摘の重さと扱い](#指摘の重さと扱い)）。
 
 **threadは、直すか、理由を書いてresolveする。**理由を書かずにresolveしない。
 ただし、SECURITY.mdが公開しないとする中身を含む指摘は、追跡Issueへ回さず、理由も書かない
@@ -924,7 +920,7 @@ headが`Review skipped`でも通る。base `main`の昇格も同じ検査を受�
 **1. 昇格も、範囲が[慎重に扱う path](#慎重に扱う-path)に触れるときに手動reviewの対象である。**ほかのPull Requestと同じ条件であり、merge前のhookも昇格に同じ条件で掛かる。
 **回数は[手動依頼の手順](#手動で依頼する前に状態を確認する)のとおりで、昇格も例外ではない。**
 
-**2. 未解決threadを残してmergeしない。**`main`をbaseとするmerge済みPull Request 18本を全数走査した結果、
+**2. 未解決threadは[Merge前の確認](#merge前の確認)に従う。**`main`をbaseとするmerge済みPull Request 18本を全数走査した結果、
 `Require conversation resolution before merging`の強制後（2026-08-10）の13本は
 **すべて未解決0件**である（#316自身を含む。2026-09-03時点の実測）。未解決を残した2本（#32／#52）は強制より前であり、
 [Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)が「導入の契機は#40で未解決thread 1件を
@@ -1259,7 +1255,6 @@ Issue本文）に残るべきものは、成果物へ書く。**報告と成果�
 - `.env`、資格情報、token、秘密鍵をcommitしない。
 - commit前にstage対象pathとdiffを確認する。
 - build生成物をcommitしない。
-- **共有branch（`main`／`develop`）へforce pushしない。**自分の未push・未mergeのbranchでは使ってよい（[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」）。
 - 許可なく第三者参考資料を公開しない。ローカルで提供された参考資料は、再配布が明示的に許可されていない限り公開しない。
 - 永続文書に個人のローカルpathを書かない。
 - 外部のsource、font、image、design assetの出所とlicenseを確かめる。

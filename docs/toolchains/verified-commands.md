@@ -42,7 +42,7 @@ Linux x86_64、Rust stable 1.97.1 で検証した。初回は 2026-08-10 で、�
 2026-08-15 であり、上の block の command がすべて成功している
 （[Version Record](version-records/2026-08-15-host-rust-native-linux.md)）。別端末での再現は
 CI の `ubuntu-24.04` runner で満たした（#129。[Version Record](version-records/2026-08-15-host-rust-ci.md)）。
-**CI が実行するのは host workspace だけであり、Raspberry Pi 上での build と実行は主張しない。**
+**Raspberry Pi 上での build と実行は、CI では主張しない。**CI が何を実行するかは [Repository 設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.github/REPOSITORY_SETTINGS.md#branch-protectionの値)が持つ。
 
 ## ESP32 firmware
 

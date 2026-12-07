@@ -58,7 +58,7 @@ gh api graphql -f query='query { repository(owner:"wachi-yoshitaka-11-dev", name
   --jq '[.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)]|length'
 ```
 
-**未解決threadが0件であること。**
+**上の数をいつ0件と確かめるかは[Merge前の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge前の確認)が持つ。**
 
 **checkの色ではなく説明文を読む。**`pass`でもreviewが走っていない状態がある。
 どの表示がどれに当たるかは
