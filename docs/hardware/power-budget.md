@@ -885,7 +885,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 ##### 製品build（featureなし）の通電の条件
 
-[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**
+[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**受け入れによる通電は、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」による。
 
 **`DISP-01`追加接続の手順の条件(2)は、この`TBD`の理由ではない。**条件(2)の本文が挙げる理由は、`#13`のbring-upの受け入れ条件（初期化・fill・四隅・timing）を確かめる材料であり、電流や熱の条件ではない。製品buildは、その試験を行わない。
 
@@ -927,7 +927,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 [#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。feature `no-touch-487`を単独で付けた製品build（`firmware/esp32/README.md`の「build構成と通電」の表）は、`3V3` pin給電で通電してよい。実行する日に、条件(7)と同じ形で人間から1件承認を得る。実機では[EXP-062](experiment-log.md)・[EXP-065](experiment-log.md)で動かした。
 
-**`link-gap-20`を併用したbuild（`link-gap-20,no-touch-487`）も、この節の条件で通電してよい。**[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`の実測（[EXP-066](experiment-log.md)）に使う。`link-gap-20`は製品経路を外さない（`firmware/esp32/build.rs`は`deskcat_product_mode`を出し、`no-touch-487`があるので`deskcat_reads_touch`と`deskcat_product_led`を出さない）。足すのは、Piからのframeの到着の間隔の統計（`crates/deskcat-core`の`safety`の`RxGapStats`）と、health snapshotと同じ周期でUART0へ出すlog 1行（初回だけ見出しの`link_gap_bins`の行が加わる。`firmware/esp32/src/pi_link.rs`の`log_link_gap`）だけである。pinの設定、servo・LCD・touch・LEDの扱いは`no-touch-487`単独と同じで、条件(3)の計算の内訳に足す部品の駆動は無い。承認は、この節と同じく実行する日に1件得る。`link-gap-20`単独（touchを読む製品build）は、直前の`製品build（featureなし）の通電の条件`の節のとおり通電しない。
+**`link-gap-20`を併用したbuild（`link-gap-20,no-touch-487`）も、この節の条件で通電してよい。**[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`の実測（[EXP-066](experiment-log.md)）に使う。`link-gap-20`は製品経路を外さない（`firmware/esp32/build.rs`は`deskcat_product_mode`を出し、`no-touch-487`があるので`deskcat_reads_touch`と`deskcat_product_led`を出さない）。足すのは、Piからのframeの到着の間隔の統計（`crates/deskcat-core`の`safety`の`RxGapStats`）と、health snapshotと同じ周期でUART0へ出すlog 1行（初回だけ見出しの`link_gap_bins`の行が加わる。`firmware/esp32/src/pi_link.rs`の`log_link_gap`）だけである。pinの設定、servo・LCD・touch・LEDの扱いは`no-touch-487`単独と同じで、条件(3)の計算の内訳に足す部品の駆動は無い。承認は、この節と同じく実行する日に1件得る。`link-gap-20`単独（touchを読む製品build）は、直前の`製品build（featureなし）の通電の条件`の節に従う。
 
 **`led-no-touch-514`を併用したbuild（`no-touch-487,led-no-touch-514`）も、この節の条件に、LEDの2枝を足して通電してよい。**[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の白と赤の表示を実機で確かめるために使う。`build.rs`は`deskcat_product_mode`と`deskcat_product_led`を出し、`deskcat_reads_touch`を出さない。touchの扱いは`no-touch-487`単独と同じで、足すのは`crate::led`がGPIO2・GPIO5を駆動することだけである。その電流と熱の余裕（`DISP-01`の`R5`の先の短絡で`U2`の`TSD`までが約9 ℃から約5.2 ℃）は、条件(3)の計算の外にあり、2026-10-12にユーザーが承認した[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。前提は同じ回路案の配線である。**このbuildは、`touch`の`T_CS`を挿した配線に限る。**挿さない配線は、直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落と`残るTBD`がそのまま当たる（`T_CS`を抜くと、駆動の時間の割合にも瞬間の電流にも上界が無い）。挿した配線では、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保ち（下の箇条）、`XPT2046`は`CS`がhighの間power-downにある（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`行）。下の箇条のうちLEDについての記述と、「`T_CS`が挿さっているか否か」の前提は、このbuildには当てない。
 
