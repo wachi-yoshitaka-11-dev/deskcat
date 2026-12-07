@@ -419,7 +419,7 @@ function led_shim_left(g) = g - max(concat([0], [for (t = LED_SHIM_T) if (t + LE
 // 残る隙間の最大：隙間の幅（0 から LED_HOLD_GAP0 ＋ LED_HOLD_GAP_LOOSE）の中で、差し板が入り始める直前と、隙間の最大で見る
 LED_SHIM_GAP_MAX = max([for (g = concat([for (t = LED_SHIM_T) t + LED_SHIM_TOL - 1e-6], [LED_HOLD_GAP0 + LED_HOLD_GAP_LOOSE]))
                         if (g <= LED_HOLD_GAP0 + LED_HOLD_GAP_LOOSE) led_shim_left(g)]); // [計算] 約 0.6
-LED_HOLD_COL_Z0 = 3; // [選択] 板の下の端。床の内側（z 0、前の壁との角の丸みは z 0.7 まで）より上で、低いほど後ろへ倒れる回転が小さい
+LED_HOLD_COL_Z0 = 3; // [選択] 板の下の端。床の内側（z 0、前の壁との角の丸みは z 1.6 まで（LED_SHIM_LIFT））より上で、低いほど後ろへ倒れる回転が小さい
 LED_HOLD_SEAT_X = [LED_POST_X[0], 123.4]; // [選択] 122.3〜123.4。柱の上に載せる板の x。右の端は、L が傾いたときの横の振れでも LED_HOLD_XR_LIMIT を越えない所（下の assert）
 LED_HOLD_SEAT_T = 1.6;  // [一般値] 柱の上に載せる板の厚み（壁の線2本）
 LED_HOLD_TOP = 74.7;    // [選択] 部品の上の端。刷るときはこの面を下にする。ふたの差し込む縁（前の壁に沿う）の下に入る所
@@ -432,7 +432,7 @@ LED_HOLD_BAR = [[4.6, 7.8], 71.5];  // [選択] 棒（LED の上を左右に渡�
 LED_HOLD_ARM_Z0 = 70.2; // [選択] 腕の下の端。両端メスの筒の上の端に、L が低く載る最悪を足した高さより上（下の assert）
 LED_HOLD_LINK_Z0 = LED_HOLD_ARM_Z0; // [計算] 押し当てから腕へのつなぎの下の端。つなぎは押し当てと一緒に動き、組んだ形では LED の
                          // 後ろの面より後ろ（脚の上）にある。上から下ろす途中で LED の胴の上（中心で 68.65）を通るので、その上に置く
-LED_HOLD_PAD = [0.6, 64.0, LED_HOLD_LINK_Z0, 8.3]; // [選択] [x の半幅, 前の面の下の端, 上の端（つなぎの下の端）, 後ろの端]。脚（中心から ±1.27）の間を片側 0.37 空けて通る
+LED_HOLD_PAD = [0.6, 63.5, LED_HOLD_LINK_Z0, 8.3]; // [選択] [x の半幅, 前の面の下の端, 上の端（つなぎの下の端）, 後ろの端]。脚（中心から ±1.27）の間を片側 0.37 空けて通る
 LED_HOLD_YF = 3.35;     // [選択] 押し当ての前の面（たわむ前）。上から下ろすとき、押し当てが LED の筒（後ろの端 LED_SLEEVE_L ＋ 印刷 0.3）
                         // の上に当たらない、いちばん前の値。予圧の最小を大きくするには前へ寄せたいが、筒で決まる
 // 腕：LED ごとに1本のつづら折り（判断：TL、2026-12-06）。縦の板（y の厚み LED_HOLD_T、z LED_HOLD_ARM_Z0〜LED_HOLD_TOP）を
@@ -563,7 +563,7 @@ assert(LED_HOLD_LINK_Z0 >= LED_Z + (LED_D + LED_TOL) / 2, "押し当てのつな
 // LED の中心の高さをまたぐこと（中心より上だけを押すと LED を傾け、中心より下だけを押すとつなぎが胴に近づく）
 function led_hold_pad_center_margin(lx, play) = let(
     zc_low = LED_Z - play - LED_PRINT_ALLOW, zc_high = LED_Z - play + LED_PRINT_ALLOW,
-    face_bottom = LED_HOLD_PAD[1] + led_hold_high(lx, LED_HOLD_YF),
+    face_bottom = LED_HOLD_PAD[1] + led_hold_high(lx, LED_HOLD_YF) + LED_PRINT_ALLOW, // 押し当ての下の端は刷った面（ベッドの面でない）。led_hold_high の印刷 0.3 に、もう1つの面の 0.3 を足す
     face_top = LED_HOLD_PAD[2] + 0.4 - led_hold_low(lx, LED_HOLD_YF))
     min(zc_low - face_bottom, face_top - zc_high); // [計算] 前の面が中心の高さから上下に残す最小
 for (lx = LED_X, play = LED_SEAT_PLAY)
@@ -584,6 +584,9 @@ assert(LED_SHIM_LIFT < LED_HOLD_COL_Z0, "差し板の下の端が、立てた板
 // 変わる。前の爪（x 谷）は谷に高く載る分、柱の上の板は柱の高さの分だけ上がり、その間と左は直線で延ばす。さらに部品の
 // 印刷と、後ろへ倒れる回転で前が上がる分を足す。前の爪は幅があるので、傾くと角が上がる。上の面の角を 45° で面取りし、
 // 平らな所を ±LED_HOLD_VSTOP_TOP_FLAT にして、上がる分を平らな所の端までにする
+// 部品の印刷は LED_PRINT_ALLOW（1つの面）で取る。上の端（LED_HOLD_TOP）は刷るときにベッドに着ける面で、支えの面（前の爪の下の面・
+// 柱の上の板の下の面）との間に刷った面は1つだけだから。2つの刷った面の間の高さ（腕の下の端、押し当ての下の端、2つの支えの差）は
+// 2 × LED_PRINT_ALLOW（LED_HOLD_POS_TOL[1]）で取る（led_hold_low、LED_HOLD_TILT_DZ、led_hold_pad_center_margin）
 // 谷より左（f > 1）では、柱の上の板が下がるほど上がる（直線を延ばすと符号が変わる）。そこでは柱の側を、高い最悪 POS_TOL[0]
 // ではなく、低い最悪（柱が POS_TOL[0] 低く、板が LED_HOLD_SEAT_DROP 下がる）で取る
 function led_hold_high(x, y) = let(f = ((LED_HOLD_SEAT_X[0] + LED_HOLD_SEAT_X[1]) / 2 - x) / LED_HOLD_TILT_SPAN)
