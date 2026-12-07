@@ -623,7 +623,7 @@ module check_layout() {
             ["後ろの壁の差し込みの縁", [[0, BODY_IN.x], [REAR_LIP_Y0, BODY_IN.y], [0, WALL]]],
             ["Pi のピンの線の余裕", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [PI_STANDOFF_H + hp, PI_STANDOFF_H + hp + wp]]],
             // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ。
-            // この3つの箱は前の道のまま。新しい道（手1）は README の記述だけ。#405 の前の受けの PR で、道を箱にして
+            // この3つの箱は前の道のまま。新しい道（README の「#405 の後の M-12001」。切り欠きの前で上がり、Pi の上を斜めに渡る道）は README の記述だけ。#405 の前の受けの PR で、道を箱にして
             // J5_ROUTE_Z を確かめる（判断：TL、2026-12-07）
             ["電源の線の立ち上がり", [[NOTCH_X - POWER_CABLE_D / 2, NOTCH_X + POWER_CABLE_D / 2], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], [0, J5_ROUTE_Z[1]]]],
             ["電源の線の渡り", [[NOTCH_X - POWER_CABLE_D / 2, BODY_IN.x], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], J5_ROUTE_Z]],
