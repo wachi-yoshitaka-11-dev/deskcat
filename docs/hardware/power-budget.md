@@ -310,7 +310,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
       2026-09-22追記、[Revision 117](power-budget-history.md#revision履歴)）を確認した
 - [ ] (4) `DISP-01`が`3V3` pinへ接続されていない（この節の条件(1)〜(6)はすべて、
       `ACCEL-01`／`ENV-01`だけを`3V3` pinへ接続する場合の前提である。`DISP-01`を追加接続する
-      場合は、この節の条件ではなく`DISP-01`追加接続のbring-upの手順が持つ条件(1)〜(7)を
+      場合は、この節の条件ではなく`DISP-01`追加接続のbring-upの手順が持つ条件(1)〜(8)を
       別途満たす。特に条件(2)（`bringup-i2c-15-16`単独限定）と条件(3)（101.5 mAの計算）は、同手順の
       条件(2)（`bringup-display-13`必須）・条件(3)（4点合算の計算）と両立しない）
 - [ ] (5) [gpio-assignment.md](gpio-assignment.md)の`module電源pinの独立性`／`pin header対応`と、
@@ -515,7 +515,7 @@ doc commentが持つ。**どちらもここへ値を再掲しない。**busが�
 
 #### `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）
 
-**この手順のbuildは`IdleTouch`を持ち、`XPT2046`の電流が`TBD`（[tbd-register.md](tbd-register.md)の`HW-TBD-042`）なので、そのままでは実行しない。通電は[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」の箇条の受け入れによる。手順1の配線は`T_CS`が浮くので、受け入れを求めるときは、浮かない配線とそのほかの条件を示す（`touchを読まない製品build（no-touch-487）の通電の条件`の節の`XPT2046`の電流の箇条。2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**
+**この手順のbuildは`IdleTouch`を持ち、`XPT2046`の電流が`TBD`（`HW-TBD-042`）なので、条件(8)を満たすまで実行しない（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**
 
 **AIは以下を準備するだけであり、実行と判定は人間が行う**（[Hardware Safety Policy](../governance/hardware-safety-policy.md)
 「7. 人間の監視が必要な操作」）。
@@ -599,7 +599,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 （[Hardware Safety Policy](../governance/hardware-safety-policy.md)「7. 人間の監視が必要な操作」、
 新しい配線revisionの初回通電にあたる）。
 
-**実施前に満たす条件(1)〜(7)。**すべて満たすまで通電（手順7以降。firmwareの書き込み＝
+**実施前に満たす条件(1)〜(8)。**すべて満たすまで通電（手順7以降。firmwareの書き込み＝
 この配線revisionでの最初の通電にあたる）しない。**ただし条件(5)は例外として扱いうる**
 （末尾`条件(5)の根拠`が示すとおり、`EXP-015`はこの条件が未達のまま人間の現場判断で通電した
 先例を持つ。この手順でも同じ判断がありうることを明記しているのは条件(5)だけであり、他の
@@ -673,6 +673,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
       1段ずつ進めること。Piをつなぐかどうか。backlightが点く起動の回数（USBを挿した時点の起動、
       monitorや`espflash`が起動し直す分、書き込みの前に前のimageが動く区間を含める）。**承認した
       回数を超えそうなときは、通電の前に人間へ確かめる**
+- [ ] (8) `HW-TBD-042`（[tbd-register.md](tbd-register.md)）：書き込むbuildの`XPT2046`の電流が資料で決まっているか、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」の箇条の受け入れを所有者から得て、通電の前に作業のIssueのコメントに記録してある。この手順で書き込むbuild（`bringup-display-13`を含む構成）と、この手順を当てる`no-touch-487`の構成は、どれも`IdleTouch`を持ち、`XPT2046`の電流が資料で決まっていない（`touchを読まない製品build（no-touch-487）の通電の条件`の節の`XPT2046`の電流の箇条）。条件(7)の承認は、この受け入れの代わりにならない。手順1の配線は`T_CS`が浮くので受け入れの対象にならず、手順1のままでは(8)を満たせない。(8)は人の現場判断で外せる条件ではない
 
 1. [人間] `DISP-01`を配線する（`VCC`→ESP32の`3V3` pin（`ACCEL-01`／`ENV-01`と共通のrail）、
    `GND`→`GND`、`LCD-CS`→GPIO22、`LCD-DC`→GPIO17、`LCD-RST`→GPIO16、`LCD-MOSI`→GPIO23、
@@ -883,9 +884,9 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 筐体に入れた状態は、この計算に含まれない。故障時（`R5`の先の短絡）の電流上界は、`R5`の値とrail電圧だけで
 決まり、点灯の長さを入力に使っていない（`DISP-01`追加接続のbring-upの手順の前提の節）。
 `face-21`付きbuildの実行は、実行する日に、条件(7)と同じ形（`3V3` pin経路でbacklightを点けたまま
-動かすことの承認）で人間から1件得る。**`DISP-01`追加接続の手順の条件(2)は`bringup-display-13`付きbuildを要求する。**そのため、`face-21`単独と`tap-21`単独は、この手順でも通電してよいbuildではない。featureなしの製品buildの通電は、次の節が`TBD`として持つ（各構成にこの条件を当てた結果は、`firmware/esp32/README.md`の「build構成と通電」の表）。`tap-21`は`ACCEL-01`を測定modeにする。その約140 µA typ（`sensor-datasheet-notes.md`の`Supply Current`行、Rev. G、ODR 100 Hz以上）は、条件(3)の計算（約245.4 mA）が内訳として持つ101.54 mA（内訳は本書の「この2点限定の給電」の行）に既に含まれる。`tap-21`が足す負荷は、この計算の外には無い見込みである。
+動かすことの承認）で人間から1件得て、条件(8)を満たす。**`DISP-01`追加接続の手順の条件(2)は`bringup-display-13`付きbuildを要求する。**そのため、`face-21`単独と`tap-21`単独は、この手順でも通電してよいbuildではない。featureなしの製品buildの通電は、次の節が`TBD`として持つ（各構成にこの条件を当てた結果は、`firmware/esp32/README.md`の「build構成と通電」の表）。`tap-21`は`ACCEL-01`を測定modeにする。その約140 µA typ（`sensor-datasheet-notes.md`の`Supply Current`行、Rev. G、ODR 100 Hz以上）は、条件(3)の計算（約245.4 mA）が内訳として持つ101.54 mA（内訳は本書の「この2点限定の給電」の行）に既に含まれる。`tap-21`が足す負荷は、この計算の外には無い見込みである。
 
-**この手順で書き込むbuildは`XPT2046`の電流が`TBD`で、そのままでは通電してよい条件を満たさない（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**条件(2)が求める`bringup-display-13`を含む構成は、どれも`IdleTouch`を持ち、`XPT2046`のreferenceがonのままでありうる。この電流は条件(3)の計算に入っていない。扱いは、`touchを読まない製品build（no-touch-487）の通電の条件`の節の`XPT2046`の電流の箇条と`HW-TBD-042`が持つ。
+**この手順で書き込むbuildは`XPT2046`の電流が`TBD`で、そのままでは通電してよい条件を満たさない（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**条件(2)が求める`bringup-display-13`を含む構成は、どれも`IdleTouch`を持ち、`XPT2046`のreferenceがonのままでありうる。この電流は条件(3)の計算に入っていない。通電の前に条件(8)を満たす。扱いは、`touchを読まない製品build（no-touch-487）の通電の条件`の節の`XPT2046`の電流の箇条と`HW-TBD-042`が持つ。
 
 ##### 製品build（featureなし）の通電の条件
 
@@ -929,16 +930,16 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 ##### touchを読まない製品build（`no-touch-487`）の通電の条件
 
-[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。feature `no-touch-487`を単独で付けた製品build（`firmware/esp32/README.md`の「build構成と通電」の表）を扱う。**この節のbuildは`IdleTouch`を持ち、`XPT2046`の電流が`TBD`（[tbd-register.md](tbd-register.md)の`HW-TBD-042`）なので、そのままでは通電しない。通電は[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」の箇条の受け入れによる。`DISP-01`追加接続の手順の手順1の配線は`T_CS`が浮くので、受け入れを求めるときは、浮かない配線とそのほかの条件を示す（下の`XPT2046`の電流の箇条。2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**実機では[EXP-062](experiment-log.md)・[EXP-065](experiment-log.md)で動かした。
+[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。feature `no-touch-487`を単独で付けた製品build（`firmware/esp32/README.md`の「build構成と通電」の表）を扱う。**この節のbuildは`IdleTouch`を持ち、`XPT2046`の電流が`TBD`（`HW-TBD-042`）なので、`DISP-01`追加接続の手順の条件(8)を満たすまで通電しない（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**実機では[EXP-062](experiment-log.md)・[EXP-065](experiment-log.md)で動かした。
 
 **`link-gap-20`を併用したbuild（`link-gap-20,no-touch-487`）も、この節と同じ扱いである（`TBD`）。**[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`の実測（[EXP-066](experiment-log.md)）に使う。`link-gap-20`は製品経路を外さない（`firmware/esp32/build.rs`は`deskcat_product_mode`を出し、`no-touch-487`があるので`deskcat_reads_touch`と`deskcat_product_led`を出さない）。足すのは、Piからのframeの到着の間隔の統計（`crates/deskcat-core`の`safety`の`RxGapStats`）と、health snapshotと同じ周期でUART0へ出すlog 1行（初回だけ見出しの`link_gap_bins`の行が加わる。`firmware/esp32/src/pi_link.rs`の`log_link_gap`）だけである。pinの設定、servo・LCD・touch・LEDの扱いは`no-touch-487`単独と同じで、条件(3)の計算の内訳に足す部品の駆動は無い。通電の扱いは、この節と同じである。`link-gap-20`単独（touchを読む製品build）は、直前の`製品build（featureなし）の通電の条件`の節に従う。
 
-**`led-no-touch-514`を併用したbuild（`no-touch-487,led-no-touch-514`）も、この節と同じ扱いである（`TBD`）。条件は、この節の条件に、LEDの2枝を足したものである。**[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の白と赤の表示を実機で確かめるために使う。`build.rs`は`deskcat_product_mode`と`deskcat_product_led`を出し、`deskcat_reads_touch`を出さない。touchの扱いは`no-touch-487`単独と同じで、足すのは`crate::led`がGPIO2・GPIO5を駆動することだけである。その電流と熱の余裕（`DISP-01`の`R5`の先の短絡で`U2`の`TSD`までが約9 ℃から約5.2 ℃。どちらも`XPT2046`の電流を含まない。下の`XPT2046`の電流の箇条）は、条件(3)の計算の外にあり、2026-10-12にユーザーが承認した[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。前提は同じ回路案の配線である。**このbuildは、`touch`の`T_CS`を挿した配線に限る。**挿さない配線は、直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落と`残るTBD`がそのまま当たる（`T_CS`を抜くと、駆動の時間の割合にも瞬間の電流にも上界が無い）。挿した配線では、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ（下の箇条）。`CS`がhighでも、`XPT2046`のreferenceはonのままでありうる（下の`XPT2046`の電流の箇条）。下の箇条のうちLEDについての記述は、このbuildには当てない。
+**`led-no-touch-514`を併用したbuild（`no-touch-487,led-no-touch-514`）も、この節と同じ扱いである（`TBD`）。条件は、この節の`DISP-01`追加接続の手順のうちこの構成に当てるもの（下の箇条）に、LEDの2枝を足したものである。**[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の白と赤の表示を実機で確かめるために使う。`build.rs`は`deskcat_product_mode`と`deskcat_product_led`を出し、`deskcat_reads_touch`を出さない。touchの扱いは`no-touch-487`単独と同じで、足すのは`crate::led`がGPIO2・GPIO5を駆動することだけである。その電流と熱の余裕（`DISP-01`の`R5`の先の短絡で`U2`の`TSD`までが約9 ℃から約5.2 ℃。どちらも`XPT2046`の電流を含まない。下の`XPT2046`の電流の箇条）は、条件(3)の計算の外にあり、2026-10-12にユーザーが承認した[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。前提は同じ回路案の配線である。**このbuildは、`touch`の`T_CS`を挿した配線に限る。**挿さない配線は、直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落と`残るTBD`がそのまま当たる（`T_CS`を抜くと、駆動の時間の割合にも瞬間の電流にも上界が無い）。挿した配線では、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ（下の箇条）。`CS`がhighでも、`XPT2046`のreferenceはonのままでありうる（下の`XPT2046`の電流の箇条）。下の箇条のうちLEDについての記述は、このbuildには当てない。
 
 - **`XPT2046`とLEDの扱いは、`face-21,bringup-display-13`と同じである。**`TOUCH-CS`（GPIO21）は、`firmware/esp32/src/main.rs`の`run_display_bringup`が`touch::IdleTouch::with_shared_bus`で出力Highにして保つ（`firmware/esp32/src/touch.rs`の`PinDriver::output`と`set_high`。以後main loopが終わらないかぎり保持する）。この呼び出しは`face-21,bringup-display-13`の構成と同じ行で、`IdleTouch`は転送せず、`XPT2046`へ命令を送らない。LEDは、`mod led`と`Leds::new`が`bringup-led-514`か`deskcat_product_led`（`firmware/esp32/build.rs`。`no-touch-487`では出さない）のときだけ有効であり、この構成は`crate::led`を作らず、GPIO2・GPIO5に触れない。前提は、`GPIO21`の外部10 kΩのpull-upと、`T_CS`を挿してHighに保つ配線である（`T_CS`を挿さない配線は、下の`XPT2046`の電流の箇条の(3)）。
-- **`XPT2046`の電流は`TBD`である（`IdleTouch`を持つbuildに当てる。どのbuildが持つかは`firmware/esp32/README.md`の「build構成と通電」の表の下の段落。[tbd-register.md](tbd-register.md)の`HW-TBD-042`。2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**`IdleTouch`は`XPT2046`へ何も送らず、`PD1`＝0の制御byteも送らない。資料は、電源投入の後に`PD1`＝0を書くまでreferenceをoffにせず、`CS`をhighにしてもoffにならないとする（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Reset／起動sequence`行）。そのため、`CS`がhighでも、referenceはonのままでありうる。資料にある値は、内部参考onの電源電流780 µA（同`電源電流`行の条件での代表値。資料にmaxの欄は無い）と、`PD0`＝0を書くまでの約20 µA（同`Reset／起動sequence`行）だけである。3.3 Vでの値は資料に無いので、このbuildでの`XPT2046`の電流は決まらない。power-downの3 µA（同`電源電流`行）は`CS`＝`DCLK`＝`DIN`＝`IOVDD`の条件の値で、SPIのMode 0のidleでは`DCLK`がlowなので、`IdleTouch`を持つbuildには当てない。扱いは次の3点である。(1) `IdleTouch`を持つbuildの`XPT2046`の電流は`TBD`である（`HW-TBD-042`）。[Hardware Safety Policy](../governance/hardware-safety-policy.md#1-安全原則)§1のとおり、そのままでは通電してよい条件を満たさない。(2) 通電するときは、同policyの[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者が1件ごとに受け入れた通電による。示す項目と記録は、同箇条のとおりである。`DISP-01`追加接続の手順の条件(7)の承認とは別である。(3) `T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない（同箇条）。`T_CS`を挿さない配線では、`T_CS`・`T_CLK`・`T_DIN`が浮き、変換も起きうる（直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落）。touchの5本をつながない`DISP-01`追加接続の手順の手順1の配線も、これに当たる。この電流は、`3V3` pinの限界の表と条件(3)の計算に入っていない（`3V3 pinの限界（2026-12-06）`の表の下の注記）。
+- **`XPT2046`の電流は`TBD`である（`IdleTouch`を持つbuildに当てる。どのbuildが持つかは`firmware/esp32/README.md`の「build構成と通電」の表の下の段落。[tbd-register.md](tbd-register.md)の`HW-TBD-042`。2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**`IdleTouch`は`XPT2046`へ何も送らず、`PD1`＝0の制御byteも送らない。資料は、電源投入の後に`PD1`＝0を書くまでreferenceをoffにせず、`CS`をhighにしてもoffにならないとする（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Reset／起動sequence`行）。そのため、`CS`がhighでも、referenceはonのままでありうる。資料にある値は、内部参考onの電源電流780 µA（同`電源電流`行の条件での代表値。資料にmaxの欄は無い）と、`PD0`＝0を書くまでの約20 µA（同`Reset／起動sequence`行）だけである。3.3 Vでの値は資料に無いので、このbuildでの`XPT2046`の電流は決まらない。power-downの3 µA（同`電源電流`行）は`CS`＝`DCLK`＝`DIN`＝`IOVDD`の条件の値で、SPIのMode 0のidleでは`DCLK`がlowなので、`IdleTouch`を持つbuildには当てない。扱いは次の3点である。(1) `IdleTouch`を持つbuildの`XPT2046`の電流は`TBD`である（`HW-TBD-042`）。[Hardware Safety Policy](../governance/hardware-safety-policy.md#1-安全原則)§1のとおり、そのままでは通電してよい条件を満たさない。(2) 通電するときは、同policyの[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者が1件ごとに受け入れた通電による。示す項目と記録は、同箇条のとおりである。`DISP-01`追加接続の手順の条件(7)の承認とは別である（同手順の条件(8)）。(3) `T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない（同箇条）。`T_CS`を挿さない配線では、`T_CS`・`T_CLK`・`T_DIN`が浮き、変換も起きうる（直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落）。touchの5本をつながない`DISP-01`追加接続の手順の手順1の配線も、これに当たる。この電流は、`3V3` pinの限界の表と条件(3)の計算に入っていない（`3V3 pinの限界（2026-12-06）`の表の下の注記）。
 - **ADXL345とBME280への書き込み。**安全要件の5項目に効かない（書き込みはregisterの設定であり、外れても測れないか誤検出になる）。電流は、条件(3)の計算の内訳（101.54 mA。本書の「この2点限定の給電」の行）に`ACCEL-01`と`ENV-01`が入っている。`firmware/esp32/README.md`の`env-sample-16`の行にある「新しい書き込みを含む構成の通電手順と承認は未確定」は、その試験buildの行の注記であり、この構成には当てない。
-- **`DISP-01`追加接続の手順のうち、この構成に当てるのは、条件(1)・(3)〜(7)、手順1〜4・手順6、書き込むimageをこの構成のbuildに置き換えた手順7、手順8のうち異音・発熱・火花・変色・異臭・電圧降下による停止、手順10、手順11の記録の形式だけである。**条件(2)は、電流や熱の条件ではない（直前の`製品build（featureなし）の通電の条件`の節）。
+- **`DISP-01`追加接続の手順のうち、この構成に当てるのは、条件(1)・(3)〜(8)、手順1〜4・手順6、書き込むimageをこの構成のbuildに置き換えた手順7、手順8のうち異音・発熱・火花・変色・異臭・電圧降下による停止、手順10、手順11の記録の形式だけである。**条件(2)は、電流や熱の条件ではない（直前の`製品build（featureなし）の通電の条件`の節）。
 
 ##### 3.3 V railの許容電圧範囲
 
