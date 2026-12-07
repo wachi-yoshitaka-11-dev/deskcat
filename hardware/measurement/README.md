@@ -87,7 +87,7 @@ ISO8601、こちらは `micros()` 由来の相対時刻）と突き合わせる�
 block 1 個ぶんの取得時間が入る。差の向きと大きさも同じ `#` 行に書く。
 
 CSV は `.gitignore` で追跡対象から外している。保存場所が未確定のためである
-（[development-foundation-plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/planning/development-foundation-plan.md)）。
+（[#991 のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991#issuecomment-7488061400)で追う）。
 
 ## `rail_logger.py`（Pi 側）
 

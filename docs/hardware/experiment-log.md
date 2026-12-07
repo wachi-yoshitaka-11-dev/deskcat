@@ -87,7 +87,7 @@
 | [EXP-073](#exp-073-903-作業リスト9製品-build-の窓の前にpi-との-gnd-の線信号線をつないでよい条件6を一部だけ確かめpi-とつないだ) | [#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903) 作業リスト9。製品 build の窓の前に、Pi との GND の線（信号線をつないでよい条件6）を一部だけ確かめ、Pi とつないだ | [gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件` |
 
 **大容量の生dataはこのrepositoryへ入れていない。**保存場所は
-[development-foundation-plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/planning/development-foundation-plan.md)の
+[#991 のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991#issuecomment-7488061400)で追う
 「実験ログと大容量計測データの正式な保存場所を最初の実験Issueで決める」が未確定であり、
 **この文書の新設をもってその決定としてよいかは人間の確認を待つ。**
 確定するまで、CSV等は`hardware/measurement/.gitignore`で追跡対象から外している。
