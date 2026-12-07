@@ -1,13 +1,24 @@
 // LED の押さえの部品（#829 作業リスト4 の B。二重の筒の形）。寸法は params.scad の「LED の押さえの部品」の節。
-// 組（赤・白）ごとに、胴の前の壁の筒の外へはまる指3本（外の筒）と、LED の後ろの面を押さえる輪（内の筒）と、裏の板を持つ。
-// 2組は、裏の板の上から前へ伸びる細い橋（コの字）でつなぐ。LED の脚は、輪と裏の板の穴を通す。
+// 組（赤・白）ごとに、胴の前の壁の筒の外へはまる指3本（外の筒）と、LED の胴の後ろ（白）・つば（赤）に嵌まる穴を持つ
+// 内の筒と、裏の板を持つ。穴の後ろの端の輪は後ろへの止め。2組は、裏の板の上から前へ伸びる細い橋（コの字）でつなぐ。
+// LED の脚は、輪と裏の板の穴を通す。赤の穴の径（RED_BORE）だけ違う3つを刷り、留まる1つを使う。
 // 座標は胴の内側（params.scad。y は前の壁の内側から後ろが正）。刷るときは裏の板の後ろの面を下にする（筒の軸が縦）。
 //
-// 出力：openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
+// 出力（赤の穴の径ごとに1つ。file 名の r59 は 5.9）：
+//   openscad -D 'PART="holder"' -D RED_BORE=5.9 -o led-holder-r59.stl led-holder.scad
 include <params.scad>
 
 PART = "holder";
+RED_BORE = 6.0;  // 赤の穴の設計の径。LED_CLIP_BORE_RED のどれか（合わなかったときに足す径は、その外側の 0.1 刻み）
 $fn = 96;
+assert(abs(round(RED_BORE * 10) - RED_BORE * 10) < 1e-6 && RED_BORE / 2 <= led_clip_tube_r() - LED_CLIP_TUBE_GAP,
+       str("RED_BORE が 0.1 刻みでないか、指の下の内の筒の肉が薄くなる：", RED_BORE));
+
+// 扇の柱：x-z の面で、角 ac を中心に ±w/2、y が y0〜y1
+module led_clip_wedge(ac, w, y0, y1, r) {
+    rotate([0, -ac, 0]) rotate([-90, 0, 0]) translate([0, 0, y0])
+        linear_extrude(y1 - y0) polygon([[0, 0], for (t = [-w / 2 : w / 8 : w / 2]) [r * cos(t), r * sin(t)]]);
+}
 
 // 組1つ。lx は中心の x、s は隣の組の向き（赤は +1、白は −1）
 module led_clip_unit(lx, s) {
@@ -24,16 +35,32 @@ module led_clip_unit(lx, s) {
                     rotate([-90, 0, 0]) translate([0, 0, -0.01]) cylinder(r = rf, h = y0 + 0.1);
                     rotate([-90, 0, 0]) translate([0, 0, -0.01]) cylinder(r1 = led_sleeve_r() + 0.3, r2 = rf, h = LED_CLIP_LEAD + 0.01);
                 }
-                // 弧の幅の扇（x-z の面で、角 ac を中心に ±LED_CLIP_FINGER_W/2）
-                rotate([0, -ac, 0]) rotate([-90, 0, 0]) translate([0, 0, -1])
-                    linear_extrude(y0 + 2) polygon([[0, 0],
-                        for (t = [-LED_CLIP_FINGER_W / 2 : LED_CLIP_FINGER_W / 8 : LED_CLIP_FINGER_W / 2]) [2 * ro * cos(t), 2 * ro * sin(t)]]);
+                led_clip_wedge(ac, LED_CLIP_FINGER_W, -1, y0 + 1, 2 * ro);  // 弧の幅の扇
             }
         }
-        // 内の筒（輪の前の面 LED_CLIP_RING_Y から根元まで）
-        translate([0, LED_CLIP_RING_Y, 0]) rotate([-90, 0, 0]) difference() {
-            cylinder(d = LED_CLIP_RING_OD, h = y0 - LED_CLIP_RING_Y + 0.01);
-            translate([0, 0, -0.1]) cylinder(d = LED_CLIP_RING_ID, h = y0 - LED_CLIP_RING_Y + 0.2);
+        // 内の筒（前の端 LED_CLIP_TUBE_Y から根元まで）。外は指の外の半径まで埋め、指の下と横だけ空ける（指が外へたわめる）。
+        // 穴（嵌まり）は前の端から輪の前の面まで、前の端に面取り。輪から後ろは輪の穴（LED_CLIP_RING_ID）
+        bore = s > 0 ? RED_BORE : LED_CLIP_BORE_W;
+        er = LED_CLIP_ENTRY_R[s > 0 ? 1 : 0];
+        tr = led_clip_tube_r();
+        sa = LED_CLIP_SLOT / tr * 180 / PI;
+        difference() {
+            intersection() {
+                translate([0, LED_CLIP_TUBE_Y, 0]) rotate([-90, 0, 0]) cylinder(r = ro, h = y0 - LED_CLIP_TUBE_Y + 0.01);
+                translate([0, 0, 0]) rotate([-90, 0, 0])
+                    translate([s > 0 ? -ro - 1 : -LED_CLIP_FLAT, -ro - 1, -1]) cube([ro + 1 + LED_CLIP_FLAT, 2 * ro + 2, y0 + 2]);
+            }
+            for (a = LED_CLIP_FINGER_A) {
+                ac = (s > 0 ? 0 : 180) + (s > 0 ? a : -a);
+                difference() {
+                    led_clip_wedge(ac, LED_CLIP_FINGER_W + 2 * sa, LED_CLIP_TUBE_Y - 1, y0, 2 * ro);
+                    translate([0, LED_CLIP_TUBE_Y - 2, 0]) rotate([-90, 0, 0]) cylinder(r = tr, h = y0 - LED_CLIP_TUBE_Y + 3);
+                }
+            }
+            translate([0, LED_CLIP_TUBE_Y - 0.01, 0]) rotate([-90, 0, 0]) cylinder(d = bore, h = LED_CLIP_RING_Y - LED_CLIP_TUBE_Y + 0.01);
+            translate([0, LED_CLIP_TUBE_Y - 0.01, 0]) rotate([-90, 0, 0])
+                cylinder(r1 = er, r2 = bore / 2, h = led_clip_cone_l(bore, s > 0 ? 1 : 0) + 0.01);
+            translate([0, LED_CLIP_TUBE_Y - 1, 0]) rotate([-90, 0, 0]) cylinder(d = LED_CLIP_RING_ID, h = y0 - LED_CLIP_TUBE_Y + 2);
         }
         // 裏の板（丸い板の、隣の組の側を平らに切る）。穴は輪と同じ径
         translate([0, y0, 0]) rotate([-90, 0, 0]) difference() {
