@@ -6320,7 +6320,7 @@ ESP32 の uptime と Pi の時刻は、同じ `set_expression` の id（`id=4`�
 | Test ID | `EXP-073` |
 | Date | 2026-12-07（JST 21:25〜21:35 ごろ。UTC では 12:25〜12:35 ごろ。PM のセッションが所有者の申告を受けて中継した時刻から） |
 | Operator | テスターの棒を当てて表示を読むこと、線の目視は所有者。手順の中継は PM（AI）、記録は FE（実機の端末の AI） |
-| 承認 | この窓の通電の受け入れは[#903 の issuecomment-7481396947](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7481396947)、配線の変更による受け入れの聞き直しは[issuecomment-7481629508](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7481629508)が持つ |
+| 承認 | この窓の通電の受け入れは[#903 の issuecomment-7481396947](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7481396947)、配線の変更による受け入れの聞き直しは[issuecomment-7481629508](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7481629508)が持つ。範囲の外の接続の記録は[issuecomment-7482784245](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7482784245) |
 | Hardware revision／Exact components | `MCU-01`、`DISP-01`、`ACCEL-01`、`ENV-01`、`SBC-01`。Pi との線は `X1`（紫、Pi pin 8）、`X2`（青、pin 10）、`X3`（黒、pin 39 と B1 A18）、`S21`（黄）、`S22`（橙）（[breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)）。`S21`・`S22` は F1・F2 の側を抜いていた |
 | Power supply and current limit | 読む間は、ESP32 の USB、Pi の電源の線、`PSU-BENCH-01` の電源プラグがどれも抜けていた（所有者の目視） |
 | Measurement equipment | `MEAS-03`（`DT830B`）の抵抗 2000 Ω レンジ。確度は取得していない |
