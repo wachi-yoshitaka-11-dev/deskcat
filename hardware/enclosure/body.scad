@@ -592,7 +592,7 @@ module lever_notches() {
 }
 
 // ふたの板の下の軸の受け（左。right で右）。レバーの受けの所は切り欠く。軸の穴は前から開け、いちばん前の区間だけきつい径にする
-// （軸が前へも後ろへも抜けないため）。後ろの端まで通す。ふたは上の面を下にして刷るので、穴は −z へ尖らせる。
+// （使ううちに軸が前後へずれないため）。後ろの端まで通す。ふたは上の面を下にして刷るので、穴は −z へ尖らせる。
 // 受けの後ろの端は、ふたの後ろの差し込む縁までつなぐ（縁の穴の下の肉を足すため）。
 // 受けの前には、ふたの前の差し込む縁まで、同じ穴の通った導きの台を付ける。右は線の切り込みの所を空け、その前後の区間の入口を面取りする
 module lever_recv(right = false) {
@@ -695,8 +695,9 @@ assert(LEVER_HOOK_TIP + 2 * FIT < LEVER_AXIS[0], "爪の先が軸に近く、押
 assert(LEVER_NOTCH_X[0] <= LEVER_AXIS[0] - LEVER_KNUCKLE_R - FIT + 1e-6, "ふたの切り欠きが、レバーの受けより内で始まる");
 assert(LEVER_AXIS[1] + LEVER_KNUCKLE_R <= BODY_IN.z + 0.5 && LEVER_AXIS[1] - LEVER_KNUCKLE_R >= BODY_IN.z - LID_LIP - 1, "軸がふたの板の下の近くに無い");
 for (i = [0 : len(LEVER_BUMP_Y) - 1]) {
-    blk = [for (b = VENT_SIDE_UP) if (LEVER_BUMP_Y[i][0] >= b[0] && LEVER_BUMP_Y[i][1] <= b[0] + VENT_LEN) b];
-    assert(len(blk) == 1, str("レバーの止めの出っ張りが、上の段の通気の穴の区画の中に無い：y ", LEVER_BUMP_Y[i]));
+    // ふたの前後の遊びとレバーの前後の遊び（FIT ずつ）を入れても、区画の中にある
+    blk = [for (b = VENT_SIDE_UP) if (LEVER_BUMP_Y[i][0] - 2 * FIT >= b[0] && LEVER_BUMP_Y[i][1] + 2 * FIT <= b[0] + VENT_LEN) b];
+    assert(len(blk) == 1, str("レバーの止めの出っ張りが、ふたとレバーの前後の遊びを入れると、上の段の通気の穴の区画の中に無い：y ", LEVER_BUMP_Y[i]));
 }
 assert(LEVER_BUMP_H < VENT_W && LEVER_BUMP < VENT_GROOVE_D, "止めの出っ張りが、通気の穴（溝）に入らない");
 assert(LEVER_PIN_FIT[0] <= LEVER_PIN_FIT[1], "軸の穴の径の足しが、きつい径 ≦ ゆるい径 になっていない");
@@ -786,6 +787,13 @@ module check_layout() {
             ["ふたの左の軸の受け", [LEVER_RECV_X, [FIT + WALL, BODY_IN.y - FIT - WALL], [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
             ["ふたの右の軸の受け", [[BODY_IN.x - LEVER_RECV_X[1], BODY_IN.x - LEVER_RECV_X[0]], [FIT + WALL, BODY_IN.y - FIT - WALL], [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
         ];
+        // ふたの軸の受け（items の左と右）と、B1 の上の ESP32 のジャンパー線（B1 の上の面から ESP32 の高さと線の空き、または板どうしの線の束の上まで）
+        ws = need(ESP32_WIRE_SPACE, "ESP32_WIRE_SPACE");
+        if (!is_undef(ws)) {
+            esp_wires = box(B1_POS, B1_PLAN, [0, max(B1_SIZE.z + he + ws, WIRE_TOP)]);
+            for (k = [len(items) - 2, len(items) - 1])
+                assert(!hits(esp_wires, items[k][1]), str("ESP32 のジャンパー線と ", items[k][0], " が重なる"));
+        }
         pads = [for (p = PROTO02_MOUNT) if (proto02_on_groove(p)) let(b = proto02_pad(p)) [[BODY_IN.x - PROTO02_PAD_T, BODY_IN.x], b[0], b[1]]];
         // 柱の台：電源の基板の部品の箱（台は基板の裏の、壁と基板の間）と、J5 の道（立ち上がり・渡り・爪・口の前の曲げ）から離れる
         // （台の内の面と基板の裏の離れは、上の PROTO02_SOLDER_SIDE の assert が見る）
