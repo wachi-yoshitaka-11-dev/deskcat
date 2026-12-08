@@ -588,7 +588,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - 変更は小さく保つ。見やすく、直しやすく、戻しやすくするためである。
 - 作業者がbuild・test・lintを走らせ、その出力をPull Request本文に示す。
 - 新しいcontextのsubagent（`.claude/agents/fresh-context-reviewer.md`）か`/code-review`で差分をレビューする。
-  subagentは`Bash`を持たずgitを使えないため、呼ぶ側が範囲`A..B`（下の記録と同じ）の差分を
+  subagentは`Bash`を持たずgitを使えないため、呼ぶ側がbaseとの差分（2巡目からは前の巡のheadからの差分も）を
   作業ツリーの外のfileに書き出し、そのpathを渡す。置き場所はセッションのscratchpadにする（subagentが許可なしで読める。ほかの場所は許可を求められ、backgroundのsubagentでは拒否されうる）。
   作業ツリーはレビューするheadと同じcommitにしておく。レビューの前に、呼ぶ側が`git status --porcelain --untracked-files=all`で、未commitの変更（staged、unstaged、追跡の外）が無いことを確かめる（subagentも`/code-review`も周りのコードを作業ツリーから読むので、未commitの変更があるとcommitと違う中身を読む）。
   差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を
@@ -606,11 +606,9 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   - commitしてから、`/code-review`をsubagent（fork）の中で、範囲`A..B`を明示して走らせる。
     Aは前の記録の終わりのSHA（初回はPull Requestのbaseとのmerge-base）、BはHEADである。
     範囲は1回に1つだけ書く。`...`（3点）とPR番号での実行は記録に数えない。
-    **範囲は前の記録の終わりからつなぐ。**
-    **乗せ直した後（`develop`のmergeも同じ）は、新しいmerge-baseからheadまでを1回走らせてつなぐ。**この回は巡に数えない。
-    直すのは前の巡のheadとの差（`git range-diff`）に当たる指摘だけで、差の外のImportantは直さずに本文に書き、TLへ知らせる。
-    forkへの依頼の文に書いた注文（「指摘はこの範囲だけ」など）は、`/code-review`には届かない。
-    `/code-review`に渡るのは引数だけである。
+    **rebaseか`develop`のmergeの後は、新しいmerge-baseからheadまでを1回走らせてつなぐ。**この回は巡に数えない。
+    直すのは前の巡のheadとの差（rebaseは`git range-diff`、mergeは`git show --remerge-diff`）に当たる指摘だけで、差の外のImportantは直さずに本文に書き、TLへ知らせる。
+    `/code-review`に渡るのは引数だけで、forkへの依頼の文の注文（「指摘はこの範囲だけ」など）は届かない。
   - **ターミナルのセッションは、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する。**
     付けないと、forkの中の`/code-review`がbackgroundで走る。Skillの結果がレビューの報告ではなく起動の
     知らせになり、記録に数えられない。`scripts/hooks/review_record.py`は、範囲`A..B`を渡したその形の実行を、始める前に止める。
@@ -637,7 +635,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   - **限界：**hookは、subagentが範囲の全部を実際に読んだかまでは確かめない。logへの書き込みを
     止めるのはうっかりの書き込みだけで、名前を組み立てるscriptを走らせるか、記録のhookに偽の入力を
     流せば記録を偽れる。所有者が画面から
-    mergeする経路はhookを通らず、CIは本文に書いた範囲を信じるしかない。CIはPull Request側の
+    mergeする経路はhookを通らない。CIはPull Request側の
     workflowの版で動くので、workflowを書き換えたPull Requestは自分の検査を変えられる。
     hookが時間切れになると、止める側に倒れない。
   - **hookが読まない呼び出し方：**hookはうっかりを防ぐもので、意図的な迂回は前提にしない。
@@ -914,7 +912,7 @@ headが`Review skipped`でも通る。base `main`の昇格も同じ検査を受�
 
 #### 昇格Pull Requestでの手動reviewと未解決thread
 
-**base が`main`のPull Request（[Merge前の確認](#merge前の確認)と同じ）について定める。3〜6は昇格（headが`develop`）だけに当たる。**
+**base が`main`のPull Request（[Merge前の確認](#merge前の確認)と同じ）について定める。3〜5は昇格（headが`develop`）だけに当たり、6は`hotfix/`ではheadをそのbranchにする。**
 定めが無かったため、[#316](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/316)で
 手動reviewを2回投げる違反と、未解決を残してmergeしかける判断が起きた（追跡は[#327](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/327)）。
 
