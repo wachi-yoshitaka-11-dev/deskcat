@@ -13,6 +13,7 @@ RED_BORE = 6.0;  // 赤の穴の設計の径。LED_CLIP_BORE_RED のどれか
 $fn = 96;
 assert(abs(round(RED_BORE * 10) - RED_BORE * 10) < 1e-6 && RED_BORE / 2 <= led_clip_tube_r() - LED_CLIP_TUBE_GAP,
        str("RED_BORE が 0.1 刻みでないか、指の下の内の筒の肉が薄くなる：", RED_BORE));
+assert(len([for (b = LED_CLIP_BORE_RED) if (abs(b - RED_BORE) < 1e-6) b]) == 1, str("RED_BORE が LED_CLIP_BORE_RED に無い：", RED_BORE));
 
 // 扇の柱：x-z の面で、角 ac を中心に ±w/2、y が y0〜y1
 module led_clip_wedge(ac, w, y0, y1, r) {
