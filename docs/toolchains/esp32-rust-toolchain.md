@@ -1,7 +1,11 @@
 # ESP32 Rust Toolchain
 
-> 状態: 検証済み（下の [確定条件](#確定条件) をすべて満たした）。語の意味は [状態ラベル](README.md#状態ラベル)。
-> 周辺回路、servo、Protocol、電源品質は、この状態に含まない。
+> 状態（確かめた事実。周辺回路、servo、Protocol、電源品質は含まない）:
+> - target と構成は下の「結論」と「調査した公式構成」のとおりに決めた。
+> - module の刻印と、公式 pin 表と現物の pin 表記の一致を確かめた（[hardware-bom.md](../hardware/hardware-bom.md) の MCU-01、[tbd-register.md](../hardware/tbd-register.md) の HW-TBD-001）。
+> - chip の識別は 2026-08-20 に済んだ（下の [chip 識別の満たし方](#chip-識別の満たし方)）。
+> - 今の製品 build の検査・build・書き込み・起動を、1台の端末で確かめた（[Version Record](version-records/2026-12-07-product-build-flash-native.md)、`Partial`）。
+> - CI の cache なしの build は、2026-08 の run 1つ（run 31359366171、commit `663a486`。[2026-08-10 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-10-esp32-build-ci.md)）で通った。今の製品 build では確かめていない。
 
 ## 結論
 
@@ -43,27 +47,13 @@ ESP32 firmware は、`std` を使える ESP-IDF ベースの Rust 構成にす�
 
 導入する道具と手順は [ESP32 開発端末セットアップ](../runbooks/esp32-development-machine-setup.md) が持つ。
 
-## 確定条件
-
-次をすべて満たしたので、状態を `検証済み` にしている。古い記録の全文は、消す直前の commit に固定した URL で指す。
-
-| 条件 | 根拠 |
-|---|---|
-| 物理基板と module を確かめた（module の刻印） | [hardware-bom.md](../hardware/hardware-bom.md) の MCU-01 |
-| 公式 pin 表と現物の pin 表記が一致する | [tbd-register.md](../hardware/tbd-register.md) の HW-TBD-001（close 済み） |
-| chip の識別 | 下の [chip 識別の満たし方](#chip-識別の満たし方) |
-| レビューした template commit から生成し、環境変数で SDK を上書きしていない（`IDF_PATH present: no`） | [2026-08-06 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md) |
-| 今の製品 build の build、format、lint が通る | [Version Record](version-records/2026-12-07-product-build-flash-native.md)（この1台・この端末、`Partial`） |
-| clean な環境で再現する | CI の `ubuntu-24.04` で cache なしの build が通った（run 31359366171、commit `663a486`。[2026-08-10 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-10-esp32-build-ci.md)） |
-| 書き込みと起動 | [Version Record](version-records/2026-12-07-product-build-flash-native.md) |
-
 ## chip 識別の満たし方
 
 chip は module の金属シールドの内側にあり、刻印は非破壊では読めない。そこで、実機へつないだときに `esptool` が報告する chip 名で確かめる。
 
 | 項目 | 内容 |
 |---|---|
-| command | `esptool.py --port <port> chip_id`（pin した ESP-IDF v5.5.3 の tool に含まれる `esptool` 4.12.0。出力の label は `Chip is`。どちらも [2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md) で実行した事実） |
+| command | `"$IDFPY" "$ESPTOOL" --port <port> chip_id`（`IDFPY` と `ESPTOOL` は `firmware/esp32/.embuild/espressif/python_env/idf5.5_py3.12_env/bin/` の `python` と `esptool.py`。pin した ESP-IDF v5.5.3 の tool に含まれる `esptool` 4.12.0。出力の label は `Chip is`。どれも [2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md) で実行した事実） |
 | 期待値 | `ESP32-D0WD` または `ESP32-D0WD-V3`（major revision 3 の個体には `-V3` が付く）。照合するのは chip 名だけで、revision の書式は照合しない |
 | 結果 | `ESP32-D0WD` を報告した（[2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)） |
 | `espflash` では満たせない | `espflash` が出すのは family 名 `esp32` だけである（[espflash v4.5.0 の `cli/mod.rs`](https://github.com/esp-rs/espflash/blob/v4.5.0/espflash/src/cli/mod.rs)） |
