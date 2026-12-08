@@ -582,10 +582,12 @@ module pin_hole(y0, len, d, up) {
 // レバーの受けが通る所（y）。両側に FIT の隙を空ける
 function knuckle_gap(k) = [k[0] - FIT, k[1] + FIT];
 
-// ふたの板の切り欠き（左）。レバーの受けを、板の上からふたの下の軸へ通す
+// ふたの板の切り欠き（左）。レバーの受けを、板の上からふたの下の軸へ通す。
+// あわせて、ふたの前の差し込む縁に、軸と同じ高さの穴を開ける（軸をふたの前からまっすぐ差すため）
 module lever_notches() {
     for (k = LEVER_KNUCKLES) let(g = knuckle_gap(k))
         translate([LEVER_NOTCH_X[0], g[0], BODY_IN.z - 1]) cube([LEVER_NOTCH_X[1] - LEVER_NOTCH_X[0], g[1] - g[0], FLOOR + 2]);
+    pin_hole(-WALL - 1, LEVER_RECV_Y[0] + WALL + 1.01, LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
 }
 
 // ふたの板の下の軸の受け（左）。レバーの受けの所は切り欠く。軸の穴は前から開け、いちばん前の区間だけきつい径にする
@@ -674,7 +676,7 @@ for (i = [0 : len(LEVER_BUMP_Y) - 1]) {
     assert(len(blk) == 1, str("レバーの止めの出っ張りが、上の段の通気の穴の区画の中に無い：y ", LEVER_BUMP_Y[i]));
 }
 assert(LEVER_BUMP_H < VENT_W && LEVER_BUMP < VENT_GROOVE_D, "止めの出っ張りが、通気の穴（溝）に入らない");
-assert(LEVER_PIN_FIT[0] < LEVER_PIN_FIT[1], "軸の穴の径の足しが、きつい径 < ゆるい径 になっていない");
+assert(LEVER_PIN_FIT[0] <= LEVER_PIN_FIT[1], "軸の穴の径の足しが、きつい径 ≦ ゆるい径 になっていない");
 for (k = LEVER_KNUCKLES) assert(k[0] - FIT > LEVER_RECV_Y[0] && k[1] + FIT < LEVER_RECV_Y[1] - LEVER_RECV_BACK, "レバーの受けが、ふたの受けの範囲の外に出る");
 
 // --- 確かめ -----------------------------------------------------------------

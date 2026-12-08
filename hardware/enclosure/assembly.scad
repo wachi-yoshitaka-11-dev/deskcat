@@ -47,7 +47,8 @@ module neck_checks() {
         echo(str("モデルの値（現物で確かめていない）：頭が前へ傾いて、底がふたに触れる傾き ",
                  atan(g / d_front), " 度（軸から ", d_front, "）"));
         // ふたの留め具のレバーの上の板と軸の受けは、ふたの上から FIT + LEVER_TOP_T 出る。頭が回って掃く円（軸から r_head）の
-        // 中に入る所の高さの隙間と、頭が傾いてそこに触れる傾きを出す（左右は軸の x で鏡なので、左で数える）
+        // 中に入る所の高さの隙間と、頭が傾いてそこに触れる傾きを出す（左右は軸の x で鏡なので、左で数える）。
+        // 傾くと軸から遠い点ほど下がるので、触れる傾きは、レバーが円の中に入るなら円の縁（r_head）で数える（いちばん小さい側）
         gl = g - FIT - LEVER_TOP_T;
         r_head = norm([HEAD_W / 2, max(HEAD_AXIS_FROM_FRONT, HEAD_D - HEAD_AXIS_FROM_FRONT)]);
         lever_tops = concat([[[-WALL - FIT - LEVER_T, LEVER_AXIS[0] - LEVER_KNUCKLE_R], LEVER_Y]],
@@ -56,7 +57,7 @@ module neck_checks() {
         assert(gl > 0, "頭の底が、ふたの留め具のレバーの上の板に当たる");
         echo(str("モデルの値（現物で確かめていない）：頭の底と、ふたの留め具のレバーの上の板の隙間 ", gl,
                  "。頭が掃く円（軸から ", r_head, "）とレバーのいちばん近い所（軸から ", dl, "）",
-                 dl < r_head ? str("。頭が傾いてレバーに触れる傾き ", atan(gl / dl), " 度") : "。頭の掃く円の外"));
+                 dl < r_head ? str("。頭が傾いてレバーに触れる傾き（円の縁で数えた下限） ", atan(gl / r_head), " 度") : "。頭の掃く円の外"));
     }
 }
 
