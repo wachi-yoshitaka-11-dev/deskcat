@@ -829,6 +829,7 @@ else if (PART == "rear") rear_panel();
 else if (PART == "lid") lid();
 else if (PART == "lever") {
     assert(LEVER_GAP >= 0 && LEVER_GAP < len(LEVER_CLAW_GAPS), str("LEVER_GAP が範囲の外: ", LEVER_GAP));
+    assert(LEVER_GAP == floor(LEVER_GAP), str("LEVER_GAP は LEVER_CLAW_GAPS の添字（0, 1, 2）。隙の mm ではない: ", LEVER_GAP));
     if (LEVER_SIDE == "left") lever(LEVER_CLAW_GAPS[LEVER_GAP]);
     else if (LEVER_SIDE == "right") mirror_x() lever(LEVER_CLAW_GAPS[LEVER_GAP]);
     else assert(false, str("LEVER_SIDE が不明: ", LEVER_SIDE));
