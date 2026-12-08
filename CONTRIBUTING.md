@@ -606,8 +606,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   - commitしてから、`/code-review`をsubagent（fork）の中で、範囲`A..B`を明示して走らせる。
     Aは前の記録の終わりのSHA（初回はPull Requestのbaseとのmerge-base）、BはHEADである。
     範囲は1回に1つだけ書く。`...`（3点）とPR番号での実行は記録に数えない。
-    **rebaseか`develop`のmergeの後は、新しいmerge-baseからheadまでを1回走らせてつなぐ。**この回は巡に数えない。
-    直すのは前の巡のheadとの差（rebaseは`git range-diff`、mergeは`git show --remerge-diff`）に当たる指摘だけで、差の外のImportantは直さずに本文に書き、TLへ知らせる。
+    **乗せ直した後（`develop`のmergeも同じ）は、新しいmerge-baseからheadまでを1回走らせてつなぐ。**この回は巡に数えない。
     `/code-review`に渡るのは引数だけで、forkへの依頼の文の注文（「指摘はこの範囲だけ」など）は届かない。
   - **ターミナルのセッションは、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する。**
     付けないと、forkの中の`/code-review`がbackgroundで走る。Skillの結果がレビューの報告ではなく起動の
