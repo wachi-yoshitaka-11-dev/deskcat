@@ -676,7 +676,7 @@ for (i = [0 : len(LEVER_BUMP_Y) - 1]) {
     assert(len(blk) == 1, str("レバーの止めの出っ張りが、上の段の通気の穴の区画の中に無い：y ", LEVER_BUMP_Y[i]));
 }
 assert(LEVER_BUMP_H < VENT_W && LEVER_BUMP < VENT_GROOVE_D, "止めの出っ張りが、通気の穴（溝）に入らない");
-assert(LEVER_PIN_FIT[0] <= LEVER_PIN_FIT[1], "軸の穴の径の足しが、きつい径 ≦ ゆるい径 になっていない");
+assert(LEVER_PIN_FIT[0] < LEVER_PIN_FIT[1], "軸の穴の径の足しが、きつい径 < ゆるい径 になっていない（一致するときは、きつい側を1段小さくする。README）");
 for (k = LEVER_KNUCKLES) assert(k[0] - FIT > LEVER_RECV_Y[0] && k[1] + FIT < LEVER_RECV_Y[1] - LEVER_RECV_BACK, "レバーの受けが、ふたの受けの範囲の外に出る");
 
 // --- 確かめ -----------------------------------------------------------------
