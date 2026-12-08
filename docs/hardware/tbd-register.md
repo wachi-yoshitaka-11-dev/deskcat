@@ -427,7 +427,7 @@ HW-TBD-018は、fail-safe sequenceとrecovery／reconnect動作の両方が確�
 
 台帳に行が無い`TBD`はgateを素通りするため、正本文書の本文と台帳を全数照合する。
 手順は再実行できる形で残し、**使用したpatternそのものをreviewの対象とする。**
-過去に狭いpatternで「0件」と誤報告した例がある（[hardware-bom.md](hardware-bom.md)の[Revision 19](hardware-bom-history.md#revision履歴)。
+過去に狭いpatternで「0件」と誤報告した例がある（[hardware-bom.md](hardware-bom.md)の[Revision 19](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)。
 3語から9語へ広げて5件の漏れが出た）。
 
 ### 対象範囲
