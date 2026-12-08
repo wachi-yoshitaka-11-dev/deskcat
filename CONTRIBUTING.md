@@ -793,7 +793,7 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 - **base が`develop`では、GitHubに任せる。手作業でthreadを数える必要はない。**`develop`はbranch protectionの
   `Require conversation resolution before merging`を管理者にも強制しており、未解決threadが1件でもあれば
   `mergeStateStatus`が`BLOCKED`になる（[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-- **base が`main`の昇格では、merge前に[preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md#merge前)で0件を確かめる。**
+- **base が`main`のPull Requestでは、昇格に限らず、merge前に[preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md#merge前)で0件を確かめる。**
   `main`は`enforce_admins`が`false`であり、管理者は`BLOCKED`のままmergeできる。
 
 範囲外の指摘はPre-existingとして追跡Issueへ回してからresolveする（[指摘の重さと扱い](#指摘の重さと扱い)）。
