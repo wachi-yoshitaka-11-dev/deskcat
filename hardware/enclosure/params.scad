@@ -354,7 +354,7 @@ function proto02_hole(c, r) = [PROTO02_POS[0] + PROTO02_SIZE.x - PROTO02_EDGE[0]
 // 部品の配置（plan.md）が変わったら直す。
 PROTO02_CAP_D = 8;            // [資料] C1・C2（16WXA470MEFC8X9）の径（plan.md の A4）
 PROTO02_UPPER_Z0 = proto02_hole(21, 8)[1] + PROTO02_CAP_D / 2; // [計算] 約 47.3。前の列の部品の上の端
-PROTO02_UPPER_Y0 = proto02_hole(15, 1)[0] - 4 * WIRE_111641_D; // [計算] 約 32.3。W1 の線の前から曲げ半径の分
+PROTO02_UPPER_Y0 = proto02_hole(15, 1)[0] - J8_BEND_R_MULT * WIRE_111641_D; // [計算] 約 30.7。W1 の線の前から曲げ半径の分
 // 後ろの上の柱は、右の壁の溝の区画の裏に来る。溝の底の膜（0.8）の上に柱を立てないよう、壁の内側に溝をまたぐ台を足す
 // （判断：TL、2026-12-01）。台は柱の根元の一部で、柱の高さ（壁から基板の裏まで）は変えない。
 PROTO02_PAD_T = 2;            // [一般値] 台の厚み
