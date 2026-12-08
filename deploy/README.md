@@ -27,7 +27,7 @@ unitの`LoadCredential=`がサービスへ渡し、fileが無い場合は`SetCre
 - `systemd/deskcatd.service`（port と baud を除く値は暫定で、根拠は無い）、`systemd/deskcatd.env.example`
 
 **この文書の手順は、2026-10-12にPi Zero Wで1回行った内容の記録であり、検証済みコマンドではない**
-（観察は[EXP-024](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/docs/hardware/experiment-log.md)）。
+（観察は[EXP-024](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)）。
 **確かめていないことは、「未確認」と書く。**
 下のcommandは、実施した文面である（作業セッションの実行記録〔sshの入出力〕と1行ずつ照らした。`<…>`は、実施では具体的なpathだった位置）。[#446のcomment 6123783146](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-6123783146)は操作の要約で、commandの文面は含まない。
 

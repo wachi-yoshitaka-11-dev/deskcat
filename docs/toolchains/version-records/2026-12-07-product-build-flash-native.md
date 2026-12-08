@@ -1,6 +1,6 @@
 # Version Record: #903 作業リスト9 製品 build の書き込みと起動（実機 Linux x86_64）
 
-> 判定: `Partial`。製品 build（feature なし）の host・ESP32 の検査、build、書き込み、起動を記録する。**窓で見た動作の結果は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md) の「現在の状態」が、Pi との GND の線の確かめは `docs/hardware/experiment-log.md` の `EXP-073` が持つ。**
+> 判定: `Partial`。製品 build（feature なし）の host・ESP32 の検査、build、書き込み、起動を記録する。**窓で見た動作の結果は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md) の「現在の状態」が、Pi との GND の線の確かめは [GPIO Assignment](../../hardware/gpio-assignment.md#信号線をつないでよい条件) の条件6が持つ。**
 
 様式は [Version Record Template](../version-record-template.md) に従う。
 

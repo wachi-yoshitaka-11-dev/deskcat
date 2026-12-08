@@ -16,9 +16,9 @@
 
 #512 コメントの `RES-PULL-01` と `HW-TBD-032` の食い違いは、現行の [Hardware BOM](../docs/hardware/hardware-bom.md) と [TBD Register](../docs/hardware/tbd-register.md) を照合した。BOM は後の改訂で、当初の4本に `LCD-BL` の1本を加えた確定5本と実装済みの状態を記録している。`HW-TBD-032` も close 済みである。BOM の「計4本」は当初の選定経緯を指し、現行の総数ではない。GPIO Assignment に残っていた `LCD-CS`／`LCD-RST` の古い状態説明を、2026-09-07 の `EXP-011` と照合して訂正した。
 
-EXP-022 の UART は [GPIO Assignment](../docs/hardware/gpio-assignment.md) の GPIO と接続条件、および [実験記録](../docs/hardware/experiment-log.md) に従う。抵抗の位置は EXP-022 が「紫の線（Pi の pin 8、GPIO14 `TXD`）に `h1`–`h4`、青の線（pin 10、GPIO15 `RXD`）に `i2`–`i5`、各線に 4.7 kΩ が1本」と記録している。抵抗の両端につながる線の穴位置は記録に無く TBD である。GND は Pi pin 39 と ESP32 の J3 の GND を結ぶ。UART 信号線を接続してよい条件は正本を毎回参照する。
+EXP-022 の UART は [GPIO Assignment](../docs/hardware/gpio-assignment.md) の GPIO と接続条件、および [実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md) に従う。抵抗の位置は EXP-022 が「紫の線（Pi の pin 8、GPIO14 `TXD`）に `h1`–`h4`、青の線（pin 10、GPIO15 `RXD`）に `i2`–`i5`、各線に 4.7 kΩ が1本」と記録している。抵抗の両端につながる線の穴位置は記録に無く TBD である。GND は Pi pin 39 と ESP32 の J3 の GND を結ぶ。UART 信号線を接続してよい条件は正本を毎回参照する。
 
-EXP-025 の [LED デモ回路](../docs/hardware/led-514-demo.md)は GPIO → 電流制限抵抗 → LED アノード → カソード → GND、GPIO → pull-down → GND の2枝である。GND rail の導通はユーザー申告で、実測されていない。EXP-025 の点灯試験中は UART 信号線の ESP32 側を外した。[EXP-026](../docs/hardware/experiment-log.md)では LED の GPIO 線を外している。この合成図を、UART と LED を同時に接続・通電して検証した証拠として使わない。
+EXP-025 の [LED デモ回路](../docs/hardware/led-514-demo.md)は GPIO → 電流制限抵抗 → LED アノード → カソード → GND、GPIO → pull-down → GND の2枝である。GND rail の導通はユーザー申告で、実測されていない。EXP-025 の点灯試験中は UART 信号線の ESP32 側を外した。[EXP-026](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)では LED の GPIO 線を外している。この合成図を、UART と LED を同時に接続・通電して検証した証拠として使わない。
 
 ## 設計データの層と、このディレクトリのファイル
 
@@ -87,10 +87,10 @@ Wokwi の [ILI9341 部品](https://docs.wokwi.com/parts/wokwi-ili9341)では RST
 
 ### 閉じた項目
 
-- **回路図の `R19`（サーボ信号の直列抵抗）の値：現在組んである値として記入した。**値は回路図の `Value` が持つ（ここへ写さない）。出所は [EXP-028](../docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) の記録で、ブレッドボードでは [`breadboard-rebuild/wiring-table.md`](breadboard-rebuild/wiring-table.md) の `R6` にあたる。**これは設計値の正本ではない。**値を決める正本が無いまま、現物に合わせて図へ書いたものである。図は実機の電源・安全確認の代わりにならない。
+- **回路図の `R19`（サーボ信号の直列抵抗）の値：現在組んである値として記入した。**値は回路図の `Value` が持つ（ここへ写さない）。出所は [EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) の記録で、ブレッドボードでは [`breadboard-rebuild/wiring-table.md`](breadboard-rebuild/wiring-table.md) の `R6` にあたる。**これは設計値の正本ではない。**値を決める正本が無いまま、現物に合わせて図へ書いたものである。図は実機の電源・安全確認の代わりにならない。
 - **回路図の KiCad での表示（2026-11-22）：** 作業セッション（AI）が `kicad-cli sch export pdf` で回路図を描画し、画像にして確かめた。**人は見ていない。**画像で、回路図の全体（枝ごとの配置・label・注記）が描かれることと、`R19` の `Value` が隣の `R7`・`R8` の文字に重なっていること（初稿の長い `Value`。短くして直した）を確かめた。**GUI の窓（`eeschema`）は起動していない。**この端末に画面が無い（`DISPLAY` が空）ためで、描画は同じ KiCad 8.0.9 の plot の経路による。受け入れ条件の「対応するツールで開け」は、読み込み・ERC（上の`KiCad の ERC`）・この描画で満たすと扱う。
 - **`ENV-01` の `CSB`–`VDD` はんだジャンパ `J3` の導通：測らずに閉じた（2026-11-15）。**根拠は次の3つである。
-  1. [EXP-014](../docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)：`J3` ははんだ付け済み（2026-09-07）。確認の方法は写真とテスターである（申告の記録）。**測定値は無い。**
+  1. [EXP-014](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)：`J3` ははんだ付け済み（2026-09-07）。確認の方法は写真とテスターである（申告の記録）。**測定値は無い。**
   2. EXP-052 の起動で `env_chip_id raw=0x60`（BME280）が読め、EXP-065 の起動 log は `env=0x76`、温湿度は Pi へ1分ごとに送られた。**これは `J3` の導通を測ったことではない。**言えるのは「それらの起動のたびに、`CSB` が `VDD` の側にあった」ことである。BME280 は `CSB` が `VDDIO` につながると I2C、一度 low に引かれると次の power-on-reset まで I2C を止める（Bosch BME280 Data Sheet、`BST-BME280-DS001-24`、Revision 1.24 の 6.1 `Interface selection`）。`J3` の抵抗値や、はんだの状態は分からない。
   3. `J3` は安全要件の5項目に効かない（[Hardware Safety Policy](../docs/governance/hardware-safety-policy.md)）。`J3` が切れて起きるのは I2C で `ENV-01` が応答しなくなることで、電源・servo の安全制限には関わらない。
 - Wokwi のブラウザ表示と起動時の挙動、KiCad でのファイル読み込みと ERC（上の各節）。

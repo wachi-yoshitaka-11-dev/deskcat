@@ -1,7 +1,7 @@
 # Issue #24: サーボを使わない fault の窓と recovery runbook
 
 > Status: Draft（2026-11-22）。**この文書の手順は実機でまだ実行していない。**`link_stress.py` と
-> `stress.rs` は host で通した。実機の窓で得た結果は [experiment-log.md](../hardware/experiment-log.md) の
+> `stress.rs` は host で通した。実機の窓で得た結果は [実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md) の
 > 新しい EXP へ書き、この文書の「既知の制限」を更新する。**推測と観測を混ぜない。表の「予想」は現版の
 > コードを読んだものであり、測るのが目的である。**
 
@@ -79,7 +79,7 @@ ESP32 の `status.protocol` の counter は、**今の firmware では増えな�
 | parser の拒否 | `pi_rx_invalid_utf8`、`pi_rx_decode_rejected code=<code>`、`pi_rx_oversize_line` の行を数える | 行の数と `link_stress.py` の `expected_rejections` を突き合わせる（3.3、手順 6） |
 | bus（I2C） | `tap_read_failed … consecutive=`、`tap_disabled`、`env_fault kind=i2c_timeout／i2c_other`（`count=`） | `ACCEL-01` と `ENV-01` は同じ bus（EXP-065） |
 | sensor | `env_reading`、`env_event_stale_dropped`、`env_event_superseded`、`env_fault kind=…`、`tap_detected`／`tap_confirmed` | 欠測は fault として数える |
-| Pi からの受信の途切れ（loss timeout 7000 ms） | **ESP32 の log には出ない。**`pi_link_lost` は servo の経路がある build だけが出し（`check_link` は servo が無いと戻る）、この build は servo を作らない。表示で見えるのは、白 LED が付く `no-touch-487,led-no-touch-514`（Power Budget は、**`touch` の `T_CS` を挿した配線に限り**可。挿さない配線では不可で、この窓の配線が `T_CS` を挿したものかは EXP-065 の記録に無く、確かめていない。実機で動かした記録は `docs/hardware/experiment-log.md` の `EXP-069`（`T_CS` を挿した配線）。窓の承認の問いに含めるなら PM が決める） | Pi 側は `deskcatd` の終了行と `ping` の拒否の warn |
+| Pi からの受信の途切れ（loss timeout 7000 ms） | **ESP32 の log には出ない。**`pi_link_lost` は servo の経路がある build だけが出し（`check_link` は servo が無いと戻る）、この build は servo を作らない。表示で見えるのは、白 LED が付く `no-touch-487,led-no-touch-514`（Power Budget は、**`touch` の `T_CS` を挿した配線に限り**可。挿さない配線では不可で、この窓の配線が `T_CS` を挿したものかは EXP-065 の記録に無く、確かめていない。実機で動かした記録は [実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md) の `EXP-069`（`T_CS` を挿した配線）。窓の承認の問いに含めるなら PM が決める） | Pi 側は `deskcatd` の終了行と `ping` の拒否の warn |
 | queue（Pi 側の送信） | `deskcatd` の終了行 `session: SessionCounters { dropped_out, discarded_on_disconnect, disconnects, reconnect_attempts, timeouts, retries, … }` | `peer:` に `session_switches`、`stale_sessions`、`unapproved_hello_acks` など |
 | queue（ESP32 側） | **観測できない。**firmware に queue の深さの counter が無い | 未確認に残す |
 | memory | **記録できない。**空き heap と stack の残量は `mem-probe-23` の build だけが出し、その構成は通電不可（Power Budget。承認が要る）で、`no-touch-487` と併用できない（`compile_error!`） | 製品 build に出すには `unsafe`（製品は `forbid(unsafe_code)`）が要り、この作業では足さない。**#23 の窓の記録（mem-probe 付き）を指すだけで、この窓の根拠にしない** |
@@ -139,7 +139,7 @@ host の `protocol_stress.rs`（`crates/deskcat-core/tests/`。#903 で `stress.
 
 ### 手順 3: ESP32 の再起動
 
-- 3a. EN ボタンを押す（電源は切れない）。**`reset_reason` は `power_on` を予想する**（experiment-log の記録では、RTS で EN を駆動した reset が `power_on` だった。EN ボタンの値は未確認で、`external_pin` が出てもよい。EN と電源の入れ直しは `reset_reason` で区別できない場合がある）。
+- 3a. EN ボタンを押す（電源は切れない）。**`reset_reason` は `power_on` を予想する**（[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)では、RTS で EN を駆動した reset が `power_on` だった。EN ボタンの値は未確認で、`external_pin` が出てもよい。EN と電源の入れ直しは `reset_reason` で区別できない場合がある）。
 - 3b. 繰り返し 3 回（`deskcatd` が `EspRebooted` で終了コード 75 → systemd が再起動 → `StartLimitBurst=30` に近づかないこと。
   **回数は 3 回に限る。**増やす判断は PM）。
 

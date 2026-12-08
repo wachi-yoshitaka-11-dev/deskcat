@@ -38,8 +38,8 @@ controllerの挙動は`ILI9341 Datasheet V1.13`（Ilitek、2011-08-05）によ�
 |---|---|
 | Module識別情報 | MSP2807（touch付。touch無しは MSP2806）。PCB 50.0×86.0 mm、AA 43.2×57.6 mm（datasheet記載のまま） |
 | Controller IC | `ILI9341` |
-| 解像度 | **現物silkは`2.8 TFT SPI 240X320 V1.2`である**（2026-08-13確認。パネルは`HSD028309 A2`）。[hardware-bom.md](hardware-bom.md) DISP-01の`240×320`と一致する。**一方メーカーdatasheetの表記は`320×240`で向きが逆である。**向きの取り方の違いと思われる。**firmwareは横向き（論理座標320×240、MADCTL `0x28`）を基準にする**（[experiment-log.md](experiment-log.md)の`EXP-018`。下の`対応orientation command`行） |
-| Color format／order | RGB 65K color（16 bit/pixel、RGB565）。**2つを分けて記録する。**(1) byte order: 1 pixelを上位byteから送る（big-endian）。`0xF800`（赤）・`0x07E0`（緑）・`0x001F`（青）が、それぞれ赤・緑・青に表示された（[experiment-log.md](experiment-log.md)の`EXP-018`の写真）。(2) 色の並び: **BGR**。MADCTL（36h）の`BGR`（B3）が0のままでは赤と青が入れ替わり（`EXP-016`）、`BGR=1`で正しい色になった（`EXP-017`の目視、`EXP-018`の写真） |
+| 解像度 | **現物silkは`2.8 TFT SPI 240X320 V1.2`である**（2026-08-13確認。パネルは`HSD028309 A2`）。[hardware-bom.md](hardware-bom.md) DISP-01の`240×320`と一致する。**一方メーカーdatasheetの表記は`320×240`で向きが逆である。**向きの取り方の違いと思われる。**firmwareは横向き（論理座標320×240、MADCTL `0x28`）を基準にする**（2026-09-28、[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-018`。下の`対応orientation command`行） |
+| Color format／order | RGB 65K color（16 bit/pixel、RGB565）。**2つを分けて記録する。**(1) byte order: 1 pixelを上位byteから送る（big-endian）。`0xF800`（赤）・`0x07E0`（緑）・`0x001F`（青）が、それぞれ赤・緑・青に表示された（[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-018`の写真）。(2) 色の並び: **BGR**。MADCTL（36h）の`BGR`（B3）が0のままでは赤と青が入れ替わり（2026-09-27、`EXP-016`）、`BGR=1`で正しい色になった（`EXP-017`の目視、2026-09-28の`EXP-018`の写真） |
 | Interface | 4-wire SPI（14pin。LCDとtouchでbusを共有し、CSを分ける） |
 | 供給電圧 | VCC 3.3–5 V |
 | Logic電圧 | **3.3 V TTL**。`hardware-bom.md` DISP-01のとおり、5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
@@ -49,8 +49,8 @@ controllerの挙動は`ILI9341 Datasheet V1.13`（Ilitek、2011-08-05）によ�
 | Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data。**`ILI9341 Datasheet V1.13`が`When DCX = '1', data is selected. When DCX = '0', command is selected.`と定め、4-line serial interfaceの節も`If the D/CX bit is "low", the transmission byte is interpreted as a command byte`と一致する。**MSP2807のメーカーdatasheetは`high level: register, low level: data`と逆に記載しているが、この値は採らない。**`DC/RS`はcontrollerの`D/CX`へ直結し、送出byteの解釈を決めるのはILI9341であるためである（この表の`Controller IC`欄のとおり、本moduleのcontrollerはILI9341である）。**現物での確認はLCD bring-up（[#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)）のbench試験で行う** |
 | Backlight回路／電流／polarity | polarityは**highで点灯**（datasheet記載）。**回路と電流は未公開**であり、datasheetの`Power Consumption`欄は`TBD`と印字されている。**`LED` pinは公式User Manual（LCDWIKI、`2.8inch_SPI_Module_MSP2807_User_Manual_EN.pdf`、Interface Description表、Pin 8）が「LCD backlight control signal (high level lighting, if you do not need control, please connect 3.3V)」と定めており、電源ラインではなく制御信号線である。**`akizukidenshi.com`配布の`msp2807.pdf`（`Power Consumption`欄が`TBD`）とは別文書であり、2026-09-05に新たに参照した。**2026-09-05に現物の非通電導通測定を行った。**`LED` pinと`VCC` pinの間は導通なし（オーバーレンジ）であることを確認した。`U1`（3.3V LDO、刻印`662K`／`UMW S4T`）の3本足を識別した: 1本は`VCC`と導通（入力側）、1本は`GND`と導通（安定した再測定で確認）、残る1本はどちらとも非導通（出力側、消去法）。`LED` pinは、`VCC`および`U1`の3本の足のいずれとも導通しない（オーバーレンジ）ことを確認した。**これは`LED` pinが上記の通り制御信号線であることと整合する。****実際の物理LEDへ電力を供給しているライン（`R5`の先）が`VCC`側か`U1`出力側かの特定は試みたが、決められなかった。**`R5`（6.8Ω、部品が小さく確実にプローブを当てられない）の両脚は`VCC`・`U1`出力側のいずれとも非導通と読めたが、部品サイズから読み取りの信頼性が低い。代わりに`Q1`（SOT-23、刻印`J3Y`）の3本足で`VCC`・`U1`出力側との導通を試みたが、3本とも両方に非導通だった。**`Q1`はトランジスタであり、非通電・単純な抵抗測定では接合の向き次第で導通を示さないため、この方法では判定できないと判断した。**したがって、backlightのLED給電経路が`VCC`側か`U1`出力側かは、非通電の導通測定では確定できないと結論する。LED個数と、`R5`／`R6`／`Q1`／`J1`を経た正確な電流経路はパネル端のカプトンテープに隠れており未確認のまま（分解を要するため確認しない）。**配線方法はここに書かない。**配線規則の正本は[power-budget.md](power-budget.md)であり、ここへ再掲しない。接続可否と阻害対象の現在状態は[HW-TBD-024](tbd-register.md#hw-tbd-024)、[以前の接続判断の記述](tbd-register-history.md#sensor文書の接続判断の旧記述)を参照する |
 | 初期化sequence | TBD（datasheetに記載なし） |
-| 対応orientation command | MADCTL（36h、`ILI9341 Datasheet` §8.2.29の`MY`／`MX`／`MV`）。DeskCatの判定の向き（横向き320×240、14 pinの`J2`のheaderを右の辺。[#13の判断(2)](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5860773100)）では**`0x28`**（`MV=1`、`BGR=1`、他は0）で、論理座標の原点が左上、`x`が右、`y`が下へ増える。`MV=0`で描いた生の座標の向きから§9.3（p.208）の表で決め、`0x28`で四隅が一致することを写真で確かめた（`EXP-018`）。値の置き場所は`firmware/esp32/src/display.rs`の`MADCTL_LANDSCAPE`。**[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)の仮筐体で頭への載せ方が決まったら見直す** |
-| Readback機能 | `SDO(MISO)`あり。**read機能が不要なら未接続でよい**とdatasheetが明記。**実機では、IDの読み出しが期待する値を返さなかった**（D3hは`EXP-016`〜`EXP-018`、DAh〜DChは`EXP-018`。`EXP-018`ではすべて`00`）。firmwareは読み出しを行わない（`firmware/esp32/src/display.rs`のmodule doc） |
+| 対応orientation command | MADCTL（36h、`ILI9341 Datasheet` §8.2.29の`MY`／`MX`／`MV`）。DeskCatの判定の向き（横向き320×240、14 pinの`J2`のheaderを右の辺。[#13の判断(2)](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5860773100)）では**`0x28`**（`MV=1`、`BGR=1`、他は0）で、論理座標の原点が左上、`x`が右、`y`が下へ増える。`MV=0`で描いた生の座標の向きから§9.3（p.208）の表で決め、`0x28`で四隅が一致することを写真で確かめた（2026-09-28、`EXP-018`）。値の置き場所は`firmware/esp32/src/display.rs`の`MADCTL_LANDSCAPE`。**[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)の仮筐体で頭への載せ方が決まったら見直す** |
+| Readback機能 | `SDO(MISO)`あり。**read機能が不要なら未接続でよい**とdatasheetが明記。**実機では、IDの読み出しが期待する値を返さなかった**（D3hは2026-09-27の`EXP-016`〜2026-09-28の`EXP-018`、DAh〜DChは`EXP-018`。`EXP-018`ではすべて`00`）。firmwareは読み出しを行わない（`firmware/esp32/src/display.rs`のmodule doc） |
 | 電源投入後に必要なdelay | TBD |
 | 動作／保存温度 | 動作 -20〜60 ℃、保存 -30〜70 ℃ |
 | Driver／library候補 | TBD |
@@ -213,7 +213,7 @@ module boardの値は、これとは別に現物でしか決まらない（[AGEN
 | 測定range | ±2 g／±4 g／±8 g／±16 g 選択式 |
 | Interface（ICの対応） | I2C／SPI（3線式・4線式）の両対応（`SPI (3- and 4-wire) and I2C digital interfaces`） |
 | Filter／FIFO機能 | **32段のFIFOを内蔵**（`embedded 32-level FIFO`）。modeは`bypass`／`FIFO`／`stream`／`trigger`の4種で、`FIFO_CTL` registerの`FIFO_MODE` bitsで選ぶ。**各modeの詳細な挙動と、driverでどれを使うかはTBD。**`accel-sample-15`の試験build（[#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)）が使うmodeは、試験の暫定の一般値として`deskcat_core::sensor::accel`が持つ。**この表の値ではなく、Rev. Gで確認していない** |
-| Device ID register／value | `DEVID`（address `0x00`、Read Only）。**reset値`11100101`＝`0xE5`**（`The DEVID register holds a fixed device ID code of 0xE5 (345 octal)`）。Table 19 page 23、Register 0x00節 page 24。**実機で読み出して一致を確認するのは[#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)の受け入れ条件である** |
+| Device ID register／value | `DEVID`（address `0x00`、Read Only）。**reset値`11100101`＝`0xE5`**（`The DEVID register holds a fixed device ID code of 0xE5 (345 octal)`）。Table 19 page 23、Register 0x00節 page 24。**実機で読み出して一致を確認するのは[#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)の受け入れ条件である**。2026-09-22に、ESP32の`3V3` pin給電、firmware `35bcc36`（featureなし）で`accel_device_id raw=0xe5`を読んだ（生byte。一致の判定はこの読みではしていない。`EXP-015`） |
 | Sensitivity変換 | 全g-rangeのfull resolutionで**256 LSB/g typ**（min 230／max 282）、Scale Factorは**3.9 mg/LSB typ**（min 3.5／max 4.3）。Table 1、page 3。**10-bit固定分解能で使う場合はg-rangeごとに異なる**（同表）。**実測offsetとnoiseの確認は[#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)** |
 | Output data rate | ICは**0.1–3200 Hz**に対応する（Table 1 page 3）。`BW_RATE` register（address `0x2C`）のrate codeで選び、reset値は`00001010`＝100 Hzである（Table 19 page 23）。data rateごとの消費電流はTable 7 page 13。**DeskCatがどのODRを使うかは設計判断であり[#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)で決める。** tap検出のために100 Hz（`BW_RATE`＝`0x0A`）を明示して書くbuildがある（[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)のF1。下の`tap検出のregister`行、内容は`firmware/esp32/README.md`の「build構成と通電」の表）。**これはtap検出のための値であり、#15のODR設計判断を先取りしない** |
 | Interrupt pinと動作 | INT1（pin 8）／INT2（pin 9）の2本。**駆動形式はpush-pull固定である**（`Both interrupt pins are push-pull, low impedance pins`、page 19）。**設定で切り替えられない。**polarityは`DATA_FORMAT` register（address `0x31`）の`INT_INVERT` bitで選び、**同registerのreset値が`00000000`であるため既定はactive-highである**（Table 19 page 23、page 27）。**どちらのpinを使うかは[#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)で決める**（割り当ては[gpio-assignment.md](gpio-assignment.md)） |
@@ -280,7 +280,7 @@ module boardの値は、これとは別に現物でしか決まらない（[AGEN
 |---|---|---|---|
 | `J1` | I2C時の SDA 用プルアップ（R1 4.7 kΩ）の選択 | **開放** | **開放のまま**（2026-09-22にユーザーが申告。**この時点での再測定の記録は無い**） |
 | `J2` | I2C時の SCL 用プルアップ（R2 4.7 kΩ）の選択 | **開放** | **開放のまま**（同上） |
-| `J3` | **I2C時にはんだでジャンパする**（`CSB`→VDD） | **開放** | **はんだ付け済み**（実施2026-09-07。**2026-09-22のユーザーの申告。この記録を書いたAIセッションは確認しておらず、測定値は無い**。記録は下の`J3をはんだ付けした（2026-09-07）`節と[experiment-log.md](experiment-log.md)の`EXP-014`） |
+| `J3` | **I2C時にはんだでジャンパする**（`CSB`→VDD） | **開放** | **はんだ付け済み**（実施2026-09-07。**2026-09-22のユーザーの申告。この記録を書いたAIセッションは確認しておらず、測定値は無い**。記録は下の`J3をはんだ付けした（2026-09-07）`節と[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-014`） |
 
 **SPI 4線式／3線式で使う場合は`J1`〜`J3`をすべてオープンにする。**
 
@@ -340,10 +340,10 @@ module boardの値は、これとは別に現物でしか決まらない（[AGEN
 | # | 要ること | 状態 |
 |---|---|---|
 | 1 | `J1`／`J2`／`J3`の実装状態の確定 | **済**（2026-08-22。上の実測） |
-| 2 | **I2Cで使う場合の`J3`のはんだ付け** | **済（根拠はユーザーの申告。#1の`済`と水準が違う）**（2026-09-07に実施。**#1は測定表を持つ実測だが、この行は測定値を持たない。**実施の記録は下の`J3をはんだ付けした（2026-09-07）`節と[experiment-log.md](experiment-log.md)の`EXP-014`）。**2026-09-22までは「未実施。開放では`CSB`が`VDD`へ繋がらないため、説明書が定めるとおりはんだジャンパが要る」としていた。**その記述は2026-08-22時点では正しく、**実施から記録までの15日間は記録の欠落であって、状態の記述の誤りではない** |
+| 2 | **I2Cで使う場合の`J3`のはんだ付け** | **済（根拠はユーザーの申告。#1の`済`と水準が違う）**（2026-09-07に実施。**#1は測定表を持つ実測だが、この行は測定値を持たない。**実施の記録は下の`J3をはんだ付けした（2026-09-07）`節と[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-014`）。**2026-09-22までは「未実施。開放では`CSB`が`VDD`へ繋がらないため、説明書が定めるとおりはんだジャンパが要る」としていた。**その記述は2026-08-22時点では正しく、**実施から記録までの15日間は記録の欠落であって、状態の記述の誤りではない** |
 | 3 | bus全体の実効pull-upの計算と、その結果に基づく`J1`／`J2`の判断 | **まだできない。**[gpio-assignment.md](gpio-assignment.md)の`I2C sensor bus`。**ADXL345側のpin接続の確認が先に要る**（2026-09-24追記（[#472](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472)）: ADXL345側のpin接続は2026-08-27に確定している。残る入力は`Cb`である。同文書の`I2C busの実効pull-up`節） **2026-11-11追記: `J1`／`J2`の判断は済**（付けない。判断と理由は[tbd-register.md](tbd-register.md)の`HW-TBD-005`の解決行）。**`Cb`は測っておらず、実効pull-upが有効範囲内であることの確認は[gpio-assignment.md](gpio-assignment.md)の受け入れchecklistが持つ。**この判断は`Cb`の測定を待たない。 |
-| 4 | **I2Cアドレスの配線**（`SDO`→GNDで`0x76`、`SDO`→VDDで`0x77`） | **行われた記録が無い。**基板側に既定値が無いため、配線しないとアドレスが定まらない。**（2026-09-22追記: 2026-08-22時点では「未実施」と書いていた。`J3`の件で、記録の不在を未実施と書く型が実際に外れたため、言い方を改めた。現況をユーザーへ確認したわけではない。）**（2026-09-24追記（[#472](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472)）: これは`EXP-015`より前の記述である。[experiment-log.md](experiment-log.md)の`EXP-015`（2026-09-22）の配線は`SDO`→`GND`である。**この行の状態は変えていない**） **2026-11-11追記: `SDO`→`GND`の配線は済**（[experiment-log.md](experiment-log.md)の`EXP-015`、2026-09-22）。 |
-| 5 | 実装後の動作確認（Device ID register `0xD0`のreset値`0x60`の読み出し） | **行われた記録が無い**（2026-09-22追記: #4と同じ理由で「未実施」から改めた）（2026-09-24追記（[#472](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472)）: これは`EXP-015`より前の記述である。[experiment-log.md](experiment-log.md)の`EXP-015`（2026-09-22）が、読み出しで生byte `0x60`を得たと記録している。一致判定はしていない。**この行の状態は変えていない**） **2026-11-11追記: 読み出しで生byte `0x60`を得た**（[experiment-log.md](experiment-log.md)の`EXP-015`、2026-09-22）。**`EXP-015`自身は一致の判定をしていない。** |
+| 4 | **I2Cアドレスの配線**（`SDO`→GNDで`0x76`、`SDO`→VDDで`0x77`） | **行われた記録が無い。**基板側に既定値が無いため、配線しないとアドレスが定まらない。**（2026-09-22追記: 2026-08-22時点では「未実施」と書いていた。`J3`の件で、記録の不在を未実施と書く型が実際に外れたため、言い方を改めた。現況をユーザーへ確認したわけではない。）**（2026-09-24追記（[#472](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472)）: これは`EXP-015`より前の記述である。[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-015`（2026-09-22）の配線は`SDO`→`GND`である。**この行の状態は変えていない**） **2026-11-11追記: `SDO`→`GND`の配線は済**（[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-015`、2026-09-22）。 |
+| 5 | 実装後の動作確認（Device ID register `0xD0`のreset値`0x60`の読み出し） | **行われた記録が無い**（2026-09-22追記: #4と同じ理由で「未実施」から改めた）（2026-09-24追記（[#472](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472)）: これは`EXP-015`より前の記述である。[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-015`（2026-09-22）が、読み出しで生byte `0x60`を得たと記録している。一致判定はしていない。**この行の状態は変えていない**） **2026-11-11追記: 読み出しで生byte `0x60`を得た**（[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-015`、2026-09-22）。**`EXP-015`自身は一致の判定をしていない。** |
 
 **(2)と(4)は実装作業であり`TBD`ではない。それでもcloseの条件に含める。**
 `HW-TBD-032`が選定・購入・実装・確認を`必要な根拠`に含めているのと同じ扱いにする。
@@ -409,7 +409,7 @@ pin配列: 1=`VDD`, 2=`GND`, 3=`CSB`, 4=`SDI`, 5=`SDO`, 6=`SCK`。
 
 - **この記録を書いたAIセッションは`J3`の閉を確認していない**（他のセッションについては記録が無く、判定しない）**。**写真も測定値も本セッションでは見ていない。根拠はユーザーの申告だけである。
 - **`VDD`↔`CSB`間の導通を測定値として持っていない。**2026-08-22の`開放`と対になる`導通`の読みは記録に無い。
-- **通電の有無を主張しない。**[experiment-log.md](experiment-log.md)の`EXP-001`〜`EXP-013`を`ENV-01`と`BME280`で検索して0件だった（2026-09-22）が、**2026-09-07の作業時に通電したかどうかは判定しない**（この記録を書いたAIセッションは立ち会っておらず、ユーザーの申告にも給電の有無は含まれていない）。**記録として確かなのは、この記録を書いたAIセッションがChip ID（register `0xD0`、reset値`0x60`）の読み出しを行っていないことだけである。**
+- **通電の有無を主張しない。**[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-001`〜`EXP-013`を`ENV-01`と`BME280`で検索して0件だった（2026-09-22）が、**2026-09-07の作業時に通電したかどうかは判定しない**（この記録を書いたAIセッションは立ち会っておらず、ユーザーの申告にも給電の有無は含まれていない）。**記録として確かなのは、この記録を書いたAIセッションがChip ID（register `0xD0`、reset値`0x60`）の読み出しを行っていないことだけである。**
 - **`J1`／`J2`を2026-09-22に測り直していない。**開放であることはユーザーの申告であり、2026-08-22の実測が変わっていないという申告として扱う。
 - **はんだ付けの品質（ブリッジ・未接合・隣接pinへの流れ）を判定していない。**
 
@@ -418,7 +418,7 @@ pin配列: 1=`VDD`, 2=`GND`, 3=`CSB`, 4=`SDI`, 5=`SDO`, 6=`SCK`。
 **実施は2026-09-07、記録は2026-09-22である。**この間、**正本のどこにも、`J3`がはんだ付け済みであるという記録が無かった。**
 
 **状態は文書ごとに違う。**この文書・[gpio-assignment.md](gpio-assignment.md)・[tbd-register.md](tbd-register.md)・
-Issue `#16`は`未実施`／`開放`と書いていた。**[experiment-log.md](experiment-log.md)は`J3`に関する記述を1件も持っていなかった**
+Issue `#16`は`未実施`／`開放`と書いていた。**[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)は`J3`に関する記述を1件も持っていなかった**
 （誤った記述があったのではなく、**記録が存在しなかった**）。
 
 **2026-09-07の時点でAI側がこの作業を知らされていたかどうかは、記録が無く、ここでは判定しない。**
@@ -439,7 +439,7 @@ Issue `#16`は`未実施`／`開放`と書いていた。**[experiment-log.md](e
 4. `firmware/esp32/src/main.rs`の`run_i2c_bringup`のdoc commentに残る行番号参照2件（`134行目`と`140行目`）。
    **どちらもこの文書の171行目が該当する。**同commentの`182行目`→`213行目`は同じ変更で訂正したが、
    **この2件は触っていない行にあるため残した。**
-**再発を防ぐ運用は[experiment-log.md](experiment-log.md)の`EXP-014`に提案として置いた。まだどの正本にも置いていない。**
+**再発を防ぐ運用は[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-014`に提案として置いた。まだどの正本にも置いていない。**
 
 ## Local decoupling
 

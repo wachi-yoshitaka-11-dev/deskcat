@@ -75,7 +75,7 @@ linkの上で起きたerrorである。openの`ENOENT`／`EACCES`／`EBUSY`はUS
 下の2つのexample（`show_text_probe`・`serial_link`）は`deskcatd`のexampleであり、`deskcatd`の依存
 （`ureq`、`native-tls`、`openssl`）ごとbuildされる。**#903で移す前の`deskcat-serial`とは違い、Piには
 `libssl-dev`が要る。**`libssl-dev`が無いPiで、`deskcatd`のbuildが`openssl-sys`で止まった記録は
-[EXP-027](../../../../docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)にある（#903で移す前のtree）。
+[EXP-027](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)にある（#903で移す前のtree）。
 そのときの表示は、OpenSSLが`pkg-config`のsearch pathに見つからないというものだった。
 EXP-027の時点で、そのPiには`pkg-config`が導入済みだった。`pkg-config`が無いPiでどうなるかは確かめていない。
 Pi上の検証済みのcommandと、`deskcatd`がまだ検証済みではないことは、
@@ -106,7 +106,7 @@ cargo run --example serial_link -- --port <path> --baud <rate> --duplicate-capac
 ```
 
 `--port`と`--baud`は**どちらも必須である。既定値を持たせない。**Pi linkの`/dev/serial0`は
-[EXP-029](../../../../docs/hardware/experiment-log.md)でopenと往復を観察した。
+[EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)でopenと往復を観察した。
 baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。渡した値は記録にそのまま残る。
 `--duplicate-capacity`と`--duplicate-retention-ms`（`boot`のduplicate履歴の保持件数と保持期間）も
 同じ理由で必須である。正本は`PROTO-TBD-005`で未確定である。
@@ -172,7 +172,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 はずである。届く順序とESP32の状態によって`hello`のACKの数え方は変わる（正本は`PeerSession`の
 `pending_hello`のdocと`tests/serial_simulator.rs`）。
 往復の順と、成り立つ条件は`examples/serial_link.rs`のmodule docにある。
-[EXP-029](../../../../docs/hardware/experiment-log.md)で、実portからの`boot`→ACK→`get_status`→`status`と
+[EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で、実portからの`boot`→ACK→`get_status`→`status`と
 診断用`ping`3件へのACKを観察した。`PeerSession`のsession logicのhost testは、simulator test
 （`tests/serial_simulator.rs`）と、この実行体を擬似端末で走らせた下の表の範囲である。
 実portでのlink喪失判定と再接続は未確認である。記録では**「行が通った」と「protocolが成立した」を
@@ -199,7 +199,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 **このmoduleの自動testはhost（VM）上である。**testは`SerialPort::pair()`の擬似端末を使い、
 実のfile descriptor越しに行の復元、切断（`EIO`）、idle、送出を確認している。
 **`SerialDevice::open()`は自動testで呼んでいない。**実機でのopenと往復は
-[EXP-029](../../../../docs/hardware/experiment-log.md)に記録した。
+[EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)に記録した。
 
 [Issue #11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11)の後半に残るもの:
 
