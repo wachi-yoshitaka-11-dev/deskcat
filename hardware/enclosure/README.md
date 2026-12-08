@@ -13,7 +13,7 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 | [`led-holder.scad`](led-holder.scad) | LED の押さえの部品（二重の筒を2組、細い橋でつないだ1つの部品。前の壁の筒にはめ、内の筒の穴の嵌まりで LED を留める。赤の穴の径だけ違う3つを出す） |
 | [`pi-header-block.scad`](pi-header-block.scad) | Pi の 40 pin header の押さえ（header の樹脂の上に載る1つのブロック。使わない pin を穴でつかみ、X1〜X3 の口の浮きを天井で止める）と、その試しの部品 |
 | [`assembly.scad`](assembly.scad) | 頭と胴を首の高さで組んだ形。隙間・傾き・線の離れを `ECHO` に出し、`assert` で確かめる。印刷しない |
-| `*.stl` | 印刷用の STL（17。LED の押さえの部品は、赤の穴の径の違う3つ。Pi の header の押さえは、本体と試しの部品の2つ）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
+| `*.stl` | 印刷用の STL（18。LED の押さえの部品は、赤の穴の径の違う3つ。Pi の header の押さえは、本体と試しの部品と溝の試しの切れ端の3つ）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
 
 ## `TBD` の扱い
 
@@ -41,6 +41,7 @@ openscad -D 'PART="holder"' -D RED_BORE=6.0 -o led-holder-r60.stl led-holder.sca
 openscad -D 'PART="holder"' -D RED_BORE=6.1 -o led-holder-r61.stl led-holder.scad
 openscad -D 'PART="block"' -o pi-header-block.stl      pi-header-block.scad
 openscad -D 'PART="test"'  -o pi-header-block-test.stl pi-header-block.scad
+openscad -D 'PART="slot"'  -o pi-header-block-slot.stl pi-header-block.scad
 ```
 
 ふたの留め具のレバーは、左右と爪の隙（`LEVER_CLAW_GAPS` の何番目か）で6つ出す。
@@ -54,7 +55,7 @@ for s in left right; do for g in 0 1 2; do n=$(echo "03 06 09" | cut -d' ' -f$((
 
 ## 印刷のしかた
 
-刷るのは、`develop` のこの directory にある STL のうち、ふたとレバーを除く10である（LED の押さえの部品の3つ、軸の試しの板、Pi の header の押さえの2つを含む）。`.scad` を変えたら、上の「出力」で出し直してから刷る。`pi-header-block.stl` は、下の「試しの部品で幅を選ぶ」で選んだ値に書き換えて出し直してから刷る。
+刷るのは、`develop` のこの directory にある STL のうち、ふたとレバーを除く11である（LED の押さえの部品の3つ、軸の試しの板、Pi の header の押さえの3つを含む）。`.scad` を変えたら、上の「出力」で出し直してから刷る。`pi-header-block-slot.stl` と `pi-header-block.stl` は、下の「試しの部品で幅を選ぶ」で選んだ値に書き換えて出し直してから刷る。
 ふたとレバーは、セッションが渡す STL を刷る（先に軸の試しの板で径を選ぶ。下の「ふたの留め具」の「軸の穴の径を選ぶ」）。
 
 | file | 置く向き（ベッドに着ける面） |
@@ -66,7 +67,8 @@ for s in left right; do for g in 0 1 2; do n=$(echo "03 06 09" | cut -d' ' -f$((
 | `body-pin-test.stl` | 板の底の面 |
 | `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に） |
 | `head-back.stl` | 板の外の面 |
-| `pi-header-block-test.stl` | 部品の下の面（穴・筒・溝が上へ開く。STL はこの向きで出す） |
+| `pi-header-block-test.stl` | 部品の下の面（穴・筒が上へ開く。STL はこの向きで出す） |
+| `pi-header-block-slot.stl` | 天井の上の面をベッドに着けて刷る。向きを変えない（STL はこの向きで出す）。サポートは要らない |
 | `pi-header-block.stl` | 天井の上の面をベッドに着けて刷る。向きを変えない（STL はこの向きで出す）。サポートは要らない |
 | `led-holder-r59.stl`・`led-holder-r60.stl`・`led-holder-r61.stl` | 裏の板の後ろの面（筒の軸が縦、指の先が上。STL はこの向きで出す。内の筒の穴の軸も縦で、試しの部品の穴の板と同じ向き）。指の内の面・内の筒の穴と面取り・輪の前の面は縦の面か上を向く面で、サポートは要らない。橋の前の梁（長さ 6）は、2本の脚の上を渡す橋の形で刷る |
 
@@ -388,17 +390,26 @@ X1〜X3 の Pi の端の口（pin 8・10・39）は、押さえ（[`pi-header-bl
 
 ### 試しの部品で幅を選ぶ
 
-試しの部品（`pi-header-block-test.stl`）は 16 個で、刻んだ番号（1 がいちばん細い）で見分ける（穴の部品は穴の無い端の面、ほかは上の面）。
+試しの部品は2回に分けて刷る。番号は刻んだ数字（1 がいちばん細い）で見分ける。
+
+先に、試しの部品（`pi-header-block-test.stl`、12 個）を刷る（穴の部品は穴の無い端の面、窪みの部品は上の面に番号がある）。
 
 1. 通電を止める（USB の線と電源の線を抜く）
 2. 余った両端メスの線を1本、Pi の空いた pin に挿して抜き、抜く重さを手で覚える
 3. 穴の部品（4 穴、5 個）を、それぞれ Pi の空いた pin 21〜24 へ、黒い樹脂に当たるまで真上から押し込み、真上へ引き抜く
 4. 2 の線を抜くのと同じか、それより重い部品のうち、いちばん軽く抜けた部品の番号を選ぶ
 5. 2 の線の口（黒い樹脂の部分）を、窪みの部品（四角の筒、7 個）へ入れる。手で押さずに入る部品のうち、いちばん細い部品の番号を選ぶ
-6. 同じ線を、溝の部品（板、4 個）の溝へ横から入れる。手で押さずに入る部品のうち、いちばん細い部品の番号を選ぶ
-7. 選んだ3つの番号（穴・窪み・溝の部品ごと）を PM に知らせる。溝の部品で 4 番を選んだときは、ブロックを刷れないので、そのことも知らせる。どの部品も合わないときや、いちばん端の部品を選んだときも、そのまま知らせる
+6. 選んだ2つの番号（穴・窪みの部品ごと）を PM に知らせる。どの部品も合わないときや、いちばん端の部品を選んだときも、そのまま知らせる
 
-選んだ番号の段（`params.scad` の `HDR_HOLE_STEPS`・`HDR_POCKET_STEPS`・`HDR_SLOT_STEPS` の、その番目の値）で `HDR_HOLE_D`・`HDR_POCKET_W`・`HDR_SLOT_W` を書き換え、上の「出力」で `pi-header-block.stl` を出し直してから刷る。
+選んだ番号の段（`params.scad` の `HDR_HOLE_STEPS`・`HDR_POCKET_STEPS` の、その番目の値）で `HDR_HOLE_D`・`HDR_POCKET_W` を書き換え、上の「出力」で `pi-header-block-slot.stl` を出し直す。
+
+次に、溝の試しの切れ端（`pi-header-block-slot.stl`、12 個）を刷る。押さえの本体から、口 8・10 の所と口 39 の所を切り出したもので、溝の幅だけが段ごとに違う（6 段 × 2 か所。番号は切った端の面にある）。
+
+7. 切れ端を header に、口を挿したまま下ろし（X1〜X3 は Pi に挿したまま。口を窪みへ、線を溝へ入れて真上から下ろす）、線を軽く上へ引く
+8. 切れ端が header の黒い樹脂まで下り、口が天井に当たる段のうち、いちばん細い段を選ぶ。口 8・10 の所と口 39 の所の両方の切れ端で確かめ、2か所ともそうなる段のうち、いちばん細い段の番号を選ぶ
+9. 選んだ番号を PM に知らせる。どの段でもそうならないときも、そのまま知らせる
+
+選んだ番号の段（`HDR_SLOT_STEPS` の、その番目の値）で `HDR_SLOT_W` を書き換え、上の「出力」で `pi-header-block.stl` を出し直してから刷る。
 
 ### 組む順
 

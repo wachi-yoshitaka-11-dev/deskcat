@@ -6,6 +6,7 @@
 // 出力：
 //   openscad -D 'PART="block"' -o pi-header-block.stl pi-header-block.scad
 //   openscad -D 'PART="test"'  -o pi-header-block-test.stl pi-header-block.scad
+//   openscad -D 'PART="slot"'  -o pi-header-block-slot.stl pi-header-block.scad
 // 試しの部品の番号は字体 Liberation Sans Bold で刻む（線とすき間はこの字体で確かめた）。無い端末では試しの部品を出し直さない
 include <params.scad>
 
@@ -33,9 +34,6 @@ assert(HDR_BLK_POCKET_H - HDR_BLK_PRINT_TOL >= HSG_L[1], "窪みが口の長さ�
 assert(HDR_BLK_HOLE_H >= HDR_PIN_GRIP[1] + HDR_BLK_PRINT_TOL, "pin の穴が浅い");
 // 溝の段は線の外径の上限をはさむ（線が手で押さずに入るいちばん細い段を試しで選ぶ）
 assert(HDR_SLOT_STEPS[0] < HSG_WIRE_D && HSG_WIRE_D <= HDR_SLOT_STEPS[len(HDR_SLOT_STEPS) - 1], "溝の段が線の外径の上限をはさまない");
-// 天井は口の片側だけにかかる。ブロックが穴の遊びぶんずれても、口（幅の下限）の縁に HDR_HSG_LEDGE_MIN 以上かかる
-assert(HDR_SLOT_W <= HDR_SLOT_USE_MAX, str("溝の幅 ", HDR_SLOT_W, " は、使える上限 ", HDR_SLOT_USE_MAX, " を超える"));
-assert(HDR_PIN_PLAY >= (max(HDR_HOLE_STEPS) - HDR_PIN_W) / 2 - 1e-9, "HDR_PIN_PLAY が穴の段の上限に合わない");
 assert(len(GRIP) == 29, str("つかむ pin の数：", len(GRIP)));
 
 // 空洞の部品1つ：[x0, x1, y0, y1]（窪みと、つかまない pin の逃げ）
@@ -55,8 +53,7 @@ module cavity2d() {
 }
 // 天井の溝の断面。口の真上から、窪みが開いた側（奇数の列は −x、偶数の列は +x）の外までの溝を、空洞と同じく
 // 外形の外の枠と合わせて閉じる（溝どうし・溝と外形のあいだの 2 × HDR_BLK_WALL_MIN より細い天井を残さない）
-module slot2d() {
-    w = HDR_SLOT_W;
+module slot2d(w) {
     intersection() {
         union() {
             offset(r = -HDR_BLK_WALL_MIN) offset(r = HDR_BLK_WALL_MIN) union() {
@@ -70,13 +67,23 @@ module slot2d() {
 }
 module cavity() { translate([0, 0, -E]) linear_extrude(HDR_BLK_POCKET_H + E) cavity2d(); }
 
-module block() {
+// pin 1〜5 の塊の首（天井だけでつながる所）の強さ。首は、溝の横の天井の帯（−x の外形から、口 8・10 の溝の縁まで）。
+// 手で押す力 LED_HAND_PUSH が塊の中ほどにかかるとき、首の根元（pin 12 の逃げの下の縁）での曲げとせん断を見る
+NECK_W = hx + hdr_x(8) - max(HDR_SLOT_STEPS) / 2;                 // [計算] 首の帯の幅
+NECK_ROOT = feat(12)[2];                                          // [計算] 首の根元の y
+NECK_LEVER = (feat(7)[3] + hy) / 2 - NECK_ROOT;                   // [計算] 塊の中ほどまでの腕
+NECK_SIGMA = LED_HAND_PUSH * NECK_LEVER / (NECK_W * HDR_BLK_CEIL * HDR_BLK_CEIL / 6); // [計算] 曲げ（層の面の中）
+NECK_TAU = LED_HAND_PUSH / (NECK_W * HDR_BLK_CEIL);               // [計算] せん断（層をまたぐ）
+assert(NECK_SIGMA <= PLA_LAYER_LIMIT, str("首の曲げ ", NECK_SIGMA, " MPa が上限を超える"));
+assert(NECK_TAU <= PLA_PEEL_LIMIT, str("首のせん断 ", NECK_TAU, " MPa が上限を超える"));
+
+module block(sw = HDR_SLOT_W) {
     difference() {
         translate([-hx, -hy, 0]) cube([2 * hx, 2 * hy, BLK_H]);
         cavity();
         for (n = GRIP) translate([hdr_x(n), hdr_y(n), -E]) cylinder(d = HDR_HOLE_D, h = HDR_BLK_HOLE_H + E);
         // 天井の溝
-        translate([0, 0, HDR_BLK_POCKET_H - E]) linear_extrude(HDR_BLK_CEIL + 2 * E) slot2d();
+        translate([0, 0, HDR_BLK_POCKET_H - E]) linear_extrude(HDR_BLK_CEIL + 2 * E) slot2d(sw);
     }
 }
 
@@ -105,26 +112,55 @@ module test_pocket(w, i) {
         translate([0, -w / 2 - 1.2 - TAB / 2, 0]) label(i, 6 - 0.4);
     }
 }
-// 溝：天井と同じ厚みの板に、+y の端まで開いた溝
-module test_slot(w, i) {
-    difference() {
-        translate([-4, -4 - TAB, 0]) cube([8, 8 + TAB, HDR_TEST_T]);
-        translate([-w / 2, 0, -E]) cube([w, 4 + E, HDR_TEST_T + 2 * E]);
-        translate([0, -4 - TAB / 2, 0]) label(i, HDR_TEST_T - 0.4);
-    }
-}
 module tests() {
     for (i = [0 : len(HDR_HOLE_STEPS) - 1]) translate([i * 9, 0, 0]) test_hole(HDR_HOLE_STEPS[i], i + 1);
     for (i = [0 : len(HDR_POCKET_STEPS) - 1]) translate([i * 9, 14, 0]) test_pocket(HDR_POCKET_STEPS[i], i + 1);
-    for (i = [0 : len(HDR_SLOT_STEPS) - 1]) translate([i * 12, 34, 0]) test_slot(HDR_SLOT_STEPS[i], i + 1);
 }
 
 // 刷る向き：天井を下に
-// 刷る向きへの変換：x 軸まわりに 180° 回す（鏡に映さない）。行列式が +1 であることで、鏡像でないことを見る
+// 刷る向きへの変換：x 軸まわりに 180° 回す（鏡に映さない）。天井の上の面（z ＝ BLK_H）がベッド（z ＝ 0）へ、
+// 底の面（z ＝ 0）が上（z ＝ BLK_H）へ移り、行列式が +1（鏡像でない）であることを見る
 PRINT_M = [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, BLK_H], [0, 0, 0, 1]];
 function det3(m) = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
                  + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+function apply(m, p) = [for (r = [0 : 2]) m[r][0] * p.x + m[r][1] * p.y + m[r][2] * p.z + m[r][3]];
 assert(det3(PRINT_M) == 1, "刷る向きへの変換が鏡像になる");
+assert(apply(PRINT_M, [0, 0, BLK_H]).z == 0 && apply(PRINT_M, [0, 0, 0]).z == BLK_H, "刷る向きで天井がベッドに着かない");
+
+// 溝の試し：本体の切れ端。口 8・10 の所と口 39 の所を、本体と同じ block() から、溝の幅だけ段ごとに変えて切り出す。
+// 切る y は pin の列のあいだで、空洞と溝（窪み・逃げの四角）から 2 × HDR_BLK_WALL_MIN 以上離し、両側に pin の穴を含める
+// （口 39 の側は、ブロックの端で切らない）
+SLICE_Y = [[hdr_y(13) - HDR_PITCH / 2, hdr_y(3) + HDR_PITCH / 2],   // 口 8・10（pin 3〜5 と 13・14 の穴を含む）
+           [-hy - 1, hdr_y(35) + HDR_PITCH / 2]];                 // 口 39（pin 35・36 の穴を含む）
+SLICE_PINS = [[6, 7, 8, 9, 10, 11, 12], [37, 38, 39, 40]];
+for (g = [0 : 1]) for (n = SLICE_PINS[g])
+    assert((SLICE_Y[g][0] < -hy || SLICE_Y[g][0] <= feat(n)[2] - 2 * HDR_BLK_WALL_MIN)
+           && (SLICE_Y[g][1] > hy || feat(n)[3] + 2 * HDR_BLK_WALL_MIN <= SLICE_Y[g][1]),
+           str("切れ端が空洞か溝を切る：pin ", n));
+assert(len([for (g = SLICE_PINS, n = g) if (in_list(n, HDR_USED)) n]) == len(HDR_USED), "切れ端に入らない口がある");
+// 番号は、切った端の面のうち pin の穴より上（z が穴の深さ ＋ 0.6 より上）に刻む
+// 切り口の面 y0..y1 の間を彫る（rotate([90,0,0]) は局所の z を -y へ写す）。mir は +y から見る面で文字を正しく読ませる。
+module slice_label(i, y0, y1, mir) {
+    translate([0, y1, HDR_BLK_HOLE_H + 0.6 + 2.2]) rotate([90, 0, 0]) mirror([mir ? 1 : 0, 0, 0])
+        linear_extrude(y1 - y0) label2d(i);
+}
+module slice(w, i, g) {
+    difference() {
+        intersection() {
+            block(w);
+            translate([-hx - 1, SLICE_Y[g][0], -1]) cube([2 * hx + 2, SLICE_Y[g][1] - SLICE_Y[g][0], BLK_H + 2]);
+        }
+        if (g == 0) slice_label(i, SLICE_Y[g][0] - E, SLICE_Y[g][0] + 0.4, false);
+        else slice_label(i, SLICE_Y[g][1] - 0.4, SLICE_Y[g][1] + E, true);
+    }
+}
+module slices() {
+    for (i = [0 : len(HDR_SLOT_STEPS) - 1], g = [0 : 1])
+        translate([i * 9, g * 22, 0]) multmatrix(PRINT_M) translate([0, -(max(SLICE_Y[g][0], -hy) + SLICE_Y[g][1]) / 2, 0])
+            slice(HDR_SLOT_STEPS[i], i + 1, g);
+}
+
 if (PART == "block") multmatrix(PRINT_M) block();
 else if (PART == "test") tests();
+else if (PART == "slot") slices();
 else if (PART == "view") block();
