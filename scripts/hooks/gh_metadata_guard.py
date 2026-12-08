@@ -166,7 +166,6 @@ REVIEW_TARGET_FILES = (
     "hardware/deskcat.kicad_pro",
     "hardware/fp-lib-table",
     "hardware/sym-lib-table",
-    "scripts/check_wiring_figure_sync.py",
 )
 
 # CodeRabbitの結果を持つcheck-runの名前。**2026-11時点の結果はcheck-runに残り、

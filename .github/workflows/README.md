@@ -14,7 +14,7 @@ step、起動条件、権限の全部は workflow の file を見る。開発者
 | [`scripts-checks.yml`](scripts-checks.yml) | `Check hardware and stress scripts` | GND の star point の検査と、hardware・stress の script の test |
 | [`pages.yml`](pages.yml) | `Build and validate`、`Deploy` | 文書の検査（link、`CLAUDE.md` の import、表の列の数）、`scripts/` と hook の test、Pages の生成と検査。deploy は `main` だけ |
 | [`review-coverage.yml`](review-coverage.yml) | `Verify review ranges reach the head` | Pull Request 本文の自己レビューの範囲が merge-base から head までつながるか（[CONTRIBUTING](../../CONTRIBUTING.md) の自己レビュー） |
-| [`wiring-figure-sync.yml`](wiring-figure-sync.yml) | `Verify wiring figure is updated with wiring records` | 配線の記録を変えたときに配線図も変わっているか |
+| [`wiring-figure-sync.yml`](wiring-figure-sync.yml) | `Verify wiring figure is updated with wiring records` | ブレッドボードの配線図の生成物の確認 |
 | [`metadata-audit.yml`](metadata-audit.yml) | `Verify repository metadata (Projects excluded)` | Issue と Pull Request の metadata（[GitHub metadata](../../docs/runbooks/github-metadata.md)） |
 | [`promotion-closing-keywords.yml`](promotion-closing-keywords.yml) | `Report closing keywords in the promotion range` | `main` への昇格の範囲の closing keyword を報告する。merge は止めない |
 
