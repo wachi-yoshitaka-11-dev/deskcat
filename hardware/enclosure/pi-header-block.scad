@@ -6,6 +6,7 @@
 // 出力：
 //   openscad -D 'PART="block"' -o pi-header-block.stl pi-header-block.scad
 //   openscad -D 'PART="test"'  -o pi-header-block-test.stl pi-header-block.scad
+// 試しの部品の番号は字体 Liberation Sans Bold で刻む（線とすき間はこの字体で確かめた）。無い端末では試しの部品を出し直さない
 include <params.scad>
 
 PART = "block";
@@ -85,14 +86,14 @@ LABEL_SZ = 4;
 module label2d(i) { text(str(i), size = LABEL_SZ, font = "Liberation Sans:style=Bold", halign = "center", valign = "center", $fn = 16); }
 module label(i, z) { translate([0, 0, z]) linear_extrude(0.4 + E) label2d(i); }
 // pin の穴：2 × 2 の 4 穴（ブロックと同じピッチ・深さ・外形からの幅。止まり穴）。header の上で隣の pin に当たらないよう、
-// 外形は穴の組の中心から ±hx（ブロックと同じ）。番号は −y の横の面に刻む
+// 外形は穴の組の中心から ±hx（ブロックと同じ）。番号は、穴の壁を薄くしないよう、閉じた端の面（ベッドの面）に裏返して刻む
 module test_hole(d, i) {
     h = HDR_BLK_HOLE_H + HDR_BLK_CEIL;
     difference() {
         translate([-hx, -hx, 0]) cube([2 * hx, 2 * hx, h]);
         for (i = [-1, 1], j = [-1, 1]) translate([i * HDR_PITCH / 2, j * HDR_PITCH / 2, HDR_BLK_CEIL])
             cylinder(d = d, h = HDR_BLK_HOLE_H + E);
-        translate([0, -hx + 0.4, h / 2]) rotate([90, 0, 0]) linear_extrude(0.4 + E) label2d(i);
+        translate([0, 0, -E]) linear_extrude(0.4 + E) mirror([1, 0, 0]) label2d(i);
     }
 }
 // 窪み：四角の筒（高さ 6、底は開く）。口を上から入れて確かめる
