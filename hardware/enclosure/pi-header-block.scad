@@ -32,8 +32,10 @@ assert(HDR_HSG_PIN_IN - LIFT_MAX >= HDR_PIN_KEEP, str("口の浮きが大きす�
 assert(HDR_BLK_POCKET_H - HDR_BLK_PRINT_TOL >= HSG_L[1], "窪みが口の長さの上限より浅い");
 // 穴は pin の先より深い
 assert(HDR_BLK_HOLE_H >= HDR_PIN_GRIP[1] + HDR_BLK_PRINT_TOL, "pin の穴が浅い");
-// 溝の段は線の外径の上限をはさむ（線が手で押さずに入るいちばん細い段を試しで選ぶ）
-assert(HDR_SLOT_STEPS[0] < HSG_WIRE_D && HSG_WIRE_D <= HDR_SLOT_STEPS[len(HDR_SLOT_STEPS) - 1], "溝の段が線の外径の上限をはさまない");
+// 溝の段は、名目で、どの段にも線が入り（線の外径の上限以上）、どの段でも口を止められる（口の幅の下限より細い）。
+// 刷った狂いはここで見ず、切れ端の試しで確かめる（判断：TL）
+assert(min(HDR_SLOT_STEPS) >= HSG_WIRE_D, "溝の段に線の外径より細い段がある");
+assert(max(HDR_SLOT_STEPS) < HSG_W[0], "溝の段に口の幅の下限より広い段がある");
 assert(len(GRIP) == 29, str("つかむ pin の数：", len(GRIP)));
 
 // 空洞の部品1つ：[x0, x1, y0, y1]（窪みと、つかまない pin の逃げ）
@@ -67,29 +69,30 @@ module slot2d(w) {
 }
 module cavity() { translate([0, 0, -E]) linear_extrude(HDR_BLK_POCKET_H + E) cavity2d(); }
 
-// pin 1〜5 の塊の首（天井だけでつながる所）の強さ。首は、溝の横の天井の帯（−x の外形から、口 8・10 の溝の縁まで）。
-// 手で押す力 LED_HAND_PUSH が塊の中ほどにかかるとき、首の根元（pin 12 の逃げの下の縁）での曲げとせん断を見る
+// pin 1〜5 の塊の首（天井だけでつながる所）の強さ。手で押す力 LED_HAND_PUSH が塊の中ほどにかかるとき、曲げとせん断を見る。
+// 幅は首でいちばん細い所（溝の横の天井の帯：−x の外形から、口 8・10 の溝の縁まで）、腕は首の根元（pin 12 の逃げの下の縁）から
+// とる。根元は帯より広いので、どちらも実際より厳しい側。せん断は長方形の断面の最大（平均の 1.5 倍）
 NECK_W = hx + hdr_x(8) - max(HDR_SLOT_STEPS) / 2;                 // [計算] 首の帯の幅
 NECK_ROOT = feat(12)[2];                                          // [計算] 首の根元の y
 NECK_LEVER = (feat(7)[3] + hy) / 2 - NECK_ROOT;                   // [計算] 塊の中ほどまでの腕
 NECK_SIGMA = LED_HAND_PUSH * NECK_LEVER / (NECK_W * HDR_BLK_CEIL * HDR_BLK_CEIL / 6); // [計算] 曲げ（層の面の中）
-NECK_TAU = LED_HAND_PUSH / (NECK_W * HDR_BLK_CEIL);               // [計算] せん断（層をまたぐ）
-assert(NECK_SIGMA <= PLA_LAYER_LIMIT, str("首の曲げ ", NECK_SIGMA, " MPa が上限を超える"));
-assert(NECK_TAU <= PLA_PEEL_LIMIT, str("首のせん断 ", NECK_TAU, " MPa が上限を超える"));
+NECK_TAU = 1.5 * LED_HAND_PUSH / (NECK_W * HDR_BLK_CEIL);         // [計算] せん断の最大（層をまたぐ）
+assert(NECK_SIGMA <= HDR_BLK_PLANE_LIMIT, str("首の曲げ ", NECK_SIGMA, " MPa が上限を超える"));
+assert(NECK_TAU <= HDR_BLK_LAYER_LIMIT, str("首のせん断 ", NECK_TAU, " MPa が上限を超える"));
 
-module block(sw = HDR_SLOT_W) {
+module block(sw = HDR_SLOT_W, hd = HDR_HOLE_D) {
     difference() {
         translate([-hx, -hy, 0]) cube([2 * hx, 2 * hy, BLK_H]);
         cavity();
-        for (n = GRIP) translate([hdr_x(n), hdr_y(n), -E]) cylinder(d = HDR_HOLE_D, h = HDR_BLK_HOLE_H + E);
+        for (n = GRIP) translate([hdr_x(n), hdr_y(n), -E]) cylinder(d = hd, h = HDR_BLK_HOLE_H + E);
         // 天井の溝
         translate([0, 0, HDR_BLK_POCKET_H - E]) linear_extrude(HDR_BLK_CEIL + 2 * E) slot2d(sw);
     }
 }
 
-// 試しの部品。どれも刷る向きで出す（穴・筒・溝は上へ開く）。段の番号（1 から。1 がいちばん細い）を太字1字で刻む
+// 試しの部品。どれも刷る向きで出す（穴・筒は上へ開く）。段の番号（1 から。1 がいちばん細い）を太字1字で刻む
 // （ノズル 0.4 で字の線とすき間がつぶれない大きさ。値の数字は字が細くなるので刻まない）
-TAB = 6;   // 窪み・溝の部品の、番号を刻む札の長さ
+TAB = 6;   // 窪みの部品の、番号を刻む札の長さ
 LABEL_SZ = 4;
 module label2d(i) { text(str(i), size = LABEL_SZ, font = "Liberation Sans:style=Bold", halign = "center", valign = "center", $fn = 16); }
 module label(i, z) { translate([0, 0, z]) linear_extrude(0.4 + E) label2d(i); }
@@ -128,6 +131,8 @@ assert(det3(PRINT_M) == 1, "刷る向きへの変換が鏡像になる");
 assert(apply(PRINT_M, [0, 0, BLK_H]).z == 0 && apply(PRINT_M, [0, 0, 0]).z == BLK_H, "刷る向きで天井がベッドに着かない");
 
 // 溝の試し：本体の切れ端。口 8・10 の所と口 39 の所を、本体と同じ block() から、溝の幅だけ段ごとに変えて切り出す。
+// pin の穴だけは段のいちばん太い径にする（試しの部品と一緒に刷るので、どの穴の段を選んでも切れ端が樹脂まで下りるように。
+// 溝と天井の形は穴の径によらない）
 // 切る y は pin の列のあいだで、空洞と溝（窪み・逃げの四角）から 2 × HDR_BLK_WALL_MIN 以上離し、両側に pin の穴を含める
 // （口 39 の側は、ブロックの端で切らない）
 SLICE_Y = [[hdr_y(13) - HDR_PITCH / 2, hdr_y(3) + HDR_PITCH / 2],   // 口 8・10（pin 3〜5 と 13・14 の穴を含む）
@@ -147,7 +152,7 @@ module slice_label(i, y0, y1, mir) {
 module slice(w, i, g) {
     difference() {
         intersection() {
-            block(w);
+            block(w, max(HDR_HOLE_STEPS));
             translate([-hx - 1, SLICE_Y[g][0], -1]) cube([2 * hx + 2, SLICE_Y[g][1] - SLICE_Y[g][0], BLK_H + 2]);
         }
         if (g == 0) slice_label(i, SLICE_Y[g][0] - E, SLICE_Y[g][0] + 0.4, false);
