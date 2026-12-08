@@ -46,10 +46,10 @@ module neck_checks() {
         d_front = min(HEAD_AXIS_FROM_FRONT, SERVO_AXIS.y + WALL);
         echo(str("モデルの値（現物で確かめていない）：頭が前へ傾いて、底がふたに触れる傾き ",
                  atan(g / d_front), " 度（軸から ", d_front, "）"));
-        // ふたの留め具のレバーの上の板と軸の受けは、ふたの上から FIT + LEVER_TOP_T 出る。頭が回って掃く円（軸から r_head）の
+        // ふたの留め具のレバーの上の板と軸の受けは、ふたの上から LEVER_TOP_T 出る（上の板はふたに載る）。頭が回って掃く円（軸から r_head）の
         // 中に入る所の高さの隙間と、頭が傾いてそこに触れる傾きを出す（左右は軸の x で鏡なので、左で数える）。
         // 傾くと軸から遠い点ほど下がるので、触れる傾きは、レバーが円の中に入るなら円の縁（r_head）で数える（いちばん小さい側）
-        gl = g - FIT - LEVER_TOP_T;
+        gl = g - LEVER_TOP_T;
         r_head = norm([HEAD_W / 2, max(HEAD_AXIS_FROM_FRONT, HEAD_D - HEAD_AXIS_FROM_FRONT)]);
         lever_tops = concat([[[-WALL - FIT - LEVER_T, LEVER_AXIS[0] - LEVER_KNUCKLE_R], LEVER_Y]],
                             [for (k = LEVER_KNUCKLES) [[LEVER_AXIS[0] - LEVER_KNUCKLE_R, LEVER_AXIS[0] + LEVER_KNUCKLE_R], k]]);

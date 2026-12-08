@@ -496,7 +496,7 @@ module lid() {
         mirror_x() lever_notches();
     }
     lever_recv();
-    mirror_x() lever_recv();
+    mirror_x() lever_recv(true);
 }
 
 // servo の軸は SERVO_AXIS（左右の真ん中、前寄り。params.scad）。本体の長さは y の向きに置く（選択）。
@@ -574,8 +574,8 @@ check_cable_slit();
 module mirror_x() { translate([BODY_IN.x, 0, 0]) mirror([1, 0, 0]) children(); }
 
 // y の向きの軸の穴。横に刷るので、上を尖らせたしずくの形にする。up は刷るときの上の向き（x と z の面の単位ベクトル）
-module pin_hole(y0, len, d, up) {
-    translate([LEVER_AXIS[0], y0, LEVER_AXIS[1]]) rotate([-90, 0, 0]) linear_extrude(len)
+module pin_hole(y0, len, d, up, dz = 0) {
+    translate([LEVER_AXIS[0], y0, LEVER_AXIS[1] + dz]) rotate([-90, 0, 0]) linear_extrude(len)
         hull() { circle(d = d, $fn = 24); translate([up[0], -up[1]] * d / 2 * sqrt(2)) square(0.01, center = true); }
 }
 
@@ -591,17 +591,30 @@ module lever_notches() {
     pin_hole(LEVER_RECV_Y[1] - 0.01, BODY_IN.y + WALL + 1 - LEVER_RECV_Y[1], LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
 }
 
-// ふたの板の下の軸の受け（左）。レバーの受けの所は切り欠く。軸の穴は前から開け、いちばん前の区間だけきつい径にする
-// （軸が前へも後ろへも抜けないため）。後ろの端まで通す。ふたは上の面を下にして刷るので、穴は −z へ尖らせる
-module lever_recv() {
+// ふたの板の下の軸の受け（左。right で右）。レバーの受けの所は切り欠く。軸の穴は前から開け、いちばん前の区間だけきつい径にする
+// （軸が前へも後ろへも抜けないため）。後ろの端まで通す。ふたは上の面を下にして刷るので、穴は −z へ尖らせる。
+// 受けの後ろの端は、ふたの後ろの差し込む縁までつなぐ（縁の穴の下の肉を足すため）。
+// 受けの前には、ふたの前の差し込む縁まで、同じ穴の通った導きの台を付ける。右は線の切り込みの所を空け、後ろの区間の入口を面取りする
+module lever_recv(right = false) {
     z0 = LEVER_AXIS[1] - LEVER_KNUCKLE_R;
     first = knuckle_gap(LEVER_KNUCKLES[0])[0];
+    y_front = FIT + WALL - 0.01;                 // ふたの前の差し込む縁の内の面
+    y_back = BODY_IN.y - FIT - WALL + 0.01;      // ふたの後ろの差し込む縁の内の面
+    slit = [SERVO_AXIS.y + LID_SLIT_Y - CABLE_SLIT_W / 2 - LEVER_GUIDE_SLIT_CLEAR,
+            SERVO_AXIS.y + LID_SLIT_Y + CABLE_SLIT_W / 2 + LEVER_GUIDE_SLIT_CLEAR];
+    loose = LEVER_PIN_D + LEVER_PIN_FIT[1];
     difference() {
-        translate([LEVER_RECV_X[0], LEVER_RECV_Y[0], z0]) cube([LEVER_RECV_X[1] - LEVER_RECV_X[0], LEVER_RECV_Y[1] - LEVER_RECV_Y[0], BODY_IN.z - z0]);
+        translate([LEVER_RECV_X[0], y_front, z0]) cube([LEVER_RECV_X[1] - LEVER_RECV_X[0], y_back - y_front, BODY_IN.z - z0]);
         for (k = LEVER_KNUCKLES) let(g = knuckle_gap(k))
             translate([LEVER_NOTCH_X[0] - 1, g[0], z0 - 1]) cube([LEVER_NOTCH_X[1] - LEVER_NOTCH_X[0] + 2, g[1] - g[0], BODY_IN.z - z0 + 2]);
-        pin_hole(LEVER_RECV_Y[0] - 1, first - LEVER_RECV_Y[0] + 1, LEVER_PIN_D + LEVER_PIN_FIT[0], [0, -1]);
-        pin_hole(first - 0.01, LEVER_RECV_Y[1] + 1 - first, LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
+        pin_hole(y_front - 1, LEVER_RECV_Y[0] - y_front + 1.01, loose, [0, -1]);   // 導きの台
+        pin_hole(LEVER_RECV_Y[0] - 0.01, first - LEVER_RECV_Y[0] + 0.01, LEVER_PIN_D + LEVER_PIN_FIT[0], [0, -1]);
+        pin_hole(first - 0.01, y_back + 1 - first, loose, [0, -1]);
+        if (right) {
+            translate([LEVER_RECV_X[0] - 1, slit[0], z0 - 1]) cube([LEVER_RECV_X[1] - LEVER_RECV_X[0] + 2, slit[1] - slit[0], BODY_IN.z - z0 + 2]);
+            translate([LEVER_AXIS[0], slit[1] - 0.01, LEVER_AXIS[1]]) rotate([-90, 0, 0])
+                cylinder(d1 = loose + 2 * LEVER_GUIDE_CHAMFER, d2 = loose, h = LEVER_GUIDE_CHAMFER + 0.01, $fn = 24);
+        }
     }
 }
 
@@ -609,7 +622,7 @@ module lever_recv() {
 // 外の面（x ＝ −WALL − FIT − LEVER_T）をベッドに寝かせて刷るので、軸の穴は +x へ尖らせる
 module lever(gap) {
     x0 = -WALL - FIT - LEVER_T;           // 外の面
-    top0 = BODY_IN.z + FLOOR + FIT;       // ふたの上の面から FIT 上
+    top0 = BODY_IN.z + FLOOR;             // ふたの上の面。上の板がふたに載ったとき、軸の穴がふたの穴と同じ高さになる
     top1 = top0 + LEVER_TOP_T;
     claw1 = -FLOOR - gap;                 // 爪の上の面
     claw0 = claw1 - LEVER_CLAW_T;
@@ -761,8 +774,8 @@ module check_layout() {
             // 電源の基板の後ろの上（部品のある所）の、基板と柱だけの箱（部品と線は上の items[19]）
             ["電源の基板の後ろの上の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
             // ふたの板の下の、留め具のレバーの軸の受け（左と右）
-            ["ふたの左の軸の受け", [LEVER_RECV_X, LEVER_RECV_Y, [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
-            ["ふたの右の軸の受け", [[BODY_IN.x - LEVER_RECV_X[1], BODY_IN.x - LEVER_RECV_X[0]], LEVER_RECV_Y, [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
+            ["ふたの左の軸の受け", [LEVER_RECV_X, [FIT + WALL, BODY_IN.y - FIT - WALL], [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
+            ["ふたの右の軸の受け", [[BODY_IN.x - LEVER_RECV_X[1], BODY_IN.x - LEVER_RECV_X[0]], [FIT + WALL, BODY_IN.y - FIT - WALL], [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
         ];
         pads = [for (p = PROTO02_MOUNT) if (proto02_on_groove(p)) let(b = proto02_pad(p)) [[BODY_IN.x - PROTO02_PAD_T, BODY_IN.x], b[0], b[1]]];
         // 柱の台：電源の基板の部品の箱（台は基板の裏の、壁と基板の間）と、J5 の道（立ち上がり・渡り・爪・口の前の曲げ）から離れる
