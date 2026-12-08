@@ -1,6 +1,6 @@
 # ESP32 Rust Toolchain
 
-> 状態: 検証済み。今の製品 build の検査・build・書き込み・起動は [Version Record](version-records/2026-12-07-product-build-flash-native.md)、chip の識別は下の [chip 識別の満たし方](#chip-識別の満たし方)。
+> 状態: 検証済み（下の [確定条件](#確定条件) をすべて満たした）。語の意味は [状態ラベル](README.md#状態ラベル)。
 > 周辺回路、servo、Protocol、電源品質は、この状態に含まない。
 
 ## 結論
@@ -43,6 +43,19 @@ ESP32 firmware は、`std` を使える ESP-IDF ベースの Rust 構成にす�
 
 導入する道具と手順は [ESP32 開発端末セットアップ](../runbooks/esp32-development-machine-setup.md) が持つ。
 
+## 確定条件
+
+次をすべて満たしたので、状態を `検証済み` にしている。
+
+| 条件 | 根拠 |
+|---|---|
+| 物理基板と module を確かめた（module の刻印、公式 pin 表と現物の pin 表記の一致を含む） | [hardware-bom.md](../hardware/hardware-bom.md) の MCU-01 |
+| chip の識別 | 下の [chip 識別の満たし方](#chip-識別の満たし方) |
+| レビューした template commit から生成し、環境変数で SDK を上書きしていない | 上の [調査した公式構成](#調査した公式構成) |
+| clean な build、format、lint が通る | [Version Record](version-records/2026-12-07-product-build-flash-native.md)（この1台・この端末、`Partial`） |
+| clean な環境で再現する | 各 Pull Request の CI（`firmware.yml` の `Format, lint, and build`） |
+| 書き込みと起動 | [Version Record](version-records/2026-12-07-product-build-flash-native.md) |
+
 ## chip 識別の満たし方
 
 chip は module の金属シールドの内側にあり、刻印は非破壊では読めない。そこで、実機へつないだときに `esptool` が報告する chip 名で確かめる。
@@ -53,7 +66,7 @@ chip は module の金属シールドの内側にあり、刻印は非破壊で�
 | 期待値 | `ESP32-D0WD` または `ESP32-D0WD-V3`（major revision 3 の個体には `-V3` が付く）。照合するのは chip 名だけで、revision の書式は照合しない |
 | 結果 | `ESP32-D0WD` を報告した（[2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)） |
 | `espflash` では満たせない | `espflash` が出すのは family 名 `esp32` だけである（[espflash v4.5.0 の `cli/mod.rs`](https://github.com/esp-rs/espflash/blob/v4.5.0/espflash/src/cli/mod.rs)） |
-| 担保しないこと | efuse の値は package／variant を示すもので、刻印ではない。`esptool` の対応表（[v5.3.1 の `targets/esp32.py`](https://github.com/espressif/esptool/blob/v5.3.1/esptool/targets/esp32.py)）の正しさは検証していない |
+| 担保しないこと | efuse の値は package／variant を示すもので、刻印ではない。`esptool` の対応表（実装の引用は [v5.3.1 の `targets/esp32.py`](https://github.com/espressif/esptool/blob/v5.3.1/esptool/targets/esp32.py)。実行したのは 4.12.0）の正しさは検証していない |
 
 ## 公式資料
 

@@ -34,14 +34,16 @@ Rust 公式の platform support では、この target は Armv6 Linux hard-floa
 
 ## 候補 toolchain
 
-| 項目 | 値 |
-|---|---|
-| OS | Raspberry Pi OS 32-bit（Raspbian GNU/Linux 13 trixie） |
-| Rust channel | rustup の stable（distribution の `rustc` は root `Cargo.toml` の `rust-version` を満たさないので使わない） |
-| Native host/target | `arm-unknown-linux-gnueabihf` |
-| Linker | OS の native GNU linker |
-| Build method | Pi 上の direct build |
-| Cross compilation | 採らない（下の条件に当たらない） |
+| 項目 | 値 | 状態 |
+|---|---|---|
+| OS | Raspberry Pi OS 32-bit（Raspbian GNU/Linux 13 trixie） | 確定 |
+| Rust channel | rustup の stable（distribution の `rustc` は root `Cargo.toml` の `rust-version` を満たさないので使わない） | 確定 |
+| Native host/target | `arm-unknown-linux-gnueabihf` | 確定 |
+| Linker | OS の native GNU linker | 確定 |
+| Build method | Pi 上の direct build | 確定 |
+| Cross compilation | 採らない（下の条件に当たらない） | 確定 |
+
+`確定` は、上の条件を確かめた1台についての記録である。確かめていない機体へは引き継がない。
 
 ESP32 用の `esp` toolchain を Pi の build に使わない。端末名、ユーザー名、IP address、Wi-Fi の情報、machine ID は記録しない。
 
