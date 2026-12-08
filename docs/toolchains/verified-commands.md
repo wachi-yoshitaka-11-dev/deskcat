@@ -58,11 +58,11 @@ ESP32 Flash / HIL profile の端末に限る。実機を駆動するので、[Ha
 espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 ```
 
-記録の範囲：製品 build の debug build、この1台の board とこの端末、`espflash` 4.5.0。判定は `Partial`（CI と別の端末での再現は未達）（[Version Record](version-records/2026-12-07-product-build-flash-native.md)）。
+記録の範囲：製品 build の debug build、この1台の board とこの端末、`espflash` 4.5.0。判定は `Partial`（未達は、CI での再現、firmware の unit test、別の端末での再現、USB の抜き差しでの起動の再現）（[Version Record](version-records/2026-12-07-product-build-flash-native.md)）。
 主張するのは書き込みと起動までで、周辺回路と servo は含まない。
 
 - chip の識別は `esptool` で行う。`espflash` では代わりにならない（[ESP32 Rust Toolchain](esp32-rust-toolchain.md#chip-識別の満たし方)）。
-- USB の抜き差しで電源を入れ直したあと、firmware が定常状態に着くことは確かめた（`reset_reason=power_on`、3回。[2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。起動の出力そのもの（ROM の boot banner など）は取れない。host 側の serial port は USB の enumerate の後にしか無いためである。
+- USB の抜き差しで電源を入れ直したあと、firmware が定常状態に着くことは確かめた（`reset_reason=power_on`、3回。release build を書き込んだ [2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。起動の出力そのもの（ROM の boot banner など）は取れない。host 側の serial port は USB の enumerate の後にしか無いためである。
 
 ## Raspberry Pi
 
