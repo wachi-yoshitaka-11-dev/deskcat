@@ -381,13 +381,9 @@ Servoの行は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md
 
 初回通電、初回サーボ動作、動作範囲拡張、電源・GPIO変更後のtestでは、人間がactuator電源を切れる状態にする。
 
-**配線を変えたら、記録だけで終わらせず、同じPull Requestでブレッドボード配線図（`hardware/breadboard/layout.svg`）も更新する**（`hardware/README.md`）。**図は最終的な配線を描く。測定のためだけの一時配線は描かない。**そのPull Requestは、下の`Wiring-Figure: not-applicable <理由>`で通す。配線図は3つ（`hardware/breadboard/layout.svg`、`hardware/universal-board/`の電源の基板の図、`hardware/overview/layout.svg`）である（電源の基板の図は`plan-front.svg`・`plan-back.svg`の計画で、完成図は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で現物と照合して作る。`overview`は#512で回路図のnetlistから生成する）。`docs/hardware/experiment-log.md`の`Wiring revision`の行を追加・変更し、配線図を更新しないPull Requestは、`Wiring figure sync` workflow（`scripts/check_wiring_figure_sync.py`）が落とす。この検査は、base が`develop`のPull Requestだけで走る。配線を変えていない試験の記録など、図に関係しない場合だけ、Pull Request本文に次の1行を書く。**コロンが要る。**commit messageは読まない。理由は10字以上が要り、名前と値の正本は`scripts/check_wiring_figure_sync.py`である。
+**配線を変えたら、同じPull Requestでブレッドボード配線図も更新する**（`hardware/README.md`）。**図は最終的な配線を描く。測定のためだけの一時配線は描かない。**ブレッドボードの配置は`hardware/breadboard-rebuild/generate.py`のデータで変え、`layout.svg`と`wiring-table.md`を生成し直して`hardware/breadboard/layout.svg`へ写す。生成物が生成し直した内容と一致しないPull Request、写しが一致しないPull Requestは、`Wiring figure sync` workflowが落とす。この検査は、base が`develop`のPull Requestだけで走る。配線図は3つ（`hardware/breadboard/layout.svg`、`hardware/universal-board/`の電源の基板の図、`hardware/overview/layout.svg`）である（電源の基板の図は`plan-front.svg`・`plan-back.svg`の計画で、完成図は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で現物と照合して作る。`overview`は#512で回路図のnetlistから生成する）。
 
-```text
-Wiring-Figure: not-applicable <配線を変えていない理由>
-```
-
-**検査は字句だけで、図の内容が記録と合っているかは判定しない。**照合は人が行う。
+**検査は生成物と写しの一致だけで、データが現物の配線と合っているかは判定しない。**照合は人が行う。
 
 ## 文書
 
@@ -778,7 +774,6 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
   `hardware/DeskCat.kicad_sym`、`hardware/DeskCat.pretty/`、`hardware/fp-lib-table`、`hardware/sym-lib-table`
 - 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、`hardware/breadboard/`、
   `hardware/breadboard-rebuild/`、`hardware/universal-board/`
-- 配線図の検査：`scripts/check_wiring_figure_sync.py`
 - 筐体のモデル（首の隙間、頭の大きさ、線の通り道。頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
