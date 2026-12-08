@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""commit の前に、staged の Python と Rust の file を検査し、警告を出す（#814 の作業リストの6）。
+"""commit の前に、staged の Python と Rust の file を検査し、警告を出す。
 
 `.githooks/pre-commit` が、公開前の検査の後に呼ぶ。
 
@@ -106,7 +106,7 @@ def _start(tool, what, command, cwd):
 
     PATH にある launcher が無い interpreter を指すと、`shutil.which` は path を返すが、
     起動で `OSError` になる。受けないと例外が hook の外へ出て commit が止まり、
-    「hook は警告だけ」に反する（#858 の CodeRabbit の指摘）。
+    「hook は警告だけ」に反する。
     """
     try:
         return subprocess.run(command, cwd=cwd).returncode

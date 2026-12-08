@@ -125,6 +125,17 @@
       "note": "sidとidはu32、ts_msはu64の最大値。PROTO-TBD-003で確定した幅。"
     },
     {
+      "name": "envelope_integers_at_minimum",
+      "line": "{\"v\":1,\"sid\":0,\"id\":0,\"ts_ms\":0,\"type\":\"ping\",\"payload\":{}}\n",
+      "canonical": true,
+      "expect": {
+        "type": "ping",
+        "sid": 0,
+        "id": 0
+      },
+      "note": "sid・id・ts_msはunsigned integer（§3）であり、最小値は0。envelope_integers_at_maximumと対で幅の両端を固定する。"
+    },
+    {
       "name": "strings_at_limit",
       "line": "{\"v\":1,\"sid\":41207,\"id\":3,\"ts_ms\":130,\"type\":\"boot\",\"payload\":{\"firmware\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"board\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"reset_reason\":\"rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr\"}}\n",
       "canonical": true,

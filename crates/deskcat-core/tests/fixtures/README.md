@@ -14,8 +14,9 @@
 | `valid.json` | decodeに成功し、round-tripできるline |
 | `invalid.json` | 分類済みerror codeで失敗するline |
 | `framing.json` | byte列を受信器へ流したときの結果の並び（#10） |
+| `duplicate.json` | duplicate履歴へ記録・照会したときの結果の並び（#999） |
 
-`valid.json`と`invalid.json`は次の形を持つ。`framing.json`は別の形であり、下に節を分ける。
+`valid.json`と`invalid.json`は次の形を持つ。`framing.json`と`duplicate.json`は別の形であり、下に節を分ける。
 
 ```json
 { "fixture_schema": 1, "cases": [ ... ] }
@@ -94,34 +95,60 @@ firmware側の実装も同じ義務を負う。
 `capacity`をcase単位で持たせているのは、oversizeのcaseを`MAX_LINE_BYTES`から切り離すためである。
 `capacity: 64`なら超過caseが人の読める長さで書ける。§2の候補値が動いてもfixtureは生き残る。
 
+### `duplicate.json`
+
+`deskcat_core::protocol::DuplicateHistory`（現在sessionのduplicate履歴。§8手順8、§9）の判定を固定する。
+hostとfirmwareが同じ実装を使うため、同じfileで両側を検証できる。
+
+```json
+{ "fixture_schema": 1, "cases": [ ... ] }
+```
+
+| Key | 意味 |
+|---|---|
+| `name` | case名。file全体で一意 |
+| `note` | そのcaseが何を固定しているか |
+| `capacity` | 保持件数の上限 |
+| `retention_ms` | 保持期間（ms） |
+| `steps` | 履歴への操作の並び。先頭から順に行う |
+
+保持件数と保持期間は`PROTO-TBD-005`で未確定のため、**caseごとにfixtureが持つ。**`framing.json`の`capacity`と同じく、
+値を先取りせず、境界を人の読める大きさで書くためである。
+
+`steps`の各要素は`op`で形が決まる。
+
+| `op` | Key | 意味 |
+|---|---|---|
+| `record` | `id`、`now_ms`、`result` | `id`を処理し、結果`result`（文字列）を記録する |
+| `lookup` | `id`、`now_ms`、`expect`、`result` | 照会の結果が`expect`（`new`／`replay`／`expired`）であること。`result`は`replay`のときだけ置き、replayされる結果と一致すること |
+| `len` | `expect` | 保持しているentryの件数 |
+| `clear` | なし | 異なる`sid`へのsession遷移を確定したときの破棄 |
+
+`result`は結果の中身を区別するためだけの文字列であり、wireのACKの形ではない。
+
 ## 分担
 
-§12は5群のfixtureを要求する。**このdirectoryが現在持つのはSchema群とFraming／parse群である。**
-残る3群は受信側のstateに依存するため#12を待つ。
+§12.1は、§12の一覧と表を5群に分ける。**このdirectoryが持つのはSchema群、Framing／parse群、Duplicate replay群の3群である。**
+残る2群は共有fixtureにしない。理由と、どこで確かめるかは§12.1の表が正本である。
 
-| 群 | 対象 | 担当Issue |
+| 群 | 対象 | 置き場 |
 |---|---|---|
 | Framing／parse | 分割受信、CRLF、invalid UTF-8、line長境界 | **作成済み。**line長境界とCRLFは#9、byte単位の分割受信とinvalid UTF-8は#10（`framing.json`） |
-| Schema | envelope、type固有payload、上限、未知version／type | #9（このdirectory） |
-| Session判定 | 遷移の成否、`stale_session`、retired session、再送 | #12 |
-| Duplicate replay | 同一`(sid, id)`のretry、保持結果の返却 | #12 |
-| Budgetと応答 | 受理上限、遷移budget／cooldown、予約枠、送出上限 | #12。値が`PROTO-TBD-011`／`012`／`017`で未確定 |
-
-session判定・duplicate・budgetの群は、単一lineのschema検証でも1本のbyte streamの組み立てでもなく、
-**session間にまたがる受信側のstate**に依存する。`decode_line`はstateを持たず、#10の受信器が持つstateも
-1本のstreamの組み立て途中だけである。したがってこれらのcaseをここへ置いても実行できない。
-`PROTO-TBD-012`のbudget値も未確定である。
+| Schema | envelope、type固有payload、上限、未知version／type | **作成済み。**#9（`valid.json`、`invalid.json`） |
+| Duplicate replay | 同一`(sid, id)`のretry、保持結果の返却、失われた結果、session遷移での破棄 | **作成済み。**#999（`duplicate.json`） |
+| Session判定 | 遷移の成否、`stale_session`、retired session、再送 | このdirectoryに置かない。各側のtestが持つ（§12.1） |
+| Budgetと応答 | 受理上限、遷移budget／cooldown、予約枠、送出上限 | このdirectoryに置かない。値が`PROTO-TBD-011`／`012`／`017`で未確定のため、決まるまで作らない（§12.1） |
 
 ## 追加するときの規則
 
-- `name`はfile全体で一意にする。`fixture_case_names_are_unique` testが検査する。
+- `name`はfile全体で一意にする。`fixture_case_names_are_unique`（`valid.json`・`invalid.json`）、`framing_fixture_case_names_are_unique`（`framing.json`）、`duplicate_fixture_case_names_are_unique`（`duplicate.json`）のtestが検査する。
 - 期待値をRust側のtest codeへ書かない。fileへ書く。
 - 上限の境界は「ちょうど」と「1 byte超過」を対にして入れる。片方だけでは境界を固定できない。
 - **string上限のcaseはASCIIだけで書かない。**上限はUTF-8 byte長であって文字数ではない。
   ASCIIだけでは両者が一致するため、byte数を文字数と取り違えた実装をfixtureが検出できない。
   `multibyte_string_over_limit_but_under_char_count`が、その取り違えを名指しで失敗させる。
 - `line`のbyte長に意味があるcaseは、手計算せず生成して確認する。
-- case を削るときは`fixtures_are_not_empty`／`framing_fixtures_are_not_empty` testの下限も
+- case を削るときは`fixtures_are_not_empty`／`framing_fixtures_are_not_empty`／`duplicate_fixtures_are_not_empty` testの下限も
   一緒に見直す。下限は、fixtureが空でもtestが成功してしまう事故を防ぐためにある。
 - `framing.json`のbyte長に意味があるcaseは、`capacity`との関係が分かるように`note`へ書く。
   境界のcaseは「ちょうど」と「1 byte超過」を対で置く。

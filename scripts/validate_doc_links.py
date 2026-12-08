@@ -172,8 +172,7 @@ def main(argv=None):
     problems = []
     checked = 0
     # 検査したlinkの一覧。件数だけでは、環境によって走査範囲が変わっても
-    # `BROKEN=0`が揃うため同等性を確認できない。実際にWindowsで229件、
-    # Linux CIで243件と食い違った。内容のdigestを出して環境間で突き合わせる。
+    # `BROKEN=0`が揃うため同等性を確認できない。内容のdigestを出して環境間で突き合わせる。
     checked_targets = []
     scanned = 0
 
@@ -197,10 +196,7 @@ def main(argv=None):
         raise guards.ValidationError(_zero_tracked_diagnostics(root))
 
     # symlinkは走査しない。symlinkを解決する環境では、実体とlinkで同じ内容を2回
-    # 走査して件数が二重になる。実際にWindows（`core.symlinks=false`）で229件、
-    # Linux CIで243件と食い違ったことがある。当時の差は`AGENTS.md`へのsymlinkだった
-    # `CLAUDE.md`である。`CLAUDE.md`は現在は通常fileであり
-    # （`validate_instruction_entrypoint.py`が検査する）、この判定は残す。
+    # 走査して件数が二重になる。
     #
     # 判定はfile属性ではなくGitのmode（120000）で行う。作業ツリー上の実体は
     # checkout環境で変わるため、属性で判定すると走査対象そのものが環境ごとに変わる。
@@ -211,8 +207,7 @@ def main(argv=None):
             markdown_files.append(candidate)
 
     # 走査対象が0件なら、検査が働いていない。追跡fileの列挙か絞り込みが壊れている。
-    # 実際に一度、helperの戻り値を配列で包んだことで列挙が集合自身になり、
-    # 0件のまま「BROKEN=0」を報告した。0件を正常として通さない。
+    # 0件のまま「BROKEN=0」を報告させない。0件を正常として通さない。
     if not markdown_files:
         raise guards.ValidationError(
             "No tracked Markdown files resolved. The link check is not working."
@@ -226,7 +221,6 @@ def main(argv=None):
     # fenceが閉じていないと、それ以降の行がすべて「fence内」と見なされ、link検査も
     # 見出し収集も静かに素通りする。減るのは`LINKS=`の件数だけで`BROKEN=0`は変わらず、
     # 結果からは「壊れたlinkが無い」と「そもそも見ていない」を区別できない。
-    # 実際にconflict解消で閉じfenceが1本残り、link 5件が検査対象から消えている。
     #
     # anchor収集より前に打ち切る。走査を続けると、fenceが壊れたfileのanchorが
     # 欠けた状態で他fileのlinkと突き合わされ、無関係な「Broken anchor」が

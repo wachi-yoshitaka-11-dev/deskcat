@@ -1,0 +1,104 @@
+{
+  "fixture_schema": 1,
+  "cases": [
+    {
+      "name": "retry_of_the_same_id_replays_and_runs_once",
+      "note": "§12の「Duplicate command」と「同じ(sid, id)によるretry」。初回はnew、再送は保持した結果のreplayになり、処理は1回だけである（§9）。",
+      "capacity": 4,
+      "retention_ms": 1000,
+      "steps": [
+        { "op": "lookup", "id": 7, "now_ms": 0, "expect": "new" },
+        { "op": "record", "id": 7, "now_ms": 0, "result": "ok" },
+        { "op": "lookup", "id": 7, "now_ms": 10, "expect": "replay", "result": "ok" },
+        { "op": "lookup", "id": 7, "now_ms": 20, "expect": "replay", "result": "ok" }
+      ]
+    },
+    {
+      "name": "retry_after_a_rejection_replays_the_rejection",
+      "note": "§12の表の「play_motionがbusyで拒否された後に、占有が解けてから同じ(sid, id)を再送」と「通常commandがrate_limitedで拒否された後に同じ(sid, id)を再送」。拒否も最終結果として保持し、再送では再評価せずreplayする。",
+      "capacity": 4,
+      "retention_ms": 1000,
+      "steps": [
+        { "op": "lookup", "id": 3, "now_ms": 0, "expect": "new" },
+        { "op": "record", "id": 3, "now_ms": 0, "result": "rejected:busy" },
+        { "op": "lookup", "id": 3, "now_ms": 500, "expect": "replay", "result": "rejected:busy" }
+      ]
+    },
+    {
+      "name": "retention_boundary_replays_just_before_and_expires_at",
+      "note": "経過時間が保持期間未満ならreplay、保持期間ちょうどからexpired。境界を「ちょうど」と「1 ms前」の対で固定する。",
+      "capacity": 4,
+      "retention_ms": 100,
+      "steps": [
+        { "op": "record", "id": 1, "now_ms": 0, "result": "ok" },
+        { "op": "lookup", "id": 1, "now_ms": 99, "expect": "replay", "result": "ok" },
+        { "op": "lookup", "id": 1, "now_ms": 100, "expect": "expired" }
+      ]
+    },
+    {
+      "name": "lookup_does_not_drop_an_entry_past_retention",
+      "note": "照会は非破壊である（§8手順8）。保持期間を過ぎても、照会だけではentryを捨てない。",
+      "capacity": 4,
+      "retention_ms": 100,
+      "steps": [
+        { "op": "record", "id": 1, "now_ms": 0, "result": "ok" },
+        { "op": "lookup", "id": 1, "now_ms": 100, "expect": "expired" },
+        { "op": "len", "expect": 1 }
+      ]
+    },
+    {
+      "name": "id_evicted_by_capacity_is_expired_not_new",
+      "note": "保持件数を超えて捨てたidへの再送は新しい要求として実行しない（§13のPROTO-TBD-005行、duplicate_expired）。件数はcapacityちょうどまで残る。",
+      "capacity": 2,
+      "retention_ms": 1000,
+      "steps": [
+        { "op": "record", "id": 1, "now_ms": 0, "result": "a" },
+        { "op": "record", "id": 2, "now_ms": 0, "result": "b" },
+        { "op": "len", "expect": 2 },
+        { "op": "lookup", "id": 1, "now_ms": 0, "expect": "replay", "result": "a" },
+        { "op": "record", "id": 3, "now_ms": 0, "result": "c" },
+        { "op": "len", "expect": 2 },
+        { "op": "lookup", "id": 1, "now_ms": 0, "expect": "expired" },
+        { "op": "lookup", "id": 2, "now_ms": 0, "expect": "replay", "result": "b" },
+        { "op": "lookup", "id": 3, "now_ms": 0, "expect": "replay", "result": "c" },
+        { "op": "lookup", "id": 4, "now_ms": 0, "expect": "new" }
+      ]
+    },
+    {
+      "name": "id_past_retention_stays_expired_after_pruning",
+      "note": "保持期間を過ぎたentryは次の記録の時点で捨てる。捨てた後もnewへ戻らない。",
+      "capacity": 4,
+      "retention_ms": 100,
+      "steps": [
+        { "op": "record", "id": 1, "now_ms": 0, "result": "a" },
+        { "op": "record", "id": 2, "now_ms": 150, "result": "b" },
+        { "op": "len", "expect": 1 },
+        { "op": "lookup", "id": 1, "now_ms": 150, "expect": "expired" }
+      ]
+    },
+    {
+      "name": "unrecorded_id_below_the_highest_is_expired",
+      "note": "記録した最大id以下で履歴に無いidは、処理したが失われたものとみなす（idは同一session内で単調増加、§3）。未処理でもexpiredになるが、実行しない側へ倒れ、二重実行は起こさない。**このcaseはcrates/deskcat-core/src/protocol/duplicate.rs:30-34の近似を固定している。§9の要求ではない。別の実装はこのcaseを外してよい。**",
+      "capacity": 4,
+      "retention_ms": 1000,
+      "steps": [
+        { "op": "record", "id": 6, "now_ms": 0, "result": "ok" },
+        { "op": "lookup", "id": 5, "now_ms": 0, "expect": "expired" },
+        { "op": "lookup", "id": 7, "now_ms": 0, "expect": "new" }
+      ]
+    },
+    {
+      "name": "clear_on_session_transition_makes_ids_new",
+      "note": "§12の表の「有効なhelloで遷移した後、新sidでidが旧sessionと重複するcommand」は新規commandとして実行する。遷移を確定した所有者が履歴を破棄し、同じidもnewになる。",
+      "capacity": 4,
+      "retention_ms": 1000,
+      "steps": [
+        { "op": "record", "id": 5, "now_ms": 0, "result": "ok" },
+        { "op": "clear" },
+        { "op": "len", "expect": 0 },
+        { "op": "lookup", "id": 5, "now_ms": 0, "expect": "new" },
+        { "op": "lookup", "id": 1, "now_ms": 0, "expect": "new" }
+      ]
+    }
+  ]
+}

@@ -84,6 +84,7 @@
 | [EXP-070](#exp-070-774-の手を入れる前の確かめの読みservo-を動かさずにクリップの接触000信号線の読みを取った) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)。[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774) の段2の手を入れる前の確かめの読み（クリップを留めた点、クリップの接触、0.00、信号線の読み）を、servo を動かさずに取った | 値の正なし（観測の記録） |
 | [EXP-071](#exp-071-22685522製品-buildno-touch-487led-no-touch-514を-pi-とつなぎ叩いて驚くまでの時間休憩寝起き温湿度の反応クラウドの独り言を見た) | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22)・[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)・[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)。叩いて驚くまでの時間と誤反応、休憩・寝起き・温湿度の反応、クラウドの独り言を、servo を動かさずに見た | 値の正なし（観測の記録） |
 | [EXP-072](#exp-072-514-の残りの測定リセット中の-gpio2gpio5-の電位と赤と白の-led-の電流抵抗の両端の電圧から) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。リセット中の GPIO2・GPIO5 の電位と、赤と白の LED の電流 | 値の正なし（観測の記録） |
+| [EXP-073](#exp-073-903-作業リスト9製品-build-の窓の前にpi-との-gnd-の線信号線をつないでよい条件6を一部だけ確かめpi-とつないだ) | [#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903) 作業リスト9。製品 build の窓の前に、Pi との GND の線（信号線をつないでよい条件6）を一部だけ確かめ、Pi とつないだ | [gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件` |
 
 **大容量の生dataはこのrepositoryへ入れていない。**保存場所は
 [development-foundation-plan.md](../planning/development-foundation-plan.md)の
@@ -1167,7 +1168,7 @@ cable別の回数（**作業者の申告**。journalからは導けない）。
 
 | 項目 | 内容 |
 |---|---|
-| 対象cable | M-12001の出力cable。印字は`E520447`／`AWM STYLE 2464`／`20AWG`等（[hardware-bom.md](hardware-bom.md) `PSU-SERVO-01`行、[power-budget.md](power-budget.md) [Revision 101](power-budget-history.md#revision履歴)） |
+| 対象cable | M-12001の出力cable。印字は`E520447`／`AWM STYLE 2464`／`20AWG`等（[hardware-bom.md](hardware-bom.md) `PSU-SERVO-01`行、[power-budget.md](power-budget.md) [Revision 101](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)） |
 | 計器 | DT830B、抵抗レンジ |
 | 治具 | `PSU-INGRESS-01`（`AE-MRUSB-DIP`。案Bにより経路からは外れているが、破棄していない現物。[hardware-bom.md](hardware-bom.md)の状態欄）のreceptacle。**2026-09-08に実測済み**（[tbd-register.md](tbd-register.md) `HW-TBD-007`）: シルク印刷`+`側2 pin＝`VBUS`グループ（導通）、`-`側2 pin＝`GND`グループ（導通）、両グループ間は非導通 |
 | 給電 | **無し。**M-12001はコンセントから抜いた状態で作業した |
@@ -1220,7 +1221,7 @@ cable別の回数（**作業者の申告**。journalからは導けない）。
 
 **(3)について。**この記録が(3)の手段として採った給電（ESP32の`5V` pinから）は、**正本が定める経路の外だった。**`ESP32への給電経路が、正本の定める経路の外だった`の節を参照。**(3)そのものを試験項目として立ててよかったかは、この記録では判断しない。**
 
-**(4)を置いた理由。**[power-budget.md](power-budget.md)の[Revision 87](power-budget-history.md#revision履歴)（2026-09-04）が`PROT-RP-01`のSource/Drainを入れ替えた訂正の根拠は、datasheetと、同文書が既に置いている配線トポロジーの記述だけであり、**実測が無かった。**
+**(4)を置いた理由。**[power-budget.md](power-budget.md)の[Revision 87](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)（2026-09-04）が`PROT-RP-01`のSource/Drainを入れ替えた訂正の根拠は、datasheetと、同文書が既に置いている配線トポロジーの記述だけであり、**実測が無かった。**
 
 **実施日**: 2026-09-14〜2026-09-15（JST）。試験0〜3と作業ミスの発見が09-14、試験4と復帰の確認が09-15である。ユーザーが物理的に作業し、Claude Code（`terminal-114217-assembly`セッション）が手順の指示と記録を行った。
 
@@ -1241,7 +1242,7 @@ cable別の回数（**作業者の申告**。journalからは導けない）。
 | 保護 | `PROT-OC-01` → `PROT-RP-01`（**Drain=入力側／Source=出力側**）。Gateは10 kΩを介してGND戻りへ。**定格値は[hardware-bom.md](hardware-bom.md)の各行が持つ。ここへ再掲しない** |
 | 抵抗 | ゲート用と、試験4の帰路代役用に**別々の2本**。いずれも`RES-PULL-01`（秋月125103、**公称10 kΩ・許容差±5%**）。**個別の実測は行っていない** |
 | 実装 | **ブレッドボード上の仮組み。**`PROTO-02`（[hardware-bom.md](hardware-bom.md)のユニバーサル基板）**へのはんだ付けは行っていない** |
-| 負荷 | 無し（試験1・2）、ESP32 DevKitC（試験3）、10 kΩ（試験4）。ESP32には[gpio-assignment.md](gpio-assignment.md) [Revision 32](gpio-assignment-history.md#revision履歴)で実装済みの抵抗7本が接続されたままである |
+| 負荷 | 無し（試験1・2）、ESP32 DevKitC（試験3）、10 kΩ（試験4）。ESP32には[gpio-assignment.md](gpio-assignment.md) [Revision 32](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴)で実装済みの抵抗7本が接続されたままである |
 | 計器 | DT830B |
 
 #### この記録で使う呼び名
@@ -1255,7 +1256,7 @@ cable別の回数（**作業者の申告**。journalからは導けない）。
 
 ### 試験0: 端子台の極性と内部結線（非通電）
 
-[power-budget.md](power-budget.md)の`servo試験以降で用いる構成`節の`必要な部品`行が定める手順の**(2)**である。同行は(2)を「**下流（`PROT-OC-01`以降）に何も繋がない状態で、`通電前の配線確認手順`の`確認の方法`3（テスターで導通を読む）に従いVBUS・GNDの対応を確認する**」と定めている。**手順(1)(2)(3)はこの行にあり、`経路部品と定格`の`M-12001のcableを受ける端子台`行には無い**（同文書[Revision 97](power-budget-history.md#revision履歴)が、実務上の配線手順を確認箇所表からこの行へ移したと記録している）。`EXP-012`は(1)（cableを切って端子台へネジ止め）までしか実施していなかった。
+[power-budget.md](power-budget.md)の`servo試験以降で用いる構成`節の`必要な部品`行が定める手順の**(2)**である。同行は(2)を「**下流（`PROT-OC-01`以降）に何も繋がない状態で、`通電前の配線確認手順`の`確認の方法`3（テスターで導通を読む）に従いVBUS・GNDの対応を確認する**」と定めている。**手順(1)(2)(3)はこの行にあり、`経路部品と定格`の`M-12001のcableを受ける端子台`行には無い**（同文書[Revision 97](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)が、実務上の配線手順を確認箇所表からこの行へ移したと記録している）。`EXP-012`は(1)（cableを切って端子台へネジ止め）までしか実施していなかった。
 
 **下表の4測定は、下流（`PROT-OC-01`以降）に何も繋がない状態で採った。**
 
@@ -1301,7 +1302,7 @@ cable別の回数（**作業者の申告**。journalからは導けない）。
 
 **`0.01`は最小単位1 count分の表示であり、この計器でこのレンジでは、0と1 countを区別する以上の分解能は無い。**言えるのは「出力は最小単位1 count以下に留まった」ことまでである。
 
-**この結果だけを[Revision 87](power-budget-history.md#revision履歴)の訂正の裏付けとして使えない。**下流に何も繋いでおらず、訂正前後を分ける機序（試験4を参照）が成立しないためである。
+**この結果だけを[Revision 87](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)の訂正の裏付けとして使えない。**下流に何も繋いでおらず、訂正前後を分ける機序（試験4を参照）が成立しないためである。
 
 ### 試験3: 正しい極性・ESP32を接続
 
@@ -1322,7 +1323,7 @@ cable別の回数（**作業者の申告**。journalからは導けない）。
 
 ### 試験4: 向きを変えた2条件の比較（下流loadの帰路の代役を入れた逆接条件）
 
-**試験1〜3は`PROT-RP-01`の向きによる違いを見ていない。**[Revision 87](power-budget-history.md#revision履歴)が訂正の根拠とした機序は、訂正前後のどちらも**逆接時に下流loadの帰路を経由して出力側が引き上げられること**を前提にしている（同文書の`訂正後の向きでは、同じ故障で次のようになる`）。**試験2は下流に何も繋いでおらず、引き上げる経路が存在しない。**したがって訂正前の向きでも同じ結果になると考えられる。**訂正前の向き・無負荷の条件は取っていないため、これは機序の記述から導いた予測であって観測ではない。**
+**試験1〜3は`PROT-RP-01`の向きによる違いを見ていない。**[Revision 87](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)が訂正の根拠とした機序は、訂正前後のどちらも**逆接時に下流loadの帰路を経由して出力側が引き上げられること**を前提にしている（同文書の`訂正後の向きでは、同じ故障で次のようになる`）。**試験2は下流に何も繋いでおらず、引き上げる経路が存在しない。**したがって訂正前の向きでも同じ結果になると考えられる。**訂正前の向き・無負荷の条件は取っていないため、これは機序の記述から導いた予測であって観測ではない。**
 
 そこで**ESP32を外し、10 kΩを出力側とGND戻りの間に入れ、下流loadの帰路の代役とした。**そのうえで**端子台からの2本を入れ替えて逆極性にした**（試験2と同じ操作）。Pi・`CABLE-PI-PWR-01`は繋いでいない。**この状態から、向きだけを変えて2条件を取った。**
 
@@ -1458,7 +1459,7 @@ Bで10 kΩの両端に`4.85`が掛かっている。**この電圧が`PROT-RP-01
 
 **この違いを向きに帰すには2つの前提が要り、どちらもこの記録は測定で示していない。**試験Bが逆極性であったこと（`主張しないこと`）と、試験Aで阻止した素子が`PROT-RP-01`であること（同）である。**したがって「向きを弁別した」とは書かない。**
 
-**読みの分かれ方の向きは、同訂正が述べた機序が予想する向きと一致している。****機序そのものを確かめたわけではない**（電流経路がchannelか内蔵diodeかを決めていないため）。[Revision 87](power-budget-history.md#revision履歴)はそれまでdatasheetと配線トポロジーからの机上の議論だけを根拠にしており、**この回路に通電した記録はこれが最初である。**
+**読みの分かれ方の向きは、同訂正が述べた機序が予想する向きと一致している。****機序そのものを確かめたわけではない**（電流経路がchannelか内蔵diodeかを決めていないため）。[Revision 87](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)はそれまでdatasheetと配線トポロジーからの机上の議論だけを根拠にしており、**この回路に通電した記録はこれが最初である。**
 
 **観測したのは、下流の帰路を10 kΩ1本で代替した条件の1点である。**実際の負荷・電流・容量での確認ではなく、起動時の過渡も測っていない。**試験AとBで入力電圧が同じであったことも測っていない。**
 
@@ -1529,7 +1530,7 @@ Bで10 kΩの両端に`4.85`が掛かっている。**この電圧が`PROT-RP-01
 **この状態は、依存している判断を1件そのまま生かす。**[power-budget.md](power-budget.md)の
 `単体bring-upとB-2の区別`行が置いたADXL345の片側断線時fault電流上界は、
 **BME280側の`J1`／`J2`が開放であることを前提としている。****この前提が崩れていないことの根拠は、2026-09-22のユーザーの回答だけである。****再測定はしていない**（`J1`／`J2`の実測は2026-08-22が最後である）。**「前提が確認された」とは書かない。「変わっていないという申告を得た」である。**
-（[#16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16)が2026-09-21に引き受けていた条件付きの再計算である。**引き受けの記述は同Issueの本文にあり、リポジトリ内の文書には無い**（[power-budget.md](power-budget.md)の[Revision 115](power-budget-history.md#revision履歴)は同じ件を`#15`へ帰属させている）。）
+（[#16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16)が2026-09-21に引き受けていた条件付きの再計算である。**引き受けの記述は同Issueの本文にあり、リポジトリ内の文書には無い**（[power-budget.md](power-budget.md)の[Revision 115](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)は同じ件を`#15`へ帰属させている）。）
 
 **判定した範囲を明示する。**同行の上界は`SDA`／`SCL`の2 lineに載るpull-upだけを入力にしており、
 `J1`／`J2`はその2 lineへBME280側の4.7 kΩを足すかどうかを決めるjumperである。**足されていない。**
@@ -1869,7 +1870,7 @@ firmwareが右上の座標に指定した色は、1行目ではGREEN、2行目�
 
 **flashごとの表は、試験中にその場で作った。**本記録の時刻・log・見え方は、その表から写した。
 
-### 構成（[Hardware Safety Policy](../governance/hardware-safety-policy.md)「10. ベンチ試験記録」の項目）
+### 構成（[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#10-ベンチ試験記録)「10. ベンチ試験記録」の項目）
 
 | 項目 | 内容 |
 |---|---|
@@ -6310,7 +6311,49 @@ ESP32 の uptime と Pi の時刻は、同じ `set_expression` の id（`id=4`�
 - 抵抗の実際の値（表示の 330 Ω で割った）、テスターの確度、`3V3` rail の電圧、LED の発熱。
 - USB の接続が切れた原因。
 
+## EXP-073: #903 作業リスト9。製品 build の窓の前に、Pi との GND の線（信号線をつないでよい条件6）を一部だけ確かめ、Pi とつないだ
+
+[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9で、製品 build（feature なし）を Pi とつなぐ窓の前に、[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`の6（GND の線の確かめ）を一部だけ行い、Pi とつないだ記録。**この EXP は条件6の分だけを持つ。**窓の結果は[firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の「現在の状態」が持つ。手順は[power-budget.md](power-budget.md)の`通電前の配線確認手順`と`確認の方法`による。
+
+| 項目 | 内容 |
+|---|---|
+| Test ID | `EXP-073` |
+| Date | 2026-12-07（JST 21:25〜21:35 ごろ。UTC では 12:25〜12:35 ごろ。PM のセッションが所有者の申告を受けて中継した時刻から） |
+| Operator | テスターの棒を当てて表示を読むこと、線の目視は所有者。手順の中継は PM（AI）、記録は FE（実機の端末の AI） |
+| 承認 | この窓の通電の受け入れは[#903 の issuecomment-7481396947](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7481396947)、配線の変更による受け入れの聞き直しは[issuecomment-7481629508](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7481629508)が持つ。範囲の外の接続の記録は[issuecomment-7482784245](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7482784245) |
+| Hardware revision／Exact components | `MCU-01`、`DISP-01`、`ACCEL-01`、`ENV-01`、`SBC-01`。Pi との線は `X1`（紫、Pi pin 8）、`X2`（青、pin 10）、`X3`（黒、pin 39 と B1 A18）、`S21`（黄）、`S22`（橙）（[breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)）。`S21`・`S22` は F1・F2 の側を抜いていた |
+| Power supply and current limit | 読む間は、ESP32 の USB、Pi の電源の線、`PSU-BENCH-01` の電源プラグがどれも抜けていた（所有者の目視） |
+| Measurement equipment | `MEAS-03`（`DT830B`）の抵抗 2000 Ω レンジ。確度は取得していない |
+| Raw data | 所有者が読んだ表示を、PM のセッションが中継した。repository の外の生 data は無い |
+| Expected result | 導通側が短絡の表示と同程度で、数秒見て変わらない |
+| Measured result | 下記 |
+
+### 観測
+
+**条件6は満たしていない。**
+
+行ったこと：
+
+- **テスター自身の確かめ：**棒同士を当てて 0 付近、離して `1`（範囲外）。表示の数字は聞いていない。
+- **導通側：**`X3` を挿したまま、Pi の pin 34（GND）と ESP32 の板の GND の印刷のある pin の1つ（どの pin かは聞いていない）の間が 0 付近。数秒見て変わらなかった。表示の数字は聞いていない。
+- **Pi の header の線の目視：**`X1`・`X2`・`X3` は、押す前から3本とも Pi の header に奥まで挿さっていた（所有者の目視の報告）。押していない。
+
+省いたこと：
+
+- **開放側の読み**（`X3` を抜いた状態の同じ2点）。前の窓の記録の値（[EXP-062](#exp-062-窓-b製品-buildno-touch-487を-pi-とつなぎ表情温湿度叩く揺れcompanion独り言713-を見た夜と朝の2回)の非通電の読みの、`X3` を挿す前の `1`（範囲外））と、所有者の観察（2026-11-23 の記録の後、この日の変更のほかに配線を変えていない）で代えた。
+- **`X1`・`X2` の Pi の側の pin、直列抵抗（`R4`・`R5`）、`S21`・`S22` の端の目視。**配線表の行と、上と同じ所有者の観察で代えた。
+- **表示の数字**（テスター自身の確かめと導通側）。
+- **読む前に回路に電圧が無いこと（0 V）のテスターでの確かめ。**ESP32 の USB、Pi の電源の線、`PSU-BENCH-01` の電源プラグが抜けていることは、所有者の目視。
+
+条件6を一部しか確かめないまま、UART と GND をつないだ。gpio-assignment.md の条件6と、受け入れの範囲から外れている。所有者のその場の判断があり（[issuecomment-7482784245](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7482784245)）、PM が受け、TL は異論を出さなかった。TL が異論を出さなかったのは誤りだった。
+
+導通側が 0 付近で変わらなかったので、GND が共通だったことは定性的には示せている。正本の合格の判定（表示の数字と開放側の比べ）はしていない。
+
+### 確かめていないこと（主張しないこと）
+
+- 導通側で当てた ESP32 の GND の pin がどれか。その pin に線が挿さっていなかったか。
+
 ## Revision履歴
 
-[従来のRevision履歴](experiment-log-history.md#revision履歴)を参照する。
+[従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/experiment-log-history.md#revision履歴)を参照する。
 今後は手動連番を追加せず、GitのcommitとIssue／PR・実験ログで版を識別する。

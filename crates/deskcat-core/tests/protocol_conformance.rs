@@ -2,9 +2,11 @@
 //!
 //! fixtureは`tests/fixtures/`のJSON fileであり、Rust側に期待値を埋め込まない。
 //! 同じfileをfirmware側の実装の検証にも使えるようにするためである。
-//! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`が読む）。
+//! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`、`duplicate.json`は`tests/protocol_duplicate.rs`が読む）。
 
-use deskcat_core::protocol::{Cause, LineReceiver, Message, Outcome, decode_line, encode_line};
+use deskcat_core::protocol::{
+    Cause, LineReceiver, Message, Outcome, decode_line, encode_line, limits,
+};
 use serde::Deserialize;
 
 const VALID: &str = include_str!("fixtures/valid.json");
@@ -304,5 +306,33 @@ fn fixture_type_names_round_trip_through_known_type_name() {
             "{}: 既知typeとして解決できない",
             case.name
         );
+    }
+}
+
+/// `encode_line`は、自分の`decode_line`が`unsupported_version`で拒む`v`のframeを送らない。
+///
+/// 受理されるframeの`v`だけを変え、送る側も受ける側と同じcode（`unsupported_version`）で
+/// 止まることを、全messageの型について確かめる。期待するcodeは`invalid.json`の
+/// `unsupported_major_version`と同じであり、fixtureから取る。
+#[test]
+fn encode_rejects_a_version_that_decode_rejects() {
+    let expected = invalid_doc()
+        .cases
+        .into_iter()
+        .find(|case| case.name == "unsupported_major_version")
+        .expect("invalid.json has unsupported_major_version")
+        .expect_error;
+    let accepted = limits::PROTOCOL_VERSION;
+
+    for case in valid_doc().cases {
+        let mut frame =
+            decode_line(&case.line).unwrap_or_else(|err| panic!("{}: {err}", case.name));
+        for v in [0, accepted + 1, u16::MAX] {
+            frame.envelope.v = v;
+            let err = encode_line(&frame)
+                .err()
+                .unwrap_or_else(|| panic!("{}: v {v} must not be encoded", case.name));
+            assert_eq!(err.code().as_str(), expected, "{}: v {v}", case.name);
+        }
     }
 }

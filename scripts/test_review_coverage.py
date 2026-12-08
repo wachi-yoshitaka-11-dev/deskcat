@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`scripts/review_coverage.py` と、それを使う hook の test（#814 の作業リストの9）。"""
+"""`scripts/review_coverage.py` と、それを使う hook の test。"""
 
 import contextlib
 import io
@@ -159,7 +159,7 @@ class BodyRangesTests(unittest.TestCase):
         self.assertEqual(rc.body_ranges(body), [("1111111", "2222222")])
 
     def test_broken_field_reads_no_range(self):
-        # 欄が無い、形が崩れた本文では、範囲が無いものとして止める（緩めない。#825）。
+        # 欄が無い、形が崩れた本文では、範囲が無いものとして止める（緩めない）。
         start, end, rng = rc.BODY_FIELD_START, rc.BODY_FIELD_END, "`1111111..2222222`"
         cases = {
             "欄が無い": f"## 自己レビュー\n{rng}\n",
@@ -178,7 +178,7 @@ class BodyRangesTests(unittest.TestCase):
 
 
 class BodySectionTests(unittest.TestCase):
-    """「自己レビュー」の節の切り出し（#849）。"""
+    """「自己レビュー」の節の切り出し。"""
 
     RNG = "`1111111..2222222`"
 
@@ -236,7 +236,7 @@ class _Repo:
     def __init__(self, directory):
         self.root = directory
         self._git("init", "-q", "-b", "main")
-        # 開発者の global・system の `core.hooksPath` の hook を fixture の commit で動かさない（#868）。
+        # 開発者の global・system の `core.hooksPath` の hook を fixture の commit で動かさない。
         # repository の config に空の dir を指せば、ほかの worktree（`git worktree add`）の commit にも効く。
         hooks = Path(directory, ".git", "no-hooks")
         hooks.mkdir()
@@ -260,7 +260,7 @@ class _Repo:
         return Path(self.root, ".git", rc.LOG_NAME)
 
 
-# セッションの起動の仕方を表す env。test を走らせるセッションの値を hook に渡さない（#828）。
+# セッションの起動の仕方を表す env。test を走らせるセッションの値を hook に渡さない。
 # ターミナルのセッションで走らせると、渡した値で記録の hook が止めてしまう。
 SESSION_ENV = ("CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
 
@@ -303,12 +303,12 @@ class ReviewRecordHookTests(unittest.TestCase):
             payload["tool_response"] = response
         return _hook(payload, self.repo.root, session_env=session_env)
 
-    # 2026-11-29 に、ターミナルの対話のセッションで fork の中の Skill が返した結果の全文（#828）。
+    # 2026-11-29 に、ターミナルの対話のセッションで fork の中の Skill が返した結果の全文。
     LAUNCHED = ('Skill "code-review" launched (forked execution, running in the background).\n\n'
                 "Running in the background as @code-review")
 
     def test_background_session_is_denied_before_the_review(self):
-        """ターミナル（`cli`）で background を止めていないセッションでは、前の hook で止める（#828）。
+        """ターミナル（`cli`）で background を止めていないセッションでは、前の hook で止める。
 
         止めないと、Skill の結果が起動の知らせ（`LAUNCHED`）になり、記録に数えられないまま
         merge の前の検査で初めて気付く。範囲が正しくても止め、何も記録しない。
@@ -382,7 +382,7 @@ class ReviewRecordHookTests(unittest.TestCase):
             git.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n", encoding="utf-8")
             git.chmod(0o755)
             # 陽性の対照：`cli` でない session では git を呼ぶので、印が残る。残らなければ、
-            # 偽の git が呼ばれても印ができない形であり、下の「印が残らない」は何も示さない（#833）。
+            # 偽の git が呼ばれても印ができない形であり、下の「印が残らない」は何も示さない。
             control = {"hook_event_name": "PreToolUse", "tool_name": "Skill", "cwd": self.repo.root,
                        "tool_use_id": "c", "agent_id": "a",
                        "tool_input": {"skill": "code-review", "args": f"{self.repo.shas[0]}..HEAD"}}
@@ -525,7 +525,7 @@ class ReviewRecordHookTests(unittest.TestCase):
             and output["hookSpecificOutput"]["permissionDecision"] == "deny"
 
     def assertAllowed(self, result):
-        """止めない結果は、exit 0 で出力が無いこと（`_denied` が False なだけでは exit 1・2 も通る。#868）。"""
+        """止めない結果は、exit 0 で出力が無いこと（`_denied` が False なだけでは exit 1・2 も通る）。"""
         self.assertEqual(result, (0, None))
 
     def _link(self, outside):
@@ -536,7 +536,7 @@ class ReviewRecordHookTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "symlink を作るため、POSIX でだけ走らせる（Windows は developer mode が要る）")
     def test_review_window_stops_subagent_writes_to_the_repository(self):
-        """レビューの skill の間、同じ session の subagent は作業ツリーへ Write 系で書けない（#828）。
+        """レビューの skill の間、同じ session の subagent は作業ツリーへ Write 系で書けない。
 
         作業ツリーの外（scratchpad、/tmp）への書き込み、Bash（前後の比べで知らせる）、main の文脈、
         ほかの session は止めない。
@@ -567,7 +567,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertAllowed(self._tool("Write", {"file_path": inside}))
 
     def test_review_reports_changes_made_during_the_review(self):
-        """後の hook は写しを比べ、レビューの間に worktree が変わっていれば exit 2 で知らせる（#828）。
+        """後の hook は写しを比べ、レビューの間に worktree が変わっていれば exit 2 で知らせる。
 
         変わらなければ何も出さない。変わったもの（追跡の外の file）を名前で示し、別の session の
         作業のせいのこともあると書く。
@@ -650,7 +650,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         return code, raw.getvalue().decode("utf-8")
 
     def test_timeout_hint_says_whether_the_marker_is_left(self):
-        """後の hook の時間切れの知らせは、印が残るかを、実際に印が残るかに合わせて書く（#868）。
+        """後の hook の時間切れの知らせは、印が残るかを、実際に印が残るかに合わせて書く。
 
         印を消した後の2つ目の写しで切れたら、印は残らない。印を消す前（git の共通の dir）で切れたら、残る。
         """
@@ -668,7 +668,7 @@ class ReviewRecordHookTests(unittest.TestCase):
                 self.assertEqual("それが残り" in stderr, left, stderr)
 
     def test_timeout_hint_hedges_when_no_marker_was_placed(self):
-        """前の hook が印を置かない `--fix` の実行でも、後の hook の時間切れの知らせは「置いていれば」と書く（#868）。"""
+        """前の hook が印を置かない `--fix` の実行でも、後の hook の時間切れの知らせは「置いていれば」と書く。"""
         self.assertEqual(self._skill("PreToolUse", f"--fix {self.repo.shas[0]}..HEAD", tool_use_id="h-fix"),
                          (0, None), _hook.stderr)
         self.assertFalse(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR, "h-fix.json").exists())
@@ -678,7 +678,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertIn("前の hook が印を置いていれば", stderr)
 
     def test_change_of_only_the_index_is_reported(self):
-        """`MM` の file の staged の版だけを変えても、次の commit に入る中身の変化として知らせる（#868）。
+        """`MM` の file の staged の版だけを変えても、次の commit に入る中身の変化として知らせる。
 
         status の行（`MM` のまま）と `git diff HEAD`（HEAD と作業ツリー）は変わらない。
         """
@@ -698,7 +698,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertNotIn("追跡している file の中身が変わった", notice)
 
     def test_change_of_only_the_index_is_reported_from_a_subdirectory(self):
-        """cwd が subdir でも、root の `MM` の file の staged の版だけの変化を知らせる（#868 の CodeRabbit の指摘）。
+        """cwd が subdir でも、root の `MM` の file の staged の版だけの変化を知らせる。
 
         `git ls-files` は cwd の下の file だけを出すので、木の全体を出す形にしないと見落とす。
         """
@@ -718,7 +718,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertIn("index", _hook.stderr.decode("utf-8"))
 
     def test_change_of_a_root_file_is_reported_from_a_subdirectory_with_relative_diff(self):
-        """`diff.relative=true` と subdir の cwd でも、root の ` M` の file の書き換えを知らせる（#897）。
+        """`diff.relative=true` と subdir の cwd でも、root の ` M` の file の書き換えを知らせる。
 
         `git diff HEAD` は、この設定で cwd の下だけを比べるので、木の根で走らせないと見落とす。
         """
@@ -787,7 +787,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         """写しの `git diff` は、利用者の外部の diff の道具を動かさない。
 
         先に、ふつうの `git diff` でその道具が動くことを確かめる（動かない道具では、何も確かめない）。
-        hook が exit 0 で写しを取り終え、印を置いたことも確かめる（`git diff` の前に失敗しても通らない。#868）。
+        hook が exit 0 で写しを取り終え、印を置いたことも確かめる（`git diff` の前に失敗しても通らない）。
         """
         with tempfile.TemporaryDirectory() as tool_dir:
             marker = Path(tool_dir, "ran")
@@ -979,7 +979,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                squashed=(), body=None, args=None):
         """`_check_review_coverage` を process の中で呼ぶ。`gh` は差し替える。
 
-        `gh` の shim を使わないのは、Windows で shim を起動できないためである（#819）。
+        `gh` の shim を使わないのは、Windows で shim を起動できないためである。
         git は一時の repository で本物を使う。
         """
         if body is None:
@@ -1035,7 +1035,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         return [(self.base, self.head)]
 
     def test_merge_without_a_pinned_head_is_denied(self):
-        # 確認の画面で待つ間に push された commit を merge させない（#853 の CodeRabbit の指摘）。
+        # 確認の画面で待つ間に push された commit を merge させない。
         ranges = self._connected()
         self.assertDenied(self._merge(ranges, args=["7"]), "`--match-head-commit`")
 
@@ -1054,8 +1054,8 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                 self.assertDenied(self._merge(ranges, args=args), "`--match-head-commit`")
 
     def test_clustered_short_options_are_denied(self):
-        # gh が `-st` を `--squash --subject` と読めば、後ろの pin が件名の値に食われる（#870 の
-        # CodeRabbit の指摘）。gh の読み方に頼らず、まとめた短い option は止める。
+        # gh が `-st` を `--squash --subject` と読めば、後ろの pin が件名の値に食われる。
+        # gh の読み方に頼らず、まとめた短い option は止める。
         ranges = self._connected()
         for args in (
             ["7", "--subject", "s", "-st", f"--match-head-commit={self.head}"],
@@ -1120,7 +1120,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         self.assertDenied(self._merge([]), "本文")
 
     def test_ranges_outside_the_field_are_not_read(self):
-        # #825：欄の外に書いた範囲は、記録があってつながっていても数えない。
+        # 欄の外に書いた範囲は、記録があってつながっていても数えない。
         self._log((self.base, self.head))
         whole = f"`{self.base[:7]}..{self.head[:7]}`"
         self.assertDenied(self._merge(body=_self_review("", after=f"指摘の対応：{whole}")),
@@ -1133,7 +1133,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                           rc.broken_field_message())
 
     def test_broken_field_is_denied_even_with_nothing_to_chain(self):
-        # merge-base と head が同じ（つなぐものが無い）でも、欄が無ければ止める（#825）。
+        # merge-base と head が同じ（つなぐものが無い）でも、欄が無ければ止める。
         self.head = self.base
         self.assertDenied(self._merge(body="## 自己レビュー\n"), rc.broken_field_message())
         self.assertIsNone(self._merge(body=_self_review("")))
@@ -1202,7 +1202,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         return spy.call_count, output
 
     def test_git_calls_do_not_grow_with_the_log(self):
-        """log の範囲の本数が増えても、merge の前の検査で git を呼ぶ回数は変わらない（#822）。"""
+        """log の範囲の本数が増えても、merge の前の検査で git を呼ぶ回数は変わらない。"""
         ranges = [(self.base, self.mid), (self.mid, self.head)]
         self._log(*ranges)
         small, output = self._git_calls(body_ranges=ranges)
@@ -1214,7 +1214,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         self.assertEqual(small, large)
 
     def test_logged_body_range_off_the_chain_is_not_reported_missing(self):
-        """本文に残った rebase の前の範囲は、log に記録があれば「記録が無い」と言わない（#822）。"""
+        """本文に残った rebase の前の範囲は、log に記録があれば「記録が無い」と言わない。"""
         self.repo._git("checkout", "-q", "-b", "old", self.base)
         Path(self.repo.root, "g.txt").write_text("old", encoding="utf-8")
         self.repo._git("add", "g.txt")
@@ -1229,7 +1229,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         self.assertIsNone(self._merge(ranges))
 
     def test_promotion_record_ending_outside_the_range_is_not_counted(self):
-        """昇格では、`mid^..mid` を含んでも、終わりが昇格の範囲の外の記録は数えない（#822）。"""
+        """昇格では、`mid^..mid` を含んでも、終わりが昇格の範囲の外の記録は数えない。"""
         promotion = ("main", "develop")
         self.repo._git("checkout", "-q", "-b", "side", self.mid)
         Path(self.repo.root, "g.txt").write_text("side", encoding="utf-8")
@@ -1255,7 +1255,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         self.assertEqual(small, large)
 
     def test_promotion_git_calls_do_not_grow_with_repeated_records(self):
-        """同じ範囲を何度もレビューして記録が重なっても、git を呼ぶ回数は変わらない（#822）。"""
+        """同じ範囲を何度もレビューして記録が重なっても、git を呼ぶ回数は変わらない。"""
         promotion = ("main", "develop")
         # mid は PR を通らずに入った commit。`mid..head` は mid の変更を含まないので覆わない。
         self._log((self.mid, self.head))
@@ -1267,7 +1267,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         self.assertEqual(small, large)
 
     def test_promotion_record_ends_at_the_commit_or_at_the_head(self):
-        """終わりが commit そのもの、head そのもの、commit が head と同じ、のどれでも覆う（#822）。"""
+        """終わりが commit そのもの、head そのもの、commit が head と同じ、のどれでも覆う。"""
         promotion = ("main", "develop")
         cases = (
             # (PR を通らずに入った commit, 記録の範囲)
@@ -1284,7 +1284,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                 self.assertIsNone(self._merge(refs=promotion, squashed=squashed))
 
     def test_promotion_git_calls_do_not_grow_with_distinct_records(self):
-        """終わりが範囲の中にある別々の記録が増えても、git を呼ぶ回数は変わらない（#822）。
+        """終わりが範囲の中にある別々の記録が増えても、git を呼ぶ回数は変わらない。
 
         覆う記録は、並べたときに最後に来る。覆わない記録を先に照らしても、範囲ごとには git を呼ばない。
         """
@@ -1302,7 +1302,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
         self.assertEqual(small, large)
 
     def test_git_calls_run_under_the_check_deadline(self):
-        """gh の照会の後に期限が尽きたら、git の呼び出しの前で止める（#822）。"""
+        """gh の照会の後に期限が尽きたら、git の呼び出しの前で止める。"""
         ranges = [(self.base, self.head)]
         self._log(*ranges)
         for refs in (("develop", "x"), ("main", "develop")):
@@ -1379,7 +1379,7 @@ class CiEntryPointTests(unittest.TestCase):
         self.assertIn("つながっていない", only_gone.stderr)
 
     def test_ranges_outside_the_field_are_not_read(self):
-        # #825：説明の文に書いた範囲は、つながっていても数えない。欄が無ければ、そう知らせて止める。
+        # 説明の文に書いた範囲は、つながっていても数えない。欄が無ければ、そう知らせて止める。
         base, _, head = self.repo.shas
         whole = f"`{base[:7]}..{head[:7]}`"
         outside = self._run(_self_review("", after=f"指摘の対応：{whole} を直した。"))

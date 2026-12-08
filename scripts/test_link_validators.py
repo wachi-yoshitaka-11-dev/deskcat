@@ -41,7 +41,7 @@ PRIVATE_PATH_OPTIONS = ("--repository-root", "--site-root", "--pages-config-path
 
 # faviconのlinkを持たせる。`validate_pages_output.py`は生成HTMLがfaviconを
 # 参照していることを要求する（layoutがlinkを出さないまま`favicon.ico`だけを
-# 生成していた回帰の再発防止）。
+# 生成する回帰を止める）。
 #
 # `href`を`#`にしてあるのは、この検査が`rel`だけを見るためである。実pathを
 # 書くとfixtureが`baseurl`に依存し、baseurlを差し替えるcaseで意味の無い失敗を
@@ -398,7 +398,7 @@ class SourceValidatorTests(ValidatorAssertions):
         """中黒を含む見出しへのanchorが、生成siteと同じ形で解決すること。
 
         kramdownは`・`を落とす。source側が落とさないと、link検査を通ったlinkが
-        生成siteで404になる。**[PR #212]で実際にCIの`Validate output`が落ちた。**
+        生成siteで404になる。
         """
         self.assertEqual(guards.heading_anchor("配線・保護表"), "配線保護表")
         _write(
@@ -1363,9 +1363,7 @@ class OutputValidatorBaseUrlTests(OutputValidatorTestCase):
             ("empty for root Pages", 'baseurl: ""', root_link),
             ("empty before a comment", "baseurl: # root Pages", root_link),
             # colonの後ろが空のkeyは、YAMLではnull＝空文字列であり、Jekyllも
-            # root Pagesとして扱う。PowerShell実装はここでparameter binding error
-            # になっていたが、それは意図した拒否ではなく事故である。
-            # Python実装は`baseurl: ""`と同じく受理する。
+            # root Pagesとして扱う。Python実装は`baseurl: ""`と同じく受理する。
             ("bare key with no value", "baseurl:", root_link),
         )
         for name, config, html in cases:
@@ -1435,7 +1433,7 @@ class OutputValidatorFaviconTests(OutputValidatorTestCase):
     """生成HTMLがfaviconを参照していることを要求する。
 
     `favicon.ico`を生成していても、layoutが`<link rel="icon">`を出さなければ
-    どのpageからも参照されない。実際にその状態で長く配信されていた。
+    どのpageからも参照されない。
     """
 
     def test_page_without_a_favicon_link_fails(self):
@@ -1474,8 +1472,8 @@ class OutputValidatorFaviconTests(OutputValidatorTestCase):
 class OutputValidatorStylesheetTests(OutputValidatorTestCase):
     """生成CSSのthemeの痕跡と`url(...)`の解決を検査する。
 
-    HTMLの`href`／`src`しか見ていなかったため、CSSの`url(...)`のpath誤りは
-    静かに404になっていた。`mask-image`でassetを参照する構成では見逃せない。
+    HTMLの`href`／`src`だけを見ると、CSSの`url(...)`のpath誤りは
+    静かに404になる。`mask-image`でassetを参照する構成では見逃せない。
     """
 
     STYLESHEET = ("assets", "css", "style.css")
@@ -1657,7 +1655,7 @@ class FixtureCleanupTests(unittest.TestCase):
 
     このharnessはgit repositoryをfixtureとして作る。Gitのobjectはread-onlyで
     作られるため、素の`shutil.rmtree`では消えず、`ignore_errors=True`と組み合わせると
-    失敗が握りつぶされて一時directoryへ溜まり続ける。実際に1実行あたり3件溜めていた。
+    失敗が握りつぶされて一時directoryへ溜まり続ける。
     """
 
     def test_remove_tree_deletes_read_only_files(self):

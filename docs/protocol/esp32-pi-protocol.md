@@ -1371,27 +1371,29 @@ crates/deskcat-core/tests/fixtures/
 合格しなければならない」と定めているためである。同じdirectoryをfirmware側からpath参照するか
 複製するかは、同じIssueのcrate共有方針の決定に従う。
 
-fixtureは最低限、次の5群をすべて含む。上の一覧と表がその内訳である。**現時点で揃っているのはSchema群とFraming／parse群である。**
+上の一覧と表は5つの群に分かれる。**共有fixtureとして持つのはSchema、Framing／parse、Duplicate replayの3群である。**
+Session判定とBudgetと応答の2群は、下の理由で共有fixtureにせず、どこで確かめるかを表に書く。
 
 | 群 | 対象 | 状態 |
 |---|---|---|
-| Schema | envelope、type固有payload、上限の境界、未知version／type | **作成済み**（#9。`set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`は#527。`shaken`は#685。`play_motion`は#19） |
-| Framing／parse | 分割受信、CRLF、invalid UTF-8／JSON、line長境界 | **作成済み。**line長境界・CRLF・invalid JSONは#9、byte単位の分割受信とinvalid UTF-8は#10 |
-| Session判定 | 遷移の成否、`stale_session`、retired session、`hello`／`boot`再送、`sid`衝突時の選び直し、retired保持期間、方向が逆のsession確立messageの拒否 | 未作成（#12） |
-| Duplicate replay | 同一`(sid, id)`のretry、保持結果の返却、非idempotent動作の二重実行防止 | 未作成（#12） |
-| Budgetと応答 | 受理上限、遷移budget／cooldown、予約枠、送出上限、ACKの優先 | 未作成（#12）。値が`PROTO-TBD-011`／`012`／`017`で未確定 |
+| Schema | envelope、type固有payload、上限の境界、未知version／type | **共有fixture、作成済み**（#9。`set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`は#527。`shaken`は#685。`play_motion`は#19。envelopeの整数の最小値は[#999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)） |
+| Framing／parse | 分割受信、CRLF、invalid UTF-8／JSON、line長境界 | **共有fixture、作成済み。**line長境界・CRLF・invalid JSONは#9、byte単位の分割受信とinvalid UTF-8は#10 |
+| Duplicate replay | 同一`(sid, id)`のretry、保持結果の返却、保持件数・保持期間で失われた結果、session遷移での破棄 | **共有fixture、作成済み**（[#999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。`duplicate.json`）。固定するのは`deskcat_core::protocol::DuplicateHistory`の判定である。保持件数と保持期間はcaseごとにfixtureが持ち、`PROTO-TBD-005`の値を先取りしない。非idempotent動作の二重実行防止のうち、motionを二度始めない層（`deskcat_core::safety::MotionDedup`）は`crates/deskcat-core/tests/safety_dedup.rs`が確かめる |
+| Session判定 | 遷移の成否、`stale_session`、retired session、`hello`／`boot`再送、`sid`衝突時の選び直し、retired保持期間、方向が逆のsession確立messageの拒否 | **共有fixtureにしない。各側のtestが持つ。**Pi側は`apps/deskcatd/src/serial/peer.rs`と`apps/deskcatd/src/serial/ids.rs`のunit test、`apps/deskcatd/tests/serial_simulator.rs`、`apps/deskcatd/tests/daemon.rs`。**ESP32側（`firmware/esp32/src/protocol.rs`の`PiSession`、`firmware/esp32/src/boot_session.rs`の`BootSession`）にはtestが無い**（firmware crateはhostで動かせない。`firmware/esp32/README.md`） |
+| Budgetと応答 | 受理上限、遷移budget／cooldown、予約枠、送出上限、ACKの優先 | **値が決まるまで作らない。**値は`PROTO-TBD-011`／`012`／`017`（§13）で未確定である |
 
-**未作成の3群は、単一lineのschema検証でも1本のbyte streamの組み立てでもなく、session間にまたがる
-受信側のstateに依存する。**#9が提供するのはstateを持たない単一lineのdecodeであり、#10が実装した
-受信器が持つstateも1本のstreamの組み立て途中だけである。これらのcaseを置いても実行できない。
-budget群はparameterの数値自体が未確定である。
+**Session判定を共有fixtureにしない理由。**この群はsession間にまたがる受信側のstateを要る。Duplicate replayと違い、
+PiとESP32が同じ実装を共有していない（Pi側は`apps/deskcatd`の`PeerSession`、ESP32側は`PiSession`と`BootSession`）。
+共有fixtureは両側が同じfileを読んで合格することを求めるが、両側で同じ形のstateを駆動する入口が無いため、1つのfileを両側で走らせる形を作れない。
 
-したがって**この節はまだ「両側が検証済み」の根拠にならない。**現時点で確定したのは、schema層と
-Framing／parse層について、**host workspaceのRust実装**がfixtureに合格することである。#10が実装した
-受信器はfirmwareからもpath dependencyで使うが（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）、
-根拠はcross compileが通ることまでであり、**実機上でのfixture実行はまだ行っていない。**
-残る3群は#12を待つ。`v: 1`が確定版を意味するのは、5群すべてが揃い両側のparserが
-合格した時点である（[§11](#11-versioning)）。
+**Budgetと応答を作らない理由。**期待する結果がparameterの数値で決まり、その数値が未確定である。値が決まった時点で、
+共有fixtureにするか各側のtestにするかを決める。
+
+したがって**この節はまだ「両側が検証済み」の根拠にならない。**現時点で確定したのは、共有fixtureの3群について、
+**host workspaceのRust実装**が合格することである。#10が実装した受信器と`DuplicateHistory`はfirmwareからもpath dependencyで使うが
+（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）、根拠はcross compileが通ることまでであり、
+**実機上でのfixture実行はまだ行っていない。**`v: 1`が確定版を意味するのは、共有fixtureの3群に両側のparserが合格し、
+Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定後に作って合格した時点である（[§11](#11-versioning)）。
 
 作成作業は[初期Issue](../backlog/initial-issues.md)の#9が着手し、Framing／parse群は#10が完了させた。
 `PROTO-TBD-016`はprotocol側の未決事項としての追跡であり、
@@ -1416,7 +1418,7 @@ Framing／parse層について、**host workspaceのRust実装**がfixtureに合
 | PROTO-TBD-013 | Stale commandの拒否条件（command age、session遷移後の未ACK commandの扱い） | Reconnect試験とfail-safe試験。[HW-TBD-018](../hardware/tbd-register.md)の通信断時fail-safe／reconnect条件、および[HW-TBD-020](../hardware/tbd-register.md)のCommand timeout fieldと対で確定する。Command timeoutの実測値はhardware側、stale commandの拒否条件はProtocol側を正とする。**サーボ出力の有効化条件に含まれる**（[servo-safety-limits](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)） |
 | PROTO-TBD-014 | 実行時安全制限の超過を報告するfault eventの名前とpayload schema。拘束／過負荷、最大連続動作時間の超過、duty cycle上限の超過を、payload fieldまたはcodeで**区別できる**こと | [Servo Safety Limits](../hardware/servo-safety-limits.md#拘束stallと過負荷)の検知手段確定後。[HW-TBD-020](../hardware/tbd-register.md)と対で確定する。**サーボ出力の有効化条件に含まれる**（[servo-safety-limits](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)） |
 | PROTO-TBD-015 | Draft schema revisionの表明方法（envelope fieldかout-of-band照合か） | Draft間の相互接続が必要になった時点。fixture一致で足りるなら追加しない |
-| PROTO-TBD-016 | §12のconformance fixtureの実体作成と配置。**schema群とframing／parse群は`crates/deskcat-core/tests/fixtures/`へ配置済み**（schema群と行長境界・CRLF・invalid JSONは[#9](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/9)、byte単位の分割受信とinvalid UTF-8は[#10](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/10)）。残るのはsession判定、duplicate replay、budgetと応答の3群と、実機上でのfirmware側の合格確認 | 残る3群は受信側のstateを必要とするため[#12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)。firmware側はhost workspaceのRust実装をpath dependencyで再利用しており（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）、cross compileまでは確認済みで実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)を待つ。budget群は`PROTO-TBD-011`／`012`／`017`の確定を待つ |
+| PROTO-TBD-016 | §12のconformance fixtureの実体作成と配置。**schema群とframing／parse群は`crates/deskcat-core/tests/fixtures/`へ配置済み**（schema群と行長境界・CRLF・invalid JSONは[#9](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/9)、byte単位の分割受信とinvalid UTF-8は[#10](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/10)）。duplicate replay群も同じ場所へ配置済み（[#999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)）。session判定群は共有fixtureにせず各側のtestが持ち、budgetと応答の群は値の確定まで作らない（§12.1）。残るのはESP32側のsession判定のtestと、実機上でのfirmware側の合格確認 | ESP32側のsession判定はfirmware crateがhostで動かず、testが無い。firmware側はhost workspaceのRust実装をpath dependencyで再利用しており（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）、cross compileまでは確認済みで実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)を待つ。budget群は`PROTO-TBD-011`／`012`／`017`の確定を待つ |
 | PROTO-TBD-017 | `boot`再送契約のparameter（初期間隔、backoff係数、通常再送の回数、recovery間隔、**無応答時に送出を止めるまでの有限recovery budget**、**同一`(sid, id)`の最大再送回数**、**`rate_limited`で拒否されたときのcooldown後再送を含む上限**）。recovery budgetの総待ち時間は`PROTO-TBD-012`の拒否ACK最悪送出待ち時間以上とする。終了条件そのものは§4.1で確定済み | 起動時のlink確立latency測定とreconnect試験 |
 | PROTO-TBD-018 | **`protocol_fault`のwire表現**（message type名とpayload schema）。本文は終端報告を`protocol_fault`で行うと複数箇所で定めているが、**`deskcat_core::protocol`の`Message`にそれを表す variant が無く、現状の実装では符号化できない。**`PROTO-TBD-014`は実行時安全制限のfault eventであり、**これとは別物である**（畳まないこと） | 終端報告を実装する時点で確定する。**§3の`id`枯渇の終端報告は、予約した上限値の`id`でちょうど1件送ると定めているため、payloadに`id`と枯渇の区別を持たせるかを併せて決める。**wire formatの追加になるため、§11のversion規則に従う |
 
@@ -1463,6 +1465,7 @@ Framing／parse層について、**host workspaceのRust実装**がfixtureに合
 | 2026-11-01 | Draft 2 tap touch stopped | [Issue #679](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/679)。§4の`tapped`の送出条件へ、SPIの失敗が続いてタッチの検出が止まった後は、tapを送らず捨て続けることを足した（firmwareの実装が、検出の停止中に離れてから一定の間が過ぎるとtapを送りうる誤りを直した）。**wire formatは変えていない** |
 | 2026-11-11 | Draft 2 shaken | [Issue #685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)。§4.3aへ`shaken`（ESP32→Pi。空のpayload）を足した。ADXL345のActivityを窓の中で数えて判定し、値は`TBD`（`None`）の間は検出を有効にせず送らない。`deskcat-protocol`に型とfixture（`shaken_empty`）を足した。**新しいtypeであり、既存のwire formatは変えていない** |
 | 2026-11-21 | Draft 2 link loss timeout | [Issue #20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)。§5.7の`ping`の間隔とESP32のloss timeoutを、[EXP-066](../hardware/experiment-log.md)の実測から決めて書いた（loss timeoutの値は[HW-TBD-017](../hardware/tbd-register.md)）。ESP32が見張りを始めるのを、`hello`による確立から`boot`の確立へ移した。§13の`PROTO-TBD-010`の行を合わせた。heartbeatの方式は案のままである。**wire formatは変えていない** |
+| 2026-12-07 | Draft 2 shared fixture scope | [Issue #999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。§12.1の5群のうち、共有fixtureとして持つのをSchema、Framing／parse、Duplicate replayの3群とし、Duplicate replay群（`duplicate.json`）とenvelopeの整数の最小値のcaseを足した。Session判定群は各側のtestが持ち、Budgetと応答の群は値の確定まで作らないとした（担当としていた#12はclose済み）。`v: 1`を確定版とする条件をこれに合わせた。`PROTO-TBD-016`の行も合わせた。**wire formatは変えていない。**送信側の`encode_line`が、受信側が`unsupported_version`で拒む`v`のframeを送らなくなった（受信側の動作は変えていない） |
 
 ### Draft schemaの互換性
 

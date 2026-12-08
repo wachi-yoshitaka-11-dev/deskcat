@@ -3,8 +3,7 @@
 # CodeRabbitの自動reviewを行わない。
 #
 # 判断と経緯は[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)にある。
-# 以前はlabel allowlistで高リスク変更だけを自動reviewしていた（#910 の「やめた決定」）。
-# **その運用を廃止した。**reviewは、慎重に扱うpathに触れるPull Requestに対して自己レビューの後で
+# reviewは、慎重に扱うpathに触れるPull Requestに対して自己レビューの後で
 # 手動で依頼する。手順は`CONTRIBUTING.md`の「手動で依頼する前に状態を確認する」にある。
 #
 # `enabled: false`だけを置く。`labels`と`base_branches`はauto reviewの発火条件であり、

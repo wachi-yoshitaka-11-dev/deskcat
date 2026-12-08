@@ -75,7 +75,7 @@ struct WireEnvelope<'a> {
 /// | 6 | type固有payload schemaと、field間の整合（`Message::check_shape`） | [`ErrorCode::InvalidPayload`] |
 /// | 7 | 上限のある値の範囲（[`Message::check_bounds`]） | [`ErrorCode::OutOfRange`] |
 ///
-/// 手順6と7は[`encode_line`]も同じ関数で行う。**送信側と受信側で規則を二重実装しない。**
+/// 手順4、6、7は[`encode_line`]も同じ関数で行う。**送信側と受信側で規則を二重実装しない。**
 ///
 /// # 分類であって、送出の判断ではない
 ///
@@ -126,16 +126,7 @@ pub fn decode_line(line: &str) -> Result<Frame, DecodeError> {
         ));
     }
 
-    if raw.v != limits::PROTOCOL_VERSION {
-        return Err(DecodeError::new(
-            ErrorCode::UnsupportedVersion,
-            format!(
-                "`v` is {}, this implementation accepts {}",
-                raw.v,
-                limits::PROTOCOL_VERSION
-            ),
-        ));
-    }
+    check_version(raw.v)?;
 
     let message = decode_payload(raw.type_name.as_ref(), raw.payload)?;
     message.check_shape()?;
@@ -189,6 +180,20 @@ fn parse_empty(payload: &RawValue) -> Result<(), DecodeError> {
         .map_err(|err| DecodeError::new(ErrorCode::InvalidPayload, err.to_string()))
 }
 
+/// `v`が対応するmajor versionかを確かめる（[`decode_line`]の手順4）。[`encode_line`]も同じ関数で行う。
+fn check_version(v: u16) -> Result<(), DecodeError> {
+    if v == limits::PROTOCOL_VERSION {
+        return Ok(());
+    }
+    Err(DecodeError::new(
+        ErrorCode::UnsupportedVersion,
+        format!(
+            "`v` is {v}, this implementation accepts {}",
+            limits::PROTOCOL_VERSION
+        ),
+    ))
+}
+
 /// raw payloadがJSON objectかを判定する。
 fn payload_is_object(payload: &RawValue) -> bool {
     payload.get().trim_start().starts_with('{')
@@ -200,12 +205,13 @@ fn payload_is_object(payload: &RawValue) -> bool {
 ///
 /// # 送信前の検証
 ///
-/// serializeの前に`Message::check_shape`（crate内部）と[`Message::check_bounds`]を、
-/// **[`decode_line`]の手順6→7と同じ順で**呼ぶ。この関数が、shapeと上限について、自分のdecoderが受理しない
-/// frameをwireへ出さないための検査である。envelopeの`v`は検査しない（[`decode_line`]が`unsupported_version`で拒む）。
+/// serializeの前に、envelopeの`v`、`Message::check_shape`（crate内部）、[`Message::check_bounds`]を、
+/// **[`decode_line`]と同じ順で**確かめる。この関数が、`v`とshapeと上限について、自分のdecoderが受理しない
+/// frameをwireへ出さないための検査である。
 ///
-/// 順序を揃えるのは、両方に違反するframeで返るcodeを送受信で一致させるためである。
-/// 逆順にすると、`rejected`かつ`code`無しで`detail`も上限超過のACKが、encodeでは
+/// 順序を揃えるのは、複数に違反するframeで返るcodeを送受信で一致させるためである。
+/// [`decode_line`]は`v`をpayloadより先に見るので、ここでも`v`を先に見る。
+/// shapeと上限を逆順にすると、`rejected`かつ`code`無しで`detail`も上限超過のACKが、encodeでは
 /// [`ErrorCode::OutOfRange`]、decodeでは[`ErrorCode::InvalidPayload`]になる。
 ///
 /// 行長は最後に見る。escapeで膨らむ分はserializeしないと分からないためであり、
@@ -213,11 +219,13 @@ fn payload_is_object(payload: &RawValue) -> bool {
 ///
 /// # Errors
 ///
+/// envelopeの`v`が[`limits::PROTOCOL_VERSION`]でない場合は[`ErrorCode::UnsupportedVersion`]、
 /// field間の整合に違反する場合は[`ErrorCode::InvalidPayload`]、上限のある値が範囲外の
 /// 場合は[`ErrorCode::OutOfRange`]を返す。encode結果が[`limits::MAX_LINE_BYTES`]を
 /// 超える場合は[`ErrorCode::LineTooLong`]を返す。payloadのserializeに失敗した場合は
 /// [`ErrorCode::InvalidPayload`]を返す。
 pub fn encode_line(frame: &Frame) -> Result<String, DecodeError> {
+    check_version(frame.envelope.v)?;
     frame.message.check_shape()?;
     frame.message.check_bounds()?;
 

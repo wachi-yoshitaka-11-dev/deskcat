@@ -588,9 +588,8 @@ class HarnessSelfTests(PublishGuardTestCase):
 class BaselineTests(PublishGuardTestCase):
     """改変なしのstagingが成功すること。
 
-    PowerShell版はこれと同じcaseを末尾にも置き、全caseの後始末が効いたことを
-    確認していた。unittestでは`addCleanup`が失敗時にも必ず走るため、末尾の
-    再実行を置かずに済む。復元が壊れれば、後続classの`assert_staging_succeeds`が
+    unittestでは`addCleanup`が失敗時にも必ず走るため、全caseの後始末を確かめる
+    末尾の再実行を置かずに済む。復元が壊れれば、後続classの`assert_staging_succeeds`が
     そこで落ちる。
     """
 
@@ -853,7 +852,7 @@ class RequiredSourceTrackingTests(PublishGuardTestCase):
 
         `.pages-src/`へfileを入れる経路は4つあり、symlinkとreparse pointは
         どの経路でも同じ理由で拒否する。asset経路だけを塞いでも、portal fileと
-        root documentから同じことができる。実際に両方で外部内容が公開できた。
+        root documentから同じことができる。
         """
         outside = self.track(
             os.path.join(tempfile.gettempdir(), f"deskcat-outside-{uuid.uuid4().hex}.txt")
@@ -962,7 +961,7 @@ class SymlinkBoundaryTests(PublishGuardTestCase):
 
 
 class LayoutBoundaryTests(PublishGuardTestCase):
-    """`pages/_layouts/`の公開境界（#914 の自前layoutの決定）。
+    """`pages/_layouts/`の公開境界。
 
     layoutは全pageのHTMLを決めるため、assetより影響が大きい。`pages/assets/`と
     同じく、列挙したexact pathだけを公開し、列挙外は失敗させる。
@@ -1044,7 +1043,6 @@ class LayoutBoundaryTests(PublishGuardTestCase):
 class FaviconTests(unittest.TestCase):
     """faviconをASCII artから組み立てる処理を、子processを介さず直接検査する。
 
-    以前のfaviconは1 x 1の単色placeholderで、内容を見るtestが無かった。
     自前layoutが`<link rel="icon">`を持つため、生成物がそのままtabへ出る。
     """
 
@@ -1131,8 +1129,8 @@ class FaviconTests(unittest.TestCase):
 class FaviconStagingTests(PublishGuardTestCase):
     """stagingが実際にpixel artから組んだfaviconを書き出すこと。
 
-    以前はこのcaseを既存の`.pages-src/`に依存して書いていた。clean checkoutでは
-    directoryが無いためskipされ、生成物が壊れていても検出できなかった。
+    既存の`.pages-src/`に依存すると、clean checkoutでは
+    directoryが無いためskipされ、生成物が壊れていても検出できない。
     自分でstagingを走らせて、その結果と突き合わせる。
     """
 
@@ -1140,7 +1138,7 @@ class FaviconStagingTests(PublishGuardTestCase):
         """stagingが、別の定数ではなく`build_favicon()`の出力を書くこと。
 
         artの中身は検証できない（両辺が同じ関数由来）。ここで見るのは配線であり、
-        以前の`FAVICON_BYTES`のような別の定数を書いていないことである。
+        `build_favicon()`と別の定数を書いていないことである。
         """
         staged_root, _ = self.assert_staging_succeeds()
         staged = os.path.join(staged_root, "favicon.ico")

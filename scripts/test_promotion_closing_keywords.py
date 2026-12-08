@@ -2,7 +2,7 @@
 """`report_promotion_closing_keywords.py`の回帰test。
 
 昇格Pull Requestの範囲内commitに含まれるclosing keywordは、Pull Request本文の
-`closingIssuesReferences`では検出できない（#289）。このscriptは**報告のみ**であり、
+`closingIssuesReferences`では検出できない。このscriptは**報告のみ**であり、
 mergeを止めず履歴も書き換えない。単体testと、fixture repositoryへ実際にcommitして
 子processで起動するtestの両方を持つ。
 """
