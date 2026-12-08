@@ -86,8 +86,7 @@ ISO8601、こちらは `micros()` 由来の相対時刻）と突き合わせる�
 **anchor は block を PC が受け取った時刻であり、sample した時刻ではない。**間には USB の遅延と
 block 1 個ぶんの取得時間が入る。差の向きと大きさも同じ `#` 行に書く。
 
-CSV は `.gitignore` で追跡対象から外している。保存場所が未確定のためである
-（[development-foundation-plan.md](../../docs/planning/development-foundation-plan.md)）。
+大容量の計測データは repo に入れない（`.gitignore`）。
 
 ## `rail_logger.py`（Pi 側）
 

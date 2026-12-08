@@ -54,11 +54,11 @@ Pull Requestを作る前のレビューの手順は
 ```bash
 gh pr checks <番号>
 gh api graphql -f query='query { repository(owner:"wachi-yoshitaka-11-dev", name:"deskcat") {
-  pullRequest(number:<番号>) { reviewThreads(first:50) { nodes { isResolved } } } } }' \
-  --jq '[.data.repository.pullRequest.reviewThreads.nodes[]|select(.isResolved==false)]|length'
+  pullRequest(number:<番号>) { reviewThreads(first:100) { totalCount nodes { isResolved } } } } }' \
+  --jq '.data.repository.pullRequest.reviewThreads | if .totalCount > (.nodes|length) then "INCOMPLETE" else ([.nodes[]|select(.isResolved==false)]|length) end'
 ```
 
-**未解決threadが0件であること。**
+**上の数をいつ0件と確かめるかは[Merge前の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge前の確認)が持つ。**
 
 **checkの色ではなく説明文を読む。**`pass`でもreviewが走っていない状態がある。
 どの表示がどれに当たるかは

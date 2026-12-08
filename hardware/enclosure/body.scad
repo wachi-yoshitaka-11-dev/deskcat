@@ -724,7 +724,7 @@ module check_layout() {
         // J8・W1 の穴の位置と曲げ半径
         j8_y = [for (h = J8_HOLES) proto02_hole(h[0], h[1])[0]];
         j8_z = [for (h = J8_HOLES) proto02_hole(h[0], h[1])[1]];
-        j8_r = 4 * WIRE_111641_D;
+        j8_r = J8_BEND_R_MULT * WIRE_111641_D;
         r_led = LED_SEAT_D / 2 + LED_SLEEVE_T;
         cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2;
         servo_y = SERVO_AXIS.y - SG90_SHAFT_OFFSET;
@@ -752,11 +752,14 @@ module check_layout() {
             ["電源の基板の下の線の曲げの空き", [[BODY_IN.x - PROTO02_TB_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [0, PROTO02_POS[1]]]],
             // J5 の口（列1 の縁、y＝基板の後ろの縁）から爪の前の縁までの、まっすぐ挿す所と S 字の曲げ
             ["J5 の口の前の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [j5_mouth_y, j5_claw_y0], [j5_mouth_z[0] - J5_COND_R / 4, J5_ROUTE_Z[1]]]],
-            // J8・W1 の線を、口の高さから基板の上の端まで、部品面の内側で胴の内へ曲げる空き
-            ["J8・W1 の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH - 2 * j8_r, BODY_IN.x - PROTO02_DEPTH], [min(j8_y) - j8_r, max(j8_y) + j8_r], [min(j8_z), PROTO02_POS[1] + PROTO02_SIZE.y]]],
-            ["電源の基板（PROTO-02）の上の部品と線", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            // J8・W1 の線を、口の高さから曲げの高さ（J8_BEND_TOP）まで、部品面の内側で胴の内へ曲げる空き
+            ["J8・W1 の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH - 2 * j8_r, BODY_IN.x - PROTO02_DEPTH], [min(j8_y) - j8_r, max(j8_y) + j8_r], [min(j8_z), J8_BEND_TOP]]],
+            // 上の部品と線（部品面より内）：上の端は J8・W1 の線の曲げの上の端。後ろの列でいちばん高いのは R18 の足2 の穴 (8,3)（約 56）
+            ["電源の基板（PROTO-02）の上の部品と線", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, J8_BEND_TOP]]],
             // 電源の基板の前の上の角（部品の無い所）の、基板と柱だけの箱
             ["電源の基板の前の上の角の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_POS[0], PROTO02_UPPER_Y0], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            // 電源の基板の後ろの上（部品のある所）の、基板と柱だけの箱（部品と線は上の items[19]）
+            ["電源の基板の後ろの上の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
             // ふたの板の下の、留め具のレバーの軸の受け（左と右）
             ["ふたの左の軸の受け", [LEVER_RECV_X, LEVER_RECV_Y, [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
             ["ふたの右の軸の受け", [[BODY_IN.x - LEVER_RECV_X[1], BODY_IN.x - LEVER_RECV_X[0]], LEVER_RECV_Y, [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
@@ -796,6 +799,13 @@ module check_layout() {
         // Q1 の本体（座りが未定なので上端は最大の PROTO02_Q1_H）：PROTO02_PART_H を PROTO02_Q1_H 以上で数えるので、
         // Q1 と J8・W1 の線の曲げの箱（items[18]）は作り方の上で重ならない。Q1 は、z が PROTO02_UPPER_Z0 より下の分が
         // 部品の下の箱（items[8]）に、上の分が上の部品と線の箱（items[19]）に入る
+        // J8 の線の曲げ（判断：TL、2026-12-06）：口の z ＋ まっすぐ出す長さ ＋ 曲げ半径 ＋ 線の半径が、曲げの上の端に収まる
+        for (h = [J8_HOLES[0], J8_HOLES[1]]) let(need = proto02_hole(h[0], h[1])[1] + J8_TB_MOUTH + J8_STRAIGHT + j8_r + WIRE_111641_D / 2)
+            assert(need <= J8_BEND_TOP, str("J8 の線の曲げが J8_BEND_TOP に収まらない：", need, " > ", J8_BEND_TOP));
+        // LED の押さえの部品と両端メスの筒（led-holder.scad）を箱で表し、LED の箱（items[10]）を除くすべての箱と比べる。
+        // LED の箱とは、押し当てと筒が意図して入る。部品・LED・脚・筒・線の道の重なりは、箱ではなく形で確かめた（PR に書く）
+        for (h = led_holder_boxes(), k = [0 : len(items) - 1])
+            if (k != 10) assert(!hits(h[1], items[k][1]), str(h[0], " と ", items[k][0], " が重なる"));
         // 離れの条件（判断：TL）：ENV-01 は、USB のプラグと曲げから 9 以上、Pi から 40 以上
         env_wide = [items[3][1][0], items[3][1][1]];
         d_usb = gap2(env_wide, [USB_SPACE[0], USB_SPACE[1]]);
