@@ -33,8 +33,9 @@ assert(HDR_BLK_POCKET_H - HDR_BLK_PRINT_TOL >= HSG_L[1], "窪みが口の長さ�
 assert(HDR_BLK_HOLE_H >= HDR_PIN_GRIP[1] + HDR_BLK_PRINT_TOL, "pin の穴が浅い");
 // 溝の段は線の外径の上限をはさむ（線が手で押さずに入るいちばん細い段を試しで選ぶ）
 assert(HDR_SLOT_STEPS[0] < HSG_WIRE_D && HSG_WIRE_D <= HDR_SLOT_STEPS[len(HDR_SLOT_STEPS) - 1], "溝の段が線の外径の上限をはさまない");
-// 溝が刷った寸法の狂いぶん広く出ても、天井が口（幅の下限）の縁に HDR_HSG_LEDGE_MIN 以上かかる
-assert((HSG_W[0] - (max(HDR_SLOT_STEPS) + HDR_BLK_PRINT_TOL)) / 2 >= HDR_HSG_LEDGE_MIN, "天井が口にかかる幅が足りない");
+// 天井は口の片側だけにかかる。ブロックが穴の遊びぶんずれても、口（幅の下限）の縁に HDR_HSG_LEDGE_MIN 以上かかる
+assert(HDR_SLOT_W <= HDR_SLOT_USE_MAX, str("溝の幅 ", HDR_SLOT_W, " は、使える上限 ", HDR_SLOT_USE_MAX, " を超える"));
+assert(HDR_PIN_PLAY >= (max(HDR_HOLE_STEPS) - HDR_PIN_W) / 2 - 1e-9, "HDR_PIN_PLAY が穴の段の上限に合わない");
 assert(len(GRIP) == 29, str("つかむ pin の数：", len(GRIP)));
 
 // 空洞の部品1つ：[x0, x1, y0, y1]（窪みと、つかまない pin の逃げ）
@@ -88,10 +89,10 @@ module label(i, z) { translate([0, 0, z]) linear_extrude(0.4 + E) label2d(i); }
 // pin の穴：2 × 2 の 4 穴（ブロックと同じピッチ・深さ・外形からの幅。止まり穴）。header の上で隣の pin に当たらないよう、
 // 外形は穴の組の中心から ±hx（ブロックと同じ）。番号は、穴の壁を薄くしないよう、閉じた端の面（ベッドの面）に裏返して刻む
 module test_hole(d, i) {
-    h = HDR_BLK_HOLE_H + HDR_BLK_CEIL;
+    h = HDR_BLK_HOLE_H + HDR_TEST_T;
     difference() {
         translate([-hx, -hx, 0]) cube([2 * hx, 2 * hx, h]);
-        for (i = [-1, 1], j = [-1, 1]) translate([i * HDR_PITCH / 2, j * HDR_PITCH / 2, HDR_BLK_CEIL])
+        for (i = [-1, 1], j = [-1, 1]) translate([i * HDR_PITCH / 2, j * HDR_PITCH / 2, HDR_TEST_T])
             cylinder(d = d, h = HDR_BLK_HOLE_H + E);
         translate([0, 0, -E]) linear_extrude(0.4 + E) mirror([1, 0, 0]) label2d(i);
     }
@@ -107,9 +108,9 @@ module test_pocket(w, i) {
 // 溝：天井と同じ厚みの板に、+y の端まで開いた溝
 module test_slot(w, i) {
     difference() {
-        translate([-4, -4 - TAB, 0]) cube([8, 8 + TAB, HDR_BLK_CEIL]);
-        translate([-w / 2, 0, -E]) cube([w, 4 + E, HDR_BLK_CEIL + 2 * E]);
-        translate([0, -4 - TAB / 2, 0]) label(i, HDR_BLK_CEIL - 0.4);
+        translate([-4, -4 - TAB, 0]) cube([8, 8 + TAB, HDR_TEST_T]);
+        translate([-w / 2, 0, -E]) cube([w, 4 + E, HDR_TEST_T + 2 * E]);
+        translate([0, -4 - TAB / 2, 0]) label(i, HDR_TEST_T - 0.4);
     }
 }
 module tests() {
@@ -119,6 +120,11 @@ module tests() {
 }
 
 // 刷る向き：天井を下に
-if (PART == "block") translate([0, 0, BLK_H]) mirror([0, 0, 1]) block();
+// 刷る向きへの変換：x 軸まわりに 180° 回す（鏡に映さない）。行列式が +1 であることで、鏡像でないことを見る
+PRINT_M = [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, BLK_H], [0, 0, 0, 1]];
+function det3(m) = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+                 + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+assert(det3(PRINT_M) == 1, "刷る向きへの変換が鏡像になる");
+if (PART == "block") multmatrix(PRINT_M) block();
 else if (PART == "test") tests();
 else if (PART == "view") block();
