@@ -36,6 +36,8 @@ assert(HDR_BLK_HOLE_H >= HDR_PIN_GRIP[1] + HDR_BLK_PRINT_TOL, "pin の穴が浅�
 // 刷った狂いはここで見ず、切れ端の試しで確かめる（判断：TL）
 assert(min(HDR_SLOT_STEPS) >= HSG_WIRE_D, "溝の段に線の外径より細い段がある");
 assert(max(HDR_SLOT_STEPS) < HSG_W[0], "溝の段に口の幅の下限より広い段がある");
+// 1.65 より広い段を足すのは未決（#829）
+assert(max(HDR_SLOT_STEPS) <= 1.65, "溝の段に 1.65 より広い段がある");
 assert(len(GRIP) == 29, str("つかむ pin の数：", len(GRIP)));
 
 // 空洞の部品1つ：[x0, x1, y0, y1]（窪みと、つかまない pin の逃げ）
