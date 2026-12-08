@@ -606,7 +606,6 @@ module lever_recv() {
 // 外の面（x ＝ −WALL − FIT − LEVER_T）をベッドに寝かせて刷るので、軸の穴は +x へ尖らせる
 module lever(gap) {
     x0 = -WALL - FIT - LEVER_T;           // 外の面
-    x1 = -WALL - FIT;                     // 内の面（壁の外の面から FIT）
     top0 = BODY_IN.z + FLOOR + FIT;       // ふたの上の面から FIT 上
     top1 = top0 + LEVER_TOP_T;
     claw1 = -FLOOR - gap;                 // 爪の上の面
@@ -627,35 +626,40 @@ module lever(gap) {
                 translate([x0, y, claw0]) cube([LEVER_T, LEVER_LEG_W, LEVER_PLATE_Z0 - claw0 + 0.01]);
                 translate([x0, y, claw0]) cube([LEVER_HOOK_TIP - x0, LEVER_LEG_W, LEVER_CLAW_T]);
             }
-            translate([x0, LEVER_TONGUE[0][0] - 0.5, LEVER_PLATE_Z0]) cube([LEVER_T, LEVER_Y[0] - LEVER_TONGUE[0][0] + 0.5, LEVER_TONGUE_Z0 - LEVER_PLATE_Z0]); // 前の舌の根元
-            for (i = [0 : len(LEVER_TONGUE) - 1]) {                                                            // 舌と出っ張り
-                t = LEVER_TONGUE[i];
-                b = LEVER_BUMP_Y[i];
-                translate([x0, t[0], LEVER_TONGUE_Z0 - 0.01]) cube([LEVER_TONGUE_T, t[1] - t[0], zc + LEVER_BUMP_H / 2 + 0.5 - LEVER_TONGUE_Z0]);
-                translate([0, b[1], 0]) rotate([90, 0, 0]) linear_extrude(b[1] - b[0])
-                    polygon([[x0 + LEVER_TONGUE_T - 0.01, zc - LEVER_BUMP_H / 2], [-WALL, zc - LEVER_BUMP_H / 2], [-WALL + LEVER_BUMP, zc],
-                             [-WALL, zc + LEVER_BUMP_H / 2], [x0 + LEVER_TONGUE_T - 0.01, zc + LEVER_BUMP_H / 2]]);
-            }
+            translate([x0, LEVER_TONGUE[0][0] - LEVER_TONGUE_ROOT, LEVER_PLATE_Z0])                            // 前の舌の根元
+                cube([LEVER_T, LEVER_Y[0] - LEVER_TONGUE[0][0] + LEVER_TONGUE_ROOT, LEVER_TONGUE_Z0 - LEVER_PLATE_Z0]);
         }
         translate([x0 - 1, LEVER_WINDOW[0][0], LEVER_WINDOW[1][0]]) cube([LEVER_T + 2, LEVER_WINDOW[0][1] - LEVER_WINDOW[0][0], LEVER_WINDOW[1][1] - LEVER_WINDOW[1][0]]); // 窓
         pin_hole(LEVER_Y[0] - 1, ly + 2, LEVER_PIN_D + LEVER_PIN_FIT[1], [1, 0]);
     }
+    // 舌と出っ張り。窓より後に足す（後ろの舌は窓の中に立つ）。舌の根元は、窓の下の板（前は根元の台）に載る
+    for (i = [0 : len(LEVER_TONGUE) - 1]) {
+        t = LEVER_TONGUE[i];
+        b = LEVER_BUMP_Y[i];
+        translate([x0, t[0], LEVER_TONGUE_Z0 - 0.01]) cube([LEVER_TONGUE_T, t[1] - t[0], zc + LEVER_BUMP_H / 2 + LEVER_TONGUE_TOP - LEVER_TONGUE_Z0]);
+        translate([0, b[1], 0]) rotate([90, 0, 0]) linear_extrude(b[1] - b[0])
+            polygon([[x0 + LEVER_TONGUE_T - 0.01, zc - LEVER_BUMP_H / 2], [-WALL, zc - LEVER_BUMP_H / 2], [-WALL + LEVER_BUMP, zc],
+                     [-WALL, zc + LEVER_BUMP_H / 2], [x0 + LEVER_TONGUE_T - 0.01, zc + LEVER_BUMP_H / 2]]);
+    }
 }
 
 // 軸の穴の径を選ぶ試しの板。ふたの受けとレバーの受けと同じく、横に寝かせたしずくの形の穴を、LEVER_PIN_TEST の足しで並べる
-// （左から小さい順。左の角を落として目印にする）。長さはレバーの受け1つと同じ
+// （左から小さい順。左の角を落として目印にする）。長さは、ふたのいちばん前の区間（きつい径を使う所）と同じ
 module pin_test() {
     n = len(LEVER_PIN_TEST);
-    pitch = 7;
-    l = LEVER_KNUCKLES[0][1] - LEVER_KNUCKLES[0][0];
+    pitch = LEVER_PIN_TEST_PITCH;
+    l = lever_front_len();
+    t = LEVER_PIN_TEST_T;
     difference() {
-        cube([n * pitch + 2, l, 6]);
+        cube([n * pitch + 2, l, t]);
         for (i = [0 : n - 1])
-            translate([1 + i * pitch + pitch / 2 - LEVER_AXIS[0], 0, 3 - LEVER_AXIS[1]])
+            translate([1 + i * pitch + pitch / 2 - LEVER_AXIS[0], 0, t / 2 - LEVER_AXIS[1]])
                 pin_hole(-1, l + 2, LEVER_PIN_D + LEVER_PIN_TEST[i], [0, 1]);
-        translate([0, -1, 6]) rotate([0, 45, 0]) cube([3, l + 2, 3]);
+        translate([0, -1, t]) rotate([0, 45, 0]) cube([t / 2, l + 2, t / 2]);
     }
 }
+// ふたのいちばん前の区間（きつい径）の長さ。試しの板の穴の長さもこれにそろえる
+function lever_front_len() = knuckle_gap(LEVER_KNUCKLES[0])[0] - LEVER_RECV_Y[0];
 
 // ふたの受けと、組んだ現物で使わない左の壁の内側の USB の線の爪の、高さの離れ（判断：TL、2026-12-08）
 assert(LEVER_AXIS[1] - LEVER_KNUCKLE_R - (USB_ROUTE_Z[1] + USB_CLAW_T) >= LEVER_RECV_CLEAR,
@@ -670,6 +674,7 @@ for (i = [0 : len(LEVER_BUMP_Y) - 1]) {
     assert(len(blk) == 1, str("レバーの止めの出っ張りが、上の段の通気の穴の区画の中に無い：y ", LEVER_BUMP_Y[i]));
 }
 assert(LEVER_BUMP_H < VENT_W && LEVER_BUMP < VENT_GROOVE_D, "止めの出っ張りが、通気の穴（溝）に入らない");
+assert(LEVER_PIN_FIT[0] < LEVER_PIN_FIT[1], "軸の穴の径の足しが、きつい径 < ゆるい径 になっていない");
 for (k = LEVER_KNUCKLES) assert(k[0] - FIT > LEVER_RECV_Y[0] && k[1] + FIT < LEVER_RECV_Y[1] - LEVER_RECV_BACK, "レバーの受けが、ふたの受けの範囲の外に出る");
 
 // --- 確かめ -----------------------------------------------------------------
