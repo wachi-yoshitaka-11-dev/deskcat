@@ -602,13 +602,13 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **`/code-review`には`--max-findings all`を付ける。**付けないと件数の上限で切られ、残りの指摘が出ない。
 - 1巡は、レビューを1回走らせ、その指摘を直すまでとする。巡を重ねるのは危険度の高い変更でよく、
   すべてのPull Requestでは要らない。
-- **レビューの記録は、最後のcommitまで途切れずにつなぐ**（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの9）。
+- **レビューの記録は、最後のcommitまで途切れずにつなぐ**。
   - commitしてから、`/code-review`をsubagent（fork）の中で、範囲`A..B`を明示して走らせる。
     Aは前の記録の終わりのSHA（初回はPull Requestのbaseとのmerge-base）、BはHEADである。
     範囲は1回に1つだけ書く。`...`（3点）とPR番号での実行は記録に数えない。
-    **範囲は前の記録の終わりからつなぐ。**baseからの全体で走らせ直しても、見るのは全体の差分になる。
+    **範囲は前の記録の終わりからつなぐ。**
     forkへの依頼の文に書いた注文（「指摘はこの範囲だけ」など）は、`/code-review`には届かない。
-    `/code-review`に渡るのは引数だけである（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)）。
+    `/code-review`に渡るのは引数だけである。
   - **ターミナルのセッションは、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する。**
     付けないと、forkの中の`/code-review`がbackgroundで走る。Skillの結果がレビューの報告ではなく起動の
     知らせになり、記録に数えられない。`scripts/hooks/review_record.py`は、範囲`A..B`を渡したその形の実行を、始める前に止める。
@@ -913,7 +913,7 @@ headが`Review skipped`でも通る。base `main`の昇格も同じ検査を受�
 
 #### 昇格Pull Requestでの手動reviewと未解決thread
 
-**base が`main`のPull Request（`develop`からの昇格）について定める。**
+**base が`main`のPull Request（[Merge前の確認](#merge前の確認)と同じ）について定める。**
 定めが無かったため、[#316](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/316)で
 手動reviewを2回投げる違反と、未解決を残してmergeしかける判断が起きた（追跡は[#327](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/327)）。
 
@@ -1091,7 +1091,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 
 - **`--base`の値そのもの。**存在するかだけを見る。`develop`と書くべきか`main`と
   書くべきかはそのPull Requestの目的で決まり、字句からは読めない。
-  **`--base main`は昇格では正しく、日常のPull Requestでは誤りである。**
+  **`--base main`は昇格と`hotfix/`でだけ正しい**（[Branches](#branches)）。
   hookが直すのは「省略して既定の`main`になる」であって、選び間違いではない
   （2026-08-28に[PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)が
   base `main`で作られ、変更まで1時間17分かかった）。
