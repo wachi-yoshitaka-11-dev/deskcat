@@ -3,14 +3,19 @@
 // 部品：
 //   body_shell()  胴の殻（床・前・左右の壁。後ろとふたは開いている）
 //   rear_panel()  後ろの壁（抜いて外せる。何も付けない。正本）
-//   lid()         ふた（servo を留める。線の切り込み）
-// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"assembly"）。
+//   lid()         ふた（servo を留める。線の切り込み。留め具のレバーの軸の受け）
+//   lever(gap)    ふたの留め具のレバー（左）。右は左の鏡。gap は爪の上の面と床の下の面の隙（LEVER_CLAW_GAPS）
+//   pin_test()    レバーの軸の穴の径を選ぶ試しの板
+// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"lever"、"pin_test"、"assembly"）。レバーは LEVER_SIDE（"left"、"right"）と
+// LEVER_GAP（LEVER_CLAW_GAPS の何番目か。0 から）で選ぶ。
 //   openscad -D 'PART="shell"' -o body-shell.stl body.scad
 
 include <params.scad>
 include <lib.scad>
 
 PART = "assembly";
+LEVER_SIDE = "left";
+LEVER_GAP = 0;
 
 $fn = 48;
 
@@ -487,7 +492,11 @@ module lid() {
         }
         servo_cutout();
         cable_slit();
+        lever_notches();
+        mirror_x() lever_notches();
     }
+    lever_recv();
+    mirror_x() lever_recv();
 }
 
 // servo の軸は SERVO_AXIS（左右の真ん中、前寄り。params.scad）。本体の長さは y の向きに置く（選択）。
@@ -558,6 +567,110 @@ module check_cable_slit() {
     }
 }
 check_cable_slit();
+
+// --- ふたの留め具（弁当箱のレバー）--------------------------------------------
+
+// 左の形を右へ鏡にする
+module mirror_x() { translate([BODY_IN.x, 0, 0]) mirror([1, 0, 0]) children(); }
+
+// y の向きの軸の穴。横に刷るので、上を尖らせたしずくの形にする。up は刷るときの上の向き（x と z の面の単位ベクトル）
+module pin_hole(y0, len, d, up) {
+    translate([LEVER_AXIS[0], y0, LEVER_AXIS[1]]) rotate([-90, 0, 0]) linear_extrude(len)
+        hull() { circle(d = d, $fn = 24); translate([up[0], -up[1]] * d / 2 * sqrt(2)) square(0.01, center = true); }
+}
+
+// レバーの受けが通る所（y）。両側に FIT の隙を空ける
+function knuckle_gap(k) = [k[0] - FIT, k[1] + FIT];
+
+// ふたの板の切り欠き（左）。レバーの受けを、板の上からふたの下の軸へ通す
+module lever_notches() {
+    for (k = LEVER_KNUCKLES) let(g = knuckle_gap(k))
+        translate([LEVER_NOTCH_X[0], g[0], BODY_IN.z - 1]) cube([LEVER_NOTCH_X[1] - LEVER_NOTCH_X[0], g[1] - g[0], FLOOR + 2]);
+}
+
+// ふたの板の下の軸の受け（左）。レバーの受けの所は切り欠く。軸の穴は前から開け、いちばん前の区間だけきつい径にする
+// （軸が抜けないため）。後ろの端は閉じる。ふたは上の面を下にして刷るので、穴は −z へ尖らせる
+module lever_recv() {
+    z0 = LEVER_AXIS[1] - LEVER_KNUCKLE_R;
+    first = knuckle_gap(LEVER_KNUCKLES[0])[0];
+    difference() {
+        translate([LEVER_RECV_X[0], LEVER_RECV_Y[0], z0]) cube([LEVER_RECV_X[1] - LEVER_RECV_X[0], LEVER_RECV_Y[1] - LEVER_RECV_Y[0], BODY_IN.z - z0]);
+        for (k = LEVER_KNUCKLES) let(g = knuckle_gap(k))
+            translate([LEVER_NOTCH_X[0] - 1, g[0], z0 - 1]) cube([LEVER_NOTCH_X[1] - LEVER_NOTCH_X[0] + 2, g[1] - g[0], BODY_IN.z - z0 + 2]);
+        pin_hole(LEVER_RECV_Y[0] - 1, first - LEVER_RECV_Y[0] + 1, LEVER_PIN_D + LEVER_PIN_FIT[0], [0, -1]);
+        pin_hole(first - 0.01, LEVER_RECV_Y[1] - LEVER_RECV_BACK - first, LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
+    }
+}
+
+// レバー（左）。壁の外の板と、前と後ろの脚、床の下の爪、ふたの上に載る板、ふたの縁の外を下りる帯、軸の受け、止めの舌。
+// 外の面（x ＝ −WALL − FIT − LEVER_T）をベッドに寝かせて刷るので、軸の穴は +x へ尖らせる
+module lever(gap) {
+    x0 = -WALL - FIT - LEVER_T;           // 外の面
+    x1 = -WALL - FIT;                     // 内の面（壁の外の面から FIT）
+    top0 = BODY_IN.z + FLOOR + FIT;       // ふたの上の面から FIT 上
+    top1 = top0 + LEVER_TOP_T;
+    claw1 = -FLOOR - gap;                 // 爪の上の面
+    claw0 = claw1 - LEVER_CLAW_T;
+    ly = LEVER_Y[1] - LEVER_Y[0];
+    slot_top = VENT_SIDE_UP[0][1] + (VENT_SIDE_UP[0][2] - 1) * VENT_PITCH; // いちばん上の溝の下の端
+    zc = slot_top + VENT_W / 2;           // その溝の真ん中の高さ
+    difference() {
+        union() {
+            translate([x0, LEVER_Y[0], top0]) cube([LEVER_AXIS[0] - LEVER_KNUCKLE_R - x0, ly, LEVER_TOP_T]);    // ふたの上の板
+            for (k = LEVER_KNUCKLES) {                                                                          // 軸の受け
+                translate([LEVER_AXIS[0] - LEVER_KNUCKLE_R, k[0], LEVER_AXIS[1]]) cube([2 * LEVER_KNUCKLE_R, k[1] - k[0], top1 - LEVER_AXIS[1]]);
+                translate([LEVER_AXIS[0], k[0], LEVER_AXIS[1]]) rotate([-90, 0, 0]) cylinder(r = LEVER_KNUCKLE_R, h = k[1] - k[0]);
+            }
+            translate([x0, LEVER_Y[0], LEVER_BAND_Z0]) cube([LEVER_T - LEVER_BAND_STEP, ly, top1 - LEVER_BAND_Z0]); // ふたの縁の外の帯
+            translate([x0, LEVER_Y[0], LEVER_PLATE_Z0]) cube([LEVER_T, ly, LEVER_BAND_Z0 - LEVER_PLATE_Z0]);        // 壁の外の板
+            for (y = [LEVER_Y[0], LEVER_Y[1] - LEVER_LEG_W]) {                                                 // 脚と爪
+                translate([x0, y, claw0]) cube([LEVER_T, LEVER_LEG_W, LEVER_PLATE_Z0 - claw0 + 0.01]);
+                translate([x0, y, claw0]) cube([LEVER_HOOK_TIP - x0, LEVER_LEG_W, LEVER_CLAW_T]);
+            }
+            translate([x0, LEVER_TONGUE[0][0] - 0.5, LEVER_PLATE_Z0]) cube([LEVER_T, LEVER_Y[0] - LEVER_TONGUE[0][0] + 0.5, LEVER_TONGUE_Z0 - LEVER_PLATE_Z0]); // 前の舌の根元
+            for (i = [0 : len(LEVER_TONGUE) - 1]) {                                                            // 舌と出っ張り
+                t = LEVER_TONGUE[i];
+                b = LEVER_BUMP_Y[i];
+                translate([x0, t[0], LEVER_TONGUE_Z0 - 0.01]) cube([LEVER_TONGUE_T, t[1] - t[0], zc + LEVER_BUMP_H / 2 + 0.5 - LEVER_TONGUE_Z0]);
+                translate([0, b[1], 0]) rotate([90, 0, 0]) linear_extrude(b[1] - b[0])
+                    polygon([[x0 + LEVER_TONGUE_T - 0.01, zc - LEVER_BUMP_H / 2], [-WALL, zc - LEVER_BUMP_H / 2], [-WALL + LEVER_BUMP, zc],
+                             [-WALL, zc + LEVER_BUMP_H / 2], [x0 + LEVER_TONGUE_T - 0.01, zc + LEVER_BUMP_H / 2]]);
+            }
+        }
+        translate([x0 - 1, LEVER_WINDOW[0][0], LEVER_WINDOW[1][0]]) cube([LEVER_T + 2, LEVER_WINDOW[0][1] - LEVER_WINDOW[0][0], LEVER_WINDOW[1][1] - LEVER_WINDOW[1][0]]); // 窓
+        pin_hole(LEVER_Y[0] - 1, ly + 2, LEVER_PIN_D + LEVER_PIN_FIT[1], [1, 0]);
+    }
+}
+
+// 軸の穴の径を選ぶ試しの板。ふたの受けとレバーの受けと同じく、横に寝かせたしずくの形の穴を、LEVER_PIN_TEST の足しで並べる
+// （左から小さい順。左の角を落として目印にする）。長さはレバーの受け1つと同じ
+module pin_test() {
+    n = len(LEVER_PIN_TEST);
+    pitch = 7;
+    l = LEVER_KNUCKLES[0][1] - LEVER_KNUCKLES[0][0];
+    difference() {
+        cube([n * pitch + 2, l, 6]);
+        for (i = [0 : n - 1])
+            translate([1 + i * pitch + pitch / 2 - LEVER_AXIS[0], 0, 3 - LEVER_AXIS[1]])
+                pin_hole(-1, l + 2, LEVER_PIN_D + LEVER_PIN_TEST[i], [0, 1]);
+        translate([0, -1, 6]) rotate([0, 45, 0]) cube([3, l + 2, 3]);
+    }
+}
+
+// ふたの受けと、組んだ現物で使わない左の壁の内側の USB の線の爪の、高さの離れ（判断：TL、2026-12-08）
+assert(LEVER_AXIS[1] - LEVER_KNUCKLE_R - (USB_ROUTE_Z[1] + USB_CLAW_T) >= LEVER_RECV_CLEAR,
+       str("ふたの留め具の軸の受けが、左の壁の USB の線の爪に近い：", LEVER_AXIS[1] - LEVER_KNUCKLE_R - (USB_ROUTE_Z[1] + USB_CLAW_T)));
+// 軸の受けと切り欠き、爪の先と軸の位置、舌の出っ張りと穴の区画の関係
+// ふたと胴の x のずれ（両側の FIT）を入れても、爪の掛かる点が軸より外にある（押し上げがレバーを閉じる向きに回す）
+assert(LEVER_HOOK_TIP + 2 * FIT < LEVER_AXIS[0], "爪の先が軸に近く、押し上げがレバーを開く向きに回しうる");
+assert(LEVER_NOTCH_X[0] <= LEVER_AXIS[0] - LEVER_KNUCKLE_R - FIT + 1e-6, "ふたの切り欠きが、レバーの受けより内で始まる");
+assert(LEVER_AXIS[1] + LEVER_KNUCKLE_R <= BODY_IN.z + 0.5 && LEVER_AXIS[1] - LEVER_KNUCKLE_R >= BODY_IN.z - LID_LIP - 1, "軸がふたの板の下の近くに無い");
+for (i = [0 : len(LEVER_BUMP_Y) - 1]) {
+    blk = [for (b = VENT_SIDE_UP) if (LEVER_BUMP_Y[i][0] >= b[0] && LEVER_BUMP_Y[i][1] <= b[0] + VENT_LEN) b];
+    assert(len(blk) == 1, str("レバーの止めの出っ張りが、上の段の通気の穴の区画の中に無い：y ", LEVER_BUMP_Y[i]));
+}
+assert(LEVER_BUMP_H < VENT_W && LEVER_BUMP < VENT_GROOVE_D, "止めの出っ張りが、通気の穴（溝）に入らない");
+for (k = LEVER_KNUCKLES) assert(k[0] - FIT > LEVER_RECV_Y[0] && k[1] + FIT < LEVER_RECV_Y[1] - LEVER_RECV_BACK, "レバーの受けが、ふたの受けの範囲の外に出る");
 
 // --- 確かめ -----------------------------------------------------------------
 
@@ -636,6 +749,9 @@ module check_layout() {
             ["電源の基板（PROTO-02）の上の部品と線", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
             // 電源の基板の前の上の角（部品の無い所）の、基板と柱だけの箱
             ["電源の基板の前の上の角の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_POS[0], PROTO02_UPPER_Y0], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            // ふたの板の下の、留め具のレバーの軸の受け（左と右）
+            ["ふたの左の軸の受け", [LEVER_RECV_X, LEVER_RECV_Y, [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
+            ["ふたの右の軸の受け", [[BODY_IN.x - LEVER_RECV_X[1], BODY_IN.x - LEVER_RECV_X[0]], LEVER_RECV_Y, [LEVER_AXIS[1] - LEVER_KNUCKLE_R, BODY_IN.z]]],
         ];
         pads = [for (p = PROTO02_MOUNT) if (proto02_on_groove(p)) let(b = proto02_pad(p)) [[BODY_IN.x - PROTO02_PAD_T, BODY_IN.x], b[0], b[1]]];
         // 柱の台：電源の基板の部品の箱（台は基板の裏の、壁と基板の間）と、J5 の道（立ち上がり・渡り・爪・口の前の曲げ）から離れる
@@ -704,8 +820,16 @@ check_layout();
 if (PART == "shell") body_shell();
 else if (PART == "rear") rear_panel();
 else if (PART == "lid") lid();
+else if (PART == "lever") {
+    assert(LEVER_GAP >= 0 && LEVER_GAP < len(LEVER_CLAW_GAPS), str("LEVER_GAP が範囲の外: ", LEVER_GAP));
+    if (LEVER_SIDE == "left") lever(LEVER_CLAW_GAPS[LEVER_GAP]);
+    else if (LEVER_SIDE == "right") mirror_x() lever(LEVER_CLAW_GAPS[LEVER_GAP]);
+    else assert(false, str("LEVER_SIDE が不明: ", LEVER_SIDE));
+}
+else if (PART == "pin_test") pin_test();
 else if (PART == "assembly") {
     color("ivory") body_shell();
     color("wheat") rear_panel();
     color("ivory", 0.6) lid();
+    color("tan") { lever(LEVER_CLAW_GAPS[0]); mirror_x() lever(LEVER_CLAW_GAPS[0]); }
 } else if (PART != "none") assert(false, str("PART が不明: ", PART));
