@@ -78,42 +78,43 @@ module block() {
     }
 }
 
-// 試しの部品。どれも刷る向きで出す（穴・筒・溝は上へ開く）。段の値 × 100 の数字を刻む
-TAB = 6;   // 窪み・溝の部品の、数字を刻む札の長さ
-// 字の線は、ノズル 0.4 で刷れるよう 0.2 ずつ太らせる
-module label2d(v, sz) { offset(delta = 0.2) text(str(round(v * 100)), size = sz, halign = "center", valign = "center", $fn = 8); }
-module label(v, z, sz) { translate([0, 0, z]) linear_extrude(0.4 + E) label2d(v, sz); }
+// 試しの部品。どれも刷る向きで出す（穴・筒・溝は上へ開く）。段の番号（1 から。1 がいちばん細い）を太字1字で刻む
+// （ノズル 0.4 で字の線とすき間がつぶれない大きさ。値の数字は字が細くなるので刻まない）
+TAB = 6;   // 窪み・溝の部品の、番号を刻む札の長さ
+LABEL_SZ = 4;
+module label2d(i) { text(str(i), size = LABEL_SZ, font = "Liberation Sans:style=Bold", halign = "center", valign = "center", $fn = 16); }
+module label(i, z) { translate([0, 0, z]) linear_extrude(0.4 + E) label2d(i); }
 // pin の穴：2 × 2 の 4 穴（ブロックと同じピッチ・深さ・外形からの幅。止まり穴）。header の上で隣の pin に当たらないよう、
-// 外形は穴の組の中心から ±hx（ブロックと同じ）。数字は −y の横の面に刻む
-module test_hole(d) {
+// 外形は穴の組の中心から ±hx（ブロックと同じ）。番号は −y の横の面に刻む
+module test_hole(d, i) {
     h = HDR_BLK_HOLE_H + HDR_BLK_CEIL;
     difference() {
         translate([-hx, -hx, 0]) cube([2 * hx, 2 * hx, h]);
         for (i = [-1, 1], j = [-1, 1]) translate([i * HDR_PITCH / 2, j * HDR_PITCH / 2, HDR_BLK_CEIL])
             cylinder(d = d, h = HDR_BLK_HOLE_H + E);
-        translate([0, -hx + 0.4, h / 2]) rotate([90, 0, 0]) linear_extrude(0.4 + E) label2d(d, 1.8);
+        translate([0, -hx + 0.4, h / 2]) rotate([90, 0, 0]) linear_extrude(0.4 + E) label2d(i);
     }
 }
 // 窪み：四角の筒（高さ 6、底は開く）。口を上から入れて確かめる
-module test_pocket(w) {
+module test_pocket(w, i) {
     difference() {
         translate([-w / 2 - 1.2, -w / 2 - 1.2 - TAB, 0]) cube([w + 2.4, w + 2.4 + TAB, 6]);
         translate([-w / 2, -w / 2, -E]) cube([w, w, 6 + 2 * E]);
-        translate([0, -w / 2 - 1.2 - TAB / 2, 0]) label(w, 6 - 0.4, 1.6);
+        translate([0, -w / 2 - 1.2 - TAB / 2, 0]) label(i, 6 - 0.4);
     }
 }
 // 溝：天井と同じ厚みの板に、+y の端まで開いた溝
-module test_slot(w) {
+module test_slot(w, i) {
     difference() {
         translate([-4, -4 - TAB, 0]) cube([8, 8 + TAB, HDR_BLK_CEIL]);
         translate([-w / 2, 0, -E]) cube([w, 4 + E, HDR_BLK_CEIL + 2 * E]);
-        translate([0, -4 - TAB / 2, 0]) label(w, HDR_BLK_CEIL - 0.4, 1.6);
+        translate([0, -4 - TAB / 2, 0]) label(i, HDR_BLK_CEIL - 0.4);
     }
 }
 module tests() {
-    for (i = [0 : len(HDR_HOLE_STEPS) - 1]) translate([i * 9, 0, 0]) test_hole(HDR_HOLE_STEPS[i]);
-    for (i = [0 : len(HDR_POCKET_STEPS) - 1]) translate([i * 9, 14, 0]) test_pocket(HDR_POCKET_STEPS[i]);
-    for (i = [0 : len(HDR_SLOT_STEPS) - 1]) translate([i * 12, 34, 0]) test_slot(HDR_SLOT_STEPS[i]);
+    for (i = [0 : len(HDR_HOLE_STEPS) - 1]) translate([i * 9, 0, 0]) test_hole(HDR_HOLE_STEPS[i], i + 1);
+    for (i = [0 : len(HDR_POCKET_STEPS) - 1]) translate([i * 9, 14, 0]) test_pocket(HDR_POCKET_STEPS[i], i + 1);
+    for (i = [0 : len(HDR_SLOT_STEPS) - 1]) translate([i * 12, 34, 0]) test_slot(HDR_SLOT_STEPS[i], i + 1);
 }
 
 // 刷る向き：天井を下に
