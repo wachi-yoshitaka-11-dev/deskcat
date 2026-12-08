@@ -661,19 +661,26 @@ module lever(gap) {
     }
 }
 
-// 軸の穴の径を選ぶ試しの板。ふたの受けとレバーの受けと同じく、横に寝かせたしずくの形の穴を、LEVER_PIN_TEST の足しで並べる
-// （左から小さい順。左の角を落として目印にする）。長さは、ふたのいちばん前の区間（きつい径を使う所）と同じ
+// 軸の穴の径を選ぶ試しの板。ふたの受けと同じ断面（受けの x の幅、穴の周りの肉、上に載るふたの板の厚み）の受けを、LEVER_PIN_TEST の足しで並べる。
+// ふたと同じく、ふたの板の側をベッドに着けて刷り、穴は上へ尖らせる（左から小さい順。左の受けの上の角を落として目印にする）。
+// 長さは、ふたのいちばん前の区間（きつい径を使う所）と同じ
 module pin_test() {
     n = len(LEVER_PIN_TEST);
     pitch = LEVER_PIN_TEST_PITCH;
     l = lever_front_len();
-    t = LEVER_PIN_TEST_T;
+    w = LEVER_RECV_X[1] - LEVER_RECV_X[0];          // 受けの x の幅
+    top = BODY_IN.z + FLOOR;                        // ふたの上の面（刷るときはベッド）
+    h = top - (LEVER_AXIS[1] - LEVER_KNUCKLE_R);    // ふたの上の面から受けの下の端まで
+    zc = top - LEVER_AXIS[1];                       // ふたの上の面から穴の中心まで
     difference() {
-        cube([n * pitch + 2, l, t]);
+        union() {
+            cube([n * pitch, l, FLOOR]);            // ふたの板
+            for (i = [0 : n - 1]) translate([i * pitch + (pitch - w) / 2, 0, 0]) cube([w, l, h]);
+        }
         for (i = [0 : n - 1])
-            translate([1 + i * pitch + pitch / 2 - LEVER_AXIS[0], 0, t / 2 - LEVER_AXIS[1]])
+            translate([i * pitch + (pitch - w) / 2 - LEVER_RECV_X[0], 0, zc - LEVER_AXIS[1]])
                 pin_hole(-1, l + 2, LEVER_PIN_D + LEVER_PIN_TEST[i], [0, 1]);
-        translate([0, -1, t]) rotate([0, 45, 0]) cube([t / 2, l + 2, t / 2]);
+        translate([(pitch - w) / 2, l / 2, h]) rotate([0, 45, 0]) cube([2, l + 2, 2], center = true);
     }
 }
 // ふたのいちばん前の区間（きつい径）の長さ。試しの板の穴の長さもこれにそろえる
