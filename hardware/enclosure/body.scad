@@ -600,8 +600,9 @@ module lever_recv(right = false) {
     first = knuckle_gap(LEVER_KNUCKLES[0])[0];
     y_front = FIT + WALL - 0.01;                 // ふたの前の差し込む縁の内の面
     y_back = BODY_IN.y - FIT - WALL + 0.01;      // ふたの後ろの差し込む縁の内の面
-    slit = [SERVO_AXIS.y + LID_SLIT_Y - CABLE_SLIT_W / 2 - LEVER_GUIDE_SLIT_CLEAR,
-            SERVO_AXIS.y + LID_SLIT_Y + CABLE_SLIT_W / 2 + LEVER_GUIDE_SLIT_CLEAR];
+    w = need(CABLE_SLIT_W, "CABLE_SLIT_W");      // 線の切り込みが無ければ（TBD）、右の台も空けない（cable_slit と同じ）
+    slit = is_undef(w) ? undef : [SERVO_AXIS.y + LID_SLIT_Y - w / 2 - LEVER_GUIDE_SLIT_CLEAR,
+                                  SERVO_AXIS.y + LID_SLIT_Y + w / 2 + LEVER_GUIDE_SLIT_CLEAR];
     loose = LEVER_PIN_D + LEVER_PIN_FIT[1];
     difference() {
         translate([LEVER_RECV_X[0], y_front, z0]) cube([LEVER_RECV_X[1] - LEVER_RECV_X[0], y_back - y_front, BODY_IN.z - z0]);
@@ -610,7 +611,7 @@ module lever_recv(right = false) {
         pin_hole(y_front - 1, LEVER_RECV_Y[0] - y_front + 1.01, loose, [0, -1]);   // 導きの台
         pin_hole(LEVER_RECV_Y[0] - 0.01, first - LEVER_RECV_Y[0] + 0.01, LEVER_PIN_D + LEVER_PIN_FIT[0], [0, -1]);
         pin_hole(first - 0.01, y_back + 1 - first, loose, [0, -1]);
-        if (right) {
+        if (right && !is_undef(slit)) {
             translate([LEVER_RECV_X[0] - 1, slit[0], z0 - 1]) cube([LEVER_RECV_X[1] - LEVER_RECV_X[0] + 2, slit[1] - slit[0], BODY_IN.z - z0 + 2]);
             translate([LEVER_AXIS[0], slit[1] - 0.01, LEVER_AXIS[1]]) rotate([-90, 0, 0])
                 cylinder(d1 = loose + 2 * LEVER_GUIDE_CHAMFER, d2 = loose, h = LEVER_GUIDE_CHAMFER + 0.01, $fn = 24);
