@@ -1,7 +1,7 @@
 # Version Records
 
 実際の開発端末で確かめた環境の記録を置く。様式と判定語は [Version Record Template](../version-record-template.md) が正本である。
-種類ごとに今の版の記録を1つだけ置く。CI の再現は、各 Pull Request の check の結果が証拠である。
+今の版の記録は次の表のとおりである。
 
 | 記録 | Profile | 判定 | 検証日 |
 |---|---|---|---|
@@ -15,6 +15,5 @@
 ## 規則
 
 - 1つの記録は、1台の端末と、その端末が担う profile に対応させる。ある端末の記録を、別の端末の根拠にしない。
-- 新しい記録を足したら、同じ種類の前の記録は消し、この表を差し替える。
 - 秘密情報、個人名、端末名、個人の絶対 path、USB serial を記録しない。log の home directory の path は `<home>` などへ置き換える。
 - 証拠の file を Markdown 以外の拡張子で置かない（`docs/` の下は Markdown だけが公開の対象である）。log は記録の本文へ埋め込む。
