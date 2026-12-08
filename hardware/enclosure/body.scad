@@ -600,7 +600,7 @@ module lever_recv(right = false) {
     first = knuckle_gap(LEVER_KNUCKLES[0])[0];
     y_front = FIT + WALL - 0.01;                 // ふたの前の差し込む縁の内の面
     y_back = BODY_IN.y - FIT - WALL + 0.01;      // ふたの後ろの差し込む縁の内の面
-    w = need(CABLE_SLIT_W, "CABLE_SLIT_W");      // 線の切り込みが無ければ（TBD）、右の台も空けない（cable_slit と同じ）
+    w = right ? need(CABLE_SLIT_W, "CABLE_SLIT_W") : undef; // 切り込みは右だけ。無ければ（TBD）、右の台も空けない（cable_slit と同じ）
     slit = is_undef(w) ? undef : [SERVO_AXIS.y + LID_SLIT_Y - w / 2 - LEVER_GUIDE_SLIT_CLEAR,
                                   SERVO_AXIS.y + LID_SLIT_Y + w / 2 + LEVER_GUIDE_SLIT_CLEAR];
     loose = LEVER_PIN_D + LEVER_PIN_FIT[1];
