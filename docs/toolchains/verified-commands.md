@@ -52,7 +52,7 @@ firmware は `crates/deskcat-core` を path dependency で使う（[#915](https:
 
 ### flash と serial monitor
 
-ESP32 Flash / HIL profile の端末に限る。実機を駆動するので、[Hardware Safety Policy](../governance/hardware-safety-policy.md) の条件を満たしてから行う。
+ESP32 Flash / HIL profile の端末に限る。実機を駆動するので、[Hardware Safety Policy](../governance/hardware-safety-policy.md) の条件と、[ESP32 開発端末セットアップの「9. Flashへの移行」](../runbooks/esp32-development-machine-setup.md#9-flashへの移行) の前提を満たしてから行う。
 
 ```bash
 espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
@@ -68,7 +68,7 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 
 **今の tree で、Pi 上で確かめたコマンドは無い。**Raspberry Pi Direct Build profile の端末で走らせる場合も、検証済みとして扱わない。
 
-- 確かめた記録は、今は無い crate（`deskcat-serial`・`deskcat-protocol`。#903 で `apps/deskcatd` と `crates/deskcat-core` へ移した）の `cargo build`・`cargo fmt`・`cargo clippy`・`cargo test`（`-p` で1つずつ）である（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。
+- 確かめた記録は、今は無い crate（`deskcat-serial`・`deskcat-protocol`。#903 で `apps/deskcatd` と `crates/deskcat-core` へ移した）についてのもので、`deskcat-serial` の `cargo build`・`cargo clippy`・`cargo test`、`deskcat-protocol` の `cargo test`（どれも `-p`）と、`cargo fmt --all -- --check` である（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。
 - `-p deskcatd` は Pi Zero W で `cargo build` した記録がある（移す前の tree、`libssl-dev` が要る。[EXP-027](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)）。clippy と test の記録は無い。
 - Pi Zero W の使える memory は 426 MiB である。`-p` で 1 crate ずつ絞る。`--workspace` を一度に回したことは無い。
 - 実際の serial port と、ESP32 との通信は確かめていない。
