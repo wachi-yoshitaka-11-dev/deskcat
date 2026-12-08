@@ -584,7 +584,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - 変更は小さく保つ。見やすく、直しやすく、戻しやすくするためである。
 - 作業者がbuild・test・lintを走らせ、その出力をPull Request本文に示す。
 - 新しいcontextのsubagent（`.claude/agents/fresh-context-reviewer.md`）か`/code-review`で差分をレビューする。
-  subagentは`Bash`を持たずgitを使えないため、呼ぶ側がbaseとの差分を
+  subagentは`Bash`を持たずgitを使えないため、呼ぶ側がbaseとの差分（2巡目からは前の巡のheadからの差分も）を
   作業ツリーの外のfileに書き出し、そのpathを渡す。置き場所はセッションのscratchpadにする（subagentが許可なしで読める。ほかの場所は許可を求められ、backgroundのsubagentでは拒否されうる）。
   作業ツリーはレビューするheadと同じcommitにしておく。レビューの前に、呼ぶ側が`git status --porcelain --untracked-files=all`で、未commitの変更（staged、unstaged、追跡の外）が無いことを確かめる（subagentも`/code-review`も周りのコードを作業ツリーから読むので、未commitの変更があるとcommitと違う中身を読む）。
   差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を
@@ -598,17 +598,16 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **`/code-review`には`--max-findings all`を付ける。**付けないと件数の上限で切られ、残りの指摘が出ない。
 - 1巡は、レビューを1回走らせ、その指摘を直すまでとする。巡を重ねるのは危険度の高い変更でよく、
   すべてのPull Requestでは要らない。
-- **レビューの記録は、最後のcommitまで途切れずにつなぐ**（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの9）。
+- **レビューの記録は、最後のcommitまで途切れずにつなぐ**。
   - commitしてから、`/code-review`をsubagent（fork）の中で、範囲`A..B`を明示して走らせる。
     Aは前の記録の終わりのSHA（初回はPull Requestのbaseとのmerge-base）、BはHEADである。
     範囲は1回に1つだけ書く。`...`（3点）とPR番号での実行は記録に数えない。
-    **範囲は前の記録の終わりからつなぐ。**baseからの全体で走らせ直しても、見るのは全体の差分になる。
-    forkへの依頼の文に書いた注文（「指摘はこの範囲だけ」など）は、`/code-review`には届かない。
-    `/code-review`に渡るのは引数だけである（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)）。
+    **乗せ直した後（`develop`のmergeも同じ）は、新しいmerge-baseからheadまでを1回走らせてつなぐ。**
+    `/code-review`に渡るのは引数だけで、forkへの依頼の文の注文（「指摘はこの範囲だけ」など）は届かない。
   - **ターミナルのセッションは、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する。**
     付けないと、forkの中の`/code-review`がbackgroundで走る。Skillの結果がレビューの報告ではなく起動の
     知らせになり、記録に数えられない。`scripts/hooks/review_record.py`は、範囲`A..B`を渡したその形の実行を、始める前に止める。
-    desktopのCode tabのセッションは、付けなくても待つ形で走る（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)）。
+    desktopのCode tabのセッションは、付けなくても待つ形で走る。
     付けたセッションでは、Bashの`run_in_background`とbackgroundのsubagentが使えない。
   - **mainの文脈での実行と、ユーザーが打った`/code-review`は記録に数えない。**hookに
     `agent_id`も結果も届かず、レビューが終わったかを知る手段が無いためである。
@@ -630,11 +629,10 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     含み、範囲の終わりが昇格の範囲のcommitである記録があるときだけ通す（終わりが範囲の外の記録は数えない）。
   - **限界：**hookは、subagentが範囲の全部を実際に読んだかまでは確かめない。logへの書き込みを
     止めるのはうっかりの書き込みだけで、名前を組み立てるscriptを走らせるか、記録のhookに偽の入力を
-    流せば記録を偽れる（意図的な偽りは前提にしない）。所有者が画面から
-    mergeする経路はhookを通らず、CIは本文に書いた範囲を信じるしかない。CIはPull Request側の
-    workflowの版で動くので、workflowを書き換えたPull Requestは自分の検査を変えられる
-    （`.github/`は慎重に扱うpathなので、所有者の承認が要る）。hookが時間切れになると、
-    止める側に倒れない。rebaseすると前の範囲のSHAがheadの祖先でなくなり、つながらなくなる（レビューし直す）。
+    流せば記録を偽れる。所有者が画面から
+    mergeする経路はhookを通らない。CIはPull Request側の
+    workflowの版で動くので、workflowを書き換えたPull Requestは自分の検査を変えられる。
+    hookが時間切れになると、止める側に倒れない。
   - **hookが読まない呼び出し方：**hookはうっかりを防ぐもので、意図的な迂回は前提にしない。
     別のshell（`bash -c`、`pwsh -Command`、`cmd /c`など）に渡したcommandは、検査が呼び出しとして
     読み解かないので、通りうる。`GH`や`gh.exe`と書いた呼び出しも`gh`として読まないので、それでghが
@@ -908,7 +906,7 @@ headが`Review skipped`でも通る。base `main`の昇格も同じ検査を受�
 
 #### 昇格Pull Requestでの手動reviewと未解決thread
 
-**base が`main`のPull Request（`develop`からの昇格）について定める。**
+**base が`main`のPull Request（[Merge前の確認](#merge前の確認)と同じ）について定める。3〜5は昇格（headが`develop`）だけに当たり、6は`hotfix/`ではheadをそのbranchにする。**
 定めが無かったため、[#316](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/316)で
 手動reviewを2回投げる違反と、未解決を残してmergeしかける判断が起きた（追跡は[#327](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/327)）。
 
@@ -1086,7 +1084,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 
 - **`--base`の値そのもの。**存在するかだけを見る。`develop`と書くべきか`main`と
   書くべきかはそのPull Requestの目的で決まり、字句からは読めない。
-  **`--base main`は昇格では正しく、日常のPull Requestでは誤りである。**
+  **`--base main`は昇格と`hotfix/`でだけ正しい**（[Branches](#branches)）。
   hookが直すのは「省略して既定の`main`になる」であって、選び間違いではない
   （2026-08-28に[PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)が
   base `main`で作られ、変更まで1時間17分かかった）。
