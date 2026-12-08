@@ -69,6 +69,8 @@ function pi_holes() = [for (dx = [0, PI_HOLE_PITCH_SHORT], dy = [0, PI_HOLE_PITC
 
 // ESP32 の USB の線の受け。プラグの先に床から立てる柱2本で、線を挟んで横へずれないようにする
 // （上は開ける。線の重さをプラグに掛けないため）。
+// 組んだ現物：真ん中側（x の大きい側）の1本は線の道をふさいだので、線の下の面に合わせて切り、線を下から支える台にした
+// （#829 issuecomment-7454261744。高さは測っていない）。形は刷ったときのまま描く（params.scad の USB_FORK_H のコメント）。
 module usb_fork() {
     cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2;
     for (s = [-1, 1])
@@ -77,6 +79,7 @@ module usb_fork() {
 }
 
 // ESP32 の USB の線を、左の壁ぞいに支える爪。壁から出した L の形で、上を開けて線を落とし込む。
+// 組んだ現物では使わない部品である（線は床の上をまっすぐ後ろへ通す。判断：TL）。刷ってあるので形は残す。
 module usb_claws() {
     for (y = USB_CLAW_Y)
         translate([0, y - USB_CLAW_T / 2, USB_ROUTE_Z[0] - USB_CLAW_T]) {
@@ -432,7 +435,9 @@ module rear_lip() {
     translate([FIT, REAR_LIP_Y0, 0]) cube([BODY_IN.x - 2 * FIT, BODY_IN.y - REAR_LIP_Y0, WALL]);
 }
 
-// 板と、開口へ差し込む縁。ESP32 の USB の線を出す切り欠きを下の辺に開ける。
+// 板と、開口へ差し込む縁。電源の線（M-12001）を入れる切り欠き（cable_notch）を下の辺に開ける。
+// 組んだ現物では、#405 まで後ろの壁を外したまま使い、ESP32 の USB の線を後ろの開口から外へ出す。#405 の後は後ろの壁を戻し、
+// USB の線は胴の中にしまう（README の「組んだ現物との違い」と「安全」）。
 module rear_panel() {
     difference() {
         union() {
@@ -505,7 +510,8 @@ module servo_cutout() {
 // （判断：TL、2026-12-01。線の余りは assembly.scad の lcd_slack_checks）。
 // 正本は縁からとだけ書く。右の縁にしたのは選択で、頭の底の溝（軸の右）からいちばん近い縁であり、
 // 首がまっすぐのとき、切り込みの大部分が頭の下に隠れるため。束はそこから胴の中へ下り、頭の下の B2 へ行く。
-// 束は、切り込みの前の床に左右に並べた穴2つの間の橋へ結束バンドで留め、切り込みの前の縁へ寄せる（LCD_TIE_SLIT_SIDE）。
+// 束は、切り込みの前の床に左右に並べた穴2つの間の橋へねじりっこで留め、切り込みの前の縁へ寄せる（LCD_TIE_SLIT_SIDE。
+// 留め具は params.scad の LCD_TIE_* のコメント）。
 // 留め位置は軸から右へ LCD_TIE_SLIT_X。束の前後の位置は束の太さで決まる（切り込みの中で前後に動かない）。
 // servo の線がこの切り込みを通るかは、線が servo の本体から出る高さで決まる。高さと線の長さは記録が無いので、測って決める
 // （本体のうち胴の中にあるのは、底から SG90_F − FLOOR ＝ 約 14.6 まで。servo の下ではふたの下の面は BODY_IN.z で、
@@ -616,7 +622,9 @@ module check_layout() {
             ["LED の筒・本体・脚", [[min(LED_X) - r_led, max(LED_X) + r_led], [0, LED_BODY_BACK + LED_LEG_SPACE], [LED_Z - r_led, LED_Z + r_led]]],
             ["後ろの壁の差し込みの縁", [[0, BODY_IN.x], [REAR_LIP_Y0, BODY_IN.y], [0, WALL]]],
             ["Pi のピンの線の余裕", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [PI_STANDOFF_H + hp, PI_STANDOFF_H + hp + wp]]],
-            // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ
+            // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ。
+            // この3つの箱は前の道のまま。新しい道（README の「#405 の後の M-12001」。切り欠きの前で上がり、Pi の上を斜めに渡る道）は README の記述だけ。#405 の前の受けの PR で、道を箱にして
+            // J5_ROUTE_Z を確かめる（判断：TL、2026-12-07）
             ["電源の線の立ち上がり", [[NOTCH_X - POWER_CABLE_D / 2, NOTCH_X + POWER_CABLE_D / 2], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], [0, J5_ROUTE_Z[1]]]],
             ["電源の線の渡り", [[NOTCH_X - POWER_CABLE_D / 2, BODY_IN.x], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], J5_ROUTE_Z]],
             ["電源の線の右の壁の爪と線", [[BODY_IN.x - POWER_CABLE_D - 1 - USB_CLAW_T, BODY_IN.x], [min(J5_CLAW_Y) - USB_CLAW_T / 2, max(J5_CLAW_Y) + USB_CLAW_T / 2], [J5_ROUTE_Z[0] - USB_CLAW_T, J5_ROUTE_Z[1]]]],
@@ -641,6 +649,26 @@ module check_layout() {
         for (i = [0 : len(items) - 1], j = [0 : len(items) - 1])
             if (i < j && len([for (k = joined) if (k == [i, j]) k]) == 0)
                 assert(!hits(items[i][1], items[j][1]), str(items[i][0], " と ", items[j][0], " が重なる"));
+        // 組んだ現物の ESP32 の USB の線の道（判断：TL、2026-12-07）：プラグの先から、床の上をまっすぐ後ろの開口
+        // （後ろの壁は #405 まで外す）へ。x はプラグと曲げの空きの幅、z は B1 の上面から、上のプラグと曲げの箱の上の端まで
+        // （プラグの高さはモデルに無いので、プラグの箱と同じ見込みの幅で見る）。プラグの箱と受けの柱（線を支える）とは比べない
+        usb_run = [USB_SPACE[0], [USB_SPACE[1][0] + USB_PLUG_L, BODY_IN.y], [B1_SIZE.z, B1_SIZE.z + he + USB_CABLE_W]];
+        for (k = [0 : len(items) - 1]) if (k != 4 && k != 5)
+            assert(!hits(usb_run, items[k][1]), str("ESP32 の USB の線のまっすぐの道と ", items[k][0], " が重なる"));
+        echo(str("モデルの値（現物で確かめていない）：ESP32 の USB の線のまっすぐの道 x ", usb_run[0], "、y ", usb_run[1],
+                 "、z ", usb_run[2], "。受けの柱の後ろ（y ", USB_FORK_Y + USB_FORK_T / 2, "）から後ろの開口まで、下から支える物の無い長さ ",
+                 BODY_IN.y - (USB_FORK_Y + USB_FORK_T / 2)));
+        // servo の耳を留めた付属のねじ（長さの記録なし）の先が、ふたの下へ出る所の真下にある物（判断：TL、2026-12-06）。
+        // 下穴の点を上から見て含む箱のうち、いちばん高い上の端と、ふたの下の面（BODY_IN.z）までの空きを出す（servo の本体は除く）
+        for (s = [-1, 1]) {
+            ep = [SERVO_AXIS.x, servo_y + s * SG90_EAR_HOLE_PITCH / 2];
+            under = [for (k = [0 : len(items) - 1]) if (k != 9 && ep.x > items[k][1][0][0] && ep.x < items[k][1][0][1]
+                && ep.y > items[k][1][1][0] && ep.y < items[k][1][1][1]) k];
+            top = len(under) == 0 ? 0 : max([for (k = under) items[k][1][2][1]]);
+            echo(str("モデルの値（現物で確かめていない）：servo の耳の下穴（x ", ep.x, "、y ", ep.y, "）の真下の箱 ",
+                     [for (k = under) items[k][0]], "。いちばん高い上の端 ", top, "（無ければ床 0）、ふたの下の面までの空き ", BODY_IN.z - top,
+                     "。板どうしの線の束（箱に無い。B1 と B2 の間を渡りうる）の上の端 WIRE_TOP までは ", BODY_IN.z - WIRE_TOP));
+        }
         // Q1 の本体（座りが未定なので上端は最大の PROTO02_Q1_H）：PROTO02_PART_H を PROTO02_Q1_H 以上で数えるので、
         // Q1 と J8・W1 の線の曲げの箱（items[18]）は作り方の上で重ならない。Q1 は、z が PROTO02_UPPER_Z0 より下の分が
         // 部品の下の箱（items[8]）に、上の分が上の部品と線の箱（items[19]）に入る
