@@ -583,15 +583,16 @@ module pin_hole(y0, len, d, up) {
 function knuckle_gap(k) = [k[0] - FIT, k[1] + FIT];
 
 // ふたの板の切り欠き（左）。レバーの受けを、板の上からふたの下の軸へ通す。
-// あわせて、ふたの前の差し込む縁に、軸と同じ高さの穴を開ける（軸をふたの前からまっすぐ差すため）
+// あわせて、ふたの前と後ろの差し込む縁に、軸と同じ高さの穴を開ける（前は軸をまっすぐ差すため、後ろは軸を押し出して抜くため）
 module lever_notches() {
     for (k = LEVER_KNUCKLES) let(g = knuckle_gap(k))
         translate([LEVER_NOTCH_X[0], g[0], BODY_IN.z - 1]) cube([LEVER_NOTCH_X[1] - LEVER_NOTCH_X[0], g[1] - g[0], FLOOR + 2]);
     pin_hole(-WALL - 1, LEVER_RECV_Y[0] + WALL + 1.01, LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
+    pin_hole(LEVER_RECV_Y[1] - 0.01, BODY_IN.y + WALL + 1 - LEVER_RECV_Y[1], LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
 }
 
 // ふたの板の下の軸の受け（左）。レバーの受けの所は切り欠く。軸の穴は前から開け、いちばん前の区間だけきつい径にする
-// （軸が抜けないため）。後ろの端は閉じる。ふたは上の面を下にして刷るので、穴は −z へ尖らせる
+// （軸が抜けないため）。後ろの端まで通す。ふたは上の面を下にして刷るので、穴は −z へ尖らせる
 module lever_recv() {
     z0 = LEVER_AXIS[1] - LEVER_KNUCKLE_R;
     first = knuckle_gap(LEVER_KNUCKLES[0])[0];
@@ -600,7 +601,7 @@ module lever_recv() {
         for (k = LEVER_KNUCKLES) let(g = knuckle_gap(k))
             translate([LEVER_NOTCH_X[0] - 1, g[0], z0 - 1]) cube([LEVER_NOTCH_X[1] - LEVER_NOTCH_X[0] + 2, g[1] - g[0], BODY_IN.z - z0 + 2]);
         pin_hole(LEVER_RECV_Y[0] - 1, first - LEVER_RECV_Y[0] + 1, LEVER_PIN_D + LEVER_PIN_FIT[0], [0, -1]);
-        pin_hole(first - 0.01, LEVER_RECV_Y[1] - LEVER_RECV_BACK - first, LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
+        pin_hole(first - 0.01, LEVER_RECV_Y[1] + 1 - first, LEVER_PIN_D + LEVER_PIN_FIT[1], [0, -1]);
     }
 }
 
@@ -677,7 +678,7 @@ for (i = [0 : len(LEVER_BUMP_Y) - 1]) {
 }
 assert(LEVER_BUMP_H < VENT_W && LEVER_BUMP < VENT_GROOVE_D, "止めの出っ張りが、通気の穴（溝）に入らない");
 assert(LEVER_PIN_FIT[0] <= LEVER_PIN_FIT[1], "軸の穴の径の足しが、きつい径 ≦ ゆるい径 になっていない");
-for (k = LEVER_KNUCKLES) assert(k[0] - FIT > LEVER_RECV_Y[0] && k[1] + FIT < LEVER_RECV_Y[1] - LEVER_RECV_BACK, "レバーの受けが、ふたの受けの範囲の外に出る");
+for (k = LEVER_KNUCKLES) assert(k[0] - FIT > LEVER_RECV_Y[0] && k[1] + FIT < LEVER_RECV_Y[1], "レバーの受けが、ふたの受けの範囲の外に出る");
 
 // --- 確かめ -----------------------------------------------------------------
 
