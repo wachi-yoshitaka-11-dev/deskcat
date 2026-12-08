@@ -62,7 +62,7 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 主張するのは書き込みと起動までで、周辺回路と servo は含まない。
 
 - chip の識別は `esptool` で行う。`espflash` では代わりにならない（[ESP32 Rust Toolchain](esp32-rust-toolchain.md#chip-識別の満たし方)）。
-- USB の抜き差しで電源を入れ直したあと、firmware が定常状態に着くことは確かめた（`reset_reason=power_on`、3回。書き込み直しはしていない。[2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。起動の出力そのもの（ROM の boot banner など）は取れない。host 側の serial port は USB の enumerate の後にしか無いためである。
+- USB の抜き差しで電源を入れ直したあと firmware が定常状態に着くこと（`reset_reason=power_on`、3回）は、2026-08-29 に、8月に書き込んだ firmware で確かめた（今の製品 build ではない。[2026-08-29 追加検証](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md#2026-08-29-追加検証usb-の抜き差しによる電源再投入)）。起動の出力そのもの（ROM の boot banner など）は取れない。host 側の serial port は USB の enumerate の後にしか無いためである。
 
 ## Raspberry Pi
 
