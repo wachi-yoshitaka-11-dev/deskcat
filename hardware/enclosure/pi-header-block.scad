@@ -1,0 +1,119 @@
+// Pi の 40 pin header の押さえ（#829）。寸法は params.scad の「Pi の 40 pin header の押さえ」の節。
+// header の樹脂の上に載る1つのブロック。使わない pin を穴でつかみ、差し込み口（X1〜X3）は窪みに入れて、
+// 窪みの天井で口の浮きを止める。窪みとのあいだの壁が刷れない薄さになる所は、壁を抜いて窪みを横へ開く。
+// 座標はブロックの中（params.scad）。刷るときは天井を下にする（STL もこの向きで出す）。
+//
+// 出力：
+//   openscad -D 'PART="block"' -o pi-header-block.stl pi-header-block.scad
+//   openscad -D 'PART="test"'  -o pi-header-block-test.stl pi-header-block.scad
+include <params.scad>
+
+PART = "block";
+$fn = 24;
+
+E = 0.01;
+BLK_H = HDR_BLK_POCKET_H + HDR_BLK_CEIL;
+hx = HDR_BASE.x / 2 + HDR_BLK_OVER;
+hy = HDR_BASE.y / 2 + HDR_BLK_OVER;
+function in_list(n, l) = len([for (m = l) if (m == n) m]) > 0;
+GRIP = [for (n = [1 : 40]) if (!in_list(n, HDR_USED) && !in_list(n, HDR_DROP)) n];
+
+// 選んだ値が段のどれかであること
+function on_step(v, l) = len([for (s = l) if (abs(s - v) < 1e-6) s]) == 1;
+assert(on_step(HDR_HOLE_D, HDR_HOLE_STEPS), str("HDR_HOLE_D が段に無い：", HDR_HOLE_D));
+assert(on_step(HDR_POCKET_W, HDR_POCKET_STEPS), str("HDR_POCKET_W が段に無い：", HDR_POCKET_W));
+assert(on_step(HDR_SLOT_W, HDR_SLOT_STEPS), str("HDR_SLOT_W が段に無い：", HDR_SLOT_W));
+// 口がいちばん浮いても、pin が口の中に HDR_PIN_KEEP 以上残る
+LIFT_MAX = HDR_BLK_POCKET_H + HDR_BLK_PRINT_TOL - HSG_L[0];
+assert(HDR_HSG_PIN_IN - LIFT_MAX >= HDR_PIN_KEEP, str("口の浮きが大きすぎる：", LIFT_MAX));
+// 窪みは口の長さの上限より深い（ブロックが口を押し下げない）
+assert(HDR_BLK_POCKET_H - HDR_BLK_PRINT_TOL >= HSG_L[1], "窪みが口の長さの上限より浅い");
+// 穴は pin の先より深い
+assert(HDR_BLK_HOLE_H >= HDR_PIN_GRIP[1] + HDR_BLK_PRINT_TOL, "pin の穴が浅い");
+// 溝は線を通し、口（幅の下限）は通さない
+assert(HDR_SLOT_STEPS[0] >= HSG_WIRE_D - HDR_BLK_PRINT_TOL / 2 && HDR_SLOT_STEPS[len(HDR_SLOT_STEPS) - 1] < HSG_W[0],
+       "溝の段が線の外径か口の幅に合わない");
+assert(len(GRIP) == 29, str("つかむ pin の数：", len(GRIP)));
+
+// 空洞の部品1つ：[x0, x1, y0, y1]（窪みと、つかまない pin の逃げ）
+function feat(n) = let(w = in_list(n, HDR_USED) ? HDR_POCKET_W : HDR_BLK_CLEAR_D)
+    [hdr_x(n) - w / 2, hdr_x(n) + w / 2, hdr_y(n) - w / 2, hdr_y(n) + w / 2];
+CAV = [for (n = concat(HDR_USED, HDR_DROP)) n];
+// 空洞の断面。窪み・逃げの四角と、外形の外の枠を合わせ、あいだに残る 2 × HDR_BLK_WALL_MIN より細い肉を埋める
+// （閉じる操作：外へ広げてから同じだけ縮める）。薄い壁は抜けて窪みが横へ開き、天井から下がる細い柱も残らない
+module cavity2d() {
+    intersection() {
+        offset(r = -HDR_BLK_WALL_MIN) offset(r = HDR_BLK_WALL_MIN) union() {
+            for (n = CAV) let(r = feat(n)) translate([r[0], r[2]]) square([r[1] - r[0], r[3] - r[2]]);
+            difference() { square([2 * hx + 8, 2 * hy + 8], center = true); square([2 * hx, 2 * hy], center = true); }
+        }
+        square([2 * hx + 2, 2 * hy + 2], center = true);
+    }
+}
+// 天井の溝の断面。口の真上から、窪みが開いた側（奇数の列は −x、偶数の列は +x）の外までの溝を、空洞と同じく
+// 外形の外の枠と合わせて閉じる（溝どうし・溝と外形のあいだの 2 × HDR_BLK_WALL_MIN より細い天井を残さない）
+module slot2d() {
+    w = max(HDR_SLOT_STEPS);  // どの段を選んでも同じ形になるよう、閉じる判定は段の上限の幅で行う
+    intersection() {
+        union() {
+            offset(r = -HDR_BLK_WALL_MIN) offset(r = HDR_BLK_WALL_MIN) union() {
+                for (n = HDR_USED) hull() for (x = [hdr_x(n), sign(hdr_x(n)) * (hx + 2)])
+                    translate([x, hdr_y(n)]) circle(d = w);
+                difference() { square([2 * hx + 8, 2 * hy + 8], center = true); square([2 * hx, 2 * hy], center = true); }
+            }
+        }
+        square([2 * hx + 2, 2 * hy + 2], center = true);
+    }
+    for (n = HDR_USED) hull() for (x = [hdr_x(n), sign(hdr_x(n)) * (hx + 2)]) translate([x, hdr_y(n)]) circle(d = HDR_SLOT_W);
+}
+module cavity() { translate([0, 0, -E]) linear_extrude(HDR_BLK_POCKET_H + E) cavity2d(); }
+
+module block() {
+    difference() {
+        translate([-hx, -hy, 0]) cube([2 * hx, 2 * hy, BLK_H]);
+        cavity();
+        for (n = GRIP) translate([hdr_x(n), hdr_y(n), -E]) cylinder(d = HDR_HOLE_D, h = HDR_BLK_HOLE_H + E);
+        // 天井の溝
+        translate([0, 0, HDR_BLK_POCKET_H - E]) linear_extrude(HDR_BLK_CEIL + 2 * E) slot2d();
+    }
+}
+
+// 試しの部品。どれも刷る向きで出す（穴・窪み・溝は上へ開く）。上の面に段の値 × 100 の数字を刻む
+TAB = 6;   // 数字を刻む札の長さ
+module label(v, top) { translate([0, 0, top - 0.4]) linear_extrude(0.4 + E) text(str(round(v * 100)), size = 2.6, halign = "center", valign = "center"); }
+// pin の穴：2 × 2 の 4 穴（ブロックと同じピッチ・深さ。止まり穴）
+module test_hole(d) {
+    h = HDR_BLK_HOLE_H + HDR_BLK_CEIL;
+    difference() {
+        translate([-HDR_PITCH - 1.5, -HDR_PITCH - 1.5 - TAB, 0]) cube([2 * HDR_PITCH + 3, 2 * HDR_PITCH + 3 + TAB, h]);
+        for (i = [-1, 1], j = [-1, 1]) translate([i * HDR_PITCH / 2, j * HDR_PITCH / 2, HDR_BLK_CEIL])
+            cylinder(d = d, h = HDR_BLK_HOLE_H + E);
+        translate([0, -HDR_PITCH - 1.5 - TAB / 2, 0]) label(d, h);
+    }
+}
+// 窪み：四角の筒（高さ 6、底は開く）。口を上から入れて確かめる
+module test_pocket(w) {
+    difference() {
+        translate([-w / 2 - 1.2, -w / 2 - 1.2 - TAB, 0]) cube([w + 2.4, w + 2.4 + TAB, 6]);
+        translate([-w / 2, -w / 2, -E]) cube([w, w, 6 + 2 * E]);
+        translate([0, -w / 2 - 1.2 - TAB / 2, 0]) label(w, 6);
+    }
+}
+// 溝：天井と同じ厚みの板に、+y の端まで開いた溝
+module test_slot(w) {
+    difference() {
+        translate([-4, -4 - TAB, 0]) cube([8, 8 + TAB, HDR_BLK_CEIL]);
+        translate([-w / 2, 0, -E]) cube([w, 4 + E, HDR_BLK_CEIL + 2 * E]);
+        translate([0, -4 - TAB / 2, 0]) label(w, HDR_BLK_CEIL);
+    }
+}
+module tests() {
+    for (i = [0 : len(HDR_HOLE_STEPS) - 1]) translate([i * 12, 0, 0]) test_hole(HDR_HOLE_STEPS[i]);
+    for (i = [0 : len(HDR_POCKET_STEPS) - 1]) translate([i * 9, 24, 0]) test_pocket(HDR_POCKET_STEPS[i]);
+    for (i = [0 : len(HDR_SLOT_STEPS) - 1]) translate([i * 12, 44, 0]) test_slot(HDR_SLOT_STEPS[i]);
+}
+
+// 刷る向き：天井を下に
+if (PART == "block") translate([0, 0, BLK_H]) mirror([0, 0, 1]) block();
+else if (PART == "test") tests();
+else if (PART == "view") block();
