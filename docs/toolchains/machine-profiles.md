@@ -1,10 +1,5 @@
 # Machine Profiles
 
-> 状態: Accepted policy
-> 日付: 2026-07-27
-> 更新: 2026-08-07 標準OSを追加（[当時の標準OSの決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0005-standard-development-os.md)、判断日2026-08-06）
-> 更新: 2026-08-07 検証script実行 runtime を追加（[当時の検証scriptの言語の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0006-validation-script-language.md)、判断日2026-08-06）
-
 DeskCat は複数端末で作業する。すべての端末へ同じツールを導入せず、担当する作業に必要な最小環境だけを用意する。
 
 ## 標準OS
@@ -13,14 +8,7 @@ DeskCat は複数端末で作業する。すべての端末へ同じツールを
 Windows は support 対象外であり、DeskCat の検証根拠として扱わない。macOS は #913 の標準 OS の決定で判断していない。
 Raspberry Pi 側の 2 profile は対象外で、引き続き Raspberry Pi OS を使う。
 
-Docker 上の Linux を使ってよいのは、USB を必要としない作業だけである。
-
-| 作業 | Docker 上の Linux | 理由 |
-|---|---|---|
-| 文書検証、Markdown link 検査 | 使ってよい | USB と実機を触らない |
-| host Rust の build、test、lint | 使ってよい | USB と実機を触らない |
-| ESP32 の build-only 検証 | 使ってよい | flash しないため USB を必要としない |
-| flash、serial monitor、実機試験 | **使わない** | 実機の USB device と board identity を直接確認する必要があるため、実機 Linux に限る。VM と container 上での実行は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により対象外である |
+Docker 上の Linux を使ってよいのは、USB を必要としない作業だけである（下の表の各 profile の欄）。flash、serial monitor、実機試験は、USB device と board identity を直接確かめるため、実機 Linux に限る。
 
 Docker、VM、実機のいずれで実行したかは、[Version Record Template](version-record-template.md) の
 `Container / VM / native:` へ記録する。container で得た結果を、実機の根拠として扱わない。
@@ -40,14 +28,10 @@ OS は上記の標準OSに従う。次の表は、標準OS の上で profile ご
 | ESP32 Flash / HIL | flash、serial monitor、実機検証 | ESP32 Build 要件、`espflash`、`libudev` と USB permission、対象ボード、人間の監視。**実機 Linux に限る** | 未確認の周辺回路やサーボ出力、VM と container 上での実行 |
 | Raspberry Pi Runtime | `deskcatd` の実行、実機ログ | Pi Zero W、対応 Raspberry Pi OS、Rust 実行物、Git または配布物 | ESP32 toolchain |
 | Raspberry Pi Direct Build | Pi 上での最小 build 検証 | Runtime 要件、Rust stable、Cargo、native linker、空き容量 | Cross compiler |
-| CAD（候補） | 筐体の 3D モデル（`hardware/enclosure/`）の編集と、印刷用の STL の出力 | Docs / Review 要件、OpenSCAD（CLI で STL を出す）。USB 不要のため Docker 上の Linux でもよい。2026-11-29 に開発の container で OpenSCAD 2021.01 を確かめた（[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7249730316)） | Rust、ESP-IDF、USB ドライバ、実機、slicer と印刷機（印刷は人が行う） |
+| CAD（候補） | 筐体の 3D モデル（`hardware/enclosure/`）の編集と、印刷用の STL の出力 | Docs / Review 要件、OpenSCAD（CLI で STL を出す）。USB 不要のため Docker 上の Linux でもよい | Rust、ESP-IDF、USB ドライバ、実機、slicer と印刷機（印刷は人が行う） |
 | CI | 再現可能な自動検証 | 固定 runner（`ubuntu-24.04`）、pin 済み action、秘密情報を使わない build | flash と無人実機駆動 |
 
-`python3` は文書検証 script（`scripts/*.py`）の実行に必要である。標準OSである実機 Linux には既に存在する。
-macOS は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) で判断していないため、ここでも前提に置かない。
-[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) に従い、これらの script は標準ライブラリだけを使うため、
-package の追加導入も virtualenv も要らない。ESP32 Build 以降の profile は ESP-IDF が Python を必須化するため、
-別途導入する必要はない。
+`python3` は文書検証 script（`scripts/*.py`）に要る。script は標準ライブラリだけを使うので、package の追加も virtualenv も要らない（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
 
 一台の端末が複数 profile を兼ねてもよい。ただし、その場合も各 profile の検証結果を区別する。
 
