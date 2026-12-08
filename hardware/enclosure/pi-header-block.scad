@@ -23,7 +23,8 @@ GRIP = [for (n = [1 : 40]) if (!in_list(n, HDR_USED) && !in_list(n, HDR_DROP)) n
 // 選んだ値が段のどれかであること
 function on_step(v, l) = len([for (s = l) if (abs(s - v) < 1e-6) s]) == 1;
 assert(on_step(HDR_HOLE_D, HDR_HOLE_STEPS), str("HDR_HOLE_D が段に無い：", HDR_HOLE_D));
-assert(on_step(HDR_POCKET_W, HDR_POCKET_STEPS), str("HDR_POCKET_W が段に無い：", HDR_POCKET_W));
+// 窪みは口の幅の上限より広い（名目）
+assert(HDR_POCKET_W > HSG_W[1], "窪みが口の幅の上限より狭い");
 assert(on_step(HDR_SLOT_W, HDR_SLOT_STEPS), str("HDR_SLOT_W が段に無い：", HDR_SLOT_W));
 // 口がいちばん浮いても、pin が口の中に HDR_PIN_KEEP 以上残る
 LIFT_MAX = HDR_BLK_POCKET_H + HDR_BLK_PRINT_TOL - HSG_L[0];
@@ -92,12 +93,10 @@ module block(sw = HDR_SLOT_W, hd = HDR_HOLE_D) {
     }
 }
 
-// 試しの部品。どれも刷る向きで出す（穴・筒は上へ開く）。段の番号（1 から。1 がいちばん細い）を太字1字で刻む
+// 試しの部品（pin の穴）。刷る向きで出す（穴は上へ開く）。段の番号（1 から。1 がいちばん細い）を太字1字で刻む
 // （ノズル 0.4 で字の線とすき間がつぶれない大きさ。値の数字は字が細くなるので刻まない）
-TAB = 6;   // 窪みの部品の、番号を刻む札の長さ
 LABEL_SZ = 4;
 module label2d(i) { text(str(i), size = LABEL_SZ, font = "Liberation Sans:style=Bold", halign = "center", valign = "center", $fn = 16); }
-module label(i, z) { translate([0, 0, z]) linear_extrude(0.4 + E) label2d(i); }
 // pin の穴：2 × 2 の 4 穴（ブロックと同じピッチ・深さ・外形からの幅。止まり穴）。header の上で隣の pin に当たらないよう、
 // 外形は穴の組の中心から ±hx（ブロックと同じ）。番号は、穴の壁を薄くしないよう、閉じた端の面（ベッドの面）に裏返して刻む
 module test_hole(d, i) {
@@ -109,17 +108,8 @@ module test_hole(d, i) {
         translate([0, 0, -E]) linear_extrude(0.4 + E) mirror([1, 0, 0]) label2d(i);
     }
 }
-// 窪み：四角の筒（高さ 6、底は開く）。口を上から入れて確かめる
-module test_pocket(w, i) {
-    difference() {
-        translate([-w / 2 - 1.2, -w / 2 - 1.2 - TAB, 0]) cube([w + 2.4, w + 2.4 + TAB, 6]);
-        translate([-w / 2, -w / 2, -E]) cube([w, w, 6 + 2 * E]);
-        translate([0, -w / 2 - 1.2 - TAB / 2, 0]) label(i, 6 - 0.4);
-    }
-}
 module tests() {
     for (i = [0 : len(HDR_HOLE_STEPS) - 1]) translate([i * 9, 0, 0]) test_hole(HDR_HOLE_STEPS[i], i + 1);
-    for (i = [0 : len(HDR_POCKET_STEPS) - 1]) translate([i * 9, 14, 0]) test_pocket(HDR_POCKET_STEPS[i], i + 1);
 }
 
 // 刷る向き：天井を下に
