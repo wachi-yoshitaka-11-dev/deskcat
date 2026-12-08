@@ -574,8 +574,8 @@ check_cable_slit();
 module mirror_x() { translate([BODY_IN.x, 0, 0]) mirror([1, 0, 0]) children(); }
 
 // y の向きの軸の穴。横に刷るので、上を尖らせたしずくの形にする。up は刷るときの上の向き（x と z の面の単位ベクトル）
-module pin_hole(y0, len, d, up, dz = 0) {
-    translate([LEVER_AXIS[0], y0, LEVER_AXIS[1] + dz]) rotate([-90, 0, 0]) linear_extrude(len)
+module pin_hole(y0, len, d, up) {
+    translate([LEVER_AXIS[0], y0, LEVER_AXIS[1]]) rotate([-90, 0, 0]) linear_extrude(len)
         hull() { circle(d = d, $fn = 24); translate([up[0], -up[1]] * d / 2 * sqrt(2)) square(0.01, center = true); }
 }
 
@@ -594,7 +594,7 @@ module lever_notches() {
 // ふたの板の下の軸の受け（左。right で右）。レバーの受けの所は切り欠く。軸の穴は前から開け、いちばん前の区間だけきつい径にする
 // （軸が前へも後ろへも抜けないため）。後ろの端まで通す。ふたは上の面を下にして刷るので、穴は −z へ尖らせる。
 // 受けの後ろの端は、ふたの後ろの差し込む縁までつなぐ（縁の穴の下の肉を足すため）。
-// 受けの前には、ふたの前の差し込む縁まで、同じ穴の通った導きの台を付ける。右は線の切り込みの所を空け、後ろの区間の入口を面取りする
+// 受けの前には、ふたの前の差し込む縁まで、同じ穴の通った導きの台を付ける。右は線の切り込みの所を空け、その前後の区間の入口を面取りする
 module lever_recv(right = false) {
     z0 = LEVER_AXIS[1] - LEVER_KNUCKLE_R;
     first = knuckle_gap(LEVER_KNUCKLES[0])[0];
@@ -614,6 +614,8 @@ module lever_recv(right = false) {
             translate([LEVER_RECV_X[0] - 1, slit[0], z0 - 1]) cube([LEVER_RECV_X[1] - LEVER_RECV_X[0] + 2, slit[1] - slit[0], BODY_IN.z - z0 + 2]);
             translate([LEVER_AXIS[0], slit[1] - 0.01, LEVER_AXIS[1]]) rotate([-90, 0, 0])
                 cylinder(d1 = loose + 2 * LEVER_GUIDE_CHAMFER, d2 = loose, h = LEVER_GUIDE_CHAMFER + 0.01, $fn = 24);
+            translate([LEVER_AXIS[0], slit[0] + 0.01, LEVER_AXIS[1]]) rotate([90, 0, 0])      // 前の区間の入口（後ろから押し出すとき）
+                cylinder(d1 = loose + 2 * LEVER_GUIDE_CHAMFER, d2 = loose, h = LEVER_GUIDE_CHAMFER + 0.01, $fn = 24);
         }
     }
 }
@@ -622,7 +624,7 @@ module lever_recv(right = false) {
 // 外の面（x ＝ −WALL − FIT − LEVER_T）をベッドに寝かせて刷るので、軸の穴は +x へ尖らせる
 module lever(gap) {
     x0 = -WALL - FIT - LEVER_T;           // 外の面
-    top0 = BODY_IN.z + FLOOR;             // ふたの上の面。上の板がふたに載ったとき、軸の穴がふたの穴と同じ高さになる
+    top0 = BODY_IN.z + FLOOR + LEVER_TOP_FLOAT; // ふたの上の面から LEVER_TOP_FLOAT 上
     top1 = top0 + LEVER_TOP_T;
     claw1 = -FLOOR - gap;                 // 爪の上の面
     claw0 = claw1 - LEVER_CLAW_T;
