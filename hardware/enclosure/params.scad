@@ -721,7 +721,8 @@ LEGS = [[FORE_PTS, FORE_RZ], [mirror_pts(FORE_PTS), FORE_RZ], [HIND_PTS, HIND_RZ
 // 数（力、応力、開く角）は #829 の記録（lid-press-count の追記36・38・39）。ここには写さない。
 LEVER_PIN_D = 1.75;         // [資料] フィラメントの径（品の表示）
 LEVER_PIN_FIT = [0.1, 0.3]; // [選択] 軸の穴の径の足し [ふたの前の受け（使ううちに軸が前後へずれないきつい径）, レバーとほかの受け（回るゆるい径）]。
-                            // 試しの板（PART="pin_test"）で選び、選んだ値に書き換えてから、ふたとレバーを出し直す（README）
+                            // 試しの板（PART="pin_test"）の穴の番号で選ぶ（README）。選んだ穴の番号を受けたら、セッションが手元でその径の STL を出し直して渡す。
+                            // LEVER_PIN_FIT の値は、後の PR で repo へ戻す。渡すときは、元の commit と値を #829 のコメントに残す
 LEVER_PIN_TEST = [0.1, 0.2, 0.3, 0.4]; // [選択] 試しの板の穴の径の足し
 LEVER_PIN_TEST_PITCH = 7;   // [選択] 試しの板の受けの間隔（受けの幅 4.7 に、受けの間の隙を足した）
 LEVER_AXIS = [12.6, BODY_IN.z - 2];    // [選択] 軸の中心 [x, z]。爪の先（LEVER_HOOK_TIP）より内に置き、押し上げが閉じる向きに回すようにする
