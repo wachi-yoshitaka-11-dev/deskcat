@@ -37,7 +37,7 @@ gh issue view <番号> --json body --jq .body | grep -n "^\s*- \[[ x]\]"
 ## push前
 
 ```bash
-python3 scripts/test_hooks.py && python3 scripts/test_check_wiring_figure_sync.py
+python3 scripts/test_hooks.py
 python3 scripts/test_link_validators.py && python3 scripts/test_pages_guards.py
 python3 scripts/test_instruction_entrypoint.py
 python3 scripts/validate_doc_links.py && python3 scripts/validate_instruction_entrypoint.py

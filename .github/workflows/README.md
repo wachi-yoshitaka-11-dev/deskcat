@@ -36,16 +36,12 @@ top-level directoryを列挙すると検査対象と起動条件がずれる。�
 - 範囲の各commitに含まれる`Closes #N`等を`scripts/report_promotion_closing_keywords.py`で検出し、**報告だけ行う。**mergeを止めない。
 - 範囲の各commitを読むため`fetch-depth: 0`、tokenをscriptから読めないよう`persist-credentials: false`を指定する。
 
-### `wiring-figure-sync.yml` — 配線の記録と配線図の同期確認
+### `wiring-figure-sync.yml` — ブレッドボードの配線図の生成物の確認
 
-- base が`develop`のPull Requestだけで起動する。**`main`への昇格では走らせない。**範囲に多くのcommitを含み、`develop`で通った変更を再検査しても得るものが無く、過去の範囲のずれで昇格が止まるためである。
-- `docs/hardware/experiment-log.md`の`Wiring revision`の行が追加・変更され、
-  `hardware/breadboard/layout.svg`が同じ範囲で変わっていなければ、`scripts/check_wiring_figure_sync.py`が落とす（[#512](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/512)）。
-- 図に関係しない変更は、Pull Request本文の`Wiring-Figure: not-applicable <理由>`
-  （理由10字以上）だけで通す。commit messageは読まない。Pull Request本文は環境変数で渡し、宣言の行を探すためだけに読む。
-- Pull Request本文の編集（`edited`）でも走り直す。落ちた後に本文へ宣言を足せば通る。
-- 判定は字句だけである。図の内容が記録と合うかは判定しない。
-- merge baseを求めるため`fetch-depth: 0`、tokenをscriptから読めないよう`persist-credentials: false`を指定する。
+- base が`develop`のPull Requestだけで起動する。required は`develop`だけに置く（`../REPOSITORY_SETTINGS.md`）。
+- `python3 -I hardware/breadboard-rebuild/generate.py --check`で、配置の検査を通り、`layout.svg`と`wiring-table.md`が生成し直した内容と一致することを確かめる。
+- `cmp`で、`hardware/breadboard/layout.svg`が`hardware/breadboard-rebuild/layout.svg`の写しであることを確かめる。
+- PR側のscriptを実行するため、tokenをscriptから読めないよう`persist-credentials: false`を指定する。
 
 ### `review-coverage.yml` — レビューの範囲のつながり
 

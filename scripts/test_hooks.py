@@ -845,7 +845,6 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "hardware/deskcat.kicad_pro",
             "hardware/fp-lib-table",
             "hardware/sym-lib-table",
-            "scripts/check_wiring_figure_sync.py",
         ]
         for name in targets:
             with self.subTest(name=name):
