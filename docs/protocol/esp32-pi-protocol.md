@@ -1395,7 +1395,7 @@ PiとESP32が同じ実装を共有していない（Pi側は`apps/deskcatd`の`P
 **実機上でのfixture実行はまだ行っていない。**`v: 1`が確定版を意味するのは、共有fixtureの3群に両側のparserが合格し、
 Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定後に作って合格した時点である（[§11](#11-versioning)）。
 
-作成作業は[初期Issue](../backlog/initial-issues.md)の#9が着手し、Framing／parse群は#10が完了させた。
+作成作業は[初期Issue](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/backlog/initial-issues.md)の#9が着手し、Framing／parse群は#10が完了させた。
 `PROTO-TBD-016`はprotocol側の未決事項としての追跡であり、
 実施Issueを別に立てるものではない。
 
