@@ -1,6 +1,6 @@
 # ハードウェア設計データ
 
-このディレクトリは編集可能な図面を置く。型番、GPIO、抵抗値、電源条件、安全制限、実験結果の正本は [`docs/hardware/`](../docs/hardware/README.md) にある。**配線を変える PR は、同じ PR で KiCad 回路図とブレッドボード配線図も更新する。** ブレッドボードの配置は [`breadboard-rebuild/generate.py`](breadboard-rebuild/generate.py) のデータで変え、生成し直して `breadboard/layout.svg` へ写す。生成物か写しが一致しない PR は CI（`Wiring figure sync`）が落とす。配線の記録だけを変えて図を変えない PR は CI では止まらず、人が見る。 **図は最終的な配線を描く。測定のためだけの一時配線は描かない。** 図は 3 つ（`breadboard/layout.svg`、`universal-board/` の電源の基板の図、`overview/layout.svg`）である。電源の基板の図は計画で、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で付けた後に現物と照合して完成図にする。`overview/layout.svg` は最終形のつながりを回路図の netlist から生成する。この検査は KiCad 回路図を見ない。論理接続が変わる場合の KiCad 回路図の更新は人が行う。 図と正本が食い違う場合は変更を止めて照合する。
+このディレクトリは編集可能な図面を置く。型番、GPIO、抵抗値、電源条件、安全制限、実験結果の正本は [`docs/hardware/`](../docs/hardware/README.md) にある。**配線を変える PR は、同じ PR で KiCad 回路図とブレッドボード配線図も更新する。** ブレッドボードの配置は [`breadboard-rebuild/generate.py`](breadboard-rebuild/generate.py) のデータで変え、生成し直して `breadboard/layout.svg` へ写す。生成物か写しが一致しない PR は CI（`Wiring figure sync`）が落とす。CI が止めない場合と、その確かめ方は [CONTRIBUTING](../CONTRIBUTING.md) の「ハードウェア実験」にある。 **図は最終的な配線を描く。測定のためだけの一時配線は描かない。** 図は 3 つ（`breadboard/layout.svg`、`universal-board/` の電源の基板の図、`overview/layout.svg`）である。電源の基板の図は計画で、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で付けた後に現物と照合して完成図にする。`overview/layout.svg` は最終形のつながりを回路図の netlist から生成する。この検査は KiCad 回路図を見ない。論理接続が変わる場合の KiCad 回路図の更新は人が行う。 図と正本が食い違う場合は変更を止めて照合する。
 
 | データ | 対象と状態 |
 | --- | --- |

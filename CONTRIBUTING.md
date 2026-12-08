@@ -383,7 +383,7 @@ Servoの行は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md
 
 **配線を変えたら、同じPull Requestでブレッドボード配線図も更新する**（`hardware/README.md`）。**図は最終的な配線を描く。測定のためだけの一時配線は描かない。**ブレッドボードの配置は`hardware/breadboard-rebuild/generate.py`のデータで変え、`layout.svg`と`wiring-table.md`を生成し直して`hardware/breadboard/layout.svg`へ写す。生成物が生成し直した内容と一致しないPull Request、写しが一致しないPull Requestは、`Wiring figure sync` workflowが落とす。この検査は、base が`develop`のPull Requestだけで走る。配線図は3つ（`hardware/breadboard/layout.svg`、`hardware/universal-board/`の電源の基板の図、`hardware/overview/layout.svg`）である（電源の基板の図は`plan-front.svg`・`plan-back.svg`の計画で、完成図は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で現物と照合して作る。`overview`は#512で回路図のnetlistから生成する）。
 
-**検査は生成物と写しの一致だけで、データが現物の配線と合っているかは判定しない。**配線の記録だけを変えて`generate.py`のデータと図を変えないPull Requestも、この検査では止まらない。同じPRで図を更新したかと、データと現物の照合は、人が見る。
+**検査は生成物と写しの一致だけで、データが現物の配線と合っているかは判定しない。**配線revisionだけを変えて`generate.py`のデータと図を変えないPull Requestも、この検査では止まらない。**同じPRで図を更新したかは、作業者が[自己レビュー](#自己レビュー)で差分を見て確かめる。**データと現物の照合も人が行う。
 
 ## 文書
 
