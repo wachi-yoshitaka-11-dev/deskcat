@@ -277,8 +277,8 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
    - テスターでの異常値（`VCC`–`GND`間抵抗が通電中に急変する等）
 5. [人間] 停止後、`VCC`–`GND`間抵抗を再測定し、通電前と有意に変わっていないことを
    確認してから再開の是非を判断する。
-6. [AI] 結果（成功・停止のいずれも）を[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)へ
-   `EXP-0xx`として記録する。
+6. [AI] 結果（成功・停止のいずれも）を
+   その試験のIssueへ記録する。
 
 #### `ACCEL-01`／`ENV-01`単体bring-upの手順（ESP32`3V3` pin給電、`#445`承認範囲）
 
@@ -376,8 +376,8 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 11. [人間] 給電を止めた後（手順9の停止、手順10の(a)(b)確認後の停止のいずれでも）、
     `VCC`–`GND`間抵抗を再測定する（末尾`手順11の根拠`参照）。通電後に「低いまま動かない」への
     変化を認めた場合は、短絡が新たに生じた可能性として再開しない。
-12. [AI] 結果（成功・停止のいずれも）を[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)へ
-    `EXP-0xx`として記録する。
+12. [AI] 結果（成功・停止のいずれも）を
+    その試験のIssueへ記録する。
 
 ##### `ACCEL-01`／`ENV-01`単体bring-upの手順：条件と手順の根拠
 
@@ -664,7 +664,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
       `HW-TBD-024`行）
 - [ ] (7) 人間が、`run_display_bringup`（GPIO4による`DISP-01`のbacklight点灯を含む）を`3V3` pin
       経路で実行することを明示的に承認しており、その記録（[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)
-      のコメント等、通電前に確認できる記録）がある。**通電後に手順11で作る`EXP-0xx`は、この
+      のコメント等、通電前に確認できる記録）がある。**通電後に手順11で残す試験のIssueの記録は、この
       条件の記録にはならない**（承認は通電前に済んでいる必要がある）。承認を求めるときは、次を示す。
       描画は`run_display_bringup`が返った後にmain loopの中で`firmware/esp32/src/display_test.rs`が
       1段ずつ進めること。Piをつなぐかどうか。backlightが点く起動の回数（USBを挿した時点の起動、
@@ -815,8 +815,8 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
     `VCC`／`GND`。ESP32・`ACCEL-01`・`ENV-01`と共通のrailを含む）と同一とし、手順2で得た
     通電前の読みと比較する。通電後に「低いまま動かない」への変化を認めた場合は、短絡が
     新たに生じた可能性として再開しない。
-11. [AI] 結果（成功・停止のいずれも）を[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)へ`EXP-0xx`として
-    記録する。**記録は[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP`の形で書き、測った値は
+11. [AI] 結果（成功・停止のいずれも）をその試験のIssueへ
+    記録する。**測った値は、その値の正本へ
     [Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`のとおり（値・測り方・日付）書く。**受け入れ条件6件（[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)）
     のうち何が確認でき、何が未達のまま残るかを明記する。**「更新中も通信とwatchdogがactiveである」
     （条件6）は、Piを条件(3)(a)に従ってつなぎ、#487のB2（Pi→ESP32の`hello`／`ping`／`get_status`を受信の
@@ -2952,7 +2952,7 @@ required_transient_current
    [sensor-datasheet-notes.md](sensor-datasheet-notes.md)にある）。
    **電源を接続して電圧を読むのではない**
 4. **記録する。**確認した箇所、方法（目視／導通）、日付を
-   [実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)へ残す。**導通で読んだ箇所は、導通側と開放側の
+   その試験のIssueへ残す。**導通で読んだ箇所は、導通側と開放側の
    実測値と、そのどちらを合格としたかも残す**（`HW-TBD-005`の記録と同じ粒度である）。
    **記録が無い確認は、次の通電ではやり直しになる**
 5. **配線を触ったらやり直す。**電源経路の線を1本でも抜き差ししたら、それは新しい配線revisionであり、
@@ -3877,11 +3877,11 @@ framingを除いても約5.7 kSample/s、text encodeではさらに落ちる。*
 |---|---|
 | 取得方式 | **burst capture**。ESP32のRAMへ一定期間ぶんを溜め、取得停止後にserialでdumpする。sample rateをserial帯域から切り離す |
 | 必要な時間分解能 | servo起動の過渡はms order。これを追うため**1 kSample/s以上**を必須要件とする |
-| 目標sample rate | 5〜10 kSample/s（ADC1・oneshot loop、Wi-Fi停止時）。**確定値は実機で測って実験記録へ残す**。sample rate自体は測定treatmentのparameterであり、`HW-TBD-014`が決めるlinkのbaudとは別のfieldである |
+| 目標sample rate | 5〜10 kSample/s（ADC1・oneshot loop、Wi-Fi停止時）。**確定値は実機で測ってその値の正本へ残す**。sample rate自体は測定treatmentのparameterであり、`HW-TBD-014`が決めるlinkのbaudとは別のfieldである |
 | dumpに使うbaud | **`HW-TBD-014`／`PROTO-TBD-001`で決めるlinkのbaudをそのまま使う。**測定用に別のbaudを勝手に選ばない。Pi–ESP32間のUSB serialは1本しかなく、Protocolがそのbaudを共有transport parameterとして持つ（[protocol](../protocol/esp32-pi-protocol.md)の§2）。別baudを使うなら、Protocolを停止する測定modeと両端の再設定手順、通常channelとの排他を先に定義する必要がある |
 | Wi-Fiの扱い | capture中はWi-Fiを停止する。Wi-Fi動作中はADC sampling rateが大きく落ちる。ADC2はWi-Fi有効時に使用不可のため、そもそも測定へ割り当てていない |
 | buffer長 | 1回のcaptureで最低200 ms（servo起動の突入を含む長さ）。必要RAMは`sample rate × 2 byte × 0.2 s`で見積もる |
-| log形式 | dump時はCSV（`時刻[us],生ADC値`）とし、生値のまま出す。電流への換算は事後にPC側で行い、換算式と分圧比を実験記録へ残す |
+| log形式 | dump時はCSV（`時刻[us],生ADC値`）とし、生値のまま出す。電流への換算は事後にPC側で行い、換算式と分圧比をその試験のIssueへ残す |
 | CSVを出してよい条件 | **Protocolが動作していない専用の測定modeでのみ出力する。**[Protocol](../protocol/esp32-pi-protocol.md)は「channelから送信するすべてのbyteは有効にframe化されたmessageの一部でなければならない」と定めており、生CSVをJSON Lines channelへ混ぜるとこれに反してPi側のparseを壊す。測定firmwareはProtocol sessionを確立せず、同じlinkでJSON LinesとCSVを同時に流さない。Protocol稼働中に採取したい場合はsampleをProtocol messageへ載せる必要があり、それはProtocol側の変更であってこの文書の範囲外である |
 
 上表の「目標sample rate」は未実測の設計目標であり、受け入れの根拠にしない。
