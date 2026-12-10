@@ -121,7 +121,7 @@
 接続許可とfirmware実行の承認も別である。実行には[電源文書](power-budget.md)の
 `DISP-01`追加接続手順の条件(1)〜(7)・停止条件を用い、人間の当日の判断を得る。
 
-2026-10-01の段階B-2（[experiment-log.md](experiment-log.md)の`EXP-019`）は、この行を解いていない。
+2026-10-01の段階B-2（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧)の`EXP-019`）は、この行を解いていない。
 
 2026-10-27の判断（資料のsha256、`U1`のdatasheetの値、回路図の`J1`の注記、今の構成の事実）は[power-budget.md](power-budget.md)の`MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、#556）`節にある。
 
@@ -146,7 +146,7 @@
 [電源文書](power-budget.md#段階b-2の測定)、公開値不在の確認とmodule別の(b)判定は
 [元の行全文](tbd-register-history.md#hw-tbd-025)に残す。
 
-2026-10-01の段階B-2（[experiment-log.md](experiment-log.md)の`EXP-019`）は、この行を解いていない。
+2026-10-01の段階B-2（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧)の`EXP-019`）は、この行を解いていない。
 
 ### HW-TBD-026
 
