@@ -11,8 +11,8 @@ $fn = 24;
 
 E = 0.01;
 FIT_MAX = max(HDR_FIT_STEPS);
-// 外形は固定する。壁の側（+x）と pin 1 の端（+y）は、樹脂の外形から HDR_BLK_WALL。段の幅は、内側（−x）と
-// pin 39 の端（−y）へ足し、外形もそちらへ FIT_MAX だけ広げる（いちばんゆるい段で壁が HDR_BLK_WALL）
+// 外形は固定する。壁の側（+x）と pin 1 の端（+y）は、樹脂の外形から HDR_BLK_WALL。段の幅は内側（−x）と
+// pin 39 の端（−y）へ足し、外形もそちらへ FIT_MAX だけ広げる
 X1 = HDR_BASE.x / 2 + HDR_BLK_WALL;
 Y1 = HDR_BASE.y / 2 + HDR_BLK_WALL;
 X0 = -X1 - FIT_MAX;
@@ -37,7 +37,7 @@ module block(f = HDR_FIT) {
     }
 }
 
-// 試しの部品：箱の両端の切れ端（pin 39 の端と、pin 1 の端。pin 1 の端は口 8・10 の穴を含む）。縁と口の穴に、同じ段を当てる。
+// 試しの部品：箱の両端の切れ端（pin 39 の端と、pin 1 の端。pin 1 の端は口 8・10 の穴を含む）。
 // 段の番号（1 から。1 がいちばんきつい）は、内側（−x）の上の角の切り欠きの数で見分ける
 SLICE_Y = [[Y0, hdr_y(31) + HDR_PITCH / 2], [hdr_y(11) - HDR_PITCH / 2, Y1]];
 NOTCH = [0.6, 0.8, 1.8];   // 切り欠きの深さ（x）、幅（y）、並べる間隔

@@ -383,7 +383,7 @@ LED 2本は、前の壁の筒に入れ、押さえの部品（[`led-holder.scad`
 X1〜X3 の Pi の端の口（pin 8・10・39）は、押さえ（[`pi-header-block.scad`](pi-header-block.scad)）の穴に通して pin に挿す。
 はまりのきつさは、先に試しの部品で選ぶ。
 
-**試し・組む・ばらすのどれも、電源と線の抜き差しは [gpio-assignment.md](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件) の条件 2・6 に従う。**
+**Pi と ESP32 の電源を切ってから行う。切る順は[条件 2](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)、挿し直した後は[条件 6](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)。**
 
 ### 試しの部品できつさを選ぶ
 
