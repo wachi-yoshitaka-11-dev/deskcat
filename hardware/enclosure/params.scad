@@ -773,7 +773,7 @@ HDR_USED = [8, 10, 39];       // [正本] hardware/breadboard-rebuild/wiring-tab
 HDR_BLK_WALL = 0.6;           // [選択] 縁と外の壁の厚み（判断：TL）
 HDR_BLK_INNER_MIN = 0.4;      // [一般値] 口の穴と pin の逃げのあいだの壁の下限（ノズルの線1本）
 HDR_BLK_SKIRT = 1.7;          // [選択] 縁が樹脂の上の面から下がる長さ（判断：TL）
-HDR_BLK_PLATE = 3;            // [一般値] 板の厚み（穴が口を囲む長さ）
+HDR_BLK_PLATE = 8.3;          // [選択] 板の厚み（穴が口を囲む長さ）。縁と合わせて全高 10（判断：PM と TL）
 HDR_BLK_CLEAR_D = 1.3;        // [選択] pin の逃げの穴の径（pin の対角 0.91 ＋ 0.4）
 // 試しの部品で選ぶ値。段のどれを使うかは README の「Pi の header の押さえと組む順」の試しで決め、HDR_FIT を書き換えて刷る
 HDR_FIT_STEPS = [0, 0.1, 0.2, 0.3, 0.4]; // [選択] 縁の内のり（樹脂の外形に足す）と、口の穴（HDR_PITCH に足す）に、同じだけ足す幅の段
