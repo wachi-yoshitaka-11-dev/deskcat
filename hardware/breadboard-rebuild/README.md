@@ -1,6 +1,6 @@
 # ブレッドボードの組み直し配置（#512）
 
-> 状態: **2026-10-31 に組んだ**（[EXP-052](../../docs/hardware/experiment-log.md)）。通電前の導通20項目は期待どおり、`bringup-led-514` で LED が点いた。組んだ後に、この配置が `../breadboard/layout.svg` になった。組み直す前の配線の記録は、[実験記録](../../docs/hardware/experiment-log.md) の `Wiring revision` と、Git の履歴にある組み直す前の `../breadboard/layout.svg` である。
+> 状態: **2026-10-31 に組んだ**（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)）。通電前の導通20項目は期待どおり、`bringup-led-514` で LED が点いた。組んだ後に、この配置が `../breadboard/layout.svg` になった。組み直す前の配線の記録は、[実験記録](../../docs/hardware/experiment-log.md) の `Wiring revision` と、Git の履歴にある組み直す前の `../breadboard/layout.svg` である。
 > この文書は配線の許可ではない。通電、書き込み、UART の信号線の接続、サーボの駆動は、それぞれの正本の条件と承認に従う。
 
 | file | 中身 |
@@ -67,7 +67,7 @@ python3 -I hardware/breadboard-rebuild/generate.py --check
 
 ## 残った `TBD`
 
-- **ACCEL-01 の上段4本の行。**組んだ結果：2列の間隔は6穴分（ユーザーの計測、2026-10-31）で、上段は b 行になり、上の a 行が空き穴になる。基板の印字が当初の読みと左右逆だったため、上段は 3〜6 列（VDD 3、GND 4、Vs 5、CS 6）、下段は SCL 2、SDA 3、SDO 4、INT2 5、INT1 6 とした（[EXP-052](../../docs/hardware/experiment-log.md)）。
+- **ACCEL-01 の上段4本の行。**組んだ結果：2列の間隔は6穴分（ユーザーの計測、2026-10-31）で、上段は b 行になり、上の a 行が空き穴になる。基板の印字が当初の読みと左右逆だったため、上段は 3〜6 列（VDD 3、GND 4、Vs 5、CS 6）、下段は SCL 2、SDA 3、SDO 4、INT2 5、INT1 6 とした（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)）。
 - **module の本体の大きさ。**`ENV-01` の本体を板の外へ出す向きで、ピンの名前の順が結線表と同じになるか。`ACCEL-01` の本体が B3 の10・11列（H9・H10）にかかるか。
 - **溝の幅と電源列までの距離。**EIC-3901 は写真から、溝が3ピッチ、L 行から − の列が3ピッチ、＋ の列が4ピッチと読んだ（目安）。BB-601 の溝の幅は記録が無く、図は3ピッチで描いた。H1〜H4・H9・H10 の長さと、電源列へ下りる抵抗・LED の足の長さは現物で合わせる。
 - **電源列の導通。**− の列（青）が全長でつながっていること、＋ の列（赤）が赤い部品で14〜17列の間をつながっていること。メーカーの説明は「赤い電源ラインは2系統に分けられる」だけで、青の列の分断については書いていない。
