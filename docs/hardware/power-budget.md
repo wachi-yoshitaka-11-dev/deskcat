@@ -285,7 +285,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 **AIは以下を準備するだけであり、実行と判定は人間が行う**（[Hardware Safety Policy](../governance/hardware-safety-policy.md)
 「7. 人間の監視が必要な操作」）。
 
-**`ENV-01`（BME280）の`J3`は、2026-09-07にはんだ付け済みと、ユーザーが申告している**（[EXP-014](experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)。
+**`ENV-01`（BME280）の`J3`は、2026-09-07にはんだ付け済みと、ユーザーが申告している**（[EXP-014](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)。
 根拠はユーザーの申告だけで、測定表は無く、はんだ付けの品質と`CSB`–`VDD`間の導通は確かめていない）。
 **`ENV-01`のDevice ID読み出しは、`J3`がはんだ付け済みとの申告の下で応答した**（[EXP-015](experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)の`env_chip_id raw=0x60`。
 応答があったことは、`J3`が閉じていることと整合するが、`J3`の導通を測ったものではない）。
