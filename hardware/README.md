@@ -87,7 +87,7 @@ Wokwi の [ILI9341 部品](https://docs.wokwi.com/parts/wokwi-ili9341)では RST
 
 ### 閉じた項目
 
-- **回路図の `R19`（サーボ信号の直列抵抗）の値：現在組んである値として記入した。**値は回路図の `Value` が持つ（ここへ写さない）。出所は [EXP-028](../docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) の記録で、ブレッドボードでは [`breadboard-rebuild/wiring-table.md`](breadboard-rebuild/wiring-table.md) の `R6` にあたる。**これは設計値の正本ではない。**値を決める正本が無いまま、現物に合わせて図へ書いたものである。図は実機の電源・安全確認の代わりにならない。
+- **回路図の `R19`（サーボ信号の直列抵抗）の値：現在組んである値として記入した。**値は回路図の `Value` が持つ（ここへ写さない）。出所は [EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) の記録で、ブレッドボードでは [`breadboard-rebuild/wiring-table.md`](breadboard-rebuild/wiring-table.md) の `R6` にあたる。**これは設計値の正本ではない。**値を決める正本が無いまま、現物に合わせて図へ書いたものである。図は実機の電源・安全確認の代わりにならない。
 - **回路図の KiCad での表示（2026-11-22）：** 作業セッション（AI）が `kicad-cli sch export pdf` で回路図を描画し、画像にして確かめた。**人は見ていない。**画像で、回路図の全体（枝ごとの配置・label・注記）が描かれることと、`R19` の `Value` が隣の `R7`・`R8` の文字に重なっていること（初稿の長い `Value`。短くして直した）を確かめた。**GUI の窓（`eeschema`）は起動していない。**この端末に画面が無い（`DISPLAY` が空）ためで、描画は同じ KiCad 8.0.9 の plot の経路による。受け入れ条件の「対応するツールで開け」は、読み込み・ERC（上の`KiCad の ERC`）・この描画で満たすと扱う。
 - **`ENV-01` の `CSB`–`VDD` はんだジャンパ `J3` の導通：測らずに閉じた（2026-11-15）。**根拠は次の3つである。
   1. [EXP-014](../docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)：`J3` ははんだ付け済み（2026-09-07）。確認の方法は写真とテスターである（申告の記録）。**測定値は無い。**

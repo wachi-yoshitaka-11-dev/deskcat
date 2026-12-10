@@ -63,7 +63,7 @@ python3 -I hardware/breadboard-rebuild/generate.py --check
 | LCD の14 pin と共有 | [enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md) の `頭と胴の14線`。2026-10-23 のユーザーの写真（裏面の silk、`2.8 TFT SPI 240X320 V1.2`）の並び VCC GND CS RESET DC SDI(MOSI) SCK LED SDO(MISO) T_CLK T_CS T_DIN T_DO T_IRQ と一致した |
 | pull の値と向き、I2C の pull-up、UART の直列 4.7 kΩ、ADC の分圧 | [gpio-assignment.md](../../docs/hardware/gpio-assignment.md) の `信号inventory`、`起動時状態を確定させる外部pull`、`Pi–ESP32間のtransport` |
 | LED 2枝と 330 Ω（`CF25J330RB`） | [led-514-demo.md](../../docs/hardware/led-514-demo.md) |
-| サーボ信号の直列 330 Ω | [experiment-log.md](../../docs/hardware/experiment-log.md) の `EXP-028`（GPIO27 とサーボの黄の穴のあいだに入ったまま）。GPIO の正本には無い試験の部品で、残すかどうかは #17・#18 の側が決める |
+| サーボ信号の直列 330 Ω | [experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) の `EXP-028`（GPIO27 とサーボの黄の穴のあいだに入ったまま）。GPIO の正本には無い試験の部品で、残すかどうかは #17・#18 の側が決める |
 
 ## 残った `TBD`
 
