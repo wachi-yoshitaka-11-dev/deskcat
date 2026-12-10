@@ -24,7 +24,8 @@ assert(on_step(HDR_FIT, HDR_FIT_STEPS), str("HDR_FIT が段に無い：", HDR_FI
 assert(HDR_PITCH / 2 - HDR_BLK_CLEAR_D / 2 - FIT_MAX / 2 >= HDR_BLK_INNER_MIN, "口の穴と pin の逃げのあいだの壁が薄い");
 
 // 縁の内のりと口の穴は、+x・+y の面を名目の位置に置き、段の幅 f を −x・−y へ足す。pin の逃げは f / 2 だけ同じ向きへ寄せる
-module base2d(f) { translate([-HDR_BASE.x / 2 - f, -HDR_BASE.y / 2 - f]) square([HDR_BASE.x + f, HDR_BASE.y + f]); }
+// 縁の長さの向きの内のりは、段によらずいちばんゆるい値にする（はまりは幅で取る）
+module base2d(f) { translate([-HDR_BASE.x / 2 - f, -HDR_BASE.y / 2 - FIT_MAX]) square([HDR_BASE.x + f, HDR_BASE.y + FIT_MAX]); }
 module hsg2d(f) { for (n = HDR_USED) translate([hdr_x(n) - HDR_PITCH / 2 - f, hdr_y(n) - HDR_PITCH / 2 - f]) square(HDR_PITCH + f); }
 module clear2d(f) { for (n = [1 : 40]) if (!in_list(n, HDR_USED)) translate([hdr_x(n) - f / 2, hdr_y(n) - f / 2]) circle(d = HDR_BLK_CLEAR_D); }
 
