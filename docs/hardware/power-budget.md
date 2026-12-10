@@ -444,7 +444,7 @@ firmwareの`main.rs`はWi-Fi／Bluetooth APIを一切呼び出しておらず、
 `EXP-011`が確認したのはESP32側の信号レベルまでであり、`DISP-01`を接続していない状態の測定
 である。**backlightをdriveする実際の回路（module側）を含めた消灯確認は、LCD接続後に残る**
 （正は[gpio-assignment.md](gpio-assignment.md)の`信号inventory`の`LCD-BL`行と
-[experiment-log.md](experiment-log.md)の`EXP-011`。**ここへ再掲しない**）。(3) この手順は
+[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-011-en保持での起動時状態の再測定lcd-cslcd-rsttouch-cslcd-bl)の`EXP-011`。**ここへ再掲しない**）。(3) この手順は
 `#445`承認の範囲（`ACCEL-01`／`ENV-01`のESP32`3V3` pin給電）に閉じている。**`DISP-01`を
 ESP32`3V3` pinへ通常接続すること自体は2026-09-23（`#461`）で別途認められたが、`#461`は
 この手順（`#445`の余裕計算）へ`DISP-01`を合流させることを意味しない。**`DISP-01`を含む構成の

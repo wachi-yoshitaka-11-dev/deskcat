@@ -22,21 +22,21 @@
 | [EXP-008](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-008-段階b-1でのpi単体build負荷比較とesp32側基準値) | `HW-TBD-023`（この記録は判定に使っていない） | 値の正なし（`HW-TBD-023`が未確定であり、正本側に置ける確定値がまだ無い） |
 | [EXP-009](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-009-案aの再現3回と停止時刻の記録) | [#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247) | 値の正なし（事象記録。原因は未確定） |
 | [EXP-010](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-010-pi入力の独立観測系の構築と初回測定) | `HW-TBD-034` 方式1のPi入力への拡張 | [power-budget.md](power-budget.md)の`5 V railをADCへ直結する条件`、`GND topology（測定前に必ず確定させる）` |
-| [EXP-011](#exp-011-en保持での起動時状態の再測定lcd-cslcd-rsttouch-cslcd-bl) | `#2`受け入れchecklist項目6・7 | [gpio-assignment.md](gpio-assignment.md)の`競合check` |
+| [EXP-011](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-011-en保持での起動時状態の再測定lcd-cslcd-rsttouch-cslcd-bl) | `#2`受け入れchecklist項目6・7 | [gpio-assignment.md](gpio-assignment.md)の`競合check` |
 | [EXP-012](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定) | `HW-TBD-021`／`022`（案Bのingress実装） | [power-budget.md](power-budget.md)の`M-12001のcableを受ける端子台` |
 | [EXP-013](#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証) | `HW-TBD-030`（`PROT-RP-01`の向き）、`HW-TBD-034`（`この試験から次へ渡すもの`の宛先） | 値の正なし（仮組みでの動作確認。定格表の検証ではない） |
 | [EXP-014](#exp-014-env-01bme280のj3はんだジャンパの実施記録) | `HW-TBD-005`（`J3`のはんだ付け。**closeしていない**） | 値の正なし（**測定値を1つも持たない。**状態の正は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節） |
 | [EXP-015](#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し) | [#15](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15)／[#16](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/16)受け入れ条件 | [sensor-datasheet-notes.md](sensor-datasheet-notes.md)のDevice ID行、[gpio-assignment.md](gpio-assignment.md)の`電源pinの短絡・誤配線の確認（非通電）`表 |
-| [EXP-016](#exp-016-disp-01msp2807esp323v3-pin追加接続のbring-upcontroller識別単色fill四隅pattern) | [#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)受け入れ条件 | 値の正なし（bring-upの記録。判定は#13） |
+| [EXP-016](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-016-disp-01msp2807esp323v3-pin追加接続のbring-upcontroller識別単色fill四隅pattern) | [#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)受け入れ条件 | 値の正なし（bring-upの記録。判定は#13） |
 | `EXP-017`（見出しに`—`を含み、`scripts/validate_doc_links.py`がanchorを確かめられないためlinkしない） | [#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)受け入れ条件 | 値の正なし（bring-upの記録。判定は#13） |
-| [EXP-018](#exp-018-disp-01msp2807横向きの向きの決定と単色fill色の並び四隅の写真記録idの読み出しの打ち止め) | [#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)受け入れ条件1〜5 | 値の正なし（bring-upの記録。判定は#13） |
+| [EXP-018](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-018-disp-01msp2807横向きの向きの決定と単色fill色の並び四隅の写真記録idの読み出しの打ち止め) | [#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)受け入れ条件1〜5 | 値の正なし（bring-upの記録。判定は#13） |
 | [EXP-019](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧) | [#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)の段階B-2（`HW-TBD-024`／`HW-TBD-025`は解いていない） | 値の正なし（確度が未取得の読み。[power-budget.md](power-budget.md)の`負荷表`は、この記録を参照するだけで値を持たない） |
 | [EXP-020](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-020-段階aのpiの給電を手持ちのadapterへ移しwi-fiの切断を切り分けpiのuartを設定した) | [#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)の受け入れ条件4の準備。段階AのPiの給電（`PSU-PI-A-01`と`CABLE-PI-A-01`）、Wi-Fiの切断の観察、PiのUARTの設定 | 値の正なし（観察の記録。電源の適否は判断していない） |
 | [EXP-021](#exp-021-叩いて表情が変わるデモの通電) | [#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)の通電。叩いて表情が変わるデモ（ADXL345の`tapped`、Piの`set_expression`、LCDの表情） | 値の正なし（試験の記録。`THRESH_TAP`の値は`crates/deskcat-tap`が持つ。所在は[firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の`build構成と通電`の表） |
 | [EXP-022](#exp-022-周辺moduleをつないだesp32へpiをuartでつなぎlcdの描画の間の通信を確かめた受け入れ条件6) | [#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)受け入れ条件6 | 値の正なし（試験の記録。判定は#13） |
 | [EXP-023](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-023-piの給電を112001へ差し替えuartの通信を確かめた) | [#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)の受け入れ条件4。段階AのPiの給電の差し替え（`PSU-PI-A-02`）と、UART越しの`serial_link`の確認 | 値の正なし（観察の記録。電源の適否は判断していない） |
 | [EXP-024](#exp-024-deskcatdの常駐systemdをpiへ導入し電源投入での起動とfailedからの戻しを確かめた) | [#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)の受け入れ条件4。deskcatdのsystemd unitの導入、Piの起動での自動の開始、failedとreset-failedでの戻し、ESP32のfirmwareの特定 | 値の正なし（観察の記録。電源の適否は判断していない） |
-| [EXP-025](#exp-025-追加ledの点灯試験赤だけ白だけ両方) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の追加LED（白＝GPIO2、赤＝GPIO5）の点灯試験（赤だけ・白だけ・両方） | 値の正なし（観察の記録。起動時の電位・電流・rail電圧は計測していない） |
+| [EXP-025](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-025-追加ledの点灯試験赤だけ白だけ両方) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の追加LED（白＝GPIO2、赤＝GPIO5）の点灯試験（赤だけ・白だけ・両方） | 値の正なし（観察の記録。起動時の電位・電流・rail電圧は計測していない） |
 | [EXP-026](#exp-026-piの独り言show_textをlcdへ出し受理と拒否のackと表情の戻りを確かめた) | [#23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)の実機確認。Piの`deskcatd`の独り言（`show_text`）、受理と拒否のACK、表示期限の後の表情の戻り | 値の正なし（試験の記録。描画時間とRAMの最大使用量は測っていない） |
 | [EXP-027](#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した) | [#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)の[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の決定2・3・5・7が確認を求める項目のうち、Piの上の作業（直接build、キーなしのHTTPS接続、systemd credential、偽ESP32での常駐） | 値の正なし（観察の記録。[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の確認項目を満たしたとは書かない。実ESP32との常駐と`--cloud-speech`有効時は未確認） |
 | [EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)の初回のサーボ動作の試み（測定用build `bench-servo-test-17`、ジャンパー線の接続、PTC直列。2回） | 値の正なし（観察の記録。サーボの線の並び、電流・transient、1回目の動きが指令だったことは確かめていない。**#17の受け入れ条件は満たしていない**） |
@@ -63,7 +63,7 @@
 | [EXP-049](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-049-5-vと3v3の電圧をac投入と小動作のときにarduinoで取り3v3は取れ5-vは取れなかった) | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)の実機の窓（5 V・3V3）。サーボ側5 V（1/2分圧）と3V3を、AC投入と小動作のときにArduino（AVCC基準）で記録した。3V3は、AC前・AC投入・待機・動作付近の各区間で678〜681カウント（記録全体では676〜682）で変わらず、5 V（A0）は1023に張り付いて取れなかった。取り直しは行わなかった | 値の正なし（観測の記録。受け入れ条件の判定は書かない） |
 | [EXP-050](#exp-050-662入りの製品buildで撫でる叩くなどを各5回取り撫でたときのtapは0件だった) | [#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)の実機の窓（#662入りの製品build）。撫でる・叩く・撫でて離してすぐ叩く・叩いてすぐ撫でるを各5回。撫での窓（最初の5回と取り直しの5回）でtapを見つけた件は0。離れて1250〜1820 msのtap 24件はすべて`DropTouch`。保留は10件とも300 ms | 値の正なし（観測の記録。判定は[#21のcomment](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21#issuecomment-6499717081)） |
 | [EXP-051](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-051-ベンチ電源psu-bench-01を無負荷と負荷ボードで初めて使いccに入ることを確かめた) | [#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)。`PSU-BENCH-01`（`SPS-3010V`）の新しい電源の初回使用（無負荷と負荷ボード。DeskCat の回路はつながない） | 値の正なし（初回使用の記録。`PSU-BENCH-01`の行は[hardware-bom.md](hardware-bom.md)） |
-| [EXP-052](#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った) | [#512](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/512)・[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の実機の窓。ブレッドボードを3枚（ESP32の板、LCDの板、センサーの板）に組み直し、通電前の導通20項目、ESP32のUSBだけの初回通電、`bringup-led-514`の書き込み、LEDの点灯（赤→白→2本→白の点滅）、抵抗の両端と3V3の電圧を取った。導通20項目は期待どおり、LEDは設計どおりに点き、加速度センサー（`0xe5`）と温度センサー（`0x60`）のI2C読み出しが成功した | 値の正なし（観測の記録。判定は書かない） |
+| [EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った) | [#512](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/512)・[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の実機の窓。ブレッドボードを3枚（ESP32の板、LCDの板、センサーの板）に組み直し、通電前の導通20項目、ESP32のUSBだけの初回通電、`bringup-led-514`の書き込み、LEDの点灯（赤→白→2本→白の点滅）、抵抗の両端と3V3の電圧を取った。導通20項目は期待どおり、LEDは設計どおりに点き、加速度センサー（`0xe5`）と温度センサー（`0x60`）のI2C読み出しが成功した | 値の正なし（観測の記録。判定は書かない） |
 | [EXP-053](#exp-053-専用キーをpiへ置き偽esp32を相手に--cloud-speechを4件通した) | [#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)の実機の窓。専用キーをPiへ置き、現在のdevelop `f2c4ea1`を直接buildして、偽ESP32を相手に`--cloud-speech`で動かした。4件の`show_text`が届いた | 値の正なし（観測の記録。専用Workspaceへの計上は未確認で、実ESP32・LCDでの表示も未確認） |
 | [EXP-054](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-054-首の固定方法を発泡スチロールの天板と底板に非通電で当てた) | [#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)の実機の窓（非通電）。サーボ本体を天板の切り欠きへ入れて耳の上に結束バンドをかぶせ、十字形ホーンを底板へ結束バンドで留めた | 値の正なし（観測の記録。詳細は[enclosure-and-neck.md](enclosure-and-neck.md#現物に当てた記録2026-11-03非通電発泡スチロール)。段ボールでの当て合わせと、頭の重さをかけた保持は未確認） |
 | [EXP-055](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-055-段0の1回目の窓校正build0fd97bfの値でサーボを接続せずpwmの波形と拒否を取り動作が141-msで止まった) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)の段0の1回目の窓。サーボを接続せず、PWMの波形（周期19.97〜20.07 ms、幅1.56〜1.66 ms）と拒否を取った。動作は2回とも約141 msで止まった | 値の正なし（観測の記録。判定の語を書かない） |
@@ -80,7 +80,7 @@
 | [EXP-066](#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った) | [#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`（Pi からの受信が途切れたと判定するまでの時間）の材料。現在の Pi session の frame の到着の間隔を、LCD の描画、センサーの読み出し、Pi の負荷と同時に、5つの条件で測った。同じ窓で [#683](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/683) の手順3・4の記録も取った | 値の正なし（観測の記録。`HW-TBD-017`の値はここで決めない） |
 | [EXP-067](#exp-067-764-の受け入れ条件4製品-buildno-touch-487でb3-を立てた姿勢の静止と揺らしを見た2回の窓) | [#764](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/764)の受け入れ条件4。製品 build を Pi とつなぎ、B3 を立てた姿勢の静止と揺らし、平らに寝かせたときの検出を見た（2回の窓） | 値の正なし（観測の記録） |
 | [EXP-068](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-068-774-の待つ時間の確かめservo-の端が-000-になるまでpsu-の出力-off-と-esp32-の-usb-を抜く条件で-2764-s-と-2539-sen-ボタンでは-esp32-が-reset-されなかった2回の窓) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)・[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774)。段2の手を入れる前に待つ時間を、段1の範囲で測った（2回の窓）。EN ボタンでは ESP32 が reset されなかった | 値の正なし（観測の記録） |
-| [EXP-069](#exp-069-514-の段階的な確認4no-touch-487led-no-touch-514-の-build-を-pi-とつなぎ白と赤の-led-の表示を見た) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の[段階的な確認](led-514-demo.md#段階的な確認)の4。白の点滅・点灯・Pi を止めた後の点滅への戻り、赤の `happy` での約1秒の点灯を見た | 値の正なし（観測の記録） |
+| [EXP-069](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-069-514-の段階的な確認4no-touch-487led-no-touch-514-の-build-を-pi-とつなぎ白と赤の-led-の表示を見た) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の[段階的な確認](led-514-demo.md#段階的な確認)の4。白の点滅・点灯・Pi を止めた後の点滅への戻り、赤の `happy` での約1秒の点灯を見た | 値の正なし（観測の記録） |
 | [EXP-070](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-070-774-の手を入れる前の確かめの読みservo-を動かさずにクリップの接触000信号線の読みを取った) | [#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)。[PR #774](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/774) の段2の手を入れる前の確かめの読み（クリップを留めた点、クリップの接触、0.00、信号線の読み）を、servo を動かさずに取った | 値の正なし（観測の記録） |
 | [EXP-071](#exp-071-22685522製品-buildno-touch-487led-no-touch-514を-pi-とつなぎ叩いて驚くまでの時間休憩寝起き温湿度の反応クラウドの独り言を見た) | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22)・[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)・[#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)。叩いて驚くまでの時間と誤反応、休憩・寝起き・温湿度の反応、クラウドの独り言を、servo を動かさずに見た | 値の正なし（観測の記録） |
 | [EXP-072](#exp-072-514-の残りの測定リセット中の-gpio2gpio5-の電位と赤と白の-led-の電流抵抗の両端の電圧から) | [#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。リセット中の GPIO2・GPIO5 の電位と、赤と白の LED の電流 | 値の正なし（観測の記録） |
@@ -488,46 +488,6 @@ DT830Bの`V⎓`の`200m`レンジ（最小単位0.1 mV）。赤プローブは`5
 
 **それでも`HW-TBD-034`はcloseしない。**(3)のstar point構成の確認が残り、
 close条件は3点だけではない。
-
-## EXP-011: `EN`保持での起動時状態の再測定（`LCD-CS`／`LCD-RST`／`TOUCH-CS`／`LCD-BL`）
-
-**目的**: `#2`受け入れchecklist項目6（Reset／backlight lineが安全な状態で起動）と項目7（Touch CS lineが安全な状態で起動）を判定する。**2026-08-29の実測（`LCD-CS`＝3.30 V、`LCD-RST`＝3.30 V、`GPIO21`＝3.30 V）は`EN`保持なしで行われており、「pull-upが効いている」場合と「firmwareがpinをHighへ駆動している」場合を区別できなかった。**`EN`を押し続けてESP32をresetに保持すれば、firmwareが動かない状態でpull-up単体の効果だけを測れる（`fc42332`の`SERVO-PWM`測定と同じ方法）。あわせて、本日（`#2`の段1）新規実装した`LCD-BL`のpull-down（`4.7 kΩ`、GPIO4）についても、起動時にLowへ確定していることをこの機会に測る。
-
-**実施日**: 2026-09-07（JST）。人間が物理的に立ち会い、DT830Bのプローブ当てと読み取りを行った。
-
-### 構成
-
-| 項目 | 内容 |
-|---|---|
-| 給電 | ESP32単体、PCのUSBから（段階B-1）。**Piは接続していない。servoは未接続・servo電源未投入** |
-| `EN`保持 | `EN`ピンを指で押し込み、テープで基板へ貼り付けて固定した |
-| プローブ固定 | 黒プローブ（GND側）をクリップでブレッドボードのGND帯へ固定し、赤プローブを片手で各測定点へ当てた |
-| 計器 | DT830B、DC電圧`20V`レンジ |
-| 測定対象 | `LCD-CS`(GPIO22)、`LCD-RST`(GPIO16)、`TOUCH-CS`(GPIO21)、`LCD-BL`(GPIO4)。いずれも対GND |
-
-### 結果
-
-| 信号 | GPIO | 実測 | 期待値 | 判定 |
-|---|---|---|---|---|
-| `LCD-CS` | 22 | **3.31 V** | High（外部pull-up`10 kΩ`が効く） | 一致 |
-| `LCD-RST` | 16 | **3.31 V** | High（外部pull-up`10 kΩ`が効く） | 一致 |
-| `TOUCH-CS` | 21 | **3.31 V** | High（外部pull-up`10 kΩ`が効く） | 一致 |
-| `LCD-BL` | 4 | **0.00 V** | Low（reset中にLowへ確定） | 一致 |
-
-**4点とも、`EN`を押した状態と離した状態とで値に変化が無いことを、作業者が申告した。**中止条件（異音・異臭・発熱・煙・変色・想定と桁が違う電圧・`DT830B`の表示が不安定）はいずれも認めなかった。
-
-### この記録が主張しないこと
-
-- **確度は主張しない。**`DT830B`の確度そのものは未取得であり、`±10 mV`程度は最小単位からの不確かさの下限にすぎない
-- **`LCD-BL`の極性（`active-high`）はここでは検証していない。**確認したのは「firmware初期化前にLowへ確定していること」だけである
-- **`LCD-BL`（GPIO4）の0.00 Vは、外部pull-downの存在を証明しない。**`reset時のpin状態`表（`IO_MUX`）のとおり、GPIO4は`LCD-CS`／`LCD-RST`／`TOUCH-CS`（いずれも`oe=0, ie=0`＝内部pull無し）と異なり、`oe=0, ie=1, wpd`＝**内部weak pull-down（typ 45 kΩ）が有効**である。したがって外部`4.7 kΩ`が未接続でも`EN`保持下では0.00 Vを示しうる。**この測定では外部pull-downの実装有無を切り分けられない。**外部pull-downの存在自体は本日の配線作業（段1）で確認済みだが、この電圧測定はその証拠ではない
-- **実機のLCD／touch panelは接続していない。**SPI通信が実際に成立するかはここでは判定しない（`#13`の範囲）
-- **`EN`解放直後・firmware起動直後の過渡は測っていない。**`EN`保持中の定常値のみである
-- **`ACCEL-SDA`／`ACCEL-SCL`（本日新規実装したpull-up）はここでは測っていない。**I2C bus側の確認は別項目（`#2`のclose条件から外れた項目3）が扱う
-
-### 結論
-
-**`LCD-CS`／`LCD-RST`／`TOUCH-CS`は、`EN`保持下（firmware非動作）でも3.31 Vを維持した。**この3信号は内部pullが無いため、この結果は外部pull-upの効果をfirmwareのHigh駆動と切り分けて確認したことを意味する。**`LCD-BL`も同条件で0.00 Vを維持し、reset中にbacklightがOffへ確定していることを確認した。**ただしGPIO4は内部weak pull-downが有効なため、この0.00 Vだけでは外部pull-downが効いているとは言えない（上記「主張しないこと」参照）。**いずれにせよ、項目6が要求する「reset中に安全な状態（backlight Off）にあること」自体は満たしている。****`#2`受け入れchecklist項目6・7を達成とする。**
 
 ## EXP-013: ブレッドボード上でのingress保護回路（PTC・MOSFET）の通電検証
 
@@ -988,335 +948,6 @@ USB接続によりfirmware書き込み＝初回通電。約3分間、異音・�
 
 `ACCEL-01`（ADXL345）・`ENV-01`（BME280）とも、ESP32`3V3` pin給電下でDevice ID読み出しに応答があった（生byte: `0xe5`、`0x60`）。通電中・通電後とも異常の兆候は認められなかった。**条件(5)(a)は未達のまま通電に至っており、この点は正本（`power-budget.md`）の手順の想定（条件を満たしてから通電）と食い違う。**`Issue #15`／`#16`の受け入れ条件はいずれも未達（配線・初回通電という現物作業は完了したが、calibration・sampling等のソフトウェア側の検証は残っている）。この判定は記録者からPM（`#0PM`）へ報告し、PMは異論無しと確認した。その後、`EXP-014`との相互参照linkを追加した版の本文をPMが読み、祖先関係の記述の反転（`firmware commit`行）と`bus容量Cb`の判定根拠の帰属（数値の出所を特定できないため削除した）の2点を指摘した。いずれもこの記録の現在の本文へ反映済みである。
 
-## EXP-016: `DISP-01`（MSP2807）ESP32`3V3` pin追加接続のbring-up（controller識別・単色fill・四隅pattern）
-
-**目的**: [power-budget.md](power-budget.md)の「`DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）」を実施し、`ACCEL-01`／`ENV-01`が既に`3V3` pinへ接続・通電済みの状態（[EXP-015](#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)）へ`DISP-01`を追加接続する。[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)の受け入れ条件6件のうち1〜5の判定材料とする。
-
-**実施日**: 2026-09-27（JST）。
-
-**実施者**: 配線、非通電確認、通電中の監視、停止判断、写真・動画撮影はユーザーが物理的に行った。firmwareのbuild、書き込み（`espflash`）、シリアルログの読み取りは実機Linuxのセッション（本記録の作成者）が行った。**手順7（書き込み）は正本（`power-budget.md`）が`[人間]`と指定しているが、実際にはユーザーの立ち会い・監視のもとでこのセッションが`espflash`を実行した。手順の指定と異なる。**詳細はFaultsを参照。
-
-### 構成
-
-| 項目 | 内容 |
-|---|---|
-| 給電 | ESP32単体、PCのUSBから。`ACCEL-01`／`ENV-01`は既存配線（`EXP-015`）のまま、`DISP-01`を同じ`3V3` railへ追加接続 |
-| firmware commit | `9fdaee417e7803df9c928b54d8b390bc7dc3f9a0`（`origin/develop`）。試験直前に`origin/develop`を再確認し、進行が無い（`9fdaee4`のまま）ことを確認した上でこのcommitのbuildを使用した。試験後に`origin/develop`が`bb5cfc2`（`#446` PR B、[PR #480](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/480)）へ進んだが、この記録の対象は`9fdaee4`のbuildである（`#0PM`の判定） |
-| build | `--features bringup-display-13`（debug）。`cargo fmt`（既定構成）／`cargo clippy --all-targets --locked -- -D warnings`（既定構成・`bringup-display-13`構成の両方）／`cargo build --locked`（同）すべて成功。Version Record: [2026-09-26-esp32-build-bringup-display-13-native-linux.md](../toolchains/version-records/2026-09-26-esp32-build-bringup-display-13-native-linux.md) |
-| 配線（`DISP-01`、9本） | 基板印字での対応: `VCC`→ESP32`3V3` pin、`GND`→GND、`CS`→GPIO22、`RESET`→GPIO16、`DC/RS`→GPIO17、`SDI`→GPIO23、`SCK`→GPIO18、`LED`→GPIO4、`SDO`→GPIO19。touch用5pinは未配線 |
-| 待機時間の上限 | 5分（ユーザーが通電開始前に決定） |
-
-### 条件(1)〜(7)の充足状況
-
-条件(1)（電源pinの短絡・誤配線の確認）・(2)（`bringup-display-13` build済み）・(3)（電流余裕計算の前提(a)〜(d)）・(4)（`ACCEL-01`／`ENV-01`接続済みへの追加）・(6)（`HW-TBD-025`(b)未解決の把握）・(7)（`run_display_bringup`実行の承認記録、[Issue #13コメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5804046159)）はいずれも満たした。
-
-**条件(5)（`module電源pinの独立性`／`pin header対応`）は未達のまま通電に至った。**`EXP-015`と同じ理由（ESP32側の対応pinとmoduleの電源・信号pinが同一ブレッドボード行にあり、2点間の抵抗測定が物理的に成立しない）。確認できたのは「他のGPIO・5V rail・GND・`3V3`への意図しない導通が無いこと」だけである。この状態のまま、ユーザーの現場判断で通電へ進んだ（ユーザーの言葉: （原文省略））。
-
-### 通電前の非通電確認（`gpio-assignment.md`の`電源pinの短絡・誤配線の確認（非通電）`表、項目1〜4）
-
-| # | 項目 | 結果 |
-|---|---|---|
-| 1 | `VCC`–`GND`間短絡検出 | 2000Ωレンジで測定。プローブ接触時**2000**、数秒後**1212 Ωで安定**。「低いまま動かない」には該当せず、正常と判定した |
-| 2 | 一覧との目視照合 | ユーザーが実施し、9本すべて一致・touch用5本は未配線と申告 |
-| 3 | 逆極性・電圧違いpinの確認 | 同上、異常なしと申告 |
-| 4 | 給電経路の重複確認 | 同上、単一経路（`3V3` pin）であることを申告 |
-
-### Faults（実施中に生じた想定外の事象。手順9の判定とは区別して記録する）
-
-- **手順7（書き込み）は正本が`[人間]`と指定しているが、実際にはこのセッション（AI）が`espflash`を実行した。**ユーザーは立ち会い・物理的な監視（異音・発熱・変色・異臭の確認、停止判断）を行ったが、コマンドの実行そのものは手順の指定と異なる。**この経緯の中で、ESP32のUSBポートを、同じマシンに接続されていたArduino Unoのポート（`/dev/ttyACM0`）と取り違え、そちらへの書き込み・接続を複数回試行して失敗した。**`lsusb`でUSBデバイス一覧を確認し、`Silicon Labs CP210x`（`/dev/ttyUSB0`）が正しいESP32のポートであると判明してから、以降の試行を`/dev/ttyUSB0`へ切り替えた。
-- **配線作業中（通電前）、旧firmware（前回書き込んだ`bringup-display-13`構成）が動作している状態でUSBを接続した際、backlightが一瞬点灯してすぐ消えたことをユーザーが観測した。**これは`power-budget.md`の手順7が明記する想定内の事象（書き込み前に残っている旧imageが`run_display_bringup`を呼びうる）であり、この記録の手順9判定には使っていない。
-- **`DISP-01`の`VCC`ジャンパ配線の途上で、moduleのheader pin（`VCC`）を一度曲げ、その後まっすぐに戻した。**pin単体の健全性（表側先端と基板裏はんだ部分の導通、ほぼ0Ω）は確認済みで、これ自体が原因ではなかった。
-- **`DISP-01`の`VCC`とESP32の`3V3` pinの間の導通が、複数回の測定でオーバーレンジ（未導通）だった。**`VCC`–`GND`間、pinの健全性はいずれも正常だったため、ブレッドボードの接触不良（該当ジャンパ経路のどこか）が原因と推定される。ジャンパの取り扱い・接続し直しの後、再測定で**0 Ω**（導通あり）を確認し、以降の通電試験へ進んだ。**断線箇所（ジャンパ線自体か、ブレッドボードの接触か）は特定できていない。**
-- **`ADC-5V`測定用の配線（青、GPIO33用の分圧回路の一部）が、`DISP-01`配線作業中に一時的に脱落した。**復旧後、(a) USB抜去でESP32board上のLEDが消灯することを確認し独立電源でないことを確認、(b) 分圧回路の構成（`5V pin`→抵抗→分圧点→`GPIO33`、分圧点→抵抗→`GND`）が保たれていることをユーザーが申告した。この配線は`DISP-01`回路とは無関係である。**この脱落・復旧の際にUSBが抜けていたかどうかは不明（ユーザーが覚えていない）。**
-- **配線を変えた（`VCC`ジャンパの付け直し、`VCC` header pinの曲げ・戻し、`ADC-5V`配線の脱落・復旧）後、`gpio-assignment.md`の`電源pinの短絡・誤配線の確認（非通電）`項目1〜4（手順2）をやり直さずに、`VCC`–`3V3`間の導通だけを確認して通電を再開した。**条件(1)は、項目1〜4が`DISP-01`について完了していることを通電の前提にしている。配線を変えた後の状態について、この前提を確かめ直さずに通電した。
-- **ソフトウェア（`pyserial`経由のRTS pin toggle）によるESP32のリセットは、本機では機能しないことを複数回の試行で確認した。**`espflash`自身が内部で行うhard reset（flash完了後）は機能する。USBの完全な抜き差し（電源の再投入）も確実にリセットを引き起こした。
-- **試験中に同じマシンへ接続されていたArduino Unoについて、DeskCatのブレッドボード（GND・5V・信号線のいずれか）への接続は無く、PCのUSBに挿してあっただけであることをユーザーに確認した。**条件(3)(a)（`3V3` railの負荷は4点のみ）・項目4（給電経路の重複）の前提には影響しない。
-
-### 通電と結果（手順7〜10）
-
-複数回の通電・書き込みを行った（`VCC`接触不良の切り分けのため）。**この記録が判定に使うのは、`VCC`導通（0 Ω）を確認した後に実施した試験である。**通電中・通電後とも、異音・発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board）・火花・変色・異臭はいずれも認めなかった（ユーザーの申告、複数回）。
-
-シリアルログ（`--features bringup-display-13` build、`espflash flash --monitor`で取得）:
-
-```text
-I (621) deskcat_esp32: display_id raw=[00, 00, 00, 00] matches_ili9341=false
-E (621) deskcat_esp32: display_id_mismatch expected_id_hi=0x93 expected_id_lo=0x41 got_hi=0x00 got_lo=0x00
-I (871) deskcat_esp32: display_fill name=black color=0x0000 elapsed_us=244820
-I (1121) deskcat_esp32: display_fill name=red color=0xf800 elapsed_us=244779
-I (1371) deskcat_esp32: display_fill name=green color=0x07e0 elapsed_us=244752
-I (1621) deskcat_esp32: display_fill name=blue color=0x001f elapsed_us=244767
-I (1871) deskcat_esp32: display_fill name=white color=0xffff elapsed_us=244773
-I (2171) deskcat_esp32: display_corner_pattern elapsed_us=39995
-I (2171) deskcat_esp32: accel_device_id raw=0xe5
-I (2181) deskcat_esp32: env_chip_id raw=0x60
-```
-
-（複数回の試行で、`display_fill`のelapsed_usは244752〜244820 usの範囲に収まり、`display_corner_pattern`のelapsed_usは全試行で39995 usと一定だった。いずれも再現性があった）
-
-**目視・写真・動画による確認（ユーザー実施）**:
-
-- **backlight**: bring-up実行中（約2.2秒間）のみ点灯を複数回にわたり再現性をもって確認した。それ以外の時間は消灯している（firmwareが明示的に消灯させる処理は`main.rs`に見当たらないため、原因は未確認のまま残す）。
-- **単色fill**: 黒→青→緑→赤→白の順で表示された（firmware側の送信順は黒→赤→緑→青→白）。**黒・緑・白は一致、赤と青が入れ替わって表示された。**
-- **四隅pattern**: 4隅それぞれに色付きの四角が表示された（写真2枚で確認。基板を180度回転させて撮った2枚の内容が対角に一致しており、同一フレームであることを確認した）。firmware（`main.rs`の`run_corner_pattern`）の指定は左上=赤、右上=緑、左下=青、右下=白（背景は黒）。写真での見え方は、左上=青系、右上=緑、左下=赤系（写真では薄いピンクがかって写っている。反射・露出の影響の可能性）、右下=青系（本来白だが、青みがかって写っている。安価なLCDパネルの視野角特性、または写真のホワイトバランスの影響である可能性があり、電気的な問題である証拠は無い）。**色は上記の赤/青入れ替わりと整合しており、四隅の物理的な配置（orientation）自体はfirmwareの意図（左上/右上/左下/右下）と一致していると判断する。**
-- **「上下」の判断基準**（DeskCatへ搭載時にどちらを上にするか）は、正本（`sensor-datasheet-notes.md`の`対応orientation command`行、`TBD`）にも`display.rs`のmodule docにも定義が無く、この試験で新たに決定するものでもない。この記録は「firmwareが指定した論理座標`(0,0)`が、物理的にどちらの隅に対応するか」を示すにとどまる。
-
-### 通電後の抵抗再測定（手順10）
-
-`DISP-01`の`VCC`–`GND`間、2000Ωレンジ。通電前**1212 Ω**→通電直後の測定で**オーバーレンジ**。「低いまま動かない」への変化ではないため、この時点では新たな短絡の兆候は無いと判定した。
-
-**この読みの整合性について、同日（2026-09-27、JST。PMの指摘を受けて）USBを抜いた状態で再測定した。**結果: (a) `DISP-01`の`VCC`pin⇔ESP32の`3V3` pin間の導通=**0 Ω**（導通あり）、(b) `DISP-01`の`VCC`–`GND`間=**1212 Ω**（手順2の項目1の値と一致）。**この再測定は、上記「通電直後のオーバーレンジ」と同じ`VCC`–`GND`間の測定でありながら異なる値を示しており、整合していない。**測定点・レンジ・手順が同一であることは確認したが、値の食い違いの原因（測定時点でのジャンパ接触状態の違い、プローブの当て方の違い等）は特定できていない。**この食い違いにより、上記「通電と結果」節が記録した試験の間、`DISP-01`の`VCC`接触が安定して保たれていたかどうかは確認できない。**（受け入れ条件の判定への留保は下表に記載する）
-
-### 受け入れ条件との対応（[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)）
-
-| # | 受け入れ条件 | 判定 | 根拠 |
-|---|---|---|---|
-| 1 | Controller識別情報と初期化の根拠 | **未達** | `display_id raw=[00,00,00,00]`、期待値`0x9341`と不一致。書き込み方向（`MOSI`／`SCLK`／`CS`／`DC`）はfillの実測結果（後述）から機能していると判断できるため、原因は読み出し方向（`MISO`）または`RESET`関連の可能性が高い。`gpio-assignment.md`が事前に記録していた`MISO`方向の`VOH`余裕不足の懸念（約34–133 mV不足の可能性）が一因である可能性がある。特定はできていない。**加えて、手順10の再測定（上記）が`VCC`–`GND`間で整合しない値を示しており、`VCC`の接触が試験中を通じて安定していたかは確認できない。この`display_id`不一致が接触不良の影響である可能性も排除できない** |
-| 2 | 単色fillが正しい | **部分的**（色の正しさは条件3参照） | 5色とも一様に表示され、ちらつき等の異常は無かった（目視・写真）。fill自体の実行は正常 |
-| 3 | Color orderが正しい | **未達** | 赤と青が入れ替わって表示される（黒・緑・白は一致）。`ILI9341`のcolor order設定（`COLMOD`／`MADCTL`のBGRビット等）がpanelの実際の配線と一致していない可能性が高い |
-| 4 | 四隅とorientationが正しい | **orientation（位置）は一致、色は条件3に従う** | 4隅の物理配置はfirmwareの意図と一致。「上下」の絶対的な正解は正本に定義が無く、DeskCat搭載時の向きという別の設計判断を要する |
-| 5 | 更新timingを測定した | **達成** | `display_fill`×5色（elapsed_us≈244752〜244820）、`display_corner_pattern`（elapsed_us=39995）を記録した |
-| 6 | 更新中も通信とwatchdogがactiveである | **未達（既知）** | このbuildは`pi-protocol-mode`と排他のため実protocol sessionを確立できない。依存先は[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)およびLCD・通信同時動作のfirmware変更（`#13`残作業） |
-
-### この記録が主張しないこと
-
-- **`display_id`不一致の根本原因（`MISO`か`RESET`か、あるいは別要因か）は特定していない。**さらなる切り分け（信号レベルの実測、オシロスコープ等）を要する
-- **色入れ替わり（赤/青）の修正箇所（firmwareのcolor order設定変更）は行っていない。**この記録は現象の確認までである
-- **backlightが bring-up 完了後に消灯する挙動の原因は特定していない。**firmwareが明示的に消灯させているのか、単に何も保持していないだけなのかは未確認
-- **`DISP-01`の`VCC`接触不良の断線箇所（ジャンパ線自体かブレッドボードの接触か）は特定していない。**再現性の確認や部品交換による切り分けは行っていない
-- **写真・動画は現場（ユーザーの手元）に保管されており、この記録に添付・commitしていない。**内容の記述はユーザーの申告と、共有された画像2枚の目視に基づく
-- **DeskCat搭載時の「上」の向きは、この記録では決定していない。**別途の設計判断が要る
-- **条件(5)（`module電源pinの独立性`／`pin header対応`）は未達のまま通電した。**`EXP-015`と同じ制約であり、この記録で解消したとは主張しない
-- **`ACCEL-01`／`ENV-01`のDevice ID読み出し（`raw=0xe5`、`raw=0x60`）は期待値と一致しているが、これは`EXP-015`で既に確認済みの再確認であり、新規の知見ではない**
-
-### 結論
-
-`DISP-01`（MSP2807）をESP32`3V3` pinへ追加接続してのbring-upを実施した。**受け入れ条件のうち、条件5（timing測定）は達成、条件2（fillの実行自体）は部分的に達成、条件1（controller識別）・3（color order）・6（通信とwatchdog）は未達、条件4（orientation）は位置についてのみ確認できた（色は条件3のバグを反映）。**通電中・通電後とも安全上の異常（異音・発熱・変色・異臭・新たな短絡）は認めなかった。試験の過程で`DISP-01`の`VCC`配線に一時的な接触不良が見つかり、修正したが、手順10の再測定でこの接触の安定性に食い違いが見つかり、試験全体を通じて`VCC`が安定して接続されていたかは確認できていない。**手順7（書き込み）を正本の指定と異なりAIが実行したこと、配線変更後に手順2をやり直さなかったことも、正本からの逸脱として記録する。**`Issue #13`の受け入れ条件6件のうち、条件5以外は達成していない。
-
-## EXP-017: `DISP-01`（MSP2807）`BGR=1`適用後の再確認——色順の確認と、四隅・格子patternでの位置の食い違いの発見
-
-**目的**: `EXP-016`で見つかった赤/青入れ替わりに対する`#485`（MADCTL `BGR=1`）の修正を実機で確認し、`display_id`不一致の追加切り分けを行う。[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)受け入れ条件1・3・4の判定材料とする。
-
-**実施日**: 2026-09-27（JST）。
-
-**実施者**: 配線確認（非通電）、通電中の監視、停止判断、写真撮影はユーザーが行った。firmwareの変更・build・書き込み（`espflash`）・シリアルログの読み取りは実機Linuxのセッション（本記録の作成者）が行った。**手順7（書き込み）は正本（`power-budget.md`）が`[人間]`と指定しているが、実際にはユーザーの立ち会い・監視のもとこのセッションが`espflash`を実行した。`EXP-016`に続いて2回目の同じ逸脱である。**
-
-### 構成
-
-| 項目 | 内容 |
-|---|---|
-| 給電・配線 | `EXP-016`から変更なし。`DISP-01`の`VCC`ジャンパを挿し直して導通を再確立した（下記「配線変更後の再確認」参照）。pin割り当て・backlight制御経路・SPI構成は変更していない |
-| firmware base commit | `0797525`（このworktreeのHEAD、`#485`のMADCTL `BGR=1`）。**`git diff 0797525 a404de2`は空（tree同一）であることを確認した。**`a404de2`は`origin/develop`上でこのcommitをsquash mergeした結果であり、内容は同一である |
-| **firmwareの追加変更（未commit）** | 本記録の試験のため、`firmware/esp32/src/main.rs`へ診断用の暫定変更を加えた。**この変更はcommitしていない。**現時点のsha256: `2143d7d3b7228f94a8ba428a446939a2a2f3bd00643f99f052091d1fa6430e07`（`git diff --stat`: 80行追加・2行削除、`display.rs`は変更なし）。変更内容は3段階: (a) `run_corner_pattern`実行後に1秒間隔で無限に再描画するloopを追加、(b) `corners`配列のGREEN/BLUE割り当てを一時的に入れ替え、(c) 四隅pattern（2箇所のみ）では位置由来か色の値由来かを切り分けられないため、新規関数`run_grid_pattern`（4列×5行・20 cell、外側＋内側に別色の入れ子四角、`[RED,GREEN,BLUE,WHITE]`巡回）を追加し、loopの呼び出し先をこちらへ切り替えた |
-| build | `--features bringup-display-13`（debug）。各段階で`cargo fmt --check`／`cargo clippy --all-targets --locked -- -D warnings`／`cargo build --locked`をすべて実行し成功（scratchpad上のworktree外copyでbuild） |
-
-### 条件(7)の範囲についての記録
-
-[Issue #13コメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5804046159)が承認した条件(7)は、`run_display_bringup`の内容（controller識別→単色fill→四隅pattern）を前提にしていた。**本記録の試験は、その内容を診断目的で変更している**（無限loop化、色割り当て入れ替え、四隅pattern→格子patternへの差し替え）。**実行経路（`run_display_bringup`が呼ばれること）・使用pin・backlight制御は`#485`から変えていない**が、描画内容自体は承認時点の前提と異なる。**この変更をユーザーが指示・承認した上で実施した**（ユーザーの言葉:（原文省略））が、承認の記録が会話内のみであり、正本・Issueへの記録はこの`EXP-017`が初出である。**無限loop化によりbacklightが継続点灯し続けたが、これは条件(3)（電流余裕計算）が前提とする通常動作（backlight点灯を含む）の範囲内である（`#0PM`が確かめた判断）。**
-
-### 配線変更後の再確認（`gpio-assignment.md`の`電源pinの短絡・誤配線の確認（非通電）`項目1〜4、`DISP-01`の`VCC`）
-
-- 項目1（`VCC`–`GND`間短絡検出）: `DISP-01`の`VCC`ジャンパを挿し直し、2000Ωレンジで複数回測定。挿し直し前後・ケーブルを動かしても**1212 Ω**で安定（`EXP-016`の基準値と一致）。
-- `VCC`pin⇔ESP32`3V3` pin間の導通: **0 Ω**（複数回、安定）。
-- **`MISO`線（`DISP-01`の`SDO` pin⇔ESP32 GPIO19）の導通確認を実施した。**結果: **0 Ω**（導通あり、単純な断線ではない）。`display_id`不一致の原因切り分けに使える情報として記録するが、原因の断定はしない。
-- 項目2〜4（目視照合・逆極性確認・給電経路重複確認）: ユーザーが実施し、`EXP-016`と変わらないと申告。
-- **手順10（通電後の抵抗再測定）は行っていない。**
-
-### backlightが消灯する挙動について
-
-**`EXP-016`ではこの挙動を「原因未確認」としていたが、firmwareのsourceを読んで説明がついた。実測では確かめていない。**
-
-`Ili9341`構造体は`bl: PinDriver<'d, Output>`を持つ（`display.rs` 147〜152行）。`run_display_bringup`（無限loop追加前の版）が`run_corner_pattern`実行後に関数を抜けると、`lcd`（と`bl`）がdropされる。`esp-idf-hal 0.46.2`の`impl Drop for PinDriver`（`gpio.rs` 1153〜1157行、このセッションでsourceを直接読んで確認した）は`gpio_reset_without_pull(self.pin)`を呼び、同関数（`gpio.rs` 1384行〜、同様にsourceを確認した）は`GPIO_MODE_DISABLE`・`pull_up_en=DISABLE`・`pull_down_en=DISABLE`でpinを再設定する。GPIO4（`LCD-BL`）は`EXP-011`が記録した外部`4.7 kΩ` pull-downにより、この時点でLowへ落ちる。**backlightがsoftware駆動でHighを保っていたのが、`lcd` dropによる暗黙のGPIOリセットで失われ、外部pull-downでLowになる、という一連の流れがsource上で説明できる。**電源側の問題ではない。**この経路をsourceの読解で示しただけであり、実測（オシロスコープ等でGPIO4の電圧推移を確認する等）では確認していない。**
-
-### 単色fill色順の確認（受け入れ条件3）
-
-シリアルログ（`display_fill`）は黒→赤→緑→青→白の順で送信。**目視結果: 黒→赤→緑→青→白の順で一致した（`EXP-016`で見つかった赤/青入れ替わりは解消した）。**この確認は**画面全体を単色で塗る`fill_screen`によるものであり、位置に関係しない。**複数回のflash（無限loop化版・GREEN/BLUE入れ替え版・格子pattern版のいずれも単色fill部分は共通）で再現性を確認した。**目視のみ。写真記録は無い。**`power-budget.md`の手順9は「logに加えて人間がpanelを目視（写真記録）で確認」したときに達成としており、**写真記録が無いため、正本が定める達成の条件は満たしていない。**「目視で確認した」限りで記録する。
-
-### 四隅pattern・格子patternでの位置の食い違い（受け入れ条件4、未解決）
-
-**この節は上記の色順確認とは別の現象であり、原因を共有するとは主張しない。**
-
-四隅patternの目視結果のうち、**firmwareの版を直前に明示した上でユーザーが直接その場で述べた**ものは次の2件である（**いずれも背景は黒ではなく濃紺に見えた**。写真のwhite balance等の影響である可能性があり、電気的な問題である証拠はない）:
-
-| 表示条件 | firmwareの版 | 左上 | 右上 | 左下 | 右下 |
-|---|---|---|---|---|---|
-| 無限loop化版・継続表示（写真あり） | `corners`配列: 右上=GREEN・左下=BLUE（元の割り当て） | 赤 | 青 | 緑 | 白 |
-| 無限loop化版・継続表示 | `corners`配列: 右上=BLUE・左下=GREEN（GREEN/BLUEを入れ替え） | 赤 | 緑 | 青 | 白 |
-
-firmwareが右上の座標に指定した色は、1行目ではGREEN、2行目ではBLUEである。実際に右上の位置に見えた色は、1行目ではBLUE（＝firmwareが左下に指定した色）、2行目ではGREEN（＝firmwareが左下に指定した色）だった。左下についても同様に、firmwareが左下に指定した色ではなく右上に指定した色が見えた。**色は、firmwareがその座標へ指定した値には従っていない。指定どおりの色は、意図と別の位置（右上の座標に指定した四角が左下に、左下の座標に指定した四角が右上に）に現れている。**色の値そのものに原因があるのではなく、**位置（どちらの座標に描かれるか）が入れ替わっている。**
-
-**ほかに、診断用の変更を入れる前のbuild（`0797525`そのまま、単発flash）でも四隅patternを目視したが、見え方とfirmwareの版・flashの回・timingの対応を、会話記録から確実に再構成できなかった**（後日この記録を書く際に複数回試みたが、結果が一致しなかった）。したがってこの回の観測は上表に含めない。
-
-格子pattern（20 cell、写真あり）でも同じ性質が見られた。firmwareが`COLS=4`（`WIDTH`軸のつもり）×`ROWS=5`（`HEIGHT`軸のつもり）で意図した配置に対し、**実際に写真で見えたのは4行×5列で、物理的な「行」ごとに色が同じで「列」方向には変わらないパターンだった。**この見え方は、色を決めるのがfirmwareの`col`変数（`WIDTH`軸のつもり）のみであり`row`変数（`HEIGHT`軸のつもり）が色に影響しないという計算結果と一致する。**四隅の結果と同じく、色の値ではなく座標の対応関係の食い違いである。**
-
-**この観測から、「firmwareが`x`（CASET）に渡す値と`y`（PASET）に渡す値が、物理的にどちらの軸へ対応するか」について、firmwareの想定と実際の見え方が食い違っている、とまでは言えるが、それ以上の断定はしない。**理由:
-
-- **向きの基準が無い。**「縦」「横」「右上」は、moduleをどちら向きに持って見たかに依存する。本記録の上記2件の写真および格子patternの写真では、module上の目印（左上の緑色tab、左edgeの`J4`表記の小pin header、右edgeの`J2`表記の長いpin header）が同じframe位置に写っており、**このセッション内では同じ持ち方だったと判断できる。**しかし`EXP-016`の写真は本記録の作成時点でこのセッションから参照できず、`EXP-016`と本記録の間で基準となる向きが同一だったかは確認できない。
-- `CMD_CASET`=0x2A・`CMD_PASET`=0x2B（標準値、取り違えなし）、`set_window`のx0/x1→CASET・y0/y1→PASET対応は確認済み。MADCTLは本記録の試験を通じて`BGR=1`のまま変えていない（`MY`/`MX`/`MV`は`0`のまま）。**`EXP-016`（`MADCTL=00h`）時点では、色の入れ替わりを差し引くと四隅の位置はfirmwareの意図と一致していたと記録されている。**BGRビットだけを変えて位置の対応関係が変わる理由は無いはずだが、本記録はこの食い違いの原因を特定していない。
-
-### `display_id`（受け入れ条件1、未解決）
-
-本記録の試験期間中、複数回のflashにわたり`display_id`のraw値を確認した。少なくとも`[00,00,00,00]`／`[ff,ff,ff,ff]`／`[00,40,71,fb]`の3種類の異なる値を観測しており、期待値`0x9341`とはいずれも不一致だった。**flashの回数・順序・各flashのfirmware版との対応は、会話記録から確実に再構成できなかった**（後日この記録を書く際に複数回試みたが、結果が一致しなかった）。安定した固定値ではないこと自体は、複数回の観測から確からしい。原因は特定していない（`MISO`導通は上記のとおり確認済みで、単純な断線ではない）。
-
-### この記録が主張しないこと
-
-- 四隅・格子patternでの位置の食い違いの原因（MADCTLのbit配置の想定違い、clone chipの個体差、その他）は特定していない
-- 単色fillの色順修正（`BGR=1`）と、四隅・格子patternの位置の食い違いが同一原因であるとは主張しない。**別の未解決事項として扱う**
-- `EXP-016`と本記録の間で、moduleを持つ向きの基準が同一だったかは確認していない
-- backlight消灯の説明はsourceの読解によるものであり、実測（オシロスコープ等）では確認していない
-- `display_id`不一致の原因は特定していない
-- 本記録のfirmware変更（無限loop化、色配列入れ替え、格子pattern）はいずれも診断用でありcommitしていない。**本番のbring-up手順には含まれない**
-- 条件(7)の承認範囲を、描画内容の変更について厳密には超えている（上記「条件(7)の範囲についての記録」参照）
-- 単色fillの色順確認は目視のみであり、正本の手順9が定める写真記録による達成の条件は満たしていない
-- 手順10（通電後の抵抗再測定）は行っていない
-- **この記録は、試験の後に会話から再構成した。flashごとの版・log・見え方の対応は、直接引用できたもの以外は確認できていない。**次回以降の実機試験では、試験中にflashごとの表（時刻、firmwareの版またはdiffのsha256、`display_id`等のlog行、目視した見え方）をその場で作ることが要る
-
-### 結論
-
-`#485`（MADCTL `BGR=1`）は、画面全体の単色fillにおける赤/青入れ替わりを解消した（目視で確認したが、写真記録が無いため正本の達成条件は満たしていない）。一方、四隅・格子patternでは、色の値ではなく位置（座標の対応関係）が入れ替わるという別の未解決現象が見つかった（受け入れ条件4は未達のまま）。`display_id`不一致（受け入れ条件1）も未解決。`MISO`線の導通は確認済みで単純な断線ではないが、これが`display_id`不一致の原因かどうかは特定できていない。手順7（書き込み）を正本の指定と異なりAIが実行したこと（`EXP-016`に続いて2回目）、手順10（通電後の抵抗再測定）を行っていないことも、正本からの逸脱・未実施として記録する。安全上の異常は認めなかった。
-
-## EXP-018: `DISP-01`（MSP2807）横向きの向きの決定と、単色fill・色の並び・四隅の写真記録、IDの読み出しの打ち止め
-
-**目的**: [Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)の受け入れ条件1〜4の証拠を揃える。(1) Read ID1〜3（DAh・DBh・DCh）を読み、D3hが期待する値を返さない理由を切り分ける。(2) 単色fillの5色を写真で記録する。(3) 判定の向き（横向き320×240、14 pinの`J2`のheaderを右の辺。[#13の判断(2)](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5860773100)）に合うMADCTLの`MY`／`MX`／`MV`を写真から決め、その値で四隅が一致することを確かめる。
-
-**実施日**: 2026-09-28（JST）。
-
-**実施者**: 通電中の監視、USBの抜き差し、停止の判断、動画の撮影とスクリーンショットの切り出し、通電後の抵抗測定はユーザーが行った。firmwareのbuild、書き込み（`espflash`）、シリアルlogの読み取り、flashごとの表の作成は実機Linuxのセッション（本記録の作成者）が行った。**書き込みは、ユーザーの指示（原文省略）でこのセッションが実行した。**
-
-**flashごとの表は、試験中にその場で作った。**本記録の時刻・log・見え方は、その表から写した。
-
-### 構成（[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#10-ベンチ試験記録)「10. ベンチ試験記録」の項目）
-
-| 項目 | 内容 |
-|---|---|
-| Test ID | `EXP-018` |
-| Hardware revision／Exact components | `EXP-017`と同じ。`MCU-01`（[hardware-bom.md](hardware-bom.md)。書き込み時の表示はchip revision v1.0）、`ACCEL-01`、`ENV-01`、`DISP-01`（MSP2807、silk `2.8 TFT SPI 240X320 V1.2`、panel `HSD028309 A2`） |
-| Wiring revision | `EXP-017`から変更なし。**`EXP-017`の後に配線を変えた記録は無く、ユーザーからも変更の申告は無かった。**このため[power-budget.md](power-budget.md)の`DISP-01`追加接続の手順2（非通電確認の項目1〜4）はやり直していない（PMの判断） |
-| Power supply and current limit | ESP32はPCのUSBから給電。`3V3` railに載るのはESP32・`ACCEL-01`・`ENV-01`・`DISP-01`だけ。servoとPiは接続していない。port確認で`CP210x`（`/dev/ttyUSB0`）だけが見え、Arduino（`ttyACM*`）は接続されていなかった。電流制限は`#461`の範囲（`HW-TBD-024`の計算）のまま。**周囲温度は測っていない。**[power-budget.md](power-budget.md)の条件(3)(c)（ambient 40℃の仮定に収まる）の成立は、測定では確かめていない |
-| 条件(7) | [#13 comment（条件(7)の承認）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5868974805)。通電の前に記録した。backlightの点灯が起動1回あたり約2秒から約20秒へ延びること、Read ID1〜3の読み出しを足すこと（Interface Iなら`MOSI`の線で出力がぶつかりうる）を示したうえでの承認である。B2の手順8・9の(a)の読み替えと、待ち時間の上限（60秒、ユーザーがAIに任せた）も同じcommentにある |
-| Measurement equipment | テスター（2000Ωレンジ。機種はこの試験では記録していない）。表示の記録はユーザーの動画 |
-| build | debug profile、`--features bringup-display-13`。repositoryの外に置いたdetachedのworktreeでbuildし、`.embuild`は共有した（**clean buildではない**）。`Cargo.lock`は変えていない |
-
-### firmware（書き込んだ3本）
-
-| 呼び名 | 元 | 変更 | ELF sha256 |
-|---|---|---|---|
-| B1 | commit `213a107`（[PR #497](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/497)のhead）そのまま | なし。MADCTL=`0x08`。D3hと、DAh・DBh・DChを各1回読む | `6412e46370483987d7dc5ab1f8086d0cfcb139d8d4d74e4261b617720a2fa53d` |
-| B1' | `213a107`＋診断用のpatch（commitしていない。`git diff`のsha256 `b9d0057dcf002764ffcc948586b8a5c6e3524024cadc6f6d706e184a9d1d9b6e`） | IDを1つも読まない。MADCTL=`0x08`、`WIDTH`／`HEIGHT`=240／320（B1と同じ生の座標） | `94e43cfa932ccea8dad8a99820fc22ced3673ffcfdd903d054386a1eb64f50b5` |
-| B2 | `213a107`＋診断用のpatch（commitしていない。`git diff`のsha256 `ebeec01e67fce9f4f8662616e441aba069d32e599be239217f4d3d9c1f1e231f`） | IDを1つも読まない。MADCTL=`0x28`（`MV=1`、`BGR=1`）、`WIDTH`／`HEIGHT`=320／240 | `22e3ad3e97671675be03f8ce80fa2d40f7bf2f864f669c04ea6d9a71a3067d44` |
-
-B2は、`MY`／`MX`の4通り（`0x28`・`0x68`・`0xa8`・`0xe8`）を通電の前にbuildしておき、B1'の写真から決めた1本（`0x28`）だけを書き込んだ。**B1'は、B1の写真を撮れなかったため、IDを読まずに撮り直すために足した。**PMに連絡がつかなかったため、「読まない版なら、読み出しを重ねないという決め事に反しない」とユーザーに示して、PMの確認より前に実行した。B2は、PMの判断（書き込んでよい）の後に実行した。
-
-**本記録の後に`firmware/esp32/src/display.rs`・`main.rs`へ入れた変更（MADCTL=`0x28`、`WIDTH`／`HEIGHT`=320／240、IDの読み出しのcodeの削除）は、B2と同じcommandの列を送る。**B2との違いは、`display_madctl`の行の末尾の`id_reads=skipped`を外したことと、呼ばれていなかった読み出しの関数を消したことである。**その版そのものは書き込んでいない。**
-
-### flashごとの表（時刻はこの端末のJST）
-
-| # | 時刻 | 事象 | 主なlog | 見え方（ユーザーの申告と写真） |
-|---|---|---|---|---|
-| 0 | 20:31:45までに | USB接続 | — | 書き込み前のimage（`EXP-017`の診断buildの見込み。未確認）による表示は、判定に使わない |
-| 1 | 20:33:10〜20:35:00 | B1を書き込み、monitor | 下記「B1のlog」 | **写真は撮っていない。**撮る向きと`J2`が何かを、このセッションが伝えていなかったため |
-| 2 | 20:41:25〜20:42:55 | B1'を書き込み、monitor。ユーザーは書き込みの前から録画した | `display_madctl value=0x08 width=240 height=320 id_reads=skipped`、fill×5、`display_corner_pattern elapsed_us=89985`、`accel_device_id raw=0xe5`、`env_chip_id raw=0x60` | 5色とpattern（下記） |
-| 3 | 20:53:32〜20:55:02 | B2を書き込み、monitor。ユーザーは書き込みの前から録画した | `display_madctl value=0x28 width=320 height=240 id_reads=skipped`、fill×5、`display_corner_pattern elapsed_us=89989`、accel `0xe5`、env `0x60` | pattern（下記） |
-
-どの起動でも、`rst:0x1 (POWERON_RESET)`が2回出た。原因は調べていない。monitorの中でreset（Ctrl+R）はしていない。IDの読み出しは、B1の起動1回で各registerを1回ずつだけ行った。
-
-### B1のlog（条件1）
-
-```text
-I (622) deskcat_esp32: display_id raw=[00, 00, 00, 00] matches_ili9341=false
-E (622) deskcat_esp32: display_id_mismatch expected_id_hi=0x93 expected_id_lo=0x41 got_hi=0x00 got_lo=0x00
-I (632) deskcat_esp32: display_rdid register=id1 cmd=0xda raw=[00, 00]
-I (632) deskcat_esp32: display_rdid register=id2 cmd=0xdb raw=[00, 00]
-I (642) deskcat_esp32: display_rdid register=id3 cmd=0xdc raw=[00, 00]
-I (902) deskcat_esp32: display_fill name=black color=0x0000 elapsed_us=244770 hold_ms=3000
-I (4152) deskcat_esp32: display_fill name=red color=0xf800 elapsed_us=244739 hold_ms=3000
-I (7402) deskcat_esp32: display_fill name=green color=0x07e0 elapsed_us=244722 hold_ms=3000
-I (10652) deskcat_esp32: display_fill name=blue color=0x001f elapsed_us=244737 hold_ms=3000
-I (13902) deskcat_esp32: display_fill name=white color=0xffff elapsed_us=244717 hold_ms=3000
-I (17252) deskcat_esp32: display_corner_pattern elapsed_us=90021
-I (20262) deskcat_esp32: accel_device_id raw=0xe5
-I (20272) deskcat_esp32: env_chip_id raw=0x60
-```
-
-### 写真（動画から切り出したスクリーンショット）
-
-**写真と動画はcommitしていない**（`EXP-016`と同じ扱い。手や部屋が写っているため）。切り出した画像は実機端末のrepositoryの外に保管し、元の動画はユーザーの手元にある。
-
-| 画像 | 取った動画 | sha256 | 見えた内容 |
-|---|---|---|---|
-| fill 黒 | B1' | `d34848fef532f0ea06ba25350402a46c09788b7dc2ca4127d04cdebed0e81c0f` | 画面全体が一様に暗い。横向きで、右の辺に`J2`のheaderとsilk `J2`、左の辺に`J4`が写る（5枚とも同じ） |
-| fill 赤 | B1' | `f33ef891d564057283ef31bce84803085d25c0068592b58e413579e8193d213b` | 画面全体が一様に赤。細かい網目の模様が写るが、撮影のmoiréの見込み |
-| fill 緑 | B1' | `76664ad75a1984b11fe492f67fa7799824c35af3e77e86980e5a8463004d2887` | 画面全体が一様に緑 |
-| fill 青 | B1' | `aaae94ba797aa297a1a62506c730b56ea6107aa279bc07ee78338b3374819563` | 画面全体が一様に青。赤と同じ網目の模様 |
-| fill 白 | B1' | `b1f706f964c7bc337de43b0a62566ef85b9450c6810e4be280e58cdcda138153` | 画面全体が一様に白（やや青み） |
-| pattern | B1' | `7779997545e0b5870148098e48c45c21a5671be4c71f814eb29f0e392a5c6de9` | 赤・大（`origin`）＝左上。破線（`y_axis`、行＝PASETの増える向き）＝左上から右へ。実線（`x_axis`、列＝CASETの増える向き）＝左上から下へ。緑（`x_end`）＝左下、青（`y_end`）＝右上、白・小（`far`）＝右下 |
-| pattern | B2 | `cfbb83684550d7186e60f27e78d69fd6351b40de3ba620333aff32cff319d5a1` | 赤・大（`origin`）＝左上、緑（`x_end`）＝右上、青（`y_end`）＝左下、白・小（`far`）＝右下。実線＝左上から右へ、破線＝左上から下へ（破線は約6本で、`y_axis`の168 pxに合う） |
-
-ユーザーの申告：fillの色の順は黒・赤・緑・青・白（firmwareが送った順と同じ）。**B2の後に、B1'のpatternのスクリーンショットを1枚、B2のものと取り違えて受け取った。**ユーザーが取り違えを訂正した（原文は省略）ので差し替えた。取り違えた1枚は、会話の途中で送られたため、fileとして残っていない。
-
-**5色のframeはB1'（MADCTL=`0x08`）から取った。**これを条件2・3の証拠に使う理由: fillは画面全体を塗るため、向きによって見え方が変わらない。B1'とB2の違いはMADCTLの`MV`・`MY`・`MX`だけで、`BGR`（B3）は同じである。
-
-### 向きの決め方（条件4）
-
-ILI9341 Datasheet V1.11 §9.3 MCU to memory write/read direction（p.208）の表では、`MV=1`のとき、CASETは`MY=0`なら物理のpage（0〜319）へ、`MY=1`なら`319−page`へ向かう。PASETは`MX=0`なら物理のcolumn（0〜239）へ、`MX=1`なら`239−column`へ向かう。
-
-B1'（`MV=0`）の写真で、破線（PASET＝物理のpageの向き）は右へ、実線（CASET＝物理のcolumnの向き）は下へ伸びていた。したがって`MV=1`、`MY=0`、`MX=0`で、論理の`x`は右へ、`y`は下へ伸び、原点は左上に来る。→ MADCTL=`0x28`。**この読み方は、PM（`#0PM`）が§9.3 p.208の表と照合した。**読み方は、2本の線がどちらも原点から伸びていることを前提とする（`213a107`の`run_corner_pattern`は、どちらの軸も`origin`から描く）。
-
-**B2（`0x28`）の写真で、論理の四隅が物理の四隅と一致した。**
-
-補足: `MV=0`の横向きでは、生の座標は転置に見える（左上は合い、右上と左下が入れ替わる）。`EXP-017`の四隅の記録（左上は合い、右上と左下が入れ替わる）はこれと一致する。`EXP-016`の四隅の記録（位置は意図どおり）は、横向きではない向きで見ていた見込みがある。どちらの向きで見たかの記録が無いため、確かめられない。
-
-### IDの読み出しの結果と切り分け（条件1）
-
-**事実:**
-- B1で、D3hの4 byteも、DAh・DBh・DChの各2 byteも、すべて`00`だった。DBh（ID2）の値の範囲は、datasheetでは80h〜FFhであり、`00`はその外である。
-- `DISP-01`の`SDO`とESP32のGPIO19（`LCD-MISO`）の間の導通は0 Ω（`EXP-017`）。
-- D3hの値は、`EXP-016`では`00000000`、`EXP-017`では複数回の書き込みで3種類（`00000000`、`ffffffff`、`004071fb`）だった。今回はすべて`00`だった。値が変わった理由は分からない。
-
-**残る候補（どちらも断定しない）:**
-- 読み出しのdataが`SDO`に出ていない。§7.1.10（p.38）の4-wire serialの図では、Interface Iは読み出しdataを`SDA`（この配線では`MOSI`の線）へ出す。
-- module上で、controllerの`SDO`が`SDO(MISO)`のpinへ引き出されていない。
-
-**限界:** どちらかは、moduleを改変しない方法では確かめられない。**読み出しはB1で打ち止めにした。**この後のfirmwareは、IDを読まない（`firmware/esp32/src/display.rs`のmodule doc）。
-
-### 通電後の抵抗再測定（手順10）
-
-USBを抜いた後、`DISP-01`の`VCC`–`GND`間、2000Ωレンジで**1210 Ω**（ユーザーの申告）。通電前の基準値（`EXP-016`・`EXP-017`）は1212 Ω。「低いまま動かない」への変化ではない。
-
-### Faults
-
-- 実施前の条件(3)(c)（周囲温度がambient 40℃の仮定に収まる）を、測定で確かめずに通電した。
-- 停止条件（手順8）にかかる事象は、どの起動でも無かった。異音・発熱・火花・変色・異臭について、ユーザーからの申告は無かった。logは、どの起動でも待ち時間の上限（60秒）より前に(a)〜(d)まで出そろった。
-- B1の写真を撮れなかった（上記）。そのため、起動が1回（B1'）増えた。B1'ではIDを読んでいない。
-- B2では、試験の時点でmerge済みだった手順9の(a)（`display_id`）の代わりに、`display_madctl`の行、または`display_driver_new_failed`／`display_init_failed`の行で(a)を判断した（条件(7)と同じcommentで、通電の前にユーザーが確認した）。
-
-### 受け入れ条件との対応（[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)）
-
-| # | 受け入れ条件 | 判定 | 根拠 |
-|---|---|---|---|
-| 1 | Controller識別情報と初期化の根拠 | **達成**（[判断(1)](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5860773100)による） | (a) 識別情報: moduleのsilk（`2.8 TFT SPI 240X320 V1.2`）と、MSP2807の資料がcontrollerを`ILI9341`としていること（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のLCD moduleの表）。(b) 初期化の根拠: `display.rs`のmodule docが引くdatasheetの節（SWRESET、SLPOUT、COLMOD、MADCTL。CASET／PASETの制約は`fill_rect`のdoc）と、そのcommandが実機で期待どおりに効いたこと（`BGR`で赤と青の入れ替わりが解消、`MV`で向きが§9.3の表のとおりに変わった）。(c) 読み返し: 上記の結果と切り分け |
-| 2 | 単色fillが正しい | **達成** | 5色の写真（B1'）で、画面全体が一様に塗れた。`display_fill`×5のlog |
-| 3 | Color orderが正しい | **達成** | 同じ写真と、ユーザーの申告（黒・赤・緑・青・白の順）。送った色と見えた色が一致した |
-| 4 | 四隅とorientationが正しい | **達成**（判断(2)の向き） | B2の写真で、論理の四隅が物理の四隅と一致した。`display_pattern_element`と`display_corner_pattern`のlog |
-| 5 | 更新timingを測定した | 達成（`EXP-016`で達成済み） | 今回も`display_fill`は約244.7〜244.9 ms。patternは内容を変えたため約90.0 ms |
-| 6 | 更新中も通信とwatchdogがactiveである | 未達 | このbuildはprotocol sessionを動かさない。[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の統合buildと[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)の後に確かめる |
-
-### この記録が主張しないこと
-
-- IDの読み出しが期待する値を返さない原因は特定していない
-- `POWERON_RESET`が起動ごとに2回出る理由は調べていない
-- 本記録の後にcommitしたfirmware（B2と同じcommandの列）そのものは書き込んでいない
-- `EXP-016`が横向きではない向きで見ていたことは確かめていない（見込み）
-- 条件4の判定の向きは、[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)の仮筐体で頭への載せ方が決まったら見直す
-
-### 結論
-
-MADCTL=`0x28`（`MV=1`、`BGR=1`）で、判定の向き（横向き、`J2`を右）の論理の四隅が物理の四隅と一致した。単色fillの5色と色の並びも、写真で記録した。IDの読み出しは、どのregisterも期待する値を返さず、moduleを改変しない方法ではこれ以上切り分けられないため、打ち止めにした。受け入れ条件1〜5は達成、6は未達である。
-
-### Next safe step
-
-- 受け入れ条件6は、[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)（firmwareの統合build）と[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)（UARTでの接続）の後に確かめる
-- 仮筐体で向きが変わる場合は、`display.rs`の`MADCTL_LANDSCAPE`と`WIDTH`／`HEIGHT`を変え、四隅を写真で確かめ直す
-
 ## EXP-021: 叩いて表情が変わるデモの通電
 
 **目的**: [#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)のデモ（ADXL345のモジュールを叩く→`tapped`→Piの`set_expression`→LCDの表情）の通電の記録。[#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)の受け入れ条件6の試験（2026-10-07〜08。日付は、#13の承認と結果のcommentの時刻による）は、この記録に入れない。その記録は[#13のcomment](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-6042642898)にある。
@@ -1600,59 +1231,6 @@ Piの起動で`deskcatd`が自動で始まった。ESP32側の端を外した間
 - PiとESP32を同時に入れて、`deskcatd`が自動でESP32とつながるかの確認（人間の監視と、新しい承認が要る）
 - `retries`の観察、updateの手順、`failed`になった後の自動の復帰が要るかは、運用を見てから決める（ユーザーの判断）
 - ESP32側のlogと、`set_expression`の送出の記録の取り方
-
-## EXP-025: 追加LEDの点灯試験（赤だけ・白だけ・両方）
-
-[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の追加LED（白＝GPIO2、赤＝GPIO5）を、赤だけ→白だけ→両方の順に点灯させた。ESP32単体で、Pi linkの信号線は接続しない。**[回路案](led-514-demo.md)の`段階的な確認`の2と3のうち、点灯の観察だけを行った。**`R`両端の電圧の読み、`boot:` logのstrapping値と起動modeの確認、電源railの電圧・LED電流・発熱の計測、白の枝をつないだ状態での書き込みは行っていない（ユーザーの指示で、抵抗の値の実測も行わない）。この記録は、各comment（出所）にある事実だけを書く。
-
-| 項目 | 内容 |
-|---|---|
-| Test ID | `EXP-025` |
-| Date | 2026-10-12（JST） |
-| Operator | 配線、USBの抜き差し、目視はユーザー。書き込み、reset、ログの取得は#514のセッション（AI） |
-| Hardware revision／Exact components | `MCU-01`（ESP32-DevKitC V4）、`LED-COMM-01`（白）、`LED-REACT-01`（赤）、`RES-LED-01`（330 Ω×2。袋の表示はFAITHFUL LINKの`CF25J330RB`。[#538 comment 6124184737](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/538#issuecomment-6124184737)）、`RES-PULL-01`（10 kΩ×2）、ブレッドボード、ジャンパー線 |
-| Wiring revision | 各枝は GPIO → 330 Ω → LEDのアノード → カソード → GND、GPIOとカソード側のGNDの間に10 kΩ。白はGPIO2、赤はGPIO5。GNDはESP32のGNDにつながる`-`レール経由（ユーザーの申告）。LEDの極性は、脚の長さと樹脂のふちの平らな面が反対側であることで確かめた（ユーザーの申告）。`3V3`には何もつないでいない。Pi linkの信号線はESP32側の端を外し、ブレッドボードの導体に触れないことをユーザーが目視で確かめた（[#514 comment 6125689974](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125689974)）。2回目の試験ではGPIO5の線を外した（[comment 6125489454](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125489454)） |
-| Power supply and current limit | ESP32はPCのUSBのみ。電流制限は各枝の330 Ω（短絡側の最悪約11.5 mAは[回路案](led-514-demo.md)の計算値） |
-| Firmware commit/profile | developの`63c2e7d`に`bringup-led-514`を足したbuild（artifactのsha256は先頭16桁`f0e1f61f8d86d7f9`）。`espflash` 4.5.0。実機Linuxの端末（`systemd-detect-virt`＝`none`）（[#514 comment 6125689974](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125689974)、[comment 6125063215](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125063215)） |
-| Configuration | 承認は[#514 comment 6124265343](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)（LEDの2枝を足して通電すること）と[comment 6125689974](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125689974)（書き込みと各回の通電の版・回数・停止条件）にある。抵抗の値をテスターで測らない判断は[#538 comment 6124219128](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/538#issuecomment-6124219128) |
-| Measurement equipment | 使っていない。ログ（UART0）とユーザーの目視 |
-| Procedure | 1回目（赤だけ）：書き込み、書き込み直後のresetからの起動を観察。2回目（白だけ）と3回目（両方）：書き込みはせず、USBを挿し、`espflash reset`をかけてログを取った |
-| Expected result | `led phase`が`lamp_red`→`lamp_white`→`lamp_both`→`link_unconfirmed`の順に進むこと（[回路案](led-514-demo.md)の`点灯試験用のfirmware`） |
-| Measured result | 下記 |
-| Faults | 下記 |
-| Conclusion | 下記 |
-| Next safe step | 下記 |
-
-### 結果
-
-- ログの`led phase`は、3回とも`lamp_red`（uptime 78 ms、赤 on）、`lamp_white`（約10.1 s、白 on・赤 off）、`lamp_both`（約20.1 s、両方 on）、`link_unconfirmed`（約30.1 s、白の点滅へ・赤 off）の順だった。`led_init_error`と`led_write_error`は出ていない（[comment 6125063215](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125063215)、[6125489454](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125489454)、[6125555742](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125555742)）。
-- ユーザーの目視の申告：赤だけの構成では、赤が約10秒点灯→消灯→約10秒点灯→消灯の順だった。白だけの構成では、白が約10秒から点灯し、はっきり見え、約30秒から1秒周期で点滅した。両方の構成では、0〜10秒が赤、10〜20秒が白、20〜30秒が両方、30秒以降が白の点滅だった（同じ3つのcomment）。
-- 起動時の一瞬の点灯（目視の申告）：白だけの構成では、USBを挿した瞬間とresetの瞬間のどちらでも、白は光らなかった。両方の構成では、resetの瞬間に白は光らなかった。赤は、このfirmwareでは起動の直後から点灯するため、起動の瞬間の一瞬の点灯は判別できない。旧firmwareでUSBを挿した起動で、赤は光らなかった（同じ3つのcomment）。
-- 熱・異音・異臭は、ユーザーの申告では無かった（同じ3つのcomment）。
-- 赤の試験の書き込み後のログに、`boot_tx`の再試行と`boot_terminated reason=RecoveryBudgetExhausted`が出た。Piにつないでいない構成である（[comment 6125689974](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125689974)）。
-
-### Faults
-
-- 白の試験の1回目のログ取得は、`espflash monitor`がログを出さずに終わった。`espflash reset`の後に`cat`でUART0を読む方法へ替えて取り直した（[comment 6125689974](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125689974)）。
-- `-`レールがESP32のGNDピンにつながっていることは、ユーザーの申告に頼った。導通は測っていない（[comment 6125489454](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125489454)）。
-
-### この記録が主張しないこと
-
-- GPIO2／GPIO5の起動時の電位。TRM v5.8は`GPIO_OUT_REG`のresetの値を規定していない（[#514 comment 6124124400](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124124400)）。目視の申告は、ROMの挙動と電位の実測を代替しない
-- `段階的な確認`の2と3のうち、`R`両端の電圧の読み、`boot:` logのstrapping値と起動modeの確認、白の枝をつないだ状態での書き込み。行っていない
-- LEDの電流、`3V3` railの電圧、`U2`の温度。計測していない
-- Piとの通信中の動作。継続通信の判定と、`set_expression`から赤LEDへの経路は未実装である
-- 長時間の運転
-- 330 Ωの抵抗値。袋の表示だけで確かめ、テスターでは測っていない（ユーザーの判断。[#538 comment 6124219128](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/538#issuecomment-6124219128)）
-
-### Conclusion
-
-赤だけ・白だけ・両方の構成で、ログの`led phase`の順と、ユーザーが申告した点灯の順は同じだった。
-
-### Next safe step
-
-- 継続通信の判定と`set_expression`から赤LEDへの経路の実装の後に、`段階的な確認`の4を、人間の監視のもとで行う
-- 起動時の電位を実測で確かめる手段を決める
 
 ## EXP-026: Piの独り言（show_text）をLCDへ出し、受理と拒否のACKと表情の戻りを確かめた
 
@@ -3594,123 +3172,6 @@ touch用5本を足した配線で、製品buildはLCDに顔を描いた（目視
 
 ESP32のlog（最初の窓）`7483a4d39f3e7309dfc7e9e83ee3e3e564a7919a820370ba6f8598476e04e12c`、（取り直し）`7a4d770e8b042d010e78f406312fa7fca9226444e7e662122462e65eb82d8924`。Piの`deskcatd`のlog（Pi上の原本）`6b377c4d51863d18e596601da0965708c7c74d9e724de33d45f0f28284386246`、`7e88b8a97e253a938e15251d48282b9b676929d2f7e03354468d4d14ee7ead09`。合図 `cues-662.txt` `f0ce02bebf6add62a87da3bc53189565406835c4648e77a44a263579408f9a55`。
 
-## EXP-052: 組み直した3枚の板で初回通電し、`bringup-led-514`のLED点灯と導通を取った
-
-[#512](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/512)のブレッドボード組み直しと、[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)のLED（白＝GPIO2、赤＝GPIO5）を同じ組み直しで入れた後の、最初の通電である。ESP32のUSBだけを挿し、AC・Pi・サーボ・Arduinoは使っていない。配置と結線表は[`hardware/breadboard-rebuild/`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/README.md)にあり、組んだ後はその配置が[`hardware/breadboard/layout.svg`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard/layout.svg)になった。
-
-| 項目 | 内容 |
-|---|---|
-| Test ID | `EXP-052` |
-| Date | 2026-10-31 JST 21:43〜（USB挿入は12:43Z、USBを抜いたとユーザーが答えたのは13:00Zより前。最後のESP32操作は12:55Z。通電は17分以内で、上限30分の内側） |
-| Operator | 部品の移し替え・線の挿し抜き、テスターの当て方と読み、USBの抜き挿し、LEDの目視はユーザー。ESP32の書き込み、reset、ログの取得、記録は作業セッション |
-| Hardware revision／Exact components | `MCU-01`（ESP32-DevKitC V4）、`DISP-01`（LCD）、`ACCEL-01`（M-06724）、`ENV-01`（AE-BME280）、`LED-COMM-01`（白）、`LED-REACT-01`（赤）、`RES-LED-01`（330 Ω）、`RES-PULL-01`。Pi・サーボ・端子台・Arduinoは使わない。板は`PROTO-01`のEIC-3901（ESP32の板）とBB-601の2枚（LCDの板、センサーの板） |
-| Wiring revision | 下の「配線」 |
-| Power supply and current limit | ESP32：PCのUSBだけ（AC・Piの電源なし）。電流の上限は設けていない。通電の上限30分（実機側のPMの指定） |
-| Firmware commit/profile | develop `e12c52e`、`--features bringup-led-514`、debug。ELF sha256 `0c417c85827d1701e78bc8616ff475e8dce5fdcb188264481ba7c15642388023`。書き込み前に`sha256sum -c`で一致。書き込み後に読み戻したapp descriptorの`app_elf_sha256`が一致。書き込み前のflashは製品build（`7c6f0973f29556718db2e457e680336f42ac6bd12e2af9dc49463392bf34429b`。`4fee095`の製品build。EXP-050の記録と一致） |
-| Configuration | `bringup-led-514`：赤だけ→白だけ→2本を約10秒ずつ→白の点滅（赤は消える。`link_unconfirmed`）。[回路案](led-514-demo.md)の`点灯試験用のfirmware` |
-| Measurement equipment | テスター`DT830B`（導通は抵抗レンジ、電圧は直流20 V）。ESP32のUART0のlog（`espflash monitor`）。確度は取得していない |
-| Procedure | 下の「手順と時刻」 |
-| Expected result | 導通20項目は、実機側のPMが絞って了解した期待（3V3とGNDの間は、LCD・ADCの分圧などの負荷を含めて約1.2 kΩ（過去のLCDのVCC–GNDの読み1212 Ωの水準）で、数十Ω以下の短絡ではない。5 Vと3V3・GNDの間とSDA–SCLの間は、ADCの分圧（約20 kΩ）やpull-up（約9.4 kΩ）を通る有限の抵抗で、2000 Ωのレンジでは「1」（2 kΩ超）。ピンと列の導通は0〜数十Ω）。LEDは設計の順に点く |
-| Measured result | 下記 |
-| Faults | 下記 |
-| Conclusion | 下記 |
-| Next safe step | 下記 |
-
-### 承認（ユーザーの直接の回答。原文は省略）
-
-通電と書き込みと点灯を1問で訊いた。問いの範囲：ESP32のUSBだけ（AC・Piの電源なし。`S21`・`S22`・`X3`〜`X5`は抜いたまま）、書き込みのときにBOOTを押したまま挿してもらうことが1回あるかもしれない、私が`bringup-led-514`のbuildを書き込む（書き込む前にELFのsha256を、書いた後に読み戻しを照合）、LEDの点灯（赤→白→2本→白の点滅）を見る、テスターで3か所を読む、人が見ている間だけ、通電は合計30分まで、起動回数はポートを開いたときのresetも含めて数える、異常があればすぐUSBを抜く。回答は承認（原文は省略）。
-
-### 配線
-
-組み直しの結線表（[`wiring-table.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)）どおりに組んだ。結線表から変えた所と、決めた順は次のとおり。
-
-- **加速度センサーの向き：**基板の印字が当初の読みと左右逆だった（ユーザーが指摘）。ユーザーが、挿す向き（長いピンを板に向ける。ピンヘッダの長い側が部品面にあるため）で、下の列の右端は`INT1`と答えた。2列の間隔は6穴分（ユーザーの計測）で、上の列は`b`行になり`a`行が空き穴になる。センサーの板の割り当ては、下の列（`f`行）が`SCL 2`・`SDA 3`・`SDO 4`・`INT2 5`・`INT1 6`、上の列（`b`行）が`VDD 3`・`GND 4`・`Vs 5`・`CS 6`。`S14`・`S15`・`S24`・`S25`・`S26`・`S28`の穴をこれに合わせた。
-- **LCDの14本：**結線表の「両端メス＋細ピンヘッダ」から、「LCDに付いているメスオス線のオス側をLCDの板の穴へ直接挿す」に変えた。[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)の決定（両端メス）とは違う暫定で、首の経路の長さは未確認（#34）。ユーザーの申告（2026-10-31）：仮組の接続線は、LCDのピン側にメスオスの線が付いている状態（原文は省略）。この判断は実機側のPMのもの。線の色はLCDに付いている線の記録の色（ユーザーの回答。LCDの線をつけたときに、色は記録どおりとの回答。人間の回答）。
-- **LEDの足：**切っていない（長いまま。実機側のPMの決定B）。ユーザーの申告：足は切らず長いまま（原文は省略）。隣の線・足・部品に触れていないこともユーザーが答えた。LEDの向きは、ユーザーが足の長さで見分けて、アノード（長い足）を`L`行（抵抗の先）、カソードを電源列の−に挿した。
-- **LEDの線：**`S19`（GPIO2、白のLEDの枝）は橙、`S20`（GPIO5、赤のLEDの枝）は黄（短い線の緑が無かったため）。通電の前に挿し、窓の間は抜き差ししていない。
-- **抜いたままの線：**`S21`・`S22`（Piとのどちらも）、`X3`（PiのGND）、`X4`（サーボの信号）、`X5`（基準線）。`X1`・`X2`は板の側だけ挿し、Piの側は挿していない。
-- **組み直しの前の配線の線：**Arduinoのloggerの線とクリップの線を板から外した（logger本体・端子台・シャントは触れていない）。測定のための一時の配線で、#17の測定は済んでいる。
-- **線の色の決め方：**硬いジャンパーは長さで決まる（1穴＝灰、2穴＝赤、3穴＝橙、4穴＝黄、6穴＝青。ユーザーの回答）。柔らかい線は、同じ板の中の短い線が青・橙・緑・黄だけ、板をまたぐ長い線はどの色でもよい（ユーザーの回答）。赤＝3V3、黒＝GND、LCDへ行く長い線はLCDの線の色に合わせた。柔らかい線の色は線のIDで決め、結線表の`色`欄が正。硬いジャンパーは、現物の長さの色が正で、結線表の長さは目安（TBD）。
-- **抵抗の値：**購入した抵抗の値は、袋の表示で足りるので測っていない（ユーザーの判断）。
-
-### 手順と時刻（UTC）
-
-- 通電前（時刻は記録していない）：電源（ESP32のUSB・サーボのAC・Pi・ArduinoのUSB）がすべて抜けた状態で、導通20項目をユーザーがテスターで読んだ（下の結果の表）。プローブを触れ合わせて「鳴る」・離して「1」になることの確認は指示したが、答えとしては来ていない（数十Ωと「1」を読み分けていることは、他の項目の数十Ωと項目2・3の「1」で分かる。「1」はレンジ超えで、開放の証拠ではない）。電源がすべて抜けていたことは記録上の状態で、本人の申告ではない。
-- 12:43頃 ユーザーがUSBを挿した（`/dev/ttyUSB0`の作成21:43 JST）。書き込み前の製品buildが走り、LCDが点いた（ユーザーの観察。異常なし）。LCDの14本の確認とは書かない（この起動のログで描画を取っていない）。
-- 12:44:25 `espflash board-info`（接続時のresetでauto-reset成功、BOOTは押さなかった）。`--after`を指定せず、終了時にhard-resetして、書き込み前の製品buildが走った（次の12:45:03の読み出しの接続まで）。
-- 12:45:03 書き込み前のapp descriptorを読んだ（`app_elf_sha256`＝`7c6f0973…429b`）。
-- 12:45:17〜12:46:07 `bringup-led-514`のELFを書き込み（`--after no-reset`）。12:46:11に読み戻して`0c417c85…8023`と一致。
-- 12:46:44 `espflash monitor`で起動（1回目のLED点灯。62秒のlog）。ユーザーが、設計どおりに点いた、と答えた。
-- 12:51:53 reset（測定1：赤だけ点灯中のR8の両端）。12:53:09 reset（測定2：白だけ点灯中のR7の両端）。12:54:45 reset（測定3：赤と白の2本が点灯中の3V3の列）。
-- 12:55:21 最後のESP32の操作。ユーザーがUSBを抜いた（`/dev/ttyUSB*`は13:00:25Zに無い）。
-
-### 結果
-
-- **導通20項目（Ω。すべて期待どおり）：**
-
-| 番号 | 当てた2点 | 読み |
-|---:|---|---|
-| 1 | ESP32の板の＋1↔−3（3V3–GND） | 1210 |
-| 2 | H30（L30で測定）↔−3（5 V–GND） | 1（レンジ超え。ADCの分圧が入っていることは確かめていない） |
-| 3 | H30（L30で測定）↔＋1（5 V–3V3） | 1（レンジ超え） |
-| 4 | ＋1↔Vs（`b5`のピンの裏側） | 6 |
-| 5 | ＋1↔CS（`b6`のピンの裏側） | 13 |
-| 6 | −3↔GND（`c4`） | 6 |
-| 7 | −3↔SDO（`h4`） | 9（最初に1と答え、のち9に訂正） |
-| 8 | GND↔Vs（`b4`↔`b5`のピンの裏側） | 1215（最初に`c4`↔`c5`で1と答え、当てた場所のずれと分かり測り直した。数秒見て、ほぼ変わらない） |
-| 9 | ＋1↔`d10`（温度センサーのVDDの列） | 20 |
-| 10 | −3↔`j11`（同GNDの列） | 4 |
-| 11 | −3↔`b14`（同SDO） | 5 |
-| 12 | `d10`↔`j11`（温度センサーのVDD–GND） | 1234（数秒見て、ほぼ変わらない） |
-| 13 | ESP32の20列のピン（GPIO25）↔`i3` | 5 |
-| 14 | ESP32の20列のピン（GPIO25）↔`c13` | 6 |
-| 15 | ESP32の21列のピン（GPIO26）↔`i2` | 5 |
-| 16 | ESP32の21列のピン（GPIO26）↔`c15` | 6 |
-| 17 | ESP32の20列のピン↔21列のピン（SDA–SCL） | 1（レンジ超え。短絡ではない） |
-| 18 | LCDの板の`d1`↔＋1 | 8 |
-| 19 | LCDの板の`d2`↔−3 | 4 |
-| 20 | LCDの板の`d1`↔`d2`（LCDのVCC–GND） | 1224（数秒見て、ほぼ変わらない） |
-
-- **ESP32のlog（`bringup-led-514`）：**`rst:0x1 (POWERON_RESET),boot:0x12 (SPI_FAST_FLASH_BOOT)`。`reset_reason=power_on`。`accel_device_id raw=0xe5`（ADXL345）、`env_chip_id raw=0x60`（BME280）。`led phase=lamp_red`（uptime 78 ms）→`lamp_white`（10098 ms）→`lamp_both`（20098 ms）→`link_unconfirmed`（30098 ms）。`panic`・`brownout`・`task_wdt`・`Guru`・`led_init_error`・`led_write_error`は4本のlogで0件。
-- **書き込み：**`S19`・`S20`を挿し、白・赤の両方の枝（10 kΩのpull-downを含む）をつないだ状態で書き込み、成功した。読み戻したapp descriptorは`0c417c85…8023`と一致した。`led-514-demo.md`の状態行にある「白の枝をつないだ状態での書き込み」は、この窓で行った。
-- **LEDの点灯（ユーザーの観察）：**赤だけ→白だけ→2本→白の点滅（赤は消える）の順に、設計どおりに点いた。白も見えた。
-- **電圧（テスター`DT830B`、直流20 V。確度は未取得）：**R8の両端（赤だけ点灯中、`I`行2列と6列）1.38 V。R7の両端（白だけ点灯中、`H`行5列と1列）0.53 V。3V3の列（＋1↔−3、2本点灯中）3.34 V。R8を330 Ωで割ると約4.2 mA、R7は約1.6 mAだが、値は記録であり、合否には使わない。
-- **ユーザーの申告：**異音・発熱・異臭・煙・LED以外の異常な光り方は、いずれも無かった。
-- **起動回数：**USB挿入1、`espflash`の接続によるresetが4（board-info、書き込み前の読み出し、書き込み、読み戻し）、board-infoの終了時のhard-reset 1、意図した起動が4（LED点灯の1、測定の3）。合計10（意図した4と、ポートを開いたとき・USB挿入・hard-resetのreset 6）。
-
-### Faults
-
-- 項目7と項目8でユーザーが一度、誤った値を答えた（7は訂正した、8は`c4`↔`c5`に当てた場所のずれ）。どちらも測り直して期待どおりになった。
-- 項目4・5は、`c5`・`c6`が加速度センサーに隠れて測れず、ピンの裏側（`b5`・`b6`）で測った。項目8は、最初に`c4`↔`c5`に当てて1と答え、当てた場所のずれと分かって`b4`↔`b5`のピンの裏側で測り直した（項目6は`c4`で測れた）。項目2・3は`H30`がESP32に隠れて測れず、同じ列の`L30`で測った。項目13〜17は、指示した`G20`・`G21`がESP32に隠れるため、ユーザーがESP32のピン（20列・21列）に当てた（ユーザーの申告）。
-- LEDの足を切るかどうかは設計の判断なのに、私がユーザーに選ばせようとし、実機側のPMへの確認が遅れた。実機側のPMの決定はB（切らない）で、足は切っていない（長いまま）。
-- 加速度センサーの左右の逆に、組む途中まで気づかなかった（ユーザーが指摘した）。表と図を直した。
-- 私が結線表の図の更新で、LCD・Pi・サーボの枠を描き忘れ、柔らかい線の色の割り当てを何度か直した（ユーザーの指摘）。最終の配置と色は`generate.py`と結線表が正。
-- 測定前の「0 Vの確認」と「テスター自身の確認」の答えは、記録としては取れていない。
-
-### この記録が主張しないこと
-
-- LCDの信号線9本とtouch用5本が1本ずつ正しくつながっていること。導通は、LCDの電源2本（項目18・19）と短絡（項目20）だけを測った。信号線は、通電後の動作で確かめる方針（実機側のPMの判断）で、この窓の`bringup-led-514`はLCDを描かない。
-- I2Cの線の導通は項目13〜17で確かめ、加速度センサーと温度センサーのIDの読み出し（`0xe5`・`0x60`）が成功した。それ以外のI2Cの振る舞い（長時間・他のアドレスとの共存）は主張しない。
-- LEDの電流の妥当性、白の3.3 Vでの視認性の定量。電圧の読みは記録で、テスターの確度は未取得。電流はR8、R7の両端の電圧を330 Ωで割った推定。
-- Pi・サーボ・AC・UARTを含む通信と安全の確認。`S21`・`S22`・`X3`〜`X5`は抜いたままで、この窓では何も確認していない。
-- 3V3のレールの電流・発熱の定量。ユーザーの、発熱なしという申告は、感触で、温度の測定ではない。
-- 起動時のGPIO2・GPIO5の電位。
-
-### Conclusion
-
-判定は書かない。事実：導通20項目は期待どおりで、短絡は無かった。`bringup-led-514`はこの板で書き込め、読み戻しが一致した。LEDは設計の順に点き、センサー2枚のID読み出しが成功した。
-
-### Next safe step
-
-- ESP32のflashには、この窓の`bringup-led-514`（ELF `0c417c85…8023`）が残る。次の窓は、ここから始まる。USBを挿すと、LEDの点灯試験（約30秒）の後に、白の点滅になる。製品buildへ戻す場合は書き戻しが要る。
-- ESP32のUSBは抜けた。ACとArduinoのUSBは、この窓では挿していない。Piは、窓の最初に`ssh`で`poweroff`し（ユーザーの承認の原文（省略））、ユーザーが電源アダプタ（`PSU-PI-A-02`）を抜いたと答えた（ユーザーの申告）。その後に挿し直す操作はしておらず、窓の終わりの状態は確かめていない（記録上の状態）。
-- `S21`・`S22`（Piとのどちらも）、`X3`（PiのGND）、`X4`（サーボの信号）、`X5`（基準線）は抜いたまま。挿すのは、それぞれの正本の条件と承認に従うとき。
-- 筐体の中でLEDが見えるかは[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)で決める。LEDの足は長いまま。
-
-### ログ（原本は repository の外。sha256）
-
-ESP32のlog：1回目`19f0ea679a88273c0df2bc8f4c68db7fbe6faff80a170a2d350ec41847756ea1`、測定1`9394fc544c67630478927776b6002ea90e4f5a6a63b5ecd1d501ce5f0c10a263`、測定2`b5981313489dd996b171b6128fb19cbb6c70f6a8c68d3173200444c32e4dfcf4`、測定3`04f9f4626b9e38f99ee47c9f85b7c223a3af880430c5da8167cd4a8e4c6019f0`。書き込み前のapp先頭0x100 byte`26f0388aefa4aea06e0391f9d034741f4c4001d1545d4aa21f44bf3ead076a43`、書き込み後`6fa46d86e45264072035a8b9eb5cd7f659a98aa2d6609b470257968733dba4ef`。ELF`0c417c85827d1701e78bc8616ff475e8dce5fdcb188264481ba7c15642388023`。
-
 ## EXP-053: 専用キーをPiへ置き、偽ESP32を相手に`--cloud-speech`を4件通した
 
 [#522](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/522)で、ユーザーが発行した専用キーをPiへ置き、現在のdevelopの`deskcatd`が`--cloud-speech`でクラウドの独り言を取れるかを観測した。**キーの値、長さ、hashはこの記録に書かない。**ESP32は使っていない（`S21`・`S22`・`X3`は抜いたままという前提で作業した。Piからは確認できない）。**この記録は観察だけを書く。[当時のクラウド生成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0026-cloud-speech-generation.md)の確認項目を満たしたとは書かない。**
@@ -4517,46 +3978,6 @@ ESP32 の uptime と Pi の時刻は、同じ `set_expression` の id（`id=4`�
 - Pi 側の `shaken` ごとの受理の数（`shaken` ごとの log の行は無く、counter は SIGTERM で止めたため出ていない。窓2では `Dizzy` の表情の行で見た）。
 - `deskcatd` が SIGINT で止まらない原因。
 
-## EXP-069: #514 の段階的な確認4。no-touch-487,led-no-touch-514 の build を Pi とつなぎ、白と赤の LED の表示を見た
-
-[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の[段階的な確認](led-514-demo.md#段階的な確認)の4を、[PR #785](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/785)で足した build（`no-touch-487,led-no-touch-514`）で見た窓。servo は動かしていない。
-
-| 項目 | 内容 |
-|---|---|
-| Test ID | `EXP-069` |
-| Date | 2026-11-22（UTC 00:51〜01:39。日本時間では 09:51〜10:39） |
-| Operator | 線の抜き挿し（USB、Pi の電源、LCD の VCC、Pi との UART の2本）、LED と LCD の観察、配線の目視はユーザー。build、書き込み、console と Pi の記録、Pi の本番 service の停止、`deskcatd` の起動と停止、Pi の poweroff は実機側の PM（AI） |
-| 承認 | 承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-22T00:20Z ごろ、実機側の PM のセッション。範囲は、AI の問い「VM 側の PM の指示により、#514 の確認4として、develop（addf99e）の no-touch-487,led-no-touch-514 を ESP32 に書き込み、Pi をつないで deskcatd から happy と neutral を交互に送り、白と赤の LED を見る窓を、今行ってよいですか？（servo は動かさず、PSU の電源プラグは抜いたまま）」 |
-| Hardware revision／Exact components | `MCU-01`、`DISP-01`（LCD の VCC の線を B2 の a1 に挿した）、`ACCEL-01`・`ENV-01`、`SBC-01`、`LED-COMM-01`（白）・`LED-REACT-01`（赤）の2枝（[EXP-052](#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)で組んだまま。ユーザーの申告）。`touch` の `T_CS`（B2 a10）は挿さっていた（ユーザーの申告）。Pi との線は `X1`（紫）、`X2`（青）、`X3`（黒）、`S21`（黄）、`S22`（橙）。`S21`・`S22` は、窓の始めに B1 の F1・F2 の側を抜き、Pi と ESP32 の両方に電源が入った後に挿し、電源を切る前に抜いた。抜き差ししたのは F1・F2 の側で、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の S21・S22 の行が定める K23・K26 の側ではない（どちらも ESP32 の板の側の端）。`PSU-BENCH-01` は電源プラグを抜いたまま |
-| Firmware | `no-touch-487,led-no-touch-514`、develop `addf99e`（fmt・clippy `-D warnings`・build を通した）。ELF sha256 `81c68cbb7d648bfc7759301525f86fea513d94f9f0eb731ed92880cb466885b7`（起動 log の先頭9桁 `81c68cbb7` と一致）。書き込みは1回 |
-| Pi software | develop `addf99e` の `deskcatd` を Pi で build（`cargo build --release --locked -p deskcatd`。検証済みコマンドではない）。sha256 `7d5ff6c2cd1825dd64cde806e9b37fa6ea259ed0c4adda732b953e333acb54b6`。引数は unit と同じもの（`--port /dev/serial0 --baud 115200 --duplicate-capacity 8 --duplicate-retention-ms 5000 --startup-deadline-ms 10000`）に、`--no-companion --probe-expression happy --probe-interval-ms 3000 --verbose` を足して手で起動した。本番の service は窓の始めに failed で止まっていた（`systemctl stop` も送った） |
-| Power supply and current limit | ESP32 はこの端末の USB。Pi は別の電源で、ESP32 とは UART の2本と GND だけでつないだ。電流・電圧・温度は測っていない |
-| Measurement equipment | UART0 の log（115200。端末の UTC 時刻を付けた）、Pi の `deskcatd` の log（Pi の UTC 時刻を付けた）。Pi と端末の時計の差は、ssh で3回読んで +0.73〜+0.87 s（Pi が進み。往復 1.5〜1.8 s） |
-| Raw data | repository の外の `deskcat-evidence/windows-20261122-514/`（`console.log`、`notes.txt`、`clock-offset.txt`、`approval.txt`、`elf-sha256.txt`、`flash.log`）と、Pi の `~/deskcatd-514.log` |
-| Expected result | led-514-demo.md の`段階的な確認`の4のとおり |
-| Measured result | 下記 |
-
-### 観測
-
-- **白（起動直後）：**起動の log に `led phase=link_unconfirmed white=on red=off uptime_ms=266`。ユーザーの目視では、白が約1秒の周期で点滅し、赤は消えていた。LCD に顔が出ていた。
-- **白（Pi とつながった後）：**`deskcatd` の起動の後、01:05:15.813Z に `led phase=link_up white=on red=off uptime_ms=342314`。ユーザーの目視では、白は点きっぱなしだった。
-- **赤：**`happy` の受理（`pi_rx_set_expression … name=Happy accepted`）は301回で、`led_react_pulse … hold_ms=1000` も301回、どれも受理の直後に出た。`neutral` の受理は300回で、そのときは `led_react_pulse` は出なかった。ユーザーの目視では、赤は約6秒に1回、約1秒点いて消え、それ以外は消えていた。LCD は笑顔と普通の顔が交互に変わった。
-- **白（Pi を止めた後）：**`deskcatd` が最後に送った frame は `ping`（Pi の時計で 01:35:29.058Z。時計の差で端末の時刻へ直すと約 01:35:28.3Z）。01:35:36.035Z に `led phase=link_unconfirmed`（`uptime_ms=2162550`）。最後の送信から約 7.7 s（2つの時計の差の読みの幅を含む。ESP32 が最後に受けた時刻の log は無い）。ユーザーの目視では、白は点滅に戻り、赤は消えたままだった。
-- `set_expression` の拒否（`pi_rx_set_expression_rejected`）は0回。`panic`・`brownout` は0件。
-- **起動の数：**3回（USB を挿したとき、書き込みの後、console を開いたとき）。
-
-### 窓の終わり
-
-- `deskcatd` は SIGINT（01:34:40Z は `pkill -INT -f release/deskcatd`、01:35:05Z は `kill -INT` で PID を指定。Pi の時計）で止まらず、SIGTERM（01:35:29Z）で止めた（[EXP-067](#exp-067-764-の受け入れ条件4製品-buildno-touch-487でb3-を立てた姿勢の静止と揺らしを見た2回の窓)と同じ）。
-- `S21`（F1 の側）・`S22`（F2 の側）を抜き、AI が Pi を poweroff し、ユーザーが Pi の電源の線、ESP32 の USB、LCD の VCC の線を抜いた。Pi の GPIO14 を入力 pull-down にする操作はしていない。
-
-### 確かめていないこと（主張しないこと）
-
-- `surprised` と、拒否された `happy` で赤が点かないこと（`surprised` は送っていない。拒否はこの窓では起きなかった。VM 側の PM の判断で、実機では確かめない）。
-- 白の点滅の周期と赤の点灯の長さの実測（目視と log の `hold_ms` だけ）。
-- `deskcatd` が SIGINT で止まらない原因。
-- LED の電流、電源 rail の電圧、発熱。
-
 ## EXP-071: #22・#685・#522。製品 build（no-touch-487,led-no-touch-514）を Pi とつなぎ、叩いて驚くまでの時間、休憩・寝起き・温湿度の反応、クラウドの独り言を見た
 
 | 項目 | 内容 |
@@ -4607,7 +4028,7 @@ ESP32 の uptime と Pi の時刻は、同じ `set_expression` の id（`id=4`�
 | Date | 2026-11-23（日本時間 02:27〜02:43。UTC では 11-22 の 17:27〜17:43） |
 | Operator | ESP32 の USB を挿すこと、テスターの棒を当てて表示を読むこと、LED の目視はユーザー。build、書き込み、console の記録、リセットの保持（USB の RTS で EN を Low に保つ）と解除は PM（AI） |
 | 承認 | 承認があった：承認者 wachi-yoshitaka-11-dev、2026-11-22T17:1xZ ごろ、PM のセッション。範囲は、AI の問い「#514 の残りの測定を、今、単独の窓で行ってよいですか？」 |
-| Hardware revision／Exact components | `MCU-01`、`LED-COMM-01`（白）・`LED-REACT-01`（赤）の2枝（[EXP-052](#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)で組んだまま）。抵抗は [breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の R7（330 Ω、B1 H5–H1）、R8（330 Ω、B1 I2–I6）、R9（10 kΩ、B1 L5–−5）、R10（10 kΩ、B1 L2–−2）。値は表示の値で、実測していない。Pi・LCD の VCC の線・`PSU-BENCH-01` は、前の窓の終わりのまま外してある |
+| Hardware revision／Exact components | `MCU-01`、`LED-COMM-01`（白）・`LED-REACT-01`（赤）の2枝（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)で組んだまま）。抵抗は [breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の R7（330 Ω、B1 H5–H1）、R8（330 Ω、B1 I2–I6）、R9（10 kΩ、B1 L5–−5）、R10（10 kΩ、B1 L2–−2）。値は表示の値で、実測していない。Pi・LCD の VCC の線・`PSU-BENCH-01` は、前の窓の終わりのまま外してある |
 | Firmware | `bringup-led-514`、develop `220b9dd`。ELF sha256 `efe0011c2b711c338645c16cc4e2f1cb7859e9df679d58ff69380cc7e8ed336a`。書き込みは1回 |
 | Power supply and current limit | ESP32 はこの端末の USB だけ。LED の電流の制限は各枝の 330 Ω |
 | Measurement equipment | テスター（DC の電圧のレンジ。ユーザーが読んだ表示をそのまま記録した）、UART0 の log（115200。端末の UTC 時刻を付けた） |
