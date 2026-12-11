@@ -164,7 +164,7 @@ Piの取るべき動作が異なるためである。拘束は物理的な干渉
 | `HW-TBD-009` | backfeed review | サーボ側からESP32へ電流が回り込む経路を検出できない |
 | `HW-TBD-010` | 機械的可動域とneutral | calibration済みの最小・neutral・最大位置が無いまま駆動し、機械端へ衝突する |
 | `HW-TBD-011` | 速度／加速度制限 | 最大角速度・角加速度が未定のまま駆動する |
-| `HW-TBD-035` | servoへ入れてよい電圧 | **[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。**`SERVO-01`は`M-12001`（公称5 V）から給電して使う。**台帳で解決済みへ移るまで、この行は未解決として数える**（状態は[台帳の HW-TBD-035](tbd-register.md#hw-tbd-035)） |
+| ~~`HW-TBD-035`~~ | ~~servoへ入れてよい電圧~~ | **解決済み（2026-12-02、[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)）。**`SERVO-01`は`M-12001`（公称5 V）から給電して使う。このgateは満たした。根拠と限界は[台帳の解決済み項目](tbd-register.md#解決済み項目)。荷重のある駆動を守るのは、この表の`HW-TBD-020`の電流と時間の上限である |
 | `HW-TBD-026` | SG90の電気的駆動条件（制御logic要件、PWM周期／rate、許容pulse幅範囲） | ESP32の3.3 V出力でSG90のlogic入力を確実に駆動できるかが未確認のまま配線する。PWM周期とpulse幅範囲も一般値で置くことになり、`HW-TBD-010`のcalibrationが基準を持たない |
 | `HW-TBD-017`／`PROTO-TBD-010` | 通信断の検知方式（heartbeat source、loss timeout） | 断を検知できず、fail-safeが起動しない |
 | `HW-TBD-018`／`PROTO-TBD-013` | 通信断時のfail-safe sequenceと**recovery／reconnect動作** | 断を検知しても取るべき動作が未定。復帰時の再有効化条件も未定なら、断から戻った直後に条件を満たさないまま駆動しうる。stale commandの拒否条件が未定なら、断の前後で受理すべきcommandを判別できない |
@@ -282,6 +282,40 @@ resetだけを決めても要求を満たさない。故障を検知できるか
 何を安全側の既定とするかも、この項目に含める。
 
 承認されるまで、安全状態は「未検証の動作出力を行わない」とする。
+
+製品build（featureなし）はservoの出力を有効にしない（`firmware/esp32/Cargo.toml`の`[features]`）。
+そのため上の項目のうち、開始mode、enableまでのdelay、Pi未接続時の動作、watchdog・panic・brownout reset後の動作、
+driver故障を検知したときの動作は、servoを駆動する製品buildができてから
+[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の作業リスト3の窓で取る。
+
+### servoをつながずに取る起動時の記録（#801）
+
+[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)の立ち会いの窓。[#18の校正（案）](#18の校正案)の窓1と同じ回の前半に行う。前半の間はservoをつながない。
+行う前に、その回の実行承認を取る（校正buildのbuild定数の値は、その承認が置く）。
+
+**今の板で取ってある記録：**PWMを出さないbuild（`bench-wdt-711`）で、電源投入1回とtask WDTのpanic reset 9回の
+起動の間、`X4`のservo側の端に、`MEAS-02`（1ch、約104 µs刻み）でpulseは記録されなかった
+（[EXP-060](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-060-段1の前の窓と段1task-wdt-の-panic-resetpsu-の負極と-esp32-の-gnd-の読みi_limの平坦部4-countを取り段1で-servo-へ指令を出し発熱の実測は行わなかった)の(A)、2026-11-10）。
+PWMを出すbuildがhangしたときに信号が止まることは、確かめていない。
+
+**状態：**servoのplugは挿さない。`PSU-BENCH-01`の出力はOFFで、`M-12001`のACは抜く。Piはつながない。
+ESP32はPCのUSBだけ。板は[組み直した配置](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)（`SERVO-PWM`のpull-downはR3）。
+
+1. **`HW-TBD-027`の証拠契約の項目4。**ESP32をUSBで給電し、人が`EN`を押し続けてresetに保持した状態で、
+   `SERVO-PWM`（GPIO27）の信号線とGNDの間を`DT830B`（DC 20 Vレンジ）で読む。値と、測定条件を満たしたこと
+   （servo未接続、servo電源なし、reset保持）を記録する。判定閾値は`HW-TBD-026`が決まるまで確定しないため、
+   この値だけでLowと結論しない。
+2. **`HW-TBD-019`の起動時の波形。**`MEAS-02`のA0を`X4`のservo側の端につなぐ（[段0](#段0：組み直しと照合駆動ではない)の4と同じつなぎ方）。
+   logger は1ch。校正build（`bench-servo-calib-18`）を書き、次を記録する。
+   1. USBを挿してから`GO18`を入れる前まで（pulseが出ないはずの区間）。
+   2. `EN`でresetをかけた間と、その後`GO18`を入れる前まで（3回）。
+   3. `GO18`と`MOTION calib <deg>`を出し、`MOTION`を送ったconsoleの時刻から、`MEAS-02`の記録で最初のpulseが立ち上がるまでの時間。動作の間に`EN`でresetをかけ、信号が止まり、
+      次の`GO18`まで出ないこと。
+   pulseの数・幅・時刻を、ESP32のlogの時刻と並べて記録する。
+3. **限界：**約104 µs より短いpulseは取りこぼしうる。記録にそう書く。
+4. **終わりの状態**（後半の#18の窓1へ渡す）：ESP32のUSBを抜いてある。servoのplugは挿していない。
+   `PSU-BENCH-01`の出力はOFF。`MEAS-02`のA0とGNDの線は外してある（外したことを現物で見て記録する。
+   確かめられなければ後半へ進まない）。
 
 ## 通信断時動作
 
