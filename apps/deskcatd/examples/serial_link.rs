@@ -1,6 +1,6 @@
 //! 実serial portへ繋いでlinkを確かめる実行体。
 //!
-//! `SerialDevice`を開き、`Session`のpumpを回し、切断したら方針の範囲で再接続する。
+//! `SerialDevice`を開き、`Session`のpumpを回し、切断したら停止する。openの失敗だけは方針の範囲で再試行する。
 //! **`serial`はloopを持たない**（`Session`はtransportを所有せず、pumpの引数で受け取る）
 //! ため、その呼び出し側をここに1つ置く。Pi実機での確認は、これを走らせる。
 //!
@@ -11,8 +11,8 @@
 //! `apps/deskcatd/src/serial/peer.rs`と`coordinator.rs`）へつないである。
 //!
 //! - 接続のたびに`hello`を送り、その`id`を[`deskcatd::serial::PeerSession::note_hello_sent`]で記録する。
-//!   未ACKの`hello`は同じ`(sid, id)`と`reason`で送り直す。新しい`hello`の`reason`は
-//!   初回が`Startup`、再接続が`PortReopen`である（仕様§5.1）。
+//!   `hello`は接続したときに1回だけ送り、送り直さない。`reason`は`Startup`だけである。
+//!   ESP32は`PortReopen`と`Resync`の`hello`を受理しないので、linkが切れたら再接続せずに終了する。
 //! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`にはACKを返し、
 //!   新しいsessionを確立した場合は`get_status`を1件送る。`ack`は送ったrequestと相関させる。`status`は
 //!   `get_status`への応答かどうかを分ける（仕様§5.6）。診断中のmotionと切替用helloのACKだけは
@@ -20,7 +20,7 @@
 //! - `--ping-count`を付けたときだけ、ESP32 sessionの確立のたびに`ping`を1件ずつ最大その件数送る
 //!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。ESP32 sessionの確立でも未決は手放す。周期は持たない。`PROTO-TBD-010`）。
 //! - GPIO UARTの無応答を検出するため、上の診断用pingとは別に、1件ずつ周期的なlink probeを送る。
-//!   相関ACKが再送込みで連続して得られなければlink喪失として再openする。周期と閾値は
+//!   相関ACKが再送込みで連続して得られなければlink喪失として停止する。周期と閾値は
 //!   `LinkWatch`の暫定値であり、`PROTO-TBD-010`と実機試験で見直す。
 //! - 通常時はpumpの1周ごとに[`deskcatd::serial::retry_due_requests`]を呼ぶ。ACK timeoutした`ping`と`get_status`を
 //!   同じ`id`で送り直し（仕様§9）、確立の直後にqueueへ入れられなかった`get_status`を送る。
@@ -41,16 +41,16 @@
 //!
 //! **3が成り立つのは、ESP32がこの実行体の`hello`を受理し、その後に再起動していない場合だけである。**
 //! それ以外では、ESP32は`get_status`を`stale_session`で拒否し、`status`を返さない
-//! （`firmware/esp32/src/protocol.rs`の`PiSession::handle_get_status`）。`hello`がESP32へ届かなかった
+//! （`deskcat_core::protocol::PiSession::handle_get_status`）。`hello`がESP32へ届かなかった
 //! 場合が当たる（この実行体は同一port内で`hello`のACK timeout再送をしない。`PROTO-TBD-011`）。
 //! 仕様は、Piが`stale_session`を受けたら`hello`から再開すると定める（§10.2）。**この実行体は
 //! それを実装していない**（[`deskcatd::serial::handle_frame`]のdocは、再開を呼び出し側の責務とする）。
-//! 再接続で送るのも`PortReopen`の`hello`だけである。そのため、この場合は実行体を起動し直す。
+//! この場合は実行体を起動し直す。
 //!
 //! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`と、診断用`ping`3件への
 //! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使う
 //! （`apps/deskcatd/src/serial/README.md`の「host（VM）で確認済みの挙動」）。
-//! **実portでのlink喪失判定と再接続は未確認である。**
+//! **実portでのlink喪失判定は未確認である。**
 //! 記録するときは「行が通った」と「protocolが成立した」を書き分ける。
 //!
 //! # 使い方
@@ -67,7 +67,7 @@
 //! `--duplicate-capacity`と`--duplicate-retention-ms`（`boot`のduplicate履歴の保持件数と
 //! 保持期間）も同じ理由で必須である。正本は`PROTO-TBD-005`で未確定である。
 //!
-//! `--seconds`を省くと、再接続の上限に達してsessionが停止するまで走り続ける。
+//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了codeで終わる。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
 //! ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。**`pings_sent`と`ping_acks`が等しく、
@@ -280,13 +280,7 @@ fn uptime_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-/// 接続ごとに1件送る`hello`（仕様§5.1）。ACKとの相関と、ESP32側での扱いはmodule docを読む。
-///
-/// `reason`は初回だけ[`HelloReason::Startup`]で、**再接続では
-/// [`HelloReason::PortReopen`]である。**仕様§5.1が両者を別の値として定義しており
-/// （`Startup`は「新しい`sid`を使う」、`PortReopen`は「現在の`sid`を維持する」）、
-/// この実行体は`sid`をprocessごとに1つしか持たない。**再接続で`Startup`を送ると
-/// 「新しいsidを使う」と宣言しながら同じsidを送り続けることになる。**
+/// 接続したときに1件送る`hello`。ACKとの相関と、ESP32側での扱いはmodule docを読む。
 fn hello(reason: HelloReason) -> Message {
     Message::Hello(Hello {
         host: "serial_link".to_owned(),
@@ -295,28 +289,24 @@ fn hello(reason: HelloReason) -> Message {
     })
 }
 
-/// `hello`をqueueへ入れ、ESP32からのACKをこの`hello`と相関させるために記録する。
+/// `hello`をqueueへ入れ、ESP32からのACKをこの`hello`と相関させるために`PeerSession`へ記録する。
+/// 送った`id`を返す。
 fn send_hello(
     session: &mut Session,
     peer: &mut PeerSession,
-    pending: &mut Option<(u32, HelloReason)>,
     reason: HelloReason,
     now_ms: u64,
-) {
-    if let Some((id, pending_reason)) = *pending {
-        match session.resend(id, hello(pending_reason), now_ms) {
-            Ok(()) => log::info!("未ACKのhelloを再送した（id={id}, reason={pending_reason:?}）"),
-            Err(error) => log::warn!("未ACKのhelloを再送できない: {error}"),
-        }
-        return;
-    }
+) -> Option<u32> {
     match session.send(hello(reason), now_ms) {
         Ok(id) => {
             peer.note_hello_sent(id);
-            *pending = Some((id, reason));
             log::info!("hello を queue へ入れた（id={id}, reason={reason:?}）");
+            Some(id)
         }
-        Err(error) => log::warn!("hello を送れない: {error}"),
+        Err(error) => {
+            log::warn!("hello を送れない: {error}");
+            None
+        }
     }
 }
 
@@ -480,7 +470,6 @@ struct LinkWatch {
 struct Monitoring {
     probe: Option<PingProbe>,
     link_watch: LinkWatch,
-    pending_hello: Option<(u32, HelloReason)>,
     motion: Option<MotionDiagnostic>,
 }
 
@@ -933,16 +922,6 @@ fn deadline_after(started: Instant, seconds: Option<u64>) -> Result<Option<Insta
         })
 }
 
-fn next_hello_reason(first_connect: &mut bool) -> HelloReason {
-    let reason = if *first_connect {
-        HelloReason::Startup
-    } else {
-        HelloReason::PortReopen
-    };
-    *first_connect = false;
-    reason
-}
-
 fn install_logger(verbose: bool) -> Result<(), ()> {
     // 長時間観察のread timeoutを埋めないよう、既定はInfoとする。
     let level = if verbose {
@@ -990,9 +969,8 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let mut session = Session::new(config.clone(), sid);
-    // ESP32側のsession state。**再接続をまたいで1つだけ持つ。**Piの再接続
-    // （`PortReopen`）はESP32側のsessionを暗黙に変えない。ESP32が再起動すれば
-    // 新しい`sid`の`boot`として届き、`PeerSession`自身がsession遷移として扱う（§3.1）。
+    // ESP32側のsession state。ESP32が再起動すれば新しい`sid`の`boot`として届き、
+    // `PeerSession`自身がsession遷移として扱う。
     let mut peer = PeerSession::new(args.duplicate_policy.clone());
     let started = Instant::now();
     let Ok(deadline) = deadline_after(started, args.seconds) else {
@@ -1001,17 +979,16 @@ fn main() -> ExitCode {
 
     log::info!("sid={sid} で開始する");
 
-    // 初回接続かどうか。`hello`の`reason`を分けるために持つ。
-    let mut first_connect = true;
     let mut monitoring = Monitoring {
         probe: args.ping_count.map(PingProbe::new),
         link_watch: LinkWatch::new(),
-        pending_hello: None,
         motion: args
             .motion_expire_after_ms
             .map(|ms| MotionDiagnostic::new(sid, ms)),
     };
 
+    // linkが切れて止まったか。切れたら再接続しないので、終了codeを失敗にする。
+    let mut link_lost = false;
     loop {
         if deadline.is_some_and(|d| Instant::now() >= d) {
             log::info!("--seconds に達した");
@@ -1038,13 +1015,11 @@ fn main() -> ExitCode {
         log::info!("portを開いた");
         session.note_connected();
 
-        // 接続ごとに`hello`を1件送る（module doc）。
-        let reason = next_hello_reason(&mut first_connect);
+        // 接続したら`hello`を1件送る（module doc）。
         send_hello(
             &mut session,
             &mut peer,
-            &mut monitoring.pending_hello,
-            reason,
+            HelloReason::Startup,
             uptime_ms(started),
         );
 
@@ -1063,27 +1038,15 @@ fn main() -> ExitCode {
 
         monitoring.link_watch.on_disconnect(&mut peer);
         if let Some(motion) = monitoring.motion.as_mut() {
-            motion.fail("診断中にlinkが切れた。再接続後の続行はしない");
+            motion.fail("診断中にlinkが切れた。この実行体は停止する");
         }
 
-        // 切断ごとの区切りとして出す。**loopを抜けた後にもう一度出さない**
-        // （同じ数字が2回並ぶと、どちらが最終値か読めない）。
-        report(&session, &peer, monitoring.probe.as_ref());
-
-        if monitoring.motion.is_some() {
-            break;
-        }
-
-        let Some(backoff) = session.begin_reconnect() else {
-            log::error!("再接続の上限に達した。停止する");
-            break;
-        };
-        let wait = capped_backoff(backoff, deadline);
-        log::info!("切断した。{wait:?} 待って再接続する");
-        sleep(wait);
+        log::warn!("linkが切れた。再接続せずに停止する（この実行体を起動し直す）");
+        link_lost = true;
+        break;
     }
 
-    finish_run(&session, &peer, &monitoring, started)
+    finish_run(&session, &peer, &monitoring, started, link_lost)
 }
 
 fn finish_run(
@@ -1091,6 +1054,7 @@ fn finish_run(
     peer: &PeerSession,
     monitoring: &Monitoring,
     started: Instant,
+    link_lost: bool,
 ) -> ExitCode {
     report(session, peer, monitoring.probe.as_ref());
     if let Some(motion) = monitoring.motion.as_ref() {
@@ -1134,7 +1098,8 @@ fn finish_run(
         log::info!("log出力の失敗: 0 件");
     }
 
-    if matches!(session.state(), ConnectionState::Stopped(_))
+    if link_lost
+        || matches!(session.state(), ConnectionState::Stopped(_))
         || monitoring
             .motion
             .as_ref()
@@ -1158,12 +1123,8 @@ fn process_frames(
         if let Some(motion) = monitoring.motion.as_mut()
             && motion.on_ack(&frame, now_ms, session, peer.esp32_sid())
         {
-            if session.sid() != motion.old_sid {
-                monitoring.pending_hello = None;
-            }
             continue;
         }
-        let had_esp32_session = peer.esp32_sid().is_some();
         let received = handle_frame(session, peer, frame, now_ms);
         if let Some(motion) = monitoring.motion.as_mut()
             && matches!(&received, Received::Status(accepted) if accepted.solicited)
@@ -1184,15 +1145,6 @@ fn process_frames(
         }
         if matches!(received, Received::Ack(_)) {
             session.note_peer_responsive();
-        }
-        if matches!(&received, Received::Ack(ack) if matches!(ack.request, OutstandingKind::Hello))
-        {
-            monitoring.pending_hello = None;
-        }
-        if had_esp32_session
-            && matches!(&received, Received::Boot(handled) if matches!(handled.outcome, BootOutcome::Established { .. }))
-        {
-            monitoring.pending_hello = None; // PeerSessionも旧sessionへのhello追跡を捨てた。
         }
         log_received(&received);
         monitoring.link_watch.observe(&received, now_ms);
@@ -1271,8 +1223,7 @@ fn pump_until_break(
             motion.tick(session, uptime_ms(started));
         }
         // **切断を観測した周回では、再送も新規の`ping`も出さない。**`note_disconnected`が送信queueを
-        // 捨てた後に積むと、再接続の`hello`より先に、別のlinkへ出る。未決の要求は`PeerSession`に残り、
-        // 再接続後の周回で再送か取り下げに至る。
+        // 捨てた後に積むと、捨てた後のqueueへ残る。切断の後はloopを抜けて停止する。
         if !matches!(read, Pump::Disconnected)
             && !monitoring
                 .motion
@@ -1536,7 +1487,6 @@ mod simulator_tests {
         let mut monitoring = Monitoring {
             probe: None,
             link_watch: LinkWatch::new(),
-            pending_hello: None,
             motion: Some(motion),
         };
         let mut wire = PartialWire { bytes: Vec::new() };
@@ -1639,37 +1589,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnect_resends_unanswered_hello_with_the_same_identity_and_reason() {
+    fn a_sent_hello_is_recorded_for_correlation() {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
         let duplicate_policy = DuplicatePolicy::new(2, Duration::from_secs(1)).unwrap();
         let mut peer = PeerSession::new(duplicate_policy);
-        let mut pending = None;
-
         session.note_connected();
-        send_hello(
-            &mut session,
-            &mut peer,
-            &mut pending,
-            HelloReason::Startup,
-            0,
-        );
-        let first = pending;
-        session.note_peer_unresponsive();
-        session.note_connected();
-        send_hello(
-            &mut session,
-            &mut peer,
-            &mut pending,
-            HelloReason::PortReopen,
-            1_000,
-        );
-        assert_eq!(pending, first);
-        assert_eq!(
-            session.pending_out(),
-            1,
-            "切断時のqueueを捨てて同じhelloだけを再送"
-        );
+        let id = send_hello(&mut session, &mut peer, HelloReason::Startup, 0);
+        assert!(id.is_some());
+        assert_eq!(session.pending_out(), 1);
     }
 
     #[test]

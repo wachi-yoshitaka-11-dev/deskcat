@@ -6,7 +6,7 @@
 //! 現在のfirmwareは空catalogを渡すため、`admit`へ到達しない。
 //! 保持件数・期間は`PROTO-TBD-005`、受理budgetとreplay quotaは`PROTO-TBD-012`、
 //! command ageの拒否条件は`PROTO-TBD-013`のままである。この型は後二者を判定しない。
-//! retired `sid`の保持は`PROTO-TBD-011`であり、firmwareの`PiSession`が扱う。
+//! Piの`sid`の判定は[`crate::protocol::PiSession`]が扱う。
 
 use crate::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
 

@@ -57,7 +57,7 @@ Pi linkがUART0から外れたため、debug logを止める前の起動時出�
 
 - (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、oversize以外の拒否した行の`(sid, id)`を復元しないためである。oversizeの行で`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は、`line_too_long`の拒否ACKを返す。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない、またはESP32の`boot`がACKされていない間（§4.1の停止状態を含む）は`stale_session`（履歴へは記録しない）、現在のsessionでは、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返し、結果を`deskcat_core::safety::MotionDedup`へ記録して、同じ`(sid, id)`の再送には記録した結果を返し、保持件数と保持期間（暫定値。下記）で履歴から失われた`id`の再送には`duplicate_expired`を返す（履歴は新しいPi sessionの確立で捨てる）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。保持件数と保持期間は根拠のない暫定値であり（`PROTO-TBD-005`。値で、再送へ返すcodeが`invalid_payload`か`duplicate_expired`かが変わる。servoの動きは変えない）、保持した結果の再送の送出上限（§8.2）は実装していない（`PROTO-TBD-012`）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない、またはESP32の`boot`がACKされていない間は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
 - (ii) §7のParser counterによる区別を`log`でだけ行う（UART0のdebug logで見える）。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
-- (iii) `ping`／`get_status`、`set_expression`、`show_text`、`port_reopen`／`resync`の`hello`、拒否した`hello`の処理済みの結果を保持せず、同じ`(sid, id)`の再送をもう一度処理する（§8の手順8・9）。§8.1／§8.2の流量制限、`hello`の拒否ACKの保留table（§5.1）、§5.1の遷移の上限とcooldown（`PROTO-TBD-012`）も実装していない。このため`hello`による`boot`の再開（§4.1）は、firmwareの中では遷移の回数で抑えられない。
+- (iii) `ping`／`get_status`、`set_expression`、`show_text`、拒否した`hello`の処理済みの結果を保持せず、同じ`(sid, id)`の再送をもう一度処理する（§8の手順8・9）。§8.1／§8.2の流量制限と、`hello`の拒否ACKの保留table（§5.1）も実装していない。
 
 ## 3. Envelope
 
@@ -143,6 +143,8 @@ Integer widthは、共有test fixture（§12.1）とあわせて次のとおり�
 
 `sid`と`hello`は、この不一致を構造的に防ぐために導入する。受信側は、**現在のsessionと異なる`sid`の`hello`／`boot`を受理し、session遷移を確定したときだけ**、その相手に関する**現行sessionの**ID追跡とduplicate履歴を破棄する。遷移前の現行`sid`はretired集合へ移し、**保持期間内のretired `sid`集合は残す**（§5.1）。retired sessionの個々の`(sid, id)`と結果は保持しない。同一`sid`の再送では破棄せず、保持した結果のreplay経路へ進む（§5.1）。`hello`／`boot`への保持ACKは、§8.2で定める有限の正規retry quota内では予約容量から送出する。
 
+**ESP32がPiの`sid`について覚えるのは、直前の1件だけである。**新しい`sid`の`startup`の`hello`で遷移したとき、それまでの`sid`を次の遷移まで覚え、その`sid`の`hello`を`stale_session`で拒否する。保持期間、保持件数、遷移の上限は持たない。2回の遷移をまたいで届く旧`sid`の`hello`は拒否できず、これはPi→ESP32が1本のUARTで、書き手が1つのPi processであることに頼っている。この節のretired session集合の保持件数と保持期間の規則は、PiがESP32の`sid`について持つ集合に当てる。
+
 **`sid`の変化を検知しただけでは切り替えない。**`sid`は乱数を含みうるため、未知の値が新しいsessionなのか遅れて届いた古いmessageなのかを区別できない。切り替えの条件は§5.1で規定する。
 
 `sid`の生成方法は確定済みである（ESP32は不揮発counter、Piはprocessの起動ごとにOSの乱数。§13の`PROTO-TBD-011`の行）。再起動直後に同じ値を選ぶ確率の許容値、retired sessionの保持件数と期間、および`hello`の同一identity最大retry回数は`PROTO-TBD-011`とする。
@@ -169,7 +171,7 @@ session churnのfixtureを§12へ追加する。
 
 #### `sid`が衝突した場合
 
-新しく選んだ`sid`が、受信側のretired session集合に残っている値と一致することがある。
+新しく選んだ`sid`が、受信側のretired session集合（ESP32では直前の1件）に残っている値と一致することがある。
 この`hello`／`boot`は§5.1の優先順位1によって`stale_session`で拒否され、遷移しない。
 
 **同じ`sid`で再送しても永久に拒否される。**`boot`は同じ`(sid, id)`で再送し、
@@ -192,17 +194,9 @@ session churnのfixtureを§12へ追加する。
   専用budgetが無ければ即時応答を延期する。table上限で
   新規identityを受け付けられない場合は応答せずlocal counterへ記録する。したがって
   無応答は応答経路の障害または有界な過負荷を表し、`sid`を変えても直らない。
-- **`reason`が`port_reopen`／`resync`の`hello`では、`sid`を選び直さない。**
-  §7はこの2つに現在の`sid`を要求しており、選び直すと`reason`と`sid`の組が矛盾して
-  `invalid_payload`で拒否される。link再接続とresyncが、無応答をきっかけに
-  永久に成立しなくなる。無応答が続く場合は、**同じ`(sid, id)`で有限のrecovery budget内で
-  再送し、使い切ったら`protocol_fault`で報告して停止する。**
-  **停止状態から自動で`startup`へ切り替えない。**budget満了を契機に`reason`を
-  `startup`へ変えると、processが動き続けたまま新しい`sid`を名乗ることになり、
-  link断だけでduplicate履歴の破棄と実行中motionの停止を起こせる。§3が
-  `sid`の変更をprocess再起動と衝突回復に限っているのは、この経路を塞ぐためである。
-  `startup`で再開してよいのは、**processを再起動したとき**、または
-  **運用者が明示的にsession resetを指示したとき**だけとする。後者は
+- **ESP32は`port_reopen`／`resync`の`hello`を受理しない**（§5.1）。Piは`startup`だけを送る。
+  **停止状態から、processの中で自動で新しい`sid`の`startup`を送らない。**`startup`で再開してよいのは、
+  **processを再起動したとき**、または**運用者が明示的にsession resetを指示したとき**だけとする。後者は
   protocol内の自動遷移ではなく、外部からの操作として扱う。
 - 選び直しの回数には上限を設ける。上限に達したら`protocol_fault`で報告し、
   session確立messageの自動送出を停止する。運用者の明示的なsession resetまたはprocess再起動まで
@@ -277,7 +271,7 @@ Piは`boot`を受信したとき、`sid`が現在のESP32 sessionと**異なる�
 | 通常再送の回数を超えた | **直ちには止めない。**recovery間隔まで延ばし、有限のrecovery budget内で再送を続ける |
 | ACKが無いままrecovery budgetを使い切った | `boot`の送出を止め、サーボ出力を有効にせず`protocol_fault`で報告する。Piの`hello`を受理したら、下の「`hello`による再開」に従って再開する。**`sid`は選び直さない。** |
 | `status: ok`のACKを受信 | 再送を終了する。ただし下の行の場合は再開する |
-| `status: ok`のACKを受けた後に、**現在と異なる（新しい）Pi `sid`の`hello`**を受理した（§5.1の手順1〜4を終えた） | 下の「`hello`による再開」に従って再開する。`reason`が`port_reopen`／`resync`の`hello`（Piの`sid`が同じ）では再開しない |
+| `status: ok`のACKを受けた後に、**現在と異なる（新しい）Pi `sid`の`hello`**を受理した（§5.1の手順1〜4を終えた） | 下の「`hello`による再開」に従って再開する |
 | `status: rejected`かつ`code`が`stale_session`のACKを受信 | **終端ではない。**`sid`がretired sessionと衝突している。新しい`sid`を選び直し`id`を初期値へ戻して再送する（§3.1） |
 | `status: rejected`かつ`code`が`rate_limited`のACKを受信 | **終端ではない。**一時的な流量制限であり、再送で解消しうる。cooldown経過後に**同じ`(sid, id)`で**再送する。`PROTO-TBD-017`の有限budget内に収め、使い切ったら`protocol_fault`で報告して停止する。停止の後は、Piの`hello`を受理したら下の「`hello`による再開」に従って再開する |
 | `status: rejected`（`stale_session`／`rate_limited`以外）のACKを受信 | **終端応答として再送を終了する。**`code`を`protocol_fault`で報告する。`hello`では再開しない。再開はprocessの再起動、または運用者の明示的なsession reset（§3.1）による |
@@ -288,7 +282,7 @@ Piは`boot`を受信したとき、`sid`が現在のESP32 sessionと**異なる�
 | `boot`の状態 | 再開する`hello` |
 |---|---|
 | `status: ok`のACKを受けた後 | 現在と異なる（新しい）Pi `sid`の`hello`（§5.1の手順1〜4。Pi sessionの遷移） |
-| recovery budget、または`rate_limited`のbudgetを使い切って止めた後 | 受理した`hello`（Pi sessionの遷移、または現在のPi `sid`の`port_reopen`／`resync`の受理。§5.1「現在sessionで未処理のsession確立message」） |
+| recovery budget、または`rate_limited`のbudgetを使い切って止めた後 | 受理した`hello`による、Pi sessionの遷移（§5.1） |
 
 - 再開は**1つのPi sessionにつき1回まで**とする。再開したかどうかをPi sessionごとに記録し、記録は`hello`によるPi session遷移が確定したときにだけ解除する。
 - **`sid`は選び直さない**（下の「この再開で`sid`を選び直してはならない」）。
@@ -382,7 +376,7 @@ Piは何度受けても相関ACKを構成できない。通常再送とrecovery�
 - Piの`hello`を受理したら、上の「`hello`による再開」に従って`boot`の再送を再開する。
 
 **この再開で`sid`を選び直してはならない。**`sid`が変わるのはprocessの再起動と衝突検知による
-選び直し（§3.1）だけであり（§3）、通常のcommand受信や`reason`が`resync`の`hello`は
+選び直し（§3.1）だけであり（§3）、通常のcommand受信は
 どちらにも当たらない。停止状態からの再開を`sid`変更の契機にすると、受信側はduplicate履歴を
 破棄する経路を1つ余分に得る。相手は無応答のまま`hello`を送るだけで履歴を捨てさせられ、
 非idempotentなcommandの二重実行を防ぐ仕組みが迂回される。
@@ -566,7 +560,7 @@ fieldを分割する。合算のままにするか分割するかは`PROTO-TBD-0
 
 ### 5.1 `hello`
 
-Piがprocessを起動した直後、およびserial portを開き直した直後に、他のcommandより先に一度送信する。
+Piがprocessを起動した直後に、他のcommandより先に一度送信する。
 
 ```json
 {"v":1,"sid":90312,"id":1,"ts_ms":40,"type":"hello","payload":{"host":"deskcatd","version":"0.1.0","reason":"startup"}}
@@ -578,27 +572,21 @@ Piがprocessを起動した直後、およびserial portを開き直した直後
 |---|---|---|
 | `host` | string | Host process identity |
 | `version` | string | Host version／build identity |
-| `reason` | string | `startup`、`port_reopen`、`resync`のいずれか |
+| `reason` | string | `startup`、`port_reopen`、`resync`のいずれか。ESP32が受理するのは`startup`だけである |
 
-`reason`が`port_reopen`または`resync`の場合、Piは**現在の`sid`を維持する**。serial linkを開き直しただけではPi processは再起動しておらず、sessionは変わらない。同一`sid`の`hello`はsession遷移として扱われず、duplicate履歴も破棄されない。新しい`sid`を使うのは`startup`のときだけである（§3）。
+Piは`startup`だけを送る。serial portが切れたら、Piはprocessを終了し、起動し直して新しい`sid`の`startup`を送る。新しい`sid`を使うのは`startup`のときだけである（§3）。
 
-`resync`はstateの再取得を要求するものであって、sessionをresetしない。
-Piがsessionをやり直す手段は、processの再起動と、衝突検知による`sid`の選び直し（§3.1）だけである。`resync`はどちらでもない。
-duplicate履歴を任意に破棄できる経路を設けると、二重実行を防ぐ仕組みが迂回できる。
+ESP32は、次の`hello`を`invalid_payload`で拒否し、**session stateを変更しない**。受理budgetも消費しない。
 
-この対応関係は**受信側が検証する**。`reason`の列挙値とtype固有schemaは§8の手順7、
-現在のsessionに対する`reason`と`sid`の整合は、duplicate照会後の手順9で検証する。
-処理済みの`startup hello`を現在の`sid`で再送した場合は、整合判定より先に手順8で
-保持ACKを返す。未処理で`reason`と`sid`が矛盾する`hello`だけを`invalid_payload`で
-拒否し、**session stateを変更しない**。受理budget、遷移budget、cooldownも消費しない。
+- `port_reopen`または`resync`の`hello`
+- 現在のPi sessionと同じ`sid`で、未処理の`id`の`startup`
 
-- `startup`なのに`sid`が現在のPi sessionと同じ
-- `port_reopen`または`resync`なのに`sid`が現在のPi sessionと異なる
+現在の`sid`で処理済みの`startup`の再送には、手順8で保持ACKを返す。直前の1件の`sid`の`hello`は`stale_session`で拒否する（§3.1）。
 
-ESP32は`hello`を受信したとき、`sid`が現在のPi sessionと異なる場合にだけ、次を実行する。
+ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi sessionとも直前の1件とも異なる場合にだけ、次を実行する。
 
 1. 送信元の`sid`を現在のPi sessionとして記録する。
-2. 旧sessionのcommand ID追跡とduplicate履歴を、**現行session分として**破棄する。旧`sid`はretired session集合へ移し、保持期間中は`stale_session`判定に使う（§5.1）。
+2. 旧sessionのcommand ID追跡とduplicate履歴を、**現行session分として**破棄する。旧`sid`を直前の1件として、次の遷移まで覚える（§3.1）。
 3. 実行中のrelative motionを安全に停止する。
 4. ACKを返す。
 5. §4.1の「`hello`による再開」に当たる場合は、自分の現在の`boot`を**同じ`(sid, id)`のまま**再送する。新しいPi sessionは、ESP32の`sid`を`boot`でしか承認できないためである。
@@ -610,12 +598,8 @@ ESP32は`hello`を受信したとき、`sid`が現在のPi sessionと異なる�
 手順8で現在の`sid`と一致し、まだ処理済みでない`(sid, id)`を見つけた場合の動作を
 明示する。処理済みなら、以下へ進まず保持結果をreplayする。
 
-- `hello`: `reason`が`port_reopen`または`resync`であれば、sessionを維持するための
-  control messageとして受理する。通常の受理上限だけを適用し、遷移budgetとcooldownは
-  消費しない。`status: ok`のACKを最終結果として保存して返すが、session遷移、
-  duplicate履歴の破棄、実行中motionの停止は行わない。ESP32は、ACKを返した後に、§4.1の
-  「`hello`による再開」に当たる場合は`boot`の再送を再開する。`startup`で現在の`sid`を
-  指定した`hello`は上記の整合規則どおり`invalid_payload`で拒否する。
+- `hello`: 上記のとおり`invalid_payload`で拒否する。session遷移、duplicate履歴の破棄、
+  実行中motionの停止は行わない。
 - `boot`: 現在の`sid`で正規の再送なら同じ`(sid, id)`であり、手順8のreplayで終わる。
   **現在の`sid`に未処理の新しい`id`を付けた`boot`は`invalid_payload`で拒否し、
   最終の拒否結果を保存する。**ESP32 processの再起動には新しい`sid`が必須であり、
@@ -647,18 +631,9 @@ session遷移は、duplicate履歴の破棄と実行中motionの停止という*
 
 #### 遷移自体にも上限を設ける
 
-§8.1で`hello`／`boot`に受理budgetを予約するが、予約は「枯渇させない」ための措置であり、
-**遷移を無制限に許す意味ではない**。予約枠があるために、有効な`hello`を`sid`を変えながら
-連続送信すると、そのたびに履歴破棄とmotion停止を起こせる。
+**ESP32は`hello`による遷移に上限とcooldownを設けない。**遷移のたびに実行中motionを止め（上の手順3）、duplicate履歴を捨てる。このため、2回の遷移をまたいで遅れて届いた旧`sid`の`startup`を受理すると（§3.1）、その旧sessionで処理済みだったcommandの遅れた再送を、もう一度処理しうる。
 
-したがって、受理budgetとは別に**遷移そのものの上限**を設ける。
-
-- 単位時間あたりに確定してよいsession遷移の回数に上限を設ける。
-- 上限超過分は`rate_limited`で拒否し、session stateを変更しない。
-- 直前の遷移から一定時間はcooldownとし、その間の遷移要求を拒否する。
-- 拒否した遷移要求も`stale_sessions`ではなく`rate_limited`として計数する。
-
-上限値とcooldownは`PROTO-TBD-012`で扱う。
+Piが`boot`で受ける遷移には、単位時間あたりの回数の上限とcooldownを設け、超過分は`rate_limited`で拒否してsession stateを変更しない。上限値とcooldownは`PROTO-TBD-012`で扱う。
 
 #### `hello`の再送は履歴を破棄しない
 
@@ -737,7 +712,7 @@ table上限で受け付けなかったidentityには保証せず、同じcounter
 
 **判定の優先順位**（§8の手順8の内側で、duplicate照会より前に適用する）:
 
-1. 送信元`sid`がretired sessionに含まれる場合、`type`にかかわらず`stale_session`で拒否する（手順7を通過した既知typeが対象）。**duplicate照会より先に判定し、保持した結果を返さない。**
+1. 送信元`sid`がretired session（ESP32では直前の1件のPi `sid`。§3.1）に含まれる場合、`type`にかかわらず`stale_session`で拒否する（手順7を通過した既知typeが対象）。**duplicate照会より先に判定し、保持した結果を返さない。**
 2. 送信元`sid`が現在のsessionの場合、duplicate照会の対象とする。処理済みなら保持した結果のreplay経路へ進む。保持ACKは§8.2の正規retry quota内で予約容量から送出し、非ACKの保持結果には§8.2の送出上限を適用する。
 3. 送信元`sid`が未知で`hello`／`boot`の場合、遷移の候補とする。
 4. 送信元`sid`が未知でそれ以外の場合、`stale_session`で拒否する。
@@ -748,12 +723,12 @@ retiredでない未知の`sid`による`hello`／`boot`だけである。
 
 - **session切り替えを起こすのは`hello`（Pi側）と`boot`（ESP32側）だけとする。**
 - `hello`／`boot`以外のmessageで未知の`sid`を受信した場合、session切り替えを行わず、`stale_session`を返して計数する。
-- 直前まで有効だった`sid`を、上限付きの「retired session」集合として保持する。retired sessionからのmessageは`stale_session`で拒否し、duplicate履歴を破棄しない。
+- 直前まで有効だった`sid`を、上限付きの「retired session」集合として保持する。ESP32は直前の1件だけを次の遷移まで保持する（§3.1）。retired sessionからのmessageは`stale_session`で拒否し、duplicate履歴を破棄しない。
 - 流量制限のbudgetはsessionではなくlinkに対して持つ。`sid`を変えても受理上限をresetできない。
 
 `hello`が失われた場合、Piのcommandは`stale_session`で拒否される。Piは`stale_session`を受けたら`hello`から再開する。**正しさを`hello`の到達に依存させてよい。到達しなければ、危険側ではなく拒否側へ倒れるためである。**
 
-retired sessionの保持件数と保持期間は`PROTO-TBD-011`とする。保持期間の下限（遅延messageの最大生存時間＋再送window）と、衝突時の`sid`選び直しについては§3.1を参照する。
+PiがESP32の`sid`について持つretired sessionの保持件数と保持期間は`PROTO-TBD-011`とする。保持期間の下限（遅延messageの最大生存時間＋再送window）と、衝突時の`sid`選び直しについては§3.1を参照する。
 
 ### 5.2 `set_expression`
 
@@ -1015,19 +990,19 @@ Receiverは次の手順で動作する。
    できなければ`oversize_lines`の計数だけを行う。**prefixを保持しても、行の残りは破棄する。**
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら**受理budgetを消費せず**に拒否する。応答するかどうかは方向による。Pi→ESP32のACK-required requestと未知typeは、identityを復元できる場合に`(reply_sid, reply_to)`付きの拒否ACKを返し、復元できない場合は計数だけを行う。ESP32→Piでは、未知typeとeventは応答せず計数だけを行い、identityを復元できる`boot`のschema不正には相関ACKを返す（§3、§4.1）。
 8. **session権限を判定し、そのうえでduplicate履歴を非破壊で照会する。**未知typeは手順7で`unknown_type`として拒否済みであり、この手順へ到達しない（§3）。
-   - 送信元`sid`がretired sessionなら`stale_session`で拒否する。**保持した結果を返さない。**
+   - 送信元`sid`がretired session（ESP32では直前の1件のPi `sid`）なら`stale_session`で拒否する。**保持した結果を返さない。**
    - 送信元`sid`が現在のsessionなら、`(sid, id)`が処理済みかを照会する。処理済みなら保持した結果のreplay経路へ進んで終了する。受理budgetもcooldownも消費しない。ただし**非ACKの保持結果を送出すること自体は§8.2の送出上限の対象**とする。保持ACKは§8.2の正規retry quota内で予約容量から送出し、quota超過分は抑制する。
    - 送信元`sid`が未知の場合、`hello`／`boot`は手順9へ進める。それ以外は`stale_session`で拒否する。
    - ただし**方向が逆のsession確立messageは、この判定より前に拒否する。**`hello`はPi→ESP32、`boot`はESP32→Piに限る。ESP32が受けた`boot`、Piが受けた`hello`は、typeとしては既知でもその方向では定義されていない。`unknown_type`で拒否し`unknown_types`を増加させる。**duplicate照会もsession遷移も行わない。**`stale_session`で扱うと、遷移候補として手順9以降へ進み、duplicate履歴の破棄とmotion停止を起こしうる。
 
    優先順位の詳細は§5.1に記す。**duplicate照会は現在のsessionだけを対象とする。**
 9. **未処理のsession確立messageの状態依存条件を検証してから、受理上限を適用する。遷移候補には遷移上限も適用する。**
-   - `hello`の`reason`と`sid`の整合を検証する。現在の`sid`なら`port_reopen`／`resync`、異なる未知の`sid`なら`startup`だけを許す。不整合は`invalid_payload`で拒否して最終の拒否結果を保存し、どのbudgetも消費しない。処理済みの`startup hello`再送は手順8で終了しているため、この判定へ到達しない。
+   - `hello`の`reason`と`sid`の整合を検証する。異なる未知の`sid`の`startup`だけを許す。不整合は`invalid_payload`で拒否して最終の拒否結果を保存し、どのbudgetも消費しない。処理済みの`startup hello`再送は手順8で終了しているため、この判定へ到達しない。
    - 現在の`sid`で未処理の新しい`id`を持つ`boot`は`invalid_payload`で拒否し、最終の拒否結果を保存する。正規の`boot`再送は手順8で終了している。
    - 単位時間あたりの受理上限（§8.1）は、上記の検証を通った未処理messageすべてへ適用する。`hello`／`boot`はこの判定に予約枠を使う。
-   - **session遷移の上限とcooldown（§5.1）**は、現在のsessionと異なる`sid`の`hello`／`boot`、すなわち遷移候補だけに適用する。受理上限とは別のbudgetであり、予約枠では免除されない。現在の`sid`を維持する`port_reopen`／`resync`は遷移ではないため、このbudgetを消費しない。
+   - **session遷移の上限とcooldown（§5.1）**は、現在のsessionと異なる`sid`の`hello`／`boot`、すなわち遷移候補だけに適用する。受理上限とは別のbudgetであり、予約枠では免除されない。ESP32の`hello`による遷移には適用しない（§5.1）。
    - いずれかの上限超過は`rate_limited`で拒否し、**session state、duplicate履歴、実行中motionのいずれも変更しない。`hello`／`boot`への`rate_limited`は最終結果として保存せず、同じ`(sid, id)`の再送でこの手順を再評価する。**通常commandへの`rate_limited`はそのrequestの最終拒否結果として保存し、再要求する場合はcooldown後に新しい`id`を使う。
-10. 上限内であれば、`sid`と`type`に応じて処理する。現在の`sid`で未処理の`port_reopen`／`resync`の`hello`は、sessionを変更せず受理してACKを最終結果として保存する。`hello`／`boot`で`sid`が現在のsessionと異なる場合だけ遷移を確定する。それ以外の未知・retiredな`sid`は`stale_session`で拒否する（§5.1）。
+10. 上限内であれば、`sid`と`type`に応じて処理する。`hello`／`boot`で`sid`が現在のsessionと異なる場合だけ遷移を確定する。それ以外の未知・retiredな`sid`は`stale_session`で拒否する（§5.1）。
     `play_motion`で占有があれば、`busy`で拒否して最終拒否結果として保存する（§5.3）。
 11. 該当counterを増加させる。
 12. Resetせず後続lineのparseを続ける。
@@ -1072,7 +1047,6 @@ Receiverは次を満たす。
 4. 受理上限を判定し、遷移候補には遷移budgetとcooldownも判定する。超過していれば
    `rate_limited`を返し、**session stateを変更しない。`hello`／`boot`では拒否を
    最終結果として保存せず、通常commandでは最終拒否結果として保存する**。
-   現在の`sid`を維持する`port_reopen`／`resync`は遷移候補ではない。
 5. 上記をすべて通った場合にだけ遷移を確定し、履歴破棄とmotion停止を行う。
 6. counterを更新する。
 
@@ -1196,12 +1170,12 @@ Draft 2のpolicy:
 
 **再起動したESP32はPiの`sid`を失っている。**手順4の`get_status`は§5.1の優先順位4で`stale_session`になる。そのためPiは、確立していたESP32 sessionから別の`sid`の`boot`で遷移を確定したら、processを終了してsupervisorに再起動させ、新しい`sid`の`startup`の`hello`から§10.2の手順に従う（§3の「protocolはその再起動の自動化を禁じない」。[#491の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965360345)）。手順4〜8は、§10.2の手順6から行う。
 
-serial linkが切れて繋がり直しただけで、ESP32 processが再起動していない場合はこの手順に入らない。`sid`を変えず、`boot`も送らない（§3）。Piは現在のESP32 sessionとduplicate履歴をそのまま保持する。link断を再起動と誤って扱うと、動作中のmotionを不要に停止し、retryを二重実行に変える。
+serial linkが切れても、ESP32 processが再起動していなければESP32はこの手順に入らない。`sid`を変えず、`boot`も送らない（§3）。Piはlinkが切れたらprocessを終了し、起動し直して§10.2の手順に従う。
 
 ### 10.2 Piが再起動した場合
 
-1. Piがserial portを開き、新しい`sid`で`hello`を送信する（processの再起動なので`sid`を変える。link再接続だけの場合は`sid`を維持する。§3）。
-2. ESP32が旧Pi sessionのcommand ID追跡とduplicate履歴を破棄し、旧`sid`をretired session集合へ移す。retired分は保持期間中は捨てない（§5.1）。
+1. Piがserial portを開き、新しい`sid`で`hello`を送信する（processの再起動なので`sid`を変える。§3）。
+2. ESP32が旧Pi sessionのcommand ID追跡とduplicate履歴を破棄し、旧`sid`を直前の1件として次の遷移まで覚える（§3.1）。
 3. ESP32が実行中のrelative motionを安全に停止する。
 4. ESP32がACKを返す。**新しいPi processはESP32の`sid`をまだ承認していないため、このACKを`hello`の結果として受理しない（§6）。これは異常ではない。**
 5. ESP32が現在の`boot`を、同じ`(sid, id)`のまま再送する（§4.1の表、§5.1の手順5）。

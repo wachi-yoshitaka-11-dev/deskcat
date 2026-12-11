@@ -91,10 +91,8 @@
 //!
 //! **`reason`は`startup`である。`resync`と`port_reopen`は使えない。**
 //! 通常commandが`stale_session`になるのは、`sid`がESP32にとって未知か`retired`なときである。
-//! §5.1の整合規則は、`port_reopen`／`resync`なのに`sid`が現在のPi sessionと異なる
-//! `hello`を`invalid_payload`で拒否し（§5.1は「`resync`はstateの再取得を要求するものであって、
-//! sessionをresetしない」とも書く）、`firmware/esp32/src/protocol.rs`の`handle_hello`も、
-//! 未知の`sid`は`startup`だけを遷移の候補にする。`resync`ではsessionを確立できない。
+//! ESP32は`port_reopen`と`resync`の`hello`を`invalid_payload`で拒否し、未知の`sid`は`startup`だけを
+//! 遷移の候補にする（`deskcat_core::protocol::PiSession::handle_hello`）。`resync`ではsessionを確立できない。
 //! `startup`は、§5.1がPiのprocessを起動した直後に送るものとして定める`reason`である。
 //! このprocessは実際に起動していて、`sid`もこのprocessのものであり、ESP32が一度も受けていない
 //! だけなので、意味は事実と一致する。`sid`を選び直していないので、processが動き続けたまま
@@ -103,7 +101,7 @@
 //! 切り替えて新しい`sid`を名乗る経路を塞ぐ文脈にある。この再開の`hello`は、起動時に選んだ`sid`のまま送る。
 //! ただし、同じ`sid`の`startup`を新しい`id`でもう一度送る形は、仕様が例として挙げていない。通常commandの
 //! `stale_session`に「現在の`sid`のまま`hello`から再開する」（§3.1、§10.2）と、未知の`sid`は`startup`だけが
-//! 遷移の候補になる（§5.1、`firmware/esp32/src/protocol.rs`の`handle_hello`）ことの2つを、両方満たす形として採った解釈であり、仕様が明示的に許すと書いた形ではない。**
+//! 遷移の候補になる（`deskcat_core::protocol::PiSession::handle_hello`）ことの2つを、両方満たす形として採った解釈であり、仕様が明示的に許すと書いた形ではない。**
 //!
 //! **前の`hello`のACKが届かなかったとき**は、仕様どおり同じ`(sid, id)`で再送する
 //! （§5.1が、処理済みの`startup`の`hello`を現在の`sid`で再送した場合は手順8で保持ACKを返すと定める。§12のfixture表「同一sessionでの`hello`再送」）。
@@ -125,9 +123,8 @@
 //! `tests/daemon.rs`の`invariant_*`が、再開の要求と`hello`の各結果（`ok`、`rate_limited`、`stale_session`、
 //! 無応答）の交差を固定している。
 //!
-//! **起動直後の`hello`は、他のcommandより先に送る**（§5.1。「Piがprocessを起動した直後、およびserial portを開き直した
-//! 直後に、他のcommandより先に一度送信する」。このdaemonは再接続しないので、後者は無い）。**§5.1が求めるのは
-//! この2つの場合だけであり、再開の`hello`は先であることを保証しない**（同じ周に積まれた`get_status`などの
+//! **起動直後の`hello`は、他のcommandより先に送る**（仕様は、Piがprocessを起動した直後に他のcommandより先に
+//! 一度送ることを求める）。**求めるのはこの場合だけであり、再開の`hello`は先であることを保証しない**（同じ周に積まれた`get_status`などの
 //! 再送が先に出ることがある。ESP32が余分に`stale_session`で拒否するだけで、`resume_wanted`が吸収する）。
 //! `Pi`が起動する前に`ESP32`が出した`boot`がportに残っていても、
 //! `step`は最初に`hello`を積み、その後で`boot`を処理する。`boot`へのACK（commandではない）と、確立に続く
