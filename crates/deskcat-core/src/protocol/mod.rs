@@ -21,11 +21,12 @@
 //! - 共有conformance fixture（`crates/deskcat-core/tests/fixtures/`）
 //! - 現在sessionのduplicate履歴（§8手順8、§9、[`duplicate`]）。保持件数と保持期間
 //!   （`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側から受け取り、値を持たない
+//! - ESP32 が持つ Pi peer の session の判定（`hello`・`ping`・`get_status`の受理、[`pi_session`]）
 //!
 //! 含まないもの:
 //!
 //! - serial deviceのopen、read／write、切断と再接続
-//! - session state、受理budget、遷移cooldown
+//! - Pi 側が持つ ESP32 peer の session state（`apps/deskcatd`の`serial`）、受理budget
 //! - hardwareに依存する値と処理
 //!
 //! duplicate履歴は、host（`apps/deskcatd`の`serial`）とfirmware（`crate::safety`経由）が同じ実装を使うために、
@@ -65,6 +66,7 @@ pub mod error;
 pub mod framing;
 pub mod limits;
 pub mod message;
+pub mod pi_session;
 pub mod prefix;
 pub mod receiver;
 
@@ -78,5 +80,6 @@ pub use message::{
     Hello, HelloReason, Lifted, LimiterStatus, Message, PlayMotion, ProtocolCounters, SensorStatus,
     ServoStatus, SetExpression, ShowText, Status,
 };
+pub use pi_session::{HelloHandled, HelloOutcome, PiRejection, PiSession};
 pub use prefix::{PrefixEnvelope, recover_identity};
 pub use receiver::{Cause, LineReceiver, Outcome, Received, Rejection};

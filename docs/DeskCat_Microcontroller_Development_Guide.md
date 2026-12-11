@@ -1548,13 +1548,11 @@ Pi から目標角だけを受け、ESP32 が一定周期で補間する構造�
   - `boot` だけが 1 回制限の対象外であること（§4.1）
 - 保持 ACK が duplicate 応答上限で抑制されず、予約容量から返ること。`hello`／`boot` に限らず
   受理済みコマンドへの ACK でも成立すること
-- **`hello` の `reason` と `sid` の対応**を検証する。`reason` ごとに期待結果が逆になるため、
-  fixture を `reason` 別に分ける
-  - `port_reopen`／`resync` は**現在の `sid` を維持**する。同一 `sid` のため session 遷移は起きず、
-    duplicate 履歴も破棄されない
-  - `startup` は**新しい `sid`** を使う。現在の `sid` と同じ `startup` は `invalid_payload` で拒否する
-  - `port_reopen`／`resync` なのに `sid` が現在と異なる message も `invalid_payload` で拒否する
-  - いずれの拒否でも、**session state、duplicate 履歴、遷移 budget、cooldown を変更しない**
+- **`hello` の `reason` と `sid` の対応**を検証する
+  - ESP32 が受理するのは `startup` だけである。`port_reopen`／`resync` は `invalid_payload` で拒否する
+  - `startup` は**新しい `sid`** を使う。現在の `sid` と同じ `startup` は、処理済みの再送でなければ
+    `invalid_payload` で拒否する。直前の1件の `sid` の `startup` は `stale_session` で拒否する
+  - いずれの拒否でも、**session state と duplicate 履歴を変更しない**
   - host と firmware が同じ fixture で同じ判定になること
 - 受理上限と送出上限が働き、`status` と安全 event の帯域が枯渇しない
 - 通信断を検知でき、`HW-TBD-017` の heartbeat 方式が確定している

@@ -121,8 +121,8 @@ baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。渡した�
 （[Issue #12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)）へ渡し、送った`hello`の`id`を
 `note_hello_sent`で記録し、pumpの1周ごとに`retry_due_requests`でACK timeoutした`get_status`を送り直す。
 `retry_due_requests`は、確立の直後にqueueへ入れられなかった`get_status`も送る。
-接続のたびに`hello`を送る。未ACKなら同じ`(sid, id)`と`reason`で再送し、新しい送出では
-`reason`を初回の`Startup`と再接続の`PortReopen`に分ける（仕様§5.1）。
+接続したら`Startup`の`hello`を送り、未ACKなら同じ`(sid, id)`で再送する。ESP32は`PortReopen`の
+`hello`を受理しないので、linkが切れたら再接続せずに停止する。
 GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合に備え、実行体は定期的な
 `ping`の相関ACKを監視する。再送予算を使い切ったprobeが連続したら`disconnects`へ計上して
 portを開き直す。周期1秒、連続2 probeの閾値は**暫定値**である（`PROTO-TBD-010`）。

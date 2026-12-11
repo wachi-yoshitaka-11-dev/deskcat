@@ -47,10 +47,10 @@
 //!
 //! # `hello`による再送の再開（§4.1の「`hello`による再開」）
 //!
-//! `crate::pi_link::PiLink`は、`hello`を受理してそのACKを書いた後に
+//! `crate::pi_link::PiLink`は、`hello`で新しいPi sessionを確立してそのACKを書いた後に
 //! [`BootSession::on_hello_accepted`]を呼ぶ。再開する条件は§4.1の「`hello`による再開」が持つ。この型は、
 //! 再開したかどうかを、Pi sessionごとに1つの記録（`resumed_in_pi_session`）で持ち、
-//! `hello`による遷移（[`HelloAccepted::Transition`]）でだけ解除する。再開は同じ`(sid, id)`のまま、
+//! 新しいPi sessionの確立でだけ解除する。再開は同じ`(sid, id)`のまま、
 //! 通常再送の最初（`Phase::Normal { attempt: 0 }`）から行う。
 //!
 //! # ESP32の`(sid, id)`の採番
@@ -212,15 +212,6 @@ impl TerminalReason {
     }
 }
 
-/// [`BootSession::on_hello_accepted`]へ渡す、受理した`hello`の種類。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HelloAccepted {
-    /// 新しいPi `sid`の`hello`で、Pi sessionが遷移した（§5.1の手順1〜4）。
-    Transition,
-    /// 現在のPi `sid`の`port_reopen`／`resync`の`hello`を、sessionを維持して受理した。
-    Maintained,
-}
-
 /// `boot`のACK待ち・再送・`sid`選び直しを行うsession。
 pub struct BootSession {
     policy: BootRetryPolicy,
@@ -332,18 +323,11 @@ impl BootSession {
         }
     }
 
-    /// `hello`を受理し、そのACKを書いた後に呼ぶ（§5.1の手順5、§4.1の「`hello`による再開」）。
-    pub fn on_hello_accepted(
-        &mut self,
-        accepted: HelloAccepted,
-        health: &Health,
-        uart: &mut UartDriver<'_>,
-    ) {
-        if accepted == HelloAccepted::Transition {
-            self.resumed_in_pi_session = false;
-        }
+    /// `hello`で新しいPi sessionを確立し、そのACKを書いた後に呼ぶ（module docの「`hello`による再送の再開」）。
+    pub fn on_hello_accepted(&mut self, health: &Health, uart: &mut UartDriver<'_>) {
+        self.resumed_in_pi_session = false;
         let resume = match self.phase {
-            Phase::Established => accepted == HelloAccepted::Transition,
+            Phase::Established => true,
             Phase::Terminated(reason) => reason.resumable_by_hello(),
             Phase::Normal { .. } | Phase::Recovery { .. } | Phase::RateLimited { .. } => false,
         };
@@ -354,7 +338,7 @@ impl BootSession {
         let previous = self.phase;
         self.phase = Phase::Normal { attempt: 0 };
         log::info!(
-            "boot_resumed accepted={accepted:?} previous={previous:?} sid={} id={}",
+            "boot_resumed previous={previous:?} sid={} id={}",
             self.sid,
             self.id
         );

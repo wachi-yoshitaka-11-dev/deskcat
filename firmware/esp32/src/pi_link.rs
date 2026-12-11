@@ -7,7 +7,7 @@
 //! | 受けたもの | 扱い |
 //! |---|---|
 //! | `ack` | Envelopeの`sid`を照合し（下記）、`crate::boot_session::BootSession::on_ack`へ渡す |
-//! | `hello` | `crate::protocol::PiSession::handle_hello`のACKを書く。受理した場合は、その後に`BootSession::on_hello_accepted`を呼ぶ（§5.1の手順4・5） |
+//! | `hello` | `deskcat_core::protocol::PiSession::handle_hello`のACKを書く。新しいsessionを確立した場合は、その後に`BootSession::on_hello_accepted`を呼ぶ |
 //! | `ping` | `PiSession::handle_ping`のACKを書く |
 //! | `get_status` | `PiSession::handle_get_status`のACKと`status`を書く（下記） |
 //! | `set_expression` | `deskcat_core::face::judge`で判定する（session→値の範囲→LCDの準備の順。§8）。受理なら`crate::face::FaceState`へ記録して`ok`のACKを書く。拒否なら該当のcodeの拒否ACKを書く。**製品buildと`face-21`試験buildが受理できる。表情を持たない試験buildは`hardware_unavailable`、bring-upの間は`busy`で拒否する**（§7） |
@@ -54,9 +54,9 @@
 //!
 //! - `play_motion`の保持した結果の再送の送出上限（§8.2のretry quota。`PROTO-TBD-012`が未決）。
 //!   同じ`(sid, id)`の再送には、そのたびに保持した結果を返す。
-//! - `ping`／`get_status`、`set_expression`、`show_text`、`port_reopen`／`resync`の`hello`、拒否した`hello`の処理済みの結果を保持しない
+//! - `ping`／`get_status`、`set_expression`、`show_text`、拒否した`hello`の処理済みの結果を保持しない
 //!   （§8の手順8・9。保持件数は`PROTO-TBD-005`）。同じ`(sid, id)`の再送は、もう一度処理する。
-//! - §8.1／§8.2の流量制限、`hello`の拒否ACKの保留table、§5.1の遷移の上限とcooldown（`PROTO-TBD-012`）。
+//! - 受信の流量制限と、`hello`の拒否ACKの保留table（`PROTO-TBD-012`）。
 //!   影響は`docs/protocol/esp32-pi-protocol.md`§2の既知の逸脱(iii)。
 //! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
 //!   `status`のcounterは0のままである。
@@ -64,15 +64,16 @@
 //! # 確かめていないこと
 //!
 //! `firmware/esp32`はhostのworkspaceから除外されており、`esp_idf_svc`へ依存するため、
-//! このmoduleと`crate::boot_session`、`crate::protocol`はhost testでは動かせない。
+//! このmoduleと`crate::boot_session`はhost testでは動かせない。Pi sessionの判定（`PiSession`）は
+//! `deskcat_core`にあり、host testを持つ。
 //! 共用する`MotionDispatch`はhost testを持つが、firmwareからの呼び出しは含まない。
 
 use std::time::Duration;
 
 use deskcat_core::face::DisplayState;
 use deskcat_core::protocol::{
-    encode_line, Ack, AckStatus, Cause, DuplicatePolicy, ErrorCode, Frame, LineReceiver, Message,
-    Outcome, PlayMotion, Rejection,
+    encode_line, Ack, AckStatus, Cause, DuplicatePolicy, ErrorCode, Frame, HelloOutcome,
+    LineReceiver, Message, Outcome, PiSession, PlayMotion, Rejection,
 };
 use deskcat_core::safety::{
     admit_pi, drive_tick, fail_safe_on_loss, DedupOutcome, Drive, DriveOutcome, LimiterCounters,
@@ -83,10 +84,9 @@ use deskcat_core::safety::{
 use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
 use esp_idf_svc::hal::uart::UartDriver;
 
-use crate::boot_session::{BootSession, HelloAccepted};
+use crate::boot_session::BootSession;
 use crate::face::{FaceDrawer, FaceState};
 use crate::health::Health;
-use crate::protocol::{HelloOutcome, PiSession};
 use crate::servo_path::{resolve_target, tick_period_ms, ServoPath, LINK_LOSS_TIMEOUT_MS};
 
 /// `play_motion`の保持件数（暫定）。**確定値ではない。**`PROTO-TBD-005`が未決で、数値そのものに根拠は無い。
@@ -418,17 +418,10 @@ impl PiLink {
                     handled.outcome
                 );
                 send(vec![handled.reply], boot, health, uart);
-                let accepted = match handled.outcome {
-                    HelloOutcome::Established { .. } => Some(HelloAccepted::Transition),
-                    HelloOutcome::Maintained => Some(HelloAccepted::Maintained),
-                    _ => None,
-                };
-                // 新しいPi sessionの確立は、旧sessionの履歴を捨てる唯一の経路である（§9）。
+                // 新しいPi sessionの確立は、旧sessionの履歴を捨てる唯一の経路である。
                 if matches!(handled.outcome, HelloOutcome::Established { .. }) {
                     self.motion_dispatch.on_new_session();
-                }
-                if let Some(accepted) = accepted {
-                    boot.on_hello_accepted(accepted, health, uart);
+                    boot.on_hello_accepted(health, uart);
                 }
             }
             Message::Ping => {

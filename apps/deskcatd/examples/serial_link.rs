@@ -1,6 +1,6 @@
 //! 実serial portへ繋いでlinkを確かめる実行体。
 //!
-//! `SerialDevice`を開き、`Session`のpumpを回し、切断したら方針の範囲で再接続する。
+//! `SerialDevice`を開き、`Session`のpumpを回し、切断したら停止する。openの失敗だけは方針の範囲で再試行する。
 //! **`serial`はloopを持たない**（`Session`はtransportを所有せず、pumpの引数で受け取る）
 //! ため、その呼び出し側をここに1つ置く。Pi実機での確認は、これを走らせる。
 //!
@@ -11,8 +11,8 @@
 //! `apps/deskcatd/src/serial/peer.rs`と`coordinator.rs`）へつないである。
 //!
 //! - 接続のたびに`hello`を送り、その`id`を[`deskcatd::serial::PeerSession::note_hello_sent`]で記録する。
-//!   未ACKの`hello`は同じ`(sid, id)`と`reason`で送り直す。新しい`hello`の`reason`は
-//!   初回が`Startup`、再接続が`PortReopen`である（仕様§5.1）。
+//!   未ACKの`hello`は同じ`(sid, id)`と`reason`で送り直す。`reason`は`Startup`だけである。
+//!   ESP32は`PortReopen`と`Resync`の`hello`を受理しないので、linkが切れたら再接続せずに終了する。
 //! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`にはACKを返し、
 //!   新しいsessionを確立した場合は`get_status`を1件送る。`ack`は送ったrequestと相関させる。`status`は
 //!   `get_status`への応答かどうかを分ける（仕様§5.6）。診断中のmotionと切替用helloのACKだけは
@@ -45,7 +45,7 @@
 //! 場合が当たる（この実行体は同一port内で`hello`のACK timeout再送をしない。`PROTO-TBD-011`）。
 //! 仕様は、Piが`stale_session`を受けたら`hello`から再開すると定める（§10.2）。**この実行体は
 //! それを実装していない**（[`deskcatd::serial::handle_frame`]のdocは、再開を呼び出し側の責務とする）。
-//! 再接続で送るのも`PortReopen`の`hello`だけである。そのため、この場合は実行体を起動し直す。
+//! この場合は実行体を起動し直す。
 //!
 //! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`と、診断用`ping`3件への
 //! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使う
@@ -67,7 +67,7 @@
 //! `--duplicate-capacity`と`--duplicate-retention-ms`（`boot`のduplicate履歴の保持件数と
 //! 保持期間）も同じ理由で必須である。正本は`PROTO-TBD-005`で未確定である。
 //!
-//! `--seconds`を省くと、再接続の上限に達してsessionが停止するまで走り続ける。
+//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
 //! ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。**`pings_sent`と`ping_acks`が等しく、
@@ -280,13 +280,7 @@ fn uptime_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
-/// 接続ごとに1件送る`hello`（仕様§5.1）。ACKとの相関と、ESP32側での扱いはmodule docを読む。
-///
-/// `reason`は初回だけ[`HelloReason::Startup`]で、**再接続では
-/// [`HelloReason::PortReopen`]である。**仕様§5.1が両者を別の値として定義しており
-/// （`Startup`は「新しい`sid`を使う」、`PortReopen`は「現在の`sid`を維持する」）、
-/// この実行体は`sid`をprocessごとに1つしか持たない。**再接続で`Startup`を送ると
-/// 「新しいsidを使う」と宣言しながら同じsidを送り続けることになる。**
+/// 接続したときに1件送る`hello`。ACKとの相関と、ESP32側での扱いはmodule docを読む。
 fn hello(reason: HelloReason) -> Message {
     Message::Hello(Hello {
         host: "serial_link".to_owned(),
@@ -933,16 +927,6 @@ fn deadline_after(started: Instant, seconds: Option<u64>) -> Result<Option<Insta
         })
 }
 
-fn next_hello_reason(first_connect: &mut bool) -> HelloReason {
-    let reason = if *first_connect {
-        HelloReason::Startup
-    } else {
-        HelloReason::PortReopen
-    };
-    *first_connect = false;
-    reason
-}
-
 fn install_logger(verbose: bool) -> Result<(), ()> {
     // 長時間観察のread timeoutを埋めないよう、既定はInfoとする。
     let level = if verbose {
@@ -990,9 +974,8 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let mut session = Session::new(config.clone(), sid);
-    // ESP32側のsession state。**再接続をまたいで1つだけ持つ。**Piの再接続
-    // （`PortReopen`）はESP32側のsessionを暗黙に変えない。ESP32が再起動すれば
-    // 新しい`sid`の`boot`として届き、`PeerSession`自身がsession遷移として扱う（§3.1）。
+    // ESP32側のsession state。ESP32が再起動すれば新しい`sid`の`boot`として届き、
+    // `PeerSession`自身がsession遷移として扱う。
     let mut peer = PeerSession::new(args.duplicate_policy.clone());
     let started = Instant::now();
     let Ok(deadline) = deadline_after(started, args.seconds) else {
@@ -1001,8 +984,6 @@ fn main() -> ExitCode {
 
     log::info!("sid={sid} で開始する");
 
-    // 初回接続かどうか。`hello`の`reason`を分けるために持つ。
-    let mut first_connect = true;
     let mut monitoring = Monitoring {
         probe: args.ping_count.map(PingProbe::new),
         link_watch: LinkWatch::new(),
@@ -1038,13 +1019,12 @@ fn main() -> ExitCode {
         log::info!("portを開いた");
         session.note_connected();
 
-        // 接続ごとに`hello`を1件送る（module doc）。
-        let reason = next_hello_reason(&mut first_connect);
+        // 接続したら`hello`を1件送る（module doc）。
         send_hello(
             &mut session,
             &mut peer,
             &mut monitoring.pending_hello,
-            reason,
+            HelloReason::Startup,
             uptime_ms(started),
         );
 
@@ -1070,17 +1050,8 @@ fn main() -> ExitCode {
         // （同じ数字が2回並ぶと、どちらが最終値か読めない）。
         report(&session, &peer, monitoring.probe.as_ref());
 
-        if monitoring.motion.is_some() {
-            break;
-        }
-
-        let Some(backoff) = session.begin_reconnect() else {
-            log::error!("再接続の上限に達した。停止する");
-            break;
-        };
-        let wait = capped_backoff(backoff, deadline);
-        log::info!("切断した。{wait:?} 待って再接続する");
-        sleep(wait);
+        log::warn!("linkが切れた。再接続せずに停止する（この実行体を起動し直す）");
+        break;
     }
 
     finish_run(&session, &peer, &monitoring, started)
@@ -1639,7 +1610,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reconnect_resends_unanswered_hello_with_the_same_identity_and_reason() {
+    fn resending_an_unanswered_hello_keeps_the_same_identity_and_reason() {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
         let duplicate_policy = DuplicatePolicy::new(2, Duration::from_secs(1)).unwrap();
@@ -1661,7 +1632,7 @@ mod tests {
             &mut session,
             &mut peer,
             &mut pending,
-            HelloReason::PortReopen,
+            HelloReason::Startup,
             1_000,
         );
         assert_eq!(pending, first);

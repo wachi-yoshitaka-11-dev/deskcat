@@ -417,12 +417,6 @@ mod mem_probe;
     feature = "bench-wdt-711"
 )))]
 mod pi_link;
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
-mod protocol;
 mod servo;
 #[cfg(feature = "bench-servo-calib-18")]
 mod servo_calib;
