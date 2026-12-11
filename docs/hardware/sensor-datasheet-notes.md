@@ -418,7 +418,7 @@ pin配列: 1=`VDD`, 2=`GND`, 3=`CSB`, 4=`SDI`, 5=`SDO`, 6=`SCK`。
 **実施は2026-09-07、記録は2026-09-22である。**この間、**正本のどこにも、`J3`がはんだ付け済みであるという記録が無かった。**
 
 **状態は文書ごとに違う。**この文書・[gpio-assignment.md](gpio-assignment.md)・[tbd-register.md](tbd-register.md)・
-Issue `#16`は`未実施`／`開放`と書いていた。**[experiment-log.md](experiment-log.md)は`J3`に関する記述を1件も持っていなかった**
+Issue `#16`は`未実施`／`開放`と書いていた。**[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)は`J3`に関する記述を1件も持っていなかった**
 （誤った記述があったのではなく、**記録が存在しなかった**）。
 
 **2026-09-07の時点でAI側がこの作業を知らされていたかどうかは、記録が無く、ここでは判定しない。**
@@ -500,4 +500,4 @@ M-06724に何が実装済みかが未確認である以上、外付けの要否�
 ## Revision履歴
 
 [従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sensor-datasheet-notes-history.md#revision履歴)を参照する。
-今後は手動連番を追加せず、GitのcommitとIssue／PR・実験ログで版を識別する。
+今後は手動連番を追加せず、GitのcommitとIssue／PRで版を識別する。

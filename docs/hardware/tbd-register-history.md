@@ -4,7 +4,7 @@
 
 古い状態・誤記・後続の訂正を含め、当時の本文を残している。現在の判断は[tbd-register.md](tbd-register.md)、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)を読む。ただし、末尾の`## HW-TBD-007`〜`## HW-TBD-037`の10節（#806で表から移した行全文）は、書き直すまで現在の判定を含む。
 本文中の相対リンクだけを元のbase SHAへの固定リンクにした。「本行」「上記」、行番号、節名は移動前の文脈を指す。
-この記録へ現在状態や手動Revisionを追記せず、新しい判断は正本と既存Issue／PR・実験ログへ記録する。
+この記録へ現在状態や手動Revisionを追記せず、新しい判断は正本と既存Issue／PRへ記録する。
 
 ## HW-TBD-004
 

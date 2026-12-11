@@ -398,7 +398,7 @@ gate表のいずれの行も解決していない。動かなかった場合、�
    - **5項目の短絡と両立しない。**[Hardware Safety Policy](../governance/hardware-safety-policy.md)の`安全要件の5項目`の`短絡`の行は、`PROT-OC-01`が入るまで故障電流を制限するものが経路に無く、connectorと線材の発熱は秒から分のorderで進むため「人が読み取って電源を落とすのでは止まらない」と定める。この試験は、`PROT-OC-01`が経路に入っているかを`通電前の現物確認`で記録するだけで、結果にかかわらず進む（下の`決定事項`）。入っていなければ、故障電流への備えは人間の手動遮断だけになる（下の残余riskの「この試験には、故障電流を制限する手段が無い。」）。**1〜4の承認時に示した点に、この衝突は含まれていない**（項目2は§6の電流制限電源が無いことを、項目3は`PROT-OC-01`の実装状況が未確認であることを示したが、そのとき人の遮断では止まらないという`短絡`の行の定めは示していない）。`PROT-OC-01`が入っていることを条件に足すと、上の1〜4で承認された手順（結果にかかわらず進む）とは別の手順になり、その承認の範囲を超える。
    - **例外を規則に書く道も取れない（前提が循環する）。**PR #471のreviewは、承認の記録だけでは迂回を禁じる規則が変わらないと指摘した。規則に例外として書くことを先に検討した（#474）。[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)は、`HW-TBD-010`を含む全行が解決するまでservo出力を有効にしないと定める。この試験は`HW-TBD-010`の実測に着手する最初のstepである（下の`初回動作の実行手順`）。`010`は`026`を含む項目にBlockedされ、`026`に残るのは無負荷試験を要する範囲である（[TBD台帳](tbd-register.md)の各行）。そのため、gateを満たすまで待つ形に書くと例外は一度も使えず、使える形に書くとgateと5項目（上の短絡）を外す規則になる。**`PROT-OC-01`を条件に足しても、この循環は解けない。**
 
-   `bench-servo-test-17` featureは、有効にするとcompileが止まる形で塞いだ（`firmware/esp32/src/main.rs`の`compile_error!`）。**`compile_error!`が止めるのは、これからのbuildだけである。**`bench-servo-test-17`付きbuildを一度flashしたESP32は、NVSに実行済みflagが無ければ次の起動で試験を実行する（`run_servo_bench_test`のdoc）。[experiment-log.md](experiment-log.md)に、同featureを付けたbuildをflashした記録は無い。flashしたESP32があれば、servoの外部5 V電源を入れる前に既定buildを書き込む。同featureを付けて以前buildした成果物（ELF）が残っていても、書き込まない。
+   `bench-servo-test-17` featureは、有効にするとcompileが止まる形で塞いだ（`firmware/esp32/src/main.rs`の`compile_error!`）。**`compile_error!`が止めるのは、これからのbuildだけである。**`bench-servo-test-17`付きbuildを一度flashしたESP32は、NVSに実行済みflagが無ければ次の起動で試験を実行する（`run_servo_bench_test`のdoc）。[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)に、同featureを付けたbuildをflashした記録は無い。flashしたESP32があれば、servoの外部5 V電源を入れる前に既定buildを書き込む。同featureを付けて以前buildした成果物（ELF）が残っていても、書き込まない。
 
    codeとfeatureの定義は、再開するときの出発点として残す。**ただし`#[cfg(feature = "bench-servo-test-17")]`の付いたcode（`run_servo_bench_test`等）は、この間どのbuildも成功せず、既定buildとCIの型検査・lint・buildはこのcodeに届かない（届くのは`cargo fmt`の構文検査だけである）。壊れても気づきにくい。**再開するときに確かめる。
 
@@ -617,7 +617,7 @@ firmware（`firmware/esp32/src/servo.rs`、
    （電源線は接続するが、電源自体はまだ入れない）。接続後、これらが共通化されて
    いること、ESP32の電源pinからサーボへ給電していないことを目視で確認する。
    **加えて次の4点を確認し、結果をAIへ伝える（`記録`でAIが
-   [experiment-log.md](experiment-log.md)へまとめて記録する）。**
+   その試験のIssueへまとめて記録する）。**
    (a) この試験でRaspberry Pi（`PSU-PI-01`）が`PSU-SERVO-01`と同じM-12001に接続されて
    いるか。(b) `PROT-OC-01`（過電流保護PTC）がこの経路に物理的に入っているか。
    **2026-09-28追記: 項目6の構成では、(a)はPiが`M-12001`から外れていること、(b)は予備の`MF-R135`がservo電源の経路に直列に入っていること、あわせてservo電源の経路が端子台と線材だけで組まれ、breadboardとjumper wireを通っていないことを確認する（#18の段0・段1は、servoのplugへ行く2本のjumper wireとシャントだけを除く。段2は`PSU-BENCH-01`の CC の間に限り同じ。breadboardは通さない。[#18の校正（案）](#18の校正案)の段0の2と[#18の段2（案）](#段2頭を付けずに決めた範囲の内側で動かす)）。**どれかを満たさなければ、servoの電源を入れずに報告する。
@@ -717,7 +717,7 @@ firmware（`firmware/esp32/src/servo.rs`、
     扱いにする。
     **latchが効いている場合を除き、servoの外部5 V電源を入れずに報告する**
     （`終了処理`の通常buildへの復帰まで再試行しない）。結果はAIへ伝え、`記録`で
-    まとめて[experiment-log.md](experiment-log.md)へ記録する。
+    まとめてその試験のIssueへ記録する。
     **2026-10-17追記（[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)）:** 1回目の試みのあと、作業セッションが、ACが抜けているかを確認せずに、ポートを開いてESP32をリセットした。ポートを開く、閉じる、リセットする操作の前に、「servoの外部5 V電源は抜けているか」を確認する。latchは、2回目の試みの動作のあとの再起動で効いた（`skipped_already_ran`）。1回目の試みのあとの最初の再起動で、動作の指令の行まで進んだことは、1回目の試みでbenchが走っておらず、その再起動が最初の実行だった、と読めば整合するが、確かめていない。「latchが効かなかった」とは言えない
 12. **`再武装`（人間）** 繰り返す場合は改めて承認を取ってから再武装する。**NVSの
     flagが立ったままでは再実行されないため**（`servo_bench_test_skipped_already_ran`）、
@@ -749,8 +749,7 @@ firmware（`firmware/esp32/src/servo.rs`、
     `bench-servo-test-17`を付けない通常buildへ直ちに戻す（再flash）。NVS latchの
     成否に関わらずservo出力の可能性自体を無くすため。前提の検証状況はPR本文参照。
 14. **`記録`（AI）** 観察結果（`通電前の現物確認`の(a)(b)(c)、`観察記録`、`latch検証`を
-    含む）を[experiment-log.md](experiment-log.md)へ新しいEXP番号（着手時点で未使用の
-    次番号）で記録する。観察から確定値を導かない。calibrationとgate解決は別途進める。
+    含む）をその試験のIssueへ記録する。観察から確定値を導かない。calibrationとgate解決は別途進める。
 
 ## #18の校正（案）
 
@@ -1038,4 +1037,4 @@ Pi最低入力電圧の復帰条件に関する現在の扱いは[power-budget.m
 ## Revision履歴
 
 [従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/servo-safety-limits-history.md#revision履歴)を参照する。
-今後は手動連番を追加せず、GitのcommitとIssue／PR・実験ログで版を識別する。
+今後は手動連番を追加せず、GitのcommitとIssue／PRで版を識別する。

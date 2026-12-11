@@ -5,7 +5,7 @@ Pi上のtoolchainの状態の正本は
 [Raspberry Pi Rust Toolchain](../../docs/toolchains/raspberry-pi-rust-toolchain.md)であり、
 同文書の状態はtargetを実機で確定したことを指す。`deskcatd`の動作を検証したという意味ではない。
 `deskcatd`をPiで動かした記録は、[EXP-024](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-024-deskcatdの常駐systemdをpiへ導入し電源投入での起動とfailedからの戻しを確かめた)と
-[EXP-027](../../docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)にある。
+[EXP-027](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)にある。
 Pi上で検証済みのcommandと、その範囲の正本は[検証済みコマンド](../../docs/toolchains/verified-commands.md#raspberry-pi)の`Raspberry Pi`節である。
 
 責務:

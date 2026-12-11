@@ -718,4 +718,4 @@ version recordは別途要る。本記録の範囲外であり作成していな
 ## Revision履歴
 
 [従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sd-health-check-history.md#revision履歴)を参照する。
-今後は手動連番を追加せず、GitのcommitとIssue／PR・実験ログで版を識別する。
+今後は手動連番を追加せず、GitのcommitとIssue／PRで版を識別する。

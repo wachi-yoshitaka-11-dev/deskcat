@@ -710,8 +710,8 @@ decoupling capacitorが載っていることであって、充電で読みが上
 
 **実施者はいずれも人間である。**AIはcommandとchecklistを準備するだけであり、物理的な
 結果の確認は人間が行う（[Hardware Safety Policy](../governance/hardware-safety-policy.md)
-「7. 人間の監視が必要な操作」）。結果は[experiment-log.md](experiment-log.md)へ
-`EXP-0xx`として記録する（この文書自身には実測値を書かない）。
+「7. 人間の監視が必要な操作」）。結果はその試験のIssueへ
+記録する（この文書自身には実測値を書かない）。
 
 ### MSP2807のlogic IOが3.3Vで動作することを現物で確認した
 
