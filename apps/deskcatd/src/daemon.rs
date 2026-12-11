@@ -123,9 +123,8 @@
 //! `tests/daemon.rs`の`invariant_*`が、再開の要求と`hello`の各結果（`ok`、`rate_limited`、`stale_session`、
 //! 無応答）の交差を固定している。
 //!
-//! **起動直後の`hello`は、他のcommandより先に送る**（§5.1。「Piがprocessを起動した直後、およびserial portを開き直した
-//! 直後に、他のcommandより先に一度送信する」。このdaemonは再接続しないので、後者は無い）。**§5.1が求めるのは
-//! この2つの場合だけであり、再開の`hello`は先であることを保証しない**（同じ周に積まれた`get_status`などの
+//! **起動直後の`hello`は、他のcommandより先に送る**（仕様は、Piがprocessを起動した直後に他のcommandより先に
+//! 一度送ることを求める）。**求めるのはこの場合だけであり、再開の`hello`は先であることを保証しない**（同じ周に積まれた`get_status`などの
 //! 再送が先に出ることがある。ESP32が余分に`stale_session`で拒否するだけで、`resume_wanted`が吸収する）。
 //! `Pi`が起動する前に`ESP32`が出した`boot`がportに残っていても、
 //! `step`は最初に`hello`を積み、その後で`boot`を処理する。`boot`へのACK（commandではない）と、確立に続く

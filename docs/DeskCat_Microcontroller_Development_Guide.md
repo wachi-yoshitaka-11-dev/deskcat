@@ -906,13 +906,13 @@ Active
 **正確なsequenceとmessage名は[ESP32–Pi protocol §10](protocol/esp32-pi-protocol.md#10-reconnect)を正本とする。**
 本書では設計上の要点だけを示す。
 
-- **link の再接続と session の遷移は別物である。**serial port が切れて繋がり直しただけなら、両側は同じ session を継続してよい。この場合 duplicate 履歴を破棄しない。
-- session が変わるのは、**envelope、version、`type` 別 payload schema、および `reason` と `sid` の整合まで検証を通った `hello`／`boot` の `sid` が、現在の session と異なるとき**だけである。`reason` が `port_reopen`／`resync` なのに `sid` が異なる、あるいは `startup` なのに `sid` が同じ message は `invalid_payload` で拒否し、session state、duplicate 履歴、遷移 budget、cooldown のいずれも変更しない。**process の再起動では、送信側は直前と異なる新しい `sid` を選ぶ。**乱数による retired `sid` との衝突は完全には排除できないため、`stale_session`を受けた場合だけprotocol §3.1の有限な衝突回復を行う。serial link の切断と再接続だけでは `sid` を変えない。受信側は、`sid` の変化を見ただけでは切り替えず、検証を通った `hello`／`boot` の遷移確定をもって切り替える。
+- **Pi は serial port が切れたら process を終了し、起動し直して新しい `sid` の `startup` を送る。**ESP32 は `port_reopen`／`resync` の `hello` を受理しない。
+- session が変わるのは、**envelope、version、`type` 別 payload schema、および `reason` と `sid` の整合まで検証を通った `hello`／`boot` の `sid` が、現在の session と異なるとき**だけである。整合しない message は `invalid_payload` で拒否し、session state と duplicate 履歴を変更しない。**process の再起動では、送信側は直前と異なる新しい `sid` を選ぶ。**乱数による retired `sid` との衝突は完全には排除できないため、`stale_session`を受けた場合だけprotocol §3.1の有限な衝突回復を行う。受信側は、`sid` の変化を見ただけでは切り替えず、検証を通った `hello`／`boot` の遷移確定をもって切り替える。
 - 受信側は、**session遷移を確定したときだけ**、相手の**現行 session の**ID 追跡と duplicate 履歴を破棄する。同一 session の再送では破棄せず、保持した結果を返す。
-- 遷移前の現行 `sid` は retired 集合へ移し、保持期間の満了まで残す。**retired session の個々の `(sid, id)` と結果を残すのではない。**
+- 遷移前の現行 `sid` は retired 集合へ移す。ESP32 は Pi の `sid` を直前の1件だけ、次の遷移まで覚える。Pi は ESP32 の `sid` を保持期間の満了まで残す。**retired session の個々の `(sid, id)` と結果を残すのではない。**
   遅延して届いた旧 session の message は、retired `sid` との一致によって
   `stale_session` で拒否する。保持期間内の retired `sid` を件数上限で追い出すと、
-  その message が未知の session 遷移候補へ戻るため、満了前に追い出さない（`PROTO-TBD-011`）。
+  その message が未知の session 遷移候補へ戻るため、Pi は満了前に追い出さない（`PROTO-TBD-011`）。
 - 状態同期は、実際の状態を取得してから望ましい状態を再送する順で行う。
 - **再接続直後に、以前の相対動作コマンドを再実行しない。**
 

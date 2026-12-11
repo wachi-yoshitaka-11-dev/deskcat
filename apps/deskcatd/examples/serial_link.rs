@@ -20,7 +20,7 @@
 //! - `--ping-count`を付けたときだけ、ESP32 sessionの確立のたびに`ping`を1件ずつ最大その件数送る
 //!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。ESP32 sessionの確立でも未決は手放す。周期は持たない。`PROTO-TBD-010`）。
 //! - GPIO UARTの無応答を検出するため、上の診断用pingとは別に、1件ずつ周期的なlink probeを送る。
-//!   相関ACKが再送込みで連続して得られなければlink喪失として再openする。周期と閾値は
+//!   相関ACKが再送込みで連続して得られなければlink喪失として停止する。周期と閾値は
 //!   `LinkWatch`の暫定値であり、`PROTO-TBD-010`と実機試験で見直す。
 //! - 通常時はpumpの1周ごとに[`deskcatd::serial::retry_due_requests`]を呼ぶ。ACK timeoutした`ping`と`get_status`を
 //!   同じ`id`で送り直し（仕様§9）、確立の直後にqueueへ入れられなかった`get_status`を送る。
@@ -41,7 +41,7 @@
 //!
 //! **3が成り立つのは、ESP32がこの実行体の`hello`を受理し、その後に再起動していない場合だけである。**
 //! それ以外では、ESP32は`get_status`を`stale_session`で拒否し、`status`を返さない
-//! （`firmware/esp32/src/protocol.rs`の`PiSession::handle_get_status`）。`hello`がESP32へ届かなかった
+//! （`deskcat_core::protocol::PiSession::handle_get_status`）。`hello`がESP32へ届かなかった
 //! 場合が当たる（この実行体は同一port内で`hello`のACK timeout再送をしない。`PROTO-TBD-011`）。
 //! 仕様は、Piが`stale_session`を受けたら`hello`から再開すると定める（§10.2）。**この実行体は
 //! それを実装していない**（[`deskcatd::serial::handle_frame`]のdocは、再開を呼び出し側の責務とする）。
@@ -67,7 +67,7 @@
 //! `--duplicate-capacity`と`--duplicate-retention-ms`（`boot`のduplicate履歴の保持件数と
 //! 保持期間）も同じ理由で必須である。正本は`PROTO-TBD-005`で未確定である。
 //!
-//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。
+//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了codeで終わる。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
 //! ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。**`pings_sent`と`ping_acks`が等しく、
@@ -993,6 +993,8 @@ fn main() -> ExitCode {
             .map(|ms| MotionDiagnostic::new(sid, ms)),
     };
 
+    // linkが切れて止まったか。切れたら再接続しないので、終了codeを失敗にする。
+    let mut link_lost = false;
     loop {
         if deadline.is_some_and(|d| Instant::now() >= d) {
             log::info!("--seconds に達した");
@@ -1051,10 +1053,11 @@ fn main() -> ExitCode {
         report(&session, &peer, monitoring.probe.as_ref());
 
         log::warn!("linkが切れた。再接続せずに停止する（この実行体を起動し直す）");
+        link_lost = true;
         break;
     }
 
-    finish_run(&session, &peer, &monitoring, started)
+    finish_run(&session, &peer, &monitoring, started, link_lost)
 }
 
 fn finish_run(
@@ -1062,6 +1065,7 @@ fn finish_run(
     peer: &PeerSession,
     monitoring: &Monitoring,
     started: Instant,
+    link_lost: bool,
 ) -> ExitCode {
     report(session, peer, monitoring.probe.as_ref());
     if let Some(motion) = monitoring.motion.as_ref() {
@@ -1105,7 +1109,8 @@ fn finish_run(
         log::info!("log出力の失敗: 0 件");
     }
 
-    if matches!(session.state(), ConnectionState::Stopped(_))
+    if link_lost
+        || matches!(session.state(), ConnectionState::Stopped(_))
         || monitoring
             .motion
             .as_ref()
@@ -1242,8 +1247,7 @@ fn pump_until_break(
             motion.tick(session, uptime_ms(started));
         }
         // **切断を観測した周回では、再送も新規の`ping`も出さない。**`note_disconnected`が送信queueを
-        // 捨てた後に積むと、再接続の`hello`より先に、別のlinkへ出る。未決の要求は`PeerSession`に残り、
-        // 再接続後の周回で再送か取り下げに至る。
+        // 捨てた後に積むと、捨てた後のqueueへ残る。切断の後はloopを抜けて停止する。
         if !matches!(read, Pump::Disconnected)
             && !monitoring
                 .motion

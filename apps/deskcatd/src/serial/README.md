@@ -125,8 +125,8 @@ baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。渡した�
 `hello`を受理しないので、linkが切れたら再接続せずに停止する。
 GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合に備え、実行体は定期的な
 `ping`の相関ACKを監視する。再送予算を使い切ったprobeが連続したら`disconnects`へ計上して
-portを開き直す。周期1秒、連続2 probeの閾値は**暫定値**である（`PROTO-TBD-010`）。
-単発のread timeoutは切断にしない。再接続の予算はbyte受信では戻さず、相関ACKを受けたときに戻す。
+停止する（失敗の終了code）。周期1秒、連続2 probeの閾値は**暫定値**である（`PROTO-TBD-010`）。
+単発のread timeoutは切断にしない。
 `--ping-count <n>`（1以上）は別の診断用`ping`を最大n件送る。ACKの相関と、ACK timeoutでの同じ`id`の再送は、`get_status`と同じ経路である。診断用pingに周期は持たない。省いてもlink監視のprobeは動く。
 根拠の読み方: 終了時の`counters: pings_sent=… ping_acks=… ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。`pings_sent`と`ping_acks`が等しくn以上なら、送った`ping`のすべてに`ok`のACKを相関できた（n未満なら、まだ送り終えていない。等しくなければ、拒否・取り下げ・未決のまま終了・ESP32 sessionの切替で捨てた`ping`がある。`peer: session_switches`は最初の確立でも1になり、2以上なら切替があった）。これは「`ping`へのACKを相関した」根拠であり、`boot`→ACK→`get_status`→`status`の往復の成立とは別に記録する。ESP32側のlogと突き合わせる。
 

@@ -48,9 +48,8 @@
 //! # `hello`による再送の再開（§4.1の「`hello`による再開」）
 //!
 //! `crate::pi_link::PiLink`は、`hello`で新しいPi sessionを確立してそのACKを書いた後に
-//! [`BootSession::on_hello_accepted`]を呼ぶ。再開する条件は§4.1の「`hello`による再開」が持つ。この型は、
-//! 再開したかどうかを、Pi sessionごとに1つの記録（`resumed_in_pi_session`）で持ち、
-//! 新しいPi sessionの確立でだけ解除する。再開は同じ`(sid, id)`のまま、
+//! [`BootSession::on_hello_accepted`]を呼ぶ。再開する条件は仕様の「`hello`による再開」が持つ。呼ばれるのは
+//! 新しいPi sessionの確立ごとに1回だけなので、再開は1つのPi sessionにつき1回までである。再開は同じ`(sid, id)`のまま、
 //! 通常再送の最初（`Phase::Normal { attempt: 0 }`）から行う。
 //!
 //! # ESP32の`(sid, id)`の採番
@@ -226,8 +225,6 @@ pub struct BootSession {
     sid_reselect_count: u32,
     /// 次に払い出す`id`（module doc「ESP32の`(sid, id)`の採番」）。
     next_id: u32,
-    /// 現在のPi sessionで、`hello`による再開を既に行ったか（module doc「`hello`による再送の再開」）。
-    resumed_in_pi_session: bool,
     /// `Phase::Established`へ入るたびに1増やす（入る経路は`apply_ack`の1か所だけ）。`hello`による遷移のようにESP32の`sid`が
     /// 変わらずにsessionが入れ替わる場合も、値が変わる。比べるのは「等しいか」だけで、`wrapping_add`で増やす
     /// （`u32`が一周して同じ値に戻るのは、現実の時間では起きない）。
@@ -269,7 +266,6 @@ impl BootSession {
             next_deadline_ms: 0,
             sid_reselect_count: 0,
             next_id: BOOT_ID + 1,
-            resumed_in_pi_session: false,
             session_epoch: 0,
         };
         session.send_boot(health, uart);
@@ -325,16 +321,14 @@ impl BootSession {
 
     /// `hello`で新しいPi sessionを確立し、そのACKを書いた後に呼ぶ（module docの「`hello`による再送の再開」）。
     pub fn on_hello_accepted(&mut self, health: &Health, uart: &mut UartDriver<'_>) {
-        self.resumed_in_pi_session = false;
         let resume = match self.phase {
             Phase::Established => true,
             Phase::Terminated(reason) => reason.resumable_by_hello(),
             Phase::Normal { .. } | Phase::Recovery { .. } | Phase::RateLimited { .. } => false,
         };
-        if !resume || self.resumed_in_pi_session {
+        if !resume {
             return;
         }
-        self.resumed_in_pi_session = true;
         let previous = self.phase;
         self.phase = Phase::Normal { attempt: 0 };
         log::info!(
