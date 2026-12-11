@@ -1,7 +1,7 @@
 //! `DISP-01`（MSP2807、controller ILI9341）のSPI driver。
 //!
 //! controller識別・単色fill・color order・四隅とorientation・更新timingを扱う。
-//! 実機での結果は`docs/hardware/experiment-log.md`の`EXP-016`〜`EXP-018`にある。
+//! 実機での結果は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-016`〜`EXP-018`にある。
 //!
 //! # 配線の根拠
 //!
@@ -105,7 +105,7 @@ const MADCTL_RESET_DEFAULT: u8 = 0x00;
 /// 初期化で書き込むMADCTL値。`MY=0 MX=0 MV=1 ML=0 BGR=1 MH=0`（`0x28`）。
 ///
 /// bitの意味はILI9341 Datasheet V1.11 §8.2.29 p.127のbit表、`MV`・`MY`・`MX`と
-/// CASET／PASETの行き先は§9.3 p.208の表による。値は`docs/hardware/experiment-log.md`の
+/// CASET／PASETの行き先は§9.3 p.208の表による。値は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の
 /// `EXP-018`の写真で決め、この値で横向き（`J2`を右）の四隅が一致することを確かめた。
 /// **向きの値はここと[`WIDTH`]／[`HEIGHT`]だけに置く**（開発ガイド§9.5「LCDの寸法と向き」）。
 pub const MADCTL_LANDSCAPE: u8 = 0x28;
