@@ -91,7 +91,7 @@ debug-motion-19 = []
 # `LimitedServo`（`Limiter`を通る）だけでservoを駆動する（`src/servo_calib.rs`。仕様は`docs/hardware/servo-safety-limits.md`の
 # `#18の校正（案）`の`校正buildの仕様（案）`）。**製品buildには入らない。Pi link（`boot_session`、UART1）、heartbeat、LCDを持たない。I2Cは`accel-log-18`を足したbuildだけが持つ。**
 # **`src/config.rs`の`SERVO_CALIB_18_*`が1つでも`None`の間は、compileが止まる**（値は回ごとの実行承認が決める。既定値を持たない）。
-# `accel-log-18`以外の試験featureとは併用できない（`main.rs`の`compile_error!`）。実機の結果は`docs/hardware/experiment-log.md`のEXP-060（通しの10動作。`accel-log-18`なし）。**回ごとの実行承認なしに駆動しない。手順・停止基準は`docs/hardware/servo-safety-limits.md`の`手順・停止基準・受け入れ条件`節による。**
+# `accel-log-18`以外の試験featureとは併用できない（`main.rs`の`compile_error!`）。実機の結果はhttps://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.mdのEXP-060（通しの10動作。`accel-log-18`なし）。**回ごとの実行承認なしに駆動しない。手順・停止基準は`docs/hardware/servo-safety-limits.md`の`手順・停止基準・受け入れ条件`節による。**
 bench-servo-calib-18 = []
 # サーボの振動のraw sampleを、校正buildの段2の窓で同時に取る。`bench-servo-calib-18`と**併用する**
 # （単独ではcompileが止まる。`main.rs`の`compile_error!`）。別threadでADXL345（`ACCEL-01`）のFIFOを読み、raw値をUART0のlogへ出す
@@ -100,7 +100,7 @@ bench-servo-calib-18 = []
 accel-log-18 = []
 # task WDTの検証build。main taskをTWDTへ登録し、その後は一度もfeedしない。panic resetと、再起動後の
 # `reset_reason`（`task_watchdog`）を実機で見るためのもの。servo・LEDC・GPIO27・Pi link・I2C・LCDに触れない（`src/task_wdt.rs`）。
-# 製品buildには入らない。他の試験featureとは併用できない（`main.rs`の`compile_error!`）。実機の結果は`docs/hardware/experiment-log.md`のEXP-060の(A)。
+# 製品buildには入らない。他の試験featureとは併用できない（`main.rs`の`compile_error!`）。実機の結果はhttps://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.mdのEXP-060の(A)。
 bench-wdt-711 = []
 # `TOUCH-01`（XPT2046）の raw 読み出し専用。SPI3（GPIO18/23/19）で X・Y・Z1・Z2 を読み、`TOUCH-IRQ`（GPIO34）の level とあわせて
 # UART0 に出す。LCD は初期化せず（`LCD-CS` を High に固定するだけ）、状態機械は配線しない（`src/touch.rs`）。単独の試験 build として使う。
@@ -116,7 +116,7 @@ touch-lcd-14 = []
 # **製品buildの経路（`deskcat_product_mode`）を外さない**（`no-touch-487`と同じ扱い。`build.rs`）。LCDの描画・`ENV-01`の周期測定・
 # タッチの撫での判定・LEDが、製品buildと同じ負荷で動く構成の間隔を測るためである。併用してよいのは`no-touch-487`だけ（touchを読まない製品buildの下で測る）で、
 # 他のfeatureとは併用できない（`main.rs`の`compile_error!`）。
-# 実機の結果は`docs/hardware/experiment-log.md`のEXP-066（`no-touch-487`と併用）。
+# 実機の結果はhttps://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.mdのEXP-066（`no-touch-487`と併用）。
 link-gap-20 = []
 
 [profile.release]

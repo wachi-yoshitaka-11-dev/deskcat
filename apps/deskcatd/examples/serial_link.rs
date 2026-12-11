@@ -110,7 +110,7 @@
 //! **device名を出力へ書かない。**`Version Record Template`が禁じている項目であり、
 //! この出力をそのまま記録へ貼れるようにしておく。開いた事実だけを出す。
 //!
-//! [EXP-029]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/docs/hardware/experiment-log.md
+//! [EXP-029]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
 
 use std::io::Read;
 use std::process::ExitCode;
