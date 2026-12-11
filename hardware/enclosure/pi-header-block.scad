@@ -27,14 +27,14 @@ assert(X1 - hdr_x(HDR_BLK_PROBE[0]) - HDR_BLK_PROBE[1] / 2 >= HDR_BLK_INNER_MIN,
 // 縁の内のりと口の穴は、+x・+y の面を名目の位置に置き、段の幅 f を −x・−y へ足す。pin の逃げは f / 2 だけ同じ向きへ寄せる
 // 縁の長さの向きの内のりは、段によらずいちばんゆるい値にする（はまりは幅で取る）
 module base2d(f) { translate([-HDR_BASE.x / 2 - f, -HDR_BASE.y / 2 - FIT_MAX]) square([HDR_BASE.x + f, HDR_BASE.y + FIT_MAX]); }
-// 口が2つ並ぶ穴（n と n + 2）は、並びの向きへ f をもう1つ足す。次の pin の逃げとの壁が下限を切れば、逃げまで抜く
+// 口が2つ並ぶ穴（n と n + 2）は、並びの向きの両端へ f / 2 ずつ足す。隣の pin の逃げとの壁が下限を切れば、逃げまで抜く
 module hsg2d(f) {
     for (n = HDR_USED) {
         translate([hdr_x(n) - HDR_PITCH / 2 - f, hdr_y(n) - HDR_PITCH / 2 - f]) square(HDR_PITCH + f);
         if (in_list(n + 2, HDR_USED)) {
-            translate([hdr_x(n) - HDR_PITCH / 2 - f, hdr_y(n + 2) - HDR_PITCH / 2 - 2 * f]) square([HDR_PITCH + f, f + E]);
-            if (HDR_PITCH / 2 - HDR_BLK_CLEAR_D / 2 - 1.5 * f < HDR_BLK_INNER_MIN)
-                translate([hdr_x(n) - f / 2 - HDR_BLK_CLEAR_D / 2, hdr_y(n + 4) - f / 2]) square([HDR_BLK_CLEAR_D, HDR_PITCH / 2 - 1.5 * f + E]);
+            translate([hdr_x(n) - HDR_PITCH / 2 - f, hdr_y(n + 2) - HDR_PITCH / 2 - 1.5 * f]) square([HDR_PITCH + f, 2 * HDR_PITCH + 2 * f]);
+            if (HDR_PITCH / 2 - HDR_BLK_CLEAR_D / 2 - f < HDR_BLK_INNER_MIN)
+                translate([hdr_x(n) - f / 2 - HDR_BLK_CLEAR_D / 2, hdr_y(n + 4) - f / 2]) square([HDR_BLK_CLEAR_D, 3 * HDR_PITCH]);
         }
     }
 }
