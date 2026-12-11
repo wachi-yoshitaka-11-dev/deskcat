@@ -70,7 +70,8 @@
 //! # portの排他
 //!
 //! [`SerialDevice::open`]は、portを1回だけ開き、その同じhandleへ排他のlock（`flock`の advisory lock）を取る。
-//! 取れなければ[`std::io::ErrorKind::ResourceBusy`]でopenを失敗させ、portの設定にも触らない。lockを取ったhandleから
+//! 取れなければopenを失敗させ、portの設定にも触らない。この失敗は[`SerialDevice::is_port_locked`]で、
+//! OSが返す`EBUSY`（一時的なもので、再試行してよい）と区別できる。lockを取ったhandleから
 //! そのまま[`serial2::SerialPort`]を作るので、lockの掛かったdeviceと書く先のdeviceは同じである（pathを2回引くと、
 //! 間にsymlinkの付け替えやUSBの再列挙があれば別のdeviceになりうる）。lockはportを閉じるときに外れる。
 //! これで、`deskcatd`と診断の実行体（`examples/`）が同じportへ同時に書くことは無い。ESP32がPiの`sid`を
@@ -100,7 +101,21 @@ pub struct SerialDevice {
     port: serial2::SerialPort,
 }
 
+/// lockが取れなかったことを表すerror。OSの`EBUSY`と区別するために包む。
+#[derive(Debug)]
+struct PortLocked;
+
+impl fmt::Display for PortLocked {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("portは別の実行体がlockしている")
+    }
+}
+
+impl std::error::Error for PortLocked {}
+
 /// `path`を読み書きで開き、排他のlockを取って返す。
+///
+/// **unix専用である**（`O_NOCTTY`と、fdから[`serial2::SerialPort`]を作ること）。`deskcatd`はunix向けである。
 ///
 /// 開き方は[`serial2::SerialPort::open`]と同じにする。`O_NOCTTY`（ttyを、このprocessの制御端末にしない）と
 /// `O_NONBLOCK`（modem制御線の状態でopenが止まらないようにする）を付ける。
@@ -108,7 +123,7 @@ pub struct SerialDevice {
 /// # Errors
 ///
 /// 開けなければ、その下層のerrorを返す。別の実行体がlockを持っていれば、
-/// [`io::ErrorKind::ResourceBusy`]を返す。
+/// [`SerialDevice::is_port_locked`]が真になるerrorを返す。
 pub(crate) fn lock_port(path: &Path) -> io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt as _;
 
@@ -119,10 +134,9 @@ pub(crate) fn lock_port(path: &Path) -> io::Result<File> {
         .open(path)?;
     match file.try_lock() {
         Ok(()) => Ok(file),
-        Err(std::fs::TryLockError::WouldBlock) => Err(io::Error::new(
-            io::ErrorKind::ResourceBusy,
-            "portは別の実行体がlockしている",
-        )),
+        Err(std::fs::TryLockError::WouldBlock) => {
+            Err(io::Error::new(io::ErrorKind::ResourceBusy, PortLocked))
+        }
         Err(std::fs::TryLockError::Error(error)) => Err(error),
     }
 }
@@ -153,16 +167,19 @@ impl SerialDevice {
     ///
     /// # Errors
     ///
-    /// 下層のopenと設定適用の失敗をそのまま返す。別の実行体がportのlockを持っていれば
-    /// [`io::ErrorKind::ResourceBusy`]を返す（[module doc](self)の「portの排他」）。
+    /// 下層のopenと設定適用の失敗をそのまま返す。別の実行体がportのlockを持っていれば、
+    /// [`Self::is_port_locked`]が真になるerrorを返す（[module doc](self)の「portの排他」）。
+    ///
+    /// **lockの失敗は再試行しない。**開き直しを続けると、lockを持つ実行体が終わった隙にportを取り、
+    /// 次に起こされた`deskcatd`を締め出す。呼び出し側は終了する。
     ///
     /// **この errorを[`IoDisposition::classify`](crate::serial::IoDisposition::classify)へ渡さない。**同関数が分類するのは
     /// 確立済みのlinkの上で起きたI/O errorである。openの失敗のうち`ENOENT`（device nodeが
     /// まだ無い）、`EACCES`（`udev`のruleが当たる前）、`EBUSY`はいずれもUSBの再列挙中に
     /// 起きる一時的なものだが、`classify`はこれらを[`IoDisposition::Fatal`](crate::serial::IoDisposition::Fatal)にする。
     /// **復帰しようとしているまさにその場面でsessionを永久に止めることになる。**
-    /// 再接続のloopは、openの失敗を[`Session::begin_reconnect`](crate::serial::Session::begin_reconnect)が`None`を返すまで
-    /// 単純に再試行する。下の例がその形である。
+    /// 再接続のloopは、lockの失敗を除くopenの失敗を、[`Session::begin_reconnect`](crate::serial::Session::begin_reconnect)が
+    /// `None`を返すまで単純に再試行する。下の例がその形である。
     ///
     /// # 例
     ///
@@ -180,13 +197,17 @@ impl SerialDevice {
     /// let mut session = Session::new(config.clone(), 90_312);
     ///
     /// loop {
-    ///     // openの失敗はclassifyへ渡さない。予算が尽きるまで再試行する。
-    ///     let Ok(mut device) = SerialDevice::open(&config) else {
-    ///         let Some(backoff) = session.begin_reconnect() else {
-    ///             break; // 上限に達した。session側がStoppedになっている
-    ///         };
-    ///         sleep(backoff);
-    ///         continue;
+    ///     // openの失敗はclassifyへ渡さない。lockの失敗なら終わり、ほかは予算が尽きるまで再試行する。
+    ///     let mut device = match SerialDevice::open(&config) {
+    ///         Ok(device) => device,
+    ///         Err(error) if SerialDevice::is_port_locked(&error) => break,
+    ///         Err(_) => {
+    ///             let Some(backoff) = session.begin_reconnect() else {
+    ///                 break; // 上限に達した。session側がStoppedになっている
+    ///             };
+    ///             sleep(backoff);
+    ///             continue;
+    ///         }
     ///     };
     ///
     ///     session.note_connected();
@@ -271,6 +292,16 @@ impl SerialDevice {
         port.set_write_timeout(write_timeout)?;
 
         Ok(Self { port })
+    }
+
+    /// `error`が、別の実行体がportのlockを持っていたための[`Self::open`]の失敗かを返す。
+    ///
+    /// OSが返す`EBUSY`も[`io::ErrorKind::ResourceBusy`]になるため、kindでは区別できない。
+    #[must_use]
+    pub fn is_port_locked(error: &io::Error) -> bool {
+        error
+            .get_ref()
+            .is_some_and(|inner| inner.is::<PortLocked>())
     }
 
     /// 開いた[`serial2::SerialPort`]をそのまま包む。
@@ -652,39 +683,50 @@ mod port_lock_tests {
     use std::io;
     use std::path::PathBuf;
 
-    use super::lock_port;
+    use super::{SerialDevice, lock_port};
 
-    /// testごとに別の一時fileを作る。lockはpathの指すinodeに掛かるため、
-    /// regular fileでもttyと同じに確かめられる。
-    fn temp_path(name: &str) -> PathBuf {
+    /// testごとに作る一時file。dropで消す（testが落ちても残らない）。
+    struct TempFile(PathBuf);
+
+    impl Drop for TempFile {
+        fn drop(&mut self) {
+            fs::remove_file(&self.0).ok();
+        }
+    }
+
+    /// testごとに別の一時fileを新しく作る。lockはpathの指すinodeに掛かるため、
+    /// regular fileでもttyと同じに確かめられる。既にあるfileやsymlinkは使わない（`create_new`）。
+    fn temp_file(name: &str) -> TempFile {
         let path =
             std::env::temp_dir().join(format!("deskcatd-port-lock-{name}-{}", std::process::id()));
-        fs::write(&path, b"").expect("一時fileを作れる");
-        path
+        fs::File::options()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .expect("一時fileを新しく作れる");
+        TempFile(path)
     }
 
     /// 同じportを2つ目の実行体が開こうとすると、lockが取れずにopenが失敗する。
     #[test]
     fn a_second_lock_on_the_same_port_is_refused() {
-        let path = temp_path("second");
-        let first = lock_port(&path).expect("1つ目は取れる");
-        let second = lock_port(&path).expect_err("2つ目は取れない");
+        let temp = temp_file("second");
+        let first = lock_port(&temp.0).expect("1つ目は取れる");
+        let second = lock_port(&temp.0).expect_err("2つ目は取れない");
 
-        assert_eq!(second.kind(), io::ErrorKind::ResourceBusy);
+        assert!(SerialDevice::is_port_locked(&second));
         drop(first);
-        fs::remove_file(&path).ok();
     }
 
     /// 1つ目の実行体がportを手放せば、次の実行体は開ける。
     #[test]
     fn the_lock_is_released_when_the_holder_is_dropped() {
-        let path = temp_path("release");
-        let first = lock_port(&path).expect("1つ目は取れる");
+        let temp = temp_file("release");
+        let first = lock_port(&temp.0).expect("1つ目は取れる");
         drop(first);
 
-        let again = lock_port(&path).expect("手放した後は取れる");
+        let again = lock_port(&temp.0).expect("手放した後は取れる");
         drop(again);
-        fs::remove_file(&path).ok();
     }
 
     /// 無いpathは、lockの失敗ではなくopenの失敗として返す。
@@ -695,5 +737,15 @@ mod port_lock_tests {
         let error = lock_port(&path).expect_err("無いpathは開けない");
 
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(!SerialDevice::is_port_locked(&error));
+    }
+
+    /// OSが返す`EBUSY`は、lockの失敗と読まない（再試行してよい一時的な失敗である）。
+    #[test]
+    fn an_os_busy_error_is_not_a_lock_failure() {
+        let error = io::Error::from_raw_os_error(libc::EBUSY);
+
+        assert_eq!(error.kind(), io::ErrorKind::ResourceBusy);
+        assert!(!SerialDevice::is_port_locked(&error));
     }
 }
