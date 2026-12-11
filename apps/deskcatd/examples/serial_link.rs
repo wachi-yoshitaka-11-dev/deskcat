@@ -289,21 +289,24 @@ fn hello(reason: HelloReason) -> Message {
     })
 }
 
-/// `hello`をqueueへ入れ、ESP32からのACKをこの`hello`と相関させるために記録する。
+/// `hello`をqueueへ入れ、ESP32からのACKをこの`hello`と相関させるために`PeerSession`へ記録する。
+/// 送った`id`を返す。
 fn send_hello(
     session: &mut Session,
     peer: &mut PeerSession,
-    pending: &mut Option<(u32, HelloReason)>,
     reason: HelloReason,
     now_ms: u64,
-) {
+) -> Option<u32> {
     match session.send(hello(reason), now_ms) {
         Ok(id) => {
             peer.note_hello_sent(id);
-            *pending = Some((id, reason));
             log::info!("hello を queue へ入れた（id={id}, reason={reason:?}）");
+            Some(id)
         }
-        Err(error) => log::warn!("hello を送れない: {error}"),
+        Err(error) => {
+            log::warn!("hello を送れない: {error}");
+            None
+        }
     }
 }
 
@@ -467,7 +470,6 @@ struct LinkWatch {
 struct Monitoring {
     probe: Option<PingProbe>,
     link_watch: LinkWatch,
-    pending_hello: Option<(u32, HelloReason)>,
     motion: Option<MotionDiagnostic>,
 }
 
@@ -980,7 +982,6 @@ fn main() -> ExitCode {
     let mut monitoring = Monitoring {
         probe: args.ping_count.map(PingProbe::new),
         link_watch: LinkWatch::new(),
-        pending_hello: None,
         motion: args
             .motion_expire_after_ms
             .map(|ms| MotionDiagnostic::new(sid, ms)),
@@ -1018,7 +1019,6 @@ fn main() -> ExitCode {
         send_hello(
             &mut session,
             &mut peer,
-            &mut monitoring.pending_hello,
             HelloReason::Startup,
             uptime_ms(started),
         );
@@ -1038,7 +1038,7 @@ fn main() -> ExitCode {
 
         monitoring.link_watch.on_disconnect(&mut peer);
         if let Some(motion) = monitoring.motion.as_mut() {
-            motion.fail("診断中にlinkが切れた。再接続後の続行はしない");
+            motion.fail("診断中にlinkが切れた。この実行体は停止する");
         }
 
         log::warn!("linkが切れた。再接続せずに停止する（この実行体を起動し直す）");
@@ -1123,12 +1123,8 @@ fn process_frames(
         if let Some(motion) = monitoring.motion.as_mut()
             && motion.on_ack(&frame, now_ms, session, peer.esp32_sid())
         {
-            if session.sid() != motion.old_sid {
-                monitoring.pending_hello = None;
-            }
             continue;
         }
-        let had_esp32_session = peer.esp32_sid().is_some();
         let received = handle_frame(session, peer, frame, now_ms);
         if let Some(motion) = monitoring.motion.as_mut()
             && matches!(&received, Received::Status(accepted) if accepted.solicited)
@@ -1149,15 +1145,6 @@ fn process_frames(
         }
         if matches!(received, Received::Ack(_)) {
             session.note_peer_responsive();
-        }
-        if matches!(&received, Received::Ack(ack) if matches!(ack.request, OutstandingKind::Hello))
-        {
-            monitoring.pending_hello = None;
-        }
-        if had_esp32_session
-            && matches!(&received, Received::Boot(handled) if matches!(handled.outcome, BootOutcome::Established { .. }))
-        {
-            monitoring.pending_hello = None; // PeerSessionも旧sessionへのhello追跡を捨てた。
         }
         log_received(&received);
         monitoring.link_watch.observe(&received, now_ms);
@@ -1500,7 +1487,6 @@ mod simulator_tests {
         let mut monitoring = Monitoring {
             probe: None,
             link_watch: LinkWatch::new(),
-            pending_hello: None,
             motion: Some(motion),
         };
         let mut wire = PartialWire { bytes: Vec::new() };
@@ -1608,17 +1594,9 @@ mod tests {
         let mut session = Session::new(config, 7);
         let duplicate_policy = DuplicatePolicy::new(2, Duration::from_secs(1)).unwrap();
         let mut peer = PeerSession::new(duplicate_policy);
-        let mut pending = None;
-
         session.note_connected();
-        send_hello(
-            &mut session,
-            &mut peer,
-            &mut pending,
-            HelloReason::Startup,
-            0,
-        );
-        assert!(matches!(pending, Some((_, HelloReason::Startup))));
+        let id = send_hello(&mut session, &mut peer, HelloReason::Startup, 0);
+        assert!(id.is_some());
         assert_eq!(session.pending_out(), 1);
     }
 
