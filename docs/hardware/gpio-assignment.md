@@ -684,7 +684,7 @@ ESP32の`3V3`と同一netであること（2 kΩ未満）を確認するが、�
 decoupling capacitorの搭載有無自体が未確認であるが**（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の
 `Local decoupling`節、MSP2807行は`TBD`）、[Revision 35](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴)のとおり**起きうるものとして扱う。**
 **`ACCEL-01`（ADXL345）は現物確認で`C1`が2個実装されていることを確認済みである**
-（容量表記は無く値は不明。[HW-TBD-004の判断記録](tbd-register-history.md#hw-tbd-004)の旧(6)）。
+（容量表記は無く値は不明。[HW-TBD-004の判断記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-004)の旧(6)）。
 **`ENV-01`（BME280）はAE-BME280説明書の部品表により、`VDD`に0.1 µFが実装済みと
 確認済みである**（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の
 `Local decoupling`節、[Revision 6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sensor-datasheet-notes-history.md#revision履歴)の記録）。**したがって`ACCEL-01`／`ENV-01`は
