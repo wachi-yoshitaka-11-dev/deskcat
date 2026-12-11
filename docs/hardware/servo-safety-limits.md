@@ -287,14 +287,19 @@ resetだけを決めても要求を満たさない。故障を検知できるか
 そのため上の項目のうち、開始mode、enableまでのdelay、Pi未接続時の動作、watchdog・panic・brownout reset後の動作、
 driver故障を検知したときの動作は、servoを駆動する製品buildができてから
 [#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の作業リスト3の窓で取る。
+ただしこの表の`HW-TBD-019`が閉じるまで、製品buildでservoの出力を有効にしない。
+**製品buildの信号をこの表より先にどの承認の下で取るか（servoをつながずに信号だけを取る形を含む）は、まだ決めていない。**
+#20の作業リスト3で決める。
 
 ### servoをつながずに取る起動時の記録（#801）
 
-[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)の立ち会いの窓。[#18の校正（案）](#18の校正案)の窓1と同じ回の前半に行う。前半の間はservoをつながない。
+[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)の立ち会いの窓。[#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18)の校正でservoをつなぐ次の立ち会いと同じ回の、前半に行う。前半の間はservoをつながない。
 行う前に、その回の実行承認を取る（校正buildのbuild定数の値は、その承認が置く）。
 
-**今の板で取ってある記録：**PWMを出さないbuild（`bench-wdt-711`）で、電源投入1回とtask WDTのpanic reset 9回の
-起動の間、`X4`のservo側の端に、`MEAS-02`（1ch、約104 µs刻み）でpulseは記録されなかった
+**今の板で取ってある記録：**PWMを出さないbuild（`bench-wdt-711`）の`runA1.log`の起動10回
+（consoleを開いたときのresetの解放1回（`reset_reason=power_on`）と、task WDTのpanic reset 9回）の間、
+`X4`のservo側の端の`MEAS-02`（1ch、約104 µs刻み）の記録`pwmA1.csv`（45 s）に、立ち上がりは無かった。
+USBを挿したときの起動は記録に無い。`pwmA1.csv`の長さは、`runA1.log`の区間（約49 s）より短い
 （[EXP-060](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-060-段1の前の窓と段1task-wdt-の-panic-resetpsu-の負極と-esp32-の-gnd-の読みi_limの平坦部4-countを取り段1で-servo-へ指令を出し発熱の実測は行わなかった)の(A)、2026-11-10）。
 PWMを出すbuildがhangしたときに信号が止まることは、確かめていない。
 
@@ -305,15 +310,19 @@ ESP32はPCのUSBだけ。板は[組み直した配置](https://github.com/wachi-
    `SERVO-PWM`（GPIO27）の信号線とGNDの間を`DT830B`（DC 20 Vレンジ）で読む。値と、測定条件を満たしたこと
    （servo未接続、servo電源なし、reset保持）を記録する。判定閾値は`HW-TBD-026`が決まるまで確定しないため、
    この値だけでLowと結論しない。
-2. **`HW-TBD-019`の起動時の波形。**`MEAS-02`のA0を`X4`のservo側の端につなぐ（[段0](#段0：組み直しと照合駆動ではない)の4と同じつなぎ方）。
-   logger は1ch。校正build（`bench-servo-calib-18`）を書き、次を記録する。
-   1. USBを挿してから`GO18`を入れる前まで（pulseが出ないはずの区間）。
+2. **`HW-TBD-019`の起動時の波形。**`MEAS-02`のA0を`X4`のservo側の端につなぐ（[#18の校正（案）](#18の校正案)の段0の4と同じつなぎ方）。
+   logger は1ch。校正build（`bench-servo-calib-18`）を書いた後、ESP32のUSBを抜く。`MEAS-02`の記録を始めてから
+   USBを挿し直し、次を記録する。
+   1. USBを挿してから`GO18`を入れる前まで（pulseが出ないはずの区間）。consoleを開く前の区間はESP32のlogが無いため、
+      `MEAS-02`の記録だけで見る。consoleを開いたら、logの`reset_reason`を記録する。
    2. `EN`でresetをかけた間と、その後`GO18`を入れる前まで（3回）。
    3. `GO18`と`MOTION calib <deg>`を出し、`MOTION`を送ったconsoleの時刻から、`MEAS-02`の記録で最初のpulseが立ち上がるまでの時間。動作の間に`EN`でresetをかけ、信号が止まり、
       次の`GO18`まで出ないこと。
    pulseの数・幅・時刻を、ESP32のlogの時刻と並べて記録する。
-3. **限界：**約104 µs より短いpulseは取りこぼしうる。記録にそう書く。
-4. **終わりの状態**（後半の#18の窓1へ渡す）：ESP32のUSBを抜いてある。servoのplugは挿していない。
+3. **限界：**約104 µs より短いpulseは取りこぼしうる。consoleの時刻と`MEAS-02`の記録の時刻は、どちらもPCが受けた時刻で並べる。
+   USBの転送の遅れを分けられないため、2の3の時間には並べ方の誤差が入る。この誤差は測らないので、
+   その値を遅れの確定値として使わない。記録にそう書く。
+4. **終わりの状態**（後半の#18の校正へ渡す）：ESP32のUSBを抜いてある。servoのplugは挿していない。
    `PSU-BENCH-01`の出力はOFF。`MEAS-02`のA0とGNDの線は外してある（外したことを現物で見て記録する。
    確かめられなければ後半へ進まない）。
 
