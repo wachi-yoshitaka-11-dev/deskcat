@@ -287,8 +287,8 @@ resetだけを決めても要求を満たさない。故障を検知できるか
 そのため上の項目のうち、開始mode、enableまでのdelay、Pi未接続時の動作、watchdog・panic・brownout reset後の動作、
 driver故障を検知したときの動作は、servoを駆動する製品buildができてから
 [#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の作業リスト3の窓で取る。
-ただしこの表の`HW-TBD-019`が閉じるまで、製品buildでservoの出力を有効にしない。
-**製品buildの信号をこの表より先にどの承認の下で取るか（servoをつながずに信号だけを取る形を含む）は、まだ決めていない。**
+ただし[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の`HW-TBD-019`が閉じるまで、製品buildでservoの出力を有効にしない。
+**製品buildの信号を、その条件が閉じる前にどの承認の下で取るか（servoをつながずに信号だけを取る形を含む）は、まだ決めていない。**
 #20の作業リスト3で決める。
 
 ### servoをつながずに取る起動時の記録（#801）
@@ -314,7 +314,8 @@ ESP32はPCのUSBだけ。板は[組み直した配置](https://github.com/wachi-
    logger は1ch。校正build（`bench-servo-calib-18`）を書いた後、ESP32のUSBを抜く。`MEAS-02`の記録を始めてから
    USBを挿し直し、次を記録する。
    1. USBを挿してから`GO18`を入れる前まで（pulseが出ないはずの区間）。consoleを開く前の区間はESP32のlogが無いため、
-      `MEAS-02`の記録だけで見る。consoleを開いたら、logの`reset_reason`を記録する。
+      `MEAS-02`の記録だけで見る。consoleを開くとESP32はresetされて解放されるため、consoleを開いた時刻を記録する。
+      そのときのlogの`reset_reason`は、USBを挿したときの起動のものとして扱わない。
    2. `EN`でresetをかけた間と、その後`GO18`を入れる前まで（3回）。
    3. `GO18`と`MOTION calib <deg>`を出し、`MOTION`を送ったconsoleの時刻から、`MEAS-02`の記録で最初のpulseが立ち上がるまでの時間。動作の間に`EN`でresetをかけ、信号が止まり、
       次の`GO18`まで出ないこと。
