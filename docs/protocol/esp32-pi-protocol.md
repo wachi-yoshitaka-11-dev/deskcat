@@ -38,7 +38,8 @@ Pi linkがUART0から外れたため、debug logを止める前の起動時出�
 
 Pi linkでapplication levelが送る行は、`boot`と、Pi→ESP32方向のrequestへの応答（ACKと`status`）と、製品buildおよび`tap-21`試験buildが送る`tapped`と`shaken`（揺れの設定に値が入ったときだけ）と、製品buildが送る`head_touched`である。いずれも`encode_line`でencodeし、`firmware/esp32/src/pi_link.rs`の`write_line`（`UartDriver::write`）で書く。
 
-- PR Bは当時の`pi-protocol-mode`のPi link（当時はUART0、#487からはUART1）を`UartDriver`（interrupt駆動）へ一本化し、送信も`UartDriver::write`（`uart_write_bytes`を直接呼ぶ。esp-idf-hal 0.46.2の`uart.rs`で確認）へ変えた。**`uart_write_bytes`はbyte列をそのまま書き、`CONFIG_LIBC_STDOUT_LINE_ENDING_CRLF`が効くlibc／newlibのstdio層を経由しない。**`encode_line`（`crates/deskcat-core/src/protocol/decode.rs`）が既に`\n`だけを付与している（`pub fn encode_line`参照）ため、これらのcodeを読んで導いた結論としては、wireへ出るbyteは本節の規定どおり`\n`終端になるはずである。**この結論はsourceを読んで導いたものであり、実機でwireのbyteを測ったものではない**（実機確認はまだ無い。状態はIssue #446の追跡を見る）。
+1. 旧経路（`firmware/esp32/src/console.rs`の`write_line`、PR Aまで）は`std::io::stdout()`経由で書いており、本節の規定（`\n`）と実際にwireへ出るbyte（`\r\n`）が違っていた。原因はESP-IDFのconsole出力の既定`CONFIG_LIBC_STDOUT_LINE_ENDING_CRLF`（vendored ESP-IDF`components/newlib/Kconfig`で確認済み）である。
+2. PR Bは当時の`pi-protocol-mode`のPi link（当時はUART0、#487からはUART1）を`UartDriver`（interrupt駆動）へ一本化し、送信も`UartDriver::write`（`uart_write_bytes`を直接呼ぶ。esp-idf-hal 0.46.2の`uart.rs`で確認）へ変えた。**`uart_write_bytes`はbyte列をそのまま書き、`CONFIG_LIBC_STDOUT_LINE_ENDING_CRLF`が効くlibc／newlibのstdio層を経由しない。**`encode_line`（`crates/deskcat-core/src/protocol/decode.rs`）が既に`\n`だけを付与している（`pub fn encode_line`参照）ため、これらのcodeを読んで導いた結論としては、wireへ出るbyteは本節の規定どおり`\n`終端になるはずである。**この結論はsourceを読んで導いたものであり、実機でwireのbyteを測ったものではない**（実機確認はまだ無い。状態はIssue #446の追跡を見る）。
 
 受信側は直前の`\r`を除去する（本節の受信可能なline ending。`deskcat_core::protocol`の
 `framing.rs`が単体testを持ち、`apps/deskcatd/tests/serial_simulator.rs`の
@@ -292,7 +293,9 @@ Piは`boot`を受信したとき、`sid`が現在のESP32 sessionと**異なる�
 - **`sid`は選び直さない**（下の「この再開で`sid`を選び直してはならない」）。
 - 再開しないのは、終端として拒否された`boot`（`stale_session`／`rate_limited`以外の`rejected`）と、`sid`の選び直しの上限（§3.1）で止めた場合である。
 
-**Piが明示的に拒否した`boot`を再送し続けてはならない。**不正なenvelope、未対応version、payload不正は再送で解決しない。**`rate_limited`だけは例外**で、一時的な流量制限であり再送で解消しうる（上表）。予約容量が枯渇しうる以上、これを終端にすると有効な`boot`がsession確立前に停止する。Piは`sid`と`id`を復元できる`boot`を拒否するとき、`status: rejected`のACKを下記の専用budgetと**Piが所有するESP32→Pi方向の保留table**による送出対象にする。復元できない場合は相関ACKを構成せず、ESP32が上記の有限budgetで再送を終える。
+通常再送の上限で**直ちに**止めないのは、Piが一時的に`boot`またはACKを取りこぼしただけでsessionを承認する経路が消えるためである。一方、無応答のまま無期限に送出するとlink帯域を占有する。有限のrecovery期間を確保し、満了後は物理出力を無効に保ったまま外部から観測可能な停止状態へ移る。
+
+一方、**Piが明示的に拒否した`boot`を再送し続けてはならない。**不正なenvelope、未対応version、payload不正は再送で解決しない。**`rate_limited`だけは例外**で、一時的な流量制限であり再送で解消しうる（上表）。予約容量が枯渇しうる以上、これを終端にすると有効な`boot`がsession確立前に停止する。Piは`sid`と`id`を復元できる`boot`を拒否するとき、`status: rejected`のACKを下記の専用budgetと**Piが所有するESP32→Pi方向の保留table**による送出対象にする。復元できない場合は相関ACKを構成せず、ESP32が上記の有限budgetで再送を終える。
 
 抑制対象外とするのは、**`boot`の送出と、受理時に返す最初の`status: ok`のACKだけ**である。
 duplicateへ返す保持ACKは§8.2の有限な正規retry quotaと予約容量に従う。
