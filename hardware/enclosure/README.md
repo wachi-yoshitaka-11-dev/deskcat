@@ -381,12 +381,12 @@ LED 2本は、前の壁の筒に入れ、押さえの部品（[`led-holder.scad`
 X1〜X3 の Pi の端の口（pin 8・10・39）は、押さえ（[`pi-header-block.scad`](pi-header-block.scad)）の穴に通して pin に挿す。
 はまりが合わなければ、`params.scad` の `HDR_FIT` の段を替えて、刷り直す。
 
-**Pi と ESP32 の電源を切ってから行う。切る順は[条件 2](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)、挿し直した後は[条件 6](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)。**
+**Pi と ESP32 の電源を切ってから行う。切る順は[条件 2](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)、X3 を挿す前と、挿し直した後は[条件 6](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)。**
 
 ### 組む順
 
 1. X1・X2・X3 の口を、pin 8・10・39 から抜く
-2. 押さえを、縁を下、四角い穴が1つ分の端を前（pin 39 の側）、2つ分の穴を右の壁の側へ向け、pin を穴に通して、底が header の樹脂に当たるまで指で押す
+2. 押さえを、縁を下、四角い穴が1つの側を pin 39 の側（前）、2つ並ぶ穴を右の壁の側へ向け、pin を穴に通して、底が header の樹脂に当たるまで指で押す
 3. X1・X2・X3 の口を、四角い穴に通して、pin 8・10・39 に奥まで挿す
 4. 下の「組んだ後の確かめ」の表で見る
 
