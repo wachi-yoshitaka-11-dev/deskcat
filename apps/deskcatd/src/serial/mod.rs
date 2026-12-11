@@ -32,7 +32,7 @@
 //!
 //! - **実portを開いての確認。**このmoduleの検証はhost（VM）上であり、擬似端末
 //!   （`SerialPort::pair`）までである。実機でのdevice名の確定（Pi側は`/dev/serial0`を使う。
-//!   Piでは`ttyAMA0`を指すことを確かめた（`docs/hardware/experiment-log.md`の`EXP-020`）。
+//!   Piでは`ttyAMA0`を指すことを確かめた（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`）。
 //!   開けることとUARTでの通信は確かめていない。`docs/hardware/gpio-assignment.md`の`Pi側の設定`）と、実機での
 //!   read／write、切断、再接続、partial I/Oの確認
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
