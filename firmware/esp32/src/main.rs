@@ -1978,7 +1978,7 @@ struct I2cBringup {
 /// の`module boardの値（秋月 M-06724）`の表の`実装されているinterface（jumper設定）`行「TBD」）。BME280側の`J3`（`CSB`→`VDD`）は
 /// **はんだ付けされた**（実施日・状態・根拠の水準は
 /// [`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)の
-/// `jumper（AE-BME280）`節が正であり、ここへ再掲しない。実施の記録は同dir の
+/// `jumper（AE-BME280）`節が正であり、ここへ再掲しない。実施の記録は
 /// <https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-014`）。**ただしこの記述を書いたAIセッションは閉を確認しておらず、
 /// 測定値も無い。**
 /// **したがってこの関数の読み出しが失敗（`Err`）しても、原因をdriverやbus配線に限らない。**
