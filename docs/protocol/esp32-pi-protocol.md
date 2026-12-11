@@ -906,6 +906,11 @@ ACKを受信した側は、次をすべて確認する。
 いずれかが一致しないACKを、現在の要求message（command、`hello`、`boot`）の結果として受理してはならない。
 session切り替え後は旧sessionの未ACK commandをtimeout扱いにする。
 
+`reply_sid`がない場合、Pi再起動後に`id`が再利用されると、同じESP32 sessionから
+遅れて届いた旧commandのACKを、新しいPi sessionのcommandに対応するACKと誤認できる。
+Envelopeの`sid`はACK送信側のsessionであり、要求送信側のsessionを識別しないため、
+`reply_to`だけではこのcaseを防げない。
+
 `rejected`の場合はmachine-readableな`code`を含める。診断用に短く上限を設けた`detail`を含めてよい。
 
 ACKは、commandが検証され、処理対象として受け入れられたことを意味する。長時間の物理動作が完了したことは意味しない。
@@ -1333,7 +1338,7 @@ crates/deskcat-core/tests/fixtures/
 複製するかは、同じIssueのcrate共有方針の決定に従う。
 
 上の一覧と表は5つの群に分かれる。**共有fixtureとして持つのはSchema、Framing／parse、Duplicate replayの3群である。**
-Session判定とBudgetと応答の2群は共有fixtureにせず、どこで確かめるかを表に書く。
+Session判定とBudgetと応答の2群は、下の理由で共有fixtureにせず、どこで確かめるかを表に書く。
 
 | 群 | 対象 | 状態 |
 |---|---|---|
@@ -1342,6 +1347,10 @@ Session判定とBudgetと応答の2群は共有fixtureにせず、どこで確�
 | Duplicate replay | 同一`(sid, id)`のretry、保持結果の返却、保持件数・保持期間で失われた結果、session遷移での破棄 | **共有fixture、作成済み**（[#999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。`duplicate.json`）。固定するのは`deskcat_core::protocol::DuplicateHistory`の判定である。保持件数と保持期間はcaseごとにfixtureが持ち、`PROTO-TBD-005`の値を先取りしない。非idempotent動作の二重実行防止のうち、motionを二度始めない層（`deskcat_core::safety::MotionDedup`）は`crates/deskcat-core/tests/safety_dedup.rs`が確かめる |
 | Session判定 | 遷移の成否、`stale_session`、retired session、`hello`／`boot`再送、`sid`衝突時の選び直し、retired保持期間、方向が逆のsession確立messageの拒否 | **共有fixtureにしない。各側のtestが持つ。**Pi側は`apps/deskcatd/src/serial/peer.rs`と`apps/deskcatd/src/serial/ids.rs`のunit test、`apps/deskcatd/tests/serial_simulator.rs`、`apps/deskcatd/tests/daemon.rs`。**ESP32側（`firmware/esp32/src/protocol.rs`の`PiSession`、`firmware/esp32/src/boot_session.rs`の`BootSession`）にはtestが無い**（firmware crateはhostで動かせない。`firmware/esp32/README.md`） |
 | Budgetと応答 | 受理上限、遷移budget／cooldown、予約枠、送出上限、ACKの優先 | **値が決まるまで作らない。**値は`PROTO-TBD-011`／`012`／`017`（§13）で未確定である |
+
+**Session判定を共有fixtureにしない理由。**この群はsession間にまたがる受信側のstateを要る。Duplicate replayと違い、
+PiとESP32が同じ実装を共有していない（Pi側は`apps/deskcatd`の`PeerSession`、ESP32側は`PiSession`と`BootSession`）。
+共有fixtureは両側が同じfileを読んで合格することを求めるが、両側で同じ形のstateを駆動する入口が無いため、1つのfileを両側で走らせる形を作れない。
 
 したがって**この節はまだ「両側が検証済み」の根拠にならない。**現時点で確定したのは、共有fixtureの3群について、
 **host workspaceのRust実装**が合格することである。#10が実装した受信器と`DuplicateHistory`はfirmwareからもpath dependencyで使うが
