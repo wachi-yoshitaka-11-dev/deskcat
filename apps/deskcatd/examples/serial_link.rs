@@ -1595,9 +1595,29 @@ mod tests {
         let duplicate_policy = DuplicatePolicy::new(2, Duration::from_secs(1)).unwrap();
         let mut peer = PeerSession::new(duplicate_policy);
         session.note_connected();
-        let id = send_hello(&mut session, &mut peer, HelloReason::Startup, 0);
-        assert!(id.is_some());
+        let id = send_hello(&mut session, &mut peer, HelloReason::Startup, 0).expect("送れる");
         assert_eq!(session.pending_out(), 1);
+
+        // ESP32の`sid`を承認する前に届いた、この`hello`へのACKは、未承認の`hello`のACKとして
+        // 数える。記録が無ければ、どの要求にも当たらないACK（`unmatched_acks`）になる。
+        let ack = Frame::new(
+            deskcat_core::protocol::Envelope {
+                v: deskcat_core::protocol::limits::PROTOCOL_VERSION,
+                sid: 42,
+                id: 100,
+                ts_ms: 0,
+            },
+            Message::Ack(Ack {
+                reply_sid: session.sid(),
+                reply_to: id,
+                status: AckStatus::Ok,
+                code: None,
+                detail: None,
+            }),
+        );
+        handle_frame(&mut session, &mut peer, ack, 10);
+        assert_eq!(peer.counters().unapproved_hello_acks, 1);
+        assert_eq!(peer.counters().unmatched_acks, 0);
     }
 
     #[test]

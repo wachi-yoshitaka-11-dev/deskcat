@@ -54,6 +54,11 @@ unitが渡す引数は`--port`、`--baud`、`--duplicate-capacity 8`、`--duplic
 - `failed`からの戻し（実施）：ESP32側の端を挿した後、`sudo systemctl reset-failed deskcatd`と`sudo systemctl restart deskcatd`で`active`になった。`hello`へのESP32のACKは届いたが、`deskcatd`は「応答送信側のsessionが未承認のため受理しない」というWARNを出した（`active`は、sessionの確立を示さない）
 - 止めるとき：`sudo systemctl stop deskcatd`の後、ESP32側の端を外してから、電源を切る。`stop`しても`enabled`のままである。止めたままにするなら`disable`が要る（未実施）
 
+## Pi linkのportを開くもの
+
+- **Pi linkのport（`DESKCATD_PORT`）を、`screen`・`minicom`などの端末programで開かない。**`deskcatd`と診断の実行体（`serial_link`・`show_text_probe`）はportを排他のlockで開き、同時に1つしか開けないが、lockを取らないprogramは防げない。ESP32はPiの`sid`を直前の1件だけ覚えるので、Piの書き手が同時に2つあると、古い行を新しいsessionとして受けうる（`docs/protocol/esp32-pi-protocol.md`の§3.1）
+- 診断の実行体を走らせるときは、先に`sudo systemctl stop deskcatd`で止める。止めずに走らせても、後から開いた側はlockが取れずに開けない。`deskcatd`はlockが取れないと終了コード75で終わり、systemdが起こし直す。占有が長く続くと、`StartLimitBurst`に達して`failed`になる（戻し方は上の節）
+
 ## 未確認
 
 - PiとESP32を同時に入れて、`deskcatd`が自動でESP32とつながること（実施では、Piが上がった時点でESP32側の端は外れていて、端を挿した後に手で`reset-failed`と`restart`を実行した）
