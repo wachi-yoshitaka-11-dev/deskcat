@@ -1269,7 +1269,7 @@ Session境界のfixtureは、遷移の有無で期待結果が逆になる。set
 | 保持期間内に上限を超える速度でsession遷移を要求（Piが受ける`boot`） | `rate_limited`で拒否する。retired sessionを追い出して枠を空けない |
 | retired保持期間**内**に届いた旧sessionからの遅延message（Piが持つESP32の`sid`の集合） | `stale_session`で拒否する。保持期間は遅延messageの最大生存時間＋再送windowを下回らないため、この期間を過ぎた遅延messageは前提上存在しない |
 | Piが受信した`boot`／ESP32が受信した`hello`（方向が逆） | `unknown_type`で拒否する。duplicate照会もsession遷移も行わず、duplicate履歴を破棄しない |
-| `reason`が`port_reopen`／`resync`の`hello` | ESP32は`invalid_payload`で拒否し、session stateとduplicate履歴を変更しない。直前の1件の`sid`なら、`reason`によらず先に`stale_session`で拒否する（§5.1） |
+| `reason`が`port_reopen`／`resync`の`hello` | ESP32は`invalid_payload`で拒否し、session stateとduplicate履歴を変更しない。直前の1件の`sid`なら、`reason`によらず先に`stale_session`で拒否する。現在の`sid`で、処理済みの`hello`と同じ`id`なら、`reason`によらず保持した`ok`のACKを返す（処理済みの再送。§5.1） |
 | 現在の`sid`で未処理の新しい`id`を持つ`boot` | `invalid_payload`のACKで拒否し、最終の拒否結果を保存する。session state、duplicate履歴、motionを変更しない。正規の`boot`再送は同じ`(sid, id)`なのでこのcaseには入らない |
 | 最初の`boot`がPiへ届かず、ESP32が同一`(sid, id)`で再送 | Piは未処理のため、**この再送で1回だけsession遷移を確定**し、旧ESP32 sessionのID追跡を破棄してACKを返す |
 | Piが`boot`を処理した後にACKが失われ、ESP32が同一`(sid, id)`で正規retry | **2回目の遷移を行わず**、残る`boot` retry quota内で§8.2の予約容量から保持したACKを返す |

@@ -999,6 +999,12 @@ fn main() -> ExitCode {
         // （ENOENT／EACCES／EBUSY）をFatalにすると、復帰しようとしている場面で止まる。
         let mut device = match SerialDevice::open(&config) {
             Ok(device) => device,
+            // **別の実行体（`deskcatd`など）がportのlockを持っている。**開き直しを続けると、
+            // その実行体が終わった隙にこちらがportを取り、次に起こされた側を締め出す。すぐ止める。
+            Err(error) if error.kind() == std::io::ErrorKind::ResourceBusy => {
+                log::error!("portは別の実行体が使っている。先に`deskcatd`を止める: {error}");
+                return ExitCode::FAILURE;
+            }
             Err(error) => {
                 log::warn!("openに失敗した: {error}");
                 let Some(backoff) = session.begin_reconnect() else {

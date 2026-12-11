@@ -57,7 +57,7 @@ unitが渡す引数は`--port`、`--baud`、`--duplicate-capacity 8`、`--duplic
 ## Pi linkのportを開くもの
 
 - **Pi linkのport（`DESKCATD_PORT`）を、`screen`・`minicom`などの端末programで開かない。**`deskcatd`と診断の実行体（`serial_link`・`show_text_probe`）はportを排他のlockで開き、同時に1つしか開けないが、lockを取らないprogramは防げない。ESP32はPiの`sid`を直前の1件だけ覚えるので、Piの書き手が同時に2つあると、古い行を新しいsessionとして受けうる（`docs/protocol/esp32-pi-protocol.md`の§3.1）
-- 診断の実行体を走らせるときは、先に`sudo systemctl stop deskcatd`で止める。止めずに走らせても、後から開いた側はlockが取れずに開けない。`deskcatd`はlockが取れないと終了コード75で終わり、systemdが起こし直す。占有が長く続くと、`StartLimitBurst`に達して`failed`になる（戻し方は上の節）
+- 診断の実行体を走らせるときは、先に`sudo systemctl stop deskcatd`で止める。止めずに走らせても、後から開いた側はlockが取れずに開けない（診断の実行体は、開けなければすぐ失敗で終わる）。`deskcatd`はlockが取れないと終了コード75で終わり、systemdが起こし直す。占有が長く続くと、`StartLimitBurst`に達して`failed`になる（戻し方は上の節）
 
 ## 未確認
 

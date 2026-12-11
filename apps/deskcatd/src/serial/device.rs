@@ -69,11 +69,13 @@
 //!
 //! # portの排他
 //!
-//! [`SerialDevice::open`]は、portを開く前に同じpathへ排他のlock（`flock`の advisory lock）を取り、
-//! 取れなければ[`std::io::ErrorKind::ResourceBusy`]でopenを失敗させる。lockは[`SerialDevice`]と同じ寿命で持つ。
+//! [`SerialDevice::open`]は、portを1回だけ開き、その同じhandleへ排他のlock（`flock`の advisory lock）を取る。
+//! 取れなければ[`std::io::ErrorKind::ResourceBusy`]でopenを失敗させ、portの設定にも触らない。lockを取ったhandleから
+//! そのまま[`serial2::SerialPort`]を作るので、lockの掛かったdeviceと書く先のdeviceは同じである（pathを2回引くと、
+//! 間にsymlinkの付け替えやUSBの再列挙があれば別のdeviceになりうる）。lockはportを閉じるときに外れる。
 //! これで、`deskcatd`と診断の実行体（`examples/`）が同じportへ同時に書くことは無い。ESP32がPiの`sid`を
 //! 直前の1件だけ覚える形は、Piの書き手が同時に1つであることに頼っている（`docs/protocol/esp32-pi-protocol.md`の
-//! 「`sid`」の節）。
+//! 見出し「Session IDが必要な理由」）。
 //!
 //! **advisory lockなので、lockを取らない別のprogram（`screen`など）は防げない。**そうしたprogramでPi linkの
 //! portを開かない（`deploy/README.md`）。
@@ -96,29 +98,25 @@ use crate::serial::transport::Transport;
 /// [module doc](self)にある。
 pub struct SerialDevice {
     port: serial2::SerialPort,
-    /// portの排他のlock（[module doc](self)の「portの排他」）。dropでlockを手放す。
-    /// testの擬似端末だけは`None`である。
-    _port_lock: Option<File>,
 }
 
-/// `path`を開き、排他のlockを取って返す。
+/// `path`を読み書きで開き、排他のlockを取って返す。
 ///
-/// 開くときに`O_NOCTTY`を付ける（ttyを、この processの制御端末にしない）。`O_NONBLOCK`も付けて、
-/// modem制御線の状態でopenが止まらないようにする。
+/// 開き方は[`serial2::SerialPort::open`]と同じにする。`O_NOCTTY`（ttyを、このprocessの制御端末にしない）と
+/// `O_NONBLOCK`（modem制御線の状態でopenが止まらないようにする）を付ける。
 ///
 /// # Errors
 ///
 /// 開けなければ、その下層のerrorを返す。別の実行体がlockを持っていれば、
 /// [`io::ErrorKind::ResourceBusy`]を返す。
 pub(crate) fn lock_port(path: &Path) -> io::Result<File> {
-    let mut options = File::options();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        options.custom_flags(libc::O_NOCTTY | libc::O_NONBLOCK);
-    }
-    let file = options.open(path)?;
+    use std::os::unix::fs::OpenOptionsExt as _;
+
+    let file = File::options()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_NOCTTY | libc::O_NONBLOCK)
+        .open(path)?;
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(std::fs::TryLockError::WouldBlock) => Err(io::Error::new(
@@ -235,43 +233,44 @@ impl SerialDevice {
         write_timeout: Duration,
     ) -> io::Result<Self> {
         let baud = config.baud();
-        // **serial2で開く前にlockを取る。**取れなければportの設定にも触らない。
-        let port_lock = lock_port(Path::new(config.port()))?;
+        // **設定する前にlockを取る。**取れなければportの設定にも触らない。lockを取ったhandleから
+        // portを作り、pathを引き直さない（[module doc](self)の「portの排他」）。
+        let locked = lock_port(Path::new(config.port()))?;
+        let mut port = serial2::SerialPort::from(std::os::fd::OwnedFd::from(locked));
 
-        let mut port =
-            serial2::SerialPort::open(config.port(), move |mut settings: serial2::Settings| {
-                // **必ず最初に呼ぶ。**`set_raw`はICANONを落とし`VMIN = 1`／`VTIME = 0`を立てる。
-                // これを飛ばすとcanonical modeのままになり、受信byte列に`VEOF`（`0x04`）が
-                // 現れた時点で`read`が`Ok(0)`を返す。呼び出し側はそれをEOF＝切断と読むため、
-                // **線のnoiseが偽の切断になる。**`VMIN = 0`も同じく`Ok(0)`を生む。
-                settings.set_raw();
-                settings.set_baud_rate(baud)?;
+        let configure = move |mut settings: serial2::Settings| -> io::Result<serial2::Settings> {
+            // **必ず最初に呼ぶ。**`set_raw`はICANONを落とし`VMIN = 1`／`VTIME = 0`を立てる。
+            // これを飛ばすとcanonical modeのままになり、受信byte列に`VEOF`（`0x04`）が
+            // 現れた時点で`read`が`Ok(0)`を返す。呼び出し側はそれをEOF＝切断と読むため、
+            // **線のnoiseが偽の切断になる。**`VMIN = 0`も同じく`Ok(0)`を生む。
+            settings.set_raw();
+            settings.set_baud_rate(baud)?;
 
-                // `CLOCAL`を立てて、DCDの状態でhangup扱いにされないようにする。
-                // `cfmakeraw`はこのbitを触らない。3線のUSB-TTL adapterやPiの2線UARTでは
-                // DCDが配線されておらず、立てないと**生きているportで`Ok(0)`が出うる。**
-                //
-                // `serial2`側にsetterが無いためtermiosを直接触るが、これはfieldへの代入で
-                // あり`unsafe`を要さない（workspaceは`unsafe_code = "forbid"`である）。
-                //
-                // **VM上では確認できない。**driverが`CLOCAL`を受け付けなければ、
-                // `serial2`の読み戻し検証がopenを失敗させる。実機では確かめていない。
-                #[cfg(unix)]
-                {
-                    settings.as_termios_mut().c_cflag |= libc::CLOCAL;
-                }
+            // `CLOCAL`を立てて、DCDの状態でhangup扱いにされないようにする。
+            // `cfmakeraw`はこのbitを触らない。3線のUSB-TTL adapterやPiの2線UARTでは
+            // DCDが配線されておらず、立てないと**生きているportで`Ok(0)`が出うる。**
+            //
+            // `serial2`側にsetterが無いためtermiosを直接触るが、これはfieldへの代入で
+            // あり`unsafe`を要さない（workspaceは`unsafe_code = "forbid"`である）。
+            //
+            // **VM上では確認できない。**driverが`CLOCAL`を受け付けなければ、
+            // `serial2`の読み戻し検証がopenを失敗させる。実機では確かめていない。
+            #[cfg(unix)]
+            {
+                settings.as_termios_mut().c_cflag |= libc::CLOCAL;
+            }
 
-                Ok(settings)
-            })?;
+            Ok(settings)
+        };
+        // `serial2::SerialPort::open`が中で行う手順（今の設定を読み、変え、書く）と同じである。
+        let settings = configure(port.get_configuration()?)?;
+        port.set_configuration(&settings)?;
 
         // unixでは、この2つはuserspaceのfieldへ代入するだけでioctlを伴わない。
         port.set_read_timeout(read_timeout)?;
         port.set_write_timeout(write_timeout)?;
 
-        Ok(Self {
-            port,
-            _port_lock: Some(port_lock),
-        })
+        Ok(Self { port })
     }
 
     /// 開いた[`serial2::SerialPort`]をそのまま包む。
@@ -281,10 +280,7 @@ impl SerialDevice {
     /// crate内にも出さない。
     #[cfg(all(unix, test))]
     fn from_port(port: serial2::SerialPort) -> Self {
-        Self {
-            port,
-            _port_lock: None,
-        }
+        Self { port }
     }
 }
 
