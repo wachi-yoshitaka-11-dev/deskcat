@@ -760,3 +760,24 @@ LEVER_TONGUE_Z0 = 52;       // [選択] 舌の根元の高さ
 LEVER_BUMP = 0.8;           // [選択] 出っ張りが壁の外の面から穴へ入る深さ
 LEVER_BUMP_H = 1.6;         // [選択] 出っ張りの高さ（z。穴の幅 VENT_W より細くする）
 LEVER_RECV_CLEAR = 2 * FIT; // [一般値] ふたの受けの下の端と、左の壁の内側の USB の線の爪の上の端の高さの離れの下限（どちらも刷ったずれを見込む）
+
+
+// --- Pi の 40 pin header の押さえ（#829。header の樹脂にはめる1つの低い箱） ---
+// 下の縁が header の樹脂を囲んではまり、その上の板の穴が、差し込み口（X1 pin 8、X2 pin 10、X3 pin 39。HDR_USED）を囲む。
+// ほかの pin は、板を上へ抜ける逃げの穴を通る。
+// 座標は箱の中：原点＝header の樹脂の上の面の中心、x＝列の向き（奇数の列が −x。胴の座標と同じ向き）、
+// y＝並びの向き（pin 1 が +y。胴の座標と同じ向き）、z＝上。
+HDR_PITCH = 2.54;             // [資料] Pololu #1900 の寸法図の口のピッチ。header に挿さるので header のピッチと同じ
+HDR_BASE = [2 * HDR_PITCH, 20 * HDR_PITCH]; // [一般値] header の樹脂の外形（5.08 × 50.8）
+HDR_USED = [8, 10, 39];       // [正本] hardware/breadboard-rebuild/wiring-table.md の X1〜X3 の Pi の端
+HDR_BLK_WALL = 0.6;           // [選択] 縁と外の壁の厚み（判断：TL）
+HDR_BLK_INNER_MIN = 0.4;      // [一般値] 口の穴と pin の逃げのあいだの壁の下限（ノズルの線1本）
+HDR_BLK_SKIRT = 1.7;          // [選択] 縁が樹脂の上の面から下がる長さ（判断：TL）
+HDR_BLK_PLATE = 8.3;          // [選択] 板の厚み（穴が口を囲む長さ）。縁と合わせて全高 10（判断：PM と TL）
+HDR_BLK_CLEAR_D = 1.3;        // [選択] pin の逃げの穴の径（pin の対角 0.91 ＋ 0.4）
+HDR_BLK_PROBE = [34, 2.9];    // [一般値] テスターの棒の先は径 2 mm ほど（GND の pin 34 の穴の径）
+HDR_FIT_STEPS = [0, 0.1, 0.2, 0.3, 0.4]; // [選択] 縁の内のりの幅と、口の穴（HDR_PITCH）に足す幅の段
+HDR_FIT = 0.3;                // [選択] 上の段のどれか
+// [計算] pin n の位置（ブロックの中の座標）
+function hdr_x(n) = (n % 2 == 1 ? -1 : 1) * HDR_PITCH / 2;
+function hdr_y(n) = (9.5 - floor((n - 1) / 2)) * HDR_PITCH;

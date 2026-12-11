@@ -215,9 +215,9 @@ SOFT = [
 # 板の外へ出る線。(id, 板の端, 板の端の信号, 板の外の端, 状態)
 OFFBOARD = [
     ("X1", "B1:D5", "PI_TXD", "Pi の header pin 8（GPIO14 `TXD`）",
-     "板の側を挿す。Pi の header 側は挿していない（EXP-052）。以後の抜き差しは S21 の K23 側で行い、Pi の header 側では抜き差ししない"),
+     "板の側を挿す。Pi の header 側は挿していない（EXP-052）"),
     ("X2", "B1:D6", "PI_RXD", "Pi の header pin 10（GPIO15 `RXD`）",
-     "板の側を挿す。Pi の header 側は挿していない（EXP-052）。以後の抜き差しは S22 の K26 側で行い、Pi の header 側では抜き差ししない"),
+     "板の側を挿す。Pi の header 側は挿していない（EXP-052）"),
     ("X3", "B1:A18", "GND", "Pi の header pin 39（GND）",
      "A18 側を抜いておく。挿す前に、gpio-assignment.md の `信号線をつないでよい条件` の6の開放側の値を読む"),
     ("X4", "B1:D7", "SERVO_SIG", "サーボの plug の黄の穴",

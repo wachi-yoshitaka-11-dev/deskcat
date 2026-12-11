@@ -11,8 +11,9 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 | [`body.scad`](body.scad) | 胴の殻、後ろの壁、ふた、ふたの留め具のレバー、レバーの軸の試しの板 |
 | [`head.scad`](head.scad) | 頭の殻、背のふた |
 | [`led-holder.scad`](led-holder.scad) | LED の押さえの部品（二重の筒を2組、細い橋でつないだ1つの部品。前の壁の筒にはめ、内の筒の穴の嵌まりで LED を留める。赤の穴の径だけ違う3つを出す） |
+| [`pi-header-block.scad`](pi-header-block.scad) | Pi の 40 pin header の押さえ（header の樹脂にはめる1つの低い箱。X1〜X3 の口は穴に入る） |
 | [`assembly.scad`](assembly.scad) | 頭と胴を首の高さで組んだ形。隙間・傾き・線の離れを `ECHO` に出し、`assert` で確かめる。印刷しない |
-| `*.stl` | 印刷用の STL（15。LED の押さえの部品は、赤の穴の径の違う3つ）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
+| `*.stl` | 印刷用の STL（16。LED の押さえの部品は、赤の穴の径の違う3つ）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
 
 ## `TBD` の扱い
 
@@ -38,6 +39,7 @@ openscad -D 'PART="pin_test"' -o body-pin-test.stl body.scad
 openscad -D 'PART="holder"' -D RED_BORE=5.9 -o led-holder-r59.stl led-holder.scad
 openscad -D 'PART="holder"' -D RED_BORE=6.0 -o led-holder-r60.stl led-holder.scad
 openscad -D 'PART="holder"' -D RED_BORE=6.1 -o led-holder-r61.stl led-holder.scad
+openscad -D 'PART="block"' -o pi-header-block.stl      pi-header-block.scad
 ```
 
 ふたの留め具のレバーは、左右と爪の隙（`LEVER_CLAW_GAPS` の何番目か）で6つ出す。
@@ -51,7 +53,7 @@ for s in left right; do for g in 0 1 2; do n=$(echo "03 06 09" | cut -d' ' -f$((
 
 ## 印刷のしかた
 
-刷るのは、`develop` のこの directory にある STL のうち、ふたとレバーを除く8つである（LED の押さえの部品の3つ、軸の試しの板を含む）。`.scad` を変えたら、上の「出力」で出し直してから刷る。
+刷るのは、`develop` のこの directory にある STL のうち、ふたとレバーを除く9である（LED の押さえの部品の3つ、軸の試しの板、Pi の header の押さえを含む）。`.scad` を変えたら、上の「出力」で出し直してから刷る。
 ふたとレバーは、セッションが渡す STL を刷る（先に軸の試しの板で径を選ぶ。下の「ふたの留め具」の「軸の穴の径を選ぶ」）。
 
 | file | 置く向き（ベッドに着ける面） |
@@ -63,6 +65,7 @@ for s in left right; do for g in 0 1 2; do n=$(echo "03 06 09" | cut -d' ' -f$((
 | `body-pin-test.stl` | 板の底の面 |
 | `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に） |
 | `head-back.stl` | 板の外の面 |
+| `pi-header-block.stl` | 上の面（縁の無い面）をベッドに着けて刷る。向きを変えない（STL はこの向きで出す）。サポートは要らない |
 | `led-holder-r59.stl`・`led-holder-r60.stl`・`led-holder-r61.stl` | 裏の板の後ろの面（筒の軸が縦、指の先が上。STL はこの向きで出す。内の筒の穴の軸も縦で、試しの部品の穴の板と同じ向き）。指の内の面・内の筒の穴と面取り・輪の前の面は縦の面か上を向く面で、サポートは要らない。橋の前の梁（長さ 6）は、2本の脚の上を渡す橋の形で刷る |
 
 設定は次の値で始める。**どれも [一般値] で、測っていない。**刷った結果で直し、直した値はここへ書き戻す。
@@ -372,3 +375,27 @@ LED 2本は、前の壁の筒に入れ、押さえの部品（[`led-holder.scad`
 | 赤 | 窓と、脚を軽く後ろへ引いたとき | 窓から見え、脚を軽く引いても頭が窓の縁から下がらない | 同上 | どの STL か。頭が下がったか、押し込めなかったか |
 | 白 | 同上 | 同上 | 同上 | 頭が下がったか、押し込めなかったか |
 | 押さえ | 指の根元 | 割れていない | 同上 | どの指が割れたか |
+
+## Pi の header の押さえと組む順
+
+X1〜X3 の Pi の端の口（pin 8・10・39）は、押さえ（[`pi-header-block.scad`](pi-header-block.scad)）の穴に通して pin に挿す。
+はまりが合わなければ、`params.scad` の `HDR_FIT` の段を替えて、刷り直す。
+
+**Pi と ESP32 の電源を切ってから行う。切る順は[条件 2](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)、X3 を挿す前と、挿し直した後は[条件 6](../../docs/hardware/gpio-assignment.md#信号線をつないでよい条件)。**
+
+### 組む順
+
+1. X1・X2・X3 の口を、pin 8・10・39 から抜く
+2. 押さえを、縁を下、四角い穴が1つの側を pin 39 の側（前）、2つ並ぶ穴を右の壁の側へ向け、pin を穴に通して、底が header の樹脂に当たるまで指で押す
+3. X1・X2・X3 の口を、四角い穴に通して、pin 8・10・39 に奥まで挿す
+4. 下の「組んだ後の確かめ」の表で見る
+
+ばらすときは、口を抜いてから、押さえを真上へ引いて外す。
+
+### 組んだ後の確かめ
+
+| 対象 | 見る物 | 合格 | 外れたとき（所有者の手） | TL に知らせること |
+|---|---|---|---|---|
+| 押さえ | 下の縁と header の樹脂 | 縁が樹脂を囲み、押さえが傾いていない | 口を抜いてから押さえを外し、そのまま TL に知らせる | どこが浮いたか |
+| 押さえ | 押さえを指でつまみ、真上へ軽く引いたとき | 浮かない | 同上 | 浮いたか |
+| X1〜X3 の口 | 口を指でつまみ、真上へ軽く引いたとき | 3つとも、抜けない | 同上 | どの口が抜けたか |
