@@ -167,7 +167,7 @@
 //! `3V3` pin経路の初回接続も、B-2bと同じく人間の監視下で行い、異音・発熱・変色・異臭を
 //! 認めたら直ちに停止する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」、[tbd-register.md](../../../docs/hardware/tbd-register.md)の
-//! `HW-TBD-024`行が持つ停止基準）。結果は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP`の形で記録し、測った値は
+//! `HW-TBD-024`行が持つ停止基準）。結果はその試験のIssueへ記録し、測った値は
 //! [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)「値の決め方」のとおり書く（§10は試験の様式を定めない）。
 //! **この手順にも、人間の監視は掛かっている**
 //! （policy §7は「回路を変えた後の試験」を条件なしで定めている）。
