@@ -2223,25 +2223,7 @@ DeskCat では、決定を label `type:decision` の Issue に書く。型は `.
 
 ### 28.2 実験の記録
 
-実験の経緯と結果は、その試験の Issue へ次の形で記録する。確定した値は、その値の正本へ書く。
-
-```markdown
-# 実験名
-
-- 日時:
-- 目的:
-- 仮説:
-- ハードウェア構成:
-- 回路 revision:
-- firmware commit:
-- 電源条件:
-- 設定:
-- 手順:
-- raw data:
-- 観測結果:
-- 結論:
-- 次の実験:
-```
+実験の経緯と結果は、[CONTRIBUTING の「ハードウェア実験」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#ハードウェア実験)と[ハードウェア実験の Issue template](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.github/ISSUE_TEMPLATE/hardware_experiment.md)に従い、その試験の Issue へ記録する。確定した値は、その値の正本へ書く。
 
 サーボ可動域、タッチしきい値、加速度判定、I2C 速度は実験の記録を根拠に確定する。
 

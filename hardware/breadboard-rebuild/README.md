@@ -78,4 +78,4 @@ python3 -I hardware/breadboard-rebuild/generate.py --check
 - 組み直しは電源を切った状態で行う（ESP32 の USB、Pi、サーボの電源を外す）。初回通電と回路変更後の試験は人間が監視する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)）。通電前の照合は実機側が行う。
 - 通電の前に、ESP32 の向きを基板の silk で確かめる。J2-1（3V3）が B1 の J 行・12列、J2-19（5V）が J 行・30列、J3-1（GND）が B 行・12列に挿さっていること。向きは寸法図からの読みであり（`値と並びの出所`）、逆向き（180度回した向き）に挿すと、H1（3V3）が J3-19（CLK、flash 用）に、H2（GND）が J3-6（GPIO21）につながる。
 - 組み直した直後に抜いておく線は、結線表の `組み直した直後` 欄にある（Pi との UART の線の ESP32 側の端と Pi の GND の線、サーボの信号線と GND を共通にする線）。LED の GPIO の線（S19・S20）は、実機側の PM の決定（2026-10-31）で、USB を挿す前に挿し、窓の間は抜き差ししない。抜いておく線を挿すのは、それぞれの正本の条件を満たしたときだけである。
-- 組み直した後、実機側が実験記録の `Wiring revision` と `../breadboard/layout.svg` を同じ PR で更新する（[hardware/README.md](../README.md)）。そのとき、この配置から変えた所があれば、ここの `generate.py` も直す。
+- 組み直した後、実機側が試験の Issue の `配線revision` と `../breadboard/layout.svg` を同じ PR で更新する（[hardware/README.md](../README.md)）。そのとき、この配置から変えた所があれば、ここの `generate.py` も直す。
