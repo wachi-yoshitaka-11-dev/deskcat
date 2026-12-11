@@ -1,8 +1,8 @@
 # Issue #24: サーボを使わない fault の窓と recovery runbook
 
 > Status: Draft（2026-11-22）。**この文書の手順は実機でまだ実行していない。**`link_stress.py` と
-> `stress.rs` は host で通した。実機の窓で得た結果は [experiment-log.md](../hardware/experiment-log.md) の
-> 新しい EXP へ書き、この文書の「既知の制限」を更新する。**推測と観測を混ぜない。表の「予想」は現版の
+> `stress.rs` は host で通した。実機の窓で得た結果は試験の Issue へ
+> 書き、この文書の「既知の制限」を更新する。**推測と観測を混ぜない。表の「予想」は現版の
 > コードを読んだものであり、測るのが目的である。**
 
 [Issue #24](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/24) の受け入れ条件のうち、**サーボを
