@@ -627,7 +627,7 @@ session遷移は、duplicate履歴の破棄と実行中motionの停止という*
 
 #### 遷移自体にも上限を設ける
 
-**ESP32は`hello`による遷移に上限とcooldownを設けない。**遷移のたびに実行中motionを止める（上の手順3）ため、遷移が続いても動く側へは倒れない。
+**ESP32は`hello`による遷移に上限とcooldownを設けない。**遷移のたびに実行中motionを止め（上の手順3）、duplicate履歴を捨てる。このため、2回の遷移をまたいで遅れて届いた旧`sid`の`startup`を受理すると（§3.1）、その旧sessionで処理済みだったcommandの遅れた再送を、もう一度処理しうる。
 
 Piが`boot`で受ける遷移には、単位時間あたりの回数の上限とcooldownを設け、超過分は`rate_limited`で拒否してsession stateを変更しない。上限値とcooldownは`PROTO-TBD-012`で扱う。
 
@@ -1166,7 +1166,7 @@ Draft 2のpolicy:
 
 **再起動したESP32はPiの`sid`を失っている。**手順4の`get_status`は§5.1の優先順位4で`stale_session`になる。そのためPiは、確立していたESP32 sessionから別の`sid`の`boot`で遷移を確定したら、processを終了してsupervisorに再起動させ、新しい`sid`の`startup`の`hello`から§10.2の手順に従う（§3の「protocolはその再起動の自動化を禁じない」。[#491の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965360345)）。手順4〜8は、§10.2の手順6から行う。
 
-serial linkが切れて繋がり直しただけで、ESP32 processが再起動していない場合はこの手順に入らない。`sid`を変えず、`boot`も送らない（§3）。Piは現在のESP32 sessionとduplicate履歴をそのまま保持する。link断を再起動と誤って扱うと、動作中のmotionを不要に停止し、retryを二重実行に変える。
+serial linkが切れても、ESP32 processが再起動していなければESP32はこの手順に入らない。`sid`を変えず、`boot`も送らない（§3）。Piはlinkが切れたらprocessを終了し、起動し直して§10.2の手順に従う。
 
 ### 10.2 Piが再起動した場合
 

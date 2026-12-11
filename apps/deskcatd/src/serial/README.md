@@ -121,7 +121,7 @@ baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。渡した�
 （[Issue #12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)）へ渡し、送った`hello`の`id`を
 `note_hello_sent`で記録し、pumpの1周ごとに`retry_due_requests`でACK timeoutした`get_status`を送り直す。
 `retry_due_requests`は、確立の直後にqueueへ入れられなかった`get_status`も送る。
-接続したら`Startup`の`hello`を送り、未ACKなら同じ`(sid, id)`で再送する。ESP32は`PortReopen`の
+接続したら`Startup`の`hello`を1回送り、送り直さない。ESP32は`PortReopen`の
 `hello`を受理しないので、linkが切れたら再接続せずに停止する。
 GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合に備え、実行体は定期的な
 `ping`の相関ACKを監視する。再送予算を使い切ったprobeが連続したら`disconnects`へ計上して
@@ -175,7 +175,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 [EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-029-piのserial_linkで実portgpio-uartdevserial0を開き行の往復とprotocolの往復と信号線を外したときの観察を行った)で、実portからの`boot`→ACK→`get_status`→`status`と
 診断用`ping`3件へのACKを観察した。`PeerSession`のsession logicのhost testは、simulator test
 （`tests/serial_simulator.rs`）と、この実行体を擬似端末で走らせた下の表の範囲である。
-実portでのlink喪失判定と再接続は未確認である。記録では**「行が通った」と「protocolが成立した」を
+実portでのlink喪失判定は未確認である。記録では**「行が通った」と「protocolが成立した」を
 書き分ける。**
 
 ### host（VM）で確認済みの挙動（link監視追加前の実行記録）
@@ -203,7 +203,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 
 [Issue #11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11)の後半に残るもの:
 
-- 実portでのlink喪失判定、切断後のreconnect、partial I/Oの確認（openと行の往復は`EXP-029`で観察済み）
+- 実portでのlink喪失判定とpartial I/Oの確認（openと行の往復は`EXP-029`で観察済み）
 - **`HUPCL`の判断。**既定ではcloseでDTRが落ちる。**本projectのESP32 boardでDTR／RTSが
   自動resetへ繋がっているかは確認していない。**繋がっていれば再接続のたびにESP32が
   再起動することになり、`boot`／`hello`のhandshakeに効く。現物の確認と判断はprotocol側の

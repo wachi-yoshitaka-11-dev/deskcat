@@ -11,7 +11,7 @@
 //! `apps/deskcatd/src/serial/peer.rs`と`coordinator.rs`）へつないである。
 //!
 //! - 接続のたびに`hello`を送り、その`id`を[`deskcatd::serial::PeerSession::note_hello_sent`]で記録する。
-//!   未ACKの`hello`は同じ`(sid, id)`と`reason`で送り直す。`reason`は`Startup`だけである。
+//!   `hello`は接続したときに1回だけ送り、送り直さない。`reason`は`Startup`だけである。
 //!   ESP32は`PortReopen`と`Resync`の`hello`を受理しないので、linkが切れたら再接続せずに終了する。
 //! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`にはACKを返し、
 //!   新しいsessionを確立した場合は`get_status`を1件送る。`ack`は送ったrequestと相関させる。`status`は
@@ -50,7 +50,7 @@
 //! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`と、診断用`ping`3件への
 //! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使う
 //! （`apps/deskcatd/src/serial/README.md`の「host（VM）で確認済みの挙動」）。
-//! **実portでのlink喪失判定と再接続は未確認である。**
+//! **実portでのlink喪失判定は未確認である。**
 //! 記録するときは「行が通った」と「protocolが成立した」を書き分ける。
 //!
 //! # 使い方
@@ -297,13 +297,6 @@ fn send_hello(
     reason: HelloReason,
     now_ms: u64,
 ) {
-    if let Some((id, pending_reason)) = *pending {
-        match session.resend(id, hello(pending_reason), now_ms) {
-            Ok(()) => log::info!("未ACKのhelloを再送した（id={id}, reason={pending_reason:?}）"),
-            Err(error) => log::warn!("未ACKのhelloを再送できない: {error}"),
-        }
-        return;
-    }
     match session.send(hello(reason), now_ms) {
         Ok(id) => {
             peer.note_hello_sent(id);
@@ -1048,10 +1041,6 @@ fn main() -> ExitCode {
             motion.fail("診断中にlinkが切れた。再接続後の続行はしない");
         }
 
-        // 切断ごとの区切りとして出す。**loopを抜けた後にもう一度出さない**
-        // （同じ数字が2回並ぶと、どちらが最終値か読めない）。
-        report(&session, &peer, monitoring.probe.as_ref());
-
         log::warn!("linkが切れた。再接続せずに停止する（この実行体を起動し直す）");
         link_lost = true;
         break;
@@ -1614,7 +1603,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn resending_an_unanswered_hello_keeps_the_same_identity_and_reason() {
+    fn a_sent_hello_is_recorded_for_correlation() {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
         let duplicate_policy = DuplicatePolicy::new(2, Duration::from_secs(1)).unwrap();
@@ -1629,22 +1618,8 @@ mod tests {
             HelloReason::Startup,
             0,
         );
-        let first = pending;
-        session.note_peer_unresponsive();
-        session.note_connected();
-        send_hello(
-            &mut session,
-            &mut peer,
-            &mut pending,
-            HelloReason::Startup,
-            1_000,
-        );
-        assert_eq!(pending, first);
-        assert_eq!(
-            session.pending_out(),
-            1,
-            "切断時のqueueを捨てて同じhelloだけを再送"
-        );
+        assert!(matches!(pending, Some((_, HelloReason::Startup))));
+        assert_eq!(session.pending_out(), 1);
     }
 
     #[test]
