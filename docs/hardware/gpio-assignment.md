@@ -290,7 +290,7 @@ VDD = 3.3 Vである（`電圧domain`節）。受け側の`VIH`は0.7×3.3 = **2
    理由と根拠は下記「初回bring-upのmode決定」節。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の
    `検証済み最大bus速度`は、実測して確認した値ではないため`TBD`のまま変更しない
    （**この決定は「採用するmode」であり「実測して確認した最大速度」ではない**）。
-3. **bus容量`Cb`を得ていない。**`Cb`は配線・接続・pinの合計容量であり、**実配線が存在しない。**（2026-09-24追記（[#472](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472)）: [experiment-log.md](experiment-log.md)の`EXP-015`（2026-09-22）で両moduleをGPIO25／GPIO26へ配線した。`Cb`は同記録でも未測定である。上の「実配線が存在しない」はこの追記が置き換える）
+3. **bus容量`Cb`を得ていない。**`Cb`は配線・接続・pinの合計容量であり、**実配線が存在しない。**（2026-09-24追記（[#472](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472)）: [experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)の`EXP-015`（2026-09-22）で両moduleをGPIO25／GPIO26へ配線した。`Cb`は同記録でも未測定である。上の「実配線が存在しない」はこの追記が置き換える）
 
 ### 判断に使える境界
 
@@ -673,7 +673,7 @@ ESP32の`3V3`と同一netであること（2 kΩ未満）を確認するが、�
 分かれる項目（2〜7）を扱う節になっている。**各行の対象は下表の`対象`列が示す。
 
 **項目1（`VCC`–`GND`間短絡検出）は、固定した抵抗値のしきい値では判定しない。**
-`EXP-013`試験0（[experiment-log.md](experiment-log.md)）は、端子台の別対象への測定中に、
+`EXP-013`試験0（2026-09-14、[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証)）は、端子台の別対象への測定中に、
 放電した状態でプローブを当てた瞬間は0 Ω付近を示し、充電が進むにつれ値が上昇して安定する
 現象を観測したと記録している（`M-12001`の出力平滑コンデンサによるものと推定したが、
 **原因は確定していない。容量も時定数も測っていない**）。**同じ記録は、この現象を知らずに

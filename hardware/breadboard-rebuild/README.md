@@ -1,6 +1,6 @@
 # ブレッドボードの組み直し配置（#512）
 
-> 状態: **2026-10-31 に組んだ**（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)）。通電前の導通20項目は期待どおり、`bringup-led-514` で LED が点いた。組んだ後に、この配置が `../breadboard/layout.svg` になった。組み直す前の配線の記録は、[実験記録](../../docs/hardware/experiment-log.md) の `Wiring revision` と、Git の履歴にある組み直す前の `../breadboard/layout.svg` である。
+> 状態: **2026-10-31 に組んだ**（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)）。通電前の導通20項目は期待どおり、`bringup-led-514` で LED が点いた。組んだ後に、この配置が `../breadboard/layout.svg` になった。組み直す前の配線の記録は、[実験記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md) の `Wiring revision` と、Git の履歴にある組み直す前の `../breadboard/layout.svg` である。
 > この文書は配線の許可ではない。通電、書き込み、UART の信号線の接続、サーボの駆動は、それぞれの正本の条件と承認に従う。
 
 | file | 中身 |
