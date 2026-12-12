@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="934" viewBox="0 0 1220 934" font-family="sans-serif">
-<rect width="1220" height="934" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="920" viewBox="0 0 1220 920" font-family="sans-serif">
+<rect width="1220" height="920" fill="#fff"/>
 <text x="16" y="22" font-size="15" font-weight="bold">DeskCat 全体の配線（最終形のつながり。#512）</text>
 <text x="16" y="40" font-size="11" fill="#444">位置は胴の中の位置関係（上＝後ろ、下＝前、左＝左の壁。enclosure-and-neck.md の物理的な完成形）だけを表し、寸法は表さない。線は netlist から生成。電源の基板は未実装の計画（#405）。</text>
 <text x="16" y="56" font-size="11" fill="#c00">矩形の並びは #829 の版9 の前の置き方のまま。置き場所は「まとまりと置き場所」の表の文を正とする。</text>
@@ -30,12 +30,10 @@
 <polyline points="391.2,399.7 651.2,491.9" fill="none" stroke="#d62728" stroke-width="2.4"/>
 <polyline points="388.8,406.3 648.8,498.5" fill="none" stroke="#8c564b" stroke-width="2.4"/>
 <text x="526.0" y="444.1" font-size="10" fill="#222">P3・P4</text>
-<polyline points="385.3,416.2 645.3,508.4" fill="none" stroke="#c00" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="521.3" y="474.3" font-size="10" fill="#c00">T1</text>
-<polyline points="586.8,533.8 680.9,658.8" fill="none" stroke="#c00" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="639.8" y="608.3" font-size="10" fill="#c00">T2</text>
-<polyline points="357.0,542.2 444.3,691.7 464.3,689.0" fill="none" stroke="#c00" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="406.6" y="628.9" font-size="10" fill="#c00">T3</text>
+<polyline points="593.9,528.4 688.1,653.4" fill="none" stroke="#c00" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="647.0" y="602.9" font-size="10" fill="#c00">T2</text>
+<polyline points="365.3,538.7 443.1,682.8 463.1,680.1" fill="none" stroke="#c00" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="410.2" y="622.8" font-size="10" fill="#c00">T3</text>
 <rect x="260" y="230" width="130" height="300" rx="6" fill="#eef4ff" stroke="#335"/>
 <text x="266" y="246" font-size="11" font-weight="bold">電源の基板 PROTO-02</text>
 <text x="266" y="260" font-size="9" fill="#555">右の壁の内側の前寄りに立てる</text>
@@ -69,9 +67,8 @@
 <text x="656" y="520" font-size="9" fill="#555">ふたの上の天板。軸は幅の真ん中の前寄り</text>
 <text x="656" y="533" font-size="9" fill="#555">M1</text>
 <text x="16" y="840" font-size="10" fill="#444">細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md。赤の破線＝TBD。描かない物：#18 の試験だけの物（端子台S、PSU、試験用の負荷、試験用の shunt。PROTO-02 の R20 とは別）。</text>
-<text x="16" y="854" font-size="10" fill="#c00">T1: サーボの plug とのつなぎ方（servo の枝の線の先）：#405</text>
-<text x="16" y="868" font-size="10" fill="#c00">T2: LCD の VCC（pin 1）の電圧：今の構成（3V3 pin、J1 開放）は #461 の承認範囲で、段階Cへ広げない（段階Cでは DISP-01 を使わない）。最終は、`HW-TBD-024`・`HW-TBD-025`(a) と回路図の版の一致が揃えば #405</text>
-<text x="16" y="882" font-size="10" fill="#c00">T3: J8 の枝（P7・X5）の線とつなぎの部材（ESP32 board の `5V` pin・GND pin へ。ブレッドボードの接点とジャンパー線は使わない）と、案Bで 5V-NODE に載る B1 の上の要素（`J2-19` の列の接点、ADC-5V の分圧の上の抵抗（回路図の</text>
-<text x="16" y="896" font-size="10" fill="#c00"> R8、B1 の配線表の R11）とその接点・線（B1 の配線表の S18 を含む））の扱い：#405。決まるまで J8 から ESP32 へ給電しない</text>
-<text x="16" y="910" font-size="10" fill="#c00">HW-TBD-038（#405）が閉じるまで：(a) R20 の開放に備えて、W1 を GPIO32 につながず（P8）、J6 から servo へ給電しない（P3）。(b) 案Bで J8−（X5）だけが外れたときに備えて、J8 から ESP32 へ給電しない（P7）。</text>
+<text x="16" y="854" font-size="10" fill="#c00">T2: LCD の VCC（pin 1）の電圧：今の構成（3V3 pin、J1 開放）は #461 の承認範囲で、段階Cへ広げない（段階Cでは DISP-01 を使わない）。最終は、`HW-TBD-024`・`HW-TBD-025`(a) と回路図の版の一致が揃えば #405</text>
+<text x="16" y="868" font-size="10" fill="#c00">T3: J8 の枝（P7・X5）の線とつなぎの部材（ESP32 board の `5V` pin・GND pin へ。ブレッドボードの接点とジャンパー線は使わない）と、案Bで 5V-NODE に載る B1 の上の要素（`J2-19` の列の接点、ADC-5V の分圧の上の抵抗（回路図の</text>
+<text x="16" y="882" font-size="10" fill="#c00"> R8、B1 の配線表の R11）とその接点・線（B1 の配線表の S18 を含む））の扱い：#405。決まるまで J8 から ESP32 へ給電しない</text>
+<text x="16" y="896" font-size="10" fill="#c00">W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`通電前の配線確認手順`の R20 と X5 の行を通す（HW-TBD-038 は解決済み）。</text>
 </svg>

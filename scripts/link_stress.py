@@ -5,7 +5,8 @@
 実機の窓で、サーボを接続していない no-touch-487 の製品 build に対して使う。手順と合否は
 `docs/runbooks/issue-24-fault-window.md` が持つ。
 
-使う前に **`deskcatd` を止める**（同じ port を 2 つの process が開くと、行が混ざる）。
+使う前に **`deskcatd` を止める**。この script も `deskcatd` と同じ排他の lock（`flock`）で port を開き、取れなければ port に触らず
+終了 code 75（`PORT_LOCKED_EXIT`）で終わる。回復の失敗（終了 code 1）とは別の code にしてある。
 
 入力の出所のうち `corpus` と `hello`・`get_status` の行は `crates/deskcat-core/tests/fixtures/{valid,invalid}.json` で、
 host の `crates/deskcat-core/tests/protocol_stress.rs` も同じ fixture を使う。`noise`・`oversize`・`newline-free` はこの script が
@@ -20,7 +21,7 @@ host の `crates/deskcat-core/tests/protocol_stress.rs` も同じ fixture を使
 - `flood`   : `hello` の後に `get_status` を `--count` 行、間を空けずに（baud が上限）送る。
 
 どのモードも、最後に `get_status`（id=900000）を 1 件送り、その `ack: ok`（`reply_to` が一致）が `--probe-timeout-s` 以内に返れば復帰とみなす。`flood` は先に応答が止むのを待つ（送った id 全部の `ack: ok`、または `--quiet-s` の間 1 byte も届かない状態。上限は `--drain-timeout-s`）。`flood_acked=x/N` の N 未満は、要求が落ちた（受信の溢れ）ことを示す
-（終了 code 0）。返らなければ 1。**この復帰の確認は `hello` を前提にする**ため、`corpus` などでも先に `hello` を送る。
+（終了 code 0）。返らなければ 1。port の lock が取れなければ 75。**この復帰の確認は `hello` を前提にする**ため、`corpus` などでも先に `hello` を送る。
 
 **ESP32 の `status.protocol` の counter は firmware が増やさない**（`firmware/esp32/src/pi_link.rs`）。
 拒否の数は、ESP32 の UART0 の log（`pi_rx_decode_rejected` など）で数える。この script が表示する
@@ -118,13 +119,26 @@ def expected_rejections(mode, payload):
             "newline-free": 1, "flood": 0}[mode]
 
 
+# port の lock が取れなかったときの終了 code。回復の失敗（1）と分ける。`deskcatd` の open の失敗と同じ値にする。
+PORT_LOCKED_EXIT = 75
+
+
 def open_port(path, baud):
+    import fcntl
     import termios
     import tty
 
     if baud != 115200:
         raise SystemExit("baud は 115200 だけを扱う（termios の表に載せた値）。")
     fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    # deskcat の実行体と同じ排他の lock を取る。取れなければ、port を触らずに終える。
+    # 別の実行体（deskcatd など）が同じ port へ書いていると、ESP32 が受ける Pi の書き手が2つになる。
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        print("port は別の実行体が lock している。先に deskcatd を止める。", file=sys.stderr)
+        raise SystemExit(PORT_LOCKED_EXIT) from None
     tty.setraw(fd)
     attrs = termios.tcgetattr(fd)
     attrs[4] = attrs[5] = termios.B115200
