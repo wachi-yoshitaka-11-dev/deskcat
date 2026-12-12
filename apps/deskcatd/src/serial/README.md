@@ -201,7 +201,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 
 **このmoduleの自動testはhost（VM）上である。**testは`SerialPort::pair()`の擬似端末を使い、
 実のfile descriptor越しに行の復元、切断（`EIO`）、idle、送出を確認している。
-**`SerialDevice::open()`は自動testで呼んでいない。**実機でのopenと往復は
+**`SerialDevice::open()`は、lockを拒む経路（普通のfileの上）だけを自動testで呼んでいる。**実機でのopenと往復は
 [EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-029-piのserial_linkで実portgpio-uartdevserial0を開き行の往復とprotocolの往復と信号線を外したときの観察を行った)に記録した。
 
 [Issue #11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11)の後半に残るもの:

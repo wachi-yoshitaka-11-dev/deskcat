@@ -13,7 +13,7 @@
 //! 3. `show_text`へのACK（`ok`または`rejected`）を相関したら、その内容を1行で表示して終わる。
 //!    `rejected`も「ACKを得た」であり、終了codeは0である。拒否が期待どおりかは、呼び出し側が
 //!    表示された`code`で判断する。ACK timeoutでは同じ`id`で再送する（仕様§9）。再送予算を使い切るか
-//!    `--seconds`が尽きたら失敗（終了code 1）で終わる。portのlockが取れなければ（`deskcatd`が動いている）75で終わる。
+//!    `--seconds`が尽きたら失敗（終了code 1）で終わる。portのlockが取れなければ（`deskcatd`など、別の実行体がportを使っている）75で終わる。
 //!
 //! 表示するのは`show_text_result: status=… code=… detail=…`と、送った`text`の文字数・byte数・
 //! `duration_ms`である。**textそのものとdevice名は出力しない**（記録へそのまま貼れるように
@@ -680,18 +680,19 @@ mod tests {
             }
         }
 
-        let temp = TempPath(std::env::temp_dir().join(format!(
+        let path = std::env::temp_dir().join(format!(
             "deskcat-{name}-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
-        )));
-        // 既に在るpath（symlinkを含む）は開かない。
+        ));
+        // 既に在るpath（symlinkを含む）は開かない。自分で作れたpathだけを、後で消す。
         let holder = std::fs::File::options()
             .read(true)
             .write(true)
             .create_new(true)
-            .open(&temp.0)
+            .open(&path)
             .expect("一時fileを新しく作れる");
+        let temp = TempPath(path);
         holder.try_lock().expect("1つ目のlockは取れる");
         let config = SerialConfig::new(temp.0.to_str().expect("utf-8 path"), 115_200).unwrap();
         let Err(error) = SerialDevice::open(&config) else {
