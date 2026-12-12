@@ -119,12 +119,20 @@ def expected_rejections(mode, payload):
 
 
 def open_port(path, baud):
+    import fcntl
     import termios
     import tty
 
     if baud != 115200:
         raise SystemExit("baud は 115200 だけを扱う（termios の表に載せた値）。")
     fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    # deskcat の実行体と同じ排他の lock を取る。取れなければ、port を触らずに終える。
+    # 別の実行体（deskcatd など）が同じ port へ書いていると、ESP32 が受ける Pi の書き手が2つになる。
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        raise SystemExit("port は別の実行体が lock している。先に deskcatd を止める。")
     tty.setraw(fd)
     attrs = termios.tcgetattr(fd)
     attrs[4] = attrs[5] = termios.B115200
