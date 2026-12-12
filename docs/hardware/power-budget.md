@@ -1895,7 +1895,7 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
 - **それでも埋まらない理由。**Pi Zero W上のreceptacleの型番、製造元、この仕様への適合の主張が、公開資料から見つかっていない（Zero Wのreduced schematicsは取得できない。`(a)の一次資料は存在しない`）。**`同等品`の条件1（どの品の値かを記録する）を満たせない。**1.8 Aはこの品の値と言えない。
 - **cableの導体。**USB 2.0仕様の`6.6.1`は電源対を28〜20 AWGとし、`6.6.3`の`Table 6-6`が導体抵抗の上限を与える（22 AWGは5.74 Ω/100 m）。**導体の許容電流の規定は無い。**
 - **上界の計算（参考）。**Pi branchの350 mA（`負荷表`のstress時）、0.5 m、往復で、`0.0574 Ω × 0.35 A ≒ 20 mV`、`0.35² × 0.0574 ≒ 7 mW`。**前提は、現物のcableが22 AWG相当で規格の導体抵抗を満たすことであり、確認していない。**被覆印字は`22AWG/2C`だが規格適合の表示は無い。**この計算は許容電流の値ではない。**
-- **足りないもの。**(1) Pi上のreceptacleの特定（現物の確認であり、人の作業）。(2) cableの許容電流（`経路部品と定格`の`CABLE-PI-PWR-01`行の2つの決め方〔所有者が承認した壊さない試験か、品の変更〕。#809で選ぶ。2026-12-06、#971で導体抵抗からの換算を外した）。**5項目に効くTBDを、残るriskとして受け入れない**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#1-安全原則)の§1）。
+- **足りないもの。**(1) Pi上のreceptacleの特定（現物の確認であり、人の作業）。**5項目に効くTBDを、残るriskとして受け入れない**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#1-安全原則)の§1）。
 
 ##### ingressのshuntの挿入降下とU2の入力余裕の見積もり（2026-10-26、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)）
 
