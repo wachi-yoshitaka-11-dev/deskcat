@@ -74,7 +74,7 @@
 //! OSが返す`EBUSY`（一時的なもので、再試行してよい）と区別できる。lockを取ったhandleから
 //! そのまま[`serial2::SerialPort`]を作るので、lockの掛かったdeviceと書く先のdeviceは同じである（pathを2回引くと、
 //! 間にsymlinkの付け替えやUSBの再列挙があれば別のdeviceになりうる）。lockはportを閉じるときに外れる。
-//! これで、`deskcatd`と診断の実行体（`examples/`）が同じportへ同時に書くことは無い。ESP32がPiの`sid`を
+//! これで、`deskcatd`と診断の実行体（`examples/`。同じ`flock`を取る`scripts/link_stress.py`も）が同じportへ同時に書くことは無い。ESP32がPiの`sid`を
 //! 直前の1件だけ覚える形は、Piの書き手が同時に1つであることに頼っている（`docs/protocol/esp32-pi-protocol.md`の
 //! 見出し「Session IDが必要な理由」）。
 //!

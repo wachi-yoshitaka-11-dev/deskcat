@@ -123,5 +123,49 @@ class LinkStressTest(unittest.TestCase):
         self.assertTrue(self._accepted("noise", limit + 1))
 
 
+class OpenPortLockTest(unittest.TestCase):
+    """`open_port` が `deskcatd` と同じ排他の lock を取ることを、擬似端末で確かめる。"""
+
+    def setUp(self):
+        import os
+        import pty
+
+        self.os = os
+        self.master, self.slave = pty.openpty()
+        self.path = os.ttyname(self.slave)
+
+    def tearDown(self):
+        self.os.close(self.master)
+        self.os.close(self.slave)
+
+    def test_a_locked_port_ends_with_the_lock_exit_code(self):
+        import fcntl
+
+        holder = self.os.open(self.path, self.os.O_RDWR | self.os.O_NOCTTY)
+        try:
+            fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    ls.open_port(self.path, 115200)
+            self.assertEqual(raised.exception.code, ls.PORT_LOCKED_EXIT)
+            self.assertNotEqual(ls.PORT_LOCKED_EXIT, 1, "回復の失敗と同じ code にしない")
+        finally:
+            self.os.close(holder)
+
+    def test_an_opened_port_holds_the_lock(self):
+        import fcntl
+
+        fd = ls.open_port(self.path, 115200)
+        try:
+            other = self.os.open(self.path, self.os.O_RDWR | self.os.O_NOCTTY)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                self.os.close(other)
+        finally:
+            self.os.close(fd)
+
+
 if __name__ == "__main__":
     unittest.main()
