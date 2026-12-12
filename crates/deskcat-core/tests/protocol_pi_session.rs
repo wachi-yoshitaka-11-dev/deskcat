@@ -65,7 +65,13 @@ fn sample_status() -> Status {
 fn established(sid: u32, id: u32) -> PiSession {
     let mut session = PiSession::new();
     let handled = session.handle_hello(sid, id, &startup());
-    assert_eq!(handled.outcome, HelloOutcome::Established { sid });
+    assert_eq!(
+        handled.outcome,
+        HelloOutcome::Established {
+            sid,
+            replaced: None
+        }
+    );
     session
 }
 
@@ -89,7 +95,14 @@ fn a_startup_hello_with_a_new_sid_establishes_the_session_and_returns_ok() {
 
     let handled = session.handle_hello(90_312, 1, &startup());
 
-    assert_eq!(handled.outcome, HelloOutcome::Established { sid: 90_312 });
+    // 起動後の最初の確立には、置き換えた session が無い。
+    assert_eq!(
+        handled.outcome,
+        HelloOutcome::Established {
+            sid: 90_312,
+            replaced: None
+        }
+    );
     assert_eq!(handled.reply, ok(90_312, 1));
     assert_eq!(session.pi_sid(), Some(90_312));
 }
@@ -173,7 +186,14 @@ fn a_startup_hello_with_another_sid_switches_the_session() {
 
     let handled = session.handle_hello(6, 1, &startup());
 
-    assert_eq!(handled.outcome, HelloOutcome::Established { sid: 6 });
+    // 遷移では、置き換えた直前の`sid`を返す。
+    assert_eq!(
+        handled.outcome,
+        HelloOutcome::Established {
+            sid: 6,
+            replaced: Some(5)
+        }
+    );
     assert_eq!(handled.reply, ok(6, 1));
     assert_eq!(session.pi_sid(), Some(6));
     // 旧 session の message は受けない。

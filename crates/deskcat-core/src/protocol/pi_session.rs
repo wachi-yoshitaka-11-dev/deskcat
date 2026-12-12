@@ -51,6 +51,11 @@ pub enum HelloOutcome {
     Established {
         /// 新しいPi `sid`。
         sid: u32,
+        /// 置き換えた直前のPi `sid`。起動後の最初の確立では`None`である。
+        ///
+        /// **`sid`と同じ値にはならない。**現在の`sid`の`hello`は、処理済みの再送なら
+        /// [`HelloOutcome::Replayed`]、それ以外は拒否になり、確立にはならない。
+        replaced: Option<u32>,
     },
     /// 現在のsessionで処理済みの`hello`の再送。sessionの状態は変えていない。
     Replayed,
@@ -119,14 +124,15 @@ impl PiSession {
             return Self::rejected(sid, id, PiRejection::InvalidPayload);
         }
 
-        if self.pi_sid.is_some() {
-            self.previous_sid = self.pi_sid;
+        let replaced = self.pi_sid;
+        if replaced.is_some() {
+            self.previous_sid = replaced;
         }
         self.pi_sid = Some(sid);
         let ack = ok_ack(sid, id);
         self.processed_hello = Some((id, ack.clone()));
         HelloHandled {
-            outcome: HelloOutcome::Established { sid },
+            outcome: HelloOutcome::Established { sid, replaced },
             reply: Message::Ack(ack),
         }
     }

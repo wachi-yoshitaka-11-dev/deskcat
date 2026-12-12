@@ -13,8 +13,25 @@
 use crate::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
 
 use crate::safety::{
-    CommandSource, DedupOutcome, MotionCatalog, MotionDedup, MotionRequest, Rejection,
+    CommandSource, DedupOutcome, Drive, MotionCatalog, MotionDedup, MotionRequest, Rejection,
 };
+
+/// 新しいPi sessionの確立で、旧sessionの履歴を捨て、**別のsessionを置き換えたときだけ**`drive.stop()`を呼ぶ。
+///
+/// `replaced`は[`crate::protocol::HelloOutcome::Established`]の`replaced`（置き換えた直前のPi `sid`）を渡す。
+/// 起動後の最初の確立（`None`）では止めない。止めると、servoが一度も動けなくなる。
+///
+/// 止めた後に新しいmotionを受けないのは、出力の口（`Drive`を実装する側）の`admit`が持つ。
+/// firmwareの`ServoPath`は`stop`の後に戻らず、ESP32を起動し直すまで動かない（通信断の後と同じ）。
+/// **`stop`の失敗は握りつぶさず返す**（試し直しは呼び出し側の`StopLatch`）。止めなかったときは`None`。
+pub fn stop_on_new_session<D: Drive>(
+    dispatch: &mut MotionDispatch,
+    drive: &mut D,
+    replaced: Option<u32>,
+) -> Option<Result<(), D::StopError>> {
+    dispatch.on_new_session();
+    replaced.map(|_| drive.stop())
+}
 
 /// Pi sessionと`ESP32` bootの現在状態。firmwareが受信ごとに渡す。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -76,9 +76,9 @@ use deskcat_core::protocol::{
     LineReceiver, Message, Outcome, PiSession, PlayMotion, Rejection,
 };
 use deskcat_core::safety::{
-    admit_pi, drive_tick, fail_safe_on_loss, DedupOutcome, Drive, DriveOutcome, LimiterCounters,
-    LinkWatch, MotionCatalog, MotionDecision, MotionDispatch, MotionSession, MotionSink, PiMotion,
-    TickSchedule,
+    admit_pi, drive_tick, fail_safe_on_loss, stop_on_new_session, DedupOutcome, Drive,
+    DriveOutcome, LimiterCounters, LinkWatch, MotionCatalog, MotionDecision, MotionDispatch,
+    MotionSession, MotionSink, PiMotion, TickSchedule,
 };
 #[cfg(feature = "link-gap-20")]
 use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
@@ -419,8 +419,26 @@ impl PiLink {
                 );
                 send(vec![handled.reply], boot, health, uart);
                 // 新しいPi sessionの確立は、旧sessionの履歴を捨てる唯一の経路である。
-                if matches!(handled.outcome, HelloOutcome::Established { .. }) {
-                    self.motion_dispatch.on_new_session();
+                // 別のsessionを置き換えたときは、servoも止める（起動後の最初の確立では止めない）。
+                if let HelloOutcome::Established { replaced, .. } = handled.outcome {
+                    match self.servo.as_mut() {
+                        Some(path) => {
+                            if let Some(result) =
+                                stop_on_new_session(&mut self.motion_dispatch, path, replaced)
+                            {
+                                log::warn!(
+                                    "servo_stop_on_new_session sid={sid} replaced={replaced:?}"
+                                );
+                                if let Err(err) = result {
+                                    log::error!(
+                                        "servo_stop_failed error={err} stop_failures={}",
+                                        path.stop_failures()
+                                    );
+                                }
+                            }
+                        }
+                        None => self.motion_dispatch.on_new_session(),
+                    }
                     boot.on_hello_accepted(health, uart);
                 }
             }
