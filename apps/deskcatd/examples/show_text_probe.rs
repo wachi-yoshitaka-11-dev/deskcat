@@ -13,7 +13,7 @@
 //! 3. `show_text`へのACK（`ok`または`rejected`）を相関したら、その内容を1行で表示して終わる。
 //!    `rejected`も「ACKを得た」であり、終了codeは0である。拒否が期待どおりかは、呼び出し側が
 //!    表示された`code`で判断する。ACK timeoutでは同じ`id`で再送する（仕様§9）。再送予算を使い切るか
-//!    `--seconds`が尽きたら失敗（終了code 1）で終わる。
+//!    `--seconds`が尽きたら失敗（終了code 1）で終わる。portのlockが取れなければ（`deskcatd`など、別の実行体がportを使っている）75で終わる。
 //!
 //! 表示するのは`show_text_result: status=… code=… detail=…`と、送った`text`の文字数・byte数・
 //! `duration_ms`である。**textそのものとdevice名は出力しない**（記録へそのまま貼れるように
@@ -65,7 +65,6 @@
 //! `out_of_range`は来ない。
 //! **期待するACKは、現版のfirmwareを読んだ予想であり、実機で測った結果ではない。**測るのが目的である。
 
-use std::io::Read;
 use std::process::ExitCode;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -74,8 +73,9 @@ use deskcat_core::protocol::{
     AckStatus, Frame, Hello, HelloReason, Message, Outcome, ShowText, limits,
 };
 use deskcatd::serial::{
-    ConnectionState, DuplicatePolicy, OutstandingKind, PeerSession, Pump, Received, RetryOutcome,
-    SendError, SerialConfig, SerialDevice, Session, handle_frame, retry_due_requests,
+    ConnectionState, DuplicatePolicy, OutstandingKind, PORT_LOCKED_EXIT, PeerSession, Pump,
+    Received, RetryOutcome, SendError, SerialConfig, SerialDevice, Session, handle_frame,
+    retry_due_requests,
 };
 
 /// 呼び出し側の引数。
@@ -223,19 +223,6 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Parsed, String> 
 /// 起動からの経過（milliseconds）。仕様§3の`ts_ms`はwall-clock timeではない。飽和させる（`serial_link`と同じ理由）。
 fn uptime_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
-/// `/dev/urandom`の4 byteから0以外の`sid`を選ぶ（`deskcatd`の`sid_from_os`と同じ出所）。
-fn random_sid() -> std::io::Result<u32> {
-    let mut random = std::fs::File::open("/dev/urandom")?;
-    loop {
-        let mut bytes = [0_u8; 4];
-        random.read_exact(&mut bytes)?;
-        let sid = u32::from_le_bytes(bytes);
-        if sid != 0 {
-            return Ok(sid);
-        }
-    }
 }
 
 fn hello() -> Message {
@@ -455,13 +442,13 @@ fn main() -> ExitCode {
         Ok(device) => device,
         Err(error) => {
             log::error!("openに失敗した: {error}");
-            return ExitCode::FAILURE;
+            return ExitCode::from(open_failure_exit_code(&error));
         }
     };
     log::info!("portを開いた");
 
     // Piの`sid`は起動ごとのOS乱数である（仕様§3.1、`PROTO-TBD-011`）。PIDは使わない。
-    let sid = match random_sid() {
+    let sid = match deskcatd::sid::sid_from_os() {
         Ok(sid) => sid,
         Err(error) => {
             log::error!("sidを選べない: {error}");
@@ -665,6 +652,16 @@ mod logger {
     }
 }
 
+/// openの失敗の終了code。別の実行体（`deskcatd`など）がportのlockを持っていれば
+/// [`PORT_LOCKED_EXIT`]、それ以外は1。
+fn open_failure_exit_code(error: &std::io::Error) -> u8 {
+    if SerialDevice::is_port_locked(error) {
+        PORT_LOCKED_EXIT
+    } else {
+        1
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
@@ -672,6 +669,48 @@ mod tests {
     use deskcat_core::protocol::{Ack, Envelope, ErrorCode, decode_line};
 
     use super::*;
+
+    /// 一時fileのlockを別の`File`で持ったまま、`SerialDevice::open`が返すerrorを作る。
+    fn locked_open_error(name: &str) -> std::io::Error {
+        /// 一時fileを、panicしても消す。
+        struct TempPath(std::path::PathBuf);
+        impl Drop for TempPath {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+
+        let path = std::env::temp_dir().join(format!(
+            "deskcat-{name}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        // 既に在るpath（symlinkを含む）は開かない。自分で作れたpathだけを、後で消す。
+        let holder = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .expect("一時fileを新しく作れる");
+        let temp = TempPath(path);
+        holder.try_lock().expect("1つ目のlockは取れる");
+        let config = SerialConfig::new(temp.0.to_str().expect("utf-8 path"), 115_200).unwrap();
+        let Err(error) = SerialDevice::open(&config) else {
+            panic!("lockを持たれたportは開けない");
+        };
+        error
+    }
+
+    /// portのlockが取れなければ75、それ以外のopenの失敗は1で終わる。
+    #[test]
+    fn a_locked_port_ends_with_the_lock_exit_code_and_other_open_errors_with_one() {
+        assert_eq!(
+            open_failure_exit_code(&locked_open_error("probe")),
+            PORT_LOCKED_EXIT
+        );
+        let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(open_failure_exit_code(&missing), 1);
+    }
 
     /// 窓で送る入力（module docの表）。
     const CJK: &str = "醐";

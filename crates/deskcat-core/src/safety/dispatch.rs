@@ -8,7 +8,8 @@
 //! command ageの拒否条件は`PROTO-TBD-013`のままである。この型は後二者を判定しない。
 //! Piの`sid`の判定は、`hello`・`ping`・`get_status`では[`crate::protocol::PiSession`]が扱う。
 //! `play_motion`では[`MotionDispatch::handle`]も、commandの`sid`を現在のPi sessionの`sid`と照らし、
-//! 異なれば`stale_session`を返す。
+//! 異なれば`stale_session`を返す。ESP32の`boot`がACKされていない間（`boot_established`が偽）も
+//! `stale_session`で拒む。
 
 use crate::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
 

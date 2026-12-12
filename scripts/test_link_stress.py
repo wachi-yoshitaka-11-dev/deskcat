@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""`link_stress.py`の回帰test。port を開かず、送る byte 列の性質だけを確かめる（Issue #24）。"""
+"""`link_stress.py`の回帰test。多くは port を開かず、送る byte 列の性質だけを確かめる（Issue #24）。
+
+`OpenPortLockTest`だけは擬似端末を開き、port の排他の lock を確かめる。
+"""
 
 import contextlib
 import io
