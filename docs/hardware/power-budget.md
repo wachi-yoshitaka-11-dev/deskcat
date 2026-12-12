@@ -1929,7 +1929,7 @@ GND戻り）は、公称許容電流のある線材と接続部材で構成す�
 breadboard接点とジャンパー線は、信号線と、ESP32の`3V3` pinから取る小電流branchに限る。
 **例外は、servoのplugへ行く2本（＋5 VとGND）である。**servoのplugに挿すjumper wireは、
 そのplugが想定する相手の線であり、servoが使う電流を流す限り、資料に無い許容電流を求めない
-（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条）。電圧が使い方の内であることは、[tbd-register.md](tbd-register.md)の`HW-TBD-035`の解決の行（`SERVO-01`を`M-12001`の公称5 Vから給電して使う）が持つ。
+（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条）。電圧が使い方の内であることは、`M-12001`から給電する構成では、[tbd-register.md](tbd-register.md)の`HW-TBD-035`の解決の行（`SERVO-01`を`M-12001`の公称5 Vから給電して使う）が持つ。
 `J6`の端子台に挟む側の端は、同じ`値の決め方`の1つ目の箇条により、`通電前の配線確認手順`の`J6`の行（締結と保持、導通）と、`J6`の上流の`PROT-OC-01`で扱う。
 **breadboardの接点は、この例外に含めない。**
 
