@@ -164,7 +164,7 @@ Piの取るべき動作が異なるためである。拘束は物理的な干渉
 | `HW-TBD-009` | backfeed review | サーボ側からESP32へ電流が回り込む経路を検出できない |
 | `HW-TBD-010` | 機械的可動域とneutral | calibration済みの最小・neutral・最大位置が無いまま駆動し、機械端へ衝突する |
 | `HW-TBD-011` | 速度／加速度制限 | 最大角速度・角加速度が未定のまま駆動する |
-| `HW-TBD-035` | servoへ入れてよい電圧 | **[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。**`SERVO-01`は`M-12001`（公称5 V）から給電して使う。**台帳で解決済みへ移るまで、この行は未解決として数える**（状態は[台帳の HW-TBD-035](tbd-register.md#hw-tbd-035)） |
+| ~~`HW-TBD-035`~~ | ~~servoへ入れてよい電圧~~ | **解決済み（2026-12-02、[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)）。**`SERVO-01`は`M-12001`（公称5 V）から給電して使う。このgateは満たした。根拠と限界は[台帳の解決済み項目](tbd-register.md#解決済み項目)。荷重のある駆動を守るのは、この表の`HW-TBD-020`の電流と時間の上限である |
 | `HW-TBD-026` | SG90の電気的駆動条件（制御logic要件、PWM周期／rate、許容pulse幅範囲） | ESP32の3.3 V出力でSG90のlogic入力を確実に駆動できるかが未確認のまま配線する。PWM周期とpulse幅範囲も一般値で置くことになり、`HW-TBD-010`のcalibrationが基準を持たない |
 | `HW-TBD-017`／`PROTO-TBD-010` | 通信断の検知方式（heartbeat source、loss timeout） | 断を検知できず、fail-safeが起動しない |
 | `HW-TBD-018`／`PROTO-TBD-013` | 通信断時のfail-safe sequenceと**recovery／reconnect動作** | 断を検知しても取るべき動作が未定。復帰時の再有効化条件も未定なら、断から戻った直後に条件を満たさないまま駆動しうる。stale commandの拒否条件が未定なら、断の前後で受理すべきcommandを判別できない |
@@ -282,6 +282,15 @@ resetだけを決めても要求を満たさない。故障を検知できるか
 何を安全側の既定とするかも、この項目に含める。
 
 承認されるまで、安全状態は「未検証の動作出力を行わない」とする。
+
+製品build（featureなし）はservoの出力を有効にしない（`firmware/esp32/Cargo.toml`の`[features]`）。
+そのため上の項目のうち、開始mode、enableまでのdelay、Pi未接続時の動作、watchdog・panic・brownout reset後の動作、
+driver故障を検知したときの動作は、servoを駆動する製品buildができてから
+[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の作業リスト3の窓で取る。
+ただし[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の行がすべて解決するまで（`HW-TBD-019`はこの節が扱う行である）、製品buildでservoの出力を有効にしない。
+**製品buildの信号を、その条件が閉じる前にどの承認の下で取るか（servoをつながずに信号だけを取る形を含む）は、まだ決めていない。**
+#20の作業リスト3で決める。
+PWM driver初期化前のGPIO stateと、試験buildの起動時の波形をservoをつながずに取る窓は、[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)の作業リスト3で定める。
 
 ## 通信断時動作
 

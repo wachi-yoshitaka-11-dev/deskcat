@@ -986,7 +986,7 @@ worst-caseの値ではないため、実際の消費電流がtypを上回れば�
 **この積集合はservoを含まない。**`SERVO-01`は3.3 V railではなく5 Vのservo railから給電するため、
 この表の対象外である。**ただし対象外であることは、確認しなくてよいことを意味しない。**
 `PSU-SERVO-01`が供給する5 Vをservoへ入れてよいかは、
-**[tbd-register.md](tbd-register.md)の`HW-TBD-035`が追跡する**（2026-08-24に登録）。
+**[tbd-register.md](tbd-register.md#解決済み項目)の`HW-TBD-035`で決めた**（解決済み）。
 **この節でservoの入力電圧を判定しない。値も条件もここへ再掲しない。**
 
 **ESP32側も積集合の一員である。**この3.3 V railはESP-WROOM-32D module自身の`VDD33`でもあるため、
