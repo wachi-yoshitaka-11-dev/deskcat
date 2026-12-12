@@ -74,8 +74,9 @@ use deskcat_core::protocol::{
     AckStatus, Frame, Hello, HelloReason, Message, Outcome, ShowText, limits,
 };
 use deskcatd::serial::{
-    ConnectionState, DuplicatePolicy, OutstandingKind, PeerSession, Pump, Received, RetryOutcome,
-    SendError, SerialConfig, SerialDevice, Session, handle_frame, retry_due_requests,
+    ConnectionState, DuplicatePolicy, OutstandingKind, PORT_LOCKED_EXIT, PeerSession, Pump,
+    Received, RetryOutcome, SendError, SerialConfig, SerialDevice, Session, handle_frame,
+    retry_due_requests,
 };
 
 /// 呼び出し側の引数。
@@ -455,7 +456,7 @@ fn main() -> ExitCode {
         Ok(device) => device,
         Err(error) => {
             log::error!("openに失敗した: {error}");
-            return ExitCode::FAILURE;
+            return ExitCode::from(open_failure_exit_code(&error));
         }
     };
     log::info!("portを開いた");
@@ -665,6 +666,16 @@ mod logger {
     }
 }
 
+/// openの失敗の終了code。別の実行体（`deskcatd`など）がportのlockを持っていれば
+/// [`PORT_LOCKED_EXIT`]、それ以外は1。
+fn open_failure_exit_code(error: &std::io::Error) -> u8 {
+    if SerialDevice::is_port_locked(error) {
+        PORT_LOCKED_EXIT
+    } else {
+        1
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
@@ -672,6 +683,41 @@ mod tests {
     use deskcat_core::protocol::{Ack, Envelope, ErrorCode, decode_line};
 
     use super::*;
+
+    /// 一時fileのlockを別の`File`で持ったまま、`SerialDevice::open`が返すerrorを作る。
+    fn locked_open_error(name: &str) -> std::io::Error {
+        let path = std::env::temp_dir().join(format!(
+            "deskcat-{name}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let holder = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&path)
+            .expect("一時fileを作れる");
+        holder.try_lock().expect("1つ目のlockは取れる");
+        let config = SerialConfig::new(path.to_str().expect("utf-8 path"), 115_200).unwrap();
+        let Err(error) = SerialDevice::open(&config) else {
+            panic!("lockを持たれたportは開けない");
+        };
+        drop(holder);
+        let _ = std::fs::remove_file(&path);
+        error
+    }
+
+    /// portのlockが取れなければ75、それ以外のopenの失敗は1で終わる。
+    #[test]
+    fn a_locked_port_ends_with_the_lock_exit_code_and_other_open_errors_with_one() {
+        assert_eq!(
+            open_failure_exit_code(&locked_open_error("probe")),
+            PORT_LOCKED_EXIT
+        );
+        let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(open_failure_exit_code(&missing), 1);
+    }
 
     /// 窓で送る入力（module docの表）。
     const CJK: &str = "醐";

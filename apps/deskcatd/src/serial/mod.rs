@@ -86,7 +86,7 @@ pub mod transport;
 
 pub use config::{ConfigError, DuplicatePolicy, ReconnectPolicy, RetryPolicy, SerialConfig};
 pub use coordinator::{Received, RetryOutcome, handle_boot, handle_frame, retry_due_requests};
-pub use device::SerialDevice;
+pub use device::{PORT_LOCKED_EXIT, SerialDevice};
 pub use duplicate::{DuplicateHistory, Lookup};
 pub use ids::{IdAllocator, IdSpaceExhausted};
 pub use outbox::{Enqueued, Outbox};

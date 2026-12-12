@@ -121,9 +121,9 @@ use deskcat_core::protocol::{
     AckStatus, ErrorCode, FiniteF32, Frame, Hello, HelloReason, Message, Outcome, PlayMotion,
 };
 use deskcatd::serial::{
-    BootOutcome, ConnectionState, DuplicatePolicy, OutstandingKind, PeerSession, Pump, Received,
-    RetryOutcome, SendError, SerialConfig, SerialDevice, Session, Transport, handle_frame,
-    retry_due_requests,
+    BootOutcome, ConnectionState, DuplicatePolicy, OutstandingKind, PORT_LOCKED_EXIT, PeerSession,
+    Pump, Received, RetryOutcome, SendError, SerialConfig, SerialDevice, Session, Transport,
+    handle_frame, retry_due_requests,
 };
 
 /// 呼び出し側の引数。
@@ -471,6 +471,8 @@ struct Monitoring {
     probe: Option<PingProbe>,
     link_watch: LinkWatch,
     motion: Option<MotionDiagnostic>,
+    /// portのlockが取れずに止まったか。
+    port_locked: bool,
 }
 
 /// 空catalogに存在しない診断専用名。実行するfirmwareのcatalogが空であることを先に確認する。
@@ -710,14 +712,10 @@ fn random_sid_except(excluded: u32) -> std::io::Result<u32> {
     }
 }
 
-/// 診断は2つのPi sessionを作るので、両方ともOS乱数からsidを選ぶ（仕様§3.1）。
-fn initial_sid(motion_diagnostic: bool) -> std::io::Result<u32> {
-    if motion_diagnostic {
-        random_sid_except(0)
-    } else {
-        // 通常実行のPID由来のsidは既存の挙動として残す。
-        Ok(std::process::id())
-    }
+/// processを起こすたびにOS乱数からsidを選ぶ（`PROTO-TBD-011`の行。診断は2つ目のsessionも同じく選ぶ）。
+/// PIDを使うと、PIDが繰り返される環境で2回続けて走らせたとき、2回目の`hello`が今のsessionと同じ`sid`になる。
+fn initial_sid() -> std::io::Result<u32> {
+    random_sid_except(0)
 }
 
 impl LinkWatch {
@@ -963,8 +961,7 @@ fn main() -> ExitCode {
         }
     };
 
-    let sid = initial_sid(args.motion_expire_after_ms.is_some())
-        .map_err(|error| log::error!("診断の初期sidを選べない: {error}"));
+    let sid = initial_sid().map_err(|error| log::error!("初期sidを選べない: {error}"));
     let Ok(sid) = sid else {
         return ExitCode::FAILURE;
     };
@@ -985,6 +982,7 @@ fn main() -> ExitCode {
         motion: args
             .motion_expire_after_ms
             .map(|ms| MotionDiagnostic::new(sid, ms)),
+        port_locked: false,
     };
 
     // linkが切れて止まったか。切れたら再接続しないので、終了codeを失敗にする。
@@ -999,11 +997,12 @@ fn main() -> ExitCode {
         // （ENOENT／EACCES／EBUSY）をFatalにすると、復帰しようとしている場面で止まる。
         let mut device = match SerialDevice::open(&config) {
             Ok(device) => device,
-            // **別の実行体（`deskcatd`など）がportのlockを持っている。**開き直しを続けると、
-            // その実行体が終わった隙にこちらがportを取り、次に起こされた側を締め出す。すぐ止める。
+            // **別の実行体（`deskcatd`など）がportのlockを持っている。**開き直しを続けると、その実行体が
+            // 終わった隙にこちらがportを取り、次に起こされた側を締め出す。すぐ止める（集計はloopの外で出す）。
             Err(error) if SerialDevice::is_port_locked(&error) => {
                 log::error!("portは別の実行体が使っている。先に`deskcatd`を止める: {error}");
-                return ExitCode::FAILURE;
+                monitoring.port_locked = true;
+                break;
             }
             Err(error) => {
                 log::warn!("openに失敗した: {error}");
@@ -1104,16 +1103,21 @@ fn finish_run(
         log::info!("log出力の失敗: 0 件");
     }
 
-    if link_lost
+    let failed = link_lost
         || matches!(session.state(), ConnectionState::Stopped(_))
         || monitoring
             .motion
             .as_ref()
-            .is_some_and(|motion| motion.step != MotionStep::Done)
-    {
-        ExitCode::FAILURE
+            .is_some_and(|motion| motion.step != MotionStep::Done);
+    ExitCode::from(run_exit_code(monitoring.port_locked, failed))
+}
+
+/// 実行の終了code。portのlockが取れなければ[`PORT_LOCKED_EXIT`]、失敗なら1、それ以外は0。
+fn run_exit_code(port_locked: bool, failed: bool) -> u8 {
+    if port_locked {
+        PORT_LOCKED_EXIT
     } else {
-        ExitCode::SUCCESS
+        u8::from(failed)
     }
 }
 
@@ -1494,6 +1498,7 @@ mod simulator_tests {
             probe: None,
             link_watch: LinkWatch::new(),
             motion: Some(motion),
+            port_locked: false,
         };
         let mut wire = PartialWire { bytes: Vec::new() };
         for _ in 0..200 {
@@ -1593,6 +1598,41 @@ mod tests {
     use deskcatd::serial::{BootHandled, CorrelatedAck};
 
     use super::*;
+
+    /// 一時fileのlockを別の`File`で持ったまま、`SerialDevice::open`が返すerrorを作る。
+    fn locked_open_error(name: &str) -> std::io::Error {
+        let path = std::env::temp_dir().join(format!(
+            "deskcat-{name}-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let holder = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&path)
+            .expect("一時fileを作れる");
+        holder.try_lock().expect("1つ目のlockは取れる");
+        let config = SerialConfig::new(path.to_str().expect("utf-8 path"), 115_200).unwrap();
+        let Err(error) = SerialDevice::open(&config) else {
+            panic!("lockを持たれたportは開けない");
+        };
+        drop(holder);
+        let _ = std::fs::remove_file(&path);
+        error
+    }
+
+    /// portのlockが取れなかった実行は、他の失敗と分けて75で終わる（`link_stress.py`・`deskcatd`とそろえる）。
+    #[test]
+    fn a_locked_port_ends_with_the_lock_exit_code() {
+        let error = locked_open_error("serial-link");
+        assert!(SerialDevice::is_port_locked(&error));
+        assert_eq!(run_exit_code(true, false), PORT_LOCKED_EXIT);
+        assert_eq!(run_exit_code(true, true), PORT_LOCKED_EXIT);
+        assert_eq!(run_exit_code(false, true), 1);
+        assert_eq!(run_exit_code(false, false), 0);
+    }
 
     #[test]
     fn a_sent_hello_is_recorded_for_correlation() {
