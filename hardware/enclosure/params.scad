@@ -508,6 +508,9 @@ assert(LED_CLIP_FINGER_D / 2 - led_clip_tube_r() >= LED_CLIP_FINGER_GAP - 1e-6, 
 // 赤の穴の外の肉が LED_CLIP_TUBE_GAP より薄くなるときは、指の下の内の筒を、穴の区間（前の端から輪の前の面まで）だけ抜く（窓）。
 // 赤はつばを穴で締めず、後ろの輪と前の窓の縁の間で留める。白は穴の締まりで留めるので抜かない
 LED_CLIP_RED_WINDOW = led_clip_tube_r() - max(LED_CLIP_BORE_RED) / 2 < LED_CLIP_TUBE_GAP - 1e-6; // [計算] true
+LED_CLIP_BORE_SHRINK = 0.2; // [一般値] 縦の穴が設計より細く刷れる見込み（径）。白の試しの穴 5.2 に名目 5.0 の胴が締まって留まったことから見込んだ
+assert(min(LED_CLIP_BORE_RED) > LED_RED_FLANGE_D + LED_TOL + LED_CLIP_BORE_SHRINK + 1e-6,
+       str("赤の穴が、つばの径の上限に細く刷れる分を足した値より細い：", min(LED_CLIP_BORE_RED)));
 LED_CLIP_ENTRY_R = [(LED_D + LED_TOL) / 2 + LED_SEAT_PLAY[1], (LED_RED_FLANGE_D + LED_TOL) / 2 + LED_SEAT_PLAY[1]]; // [計算] [白, 赤] 3.1・3.5
 function led_clip_cone_l(bore, i) = (LED_CLIP_ENTRY_R[i] - bore / 2) / tan(LED_CLIP_CONE_A); // [計算] 面取りの長さ。i は 0 が白、1 が赤
 assert(max(LED_CLIP_ENTRY_R) <= led_clip_tube_r(), str("穴の面取りの前の端が、指の下の内の筒の外を越える：", LED_CLIP_ENTRY_R));
