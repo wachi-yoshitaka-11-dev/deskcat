@@ -417,15 +417,23 @@ impl PiLink {
                     hello.reason,
                     handled.outcome
                 );
-                send(vec![handled.reply], boot, health, uart);
                 // 新しいPi sessionの確立は、旧sessionの履歴を捨てる唯一の経路である。
-                // 別のsessionを置き換えたときは、servoも止める（起動後の最初の確立では止めない）。
-                if let HelloOutcome::Established { replaced, .. } = handled.outcome {
+                // 別のsessionを置き換え、その下で`boot`がACK済みだったときは、ACKを返す前にservoも止める。
+                // `boot`の状態は、下の`on_hello_accepted`で再開する前の、置き換えられる側のものを読む。
+                let established = match handled.outcome {
+                    HelloOutcome::Established { replaced, .. } => Some(replaced),
+                    _ => None,
+                };
+                if let Some(replaced) = established {
+                    let replaced_boot_established = boot.is_established();
                     match self.servo.as_mut() {
                         Some(path) => {
-                            if let Some(result) =
-                                stop_on_new_session(&mut self.motion_dispatch, path, replaced)
-                            {
+                            if let Some(result) = stop_on_new_session(
+                                &mut self.motion_dispatch,
+                                path,
+                                replaced,
+                                replaced_boot_established,
+                            ) {
                                 log::warn!(
                                     "servo_stop_on_new_session sid={sid} replaced={replaced:?}"
                                 );
@@ -439,6 +447,9 @@ impl PiLink {
                         }
                         None => self.motion_dispatch.on_new_session(),
                     }
+                }
+                send(vec![handled.reply], boot, health, uart);
+                if established.is_some() {
                     boot.on_hello_accepted(health, uart);
                 }
             }

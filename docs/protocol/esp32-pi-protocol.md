@@ -587,7 +587,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 1. 送信元の`sid`を現在のPi sessionとして記録する。
 2. 旧sessionのcommand ID追跡とduplicate履歴を、**現行session分として**破棄する。旧`sid`を直前の1件として、次の遷移まで覚える（§3.1）。
-3. 現在のPi sessionが在った（別のsessionを置き換えた）ときは、servoの出力を止める。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（通信断の後と同じ。再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない**（止めると、servoが一度も動けなくなる）。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
+3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつその下でESP32の`boot`がACK済みだった**ときは、servoの出力を止める。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（通信断の後と同じ。再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない**（止めると、servoが一度も動けなくなる）。`boot`がACKされていないsessionの下では`play_motion`を`stale_session`で拒むので、動いていたmotionは無く、止めない（止めると、ESP32を起動し直した直後にPiの実行体が入れ替わる順で、servoが止まったままになる）。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
 4. ACKを返す。
 5. §4.1の「`hello`による再開」に当たる場合は、自分の現在の`boot`を**同じ`(sid, id)`のまま**再送する。新しいPi sessionは、ESP32の`sid`を`boot`でしか承認できないためである。
 
@@ -608,7 +608,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 #### 遷移は完全な検証を通してから確定する
 
-session遷移は、duplicate履歴の破棄と実行中motionの停止という**取り消せない副作用**を伴う。
+session遷移は、duplicate履歴の破棄と、servoの出力の停止（手順3の条件のとき。ESP32を起動し直すまで戻らない）という**取り消せない副作用**を伴う。
 検証の途中で副作用を起こしてはならない。
 
 この手順が対象とするのは、**§8の手順7と手順8を通過し、現在sessionのduplicateではないと
@@ -624,14 +624,14 @@ session遷移は、duplicate履歴の破棄と実行中motionの停止という*
 4. Session権限とduplicateを照会する。処理済みなら保持結果を返して終了する。
 5. 未処理messageの`reason`と`sid`の整合を検証する。不整合なら`invalid_payload`で拒否する。
 6. 受理上限と遷移budgetを判定する（§8.1）。
-7. ここまで**すべて通った場合にだけ**遷移を確定し、履歴破棄とmotion停止を行う。
+7. ここまで**すべて通った場合にだけ**遷移を確定し、履歴破棄と、上の手順3の条件のときのservoの停止を行う。
 
 不正なenvelope、未対応version、不正payloadの`hello`／`boot`は、
 **session stateを一切変更せずに**拒否する。
 
 #### 遷移自体にも上限を設ける
 
-**ESP32は`hello`による遷移に上限とcooldownを設けない。**遷移のたびに実行中motionを止め（上の手順3）、duplicate履歴を捨てる。このため、2回の遷移をまたいで遅れて届いた旧`sid`の`startup`を受理すると（§3.1）、その旧sessionで処理済みだったcommandの遅れた再送を、もう一度処理しうる。
+**ESP32は`hello`による遷移に上限とcooldownを設けない。**遷移のたびにduplicate履歴を捨て、上の手順3の条件のときはservoを止める。このため、2回の遷移をまたいで遅れて届いた旧`sid`の`startup`を受理すると（§3.1）、その旧sessionで処理済みだったcommandの遅れた再送を、もう一度処理しうる。
 
 Piが`boot`で受ける遷移には、単位時間あたりの回数の上限とcooldownを設け、超過分は`rate_limited`で拒否してsession stateを変更しない。上限値とcooldownは`PROTO-TBD-012`で扱う。
 
@@ -1037,7 +1037,7 @@ Receiverは次を満たす。
 
 **受理上限は、session stateを変更する前に適用する。**
 
-`hello`／`boot`はsession遷移を起こし、duplicate履歴の破棄と実行中motionの停止を伴う。上限判定より先に遷移を確定させると、`sid`を変えた`hello`を高頻度で送るだけで、履歴破棄とmotion停止を繰り返し起こせる。上限超過で拒否されるはずのmessageが、拒否される前に副作用を残す。
+`hello`／`boot`はsession遷移を起こし、duplicate履歴の破棄を伴う。ESP32が受ける`hello`は、§5.1の手順3の条件のときservoの停止も伴う。上限判定より先に遷移を確定させると、`sid`を変えた`hello`を高頻度で送るだけで、履歴破棄とmotion停止を繰り返し起こせる。上限超過で拒否されるはずのmessageが、拒否される前に副作用を残す。
 
 したがって遷移は次の順で行う。
 
@@ -1176,7 +1176,7 @@ serial linkが切れても、ESP32 processが再起動していなければESP32
 
 1. Piがserial portを開き、新しい`sid`で`hello`を送信する（processの再起動なので`sid`を変える。§3）。
 2. ESP32が旧Pi sessionのcommand ID追跡とduplicate履歴を破棄し、旧`sid`を直前の1件として次の遷移まで覚える（§3.1）。
-3. ESP32が実行中のrelative motionを安全に停止する。
+3. 旧sessionの下で`boot`がACK済みだったなら、ESP32がservoの出力を止める（§5.1の手順3）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない。
 4. ESP32がACKを返す。**新しいPi processはESP32の`sid`をまだ承認していないため、このACKを`hello`の結果として受理しない（§6）。これは異常ではない。**
 5. ESP32が現在の`boot`を、同じ`(sid, id)`のまま再送する（§4.1の表、§5.1の手順5）。
 6. PiがそのbootでESP32 sessionを承認し（§10.1の手順2）、§10.1の手順3〜8（`boot`へのACK、`get_status`、実stateとdesired stateの比較、安全な状態設定command、古いrelative motionを再実行しないこと）へ進む。
@@ -1251,7 +1251,7 @@ Session境界のfixtureは、遷移の有無で期待結果が逆になる。set
 | 不正な`hello`と`boot`を両方向で交互に送り続ける | 各受信側が方向別の件数上限と送出budgetを独立に強制し、保持entryの合計が`PROTO-TBD-012`で定める二つの上限の和を超えない。どちらかの未使用枠で他方向の超過を受理しない |
 | `rate_limited`で拒否された`hello`をretry budgetまで再送 | budget満了後は終端として`protocol_fault`で報告する。cooldown経過を理由に無期限へ再送しない |
 | `sid`または`id`を復元できない`hello` | 相関ACKを構成せず`parse_errors`を増やす。送信側は§3.1の有限budgetで送出を止め、`protocol_fault`で報告し、sessionを確立しないままmotion commandを送らない |
-| `sid`を変えた`hello`の連続送信（ESP32が受ける） | 遷移の上限とcooldownを持たない。遷移のたびに直前の1件の`sid`を入れ替え、servoの出力を止める（§5.1の手順3）。起動後の最初の確立は、置き換えるsessionが無いので遷移に数えず、止めない |
+| `sid`を変えた`hello`の連続送信（ESP32が受ける） | 遷移の上限とcooldownを持たない。遷移のたびに直前の1件の`sid`を入れ替え、置き換えられるsessionの下で`boot`がACK済みだったときはservoの出力を止める（§5.1の手順3）。起動後の最初の確立は、置き換えるsessionが無いので遷移に数えず、止めない |
 | `sid`を変えた`boot`の連続送信（Piが受ける） | 遷移上限とcooldownにより`rate_limited`で拒否される |
 | 通常枠だけを使い切り、予約枠が残っている状態での`hello` | 予約分により受理される |
 | 受理上限に達した状態での処理済みcommandの正規retry | `rate_limited`にせず保持結果のreplay経路へ進む。保持ACKは残る正規retry quota内で§8.2の予約容量から送出し、非ACKの保持結果は§8.2の上限に従う |

@@ -98,7 +98,7 @@ fn a_session_that_replaces_another_stops_the_drive_and_clears_history() {
     );
 
     assert_eq!(
-        stop_on_new_session(&mut dispatch, &mut drive, Some(10)),
+        stop_on_new_session(&mut dispatch, &mut drive, Some(10), true),
         Some(Ok(()))
     );
     assert_eq!(drive.stops, 1);
@@ -117,7 +117,7 @@ fn a_failed_stop_is_returned() {
     let mut drive = FakeDrive::new(1);
 
     assert_eq!(
-        stop_on_new_session(&mut dispatch, &mut drive, Some(10)),
+        stop_on_new_session(&mut dispatch, &mut drive, Some(10), true),
         Some(Err(()))
     );
     assert_eq!(drive.stops, 1);
@@ -129,18 +129,21 @@ fn every_transition_calls_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 
-    stop_on_new_session(&mut dispatch, &mut drive, Some(10));
-    stop_on_new_session(&mut dispatch, &mut drive, Some(11));
+    let _ = stop_on_new_session(&mut dispatch, &mut drive, Some(10), true);
+    let _ = stop_on_new_session(&mut dispatch, &mut drive, Some(11), true);
 
     assert_eq!(drive.stops, 2);
 }
 
 /// 止めた後の`play_motion`は、出力の口の`admit`が`Busy`で拒む。
+///
+/// **fakeの約束を確かめるだけである。**firmwareの`ServoPath::admit`が`stop`の後に`Busy`を返すことは、
+/// このtestでは確かめていない。
 #[test]
 fn after_the_stop_a_new_motion_is_refused_by_the_drive() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
-    stop_on_new_session(&mut dispatch, &mut drive, Some(10));
+    let _ = stop_on_new_session(&mut dispatch, &mut drive, Some(10), true);
 
     assert_eq!(
         play(&mut dispatch, 11, 1, || drive.admit()),
@@ -154,10 +157,31 @@ fn the_first_session_after_start_does_not_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 
-    assert_eq!(stop_on_new_session(&mut dispatch, &mut drive, None), None);
+    assert_eq!(
+        stop_on_new_session(&mut dispatch, &mut drive, None, true),
+        None
+    );
     assert_eq!(drive.stops, 0);
     assert_eq!(
         play(&mut dispatch, 10, 1, || drive.admit()),
+        MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
+    );
+}
+
+/// 置き換えでも、置き換えられる側のsessionの下で`boot`がACKされていなければ止めない。
+/// そのsessionの下では`play_motion`が`stale_session`で拒まれ、動いていたmotionは無い。
+#[test]
+fn replacing_a_session_whose_boot_was_not_acknowledged_does_not_stop() {
+    let mut dispatch = dispatch();
+    let mut drive = FakeDrive::new(0);
+
+    assert_eq!(
+        stop_on_new_session(&mut dispatch, &mut drive, Some(10), false),
+        None
+    );
+    assert_eq!(drive.stops, 0);
+    assert_eq!(
+        play(&mut dispatch, 11, 1, || drive.admit()),
         MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
     );
 }

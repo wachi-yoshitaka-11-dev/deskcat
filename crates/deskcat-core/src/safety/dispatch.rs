@@ -16,21 +16,29 @@ use crate::safety::{
     CommandSource, DedupOutcome, Drive, MotionCatalog, MotionDedup, MotionRequest, Rejection,
 };
 
-/// 新しいPi sessionの確立で、旧sessionの履歴を捨て、**別のsessionを置き換えたときだけ**`drive.stop()`を呼ぶ。
+/// 新しいPi sessionの確立で、旧sessionの履歴を捨てる。`drive.stop()`を呼ぶのは、**別のsessionを置き換え、
+/// かつ置き換えられる側のsessionの下でESP32の`boot`がACK済みだったとき**だけである。
 ///
 /// `replaced`は[`crate::protocol::HelloOutcome::Established`]の`replaced`（置き換えた直前のPi `sid`）を渡す。
-/// 起動後の最初の確立（`None`）では止めない。止めると、servoが一度も動けなくなる。
+/// `replaced_boot_established`は、置き換えられる側のsessionの下で`boot`がACK済みだったか（この`hello`を
+/// 処理する前の状態）を渡す。
+/// - 起動後の最初の確立（`replaced`が`None`）では止めない。止めると、servoが一度も動けなくなる。
+/// - `boot`がACKされていないsessionの下では、[`MotionDispatch::handle`]が`play_motion`を`stale_session`で
+///   拒むので、動いていたmotionは無い。止めると、ESP32を起動し直した直後にPiの実行体が入れ替わる順
+///   （再開の`hello`の後に新しい`boot`を見て終わり、起こし直される）で、servoが止まったままになる。
 ///
 /// 止めた後に新しいmotionを受けないのは、出力の口（`Drive`を実装する側）の`admit`が持つ。
 /// firmwareの`ServoPath`は`stop`の後に戻らず、ESP32を起動し直すまで動かない（通信断の後と同じ）。
 /// **`stop`の失敗は握りつぶさず返す**（試し直しは呼び出し側の`StopLatch`）。止めなかったときは`None`。
+#[must_use = "止めの失敗を握りつぶさず、logへ残して試し直す"]
 pub fn stop_on_new_session<D: Drive>(
     dispatch: &mut MotionDispatch,
     drive: &mut D,
     replaced: Option<u32>,
+    replaced_boot_established: bool,
 ) -> Option<Result<(), D::StopError>> {
     dispatch.on_new_session();
-    replaced.map(|_| drive.stop())
+    (replaced.is_some() && replaced_boot_established).then(|| drive.stop())
 }
 
 /// Pi sessionと`ESP32` bootの現在状態。firmwareが受信ごとに渡す。
