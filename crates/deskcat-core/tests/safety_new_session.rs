@@ -123,9 +123,9 @@ fn a_failed_stop_is_returned() {
     assert_eq!(drive.stops, 1);
 }
 
-/// 遷移が続いても、そのたびに`stop`を呼ぶ。
+/// 出力の口がmotionを受けたことがあれば、遷移が続いても、そのたびに`stop`を呼ぶ。
 #[test]
-fn every_transition_calls_stop() {
+fn every_transition_after_a_motion_was_admitted_calls_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 
@@ -168,10 +168,9 @@ fn the_first_session_after_start_does_not_stop() {
     );
 }
 
-/// 置き換えでも、置き換えられる側のsessionの下で`boot`がACKされていなければ止めない。
-/// そのsessionの下では`play_motion`が`stale_session`で拒まれ、動いていたmotionは無い。
+/// 置き換えでも、出力の口が一度もmotionを受けていなければ止めない（出力は動いていない）。
 #[test]
-fn replacing_a_session_whose_boot_was_not_acknowledged_does_not_stop() {
+fn replacing_a_session_before_any_motion_was_admitted_does_not_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 
