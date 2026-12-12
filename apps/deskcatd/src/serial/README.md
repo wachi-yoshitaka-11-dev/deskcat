@@ -71,7 +71,7 @@ linkの上で起きたerrorである。openの`ENOENT`／`EACCES`／`EBUSY`はUS
 `Session::begin_reconnect()`が`None`を返すまで単純に再試行する。
 
 **ただし、portのlockが取れなかった失敗（`SerialDevice::is_port_locked`）は再試行しない。**別の実行体がportを
-使っている。開き直しを続けると、その実行体が終わった隙にportを取り、次に起こされた`deskcatd`を締め出す。
+使っている。開き直しを続けると、その実行体が終わった隙にportを取り、次に起こされた`deskcatd`を締め出す。examplesはこのとき終了code 75（`PORT_LOCKED_EXIT`）で終わる。
 
 ## examplesをPiでbuildする前に
 

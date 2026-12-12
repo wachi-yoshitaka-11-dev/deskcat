@@ -67,7 +67,7 @@
 //! `--duplicate-capacity`と`--duplicate-retention-ms`（`boot`のduplicate履歴の保持件数と
 //! 保持期間）も同じ理由で必須である。正本は`PROTO-TBD-005`で未確定である。
 //!
-//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了codeで終わる。
+//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了code（1）で終わる。portのlockが取れなければ（`deskcatd`が動いている）75で終わる。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
 //! ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。**`pings_sent`と`ping_acks`が等しく、
@@ -715,7 +715,7 @@ fn random_sid_except(excluded: u32) -> std::io::Result<u32> {
 /// processを起こすたびにOS乱数からsidを選ぶ（`PROTO-TBD-011`の行。診断は2つ目のsessionも同じく選ぶ）。
 /// PIDを使うと、PIDが繰り返される環境で2回続けて走らせたとき、2回目の`hello`が今のsessionと同じ`sid`になる。
 fn initial_sid() -> std::io::Result<u32> {
-    random_sid_except(0)
+    deskcatd::sid::sid_from_os()
 }
 
 impl LinkWatch {
@@ -1601,25 +1601,31 @@ mod tests {
 
     /// 一時fileのlockを別の`File`で持ったまま、`SerialDevice::open`が返すerrorを作る。
     fn locked_open_error(name: &str) -> std::io::Error {
-        let path = std::env::temp_dir().join(format!(
+        /// 一時fileを、panicしても消す。
+        struct TempPath(std::path::PathBuf);
+        impl Drop for TempPath {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_file(&self.0);
+            }
+        }
+
+        let temp = TempPath(std::env::temp_dir().join(format!(
             "deskcat-{name}-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
-        ));
+        )));
+        // 既に在るpath（symlinkを含む）は開かない。
         let holder = std::fs::File::options()
             .read(true)
             .write(true)
-            .create(true)
-            .truncate(true)
-            .open(&path)
-            .expect("一時fileを作れる");
+            .create_new(true)
+            .open(&temp.0)
+            .expect("一時fileを新しく作れる");
         holder.try_lock().expect("1つ目のlockは取れる");
-        let config = SerialConfig::new(path.to_str().expect("utf-8 path"), 115_200).unwrap();
+        let config = SerialConfig::new(temp.0.to_str().expect("utf-8 path"), 115_200).unwrap();
         let Err(error) = SerialDevice::open(&config) else {
             panic!("lockを持たれたportは開けない");
         };
-        drop(holder);
-        let _ = std::fs::remove_file(&path);
         error
     }
 

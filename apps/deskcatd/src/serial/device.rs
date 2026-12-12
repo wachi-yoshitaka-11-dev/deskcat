@@ -113,6 +113,13 @@ impl fmt::Display for PortLocked {
 
 impl std::error::Error for PortLocked {}
 
+/// portのlockが取れずに終わる実行体の終了code。
+///
+/// 75はsysexitsの`EX_TEMPFAIL`（一時的な失敗。少し待てばまた試せる）で、`deskcatd`の
+/// `EXIT_SESSION_REDO`（同じ75）も、lockの失敗もその意味に合う。値が同じなので、終了codeだけでは
+/// 2つを見分けない（見分けはlogで）。`scripts/link_stress.py`の`PORT_LOCKED_EXIT`も同じ値である。
+pub const PORT_LOCKED_EXIT: u8 = 75;
+
 /// `path`を読み書きで開き、排他のlockを取って返す。
 ///
 /// **unix専用である**（`O_NOCTTY`と、fdから[`serial2::SerialPort`]を作ること）。`deskcatd`はunix向けである。
@@ -124,13 +131,6 @@ impl std::error::Error for PortLocked {}
 ///
 /// 開けなければ、その下層のerrorを返す。別の実行体がlockを持っていれば、
 /// [`SerialDevice::is_port_locked`]が真になるerrorを返す。
-/// portのlockが取れずに終わる実行体の終了code。
-///
-/// 75はsysexitsの`EX_TEMPFAIL`（一時的な失敗。少し待てばまた試せる）で、`deskcatd`の
-/// `EXIT_SESSION_REDO`（同じ75）も、lockの失敗もその意味に合う。値が同じなので、終了codeだけでは
-/// 2つを見分けない（見分けはlogで）。`scripts/link_stress.py`の`PORT_LOCKED_EXIT`も同じ値である。
-pub const PORT_LOCKED_EXIT: u8 = 75;
-
 pub(crate) fn lock_port(path: &Path) -> io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt as _;
 
