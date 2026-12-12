@@ -290,7 +290,22 @@ driver故障を検知したときの動作は、servoを駆動する製品build�
 ただし[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の行がすべて解決するまで（`HW-TBD-019`はこの節が扱う行である）、製品buildでservoの出力を有効にしない。
 **製品buildの信号を、その条件が閉じる前にどの承認の下で取るか（servoをつながずに信号だけを取る形を含む）は、まだ決めていない。**
 #20の作業リスト3で決める。
-PWM driver初期化前のGPIO stateと、試験buildの起動時の波形をservoをつながずに取る窓は、[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)の作業リスト3で定める。
+### reset中のSERVO-PWMの読み（#801）
+
+[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)の作業リスト3の立ち会いの窓で、[HW-TBD-027の証拠契約](tbd-register.md#hw-tbd-027の証拠契約)の項目4を取る。
+窓の間はservoをつながない。行う前に、その回の実行承認を取る。
+
+**状態：**servoのplugは挿さない。`PSU-BENCH-01`の出力はOFFで、`M-12001`のACは抜く。Piはつながない。
+ESP32はPCのUSBだけ。板は[組み直した配置](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)（`SERVO-PWM`のpull-downは`R3`）。
+**組み直しの結線表の`X4`の`B1 D7`側と`X5`の`B1 −30`側が抜いてあり（既定の状態）、どちらの板の外の端にも何も付いていない**
+ことを現物で見て記録する。そうでなければ抜く・外す。確かめられなければ、ここで止める。
+
+1. **読む。**ESP32をUSBで給電し、人が`EN`を押し続けてresetに保持した状態で、`R3`の両足の間を`DT830B`（DC 20 Vレンジ）で読む。
+   赤の棒を`R3`のGPIO27側の足（`B1 L22`。`SERVO-PWM`の節点）に、黒の棒を`R3`のGND側の足（`B1 −22`）に当て、
+   棒が隣の穴の足に触れていないことを見て読む。値と、測定条件を満たしたこと（servo未接続、servo電源なし、reset保持、
+   この節点にほかの入力（servo、`MEAS-02`）がつながっていない）を記録する。判定閾値は`HW-TBD-026`が決まるまで確定しないため、この値だけでLowと結論しない。
+2. **終わりの状態：**ESP32のUSBを抜いてある。servoのplugは挿していない。`PSU-BENCH-01`の出力はOFF。`M-12001`のACは抜いてあり、
+   Piはつながっていない。`X4`・`X5`は既定の状態のまま。これを現物で見て記録する。
 
 ## 通信断時動作
 
