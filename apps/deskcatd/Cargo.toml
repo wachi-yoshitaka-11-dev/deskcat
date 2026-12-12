@@ -60,11 +60,11 @@ log = "0.4"
 # `SerialPort::pair()`（PTYを使ったtest）と`Settings::as_termios_mut()`（`CLOCAL`）に要る。
 serial2 = { version = "0.2.38", features = ["unix"] }
 
-# errno定数を数値で埋め込まないためだけに使う。`serial2`が既に引いているため
+# errno定数とopenのflagを数値で埋め込まないためだけに使う。`serial2`が既に引いているため
 # **build graphは増えない**が、直接使う以上は明示する。
 #
-# - 必要性: 切断時のerrno（`EIO`／`ENXIO`／`ENODEV`）を名前で書く。`5`／`6`／`19`と
-#   書くと、どのheaderの値なのかがcodeから消える
+# - 必要性: 切断時のerrno（`EIO`／`ENXIO`／`ENODEV`）と、portを開くときのflag（`O_NOCTTY`／
+#   `O_NONBLOCK`）を名前で書く。数値で書くと、どのheaderの値なのかがcodeから消える
 # - 公式性: https://github.com/rust-lang/libc / https://crates.io/crates/libc。rust-lang organization
 # - 保守状況: rust-lang本体が維持している
 # - target と toolchain: 対象とするunix系を覆う

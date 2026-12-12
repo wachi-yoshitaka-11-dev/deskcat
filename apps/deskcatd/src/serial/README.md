@@ -70,6 +70,9 @@ linkの上で起きたerrorである。openの`ENOENT`／`EACCES`／`EBUSY`はUS
 一時的なものだが、`classify`はこれらを`Fatal`にする。再接続のloopは、openの失敗を
 `Session::begin_reconnect()`が`None`を返すまで単純に再試行する。
 
+**ただし、portのlockが取れなかった失敗（`SerialDevice::is_port_locked`）は再試行しない。**別の実行体がportを
+使っている。開き直しを続けると、その実行体が終わった隙にportを取り、次に起こされた`deskcatd`を締め出す。
+
 ## examplesをPiでbuildする前に
 
 下の2つのexample（`show_text_probe`・`serial_link`）は`deskcatd`のexampleであり、`deskcatd`の依存

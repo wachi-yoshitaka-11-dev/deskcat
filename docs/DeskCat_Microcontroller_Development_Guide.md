@@ -1550,8 +1550,9 @@ Pi から目標角だけを受け、ESP32 が一定周期で補間する構造�
   受理済みコマンドへの ACK でも成立すること
 - **`hello` の `reason` と `sid` の対応**を検証する
   - ESP32 が受理するのは `startup` だけである。`port_reopen`／`resync` は `invalid_payload` で拒否する
+  - 直前の1件の `sid` の `hello` は、`reason` によらず先に `stale_session` で拒否する
   - `startup` は**新しい `sid`** を使う。現在の `sid` と同じ `startup` は、処理済みの再送でなければ
-    `invalid_payload` で拒否する。直前の1件の `sid` の `startup` は `stale_session` で拒否する
+    `invalid_payload` で拒否する
   - いずれの拒否でも、**session state と duplicate 履歴を変更しない**
   - host と firmware が同じ fixture で同じ判定になること
 - 受理上限と送出上限が働き、`status` と安全 event の帯域が枯渇しない
