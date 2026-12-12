@@ -267,7 +267,7 @@ def render_svg(wires):
     notes = [("#444", wrap_note("細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md。赤の破線＝TBD。"
                                 "描かない物：#18 の試験だけの物（端子台S、PSU、試験用の負荷、試験用の shunt。PROTO-02 の R20 とは別）。"))]
     notes += [("#c00", wrap_note(f"{tid}: {what}")) for tid, _a, _b, what in TBD]
-    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`通電前の配線確認手順`の R20 と X5 の行を通す（HW-TBD-038 は解決済み）。"))]
+    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（HW-TBD-038 は解決済み）。"))]
     n_lines = sum(len(ls) for _c, ls in notes)
     OX, OY, W, H = 200, 20, 1220, LEGEND_Y + 14 * n_lines + 10
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="sans-serif">',
