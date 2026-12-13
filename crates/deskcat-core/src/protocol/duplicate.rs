@@ -6,8 +6,7 @@
 //!
 //! # このmoduleに置く理由
 //!
-//! host（`apps/deskcatd`の`serial`）とfirmware（`crate::safety`経由）の両方が同じ実装を使うため、
-//! 両方が依るこのmoduleに置く。`apps/deskcatd`の`serial`は`deskcatd::serial::duplicate`としてre-exportしている。
+//! `apps/deskcatd`の`serial`は`deskcatd::serial::duplicate`としてre-exportしている。
 //! 値は呼び出し側から受け取るので、`PROTO-TBD-005`の値を先取りしない。
 //!
 //! `no_std`で使うために、entryの表は`alloc`の`BTreeMap`である。表の並び順には頼らない（捨てる順は`order`が持つ）。

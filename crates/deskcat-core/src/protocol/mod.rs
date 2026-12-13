@@ -29,10 +29,9 @@
 //! - Pi 側が持つ ESP32 peer の session state（`apps/deskcatd`の`serial`）、受理budget
 //! - hardwareに依存する値と処理
 //!
-//! duplicate履歴は、host（`apps/deskcatd`の`serial`）とfirmware（`crate::safety`経由）が同じ実装を使うために、
-//! このmoduleに置く。保持件数と保持期間は呼び出し側から受け取るので、`PROTO-TBD-005`の値を先取りしない。
+//! duplicate履歴の保持件数と保持期間は呼び出し側から受け取るので、`PROTO-TBD-005`の値を先取りしない。
 //! **履歴をいつ照会し、いつ破棄するか（session state）は、所有者（`apps/deskcatd`の`serial`の
-//! `PeerSession`、firmwareのsession）が持つ。**
+//! `PeerSession`）が持つ。**
 //!
 //! # 例
 //!

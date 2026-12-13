@@ -991,7 +991,7 @@ Receiverは次の手順で動作する。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら**受理budgetを消費せず**に拒否する。応答するかどうかは方向による。Pi→ESP32のACK-required requestと未知typeは、identityを復元できる場合に`(reply_sid, reply_to)`付きの拒否ACKを返し、復元できない場合は計数だけを行う。ESP32→Piでは、未知typeとeventは応答せず計数だけを行い、identityを復元できる`boot`のschema不正には相関ACKを返す（§3、§4.1）。
 8. **session権限を判定し、そのうえでduplicate履歴を非破壊で照会する。**未知typeは手順7で`unknown_type`として拒否済みであり、この手順へ到達しない（§3）。
    - 送信元`sid`がretired session（ESP32では直前の1件のPi `sid`）なら`stale_session`で拒否する。**保持した結果を返さない。**
-   - 送信元`sid`が現在のsessionなら、`(sid, id)`が処理済みかを照会する（`play_motion`は、受けた最大の`id`以下なら`duplicate_expired`で拒んで終了する。§9）。処理済みなら保持した結果のreplay経路へ進んで終了する。受理budgetもcooldownも消費しない。ただし**非ACKの保持結果を送出すること自体は§8.2の送出上限の対象**とする。保持ACKは§8.2の正規retry quota内で予約容量から送出し、quota超過分は抑制する。
+   - 送信元`sid`が現在のsessionなら、`(sid, id)`が処理済みかを照会する（`play_motion`は、受けた最大より大きい`id`なら最大を進め、最大以下なら`duplicate_expired`で拒んで終了する。§9）。処理済みなら保持した結果のreplay経路へ進んで終了する。受理budgetもcooldownも消費しない。ただし**非ACKの保持結果を送出すること自体は§8.2の送出上限の対象**とする。保持ACKは§8.2の正規retry quota内で予約容量から送出し、quota超過分は抑制する。
    - 送信元`sid`が未知の場合、`hello`／`boot`は手順9へ進める。それ以外は`stale_session`で拒否する。
    - ただし**方向が逆のsession確立messageは、この判定より前に拒否する。**`hello`はPi→ESP32、`boot`はESP32→Piに限る。ESP32が受けた`boot`、Piが受けた`hello`は、typeとしては既知でもその方向では定義されていない。`unknown_type`で拒否し`unknown_types`を増加させる。**duplicate照会もsession遷移も行わない。**`stale_session`で扱うと、遷移候補として手順9以降へ進み、duplicate履歴の破棄とmotion停止を起こしうる。
 
@@ -1127,7 +1127,6 @@ Draft 2のpolicy:
 - 通常commandが明示的な`rate_limited`を受けた場合、そのrequestは最終的に拒否された
   ものとして扱う。同じ`(sid, id)`をretryせず、cooldown後に改めて要求する場合は
   新しい`id`を割り当てる。ACKが無い場合の1回retryとは区別する。
-- **Piは`play_motion`を追跡も再送もしない**（その動きは行われないことがある）。
 - **ESP32は`play_motion`の結果を保持せず、現在のsessionで受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む（同じ`(sid, id)`の再送、`busy`の後の再送を含む）。拒否した`play_motion`でも最大の`id`を進める。最大の`id`は新しいPi sessionの確立で戻す。改めて要求するときは新しい`id`を割り当てる。
 - 同じ`(sid, id)`を再利用する。
 - `id`が上限に達した送信側は、新しい`(sid, id)`を作らない（§3）。**未ACK messageの再送は同じ
@@ -1332,7 +1331,7 @@ PiとESP32が同じ実装を共有していない（Pi側は`apps/deskcatd`の`P
 共有fixtureは両側が同じfileを読んで合格することを求めるが、両側で同じ形のstateを駆動する入口が無いため、1つのfileを両側で走らせる形を作れない。
 
 したがって**この節はまだ「両側が検証済み」の根拠にならない。**現時点で確定したのは、共有fixtureの3群について、
-**host workspaceのRust実装**が合格することである。#10が実装した受信器と`DuplicateHistory`はfirmwareからもpath dependencyで使うが
+**host workspaceのRust実装**が合格することである。#10が実装した受信器はfirmwareからもpath dependencyで使うが
 （[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）、根拠はcross compileが通ることまでであり、
 **実機上でのfixture実行はまだ行っていない。**`v: 1`が確定版を意味するのは、共有fixtureの3群に両側のparserが合格し、
 Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定後に作って合格した時点である（[§11](#11-versioning)）。
