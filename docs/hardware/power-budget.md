@@ -28,7 +28,7 @@
 ## 電源rail構成案
 
 この図はarchitecture案であり、最終配線図でも通電許可でもない。
-単一入力源の案は維持する。単一ACアダプターへの限定は撤回済みだが、複数構成の採用は決めていない。
+電源は単一入力源（`M-12001`）の1系統に決めた（所有者の決定、2026-12-13。記録は[#809のコメント（7667854062）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7667854062)）。
 [決定日・撤回理由と旧記述](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#電源rail構成案の旧記述)を参照する。
 
 ```text
@@ -1992,7 +1992,7 @@ brownout・resetの有無を見るために使う。connector定格の判定に�
 
 - **規則:** 経路の上限は、`経路部品と定格`表の定格の最小値の80%とする（上記）。値はその表が持ち、ここへ写さない。
 - **対象:** 入力電源、線材とcable、端子台と嵌合接点、保護部品、測定用shuntを含み、5 Vの往路とGNDの戻りの両方を数える。この表の最小値が幹線だけを見るのか分岐も含むのかは、同表の`CABLE-PI-PWR-01`行のとおり未定である（`HW-TBD-022`）。
-- **前提:** 電源は1系統として扱う（[#3の決定2](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3#issuecomment-5863139535)）。机上の作業の前提であり、最終の決定ではない。1系統かservo用を分けるかは、[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)のservo電流の実測の後に[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で決める。ESP32の給電経路は案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節）。分けた場合は、系統ごとにこの規則を当て直す。[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`3. 電源`の「独立5 Vサーボ電源」との関係は、電源の最終の決定（#405）で人間が決める。
+- **前提:** 電源は1系統に決めた（所有者の決定、2026-12-13。記録は[#809のコメント（7667854062）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7667854062)）。ESP32の給電経路は案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節）。
 - **判定量:** 定常電流。測定点と読みの確かさは[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で定める。
 - **根拠にしないもの:** 同表に未確定の行が残る間の上限値（確定値として扱わない）。connectorの一般定格。この定義があること自体（段階Cのgateを開かない）。
 - **未確定の行の解消**は、段階Cの初回通電の前提として扱う（`サーボ接続前`の「`経路部品と定格`表に未確定の行が残っていない」）。追跡は[tbd-register.md](tbd-register.md)の各行が持つ。
