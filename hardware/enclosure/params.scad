@@ -357,7 +357,7 @@ REAR_LIP_TAB_Y0 = BODY_IN.y - REAR_LIP_TAB;       // [計算] 舌の前の面
 LIP_FIT = 0.15;        // [選択] 後ろの壁と頭の背のふたの、差し込む縁の外の面の隙
 REAR_LIP_LEG_X = [LIP_FIT, BODY_IN.x - LIP_FIT - REAR_LIP_T];   // [計算] 左右の脚の左の面
 REAR_LIP_H = BODY_IN.z - LID_LIP - FIT;           // [計算] 上は、ふたの差し込みの縁の下で止める
-REAR_LIP_TAB_H = REAR_LIP_H - 1;                  // [計算] 舌の上の端。下の辺を支点に倒して入れても、ふたの縁（BODY_IN.z − LID_LIP）に届かない高さ
+REAR_LIP_TAB_H = REAR_LIP_H - 1;                  // [計算] 舌の上の端。後ろの壁は y の向きにまっすぐ差し込む。下の辺を支点に倒して入れても、ふたの縁（BODY_IN.z − LID_LIP）に届かないよう 1 下げる
 // ESP32 の USB の線：プラグの先で上へ立ち上げ、線の束の上とふたの縁の下の間（USB_ROUTE_Z）を、
 // 左の壁ぞいに後ろの開口へ引く（判断：TL）。線の重さをプラグに掛けないよう、プラグの先に床から立てる
 // 受け（USB_FORK）を置き、左の壁の内側の爪（USB_CLAW）で支える。爪はふたに付けない（ふたを開けるとプラグを引くため）。
