@@ -13,7 +13,7 @@ use serde::Deserialize;
 const FRAMING: &str = include_str!("fixtures/framing.json");
 
 /// このtestが解釈できるfixture file形式のversion。
-const SUPPORTED_FIXTURE_SCHEMA: u32 = 1;
+const SUPPORTED_FIXTURE_SCHEMA: u32 = 2;
 
 #[derive(Deserialize)]
 struct FramingDoc {

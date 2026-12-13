@@ -4,8 +4,6 @@
 //! [`crate::protocol::decode_line`]へ渡す。**`decode_line`が`&str`を取るため、byte列から`str`への
 //! 境界はここにある。**
 //!
-//! # 分類であって、送出の判断ではない
-//!
 //! [`Rejection`]は§7の分類を持つだけで、`(sid, id)`を持たない。
 //!
 //! # 例
@@ -82,7 +80,7 @@ pub struct Rejection {
 }
 
 impl Rejection {
-    /// 相手へ返す分類（§7）。
+    /// 分類（§7）。
     #[must_use]
     pub const fn code(&self) -> ErrorCode {
         self.error.code()

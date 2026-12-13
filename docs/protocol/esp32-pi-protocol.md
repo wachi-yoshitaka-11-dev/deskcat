@@ -336,7 +336,7 @@ ESP32は、Protocol taskの準備完了後に、起動ごとに1回だけ送信�
 | `out_of_range` | `out_of_range`で拒否した件数 |
 | `stale_sessions` | §5.1の`stale_session`拒否 |
 | `hardware_unavailable` | `hardware_unavailable`で拒否した件数。§7のとおり、対象hardwareの初期化が完了していない状態で受けたdisplay／motion commandに返す。**`busy`と合算しない。**`busy`は待てば受け付けられる状態であり、区別できなければ「待てば直る」と「待っても直らない」を外から見分けられない |
-| `duplicate_expired` | `duplicate_expired`で拒否した件数。codeの意味は§7が定める。`play_motion`では、受けた最大の`id`以下の`id`で発火する（§9）。**それ以外の発火条件は未確定である。**§9の`TBD`「Duplicateが保持履歴より古い場合の動作」と、履歴の保持期間・件数・evict後の扱い（`PROTO-TBD-005`）で決まる。**このcounterはそれらの値を先取りしない** |
+| `duplicate_expired` | `duplicate_expired`で拒否した件数。codeの意味は§7が定める。`play_motion`の受けた最大の`id`以下の`id`で発火する（§9） |
 | `session_switches` | §5.1の実際に発生したsession遷移 |
 | `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数。**§8.2で集約・抑制した拒否応答と、送出上限を超えた`hello`の保持ACKを含む。内訳が必要になった時点でfieldを分割する（`PROTO-TBD-006`） |
 
@@ -406,7 +406,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 - event（`head_touched`、`tapped`、`shaken`、`environment`）を送る。
 - 通信断の見張りを始める（§5.7）。
 
-`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚える。ACKが`ok`なら、`get_status`を送って実stateを取得する（§4.1、§10.2）。
+`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚える。ACKが`ok`なら、`get_status`を1回送って実stateを取得する（§4.1、§10.2）。
 
 #### 現在sessionで未処理の`hello`
 
@@ -683,17 +683,15 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | `invalid_envelope` | 必須fieldまたはtop-level typeが不正 |
 | `invalid_payload` | Type固有payloadが不正 |
 | `out_of_range` | 上限のある値が許容範囲外 |
-| `line_too_long` | 受信lineが設定した最大長を超過 |
 | `busy` | 上限のあるresourceがcommandを受け入れられない |
 | `hardware_unavailable` | 必要なhardwareの準備が未完了 |
-| `duplicate_expired` | 保持履歴から失われたduplicateを安全に再実行できない。`play_motion`では、このsessionで受けた最大の`id`以下の`id`である（§9） |
+| `duplicate_expired` | duplicateを安全に再実行できない。`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
 | `rate_limited` | 単位時間あたりの受理上限、または[Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
 | `stale_session` | 現在のsessionとして承認されていない`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む） |
 
 次の2 codeは、返す条件を個別に定める。
 
-- `line_too_long`は、相手へ返さない。overflowを検知した行からは`(sid, id)`を取り出さず（§8の手順6）、
-  `oversize_lines`の計数だけを行う。相関できない拒否応答は送信側が対応付けられず、§8.2の送出帯域だけを消費する。
+- `line_too_long`は、相手へ返さない（§8の手順6）。
   送信側は、上限を超える行を送る前に自分で拒む（`deskcat_core::protocol::encode_line`）。
 - `hardware_unavailable`は、対象hardwareの初期化が完了していない状態で受けた
   display／motion commandに返す。`busy`と混同しない。`busy`は初期化済みのresourceが
@@ -870,9 +868,7 @@ Draft 2のpolicy:
 受け入れ前の`TBD`:
 
 - ACK timeout
-- 保持件数と期間
 - ~~Integer wrapの処理~~（envelopeの`id`は§3で確定した。wrapさせず、上限で新しい`(sid, id)`を要する送出を止める。**残るのは`status.payload.protocol`のcounterの幅と飽和時の扱いである。**§3の型表はenvelope fieldだけを対象とし、§4.6もcounterの幅とoverflow時の動作を規定していない。連続運転では`id`と同じ桁で到達するため、「最終status field」を扱う`PROTO-TBD-006`の範囲とする）
-- Duplicateが保持履歴より古い場合の動作（`play_motion`を除く）
 - ACKを必要とするmessage
 - 衝突許容確率（生成方法はESP32側とPi側の両方を§13の`PROTO-TBD-011`の行で確定した。**残るのは衝突許容確率である。**）
 
@@ -1083,6 +1079,7 @@ Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定
 | 2026-12-07 | Draft 2 shared fixture scope | [Issue #999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。§12.1の5群のうち、共有fixtureとして持つのをSchema、Framing／parse、Duplicate replayの3群とし、Duplicate replay群（`duplicate.json`）とenvelopeの整数の最小値のcaseを足した。Session判定群は各側のtestが持ち、Budgetと応答の群は値の確定まで作らないとした（担当としていた#12はclose済み）。`v: 1`を確定版とする条件をこれに合わせた。`PROTO-TBD-016`の行も合わせた。**wire formatは変えていない。**送信側の`encode_line`が、受信側が`unsupported_version`で拒む`v`のframeを送らなくなった（受信側の動作は変えていない） |
 | 2026-12-13 | Draft 2 no boot ack | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP3・P4。ESP32は`boot`を起動後に1回だけ送り、ACKを求めず再送しない。Piは`boot`へACKを返さず、ESP32の`sid`を`boot`か`hello`のACKの先に届いた方で覚え、`get_status`は`hello`の`ok`のACKで送り、別の`sid`を見たらprocessを終える。ESP32は`stale_session`で`sid`を選び直さない。Piは通常commandの`stale_session`でprocessを終える。ESP32のPi sessionは`hello`だけで確立し、`play_motion`・`show_text`の受理、eventの送出、通信断の見張りはその確立から始める。ESP32が保持する処理済みの結果は`hello`だけとし、duplicate履歴と`duplicate.json`を除いた（`play_motion`は受けた最大の`id`だけを持つ）。§3.1・§4.1・§5.1・§8・§9・§10・§12を合わせ、`PROTO-TBD-017`を閉じた。JSONの形は変えていないが、確立の手順が変わったので、firmwareとPiは同じrevisionで更新する（§11） |
 | 2026-12-13 | Draft 2 no oversize identity | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP5。長すぎる行からは`(sid, id)`を取り出さず、`line_too_long`を相手へ返さず`oversize_lines`の計数だけを行う（§2、§7、§8の手順6）。`crates/deskcat-core/src/protocol/prefix.rs`を除いた。§13の`PROTO-TBD-002`のprefixの分は後で閉じる |
+| 2026-12-13 | Draft 2 wording sync | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP6a。P3〜P5の振る舞いに字を合わせた。`duplicate_expired`は`play_motion`の受けた最大の`id`以下でだけ発火する（§4.6、§7）。§9の受け入れ前の`TBD`から、duplicate履歴の保持件数と期間、保持履歴より古いduplicateの動作を除いた。`line_too_long`をerror codeの表から除いた（分類の表には残す）。§5.1の`get_status`を「1回送る」に戻した。`PROTO-TBD`は変えない |
 
 ### Draft schemaの互換性
 
