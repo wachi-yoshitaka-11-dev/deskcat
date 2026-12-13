@@ -526,7 +526,7 @@ budget値は`PROTO-TBD-017`に含める。
 | `out_of_range` | `out_of_range`で拒否した件数 |
 | `stale_sessions` | §5.1の`stale_session`拒否 |
 | `hardware_unavailable` | `hardware_unavailable`で拒否した件数。§7のとおり、対象hardwareの初期化が完了していない状態で受けたdisplay／motion commandに返す。**`busy`と合算しない。**`busy`は待てば受け付けられる状態であり、区別できなければ「待てば直る」と「待っても直らない」を外から見分けられない |
-| `duplicate_expired` | `duplicate_expired`で拒否した件数。codeの意味は§7が定める（保持履歴から失われたduplicateを安全に再実行できない）。**発火条件そのものは未確定である。**§9の`TBD`「Duplicateが保持履歴より古い場合の動作」と、履歴の保持期間・件数・evict後の扱い（`PROTO-TBD-005`）で決まる。**このcounterはそれらの値を先取りしない** |
+| `duplicate_expired` | `duplicate_expired`で拒否した件数。codeの意味は§7が定める。`play_motion`では、受けた最大の`id`以下の`id`で発火する（§9）。**それ以外の発火条件は未確定である。**§9の`TBD`「Duplicateが保持履歴より古い場合の動作」と、履歴の保持期間・件数・evict後の扱い（`PROTO-TBD-005`）で決まる。**このcounterはそれらの値を先取りしない** |
 | `session_switches` | §5.1の実際に発生したsession遷移 |
 | `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数。**§8.2で集約・抑制した拒否応答、正規retry quotaを超えた保持ACK、duplicateへの**非ACKの**保持結果、ESP32所有のPi→ESP32保留tableで送出待ちの間に重ねて受信した同一identity、およびtable上限で受け付けなかった新規identityを含む。保留後に送出できても、以前の受信機会で即時送出しなかった計数は戻さない。Piが抑制または保留した`boot`への応答はPi側の同名local counterへ記録し、このfieldへ合算しない。内訳が必要になった時点でfieldを分割する（`PROTO-TBD-006`） |
 
@@ -991,7 +991,7 @@ Receiverは次の手順で動作する。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら**受理budgetを消費せず**に拒否する。応答するかどうかは方向による。Pi→ESP32のACK-required requestと未知typeは、identityを復元できる場合に`(reply_sid, reply_to)`付きの拒否ACKを返し、復元できない場合は計数だけを行う。ESP32→Piでは、未知typeとeventは応答せず計数だけを行い、identityを復元できる`boot`のschema不正には相関ACKを返す（§3、§4.1）。
 8. **session権限を判定し、そのうえでduplicate履歴を非破壊で照会する。**未知typeは手順7で`unknown_type`として拒否済みであり、この手順へ到達しない（§3）。
    - 送信元`sid`がretired session（ESP32では直前の1件のPi `sid`）なら`stale_session`で拒否する。**保持した結果を返さない。**
-   - 送信元`sid`が現在のsessionなら、`(sid, id)`が処理済みかを照会する。処理済みなら保持した結果のreplay経路へ進んで終了する。受理budgetもcooldownも消費しない。ただし**非ACKの保持結果を送出すること自体は§8.2の送出上限の対象**とする。保持ACKは§8.2の正規retry quota内で予約容量から送出し、quota超過分は抑制する。
+   - 送信元`sid`が現在のsessionなら、`(sid, id)`が処理済みかを照会する（`play_motion`は、受けた最大の`id`以下なら`duplicate_expired`で拒んで終了する。§9）。処理済みなら保持した結果のreplay経路へ進んで終了する。受理budgetもcooldownも消費しない。ただし**非ACKの保持結果を送出すること自体は§8.2の送出上限の対象**とする。保持ACKは§8.2の正規retry quota内で予約容量から送出し、quota超過分は抑制する。
    - 送信元`sid`が未知の場合、`hello`／`boot`は手順9へ進める。それ以外は`stale_session`で拒否する。
    - ただし**方向が逆のsession確立messageは、この判定より前に拒否する。**`hello`はPi→ESP32、`boot`はESP32→Piに限る。ESP32が受けた`boot`、Piが受けた`hello`は、typeとしては既知でもその方向では定義されていない。`unknown_type`で拒否し`unknown_types`を増加させる。**duplicate照会もsession遷移も行わない。**`stale_session`で扱うと、遷移候補として手順9以降へ進み、duplicate履歴の破棄とmotion停止を起こしうる。
 
@@ -1127,7 +1127,7 @@ Draft 2のpolicy:
 - 通常commandが明示的な`rate_limited`を受けた場合、そのrequestは最終的に拒否された
   ものとして扱う。同じ`(sid, id)`をretryせず、cooldown後に改めて要求する場合は
   新しい`id`を割り当てる。ACKが無い場合の1回retryとは区別する。
-- **Piは`play_motion`をretryしない。**ACKが無ければ結果を不明として扱い、上の2つ目の規則に従う（その動きは行われないことがある）。
+- **Piは`play_motion`を追跡も再送もしない**（その動きは行われないことがある）。
 - **ESP32は`play_motion`の結果を保持せず、現在のsessionで受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む（同じ`(sid, id)`の再送、`busy`の後の再送を含む）。拒否した`play_motion`でも最大の`id`を進める。最大の`id`は新しいPi sessionの確立で戻す。改めて要求するときは新しい`id`を割り当てる。
 - 同じ`(sid, id)`を再利用する。
 - `id`が上限に達した送信側は、新しい`(sid, id)`を作らない（§3）。**未ACK messageの再送は同じ
@@ -1148,7 +1148,7 @@ Draft 2のpolicy:
 - ACK timeout
 - 保持件数と期間
 - ~~Integer wrapの処理~~（envelopeの`id`は§3で確定した。wrapさせず、上限で新しい`(sid, id)`を要する送出を止める。**残るのは`status.payload.protocol`のcounterの幅と飽和時の扱いである。**§3の型表はenvelope fieldだけを対象とし、§4.6もcounterの幅とoverflow時の動作を規定していない。連続運転では`id`と同じ桁で到達するため、「最終status field」を扱う`PROTO-TBD-006`の範囲とする）
-- Duplicateが保持履歴より古い場合の動作
+- Duplicateが保持履歴より古い場合の動作（`play_motion`を除く）
 - ACKを必要とするmessage
 - 衝突許容確率（生成方法はESP32側とPi側の両方を§13の`PROTO-TBD-011`の行で確定した。**残るのは衝突許容確率である。**）
 

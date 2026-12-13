@@ -132,7 +132,7 @@ struct Args {
     seconds: Option<u64>,
     /// `--ping-count`。省くと`ping`を送らない。
     ping_count: Option<u32>,
-    /// 診断で最初のIDの保持期間を越えるまで待つ時間（PROTO-TBD-005）。
+    /// `--motion-diagnostic`。
     motion_diagnostic: bool,
     verbose: bool,
 }
