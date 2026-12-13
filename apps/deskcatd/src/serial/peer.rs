@@ -1043,6 +1043,25 @@ mod tests {
         assert_eq!(peer.outstanding_len(), 1, "取り下げていない");
     }
 
+    /// `play_motion`は追跡せず、ACKが来なくても送り直さない（届かなかったmotionは行われない側へ倒す）。
+    #[test]
+    fn play_motion_is_not_tracked_and_never_resent() {
+        let mut peer = PeerSession::new(policy());
+        let frame = deskcat_core::protocol::decode_line(
+            r#"{"v":1,"sid":7,"id":1,"ts_ms":0,"type":"play_motion","payload":{"name":"test","speed":0.5,"repeat":1}}"#,
+        )
+        .expect("test line decodes");
+        assert!(matches!(frame.message, super::Message::PlayMotion(_)));
+
+        assert_eq!(peer.note_sent(1, frame.message, 1_000), None);
+        assert_eq!(peer.outstanding_len(), 0);
+        assert_eq!(
+            peer.poll_outstanding(10_000, &retry_policy(500, 3)),
+            Vec::new(),
+            "送り直す要求が無い"
+        );
+    }
+
     /// timeoutを超え、再送予算が残っていれば`Retry`を返し、送信時刻を更新する。
     #[test]
     fn poll_outstanding_retries_a_timed_out_request_while_budget_remains() {

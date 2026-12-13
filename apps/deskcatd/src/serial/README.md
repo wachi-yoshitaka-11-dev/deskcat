@@ -105,7 +105,7 @@ Piでの実行は実機側の担当で、この節の確認はhost（VM）のuni
 transportを所有せず、pumpの引数で受け取る）ため、呼び出し側の形をここに置く。
 
 ```bash
-cargo run --example serial_link -- --port <path> --baud <rate> --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-expire-after-ms <ms>] [--verbose]
+cargo run --example serial_link -- --port <path> --baud <rate> --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]
 ```
 
 `--port`と`--baud`は**どちらも必須である。既定値を持たせない。**Pi linkの`/dev/serial0`は
@@ -135,36 +135,31 @@ GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合�
 
 ### #12 の `play_motion` 拒否診断
 
-`--motion-expire-after-ms <ms>`を指定すると、空catalogに存在しない
+`--motion-diagnostic`を指定すると、空catalogに存在しない
 `__deskcat_issue_12_reject_only_probe__`だけを送る。**実行前にESP32へ書いたfirmwareが
-`develop`の`b3d86ce`以降で、`MotionCatalog::empty()`を使い、servoへ渡さず必ず拒否する版か確認する。**
+`MotionCatalog::empty()`を使い、servoへ渡さず必ず拒否し、同じ`id`の再送を`duplicate_expired`で拒む版（#1032 の P3 以降）か確認する。**
 これはmotionの動作を試すコマンドではない。`--seconds`も指定する。診断中は通常のlink probeを
 止め、`--ping-count`との併用を拒否する。
 
 ```bash
 cargo run --example serial_link -- --port /dev/serial0 --baud 115200 \
   --duplicate-capacity 8 --duplicate-retention-ms 30000 \
-  --motion-expire-after-ms 12000 --seconds 60
+  --motion-diagnostic --seconds 60
 ```
 
-115200は`PROTO-TBD-001`の候補値、firmwareの保持件数8・期間10秒は`pi_link.rs`の**暫定値**
-（`PROTO-TBD-005`）である。別のfirmware版ではその値を読み直し、`--motion-expire-after-ms`を
-firmwareの保持期間より長く、Piの`--duplicate-retention-ms`を待ち時間より十分長くする。
-後者が短いとsession切替後の`boot`再送がPi側で`duplicate_expired`になり、診断は完了しない。
+115200は`PROTO-TBD-001`の候補値である。
 
 | 送信 | 期待するACK | 実行体の専用counter | ESP32 log |
 |---|---|---|---|
-| 初回の`play_motion` | `rejected/invalid_payload` | `first_rejected=1` | `pi_rx_play_motion_rejected ... replayed=false` |
-| 同じ`(sid, id)`を再送 | 同じ`rejected/invalid_payload` | `replay_rejected=1` | 同じidentityで`replayed=true` |
-| 保持期間を越えて同じIDを再送 | `rejected/duplicate_expired` | `duplicate_expired=1` | `code=duplicate_expired` |
+| 初回の`play_motion` | `rejected/invalid_payload` | `first_rejected=1` | `pi_rx_play_motion_rejected ... code=invalid_payload` |
+| 同じ`(sid, id)`を再送 | `rejected/duplicate_expired` | `duplicate_expired=1` | 同じidentityで`code=duplicate_expired` |
 | 新しいPi sidの`hello`後に旧sidから再送 | `rejected/stale_session` | `stale_session=1` | `code=stale_session` |
 
-成功時は`motion: first_rejected=1 replay_rejected=1 duplicate_expired=1 stale_session=1 complete=true`
+成功時は`motion: first_rejected=1 duplicate_expired=1 stale_session=1 complete=true`
 を出す。これは**実行体が相関したACKの数**である。firmwareの`status.payload.protocol` counterは
-現版で0固定なので、この表の観測には使わない。firmware logと`sid`・`id`を突き合わせて
-replayの判定を確認する。空catalogの拒否経路での観測であり、実motionの実行が二度起きないことを
-実機で確かめた結果とは扱わない。motion名・speed/repeatの上限、保持方針、受理budget、
-command ageは`PROTO-TBD-008`・`005`・`012`・`013`のままである。
+現版で0固定なので、この表の観測には使わない。firmware logと`sid`・`id`を突き合わせる。空catalogの拒否経路での観測であり、実motionの実行が二度起きないことを
+実機で確かめた結果とは扱わない。motion名・speed/repeatの上限、受理budget、
+command ageは`PROTO-TBD-008`・`012`・`013`のままである。
 
 **ESP32が`boot`→ACKより先の往復に応えるのは、`firmware/esp32`を
 [Issue #487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR B2

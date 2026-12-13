@@ -3,9 +3,7 @@
 //! `TEST_`の値とmotion名はこのtestだけの入力であり、`servo-safety-limits.md`の`動作制限`表の
 //! `承認値`でもhard boundでもない。このfileの値を正本へ写さない。
 
-use core::time::Duration;
-
-use deskcat_core::protocol::{DuplicatePolicy, ErrorCode, Frame, Message, PlayMotion, decode_line};
+use deskcat_core::protocol::{ErrorCode, Frame, Message, PlayMotion, decode_line};
 use deskcat_core::safety::{
     Cap, ControlPeriod, DebugRefusal, Drive, DriveOutcome, Limiter, LimiterSink, MotionCatalog,
     MotionDecision, MotionDispatch, MotionSession, MotionSink, PiMotion, PositionRange, Rejection,
@@ -42,8 +40,7 @@ fn test_sink() -> LimiterSink {
 }
 
 fn test_dispatch() -> MotionDispatch {
-    let policy = DuplicatePolicy::new(4, Duration::from_secs(1)).expect("test policy");
-    MotionDispatch::new(policy, MotionCatalog::new([TEST_MOTION]))
+    MotionDispatch::new(MotionCatalog::new([TEST_MOTION]))
 }
 
 fn play(id: u32, name: &str) -> PlayMotion {
@@ -72,7 +69,6 @@ fn pi(
             sid: 10,
             id,
             command: &play(id, name),
-            now_ms: 0,
         },
         |_| target,
         sink,

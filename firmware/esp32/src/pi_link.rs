@@ -38,22 +38,19 @@
 //! # `play_motion`
 //!
 //! `MotionDispatch`のcatalogは`MotionCatalog::empty()`のままで、**これを変更する経路は無い**（motion名は
-//! 未確定。Protocol §5.3）。そのため、現在の`sid`の`play_motion`は、初めての`id`なら
-//! `invalid_payload`（`MotionCatalog`に無い名前）で拒否してその結果を`MotionDedup`へ記録し、同じ`id`の再送には
-//! 記録した結果を返す。履歴から失われた`id`は`duplicate_expired`、現在のsessionでない`sid`は
-//! `stale_session`である（**ESP32の`boot`がACKされていない間も`stale_session`で、履歴へは記録しない**。§4.1の停止状態を含む）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`admit`は`UnknownMotion`で拒否し、
+//! 未確定。Protocol §5.3）。そのため、現在の`sid`の`play_motion`は、それまでに受けた最大より大きい`id`なら
+//! `invalid_payload`（`MotionCatalog`に無い名前）で拒否して最大の`id`を進め、最大以下の`id`（同じ`id`の再送を含む）は
+//! `duplicate_expired`で拒む。現在のsessionでない`sid`は
+//! `stale_session`である（**ESP32の`boot`がACKされていない間も`stale_session`で、最大の`id`は進めない**。§4.1の停止状態を含む）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`admit`は`UnknownMotion`で拒否し、
 //! `LimitedServo`も`Limiter`も呼ばない。****そのため`busy`は返らない。**
 //! catalogに名前がある場合も、servoへ渡す経路が無いので`invalid_payload`で拒否し、logに残す。
 //!
-//! 履歴を`clear`するのは、`hello`が新しいPi sessionを確立したとき（`HelloOutcome::Established`）だけである（§9）。保持件数と保持期間で失われた`id`の再送は`duplicate_expired`になる。
-//! **保持件数と保持期間は暫定値である**（[`MOTION_DUPLICATE_CAPACITY`]、[`MOTION_DUPLICATE_RETENTION`]）。
+//! 最大の`id`を戻すのは、`hello`が新しいPi sessionを確立したとき（`HelloOutcome::Established`）だけである。
 //! Session・duplicate・catalogの判定はhostでも試せる`MotionDispatch`と共用する。
 //! 実行側のhost testは仮のrelative motionを使い、実機のmotion受理を証明しない。
 //!
 //! # 実装していないもの
 //!
-//! - `play_motion`の保持した結果の再送の送出上限（§8.2のretry quota。`PROTO-TBD-012`が未決）。
-//!   同じ`(sid, id)`の再送には、そのたびに保持した結果を返す。
 //! - `ping`／`get_status`、`set_expression`、`show_text`、拒否した`hello`の処理済みの結果を保持しない
 //!   （§8の手順8・9。保持件数は`PROTO-TBD-005`）。同じ`(sid, id)`の再送は、もう一度処理する。
 //! - 受信の流量制限と、`hello`の拒否ACKの保留table（`PROTO-TBD-012`）。
@@ -68,17 +65,15 @@
 //! `deskcat_core`にあり、host testを持つ。
 //! 共用する`MotionDispatch`はhost testを持つが、firmwareからの呼び出しは含まない。
 
-use std::time::Duration;
-
 use deskcat_core::face::DisplayState;
 use deskcat_core::protocol::{
-    encode_line, Ack, AckStatus, Cause, DuplicatePolicy, ErrorCode, Frame, HelloOutcome,
-    LineReceiver, Message, Outcome, PiSession, PlayMotion, Rejection,
+    encode_line, Ack, AckStatus, Cause, ErrorCode, Frame, HelloOutcome, LineReceiver, Message,
+    Outcome, PiSession, PlayMotion, Rejection,
 };
 use deskcat_core::safety::{
-    admit_pi, drive_tick, fail_safe_on_loss, stop_on_new_session, DedupOutcome, Drive,
-    DriveOutcome, LimiterCounters, LinkWatch, MotionCatalog, MotionDecision, MotionDispatch,
-    MotionSession, MotionSink, PiMotion, TickSchedule,
+    admit_pi, drive_tick, fail_safe_on_loss, stop_on_new_session, Drive, DriveOutcome,
+    LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch, MotionSession, MotionSink, PiMotion,
+    TickSchedule,
 };
 #[cfg(feature = "link-gap-20")]
 use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
@@ -88,17 +83,6 @@ use crate::boot_session::BootSession;
 use crate::face::{FaceDrawer, FaceState};
 use crate::health::Health;
 use crate::servo_path::{resolve_target, tick_period_ms, ServoPath, LINK_LOSS_TIMEOUT_MS};
-
-/// `play_motion`の保持件数（暫定）。**確定値ではない。**`PROTO-TBD-005`が未決で、数値そのものに根拠は無い。
-///
-/// `0`でないという性質だけを満たす仮置きである。catalogが空の間は、motionを実行しないので、この値がservoの動きを変えることは無い。
-/// **ただし、保持件数と保持期間を超えた再送には、記録した`invalid_payload`ではなく`duplicate_expired`を返す**ので、再送へ返すcodeはこの値で変わる。**catalogが空でなくなる（motionを受理し始める）前に、確定値にする**
-/// （Protocol §5.3の有効化の条件と同じ扱い）。
-const MOTION_DUPLICATE_CAPACITY: usize = 8;
-
-/// `play_motion`の保持期間（暫定）。**確定値ではない。**`PROTO-TBD-005`が未決で、数値そのものに根拠は無い。
-/// 扱いは[`MOTION_DUPLICATE_CAPACITY`]と同じ。
-const MOTION_DUPLICATE_RETENTION: Duration = Duration::from_secs(10);
 
 /// Pi linkが参照するLCDの状態と描画器。表情を持たない試験構成では描画器を持たない。
 pub struct FaceTargets<'a, 'd> {
@@ -110,7 +94,7 @@ pub struct FaceTargets<'a, 'd> {
 pub struct PiLink {
     receiver: LineReceiver,
     pi: PiSession,
-    /// 現在のPi sessionの`play_motion`の履歴と空catalog。session遷移で履歴を消す。
+    /// 現在のPi sessionの`play_motion`の最大の`id`と空catalog。session遷移で最大の`id`を戻す。
     motion_dispatch: MotionDispatch,
     /// `LimitedServo`を持つ経路。製品buildは値が無い間`None`（`crate::servo_path::product`）。
     servo: Option<ServoPath<'static>>,
@@ -162,11 +146,7 @@ impl PiLink {
             link_gap_header_logged: false,
             receiver: LineReceiver::with_protocol_limit(),
             pi: PiSession::new(),
-            motion_dispatch: MotionDispatch::new(
-                DuplicatePolicy::new(MOTION_DUPLICATE_CAPACITY, MOTION_DUPLICATE_RETENTION)
-                    .expect("暫定値は0ではない"),
-                MotionCatalog::empty(),
-            ),
+            motion_dispatch: MotionDispatch::new(MotionCatalog::empty()),
         }
     }
 
@@ -417,7 +397,7 @@ impl PiLink {
                     hello.reason,
                     handled.outcome
                 );
-                // 新しいPi sessionの確立は、旧sessionの履歴を捨てる唯一の経路である。
+                // 新しいPi sessionの確立は、旧sessionの最大の`id`を戻す唯一の経路である。
                 // 別のsessionを置き換え、出力の口が一度でもmotionを受けていたときは、ACKを返す前にservoも止める。
                 let established = match handled.outcome {
                     HelloOutcome::Established { replaced, .. } => Some(replaced),
@@ -543,7 +523,7 @@ impl PiLink {
                 );
             }
             Message::PlayMotion(command) => {
-                let reply = self.on_play_motion(sid, id, &command, now_ms, boot.is_established());
+                let reply = self.on_play_motion(sid, id, &command, boot.is_established());
                 send(vec![reply], boot, health, uart);
             }
             other => {
@@ -560,7 +540,7 @@ impl PiLink {
     /// `play_motion`を、session権限→duplicateの順に扱い、返すACKを作る（§8手順8・10）。
     ///
     /// `boot_established`は`BootSession::is_established`である。**`boot`がACKされていない間（§4.1の停止状態を含む）は、
-    /// motion commandを`stale_session`で拒否し、履歴へ記録しない**（§4.1、§12）。
+    /// motion commandを`stale_session`で拒否し、最大の`id`を進めない**（§4.1、§12）。
     ///
     /// **`LimitedServo`を作らない間は何も渡さない。**空catalogのため`admit`は呼ばれない。
     fn on_play_motion(
@@ -568,19 +548,13 @@ impl PiLink {
         sid: u32,
         id: u32,
         command: &PlayMotion,
-        now_ms: u64,
         boot_established: bool,
     ) -> Message {
         let sink = self.servo.as_mut().map(|path| path as &mut dyn MotionSink);
         let outcome = admit_pi(
             &mut self.motion_dispatch,
             MotionSession::new(self.pi.pi_sid(), boot_established),
-            PiMotion {
-                sid,
-                id,
-                command,
-                now_ms,
-            },
+            PiMotion { sid, id, command },
             resolve_target,
             sink,
         );
@@ -596,9 +570,8 @@ impl PiLink {
                 })
             }
             Some(code) => {
-                let replayed = matches!(outcome, MotionDecision::Dedup(DedupOutcome::Replayed(_)));
                 log::error!(
-                    "pi_rx_play_motion_rejected sid={sid} id={id} code={} replayed={replayed}",
+                    "pi_rx_play_motion_rejected sid={sid} id={id} code={} outcome={outcome:?}",
                     code.as_str()
                 );
                 rejection_ack(sid, id, code)

@@ -55,7 +55,7 @@ Pi linkがUART0から外れたため、debug logを止める前の起動時出�
 
 **もう3つ、Pi linkを持つbuildの既知の逸脱を記録する**（#446のPR Bから。#487のPR B2で範囲を改めた）。受信の振り分けは`firmware/esp32/src/pi_link.rs`のmodule docが持つ。
 
-- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、oversize以外の拒否した行の`(sid, id)`を復元しないためである。oversizeの行で`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は、`line_too_long`の拒否ACKを返す。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない、またはESP32の`boot`がACKされていない間（§4.1の停止状態を含む）は`stale_session`（履歴へは記録しない）、現在のsessionでは、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返し、結果を`deskcat_core::safety::MotionDedup`へ記録して、同じ`(sid, id)`の再送には記録した結果を返し、保持件数と保持期間（暫定値。下記）で履歴から失われた`id`の再送には`duplicate_expired`を返す（履歴は新しいPi sessionの確立で捨てる）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。保持件数と保持期間は根拠のない暫定値であり（`PROTO-TBD-005`。値で、再送へ返すcodeが`invalid_payload`か`duplicate_expired`かが変わる。servoの動きは変えない）、保持した結果の再送の送出上限（§8.2）は実装していない（`PROTO-TBD-012`）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない、またはESP32の`boot`がACKされていない間は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
+- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、oversize以外の拒否した行の`(sid, id)`を復元しないためである。oversizeの行で`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は、`line_too_long`の拒否ACKを返す。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない、またはESP32の`boot`がACKされていない間（§4.1の停止状態を含む）は`stale_session`（受けた最大の`id`は進めない）、現在のsessionでは、それまでに受けた最大より大きい`id`なら、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返して最大の`id`を進め（`deskcat_core::safety::MotionDedup`）、最大以下の`id`（同じ`(sid, id)`の再送を含む）には`duplicate_expired`を返す（最大の`id`は新しいPi sessionの確立で戻す。§9）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない、またはESP32の`boot`がACKされていない間は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
 - (ii) §7のParser counterによる区別を`log`でだけ行う（UART0のdebug logで見える）。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
 - (iii) `ping`／`get_status`、`set_expression`、`show_text`、拒否した`hello`の処理済みの結果を保持せず、同じ`(sid, id)`の再送をもう一度処理する（§8の手順8・9）。§8.1／§8.2の流量制限と、`hello`の拒否ACKの保留table（§5.1）も実装していない。
 
@@ -781,9 +781,9 @@ Firmwareは次を実行する。
 | 実行中trajectoryによるresourceの一時的な占有 | `busy` |
 | 値そのものが許容範囲外 | `out_of_range` |
 
-**`play_motion`の`busy`は、そのrequestの最終拒否結果として保存する。**同じ`(sid, id)`の再送は、占有を再評価せず、保存した`busy`のACKのreplayになる（§9）。
+**`play_motion`の`busy`は、そのrequestの最終拒否結果である。**同じ`(sid, id)`の再送は、占有を再評価せず、`duplicate_expired`で拒む（§9）。
 
-- **占有の判定は、§8の手順8のduplicate照会で未処理と判定された`(sid, id)`にだけ行う。**
+- **占有の判定は、受けた最大より大きい`id`の`play_motion`にだけ行う（§9）。**
 
 **(b) 実行時の安全制限を超過した場合** — 実行中のtrajectoryを中止する。
 
@@ -908,7 +908,7 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | `line_too_long` | 受信lineが設定した最大長を超過 |
 | `busy` | 上限のあるresourceがcommandを受け入れられない |
 | `hardware_unavailable` | 必要なhardwareの準備が未完了 |
-| `duplicate_expired` | 保持履歴から失われたduplicateを安全に再実行できない |
+| `duplicate_expired` | 保持履歴から失われたduplicateを安全に再実行できない。`play_motion`では、このsessionで受けた最大の`id`以下の`id`である（§9） |
 | `rate_limited` | 単位時間あたりの受理上限、session遷移budget／cooldown、または[Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
 | `stale_session` | 現在のsessionとして承認されていない`sid`のmessageを受信した（retired sessionおよび`hello`／`boot`を経ていない未知の`sid`を含む） |
 
@@ -1003,7 +1003,7 @@ Receiverは次の手順で動作する。
    - **session遷移の上限とcooldown（§5.1）**は、現在のsessionと異なる`sid`の`hello`／`boot`、すなわち遷移候補だけに適用する。受理上限とは別のbudgetであり、予約枠では免除されない。ESP32の`hello`による遷移には適用しない（§5.1）。
    - いずれかの上限超過は`rate_limited`で拒否し、**session state、duplicate履歴、実行中motionのいずれも変更しない。`hello`／`boot`への`rate_limited`は最終結果として保存せず、同じ`(sid, id)`の再送でこの手順を再評価する。**通常commandへの`rate_limited`はそのrequestの最終拒否結果として保存し、再要求する場合はcooldown後に新しい`id`を使う。
 10. 上限内であれば、`sid`と`type`に応じて処理する。`hello`／`boot`で`sid`が現在のsessionと異なる場合だけ遷移を確定する。それ以外の未知・retiredな`sid`は`stale_session`で拒否する（§5.1）。
-    `play_motion`で占有があれば、`busy`で拒否して最終拒否結果として保存する（§5.3）。
+    `play_motion`で占有があれば、`busy`で拒否する（§5.3）。
 11. 該当counterを増加させる。
 12. Resetせず後続lineのparseを続ける。
 13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない。
@@ -1127,12 +1127,13 @@ Draft 2のpolicy:
 - 通常commandが明示的な`rate_limited`を受けた場合、そのrequestは最終的に拒否された
   ものとして扱う。同じ`(sid, id)`をretryせず、cooldown後に改めて要求する場合は
   新しい`id`を割り当てる。ACKが無い場合の1回retryとは区別する。
-- `play_motion`が`busy`を受けた場合、同じ`(sid, id)`をretryしても、保存した`busy`のACKがreplayされるだけである。ACKが無い場合の1回retryとは区別する。改めて要求するときは新しい`id`を割り当てる。
+- **Piは`play_motion`をretryしない。**ACKが無ければ結果を不明として扱い、上の2つ目の規則に従う（その動きは行われないことがある）。
+- **ESP32は`play_motion`の結果を保持せず、現在のsessionで受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む（同じ`(sid, id)`の再送、`busy`の後の再送を含む）。拒否した`play_motion`でも最大の`id`を進める。最大の`id`は新しいPi sessionの確立で戻す。改めて要求するときは新しい`id`を割り当てる。
 - 同じ`(sid, id)`を再利用する。
 - `id`が上限に達した送信側は、新しい`(sid, id)`を作らない（§3）。**未ACK messageの再送は同じ
   `(sid, id)`で行うため、上限到達後もこのretryは実行できる。**止まるのは新しい`(sid, id)`を要する送出だけである。
   停止時に未ACKで残るcommandの扱いは`PROTO-TBD-013`に従う。
-- ESP32は直近に処理した`(sid, id)`とresultを保持する。
+- ESP32は直近に処理した`(sid, id)`とresultを保持する（`play_motion`を除く。上記）。
 - Duplicateには、要求の`(sid, id)`を`(reply_sid, reply_to)`に保持したresultのreplay経路を使い、
   非idempotentな動作を再実行しない。実際の送出には§8.2の上限を適用する。
   **保持ACKは§8.2の正規retry quotaが残る間、予約容量から送出する。**通常commandの
@@ -1242,7 +1243,7 @@ Session境界のfixtureは、遷移の有無で期待結果が逆になる。set
 | `invalid_payload`／`unsupported_version`で拒否された`hello` | 送信側は**終端**として`hello`の送出を止め、`protocol_fault`で報告する。`sid`を選び直さず、motion commandも送らない（§5.1） |
 | `rate_limited`で拒否された`hello` | 終端ではない。cooldown経過後に**同じ`(sid, id)`で**再送する。`sid`を選び直さない |
 | `hello`／`boot`が飽和中に`rate_limited`で拒否され、同じ`(sid, id)`でcooldown後に再送 | 最初の拒否を最終結果としてreplayせず、手順9でbudgetを再評価する。上限内なら同じentryの未送出拒否ACKを取り消して受理し、`status: ok`を最終結果として保存する。古い`rate_limited`を後から送らない |
-| `play_motion`が`busy`で拒否された後に、占有が解けてから同じ`(sid, id)`を再送 | 占有を再評価せず、保存した`busy`のACKをreplayする。motionを開始しない。改めて要求する場合は新しい`id`を割り当てる |
+| `play_motion`が`busy`で拒否された後に、占有が解けてから同じ`(sid, id)`を再送 | 占有を再評価せず、`duplicate_expired`で拒む。motionを開始しない。改めて要求する場合は新しい`id`を割り当てる |
 | 通常commandが`rate_limited`で拒否された後に同じ`(sid, id)`を再送 | 最終の拒否結果をreplayし、commandを実行しない。cooldown後に再要求する場合は新しい`id`を割り当てる |
 | 保留済み`hello`の拒否ACKが抑制または喪失した | 送信側は`sid`を選び直さず、同じ`(sid, id)`で有限budget内に再送する。受信側は保留tableから拒否理由を返す。budget満了で`protocol_fault`として停止する |
 | ESP32側の保留tableが満杯のときに新しいidentityの不正`hello`を受信 | 新規entryを受け付けず応答しない。`suppressed_responses`を増やす。送信側は有限budget満了で停止し、`sid`を選び直さない |
@@ -1322,7 +1323,7 @@ Session判定とBudgetと応答の2群は、下の理由で共有fixtureにせ�
 |---|---|---|
 | Schema | envelope、type固有payload、上限の境界、未知version／type | **共有fixture、作成済み**（#9。`set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`は#527。`shaken`は#685。`play_motion`は#19。envelopeの整数の最小値は[#999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)） |
 | Framing／parse | 分割受信、CRLF、invalid UTF-8／JSON、line長境界 | **共有fixture、作成済み。**line長境界・CRLF・invalid JSONは#9、byte単位の分割受信とinvalid UTF-8は#10 |
-| Duplicate replay | 同一`(sid, id)`のretry、保持結果の返却、保持件数・保持期間で失われた結果、session遷移での破棄 | **共有fixture、作成済み**（[#999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。`duplicate.json`）。固定するのは`deskcat_core::protocol::DuplicateHistory`の判定である。保持件数と保持期間はcaseごとにfixtureが持ち、`PROTO-TBD-005`の値を先取りしない。非idempotent動作の二重実行防止のうち、motionを二度始めない層（`deskcat_core::safety::MotionDedup`）は`crates/deskcat-core/tests/safety_dedup.rs`が確かめる |
+| Duplicate replay | 同一`(sid, id)`のretry、保持結果の返却、保持件数・保持期間で失われた結果、session遷移での破棄 | **共有fixture、作成済み**（[#999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。`duplicate.json`）。固定するのは`deskcat_core::protocol::DuplicateHistory`の判定である。保持件数と保持期間はcaseごとにfixtureが持ち、`PROTO-TBD-005`の値を先取りしない。motionを二度始めない層（`deskcat_core::safety::MotionDedup`。受けた最大の`id`を持つ）は`crates/deskcat-core/tests/safety_dedup.rs`が確かめる |
 | Session判定 | 遷移の成否、`stale_session`、retired session、`hello`／`boot`再送、`sid`衝突時の選び直し、retired保持期間、方向が逆のsession確立messageの拒否 | **共有fixtureにしない。各側のtestが持つ。**Pi側は`apps/deskcatd/src/serial/peer.rs`と`apps/deskcatd/src/serial/ids.rs`のunit test、`apps/deskcatd/tests/serial_simulator.rs`、`apps/deskcatd/tests/daemon.rs`。ESP32側のPi sessionの判定（`deskcat_core::protocol::PiSession`）は`crates/deskcat-core/tests/protocol_pi_session.rs`。**`firmware/esp32/src/boot_session.rs`の`BootSession`にはtestが無い**（firmware crateはhostで動かせない。`firmware/esp32/README.md`） |
 | Budgetと応答 | 受理上限、遷移budget／cooldown、予約枠、送出上限、ACKの優先 | **値が決まるまで作らない。**値は`PROTO-TBD-011`／`012`／`017`（§13）で未確定である |
 

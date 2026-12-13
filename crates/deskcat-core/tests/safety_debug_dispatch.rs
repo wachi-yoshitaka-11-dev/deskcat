@@ -3,9 +3,7 @@
 //! `TEST_`の値とmotion名はこのtestだけの入力であり、`servo-safety-limits.md`の`動作制限`表の
 //! `承認値`でもhard boundでもない。このfileの値を正本へ写さない。
 
-use core::time::Duration;
-
-use deskcat_core::protocol::{DuplicatePolicy, Frame, Message, decode_line};
+use deskcat_core::protocol::{Frame, Message, decode_line};
 use deskcat_core::safety::{
     Cap, CommandSource, ControlPeriod, DebugRefusal, DedupOutcome, Limiter, MotionCatalog,
     MotionDecision, MotionDispatch, MotionRequest, MotionSession, PositionRange, Rejection,
@@ -54,8 +52,7 @@ fn test_limiter() -> Limiter {
 }
 
 fn test_dispatch() -> MotionDispatch {
-    let policy = DuplicatePolicy::new(2, Duration::from_secs(1)).expect("test policy");
-    MotionDispatch::new(policy, MotionCatalog::new([TEST_MOTION]))
+    MotionDispatch::new(MotionCatalog::new([TEST_MOTION]))
 }
 
 /// Piの`play_motion`を、同じlimiterへ通す。**wireの`PlayMotion`はtargetを持たない**ため、
@@ -79,7 +76,6 @@ fn pi_play(
         10,
         id,
         &command,
-        0,
         |command| {
             limiter
                 .admit(&MotionRequest {
@@ -198,8 +194,7 @@ fn debug_cannot_skip_the_catalog() {
     );
 
     // 空のcatalogでは、debugも全て拒否される。
-    let policy = DuplicatePolicy::new(2, Duration::from_secs(1)).expect("test policy");
-    let empty = MotionDispatch::new(policy, MotionCatalog::empty());
+    let empty = MotionDispatch::new(MotionCatalog::empty());
     let result = empty.handle_debug(true, TEST_MOTION, TEST_INSIDE, |_| {
         panic!("admit must not be reached with an empty catalog")
     });
@@ -209,9 +204,9 @@ fn debug_cannot_skip_the_catalog() {
     );
 }
 
-/// debugの指示はPiのduplicateの履歴に触れない。
+/// debugの指示はPiの最大の`id`を進めない。
 #[test]
-fn debug_does_not_touch_the_pi_duplicate_history() {
+fn debug_does_not_advance_the_pi_highest_id() {
     let mut dispatch = test_dispatch();
     let mut limiter = test_limiter();
 
@@ -249,13 +244,8 @@ fn debug_is_refused_while_boot_is_not_established() {
     let Message::PlayMotion(command) = message else {
         panic!("test line must be play_motion");
     };
-    let decision = pi_dispatch.handle(
-        MotionSession::new(Some(10), false),
-        10,
-        1,
-        &command,
-        0,
-        |_| panic!("admit must not be reached before boot is established"),
-    );
+    let decision = pi_dispatch.handle(MotionSession::new(Some(10), false), 10, 1, &command, |_| {
+        panic!("admit must not be reached before boot is established")
+    });
     assert_eq!(decision, MotionDecision::StaleSession);
 }

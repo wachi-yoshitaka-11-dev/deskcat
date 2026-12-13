@@ -60,7 +60,7 @@ impl MotionSink for LimiterSink {
     }
 }
 
-/// Piから受けた`play_motion`1件（envelopeの`sid`・`id`と、受信時刻）。
+/// Piから受けた`play_motion`1件（envelopeの`sid`・`id`）。
 #[derive(Debug, Clone, Copy)]
 pub struct PiMotion<'a> {
     /// envelopeの`sid`。
@@ -69,8 +69,6 @@ pub struct PiMotion<'a> {
     pub id: u32,
     /// payload。
     pub command: &'a PlayMotion,
-    /// 単調に増える受信時刻（ms）。
-    pub now_ms: u64,
 }
 
 /// Piの`play_motion`を`MotionDispatch::handle`へ通し、受理したものを`sink`へ渡す。
@@ -84,13 +82,8 @@ pub fn admit_pi(
     resolve: impl FnOnce(&str) -> Option<f32>,
     sink: Option<&mut dyn MotionSink>,
 ) -> MotionDecision {
-    let PiMotion {
-        sid,
-        id,
-        command,
-        now_ms,
-    } = motion;
-    dispatch.handle(session, sid, id, command, now_ms, |command| {
+    let PiMotion { sid, id, command } = motion;
+    dispatch.handle(session, sid, id, command, |command| {
         let (Some(sink), Some(target)) = (sink, resolve(&command.name)) else {
             return Err(Rejection::UnknownMotion);
         };

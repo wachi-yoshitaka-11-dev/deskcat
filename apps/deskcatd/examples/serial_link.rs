@@ -57,7 +57,7 @@
 //!
 //! ```text
 //! cargo run --example serial_link -- --port <path> --baud <rate> \
-//!     --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-expire-after-ms <ms>] [--verbose]
+//!     --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]
 //! ```
 //!
 //! `--port`と`--baud`は**どちらも必須である。**既定値を持たせない。Pi linkの`/dev/serial0`は
@@ -77,30 +77,26 @@
 //! これは「`ping`へのACKを相関した」ことの根拠であり、`boot`→ACK→`get_status`→`status`の往復の成立とは
 //! 別に記録する。
 //!
-//! `--motion-expire-after-ms <ms>`はmotionの拒否経路（duplicate・期限切れ・stale）の診断を有効にする。`--seconds`も必須で、
-//! `--ping-count`とは同時に使わない。**実行前にfirmwareが`b3d86ce`以降でcatalogが空の
-//! 拒否専用buildであると確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
-//! 実在しそうなmotion名は使わない。firmwareの暫定保持期間は`pi_link.rs`の
-//! `MOTION_DUPLICATE_RETENTION`（現版10秒、`PROTO-TBD-005`）なので、指定する待ち時間は
-//! それより長くする。Piの`--duplicate-retention-ms`は待ち時間より十分長くし、切替後の
-//! `boot`再送をPiが拒否しないようにする。例（baudの115200も`PROTO-TBD-001`の候補値）:
+//! `--motion-diagnostic`はmotionの拒否経路（duplicate・stale）の診断を有効にする。`--seconds`も必須で、
+//! `--ping-count`とは同時に使わない。**実行前にfirmwareがcatalogが空の
+//! 拒否専用buildで、同じ`id`の再送を`duplicate_expired`で拒む版（#1032 の P3 以降）であると確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
+//! 実在しそうなmotion名は使わない。例（baudの115200も`PROTO-TBD-001`の候補値）:
 //!
 //! ```text
 //! cargo run --example serial_link -- --port /dev/serial0 --baud 115200 \
 //!     --duplicate-capacity 8 --duplicate-retention-ms 30000 \
-//!     --motion-expire-after-ms 12000 --seconds 60
+//!     --motion-diagnostic --seconds 60
 //! ```
 //!
 //! `get_status`への応答を受けたあとに、同じ`(sid, id)`の`play_motion`を2回送り、
-//! 保持期間を越えてもう1回送り、新しいPi `sid`の`hello`と`boot`再送のACKを経て旧`sid`から送る。
-//! 期待するmotion ACKは順に`rejected/invalid_payload`、同じ`rejected/invalid_payload`、
-//! `rejected/duplicate_expired`、`rejected/stale_session`。終了時の専用counterは
-//! `motion: first_rejected=1 replay_rejected=1 duplicate_expired=1 stale_session=1 complete=true`。
-//! firmware logでも初回の`replayed=false`、2回目の`replayed=true`、期限切れの
-//! `duplicate_expired`、旧sidの`stale_session`を同じidentityと突き合わせる。
+//! 新しいPi `sid`の`hello`と`boot`再送のACKを経て旧`sid`から送る。
+//! 期待するmotion ACKは順に`rejected/invalid_payload`、`rejected/duplicate_expired`、
+//! `rejected/stale_session`。終了時の専用counterは
+//! `motion: first_rejected=1 duplicate_expired=1 stale_session=1 complete=true`。
+//! firmware logでも同じidentityの`code=invalid_payload`、`code=duplicate_expired`、旧sidの`stale_session`を突き合わせる。
 //! firmwareの`status.payload.protocol` counterは現版では0固定なので、診断の根拠にしない。
 //! 空catalogとservoへ渡さない経路の下での拒否試験であり、実motionの非二重実行を実機で
-//! 観測したことにはならない。未確定の`PROTO-TBD-005`・`008`・`012`・`013`は残る。
+//! 観測したことにはならない。未確定の`PROTO-TBD-008`・`012`・`013`は残る。
 //!
 //! `--verbose`を付けない限り`Info`までを出す。`Debug`まで上げるとread timeoutごとに
 //! 1行出るため（既定50 msなので毎秒20行）、長時間の観察では本当のeventが埋まる。
@@ -137,13 +133,13 @@ struct Args {
     /// `--ping-count`。省くと`ping`を送らない。
     ping_count: Option<u32>,
     /// 診断で最初のIDの保持期間を越えるまで待つ時間（PROTO-TBD-005）。
-    motion_expire_after_ms: Option<u64>,
+    motion_diagnostic: bool,
     verbose: bool,
 }
 
 fn usage() -> &'static str {
     "usage: serial_link --port <path> --baud <rate> \
-     --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-expire-after-ms <ms>] [--verbose]\n\
+     --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]\n\
      \n\
      --port、--baud、--duplicate-capacity、--duplicate-retention-ms は必須である。既定値を持たせない。\n\
      Pi linkの /dev/serial0 は EXP-029 でopenと往復を観察した。baudの確定は PROTO-TBD-001、duplicate履歴は PROTO-TBD-005 である。\n\
@@ -168,7 +164,7 @@ fn parse_args() -> Result<Parsed, String> {
     let mut duplicate_retention_ms = None;
     let mut seconds = None;
     let mut ping_count = None;
-    let mut motion_expire_after_ms = None;
+    let mut motion_diagnostic = false;
     let mut verbose = false;
     let mut argv = std::env::args().skip(1);
 
@@ -215,31 +211,18 @@ fn parse_args() -> Result<Parsed, String> {
                 }
                 ping_count = Some(n);
             }
-            "--motion-expire-after-ms" => {
-                let ms = value()?
-                    .parse::<u64>()
-                    .map_err(|e| format!("--motion-expire-after-msが数値でない: {e}"))?;
-                if ms == 0 {
-                    return Err("--motion-expire-after-msは1以上である".to_owned());
-                }
-                motion_expire_after_ms = Some(ms);
-            }
+            "--motion-diagnostic" => motion_diagnostic = true,
             "--verbose" => verbose = true,
             "-h" | "--help" => return Ok(Parsed::Help),
             other => return Err(format!("不明な引数: {other}\n\n{}", usage())),
         }
     }
 
-    if motion_expire_after_ms.is_some() && seconds.is_none() {
+    if motion_diagnostic && seconds.is_none() {
         return Err("play_motion診断では--secondsも必要である".to_owned());
     }
-    if motion_expire_after_ms.is_some() && ping_count.is_some() {
+    if motion_diagnostic && ping_count.is_some() {
         return Err("play_motion診断と--ping-countは同時に使えない".to_owned());
-    }
-    if let (Some(expire), Some(host_retention)) = (motion_expire_after_ms, duplicate_retention_ms)
-        && host_retention <= expire
-    {
-        return Err("--duplicate-retention-msは--motion-expire-after-msより大きくする".to_owned());
     }
 
     Ok(Parsed::Run(Box::new(Args {
@@ -257,7 +240,7 @@ fn parse_args() -> Result<Parsed, String> {
         .map_err(|e| format!("duplicate履歴の設定が不正である: {e}"))?,
         seconds,
         ping_count,
-        motion_expire_after_ms,
+        motion_diagnostic,
         verbose,
     })))
 }
@@ -491,9 +474,7 @@ fn diagnostic_motion() -> Message {
 enum MotionStep {
     WaitBoot,
     FirstAck,
-    ReplayAck,
-    WaitExpiry(u64),
-    ExpiredAck,
+    DuplicateAck,
     NewHelloAck(u32),
     WaitNewBoot,
     StaleAck,
@@ -503,31 +484,27 @@ enum MotionStep {
 
 struct MotionDiagnostic {
     step: MotionStep,
-    expire_after_ms: u64,
     first_id: Option<u32>,
     old_sid: u32,
     old_session: Option<Session>,
     ready: bool,
     new_boot_seen: bool,
     first_rejections: u32,
-    replay_rejections: u32,
-    expired_rejections: u32,
+    duplicate_rejections: u32,
     stale_rejections: u32,
 }
 
 impl MotionDiagnostic {
-    fn new(old_sid: u32, expire_after_ms: u64) -> Self {
+    fn new(old_sid: u32) -> Self {
         Self {
             step: MotionStep::WaitBoot,
-            expire_after_ms,
             first_id: None,
             old_sid,
             old_session: None,
             ready: false,
             new_boot_seen: false,
             first_rejections: 0,
-            replay_rejections: 0,
-            expired_rejections: 0,
+            duplicate_rejections: 0,
             stale_rejections: 0,
         }
     }
@@ -562,11 +539,10 @@ impl MotionDiagnostic {
             return false;
         };
         let expected = match self.step {
-            MotionStep::FirstAck | MotionStep::ReplayAck | MotionStep::ExpiredAck => {
+            MotionStep::FirstAck | MotionStep::DuplicateAck | MotionStep::StaleAck => {
                 self.first_id.map(|id| (self.old_sid, id))
             }
             MotionStep::NewHelloAck(id) => Some((session.sid(), id)),
-            MotionStep::StaleAck => self.first_id.map(|id| (self.old_sid, id)),
             _ => None,
         };
         if expected != Some((ack.reply_sid, ack.reply_to)) {
@@ -577,8 +553,8 @@ impl MotionDiagnostic {
             return true;
         }
         let expected_code = match self.step {
-            MotionStep::FirstAck | MotionStep::ReplayAck => Some(ErrorCode::InvalidPayload),
-            MotionStep::ExpiredAck => Some(ErrorCode::DuplicateExpired),
+            MotionStep::FirstAck => Some(ErrorCode::InvalidPayload),
+            MotionStep::DuplicateAck => Some(ErrorCode::DuplicateExpired),
             MotionStep::StaleAck => Some(ErrorCode::StaleSession),
             MotionStep::NewHelloAck(_) => None,
             _ => unreachable!(),
@@ -606,14 +582,10 @@ impl MotionDiagnostic {
         match self.step {
             MotionStep::FirstAck => {
                 self.first_rejections += 1;
-                self.resend_first(session, now_ms, MotionStep::ReplayAck);
+                self.resend_first(session, now_ms, MotionStep::DuplicateAck);
             }
-            MotionStep::ReplayAck => {
-                self.replay_rejections += 1;
-                self.step = MotionStep::WaitExpiry(now_ms.saturating_add(self.expire_after_ms));
-            }
-            MotionStep::ExpiredAck => {
-                self.expired_rejections += 1;
+            MotionStep::DuplicateAck => {
+                self.duplicate_rejections += 1;
                 self.switch_session(session, now_ms);
             }
             MotionStep::NewHelloAck(_) => {
@@ -665,9 +637,6 @@ impl MotionDiagnostic {
     fn tick(&mut self, session: &mut Session, now_ms: u64) {
         match self.step {
             MotionStep::WaitBoot if self.ready => self.send_first(session, now_ms),
-            MotionStep::WaitExpiry(deadline) if now_ms >= deadline => {
-                self.resend_first(session, now_ms, MotionStep::ExpiredAck);
-            }
             MotionStep::WaitNewBoot if self.new_boot_seen && session.pending_out() == 0 => {
                 let Some(old) = self.old_session.as_mut() else {
                     self.fail("旧sessionが無い");
@@ -691,10 +660,9 @@ impl MotionDiagnostic {
 
     fn report(&self) {
         log::info!(
-            "motion: first_rejected={} replay_rejected={} duplicate_expired={} stale_session={} complete={}",
+            "motion: first_rejected={} duplicate_expired={} stale_session={} complete={}",
             self.first_rejections,
-            self.replay_rejections,
-            self.expired_rejections,
+            self.duplicate_rejections,
             self.stale_rejections,
             self.step == MotionStep::Done
         );
@@ -980,9 +948,7 @@ fn main() -> ExitCode {
     let mut monitoring = Monitoring {
         probe: args.ping_count.map(PingProbe::new),
         link_watch: LinkWatch::new(),
-        motion: args
-            .motion_expire_after_ms
-            .map(|ms| MotionDiagnostic::new(sid, ms)),
+        motion: args.motion_diagnostic.then(|| MotionDiagnostic::new(sid)),
         port_locked: false,
     };
 
@@ -1360,11 +1326,11 @@ mod simulator_tests {
     }
 
     #[test]
-    fn motion_diagnostic_sends_same_identity_then_expired_then_old_sid() {
+    fn motion_diagnostic_sends_same_identity_then_old_sid() {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
         session.note_connected();
-        let mut diagnostic = MotionDiagnostic::new(7, 100);
+        let mut diagnostic = MotionDiagnostic::new(7);
         diagnostic.ready = true; // fake ESP32のboot→ACK→get_status→statusを受理した状態。
         diagnostic.tick(&mut session, 0);
         let first = written(&mut session);
@@ -1378,21 +1344,9 @@ mod simulator_tests {
             &mut session,
             Some(42)
         ));
-        let replay = written(&mut session);
-        assert_eq!(replay.envelope.identity(), first.envelope.identity());
-        assert_eq!(replay.message, first.message);
-
-        assert!(diagnostic.on_ack(
-            &ack(7, id, AckStatus::Rejected, Some(ErrorCode::InvalidPayload)),
-            2,
-            &mut session,
-            Some(42)
-        ));
-        diagnostic.tick(&mut session, 101);
-        assert_eq!(diagnostic.step, MotionStep::WaitExpiry(102));
-        diagnostic.tick(&mut session, 102);
-        let expired = written(&mut session);
-        assert_eq!(expired.envelope.identity(), first.envelope.identity());
+        let resent = written(&mut session);
+        assert_eq!(resent.envelope.identity(), first.envelope.identity());
+        assert_eq!(resent.message, first.message);
 
         assert!(diagnostic.on_ack(
             &ack(
@@ -1401,7 +1355,7 @@ mod simulator_tests {
                 AckStatus::Rejected,
                 Some(ErrorCode::DuplicateExpired)
             ),
-            103,
+            2,
             &mut session,
             Some(42)
         ));
@@ -1419,18 +1373,18 @@ mod simulator_tests {
 
         assert!(diagnostic.on_ack(
             &ack(new_sid, new_hello.envelope.id, AckStatus::Ok, None),
-            104,
+            3,
             &mut session,
             Some(42)
         ));
         diagnostic.new_boot_seen = true; // fake ESP32のboot再送を受理した状態。
-        diagnostic.tick(&mut session, 105);
+        diagnostic.tick(&mut session, 4);
         let stale = written(diagnostic.old_session.as_mut().unwrap());
         assert_eq!(stale.envelope.identity(), first.envelope.identity());
         assert_eq!(stale.message, first.message);
         assert!(diagnostic.on_ack(
             &ack(7, id, AckStatus::Rejected, Some(ErrorCode::StaleSession)),
-            106,
+            5,
             &mut session,
             Some(42)
         ));
@@ -1438,11 +1392,10 @@ mod simulator_tests {
         assert_eq!(
             (
                 diagnostic.first_rejections,
-                diagnostic.replay_rejections,
-                diagnostic.expired_rejections,
+                diagnostic.duplicate_rejections,
                 diagnostic.stale_rejections
             ),
-            (1, 1, 1, 1)
+            (1, 1, 1)
         );
     }
 
@@ -1451,7 +1404,7 @@ mod simulator_tests {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
         session.note_connected();
-        let mut diagnostic = MotionDiagnostic::new(7, 100);
+        let mut diagnostic = MotionDiagnostic::new(7);
         diagnostic.ready = true;
         diagnostic.tick(&mut session, 0);
         let id = diagnostic.first_id.unwrap();
@@ -1470,7 +1423,7 @@ mod simulator_tests {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
         session.note_connected();
-        let mut diagnostic = MotionDiagnostic::new(7, 100);
+        let mut diagnostic = MotionDiagnostic::new(7);
         diagnostic.ready = true;
         diagnostic.tick(&mut session, 0);
         let id = diagnostic.first_id.unwrap();
@@ -1493,7 +1446,7 @@ mod simulator_tests {
         let mut active = Session::new(config, 8);
         active.note_connected();
         active.send(hello(HelloReason::Startup), 0).unwrap();
-        let mut motion = MotionDiagnostic::new(7, 100);
+        let mut motion = MotionDiagnostic::new(7);
         motion.old_session = Some(old);
         let mut monitoring = Monitoring {
             probe: None,

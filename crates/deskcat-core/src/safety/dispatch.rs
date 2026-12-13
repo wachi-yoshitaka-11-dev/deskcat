@@ -1,23 +1,22 @@
 //! `play_motion`のsession判定と、動作受理前のduplicate判定。
 //!
-//! Firmwareの`pi_link.rs`とhost testが同じ判定を使う。`admit`は初めての現在sessionの
-//! `(sid, id)`だけで呼ばれる。実際のservo出力へ接続する実行側は、`admit`が`Ok`を返す前に
+//! Firmwareの`pi_link.rs`とhost testが同じ判定を使う。`admit`は現在sessionで、それまでに受けた
+//! 最大より大きい`id`だけで呼ばれる。実際のservo出力へ接続する実行側は、`admit`が`Ok`を返す前に
 //! motion名以外の`PROTO-TBD-008`の上限とservoの安全制限を検査する必要がある。
 //! 現在のfirmwareは空catalogを渡すため、`admit`へ到達しない。
-//! 保持件数・期間は`PROTO-TBD-005`、受理budgetとreplay quotaは`PROTO-TBD-012`、
-//! command ageの拒否条件は`PROTO-TBD-013`のままである。この型は後二者を判定しない。
+//! 受理budgetは`PROTO-TBD-012`、command ageの拒否条件は`PROTO-TBD-013`のままである。この型はどちらも判定しない。
 //! Piの`sid`の判定は、`hello`・`ping`・`get_status`では[`crate::protocol::PiSession`]が扱う。
 //! `play_motion`では[`MotionDispatch::handle`]も、commandの`sid`を現在のPi sessionの`sid`と照らし、
 //! 異なれば`stale_session`を返す。ESP32の`boot`がACKされていない間（`boot_established`が偽）も
 //! `stale_session`で拒む。
 
-use crate::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
+use crate::protocol::{ErrorCode, PlayMotion};
 
 use crate::safety::{
     CommandSource, DedupOutcome, Drive, MotionCatalog, MotionDedup, MotionRequest, Rejection,
 };
 
-/// 新しいPi sessionの確立で、旧sessionの履歴を捨てる。`drive.stop()`を呼ぶのは、**別のsessionを置き換え、
+/// 新しいPi sessionの確立で、旧sessionの最大の`id`を戻す。`drive.stop()`を呼ぶのは、**別のsessionを置き換え、
 /// かつ出力の口がこれまでに一度でもmotionを受けた（`admit`が`Ok`を返した）とき**だけである。
 ///
 /// `replaced`は[`crate::protocol::HelloOutcome::Established`]の`replaced`（置き換えた直前のPi `sid`）を渡す。
@@ -63,7 +62,7 @@ impl MotionSession {
 pub enum MotionDecision {
     /// 現在のPi sessionでないか、ESP32の`boot`が未確立である。
     StaleSession,
-    /// 現在sessionの履歴を照会した結果。
+    /// 現在sessionの最大の`id`と照らした結果。
     Dedup(DedupOutcome),
 }
 
@@ -91,7 +90,7 @@ pub enum DebugRefusal {
 /// 現在のPi sessionのmotion受理を、session→duplicate→catalog→`admit`の順に扱う。
 ///
 /// `MotionSession`の`current_sid`はfirmwareの`PiSession`が持つ値を毎回渡す。`on_new_session`は
-/// `HelloOutcome::Established`のときだけ呼び、旧sessionの履歴を消す。
+/// `HelloOutcome::Established`のときだけ呼び、旧sessionの最大の`id`を戻す。
 #[derive(Debug)]
 pub struct MotionDispatch {
     dedup: MotionDedup,
@@ -99,38 +98,37 @@ pub struct MotionDispatch {
 }
 
 impl MotionDispatch {
-    /// 保持件数・期間と、受理可能なmotion名を明示して作る。既定値は持たない。
+    /// 受理可能なmotion名を明示して作る。既定値は持たない。
     #[must_use]
-    pub fn new(policy: DuplicatePolicy, catalog: MotionCatalog) -> Self {
+    pub const fn new(catalog: MotionCatalog) -> Self {
         Self {
-            dedup: MotionDedup::new(policy),
+            dedup: MotionDedup::new(),
             catalog,
         }
     }
 
-    /// 新しいPi sessionが確立したとき、旧sessionの結果を破棄する。
+    /// 新しいPi sessionが確立したとき、旧sessionの最大の`id`を戻す。
     pub fn on_new_session(&mut self) {
         self.dedup.clear();
     }
 
-    /// `admit`を、現在sessionの初回commandで、catalogに名前がある場合だけ呼ぶ。
+    /// `admit`を、現在sessionの最大より大きい`id`で、catalogに名前がある場合だけ呼ぶ。
     ///
-    /// `session`の`boot_established`が偽の場合は履歴にも触れず`stale_session`を返す。
-    /// `admit`は検査と動作開始を一つの呼び出しとして扱い、失敗も履歴に記録する。
+    /// `session`の`boot_established`が偽の場合は最大の`id`にも触れず`stale_session`を返す。
+    /// `admit`は検査と動作開始を一つの呼び出しとして扱い、失敗でも最大の`id`を進める。
     pub fn handle(
         &mut self,
         session: MotionSession,
         sid: u32,
         id: u32,
         command: &PlayMotion,
-        now_ms: u64,
         admit: impl FnOnce(&PlayMotion) -> Result<(), Rejection>,
     ) -> MotionDecision {
         if session.current_sid != Some(sid) || !session.boot_established {
             return MotionDecision::StaleSession;
         }
         let catalog = &self.catalog;
-        MotionDecision::Dedup(self.dedup.admit_once(id, now_ms, || {
+        MotionDecision::Dedup(self.dedup.admit_once(id, || {
             if !catalog.contains(&command.name) {
                 return Err(Rejection::UnknownMotion);
             }
@@ -148,9 +146,9 @@ impl MotionDispatch {
     /// `admit`を渡す。
     ///
     /// **通さない検査は2つだけである。**Piのsession（`current_sid`と、指示の`sid`の一致）と
-    /// duplicate（`id`の履歴）は、Pi↔ESP32のwireの規則であり、debugの指示は`sid`も`id`も持たない。
-    /// 偽の`sid`で`handle`を通すと、Piのsession規則がdebugの都合でゆがむ。duplicateの履歴にも
-    /// 記録しない（Piの再送の判定へ影響しない）。
+    /// duplicate（最大の`id`）は、Pi↔ESP32のwireの規則であり、debugの指示は`sid`も`id`も持たない。
+    /// 偽の`sid`で`handle`を通すと、Piのsession規則がdebugの都合でゆがむ。最大の`id`も
+    /// 進めない（Piのcommandの判定へ影響しない）。
     ///
     /// # Errors
     ///
