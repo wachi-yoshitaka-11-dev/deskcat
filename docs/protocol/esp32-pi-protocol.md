@@ -406,7 +406,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 - event（`head_touched`、`tapped`、`shaken`、`environment`）を送る。
 - 通信断の見張りを始める（§5.7）。
 
-`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚え、`get_status`で実stateを取得する（§4.1、§10.2）。
+`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚える。ACKが`ok`なら、`get_status`を1回送って実stateを取得する（§4.1、§10.2）。
 
 #### 現在sessionで未処理の`hello`
 
@@ -631,7 +631,7 @@ ESP32はACKを返し、ACK payloadにuptimeを含めてよい。
 
 **Heartbeatの方式（`PROTO-TBD-010`の案。確定ではない）:**
 
-- **生きている印は、現在のPi sessionの、decodeできたframeすべてとする。**`ping`に限らない。ESP32は、envelopeの`sid`が現在のPi sessionのframeをdecodeできるたびに、受信を記録する。現在のfirmwareの仮置き（`firmware/esp32/src/pi_link.rs`の`note_rx_gated`。`hello`・`ack`・commandのいずれも、現在のPi sessionのframeなら記録する。見張りの開始は下の項目）と同じである。decodeできなかった行、別の`sid`のframeは印にならない。
+- **生きている印は、現在のPi sessionの、decodeできたframeすべてとする。**`ping`に限らない。ESP32は、envelopeの`sid`が現在のPi sessionのframeをdecodeできるたびに、受信を記録する。現在のfirmwareの仮置き（`firmware/esp32/src/pi_link.rs`の`PiLink::on_frame`。`hello`・`ack`・commandのいずれも、現在のPi sessionのframeなら記録する。見張りの開始は下の項目）と同じである。decodeできなかった行、別の`sid`のframeは印にならない。
 - **Piは、ほかに送るものが無い間、決まった間隔で`ping`を送る。**最後にframeを書き出してから、その間隔が空いたら`ping`を1つ送る。起点は最後の書き出しであり、`ping`に限らない。ほかのcommand、ACK、再送を送った直後は送らない。`startup`の`hello`が済むまでは送らない。
 - **`ping`のACKは、生きている印の判定に使わない。**`ping`の結果が拒否や無応答でも、Piは再送の予算を使い切った後に終了せず、次の間隔で新しい`id`の`ping`を送る。`stale_session`は通常commandと同じく、Piがprocessを終える（§3.1、§10.2）。
 - **`ping`の間隔は1000 msとする**（`apps/deskcatd`の`PING_INTERVAL_MS`）。ESP32のloss timeout（`firmware/esp32`の`LINK_LOSS_TIMEOUT_MS`）の値は[HW-TBD-017](../hardware/tbd-register.md)が持つ。根拠は[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)（2026-11-20）で測ったPi→ESP32のframeの到着の間隔である。Piが1000 msごとに送る条件で、定常の最大は3380 ms（Piの負荷あり）だった。loss timeoutはその約2倍とした。1000 ms以外の間隔の分布は測っていない。servo出力の有効化の前に残る確かめ（`HW-TBD-020`の連続動作時間の上限との比較）は[HW-TBD-017](../hardware/tbd-register.md)が持つ。

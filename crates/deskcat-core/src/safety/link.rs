@@ -55,23 +55,6 @@ impl LinkWatch {
         self.lost = false;
     }
 
-    /// 受信を記録して見張りを始めたか（1度でも[`Self::note_rx`]を呼んだか）。
-    #[must_use]
-    pub const fn has_started(&self) -> bool {
-        self.last_rx_ms.is_some()
-    }
-
-    /// **見張りを始めてよいとき（`may_start`）か、既に始めているときだけ**、受信を記録する。
-    ///
-    /// 見張りの開始を、受信とは別の条件に合わせるためである（firmwareは使わず、`PiLink::on_frame`が
-    /// 現在のPi `sid`の受信だけを[`Self::note_rx`]へ渡す）。
-    /// 始めた後は`may_start`によらず記録する（[`Self::note_rx`]と同じ）。
-    pub fn note_rx_gated(&mut self, now_ms: u64, may_start: bool) {
-        if may_start || self.has_started() {
-            self.note_rx(now_ms);
-        }
-    }
-
     /// 見張りを始めていて、最後の受信から時間が過ぎていないか。**読むだけで、途切れの判定（[`Self::check`]）と
     /// 累計を変えない。**表示（firmwareの`LED-COMM`）のためである。時間が決まっていなければ`false`。
     #[must_use]

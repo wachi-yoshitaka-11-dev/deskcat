@@ -160,8 +160,8 @@ const fn keeps_status_sync(err: &SendError) -> bool {
 /// [`keeps_status_sync`]で分け、予約を残すなら
 /// [`PeerSession::mark_status_sync_pending`]で「まだ送れていない」と記録する。
 ///
-/// [`handle_boot`]（初回の試行）と[`retry_due_requests`]（次tickでの再試行）の
-/// 両方から呼ぶ、共通の一手である。
+/// [`handle_frame`]（初回の試行。自分の`hello`が`ok`でACKされたとき）と[`retry_due_requests`]
+/// （次tickでの再試行）の両方から呼ぶ、共通の一手である。
 ///
 /// | `SendError` | 予約 | 理由 |
 /// |---|---|---|
