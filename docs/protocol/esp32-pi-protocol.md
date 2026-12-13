@@ -692,7 +692,7 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 
 次の2 codeは、返す条件を個別に定める。
 
-- `line_too_long`は、相手へ返さない（§8の手順6）。
+- `line_too_long`は、相手へ返さない（§8の手順6）。相関できない拒否応答は送信側が対応付けられず、§8.2の送出帯域だけを消費する。
   送信側は、上限を超える行を送る前に自分で拒む（`deskcat_core::protocol::encode_line`）。
 - `hardware_unavailable`は、対象hardwareの初期化が完了していない状態で受けた
   display／motion commandに返す。`busy`と混同しない。`busy`は初期化済みのresourceが
@@ -852,7 +852,7 @@ Draft 2のpolicy:
 - 通常commandが明示的な`rate_limited`を受けた場合、そのrequestは最終的に拒否された
   ものとして扱う。同じ`(sid, id)`をretryせず、cooldown後に改めて要求する場合は
   新しい`id`を割り当てる。ACKが無い場合の1回retryとは区別する。
-- **ESP32は`play_motion`の結果を保持せず、現在のsessionで受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む（同じ`(sid, id)`の再送、`busy`の後の再送を含む）。拒否した`play_motion`でも最大の`id`を進める。最大の`id`は新しいPi sessionの確立で戻す。改めて要求するときは新しい`id`を割り当てる。
+- **ESP32は`play_motion`の結果を保持せず、現在のsessionの`play_motion`で受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む（同じ`(sid, id)`の再送、`busy`の後の再送を含む）。拒否した`play_motion`でも最大の`id`を進める。最大の`id`は新しいPi sessionの確立で戻す。改めて要求するときは新しい`id`を割り当てる。
 - **Piは`play_motion`を追跡も再送もしない。**
 - `id`が上限に達した送信側は、新しい`(sid, id)`を作らない（§3）。**未ACK messageの再送は同じ
   `(sid, id)`で行うため、上限到達後もこのretryは実行できる。**止まるのは新しい`(sid, id)`を要する送出だけである。
@@ -1082,7 +1082,7 @@ Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定
 | 2026-12-07 | Draft 2 shared fixture scope | [Issue #999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。§12.1の5群のうち、共有fixtureとして持つのをSchema、Framing／parse、Duplicate replayの3群とし、Duplicate replay群（`duplicate.json`）とenvelopeの整数の最小値のcaseを足した。Session判定群は各側のtestが持ち、Budgetと応答の群は値の確定まで作らないとした（担当としていた#12はclose済み）。`v: 1`を確定版とする条件をこれに合わせた。`PROTO-TBD-016`の行も合わせた。**wire formatは変えていない。**送信側の`encode_line`が、受信側が`unsupported_version`で拒む`v`のframeを送らなくなった（受信側の動作は変えていない） |
 | 2026-12-13 | Draft 2 no boot ack | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP3・P4。ESP32は`boot`を起動後に1回だけ送り、ACKを求めず再送しない。Piは`boot`へACKを返さず、ESP32の`sid`を`boot`か`hello`のACKの先に届いた方で覚え、`get_status`は`hello`の`ok`のACKで送り、別の`sid`を見たらprocessを終える。ESP32は`stale_session`で`sid`を選び直さない。Piは通常commandの`stale_session`でprocessを終える。ESP32のPi sessionは`hello`だけで確立し、`play_motion`・`show_text`の受理、eventの送出、通信断の見張りはその確立から始める。ESP32が保持する処理済みの結果は`hello`だけとし、duplicate履歴と`duplicate.json`を除いた（`play_motion`は受けた最大の`id`だけを持つ）。§3.1・§4.1・§5.1・§8・§9・§10・§12を合わせ、`PROTO-TBD-017`を閉じた。JSONの形は変えていないが、確立の手順が変わったので、firmwareとPiは同じrevisionで更新する（§11） |
 | 2026-12-13 | Draft 2 no oversize identity | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP5。長すぎる行からは`(sid, id)`を取り出さず、`line_too_long`を相手へ返さず`oversize_lines`の計数だけを行う（§2、§7、§8の手順6）。`crates/deskcat-core/src/protocol/prefix.rs`を除いた。§13の`PROTO-TBD-002`のprefixの分は後で閉じる |
-| 2026-12-13 | Draft 2 wording sync | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP6a。P3〜P5の振る舞いに字を合わせた。§5.1の`get_status`を、§4.1・§10.1・§12にそろえて「1回送る」にした。`play_motion`の`duplicate_expired`は、このsessionの`play_motion`で受けた最大の`id`で判定する（§4.6、§7）。§7の`line_too_long`の個別規定から、§8の手順6と重なる説明を除いた。`PROTO-TBD`は変えない |
+| 2026-12-13 | Draft 2 wording sync | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP6a。P3〜P5の振る舞いに字を合わせた。§5.1の`get_status`を、§4.1・§10.1・§12にそろえて「1回送る」にした。`play_motion`の`duplicate_expired`は、このsessionの`play_motion`で受けた最大の`id`で判定する（§4.6、§7、§9）。§7の`line_too_long`の個別規定から、§8の手順6と重なる句（`(sid, id)`を取り出さず、`oversize_lines`の計数だけを行う）を除いた。`PROTO-TBD`は変えない |
 
 ### Draft schemaの互換性
 
