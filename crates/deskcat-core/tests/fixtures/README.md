@@ -56,7 +56,7 @@ byte単位の分割も表現できない。**形が根本的に違うため、�
 別fileにした。`fixture_schema`はfileごとの形式versionなので、この新fileは`1`から始まる。
 
 ```json
-{ "fixture_schema": 1, "cases": [ ... ] }
+{ "fixture_schema": 2, "cases": [ ... ] }
 ```
 
 | Key | 意味 |

@@ -1,5 +1,5 @@
 {
-  "fixture_schema": 1,
+  "fixture_schema": 2,
   "cases": [
     {
       "name": "single_line",
