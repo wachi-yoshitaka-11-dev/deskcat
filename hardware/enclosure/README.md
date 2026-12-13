@@ -117,6 +117,7 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 
 部品は `e620b36` の STL の5つで刷ってあり、ふたのほかは刷り直さない（[#829 issuecomment-7451759175](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7451759175)。判断：TL）。
 ふたは、壁の上の端を挟む形で刷り直す（上の「ふたの留め具」）。
+後ろの壁（`body-rear.stl`）と頭の背のふた（`head-back.stl`）は、差し込む縁を長く・厚くし、殻との隙を縁の側だけ詰めた形で刷り直す（ゆるく引っかからなかった。[#829 issuecomment-7626778802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7626778802)）。殻は刷り直さない。後ろの壁は y の向きにまっすぐ差し込む。
 組んだ現物は、次の点でモデルや上の手順と違う。モデルの値（「モデル」と書いた数）は、現物で確かめた値ではない。
 
 **後ろの壁：**[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で電源の基板ができるまで、外したまま使う。

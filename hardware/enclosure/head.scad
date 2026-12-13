@@ -186,8 +186,8 @@ module head_back() {
     // 差し込む縁
     intersection() {
         difference() {
-            head_outline(WALL + FIT);
-            head_outline(2 * WALL + FIT);
+            head_outline(WALL + LIP_FIT);
+            head_outline(WALL + LIP_FIT + BACK_LIP_T);
         }
         translate([-HEAD_W / 2, HY1 - WALL - BACK_LIP, -1]) cube([HEAD_W, BACK_LIP, HEAD_SHELL_H + 2]);
     }
