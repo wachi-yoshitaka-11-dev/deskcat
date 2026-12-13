@@ -29,7 +29,7 @@
 
 この図はarchitecture案であり、最終配線図でも通電許可でもない。
 電源は単一入力源（`M-12001`）の1系統に決めた（ユーザーの決定、2026-12-13。記録は[#809のコメント（7667854062）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7667854062)）。servoは`M-12001`の5 Vを`PROTO-02`から受け、ESP32のGPIO・3.3 V rail・board regulatorを通らないので、[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`3. 電源`の「独立した5 Vのサーボ電源」を満たすと読む（PMとTLの判断、2026-12-13。記録は[#809のコメント（7669698056）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7669698056)）。ここでの「独立した」は、この3つから取らないことを指す。**servo専用の電源ではない**（Pi・ESP32と`PROT-OC-01`の後の節点を共有する）。
-**1系統で残る危険**（PMとTLの判断、2026-12-13。記録は[#809のコメント（7671655654）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7671655654)）：servoの過負荷で`PROT-OC-01`が切れると、Pi・ESP32も落ちる。servoの電流で5 Vが落ちると、Piがbrownoutしうる。servoのstall電流は`TBD`である（[servo-safety-limits.md](servo-safety-limits.md)の`速度・加速度・stall電流`の行）。servoの枝に保護部品を後から足すには、`PROTO-02`のservoの枝の芯線に手を入れる必要がある。合否は段階Cで見る（`marginの定義（#3 条件5）`の`前提`）。
+**1系統で残る危険**（PMとTLの判断、2026-12-13。記録は[#809のコメント（7671655654）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7671655654)）：servoの電流（過負荷に限らない。数は同記録の点4。動作の山は約144 msの山で、定常電流ではない）で`PROT-OC-01`が切れうる。切れると、Pi・ESP32も落ちる。servoの電流で5 Vが落ちると、Piがbrownoutしうる（Pi入力の最低電圧は[HW-TBD-028](tbd-register.md#hw-tbd-028)の(a)）。servoのstall電流は`TBD`である（[tbd-register.md](tbd-register.md)の`HW-TBD-010`／`HW-TBD-011`）。servoの枝に保護部品を後から足すには、`PROTO-02`のservoの枝の芯線に手を入れる必要がある。段階Cで見るのは定常電流と`ADC-5V`の落ち込みだけである（`marginの定義（#3 条件5）`の`前提`）。
 [単一ACアダプターへの限定を撤回した経緯と旧図](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#電源rail構成案の旧記述)を参照する。
 
 ```text
@@ -1992,7 +1992,7 @@ brownout・resetの有無を見るために使う。connector定格の判定に�
 
 - **規則:** 経路の上限は、`経路部品と定格`表の定格の最小値の80%とする（上記）。値はその表が持ち、ここへ写さない。
 - **対象:** 入力電源、線材とcable、端子台と嵌合接点、保護部品、測定用shuntを含み、5 Vの往路とGNDの戻りの両方を数える。この表の最小値が幹線だけを見るのか分岐も含むのかは、同表の`CABLE-PI-PWR-01`行のとおり未定である（`HW-TBD-022`）。
-- **前提:** 電源は1系統に決めた（`電源rail構成案`節）。servoの電流は無負荷の値だけを測った後に決めた（[servo-safety-limits.md](servo-safety-limits.md)の`電流（無負荷）`の行）ので、負荷をかけた定常電流の合否は段階Cで見る。合格しなければ、1系統の決定（`電源rail構成案`節）を開き直す。`ADC-5V`の電圧の落ち込みの合否の値は`TBD`（段階Cの前に決める）。ESP32の給電経路は案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節）。
+- **前提:** 電源は1系統に決めた（`電源rail構成案`節）。servoの電流は無負荷の値だけを測った後に決めた（[servo-safety-limits.md](servo-safety-limits.md)の`電流（無負荷）`の行）ので、負荷をかけた定常電流の合否は段階Cで見る。合格しなければtrajectory制限を締めて測り直し、それでも合格しなければ、1系統の決定（`電源rail構成案`節）を開き直す。`ADC-5V`の電圧の落ち込みの合否の値は[HW-TBD-028](tbd-register.md#hw-tbd-028)の(b)・(d)が持つ（段階Cの前に決める）。ESP32の給電経路は案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節）。
 - **判定量:** 定常電流。測定点と読みの確かさは[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で定める。
 - **根拠にしないもの:** 同表に未確定の行が残る間の上限値（確定値として扱わない）。connectorの一般定格。この定義があること自体（段階Cのgateを開かない）。
 - **未確定の行の解消**は、段階Cの初回通電の前提として扱う（`サーボ接続前`の「`経路部品と定格`表に未確定の行が残っていない」）。追跡は[tbd-register.md](tbd-register.md)の各行が持つ。
