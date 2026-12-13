@@ -238,8 +238,8 @@ module check_vents() {
     for (s = side_slots(concat(VENT_SIDE_UP, VENT_SIDE_LOW))) {
         assert(s[0] >= flat + VENT_EDGE, str("横の穴が前の角の丸めに掛かる：y ", s[0]));
         assert(s[1] + VENT_EDGE <= REAR_LIP_Y0, str("横の穴が後ろの壁の差し込みの縁に掛かる：y ", s[1]));
-        // 後ろの壁の舌（z が REAR_LIP_TAB_Z0〜REAR_LIP_TAB_H）の高さの区画は、舌の前の面より前に置く
-        assert(apart([s[2] - VENT_EDGE, s[3] + VENT_EDGE], [REAR_LIP_TAB_Z0, REAR_LIP_TAB_H]) || s[1] + VENT_EDGE <= REAR_LIP_TAB_Y0, str("横の穴が後ろの壁の舌に掛かる：y ", s[1]));
+        // 後ろの壁の舌（z が REAR_LIP_TAB_Z0〜REAR_LIP_TAB_H）から z で VENT_EDGE 以内に掛かる区画は、舌の前の面より VENT_EDGE 前に置く
+        assert(apart([s[2] - VENT_EDGE, s[3] + VENT_EDGE], [REAR_LIP_TAB_Z0, REAR_LIP_TAB_H]) || s[1] + VENT_EDGE <= REAR_LIP_TAB_Y0, str("横の穴が後ろの壁の舌に掛かる：y ", s[1], "、z ", s[2], "〜", s[3]));
         assert(s[2] >= fill + VENT_EDGE, str("横の穴が下の縁の丸めの肉に掛かる：z ", s[2]));
         assert(s[3] + VENT_EDGE <= lid_z, str("横の穴が、ふたの差し込む縁に掛かる：z ", s[3]));
     }
