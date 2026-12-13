@@ -44,10 +44,8 @@ decode／encode、および共有conformance fixtureを提供する。
 
 **返すcodeは分類であって、送出の判断ではない。**そのcodeを相手へ返すかどうかは、方向（§8）と
 §8.2の送出上限に従い、session stateを持つ層（#11、#12）が決める。とくに`line_too_long`は
-§7により`(sid, id)`を復元できた場合にだけ返してよく、`unknown_type`は方向によって
-相関ACKを返すか計数だけにするかが変わる。**`decode_line`単体は上限付きprefixからのidentity
-復元を行わない。**行全体を受け取る以上、上限超過時にどこまで保持するかはbyte受信を持つ層の
-判断だからである。復元は下の受信器が行う。
+長すぎる行から`(sid, id)`を取り出さないため相関ACKにならず、受けた側は計数とlogだけを行う。
+`unknown_type`は方向によって相関ACKを返すか計数だけにするかが変わる。
 
 `unknown_type`と`invalid_payload`を区別するため、envelopeのpayloadは
 `serde_json::value::RawValue`として未解釈のまま受け、`type`を解決してから
@@ -56,13 +54,12 @@ type固有schemaでdeserializeする。serdeのadjacently tagged enumでは失�
 
 ## 受信器（byte列からline、#10）
 
-`crates/deskcat-core/src/protocol/framing.rs`、`crates/deskcat-core/src/protocol/prefix.rs`、`crates/deskcat-core/src/protocol/receiver.rs`の3層に分ける。責務の詳細は
+`crates/deskcat-core/src/protocol/framing.rs`と`crates/deskcat-core/src/protocol/receiver.rs`の2層に分ける。責務の詳細は
 `cargo doc --open`で読む。ここには**判断の理由だけ**を残す。
 
 | 層 | 役割 |
 |---|---|
 | `framing` | byteを蓄えて`\n`でlineへ切る。JSONもUTF-8も解釈しない |
-| `prefix` | 途中で切れたJSONから`(sid, id)`と`type`の復元を試みる純関数 |
 | `receiver` | UTF-8を検証して`decode_line`へ渡し、結果を§7の分類へ対応づける |
 
 ### 上限は型の性質にしている
@@ -75,8 +72,7 @@ bufferは構築時に`Box<[u8]>`で確保する。`push`が無いため伸びな
 
 §2の上限は改行を含む。bufferへ蓄えるのはbodyだけなので、容量は`MAX_LINE_BYTES - 1`とする。
 こうすると**bufferを通ったlineは必ず`decode_line`の行長判定も通る**ため、`line_too_long`の
-出所がreceiverの1箇所だけになる。両方で判定すると、identityを復元できる経路とできない経路が
-同じcodeで並んでしまう。
+出所がreceiverの1箇所だけになる。
 
 CRLFで終わる行では`\r`もbody予算を使う。§2は上限に`\r`を含めるかを書いていないため、
 この振る舞いは`PROTO-TBD-002`への入力として`crates/deskcat-core/tests/fixtures/framing.json`が固定している。
@@ -86,13 +82,10 @@ CRLFで終わる行では`\r`もbody予算を使う。§2は上限に`\r`を含�
 終端の`\n`を待たない。待つと、相手が`\n`を送ってこない限り報告が出ず、送信側は結果を受け取れないまま
 再送の予算を使い切る（§9）。破棄中にさらに超過が続いても2件目は返さない。
 
-### prefix長の定数は置かない
+### 長すぎる行の中身は保持しない
 
-§8手順6が求める「上限付きprefix」の長さは`PROTO-TBD-002`であり、**仕様は候補値を一つも
-示していない。**JSONはkeyの順序を縛らないため、必要byte数に計算可能なworst caseが無い。
-そこで受信器は、既に保持している行buffer全体をprefixとして使う。新しい数を決めずに済む
-退化した上限である。確定したら`with_prefix_budget`で縮める。縮めることは純粋な制限であり、
-いま復元できない行が復元できるようにはならない。
+長すぎる行は、次の`\n`まで読み捨て、`line_too_long`（`Cause::Oversize`）として1回だけ報告する。
+行の中身からidentityを取り出さないため、受けた側は相関ACKを返さず、計数とlogだけを行う。
 
 ### UTF-8の不正とJSONの不正を`cause`で分ける
 

@@ -17,7 +17,7 @@
 //! - 1 lineのdecodeとencode、および検証順序
 //! - byte列からlineを組み立てる上限付きreceiver（§8手順1〜6）。
 //!   分割受信、1回のreadに含まれる複数line、CRLF、invalid UTF-8の分類、
-//!   oversize行の破棄と上限付きprefixからのidentity復元を含む
+//!   oversize行の破棄を含む（長すぎる行からidentityは取り出さない）
 //! - 共有conformance fixture（`crates/deskcat-core/tests/fixtures/`）
 //! - ESP32 が持つ Pi peer の session の判定（`hello`・`ping`・`get_status`の受理、[`pi_session`]）
 //!
@@ -59,7 +59,6 @@ pub mod framing;
 pub mod limits;
 pub mod message;
 pub mod pi_session;
-pub mod prefix;
 pub mod receiver;
 
 pub use decode::{decode_line, encode_line};
@@ -72,5 +71,4 @@ pub use message::{
     ServoStatus, SetExpression, ShowText, Status,
 };
 pub use pi_session::{HelloHandled, HelloOutcome, PiRejection, PiSession};
-pub use prefix::{PrefixEnvelope, recover_identity};
 pub use receiver::{Cause, LineReceiver, Outcome, Received, Rejection};

@@ -16,7 +16,7 @@
 //! | `boot` | `unknown_type`の拒否ACKを書く（§8の表「方向が逆のsession確立message」） |
 //! | `play_motion` | session権限（現在のPi `sid`でなければ`stale_session`。§8手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない** |
 //! | `status` | 応答しない（ESP32→Piのmessageである）。logで分類する |
-//! | decodeで拒否した行 | oversizeの行から`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は`line_too_long`の拒否ACKを書く（§7）。それ以外はlogで分類し、応答しない（§2の既知の逸脱） |
+//! | decodeで拒否した行 | logで分類し、応答しない（長すぎる行を含む。§2の既知の逸脱、§7） |
 //!
 //! 応答のEnvelopeの`(sid, id)`は`BootSession::next_envelope`が払い出す（`crate::boot_session`の
 //! module doc「ESP32の`(sid, id)`の採番」）。
@@ -358,7 +358,7 @@ impl PiLink {
         for outcome in outcomes {
             match outcome {
                 Outcome::Frame(frame) => self.on_frame(frame, now_ms, boot, health, face, uart),
-                Outcome::Rejected(rejection) => on_rejected(&rejection, boot, health, uart),
+                Outcome::Rejected(rejection) => on_rejected(&rejection),
             }
         }
     }
@@ -582,34 +582,13 @@ impl PiLink {
 }
 
 /// decodeで拒否した行を扱う（module docの表）。
-fn on_rejected(
-    rejection: &Rejection,
-    boot: &mut BootSession,
-    health: &Health,
-    uart: &mut UartDriver<'_>,
-) {
+fn on_rejected(rejection: &Rejection) {
     match rejection.cause() {
         Cause::InvalidUtf8 { valid_up_to } => {
             log::error!("pi_rx_invalid_utf8 valid_up_to={valid_up_to}");
         }
         Cause::Decode => log::error!("pi_rx_decode_rejected code={}", rejection.code().as_str()),
-        Cause::Oversize => {
-            log::error!(
-                "pi_rx_oversize_line identity={:?} type={:?}",
-                rejection.identity(),
-                rejection.type_name()
-            );
-            if let (Some((sid, id)), Some("hello" | "ping" | "get_status")) =
-                (rejection.identity(), rejection.type_name())
-            {
-                send(
-                    vec![rejection_ack(sid, id, ErrorCode::LineTooLong)],
-                    boot,
-                    health,
-                    uart,
-                );
-            }
-        }
+        Cause::Oversize => log::error!("pi_rx_oversize_line"),
         _ => log::error!("pi_rx_rejected_unknown_cause"),
     }
 }

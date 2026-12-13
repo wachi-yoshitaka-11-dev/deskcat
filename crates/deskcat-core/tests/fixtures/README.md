@@ -64,7 +64,6 @@ byte単位の分割も表現できない。**形が根本的に違うため、�
 | `name` | case名。file全体で一意 |
 | `note` | そのcaseが何を固定しているか |
 | `capacity` | bodyの最大byte数。省略時は`MAX_LINE_BODY_BYTES` |
-| `prefix_budget` | 任意。oversize時にidentity復元へ渡すprefixのbyte数。省略時は行buffer全体 |
 | `chunks` | 1回のreadに相当するbyte列の並び |
 | `expect` | 期待する結果の並び |
 | `expect_pending_bytes` | 全chunkを流し終えた時点で、bufferに残っているbody byte数 |
@@ -78,7 +77,7 @@ invalid UTF-8をhexで表せるようにするためである。両方書くと�
 | `outcome` | Key |
 |---|---|
 | `frame` | `type`、`sid`、`id` |
-| `rejected` | `code`（§7）、`cause`、任意の`identity`（`[sid, id]`）と`type` |
+| `rejected` | `code`（§7）、`cause` |
 
 `cause`は`invalid_utf8`／`decode`／`oversize`のいずれかである。§4.6がUTF-8とJSONの不正を
 まとめて`parse_errors`とするため、`code`だけでは受け入れ条件「Invalid UTF-8とJSONを分類できる」を

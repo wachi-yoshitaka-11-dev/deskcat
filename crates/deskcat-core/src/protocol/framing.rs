@@ -32,13 +32,8 @@ pub enum Framed<'a> {
     ///
     /// **検知した時点で1回だけ返す。**終端の`\n`を待たない。待つと、相手が`\n`を
     /// 送ってこない限り報告が出ず、送信側は結果を受け取れないまま再送の予算を
-    /// 使い切ってしまう（§9）。
-    Oversize {
-        /// 破棄する行のうち、identity復元のために保持していたprefix。
-        ///
-        /// 長さは[`LineFramer::prefix_budget`]までである。行の残りは保持しない。
-        prefix: &'a [u8],
-    },
+    /// 使い切ってしまう（§9）。**行の中身は保持しない。**
+    Oversize,
 }
 
 /// [`LineFramer::feed`]の結果。
@@ -65,7 +60,7 @@ pub struct Progress<'a> {
 /// 内部bufferの範囲として持つ事象。借用を後から張り直すための中間表現。
 enum Pending {
     Line(usize),
-    Oversize(usize),
+    Oversize,
 }
 
 /// 上限付きのincremental line framer。
@@ -76,17 +71,12 @@ pub struct LineFramer {
     /// 構築後は伸びない。`Box<[u8]>`は`push`を持たないため、上限が型の性質になる。
     buf: Box<[u8]>,
     len: usize,
-    prefix_budget: usize,
     /// overflowを検知し、次の`\n`まで読み捨てている最中か。
     discarding: bool,
 }
 
 impl LineFramer {
     /// bodyの最大byte数を指定して作る。
-    ///
-    /// prefix予算は初期値として`capacity`（保持している行buffer全体）になる。
-    /// `PROTO-TBD-002`が候補値を示していないため、ここで新しい数を決めない。
-    /// 縮める場合は[`Self::with_prefix_budget`]を使う。
     ///
     /// # Panics
     ///
@@ -98,7 +88,6 @@ impl LineFramer {
         Self {
             buf: vec![0; capacity].into_boxed_slice(),
             len: 0,
-            prefix_budget: capacity,
             discarding: false,
         }
     }
@@ -109,26 +98,10 @@ impl LineFramer {
         Self::new(limits::MAX_LINE_BODY_BYTES)
     }
 
-    /// oversize時にidentity復元へ渡すprefixのbyte数を縮める。
-    ///
-    /// `PROTO-TBD-002`が確定したときの入口である。`capacity`より大きい値はcapacityへ丸める。
-    /// **縮めることは純粋な制限**であり、いま復元できない行が復元できるようにはならない。
-    #[must_use]
-    pub fn with_prefix_budget(mut self, bytes: usize) -> Self {
-        self.prefix_budget = bytes.min(self.buf.len());
-        self
-    }
-
     /// bodyの最大byte数。
     #[must_use]
     pub fn capacity(&self) -> usize {
         self.buf.len()
-    }
-
-    /// oversize時に保持するprefixのbyte数。
-    #[must_use]
-    pub fn prefix_budget(&self) -> usize {
-        self.prefix_budget
     }
 
     /// 組み立て途中のbodyのbyte数。
@@ -191,11 +164,9 @@ impl LineFramer {
                 }
                 // `\n`が容量の先にある、または`\n`が無いまま容量を超える。どちらもoverflowである。
                 _ => {
-                    // 容量まで詰めてからoverflowとする。詰めたぶんがprefixになる。
-                    let fill = room.min(rest.len());
-                    self.store(&rest[..fill]);
-                    consumed += fill;
-                    pending = Some(Pending::Oversize(self.prefix_budget.min(self.len)));
+                    // 容量までを消費してoverflowとする。行の中身は保持しない。
+                    consumed += room.min(rest.len());
+                    pending = Some(Pending::Oversize);
                     self.len = 0;
                     self.discarding = true;
                     break;
@@ -205,9 +176,7 @@ impl LineFramer {
 
         let event = pending.map(|pending| match pending {
             Pending::Line(end) => Framed::Line(&self.buf[..end]),
-            Pending::Oversize(end) => Framed::Oversize {
-                prefix: &self.buf[..end],
-            },
+            Pending::Oversize => Framed::Oversize,
         });
         Progress { consumed, event }
     }
@@ -236,7 +205,7 @@ mod tests {
     use super::{Framed, LineFramer};
 
     /// 入力を1回で流し、事象を順に集める。`consumed`を必ず尊重する。
-    fn drain(framer: &mut LineFramer, input: &[u8]) -> Vec<Result<Vec<u8>, Vec<u8>>> {
+    fn drain(framer: &mut LineFramer, input: &[u8]) -> Vec<Result<Vec<u8>, ()>> {
         let mut events = Vec::new();
         let mut rest = input;
         loop {
@@ -244,7 +213,7 @@ mod tests {
             let consumed = progress.consumed;
             match progress.event {
                 Some(Framed::Line(line)) => events.push(Ok(line.to_vec())),
-                Some(Framed::Oversize { prefix }) => events.push(Err(prefix.to_vec())),
+                Some(Framed::Oversize) => events.push(Err(())),
                 None => {
                     assert_eq!(consumed, rest.len(), "eventが無いのに入力が残っている");
                     break;
@@ -295,7 +264,7 @@ mod tests {
         assert_eq!(drain(&mut framer, b"abcd\n"), vec![Ok(b"abcd".to_vec())]);
         assert_eq!(
             drain(&mut framer, b"abcde\n"),
-            vec![Err(b"abcd".to_vec())],
+            vec![Err(())],
             "1 byte超過はoversize"
         );
         assert!(!framer.is_discarding(), "終端の改行で破棄を抜ける");
@@ -306,14 +275,14 @@ mod tests {
     fn a_carriage_return_consumes_body_budget() {
         let mut framer = LineFramer::new(4);
         assert_eq!(drain(&mut framer, b"abc\r\n"), vec![Ok(b"abc".to_vec())]);
-        assert_eq!(drain(&mut framer, b"abcd\r\n"), vec![Err(b"abcd".to_vec())]);
+        assert_eq!(drain(&mut framer, b"abcd\r\n"), vec![Err(())]);
     }
 
     /// overflowは検知時に1回だけ返す。終端の`\n`が何chunk先でも増えない。
     #[test]
     fn reports_an_oversize_line_exactly_once() {
         let mut framer = LineFramer::new(4);
-        assert_eq!(drain(&mut framer, b"abcdefg"), vec![Err(b"abcd".to_vec())]);
+        assert_eq!(drain(&mut framer, b"abcdefg"), vec![Err(())]);
         assert!(framer.is_discarding());
         assert!(drain(&mut framer, b"hijklmn").is_empty());
         assert!(drain(&mut framer, b"opq").is_empty());
@@ -327,12 +296,7 @@ mod tests {
         let mut framer = LineFramer::new(4);
         assert_eq!(
             drain(&mut framer, b"toolong\nab\ntoolong2\ncd\n"),
-            vec![
-                Err(b"tool".to_vec()),
-                Ok(b"ab".to_vec()),
-                Err(b"tool".to_vec()),
-                Ok(b"cd".to_vec()),
-            ]
+            vec![Err(()), Ok(b"ab".to_vec()), Err(()), Ok(b"cd".to_vec()),]
         );
         assert_eq!(framer.pending(), 0);
     }
@@ -342,7 +306,7 @@ mod tests {
     fn does_not_report_again_while_discarding() {
         let mut framer = LineFramer::new(2);
         let events = drain(&mut framer, b"aaaaaaaaaaaaaaaaaaaa\n");
-        assert_eq!(events, vec![Err(b"aa".to_vec())]);
+        assert_eq!(events, vec![Err(())]);
     }
 
     /// bufferが容量ちょうどで止まった直後に`\n`が来た場合を、oversizeにしない。
@@ -359,23 +323,7 @@ mod tests {
     fn a_full_buffer_followed_by_more_body_overflows() {
         let mut framer = LineFramer::new(4);
         assert!(drain(&mut framer, b"abcd").is_empty());
-        assert_eq!(drain(&mut framer, b"e\n"), vec![Err(b"abcd".to_vec())]);
-    }
-
-    #[test]
-    fn prefix_budget_narrows_the_retained_prefix() {
-        let mut framer = LineFramer::new(8).with_prefix_budget(3);
-        assert_eq!(framer.prefix_budget(), 3);
-        assert_eq!(
-            drain(&mut framer, b"abcdefghij\n"),
-            vec![Err(b"abc".to_vec())]
-        );
-    }
-
-    #[test]
-    fn prefix_budget_is_clamped_to_capacity() {
-        let framer = LineFramer::new(4).with_prefix_budget(999);
-        assert_eq!(framer.prefix_budget(), 4);
+        assert_eq!(drain(&mut framer, b"e\n"), vec![Err(())]);
     }
 
     #[test]
@@ -390,7 +338,7 @@ mod tests {
     #[test]
     fn reset_clears_the_discarding_state() {
         let mut framer = LineFramer::new(2);
-        assert_eq!(drain(&mut framer, b"toolong"), vec![Err(b"to".to_vec())]);
+        assert_eq!(drain(&mut framer, b"toolong"), vec![Err(())]);
         assert!(framer.is_discarding());
         framer.reset();
         assert!(!framer.is_discarding());

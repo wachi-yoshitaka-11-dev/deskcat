@@ -55,7 +55,7 @@ Pi linkがUART0から外れたため、debug logを止める前の起動時出�
 
 **もう3つ、Pi linkを持つbuildの既知の逸脱を記録する**（#446のPR Bから。#487のPR B2で範囲を改めた）。受信の振り分けは`firmware/esp32/src/pi_link.rs`のmodule docが持つ。
 
-- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、oversize以外の拒否した行の`(sid, id)`を復元しないためである。oversizeの行で`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は、`line_too_long`の拒否ACKを返す。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない`sid`（`hello`でPi sessionが確立する前を含む）は`stale_session`（受けた最大の`id`は進めない）、現在のsessionでは、それまでに受けた最大より大きい`id`なら、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返して最大の`id`を進め（`deskcat_core::safety::MotionDedup`）、最大以下の`id`（同じ`(sid, id)`の再送を含む）には`duplicate_expired`を返す（最大の`id`は新しいPi sessionの確立で戻す。§9）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない`sid`は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
+- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正、長すぎる行）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、拒否した行の`(sid, id)`を取り出さないためである。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない`sid`（`hello`でPi sessionが確立する前を含む）は`stale_session`（受けた最大の`id`は進めない）、現在のsessionでは、それまでに受けた最大より大きい`id`なら、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返して最大の`id`を進め（`deskcat_core::safety::MotionDedup`）、最大以下の`id`（同じ`(sid, id)`の再送を含む）には`duplicate_expired`を返す（最大の`id`は新しいPi sessionの確立で戻す。§9）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない`sid`は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
 - (ii) §7のParser counterによる区別を`log`でだけ行う（UART0のdebug logで見える）。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
 - (iii) §8.1／§8.2の流量制限を実装していない。
 
@@ -692,12 +692,9 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 
 次の2 codeは、返す条件を個別に定める。
 
-- `line_too_long`は、overflowを検知した行について**`(sid, id)`を復元できた場合にだけ**返す。
-  復元は、手順6で保持した上限付きprefixに対して行う。envelope fieldがprefixへ収まらなければ
-  復元できない。prefix長は`PROTO-TBD-002`で決め、少なくとも`v`、`type`、`sid`、`id`を
-  含みうる大きさとする。
-  復元できない場合は`oversize_lines`の計数だけを行い、応答しない。相関できない拒否応答は
-  送信側が対応付けられず、§8.2の送出帯域だけを消費する。
+- `line_too_long`は、相手へ返さない。overflowを検知した行からは`(sid, id)`を取り出さず（§8の手順6）、
+  `oversize_lines`の計数だけを行う。相関できない拒否応答は送信側が対応付けられず、§8.2の送出帯域だけを消費する。
+  送信側は、上限を超える行を送る前に自分で拒む（`deskcat_core::protocol::encode_line`）。
 - `hardware_unavailable`は、対象hardwareの初期化が完了していない状態で受けた
   display／motion commandに返す。`busy`と混同しない。`busy`は初期化済みのresourceが
   一時的に塞がっている状態であり、待てば受け付けられる。`hardware_unavailable`は
@@ -711,7 +708,7 @@ Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown
 
 **この表が定めるのは「どのcodeに分類するか」だけである。****そのcodeを実際に相手へ返すかどうかは、この表では決まらない。**送出の可否は方向（§8の拒否時の動作）と、下記`line_too_long`の個別条件、および§8.2の送出上限に従う。とくに次の2つは、分類できても応答しない場合がある。
 
-- `line_too_long`は、下記のとおり`(sid, id)`を復元できた場合にだけ返す。復元できなければ`oversize_lines`の計数だけを行う。
+- `line_too_long`は、上の個別の規定のとおり返さず、`oversize_lines`の計数だけを行う。
 - `unknown_type`は、§3のとおりPi→ESP32でidentityを復元できる場合に相関ACKを返し、ESP32→Piでは応答せず計数だけを行う。
 
 | 事象 | Code |
@@ -721,7 +718,7 @@ Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown
 | `type`が未知 | `unknown_type` |
 | type固有payloadの必須field欠落・型違い・列挙外の値（例: `reason`が`startup`／`port_reopen`／`resync`以外） | `invalid_payload` |
 | 上限のある値が範囲外（string byte長の超過など） | `out_of_range` |
-| 改行を含むlineが最大長を超過 | `line_too_long`（送出条件は上記の個別規定に従う） |
+| 改行を含むlineが最大長を超過 | `line_too_long`（相手へは返さない。上記の個別規定） |
 
 `invalid_payload`（型と必須fieldの問題）と`out_of_range`（型は正しいが値が上限を超える）を分けることで、送信側は「payloadを直す」のか「値を縮める」のかを区別できる。分けない選択もありえたため、変更する場合は§12.1のfixtureも同時に変える。
 
@@ -754,10 +751,7 @@ Receiverは次の手順で動作する。
 3. 1回のreadに含まれる複数messageを処理する。
 4. 改行受信時に、直前にある任意のcarriage returnを除去する。
 5. そのlineの不正なUTF-8またはJSONをrejectする。
-6. Overflow時は次の改行まで破棄する。**ただし破棄の前に、上限付きのprefixから`sid`と`id`の復元を試みる。**
-   行全体を無条件に捨てると、`line_too_long`を`(sid, id)`付きで返す規則（§7）が成立せず、送信側が終端応答を得られない。
-   prefixの長さは有界とし、`PROTO-TBD-002`に含める。復元できたらその`(sid, id)`で応答し、
-   できなければ`oversize_lines`の計数だけを行う。**prefixを保持しても、行の残りは破棄する。**
+6. Overflow時は次の改行まで破棄し、`oversize_lines`の計数だけを行う。行の中身は保持せず、`sid`と`id`も取り出さない。応答しない（§7）。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら**受理budgetを消費せず**に拒否する。応答するかどうかは方向による。Pi→ESP32のACK-required requestと未知typeは、identityを復元できる場合に`(reply_sid, reply_to)`付きの拒否ACKを返し、復元できない場合は計数だけを行う。ESP32→Piでは、どのmessageにも応答せず計数だけを行う（§3、§4.1）。
 8. **session権限を判定する。**未知typeは手順7で`unknown_type`として拒否済みであり、この手順へ到達しない（§3）。
    - 送信元`sid`が直前の1件のPi `sid`なら`stale_session`で拒否する。**保持したACKを返さない。**
@@ -1091,6 +1085,7 @@ Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定
 | 2026-11-21 | Draft 2 link loss timeout | [Issue #20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)。§5.7の`ping`の間隔とESP32のloss timeoutを、[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)の実測から決めて書いた（loss timeoutの値は[HW-TBD-017](../hardware/tbd-register.md)）。ESP32が見張りを始めるのを、`hello`による確立から`boot`の確立へ移した。§13の`PROTO-TBD-010`の行を合わせた。heartbeatの方式は案のままである。**wire formatは変えていない** |
 | 2026-12-07 | Draft 2 shared fixture scope | [Issue #999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。§12.1の5群のうち、共有fixtureとして持つのをSchema、Framing／parse、Duplicate replayの3群とし、Duplicate replay群（`duplicate.json`）とenvelopeの整数の最小値のcaseを足した。Session判定群は各側のtestが持ち、Budgetと応答の群は値の確定まで作らないとした（担当としていた#12はclose済み）。`v: 1`を確定版とする条件をこれに合わせた。`PROTO-TBD-016`の行も合わせた。**wire formatは変えていない。**送信側の`encode_line`が、受信側が`unsupported_version`で拒む`v`のframeを送らなくなった（受信側の動作は変えていない） |
 | 2026-12-13 | Draft 2 no boot ack | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP3・P4。ESP32は`boot`を起動後に1回だけ送り、ACKを求めず再送しない。Piは`boot`へACKを返さず、ESP32の`sid`を`boot`か`hello`のACKの先に届いた方で覚え、`get_status`は`hello`の`ok`のACKで送り、別の`sid`を見たらprocessを終える。ESP32は`stale_session`で`sid`を選び直さない。Piは通常commandの`stale_session`でprocessを終える。ESP32のPi sessionは`hello`だけで確立し、`play_motion`・`show_text`の受理、eventの送出、通信断の見張りはその確立から始める。ESP32が保持する処理済みの結果は`hello`だけとし、duplicate履歴と`duplicate.json`を除いた（`play_motion`は受けた最大の`id`だけを持つ）。§3.1・§4.1・§5.1・§8・§9・§10・§12を合わせ、`PROTO-TBD-017`を閉じた。JSONの形は変えていないが、確立の手順が変わったので、firmwareとPiは同じrevisionで更新する（§11） |
+| 2026-12-13 | Draft 2 no oversize identity | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP5。長すぎる行からは`(sid, id)`を取り出さず、`line_too_long`を相手へ返さず`oversize_lines`の計数だけを行う（§2、§7、§8の手順6）。`crates/deskcat-core/src/protocol/prefix.rs`を除いた。§13の`PROTO-TBD-002`のprefixの分は後で閉じる |
 
 ### Draft schemaの互換性
 
