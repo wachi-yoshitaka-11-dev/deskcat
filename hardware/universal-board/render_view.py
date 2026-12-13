@@ -35,7 +35,7 @@
 - 芯線 `111641`：導体外径 0.75（hardware-bom.md の `WIRE-PWR-01` 行。基板ファイルの導体の幅も 0.75）。
 - 部品の名前の出所は plan.md の「部品と向き」の表の「品」。端子台の行き先は plan.md の「基板から出る線」。
 - 凡例の用途と部品の役目の出所：hardware-bom.md の `PROT-OC-01`・`PROT-RP-01`・`WIRE-PWR-01` の行（R18 は
-  plan.md の部品表の行。BOM に Gate の抵抗の行が無いことは plan.md の「BOM に無いもの」）、tbd-register.md の `HW-TBD-030`、Issue #405（段階Cの実装）・#525（段階Cの初回通電の前提）の題。
+  plan.md の部品表の行と、hardware-bom.md の `RES-PULL-01` の行）、tbd-register.md の `HW-TBD-030`、Issue #405（段階Cの実装）・#525（段階Cの初回通電の前提）の題。
 
 色の出所：PTC の黄は https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴 の Revision 89。端子台の緑は秋月 114217 の商品ページ。R20 の白は datasheet `CementResistor.pdf` p.3 の写真。
 基板（100517）・C1・C2（108426）・Q1（102846）・R18（125103）の色は、秋月の商品写真による。
