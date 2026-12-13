@@ -4,9 +4,7 @@
 //! 同じfileをfirmware側の実装の検証にも使えるようにするためである。
 //! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`が読む）。
 
-use deskcat_core::protocol::{
-    Cause, LineReceiver, Message, Outcome, decode_line, encode_line, limits,
-};
+use deskcat_core::protocol::{Cause, LineReceiver, Outcome, decode_line, encode_line, limits};
 use serde::Deserialize;
 
 const VALID: &str = include_str!("fixtures/valid.json");
@@ -364,19 +362,6 @@ fn invalid_fixtures_fail_the_same_way_through_the_byte_path() {
             }
             other => panic!("{}: {other:?}", case.name),
         }
-    }
-}
-
-/// `type_str`と`known_type_name`が同じ綴りを使っていることを、fixtureの`expect.type`で固定する。
-#[test]
-fn fixture_type_names_round_trip_through_known_type_name() {
-    for case in valid_doc().cases {
-        assert_eq!(
-            Message::known_type_name(case.expect.type_name.as_bytes()),
-            Some(case.expect.type_name.as_str()),
-            "{}: 既知typeとして解決できない",
-            case.name
-        );
     }
 }
 

@@ -55,7 +55,7 @@ Pi linkがUART0から外れたため、debug logを止める前の起動時出�
 
 **もう3つ、Pi linkを持つbuildの既知の逸脱を記録する**（#446のPR Bから。#487のPR B2で範囲を改めた）。受信の振り分けは`firmware/esp32/src/pi_link.rs`のmodule docが持つ。
 
-- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正、長すぎる行）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、拒否した行の`(sid, id)`を取り出さないためである。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない`sid`（`hello`でPi sessionが確立する前を含む）は`stale_session`（受けた最大の`id`は進めない）、現在のsessionでは、それまでに受けた最大より大きい`id`なら、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返して最大の`id`を進め（`deskcat_core::safety::MotionDedup`）、最大以下の`id`（同じ`(sid, id)`の再送を含む）には`duplicate_expired`を返す（最大の`id`は新しいPi sessionの確立で戻す。§9）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない`sid`は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
+- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、拒否した行の`(sid, id)`を取り出さないためである。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない`sid`（`hello`でPi sessionが確立する前を含む）は`stale_session`（受けた最大の`id`は進めない）、現在のsessionでは、それまでに受けた最大より大きい`id`なら、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返して最大の`id`を進め（`deskcat_core::safety::MotionDedup`）、最大以下の`id`（同じ`(sid, id)`の再送を含む）には`duplicate_expired`を返す（最大の`id`は新しいPi sessionの確立で戻す。§9）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない`sid`は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
 - (ii) §7のParser counterによる区別を`log`でだけ行う（UART0のdebug logで見える）。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
 - (iii) §8.1／§8.2の流量制限を実装していない。
 
@@ -406,7 +406,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 - event（`head_touched`、`tapped`、`shaken`、`environment`）を送る。
 - 通信断の見張りを始める（§5.7）。
 
-`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚える。ACKが`ok`なら、`get_status`を1回送って実stateを取得する（§4.1、§10.2）。
+`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚える。ACKが`ok`なら、`get_status`を1回送って実stateを取得する（§4.1、§10.2。`status`が届かないときの送り直しは§5.6）。
 
 #### 現在sessionで未処理の`hello`
 
@@ -706,9 +706,9 @@ Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown
 
 同じ「不正」でも、どの段階で落ちたかによってcodeが変わる。§12.1のconformance fixtureが次の対応を固定している。
 
-**この表が定めるのは「どのcodeに分類するか」だけである。****そのcodeを実際に相手へ返すかどうかは、この表では決まらない。**送出の可否は方向（§8の拒否時の動作）と、下記`line_too_long`の個別条件、および§8.2の送出上限に従う。とくに次の2つは、分類できても応答しない場合がある。
+**この表が定めるのは「どのcodeに分類するか」だけである。****そのcodeを実際に相手へ返すかどうかは、この表では決まらない。**送出の可否は方向（§8の拒否時の動作）と、上の`line_too_long`の個別の規定、および§8.2の送出上限に従う。
 
-- `line_too_long`は、上の個別の規定のとおり返さず、`oversize_lines`の計数だけを行う。
+- `line_too_long`は返さず、`oversize_lines`の計数だけを行う。
 - `unknown_type`は、§3のとおりPi→ESP32でidentityを復元できる場合に相関ACKを返し、ESP32→Piでは応答せず計数だけを行う。
 
 | 事象 | Code |
