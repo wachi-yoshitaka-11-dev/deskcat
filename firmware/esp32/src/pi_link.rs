@@ -46,7 +46,7 @@
 //! # 実装していないもの
 //!
 //! - `ping`／`get_status`、`set_expression`、`show_text`、拒否した`hello`の処理済みの結果を保持しない
-//!   （§8の手順8・9）。同じ`(sid, id)`の再送は、もう一度処理する。
+//!   （§8の手順8・9。保持件数は`PROTO-TBD-005`）。同じ`(sid, id)`の再送は、もう一度処理する。
 //! - 受信の流量制限と、`hello`の拒否ACKの保留table（`PROTO-TBD-012`）。
 //!   影響は`docs/protocol/esp32-pi-protocol.md`§2の既知の逸脱(iii)。
 //! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
