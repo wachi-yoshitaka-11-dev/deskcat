@@ -587,7 +587,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 1. 送信元の`sid`を現在のPi sessionとして記録する。
 2. 旧sessionのcommand ID追跡とduplicate履歴を、**現行session分として**破棄する。旧`sid`を直前の1件として、次の遷移まで覚える（§3.1）。
-3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつ出力の口がESP32の起動後に一度でもmotionを受けていた**ときは、servoの出力を止める（Piとdebugの経路を問わない）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（通信断の後と同じ。再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない**（止めると、servoが一度も動けなくなる）。一度もmotionを受けていなければ出力は動いておらず、止めない（止めると、ESP32を起動し直した直後にPiの実行体が入れ替わる順で、servoが止まったままになる）。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
+3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつ出力の口がESP32の起動後に一度でもmotionを受け入れていた（出力の口の`admit`が`Ok`を返した）**ときは、servoの出力を止める（Piとdebugの経路を問わない。`admit`が拒んだmotionは数えない。拒んだmotionは出力を動かさないため）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（通信断の後と同じ。再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない**（止めると、servoが一度も動けなくなる）。一度もmotionを受け入れていなければ出力は動いておらず、止めない（止めると、ESP32を起動し直した直後にPiの実行体が入れ替わる順で、servoが止まったままになる）。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
 4. ACKを返す。
 5. §4.1の「`hello`による再開」に当たる場合は、自分の現在の`boot`を**同じ`(sid, id)`のまま**再送する。新しいPi sessionは、ESP32の`sid`を`boot`でしか承認できないためである。
 
@@ -1176,7 +1176,7 @@ serial linkが切れても、ESP32 processが再起動していなければESP32
 
 1. Piがserial portを開き、新しい`sid`で`hello`を送信する（processの再起動なので`sid`を変える。§3）。
 2. ESP32が旧Pi sessionのcommand ID追跡とduplicate履歴を破棄し、旧`sid`を直前の1件として次の遷移まで覚える（§3.1）。
-3. 出力の口がESP32の起動後に一度でもmotionを受けていたなら、ESP32がservoの出力を止める（§5.1の手順3）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない。
+3. 別のPi sessionを置き換え、かつ出力の口がESP32の起動後に一度でもmotionを受け入れていたなら、ESP32がservoの出力を止める（§5.1の手順3）。§10.1から来るESP32の再起動の後は、ESP32が前のPi sessionを覚えていないので、最初の`hello`は置き換えにならず止めない。止めた後は、ESP32を起動し直すまで新しいmotionを受けない。
 4. ESP32がACKを返す。**新しいPi processはESP32の`sid`をまだ承認していないため、このACKを`hello`の結果として受理しない（§6）。これは異常ではない。**
 5. ESP32が現在の`boot`を、同じ`(sid, id)`のまま再送する（§4.1の表、§5.1の手順5）。
 6. PiがそのbootでESP32 sessionを承認し（§10.1の手順2）、§10.1の手順3〜8（`boot`へのACK、`get_status`、実stateとdesired stateの比較、安全な状態設定command、古いrelative motionを再実行しないこと）へ進む。
@@ -1251,7 +1251,7 @@ Session境界のfixtureは、遷移の有無で期待結果が逆になる。set
 | 不正な`hello`と`boot`を両方向で交互に送り続ける | 各受信側が方向別の件数上限と送出budgetを独立に強制し、保持entryの合計が`PROTO-TBD-012`で定める二つの上限の和を超えない。どちらかの未使用枠で他方向の超過を受理しない |
 | `rate_limited`で拒否された`hello`をretry budgetまで再送 | budget満了後は終端として`protocol_fault`で報告する。cooldown経過を理由に無期限へ再送しない |
 | `sid`または`id`を復元できない`hello` | 相関ACKを構成せず`parse_errors`を増やす。送信側は§3.1の有限budgetで送出を止め、`protocol_fault`で報告し、sessionを確立しないままmotion commandを送らない |
-| `sid`を変えた`hello`の連続送信（ESP32が受ける） | 遷移の上限とcooldownを持たない。遷移のたびに直前の1件の`sid`を入れ替え、出力の口がESP32の起動後に一度でもmotionを受けていたときはservoの出力を止める（§5.1の手順3）。起動後の最初の確立は、置き換えるsessionが無いので遷移に数えず、止めない |
+| `sid`を変えた`hello`の連続送信（ESP32が受ける） | 遷移の上限とcooldownを持たない。遷移のたびに直前の1件の`sid`を入れ替え、出力の口がESP32の起動後に一度でもmotionを受け入れていたときはservoの出力を止める（§5.1の手順3）。起動後の最初の確立は、置き換えるsessionが無いので遷移に数えず、止めない |
 | `sid`を変えた`boot`の連続送信（Piが受ける） | 遷移上限とcooldownにより`rate_limited`で拒否される |
 | 通常枠だけを使い切り、予約枠が残っている状態での`hello` | 予約分により受理される |
 | 受理上限に達した状態での処理済みcommandの正規retry | `rate_limited`にせず保持結果のreplay経路へ進む。保持ACKは残る正規retry quota内で§8.2の予約容量から送出し、非ACKの保持結果は§8.2の上限に従う |

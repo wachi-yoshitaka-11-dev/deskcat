@@ -121,6 +121,7 @@ impl LinkWatch {
 
 /// `watch`が途切れを最初に判定したときだけ`drive.stop()`を呼び、その結果を返す。
 /// **`stop`の失敗は握りつぶさず返す**（試し直しは呼び出し側の`StopLatch`）。
+#[must_use = "止めの失敗を握りつぶさず、logへ残して試し直す"]
 pub fn fail_safe_on_loss<D: Drive>(
     watch: &mut LinkWatch,
     drive: &mut D,

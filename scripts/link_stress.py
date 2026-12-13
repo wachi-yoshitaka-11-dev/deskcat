@@ -21,7 +21,7 @@ host の `crates/deskcat-core/tests/protocol_stress.rs` も同じ fixture を使
 - `flood`   : `hello` の後に `get_status` を `--count` 行、間を空けずに（baud が上限）送る。
 
 どのモードも、最後に `get_status`（id=900000）を 1 件送り、その `ack: ok`（`reply_to` が一致）が `--probe-timeout-s` 以内に返れば復帰とみなす。`flood` は先に応答が止むのを待つ（送った id 全部の `ack: ok`、または `--quiet-s` の間 1 byte も届かない状態。上限は `--drain-timeout-s`）。`flood_acked=x/N` の N 未満は、要求が落ちた（受信の溢れ）ことを示す
-（終了 code 0）。返らなければ 1。port の lock が取れなければ 75。**この復帰の確認は `hello` を前提にする**ため、`corpus` などでも先に `hello` を送る。
+（終了 code 0）。返らなければ 1。設定（baud）が扱えない、または port を開けないときも 1。port の lock が取れなければ 75。**この復帰の確認は `hello` を前提にする**ため、`corpus` などでも先に `hello` を送る。
 
 **ESP32 の `status.protocol` の counter は firmware が増やさない**（`firmware/esp32/src/pi_link.rs`）。
 拒否の数は、ESP32 の UART0 の log（`pi_rx_decode_rejected` など）で数える。この script が表示する
