@@ -205,7 +205,7 @@ pub enum ShakeDecision {
     Counting,
     /// `shaken`を送る。
     Send,
-    /// 揺れと判定したが、bootのACKを受けておらず、Piのsessionが確立していない。捨てる。
+    /// 揺れと判定したが、`hello`でPiのsessionが確立していない。捨てる。
     DropNoSession,
     /// 揺れと判定したが、前の`shaken`から[`ShakeConfig::min_interval_ms`]未満である。捨てる。
     DropTooSoon,
@@ -260,7 +260,7 @@ impl ShakeFilter {
     }
 
     /// `INT_SOURCE`にActivityがあったときに呼ぶ（読むたびに高々1回）。`now_ms`はuptime、
-    /// `session_established`は`boot`のACKを受けたか。
+    /// `session_established`は`hello`でPiのsessionが確立しているか。
     pub fn on_activity(&mut self, now_ms: u64, session_established: bool) -> ShakeDecision {
         self.counters.activity_hits = self.counters.activity_hits.saturating_add(1);
         // 前の読みもActivityだったなら、同じ立ちっぱなしの続きである。数えない（揺れは立ったり消えたりする）。

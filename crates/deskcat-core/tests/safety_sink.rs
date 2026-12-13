@@ -57,14 +57,13 @@ fn play(id: u32, name: &str) -> PlayMotion {
 fn pi(
     dispatch: &mut MotionDispatch,
     sink: Option<&mut dyn MotionSink>,
-    boot: bool,
     id: u32,
     name: &str,
     target: Option<f32>,
 ) -> MotionDecision {
     admit_pi(
         dispatch,
-        MotionSession::new(Some(10), boot),
+        MotionSession::new(Some(10)),
         PiMotion {
             sid: 10,
             id,
@@ -83,7 +82,6 @@ fn pi_and_debug_reach_the_same_sink_and_the_same_counters() {
     let decision = pi(
         &mut dispatch,
         Some(&mut sink),
-        true,
         1,
         TEST_MOTION,
         Some(TEST_BETWEEN),
@@ -91,10 +89,10 @@ fn pi_and_debug_reach_the_same_sink_and_the_same_counters() {
     assert_eq!(decision.code(), None);
     assert_eq!(sink.counters().clamped_position, 1);
 
-    admit_debug(&dispatch, true, TEST_MOTION, TEST_BETWEEN, Some(&mut sink)).expect("admitted");
+    admit_debug(&dispatch, TEST_MOTION, TEST_BETWEEN, Some(&mut sink)).expect("admitted");
     assert_eq!(sink.counters().clamped_position, 2);
 
-    admit_debug(&dispatch, true, TEST_MOTION, TEST_INSIDE, Some(&mut sink)).expect("admitted");
+    admit_debug(&dispatch, TEST_MOTION, TEST_INSIDE, Some(&mut sink)).expect("admitted");
     assert_eq!(sink.counters().clamped_position, 2);
     let held = sink.target().expect("target").target();
     assert!((held - TEST_INSIDE).abs() < f32::EPSILON);
@@ -108,7 +106,6 @@ fn rejections_count_the_same_way_from_pi_and_debug() {
     let decision = pi(
         &mut dispatch,
         Some(&mut sink),
-        true,
         1,
         TEST_MOTION,
         Some(TEST_BEYOND),
@@ -116,7 +113,7 @@ fn rejections_count_the_same_way_from_pi_and_debug() {
     assert_eq!(decision.code(), Some(ErrorCode::OutOfRange));
     let after_pi = sink.counters();
     assert_eq!(
-        admit_debug(&dispatch, true, TEST_MOTION, TEST_BEYOND, Some(&mut sink)),
+        admit_debug(&dispatch, TEST_MOTION, TEST_BEYOND, Some(&mut sink)),
         Err(DebugRefusal::Rejected(Rejection::TargetOutOfHardRange))
     );
     assert_ne!(sink.counters(), after_pi, "the debug reject is counted too");
@@ -127,37 +124,16 @@ fn an_unresolved_name_or_a_missing_sink_is_unknown_motion() {
     let mut dispatch = test_dispatch();
     let mut sink = test_sink();
 
-    let decision = pi(&mut dispatch, Some(&mut sink), true, 1, TEST_MOTION, None);
+    let decision = pi(&mut dispatch, Some(&mut sink), 1, TEST_MOTION, None);
     assert_eq!(decision.code(), Some(ErrorCode::InvalidPayload));
     assert!(sink.target().is_none());
 
-    let decision = pi(&mut dispatch, None, true, 2, TEST_MOTION, Some(TEST_INSIDE));
+    let decision = pi(&mut dispatch, None, 2, TEST_MOTION, Some(TEST_INSIDE));
     assert_eq!(decision.code(), Some(ErrorCode::InvalidPayload));
     assert_eq!(
-        admit_debug(&dispatch, true, TEST_MOTION, TEST_INSIDE, None),
+        admit_debug(&dispatch, TEST_MOTION, TEST_INSIDE, None),
         Err(DebugRefusal::Rejected(Rejection::UnknownMotion))
     );
-}
-
-#[test]
-fn boot_not_established_never_reaches_the_sink() {
-    let mut dispatch = test_dispatch();
-    let mut sink = test_sink();
-
-    let decision = pi(
-        &mut dispatch,
-        Some(&mut sink),
-        false,
-        1,
-        TEST_MOTION,
-        Some(TEST_INSIDE),
-    );
-    assert_eq!(decision.code(), Some(ErrorCode::StaleSession));
-    assert_eq!(
-        admit_debug(&dispatch, false, TEST_MOTION, TEST_INSIDE, Some(&mut sink)),
-        Err(DebugRefusal::BootNotEstablished)
-    );
-    assert!(sink.target().is_none());
 }
 
 #[test]
@@ -167,7 +143,6 @@ fn a_motion_name_outside_the_catalog_never_reaches_the_sink() {
     let decision = pi(
         &mut dispatch,
         Some(&mut sink),
-        true,
         1,
         "other",
         Some(TEST_INSIDE),

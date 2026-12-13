@@ -63,7 +63,7 @@ impl LinkWatch {
 
     /// **見張りを始めてよいとき（`may_start`）か、既に始めているときだけ**、受信を記録する。
     ///
-    /// 見張りの開始を、受信とは別の条件（firmwareでは`boot`のACKによるsessionの確立）に合わせるためである。
+    /// 見張りの開始を、受信とは別の条件（firmwareでは`hello`によるPi sessionの確立）に合わせるためである。
     /// 始めた後は`may_start`によらず記録する（[`Self::note_rx`]と同じ）。
     pub fn note_rx_gated(&mut self, now_ms: u64, may_start: bool) {
         if may_start || self.has_started() {

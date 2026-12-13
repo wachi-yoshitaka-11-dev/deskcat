@@ -39,8 +39,9 @@ pub enum Answer {
 pub enum Disposition {
     /// 受理された。要求ごとの次の手へ進む。
     Proceed,
-    /// 同じ`sid`の`startup`の`hello`を、新しい`id`で送り直す（再開。§3.1、§10.2）。
-    Resume,
+    /// `ESP32`がPiの`sid`を知らない（ESP32が再起動したか、`hello`が届いていない）。processを終了し、
+    /// 新しい`sid`で起動し直してもらう（終了75。§10.2）。
+    ExitStale,
     /// `sid`の衝突。processを終了して選び直す（§3.1）。
     RestartCollision,
     /// `hello`を、同じ`(sid, id)`で再送する（有限のbudget内。§5.1）。`rate_limited`の拒否の後は
@@ -75,7 +76,7 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
         (
             Request::GetStatus | Request::SetExpression | Request::Ping,
             Answer::Rejected(Some(ErrorCode::StaleSession)),
-        ) => Disposition::Resume,
+        ) => Disposition::ExitStale,
         // `get_status`は状態を読むだけで、新しい`id`で送り直しても二重実行の問題は起きない（§5.6）。
         // 無応答は、新しい`id`で送り直す（連続は`daemon`が数えて上限を置く）。
         (Request::GetStatus, Answer::NoResponse) => Disposition::AskAgain,
@@ -89,7 +90,7 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
         (Request::SetExpression, Answer::NoResponse) => Disposition::RetryLater,
 
         // `ping`は結果を読むために送るのではなく、送ること自体が印である（`PROTO-TBD-010`の案）。
-        // `stale_session`は、通常commandと同じく再開で直す（上の腕）。他の拒否と無応答は、ESP32が行を読んだか
+        // `stale_session`は、通常commandと同じく終了する（上の腕）。他の拒否と無応答は、ESP32が行を読んだか
         // 読めなかったかの違いでしかなく、再送も終了もせず、次の間隔の`ping`に任せる。
         (Request::Ping, Answer::Rejected(_) | Answer::NoResponse) => Disposition::NextInterval,
     }

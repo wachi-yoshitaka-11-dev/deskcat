@@ -104,11 +104,6 @@ fn config() -> SerialConfig {
     SerialConfig::new("/dev/simulated", 115_200).expect("設定は妥当である")
 }
 
-/// test用のduplicate履歴の方針。**値はtestの都合であり、`PROTO-TBD-005`の候補ではない。**
-fn duplicate_policy() -> deskcatd::serial::DuplicatePolicy {
-    deskcatd::serial::DuplicatePolicy::new(8, Duration::from_secs(1)).expect("0ではない")
-}
-
 fn connected_session() -> Session {
     let mut session = Session::new(config(), 90_312);
     session.note_connected();
@@ -1091,7 +1086,7 @@ mod logging {
             Pump::Fatal,
             "前提: 停止する"
         );
-        let mut peer = deskcatd::serial::PeerSession::new(super::duplicate_policy());
+        let mut peer = deskcatd::serial::PeerSession::new();
         peer.mark_status_sync_pending();
         let _ = take();
 
@@ -1120,7 +1115,7 @@ mod logging {
         let _ = session
             .send(hello(), 10)
             .expect("上限の1つ手前までは送れる");
-        let mut peer = deskcatd::serial::PeerSession::new(super::duplicate_policy());
+        let mut peer = deskcatd::serial::PeerSession::new();
         peer.mark_status_sync_pending();
         let _ = take();
 
@@ -1293,7 +1288,7 @@ fn the_reconnect_budget_is_restored_by_peer_response_not_by_bytes() {
 }
 
 /// [`PeerSession`]の受け入れ条件: `boot`のsession遷移、`ping`／
-/// `get_status`への応答の相関、`duplicate_expired`、`stale_session`の遮蔽。
+/// `get_status`への応答の相関、`stale_session`の遮蔽。
 ///
 /// `Session`はbyte<->frameの往復だけを持つ（`peer.rs`のmodule doc参照）。ここでは
 /// `Session::pump_read`で復元した[`Frame`]を[`PeerSession`]へ渡し、返ってきた
@@ -1303,8 +1298,8 @@ mod peer_protocol {
 
     use super::{
         Ack, AckStatus, Boot, DisplayStatus, Envelope, ErrorCode, Frame, Message, Outcome,
-        ProtocolCounters, Pump, SensorStatus, ServoStatus, Sim, Status, config, connected_session,
-        decode_line, encode_line, limits,
+        ProtocolCounters, Pump, SensorStatus, ServoStatus, Sim, Status, config, decode_line,
+        encode_line, limits,
     };
     use deskcat_core::protocol::{Environment, ExpressionName, HeadTouched, Lifted, SetExpression};
     use deskcatd::serial::{
@@ -1405,85 +1400,38 @@ mod peer_protocol {
         frames.into_iter().next().expect("1件ある")
     }
 
-    /// 実際にPi自身の`Session`で応答を送り、書き出されたbyte列をACKとして復元する。
-    fn send_and_capture_ack(reply: Message) -> Ack {
-        let mut pi = connected_session();
-        let _ = pi.send(reply, 400).expect("queueへ入る");
-        let mut sim = Sim::default();
-        while matches!(pi.pump_write(&mut sim), super::Pump::Progress(_)) {}
-        let written = String::from_utf8(sim.written).expect("UTF-8である");
-        let line = written.lines().next().expect("1行ある");
-        match decode_line(line).expect("復元できる").message {
-            Message::Ack(ack) => ack,
-            other => panic!("Ackを期待した: {other:?}"),
-        }
-    }
-
     fn connected_session_with_sid(sid: u32) -> Session {
         let mut session = Session::new(config(), sid);
         session.note_connected();
         session
     }
 
-    /// 受け入れ条件: `boot`を受信するとsessionを確立し、ACKを返せる。
+    /// 受け入れ条件: `boot`を受信するとESP32の`sid`を覚える。`boot`には応答しない。
     #[test]
-    fn a_boot_over_the_wire_establishes_a_session_and_its_ack_reaches_the_wire() {
+    fn a_boot_over_the_wire_establishes_the_esp32_sid() {
         let mut esp32_in = connected_session_with_sid(ESP32_SID);
         let line = boot_line(ESP32_SID, 1);
         let line_len = line.len();
         let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
         let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
 
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let Message::Boot(boot) = frame.message else {
             panic!("Bootを期待した");
         };
-        let handled = peer.handle_boot(frame.envelope.sid, frame.envelope.id, boot, 0);
+        let outcome = peer.handle_boot(frame.envelope.sid, boot);
         assert!(matches!(
-            handled.outcome,
+            outcome,
             BootOutcome::Established { sid: ESP32_SID, .. }
         ));
         assert_eq!(peer.esp32_sid(), Some(ESP32_SID));
-
-        let ack = send_and_capture_ack(handled.reply);
-        assert_eq!(ack.reply_sid, ESP32_SID);
-        assert_eq!(ack.reply_to, 1);
-        assert_eq!(ack.status, AckStatus::Ok);
-    }
-
-    /// 受け入れ条件: `boot`の再送（duplicate）は同じACKのreplayになる。
-    #[test]
-    fn a_retried_boot_line_replays_the_same_ack_over_the_wire() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let line = boot_line(ESP32_SID, 1);
-        let line_len = line.len();
-        let mut sim = Sim::with_reads(vec![Ok(line.clone().into_bytes()), Ok(line.into_bytes())]);
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-
-        let first_frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-        let Message::Boot(boot) = first_frame.message.clone() else {
-            panic!("Bootを期待した");
-        };
-        let first = peer.handle_boot(first_frame.envelope.sid, first_frame.envelope.id, boot, 0);
-
-        let retry_frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-        let Message::Boot(boot) = retry_frame.message else {
-            panic!("Bootを期待した");
-        };
-        let retry = peer.handle_boot(retry_frame.envelope.sid, retry_frame.envelope.id, boot, 0);
-
-        assert_eq!(retry.outcome, BootOutcome::Replayed);
-        assert_eq!(
-            send_and_capture_ack(retry.reply),
-            send_and_capture_ack(first.reply)
-        );
     }
 
     /// 受け入れ条件: `ping`への応答（ACK）を、Piが送った要求と相関できる。
     #[test]
     fn pings_ack_is_correlated_with_the_outstanding_request() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let _ = peer.handle_boot(ESP32_SID, 1, boot_payload(), 0);
+        let mut peer = PeerSession::new();
+        let _ = peer.handle_boot(ESP32_SID, boot_payload());
 
         let mut pi = connected_session_with_sid(PI_SID);
         let id = pi.send(Message::Ping, 500).expect("queueへ入る");
@@ -1514,8 +1462,8 @@ mod peer_protocol {
     /// 受け入れ条件: `get_status`への応答（ACK＋`status`）を相関し、`status`を受理できる。
     #[test]
     fn get_status_ack_and_status_are_accepted_for_the_current_session() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let _ = peer.handle_boot(ESP32_SID, 1, boot_payload(), 0);
+        let mut peer = PeerSession::new();
+        let _ = peer.handle_boot(ESP32_SID, boot_payload());
 
         let mut pi = connected_session_with_sid(PI_SID);
         let id = pi.send(Message::GetStatus, 500).expect("queueへ入る");
@@ -1560,22 +1508,14 @@ mod peer_protocol {
         );
     }
 
-    // 受け入れ条件の`duplicate_expired`: `boot`単独では、正規のtrafficで容量超過は
-    // 起きない（1 sessionにつき1つの`id`しか処理しないため）。容量の境界そのものは
-    // `crates/deskcat-core/src/protocol/duplicate.rs`の
-    // `an_id_evicted_by_capacity_is_expired_not_new`が検査する。保持期間を過ぎた再送は
-    // `a_repeated_boot_is_not_executed_twice`が公開APIを通して検査する。
-
-    /// 受け入れ条件: retired sessionからの`boot`は`stale_session`として遮蔽する。
+    /// 受け入れ条件: 覚えたESP32の`sid`と違う`sid`の`boot`は、ESP32の再起動として報告する。
     #[test]
-    fn a_boot_from_a_retired_esp32_sid_is_screened_as_stale_session() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let _ = peer.handle_boot(ESP32_SID, 1, boot_payload(), 0);
-        // 別のsidへ遷移させ、ESP32_SIDをretiredへ移す。
-        let _ = peer.handle_boot(ESP32_SID + 1, 1, boot_payload(), 0);
+    fn a_boot_from_another_esp32_sid_reports_a_reboot() {
+        let mut peer = PeerSession::new();
+        let _ = peer.handle_boot(ESP32_SID, boot_payload());
 
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-        let line = boot_line(ESP32_SID, 2);
+        let mut esp32_in = connected_session_with_sid(ESP32_SID + 1);
+        let line = boot_line(ESP32_SID + 1, 1);
         let line_len = line.len();
         let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
         let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
@@ -1583,21 +1523,20 @@ mod peer_protocol {
             panic!("Bootを期待した");
         };
 
-        let rejected = peer.handle_boot(frame.envelope.sid, frame.envelope.id, boot, 0);
         assert_eq!(
-            rejected.outcome,
-            BootOutcome::Rejected(PeerRejection::StaleSession)
+            peer.handle_boot(frame.envelope.sid, boot),
+            BootOutcome::Rebooted {
+                previous: ESP32_SID,
+                sid: ESP32_SID + 1
+            }
         );
-        let ack = send_and_capture_ack(rejected.reply);
-        assert_eq!(ack.status, AckStatus::Rejected);
-        assert_eq!(ack.code, Some(ErrorCode::StaleSession));
     }
 
     /// 受け入れ条件: 現在のESP32 sessionを確立していないうちに届いたACKは、
     /// Piの要求と相関しないため遮蔽する（`stale_session`の遮蔽と同じ考え方）。
     #[test]
     fn an_ack_before_any_session_is_established_is_screened_out() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let ack = Ack {
             reply_sid: PI_SID,
             reply_to: 1,
@@ -1613,17 +1552,17 @@ mod peer_protocol {
 
     /// reconnect時に現在状態を同期する。
     ///
-    /// `boot`でESP32 sessionを確立したら、ACKに続けて`get_status`を自動で送信し、
+    /// `boot`でESP32の`sid`を覚えたら、`get_status`を自動で送信し、
     /// 応答を追跡する（§10.1 step1〜4）。`apps/deskcatd/src/serial/coordinator.rs`が
     /// `Session`と`PeerSession`の両方へ実際に書き込む経路をここで確認する。
     #[test]
     fn establishing_an_esp32_session_sends_get_status_and_tracks_it() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
 
-        let handled = handle_boot(&mut pi, &mut peer, ESP32_SID, 1, boot_payload(), 500);
+        let outcome = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
         assert!(matches!(
-            handled.outcome,
+            outcome,
             BootOutcome::Established { sid: ESP32_SID, .. }
         ));
 
@@ -1637,19 +1576,13 @@ mod peer_protocol {
         let written = String::from_utf8(sim.written).expect("UTF-8である");
         let mut lines = written.lines();
 
-        let ack = decode_line(lines.next().expect("ACKがある")).expect("復元できる");
-        assert!(
-            matches!(ack.message, Message::Ack(_)),
-            "1件目はbootへのACKである"
-        );
-
         let get_status = decode_line(lines.next().expect("get_statusがある")).expect("復元できる");
         assert_eq!(
             get_status.message,
             Message::GetStatus,
-            "ACKに続けてget_statusを送る（§10.1 step4）"
+            "bootにACKを返さず、get_statusを送る（§10.1 step4）"
         );
-        assert!(lines.next().is_none(), "この2件しか送っていない");
+        assert!(lines.next().is_none(), "この1件しか送っていない");
 
         assert_eq!(
             peer.outstanding_len(),
@@ -1666,22 +1599,19 @@ mod peer_protocol {
     /// 失敗で見えなくしてはならない。
     #[test]
     fn establishing_a_session_is_still_visible_when_get_status_fails_to_enqueue() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = Session::new(
             config().with_outbox_capacity(1).expect("容量は1以上である"),
             PI_SID,
         );
         pi.note_connected();
-        // outboxを埋めておく。ACKとget_statusのどちらも入らない。
+        // outboxを埋めておく。get_statusが入らない。
         let _ = pi.send(Message::Ping, 400).expect("1件目は入る");
 
-        let handled = handle_boot(&mut pi, &mut peer, ESP32_SID, 1, boot_payload(), 500);
+        let outcome = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
 
         assert!(
-            matches!(
-                handled.outcome,
-                BootOutcome::Established { sid: ESP32_SID, .. }
-            ),
+            matches!(outcome, BootOutcome::Established { sid: ESP32_SID, .. }),
             "送信が失敗してもsession確立の事実は返り値に残る"
         );
         assert_eq!(
@@ -1708,7 +1638,7 @@ mod peer_protocol {
     /// 同期する」を満たさない。
     #[test]
     fn a_pending_status_sync_is_retried_and_sent_once_the_outbox_has_room() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         // ACK timeoutにはまだ達していない前提のpolicyを、configとして持たせる
         // （`retry_due_requests`は`session.config().retry()`から読む）。
         let config = config()
@@ -1719,7 +1649,7 @@ mod peer_protocol {
         pi.note_connected();
         let _ = pi.send(Message::Ping, 400).expect("1件目は入る");
 
-        let _ = handle_boot(&mut pi, &mut peer, ESP32_SID, 1, boot_payload(), 500);
+        let _ = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
         assert!(peer.status_sync_pending(), "前提: 初回送信は失敗している");
 
         // outboxを空ける（先に入れていたpingを書き出す）。
@@ -1748,23 +1678,23 @@ mod peer_protocol {
         assert_eq!(sent.message, Message::GetStatus, "get_statusが実際に出た");
     }
 
-    /// `boot`の再送（duplicate）では`get_status`を送り直さない。
+    /// 覚えた`sid`と同じ`boot`では`get_status`を送り直さない。
     ///
-    /// session遷移が起きていないため（`BootOutcome::Replayed`）、§10.1 step1〜4は
+    /// ESP32の`sid`は変わっていないため（`BootOutcome::Known`）、§10.1 step1〜4は
     /// 実行しない。二重にstate同期要求を送ると、無関係な`get_status`が積み上がる。
     #[test]
-    fn a_replayed_boot_does_not_resend_get_status() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+    fn a_boot_with_the_known_sid_does_not_resend_get_status() {
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
 
-        let _ = handle_boot(&mut pi, &mut peer, ESP32_SID, 1, boot_payload(), 500);
+        let _ = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
         let pending_after_first = pi.pending_out();
 
-        let handled = handle_boot(&mut pi, &mut peer, ESP32_SID, 1, boot_payload(), 600);
-        assert_eq!(handled.outcome, BootOutcome::Replayed);
+        let outcome = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 600);
+        assert_eq!(outcome, BootOutcome::Known);
 
-        // ACKのreplay 1件だけが増える。get_statusは増えない。
-        assert_eq!(pi.pending_out(), pending_after_first + 1);
+        // 何も送らない。get_statusは増えない。
+        assert_eq!(pi.pending_out(), pending_after_first);
         assert_eq!(peer.outstanding_len(), 1, "追跡している要求は増えていない");
     }
 
@@ -1774,8 +1704,8 @@ mod peer_protocol {
     /// `retry_due_requests`が同じ`id`のままwireへ送り直す（§9）。
     #[test]
     fn retry_due_requests_resends_a_timed_out_ping_with_the_same_id() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let _ = peer.handle_boot(ESP32_SID, 1, boot_payload(), 0);
+        let mut peer = PeerSession::new();
+        let _ = peer.handle_boot(ESP32_SID, boot_payload());
 
         let config = config()
             .with_retry(RetryPolicy::new(Duration::from_millis(500), 3).expect("妥当な設定"));
@@ -1810,8 +1740,8 @@ mod peer_protocol {
     /// retry予算を使い切ったら取り下げる。
     #[test]
     fn retry_due_requests_gives_up_after_exhausting_the_budget() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let _ = peer.handle_boot(ESP32_SID, 1, boot_payload(), 0);
+        let mut peer = PeerSession::new();
+        let _ = peer.handle_boot(ESP32_SID, boot_payload());
 
         let config = config()
             .with_retry(RetryPolicy::new(Duration::from_millis(100), 1).expect("妥当な設定"));
@@ -1839,8 +1769,8 @@ mod peer_protocol {
     /// configへ持たせた短いACK timeoutが実際に効くことを確認する。
     #[test]
     fn retry_due_requests_reads_the_policy_from_session_config() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let _ = peer.handle_boot(ESP32_SID, 1, boot_payload(), 0);
+        let mut peer = PeerSession::new();
+        let _ = peer.handle_boot(ESP32_SID, boot_payload());
 
         // configへ持たせたのは50ms timeout。既定のprovisional値（500ms）のままなら、
         // 30ms経過時点ではまだtimeoutしていないはずである。
@@ -1904,12 +1834,12 @@ mod peer_protocol {
         let received = receive(pi, peer, &boot_line(esp32_sid, 1), now_ms);
         assert!(matches!(
             received,
-            Received::Boot(ref handled) if matches!(handled.outcome, BootOutcome::Established { .. })
+            Received::Boot(BootOutcome::Established { .. })
         ));
         let sent = drain_sent(pi);
-        assert_eq!(sent.len(), 2, "bootへのACKとget_status: {sent:?}");
-        assert_eq!(sent[1].message, Message::GetStatus);
-        sent[1].envelope.id
+        assert_eq!(sent.len(), 1, "get_statusだけ: {sent:?}");
+        assert_eq!(sent[0].message, Message::GetStatus);
+        sent[0].envelope.id
     }
 
     /// `ping`にACKが返る。
@@ -1917,7 +1847,7 @@ mod peer_protocol {
     /// wireから受けたACKを[`handle_frame`]が`ping`と相関し、要求を完了させる。
     #[test]
     fn a_ping_ack_received_over_the_wire_completes_the_ping() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
         let status_id_pending = peer.outstanding_len();
@@ -1945,7 +1875,7 @@ mod peer_protocol {
     /// その次の`status`は定期のもの（§4.6）として区別する。
     #[test]
     fn a_get_status_ack_followed_by_status_is_accepted_as_the_reply() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let status_id = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
@@ -1981,7 +1911,7 @@ mod peer_protocol {
     /// `get_status`が拒否されたら、`status`を応答として待たない。
     #[test]
     fn a_rejected_get_status_does_not_wait_for_a_status() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let status_id = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
@@ -1999,120 +1929,72 @@ mod peer_protocol {
         assert_eq!(peer.outstanding_len(), 0, "拒否は終端の応答である");
     }
 
-    /// Piがsession追跡をresetする（§10.1 step2）。
+    /// 覚えたESP32の`sid`と違う`boot`は再起動として報告し、覚えた`sid`は替えない。
     ///
-    /// ESP32が再起動して新しい`sid`の`boot`を送ると、旧sessionの未完了要求、
-    /// `status`の待ち、duplicate履歴を破棄する。旧sessionから遅れて届いたACKは
-    /// `stale_session`、新sessionから届いた旧`id`へのACKは相関しない。
+    /// Piはprocessを終えて起動し直す（`crate::daemon`）。新しい`sid`のframeは、その前に受けても
+    /// [`PeerRejection::Esp32SidChanged`]で拒否する。
     #[test]
-    fn a_new_esp32_boot_resets_the_tracking_of_the_old_session() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+    fn a_boot_with_another_sid_is_reported_and_its_frames_are_rejected() {
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
-        let old_status_id = establish(&mut pi, &mut peer, ESP32_SID, 0);
-        let received = receive(
-            &mut pi,
-            &mut peer,
-            &ack_line(ESP32_SID, 2, ok_ack(old_status_id)),
-            10,
-        );
-        assert!(matches!(received, Received::Ack(_)));
-        assert!(peer.status_awaited(), "前提: 旧sessionのstatusを待っている");
-        let ping_id = pi.send(Message::Ping, 20).expect("queueへ入る");
-        let _ = peer.note_sent(ping_id, Message::Ping, 20);
-        let _ = drain_sent(&mut pi);
+        let status_id = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
         let new_sid = ESP32_SID + 1;
-        let _ = establish(&mut pi, &mut peer, new_sid, 30);
-        assert_eq!(peer.esp32_sid(), Some(new_sid));
-        assert!(!peer.status_awaited(), "旧sessionのstatusの待ちを解いた");
+        let received = receive(&mut pi, &mut peer, &boot_line(new_sid, 1), 10);
         assert_eq!(
-            peer.outstanding_len(),
-            1,
-            "残るのは新sessionのget_statusだけ"
+            received,
+            Received::Boot(BootOutcome::Rebooted {
+                previous: ESP32_SID,
+                sid: new_sid
+            })
         );
-        assert_eq!(peer.counters().session_switches, 2);
+        assert!(drain_sent(&mut pi).is_empty(), "何も送らない");
+        assert_eq!(peer.esp32_sid(), Some(ESP32_SID), "覚えたsidは替えない");
+        assert_eq!(peer.counters().session_switches, 1);
 
-        let late = receive(
+        let ack = receive(
             &mut pi,
             &mut peer,
-            &ack_line(ESP32_SID, 3, ok_ack(ping_id)),
-            40,
+            &ack_line(new_sid, 2, ok_ack(status_id)),
+            20,
         );
         assert_eq!(
-            late,
+            ack,
             Received::Rejected {
                 type_str: "ack",
-                rejection: PeerRejection::StaleSession
+                rejection: PeerRejection::Esp32SidChanged
             }
         );
-        let unmatched = receive(
-            &mut pi,
-            &mut peer,
-            &ack_line(new_sid, 2, ok_ack(ping_id)),
-            50,
-        );
+        let status = receive(&mut pi, &mut peer, &status_line(new_sid, 3), 30);
         assert_eq!(
-            unmatched,
+            status,
             Received::Rejected {
-                type_str: "ack",
-                rejection: PeerRejection::UnmatchedAck
+                type_str: "status",
+                rejection: PeerRejection::Esp32SidChanged
             }
-        );
-        let status = receive(&mut pi, &mut peer, &status_line(new_sid, 3), 60);
-        assert!(
-            matches!(status, Received::Status(ref a) if !a.solicited),
-            "新sessionのget_statusはまだACKされていない: {status:?}"
         );
     }
 
-    /// duplicateが2回実行されない。
-    ///
-    /// 同じ`(sid, id)`の`boot`を何度受けても、session遷移と`get_status`の送出（§10.1の
-    /// step2〜4）は1回だけであり、再送には保持したACKをそのまま返す。保持期間を過ぎた
-    /// 再送は`duplicate_expired`で拒否し、遷移として受け直さない。
+    /// 覚えた`sid`と同じ`boot`を何度受けても、`get_status`の送出（§10.1のstep4）は1回だけである。
+    /// `boot`には応答しない。
     #[test]
     fn a_repeated_boot_is_not_executed_twice() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
-        let mut replies = Vec::new();
         for now in [100, 200, 300] {
             let received = receive(&mut pi, &mut peer, &boot_line(ESP32_SID, 1), now);
-            assert!(
-                matches!(received, Received::Boot(ref h) if h.outcome == BootOutcome::Replayed),
-                "{received:?}"
-            );
-            replies.extend(drain_sent(&mut pi));
+            assert_eq!(received, Received::Boot(BootOutcome::Known));
+            assert!(drain_sent(&mut pi).is_empty(), "何も送らない");
         }
-        assert_eq!(replies.len(), 3, "ACKのreplayだけを返す: {replies:?}");
-        assert!(
-            replies
-                .iter()
-                .all(|f| matches!(&f.message, Message::Ack(a) if a.status == AckStatus::Ok))
-        );
-        assert_eq!(peer.counters().session_switches, 1);
-        assert_eq!(peer.counters().duplicate_replays, 3);
-
-        // test用の保持期間（`duplicate_policy`）を過ぎた再送。
-        let received = receive(&mut pi, &mut peer, &boot_line(ESP32_SID, 1), 1_000);
-        assert!(
-            matches!(
-                received,
-                Received::Boot(ref h)
-                    if h.outcome == BootOutcome::Rejected(PeerRejection::DuplicateExpired)
-            ),
-            "{received:?}"
-        );
-        let sent = drain_sent(&mut pi);
-        assert_eq!(sent.len(), 1, "拒否ACKだけでget_statusは送らない: {sent:?}");
         assert_eq!(peer.counters().session_switches, 1);
     }
 
     /// ESP32→Piで定義されていないtypeは、応答せず計上する（§3、§8）。
     #[test]
     fn a_hello_received_by_the_pi_is_ignored_and_counted() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
@@ -2150,7 +2032,7 @@ mod peer_protocol {
     /// 現在sessionのeventは[`Received::Event`]として呼び出し側へ渡し、応答しない（§4.2〜§4.5、§8）。
     #[test]
     fn an_event_from_the_current_session_is_handed_to_the_caller_without_a_reply() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
@@ -2187,7 +2069,7 @@ mod peer_protocol {
     /// 現在sessionでない`sid`のeventは`stale_session`として数え、渡さない（§5.1優先順位4）。
     #[test]
     fn an_event_from_an_unapproved_sid_is_rejected_as_stale_session() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
 
         // sessionが未確立のとき。
@@ -2211,17 +2093,16 @@ mod peer_protocol {
             receive(&mut pi, &mut peer, &line, 10),
             Received::Rejected {
                 type_str: "head_touched",
-                rejection: PeerRejection::StaleSession
+                rejection: PeerRejection::Esp32SidChanged
             }
         );
-        assert_eq!(peer.counters().stale_sessions, 2);
         assert!(drain_sent(&mut pi).is_empty(), "応答しない");
     }
 
     /// `set_expression`へのACKを、Piが送った要求と相関できる（§6）。
     #[test]
     fn a_set_expression_ack_is_correlated_with_the_outstanding_request() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
         let _ = drain_sent(&mut pi);
@@ -2261,11 +2142,11 @@ mod peer_protocol {
         id
     }
 
-    /// Piの起動直後、ESP32の`sid`を承認していない状態で届いた`hello`へのACKは、
-    /// `hello`の結果として受理しない（§6）。§6の不一致（`unmatched_acks`）とは分けて数える。
+    /// Piの起動直後、`boot`より先に届いた`hello`へのACKは、封筒の`sid`でESP32の`sid`を覚え、
+    /// `hello`の結果として相関する。覚えたので`get_status`を送る（§10.1 step4）。
     #[test]
-    fn a_hello_ack_from_an_unapproved_esp32_session_is_counted_apart_from_unmatched_acks() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+    fn a_hello_ack_before_the_boot_establishes_the_esp32_sid_and_is_correlated() {
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let hello_id = send_hello(&mut pi, &mut peer, 0);
 
@@ -2275,24 +2156,16 @@ mod peer_protocol {
             &ack_line(ESP32_SID, 7, ok_ack(hello_id)),
             10,
         );
-
-        assert_eq!(
-            received,
-            Received::Rejected {
-                type_str: "ack",
-                rejection: PeerRejection::UnapprovedHelloAck
-            }
+        assert!(
+            matches!(received, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
+            "{received:?}"
         );
-        assert_eq!(peer.counters().unapproved_hello_acks, 1);
-        assert_eq!(
-            peer.counters().unmatched_acks,
-            0,
-            "本物の不一致と数え分ける"
-        );
-        assert_eq!(peer.esp32_sid(), None, "ESP32のsidは記録しない");
-        assert!(drain_sent(&mut pi).is_empty(), "ACKへは応答しない");
+        assert_eq!(peer.esp32_sid(), Some(ESP32_SID));
+        let sent = drain_sent(&mut pi);
+        assert_eq!(sent.len(), 1, "get_statusだけ: {sent:?}");
+        assert_eq!(sent[0].message, Message::GetStatus);
 
-        // 受理しないACKでは記録を消さない。同じACKの2件目も同じ分類で数える。
+        // 同じACKの2件目は、待ちが消えているので相関しない。
         let again = receive(
             &mut pi,
             &mut peer,
@@ -2303,128 +2176,67 @@ mod peer_protocol {
             again,
             Received::Rejected {
                 type_str: "ack",
-                rejection: PeerRejection::UnapprovedHelloAck
+                rejection: PeerRejection::UnmatchedAck
             }
         );
-        assert_eq!(peer.counters().unapproved_hello_acks, 2);
-        assert_eq!(peer.counters().unmatched_acks, 0);
+        // 後から届いた同じ`sid`の`boot`では、`get_status`を送り直さない。
+        assert_eq!(
+            receive(&mut pi, &mut peer, &boot_line(ESP32_SID, 1), 30),
+            Received::Boot(BootOutcome::Known)
+        );
+        assert!(drain_sent(&mut pi).is_empty());
     }
 
-    /// 未承認のsessionからのACKを受けた後でも、承認済みのsessionからのACKが届けば相関する。
+    /// 覚えたESP32の`sid`と違う`sid`から届いた`hello`へのACKは、ESP32の再起動として拒否する。
     #[test]
-    fn an_unapproved_hello_ack_does_not_consume_the_pending_hello() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+    fn a_hello_ack_from_another_esp32_sid_is_rejected_as_a_reboot() {
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
         let hello_id = send_hello(&mut pi, &mut peer, 10);
 
-        let unapproved = receive(
+        let other = receive(
             &mut pi,
             &mut peer,
             &ack_line(ESP32_SID + 1, 1, ok_ack(hello_id)),
             20,
         );
         assert_eq!(
-            unapproved,
+            other,
             Received::Rejected {
                 type_str: "ack",
-                rejection: PeerRejection::UnapprovedHelloAck
+                rejection: PeerRejection::Esp32SidChanged
             }
         );
-
-        let approved = receive(
-            &mut pi,
-            &mut peer,
-            &ack_line(ESP32_SID, 2, ok_ack(hello_id)),
-            30,
-        );
-        assert!(
-            matches!(approved, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
-            "{approved:?}"
-        );
+        assert_eq!(peer.esp32_sid(), Some(ESP32_SID));
     }
 
-    /// 最初のESP32 sessionの確立では、先に送った`hello`の待ちを残す。持ち越す旧sessionが無く、
-    /// §6の理由が当たらない。`boot`が`hello`より先に届いていても、`hello`のACKは確立した
-    /// そのESP32 sessionから`boot`の後に届き、`hello`の結果として相関する。
+    /// `hello`の後に`boot`が届いても、`hello`のACKは`boot`の後に届き、`hello`の結果として相関する。
     #[test]
-    fn a_hello_sent_before_the_first_esp32_session_is_answered_after_it() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+    fn a_hello_sent_before_the_boot_is_answered_after_it() {
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let hello_id = send_hello(&mut pi, &mut peer, 0);
 
-        let unapproved = receive(
-            &mut pi,
-            &mut peer,
-            &ack_line(ESP32_SID, 7, ok_ack(hello_id)),
-            10,
-        );
-        assert_eq!(
-            unapproved,
-            Received::Rejected {
-                type_str: "ack",
-                rejection: PeerRejection::UnapprovedHelloAck
-            }
-        );
-
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 20);
-        let resent = receive(
+        let answered = receive(
             &mut pi,
             &mut peer,
             &ack_line(ESP32_SID, 8, ok_ack(hello_id)),
             30,
         );
         assert!(
-            matches!(resent, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
-            "{resent:?}"
+            matches!(answered, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
+            "{answered:?}"
         );
         assert_eq!(peer.counters().unmatched_acks, 0);
-    }
-
-    /// 既知の制限: 2回目以降の確立（ESP32 sessionの遷移）では、遷移前の`hello`への待ちを消す（§6）。
-    /// 遷移の後に届いた、遷移前の`hello`へのACKは`UnmatchedAck`になる。
-    #[test]
-    fn a_hello_ack_resent_after_a_later_session_switch_is_unmatched() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
-        let mut pi = connected_session_with_sid(PI_SID);
-        let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
-        let hello_id = send_hello(&mut pi, &mut peer, 10);
-
-        let unapproved = receive(
-            &mut pi,
-            &mut peer,
-            &ack_line(ESP32_SID + 1, 7, ok_ack(hello_id)),
-            20,
-        );
-        assert_eq!(
-            unapproved,
-            Received::Rejected {
-                type_str: "ack",
-                rejection: PeerRejection::UnapprovedHelloAck
-            }
-        );
-
-        let _ = establish(&mut pi, &mut peer, ESP32_SID + 1, 30);
-        let resent = receive(
-            &mut pi,
-            &mut peer,
-            &ack_line(ESP32_SID + 1, 8, ok_ack(hello_id)),
-            40,
-        );
-        assert_eq!(
-            resent,
-            Received::Rejected {
-                type_str: "ack",
-                rejection: PeerRejection::UnmatchedAck
-            }
-        );
     }
 
     /// 承認済みのESP32 sessionから届いた`hello`へのACKは、`hello`の結果として相関する。
     /// `rejected`ならそのcodeを呼び出し側へ返す（拒否codeの扱いは呼び出し側が決める。§5.1）。
     #[test]
     fn a_hello_ack_from_the_current_esp32_session_is_correlated() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
@@ -2453,14 +2265,13 @@ mod peer_protocol {
             "{received:?}"
         );
         assert_eq!(peer.counters().unmatched_acks, 0);
-        assert_eq!(peer.counters().unapproved_hello_acks, 0);
     }
 
     /// `hello`は自動で再送しない（`PROTO-TBD-011`が決まるまで）。ACK timeoutを過ぎても、
     /// `retry_due_requests`は`hello`を送り直さず、取り下げもしない。
     #[test]
     fn a_hello_is_not_retried_by_retry_due_requests() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+        let mut peer = PeerSession::new();
         let config = config()
             .with_retry(RetryPolicy::new(Duration::from_millis(100), 3).expect("妥当な設定"));
         let mut pi = Session::new(config, PI_SID);
@@ -2479,20 +2290,16 @@ mod peer_protocol {
             &ack_line(ESP32_SID, 7, ok_ack(hello_id)),
             10_010,
         );
-        assert_eq!(
-            received,
-            Received::Rejected {
-                type_str: "ack",
-                rejection: PeerRejection::UnapprovedHelloAck
-            }
+        assert!(
+            matches!(received, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
+            "{received:?}"
         );
     }
 
     /// 記録するのは最新の`hello`だけである。古い`hello`へ遅れて届いたACKは相関しない。
-    /// ESP32 sessionの遷移を確定したときも、記録を消す（§6）。
     #[test]
-    fn only_the_latest_hello_is_tracked_and_a_session_switch_forgets_it() {
-        let mut peer = PeerSession::new(super::duplicate_policy());
+    fn only_the_latest_hello_is_tracked() {
+        let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
         let _ = establish(&mut pi, &mut peer, ESP32_SID, 0);
 
@@ -2511,20 +2318,15 @@ mod peer_protocol {
                 rejection: PeerRejection::UnmatchedAck
             }
         );
-
-        let _ = establish(&mut pi, &mut peer, ESP32_SID + 1, 40);
-        let after_switch = receive(
+        let current = receive(
             &mut pi,
             &mut peer,
-            &ack_line(ESP32_SID + 1, 2, ok_ack(new_id)),
-            50,
+            &ack_line(ESP32_SID, 3, ok_ack(new_id)),
+            40,
         );
-        assert_eq!(
-            after_switch,
-            Received::Rejected {
-                type_str: "ack",
-                rejection: PeerRejection::UnmatchedAck
-            }
+        assert!(
+            matches!(current, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
+            "{current:?}"
         );
     }
 }

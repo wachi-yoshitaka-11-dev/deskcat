@@ -6,32 +6,26 @@
 //!
 //! | 受けたもの | 扱い |
 //! |---|---|
-//! | `ack` | Envelopeの`sid`を照合し（下記）、`crate::boot_session::BootSession::on_ack`へ渡す |
-//! | `hello` | `deskcat_core::protocol::PiSession::handle_hello`のACKを書く。新しいsessionを確立した場合は、その後に`BootSession::on_hello_accepted`を呼ぶ |
+//! | `ack` | 応答しない。logで分類する（ESP32はACKを要する要求をPiへ送らない） |
+//! | `hello` | `deskcat_core::protocol::PiSession::handle_hello`のACKを書く。新しいsessionを確立した場合は、受信の途切れの見張りを始める |
 //! | `ping` | `PiSession::handle_ping`のACKを書く |
 //! | `get_status` | `PiSession::handle_get_status`のACKと`status`を書く（下記） |
 //! | `set_expression` | `deskcat_core::face::judge`で判定する（session→値の範囲→LCDの準備の順。§8）。受理なら`crate::face::FaceState`へ記録して`ok`のACKを書く。拒否なら該当のcodeの拒否ACKを書く。**製品buildと`face-21`試験buildが受理できる。表情を持たない試験buildは`hardware_unavailable`、bring-upの間は`busy`で拒否する**（§7） |
-//! | `show_text` | 現在のPi sessionと`boot`のACKを確認し、LCDが使える場合は`crate::face::FaceDrawer::show_text`へ渡す。受理なら`ok`、文字・時間が描画範囲外なら`out_of_range`、LCDが使えなければ`busy`または`hardware_unavailable`、session未確立なら`stale_session`のACKを書く |
-//! | （受信ではない）`tapped`、`shaken`（揺れの設定に値が入ったときだけ） | 製品buildと`tap-21`試験buildが、bootのACKを受けた後に[`send_event`]で書く。受信の振り分けとは別の経路である（`crate::tap`） |
+//! | `show_text` | 現在のPi sessionを確認し、LCDが使える場合は`crate::face::FaceDrawer::show_text`へ渡す。受理なら`ok`、文字・時間が描画範囲外なら`out_of_range`、LCDが使えなければ`busy`または`hardware_unavailable`、session未確立なら`stale_session`のACKを書く |
+//! | （受信ではない）`tapped`、`shaken`（揺れの設定に値が入ったときだけ） | 製品buildと`tap-21`試験buildが、`hello`でPi sessionが確立した後に[`send_event`]で書く。受信の振り分けとは別の経路である（`crate::tap`） |
 //! | `boot` | `unknown_type`の拒否ACKを書く（§8の表「方向が逆のsession確立message」） |
-//! | `play_motion` | session権限（現在のPi `sid`でない、またはESP32の`boot`がACKされていない間は`stale_session`。§4.1、§8手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない** |
+//! | `play_motion` | session権限（現在のPi `sid`でなければ`stale_session`。§8手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない** |
 //! | `status` | 応答しない（ESP32→Piのmessageである）。logで分類する |
 //! | decodeで拒否した行 | oversizeの行から`(sid, id)`と`hello`／`ping`／`get_status`のtypeを復元できた場合は`line_too_long`の拒否ACKを書く（§7）。それ以外はlogで分類し、応答しない（§2の既知の逸脱） |
 //!
 //! 応答のEnvelopeの`(sid, id)`は`BootSession::next_envelope`が払い出す（`crate::boot_session`の
 //! module doc「ESP32の`(sid, id)`の採番」）。
 //!
-//! # ACKのEnvelopeの`sid`（§6）
-//!
-//! `PiSession`が現在のPi `sid`を持つ間は、Envelopeの`sid`がそれと一致しないACKを`BootSession`へ
-//! 渡さない。持たない間は照合しない。`hello`が届く前に`boot`のACKが届く場合（`hello`の喪失など）が
-//! あるためである。
-//!
 //! # `get_status`への`status`の順序（§5.6）
 //!
 //! `get_status`への`status: ok`のACKと`status`は、1つのbufferへ連結し、1回の[`write_line`]で
 //! 送信のring bufferへ積む。Pi linkのUARTへ書くのは、このmoduleの応答と`BootSession`の`boot`の
-//! 送出と、製品build／`tap-21`試験buildが[`send_event`]で送る`tapped`と`shaken`（揺れの設定に値が入ったときだけ）と、製品buildが同じく送る`head_touched`と`environment`だけであり、どれもmain loopの同じtaskから呼ぶ。そのため、連結した2行の間に他の行は
+//! 1回の送出と、製品build／`tap-21`試験buildが[`send_event`]で送る`tapped`と`shaken`（揺れの設定に値が入ったときだけ）と、製品buildが同じく送る`head_touched`と`environment`だけであり、どれもmain loopの同じtaskから呼ぶ。そのため、連結した2行の間に他の行は
 //! 入らない。health snapshot（`main.rs`の`emit_health_snapshot`）はUART0のlogであり、Pi linkへ
 //! `status`を送らない。
 //!
@@ -41,7 +35,7 @@
 //! 未確定。Protocol §5.3）。そのため、現在の`sid`の`play_motion`は、それまでに受けた最大より大きい`id`なら
 //! `invalid_payload`（`MotionCatalog`に無い名前）で拒否して最大の`id`を進め、最大以下の`id`（同じ`id`の再送を含む）は
 //! `duplicate_expired`で拒む。現在のsessionでない`sid`は
-//! `stale_session`である（**ESP32の`boot`がACKされていない間も`stale_session`で、最大の`id`は進めない**。§4.1の停止状態を含む）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`admit`は`UnknownMotion`で拒否し、
+//! `stale_session`で、最大の`id`は進めない。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`admit`は`UnknownMotion`で拒否し、
 //! `LimitedServo`も`Limiter`も呼ばない。****そのため`busy`は返らない。**
 //! catalogに名前がある場合も、servoへ渡す経路が無いので`invalid_payload`で拒否し、logに残す。
 //!
@@ -100,8 +94,11 @@ pub struct PiLink {
     servo: Option<ServoPath<'static>>,
     /// `tick`を刻む期限。`servo`が`Some`で、周期（`crate::servo_path::tick_period_ms`）が決まっているときだけ`Some`。
     tick_schedule: Option<TickSchedule>,
-    /// Piからの受信の途切れの見張り（`LINK_LOSS_TIMEOUT_MS`）。
+    /// Piからの受信の途切れの見張り（`LINK_LOSS_TIMEOUT_MS`）。`hello`でPi sessionが確立してから始める。
     link_watch: LinkWatch,
+    /// `hello`が新しいPi sessionを確立するたびに1増やす（`wrapping_add`）。保留中のtapが、sessionの入れ替わりを
+    /// 越えて送られないよう、`deskcat_core::sensor::tap::TapFilter::on_session`へ渡す。比べるのは「等しいか」だけである。
+    session_epoch: u32,
     /// 現在のPi sessionのframeの到着の間隔（`link-gap-20`のbuildだけ。観測だけで、判定に使わない）。
     #[cfg(feature = "link-gap-20")]
     rx_gap: RxGapStats,
@@ -140,6 +137,7 @@ impl PiLink {
             servo,
             tick_schedule,
             link_watch: LinkWatch::new(LINK_LOSS_TIMEOUT_MS),
+            session_epoch: 0,
             #[cfg(feature = "link-gap-20")]
             rx_gap: RxGapStats::new(),
             #[cfg(feature = "link-gap-20")]
@@ -153,13 +151,12 @@ impl PiLink {
     /// debug consoleの1行を、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す
     /// （`debug-motion-19` feature付きのbuildだけ）。
     ///
-    /// `boot_established`は`BootSession::is_established`である。`boot`がACKされていない間（§4.1の停止状態を含む）は、
-    /// Pi由来と同じく`admit`へ届かず拒否する。**session（`sid`）・duplicateの検査は通らない**
+    /// **session（`sid`）・duplicateの検査は通らない**
     /// （`MotionDispatch::handle_debug`のdoc）。**`LimitedServo`を作らない間は何も渡さず、`UnknownMotion`で拒否する**（`on_play_motion`と同じ）。
     /// debugの指示が同じ`Limiter`（同じcounter）へ届くことは、`deskcat_core::safety`のhost testが示す。
     /// firmwareでは、`LimitedServo`を作る後続の変更まで、limiterに届かない。
     #[cfg(feature = "debug-motion-19")]
-    pub fn on_debug_line(&mut self, line: &str, boot_established: bool) {
+    pub fn on_debug_line(&mut self, line: &str) {
         let motion = match deskcat_core::safety::parse_debug_line(line) {
             Ok(motion) => motion,
             Err(err) => {
@@ -171,7 +168,6 @@ impl PiLink {
         let sink = self.servo.as_mut().map(|path| path as &mut dyn MotionSink);
         let result = deskcat_core::safety::admit_debug(
             &self.motion_dispatch,
-            boot_established,
             name,
             motion.target,
             sink,
@@ -194,6 +190,20 @@ impl PiLink {
             .map(TickSchedule::next_deadline_ms)
     }
 
+    /// `hello`でPi sessionが確立しているか。eventの送出と、保留中のtapの扱いに使う。
+    #[must_use]
+    pub fn session_established(&self) -> bool {
+        self.pi.pi_sid().is_some()
+    }
+
+    /// `hello`が新しいPi sessionを確立した回数（`wrapping_add`）。
+    #[must_use]
+    // `tap-21`も製品buildも持たない試験構成では、呼ぶ側（`main.rs`のtapのpoll）が無く、読まれない。
+    #[cfg_attr(not(any(feature = "tap-21", deskcat_product_mode)), allow(dead_code))]
+    pub fn session_epoch(&self) -> u32 {
+        self.session_epoch
+    }
+
     /// 受信が途切れたと判定する時刻。見張っていなければ`None`。main loopの待ち（`until`）へ足す。
     pub fn next_link_deadline_ms(&self) -> Option<u64> {
         self.servo.as_ref()?;
@@ -201,7 +211,7 @@ impl PiLink {
     }
 
     /// Piからの受信の見張りが生きているか（`LinkWatch::is_alive`）。**servoの有無によらない**（表示のためで、
-    /// 途切れの判定とstopは`check_link`だけが行う）。見張りは`boot`の確立から始まる（`on_frame`）。
+    /// 途切れの判定とstopは`check_link`だけが行う）。見張りは`hello`の確立から始まる（`on_frame`）。
     #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
     pub fn link_alive(&self, now_ms: u64) -> bool {
         self.link_watch.is_alive(now_ms)
@@ -352,39 +362,29 @@ impl PiLink {
         let Frame { envelope, message } = frame;
         let (sid, id) = (envelope.sid, envelope.id);
         // 仮置き：現在のPi sessionのframeを受信とみなす（heartbeatの方式はPROTO-TBD-010）。
-        // 見張りは`boot`のACKでsessionが確立してから始める（起動直後の`boot`の送り直しの間隔を判定に入れない。
-        // `LINK_LOSS_TIMEOUT_MS`のdoc）。始めた後は、確立が外れても記録する。
+        // 見張りは`hello`でPi sessionが確立してから始まる（現在のPi `sid`があるのは確立の後だけである）。
         let noted_before_hello = self.pi.pi_sid() == Some(sid);
         if noted_before_hello {
-            self.link_watch.note_rx_gated(now_ms, boot.is_established());
+            self.link_watch.note_rx(now_ms);
             self.observe_rx_gap(now_ms);
         }
         match message {
             Message::Ack(ack) => {
-                if let Some(pi_sid) = self.pi.pi_sid() {
-                    if sid != pi_sid {
-                        log::error!(
-                            "pi_rx_ack_sid_mismatch sid={sid} pi_sid={pi_sid} reply_sid={} reply_to={}",
-                            ack.reply_sid,
-                            ack.reply_to
-                        );
-                        return;
-                    }
-                }
-                boot.on_ack(ack, health, uart);
-                // このACKで確立したなら、ここから見張りを始める（上の記録は確立の前に判定している）。
-                if noted_before_hello {
-                    self.link_watch.note_rx_gated(now_ms, boot.is_established());
-                }
+                log::error!(
+                    "pi_rx_unexpected_ack sid={sid} reply_sid={} reply_to={}",
+                    ack.reply_sid,
+                    ack.reply_to
+                );
             }
             Message::Hello(hello) => {
                 let handled = self.pi.handle_hello(sid, id, &hello);
                 // 新しいPi sessionの確立では、sessionをまたぐ間隔を数えない（次のframeを基準にする）。
                 if matches!(handled.outcome, HelloOutcome::Established { .. }) {
                     self.restart_rx_gap();
+                    self.session_epoch = self.session_epoch.wrapping_add(1);
                 }
                 if self.pi.pi_sid() == Some(sid) {
-                    self.link_watch.note_rx_gated(now_ms, boot.is_established());
+                    self.link_watch.note_rx(now_ms);
                     // 上で数えたframeを二重に数えない。確立で基準を戻した場合は、このframeを新しい基準にする。
                     if !noted_before_hello
                         || matches!(handled.outcome, HelloOutcome::Established { .. })
@@ -428,9 +428,6 @@ impl PiLink {
                     }
                 }
                 send(vec![handled.reply], boot, health, uart);
-                if established.is_some() {
-                    boot.on_hello_accepted(health, uart);
-                }
             }
             Message::Ping => {
                 send(vec![self.pi.handle_ping(sid, id)], boot, health, uart);
@@ -473,7 +470,7 @@ impl PiLink {
                 send(vec![reply], boot, health, uart);
             }
             Message::ShowText(command) => {
-                let result = if self.pi.pi_sid() != Some(sid) || !boot.is_established() {
+                let result = if self.pi.pi_sid() != Some(sid) {
                     Err(ErrorCode::StaleSession)
                 } else {
                     match face.state.display_state() {
@@ -523,7 +520,7 @@ impl PiLink {
                 );
             }
             Message::PlayMotion(command) => {
-                let reply = self.on_play_motion(sid, id, &command, boot.is_established());
+                let reply = self.on_play_motion(sid, id, &command);
                 send(vec![reply], boot, health, uart);
             }
             other => {
@@ -539,21 +536,17 @@ impl PiLink {
 impl PiLink {
     /// `play_motion`を、session権限→duplicateの順に扱い、返すACKを作る（§8手順8・10）。
     ///
-    /// `boot_established`は`BootSession::is_established`である。**`boot`がACKされていない間（§4.1の停止状態を含む）は、
-    /// motion commandを`stale_session`で拒否し、最大の`id`を進めない**（§4.1、§12）。
-    ///
     /// **`LimitedServo`を作らない間は何も渡さない。**空catalogのため`admit`は呼ばれない。
     fn on_play_motion(
         &mut self,
         sid: u32,
         id: u32,
         command: &PlayMotion,
-        boot_established: bool,
     ) -> Message {
         let sink = self.servo.as_mut().map(|path| path as &mut dyn MotionSink);
         let outcome = admit_pi(
             &mut self.motion_dispatch,
-            MotionSession::new(self.pi.pi_sid(), boot_established),
+            MotionSession::new(self.pi.pi_sid()),
             PiMotion { sid, id, command },
             resolve_target,
             sink,
@@ -629,7 +622,7 @@ fn rejection_ack(reply_sid: u32, reply_to: u32, code: ErrorCode) -> Message {
 /// 受け入れ前TBD（「ACKを必要とするmessage」）で未決である。`write_line`が失敗した場合は、その行のeventを失い、
 /// logにだけ残る（`pi_uart_write_failed`か`pi_uart_write_stalled`）。
 ///
-/// sessionが確立している（`BootSession::is_established`）ことは、呼び出し側が確かめる。
+/// Pi sessionが確立している（[`PiLink::session_established`]）ことは、呼び出し側が確かめる。
 #[cfg_attr(not(feature = "tap-21"), allow(dead_code))]
 pub fn send_event(
     message: Message,

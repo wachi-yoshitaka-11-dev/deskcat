@@ -21,7 +21,7 @@ ESP32が両LEDを駆動する。通信LEDはESP32が自分のprotocol受信状�
 
 | LED | デモで表示する状態 | 実装上の前提 |
 |---|---|---|
-| 白 `LED-COMM-01` | ESP32が起動中でPiとの通信が未成立・喪失なら1秒周期で点滅（0.5秒ずつ）。通信が継続して成立すれば点灯 | 成立・喪失を決めるheartbeat／timeoutは[PROTO-TBD-010](../protocol/esp32-pi-protocol.md)と[HW-TBD-017](tbd-register.md)に依存する。ESP32は、現在のPi sessionのframeを受信として記録し、`boot`の確立から見張る（`firmware/esp32/src/pi_link.rs`。loss timeoutは`LINK_LOSS_TIMEOUT_MS`）。白は見張りが生きている間（`PiLink::link_alive`）だけ点灯し、それ以外は点滅する。`BootSession::is_established`は、Piが止まっても下りないので点灯に使わない。`bringup-led-514`は点灯試験（赤→白→両方）の後に同じ表示へ入る（下の`点灯試験用のfirmware`）。点滅は「通信の成立と継続を確認できていない」の表示であり、点灯が無いことを通信の異常と読まない |
+| 白 `LED-COMM-01` | ESP32が起動中でPiとの通信が未成立・喪失なら1秒周期で点滅（0.5秒ずつ）。通信が継続して成立すれば点灯 | 成立・喪失を決めるheartbeat／timeoutは[PROTO-TBD-010](../protocol/esp32-pi-protocol.md)と[HW-TBD-017](tbd-register.md)に依存する。ESP32は、現在のPi sessionのframeを受信として記録し、`hello`によるPi sessionの確立から見張る（`firmware/esp32/src/pi_link.rs`。loss timeoutは`LINK_LOSS_TIMEOUT_MS`）。白は見張りが生きている間（`PiLink::link_alive`）だけ点灯し、それ以外は点滅する。`bringup-led-514`は点灯試験（赤→白→両方）の後に同じ表示へ入る（下の`点灯試験用のfirmware`）。点滅は「通信の成立と継続を確認できていない」の表示であり、点灯が無いことを通信の異常と読まない |
 | 赤 `LED-REACT-01` | Piが撫でられた反応として`happy`を指示したら1秒点灯し、通常時は消灯 | 既存protocolの`set_expression`を候補に使う。protocol crateには`set_expression`の型とdecodeがある（#534）。製品buildと`face-21`付きbuildは受け取った`set_expression`をLCDへ描く（#21）。**製品buildは、`pi_link`が`happy`を受理した（session・値の範囲・LCDの準備の判定を通った）ときに赤を1秒（`LED_REACT_PULSE_MS`。一般値）点けて消す。点灯中に再び受理したら、その時刻から数え直す。拒否された`happy`では点かない。**`bringup-led-514`だけのbuildは表情を持たないため、点灯試験の区間だけ赤を点ける。`face-21`と組み合わせたbuildは`happy`を受理し、製品buildと同じく赤を1秒点ける（この併用は`compile_error!`で止めていない） |
 
 ESP32自体の電源断はLEDの消灯にしか見えない。白の消灯を「通信正常」と解釈しない。

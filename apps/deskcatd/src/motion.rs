@@ -19,7 +19,7 @@
 //!
 //! **[`MOTION_CONFIG`]を`Some`にする前に、次をすべて満たす。**
 //!
-//! - `Daemon`が`play_motion`のACKを扱う経路（拒否の分類、`stale_session`での再開）を足す。
+//! - `Daemon`が`play_motion`のACKを扱う経路（拒否の分類、`stale_session`での終了）を足す。
 //!   **今は`play_motion`を追跡しないため、再送もしない。**
 //! - 送った`play_motion`への正常なACKは、今のままでは相関できず`UnmatchedAck`（§6の本物の
 //!   不一致）に数えられる。ACKの相関と、counterの分類を直す。

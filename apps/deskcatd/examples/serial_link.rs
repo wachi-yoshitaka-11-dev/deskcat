@@ -13,29 +13,27 @@
 //! - 接続のたびに`hello`を送り、その`id`を[`deskcatd::serial::PeerSession::note_hello_sent`]で記録する。
 //!   `hello`は接続したときに1回だけ送り、送り直さない。`reason`は`Startup`だけである。
 //!   ESP32は`PortReopen`と`Resync`の`hello`を受理しないので、linkが切れたら再接続せずに終了する。
-//! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`にはACKを返し、
-//!   新しいsessionを確立した場合は`get_status`を1件送る。`ack`は送ったrequestと相関させる。`status`は
+//! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`には応答しない。
+//!   ESP32の`sid`を覚えた場合（`boot`か`hello`のACKの、先に届いた方）は`get_status`を1件送る。`ack`は送ったrequestと相関させる。`status`は
 //!   `get_status`への応答かどうかを分ける（仕様§5.6）。診断中のmotionと切替用helloのACKだけは
 //!   この実行体がreply identityとESP32 sidを照合し、専用counterへ記録する。
-//! - `--ping-count`を付けたときだけ、ESP32 sessionの確立のたびに`ping`を1件ずつ最大その件数送る
-//!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。ESP32 sessionの確立でも未決は手放す。周期は持たない。`PROTO-TBD-010`）。
+//! - `--ping-count`を付けたときだけ、ESP32の`sid`を覚えた後に`ping`を1件ずつ最大その件数送る
+//!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。周期は持たない。`PROTO-TBD-010`）。
 //! - GPIO UARTの無応答を検出するため、上の診断用pingとは別に、1件ずつ周期的なlink probeを送る。
 //!   相関ACKが再送込みで連続して得られなければlink喪失として停止する。周期と閾値は
 //!   `LinkWatch`の暫定値であり、`PROTO-TBD-010`と実機試験で見直す。
 //! - 通常時はpumpの1周ごとに[`deskcatd::serial::retry_due_requests`]を呼ぶ。ACK timeoutした`ping`と`get_status`を
 //!   同じ`id`で送り直し（仕様§9）、確立の直後にqueueへ入れられなかった`get_status`を送る。
 //!
-//! **ESP32が`boot`→ACKより先の往復に応えるのは、`firmware/esp32`を、`hello`／`ping`／`get_status`へ
+//! **ESP32が`boot`より先の往復に応えるのは、`firmware/esp32`を、`hello`／`ping`／`get_status`へ
 //! ACKを返す`src/pi_link.rs`の`PiLink`を持つ版のsourceから、Pi linkを持つbuild（どのbuildが持つかは`firmware/esp32/src/main.rs`のmodule doc「buildの構成」節）で書き込んだ場合である。**
 //! ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`にはACKの直後に`status`を返す
 //! （`firmware/esp32/src/pi_link.rs`のmodule doc）。そのため、実機で次の往復が成り立つはずである。
 //!
-//! 1. この実行体の`hello`にESP32がACKを返す。初回の接続で`boot`より先に届いたACKは、ESP32の
-//!    `sid`をまだ承認していないため`hello`の結果として受理せず、`unapproved_hello_acks`へ数える
-//!    （仕様§6）。届く順序とESP32の状態によって数え方は変わる。その正本は`PeerSession`の
-//!    `pending_hello`のdocと、`tests/serial_simulator.rs`の`hello`への`ack`を扱うtestである。
-//! 2. ESP32が`boot`を送る（起動後の再送、または`hello`による再開）。`boot`が届く条件は仕様§4.1の
-//!    表と「`hello`による再開」が持つ。この実行体はACKを返し、`get_status`を送る。
+//! 1. この実行体の`hello`にESP32がACKを返す。`boot`より先に届いたACKでも、封筒の`sid`でESP32の`sid`を覚え、
+//!    `hello`の結果として相関する（`PeerSession`の`pending_hello`のdocと、`tests/serial_simulator.rs`の
+//!    `hello`への`ack`を扱うtest）。覚えたので`get_status`を送る。
+//! 2. ESP32が起動したときの`boot`がまだportに残っていれば届く。覚えた`sid`と同じなら何もしない。
 //! 3. ESP32が`get_status`へACKと`status`を返す。`status`のcounterは0のままである
 //!    （仕様§2の既知の逸脱(ii)）。
 //!
@@ -43,11 +41,10 @@
 //! それ以外では、ESP32は`get_status`を`stale_session`で拒否し、`status`を返さない
 //! （`deskcat_core::protocol::PiSession::handle_get_status`）。`hello`がESP32へ届かなかった
 //! 場合が当たる（この実行体は同一port内で`hello`のACK timeout再送をしない。`PROTO-TBD-011`）。
-//! 仕様は、Piが`stale_session`を受けたら`hello`から再開すると定める（§10.2）。**この実行体は
-//! それを実装していない**（[`deskcatd::serial::handle_frame`]のdocは、再開を呼び出し側の責務とする）。
-//! この場合は実行体を起動し直す。
+//! 仕様は、Piが`stale_session`を受けたらprocessを終えて起動し直すと定める（§10.2）。この場合は実行体を起動し直す。
+//! ESP32が再起動して`sid`が変わった場合も同じである（logに出し、link probeのACKが得られずに止まる）。
 //!
-//! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`と、診断用`ping`3件への
+//! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`（当時の`boot`にはACKがあった）と、診断用`ping`3件への
 //! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使う
 //! （`apps/deskcatd/src/serial/README.md`の「host（VM）で確認済みの挙動」）。
 //! **実portでのlink喪失判定は未確認である。**
@@ -57,24 +54,22 @@
 //!
 //! ```text
 //! cargo run --example serial_link -- --port <path> --baud <rate> \
-//!     --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]
+//!     [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]
 //! ```
 //!
 //! `--port`と`--baud`は**どちらも必須である。**既定値を持たせない。Pi linkの`/dev/serial0`は
 //! [EXP-029]でopenと往復を観察した。baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。
 //! **確認していない値を既定として固定しない。**渡した値は記録にそのまま残る。
 //!
-//! `--duplicate-capacity`と`--duplicate-retention-ms`（`boot`のduplicate履歴の保持件数と
-//! 保持期間）も同じ理由で必須である。正本は`PROTO-TBD-005`で未確定である。
-//!
 //! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了code（1）で終わる。
-//! portのlockが取れなければ（`deskcatd`など、別の実行体がportを使っている）、`--seconds`によらず75で終わる。
+//! portを一度も開けないまま`--seconds`に達した場合も失敗（1）である。
+//! openでportのlockに当たったとき（`deskcatd`など、別の実行体がportを使っている）は75で終わる。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
 //! ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。**`pings_sent`と`ping_acks`が等しく、
 //! n以上であれば、送った`ping`のすべてに`ok`のACKを相関できた（n未満なら、まだ送り終えていない）。**等しくなければ、拒否・取り下げ・
-//! 未決のまま終わった、またはESP32 sessionの切替で捨てた`ping`がある（`peer: session_switches`は最初の確立でも1になる。2以上なら切替があった）。
-//! これは「`ping`へのACKを相関した」ことの根拠であり、`boot`→ACK→`get_status`→`status`の往復の成立とは
+//! 未決のまま終わった`ping`がある。
+//! これは「`ping`へのACKを相関した」ことの根拠であり、`get_status`→`status`の往復の成立とは
 //! 別に記録する。
 //!
 //! `--motion-diagnostic`はmotionの拒否経路（duplicate・stale）の診断を有効にする。`--seconds`も必須で、
@@ -84,12 +79,11 @@
 //!
 //! ```text
 //! cargo run --example serial_link -- --port /dev/serial0 --baud 115200 \
-//!     --duplicate-capacity 8 --duplicate-retention-ms 30000 \
 //!     --motion-diagnostic --seconds 60
 //! ```
 //!
 //! `get_status`への応答を受けたあとに、同じ`(sid, id)`の`play_motion`を2回送り、
-//! 新しいPi `sid`の`hello`と`boot`再送のACKを経て旧`sid`から送る。
+//! 新しいPi `sid`の`hello`のACKを経て旧`sid`から送る。
 //! 期待するmotion ACKは順に`rejected/invalid_payload`、`rejected/duplicate_expired`、
 //! `rejected/stale_session`。終了時の専用counterは
 //! `motion: first_rejected=1 duplicate_expired=1 stale_session=1 complete=true`。
@@ -118,17 +112,15 @@ use deskcat_core::protocol::{
     AckStatus, ErrorCode, FiniteF32, Frame, Hello, HelloReason, Message, Outcome, PlayMotion,
 };
 use deskcatd::serial::{
-    BootOutcome, ConnectionState, DuplicatePolicy, OutstandingKind, PORT_LOCKED_EXIT, PeerSession,
-    Pump, Received, RetryOutcome, SendError, SerialConfig, SerialDevice, Session, Transport,
-    handle_frame, retry_due_requests,
+    BootOutcome, ConnectionState, OutstandingKind, PORT_LOCKED_EXIT, PeerSession, Pump, Received,
+    RetryOutcome, SendError, SerialConfig, SerialDevice, Session, Transport, handle_frame,
+    retry_due_requests,
 };
 
 /// 呼び出し側の引数。
 struct Args {
     port: String,
     baud: u32,
-    /// `--duplicate-capacity`と`--duplicate-retention-ms`から作る。
-    duplicate_policy: DuplicatePolicy,
     seconds: Option<u64>,
     /// `--ping-count`。省くと`ping`を送らない。
     ping_count: Option<u32>,
@@ -139,10 +131,10 @@ struct Args {
 
 fn usage() -> &'static str {
     "usage: serial_link --port <path> --baud <rate> \
-     --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]\n\
+     [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]\n\
      \n\
-     --port、--baud、--duplicate-capacity、--duplicate-retention-ms は必須である。既定値を持たせない。\n\
-     Pi linkの /dev/serial0 は EXP-029 でopenと往復を観察した。baudの確定は PROTO-TBD-001、duplicate履歴は PROTO-TBD-005 である。\n\
+     --port、--baud は必須である。既定値を持たせない。\n\
+     Pi linkの /dev/serial0 は EXP-029 でopenと往復を観察した。baudの確定は PROTO-TBD-001 である。\n\
      --ping-count を省くと診断用pingを送らない。link probeは常に動く。"
 }
 
@@ -160,8 +152,6 @@ enum Parsed {
 fn parse_args() -> Result<Parsed, String> {
     let mut port = None;
     let mut baud = None;
-    let mut duplicate_capacity = None;
-    let mut duplicate_retention_ms = None;
     let mut seconds = None;
     let mut ping_count = None;
     let mut motion_diagnostic = false;
@@ -177,20 +167,6 @@ fn parse_args() -> Result<Parsed, String> {
                     value()?
                         .parse::<u32>()
                         .map_err(|e| format!("--baudが数値でない: {e}"))?,
-                );
-            }
-            "--duplicate-capacity" => {
-                duplicate_capacity = Some(
-                    value()?
-                        .parse::<usize>()
-                        .map_err(|e| format!("--duplicate-capacityが数値でない: {e}"))?,
-                );
-            }
-            "--duplicate-retention-ms" => {
-                duplicate_retention_ms = Some(
-                    value()?
-                        .parse::<u64>()
-                        .map_err(|e| format!("--duplicate-retention-msが数値でない: {e}"))?,
                 );
             }
             "--seconds" => {
@@ -228,16 +204,6 @@ fn parse_args() -> Result<Parsed, String> {
     Ok(Parsed::Run(Box::new(Args {
         port: port.ok_or_else(|| format!("--portが必要である\n\n{}", usage()))?,
         baud: baud.ok_or_else(|| format!("--baudが必要である\n\n{}", usage()))?,
-        duplicate_policy: DuplicatePolicy::new(
-            duplicate_capacity
-                .ok_or_else(|| format!("--duplicate-capacityが必要である\n\n{}", usage()))?,
-            Duration::from_millis(
-                duplicate_retention_ms.ok_or_else(|| {
-                    format!("--duplicate-retention-msが必要である\n\n{}", usage())
-                })?,
-            ),
-        )
-        .map_err(|e| format!("duplicate履歴の設定が不正である: {e}"))?,
         seconds,
         ping_count,
         motion_diagnostic,
@@ -296,8 +262,8 @@ fn send_hello(
 
 /// `--ping-count`が指す`ping`の送信を、1件ずつ直列に進める状態。
 ///
-/// **周期も間隔も持たない**（heartbeatの送り元は`PROTO-TBD-010`が決める）。ESP32 sessionが
-/// 確立するたびに`total`件を数え直し、直前の`ping`が決着（ACKの相関、または再送予算の使い切りによる
+/// **周期も間隔も持たない**（heartbeatの送り元は`PROTO-TBD-010`が決める）。ESP32の`sid`を
+/// 覚えたら`total`件を送り始め、直前の`ping`が決着（ACKの相関、または再送予算の使い切りによる
 /// 取り下げ）してから次を送る。未決の`ping`は高々1件である。ACKの相関と、ACK timeoutでの同じ`id`の
 /// 再送は[`handle_frame`]と[`retry_due_requests`]が持つ。ここは回数と直列化と数え上げだけである。
 #[derive(Debug)]
@@ -305,7 +271,7 @@ struct PingProbe {
     total: u32,
     remaining: u32,
     in_flight: Option<u32>,
-    /// ESP32 sessionを確立してから、送信に失敗して止めるまでの間だけ`true`。
+    /// ESP32の`sid`を覚えてから、送信に失敗して止めるまでの間だけ`true`。
     armed: bool,
     counters: PingCounters,
 }
@@ -313,8 +279,7 @@ struct PingProbe {
 /// `ping`の数え上げ。library（`SessionCounters`、`PeerCounters`）は`ping`のACKも再送も数えない
 /// （`SessionCounters::retries`は送信の再送ではなく、I/Oの進捗が無かった回数である）。
 ///
-/// **通算である。**ESP32 sessionが替わると未決の`ping`は数えずに捨てるため
-/// （[`PingProbe::on_established`]）、`sent`は`acked`＋`rejected`＋`gave_up`より大きくなりうる。
+/// **通算である。**未決のまま終わった`ping`は数えないため、`sent`は`acked`＋`rejected`＋`gave_up`より大きくなりうる。
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct PingCounters {
     /// queueへ入れた`ping`の件数（再送を含まない）。
@@ -340,8 +305,7 @@ impl PingProbe {
         }
     }
 
-    /// 新しいESP32 sessionを確立した。**旧sessionの未決の`ping`は`PeerSession`が破棄する**
-    /// ため、ここでも手放して数え直す。
+    /// ESP32の`sid`を覚えた。送り始める。
     fn on_established(&mut self) {
         self.armed = true;
         self.remaining = self.total;
@@ -361,7 +325,7 @@ impl PingProbe {
         (self.total - self.remaining, self.total)
     }
 
-    /// 再試行しても直らない送信失敗である。次のESP32 sessionの確立まで送らない。
+    /// 再試行しても直らない送信失敗である。以後は送らない。
     fn disarm(&mut self) {
         self.armed = false;
     }
@@ -394,16 +358,10 @@ impl PingProbe {
 
     /// [`handle_frame`]の結果から、この`ping`に関わるものを拾う。
     fn observe(&mut self, received: &Received) {
-        match received {
-            Received::Boot(handled)
-                if matches!(handled.outcome, BootOutcome::Established { .. }) =>
-            {
-                self.on_established();
-            }
-            Received::Ack(correlated) if matches!(correlated.request, OutstandingKind::Ping) => {
-                self.on_ack(correlated.ack.reply_to, correlated.ack.status);
-            }
-            _ => {}
+        if let Received::Ack(correlated) = received
+            && matches!(correlated.request, OutstandingKind::Ping)
+        {
+            self.on_ack(correlated.ack.reply_to, correlated.ack.status);
         }
     }
 
@@ -436,7 +394,7 @@ fn send_ping(session: &mut Session, peer: &mut PeerSession, probe: &mut PingProb
         // queueが満杯なだけである。書き出せば空くので、次のtickで再試行する。
         Err(SendError::Dropped) => log::warn!("ping を送れない。次のtickで再試行する"),
         Err(error) => {
-            log::error!("ping を送れない。次のESP32 sessionの確立まで送らない: {error}");
+            log::error!("ping を送れない。以後は送らない: {error}");
             probe.disarm();
         }
     }
@@ -476,7 +434,7 @@ enum MotionStep {
     FirstAck,
     DuplicateAck,
     NewHelloAck(u32),
-    WaitNewBoot,
+    SendStale,
     StaleAck,
     Done,
     Failed,
@@ -488,7 +446,6 @@ struct MotionDiagnostic {
     old_sid: u32,
     old_session: Option<Session>,
     ready: bool,
-    new_boot_seen: bool,
     first_rejections: u32,
     duplicate_rejections: u32,
     stale_rejections: u32,
@@ -502,7 +459,6 @@ impl MotionDiagnostic {
             old_sid,
             old_session: None,
             ready: false,
-            new_boot_seen: false,
             first_rejections: 0,
             duplicate_rejections: 0,
             stale_rejections: 0,
@@ -589,8 +545,8 @@ impl MotionDiagnostic {
                 self.switch_session(session, now_ms);
             }
             MotionStep::NewHelloAck(_) => {
-                // bootの再送とそのACKを待ってから旧sidのcommandを送る。
-                self.step = MotionStep::WaitNewBoot;
+                // 新sidのhelloが受理された。ESP32は旧sidを捨てている。旧sidのcommandを送る。
+                self.step = MotionStep::SendStale;
             }
             MotionStep::StaleAck => {
                 self.stale_rejections += 1;
@@ -637,7 +593,7 @@ impl MotionDiagnostic {
     fn tick(&mut self, session: &mut Session, now_ms: u64) {
         match self.step {
             MotionStep::WaitBoot if self.ready => self.send_first(session, now_ms),
-            MotionStep::WaitNewBoot if self.new_boot_seen && session.pending_out() == 0 => {
+            MotionStep::SendStale if session.pending_out() == 0 => {
                 let Some(old) = self.old_session.as_mut() else {
                     self.fail("旧sessionが無い");
                     return;
@@ -699,16 +655,15 @@ impl LinkWatch {
         }
     }
 
+    /// ESP32の`sid`を覚えた。すぐにprobeを始める。
+    fn on_established(&mut self, now_ms: u64) {
+        self.in_flight = None;
+        self.missed = 0;
+        self.next_probe_ms = now_ms;
+    }
+
     fn observe(&mut self, received: &Received, now_ms: u64) {
         match received {
-            Received::Boot(handled)
-                if matches!(handled.outcome, BootOutcome::Established { .. }) =>
-            {
-                // PeerSessionはsession遷移時に旧outstandingを捨てる。
-                self.in_flight = None;
-                self.missed = 0;
-                self.next_probe_ms = now_ms;
-            }
             Received::Ack(ack)
                 if matches!(ack.request, OutstandingKind::Ping)
                     && self.in_flight == Some(ack.ack.reply_to) =>
@@ -749,7 +704,7 @@ impl LinkWatch {
     }
 
     fn send_due(&mut self, session: &mut Session, peer: &mut PeerSession, now_ms: u64) {
-        // 相手のsidをbootで承認するまで、pingのACKは相関できない。
+        // ESP32の`sid`を覚えるまで、pingのACKは相関できない。
         if self.in_flight.is_some() || now_ms < self.next_probe_ms || peer.esp32_sid().is_none() {
             return;
         }
@@ -802,18 +757,10 @@ fn report(session: &Session, peer: &PeerSession, probe: Option<&PingProbe>) {
         counters.encode_failed
     );
     log::info!(
-        "peer: session_switches={} duplicate_replays={} stale_sessions={} duplicate_expired={}",
+        "peer: session_switches={} stale_sessions={} unmatched_acks={} unknown_types={}",
         peer.session_switches,
-        peer.duplicate_replays,
         peer.stale_sessions,
-        peer.duplicate_expired
-    );
-    log::info!(
-        "peer: invalid_payloads={} rate_limited={} unmatched_acks={} unapproved_hello_acks={} unknown_types={}",
-        peer.invalid_payloads,
-        peer.rate_limited,
         peer.unmatched_acks,
-        peer.unapproved_hello_acks,
         peer.unknown_types
     );
     if let Some(ping) = ping {
@@ -828,14 +775,17 @@ fn report(session: &Session, peer: &PeerSession, probe: Option<&PingProbe>) {
     }
 }
 
-/// [`handle_frame`]の判断を1行のlogにする。**`status`とeventの中身は出さない。**`boot`の`outcome`（確立した
-/// `boot`の`firmware`／`board`／`reset_reason`を含む）と、ACKの`reply_to`／`status`／`code`と、
+/// [`handle_frame`]の判断を1行のlogにする。**`status`とeventの中身は出さない。**`boot`の`outcome`（ESP32の`sid`を
+/// 覚えた`boot`の`firmware`／`board`／`reset_reason`を含む）と、ACKの`reply_to`／`status`／`code`と、
 /// eventの`type`と`id`は出す。
 ///
-/// `boot`への応答（ACKと、確立時の`get_status`）は[`handle_frame`]が送る。ここは出力だけである。
+/// ESP32の`sid`を覚えたときの`get_status`は[`handle_frame`]が送る。ここは出力だけである。
 fn log_received(received: &Received) {
     match received {
-        Received::Boot(handled) => log::info!("bootを処理した: outcome={:?}", handled.outcome),
+        Received::Boot(BootOutcome::Rebooted { previous, sid }) => {
+            log::error!("ESP32が再起動した（sid {previous}→{sid}）。この実行体を起動し直す");
+        }
+        Received::Boot(outcome) => log::info!("bootを処理した: outcome={outcome:?}"),
         Received::Ack(correlated) => log::info!(
             "ackを相関した: request={:?} reply_to={} status={:?} code={:?}",
             correlated.request,
@@ -936,8 +886,8 @@ fn main() -> ExitCode {
     };
     let mut session = Session::new(config.clone(), sid);
     // ESP32側のsession state。ESP32が再起動すれば新しい`sid`の`boot`として届き、
-    // `PeerSession`自身がsession遷移として扱う。
-    let mut peer = PeerSession::new(args.duplicate_policy.clone());
+    // `PeerSession`は再起動として報告する（覚えた`sid`は替えない）。
+    let mut peer = PeerSession::new();
     let started = Instant::now();
     let Ok(deadline) = deadline_after(started, args.seconds) else {
         return ExitCode::FAILURE;
@@ -954,6 +904,8 @@ fn main() -> ExitCode {
 
     // linkが切れて止まったか。切れたら再接続しないので、終了codeを失敗にする。
     let mut link_lost = false;
+    // 一度でもportを開けたか。開けないまま終われば失敗にする。
+    let mut connected = false;
     loop {
         if deadline.is_some_and(|d| Instant::now() >= d) {
             log::info!("--seconds に達した");
@@ -985,6 +937,7 @@ fn main() -> ExitCode {
         };
 
         log::info!("portを開いた");
+        connected = true;
         session.note_connected();
 
         // 接続したら`hello`を1件送る（module doc）。
@@ -1018,7 +971,13 @@ fn main() -> ExitCode {
         break;
     }
 
-    finish_run(&session, &peer, &monitoring, started, link_lost)
+    finish_run(
+        &session,
+        &peer,
+        &monitoring,
+        started,
+        link_lost || !connected,
+    )
 }
 
 fn finish_run(
@@ -1026,7 +985,7 @@ fn finish_run(
     peer: &PeerSession,
     monitoring: &Monitoring,
     started: Instant,
-    link_lost: bool,
+    failed_run: bool,
 ) -> ExitCode {
     report(session, peer, monitoring.probe.as_ref());
     if let Some(motion) = monitoring.motion.as_ref() {
@@ -1070,7 +1029,7 @@ fn finish_run(
         log::info!("log出力の失敗: 0 件");
     }
 
-    let failed = link_lost
+    let failed = failed_run
         || matches!(session.state(), ConnectionState::Stopped(_))
         || monitoring
             .motion
@@ -1102,28 +1061,30 @@ fn process_frames(
         {
             continue;
         }
+        let known = peer.esp32_sid().is_some();
         let received = handle_frame(session, peer, frame, now_ms);
+        // `boot`か`hello`のACKの、先に届いた方でESP32の`sid`を覚える。
+        let established = !known && peer.esp32_sid().is_some();
         if let Some(motion) = monitoring.motion.as_mut()
             && matches!(&received, Received::Status(accepted) if accepted.solicited)
         {
             motion.ready = true;
         }
         if let Some(motion) = monitoring.motion.as_mut()
-            && motion.step == MotionStep::WaitNewBoot
-            && let Received::Boot(handled) = &received
+            && matches!(&received, Received::Boot(BootOutcome::Rebooted { .. }))
         {
-            match handled.outcome {
-                BootOutcome::Replayed => motion.new_boot_seen = true,
-                BootOutcome::Established { .. } => {
-                    motion.fail("新Pi sidへの切替中にESP32 sidが変わった");
-                }
-                _ => {}
-            }
+            motion.fail("診断中にESP32 sidが変わった");
         }
         if matches!(received, Received::Ack(_)) {
             session.note_peer_responsive();
         }
         log_received(&received);
+        if established {
+            monitoring.link_watch.on_established(now_ms);
+            if let Some(probe) = monitoring.probe.as_mut() {
+                probe.on_established();
+            }
+        }
         monitoring.link_watch.observe(&received, now_ms);
         if let Some(probe) = monitoring.probe.as_mut() {
             probe.observe(&received);
@@ -1331,7 +1292,7 @@ mod simulator_tests {
         let mut session = Session::new(config, 7);
         session.note_connected();
         let mut diagnostic = MotionDiagnostic::new(7);
-        diagnostic.ready = true; // fake ESP32のboot→ACK→get_status→statusを受理した状態。
+        diagnostic.ready = true; // fake ESP32のget_status→statusを受理した状態。
         diagnostic.tick(&mut session, 0);
         let first = written(&mut session);
         let id = first.envelope.id;
@@ -1377,7 +1338,6 @@ mod simulator_tests {
             &mut session,
             Some(42)
         ));
-        diagnostic.new_boot_seen = true; // fake ESP32のboot再送を受理した状態。
         diagnostic.tick(&mut session, 4);
         let stale = written(diagnostic.old_session.as_mut().unwrap());
         assert_eq!(stale.envelope.identity(), first.envelope.identity());
@@ -1549,7 +1509,7 @@ mod logger {
 #[cfg(test)]
 mod tests {
     use deskcat_core::protocol::{Ack, Boot, ErrorCode};
-    use deskcatd::serial::{BootHandled, CorrelatedAck};
+    use deskcatd::serial::CorrelatedAck;
 
     use super::*;
 
@@ -1563,8 +1523,12 @@ mod tests {
             }
         }
 
+        // 前の実行がSIGKILLで残したfileと名前が当たらないよう、実行ごとに違う時刻を足す。
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
         let path = std::env::temp_dir().join(format!(
-            "deskcat-{name}-{}-{:?}",
+            "deskcat-{name}-{}-{:?}-{nanos}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -1599,14 +1563,13 @@ mod tests {
     fn a_sent_hello_is_recorded_for_correlation() {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
-        let duplicate_policy = DuplicatePolicy::new(2, Duration::from_secs(1)).unwrap();
-        let mut peer = PeerSession::new(duplicate_policy);
+        let mut peer = PeerSession::new();
         session.note_connected();
         let id = send_hello(&mut session, &mut peer, HelloReason::Startup, 0).expect("送れる");
         assert_eq!(session.pending_out(), 1);
 
-        // ESP32の`sid`を承認する前に届いた、この`hello`へのACKは、未承認の`hello`のACKとして
-        // 数える。記録が無ければ、どの要求にも当たらないACK（`unmatched_acks`）になる。
+        // `boot`より先に届いた、この`hello`へのACKは、`hello`の結果として相関し、ESP32の`sid`を覚える。
+        // 記録が無ければ、どの要求にも当たらないACK（`unmatched_acks`）になる。
         let ack = Frame::new(
             deskcat_core::protocol::Envelope {
                 v: deskcat_core::protocol::limits::PROTOCOL_VERSION,
@@ -1622,8 +1585,12 @@ mod tests {
                 detail: None,
             }),
         );
-        handle_frame(&mut session, &mut peer, ack, 10);
-        assert_eq!(peer.counters().unapproved_hello_acks, 1);
+        let received = handle_frame(&mut session, &mut peer, ack, 10);
+        assert!(
+            matches!(received, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
+            "{received:?}"
+        );
+        assert_eq!(peer.esp32_sid(), Some(42));
         assert_eq!(peer.counters().unmatched_acks, 0);
     }
 
@@ -1647,11 +1614,10 @@ mod tests {
     }
 
     #[test]
-    fn link_watch_starts_probing_only_after_boot_establishes_the_peer_session() {
+    fn link_watch_starts_probing_only_after_the_esp32_sid_is_known() {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
         let mut session = Session::new(config, 7);
-        let duplicate_policy = DuplicatePolicy::new(2, Duration::from_secs(1)).unwrap();
-        let mut peer = PeerSession::new(duplicate_policy);
+        let mut peer = PeerSession::new();
         let mut watch = LinkWatch::new();
 
         session.note_connected();
@@ -1659,17 +1625,15 @@ mod tests {
         assert_eq!(watch.in_flight, None);
         assert_eq!(session.pending_out(), 0);
 
-        let handled = peer.handle_boot(
+        let _ = peer.handle_boot(
             41_207,
-            1,
             Boot {
                 firmware: "0.1.0".to_owned(),
                 board: "esp32".to_owned(),
                 reset_reason: "power_on".to_owned(),
             },
-            1,
         );
-        watch.observe(&Received::Boot(handled), 1);
+        watch.on_established(1);
         watch.send_due(&mut session, &mut peer, 1);
         assert!(watch.in_flight.is_some());
         assert_eq!(session.pending_out(), 1);
@@ -1686,37 +1650,8 @@ mod tests {
         assert_eq!(watch.missed, 0);
     }
 
-    fn established() -> Received {
-        Received::Boot(BootHandled {
-            outcome: BootOutcome::Established {
-                sid: 41_207,
-                boot: Boot {
-                    firmware: "0.1.0".to_owned(),
-                    board: "esp32".to_owned(),
-                    reset_reason: "power_on".to_owned(),
-                },
-            },
-            reply: Message::Ack(Ack {
-                reply_sid: 1,
-                reply_to: 1,
-                status: AckStatus::Ok,
-                code: None,
-                detail: None,
-            }),
-        })
-    }
-
-    fn replayed() -> Received {
-        Received::Boot(BootHandled {
-            outcome: BootOutcome::Replayed,
-            reply: Message::Ack(Ack {
-                reply_sid: 1,
-                reply_to: 1,
-                status: AckStatus::Ok,
-                code: None,
-                detail: None,
-            }),
-        })
+    fn known() -> Received {
+        Received::Boot(BootOutcome::Known)
     }
 
     fn ack(request: OutstandingKind, reply_to: u32, status: AckStatus) -> Received {
@@ -1735,7 +1670,7 @@ mod tests {
     /// 確立した`PingProbe`を作る。
     fn armed(total: u32) -> PingProbe {
         let mut probe = PingProbe::new(total);
-        probe.observe(&established());
+        probe.on_established();
         probe
     }
 
@@ -1745,9 +1680,9 @@ mod tests {
     }
 
     #[test]
-    fn a_replayed_boot_does_not_arm_the_probe() {
+    fn a_boot_with_the_known_sid_does_not_arm_the_probe() {
         let mut probe = PingProbe::new(3);
-        probe.observe(&replayed());
+        probe.observe(&known());
         assert!(!probe.wants_send());
     }
 
@@ -1818,29 +1753,5 @@ mod tests {
         ]);
         assert_eq!(probe.counters.retried, 1);
         assert!(!probe.wants_send(), "再送しても未決のままである");
-    }
-
-    #[test]
-    fn a_new_esp32_session_restarts_the_count_and_drops_the_pending_ping() {
-        let mut probe = armed(1);
-        probe.on_sent(10);
-        assert!(!probe.wants_send(), "回数も使い切り、未決でもある");
-
-        probe.observe(&established());
-        assert!(
-            probe.wants_send(),
-            "数え直し、旧sessionの未決のpingを手放す"
-        );
-        assert_eq!(probe.counters.sent, 1, "数え上げは通算である");
-    }
-
-    #[test]
-    fn a_disarmed_probe_is_armed_again_by_the_next_established_session() {
-        let mut probe = armed(3);
-        probe.disarm();
-        assert!(!probe.wants_send());
-
-        probe.observe(&established());
-        assert!(probe.wants_send());
     }
 }

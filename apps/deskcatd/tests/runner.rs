@@ -21,7 +21,7 @@ use deskcatd::cloud_speech::{Client, CloudSpeech, Context, Failure};
 use deskcatd::daemon::{Daemon, EXIT_SESSION_REDO, ExitReason, Identity, Step};
 use deskcatd::domain::{Expression, LOCAL_SPEECH_LINES, Millis, Mind, Timing};
 use deskcatd::runner::{RunEnd, SpeechConfig, run_loop, run_loop_with_cloud, run_loop_with_speech};
-use deskcatd::serial::{DuplicatePolicy, PeerSession, SerialConfig, Session, Transport};
+use deskcatd::serial::{PeerSession, SerialConfig, Session, Transport};
 use deskcatd::watchdog::StartupWatchdog;
 
 const PI_SID: u32 = 1000;
@@ -144,10 +144,9 @@ impl Fake {
 
 fn daemon() -> Daemon {
     let config = SerialConfig::new("/dev/simulated", 115_200).expect("設定は妥当である");
-    let policy = DuplicatePolicy::new(8, core::time::Duration::from_secs(1)).expect("0ではない");
     let mut d = Daemon::new(
         Session::new(config, PI_SID),
-        PeerSession::new(policy),
+        PeerSession::new(),
         Mind::new(Timing::MVP, Millis(0)),
         Identity {
             host: "deskcatd".to_owned(),
@@ -548,7 +547,7 @@ fn startup_is_incomplete_until_established_and_hello_resolved() {
     assert_eq!(d.step(&mut t, 0), Step::Continue);
     assert!(!d.startup_complete(), "helloの結果を待っている");
 
-    // `boot`だけが届いた（確立済み）。helloは未解決のまま。
+    // `boot`だけが届いた（ESP32の`sid`を覚えた）。helloは未解決のまま。
     t.feed(
         Message::Boot(Boot {
             firmware: "0.1.0".to_owned(),
@@ -559,9 +558,12 @@ fn startup_is_incomplete_until_established_and_hello_resolved() {
         1,
     );
     assert_eq!(d.step(&mut t, 10), Step::Continue);
-    assert!(!d.startup_complete(), "確立済みでも、helloが未解決");
+    assert!(
+        !d.startup_complete(),
+        "ESP32の`sid`を覚えても、helloが未解決"
+    );
 
-    // helloのACKが届く（確立済みなので相関する）。
+    // helloのACKが届く。
     let hello_id = t.hello_id();
     t.feed(
         Message::Ack(Ack {
@@ -575,7 +577,10 @@ fn startup_is_incomplete_until_established_and_hello_resolved() {
         2,
     );
     assert_eq!(d.step(&mut t, 20), Step::Continue);
-    assert!(d.startup_complete(), "確立済みで、helloの結果が出た");
+    assert!(
+        d.startup_complete(),
+        "ESP32の`sid`を覚え、helloの結果が出た"
+    );
 }
 
 #[test]
@@ -668,11 +673,8 @@ fn a_daemon_exit_wins_over_the_deadline_in_the_same_step() {
 }
 
 #[test]
-fn the_deadline_ends_a_start_whose_hello_was_answered_but_boot_never_came() {
-    // 通常の起動順の欠けた形: helloのACKが`boot`より先に届く。ESP32の`sid`が未承認なので、相関できない
-    // ACKとして扱われ（`UnapprovedHelloAck`）、helloは済んだものになる。`boot`は来ない。
-    // 期限（10 s）は、helloの再送の予算を使い切る時間（約2秒）より長い。helloが未解決のままなら、
-    // `HelloRetryExhausted`で先に終わる。`StartupDeadline`で終わることが、helloが済んだ印である。
+fn a_hello_ack_without_a_boot_completes_the_start() {
+    // `boot`が失われても、helloのACKの封筒の`sid`でESP32の`sid`を覚え、起動が済む。
     let mut d = daemon();
     let mut t = Fake::default();
     assert_eq!(d.step(&mut t, 0), Step::Continue);
@@ -688,12 +690,6 @@ fn the_deadline_ends_a_start_whose_hello_was_answered_but_boot_never_came() {
         ESP_SID,
         1,
     );
-    let end = run_loop(
-        &mut d,
-        &mut t,
-        clock(100, 100),
-        StartupWatchdog::new(10_000),
-    );
-    assert_eq!(end, RunEnd::StartupDeadline);
-    assert!(!d.startup_complete(), "確立していない");
+    assert_eq!(d.step(&mut t, 10), Step::Continue);
+    assert!(d.startup_complete(), "helloのACKだけで起動が済む");
 }

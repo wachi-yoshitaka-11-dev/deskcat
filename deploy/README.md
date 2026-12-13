@@ -44,7 +44,7 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 6. unitを開発端末から`scp`でPiの`/tmp/deskcatd.service`へ送り、`sudo install -m 0644 /tmp/deskcatd.service /etc/systemd/system/deskcatd.service`（実施。送ったのはdevelopの`deploy/systemd/deskcatd.service`、sha256 `032541225e9ec62d02391dab6bea9b0ea5bb544b85aef4bc1fc4c3a3873ca8de`）
 7. `sudo systemctl daemon-reload`と`sudo systemctl enable deskcatd`。**startはしない**（実施：`systemd-analyze verify`は警告なし。`enable`の後`is-active`は`inactive`）
 
-unitが渡す引数は`--port`、`--baud`、`--duplicate-capacity 8`、`--duplicate-retention-ms 5000`、`--startup-deadline-ms 10000`だけである。
+unitが渡す引数は`--port`、`--baud`、`--startup-deadline-ms 10000`だけである。
 **speechの引数（`--speech-min-interval-ms`、`--speech-duration-ms`）は渡さないので、`show_text`は送られない**（`apps/deskcatd/src/cli.rs`）。
 
 ## 電源を入れる順序と、failedからの戻し

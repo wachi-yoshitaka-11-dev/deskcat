@@ -23,9 +23,9 @@
 //!    （session・値の範囲・LCDの準備。拒否された`happy`では点かない）、`crate::face::FaceState`が
 //!    `happy`の受理を1回分覚える。点灯中にもう一度受理したら、その時刻から数え直す。
 //!
-//! **白の点灯は`BootSession::is_established`では決めない。**それは`boot`のACKで一度立つと、`hello`による
-//! 遷移か終端まで下りず、Piが止まっても下りないためである。点灯は`PiLink::link_alive`（`LinkWatch::is_alive`）で
-//! 決める。見張りは`boot`の確立から始まり、最後に受信してから`LINK_LOSS_TIMEOUT_MS`が過ぎると点滅へ戻る。
+//! **白の点灯は`PiLink::session_established`では決めない。**それは`hello`で一度立つと、Piが止まっても
+//! 下りないためである。点灯は`PiLink::link_alive`（`LinkWatch::is_alive`）で
+//! 決める。見張りは`hello`の確立から始まり、最後に受信してから`LINK_LOSS_TIMEOUT_MS`が過ぎると点滅へ戻る。
 //! **読むだけで、途切れの判定とservoのstopは変えない**（それは`PiLink::check_link`が行う）。
 //! heartbeatの方式（`PROTO-TBD-010`）は案である。白の点滅は「成立と継続を確認できていない」の表示であり、
 //! 点灯が無いことを通信の異常と読まない。実機での確認は`HW-TBD-037`が追う。

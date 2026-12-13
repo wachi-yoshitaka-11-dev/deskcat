@@ -226,7 +226,7 @@ pub enum DisplayState {
 /// 順序は§8の手順に従う。**名前の検証（手順7）→session権限（手順8）→`transition_ms`の上限とhardwareの準備
 /// （手順10。§12が、手順7が持たない`transition_ms`の上限を手順10で適用すると定める）**であり、
 /// 入れ替えると、別の失敗の符号が先に返る（範囲外のcommandが古いsessionから来ても`stale_session`を返し、
-/// Piが`hello`から再開できるようにする）。
+/// Piが起動し直せるようにする）。
 ///
 /// # Errors
 ///

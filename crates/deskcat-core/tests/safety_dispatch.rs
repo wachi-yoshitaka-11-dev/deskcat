@@ -23,7 +23,6 @@ fn wire(sid: u32, id: u32, name: &str) -> String {
 fn run(
     dispatch: &mut MotionDispatch,
     current_sid: Option<u32>,
-    boot_established: bool,
     line: &str,
     position: &mut i32,
 ) -> MotionDecision {
@@ -32,7 +31,7 @@ fn run(
         panic!("test line must be play_motion");
     };
     dispatch.handle(
-        MotionSession::new(current_sid, boot_established),
+        MotionSession::new(current_sid),
         envelope.sid,
         envelope.id,
         &command,
@@ -51,15 +50,15 @@ fn retry_of_same_sid_and_id_runs_relative_motion_once() {
     let changed_retry = wire(10, 1, "different-name");
 
     assert_eq!(
-        run(&mut dispatch, Some(10), true, &first, &mut position),
+        run(&mut dispatch, Some(10), &first, &mut position),
         MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
     );
     assert_eq!(
-        run(&mut dispatch, Some(10), true, &first, &mut position),
+        run(&mut dispatch, Some(10), &first, &mut position),
         MotionDecision::Dedup(DedupOutcome::NotNewer)
     );
     assert_eq!(
-        run(&mut dispatch, Some(10), true, &changed_retry, &mut position,),
+        run(&mut dispatch, Some(10), &changed_retry, &mut position,),
         MotionDecision::Dedup(DedupOutcome::NotNewer)
     );
     assert_eq!(position, 1, "same (sid, id) must have one effect");
@@ -73,15 +72,15 @@ fn old_sid_is_stale_after_a_session_transition() {
     let current = wire(11, 1, TEST_MOTION);
 
     assert_eq!(
-        run(&mut dispatch, Some(10), true, &old, &mut position),
+        run(&mut dispatch, Some(10), &old, &mut position),
         MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
     );
     dispatch.on_new_session();
     assert_eq!(
-        run(&mut dispatch, Some(11), true, &current, &mut position),
+        run(&mut dispatch, Some(11), &current, &mut position),
         MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
     );
-    let stale = run(&mut dispatch, Some(11), true, &old, &mut position);
+    let stale = run(&mut dispatch, Some(11), &old, &mut position);
     assert_eq!(stale, MotionDecision::StaleSession);
     assert_eq!(stale.code(), Some(ErrorCode::StaleSession));
     assert_eq!(position, 2, "old relative command must have no new effect");
@@ -97,7 +96,6 @@ fn an_older_id_returns_duplicate_expired_without_running() {
             run(
                 &mut dispatch,
                 Some(10),
-                true,
                 &wire(10, id, TEST_MOTION),
                 &mut position,
             ),
@@ -108,7 +106,6 @@ fn an_older_id_returns_duplicate_expired_without_running() {
         let refused = run(
             &mut dispatch,
             Some(10),
-            true,
             &wire(10, id, TEST_MOTION),
             &mut position,
         );
@@ -119,16 +116,16 @@ fn an_older_id_returns_duplicate_expired_without_running() {
 }
 
 #[test]
-fn boot_pending_returns_stale_without_advancing_the_id() {
+fn without_a_pi_session_returns_stale_without_advancing_the_id() {
     let mut dispatch = dispatch(MotionCatalog::new([TEST_MOTION]));
     let mut position = 0;
     let command = wire(10, 1, TEST_MOTION);
 
-    let pending = run(&mut dispatch, Some(10), false, &command, &mut position);
+    let pending = run(&mut dispatch, None, &command, &mut position);
     assert_eq!(pending, MotionDecision::StaleSession);
     assert_eq!(position, 0);
     assert_eq!(
-        run(&mut dispatch, Some(10), true, &command, &mut position),
+        run(&mut dispatch, Some(10), &command, &mut position),
         MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
     );
     assert_eq!(position, 1);
@@ -143,10 +140,10 @@ fn empty_catalog_never_reaches_admit() {
         panic!("test line must be play_motion");
     };
 
-    let first = dispatch.handle(MotionSession::new(Some(10), true), 10, 1, &command, |_| {
+    let first = dispatch.handle(MotionSession::new(Some(10)), 10, 1, &command, |_| {
         panic!("empty catalog must not reach an actuator")
     });
-    let retry = dispatch.handle(MotionSession::new(Some(10), true), 10, 1, &command, |_| {
+    let retry = dispatch.handle(MotionSession::new(Some(10)), 10, 1, &command, |_| {
         panic!("a resend must not reach an actuator")
     });
     assert_eq!(

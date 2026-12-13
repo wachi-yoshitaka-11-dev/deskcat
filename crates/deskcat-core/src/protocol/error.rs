@@ -28,7 +28,7 @@ pub enum ErrorCode {
     Busy,
     /// 必要なhardwareの準備が未完了。
     HardwareUnavailable,
-    /// 保持履歴から失われたduplicateを安全に再実行できない。
+    /// `play_motion`の`id`が、このsessionで受けた最大の`id`以下である。再実行しない。
     DuplicateExpired,
     /// 単位時間あたりの受理上限、session遷移budget／cooldownを超過。
     RateLimited,

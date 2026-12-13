@@ -410,11 +410,7 @@ pub struct ProtocolCounters {
     /// `busy`と混同しない。§7のとおり`busy`は初期化済みのresourceが一時的に塞がっている
     /// 状態であり、待てば受け付けられる。こちらは待っても受け付けられない。
     pub hardware_unavailable: u32,
-    /// 保持履歴から失われたduplicateを再実行できず拒否した件数。
-    ///
-    /// codeの意味は§7が定める。**発火条件は未確定である。**§9の`TBD`
-    /// 「Duplicateが保持履歴より古い場合の動作」と、履歴の保持期間・件数・evict後の
-    /// 扱い（`PROTO-TBD-005`）で決まる。**このcounterはそれらの値を先取りしない。**
+    /// `play_motion`の`id`が、このsessionで受けた最大の`id`以下で拒否した件数（§7）。
     pub duplicate_expired: u32,
     /// 実際に発生したsession遷移。
     pub session_switches: u32,

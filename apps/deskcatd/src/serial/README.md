@@ -21,14 +21,9 @@ message型、検証、上限付きline受信は[`deskcat_core::protocol`](../../
 - 接続stateとcounter（`Session`）
 - 実serial portの上で`Transport`を満たす型（`SerialDevice`）。`serial2`でportを開き、
   切断のerrnoと読みのtimeoutを契約どおりに正規化する（下記）
-- ESP32 peer sessionの状態（`PeerSession`、`src/serial/peer.rs`）。`boot`のsession遷移、
-  duplicate履歴、`hello`／`boot`以外の`stale_session`判定、Piが送った`ping`／
+- ESP32 peer sessionの状態（`PeerSession`、`src/serial/peer.rs`）。ESP32の`sid`を覚えること
+  （`boot`か`hello`のACKの、先に届いた方）、違う`sid`の検出、`stale_session`判定、Piが送った`ping`／
   `get_status`／`set_expression`への応答の相関（[Issue #12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)）
-- 現在sessionのduplicate履歴（`DuplicateHistory`）。保持件数と保持期間
-  （`PROTO-TBD-005`）は`DuplicatePolicy`として呼び出し側から受け取り、値を持たない。
-  **定義は`crates/deskcat-core/src/protocol/duplicate.rs`にある**（hostとfirmwareで共用するために
-  [Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)で移した）。
-  このmoduleは`deskcatd::serial::duplicate`としてre-exportする（#903の前は`deskcat_serial::duplicate`）
 - 受信frameの振り分け（`handle_frame`、`src/serial/coordinator.rs`）。`ack`の相関、`status`の受理、
   現在sessionのeventの受け渡し、ESP32→Piで定義されていないtypeの計上
 
@@ -88,12 +83,12 @@ Pi上の検証済みのcommandと、`deskcatd`がまだ検証済みではない�
 
 [Issue #23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)の残作業である`PROTO-TBD-007`
 （textの上限とLCDのlayout・memoryの計測）の入力を、実機の窓で出すための試験用の送り手である。
-`hello`→`boot`のACKでESP32 sessionを確立してから、`show_text`を1件だけ送り、ACK（`ok`／`rejected`とcode）を
+ESP32の`sid`を覚えてから（`boot`か`hello`のACKの、先に届いた方）、`show_text`を1件だけ送り、ACK（`ok`／`rejected`とcode）を
 `show_text_result: …`の1行で表示して終わる。`deskcatd`のoptionではなく、製品の動作は変えない。
 textそのものとdevice名は出力しない。
 
 ```bash
-cargo run --example show_text_probe -- --port <path> --baud <rate> --duplicate-capacity <n> --duplicate-retention-ms <ms> --seconds <n> --text <string> [--repeat <n>] --duration-ms <ms> [--verbose]
+cargo run --example show_text_probe -- --port <path> --baud <rate> --seconds <n> --text <string> [--repeat <n>] --duration-ms <ms> [--verbose]
 ```
 
 送る4点（20字、21字、884 byte、30000 ms）と、送るときの注意は`examples/show_text_probe.rs`のmodule docにある。
@@ -105,14 +100,12 @@ Piでの実行は実機側の担当で、この節の確認はhost（VM）のuni
 transportを所有せず、pumpの引数で受け取る）ため、呼び出し側の形をここに置く。
 
 ```bash
-cargo run --example serial_link -- --port <path> --baud <rate> --duplicate-capacity <n> --duplicate-retention-ms <ms> [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]
+cargo run --example serial_link -- --port <path> --baud <rate> [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]
 ```
 
 `--port`と`--baud`は**どちらも必須である。既定値を持たせない。**Pi linkの`/dev/serial0`は
 [EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-029-piのserial_linkで実portgpio-uartdevserial0を開き行の往復とprotocolの往復と信号線を外したときの観察を行った)でopenと往復を観察した。
 baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。渡した値は記録にそのまま残る。
-`--duplicate-capacity`と`--duplicate-retention-ms`（`boot`のduplicate履歴の保持件数と保持期間）も
-同じ理由で必須である。正本は`PROTO-TBD-005`で未確定である。
 
 **出力にdevice名を書かない。**`Version Record Template`の禁止項目であり、出力を
 そのまま記録へ貼れるようにしてある。
@@ -123,7 +116,7 @@ baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。渡した�
 この実行体は、受信したframeを種類を問わず`handle_frame`で`PeerSession`
 （[Issue #12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)）へ渡し、送った`hello`の`id`を
 `note_hello_sent`で記録し、pumpの1周ごとに`retry_due_requests`でACK timeoutした`get_status`を送り直す。
-`retry_due_requests`は、確立の直後にqueueへ入れられなかった`get_status`も送る。
+`retry_due_requests`は、ESP32の`sid`を覚えた直後にqueueへ入れられなかった`get_status`も送る。
 接続したら`Startup`の`hello`を1回送り、送り直さない。ESP32は`PortReopen`の
 `hello`を受理しないので、linkが切れたら再接続せずに停止する。
 GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合に備え、実行体は定期的な
@@ -131,7 +124,7 @@ GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合�
 停止する（失敗の終了code）。周期1秒、連続2 probeの閾値は**暫定値**である（`PROTO-TBD-010`）。
 単発のread timeoutは切断にしない。
 `--ping-count <n>`（1以上）は別の診断用`ping`を最大n件送る。ACKの相関と、ACK timeoutでの同じ`id`の再送は、`get_status`と同じ経路である。診断用pingに周期は持たない。省いてもlink監視のprobeは動く。
-根拠の読み方: 終了時の`counters: pings_sent=… ping_acks=… ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。`pings_sent`と`ping_acks`が等しくn以上なら、送った`ping`のすべてに`ok`のACKを相関できた（n未満なら、まだ送り終えていない。等しくなければ、拒否・取り下げ・未決のまま終了・ESP32 sessionの切替で捨てた`ping`がある。`peer: session_switches`は最初の確立でも1になり、2以上なら切替があった）。これは「`ping`へのACKを相関した」根拠であり、`boot`→ACK→`get_status`→`status`の往復の成立とは別に記録する。ESP32側のlogと突き合わせる。
+根拠の読み方: 終了時の`counters: pings_sent=… ping_acks=… ping_rejected=… ping_retries=… ping_gave_up=…`は通算である。`pings_sent`と`ping_acks`が等しくn以上なら、送った`ping`のすべてに`ok`のACKを相関できた（n未満なら、まだ送り終えていない。等しくなければ、拒否・取り下げ・未決のまま終了した`ping`がある）。これは「`ping`へのACKを相関した」根拠であり、`get_status`→`status`の往復の成立とは別に記録する。ESP32側のlogと突き合わせる。
 
 ### #12 の `play_motion` 拒否診断
 
@@ -143,7 +136,6 @@ GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合�
 
 ```bash
 cargo run --example serial_link -- --port /dev/serial0 --baud 115200 \
-  --duplicate-capacity 8 --duplicate-retention-ms 30000 \
   --motion-diagnostic --seconds 60
 ```
 
@@ -161,14 +153,12 @@ cargo run --example serial_link -- --port /dev/serial0 --baud 115200 \
 実機で確かめた結果とは扱わない。motion名・speed/repeatの上限、受理budget、
 command ageは`PROTO-TBD-008`・`012`・`013`のままである。
 
-**ESP32が`boot`→ACKより先の往復に応えるのは、`firmware/esp32`を
+**ESP32が`boot`より先の往復に応えるのは、`firmware/esp32`を
 [Issue #487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR B2
 （[PR #529](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/529)）以降のsourceから、Pi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外）で書き込んだ場合である。**
 PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`にはACKの直後に`status`を返す。
-初回の接続で`boot`より先に`hello`のACKが届けば、`hello`のACK（ESP32の`sid`を未承認のため
-`unapproved_hello_acks`へ数える。仕様§6）→`boot`とそのACK→`get_status`のACKと`status`、の順になる
-はずである。届く順序とESP32の状態によって`hello`のACKの数え方は変わる（正本は`PeerSession`の
-`pending_hello`のdocと`tests/serial_simulator.rs`）。
+`hello`のACK（`boot`より先に届けば、封筒の`sid`でESP32の`sid`を覚える）→`get_status`のACKと`status`、の順になる
+はずである（正本は`PeerSession`の`pending_hello`のdocと`tests/serial_simulator.rs`）。
 往復の順と、成り立つ条件は`examples/serial_link.rs`のmodule docにある。
 [EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-029-piのserial_linkで実portgpio-uartdevserial0を開き行の往復とprotocolの往復と信号線を外したときの観察を行った)で、実portからの`boot`→ACK→`get_status`→`status`と
 診断用`ping`3件へのACKを観察した。`PeerSession`のsession logicのhost testは、simulator test
@@ -176,7 +166,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 実portでのlink喪失判定は未確認である。記録では**「行が通った」と「protocolが成立した」を
 書き分ける。**
 
-### host（VM）で確認済みの挙動（link監視追加前の実行記録）
+### host（VM）で確認済みの挙動（link監視追加前で、`boot`にACKを返していた版の実行記録）
 
 **擬似端末を相手に実走させた。実serial portではない。**下の表の「実行A」「実行B」「実行C1」「実行C2」は、このmoduleの`serial_link`（#12の受信の配線を入れた版。実行C1・C2は`--ping-count`を入れた版）を、fixtureの行で応える偽のESP32（repositoryに置いていないscript）と擬似端末で繋いだ別々の実行である。
 
@@ -217,8 +207,7 @@ PR B2で、ESP32は`hello`／`ping`／`get_status`にACKを返し、`get_status`
 `ReconnectPolicy::provisional()`と`SerialConfig::DEFAULT_OUTBOX_CAPACITY`が返す値は
 **暫定であり、確定値ではない。**
 
-正本は`PROTO-TBD-012`（単位時間あたりの受理上限、送出上限、cooldown）と
-`PROTO-TBD-017`（再送契約のparameter）であり、**いずれも負荷試験・reconnect試験待ち**である。
+正本は`PROTO-TBD-012`（単位時間あたりの受理上限、送出上限、cooldown）であり、**負荷試験・reconnect試験待ち**である。
 これらが確定したら、暫定値を置き換えたうえでこの節を更新する。
 
 `SerialConfig`は`Default`を実装していない。device名とbaudに既定値を持たせると、

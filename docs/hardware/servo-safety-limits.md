@@ -330,7 +330,7 @@ PWMをdisableにしたときに首が落下したり予期せず動いたりす�
 | 項目 | 値 | 追跡ID |
 |---|---|---|
 | Heartbeat source | 案：現在のPi sessionのdecodeできたframeすべて。Piはほかに送るものが無い間、§5.7の間隔で`ping`を送る（[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)）。確定ではない | HW-TBD-017／PROTO-TBD-010 |
-| Loss timeout | 値は[HW-TBD-017](tbd-register.md)が持つ。`boot`の確立から見張る。`HW-TBD-020`の連続動作時間の上限との比較はしていない（servo出力の有効化の前に行う）。実機での確認は未実施 | HW-TBD-017 |
+| Loss timeout | 値は[HW-TBD-017](tbd-register.md)が持つ。`hello`によるPi sessionの確立から見張る。`HW-TBD-020`の連続動作時間の上限との比較はしていない（servo出力の有効化の前に行う）。実機での確認は未実施 | HW-TBD-017 |
 | 選択したfail-safe sequence | TBD | HW-TBD-018 |
 | Recovery／reconnect動作 | TBD | HW-TBD-018（復帰時に受理するcommandは PROTO-TBD-013） |
 | Stale command rejection | TBD | PROTO-TBD-013 |
@@ -759,8 +759,7 @@ firmware（`firmware/esp32/src/servo.rs`、
     **2026-09-30追記（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR B1）: latchは、人間の
     承認なしに消えうる。**#487のPR B1以降、`bench-servo-test-17`以外のすべてのbuild（既定buildを含む）は、
     起動のたびに`generate_sid`（`firmware/esp32/src/main.rs`）から`EspDefaultNvsPartition::take()`を呼ぶ。
-    起動のときだけではなく、`stale_session`を受けて`sid`を選び直すとき（`firmware/esp32/src/boot_session.rs`の
-    `BootSession::reselect_sid`）にも、実行中に`generate_sid`を呼ぶ。
+    呼ぶのは起動のときだけである（実行中に`sid`を選び直さない）。
     これは`reinit=true`で初期化し（esp-idf-svc 0.52.1 `src/nvs.rs`）、`nvs_flash_init()`が
     `ESP_ERR_NVS_NO_FREE_PAGES`または`ESP_ERR_NVS_NEW_VERSION_FOUND`を返すと、default partition全体を
     `nvs_flash_erase()`で消してから再初期化する。**latch（namespace `bench17`、key `ran`）も同じpartitionに

@@ -21,15 +21,11 @@ decode／encode、および共有conformance fixtureを提供する。
 - 1 lineのdecodeとencode、およびその検証順序
 - byte列からlineを組み立てる上限付きreceiver（§8手順1〜6、Issue #10）
 - 共有conformance fixture（[`crates/deskcat-core/tests/fixtures/`](../../tests/fixtures/README.md)）
-- 現在sessionのduplicate履歴（§8手順8、§9、`crates/deskcat-core/src/protocol/duplicate.rs`）。保持件数と保持期間
-  （`PROTO-TBD-005`）は`DuplicatePolicy`として呼び出し側から受け取り、値を持たない。
-  Issue #12が`crates/deskcat-serial`（#903で`apps/deskcatd`の`serial`へ移した）に作ったものを、Issue #19で移した
 
 含まないもの:
 
 - serial deviceのopen、read／write、切断と再接続（Issue #11）
-- session state、受理budget、遷移cooldown（Issue #12）。duplicate履歴をいつ照会し、いつ破棄するかも
-  所有者（`apps/deskcatd`の`serial`の`PeerSession`、firmwareのsession）が持つ
+- session state、受理budget、遷移cooldown（Issue #12）
 - hardwareに依存する値と処理
 
 §4.7の完了・fault event、`show_choices`、`protocol_fault`の型は起こしていない。
@@ -87,8 +83,8 @@ CRLFで終わる行では`\r`もbody予算を使う。§2は上限に`\r`を含�
 
 ### oversizeは検知した時点で1回だけ返す
 
-終端の`\n`を待たない。待つと、相手が`\n`を送ってこない限り報告が出ず、§4.1の`boot`送信側が
-recovery budgetを無応答のまま使い切る。破棄中にさらに超過が続いても2件目は返さない。
+終端の`\n`を待たない。待つと、相手が`\n`を送ってこない限り報告が出ず、送信側は結果を受け取れないまま
+再送の予算を使い切る（§9）。破棄中にさらに超過が続いても2件目は返さない。
 
 ### prefix長の定数は置かない
 

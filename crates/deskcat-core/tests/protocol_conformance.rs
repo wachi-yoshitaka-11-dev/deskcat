@@ -2,7 +2,7 @@
 //!
 //! fixtureは`tests/fixtures/`のJSON fileであり、Rust側に期待値を埋め込まない。
 //! 同じfileをfirmware側の実装の検証にも使えるようにするためである。
-//! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`、`duplicate.json`は`tests/protocol_duplicate.rs`が読む）。
+//! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`が読む）。
 
 use deskcat_core::protocol::{
     Cause, LineReceiver, Message, Outcome, decode_line, encode_line, limits,

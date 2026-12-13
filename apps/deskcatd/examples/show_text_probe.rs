@@ -8,8 +8,8 @@
 //! # 動作
 //!
 //! 1. portを開き、`hello`（`Startup`）を送る。再接続はしない（切断したら失敗で終わる）。
-//! 2. ESP32の`boot`を受けてACKを返し、ESP32 sessionが確立してから（仕様§10.1。確立の直後の
-//!    `get_status`は`handle_frame`が送る）`show_text`を**1件だけ**送る。確立の前には送らない。
+//! 2. ESP32の`sid`を覚えてから（`boot`か、`hello`のACKの封筒の`sid`の、先に届いた方。仕様§10.1。覚えた直後の
+//!    `get_status`は`handle_frame`が送る）`show_text`を**1件だけ**送る。覚える前には送らない。
 //! 3. `show_text`へのACK（`ok`または`rejected`）を相関したら、その内容を1行で表示して終わる。
 //!    `rejected`も「ACKを得た」であり、終了codeは0である。拒否が期待どおりかは、呼び出し側が
 //!    表示された`code`で判断する。ACK timeoutでは同じ`id`で再送する（仕様§9）。再送予算を使い切るか
@@ -27,12 +27,12 @@
 //!
 //! ```text
 //! cargo run --example show_text_probe -- --port <path> --baud <rate> \
-//!     --duplicate-capacity <n> --duplicate-retention-ms <ms> --seconds <n> \
+//!     --seconds <n> \
 //!     --text <string> [--repeat <n>] --duration-ms <ms> [--verbose]
 //! ```
 //!
-//! `--port`、`--baud`、`--duplicate-capacity`、`--duplicate-retention-ms`は、`serial_link`と同じ理由で
-//! **必須である。**既定値を持たせない（baudは`PROTO-TBD-001`、duplicate履歴は`PROTO-TBD-005`）。
+//! `--port`、`--baud`は、`serial_link`と同じ理由で
+//! **必須である。**既定値を持たせない（baudは`PROTO-TBD-001`）。
 //! `--seconds`（`show_text`のACKを待つ時間を含む全体の上限）、`--text`、`--duration-ms`も必須である。
 //! `--repeat <n>`は`--text`をn回つないだものを送る（884 byteなどをshellで書かずに作るため。既定は1）。
 //!
@@ -73,16 +73,14 @@ use deskcat_core::protocol::{
     AckStatus, Frame, Hello, HelloReason, Message, Outcome, ShowText, limits,
 };
 use deskcatd::serial::{
-    ConnectionState, DuplicatePolicy, OutstandingKind, PORT_LOCKED_EXIT, PeerSession, Pump,
-    Received, RetryOutcome, SendError, SerialConfig, SerialDevice, Session, handle_frame,
-    retry_due_requests,
+    ConnectionState, OutstandingKind, PORT_LOCKED_EXIT, PeerSession, Pump, Received, RetryOutcome,
+    SendError, SerialConfig, SerialDevice, Session, handle_frame, retry_due_requests,
 };
 
 /// 呼び出し側の引数。
 struct Args {
     port: String,
     baud: u32,
-    duplicate_policy: DuplicatePolicy,
     seconds: u64,
     message: ShowText,
     verbose: bool,
@@ -90,10 +88,10 @@ struct Args {
 
 fn usage() -> &'static str {
     "usage: show_text_probe --port <path> --baud <rate> \
-     --duplicate-capacity <n> --duplicate-retention-ms <ms> --seconds <n> \
+     --seconds <n> \
      --text <string> [--repeat <n>] --duration-ms <ms> [--verbose]\n\
      \n\
-     --port、--baud、--duplicate-capacity、--duplicate-retention-ms、--seconds、--text、--duration-ms は必須である。既定値を持たせない。\n\
+     --port、--baud、--seconds、--text、--duration-ms は必須である。既定値を持たせない。\n\
      --repeat は --text をn回つないで送る（既定は1）。"
 }
 
@@ -138,8 +136,6 @@ fn build_show_text(text: &str, repeat: usize, duration_ms: u32) -> Result<ShowTe
 fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Parsed, String> {
     let mut port = None;
     let mut baud = None;
-    let mut duplicate_capacity = None;
-    let mut duplicate_retention_ms = None;
     let mut seconds = None;
     let mut text = None;
     let mut repeat = 1_usize;
@@ -156,20 +152,6 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Parsed, String> 
                     value()?
                         .parse::<u32>()
                         .map_err(|e| format!("--baudが数値でない: {e}"))?,
-                );
-            }
-            "--duplicate-capacity" => {
-                duplicate_capacity = Some(
-                    value()?
-                        .parse::<usize>()
-                        .map_err(|e| format!("--duplicate-capacityが数値でない: {e}"))?,
-                );
-            }
-            "--duplicate-retention-ms" => {
-                duplicate_retention_ms = Some(
-                    value()?
-                        .parse::<u64>()
-                        .map_err(|e| format!("--duplicate-retention-msが数値でない: {e}"))?,
                 );
             }
             "--seconds" => {
@@ -207,13 +189,6 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Parsed, String> 
     Ok(Parsed::Run(Box::new(Args {
         port: port.ok_or_else(|| missing("--port"))?,
         baud: baud.ok_or_else(|| missing("--baud"))?,
-        duplicate_policy: DuplicatePolicy::new(
-            duplicate_capacity.ok_or_else(|| missing("--duplicate-capacity"))?,
-            Duration::from_millis(
-                duplicate_retention_ms.ok_or_else(|| missing("--duplicate-retention-ms"))?,
-            ),
-        )
-        .map_err(|e| format!("duplicate履歴の設定が不正である: {e}"))?,
         seconds: seconds.ok_or_else(|| missing("--seconds"))?,
         message,
         verbose,
@@ -236,7 +211,7 @@ fn hello() -> Message {
 /// `show_text`を1件だけ送る状態。結果が決まったら`Finished`で止まる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
-    /// ESP32 sessionの確立を待っている。
+    /// ESP32の`sid`を覚えるのを待っている。
     WaitSession,
     /// `show_text`を送り、ACKを待っている（`id`）。
     Sent(u32),
@@ -268,7 +243,7 @@ impl Probe {
         }
     }
 
-    /// ESP32 sessionが確立していて、まだ送っていないなら`true`。
+    /// ESP32の`sid`を覚えていて、まだ送っていないなら`true`。
     fn wants_send(&self, peer: &PeerSession) -> bool {
         self.step == Step::WaitSession && peer.esp32_sid().is_some()
     }
@@ -321,7 +296,7 @@ impl Probe {
 
 fn log_received(received: &Received) {
     match received {
-        Received::Boot(handled) => log::info!("bootを処理した: outcome={:?}", handled.outcome),
+        Received::Boot(outcome) => log::info!("bootを処理した: outcome={outcome:?}"),
         Received::Ack(correlated) => log::info!(
             "ackを相関した: request={:?} reply_to={} status={:?} code={:?}",
             correlated.request,
@@ -457,7 +432,7 @@ fn main() -> ExitCode {
     };
     log::info!("sid={sid} で開始する");
     let mut session = Session::new(config, sid);
-    let mut peer = PeerSession::new(args.duplicate_policy.clone());
+    let mut peer = PeerSession::new();
     let mut probe = Probe::new();
     session.note_connected();
     match session.send(hello(), uptime_ms(started)) {
@@ -586,7 +561,7 @@ fn finish(session: &Session, probe: &Probe, started: Instant) -> ExitCode {
             ExitCode::FAILURE
         }
         (Step::WaitSession, _) => {
-            log::error!("show_text_result: ESP32 sessionが確立せず、送らなかった");
+            log::error!("show_text_result: ESP32のsidを覚えられず、送らなかった");
             ExitCode::FAILURE
         }
         (Step::Sent(_), _) | (Step::Acked, None) => {
@@ -680,8 +655,12 @@ mod tests {
             }
         }
 
+        // 前の実行がSIGKILLで残したfileと名前が当たらないよう、実行ごとに違う時刻を足す。
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
         let path = std::env::temp_dir().join(format!(
-            "deskcat-{name}-{}-{:?}",
+            "deskcat-{name}-{}-{:?}-{nanos}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -741,10 +720,6 @@ mod tests {
             "/dev/simulated",
             "--baud",
             "115200",
-            "--duplicate-capacity",
-            "8",
-            "--duplicate-retention-ms",
-            "30000",
             "--seconds",
             "20",
         ]
@@ -881,7 +856,7 @@ mod tests {
     fn sends_once_only_after_the_esp32_session_is_established_and_reports_the_ack() {
         let args = parsed(&["--text", CJK, "--duration-ms", "1000"]);
         let mut session = session();
-        let mut peer = PeerSession::new(args.duplicate_policy.clone());
+        let mut peer = PeerSession::new();
         let mut probe = Probe::new();
         let started = Instant::now();
 
@@ -893,7 +868,7 @@ mod tests {
             &mut probe,
             started,
         );
-        assert!(probe.wants_send(&peer), "boot確立後は送る");
+        assert!(probe.wants_send(&peer), "ESP32のsidを覚えた後は送る");
 
         send_show_text(&mut session, &mut peer, &mut probe, &args.message, 10);
         let Step::Sent(id) = probe.step else {

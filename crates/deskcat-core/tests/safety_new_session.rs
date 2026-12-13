@@ -71,7 +71,7 @@ fn play(
         panic!("test line must be play_motion");
     };
     dispatch.handle(
-        MotionSession::new(Some(sid), true),
+        MotionSession::new(Some(sid)),
         envelope.sid,
         envelope.id,
         &command,

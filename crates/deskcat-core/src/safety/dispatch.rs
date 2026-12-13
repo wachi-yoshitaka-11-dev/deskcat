@@ -7,8 +7,7 @@
 //! 受理budgetは`PROTO-TBD-012`、command ageの拒否条件は`PROTO-TBD-013`のままである。この型はどちらも判定しない。
 //! Piの`sid`の判定は、`hello`・`ping`・`get_status`では[`crate::protocol::PiSession`]が扱う。
 //! `play_motion`では[`MotionDispatch::handle`]も、commandの`sid`を現在のPi sessionの`sid`と照らし、
-//! 異なれば`stale_session`を返す。ESP32の`boot`がACKされていない間（`boot_established`が偽）も
-//! `stale_session`で拒む。
+//! 異なれば`stale_session`を返す。
 
 use crate::protocol::{ErrorCode, PlayMotion};
 
@@ -23,7 +22,7 @@ use crate::safety::{
 /// `drive_has_admitted`は、出力の口が一度でもmotionを受けたか（Piとdebugの経路を問わない）を渡す。
 /// - 起動後の最初の確立（`replaced`が`None`）では止めない。止めると、servoが一度も動けなくなる。
 /// - 一度もmotionを受けていなければ、出力は動いていない。止めると、ESP32を起動し直した直後にPiの実行体が
-///   入れ替わる順（再開の`hello`の後に新しい`boot`を見て終わり、起こし直される）で、servoが止まったままになる。
+///   入れ替わる順（新しい`boot`を見て終わり、起こし直されて新しい`hello`を送る）で、servoが止まったままになる。
 ///
 /// 止めた後に新しいmotionを受けないのは、出力の口（`Drive`を実装する側）の`admit`が持つ。
 /// firmwareの`ServoPath`は`stop`の後に戻らず、ESP32を起動し直すまで動かない（通信断の後と同じ）。
@@ -39,28 +38,24 @@ pub fn stop_on_new_session<D: Drive>(
     (replaced.is_some() && drive_has_admitted).then(|| drive.stop())
 }
 
-/// Pi sessionと`ESP32` bootの現在状態。firmwareが受信ごとに渡す。
+/// 現在のPi session。firmwareが受信ごとに渡す。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MotionSession {
     current_sid: Option<u32>,
-    boot_established: bool,
 }
 
 impl MotionSession {
-    /// 判定に使う現在のPi `sid`と`ESP32`の`boot`確立状態を作る。
+    /// 判定に使う現在のPi `sid`（`hello`で確立していなければ`None`）を作る。
     #[must_use]
-    pub const fn new(current_sid: Option<u32>, boot_established: bool) -> Self {
-        Self {
-            current_sid,
-            boot_established,
-        }
+    pub const fn new(current_sid: Option<u32>) -> Self {
+        Self { current_sid }
     }
 }
 
 /// Session判定またはduplicate判定を終えた結果。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MotionDecision {
-    /// 現在のPi sessionでないか、ESP32の`boot`が未確立である。
+    /// 現在のPi sessionでない。
     StaleSession,
     /// 現在sessionの最大の`id`と照らした結果。
     Dedup(DedupOutcome),
@@ -81,8 +76,6 @@ impl MotionDecision {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DebugRefusal {
-    /// ESP32の`boot`がACKされていない（Protocol §4.1の停止状態を含む）。Pi由来の`stale_session`と同じ基準である。
-    BootNotEstablished,
     /// catalogの検査または`admit`が拒否した。
     Rejected(Rejection),
 }
@@ -114,7 +107,7 @@ impl MotionDispatch {
 
     /// `admit`を、現在sessionの最大より大きい`id`で、catalogに名前がある場合だけ呼ぶ。
     ///
-    /// `session`の`boot_established`が偽の場合は最大の`id`にも触れず`stale_session`を返す。
+    /// commandの`sid`が現在のPi `sid`でなければ、最大の`id`にも触れず`stale_session`を返す。
     /// `admit`は検査と動作開始を一つの呼び出しとして扱い、失敗でも最大の`id`を進める。
     pub fn handle(
         &mut self,
@@ -124,7 +117,7 @@ impl MotionDispatch {
         command: &PlayMotion,
         admit: impl FnOnce(&PlayMotion) -> Result<(), Rejection>,
     ) -> MotionDecision {
-        if session.current_sid != Some(sid) || !session.boot_established {
+        if session.current_sid != Some(sid) {
             return MotionDecision::StaleSession;
         }
         let catalog = &self.catalog;
@@ -136,11 +129,9 @@ impl MotionDispatch {
         }))
     }
 
-    /// debug由来のmotion指示を、ESP32の`boot`の確立の検査とcatalogの名前の検査の後で`admit`へ渡す。
+    /// debug由来のmotion指示を、catalogの名前の検査の後で`admit`へ渡す。
     ///
-    /// **`boot_established`とcatalogと`admit`は[`MotionDispatch::handle`]と同じ基準で通る。**
-    /// `boot_established`が偽（`boot`がACKされていない間。Protocol §4.1の停止状態を含む）なら、
-    /// Pi由来と同じく`admit`へ届かない。`admit`に渡す[`MotionRequest`]の`source`は
+    /// **catalogと`admit`は[`MotionDispatch::handle`]と同じ基準で通る。**`admit`に渡す[`MotionRequest`]の`source`は
     /// [`CommandSource::Debug`]に固定する。`Limiter::admit`は`source`で判定を分けないため
     /// （範囲、clamp、counterはPi由来と同じ）、呼び出し側は、Pi由来と同じlimiter（同じcounter）へ届く
     /// `admit`を渡す。
@@ -152,18 +143,14 @@ impl MotionDispatch {
     ///
     /// # Errors
     ///
-    /// `boot`が未確立なら[`DebugRefusal::BootNotEstablished`]、catalogに名前が無ければ
-    /// `Rejected(`[`Rejection::UnknownMotion`]`)`（どちらも`admit`は呼ばない）。それ以外は`admit`の結果。
+    /// catalogに名前が無ければ`Rejected(`[`Rejection::UnknownMotion`]`)`（`admit`は呼ばない）。
+    /// それ以外は`admit`の結果。
     pub fn handle_debug(
         &self,
-        boot_established: bool,
         name: &str,
         target: f32,
         admit: impl FnOnce(&MotionRequest<'_>) -> Result<(), Rejection>,
     ) -> Result<(), DebugRefusal> {
-        if !boot_established {
-            return Err(DebugRefusal::BootNotEstablished);
-        }
         if !self.catalog.contains(name) {
             return Err(DebugRefusal::Rejected(Rejection::UnknownMotion));
         }
