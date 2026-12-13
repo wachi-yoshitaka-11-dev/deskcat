@@ -997,8 +997,8 @@ Session境界のfixtureは、遷移の有無で期待結果が逆になる。set
 | ESP32が受信した`boot`／Piが受信した`hello`（方向が逆） | `unknown_type`として扱う（ESP32は相関ACKで拒否し、Piは応答しない）。session遷移を行わない |
 | `reason`が`port_reopen`／`resync`の`hello` | ESP32は`invalid_payload`で拒否し、session stateを変更しない。直前の1件の`sid`なら、`reason`によらず先に`stale_session`で拒否する。現在の`sid`で、処理済みの`hello`と同じ`id`なら、`reason`によらず保持した`ok`のACKを返す（処理済みの再送。§5.1） |
 | `hello`でPi sessionが確立する前に、ESP32が`play_motion`・`show_text`を受けた | `stale_session`で拒否する。ESP32はeventを送らず、通信断の見張りも始めない（§5.1） |
-| PiがESP32の`sid`を覚える前に`boot`を受けた | `boot`の`sid`を覚え、`get_status`を1回送る。ACKは返さない（§4.1） |
-| PiがESP32の`sid`を覚える前に、Piの`hello`へのACKを受けた | ACKのenvelopeの`sid`を覚え、`get_status`を1回送る。後から届いた同じ`sid`の`boot`では送らない（§4.1） |
+| PiがESP32の`sid`を覚える前に`boot`を受けた | `boot`の`sid`を覚える。ACKも`get_status`も返さない。`get_status`はPiの`hello`が`ok`でACKされてから送る（§4.1） |
+| PiがESP32の`sid`を覚える前に、Piの`hello`へのACKを受けた | ACKのenvelopeの`sid`を覚える。`ok`なら`get_status`を1回送る。後から届いた同じ`sid`の`boot`では送らない（§4.1） |
 | Piが、覚えたESP32の`sid`と違う`sid`の`boot`・ACK・`status`・eventを受けた | Piはprocessを終える（§10.1） |
 | 通常commandが`stale_session`で拒否された（Piが受ける） | Piはprocessを終える（§10.2）。同じ`sid`で`hello`を送り直さない |
 | Piがserial linkの切断を観測した | processを終了する。`port_reopen`／`resync`の`hello`は送らない。起動し直したprocessは新しい`sid`の`startup`の`hello`を送る（§5.1、§10.2） |

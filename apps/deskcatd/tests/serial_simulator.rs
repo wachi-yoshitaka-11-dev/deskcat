@@ -1810,7 +1810,7 @@ mod peer_protocol {
         }
     }
 
-    /// `boot`でESP32の`sid`を覚え、Piの`hello`を`ok`でACKさせてsessionを確立し、
+    /// `boot`でESP32の`sid`を覚え、Piの`hello`へ`ok`のACKを返させ、sessionを確立して、
     /// そのACKで送った`get_status`の`id`を返す。`boot`だけでは何も送らない。
     fn establish(pi: &mut Session, peer: &mut PeerSession, esp32_sid: u32, now_ms: u64) -> u32 {
         let received = receive(pi, peer, &boot_line(esp32_sid, 1), now_ms);

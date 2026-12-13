@@ -116,7 +116,7 @@ baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。渡した�
 この実行体は、受信したframeを種類を問わず`handle_frame`で`PeerSession`
 （[Issue #12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)）へ渡し、送った`hello`の`id`を
 `note_hello_sent`で記録し、pumpの1周ごとに`retry_due_requests`でACK timeoutした`get_status`を送り直す。
-`retry_due_requests`は、ESP32の`sid`を覚えた直後にqueueへ入れられなかった`get_status`も送る。
+`retry_due_requests`は、`hello`の`ok`のACKの直後にqueueへ入れられなかった`get_status`も送る。
 接続したら`Startup`の`hello`を1回送り、送り直さない。ESP32は`PortReopen`の
 `hello`を受理しないので、linkが切れたら再接続せずに停止する。
 GPIO UARTで相手が応答しなくなってもdevice errorが出ない場合に備え、実行体は定期的な

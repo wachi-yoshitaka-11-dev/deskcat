@@ -779,7 +779,7 @@ fn report(session: &Session, peer: &PeerSession, probe: Option<&PingProbe>) {
 /// 覚えた`boot`の`firmware`／`board`／`reset_reason`を含む）と、ACKの`reply_to`／`status`／`code`と、
 /// eventの`type`と`id`は出す。
 ///
-/// ESP32の`sid`を覚えたときの`get_status`は[`handle_frame`]が送る。ここは出力だけである。
+/// `hello`の`ok`のACKの後の`get_status`は[`handle_frame`]が送る。ここは出力だけである。
 fn log_received(received: &Received) {
     match received {
         Received::Boot(BootOutcome::Rebooted { previous, sid }) => {

@@ -230,7 +230,7 @@ pub enum RetryOutcome {
 }
 
 /// 応答待ちの要求のうちACK timeoutを超えたものを、同じ`id`で再送する。
-/// あわせて、ESP32の`sid`を覚えた直後の`get_status`送信が失敗していれば再試行する
+/// あわせて、`hello`の`ok`のACKの直後の`get_status`送信が失敗していれば再試行する
 /// （[`PeerSession::status_sync_pending`]）。
 ///
 /// 呼び出し側が一定間隔で呼ぶ。timeoutの判定と取り下げは

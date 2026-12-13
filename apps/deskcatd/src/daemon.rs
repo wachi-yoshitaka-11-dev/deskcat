@@ -93,8 +93,8 @@
 //!
 //! **起動直後の`hello`は、他のcommandより先に送る**（仕様は、Piがprocessを起動した直後に他のcommandより先に
 //! 一度送ることを求める）。`Pi`が起動する前に`ESP32`が出した`boot`がportに残っていても、
-//! `step`は最初に`hello`を積み、その後で`boot`を処理する。`boot`でESP32の`sid`を覚えたことに続く
-//! `get_status`は`hello`の後に出る。
+//! `step`は最初に`hello`を積み、その後で`boot`を処理する。`get_status`は
+//! `hello`が`ok`でACKされてから出る。
 //!
 //! 起動からの期限（[`crate::watchdog::StartupWatchdog`]）は、ESP32の`sid`を覚えて`hello`の結果がそろった時点で解除されるため、
 //! 確立の後の待ちには当たらない。

@@ -19,7 +19,7 @@
 //!   Piが送った要求への応答の相関（`apps/deskcatd/src/serial/peer.rs`）
 //! - [`Session`]と[`PeerSession`]をまたいだ受信と送信の判断（[`handle_frame`]、
 //!   [`handle_boot`]、[`retry_due_requests`]）。受信frameの振り分け（`ack`の相関、
-//!   `status`の受理、現在sessionのeventの受け渡し）、ESP32の`sid`を覚えた後の`get_status`送出（§10.1 step4）と、
+//!   `status`の受理、現在sessionのeventの受け渡し）、Piの`hello`の`ok`のACKの後の`get_status`送出（§10.1 step4）と、
 //!   ACK timeoutした要求の同一`id`再送（§9）に限る
 //!   （`apps/deskcatd/src/serial/coordinator.rs`）
 //!

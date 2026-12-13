@@ -181,7 +181,7 @@ fn expressions(frames: &[Frame]) -> Vec<ExpressionName> {
         .collect()
 }
 
-/// `boot`→`get_status`→`status`まで進める。`status`の表情を`shown`にする。
+/// `hello`の`ok`→`get_status`→`status`まで進める。`status`の表情を`shown`にする。
 fn established(shown: &str) -> (Daemon, Fake) {
     established_with(daemon(), shown)
 }
@@ -751,7 +751,7 @@ fn a_startup_hello_rejected_as_invalid_payload_is_terminal() {
     );
 }
 
-/// `boot`→`get_status`まで進め、`get_status`のidを返す。
+/// `hello`の`ok`→`get_status`まで進め、`get_status`のidを返す。
 fn asked_for_status() -> (Daemon, Fake, u32) {
     let mut d = daemon();
     let mut t = Fake::default();

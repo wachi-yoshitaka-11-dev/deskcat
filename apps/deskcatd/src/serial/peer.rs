@@ -190,9 +190,9 @@ pub struct PeerSession {
     /// [`Self::forget_sent`]を呼ぶ、のいずれかで抜けるまで残る。上限が無い代わり、呼び出し側が
     /// [`Self::poll_outstanding`]を一定間隔で呼び続けることに頼っている。
     outstanding: HashMap<u32, OutstandingEntry>,
-    /// ESP32の`sid`を覚えた後の`get_status`（§10.1 step4）を、まだenqueueできていないか。
+    /// Piの`hello`の`ok`のACKの後の`get_status`（§10.1 step4）を、まだenqueueできていないか。
     ///
-    /// 覚えた直後の送信が失敗し、予約を残す`SendError`だった場合にtrueになる
+    /// その直後の送信が失敗し、予約を残す`SendError`だった場合にtrueになる
     /// （どれが当たるかは`coordinator.rs`の`keeps_status_sync`だけが決める。理由は`try_send_get_status`の表）。
     /// この時点では`note_sent`が呼ばれていないため`outstanding`には何も残らず、
     /// [`Self::poll_outstanding`]の対象にもならない——このflagが唯一の記録である。
@@ -317,7 +317,7 @@ impl PeerSession {
         self.pending_hello = Some(id);
     }
 
-    /// ESP32の`sid`を覚えた後の`get_status`（§10.1 step4）を、まだ送れていないと記録する。
+    /// `hello`の`ok`のACKの後の`get_status`（§10.1 step4）を、まだ送れていないと記録する。
     ///
     /// 呼び出し側が送信を試みて失敗した直後に呼ぶ。[`Self::status_sync_pending`]が
     /// `true`を返すようになり、次に送信を試みる契機になる。
@@ -325,7 +325,7 @@ impl PeerSession {
         self.status_sync_pending = true;
     }
 
-    /// ESP32の`sid`を覚えた後の`get_status`を、送り直しても送れないと確定したと記録する。
+    /// `hello`の`ok`のACKの後の`get_status`を、送り直しても送れないと確定したと記録する。
     ///
     /// 送り直しても、`Session`を替えても結果が変わらない失敗の直後に呼ぶ
     /// （どの`SendError`が当たるかは`coordinator.rs`の`keeps_status_sync`だけが決める）。
@@ -335,7 +335,7 @@ impl PeerSession {
         self.status_sync_pending = false;
     }
 
-    /// ESP32の`sid`を覚えた後の`get_status`を、まだ送れていないか。
+    /// `hello`の`ok`のACKの後の`get_status`を、まだ送れていないか。
     ///
     /// `true`なら、呼び出し側は`get_status`を送り直し、成功したら
     /// [`Self::note_sent`]を呼ぶ。`note_sent`が`message`を`get_status`として

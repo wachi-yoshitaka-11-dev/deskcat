@@ -28,7 +28,8 @@ pub enum ErrorCode {
     Busy,
     /// 必要なhardwareの準備が未完了。
     HardwareUnavailable,
-    /// `play_motion`の`id`が、このsessionで受けた最大の`id`以下である。再実行しない。
+    /// 保持履歴から失われたduplicateを安全に再実行できない。`play_motion`では、`id`がこのsessionで
+    /// 受けた最大の`id`以下のときに返す（再実行しない）。ほかの発火条件は`PROTO-TBD-005`。
     DuplicateExpired,
     /// 単位時間あたりの受理上限、session遷移budget／cooldownを超過。
     RateLimited,
