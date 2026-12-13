@@ -81,9 +81,9 @@ struct WireEnvelope<'a> {
 ///
 /// 返す[`ErrorCode`]は**分類**である。そのcodeを相手へ返すかどうかはこの関数では決まらない。
 /// 送出の可否は方向（§8の拒否時の動作）と§8.2の送出上限に従い、session stateを持つ
-/// 呼び出し側が判断する。とくに次の2つは、分類できても応答しない。
+/// 呼び出し側が判断する。とくに次の2つは、分類できても応答しない場合がある。
 ///
-/// - [`ErrorCode::LineTooLong`]は相手へ返さず、`oversize_lines`の計数だけを行う（§7、§8手順6）。
+/// - [`ErrorCode::LineTooLong`]は相手へ返さず、`oversize_lines`の計数だけを行う。
 ///   なお[`crate::protocol::receiver::LineReceiver::with_protocol_limit`]の容量では、この関数の
 ///   行長判定へ到達しない。receiver側が先に検知するためである。
 /// - [`ErrorCode::UnknownType`]は、§3によりPi→ESP32でidentityを復元できる場合に相関ACKを

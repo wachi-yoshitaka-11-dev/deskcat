@@ -406,7 +406,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 - event（`head_touched`、`tapped`、`shaken`、`environment`）を送る。
 - 通信断の見張りを始める（§5.7）。
 
-`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚える。ACKが`ok`なら、`get_status`を1回送って実stateを取得する（§4.1、§10.2。`status`が届かないときの送り直しは§5.6）。
+`hello`はACKを必要とする。PiはACKのenvelopeの`sid`をまだ覚えていなければ、それをESP32の`sid`として覚える。ACKが`ok`なら、`get_status`を送って実stateを取得する（§4.1、§10.2）。
 
 #### 現在sessionで未処理の`hello`
 
@@ -708,9 +708,6 @@ Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown
 
 **この表が定めるのは「どのcodeに分類するか」だけである。****そのcodeを実際に相手へ返すかどうかは、この表では決まらない。**送出の可否は方向（§8の拒否時の動作）と、上の`line_too_long`の個別の規定、および§8.2の送出上限に従う。
 
-- `line_too_long`は返さず、`oversize_lines`の計数だけを行う。
-- `unknown_type`は、§3のとおりPi→ESP32でidentityを復元できる場合に相関ACKを返し、ESP32→Piでは応答せず計数だけを行う。
-
 | 事象 | Code |
 |---|---|
 | top-level typeが不正、envelope必須fieldの欠落、envelope数値が宣言幅・符号・整数性を満たさない、`payload`がobjectでない | `invalid_envelope` |
@@ -718,7 +715,7 @@ Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown
 | `type`が未知 | `unknown_type` |
 | type固有payloadの必須field欠落・型違い・列挙外の値（例: `reason`が`startup`／`port_reopen`／`resync`以外） | `invalid_payload` |
 | 上限のある値が範囲外（string byte長の超過など） | `out_of_range` |
-| 改行を含むlineが最大長を超過 | `line_too_long`（相手へは返さない。上記の個別規定） |
+| 改行を含むlineが最大長を超過 | `line_too_long`（送出条件は上記の個別規定に従う） |
 
 `invalid_payload`（型と必須fieldの問題）と`out_of_range`（型は正しいが値が上限を超える）を分けることで、送信側は「payloadを直す」のか「値を縮める」のかを区別できる。分けない選択もありえたため、変更する場合は§12.1のfixtureも同時に変える。
 
