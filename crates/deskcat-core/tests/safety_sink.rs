@@ -89,10 +89,10 @@ fn pi_and_debug_reach_the_same_sink_and_the_same_counters() {
     assert_eq!(decision.code(), None);
     assert_eq!(sink.counters().clamped_position, 1);
 
-    admit_debug(&dispatch, TEST_MOTION, TEST_BETWEEN, Some(&mut sink)).expect("admitted");
+    admit_debug(&dispatch, true, TEST_MOTION, TEST_BETWEEN, Some(&mut sink)).expect("admitted");
     assert_eq!(sink.counters().clamped_position, 2);
 
-    admit_debug(&dispatch, TEST_MOTION, TEST_INSIDE, Some(&mut sink)).expect("admitted");
+    admit_debug(&dispatch, true, TEST_MOTION, TEST_INSIDE, Some(&mut sink)).expect("admitted");
     assert_eq!(sink.counters().clamped_position, 2);
     let held = sink.target().expect("target").target();
     assert!((held - TEST_INSIDE).abs() < f32::EPSILON);
@@ -113,7 +113,7 @@ fn rejections_count_the_same_way_from_pi_and_debug() {
     assert_eq!(decision.code(), Some(ErrorCode::OutOfRange));
     let after_pi = sink.counters();
     assert_eq!(
-        admit_debug(&dispatch, TEST_MOTION, TEST_BEYOND, Some(&mut sink)),
+        admit_debug(&dispatch, true, TEST_MOTION, TEST_BEYOND, Some(&mut sink)),
         Err(DebugRefusal::Rejected(Rejection::TargetOutOfHardRange))
     );
     assert_ne!(sink.counters(), after_pi, "the debug reject is counted too");
@@ -131,9 +131,21 @@ fn an_unresolved_name_or_a_missing_sink_is_unknown_motion() {
     let decision = pi(&mut dispatch, None, 2, TEST_MOTION, Some(TEST_INSIDE));
     assert_eq!(decision.code(), Some(ErrorCode::InvalidPayload));
     assert_eq!(
-        admit_debug(&dispatch, TEST_MOTION, TEST_INSIDE, None),
+        admit_debug(&dispatch, true, TEST_MOTION, TEST_INSIDE, None),
         Err(DebugRefusal::Rejected(Rejection::UnknownMotion))
     );
+}
+
+#[test]
+fn debug_without_a_pi_session_never_reaches_the_sink() {
+    let dispatch = test_dispatch();
+    let mut sink = test_sink();
+
+    assert_eq!(
+        admit_debug(&dispatch, false, TEST_MOTION, TEST_INSIDE, Some(&mut sink)),
+        Err(DebugRefusal::NoPiSession)
+    );
+    assert!(sink.target().is_none());
 }
 
 #[test]

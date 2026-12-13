@@ -89,7 +89,7 @@ fn debug_play(
     line: &str,
 ) -> Result<(), DebugRefusal> {
     let motion = parse_debug_line(line).expect("test line is well formed");
-    dispatch.handle_debug(motion.name, motion.target, |request| {
+    dispatch.handle_debug(true, motion.name, motion.target, |request| {
         assert_eq!(
             request.source,
             CommandSource::Debug,
@@ -170,7 +170,7 @@ fn debug_cannot_skip_the_catalog() {
     let mut limiter = test_limiter();
     let mut called = false;
     let motion = parse_debug_line("MOTION unknown-motion 1").expect("well formed");
-    let result = dispatch.handle_debug(motion.name, motion.target, |request| {
+    let result = dispatch.handle_debug(true, motion.name, motion.target, |request| {
         called = true;
         limiter.admit(request).map(|_| ())
     });
@@ -189,7 +189,7 @@ fn debug_cannot_skip_the_catalog() {
 
     // 空のcatalogでは、debugも全て拒否される。
     let empty = MotionDispatch::new(MotionCatalog::empty());
-    let result = empty.handle_debug(TEST_MOTION, TEST_INSIDE, |_| {
+    let result = empty.handle_debug(true, TEST_MOTION, TEST_INSIDE, |_| {
         panic!("admit must not be reached with an empty catalog")
     });
     assert_eq!(
@@ -211,5 +211,21 @@ fn debug_does_not_advance_the_pi_highest_id() {
     assert_eq!(
         pi_play(&mut dispatch, &mut limiter, 1, TEST_MOTION, TEST_INSIDE),
         MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
+    );
+}
+
+/// `hello`でPi sessionが確立していない間は、debugも`admit`へ届かない（Protocol §4.1の停止状態を含む）。
+#[test]
+fn debug_is_refused_without_a_pi_session() {
+    let dispatch = test_dispatch();
+    let mut limiter = test_limiter();
+    let result = dispatch.handle_debug(false, TEST_MOTION, TEST_INSIDE, |request| {
+        limiter.admit(request).map(|_| ())
+    });
+    assert_eq!(result, Err(DebugRefusal::NoPiSession));
+    assert_eq!(
+        limiter.counters(),
+        deskcat_core::safety::LimiterCounters::default(),
+        "a refused debug command does not reach the limiter"
     );
 }

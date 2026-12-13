@@ -911,7 +911,7 @@ Active
 - **Pi session は `hello` だけで確立する。**ESP32 は確立の後にだけ `play_motion`・`show_text` を受理し、event を送り、通信断の見張りを始める。`boot` に ACK は無く、確立の条件にならない。
 - ESP32 は遷移を確定したときだけ、`play_motion` の受けた最大の `id` を戻し、`hello` の保持を新しい session の分へ替える。同一 session の `hello` の再送では遷移せず、保持した ACK を返す。
 - ESP32 は Pi の `sid` を直前の1件だけ、次の遷移まで覚え、その `sid` の message を `stale_session` で拒否する。
-- Pi は ESP32 の `sid` を、`boot` か `hello` の ACK の先に届いた方の envelope で覚え、`get_status` を 1 回送る。覚えた後に別の `sid` を見たら、ESP32 が再起動したとみなして process を終える。
+- Pi は ESP32 の `sid` を、`boot` か `hello` の ACK の先に届いた方の envelope で覚える。`get_status` は `hello` が `ok` で ACK されたときに 1 回送る。覚えた後に別の `sid` を見たら、ESP32 が再起動したとみなして process を終える。
 - **process の再起動では、送信側は直前と異なる新しい `sid` を選ぶ。**ESP32 の `sid` が変わるのは再起動のときだけである。Pi は `hello` の `stale_session`（`sid` の衝突）と、通常コマンドの `stale_session` を受けたら process を終え、supervisor が新しい `sid` で起動し直す。
 - 状態同期は、実際の状態を取得してから望ましい状態を再送する順で行う。
 - **再接続直後に、以前の相対動作コマンドを再実行しない。**

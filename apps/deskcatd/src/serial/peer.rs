@@ -212,8 +212,6 @@ pub struct PeerSession {
     /// `outstanding`と分けるのは、[`Self::poll_outstanding`]の再送の対象にしないためである
     /// （[`OutstandingKind::Hello`]のdoc参照）。
     pending_hello: Option<u32>,
-    /// ESP32の`sid`を覚え、まだ[`Self::take_established`]で取り出していないか。
-    newly_established: bool,
     counters: PeerCounters,
 }
 
@@ -233,7 +231,6 @@ impl PeerSession {
             status_sync_pending: false,
             status_awaited: false,
             pending_hello: None,
-            newly_established: false,
             counters: PeerCounters::default(),
         }
     }
@@ -413,13 +410,7 @@ impl PeerSession {
     /// ESP32の`sid`を初めて覚える。
     fn establish(&mut self, sid: u32) {
         self.esp32_sid = Some(sid);
-        self.newly_established = true;
         self.counters.session_switches = self.counters.session_switches.saturating_add(1);
-    }
-
-    /// ESP32の`sid`を覚えた直後か。1回だけ`true`を返す。呼び出し側は`true`のとき現在状態を要求する（§10.1 step4）。
-    pub fn take_established(&mut self) -> bool {
-        core::mem::take(&mut self.newly_established)
     }
 
     /// `sid`が覚えたESP32の`sid`と違うなら[`PeerRejection::Esp32SidChanged`]、まだ覚えていなければ

@@ -8,8 +8,9 @@
 //! # 動作
 //!
 //! 1. portを開き、`hello`（`Startup`）を送る。再接続はしない（切断したら失敗で終わる）。
-//! 2. ESP32の`sid`を覚えてから（`boot`か、`hello`のACKの封筒の`sid`の、先に届いた方。仕様§10.1。覚えた直後の
-//!    `get_status`は`handle_frame`が送る）`show_text`を**1件だけ**送る。覚える前には送らない。
+//! 2. この実行体の`hello`が`ok`でACKされてから（仕様§10.2。その直後の`get_status`は`handle_frame`が送る）
+//!    `show_text`を**1件だけ**送る。その前には送らない（`boot`でESP32の`sid`を覚えただけでは、ESP32がまだ
+//!    `hello`を処理しておらず`stale_session`になりうる）。
 //! 3. `show_text`へのACK（`ok`または`rejected`）を相関したら、その内容を1行で表示して終わる。
 //!    `rejected`も「ACKを得た」であり、終了codeは0である。拒否が期待どおりかは、呼び出し側が
 //!    表示された`code`で判断する。ACK timeoutでは同じ`id`で再送する（仕様§9）。再送予算を使い切るか
@@ -232,6 +233,8 @@ struct AckResult {
 /// 状態を進める。副作用（queueへの送出）は`main`が持ち、ここは判断だけである。
 struct Probe {
     step: Step,
+    /// この実行体の`hello`が`ok`でACKされたか。
+    session_ok: bool,
     result: Option<AckResult>,
 }
 
@@ -239,13 +242,14 @@ impl Probe {
     fn new() -> Self {
         Self {
             step: Step::WaitSession,
+            session_ok: false,
             result: None,
         }
     }
 
-    /// ESP32の`sid`を覚えていて、まだ送っていないなら`true`。
-    fn wants_send(&self, peer: &PeerSession) -> bool {
-        self.step == Step::WaitSession && peer.esp32_sid().is_some()
+    /// `hello`が`ok`でACKされていて、まだ送っていないなら`true`。
+    fn wants_send(&self) -> bool {
+        self.step == Step::WaitSession && self.session_ok
     }
 
     fn on_sent(&mut self, id: u32) {
@@ -257,6 +261,9 @@ impl Probe {
         let Received::Ack(correlated) = received else {
             return;
         };
+        if correlated.request == OutstandingKind::Hello && correlated.ack.status == AckStatus::Ok {
+            self.session_ok = true;
+        }
         let Step::Sent(id) = self.step else {
             return;
         };
@@ -502,7 +509,7 @@ fn pump_until_done(
             let retries = retry_due_requests(session, peer, now_ms);
             log_retries(&retries);
             probe.observe_retries(&retries);
-            if probe.wants_send(peer) {
+            if probe.wants_send() {
                 send_show_text(session, peer, probe, message, now_ms);
             }
         }
@@ -860,7 +867,7 @@ mod tests {
         let mut probe = Probe::new();
         let started = Instant::now();
 
-        assert!(!probe.wants_send(&peer), "boot前は送らない");
+        assert!(!probe.wants_send(), "boot前は送らない");
         process_frames(
             vec![boot_frame()],
             &mut session,
@@ -868,13 +875,26 @@ mod tests {
             &mut probe,
             started,
         );
-        assert!(probe.wants_send(&peer), "ESP32のsidを覚えた後は送る");
+        assert!(
+            !probe.wants_send(),
+            "bootでESP32のsidを覚えただけでは送らない"
+        );
+        let hello_id = session.send(hello(), 5).expect("helloを送れる");
+        peer.note_hello_sent(hello_id);
+        process_frames(
+            vec![ack_frame(hello_id, AckStatus::Ok, None)],
+            &mut session,
+            &mut peer,
+            &mut probe,
+            started,
+        );
+        assert!(probe.wants_send(), "helloがokでACKされた後は送る");
 
         send_show_text(&mut session, &mut peer, &mut probe, &args.message, 10);
         let Step::Sent(id) = probe.step else {
             panic!("送ったはずである");
         };
-        assert!(!probe.wants_send(&peer), "2件目は送らない");
+        assert!(!probe.wants_send(), "2件目は送らない");
 
         // 別の要求（`get_status`・`hello`）へのACKや、別のidへのACKは結果にしない。
         for (request, reply_to) in [

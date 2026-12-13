@@ -1550,40 +1550,36 @@ mod peer_protocol {
         );
     }
 
-    /// reconnect時に現在状態を同期する。
+    /// 現在状態を同期する（§10.1 step4）。
     ///
-    /// `boot`でESP32の`sid`を覚えたら、`get_status`を自動で送信し、
-    /// 応答を追跡する（§10.1 step1〜4）。`apps/deskcatd/src/serial/coordinator.rs`が
-    /// `Session`と`PeerSession`の両方へ実際に書き込む経路をここで確認する。
+    /// `boot`でESP32の`sid`を覚えただけでは何も送らない。Piの`hello`が`ok`でACKされたら
+    /// `get_status`を送り、応答を追跡する。ESP32がまだ`hello`を処理していない間に送ると
+    /// `stale_session`になり、processが終わるためである。
     #[test]
-    fn establishing_an_esp32_session_sends_get_status_and_tracks_it() {
+    fn a_boot_sends_nothing_and_the_hello_ok_sends_get_status_and_tracks_it() {
         let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
 
-        let outcome = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
+        let outcome = handle_boot(&mut peer, ESP32_SID, boot_payload());
         assert!(matches!(
             outcome,
             BootOutcome::Established { sid: ESP32_SID, .. }
         ));
-
-        let mut sim = Sim::default();
-        while pi.pending_out() > 0 {
-            match pi.pump_write(&mut sim) {
-                Pump::Progress(_) | Pump::Idle => {}
-                other => panic!("書き出しが進まない: {other:?}"),
-            }
-        }
-        let written = String::from_utf8(sim.written).expect("UTF-8である");
-        let mut lines = written.lines();
-
-        let get_status = decode_line(lines.next().expect("get_statusがある")).expect("復元できる");
-        assert_eq!(
-            get_status.message,
-            Message::GetStatus,
-            "bootにACKを返さず、get_statusを送る（§10.1 step4）"
+        assert!(
+            drain_sent(&mut pi).is_empty(),
+            "bootにACKもget_statusも返さない"
         );
-        assert!(lines.next().is_none(), "この1件しか送っていない");
 
+        let hello_id = send_hello(&mut pi, &mut peer, 400);
+        let _ = receive(
+            &mut pi,
+            &mut peer,
+            &ack_line(ESP32_SID, 2, ok_ack(hello_id)),
+            500,
+        );
+        let sent = drain_sent(&mut pi);
+        assert_eq!(sent.len(), 1, "get_statusだけ: {sent:?}");
+        assert_eq!(sent[0].message, Message::GetStatus);
         assert_eq!(
             peer.outstanding_len(),
             1,
@@ -1591,51 +1587,36 @@ mod peer_protocol {
         );
     }
 
-    /// `get_status`のqueueへの投入が失敗しても、session確立という事実は失われない。
-    ///
-    /// `?`で早期returnすると、この場合に`Err`だけを返して
-    /// `BootOutcome::Established`を呼び出し側から隠す。`PeerSession`の
-    /// session状態は`handle_boot`の時点で既に確定しているため、続く送信の
-    /// 失敗で見えなくしてはならない。
+    /// `rejected`の`hello`のACKでは、ESP32の`sid`を覚えても`get_status`を送らない
+    /// （`rate_limited`なら、同じ`(sid, id)`の再送を待つ）。
     #[test]
-    fn establishing_a_session_is_still_visible_when_get_status_fails_to_enqueue() {
+    fn a_rejected_hello_ack_does_not_send_get_status() {
         let mut peer = PeerSession::new();
-        let mut pi = Session::new(
-            config().with_outbox_capacity(1).expect("容量は1以上である"),
-            PI_SID,
-        );
-        pi.note_connected();
-        // outboxを埋めておく。get_statusが入らない。
-        let _ = pi.send(Message::Ping, 400).expect("1件目は入る");
+        let mut pi = connected_session_with_sid(PI_SID);
+        let hello_id = send_hello(&mut pi, &mut peer, 0);
+        let ack = Ack {
+            reply_sid: PI_SID,
+            reply_to: hello_id,
+            status: AckStatus::Rejected,
+            code: Some(ErrorCode::RateLimited),
+            detail: None,
+        };
 
-        let outcome = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
-
+        let received = receive(&mut pi, &mut peer, &ack_line(ESP32_SID, 2, ack), 10);
         assert!(
-            matches!(outcome, BootOutcome::Established { sid: ESP32_SID, .. }),
-            "送信が失敗してもsession確立の事実は返り値に残る"
+            matches!(received, Received::Ack(ref c) if c.request == OutstandingKind::Hello),
+            "{received:?}"
         );
-        assert_eq!(
-            peer.esp32_sid(),
-            Some(ESP32_SID),
-            "PeerSessionの状態も巻き戻らない"
-        );
-        assert_eq!(
-            peer.outstanding_len(),
-            0,
-            "get_statusの送信自体が失敗したので追跡もしない"
-        );
-        assert!(
-            peer.status_sync_pending(),
-            "送れなかったことを覚えておき、次のtickで再試行する"
-        );
+        assert_eq!(peer.esp32_sid(), Some(ESP32_SID));
+        assert!(drain_sent(&mut pi).is_empty(), "get_statusを送らない");
+        assert!(!peer.status_sync_pending());
     }
 
-    /// `boot`確立直後の`get_status`送信が失敗しても、
-    /// outboxが空けば次のtickで再試行して送り切る。
+    /// `hello`の`ok`の後の`get_status`がqueueへ入らなくても、送れなかったことを覚えておき、
+    /// outboxが空けば次のtickで送り切る。
     ///
-    /// §10.1は通信断からのrecovery手順である。その最初の一歩（step4）が
-    /// outbox輻輳で静かに失敗し、二度と送られないのでは「Reconnect時に現在状態を
-    /// 同期する」を満たさない。
+    /// §10.1の最初の一歩（step4）がoutbox輻輳で静かに失敗し、二度と送られないのでは
+    /// 「Reconnect時に現在状態を同期する」を満たさない。
     #[test]
     fn a_pending_status_sync_is_retried_and_sent_once_the_outbox_has_room() {
         let mut peer = PeerSession::new();
@@ -1647,17 +1628,26 @@ mod peer_protocol {
             .with_retry(RetryPolicy::new(Duration::from_millis(500), 3).expect("妥当な設定"));
         let mut pi = Session::new(config, PI_SID);
         pi.note_connected();
+        let hello_id = send_hello(&mut pi, &mut peer, 300);
+        // outboxを埋めておく。get_statusが入らない。
         let _ = pi.send(Message::Ping, 400).expect("1件目は入る");
 
-        let _ = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
+        let _ = receive(
+            &mut pi,
+            &mut peer,
+            &ack_line(ESP32_SID, 2, ok_ack(hello_id)),
+            500,
+        );
+        assert_eq!(
+            peer.esp32_sid(),
+            Some(ESP32_SID),
+            "覚えた`sid`は巻き戻らない"
+        );
+        assert_eq!(peer.outstanding_len(), 0, "送れていないので追跡もしない");
         assert!(peer.status_sync_pending(), "前提: 初回送信は失敗している");
 
         // outboxを空ける（先に入れていたpingを書き出す）。
-        let mut sim = Sim::default();
-        while pi.pending_out() > 0 {
-            let _ = pi.pump_write(&mut sim);
-        }
-        assert_eq!(pi.pending_out(), 0);
+        let _ = drain_sent(&mut pi);
 
         // 次のtick。
         let _ = retry_due_requests(&mut pi, &mut peer, 600);
@@ -1668,33 +1658,24 @@ mod peer_protocol {
             1,
             "送れたget_statusはpoll_outstandingの追跡へ引き継がれる"
         );
-
-        sim.written.clear();
-        while pi.pending_out() > 0 {
-            let _ = pi.pump_write(&mut sim);
-        }
-        let written = String::from_utf8(sim.written).expect("UTF-8である");
-        let sent = decode_line(written.lines().next().expect("1行ある")).expect("復元できる");
-        assert_eq!(sent.message, Message::GetStatus, "get_statusが実際に出た");
+        let sent = drain_sent(&mut pi);
+        assert_eq!(
+            sent[0].message,
+            Message::GetStatus,
+            "get_statusが実際に出た"
+        );
     }
 
-    /// 覚えた`sid`と同じ`boot`では`get_status`を送り直さない。
-    ///
-    /// ESP32の`sid`は変わっていないため（`BootOutcome::Known`）、§10.1 step1〜4は
-    /// 実行しない。二重にstate同期要求を送ると、無関係な`get_status`が積み上がる。
+    /// 覚えた`sid`と同じ`boot`では何も送らない（`BootOutcome::Known`）。
     #[test]
     fn a_boot_with_the_known_sid_does_not_resend_get_status() {
         let mut peer = PeerSession::new();
         let mut pi = connected_session_with_sid(PI_SID);
+        let _ = establish(&mut pi, &mut peer, ESP32_SID, 500);
 
-        let _ = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 500);
-        let pending_after_first = pi.pending_out();
-
-        let outcome = handle_boot(&mut pi, &mut peer, ESP32_SID, boot_payload(), 600);
+        let outcome = handle_boot(&mut peer, ESP32_SID, boot_payload());
         assert_eq!(outcome, BootOutcome::Known);
-
-        // 何も送らない。get_statusは増えない。
-        assert_eq!(pi.pending_out(), pending_after_first);
+        assert!(drain_sent(&mut pi).is_empty(), "get_statusは増えない");
         assert_eq!(peer.outstanding_len(), 1, "追跡している要求は増えていない");
     }
 
@@ -1829,13 +1810,17 @@ mod peer_protocol {
         }
     }
 
-    /// `boot`でESP32 sessionを確立し、`handle_boot`が送った`get_status`の`id`を返す。
+    /// `boot`でESP32の`sid`を覚え、Piの`hello`を`ok`でACKさせてsessionを確立し、
+    /// そのACKで送った`get_status`の`id`を返す。`boot`だけでは何も送らない。
     fn establish(pi: &mut Session, peer: &mut PeerSession, esp32_sid: u32, now_ms: u64) -> u32 {
         let received = receive(pi, peer, &boot_line(esp32_sid, 1), now_ms);
         assert!(matches!(
             received,
             Received::Boot(BootOutcome::Established { .. })
         ));
+        assert!(drain_sent(pi).is_empty(), "bootでは何も送らない");
+        let hello_id = send_hello(pi, peer, now_ms);
+        let _ = receive(pi, peer, &ack_line(esp32_sid, 2, ok_ack(hello_id)), now_ms);
         let sent = drain_sent(pi);
         assert_eq!(sent.len(), 1, "get_statusだけ: {sent:?}");
         assert_eq!(sent[0].message, Message::GetStatus);
@@ -2218,7 +2203,11 @@ mod peer_protocol {
         let mut pi = connected_session_with_sid(PI_SID);
         let hello_id = send_hello(&mut pi, &mut peer, 0);
 
-        let _ = establish(&mut pi, &mut peer, ESP32_SID, 20);
+        assert!(matches!(
+            receive(&mut pi, &mut peer, &boot_line(ESP32_SID, 1), 20),
+            Received::Boot(BootOutcome::Established { .. })
+        ));
+        assert!(drain_sent(&mut pi).is_empty(), "bootでは何も送らない");
         let answered = receive(
             &mut pi,
             &mut peer,
@@ -2230,6 +2219,9 @@ mod peer_protocol {
             "{answered:?}"
         );
         assert_eq!(peer.counters().unmatched_acks, 0);
+        let sent = drain_sent(&mut pi);
+        assert_eq!(sent.len(), 1, "helloのokでget_statusだけ: {sent:?}");
+        assert_eq!(sent[0].message, Message::GetStatus);
     }
 
     /// 承認済みのESP32 sessionから届いた`hello`へのACKは、`hello`の結果として相関する。

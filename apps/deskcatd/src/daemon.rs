@@ -759,8 +759,8 @@ impl Daemon {
         self.hello_sent = None;
         match disposition(Request::Hello, answer) {
             Disposition::Proceed => {
-                // 確立を確かめた。現在の表示の取り直し（§10.1手順4、§10.2手順6）は、ESP32の`sid`を覚えたときに
-                // `serial`が`get_status`を送って済ませている（`boot`とこのACKの、先に届いた方）。
+                // 確立を確かめた。現在の表示の取り直し（§10.1手順4、§10.2手順6）は、このACKを相関したときに
+                // `serial`が`get_status`を送って済ませている。
                 self.hello_msg = None;
                 self.hello_retries = 0;
                 self.hello_retry_due = None;

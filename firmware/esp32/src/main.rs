@@ -989,12 +989,8 @@ fn main() {
 
     // `boot`を1回送る（`crate::boot_session`参照）。`sid`は起動のたびに1回だけ選び、processの中で変えない（§3）。
     #[cfg(not(feature = "bench-servo-test-17"))]
-    let mut boot_session = BootSession::start(
-        generate_sid(&health),
-        reset_reason,
-        &health,
-        &mut uart,
-    );
+    let mut boot_session =
+        BootSession::start(generate_sid(&health), reset_reason, &health, &mut uart);
     // 受信を読みに行く間隔を測る起点（`crate::health::UartObservations::max_read_gap_ms`）。
     #[cfg(not(feature = "bench-servo-test-17"))]
     let mut last_read_ms = health.uptime_ms();

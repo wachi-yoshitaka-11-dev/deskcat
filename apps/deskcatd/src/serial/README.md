@@ -22,7 +22,7 @@ message型、検証、上限付きline受信は[`deskcat_core::protocol`](../../
 - 実serial portの上で`Transport`を満たす型（`SerialDevice`）。`serial2`でportを開き、
   切断のerrnoと読みのtimeoutを契約どおりに正規化する（下記）
 - ESP32 peer sessionの状態（`PeerSession`、`src/serial/peer.rs`）。ESP32の`sid`を覚えること
-  （`boot`か`hello`のACKの、先に届いた方）、違う`sid`の検出、`stale_session`判定、Piが送った`ping`／
+  （`boot`か`hello`のACKの、先に届いた方。`get_status`を送るのは`hello`が`ok`でACKされたときだけ）、違う`sid`の検出、`stale_session`判定、Piが送った`ping`／
   `get_status`／`set_expression`への応答の相関（[Issue #12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)）
 - 受信frameの振り分け（`handle_frame`、`src/serial/coordinator.rs`）。`ack`の相関、`status`の受理、
   現在sessionのeventの受け渡し、ESP32→Piで定義されていないtypeの計上
@@ -83,7 +83,7 @@ Pi上の検証済みのcommandと、`deskcatd`がまだ検証済みではない�
 
 [Issue #23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)の残作業である`PROTO-TBD-007`
 （textの上限とLCDのlayout・memoryの計測）の入力を、実機の窓で出すための試験用の送り手である。
-ESP32の`sid`を覚えてから（`boot`か`hello`のACKの、先に届いた方）、`show_text`を1件だけ送り、ACK（`ok`／`rejected`とcode）を
+Piの`hello`が`ok`でACKされてから、`show_text`を1件だけ送り、ACK（`ok`／`rejected`とcode）を
 `show_text_result: …`の1行で表示して終わる。`deskcatd`のoptionではなく、製品の動作は変えない。
 textそのものとdevice名は出力しない。
 

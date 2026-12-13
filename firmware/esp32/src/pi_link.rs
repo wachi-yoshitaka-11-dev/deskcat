@@ -151,6 +151,7 @@ impl PiLink {
     /// debug consoleの1行を、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す
     /// （`debug-motion-19` feature付きのbuildだけ）。
     ///
+    /// `hello`でPi sessionが確立していない間（§4.1の停止状態を含む）は、Pi由来と同じく`admit`へ届かず拒否する。
     /// **session（`sid`）・duplicateの検査は通らない**
     /// （`MotionDispatch::handle_debug`のdoc）。**`LimitedServo`を作らない間は何も渡さず、`UnknownMotion`で拒否する**（`on_play_motion`と同じ）。
     /// debugの指示が同じ`Limiter`（同じcounter）へ届くことは、`deskcat_core::safety`のhost testが示す。
@@ -165,9 +166,11 @@ impl PiLink {
             }
         };
         let name = motion.name;
+        let session_established = self.session_established();
         let sink = self.servo.as_mut().map(|path| path as &mut dyn MotionSink);
         let result = deskcat_core::safety::admit_debug(
             &self.motion_dispatch,
+            session_established,
             name,
             motion.target,
             sink,
@@ -192,6 +195,16 @@ impl PiLink {
 
     /// `hello`でPi sessionが確立しているか。eventの送出と、保留中のtapの扱いに使う。
     #[must_use]
+    // 呼ぶ側（tap・touch・`environment`・debugの指示）をどれも持たない試験buildでは、読まれない。
+    #[cfg_attr(
+        not(any(
+            feature = "tap-21",
+            feature = "debug-motion-19",
+            deskcat_product_mode,
+            deskcat_reads_touch
+        )),
+        allow(dead_code)
+    )]
     pub fn session_established(&self) -> bool {
         self.pi.pi_sid().is_some()
     }
@@ -537,12 +550,7 @@ impl PiLink {
     /// `play_motion`を、session権限→duplicateの順に扱い、返すACKを作る（§8手順8・10）。
     ///
     /// **`LimitedServo`を作らない間は何も渡さない。**空catalogのため`admit`は呼ばれない。
-    fn on_play_motion(
-        &mut self,
-        sid: u32,
-        id: u32,
-        command: &PlayMotion,
-    ) -> Message {
+    fn on_play_motion(&mut self, sid: u32, id: u32, command: &PlayMotion) -> Message {
         let sink = self.servo.as_mut().map(|path| path as &mut dyn MotionSink);
         let outcome = admit_pi(
             &mut self.motion_dispatch,

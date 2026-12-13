@@ -103,11 +103,12 @@ pub fn admit_pi(
 /// `handle_debug`の拒否。
 pub fn admit_debug(
     dispatch: &MotionDispatch,
+    session_established: bool,
     name: &str,
     target: f32,
     sink: Option<&mut dyn MotionSink>,
 ) -> Result<(), DebugRefusal> {
-    dispatch.handle_debug(name, target, |request| {
+    dispatch.handle_debug(session_established, name, target, |request| {
         sink.ok_or(Rejection::UnknownMotion)?.admit(request)
     })
 }

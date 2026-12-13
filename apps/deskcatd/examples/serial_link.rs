@@ -14,10 +14,10 @@
 //!   `hello`は接続したときに1回だけ送り、送り直さない。`reason`は`Startup`だけである。
 //!   ESP32は`PortReopen`と`Resync`の`hello`を受理しないので、linkが切れたら再接続せずに終了する。
 //! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`には応答しない。
-//!   ESP32の`sid`を覚えた場合（`boot`か`hello`のACKの、先に届いた方）は`get_status`を1件送る。`ack`は送ったrequestと相関させる。`status`は
+//!   この実行体の`hello`が`ok`でACKされたら`get_status`を1件送る（`boot`で`sid`を覚えただけでは送らない）。`ack`は送ったrequestと相関させる。`status`は
 //!   `get_status`への応答かどうかを分ける（仕様§5.6）。診断中のmotionと切替用helloのACKだけは
 //!   この実行体がreply identityとESP32 sidを照合し、専用counterへ記録する。
-//! - `--ping-count`を付けたときだけ、ESP32の`sid`を覚えた後に`ping`を1件ずつ最大その件数送る
+//! - `--ping-count`を付けたときだけ、`hello`が`ok`でACKされた後に`ping`を1件ずつ最大その件数送る
 //!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。周期は持たない。`PROTO-TBD-010`）。
 //! - GPIO UARTの無応答を検出するため、上の診断用pingとは別に、1件ずつ周期的なlink probeを送る。
 //!   相関ACKが再送込みで連続して得られなければlink喪失として停止する。周期と閾値は
@@ -32,7 +32,7 @@
 //!
 //! 1. この実行体の`hello`にESP32がACKを返す。`boot`より先に届いたACKでも、封筒の`sid`でESP32の`sid`を覚え、
 //!    `hello`の結果として相関する（`PeerSession`の`pending_hello`のdocと、`tests/serial_simulator.rs`の
-//!    `hello`への`ack`を扱うtest）。覚えたので`get_status`を送る。
+//!    `hello`への`ack`を扱うtest）。`ok`なので`get_status`を送る。
 //! 2. ESP32が起動したときの`boot`がまだportに残っていれば届く。覚えた`sid`と同じなら何もしない。
 //! 3. ESP32が`get_status`へACKと`status`を返す。`status`のcounterは0のままである
 //!    （仕様§2の既知の逸脱(ii)）。
@@ -112,9 +112,9 @@ use deskcat_core::protocol::{
     AckStatus, ErrorCode, FiniteF32, Frame, Hello, HelloReason, Message, Outcome, PlayMotion,
 };
 use deskcatd::serial::{
-    BootOutcome, ConnectionState, OutstandingKind, PORT_LOCKED_EXIT, PeerSession, Pump, Received,
-    RetryOutcome, SendError, SerialConfig, SerialDevice, Session, Transport, handle_frame,
-    retry_due_requests,
+    BootOutcome, ConnectionState, OutstandingKind, PORT_LOCKED_EXIT, PeerRejection, PeerSession,
+    Pump, Received, RetryOutcome, SendError, SerialConfig, SerialDevice, Session, Transport,
+    handle_frame, retry_due_requests,
 };
 
 /// 呼び出し側の引数。
@@ -305,7 +305,7 @@ impl PingProbe {
         }
     }
 
-    /// ESP32の`sid`を覚えた。送り始める。
+    /// この実行体の`hello`が`ok`でACKされた。送り始める。
     fn on_established(&mut self) {
         self.armed = true;
         self.remaining = self.total;
@@ -655,7 +655,7 @@ impl LinkWatch {
         }
     }
 
-    /// ESP32の`sid`を覚えた。すぐにprobeを始める。
+    /// この実行体の`hello`が`ok`でACKされた。すぐにprobeを始める。
     fn on_established(&mut self, now_ms: u64) {
         self.in_flight = None;
         self.missed = 0;
@@ -1061,17 +1061,28 @@ fn process_frames(
         {
             continue;
         }
-        let known = peer.esp32_sid().is_some();
         let received = handle_frame(session, peer, frame, now_ms);
-        // `boot`か`hello`のACKの、先に届いた方でESP32の`sid`を覚える。
-        let established = !known && peer.esp32_sid().is_some();
+        // この実行体の`hello`が`ok`でACKされたら確立とする（`boot`で`sid`を覚えただけでは、ESP32がまだ
+        // `hello`を処理しておらず、`ping`が`stale_session`になりうる）。
+        let established = matches!(
+            &received,
+            Received::Ack(correlated)
+                if correlated.request == OutstandingKind::Hello && correlated.ack.status == AckStatus::Ok
+        );
         if let Some(motion) = monitoring.motion.as_mut()
             && matches!(&received, Received::Status(accepted) if accepted.solicited)
         {
             motion.ready = true;
         }
         if let Some(motion) = monitoring.motion.as_mut()
-            && matches!(&received, Received::Boot(BootOutcome::Rebooted { .. }))
+            && matches!(
+                &received,
+                Received::Boot(BootOutcome::Rebooted { .. })
+                    | Received::Rejected {
+                        rejection: PeerRejection::Esp32SidChanged,
+                        ..
+                    }
+            )
         {
             motion.fail("診断中にESP32 sidが変わった");
         }

@@ -8,8 +8,7 @@
 //!   event（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`）は現在sessionの判定を
 //!   通して呼び出し側へ回し、ESP32→Piで定義されていないtypeは応答せず計上する
 //!   （§3、§4.2〜§4.5、§6、§8）
-//! - `boot`を1件処理する（ACKは返さない。§4.1）。ESP32の`sid`を初めて覚えた場合（`boot`か、Piの`hello`への
-//!   ACK）は続けて現在状態を要求し（§10.1 step4）、
+//! - `boot`を1件処理する（ACKは返さない。§4.1）。Piの`hello`が`ok`でACKされたら現在状態を要求し（§10.1 step4）、
 //!   こちらの送信が失敗した場合は、送れる見込みがある間だけ次回以降のtickで再試行する
 //!   （`SendError`ごとの扱いは`try_send_get_status`が持つ）
 //! - 応答待ちの要求がACK timeoutを超えたら、同じ`id`で再送する（§9）
@@ -71,7 +70,9 @@ pub enum Received {
 ///
 /// **Piの`hello`へのACK**は、呼び出し側が[`PeerSession::note_hello_sent`]で`hello`の`id`を
 /// 記録していれば相関し、[`Received::Ack`]（[`OutstandingKind::Hello`]）になる。`rejected`ならそのcodeをlogへ出す。
-/// ESP32の`sid`をまだ覚えていなければ、このACKで覚え、`get_status`を送る（`boot`で覚えた場合と同じ）。
+/// ESP32の`sid`をまだ覚えていなければ、このACKで覚える。**`get_status`を送るのは、この`hello`が`ok`で
+/// ACKされたときだけである。**ESP32の`sid`を`boot`で覚えただけでは送らない（ESP32がまだ`hello`を処理して
+/// いなければ`stale_session`になり、processが終わる）。`rejected`のACKでも送らない。
 /// `hello`の再送は行わない（[`OutstandingKind::Hello`]のdoc参照）。
 pub fn handle_frame(
     session: &mut Session,
@@ -82,13 +83,13 @@ pub fn handle_frame(
     let Frame { envelope, message } = frame;
     let type_str = message.type_str();
     match message {
-        Message::Boot(boot) => {
-            Received::Boot(handle_boot(session, peer, envelope.sid, boot, now_ms))
-        }
+        Message::Boot(boot) => Received::Boot(handle_boot(peer, envelope.sid, boot)),
         Message::Ack(ack) => match peer.correlate_ack(envelope.sid, session.sid(), ack) {
             Ok(correlated) => {
-                // `hello`のACKでESP32の`sid`を初めて覚えたなら、`boot`で覚えたときと同じく現在状態を要求する。
-                if peer.take_established() {
+                // Piのsessionが確立した（`hello`が`ok`でACKされた）ので、現在状態を要求する。
+                if correlated.request == OutstandingKind::Hello
+                    && correlated.ack.status == AckStatus::Ok
+                {
                     try_send_get_status(session, peer, now_ms);
                 }
                 if correlated.ack.status == AckStatus::Rejected {
@@ -139,23 +140,10 @@ fn reject(type_str: &'static str, sid: u32, id: u32, rejection: PeerRejection) -
     }
 }
 
-/// `boot`を1件処理する。**ACKは返さない**（§4.1）。ESP32の`sid`を初めて覚えた場合は、
-/// 続けて`get_status`を送って現在状態を要求する（§10.1 step4）。
-///
-/// `now_ms`は送信に使う時刻（送信側のuptime。wall-clock timeではない、§3）である。
-/// `get_status`の送信の失敗は握りつぶさずlogへ残す（扱いは`try_send_get_status`の表）。
-pub fn handle_boot(
-    session: &mut Session,
-    peer: &mut PeerSession,
-    sid: u32,
-    boot: Boot,
-    now_ms: u64,
-) -> BootOutcome {
-    let outcome = peer.handle_boot(sid, boot);
-    if peer.take_established() {
-        try_send_get_status(session, peer, now_ms);
-    }
-    outcome
+/// `boot`を1件処理する。**ACKは返さず、`get_status`も送らない**（§4.1）。現在状態の要求は、Piの`hello`が
+/// `ok`でACKされてからである（[`handle_frame`]）。
+pub fn handle_boot(peer: &mut PeerSession, sid: u32, boot: Boot) -> BootOutcome {
+    peer.handle_boot(sid, boot)
 }
 
 /// `get_status`の送信が`err`で失敗したあと、予約を残すか。

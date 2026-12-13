@@ -660,8 +660,8 @@ fn the_hello_is_the_first_command_on_the_wire_even_when_the_boot_arrives_first()
     d.on_connected();
     assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
     let sent = t.sent();
-    // `boot`には応答しない。commandはhelloが最初である。
-    assert_eq!(command_order(&sent), ["hello", "get_status"]);
+    // `boot`には応答しない。commandはhelloが最初で、get_statusはhelloが`ok`でACKされてから送る。
+    assert_eq!(command_order(&sent), ["hello"]);
 }
 
 #[test]
@@ -671,13 +671,13 @@ fn a_boot_that_arrives_before_the_hello_is_sent_does_not_double_the_hello() {
     t.feed(boot(), ESP_SID, 1);
     d.on_connected();
     assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
-    let sent = t.sent();
-    let get_status = find_id(&sent, |m| matches!(m, Message::GetStatus)).expect("get_status");
-    let hello = find_id(&sent, |m| matches!(m, Message::Hello(_))).expect("hello");
+    let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("hello");
 
-    // ESP32は、wireの順に応答する。helloを受理し、get_statusへ`ok`とstatusを返す。
-    // helloのACKは`boot`の後に届くが、最初の確立では`PeerSession`がhelloの待ちを残している。
+    // helloのACKは`boot`の後に届くが、`PeerSession`がhelloの待ちを残している。`ok`でget_statusを送る。
     t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 2);
+    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
+    let get_status =
+        find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("helloのokの後のget_status");
     t.feed(ack(get_status, AckStatus::Ok, None), ESP_SID, 3);
     t.feed(status("neutral"), ESP_SID, 4);
     t.feed(
@@ -853,7 +853,7 @@ fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
     assert_eq!(resent[0].envelope.id, hello, "同じ(sid, id)");
     assert_eq!(resent[0].envelope.sid, PI_SID);
 
-    // 受理されれば、続ける（`get_status`は`boot`でESP32の`sid`を覚えたときに送ってある）。
+    // 受理されれば、続ける（`get_status`はこのACKを相関したときに送る）。
     t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 3);
     assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
     assert!(
@@ -1063,19 +1063,6 @@ fn cell_hello_stale_session_is_a_sid_collision() {
     assert_eq!(step_code(step), EXIT_SESSION_REDO);
 }
 
-/// `boot`が先に届いた状態で、`hello`と`get_status`を送った直後。両方のidを返す。
-fn boot_first_with_ids() -> (Daemon, Fake, u32, u32) {
-    let mut d = daemon();
-    let mut t = Fake::default();
-    t.feed(boot(), ESP_SID, 1);
-    d.on_connected();
-    assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
-    let sent = t.sent();
-    let get_status = find_id(&sent, |m| matches!(m, Message::GetStatus)).expect("get_status");
-    let hello = find_id(&sent, |m| matches!(m, Message::Hello(_))).expect("hello");
-    (d, t, get_status, hello)
-}
-
 /// 書き出された`hello`のid（順）。
 fn hello_ids(frames: &[Frame]) -> Vec<u32> {
     frames
@@ -1083,17 +1070,6 @@ fn hello_ids(frames: &[Frame]) -> Vec<u32> {
         .filter(|f| matches!(f.message, Message::Hello(_)))
         .map(|f| f.envelope.id)
         .collect()
-}
-
-#[test]
-fn a_stale_get_status_while_the_hello_is_pending_asks_for_a_restart_without_a_new_hello() {
-    let (mut d, mut t, get_status, _hello) = boot_first_with_ids();
-    t.feed(rejected(get_status, ErrorCode::StaleSession), ESP_SID, 2);
-    assert_eq!(
-        run(&mut d, &mut t, 10),
-        Step::Exit(ExitReason::StaleSession)
-    );
-    assert!(hello_ids(&t.sent()).is_empty());
 }
 
 #[test]
@@ -1130,7 +1106,7 @@ fn an_unanswered_get_status_is_asked_again_without_a_hello_and_then_asks_for_a_r
 
 #[test]
 fn a_silent_hello_after_the_boot_ends_with_the_retry_budget_and_never_sends_a_new_id() {
-    let (mut d, mut t, _get_status, hello) = boot_first_with_ids();
+    let (mut d, mut t, hello) = hello_pending_after_boot();
     let mut now = 10;
     let mut seen = Vec::new();
     let mut step = Step::Continue;

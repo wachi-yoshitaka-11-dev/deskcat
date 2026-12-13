@@ -210,7 +210,7 @@ ESP32は、Protocol taskの準備完了後に、起動ごとに1回だけ送信�
 
 **Piは`boot`へACKを返さない。**Piは`boot`を、ESP32の`sid`を知る経路の1つとして使う。
 
-- PiはESP32の`sid`を、最初に届いた`boot`のenvelopeか、Piの`hello`へのACKのenvelopeの、どちらか先に届いた方で覚える。覚えたら`get_status`を1回送る（§10.1の手順4）。後から届いたもう一方では送らない。
+- PiはESP32の`sid`を、最初に届いた`boot`のenvelopeか、Piの`hello`へのACKのenvelopeの、どちらか先に届いた方で覚える。`get_status`は、Piの`hello`が`ok`でACKされたときに1回送る（§10.1の手順4）。`boot`で`sid`を覚えただけでは送らない（ESP32がまだ`hello`を処理していなければ`stale_session`になり、Piはprocessを終える）。
 - 覚えた`sid`と同じ`sid`の`boot`では、何もしない。
 - 覚えた後に別の`sid`を見たら、`boot`でもACK・`status`・eventでも、ESP32が再起動したとみなしてprocessを終える（§10.1）。
 
@@ -896,13 +896,13 @@ Draft 2のpolicy:
 1. ESP32が**再起動**し、新しい`sid`で`boot`を1回送る（§4.1）。
 2. Piが、覚えていたESP32の`sid`と違う`sid`を見る（`boot`、ACK、`status`、eventのどれでもよい）。Piはprocessを終え、supervisorが新しい`sid`で起動し直す。
 3. 起動し直したPiは、§10.2の手順に従う。ESP32の`sid`は、`boot`か`hello`のACKの、先に届いた方のenvelopeで覚える（§4.1）。
-4. PiがESP32の`sid`を覚えたときに、`get_status`を1回送信する。
+4. Piの`hello`が`ok`でACKされたときに、Piが`get_status`を1回送信する。
 5. ESP32がACKと`status`を送信する。
 6. Piが実際のdisplay／motion stateとdesired stateを比較する。
 7. Piが安全な状態設定commandを送信する。
 8. どちらも古いrelative motionを自動再実行しない。
 
-**再起動したESP32はPiの`sid`を失っている。**そのためPiは、覚えていたESP32の`sid`と違う`sid`を見たらprocessを終え、新しい`sid`の`startup`の`hello`から始める（§3の「protocolはその再起動の自動化を禁じない」。[#491の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965360345)）。PiがまだESP32の`sid`を覚えていなければ、新しい`boot`の`sid`を覚えて`get_status`を送る。ESP32はPiの`sid`を知らないため`stale_session`で拒否し、Piはprocessを終える（§3.1）。
+**再起動したESP32はPiの`sid`を失っている。**そのためPiは、覚えていたESP32の`sid`と違う`sid`を見たらprocessを終え、新しい`sid`の`startup`の`hello`から始める（§3の「protocolはその再起動の自動化を禁じない」。[#491の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965360345)）。PiがまだESP32の`sid`を覚えていなければ、新しい`boot`の`sid`を覚え、`hello`の結果を待つ。
 
 serial linkが切れても、ESP32 processが再起動していなければESP32はこの手順に入らない。`sid`を変えず、`boot`も送らない（§3）。Piはlinkが切れたらprocessを終了し、起動し直して§10.2の手順に従う。
 
@@ -915,7 +915,7 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 3. 別のPi sessionを置き換え、かつ出力の口がESP32の起動後に一度でもmotionを受け入れていたなら、ESP32がservoの出力を止める（§5.1の手順3）。§10.1から来るESP32の再起動の後は、ESP32が前のPi sessionを覚えていないので、最初の`hello`は置き換えにならず止めない。止めた後は、ESP32を起動し直すまで新しいmotionを受けない。
 4. ESP32がACKを返す。ESP32は、この確立からPi commandの受理とeventの送出を始め、通信断の見張りを始める（§5.1、§5.7）。
 5. PiがACKのenvelopeからESP32の`sid`を覚える。`boot`で既に覚えていれば、その`sid`と照らし、違えばprocessを終える（§4.1）。
-6. Piが§10.1の手順4〜8（`get_status`、実stateとdesired stateの比較、安全な状態設定command、古いrelative motionを再実行しないこと）へ進む。`get_status`は、`boot`と`hello`のACKのうち先に届いた方で1回だけ送る。
+6. Piが§10.1の手順4〜8（`get_status`、実stateとdesired stateの比較、安全な状態設定command、古いrelative motionを再実行しないこと）へ進む。`get_status`は、この`hello`の`ok`のACKで1回だけ送る。
 
 `hello`が失われた場合、PiはACK timeoutごとに同じ`(sid, id)`で再送し、回数の上限を超えたらprocessを終える（§3.1）。ESP32は`hello`を受けるまでPiの通常commandを`stale_session`で拒否し、Piは通常commandの`stale_session`でもprocessを終える。未知の`sid`を見ただけで切り替えてはならない（§5.1）。
 
@@ -1090,7 +1090,7 @@ Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定
 | 2026-10-28 | Draft 2 servo.limiter | [Issue #19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)。§4.6の`status.payload.servo`へ、省略可の`limiter`（`LimiterCounters`の8 counter）を足した。省略は「limiterが無い」、全て0は「limiterがあり作用が1度も無い」である。**これは`status`のwire format変更である。**旧schemaの`status`は`limiter`を持たず、新schemaでも省略として受理される（旧→新は互換。**ただし、state名が16 byte以下の旧形に限る。**17〜32 byteのstate名は新schemaで拒否される。そのような名前を出す実装は、本repositoryに無い）。新schemaの`limiter`を持つ`status`を、`limiter`を知らない旧実装がdecodeすると未知fieldとして無視される（§3）。行の上限に収めるため、`status`のstate名のbyte上限を32から16へ下げた（`limits::MAX_STATE_NAME_BYTES`）。既知のstate名の最長は9 byteで、既存のfixtureとfirmwareが出す名前は影響を受けない。Draft schemaは互換性の対象外であり`v`は上げない。`PROTO-TBD-006`は確定していない |
 | 2026-11-21 | Draft 2 link loss timeout | [Issue #20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)。§5.7の`ping`の間隔とESP32のloss timeoutを、[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)の実測から決めて書いた（loss timeoutの値は[HW-TBD-017](../hardware/tbd-register.md)）。ESP32が見張りを始めるのを、`hello`による確立から`boot`の確立へ移した。§13の`PROTO-TBD-010`の行を合わせた。heartbeatの方式は案のままである。**wire formatは変えていない** |
 | 2026-12-07 | Draft 2 shared fixture scope | [Issue #999](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/999)。§12.1の5群のうち、共有fixtureとして持つのをSchema、Framing／parse、Duplicate replayの3群とし、Duplicate replay群（`duplicate.json`）とenvelopeの整数の最小値のcaseを足した。Session判定群は各側のtestが持ち、Budgetと応答の群は値の確定まで作らないとした（担当としていた#12はclose済み）。`v: 1`を確定版とする条件をこれに合わせた。`PROTO-TBD-016`の行も合わせた。**wire formatは変えていない。**送信側の`encode_line`が、受信側が`unsupported_version`で拒む`v`のframeを送らなくなった（受信側の動作は変えていない） |
-| 2026-12-13 | Draft 2 no boot ack | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP3・P4。ESP32は`boot`を起動後に1回だけ送り、ACKを求めず再送しない。Piは`boot`へACKを返さず、ESP32の`sid`を`boot`か`hello`のACKの先に届いた方で覚え、別の`sid`を見たらprocessを終える。ESP32は`stale_session`で`sid`を選び直さない。Piは通常commandの`stale_session`でprocessを終える。ESP32のPi sessionは`hello`だけで確立し、`play_motion`・`show_text`の受理、eventの送出、通信断の見張りはその確立から始める。ESP32が保持する処理済みの結果は`hello`だけとし、duplicate履歴と`duplicate.json`を除いた（`play_motion`は受けた最大の`id`だけを持つ）。§3.1・§4.1・§5.1・§8・§9・§10・§12を合わせ、`PROTO-TBD-017`を閉じた。**wire formatは変えていない** |
+| 2026-12-13 | Draft 2 no boot ack | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP3・P4。ESP32は`boot`を起動後に1回だけ送り、ACKを求めず再送しない。Piは`boot`へACKを返さず、ESP32の`sid`を`boot`か`hello`のACKの先に届いた方で覚え、`get_status`は`hello`の`ok`のACKで送り、別の`sid`を見たらprocessを終える。ESP32は`stale_session`で`sid`を選び直さない。Piは通常commandの`stale_session`でprocessを終える。ESP32のPi sessionは`hello`だけで確立し、`play_motion`・`show_text`の受理、eventの送出、通信断の見張りはその確立から始める。ESP32が保持する処理済みの結果は`hello`だけとし、duplicate履歴と`duplicate.json`を除いた（`play_motion`は受けた最大の`id`だけを持つ）。§3.1・§4.1・§5.1・§8・§9・§10・§12を合わせ、`PROTO-TBD-017`を閉じた。JSONの形は変えていないが、確立の手順が変わったので、firmwareとPiは同じrevisionで更新する（§11） |
 
 ### Draft schemaの互換性
 
