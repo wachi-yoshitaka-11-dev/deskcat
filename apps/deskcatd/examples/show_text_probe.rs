@@ -10,7 +10,8 @@
 //! 1. portを開き、`hello`（`Startup`）を送る。再接続はしない（切断したら失敗で終わる）。
 //! 2. この実行体の`hello`が`ok`でACKされてから（仕様§10.2。その直後の`get_status`は`handle_frame`が送る）
 //!    `show_text`を**1件だけ**送る。その前には送らない（`boot`でESP32の`sid`を覚えただけでは、ESP32がまだ
-//!    `hello`を処理しておらず`stale_session`になりうる）。
+//!    `hello`を処理しておらず`stale_session`になりうる）。`hello`は送り直さないので、そのACKが失われたら
+//!    送らずに失敗で終わる。
 //! 3. `show_text`へのACK（`ok`または`rejected`）を相関したら、その内容を1行で表示して終わる。
 //!    `rejected`も「ACKを得た」であり、終了codeは0である。拒否が期待どおりかは、呼び出し側が
 //!    表示された`code`で判断する。ACK timeoutでは同じ`id`で再送する（仕様§9）。再送予算を使い切るか
@@ -212,7 +213,7 @@ fn hello() -> Message {
 /// `show_text`を1件だけ送る状態。結果が決まったら`Finished`で止まる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
-    /// ESP32の`sid`を覚えるのを待っている。
+    /// この実行体の`hello`が`ok`でACKされるのを待っている。
     WaitSession,
     /// `show_text`を送り、ACKを待っている（`id`）。
     Sent(u32),
@@ -568,7 +569,7 @@ fn finish(session: &Session, probe: &Probe, started: Instant) -> ExitCode {
             ExitCode::FAILURE
         }
         (Step::WaitSession, _) => {
-            log::error!("show_text_result: ESP32のsidを覚えられず、送らなかった");
+            log::error!("show_text_result: helloがokでACKされず、送らなかった");
             ExitCode::FAILURE
         }
         (Step::Sent(_), _) | (Step::Acked, None) => {
