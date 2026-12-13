@@ -15,16 +15,12 @@
 //! **serial linkの断（EOF、切断のI/O error、致命的なI/O error）は、すべてprocessの終了（75）で扱う。**
 //! 再接続も、`port_reopen`の`hello`も持たない。supervisorが新しい`sid`でprocessを起動し直し、
 //! §10.2の手順に入る（§3は「protocolはその再起動の自動化を禁じない」とする）。
-//! §10.1は、serial linkが繋がり直しただけでESP32 processが再起動していない場合を、ESP32の再起動の
-//! 手順に入れず、Piは現在のESP32 sessionとduplicate履歴を保持する、と定める。その理由は
-//! 「link断を再起動と誤って扱うと、動作中のmotionを不要に停止し、retryを二重実行に変える。」である。
-//! **この戒めの対象は、link断を「ESP32の再起動」と誤って扱うこと**であり、このprocessの設計は
-//! link断をESP32の再起動とは扱わない（ESP32 sessionは、process終了とともにPiの側で捨てる。ESP32は
-//! 再起動していないので、新しいPi processの`hello`の後に`boot`を再送する。§10.2手順5）。
+//! このprocessの設計はlink断をESP32の再起動とは扱わない（覚えたESP32の`sid`は、process終了とともにPiの側で捨てる。
+//! ESP32は再起動していないので`sid`は変わらず、新しいPi processは`hello`のACKからその`sid`を知る。§10.2）。
 //! **Pi自身のprocessの再起動**は、§10.2の手順（Piが再起動した場合）であり、§3は「protocolはその再起動の
 //! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32はPiの旧sessionをretiredにし、ESP32の起動後に
 //! 出力の口が一度でもmotionを受けていたならservoの出力を止める。止めた後は、ESP32を起動し直すまでmotionを受けない**
-//! （§10.2手順2〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`と再開の
+//! （§10.2手順2〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
 //! 待ちの状態が重なる組み合わせを持たない（2b-iの自己レビューで、この組み合わせから欠陥が続けて出た）。
 //!
 //! # 終了する場合（[`ExitReason`]）
@@ -32,10 +28,10 @@
 //! | 条件 | 終了コード | 根拠 |
 //! |---|---|---|
 //! | linkが切れた、または致命的なI/O errorで`Session`が停止した | 75 | 上の「linkの断は扱わない」 |
-//! | 確立済みのESP32 sessionから、別の`sid`の`boot`で遷移した | 75 | §10.1。ESP32が再起動した |
+//! | 覚えたESP32の`sid`と違う`sid`を見た（`boot`、ACK、`status`、event） | 75 | §10.1。ESP32が再起動した |
 //! | Piの`hello`が`stale_session`で拒否された | 75 | §3.1。`sid`の衝突。processの再起動で選び直す |
 //! | `hello`の同じ`(sid, id)`の再送（`rate_limited`の拒否の後、またはACKが無いとき）の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | §5.1。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
-//! | 再開の回数が上限（[`RESUME_LIMIT`]）を超えた | 75 | 下の「再開」 |
+//! | 通常command（`get_status`、`set_expression`、`show_text`、`ping`）が`stale_session`で拒否された | 75 | §10.2。ESP32がPiの`sid`を知らない（下の「`stale_session`」） |
 //! | `get_status`が無応答で取り下げられた連続の回数が上限（[`STATUS_RETRY_LIMIT`]）を超えた | 75 | 下の「応答が無いとき」 |
 //! | `Session`が停止した（`id`空間の枯渇） | 75 | §3。新しいsessionが要る。再起動が復帰の経路である |
 //! | Piの`hello`が上の以外の理由で拒否された、`get_status`が決まった拒否（下の表）を受けた、または`hello`をencodeできない | 1 | 設定か実装の誤り。決まった拒否は再送でも変わらない |
@@ -57,7 +53,7 @@
 //! | 結果 | `hello` | `get_status` | `set_expression` |
 //! |---|---|---|---|
 //! | `ok` | 確立を確かめた。stateを取り直す（§10.1手順4、§10.2手順6） | `status`を待つ。**待ちにtimeoutを持たない**（§5.6）。`status`がまだ要るあいだ、ACK timeoutと同じ間隔で、新しい`id`の`get_status`を送る（§5.6が許す。上限は置かない） | 反映済みとする |
-//! | `stale_session` | 終了75。`sid`の衝突（§3.1） | 再開（下記。§3.1、§10.2） | 再開。表情の内容は拒否されていない |
+//! | `stale_session` | 終了75。`sid`の衝突（§3.1） | 終了75（下記。§10.2） | 終了75（下記。§10.2） |
 //! | `rate_limited` | cooldownの後、**同じ`(sid, id)`**で再送。[`HELLO_RETRY_LIMIT`]の後は終了75（§5.1の拒否code表） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（§9）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
 //! | `busy` | 終了1（仕様が`hello`の再送を定めない） | cooldownの後、新しい`id`で再要求（上限は置かない。§7「待てば受け付けられる」） | cooldownの後、新しい`id`で再送（§7「待てば受け付けられる」）。`rate_limited`と同じ`TRANSIENT_RETRY_LIMIT`（3つのcodeで共有）の後は停止 |
 //! | `duplicate_expired` | 終了1 | cooldownの後、新しい`id`で再要求（結果が不明なだけで、状態を読むだけのcommand。§5.6） | cooldownの後、新しい`id`で再送。結果が不明なだけで、idempotent（§9）。上と同じ上限の後は停止 |
@@ -65,92 +61,43 @@
 //! | `unsupported_version`、`unknown_type`、`invalid_envelope`、`out_of_range`、`line_too_long`、`hardware_unavailable` | 終了1（`unsupported_version`は§5.1が終端。他は再評価しても変わらない拒否） | 終了1（同上） | 停止。`hardware_unavailable`は待っても受け付けられない（§7）。`unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。応答なしの行を参照 |
 //! | `code`が無い拒否 | 終了1 | 終了1（仕様は`code`を必須とする。違反は安全側に倒す） | 停止（仕様は`code`を必須とする。違反は安全側に倒す） |
 //! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。`rate_limited`と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（§5.1。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（§9）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（§9「診断を報告する」） |
-//! | 相関できず落ちる（`UnapprovedHelloAck`。§6） | 拒否のcodeは**届かない**（下記）。ESP32が応答したので、結果は不明のまま`hello`を済んだものとして扱い、再送しない | 該当しない | 該当しない |
 //!
 //! `get_status`の再要求が新しい`id`なのは、状態を読むだけで二重実行の問題が無いため（§5.6）。
 //! `set_expression`の再送が新しい`id`なのは、通常commandの`rate_limited`は最終的な拒否であり、改めて要求する
 //! 場合は新しい`id`を使うため（§9）。`hello`の`rate_limited`の再送とACKが無いときの再送だけが、同じ`(sid, id)`を扱う。
-//! `stale_session`の再開の`hello`は、新しい`id`である。
 //!
 //! # `ping`（生きている印。`PROTO-TBD-010`の案）
 //!
 //! ESP32は、現在のPi sessionのdecodeできたframeを受けるたびに通信の生存を記録する（Protocol §5.7）。Piは、
 //! 最後にframeを書き出してから[`PING_INTERVAL_MS`]（1000 ms。EXP-066）が空いたら`ping`を1つ送る。**間隔が`None`なら送らない**
 //! （testが差し替える場合）。`startup`の`hello`が済むまでは送らない。
-//! 結果は[`crate::disposition::disposition`]の`Request::Ping`に従う。`ok`は何もせず、`stale_session`は再開、
+//! 結果は[`crate::disposition::disposition`]の`Request::Ping`に従う。`ok`は何もせず、`stale_session`は終了、
 //! 他の拒否と無応答（再送の予算は`serial`が同じ`(sid, id)`で使う）は数えて次の間隔に任せる。
-//! 終了はしない。`ping`の結果で、表情や`get_status`の流れは変わらない。
+//! `stale_session`のほかは終了しない。`ping`の結果で、表情や`get_status`の流れは変わらない。
 //!
-//! # 再開（通常commandが`stale_session`で拒否された場合）
+//! # `stale_session`（通常commandが拒否された場合）
 //!
-//! §3.1は、`sid`の選び直しの規則について次のように定める。
-//! 「この規則は`hello`／`boot`自身が拒否された場合にだけ適用する。通常commandが`stale_session`で
-//! 拒否されたのは、そのsessionがまだ確立されていないという意味であり、衝突ではない。この場合は
-//! 現在の`sid`のまま`hello`から再開する（§10.2）。」
-//! **このときは終了しない。**同じ`sid`の`hello`を、**新しい`id`で**送り直す。
+//! 通常commandの`stale_session`は、ESP32がPiの`sid`を知らないという意味である（ESP32が再起動した、または
+//! `hello`が届いていない）。**このprocessは`hello`を送り直さずに終了し（75）、supervisorが新しい`sid`で
+//! 起動し直す**（§10.2）。`hello`は起動時の1回と、そのACKが無いときの同じ`(sid, id)`の再送だけである。
 //!
-//! **`reason`は`startup`である。`resync`と`port_reopen`は使えない。**
-//! 通常commandが`stale_session`になるのは、`sid`がESP32にとって未知か`retired`なときである。
-//! ESP32は`port_reopen`と`resync`の`hello`を`invalid_payload`で拒否し、未知の`sid`は`startup`だけを
-//! 遷移の候補にする（`deskcat_core::protocol::PiSession::handle_hello`）。`resync`ではsessionを確立できない。
-//! `startup`は、§5.1がPiのprocessを起動した直後に送るものとして定める`reason`である。
-//! このprocessは実際に起動していて、`sid`もこのprocessのものであり、ESP32が一度も受けていない
-//! だけなので、意味は事実と一致する。`sid`を選び直していないので、processが動き続けたまま
-//! 新しい`sid`を名乗ることを禁じる§3.1にも当たらない。**§3.1の「`startup`で再開してよいのは、
-//! processを再起動したとき、または運用者が明示的にsession resetを指示したときだけ」は、`reason`を`startup`へ
-//! 切り替えて新しい`sid`を名乗る経路を塞ぐ文脈にある。この再開の`hello`は、起動時に選んだ`sid`のまま送る。
-//! ただし、同じ`sid`の`startup`を新しい`id`でもう一度送る形は、仕様が例として挙げていない。通常commandの
-//! `stale_session`に「現在の`sid`のまま`hello`から再開する」（§3.1、§10.2）と、未知の`sid`は`startup`だけが
-//! 遷移の候補になる（`deskcat_core::protocol::PiSession::handle_hello`）ことの2つを、両方満たす形として採った解釈であり、仕様が明示的に許すと書いた形ではない。**
+//! # `hello`
 //!
-//! **前の`hello`のACKが届かなかったとき**は、仕様どおり同じ`(sid, id)`で再送する
-//! （§5.1が、処理済みの`startup`の`hello`を現在の`sid`で再送した場合は手順8で保持ACKを返すと定める。§12のfixture表「同一sessionでの`hello`再送」）。
-//! 「**拒否ACKが抑制または喪失した場合**も、送信側は`sid`を選び直さない（§3.1）。現在の`sid`のまま同じ`(sid, id)`で
-//! 有限のrecovery budget内で再送する。」に従い、ACK timeoutを待って再送し、`rate_limited`の再送と
-//! 同じ予算（[`HELLO_RETRY_LIMIT`]。暫定値で、`PROTO-TBD-011`の確定値ではない）を使い切れば終了する。
-//! **新しい`id`の`startup`は、ACKの喪失では送らない。**`hello`が既に処理済みで、ACKだけが失われていた場合に、
+//! **前の`hello`のACKが届かなかったとき**は、同じ`(sid, id)`で再送する（ESP32は処理済みの`hello`に保持したACKを返す。§5.1、§9）。
+//! ACK timeoutを待って再送し、`rate_limited`の再送と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了する。
+//! **新しい`id`の`startup`は送らない。**`hello`が既に処理済みで、ACKだけが失われていた場合に、
 //! 「`startup`なのに`sid`が現在のPi sessionと同じ」（§5.1の整合規則）で`invalid_payload`になるためである。
 //! `serial`の`PeerSession::note_hello_sent`は`hello`を自動再送の対象にしないが、それは
 //! `serial`の側の取り決めであり、`deskcatd`が自分で`Session::resend`で同じ`(sid, id)`を再送することと
 //! 矛盾しない。
 //!
-//! **`hello`は同時に1つだけである（不変条件）。**新しい`hello`を送ってよいかは`Daemon::hello_gate`だけが決め、
-//! 起動時の`hello`も再開の`hello`も`queue_startup_hello`を通る。結果待ちの`hello`、または`rate_limited`の
-//! 再送待ちの`hello`があるあいだ（結果が確定するか、再送の予算を使い切るまで）は、再開が要ると
-//! 分かっても`resume_wanted`で見送る。その`hello`の結果が、`ok`なら見送りを解き（`status`を取り直す）、
-//! `stale_session`なら終了し、再送の予算（`rate_limited`とACKの喪失で共有）を使い切れば終了する。
-//! 新しい`id`の`startup`を出してよいのは、結果待ちの`hello`が無い状態で再開が要ったときだけである。
-//! `tests/daemon.rs`の`invariant_*`が、再開の要求と`hello`の各結果（`ok`、`rate_limited`、`stale_session`、
-//! 無応答）の交差を固定している。
-//!
 //! **起動直後の`hello`は、他のcommandより先に送る**（仕様は、Piがprocessを起動した直後に他のcommandより先に
-//! 一度送ることを求める）。**求めるのはこの場合だけであり、再開の`hello`は先であることを保証しない**（同じ周に積まれた`get_status`などの
-//! 再送が先に出ることがある。ESP32が余分に`stale_session`で拒否するだけで、`resume_wanted`が吸収する）。
-//! `Pi`が起動する前に`ESP32`が出した`boot`がportに残っていても、
-//! `step`は最初に`hello`を積み、その後で`boot`を処理する。`boot`へのACK（commandではない）と、確立に続く
-//! `get_status`は`hello`の後に出る。`hello`のACKは`boot`の後に届くが、最初の確立では`PeerSession`が`hello`の
-//! 待ちを残す（`serial`の`pending_hello`のdoc）ので、相関する。
-//! 先に`get_status`を送ると、ESP32が`stale_session`で拒否する往復が毎回起こる。
-//! `hello`のACKが続けて届く間に再開を重ねると、ESP32が既に現在のPi sessionとした`sid`への`startup`になり、
-//! §5.1の整合規則（`startup`なのに`sid`が現在のPi sessionと同じ）で`invalid_payload`になる。
+//! 一度送ることを求める）。`Pi`が起動する前に`ESP32`が出した`boot`がportに残っていても、
+//! `step`は最初に`hello`を積み、その後で`boot`を処理する。`get_status`は
+//! `hello`が`ok`でACKされてから出る。
 //!
-//! **再開に期限は持たない。**再開の`hello`のACKまでは、同じ`(sid, id)`の再送と[`HELLO_RETRY_LIMIT`]で既に有限である。
-//! `ok`のACKの後の`status`の待ちは、§5.6の「Piは、応答の`status`を待つtimeoutを持たない」がそのまま当たる区間
-//! であり、ここに例外のtimeoutを持ち込まない。`status`の行だけが失われ続けた場合は、通常の`status`の再要求
-//! （下の「応答が無いとき」）が続く。外から見えるようにするのは、`DaemonCounters::status_reasked`と`log`である。
-//! 起動からの期限（[`crate::watchdog::StartupWatchdog`]）は、sessionの確立と`hello`の結果がそろった時点で解除されるため、この待ち（確立の後）には当たらない。
-//! **再開の回数には上限を置く**（[`RESUME_LIMIT`]）。**暫定値であり、根拠は無い**。
-//! `PROTO-TBD-011`（「`stale_session`を契機とする選び直し回数の上限」「同一identityの最大retry回数」）の
-//! 確定値ではなく、その2つとは別の数である。回数を数える単位は「`status`を受けるまでの連続した再開」である。
-//!
-//! # 起動直後の`hello`の拒否は届かない
-//!
-//! Piの起動直後は、ESP32の`sid`が未承認である。`hello`へのACKは、`ok`でも拒否でも
-//! `serial`が`UnapprovedHelloAck`として受理しない（§6）ので、**拒否のcode（`stale_session`の
-//! 衝突を含む）はこのcrateに届かない。**ESP32が`boot`を再送すれば確立する（§10.2手順5）が、
-//! `hello`が拒否されていて`boot`も再送されなければ、確立しないまま動き続ける。この経路は
-//! 起動からの期限（[`crate::watchdog::StartupWatchdog`]）で受け持つ。確立と`hello`の結果がそろわないまま期限を
-//! 過ぎると、終了75にする（[`crate::runner::RunEnd::StartupDeadline`]）。期限の値は引数で与え、**根拠は無い**（`ESP32`の起動時間は未測定）。
+//! 起動からの期限（[`crate::watchdog::StartupWatchdog`]）は、ESP32の`sid`を覚えて`hello`の結果がそろった時点で解除されるため、
+//! 確立の後の待ちには当たらない。
 //!
 //! # ESP32が応答しないとき（起動の順は保証されない）
 //!
@@ -159,16 +106,13 @@
 //! **この待ちの長さは、`HELLO_RETRY_LIMIT`とACK timeoutの積（暫定値の組で、約2秒）であり、根拠は無い。**
 //! その後はsupervisor（systemdの`Restart=`）が新しい`sid`で起動し直すが、再起動の回数が`StartLimitBurst`に
 //! 達すると、ESP32が後から起動しても復帰しない。unit（`deploy/systemd/deskcatd.service`）の再起動の間隔と上限、
-//! および起動を待つ間隔は、unitが受け持つ。**起動の期限（引数）は、この待ちを延ばさない。**期限が約2秒より長ければ、`hello`に応答が無い場合は
-//! 上の約2秒で終わり、期限が効くのは、`hello`に応答があり（`UnapprovedHelloAck`を含む）、`boot`が来ない場合である。
-//! 期限が約2秒より短ければ、`hello`に応答が無い場合も、期限が先に終わらせる。
+//! および起動を待つ間隔は、unitが受け持つ。**起動の期限（引数）は、この待ちを延ばさない。**
 //! 起動の期限の値は、`deploy/systemd/deskcatd.service`の1か所に置く（このcrateとbinaryは、その値を持たない）。
 //!
 //! # 応答が無いとき
 //!
 //! `get_status`が`stale_session`でも`ok`でもなく、ACK timeoutと再送の予算を使い切って取り下げられた
-//! 場合は、`hello`を送り直さない（再開の根拠は`stale_session`であり、無応答ではない。ESP32が既に
-//! `hello`を処理していれば`invalid_payload`になる）。`get_status`を新しい`id`で送り直し、
+//! 場合は、`hello`を送り直さない（ESP32が既に`hello`を処理していれば`invalid_payload`になる）。`get_status`を新しい`id`で送り直し、
 //! 連続した回数が[`STATUS_RETRY_LIMIT`]を超えたら終了する。**この値は暫定であり、根拠は無い。**
 //!
 //! `ok`のACKの後に`status`が届かない場合は、**待ちにtimeoutを持たない**（§5.6の「Piは、応答の`status`を
@@ -186,8 +130,7 @@
 //! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。繰り返し届くeventは、
 //! [`crate::domain::Mind`]の同種eventの抑制と、`set_expression`を同時に1件しか応答待ちにしない
 //! こと（[`crate::expression_sync`]）の2段で抑える。**eventには`(sid, id)`のduplicate判定を
-//! 適用しない**（`serial`の`PeerSession::accept_event`が、eventの再送とduplicateの扱いを
-//! §9で未確定としている）。
+//! 適用しない。**
 //! **eventに特権的な動作（サーボ、電源、設定の変更）を繋ぐ前に（サーボは、送り始める前。
 //! `MOTION_CONFIG`を`Some`にする前）、送り手の認証の境界と、
 //! 繰り返し届くeventの扱いを決めること。**サーボは[`crate::motion`]の「値を入れる前に」が
@@ -214,12 +157,6 @@ use crate::disposition::{Answer, Disposition, Request, disposition};
 use crate::expression_sync::{ExpressionSync, SILENT_RETRY_LIMIT, from_status_name, to_wire};
 use crate::motion::{MOTION_CONFIG, MotionConfig, play_motion};
 
-/// 通常commandが`stale_session`で拒否されてから再開してよい回数。**暫定値。**
-///
-/// 根拠は無い。`PROTO-TBD-011`が未確定であり、同じ規則の別の数でもない（module docの「再開」）。
-/// 「有限である」という性質だけを満たす。確定したら値だけを置き換える。
-pub const RESUME_LIMIT: u32 = 3;
-
 /// `get_status`が無応答で取り下げられてから、送り直してよい連続の回数。**暫定値。**
 ///
 /// 根拠は無い。「有限である」という性質だけを満たす。`PROTO-TBD-011`の数ではない。
@@ -227,7 +164,7 @@ pub const STATUS_RETRY_LIMIT: u32 = 3;
 
 /// `hello`が`rate_limited`で拒否されてから、同じ`(sid, id)`で再送してよい回数。**暫定値。**
 ///
-/// §5.1は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。
+/// §5.1は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。ACKが無いときの再送も同じ予算を使う。
 pub const HELLO_RETRY_LIMIT: u32 = 3;
 
 /// `ping`（§5.7）を送る間隔（ms）。**`None`の間は`ping`を送らない。**
@@ -251,12 +188,12 @@ pub enum ExitReason {
     LinkLost,
     /// `get_status`が、決まった拒否（`stale_session`と一時的な拒否以外）を受けた。
     GetStatusRejected(Option<ErrorCode>),
-    /// 確立済みのESP32 sessionから、別の`sid`の`boot`で遷移した（§10.1）。
+    /// 覚えたESP32の`sid`と違う`sid`を見た。ESP32が再起動した（§10.1）。
     EspRebooted,
     /// Piの`hello`が`stale_session`で拒否された。`sid`の衝突（§3.1）。
     HelloCollided,
-    /// 再開の回数が[`RESUME_LIMIT`]を超えた。
-    ResumeExhausted,
+    /// 通常commandが`stale_session`で拒否された。ESP32がPiの`sid`を知らない（§10.2）。
+    StaleSession,
     /// `hello`の再送（`rate_limited`の拒否、またはACKの喪失）の回数が[`HELLO_RETRY_LIMIT`]を超えた。
     HelloRetryExhausted,
     /// `get_status`が無応答で取り下げられた連続の回数が[`STATUS_RETRY_LIMIT`]を超えた。
@@ -277,7 +214,7 @@ impl ExitReason {
             Self::LinkLost
             | Self::EspRebooted
             | Self::HelloCollided
-            | Self::ResumeExhausted
+            | Self::StaleSession
             | Self::StatusUnanswered
             | Self::HelloRetryExhausted
             | Self::SessionStopped(_) => EXIT_SESSION_REDO,
@@ -353,8 +290,6 @@ pub struct DaemonCounters {
     pub companion_bubbles_unsent: u64,
     /// 送る前に、次の`Companion`の吹き出しで置き換えられた吹き出しの数。
     pub speech_replaced: u64,
-    /// `stale_session`の後に始めた再開。
-    pub resumes: u64,
     /// `status`が届かない（または`get_status`が拒否された）ために、新しい`id`で送り直した回数。
     /// 失敗としては数えず、終了もしない（§5.6）。
     pub status_reasked: u64,
@@ -367,17 +302,6 @@ pub struct Identity {
     pub host: String,
     /// Host version／build identity。
     pub version: String,
-}
-
-/// 新しい`hello`を送ってよいか（[`Daemon::hello_gate`]）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum HelloGate {
-    /// 送る予定の`hello`がある。
-    Queued,
-    /// 結果待ちの`hello`、または`rate_limited`の再送待ちの`hello`がある。
-    Busy,
-    /// 送ってよい。
-    Free,
 }
 
 /// `Companion`とdaemonの境目の状態。
@@ -456,11 +380,6 @@ pub struct Daemon {
     hello_retries: u32,
     /// ACK timeout（ms）。送ってあるのにACKを受けていない`hello`を待つ長さ。
     ack_timeout_ms: u64,
-    /// `stale_session`を受けたが、先に送った`hello`のACKを待っているため再開を見送った。
-    resume_wanted: bool,
-    /// 確立したESP32 sessionの数。2回目で終了する。
-    esp_sessions_established: u32,
-    resume_attempts: u32,
     status_unanswered: u32,
     /// `get_status`の結果を待つ期限。`status`が届かない、または拒否された場合に、送り直す。
     status_watch_until: Option<u64>,
@@ -496,9 +415,6 @@ impl Daemon {
             hello_retry_due: None,
             hello_retries: 0,
             ack_timeout_ms,
-            resume_wanted: false,
-            esp_sessions_established: 0,
-            resume_attempts: 0,
             status_unanswered: 0,
             status_watch_until: None,
             exit: None,
@@ -574,8 +490,7 @@ impl Daemon {
     /// **1回だけ呼ぶ。**linkが切れたら再接続せずに終了する（module docの「linkの断は扱わない」）。
     pub fn on_connected(&mut self) {
         self.session.note_connected();
-        let queued = self.queue_startup_hello();
-        debug_assert!(queued, "起動直後は、結果待ちの`hello`は無い");
+        self.hello_to_send = Some(HelloReason::Startup);
     }
 
     /// `Session`の状態。
@@ -596,14 +511,12 @@ impl Daemon {
         self.peer.counters()
     }
 
-    /// 起動が済んだか。ESP32のsessionを1つ以上確立し、`hello`の結果（ACK、または相関できないACKの扱い）が出ている。
+    /// 起動が済んだか。ESP32の`sid`を覚え、`hello`の結果が出ている。
     ///
     /// 起動からの期限（watchdog）が使う。**時計は持たない**（期限の判断は呼び出し側のものである）。
     #[must_use]
     pub const fn startup_complete(&self) -> bool {
-        self.esp_sessions_established >= 1
-            && self.hello_msg.is_none()
-            && self.hello_to_send.is_none()
+        self.peer.esp32_sid().is_some() && self.hello_msg.is_none() && self.hello_to_send.is_none()
     }
 
     /// このdaemonのcounter。
@@ -644,8 +557,8 @@ impl Daemon {
     /// 1周進める。`now_ms`はprocess起動からの経過時間（単調。wall-clock timeではない）。
     pub fn step<T: Transport>(&mut self, transport: &mut T, now_ms: u64) -> Step {
         // **`hello`を、他のcommandより先に送る**（§5.1。「Piがprocessを起動した直後、およびserial portを
-        // 開き直した直後に、他のcommandより先に一度送信する」）。`boot`が先に届いていても、`boot`への
-        // ACK（commandではない）と、`boot`の確立に続く`get_status`は、この後に積まれる。
+        // 開き直した直後に、他のcommandより先に一度送信する」）。`boot`が先に届いていても、ESP32の`sid`を
+        // 覚えたことに続く`get_status`は、この後に積まれる。
         self.send_hello(now_ms);
         let mut frames: Vec<Frame> = Vec::new();
         let read = self.session.pump_read(transport, |outcome| {
@@ -671,9 +584,6 @@ impl Daemon {
 
         let outcomes = retry_due_requests(&mut self.session, &mut self.peer, now_ms);
         self.on_retry_outcomes(&outcomes);
-        if self.resume_wanted {
-            self.request_resume();
-        }
         self.retry_hello(now_ms);
         if self.status_watch_until.is_some_and(|until| now_ms >= until) {
             // `status`を待つのにtimeoutは持たない（§5.6）。欲しい表情と比べる`status`がまだ要るので、
@@ -720,22 +630,25 @@ impl Daemon {
 
     fn on_received(&mut self, received: Received, now_ms: u64) {
         match received {
-            Received::Boot(handled) => {
-                if matches!(handled.outcome, BootOutcome::Established { .. }) {
-                    self.esp_sessions_established += 1;
-                    if self.esp_sessions_established > 1 {
-                        log::warn!(
-                            "確立済みのESP32 sessionから別のsidへ遷移した。再起動を求める（§10.1）"
-                        );
-                        self.exit = Some(ExitReason::EspRebooted);
-                    }
-                }
+            Received::Boot(BootOutcome::Rebooted { previous, sid }) => {
+                log::warn!(
+                    "ESP32のsidが変わった（{previous}→{sid}）。ESP32が再起動したので、再起動を求める（§10.1）"
+                );
+                self.exit = Some(ExitReason::EspRebooted);
+            }
+            Received::Rejected {
+                type_str,
+                rejection: PeerRejection::Esp32SidChanged,
+            } => {
+                log::warn!(
+                    "覚えたESP32のsidと違うsidの{type_str}を受けた。ESP32が再起動したので、再起動を求める（§10.1）"
+                );
+                self.exit = Some(ExitReason::EspRebooted);
             }
             Received::Ack(correlated) => self.on_ack(&correlated, now_ms),
             Received::Status(accepted) => {
                 let reported = from_status_name(&accepted.status.display.expression);
                 if accepted.solicited {
-                    self.resume_attempts = 0;
                     self.status_unanswered = 0;
                     self.status_watch_until = None;
                 }
@@ -754,16 +667,6 @@ impl Daemon {
                     );
                 }
                 self.on_event(&frame.message, now_ms);
-            }
-            // ESP32のsidが未承認のため`hello`の結果としては受理されなかったが、ESP32は
-            // 応答した。ACKを待つ理由は無い（起動直後の通常の順序である）。
-            Received::Rejected {
-                rejection: PeerRejection::UnapprovedHelloAck,
-                ..
-            } => {
-                self.hello_sent = None;
-                self.hello_msg = None;
-                self.hello_retry_due = None;
             }
             // 拒否と未定義のtypeは、`serial`がlogとcounterへ残している。
             _ => {}
@@ -787,7 +690,7 @@ impl Daemon {
                 match disposition(Request::GetStatus, answer) {
                     // ACKの直後に`status`が届く（§5.6）。届かなければ送り直す。
                     Disposition::Proceed => self.status_watch_until = Some(cooldown_ends),
-                    Disposition::Resume => self.request_resume(),
+                    Disposition::ExitStale => self.exit_stale("get_status"),
                     // 待てば受け付けられる拒否。理由が解ける時間を待ってから、新しい`id`で送り直す。
                     Disposition::AskAgain => {
                         log::warn!("get_statusが拒否された。送り直す: code={:?}", ack.code);
@@ -800,25 +703,19 @@ impl Daemon {
                     }
                 }
             }
-            OutstandingKind::SetExpression => {
-                match disposition(Request::SetExpression, answer) {
-                    Disposition::Proceed => self.sync.acked_ok(ack.reply_to),
-                    // sessionが未確立なだけで、表情の内容は拒否されていない。再開の後に送り直す。
-                    Disposition::Resume => {
-                        self.sync.acked_stale(ack.reply_to);
-                        self.request_resume();
-                    }
-                    Disposition::RetryLater => {
-                        self.counters.set_expression_retried_later += 1;
-                        let retry_at = now_ms.saturating_add(self.ack_timeout_ms);
-                        self.sync.acked_retry_later(ack.reply_to, retry_at);
-                    }
-                    _ => {
-                        self.counters.set_expression_rejected += 1;
-                        self.sync.acked_rejected(ack.reply_to);
-                    }
+            OutstandingKind::SetExpression => match disposition(Request::SetExpression, answer) {
+                Disposition::Proceed => self.sync.acked_ok(ack.reply_to),
+                Disposition::ExitStale => self.exit_stale("set_expression"),
+                Disposition::RetryLater => {
+                    self.counters.set_expression_retried_later += 1;
+                    let retry_at = now_ms.saturating_add(self.ack_timeout_ms);
+                    self.sync.acked_retry_later(ack.reply_to, retry_at);
                 }
-            }
+                _ => {
+                    self.counters.set_expression_rejected += 1;
+                    self.sync.acked_rejected(ack.reply_to);
+                }
+            },
             OutstandingKind::ShowText => {
                 self.speech_in_flight = None;
                 match answer {
@@ -828,8 +725,7 @@ impl Daemon {
                     }
                     Answer::Rejected(Some(ErrorCode::StaleSession)) => {
                         self.counters.show_text_stale_sessions += 1;
-                        log::warn!("show_textがstale_sessionで拒否された。sessionを再開する");
-                        self.request_resume();
+                        self.exit_stale("show_text");
                     }
                     Answer::Rejected(Some(
                         code @ (ErrorCode::Busy
@@ -848,7 +744,7 @@ impl Daemon {
                 }
             }
             OutstandingKind::Ping => match disposition(Request::Ping, answer) {
-                Disposition::Resume => self.request_resume(),
+                Disposition::ExitStale => self.exit_stale("ping"),
                 Disposition::NextInterval => {
                     self.counters.ping_rejected += 1;
                     log::warn!("pingが拒否された。次の間隔で送る: code={:?}", ack.code);
@@ -863,13 +759,11 @@ impl Daemon {
         self.hello_sent = None;
         match disposition(Request::Hello, answer) {
             Disposition::Proceed => {
-                // 確立（または維持）を確かめた。現在の表示を取り直す（§10.1手順4、§10.2手順6）。
-                self.resume_wanted = false;
+                // 確立を確かめた。現在の表示の取り直し（§10.1手順4、§10.2手順6）は、このACKを相関したときに
+                // `serial`が`get_status`を送って済ませている。
                 self.hello_msg = None;
                 self.hello_retries = 0;
                 self.hello_retry_due = None;
-                self.sync.not_ready();
-                self.peer.mark_status_sync_pending();
             }
             Disposition::RestartCollision => {
                 log::error!(
@@ -1153,61 +1047,10 @@ impl Daemon {
         }
     }
 
-    /// **`hello`は同時に1つだけである**（不変条件）。新しい`hello`を送ってよいかを、ここだけで決める。
-    ///
-    /// 起動時の`hello`も再開の`hello`も、[`Self::queue_startup_hello`]を通る。`rate_limited`の
-    /// 再送（[`Self::retry_hello`]）は、結果待ちの同じ`hello`の再送であり、新しい`hello`ではない。
-    fn hello_gate(&self) -> HelloGate {
-        if self.hello_to_send.is_some() {
-            HelloGate::Queued
-        } else if self.hello_msg.is_some() {
-            // 結果が確定していない（ACKを待っている、または再送を待っている）。
-            HelloGate::Busy
-        } else {
-            HelloGate::Free
-        }
-    }
-
-    /// `startup`の`hello`を予約する。結果待ちの`hello`があれば予約せず、`false`を返す。
-    fn queue_startup_hello(&mut self) -> bool {
-        if self.hello_gate() != HelloGate::Free {
-            return false;
-        }
-        self.hello_to_send = Some(HelloReason::Startup);
-        true
-    }
-
-    /// 同じ`sid`の`startup`の`hello`を、新しい`id`で送り直す（module docの「再開」）。
-    ///
-    /// `hello`が1つ残っているあいだは、`resume_wanted`で見送る。その`hello`の結果が、見送りを解く
-    /// （`ok`）か、終了させる（`stale_session`、`rate_limited`の再送を使い切った場合）。
-    /// ACKが届かない場合は、`retry_hello`が同じ`(sid, id)`で再送し、予算を使い切れば終了する。
-    /// 新しい`id`の`startup`は、結果待ちの`hello`が無い状態になってから出す。
-    fn request_resume(&mut self) {
-        match self.hello_gate() {
-            // 送る予定の`startup`の`hello`が、再開を兼ねる。
-            HelloGate::Queued => return,
-            HelloGate::Busy => {
-                self.resume_wanted = true;
-                return;
-            }
-            HelloGate::Free => {}
-        }
-        if self.resume_attempts >= RESUME_LIMIT {
-            log::error!("再開の回数が上限（{RESUME_LIMIT}）に達した。再起動を求める");
-            self.exit = Some(ExitReason::ResumeExhausted);
-            return;
-        }
-        self.resume_attempts += 1;
-        self.counters.resumes += 1;
-        self.resume_wanted = false;
-        self.sync.not_ready();
-        let queued = self.queue_startup_hello();
-        debug_assert!(queued, "`hello_gate`はFreeである");
-        log::warn!(
-            "stale_sessionのため、同じsidのhello(startup)を新しいidで送り直す（{}/{RESUME_LIMIT}）",
-            self.resume_attempts
-        );
+    /// 通常commandが`stale_session`で拒否された。ESP32がPiの`sid`を知らないので、processを終える（§10.2）。
+    fn exit_stale(&mut self, request: &str) {
+        log::warn!("{request}がstale_sessionで拒否された。再起動を求める（§10.2）");
+        self.exit = Some(ExitReason::StaleSession);
     }
 
     fn send_hello(&mut self, now_ms: u64) {

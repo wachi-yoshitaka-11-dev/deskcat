@@ -14,8 +14,7 @@
 //! 1段は、画面の横幅いっぱいで[`BAND_ROWS`]行の帯1本、または四隅patternの要素1つである（`y_axis`だけは
 //! 破線1本ごとに1段とする）。
 //! 色を保つ間（[`config::DISPLAY_HOLD_MS`]）は描かず、締切だけを返す。main loopは
-//! 段と段の間に、heartbeat、health snapshot、Pi linkの受信と、budgetが残っている間の`boot`の
-//! 再送を回す（`crate::boot_session`。ACKを受けた後は再送しない）。**したがって、描画の間も
+//! 段と段の間に、heartbeat、health snapshot、Pi linkの受信を回す。**したがって、描画の間も
 //! heartbeatとPi linkの受信は止まらない見込みである。これはcodeの構造から導いたもので、実機では
 //! 確かめていない。**ほかの文書と注記は、この段落を参照する。
 //!

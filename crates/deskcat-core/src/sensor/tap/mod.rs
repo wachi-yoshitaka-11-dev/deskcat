@@ -147,7 +147,7 @@ pub enum Decision {
     Send,
     /// 保留した。[`TAP_CONFIRM_MS`]の間に接触が始まらなければ、[`TapFilter::on_tick`]が`Send`を返す（始まれば`DropTouch`）。
     Hold,
-    /// bootのACKを受けておらず、Piのsessionが確立していない。捨てる。保留中にsessionが入れ替わって（[`TapFilter::on_session`]。確立し直し済みの場合を含む）捨てた場合も、この扱いで数える。
+    /// `hello`でPiのsessionが確立していない。捨てる。保留中にsessionが入れ替わって（[`TapFilter::on_session`]。確立し直し済みの場合を含む）捨てた場合も、この扱いで数える。
     DropNoSession,
     /// タッチの接触中か、離れた直後である（[`touch_blocks_tap`]）。画面を撫でる力が加速度に伝わったtapとみなして（推定）捨てる。
     /// 保留中のtapが、待つ間に接触が始まって捨てられた場合も含む。
@@ -211,7 +211,7 @@ impl TapFilter {
         }
     }
 
-    /// tapを1回見つけたときに呼ぶ。`now_ms`はuptime、`session_established`は`boot`のACKを受けたか、
+    /// tapを1回見つけたときに呼ぶ。`now_ms`はuptime、`session_established`は`hello`でPiのsessionが確立しているか、
     /// `touch_blocks`は[`touch_blocks_tap`]の結果（タッチを読まないbuildは`false`）。
     /// `Send`を返したときだけ、送った時刻として記録する（`DropTouch`は記録しない）。保留する構成では、見つけたtapは`Hold`を返し、送るのは
     /// [`Self::on_tick`]である。最小間隔は、保留を始めるときに確かめる（保留中は2件目を捨てるので、送るときに破れることはない）。

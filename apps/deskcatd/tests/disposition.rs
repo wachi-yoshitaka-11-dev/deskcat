@@ -8,7 +8,7 @@ use deskcat_core::protocol::ErrorCode;
 use deskcatd::disposition::{Answer, Disposition, Request, disposition};
 
 use Disposition::{
-    AskAgain, ExitFatal, NextInterval, Proceed, RestartCollision, Resume, RetryHelloSameId,
+    AskAgain, ExitFatal, ExitStale, NextInterval, Proceed, RestartCollision, RetryHelloSameId,
     RetryLater, StopSending,
 };
 
@@ -58,7 +58,7 @@ fn expected_hello(code: ErrorCode) -> Disposition {
 
 fn expected_get_status(code: ErrorCode) -> Disposition {
     match code {
-        ErrorCode::StaleSession => Resume,
+        ErrorCode::StaleSession => ExitStale,
         ErrorCode::Busy | ErrorCode::RateLimited | ErrorCode::DuplicateExpired => AskAgain,
         ErrorCode::UnsupportedVersion
         | ErrorCode::UnknownType
@@ -73,7 +73,7 @@ fn expected_get_status(code: ErrorCode) -> Disposition {
 
 fn expected_set_expression(code: ErrorCode) -> Disposition {
     match code {
-        ErrorCode::StaleSession => Resume,
+        ErrorCode::StaleSession => ExitStale,
         ErrorCode::Busy | ErrorCode::RateLimited | ErrorCode::DuplicateExpired => RetryLater,
         ErrorCode::UnsupportedVersion
         | ErrorCode::UnknownType
@@ -108,7 +108,7 @@ fn every_code_for_every_request_has_the_documented_disposition() {
         assert_eq!(
             disposition(Request::Ping, rejected),
             if code == ErrorCode::StaleSession {
-                Resume
+                ExitStale
             } else {
                 NextInterval
             },
@@ -127,11 +127,11 @@ fn a_rejection_without_a_code_falls_to_the_safe_side() {
     assert_eq!(disposition(Request::Ping, rejected), NextInterval);
 }
 
-/// `Resume`を返すのは、通常commandの`stale_session`だけである（`hello`は返さない）。
+/// `ExitStale`を返すのは、通常commandの`stale_session`だけである（`hello`は返さない）。
 #[test]
 fn only_stale_session_on_a_command_resumes() {
     for code in ErrorCode::ALL {
-        let resumes = |request| disposition(request, Answer::Rejected(Some(code))) == Resume;
+        let resumes = |request| disposition(request, Answer::Rejected(Some(code))) == ExitStale;
         assert!(!resumes(Request::Hello));
         assert_eq!(resumes(Request::GetStatus), code == ErrorCode::StaleSession);
         assert_eq!(

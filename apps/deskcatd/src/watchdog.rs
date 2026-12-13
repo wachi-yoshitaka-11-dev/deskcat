@@ -1,15 +1,12 @@
 //! 起動からの期限（watchdog）。
 //!
-//! `ESP32`のsessionの確立（`boot`の受理）と、`hello`の結果がそろわないまま期限を過ぎたら、
-//! 外から見える形で終わらせる。`UnapprovedHelloAck`で`hello`の拒否が届かず、`boot`も再送されない場合
-//! （`daemon`のmodule docの「起動直後の`hello`の拒否は届かない」）を閉じる。
+//! ESP32の`sid`を覚えることと、`hello`の結果がそろわないまま期限を過ぎたら、
+//! 外から見える形で終わらせる。
 //!
 //! **時計を持たない。**呼び出し側が起動からの経過msを渡す（`Daemon::step`と同じ）。
 //! **値を持たない。**期限は引数で与えられる（`cli`）。
 //!
-//! **解除は1回だけで、戻さない。**完了した後に再開などで`hello`が再び未解決になっても、判定しない。
-//! 再開の回数は`RESUME_LIMIT`などが既に有限にしており、`daemon`のmodule docが「再開に期限は持たない」と
-//! 定めている。
+//! **解除は1回だけで、戻さない。**
 //!
 //! 期限を過ぎたことは[`crate::daemon::ExitReason`]に足さない。終了コードは
 //! [`crate::daemon::EXIT_SESSION_REDO`]（75）で、[`crate::runner::RunEnd::StartupDeadline`]が持つ。

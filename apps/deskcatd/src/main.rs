@@ -123,7 +123,7 @@ fn main() -> ExitCode {
     let started = Instant::now();
     let daemon = Daemon::new(
         Session::new(config, sid),
-        PeerSession::new(args.duplicate_policy.clone()),
+        PeerSession::new(),
         Mind::new(Timing::MVP, Millis(0)),
         Identity {
             host: "deskcatd".to_owned(),

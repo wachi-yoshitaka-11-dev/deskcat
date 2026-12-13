@@ -3,8 +3,8 @@
 //! **domain動作を含めない。**感情、性格、行動判断、独り言はここに入らない。
 //! 公開するのはconnection stateとcounterだけである。
 //!
-//! session遷移の確定、duplicate履歴、受理budgetは**この層では扱わない**。
-//! sessionの判定とduplicate履歴は`peer`が持つ。受理budgetとsession遷移budgetは未確定で、
+//! ESP32の`sid`の判定と受理budgetは**この層では扱わない**。
+//! ESP32の`sid`の判定は`peer`が持つ。受理budgetとsession遷移budgetは未確定で、
 //! 実装していない（`PROTO-TBD-012`。`peer`のmodule doc）。
 
 use core::time::Duration;

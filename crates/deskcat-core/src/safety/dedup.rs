@@ -1,71 +1,34 @@
-//! 同じcommandの再送でmotionを二重に始めない層。
+//! 同じcommandの再送や古いcommandでmotionを二重に始めない層。
 //!
 //! # 範囲
 //!
-//! [`MotionDedup::admit_once`]は、現在のsessionの`id`ごとに、`admit`（既存のdedup host testでは
-//! [`crate::safety::Limiter::admit`]、将来のfirmwareのservo経路では`LimitedServo::admit`）を
-//! **高々1回**しか呼ばない。現在のfirmwareは[`crate::safety::MotionDispatch`]経由で使い、
-//! 空catalogのため`LimitedServo`を呼ばない。
-//!
-//! - 初めての`id`（[`Lookup::New`]）: `admit`を1回呼び、結果を**`Ok`でも`Err`でも**記録する
-//! - 処理済みの`id`（[`Lookup::Replay`]）: `admit`を呼ばず、記録した結果を返す
-//! - 履歴から失われた`id`（[`Lookup::Expired`]）: `admit`を呼ばず、`duplicate_expired`で拒否する
-//!
-//! 根拠はProtocol §9の「ESP32は直近に処理した`(sid, id)`とresultを保持する」
-//! 「Duplicateには…保持したresultのreplay経路を使い、非idempotentな動作を再実行しない」
-//! 「Relativeまたは名前付きの物理motionにはduplicate suppressionが必要である」である。
+//! [`MotionDedup::admit_once`]は、現在のsessionで受けた最大の`id`（high-water mark）を1つ持ち、
+//! それより大きい`id`のときだけ`admit`を呼ぶ。`id`が最大以下なら`admit`を呼ばず、`duplicate_expired`で拒む。
+//! `admit`の結果は**`Ok`でも`Err`でも**最大の`id`を進める（拒否を再送で二重に数えないため）。
+//! Piは`play_motion`を再送しないので、同じ`id`が届くのは遅れた行か重複した行である。前の結果は返さない。
 //!
 //! **wireの`play_motion`の受信と振り分けは含まない。**それはfirmwareの`pi_link.rs`が行い、
-//! [`crate::safety::MotionDispatch`]がcatalogを引いてから`admit`のclosureを呼ぶ
-//! （受け入れる名前と上限は未決である。Protocol §5.3と`PROTO-TBD-008`）。
-//!
-//! `Expired`の扱いは[`DuplicateHistory`]のdocとProtocol §9による（受け入れ前の`TBD`が残っている）。
-//!
-//! # 拒否も記録する
-//!
-//! 記録しないと、再送のたびに`admit`が走り、rejection counterを二重に数える。
-//!
-//! [`crate::safety::Limiter::admit`]が返す拒否（`UnknownMotion`、`NonFiniteTarget`、`TargetOutOfHardRange`）は、どれも最終的な拒否であり、記録する。§8が記録しないと
-//! 定めるのは`hello`／`boot`の`rate_limited`だけで（手順9）、motionはそれに当たらない。
-//! §8の手順10は、`play_motion`の`busy`を最終拒否結果として保存すると定める。占有の判定は
-//! 呼び出し側が行い、この層は判定しない。**保存するのはこの層である。**`admit`のclosureが返した拒否
-//! （[`crate::safety::Rejection::Busy`]を含む）を、種類を問わず記録して同じ`id`の再送へ再生する
-//! （再送で占有を再評価しない、§9）。
+//! [`crate::safety::MotionDispatch`]がcatalogを引いてから`admit`のclosureを呼ぶ。
 //!
 //! # 所有者との分担
 //!
 //! keyは`id`だけである。**`sid`が現在のsessionであることの照合と、session遷移を確定した
-//! ときの[`MotionDedup::clear`]は、所有者（firmwareのsession）が行う**
-//! （[`DuplicateHistory`]のdocと同じ分担。§8手順8、§9）。retiredな`sid`は照会の前に
-//! `stale_session`で拒否されるので、ここへは届かない。
-//!
-//! # 時刻
-//!
-//! `now_ms`は単調に増加する値を渡す（[`DuplicateHistory::record`]の契約）。firmwareでは
-//! `std::time::Instant`（`CLOCK_MONOTONIC`）から取る前提である（firmwareの`pi_link.rs`は`Health::uptime_ms`を渡す）。
-//! 時刻が戻った場合の振る舞いは、[`DuplicateHistory::record`]のdocと`tests/safety_dedup.rs`のtest 9による。
-//!
-//! # 値を持たない
-//!
-//! 保持件数と保持期間（`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側が渡す。
-//! **defaultを持たない。**
+//! ときの[`MotionDedup::clear`]は、所有者が行う**。
 
-use crate::protocol::{DuplicateHistory, DuplicatePolicy, ErrorCode, Lookup};
+use crate::protocol::ErrorCode;
 
 use crate::safety::limiter::Rejection;
 
 /// [`MotionDedup::admit_once`]の結果。
 ///
-/// **`#[non_exhaustive]`にしない。**[`Lookup`]と同じ理由である。別のcrate（firmware）の
-/// `match`が網羅的であることを保ち、種類を足したときにcompileで止めるためである。
+/// **`#[non_exhaustive]`にしない。**別のcrate（firmware）の`match`が網羅的であることを保ち、
+/// 種類を足したときにcompileで止めるためである。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DedupOutcome {
-    /// 初めての`id`だった。`admit`を1回呼び、その結果を記録した。
+    /// 最大より大きい`id`だった。`admit`を1回呼び、その結果を返した。
     Admitted(Result<(), Rejection>),
-    /// 処理済みの`id`だった。`admit`を呼ばず、記録した結果を返した。
-    Replayed(Result<(), Rejection>),
-    /// 履歴から失われた`id`だった。`admit`を呼ばずに拒否した（`duplicate_expired`）。
-    Expired,
+    /// 最大以下の`id`だった。`admit`を呼ばずに拒んだ（`duplicate_expired`）。
+    NotNewer,
 }
 
 impl DedupOutcome {
@@ -73,54 +36,44 @@ impl DedupOutcome {
     #[must_use]
     pub const fn code(self) -> Option<ErrorCode> {
         match self {
-            Self::Admitted(Ok(())) | Self::Replayed(Ok(())) => None,
-            Self::Admitted(Err(rejection)) | Self::Replayed(Err(rejection)) => {
-                Some(rejection.code())
-            }
-            Self::Expired => Some(ErrorCode::DuplicateExpired),
+            Self::Admitted(Ok(())) => None,
+            Self::Admitted(Err(rejection)) => Some(rejection.code()),
+            Self::NotNewer => Some(ErrorCode::DuplicateExpired),
         }
     }
 }
 
-/// 現在のsessionのmotion commandの重複を判定し、`admit`を高々1回だけ呼ぶ（module doc参照）。
-#[derive(Debug)]
+/// 現在のsessionで受けた最大の`id`を持ち、`admit`を新しい`id`でだけ呼ぶ（module doc参照）。
+#[derive(Debug, Default)]
 pub struct MotionDedup {
-    history: DuplicateHistory<Result<(), Rejection>>,
+    highest: Option<u32>,
 }
 
 impl MotionDedup {
-    /// 保持件数と保持期間を受け取って作る。**defaultを持たない。**
+    /// まだ`id`を受けていない状態で作る。
     #[must_use]
-    pub fn new(policy: DuplicatePolicy) -> Self {
-        Self {
-            history: DuplicateHistory::new(policy),
-        }
+    pub const fn new() -> Self {
+        Self { highest: None }
     }
 
-    /// `id`が初めてなら`admit`を1回だけ呼び、結果を記録する（module doc参照）。
+    /// `id`が最大より大きければ`admit`を1回だけ呼び、最大を`id`へ進める（module doc参照）。
     ///
     /// `admit`が値（`Limiter::admit`の[`crate::safety::AdmittedTarget`]など）を返す場合は、
-    /// 呼び出し側がclosureの中で受け取る。**この層は結果の`Ok`／`Err`だけを記録する。**
-    /// Replayのときに、その値を返す手段が無いためである。
+    /// 呼び出し側がclosureの中で受け取る。
     pub fn admit_once(
         &mut self,
         id: u32,
-        now_ms: u64,
         admit: impl FnOnce() -> Result<(), Rejection>,
     ) -> DedupOutcome {
-        match self.history.lookup(id, now_ms) {
-            Lookup::New => {
-                let result = admit();
-                self.history.record(id, result, now_ms);
-                DedupOutcome::Admitted(result)
-            }
-            Lookup::Replay(result) => DedupOutcome::Replayed(*result),
-            Lookup::Expired => DedupOutcome::Expired,
+        if self.highest.is_some_and(|highest| id <= highest) {
+            return DedupOutcome::NotNewer;
         }
+        self.highest = Some(id);
+        DedupOutcome::Admitted(admit())
     }
 
-    /// 履歴を破棄する。**所有者が、異なる`sid`へのsession遷移を確定したときだけ呼ぶ**（§9）。
-    pub fn clear(&mut self) {
-        self.history.clear();
+    /// 最大の`id`を戻す。**所有者が、新しいsessionを確立したときだけ呼ぶ。**
+    pub const fn clear(&mut self) {
+        self.highest = None;
     }
 }

@@ -15,16 +15,11 @@
 //!   再接続の上限とrate limitを含む
 //! - 実serial portの上で[`Transport`]を満たす型（[`SerialDevice`]）。
 //!   `serial2`を使ってportを開き、切断のerrnoと読みのtimeoutを契約どおりに正規化する
-//! - ESP32 peer sessionの状態（[`PeerSession`]）。`boot`のsession遷移、duplicate履歴、
-//!   `hello`／`boot`以外の`stale_session`判定、Piが送った要求への応答の相関
-//!   （`apps/deskcatd/src/serial/peer.rs`）
-//! - 現在sessionのduplicate履歴（[`DuplicateHistory`]）。保持件数と保持期間
-//!   （`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側から受け取る。
-//!   **定義は`crates/deskcat-core/src/protocol/duplicate.rs`にある**（hostとfirmwareが
-//!   共用する）。[`duplicate`]はそのmoduleのre-exportである
+//! - ESP32 peer sessionの状態（[`PeerSession`]）。ESP32の`sid`の記録、`stale_session`判定、
+//!   Piが送った要求への応答の相関（`apps/deskcatd/src/serial/peer.rs`）
 //! - [`Session`]と[`PeerSession`]をまたいだ受信と送信の判断（[`handle_frame`]、
 //!   [`handle_boot`]、[`retry_due_requests`]）。受信frameの振り分け（`ack`の相関、
-//!   `status`の受理、現在sessionのeventの受け渡し）、`boot`確立後の`get_status`送出（§10.1 step1〜4）と、
+//!   `status`の受理、現在sessionのeventの受け渡し）、Piの`hello`の`ok`のACKの後の`get_status`送出（§10.1 step4）と、
 //!   ACK timeoutした要求の同一`id`再送（§9）に限る
 //!   （`apps/deskcatd/src/serial/coordinator.rs`）
 //!
@@ -46,8 +41,8 @@
 //!
 //! 再接続の回数上限とbackoff、送信queueの容量は**設定parameterとして受け取る。**
 //! [`ReconnectPolicy::provisional`]と[`SerialConfig::DEFAULT_OUTBOX_CAPACITY`]が
-//! 返す値は**暫定であり、確定値ではない。**正本は`PROTO-TBD-012`と`PROTO-TBD-017`で、
-//! いずれも負荷試験・reconnect試験待ちである。[`RetryPolicy::provisional`]の
+//! 返す値は**暫定であり、確定値ではない。**正本は`PROTO-TBD-012`で、
+//! 負荷試験・reconnect試験待ちである。[`RetryPolicy::provisional`]の
 //! `ack_timeout`も同様に暫定であり、正本は`PROTO-TBD-004`である。**`max_retries`は
 //! 確定値であり暫定ではない**（`RetryPolicy`のdoc参照）。
 //!
@@ -76,23 +71,20 @@
 pub mod config;
 pub mod coordinator;
 pub mod device;
-/// `deskcat_core::protocol::duplicate`のre-export。
-pub use deskcat_core::protocol::duplicate;
 pub mod ids;
 pub mod outbox;
 pub mod peer;
 pub mod session;
 pub mod transport;
 
-pub use config::{ConfigError, DuplicatePolicy, ReconnectPolicy, RetryPolicy, SerialConfig};
+pub use config::{ConfigError, ReconnectPolicy, RetryPolicy, SerialConfig};
 pub use coordinator::{Received, RetryOutcome, handle_boot, handle_frame, retry_due_requests};
 pub use device::{PORT_LOCKED_EXIT, SerialDevice};
-pub use duplicate::{DuplicateHistory, Lookup};
 pub use ids::{IdAllocator, IdSpaceExhausted};
 pub use outbox::{Enqueued, Outbox};
 pub use peer::{
-    AcceptedStatus, BootHandled, BootOutcome, CorrelatedAck, OutstandingAction, OutstandingKind,
-    PeerCounters, PeerRejection, PeerSession,
+    AcceptedStatus, BootOutcome, CorrelatedAck, OutstandingAction, OutstandingKind, PeerCounters,
+    PeerRejection, PeerSession,
 };
 pub use session::{ConnectionState, Pump, SendError, Session, SessionCounters, StopReason};
 pub use transport::{IoDisposition, Transport};

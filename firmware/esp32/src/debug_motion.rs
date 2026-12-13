@@ -5,7 +5,7 @@
 //! UART0のconsole（stdin）を別threadで読み、`MOTION <name> <target>`の形の行を main loop へ渡す。
 //! 行の読み方は`deskcat_core::safety::parse_debug_line`、判定は`crate::pi_link::PiLink::on_debug_line`を通る
 //! `deskcat_core::safety::MotionDispatch::handle_debug`である。**この module は読んで渡すだけで、
-//! `boot`の確立もcatalogも判定しない。**debug経路だけが飛ばせる検査は、Piのsession（`sid`）とduplicate（`id`）だけである
+//! catalogを判定しない。**debug経路だけが飛ばせる検査は、Piのsession（`sid`）とduplicate（`id`）だけである
 //! （`handle_debug`のdoc）。
 //!
 //! **このbuildもservoを駆動しない。**`LimitedServo`も`Limiter`も作らず、`Sg90`・LEDC・`SERVO-PWM`（GPIO27）にも

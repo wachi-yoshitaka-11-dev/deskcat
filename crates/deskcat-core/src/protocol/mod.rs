@@ -19,8 +19,6 @@
 //!   分割受信、1回のreadに含まれる複数line、CRLF、invalid UTF-8の分類、
 //!   oversize行の破棄と上限付きprefixからのidentity復元を含む
 //! - 共有conformance fixture（`crates/deskcat-core/tests/fixtures/`）
-//! - 現在sessionのduplicate履歴（§8手順8、§9、[`duplicate`]）。保持件数と保持期間
-//!   （`PROTO-TBD-005`）は[`DuplicatePolicy`]として呼び出し側から受け取り、値を持たない
 //! - ESP32 が持つ Pi peer の session の判定（`hello`・`ping`・`get_status`の受理、[`pi_session`]）
 //!
 //! 含まないもの:
@@ -28,11 +26,6 @@
 //! - serial deviceのopen、read／write、切断と再接続
 //! - Pi 側が持つ ESP32 peer の session state（`apps/deskcatd`の`serial`）、受理budget
 //! - hardwareに依存する値と処理
-//!
-//! duplicate履歴は、host（`apps/deskcatd`の`serial`）とfirmware（`crate::safety`経由）が同じ実装を使うために、
-//! このmoduleに置く。保持件数と保持期間は呼び出し側から受け取るので、`PROTO-TBD-005`の値を先取りしない。
-//! **履歴をいつ照会し、いつ破棄するか（session state）は、所有者（`apps/deskcatd`の`serial`の
-//! `PeerSession`、firmwareのsession）が持つ。**
 //!
 //! # 例
 //!
@@ -60,7 +53,6 @@
 //! ```
 
 pub mod decode;
-pub mod duplicate;
 pub mod envelope;
 pub mod error;
 pub mod framing;
@@ -71,7 +63,6 @@ pub mod prefix;
 pub mod receiver;
 
 pub use decode::{decode_line, encode_line};
-pub use duplicate::{DuplicateHistory, DuplicatePolicy, DuplicatePolicyError, Lookup};
 pub use envelope::{Envelope, Frame};
 pub use error::{DecodeError, ErrorCode};
 pub use framing::{Framed, LineFramer, Progress};

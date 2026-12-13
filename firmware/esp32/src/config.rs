@@ -266,9 +266,8 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// その1 byteが来た時点で満たされ即座に戻る。同じ`uart_read_bytes`を
 /// buffer全長で呼んだ場合は、要求量を満たすかtimeoutまで戻らない
 /// （hal側がこの2段構えを採る理由）ため、通常は小さい。**ただし`crate::pi_link::PiLink::on_bytes`の
-/// 処理中（応答の書き込みと、`reselect_sid`のNVS操作を含む）はこの`read`を呼ばないため、
-/// その間はring bufferが貯まり続ける。**このNVS操作の所要時間は未確認
-/// （下記）。
+/// 処理中（応答の書き込みを含む）はこの`read`を呼ばないため、
+/// その間はring bufferが貯まり続ける。
 ///
 /// **`read`と`read`の間にUART0へのdebug log出力も入る。**Pi linkを持つbuildも
 /// loggingを止めないためである（`crate::console`参照）。`bringup-display-13`付きbuildでは、
@@ -283,17 +282,15 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// 読みに行く間隔の最大値と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`、
 /// `crate::health::UartObservations`）。**eventが数えられなかった場合もありうる**（同関数のdoc）。
 ///
-/// **この値は理論値ではなく安全側の見込みである。**`boot`のACK（§6の例で約115 byte）に
-/// 続けて`get_status`等の別messageが即座に届く場合（`coordinator::handle_boot`が
-/// ACK後に同期送信する。`apps/deskcatd/src/serial/coordinator.rs`参照）を想定し、
+/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（§5.1）に
+/// 続けて`get_status`等の別messageが即座に届く場合（`apps/deskcatd/src/serial/coordinator.rs`参照）を想定し、
 /// hardware FIFO（128 byte）の4倍を確保して複数行分の余裕を見た。この余裕（4倍）は、
 /// main loopが次に`read`を呼ぶまで、受信bufferだけで溢れないための根拠である。
 /// **このring bufferが実機で溢れないことはbuildでは示せない。**実機確認の項目とする
 /// （`console.rs`のmodule doc参照）。**`generate_sid`が行うNVSへの書き込み・
 /// 消去（flash操作）の間、UART受信interruptが遅延・停止しうるかどうかは
-/// 確認していない。**`generate_sid`は起動直後の初回呼び出し（`main.rs`の
-/// `BootSession::start`の引数評価）でも、`reselect_sid`からの再呼び出しでも
-/// 同じ経路を通る。前者は`UartDriver`のinstall後に評価されるため、受信
+/// 確認していない。**`generate_sid`は起動直後に1回だけ呼ぶ（`main.rs`の
+/// `BootSession::start`の引数評価）。`UartDriver`のinstall後に評価されるため、受信
 /// interruptが有効な状態で発生する。書き込みは通常`set_u32`1回分だが、
 /// `EspDefaultNvsPartition::take()`が`ESP_ERR_NVS_NO_FREE_PAGES`／
 /// `ESP_ERR_NVS_NEW_VERSION_FOUND`を検知した場合は`nvs_flash_erase()`で

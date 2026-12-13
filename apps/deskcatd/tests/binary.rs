@@ -36,10 +36,6 @@ fn args(port: &str, baud: &str, deadline_ms: &str) -> Vec<String> {
         port,
         "--baud",
         baud,
-        "--duplicate-capacity",
-        "8",
-        "--duplicate-retention-ms",
-        "5000",
         "--startup-deadline-ms",
         deadline_ms,
         // 22:00〜07:00（JST）はCompanionが寝て、Mindの表情を出さない。実際の時刻に依存させない。
@@ -361,16 +357,28 @@ fn a_new_esp32_session_after_establishing_is_75() {
 }
 
 #[test]
-fn a_hello_ack_without_a_boot_ends_at_the_startup_deadline() {
+fn a_hello_ack_without_a_boot_completes_the_start() {
     let mut p = pty();
-    // 期限は、helloの予算（約2秒）より長くする。ACKを捨てる実装なら、期限より先にHelloRetryExhaustedで終わる。
+    // `boot`が失われても、helloのACKでESP32の`sid`を覚え、起動が済む。期限では終わらない。
     let child = spawn_on(&p, "5000");
     {
         let mut esp = Esp::new(&mut p.master);
         let (pi_sid, hello_id) = esp.hello();
         esp.send(ack(pi_sid, hello_id, AckStatus::Ok, None));
+        let _ = esp.read_until(|f| match f.message {
+            Message::GetStatus => Some(f.envelope.id),
+            _ => None,
+        });
     }
+    let Pty {
+        master,
+        _slave: slave,
+        ..
+    } = p;
+    drop(master);
+    drop(slave);
     let run = wait(child);
     assert_eq!(run.code, Some(75));
-    assert!(run.stderr.contains("StartupDeadline"), "{}", run.stderr);
+    assert!(run.stderr.contains("LinkLost"), "{}", run.stderr);
+    assert!(!run.stderr.contains("StartupDeadline"), "{}", run.stderr);
 }

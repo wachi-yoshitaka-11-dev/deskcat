@@ -3,9 +3,7 @@
 //! `TEST_`の値とmotion名はこのtestだけの入力であり、`servo-safety-limits.md`の`動作制限`表の
 //! `承認値`でもhard boundでもない。このfileの値を正本へ写さない。
 
-use core::time::Duration;
-
-use deskcat_core::protocol::{DuplicatePolicy, Frame, Message, decode_line};
+use deskcat_core::protocol::{Frame, Message, decode_line};
 use deskcat_core::safety::{
     Cap, CommandSource, ControlPeriod, DebugRefusal, DedupOutcome, Limiter, MotionCatalog,
     MotionDecision, MotionDispatch, MotionRequest, MotionSession, PositionRange, Rejection,
@@ -54,8 +52,7 @@ fn test_limiter() -> Limiter {
 }
 
 fn test_dispatch() -> MotionDispatch {
-    let policy = DuplicatePolicy::new(2, Duration::from_secs(1)).expect("test policy");
-    MotionDispatch::new(policy, MotionCatalog::new([TEST_MOTION]))
+    MotionDispatch::new(MotionCatalog::new([TEST_MOTION]))
 }
 
 /// Piの`play_motion`を、同じlimiterへ通す。**wireの`PlayMotion`はtargetを持たない**ため、
@@ -74,22 +71,15 @@ fn pi_play(
     let Message::PlayMotion(command) = message else {
         panic!("test line must be play_motion");
     };
-    dispatch.handle(
-        MotionSession::new(Some(10), true),
-        10,
-        id,
-        &command,
-        0,
-        |command| {
-            limiter
-                .admit(&MotionRequest {
-                    name: &command.name,
-                    target,
-                    source: CommandSource::Pi,
-                })
-                .map(|_| ())
-        },
-    )
+    dispatch.handle(MotionSession::new(Some(10)), 10, id, &command, |command| {
+        limiter
+            .admit(&MotionRequest {
+                name: &command.name,
+                target,
+                source: CommandSource::Pi,
+            })
+            .map(|_| ())
+    })
 }
 
 /// debugの1行を、同じlimiterへ通す。
@@ -198,8 +188,7 @@ fn debug_cannot_skip_the_catalog() {
     );
 
     // 空のcatalogでは、debugも全て拒否される。
-    let policy = DuplicatePolicy::new(2, Duration::from_secs(1)).expect("test policy");
-    let empty = MotionDispatch::new(policy, MotionCatalog::empty());
+    let empty = MotionDispatch::new(MotionCatalog::empty());
     let result = empty.handle_debug(true, TEST_MOTION, TEST_INSIDE, |_| {
         panic!("admit must not be reached with an empty catalog")
     });
@@ -209,9 +198,9 @@ fn debug_cannot_skip_the_catalog() {
     );
 }
 
-/// debugの指示はPiのduplicateの履歴に触れない。
+/// debugの指示はPiの最大の`id`を進めない。
 #[test]
-fn debug_does_not_touch_the_pi_duplicate_history() {
+fn debug_does_not_advance_the_pi_highest_id() {
     let mut dispatch = test_dispatch();
     let mut limiter = test_limiter();
 
@@ -225,37 +214,18 @@ fn debug_does_not_touch_the_pi_duplicate_history() {
     );
 }
 
-/// ESP32の`boot`がACKされていない間は、debugもPi由来と同じく`admit`へ届かない（Protocol §4.1の停止状態を含む）。
+/// `hello`でPi sessionが確立していない間は、debugも`admit`へ届かない（Protocol §4.1の停止状態を含む）。
 #[test]
-fn debug_is_refused_while_boot_is_not_established() {
+fn debug_is_refused_without_a_pi_session() {
     let dispatch = test_dispatch();
     let mut limiter = test_limiter();
     let result = dispatch.handle_debug(false, TEST_MOTION, TEST_INSIDE, |request| {
         limiter.admit(request).map(|_| ())
     });
-    assert_eq!(result, Err(DebugRefusal::BootNotEstablished));
+    assert_eq!(result, Err(DebugRefusal::NoPiSession));
     assert_eq!(
         limiter.counters(),
         deskcat_core::safety::LimiterCounters::default(),
         "a refused debug command does not reach the limiter"
     );
-
-    // Piの経路も、同じ状態で`admit`へ届かない（同じ基準である）。
-    let mut pi_dispatch = test_dispatch();
-    let line = format!(
-        r#"{{"v":1,"sid":10,"id":1,"ts_ms":0,"type":"play_motion","payload":{{"name":"{TEST_MOTION}","speed":0.5,"repeat":1}}}}"#
-    );
-    let Frame { message, .. } = decode_line(&line).expect("valid test wire line");
-    let Message::PlayMotion(command) = message else {
-        panic!("test line must be play_motion");
-    };
-    let decision = pi_dispatch.handle(
-        MotionSession::new(Some(10), false),
-        10,
-        1,
-        &command,
-        0,
-        |_| panic!("admit must not be reached before boot is established"),
-    );
-    assert_eq!(decision, MotionDecision::StaleSession);
 }

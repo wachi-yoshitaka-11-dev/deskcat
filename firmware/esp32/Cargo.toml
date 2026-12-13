@@ -61,7 +61,7 @@ bringup-led-514 = []
 # `bringup-display-13`とも組み合わせられる（その場合、bring-upが終わった後に
 # driverを手放さず、表情の描画へ渡す。bring-upの試験手順は変えない）。
 face-21 = []
-# ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読んで、bootのACK後に`tapped`を送る（`src/main.rs`）。
+# ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読んで、`hello`でPi sessionが確立した後に`tapped`を送る（`src/main.rs`）。
 # 製品buildもこの経路を持つ。`face-21`・`bringup-display-13`とも組み合わせられる。
 tap-21 = []
 # **製品build（featureなし）から、touchを読むことだけを外す。**`TOUCH-CS`（GPIO21）は、LCDを描く試験buildと同じ`IdleTouch`が出力Highにして保つ

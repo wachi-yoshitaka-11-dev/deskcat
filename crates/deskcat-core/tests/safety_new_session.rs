@@ -1,24 +1,17 @@
 //! 新しいPi sessionの確立で、servoを止める（`stop_on_new_session`）。
 //!
-//! `TEST_`の値とmotion名はこのtestだけの入力であり、`PROTO-TBD-005`／`008`の
-//! 確定値ではない。fakeの`Drive`は`stop`の回数と成否だけを持ち、servoの出力を試さない。
+//! motion名はこのtestだけの入力であり、`PROTO-TBD-008`の確定値ではない。fakeの`Drive`は`stop`の回数と成否だけを持ち、servoの出力を試さない。
 
-use core::time::Duration;
-
-use deskcat_core::protocol::{DuplicatePolicy, Frame, Message, decode_line};
+use deskcat_core::protocol::{Frame, Message, decode_line};
 use deskcat_core::safety::{
     Applied, DedupOutcome, Drive, MotionCatalog, MotionDecision, MotionDispatch, MotionSession,
     Rejection, stop_on_new_session,
 };
 
 const TEST_MOTION: &str = "test-relative";
-const TEST_CAPACITY: usize = 2;
-const TEST_RETENTION_MS: u64 = 1_000;
 
 fn dispatch() -> MotionDispatch {
-    let policy = DuplicatePolicy::new(TEST_CAPACITY, Duration::from_millis(TEST_RETENTION_MS))
-        .expect("test-only duplicate policy");
-    MotionDispatch::new(policy, MotionCatalog::new([TEST_MOTION]))
+    MotionDispatch::new(MotionCatalog::new([TEST_MOTION]))
 }
 
 /// `stop`の回数と、失敗させる回数だけを持つ。`stop`の後は`admit`を`Busy`で拒む（`ServoPath`と同じ）。
@@ -78,16 +71,15 @@ fn play(
         panic!("test line must be play_motion");
     };
     dispatch.handle(
-        MotionSession::new(Some(sid), true),
+        MotionSession::new(Some(sid)),
         envelope.sid,
         envelope.id,
         &command,
-        0,
         |_| admit(),
     )
 }
 
-/// 別のsessionを置き換えた確立では、`stop`を1回呼び、旧sessionの履歴を捨てる。
+/// 別のsessionを置き換えた確立では、`stop`を1回呼び、旧sessionの最大の`id`を戻す。
 #[test]
 fn a_session_that_replaces_another_stops_the_drive_and_clears_history() {
     let mut dispatch = dispatch();
@@ -103,7 +95,7 @@ fn a_session_that_replaces_another_stops_the_drive_and_clears_history() {
     );
     assert_eq!(drive.stops, 1);
 
-    // 同じ`id`でも、新しいsessionでは新しいcommandとして判定する（履歴を捨てた）。
+    // 同じ`id`でも、新しいsessionでは新しいcommandとして判定する（最大の`id`を戻した）。
     assert_eq!(
         play(&mut dispatch, 11, 1, || Ok(())),
         MotionDecision::Dedup(DedupOutcome::Admitted(Ok(())))
