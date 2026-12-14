@@ -39,7 +39,7 @@ openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
 openscad -D 'PART="block"' -o pi-header-block.stl      pi-header-block.scad
 ```
 
-ふたは、試し片で選んだ番号（`params.scad` の `LID_GROOVE_PICK`。下の「ふたの留め具」）の溝の幅で出る。今の番号は2番。
+ふたは、試し片で選んだ番号（`params.scad` の `LID_GROOVE_PICK`。下の「ふたの留め具」）の溝の幅で出る。番号を変えて刷り直すときは、セッションがこの値を変えて出す。
 
 ```bash
 openscad -D 'PART="lid"' -o body-lid.stl body.scad
