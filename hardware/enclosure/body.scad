@@ -558,32 +558,31 @@ module lid_skirt_chamfer(x0) {
         polygon([[0.01, 0.01], [-c, 0.01], [0.01, -c]]);
 }
 
-// 溝の幅を選ぶ試し片5つ。ふたの左の縁の断面（外の出っ張り・内の出っ張り・板）を長さ LID_TEST_L で切り、板だけを
-// 内の出っ張りより内へ LID_TEST_TAB 伸ばして、その内の縁に番号の数だけ切り欠きを切る（挟む面と出っ張りは削らない）。
-// 番号ごとに外の出っ張りの位置だけを変え、内の出っ張りは FIT の位置で同じ（溝の幅 ＝ WALL ＋ LID_GROOVE_EXTRA）。
-// ふたと同じく、板をベッドに着けて刷る向きで出す（出っ張りが上）。
+// 溝の幅を選ぶ試し片（帯）5つ。番号 n のふた（lid(n)）を、y が LID_TEST_Y0 から LID_TEST_L の所で前後に切り出した帯で、
+// 左右の壁の上の端を両方またぐ。溝の位置と幅は、ふたと同じ（左右とも壁の名目の位置の真ん中）。
+// 番号は、帯の前の縁の左右の真ん中に切る切り欠きの数（挟む面と出っ張りから離れた所）。
+// ふたと同じく、板をベッドに着けて刷る向きで出す（出っ張りが上）。帯は y の向きに LID_TEST_PITCH で並べる。
 module lid_test() {
-    for (n = [1 : len(LID_GROOVE_EXTRA)]) translate([(n - 1) * LID_TEST_PITCH, 0, 0]) lid_test_piece(n);
+    for (n = [1 : len(LID_GROOVE_EXTRA)]) translate([0, (n - 1) * LID_TEST_PITCH, 0]) lid_test_band(n);
 }
-module lid_test_piece(n) {
-    g = lid_test_gap(n);
-    x0 = -WALL - g - LID_SKIRT_T;
-    x1 = FIT + WALL + LID_TEST_TAB;
-    L = LID_TEST_L;
+module lid_test_band(n) {
     m = LID_TEST_MARK;
-    // 胴の座標で作り、板の上の面を z＝0 に下ろして上下を返す
-    translate([0, 0, BODY_IN.z + FLOOR]) mirror([0, 0, 1]) difference() {
-        union() {
-            translate([x0, 0, BODY_IN.z]) cube([x1 - x0, L, FLOOR]);
-            translate([x0, 0, BODY_IN.z - LID_SKIRT_D]) cube([LID_SKIRT_T, L, LID_SKIRT_D]);
-            translate([FIT, 0, BODY_IN.z - LID_LIP]) cube([WALL, L, LID_LIP]);
+    o = lid_overhang(n);
+    // 胴の座標で切り出し、x の軸の周りに 180° 回して上下を返す（板の上の面が z＝0、帯は y 0〜LID_TEST_L。番号の切り欠きは y＝LID_TEST_L の側）
+    translate([0, LID_TEST_Y0 + LID_TEST_L, BODY_IN.z + FLOOR]) rotate([180, 0, 0]) difference() {
+        intersection() {
+            lid(n);
+            translate([-WALL - o - 1, LID_TEST_Y0, BODY_IN.z - LID_LIP - 2]) cube([BODY_OUT.x + 2 * o + 2, LID_TEST_L, LID_LIP + FLOOR + 3]);
         }
-        translate([0, WALL + 1, 0]) lid_skirt_chamfer(-WALL - g);
-        for (k = [0 : n - 1]) translate([x1 - m[0], 2 + k * m[2], BODY_IN.z - 1]) cube([m[0] + 1, m[1], FLOOR + 2]);
+        for (k = [0 : n - 1]) translate([BODY_IN.x / 2 + (k - (n - 1) / 2) * m[2] - m[1] / 2, LID_TEST_Y0 - 1, BODY_IN.z - 1])
+            cube([m[1], m[0] + 1, FLOOR + 2]);
     }
 }
-assert(2 + (len(LID_GROOVE_EXTRA) - 1) * LID_TEST_MARK[2] + LID_TEST_MARK[1] <= LID_TEST_L - 1, "試し片の番号の切り欠きが、長さに収まらない");
-assert(LID_TEST_MARK[0] < LID_TEST_TAB, "番号の切り欠きが、内の出っ張りまで届く");
+assert(LID_TEST_Y0 >= 45 && LID_TEST_Y0 + LID_TEST_L <= BODY_IN.y - FIT - WALL - 5, "帯を切り出す所が、ふたの板だけの所に無い");
+assert((len(LID_GROOVE_EXTRA) - 1) * LID_TEST_MARK[2] + LID_TEST_MARK[1] < BODY_IN.x - 2 * (FIT + WALL) - 10, "番号の切り欠きが、内の出っ張りに近い");
+assert(LID_TEST_MARK[2] > LID_TEST_MARK[1] && LID_TEST_MARK[0] < LID_TEST_L / 2, "番号の切り欠きの大きさと間隔");
+assert(BODY_OUT.x + 2 * lid_overhang(len(LID_GROOVE_EXTRA)) <= BED.x && (len(LID_GROOVE_EXTRA) - 1) * LID_TEST_PITCH + LID_TEST_L <= BED.y,
+       "帯5本が、印刷できる大きさに収まらない");
 
 // servo の軸は SERVO_AXIS（左右の真ん中、前寄り。params.scad）。本体の長さは y の向きに置く（選択）。
 module servo_cutout() {
