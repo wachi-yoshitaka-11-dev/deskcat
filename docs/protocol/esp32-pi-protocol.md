@@ -927,21 +927,11 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 
 ## 12. 必須fixtureとtest
 
+test・fixtureのcaseが期待結果をすべて持つ項目は、[fixtureのREADME](../../crates/deskcat-core/tests/fixtures/README.md#protocolのtestの名前)の名前の表にある。この節には、testが期待結果の一部しか持たない項目と、testの無い項目を書く。
+
 次の共有fixture fileを作成する。
 
-- 受け入れるすべてのmessage type
 - 最小・最大の境界値
-- すべてのbyte境界で分割したmessage
-- 1回のreadに含まれる複数message
-- CRLF入力
-- Invalid UTF-8
-- Invalid JSON
-- Field不足
-- 不正なfield type
-- 未知のversion
-- 未知のtype
-- 最大値と同じ長さのline
-- 最大値を1 byte超えるline
 
 type固有payloadの値について、共有fixtureが固定するのは§8の手順7で受理・拒否する範囲である。手順7が持たない上限（§5.2の`transition_ms`、§5.4の`duration_ms`と、行数またはlayout処理量）は手順10の処理で適用する。
 
@@ -952,45 +942,36 @@ Session境界のfixtureは、遷移の有無で期待結果が逆になる。set
 | 有効な`hello`で遷移した後、新`sid`で`id`が旧sessionと重複するcommand | 新規commandとして実行する |
 | `hello`を経ずに`sid`だけが変化したcommand（ESP32が受ける） | `stale_session`で拒否し、sessionを変えない |
 | 直前の1件の`sid`からのmessage（ESP32が受ける） | `stale_session`で拒否する |
-| 直前の1件の`sid`で**以前処理済みだった**`hello`の`(sid, id)` | 直前の1件との一致だけで`stale_session`として拒否する。以前のACKを返さない |
 | 同一sessionでの`hello`再送（同じ`(sid, id)`） | 遷移せず、保持したACKを返す。送出は§8.2の上限に従う |
 | `hello`再送直後の非idempotent commandのretry | 二重実行しない |
 | ACK必須のcommandがtimeoutした（`hello`と`play_motion`以外） | 同一payload・同一`(sid, id)`で**1回だけ**再送する。2回目の再送を行わない（§9） |
 | その1回の再送にもACKが無い | 結果を**終端的に不明**として扱い、そこで停止する。安全側へ倒して診断を報告する |
 | 不明と判定した後に送信側が`get_status`を送る | 実stateの照会は行えるが、**その応答を根拠に自動再送しない**。新しい`(sid, id)`での自動再実行を発生させない |
 | 不明と判定した非idempotent commandを、別の明示的な要求として再発行 | 新しい`(sid, id)`の新規commandとして扱う。retryではないため1回制限を引き継がない |
-| Piが`play_motion`を送った | Piは追跡も再送もしない（§9） |
 | 同じ`(sid, id)`の`set_expression`・`show_text`・`ping`・`get_status`の再送（ESP32が受ける） | 結果を保持しないため、もう一度処理する（§9） |
 | 通常枠と予約枠を**どちらも**使い切った状態での`hello` | `rate_limited`で拒否し、session stateを変更しない |
 | 未対応`v`の`hello` | `unsupported_version`で拒否し、sessionを変えない |
 | payloadが不正な`hello`（`reason`が列挙外） | `invalid_payload`の拒否ACKを`(reply_sid, reply_to)`付きで返し、sessionを変えない |
 | `invalid_payload`／`unsupported_version`で拒否された`hello` | 送信側は**終端**として`hello`の送出を止め、`protocol_fault`で報告する。`sid`を選び直さず、motion commandも送らない（§5.1） |
-| `rate_limited`で拒否された`hello` | 終端ではない。cooldown経過後に**同じ`(sid, id)`で**再送する。`sid`を選び直さない |
 | `hello`が飽和中に`rate_limited`で拒否され、同じ`(sid, id)`でcooldown後に再送 | 拒否の結果を保持しないため、手順9でbudgetを再評価する。上限内なら受理する |
 | `play_motion`が`busy`で拒否された後に、占有が解けてから同じ`(sid, id)`を再送 | 占有を再評価せず、`duplicate_expired`で拒む。motionを開始しない。改めて要求する場合は新しい`id`を割り当てる |
 | 通常commandが`rate_limited`で拒否された | 送信側は最終の拒否として扱い、同じ`(sid, id)`を再送しない。cooldown後に再要求する場合は新しい`id`を割り当てる |
 | `hello`の拒否ACKが抑制または喪失した | 送信側は`sid`を選び直さず、同じ`(sid, id)`で回数の上限の内で再送する。ESP32はもう一度判定して拒否ACKを返す。上限を超えたらPiはprocessを終える |
 | 異なる`id`の不正な`hello`を送り続ける | 拒否ACKは集約せず、§8.2の送出上限の範囲で返す。超過分は抑制して`suppressed_responses`を増やす |
-| `rate_limited`で拒否された`hello`を回数の上限まで再送 | 上限を超えたらPiはprocessを終える。cooldown経過を理由に無期限へ再送しない |
 | `sid`または`id`を復元できない`hello` | 相関ACKを構成せず`parse_errors`を増やす。送信側は§3.1の回数の上限を超えたらprocessを終え、sessionを確立しないままmotion commandを送らない |
 | `sid`を変えた`hello`の連続送信（ESP32が受ける） | 遷移の上限とcooldownを持たない。遷移のたびに直前の1件の`sid`を入れ替え、出力の口がESP32の起動後に一度でもmotionを受け入れていたときはservoの出力を止める（§5.1の手順3）。起動後の最初の確立は、置き換えるsessionが無いので遷移に数えず、止めない |
 | 通常枠だけを使い切り、予約枠が残っている状態での`hello` | 予約分により受理される |
 | 受理上限に達した状態での処理済みの`hello`の再送 | `rate_limited`にせず、保持したACKを返す（手順8）。送出は§8.2の上限に従う |
 | 現在のcommandと`reply_to`は同じだが、`reply_sid`が旧sessionのACK | 現在のcommandのACKとして受理せず、現在のcommandは正しいACKを待つかtimeoutする |
-| `reply_sid`と`reply_to`が現在の未完了commandに一致し、envelopeの`sid`も現在の相手sessionであるACK | 対応するcommandのACKとして受理する |
 | 直前の1件の`sid`かつ未知typeのmessage | `unknown_type`で拒否する（手順7が先）。`stale_sessions`は増やさず`unknown_types`を増やす |
 | 新しい`sid`が直前の1件と衝突した`hello` | `stale_session`で拒否する。Piはprocessを終え、起動し直して新しい`sid`を選ぶ。同じ`sid`で再送しない |
 | `hello`への`stale_session`が送出上限で抑制されるか喪失する | Piは同じ`(sid, id)`で再送し、ESP32はもう一度判定して`stale_session`を返す。**明示的に`stale_session`を受信してから**processを終える。無応答のままなら回数の上限まで同じ`(sid, id)`で再送する |
 | 処理済みの`reason: startup`の`hello`のACKだけが失われ、送信側が現在の`sid`と同一`(sid, id)`で再送 | `reason`／`sid`の整合の判定より先に、保持したACKを返す。2回目の遷移、最大の`id`の戻し、motion停止は起きない |
 | 送信側の`id`が上限に達した状態 | 新しい`(sid, id)`を要する送出を止め、**予約しておいた上限値の`id`で`protocol_fault`をちょうど1件**報告する。**wrapさせず、`sid`も選び直さない。**未ACK messageの再送は同じ`(sid, id)`で継続してよい。復帰はprocess再起動または運用者の明示的なsession resetによる（§3、§3.1） |
-| 上限値の`id`が通常のmessageへ払い出された状態 | 送信側の採番が直列化されていない実装の誤りである。終端報告に使う`id`が残らない。§3の予約規則で防ぐ |
 | ESP32が受信した`boot`／Piが受信した`hello`（方向が逆） | `unknown_type`として扱う（ESP32は相関ACKで拒否し、Piは応答しない）。session遷移を行わない |
 | `reason`が`port_reopen`／`resync`の`hello` | ESP32は`invalid_payload`で拒否し、session stateを変更しない。直前の1件の`sid`なら、`reason`によらず先に`stale_session`で拒否する。現在の`sid`で、処理済みの`hello`と同じ`id`なら、`reason`によらず保持した`ok`のACKを返す（処理済みの再送。§5.1） |
 | `hello`でPi sessionが確立する前に、ESP32が`play_motion`・`show_text`を受けた | `stale_session`で拒否する。ESP32はeventを送らず、通信断の見張りも始めない（§5.1） |
-| PiがESP32の`sid`を覚える前に`boot`を受けた | `boot`の`sid`を覚える。ACKも`get_status`も返さない。`get_status`はPiの`hello`が`ok`でACKされてから送る（§4.1） |
-| PiがESP32の`sid`を覚える前に、Piの`hello`へのACKを受けた | ACKのenvelopeの`sid`を覚える。`ok`なら`get_status`を1回送る。後から届いた同じ`sid`の`boot`では送らない（§4.1） |
 | Piが、覚えたESP32の`sid`と違う`sid`の`boot`・ACK・`status`・eventを受けた | Piはprocessを終える（§10.1） |
-| 通常commandが`stale_session`で拒否された（Piが受ける） | Piはprocessを終える（§10.2）。同じ`sid`で`hello`を送り直さない |
 | Piがserial linkの切断を観測した | processを終了する。`port_reopen`／`resync`の`hello`は送らない。起動し直したprocessは新しい`sid`の`startup`の`hello`を送る（§5.1、§10.2） |
 
 `sid`は乱数を含みうるため、fixtureでも「古い`sid`」ではなく「直前の1件または未承認の`sid`」として記述する。値の大小に新旧の意味はない。
