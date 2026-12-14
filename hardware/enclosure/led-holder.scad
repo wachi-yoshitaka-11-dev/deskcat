@@ -4,7 +4,7 @@
 // LED の脚は、輪と裏の板の穴を通す。
 // 座標は胴の内側（params.scad。y は前の壁の内側から後ろが正）。刷るときは裏の板の後ろの面を下にする（筒の軸が縦）。
 //
-// 指の先の内の面は、胴の筒にかぶる長さ（LED_CLIP_LIP_L）だけ厚くする。かぶる所の内の径は LIP_D（LED_CLIP_LIP_D の段のどれか）。
+// 指の先の内の面は、胴の筒にかぶる長さ（LED_CLIP_LIP_L）だけ厚くする。かぶる所の内の径は LIP_D（LED_CLIP_LIP_D の段。今は 7.0 の1つ）。
 //
 // 出力（README の「出力」）：
 //   openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
@@ -12,7 +12,7 @@ include <params.scad>
 
 PART = "holder";
 RED_BORE = 6.4;  // 赤の穴の設計の径。LED_CLIP_BORE_RED のどれか
-LIP_D = 7.0;     // 指の先のかぶる所の内の径。LED_CLIP_LIP_D のどれか
+LIP_D = 7.0;     // 指の先のかぶる所の内の径。LED_CLIP_LIP_D の段
 $fn = 96;
 assert(abs(round(RED_BORE * 10) - RED_BORE * 10) < 1e-6 && (led_clip_red_window(RED_BORE) || RED_BORE / 2 <= led_clip_tube_r() - LED_CLIP_TUBE_GAP + 1e-6),
        str("RED_BORE が 0.1 刻みでないか、指の下の内の筒の肉が薄くなる：", RED_BORE));
