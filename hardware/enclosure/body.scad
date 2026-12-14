@@ -572,16 +572,24 @@ module lid_test_band(n) {
     translate([0, LID_TEST_Y0 + LID_TEST_L, BODY_IN.z + FLOOR]) rotate([180, 0, 0]) difference() {
         intersection() {
             lid(n);
-            translate([-WALL - o - 1, LID_TEST_Y0, BODY_IN.z - LID_LIP - 2]) cube([BODY_OUT.x + 2 * o + 2, LID_TEST_L, LID_LIP + FLOOR + 3]);
+            translate([-WALL - o - 1, LID_TEST_Y0, BODY_IN.z - max(LID_LIP, LID_SKIRT_D) - 2]) cube([BODY_OUT.x + 2 * o + 2, LID_TEST_L, max(LID_LIP, LID_SKIRT_D) + FLOOR + 3]);
         }
         for (k = [0 : n - 1]) translate([BODY_IN.x / 2 + (k - (n - 1) / 2) * m[2] - m[1] / 2, LID_TEST_Y0 - 1, BODY_IN.z - 1])
             cube([m[1], m[0] + 1, FLOOR + 2]);
     }
 }
-assert(LID_TEST_Y0 >= 45 && LID_TEST_Y0 + LID_TEST_L <= BODY_IN.y - FIT - WALL - 5, "帯を切り出す所が、ふたの板だけの所に無い");
+// ふたの前寄りの穴（servo の切り抜きと耳の下穴、線の切り込みと留め穴）の後ろの端の y。値が TBD なら数えない
+function lid_holes_back_y() = let(
+        off = need(SG90_SHAFT_OFFSET, "SG90_SHAFT_OFFSET"), pitch = need(SG90_EAR_HOLE_PITCH, "SG90_EAR_HOLE_PITCH"),
+        w = need(CABLE_SLIT_W, "CABLE_SLIT_W"))
+    max(concat([0],
+        is_undef(off) ? [] : [SERVO_AXIS.y - off + SG90_B / 2 + BOARD_GAP],
+        is_undef(off) || is_undef(pitch) ? [] : [SERVO_AXIS.y - off + pitch / 2 + SG90_EAR_PILOT_D / 2],
+        is_undef(w) ? [] : concat([SERVO_AXIS.y + LID_SLIT_Y + w / 2], [for (p = lid_tie_holes(w)) SERVO_AXIS.y + p.y + LCD_TIE_HOLE_D / 2])));
+assert(LID_TEST_Y0 >= lid_holes_back_y() + 5 && LID_TEST_Y0 + LID_TEST_L <= BODY_IN.y - FIT - WALL - 5, "帯を切り出す所が、ふたの板だけの所に無い");
 assert((len(LID_GROOVE_EXTRA) - 1) * LID_TEST_MARK[2] + LID_TEST_MARK[1] < BODY_IN.x - 2 * (FIT + WALL) - 10, "番号の切り欠きが、内の出っ張りに近い");
 assert(LID_TEST_MARK[2] > LID_TEST_MARK[1] && LID_TEST_MARK[0] < LID_TEST_L / 2, "番号の切り欠きの大きさと間隔");
-assert(BODY_OUT.x + 2 * lid_overhang(len(LID_GROOVE_EXTRA)) <= BED.x && (len(LID_GROOVE_EXTRA) - 1) * LID_TEST_PITCH + LID_TEST_L <= BED.y,
+assert(BODY_OUT.x + 2 * max([for (n = [1 : len(LID_GROOVE_EXTRA)]) lid_overhang(n)]) <= BED.x && (len(LID_GROOVE_EXTRA) - 1) * LID_TEST_PITCH + LID_TEST_L <= BED.y,
        "帯5本が、印刷できる大きさに収まらない");
 
 // servo の軸は SERVO_AXIS（左右の真ん中、前寄り。params.scad）。本体の長さは y の向きに置く（選択）。
