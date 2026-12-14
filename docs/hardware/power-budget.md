@@ -29,7 +29,7 @@
 
 この図はarchitecture案であり、最終配線図でも通電許可でもない。
 電源は単一入力源（`M-12001`）の1系統に決めた（ユーザーの決定、2026-12-13。記録は[#809のコメント（7667854062）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7667854062)）。servoは`M-12001`の5 Vを`PROTO-02`から受け、ESP32のGPIO・3.3 V rail・board regulatorを通らないので、[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`3. 電源`の「独立した5 Vのサーボ電源」を満たすと読む（PMとTLの判断、2026-12-13。記録は[#809のコメント（7669698056）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7669698056)）。ここでの「独立した」は、この3つから取らないことを指す。**servo専用の電源ではない**（Pi・ESP32と`PROT-OC-01`の後の節点を共有する）。
-**1系統で残る危険**（PMとTLの判断、2026-12-13。記録は[#809のコメント（7671655654）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7671655654)）：servoの電流（過負荷に限らない。数は同記録の点4。動作の山は約144 msの山で、定常電流ではない）で`PROT-OC-01`が切れうる。切れると、Pi・ESP32も落ちる。servoの電流で5 Vが落ちると、Piがbrownoutしうる（Pi入力の最低電圧は[HW-TBD-028](tbd-register.md#hw-tbd-028)の(a)）。servoのstall電流は`TBD`である（[tbd-register.md](tbd-register.md)の`HW-TBD-010`／`HW-TBD-011`）。servoの枝に保護部品を後から足すには、`PROTO-02`のservoの枝の芯線に手を入れる必要がある。
+**1系統で残る危険**（PMとTLの判断、2026-12-13。記録は[#809のコメント（7671655654）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7671655654)）：servoの電流（過負荷に限らない。数は同記録の点4）で`PROT-OC-01`が切れうる。切れると、Pi・ESP32も落ちる。servoの電流で5 Vが落ちると、Piがbrownoutしうる（Pi入力の最低電圧は[HW-TBD-028](tbd-register.md#hw-tbd-028)の(a)）。servoのstall電流は`TBD`である（[tbd-register.md](tbd-register.md)の`HW-TBD-010`／`HW-TBD-011`）。servoの枝に保護部品を後から足すには、`PROTO-02`のservoの枝の芯線に手を入れる必要がある。
 [単一ACアダプターへの限定を撤回した経緯と旧図](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#電源rail構成案の旧記述)を参照する。
 
 ```text
