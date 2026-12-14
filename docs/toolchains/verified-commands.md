@@ -89,7 +89,7 @@ openscad -o /tmp/assembly.stl assembly.scad
 
 検証：OpenSCAD 2021.01（[Version Record](version-records/2026-11-29-openscad-enclosure-container.md)）。最後の行は組んだ形の確かめで、出力の STL は使わない（`ECHO` の値と `assert` を見る）。
 同じ入力から出しても STL の三角形の並びは毎回変わるので、file のハッシュは一致しない。STL の差分は形の変化を示さない。
-ふたの行の `N` は、試し片で選んだ番号（1〜5。`hardware/enclosure/README.md` の「ふたの留め具」）に置き換えて走らせる。`N` のままと、番号を渡さないときは止まる。1・3・5 で通ることを確かめた。
+ふたの行の `N` は、試し片で選んだ番号（1〜5。`hardware/enclosure/README.md` の「ふたの留め具」）に置き換えて走らせる。番号を渡さないと `TBD` で止まる。1・3・5 で通ることを確かめた。
 主張するのは STL の出力と `assert` が通ることまでで、印刷と現物への当て合わせは含まない。
 
 ## まだコマンドが無いもの
