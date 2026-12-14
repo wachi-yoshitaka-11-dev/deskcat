@@ -206,7 +206,7 @@ fn valid_fixtures_decode_through_the_byte_path() {
     }
 }
 
-/// すべてのbyte境界で分割しても同じframeになる（§12「すべてのbyte境界で分割したmessage」）。
+/// すべてのbyte境界で分割しても同じframeになる。
 #[test]
 fn valid_fixtures_decode_when_split_at_every_byte_boundary() {
     for case in valid_doc().cases {
