@@ -13,7 +13,7 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 | [`led-holder.scad`](led-holder.scad) | LED の押さえの部品（二重の筒を2組、細い橋でつないだ1つの部品。前の壁の筒にはめ、白は内の筒の穴の嵌まりで、赤は輪と窓の縁の間で留める） |
 | [`pi-header-block.scad`](pi-header-block.scad) | Pi の 40 pin header の押さえ（header の樹脂にはめる1つの低い箱。X1〜X3 の口は穴に入る） |
 | [`assembly.scad`](assembly.scad) | 頭と胴を首の高さで組んだ形。隙間・傾き・線の離れを `ECHO` に出し、`assert` で確かめる。印刷しない |
-| `*.stl` | 印刷用の STL（7）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
+| `*.stl` | 印刷用の STL（8）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
 
 ## `TBD` の扱い
 
