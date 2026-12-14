@@ -138,7 +138,6 @@ firmware側の実装も同じ義務を負う。
 | `rate_limited`で拒否された`hello` | `cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown`（`apps/deskcatd/tests/daemon.rs`） |
 | `rate_limited`で拒否された`hello`を回数の上限まで再送 | `cell_hello_rate_limited_budget_is_finite`（`apps/deskcatd/tests/daemon.rs`） |
 | `reply_sid`と`reply_to`が現在の未完了commandに一致し、envelopeの`sid`も現在の相手sessionであるACK | `correlate_ack_matches_a_pending_request`（`apps/deskcatd/src/serial/peer.rs`） |
-| 上限値の`id`が通常のmessageへ払い出された状態 | `the_maximum_id_is_reserved_and_never_allocated_as_an_ordinary_id`（`apps/deskcatd/src/serial/ids.rs`） |
 | PiがESP32の`sid`を覚える前に`boot`を受けた | `a_first_boot_establishes_the_esp32_sid`（`apps/deskcatd/src/serial/peer.rs`）、`a_boot_sends_nothing_and_the_hello_ok_sends_get_status_and_tracks_it`（`apps/deskcatd/tests/serial_simulator.rs`） |
 | PiがESP32の`sid`を覚える前に、Piの`hello`へのACKを受けた | `a_hello_ack_before_the_boot_establishes_the_esp32_sid_and_is_correlated`（`apps/deskcatd/tests/serial_simulator.rs`） |
 | 通常commandが`stale_session`で拒否された（Piが受ける） | `stale_session_on_a_command_asks_for_a_restart_without_a_new_hello`（`apps/deskcatd/tests/daemon.rs`） |

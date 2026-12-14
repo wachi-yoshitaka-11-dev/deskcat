@@ -1,6 +1,6 @@
 //! `tests/fixtures/framing.json`に対するtest。
 //!
-//! §12が要求するFraming／parse群のうち、byte単位の分割受信とinvalid UTF-8を担う。
+//! Framing／parse群のうち、byte単位の分割受信とinvalid UTF-8を担う。
 //! 期待値はRust側へ埋め込まず、言語に依存しないJSON fileへ置く。firmware側の実装も
 //! 同じfileで検証できるようにするためである。
 //!

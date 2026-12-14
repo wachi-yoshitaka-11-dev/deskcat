@@ -927,7 +927,7 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 
 ## 12. 必須fixtureとtest
 
-test・fixtureのcaseが期待結果をすべて持つ項目は、[fixtureのREADME](../../crates/deskcat-core/tests/fixtures/README.md#protocolのtestの名前)の名前の表にある。この節には、testが期待結果の一部しか持たない項目と、testの無い項目を書く。
+test・fixtureのcaseが期待結果をすべて持つ項目は、[fixtureのREADME](../../crates/deskcat-core/tests/fixtures/README.md#protocolのtestの名前)の名前の表にある。表の項目も、この節の要求である。この節には、testが期待結果の一部しか持たない項目と、testの無い項目を書く。
 
 次の共有fixture fileを作成する。
 
@@ -968,6 +968,7 @@ Session境界のfixtureは、遷移の有無で期待結果が逆になる。set
 | `hello`への`stale_session`が送出上限で抑制されるか喪失する | Piは同じ`(sid, id)`で再送し、ESP32はもう一度判定して`stale_session`を返す。**明示的に`stale_session`を受信してから**processを終える。無応答のままなら回数の上限まで同じ`(sid, id)`で再送する |
 | 処理済みの`reason: startup`の`hello`のACKだけが失われ、送信側が現在の`sid`と同一`(sid, id)`で再送 | `reason`／`sid`の整合の判定より先に、保持したACKを返す。2回目の遷移、最大の`id`の戻し、motion停止は起きない |
 | 送信側の`id`が上限に達した状態 | 新しい`(sid, id)`を要する送出を止め、**予約しておいた上限値の`id`で`protocol_fault`をちょうど1件**報告する。**wrapさせず、`sid`も選び直さない。**未ACK messageの再送は同じ`(sid, id)`で継続してよい。復帰はprocess再起動または運用者の明示的なsession resetによる（§3、§3.1） |
+| 上限値の`id`が通常のmessageへ払い出された状態 | 送信側の採番が直列化されていない実装の誤りである。終端報告に使う`id`が残らない。§3の予約規則で防ぐ |
 | ESP32が受信した`boot`／Piが受信した`hello`（方向が逆） | `unknown_type`として扱う（ESP32は相関ACKで拒否し、Piは応答しない）。session遷移を行わない |
 | `reason`が`port_reopen`／`resync`の`hello` | ESP32は`invalid_payload`で拒否し、session stateを変更しない。直前の1件の`sid`なら、`reason`によらず先に`stale_session`で拒否する。現在の`sid`で、処理済みの`hello`と同じ`id`なら、`reason`によらず保持した`ok`のACKを返す（処理済みの再送。§5.1） |
 | `hello`でPi sessionが確立する前に、ESP32が`play_motion`・`show_text`を受けた | `stale_session`で拒否する。ESP32はeventを送らず、通信断の見張りも始めない（§5.1） |
