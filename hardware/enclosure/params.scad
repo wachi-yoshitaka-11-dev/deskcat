@@ -405,7 +405,7 @@ LED_WIRE_MASS = 8;      // [一般値] 部品に掛かる線の重さの見込�
 LED_MASS = 0.3;         // [一般値] LED 1本の重さ（g）。量っていない
 LED_JUMPER_MASS = 0.15; // [一般値] 両端メスの筒1つの重さ（g）。量っていない
 LED_PLA_DENSITY = 1.24e-3; // [一般値] g/mm³
-LED_CLIP_VOL = 1500;    // [計算] led-holder-l74・l72・l70.stl の体積の最大（約 1418 mm³）を切り上げた値（下の assert は、この値の重さで数える）
+LED_CLIP_VOL = 1500;    // [計算] led-holder.stl の体積（約 1416 mm³）を切り上げた値（下の assert は、この値の重さで数える）
 LED_CLIP_MU = [0.2, 0.4]; // [一般値] PLA と PLA の摩擦係数の [低い側, 高い側]
 LED_HAND_PUSH = 20;     // [一般値] 指で押し込める力の目安（N）
 LED_CLIP_POS_TOL = 2 * LED_PRINT_ALLOW; // [一般値] 部品の2つの面の間の印刷のずれ（前の形の LED_HOLD_POS_TOL[1] と同じ）
@@ -422,11 +422,13 @@ LED_CLIP_FINGER_D = 7.6;  // [選択] 指の自由なときの内の径（判断
 LED_CLIP_FINGER_T = 1.6;  // [選択] 指の肉（半径の向き。ノズル 0.4 の4本分）
 // 指の先の内の厚み（判断：TL、2026-12-14）。7.6 の指は、刷った物が少し引くと抜けた（#829 の issuecomment-7683160070）。
 // 指の先から LED_CLIP_LIP_L の長さ（胴の筒にかぶる所）だけ、内の面を厚くする。指の外・肉・弧の幅は変えない。
-// 刷った指の内の径は設計より太くなる。その量 g は測っておらず、段を3つ刷って、留まった1つを使う
-LED_CLIP_FINGER_GROW = [0.4, 0.7]; // [選択] g の幅（判断：TL、2026-12-14）。測っていない。7.8 の指が殻からすぐ外れ（issuecomment-7593265933）、
-                                   // 7.6 の指が少し引くと抜けた（7683160070）ことと、胴の筒の外の径（LED_SLEEVE_OD_RING）から見込んだ
-LED_CLIP_LIP_D = [7.4, 7.2, 7.0]; // [選択] かぶる所の内の径の段（led-holder-l74・l72・l70.stl）
-LED_CLIP_LIP_G = [[0.3, 0.4], [0.35, 0.6], [0.55, 0.8]]; // [選択] 段ごとに受け持つ g の範囲。範囲の両端で下の確かめを通す
+// 刷った指の内の径は設計より太くなる。その量 g は測っていない。7.4・7.2・7.0 の3段を刷って試し、留まった 7.0 の1段を使う（7705331338）
+LED_CLIP_FINGER_GROW = [0.6, 0.8]; // [選択] g の幅（判断：TL、2026-12-15）。測っていない。7.8 の指が殻からすぐ外れ（issuecomment-7593265933）、
+                                   // 7.6 の指が少し引くと抜けた（7683160070）ことと、胴の筒の外の径（LED_SLEEVE_OD_RING）から見込んだ。
+                                   // 下の端 0.6 は推定：かぶる所の内の径 7.4・7.2・7.0 の3段を緩い順に替えて組む手順で、7.0 で留まった
+                                   // （7705331338）ので、7.4 と 7.2 は引くと抜けたと読み、7.2 が受け持った g の上の端 0.6 を下の端にした
+LED_CLIP_LIP_D = [7.0]; // [選択] かぶる所の内の径の段（led-holder.stl）。7.0 で留まった（7705331338）
+LED_CLIP_LIP_G = [[0.55, 0.8]]; // [選択] 段ごとに受け持つ g の範囲。範囲の両端で下の確かめを通す
 LED_CLIP_LIP_L = LED_SLEEVE_L - 0.3; // [選択] 2.7。厚くする長さ（指の先から）。内の筒の前の端（LED_CLIP_TUBE_Y）と LED_CLIP_FINGER_GAP 空ける
 // 締まり（径）の [最小, 最大]。かぶる所の内の径 d、g のとき
 function led_clip_interf(d, g) = [LED_SLEEVE_OD_RING[0] - (d + g) - LED_CLIP_FIT_TOL, LED_SLEEVE_OD_RING[1] - (d + g) + LED_CLIP_FIT_TOL];
@@ -489,7 +491,7 @@ for (i = [0 : len(LED_CLIP_LIP_D) - 1]) let(f = led_clip_lip_interf(i), d = LED_
 // 段の g の範囲が、つながって LED_CLIP_FINGER_GROW を覆う（どの g でも、確かめを通す段が1つ以上ある）
 assert(len(LED_CLIP_LIP_G) == len(LED_CLIP_LIP_D) && LED_CLIP_LIP_G[0][0] <= LED_CLIP_FINGER_GROW[0]
        && LED_CLIP_LIP_G[len(LED_CLIP_LIP_G) - 1][1] >= LED_CLIP_FINGER_GROW[1]
-       && len([for (i = [1 : len(LED_CLIP_LIP_G) - 1]) if (LED_CLIP_LIP_G[i][0] > LED_CLIP_LIP_G[i - 1][1]) i]) == 0,
+       && (len(LED_CLIP_LIP_G) == 1 || len([for (i = [1 : len(LED_CLIP_LIP_G) - 1]) if (LED_CLIP_LIP_G[i][0] > LED_CLIP_LIP_G[i - 1][1]) i]) == 0),
        str("段の g の範囲が、", LED_CLIP_FINGER_GROW, " を切れ目なく覆わない：", LED_CLIP_LIP_G));
 // 厚くした所の内の径は、指の内の径より細い
 assert(max(LED_CLIP_LIP_D) < LED_CLIP_FINGER_D, "厚くした所の内の径が、指の内の径以上");
