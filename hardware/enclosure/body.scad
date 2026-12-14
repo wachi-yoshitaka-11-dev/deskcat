@@ -493,11 +493,23 @@ module lid(n) {
                 // 外へ出る所と、その後ろの端で胴の後ろの角の丸め（CORNER_R_REAR）が残す凹みを埋める四角
                 if (!is_undef(n)) for (m = [0, 1]) mirror_x2d(m) { lid_wing(n); translate([-WALL, BODY_IN.y]) square([WALL, WALL]); }
             }
-            translate([0, 0, BODY_IN.z - LID_LIP]) linear_extrude(LID_LIP) lip_plan();
+            // 差し込む縁（内の出っ張り）。番号があれば、左右の縁は壁の内の面から lid_skirt_gap(n) に置く（前と後ろは FIT）
+            translate([0, 0, BODY_IN.z - LID_LIP]) linear_extrude(LID_LIP)
+                if (is_undef(n)) lip_plan(); else lid_lip_plan(lid_skirt_gap(n));
             if (!is_undef(n)) { lid_skirt(n); mirror_x() lid_skirt(n); }
         }
         servo_cutout();
         cable_slit(o);
+    }
+}
+
+// 差し込む縁の平面の形。左右は壁の内の面から sx、前と後ろは FIT だけ内に置いた、厚み WALL の輪
+module lid_lip_plan(sx) {
+    module plan(ix, iy) translate([ix, iy])
+        rounded_plan([BODY_IN.x - 2 * ix, BODY_IN.y - 2 * iy], max(CORNER_R - WALL - max(ix, iy), 0.5), max(CORNER_R_REAR - WALL - max(ix, iy), 0));
+    difference() {
+        plan(sx, FIT);
+        plan(sx + WALL, FIT + WALL);
     }
 }
 
@@ -548,13 +560,13 @@ module lid_skirt_chamfer(x0) {
 
 // 溝の幅を選ぶ試し片5つ。ふたの左の縁の断面（外の出っ張り・内の出っ張り・板）を長さ LID_TEST_L で切り、板だけを
 // 内の出っ張りより内へ LID_TEST_TAB 伸ばして、その内の縁に番号の数だけ切り欠きを切る（挟む面と出っ張りは削らない）。
-// 番号ごとに外の出っ張りの位置だけを変え、内の出っ張りと壁の位置は同じ（溝の幅 ＝ WALL ＋ LID_GROOVE_EXTRA）。
+// 番号ごとに外の出っ張りの位置だけを変え、内の出っ張りは FIT の位置で同じ（溝の幅 ＝ WALL ＋ LID_GROOVE_EXTRA）。
 // ふたと同じく、板をベッドに着けて刷る向きで出す（出っ張りが上）。
 module lid_test() {
     for (n = [1 : len(LID_GROOVE_EXTRA)]) translate([(n - 1) * LID_TEST_PITCH, 0, 0]) lid_test_piece(n);
 }
 module lid_test_piece(n) {
-    g = lid_skirt_gap(n);
+    g = lid_test_gap(n);
     x0 = -WALL - g - LID_SKIRT_T;
     x1 = FIT + WALL + LID_TEST_TAB;
     L = LID_TEST_L;
