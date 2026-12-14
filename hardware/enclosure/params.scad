@@ -746,7 +746,7 @@ LID_TEST_PITCH = 26;        // [選択] 帯を並べる間隔（y）
 function lid_skirt_gap(n) = LID_GROOVE_EXTRA[n - 1] / 2;
 // [計算] 番号 n の、ふたの板が壁の外の面より外へ出る量（外の隙 ＋ 外の出っ張りの厚み）。前の外の角は、この半径で丸める
 function lid_overhang(n) = lid_skirt_gap(n) + LID_SKIRT_T;
-assert(BODY_IN.z - LID_SKIRT_D >= max([for (b = VENT_SIDE_UP) b[1] + (b[2] - 1) * VENT_PITCH + VENT_W]) + VENT_EDGE,
+assert(BODY_IN.z - LID_SKIRT_D - FIT >= max([for (b = VENT_SIDE_UP) b[1] + (b[2] - 1) * VENT_PITCH + VENT_W]) + VENT_EDGE,
        "ふたの外の出っ張りが、上の段の通気の穴に近い");
 assert(LID_SKIRT_CHAMFER < LID_SKIRT_T && LID_SKIRT_CHAMFER < LID_SKIRT_D, "外の出っ張りの面取りが、出っ張りより大きい");
 
