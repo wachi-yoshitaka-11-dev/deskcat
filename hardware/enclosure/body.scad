@@ -490,7 +490,8 @@ module lid(n) {
         union() {
             translate([0, 0, BODY_IN.z]) linear_extrude(FLOOR) {
                 outer_plan();
-                if (!is_undef(n)) { lid_wing(n); mirror_x() lid_wing(n); }
+                // 外へ出る所と、その後ろの端で胴の後ろの角の丸め（CORNER_R_REAR）が残す凹みを埋める四角
+                if (!is_undef(n)) for (m = [0, 1]) mirror_x2d(m) { lid_wing(n); translate([-WALL, BODY_IN.y]) square([WALL, WALL]); }
             }
             translate([0, 0, BODY_IN.z - LID_LIP]) linear_extrude(LID_LIP) lip_plan();
             if (!is_undef(n)) { lid_skirt(n); mirror_x() lid_skirt(n); }
@@ -502,6 +503,8 @@ module lid(n) {
 
 // 左右を鏡にする（ふたの右は左の鏡）
 module mirror_x() { translate([BODY_IN.x, 0, 0]) mirror([1, 0, 0]) children(); }
+// m が 1 のときだけ左右を鏡にする（2D の形にも使う）
+module mirror_x2d(m) { if (m == 1) mirror_x() children(); else children(); }
 
 // ふたの板の、左の壁の外の面より外へ出る所（上から見た形）。前の角の丸め（CORNER_R）が終わる所から後ろの端まで。
 // 前の外の角は、外へ出る量と同じ半径で丸める。丸みの始まり（x ＝ −WALL、y ＝ CORNER_R − WALL）では、胴の前の角の丸みと
