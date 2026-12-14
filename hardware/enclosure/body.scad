@@ -504,15 +504,18 @@ module lid(n) {
 module mirror_x() { translate([BODY_IN.x, 0, 0]) mirror([1, 0, 0]) children(); }
 
 // ふたの板の、左の壁の外の面より外へ出る所（上から見た形）。前の角の丸め（CORNER_R）が終わる所から後ろの端まで。
-// 前の外の角は、外へ出る量と同じ半径で丸め、胴の左の面に滑らかにつなぐ
+// 前の外の角は、外へ出る量と同じ半径で丸める。丸みの始まり（x ＝ −WALL、y ＝ CORNER_R − WALL）では、胴の前の角の丸みと
+// 入り隅になる（承認の絵の形）。内の縁は x ＝ −WALL でまっすぐにする
 module lid_wing(n) {
     o = lid_overhang(n);
     y0 = CORNER_R - WALL;
     y1 = BODY_IN.y + WALL;
-    hull() {
-        translate([-WALL, y0 + o]) circle(r = o);
-        translate([-WALL - o, y1 - 0.01]) square([o, 0.01]);
-        translate([-WALL - 0.01, y0]) square([0.01, y1 - y0]);
+    intersection() {
+        hull() {
+            translate([-WALL, y0 + o]) circle(r = o);
+            translate([-WALL - o, y0 + o]) square([2 * o, y1 - y0 - o]);
+        }
+        translate([-WALL - o - 1, y0 - 1]) square([o + 1, y1 - y0 + 2]);
     }
 }
 
@@ -522,7 +525,11 @@ module lid_skirt(n) {
     difference() {
         translate([0, 0, BODY_IN.z - LID_SKIRT_D]) linear_extrude(LID_SKIRT_D)
             intersection() {
-                lid_wing(n);
+                // 外の隙が負（壁へ食い込む番号）のときは、出っ張りの内の面が x ＝ −WALL より内に来るので、その分を足す
+                union() {
+                    lid_wing(n);
+                    translate([-WALL - 0.01, CORNER_R - WALL]) square([max(-g, 0) + 0.02, BODY_IN.y + WALL - (CORNER_R - WALL)]);
+                }
                 translate([-WALL - lid_overhang(n) - 1, -WALL - 1]) square([LID_SKIRT_T + 1, BODY_OUT.y + 2]);
             }
         lid_skirt_chamfer(-WALL - g);
@@ -593,7 +600,7 @@ module servo_cutout() {
 module cable_slit(o) {
     w = need(CABLE_SLIT_W, "CABLE_SLIT_W");
     if (!is_undef(w)) {
-        translate([SERVO_AXIS.x + LID_SLIT_X0 - 0.01, SERVO_AXIS.y + LID_SLIT_Y - w / 2, BODY_IN.z - LID_LIP - 1])
+        translate([SERVO_AXIS.x + LID_SLIT_X0 - 0.01, SERVO_AXIS.y + LID_SLIT_Y - w / 2, BODY_IN.z - max(LID_LIP, LID_SKIRT_D) - 1])
             cube([BODY_IN.x - SERVO_AXIS.x - LID_SLIT_X0 + WALL + o + 1, w, max(LID_LIP, LID_SKIRT_D) + FLOOR + 2]);
         for (p = lid_tie_holes(w))
             translate([SERVO_AXIS.x + p.x, SERVO_AXIS.y + p.y, BODY_IN.z - 1]) cylinder(d = LCD_TIE_HOLE_D, h = FLOOR + 2);
@@ -787,7 +794,7 @@ check_layout();
 
 if (PART == "shell") body_shell();
 else if (PART == "rear") rear_panel();
-else if (PART == "lid") { n = need(LID_GROOVE_PICK, "LID_GROOVE_PICK"); if (!is_undef(n)) lid(n); }
+else if (PART == "lid") lid(need(LID_GROOVE_PICK, "LID_GROOVE_PICK")); // ALLOW_TBD のときは、外の出っ張りの無い形を描く
 else if (PART == "lid_test") lid_test();
 else if (PART == "assembly") {
     color("ivory") body_shell();
