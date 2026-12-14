@@ -927,7 +927,7 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 
 ## 12. 必須fixtureとtest
 
-test・fixtureのcaseが期待結果をすべて持つ項目は、[fixtureのREADME](../../crates/deskcat-core/tests/fixtures/README.md#protocolのtestの名前)の名前の表にある。表の項目も、この節の要求である。この節には、testが期待結果の一部しか持たない項目と、testの無い項目を書く。
+test・fixtureのcaseが期待結果をすべて持つ項目は、[fixtureのREADME](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/crates/deskcat-core/tests/fixtures/README.md#protocolのtestの名前)の名前の表にある。表の項目も、この節の要求である。この節には、testが期待結果の一部しか持たない項目と、testの無い項目を書く。
 
 次の共有fixture fileを作成する。
 
