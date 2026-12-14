@@ -39,11 +39,10 @@ openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
 openscad -D 'PART="block"' -o pi-header-block.stl      pi-header-block.scad
 ```
 
-ふたは、試し片の番号（`LID_GROOVE_PICK`。下の「ふたの留め具」）が決まるまで出せない（`TBD` で止まる）。
-番号を受けたら、セッションが `-D LID_GROOVE_PICK=N`（N は番号）で出して渡す。
+ふたは、試し片で選んだ番号（`params.scad` の `LID_GROOVE_PICK`。下の「ふたの留め具」）の溝の幅で出る。今の番号は2番。
 
 ```bash
-openscad -D 'PART="lid"' -D LID_GROOVE_PICK=N -o body-lid.stl body.scad
+openscad -D 'PART="lid"' -o body-lid.stl body.scad
 ```
 
 印刷できる大きさは、Bambu Lab A1 mini の 180 × 180 × 180 mm とした（slicer の設定値。

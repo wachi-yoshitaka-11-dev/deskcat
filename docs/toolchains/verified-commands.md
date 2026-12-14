@@ -81,7 +81,7 @@ CAD（候補）profile の端末で、`hardware/enclosure/` にて実行する�
 openscad -D 'PART="shell"' -o body-shell.stl body.scad
 openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
 openscad -D 'PART="lid_test"' -o body-lid-test.stl body.scad
-openscad -D 'PART="lid"' -D LID_GROOVE_PICK=N -o body-lid.stl body.scad
+openscad -D 'PART="lid"' -o body-lid.stl body.scad
 openscad -D 'PART="shell"' -o head-shell.stl head.scad
 openscad -D 'PART="back"'  -o head-back.stl  head.scad
 openscad -o /tmp/assembly.stl assembly.scad
@@ -89,7 +89,7 @@ openscad -o /tmp/assembly.stl assembly.scad
 
 検証：OpenSCAD 2021.01（[Version Record](version-records/2026-11-29-openscad-enclosure-container.md)）。最後の行は組んだ形の確かめで、出力の STL は使わない（`ECHO` の値と `assert` を見る）。
 同じ入力から出しても STL の三角形の並びは毎回変わるので、file のハッシュは一致しない。STL の差分は形の変化を示さない。
-ふたの行の `N` は、試し片で選んだ番号（1〜5。`hardware/enclosure/README.md` の「ふたの留め具」）に置き換えて走らせる。番号を渡さないと `TBD` で止まる。1・3・5 で通ることを確かめた。
+ふたの溝の幅は、`params.scad` の `LID_GROOVE_PICK`（試し片で選んだ番号。`hardware/enclosure/README.md` の「ふたの留め具」）で決まる。
 主張するのは STL の出力と `assert` が通ることまでで、印刷と現物への当て合わせは含まない。
 
 ## まだコマンドが無いもの
