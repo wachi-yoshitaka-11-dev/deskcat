@@ -86,7 +86,7 @@ fixtureから確認できない。`cause`はそのためにある。
 #### 切り方を変えても結果は変わらない
 
 `framing.json`の中心的な不変条件である。runnerは各caseを、**`chunks`のとおり／全部まとめて1回／
-1 byteずつ／すべての2分割**の4通りで回し、同じ`expect`の並びを要求する。§12が求める
+1 byteずつ／すべての2分割**の4通りで回し、同じ`expect`の並びを要求する。下の名前の表の
 「すべてのbyte境界で分割したmessage」を、Rustのtest codeではなくfixtureの契約として置くためである。
 firmware側の実装も同じ義務を負う。
 
@@ -119,8 +119,8 @@ firmware側の実装も同じ義務を負う。
 | 1回のreadに含まれる複数message | `valid_fixtures_decode_when_concatenated_into_one_read`（`crates/deskcat-core/tests/protocol_conformance.rs`）、`framing.json`の`two_lines_in_one_read` |
 | CRLF入力 | `valid.json`の`crlf_line_ending`、`framing.json`の`crlf_*` |
 | Invalid UTF-8 | `framing.json`の`invalid_utf8_*` |
-| Invalid JSON | `invalid.json`の`not_json`・`top_level_*`、`framing.json`の`invalid_json_then_valid_line` |
-| Field不足 | `invalid.json`の`missing_envelope_*`、`missing_*`を含むpayloadのcase |
+| Invalid JSON | `invalid.json`の`not_json`、`framing.json`の`invalid_json_then_valid_line` |
+| Field不足 | `invalid.json`の`missing_envelope_*`、`*_missing_*`、`ack_rejected_without_code` |
 | 不正なfield type | `invalid.json`の`envelope_v_wrong_type`、`*_wrong_type`、`*_not_a_*`、`payload_is_null`・`payload_is_number` |
 | 未知のversion | `invalid.json`の`unsupported_major_version`、`unsupported_version_takes_precedence_over_unknown_type` |
 | 未知のtype | `invalid.json`の`unknown_message_type` |
@@ -129,7 +129,7 @@ firmware側の実装も同じ義務を負う。
 
 ### 各側のtestが持つ項目
 
-左の列は§12の表の「Fixture setup」である。
+左の列は、§12の表と同じく、setupの形で書く。
 
 | Fixture setup | test |
 |---|---|

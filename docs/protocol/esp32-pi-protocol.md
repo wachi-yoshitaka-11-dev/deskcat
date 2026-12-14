@@ -996,7 +996,7 @@ crates/deskcat-core/tests/fixtures/
 合格しなければならない」と定めているためである。同じdirectoryをfirmware側からpath参照するか
 複製するかは、同じIssueのcrate共有方針の決定に従う。
 
-上の一覧と表は4つの群に分かれる。**共有fixtureとして持つのはSchema、Framing／parseの2群である。**
+§12の項目は、fixtureのREADMEの名前の表に置いたものを含めて、4つの群に分かれる。**共有fixtureとして持つのはSchema、Framing／parseの2群である。**
 Session判定とBudgetと応答の2群は、下の理由で共有fixtureにせず、どこで確かめるかを表に書く。
 
 | 群 | 対象 | 状態 |
