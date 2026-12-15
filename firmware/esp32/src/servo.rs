@@ -772,20 +772,13 @@ impl<'d> LimitedServo<'d> {
 }
 
 /// 角度（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）をpulse幅（マイクロ秒）へ
-/// 線形変換する（module doc参照）。
+/// 線形変換する（module doc参照）。変換とそのhost testは`deskcat_core::servo_angle`が持つ。
 fn pulse_width_us_for_angle(angle_deg: f32) -> u32 {
-    exact_pulse_width_us_for_angle(angle_deg).round() as u32
+    deskcat_core::servo_angle::pulse_width_us(angle_deg)
 }
 
 /// [`pulse_width_us_for_angle`]の、丸める前の値（マイクロ秒）。**LEDCの量子化とclampの前の、一般値の
 /// 線形変換の値である**（`bench-servo-calib-18`がlogへ出す`pulse_us`。`crate::servo_calib`）。
 pub(crate) fn exact_pulse_width_us_for_angle(angle_deg: f32) -> f32 {
-    let min_deg = crate::config::SERVO_ANGLE_CONVENTION_MIN_DEG;
-    let max_deg = crate::config::SERVO_ANGLE_CONVENTION_MAX_DEG;
-    let min_us = crate::config::SERVO_PULSE_WIDTH_MIN_US as f32;
-    let max_us = crate::config::SERVO_PULSE_WIDTH_MAX_US as f32;
-
-    let angle_deg = angle_deg.clamp(min_deg, max_deg);
-    let ratio = (angle_deg - min_deg) / (max_deg - min_deg);
-    min_us + ratio * (max_us - min_us)
+    deskcat_core::servo_angle::exact_pulse_width_us(angle_deg)
 }

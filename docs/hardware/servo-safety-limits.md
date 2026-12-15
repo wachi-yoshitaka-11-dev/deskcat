@@ -88,6 +88,36 @@ resetとdriver故障時の動作）はこの表の対象外であり、それぞ
 
 Runtime設定では、動作をより保守的にしてよい。Firmwareへcompileするか安全にprovisionしたhard configurable boundを超えてはならない。
 
+## 角度規約
+
+firmware が扱う「度」（`Setpoint` の位置、`SERVO_CALIB_18_*_DEG`、`MOTION calib <deg>`）と、servo へ出す制御 pulse 幅の対応である。**安全制限でも calibration でもない。**可動域・速度・加速度を強制するのは`動作制限`の表と `Limiter` である。値と変換のコードは `deskcat_core::servo_angle` が持ち、firmware の `config.rs` はそれを使う。
+
+- **今の規約：**40°〜140° が 1000〜2000 µs へ線形に対応する（1° = 10 µs、90° = 1500 µs）。範囲の外の度は両端へ飽和する。pulse 幅の上下（1000〜2000 µs）は一般値のままで、広げていない（[`HW-TBD-026`](tbd-register.md)）。
+- **前の規約：**0°〜180° が同じ 1000〜2000 µs へ対応していた（1° ≈ 5.556 µs）。2026-12-14 の窓の W2 の build だけが今の規約を先に使った。
+- **直し方：**前の規約の度 a と同じ pulse になる今の規約の度は 40 + a × 5/9 である。度の差（歩幅）・速さ（°/s）・加速度（°/s²）は × 5/9 になる。
+- **軸の角度との関係：**今の規約の度は、この個体の軸の角度にほぼ等しい。根拠は 2026-12-14 の窓の W2 の1回の測定だけである（指令 60°・90°・120° に対し、羽の読み 120・90・60。読みは ±1°、羽の腕1本、頭なし。[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)）。前の規約の広い範囲の回 W1 の比 約 0.56 を × 9/5 すると約 1.01 で、W2 と矛盾しない。
+- **向き：**指令が 90° より小さいと顔は右、大きいと左を向いた（2026-12-14 の窓。W2 では右→正面→左→正面の順。所有者の目視の申告。[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)の「向き」の項）。どちらから見た右かは、その記録に書いていない。設計（[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829)）には向きの定めが無い。
+
+**この文書の度がどちらの規約か：**この節より後の`承認の状態`と`初回動作の実行手順`（#17 の 90°・105°）、`#18の校正（案）`（`前提`の表、`校正buildの仕様（案）`の値、段1・段2の範囲と歩幅、2026-12-14 の窓の結果）の度は、断りが無ければ**前の規約の度**である。W2 の指令（60°・90°・120°）だけが今の規約の度である。軸の角度（羽の読み、`D × k` とそれを使う margin、`75° の側の扱い`の 20°）は規約によらない。
+
+**同じ pulse になる今の規約の値**（丸めは pulse が広がらない側。範囲の端は内側へ、歩幅・速さは小さい側へ）：
+
+| 項目 | 前の規約 | pulse | 今の規約 |
+|---|---|---|---|
+| 段2 の範囲 | 75°〜105° | 1416.7〜1583.3 µs | 81.67°〜98.33° |
+| 段1 の範囲（#17 で指令して動いた 90° と 105°） | 90°〜105° | 1500〜1583.3 µs | 90°〜98.33° |
+| `bench-servo-test-17` の単発の目標（中央からの偏角） | 105°（15°） | 1583 µs | 98.33°（8.33°） |
+| `MAX_STEP_DEG`（運用上の値） | 2° | 約 11.1 µs | 1.11° |
+| 段2 の`動かし方`の1回の指令 | 1.5° | 約 8.3 µs | 0.83° |
+| `MAX_VELOCITY_DEG_S`（運用上の値） | 10°/s | 約 55.6 µs/s | 5.55°/s |
+| 2026-12-14 の窓の D（105° の側・75° の側） | 15°・約 15.6° | — | 8.33°・約 8.65° |
+| 2026-12-14 の窓の k の上側（指令 1° あたりの軸の度） | 0.99 | — | 1.782 |
+| 同じ窓の margin（`決め方`の式。軸の度） | 約 5.2°・約 4.6° | — | 約 5.2°・約 4.6°（D × k は変わらない） |
+
+- これらは換算であり、新しい承認値ではない。回ごとの値は、これまでどおりその回の実行承認が決める。
+- 今の規約の度で同じ数を使う（例：段2 の範囲を今の規約の 75°〜105° にする、2026-11-15 の決定の「左右 ±15°」を軸の ±15° と読む）と、pulse の範囲が広がる。**それは制限を緩めることであり、名指しした所有者の承認が要る**（この表の換算では行わない）。
+- firmware が度で持つ値で、この換算で直したのは`bench-servo-test-17`の偏角だけである（`SERVO_CALIB_18_*` は値を持たない。製品 build は servo を駆動しない。Pi は`play_motion`を送らず、送るときも運ぶのは名前で、角度ではない）。
+
 ## 拘束（stall）と過負荷
 
 開放loopのhobby servoは、機構が拘束されても最大torqueを出し続け、静かに過熱・焼損する。DeskCatは卓上で人が触る前提のため、「首を手で押さえたままmotion commandが走る」状況を通常起こりうる事象として扱う。
@@ -791,7 +821,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 
 | 項目 | 値 | 限界・出所 |
 |---|---|---|
-| 指令して動いた範囲 | 角度規約（一般値。確定値ではない）の90°と105°。無負荷（ホーンなし）、露出300 ms（105°は2026-10-17〔EXP-028〕、90°と105°は2026-10-26〔EXP-045〕、最後の105°の指令は2026-10-29〔EXP-049〕） | 規約上の90°が機械的中央かは未確認。[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)、[EXP-045](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-045-sg90の90度指令と105度指令で端子台に付けたシャントの両端電圧をarduinoで記録しac投入時と動作時の読みとreset回数を取った)、[EXP-049](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-049-5-vと3v3の電圧をac投入と小動作のときにarduinoで取り3v3は取れ5-vは取れなかった)、[#17の判定comment 6474881537](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6474881537) |
+| 指令して動いた範囲 | 前の角度規約（一般値。確定値ではない。[角度規約](#角度規約)）の90°と105°。無負荷（ホーンなし）、露出300 ms（105°は2026-10-17〔EXP-028〕、90°と105°は2026-10-26〔EXP-045〕、最後の105°の指令は2026-10-29〔EXP-049〕） | 規約上の90°が機械的中央かは未確認。[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)、[EXP-045](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-045-sg90の90度指令と105度指令で端子台に付けたシャントの両端電圧をarduinoで記録しac投入時と動作時の読みとreset回数を取った)、[EXP-049](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-049-5-vと3v3の電圧をac投入と小動作のときにarduinoで取り3v3は取れ5-vは取れなかった)、[#17の判定comment 6474881537](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6474881537) |
 | 動いた向きと量 | 時計回り（軸を上から見て）、90°指令で約90°、105°指令で約105°（ユーザーの申告） | 目視。動く前の位置は不明。**機械的中央・可動域の根拠にしない** |
 | PWM（実測） | 周期19.97〜20.07 ms、パルス幅1.56〜1.66 ms（16パルス、301.5 ms） | 刻み約0.104 ms。[EXP-030](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-030-sg90の測定用buildgo17入りでサーボを接続しない状態と接続した状態のpwmac投入と動作時の5-vと33-vの変化をarduinoで記録した)の段1・段1b（2026-10-17〜2026-10-18。`MEAS-02`、1ch（約9615 Sample/s、約104 µs刻み）、ブレッドボードi28） |
 | 電流（無負荷） | AC投入 約0.51〜0.73 A、動作 約0.76〜0.86 A（山の幅 約144 ms） | 絶対値の確度は主張しない。[#17の判定comment 6474451236](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6474451236)。連続電流との比較は、範囲を広げる段のPull Requestで書く |
@@ -821,8 +851,8 @@ firmware（`firmware/esp32/src/servo.rs`、
 | `APPROVED_MIN_DEG`／`APPROVED_MAX_DEG` | limiterの承認値の位置範囲（角度規約の度）。hard boundも同じ値にする（範囲を変える＝再build・再flash） | **TBD**（回ごと） | **範囲は、全ての回で、実測した機構の制限（非通電で手で測る）からmarginを引いた位置の内側でなければならない**（広げる回に限らない）。**ホーンや頭など荷重をかける回は、その状態で測った機構の制限による。**ホーンなしの回（軸の周りに機構が無い回）は、**#17で指令して動いた90°〜105°の内側**で足りる（`APPROVED_MAX_DEG`が105°を含む）。測り方とmarginの決め方は範囲を広げる段のPull Requestで書く。その外へ広げる量は、直前の回の記録を見て、その回の実行承認が決める。位置範囲の不変条件は、既存のlimiterが検査する。2026-12-14 の W1・W2 では、この回だけ外した（段2の`2026-12-14 の窓の結果`）。この行の値は変えていない。 |
 | `START_DEG` | `LimitedServo::new`へ渡す起動時の位置（承認値の範囲の内側） | **TBD**（回ごと） | 前の回の最後のlogの`position_deg`を第一にする。人が目盛で読んだ位置と食い違ったら、その回の実行承認で扱う。**最初の回は105°**（[EXP-049](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-049-5-vと3v3の電圧をac投入と小動作のときにarduinoで取り3v3は取れ5-vは取れなかった)の指令値。到達位置は未確認）。`APPROVED_MAX_DEG`が105°未満の回は、`START_DEG`を範囲の内側へ合わせる（外だと`LimitedServo::new`が拒否する）。**実機の位置と違えば、最初の出力はlimiterの速度制限を受けない**（`servo.rs`のmodule doc。動く量の上限は、実機の位置が不明なため決まらない。実機の位置が承認値の範囲の外にあれば、範囲の幅を超えうる）**同じ版のまま再起動して`GO18`を入れると、新しい回の`LimitedServo::new`には、flashした時点の`START_DEG`が渡る（前の回の終わりの位置ではない）。**そのため、回が終わった後、次の`GO18`の前に、(i) 前の回の最後のlogの`position_deg`で`START_DEG`を書き換えてflashし直すか、(ii) 人が目盛で軸が`START_DEG`にあることを確かめるか（**(ii)で軸が`START_DEG`にあると確かめられなければ、(i)を行う**）、のどちらかを行う（どちらを行うかは実行承認が決める。buildに、再起動後に`GO18`を受けない仕組みは足さない。NVSを使わない決定と両立しないため） |
 | `NEUTRAL_DEG` | `ServoLimits::new`へ渡すneutral（承認値の範囲の内側でなければならない） | **範囲が90°を含むときは90°**（規約上の仮定。運用上の値）。含まないときは、範囲の内側の値（`START_DEG`と同じでよい） | **検証していない。**機械的neutralとして記録しない（`HW-TBD-010`） |
-| `MAX_STEP_DEG` | 単一commandの最大変化量（`Cap`の承認値） | **2°**（運用上の値。約11 µs。規約の線形変換で） | 実行承認がこの値を大きくする場合も、最初の回は#17で指令した2点の差（15°）を超えない。目盛の読みの分解能より大きいことの確かめ方は、範囲を広げる段のPull Requestで書く。2026-12-14 の W1・W2 では、この回だけ外した（段2の`2026-12-14 の窓の結果`）。この行の値は変えていない。 |
-| `MAX_VELOCITY_DEG_S` | limiterの速度上限 | **10°/s**（運用上の値） | servoの実際の速度は取っていない。2°の移動は、加速と最初の`tick`の基準取り（出力しない）の分、算術の200 msより長くかかる。収まらなければ6の`exposure_elapsed`。**TBD：上げた後の値**（上げ方と見るものは、範囲を広げる段のPull Requestで書く） |
+| `MAX_STEP_DEG` | 単一commandの最大変化量（`Cap`の承認値） | **2°**（運用上の値。前の規約の度で、約11 µs。今の規約では1.11°。[角度規約](#角度規約)） | 実行承認がこの値を大きくする場合も、最初の回は#17で指令した2点の差（15°）を超えない。目盛の読みの分解能より大きいことの確かめ方は、範囲を広げる段のPull Requestで書く。2026-12-14 の W1・W2 では、この回だけ外した（段2の`2026-12-14 の窓の結果`）。この行の値は変えていない。 |
+| `MAX_VELOCITY_DEG_S` | limiterの速度上限 | **10°/s**（運用上の値。前の規約の度で、今の規約では5.55°/s。[角度規約](#角度規約)） | servoの実際の速度は取っていない。2°の移動は、加速と最初の`tick`の基準取り（出力しない）の分、算術の200 msより長くかかる。収まらなければ6の`exposure_elapsed`。**TBD：上げた後の値**（上げ方と見るものは、範囲を広げる段のPull Requestで書く） |
 | `REACHED_TOLERANCE_DEG` | 「目標へ着いた」と判定する、位置と目標の差 | **TBD**（最初の回の値は実行承認が置く） | LEDCのdutyの1刻みに相当する角度より大きく、`MAX_STEP_DEG`より小さい値 |
 | `MAX_ACCELERATION_DEG_S2` | limiterの加速度上限 | **TBD**（最初の回の値は実行承認が置く） | 手持ちに角加速度を測る手段が無い。**決め方：**最初の回は低い側から置き、行き過ぎ量・追従・音を見て上げる（範囲を広げる段のPull Requestで書く）。`acceleration_bound_conceded`が立たない組み合わせ（速度上限、制御周期との関係）は、実装が`Limiter`の仕様から確かめる。**測っているのは、上限を課したときの様子であり、servoの角加速度そのものではない** |
 | `CONTROL_PERIOD_NOMINAL_MS` | `ControlPeriod`の公称 | **20 ms**（運用上の値。PWM周期に合わせる選択。[EXP-030](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-030-sg90の測定用buildgo17入りでサーボを接続しない状態と接続した状態のpwmac投入と動作時の5-vと33-vの変化をarduinoで記録した)は、PWM周期の実測19.97〜20.07 msであり、制御周期の出所ではない） | |
@@ -953,7 +983,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 
 #### 段2（頭を付けずに、決めた範囲の内側で動かす）
 
-**段2では、頭を付けて出力を入れる回を行わない。**段2で出力を入れるのは、頭を付けない軸（下の`倍率の実測`の羽）の回だけで、範囲は指令で 75°〜105° に固定する。範囲は決定による（決定があった：決定者 wachi-yoshitaka-11-dev、2026-11-15、実機側の PM のセッション。範囲は AI の問い「首の動きを左右 ±15°（指令で 75°〜105°）で決めてよいか」）。頭を付けて動かすと、頭が当たって servo が拘束されうる。拘束の間に servo が耐えられる熱の量（判定に効く数。[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目の中での根拠の水準)の`5項目の中での根拠の水準`）は出所が無く非破壊で得られず、荷重のある1回の移動と行き過ぎの上限も、指令の前に押さえる根拠が無い。そのため頭付きの駆動は段2では行わず、段3の前に、その根拠を別の Issue で得てから行う。
+**段2では、頭を付けて出力を入れる回を行わない。**段2で出力を入れるのは、頭を付けない軸（下の`倍率の実測`の羽）の回だけで、範囲は指令で 75°〜105° に固定する（前の規約の度。今の規約では 81.67°〜98.33°、pulse は 1416.7〜1583.3 µs。[角度規約](#角度規約)）。範囲は決定による（決定があった：決定者 wachi-yoshitaka-11-dev、2026-11-15、実機側の PM のセッション。範囲は AI の問い「首の動きを左右 ±15°（指令で 75°〜105°）で決めてよいか」）。頭を付けて動かすと、頭が当たって servo が拘束されうる。拘束の間に servo が耐えられる熱の量（判定に効く数。[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目の中での根拠の水準)の`5項目の中での根拠の水準`）は出所が無く非破壊で得られず、荷重のある1回の移動と行き過ぎの上限も、指令の前に押さえる根拠が無い。そのため頭付きの駆動は段2では行わず、段3の前に、その根拠を別の Issue で得てから行う。
 
 **段2の止め（[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)）の扱い：**段2は`PSU-BENCH-01`の CC（`I_lim` の表示 0.073 以下）の下で、頭を付けない軸だけに出力を入れる。この通電では、拘束の間に servo が耐えられる熱の量と、servo の内部の止めに当たってから PSU の出力 OFF までの時間の上限を求めず、下の`停止基準`と、1 command の露出の期限（`EXPOSURE_MS`。期限は制御の周の単位で判定するので厳密な上限ではない。信号が止まるのは、止める呼び出しの次の PWM の周期の頭で、最大1周期遅れる〔観察からの当てはめ〕。[校正buildの仕様（案）](#校正buildの仕様案)の表のとおり）と、人の立ち会いで扱う（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の`servoの拘束`の箇条）。policy の`servoの拘束`の箇条の「露出の時間の上限」は、この期限を指す（policy の字は、次に policy の値の決め方を直すときに合わせる。[#809](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809)の控え）。`HW-TBD-041`（`決め方`の margin に使う、軸の実移動の上限。[TBD台帳](tbd-register.md)）は、段2を止めない。段2で出力を入れるのは頭を付けない軸だけで、指令は 75°〜105° の内であり、羽の回る範囲に分度器のほかに何も無いことを`倍率の実測`のとおり見て記録する。servo の内部の止めに当たった場合は拘束として、039・040 と同じく、この扱い（停止基準、CC、露出の期限、立ち会い）で扱う。041 が効くのは、軸の位置と頭の隙間を比べる段3からである。041 が妨げるのは、段3（頭を付ける回）と、`動作制限`の表を埋める Pull Request である。
 

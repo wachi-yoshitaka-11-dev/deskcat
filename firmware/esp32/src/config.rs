@@ -128,33 +128,36 @@ pub const fn decimation_meets_pwm_floor(
     (n as u64) * (control_period_ms as u64) * (pwm_frequency_hz as u64) >= 2_000
 }
 
-/// パルス幅の下限（マイクロ秒、約1 ms）。一般値。根拠は`SERVO_PWM_FREQUENCY_HZ`と同じ。
+/// パルス幅の下限（マイクロ秒、約1 ms）。一般値。根拠は`SERVO_PWM_FREQUENCY_HZ`と同じ。値は`deskcat_core::servo_angle`が持つ（host testのため）。
 #[allow(dead_code)]
-pub const SERVO_PULSE_WIDTH_MIN_US: u32 = 1_000;
+pub const SERVO_PULSE_WIDTH_MIN_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_MIN_US;
 
 /// パルス幅の中央（マイクロ秒、約1.5 ms）。一般値。現時点では未参照
 /// （`pulse_width_us_for_angle`は角度からの線形変換のみを使う）。
 #[allow(dead_code)]
-pub const SERVO_PULSE_WIDTH_NEUTRAL_US: u32 = 1_500;
+pub const SERVO_PULSE_WIDTH_NEUTRAL_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_NEUTRAL_US;
 
-/// パルス幅の上限（マイクロ秒、約2 ms）。一般値。根拠は`SERVO_PWM_FREQUENCY_HZ`と同じ。
+/// パルス幅の上限（マイクロ秒、約2 ms）。一般値。根拠は`SERVO_PWM_FREQUENCY_HZ`と同じ。値は`deskcat_core::servo_angle`が持つ。
 #[allow(dead_code)]
-pub const SERVO_PULSE_WIDTH_MAX_US: u32 = 2_000;
+pub const SERVO_PULSE_WIDTH_MAX_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_MAX_US;
 
-/// `angle_deg`から制御pulse幅への変換に用いる角度規約（`0`〜`180`度が
-/// [`SERVO_PULSE_WIDTH_MIN_US`]〜[`SERVO_PULSE_WIDTH_MAX_US`]へ線形対応、`90`度が中央）。
-/// この個体の機械的可動域（`HW-TBD-010`）ではない。
+/// `angle_deg`から制御pulse幅への変換に用いる角度規約（`40`〜`140`度が
+/// [`SERVO_PULSE_WIDTH_MIN_US`]〜[`SERVO_PULSE_WIDTH_MAX_US`]へ線形対応、1度＝10 µs、`90`度が中央）。
+/// この個体の機械的可動域（`HW-TBD-010`）ではない。値と、前の規約（`0`〜`180`度）からの直し方は
+/// `deskcat_core::servo_angle`が持つ。
 #[allow(dead_code)]
-pub const SERVO_ANGLE_CONVENTION_MIN_DEG: f32 = 0.0;
+pub const SERVO_ANGLE_CONVENTION_MIN_DEG: f32 = deskcat_core::servo_angle::MIN_DEG;
 #[allow(dead_code)]
-pub const SERVO_ANGLE_CONVENTION_NEUTRAL_DEG: f32 = 90.0;
+pub const SERVO_ANGLE_CONVENTION_NEUTRAL_DEG: f32 = deskcat_core::servo_angle::NEUTRAL_DEG;
 #[allow(dead_code)]
-pub const SERVO_ANGLE_CONVENTION_MAX_DEG: f32 = 180.0;
+pub const SERVO_ANGLE_CONVENTION_MAX_DEG: f32 = deskcat_core::servo_angle::MAX_DEG;
 
 /// 初回動作で許容する、`SERVO_ANGLE_CONVENTION_NEUTRAL_DEG`からの最大偏角（度）。
 /// 一次資料にも実測にも基づかない暫定値であり、根拠は無い（`HW-TBD-010`確定まで）。
+/// 前の規約の15度と同じpulseを出す値で、`deskcat_core::servo_angle::FIRST_MOTION_MAX_DEVIATION_DEG`が持つ。
 #[allow(dead_code)]
-pub const SERVO_FIRST_MOTION_MAX_DEVIATION_DEG: f32 = 15.0;
+pub const SERVO_FIRST_MOTION_MAX_DEVIATION_DEG: f32 =
+    deskcat_core::servo_angle::FIRST_MOTION_MAX_DEVIATION_DEG;
 
 /// `bench-servo-test-17` featureで、人間がUART0のconsoleへ確認の語を入力してから
 /// servoを動かすまで待つ時間（ミリ秒）。人間が手を離して見守る運用上の猶予であり、安全要件には効かない。
