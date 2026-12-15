@@ -195,7 +195,7 @@ module head_back() {
     }
 }
 
-// 頭留めの筒。頭の座標で組んだ位置に置く（つばの下の面が床の上の面 z＝FLOOR）。刷るときは clamp_print() で裏返す。
+// 頭留めの筒。頭の座標で組んだ位置に置く（つばの下の面が床の上の面 z＝FLOOR）。刷るときは clamp_print() でベッドへ下ろす。
 function clamp_lip_z() = HORN_RECESS + CLAMP_LIP_UP; // 底の縁の下の面
 module head_clamp() {
     z0 = clamp_lip_z();
@@ -209,9 +209,9 @@ module head_clamp() {
         translate([0, 0, z0 - 1]) cylinder(d = CLAMP_LIP_HOLE, h = CLAMP_LIP_T + 2, $fn = 64);
     }
 }
-// つばの下の面をベッドに着ける向き（筒が上、穴の軸が縦）
+// 刷る向き：組んだときと同じ向きで、底の縁の下の面をベッドに着ける（穴の軸が縦で、試し片と同じくベッドから真上へ通る）
 module clamp_print() {
-    translate([0, 0, FLOOR + CLAMP_FLANGE_T]) rotate([180, 0, 0]) head_clamp();
+    translate([0, 0, -clamp_lip_z()]) head_clamp();
 }
 
 // 筒が床の穴と頭の中に収まり、ねじの頭が縁に載り、ビットが軸の真上で立つこと。
@@ -222,11 +222,10 @@ module check_head_clamp() {
     assert(CLAMP_LIP_HOLE < CLAMP_BORE, "底の縁の穴が筒の内径より小さくない（試し片の読みが重なる。止めて相談）");
     assert(z0 + CLAMP_LIP_T < FLOOR, "底の縁が床の上の面より上に来る");
     assert(z0 >= HORN_RECESS, "底の縁がホーンの上の面より下に来る");
-    // つばが、LCD の header の後ろの端、線の切り欠き、頭の留め穴から 1 以上離れる
-    lcd_back_y = HY0 + WALL + LCD_H_HEADER;
-    assert(CLAMP_FLANGE_D / 2 + 1 <= -lcd_back_y, "つばが LCD の header に近い");
+    // つばは床の中心の穴の縁に載り、線の切り欠きから 1 以上離れる。LCD は床から離れた高さにあり（LCD_CENTER_Z）、つばの高さには来ない
     assert(CLAMP_FLANGE_D / 2 + 1 <= HEAD_CABLE_X - HEAD_CABLE_SLOT / 2, "つばが線の切り欠きに近い");
-    assert(CLAMP_FLANGE_D > HORN_CENTER_HOLE_D + 2, "つばが床の中心の穴より十分に大きくない");
+    assert(CLAMP_FLANGE_D >= HORN_CENTER_HOLE_D + 2, "つばが床の中心の穴の縁に片側 1 載らない");
+    assert(CLAMP_OD < HORN_CENTER_HOLE_D, "筒が床の中心の穴より太い");
     // ねじの頭は、ホーンに直に載るときより、縁を上げた量と縁の厚みだけ上に来る。軸の穴の深さは記録に無いので、
     // 足りるかは「今の掛かり − この減り が 0 より十分大きい」と、締めた後に頭を持ち上げる確かめで見る（数は作らない）
     echo(str("モデルの値：ねじが軸に掛かる長さの減り ", CLAMP_LIP_UP + CLAMP_LIP_T, "、筒の壁 ", wall));
