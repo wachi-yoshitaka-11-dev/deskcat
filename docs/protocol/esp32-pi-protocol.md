@@ -534,7 +534,7 @@ Firmwareは未知の名前をrejectする。Transition durationにはdisplay実�
 
 Piはraw pulse widthではなく、名前付きの高水準motionを送信する。
 
-**wireは角度を運ばない。**motion名が表す動きの角度（度）はfirmwareの中の値で、度とpulse幅の対応と指令の向き（2026-12-14 の1回の観察では、90°より小さいと顔は右、大きいと左。どちらから見た右かは記録に無い）は[Servo Safety Limits](../hardware/servo-safety-limits.md#角度規約)の`角度規約`が持つ。
+**wireは角度を運ばない。**motion名が表す動きの角度（度）はfirmwareの中の値で、度とpulse幅の対応と指令の向き（観察の範囲と但し書きを含む）は[Servo Safety Limits](../hardware/servo-safety-limits.md#角度規約)の`角度規約`が持つ。
 
 Firmwareは次を実行する。
 

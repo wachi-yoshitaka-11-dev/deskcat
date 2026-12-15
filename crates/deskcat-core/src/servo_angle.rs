@@ -39,7 +39,7 @@ pub const FIRST_MOTION_MAX_DEVIATION_DEG: f32 = 8.33;
 
 /// 角度規約の度を、丸める前の制御pulse幅（マイクロ秒）へ線形に変換する。規約の範囲の外は両端へ飽和する。
 ///
-/// **`NaN`は飽和せず、`NaN`を返す**（[`pulse_width_us`]では0になる）。呼び出し側は有限の度だけを渡す
+/// **`NaN`は飽和せず、`NaN`を返す**（0になるのは[`pulse_width_us`]だけで、firmwareのdutyの経路は別に扱う）。呼び出し側は有限の度だけを渡す
 /// （firmwareでは`Limiter`が有限でない位置を拒み、`bench-servo-test-17`は定数を渡す）。
 // pulse幅の上下（1000と2000）はf32で厳密に表せる。
 #[allow(clippy::cast_precision_loss)]
