@@ -439,20 +439,23 @@ module rear_lip() {
         translate([x, REAR_LIP_TAB_Y0, REAR_LIP_TAB_Z0]) cube([REAR_LIP_T, BODY_IN.y - REAR_LIP_TAB_Y0, REAR_LIP_TAB_H - REAR_LIP_TAB_Z0]);
     }
     translate([LIP_FIT, REAR_LIP_Y0, 0]) cube([BODY_IN.x - 2 * LIP_FIT, BODY_IN.y - REAR_LIP_Y0, REAR_LIP_T]);
-    // 脚の外へ出す部分（params.scad の REAR_LIP_OUT）。脚と舌の y の範囲に、それぞれの高さまで付ける
-    for (m = [0, 1]) translate([m * BODY_IN.x, 0, 0]) mirror([m, 0, 0]) {
-        rear_lip_out(REAR_LIP_Y0, REAR_LIP_H);
-        rear_lip_out(REAR_LIP_TAB_Y0, REAR_LIP_TAB_H);
-    }
+    // 脚の外へ出す部分（params.scad の REAR_LIP_OUT）。舌の y の範囲（脚より前）には付けない
+    for (m = [0, 1]) translate([m * BODY_IN.x, 0, 0]) mirror([m, 0, 0]) rear_lip_out();
 }
 
-// 左の脚の外の面（x＝LIP_FIT）から、x＝−REAR_LIP_OUT まで外へ出す部分。y は y0 から BODY_IN.y、z は REAR_LIP_OUT_Z0 から z1。
-// 下の端は 45° の面で脚の外の面へつなぐ。
-module rear_lip_out(y0, z1) {
-    z0 = REAR_LIP_OUT_Z0;
-    translate([0, BODY_IN.y, 0]) rotate([90, 0, 0]) linear_extrude(BODY_IN.y - y0)
-        polygon([[LIP_FIT, z0], [LIP_FIT, z1], [-REAR_LIP_OUT, z1], [-REAR_LIP_OUT, z0 + REAR_LIP_OUT + LIP_FIT]]);
+// 左の脚の外の面（x＝LIP_FIT）から、x＝−REAR_LIP_OUT まで外へ出す部分。y は REAR_LIP_Y0 から BODY_IN.y、
+// z は REAR_LIP_OUT_Z0 から REAR_LIP_H。前の端（y）と下の端（z）は、45° の面で脚の外の面へつなぐ。
+module rear_lip_out() {
+    d = REAR_LIP_OUT + LIP_FIT;
+    intersection() {
+        translate([0, BODY_IN.y, 0]) rotate([90, 0, 0]) linear_extrude(BODY_IN.y - REAR_LIP_Y0)
+            polygon([[LIP_FIT, REAR_LIP_OUT_Z0], [LIP_FIT, REAR_LIP_H], [-REAR_LIP_OUT, REAR_LIP_H], [-REAR_LIP_OUT, REAR_LIP_OUT_Z0 + d]]);
+        linear_extrude(REAR_LIP_H + 1)
+            polygon([[LIP_FIT, REAR_LIP_Y0], [LIP_FIT, BODY_IN.y], [-REAR_LIP_OUT, BODY_IN.y], [-REAR_LIP_OUT, REAR_LIP_Y0 + d]]);
+    }
 }
+// 殻の壁は、出のある y（REAR_LIP_Y0 から）で外へ押される。ふたの留め具のレバー（壁の外を通る）は、それより前で止まる
+assert(LEVER_Y[1] <= REAR_LIP_Y0, "ふたの留め具のレバーが、後ろの壁の脚の出で外へ押される壁に掛かる");
 
 // 板と、開口へ差し込む縁。電源の線（M-12001）を入れる切り欠き（cable_notch）を下の辺に開ける。
 // 組んだ現物では、#405 まで後ろの壁を外したまま使い、ESP32 の USB の線を後ろの開口から外へ出す。#405 の後は後ろの壁を戻し、
