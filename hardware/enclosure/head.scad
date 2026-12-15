@@ -193,7 +193,29 @@ module head_back() {
     }
 }
 
+// 穴の試し片。番号は穴の下に彫る（1 が細い側）。ねじを細い穴から順に入れ、軸が通るいちばん細い穴と、頭が通らないいちばん太い穴の番号を答えてもらう。
+module screw_gauge() {
+    n = len(GAUGE_HOLES);
+    rows = [[for (i = [0 : GAUGE_PER_ROW - 1]) i], [for (i = [GAUGE_PER_ROW : n - 1]) i]];
+    // 各列の穴の中心の x（左から詰める）
+    function xs(r) = [for (k = [0 : len(r) - 1])
+        GAUGE_GAP + sum_d(r, k) + GAUGE_GAP * k + GAUGE_HOLES[r[k]] / 2];
+    function sum_d(r, k) = k == 0 ? 0 : GAUGE_HOLES[r[k - 1]] + sum_d(r, k - 1);
+    row_h = max(GAUGE_HOLES) + 5 + GAUGE_GAP;   // 穴と番号の高さ
+    len_x = max([for (r = rows) xs(r)[len(r) - 1] + GAUGE_HOLES[r[len(r) - 1]] / 2 + GAUGE_GAP]);
+    difference() {
+        cube([len_x, 2 * row_h + GAUGE_GAP, GAUGE_T]);
+        for (j = [0 : 1]) let (r = rows[j], y0 = GAUGE_GAP + j * row_h)
+            for (k = [0 : len(r) - 1]) {
+                translate([xs(r)[k], y0 + 5 + max(GAUGE_HOLES) / 2, -1]) cylinder(d = GAUGE_HOLES[r[k]], h = GAUGE_T + 2, $fn = 64);
+                translate([xs(r)[k], y0 + 0.5, GAUGE_T - 0.6]) linear_extrude(1)
+                    text(str(r[k] + 1), size = 3, halign = "center");
+            }
+    }
+}
+
 if (PART == "shell") head_shell();
+else if (PART == "screw_gauge") screw_gauge();
 else if (PART == "back") head_back();
 else if (PART == "assembly") {
     color("ivory") head_shell();
