@@ -1,8 +1,8 @@
-//! 送信側の`id`採番（仕様§3、`PROTO-TBD-003`）。
+//! 送信側の`id`採番（仕様の「Envelope」、`PROTO-TBD-003`）。
 //!
 //! 仕様が確定した規則をそのまま実装する。
 //!
-//! - **`id`をwrapさせない。**wrapは`(sid, id)`の一意性を壊し、§9が
+//! - **`id`をwrapさせない。**wrapは`(sid, id)`の一意性を壊し、「Retryとduplicate処理」が
 //!   duplicate判定の前提にしている性質を失わせる。
 //! - **次に割り当てる新規`id`が`u32`の上限値そのものになった時点で、
 //!   その上限値を終端報告のために予約する。**予約した`id`は`protocol_fault`
@@ -20,8 +20,8 @@
 
 /// `id`空間を使い切ったために新しい`(sid, id)`を作れないこと。
 ///
-/// 仕様§3の停止状態に対応する。復帰はprocessの再起動、または運用者の明示的な
-/// session resetによる（§3.1）。**`serial`は自動で`sid`を選び直さない。**
+/// 仕様の「Envelope」の停止状態に対応する。復帰はprocessの再起動、または運用者の明示的な
+/// session resetによる（仕様の「Session IDが必要な理由」）。**`serial`は自動で`sid`を選び直さない。**
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IdSpaceExhausted;
 
@@ -47,7 +47,7 @@ pub struct IdAllocator {
 impl IdAllocator {
     /// 初期値`1`から採番を始める。
     ///
-    /// 仕様の例（§3、§5.1）は`id: 1`から始まる`hello`を示している。
+    /// 仕様の例（「Envelope」、「`hello`」）は`id: 1`から始まる`hello`を示している。
     #[must_use]
     pub const fn new() -> Self {
         Self::starting_at(1)
@@ -55,7 +55,7 @@ impl IdAllocator {
 
     /// 初期値を指定して採番を始める。
     ///
-    /// `sid`を選び直したときは`id`を初期値へ戻す（§3.1）。その用途で使う。
+    /// `sid`を選び直したときは`id`を初期値へ戻す（仕様の「Session IDが必要な理由」）。その用途で使う。
     #[must_use]
     pub const fn starting_at(first: u32) -> Self {
         Self {
@@ -239,7 +239,7 @@ mod tests {
         }
     }
 
-    /// `sid`を選び直したときは`id`を初期値へ戻す（§3.1）。
+    /// `sid`を選び直したときは`id`を初期値へ戻す（仕様の「Session IDが必要な理由」）。
     #[test]
     fn a_new_session_restarts_the_id_sequence() {
         let mut ids = IdAllocator::starting_at(u32::MAX);

@@ -7,13 +7,13 @@
 //!   `ack`はPiの要求（`ping`／`get_status`／`set_expression`）との相関へ、`status`は受理へ、
 //!   event（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`）は現在sessionの判定を
 //!   通して呼び出し側へ回し、ESP32→Piで定義されていないtypeは応答せず計上する
-//!   （§3、§4.2〜§4.5、§6、§8）
-//! - `boot`を1件処理する（ACKは返さない。§4.1）。Piの`hello`が`ok`でACKされたら現在状態を要求し（§10.1 step4）、
+//!   （仕様の「Envelope」、各eventの節、「Acknowledgement」、「受信動作」）
+//! - `boot`を1件処理する（ACKは返さない。仕様の「`boot`」）。Piの`hello`が`ok`でACKされたら現在状態を要求し（仕様の「ESP32が再起動した場合」の手順4）、
 //!   こちらの送信が失敗した場合は、送れる見込みがある間だけ次回以降のtickで再試行する
 //!   （`SendError`ごとの扱いは`try_send_get_status`が持つ）
-//! - 応答待ちの要求がACK timeoutを超えたら、同じ`id`で再送する（§9）
+//! - 応答待ちの要求がACK timeoutを超えたら、同じ`id`で再送する（仕様の「Retryとduplicate処理」）
 //!
-//! **desired stateとの比較（§10.1 step6）や、状態設定commandの送出（step7）は
+//! **desired stateとの比較（仕様の「ESP32が再起動した場合」の手順6）や、状態設定commandの送出（step7）は
 //! ここに含まない。**「望ましい状態」はdomain層の概念であり、`serial`の`mod.rs`の
 //! module docが定める「domain動作は`serial`に入らない」という範囲の外にある。
 
@@ -36,15 +36,15 @@ pub enum Received {
     /// 現在sessionの`status`を受理した。
     Status(Box<AcceptedStatus>),
     /// `ack`、`status`、またはeventを拒否した。**応答は返さない**（ESP32→Piのeventと、Piの要求への
-    /// 応答は、返す先の要求が無い。§8）。
+    /// 応答は、返す先の要求が無い。仕様の「受信動作」）。
     Rejected {
         /// 受信したmessageのtype。
         type_str: &'static str,
         /// 拒否した理由。
         rejection: PeerRejection,
     },
-    /// 現在sessionのevent（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`。§4.2〜§4.5）を
-    /// 受けた。**応答は返さない**（§8）。何をするかは呼び出し側が決める。
+    /// 現在sessionのevent（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`）を
+    /// 受けた。**応答は返さない**（仕様の「受信動作」）。何をするかは呼び出し側が決める。
     Event(Frame),
     /// ESP32→Piで定義されていないtype（`hello`・`ping`・`get_status`・`set_expression`・
     /// `show_text`・`play_motion`。いずれもPi→ESP32のmessageである）を、応答せず無視した。
@@ -57,7 +57,7 @@ pub enum Received {
 ///
 /// | type | 扱い |
 /// |---|---|
-/// | `boot` | [`handle_boot`]へ渡す。ACKは返さない（§4.1） |
+/// | `boot` | [`handle_boot`]へ渡す。ACKは返さない（仕様の「`boot`」） |
 /// | `ack` | [`PeerSession::correlate_ack`]でPiの要求と相関する。`reply_sid`はこの`Session`の`sid`と照合する。Piの`hello`へのACKも相関する（下記） |
 /// | `status` | [`PeerSession::accept_status`]で受理する。`get_status`への応答かどうかも返す |
 /// | `head_touched`、`tapped`、`shaken`、`lifted`、`environment` | [`PeerSession::accept_event`]で現在sessionかを判定し、[`Received::Event`]にする。応答しない |
@@ -65,7 +65,7 @@ pub enum Received {
 ///
 /// 拒否と無視は`log::warn!`へ残す。握りつぶさない。
 ///
-/// **`ping`／`get_status`／`set_expression`が`stale_session`で拒否された場合のprocessの終了（§10.2）は、
+/// **`ping`／`get_status`／`set_expression`が`stale_session`で拒否された場合のprocessの終了（仕様の「Piが再起動した場合」）は、
 /// ここでは行わない。**この関数は判断を[`Received::Ack`]として呼び出し側へ返すだけである。
 ///
 /// **Piの`hello`へのACK**は、呼び出し側が[`PeerSession::note_hello_sent`]で`hello`の`id`を
@@ -140,7 +140,7 @@ fn reject(type_str: &'static str, sid: u32, id: u32, rejection: PeerRejection) -
     }
 }
 
-/// `boot`を1件処理する。**ACKは返さず、`get_status`も送らない**（§4.1）。現在状態の要求は、Piの`hello`が
+/// `boot`を1件処理する。**ACKは返さず、`get_status`も送らない**（仕様の「`boot`」）。現在状態の要求は、Piの`hello`が
 /// `ok`でACKされてからである（[`handle_frame`]）。
 pub fn handle_boot(peer: &mut PeerSession, sid: u32, boot: Boot) -> BootOutcome {
     peer.handle_boot(sid, boot)
@@ -176,9 +176,9 @@ const fn keeps_status_sync(err: &SendError) -> bool {
 /// `Dropped`で再試行する回数に上限は無い（queueが空くまで待つ）。
 ///
 /// **`Stopped`／`IdSpaceExhausted`で残した予約は、停止した同じ`Session`へは送り直さない。**
-/// 別の`Session`（session reset（§3.1）の後など）を渡した[`retry_due_requests`]は送りうる。
+/// 別の`Session`（session reset（仕様の「Session IDが必要な理由」）の後など）を渡した[`retry_due_requests`]は送りうる。
 /// `Encode`／`EmptyPayload`では予約を消すため、reset後の`Session`でも送らない。
-/// reset後に`get_status`を送る順序（§10.2）と、`PeerSession`に残る旧sessionの要求の扱いは、
+/// reset後に`get_status`を送る順序（仕様の「Piが再起動した場合」）と、`PeerSession`に残る旧sessionの要求の扱いは、
 /// `serial`の呼び出し側が決める。
 fn try_send_get_status(session: &mut Session, peer: &mut PeerSession, now_ms: u64) {
     match session.send(Message::GetStatus, now_ms) {
