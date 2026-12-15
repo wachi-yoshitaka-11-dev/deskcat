@@ -35,6 +35,7 @@ openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
 openscad -D 'PART="shell"' -o head-shell.stl head.scad
 openscad -D 'PART="back"'  -o head-back.stl  head.scad
 openscad -D 'PART="lid_test"' -o body-lid-test.stl body.scad
+openscad -D 'PART="rear_test"' -o rear-band-test.stl body.scad
 openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
 openscad -D 'PART="block"' -o pi-header-block.stl      pi-header-block.scad
 ```
@@ -119,6 +120,12 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 ふたは、壁の上の端を挟む形で刷り直す（上の「ふたの留め具」）。
 後ろの壁（`body-rear.stl`）と頭の背のふた（`head-back.stl`）は、差し込む縁を長く・厚くした形で刷り直す。殻との隙は縁の側だけで詰め、後ろの壁の左右の脚は、外の面を殻の内の面より外へ出して締める（ゆるく引っかからなかった。[#829 issuecomment-7626778802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7626778802)）。後ろの壁は y の向きにまっすぐ差し込む。
 組んだ現物は、次の点でモデルや上の手順と違う。モデルの値（「モデル」と書いた数）は、現物で確かめた値ではない。
+
+**後ろの壁の脚の出を選ぶ（後ろの壁を刷る前）：**
+1. `rear-band-test.stl` を、板を下にして刷る（帯3本）。帯は、後ろの壁を床から 24〜34 の高さで横に切り出した形で、左右の脚と間の板を含む。
+   3本の間で違うのは、脚の外の面の、胴の内の面からの出だけ（1番 0.9、2番 1.2、3番 1.6）。番号は、板の縁の真ん中の切り欠きの数。
+2. 帯を、脚を前に向けて水平に持ち、胴の後ろの開口へ、床から 24〜34 の高さで、板が胴の後ろの端に着くまで手でまっすぐ押す。強く押し込まない。
+3. 番号ごとに、入りきったか、手を離しても抜けなかったかを知らせる。
 
 **後ろの壁：**[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で電源の基板ができるまで、外したまま使う。
 #405 の後に戻す。承認：所有者、2026-12-06T08:08:24Z、PM のセッションの選択肢の画面。範囲は、PM が出した問い

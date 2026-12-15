@@ -318,7 +318,7 @@ REAR_LIP_OUT_Z0 = 10;  // [選択] 出を始める高さ（試しの下の端）
 assert(REAR_LIP_OUT_Z0 >= EDGE_R_SIDE - WALL + FIT, "後ろの壁の脚の出が、下の縁の丸めの肉に掛かる");
 // 脚の出を選ぶ試しの帯（body.scad の rear_test）。出は、7段の試しの段4・5・6 の値（判断：PM）
 REAR_TEST_P = [0.9, 1.2, 1.6]; // [選択] 帯 1〜3 の脚の外の面の、殻の内の面から外への出（片側）
-REAR_TEST_Z = [10, 20];        // [選択] 帯を切り出す高さ。7段の試しで左の脚を見た高さの下の端から
+REAR_TEST_Z = [24, 34];        // [選択] 帯を切り出す高さ。後ろの開口から出る ESP32 の USB の線より上、Pi の給電の線と右の J5 の爪より下（body.scad の assert）
 REAR_TEST_PITCH = 16;          // [選択] 帯を並べる間隔（刷る向きで）
 REAR_LIP_H = BODY_IN.z - LID_LIP - FIT;           // [計算] 上は、ふたの差し込みの縁の下で止める
 REAR_LIP_TAB_H = REAR_LIP_H - 1;                  // [計算] 舌の上の端。下の辺を支点に倒して入れても、ふたの縁（BODY_IN.z − LID_LIP）に届かないよう 1 下げる
