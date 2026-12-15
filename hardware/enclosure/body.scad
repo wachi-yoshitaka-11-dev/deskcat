@@ -524,10 +524,14 @@ module rear_test_band(k) {
             cube([m[1], WALL + 2, m[0] + 1]);
     }
 }
-// 帯の高さで、左右の脚（出を含む）が胴の中の物に当たらない。左の脚は USB の線の道（x が USB_SPACE[0][0] から）より左、
-// 右の脚は J5 の爪と線の道（z が J5_ROUTE_Z[0] − USB_CLAW_T から）より下。帯3本はベッドに収まる
-assert(REAR_LIP_LEG_X[0] + REAR_LIP_T < USB_SPACE[0][0], "帯の左の脚が、USB の線の道に掛かる");
+// 帯の高さは、後ろの開口を通る物と重ならない。帯の板は開口の幅いっぱいにあるので、高さで避ける。
+// 下：ESP32 の USB の線（B1 の上面から、ESP32 の高さと線の幅まで。後ろの開口から外へ出る）。
+// 上：右の壁の J5 の爪と線の道、左の壁の USB の爪、Pi のピンの線の上を渡って後ろへ出る給電の線、ふたの内と外の出っ張り
+assert(REAR_TEST_Z[0] > B1_SIZE.z + ESP32_H_ON_B1 + USB_CABLE_W, "帯が、後ろの開口から出る USB の線の高さに掛かる");
 assert(REAR_TEST_Z[1] < J5_ROUTE_Z[0] - USB_CLAW_T, "帯の右の脚が、J5 の爪と線の道の高さに掛かる");
+assert(REAR_TEST_Z[1] < USB_ROUTE_Z[0] - USB_CLAW_T, "帯の左の脚が、左の壁の USB の爪の高さに掛かる");
+assert(REAR_TEST_Z[1] < PI_STANDOFF_H + PI_H_HEADER + PI_WIRE_SPACE, "帯が、Pi のピンの線の上を渡る給電の線の高さに掛かる");
+assert(REAR_TEST_Z[1] < BODY_IN.z - max(LID_LIP, LID_SKIRT_D), "帯が、ふたの出っ張りの高さに掛かる");
 assert(REAR_TEST_Z[0] >= EDGE_R_SIDE - WALL + FIT, "帯の脚の出が、下の縁の丸めの肉に掛かる");
 assert(BODY_IN.x + 2 * max(REAR_TEST_P) <= BED.x && (len(REAR_TEST_P) - 1) * REAR_TEST_PITCH + REAR_TEST_Z[1] - REAR_TEST_Z[0] <= BED.y,
        "帯3本が、印刷できる大きさに収まらない");
