@@ -282,8 +282,8 @@ function clamp_gap_table() = let (
     ["筒の壁", (CLAMP_OD - CLAMP_BORE) / 2, (CLAMP_OD - CLAMP_BORE) / 2 - CLAMP_TOL_D, 0.7],
     // 縁の上の面から天井の内側まで（高さ）と、ビットの長さの上限の差。ビットは背の口から寝かせて入れ、軸の真上で立てる
     ["縁の上の面 ↔ 天井の内側 − ビット", room - BIT_L_MAX, room - BIT_L_MAX - CLAMP_TOL_Z, 1],
-    // ねじが軸に掛かる長さ ＝ ねじの全長 − 縁の厚み − 軸の先からホーンの上の面まで（測った値。締めたときにホーンが軸に下がりきる前提）。
-    // 悪い側は、軸の先からホーンの上の面までが CLAMP_HORN_TOP_TOL 厚い向きに振れ、縁が CLAMP_TOL_Z 厚く出たとき（ねじの全長は振らない。判断：PM、TL の数え方）。
+    // ねじが軸に掛かる長さ ＝ ねじの頭の下からの長さ − 縁を上げた量 − 縁の厚み − 軸の先からホーンの上の面まで（clamp_engage()。測った値。締めたときにホーンが軸に下がりきる前提）。
+    // 悪い側は、軸の先からホーンの上の面までが CLAMP_HORN_TOP_TOL 厚い向きに振れ、縁が CLAMP_TOL_Z 厚く出たとき（ねじの頭の下からの長さは振らない。判断：PM、TL の数え方）。
     // 下限は一般値で、安全要件の5項目の値ではない。
     // 元の留め方（ねじの頭がホーンに直に載る）より縁の厚みだけ浅いので、押し込まずに締めて、ねじの先が軸のねじ穴の奥に当たることはない
     ["ねじが軸に掛かる長さ", engage, engage - CLAMP_HORN_TOP_TOL - CLAMP_TOL_Z, CLAMP_ENGAGE_MIN],
@@ -329,11 +329,7 @@ module check_head_clamp() {
     // （抜けそうなら通電せずに知らせる）で守る
     lift_max = CLAMP_SHOULDER_GAP + CLAMP_TOL_D + 3 * CLAMP_TOL_Z; // 真上に浮ける量の上限
     assert(lift_max < HORN_RECESS, "頭が浮ける量が受けの深さ以上で、浮くとホーンの腕が受けから外れる");
-    // 片側を持ち上げて傾くときは、反対の腕の先（半径 HORN_ARM_LONG）を支点に回り、肩がすり鉢に当たる所（半径 くびれ/2 以上）で止まる。
-    // 支点の側の腕は溝に残るので回り止めは効き、首の向きはずれない。頭の重さはホーンへ押し付ける向きに掛かるので、手を離せば戻る。
-    // 手前の腕の先は最大約 1.5 上がり（下の echo）、受けの深さ 1.0 を超えうる（判断：TL、意図どおり）
-    tilt_rise = lift_max * 2 * HORN_ARM_LONG / (HORN_ARM_LONG + CLAMP_WASHER_HOLE / 2);
-    echo(str("モデルの値：片側を持ち上げて傾いたときの、手前の腕の先の上がりの上限 ", tilt_rise, "（受けの深さ ", HORN_RECESS, "）"));
+    // 片側を持ち上げて傾けたときの扱いは https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7741048079
     // ねじの頭は、ホーンに直に載せたとき（SG90 の元の留め方）より、縁の厚みだけ上に来る。掛かる長さは表の「ねじが軸に掛かる長さ」の行
     echo(str("モデルの値：ねじが軸に掛かる長さ 元の留め方 ", CLAMP_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP, "、この留め方 ", clamp_engage()));
 }
