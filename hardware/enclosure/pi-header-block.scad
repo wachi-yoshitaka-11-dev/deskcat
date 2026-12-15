@@ -19,14 +19,15 @@ Y0 = -Y1 - FIT_MAX;
 function in_list(n, l) = len([for (m = l) if (m == n) m]) > 0;
 function on_step(v, l) = len([for (s = l) if (abs(s - v) < 1e-6) s]) == 1;
 assert(on_step(HDR_FIT, HDR_FIT_STEPS), str("HDR_FIT が段に無い：", HDR_FIT));
+assert(HDR_SKIRT_FIT >= 0 && HDR_SKIRT_FIT <= FIT_MAX, "HDR_SKIRT_FIT が段の範囲の外");
 // 口の穴と、隣の pin の逃げのあいだの壁（いちばんゆるい段で）
 assert(HDR_PITCH / 2 - HDR_BLK_CLEAR_D / 2 - FIT_MAX / 2 >= HDR_BLK_INNER_MIN, "口の穴と pin の逃げのあいだの壁が薄い");
 assert(HDR_PITCH - HDR_BLK_CLEAR_D / 2 - HDR_BLK_PROBE[1] / 2 >= HDR_BLK_INNER_MIN, "棒の穴と隣の pin の逃げのあいだの壁が薄い");
 assert(X1 - hdr_x(HDR_BLK_PROBE[0]) - HDR_BLK_PROBE[1] / 2 >= HDR_BLK_INNER_MIN, "棒の穴と外の面のあいだの壁が薄い");
 
 // 縁の内のりと口の穴は、+x・+y の面を名目の位置に置き、段の幅 f を −x・−y へ足す。pin の逃げは f / 2 だけ同じ向きへ寄せる
-// 縁の長さの向きの内のりは、段によらずいちばんゆるい値にする（はまりは幅で取る）
-module base2d(f) { translate([-HDR_BASE.x / 2 - f, -HDR_BASE.y / 2 - FIT_MAX]) square([HDR_BASE.x + f, HDR_BASE.y + FIT_MAX]); }
+// 縁の内のりは、幅と長さの両方に HDR_SKIRT_FIT を足す（口の穴の段 f とは分ける）
+module base2d(f) { translate([-HDR_BASE.x / 2 - f, -HDR_BASE.y / 2 - f]) square([HDR_BASE.x + f, HDR_BASE.y + f]); }
 // 口が2つ並ぶ穴（n と n + 2）は、並びの向きの両端へ f / 2 ずつ足す。隣の pin の逃げとの壁が下限を切れば、逃げまで抜く
 module hsg2d(f) {
     for (n = HDR_USED) {
@@ -46,7 +47,7 @@ module clear2d(f) {
 module block(f = HDR_FIT) {
     difference() {
         translate([X0, Y0, -HDR_BLK_SKIRT]) cube([X1 - X0, Y1 - Y0, HDR_BLK_SKIRT + HDR_BLK_PLATE]);
-        translate([0, 0, -HDR_BLK_SKIRT - E]) linear_extrude(HDR_BLK_SKIRT + E) base2d(f);
+        translate([0, 0, -HDR_BLK_SKIRT - E]) linear_extrude(HDR_BLK_SKIRT + E) base2d(HDR_SKIRT_FIT);
         translate([0, 0, -E]) linear_extrude(HDR_BLK_PLATE + 2 * E) { hsg2d(f); clear2d(f); }
     }
 }

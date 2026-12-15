@@ -810,6 +810,7 @@ HDR_BLK_CLEAR_D = 1.3;        // [選択] pin の逃げの穴の径（pin の対
 HDR_BLK_PROBE = [34, 2.9];    // [一般値] テスターの棒の先は径 2 mm ほど（GND の pin 34 の穴の径）
 HDR_FIT_STEPS = [0, 0.1, 0.2, 0.3, 0.4]; // [選択] 縁の内のりの幅と、口の穴（HDR_PITCH）に足す幅の段
 HDR_FIT = 0.3;                // [選択] 上の段のどれか
+HDR_SKIRT_FIT = 0.1;          // [選択] 縁の内のりに足す幅（幅と長さの両方）。HDR_FIT より狭くし、header の樹脂へきつくはめる
 // [計算] pin n の位置（ブロックの中の座標）
 function hdr_x(n) = (n % 2 == 1 ? -1 : 1) * HDR_PITCH / 2;
 function hdr_y(n) = (9.5 - floor((n - 1) / 2)) * HDR_PITCH;
