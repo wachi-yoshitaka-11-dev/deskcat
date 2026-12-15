@@ -439,6 +439,19 @@ module rear_lip() {
         translate([x, REAR_LIP_TAB_Y0, REAR_LIP_TAB_Z0]) cube([REAR_LIP_T, BODY_IN.y - REAR_LIP_TAB_Y0, REAR_LIP_TAB_H - REAR_LIP_TAB_Z0]);
     }
     translate([LIP_FIT, REAR_LIP_Y0, 0]) cube([BODY_IN.x - 2 * LIP_FIT, BODY_IN.y - REAR_LIP_Y0, REAR_LIP_T]);
+    // 脚の外へ出す部分（params.scad の REAR_LIP_OUT）。脚と舌の y の範囲に、それぞれの高さまで付ける
+    for (m = [0, 1]) translate([m * BODY_IN.x, 0, 0]) mirror([m, 0, 0]) {
+        rear_lip_out(REAR_LIP_Y0, REAR_LIP_H);
+        rear_lip_out(REAR_LIP_TAB_Y0, REAR_LIP_TAB_H);
+    }
+}
+
+// 左の脚の外の面（x＝LIP_FIT）から、x＝−REAR_LIP_OUT まで外へ出す部分。y は y0 から BODY_IN.y、z は REAR_LIP_OUT_Z0 から z1。
+// 下の端は 45° の面で脚の外の面へつなぐ。
+module rear_lip_out(y0, z1) {
+    z0 = REAR_LIP_OUT_Z0;
+    translate([0, BODY_IN.y, 0]) rotate([90, 0, 0]) linear_extrude(BODY_IN.y - y0)
+        polygon([[LIP_FIT, z0], [LIP_FIT, z1], [-REAR_LIP_OUT, z1], [-REAR_LIP_OUT, z0 + REAR_LIP_OUT + LIP_FIT]]);
 }
 
 // 板と、開口へ差し込む縁。電源の線（M-12001）を入れる切り欠き（cable_notch）を下の辺に開ける。
