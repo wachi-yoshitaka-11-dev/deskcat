@@ -98,9 +98,7 @@ sha256 `0e0d3e57ca24213841907d845e509545819ec7303f0f43584c521a3f57a1d72c`。`Bac
 **同User Manualはこの9pinについて、ESP32向けの推奨接続例を持たない**（掲載されている
 接続例はArduino UNO／MEGA2560、STC89C52RC／STC12C5A60S2、STM32F103の4種のみであり、
 ESP32は無い）。**したがってESP32側のGPIO割り当てはこの節では決めない。**正本は
-[gpio-assignment.md](gpio-assignment.md)の`信号inventory`である（`LCD-SCLK`=GPIO18、
-`LCD-MOSI`=GPIO23、`LCD-MISO`=GPIO19、`LCD-CS`=GPIO22、`LCD-DC`=GPIO17、
-`LCD-RST`=GPIO16、`LCD-BL`=GPIO4。**ここへ再掲しない**）。**`VCC`／`GND`は`信号inventory`に
+[gpio-assignment.md](gpio-assignment.md)の`信号inventory`である（**ここへ再掲しない**）。**`VCC`／`GND`は`信号inventory`に
 現れない**（ESP32の`3V3`／`GND` pinとの電源経路であり、信号pinではないため）。この経路の
 安全条件は[power-budget.md](power-budget.md)と[tbd-register.md](tbd-register.md)の
 `HW-TBD-024`が正本である。
