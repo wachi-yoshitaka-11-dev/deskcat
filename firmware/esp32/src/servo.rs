@@ -300,18 +300,14 @@ impl<'d> Sg90<'d> {
         Ok(Self { driver })
     }
 
-    /// 角度規約の度を、LEDCのduty（量子化の前の小数）へ一般値の線形変換で写す。
+    /// 角度規約の度を、LEDCのduty（量子化の前の小数）へ一般値の線形変換で写す。変換は
+    /// `deskcat_core::servo_angle::exact_pulse_width_us_f64`（host testがある）。
     ///
     /// 角度規約の範囲（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）へclampするが、
     /// **これは安全制限ではない。**可動域を強制するのは`Limiter`と[`DutyBounds`]である。
     fn exact_duty(&self, angle_deg: f32) -> f64 {
-        let min_deg = f64::from(crate::config::SERVO_ANGLE_CONVENTION_MIN_DEG);
-        let max_deg = f64::from(crate::config::SERVO_ANGLE_CONVENTION_MAX_DEG);
-        let min_us = f64::from(crate::config::SERVO_PULSE_WIDTH_MIN_US);
-        let max_us = f64::from(crate::config::SERVO_PULSE_WIDTH_MAX_US);
         let period_us = 1_000_000.0 / f64::from(crate::config::SERVO_PWM_FREQUENCY_HZ);
-        let angle_deg = f64::from(angle_deg).clamp(min_deg, max_deg);
-        let pulse_us = min_us + (angle_deg - min_deg) / (max_deg - min_deg) * (max_us - min_us);
+        let pulse_us = deskcat_core::servo_angle::exact_pulse_width_us_f64(f64::from(angle_deg));
         pulse_us * f64::from(self.driver.get_max_duty()) / period_us
     }
 
@@ -772,20 +768,13 @@ impl<'d> LimitedServo<'d> {
 }
 
 /// 角度（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）をpulse幅（マイクロ秒）へ
-/// 線形変換する（module doc参照）。
+/// 線形変換する（module doc参照）。変換とそのhost testは`deskcat_core::servo_angle`が持つ。
 fn pulse_width_us_for_angle(angle_deg: f32) -> u32 {
-    exact_pulse_width_us_for_angle(angle_deg).round() as u32
+    deskcat_core::servo_angle::pulse_width_us(angle_deg)
 }
 
 /// [`pulse_width_us_for_angle`]の、丸める前の値（マイクロ秒）。**LEDCの量子化とclampの前の、一般値の
 /// 線形変換の値である**（`bench-servo-calib-18`がlogへ出す`pulse_us`。`crate::servo_calib`）。
 pub(crate) fn exact_pulse_width_us_for_angle(angle_deg: f32) -> f32 {
-    let min_deg = crate::config::SERVO_ANGLE_CONVENTION_MIN_DEG;
-    let max_deg = crate::config::SERVO_ANGLE_CONVENTION_MAX_DEG;
-    let min_us = crate::config::SERVO_PULSE_WIDTH_MIN_US as f32;
-    let max_us = crate::config::SERVO_PULSE_WIDTH_MAX_US as f32;
-
-    let angle_deg = angle_deg.clamp(min_deg, max_deg);
-    let ratio = (angle_deg - min_deg) / (max_deg - min_deg);
-    min_us + ratio * (max_us - min_us)
+    deskcat_core::servo_angle::exact_pulse_width_us(angle_deg)
 }
