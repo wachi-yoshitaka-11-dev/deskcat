@@ -235,7 +235,8 @@ module clamp_washer_print() {
     translate([0, 0, -FLOOR]) head_clamp_washer();
 }
 
-// 筒と座金が触れうる組の、すき間の表。各行は [名前, 名目のすき間, 悪い側のすき間, 悪い側で要る下限] で、ECHO に出し、assert で確かめる。
+// 筒と座金の当たりの表。触れうる組のすき間、力の通り道の各つなぎの載る幅、刷る向きで下を向く面の角度を並べる。
+// 各行は [名前, 名目, 悪い側, 悪い側で要る下限] で、ECHO に出し、assert で確かめる。
 // 悪い側は、刷る誤差 CLAMP_TOL_D（径）・CLAMP_TOL_Z（高さ）と、筒と座金が床の穴の中で片寄る量を、すき間が縮む向きに重ねた値。
 // 数は見込みで、測っていない。ホーンのハブの上の面が腕の上の面より高いかは、記録に無いので数えていない（1行目は、ハブが腕と同じ高さとした値）。
 function clamp_gap_table() = let (
@@ -270,7 +271,25 @@ function clamp_gap_table() = let (
     // 筒の壁（判断：TL の 0.8 以上）。外が細く、内が太く出る
     ["筒の壁", (CLAMP_OD - CLAMP_BORE) / 2, (CLAMP_OD - CLAMP_BORE) / 2 - CLAMP_TOL_D, 0.8],
     // 縁の上の面から天井の内側まで（高さ）と、ビットの長さの上限の差。ビットは背の口から寝かせて入れ、軸の真上で立てる
-    ["縁の上の面 ↔ 天井の内側 − ビット", room - BIT_L_MAX, room - BIT_L_MAX - CLAMP_TOL_Z, 1]
+    ["縁の上の面 ↔ 天井の内側 − ビット", room - BIT_L_MAX, room - BIT_L_MAX - CLAMP_TOL_Z, 1],
+
+    // 力の通り道の各つなぎで、面が載る幅（片側、水平に見た幅）。ねじの頭 → 縁は上の「ねじの頭の載る幅」の行
+    // 肩 → すり鉢：肩（半径 CLAMP_OD/2 〜 CLAMP_OD/2＋CLAMP_SHOULDER_H）と上のすり鉢（半径 くびれ/2 〜 cs_d/2）の重なり。45° どうしなので、
+    // 径の誤差は筒の高さだけを変え、重なりは肩が細く・すり鉢が太く出たときにいちばん狭い。肩はすり鉢に心が合うので、片寄りは効かない
+    ["載る幅：筒の肩 → 座金のすり鉢（片側）",
+        min(CLAMP_OD / 2 + CLAMP_SHOULDER_H, cs_d / 2) - max(CLAMP_OD / 2, CLAMP_WASHER_HOLE / 2),
+        min(CLAMP_OD / 2 + CLAMP_SHOULDER_H - CLAMP_TOL_D / 2, cs_d / 2 + CLAMP_TOL_D / 2) - max(CLAMP_OD / 2 - CLAMP_TOL_D / 2, CLAMP_WASHER_HOLE / 2 + CLAMP_TOL_D / 2), 0.5],
+    // 座金 → 床：座金の下の面の、すり鉢の外の輪のうち、床の上にある幅。座金がいちばん片寄った側で、床の穴が太く、すり鉢が太く、座金が細く出たとき
+    // （床 → ホーンのつなぎは、ホーンの腕の幅と厚みが記録に無いので数えていない。床は受けの溝の天井で腕に載る）
+    ["載る幅：座金 → 床（片側）",
+        CLAMP_WASHER_D / 2 - max(cs_d / 2, HORN_CENTER_HOLE_D / 2),
+        CLAMP_WASHER_D / 2 - CLAMP_TOL_D / 2 - max(cs_d / 2 + CLAMP_TOL_D / 2, HORN_CENTER_HOLE_D / 2 + CLAMP_TOL_D / 2 + shift_washer), 1],
+
+    // 刷る向きで下を向く面の、水平からの角度（度）。45 以上なら宙に浮かず、サポートは要らない。
+    // 筒（底の縁をベッドに着ける）：下を向く面は肩の円錐だけ。底の縁の下の面はベッドの上
+    ["刷る向きで下を向く面：筒の肩の角度", atan2(CLAMP_SHOULDER_H, CLAMP_SHOULDER_H), atan2(CLAMP_SHOULDER_H, CLAMP_SHOULDER_H), 45],
+    // 座金（片方の面をベッドに着ける）：下を向く面は、ベッドの側のすり鉢の面だけ（くびれの穴は縦、上のすり鉢は上を向く）
+    ["刷る向きで下を向く面：座金のすり鉢の角度", atan2(CLAMP_WASHER_CS, (cs_d - CLAMP_WASHER_HOLE) / 2), atan2(CLAMP_WASHER_CS, (cs_d - CLAMP_WASHER_HOLE) / 2), 45]
 ];
 
 // 筒と座金が床の穴と頭の中に収まり、ねじの頭が縁に載り、ビットが軸の真上で立つこと。
@@ -280,8 +299,8 @@ module check_head_clamp() {
     assert(CLAMP_LIP_HOLE < CLAMP_BORE, "底の縁の穴が筒の内径より小さくない（試し片の読みが重なる。止めて相談）");
     assert(clamp_lip_z() + CLAMP_LIP_T < FLOOR, "底の縁が床の上の面より上に来る");
     for (r = clamp_gap_table()) {
-        echo(str("すき間の表（見込み、測っていない）：", r[0], "　名目 ", r[1], "　悪い側 ", r[2], "　下限 ", r[3]));
-        assert(r[2] >= r[3], str("すき間が下限を割る：", r[0]));
+        echo(str("当たりの表（見込み、測っていない）：", r[0], "　名目 ", r[1], "　悪い側 ", r[2], "　下限 ", r[3]));
+        assert(r[2] >= r[3], str("当たりの表の下限を割る：", r[0]));
     }
     // ねじの頭は、ホーンに直に載るときより、縁を上げた量と縁の厚みだけ上に来る。軸の穴の深さは記録に無いので、
     // 足りるかは、締めた後に頭を持ち上げる確かめで見る（数は作らない）
