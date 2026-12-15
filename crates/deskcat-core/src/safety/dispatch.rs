@@ -76,7 +76,7 @@ impl MotionDecision {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DebugRefusal {
-    /// `hello`によるPi sessionが確立していない（Protocol §4.1の停止状態を含む）。Pi由来の`stale_session`と同じ基準である。
+    /// `hello`によるPi sessionが確立していない。Pi由来の`stale_session`と同じ基準である。
     NoPiSession,
     /// catalogの検査または`admit`が拒否した。
     Rejected(Rejection),
@@ -134,7 +134,7 @@ impl MotionDispatch {
     /// debug由来のmotion指示を、Pi sessionの確立の検査とcatalogの名前の検査の後で`admit`へ渡す。
     ///
     /// **`session_established`とcatalogと`admit`は[`MotionDispatch::handle`]と同じ基準で通る。**
-    /// `session_established`が偽（`hello`でPi sessionが確立していない間。Protocol §4.1の停止状態を含む）なら、
+    /// `session_established`が偽（`hello`でPi sessionが確立していない間）なら、
     /// Pi由来と同じく`admit`へ届かない（通信断の見張りも始まっていない）。`admit`に渡す[`MotionRequest`]の`source`は
     /// [`CommandSource::Debug`]に固定する。`Limiter::admit`は`source`で判定を分けないため
     /// （範囲、clamp、counterはPi由来と同じ）、呼び出し側は、Pi由来と同じlimiter（同じcounter）へ届く
