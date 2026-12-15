@@ -236,6 +236,9 @@ module clamp_washer_print() {
     translate([0, 0, -FLOOR]) head_clamp_washer();
 }
 
+// ねじが軸に掛かる長さ（名目）＝ ねじの頭の下の長さ − 縁を上げた量 − 縁の厚み − 軸の先からホーンの上の面まで
+function clamp_engage() = CLAMP_SCREW_L - CLAMP_LIP_UP - CLAMP_LIP_T - HORN_TOP_ABOVE_SHAFT_TIP;
+
 // 筒と座金の当たりの表。触れうる組のすき間、力の通り道の各つなぎの載る幅、刷る向きで下を向く面の角度を並べる。
 // 各行は [名前, 名目, 悪い側, 悪い側で要る下限] で、ECHO に出し、assert で確かめる。
 // 悪い側は、刷る誤差 CLAMP_TOL_D（径）・CLAMP_TOL_Z（高さ）と、筒と座金が床の穴の中で片寄る量を、すき間が縮む向きに重ねた値。
@@ -252,7 +255,7 @@ function clamp_gap_table() = let (
     room = (HEAD_SHELL_H - WALL) - lip_top,
     shift_rel = (CLAMP_WASHER_HOLE - CLAMP_OD) / 2 + CLAMP_TOL_D,       // 座金が筒に対して横へ片寄る量の上限
     lip_float = max(0, shift_rel - (CLAMP_SHOULDER_GAP - CLAMP_TOL_D - 3 * CLAMP_TOL_Z)), // 肩が先に当たったときの、縁がホーンから浮く量の上限
-    engage = CLAMP_SCREW_L - CLAMP_LIP_T - HORN_TOP_ABOVE_SHAFT_TIP     // ねじが軸に掛かる長さ（名目）
+    engage = clamp_engage()                                             // ねじが軸に掛かる長さ（名目）
 ) [
     // 縁がホーンに載ったときの、肩とすり鉢のすき間（軸の向き）。すり鉢が細く・肩が太く出る（径の差の半分）、筒が短く、床が厚く、座金が厚く出る。
     // 座金が筒に対して横へ片寄る分（下の shift_rel）は、この行では数えない。片寄ると片側のすき間が同じだけ縮み、肩が先に座金に当たりうる。
@@ -324,9 +327,15 @@ module check_head_clamp() {
     // 頭が浮ける量（肩と座金のすり鉢のすき間）は、誤差が広がる側に重なっても受けの深さより小さく、浮いてもホーンの腕は十字の受けから外れない。
     // ハブの上の面と腕の上の面の高さの差は測っていない（差があれば、その分さらに浮く）。この assert と、README の組む手順8
     // （抜けそうなら通電せずに知らせる）で守る
-    assert(CLAMP_SHOULDER_GAP + CLAMP_TOL_D + 3 * CLAMP_TOL_Z < HORN_RECESS, "頭が浮ける量が受けの深さ以上で、浮くとホーンの腕が受けから外れる");
+    lift_max = CLAMP_SHOULDER_GAP + CLAMP_TOL_D + 3 * CLAMP_TOL_Z; // 真上に浮ける量の上限
+    assert(lift_max < HORN_RECESS, "頭が浮ける量が受けの深さ以上で、浮くとホーンの腕が受けから外れる");
+    // 片側を持ち上げて傾くときは、反対の腕の先（半径 HORN_ARM_LONG）を支点に回り、肩がすり鉢に当たる所（半径 くびれ/2 以上）で止まる。
+    // 支点の側の腕は溝に残るので回り止めは効き、首の向きはずれない。頭の重さはホーンへ押し付ける向きに掛かるので、手を離せば戻る。
+    // 手前の腕の先は最大約 1.5 上がり（下の echo）、受けの深さ 1.0 を超えうる（判断：TL、意図どおり）
+    tilt_rise = lift_max * 2 * HORN_ARM_LONG / (HORN_ARM_LONG + CLAMP_WASHER_HOLE / 2);
+    echo(str("モデルの値：片側を持ち上げて傾いたときの、手前の腕の先の上がりの上限 ", tilt_rise, "（受けの深さ ", HORN_RECESS, "）"));
     // ねじの頭は、ホーンに直に載せたとき（SG90 の元の留め方）より、縁の厚みだけ上に来る。掛かる長さは表の「ねじが軸に掛かる長さ」の行
-    echo(str("モデルの値：ねじが軸に掛かる長さ 元の留め方 ", CLAMP_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP, "、この留め方 ", CLAMP_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP - CLAMP_LIP_UP - CLAMP_LIP_T));
+    echo(str("モデルの値：ねじが軸に掛かる長さ 元の留め方 ", CLAMP_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP, "、この留め方 ", clamp_engage()));
 }
 check_head_clamp();
 

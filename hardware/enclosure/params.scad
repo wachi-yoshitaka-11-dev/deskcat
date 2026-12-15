@@ -134,7 +134,7 @@ CLAMP_SHOULDER_H = 1.1;  // [選択] 筒の肩（45° の円錐）の高さ。�
 CLAMP_TOL_D = 0.1;       // [一般値] 刷った径の誤差の見込み
 CLAMP_TOL_Z = 0.1;       // [一般値] 刷った高さの誤差の見込み
 // ねじが軸に掛かる長さを照らす値。所有者が 2026-12-15 に定規で測った（PM の記録、CS のセッションの中継）。締めたときにホーンが軸に下がりきる前提
-CLAMP_SCREW_L = 6;           // [測定] servo の付属の短いねじの全長
+CLAMP_SCREW_L = 6;           // [測定] servo の付属の短いねじの、頭の下から先までの長さ（所有者への問いの文が「頭の下から先まで」だった。頭は含まない）
 SERVO_TOP_TO_HORN_TOP = 6;   // [測定] servo の本体の上の面から、ホーンを軸に挿したときの真ん中のいちばん上まで
 SERVO_TOP_TO_SHAFT_TIP = 4;  // [測定] servo の本体の上の面から、軸の先まで
 HORN_TOP_ABOVE_SHAFT_TIP = SERVO_TOP_TO_HORN_TOP - SERVO_TOP_TO_SHAFT_TIP; // [計算] 2。軸の先からホーンの上の面まで
