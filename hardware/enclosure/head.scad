@@ -3,9 +3,10 @@
 // 部品：
 //   head_shell()  頭の殻（前の面に LCD の窓、内側に LCD のボス、底にホーンの受け、上に耳）
 //   head_back()   背のふた（差し込む。LCD と線へ触れるときに外す）
-//   head_clamp()  頭留めの筒（頭の中から床の中心の穴に差し、ホーンの真ん中のねじで頭をホーンへ留める）
+//   head_clamp()  頭留めの筒（頭の中から座金と床の中心の穴に差し、ホーンの真ん中のねじで頭をホーンへ留める）
+//   head_clamp_washer() 頭留めの座金（床の上に置き、筒の肩を 45° のすり鉢で受ける）
 //   screw_gauge() ホーンの真ん中のねじの太さと頭の大きさを、刷った穴に入れて知る試し片
-// 出力は PART で選ぶ（"shell"、"back"、"clamp"、"screw_gauge"、"assembly"）。
+// 出力は PART で選ぶ（"shell"、"back"、"clamp"、"clamp_washer"、"screw_gauge"、"assembly"）。
 // 頭の座標：x＝servo の軸から右、y＝軸から後ろ、z＝頭の底の下面から上。
 
 include <params.scad>
@@ -195,23 +196,38 @@ module head_back() {
     }
 }
 
-// 頭留めの筒。頭の座標で組んだ位置に置く（つばの下の面が床の上の面 z＝FLOOR）。刷るときは clamp_print() で裏返す。
+// 頭留めの筒と座金。頭の座標で組んだ位置に置く（座金の下の面が床の上の面 z＝FLOOR）。刷るときは clamp_print()、clamp_washer_print() で置く。
 function clamp_lip_z() = HORN_RECESS + CLAMP_LIP_UP; // 底の縁の下の面
+// すり鉢は、座金の下の面で径 CLAMP_WASHER_HOLE、上へ 45° で広がる。肩は筒の外径から 45° で広がり、名目ではすり鉢に面で当たる。
+// 肩の下の端（径 CLAMP_OD）の高さは、すり鉢の面を径 CLAMP_OD まで下へ延ばした高さ
+function clamp_shoulder_z() = FLOOR - (CLAMP_WASHER_HOLE - CLAMP_OD) / 2;
 module head_clamp() {
     z0 = clamp_lip_z();
+    zs = clamp_shoulder_z();
+    top = zs + CLAMP_SHOULDER_H;
     difference() {
         union() {
-            translate([0, 0, z0]) cylinder(d = CLAMP_OD, h = FLOOR - z0, $fn = 64);
-            translate([0, 0, FLOOR]) cylinder(d = CLAMP_FLANGE_D, h = CLAMP_FLANGE_T, $fn = 64);
+            translate([0, 0, z0]) cylinder(d = CLAMP_OD, h = zs - z0, $fn = 64);
+            translate([0, 0, zs]) cylinder(d1 = CLAMP_OD, d2 = CLAMP_OD + 2 * CLAMP_SHOULDER_H, h = CLAMP_SHOULDER_H, $fn = 64);
         }
         // 筒の内（ねじの頭が入る）と、底の縁の穴（ねじ山が通る）。どちらも試し片と同じ $fn
-        translate([0, 0, z0 + CLAMP_LIP_T]) cylinder(d = CLAMP_BORE, h = FLOOR + CLAMP_FLANGE_T, $fn = 64);
+        translate([0, 0, z0 + CLAMP_LIP_T]) cylinder(d = CLAMP_BORE, h = top, $fn = 64);
         translate([0, 0, z0 - 1]) cylinder(d = CLAMP_LIP_HOLE, h = CLAMP_LIP_T + 2, $fn = 64);
     }
 }
-// 刷る向き：裏返して、つばの下の面（床に載る面）をベッドに着ける。穴の軸は縦で、筒の内はベッドから真上へ通る
+module head_clamp_washer() {
+    difference() {
+        translate([0, 0, FLOOR]) cylinder(d = CLAMP_WASHER_D, h = CLAMP_WASHER_T, $fn = 64);
+        translate([0, 0, FLOOR - 0.01])
+            cylinder(d1 = CLAMP_WASHER_HOLE - 0.02, d2 = CLAMP_WASHER_HOLE + 2 * CLAMP_WASHER_T + 0.02, h = CLAMP_WASHER_T + 0.02, $fn = 64);
+    }
+}
+// 刷る向き：筒は組んだときと同じ向きで、底の縁の下の面をベッドに着ける。座金は床に載る面をベッドに着ける
 module clamp_print() {
-    translate([0, 0, FLOOR + CLAMP_FLANGE_T]) rotate([180, 0, 0]) head_clamp();
+    translate([0, 0, -clamp_lip_z()]) head_clamp();
+}
+module clamp_washer_print() {
+    translate([0, 0, -FLOOR]) head_clamp_washer();
 }
 
 // 筒が床の穴と頭の中に収まり、ねじの頭が縁に載り、ビットが軸の真上で立つこと。
@@ -222,12 +238,21 @@ module check_head_clamp() {
     assert(CLAMP_LIP_HOLE < CLAMP_BORE, "底の縁の穴が筒の内径より小さくない（試し片の読みが重なる。止めて相談）");
     assert(z0 + CLAMP_LIP_T < FLOOR, "底の縁が床の上の面より上に来る");
     assert(z0 >= HORN_RECESS, "底の縁がホーンの上の面より下に来る");
-    // つばは床の中心の穴の縁に載り、線の切り欠きから 1 以上離れる。LCD は床から離れた高さにあり（LCD_CENTER_Z）、つばの高さには来ない
-    assert(CLAMP_FLANGE_D / 2 + 1 <= HEAD_CABLE_X - HEAD_CABLE_SLOT / 2, "つばが線の切り欠きに近い");
-    // 筒が床の穴の中でいちばん片寄ったときの、つばが床に載る幅
-    seat = CLAMP_FLANGE_D / 2 - HORN_CENTER_HOLE_D / 2 - (HORN_CENTER_HOLE_D - CLAMP_OD) / 2;
-    assert(seat >= 1, "筒が片寄ると、つばが床の中心の穴の縁に片側 1 載らない");
+    // 座金は線の切り欠きから 1 以上離れる。LCD は床から離れた高さにあり（LCD_CENTER_Z）、座金の高さには来ない
+    assert(CLAMP_WASHER_D / 2 + 1 <= HEAD_CABLE_X - HEAD_CABLE_SLOT / 2, "座金が線の切り欠きに近い");
+    // 筒が床の穴の中でいちばん片寄ったときの、座金が床に載る幅
+    seat = CLAMP_WASHER_D / 2 - HORN_CENTER_HOLE_D / 2 - (HORN_CENTER_HOLE_D - CLAMP_OD) / 2;
+    assert(seat >= 1, "筒が片寄ると、座金が床の中心の穴の縁に片側 1 載らない");
     assert(CLAMP_OD < HORN_CENTER_HOLE_D, "筒が床の中心の穴より太い");
+    // 肩の下の端は床の穴の中にあり、床の穴の縁に当たらない（肩の径が床の穴の径に届く高さが、床の上の面より上）
+    assert(clamp_shoulder_z() + (HORN_CENTER_HOLE_D - CLAMP_OD) / 2 > FLOOR, "筒の肩が床の穴の縁に当たる");
+    assert(CLAMP_SHOULDER_H < CLAMP_WASHER_T + (FLOOR - clamp_shoulder_z()), "筒の肩の上の端が座金の上の面から出る");
+    assert(CLAMP_OD + 2 * CLAMP_SHOULDER_H < CLAMP_WASHER_D, "筒の肩が座金より太い");
+    // 筒がすり鉢へ名目より深く入る量の見込み。すり鉢が太く、肩が細く出ると、径の差の半分だけ深く入る。床が薄く、筒が長く出ると、
+    // 縁の下の面とホーンの上の面の離れがその分縮む。この和が縁の浮かせより小さければ、縁はホーンに当たらない
+    sink = (CLAMP_TOL_D + CLAMP_TOL_D) / 2 + CLAMP_TOL_Z + CLAMP_TOL_Z;
+    echo(str("モデルの値（見込み、測っていない）：縁の浮かせ ", CLAMP_LIP_UP, " のうち、刷る誤差で縮む量の見込み ", sink, "、残り ", CLAMP_LIP_UP - sink));
+    assert(sink < CLAMP_LIP_UP, "刷る誤差の見込みで、縁がホーンに当たる");
     // ねじの頭は、ホーンに直に載るときより、縁を上げた量と縁の厚みだけ上に来る。軸の穴の深さは記録に無いので、
     // 足りるかは「今の掛かり − この減り が 0 より十分大きい」と、締めた後に頭を持ち上げる確かめで見る（数は作らない）
     echo(str("モデルの値：ねじが軸に掛かる長さの減り ", CLAMP_LIP_UP + CLAMP_LIP_T, "、筒の壁 ", wall));
@@ -266,10 +291,12 @@ module screw_gauge() {
 
 if (PART == "shell") head_shell();
 else if (PART == "clamp") clamp_print();
+else if (PART == "clamp_washer") clamp_washer_print();
 else if (PART == "screw_gauge") screw_gauge();
 else if (PART == "back") head_back();
 else if (PART == "assembly") {
     color("ivory") head_shell();
     color("wheat") head_back();
     color("tan") head_clamp();
+    color("tan") head_clamp_washer();
 } else if (PART != "none") assert(false, str("PART が不明: ", PART));

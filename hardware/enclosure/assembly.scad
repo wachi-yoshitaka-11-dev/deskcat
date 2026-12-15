@@ -177,4 +177,5 @@ translate([SERVO_AXIS.x, SERVO_AXIS.y, LID_TOP + (is_undef(g0) ? 0 : g0)])
         color("ivory") head_shell();
         color("wheat") head_back();
         color("tan") head_clamp();
+        color("tan") head_clamp_washer();
     }
