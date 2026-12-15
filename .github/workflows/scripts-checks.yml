@@ -1,7 +1,8 @@
 name: Hardware scripts
 
-# GND の star point の検査とその test、overview の生成、link stress、ADC stream の parser の test を走らせる。
-# 走らせる script は下の step で名前を挙げる。`scripts/` に test を足しても、ここへ step を足さなければ走らない。
+# GND の star point の検査と、その検査・overview の生成・link stress・ADC stream の parser の test を走らせる。
+# 走らせる script は下の step で名前を挙げる。新しい test は、受け持つ workflow に step を足したときだけ走る
+# （hardware と stress の script はこの file、文書・hook・guard の script は `pages.yml`）。
 # **path で絞らない。**`develop` と `main` の required status checks にしている（`.github/REPOSITORY_SETTINGS.md`）。
 # path で絞った workflow を required にすると、走らない Pull Request で check が出ず、
 # merge できなくなるか、走るべき変更で走らずに通る。
