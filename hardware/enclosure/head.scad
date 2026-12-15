@@ -3,7 +3,8 @@
 // 部品：
 //   head_shell()  頭の殻（前の面に LCD の窓、内側に LCD のボス、底にホーンの受け、上に耳）
 //   head_back()   背のふた（差し込む。LCD と線へ触れるときに外す）
-// 出力は PART で選ぶ（"shell"、"back"、"assembly"）。
+//   screw_gauge() ホーンの真ん中のねじの太さと頭の大きさを、刷った穴に入れて知る試し片
+// 出力は PART で選ぶ（"shell"、"back"、"screw_gauge"、"assembly"）。
 // 頭の座標：x＝servo の軸から右、y＝軸から後ろ、z＝頭の底の下面から上。
 
 include <params.scad>
@@ -193,7 +194,7 @@ module head_back() {
     }
 }
 
-// 穴の試し片。番号は穴の下に彫る（1 が細い側）。ねじを細い穴から順に入れ、軸が通るいちばん細い穴と、頭が通らないいちばん太い穴の番号を答えてもらう。
+// 穴の試し片。番号は各穴のすぐ下に彫る（1 が細い側）。軸が通るいちばん細い穴（1〜6）と、頭まで通るいちばん細い穴（7〜15）の番号を答えてもらう。
 module screw_gauge() {
     n = len(GAUGE_HOLES);
     rows = [[for (i = [0 : GAUGE_PER_ROW - 1]) i], [for (i = [GAUGE_PER_ROW : n - 1]) i]];
@@ -201,15 +202,19 @@ module screw_gauge() {
     function xs(r) = [for (k = [0 : len(r) - 1])
         GAUGE_GAP + sum_d(r, k) + GAUGE_GAP * k + GAUGE_HOLES[r[k]] / 2];
     function sum_d(r, k) = k == 0 ? 0 : GAUGE_HOLES[r[k - 1]] + sum_d(r, k - 1);
-    row_h = max(GAUGE_HOLES) + 5 + GAUGE_GAP;   // 穴と番号の高さ
+    // 各列の高さは、その列のいちばん太い穴と番号（高さ 3）と、その間の 1 で決める。穴は番号のすぐ上に置く
+    num_h = 3;
+    function dmax(r) = max([for (i = r) GAUGE_HOLES[i]]);
+    function row_h(r) = num_h + 1 + dmax(r) + GAUGE_GAP;
+    y0s = [GAUGE_GAP, GAUGE_GAP + row_h(rows[0])];
     len_x = max([for (r = rows) xs(r)[len(r) - 1] + GAUGE_HOLES[r[len(r) - 1]] / 2 + GAUGE_GAP]);
     difference() {
-        cube([len_x, 2 * row_h + GAUGE_GAP, GAUGE_T]);
-        for (j = [0 : 1]) let (r = rows[j], y0 = GAUGE_GAP + j * row_h)
+        cube([len_x, y0s[1] + row_h(rows[1]), GAUGE_T]);
+        for (j = [0 : 1]) let (r = rows[j], y0 = y0s[j])
             for (k = [0 : len(r) - 1]) {
-                translate([xs(r)[k], y0 + 5 + max(GAUGE_HOLES) / 2, -1]) cylinder(d = GAUGE_HOLES[r[k]], h = GAUGE_T + 2, $fn = 64);
-                translate([xs(r)[k], y0 + 0.5, GAUGE_T - 0.6]) linear_extrude(1)
-                    text(str(r[k] + 1), size = 3, halign = "center");
+                translate([xs(r)[k], y0 + num_h + 1 + GAUGE_HOLES[r[k]] / 2, -1]) cylinder(d = GAUGE_HOLES[r[k]], h = GAUGE_T + 2, $fn = 64);
+                translate([xs(r)[k], y0, GAUGE_T - 0.6]) linear_extrude(1)
+                    text(str(r[k] + 1), size = num_h, halign = "center");
             }
     }
 }
