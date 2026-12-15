@@ -9,7 +9,7 @@
 //! どのbuildでも、`init_log_mode`が
 //! `esp_idf_svc::log::EspLogger`を初期化し、logはUART0へ出る（ESP-IDFのconsoleがUART0で
 //! あることは、debug profileで生成された`sdkconfig`で確かめた。範囲は
-//! `docs/protocol/esp32-pi-protocol.md`§2）。
+//! `docs/protocol/esp32-pi-protocol.md`の「Transport」）。
 //!
 //! Pi linkはUART0を使わないので、Pi linkを持つbuildもloggingを止めない。
 //!
@@ -36,13 +36,13 @@
 //! ならない。**実機で`hello`→ACKが成立しても、同じく溢れなかったことの根拠にはならない。
 //!
 //! (3) Pi→ESP32方向の受信（`crate::pi_link`）は、decodeで拒否した行（未対応のtype、payloadや
-//! envelopeの不正）の`(sid, id)`を復元しないため、相関ACKを返さない。§8は
+//! envelopeの不正）の`(sid, id)`を復元しないため、相関ACKを返さない。仕様の「受信動作」は
 //! identityを復元できる要求に相関ACKを返すよう定めており、**これに反する既知の逸脱である**
-//! （正本は`docs/protocol/esp32-pi-protocol.md`§2）。§8.1／§8.2の流量制限も実装していない
+//! （正本は`docs/protocol/esp32-pi-protocol.md`の「Transport」）。仕様の「流量制限」と「送出応答の流量制限」も実装していない
 //! （`crate::pi_link`のmodule doc「実装していないもの」）。
 //!
-//! §2との関係、既知の逸脱、行長・line endingの扱いは
-//! `docs/protocol/esp32-pi-protocol.md`§2が正本として持つ。
+//! 仕様の「Transport」との関係、既知の逸脱、行長・line endingの扱いは
+//! `docs/protocol/esp32-pi-protocol.md`の「Transport」が正本として持つ。
 
 /// debug logを初期化する（module doc参照）。
 pub fn init_log_mode() {
