@@ -106,7 +106,7 @@ if fixture.get("log"):
         log.write(json.dumps(sys.argv[1:]) + "\\n")
 time.sleep(fixture.get("sleep", 0))
 if fixture.get("cold_marker") and not os.path.exists(fixture["cold_marker"]):
-    # 最初の1回だけ遅い（#760。しばらく照会しない後の最初のgh）。
+    # 最初の1回だけ遅い（しばらく照会しない後の最初のgh）。
     open(fixture["cold_marker"], "w").close()
     time.sleep(fixture.get("cold_sleep", 0))
 if fixture.get("fail"):
