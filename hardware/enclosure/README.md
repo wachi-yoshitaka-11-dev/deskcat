@@ -9,11 +9,11 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 | [`params.scad`](params.scad) | **寸法の正本。**値ごとに出所（資料、正本、計算、一般値、選択）か `TBD` を書く |
 | [`lib.scad`](lib.scad) | 胴と頭で使う形の部品。寸法の値は持たない |
 | [`body.scad`](body.scad) | 胴の殻、後ろの壁、ふた、ふたの溝の幅を選ぶ試し片 |
-| [`head.scad`](head.scad) | 頭の殻、背のふた、ホーンのねじの太さと頭の大きさを知る試し片 |
+| [`head.scad`](head.scad) | 頭の殻、背のふた、頭留めの筒、ホーンのねじの太さと頭の大きさを知る試し片 |
 | [`led-holder.scad`](led-holder.scad) | LED の押さえの部品（二重の筒を2組、細い橋でつないだ1つの部品。前の壁の筒にはめ、白は内の筒の穴の嵌まりで、赤は輪と窓の縁の間で留める） |
 | [`pi-header-block.scad`](pi-header-block.scad) | Pi の 40 pin header の押さえ（header の樹脂にはめる1つの低い箱。X1〜X3 の口は穴に入る） |
 | [`assembly.scad`](assembly.scad) | 頭と胴を首の高さで組んだ形。隙間・傾き・線の離れを `ECHO` に出し、`assert` で確かめる。印刷しない |
-| `*.stl` | 印刷用の STL（9）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
+| `*.stl` | 印刷用の STL（10）。**`.scad` から作った生成物で、手で直さない**。置き場所は、ソースと同じ directory に並べる形にした |
 
 ## `TBD` の扱い
 
@@ -34,6 +34,7 @@ openscad -D 'PART="shell"' -o body-shell.stl body.scad
 openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
 openscad -D 'PART="shell"' -o head-shell.stl head.scad
 openscad -D 'PART="back"'  -o head-back.stl  head.scad
+openscad -D 'PART="clamp"' -o head-clamp.stl head.scad
 openscad -D 'PART="screw_gauge"' -o head-screw-gauge.stl head.scad
 openscad -D 'PART="lid_test"' -o body-lid-test.stl body.scad
 openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
@@ -51,7 +52,7 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 
 ## 印刷のしかた
 
-刷るのは、`develop` のこの directory にある9つの STL である（LED の押さえの部品、ふた、ふたの試し片、Pi の header の押さえ、ホーンのねじの試し片を含む）。`.scad` を変えたら、上の「出力」で出し直してから刷る。
+刷るのは、`develop` のこの directory にある10の STL である（LED の押さえの部品、ふた、ふたの試し片、Pi の header の押さえ、頭留めの筒、ホーンのねじの試し片を含む）。`.scad` を変えたら、上の「出力」で出し直してから刷る。
 ふたは、先に試し片で溝の幅を選び、その番号で出した `body-lid.stl` を刷る（下の「ふたの留め具」）。
 
 | file | 置く向き（ベッドに着ける面） |
@@ -62,6 +63,7 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 | `body-lid-test.stl` | 板の面（出っ張りを上に。STL はこの向きで出す）。サポートは要らない |
 | `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に） |
 | `head-back.stl` | 板の外の面 |
+| `head-clamp.stl` | つばの面（筒が上、穴の軸が縦。STL はこの向きで出す）。サポートは要らない |
 | `head-screw-gauge.stl` | 板の裏（番号の彫りの無い面）。穴の軸が縦になる。STL はこの向きで出す。サポートは要らない |
 | `pi-header-block.stl` | 上の面（縁の無い面）をベッドに着けて刷る。向きを変えない（STL はこの向きで出す）。サポートは要らない |
 | `led-holder.stl` | 裏の板の後ろの面（筒の軸が縦、指の先が上。STL はこの向きで出す。内の筒の穴の軸も縦で、試しの部品の穴の板と同じ向き）。指の内の面・内の筒の穴と面取り・赤の内の筒の窓（上に開いた切り欠き）・輪の前の面は縦の面か上を向く面で、サポートは要らない。指の先の内側の厚くした所の下の端は 45° の斜めで、サポートは要らない。橋の前の梁（長さ 6）は、2本の脚の上を渡す橋の形で刷る |
@@ -128,6 +130,20 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 3. 小さい穴の列に、短いねじを先から入れ、ねじ山の部分がひっかからずにすっと通る、いちばん小さい番号を読む。押し込んだり、回して入れたりはしない。6 でも通らないときは「6 も通らない」と読む。
 4. 大きい穴の列に、同じねじを先から入れ、頭までするりと通る、いちばん小さい番号を読む。15 でも頭が通らないときは「15 も通らない」と読む。
 5. 2つの番号を知らせる。ねじは袋に戻す。
+
+## 頭留めの筒
+
+頭をホーンの真ん中のねじで留める部品。頭の中から床の中心の穴に差し、つばで頭の床をホーンへ押し付ける。
+穴の大きさは、ホーンのねじの試し片で読んだ番号の穴にしてある。
+
+**刷る物：**`head-clamp.stl` を1回。
+
+**組む（電源を切ってから）：**
+1. 十字のホーンを servo の軸に付け、頭を載せる。ホーンの腕が頭の底の十字の受けに入っていることを見る。ホーンを軸に付ける向きと時機は、#18 の段3 の手順による。
+2. 頭の背のふたを外し、筒を、筒の側を下にして頭の中から床の中心の穴に差す。つばが床に着くまで入れる。
+3. servo の付属の短いねじ（試し片で読んだのと同じ種類）を、ねじの先を下にして筒の中へ落とす。
+4. 頭を手で押さえて回らないようにしたまま、プラスのビットを指で回してねじを締める。最初に手応えが来たところで止め、それ以上締め込まない。servo の軸は手で回さない。
+5. 背のふたを戻す。通電の前に、頭を指で軽く持ち上げる。浮いたら、通電せずにそのことを知らせる。
 
 ## 組んだ現物との違い
 

@@ -3,8 +3,9 @@
 // 部品：
 //   head_shell()  頭の殻（前の面に LCD の窓、内側に LCD のボス、底にホーンの受け、上に耳）
 //   head_back()   背のふた（差し込む。LCD と線へ触れるときに外す）
+//   head_clamp()  頭留めの筒（頭の中から床の中心の穴に差し、ホーンの真ん中のねじで頭をホーンへ留める）
 //   screw_gauge() ホーンの真ん中のねじの太さと頭の大きさを、刷った穴に入れて知る試し片
-// 出力は PART で選ぶ（"shell"、"back"、"screw_gauge"、"assembly"）。
+// 出力は PART で選ぶ（"shell"、"back"、"clamp"、"screw_gauge"、"assembly"）。
 // 頭の座標：x＝servo の軸から右、y＝軸から後ろ、z＝頭の底の下面から上。
 
 include <params.scad>
@@ -194,6 +195,49 @@ module head_back() {
     }
 }
 
+// 頭留めの筒。頭の座標で組んだ位置に置く（つばの下の面が床の上の面 z＝FLOOR）。刷るときは clamp_print() で裏返す。
+function clamp_lip_z() = HORN_RECESS + CLAMP_LIP_UP; // 底の縁の下の面
+module head_clamp() {
+    z0 = clamp_lip_z();
+    difference() {
+        union() {
+            translate([0, 0, z0]) cylinder(d = CLAMP_OD, h = FLOOR - z0, $fn = 64);
+            translate([0, 0, FLOOR]) cylinder(d = CLAMP_FLANGE_D, h = CLAMP_FLANGE_T, $fn = 64);
+        }
+        // 筒の内（ねじの頭が入る）と、底の縁の穴（ねじ山が通る）。どちらも試し片と同じ $fn
+        translate([0, 0, z0 + CLAMP_LIP_T]) cylinder(d = CLAMP_BORE, h = FLOOR + CLAMP_FLANGE_T, $fn = 64);
+        translate([0, 0, z0 - 1]) cylinder(d = CLAMP_LIP_HOLE, h = CLAMP_LIP_T + 2, $fn = 64);
+    }
+}
+// つばの下の面をベッドに着ける向き（筒が上、穴の軸が縦）
+module clamp_print() {
+    translate([0, 0, FLOOR + CLAMP_FLANGE_T]) rotate([180, 0, 0]) head_clamp();
+}
+
+// 筒が床の穴と頭の中に収まり、ねじの頭が縁に載り、ビットが軸の真上で立つこと。
+module check_head_clamp() {
+    z0 = clamp_lip_z();
+    wall = (CLAMP_OD - CLAMP_BORE) / 2;
+    assert(wall >= 0.8, "筒の壁が 0.8 より薄い（判断：TL）");
+    assert(CLAMP_LIP_HOLE < CLAMP_BORE, "底の縁の穴が筒の内径より小さくない（試し片の読みが重なる。止めて相談）");
+    assert(z0 + CLAMP_LIP_T < FLOOR, "底の縁が床の上の面より上に来る");
+    assert(z0 >= HORN_RECESS, "底の縁がホーンの上の面より下に来る");
+    // つばが、LCD の header の後ろの端、線の切り欠き、頭の留め穴から 1 以上離れる
+    lcd_back_y = HY0 + WALL + LCD_H_HEADER;
+    assert(CLAMP_FLANGE_D / 2 + 1 <= -lcd_back_y, "つばが LCD の header に近い");
+    assert(CLAMP_FLANGE_D / 2 + 1 <= HEAD_CABLE_X - HEAD_CABLE_SLOT / 2, "つばが線の切り欠きに近い");
+    assert(CLAMP_FLANGE_D > HORN_CENTER_HOLE_D + 2, "つばが床の中心の穴より十分に大きくない");
+    // ねじの頭は、ホーンに直に載るときより、縁を上げた量と縁の厚みだけ上に来る。軸の穴の深さは記録に無いので、
+    // 足りるかは「今の掛かり − この減り が 0 より十分大きい」と、締めた後に頭を持ち上げる確かめで見る（数は作らない）
+    echo(str("モデルの値：ねじが軸に掛かる長さの減り ", CLAMP_LIP_UP + CLAMP_LIP_T, "、筒の壁 ", wall));
+    // ビットは背の口から寝かせて入れ、先をねじに当てたまま立てる。背は開いているので、立てたときに天井に当たらなければ途中でも当たらない。
+    // ねじの頭の高さは記録に無いので、縁の上の面から天井の内側までで見る
+    room = (HEAD_SHELL_H - WALL) - (z0 + CLAMP_LIP_T);
+    echo(str("モデルの値（現物で確かめていない）：縁の上の面から天井の内側まで ", room, "、ビットの長さの上限 ", BIT_L_MAX));
+    assert(BIT_L_MAX < room, "ビットが軸の真上で立たない");
+}
+check_head_clamp();
+
 // 穴の試し片。番号は各穴のすぐ下に彫る（1 が細い側）。軸が通るいちばん細い穴（1〜6）と、頭まで通るいちばん細い穴（7〜15）の番号を答えてもらう。
 module screw_gauge() {
     n = len(GAUGE_HOLES);
@@ -220,9 +264,11 @@ module screw_gauge() {
 }
 
 if (PART == "shell") head_shell();
+else if (PART == "clamp") clamp_print();
 else if (PART == "screw_gauge") screw_gauge();
 else if (PART == "back") head_back();
 else if (PART == "assembly") {
     color("ivory") head_shell();
     color("wheat") head_back();
+    color("tan") head_clamp();
 } else if (PART != "none") assert(false, str("PART が不明: ", PART));
