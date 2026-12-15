@@ -1,12 +1,12 @@
-//! Envelope（§3）と、envelopeとmessageを組にしたframe。
+//! Envelopeと、envelopeとmessageを組にしたframe。
 
 use crate::protocol::message::Message;
 
-/// すべてのmessageが持つenvelope field（§3）。
+/// すべてのmessageが持つenvelope field。
 ///
 /// `type`と`payload`は[`Message`]が保持するため、ここには持たない。
 ///
-/// 各fieldのinteger widthは下の型宣言のとおりで、**正本は仕様§3の表である**
+/// 各fieldのinteger widthは下の型宣言のとおりで、**正本は仕様の「Envelope」の表である**
 /// （`PROTO-TBD-003`として保留されていたものを、conformance fixtureとあわせて確定した）。
 /// 幅を選んだ根拠はここに複製しない。複製すると、片方だけを見た判断が起きる。
 ///
@@ -27,7 +27,7 @@ pub struct Envelope {
 impl Envelope {
     /// message同一性を表す`(sid, id)`の組を返す。
     ///
-    /// §9が「duplicate判定は必ず`(sid, id)`の組で行う。`id`だけで判定してはならない」と
+    /// 仕様が「duplicate判定は必ず`(sid, id)`の組で行う。`id`だけで判定してはならない」と
     /// 定めているため、`id`単独を取り出すaccessorは用意しない。
     #[must_use]
     pub const fn identity(&self) -> (u32, u32) {

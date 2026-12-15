@@ -1,6 +1,6 @@
 //! 1 lineのdecodeとencode。
 //!
-//! 検証の順序は`docs/protocol/esp32-pi-protocol.md` §8手順7および§5.1
+//! 検証の順序は`docs/protocol/esp32-pi-protocol.md`の「受信動作」の手順7、および「`hello`」の
 //! 「遷移は完全な検証を通してから確定する」の手順1〜3に一致させる。
 //! **順序自体がconformanceの対象**であり、入れ替えると返すべきcodeが変わる。
 
@@ -24,7 +24,7 @@ use crate::protocol::message::{
 ///
 /// payloadを[`RawValue`]で受けるのは、`unknown_type`と`invalid_payload`を区別するためである。
 /// serdeのadjacently tagged enum（`#[serde(tag = "type", content = "payload")]`）では
-/// 失敗理由が「どのvariantにも一致しない」に潰れ、§8手順7が要求する
+/// 失敗理由が「どのvariantにも一致しない」に潰れ、仕様の「受信動作」の手順7が要求する
 /// 「typeに対応するschemaが解決できない時点で拒否する」を表現できない。
 #[derive(Deserialize)]
 struct RawEnvelope<'a> {
@@ -41,7 +41,7 @@ struct RawEnvelope<'a> {
     payload: &'a RawValue,
 }
 
-/// encode時のwire表現。field順が§3の例と一致するよう宣言順を保つ。
+/// encode時のwire表現。field順が仕様の「Envelope」の例と一致するよう宣言順を保つ。
 #[derive(Serialize)]
 struct WireEnvelope<'a> {
     v: u16,
@@ -56,7 +56,7 @@ struct WireEnvelope<'a> {
 /// 1 lineをdecodeする。
 ///
 /// 入力は改行を含んでも含まなくてもよい。含まない場合も、[`limits::MAX_LINE_BYTES`]の
-/// 判定では改行1 byteを加えて数える。§2の「受信可能なline ending」に従い、末尾の`\n`と
+/// 判定では改行1 byteを加えて数える。仕様の「Transport」の「受信可能なline ending」に従い、末尾の`\n`と
 /// その直前の`\r`は取り除く。
 ///
 /// byte列としての受信、分割されたlineの結合、invalid UTF-8の分類はこの関数の外側であり、
@@ -80,13 +80,13 @@ struct WireEnvelope<'a> {
 /// # 分類であって、送出の判断ではない
 ///
 /// 返す[`ErrorCode`]は**分類**である。そのcodeを相手へ返すかどうかはこの関数では決まらない。
-/// 送出の可否は方向（§8の拒否時の動作）と§8.2の送出上限に従い、session stateを持つ
+/// 送出の可否は方向（仕様の「受信動作」の拒否時の動作）と「送出応答の流量制限」に従い、session stateを持つ
 /// 呼び出し側が判断する。とくに次の2つは、分類できても応答しない場合がある。
 ///
 /// - [`ErrorCode::LineTooLong`]は相手へ返さず、`oversize_lines`の計数だけを行う。
 ///   なお[`crate::protocol::receiver::LineReceiver::with_protocol_limit`]の容量では、この関数の
 ///   行長判定へ到達しない。receiver側が先に検知するためである。
-/// - [`ErrorCode::UnknownType`]は、§3によりPi→ESP32でidentityを復元できる場合に相関ACKを
+/// - [`ErrorCode::UnknownType`]は、Pi→ESP32でidentityを復元できる場合に相関ACKを
 ///   返し、ESP32→Piでは応答せず計数だけを行う。方向はこの関数の入力に含まれない。
 ///
 /// # Errors
@@ -162,7 +162,7 @@ fn decode_payload(type_name: &str, payload: &RawValue) -> Result<Message, Decode
     }
 }
 
-/// type固有schemaでpayloadを解釈する。未知の追加fieldは§3に従って無視する。
+/// type固有schemaでpayloadを解釈する。未知の追加fieldは無視する。
 fn parse<T: serde::de::DeserializeOwned>(payload: &RawValue) -> Result<T, DecodeError> {
     serde_json::from_str(payload.get())
         .map_err(|err| DecodeError::new(ErrorCode::InvalidPayload, err.to_string()))
@@ -196,7 +196,7 @@ fn payload_is_object(payload: &RawValue) -> bool {
 
 /// frameを1 lineへencodeする。末尾に`\n`を付ける。
 ///
-/// field順は§3の例と同じ`v`、`sid`、`id`、`ts_ms`、`type`、`payload`になる。
+/// field順は仕様の「Envelope」の例と同じ`v`、`sid`、`id`、`ts_ms`、`type`、`payload`になる。
 ///
 /// # 送信前の検証
 ///
