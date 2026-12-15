@@ -32,7 +32,7 @@ const TEST_HARD_MAX: f32 = 35.0;
 const TEST_NEUTRAL: f32 = 0.0;
 /// **test用の値。**制御周期ではない。
 const TEST_DT_S: f32 = 0.02;
-/// **test用の名前。**Protocol §5.3 は受理するmotion名を`TBD`としている。
+/// **test用の名前。**Protocol は受理するmotion名を`TBD`としている。
 const TEST_MOTION: &str = "test-motion";
 
 fn test_limits() -> ServoLimits {

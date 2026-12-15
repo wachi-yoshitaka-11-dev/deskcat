@@ -1,4 +1,4 @@
-//! `set_expression`（Protocol §5.2）の表情を、LCD上の矩形の列として返す。
+//! `set_expression`の表情を、LCD上の矩形の列として返す。
 //!
 //! このmoduleはLCDもSPIも知らない。名前から「どの矩形をどの色で、どの順に塗るか」を返すだけであり、
 //! 塗るのは`firmware/esp32`の`crate::display`である（hostでtestできるように分けた）。
@@ -19,7 +19,7 @@ pub const SCREEN_WIDTH: u16 = 320;
 /// 論理座標での画面の高さ（同`HEIGHT`）。
 pub const SCREEN_HEIGHT: u16 = 240;
 
-/// `transition_ms`の上限（ms）。§5.2は上限をdisplay実装で定義するとしている。
+/// `transition_ms`の上限（ms）。Protocolは上限をdisplay実装で定義するとしている。
 /// **暫定の一般値である。**今の描画は切り替えを補間せず、受けた表情へ即座に描き替える。
 pub const MAX_TRANSITION_MS: u32 = 2_000;
 
@@ -197,7 +197,7 @@ pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {
     }
 }
 
-/// `transition_ms`が上限以内か検査する。超えたら[`ErrorCode::OutOfRange`]（§7「上限のある値が範囲外」）。
+/// `transition_ms`が上限以内か検査する。超えたら[`ErrorCode::OutOfRange`]。
 ///
 /// # Errors
 ///
@@ -223,8 +223,7 @@ pub enum DisplayState {
 
 /// `set_expression`を受理してよいか判定する。受理なら描く表情を返す。
 ///
-/// 順序は§8の手順に従う。**名前の検証（手順7）→session権限（手順8）→`transition_ms`の上限とhardwareの準備
-/// （手順10。§12が、手順7が持たない`transition_ms`の上限を手順10で適用すると定める）**であり、
+/// 順序は、**名前の検証→session権限→`transition_ms`の上限とhardwareの準備**であり、
 /// 入れ替えると、別の失敗の符号が先に返る（範囲外のcommandが古いsessionから来ても`stale_session`を返し、
 /// Piが起動し直せるようにする）。
 ///
@@ -234,8 +233,8 @@ pub enum DisplayState {
 /// - `ErrorCode::InvalidPayload`: 名前に対応する表情が無い。今のvariantはすべて表情を持つので、この経路には届かない
 ///   （[`shapes`]の`None`と同じく、将来の防御として残している）。
 /// - `ErrorCode::StaleSession`: `sid`が現在のPi sessionでない。
-/// - `ErrorCode::HardwareUnavailable`: 表情を描かない構成である（`face-21`を持たないbuild。待っても受け付けられない。§7）。
-/// - `ErrorCode::Busy`: LCDがbring-upの試験で塞がっている（終われば受け付けられる。§7）。
+/// - `ErrorCode::HardwareUnavailable`: 表情を描かない構成である（`face-21`を持たないbuild。待っても受け付けられない）。
+/// - `ErrorCode::Busy`: LCDがbring-upの試験で塞がっている（終われば受け付けられる）。
 pub fn judge(
     command: &SetExpression,
     session_is_current: bool,
@@ -383,7 +382,7 @@ mod tests {
     #[test]
     fn judge_returns_the_error_of_the_earliest_failing_step() {
         let over = MAX_TRANSITION_MS + 1;
-        // sessionは、値の上限とhardwareより先（§8手順8→10）。範囲外でも古いsessionは`stale_session`。
+        // sessionは、値の上限とhardwareより先。範囲外でも古いsessionは`stale_session`。
         assert_eq!(
             judge(
                 &cmd(ExpressionName::Happy, over),

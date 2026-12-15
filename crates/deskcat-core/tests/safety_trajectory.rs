@@ -47,7 +47,7 @@ const TEST_MAX_STEP: f32 = 8.0;
 const TEST_MAX_STEP_HARD: f32 = 12.0;
 /// **test用の値。**制御周期ではない。`HEARTBEAT_PERIOD_MS`とも無関係である。
 const TEST_DT_S: f32 = 0.02;
-/// **test用の名前。**Protocol §5.3 は受理するmotion名を`TBD`としている。
+/// **test用の名前。**Protocol は受理するmotion名を`TBD`としている。
 const TEST_MOTION: &str = "test-motion";
 
 /// f32比較の許容誤差。**制限値ではない。**
@@ -254,7 +254,7 @@ fn rejects_a_motion_name_that_is_not_in_the_catalog() {
 
 #[test]
 fn an_empty_catalog_rejects_every_name() {
-    // motion名がTBDである間の安全側の状態。Protocol §5.3 は受理するmotion名を
+    // motion名がTBDである間の安全側の状態。Protocol は受理するmotion名を
     // 「calibrationが完了するまでTBD」としている。
     let mut limiter = Limiter::new(
         test_limits(),

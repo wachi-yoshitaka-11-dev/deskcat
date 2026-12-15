@@ -18,7 +18,7 @@ const TEST_APPROVED_MIN: f32 = -30.0;
 const TEST_APPROVED_MAX: f32 = 25.0;
 /// **test用の値。**
 const TEST_HARD_MAX: f32 = 35.0;
-/// **test用の名前。**Protocol §5.3は受理するmotion名を`TBD`としている。
+/// **test用の名前。**Protocolは受理するmotion名を`TBD`としている。
 const TEST_MOTION: &str = "test-motion";
 /// **test用の値。**`承認値`とhard boundの間（clampして報告する側）。
 const TEST_BETWEEN_APPROVED_AND_HARD: f32 = 30.0;
@@ -214,7 +214,7 @@ fn debug_does_not_advance_the_pi_highest_id() {
     );
 }
 
-/// `hello`でPi sessionが確立していない間は、debugも`admit`へ届かない（Protocol §4.1の停止状態を含む）。
+/// `hello`でPi sessionが確立していない間は、debugも`admit`へ届かない（停止状態を含む）。
 #[test]
 fn debug_is_refused_without_a_pi_session() {
     let dispatch = test_dispatch();

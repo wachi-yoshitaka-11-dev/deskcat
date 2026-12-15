@@ -35,7 +35,7 @@ pub enum TextError {
 }
 
 impl TextError {
-    /// 入力の表示可能範囲外として protocol §7 の `out_of_range` に分類する（暫定）。
+    /// 入力の表示可能範囲外として `out_of_range` に分類する（暫定）。
     #[must_use]
     pub const fn code(self) -> ErrorCode {
         ErrorCode::OutOfRange
