@@ -200,7 +200,7 @@ Piの取るべき動作が異なるためである。拘束は物理的な干渉
 | `HW-TBD-018`／`PROTO-TBD-013` | 通信断時のfail-safe sequenceと**recovery／reconnect動作** | 断を検知しても取るべき動作が未定。復帰時の再有効化条件も未定なら、断から戻った直後に条件を満たさないまま駆動しうる。stale commandの拒否条件が未定なら、断の前後で受理すべきcommandを判別できない |
 | `HW-TBD-019` | 起動時とdriver故障時のサーボ出力状態 | 電源投入直後の挙動が未定。PWM driverの初期化失敗・実行中故障を検知したときの動作も未定 |
 | `HW-TBD-027` | `SERVO-PWM`の外部pull-down（`RES-PULL-01`）の抵抗値と本数 | GPIO27はreset時にhigh-Zであり、pull-downが実装されるまでPWM driver初期化前のservoの動きを止められない。`HW-TBD-019`の起動時状態は、この部品が決まらないと確定できない。**抵抗値を決めただけではこのgateは開かない。**選定・購入・実装・reset中の実測の4点を、[HW-TBD-027の証拠契約](tbd-register.md#hw-tbd-027の証拠契約)が定める記録先へ残すまで閉じたままとする。**判定閾値は`HW-TBD-026`が決まるまで確定しないため、027は026より先に閉じられない。文書上の選定完了をもって通電しない** |
-| `HW-TBD-020`／`PROTO-TBD-011`／`PROTO-TBD-012`／`PROTO-TBD-013`／`PROTO-TBD-014` | 実行時のサーボ安全制御（検知／予防手段、電流しきい値と判定時間、連続動作時間、duty cycle窓と上限、検知時の物理動作、復帰条件、秒あたり受理command数、**単一commandの最大変化量**、**command timeout**） | 拘束を検知できず、また動作時間、受理数、1 commandあたりの変化量、timeoutの上限が未定のまま駆動する。**ESP32がPiの`sid`について覚えるのは直前の1件だけである。**これで足りるのは、次の4つが成り立つ間である。(1) Pi→ESP32が1本のUARTである。(2) deskcatの実行体（`deskcatd`、`apps/deskcatd/examples/`、`scripts/link_stress.py`）はportを排他のlockで開き、取れなければprocessを終えるので、portを開くdeskcatのprocessは同時に1つに限られる（advisory lockなので、lockを取らない別のprogramは防げない。そうしたprogramでPi linkのportを開かない）。(3) ESP32は受けた行を受信の順に処理し、完成した行を持ち越さない。(4) PiのOSは1つのttyの送信を書いた順に出す。**(4)は確かめていない前提として置く**（[#1032のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032#issuecomment-7627064118)）。旧いprocessの行の切れ端が新しい行の頭に付いた行は、行の検査で拒否される（正しい行の前置きに`hello`の行が続く形と、それが行長の上限を超える形をtestで確かめた）。**(1)〜(3)のどれかが崩れたら、または(4)が崩れていると分かったら、このgateを開かない。**遅延した相対移動commandを新規commandとして再実行させない（二重動作を防ぐ）という要件は変えない。さらに`PROTO-TBD-011`の`sid`生成・衝突回復・`hello`最大retry回数を含むsession回復契約も未解決なら、ACK喪失時の動作を有限に保てないためgateを開かない |
+| `HW-TBD-020`／`PROTO-TBD-011`／`PROTO-TBD-012`／`PROTO-TBD-013`／`PROTO-TBD-014` | 実行時のサーボ安全制御（検知／予防手段、電流しきい値と判定時間、連続動作時間、duty cycle窓と上限、検知時の物理動作、復帰条件、秒あたり受理command数、**単一commandの最大変化量**、**command timeout**） | 拘束を検知できず、また動作時間、受理数、1 commandあたりの変化量、timeoutの上限が未定のまま駆動する。**ESP32がPiの`sid`について覚えるのは直前の1件だけである。**これで足りるのは、次の4つが成り立つ間である。(1) Pi→ESP32が1本のUARTである。(2) deskcatの実行体（`deskcatd`、`apps/deskcatd/examples/`、`scripts/link_stress.py`）はportを排他のlockで開き、取れなければprocessを終えるので、portを開くdeskcatのprocessは同時に1つに限られる（advisory lockなので、lockを取らない別のprogramは防げない。そうしたprogramでPi linkのportを開かない）。(3) ESP32は受けた行を受信の順に処理し、完成した行を持ち越さない。(4) PiのOSは1つのttyの送信を書いた順に出す。**(4)は確かめていない前提として置く**（[#1032のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032#issuecomment-7627064118)）。旧いprocessの行の切れ端が新しい行の頭に付いた行は、行の検査で拒否される（正しい行の前置きに`hello`の行が続く形と、それが行長の上限を超える形をtestで確かめた）。**(1)〜(3)のどれかが崩れたら、または(4)が崩れていると分かったら、このgateを開かない。**遅延した相対移動commandを新規commandとして再実行させない（二重動作を防ぐ）という要件は変えない。さらに`PROTO-TBD-011`の`sid`衝突許容確率と`stale_session`による選び直しの回数の上限（session回復契約）、または`PROTO-TBD-012`の`hello`の再送回数の上限が未解決なら、ACK喪失時の動作を有限に保てないためgateを開かない |
 
 `command timeout`は3つに分かれる。**同じfieldに正を2つ置かない。**
 
@@ -213,8 +213,8 @@ Piの取るべき動作が異なるためである。拘束は物理的な干渉
 値だけ決めても、どのcommandをstaleとみなすかが未定なら強制できない。
 
 **`HW-TBD-*`の解決だけではこのゲートは開かない。**上表で`／`区切りで併記したIDは、
-field単位でProtocol側が正となるものである（`PROTO-TBD-010`のheartbeat方式、`PROTO-TBD-011`の`sid`衝突許容確率とsession回復契約、
-`PROTO-TBD-012`のlink負荷管理、
+field単位でProtocol側が正となるものである（`PROTO-TBD-010`のheartbeat方式、`PROTO-TBD-011`の`sid`衝突許容確率と`stale_session`による選び直しの回数の上限（session回復契約）、
+`PROTO-TBD-012`のlink負荷管理と`hello`の再送回数の上限、
 `PROTO-TBD-013`のstale command拒否条件、`PROTO-TBD-014`のfault event schema）。hardware側だけをcloseしても、
 heartbeat方式やstale commandの拒否条件、runtime faultの報告形式が未定のまま
 サーボ出力を許すことになる。

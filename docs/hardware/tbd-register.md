@@ -321,7 +321,7 @@ blockedになりうる。逆にhardware Issueが`PROTO-TBD-*`でblockedになる
 | HW-TBD-017 | PROTO-TBD-010 | heartbeat方式（何をheartbeatとするか）はProtocol側。loss timeoutの実測値はこの台帳 |
 | HW-TBD-018 | PROTO-TBD-013 | fail-safe sequenceの選択と機械試験はこの台帳。**recovery／reconnect動作（復帰時の物理的な再有効化条件と手順）もこの台帳**。Stale commandの拒否条件はProtocol側であり、復帰時にどのcommandを受理するかは`PROTO-TBD-013`が決める |
 | HW-TBD-019 | — | この台帳 |
-| HW-TBD-020 | PROTO-TBD-011、PROTO-TBD-012、PROTO-TBD-013、PROTO-TBD-014 | `PROTO-TBD-011`は`sid`生成・衝突回復・`hello`の有限retry上限を持つ。`PROTO-TBD-013`はCommand timeoutのstale command拒否条件。`HW-TBD-020`をcloseするには、対応IDの一部fieldだけでなく下記の全fieldと各Protocol TBD全体の解決が必要 |
+| HW-TBD-020 | PROTO-TBD-011、PROTO-TBD-012、PROTO-TBD-013、PROTO-TBD-014 | `PROTO-TBD-011`は`sid`の衝突許容確率と、`stale_session`による選び直しの回数の上限（session回復契約）を持つ。`hello`の再送回数の上限は`PROTO-TBD-012`が持つ。`PROTO-TBD-013`はCommand timeoutのstale command拒否条件。`HW-TBD-020`をcloseするには、対応IDの一部fieldだけでなく下記の全fieldと各Protocol TBD全体の解決が必要 |
 
 ### HW-TBD-027の証拠契約
 
@@ -370,7 +370,8 @@ Lowと解釈する電圧の上限が要る。それは`HW-TBD-026`の`制御logi
 | 単一commandの最大変化量 | この台帳（動作・安全試験） | 同上 |
 | Command timeout | この台帳（Protocol／fail-safe試験） | 同上。Protocol側のstale command拒否条件はPROTO-TBD-013 |
 | ESP32がPiの`sid`について持つ記録 | [protocol §3.1](../protocol/esp32-pi-protocol.md#31-session-idが必要な理由) | この台帳は値を持たない。足りる条件は[servo-safety-limits.mdのgateの行](servo-safety-limits.md#サーボ出力を有効化してよい条件)が持つ |
-| link全体の負荷管理parameter | PROTO-TBD-012（protocol負荷試験） | — |
+| `sid`の衝突許容確率と、`stale_session`による選び直しの回数の上限（session回復契約） | PROTO-TBD-011 | — |
+| link全体の負荷管理parameter（`hello`の再送回数の上限を含む） | PROTO-TBD-012（protocol負荷試験） | — |
 | fault eventの名前とpayload schema（3原因を区別） | PROTO-TBD-014 | — |
 
 HW-TBD-017は、heartbeat方式とloss timeoutの両方が確定するまでcloseしない。
