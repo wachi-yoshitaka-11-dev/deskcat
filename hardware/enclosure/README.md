@@ -57,7 +57,7 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 |---|---|
 | `body-shell.stl` | 脚の平らな底（開いた上を上に） |
 | `body-rear.stl` | 板の外の面（差し込む縁を上に） |
-| `body-lid.stl` | ふたの上の面（差し込む縁と外の出っ張りを上に） |
+| `body-lid.stl` | ふたの上の面（差し込む縁と外の出っ張りを上に）。STL は組んだ向き（出っ張りが下）なので、slicer で裏返し、ふたの上の面をベッドに着ける |
 | `body-lid-test.stl` | 板の面（出っ張りを上に。STL はこの向きで出す）。サポートは要らない |
 | `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に） |
 | `head-back.stl` | 板の外の面 |
