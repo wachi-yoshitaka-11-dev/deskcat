@@ -666,14 +666,19 @@ impl Daemon {
                         self.counters.tapped_received
                     );
                 }
-                if matches!(frame.message, Message::Environment(_)) {
-                    self.counters.environment_events += 1;
+                if let Message::Environment(environment) = &frame.message {
+                    self.counters.environment_events =
+                        self.counters.environment_events.saturating_add(1);
+                    let complete = environment.temperature_c.is_some()
+                        && environment.humidity_pct.is_some()
+                        && environment.pressure_hpa.is_some();
                     log::info!(
-                        "environment_received sid={} id={} esp_ts_ms={} pi_uptime_ms={} total={}",
+                        "environment_received sid={} id={} esp_ts_ms={} pi_uptime_ms={} complete={} total={}",
                         frame.envelope.sid,
                         frame.envelope.id,
                         frame.envelope.ts_ms,
                         now_ms,
+                        complete,
                         self.counters.environment_events
                     );
                 }
