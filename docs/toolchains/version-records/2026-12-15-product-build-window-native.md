@@ -19,7 +19,7 @@ CPU architecture / userspace: x86_64 / 64 bit
 Container / VM / native: native
 
 Rust channel / compiler: host stable 1.97.1（8bab26f4f 2026-07-14）、
-  ESP は 2026-12-07 の記録と同じ toolchain（この記録では版を取り直していない）
+  ESP の toolchain の版は、この記録では取っていない（2026-12-07 の記録を参照）
 Rust host / target: x86_64-unknown-linux-gnu / xtensa-esp32-espidf
 
 ESP32 only:
@@ -53,7 +53,7 @@ Commands run / Actual result:
     書き込みの接続での reset は download mode へ入るもの
   Pi の deskcatd: systemd の unit で起動。撫でと叩くの確かめの間だけ、unit を止め、systemd-run の
     一時の unit で --companion-sleep-at 03:00 --companion-wake-at 04:00 を足して起動し、
-    確かめた後に止めて unit で起動し直した。/etc の unit は書き換えていない
+    確かめた後に止めて unit で起動し直した。この一時の起動のために /etc の unit は書き換えていない
   Pi の GPIO15: 1回目の通電の途中に、pinctrl で一時に pull-down を掛けて読み、pull なしへ戻した
 
 Generated artifact identity:
