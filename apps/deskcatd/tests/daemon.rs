@@ -529,7 +529,7 @@ fn nothing_is_sent_before_the_status_arrives() {
 
 #[test]
 fn a_status_that_differs_from_the_desired_expression_is_corrected() {
-    // process起動直後の欲しい表情はNeutralである。ESP32がHappyを出していれば戻す（§10.1手順6〜7）。
+    // process起動直後の欲しい表情はNeutralである。ESP32がHappyを出していれば戻す（仕様の「ESP32が再起動した場合」の手順6〜7）。
     let (d, mut t) = established("happy");
     assert_eq!(expressions(&t.sent()), [ExpressionName::Neutral]);
     assert_eq!(d.connection_state(), ConnectionState::Connected);
@@ -652,7 +652,7 @@ fn command_order(frames: &[Frame]) -> Vec<&'static str> {
 
 #[test]
 fn the_hello_is_the_first_command_on_the_wire_even_when_the_boot_arrives_first() {
-    // §5.1: helloは、Piがprocessを起動した直後に、他のcommandより先に一度送る。
+    // 仕様の「`hello`」: helloは、Piがprocessを起動した直後に、他のcommandより先に一度送る。
     // Piが起動する前にESP32が出した`boot`が、portに残っている。
     let mut d = daemon();
     let mut t = Fake::default();
@@ -725,7 +725,7 @@ fn a_stale_set_expression_asks_for_a_restart() {
 
 #[test]
 fn a_startup_hello_rejected_as_invalid_payload_is_terminal() {
-    // §5.1の拒否code表: `invalid_payload`は終端。同じsidのままcommandを送らず、processを再起動する。
+    // 仕様の「`hello`」の拒否code表: `invalid_payload`は終端。同じsidのままcommandを送らず、processを再起動する。
     let mut d = daemon();
     let mut t = Fake::default();
     t.feed(boot(), ESP_SID, 1);
@@ -1033,7 +1033,7 @@ fn a_fatal_io_error_asks_for_a_restart() {
 
 #[test]
 fn waiting_for_the_status_after_an_ok_ack_has_no_timeout_and_asks_again_with_new_ids() {
-    // §5.6: Piは、応答のstatusを待つtimeoutを持たない。失敗として数えず、終了もしない。
+    // 仕様の「`get_status`」: Piは、応答のstatusを待つtimeoutを持たない。失敗として数えず、終了もしない。
     let (mut d, mut t, mut id) = asked_for_status();
     let mut ids = vec![id];
     let mut now = 10;

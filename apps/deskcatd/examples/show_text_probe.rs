@@ -1,20 +1,20 @@
 //! 任意の`show_text`を1件ESP32へ送り、ACKを表示する試験用の送り手。
 //!
 //! `PROTO-TBD-007`（textの上限とLCDのlayout・memoryの計測。
-//! `docs/protocol/esp32-pi-protocol.md` §13）を実機の窓で測るために、`deskcatd`の固定の独り言3文
+//! `docs/protocol/esp32-pi-protocol.md`の「未決定事項」）を実機の窓で測るために、`deskcatd`の固定の独り言3文
 //! （10・10・13字）では出せない入力を送る。**`deskcatd`のoptionにはしない。**製品の動作を変えず、
 //! 試験の入力だけをここで作る。`serial_link`と同じく、`serial`が持たないloopの呼び出し側をここに置く。
 //!
 //! # 動作
 //!
 //! 1. portを開き、`hello`（`Startup`）を送る。再接続はしない（切断したら失敗で終わる）。
-//! 2. この実行体の`hello`が`ok`でACKされてから（仕様§10.2。その直後の`get_status`は`handle_frame`が送る）
+//! 2. この実行体の`hello`が`ok`でACKされてから（仕様の「Piが再起動した場合」。その直後の`get_status`は`handle_frame`が送る）
 //!    `show_text`を**1件だけ**送る。その前には送らない（`boot`でESP32の`sid`を覚えただけでは、ESP32がまだ
 //!    `hello`を処理しておらず`stale_session`になりうる）。`hello`は送り直さないので、そのACKが失われたら
 //!    送らずに失敗で終わる。
 //! 3. `show_text`へのACK（`ok`または`rejected`）を相関したら、その内容を1行で表示して終わる。
 //!    `rejected`も「ACKを得た」であり、終了codeは0である。拒否が期待どおりかは、呼び出し側が
-//!    表示された`code`で判断する。ACK timeoutでは同じ`id`で再送する（仕様§9）。再送予算を使い切るか
+//!    表示された`code`で判断する。ACK timeoutでは同じ`id`で再送する（仕様の「Retryとduplicate処理」）。再送予算を使い切るか
 //!    `--seconds`が尽きたら失敗（終了code 1）で終わる。portのlockが取れなければ（`deskcatd`など、別の実行体がportを使っている）75で終わる。
 //!
 //! 表示するのは`show_text_result: status=… code=… detail=…`と、送った`text`の文字数・byte数・
@@ -46,7 +46,7 @@
 //!   `TextLayout::new`。描画の途中までは出さない）。`TextLayout::new`は先頭から1字ずつ、`MAX_TEXT_CHARS`を超える前に
 //!   表で引くため、21字の入力でも、途中に未収録の字があると`TooLong`ではなく`MissingGlyph`の拒否になり、境界を測れない。
 //!   境界を測る入力には、収録済みの字（下の表は`醐`と`M`）だけを使う。
-//! - **JSON で escape が起きる文字（`"`と`\`）は使わない。**escapeされると行が1024 byteを超えうる（仕様§5.4は
+//! - **JSON で escape が起きる文字（`"`と`\`）は使わない。**escapeされると行が1024 byteを超えうる（仕様の「`show_text`」は
 //!   「`line_too_long`になりうる」）。超えた行は送り手の`encode`が`SendError::Encode`で拒否し、ESP32へは出ない。
 //!   その場合は`show_text を送れない`を出し、ACKは得られず、終了code 1になる。
 //! - 884 byteを日本語で作るなら、`醐`を294字（882 byte）に`MM`を足す。
@@ -197,7 +197,7 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Parsed, String> 
     })))
 }
 
-/// 起動からの経過（milliseconds）。仕様§3の`ts_ms`はwall-clock timeではない。飽和させる（`serial_link`と同じ理由）。
+/// 起動からの経過（milliseconds）。仕様の「Envelope」の`ts_ms`はwall-clock timeではない。飽和させる（`serial_link`と同じ理由）。
 fn uptime_ms(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
@@ -430,7 +430,7 @@ fn main() -> ExitCode {
     };
     log::info!("portを開いた");
 
-    // Piの`sid`は起動ごとのOS乱数である（仕様§3.1、`PROTO-TBD-011`）。PIDは使わない。
+    // Piの`sid`は起動ごとのOS乱数である（仕様の「Session IDが必要な理由」、`PROTO-TBD-011`）。PIDは使わない。
     let sid = match deskcatd::sid::sid_from_os() {
         Ok(sid) => sid,
         Err(error) => {

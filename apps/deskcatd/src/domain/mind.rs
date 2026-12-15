@@ -9,15 +9,15 @@ pub struct Millis(pub u64);
 
 /// 接触event。payload（強さ、加速度の大きさ、時間）は受け取らない。
 ///
-/// `head_touched`の`strength`は`PROTO-TBD-009`、`tapped`の`magnitude_g`はProtocol §4.3で
+/// `head_touched`の`strength`は`PROTO-TBD-009`、`tapped`の`magnitude_g`は仕様の「`tapped`」で
 /// 意味が未確定である。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContactEvent {
-    /// 頭を撫でられた（Protocol §4.2 `head_touched`）。
+    /// 頭を撫でられた（仕様の「`head_touched`」）。
     HeadTouched,
-    /// 軽く叩かれた（Protocol §4.3 `tapped`）。
+    /// 軽く叩かれた（仕様の「`tapped`」）。
     Tapped,
-    /// 持ち上げられた（Protocol §4.4 `lifted`）。§4.4でoptionalのため、`deskcatd`が渡すのは
+    /// 持ち上げられた（仕様の「`lifted`」）。「`lifted`」でoptionalのため、`deskcatd`が渡すのは
     /// accelerometer classifierの検証の後である。
     Lifted,
 }
@@ -34,7 +34,7 @@ impl ContactEvent {
     }
 }
 
-/// 表情。Protocol §5.2の初期のexpression名と一対一に対応する。
+/// 表情。仕様の「`set_expression`」の初期のexpression名と一対一に対応する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Expression {
     /// 既定の表情。起動時と、保つ時間の経過後。
@@ -104,7 +104,7 @@ pub struct Timing {
     /// この時間が経っていなければ抑える。ちょうど経ったものは受け付ける。
     ///
     /// **サーボの受理上限の代わりにしない。**単位時間あたりに受理するmotion command数は
-    /// firmwareが強制する（docs/governance/hardware-safety-policy.md §6）。値は`HW-TBD-020`で
+    /// firmwareが強制する（docs/governance/hardware-safety-policy.md の「サーボ」）。値は`HW-TBD-020`で
     /// 未確定である（docs/hardware/servo-safety-limits.md）。
     pub same_kind_cooldown_ms: u64,
 }
