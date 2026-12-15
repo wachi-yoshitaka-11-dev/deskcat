@@ -214,7 +214,7 @@ fn debug_does_not_advance_the_pi_highest_id() {
     );
 }
 
-/// `hello`でPi sessionが確立していない間は、debugも`admit`へ届かない（停止状態を含む）。
+/// `hello`でPi sessionが確立していない間は、debugも`admit`へ届かない（`docs/protocol/esp32-pi-protocol.md`の`boot`の節の停止状態を含む）。
 #[test]
 fn debug_is_refused_without_a_pi_session() {
     let dispatch = test_dispatch();
