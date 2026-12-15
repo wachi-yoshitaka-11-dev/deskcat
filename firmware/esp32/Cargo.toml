@@ -127,7 +127,7 @@ debug = true    # Symbols are nice, and they don't increase the size on Flash
 opt-level = "z"
 
 [dependencies]
-# host workspaceの共有crateをpath dependencyで再利用する（#915 の path dependency の決定）。
+# host workspaceの共有crateをpath dependencyで再利用する。
 # root workspaceの`exclude = ["firmware/esp32"]`は維持したまま、依存だけを張る。
 # lockfileは`firmware/esp32/Cargo.lock`とroot `Cargo.lock`の2つに分かれたままでよい。
 # busを知らない純粋なlogicの共有crate。`protocol`はwire protocolの型・検証・受信器、`face`は`set_expression`の表情の図形と受理の判定の順序、
