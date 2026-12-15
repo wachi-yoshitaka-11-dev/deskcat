@@ -40,7 +40,7 @@ decode／encode、および共有conformance fixtureを提供する。
 **判定の順序と失敗時のcodeは`decode_line`のdoc commentに表として置き、ここには複製しない。**
 `cargo doc --open`で読む。事象とcodeの対応そのものの正本は仕様の「Error code」である。
 
-未知の追加payload fieldは無視する。
+未知の追加payload fieldは仕様の「Envelope」に従って無視する。
 
 **返すcodeは分類であって、送出の判断ではない。**そのcodeを相手へ返すかどうかは、方向（仕様の「受信動作」）と
 「送出応答の流量制限」に従い、session stateを持つ層（#11、#12）が決める。とくに`line_too_long`は
