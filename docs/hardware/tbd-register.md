@@ -35,8 +35,8 @@
 
 ## 現在状態と根拠の読み方
 
-以下の12項目は項目別表で読む。各項目の2026-12-11の時点の行全文は、[判断記録（`0354a26f`の版）](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md)の同じ名前の節にある。それより後の字の変更はgitの履歴にある。この台帳とほかの文書が、この固定した版の節を指しているリンクは、その節で読む。
-値・安全条件の正本は各行のリンク先、状態と妨げる対象はこの台帳が持つ。ただし、URLに40桁のcommitを含むリンク（固定した版）は、その版の字を出所として指すものであり、今の値・安全条件ではない。リンク先のfileが今も在るなら、今の値・安全条件は同じ名前の今の文書で読む。消した記録（実験記録、判断記録）への固定したリンクは、その記録そのものを指す。
+以下の12項目は項目別表で読む。各項目の元の行全文は、[判断記録（`0354a26f`の版）](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md)の同じ名前の節にある（節の字の時点は項目ごとに違う。台帳でその後に変えた字はgitの履歴にある）。この台帳とほかの文書が、この固定した版の節を指しているリンクは、その節で読む。
+値・安全条件の正本は各行のリンク先、状態と妨げる対象はこの台帳が持つ。ただし、URLに40桁のcommitを含むリンク（固定した版）は、その版の字を出所として指すものであり、今の値・安全条件ではない。リンク先のfileが今も在るなら、今の値・安全条件は同じ名前の今の文書で読む。今は無いfile（消した実験記録・判断記録など）への固定したリンクは、その記録そのものを指す。
 
 ### HW-TBD-004
 
@@ -152,7 +152,7 @@
 | 妨げる対象 | `SERVO-PWM`の駆動条件の確定、servoの実機動作全般 |
 | 対応Issue | [#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)、[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801) |
 | Owner | Joint |
-| 状態 | Open（**007／009によりBlocked**。値は1つも確定していない）。**品の特定：**現物は`SG90 360 degree`ではない。2026-08-28に高さを実測して27 mmだった（[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。器具はメジャー〔巻尺〕、端点は筐体の底面から出力軸側の最上部まで。誤差は校正していない）。仕様表の`Dimension`は`Digital`／`Analog`が`23×12.2x29mm`、`360 degree`が`23×12.5x22mm`であり、22 mmとの差5 mmは想定しうる読み取り誤差を超える。**`Digital`と`Analog`は寸法が同じで分けられず、どちらかは未確定のまま残る。**速度で分ける根拠も弱い（Analog側のページの中で`0.12 sec/60degree`と`Speed(sec/60deg) 0.1`が食い違う）。これは`HW-TBD-035`の根拠の限界であり、限界は[解決済み項目](#解決済み項目)の`HW-TBD-035`の行が持つ。**承認：**2026-09-22に所有者が、`Digital`／`Analog`の識別を確定させずに初回動作へ進めることを承認した（出所は[判断記録（`0354a26f`の版）の HW-TBD-026](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-026)）。この承認は(a)(b)(c)を1つも埋めず、50 Hz・1〜2 msは一般値のままである。gateの状態とこの行をcloseしない判断も変えない。**人間へ渡す判断：**level shifterの要否と、どちらの品か（上の承認により、初回動作の前提にはしない）。Q&A欄の`admin`の回答だけを出所とする値のうち、4.8–6 Vの上限の扱いは解決済みの`HW-TBD-035`（[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)）が持ち、0.5–2 Aは`HW-TBD-010`／`011`の範囲である。メーカーがQ&A欄で可動域を0〜150度と答えている（2022-03-02）が、可動域は`HW-TBD-010`の範囲であり、値に採らない |
+| 状態 | Open（**007／009によりBlocked**。値は1つも確定していない）。**品の特定：**現物は`SG90 360 degree`ではない。2026-08-28に高さを実測して27 mmだった（[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。器具はメジャー〔巻尺〕、端点は筐体の底面から出力軸側の最上部まで。誤差は校正していない）。仕様表の`Dimension`は`Digital`／`Analog`が`23×12.2x29mm`、`360 degree`が`23×12.5x22mm`であり、22 mmとの差5 mmは想定しうる読み取り誤差を超える。**`Digital`と`Analog`は寸法が同じで分けられず、どちらかは未確定のまま残る。**速度で分ける根拠も弱い（Analog側のページの中で`0.12 sec/60degree`と`Speed(sec/60deg) 0.1`が食い違う）。これは`HW-TBD-035`の根拠の限界であり、限界は[解決済み項目](#解決済み項目)の`HW-TBD-035`の行が持つ。**承認：**2026-09-22に所有者が、`Digital`／`Analog`の識別を確定させずに初回動作へ進めることを承認した（出所は[判断記録（`0354a26f`の版）の HW-TBD-026](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-026)）。この承認は(a)(b)(c)を1つも埋めず、50 Hz・1〜2 msは一般値のままである。gateの状態とこの行をcloseしない判断も変えない。**人間へ渡す判断：**level shifterの要否と、どちらの品か。上の承認が初回動作の前提から外したのは、どちらの品かだけである。Q&A欄の`admin`の回答だけを出所とする値のうち、4.8–6 Vの上限の扱いは解決済みの`HW-TBD-035`（[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)）が持つ。0.5–2 Aの確定は`HW-TBD-010`／`011`の範囲である（[servo-safety-limits.md](servo-safety-limits.md#サーボ識別情報)の`動作電流`の行）。メーカーがQ&A欄で可動域を0〜150度と答えている（2022-03-02）が、可動域は`HW-TBD-010`の範囲であり、値に採らない |
 
 ### HW-TBD-027
 
