@@ -90,7 +90,7 @@ METHOD_OPTIONS = ("-X", "--method")
 # 止める対象。**`review`という語が現れたら止める。**
 # `full review`は完全なreview、`review`はincrementalで、**どちらも枠を1件消費する。**
 # incrementalは#910の決定で自動reviewを無効にしているこのrepositoryでは必ず空振りするが、
-# **空振りでも枠は消える**（2026-08-24、PR #191で実際に焼いた）。
+# **空振りでも枠は消える**（2026-08-24に実測）。
 #
 # **語の並びを列挙するのではなく、`review`の1語だけを見る。**列挙すると
 # `full-review`のような表記の揺れで抜ける。**枠を消費する操作の名前は
@@ -191,7 +191,7 @@ def _review_kinds(text):
     kinds = set()
     # **改行（`\r\n`／`\r`／`\n`）だけで分ける。**`splitlines()`はU+2028・U+2029・`\x0b`・
     # `\x0c`・`\x1c`〜`\x1e`・`\x85`でも切るため、mentionと`review`の間にそれを置くと
-    # 別の行になって素通りした（#863 PR3 の自己レビューで見つけた）。
+    # 別の行になって素通りする（`splitlines()`で分けた場合）。
     for line in LINE_BREAK.split(text.lower()):
         if MENTION not in line:
             continue
@@ -568,8 +568,7 @@ def main():
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         # hookの入力を読めないことを、対象commandの問題として扱わない。
         # **素通りさせるが、握りつぶさない。**既存hookはここを黙って返すが、
-        # `_note()`を用意した以上この経路だけ黙るのは筋が通らない
-        # （PR #241のreview指摘）。**return codeとstdoutは変えない。**
+        # `_note()`を用意した以上この経路だけ黙るのは筋が通らない。**return codeとstdoutは変えない。**
         _note(f"hookの入力を読めなかったため判定できない: {error}")
         return 0
     command = command_line.command_from(payload)
@@ -676,7 +675,7 @@ API_VALUE_OPTIONS = (
 )
 
 # `-F`の値の`{owner}`・`{repo}`・`{branch}`を、`gh`が置き換える（`gh help api`）。hookは置き換える前を見る。
-# `{owner}`・`{repo}`は`GH_REPO`などから取るので、command の外から語を入れられる（#963 の自己レビュー）。
+# `{owner}`・`{repo}`は`GH_REPO`などから取るので、command の外から語を入れられる。
 PLACEHOLDERS = ("{owner}", "{repo}", "{branch}")
 
 
@@ -736,7 +735,7 @@ GH_AUTH_TOKEN = re.compile(
     r"\bgh\s+auth\s+(?:token\b|status\b[^\n]*?(?:\s-t\b|--show-token))"
 )
 
-# tokenを出す`gh`のsubcommand（#963 の自己レビュー）。`gh auth status`は`-t`／`--show-token`のときだけ出す。
+# tokenを出す`gh`のsubcommand。`gh auth status`は`-t`／`--show-token`のときだけ出す。
 TOKEN_SUBCOMMANDS = (("auth", "token"),)
 SHOW_TOKEN_OPTIONS = ("-t", "--show-token")
 

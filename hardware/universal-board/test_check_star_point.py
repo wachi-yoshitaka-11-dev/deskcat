@@ -58,7 +58,7 @@ class CheckStarPointTest(unittest.TestCase):
 
     def test_gnd_conductor_onto_w1_is_rejected(self):
         # 指摘5の例：穴 (13,9) から (15,9) を通って W1 の穴 (15,10) まで /GND の導体を足す。
-        # 各 net の図はそれぞれ規則を満たすので、違う net の接触を見ないと通る（直す前は OK だった）。
+        # 各 net の図はそれぞれ規則を満たすので、違う net の接触を見ないと通る。
         h13_9, h15_9, w1 = csp.hole_mm(13, 9), csp.hole_mm(15, 9), csp.hole_mm(15, 10)
         extra = _segment(h13_9, h15_9, self.gnd, 1) + _segment(h15_9, w1, self.gnd, 2)
         code, err = self._run(extra)

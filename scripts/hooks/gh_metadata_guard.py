@@ -1050,7 +1050,7 @@ def _check_review_chain(number, base, head, body, deadline):
 # 承認のコメント。本文の前後の空白（全角の空白、改行、tab を含む）を除いたものの**全体**が、
 # 「承認」と空白と head の 40 桁の SHA だけのものを数える。行に分けず、場合分けもしない。
 # 本文の中から行を探したり、字下げや空白の場合を足したりすると、そのたびに markdown の読み方の
-# 端の場合が残り、閉じなかった（#814 の作業リストの9のレビュー）。他の文を含むコメント
+# 端の場合が残る。他の文を含むコメント
 # （承認を頼むもの、code block に承認の行を示すもの）は、全体が合わないので数えない。
 # 字下げした1行だけの本文も数えるが、本文がその1行だけなら承認の意図は変わらない。
 # 承認の日時や範囲の記録は、このコメントに書かず、PR の本文か別のコメントに書く（CONTRIBUTING）。
@@ -1250,8 +1250,8 @@ def _main():
     try:
         payload = hook_input.read_payload()
     except hook_input.HookInputError as error:
-        # 読めない入力を通さない。前は何もせずに通していたので、日本語の`--subject`を付けた
-        # `gh pr merge`が、解除できないはずのレビューの記録の検査ごと素通りしえた（#814の作業リストの9）。
+        # 読めない入力を通さない。通すと、日本語の`--subject`を付けた
+        # `gh pr merge`が、解除できないはずのレビューの記録の検査ごと素通りしうる。
         hook_input.report(f"gh_metadata_guard: hookの入力を読めないので止める（{error}）")
         return hook_input.BLOCK
     command = command_line.command_from(payload)

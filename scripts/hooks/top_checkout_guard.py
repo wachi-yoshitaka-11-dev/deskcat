@@ -89,7 +89,7 @@ TRUNK_BRANCH = "develop"
 # git の呼び出しの合計の上限（秒）。settings.json の timeout（30秒）より短くする。
 GIT_BUDGET_SECONDS = 15
 # git の読み先（repository・作業ツリー・index・object・ref・設定）を変える環境変数。hook の process が
-# 受け継いでいると、`git -C CHECKOUT_ROOT` でも別の repository を読む（#877 の CodeRabbit の指摘）。
+# 受け継いでいると、`git -C CHECKOUT_ROOT` でも別の repository を読む。
 # 一覧は `git rev-parse --local-env-vars`（git 2.43）の出力に、ref の名前空間と探し方を変える3つを足したもの。
 GIT_LOCATION_ENV = (
     "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
