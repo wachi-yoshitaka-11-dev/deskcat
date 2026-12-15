@@ -1,4 +1,4 @@
-//! byte列を上限付きでlineへ切り出すframer（§8手順1〜4、6）。
+//! byte列を上限付きでlineへ切り出すframer（仕様の「受信動作」の手順1〜4、6）。
 //!
 //! この層はJSONもUTF-8も解釈しない。byteを蓄え、`\n`でlineを切り、上限を超えた行を
 //! 次の`\n`まで破棄するところまでを持つ。UTF-8の検証と[`crate::protocol::decode_line`]への
@@ -12,7 +12,7 @@
 //!
 //! # `\r`の除去
 //!
-//! §8手順4「改行受信時に、直前にある任意のcarriage returnを除去する」はこの層が持つ。
+//! 仕様の「受信動作」の手順4「改行受信時に、直前にある任意のcarriage returnを除去する」はこの層が持つ。
 //! [`crate::protocol::decode_line`]も末尾の`\r`を落とすが、あちらは1 lineだけを単体で渡された場合の
 //! ための処理である。framerを通した行には`\r`が残らないため、二重には効かない。
 
@@ -91,7 +91,7 @@ impl LineFramer {
         }
     }
 
-    /// 仕様§2の候補値（[`limits::MAX_LINE_BODY_BYTES`]）で作る。
+    /// 仕様の「Transport」の候補値（[`limits::MAX_LINE_BODY_BYTES`]）で作る。
     #[must_use]
     pub fn with_protocol_limit() -> Self {
         Self::new(limits::MAX_LINE_BODY_BYTES)
@@ -117,7 +117,7 @@ impl LineFramer {
 
     /// 組み立て途中のstateを捨てる。
     ///
-    /// §10のport再openやreconnectで使う。これを呼ばないと、切断前の途中までのlineが
+    /// port再openやreconnectで使う。これを呼ばないと、切断前の途中までのlineが
     /// 再接続後の最初のlineへ連結される。**事象は返さない。**
     pub fn reset(&mut self) {
         self.len = 0;
@@ -191,7 +191,7 @@ fn find_newline(bytes: &[u8]) -> Option<usize> {
     bytes.iter().position(|&byte| byte == b'\n')
 }
 
-/// 末尾の`\r`を1つだけ落としたあとのbody長を返す（§2、§8手順4）。
+/// 末尾の`\r`を1つだけ落としたあとのbody長を返す。
 fn body_len_without_carriage_return(body: &[u8]) -> usize {
     match body {
         [.., b'\r'] => body.len() - 1,
