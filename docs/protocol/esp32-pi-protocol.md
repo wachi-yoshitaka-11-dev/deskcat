@@ -55,7 +55,7 @@ Pi linkがUART0から外れたため、debug logを止める前の起動時出�
 
 **もう3つ、Pi linkを持つbuildの既知の逸脱を記録する**（#446のPR Bから。#487のPR B2で範囲を改めた）。受信の振り分けは`firmware/esp32/src/pi_link.rs`のmodule docが持つ。
 
-- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、拒否した行の`(sid, id)`を取り出さないためである。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない`sid`（`hello`でPi sessionが確立する前を含む）は`stale_session`（受けた最大の`id`は進めない）、現在のsessionでは、それまでに受けた最大より大きい`id`なら、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返して最大の`id`を進め（`deskcat_core::safety::MotionDedup`）、最大以下の`id`（同じ`(sid, id)`の再送を含む）には`duplicate_expired`を返す（最大の`id`は新しいPi sessionの確立で戻す。§9）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない`sid`は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
+- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。`deskcat_core::protocol`の受信は、拒否した行の`(sid, id)`を取り出さないためである。`show_choices`は`deskcat_core::protocol`のmessageに無く、この(i)に当たる。`play_motion`はfirmwareが処理するが、**どのservoのcodeにも渡さない**（`pi_link.rs`。#19のPR-3b）。現在のPi sessionでない`sid`（`hello`でPi sessionが確立する前を含む）は`stale_session`（`play_motion`で受けた最大の`id`は進めない）、現在のsessionでは、それまでに受けた最大より大きい`id`なら、motion catalogが空のまま変更しない（受理する名前は未確定）ため`invalid_payload`の拒否ACKを返して最大の`id`を進め（`deskcat_core::safety::MotionDedup`）、最大以下の`id`（同じ`(sid, id)`の再送を含む）には`duplicate_expired`を返す（最大の`id`は新しいPi sessionの確立で戻す。§9）。`hardware_unavailable`は返さない。**`busy`は返らない**（firmwareは`LimitedServo`／`Limiter`を作らず、占有を判定しない。接続は[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR D）。`show_text`はfirmwareが処理する（`pi_link.rs`）。現在のPi sessionでない`sid`は`stale_session`、LCDが使えないときは`hardware_unavailable`、bring-up中は`busy`、描画側の仮layout・glyph・durationの範囲外は`out_of_range`で拒否する。受理時は`FaceDrawer`へ渡して`ok`のACKを返す。同じ`(sid, id)`の結果は保持せず、再送時も処理する。`set_expression`はfirmwareが処理する（[Issue #21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)）。製品buildと`face-21`試験buildは、session（`stale_session`）→値の範囲（`transition_ms`の上限。`out_of_range`。§12のとおり手順10で適用する）の順に判定して`ok`のACKを返し、LCDへ表情を描く。表情を持たない試験build（`bringup-display-13`単独など）は`hardware_unavailable`、`bringup-display-13`と組み合わせたbuildのbring-upの間は`busy`で拒否する。製品buildと`face-21`試験buildは、Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`transition_ms`は上限の検査だけに使い、切り替えを補間しない。
 - (ii) §7のParser counterによる区別を`log`でだけ行う（UART0のdebug logで見える）。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
 - (iii) §8.1／§8.2の流量制限を実装していない。
 
@@ -336,7 +336,7 @@ ESP32は、Protocol taskの準備完了後に、起動ごとに1回だけ送信�
 | `out_of_range` | `out_of_range`で拒否した件数 |
 | `stale_sessions` | §5.1の`stale_session`拒否 |
 | `hardware_unavailable` | `hardware_unavailable`で拒否した件数。§7のとおり、対象hardwareの初期化が完了していない状態で受けたdisplay／motion commandに返す。**`busy`と合算しない。**`busy`は待てば受け付けられる状態であり、区別できなければ「待てば直る」と「待っても直らない」を外から見分けられない |
-| `duplicate_expired` | `duplicate_expired`で拒否した件数。codeの意味は§7が定める。`play_motion`では、このsessionの`play_motion`で受けた最大の`id`以下の`id`で発火する（§9）。**それ以外の発火条件は未確定である。**§9の`TBD`「Duplicateが保持履歴より古い場合の動作」と、履歴の保持期間・件数・evict後の扱い（`PROTO-TBD-005`）で決まる。**このcounterはそれらの値を先取りしない** |
+| `duplicate_expired` | `duplicate_expired`で拒否した件数。codeの意味は§7が定める。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下のときに発火する（§9）。ほかには発火しない |
 | `session_switches` | §5.1の実際に発生したsession遷移 |
 | `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数。**§8.2で集約・抑制した拒否応答と、送出上限を超えた`hello`の保持ACKを含む。内訳が必要になった時点でfieldを分割する（`PROTO-TBD-006`） |
 
@@ -688,7 +688,7 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | `line_too_long` | 受信lineが設定した最大長を超過 |
 | `busy` | 上限のあるresourceがcommandを受け入れられない |
 | `hardware_unavailable` | 必要なhardwareの準備が未完了 |
-| `duplicate_expired` | 保持履歴から失われたduplicateを安全に再実行できない。`play_motion`では、このsessionの`play_motion`で受けた最大の`id`以下の`id`である（§9） |
+| `duplicate_expired` | duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
 | `rate_limited` | 単位時間あたりの受理上限、または[Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
 | `stale_session` | 現在のsessionとして承認されていない`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む） |
 
@@ -871,9 +871,7 @@ Draft 2のpolicy:
 受け入れ前の`TBD`:
 
 - ACK timeout
-- 保持件数と期間
 - ~~Integer wrapの処理~~（envelopeの`id`は§3で確定した。wrapさせず、上限で新しい`(sid, id)`を要する送出を止める。**残るのは`status.payload.protocol`のcounterの幅と飽和時の扱いである。**§3の型表はenvelope fieldだけを対象とし、§4.6もcounterの幅とoverflow時の動作を規定していない。連続運転では`id`と同じ桁で到達するため、「最終status field」を扱う`PROTO-TBD-006`の範囲とする）
-- Duplicateが保持履歴より古い場合の動作（`play_motion`を除く）
 - ACKを必要とするmessage
 - 衝突許容確率（生成方法はESP32側とPi側の両方を§13の`PROTO-TBD-011`の行で確定した。**残るのは衝突許容確率である。**）
 
@@ -1026,10 +1024,10 @@ Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定
 | ID | 判断 | 必要な根拠 |
 |---|---|---|
 | PROTO-TBD-001 | 最終baud | Pi／ESP32のthroughput・安定性test。[HW-TBD-014](../hardware/tbd-register.md)と対で確定する。値はProtocol側、実機transport testの実施責任はhardware台帳 |
-| PROTO-TBD-002 | 最終最大line byte数、および**overflow時にidentity復元のため保持するprefixのbyte数**（`v`、`type`、`sid`、`id`を含みうる大きさ。行長上限より十分小さいこと） | Worst-caseの上限付きpayloadとmemory test。[HW-TBD-014](../hardware/tbd-register.md)と対で確定する。値はProtocol側、実機transport testの実施責任はhardware台帳 |
+| PROTO-TBD-002 | 最終最大line byte数、および~~**overflow時にidentity復元のため保持するprefixのbyte数**~~（長すぎる行から`(sid, id)`を取り出さない（§2、§8の手順6）。決める対象が無い） | Worst-caseの上限付きpayloadとmemory test。[HW-TBD-014](../hardware/tbd-register.md)と対で確定する。値はProtocol側、実機transport testの実施責任はhardware台帳 |
 | PROTO-TBD-003 | ~~Integer width~~（§3で確定。`v`=`u16`、`sid`／`id`=`u32`、`ts_ms`=`u64`）と、~~送信側が`id`の上限に達したときの動作~~（§3で確定。wrapさせず、上限で新しい`(sid, id)`を要する送出を止め`protocol_fault`で報告する。復帰は§3.1の停止状態と同じ経路、すなわちprocessの再起動または運用者の明示的なsession resetに限り、`sid`変更の契機を増やさない） | **解決済み。**受信側の判定規則、`hello`の`reason`の値集合、error code、counterのいずれも増やしておらず、§12の未作成fixture群も増やさない。到達時間の見積りは`PROTO-TBD-001`と`PROTO-TBD-012`に依存するが、**動作の定義はそれらの数値に依存しない。**`status`のcounterの幅と飽和時の扱いは`PROTO-TBD-006`が引き取る |
 | PROTO-TBD-004 | ACK timeout | 測定latencyとrecovery test |
-| PROTO-TBD-005 | **現在のsession**のduplicate履歴の保持期間とretry window、および**保持件数の上限と超過時の動作**。期間の下限は遅延messageの最大生存時間＋再送windowを下回らない。件数上限は受理budget（§8.2）と保持する結果の最大sizeから導出する。上限超過時は最も古いentryをevictしてよいが、evictしたentryへの再送は新規commandとして実行しない（`duplicate_expired`で拒否する。§9参照）。`PROTO-TBD-011`のretired session保持期間から導出しない（目的の異なる別モデル。§5.1） | Memory予算とretry window。[HW-TBD-020](../hardware/tbd-register.md)と対で確定する。サーボ出力の有効化条件に含まれる |
+| PROTO-TBD-005 | ~~**現在のsession**のduplicate履歴の保持期間とretry window、および**保持件数の上限と超過時の動作**。期間の下限は遅延messageの最大生存時間＋再送windowを下回らない。件数上限は受理budget（§8.2）と保持する結果の最大sizeから導出する。上限超過時は最も古いentryをevictしてよいが、evictしたentryへの再送は新規commandとして実行しない（`duplicate_expired`で拒否する。§9参照）。`PROTO-TBD-011`のretired session保持期間から導出しない（目的の異なる別モデル。§5.1）~~ | **解決済み。**ESP32はduplicate履歴を持たない。保持するのは`hello`の1件、`play_motion`は受けた最大の`id`だけである（§9）。決める値が無い |
 | PROTO-TBD-006 | 最終status field | 診断要件とencode size test |
 | PROTO-TBD-007 | Textとchoiceの制限。**`text`：実機の窓（[EXP-046](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-046-mem-probe-23のbuildへshow_textの最悪入力を送りackと描画時間とheapとstackを取りキー無しのcloud-speechの起動を観察した)）で、最悪入力の拒否と受理、描画時間、heapとstackを計測した（§5.4）。上限値（20字、884 byte、30000 ms）の妥当性は判定しておらず、行は未解決のままである。`choice`：未着手。EXP-046は扱っていない** | `text`：行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定。`choice`：LCD layoutとmemory測定 |
 | PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**（§5.3の有効化の条件。[Servo Safety Limits](../hardware/servo-safety-limits.md)の有効化条件の一覧には、まだ載せていない） |
@@ -1067,6 +1065,7 @@ Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定
 | 2026-12-13 | Draft 2 no boot ack | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP3・P4。ESP32は`boot`を起動後に1回だけ送り、ACKを求めず再送しない。Piは`boot`へACKを返さず、ESP32の`sid`を`boot`か`hello`のACKの先に届いた方で覚え、`get_status`は`hello`の`ok`のACKで送り、別の`sid`を見たらprocessを終える。ESP32は`stale_session`で`sid`を選び直さない。Piは通常commandの`stale_session`でprocessを終える。ESP32のPi sessionは`hello`だけで確立し、`play_motion`・`show_text`の受理、eventの送出、通信断の見張りはその確立から始める。ESP32が保持する処理済みの結果は`hello`だけとし、duplicate履歴と`duplicate.json`を除いた（`play_motion`は受けた最大の`id`だけを持つ）。§3.1・§4.1・§5.1・§8・§9・§10・§12を合わせ、`PROTO-TBD-017`を閉じた。JSONの形は変えていないが、確立の手順が変わったので、firmwareとPiは同じrevisionで更新する（§11） |
 | 2026-12-13 | Draft 2 no oversize identity | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP5。長すぎる行からは`(sid, id)`を取り出さず、`line_too_long`を相手へ返さず`oversize_lines`の計数だけを行う（§2、§7、§8の手順6）。`crates/deskcat-core/src/protocol/prefix.rs`を除いた。§13の`PROTO-TBD-002`のprefixの分は後で閉じる |
 | 2026-12-13 | Draft 2 wording sync | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP6a。P3〜P5の振る舞いに字を合わせた。§5.1の`get_status`を、§4.1・§10.1・§12にそろえて「1回送る」にした。`play_motion`の`duplicate_expired`は、このsessionの`play_motion`で受けた最大の`id`で判定する（§4.6、§7、§9）。§7の`line_too_long`の個別規定から、§8の手順6と重なる句（`(sid, id)`を取り出さず、`oversize_lines`の計数だけを行う）を除いた。`PROTO-TBD`は変えない |
+| 2026-12-16 | Draft 2 duplicate TBD close | [Issue #1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)のP6b。§13の`PROTO-TBD-005`を閉じた。ESP32はduplicate履歴を持たないため（#1048）、決める値が無い。`PROTO-TBD-002`のprefixの分を閉じた。長すぎる行から`(sid, id)`を取り出さない（#1050）。根拠に、servoを使わない実機の窓で、P3〜P5の版のESP32とPiが`hello`でsessionを確立し、両方向に通じた記録を置く（[#903のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。§4.6・§7・§9の`PROTO-TBD-005`と保持履歴の字を除いた。P6aで`framing.json`の`fixture_schema`を2に上げた。**wire formatは変えていない** |
 
 ### Draft schemaの互換性
 

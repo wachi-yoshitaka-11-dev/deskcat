@@ -380,8 +380,8 @@ pub struct ProtocolCounters {
     /// `busy`と混同しない。仕様の「Error code」のとおり`busy`は初期化済みのresourceが一時的に塞がっている
     /// 状態であり、待てば受け付けられる。こちらは待っても受け付けられない。
     pub hardware_unavailable: u32,
-    /// duplicateを再実行できず拒否した件数。`id`がこのsessionの`play_motion`で受けた最大の`id`
-    /// 以下のときに数える。ほかの発火条件は`PROTO-TBD-005`。
+    /// duplicateを再実行できず拒否した件数。`play_motion`の`id`が、このsessionの`play_motion`で
+    /// 受けた最大の`id`以下のときに数える。
     pub duplicate_expired: u32,
     /// 実際に発生したsession遷移。
     pub session_switches: u32,
