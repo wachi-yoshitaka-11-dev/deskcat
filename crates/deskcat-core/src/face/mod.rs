@@ -391,7 +391,7 @@ mod tests {
             ),
             Err(ErrorCode::StaleSession)
         );
-        // 値の上限は、hardwareより先（手順10の中）。
+        // 値の上限は、hardwareより先。
         assert_eq!(
             judge(
                 &cmd(ExpressionName::Happy, over),
