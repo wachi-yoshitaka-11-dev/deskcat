@@ -15,4 +15,4 @@
 
 runbookには、前提条件、正確なcommand、期待する証拠、失敗時の扱い、安全上の注意を記載する。
 
-`Status: Draft`のrunbookにあるcommandは、DeskCatでの成功が未確認である。対象profileの端末で実行結果を記録し、review後にのみ検証済みcommandとする。
+検証済みのcommandは[検証済みコマンド](../toolchains/verified-commands.md)にあるものだけである。runbookのcommandは、そこへ載るまで未確認として扱う。
