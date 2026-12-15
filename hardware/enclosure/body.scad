@@ -5,7 +5,7 @@
 //   rear_panel()  後ろの壁（抜いて外せる。何も付けない。正本）
 //   lid(n)        ふた（servo を留める。線の切り込み。左右の壁の上の端を挟む外の出っ張り）。n は試し片の番号（LID_GROOVE_PICK）
 //   lid_test()    ふたの溝の幅を選ぶ試し片5つ
-// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"lid_test"、"assembly"）。
+// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"lid_test"、"rear_test"、"assembly"）。
 //   openscad -D 'PART="shell"' -o body-shell.stl body.scad
 
 include <params.scad>
@@ -433,14 +433,14 @@ module rear_slab() {
 // 胴の内側の後ろの角は直角なので、脚は左右の壁に沿ってまっすぐ置ける。
 // 脚の上の部分（z が REAR_LIP_TAB_Z0 から REAR_LIP_TAB_H）は、REAR_LIP_TAB の深さの舌にする。
 // 位置と高さは params.scad の REAR_LIP_*。
-module rear_lip() {
+module rear_lip(with_out = true) {
     for (x = REAR_LIP_LEG_X) {
         translate([x, REAR_LIP_Y0, 0]) cube([REAR_LIP_T, BODY_IN.y - REAR_LIP_Y0, REAR_LIP_H]);
         translate([x, REAR_LIP_TAB_Y0, REAR_LIP_TAB_Z0]) cube([REAR_LIP_T, BODY_IN.y - REAR_LIP_TAB_Y0, REAR_LIP_TAB_H - REAR_LIP_TAB_Z0]);
     }
     translate([LIP_FIT, REAR_LIP_Y0, 0]) cube([BODY_IN.x - 2 * LIP_FIT, BODY_IN.y - REAR_LIP_Y0, REAR_LIP_T]);
     // 脚の外へ出す部分（params.scad の REAR_LIP_OUT）。舌の y の範囲（脚より前）には付けない
-    for (m = [0, 1]) translate([m * BODY_IN.x, 0, 0]) mirror([m, 0, 0]) rear_lip_out();
+    if (with_out) for (m = [0, 1]) translate([m * BODY_IN.x, 0, 0]) mirror([m, 0, 0]) rear_lip_out();
 }
 
 // 左の脚の外の面（x＝LIP_FIT）から、x＝−REAR_LIP_OUT まで外へ出す部分。y は REAR_LIP_Y0 から BODY_IN.y、
@@ -454,13 +454,15 @@ module rear_lip_out() {
             polygon([[LIP_FIT, REAR_LIP_Y0], [LIP_FIT, BODY_IN.y], [-REAR_LIP_OUT, BODY_IN.y], [-REAR_LIP_OUT, REAR_LIP_Y0 + d]]);
     }
 }
-// 殻の壁は、出のある y（REAR_LIP_Y0 から）で外へ押され、その前（ふたの留め具のレバーの後ろの脚）まで曲がりが届きうる。
-// 曲がりがレバーに届くかは、モデルでは出せない。README の組む順の14の現物の確かめで見る。
+// 後ろの壁の脚（出を含む）と、ふたの左右の内と外の出っ張り（壁の上の端を挟む。z が BODY_IN.z − max(LID_LIP, LID_SKIRT_D) から）の離れ。
+// 脚は出っ張りの下の端より FIT 下で止まり、脚の出の外の面は外の出っ張りの内の面より内にある
+assert(BODY_IN.z - max(LID_LIP, LID_SKIRT_D) - REAR_LIP_H >= FIT - 1e-6, "後ろの壁の脚が、ふたの内と外の出っ張りの下の端に近い");
+assert(-REAR_LIP_OUT > -WALL - lid_skirt_gap(LID_GROOVE_PICK), "後ろの壁の脚の出が、ふたの外の出っ張りの内の面より外へ出る");
 
 // 板と、開口へ差し込む縁。電源の線（M-12001）を入れる切り欠き（cable_notch）を下の辺に開ける。
 // 組んだ現物では、#405 まで後ろの壁を外したまま使い、ESP32 の USB の線を後ろの開口から外へ出す。#405 の後は後ろの壁を戻し、
 // USB の線は胴の中にしまう（README の「組んだ現物との違い」と「安全」）。
-module rear_panel() {
+module rear_panel(with_out = true) {
     difference() {
         union() {
             // 板は、胴の角の丸めに合わせる
@@ -468,7 +470,7 @@ module rear_panel() {
                 body_outline();
                 rear_slab();
             }
-            rear_lip();
+            rear_lip(with_out);
         }
         fill_clear();
         cable_notch();
@@ -496,6 +498,41 @@ module cable_notch() {
                 }
     }
 }
+
+// 後ろの壁の脚の出を選ぶ試し（帯）。後ろの壁を、z が REAR_TEST_Z の所で横に切り出した帯で、左右の脚と間の板を含み、
+// 左右の壁を両方またぐ。帯 k の脚の外の面は、殻の内の面から REAR_TEST_P[k − 1] だけ外へ出す。出の前の端（y）と下の端（z）は直角で、
+// 斜面も入りの面取りも付けない。番号は、板の上の縁（z の大きい側）の左右の真ん中に切る切り欠きの数（上のふたの帯と同じ大きさ）。
+// 後ろの壁と同じく、板の外の面をベッドに着けて刷る向きで出す（脚が上）。帯は y の向きに REAR_TEST_PITCH で並べる。
+module rear_test() {
+    for (k = [1 : len(REAR_TEST_P)]) translate([0, (k - 1) * REAR_TEST_PITCH, 0]) rear_test_band(k);
+}
+module rear_test_band(k) {
+    p = REAR_TEST_P[k - 1];
+    m = LID_TEST_MARK;
+    z0 = REAR_TEST_Z[0]; z1 = REAR_TEST_Z[1];
+    // 胴の座標から、(x, y, z) → (x, z − z0, BODY_IN.y + WALL − y) へ回す（板の外の面が z＝0、帯の下の端が y＝0）
+    multmatrix([[1, 0, 0, 0], [0, 0, 1, -z0], [0, -1, 0, BODY_IN.y + WALL], [0, 0, 0, 1]]) difference() {
+        union() {
+            intersection() {
+                rear_panel(false);
+                translate([-WALL - 1, BODY_IN.y - REAR_LIP_TAB - 1, z0]) cube([BODY_OUT.x + 2, REAR_LIP_TAB + WALL + 2, z1 - z0]);
+            }
+            for (s = [0, 1]) translate([s * BODY_IN.x, 0, 0]) mirror([s, 0, 0])
+                translate([-p, REAR_LIP_Y0, z0]) cube([p + LIP_FIT + 0.01, BODY_IN.y - REAR_LIP_Y0, z1 - z0]);
+        }
+        for (j = [0 : k - 1]) translate([BODY_IN.x / 2 + (j - (k - 1) / 2) * m[2] - m[1] / 2, BODY_IN.y - 1, z1 - m[0]])
+            cube([m[1], WALL + 2, m[0] + 1]);
+    }
+}
+// 帯の高さで、左右の脚（出を含む）が胴の中の物に当たらない。左の脚は USB の線の道（x が USB_SPACE[0][0] から）より左、
+// 右の脚は J5 の爪と線の道（z が J5_ROUTE_Z[0] − USB_CLAW_T から）より下。帯3本はベッドに収まる
+assert(REAR_LIP_LEG_X[0] + REAR_LIP_T < USB_SPACE[0][0], "帯の左の脚が、USB の線の道に掛かる");
+assert(REAR_TEST_Z[1] < J5_ROUTE_Z[0] - USB_CLAW_T, "帯の右の脚が、J5 の爪と線の道の高さに掛かる");
+assert(REAR_TEST_Z[0] >= EDGE_R_SIDE - WALL + FIT, "帯の脚の出が、下の縁の丸めの肉に掛かる");
+assert(BODY_IN.x + 2 * max(REAR_TEST_P) <= BED.x && (len(REAR_TEST_P) - 1) * REAR_TEST_PITCH + REAR_TEST_Z[1] - REAR_TEST_Z[0] <= BED.y,
+       "帯3本が、印刷できる大きさに収まらない");
+assert(REAR_TEST_PITCH > REAR_TEST_Z[1] - REAR_TEST_Z[0], "帯が重なる");
+assert((len(REAR_TEST_P) - 1) * LID_TEST_MARK[2] + LID_TEST_MARK[1] < BODY_IN.x - 2 * (REAR_LIP_LEG_X[0] + REAR_LIP_T) - 10, "番号の切り欠きが、脚に近い");
 
 // --- ふた -------------------------------------------------------------------
 
@@ -854,6 +891,7 @@ if (PART == "shell") body_shell();
 else if (PART == "rear") rear_panel();
 else if (PART == "lid") lid(need(LID_GROOVE_PICK, "LID_GROOVE_PICK")); // ALLOW_TBD のときは、外の出っ張りの無い形を描く
 else if (PART == "lid_test") lid_test();
+else if (PART == "rear_test") rear_test();
 else if (PART == "assembly") {
     color("ivory") body_shell();
     color("wheat") rear_panel();
