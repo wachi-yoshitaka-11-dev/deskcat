@@ -666,6 +666,22 @@ impl Daemon {
                         self.counters.tapped_received
                     );
                 }
+                if let Message::Environment(environment) = &frame.message {
+                    self.counters.environment_events =
+                        self.counters.environment_events.saturating_add(1);
+                    let complete = environment.temperature_c.is_some()
+                        && environment.humidity_pct.is_some()
+                        && environment.pressure_hpa.is_some();
+                    log::info!(
+                        "environment_received sid={} id={} esp_ts_ms={} pi_uptime_ms={} complete={} total={}",
+                        frame.envelope.sid,
+                        frame.envelope.id,
+                        frame.envelope.ts_ms,
+                        now_ms,
+                        complete,
+                        self.counters.environment_events
+                    );
+                }
                 self.on_event(&frame.message, now_ms);
             }
             // 拒否と未定義のtypeは、`serial`がlogとcounterへ残している。
@@ -849,7 +865,6 @@ impl Daemon {
                 None
             }
             Message::Environment(environment) => {
-                self.counters.environment_events += 1;
                 self.on_environment(environment, now_ms);
                 None
             }

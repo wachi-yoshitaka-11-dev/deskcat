@@ -1299,6 +1299,8 @@ fn a_hot_environment_shows_one_bubble_and_the_hot_expression_and_sends_no_motion
     let sent = t.sent();
     assert_eq!(texts(&sent), ["暑いにゃ"]);
     assert_eq!(expressions(&sent), [ExpressionName::Hot]);
+    assert_eq!(d.counters().environment_events, 1);
+    assert_eq!(d.counters().environment_incomplete, 0);
     let id = find_id(&sent, |m| matches!(m, Message::ShowText(_))).expect("送った");
     t.feed(ack(id, AckStatus::Ok, None), ESP_SID, 5);
 
@@ -1364,6 +1366,7 @@ fn an_incomplete_environment_is_counted_and_does_not_reach_the_companion() {
     assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
     assert!(t.sent().is_empty());
     assert_eq!(d.counters().environment_incomplete, 1);
+    assert_eq!(d.counters().environment_events, 1);
 }
 
 #[test]
