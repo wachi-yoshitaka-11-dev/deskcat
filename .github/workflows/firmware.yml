@@ -2,7 +2,7 @@ name: Firmware
 
 on:
   # PRでは`paths`で絞らずに常に起動し、下の`Decide whether firmware is affected`の
-  # stepで、変更のfileが対象に当たるかを見る（#903の作業リスト7）。`paths`で絞ると、
+  # stepで、変更のfileが対象に当たるかを見る。`paths`で絞ると、
   # 当たらないPRではcheckが作られず、このjobをrequired status checkにできない。
   # 当たらないPRでは、以降のstepを飛ばして成功で終える。対象の一覧はそのstepが持つ。
   pull_request:
@@ -53,9 +53,8 @@ jobs:
       # - `firmware/**`
       # - root の`Cargo.toml`・`Cargo.lock`。`exclude = ["firmware/esp32"]`を落とすと
       #   firmware buildが壊れるため、firmware/配下を触らない変更でも検証が要る
-      # - `crates/deskcat-core/**`。firmwareがpath dependencyで使う
-      #   （#915 の path dependency の決定）。外すと、crates/だけの変更でfirmware buildが
-      #   壊れても検知できない
+      # - `crates/deskcat-core/**`。firmwareがpath dependencyで使う。外すと、
+      #   crates/だけの変更でfirmware buildが壊れても検知できない
       # - この workflow の file
       #
       # 値は環境変数で渡す（review-coverage.ymlと同じ形）。PRの本文とtitleは使わない。
@@ -103,7 +102,7 @@ jobs:
 
       # `.embuild`はcacheしない。`.cargo/config.toml`が
       # `ESP_IDF_TOOLS_INSTALL_DIR = "workspace"`を固定しており、ESP-IDF本体と
-      # managed toolがここへ入る。#5の実測で4.4 GBであり、repositoryあたりの
+      # managed toolがここへ入る。実測で約4.4 GBあり、repositoryあたりの
       # cache上限10 GBに対して大きい。LRU evictionで他のcacheを追い出す。
       - name: Cache cargo registry and target
         if: steps.scope.outputs.run == 'true'
@@ -117,16 +116,16 @@ jobs:
           restore-keys: |
             esp32-${{ runner.os }}-
 
-      # `name`は`rust-toolchain.toml`の`channel`と一致させる。#74で版付きの
-      # `esp-1.95.0.0`へ変更されており、既定の`esp`のままだとrustupが
+      # `name`は`rust-toolchain.toml`の`channel`（版付きの名前）と一致させる。
+      # 既定の`esp`のままだとrustupが
       # compile前に`custom toolchain ... is not installed`で停止する。
       #
       # `version`の固定はCI runnerの環境を記録済みの版へ合わせる設定であって、
-      # 他端末を拘束するguardではない。手元buildを止める仕組みは#74が
-      # `rust-toolchain.toml`側で持つ。CIがあることを理由にそちらを省かない。
+      # 他端末を拘束するguardではない。手元buildを止める仕組みは
+      # `rust-toolchain.toml`側が持つ。CIがあることを理由にそちらを省かない。
       #
       # 中で動く`espup`はGitHub APIへ照会し、tokenが無いと未認証のrate limitで
-      # 落ちる（#759）。actionに`token`のinputは無く、`espup`は環境変数
+      # 落ちる。actionに`token`のinputは無く、`espup`は環境変数
       # `GITHUB_TOKEN`を読むため、このstepだけへ渡す。権限はjobの
       # `permissions`（`contents: read`）のままで、増やさない。
       - name: Install Xtensa Rust toolchain
@@ -169,8 +168,8 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: cargo build --locked
 
-      # 製品buildのほか、既存の試験構成と#21のデモを確認する。
-      # #17の105度・90度の測定用buildと、#711のtask WDTの検証buildもcompileだけを確かめる。flashはしない。
+      # 製品buildのほか、下の一覧の試験構成・デモ・測定用build・task WDTの検証buildを
+      # compileだけ確かめる。flashはしない。
       # `bench-servo-calib-18`と`accel-log-18`は入れない。`src/config.rs`の`SERVO_CALIB_18_*`が`None`の間は、
       # `calib_18_required`で設計どおりcompileが止まる（`docs/toolchains/verified-commands.md`の「ESP32 firmware」節の`bench-servo-calib-18`の段落）。
       - name: Build test modes
