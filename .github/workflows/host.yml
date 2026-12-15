@@ -87,12 +87,12 @@ jobs:
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked
 
-      # 計画表の#1と#2をここで両方満たす。protocol fixture testは
+      # unit testとprotocol fixture testを両方走らせる。protocol fixture testは
       # `tests/`配下にあり`--workspace`に含まれる。
       - name: Test
         run: cargo test --workspace --locked
 
-      # `deskcat-core`が`alloc`だけ（stdなし）でbuildできることを確かめる（#903）。上の`--workspace`の
+      # `deskcat-core`が`alloc`だけ（stdなし）でbuildできることを確かめる。上の`--workspace`の
       # buildでは、ほかのmemberがstd込みで使うため、featureの統合でserdeとserde_jsonのstdが有効になり、
       # これを確かめられない。`-p`で`deskcat-core`だけを選ぶと、依存のfeatureはこのcrateの宣言だけで決まる。
       # crateは`#![no_std]`なので、code自身がstdを使えばcompileが止まる。no_stdのtargetでのbuildではない。

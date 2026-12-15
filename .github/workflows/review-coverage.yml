@@ -1,7 +1,7 @@
 name: Review coverage
 
 # PR の本文の「自己レビュー」に書いたレビューの範囲が、PR の base との merge-base から
-# head まで途切れずにつながっているかを見る（#814 の作業リストの9）。
+# head まで途切れずにつながっているかを見る。
 # 手元では `scripts/hooks/gh_metadata_guard.py` が、同じ判定に加えて、本文の範囲が
 # 手元の log の完了した記録と一致するかも見る。CI は手元の log を読めないので、本文だけを見る。
 # 判定は `scripts/review_coverage.py` が持つ。
