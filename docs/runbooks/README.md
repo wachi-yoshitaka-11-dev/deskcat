@@ -5,6 +5,7 @@
 利用可能なrunbook:
 
 - [Repository安全基準](repository-safety-baseline.md)
+- [実装開始可否review](implementation-readiness-review.md)（固定した版への案内）
 - [ESP32開発端末セットアップ](esp32-development-machine-setup.md)
 - [Raspberry Pi開発端末セットアップ](raspberry-pi-development-machine-setup.md)
 - [GitHub Pages公開](github-pages-publishing.md)
@@ -15,4 +16,4 @@
 
 runbookには、前提条件、正確なcommand、期待する証拠、失敗時の扱い、安全上の注意を記載する。
 
-検証済みのcommandは[検証済みコマンド](../toolchains/verified-commands.md)にあるものだけである。runbookのcommandは、そこへ載るまで未確認として扱う。
+`Status: Draft`のrunbookにあるcommandは、DeskCatでの成功が未確認である。対象profileの端末で実行結果を記録し、review後にのみ検証済みcommandとする。
