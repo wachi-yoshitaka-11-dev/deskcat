@@ -300,18 +300,14 @@ impl<'d> Sg90<'d> {
         Ok(Self { driver })
     }
 
-    /// 角度規約の度を、LEDCのduty（量子化の前の小数）へ一般値の線形変換で写す。
+    /// 角度規約の度を、LEDCのduty（量子化の前の小数）へ一般値の線形変換で写す。変換は
+    /// `deskcat_core::servo_angle::exact_pulse_width_us_f64`（host testがある）。
     ///
     /// 角度規約の範囲（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）へclampするが、
     /// **これは安全制限ではない。**可動域を強制するのは`Limiter`と[`DutyBounds`]である。
     fn exact_duty(&self, angle_deg: f32) -> f64 {
-        let min_deg = f64::from(crate::config::SERVO_ANGLE_CONVENTION_MIN_DEG);
-        let max_deg = f64::from(crate::config::SERVO_ANGLE_CONVENTION_MAX_DEG);
-        let min_us = f64::from(crate::config::SERVO_PULSE_WIDTH_MIN_US);
-        let max_us = f64::from(crate::config::SERVO_PULSE_WIDTH_MAX_US);
         let period_us = 1_000_000.0 / f64::from(crate::config::SERVO_PWM_FREQUENCY_HZ);
-        let angle_deg = f64::from(angle_deg).clamp(min_deg, max_deg);
-        let pulse_us = min_us + (angle_deg - min_deg) / (max_deg - min_deg) * (max_us - min_us);
+        let pulse_us = deskcat_core::servo_angle::exact_pulse_width_us_f64(f64::from(angle_deg));
         pulse_us * f64::from(self.driver.get_max_duty()) / period_us
     }
 

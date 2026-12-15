@@ -38,6 +38,9 @@ pub const PULSE_WIDTH_MAX_US: u32 = 2_000;
 pub const FIRST_MOTION_MAX_DEVIATION_DEG: f32 = 8.33;
 
 /// 角度規約の度を、丸める前の制御pulse幅（マイクロ秒）へ線形に変換する。規約の範囲の外は両端へ飽和する。
+///
+/// **`NaN`は飽和せず、`NaN`を返す**（[`pulse_width_us`]では0になる）。呼び出し側は有限の度だけを渡す
+/// （firmwareでは`Limiter`が有限でない位置を拒み、`bench-servo-test-17`は定数を渡す）。
 // pulse幅の上下（1000と2000）はf32で厳密に表せる。
 #[allow(clippy::cast_precision_loss)]
 #[must_use]
@@ -46,6 +49,18 @@ pub fn exact_pulse_width_us(angle_deg: f32) -> f32 {
     let max_us = PULSE_WIDTH_MAX_US as f32;
     let angle_deg = angle_deg.clamp(MIN_DEG, MAX_DEG);
     let ratio = (angle_deg - MIN_DEG) / (MAX_DEG - MIN_DEG);
+    min_us + ratio * (max_us - min_us)
+}
+
+/// [`exact_pulse_width_us`]を`f64`で計算したもの。firmwareのLEDCのduty（`exact_duty`）が使う。式は同じである。
+#[must_use]
+pub fn exact_pulse_width_us_f64(angle_deg: f64) -> f64 {
+    let min_us = f64::from(PULSE_WIDTH_MIN_US);
+    let max_us = f64::from(PULSE_WIDTH_MAX_US);
+    let min_deg = f64::from(MIN_DEG);
+    let max_deg = f64::from(MAX_DEG);
+    let angle_deg = angle_deg.clamp(min_deg, max_deg);
+    let ratio = (angle_deg - min_deg) / (max_deg - min_deg);
     min_us + ratio * (max_us - min_us)
 }
 
@@ -105,6 +120,25 @@ mod tests {
         }
         for angle in [140.1, 180.0, 1.0e6, f32::INFINITY] {
             assert_eq!(pulse_width_us(angle), PULSE_WIDTH_MAX_US, "{angle}");
+        }
+    }
+
+    #[test]
+    fn nan_is_not_saturated() {
+        assert!(exact_pulse_width_us(f32::NAN).is_nan());
+        assert!(exact_pulse_width_us_f64(f64::NAN).is_nan());
+        assert_eq!(pulse_width_us(f32::NAN), 0);
+    }
+
+    #[test]
+    fn f32_and_f64_agree() {
+        for angle in [0.0_f32, 40.0, 81.67, 90.0, 98.33, 104.0, 140.0, 180.0] {
+            let single = f64::from(exact_pulse_width_us(angle));
+            let double = exact_pulse_width_us_f64(f64::from(angle));
+            assert!(
+                (single - double).abs() < 1e-3,
+                "{angle}: {single} vs {double}"
+            );
         }
     }
 
