@@ -457,7 +457,7 @@ GLOBAL_VALUE_OPTIONS = {
     # 取れる（`--git-dir=X`の形も取れる。git 2.34.1で確認）。**1語として飛ばすと値の方をsubcommandとして読み、
     # `git --git-dir X push`のsubcommandを読み落とす**。
     # `--attr-source`と`--shallow-file`も値を次の語で取れる（git 2.43.0で確認）。無いと
-    # `git --attr-source HEAD commit --no-verify`の`HEAD`をsubcommandと読み、commitの検査を飛ばす
+    # `git --attr-source HEAD commit --no-verify`の`HEAD`をsubcommandと読み、commitの検査を飛ばす。
     # git のすべての版の option を網羅したとは確かめていない。
     "git": ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix",
             "--attr-source", "--shallow-file"),

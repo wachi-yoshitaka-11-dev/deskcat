@@ -191,7 +191,7 @@ def _review_kinds(text):
     kinds = set()
     # **改行（`\r\n`／`\r`／`\n`）だけで分ける。**`splitlines()`はU+2028・U+2029・`\x0b`・
     # `\x0c`・`\x1c`〜`\x1e`・`\x85`でも切るため、mentionと`review`の間にそれを置くと
-    # 別の行になって素通りする。
+    # 別の行になって素通りする（`splitlines()`で分けた場合）。
     for line in LINE_BREAK.split(text.lower()):
         if MENTION not in line:
             continue
@@ -568,8 +568,7 @@ def main():
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         # hookの入力を読めないことを、対象commandの問題として扱わない。
         # **素通りさせるが、握りつぶさない。**既存hookはここを黙って返すが、
-        # `_note()`を用意した以上この経路だけ黙るのは筋が通らない
-        # （PR #241のreview指摘）。**return codeとstdoutは変えない。**
+        # `_note()`を用意した以上この経路だけ黙るのは筋が通らない。**return codeとstdoutは変えない。**
         _note(f"hookの入力を読めなかったため判定できない: {error}")
         return 0
     command = command_line.command_from(payload)
