@@ -1364,6 +1364,7 @@ fn an_incomplete_environment_is_counted_and_does_not_reach_the_companion() {
     assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
     assert!(t.sent().is_empty());
     assert_eq!(d.counters().environment_incomplete, 1);
+    assert_eq!(d.counters().environment_events, 1);
 }
 
 #[test]
