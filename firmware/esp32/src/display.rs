@@ -107,7 +107,7 @@ const MADCTL_RESET_DEFAULT: u8 = 0x00;
 /// bitの意味はILI9341 Datasheet V1.11 §8.2.29 p.127のbit表、`MV`・`MY`・`MX`と
 /// CASET／PASETの行き先は§9.3 p.208の表による。値は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の
 /// `EXP-018`の写真で決め、この値で横向き（`J2`を右）の四隅が一致することを確かめた。
-/// **向きの値はここと[`WIDTH`]／[`HEIGHT`]だけに置く**（開発ガイド§9.5「LCDの寸法と向き」）。
+/// **向きの値はここと[`WIDTH`]／[`HEIGHT`]だけに置く**（開発ガイドの「設定値」の「LCD の寸法と向き」）。
 pub const MADCTL_LANDSCAPE: u8 = 0x28;
 
 /// 16 bit/pixel（RGB565相当）。`DPI[2:0]=101, DBI[2:0]=101`（module doc参照）。

@@ -1,4 +1,4 @@
-//! Pi linkの受信の振り分けと、Pi linkのUARTへの書き込み（§8）。
+//! Pi linkの受信の振り分けと、Pi linkのUARTへの書き込み（仕様の「受信動作」）。
 //!
 //! Pi linkを持つbuild（どのbuildが持つかは`main.rs`のmodule doc「buildの構成」節）で使う。main loopがPi linkの
 //! UARTから読んだbyteを[`PiLink::on_bytes`]へ渡す。`PiLink`は行を組み立ててdecodeし、受信の順に
@@ -10,18 +10,18 @@
 //! | `hello` | `deskcat_core::protocol::PiSession::handle_hello`のACKを書く。新しいsessionを確立した場合は、受信の途切れの見張りを始める |
 //! | `ping` | `PiSession::handle_ping`のACKを書く |
 //! | `get_status` | `PiSession::handle_get_status`のACKと`status`を書く（下記） |
-//! | `set_expression` | `deskcat_core::face::judge`で判定する（session→値の範囲→LCDの準備の順。§8）。受理なら`crate::face::FaceState`へ記録して`ok`のACKを書く。拒否なら該当のcodeの拒否ACKを書く。**製品buildと`face-21`試験buildが受理できる。表情を持たない試験buildは`hardware_unavailable`、bring-upの間は`busy`で拒否する**（§7） |
+//! | `set_expression` | `deskcat_core::face::judge`で判定する（session→値の範囲→LCDの準備の順。仕様の「受信動作」）。受理なら`crate::face::FaceState`へ記録して`ok`のACKを書く。拒否なら該当のcodeの拒否ACKを書く。**製品buildと`face-21`試験buildが受理できる。表情を持たない試験buildは`hardware_unavailable`、bring-upの間は`busy`で拒否する**（仕様の「Error code」） |
 //! | `show_text` | 現在のPi sessionを確認し、LCDが使える場合は`crate::face::FaceDrawer::show_text`へ渡す。受理なら`ok`、文字・時間が描画範囲外なら`out_of_range`、LCDが使えなければ`busy`または`hardware_unavailable`、session未確立なら`stale_session`のACKを書く |
 //! | （受信ではない）`tapped`、`shaken`（揺れの設定に値が入ったときだけ） | 製品buildと`tap-21`試験buildが、`hello`でPi sessionが確立した後に[`send_event`]で書く。受信の振り分けとは別の経路である（`crate::tap`） |
-//! | `boot` | `unknown_type`の拒否ACKを書く（§8の表「方向が逆のsession確立message」） |
-//! | `play_motion` | session権限（現在のPi `sid`でなければ`stale_session`。§8手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない** |
+//! | `boot` | `unknown_type`の拒否ACKを書く（仕様の「受信動作」の表「方向が逆のsession確立message」） |
+//! | `play_motion` | session権限（現在のPi `sid`でなければ`stale_session`。仕様の「受信動作」の手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない** |
 //! | `status` | 応答しない（ESP32→Piのmessageである）。logで分類する |
-//! | decodeで拒否した行 | logで分類し、応答しない（長すぎる行を含む。§2の既知の逸脱、§7） |
+//! | decodeで拒否した行 | logで分類し、応答しない（長すぎる行を含む。仕様の「Transport」の既知の逸脱、「Error code」） |
 //!
 //! 応答のEnvelopeの`(sid, id)`は`BootSession::next_envelope`が払い出す（`crate::boot_session`の
 //! module doc「ESP32の`(sid, id)`の採番」）。
 //!
-//! # `get_status`への`status`の順序（§5.6）
+//! # `get_status`への`status`の順序（仕様の「`get_status`」）
 //!
 //! `get_status`への`status: ok`のACKと`status`は、1つのbufferへ連結し、1回の[`write_line`]で
 //! 送信のring bufferへ積む。Pi linkのUARTへ書くのは、このmoduleの応答と`BootSession`の`boot`の
@@ -32,7 +32,7 @@
 //! # `play_motion`
 //!
 //! `MotionDispatch`のcatalogは`MotionCatalog::empty()`のままで、**これを変更する経路は無い**（motion名は
-//! 未確定。Protocol §5.3）。そのため、現在の`sid`の`play_motion`は、それまでに受けた最大より大きい`id`なら
+//! 未確定。仕様の「`play_motion`」）。そのため、現在の`sid`の`play_motion`は、それまでに受けた最大より大きい`id`なら
 //! `invalid_payload`（`MotionCatalog`に無い名前）で拒否して最大の`id`を進め、最大以下の`id`（同じ`id`の再送を含む）は
 //! `duplicate_expired`で拒む。現在のsessionでない`sid`は
 //! `stale_session`で、最大の`id`は進めない。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`admit`は`UnknownMotion`で拒否し、
@@ -46,9 +46,9 @@
 //! # 実装していないもの
 //!
 //! - `ping`／`get_status`、`set_expression`、`show_text`、拒否した`hello`の処理済みの結果を保持しない
-//!   （§8の手順8・9）。同じ`(sid, id)`の再送は、もう一度処理する。
+//!   （仕様の「受信動作」の手順8・9）。同じ`(sid, id)`の再送は、もう一度処理する。
 //! - 受信の流量制限と、`hello`の拒否ACKの保留table（`PROTO-TBD-012`）。
-//!   影響は`docs/protocol/esp32-pi-protocol.md`§2の既知の逸脱(iii)。
+//!   影響は`docs/protocol/esp32-pi-protocol.md`の「Transport」の既知の逸脱(iii)。
 //! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
 //!   `status`のcounterは0のままである。
 //!
@@ -151,7 +151,7 @@ impl PiLink {
     /// debug consoleの1行を、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す
     /// （`debug-motion-19` feature付きのbuildだけ）。
     ///
-    /// `hello`でPi sessionが確立していない間（§4.1の停止状態を含む）は、Pi由来と同じく`admit`へ届かず拒否する。
+    /// `hello`でPi sessionが確立していない間は、Pi由来と同じく`admit`へ届かず拒否する。
     /// **session（`sid`）・duplicateの検査は通らない**
     /// （`MotionDispatch::handle_debug`のdoc）。**`LimitedServo`を作らない間は何も渡さず、`UnknownMotion`で拒否する**（`on_play_motion`と同じ）。
     /// debugの指示が同じ`Limiter`（同じcounter）へ届くことは、`deskcat_core::safety`のhost testが示す。
@@ -547,7 +547,7 @@ impl PiLink {
 }
 
 impl PiLink {
-    /// `play_motion`を、session権限→duplicateの順に扱い、返すACKを作る（§8手順8・10）。
+    /// `play_motion`を、session権限→duplicateの順に扱い、返すACKを作る（仕様の「受信動作」の手順8・10）。
     ///
     /// **`LimitedServo`を作らない間は何も渡さない。**空catalogのため`admit`は呼ばれない。
     fn on_play_motion(&mut self, sid: u32, id: u32, command: &PlayMotion) -> Message {
@@ -603,9 +603,9 @@ fn rejection_ack(reply_sid: u32, reply_to: u32, code: ErrorCode) -> Message {
     })
 }
 
-/// ESP32からのevent（`tapped`など。§4）を1つ送る。
+/// ESP32からのevent（`tapped`など。仕様の「ESP32からPiへのmessage」）を1つ送る。
 ///
-/// **ACKを待たず、再送しない。**§8の表はeventを要求として扱わない（応答を返さない）が、ACKの要否そのものは§9の
+/// **ACKを待たず、再送しない。**仕様の「受信動作」の表はeventを要求として扱わない（応答を返さない）が、ACKの要否そのものは仕様の「Retryとduplicate処理」の
 /// 受け入れ前TBD（「ACKを必要とするmessage」）で未決である。`write_line`が失敗した場合は、その行のeventを失い、
 /// logにだけ残る（`pi_uart_write_failed`か`pi_uart_write_stalled`）。
 ///
@@ -623,7 +623,7 @@ pub fn send_event(
 /// `messages`を順に新しい`(sid, id)`でencodeし、連結して1回の[`write_line`]で書く。
 ///
 /// `id`を払い出せない、またはencodeできないmessageがあれば、そこから後ろは書かない
-/// （`get_status`のACKを書けないときに、`status`だけを書かないため。§5.6）。
+/// （`get_status`のACKを書けないときに、`status`だけを書かないため。仕様の「`get_status`」）。
 fn send(
     messages: Vec<Message>,
     boot: &mut BootSession,
@@ -657,7 +657,7 @@ fn send(
 /// encode済みの1行、または連結した複数行を、Pi linkのUARTの送信のring bufferへ積む。
 /// 全byteを積めたら`true`を返す。
 pub fn write_line(uart: &mut UartDriver<'_>, bytes: &[u8]) -> bool {
-    // §2は行の分断を禁じている。この保証は、esp-idf-hal
+    // 仕様の「Transport」は行の分断を禁じている。この保証は、esp-idf-hal
     // `UartDriver::write`が呼ぶ`uart_write_bytes`→`uart_tx_all`が
     // `portMAX_DELAY`でblockし、1回の呼び出しで渡した全byteを
     // tx ring bufferへ積み終える（wireへ送り終えるまでではない）か

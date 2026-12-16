@@ -458,7 +458,7 @@ impl IdleTouch {
 /// （module doc「配線と bus の共有」）。`T_IRQ` は読まない（状態機械の入力ではない）。
 ///
 /// [`StrokeDetector::poll`] は、状態機械が `Stroke` を出した poll で、Pi link の session が確立していれば、接触の始まりからの時間（ms）を返す。
-/// 呼び出し側はそれを `head_touched` の `duration_ms` として送る（`docs/protocol/esp32-pi-protocol.md` §4.2）。`Stroke` は 1 回の接触につき
+/// 呼び出し側はそれを `head_touched` の `duration_ms` として送る（`docs/protocol/esp32-pi-protocol.md`の「`head_touched`」）。`Stroke` は 1 回の接触につき
 /// 1 回しか出ないので、送るのも接触 1 回につき 1 回である（転送の失敗で接触の状態を捨てると、その後は別の接触として数えるので、
 /// 指を置いたままの 1 回の操作で 2 回送りうる）。session が無いときの `Stroke` は送らずに捨て、件数を数える。
 /// UART0 の log は event の 3 種類（`touch_event kind=pressed|stroke|released`）と失敗だけで、raw は出さない。

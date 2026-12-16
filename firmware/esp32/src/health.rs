@@ -4,7 +4,7 @@
 //! [`ProtocolCounters`] を保持する。
 //!
 //! **新しい counter 型を作らない。**Protocol counter は同 crate の
-//! [`ProtocolCounters`] をそのまま使う。各 field の意味の正本は Protocol §4.6 の
+//! [`ProtocolCounters`] をそのまま使う。各 field の意味の正本は仕様の「`status`」の
 //! counter 対応表であり、ここへ再掲しない。
 //!
 //! **この`Health`型はsession stateを持たない。**Pi linkの`boot`の送出と
@@ -18,7 +18,7 @@
 //!
 //! [`UartObservations`]は、Pi linkのUART（UART1）の受信で起きた異常のeventの数と、
 //! main loopが受信を読みに行く間隔の最大値を持つ。**Protocol counterではない**
-//! （§4.6の`protocol`へ載せない。eventごとの`pi_uart_event`のwarnの行と、health snapshotの行に出す）。受信のring buffer
+//! （仕様の「`status`」の`protocol`へ載せない。eventごとの`pi_uart_event`のwarnの行と、health snapshotの行に出す）。受信のring buffer
 //! （`config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`）が溢れたかどうかを、これで観測する
 //! （`crate::console`のmodule doc (2)）。数え方と限界は`main.rs`の
 //! `drain_uart_events`のdocが持つ。
@@ -30,7 +30,7 @@ use deskcat_core::safety::LimiterCounters;
 
 /// 未初期化の subsystem に使う状態名。
 ///
-/// **未初期化のものへ状態名を宣言しない。**Protocol §4.6 の例が使う `ready`／
+/// **未初期化のものへ状態名を宣言しない。**仕様の「`status`」の例が使う `ready`／
 /// `neutral`／`disabled` は初期化を経た状態を指す。この firmware は
 /// `Peripherals::take()` を呼ばず、display も servo も sensor も存在しないため、
 /// それらの語を使うと実態より強い主張になる。
@@ -47,7 +47,7 @@ pub struct Health {
     /// 期限を 1 周期以上過ぎた回数。
     ///
     /// **Protocol counter ではない。**[`ProtocolCounters::rate_limited`] を流用しない。
-    /// §4.6 は `rate_limited` を「受理上限／session遷移budget・cooldown／servoの
+    /// 仕様の「`status`」は `rate_limited` を「受理上限／session遷移budget・cooldown／servoの
     /// 受理command数超過の合算」と定めており、heartbeat の遅延はそのいずれでもない。
     overrun_ticks: u32,
     /// Snapshot の serialize に失敗した回数。**Protocol counter ではない。**
@@ -104,7 +104,7 @@ impl Health {
 
     /// 起動からの経過時間（milliseconds）。
     ///
-    /// 型は `u64` である。Protocol §3 が `ts_ms` に `u64` を採ったのは
+    /// 型は `u64` である。仕様の「Envelope」が `ts_ms` に `u64` を採ったのは
     /// 「`u32`は約49.7日でwrapし、長時間動作で`ts_ms`の単調性が崩れる」ためであり、
     /// **`u32` で持たない。**`Envelope::ts_ms` へそのまま載せられる型に揃えてある。
     /// Pi linkの`crate::boot_session`は、この値を`Envelope::ts_ms`へ載せている。
@@ -148,11 +148,11 @@ impl Health {
     /// **Counter schema を `status` へ使えることを、型で示すのがこの関数である。**
     /// [`ProtocolCounters`] をそのまま `Status::protocol` へ載せる。
     ///
-    /// `firmware` は §4.6 の例に合わせて package version だけを入れる
+    /// `firmware` は仕様の「`status`」の例に合わせて package version だけを入れる
     /// （`deskcat_core::protocol::limits::MAX_FIRMWARE_BYTES` = 64 に収まる）。
     /// 未初期化の subsystem は [`UNKNOWN_STATE`] で埋める。
     ///
-    /// **`limiter`は`LimitedServo`を持つbuildだけが`Some`で渡す**（`servo.limiter`、§4.6）。持たないbuildは
+    /// **`limiter`は`LimitedServo`を持つbuildだけが`Some`で渡す**（`servo.limiter`、仕様の「`status`」）。持たないbuildは
     /// `None`を渡し、`servo.limiter`は省略される。**0を渡して省略の代わりにしない。**省略は「limiterが
     /// 無い」、全て0は「limiterがあり、作用が1度も無い」であり、取り違えると「clampが起きていない」と
     /// 読める。現在のbuildは`LimitedServo`を作らないため、全ての呼び出しが`None`である。
