@@ -95,14 +95,14 @@ firmware側の実装も同じ義務を負う。
 
 ## 分担
 
-§12.1は、§12の一覧と表を5群に分ける。**このdirectoryが持つのはSchema群とFraming／parse群の2群である。**
+§12.1は、§12の一覧と表を4群に分ける。**このdirectoryが持つのはSchema群とFraming／parse群の2群である。**
 残る群は共有fixtureにしない。理由と、どこで確かめるかは§12.1の表が正本である。
 
 | 群 | 対象 | 置き場 |
 |---|---|---|
 | Framing／parse | 分割受信、CRLF、invalid UTF-8、line長境界 | **作成済み。**line長境界とCRLFは#9、byte単位の分割受信とinvalid UTF-8は#10（`framing.json`） |
 | Schema | envelope、type固有payload、上限、未知version／type | **作成済み。**#9（`valid.json`、`invalid.json`） |
-| Session判定 | 遷移の成否、`stale_session`、retired session、再送 | このdirectoryに置かない。各側のtestが持つ（§12.1） |
+| Session判定 | 遷移の成否、`stale_session`、再送 | このdirectoryに置かない。各側のtestが持つ（§12.1） |
 | Budgetと応答 | 受理上限、遷移budget／cooldown、予約枠、送出上限 | このdirectoryに置かない。値が`PROTO-TBD-011`／`012`／`017`で未確定のため、決まるまで作らない（§12.1） |
 
 ## protocolのtestの名前

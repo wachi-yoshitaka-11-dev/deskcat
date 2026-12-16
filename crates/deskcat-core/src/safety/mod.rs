@@ -35,7 +35,7 @@
 //! - `motion-name/target validation`と`hard range clamp or rejection`（[`Limiter::admit`]）
 //! - `velocity and acceleration limiting`（[`Limiter::step`]）
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
-//! - 同じcommandの再送や古いcommandでmotionを二重に始めない層（[`MotionDedup`]。現在sessionで受けた最大の`id`を1つ持つ）
+//! - 同じcommandの再送や古いcommandでmotionを二重に始めない層（[`MotionDedup`]。現在sessionの`play_motion`で受けた最大の`id`を1つ持つ）
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
 //!
 //! firmwareの`pi_link.rs`は[`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
