@@ -15,7 +15,7 @@
 //!   ESP32は`PortReopen`と`Resync`の`hello`を受理しないので、linkが切れたら再接続せずに終了する。
 //! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`には応答しない。
 //!   この実行体の`hello`が`ok`でACKされたら`get_status`を1件送る（`boot`で`sid`を覚えただけでは送らない）。`ack`は送ったrequestと相関させる。`status`は
-//!   `get_status`への応答かどうかを分ける（仕様§5.6）。診断中のmotionと切替用helloのACKだけは
+//!   `get_status`への応答かどうかを分ける（仕様の「`get_status`」）。診断中のmotionと切替用helloのACKだけは
 //!   この実行体がreply identityとESP32 sidを照合し、専用counterへ記録する。
 //! - `--ping-count`を付けたときだけ、`hello`が`ok`でACKされた後に`ping`を1件ずつ最大その件数送る
 //!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。周期は持たない。`PROTO-TBD-010`）。
@@ -23,7 +23,7 @@
 //!   相関ACKが再送込みで連続して得られなければlink喪失として停止する。周期と閾値は
 //!   `LinkWatch`の暫定値であり、`PROTO-TBD-010`と実機試験で見直す。
 //! - 通常時はpumpの1周ごとに[`deskcatd::serial::retry_due_requests`]を呼ぶ。ACK timeoutした`ping`と`get_status`を
-//!   同じ`id`で送り直し（仕様§9）、確立の直後にqueueへ入れられなかった`get_status`を送る。
+//!   同じ`id`で送り直し（仕様の「Retryとduplicate処理」）、確立の直後にqueueへ入れられなかった`get_status`を送る。
 //!
 //! **ESP32が`boot`より先の往復に応えるのは、`firmware/esp32`を、`hello`／`ping`／`get_status`へ
 //! ACKを返す`src/pi_link.rs`の`PiLink`を持つ版のsourceから、Pi linkを持つbuild（どのbuildが持つかは`firmware/esp32/src/main.rs`のmodule doc「buildの構成」節）で書き込んだ場合である。**
@@ -35,13 +35,13 @@
 //!    `hello`への`ack`を扱うtest）。`ok`なので`get_status`を送る。
 //! 2. ESP32が起動したときの`boot`がまだportに残っていれば届く。覚えた`sid`と同じなら何もしない。
 //! 3. ESP32が`get_status`へACKと`status`を返す。`status`のcounterは0のままである
-//!    （仕様§2の既知の逸脱(ii)）。
+//!    （仕様の「Transport」の既知の逸脱(ii)）。
 //!
 //! **3が成り立つのは、ESP32がこの実行体の`hello`を受理し、その後に再起動していない場合だけである。**
 //! それ以外では、ESP32は`get_status`を`stale_session`で拒否し、`status`を返さない
 //! （`deskcat_core::protocol::PiSession::handle_get_status`）。`hello`がESP32へ届かなかった
 //! 場合が当たる（この実行体は同一port内で`hello`のACK timeout再送をしない。`PROTO-TBD-011`）。
-//! 仕様は、Piが`stale_session`を受けたらprocessを終えて起動し直すと定める（§10.2）。この場合は実行体を起動し直す。
+//! 仕様は、Piが`stale_session`を受けたらprocessを終えて起動し直すと定める（仕様の「Piが再起動した場合」）。この場合は実行体を起動し直す。
 //! ESP32が再起動して`sid`が変わった場合も同じである（logに出し、link probeのACKが得られずに止まる）。
 //!
 //! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`（当時の`boot`にはACKがあった）と、診断用`ping`3件への
@@ -222,7 +222,7 @@ fn capped_backoff(backoff: Duration, deadline: Option<Instant>) -> Duration {
     }
 }
 
-/// 起動からの経過（milliseconds）。仕様§3の`ts_ms`はwall-clock timeではない。
+/// 起動からの経過（milliseconds）。仕様の「Envelope」の`ts_ms`はwall-clock timeではない。
 ///
 /// `u128`から`u64`へは飽和させる。切り捨てると値が巻き戻り、**単調増加という
 /// 仕様上の性質が壊れる。**飽和なら止まるだけで、逆行しない。
@@ -1179,7 +1179,7 @@ fn pump_until_break(
                 .as_ref()
                 .is_some_and(|motion| motion.ready)
         {
-            // ACK timeoutした`ping`／`get_status`を同じ`id`で送り直す（§9）。対象は`get_status`と、
+            // ACK timeoutした`ping`／`get_status`を同じ`id`で送り直す（仕様の「Retryとduplicate処理」）。対象は`get_status`と、
             // `--ping-count`を付けたときの`ping`である。`hello`は対象外
             // （`PROTO-TBD-011`。`OutstandingKind::Hello`のdoc参照）。
             let retries = retry_due_requests(session, peer, uptime_ms(started));

@@ -1,12 +1,11 @@
-//! Pi側の`sid`の作り方（`PROTO-TBD-011`のPi側。[#491の決定]）。
+//! Pi側の`sid`の作り方（`PROTO-TBD-011`のPi側）。
 //!
 //! processの起動ごとにOSの乱数（`/dev/urandom`の4 byte）から選ぶ。`sid`は`u32`であり、
-//! 仕様§3は禁じる値を定めていない（0も正当な値である）。
+//! 仕様の「Envelope」は禁じる値を定めていない（0も正当な値である）。
 //!
 //! **衝突は完全には排除できない。**衝突したときの回復（hello自身が`stale_session`で拒否された
 //! 場合にprocessを再起動して選び直す）は[`crate::daemon`]が持つ。
 //!
-//! [#491の決定]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5965350355
 
 use std::fs::File;
 use std::io::{self, Read};
@@ -17,7 +16,7 @@ const URANDOM: &str = "/dev/urandom";
 /// `source`から4 byteを読んで`sid`にする。
 ///
 /// 読めなければ（4 byteに満たない場合を含む）errorを返す。**固定値や時刻へ
-/// 黙って落とさない。**同じ値を選ぶ確率が上がり、§3が塞ぐ「再起動しても同じ`sid`」を作るため。
+/// 黙って落とさない。**同じ値を選ぶ確率が上がり、「Envelope」が塞ぐ「再起動しても同じ`sid`」を作るため。
 ///
 /// # Errors
 ///

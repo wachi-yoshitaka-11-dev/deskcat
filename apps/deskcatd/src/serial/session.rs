@@ -34,11 +34,11 @@ pub enum ConnectionState {
 /// 停止した理由。
 ///
 /// いずれも仕様が定める停止状態に対応する。復帰はprocessの再起動、または
-/// 運用者の明示的なsession resetによる（§3.1）。
+/// 運用者の明示的なsession resetによる（仕様の「Session IDが必要な理由」）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StopReason {
-    /// `id`空間を使い切った（§3、`PROTO-TBD-003`）。
+    /// `id`空間を使い切った（仕様の「Envelope」、`PROTO-TBD-003`）。
     IdSpaceExhausted,
     /// 再接続の試行回数が上限に達した。
     ReconnectExhausted,
@@ -274,7 +274,7 @@ impl Session {
             return;
         }
         self.link_connected = true;
-        // port再openとreconnectでは受信中の断片を捨てる（§10）。
+        // port再openとreconnectでは受信中の断片を捨てる（仕様の「Reconnect」）。
         // 途中まで読んだlineの続きが、新しい接続の先頭と繋がってはならない。
         self.receiver.reset();
     }
@@ -283,7 +283,7 @@ impl Session {
     ///
     /// GPIO UARTでは信号線を外してもdeviceは開いたままで、readはidleのままになりうる。
     /// 単発のI/O timeoutは切断としない。呼び出し側が相関ACKの不在を確認してから
-    /// このmethodを呼ぶ。serialの再openだけでは`sid`を変更しない（protocol §3）。
+    /// このmethodを呼ぶ。serialの再openだけでは`sid`を変更しない（仕様の「Envelope」）。
     pub fn note_peer_unresponsive(&mut self) {
         if self.link_connected {
             log::warn!("serial peer: ACK応答が途絶えた -> Disconnected");
@@ -358,7 +358,7 @@ impl Session {
 
     /// messageを送信queueへ入れる。割り当てた`id`を返す。
     ///
-    /// `ts_ms`は送信側のuptime（milliseconds）である。wall-clock timeではない（§3）。
+    /// `ts_ms`は送信側のuptime（milliseconds）である。wall-clock timeではない（仕様の「Envelope」）。
     ///
     /// # Errors
     ///
@@ -388,7 +388,7 @@ impl Session {
     /// 既存の`id`のまま、同じ`message`を送信queueへ入れ直す。
     ///
     /// **`id`空間を消費しない。**仕様が求める「既に送出したmessageの再送は同じ
-    /// `(sid, id)`で行う」（§9）に従って、ACK timeoutしたPi発の要求（`ping`や
+    /// `(sid, id)`で行う」（仕様の「Retryとduplicate処理」）に従って、ACK timeoutしたPi発の要求（`ping`や
     /// `get_status`）を送り直すためにある。新しい送出には[`Self::send`]を使う。
     ///
     /// どの`id`を使うかは呼び出し側が決める。典型的には
@@ -422,7 +422,7 @@ impl Session {
 
     /// 終端報告を、予約しておいた上限値の`id`で1件だけ送る。
     ///
-    /// 仕様§3の「終端報告のために最後の1件を残す」に対応する。呼び出し側は
+    /// 仕様の「Envelope」の「終端報告のために最後の1件を残す」に対応する。呼び出し側は
     /// `id`空間を使い切ったあと、`protocol_fault`に相当するmessageをここへ渡す。
     ///
     /// # Errors

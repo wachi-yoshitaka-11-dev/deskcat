@@ -42,7 +42,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = REPO / "crates" / "deskcat-core" / "tests" / "fixtures"
 
-# 仕様 §2。crates/deskcat-core/src/protocol/limits.rs の MAX_LINE_BYTES（改行を含む）。
+# 仕様の「Transport」。crates/deskcat-core/src/protocol/limits.rs の MAX_LINE_BYTES（改行を含む）。
 MAX_LINE_BYTES = 1024
 SEED = 0x24
 

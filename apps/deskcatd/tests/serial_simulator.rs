@@ -320,7 +320,7 @@ fn a_debug_log_line_interleaved_with_a_protocol_line_does_not_corrupt_the_next_f
 }
 
 /// baud不一致等で生じる不正byte列（invalid UTF-8）が混ざっても、続く正常なframeは
-/// 拒否されずに復元される。**§2が明記する既知の例外（UART1のdriverの初期化時の
+/// 拒否されずに復元される。**仕様の「Transport」が明記する既知の例外（UART1のdriverの初期化時の
 /// glitch、ROM／bootloader・panic handlerの出力）でもない、一般的な通信noiseへの耐性を確認する。**確認したいのはbaudの
 /// 値ではなく、化けたbyte列の後に受信側が復帰できるかである。これは実機・
 /// 一次資料の両方に依存せず、host側のreceiverだけで確定できる。
@@ -407,8 +407,8 @@ fn multiple_interleaved_log_and_protocol_lines_all_resolve_correctly() {
 /// `\r\n`終端の行も正しく復元される。
 ///
 /// ESP-IDFのconsole出力は既定で`\n`を`\r\n`へ変換する（`CONFIG_LIBC_STDOUT_LINE_ENDING`
-/// 既定`CRLF`。`docs/protocol/esp32-pi-protocol.md`§2参照）。stdio経由で出した行の行末は
-/// この変換を経て`\r\n`になる（Pi linkの送信経路は`UartDriver::write`であり、§2のとおり`\n`終端になるはずである）。**この
+/// 既定`CRLF`。`docs/protocol/esp32-pi-protocol.md`の「Transport」参照）。stdio経由で出した行の行末は
+/// この変換を経て`\r\n`になる（Pi linkの送信経路は`UartDriver::write`であり、「Transport」のとおり`\n`終端になるはずである）。**この
 /// testは、その行末で受信側が実際に正しく復元できることを確認する**（`crates/deskcat-core`の`protocol`
 /// の`framing.rs`単体testが`\r`除去を確認しているが、ここでは`Session::pump_read`を通した
 /// 統合levelで確かめる）。
@@ -592,7 +592,7 @@ fn the_outbox_never_grows_past_its_capacity() {
 
 /// `id`の上限に達したらsessionは停止するが、終端報告は1件だけ送れる。
 ///
-/// 仕様§3の`PROTO-TBD-003`である。wrapさせず、上限値は終端報告のために
+/// 仕様の「Envelope」の`PROTO-TBD-003`である。wrapさせず、上限値は終端報告のために
 /// 予約されており、通常の送出はそこで止まる。
 #[test]
 fn id_exhaustion_stops_the_session_and_leaves_exactly_one_terminal_report() {
@@ -1550,7 +1550,7 @@ mod peer_protocol {
         );
     }
 
-    /// 現在状態を同期する（§10.1 step4）。
+    /// 現在状態を同期する（仕様の「ESP32が再起動した場合」の手順4）。
     ///
     /// `boot`でESP32の`sid`を覚えただけでは何も送らない。Piの`hello`が`ok`でACKされたら
     /// `get_status`を送り、応答を追跡する。ESP32がまだ`hello`を処理していない間に送ると
@@ -1615,7 +1615,7 @@ mod peer_protocol {
     /// `hello`の`ok`の後の`get_status`がqueueへ入らなくても、送れなかったことを覚えておき、
     /// outboxが空けば次のtickで送り切る。
     ///
-    /// §10.1の最初の一歩（step4）がoutbox輻輳で静かに失敗し、二度と送られないのでは
+    /// 仕様の「ESP32が再起動した場合」の最初の一歩（step4）がoutbox輻輳で静かに失敗し、二度と送られないのでは
     /// 「Reconnect時に現在状態を同期する」を満たさない。
     #[test]
     fn a_pending_status_sync_is_retried_and_sent_once_the_outbox_has_room() {
@@ -1682,7 +1682,7 @@ mod peer_protocol {
     /// retryで同じidを使用する。
     ///
     /// ACK timeoutを超えた`ping`を、`apps/deskcatd/src/serial/coordinator.rs`の
-    /// `retry_due_requests`が同じ`id`のままwireへ送り直す（§9）。
+    /// `retry_due_requests`が同じ`id`のままwireへ送り直す（仕様の「Retryとduplicate処理」）。
     #[test]
     fn retry_due_requests_resends_a_timed_out_ping_with_the_same_id() {
         let mut peer = PeerSession::new();
@@ -1857,7 +1857,7 @@ mod peer_protocol {
     /// `get_status`にACKと`status`が返る。
     ///
     /// ACKを相関した後に届いた`status`は応答（`solicited`）として受理し、
-    /// その次の`status`は定期のもの（§4.6）として区別する。
+    /// その次の`status`は定期のもの（仕様の「`status`」）として区別する。
     #[test]
     fn a_get_status_ack_followed_by_status_is_accepted_as_the_reply() {
         let mut peer = PeerSession::new();
@@ -1960,7 +1960,7 @@ mod peer_protocol {
         );
     }
 
-    /// 覚えた`sid`と同じ`boot`を何度受けても、`get_status`の送出（§10.1のstep4）は1回だけである。
+    /// 覚えた`sid`と同じ`boot`を何度受けても、`get_status`の送出（仕様の「ESP32が再起動した場合」の手順4）は1回だけである。
     /// `boot`には応答しない。
     #[test]
     fn a_repeated_boot_is_not_executed_twice() {
@@ -1976,7 +1976,7 @@ mod peer_protocol {
         assert_eq!(peer.counters().session_switches, 1);
     }
 
-    /// ESP32→Piで定義されていないtypeは、応答せず計上する（§3、§8）。
+    /// ESP32→Piで定義されていないtypeは、応答せず計上する（仕様の「Envelope」、「受信動作」）。
     #[test]
     fn a_hello_received_by_the_pi_is_ignored_and_counted() {
         let mut peer = PeerSession::new();
@@ -2014,7 +2014,7 @@ mod peer_protocol {
         .expect("encodeできる")
     }
 
-    /// 現在sessionのeventは[`Received::Event`]として呼び出し側へ渡し、応答しない（§4.2〜§4.5、§8）。
+    /// 現在sessionのeventは[`Received::Event`]として呼び出し側へ渡し、応答しない（仕様の各eventの節と「受信動作」）。
     #[test]
     fn an_event_from_the_current_session_is_handed_to_the_caller_without_a_reply() {
         let mut peer = PeerSession::new();
@@ -2051,7 +2051,7 @@ mod peer_protocol {
         assert_eq!(peer.counters().stale_sessions, 0);
     }
 
-    /// 現在sessionでない`sid`のeventは`stale_session`として数え、渡さない（§5.1優先順位4）。
+    /// 現在sessionでない`sid`のeventは`stale_session`として数え、渡さない（仕様の「`hello`」の優先順位4）。
     #[test]
     fn an_event_from_an_unapproved_sid_is_rejected_as_stale_session() {
         let mut peer = PeerSession::new();
@@ -2084,7 +2084,7 @@ mod peer_protocol {
         assert!(drain_sent(&mut pi).is_empty(), "応答しない");
     }
 
-    /// `set_expression`へのACKを、Piが送った要求と相関できる（§6）。
+    /// `set_expression`へのACKを、Piが送った要求と相関できる（仕様の「Acknowledgement」）。
     #[test]
     fn a_set_expression_ack_is_correlated_with_the_outstanding_request() {
         let mut peer = PeerSession::new();
@@ -2128,7 +2128,7 @@ mod peer_protocol {
     }
 
     /// Piの起動直後、`boot`より先に届いた`hello`へのACKは、封筒の`sid`でESP32の`sid`を覚え、
-    /// `hello`の結果として相関する。覚えたので`get_status`を送る（§10.1 step4）。
+    /// `hello`の結果として相関する。覚えたので`get_status`を送る（仕様の「ESP32が再起動した場合」の手順4）。
     #[test]
     fn a_hello_ack_before_the_boot_establishes_the_esp32_sid_and_is_correlated() {
         let mut peer = PeerSession::new();
@@ -2225,7 +2225,7 @@ mod peer_protocol {
     }
 
     /// 承認済みのESP32 sessionから届いた`hello`へのACKは、`hello`の結果として相関する。
-    /// `rejected`ならそのcodeを呼び出し側へ返す（拒否codeの扱いは呼び出し側が決める。§5.1）。
+    /// `rejected`ならそのcodeを呼び出し側へ返す（拒否codeの扱いは呼び出し側が決める。仕様の「`hello`」）。
     #[test]
     fn a_hello_ack_from_the_current_esp32_session_is_correlated() {
         let mut peer = PeerSession::new();

@@ -111,7 +111,7 @@ pub struct Context {
 impl Context {
     fn user_prompt(self) -> String {
         let emotion = match self.expression {
-            // #915 のクラウド生成の決定の感情enumは3値である。ほかの表情は新しい値を送らず`neutral`に畳む。
+            // 感情enumは3値である。ほかの表情は新しい値を送らず`neutral`に畳む。
             Expression::Neutral
             | Expression::Dizzy
             | Expression::Sleeping
