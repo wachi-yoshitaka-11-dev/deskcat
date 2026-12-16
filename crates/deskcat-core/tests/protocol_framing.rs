@@ -27,7 +27,7 @@ struct FramingCase {
     name: String,
     #[allow(dead_code, reason = "fixtureの意図を人が読むためのfieldである")]
     note: String,
-    /// bodyの最大byte数。省略時は仕様§2の候補値を使う。
+    /// bodyの最大byte数。省略時は仕様の候補値を使う。
     capacity: Option<usize>,
     chunks: Vec<Chunk>,
     expect: Vec<ExpectedOutcome>,

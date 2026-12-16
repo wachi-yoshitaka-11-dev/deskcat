@@ -11,7 +11,7 @@
 
 use deskcat_core::protocol::{ErrorCode, ProtocolCounters};
 
-/// 全`ErrorCode`がstatus counterへ対応する（§4.6のcounter対応表）。
+/// 全`ErrorCode`がstatus counterへ対応する。
 #[test]
 fn error_codes_all_map_to_a_status_counter() {
     for code in ErrorCode::ALL {
