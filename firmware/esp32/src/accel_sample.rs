@@ -11,13 +11,11 @@
 //! すべて UART0 の log。`accel_raw` は設定後の最初の [`RAW_LOG_SAMPLES`] 件（warm-up を除く）の
 //! 生値（LSB）。`accel_window` は [`WINDOW_SAMPLES`] 件ごとの平均・標準偏差（mLSB は LSB の 1/1000）と
 //! 最小・最大（LSB）。[`WINDOWS`] 窓で終わる。**この file の現在の手順は、実機で動かした記録が無い。**
-//! 2026-10-17 に実機へ書き込んだ版（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md> の `EXP-033`）は、`INT_SOURCE` の Overrun を
-//! FIFO の読み出しの**後**に読み、連続失敗の数え方も今と違う。`mean_mg_typ` も、平均を LSB へ切り捨ててから換算していた（今は mLSB から 1 回の丸めで換算する）。
 //!
 //! # 確かめていないこと
 //!
 //! - host test は `deskcat_core::sensor::accel` の復号と統計だけである。この file の現在の I2C 手順は ESP32 build と Clippy までで、
-//!   実機では動かしていない（`EXP-033` の版との違いは上のとおり）。overrun を起こす条件や I2C のエラー時の挙動も確かめていない。
+//!   実機では動かしていない。overrun を起こす条件や I2C のエラー時の挙動も確かめていない。
 //! - warm-up の件数 [`WARMUP_SAMPLES`] は、turn-on 時間（100 Hz で約 11.1 ms、Rev. E Table 1 注）より
 //!   十分長い一般値であり、安全要件の 5 項目に効かない。
 //! - 窓の長さと窓数は、noise を見るための暫定の一般値。

@@ -53,10 +53,7 @@
 //!   生byteを返すだけで、ADXL345であると断定しない）。
 //!
 //! `main()`は`crate::run_i2c_bringup`からこのdriverを呼び、生byteをlogへ出す
-//! （`run_i2c_bringup`は一致判定をしない。`tap-21`付きbuildでは呼び出し側の`start_tap`が判定する。`main.rs`のmodule doc参照）。**2026-09-22に、`35bcc36`のbuildをESP32へ書き込み、ESP32`3V3` pin給電で
-//! `ACCEL-01`／`ENV-01`へ初回通電して、この読み出しに応答を得た**（生byte `0xe5`。
-//! 一致判定はしていない。記録は[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)が正本であり、
-//! **ここへ再掲しない**）。**それより後の変更を含むbuildの実機の記録は、tap用の`configure_tap`が`EXP-021`（`read_int_source`は`EXP-021`と`EXP-033`の両方で動いた）、連続測定用の`configure_sampling`・`read_fifo_status`・`read_sample_bytes`が`EXP-033`にある（`EXP-033`で書き込んだ版は、overrunの確認の位置などが今のcodeと違う。`crate::accel_sample`のmodule doc）。それ以外の変更を含むbuildは、実機で動かした記録が無い。**
+//! （`run_i2c_bringup`は一致判定をしない。`tap-21`付きbuildでは呼び出し側の`start_tap`が判定する。`main.rs`のmodule doc参照）。
 //! 実機での動作確認は人間の監視下で行う別工程である
 //! （[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」）。
