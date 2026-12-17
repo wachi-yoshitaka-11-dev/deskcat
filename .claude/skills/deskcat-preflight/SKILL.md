@@ -5,8 +5,6 @@ description: DeskCatの作業で、着手前・push前・merge前・merge後に�
 
 # DeskCat preflight
 
-**このskillは規則を持たない。実行と依頼文の型だけを持つ。**
-
 規則の正本は
 [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md)と
 [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/AGENTS.md)である。
@@ -74,10 +72,13 @@ CodeRabbitへ投げる場合の時刻確認、投稿、再依頼の条件は
 
 承認が要るかと、その残し方は[Pull Requestのレビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-requestのレビュー)が持つ。
 
-## merge時
-
 [Merge方式](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge方式)に従う。
+merge前の次は、承認とmergeのcommandを表示して止まる（打たない）。
+
+```bash
+python3 scripts/merge_cleanup.py <PR> <Issue> <項目> --out <scratchpad>
+```
 
 ## merge後
 
-Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
+表示したblockを1回で走らせる。Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
