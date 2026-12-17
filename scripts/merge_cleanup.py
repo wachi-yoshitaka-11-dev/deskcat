@@ -99,9 +99,9 @@ def cleanup_commands(pr, issue, out, top):
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
     ])
     return remote + " &&\n" + (
-        f"{git} diff --quiet HEAD -- && test \"$({git} branch --show-current)\" = {q(pr['baseRefName'])}"
+        f"{{ {git} diff --quiet HEAD -- && test \"$({git} branch --show-current)\" = {q(pr['baseRefName'])}"
         f" && {git} fetch origin {q(pr['baseRefName'])} && {git} merge --ff-only FETCH_HEAD"
-        " || { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }")
+        " || { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }; }")
 
 
 def _positive_int(text):

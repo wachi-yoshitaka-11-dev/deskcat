@@ -88,7 +88,7 @@ class MainTest(unittest.TestCase):
         self.assertIn("journal-9.local.json", block[1])
         self.assertTrue(block[2].startswith("gh issue comment 5 --repo"))
         self.assertIn("diff --quiet HEAD -- &&", block[3])
-        self.assertTrue(block[3].endswith("|| { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }"))
+        self.assertTrue(block[3].endswith("|| { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }; }"))
         self.assertNotIn("cd ", out)
 
     def test_missing_item_writes_nothing(self):
