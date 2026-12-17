@@ -10,13 +10,7 @@ description: DeskCatの作業で、着手前・push前・merge前・merge後に�
 規則の正本は
 [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md)と
 [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/AGENTS.md)である。
-**ここへ規則を書き写さない。**書き写すと同じ規則が3箇所になり、片方だけを見た判断が起きる。
-それは
-[CONTRIBUTINGの「作業の受け渡し」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)が
-指示書に禁じていることと同じである。
-
-**このskillが要る理由は、指示書へ定型を書き写す運用をやめたためである。**
-消えた分を人の記憶に置くと踏まれる。実行できるものは実行へ移す。
+**規則を足したくなったらそこへ足す。ここへ書き写さない。**
 
 ## 着手前
 
@@ -31,22 +25,20 @@ git rev-list --count HEAD..origin/develop
 対象Issueの受け入れ条件を開く。**「担当分が終わった」はIssueの完了ではない。**
 
 ```bash
-gh issue view <番号> --json body --jq .body | grep -n "^\s*- \[[ x]\]"
+python3 scripts/issue_checklist.py <番号>
 ```
 
 ### 作業セッションへの依頼文
 
-型は柵と空欄だけを置き、CONTRIBUTINGの字は写さずに節の名前で指す。
-節は[作業の受け渡し](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)、[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)、
-[起票時に設定する項目](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#起票時に設定する項目)である。`<>`を埋め、要らない行は消す。
+型は柵と空欄だけを置き、規則の字は写さずに[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md)とAGENTS.mdの節の名前で指す。`<>`を埋め、要らない行は消す。
 
 ```text
 Issue #<番号> の作業リスト <項目>。
 「作業の受け渡し」の欄：<基点・端末・判断の出所・触ってよい範囲と触らせない PR・完了の条件>
-<縮める作業なら>新しい主張を足さない。
-commit の後は「自己レビュー」に従う。巡ごとの範囲は PR 本文の review-ranges と PM への報告に書く。
-3巡で収まらなければ、次の巡の前に止めて直し方の見直しを出す。
-push の承認と Co-Authored-By は「作業の受け渡し」、milestone は「起票時に設定する項目」に従う。
+<縮める作業なら>新しい主張を足さない（AGENTS.md「変更規則」）。
+commit の後は「自己レビュー」に従う。巡ごとの範囲を PM への報告にも書く。
+3巡は AGENTS.md「レビュー役への指示」、push は「承認の区分」と「作業の受け渡し」、
+Co-Authored-By は「Merge方式」に従う。milestone は PR に付けない（「起票時に設定する項目」）。
 ```
 
 ## push前
@@ -75,29 +67,17 @@ gh api graphql -f query='query { repository(owner:"wachi-yoshitaka-11-dev", name
 
 **上の数をいつ0件と確かめるかは[Merge前の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge前の確認)が持つ。**
 
-**checkの色ではなく説明文を読む。**`pass`でもreviewが走っていない状態がある。
-どの表示がどれに当たるかは
-[GitHubが強制しないもの](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md#githubが強制しないもの)が持つ。
-**ここへ写さない。**
+checkの説明文の読み方は[GitHubが強制しないもの](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md#githubが強制しないもの)が持つ。
 
 CodeRabbitへ投げる場合の時刻確認、投稿、再依頼の条件は
 [手動で依頼する前に状態を確認する](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md#手動で依頼する前に状態を確認する)が持つ。
 
-**承認が要るかと、その残し方は[Pull Requestのレビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-requestのレビュー)が持つ。**
-CIが緑でも機械reviewが完走しても承認ではない。
+承認が要るかと、その残し方は[Pull Requestのレビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-requestのレビュー)が持つ。
 
 ## merge時
 
-`--subject`と`--body-file`を明示する。**messageを渡さないとGitHubが合成したmessageになり、
-検証の経緯がcommitに残らない。**`afc86cf`（#383）で実際に起きた。
+[Merge方式](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge方式)に従う。
 
 ## merge後
 
 Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
-
-## このskillを長くしない
-
-**長くした瞬間に、指示書の定型と同じ問題が起きる。**読む側が飛ばすようになり、
-飛ばす習慣がその中の1行にも及ぶ。
-
-**規則を足したくなったらCONTRIBUTINGへ足す。ここへ書き写さない。**
