@@ -7,7 +7,7 @@ hookがそのcommandを見る。
 
 - Pull Requestがまだmergeされていなければ、承認のコメントとmergeのcommandを、
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
-- mergeされていれば、次のcommandを順に表示する。1〜3は`&&`でつなぎ、落ちた所で止まる。
+- mergeされていれば、次のcommandを順に表示する。1〜4は`&&`でつなぎ、落ちた所で止まる。
   途中で落ちたら、残りのcommandを手で続ける。
   1. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
   2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
@@ -98,7 +98,7 @@ def cleanup_commands(pr, issue, out, top):
         f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
     ])
-    return remote + "\n" + (
+    return remote + " &&\n" + (
         f"{git} diff --quiet HEAD -- && test \"$({git} branch --show-current)\" = {q(pr['baseRefName'])}"
         f" && {git} fetch origin {q(pr['baseRefName'])} && {git} merge --ff-only FETCH_HEAD"
         " || { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }")
