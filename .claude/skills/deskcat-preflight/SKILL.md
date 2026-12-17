@@ -36,9 +36,9 @@ python3 scripts/issue_checklist.py <番号>
 Issue #<番号> の作業リスト <項目>。
 「作業の受け渡し」の欄：<基点・端末・判断の出所・触ってよい範囲と触らせない PR・完了の条件>
 <縮める作業なら>新しい主張を足さない（AGENTS.md「変更規則」）。
-commit の後は「自己レビュー」に従う。巡ごとの範囲を PM への報告にも書く。
+commit の後は「自己レビュー」に従う。
 3巡は AGENTS.md「レビュー役への指示」、push は「承認の区分」と「作業の受け渡し」、
-Co-Authored-By は「Merge方式」に従う。milestone は PR に付けない（「起票時に設定する項目」）。
+Co-Authored-By は「Merge方式」に従う。milestone は「起票時に設定する項目」に従う。
 ```
 
 ## push前
