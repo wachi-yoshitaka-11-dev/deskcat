@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`issue_checklist.py`の回帰test。
 
-`gh`はmockする。networkへは出ない。節の行を1行も落とさず、行の中身を変えずに
+`gh`はmockするか、偽の`gh`だけをPATHに置く。networkへは出ない。節の行を1行も落とさず、行の中身を変えずに
 出すこと、印の付け方、節の境、code fence、読めないときに失敗することを検査する。
 """
 
@@ -109,14 +109,24 @@ class SectionTests(unittest.TestCase):
         lines = [line for line, _ in _found("###### 作業リスト\n#######\n- [ ] a\n")[0][1]]
         self.assertEqual(lines, ["#######", "- [ ] a", ""])
 
-    def test_fence_closes_when_its_list_item_ends(self):
+    def test_unclosed_fence_hiding_heading_falls_back(self):
         body = "## 受け入れ\n- x\n  ```\n  code\n## 作業リスト\n- [ ] a\n"
         self.assertEqual(_found(body)[0][1][0], ("- [ ] a", False))
 
-    def test_blockquote_fence(self):
-        body = "## 作業リスト\n> ```\n> - [ ] 例\n> ```\n"
+    def test_closer_less_indented_than_opener_closes(self):
+        body = "## 作業リスト\n ```sh\n echo\n```\n- [ ] 2\n## 検証\n- [ ] 3\n"
         _, unchecked, _ = checklist.render(_found(body))
-        self.assertEqual(unchecked, 0)
+        self.assertEqual(unchecked, 1)
+
+    def test_code_less_indented_than_opener_stays_in_fence(self):
+        body = "## 作業リスト\n- [ ] 1\n    ```sh\n  # 準備\n    ```\n- [ ] 2\n"
+        _, unchecked, _ = checklist.render(_found(body))
+        self.assertEqual(unchecked, 2)
+
+    def test_quoted_fence_line_does_not_close_fence(self):
+        body = "## 作業リスト\n```markdown\n> ```\n## 例\n```\n- [ ] 2\n"
+        _, unchecked, _ = checklist.render(_found(body))
+        self.assertEqual(unchecked, 1)
 
 
 class RenderTests(unittest.TestCase):
@@ -232,17 +242,14 @@ class EncodingTests(unittest.TestCase):
                 encoding="utf-8",
             )
             fake.chmod(0o755)
-            environment = dict(
-                os.environ,
-                PATH=directory + os.pathsep + os.environ.get("PATH", ""),
-                PYTHONIOENCODING="cp932",
-            )
+            # PATH は偽の gh の dir だけにし、本物の gh へ届かないようにする。
+            environment = dict(os.environ, PATH=directory, PYTHONIOENCODING="cp932")
             result = subprocess.run(
                 [sys.executable, str(Path(checklist.__file__)), "1"],
                 capture_output=True, env=environment,
             )
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
-        self.assertIn("▶", result.stdout.decode("utf-8"))
+        self.assertIn("作業リスト", result.stdout.decode("cp932"))
 
 
 class RunGhTests(unittest.TestCase):

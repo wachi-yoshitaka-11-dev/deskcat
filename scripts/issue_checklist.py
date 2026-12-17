@@ -26,8 +26,8 @@ UNCHECKED_MARK = "▶"
 CANCEL_MARK = "※"
 
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?![^ \t])(?:[ \t]+(.*?))?[ \t#]*$")
-_FENCE_OPEN_RE = re.compile(r"^([ \t>]*)(`{3,}(?=[^`]*$)|~{3,})")
-_FENCE_CLOSE_RE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[ \t]*$")
+_FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}(?=[^`]*$)|~{3,})")
+_FENCE_CLOSE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*$")
 _UNCHECKED_RE = re.compile(r"^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[ \]")
 
 
@@ -35,24 +35,15 @@ class ChecklistError(Exception):
     """本文を取れない、または節が無い。"""
 
 
-def _indent(line):
-    expanded = line.expandtabs(4)
-    return len(expanded) - len(expanded.lstrip(" "))
-
-
 def _mark_fences(lines):
     """各行に、code fenceの中（開きと閉じの行を含む）かの印を付けて返す。
 
-    list itemの中で字下げしたfenceも読むため、前の空白の数は問わない。
-    開きより浅い字下げの空でない行が来たら、fenceを含むlist itemが終わったとして閉じる。
-    閉じないfenceは本文の終わりまで続くと読む（節を長く読む側に倒れる）。
+    開きと閉じは同じ読み方にする（前の空白の数は問わない。引用の`>`の付いた行は
+    fenceと読まない）。閉じないfenceは本文の終わりまで続くと読み、節を長く読む側に倒れる。
     """
     marked = []
     fence = None
-    fence_indent = 0
     for line in lines:
-        if fence is not None and line.strip() and _indent(line) < fence_indent:
-            fence = None
         if fence is not None:
             closing = _FENCE_CLOSE_RE.match(line)
             if closing and closing.group(1)[0] == fence[0] and len(
@@ -63,8 +54,7 @@ def _mark_fences(lines):
             continue
         opening = _FENCE_OPEN_RE.match(line)
         if opening:
-            fence = opening.group(2)
-            fence_indent = _indent(opening.group(1))
+            fence = opening.group(1)
             marked.append((line, True))
             continue
         marked.append((line, False))
@@ -74,13 +64,23 @@ def _mark_fences(lines):
 def sections(body, name):
     """見出し（`##`〜`######`）に`name`を含む節を、`(見出しの行, 行の列)`の列で返す。
 
-    行の列の各要素は`(行, fenceの中か)`である。該当する節が無ければ
+    行の列の各要素は`(行, fenceの中か)`である。閉じないfenceが見出しを隠して
+    節が見つからないときは、fenceを読まずにもう一度探す。それでも無ければ
     `ChecklistError`を上げる。
     """
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    found = _find_sections(_mark_fences(lines), name)
+    if not found:
+        found = _find_sections([(line, False) for line in lines], name)
+    if not found:
+        raise ChecklistError(f"見出し（##〜######）に「{name}」を含む節がない")
+    return found
+
+
+def _find_sections(marked, name):
     found = []
     level = None
-    for line, in_fence in _mark_fences(lines):
+    for line, in_fence in marked:
         heading = None if in_fence else _HEADING_RE.match(line)
         if heading:
             depth = len(heading.group(1))
@@ -92,8 +92,6 @@ def sections(body, name):
                 continue
         if level is not None:
             found[-1][1].append((line, in_fence))
-    if not found:
-        raise ChecklistError(f"見出し（##〜######）に「{name}」を含む節がない")
     return found
 
 
@@ -178,8 +176,9 @@ def main(argv=None):
     parser.add_argument("--repo", help="gh の --repo に渡す（OWNER/REPO）")
     arguments = parser.parse_args(argv)
     # 印と本文の字は、stdoutの文字コード（Windowsのcp932など）で表せないことがある。
+    # 文字コードは変えず、表せない字だけ置き換えて落ちないようにする。
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(errors="replace")
     if not arguments.section.strip():
         parser.error("--section が空である")
 
