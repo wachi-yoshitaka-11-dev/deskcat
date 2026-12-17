@@ -84,10 +84,12 @@ class MainTest(unittest.TestCase):
         block = out.split("\n\n", 1)[1].strip().split("\n")
         self.assertEqual(len(block), 4)
         self.assertTrue(block[0].startswith("gh issue edit 5 --repo"))
+        self.assertTrue(all(line.endswith(" &&") for line in block[:2]))
+        self.assertFalse(block[2].endswith("&&"))
         self.assertIn("journal-9.local.json", block[1])
         self.assertTrue(block[2].startswith("gh issue comment 5 --repo"))
         self.assertIn("diff --quiet HEAD -- &&", block[3])
-        self.assertIn("merge --ff-only FETCH_HEAD || echo", block[3])
+        self.assertTrue(block[3].endswith("|| { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }"))
         self.assertNotIn("cd ", out)
 
     def test_missing_item_writes_nothing(self):

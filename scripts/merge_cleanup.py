@@ -7,11 +7,12 @@ hookがそのcommandを見る。
 
 - Pull Requestがまだmergeされていなければ、承認のコメントとmergeのcommandを、
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
-- mergeされていれば、次のcommandを順に表示する。途中で落ちたら、残りのcommandを手で続ける。
+- mergeされていれば、次のcommandを順に表示する。1〜3は`&&`でつなぎ、落ちた所で止まる。
+  途中で落ちたら、残りのcommandを手で続ける。
   1. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
   2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
   3. 済んだことのコメント（`gh issue comment --body-file`）
-  4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止めて理由を出す）
+  4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
 """
 
 import argparse
@@ -92,14 +93,15 @@ def paths(out, number):
 def cleanup_commands(pr, issue, out, top):
     q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"]).items()}
     git = f"git -C {q(top)}"
-    return "\n".join([
+    remote = " &&\n".join([
         f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
         f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
+    ])
+    return remote + "\n" + (
         f"{git} diff --quiet HEAD -- && test \"$({git} branch --show-current)\" = {q(pr['baseRefName'])}"
         f" && {git} fetch origin {q(pr['baseRefName'])} && {git} merge --ff-only FETCH_HEAD"
-        " || echo 'ff を止めた：上の checkout に未 commit の変更があるか、branch が違うか、ff できない'",
-    ])
+        " || { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }")
 
 
 def _positive_int(text):
@@ -146,7 +148,7 @@ def main(argv=None):
             "source": f"https://github.com/{REPO}/pull/{pr['number']}",
             "expected": {"Target date": "@closed"}}
     f["plan"].write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"PR #{pr['number']} は merge 済み（{merged}）。中身を確かめて、次を順に走らせる：\n")
+    print(f"PR #{pr['number']} は merge 済み（{merged}）。中身を確かめて、repo の根で次を順に走らせる：\n")
     print(cleanup_commands(pr, arguments.issue, out, top))
     return 0
 
