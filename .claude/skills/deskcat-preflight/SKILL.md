@@ -18,7 +18,6 @@ git rev-list --count HEAD..origin/develop
 ```
 
 **2つ目が0でなければ、その差分だけ基点が古い。**先に揃える。
-`.claude/settings.json`のhookが`git checkout -b`を止めるが、**既にあるbranchでは止まらない。**
 
 対象Issueの受け入れ条件を開く。**「担当分が終わった」はIssueの完了ではない。**
 
@@ -73,7 +72,6 @@ CodeRabbitへ投げる場合の時刻確認、投稿、再依頼の条件は
 承認が要るかと、その残し方は[Pull Requestのレビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-requestのレビュー)が持つ。
 
 [Merge方式](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge方式)に従う。
-merge前の次は、承認とmergeのcommandを表示して止まる（打たない）。
 
 ```bash
 python3 scripts/merge_cleanup.py <PR> <Issue> <項目> --out <scratchpad>
@@ -81,4 +79,4 @@ python3 scripts/merge_cleanup.py <PR> <Issue> <項目> --out <scratchpad>
 
 ## merge後
 
-表示したcommandを順に走らせ、途中で落ちたら残りを手で続ける。Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
+Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
