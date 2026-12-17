@@ -47,7 +47,8 @@ Issue #<番号> の作業リスト <項目>。受け入れ条件 <何番目>。
 引き継ぎ：<成果と検証の記録の場所・未実行の確かめ・残件>
 触ってよい file：<path>。触らせない PR：#<番号>
 新しい主張を足さない。範囲はリンクで指す。自分の変更のうち目的の外のものは base へ戻す。
-commit → 自己レビュー（fork の Skill code-review、args の範囲は40桁の1つ。巡ごとの範囲を review-ranges へ）。
+commit → fork で Skill code-review（args：<effort> --max-findings all <40桁>..<40桁>、範囲は1つ）。
+巡ごとの範囲を、そのまま PR 本文の review-ranges に書く。
 3巡で収まらなければ、次の巡の前に止めて直し方の見直しを出す。
 push と PR は、所有者の承認を PM から知らされてから。Co-Authored-By を付けない。PR に milestone を付けない。
 完了の条件：<…>。報告：head・巡の結果を PM へ SendMessage。
