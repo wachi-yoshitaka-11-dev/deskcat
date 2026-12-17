@@ -81,4 +81,4 @@ python3 scripts/merge_cleanup.py <PR> <Issue> <項目> --out <scratchpad>
 
 ## merge後
 
-表示したblockを1回で走らせる。Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
+表示したcommandを順に走らせ、途中で落ちたら残りを手で続ける。Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
