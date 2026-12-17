@@ -68,6 +68,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(files, {})
         self.assertIn(f"--match-head-commit {SHA}", out)
+        self.assertEqual(out.count(f"9 --repo {mc.REPO} "), 2)
         self.assertIn(f"'承認 {SHA}'", out)
         self.assertIn("--merge --subject='-x '\"'\"'q'\"'\"''", out)
 
