@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import issue_checklist as checklist  # noqa: E402
 
 LONG_NOTE = "長い注" * 200
+TRAILING = "\x20\x20"  # 行末の空白。editor に消されないよう字で書く
 
 BODY = f"""## 作業リスト
 
@@ -36,7 +37,7 @@ BODY = f"""## 作業リスト
 ## fence の中の見出し
 ```
 
-行末に空白のある行
+行末に空白のある行{TRAILING}
 引用の注：5 は取りやめ
 """
 
@@ -53,7 +54,7 @@ class BodyLinesTests(unittest.TestCase):
         self.assertEqual(checklist.body_lines("a\n\n\nb\n\n"), ["a", "", "", "b", ""])
 
     def test_empty_body(self):
-        self.assertEqual(checklist.body_lines(""), [""])
+        self.assertEqual(checklist.body_lines(""), [])
 
 
 class RenderTests(unittest.TestCase):
@@ -64,6 +65,7 @@ class RenderTests(unittest.TestCase):
     def test_no_line_is_dropped_or_changed(self):
         self.assertEqual(_unmark(self.text), self.lines)
         self.assertEqual("\n".join(self.lines) + "\n", BODY)
+        self.assertIn("行末に空白のある行  ", self.lines)
 
     def test_marks(self):
         marks = {line[3:]: line[:2] for line in self.text.split("\n")}

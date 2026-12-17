@@ -34,8 +34,10 @@ class ChecklistError(Exception):
 def body_lines(body):
     """本文を行に分ける。改行の種類だけをそろえ、行は落とさない。
 
-    本文の終わりの改行の後ろの空は行と数えない。
+    本文の終わりの改行の後ろの空は行と数えない。空の本文は0行である。
     """
+    if not body:
+        return []
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     if len(lines) > 1 and lines[-1] == "":
         lines.pop()
