@@ -100,9 +100,23 @@ class SectionTests(unittest.TestCase):
         self.assertEqual(_found(body)[0][1], [("```cmd``` を使う", False)])
 
     def test_unclosed_fence_reads_longer_not_shorter(self):
-        body = "## 作業リスト\n- [ ] 1\n  ```text\n## 検証\n- [ ] 2\n"
+        body = "## 作業リスト\n- [ ] 1\n```text\n## 検証\n- [ ] 2\n"
         lines = [line for line, _ in _found(body)[0][1]]
-        self.assertEqual(lines, ["- [ ] 1", "  ```text", "## 検証", "- [ ] 2", ""])
+        self.assertEqual(lines, ["- [ ] 1", "```text", "## 検証", "- [ ] 2", ""])
+
+
+    def test_seven_hashes_are_not_a_heading(self):
+        lines = [line for line, _ in _found("###### 作業リスト\n#######\n- [ ] a\n")[0][1]]
+        self.assertEqual(lines, ["#######", "- [ ] a", ""])
+
+    def test_fence_closes_when_its_list_item_ends(self):
+        body = "## 受け入れ\n- x\n  ```\n  code\n## 作業リスト\n- [ ] a\n"
+        self.assertEqual(_found(body)[0][1][0], ("- [ ] a", False))
+
+    def test_blockquote_fence(self):
+        body = "## 作業リスト\n> ```\n> - [ ] 例\n> ```\n"
+        _, unchecked, _ = checklist.render(_found(body))
+        self.assertEqual(unchecked, 0)
 
 
 class RenderTests(unittest.TestCase):
@@ -135,6 +149,15 @@ class RenderTests(unittest.TestCase):
     def test_outside_sections_not_shown(self):
         self.assertNotIn("受け入れ条件の項目", self.text)
         self.assertNotIn("検証の項目", self.text)
+
+    def test_trailing_spaces_are_kept(self):
+        text, _, _ = checklist.render(_found("## 作業リスト\n- [ ] a  \n\n- [ ] b\n"))
+        self.assertEqual(text, "   ## 作業リスト\n▶  - [ ] a  \n\n▶  - [ ] b")
+
+    def test_section_heading_gets_cancel_mark(self):
+        text, _, cancelled = checklist.render(_found("## 作業リスト（取りやめ分）\n- [x] a\n"))
+        self.assertTrue(text.startswith(" ※ ## 作業リスト（取りやめ分）"))
+        self.assertEqual(cancelled, 1)
 
     def test_crlf_body(self):
         text, unchecked, _ = checklist.render(_found("## 作業リスト\r\n- [ ] 1. 項目\r\n"))
@@ -194,6 +217,32 @@ class MainTests(unittest.TestCase):
     def test_rejects_non_number(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             checklist.main(["#5"])
+
+
+class EncodingTests(unittest.TestCase):
+    def test_cp932_stdout(self):
+        import os
+        import subprocess
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory) / "gh"
+            fake.write_text(
+                "#!/bin/sh\nprintf '%s' '{\"body\": \"## \\u4f5c\\u696d\\u30ea\\u30b9\\u30c8\\n- [ ] \\ud83d\\ude00\"}'\n",
+                encoding="utf-8",
+            )
+            fake.chmod(0o755)
+            environment = dict(
+                os.environ,
+                PATH=directory + os.pathsep + os.environ.get("PATH", ""),
+                PYTHONIOENCODING="cp932",
+            )
+            result = subprocess.run(
+                [sys.executable, str(Path(checklist.__file__)), "1"],
+                capture_output=True, env=environment,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
+        self.assertIn("▶", result.stdout.decode("utf-8"))
 
 
 class RunGhTests(unittest.TestCase):
