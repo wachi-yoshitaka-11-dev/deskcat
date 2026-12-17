@@ -1,6 +1,6 @@
 ---
 name: deskcat-preflight
-description: DeskCatの作業で、着手前・push前・merge前・merge後に機械で確かめられることを実行し、作業セッションへの依頼文の型を持つ。規則そのものはCONTRIBUTINGが正本であり、このskillは実行だけを持つ。作業指示書へ定型を書き写す代わりに使う。
+description: DeskCatの作業で、着手前・push前・merge前・merge後に機械で確かめられることを実行し、作業セッションへの依頼文の型を持つ。規則そのものはCONTRIBUTINGが正本であり、このskillは規則を持たない。作業指示書へ定型を書き写す代わりに使う。
 ---
 
 # DeskCat preflight
