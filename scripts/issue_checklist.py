@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Issueの作業リストから、未チェックの項目を、その下の字下げの注まで出す。
+"""Issueの作業リストの節を、1行も落とさず、未チェックの行と取りやめの行に印を付けて出す。
 
 Issueの本文を行の途中で切って読むと、項目の後ろや下の行にある注（「取りやめ」
 「〜へ」「判断：」など）を見落とす。実際、取りやめた項目を進める件として
@@ -7,18 +7,10 @@ Issueの本文を行の途中で切って読むと、項目の後ろや下の行
 
 **読み取りだけで、GitHubへ書き込まない。**本文は`gh issue view <番号> --json body`で取る。
 
-節は、見出し（`##`〜`######`）に「作業リスト」（`--section`で変える）を含む節である。
-見出しの選び方は、受け入れ条件の照合（`hooks/gh_metadata_guard.py`）にそろえる
-（code fenceの扱いはそろえていない。こちらはfenceの中の`#`を見出しと読まない）。
-選んだ節ごとに、見出しの行を出す。
-
-節の中は、checkboxの項目（`- [ ]`・`- [x]`）のうち一番浅い字下げのものと、
-節の中の見出しで区切る。checkboxの項目の単位は、次の区切りの手前までのすべての行である
-（字下げの注、入れ子の項目、checkboxの無い箇条、空行の後の段落、引用、code fence）。
-その中に未チェックの`- [ ]`が1つでもあれば、まとめて出す。行は切らない。
-checkboxの項目の外の行（節の前置き、節の中の見出しとその下の文）は、いつも出す。
-出さないのはチェック済みの項目の単位だけで、そのうち下に注のある数を、先頭の行に出す。
-「取りやめ」を含む単位には、先頭に印を付ける。
+節は、見出し（`##`〜`######`）に「作業リスト」（`--section`で変える）を含む節で、
+次の同じかより浅い見出しの手前までである。code fenceの中の`#`は見出しと読まない。
+**節の中は何も隠さない。**チェック済みの項目も、注も、そのまま出す。
+行の頭に、未チェックの`- [ ]`の行は`▶`、「取りやめ」を含む行は`※`の印を付ける。
 """
 
 import argparse
@@ -29,27 +21,24 @@ import sys
 
 TIMEOUT = 60
 CANCEL_WORD = "取りやめ"
-CANCEL_MARK = "【取りやめの注あり】"
+UNCHECKED_MARK = "▶"
+CANCEL_MARK = "※"
 
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t#]*$")
 _FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}(?=[^`]*$)|~{3,})")
 _FENCE_CLOSE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*$")
-_UNCHECKED_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[ \]")
-_CHECKBOX_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]")
+_UNCHECKED_RE = re.compile(r"^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[ \]")
 
 
 class ChecklistError(Exception):
     """本文を取れない、または節が無い。"""
 
 
-def _indent(line):
-    return len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip(" "))
-
-
 def _mark_fences(lines):
     """各行に、code fenceの中（開きと閉じの行を含む）かの印を付けて返す。
 
     list itemの中で字下げしたfenceも読むため、前の空白の数は問わない。
+    閉じないfenceは本文の終わりまで続くと読む（節を長く読む側に倒れ、行を落とさない）。
     """
     marked = []
     fence = None
@@ -74,9 +63,8 @@ def _mark_fences(lines):
 def sections(body, name):
     """見出し（`##`〜`######`）に`name`を含む節を、`(見出しの行, 行の列)`の列で返す。
 
-    行の列の各要素は`(行, fenceの中か)`である。節は、同じかより浅い見出しが
-    来るところで終わる。code fenceの中の`#`は見出しとして読まない。
-    該当する節が無ければ`ChecklistError`を上げる。
+    行の列の各要素は`(行, fenceの中か)`である。該当する節が無ければ
+    `ChecklistError`を上げる。
     """
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     found = []
@@ -98,83 +86,30 @@ def sections(body, name):
     return found
 
 
-def _is_checkbox(entry):
-    line, in_fence = entry
-    return not in_fence and bool(_CHECKBOX_RE.match(line))
+def render(found):
+    """出す文と、未チェックの行の数と、取りやめを含む行の数を返す。
 
-
-def _is_heading(entry):
-    line, in_fence = entry
-    return not in_fence and bool(_HEADING_RE.match(line))
-
-
-def split_blocks(entries):
-    """節の行を、`(種類, 行の列)`の列に分けて返す。種類は`item`か`context`である。
-
-    一番浅いcheckboxの項目は`item`を始め、節の中の見出しは`context`を始める。
-    それ以外の行は直前の塊に付け、塊が無ければ`context`を始める。行は捨てない。
-    塊の前と後ろの空行だけ落とし、空になった塊は落とす。
+    各行の頭に、印の2字と空白1字を付ける。行の中身は変えない。
+    節の後ろの空行だけ落とす。
     """
-    indents = [_indent(entry[0]) for entry in entries if _is_checkbox(entry)]
-    top = min(indents) if indents else None
     blocks = []
-    for entry in entries:
-        if _is_checkbox(entry) and _indent(entry[0]) == top:
-            blocks.append(("item", []))
-        elif _is_heading(entry) or not blocks:
-            blocks.append(("context", []))
-        blocks[-1][1].append(entry)
-    trimmed = []
-    for kind, block in blocks:
-        while block and not block[-1][0].strip():
-            block.pop()
-        while block and not block[0][0].strip():
-            block.pop(0)
-        if block:
-            trimmed.append((kind, block))
-    return trimmed
-
-
-def _lines(block):
-    return [line for line, _ in block]
-
-
-def has_unchecked(block):
-    """fenceの外に未チェックの`- [ ]`があるか。"""
-    return any(not in_fence and _UNCHECKED_RE.match(line) for line, in_fence in block)
-
-
-def has_note(block):
-    """項目の行の下に、checkboxの無い空でない行（注）があるか。"""
-    return any(
-        line.strip() and (in_fence or not _CHECKBOX_RE.match(line))
-        for line, in_fence in block[1:]
-    )
-
-
-def render(found, include_checked):
-    """出す文と数を返す。
-
-    返すのは、文、出したcheckboxの項目の単位の数、出した塊のうち取りやめの印の数、
-    出さなかったチェック済みの単位のうち注のある数である。
-    """
-    parts = []
-    shown = cancelled = hidden_notes = 0
+    unchecked = cancelled = 0
     for heading, entries in found:
-        parts.append(heading)
-        for kind, block in split_blocks(entries):
-            if kind == "item" and not include_checked and not has_unchecked(block):
-                if has_note(block):
-                    hidden_notes += 1
-                continue
-            text = "\n".join(_lines(block))
-            if CANCEL_WORD in text:
-                cancelled += 1
-                text = f"{CANCEL_MARK}\n{text}"
-            parts.append(text)
-            if kind == "item":
-                shown += 1
-    return "\n\n".join(parts), shown, cancelled, hidden_notes
+        entries = list(entries)
+        while entries and not entries[-1][0].strip():
+            entries.pop()
+        out = [f"   {heading}"]
+        for line, in_fence in entries:
+            is_unchecked = not in_fence and bool(_UNCHECKED_RE.match(line))
+            is_cancel = CANCEL_WORD in line
+            unchecked += is_unchecked
+            cancelled += is_cancel
+            mark = (UNCHECKED_MARK if is_unchecked else " ") + (
+                CANCEL_MARK if is_cancel else " "
+            )
+            out.append(f"{mark} {line}".rstrip())
+        blocks.append("\n".join(out))
+    return "\n\n".join(blocks), unchecked, cancelled
 
 
 def _run_gh(arguments):
@@ -220,15 +155,12 @@ def _positive_int(text):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Issueの作業リストの未チェックの項目を、下の注まで行を切らずに出す（読み取りだけ）。"
+        description="Issueの作業リストの節を、1行も落とさず印を付けて出す（読み取りだけ）。"
     )
     parser.add_argument("number", type=_positive_int, help="Issueの番号")
     parser.add_argument(
         "--section", default="作業リスト",
         help="見出し（##〜######）にこの文字を含む節を読む（既定: 作業リスト）",
-    )
-    parser.add_argument(
-        "--all", action="store_true", help="チェック済みの項目も出す",
     )
     parser.add_argument("--repo", help="gh の --repo に渡す（OWNER/REPO）")
     arguments = parser.parse_args(argv)
@@ -242,18 +174,14 @@ def main(argv=None):
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    text, count, cancelled, hidden_notes = render(found, arguments.all)
-    kind = "項目" if arguments.all else "未チェックを含む項目"
-    summary = (
-        f"#{arguments.number} {arguments.section}：{kind} {count}"
-        f"（{CANCEL_WORD}の注あり {cancelled}）"
+    text, unchecked, cancelled = render(found)
+    print(
+        f"#{arguments.number} {arguments.section}：節 {len(found)}、"
+        f"{UNCHECKED_MARK}未チェックの行 {unchecked}、"
+        f"{CANCEL_MARK}{CANCEL_WORD}を含む行 {cancelled}"
     )
-    if hidden_notes:
-        summary += f"。出していないチェック済みの項目のうち、下に注のあるもの {hidden_notes}（--all で出る）"
-    print(summary)
-    if text:
-        print()
-        print(text)
+    print()
+    print(text)
     return 0
 
 
