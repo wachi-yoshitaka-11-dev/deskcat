@@ -71,7 +71,7 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 - 確かめた記録は、今は無い crate（`deskcat-serial`・`deskcat-protocol`。#903 で `apps/deskcatd` と `crates/deskcat-core` へ移した）についてのもので、`deskcat-serial` の `cargo build`・`cargo clippy`・`cargo test`、`deskcat-protocol` の `cargo test`（どれも `-p`）と、`cargo fmt --all -- --check` である（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。
 - `-p deskcatd` は Pi Zero W で `cargo build` した記録がある（移す前の tree、`libssl-dev` が要る。[EXP-027](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)（2026-10-15〜2026-10-17））。clippy と test の記録は無い。
 - Pi Zero W の使える memory は 426 MiB である。`-p` で 1 crate ずつ絞る。`--workspace` を一度に回したことは無い。
-- 実際の serial port での ESP32 との通信は、2026-12-15 の窓で、この1台の Pi と1台の board の組で確かめた（結果は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md) の「現在の状態」）。
+- 実際の serial port での ESP32 との通信は、2026-12-15 の窓で、この1台の Pi と1台の board の組で確かめた（[Version Record](version-records/2026-12-15-product-build-window-native.md)）。
 
 ## 筐体の 3D モデル（OpenSCAD）
 

@@ -1,6 +1,6 @@
 # Version Record: #903 作業リスト9 製品 build の窓（ESP32 の書き込みと Pi の deskcatd の build。実機 Linux x86_64 と Raspberry Pi Zero W）
 
-> 判定: `Partial`。製品 build（feature なし）の host・ESP32 の検査、build、書き込みと、Pi の `deskcatd` の build と入れ替えを記録する。**窓で見た動作の結果は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md) の「現在の状態」が持つ。**
+> 判定: `Partial`。製品 build（feature なし）の host・ESP32 の検査、build、書き込みと、Pi の `deskcatd` の build と入れ替えを記録する。**窓で見た動作の結果は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md) の「現在の状態」が持つ。**README は次の窓で書き換わる。そのときは、この記録を足した commit の版の README を見る。
 
 様式は [Version Record Template](../version-record-template.md) に従う。
 
@@ -71,5 +71,5 @@ Known differences from documented profile:
 
 Conclusion: Partial。検査・build・書き込み・起動・Pi の deskcatd の build と入れ替えは成功した。
   未達：CI での再現、firmware の unit test、別の端末での再現。
-Next action: 窓の結果の記録先（README の「現在の状態」）を参照する。
+Next action: 窓の結果の記録先（この記録を足した commit の版の README の「現在の状態」）を参照する。
 ```
