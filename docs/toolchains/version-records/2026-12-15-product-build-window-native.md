@@ -65,6 +65,8 @@ Log or evidence path: repository の外の deskcat-evidence/windows-20261215/
   run-A2.log sha256 369dc13eeb10105c0ec6254a15369effb9c86836a01187f566704771e98a7ad1）
 
 Known differences from documented profile:
+  書き込みは --after no-reset を付け、--monitor を付けずに行った。verified-commands.md の
+    flash のコマンド（--monitor あり、--after なし）と違う。
   この確認はこの端末・この SDK・この tree の build と、この1台の board と1台の Pi に限る。
 
 Conclusion: Partial。検査・build・書き込み・起動・Pi の deskcatd の build と入れ替えは成功した。
