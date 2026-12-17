@@ -1,6 +1,6 @@
 # Version Record: #903 作業リスト9 製品 build の書き込みと起動（実機 Linux x86_64）
 
-> 判定: `Partial`。製品 build（feature なし）の host・ESP32 の検査、build、書き込み、起動を記録する。**窓で見た動作の結果は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md) の「現在の状態」が、Pi との GND の線の確かめは [`docs/hardware/experiment-log.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-073-903-作業リスト9製品-build-の窓の前にpi-との-gnd-の線信号線をつないでよい条件6を一部だけ確かめpi-とつないだ) の `EXP-073` が持つ。**
+> 判定: `Partial`。製品 build（feature なし）の host・ESP32 の検査、build、書き込み、起動を記録する。**窓で見た動作の結果は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/b75e21dae67f102e95f26d6e0f95bb343c2bc3cf/firmware/esp32/README.md) の「現在の状態」が、Pi との GND の線の確かめは [`docs/hardware/experiment-log.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-073-903-作業リスト9製品-build-の窓の前にpi-との-gnd-の線信号線をつないでよい条件6を一部だけ確かめpi-とつないだ) の `EXP-073` が持つ。**
 
 様式は [Version Record Template](../version-record-template.md) に従う。
 
@@ -67,5 +67,6 @@ Known differences from documented profile:
 
 Conclusion: Partial。検査・build・書き込み・起動は成功した。
   未達：CI での再現、firmware の unit test、別の端末での再現、USB の抜き差しでの起動の再現。
-Next action: 窓の結果の記録先（README の「現在の状態」）を参照する。
+Next action: 窓の結果の記録先（b75e21da の README の「現在の状態」、
+  https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/b75e21dae67f102e95f26d6e0f95bb343c2bc3cf/firmware/esp32/README.md）を参照する。
 ```

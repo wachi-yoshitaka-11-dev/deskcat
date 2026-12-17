@@ -3,11 +3,11 @@
 //! [`crate::serial::session::Session`]はbyte<->frameの往復とPi自身の送信sessionを持つが、
 //! **相手（ESP32）の`sid`と`stale_session`判定は持たない**（`session.rs`のmodule doc参照）。この型がそれを持つ。
 //!
-//! 仕様の正本は`docs/protocol/esp32-pi-protocol.md`の§4.1・§4.6・§5.1・§5.6・§6・§8・§10.1。
+//! 仕様の正本は`docs/protocol/esp32-pi-protocol.md`の「`boot`」「`status`」「`hello`」「`get_status`」「Acknowledgement」「受信動作」「ESP32が再起動した場合」。
 //! **ESP32の`sid`は、最初に届いた`boot`か、Piの`hello`へのACKの`envelope`のどちらか先の方で覚える。**
-//! `boot`へACKは返さない（§4.1）。覚えた後に別の`sid`を見たら、ESP32が再起動したとみなし、
+//! `boot`へACKは返さない（仕様の「`boot`」）。覚えた後に別の`sid`を見たら、ESP32が再起動したとみなし、
 //! 呼び出し側へ知らせる（[`BootOutcome::Rebooted`]、[`PeerRejection::Esp32SidChanged`]）。呼び出し側は
-//! processを終え、起こし直される（§10.1）。この型は旧sessionの`sid`も、duplicate履歴も持たない。
+//! processを終え、起こし直される（仕様の「ESP32が再起動した場合」）。この型は旧sessionの`sid`も、duplicate履歴も持たない。
 //!
 //! `PeerSession`はbyte列やtransportを持たない。呼び出し側が
 //! [`crate::serial::session::Session::pump_read`]で復元した[`Frame`]をここへ渡し、
@@ -24,18 +24,18 @@ use crate::serial::config::RetryPolicy;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum OutstandingKind {
-    /// `ping`（§5.7）。
+    /// `ping`（仕様の「`ping`」）。
     Ping,
-    /// `get_status`（§5.6）。
+    /// `get_status`（仕様の「`get_status`」）。
     GetStatus,
-    /// `set_expression`（§5.2）。ACKを要するcommandであり（§8の表「Pi→ESP32」）、timeout後の
-    /// 再送は`ping`／`get_status`と同じ[`PeerSession::poll_outstanding`]の経路に乗る（§9）。
+    /// `set_expression`（仕様の「`set_expression`」）。ACKを要するcommandであり（仕様の「受信動作」の表「Pi→ESP32」）、timeout後の
+    /// 再送は`ping`／`get_status`と同じ[`PeerSession::poll_outstanding`]の経路に乗る（仕様の「Retryとduplicate処理」）。
     /// 回数は[`RetryPolicy`]に従う。
-    /// §9は「状態設定commandはidempotentにする」と定めている。
+    /// 仕様の「Retryとduplicate処理」は「状態設定commandはidempotentにする」と定めている。
     SetExpression,
-    /// `show_text`（§5.4）。ACKを相関し、応答が無ければ同じ要求を再送する。
+    /// `show_text`（仕様の「`show_text`」）。ACKを相関し、応答が無ければ同じ要求を再送する。
     ShowText,
-    /// Pi自身の`hello`（§5.1）。**[`PeerSession::note_hello_sent`]だけが記録し、
+    /// Pi自身の`hello`（仕様の「`hello`」）。**[`PeerSession::note_hello_sent`]だけが記録し、
     /// [`PeerSession::poll_outstanding`]の対象にしない**（`hello`の再送と回数は`crate::daemon`が持つ）。
     /// [`CorrelatedAck::request`]にだけ現れる。
     Hello,
@@ -97,12 +97,12 @@ struct OutstandingEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PeerRejection {
-    /// ESP32の`sid`をまだ覚えていない間に届いた`status`かevent（§7、§5.1優先順位4）。
+    /// ESP32の`sid`をまだ覚えていない間に届いた`status`かevent（仕様の「Error code」、「`hello`」の優先順位4）。
     StaleSession,
-    /// 覚えたESP32の`sid`と違う`sid`のmessage。ESP32が再起動したとみなす（§10.1）。
+    /// 覚えたESP32の`sid`と違う`sid`のmessage。ESP32が再起動したとみなす（仕様の「ESP32が再起動した場合」）。
     /// 呼び出し側はprocessを終える。
     Esp32SidChanged,
-    /// Piが送っていない要求への相関ACK、または`reply_sid`がPi自身の現在sessionと一致しないACK（§6）。
+    /// Piが送っていない要求への相関ACK、または`reply_sid`がPi自身の現在sessionと一致しないACK（仕様の「Acknowledgement」）。
     UnmatchedAck,
 }
 
@@ -117,7 +117,7 @@ impl PeerRejection {
     }
 }
 
-/// `boot`を受けた結果。**ACKは返さない**（§4.1）。
+/// `boot`を受けた結果。**ACKは返さない**（仕様の「`boot`」）。
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BootOutcome {
@@ -130,7 +130,7 @@ pub enum BootOutcome {
     },
     /// 覚えた`sid`と同じ`sid`の`boot`（Piの`hello`のACKで先に覚えていた場合など）。何も変えない。
     Known,
-    /// 覚えた`sid`と違う`sid`の`boot`。ESP32が再起動した（§10.1）。呼び出し側はprocessを終える。
+    /// 覚えた`sid`と違う`sid`の`boot`。ESP32が再起動した（仕様の「ESP32が再起動した場合」）。呼び出し側はprocessを終える。
     Rebooted {
         /// 覚えていたESP32の`sid`。
         previous: u32,
@@ -153,15 +153,15 @@ pub struct CorrelatedAck {
 pub struct AcceptedStatus {
     /// 受理した`status`。
     pub status: Status,
-    /// Piが送った`get_status`への応答として待っていたものか（§5.6）。
+    /// Piが送った`get_status`への応答として待っていたものか（仕様の「`get_status`」）。
     ///
     /// `false`は、`get_status`の`ok` ACKを受けていない時点で届いた`status`である。
-    /// §4.6は`status`を「必要に応じてrate limit付きの定期health messageとして」送ることも
+    /// 仕様の「`status`」は`status`を「必要に応じてrate limit付きの定期health messageとして」送ることも
     /// 認めているため、**`false`を異常として拒否しない。**区別を呼び出し側へ渡すだけである。
     pub solicited: bool,
 }
 
-/// Pi側で観測するcounter（§8「Piも`parse_errors`、`unknown_types`、`suppressed_responses`を
+/// Pi側で観測するcounter（仕様の「受信動作」「Piも`parse_errors`、`unknown_types`、`suppressed_responses`を
 /// local metricとlogへ保持する」）。
 ///
 /// `parse_errors`に当たるものは、lineを復元する層の[`crate::serial::SessionCounters::rejected_in`]が
@@ -169,13 +169,13 @@ pub struct AcceptedStatus {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct PeerCounters {
-    /// ESP32の`sid`を覚えた回数（§4.6の`session_switches`に当たる。processの中では0か1）。
+    /// ESP32の`sid`を覚えた回数（仕様の「`status`」の`session_switches`に当たる。processの中では0か1）。
     pub session_switches: u64,
     /// `stale_session`で拒否・遮蔽した件数（覚えた`sid`と違う`sid`を含む）。
     pub stale_sessions: u64,
-    /// Piの要求と相関しなかったACKの件数（§6）。
+    /// Piの要求と相関しなかったACKの件数（仕様の「Acknowledgement」）。
     pub unmatched_acks: u64,
-    /// ESP32→Piで定義されていないtypeを無視した件数（§3、§8）。
+    /// ESP32→Piで定義されていないtypeを無視した件数（仕様の「Envelope」、「受信動作」）。
     pub unknown_types: u64,
 }
 
@@ -190,7 +190,7 @@ pub struct PeerSession {
     /// [`Self::forget_sent`]を呼ぶ、のいずれかで抜けるまで残る。上限が無い代わり、呼び出し側が
     /// [`Self::poll_outstanding`]を一定間隔で呼び続けることに頼っている。
     outstanding: HashMap<u32, OutstandingEntry>,
-    /// Piの`hello`の`ok`のACKの後の`get_status`（§10.1 step4）を、まだenqueueできていないか。
+    /// Piの`hello`の`ok`のACKの後の`get_status`（仕様の「ESP32が再起動した場合」の手順4）を、まだenqueueできていないか。
     ///
     /// その直後の送信が失敗し、予約を残す`SendError`だった場合にtrueになる
     /// （どれが当たるかは`coordinator.rs`の`keeps_status_sync`だけが決める。理由は`try_send_get_status`の表）。
@@ -201,10 +201,10 @@ pub struct PeerSession {
     /// `outstanding`／[`Self::poll_outstanding`]が引き継ぐ。このflagは
     /// enqueueできたかどうかだけを表し、ACKが来たかどうかは表さない。
     status_sync_pending: bool,
-    /// `get_status`の`ok` ACKを受け、まだ`status`を受けていないか（§5.6）。
+    /// `get_status`の`ok` ACKを受け、まだ`status`を受けていないか（仕様の「`get_status`」）。
     /// 次に届いた現在sessionの`status`を応答として扱うために使う（[`AcceptedStatus`]）。
     status_awaited: bool,
-    /// Piが最後に送った`hello`の`id`で、まだACKを受けていないもの（§5.1）。
+    /// Piが最後に送った`hello`の`id`で、まだACKを受けていないもの（仕様の「`hello`」）。
     ///
     /// **最新の1件だけを持つ。**古い`hello`へ遅れて届いたACKは[`PeerRejection::UnmatchedAck`]になる。
     /// 消すのは、相関したACKを受けたときだけである。
@@ -241,7 +241,7 @@ impl PeerSession {
         self.counters
     }
 
-    /// `get_status`の`ok` ACKを受け、`status`をまだ受けていないか（§5.6）。
+    /// `get_status`の`ok` ACKを受け、`status`をまだ受けていないか（仕様の「`get_status`」）。
     #[must_use]
     pub const fn status_awaited(&self) -> bool {
         self.status_awaited
@@ -258,11 +258,11 @@ impl PeerSession {
         *counter = counter.saturating_add(1);
     }
 
-    /// ESP32→Piで定義されていないtypeを受けたと計上する（§3、§8）。
+    /// ESP32→Piで定義されていないtypeを受けたと計上する（仕様の「Envelope」、「受信動作」）。
     ///
     /// `hello`・`ping`・`get_status`・`set_expression`・`show_text`・`play_motion`はPi→ESP32のmessageであり、Piが受ける方向では
-    /// 定義されていない。§8は、Piが受けた`hello`を`unknown_type`として扱い、応答せず、
-    /// session遷移も行わないと定める。**`sid`の判定より先に扱う**（§3）ため、
+    /// 定義されていない。仕様の「受信動作」は、Piが受けた`hello`を`unknown_type`として扱い、応答せず、
+    /// session遷移も行わないと定める。**`sid`の判定より先に扱う**（仕様の「Envelope」）ため、
     /// `stale_sessions`には数えない。
     pub fn note_undefined_type(&mut self) {
         self.counters.unknown_types = self.counters.unknown_types.saturating_add(1);
@@ -317,7 +317,7 @@ impl PeerSession {
         self.pending_hello = Some(id);
     }
 
-    /// `hello`の`ok`のACKの後の`get_status`（§10.1 step4）を、まだ送れていないと記録する。
+    /// `hello`の`ok`のACKの後の`get_status`（仕様の「ESP32が再起動した場合」の手順4）を、まだ送れていないと記録する。
     ///
     /// 呼び出し側が送信を試みて失敗した直後に呼ぶ。[`Self::status_sync_pending`]が
     /// `true`を返すようになり、次に送信を試みる契機になる。
@@ -364,7 +364,7 @@ impl PeerSession {
     /// （送信はtransportを持つ[`crate::serial::Session`]の役割。module doc参照）。
     ///
     /// `now_ms`は[`Self::note_sent`]へ渡した`sent_at_ms`と同じ時計（送信側の
-    /// uptime。§3）で、単調に増加する値を渡す（巻き戻るとそのentryがtimeoutを
+    /// uptime。仕様の「Envelope」）で、単調に増加する値を渡す（巻き戻るとそのentryがtimeoutを
     /// 検出できなくなる）。
     ///
     /// `policy`を`Self`が保持せず引数で受け取るのは、この型が`SerialConfig`を
@@ -423,7 +423,7 @@ impl PeerSession {
         }
     }
 
-    /// `boot`を受ける（§4.1、§10.1）。**ACKは返さない。**
+    /// `boot`を受ける（仕様の「`boot`」、「ESP32が再起動した場合」）。**ACKは返さない。**
     ///
     /// まだ`sid`を覚えていなければ覚える。覚えた`sid`と違えば[`BootOutcome::Rebooted`]を返し、
     /// 何も変えない（呼び出し側がprocessを終える）。
@@ -441,20 +441,20 @@ impl PeerSession {
         }
     }
 
-    /// `ack`を、Piが送った要求と相関させる（§6）。
+    /// `ack`を、Piが送った要求と相関させる（仕様の「Acknowledgement」）。
     ///
-    /// 検査する条件は§6のとおり: envelopeの`sid`が現在のESP32 session、
+    /// 検査する条件は仕様の「Acknowledgement」のとおり: envelopeの`sid`が現在のESP32 session、
     /// `reply_sid`がPi自身の現在session、`reply_to`が未完了の要求である。
     ///
     /// 相関が取れたACKは、`status`が`ok`でも`rejected`でも要求を完了させる
     /// （`rejected`は終端の応答であり、再送の対象ではない）。`get_status`への`ok`なら、
-    /// 続けて届く`status`を応答として待つ（[`Self::status_awaited`]、§5.6）。
+    /// 続けて届く`status`を応答として待つ（[`Self::status_awaited`]、「`get_status`」）。
     ///
     /// 同じ`reply_to`への2件目のACK（Piが再送し、ESP32が保持ACKを返した場合など）は、
     /// 1件目で要求が完了しているため[`PeerRejection::UnmatchedAck`]になる。
     ///
     /// **Piの`hello`へのACK**（[`Self::note_hello_sent`]）も相関し、[`OutstandingKind::Hello`]として返す。
-    /// **ESP32の`sid`をまだ覚えていなければ、このACKのenvelopeの`sid`を覚える**（§5.1、§10.2）。
+    /// **ESP32の`sid`をまだ覚えていなければ、このACKのenvelopeの`sid`を覚える**（仕様の「`hello`」、「Piが再起動した場合」）。
     ///
     /// # Errors
     ///
@@ -511,11 +511,11 @@ impl PeerSession {
         })
     }
 
-    /// `status`を検査する（§5.1優先順位・§8）。ESP32からのeventであり、
+    /// `status`を検査する（仕様の「`hello`」の優先順位・「受信動作」）。ESP32からのeventであり、
     /// Piは応答を返さない。
     ///
     /// 受理した`status`が`get_status`への応答として待っていたものかを
-    /// [`AcceptedStatus::solicited`]で返し、待ちを解く（§5.6）。
+    /// [`AcceptedStatus::solicited`]で返し、待ちを解く（仕様の「`get_status`」）。
     ///
     /// # Errors
     ///
@@ -534,15 +534,15 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
-    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`。§4.2〜§4.5）を
+    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`）を
     /// 受けてよいかを判定する。
     ///
-    /// eventには応答を返さない（返す先の要求が無い。§8）。
+    /// eventには応答を返さない（返す先の要求が無い。仕様の「受信動作」）。
     ///
     /// # Errors
     ///
     /// envelopeの`sid`が覚えた`sid`でなければ[`PeerRejection`]を返し、`stale_sessions`へ計上する
-    /// （`check_current`、§5.1優先順位4）。
+    /// （`check_current`、「`hello`」の優先順位4）。
     pub fn accept_event(&mut self, envelope_sid: u32) -> Result<(), PeerRejection> {
         self.check_current(envelope_sid)
             .inspect_err(|rejection| self.count_rejection(*rejection))

@@ -3,18 +3,18 @@
 //! # Protocol counterではない
 //!
 //! [`crate::protocol::ProtocolCounters`]を流用しない。同型に**clampを数えるfieldは無く**、
-//! Protocol §4.6のcounter対応表もclamp用のfieldを定義していない。
+//! Protocolのcounter対応表もclamp用のfieldを定義していない。
 //! 追加すればwire schemaの変更になり、正本は`docs/protocol/esp32-pi-protocol.md`である。
 //! **このmoduleでwire schemaを変えない。**
 //! wireの`status.servo.limiter`（`crate::protocol::LimiterStatus`）は`ProtocolCounters`とは別の型で、
-//! このmoduleは`From<LimiterCounters>`で変換だけを持つ（§4.6）。
+//! このmoduleは`From<LimiterCounters>`で変換だけを持つ。
 //!
 //! `firmware/esp32/src/health.rs`が`overrun_ticks`などを「Protocol counterではない」と
 //! 明記して別に持っているのと同じ形である。
 //!
 //! # rejectionはwire error codeへ対応づく
 //!
-//! clampと違い、rejectionはProtocol §5.3・§7が既にcodeを定めている。
+//! clampと違い、rejectionはProtocolが既にcodeを定めている。
 //! [`Rejection::code`]がその対応を持つ。ここではcodeごとに分けて数える。
 //!
 //! # 飽和
@@ -164,10 +164,10 @@ impl LimiterCounters {
     }
 }
 
-/// `status.servo.limiter`（Protocol §4.6）へ載せる形へ変える。
+/// `status.servo.limiter`へ載せる形へ変える。
 ///
 /// **全fieldを分解して書く**（`..`を使わない）。`LimiterCounters`にfieldを足すと、ここがcompileできなくなり、
-/// wireへ出し忘れない。field名の対応は§4.6の表が持つ。
+/// wireへ出し忘れない。field名の対応はProtocolの表が持つ。
 impl From<LimiterCounters> for crate::protocol::LimiterStatus {
     fn from(counters: LimiterCounters) -> Self {
         let LimiterCounters {

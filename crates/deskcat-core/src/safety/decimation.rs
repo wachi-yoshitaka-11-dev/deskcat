@@ -1,5 +1,4 @@
-//! PWMへの出力をN tickに1回へ間引く時刻の判定
-//! （[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定）。
+//! PWMへの出力をN tickに1回へ間引く時刻の判定。
 //!
 //! # 何をするか
 //!

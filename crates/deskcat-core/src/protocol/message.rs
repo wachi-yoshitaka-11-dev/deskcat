@@ -1,8 +1,8 @@
 //! Message typeとtype固有payload。
 //!
 //! typeは、最小集合（`boot`、`hello`、`ping`、`get_status`、`status`、`ack`）と、
-//! `set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`、`shaken`（§4.3a）、
-//! `play_motion`（§5.3）である。`play_motion`以外のtypeのfieldは、安全要件の5項目（`docs/governance/hardware-safety-policy.md`）の
+//! `set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`、`shaken`、
+//! `play_motion`である。`play_motion`以外のtypeのfieldは、安全要件の5項目（`docs/governance/hardware-safety-policy.md`）の
 //! どれにも効かない。5項目のうちmessageが関わりうるのはservoの持続的拘束だけであり、
 //! servoを動かす経路は`play_motion`だけだからである。
 //!
@@ -11,25 +11,25 @@
 //! 受理する名前は、firmwareのmotion catalogが持つ方針である。motion名をこのmoduleに書くと
 //! `PROTO-TBD-008`を先取りするためである。`speed`と`repeat`の上限値も、ここでは決めない。
 //! 型の幅が縛るだけである。**受信した`play_motion`をcatalogと上限で判定してservoへ渡す経路は、まだ無い（`pi_link.rs`は拒否ACKまでで、servoへ渡さない）**
-//! （§5.3、`firmware/esp32`の`pi_link.rs`）。catalogの型（`crate::safety`の`MotionCatalog`。
+//! （`firmware/esp32`の`pi_link.rs`）。catalogの型（`crate::safety`の`MotionCatalog`。
 //! 既定は空で何も受理しない）と、名前が無いときの拒否（`Rejection::UnknownMotion`）は
 //! `crate::safety`にある。まだ無いのは、catalogの中身の名前と、`speed`／`repeat`の上限である。
 //! 上限値は、決める前に、安全要件の5項目に効くかを`docs/governance/hardware-safety-policy.md`で
-//! 判定する。上限が決まる前にmotionを受理しない（§5.3の有効化の条件）。
+//! 判定する。上限が決まる前にmotionを受理しない（仕様の「`play_motion`」の有効化の条件）。
 //!
 //! 含めないtypeと理由:
 //!
-//! - §4.7の`motion_completed`／`motion_stopped`: motion名と範囲が`PROTO-TBD-008`
-//! - §5.3の(b)のservoのfault event: `PROTO-TBD-014`。§4.7の`sensor_fault`: 仕様にschemaが無い
-//! - `show_choices`: touchとlayoutの選定待ち（§5.5）
+//! - 仕様の「完了・fault event」の`motion_completed`／`motion_stopped`: motion名と範囲が`PROTO-TBD-008`
+//! - 仕様の「`play_motion`」の(b)のservoのfault event: `PROTO-TBD-014`。「完了・fault event」の`sensor_fault`: 仕様にschemaが無い
+//! - `show_choices`: touchとlayoutの選定待ち
 //! - `protocol_fault`: 仕様にpayload schemaが無い（`PROTO-TBD-018`）
 //!
-//! **仕様が意味を決めていないfieldは型に持たない。**`head_touched.strength`（§4.2、
-//! `PROTO-TBD-009`）と`tapped.magnitude_g`（§4.3）である。受けたときは§3の
+//! **仕様が意味を決めていないfieldは型に持たない。**`head_touched.strength`（`PROTO-TBD-009`）と
+//! `tapped.magnitude_g`である。受けたときは仕様の「Envelope」の
 //! 「未知の追加payload fieldは無視してよい」により読み捨てる。意味が決まったら、
-//! §11のoptional fieldの追加として足す。
+//! 仕様の「Versioning」のoptional fieldの追加として足す。
 //!
-//! **時間の値（`transition_ms`、`duration_ms`）には数値の上限を置かない。**§5.2と§5.4は
+//! **時間の値（`transition_ms`、`duration_ms`）には数値の上限を置かない。**仕様の「`set_expression`」と「`show_text`」は
 //! その上限をdisplayとfirmwareの実装に置いており、ここで数を決めれば推測になる。
 //! 型の幅（`u32`）で縛る。
 
@@ -48,43 +48,43 @@ use crate::protocol::limits;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Message {
-    /// ESP32→Pi。protocol taskの準備完了を伝え、新しいESP32 sessionを開始する（§4.1）。
+    /// ESP32→Pi。protocol taskの準備完了を伝え、新しいESP32 sessionを開始する。
     Boot(Boot),
-    /// Pi→ESP32。新しいPi sessionを開始する、またはlink再開後の同期を求める（§5.1）。
+    /// Pi→ESP32。新しいPi sessionを開始する、またはlink再開後の同期を求める。
     Hello(Hello),
-    /// Pi→ESP32。payloadを持たないheartbeat（§5.7）。
+    /// Pi→ESP32。payloadを持たないheartbeat。
     Ping,
-    /// Pi→ESP32。`status` snapshotを要求する（§5.6）。
+    /// Pi→ESP32。`status` snapshotを要求する。
     GetStatus,
-    /// ESP32→Pi。実stateのsnapshot（§4.6）。
+    /// ESP32→Pi。実stateのsnapshot。
     ///
     /// 他のvariantより大きいため`Box`で包み、enum全体のsizeを抑える。
     Status(Box<Status>),
-    /// 要求messageの受理または拒否を、`(reply_sid, reply_to)`で相関させて返す（§6）。
+    /// 要求messageの受理または拒否を、`(reply_sid, reply_to)`で相関させて返す。
     Ack(Ack),
-    /// Pi→ESP32。表情を切り替える（§5.2）。
+    /// Pi→ESP32。表情を切り替える。
     SetExpression(SetExpression),
-    /// Pi→ESP32。文字列を表示する（§5.4）。
+    /// Pi→ESP32。文字列を表示する。
     ShowText(ShowText),
-    /// ESP32→Pi。頭を撫でられた（§4.2）。
+    /// ESP32→Pi。頭を撫でられた。
     HeadTouched(HeadTouched),
-    /// ESP32→Pi。軽く叩かれた（§4.3）。
+    /// ESP32→Pi。軽く叩かれた。
     ///
-    /// payloadは`{}`である。§4.3の例にある`magnitude_g`は、意味が決まっていないため
+    /// payloadは`{}`である。仕様の「`tapped`」の例にある`magnitude_g`は、意味が決まっていないため
     /// 型に持たない（module doc）。
     Tapped,
-    /// ESP32→Pi。揺すられた（§4.3a）。
+    /// ESP32→Pi。揺すられた。
     ///
     /// payloadは`{}`である。`tapped`と同じく、強さは持たない。
     Shaken,
-    /// ESP32→Pi。持ち上げられた（§4.4）。
+    /// ESP32→Pi。持ち上げられた。
     ///
-    /// 型があることは送ってよいことを意味しない。§4.4は、accelerometerのclassifierを
+    /// 型があることは送ってよいことを意味しない。仕様の「`lifted`」は、accelerometerのclassifierを
     /// 検証した後にだけ有効にすると定めている。
     Lifted(Lifted),
-    /// ESP32→Pi。環境sensorの測定値（§4.5）。
+    /// ESP32→Pi。環境sensorの測定値。
     Environment(Environment),
-    /// Pi→ESP32。名前付きの高水準motionを要求する（§5.3）。
+    /// Pi→ESP32。名前付きの高水準motionを要求する。
     ///
     /// **型があることは、motionを実行してよいことを意味しない。**受理する名前と
     /// `speed`／`repeat`の上限は、firmwareが持つ方針である。名前の判定はfirmwareの`pi_link.rs`が行い（catalogが空の間は
@@ -148,7 +148,7 @@ impl Message {
     ///
     /// # Errors
     ///
-    /// 組み合わせが§6を満たさない場合は[`ErrorCode::InvalidPayload`]を返す。
+    /// 組み合わせが仕様の「Acknowledgement」を満たさない場合は[`ErrorCode::InvalidPayload`]を返す。
     pub(crate) fn check_shape(&self) -> Result<(), DecodeError> {
         match self {
             Self::Ack(ack) => ack.check_shape(),
@@ -180,7 +180,7 @@ fn check_len(field: &str, value: &str, max: usize) -> Result<(), DecodeError> {
     Ok(())
 }
 
-/// `boot`のpayload（§4.1）。
+/// `boot`のpayload。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Boot {
     /// Firmware version／build identity。
@@ -203,7 +203,7 @@ impl Boot {
     }
 }
 
-/// `hello`の`reason`（§5.1）。
+/// `hello`の`reason`。
 ///
 /// `reason`と`sid`の整合は、session stateを持つ受信側が判定する。ESP32が受理するのは`startup`だけで、
 /// `port_reopen`と`resync`は拒否する（[`crate::protocol::PiSession`]）。この型は列挙値だけを保証する。
@@ -219,7 +219,7 @@ pub enum HelloReason {
     Resync,
 }
 
-/// `hello`のpayload（§5.1）。
+/// `hello`のpayload。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hello {
     /// Host process identity。
@@ -237,7 +237,7 @@ impl Hello {
     }
 }
 
-/// `ack.status`（§6）。
+/// `ack.status`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -248,7 +248,7 @@ pub enum AckStatus {
     Rejected,
 }
 
-/// `ack`のpayload（§6）。
+/// `ack`のpayload。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ack {
     /// Acknowledgeする要求messageの送信session ID。
@@ -273,9 +273,9 @@ impl Ack {
         Ok(())
     }
 
-    /// `status`と`code`の組が§6を満たすかを検査する。
+    /// `status`と`code`の組が仕様の「Acknowledgement」を満たすかを検査する。
     ///
-    /// `ok`に`code`が付いていても拒否しない。§6が要求しているのは
+    /// `ok`に`code`が付いていても拒否しない。仕様の「Acknowledgement」が要求しているのは
     /// 「`rejected`の場合はcodeを含める」ことだけであり、それ以上に厳しくすると
     /// 仕様上妥当なpeerを拒否する。
     pub(crate) fn check_shape(&self) -> Result<(), DecodeError> {
@@ -289,7 +289,7 @@ impl Ack {
     }
 }
 
-/// `status.payload.display`（§4.6）。
+/// `status.payload.display`。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplayStatus {
     /// Display state名。
@@ -298,7 +298,7 @@ pub struct DisplayStatus {
     pub expression: String,
 }
 
-/// `status.payload.servo`（§4.6）。
+/// `status.payload.servo`。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServoStatus {
     /// Servo state名。
@@ -308,14 +308,14 @@ pub struct ServoStatus {
     pub limiter: Option<LimiterStatus>,
 }
 
-/// `status.payload.servo.limiter`（§4.6）。servo limiterのclampとrejectionの累計。
+/// `status.payload.servo.limiter`。servo limiterのclampとrejectionの累計。
 ///
-/// **`ProtocolCounters`とは別である。**`ProtocolCounters`はwireの拒否と抑制を数える（§4.6の表）。
+/// **`ProtocolCounters`とは別である。**`ProtocolCounters`はwireの拒否と抑制を数える（仕様の「`status`」の表）。
 /// こちらはlimiterが作用した回数であり、`crate::safety`の`LimiterCounters`と1対1に対応する
 /// （変換は`crate::safety`の`From<LimiterCounters>`が持つ。全fieldを書かないとcompileが通らない）。
 /// 各fieldの意味と飽和の扱いは`LimiterCounters`が正本である。
 /// **field名を短くしたのは、`status`の行が[`limits::MAX_LINE_BYTES`]に収まるためである**
-/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。対応表は§4.6にある。
+/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。対応表は仕様の「`status`」にある。
 ///
 /// **`servo.limiter`の省略は「このbuildにlimiterが無い」を表し、全て0は「limiterがあり、
 /// 作用が1度も無い」を表す。**0を省略の代わりに出すと「clampが起きていない」と読めてしまうため、
@@ -340,7 +340,7 @@ pub struct LimiterStatus {
     pub rej_range: u32,
 }
 
-/// `status.payload.sensors`（§4.6）。
+/// `status.payload.sensors`。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SensorStatus {
     /// Touch入力の状態。
@@ -351,9 +351,9 @@ pub struct SensorStatus {
     pub environment: String,
 }
 
-/// `status.payload.protocol`のcounter群（§4.6）。
+/// `status.payload.protocol`のcounter群。
 ///
-/// 各fieldの意味は§4.6のcounter対応表を正本とする。[`ErrorCode::counter_field`]が
+/// 各fieldの意味は仕様の「`status`」のcounter対応表を正本とする。[`ErrorCode::counter_field`]が
 /// error codeからここのfield名を返す。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ProtocolCounters {
@@ -377,11 +377,11 @@ pub struct ProtocolCounters {
     pub stale_sessions: u32,
     /// 初期化が完了していないhardwareへのcommandによる拒否。
     ///
-    /// `busy`と混同しない。§7のとおり`busy`は初期化済みのresourceが一時的に塞がっている
+    /// `busy`と混同しない。仕様の「Error code」のとおり`busy`は初期化済みのresourceが一時的に塞がっている
     /// 状態であり、待てば受け付けられる。こちらは待っても受け付けられない。
     pub hardware_unavailable: u32,
-    /// duplicateを再実行できず拒否した件数（§7）。`id`がこのsessionの`play_motion`で受けた最大の`id`
-    /// 以下のときに数える。ほかの発火条件は`PROTO-TBD-005`。
+    /// duplicateを再実行できず拒否した件数。`play_motion`の`id`が、このsessionの`play_motion`で
+    /// 受けた最大の`id`以下のときに数える。
     pub duplicate_expired: u32,
     /// 実際に発生したsession遷移。
     pub session_switches: u32,
@@ -389,9 +389,9 @@ pub struct ProtocolCounters {
     pub suppressed_responses: u32,
 }
 
-/// `status`のpayload（§4.6）。
+/// `status`のpayload。
 ///
-/// field集合は`PROTO-TBD-006`で確定する。現在は§4.6が例示するgroupに合わせている。
+/// field集合は`PROTO-TBD-006`で確定する。現在は仕様の「`status`」が例示するgroupに合わせている。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     /// Firmware version／build identity。
@@ -449,10 +449,10 @@ impl Status {
     }
 }
 
-/// `set_expression.name`（§5.2の初期のexpression名）。
+/// `set_expression.name`（仕様の「`set_expression`」の初期のexpression名）。
 ///
-/// 列挙外の名前は、§7の表の「列挙外の値」として[`ErrorCode::InvalidPayload`]で拒否する。
-/// §5.2の「Firmwareは未知の名前をrejectする」をschemaで満たす。
+/// 列挙外の名前は、仕様の「Error code」の表の「列挙外の値」として[`ErrorCode::InvalidPayload`]で拒否する。
+/// 仕様の「`set_expression`」の「Firmwareは未知の名前をrejectする」をschemaで満たす。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -504,36 +504,36 @@ impl ExpressionName {
     }
 }
 
-/// `set_expression`のpayload（§5.2）。
+/// `set_expression`のpayload。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetExpression {
     /// 切り替える先のexpression。
     pub name: ExpressionName,
     /// 切り替えにかける時間（ms）。
     ///
-    /// 数値の上限はここに置かない。§5.2は上限をdisplay実装で定義するとしている。
+    /// 数値の上限はここに置かない。仕様の「`set_expression`」は上限をdisplay実装で定義するとしている。
     pub transition_ms: u32,
 }
 
-/// `show_text`のpayload（§5.4）。
+/// `show_text`のpayload。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShowText {
     /// 表示する文字列。
     ///
     /// UTF-8のbyte長を[`limits::MAX_TEXT_BYTES`]で縛り、制御文字（[`char::is_control`]、
-    /// Unicodeの一般カテゴリ`Cc`。改行とtabを含む）を1文字も許さない（§5.4、§7）。
+    /// Unicodeの一般カテゴリ`Cc`。改行とtabを含む）を1文字も許さない（仕様の「`show_text`」と「Error code」）。
     /// 行数とlayout処理量の上限は`PROTO-TBD-007`であり、ここでは縛らない。
     pub text: String,
     /// 表示する時間（ms）。
     ///
-    /// 数値の上限はここに置かない。§5.4は上限をfirmwareに置いている。
+    /// 数値の上限はここに置かない。仕様の「`show_text`」は上限をfirmwareに置いている。
     pub duration_ms: u32,
 }
 
 impl ShowText {
     fn check_bounds(&self) -> Result<(), DecodeError> {
         check_len("text", &self.text, limits::MAX_TEXT_BYTES)?;
-        // 制御文字の上限は0である（§7。§5.4は上限を設けると定めるが値を書いていない）。
+        // 制御文字の上限は0である（仕様の「Error code」。「`show_text`」は上限を設けると定めるが値を書いていない）。
         if let Some(control) = self.text.chars().find(|c| c.is_control()) {
             return Err(DecodeError::new(
                 ErrorCode::OutOfRange,
@@ -547,16 +547,16 @@ impl ShowText {
     }
 }
 
-/// `head_touched`のpayload（§4.2）。
+/// `head_touched`のpayload。
 ///
-/// §4.2の例にある`strength`は、意味が決まっていないため持たない（module doc）。
+/// 仕様の「`head_touched`」の例にある`strength`は、意味が決まっていないため持たない（module doc）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeadTouched {
     /// 触れていた時間（ms）。
     pub duration_ms: u32,
 }
 
-/// `lifted`のpayload（§4.4）。
+/// `lifted`のpayload。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lifted {
     /// 持ち上げられていた時間（ms）。
@@ -610,9 +610,9 @@ impl<'de> Deserialize<'de> for FiniteF32 {
     }
 }
 
-/// `environment`のpayload（§4.5）。
+/// `environment`のpayload。
 ///
-/// §4.5は「選定したsensorが対応する測定量だけを含める」と定めるため、どのfieldも
+/// 仕様の「`environment`」は「選定したsensorが対応する測定量だけを含める」と定めるため、どのfieldも
 /// 省略できる。値の範囲はsensorで決まるため、有限であることだけを検査する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Environment {
@@ -627,7 +627,7 @@ pub struct Environment {
     pub pressure_hpa: Option<FiniteF32>,
 }
 
-/// `play_motion`のpayload（§5.3）。
+/// `play_motion`のpayload。
 ///
 /// 3つのfieldはすべて必須である。省略を許す変更は、意味が決まってから別に扱う。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -637,15 +637,15 @@ pub struct PlayMotion {
     /// 閉じたenumにしない。**受理する名前は、firmwareのmotion catalogが持つ方針である**
     /// （module doc）。byte長に、このmoduleでは数を置かない。行の最大長
     /// （[`limits::MAX_LINE_BYTES`]）が縛る。未知の名前とcatalogが空の間は、`invalid_payload`で
-    /// 拒否すると§5.3が定める。firmwareは`pi_link.rs`で、現在のsessionの`play_motion`をこの拒否として扱う。
+    /// 拒否すると仕様の「`play_motion`」が定める。firmwareは`pi_link.rs`で、現在のsessionの`play_motion`をこの拒否として扱う。
     pub name: String,
     /// 正規化されたspeed。
     ///
-    /// 有限であることだけを検査する。上限は§5.3で`TBD`であり、ここでは決めない。下限は検査せず、
+    /// 有限であることだけを検査する。上限は仕様の「`play_motion`」で`TBD`であり、ここでは決めない。下限は検査せず、
     /// 負の有限値もdecodeを通る。その扱いは固定しない（`PROTO-TBD-008`。fixtureも置かない）。
     pub speed: FiniteF32,
     /// 繰り返す回数。
     ///
-    /// 幅は§3の型表の先例に合わせて`u32`とする。上限は§5.3で`TBD`であり、ここでは決めない。
+    /// 幅は仕様の「Envelope」の型表の先例に合わせて`u32`とする。上限は仕様の「`play_motion`」で`TBD`であり、ここでは決めない。
     pub repeat: u32,
 }

@@ -1,4 +1,4 @@
-//! `ACCEL-01`（ADXL345）の揺れの検出（`shaken`。Protocol §4.3a）。
+//! `ACCEL-01`（ADXL345）の揺れの検出（`shaken`）。
 //!
 //! tapと同じく、I2Cを知らない。Activityの設定の(address, 値)の列と、`INT_SOURCE`のActivity bitの読み方と、
 //! 「窓の中でActivityがN回立ったら揺れ」の判定と、送出の条件を返すだけである（I2Cを動かすのは`firmware/esp32`の`crate::tap`）。

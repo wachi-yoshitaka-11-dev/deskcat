@@ -6,13 +6,13 @@
 //!
 //! - `set_expression`は**同時に1件しか応答待ちにしない**。応答待ちの間に表情が変わったら、
 //!   欲しい表情だけを更新し、ACKかACK待ちの取り下げの後に最新の表情を新しい`id`で送る。
-//!   **古い要求の追跡を外さない**（外すと、そのACKが`unmatched_acks`に入り、§6の本物の
+//!   **古い要求の追跡を外さない**（外すと、そのACKが`unmatched_acks`に入り、仕様の「Acknowledgement」の本物の
 //!   不一致と区別できなくなる）。
 //! - 送ってよいのは、`get_status`への`status`を受けて**現在の表示が分かった後**だけである
-//!   （§10.1手順6〜7）。それまでは欲しい表情の更新だけを行う。
+//!   （仕様の「ESP32が再起動した場合」の手順6〜7）。それまでは欲しい表情の更新だけを行う。
 //! - 内容を拒否された表情は、欲しい表情が変わるまで送り直さない（拒否のACKに毎tick送り返さない）。
 //!   `stale_session`の拒否は内容の拒否ではなく、processを終える（`crate::daemon`）。
-//! - 表情の見た目の送り直し（古いrelative motionの再実行）はしない（§10.1手順8）。
+//! - 表情の見た目の送り直し（古いrelative motionの再実行）はしない（仕様の「ESP32が再起動した場合」の手順8）。
 
 use crate::domain::Expression;
 use deskcat_core::protocol::ExpressionName;
@@ -218,7 +218,7 @@ pub const fn to_wire(expression: Expression) -> ExpressionName {
 
 /// `status.display.expression`の名前を表情にする。**知らない名前は`None`**（推測しない）。
 ///
-/// 名前は§5.2の初期のexpression名であり、`ExpressionName`のserdeの出力と一致する
+/// 名前は仕様の「`set_expression`」の初期のexpression名であり、`ExpressionName`のserdeの出力と一致する
 /// （testで確かめている）。
 #[must_use]
 pub fn from_status_name(name: &str) -> Option<Expression> {

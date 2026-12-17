@@ -2,7 +2,7 @@
 //!
 //! # 範囲
 //!
-//! [`MotionDedup::admit_once`]は、現在のsessionで受けた最大の`id`（high-water mark）を1つ持ち、
+//! [`MotionDedup::admit_once`]は、現在のsessionの`play_motion`で受けた最大の`id`（high-water mark）を1つ持ち、
 //! それより大きい`id`のときだけ`admit`を呼ぶ。`id`が最大以下なら`admit`を呼ばず、`duplicate_expired`で拒む。
 //! `admit`の結果は**`Ok`でも`Err`でも**最大の`id`を進める（拒否を再送で二重に数えないため）。
 //! Piは`play_motion`を再送しないので、同じ`id`が届くのは遅れた行か重複した行である。前の結果は返さない。
@@ -43,7 +43,7 @@ impl DedupOutcome {
     }
 }
 
-/// 現在のsessionで受けた最大の`id`を持ち、`admit`を新しい`id`でだけ呼ぶ（module doc参照）。
+/// 現在のsessionの`play_motion`で受けた最大の`id`を持ち、`admit`を新しい`id`でだけ呼ぶ（module doc参照）。
 #[derive(Debug, Default)]
 pub struct MotionDedup {
     highest: Option<u32>,

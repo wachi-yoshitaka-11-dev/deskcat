@@ -2,20 +2,20 @@
 //!
 //! wire仕様の正本は`docs/protocol/esp32-pi-protocol.md`である。このmoduleは仕様を
 //! 置き換えない。仕様がDraftである間、`v: 1`が一致してもwire互換は保証されず、
-//! 互換の根拠は共有fixtureの一致である（§11、§12.1）。
+//! 互換の根拠は共有fixtureの一致である。
 //!
 //! # 範囲
 //!
 //! 含むもの:
 //!
-//! - envelope（§3）と最小message type（`boot`、`hello`、`ping`、
+//! - envelopeと最小message type（`boot`、`hello`、`ping`、
 //!   `get_status`、`status`、`ack`）、および`set_expression`、
 //!   `show_text`、`head_touched`、`tapped`、`lifted`、`environment`、
 //!   `play_motion`、`shaken`。含めないtypeと
 //!   その理由は[`message`]のmodule docにある
-//! - error code（§7）と、それを計上するcounterへの対応付け
+//! - error codeと、それを計上するcounterへの対応付け
 //! - 1 lineのdecodeとencode、および検証順序
-//! - byte列からlineを組み立てる上限付きreceiver（§8手順1〜6）。
+//! - byte列からlineを組み立てる上限付きreceiver（仕様の「受信動作」の手順1〜6）。
 //!   分割受信、1回のreadに含まれる複数line、CRLF、invalid UTF-8の分類、
 //!   oversize行の破棄を含む（長すぎる行からidentityは取り出さない）
 //! - 共有conformance fixture（`crates/deskcat-core/tests/fixtures/`）
@@ -47,7 +47,7 @@
 //! let line = r#"{"v":2,"sid":1,"id":1,"ts_ms":0,"type":"nope","payload":{}}"#;
 //! let err = decode_line(line).expect_err("unsupported version");
 //!
-//! // `v`の判定はtypeの解決より先である（§5.1の手順2と3）。
+//! // `v`の判定はtypeの解決より先である。
 //! assert_eq!(err.code(), ErrorCode::UnsupportedVersion);
 //! assert_eq!(err.counter_field(), Some("unsupported_versions"));
 //! ```

@@ -1,10 +1,10 @@
-//! byte列からframeを取り出す上限付きreceiver（§8手順1〜7）。
+//! byte列からframeを取り出す上限付きreceiver（仕様の「受信動作」の手順1〜7）。
 //!
 //! [`crate::protocol::framing::LineFramer`]がbyteをlineへ切り、この層がUTF-8を検証して
 //! [`crate::protocol::decode_line`]へ渡す。**`decode_line`が`&str`を取るため、byte列から`str`への
 //! 境界はここにある。**
 //!
-//! [`Rejection`]は§7の分類を持つだけで、`(sid, id)`を持たない。
+//! [`Rejection`]はerror codeの分類を持つだけで、`(sid, id)`を持たない。
 //!
 //! # 例
 //!
@@ -43,16 +43,16 @@ use crate::protocol::framing::{Framed, LineFramer};
 /// 1 lineぶんの受信結果。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// 検証を通ったframe（§8手順7を通過）。
+    /// 検証を通ったframe（仕様の「受信動作」の手順7を通過）。
     Frame(Frame),
     /// 分類済みのerrorで拒否した。
     Rejected(Rejection),
 }
 
-/// parser counterを分けるための、拒否の起因（§7末尾）。
+/// parser counterを分けるための、拒否の起因。
 ///
-/// wire上の[`ErrorCode`]は§4.6の対応表どおり`invalid_envelope`へまとめるため、
-/// これだけではUTF-8の不正とJSONの不正を区別できない。§7が「parser counterでは
+/// wire上の[`ErrorCode`]は仕様の「`status`」の対応表どおり`invalid_envelope`へまとめるため、
+/// これだけではUTF-8の不正とJSONの不正を区別できない。仕様の「Error code」が「parser counterでは
 /// invalid UTF-8、invalid JSONを区別する」と定めているので、分類をここに持つ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -80,7 +80,7 @@ pub struct Rejection {
 }
 
 impl Rejection {
-    /// 分類（§7）。
+    /// 分類。
     #[must_use]
     pub const fn code(&self) -> ErrorCode {
         self.error.code()
@@ -138,7 +138,7 @@ impl LineReceiver {
         }
     }
 
-    /// 仕様§2の候補値（[`crate::protocol::limits::MAX_LINE_BODY_BYTES`]）で作る。
+    /// 仕様の「Transport」の候補値（[`crate::protocol::limits::MAX_LINE_BODY_BYTES`]）で作る。
     ///
     /// この容量なら、bufferを通ったlineは必ず[`crate::protocol::decode_line`]の行長判定も通る。
     /// `line_too_long`の出所がframerの1箇所だけになる。
@@ -167,7 +167,7 @@ impl LineReceiver {
         self.framer.is_discarding()
     }
 
-    /// 組み立て途中のstateを捨てる（§10のport再open、reconnect）。
+    /// 組み立て途中のstateを捨てる（port再open、reconnect）。
     pub fn reset(&mut self) {
         self.framer.reset();
     }
@@ -218,7 +218,7 @@ fn interpret(event: Framed<'_>, capacity: usize) -> Outcome {
             },
             Err(error) => Outcome::Rejected(Rejection {
                 error: DecodeError::new(
-                    // §4.6がUTF-8／JSON／envelope不正をまとめて`parse_errors`とするため、
+                    // 仕様の「`status`」がUTF-8／JSON／envelope不正をまとめて`parse_errors`とするため、
                     // wire上の分類は`invalid_envelope`になる。UTF-8固有の情報は`cause`が持つ。
                     ErrorCode::InvalidEnvelope,
                     // 生byteは載せない。診断に要るのは位置と長さだけであり、

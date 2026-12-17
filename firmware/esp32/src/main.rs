@@ -15,11 +15,11 @@
 //!   （ring bufferの満杯など）を数える（`drain_uart_events`）。制約は`crate::console`の
 //!   module docにまとめてある
 //! - **既定の製品buildは`ENV-01`（BME280）を60 sごとに測り、session確立後に`environment`をPiへ送る**（`crate::env_report`。
-//!   forced・×1・IIR off。変換を待つ間もmain loopを止めない。送る条件は`docs/protocol/esp32-pi-protocol.md`の§4.5）。
+//!   forced・×1・IIR off。変換を待つ間もmain loopを止めない。送る条件は`docs/protocol/esp32-pi-protocol.md`の「`environment`」）。
 //! - **既定の製品buildは`DISP-01`（LCD）を描画し、tap入力を読む。`SERVO-PWM`・`ADC-*`はdriveしない。**
 //!   **`TOUCH-*`のうち`TOUCH-CS`（GPIO21）を使い、LCDと同じbusでtouchを読む。**`TOUCH-IRQ`は取らない。
 //!   状態機械で撫でを判定し、`hello`でPi sessionが確立した後に`head_touched`を送る（`crate::touch::StrokeDetector`。
-//!   送る条件はprotocol §4.2）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
+//!   送る条件は仕様の「`head_touched`」）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
 //!   **この型の製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。**
 //!   [`crate::servo`]はcross-compile確認用にcompileするだけであり、既定buildの`main()`からは呼ばない。
 //!   製品buildと`bringup-display-13`／`face-21`の試験buildは、
@@ -84,10 +84,7 @@
 //!
 //! 実機へflashして確認するのは人間の監視下で行う別工程である（[Hardware Safety
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
-//! 操作」）。2026-09-22に`35bcc36`の
-//! buildで`ACCEL-01`／`ENV-01`へ初回通電し、Device ID読み出しに応答を得た記録が
-//! [EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)にある。それより後のbuildの実機の記録は、
-//! 構成ごとに同じ文書の`EXP-021`（`tap-21`）、`EXP-033`（`accel-sample-15`）などにあり、記録の無い構成は実機で動かしていない。
+//! 操作」）。
 //!
 //! **Protocol sessionはまだ確立を主張しない。**`boot`の送出と採番は`crate::boot_session`が持つ。
 //! Pi→ESP32方向の受信は、main loopから`crate::pi_link::PiLink`へ渡す。
@@ -167,9 +164,9 @@
 //! 認めたら直ちに停止する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」、[tbd-register.md](../../../docs/hardware/tbd-register.md)の
 //! `HW-TBD-024`行が持つ停止基準）。結果はその試験のIssueへ記録し、測った値は
-//! [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)「値の決め方」のとおり書く（§10は試験の様式を定めない）。
+//! [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)「値の決め方」のとおり書く（policyの「測った値の記録」は試験の様式を定めない）。
 //! **この手順にも、人間の監視は掛かっている**
-//! （policy §7は「回路を変えた後の試験」を条件なしで定めている）。
+//! （policyの「人間の監視が必要な操作」は「回路を変えた後の試験」を条件なしで定めている）。
 //!
 //! **B-2b経由でこのfeatureを有効にする場合、B-2bの前提2つが解けたら、人間が次の手順で行う。**
 //!
@@ -958,7 +955,7 @@ fn main() {
     // 設定し、既定のpinには触れない。esp-idf-hal 0.46.2 `uart.rs`2023行〜の`new_common`が
     // `uart_set_pin`へ渡すのはこの2本だけであり、ESP-IDF v5.5.3 `esp_driver_uart/src/uart.c`819行〜の
     // `uart_set_pin`は負の番号のpinを設定しない）。8N1でflow control（RTS／CTS）なし
-    // （`esp32-pi-protocol.md`§2の`UART framing`、`Candidate`）は`UartConfig::default()`のまま得る
+    // （`esp32-pi-protocol.md`の「Transport」の`UART framing`、`Candidate`）は`UartConfig::default()`のまま得る
     // （esp-idf-hal 0.46.2 `uart.rs`579〜596行の`Config::new`）。baudは
     // `config::PI_PROTOCOL_UART_BAUDRATE_HZ`、ring buffer容量は
     // `config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`、event queueの長さは
@@ -987,7 +984,7 @@ fn main() {
         log::error!("pi_uart_event_queue_missing (受信の異常を数えない)");
     }
 
-    // `boot`を1回送る（`crate::boot_session`参照）。`sid`は起動のたびに1回だけ選び、processの中で変えない（§3）。
+    // `boot`を1回送る（`crate::boot_session`参照）。`sid`は起動のたびに1回だけ選び、processの中で変えない（仕様の「Envelope」）。
     #[cfg(not(feature = "bench-servo-test-17"))]
     let mut boot_session =
         BootSession::start(generate_sid(&health), reset_reason, &health, &mut uart);
@@ -1498,12 +1495,12 @@ const SID_NVS_NAMESPACE: &str = "pi_session";
 const SID_NVS_KEY_NEXT: &str = "next_sid";
 
 /// 起動のたびに新しい`sid`を選ぶ（`PROTO-TBD-011`のうち`sid`の生成方法に
-/// 当たる部分。§3.1参照。生成方法は確定するが、衝突許容確率は未確定のまま
+/// 当たる部分。仕様の「Session IDが必要な理由」参照。生成方法は確定するが、衝突許容確率は未確定のまま
 /// 残る。下の「衝突許容確率」節参照）。
 ///
 /// # 生成方法: NVSの不揮発counter
 ///
-/// **乱数ではなく不揮発counterを使う。**§3.1は生成方法を§13の`PROTO-TBD-011`の行で
+/// **乱数ではなく不揮発counterを使う。**仕様の「Session IDが必要な理由」は生成方法を「未決定事項」の`PROTO-TBD-011`の行で
 /// 確定済みとしている（ESP32は不揮発counter）。この crate は`mem-probe-23`なしの build で`main.rs`先頭の`forbid(unsafe_code)`
 /// としており、`esp_random()`／`bootloader_random_enable()`（ESP-IDF v5.5.3
 /// `components/esp_hw_support/include/esp_random.h`・`bootloader_random.h`）は
@@ -1518,7 +1515,7 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// （呼ぶには`unsafe`が要る）。**したがって乱数側を使っても、
 /// 上記の非衝突要件に対する根拠のある確率は示せない。**
 ///
-/// 不揮発counterは`unsafe`もWi-Fi／Bluetoothの初期化も要らず、§3.1の要件
+/// 不揮発counterは`unsafe`もWi-Fi／Bluetoothの初期化も要らず、仕様の「Session IDが必要な理由」の要件
 /// （再起動のたびに新しい値を選ぶ）を確率ではなく構造で満たそうとする。
 /// [`EspNvs::get_u32`]で前回保存した値を読み、1加算し、**使う前に**
 /// [`EspNvs::set_u32`]で保存する（保存後に停電しても、次回起動は保存済みの
@@ -1543,7 +1540,7 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// servoの安全に関わる性質であり、正本は`docs/hardware/servo-safety-limits.md`の
 /// `初回動作の実行手順`の`再武装`stepである（ここへ書き写さない）。
 ///
-/// ESP32は`sid`を選び直さない。Piは前のESP32の`sid`と違う`sid`を見たら終了し、起こし直される（§10.1）ため、
+/// ESP32は`sid`を選び直さない。Piは前のESP32の`sid`と違う`sid`を見たら終了し、起こし直される（仕様の「ESP32が再起動した場合」）ため、
 /// counterが`0`から数え直されても、選び直しを要する衝突にはならない。
 ///
 /// # NVSが使えない場合
@@ -1552,7 +1549,7 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// いずれかが失敗した場合、`health.uptime_ms()`の下位32 bitへ縮退する。
 /// **この経路では非衝突を主張しない。**
 /// 値は起動からの経過時間であり、`generate_sid`より前に走る処理（bring-up）の所要時間が
-/// 起動ごとに大きく変わらなければ、起動ごとに近い小さい値になる。§3の要件を
+/// 起動ごとに大きく変わらなければ、起動ごとに近い小さい値になる。仕様の「Envelope」の要件を
 /// 満たさないまま`boot`を送る。エラーは`log::error!`で分類し、UART0（USB）の
 /// debug logへ出る。
 /// counterは持たない（`health.rs`のmodule doc）。
@@ -1580,7 +1577,7 @@ fn generate_sid(health: &Health) -> u32 {
     };
 
     // `None`（keyが無い＝初回起動）は`0`とみなす。protocolはsid=0を特別扱いしない
-    // ため（Envelope §3、`u32`の正当な値）、「保存されていない」と「0が保存されている」を
+    // ため（仕様の「Envelope」、`u32`の正当な値）、「保存されていない」と「0が保存されている」を
     // 区別する必要は無い。どちらでも次のsidは`1`加算した値になる（最初の起動なら`1`）。
     let previous = match nvs.get_u32(SID_NVS_KEY_NEXT) {
         Ok(value) => value.unwrap_or(0),

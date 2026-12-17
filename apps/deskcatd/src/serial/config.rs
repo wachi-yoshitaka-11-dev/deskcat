@@ -56,7 +56,7 @@ impl core::error::Error for ConfigError {}
 /// 設定の既定として固定される。`/dev/serial0`が`ttyAMA0`を指すことは<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`で確かめたが、
 /// 開けることとUARTでの通信は確認されていない。
 ///
-/// baudも同様に呼び出し側が渡す。仕様§2の`115200`は`Candidate`であり、
+/// baudも同様に呼び出し側が渡す。仕様の「Transport」の`115200`は`Candidate`であり、
 /// 確定値は`PROTO-TBD-001`である。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SerialConfig {
@@ -254,13 +254,10 @@ impl ReconnectPolicy {
 ///
 /// **2つの値の確定状況は異なる。**ACK timeoutの数値は`PROTO-TBD-004`が未確定であり、
 /// [`Self::provisional`]の`ack_timeout`は暫定値である。一方、再送回数の上限は
-/// `docs/protocol/esp32-pi-protocol.md`§9のDraft 2 policyが「ACKが必要なcommandは
-/// timeout後に1回retryする」と既に確定している（`boot`は対象外。§4.1に従う）。
+/// `docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」のDraft 2 policyが「ACKが必要なcommandは
+/// timeout後に1回retryする」と既に確定している（`boot`は対象外）。
 /// `ping`／`get_status`はどちらもACKを要する通常commandであり、この1回制限の
-/// 対象である。`PROTO-TBD-011`の最大retry回数は`hello`専用であり、ここには
-/// 当たらない（同TBDの定義、および§3.1「`boot`の無応答時はこの`hello`規則ではなく
-/// §4.1に従う」の記述参照——この一文が、§3.1の規則自体は`hello`のものであり
-/// `boot`は対象外であることを裏づける）。
+/// 対象である。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetryPolicy {
     ack_timeout: Duration,
@@ -288,7 +285,7 @@ impl RetryPolicy {
     /// **`ack_timeout`は暫定値であり、確定値ではない。**`PROTO-TBD-004`が
     /// 決まるまでの仮置きであり、数値そのものに根拠は無い。
     ///
-    /// **`max_retries`は確定値である。**`docs/protocol/esp32-pi-protocol.md`§9が
+    /// **`max_retries`は確定値である。**`docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」が
     /// 定める「ACKが必要なcommandはtimeout後に1回retryする」に従う（`ping`／
     /// `get_status`はどちらもこれに当たる）。
     #[must_use]
@@ -317,7 +314,7 @@ impl RetryPolicy {
 mod tests {
     use super::RetryPolicy;
 
-    /// `max_retries`は§9のDraft 2 policy（「ACKが必要なcommandはtimeout後に
+    /// `max_retries`は仕様の「Retryとduplicate処理」のDraft 2 policy（「ACKが必要なcommandはtimeout後に
     /// 1回retryする」）が確定した値であり、`PROTO-TBD-011`（`hello`専用）待ちの
     /// 暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
     #[test]

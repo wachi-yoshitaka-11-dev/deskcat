@@ -35,7 +35,7 @@
 //! - `motion-name/target validation`と`hard range clamp or rejection`（[`Limiter::admit`]）
 //! - `velocity and acceleration limiting`（[`Limiter::step`]）
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
-//! - 同じcommandの再送や古いcommandでmotionを二重に始めない層（[`MotionDedup`]。現在sessionで受けた最大の`id`を1つ持つ）
+//! - 同じcommandの再送や古いcommandでmotionを二重に始めない層（[`MotionDedup`]。現在sessionの`play_motion`で受けた最大の`id`を1つ持つ）
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
 //!
 //! firmwareの`pi_link.rs`は[`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
@@ -47,7 +47,7 @@
 //! - `calibrated pulse conversion`と`hardware PWM`（calibration値が`TBD`、PWMは実機）
 //! - `単位時間あたりの受理数`（`rate_limited`）と`実行中trajectoryの占有`の判定（`busy`の型[`Rejection::Busy`]はあるが、`Limiter::admit`は返さない）
 //! - wireの`play_motion`の受信と振り分け。firmwareの`pi_link.rs`が行い、このmoduleは含まない
-//!   （受け入れる名前と上限は未決である。Protocol §5.3と`PROTO-TBD-008`）
+//!   （受け入れる名前と上限は未決である。`PROTO-TBD-008`）
 //! - servoの駆動、GPIO、通電に関わる一切
 //!
 //! # 例

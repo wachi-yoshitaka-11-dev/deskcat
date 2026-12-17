@@ -93,7 +93,7 @@ fn main() -> ExitCode {
         return ExitCode::from(EXIT_FATAL);
     }
 
-    // **固定値へ落とさない。**同じ`sid`を選ぶと、再起動しても同じ`sid`になる（仕様§3）。
+    // **固定値へ落とさない。**同じ`sid`を選ぶと、再起動しても同じ`sid`になる（仕様の「Envelope」）。
     let sid = match sid_from_os() {
         Ok(sid) => sid,
         Err(error) => {

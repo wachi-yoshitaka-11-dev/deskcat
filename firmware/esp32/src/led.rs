@@ -41,7 +41,7 @@
 //! 値が一瞬出る。**両pinとも、その値が点灯側（High）か消灯側（Low）かも、長さも確かめていない。
 //! 電流は直列抵抗`R`で制限される（led-514-demo.mdの`電流の見積もりと残る観察`）。esp-idf-halの
 //! `PinDriver`は向きを先に設定する。`unsafe`を使わずにこの区間を無くす方法は見つけていない（試していない）。
-//! Hardware Safety Policy §4からの逸脱であり、led-514-demo.mdの残余riskに挙げてある。
+//! Hardware Safety Policyの「Logic信号とGPIO」からの逸脱であり、led-514-demo.mdの残余riskに挙げてある。
 //!
 //! drive strengthはESP-IDFの既定のままにする。電流を決めるのは直列の抵抗`R`である
 //! （値はled-514-demo.mdが持つ）。

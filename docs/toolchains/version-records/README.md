@@ -5,6 +5,7 @@
 
 | 記録 | Profile | 判定 | 検証日 |
 |---|---|---|---|
+| [製品 build の窓の書き込みと Pi の deskcatd の build (実機 Linux x86_64・Raspberry Pi Zero W)](2026-12-15-product-build-window-native.md) | ESP32 Build・ESP32 Flash / HIL・Raspberry Pi Direct Build（host の検査を含む） | `Partial` | 2026-12-15 |
 | [製品 build の検査・build・書き込み・起動 (実機 Linux x86_64)](2026-12-07-product-build-flash-native.md) | ESP32 Build・ESP32 Flash / HIL（host の検査を含む） | `Partial` | 2026-12-07 |
 | [Raspberry Pi Direct Build (実機 Raspberry Pi Zero W)](2026-08-17-pi-direct-build-native.md) | Raspberry Pi Direct Build | `Partial` | 2026-08-26 |
 | [回路図の注記と netlist の書き出し (container)](2026-12-01-kicad-netlist-container.md) | Docs / Review＋KiCad | `Partial` | 2026-12-01 |

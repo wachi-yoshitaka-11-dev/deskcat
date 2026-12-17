@@ -26,13 +26,13 @@
 //! `hardware PWM`（実機）。
 //!
 //! **`単位時間あたりの受理数`と`実行中trajectoryによる占有`も含まない。**
-//! Protocol §5.3 はそれぞれ`rate_limited`と`busy`を返すと定めているが、
+//! Protocol はそれぞれ`rate_limited`と`busy`を返すと定めているが、
 //! `動作制限`表の`秒あたり受理motion command数`は`HW-TBD-020`で未確定であり、
 //! trajectoryの実行管理はこの型の範囲外である。`busy`の型（[`Rejection::Busy`]）はあるが、
 //! [`Limiter::admit`]は返さない。
 //!
-//! **正規化speedとrepeat countの上限も含まない。**Protocol §5.3 が上限を要求しているが、
-//! 値の持ち主が`動作制限`表に無く、受理するmotion名自体が同§で`TBD`である。
+//! **正規化speedとrepeat countの上限も含まない。**Protocol が上限を要求しているが、
+//! 値の持ち主が`動作制限`表に無く、受理するmotion名自体がProtocolで`TBD`である。
 //!
 //! # clampとrejectの分かれ目は推論である
 //!
@@ -94,7 +94,7 @@ pub enum CommandSource {
 
 /// 受理するmotion名の集合。
 ///
-/// **既定の集合を持たない。**Protocol §5.3 が「初期に受け入れるmotion名は、
+/// **既定の集合を持たない。**Protocol が「初期に受け入れるmotion名は、
 /// サーボ機構のcalibrationが完了するまで`TBD`とする」と定めているためである。
 /// [`MotionCatalog::empty`]は何も受理しない。**motion名が未確定な間の安全側の状態がこれである。**
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -136,13 +136,13 @@ impl MotionCatalog {
 /// Commandをrejectした理由。
 ///
 /// wire error codeへの対応は[`Rejection::code`]が持つ。対応の正本は
-/// Protocol §5.3 の表と §7 の「単一lineの検証で決まるcodeの対応付け」である。
+/// Protocol の表と「単一lineの検証で決まるcodeの対応付け」である。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Rejection {
     /// [`MotionCatalog`]に無いmotion名。
     ///
-    /// §7 が「列挙外の値」を`invalid_payload`としている。
+    /// Protocol が「列挙外の値」を`invalid_payload`としている。
     UnknownMotion,
     /// targetが有限でない（NaN、±∞）。構造的に不正である。
     NonFiniteTarget,
@@ -150,18 +150,18 @@ pub enum Rejection {
     NonPositiveInterval,
     /// 呼び出し間隔が[`ControlPeriod`]の許容範囲の外にある。
     ///
-    /// §5.3 が「値そのものが許容範囲外」を`out_of_range`としており、§7 が
+    /// Protocol が「値そのものが許容範囲外」を`out_of_range`としており、
     /// `invalid_payload`（型と必須fieldの問題）と`out_of_range`（型は正しいが値が
     /// 範囲外）を分けている。**間隔は型としては正しい正の秒数であり、範囲の側で外れる。**
     /// したがって`out_of_range`である。**新しいcodeは作っていない。**
     IntervalOutsideControlPeriod,
     /// targetが`設定可能なhard bound`の外にある。
     ///
-    /// §5.3 が「値そのものが許容範囲外」を`out_of_range`としている。
+    /// Protocol が「値そのものが許容範囲外」を`out_of_range`としている。
     TargetOutOfHardRange,
     /// 実行中のtrajectoryがservoを占有していて、新しいcommandを受けられない。
     ///
-    /// §5.3 が「実行中trajectoryによるresourceの一時的な占有」を`busy`としている。
+    /// Protocol が「実行中trajectoryによるresourceの一時的な占有」を`busy`としている。
     /// **[`Limiter::admit`]は返さない。**占有の判定は、trajectoryを持つ呼び出し側が行い、
     /// [`crate::safety::MotionDedup::admit_once`]の`admit`のclosureから返す。そのため
     /// [`LimiterCounters`]には数えない（Protocolの`busy` counterが数える）。
@@ -242,7 +242,7 @@ pub struct MotionRequest<'a> {
     /// 目標位置（command単位）。
     ///
     /// **名前付きmotionからこの値を解決するのは呼び出し側である。**
-    /// 解決表はcalibration（`HW-TBD-010`）と受理するmotion名（Protocol §5.3）が
+    /// 解決表はcalibration（`HW-TBD-010`）と受理するmotion名が
     /// 未確定なため、このmoduleが持たない。
     pub target: f32,
     /// Commandの出所。**制限の判断では読まない。**

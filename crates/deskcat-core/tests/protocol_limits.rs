@@ -321,7 +321,7 @@ fn encode_and_decode_reject_over_limit_fields_with_the_same_code() {
 
 /// `rejected`で`code`が無いACKは、encode時点で`invalid_payload`として拒否する。
 ///
-/// §6は「`rejected`の場合はmachine-readableな`code`を含める」と定めている。decode側は
+/// 仕様は「`rejected`の場合はmachine-readableな`code`を含める」と定めている。decode側は
 /// これを検査する。encode側にも同じ検査を通し、規則を破ったACKを
 /// wireへ出さない。
 #[test]
@@ -348,7 +348,7 @@ fn rejected_acks_without_a_code_are_refused_by_encode() {
 
 /// `ok`に`code`が付いていても拒否しない。
 ///
-/// §6が要求するのは「`rejected`の場合はcodeを含める」ことだけである。**これ以上に
+/// 仕様が要求するのは「`rejected`の場合はcodeを含める」ことだけである。**これ以上に
 /// 厳しくすると、仕様上妥当なpeerが送るACKをencodeできなくなる。**送信前検証が
 /// 仕様より強い規則になっていないことを、ここで固定する。
 #[test]
@@ -516,8 +516,8 @@ fn finite_f32_refuses_non_finite_values() {
 }
 
 /// `status`のworst case（全string fieldを上限まで、全integerを最大値まで、`servo.limiter`を持たせた形）の
-/// 行の長さ。**この値は`limits::MAX_STATE_NAME_BYTES`を32から16へ下げた根拠である**（§4.6、
-/// `limits::MAX_STATE_NAME_BYTES`のdoc）。
+/// 行の長さ。**この値は`limits::MAX_STATE_NAME_BYTES`を32から16へ下げた根拠である**
+/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。
 fn worst_case_status_line_len() -> usize {
     let status = worst_case_messages()
         .into_iter()
@@ -612,7 +612,7 @@ fn known_state_names_fit_in_the_limit() {
     );
 }
 
-/// `Some`の全て0は、省略されずにwireへ出る（省略は「limiterが無い」であり、全て0とは別の意味。§4.6）。
+/// `Some`の全て0は、省略されずにwireへ出る（省略は「limiterが無い」であり、全て0とは別の意味）。
 #[test]
 fn an_all_zero_limiter_is_written_not_omitted() {
     let status = worst_case_messages()

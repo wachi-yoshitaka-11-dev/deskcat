@@ -1,11 +1,11 @@
-//! Error code（§7）とdecode失敗の分類。
+//! Error codeとdecode失敗の分類。
 
 use alloc::string::String;
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// `docs/protocol/esp32-pi-protocol.md` §7が定めるmachine-readableなerror code。
+/// `docs/protocol/esp32-pi-protocol.md`の「Error code」が定めるmachine-readableなerror code。
 ///
 /// 新しいcodeの追加で下流の`match`が壊れないよう`#[non_exhaustive]`とする。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -28,8 +28,8 @@ pub enum ErrorCode {
     Busy,
     /// 必要なhardwareの準備が未完了。
     HardwareUnavailable,
-    /// duplicateを安全に再実行できない。`id`がこのsessionの`play_motion`で受けた最大の`id`以下の
-    /// ときに返す（再実行しない）。ほかの発火条件は`PROTO-TBD-005`。
+    /// duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた
+    /// 最大の`id`以下のときに返す（再実行しない）。
     DuplicateExpired,
     /// 単位時間あたりの受理上限、session遷移budget／cooldownを超過。
     RateLimited,
@@ -80,11 +80,11 @@ impl ErrorCode {
 
     /// このcodeを計上する`status.payload.protocol`のfield名を返す。
     ///
-    /// §4.6のcounter対応表に従う。**現在は全codeがcounterを持つ**が、
+    /// 仕様の「`status`」のcounter対応表に従う。**現在は全codeがcounterを持つ**が、
     /// 戻り値は`Option`のままにする。将来「counterではなく別の方法で観測する」codeを
-    /// 足す余地を残すためであり、そのときは§4.6へ観測方法を明記する。
+    /// 足す余地を残すためであり、そのときは仕様の「`status`」へ観測方法を明記する。
     ///
-    /// `invalid_envelope`が`parse_errors`へ向くのは、§4.6が「UTF-8／JSON／envelope不正」を
+    /// `invalid_envelope`が`parse_errors`へ向くのは、仕様の「`status`」が「UTF-8／JSON／envelope不正」を
     /// まとめて`parse_errors`としているためである。
     #[must_use]
     pub const fn counter_field(self) -> Option<&'static str> {
@@ -142,7 +142,7 @@ impl fmt::Display for ErrorCode {
 /// 1 lineのdecodeに失敗した理由。
 ///
 /// `code`は相手へ返す分類、`detail`は診断用の説明である。`detail`をwireへそのまま
-/// 載せない。§6の`ack.detail`は別に上限を持つ。
+/// 載せない。`ack.detail`は別に上限を持つ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodeError {
     code: ErrorCode,

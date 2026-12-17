@@ -1,4 +1,4 @@
-//! `set_expression`（Protocol §5.2）の受理状態と、LCDへの表情の描画。
+//! `set_expression`（仕様の「`set_expression`」）の受理状態と、LCDへの表情の描画。
 //! 日本語の `show_text` の描画 adapter も持つ。Pi link からの受信・ACKは`crate::pi_link`が扱う。
 //!
 //! 表情の図形と、受理の判定の順序、帯への分け方は`deskcat_core::face`が持つ（hostでtestできる）。
@@ -8,7 +8,7 @@
 //!
 //! - `FaceState`: 全buildが持つ。LCDの状態（`DisplayState`）と、受理した最新の表情を持つ。
 //!   製品buildと`face-21`試験buildが`Busy`／`Ready`にする。**表情を持たない試験build
-//!   （`bringup-display-13`単独など）は、`set_expression`を`hardware_unavailable`で拒否する**（§7）。
+//!   （`bringup-display-13`単独など）は、`set_expression`を`hardware_unavailable`で拒否する**（仕様の「Error code」）。
 //!   `bringup-display-13`と組み合わせたbuildは、bring-upの間`busy`で拒否する。
 //!   **製品buildと`face-21`付き試験buildは、Pi commandを受けなくても、描ける状態になった時点（製品と`face-21`単独は起動直後、
 //!   `bringup-display-13`との組み合わせはbring-upが済んだ時点）で`neutral`を1回描く。**

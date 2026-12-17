@@ -4,7 +4,6 @@ on:
   pull_request:
     # `validate_doc_links.py`は追跡下の**全**Markdownを検査する。top-level
     # directoryを列挙すると、component READMEの変更が検査を素通りする。
-    # 実際に`apps/`、`crates/`、`firmware/`等の14 fileが対象外だった。
     # 検査対象と起動条件を一致させるため`**/*.md`で拾う。
     paths:
       - "**/*.md"
@@ -50,9 +49,8 @@ jobs:
         with:
           # Pull Requestでは、この後のstepがPR側の検証scriptを実行する。
           # checkoutが残すtokenを、そのscriptから読めないようにする。
-          # v6.0.0以降、tokenは`.git/config`ではなく`$RUNNER_TEMP`配下の別fileへ
-          # 保存され、`includeIf.gitdir`で条件付きincludeされる。保存先は変わったが、
-          # runner上のfileとして読める点は同じであり、この指定は引き続き要る。
+          # tokenは`$RUNNER_TEMP`配下の別fileへ保存され、`includeIf.gitdir`で
+          # 条件付きincludeされる。runner上のfileとして読めるので、この指定が要る。
           persist-credentials: false
 
       - name: Check instruction entrypoint
@@ -71,8 +69,7 @@ jobs:
         run: python3 "$GITHUB_WORKSPACE/scripts/test_promotion_closing_keywords.py"
 
       - name: Test procurement mention scanner
-        # `gh`はmockする。networkへは出ない。**READMEが「Pages workflowとlocal」と
-        # 書いているのに、この workflowが呼んでいなかった**（#320）。
+        # `gh`はmockする。networkへは出ない。
         working-directory: ${{ runner.temp }}
         run: python3 "$GITHUB_WORKSPACE/scripts/test_procurement_mentions.py"
 
@@ -82,12 +79,12 @@ jobs:
         run: python3 "$GITHUB_WORKSPACE/scripts/test_hooks.py"
 
       - name: Test review coverage
-        # レビューの記録の判定、記録の hook、merge の前の検査（#814 の作業リストの9）。
+        # レビューの記録の判定、記録の hook、merge の前の検査。
         working-directory: ${{ runner.temp }}
         run: python3 "$GITHUB_WORKSPACE/scripts/test_review_coverage.py"
 
       - name: Test pre-commit lint
-        # commit の前の ruff と cargo fmt の呼び出し（#814 の作業リストの6）。
+        # commit の前の ruff と cargo fmt の呼び出し。
         working-directory: ${{ runner.temp }}
         run: python3 "$GITHUB_WORKSPACE/scripts/test_precommit_lint.py"
 
@@ -110,7 +107,7 @@ jobs:
 
       # GFM表のheader行とセル数が食い違う行を検出する。不足セルは空で埋まり、
       # 超過セルは捨てられるため、review・自己レビュー・昇格の照合のいずれも
-      # 気付かないまま`main`へ入りうる（#289）。
+      # 気付かないまま`main`へ入りうる。
       - name: Check table columns
         run: python3 scripts/validate_table_columns.py
 

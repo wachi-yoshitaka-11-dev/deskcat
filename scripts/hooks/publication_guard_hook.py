@@ -92,7 +92,7 @@ def _api_payloads(args: list[str]) -> list[str]:
 HELP_OPTIONS = ("-h", "--help")
 # help と並べてよい語。英数字で始まり、shell が書き換えない字だけでできた語（Issue・PR の番号、
 # URL、branch 名）。**拒む字を数えず、許す字を数える。**拒む字の一覧（redirect・展開・glob・
-# tilde など）は、自己レビューの巡ごとに別の字で外れた（#977）。
+# tilde など）は、別の字で外れうる。
 _PLAIN_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:@%+,=-]*")
 
 

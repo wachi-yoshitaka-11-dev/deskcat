@@ -1,4 +1,4 @@
-//! ESP32の`boot`の1回の送出（§4.1）と、ESP32の`(sid, id)`の採番。
+//! ESP32の`boot`の1回の送出（仕様の「`boot`」）と、ESP32の`(sid, id)`の採番。
 //!
 //! Pi linkを持つbuild（どのbuildが持つかは`main.rs`のmodule doc「buildの構成」節）で使う。`main.rs`の`generate_sid`が
 //! 選んだ`sid`で、起動後に`boot`を1回だけ送る。**ACKを待たず、再送しない。**Piとのsessionは、Piの`hello`
@@ -7,8 +7,8 @@
 //! # ESP32の`(sid, id)`の採番
 //!
 //! ESP32がPi linkへ送る`boot`以外のmessageの`(sid, id)`は、[`BootSession::next_envelope`]の1か所で払い出す
-//! （§3「採番は単一の点で直列化し」）。`boot`は`id`＝1、それ以外は2から単調に増やす。`sid`は起動のときにだけ
-//! 決まり、processの中で変えない（§3）。`u32`の上限値は`protocol_fault`のために予約し（§3）、払い出さない。
+//! （仕様の「Envelope」の「採番は単一の点で直列化し」）。`boot`は`id`＝1、それ以外は2から単調に増やす。`sid`は起動のときにだけ
+//! 決まり、processの中で変えない（仕様の「Envelope」）。`u32`の上限値は`protocol_fault`のために予約し（仕様の「Envelope」）、払い出さない。
 //! 上限値に達した後は新しい`id`を要する送出をすべて止める。
 //!
 //! # debug logへ出すもの
@@ -25,7 +25,7 @@ use esp_idf_svc::hal::uart::UartDriver;
 
 use crate::health::Health;
 
-/// `boot`の`id`（§4.1。`sid`ごとに固定）。
+/// `boot`の`id`（仕様の「`boot`」。`sid`ごとに固定）。
 const BOOT_ID: u32 = 1;
 
 /// ESP32の`sid`と、`boot`以外のmessageの`id`の払い出し。

@@ -10,7 +10,7 @@
 //! - port名とbaudをsecretではなく設定として扱う型（[`SerialConfig`]）
 //! - byte列を運ぶ層の境界（[`Transport`]）とI/O errorの分類（[`IoDisposition`]）
 //! - 上限のある送信queue（[`Outbox`]）。溢れは明示的にdropしてcounterへ計上する
-//! - 送信側の`id`採番（[`IdAllocator`]）。仕様§3の`PROTO-TBD-003`をそのまま実装する
+//! - 送信側の`id`採番（[`IdAllocator`]）。仕様の「Envelope」の`PROTO-TBD-003`をそのまま実装する
 //! - 接続stateとcounter（[`Session`]）。partial I/O、切断の観測、
 //!   再接続の上限とrate limitを含む
 //! - 実serial portの上で[`Transport`]を満たす型（[`SerialDevice`]）。
@@ -19,8 +19,8 @@
 //!   Piが送った要求への応答の相関（`apps/deskcatd/src/serial/peer.rs`）
 //! - [`Session`]と[`PeerSession`]をまたいだ受信と送信の判断（[`handle_frame`]、
 //!   [`handle_boot`]、[`retry_due_requests`]）。受信frameの振り分け（`ack`の相関、
-//!   `status`の受理、現在sessionのeventの受け渡し）、Piの`hello`の`ok`のACKの後の`get_status`送出（§10.1 step4）と、
-//!   ACK timeoutした要求の同一`id`再送（§9）に限る
+//!   `status`の受理、現在sessionのeventの受け渡し）、Piの`hello`の`ok`のACKの後の`get_status`送出（仕様の「ESP32が再起動した場合」の手順4）と、
+//!   ACK timeoutした要求の同一`id`再送（仕様の「Retryとduplicate処理」）に限る
 //!   （`apps/deskcatd/src/serial/coordinator.rs`）
 //!
 //! 含まないもの:
@@ -31,7 +31,7 @@
 //!   開けることとUARTでの通信は確かめていない。`docs/hardware/gpio-assignment.md`の`Pi側の設定`）と、実機での
 //!   read／write、切断、再接続、partial I/Oの確認
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
-//!   §10.1 step6（実際のstateとdesired stateの比較）とstep7（安全な状態設定command
+//!   仕様の「ESP32が再起動した場合」の手順6（実際のstateとdesired stateの比較）とstep7（安全な状態設定command
 //!   の送出）も、「望ましい状態」がdomainの概念であるため同じ理由で含まない
 //! - **単位時間あたりの受理上限、session遷移budget、cooldown。**`PROTO-TBD-012`が
 //!   未確定であり、値を推測しない。[`PeerSession`]はこれらのbudgetに依存しない
