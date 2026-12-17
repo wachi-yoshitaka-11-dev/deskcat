@@ -59,6 +59,9 @@ hookの一覧と回避手順は[hookが止めたとき](#hookが止めたとき)
 - **判断の出所を書く。** 誰の判断か（人間・PM・AI）を書く。承認の書き方は
   [AGENTS.md](AGENTS.md#ユーザーの発言を書かない)の「ユーザーの発言を書かない」に従う。未承認のものは
   未承認と書き、PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
+- **承認するのは[承認の区分](#承認の区分)の人間で、PMではない。** PMを通すときは、PMが承認の出所
+  （承認者・日時・セッション・範囲）を伝え、作業セッションは[AGENTS.md](AGENTS.md#セッションの役割)の「セッションの役割」に従って出所を開いて確かめる。
+- **縮める作業では、新しい主張を足さず、範囲はリンクで指し、この作業が加えた目的の外の変更はbaseへ戻す。**
 - **完了の条件を書く。引き継ぐときは、成果と検証の記録の場所、未実行の確かめと残件を書く。**
 - **その作業に固有のことだけを書く。** この文書の中身（Pull Requestの規約、レビューの仕組み、検証のコマンド）を
   写さない。定型が長いほど、その中の1行は読まれない。機械で確かめられる手順は、
@@ -1000,14 +1003,15 @@ baseで決まる。
 | `main` | **squashしない。merge commitにする** | 昇格をsquashすると`develop`側の個々のcommitが`main`の履歴から消え、両branchが別系列になる |
 
 **`gh pr merge`には`--subject`と`--body-file`を明示する。**省略するとGitHubが合成したmessageで
-mergeされ、検証の経緯や測定値がcommitに残らない（`main`昇格の#383で、merge commit `afc86cf`の
-messageがGitHubの既定のまま入った）。`scripts/hooks/gh_metadata_guard.py`が省略を止める。
+mergeされ、検証の経緯や測定値がcommitに残らない。`scripts/hooks/gh_metadata_guard.py`が省略を止める。
+
+**commit・Pull Request本文・squashの本文にCo-Authored-Byの行を付けない。**
 
 **`--match-head-commit`に、mergeするheadの40桁のSHAを1つ渡す。**確認の画面で許可した後に別のcommitがpushされても、ghがheadの違いで止め、許可していないheadをmergeさせない。hookは、無い・短い・2つ以上・PRのheadと違う、のどれでも止める（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの11）。
 
-**短いoptionは1つずつ分けて書き、値は空白で区切るか長い形で書く。**`-st`のようにまとめた短いoptionや、`-ts`・`-Ro/r`のように値を続けた短いoptionがあると、hookは止める。`-st`のように値を取るoptionで終わるまとめ方は、後ろの`--match-head-commit`を値として食い、hookの読みとずれうる（#870のCodeRabbitの指摘）。値を続けた形（`-ts`、`-Ro/r`）は食わないはずだが、ghの読み方を当てにしないため、**わざと広く止める。**値の語も見るので、`-`で始まる件名や本文（`--subject -ab`、`--body "- …"`）も止まる。`--subject=-ab`のように`=`でつなぐか、`--body-file`を使う。
+**短いoptionは1つずつ分けて書き、値は空白で区切るか長い形で書く。**`-st`のようにまとめた短いoptionや、`-ts`・`-Ro/r`のように値を続けた短いoptionがあると、hookは止める。`-st`のように値を取るoptionで終わるまとめ方は、後ろの`--match-head-commit`を値として食い、hookの読みとずれうる。値を続けた形（`-ts`、`-Ro/r`）は食わないはずだが、ghの読み方を当てにしないため、**わざと広く止める。**値の語も見るので、`-`で始まる件名や本文（`--subject -ab`、`--body "- …"`）も止まる。`--subject=-ab`のように`=`でつなぐか、`--body-file`を使う。
 
-**`-R`（`--repo`）は、subcommandの後ろに置くか、subcommandより前なら空白で区切る（`--repo`は`--repo=o/r`のように`=`でつないでもよい）。**`gh -Ro/r pr merge`のように値を続けてsubcommandより前に置くか、`gh pr -R o/r merge`のようにgroupとsubcommandの間に置くと、hookが`gh pr merge`などを見分けられず、作成・merge・close・`Done`の前の検査が抜けていた。後ろに検査する組の語が現れるこの形は、`gh_metadata_guard.py`（[#873](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/873)）と、`publication_guard_hook.py`・`coderabbit_gate.py`（[#874](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/874)。`gh api`も含む）が止める。`gh --method POST api`や`gh --body X pr comment`のように、値を取る長いoptionをsubcommandより前に置く形と、groupとsubcommandの間に空の引数を置く形（`gh pr "" merge`）や、groupの直後にshellが展開しうる語を置く形（`gh pr $'merge'`）も、同じく止める（ghは実行する）。optionや空の引数の後ろに置いた展開の語（`gh pr -R o/r $'merge'`）は取れない（hookはshellの展開を再現しない）。ghの別名の`gh pr new`と`gh issue new`も、createとして検査する（hookが検査する5つの組のうち、別名を持つのはcreateの2つだけだった。`gh pr create --help`などの組ごとのALIASESで確かめた）。公開の前の秘密の検査と、完了の主張の証拠（`stop_claim_guard.py`）も、別名を元の組として読む（#874）。2語は値の位置でも数えるので、`gh pr -R o/r list --search merge`のような読むだけのcommandも止まる（わざと広く止める）。gh 2.106.0は、これらの形を受け付けて実行する（読むだけの`gh pr -R o/r list`、`gh -Ro/r pr list`、`gh --method GET api …`、`gh pr "" view`で確かめた。#874）。
+**`-R`（`--repo`）は、subcommandの後ろに置くか、subcommandより前なら空白で区切る（`--repo`は`--repo=o/r`のように`=`でつないでもよい）。**`gh -Ro/r pr merge`のように値を続けてsubcommandより前に置くか、`gh pr -R o/r merge`のようにgroupとsubcommandの間に置くと、hookが`gh pr merge`などを見分けられず、作成・merge・close・`Done`の前の検査が抜けていた。後ろに検査する組の語が現れるこの形は、`gh_metadata_guard.py`（[#873](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/873)）と、`publication_guard_hook.py`・`coderabbit_gate.py`（[#874](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/874)。`gh api`も含む）が止める。`gh --method POST api`や`gh --body X pr comment`のように、値を取る長いoptionをsubcommandより前に置く形と、groupとsubcommandの間に空の引数を置く形（`gh pr "" merge`）や、groupの直後にshellが展開しうる語を置く形（`gh pr $'merge'`）も、同じく止める（ghは実行する）。optionや空の引数の後ろに置いた展開の語（`gh pr -R o/r $'merge'`）は取れない（hookはshellの展開を再現しない）。ghの別名の`gh pr new`と`gh issue new`も、createとして検査する。公開の前の秘密の検査と、完了の主張の証拠（`stop_claim_guard.py`）も、別名を元の組として読む（#874）。2語は値の位置でも数えるので、`gh pr -R o/r list --search merge`のような読むだけのcommandも止まる（わざと広く止める）。ghの挙動はgh 2.106.0で確かめた（#874）。
 
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
@@ -1016,9 +1020,8 @@ gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> 
 squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「未merge」と判定する。
 削除前に`git diff <branch> origin/develop`が空であることを確認してから`-D`する。
 
-昇格Pull Requestのmerge後は`origin/develop`が消えていないことを確認する。
-[#33](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/33)で`delete_branch_on_merge`が
-`develop`自体を削除する事故が起きている。Repository Rulesetで禁止済みだが確認はする。
+昇格Pull Requestのmerge後は`origin/develop`が消えていないことを確認する
+（[#33](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/33)。Repository Rulesetで禁止済みだが確認はする）。
 
 ## hookが止めたとき
 
