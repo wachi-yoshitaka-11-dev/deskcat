@@ -36,16 +36,17 @@ gh issue view <番号> --json body --jq .body | grep -n "^\s*- \[[ x]\]"
 
 ### 作業セッションへの依頼文
 
-書くことは[作業の受け渡し](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)、
-自己レビューの手順は[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)が持つ。
-型にはCONTRIBUTINGに無い柵だけを置く。`<>`を埋める。
+型は柵と空欄だけを置き、CONTRIBUTINGの字は写さずに節の名前で指す。
+節は[作業の受け渡し](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)、[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)、
+[起票時に設定する項目](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#起票時に設定する項目)である。`<>`を埋め、要らない行は消す。
 
 ```text
-Issue #<番号> の作業リスト <項目>。触ってよい file：<path>。触らせない PR：#<番号>
-新しい主張を足さない。
-commit → CONTRIBUTING の「自己レビュー」の手順で自己レビュー。巡ごとの範囲 A..B（40桁）を PM への報告に書く。
+Issue #<番号> の作業リスト <項目>。
+「作業の受け渡し」の欄：<基点・端末・判断の出所・触ってよい範囲と触らせない PR・完了の条件>
+<縮める作業なら>新しい主張を足さない。
+commit の後は「自己レビュー」に従う。巡ごとの範囲は PR 本文の review-ranges と PM への報告に書く。
 3巡で収まらなければ、次の巡の前に止めて直し方の見直しを出す。
-push は、所有者の承認を PM から知らされてから。Co-Authored-By を付けない。
+push の承認と Co-Authored-By は「作業の受け渡し」、milestone は「起票時に設定する項目」に従う。
 ```
 
 ## push前
