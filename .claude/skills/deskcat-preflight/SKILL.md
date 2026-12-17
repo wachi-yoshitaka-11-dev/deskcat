@@ -37,18 +37,19 @@ gh issue view <番号> --json body --jq .body | grep -n "^\s*- \[[ x]\]"
 ### 作業セッションへの依頼文
 
 書くことは[作業の受け渡し](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#作業の受け渡し)、
-レビューは[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)が持つ。
+レビューは[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)、
+PRは[Pull request](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-request)が持つ。
 型は空欄と柵だけを置く。`<>`を埋め、要らない行は消さずに「なし」と書く。
 
 ```text
 Issue #<番号> の作業リスト <項目>。受け入れ条件 <何番目>。
-基点：develop <40桁> <日時(UTC)>。端末：<profile>。判断の出所：<誰・いつ・範囲>
+基点：<base branch> <40桁> <日時(UTC)>。端末：<profile>。判断の出所：<誰・いつ・範囲>
+引き継ぎ：<成果と検証の記録の場所・未実行の確かめ・残件>
 触ってよい file：<path>。触らせない PR：#<番号>
-新しい主張を足さない。範囲はリンクで指す。目的の外の変更は base へ戻す。
-commit → fork で Skill code-review（args：<effort> --max-findings all <40桁>..<40桁>、範囲は1つ）。
-巡ごとの範囲を、そのまま PR 本文の review-ranges に書く。
+新しい主張を足さない。範囲はリンクで指す。自分の変更のうち目的の外のものは base へ戻す。
+commit → 自己レビュー（fork の Skill code-review、args の範囲は40桁の1つ。巡ごとの範囲を review-ranges へ）。
 3巡で収まらなければ、次の巡の前に止めて直し方の見直しを出す。
-push と PR は PM の承認の知らせを待ってから。Co-Authored-By を付けない。PR に milestone を付けない。
+push と PR は、所有者の承認を PM から知らされてから。Co-Authored-By を付けない。PR に milestone を付けない。
 完了の条件：<…>。報告：head・巡の結果を PM へ SendMessage。
 ```
 
