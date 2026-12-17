@@ -7,9 +7,13 @@ Issueの本文を行の途中で切って読むと、項目の後ろや下の行
 
 **読み取りだけで、GitHubへ書き込まない。**本文は`gh issue view <番号> --json body`で取る。
 
-出す単位は、節の中の一番浅い字下げの項目と、その下に続く行のすべてである
-（字下げの深い行、空行をはさんだ字下げの行、項目の段落の続きの行）。
-その中に未チェックの`- [ ]`が1つでもあれば、まとめて出す。行は切らない。
+節は、見出し（`##`〜`######`）に「作業リスト」（`--section`で変える）を含む節である。
+受け入れ条件の照合（`hooks/gh_metadata_guard.py`）と同じ読み方にそろえる。
+
+出す単位は、節の中の一番浅い字下げの項目と、次の同じ深さの項目までのすべての行である
+（字下げの注、入れ子の項目、空行の後の字下げの無い段落、引用、code fence）。
+その中に未チェックの`- [ ]`が1つでもあれば、まとめて出す。行は切らず、捨てない。
+最初の項目より前の行は「節の前置き」として、いつも出す。
 「取りやめ」を含む単位には、先頭に印を付ける。
 """
 
@@ -24,9 +28,12 @@ CANCEL_WORD = "取りやめ"
 CANCEL_MARK = "【取りやめの注あり】"
 
 _HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t#]*$")
-_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")
+_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 _ITEM_RE = re.compile(r"^([ \t]*)(?:[-*+]|\d+[.)])(?:[ \t]|$)")
 _UNCHECKED_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[ \]")
+_CHECKBOX_RE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]")
+PREAMBLE_MARK = "【節の前置き】"
 
 
 class ChecklistError(Exception):
@@ -37,110 +44,123 @@ def _indent(line):
     return len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip(" "))
 
 
-def section_lines(body, name):
-    """見出しの文字が`name`で始まる節の行を、すべて返す。
+def _mark_fences(lines):
+    """各行に、code fenceの中（開きと閉じの行を含む）かの印を付けて返す。"""
+    marked = []
+    fence = None
+    for line in lines:
+        if fence is not None:
+            closing = _FENCE_CLOSE_RE.match(line)
+            if closing and closing.group(1)[0] == fence[0] and len(
+                closing.group(1)
+            ) >= len(fence):
+                fence = None
+            marked.append((line, True))
+            continue
+        opening = _FENCE_OPEN_RE.match(line)
+        if opening:
+            fence = opening.group(1)
+            marked.append((line, True))
+            continue
+        marked.append((line, False))
+    return marked
 
-    節は、同じかより浅い見出しが来るところで終わる。code fenceの中の`#`は
-    見出しとして読まない。該当する節が無ければ`ChecklistError`を上げる。
+
+def section_lines(body, name):
+    """見出し（`##`〜`######`）に`name`を含む節の行を、fenceの印を付けて返す。
+
+    節は、同じかより浅い見出しが来るところで終わる。該当する節が複数あれば、
+    順につなげる。code fenceの中の`#`は見出しとして読まない。
+    該当する節が無ければ`ChecklistError`を上げる。
     """
     lines = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     found = False
     collected = []
     level = None
-    fence = None
-    for line in lines:
-        fence_match = _FENCE_RE.match(line)
-        if fence is not None:
-            if fence_match and fence_match.group(1)[0] == fence[0] and len(
-                fence_match.group(1)
-            ) >= len(fence):
-                fence = None
-            if level is not None:
-                collected.append(line)
-            continue
-        if fence_match:
-            fence = fence_match.group(1)
-            if level is not None:
-                collected.append(line)
-            continue
-        heading = _HEADING_RE.match(line)
+    for line, in_fence in _mark_fences(lines):
+        heading = None if in_fence else _HEADING_RE.match(line)
         if heading:
             depth = len(heading.group(1))
-            title = (heading.group(2) or "").strip()
+            title = heading.group(2) or ""
             if level is not None and depth <= level:
                 level = None
-            if level is None and title.startswith(name):
+            if level is None and depth >= 2 and name in title:
                 level = depth
                 found = True
                 continue
         if level is not None:
-            collected.append(line)
+            collected.append((line, in_fence))
     if not found:
-        raise ChecklistError(f"見出しが「{name}」で始まる節がない")
+        raise ChecklistError(f"見出し（##〜######）に「{name}」を含む節がない")
     return collected
 
 
-def split_units(lines):
-    """節の行を、一番浅い字下げの項目ごとの単位に分ける。
+def _is_item(entry):
+    line, in_fence = entry
+    return not in_fence and bool(_ITEM_RE.match(line))
 
-    単位は項目の行と、その下に続く行（字下げの深い行、空行、空行の後の
-    字下げの深い行、空でない行の直後に続く項目でも見出しでもない行）である。
-    単位の外の行（節の前置きの文など）は捨てる。末尾の空行は落とす。
+
+def split_units(entries):
+    """節の行を、前置きと、一番浅い字下げの項目ごとの単位に分けて返す。
+
+    単位は、項目の行から、次の同じ深さの項目の手前までのすべての行である。
+    code fenceの中の行は項目として読まない。行は捨てない。前と後ろの空行だけ落とす。
     """
-    item_indents = [_indent(line) for line in lines if _ITEM_RE.match(line)]
-    if not item_indents:
-        return []
-    top = min(item_indents)
+    indents = [_indent(entry[0]) for entry in entries if _is_item(entry)]
+    top = min(indents) if indents else None
+    preamble = []
     units = []
-    current = None
-    previous_blank = True
-    for line in lines:
-        blank = not line.strip()
-        if current is not None:
-            if blank or _indent(line) > top:
-                current.append(line)
-                previous_blank = blank
-                continue
-            lazy = (
-                not previous_blank
-                and not _ITEM_RE.match(line)
-                and not _HEADING_RE.match(line)
-                and not _FENCE_RE.match(line)
-            )
-            if lazy:
-                current.append(line)
-                previous_blank = False
-                continue
-            units.append(current)
-            current = None
-        if not blank and _ITEM_RE.match(line) and _indent(line) == top:
-            current = [line]
-        previous_blank = blank
-    if current is not None:
-        units.append(current)
-    for unit in units:
-        while unit and not unit[-1].strip():
-            unit.pop()
-    return units
+    for entry in entries:
+        if top is not None and _is_item(entry) and _indent(entry[0]) == top:
+            units.append([])
+        (units[-1] if units else preamble).append(entry)
+    for block in [preamble, *units]:
+        while block and not block[-1][0].strip():
+            block.pop()
+    while preamble and not preamble[0][0].strip():
+        preamble.pop(0)
+    return preamble, units
+
+
+def _lines(block):
+    return [line for line, _ in block]
 
 
 def has_unchecked(unit):
-    return any(_UNCHECKED_RE.match(line) for line in unit)
+    """fenceの外に未チェックの`- [ ]`があるか。"""
+    return any(not in_fence and _UNCHECKED_RE.match(line) for line, in_fence in unit)
 
 
-def render(units, include_checked):
-    """出す単位を選び、取りやめの印を付けた文と、出した数と取りやめの数を返す。"""
+def has_note(unit):
+    """項目の行の下に、checkboxの無い空でない行（注）があるか。"""
+    return any(
+        line.strip() and (in_fence or not _CHECKBOX_RE.match(line))
+        for line, in_fence in unit[1:]
+    )
+
+
+def render(preamble, units, include_checked):
+    """出す文と数を返す。
+
+    返すのは、文、出した単位の数、そのうち取りやめの印の数、出さなかった
+    チェック済みの単位のうち注のある数である。前置きは、空でなければいつも出す。
+    """
     blocks = []
-    cancelled = 0
+    if any(line.strip() for line, _ in preamble):
+        blocks.append(PREAMBLE_MARK + "\n" + "\n".join(_lines(preamble)))
+    shown = cancelled = hidden_notes = 0
     for unit in units:
         if not include_checked and not has_unchecked(unit):
+            if has_note(unit):
+                hidden_notes += 1
             continue
-        text = "\n".join(unit)
+        text = "\n".join(_lines(unit))
         if CANCEL_WORD in text:
             cancelled += 1
             text = f"{CANCEL_MARK}\n{text}"
         blocks.append(text)
-    return "\n\n".join(blocks), len(blocks), cancelled
+        shown += 1
+    return "\n\n".join(blocks), shown, cancelled, hidden_notes
 
 
 def _run_gh(arguments):
@@ -191,27 +211,32 @@ def main(argv=None):
     parser.add_argument("number", type=_positive_int, help="Issueの番号")
     parser.add_argument(
         "--section", default="作業リスト",
-        help="見出しがこの文字で始まる節を読む（既定: 作業リスト）",
+        help="見出し（##〜######）にこの文字を含む節を読む（既定: 作業リスト）",
     )
     parser.add_argument(
         "--all", action="store_true", help="チェック済みの項目も出す",
     )
     parser.add_argument("--repo", help="gh の --repo に渡す（OWNER/REPO）")
     arguments = parser.parse_args(argv)
+    if not arguments.section.strip():
+        parser.error("--section が空である")
 
     try:
         body = fetch_body(arguments.number, arguments.repo)
-        units = split_units(section_lines(body, arguments.section))
+        preamble, units = split_units(section_lines(body, arguments.section))
     except ChecklistError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    text, count, cancelled = render(units, arguments.all)
+    text, count, cancelled, hidden_notes = render(preamble, units, arguments.all)
     kind = "項目" if arguments.all else "未チェックを含む項目"
-    print(
+    summary = (
         f"#{arguments.number} {arguments.section}：{kind} {count}"
         f"（{CANCEL_WORD}の注あり {cancelled}）"
     )
+    if hidden_notes:
+        summary += f"。出していないチェック済みの項目のうち、下に注のあるもの {hidden_notes}（--all で出る）"
+    print(summary)
     if text:
         print()
         print(text)

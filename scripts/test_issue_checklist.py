@@ -38,11 +38,24 @@ BODY = f"""## 受け入れ条件
   空行の後の字下げの注
 - [ ] 5. 段落の続きのある項目
 段落の続きの行
+
+> 引用の注：5 の後の段落（取りやめ）
+
 - [x] 6. 最後の済んだ項目
+  - 6 の注
 
 ```text
 ## 作業リストの中の code fence の見出しは節を終えない
+- [ ] fence の中の項目
 ```
+
+```cmd``` を使う行（fence ではない）
+
+段3の作業リスト以外
+
+### 小見出し（節の中）
+
+- [ ] 7. 小見出しの下の項目
 
 ## 検証
 
@@ -52,8 +65,8 @@ BODY = f"""## 受け入れ条件
 
 class SectionTests(unittest.TestCase):
     def test_reads_only_named_section(self):
-        lines = checklist.section_lines(BODY, "作業リスト")
-        text = "\n".join(lines)
+        entries = checklist.section_lines(BODY, "作業リスト")
+        text = "\n".join(line for line, _ in entries)
         self.assertNotIn("受け入れ条件の項目", text)
         self.assertNotIn("検証の項目", text)
         self.assertIn("code fence の見出しは節を終えない", text)
@@ -62,60 +75,90 @@ class SectionTests(unittest.TestCase):
         with self.assertRaises(checklist.ChecklistError):
             checklist.section_lines(BODY, "存在しない節")
 
-    def test_deeper_heading_stays_in_section(self):
-        body = "## 作業リスト\n\n### 小見出し\n\n- [ ] 1. 項目\n\n## 次\n- [ ] x\n"
-        units = checklist.split_units(checklist.section_lines(body, "作業リスト"))
-        self.assertEqual(units, [["- [ ] 1. 項目"]])
+    def test_heading_containing_name_matches(self):
+        body = "### 段3の作業リスト\n- [ ] 1. 項目\n"
+        entries = checklist.section_lines(body, "作業リスト")
+        self.assertEqual(entries[0], ("- [ ] 1. 項目", False))
+
+    def test_level1_heading_does_not_match(self):
+        with self.assertRaises(checklist.ChecklistError):
+            checklist.section_lines("# 作業リスト\n- [ ] 1.\n", "作業リスト")
+
+    def test_fence_closer_needs_nothing_after(self):
+        body = "## 作業リスト\n```\n```text\n## 検証\n```\n## 検証\n- [ ] x\n"
+        text = "\n".join(line for line, _ in checklist.section_lines(body, "作業リスト"))
+        self.assertIn("```text\n## 検証\n```", text)
+        self.assertNotIn("- [ ] x", text)
+
+    def test_inline_backticks_do_not_open_fence(self):
+        body = "## 作業リスト\n```cmd``` を使う\n## 検証\n- [ ] x\n"
+        text = "\n".join(line for line, _ in checklist.section_lines(body, "作業リスト"))
+        self.assertNotIn("- [ ] x", text)
 
     def test_crlf_body(self):
         body = "## 作業リスト\r\n- [ ] 1. 項目\r\n  - 注\r\n"
-        units = checklist.split_units(checklist.section_lines(body, "作業リスト"))
-        self.assertEqual(units, [["- [ ] 1. 項目", "  - 注"]])
+        _, units = checklist.split_units(checklist.section_lines(body, "作業リスト"))
+        self.assertEqual(units, [[("- [ ] 1. 項目", False), ("  - 注", False)]])
 
 
 class UnitTests(unittest.TestCase):
     def setUp(self):
-        self.units = checklist.split_units(
+        self.preamble, self.units = checklist.split_units(
             checklist.section_lines(BODY, "作業リスト")
         )
 
+    def _render(self, include_checked=False):
+        return checklist.render(self.preamble, self.units, include_checked)
+
     def test_splits_top_level_items(self):
-        firsts = [unit[0] for unit in self.units]
-        self.assertEqual(len(firsts), 6)
+        firsts = [unit[0][0] for unit in self.units]
+        self.assertEqual(len(firsts), 7)
         self.assertTrue(firsts[0].startswith("- [x] 1."))
-        self.assertTrue(firsts[5].startswith("- [x] 6."))
+        self.assertTrue(firsts[6].startswith("- [ ] 7."))
 
     def test_keeps_long_line_whole(self):
-        text, _, _ = checklist.render(self.units, include_checked=False)
+        text, *_ = self._render()
         self.assertIn(LONG_NOTE, text)
 
     def test_keeps_indented_notes_and_nested_items(self):
-        text, _, _ = checklist.render(self.units, include_checked=False)
+        text, *_ = self._render()
         self.assertIn("  - 判断：TL", text)
         self.assertIn("- [x] 4. 親は済み\n  - [ ] 4a. 子は未チェック", text)
         self.assertIn("  空行の後の字下げの注", text)
         self.assertIn("段落の続きの行", text)
 
     def test_skips_checked_by_default(self):
-        text, count, _ = checklist.render(self.units, include_checked=False)
-        self.assertEqual(count, 4)
+        text, count, _, hidden_notes = self._render()
+        self.assertEqual(count, 5)
+        self.assertEqual(hidden_notes, 2)
         self.assertNotIn("済んだ項目", text)
-        self.assertNotIn("最後の済んだ項目", text)
+        self.assertNotIn("6 の注", text)
 
     def test_all_includes_checked(self):
-        text, count, _ = checklist.render(self.units, include_checked=True)
-        self.assertEqual(count, 6)
+        text, count, _, hidden_notes = self._render(True)
+        self.assertEqual(count, 7)
+        self.assertEqual(hidden_notes, 0)
         self.assertIn("  - 済んだ項目の注", text)
 
     def test_marks_cancelled(self):
-        text, _, cancelled = checklist.render(self.units, include_checked=False)
-        self.assertEqual(cancelled, 1)
+        text, _, cancelled, _ = self._render()
+        self.assertEqual(cancelled, 2)
         self.assertIn(f"{checklist.CANCEL_MARK}\n- [ ] 3. 取りやめた項目", text)
+        self.assertIn(f"{checklist.CANCEL_MARK}\n- [ ] 5. 段落の続き", text)
 
-    def test_preamble_and_fence_are_not_units(self):
-        text, _, _ = checklist.render(self.units, include_checked=True)
-        self.assertNotIn("前置きの文", text)
-        self.assertNotIn("```", text)
+    def test_keeps_unindented_paragraph_after_blank(self):
+        text, *_ = self._render()
+        self.assertIn("段落の続きの行\n\n> 引用の注：5 の後の段落（取りやめ）", text)
+
+    def test_preamble_is_always_shown(self):
+        text, *_ = self._render()
+        self.assertTrue(text.startswith(f"{checklist.PREAMBLE_MARK}\n前置きの文。"))
+
+    def test_fence_items_are_not_units(self):
+        firsts = [unit[0][0] for unit in self.units]
+        self.assertNotIn("- [ ] fence の中の項目", firsts)
+        checked_only = [("- [x] 1.", False), ("- [ ] fence", True)]
+        self.assertFalse(checklist.has_unchecked(checked_only))
 
 
 class MainTests(unittest.TestCase):
@@ -138,8 +181,10 @@ class MainTests(unittest.TestCase):
         self.assertEqual(
             self.arguments, ["issue", "view", "1078", "--json", "body"]
         )
-        self.assertTrue(out.startswith("#1078 作業リスト：未チェックを含む項目 4"))
-        self.assertIn("取りやめの注あり 1", out.splitlines()[0])
+        first = out.splitlines()[0]
+        self.assertTrue(first.startswith("#1078 作業リスト：未チェックを含む項目 5"))
+        self.assertIn("取りやめの注あり 2", first)
+        self.assertIn("下に注のあるもの 2（--all で出る）", first)
 
     def test_passes_repo(self):
         self._run(["5", "--repo", "o/r"], json.dumps({"body": BODY}))
@@ -160,6 +205,10 @@ class MainTests(unittest.TestCase):
     def test_missing_section_exits_2(self):
         code, _, _ = self._run(["5"], json.dumps({"body": "本文だけ"}))
         self.assertEqual(code, 2)
+
+    def test_rejects_empty_section(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            checklist.main(["5", "--section", " "])
 
     def test_rejects_non_number(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
