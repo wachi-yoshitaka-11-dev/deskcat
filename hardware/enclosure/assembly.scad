@@ -176,4 +176,6 @@ translate([SERVO_AXIS.x, SERVO_AXIS.y, LID_TOP + (is_undef(g0) ? 0 : g0)])
         if (is_undef(g0)) echo("TBD のため、頭をふたの上面に置いて描く（隙間は描かない）");
         color("ivory") head_shell();
         color("wheat") head_back();
+        color("tan") head_clamp();
+        color("tan") head_clamp_washer();
     }
