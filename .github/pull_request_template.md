@@ -114,7 +114,7 @@ Pre-existingの追跡Issue:
 **この節はmerge直前に確認して更新する。**作成時点ではthreadが無いため空欄でよい。
 
 - [ ] CodeRabbitに依頼した場合、checkの**説明文**を読み、`Review completed`であることを確かめた。`Review rate limited`と`Review skipped`は**`pass`と表示されるがreviewは走っていない**（[GitHubが強制しないもの](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#githubが強制しないもの)）
-- [ ] 未解決のreview threadが0件である（GraphQLの`reviewThreads.isResolved`で確認した。REST APIのcomment一覧では判定できない）
+- [ ] 未解決のreview threadは[Merge前の確認](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge前の確認)に従った
 - [ ] 承認が要る変更では、承認するcommitのSHAを書いた承認のコメントがある。[慎重に扱う path](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#慎重に扱う-path)に触れる変更では、そのコメントの本文の全体が`承認 <承認したheadの40桁のSHA>`の1行だけで、承認の日時や範囲の記録は、この本文か別のコメントに書いた
 
 ## 消した規則

@@ -181,5 +181,5 @@ Pull Request を作る前に、[CONTRIBUTING の「自己レビュー」（通�
 - 生成物（図の `.svg` など）と lock の file は見ない。
 - 動きについての指摘には、file と行を根拠として示す。
 - 3巡で収まらなければ、作業者に直し方そのものの見直しを求める。
-- 3巡目からは、新しい差分だけを見る。
+- 見る範囲は [CONTRIBUTING の「自己レビュー」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)に従う。
 - 誤りの種類を示し、作業者がその種類を全部直せるようにする。一度出した指摘を繰り返さない。

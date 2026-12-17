@@ -125,7 +125,7 @@ custom patternは利用できない。organizationとenterprise levelの定義�
 - `.gitattributes`
 - `.gitignore`
 - `AGENTS.md`
-- `docs/planning/development-foundation-plan.md`
+- [`docs/planning/development-foundation-plan.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/19853d0a71d087a9b9bb284e2788b1897cf93772/docs/planning/development-foundation-plan.md)
 - `docs/`
 - Repository構成の責務README
 - この計画で作成したGitHub community fileとworkflow file

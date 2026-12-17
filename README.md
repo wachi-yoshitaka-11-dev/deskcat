@@ -49,10 +49,8 @@ simulator/deskcat-sim/     host simulator
 configs/                   秘密情報を含まない設定例
 deploy/                    Raspberry Pi deployment artifact
 docs/architecture/         アーキテクチャ（予定文書の一覧）
-docs/backlog/              初期Issue定義
 docs/governance/           AI、workflow、安全方針
 docs/hardware/             ハードウェア情報の正式な定義元
-docs/planning/             複数Issueにまたがる開発計画
 docs/protocol/             wire protocolの正式な定義元
 docs/runbooks/             再現可能な手順
 docs/toolchains/           端末roleとtoolchainの正式な定義元
@@ -68,11 +66,10 @@ workspaceの判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/is
 
 1. [AGENTS.md](AGENTS.md)を読む。
 2. [Governance一覧](docs/governance/README.md)を読む。
-3. [開発計画](docs/planning/development-foundation-plan.md)を確認する。
-4. [ハードウェアTBD一覧](docs/hardware/tbd-register.md)を確認する。
-5. 組込み設計とbring-upには[マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)を使う。
-6. [ESP32–Pi protocol draft](docs/protocol/esp32-pi-protocol.md)を読む。
-7. 現在の端末の[開発profile](docs/toolchains/machine-profiles.md)を選ぶ。
+3. [ハードウェアTBD一覧](docs/hardware/tbd-register.md)を確認する。
+4. 組込み設計とbring-upには[マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)を使う。
+5. [ESP32–Pi protocol draft](docs/protocol/esp32-pi-protocol.md)を読む。
+6. 現在の端末の[開発profile](docs/toolchains/machine-profiles.md)を選ぶ。
 
 ## 現在のblocker
 

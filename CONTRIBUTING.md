@@ -158,9 +158,10 @@ GitHubへの書き込みで個別承認なしに行える操作は上記の列�
 - Issue／Pull Requestの作成、merge、close、reopen、commentの削除、boardの`Status`を`Done`にする操作
 - 上記の承認不要の列挙にない外部serviceへの書き込み
 - 既に依頼されていない破壊的な削除
-- 共有branch（`main`／`develop`）の履歴書き換え。**自分の未push・未mergeのbranchでのrebaseは含まない**（[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」）
 - `unsafe`の導入
 - 安全境界またはsecurity境界の縮小
+
+共有branchの履歴書き換えとforce pushは、確認で許す操作ではない。[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」が持つ。
 
 ### AIが影響する操作を停止する条件
 
@@ -231,8 +232,8 @@ hotfix/<issue>-<short-name>
 
 一つのbranchを、一Issue、一つのreview可能な目的に絞る。
 
-**共有branch（`main`／`develop`）の履歴を書き換えない。**他者がpullした可能性のあるbranchも共有として扱う。
-判断に迷うものは共有として扱う。
+共有branchは`main`と`develop`である。他者がpullした可能性のあるbranchと、判断に迷うものも共有として扱う。
+共有branchで行わない操作は[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」が持つ。
 
 `main`から緊急hotfixを行った場合は、同じ修正を直ちに`develop`にも取り込む。
 詳細は[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)を参照する。
@@ -380,13 +381,9 @@ Servoの行は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md
 
 初回通電、初回サーボ動作、動作範囲拡張、電源・GPIO変更後のtestでは、人間がactuator電源を切れる状態にする。
 
-**配線を変えたら、記録だけで終わらせず、同じPull Requestでブレッドボード配線図（`hardware/breadboard/layout.svg`）も更新する**（`hardware/README.md`）。**図は最終的な配線を描く。測定のためだけの一時配線は描かない。**そのPull Requestは、下の`Wiring-Figure: not-applicable <理由>`で通す。配線図は3つ（`hardware/breadboard/layout.svg`、`hardware/universal-board/`の電源の基板の図、`hardware/overview/layout.svg`）である（電源の基板の図は`plan-front.svg`・`plan-back.svg`の計画で、完成図は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で現物と照合して作る。`overview`は#512で回路図のnetlistから生成する）。`docs/hardware/experiment-log.md`の`Wiring revision`の行を追加・変更し、配線図を更新しないPull Requestは、`Wiring figure sync` workflow（`scripts/check_wiring_figure_sync.py`）が落とす。この検査は、base が`develop`のPull Requestだけで走る。配線を変えていない試験の記録など、図に関係しない場合だけ、Pull Request本文に次の1行を書く。**コロンが要る。**commit messageは読まない。理由は10字以上が要り、名前と値の正本は`scripts/check_wiring_figure_sync.py`である。
+**配線を変えたら、同じPull Requestでブレッドボード配線図も更新する**（`hardware/README.md`）。**図は最終的な配線を描く。測定のためだけの一時配線は描かない。**ブレッドボードの配置は`hardware/breadboard-rebuild/generate.py`のデータで変え、`layout.svg`と`wiring-table.md`を生成し直して`hardware/breadboard/layout.svg`へ写す。生成物が生成し直した内容と一致しないPull Request、写しが一致しないPull Requestは、`Wiring figure sync` workflowが落とす。この検査は、base が`develop`のPull Requestだけで走る。配線図は3つ（`hardware/breadboard/layout.svg`、`hardware/universal-board/`の電源の基板の図、`hardware/overview/layout.svg`）である（電源の基板の図は`plan-front.svg`・`plan-back.svg`の計画で、完成図は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で現物と照合して作る。`overview`は#512で回路図のnetlistから生成する）。
 
-```text
-Wiring-Figure: not-applicable <配線を変えていない理由>
-```
-
-**検査は字句だけで、図の内容が記録と合っているかは判定しない。**照合は人が行う。
+**検査は生成物と写しの一致だけで、データが現物の配線と合っているかは判定しない。**照合は人が行う。
 
 ## 文書
 
@@ -407,7 +404,7 @@ Wiring-Figure: not-applicable <配線を変えていない理由>
 複数componentに影響する判断や、戻すコストが高い判断、projectの慣例を定める判断は、label `type:decision` のIssueに書いてcloseする（[#904](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/904)でADRをやめた）。
 現在の状態は正本へ集約し、日付付きの根拠・実験・訂正は履歴として参照する。
 TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
-本書の[過去事例](docs/runbooks/contributing-history.md)は現在の手順と分けて読む。
+本書の[過去事例](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/runbooks/contributing-history.md)は現在の手順と分けて読む。
 
 ### 文書言語
 
@@ -587,7 +584,7 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - 変更は小さく保つ。見やすく、直しやすく、戻しやすくするためである。
 - 作業者がbuild・test・lintを走らせ、その出力をPull Request本文に示す。
 - 新しいcontextのsubagent（`.claude/agents/fresh-context-reviewer.md`）か`/code-review`で差分をレビューする。
-  subagentは`Bash`を持たずgitを使えないため、呼ぶ側がbaseとの差分を
+  subagentは`Bash`を持たずgitを使えないため、呼ぶ側がbaseとの差分（2巡目からは前の巡のheadからの差分も）を
   作業ツリーの外のfileに書き出し、そのpathを渡す。置き場所はセッションのscratchpadにする（subagentが許可なしで読める。ほかの場所は許可を求められ、backgroundのsubagentでは拒否されうる）。
   作業ツリーはレビューするheadと同じcommitにしておく。レビューの前に、呼ぶ側が`git status --porcelain --untracked-files=all`で、未commitの変更（staged、unstaged、追跡の外）が無いことを確かめる（subagentも`/code-review`も周りのコードを作業ツリーから読むので、未commitの変更があるとcommitと違う中身を読む）。
   差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を
@@ -601,17 +598,16 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 - **`/code-review`には`--max-findings all`を付ける。**付けないと件数の上限で切られ、残りの指摘が出ない。
 - 1巡は、レビューを1回走らせ、その指摘を直すまでとする。巡を重ねるのは危険度の高い変更でよく、
   すべてのPull Requestでは要らない。
-- **レビューの記録は、最後のcommitまで途切れずにつなぐ**（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの9）。
+- **レビューの記録は、最後のcommitまで途切れずにつなぐ**。
   - commitしてから、`/code-review`をsubagent（fork）の中で、範囲`A..B`を明示して走らせる。
     Aは前の記録の終わりのSHA（初回はPull Requestのbaseとのmerge-base）、BはHEADである。
     範囲は1回に1つだけ書く。`...`（3点）とPR番号での実行は記録に数えない。
-    **範囲は前の記録の終わりからつなぐ。**baseからの全体で走らせ直しても、見るのは全体の差分になる。
-    forkへの依頼の文に書いた注文（「指摘はこの範囲だけ」など）は、`/code-review`には届かない。
-    `/code-review`に渡るのは引数だけである（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)）。
+    **乗せ直した後（`develop`のmergeも同じ）は、新しいmerge-baseからheadまでを1回走らせてつなぐ。**
+    `/code-review`に渡るのは引数だけで、forkへの依頼の文の注文（「指摘はこの範囲だけ」など）は届かない。
   - **ターミナルのセッションは、`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する。**
     付けないと、forkの中の`/code-review`がbackgroundで走る。Skillの結果がレビューの報告ではなく起動の
     知らせになり、記録に数えられない。`scripts/hooks/review_record.py`は、範囲`A..B`を渡したその形の実行を、始める前に止める。
-    desktopのCode tabのセッションは、付けなくても待つ形で走る（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)）。
+    desktopのCode tabのセッションは、付けなくても待つ形で走る。
     付けたセッションでは、Bashの`run_in_background`とbackgroundのsubagentが使えない。
   - **mainの文脈での実行と、ユーザーが打った`/code-review`は記録に数えない。**hookに
     `agent_id`も結果も届かず、レビューが終わったかを知る手段が無いためである。
@@ -633,11 +629,10 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
     含み、範囲の終わりが昇格の範囲のcommitである記録があるときだけ通す（終わりが範囲の外の記録は数えない）。
   - **限界：**hookは、subagentが範囲の全部を実際に読んだかまでは確かめない。logへの書き込みを
     止めるのはうっかりの書き込みだけで、名前を組み立てるscriptを走らせるか、記録のhookに偽の入力を
-    流せば記録を偽れる（意図的な偽りは前提にしない）。所有者が画面から
-    mergeする経路はhookを通らず、CIは本文に書いた範囲を信じるしかない。CIはPull Request側の
-    workflowの版で動くので、workflowを書き換えたPull Requestは自分の検査を変えられる
-    （`.github/`は慎重に扱うpathなので、所有者の承認が要る）。hookが時間切れになると、
-    止める側に倒れない。rebaseすると前の範囲のSHAがheadの祖先でなくなり、つながらなくなる（レビューし直す）。
+    流せば記録を偽れる。所有者が画面から
+    mergeする経路はhookを通らない。CIはPull Request側の
+    workflowの版で動くので、workflowを書き換えたPull Requestは自分の検査を変えられる。
+    hookが時間切れになると、止める側に倒れない。
   - **hookが読まない呼び出し方：**hookはうっかりを防ぐもので、意図的な迂回は前提にしない。
     別のshell（`bash -c`、`pwsh -Command`、`cmd /c`など）に渡したcommandは、検査が呼び出しとして
     読み解かないので、通りうる。`GH`や`gh.exe`と書いた呼び出しも`gh`として読まないので、それでghが
@@ -655,9 +650,8 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
 
 - **CI（lint、test、build）が通らない間はmergeしない。**`develop`と`main`のbranch protectionに
   required status checksを置いている（所有者の規則。[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの8）。
-  required にしているのは、pathで絞らないcheckだけである（どのcheckかは[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-  pathで絞っているPages・Hostのcheckはrequiredでないので、赤でもGitHubはmergeを止めない。赤のままmergeしない。
-  Firmwareのcheckは、`develop`と`main`のどちらでもrequiredである。
+  どのcheckがrequiredかは[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)が持つ。
+  requiredでないcheckは、赤でもGitHubはmergeを止めない。赤のままmergeしない。
   `main`は`enforce_admins`が`false`なので、管理者はrequiredのcheckが通らなくてもmergeできる。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
   `--comment`は、作業者が見る前にすべての指摘を公開の行に投稿するので、[SECURITY.md](SECURITY.md)が
@@ -778,7 +772,6 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
   `hardware/DeskCat.kicad_sym`、`hardware/DeskCat.pretty/`、`hardware/fp-lib-table`、`hardware/sym-lib-table`
 - 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、`hardware/breadboard/`、
   `hardware/breadboard-rebuild/`、`hardware/universal-board/`
-- 配線図の検査：`scripts/check_wiring_figure_sync.py`
 - 筐体のモデル（首の隙間、頭の大きさ、線の通り道。頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
@@ -788,19 +781,15 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 
 ### Merge前の確認
 
-**未解決のreview threadが0件であることを確認するまでmergeしない。**
-base が`develop`でも`main`でも適用する。
+**未解決のreview threadを残してmergeしない。**数え方はbaseで分ける。
 
-**これはGitHubが強制する。**`main`と`develop`の双方でbranch protectionの
-`Require conversation resolution before merging`を有効にしている（2026-08-10 設定・動作確認済み。
-[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-未解決threadが1件でもあれば`mergeStateStatus`が`BLOCKED`になり、mergeできない。
-**手作業でthreadを数える必要はない。**
+- **base が`develop`では、GitHubに任せる。手作業でthreadを数える必要はない。**`develop`はbranch protectionの
+  `Require conversation resolution before merging`を管理者にも強制しており、未解決threadが1件でもあれば
+  `mergeStateStatus`が`BLOCKED`になる（[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
+- **base が`main`のPull Requestでは、昇格に限らず、merge前に[preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md#merge前)で0件を確かめる。**
+  `main`は`enforce_admins`が`false`であり、管理者は`BLOCKED`のままmergeできる。
 
-**ただし`main`で強制されるのは管理者以外である。**`develop`は`enforce_admins`を`true`にしており管理者にも強制するが、
-`main`は`false`である（[Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)）。
-`main`では管理者は`BLOCKED`のままmergeできる。**未解決を残してmergeしない。**範囲外の指摘はPre-existingとして
-追跡Issueへ回してからresolveする（[指摘の重さと扱い](#指摘の重さと扱い)）。
+範囲外の指摘はPre-existingとして追跡Issueへ回してからresolveする（[指摘の重さと扱い](#指摘の重さと扱い)）。
 
 **threadは、直すか、理由を書いてresolveする。**理由を書かずにresolveしない。
 ただし、SECURITY.mdが公開しないとする中身を含む指摘は、追跡Issueへ回さず、理由も書かない
@@ -917,14 +906,14 @@ headが`Review skipped`でも通る。base `main`の昇格も同じ検査を受�
 
 #### 昇格Pull Requestでの手動reviewと未解決thread
 
-**base が`main`のPull Request（`develop`からの昇格）について定める。**
+**base が`main`のPull Request（[Merge前の確認](#merge前の確認)と同じ）について定める。3〜5は昇格（headが`develop`）だけに当たり、6は`hotfix/`ではheadをそのbranchにする。**
 定めが無かったため、[#316](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/316)で
 手動reviewを2回投げる違反と、未解決を残してmergeしかける判断が起きた（追跡は[#327](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/327)）。
 
 **1. 昇格も、範囲が[慎重に扱う path](#慎重に扱う-path)に触れるときに手動reviewの対象である。**ほかのPull Requestと同じ条件であり、merge前のhookも昇格に同じ条件で掛かる。
 **回数は[手動依頼の手順](#手動で依頼する前に状態を確認する)のとおりで、昇格も例外ではない。**
 
-**2. 未解決threadを残してmergeしない。**`main`をbaseとするmerge済みPull Request 18本を全数走査した結果、
+**2. 未解決threadは[Merge前の確認](#merge前の確認)に従う。**`main`をbaseとするmerge済みPull Request 18本を全数走査した結果、
 `Require conversation resolution before merging`の強制後（2026-08-10）の13本は
 **すべて未解決0件**である（#316自身を含む。2026-09-03時点の実測）。未解決を残した2本（#32／#52）は強制より前であり、
 [Repository設定](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.github/REPOSITORY_SETTINGS.md)が「導入の契機は#40で未解決thread 1件を
@@ -949,7 +938,7 @@ headは`develop`であり、**`develop`へcommitが入るとPull Requestのhead�
 **Pull Requestを作り直した回数ではない。**昇格の差分は1回のreviewで閉じないが、
 それは投げ直す理由にならない。**枠は1件/時であり、待ち時間も同じだけ積む。**
 
-[昇格PRを作り直した経緯](docs/runbooks/contributing-history.md#昇格prを作り直した経緯)を参照する。AI同士で受け渡した指示も正本と照合する。
+[昇格PRを作り直した経緯](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/runbooks/contributing-history.md#昇格prを作り直した経緯)を参照する。AI同士で受け渡した指示も正本と照合する。
 
 **5. 昇格Pull Requestを作るのは、範囲が確定してからである。**上の3で立てたIssueが
 すべて`develop`へ入った後に作る。
@@ -1095,7 +1084,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 
 - **`--base`の値そのもの。**存在するかだけを見る。`develop`と書くべきか`main`と
   書くべきかはそのPull Requestの目的で決まり、字句からは読めない。
-  **`--base main`は昇格では正しく、日常のPull Requestでは誤りである。**
+  **`--base main`は昇格と`hotfix/`でだけ正しい**（[Branches](#branches)）。
   hookが直すのは「省略して既定の`main`になる」であって、選び間違いではない
   （2026-08-28に[PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)が
   base `main`で作られ、変更まで1時間17分かかった）。
@@ -1259,7 +1248,6 @@ Issue本文）に残るべきものは、成果物へ書く。**報告と成果�
 - `.env`、資格情報、token、秘密鍵をcommitしない。
 - commit前にstage対象pathとdiffを確認する。
 - build生成物をcommitしない。
-- **共有branch（`main`／`develop`）へforce pushしない。**自分の未push・未mergeのbranchでは使ってよい（[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」）。
 - 許可なく第三者参考資料を公開しない。ローカルで提供された参考資料は、再配布が明示的に許可されていない限り公開しない。
 - 永続文書に個人のローカルpathを書かない。
 - 外部のsource、font、image、design assetの出所とlicenseを確かめる。
