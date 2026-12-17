@@ -32,7 +32,7 @@
 //! `DISP-01`追加接続の手順が、完了の証拠としてこれらの行を挙げているためである。bring-upを終えた印の
 //! `display_bringup_done`は、同手順の手順9の完了の証拠には挙がっていない。
 //!
-//! **どちらの行の`elapsed_us`も、1回で描き切ったときの値（`docs/hardware/experiment-log.md`の
+//! **どちらの行の`elapsed_us`も、1回で描き切ったときの値（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の
 //! `EXP-016`〜`EXP-018`）と直接比べない。**
 //!
 //! **失敗したときの振る舞いは次のとおりである**（`docs/hardware/power-budget.md`の
@@ -76,7 +76,7 @@
 //! である（[#13の判断(2)](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5860773100)）。
 //! この向きでpanelを撮り、`J2`のheaderを写真に入れる。`origin`が左上、`x_end`が右上、`y_end`が
 //! 左下、`far`が右下にあり、実線が右へ、破線が下へ伸びていれば、論理の四隅が物理の四隅と
-//! 一致している（`docs/hardware/experiment-log.md`の`EXP-018`）。向きの値の決め方（MADCTLの`MV`を
+//! 一致している（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-018`）。向きの値の決め方（MADCTLの`MV`を
 //! 0にして生の座標を描き、線の伸びる向きから`MY`／`MX`を読む。§9.3 p.208の表による）は`EXP-018`に
 //! ある。
 //!

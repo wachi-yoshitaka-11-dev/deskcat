@@ -116,7 +116,9 @@ pub use debug::{
 };
 pub use decimation::OutputDecimator;
 pub use dedup::{DedupOutcome, MotionDedup};
-pub use dispatch::{DebugRefusal, MotionDecision, MotionDispatch, MotionSession};
+pub use dispatch::{
+    DebugRefusal, MotionDecision, MotionDispatch, MotionSession, stop_on_new_session,
+};
 pub use limiter::{
     AdmittedTarget, Applied, CommandSource, Limiter, MotionCatalog, MotionRequest, Rejection,
     Setpoint,

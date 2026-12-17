@@ -75,6 +75,9 @@ pub struct ServoPath<'d> {
     counters_at_stop: LimiterCounters,
     /// `stop`の失敗の記録。失敗している間は、`stop`を成功するまで試し直す。
     stop_latch: StopLatch,
+    /// `admit`が一度でも`Ok`を返したか。立てるのは`admit`の`Ok`の所だけで、戻す経路は無い
+    /// （ESP32の起動し直しでだけ消える）。新しいPi sessionで止めるかの判定に使う。
+    has_admitted: bool,
 }
 
 impl<'d> ServoPath<'d> {
@@ -85,7 +88,15 @@ impl<'d> ServoPath<'d> {
             state: State::Running(servo),
             counters_at_stop: LimiterCounters::default(),
             stop_latch: StopLatch::new(),
+            has_admitted: false,
         }
+    }
+
+    /// `admit`が一度でも`Ok`を返したか（Piと出力の口のdebugの経路を問わない）。一度も無ければ、
+    /// 出力は一度も動いていない。
+    #[must_use]
+    pub fn has_admitted(&self) -> bool {
+        self.has_admitted
     }
 
     /// `stop`の後か。
@@ -110,7 +121,11 @@ impl<'d> ServoPath<'d> {
 impl MotionSink for ServoPath<'_> {
     fn admit(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {
         match &mut self.state {
-            State::Running(servo) => servo.admit(request),
+            State::Running(servo) => {
+                let admitted = servo.admit(request);
+                self.has_admitted |= admitted.is_ok();
+                admitted
+            }
             // `stop`の後は新しい動作を始めない。
             State::Stopped(_) | State::Taken => Err(Rejection::Busy),
         }

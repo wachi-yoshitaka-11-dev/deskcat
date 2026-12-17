@@ -235,8 +235,8 @@ impl Boot {
 
 /// `hello`の`reason`（§5.1）。
 ///
-/// `reason`と`sid`の整合（`startup`は新しい`sid`、`port_reopen`／`resync`は現在の`sid`）は
-/// session stateを持つ受信側が判定する。この型は列挙値だけを保証する。
+/// `reason`と`sid`の整合は、session stateを持つ受信側が判定する。ESP32が受理するのは`startup`だけで、
+/// `port_reopen`と`resync`は拒否する（[`crate::protocol::PiSession`]）。この型は列挙値だけを保証する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]

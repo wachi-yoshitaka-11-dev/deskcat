@@ -32,7 +32,7 @@
 //!
 //! - **実portを開いての確認。**このmoduleの検証はhost（VM）上であり、擬似端末
 //!   （`SerialPort::pair`）までである。実機でのdevice名の確定（Pi側は`/dev/serial0`を使う。
-//!   Piでは`ttyAMA0`を指すことを確かめた（`docs/hardware/experiment-log.md`の`EXP-020`）。
+//!   Piでは`ttyAMA0`を指すことを確かめた（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`）。
 //!   開けることとUARTでの通信は確かめていない。`docs/hardware/gpio-assignment.md`の`Pi側の設定`）と、実機での
 //!   read／write、切断、再接続、partial I/Oの確認
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
@@ -41,9 +41,6 @@
 //! - **単位時間あたりの受理上限、session遷移budget、cooldown。**`PROTO-TBD-012`が
 //!   未確定であり、値を推測しない。[`PeerSession`]はこれらのbudgetに依存しない
 //!   部分だけを扱う（`peer`モジュールのdoc参照）
-//! - **serial portを開き直しただけの状態同期**（§10.2、`hello(reason: port_reopen)`
-//!   経由）。§10.1（ESP32再起動）とは別の経路であり、2026-09-21時点でこれを要求する
-//!   受け入れ条件はどのopen Issueにも無い
 //!
 //! # 暫定値について
 //!
@@ -89,7 +86,7 @@ pub mod transport;
 
 pub use config::{ConfigError, DuplicatePolicy, ReconnectPolicy, RetryPolicy, SerialConfig};
 pub use coordinator::{Received, RetryOutcome, handle_boot, handle_frame, retry_due_requests};
-pub use device::SerialDevice;
+pub use device::{PORT_LOCKED_EXIT, SerialDevice};
 pub use duplicate::{DuplicateHistory, Lookup};
 pub use ids::{IdAllocator, IdSpaceExhausted};
 pub use outbox::{Enqueued, Outbox};

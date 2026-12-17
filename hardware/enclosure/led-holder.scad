@@ -1,17 +1,17 @@
 // LED の押さえの部品（#829 作業リスト4 の B。二重の筒の形）。寸法は params.scad の「LED の押さえの部品」の節。
-// 組（赤・白）ごとに、胴の前の壁の筒の外へはまる指3本（外の筒）と、LED の胴の後ろ（白）・つば（赤）に嵌まる穴を持つ
+// 組（赤・白）ごとに、胴の前の壁の筒の外へはまる指3本（外の筒）と、LED の胴の後ろ（白）に嵌まる穴・つば（赤）が通る穴を持つ
 // 内の筒と、裏の板を持つ。穴の後ろの端の輪は後ろへの止め。2組は、裏の板の上から前へ伸びる細い橋（コの字）でつなぐ。
-// LED の脚は、輪と裏の板の穴を通す。赤の穴の径（RED_BORE）だけ違う3つを刷り、留まる1つを使う。
+// LED の脚は、輪と裏の板の穴を通す。
 // 座標は胴の内側（params.scad。y は前の壁の内側から後ろが正）。刷るときは裏の板の後ろの面を下にする（筒の軸が縦）。
 //
-// 出力（赤の穴の径ごとに1つ。file 名の r59 は 5.9）：
-//   openscad -D 'PART="holder"' -D RED_BORE=5.9 -o led-holder-r59.stl led-holder.scad
+// 出力：
+//   openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
 include <params.scad>
 
 PART = "holder";
-RED_BORE = 6.0;  // 赤の穴の設計の径。LED_CLIP_BORE_RED のどれか
+RED_BORE = 6.4;  // 赤の穴の設計の径。LED_CLIP_BORE_RED のどれか
 $fn = 96;
-assert(abs(round(RED_BORE * 10) - RED_BORE * 10) < 1e-6 && RED_BORE / 2 <= led_clip_tube_r() - LED_CLIP_TUBE_GAP,
+assert(abs(round(RED_BORE * 10) - RED_BORE * 10) < 1e-6 && (LED_CLIP_RED_WINDOW || RED_BORE / 2 <= led_clip_tube_r() - LED_CLIP_TUBE_GAP + 1e-6),
        str("RED_BORE が 0.1 刻みでないか、指の下の内の筒の肉が薄くなる：", RED_BORE));
 assert(len([for (b = LED_CLIP_BORE_RED) if (abs(b - RED_BORE) < 1e-6) b]) == 1, str("RED_BORE が LED_CLIP_BORE_RED に無い：", RED_BORE));
 
@@ -55,7 +55,9 @@ module led_clip_unit(lx, s) {
                 ac = (s > 0 ? 0 : 180) + (s > 0 ? a : -a);
                 difference() {
                     led_clip_wedge(ac, LED_CLIP_FINGER_W + 2 * sa, LED_CLIP_TUBE_Y - 1, y0, 2 * ro);
-                    translate([0, LED_CLIP_TUBE_Y - 2, 0]) rotate([-90, 0, 0]) cylinder(r = tr, h = y0 - LED_CLIP_TUBE_Y + 3);
+                    // 赤で LED_CLIP_RED_WINDOW のときは、穴の区間（輪の前の面より前）の指の下を抜く（窓）
+                    yw = (s > 0 && LED_CLIP_RED_WINDOW) ? LED_CLIP_RING_Y : LED_CLIP_TUBE_Y - 2;
+                    translate([0, yw, 0]) rotate([-90, 0, 0]) cylinder(r = tr, h = y0 - yw + 1);
                 }
             }
             translate([0, LED_CLIP_TUBE_Y - 0.01, 0]) rotate([-90, 0, 0]) cylinder(d = bore, h = LED_CLIP_RING_Y - LED_CLIP_TUBE_Y + 0.01);

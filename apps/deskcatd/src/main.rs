@@ -7,7 +7,7 @@
 //! |---|---|
 //! | `--help` | 0 |
 //! | 引数の誤り（UTF-8でない引数を含む）、`sid`を選べない、設定が不正（baudの0を含む） | 1 |
-//! | `SerialDevice::open`に失敗した（**再接続しない**） | 75 |
+//! | `SerialDevice::open`に失敗した（別の実行体がportのlockを持っている場合を含む。**再接続しない**） | 75 |
 //! | `Daemon`が終了を求めた | `ExitReason::exit_code`（75か1） |
 //! | **起動の期限を過ぎた**（sessionの確立と`hello`の結果がそろわない） | 75（`EXIT_SESSION_REDO`） |
 //!

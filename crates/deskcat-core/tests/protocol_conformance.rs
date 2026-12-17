@@ -237,6 +237,77 @@ fn valid_fixtures_decode_when_split_at_every_byte_boundary() {
     }
 }
 
+/// 名前で引いたvalid fixtureの行。
+fn valid_line(name: &str) -> String {
+    valid_doc()
+        .cases
+        .into_iter()
+        .find(|case| case.name == name)
+        .unwrap_or_else(|| panic!("valid.jsonに{name}が無い"))
+        .line
+}
+
+/// 行末の改行（LFまたはCRLF）を除いた本体。
+fn body_of(line: &str) -> &str {
+    line.trim_end_matches('\n').trim_end_matches('\r')
+}
+
+/// 前のprocessが書き終えなかった行の切れ端が、次のprocessの`hello`の頭に付いても、
+/// その行はframeにならず拒否され、後に続く行は正しく取り出せる。
+///
+/// すべてのvalid fixtureの、空でないすべての真の前置きで確かめる。
+#[test]
+fn a_torn_line_joined_to_a_hello_is_rejected_not_decoded() {
+    let hello = valid_line("hello_startup");
+    let ping = valid_line("ping");
+    let expected_ping = decode_line(&ping).expect("pingは正しい行である");
+
+    for case in valid_doc().cases {
+        let body = body_of(&case.line).as_bytes();
+        for cut in 1..body.len() {
+            let mut input = body[..cut].to_vec();
+            input.extend_from_slice(hello.as_bytes());
+            input.extend_from_slice(ping.as_bytes());
+
+            let mut receiver = LineReceiver::with_protocol_limit();
+            match receive(&mut receiver, &input).as_slice() {
+                [Outcome::Rejected(_), Outcome::Frame(frame)] => {
+                    assert_eq!(*frame, expected_ping, "{}: cut {cut}", case.name);
+                }
+                other => panic!("{}: cut {cut}: {other:?}", case.name),
+            }
+            assert_eq!(receiver.pending(), 0, "{}: cut {cut}", case.name);
+        }
+    }
+}
+
+/// 切れ端と`hello`をつないだ行が行長の上限を超えても、拒否であってframeにはならない。
+#[test]
+fn an_oversize_torn_line_is_rejected_not_executed() {
+    let long = valid_line("show_text_at_byte_limit");
+    let body = body_of(&long).as_bytes();
+    let hello = valid_line("hello_startup");
+    let ping = valid_line("ping");
+    let torn = &body[..body.len() - 1];
+    assert!(
+        torn.len() + hello.len() > limits::MAX_LINE_BYTES,
+        "この台本は上限を超える行を作る"
+    );
+
+    let mut input = torn.to_vec();
+    input.extend_from_slice(hello.as_bytes());
+    input.extend_from_slice(ping.as_bytes());
+
+    let mut receiver = LineReceiver::with_protocol_limit();
+    match receive(&mut receiver, &input).as_slice() {
+        [Outcome::Rejected(rejection), Outcome::Frame(frame)] => {
+            assert_eq!(rejection.cause(), Cause::Oversize);
+            assert_eq!(*frame, decode_line(&ping).expect("pingは正しい行である"));
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// 1回のreadに全fixtureのlineを詰めても、順番どおりに取り出せる。
 #[test]
 fn valid_fixtures_decode_when_concatenated_into_one_read() {

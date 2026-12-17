@@ -6,13 +6,39 @@
 //! 現在のfirmwareは空catalogを渡すため、`admit`へ到達しない。
 //! 保持件数・期間は`PROTO-TBD-005`、受理budgetとreplay quotaは`PROTO-TBD-012`、
 //! command ageの拒否条件は`PROTO-TBD-013`のままである。この型は後二者を判定しない。
-//! retired `sid`の保持は`PROTO-TBD-011`であり、firmwareの`PiSession`が扱う。
+//! Piの`sid`の判定は、`hello`・`ping`・`get_status`では[`crate::protocol::PiSession`]が扱う。
+//! `play_motion`では[`MotionDispatch::handle`]も、commandの`sid`を現在のPi sessionの`sid`と照らし、
+//! 異なれば`stale_session`を返す。ESP32の`boot`がACKされていない間（`boot_established`が偽）も
+//! `stale_session`で拒む。
 
 use crate::protocol::{DuplicatePolicy, ErrorCode, PlayMotion};
 
 use crate::safety::{
-    CommandSource, DedupOutcome, MotionCatalog, MotionDedup, MotionRequest, Rejection,
+    CommandSource, DedupOutcome, Drive, MotionCatalog, MotionDedup, MotionRequest, Rejection,
 };
+
+/// 新しいPi sessionの確立で、旧sessionの履歴を捨てる。`drive.stop()`を呼ぶのは、**別のsessionを置き換え、
+/// かつ出力の口がこれまでに一度でもmotionを受けた（`admit`が`Ok`を返した）とき**だけである。
+///
+/// `replaced`は[`crate::protocol::HelloOutcome::Established`]の`replaced`（置き換えた直前のPi `sid`）を渡す。
+/// `drive_has_admitted`は、出力の口が一度でもmotionを受けたか（Piとdebugの経路を問わない）を渡す。
+/// - 起動後の最初の確立（`replaced`が`None`）では止めない。止めると、servoが一度も動けなくなる。
+/// - 一度もmotionを受けていなければ、出力は動いていない。止めると、ESP32を起動し直した直後にPiの実行体が
+///   入れ替わる順（再開の`hello`の後に新しい`boot`を見て終わり、起こし直される）で、servoが止まったままになる。
+///
+/// 止めた後に新しいmotionを受けないのは、出力の口（`Drive`を実装する側）の`admit`が持つ。
+/// firmwareの`ServoPath`は`stop`の後に戻らず、ESP32を起動し直すまで動かない（通信断の後と同じ）。
+/// **`stop`の失敗は握りつぶさず返す**（試し直しは呼び出し側の`StopLatch`）。止めなかったときは`None`。
+#[must_use = "止めの失敗を握りつぶさず、logへ残して試し直す"]
+pub fn stop_on_new_session<D: Drive>(
+    dispatch: &mut MotionDispatch,
+    drive: &mut D,
+    replaced: Option<u32>,
+    drive_has_admitted: bool,
+) -> Option<Result<(), D::StopError>> {
+    dispatch.on_new_session();
+    (replaced.is_some() && drive_has_admitted).then(|| drive.stop())
+}
 
 /// Pi sessionと`ESP32` bootの現在状態。firmwareが受信ごとに渡す。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

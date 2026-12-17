@@ -45,7 +45,7 @@
 //! （`DOUT` が読めていないとき（線が駆動されていない、つながっていない）に、期待どおりの idle と区別するため）。
 //! **実機で動かしたのは、`touch-sample-14` の `EXP-038`（develop `79f29ea`）と `EXP-041`（develop `b9a04e8`）の版、`touch-lcd-14` の `EXP-041` の版である**
 //! （どれも touch 用 5 本を足した配線で、SPI の失敗なしに `touch_raw` と `touch_window` が出た。`EXP-041` の版は `T_IRQ` の変化と `MARK` の log、
-//! `crate::spi_port` の bus の持ち方を含む。`touch-lcd-14` は LCD を描きながら 157 秒読み、`touch_spi_errors_total=0`。`docs/hardware/experiment-log.md`）。
+//! `crate::spi_port` の bus の持ち方を含む。`touch-lcd-14` は LCD を描きながら 157 秒読み、`touch_spi_errors_total=0`。<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>）。
 //! 24 clock の転送での bit 位置（`deskcat_core::sensor::touch::decode_12bit`）と、`T_CS` が High の間 `T_DO` が線を駆動しないことは未確認である。
 //! `T_IRQ` の level と X/Y/Z の値の関係は、`EXP-038` の観測（`irq_low=1` の 201 sample と idle の sample）に限り、一般化していない。
 //! `T_IRQ` は poll で読み、ISR は使わない（資料は、制御 byte を送る間は `PENIRQ` が無効になるため、割り込みを mask するよう勧める）。
@@ -110,7 +110,7 @@ const MARK_THREAD_STACK_BYTES: usize = 6144;
 /// 製品 build の撫での判定（[`StrokeDetector`]）に渡す値。**MVP の値として採った**（採った根拠と日は `docs/hardware/tbd-register.md` の `HW-TBD-012`）。
 /// 触覚の感度は安全要件の 5 項目に効かない（外れても誤検出か見逃しになるだけで、何も壊れない。`deskcat_core::sensor::touch` の module doc）。値の置き場はここで、`deskcat_core::sensor::touch` は値を持たない。
 ///
-/// `pressure` には `Z1` の raw 値をそのまま使う。根拠は `EXP-038` と `EXP-041`（`docs/hardware/experiment-log.md`）の観測である：`EXP-038` の idle の `z1` は
+/// `pressure` には `Z1` の raw 値をそのまま使う。根拠は `EXP-038` と `EXP-041`（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>）の観測である：`EXP-038` の idle の `z1` は
 /// 0〜69（A・C の窓）、`irq_low=1` の塊 9 個のうち 8 個の `z1` は 213 以上で、残る 1 個は 1 sample で `z1`=2（`x`=0、`y`=4095）だった。`EXP-041` の五点の `z1` の中央値は 342〜2251。
 /// 移動量は隣り合う sample の `|Δx| + |Δy|` を足していくので、押したまま動かさなくても揺れが積もり、長押しが撫でと判定されうる
 /// （`EXP-038` の塊 1 は、167 sample の間に `x` が 3367〜3653 の範囲で揺れた）。誤検出の側の誤りである。
