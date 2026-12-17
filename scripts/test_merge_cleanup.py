@@ -83,13 +83,13 @@ class MainTest(unittest.TestCase):
         self.assertIn("2026-12-18", files["comment-9.md"])  # JST
         self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
         self.assertIn("journal-9.local.json", out)
-        self.assertIn("cmp -s - ", out)
+        self.assertLess(out.index("cmp -s "), out.index("github_metadata.py apply"))
         self.assertIn("gh issue edit 5 --repo", out)
         self.assertIn("diff --quiet HEAD --", out)
         self.assertIn("merge --ff-only FETCH_HEAD", out)
         self.assertNotIn("cd ", out)
         block = out.split("\n\n", 1)[1].strip().split("\n")
-        self.assertEqual(len(block), 5)
+        self.assertEqual(len(block), 6)
         self.assertTrue(all(line.endswith(" &&") for line in block[:-1]))
 
     def test_missing_item_writes_nothing(self):

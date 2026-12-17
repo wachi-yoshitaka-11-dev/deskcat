@@ -7,7 +7,9 @@ hookがそのcommandを見る。
 
 - Pull Requestがまだmergeされていなければ、承認のコメントとmergeのcommandを、
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
-- mergeされていれば、次の4つを表示する。
+- mergeされていれば、次を1つの`&&`の鎖で表示する。失敗した所で止まり、exitは0でない。
+  fileの名前はPRの番号ごとに分ける。
+  0. Issueの本文が読んだときから変わっていないかを比べる（書き込みの前）
   1. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
   2. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
   3. 済んだことのコメント（`gh issue comment --body-file`）
@@ -86,7 +88,7 @@ def merge_commands(pr):
 def paths(out, number):
     """PRごとに別の名前にする。別のPRのjournalを読ませない。"""
     return {name: out / f"{name}-{number}{ext}" for name, ext in (
-        ("plan", ".local.json"), ("journal", ".local.json"), ("orig-body", ".txt"),
+        ("plan", ".local.json"), ("journal", ".local.json"), ("orig-body", ".txt"), ("now-body", ".txt"),
         ("issue-body", ".md"), ("comment", ".md"))}
 
 
@@ -100,8 +102,9 @@ def cleanup_commands(pr, issue, out, top):
           f" || {{ echo 'ff を止めた：上の checkout に未 commit の変更があるか、branch が違うか、ff できない'; false; }}; }}")
     changed = "{ echo 'Issue の本文が読んだ後に変わった。走らせ直す'; false; }"
     return " &&\n".join([
+        f"gh issue view {issue} --repo {REPO} --json body --jq .body > {f['now-body']}",
+        f"{{ cmp -s {f['now-body']} {f['orig-body']} || {changed}; }}",
         f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
-        f"{{ gh issue view {issue} --repo {REPO} --json body --jq .body | cmp -s - {f['orig-body']} || {changed}; }}",
         f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
         ff,
