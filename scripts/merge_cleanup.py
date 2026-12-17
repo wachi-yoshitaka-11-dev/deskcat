@@ -8,12 +8,13 @@ hookがそのcommandを見る。
 - Pull Requestがまだmergeされていなければ、承認のコメントとmergeのcommandを、
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
 - mergeされていれば、次を1つの`&&`の鎖で表示する。失敗した所で止まり、exitは0でない。
-  fileの名前はPRの番号ごとに分ける。
-  0. Issueの本文が読んだときから変わっていないかを比べる（書き込みの前）
-  1. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
-  2. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
-  3. 済んだことのコメント（`gh issue comment --body-file`）
-  4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ。できなければ止めて知らせる）
+  fileの名前はPRの番号ごとに分ける。途中で落ちたら、同じblockを走らせ直せば続きから進む
+  （コメントより前の手順は、2回目には何も変えない）。
+  1. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）。直前に本文を読み、
+     読んだときの本文なら書き、チェック済みの本文なら飛ばし、どちらでもなければ止める
+  2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
+  3. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ。できなければ止めて知らせる）
+  4. 済んだことのコメント（`gh issue comment --body-file`）
 """
 
 import argparse
@@ -89,6 +90,7 @@ def paths(out, number):
     """PRごとに別の名前にする。別のPRのjournalを読ませない。"""
     return {name: out / f"{name}-{number}{ext}" for name, ext in (
         ("plan", ".local.json"), ("journal", ".local.json"), ("orig-body", ".txt"), ("now-body", ".txt"),
+        ("done-body", ".txt"),
         ("issue-body", ".md"), ("comment", ".md"))}
 
 
@@ -101,13 +103,13 @@ def cleanup_commands(pr, issue, out, top):
           f" && git -C {q(top)} merge --ff-only FETCH_HEAD"
           f" || {{ echo 'ff を止めた：上の checkout に未 commit の変更があるか、branch が違うか、ff できない'; false; }}; }}")
     changed = "{ echo 'Issue の本文が読んだ後に変わった。走らせ直す'; false; }"
+    edit = f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}"
     return " &&\n".join([
         f"gh issue view {issue} --repo {REPO} --json body --jq .body > {f['now-body']}",
-        f"{{ cmp -s {f['now-body']} {f['orig-body']} || {changed}; }}",
+        f"{{ cmp -s {f['now-body']} {f['done-body']} || {{ {{ cmp -s {f['now-body']} {f['orig-body']} || {changed}; }} && {edit}; }}; }}",
         f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
-        f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
-        f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
         ff,
+        f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
     ])
 
 
@@ -150,6 +152,7 @@ def main(argv=None):
     # `gh --jq .body`は終わりに改行を1つ足すので、比べる側にも足す。
     f["orig-body"].write_text(body + "\n", encoding="utf-8", newline="")
     f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
+    f["done-body"].write_text(new_body + "\n", encoding="utf-8", newline="")
     f["comment"].write_text(
         f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n",
         encoding="utf-8")
