@@ -80,7 +80,7 @@ def merge_commands(pr):
         "# 承認のコメントは、慎重に扱う path に触れる PR で、所有者の承認を得た後だけ",
         f"gh pr comment {pr['number']} --repo {REPO} --body {shlex.quote('承認 ' + sha)}",
         f"gh pr merge {pr['number']} --repo {REPO} {method} --subject={shlex.quote(pr['title'])}"
-        f" --body-file <本文のfile> --match-head-commit {sha}",
+        f" --body-file 本文のfileのpath --match-head-commit {sha}",
     ])
 
 
