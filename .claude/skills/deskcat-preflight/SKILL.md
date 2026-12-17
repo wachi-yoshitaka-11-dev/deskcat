@@ -1,11 +1,11 @@
 ---
 name: deskcat-preflight
-description: DeskCatの作業で、着手前・push前・merge前・merge後に機械で確かめられることを実行する。規則そのものはCONTRIBUTINGが正本であり、このskillは実行だけを持つ。作業指示書へ定型を書き写す代わりに使う。
+description: DeskCatの作業で、着手前・push前・merge前・merge後に機械で確かめられることを実行し、作業セッションへの依頼文の型を持つ。規則そのものはCONTRIBUTINGが正本であり、このskillは実行だけを持つ。作業指示書へ定型を書き写す代わりに使う。
 ---
 
 # DeskCat preflight
 
-**このskillは規則を持たない。実行だけを持つ。**
+**このskillは規則を持たない。実行と依頼文の型だけを持つ。**
 
 規則の正本は
 [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md)と
@@ -35,7 +35,7 @@ python3 scripts/issue_checklist.py <番号>
 ```text
 Issue #<番号> の作業リスト <項目>。
 「作業の受け渡し」の欄：<基点・端末・判断の出所・触ってよい範囲と触らせない PR・完了の条件>
-<縮める作業なら>「作業の受け渡し」の縮める作業の柵に従う。
+<縮める作業なら>「作業の受け渡し」の「縮める作業では」の行に従う。
 commit の後は「自己レビュー」に従う。
 3巡は AGENTS.md「レビュー役への指示」、push は「承認の区分」、承認の出所は「作業の受け渡し」、
 Co-Authored-By は「Merge方式」に従う。milestone は「起票時に設定する項目」に従う。
