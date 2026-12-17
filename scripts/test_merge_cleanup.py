@@ -44,6 +44,9 @@ class CheckItemTest(unittest.TestCase):
     def test_indented_item(self):
         self.assertIn("  - [x] 3. ", mc.check_item(BODY, "3"))
 
+    def test_crlf_line_with_only_the_id(self):
+        self.assertEqual(mc.check_item("- [ ] 4\r\n", "4"), "- [x] 4\r\n")
+
     def test_missing_or_duplicate_stops(self):
         with self.assertRaises(mc.CleanupError):
             mc.check_item(BODY, "1")  # 既にチェック済み
@@ -66,7 +69,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(files, {})
         self.assertIn(f"--match-head-commit {SHA}", out)
         self.assertIn(f"'承認 {SHA}'", out)
-        self.assertIn("--merge --subject '-x '\"'\"'q'\"'\"''", out)
+        self.assertIn("--merge --subject='-x '\"'\"'q'\"'\"''", out)
 
     def test_closed_unmerged_stops(self):
         self.assertEqual(self.call(pr("CLOSED"), "1b")[0], 2)
@@ -74,14 +77,20 @@ class MainTest(unittest.TestCase):
     def test_merged_writes_files_and_prints(self):
         code, out, _, files = self.call(pr(), "1b")
         self.assertEqual(code, 0)
-        self.assertEqual(files["issue-body.md"], BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
-        self.assertIn(MERGE, files["comment.md"])
-        self.assertIn("2026-12-18", files["comment.md"])  # JST
-        self.assertEqual(json.loads(files["plan.local.json"])["expected"], {"Target date": "@closed"})
-        self.assertIn("gh issue edit 5 --body-file", out)
+        self.assertEqual(files["issue-body-9.md"], BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
+        self.assertEqual(files["orig-body-9.txt"], BODY + "\n")
+        self.assertIn(MERGE, files["comment-9.md"])
+        self.assertIn("2026-12-18", files["comment-9.md"])  # JST
+        self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
+        self.assertIn("journal-9.local.json", out)
+        self.assertIn("cmp -s - ", out)
+        self.assertIn("gh issue edit 5 --repo", out)
+        self.assertIn("diff --quiet HEAD --", out)
         self.assertIn("merge --ff-only FETCH_HEAD", out)
-        self.assertIn("--untracked-files=no", out)
         self.assertNotIn("cd ", out)
+        block = out.split("\n\n", 1)[1].strip().split("\n")
+        self.assertEqual(len(block), 5)
+        self.assertTrue(all(line.endswith(" &&") for line in block[:-1]))
 
     def test_missing_item_writes_nothing(self):
         code, _, err, files = self.call(pr(), "7")

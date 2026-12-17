@@ -55,7 +55,7 @@ def check_item(body, item):
 
     0行か2行以上なら止める。改行の種類と他の行は変えない。
     """
-    pattern = re.compile(r"^([ \t]*[-*+][ \t]+)\[ \]([ \t]+" + re.escape(item) + r"(?:[.)．：:]|[ \t]|$))",
+    pattern = re.compile(r"^([ \t]*[-*+][ \t]+)\[ \]([ \t]+" + re.escape(item) + r"(?:[.)．：:]|[ \t]|\r?$))",
                          re.MULTILINE)
     found = pattern.findall(body)
     if len(found) != 1:
@@ -76,25 +76,34 @@ def merge_commands(pr):
     sha = pr["headRefOid"]
     method = "--squash" if pr["baseRefName"] == "develop" else "--merge"
     return "\n".join([
+        "# 承認のコメントは、慎重に扱う path に触れる PR で、所有者の承認を得た後だけ",
         f"gh pr comment {pr['number']} --body {shlex.quote('承認 ' + sha)}",
-        f"gh pr merge {pr['number']} {method} --subject {shlex.quote(pr['title'])}"
+        f"gh pr merge {pr['number']} {method} --subject={shlex.quote(pr['title'])}"
         f" --body-file <本文のfile> --match-head-commit {sha}",
     ])
 
 
-def cleanup_commands(pr, issue, item, out, top):
-    q = shlex.quote
-    plan, journal = out / "plan.local.json", out / "journal.local.json"
-    body, comment = out / "issue-body.md", out / "comment.md"
-    ff = (f"test -z \"$(git -C {q(top)} status --porcelain --untracked-files=no)\""
+def paths(out, number):
+    """PRごとに別の名前にする。別のPRのjournalを読ませない。"""
+    return {name: out / f"{name}-{number}{ext}" for name, ext in (
+        ("plan", ".local.json"), ("journal", ".local.json"), ("orig-body", ".txt"),
+        ("issue-body", ".md"), ("comment", ".md"))}
+
+
+def cleanup_commands(pr, issue, out, top):
+    """1つの`&&`の鎖にする。どこかで失敗すれば後ろは走らず、exitは0でない。"""
+    q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"]).items()}
+    ff = (f"{{ git -C {q(top)} diff --quiet HEAD --"
           f" && test \"$(git -C {q(top)} branch --show-current)\" = {q(pr['baseRefName'])}"
           f" && git -C {q(top)} fetch origin {q(pr['baseRefName'])}"
           f" && git -C {q(top)} merge --ff-only FETCH_HEAD"
-          f" || echo 'ff を止めた：上の checkout に未 commit の変更があるか、branch が違うか、ff できない'")
-    return "\n".join([
-        f"python3 scripts/github_metadata.py apply --plan {q(str(plan))} --journal {q(str(journal))}",
-        f"gh issue edit {issue} --body-file {q(str(body))}",
-        f"gh issue comment {issue} --body-file {q(str(comment))}",
+          f" || {{ echo 'ff を止めた：上の checkout に未 commit の変更があるか、branch が違うか、ff できない'; false; }}; }}")
+    changed = "{ echo 'Issue の本文が読んだ後に変わった。走らせ直す'; false; }"
+    return " &&\n".join([
+        f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
+        f"{{ gh issue view {issue} --repo {REPO} --json body --jq .body | cmp -s - {f['orig-body']} || {changed}; }}",
+        f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
+        f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
         ff,
     ])
 
@@ -134,16 +143,19 @@ def main(argv=None):
     out = arguments.out
     out.mkdir(parents=True, exist_ok=True)
     merged = f"{pr['mergeCommit']['oid']}、{jst_date(pr['mergedAt'])}"
-    (out / "issue-body.md").write_text(new_body, encoding="utf-8", newline="")
-    (out / "comment.md").write_text(
+    f = paths(out, pr["number"])
+    # `gh --jq .body`は終わりに改行を1つ足すので、比べる側にも足す。
+    f["orig-body"].write_text(body + "\n", encoding="utf-8", newline="")
+    f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
+    f["comment"].write_text(
         f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n",
         encoding="utf-8")
     plan = {"repo": REPO, "kind": "pr", "number": pr["number"],
             "source": f"https://github.com/{REPO}/pull/{pr['number']}",
             "expected": {"Target date": "@closed"}}
-    (out / "plan.local.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    f["plan"].write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"PR #{pr['number']} は merge 済み（{merged}）。中身を確かめて、次を1回で走らせる：\n")
-    print(cleanup_commands(pr, arguments.issue, arguments.item, out, top))
+    print(cleanup_commands(pr, arguments.issue, out, top))
     return 0
 
 
