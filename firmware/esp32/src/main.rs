@@ -84,10 +84,7 @@
 //!
 //! 実機へflashして確認するのは人間の監視下で行う別工程である（[Hardware Safety
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
-//! 操作」）。2026-09-22に`35bcc36`の
-//! buildで`ACCEL-01`／`ENV-01`へ初回通電し、Device ID読み出しに応答を得た記録が
-//! [EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)にある。それより後のbuildの実機の記録は、
-//! 構成ごとに同じ文書の`EXP-021`（`tap-21`）、`EXP-033`（`accel-sample-15`）などにあり、記録の無い構成は実機で動かしていない。
+//! 操作」）。
 //!
 //! **Protocol sessionはまだ確立を主張しない。**`boot`の送出と採番は`crate::boot_session`が持つ。
 //! Pi→ESP32方向の受信は、main loopから`crate::pi_link::PiLink`へ渡す。
