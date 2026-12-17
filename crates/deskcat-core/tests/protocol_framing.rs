@@ -1,6 +1,6 @@
 //! `tests/fixtures/framing.json`に対するtest。
 //!
-//! §12が要求するFraming／parse群のうち、byte単位の分割受信とinvalid UTF-8を担う。
+//! Framing／parse群のうち、byte単位の分割受信とinvalid UTF-8を担う。
 //! 期待値はRust側へ埋め込まず、言語に依存しないJSON fileへ置く。firmware側の実装も
 //! 同じfileで検証できるようにするためである。
 //!
@@ -13,7 +13,7 @@ use serde::Deserialize;
 const FRAMING: &str = include_str!("fixtures/framing.json");
 
 /// このtestが解釈できるfixture file形式のversion。
-const SUPPORTED_FIXTURE_SCHEMA: u32 = 1;
+const SUPPORTED_FIXTURE_SCHEMA: u32 = 2;
 
 #[derive(Deserialize)]
 struct FramingDoc {
@@ -29,8 +29,6 @@ struct FramingCase {
     note: String,
     /// bodyの最大byte数。省略時は仕様§2の候補値を使う。
     capacity: Option<usize>,
-    /// oversize時にidentity復元へ渡すprefixのbyte数。省略時は行buffer全体。
-    prefix_budget: Option<usize>,
     chunks: Vec<Chunk>,
     expect: Vec<ExpectedOutcome>,
     expect_pending_bytes: usize,
@@ -58,10 +56,6 @@ enum ExpectedOutcome {
     Rejected {
         code: String,
         cause: String,
-        #[serde(default)]
-        identity: Option<[u32; 2]>,
-        #[serde(default, rename = "type")]
-        type_name: Option<String>,
     },
 }
 
@@ -114,8 +108,6 @@ fn observed(outcome: &Outcome) -> ExpectedOutcome {
         Outcome::Rejected(rejection) => ExpectedOutcome::Rejected {
             code: rejection.code().as_str().to_owned(),
             cause: cause_name(rejection.cause()).to_owned(),
-            identity: rejection.identity().map(|(sid, id)| [sid, id]),
-            type_name: rejection.type_name().map(str::to_owned),
         },
     }
 }
@@ -123,9 +115,6 @@ fn observed(outcome: &Outcome) -> ExpectedOutcome {
 /// 1つのcaseを、与えられたchunk列で回す。
 fn run(case: &FramingCase, chunks: &[Vec<u8>], label: &str) {
     let mut receiver = LineReceiver::new(case.capacity.unwrap_or(limits::MAX_LINE_BODY_BYTES));
-    if let Some(budget) = case.prefix_budget {
-        receiver = receiver.with_prefix_budget(budget);
-    }
 
     let mut outcomes = Vec::new();
     for chunk in chunks {

@@ -4,10 +4,7 @@
 //! [`crate::protocol::decode_line`]へ渡す。**`decode_line`が`&str`を取るため、byte列から`str`への
 //! 境界はここにある。**
 //!
-//! # 分類であって、送出の判断ではない
-//!
-//! [`Rejection`]は§7の分類と、復元できた`(sid, id)`を持つだけである。それを相手へ返すか、
-//! 計数だけにするかは方向と§8.2の送出上限に従い、session stateを持つ層が決める。
+//! [`Rejection`]は§7の分類を持つだけで、`(sid, id)`を持たない。
 //!
 //! # 例
 //!
@@ -42,7 +39,6 @@ use crate::protocol::decode::decode_line;
 use crate::protocol::envelope::Frame;
 use crate::protocol::error::{DecodeError, ErrorCode};
 use crate::protocol::framing::{Framed, LineFramer};
-use crate::protocol::prefix::{self, PrefixEnvelope};
 
 /// 1 lineぶんの受信結果。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,17 +72,15 @@ pub enum Cause {
     Oversize,
 }
 
-/// lineを拒否した理由と、そこから分かった相関情報。
+/// lineを拒否した理由。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rejection {
     error: DecodeError,
     cause: Cause,
-    identity: Option<(u32, u32)>,
-    type_name: Option<&'static str>,
 }
 
 impl Rejection {
-    /// 相手へ返す分類（§7）。
+    /// 分類（§7）。
     #[must_use]
     pub const fn code(&self) -> ErrorCode {
         self.error.code()
@@ -102,29 +96,6 @@ impl Rejection {
     #[must_use]
     pub fn detail(&self) -> &str {
         self.error.detail()
-    }
-
-    /// 復元できた`(sid, id)`。
-    ///
-    /// oversizeの場合は上限付きprefixからの復元結果である（§8手順6）。
-    /// `None`のときは相関応答を組み立てられないため、呼び出し側は計数だけを行う。
-    ///
-    /// **oversize以外では常に`None`である。**[`crate::protocol::decode_line`]はerror時に
-    /// envelopeを返さないため、この層からは分からない。§8手順7が要求する
-    /// 「identityを復元できる場合の拒否ACK」に必要な情報であり、
-    /// 復元の拡張点は[`crate::protocol::prefix::recover_identity`]である。
-    #[must_use]
-    pub const fn identity(&self) -> Option<(u32, u32)> {
-        self.identity
-    }
-
-    /// 復元できた既知のmessage type。
-    ///
-    /// §7は、oversizeした行が`boot`のときだけ`line_too_long`を通常のerrorではなく
-    /// `status: rejected`のACKの`code`として返すよう定めている。その判定に使う。
-    #[must_use]
-    pub const fn type_name(&self) -> Option<&'static str> {
-        self.type_name
     }
 
     /// この拒否を計上する`status.payload.protocol`のfield名。
@@ -176,15 +147,6 @@ impl LineReceiver {
         Self {
             framer: LineFramer::with_protocol_limit(),
         }
-    }
-
-    /// oversize時にidentity復元へ渡すprefixのbyte数を縮める。
-    ///
-    /// 既定値は行buffer全体である。`PROTO-TBD-002`が確定したときの入口である。
-    #[must_use]
-    pub fn with_prefix_budget(mut self, bytes: usize) -> Self {
-        self.framer = self.framer.with_prefix_budget(bytes);
-        self
     }
 
     /// bodyの最大byte数。
@@ -245,15 +207,13 @@ fn interpret(event: Framed<'_>, capacity: usize) -> Outcome {
                 Err(error) => Outcome::Rejected(Rejection {
                     // `with_protocol_limit`の容量では`LineTooLong`は返らない。framerが先に
                     // 検知するためである。容量をそれより大きく取った場合だけここへ来るので、
-                    // 分類はoversizeへ寄せる。ただしidentityは復元していない。
+                    // 分類はoversizeへ寄せる。
                     cause: if error.code() == ErrorCode::LineTooLong {
                         Cause::Oversize
                     } else {
                         Cause::Decode
                     },
                     error,
-                    identity: None,
-                    type_name: None,
                 }),
             },
             Err(error) => Outcome::Rejected(Rejection {
@@ -277,24 +237,17 @@ fn interpret(event: Framed<'_>, capacity: usize) -> Outcome {
                 cause: Cause::InvalidUtf8 {
                     valid_up_to: error.valid_up_to(),
                 },
-                identity: None,
-                type_name: None,
             }),
         },
-        Framed::Oversize { prefix } => {
-            let recovered = prefix::recover_identity(prefix);
-            Outcome::Rejected(Rejection {
-                error: DecodeError::new(
-                    ErrorCode::LineTooLong,
-                    format!(
-                        "line body exceeded {capacity} bytes and was discarded up to the next newline"
-                    ),
+        Framed::Oversize => Outcome::Rejected(Rejection {
+            error: DecodeError::new(
+                ErrorCode::LineTooLong,
+                format!(
+                    "line body exceeded {capacity} bytes and was discarded up to the next newline"
                 ),
-                cause: Cause::Oversize,
-                identity: recovered.map(|PrefixEnvelope { sid, id, .. }| (sid, id)),
-                type_name: recovered.and_then(|recovered| recovered.type_name),
-            })
-        }
+            ),
+            cause: Cause::Oversize,
+        }),
     }
 }
 
@@ -458,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn oversize_recovers_the_identity_from_the_prefix() {
+    fn an_oversize_line_is_rejected_as_line_too_long() {
         let mut receiver = LineReceiver::new(48);
         let mut input =
             br#"{"v":1,"sid":90312,"id":907,"ts_ms":54000,"type":"boot","payload":{}}"#.to_vec();
@@ -469,40 +422,7 @@ mod tests {
             [Outcome::Rejected(rejection)] => {
                 assert_eq!(rejection.code(), ErrorCode::LineTooLong);
                 assert_eq!(rejection.cause(), Cause::Oversize);
-                assert_eq!(rejection.identity(), Some((90312, 907)));
-                assert_eq!(rejection.type_name(), None, "typeはprefixの外にある");
                 assert_eq!(rejection.counter_field(), Some("oversize_lines"));
-            }
-            other => panic!("{other:?}"),
-        }
-    }
-
-    #[test]
-    fn oversize_without_a_recoverable_identity_reports_none() {
-        let mut receiver = LineReceiver::new(8);
-        let outcomes = collect(&mut receiver, b"aaaaaaaaaaaaaaaaaaaa\n");
-        match outcomes.as_slice() {
-            [Outcome::Rejected(rejection)] => {
-                assert_eq!(rejection.code(), ErrorCode::LineTooLong);
-                assert_eq!(rejection.identity(), None);
-            }
-            other => panic!("{other:?}"),
-        }
-    }
-
-    /// prefixにtypeまで収まれば、§7の`boot`特例を判断できる。
-    #[test]
-    fn oversize_recovers_a_known_type_when_the_prefix_reaches_it() {
-        let mut receiver = LineReceiver::new(64);
-        let mut input =
-            br#"{"v":1,"sid":1,"id":2,"ts_ms":0,"type":"boot","payload":{"firmware":"0.1.0","board":"esp32","reset_reason":"power_on"}}"#
-                .to_vec();
-        input.push(b'\n');
-
-        match collect(&mut receiver, &input).as_slice() {
-            [Outcome::Rejected(rejection)] => {
-                assert_eq!(rejection.identity(), Some((1, 2)));
-                assert_eq!(rejection.type_name(), Some("boot"));
             }
             other => panic!("{other:?}"),
         }
@@ -558,7 +478,6 @@ mod tests {
                     Cause::Oversize,
                     "framerが検知したもので、decode_lineが返したものではない"
                 );
-                assert_eq!(rejection.identity(), Some((1, 1)));
             }
             other => panic!("{other:?}"),
         }

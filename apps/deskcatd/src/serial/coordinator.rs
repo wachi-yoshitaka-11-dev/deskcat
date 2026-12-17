@@ -8,9 +8,7 @@
 //!   event（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`）は現在sessionの判定を
 //!   通して呼び出し側へ回し、ESP32→Piで定義されていないtypeは応答せず計上する
 //!   （§3、§4.2〜§4.5、§6、§8）
-//! - `boot`を1件処理してACKを送り返す（outcomeによらず常に。§4.1）。ACKの
-//!   送信自体が失敗しても、この関数は再試行しない（回復はESP32側の`boot`再送に
-//!   頼る）。確立した場合は続けて現在状態を要求し（§10.1 step1〜4）、
+//! - `boot`を1件処理する（ACKは返さない。§4.1）。Piの`hello`が`ok`でACKされたら現在状態を要求し（§10.1 step4）、
 //!   こちらの送信が失敗した場合は、送れる見込みがある間だけ次回以降のtickで再試行する
 //!   （`SendError`ごとの扱いは`try_send_get_status`が持つ）
 //! - 応答待ちの要求がACK timeoutを超えたら、同じ`id`で再送する（§9）
@@ -22,8 +20,8 @@
 use deskcat_core::protocol::{AckStatus, Boot, Frame, Message};
 
 use crate::serial::peer::{
-    AcceptedStatus, BootHandled, BootOutcome, CorrelatedAck, OutstandingAction, OutstandingKind,
-    PeerRejection, PeerSession,
+    AcceptedStatus, BootOutcome, CorrelatedAck, OutstandingAction, OutstandingKind, PeerRejection,
+    PeerSession,
 };
 use crate::serial::session::{ConnectionState, SendError, Session};
 
@@ -31,8 +29,8 @@ use crate::serial::session::{ConnectionState, SendError, Session};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Received {
-    /// `boot`を処理した。ACKの送信は[`handle_boot`]が済ませている。
-    Boot(BootHandled),
+    /// `boot`を受けた（ACKは返さない）。
+    Boot(BootOutcome),
     /// Piの要求への`ack`を相関した。`ok`か`rejected`かは[`CorrelatedAck::ack`]の`status`で見る。
     Ack(CorrelatedAck),
     /// 現在sessionの`status`を受理した。
@@ -59,7 +57,7 @@ pub enum Received {
 ///
 /// | type | 扱い |
 /// |---|---|
-/// | `boot` | [`handle_boot`]へ渡す。ACKは拒否でも返す（§4.1） |
+/// | `boot` | [`handle_boot`]へ渡す。ACKは返さない（§4.1） |
 /// | `ack` | [`PeerSession::correlate_ack`]でPiの要求と相関する。`reply_sid`はこの`Session`の`sid`と照合する。Piの`hello`へのACKも相関する（下記） |
 /// | `status` | [`PeerSession::accept_status`]で受理する。`get_status`への応答かどうかも返す |
 /// | `head_touched`、`tapped`、`shaken`、`lifted`、`environment` | [`PeerSession::accept_event`]で現在sessionかを判定し、[`Received::Event`]にする。応答しない |
@@ -67,16 +65,14 @@ pub enum Received {
 ///
 /// 拒否と無視は`log::warn!`へ残す。握りつぶさない。
 ///
-/// **`ping`／`get_status`／`set_expression`が`stale_session`で拒否された場合の再開（§3.1「現在の`sid`のまま`hello`から
-/// 再開する」、§10.2）は、ここでは行わない。**`hello`の送出と再送はPi自身のsession
-/// 確立の経路であり、この関数は判断を[`Received::Ack`]として呼び出し側へ返すだけである。
+/// **`ping`／`get_status`／`set_expression`が`stale_session`で拒否された場合のprocessの終了（§10.2）は、
+/// ここでは行わない。**この関数は判断を[`Received::Ack`]として呼び出し側へ返すだけである。
 ///
 /// **Piの`hello`へのACK**は、呼び出し側が[`PeerSession::note_hello_sent`]で`hello`の`id`を
-/// 記録していれば相関する。現在のESP32 sessionから届いたものは[`Received::Ack`]
-/// （[`OutstandingKind::Hello`]）になり、`rejected`ならそのcodeをlogへ出す。応答送信側の
-/// `sid`が未知のもの（Piの起動直後の`hello`は多くの場合こうなる）は、§6のとおり`hello`の
-/// 結果として受理せず、[`PeerRejection::UnapprovedHelloAck`]の[`Received::Rejected`]にする。
-/// **§6の本物の不一致（[`PeerRejection::UnmatchedAck`]）とはlogの文面もcounterも分ける。**
+/// 記録していれば相関し、[`Received::Ack`]（[`OutstandingKind::Hello`]）になる。`rejected`ならそのcodeをlogへ出す。
+/// ESP32の`sid`をまだ覚えていなければ、このACKで覚える。**`get_status`を送るのは、この`hello`が`ok`で
+/// ACKされたときだけである。**ESP32の`sid`を`boot`で覚えただけでは送らない（ESP32がまだ`hello`を処理して
+/// いなければ`stale_session`になり、processが終わる）。`rejected`のACKでも送らない。
 /// `hello`の再送は行わない（[`OutstandingKind::Hello`]のdoc参照）。
 pub fn handle_frame(
     session: &mut Session,
@@ -87,16 +83,15 @@ pub fn handle_frame(
     let Frame { envelope, message } = frame;
     let type_str = message.type_str();
     match message {
-        Message::Boot(boot) => Received::Boot(handle_boot(
-            session,
-            peer,
-            envelope.sid,
-            envelope.id,
-            boot,
-            now_ms,
-        )),
+        Message::Boot(boot) => Received::Boot(handle_boot(peer, envelope.sid, boot)),
         Message::Ack(ack) => match peer.correlate_ack(envelope.sid, session.sid(), ack) {
             Ok(correlated) => {
+                // Piのsessionが確立した（`hello`が`ok`でACKされた）ので、現在状態を要求する。
+                if correlated.request == OutstandingKind::Hello
+                    && correlated.ack.status == AckStatus::Ok
+                {
+                    try_send_get_status(session, peer, now_ms);
+                }
                 if correlated.ack.status == AckStatus::Rejected {
                     log::warn!(
                         "id {}の{:?}が拒否された: code={:?}",
@@ -138,52 +133,17 @@ pub fn handle_frame(
 
 /// 拒否をlogへ残し、[`Received::Rejected`]にする。計上は[`PeerSession`]が済ませている。
 fn reject(type_str: &'static str, sid: u32, id: u32, rejection: PeerRejection) -> Received {
-    if rejection == PeerRejection::UnapprovedHelloAck {
-        log::warn!(
-            "helloへのACKを受けたが、応答送信側のsessionが未承認のため受理しない（§6）: sid={sid} id={id}"
-        );
-    } else {
-        log::warn!("{type_str}を拒否した: sid={sid} id={id} rejection={rejection:?}");
-    }
+    log::warn!("{type_str}を拒否した: sid={sid} id={id} rejection={rejection:?}");
     Received::Rejected {
         type_str,
         rejection,
     }
 }
 
-/// `boot`を1件処理し、ACKを送り返す。新しいESP32 sessionを確立した場合は、
-/// 続けて`get_status`を送って現在状態を要求する（§10.1 step1〜4）。
-///
-/// `sid`／`id`／`boot`は、受信した`boot` frameからそのまま渡す。`now_ms`は
-/// 送信に使う時刻（送信側のuptime。wall-clock timeではない、§3）であり、
-/// duplicate履歴の保持期間もこの時計で測る（[`PeerSession::handle_boot`]）。
-///
-/// **常に`BootHandled`を返す。**[`PeerSession::handle_boot`]自体は失敗せず、
-/// session状態はその呼び出し時点で既に確定している。続くACK／`get_status`の
-/// 送信が失敗しても巻き戻らないため、`Result`にして呼び出し側から`outcome`を
-/// 隠さない。送信の失敗は握りつぶさずlogへ残す（ACKと再試行する`get_status`は`log::warn!`、
-/// 再試行しない`get_status`は`log::error!`）。`SessionCounters`へ
-/// 計上されるかどうかは`SendError`のvariantによる
-/// （`session.rs`の`encode_and_enqueue`参照）。
-pub fn handle_boot(
-    session: &mut Session,
-    peer: &mut PeerSession,
-    sid: u32,
-    id: u32,
-    boot: Boot,
-    now_ms: u64,
-) -> BootHandled {
-    let handled = peer.handle_boot(sid, id, boot, now_ms);
-
-    if let Err(err) = session.send(handled.reply.clone(), now_ms) {
-        log::warn!("bootへのACK送信に失敗した: {err}");
-    }
-
-    if matches!(handled.outcome, BootOutcome::Established { .. }) {
-        try_send_get_status(session, peer, now_ms);
-    }
-
-    handled
+/// `boot`を1件処理する。**ACKは返さず、`get_status`も送らない**（§4.1）。現在状態の要求は、Piの`hello`が
+/// `ok`でACKされてからである（[`handle_frame`]）。
+pub fn handle_boot(peer: &mut PeerSession, sid: u32, boot: Boot) -> BootOutcome {
+    peer.handle_boot(sid, boot)
 }
 
 /// `get_status`の送信が`err`で失敗したあと、予約を残すか。
@@ -200,8 +160,8 @@ const fn keeps_status_sync(err: &SendError) -> bool {
 /// [`keeps_status_sync`]で分け、予約を残すなら
 /// [`PeerSession::mark_status_sync_pending`]で「まだ送れていない」と記録する。
 ///
-/// [`handle_boot`]（初回の試行）と[`retry_due_requests`]（次tickでの再試行）の
-/// 両方から呼ぶ、共通の一手である。
+/// [`handle_frame`]（初回の試行。自分の`hello`が`ok`でACKされたとき）と[`retry_due_requests`]
+/// （次tickでの再試行）の両方から呼ぶ、共通の一手である。
 ///
 /// | `SendError` | 予約 | 理由 |
 /// |---|---|---|
@@ -270,7 +230,7 @@ pub enum RetryOutcome {
 }
 
 /// 応答待ちの要求のうちACK timeoutを超えたものを、同じ`id`で再送する。
-/// あわせて、`boot`確立直後の`get_status`送信が失敗していれば再試行する
+/// あわせて、`hello`の`ok`のACKの直後の`get_status`送信が失敗していれば再試行する
 /// （[`PeerSession::status_sync_pending`]）。
 ///
 /// 呼び出し側が一定間隔で呼ぶ。timeoutの判定と取り下げは

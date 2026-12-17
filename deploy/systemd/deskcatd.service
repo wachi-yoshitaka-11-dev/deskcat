@@ -27,12 +27,10 @@ StateDirectory=deskcatd
 StateDirectoryMode=0700
 # port と baud は未確認の値なので、ここに書かない（baud: `PROTO-TBD-001`）。
 EnvironmentFile=/etc/deskcatd/deskcatd.env
-# 起動の期限: 暫定。根拠なし。duplicate履歴: 暫定。根拠なし（`PROTO-TBD-005`）。
+# 起動の期限: 暫定。根拠なし。
 ExecStart=/usr/local/bin/deskcatd \
     --port ${DESKCATD_PORT} \
     --baud ${DESKCATD_BAUD} \
-    --duplicate-capacity 8 \
-    --duplicate-retention-ms 5000 \
     --startup-deadline-ms 10000
 Restart=on-failure
 # 1は再起動しない。

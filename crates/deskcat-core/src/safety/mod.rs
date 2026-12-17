@@ -35,15 +35,11 @@
 //! - `motion-name/target validation`と`hard range clamp or rejection`（[`Limiter::admit`]）
 //! - `velocity and acceleration limiting`（[`Limiter::step`]）
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
-//! - 同じcommandの再送でmotionを二重に始めない層（[`MotionDedup`]）。**このmoduleは履歴を実装しない。**`crate::protocol`の`DuplicateHistory`を
-//!   使う側である
+//! - 同じcommandの再送や古いcommandでmotionを二重に始めない層（[`MotionDedup`]。現在sessionで受けた最大の`id`を1つ持つ）
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
 //!
-//! `DuplicateHistory`は、hostとfirmwareで共用できるように`crate::protocol`にあり、保持件数と保持期間を
-//! `DuplicatePolicy`として呼び出し側から受け取る（`PROTO-TBD-005`の値を先取りしない）。firmwareの`pi_link.rs`は
-//! [`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
-//! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。**このmoduleは履歴の実装を持たない**（`crate::protocol`の
-//! `DuplicateHistory`を使う）
+//! firmwareの`pi_link.rs`は[`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
+//! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。
 //!
 //! 含まないもの:
 //!

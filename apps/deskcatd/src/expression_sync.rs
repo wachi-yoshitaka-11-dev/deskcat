@@ -11,7 +11,7 @@
 //! - 送ってよいのは、`get_status`への`status`を受けて**現在の表示が分かった後**だけである
 //!   （§10.1手順6〜7）。それまでは欲しい表情の更新だけを行う。
 //! - 内容を拒否された表情は、欲しい表情が変わるまで送り直さない（拒否のACKに毎tick送り返さない）。
-//!   **`stale_session`の拒否は内容の拒否ではない**（sessionが未確立なだけである）。再開の後に送り直す。
+//!   `stale_session`の拒否は内容の拒否ではなく、processを終える（`crate::daemon`）。
 //! - 表情の見た目の送り直し（古いrelative motionの再実行）はしない（§10.1手順8）。
 
 use crate::domain::Expression;
@@ -120,19 +120,6 @@ impl ExpressionSync {
             self.silent = 0;
             self.rejected = Some(flight.expression);
             self.confirmed = None;
-        }
-    }
-
-    /// `id`のACKが`stale_session`の拒否だった。**表情の内容は拒否されていない**（sessionが未確立）。
-    /// 表示の状態は分からなくなるが、同じ表情を送り直してよい（再開の後に）。
-    ///
-    /// **再開の判断を見送る場合があるので、ここで送るのを止める。**止めないと、再開を待つ間、
-    /// 同じ表情を毎周送り、`stale_session`の往復を繰り返す。
-    pub fn acked_stale(&mut self, id: u32) {
-        if self.take_in_flight(id).is_some() {
-            self.silent = 0;
-            self.confirmed = None;
-            self.ready = false;
         }
     }
 
@@ -312,18 +299,6 @@ mod tests {
         assert_eq!(sync.next_to_send(0), None, "同じ値の更新では解けない");
         sync.set_desired(Expression::Neutral);
         sync.set_desired(Expression::Happy);
-        assert_eq!(sync.next_to_send(0), Some(Expression::Happy));
-    }
-
-    #[test]
-    fn a_stale_session_rejection_does_not_block_the_same_expression() {
-        let mut sync = ready();
-        sync.set_desired(Expression::Happy);
-        sync.sent(1, Expression::Happy);
-        sync.acked_stale(1);
-        sync.not_ready();
-        assert_eq!(sync.next_to_send(0), None, "再開の間は送らない");
-        sync.status_reported(Some(Expression::Neutral), true);
         assert_eq!(sync.next_to_send(0), Some(Expression::Happy));
     }
 

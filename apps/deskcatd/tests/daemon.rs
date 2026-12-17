@@ -3,7 +3,6 @@
 //! ここで閉じるのは、受け入れ条件1のうち**表情と、時間でneutralへ戻ること**である。
 //! 首の動き（`PROTO-TBD-008`）と、Pi実機での確認は閉じない。
 
-use core::time::Duration;
 use std::collections::VecDeque;
 use std::io;
 use std::num::NonZeroU64;
@@ -15,7 +14,7 @@ use deskcat_core::protocol::{
 };
 use deskcatd::daemon::{
     Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
-    Identity, PING_INTERVAL_MS, RESUME_LIMIT, STATUS_RETRY_LIMIT, Step,
+    Identity, PING_INTERVAL_MS, STATUS_RETRY_LIMIT, Step,
 };
 use deskcatd::domain::{
     Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
@@ -24,7 +23,7 @@ use deskcatd::domain::{
 use deskcatd::expression_sync::{SILENT_RETRY_LIMIT, TRANSIENT_RETRY_LIMIT};
 use deskcatd::motion::{MOTION_CONFIG, MotionConfig, MotionSpec};
 use deskcatd::serial::{
-    ConnectionState, DuplicatePolicy, PeerSession, SerialConfig, Session, StopReason, Transport,
+    ConnectionState, PeerSession, SerialConfig, Session, StopReason, Transport,
 };
 
 const PI_SID: u32 = 1000;
@@ -130,10 +129,9 @@ fn daemon() -> Daemon {
 
 fn daemon_with(timing: Timing) -> Daemon {
     let config = SerialConfig::new("/dev/simulated", 115_200).expect("設定は妥当である");
-    let policy = DuplicatePolicy::new(8, Duration::from_secs(1)).expect("0ではない");
     Daemon::new(
         Session::new(config, PI_SID),
-        PeerSession::new(policy),
+        PeerSession::new(),
         Mind::new(timing, Millis(0)),
         Identity {
             host: "deskcatd".to_owned(),
@@ -183,7 +181,7 @@ fn expressions(frames: &[Frame]) -> Vec<ExpressionName> {
         .collect()
 }
 
-/// `boot`→`get_status`→`status`まで進める。`status`の表情を`shown`にする。
+/// `hello`の`ok`→`get_status`→`status`まで進める。`status`の表情を`shown`にする。
 fn established(shown: &str) -> (Daemon, Fake) {
     established_with(daemon(), shown)
 }
@@ -202,7 +200,7 @@ fn established_with(mut d: Daemon, shown: &str) -> (Daemon, Fake) {
         .expect("helloを送る");
     assert_eq!(hello.reason, HelloReason::Startup);
 
-    // 通常の起動順では、helloのACKはbootより先に届く。ESP32のsidが未承認なので受理されない（§6）。
+    // 通常の起動順では、helloのACKはbootより先に届く。ACKの封筒の`sid`でESP32の`sid`を覚える。
     let hello_id = find_id(&sent, |m| matches!(m, Message::Hello(_))).expect("hello");
     t.feed(ack(hello_id, AckStatus::Ok, None), ESP_SID, 90);
     t.feed(boot(), ESP_SID, 1);
@@ -286,7 +284,7 @@ fn speech_follows_expression_and_busy_is_counted_without_blocking_expression() {
 }
 
 #[test]
-fn stale_speech_ack_is_counted_and_resumes_session() {
+fn stale_speech_ack_is_counted_and_asks_for_a_restart() {
     let (mut d, mut t) = established("neutral");
     let _ = t.sent();
     d.queue_speech(LOCAL_SPEECH_LINES[0], 200, NonZeroU64::new(200).unwrap());
@@ -298,11 +296,12 @@ fn stale_speech_ack_is_counted_and_resumes_session() {
         ESP_SID,
         4,
     );
-    assert_eq!(run(&mut d, &mut t, 110), Step::Continue);
+    assert_eq!(
+        run(&mut d, &mut t, 110),
+        Step::Exit(ExitReason::StaleSession)
+    );
     assert_eq!(d.counters().show_text_stale_sessions, 1);
-    assert_eq!(d.counters().resumes, 1);
-    assert_eq!(command_order(&t.sent()), ["hello"]);
-    assert!(!d.speech_ready());
+    assert!(command_order(&t.sent()).is_empty(), "helloを送り直さない");
 }
 
 #[test]
@@ -546,14 +545,14 @@ fn a_second_boot_with_another_sid_asks_for_a_restart() {
 }
 
 #[test]
-fn a_replayed_boot_does_not_restart() {
+fn a_boot_with_the_known_sid_does_not_restart() {
     let (mut d, mut t) = established("neutral");
     t.feed(boot(), ESP_SID, 1);
     assert_eq!(run(&mut d, &mut t, 500), Step::Continue);
 }
 
 #[test]
-fn stale_session_on_a_command_resumes_with_a_startup_hello_and_a_new_id() {
+fn stale_session_on_a_command_asks_for_a_restart_without_a_new_hello() {
     // ESP32がPiのhelloを受けていない（または再起動してPiのsidを失った）。
     let mut d = daemon();
     let mut t = Fake::default();
@@ -575,68 +574,11 @@ fn stale_session_on_a_command_resumes_with_a_startup_hello_and_a_new_id() {
         ESP_SID,
         2,
     );
-    assert_eq!(run(&mut d, &mut t, 20), Step::Continue, "終了しない");
-    let sent = t.sent();
-    let resumed = sent
-        .iter()
-        .find_map(|f| match &f.message {
-            Message::Hello(h) => Some((f.envelope.sid, f.envelope.id, h.reason)),
-            _ => None,
-        })
-        .expect("helloを送り直す");
-    assert_eq!(resumed.0, PI_SID, "sidは選び直さない");
-    assert_ne!(resumed.1, first_hello, "新しいid");
-    assert_eq!(resumed.2, HelloReason::Startup);
-    assert_eq!(d.counters().resumes, 1);
-
-    // helloが受理され、get_statusとstatusを経て表情を送れるようになる。
-    t.feed(ack(resumed.1, AckStatus::Ok, None), ESP_SID, 3);
-    assert_eq!(run(&mut d, &mut t, 30), Step::Continue);
-    let get_status = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("再び要求する");
-    t.feed(ack(get_status, AckStatus::Ok, None), ESP_SID, 4);
-    t.feed(status("neutral"), ESP_SID, 5);
-    t.feed(
-        Message::HeadTouched(HeadTouched { duration_ms: 700 }),
-        ESP_SID,
-        6,
+    assert_eq!(
+        run(&mut d, &mut t, 20),
+        Step::Exit(ExitReason::StaleSession)
     );
-    assert_eq!(run(&mut d, &mut t, 40), Step::Continue);
-    assert_eq!(expressions(&t.sent()), [ExpressionName::Happy]);
-}
-
-#[test]
-fn resuming_more_than_the_limit_asks_for_a_restart() {
-    let mut d = daemon();
-    let mut t = Fake::default();
-    d.on_connected();
-    assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
-    let hello_id = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("hello");
-    t.feed(ack(hello_id, AckStatus::Ok, None), ESP_SID, 90);
-    t.feed(boot(), ESP_SID, 1);
-    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
-
-    let mut step = Step::Continue;
-    for round in 0..=RESUME_LIMIT {
-        let sent = t.sent();
-        let get_status = find_id(&sent, |m| matches!(m, Message::GetStatus)).expect("要求する");
-        t.feed(
-            ack(
-                get_status,
-                AckStatus::Rejected,
-                Some(ErrorCode::StaleSession),
-            ),
-            ESP_SID,
-            10 + round,
-        );
-        step = run(&mut d, &mut t, 20 + u64::from(round));
-        if step != Step::Continue {
-            break;
-        }
-        let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("再開のhello");
-        t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 100 + round);
-        assert_eq!(run(&mut d, &mut t, 30 + u64::from(round)), Step::Continue);
-    }
-    assert_eq!(step, Step::Exit(ExitReason::ResumeExhausted));
+    assert!(hello_ids(&t.sent()).is_empty(), "helloを送り直さない");
 }
 
 #[test]
@@ -659,7 +601,8 @@ fn exit_codes_follow_the_documented_table() {
     assert_eq!(ExitReason::StatusUnanswered.exit_code(), EXIT_SESSION_REDO);
     assert_eq!(ExitReason::HelloRejected(None).exit_code(), EXIT_FATAL);
     assert_eq!(ExitReason::HelloUnsendable.exit_code(), EXIT_FATAL);
-    assert_eq!(ExitReason::ResumeExhausted.exit_code(), EXIT_SESSION_REDO);
+    assert_eq!(ExitReason::StaleSession.exit_code(), EXIT_SESSION_REDO);
+    assert_eq!(ExitReason::EspRebooted.exit_code(), EXIT_SESSION_REDO);
 }
 
 #[test]
@@ -717,8 +660,8 @@ fn the_hello_is_the_first_command_on_the_wire_even_when_the_boot_arrives_first()
     d.on_connected();
     assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
     let sent = t.sent();
-    // `boot`へのACKはcommandではないので、helloの前後どちらでもよい。commandはhelloが最初である。
-    assert_eq!(command_order(&sent), ["hello", "get_status"]);
+    // `boot`には応答しない。commandはhelloが最初で、get_statusはhelloが`ok`でACKされてから送る。
+    assert_eq!(command_order(&sent), ["hello"]);
 }
 
 #[test]
@@ -728,13 +671,13 @@ fn a_boot_that_arrives_before_the_hello_is_sent_does_not_double_the_hello() {
     t.feed(boot(), ESP_SID, 1);
     d.on_connected();
     assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
-    let sent = t.sent();
-    let get_status = find_id(&sent, |m| matches!(m, Message::GetStatus)).expect("get_status");
-    let hello = find_id(&sent, |m| matches!(m, Message::Hello(_))).expect("hello");
+    let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("hello");
 
-    // ESP32は、wireの順に応答する。helloを受理し、get_statusへ`ok`とstatusを返す。
-    // helloのACKは`boot`の後に届くが、最初の確立では`PeerSession`がhelloの待ちを残している。
+    // helloのACKは`boot`の後に届くが、`PeerSession`がhelloの待ちを残している。`ok`でget_statusを送る。
     t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 2);
+    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
+    let get_status =
+        find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("helloのokの後のget_status");
     t.feed(ack(get_status, AckStatus::Ok, None), ESP_SID, 3);
     t.feed(status("neutral"), ESP_SID, 4);
     t.feed(
@@ -749,12 +692,11 @@ fn a_boot_that_arrives_before_the_hello_is_sent_does_not_double_the_hello() {
         "helloは1つだけ。ACKは残した待ちと相関する"
     );
     assert_eq!(d.peer_counters().unmatched_acks, 0);
-    assert_eq!(d.counters().resumes, 0);
     assert_eq!(expressions(&sent), [ExpressionName::Happy]);
 }
 
 #[test]
-fn a_stale_set_expression_is_sent_again_after_the_session_is_resumed() {
+fn a_stale_set_expression_asks_for_a_restart() {
     let (mut d, mut t) = established("neutral");
     let _ = t.sent();
     t.feed(
@@ -770,21 +712,15 @@ fn a_stale_set_expression_is_sent_again_after_the_session_is_resumed() {
         ESP_SID,
         5,
     );
-    assert_eq!(run(&mut d, &mut t, 110), Step::Continue);
-    let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("再開のhello");
+    assert_eq!(
+        run(&mut d, &mut t, 110),
+        Step::Exit(ExitReason::StaleSession)
+    );
     assert_eq!(
         d.counters().set_expression_rejected,
         0,
         "内容の拒否ではない"
     );
-
-    t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 6);
-    assert_eq!(run(&mut d, &mut t, 120), Step::Continue);
-    let get_status = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("要求");
-    t.feed(ack(get_status, AckStatus::Ok, None), ESP_SID, 7);
-    t.feed(status("neutral"), ESP_SID, 8);
-    assert_eq!(run(&mut d, &mut t, 130), Step::Continue);
-    assert_eq!(expressions(&t.sent()), [ExpressionName::Happy]);
 }
 
 #[test]
@@ -815,7 +751,7 @@ fn a_startup_hello_rejected_as_invalid_payload_is_terminal() {
     );
 }
 
-/// `boot`→`get_status`まで進め、`get_status`のidを返す。
+/// `hello`の`ok`→`get_status`まで進め、`get_status`のidを返す。
 fn asked_for_status() -> (Daemon, Fake, u32) {
     let mut d = daemon();
     let mut t = Fake::default();
@@ -845,7 +781,6 @@ fn a_get_status_rejected_for_another_reason_is_asked_again_later() {
     assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
     let again = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("送り直す");
     assert_ne!(again, id);
-    assert_eq!(d.counters().resumes, 0, "helloは送り直さない");
 }
 
 #[test]
@@ -899,6 +834,7 @@ const HELLO_FATAL_CODES: [ErrorCode; 9] = [
 #[test]
 fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
     let (mut d, mut t, hello) = hello_pending_after_boot();
+    let _ = t.sent();
     t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 2);
     assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
     assert!(
@@ -917,10 +853,15 @@ fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
     assert_eq!(resent[0].envelope.id, hello, "同じ(sid, id)");
     assert_eq!(resent[0].envelope.sid, PI_SID);
 
-    // 受理されれば、stateの取得へ進む。
+    // 受理されれば、続ける（`get_status`はこのACKを相関したときに送る）。
     t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 3);
     assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
-    assert!(find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_some());
+    assert!(
+        t.sent()
+            .iter()
+            .all(|f| !matches!(f.message, Message::Hello(_))),
+        "受理の後にhelloを送らない"
+    );
 }
 
 #[test]
@@ -962,20 +903,17 @@ fn cell_hello_with_every_other_code_is_fatal() {
 }
 
 #[test]
-fn cell_hello_rejection_before_the_boot_is_lost_and_does_not_stop() {
-    // 起動直後は、ESP32のsidが未承認である。拒否のcodeは届かない（module docの「起動直後のhelloの拒否は届かない」）。
+fn cell_hello_rejection_before_the_boot_is_delivered() {
+    // `boot`が来る前でも、helloのACKは相関する（封筒の`sid`でESP32の`sid`を覚える）。拒否のcodeも届く。
     let mut d = daemon();
     let mut t = Fake::default();
     d.on_connected();
     assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
     let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("hello");
     t.feed(rejected(hello, ErrorCode::StaleSession), ESP_SID, 1);
-    assert_eq!(run(&mut d, &mut t, 10), Step::Continue, "届かない");
-    assert_eq!(d.peer_counters().unapproved_hello_acks, 1);
-    assert!(
-        t.sent()
-            .iter()
-            .all(|f| !matches!(f.message, Message::Hello(_)))
+    assert_eq!(
+        run(&mut d, &mut t, 10),
+        Step::Exit(ExitReason::HelloCollided)
     );
 }
 
@@ -1073,7 +1011,7 @@ fn cell_set_expression_with_a_content_code_stops_until_the_desire_changes() {
     }
 }
 
-// ---- link断と再開（再開に期限は持たない） ----
+// ---- link断と応答が無いとき ----
 
 #[test]
 fn a_disconnect_asks_for_a_restart_and_never_reconnects() {
@@ -1114,7 +1052,6 @@ fn waiting_for_the_status_after_an_ok_ack_has_no_timeout_and_asks_again_with_new
         assert!(!ids.contains(&id));
         ids.push(id);
     }
-    assert_eq!(d.counters().resumes, 0);
 }
 
 #[test]
@@ -1126,24 +1063,6 @@ fn cell_hello_stale_session_is_a_sid_collision() {
     assert_eq!(step_code(step), EXIT_SESSION_REDO);
 }
 
-// ---- 不変条件「`hello`は同時に1つだけ」: 再開の要求と`hello`の結果の交差 ----
-
-/// `boot`が先に届いた状態で、`hello`と`get_status`を送った直後。両方のidを返す。
-///
-/// 以下の`invariant_*`の台本は、ESP32が`get_status`を`stale_session`で拒否するなど、wireの順どおりに
-/// 応答すれば起こらない事象も含む。起こったときの状態機械（再開の見送りと`hello`の結果の交差）を固定する。
-fn boot_first_with_ids() -> (Daemon, Fake, u32, u32) {
-    let mut d = daemon();
-    let mut t = Fake::default();
-    t.feed(boot(), ESP_SID, 1);
-    d.on_connected();
-    assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
-    let sent = t.sent();
-    let get_status = find_id(&sent, |m| matches!(m, Message::GetStatus)).expect("get_status");
-    let hello = find_id(&sent, |m| matches!(m, Message::Hello(_))).expect("hello");
-    (d, t, get_status, hello)
-}
-
 /// 書き出された`hello`のid（順）。
 fn hello_ids(frames: &[Frame]) -> Vec<u32> {
     frames
@@ -1151,88 +1070,6 @@ fn hello_ids(frames: &[Frame]) -> Vec<u32> {
         .filter(|f| matches!(f.message, Message::Hello(_)))
         .map(|f| f.envelope.id)
         .collect()
-}
-
-#[test]
-fn invariant_a_resume_wanted_while_the_hello_is_pending_waits_for_its_rate_limited_resend() {
-    let (mut d, mut t, get_status, hello) = boot_first_with_ids();
-    // 先に送ったget_statusのstale拒否が届く。helloのACKはまだ無いので、再開は見送る。
-    t.feed(rejected(get_status, ErrorCode::StaleSession), ESP_SID, 2);
-    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
-    assert!(hello_ids(&t.sent()).is_empty());
-    // 続いて、helloが`rate_limited`で拒否される。新しいidのhelloを送らない。
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 3);
-    assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
-    assert!(hello_ids(&t.sent()).is_empty(), "cooldownの間は送らない");
-    // cooldownの後は、同じ(sid, id)の再送だけである。
-    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
-    assert_eq!(hello_ids(&t.sent()), [hello]);
-    assert_eq!(d.counters().resumes, 0, "再開の回数を消費しない");
-    // 受理されれば、見送りは解ける。余分なhelloは出ず、stateを取り直す。
-    t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 4);
-    assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
-    let sent = t.sent();
-    assert!(hello_ids(&sent).is_empty());
-    assert!(find_id(&sent, |m| matches!(m, Message::GetStatus)).is_some());
-    assert_eq!(run(&mut d, &mut t, 5_000), Step::Continue);
-    assert!(hello_ids(&t.sent()).is_empty(), "見送りは解けている");
-    assert_eq!(d.counters().resumes, 0);
-}
-
-#[test]
-fn invariant_a_resume_wanted_while_the_hello_is_pending_ends_with_the_retry_budget() {
-    let (mut d, mut t, get_status, hello) = boot_first_with_ids();
-    t.feed(rejected(get_status, ErrorCode::StaleSession), ESP_SID, 2);
-    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
-    let mut now = 10;
-    let mut seen = Vec::new();
-    for round in 0..HELLO_RETRY_LIMIT {
-        t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 10 + round);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        seen.extend(hello_ids(&t.sent()));
-    }
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 99);
-    let step = run(&mut d, &mut t, now + 1);
-    assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
-    seen.extend(hello_ids(&t.sent()));
-    assert!(
-        seen.iter().all(|id| *id == hello),
-        "新しいidのhelloは出ない: {seen:?}"
-    );
-    assert_eq!(d.counters().resumes, 0);
-}
-
-#[test]
-fn invariant_a_stale_command_while_the_rate_limited_resend_is_pending_does_not_send_a_new_hello() {
-    let (mut d, mut t, get_status, hello) = boot_first_with_ids();
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 2);
-    assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
-    let _ = t.sent();
-    // 再送待ちのあいだに、通常commandのstale拒否が届く。
-    t.feed(rejected(get_status, ErrorCode::StaleSession), ESP_SID, 3);
-    assert_eq!(run(&mut d, &mut t, 30), Step::Continue);
-    assert!(hello_ids(&t.sent()).is_empty(), "再送待ちのhelloがある");
-    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
-    assert_eq!(hello_ids(&t.sent()), [hello], "同じ(sid, id)の再送だけ");
-    t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 4);
-    assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
-    assert!(hello_ids(&t.sent()).is_empty());
-    assert_eq!(d.counters().resumes, 0);
-}
-
-#[test]
-fn invariant_a_resume_wanted_while_the_hello_is_pending_ends_with_its_stale_session() {
-    let (mut d, mut t, get_status, hello) = boot_first_with_ids();
-    t.feed(rejected(get_status, ErrorCode::StaleSession), ESP_SID, 2);
-    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
-    t.feed(rejected(hello, ErrorCode::StaleSession), ESP_SID, 3);
-    let step = run(&mut d, &mut t, 20);
-    assert_eq!(step, Step::Exit(ExitReason::HelloCollided));
-    assert!(hello_ids(&t.sent()).is_empty());
-    assert_eq!(d.counters().resumes, 0);
 }
 
 #[test]
@@ -1258,7 +1095,6 @@ fn an_unanswered_get_status_is_asked_again_without_a_hello_and_then_asks_for_a_r
         }
     }
     assert_eq!(step, Step::Exit(ExitReason::StatusUnanswered));
-    assert_eq!(d.counters().resumes, 0);
     asked.sort_unstable();
     asked.dedup();
     assert_eq!(
@@ -1269,33 +1105,8 @@ fn an_unanswered_get_status_is_asked_again_without_a_hello_and_then_asks_for_a_r
 }
 
 #[test]
-fn invariant_a_silent_hello_is_resent_with_the_same_id_even_when_a_resume_is_wanted() {
-    // helloのACKが失われた。ESP32は処理済みかもしれないので、新しいidのstartupは送らない
-    // （「startupなのにsidが現在のPi sessionと同じ」でinvalid_payloadになる）。
-    let (mut d, mut t, get_status, hello) = boot_first_with_ids();
-    t.feed(rejected(get_status, ErrorCode::StaleSession), ESP_SID, 2);
-    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
-    assert!(hello_ids(&t.sent()).is_empty());
-    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
-    assert_eq!(hello_ids(&t.sent()), [hello], "同じ(sid, id)の再送");
-    assert_eq!(d.counters().resumes, 0);
-
-    // 再送のACKが届けば（保持ACK）、見送りは解け、stateを取り直す。
-    t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 3);
-    assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
-    let sent = t.sent();
-    assert!(hello_ids(&sent).is_empty());
-    assert!(find_id(&sent, |m| matches!(m, Message::GetStatus)).is_some());
-    assert_eq!(run(&mut d, &mut t, 5_000), Step::Continue);
-    assert!(hello_ids(&t.sent()).is_empty());
-    assert_eq!(d.counters().resumes, 0);
-}
-
-#[test]
-fn invariant_a_silent_hello_ends_with_the_retry_budget_and_never_sends_a_new_id() {
-    let (mut d, mut t, get_status, hello) = boot_first_with_ids();
-    t.feed(rejected(get_status, ErrorCode::StaleSession), ESP_SID, 2);
-    assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
+fn a_silent_hello_after_the_boot_ends_with_the_retry_budget_and_never_sends_a_new_id() {
+    let (mut d, mut t, hello) = hello_pending_after_boot();
     let mut now = 10;
     let mut seen = Vec::new();
     let mut step = Step::Continue;
@@ -1318,7 +1129,6 @@ fn invariant_a_silent_hello_ends_with_the_retry_budget_and_never_sends_a_new_id(
         seen.iter().all(|id| *id == hello),
         "新しいidは出ない: {seen:?}"
     );
-    assert_eq!(d.counters().resumes, 0);
 }
 
 #[test]
@@ -1362,7 +1172,6 @@ fn cell_get_status_with_a_transient_code_is_asked_again_with_a_new_id() {
         assert_eq!(run(&mut d, &mut t, 700), Step::Continue, "{code:?}");
         let again = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("送り直す");
         assert_ne!(again, id, "{code:?}");
-        assert_eq!(d.counters().resumes, 0, "{code:?}: helloは送り直さない");
     }
 }
 
@@ -1388,35 +1197,6 @@ fn cell_get_status_with_a_fixed_rejection_asks_for_a_restart() {
         );
         assert_eq!(step_code(step), EXIT_FATAL);
     }
-}
-
-#[test]
-fn a_resume_has_no_deadline_and_keeps_asking_for_a_status_that_never_arrives() {
-    // 再開のhelloがokで、get_statusのACKもokだが、statusの行だけが失われ続ける。
-    // §5.6: Piはstatusを待つtimeoutを持たない。終了せず、新しいidで再要求し続ける。
-    let (mut d, mut t, id) = asked_for_status();
-    t.feed(rejected(id, ErrorCode::StaleSession), ESP_SID, 2);
-    assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
-    let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("再開のhello");
-    t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 3);
-    assert_eq!(run(&mut d, &mut t, 30), Step::Continue);
-    let mut asked = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("要求");
-    let mut now = 30;
-    for round in 0..(STATUS_RETRY_LIMIT * 4) {
-        t.feed(ack(asked, AckStatus::Ok, None), ESP_SID, 100 + round);
-        now += 100;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        now += 600;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue, "{round}回目");
-        asked =
-            find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("新しいidで要求する");
-    }
-    assert!(now > 5_000, "再開から十分に長い時間が過ぎても終了しない");
-    assert_eq!(d.counters().resumes, 1);
-    assert_eq!(
-        d.counters().status_reasked,
-        u64::from(STATUS_RETRY_LIMIT * 4)
-    );
 }
 
 #[test]
@@ -2128,7 +1908,7 @@ fn a_ping_is_not_sent_before_the_startup_is_complete() {
 }
 
 #[test]
-fn the_ping_result_never_stops_the_daemon_and_stale_session_resumes() {
+fn the_ping_result_stops_the_daemon_only_on_stale_session() {
     let interval = NonZeroU64::new(1_000).unwrap();
     let (mut d, mut t) = established_with(daemon().with_ping_interval(Some(interval)), "neutral");
     let _ = t.sent();
@@ -2138,15 +1918,16 @@ fn the_ping_result_never_stops_the_daemon_and_stale_session_resumes() {
     t.feed(rejected(id, ErrorCode::HardwareUnavailable), ESP_SID, 10);
     assert_eq!(run(&mut d, &mut t, 1_600), Step::Continue);
     assert_eq!(d.counters().ping_rejected, 1);
-    assert_eq!(d.counters().resumes, 0);
     // 次の間隔で、新しいidの`ping`を送る。
     assert_eq!(run(&mut d, &mut t, 2_700), Step::Continue);
     let next = find_id(&t.sent(), |m| matches!(m, Message::Ping)).expect("ping");
     assert!(next > id);
-    // `stale_session`は通常commandと同じく再開する。
+    // `stale_session`は通常commandと同じく終了する。
     t.feed(rejected(next, ErrorCode::StaleSession), ESP_SID, 11);
-    assert_eq!(run(&mut d, &mut t, 2_800), Step::Continue);
-    assert_eq!(d.counters().resumes, 1);
+    assert_eq!(
+        run(&mut d, &mut t, 2_800),
+        Step::Exit(ExitReason::StaleSession)
+    );
 }
 
 #[test]
@@ -2163,7 +1944,6 @@ fn an_unanswered_ping_is_counted_and_the_next_interval_sends_a_new_one() {
         assert_eq!(run(&mut d, &mut t, now), Step::Continue);
     }
     assert!(d.counters().ping_no_response >= 1);
-    assert_eq!(d.counters().resumes, 0);
     let later = t.sent();
     assert!(
         later

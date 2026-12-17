@@ -31,11 +31,6 @@ pub enum ConfigError {
     /// ACK timeoutが0である。**0にすると、ACKを受け取る前に即timeoutし、
     /// 送るそばから再送することになる。**
     ZeroAckTimeout,
-    /// duplicate履歴の保持件数が0である。**0にすると、処理した直後の再送も
-    /// 履歴に無く、保持した結果をreplayできない。**
-    ZeroDuplicateCapacity,
-    /// duplicate履歴の保持期間が0である。0件と同じく、記録した結果が即座に失われる。
-    ZeroDuplicateRetention,
 }
 
 impl core::fmt::Display for ConfigError {
@@ -47,8 +42,6 @@ impl core::fmt::Display for ConfigError {
             Self::ZeroInitialBackoff => "backoffの初期値が0である",
             Self::BackoffBoundsInverted => "backoffの初期値が上限を超えている",
             Self::ZeroAckTimeout => "ACK timeoutが0である",
-            Self::ZeroDuplicateCapacity => "duplicate履歴の保持件数が0である",
-            Self::ZeroDuplicateRetention => "duplicate履歴の保持期間が0である",
         };
         f.write_str(text)
     }
@@ -178,9 +171,8 @@ impl SerialConfig {
 /// 再接続の上限とrate limit。
 ///
 /// **受け入れ条件は「Reconnectに上限とrate limitがある」ことであり、
-/// 具体的な数値は`serial`が決めない。**正本は`PROTO-TBD-017`（`boot`再送契約の
-/// parameter）と`PROTO-TBD-012`（cooldownと送出上限）であり、
-/// **どちらも負荷試験・reconnect試験待ちである。**
+/// 具体的な数値は`serial`が決めない。**正本は`PROTO-TBD-012`（cooldownと送出上限）であり、
+/// **負荷試験・reconnect試験待ちである。**
 ///
 /// [`Self::provisional`]が返す値は暫定であり、確定値として扱わない。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -219,7 +211,7 @@ impl ReconnectPolicy {
 
     /// 暫定の既定値を返す。
     ///
-    /// **確定値ではない。**`PROTO-TBD-017`と`PROTO-TBD-012`が決まるまでの仮置きであり、
+    /// **確定値ではない。**`PROTO-TBD-012`が決まるまでの仮置きであり、
     /// 「上限が有限である」「試行間隔が単調に伸びる」という性質だけを満たす。
     /// 数値そのものに根拠は無い。
     #[must_use]
@@ -321,36 +313,9 @@ impl RetryPolicy {
     }
 }
 
-/// 現在sessionのduplicate履歴の保持件数と保持期間（§9、`PROTO-TBD-005`）。
-///
-/// **定義は`deskcat_core::protocol::DuplicatePolicy`にある**（hostとfirmwareが共用する）。
-/// `serial`の中のpath（`deskcatd::serial::config::DuplicatePolicy`）で使えるようにre-exportする。
-/// **既定値を持たず**、[`ReconnectPolicy::provisional`]や[`RetryPolicy::provisional`]の
-/// ような仮の値も持たない。
-/// **`DuplicatePolicy::new`のerror型は`deskcat_core::protocol::DuplicatePolicyError`である**（[`ConfigError`]ではない）。
-/// [`ConfigError`]が要る呼び出し側は、下の`From`で変換する（`?`、`map_err(ConfigError::from)`）。
-pub use deskcat_core::protocol::DuplicatePolicy;
-
-/// `DuplicatePolicy::new`の拒否（`deskcat_core::protocol::DuplicatePolicyError`）を、`serial`の
-/// [`ConfigError`]の同名の2つへ写す。種類は変えない。
-impl From<deskcat_core::protocol::DuplicatePolicyError> for ConfigError {
-    fn from(err: deskcat_core::protocol::DuplicatePolicyError) -> Self {
-        match err {
-            deskcat_core::protocol::DuplicatePolicyError::ZeroDuplicateCapacity => {
-                Self::ZeroDuplicateCapacity
-            }
-            deskcat_core::protocol::DuplicatePolicyError::ZeroDuplicateRetention => {
-                Self::ZeroDuplicateRetention
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use core::time::Duration;
-
-    use super::{ConfigError, DuplicatePolicy, RetryPolicy};
+    use super::RetryPolicy;
 
     /// `max_retries`は§9のDraft 2 policy（「ACKが必要なcommandはtimeout後に
     /// 1回retryする」）が確定した値であり、`PROTO-TBD-011`（`hello`専用）待ちの
@@ -362,19 +327,5 @@ mod tests {
             1,
             "§9のDraft 2 policyが確定した値"
         );
-    }
-
-    /// 保持件数・保持期間の0は、どちらも記録した結果を即座に失う設定であり、受け付けない。
-    #[test]
-    fn a_duplicate_policy_rejects_zero_capacity_and_zero_retention() {
-        assert_eq!(
-            DuplicatePolicy::new(0, Duration::from_secs(1)).map_err(ConfigError::from),
-            Err(ConfigError::ZeroDuplicateCapacity)
-        );
-        assert_eq!(
-            DuplicatePolicy::new(1, Duration::ZERO).map_err(ConfigError::from),
-            Err(ConfigError::ZeroDuplicateRetention)
-        );
-        assert!(DuplicatePolicy::new(1, Duration::from_millis(1)).is_ok());
     }
 }

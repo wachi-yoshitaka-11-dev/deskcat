@@ -29,7 +29,7 @@ pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
 /// 根拠の水準はAとして扱い、満たすのは下限側（誤って断と判定しない側）だけである。上限側（`HW-TBD-020`の
 /// 連続動作時間の上限より十分短いこと）は、servo出力の有効化の前に確かめる
 /// （`docs/hardware/servo-safety-limits.md`の「通信断時動作」）。
-/// 見張りは`boot`のACKでsessionが確立してから始める（`PiLink`）。
+/// 見張りは`hello`でPi sessionが確立してから始める（`PiLink`）。
 ///
 /// 何を「受信」とみなすか（heartbeatの方式。PROTO-TBD-010）は案であり、`PiLink`の仮置きである。
 pub const LINK_LOSS_TIMEOUT_MS: Option<u32> = Some(7_000);

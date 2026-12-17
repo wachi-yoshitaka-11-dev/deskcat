@@ -2,11 +2,9 @@
 //!
 //! fixtureは`tests/fixtures/`のJSON fileであり、Rust側に期待値を埋め込まない。
 //! 同じfileをfirmware側の実装の検証にも使えるようにするためである。
-//! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`、`duplicate.json`は`tests/protocol_duplicate.rs`が読む）。
+//! このtestは、hostの側で、共有fixtureのうち`valid.json`と`invalid.json`を確かめる（`framing.json`は`tests/protocol_framing.rs`が読む）。
 
-use deskcat_core::protocol::{
-    Cause, LineReceiver, Message, Outcome, decode_line, encode_line, limits,
-};
+use deskcat_core::protocol::{Cause, LineReceiver, Outcome, decode_line, encode_line, limits};
 use serde::Deserialize;
 
 const VALID: &str = include_str!("fixtures/valid.json");
@@ -208,7 +206,7 @@ fn valid_fixtures_decode_through_the_byte_path() {
     }
 }
 
-/// すべてのbyte境界で分割しても同じframeになる（§12「すべてのbyte境界で分割したmessage」）。
+/// すべてのbyte境界で分割しても同じframeになる。
 #[test]
 fn valid_fixtures_decode_when_split_at_every_byte_boundary() {
     for case in valid_doc().cases {
@@ -364,19 +362,6 @@ fn invalid_fixtures_fail_the_same_way_through_the_byte_path() {
             }
             other => panic!("{}: {other:?}", case.name),
         }
-    }
-}
-
-/// `type_str`と`known_type_name`が同じ綴りを使っていることを、fixtureの`expect.type`で固定する。
-#[test]
-fn fixture_type_names_round_trip_through_known_type_name() {
-    for case in valid_doc().cases {
-        assert_eq!(
-            Message::known_type_name(case.expect.type_name.as_bytes()),
-            Some(case.expect.type_name.as_str()),
-            "{}: 既知typeとして解決できない",
-            case.name
-        );
     }
 }
 

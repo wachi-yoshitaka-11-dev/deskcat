@@ -24,15 +24,8 @@
 //! 側にある。そのため試験としての接続は妨げない。ただし、常時接続する製品の構成として
 //! 使える段階ではない。理由は次の3つである。
 //!
-//! (1) `boot`の受理確認・再送・`sid`選び直しは実装した（`crate::boot_session`）が、
-//! `sid`の生成（`main.rs`の`generate_sid`）は衝突許容確率`0`を主張しない
-//! （`generate_sid`のdoc参照）。`stale_session`受信時の`sid`選び直し
-//! （`BootSession::reselect_sid`）は衝突からの回復手段だが、選び直しの回数には
-//! 上限（`sid_reselect_limit`）があるため、counterが`0`から数え直された後に
-//! 連続して選ぶ`sid`が、上限+1回分以上retired session集合に含まれていると
-//! 衝突から抜けられないまま終端しうる。**これは設計上の性質であり、実機で
-//! 確認して解消する類のものではない**（値を大きくしても上限が無くなる
-//! わけではない）。
+//! (1) `sid`の生成（`main.rs`の`generate_sid`）は衝突許容確率`0`を主張しない
+//! （`generate_sid`のdoc参照）。
 //!
 //! (2) 受信経路がsoftware ring buffer（512 byte、
 //! `config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`）を溢れさせずに動くかは、buildでは
@@ -40,7 +33,7 @@
 //! 未確認のまま残っている項目である。**UART driverのevent（ring bufferの満杯、FIFOの
 //! 溢れ）を数えてhealth snapshotの行へ出す**（`main.rs`の`drain_uart_events`）。ただし数えた回数は
 //! 起きた回数の下限であり（同関数のdoc「数えられない場合」）、**0件でも溢れなかったことの証明には
-//! ならない。**実機で`boot`→ACKが成立しても、同じく溢れなかったことの根拠にはならない。
+//! ならない。**実機で`hello`→ACKが成立しても、同じく溢れなかったことの根拠にはならない。
 //!
 //! (3) Pi→ESP32方向の受信（`crate::pi_link`）は、decodeで拒否した行（未対応のtype、payloadや
 //! envelopeの不正）の`(sid, id)`を復元しないため、相関ACKを返さない。§8は

@@ -3,9 +3,9 @@
 //! 製品buildと`tap-21`試験buildがこのmoduleを使う。起動時のI2C bring-upが返す`I2cDriver`を持ち続け、
 //! [`TapDetector::configure`]でtap検出を設定し、[`TapDetector::poll`]が[`POLL_INTERVAL_MS`]ごとに
 //! `INT_SOURCE`をI2Cで読む（**割り込みのINT線は使わない。配線は要らない**）。tapを見つけたら
-//! `deskcat_core::sensor::tap::TapFilter`が送ってよいかを決める（bootのACK後だけ、前の`tapped`から最小間隔以上、製品buildはタッチの接触中と離れた直後でない）。
+//! `deskcat_core::sensor::tap::TapFilter`が送ってよいかを決める（`hello`でPi sessionが確立した後だけ、前の`tapped`から最小間隔以上、製品buildはタッチの接触中と離れた直後でない）。
 //! **製品buildは、tapを見つけてもすぐには送らず、`deskcat_core::sensor::tap::TAP_CONFIRM_MS`保留する**（待つ間に接触が始まれば捨てる）。保留は1件だけで、
-//! 待つ間の2件目は最小間隔未満として捨てる（先の1件を残す）。保留中にPiとのsessionが入れ替わったら（`BootSession::session_epoch`が変わったら）、保留中の1件を捨てる。`tap-21`試験buildはタッチを読まないので保留せず、見つけたらすぐ送る。
+//! 待つ間の2件目は最小間隔未満として捨てる（先の1件を残す）。保留中にPiとのsessionが入れ替わったら（`PiLink::session_epoch`が変わったら）、保留中の1件を捨てる。`tap-21`試験buildはタッチを読まないので保留せず、見つけたらすぐ送る。
 //! 設定値・出所・暫定であることは`deskcat_core::sensor::tap`のmodule docが持つ（**ここへ再掲しない**）。
 //!
 //! # I2C driverの所有
@@ -135,7 +135,7 @@ impl TapDetector {
     /// `touch_blocks`は、タッチの接触中か離れた直後か（`deskcat_core::sensor::tap::touch_blocks_tap`。タッチを読まないbuildは`false`）。
     /// 接触中か直後のtapは捨てて`dropped_touch`に数える。保留する構成では、見つけた周期ではなく、保留が明けた周期に`tapped`を`true`にする。
     /// 1周期に`tapped`が`true`なのは高々1回である（保留が明けた周期に新しく見つけたtapは、最小間隔未満として捨てる）。
-    /// `session_epoch`は`BootSession::session_epoch`（sessionが入れ替わったら、保留中の1件を捨てる。`TapFilter::on_session`）。
+    /// `session_epoch`は`PiLink::session_epoch`（sessionが入れ替わったら、保留中の1件を捨てる。`TapFilter::on_session`）。
     pub fn poll(
         &mut self,
         now_ms: u64,

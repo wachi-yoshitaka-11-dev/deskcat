@@ -1,7 +1,7 @@
 //! 引数の解析。
 //!
 //! **必須の値は、すべて既定値を持たない。**device名は未確認であり、baudの正本は
-//! `PROTO-TBD-001`、duplicate履歴の正本は`PROTO-TBD-005`で、いずれも未確定である。起動の期限に対応するTBDの
+//! `PROTO-TBD-001`で、未確定である。起動の期限に対応するTBDの
 //! 登録は無く、値の根拠も無い（`ESP32`の起動時間は未測定）。
 //! **確認していない値を既定として固定しない。**足りなければ起動せず、終了1にする（[`CliError`]）。
 //! 値の暫定の置き場所は、`deploy/systemd/deskcatd.service`の1か所だけである。
@@ -11,17 +11,15 @@
 
 use std::fmt;
 use std::num::NonZeroU64;
-use std::time::Duration;
 
 use crate::domain::{Config as CompanionConfig, Expression, LocalMinutes};
-use crate::serial::DuplicatePolicy;
 
 use crate::daemon::ExpressionProbe;
 use crate::expression_sync::from_status_name;
 
 /// 使い方。
 pub const USAGE: &str = "usage: deskcatd --port <path> --baud <rate> \
---duplicate-capacity <n> --duplicate-retention-ms <ms> --startup-deadline-ms <ms> \
+--startup-deadline-ms <ms> \
 [--speech-min-interval-ms <ms> --speech-duration-ms <ms>] [--cloud-speech] [--no-companion] \
 [--probe-expression <name> --probe-interval-ms <ms>] [--verbose]\n\
 [Companionの試験用の上書き: --companion-rest-interval-ms <ms> --companion-sleep-at <HH:MM> \
@@ -30,9 +28,9 @@ pub const USAGE: &str = "usage: deskcatd --port <path> --baud <rate> \
 --companion-dry-off-pct <v> --companion-pressure-drop-on-hpa <v> \
 --companion-pressure-drop-off-hpa <v>]\n\
 \n\
---port、--baud、--duplicate-capacity、--duplicate-retention-ms、--startup-deadline-ms は必須である。\
+--port、--baud、--startup-deadline-ms は必須である。\
 既定値を持たせない。\n\
-device名は未確認であり、baudの正本は PROTO-TBD-001、duplicate履歴の正本は PROTO-TBD-005 である。\
+device名は未確認であり、baudの正本は PROTO-TBD-001 である。\
 起動の期限は、値の根拠が無い（ESP32の起動時間は未測定）。\n\
 \n\
 --probe-expression と --probe-interval-ms は実機確認用で、両方と --no-companion が要る。\
@@ -51,8 +49,6 @@ pub struct Args {
     pub port: String,
     /// Baud rate。0は`SerialConfig::new`が弾く。
     pub baud: u32,
-    /// `boot`のduplicate履歴の方針。
-    pub duplicate_policy: DuplicatePolicy,
     /// 起動から、ESP32のsessionの確立と`hello`の結果がそろうまでの期限（ms）。0は受け付けない。
     pub startup_deadline_ms: NonZeroU64,
     /// 両方の引数がある場合だけ独り言を出す。運用値の既定は無い。
@@ -375,8 +371,6 @@ where
 {
     let mut port = None;
     let mut baud = None;
-    let mut duplicate_capacity = None;
-    let mut duplicate_retention_ms = None;
     let mut startup_deadline_ms = None;
     let mut speech_min_interval_ms = None;
     let mut speech_duration_ms = None;
@@ -391,13 +385,6 @@ where
         match flag.as_str() {
             "--port" => port = Some(value()?),
             "--baud" => baud = Some(number::<u32>("--baud", &value()?)?),
-            "--duplicate-capacity" => {
-                duplicate_capacity = Some(number::<usize>("--duplicate-capacity", &value()?)?);
-            }
-            "--duplicate-retention-ms" => {
-                duplicate_retention_ms =
-                    Some(number::<u64>("--duplicate-retention-ms", &value()?)?);
-            }
             "--startup-deadline-ms" => {
                 startup_deadline_ms = Some(number::<u64>("--startup-deadline-ms", &value()?)?);
             }
@@ -425,16 +412,6 @@ where
         }
     }
 
-    let duplicate_policy = DuplicatePolicy::new(
-        duplicate_capacity.ok_or(CliError::Missing("--duplicate-capacity"))?,
-        Duration::from_millis(
-            duplicate_retention_ms.ok_or(CliError::Missing("--duplicate-retention-ms"))?,
-        ),
-    )
-    .map_err(|e| CliError::Invalid {
-        flag: "--duplicate-capacity/--duplicate-retention-ms",
-        reason: e.to_string(),
-    })?;
     let startup_deadline_ms =
         startup_deadline_ms.ok_or(CliError::Missing("--startup-deadline-ms"))?;
     let startup_deadline_ms = NonZeroU64::new(startup_deadline_ms).ok_or(CliError::Invalid {
@@ -454,7 +431,6 @@ where
     Ok(Parsed::Run(Box::new(Args {
         port: port.ok_or(CliError::Missing("--port"))?,
         baud: baud.ok_or(CliError::Missing("--baud"))?,
-        duplicate_policy,
         startup_deadline_ms,
         speech,
         cloud_speech,
@@ -473,15 +449,11 @@ mod tests {
         parse(args.iter().map(|s| (*s).to_owned()))
     }
 
-    const ALL: [&str; 10] = [
+    const ALL: [&str; 6] = [
         "--port",
         "/dev/x",
         "--baud",
         "115200",
-        "--duplicate-capacity",
-        "8",
-        "--duplicate-retention-ms",
-        "1000",
         "--startup-deadline-ms",
         "5000",
     ];
@@ -650,13 +622,7 @@ mod tests {
 
     #[test]
     fn each_required_flag_is_required() {
-        const REQUIRED: [&str; 5] = [
-            "--port",
-            "--baud",
-            "--duplicate-capacity",
-            "--duplicate-retention-ms",
-            "--startup-deadline-ms",
-        ];
+        const REQUIRED: [&str; 3] = ["--port", "--baud", "--startup-deadline-ms"];
         for flag in REQUIRED {
             assert_eq!(run(&without(flag)), Err(CliError::Missing(flag)), "{flag}");
         }
@@ -688,7 +654,7 @@ mod tests {
     #[test]
     fn a_zero_startup_deadline_is_rejected() {
         let mut v = ALL.to_vec();
-        v[9] = "0";
+        v[5] = "0";
         assert!(matches!(
             run(&v),
             Err(CliError::Invalid {

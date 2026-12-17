@@ -9,6 +9,7 @@
 //            現物に当てて直す（#829 の作業リストの3・4）。
 //   [選択]   正本が決めていない所で、このモデルが選んだ値。理由を書く。
 //   [測定]   現物を測った値。測った人、日、記録の経路を書く。
+//   [申告]   所有者の現物の観察から決めた値。出所は、観察を記録したコメントの URL を書く。
 //   [一般値＋余裕] 測らないと決めた値。一般値に余裕を足し、作業リストの3の当て合わせで確かめる。
 //   TBD      資料にも測定にも無い値。undef にする。
 //
@@ -399,13 +400,13 @@ LED_BACK_RANGE = [-WALL + LED_FRONT_SKIN - LED_PRINT_ALLOW + LED_RED_LEN - LED_T
 
 // PLA の値と、位置のずれ
 LED_HOLD_E = 3500;      // [一般値] PLA の弾性率（MPa）
-LED_HOLD_EPS = 0.02;    // [一般値] 指の根元に許すひずみ（判断：TL、2026-12-11）。筒の軸を縦にして刷るので、指は層をはがす向きに曲がる
+LED_HOLD_EPS = 0.02;    // [選択] 指の根元に許すひずみ（判断：TL、2026-12-11）。現物で確かめた値ではない（7.6 の指の根元のひずみは、g の見込みで約 0.005）。筒の軸を縦にして刷るので、指は層をはがす向きに曲がる
 LED_GRAV = 9.81e-3;     // [一般値] 1 g の重さ（N）
 LED_WIRE_MASS = 8;      // [一般値] 部品に掛かる線の重さの見込み（g）。両端メス4本と両端オス4本を1本 約1 g とみなし、全部が掛かるとした。量っていない
 LED_MASS = 0.3;         // [一般値] LED 1本の重さ（g）。量っていない
 LED_JUMPER_MASS = 0.15; // [一般値] 両端メスの筒1つの重さ（g）。量っていない
 LED_PLA_DENSITY = 1.24e-3; // [一般値] g/mm³
-LED_CLIP_VOL = 1500;    // [計算] led-holder.stl の体積（mm³）を切り上げた値（下の assert は、この値の重さで数える）
+LED_CLIP_VOL = 1500;    // [計算] led-holder.stl の体積（約 1416 mm³）を切り上げた値（下の assert は、この値の重さで数える）
 LED_CLIP_MU = [0.2, 0.4]; // [一般値] PLA と PLA の摩擦係数の [低い側, 高い側]
 LED_HAND_PUSH = 20;     // [一般値] 指で押し込める力の目安（N）
 LED_CLIP_POS_TOL = 2 * LED_PRINT_ALLOW; // [一般値] 部品の2つの面の間の印刷のずれ（前の形の LED_HOLD_POS_TOL[1] と同じ）
@@ -420,9 +421,24 @@ LED_SLEEVE_OD_RING = [8.2, 8.3]; // [実測] 胴の筒の外の径（輪の目�
 LED_CLIP_FIT_TOL = 0.1;   // [一般値] 刷りの不確かさ（径。判断：TL、2026-12-08）
 LED_CLIP_FINGER_D = 7.6;  // [選択] 指の自由なときの内の径（判断：TL、2026-12-11）
 LED_CLIP_FINGER_T = 1.6;  // [選択] 指の肉（半径の向き。ノズル 0.4 の4本分）
-LED_CLIP_INTERF = [LED_SLEEVE_OD_RING[0] - LED_CLIP_FINGER_D - LED_CLIP_FIT_TOL,
-                   LED_SLEEVE_OD_RING[1] - LED_CLIP_FINGER_D + LED_CLIP_FIT_TOL]; // [計算] 締まり（径）の [最小, 最大]。0.5〜0.8
-LED_CLIP_LEAD = 1.0;      // [選択] 指の先の内の面取りの長さ（先で内の半径を led_sleeve_r() ＋ 0.3 まで広げ、筒の端に乗り上げさせる）
+// 指の先の内の厚み（判断：TL、2026-12-14）。7.6 の指は、刷った物が少し引くと抜けた（#829 の issuecomment-7683160070）。
+// 指の先から LED_CLIP_LIP_L の長さ（胴の筒にかぶる所）だけ、内の面を厚くする。指の外・肉・弧の幅は変えない。
+// 刷った指の内の径は設計より太くなる。その量 g は測っていない。7.4・7.2・7.0 の3段を刷って試し、留まった 7.0 の1段を使う（7705331338）
+LED_CLIP_FINGER_GROW = [0.6, 0.8]; // [選択] g の幅（判断：TL、2026-12-15）。測っていない。7.8 の指が殻からすぐ外れ（issuecomment-7593265933）、
+                                   // 7.6 の指が少し引くと抜けた（7683160070）ことと、胴の筒の外の径（LED_SLEEVE_OD_RING）から見込んだ。
+                                   // 下の端 0.6 は推定：かぶる所の内の径 7.4・7.2・7.0 の3段を緩い順に替えて組む手順で、7.0 で留まった
+                                   // （7705331338）ので、7.4 と 7.2 は引くと抜けたと読み、7.2 が受け持った g の上の端 0.6 を下の端にした
+LED_CLIP_LIP_D = [7.0]; // [選択] かぶる所の内の径の段（led-holder.stl）。7.0 で留まった（7705331338）
+LED_CLIP_LIP_G = [[0.55, 0.8]]; // [選択] 段ごとに受け持つ g の範囲。範囲の両端で下の確かめを通す
+LED_CLIP_LIP_L = LED_SLEEVE_L - 0.3; // [選択] 2.7。厚くする長さ（指の先から）。内の筒の前の端（LED_CLIP_TUBE_Y）と LED_CLIP_FINGER_GAP 空ける
+// 締まり（径）の [最小, 最大]。かぶる所の内の径 d、g のとき
+function led_clip_interf(d, g) = [LED_SLEEVE_OD_RING[0] - (d + g) - LED_CLIP_FIT_TOL, LED_SLEEVE_OD_RING[1] - (d + g) + LED_CLIP_FIT_TOL];
+// 段 i の締まりの [最小（g が範囲の大きい端）, 最大（g が小さい端）]
+function led_clip_lip_interf(i) = [led_clip_interf(LED_CLIP_LIP_D[i], LED_CLIP_LIP_G[i][1])[0], led_clip_interf(LED_CLIP_LIP_D[i], LED_CLIP_LIP_G[i][0])[1]];
+LED_CLIP_INTERF_MAX = max([for (i = [0 : len(LED_CLIP_LIP_D) - 1]) led_clip_lip_interf(i)[1]]); // [計算] 0.85。全段の締まりの最大（指の先の出・胴の筒の応力・箱に使う）
+LED_CLIP_INTERF_MIN = min([for (i = [0 : len(LED_CLIP_LIP_D) - 1]) led_clip_lip_interf(i)[0]]); // [計算] 0.3。全段の締まりの最小（橋の確かめに使う）
+LED_CLIP_LEAD = 1.3;      // [選択] 指の先の内の面取りの長さ（先で内の半径を led_sleeve_r() ＋ 0.3 まで広げ、筒の端に乗り上げさせる）。
+                          // 厚くした段でも斜面がゆるく、乗り上げの力が LED_HAND_PUSH 以下になる長さ（下の段ごとの assert）
 // 輪：輪の前の面を、LED の後ろの面の位置の幅の上の端（LED_BACK_RANGE[1]）に置く。白は内の筒の穴の嵌まりで留まり、輪は
 // 後ろへの止めだけを持つ。赤は穴でつばを締めないので、輪まで後ろへ動ける（下の LED_CLIP_PLAY）
 LED_CLIP_RING_Y = LED_BACK_RANGE[1]; // [計算] 7.9。輪の前の面（指の先が前の壁に着いたとき）
@@ -436,7 +452,7 @@ LED_CLIP_TUBE_Y = LED_SLEEVE_L; // [計算] 3.0。内の筒の前の端
 LED_CLIP_TUBE_GAP = 0.4;  // [一般値] 内の筒の穴の外の肉の最小（半径）
 LED_CLIP_SLOT = 0.4;      // [一般値] 指の横の縁と内の筒の間（周の向き、指の下の半径で）
 LED_CLIP_CONE_A = 60;     // [選択] 穴の前の端の面取りの、軸からの角（°）。受けの中で片寄った LED の後ろの端を、穴の中心へ寄せる
-LED_CLIP_ROOT_Y = LED_SLEEVE_L + 9; // [選択] 12。指の根元（裏の板の前の面）。根元から胴の筒の後ろの端までの長さ Lc は 9
+LED_CLIP_ROOT_Y = LED_SLEEVE_L + 9; // [選択] 12。指の根元（裏の板の前の面）。根元から当たる所までの長さ Lc は 9.3〜9.6（LED_CLIP_LC）
 LED_CLIP_PLATE_T = 1.6;   // [一般値] 裏の板の厚み
 LED_CLIP_FLAT = 4.45;     // [選択] 裏の板を、隣の組の側で中心から切る距離（2つの板の間を 2 × (LED_PITCH / 2 − LED_CLIP_FLAT) 空ける）
 function led_sleeve_r() = LED_SEAT_D / 2 + LED_SLEEVE_T; // [計算] 4.15。胴の前の壁の筒の外の半径
@@ -449,28 +465,48 @@ LED_CLIP_PITCH_TOL = 0.2; // [一般値] 2つの胴の筒と、部品の2つの�
 
 // --- 数の確かめ（判断：TL、2026-12-08 の条件） ---
 // 指：根元から当たる所（胴の筒の後ろの端）まで Lc の片持ち。当たる所で半径の向きに δ（締まり / 2）たわむ。
-// k = 3·E·I / Lc³、I = 幅 × t³ / 12（幅は弧の長さ）、根元のひずみ ε = 3·t·δ / (2·Lc²)
+// k = 3·E·I / Lc³、I = 幅 × t³ / 12（幅は弧の長さ）、根元のひずみ ε = 3·t·δ / (2·Lc²)。当たる所は、厚くした所の後ろの端と
+// 胴の筒の後ろの端の、前のほう
 function led_clip_k(lc) = let(w = (LED_CLIP_FINGER_D / 2 + LED_CLIP_FINGER_T / 2) * LED_CLIP_FINGER_W * PI / 180)
     3 * LED_HOLD_E * w * pow(LED_CLIP_FINGER_T, 3) / 12 / pow(lc, 3);
-LED_CLIP_LC = [LED_CLIP_ROOT_Y - LED_SLEEVE_L, LED_CLIP_ROOT_Y - LED_SLEEVE_L + LED_CLIP_POS_TOL]; // [計算] Lc の [指の先が壁に着く, 先が 0.6 手前で止まる]
+LED_CLIP_LC = [LED_CLIP_ROOT_Y - min(LED_CLIP_LIP_L, LED_SLEEVE_L),
+               LED_CLIP_ROOT_Y - min(LED_CLIP_LIP_L, LED_SLEEVE_L - LED_CLIP_POS_TOL)]; // [計算] Lc の [指の先が壁に着く, 先が 0.6 手前で止まる]。9.3・9.6。
+               // 厚くした所の後ろの端の面取り（最大 0.3）で当たる所が前へ寄っても、Lc は 9.3〜9.6 の中にある。押し込みは短い側、保持は長い側で数える
 // 受ける力：部品・LED 2本・両端メスの筒4つ・線の全部の重さ（重い側）。その10倍を、組1つの保持で受ける（2組あるが、片方だけで受ける厳しい側）
 LED_CLIP_LOAD = (LED_CLIP_VOL * LED_PLA_DENSITY + 2 * LED_MASS + 4 * LED_JUMPER_MASS + LED_WIRE_MASS) * LED_GRAV; // [計算] 約 0.1 N
-LED_CLIP_HOLD_MIN = LED_CLIP_MU[0] * len(LED_CLIP_FINGER_A) * led_clip_k(LED_CLIP_LC[1]) * LED_CLIP_INTERF[0] / 2; // [計算] 組1つの保持の最小
-LED_CLIP_PUSH_STRAIGHT = LED_CLIP_MU[1] * len(LED_CLIP_FINGER_A) * led_clip_k(LED_CLIP_LC[0]) * LED_CLIP_INTERF[1] / 2; // [計算] 組1つの真っすぐな所の押し込みの最大
-LED_CLIP_EPS_MAX = 3 * LED_CLIP_FINGER_T * (LED_CLIP_INTERF[1] / 2) / (2 * pow(LED_CLIP_LC[0], 2)); // [計算] 指の根元のひずみの最大
-assert(LED_CLIP_INTERF[0] > 0, str("指の締まりの最小が 0 以下：", LED_CLIP_INTERF[0]));
-assert(LED_CLIP_HOLD_MIN >= 10 * LED_CLIP_LOAD, str("組1つの保持の最小 ", LED_CLIP_HOLD_MIN, " N が、受ける力の10倍 ", 10 * LED_CLIP_LOAD, " N より小さい"));
-assert(LED_CLIP_PUSH_STRAIGHT <= LED_HAND_PUSH, str("組1つの真っすぐな所の押し込みの最大 ", LED_CLIP_PUSH_STRAIGHT, " N が、手で押せる目安 ", LED_HAND_PUSH, " N を超える"));
-assert(LED_CLIP_EPS_MAX <= LED_HOLD_EPS, str("指の根元のひずみ ", LED_CLIP_EPS_MAX, " が ", LED_HOLD_EPS, " を超える"));
+function led_clip_hold_min(imin) = LED_CLIP_MU[0] * len(LED_CLIP_FINGER_A) * led_clip_k(LED_CLIP_LC[1]) * imin / 2; // 組1つの保持の最小
+function led_clip_push_straight(imax) = LED_CLIP_MU[1] * len(LED_CLIP_FINGER_A) * led_clip_k(LED_CLIP_LC[0]) * imax / 2; // 組1つの真っすぐな所の押し込みの最大
+// 乗り上げの終わり（面取りの後ろの端が胴の筒の後ろの端に乗る所。Lc = 根元 − LED_CLIP_LEAD）の押し込み：指3本が δ たわみ、
+// 斜面（軸からの傾き tanθ = (led_sleeve_r() ＋ 0.3 − d/2) / LED_CLIP_LEAD）のくさびで 3·k·δ·(tanθ + μ)/(1 − μ·tanθ)
+function led_clip_push_ramp(d, imax) = let(t = (led_sleeve_r() + 0.3 - d / 2) / LED_CLIP_LEAD, mu = LED_CLIP_MU[1])
+    len(LED_CLIP_FINGER_A) * led_clip_k(LED_CLIP_ROOT_Y - LED_CLIP_LEAD) * imax / 2 * (t + mu) / (1 - mu * t);
+function led_clip_eps_max(imax) = 3 * LED_CLIP_FINGER_T * (imax / 2) / (2 * pow(LED_CLIP_LC[0], 2)); // 指の根元のひずみの最大
+// 段ごとに、受け持つ g の範囲の両端で数える（保持は締まりの最小、押し込み・ひずみは最大）
+for (i = [0 : len(LED_CLIP_LIP_D) - 1]) let(f = led_clip_lip_interf(i), d = LED_CLIP_LIP_D[i]) {
+    assert(f[0] > 0, str("段 ", d, "：指の締まりの最小が 0 以下：", f[0]));
+    assert(led_clip_hold_min(f[0]) >= 10 * LED_CLIP_LOAD, str("段 ", d, "：組1つの保持の最小 ", led_clip_hold_min(f[0]), " N が、受ける力の10倍 ", 10 * LED_CLIP_LOAD, " N より小さい"));
+    assert(led_clip_push_straight(f[1]) <= LED_HAND_PUSH, str("段 ", d, "：組1つの真っすぐな所の押し込みの最大 ", led_clip_push_straight(f[1]), " N が、手で押せる目安 ", LED_HAND_PUSH, " N を超える"));
+    assert(led_clip_eps_max(f[1]) <= LED_HOLD_EPS, str("段 ", d, "：指の根元のひずみ ", led_clip_eps_max(f[1]), " が ", LED_HOLD_EPS, " を超える"));
+    assert(led_clip_push_ramp(d, f[1]) <= LED_HAND_PUSH, str("段 ", d, "：組1つの乗り上げの終わりの押し込み ", led_clip_push_ramp(d, f[1]), " N が、手で押せる目安 ", LED_HAND_PUSH, " N を超える"));
+}
+// 段の g の範囲が、つながって LED_CLIP_FINGER_GROW を覆う（どの g でも、確かめを通す段が1つ以上ある）
+assert(len(LED_CLIP_LIP_G) == len(LED_CLIP_LIP_D) && LED_CLIP_LIP_G[0][0] <= LED_CLIP_FINGER_GROW[0]
+       && LED_CLIP_LIP_G[len(LED_CLIP_LIP_G) - 1][1] >= LED_CLIP_FINGER_GROW[1]
+       && (len(LED_CLIP_LIP_G) == 1 || len([for (i = [1 : len(LED_CLIP_LIP_G) - 1]) if (LED_CLIP_LIP_G[i][0] > LED_CLIP_LIP_G[i - 1][1]) i]) == 0),
+       str("段の g の範囲が、", LED_CLIP_FINGER_GROW, " を切れ目なく覆わない：", LED_CLIP_LIP_G));
+// 厚くした所の内の径は、指の内の径より細い
+assert(max(LED_CLIP_LIP_D) < LED_CLIP_FINGER_D, "厚くした所の内の径が、指の内の径以上");
 // 指が筒にかかる長さ：指の先が最も手前で止まっても、面取りの後ろから筒の後ろの端まで残る
-assert(LED_SLEEVE_L - (LED_CLIP_POS_TOL + LED_CLIP_LEAD) >= 1.0, "指の先が手前で止まると、胴の筒にかかる長さが 1.0 より短い");
+// 厚くした所は、後ろの端の 45° の面取りを除いて数える（いちばん厚い段で短い）
+assert(min(LED_CLIP_LIP_L - (LED_CLIP_FINGER_D - min(LED_CLIP_LIP_D)) / 2, LED_SLEEVE_L - LED_CLIP_POS_TOL) - LED_CLIP_LEAD >= 1.0,
+       "指の先が手前で止まると、厚くした所が胴の筒にかかる長さが 1.0 より短い");
 // 胴の筒の締め付け：指3本の力（締まりの最大）を、筒の後ろの端の輪が受ける。3点の力の輪の、力の掛かる所の曲げ
 // M = F·R/2·(3/π − cot(60°))（最大）を、幅 1、肉 LED_SLEEVE_T の断面で受ける応力
-LED_SLEEVE_RING_STRESS = let(f = led_clip_k(LED_CLIP_LC[0]) * LED_CLIP_INTERF[1] / 2, r = LED_SEAT_D / 2 + LED_SLEEVE_T / 2)
+LED_SLEEVE_RING_STRESS = let(f = led_clip_k(LED_CLIP_LC[0]) * LED_CLIP_INTERF_MAX / 2, r = LED_SEAT_D / 2 + LED_SLEEVE_T / 2)
     6 * (f * r / 2 * (3 / PI - 1 / tan(60))) / pow(LED_SLEEVE_T, 2); // [計算] MPa
 assert(LED_SLEEVE_RING_STRESS <= LED_HOLD_E * LED_HOLD_EPS, str("胴の筒の後ろの端の応力 ", LED_SLEEVE_RING_STRESS, " MPa が大きい"));
-// 指の先の外への出の最大：当たる所の δ に、その先 LED_SLEEVE_L の傾き 3δ/(2·Lc) の分を足す
-function led_clip_tip_out() = LED_CLIP_INTERF[1] / 2 * (1 + 3 * LED_SLEEVE_L / (2 * LED_CLIP_LC[0])); // [計算] 0.6
+// 指の先の外への出の最大：当たる所の δ に、その先（指の先から当たる所までの長さ）の傾き 3δ/(2·Lc) の分を足す
+function led_clip_tip_out() = LED_CLIP_INTERF_MAX / 2 * (1 + 3 * min(LED_CLIP_LIP_L, LED_SLEEVE_L) / (2 * LED_CLIP_LC[0])); // [計算] 0.61
 // 指と隣の組：指が外へ最大までたわんでも、2組の指と裏の板が離れる
 function led_clip_finger_xmax() = (led_clip_r_out() + led_clip_tip_out()) * cos(LED_CLIP_FINGER_A[0] - LED_CLIP_FINGER_W / 2); // [計算] 隣の側の端の x（中心から）
 assert(LED_PITCH - 2 * max(led_clip_finger_xmax(), LED_CLIP_FLAT) - 2 * LED_PRINT_ALLOW >= 0.3,
@@ -494,7 +530,7 @@ LED_CLIP_BRIDGE_L = LED_CLIP_ROOT_Y - (LED_CLIP_BRIDGE_Y + 0.8); // [計算] 6.2
 LED_CLIP_BRIDGE_K = let(i = (LED_CLIP_BRIDGE_Z[1] - LED_CLIP_BRIDGE_Z[0]) * pow(LED_CLIP_BRIDGE_X[0][1] - LED_CLIP_BRIDGE_X[0][0], 3) / 12)
     3 * LED_HOLD_E * i / pow(LED_CLIP_BRIDGE_L, 3) / 2; // [計算] N/mm（x の向き）
 // 間隔のずれを受ける力が、指の横の向きの硬さ（指3本、およそ 1.5 × k）で組を動かす量は、締まりの最小の 1/4 より小さい
-assert(LED_CLIP_BRIDGE_K * LED_CLIP_PITCH_TOL / (1.5 * led_clip_k(LED_CLIP_LC[0])) <= LED_CLIP_INTERF[0] / 2 / 4,
+assert(LED_CLIP_BRIDGE_K * LED_CLIP_PITCH_TOL / (1.5 * led_clip_k(LED_CLIP_LC[0])) <= LED_CLIP_INTERF_MIN / 2 / 4,
        str("橋が硬く、間隔のずれで組が横へ動く：", LED_CLIP_BRIDGE_K * LED_CLIP_PITCH_TOL / (1.5 * led_clip_k(LED_CLIP_LC[0]))));
 // 橋と指：指が外へ最大までたわんでも、指の上の端は橋の下の端より下
 assert(LED_Z + led_clip_r_out() + led_clip_tip_out() + LED_PRINT_ALLOW <= LED_CLIP_BRIDGE_Z[0], "指の上の端が橋に近い");
@@ -505,9 +541,11 @@ assert(LED_Z + led_clip_r_out() + led_clip_tip_out() + LED_PRINT_ALLOW <= LED_CL
 function led_clip_tube_r() = 3.5; // [選択] 指の下の内の筒の外の半径（指の径から切り離す。判断：TL、2026-12-11）
 LED_CLIP_FINGER_GAP = 0.3; // [選択] 指の内の面と、その下の内の筒の外の間（半径）。この隙間で刷った指が、たわんで胴の筒にはまった（#829 の issuecomment-7626771336）
 assert(LED_CLIP_FINGER_D / 2 - led_clip_tube_r() >= LED_CLIP_FINGER_GAP - 1e-6, str("指と内の筒の隙間が狭い：", LED_CLIP_FINGER_D / 2 - led_clip_tube_r()));
+// 厚くした所（内の半径は内の筒の外より細くなりうる）は、内の筒の前の端より LED_CLIP_FINGER_GAP 前で終わる
+assert(LED_CLIP_TUBE_Y - LED_CLIP_LIP_L >= LED_CLIP_FINGER_GAP - 1e-6, str("厚くした所と内の筒の前の端の間が狭い：", LED_CLIP_TUBE_Y - LED_CLIP_LIP_L));
 // 赤の穴の外の肉が LED_CLIP_TUBE_GAP より薄くなるときは、指の下の内の筒を、穴の区間（前の端から輪の前の面まで）だけ抜く（窓）。
 // 赤はつばを穴で締めず、後ろの輪と前の窓の縁の間で留める。白は穴の締まりで留めるので抜かない
-LED_CLIP_RED_WINDOW = led_clip_tube_r() - max(LED_CLIP_BORE_RED) / 2 < LED_CLIP_TUBE_GAP - 1e-6; // [計算] true
+function led_clip_red_window(bore) = led_clip_tube_r() - bore / 2 < LED_CLIP_TUBE_GAP - 1e-6; // [計算] 赤の穴の径 bore で窓を抜くか。6.4 で true
 LED_CLIP_BORE_SHRINK = 0.2; // [一般値] 縦の穴が設計より細く刷れる見込み（径）。白の試しの穴 5.2 に名目 5.0 の胴が締まって留まったことから見込んだ
 assert(min(LED_CLIP_BORE_RED) > LED_RED_FLANGE_D + LED_TOL + LED_CLIP_BORE_SHRINK + 1e-6,
        str("赤の穴が、つばの径の上限に細く刷れる分を足した値より細い：", min(LED_CLIP_BORE_RED)));
@@ -515,7 +553,7 @@ LED_CLIP_ENTRY_R = [(LED_D + LED_TOL) / 2 + LED_SEAT_PLAY[1], (LED_RED_FLANGE_D 
 function led_clip_cone_l(bore, i) = (LED_CLIP_ENTRY_R[i] - bore / 2) / tan(LED_CLIP_CONE_A); // [計算] 面取りの長さ。i は 0 が白、1 が赤
 assert(max(LED_CLIP_ENTRY_R) <= led_clip_tube_r(), str("穴の面取りの前の端が、指の下の内の筒の外を越える：", LED_CLIP_ENTRY_R));
 assert(led_clip_tube_r() - LED_CLIP_BORE_W / 2 >= LED_CLIP_TUBE_GAP - 1e-6, str("白の、指の下の内の筒の肉が薄い：", led_clip_tube_r() - LED_CLIP_BORE_W / 2));
-assert(LED_CLIP_RED_WINDOW || led_clip_tube_r() - max(LED_CLIP_BORE_RED) / 2 >= LED_CLIP_TUBE_GAP - 1e-6, str("指の下の内の筒の肉が薄い：", led_clip_tube_r() - max(LED_CLIP_BORE_RED) / 2));
+for (b = LED_CLIP_BORE_RED) assert(led_clip_red_window(b) || led_clip_tube_r() - b / 2 >= LED_CLIP_TUBE_GAP - 1e-6, str("指の下の内の筒の肉が薄い：", led_clip_tube_r() - b / 2));
 // 嵌まる長さ（白）：穴の嵌まりの始まりの最悪（内の筒が短く刷れ、指の先が壁に着いたとき）から、LED の後ろの面の短い側まで。
 // 試しの板の厚み以上（条件3）
 LED_CLIP_FIT_START = LED_CLIP_TUBE_Y + LED_CLIP_POS_TOL + led_clip_cone_l(LED_CLIP_BORE_W, 0); // [計算] 約 3.89
@@ -721,54 +759,39 @@ function mirror_pts(ps) = [for (p = ps) [BODY_IN.x - p.x, p.y, p[2]]];
 LEGS = [[FORE_PTS, FORE_RZ], [mirror_pts(FORE_PTS), FORE_RZ], [HIND_PTS, HIND_RZ], [mirror_pts(HIND_PTS), HIND_RZ]];
 
 
-// --- ふたの留め具（弁当箱のレバー）--------------------------------------------
-// ジャンパー線の押し上げでふたが浮くのを止める（#829。承認：所有者、2026-12-08T04:45Z の直前、PM のセッションの選択肢の画面。
-// 範囲は、ふたの左右に横向き（前後の向き）の軸でレバーを付ける形。
-// https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7506257203）。
-// 左右に1枚ずつ。レバーは壁の外を下り、床の下の爪で平らな床に掛かる。軸はふたの板の下にあり、押し上げはレバーを閉じる向きに回す。
-// 軸は、刷る前のフィラメント（∅1.75）をニッパで切って差す。値は左のレバーのもの。右は x を BODY_IN.x − x に鏡にする。
-// 数（力、応力、開く角）は #829 の記録（lid-press-count の追記36・38・39）。ここには写さない。
-LEVER_PIN_D = 1.75;         // [資料] フィラメントの径（品の表示）
-LEVER_PIN_FIT = [0.1, 0.3]; // [選択] 軸の穴の径の足し [ふたの前の受け（使ううちに軸が前後へずれないきつい径）, レバーとほかの受け（回るゆるい径）]。
-                            // 試しの板（PART="pin_test"）の穴の番号で選ぶ（README）。選んだ穴の番号を受けたら、セッションが手元でその径の STL を出し直して渡す。
-                            // 渡す STL は、元の commit と値を #829 のコメントに残す。LEVER_PIN_FIT と STL は、後の PR で渡した値に合わせる
-LEVER_PIN_TEST = [0.1, 0.2, 0.3, 0.4]; // [選択] 試しの板の穴の径の足し
-LEVER_PIN_TEST_PITCH = 7;   // [選択] 試しの板の受けの間隔（受けの幅 4.7 に、受けの間の隙を足した）
-LEVER_AXIS = [12.6, BODY_IN.z - 2];    // [選択] 軸の中心 [x, z]。爪の先（LEVER_HOOK_TIP）より内に置き、押し上げが閉じる向きに回すようにする
-LEVER_KNUCKLE_R = 2.2;      // [選択] 軸の周りの肉（レバーの受けと、ふたの受け）の半径
-LEVER_KNUCKLES = [[48, 56], [70, 78], [112, 120], [134, 142]]; // [選択] レバーの受けの y の範囲。ふたの板の切り欠きを通して、ふたの下の軸に掛ける
-LEVER_RECV_X = [10.1, LEVER_AXIS[0] + LEVER_KNUCKLE_R]; // [選択] ふたの受けの x の範囲
-LEVER_RECV_Y = [40, 146];   // [選択] [ふたの受けのきつい径の区間の前の端, ふたの後ろの差し込む縁の穴の始まり]。受けの塊は、前の縁の内の面から後ろの縁の内の面まで続く。
-                            // 軸の穴は前から後ろの端まで通し、ふたの後ろの差し込む縁の穴へ抜く（後ろから軸を押し出すため）。
-                            // いちばん前の区間（きつい径）を、試しの板の穴と同じ長さにとるため、前へ伸ばした
-LEVER_GUIDE_SLIT_CLEAR = 2; // [選択] 右の導きの台と、ふたの線の切り込みの前後の離れ（束が切り込みを通るため）
-LEVER_GUIDE_CHAMFER = 0.6;  // [選択] 右の導きの台の、切り込みの前後の区間の入口の面取り（径で片側）
-LEVER_NOTCH_X = [10.1, 16.4]; // [選択] ふたの板の切り欠きの x の範囲。開く道（0〜14°。爪を外すのに要る角は約 9.5°）で、レバーの受けが当たらない長さ
-LEVER_Y = [46, 144];        // [選択] レバーの y の範囲（前の脚の前の面から後ろの脚の後ろの面まで）
-LEVER_LEG_W = 10;           // [選択] 脚の幅（y）。前の脚と後ろの脚は、横の通気の区画の間の壁の外を下りる
-LEVER_T = 4;                // [選択] 壁の外の板と脚の厚み（x）
-LEVER_TOP_FLOAT = 0.1;      // [選択] レバーの上の板を、ふたの上の面から浮かせる量。刷ったずれで、上の板が爪より先にふたに当たって閉まりきらないのを防ぐ。
-                            // 上の板がふたに載ると、レバーの穴はふたの穴よりこの分下がる
-LEVER_TOP_T = 4;            // [選択] ふたの上に載る板の厚み
-LEVER_BAND_STEP = 1;        // [選択] ふたの縁の外を下りる帯を、板より外へ寄せる量（開くとき、ふたの縁の角に当てないため）
-LEVER_BAND_Z0 = 74;         // [選択] 帯の下の端。上の段の通気の穴の上の端（72.5）より上
-LEVER_PLATE_Z0 = 34;        // [選択] 壁の外の板の下の端
-LEVER_WINDOW = [[56, 134], [52, 74]]; // [選択] 板の窓 [y, z]。上の段の通気の穴の前を開ける
-LEVER_HOOK = 3;             // [選択] 爪が床の平らな面に掛かる長さ（床の平らな面は x ＝ EDGE_R_SIDE − WALL から）
-LEVER_HOOK_TIP = EDGE_R_SIDE - WALL + LEVER_HOOK; // [計算] 10.6。爪の先の x
-LEVER_CLAW_T = 5;           // [選択] 爪の厚み（z）
-LEVER_CLAW_GAPS = [0.3, 0.6, 0.9]; // [選択] 爪の上の面と床の下の面の隙（内の高さ 3 通り）。胴の高さ・ふたの厚み・レバーが ±0.3 ずつずれうるので、
-                                   // 3 通り刷り、ふたを閉めて爪が掛かるうちで、隙のいちばん小さいものを使う
-LEVER_TONGUE = [[42.5, 45.0], [130.5, 133.0]]; // [選択] 止めの舌の y の範囲（前の脚の前と、後ろの脚の前）。板と脚から 1 離す（刷ったときにつながらないため）。舌の先の出っ張りは、上の段の通気の穴の
-                                               // いちばん上の溝に落とす。左の前と右の後ろは貫通、右の前と左の後ろは溝（深さ VENT_GROOVE_D）
-LEVER_BUMP_Y = [[42.5, 43.3], [130.5, 131.3]]; // [選択] 出っ張りの y の範囲。穴の区画（y 14〜44、102〜132）の中に、ふたとレバーの前後の遊び（FIT ずつ）を入れても収まるように置く
-LEVER_TONGUE_T = 1.2;       // [選択] 舌の厚み
-LEVER_TONGUE_ROOT = 0.5;    // [選択] 前の舌の根元の台を、舌より前へ出す量
-LEVER_TONGUE_TOP = 0.5;     // [選択] 舌の先を、出っ張りの上の端より上へ伸ばす量
-LEVER_TONGUE_Z0 = 52;       // [選択] 舌の根元の高さ
-LEVER_BUMP = 0.8;           // [選択] 出っ張りが壁の外の面から穴へ入る深さ
-LEVER_BUMP_H = 1.6;         // [選択] 出っ張りの高さ（z。穴の幅 VENT_W より細くする）
-LEVER_RECV_CLEAR = 2 * FIT; // [一般値] ふたの受けの下の端と、左の壁の内側の USB の線の爪の上の端の高さの離れの下限（どちらも刷ったずれを見込む）
+// --- ふたの留め具（壁の上の端を挟む）------------------------------------------
+// ふたの左右の縁から、壁の外と内へ出っ張りを下ろし、胴の左右の壁の上の端を挟んで差し込む（#829。承認：所有者、
+// 2026-12-14T12:19:55Z、CS のセッションの選択肢の画面。範囲は、挟む形にし、先に試し片5つを刷り、番号を受けてからふたを1枚刷ること。
+// https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7698641969）。
+// 内の出っ張りは、ふたの全周の差し込む縁（LID_LIP）を使う。外の出っ張りは左右だけで、前と後ろには付けない。
+// 溝の幅は試し片の番号で選ぶ。ふたは左右の出っ張りが板でつながって横へずれないので、左右では溝を壁の名目の位置の
+// 真ん中に置く（内の隙＝外の隙＝溝の幅の差の半分）。前と後ろの差し込む縁の隙は FIT のまま（判断：TL、2026-12-14）。
+LID_SKIRT_T = WALL;         // [選択] 外の出っ張りの厚み（x）。内の出っ張りと同じ
+LID_SKIRT_D = LID_LIP;      // [選択] 外の出っ張りの深さ（ふたの板の下の面から）。内の出っ張りと同じ。上の段の通気の穴より上で止める（params の下の assert）
+LID_SKIRT_CHAMFER = 0.5;    // [選択] 外の出っ張りの下の端の内の角の面取り（外へ広がった壁を溝へ導く）
+// 外と内の出っ張りの間の溝の幅の、壁の厚み WALL に対する差。試し片の番号 1〜5 の順（溝の幅 2.30・2.40・2.55・2.70・2.85）。
+// 1番は壁より狭く押し込む側、2番は壁と同じ幅、3〜5番は壁より広い側（判断：TL、2026-12-14）
+LID_GROOVE_EXTRA = [-0.1, 0, 0.15, 0.3, 0.45]; // [選択]
+// 所有者が試し片を壁に差して選んだ番号（1〜5）。2026-12-14 に所有者から、差したときのきつい側から2本目の帯が
+// 条件を満たしたと報告があった（番号ではなく順の報告。
+// https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7705331338）。
+// 番号の順に溝が広いので、2番目にきつい帯を2番と読んだ（推定。判断：TL）。1番と2番の溝の差は 0.10 で、
+// 刷った幅のばらつきの中に入りうる。承認：所有者、2026-12-14T16:16:31Z、CS のセッションの選択肢の画面。
+// 範囲は、2番の幅（溝 2.40）で出したふた body-lid.stl を刷ること
+LID_GROOVE_PICK = 2;        // [申告]
+// 試し片は、左右の壁を両方またぐ帯（ふたの横幅いっぱい）5本。ふたの番号ごとの形を、前後の向きに LID_TEST_L だけ切り出す
+// （承認：所有者、2026-12-14T12:54:36Z、CS のセッションの選択肢の画面。範囲は、帯5本に替え、変えるのは溝の幅だけとすること）
+LID_TEST_L = 20;            // [選択] 帯の奥行き（y）
+LID_TEST_Y0 = 60;           // [選択] ふたから切り出す所の前の端（y）。servo の切り抜き・線の切り込みと留め穴より後ろの、板だけの所（body.scad の assert）
+LID_TEST_MARK = [2, 1.5, 3.5]; // [選択] 番号の切り欠き [y の深さ, x の幅, x の間隔]。帯の前の縁の、左右の真ん中に番号の数だけ切る
+LID_TEST_PITCH = 26;        // [選択] 帯を並べる間隔（y）
+// [計算] 番号 n の、ふたの左右での、外の出っ張りと壁の外の面の隙、内の出っ張りと壁の内の面の隙（どちらも溝の幅の差の半分。負は壁へ食い込む）
+function lid_skirt_gap(n) = LID_GROOVE_EXTRA[n - 1] / 2;
+// [計算] 番号 n の、ふたの板が壁の外の面より外へ出る量（外の隙 ＋ 外の出っ張りの厚み）。前の外の角は、この半径で丸める
+function lid_overhang(n) = lid_skirt_gap(n) + LID_SKIRT_T;
+assert(BODY_IN.z - LID_SKIRT_D - FIT >= max([for (b = VENT_SIDE_UP) b[1] + (b[2] - 1) * VENT_PITCH + VENT_W]) + VENT_EDGE,
+       "ふたの外の出っ張りが、上の段の通気の穴に近い");
+assert(LID_SKIRT_CHAMFER < LID_SKIRT_T && LID_SKIRT_CHAMFER < LID_SKIRT_D, "外の出っ張りの面取りが、出っ張りより大きい");
 
 
 // --- Pi の 40 pin header の押さえ（#829。header の樹脂にはめる1つの低い箱） ---

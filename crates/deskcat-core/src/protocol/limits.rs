@@ -15,20 +15,6 @@
 //! escapeを含むworst caseは同fileが別testで「検出されること」を固定している。
 //!
 //! escape後のwire sizeまで含めた上限の確定は`PROTO-TBD-002`に含める。
-//!
-//! # oversize時に保持するprefix長の定数は置かない
-//!
-//! §8手順6は、overflowした行を破棄する前に上限付きprefixから`(sid, id)`の復元を試みると定め、
-//! そのprefix長を`PROTO-TBD-002`としている。**仕様は候補値を一つも示していない。**
-//! JSONはkeyの順序を縛らず、未知のkeyが間に入りうるため、「`v`、`type`、`sid`、`id`を
-//! 収めるのに必要なbyte数」に計算可能なworst caseは無い。だからTBDなのである。
-//!
-//! したがってここに`OVERSIZE_PREFIX_BYTES`のような定数を置かない。
-//! [`crate::protocol::framing::LineFramer`]は、既に保持している行bufferをそのままprefixとして使う。
-//! これは新しい数を決めずに済む退化した上限であり、追加のmemoryも要らない。
-//! `PROTO-TBD-002`が「行長上限より十分小さいこと」を求めているとおり、後から
-//! [`crate::protocol::framing::LineFramer::with_prefix_budget`]で縮められる。**縮めることは純粋な制限**
-//! であり、いま復元できない行が復元できるようになることはない。
 
 /// 実装が受理するwire protocolのmajor version（`v`）。
 ///
