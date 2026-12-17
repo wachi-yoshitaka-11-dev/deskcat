@@ -5,10 +5,7 @@ description: DeskCatの作業で、着手前・push前・merge前・merge後に�
 
 # DeskCat preflight
 
-規則の正本は
-[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md)と
-[AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/AGENTS.md)である。
-**規則を足したくなったらそこへ足す。ここへ書き写さない。**
+**規則を足したくなったらCONTRIBUTINGへ足す。ここへ書き写さない。**
 
 ## 着手前
 
@@ -18,6 +15,7 @@ git rev-list --count HEAD..origin/develop
 ```
 
 **2つ目が0でなければ、その差分だけ基点が古い。**先に揃える。
+`.claude/settings.json`のhookが`git checkout -b`を止めるが、**既にあるbranchでは止まらない。**
 
 対象Issueの受け入れ条件を開く。**「担当分が終わった」はIssueの完了ではない。**
 
@@ -73,10 +71,10 @@ CodeRabbitへ投げる場合の時刻確認、投稿、再依頼の条件は
 
 [Merge方式](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#merge方式)に従う。
 
+## merge後
+
 ```bash
 python3 scripts/merge_cleanup.py <PR> <Issue> <項目> --out <scratchpad>
 ```
-
-## merge後
 
 Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
