@@ -168,7 +168,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="例：python3 scripts/merge_cleanup.py 1085 1078 3 --rest 残り無し --out <scratchpad>")
+        epilog="例：python3 scripts/merge_cleanup.py 1085 1078 3 --rest 残り無し --out scratchpadのpath")
     parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
     parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
     parser.add_argument("item", nargs="?", type=_item, help="作業リストの項目（例：3、1b、2c-5。Issueと一緒に省ける）")
