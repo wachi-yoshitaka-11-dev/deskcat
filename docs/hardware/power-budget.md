@@ -893,11 +893,11 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 この`TBD`を扱う先は[#998](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/998)（実際に流れる値が資料で決まらないときの、所有者の1件ごとの受け入れによる通電を、policyに足すかを決める）である。
 
-**探した資料（2026-12-07、[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）。**どれにも`touch panel`の層の抵抗は無い。PDFのsha256は、この文書の`DISP-01`の資料の記録と一致した。
-- LCDWIKI `2.8inch SPI Module MSP2807 User Manual`（Rev1.0、`https://www.lcdwiki.com/res/MSP2807/2.8inch_SPI_Module_MSP2807_User_Manual_EN.pdf`、sha256 `0e0d3e57ca24213841907d845e509545819ec7303f0f43584c521a3f57a1d72c`）。
-- LCDWIKI `MSP2807-2.8-SPI.pdf`（回路図、2019-06-15、`https://www.lcdwiki.com/res/MSP2807/MSP2807-2.8-SPI.pdf`、sha256 `1d2d7af2f26d922e0c91da9118ca4ce211105b06fb4827366dd9eb30de2bacd0`）。
-- QDtech `QD-TFT2803 specification`（Version 1.1、2018-03-21、`https://www.lcdwiki.com/res/MSP2807/QD-TFT2803%20specification_v1.1.pdf`、sha256 `58395e17e8823119c35a79b20d51e88dcc9790f1193eb521ee6c4482744b5e83`）。`Electrical Characteristics`はTFT-LCDとback-lightだけで、touch panelの電気的特性の表が無い。
-- 秋月電子の`msp2807.pdf`（販売店が置いた資料。`https://akizukidenshi.com/goodsaffix/msp2807.pdf`、sha256 `98ecfa67963b32d9553bdca3b40e5a1960a7c5220b69569d51efa5009e578d59`）。
+**探した資料（2026-12-07、[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）。**どれにも`touch panel`の層の抵抗は無い。PDFのsha256は、この文書の`DISP-01`の資料の記録と一致した（sha256 と、ここに無い URL は`資料と、取得した事実`の表）。
+- LCDWIKI `2.8inch SPI Module MSP2807 User Manual`（Rev1.0、`https://www.lcdwiki.com/res/MSP2807/2.8inch_SPI_Module_MSP2807_User_Manual_EN.pdf`）。
+- LCDWIKI `MSP2807-2.8-SPI.pdf`（回路図、2019-06-15）。
+- QDtech `QD-TFT2803 specification`（Version 1.1、2018-03-21）。`Electrical Characteristics`はTFT-LCDとback-lightだけで、touch panelの電気的特性の表が無い。
+- 秋月電子の`msp2807.pdf`（販売店が置いた資料）。
 - LCDWIKIの製品の頁（`http://www.lcdwiki.com/2.8inch_SPI_Module_ILI9341_SKU:MSP2807`）。
 - panel `HSD028309 A2`のメーカーの資料は、見つからなかった。
 
@@ -1930,8 +1930,8 @@ GND戻り）は、公称許容電流のある線材と接続部材で構成す�
 breadboard接点とジャンパー線は、信号線と、ESP32の`3V3` pinから取る小電流branchに限る。
 **例外は、servoのplugへ行く2本（＋5 VとGND）と、servoのplugとこの2本の間に挟む延長である（延長は下の文による）。**servoのplugに挿すjumper wireは、
 そのplugが想定する相手の線であり、servoが使う電流を流す限り、資料に無い許容電流を求めない
-（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条）。電圧が使い方の内であることは、`M-12001`から給電する構成では、[tbd-register.md](tbd-register.md)の`HW-TBD-035`の解決の行が持つ。
-延長と、延長に挿す2本は、同じ箇条が延長について挙げる本数と条件に当たるときに限り、同じ箇条の例の線として扱う。延長を挟む組み方では、`通電前の配線確認手順`に延長の両端の口の保持と導通の測りの終わりの行が入るまで、`J6`からservoへ給電しない。
+（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条）。電圧が使い方の内であることは、`M-12001`から給電する構成では、[tbd-register.md](tbd-register.md#解決済み項目)の`HW-TBD-035`の解決の行が持つ。
+延長と、延長に挿す2本は、同じ箇条が延長について挙げる本数と条件に当たるときに限り、同じ箇条の例の線として扱う。延長を挟む組み方では、servoへ給電する前に`通電前の配線確認手順`の延長の行を通す（`J6`からの給電に限らない。`J6`の組み方は同じ行が止める）。
 `J6`の端子台に挟む側の端は、同じ`値の決め方`の1つ目の箇条により、`通電前の配線確認手順`の`J6`の行（締結と保持、導通）と、`J6`の上流の`PROT-OC-01`で扱う。
 **breadboardの接点は、この例外に含めない。**
 
@@ -2915,7 +2915,7 @@ required_transient_current
 
 **対象は上の逆接可否表で`可`となっている区間だけである。**`不可`の区間は嵌合で極性が
 固定されるため確認の対象にしない。**分類の正はその表であり、ここへ再掲しない。**
-ただし、下表の最後の5行（設計どおりに組めたことの確かめ）は、極性とは別の確かめであり、可否表の分類によらず対象にする。
+ただし、下表の最後の6行（設計どおりに組めたことの確かめ）は、極性とは別の確かめであり、可否表の分類によらず対象にする。
 [Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の1つ目の箇条が言う、通電の前の確かめ（導通、締結と保持、線の留め）の実体である。
 
 ##### 確認する箇所
@@ -2930,8 +2930,9 @@ required_transient_current
 | rail → servo rail | servo railへ分岐する2線（+5 VとGND）の割り当て。**servoのsignal線はこの手順の対象ではない** | **守る** |
 | `3V3` pin → 周辺module3点（段階B-2） | module側のsilk表記と、`3V3`側・GND側それぞれの導体の対応。**色で追えないため、確認の方法の3（導通）で読む** | **守る**（**2026-08-26に`守らない`から改めた**）。**この区間は上の逆接可否表で`可`であり、この手順の対象の定義に入る。**除外していた理由は`WIRE-PWR-01`の赤黒の色分けが掛かっていないことだが、**色分けが掛からないことは確認が要らないことを意味しない。**確認の方法の2は既に「**色が付いていない導体が1本でも経路にある場合、目視だけで判定しない**」と定めており、その場合の手段は3（導通）である。**加えて、この区間の誤配線は安全要件の`電圧違いのpinへ挿す`に当たる**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`安全要件の5項目`）。**人間の監視は保護機構の代わりにならない** |
 | 分岐点の節点の導体（`PROTO-02`のはんだ面） | [plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md)の`はんだ面の導体`のとおり、`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡していないこと。**目視で見る** | **守る** |
-| `J6`（端子台`114217`）に挟んだjumper wireの針（servoのplugへ行く＋・−の2本） | 針が端子のねじで締まり、軽く引いて抜けないこと。端子とservoのplugのpinの間が導通すること | **守る** |
-| 首の区間のservoの線（ふたの切り込みからservoまで） | 線が留めに収まり、首の動きの範囲で引っ張られない余長があること。**目視で見る。**留めの形は[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829)が決める。決まるまでは、首の範囲で線が引っ張られないことを目視で見る | **守る**（目視。servo自身の線（plugからservoまで）はservoの部品であり、導通は測らない。`J6`の行の導通は、端子からservoのplugのpinまでである） |
+| `J6`（端子台`114217`）に挟んだjumper wireの針（servoのplugへ行く＋・−の2本） | 針が端子のねじで締まり、軽く引いて抜けないこと。端子とservoのplugのpinの間が導通すること（延長を挟むときは端子と延長のservo側のpinの間。plugを挿す前に測る） | **守る** |
+| servoの延長の両端の口（plugと延長、延長とjumper wireの針。＋・−の2本） | 挿さり、軽く引いて抜けないこと。導通は`J6`の行で測る。つなぎ目の極性は[servo-safety-limits.mdの段2](servo-safety-limits.md#段2頭を付けずに決めた範囲の内側で動かす)の「servo へ出力を出す前」の箇条で見る。servoのplugと延長の口は、確認の方法の3aの引いた後の導通を読まず（測る所が隠れる）、`J6`の行の測りの後にplugを1回挿すことを確認の方法の5の抜き差しに数えない | **守る。**`J6`の組み方では`J6`の端子と延長の色の対応の行が入るまでservoへ給電しない |
+| 首の区間のservoの線（ふたの切り込みからservoまで） | 線が留めに収まり、首の動きの範囲で引っ張られない余長があること。**目視で見る。**留めの形は[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829)が決める。決まるまでは、首の範囲で線が引っ張られないことを目視で見る | **守る**（目視。servo自身の線（plugからservoまで）はservoの部品であり、導通は測らない。首の区間の延長とつなぎ目も含める） |
 | `X5`（`J8`−からESP32 boardのGND pin。`X5`を使う構成のとき） | つなぎが締まり、軽く引いて抜けないこと。`J8`−とESP32 boardのGND pinの間が導通すること | **守る** |
 | `R20`（shunt）の両端（servoのGNDの節点Aと、star point B） | AとBの間が導通すること。確認の方法の3で読み、プローブの短絡と同じ程度の表示を合格とする。**0.1 Ωを値として読まない** | **守る。**`R20`かその足が開くと、servoの戻りが3.3 Vの入力へ回りうる（[HW-TBD-038](tbd-register.md)） |
 
@@ -3944,9 +3945,9 @@ PC USBからのflashing、周辺module3点の3.3 V側定常電流の実測）と
       各項目（定常電流継続時の動作、遮断へ移行する電流、3 Aでの動作と遮断定格、
       復帰、確認方法）が採った方式の欄で`過電流保護（段階Cのgate）`節に
       記録されている。**方式・品番・数値の記載だけでは通さない
-- [ ] **gate対象の大電流経路が`WIRE-PWR-01`で構成され、breadboard接点を通っていない。**ジャンパー線は`大電流経路にbreadboard接点とジャンパー線を使わない`が許す所（servoのplugへ行く2本。延長を挟むときは、同じ段落による）だけに使う
+- [ ] **gate対象の大電流経路が`WIRE-PWR-01`で構成され、breadboard接点を通っていない。**ジャンパー線は`大電流経路にbreadboard接点とジャンパー線を使わない`が許す所だけに使う
 - [ ] **`経路部品と定格`表に未確定の行が残っていない**（残る間は上限が確定せず、合否を判定できない）
-- [ ] **`PROTO-02`の構成では、W1をGPIO32につなぐ前と、`J6`からservoへ給電する前に、`通電前の配線確認手順`の`R20`・`X5`・`J6`・首の区間・分岐点の節点の導体の行を通す。案Bの構成で`J8`からESP32へ給電しない**（`案Bを採る条件`の(d)。`R20`・`X5`の行は[tbd-register.md](tbd-register.md)の`HW-TBD-038`の解決による）
+- [ ] **`PROTO-02`の構成では、W1をGPIO32につなぐ前と、`J6`からservoへ給電する前に、`通電前の配線確認手順`の`R20`・`X5`・`J6`・延長・首の区間・分岐点の節点の導体の行を通す。案Bの構成で`J8`からESP32へ給電しない**（`案Bを採る条件`の(d)。`R20`・`X5`の行は[tbd-register.md](tbd-register.md)の`HW-TBD-038`の解決による）
 - [ ] 電源offで導通と想定した絶縁を確認する
 - [ ] **極性を確認する。**手順は`配線・保護表`の`逆極性保護のdesign review`の
       `通電前の配線確認手順`である（**確認箇所・方法・記録先はそこが正であり、ここへ再掲しない**）。
