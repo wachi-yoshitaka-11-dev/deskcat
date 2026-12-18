@@ -11,8 +11,11 @@ hookがそのcommandを見る。
   途中で落ちたら、残りのcommandを手で続ける。
   1. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
   2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
-  3. 済んだことのコメント（`gh issue comment --body-file`）
+  3. 済んだことと残りのコメント（`gh issue comment --body-file`）
   4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
+- 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
+- baseが`main`のPull Request（昇格を含む）では、Issueと項目を省ける。省けば1と3を出さない。
+- 上のcheckoutは`develop`に置くので、baseが`develop`でなければ4を出さない。
 """
 
 import argparse
@@ -24,9 +27,16 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from issue_checklist import _UNCHECKED_RE  # noqa: E402  行の読み方をissue_checklist.pyとそろえる
+
 TIMEOUT = 60
 REPO = "wachi-yoshitaka-11-dev/deskcat"
 JST = timezone(timedelta(hours=9))
+WORK_LIST_WORD = "作業リスト"
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")  # 受け入れ条件の節と同じ定義（CONTRIBUTING、hook）
+LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$")
 
 
 class CleanupError(Exception):
@@ -51,17 +61,42 @@ def _gh_json(arguments):
         raise CleanupError(f"gh の応答を読めない: {error}") from error
 
 
+def _work_list_items(lines):
+    """作業リストの節の中の未チェックの行を、(行の番号, 箱の終わりの位置, 項目の番号)で返す。
+
+    節は「作業リスト」を含む見出し（`##`〜`######`）から、次の同じかそれより上の階層の見出しまで。
+    """
+    found, section_level = [], None
+    for index, line in enumerate(lines):
+        heading = HEADING.match(line.rstrip("\r\n"))
+        if heading:
+            level = len(heading.group(1))
+            if section_level is not None and level <= section_level:
+                section_level = None
+            if section_level is None and level >= 2 and WORK_LIST_WORD in heading.group(2):
+                section_level = level
+            continue
+        box = _UNCHECKED_RE.match(line) if section_level is not None else None
+        if box:
+            rest = line[box.end():].lstrip(" \t")
+            item = re.match(r"[^ \t\r\n.)．：:]*", rest).group(0)
+            found.append((index, box.end(), item))
+    return found
+
+
 def check_item(body, item):
-    """作業リストの項目`item`の未チェックの行を1つだけチェックした本文を返す。
+    """作業リストの項目`item`の未チェックの行を1つだけチェックした本文と、残りの項目の番号を返す。
 
     0行か2行以上なら止める。改行の種類と他の行は変えない。
     """
-    pattern = re.compile(r"^([ \t]*[-*+][ \t]+)\[ \]([ \t]+" + re.escape(item) + r"(?:[.)．：:]|[ \t]|\r?$))",
-                         re.MULTILINE)
-    found = pattern.findall(body)
-    if len(found) != 1:
-        raise CleanupError(f"未チェックの作業リストの項目 {item} が {len(found)} 行ある（1行のときだけ進める）")
-    return pattern.sub(r"\1[x]\2", body, count=1)
+    lines = LINE.findall(body)
+    found = _work_list_items(lines)
+    hits = [(index, end) for index, end, name in found if name == item]
+    if len(hits) != 1:
+        raise CleanupError(f"作業リストの節に、未チェックの項目 {item} が {len(hits)} 行ある（1行のときだけ進める）")
+    index, end = hits[0]
+    lines[index] = lines[index][:end - 2] + "x" + lines[index][end - 1:]
+    return "".join(lines), [name or "（番号なし）" for _, _, name in found if name != item]
 
 
 def top_checkout():
@@ -91,13 +126,17 @@ def paths(out, number):
 
 
 def cleanup_commands(pr, issue, out, top):
+    """`issue`が`None`ならIssueの本文とコメントを出さない。baseが`develop`でなければffを出さない。"""
     q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"]).items()}
     git = f"git -C {q(top)}"
-    remote = " &&\n".join([
+    apply = f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}"
+    remote = " &&\n".join([apply] if issue is None else [
         f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
-        f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
+        apply,
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
     ])
+    if pr["baseRefName"] != "develop":
+        return remote
     return remote + " &&\n" + (
         f"{{ {git} diff --quiet HEAD -- && test \"$({git} branch --show-current)\" = {q(pr['baseRefName'])}"
         f" && {git} fetch origin {q(pr['baseRefName'])} && {git} merge --ff-only FETCH_HEAD"
@@ -113,10 +152,12 @@ def _positive_int(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。")
     parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
-    parser.add_argument("issue", type=_positive_int, help="Issueの番号")
-    parser.add_argument("item", help="作業リストの項目（例：3、1b、2c-5）")
+    parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
+    parser.add_argument("item", nargs="?", help="作業リストの項目（例：3、1b、2c-5。Issueと一緒に省ける）")
     parser.add_argument("--out", required=True, type=Path, help="本文とplanを置くdir（scratchpad）")
     arguments = parser.parse_args(argv)
+    if (arguments.issue is None) != (arguments.item is None):
+        parser.error("Issueと項目は2つそろえて渡すか、2つとも省く")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
@@ -129,21 +170,26 @@ def main(argv=None):
             return 1
         if pr["state"] != "MERGED":
             raise CleanupError(f"PR #{pr['number']} は {pr['state']}（merge されていない）")
-        body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
-        new_body = check_item(body, arguments.item)
+        if arguments.issue is None and pr["baseRefName"] == "develop":
+            raise CleanupError("base が develop の PR では、Issue と項目を渡す")
+        if arguments.issue is not None:
+            body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
+            new_body, rest = check_item(body, arguments.item)
         top = top_checkout()
     except (CleanupError, KeyError, TypeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    out = arguments.out
+    out = arguments.out.resolve()  # 表示したcommandをrepoの根で走らせても同じfileを指す
     out.mkdir(parents=True, exist_ok=True)
     merged = f"{pr['mergeCommit']['oid']}、{jst_date(pr['mergedAt'])}"
     f = paths(out, pr["number"])
-    f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
-    f["comment"].write_text(
-        f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n",
-        encoding="utf-8")
+    if arguments.issue is not None:
+        f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
+        left = f"残り：作業リストの {'、'.join(rest)}。" if rest else "残り無し。"
+        f["comment"].write_text(
+            f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n\n"
+            f"{left}\n", encoding="utf-8")
     plan = {"repo": REPO, "kind": "pr", "number": pr["number"],
             "source": f"https://github.com/{REPO}/pull/{pr['number']}",
             "expected": {"Target date": "@closed"}}
