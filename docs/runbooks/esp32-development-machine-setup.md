@@ -1,6 +1,5 @@
 # ESP32開発端末Setup
 
-> 状態: Linux x86_64 で検証済み（初回 2026-08-06、現行 tree に対する最新の検証 2026-08-10）。Flash / HIL 手順は未検証
 > 適用範囲: ESP32 Build profileとESP32 Flash / HIL profile
 > 前提OS: 実機のLinux（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。flashは実機Linuxに限る
 
@@ -12,17 +11,7 @@
 
 ## 検証状況
 
-| 範囲 | 状態 |
-|---|---|
-| Linux x86_64 の build-only 経路（1、3〜8節） | 検証済み。[Version Record](../toolchains/version-records/2026-08-06-esp32-build-linux.md) |
-| 2節の `rustup component add` | 未実行。検証時は installer の `--profile default` で `rustfmt` と Clippy を導入したため、この command 自体は通していない |
-| 3節の `cargo install espflash` | **2026-08-20 に実行した**（`espflash` 4.5.0）。Flash / HIL profile 専用であり、**ESP32 Build profile では導入しない。**記録は [Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md) |
-| Windows | 対象外。[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により support しない |
-| 9節（Flash への移行） | **2026-08-20 に実施した**（[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)）。flash と起動記録、chip 識別まで。記録は [Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)。**周辺回路と servo には触れていない** |
-
-code block はすべて Linux で実行する形式で記載している。
-
-一台で成功した記録は別端末を検証済みにしない。別端末では [Machine Profiles](../toolchains/machine-profiles.md) の「検証の移送」に従って再確認する。
+検証の記録は [Version Records](../toolchains/version-records/README.md) の表が持つ。前の版の検証状況と Windows の節は、[消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/f8c5b8e4d001fc877ec84f8fa6e927db4cd96483/docs/runbooks/esp32-development-machine-setup.md) にある。別端末では [Machine Profiles](../toolchains/machine-profiles.md) の「検証の移送」に従う。
 
 ## 開始条件
 
@@ -58,15 +47,7 @@ source build する際に必要になるため、同じ command でまとめて�
 - CMake は 3.16 以上が必要である。検証時は distribution 提供の 3.22.1 を使用した。
 - `dfu-util` と `libusb-1.0-0` は build-only では使わない。Flash / HIL profile 用である。
 
-Flash profile では `espflash` に必要な `libudev` development package と USB permission も確認する。
-
-build-only 検証は Docker 上の Linux で行ってよい。flash と serial monitor は実機 Linux で実行する。判断基準は [Machine Profiles](../toolchains/machine-profiles.md) の標準OS節を参照する。
-
-### Windows（対象外）
-
-[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)により、Windows は support 対象外である。この節の手順は実行しない。
-
-2026-07-27 時点では MSVC host 環境と Visual Studio Build Tools を候補として記載していたが、いずれの端末でも実行しておらず、検証根拠は存在しない。Windows 上の VM および Docker は USB passthrough を提供しないため、flash も成立しない。
+Flash / HIL profile と Docker の使い分けの要件は [Machine Profiles](../toolchains/machine-profiles.md) が持つ。
 
 ## 2. Rust host環境
 
@@ -102,7 +83,7 @@ cargo install espup --version 0.17.1 --locked
 `--locked` は、install する package 自身の lockfile どおりに依存を解決させる option であり、
 **package の release 版は固定しない**。再現性のために `--version` で版を明示する。
 
-記載した版は検証した組み合わせである。最新の検証日時は [Version Record](../toolchains/version-records/2026-08-06-esp32-build-linux.md) の `最終有効な検証日時` を参照する。
+記載した版は検証した組み合わせである（[2026-08-06 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md)）。
 更新する場合は、実際に build が成立した版へ書き換える。
 
 Flash / HIL profile の端末だけ追加する。
@@ -188,42 +169,14 @@ xtensa-esp32-elf-gcc --version
 `xtensa-esp-elf-gcc` と自己申告する。esp toolchain は chip 別名と統合名の両方を提供しており、
 どちらも同じ toolchain を指す。下表が記録しているのは出力側の名前である。
 
-検証した組み合わせでは、次の値になる。異なる場合は
-[Version Record](../toolchains/version-records/2026-08-06-esp32-build-linux.md)と照合し、
-build 前に差異の理由を確認する。
-
-| 項目 | 検証済みの値 |
-|---|---|
-| Xtensa Rust | `rustc 1.95.0-nightly (95e5bda86 2026-04-15) (1.95.0.0)` |
-| GCC | `xtensa-esp-elf-gcc (crosstool-NG esp-15.2.0_20250920) 15.2.0` |
-| Xtensa LLVM | esp-clang `esp-20.1.1_20250829` |
-| `espup` | 0.17.1 |
-| `ldproxy` | 0.3.5 |
-| `cargo-generate` | 0.23.14 |
+検証した組み合わせの値は [2026-08-06 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md) にある。異なる場合は、build 前に差異の理由を確認する。
 
 `IDF_PATH` が既に設定されている場合は停止し、意図した外部 SDK か確認する。設定済み `IDF_PATH` は template で選ぶ ESP-IDF version を上書きする。
 
-`firmware/esp32/.cargo/config.toml` の `[env]` は `MCU`、`ESP_IDF_VERSION`、
-`ESP_IDF_TOOLS_INSTALL_DIR` に `force = true` を付けており、これら 3 つは shell の
-環境変数より優先される。**`IDF_PATH` はこの表に含まれず、`[env]` では保護できない。**
-managed install を前提とするため `IDF_PATH` を固定値にできないからである。
-
-**代わりに `firmware/esp32/build.rs` が build を止める。**`IDF_PATH` が設定されていれば
-build script が panic し、意図した外部 SDK である場合だけ `DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`
-を設定して通す。**値は厳密に `1` である。**存在するだけで通すと `=0` や `=false` でも
-通ってしまい、「無効にしたつもり」の設定が外部 SDK での build を許す。
-通した場合は `cargo:warning` が出るので、その値を Version Record の
-`IDF_PATH present` へ記録する。**手作業の確認に依存させない。**
-
-**ただし止めるのが `build.rs` とは限らない。**`IDF_PATH` の指す先が実在しない場合は、
-依存の `esp-idf-sys` が先に別の error で失敗し、guard の message は出ない。
-**guard が効くのは「実在する別の ESP-IDF で黙って build が通る」経路である。**
-どちらでも build は止まるため安全側であり、差は診断 message の分かりやすさだけである
-（[#102](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/102) で実測。
-記録は [Version Record](../toolchains/version-records/2026-08-06-esp32-build-linux.md)）。
+止め方は [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build) の Build の節が持つ。
 
 なお `~/export-esp.sh` は `LIBCLANG_PATH` と `PATH` の2行だけを設定し、
-**`IDF_PATH` を設定しない**（同じく #102 で実測）。
+**`IDF_PATH` を設定しない**（[#102](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/102) で実測）。
 
 **ただし `IDF_PATH` を unset するわけでもない。**別の経路で既に設定されていれば
 その値は残り、guard に掛かる。「`export-esp.sh` を読み込んだから安全」とは読まない。
@@ -284,22 +237,9 @@ application の `Cargo.lock` を追跡する。template 由来の `.gitignore` �
 
 最小 source が未確認 GPIO、LCD、sensor、servo を初期化しないことを確認してから実行する。`firmware/esp32` で実行する。
 
-**ここは toolchain 導入後の動作確認としての再掲である。****command の正本は[検証済みコマンド](../toolchains/verified-commands.md)であり、正本が変わったらここを合わせる**（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
+command は [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) のとおりに実行する。
 
-```bash
-. "$HOME/export-esp.sh"
-cargo fmt --all -- --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo build --locked
-```
-
-Clippy は ESP-IDF target でも動作することを確認済みである。実行日時は Version Record を参照する。
-
-`--locked` は、追跡している `Cargo.lock` から解決結果が逸脱した場合に、lockfile を更新せず失敗させる。
-再現可能な build のために付ける。`cargo fmt` はこの option を受け付けない
-（`error: unexpected argument '--locked' found` になる）。
-
-初回 build は ESP-IDF 本体と managed tool を取得するため長い。検証時は 4 分 33 秒、`firmware/esp32/.embuild` は 4.4 GB になった。`.embuild` と `target` は生成 `.gitignore` で除外されている。
+初回 build は ESP-IDF 本体と managed tool を取得するため長い。検証時は 4 分 33 秒だった。
 
 この段階では flash しない。
 
@@ -321,7 +261,7 @@ Clippy は ESP-IDF target でも動作することを確認済みである。実
 
 ## 9. Flashへの移行
 
-**flash と serial monitor は 2026-08-20 に #6 で実施した**（記録は [Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。**次の前提は、以降の flash でも満たすまで実行しない。**
+**次の前提を満たすまで実行しない。**
 
 - 実機 Linux 端末である。VM と container 上での flash は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により対象外である
 - exact board と USB-UART を確認済み
@@ -341,7 +281,4 @@ Clippy は ESP-IDF target でも動作することを確認済みである。実
 
 ## 公式資料
 
-- [The Rust on ESP Book: Toolchain Installation](https://docs.espressif.com/projects/rust/book/getting-started/toolchain.html)
-- [esp-rs/esp-idf-template](https://github.com/esp-rs/esp-idf-template)
-- [ESP-IDF Get Started](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/)
-- [Rustup installation](https://rustup.rs/)
+[ESP32 Rust Toolchain](../toolchains/esp32-rust-toolchain.md#公式資料) の一覧のほか、[The Rust on ESP Book: Toolchain Installation](https://docs.espressif.com/projects/rust/book/getting-started/toolchain.html)。
