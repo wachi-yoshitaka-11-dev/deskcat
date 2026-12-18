@@ -35,9 +35,9 @@ TIMEOUT = 60
 REPO = "wachi-yoshitaka-11-dev/deskcat"
 JST = timezone(timedelta(hours=9))
 WORK_LIST_WORD = "作業リスト"
-HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")  # 受け入れ条件の節と同じ定義（CONTRIBUTING、hook）
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")  # 見出しの読み方はhookの受け入れ条件の節と同じ
 LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$")
-FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})([^`\r\n]*)$")  # info stringに`を含む行はfenceでない（CommonMark）
+FENCE = re.compile(r"^[ \t>]*(`{3,}(?=[^`]*$)|~{3,})(.*)$")  # `のfenceはinfo stringに`を含まない（CommonMark）
 
 
 class CleanupError(Exception):
@@ -99,7 +99,7 @@ def check_item(body, item):
     0行か2行以上なら止める。改行の種類と他の行は変えない。
     """
     lines = LINE.findall(body)
-    name = re.compile(r"[ \t]+" + re.escape(item) + r"(?:\.(?!\d)|[)．：:]|[ \t]|\r?\n?$)")  # 2は2.1に当たらない
+    name = re.compile(r"[ \t]+" + re.escape(item) + r"[.)．：:]?(?:[ \t]|\r?\n?$)")  # 2は2.1・2．1・2:1に当たらない
     hits = [(index, end) for index, end in _work_list_lines(lines) if name.match(lines[index], end)]
     if len(hits) != 1:
         raise CleanupError(f"作業リストの節に、未チェックの項目 {item} が {len(hits)} 行ある（1行のときだけ進める）")
@@ -198,7 +198,7 @@ def main(argv=None):
         if arguments.issue is not None:
             body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
             new_body = check_item(body, arguments.item)
-        top = top_checkout()
+        top = top_checkout() if pr["baseRefName"] == "develop" else None
     except (CleanupError, KeyError, TypeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

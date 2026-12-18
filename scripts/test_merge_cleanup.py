@@ -50,6 +50,9 @@ class CheckItemTest(unittest.TestCase):
         self.assertEqual(mc.check_item("## 作業リスト\n- [ ] 2.1 調べる\n", "2.1"), "## 作業リスト\n- [x] 2.1 調べる\n")
         with self.assertRaises(mc.CleanupError):
             mc.check_item("## 作業リスト\n- [x] 2. 済み\n- [ ] 2.1 調べる\n", "2")  # 2は2.1に当たらない
+        for sub in ("2．1", "2.a", "2:1"):
+            with self.subTest(sub=sub), self.assertRaises(mc.CleanupError):
+                mc.check_item(f"## 作業リスト\n- [ ] {sub} 調べる\n", "2")
 
     def test_missing_or_duplicate_stops(self):
         with self.assertRaises(mc.CleanupError):
@@ -71,6 +74,8 @@ class CheckItemTest(unittest.TestCase):
         with self.assertRaises(mc.CleanupError):
             mc.check_item(body, "9")
         inline = "## 作業リスト\n```sh` は見本\n- [ ] 3. c\n"  # 行の頭のinline codeはfenceでない
+        tilde = "## 作業リスト\n~~~ a`b\n- [ ] 2. x\n~~~\n- [ ] 2. y\n"  # ~のfenceはinfo stringに`を含んでよい
+        self.assertIn("- [x] 2. y", mc.check_item(tilde, "2"))
         self.assertIn("- [x] 3. c", mc.check_item(inline, "3"))
 
     def test_numbered_and_quoted_lines_like_issue_checklist(self):
