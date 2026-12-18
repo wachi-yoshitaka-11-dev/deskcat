@@ -9,7 +9,6 @@
 - [Raspberry Pi開発端末セットアップ](raspberry-pi-development-machine-setup.md)
 - [GitHub Pages公開](github-pages-publishing.md)
 - [GitHub metadataの操作と読み戻し](github-metadata.md)
-- [CodeRabbitのreview状態の観測記録](coderabbit-review-observations.md)
 - [Issue #22: tap から表情描画までの実機確認](issue-22-tap-expression.md)
 - [Issue #24: サーボを使わないfaultの窓とrecovery runbook](issue-24-fault-window.md)
 

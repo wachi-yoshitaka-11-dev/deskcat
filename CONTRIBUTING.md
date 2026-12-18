@@ -833,9 +833,9 @@ allowlistに言及する記述は、廃止前の設定に対する観測であ�
 
 **`Review skipped`の説明文で、skipの原因を切り分けられる。**
 観測した文言と、それぞれの読み方・対応は
-[CodeRabbitのreview状態の観測記録](docs/runbooks/coderabbit-review-observations.md)にある。
+[CodeRabbitのreview状態の観測記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/29e1af0b9e538a86f95e8d44dc8f6bbe5e09ea95/docs/runbooks/coderabbit-review-observations.md)にある。
 **文言はCodeRabbit側のものであり、将来変わりうる。**一致しない文言を見たら、
-推測せず実際の表示を記録し、同記録へ追記する。
+推測せず実際の表示を確かめる。
 
 **同記録は履歴である。**読むのは、見た文言が既知かどうかを調べるときだけでよい。
 **merge前に必要なのは上の3つの区別だけである。**
@@ -935,7 +935,7 @@ headは`develop`であり、**`develop`へcommitが入るとPull Requestのhead�
 
 > **依頼したreviewの指摘に対応したcommitは、自己レビューで見る。ここで投げ直さない。**
 > 投げ直すと1つのPull Requestでreviewを何度も消費する。
-> （[観測記録](docs/runbooks/coderabbit-review-observations.md)。回数の扱いは[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）
+> （[観測記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/29e1af0b9e538a86f95e8d44dc8f6bbe5e09ea95/docs/runbooks/coderabbit-review-observations.md)。回数の扱いは[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）
 
 **増えたcommitは自己レビューで見る。**規則1の1回は、その昇格で開始したreviewに対する1回である。
 **Pull Requestを作り直した回数ではない。**昇格の差分は1回のreviewで閉じないが、
@@ -1201,7 +1201,7 @@ Issue本文）に残るべきものは、成果物へ書く。**報告と成果�
   **`git diff`では判定できない場面で`git cherry`へ切り替えても、この条件は消えない。**
   疑わしい場合はblob hashまたは実際のfile内容を突き合わせる。
 - **`@coderabbitai rate limit`への返答時間に上限が無い。**6秒で返った例と22分35秒
-  かかった例の両方が観測されている（[CodeRabbitのreview状態の観測記録](docs/runbooks/coderabbit-review-observations.md)）。
+  かかった例の両方が観測されている（[CodeRabbitのreview状態の観測記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/29e1af0b9e538a86f95e8d44dc8f6bbe5e09ea95/docs/runbooks/coderabbit-review-observations.md)）。
   **無応答と遅延は区別できない。**これは以前の残数確認運用に関する観測である。
   現行の依頼手順は[手動で依頼する前に状態を確認する](#手動で依頼する前に状態を確認する)を参照する。
 - **quoteしていないheredoc（`<<EOF`）は、`\|`とbacktickを含む文書を壊す。**
