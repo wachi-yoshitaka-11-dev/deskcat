@@ -89,6 +89,9 @@ class NamedItemsTest(unittest.TestCase):
         body = ("## 結果\n#5 の作業リスト9 は別の節\n## 作業リストの項目\n<!-- #5 の作業リスト8 -->\n"
                 "#5 の作業リスト 8b-2b（`a`（入れ子））、8b-2c(b)・2c-規則 と 3\n## 範囲\n#5 の作業リスト7\n")
         self.assertEqual(mc.named_items(body, 5), (["8b-2b", "8b-2c", "2c-規則", "3"], []))
+        for text in ("#5 の作業リスト3、PR #1085 の続き", "#5 の作業リスト3 と CodeRabbit", "#5 の作業リスト3、2026-12-18 に済み"):
+            with self.subTest(text=text):  # 区切りの後の語と日付は項目と読まない
+                self.assertEqual(mc.named_items(f"## 作業リストの項目\n{text}\n", 5), (["3"], []))
 
     def test_cited_items_of_other_issue_are_not_filled(self):
         body = "## 作業リストの項目\n- #814 の作業リスト5（#813 の項目2のうち、#813 の項目2・3 が扱う）\n"

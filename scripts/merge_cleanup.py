@@ -16,7 +16,7 @@ hookがそのcommandを見る。
 - 埋める項目は、PRの本文の「作業リストの項目」の節で、渡したIssueを`#N の作業リスト ID`か`#N の項目 ID`で
   指す名指しである。`、`・`,`・`・`・`と`で続くIDも読む。別のIssueを指す名指しは引いているだけとして表示し、チェックしない。
   渡したIssueの項目の一部を埋める書き方（IDの直後の`の`。例：`3 の下の控えのうち`）と範囲（`〜`）、名指しが無いとき、名指した行が
-  未チェックで1行だけ無いときは、何も書かずに止める。
+  未チェックで1行だけ無いときは、何も書かずに止める。括弧の中で同じIssueの項目を引くだけの書き方（`5（#N の項目1の…）`）も止まる。
 - 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
 - baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と3を出さない。
 - 上のcheckoutは`develop`に置くので、baseが`develop`でなければ4を出さない。
@@ -120,9 +120,10 @@ def check_items(body, items, mark=""):
     return "".join(lines)
 
 
-ITEM_ID = r"[0-9A-Za-z]+(?:[-.][0-9A-Za-z一-鿿]+)*"
+ITEM_TAIL = r"(?:[-.][0-9A-Za-z一-鿿]+)*"
+ITEM_ID = r"[0-9A-Za-z]+" + ITEM_TAIL
 ANCHOR = re.compile(r"#(\d+)[ \t]*の[ \t]*(?:作業リスト|項目)[ \t]*(" + ITEM_ID + ")")
-NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*(" + ITEM_ID + ")")
+NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*((?!\d{4}-)\d[0-9A-Za-z]*" + ITEM_TAIL + r")(?![0-9A-Za-z#])")  # 続きは数字で始まり、日付でない
 CLOSE = {"（": "）", "(": ")"}
 SECTION_WORD = "作業リストの項目"
 
@@ -187,8 +188,9 @@ def named_items(pr_body, issue):
         while True:
             bare = len(text) - len(text[pos:].lstrip(" \t"))
             after = _skip_brackets(text, pos)
-            if number == issue and (text.startswith("の", bare) or text.startswith("の", after)):
-                errors.append(f"#{number} の {ids[-1]} は項目の一部を埋める書き方（「{text[anchor.start():after + 6]}」）")
+            part = next((at for at in (bare, after) if text.startswith("の", at)), None)
+            if number == issue and part is not None:
+                errors.append(f"#{number} の {ids[-1]} は項目の一部を埋める書き方（「{ids[-1]}{text[part:part + 6]}」）")
             if number == issue and (text.startswith(("〜", "~", "～"), bare) or text.startswith(("〜", "~", "～"), after)):
                 errors.append(f"#{number} の {ids[-1]} の後の範囲（〜）は読まない。項目を1つずつ名指す")
             more = NEXT_ID.match(text, after)
