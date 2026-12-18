@@ -11,7 +11,7 @@
 
 ## 検証状況
 
-今の版の記録は [Version Records](../toolchains/version-records/README.md) の表が持つ。前の版の検証状況（各節の範囲と記録）と Windows の節は、[消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/f8c5b8e4d001fc877ec84f8fa6e927db4cd96483/docs/runbooks/esp32-development-machine-setup.md#検証状況) にある。別端末では [Machine Profiles](../toolchains/machine-profiles.md) の「検証の移送」に従う。
+今の版の記録は [Version Records](../toolchains/version-records/README.md) の表が持つ。前の版の検証状況と Windows の節は、[消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/f8c5b8e4d001fc877ec84f8fa6e927db4cd96483/docs/runbooks/esp32-development-machine-setup.md) にある。別端末では [Machine Profiles](../toolchains/machine-profiles.md) の「検証の移送」に従う。
 
 ## 開始条件
 
@@ -49,7 +49,7 @@ source build する際に必要になるため、同じ command でまとめて�
 
 Flash profile では `espflash` に必要な `libudev` development package と USB permission も確認する。
 
-判断基準は [Machine Profiles](../toolchains/machine-profiles.md) の標準OS節を参照する。
+build-only 検証は Docker 上の Linux で行ってよい。flash と serial monitor は実機 Linux で実行する。判断基準は [Machine Profiles](../toolchains/machine-profiles.md) の標準OS節を参照する。
 
 ## 2. Rust host環境
 
