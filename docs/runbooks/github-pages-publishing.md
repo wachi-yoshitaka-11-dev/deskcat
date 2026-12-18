@@ -56,13 +56,13 @@ HTMLだけを見て判断しない。
 
 `pages/assets/`と`pages/_layouts/`で`prepare_pages.py`が失敗として扱う条件は、`prepare_pages.py`と[`pages/README.md`の公開対象](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/pages/README.md#公開対象)を参照する。
 
-これらの回帰testは`scripts/test_pages_guards.py`にあり、Pages workflowで実行する。追加toolは不要である。
+回帰testは`scripts/test_pages_guards.py`にあり、Pages workflowで実行する。追加toolは不要である。
 
 ```bash
 python3 scripts/test_pages_guards.py
 ```
 
-Sassのcompileはこの端末では実行できず、GitHub ActionsのPR buildが唯一の検証経路である。**layoutを変更したときは、CIで数往復する前提を置く。**この端末でできるのは、layoutのliquidを展開した静的mockupをbrowserで確認することまでである。
+`pages/assets/css/style.scss`はthemeのSCSSを読み込まず、Sassのcompileはこの端末では実行できず、GitHub ActionsのPR buildが唯一の検証経路である。**layoutを変更したときは、CIで数往復する前提を置く。**この端末でできるのは、layoutのliquidを展開した静的mockupをbrowserで確認することまでである。
 
 `validate_pages_output.py`は生成CSSについて次を検査する（[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)）。
 
