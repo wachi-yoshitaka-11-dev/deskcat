@@ -17,6 +17,7 @@ hookがそのcommandを見る。
   指す名指しである。`、`・`,`・`・`・`と`で続くIDも読む。別のIssueを指す名指しは引いているだけとして表示し、チェックしない。
   渡したIssueの項目の一部を埋める書き方（IDの直後の`の`。例：`3 の下の控えのうち`）と範囲（`〜`）、名指しが無いとき、名指した行が
   未チェックで1行だけ無いときは、何も書かずに止める。括弧の中で同じIssueの項目を引くだけの書き方（`5（#N の項目1の…）`）も止まる。
+  同じIssueの項目を文の中で引くだけの名指し（`#N の作業リスト4 と同じ形`）は埋める項目と区別できない。表示した項目を確かめてから走らせる。
 - 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
 - baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と3を出さない。
 - 上のcheckoutは`develop`に置くので、baseが`develop`でなければ4を出さない。
@@ -122,8 +123,9 @@ def check_items(body, items, mark=""):
 
 ITEM_TAIL = r"(?:[-.][0-9A-Za-z一-鿿]+)*"
 ITEM_ID = r"[0-9A-Za-z]+" + ITEM_TAIL
+ID_END = re.compile(r"[ \t\r\n、,・と（(）)。．.〜~～の]|$")  # IDの後に来てよい字。「2つ」の2はIDでない
 ANCHOR = re.compile(r"#(\d+)[ \t]*の[ \t]*(?:作業リスト|項目)[ \t]*(" + ITEM_ID + ")")
-NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*((?!\d{4}-)\d[0-9A-Za-z]*" + ITEM_TAIL + r")(?![0-9A-Za-z#])")  # 続きは数字で始まり、日付でない
+NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*((?!\d{4}-)\d[0-9A-Za-z]*" + ITEM_TAIL + r")(?=" + ID_END.pattern + ")")  # 続きは数字で始まり、日付でない
 CLOSE = {"（": "）", "(": ")"}
 SECTION_WORD = "作業リストの項目"
 
@@ -185,6 +187,10 @@ def named_items(pr_body, issue):
     fills, cited, errors = [], [], []
     for anchor in ANCHOR.finditer(text):
         number, ids, pos = int(anchor.group(1)), [anchor.group(2)], anchor.end()
+        if not ID_END.match(text, pos):
+            if number == issue:
+                errors.append(f"#{number} の {anchor.group(2)}{text[pos:pos + 4]} は項目の ID と読めない")
+            continue
         while True:
             bare = len(text) - len(text[pos:].lstrip(" \t"))
             after = _skip_brackets(text, pos)

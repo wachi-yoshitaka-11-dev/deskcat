@@ -92,6 +92,9 @@ class NamedItemsTest(unittest.TestCase):
         for text in ("#5 の作業リスト3、PR #1085 の続き", "#5 の作業リスト3 と CodeRabbit", "#5 の作業リスト3、2026-12-18 に済み"):
             with self.subTest(text=text):  # 区切りの後の語と日付は項目と読まない
                 self.assertEqual(mc.named_items(f"## 作業リストの項目\n{text}\n", 5), (["3"], []))
+        self.assertEqual(mc.named_items("## 作業リストの項目\n#5 の作業リスト3（a）、2つの PR に分けた\n", 5), (["3"], []))
+        with self.assertRaises(mc.CleanupError):
+            mc.named_items("## 作業リストの項目\n#5 の作業リスト3つ\n", 5)  # 3つは項目のIDと読めない
 
     def test_cited_items_of_other_issue_are_not_filled(self):
         body = "## 作業リストの項目\n- #814 の作業リスト5（#813 の項目2のうち、#813 の項目2・3 が扱う）\n"
