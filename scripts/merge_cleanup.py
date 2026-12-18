@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""merge の後の片付けの command を順に表示する（[#1078](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1078)）。
+
+**GitHubへ書き込まない。**`gh`で読み、書き込みの本文とplanを`--out`のdirに置き、
+走らせるcommandを表示するだけである。書き込みは表示した`gh`をBashで走らせて行うので、
+hookがそのcommandを見る。
+
+- Pull Requestがまだmergeされていなければ、承認のコメントとmergeのcommandを、
+  headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
+- mergeされていれば、次のcommandを順に表示する。1〜4は`&&`でつなぎ、落ちた所で止まる。
+  途中で落ちたら、残りのcommandを手で続ける。
+  1. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
+  2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
+  3. 済んだことのコメント（`gh issue comment --body-file`）
+  4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
+"""
+
+import argparse
+import json
+import re
+import shlex
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+TIMEOUT = 60
+REPO = "wachi-yoshitaka-11-dev/deskcat"
+JST = timezone(timedelta(hours=9))
+
+
+class CleanupError(Exception):
+    """続けられない。"""
+
+
+def _run(command):
+    try:
+        result = subprocess.run(command, capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=TIMEOUT)
+    except (subprocess.TimeoutExpired, OSError) as error:
+        raise CleanupError(f"{' '.join(command)}: {type(error).__name__}: {error}") from error
+    if result.returncode != 0:
+        raise CleanupError(f"{' '.join(command)}: {result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def _gh_json(arguments):
+    try:
+        return json.loads(_run(["gh", *arguments]))
+    except ValueError as error:
+        raise CleanupError(f"gh の応答を読めない: {error}") from error
+
+
+def check_item(body, item):
+    """作業リストの項目`item`の未チェックの行を1つだけチェックした本文を返す。
+
+    0行か2行以上なら止める。改行の種類と他の行は変えない。
+    """
+    pattern = re.compile(r"^([ \t]*[-*+][ \t]+)\[ \]([ \t]+" + re.escape(item) + r"(?:[.)．：:]|[ \t]|\r?$))",
+                         re.MULTILINE)
+    found = pattern.findall(body)
+    if len(found) != 1:
+        raise CleanupError(f"未チェックの作業リストの項目 {item} が {len(found)} 行ある（1行のときだけ進める）")
+    return pattern.sub(r"\1[x]\2", body, count=1)
+
+
+def top_checkout():
+    common = _run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"]).strip()
+    return str(Path(common).parent)
+
+
+def jst_date(timestamp):
+    return datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone(JST).date().isoformat()
+
+
+def merge_commands(pr):
+    sha = pr["headRefOid"]
+    method = "--squash" if pr["baseRefName"] == "develop" else "--merge"
+    return "\n".join([
+        "# 承認のコメントは、慎重に扱う path に触れる PR で、所有者の承認を得た後だけ",
+        f"gh pr comment {pr['number']} --repo {REPO} --body {shlex.quote('承認 ' + sha)}",
+        f"gh pr merge {pr['number']} --repo {REPO} {method} --subject={shlex.quote(pr['title'])}"
+        f" --body-file 本文のfileのpath --match-head-commit {sha}",
+    ])
+
+
+def paths(out, number):
+    """PRごとに別の名前にする。別のPRのjournalを読ませない。"""
+    return {name: out / f"{name}-{number}{ext}" for name, ext in (
+        ("plan", ".local.json"), ("journal", ".local.json"), ("issue-body", ".md"), ("comment", ".md"))}
+
+
+def cleanup_commands(pr, issue, out, top):
+    q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"]).items()}
+    git = f"git -C {q(top)}"
+    remote = " &&\n".join([
+        f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
+        f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
+        f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
+    ])
+    return remote + " &&\n" + (
+        f"{{ {git} diff --quiet HEAD -- && test \"$({git} branch --show-current)\" = {q(pr['baseRefName'])}"
+        f" && {git} fetch origin {q(pr['baseRefName'])} && {git} merge --ff-only FETCH_HEAD"
+        " || { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }; }")
+
+
+def _positive_int(text):
+    if not text.isdigit() or int(text) <= 0:
+        raise argparse.ArgumentTypeError(f"番号ではない: {text}")
+    return int(text)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。")
+    parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
+    parser.add_argument("issue", type=_positive_int, help="Issueの番号")
+    parser.add_argument("item", help="作業リストの項目（例：3、1b、2c-5）")
+    parser.add_argument("--out", required=True, type=Path, help="本文とplanを置くdir（scratchpad）")
+    arguments = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+
+    try:
+        pr = _gh_json(["pr", "view", str(arguments.pr), "--repo", REPO, "--json",
+                       "number,state,mergedAt,mergeCommit,headRefOid,title,baseRefName"])
+        if pr["state"] == "OPEN":
+            print("まだ merge されていない。次は表示だけで、打たない：\n")
+            print(merge_commands(pr))
+            return 1
+        if pr["state"] != "MERGED":
+            raise CleanupError(f"PR #{pr['number']} は {pr['state']}（merge されていない）")
+        body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
+        new_body = check_item(body, arguments.item)
+        top = top_checkout()
+    except (CleanupError, KeyError, TypeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+
+    out = arguments.out
+    out.mkdir(parents=True, exist_ok=True)
+    merged = f"{pr['mergeCommit']['oid']}、{jst_date(pr['mergedAt'])}"
+    f = paths(out, pr["number"])
+    f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
+    f["comment"].write_text(
+        f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n",
+        encoding="utf-8")
+    plan = {"repo": REPO, "kind": "pr", "number": pr["number"],
+            "source": f"https://github.com/{REPO}/pull/{pr['number']}",
+            "expected": {"Target date": "@closed"}}
+    f["plan"].write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"PR #{pr['number']} は merge 済み（{merged}）。中身を確かめて、repo の根で次を順に走らせる：\n")
+    print(cleanup_commands(pr, arguments.issue, out, top))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
