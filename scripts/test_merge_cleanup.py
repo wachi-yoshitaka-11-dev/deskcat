@@ -64,6 +64,16 @@ class CheckItemTest(unittest.TestCase):
         body = "## 作業リスト\n### 詳細\n- [ ] 2. 下の階層\n# 上\n- [ ] 2. 外\n"
         self.assertEqual(mc.check_item(body, "2")[0], body.replace("[ ] 2. 下", "[x] 2. 下"))
 
+    def test_code_fence_is_skipped(self):
+        body = "## 作業リスト\n- [ ] 1. a\n```bash\n# 見出しではない\n- [ ] 9. 見本\n```\n- [ ] 2. b\n"
+        self.assertEqual(mc.check_item(body, "1")[1], ["2"])
+        with self.assertRaises(mc.CleanupError):
+            mc.check_item(body, "9")
+
+    def test_rest_skips_cancelled_and_unnamed(self):
+        body = "## 作業リスト\n- [ ] 1. a\n- [ ] 2. b（取りやめ）\n- [ ]\n- [ ] 3. c\n"
+        self.assertEqual(mc.check_item(body, "1")[1], ["3"])
+
     def test_numbered_and_quoted_lines_like_issue_checklist(self):
         body = "## 作業リスト\n1. [ ] 5 番号付き\n> - [ ] 6. 引用\n"
         self.assertEqual(mc.check_item(body, "5"), (body.replace("1. [ ] 5", "1. [x] 5"), ["6"]))
@@ -98,7 +108,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual(files["issue-body-9.md"], BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
         self.assertIn(MERGE, files["comment-9.md"])
         self.assertIn("2026-12-18", files["comment-9.md"])  # JST
-        self.assertIn("残り：作業リストの 1b-0、3。", files["comment-9.md"])
+        self.assertIn("まだ残っていること：作業リストの 1b-0、3。", files["comment-9.md"])
         self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
         block = out.split("\n\n", 1)[1].strip().split("\n")
         self.assertEqual(len(block), 4)
@@ -121,7 +131,7 @@ class MainTest(unittest.TestCase):
             finally:
                 os.chdir(here)
             self.assertTrue((Path(tmp) / "rel" / "comment-9.md").is_file())
-            self.assertIn("残り：作業リストの 1b、1b-0。", (Path(tmp) / "rel" / "comment-9.md").read_text("utf-8"))
+            self.assertIn("まだ残っていること：作業リストの 1b、1b-0。", (Path(tmp) / "rel" / "comment-9.md").read_text("utf-8"))
         self.assertIn(f"--body-file {Path(tmp) / 'rel' / 'issue-body-9.md'}", out.getvalue())
 
     def test_promotion_to_main_without_item_does_not_stop(self):
@@ -134,10 +144,16 @@ class MainTest(unittest.TestCase):
         self.assertNotIn("gh issue", out)
         self.assertNotIn("merge --ff-only", out)
 
-    def test_issue_and_item_needed_for_develop(self):
+    def test_issue_and_item_needed_unless_main(self):
         self.assertEqual(self.call(pr())[0], 2)
+        self.assertEqual(self.call(pr(base="feat/x"))[0], 2)
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             mc.main(["9", "5", "--out", "x"])
+
+    def test_out_before_positionals(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mc, "_run", fake_run(pr())), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(mc.main(["9", "--out", tmp, "5", "1b"]), 0)
 
     def test_missing_item_writes_nothing(self):
         code, _, err, files = self.call(pr(), "5", "7")

@@ -29,7 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from issue_checklist import _UNCHECKED_RE  # noqa: E402  行の読み方をissue_checklist.pyとそろえる
+from issue_checklist import CANCEL_WORD, _UNCHECKED_RE  # noqa: E402  行の読み方をissue_checklist.pyとそろえる
 
 TIMEOUT = 60
 REPO = "wachi-yoshitaka-11-dev/deskcat"
@@ -37,6 +37,7 @@ JST = timezone(timedelta(hours=9))
 WORK_LIST_WORD = "作業リスト"
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")  # 受け入れ条件の節と同じ定義（CONTRIBUTING、hook）
 LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$")
+FENCE = re.compile(r"^[ \t>]*(```|~~~)")
 
 
 class CleanupError(Exception):
@@ -62,12 +63,19 @@ def _gh_json(arguments):
 
 
 def _work_list_items(lines):
-    """作業リストの節の中の未チェックの行を、(行の番号, 箱の終わりの位置, 項目の番号)で返す。
+    """作業リストの節の中の未チェックの行を、(行の番号, 箱の終わりの位置, 項目の番号, 行)で返す。
 
     節は「作業リスト」を含む見出し（`##`〜`######`）から、次の同じかそれより上の階層の見出しまで。
+    code fenceの中の見出しと行は読まない（bashのコメントの`#`を見出しと読まない）。
     """
-    found, section_level = [], None
+    found, section_level, fence = [], None, None
     for index, line in enumerate(lines):
+        mark = FENCE.match(line)
+        if mark and (fence is None or mark.group(1) == fence):
+            fence = mark.group(1) if fence is None else None
+            continue
+        if fence is not None:
+            continue
         heading = HEADING.match(line.rstrip("\r\n"))
         if heading:
             level = len(heading.group(1))
@@ -80,7 +88,7 @@ def _work_list_items(lines):
         if box:
             rest = line[box.end():].lstrip(" \t")
             item = re.match(r"[^ \t\r\n.)．：:]*", rest).group(0)
-            found.append((index, box.end(), item))
+            found.append((index, box.end(), item, line))
     return found
 
 
@@ -91,12 +99,14 @@ def check_item(body, item):
     """
     lines = LINE.findall(body)
     found = _work_list_items(lines)
-    hits = [(index, end) for index, end, name in found if name == item]
+    hits = [(index, end) for index, end, name, _ in found if name == item]
     if len(hits) != 1:
         raise CleanupError(f"作業リストの節に、未チェックの項目 {item} が {len(hits)} 行ある（1行のときだけ進める）")
     index, end = hits[0]
     lines[index] = lines[index][:end - 2] + "x" + lines[index][end - 1:]
-    return "".join(lines), [name or "（番号なし）" for _, _, name in found if name != item]
+    # 番号の無い行（templateの空の行）と取りやめの行は、残りに数えない
+    return "".join(lines), [name for _, _, name, line in found
+                            if name and name != item and CANCEL_WORD not in line]
 
 
 def top_checkout():
@@ -155,7 +165,7 @@ def main(argv=None):
     parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
     parser.add_argument("item", nargs="?", help="作業リストの項目（例：3、1b、2c-5。Issueと一緒に省ける）")
     parser.add_argument("--out", required=True, type=Path, help="本文とplanを置くdir（scratchpad）")
-    arguments = parser.parse_args(argv)
+    arguments = parser.parse_intermixed_args(argv)
     if (arguments.issue is None) != (arguments.item is None):
         parser.error("Issueと項目は2つそろえて渡すか、2つとも省く")
     if hasattr(sys.stdout, "reconfigure"):
@@ -170,8 +180,8 @@ def main(argv=None):
             return 1
         if pr["state"] != "MERGED":
             raise CleanupError(f"PR #{pr['number']} は {pr['state']}（merge されていない）")
-        if arguments.issue is None and pr["baseRefName"] == "develop":
-            raise CleanupError("base が develop の PR では、Issue と項目を渡す")
+        if arguments.issue is None and pr["baseRefName"] != "main":
+            raise CleanupError("base が main でない PR では、Issue と項目を渡す")
         if arguments.issue is not None:
             body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
             new_body, rest = check_item(body, arguments.item)
@@ -186,7 +196,7 @@ def main(argv=None):
     f = paths(out, pr["number"])
     if arguments.issue is not None:
         f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
-        left = f"残り：作業リストの {'、'.join(rest)}。" if rest else "残り無し。"
+        left = f"まだ残っていること：作業リストの {'、'.join(rest)}。" if rest else "残り無し。"
         f["comment"].write_text(
             f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n\n"
             f"{left}\n", encoding="utf-8")
