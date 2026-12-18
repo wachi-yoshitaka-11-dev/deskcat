@@ -156,6 +156,12 @@ class MainTest(unittest.TestCase):
             with self.subTest(argv=argv), self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
                 mc.main(argv)
 
+    def test_empty_rest_is_rejected(self):
+        for rest in (["--rest", ""], ["--rest="], ["--rest", "\u3000"]):
+            with self.subTest(rest=rest), self.assertRaises(SystemExit) as caught, redirect_stderr(io.StringIO()):
+                mc.main(["9", "5", "1b", "--out", "x", *rest])
+            self.assertEqual(caught.exception.code, 2)
+
     def test_out_before_positionals(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mc, "_run", fake_run(pr())), \
                 redirect_stdout(io.StringIO()):

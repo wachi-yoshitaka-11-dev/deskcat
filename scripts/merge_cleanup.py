@@ -179,7 +179,7 @@ def main(argv=None):
     arguments = parser.parse_intermixed_args(argv)
     if (arguments.issue is None) != (arguments.item is None):
         parser.error("Issueと項目は2つそろえて渡すか、2つとも省く")
-    if (arguments.issue is None) != (arguments.rest is None) or (arguments.rest or "x").strip() == "":
+    if (arguments.issue is None) != (arguments.rest is None) or (arguments.rest is not None and not arguments.rest.strip()):
         parser.error("Issue を渡すときは --rest にまだ残っていること（無ければ「残り無し」）を渡す。Issue を省くときは --rest も省く")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
