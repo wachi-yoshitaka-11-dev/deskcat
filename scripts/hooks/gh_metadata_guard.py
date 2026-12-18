@@ -169,8 +169,9 @@ REVIEW_TARGET_FILES = (
 )
 
 # CodeRabbitの結果を持つcheck-runの名前。**2026-11時点の結果はcheck-runに残り、
-# commit statusには出ない**（#678の全commitでstatus 0件。docs/runbooks/
-# coderabbit-review-observations.mdの「check-runの表示」）。旧い記録（#397・#399）は
+# commit statusには出ない**（#678の全commitでstatus 0件。
+# https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/29e1af0b9e538a86f95e8d44dc8f6bbe5e09ea95/docs/runbooks/coderabbit-review-observations.md
+# の「check-runの表示」）。旧い記録（#397・#399）は
 # commit statusの`Review completed`で残るため、両方を見る。
 CODERABBIT_CHECK_NAME = "CodeRabbit"
 REVIEW_COMPLETED_TEXT = "Review completed"
