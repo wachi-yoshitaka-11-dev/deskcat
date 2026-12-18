@@ -33,55 +33,84 @@ def fake_run(pr):
     return run
 
 
-def pr(state="MERGED", base="develop"):
-    return {"number": 9, "state": state, "mergedAt": "2026-12-17T15:30:00Z",
+def pr(state="MERGED", base="develop", body="## 作業リストの項目\n\n#5 の作業リスト1b\n"):
+    return {"number": 9, "state": state, "mergedAt": "2026-12-17T15:30:00Z", "body": body,
             "mergeCommit": {"oid": MERGE}, "headRefOid": SHA, "title": "-x 'q'", "baseRefName": base}
 
 
 class CheckItemTest(unittest.TestCase):
     def test_checks_exactly_the_item(self):
-        self.assertEqual(mc.check_item(BODY, "1b"), BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
+        self.assertEqual(mc.check_items(BODY, ["1b"]), BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
 
     def test_indented_item(self):
-        self.assertIn("  - [x] 3. ", mc.check_item(BODY, "3"))
+        self.assertIn("  - [x] 3. ", mc.check_items(BODY, ["3"]))
 
     def test_crlf_line_with_only_the_id(self):
-        self.assertEqual(mc.check_item("## 作業リスト\r- [ ] 4\r\n", "4"), "## 作業リスト\r- [x] 4\r\n")
-        self.assertEqual(mc.check_item("## 作業リスト\n- [ ] 2.1 調べる\n", "2.1"), "## 作業リスト\n- [x] 2.1 調べる\n")
+        self.assertEqual(mc.check_items("## 作業リスト\r- [ ] 4\r\n", ["4"]), "## 作業リスト\r- [x] 4\r\n")
+        self.assertEqual(mc.check_items("## 作業リスト\n- [ ] 2.1 調べる\n", ["2.1"]), "## 作業リスト\n- [x] 2.1 調べる\n")
         with self.assertRaises(mc.CleanupError):
-            mc.check_item("## 作業リスト\n- [x] 2. 済み\n- [ ] 2.1 調べる\n", "2")  # 2は2.1に当たらない
+            mc.check_items("## 作業リスト\n- [x] 2. 済み\n- [ ] 2.1 調べる\n", ["2"])  # 2は2.1に当たらない
         for sub in ("2．1", "2.a", "2:1"):
             with self.subTest(sub=sub), self.assertRaises(mc.CleanupError):
-                mc.check_item(f"## 作業リスト\n- [ ] {sub} 調べる\n", "2")
+                mc.check_items(f"## 作業リスト\n- [ ] {sub} 調べる\n", ["2"])
 
     def test_missing_or_duplicate_stops(self):
         with self.assertRaises(mc.CleanupError):
-            mc.check_item(BODY, "1")  # 作業リストの側は既にチェック済み。受け入れ条件の1は選ばない
+            mc.check_items(BODY, ["1"])  # 作業リストの側は既にチェック済み。受け入れ条件の1は選ばない
         with self.assertRaises(mc.CleanupError):
-            mc.check_item(BODY.replace("  - [ ] 3.", "- [ ] 1b. 重複\r\n  - [ ] 3."), "1b")
+            mc.check_items(BODY.replace("  - [ ] 3.", "- [ ] 1b. 重複\r\n  - [ ] 3."), ["1b"])
 
     def test_only_inside_work_list_section(self):
         with self.assertRaises(mc.CleanupError):
-            mc.check_item(BODY, "4")  # 検証の節の行は数えない
+            mc.check_items(BODY, ["4"])  # 検証の節の行は数えない
         with self.assertRaises(mc.CleanupError):
-            mc.check_item("- [ ] 1. 節が無い\n", "1")
+            mc.check_items("- [ ] 1. 節が無い\n", ["1"])
         body = "## 作業リスト\n### 詳細\n- [ ] 2. 下の階層\n# 上\n- [ ] 2. 外\n"
-        self.assertEqual(mc.check_item(body, "2"), body.replace("[ ] 2. 下", "[x] 2. 下"))
+        self.assertEqual(mc.check_items(body, ["2"]), body.replace("[ ] 2. 下", "[x] 2. 下"))
 
     def test_code_fence_is_skipped(self):
         body = "## 作業リスト\n```bash\n# 見出しではない\n- [ ] 9. 見本\n```\n- [ ] 2. b\n"
-        self.assertIn("- [x] 2. b", mc.check_item(body, "2"))
+        self.assertIn("- [x] 2. b", mc.check_items(body, ["2"]))
         with self.assertRaises(mc.CleanupError):
-            mc.check_item(body, "9")
+            mc.check_items(body, ["9"])
         inline = "## 作業リスト\n```sh` は見本\n- [ ] 3. c\n"  # 行の頭のinline codeはfenceでない
         tilde = "## 作業リスト\n~~~ a`b\n- [ ] 2. x\n~~~\n- [ ] 2. y\n"  # ~のfenceはinfo stringに`を含んでよい
-        self.assertIn("- [x] 2. y", mc.check_item(tilde, "2"))
-        self.assertIn("- [x] 3. c", mc.check_item(inline, "3"))
+        self.assertIn("- [x] 2. y", mc.check_items(tilde, ["2"]))
+        self.assertIn("- [x] 3. c", mc.check_items(inline, ["3"]))
 
     def test_numbered_and_quoted_lines_like_issue_checklist(self):
         body = "## 作業リスト\n1. [ ] 5 番号付き\n> - [ ] 6. 引用\n"
-        self.assertEqual(mc.check_item(body, "5"), body.replace("1. [ ] 5", "1. [x] 5"))
-        self.assertEqual(mc.check_item(body, "6"), body.replace("> - [ ] 6", "> - [x] 6"))
+        self.assertEqual(mc.check_items(body, ["5"]), body.replace("1. [ ] 5", "1. [x] 5"))
+        self.assertEqual(mc.check_items(body, ["6"]), body.replace("> - [ ] 6", "> - [x] 6"))
+
+
+class NamedItemsTest(unittest.TestCase):
+    def test_two_or_more_items(self):
+        body = ("## 結果\n#5 の作業リスト9 は別の節\n## 作業リストの項目\n<!-- #5 の作業リスト8 -->\n"
+                "#5 の作業リスト 8b-2b（`a`（入れ子））、8b-2c(b)・2c-規則 と 3\n## 範囲\n#5 の作業リスト7\n")
+        self.assertEqual(mc.named_items(body, 5), (["8b-2b", "8b-2c", "2c-規則", "3"], []))
+
+    def test_cited_items_of_other_issue_are_not_filled(self):
+        body = "## 作業リストの項目\n- #814 の作業リスト5（#813 の項目2のうち、#813 の項目2・3 が扱う）\n"
+        self.assertEqual(mc.named_items(body, 814), (["5"], ["#813 の 2", "#813 の 3"]))
+        with self.assertRaises(mc.CleanupError):
+            mc.named_items("## 作業リストの項目\n#813 の項目2 を引くだけ\n", 814)  # 埋める名指しが無い
+
+    def test_partial_range_or_missing_section_stops(self):
+        for text in ("#18 の作業リスト3 の下の控えのうち1行", "#18 の項目3（x）のうち", "#18 の作業リスト3〜5",
+                     "作業リスト3", "Issueなし：typo"):
+            with self.subTest(text=text), self.assertRaises(mc.CleanupError):
+                mc.named_items(f"## 作業リストの項目\n{text}\n", 18)
+        with self.assertRaises(mc.CleanupError):
+            mc.named_items("## 結果\n#18 の作業リスト3\n", 18)
+
+    def test_mark_is_appended_at_line_end(self):
+        body = "## 作業リスト\r\n- [ ] 2. a  \r\n- [ ] 3. b\n- [ ] 4. c"
+        self.assertEqual(mc.check_items(body, ["2", "4"], "（PR #9、bbbbbbbb）"),
+                         "## 作業リスト\r\n- [x] 2. a（PR #9、bbbbbbbb）\r\n- [ ] 3. b\n- [x] 4. c（PR #9、bbbbbbbb）")
+        with self.assertRaises(mc.CleanupError) as caught:
+            mc.check_items(body, ["2", "5", "6"], "m")
+        self.assertIn("項目：5（0 行）、6（0 行）", str(caught.exception))
 
 
 class MainTest(unittest.TestCase):
@@ -94,7 +123,7 @@ class MainTest(unittest.TestCase):
         return code, out.getvalue(), err.getvalue(), files
 
     def test_open_prints_merge_commands_only(self):
-        code, out, _, files = self.call(pr("OPEN", "main"), "5", "1b", "--rest", "残り無し")
+        code, out, _, files = self.call(pr("OPEN", "main"), "5", "--rest", "残り無し")
         self.assertEqual(code, 1)
         self.assertEqual(files, {})
         self.assertIn(f"--match-head-commit {SHA}", out)
@@ -104,12 +133,14 @@ class MainTest(unittest.TestCase):
         self.assertIn("--merge --subject='-x '\"'\"'q'\"'\"''", out)
 
     def test_closed_unmerged_stops(self):
-        self.assertEqual(self.call(pr("CLOSED"), "5", "1b", "--rest", "残り無し")[0], 2)
+        self.assertEqual(self.call(pr("CLOSED"), "5", "--rest", "残り無し")[0], 2)
 
     def test_merged_writes_files_and_prints(self):
-        code, out, _, files = self.call(pr(), "5", "1b", "--rest", "作業リストの 1b-0、3")
+        code, out, _, files = self.call(pr(), "5", "--rest", "作業リストの 1b-0、3")
         self.assertEqual(code, 0)
-        self.assertEqual(files["issue-body-9.md"], BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
+        self.assertEqual(files["issue-body-9.md"], BODY.replace("- [ ] 1b. 進める", "- [x] 1b. 進める（PR #9、bbbbbbbb）"))
+        self.assertIn("作業リスト 1b は PR #9", files["comment-9.md"])
+        self.assertIn("引いているだけの名指し（チェックしない）：無し", out)
         self.assertIn(MERGE, files["comment-9.md"])
         self.assertIn("2026-12-18", files["comment-9.md"])  # JST
         self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9.md"])
@@ -131,7 +162,7 @@ class MainTest(unittest.TestCase):
             tmp = os.path.realpath(tmp)
             os.chdir(tmp)
             try:
-                self.assertEqual(mc.main(["9", "5", "3", "--out", "rel", "--rest", "残り無し"]), 0)
+                self.assertEqual(mc.main(["9", "5", "--out", "rel", "--rest", "残り無し"]), 0)
             finally:
                 os.chdir(here)
             self.assertTrue((Path(tmp) / "rel" / "comment-9.md").is_file())
@@ -151,26 +182,36 @@ class MainTest(unittest.TestCase):
     def test_issue_and_item_needed_unless_main(self):
         self.assertEqual(self.call(pr())[0], 2)
         self.assertEqual(self.call(pr(base="feat/x"))[0], 2)
-        for argv in (["9", "5", "--out", "x"], ["9", "5", "1b", "--out", "x"], ["9", "5", "", "--out", "x", "--rest", "a"],
-                     ["9", "5", "1b", "--out", "x", "--rest", " "], ["9", "--out", "x", "--rest", "a"]):
+        for argv in (["9", "5", "--out", "x"], ["9", "5", "1b", "--out", "x", "--rest", "a"],  # 項目は渡さない
+                     ["9", "5", "--out", "x", "--rest", " "], ["9", "--out", "x", "--rest", "a"]):
             with self.subTest(argv=argv), self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
                 mc.main(argv)
 
     def test_empty_rest_is_rejected(self):
         for rest in (["--rest", ""], ["--rest="], ["--rest", "\u3000"]):
             with self.subTest(rest=rest), self.assertRaises(SystemExit) as caught, redirect_stderr(io.StringIO()):
-                mc.main(["9", "5", "1b", "--out", "x", *rest])
+                mc.main(["9", "5", "--out", "x", *rest])
             self.assertEqual(caught.exception.code, 2)
 
     def test_out_before_positionals(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mc, "_run", fake_run(pr())), \
                 redirect_stdout(io.StringIO()):
-            self.assertEqual(mc.main(["9", "--out", tmp, "5", "1b", "--rest", "残り無し"]), 0)
+            self.assertEqual(mc.main(["9", "--out", tmp, "5", "--rest", "残り無し"]), 0)
 
     def test_missing_item_writes_nothing(self):
-        code, _, err, files = self.call(pr(), "5", "7", "--rest", "残り無し")
+        code, _, err, files = self.call(pr(body="## 作業リストの項目\n#5 の作業リスト1b、7\n"), "5", "--rest", "残り無し")
         self.assertEqual((code, files), (2, {}))
-        self.assertIn("0 行", err)
+        self.assertIn("項目：7（0 行）", err)
+
+    def test_pr_filling_two_items_checks_both(self):
+        body = "## 作業リストの項目\n\n#5 の作業リスト 1b（a）、1b-0（b）。#813 の項目12 を引く\n"
+        code, out, _, files = self.call(pr(body=body), "5", "--rest", "残り無し")
+        self.assertEqual(code, 0)
+        new = files["issue-body-9.md"]
+        self.assertIn("- [x] 1b. 進める（PR #9、bbbbbbbb）\r\n", new)
+        self.assertIn("- [x] 1b-0. 別（PR #9、bbbbbbbb）\r\n", new)
+        self.assertIn("作業リスト 1b、1b-0 は PR #9", files["comment-9.md"])
+        self.assertIn("引いているだけの名指し（チェックしない）：#813 の 12", out)
 
 
 if __name__ == "__main__":

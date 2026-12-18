@@ -9,12 +9,16 @@ hookがそのcommandを見る。
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
 - mergeされていれば、次のcommandを順に表示する。1〜4は`&&`でつなぎ、落ちた所で止まる。
   途中で落ちたら、残りのcommandを手で続ける。
-  1. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
+  1. Issueの作業リストの、PRが埋める項目をすべてチェックし、行の末に`（PR #N、mergeのSHAの8桁）`を足す（`gh issue edit --body-file`）
   2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
   3. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）
   4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
+- 埋める項目は、PRの本文の「作業リストの項目」の節で、渡したIssueを`#N の作業リスト ID`か`#N の項目 ID`で
+  指す名指しである。`、`・`,`・`・`・`と`で続くIDも読む。別のIssueを指す名指しは引いているだけとして表示し、チェックしない。
+  渡したIssueの項目の一部を埋める書き方（IDの直後の`の`。例：`3 の下の控えのうち`）と範囲（`〜`）、名指しが無いとき、名指した行が
+  未チェックで1行だけ無いときは、何も書かずに止める。
 - 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
-- baseが`main`のPull Request（昇格を含む）では、Issueと項目を省ける。省けば1と3を出さない。
+- baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と3を出さない。
 - 上のcheckoutは`develop`に置くので、baseが`develop`でなければ4を出さない。
 """
 
@@ -93,19 +97,115 @@ def _work_list_lines(lines):
     return found
 
 
-def check_item(body, item):
-    """作業リストの項目`item`の未チェックの行を1つだけチェックした本文を返す。
+def check_items(body, items, mark=""):
+    """作業リストの項目`items`の未チェックの行をそれぞれ1つずつチェックし、行の末に`mark`を足した本文を返す。
 
-    0行か2行以上なら止める。改行の種類と他の行は変えない。
+    どれかが0行か2行以上なら、全部を挙げて止める（何もチェックしない）。改行の種類と他の行は変えない。
     """
-    lines = LINE.findall(body)
-    name = re.compile(r"[ \t]+" + re.escape(item) + r"[.)．：:]?(?:[ \t]|\r?\n?$)")  # 2は2.1・2．1・2:1に当たらない
-    hits = [(index, end) for index, end in _work_list_lines(lines) if name.match(lines[index], end)]
-    if len(hits) != 1:
-        raise CleanupError(f"作業リストの節に、未チェックの項目 {item} が {len(hits)} 行ある（1行のときだけ進める）")
-    index, end = hits[0]
-    lines[index] = lines[index][:end - 2] + "x" + lines[index][end - 1:]
+    lines, found, errors = LINE.findall(body), _work_list_lines(LINE.findall(body)), []
+    hits = []
+    for item in items:
+        name = re.compile(r"[ \t]+" + re.escape(item) + r"[.)．：:]?(?:[ \t]|\r?\n?$)")  # 2は2.1・2．1・2:1に当たらない
+        rows = [(index, end) for index, end in found if name.match(lines[index], end)]
+        if len(rows) != 1:
+            errors.append(f"{item}（{len(rows)} 行）")
+        hits.extend(rows[:1])
+    if errors:
+        raise CleanupError("作業リストの節で、未チェックの行が1行でない項目：" + "、".join(errors) + "（どれも1行のときだけ進める）")
+    for index, end in hits:
+        line = lines[index]
+        text = line.rstrip("\r\n")
+        rest = text[end - 1:].rstrip() + mark if mark else text[end - 1:]
+        lines[index] = text[:end - 2] + "x" + rest + line[len(text):]
     return "".join(lines)
+
+
+ITEM_ID = r"[0-9A-Za-z]+(?:[-.][0-9A-Za-z一-鿿]+)*"
+ANCHOR = re.compile(r"#(\d+)[ \t]*の[ \t]*(?:作業リスト|項目)[ \t]*(" + ITEM_ID + ")")
+NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*(" + ITEM_ID + ")")
+CLOSE = {"（": "）", "(": ")"}
+SECTION_WORD = "作業リストの項目"
+
+
+def _skip_brackets(text, pos):
+    """`pos`から空白と、入れ子の（）・()を飛ばした位置を返す。"""
+    while True:
+        while pos < len(text) and text[pos] in " \t":
+            pos += 1
+        if pos >= len(text) or text[pos] not in CLOSE:
+            return pos
+        depth = 0
+        while pos < len(text):
+            if text[pos] in CLOSE:
+                depth += 1
+            elif text[pos] in CLOSE.values():
+                depth -= 1
+                if depth == 0:
+                    pos += 1
+                    break
+            pos += 1
+        else:
+            return pos
+
+
+def _pr_item_section(body):
+    """PRの本文の「作業リストの項目」の節の字を返す。HTMLのコメントとcode fenceの中は読まない。無ければNone。"""
+    body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+    kept, level, fence = [], None, None
+    for line in body.splitlines():
+        mark = FENCE.match(line)
+        if fence is not None:
+            if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence) and not mark.group(2).strip():
+                fence = None
+            continue
+        if mark:
+            fence = mark.group(1)
+            continue
+        heading = HEADING.match(line)
+        if heading:
+            if level is not None and len(heading.group(1)) <= level:
+                break
+            if level is None and SECTION_WORD in heading.group(2):
+                level = len(heading.group(1))
+            continue
+        if level is not None:
+            kept.append(line)
+    return None if level is None else "\n".join(kept)
+
+
+def named_items(pr_body, issue):
+    """PRの本文が埋めるIssue`issue`の項目と、別のIssueを引いているだけの名指しを返す。
+
+    返すのは(埋める項目のlist, 引いているだけの名指しのlist)。読めない書き方なら止める。
+    """
+    text = _pr_item_section(pr_body)
+    if text is None:
+        raise CleanupError(f"PR の本文に「{SECTION_WORD}」の節が無い")
+    fills, cited, errors = [], [], []
+    for anchor in ANCHOR.finditer(text):
+        number, ids, pos = int(anchor.group(1)), [anchor.group(2)], anchor.end()
+        while True:
+            bare = len(text) - len(text[pos:].lstrip(" \t"))
+            after = _skip_brackets(text, pos)
+            if number == issue and (text.startswith("の", bare) or text.startswith("の", after)):
+                errors.append(f"#{number} の {ids[-1]} は項目の一部を埋める書き方（「{text[anchor.start():after + 6]}」）")
+            if number == issue and (text.startswith(("〜", "~", "～"), bare) or text.startswith(("〜", "~", "～"), after)):
+                errors.append(f"#{number} の {ids[-1]} の後の範囲（〜）は読まない。項目を1つずつ名指す")
+            more = NEXT_ID.match(text, after)
+            if not more:
+                break
+            ids.append(more.group(1))
+            pos = more.end()
+        if number == issue:
+            fills.extend(i for i in ids if i not in fills)
+        else:
+            cited.extend(f"#{number} の {i}" for i in ids if f"#{number} の {i}" not in cited)
+    if errors:
+        raise CleanupError("、".join(errors) + "。作業リストに埋める行を足し、本文の名指しをその行にしてから走らせ直す")
+    if not fills:
+        raise CleanupError(f"PR の本文の「{SECTION_WORD}」に、#{issue} の作業リストの項目の名指しが無い"
+                           "（「#N の作業リスト ID」か「#N の項目 ID」で書く）")
+    return fills, cited
 
 
 def top_checkout():
@@ -152,12 +252,6 @@ def cleanup_commands(pr, issue, out, top):
         " || { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }; }")
 
 
-def _item(text):
-    if not text.strip():
-        raise argparse.ArgumentTypeError("項目が空")
-    return text
-
-
 def _positive_int(text):
     if not text.isdigit() or int(text) <= 0:
         raise argparse.ArgumentTypeError(f"番号ではない: {text}")
@@ -168,17 +262,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="例：python3 scripts/merge_cleanup.py 1085 1078 3 --rest 残り無し --out scratchpadのpath")
+        epilog="例：python3 scripts/merge_cleanup.py 1085 1078 --rest 残り無し --out scratchpadのpath\n"
+               "項目は渡さない。PR の本文の「作業リストの項目」から読む。")
     parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
     parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
-    parser.add_argument("item", nargs="?", type=_item, help="作業リストの項目（例：3、1b、2c-5。Issueと一緒に省ける）")
     parser.add_argument("--rest", help="Issueを渡すときは必須。このmergeの後もIssueにまだ残っていること"
                         "（CONTRIBUTINGの「IssueをcloseしないPull Request」）を作業者が書いて渡す。"
                         "字はそのまま「まだ残っていること：」の後ろに入る。残りが無ければ「残り無し」とだけ渡す")
     parser.add_argument("--out", required=True, type=Path, help="本文とplanを置くdir（scratchpad）")
     arguments = parser.parse_intermixed_args(argv)
-    if (arguments.issue is None) != (arguments.item is None):
-        parser.error("Issueと項目は2つそろえて渡すか、2つとも省く")
     if (arguments.issue is None) != (arguments.rest is None) or (arguments.rest is not None and not arguments.rest.strip()):
         parser.error("Issue を渡すときは --rest にまだ残っていること（無ければ「残り無し」）を渡す。Issue を省くときは --rest も省く")
     if hasattr(sys.stdout, "reconfigure"):
@@ -186,7 +278,7 @@ def main(argv=None):
 
     try:
         pr = _gh_json(["pr", "view", str(arguments.pr), "--repo", REPO, "--json",
-                       "number,state,mergedAt,mergeCommit,headRefOid,title,baseRefName"])
+                       "number,state,mergedAt,mergeCommit,headRefOid,title,baseRefName,body"])
         if pr["state"] == "OPEN":
             print("まだ merge されていない。次は表示だけで、打たない：\n")
             print(merge_commands(pr))
@@ -194,10 +286,11 @@ def main(argv=None):
         if pr["state"] != "MERGED":
             raise CleanupError(f"PR #{pr['number']} は {pr['state']}（merge されていない）")
         if arguments.issue is None and pr["baseRefName"] != "main":
-            raise CleanupError("base が main でない PR では、Issue と項目を渡す")
+            raise CleanupError("base が main でない PR では、Issue を渡す")
         if arguments.issue is not None:
             body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
-            new_body = check_item(body, arguments.item)
+            items, cited = named_items(pr["body"], arguments.issue)
+            new_body = check_items(body, items, f"（PR #{pr['number']}、{pr['mergeCommit']['oid'][:8]}）")
         top = top_checkout() if pr["baseRefName"] == "develop" else None
     except (CleanupError, KeyError, TypeError) as error:
         print(f"error: {error}", file=sys.stderr)
@@ -212,12 +305,15 @@ def main(argv=None):
         rest = arguments.rest
         left = "残り無し。" if rest == "残り無し" else f"まだ残っていること：{rest}"
         f["comment"].write_text(
-            f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n\n"
+            f"作業リスト {'、'.join(items)} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n\n"
             f"{left}\n", encoding="utf-8")
     plan = {"repo": REPO, "kind": "pr", "number": pr["number"],
             "source": f"https://github.com/{REPO}/pull/{pr['number']}",
             "expected": {"Target date": "@closed"}}
     f["plan"].write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if arguments.issue is not None:
+        print(f"#{arguments.issue} の作業リストでチェックする項目：{'、'.join(items)}")
+        print(f"引いているだけの名指し（チェックしない）：{'、'.join(cited) or '無し'}")
     print(f"PR #{pr['number']} は merge 済み（{merged}）。中身を確かめて、repo の根で次を順に走らせる：\n")
     print(cleanup_commands(pr, arguments.issue, out, top))
     return 0
