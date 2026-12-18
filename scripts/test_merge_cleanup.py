@@ -40,15 +40,14 @@ def pr(state="MERGED", base="develop"):
 
 class CheckItemTest(unittest.TestCase):
     def test_checks_exactly_the_item(self):
-        new, rest = mc.check_item(BODY, "1b")
-        self.assertEqual(new, BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
-        self.assertEqual(rest, ["1b-0", "3"])
+        self.assertEqual(mc.check_item(BODY, "1b"), BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
 
     def test_indented_item(self):
-        self.assertIn("  - [x] 3. ", mc.check_item(BODY, "3")[0])
+        self.assertIn("  - [x] 3. ", mc.check_item(BODY, "3"))
 
     def test_crlf_line_with_only_the_id(self):
-        self.assertEqual(mc.check_item("## 作業リスト\r- [ ] 4\r\n", "4"), ("## 作業リスト\r- [x] 4\r\n", []))
+        self.assertEqual(mc.check_item("## 作業リスト\r- [ ] 4\r\n", "4"), "## 作業リスト\r- [x] 4\r\n")
+        self.assertEqual(mc.check_item("## 作業リスト\n- [ ] 2.1 調べる\n", "2.1"), "## 作業リスト\n- [x] 2.1 調べる\n")
 
     def test_missing_or_duplicate_stops(self):
         with self.assertRaises(mc.CleanupError):
@@ -62,22 +61,20 @@ class CheckItemTest(unittest.TestCase):
         with self.assertRaises(mc.CleanupError):
             mc.check_item("- [ ] 1. 節が無い\n", "1")
         body = "## 作業リスト\n### 詳細\n- [ ] 2. 下の階層\n# 上\n- [ ] 2. 外\n"
-        self.assertEqual(mc.check_item(body, "2")[0], body.replace("[ ] 2. 下", "[x] 2. 下"))
+        self.assertEqual(mc.check_item(body, "2"), body.replace("[ ] 2. 下", "[x] 2. 下"))
 
     def test_code_fence_is_skipped(self):
-        body = "## 作業リスト\n- [ ] 1. a\n```bash\n# 見出しではない\n- [ ] 9. 見本\n```\n- [ ] 2. b\n"
-        self.assertEqual(mc.check_item(body, "1")[1], ["2"])
+        body = "## 作業リスト\n```bash\n# 見出しではない\n- [ ] 9. 見本\n```\n- [ ] 2. b\n"
+        self.assertIn("- [x] 2. b", mc.check_item(body, "2"))
         with self.assertRaises(mc.CleanupError):
             mc.check_item(body, "9")
-
-    def test_rest_skips_cancelled_and_unnamed(self):
-        body = "## 作業リスト\n- [ ] 1. a\n- [ ] 2. b（取りやめ）\n- [ ]\n- [ ] 3. c\n"
-        self.assertEqual(mc.check_item(body, "1")[1], ["3"])
+        inline = "## 作業リスト\n```sh` は見本\n- [ ] 3. c\n"  # 行の頭のinline codeはfenceでない
+        self.assertIn("- [x] 3. c", mc.check_item(inline, "3"))
 
     def test_numbered_and_quoted_lines_like_issue_checklist(self):
         body = "## 作業リスト\n1. [ ] 5 番号付き\n> - [ ] 6. 引用\n"
-        self.assertEqual(mc.check_item(body, "5"), (body.replace("1. [ ] 5", "1. [x] 5"), ["6"]))
-        self.assertEqual(mc.check_item(body, "6")[0], body.replace("> - [ ] 6", "> - [x] 6"))
+        self.assertEqual(mc.check_item(body, "5"), body.replace("1. [ ] 5", "1. [x] 5"))
+        self.assertEqual(mc.check_item(body, "6"), body.replace("> - [ ] 6", "> - [x] 6"))
 
 
 class MainTest(unittest.TestCase):
@@ -90,7 +87,7 @@ class MainTest(unittest.TestCase):
         return code, out.getvalue(), err.getvalue(), files
 
     def test_open_prints_merge_commands_only(self):
-        code, out, _, files = self.call(pr("OPEN", "main"), "5", "1b")
+        code, out, _, files = self.call(pr("OPEN", "main"), "5", "1b", "--rest", "残り無し")
         self.assertEqual(code, 1)
         self.assertEqual(files, {})
         self.assertIn(f"--match-head-commit {SHA}", out)
@@ -100,15 +97,15 @@ class MainTest(unittest.TestCase):
         self.assertIn("--merge --subject='-x '\"'\"'q'\"'\"''", out)
 
     def test_closed_unmerged_stops(self):
-        self.assertEqual(self.call(pr("CLOSED"), "5", "1b")[0], 2)
+        self.assertEqual(self.call(pr("CLOSED"), "5", "1b", "--rest", "残り無し")[0], 2)
 
     def test_merged_writes_files_and_prints(self):
-        code, out, _, files = self.call(pr(), "5", "1b")
+        code, out, _, files = self.call(pr(), "5", "1b", "--rest", "作業リストの 1b-0、3")
         self.assertEqual(code, 0)
         self.assertEqual(files["issue-body-9.md"], BODY.replace("- [ ] 1b. ", "- [x] 1b. "))
         self.assertIn(MERGE, files["comment-9.md"])
         self.assertIn("2026-12-18", files["comment-9.md"])  # JST
-        self.assertIn("まだ残っていること：作業リストの 1b-0、3。", files["comment-9.md"])
+        self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9.md"])
         self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
         block = out.split("\n\n", 1)[1].strip().split("\n")
         self.assertEqual(len(block), 4)
@@ -127,11 +124,11 @@ class MainTest(unittest.TestCase):
             tmp = os.path.realpath(tmp)
             os.chdir(tmp)
             try:
-                self.assertEqual(mc.main(["9", "5", "3", "--out", "rel"]), 0)
+                self.assertEqual(mc.main(["9", "5", "3", "--out", "rel", "--rest", "残り無し"]), 0)
             finally:
                 os.chdir(here)
             self.assertTrue((Path(tmp) / "rel" / "comment-9.md").is_file())
-            self.assertIn("まだ残っていること：作業リストの 1b、1b-0。", (Path(tmp) / "rel" / "comment-9.md").read_text("utf-8"))
+            self.assertTrue((Path(tmp) / "rel" / "comment-9.md").read_text("utf-8").endswith("\n\n残り無し。\n"))
         self.assertIn(f"--body-file {Path(tmp) / 'rel' / 'issue-body-9.md'}", out.getvalue())
 
     def test_promotion_to_main_without_item_does_not_stop(self):
@@ -147,16 +144,18 @@ class MainTest(unittest.TestCase):
     def test_issue_and_item_needed_unless_main(self):
         self.assertEqual(self.call(pr())[0], 2)
         self.assertEqual(self.call(pr(base="feat/x"))[0], 2)
-        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
-            mc.main(["9", "5", "--out", "x"])
+        for argv in (["9", "5", "--out", "x"], ["9", "5", "1b", "--out", "x"], ["9", "5", "", "--out", "x", "--rest", "a"],
+                     ["9", "5", "1b", "--out", "x", "--rest", " "], ["9", "--out", "x", "--rest", "a"]):
+            with self.subTest(argv=argv), self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                mc.main(argv)
 
     def test_out_before_positionals(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mc, "_run", fake_run(pr())), \
                 redirect_stdout(io.StringIO()):
-            self.assertEqual(mc.main(["9", "--out", tmp, "5", "1b"]), 0)
+            self.assertEqual(mc.main(["9", "--out", tmp, "5", "1b", "--rest", "残り無し"]), 0)
 
     def test_missing_item_writes_nothing(self):
-        code, _, err, files = self.call(pr(), "5", "7")
+        code, _, err, files = self.call(pr(), "5", "7", "--rest", "残り無し")
         self.assertEqual((code, files), (2, {}))
         self.assertIn("0 行", err)
 
