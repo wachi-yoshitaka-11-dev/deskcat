@@ -11,7 +11,7 @@
 
 ## 検証状況
 
-この手順を確かめた記録は [2026-08-06 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md) である。今の版の記録は [Version Records](../toolchains/version-records/README.md) の表が持つ。前の版の検証状況と Windows の節は、[消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/f8c5b8e4d001fc877ec84f8fa6e927db4cd96483/docs/runbooks/esp32-development-machine-setup.md) にある。別端末では [Machine Profiles](../toolchains/machine-profiles.md) の「検証の移送」に従う。
+この手順の build-only の経路（1、3〜8節）を確かめた記録は [2026-08-06 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md) である。今の版の記録は [Version Records](../toolchains/version-records/README.md) の表が持つ。前の版の検証状況と Windows の節は、[消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/f8c5b8e4d001fc877ec84f8fa6e927db4cd96483/docs/runbooks/esp32-development-machine-setup.md) にある。別端末では [Machine Profiles](../toolchains/machine-profiles.md) の「検証の移送」に従う。
 
 ## 開始条件
 
@@ -47,7 +47,7 @@ source build する際に必要になるため、同じ command でまとめて�
 - CMake は 3.16 以上が必要である。検証時は distribution 提供の 3.22.1 を使用した。
 - `dfu-util` と `libusb-1.0-0` は build-only では使わない。Flash / HIL profile 用である。
 
-Flash / HIL profile の `libudev` と USB permission の要件と、Docker の使い分けは [Machine Profiles](../toolchains/machine-profiles.md) が持つ。
+Flash / HIL profile の `libudev` development package と USB permission の要件と、Docker の使い分けは [Machine Profiles](../toolchains/machine-profiles.md) が持つ。
 
 ## 2. Rust host環境
 
@@ -179,7 +179,7 @@ xtensa-esp32-elf-gcc --version
 **`IDF_PATH` を設定しない**（[#102](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/102) で実測）。
 
 **ただし `IDF_PATH` を unset するわけでもない。**別の経路で既に設定されていれば
-その値は残り、`build.rs` の guard に掛かる。「`export-esp.sh` を読み込んだから安全」とは読まない。
+その値は残り、[firmware/esp32/README.md の Build の節](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build)のとおり build が止まる。「`export-esp.sh` を読み込んだから安全」とは読まない。
 [開始条件](#開始条件) に「既存の Rust、Python、ESP-IDF、`IDF_PATH` を調査した」があるのはこのためである。
 
 ## 5. Review済みtemplateから生成
@@ -239,7 +239,7 @@ application の `Cargo.lock` を追跡する。template 由来の `.gitignore` �
 
 command は [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) のとおりに実行する。
 
-初回 build は ESP-IDF 本体と managed tool を取得するため長い。検証時は 4 分 33 秒だった（[2026-08-06 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md)）。
+初回 build は ESP-IDF 本体と managed tool を取得するため長い。検証時は 4 分 33 秒だった（[2026-08-06 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md)）。`.embuild` の大きさは [firmware/esp32/README.md の Build の節](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build)にある。
 
 この段階では flash しない。
 
