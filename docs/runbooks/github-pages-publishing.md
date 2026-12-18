@@ -64,7 +64,7 @@ python3 scripts/test_pages_guards.py
 
 Sassのcompileはこの端末では実行できず、GitHub ActionsのPR buildが唯一の検証経路である。**layoutを変更したときは、CIで数往復する前提を置く。**この端末でできるのは、layoutのliquidを展開した静的mockupをbrowserで確認することまでである。
 
-`validate_pages_output.py`は生成CSSについても次を検査する（[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)）。
+`validate_pages_output.py`は生成CSSについて次を検査する（[#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)）。
 
 - Cayman固有の識別子が含まれない（theme SCSSを再びimportしたことの目印）
 - `url(...)`のtargetが、HTMLの`href`／`src`と同じ規則で解決する。`data:`と`javascript:`は拒否する
