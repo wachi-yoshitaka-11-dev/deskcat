@@ -99,7 +99,7 @@ def check_item(body, item):
     0行か2行以上なら止める。改行の種類と他の行は変えない。
     """
     lines = LINE.findall(body)
-    name = re.compile(r"[ \t]+" + re.escape(item) + r"(?:[.)．：:]|[ \t]|\r?\n?$)")
+    name = re.compile(r"[ \t]+" + re.escape(item) + r"(?:\.(?!\d)|[)．：:]|[ \t]|\r?\n?$)")  # 2は2.1に当たらない
     hits = [(index, end) for index, end in _work_list_lines(lines) if name.match(lines[index], end)]
     if len(hits) != 1:
         raise CleanupError(f"作業リストの節に、未チェックの項目 {item} が {len(hits)} 行ある（1行のときだけ進める）")
@@ -165,17 +165,22 @@ def _positive_int(text):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。")
+    parser = argparse.ArgumentParser(
+        description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="例：python3 scripts/merge_cleanup.py 1085 1078 3 --rest 残り無し --out <scratchpad>")
     parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
     parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
     parser.add_argument("item", nargs="?", type=_item, help="作業リストの項目（例：3、1b、2c-5。Issueと一緒に省ける）")
-    parser.add_argument("--rest", help="Issueを渡すときは必須。まだ残っていること（無ければ「残り無し」）。コメントに書く")
+    parser.add_argument("--rest", help="Issueを渡すときは必須。このmergeの後もIssueにまだ残っていること"
+                        "（CONTRIBUTINGの「IssueをcloseしないPull Request」）を作業者が書いて渡す。"
+                        "字はそのまま「まだ残っていること：」の後ろに入る。残りが無ければ「残り無し」とだけ渡す")
     parser.add_argument("--out", required=True, type=Path, help="本文とplanを置くdir（scratchpad）")
     arguments = parser.parse_intermixed_args(argv)
     if (arguments.issue is None) != (arguments.item is None):
         parser.error("Issueと項目は2つそろえて渡すか、2つとも省く")
     if (arguments.issue is None) != (arguments.rest is None) or (arguments.rest or "x").strip() == "":
-        parser.error("--rest は Issue を渡すときだけ、空でない字で渡す")
+        parser.error("Issue を渡すときは --rest にまだ残っていること（無ければ「残り無し」）を渡す。Issue を省くときは --rest も省く")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
@@ -204,8 +209,8 @@ def main(argv=None):
     f = paths(out, pr["number"])
     if arguments.issue is not None:
         f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
-        rest = arguments.rest.strip()
-        left = "残り無し。" if rest in ("残り無し", "残り無し。") else f"まだ残っていること：{rest}"
+        rest = arguments.rest
+        left = "残り無し。" if rest == "残り無し" else f"まだ残っていること：{rest}"
         f["comment"].write_text(
             f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n\n"
             f"{left}\n", encoding="utf-8")

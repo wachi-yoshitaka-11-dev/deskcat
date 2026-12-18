@@ -48,6 +48,8 @@ class CheckItemTest(unittest.TestCase):
     def test_crlf_line_with_only_the_id(self):
         self.assertEqual(mc.check_item("## 作業リスト\r- [ ] 4\r\n", "4"), "## 作業リスト\r- [x] 4\r\n")
         self.assertEqual(mc.check_item("## 作業リスト\n- [ ] 2.1 調べる\n", "2.1"), "## 作業リスト\n- [x] 2.1 調べる\n")
+        with self.assertRaises(mc.CleanupError):
+            mc.check_item("## 作業リスト\n- [x] 2. 済み\n- [ ] 2.1 調べる\n", "2")  # 2は2.1に当たらない
 
     def test_missing_or_duplicate_stops(self):
         with self.assertRaises(mc.CleanupError):
