@@ -428,10 +428,15 @@ def _invocations_in(command, program):
     return [args for head, args in _stages(tokenize(command), program) if is_program(head, program)]
 
 
+# bash が代入として読む語（名前は英字か`_`で始まり、添字を付けてよい）。`${GH:=gh}`のような展開は
+# 代入ではない（#983）。
+ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=")
+
+
 def _stages(tokens, program=None):
     """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
 
-    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と`VAR=value`の後ろの最初の語である。
+    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`ASSIGNMENT`）の後ろの最初の語である。
     `program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
     """
     head = None
@@ -444,7 +449,7 @@ def _stages(tokens, program=None):
         elif head is not None:
             args.append(token)
         elif (program is not None and is_program(token, program)) or not (
-            token in TRANSPARENT_PREFIXES or ("=" in token and not token.startswith("-"))
+            token in TRANSPARENT_PREFIXES or ASSIGNMENT.match(token)
         ):
             head = token
     if head is not None:
@@ -457,7 +462,8 @@ def unreadable_command_reason(command):
     段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
     **理由を返すのは2つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）と、
     `shlex`が語に分けられない段である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
-    command位置の語のほか（引数の中の展開、別のcommandへ文字列で渡す呼び出し）は見ない。
+    command位置の語のほか（引数の中の展開、別のcommandへ文字列で渡す呼び出し）と、`$`とbacktickを
+    使わない展開（glob、alias）は見ない。
     """
     for segment in segments(command):
         for part in (segment, _split_glued_separators(segment)):

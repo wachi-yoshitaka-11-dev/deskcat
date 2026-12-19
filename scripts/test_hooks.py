@@ -4161,6 +4161,9 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             '"$GH" pr merge 5',
             "${GH} pr merge 5",
             "cd x && $GH pr merge 5",
+            # `=` を含んでも、名前の形でない語は代入ではなく command の位置の語である。
+            "${GH:=gh} pr merge 5",
+            "$(GH=gh; echo $GH) pr merge 5",
             # bash は gh pr merge 5 を実行するが、shlex は `$'…'` の中の `\\'` を読めない。
             "gh pr merge 5 --subject $'it\\'s'",
         ):
@@ -4178,6 +4181,7 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             "ls",
             "echo $HOME",
             "X=$(date) ls",
+            "a[0]=$(date) ls",
             "cat <<'EOF'\ndon't\nEOF",
         ):
             for script in self.HOOKS:
