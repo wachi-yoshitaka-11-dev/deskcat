@@ -32,7 +32,8 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 5. 同じ command の中に、`fetch`・`pull`・`remote`・`push` の語を含む `git` の呼び出しがあれば、HEAD が
    `origin/develop` と同じでも **ask** にする（#986）。hook は fetch の前の ref で照らすので、fetch で
    `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は読み解かない（#947 の方針）。
-   `sh -c` の内側、alias、script の中の fetch は、ほかの検査と同じく拾えない。
+   同じ command の中で `origin/develop` を動かす経路は、git の `fetch`・`pull`・`remote`・`push` の語の
+   ほかは拾わない（gh の中の fetch、`sh -c`、alias、script などを含む）。
 
 **この hook は fetch しない。**全 Bash 呼び出しの前に走るので速さが要り、network が無いときにも
 止まらずに済ませたいからである。比べる `origin/develop` は、手元の ref が最後に fetch された時点の値で
