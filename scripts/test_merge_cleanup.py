@@ -88,33 +88,35 @@ class NamedItemsTest(unittest.TestCase):
     def read(self, text, issue=5):
         return mc.named_items(f"## 作業リストの項目\n{text}\n", issue)
 
-    def test_one_id_per_reference(self):
-        body = ("## 結果\n#5 の作業リスト9 は別の節\n## 作業リストの項目\n<!-- #5 の作業リスト8 -->\n"
-                "- #5 の作業リスト 8b-2b（`a`（入れ子））\n- #5 の作業リスト 2c-規則、#5 の作業リスト3。\n"
-                "#5 の作業リスト3.1：説明\n## 範囲\n#5 の作業リスト7\n")
-        self.assertEqual(mc.named_items(body, 5), (["8b-2b", "2c-規則", "3", "3.1"], []))
+    def test_each_line_is_one_item(self):
+        body = ("## 結果\n#5 の作業リスト9 は別の節\n## 作業リストの項目\n\n"
+                "- #5 の作業リスト 8b-2b（`a` を除く）\n* #5 の作業リスト 2c-規則。\n#5の作業リスト3.1\n"
+                "- #5 の作業リスト 8b-2b\n## 範囲\n#5 の作業リスト7\n")
+        self.assertEqual(mc.named_items(body, 5), ["8b-2b", "2c-規則", "3.1"])
 
-    def test_cited_items_of_other_issue_are_not_filled(self):
-        self.assertEqual(self.read("- #814 の作業リスト5（#813 の項目2のうち、#813 の作業リスト3 が扱う）", 814),
-                         (["5"], ["#813 の 2", "#813 の 3"]))
-        with self.assertRaises(mc.CleanupError):
-            self.read("#813 の項目2 を引くだけ", 814)  # 埋める名指しが無い
-
-    def test_unreadable_stops_with_rewrite_example(self):  # 読み切れなければ止める。黙って読む・落とすをしない
-        for text in ("#5 の作業リスト 8b-2b（a）、8b-2c（b）",  # 続きのIDは読まない（#1069 の形）
-                     "#5 の作業リスト3、2 件の直し", "#5 の作業リスト3、4", "#5 の作業リスト3 と 4",
-                     "#5 の作業リスト3 及び 4",  # 読めない「作業リスト」の語
-                     "#5 の作業リスト3、b1", "#5 の作業リスト3、PR #1085 の続き",
-                     "#5 の作業リスト3（#5 の作業リスト4 と同じ形）",  # 括弧の中の同じIssue
-                     "#5 の項目3",  # 渡したIssueは「作業リスト」で指す
-                     "#5 の作業リスト2．1", "#5 の作業リスト3.1を埋める", "#5 の作業リスト3つ", "#5 の作業リスト3)",
-                     "#5 の作業リスト3 の下の控えのうち1行", "#5 の作業リスト3（x）のうち", "#5 の作業リスト3〜5",
-                     "作業リスト3", "Issueなし：typo"):
+    def test_lines_outside_the_form_stop_with_example(self):  # 形の外の行は、1つでもあれば止める
+        for text in ("- #5 の作業リスト 8b-2b（a）、8b-2c（b）", "#5 の作業リスト3、2 件の直し", "#5 の作業リスト3 及び b1",
+                     "#5 の作業リスト3 や A2", "#5 の作業リスト3、４", "#5 の作業リスト３",
+                     "#5 の作業リスト3（a、4", "#5 の作業リスト3（メモ：\n#5 の作業リスト4 と同じ形）",
+                     "#5 の作業リスト3（#5 の作業リスト4 と同じ形）", "#5 の作業リスト3（`)`）",
+                     "- #5 の作業リスト3 と同じ手で #5 の作業リスト4 を見る", "other/repo#5 の作業リスト3", "＃5 の作業リスト3",
+                     "#5 の項目3", "#6 の作業リスト3", "#5 の作業リスト2．1", "#5 の作業リスト3.1を埋める",
+                     "#5 の作業リスト3 の下の控えのうち1行", "#5 の作業リスト3〜5", "#5 の作業リスト3。説明",
+                     "#5 の作業リスト3\n説明の文", "作業リスト3", "```\n#5 の作業リスト3\n```"):
             with self.subTest(text=text), self.assertRaises(mc.CleanupError) as caught:
                 self.read(text)
-            self.assertIn("#N の作業リスト 8b-2b、#N の作業リスト 8b-2c", str(caught.exception))
+            self.assertIn("「- #1060 の作業リスト 8b-2b（message.rs を除く）」を1行に1つ", str(caught.exception))
         with self.assertRaises(mc.CleanupError):
-            mc.named_items("## 結果\n#5 の作業リスト3\n", 5)
+            mc.named_items("## 結果\n#5 の作業リスト3\n", 5)  # 節が無い
+
+    def test_allowed_lines_outside_the_form(self):  # 許すのは、型のコメント・Issueなし：・空の行の3つだけ
+        template = (Path(__file__).resolve().parent.parent / ".github" / "pull_request_template.md").read_text("utf-8")
+        filled = template.replace("## 作業リストの項目\n", "## 作業リストの項目\n\n- #5 の作業リスト2\n", 1)
+        self.assertEqual(mc.named_items(filled, 5), ["2"])  # 型の閉じたコメント
+        self.assertEqual(self.read("<!-- メモ\n2行目 -->\n\n   \n- #5 の作業リスト3 <!-- x -->"), ["3"])
+        self.assertEqual(self.read("Issueなし：決まりの例外\n- #5 の作業リスト3"), ["3"])
+        with self.assertRaises(mc.CleanupError):
+            self.read("Issueなし：決まりの例外")  # 名指しが無い
 
     def test_comments_and_fences(self):
         for body in ("## 作業リストの項目\n```html\n<!--\n```\n#5 の作業リスト3\n<!-- x -->\n",
@@ -123,11 +125,6 @@ class NamedItemsTest(unittest.TestCase):
                      "## 作業リストの項目\n#5 の作業リスト3 は `<!--` を字として書く\n"):  # inline code でも止まる（既知の制限）
             with self.subTest(body=body), self.assertRaises(mc.CleanupError):
                 mc.named_items(body, 5)
-        body = "## 作業リストの項目\n<!-- #5 の作業リスト8\n2行目 -->#5 の作業リスト3 <!-- #5 の作業リスト9 -->\n"
-        self.assertEqual(mc.named_items(body, 5), (["3"], []))
-        template = (Path(__file__).resolve().parent.parent / ".github" / "pull_request_template.md").read_text("utf-8")
-        filled = template.replace("## 作業リストの項目\n", "## 作業リストの項目\n\n#5 の作業リスト2\n", 1)
-        self.assertEqual(mc.named_items(filled, 5), (["2"], []))  # 型の閉じたコメントはふつうに読める
 
     def test_mark_is_appended_at_line_end(self):
         body = "## 作業リスト\r\n- [ ] 2. a  \r\n- [ ] 3. b\n- [ ] 4. c"
@@ -165,7 +162,6 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(files["issue-body-9.md"], BODY.replace("- [ ] 1b. 進める", "- [x] 1b. 進める（PR #9、bbbbbbbb）"))
         self.assertIn("作業リスト 1b は PR #9", files["comment-9.md"])
-        self.assertIn("引いているだけの名指し（チェックしない）：無し", out)
         self.assertIn(MERGE, files["comment-9.md"])
         self.assertIn("2026-12-18", files["comment-9.md"])  # JST
         self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9.md"])
@@ -210,7 +206,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual((code, err, set(files)), (0, "", {"plan-9.local.json"}))
         code, _, err, files = self.call(pr(body=body), "5", "--rest", "残り無し")  # Issueを渡したのにIssueなしの本文なら止まる
         self.assertEqual((code, files), (2, {}))
-        self.assertIn("名指しと読めない", err)
+        self.assertIn("名指しが無い", err)
 
     def test_issue_and_item_needed_unless_main(self):
         self.assertEqual(self.call(pr())[0], 2)
@@ -237,14 +233,14 @@ class MainTest(unittest.TestCase):
         self.assertIn("項目：7（0 行）", err)
 
     def test_pr_filling_two_items_checks_both(self):
-        body = "## 作業リストの項目\n\n- #5 の作業リスト 1b（a）\n- #5 の作業リスト 1b-0（b）。#813 の項目12 を引く\n"
+        body = "## 作業リストの項目\n\n- #5 の作業リスト 1b（a）\n- #5 の作業リスト 1b-0（b）。\n"
         code, out, _, files = self.call(pr(body=body), "5", "--rest", "残り無し")
         self.assertEqual(code, 0)
         new = files["issue-body-9.md"]
         self.assertIn("- [x] 1b. 進める（PR #9、bbbbbbbb）\r\n", new)
         self.assertIn("- [x] 1b-0. 別（PR #9、bbbbbbbb）\r\n", new)
         self.assertIn("作業リスト 1b、1b-0 は PR #9", files["comment-9.md"])
-        self.assertIn("引いているだけの名指し（チェックしない）：#813 の 12", out)
+        self.assertIn("#5 の作業リストでチェックする項目：1b、1b-0", out)
 
 
 if __name__ == "__main__":
