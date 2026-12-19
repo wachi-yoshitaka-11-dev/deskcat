@@ -4267,6 +4267,17 @@ class ReservedWordTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
+    def test_calls_after_reserved_words_come_after_the_other_calls(self):
+        """予約語の後ろで見つけた呼び出しは、ほかの呼び出しの後ろに置く。
+
+        最初の作成で決める branch_base_guard の判断を、develop と同じに保つ。
+        """
+        command = "if git checkout -b hotfix/a; then :; fi; true;git checkout -b feature"
+        self.assertEqual(
+            command_line.invocations(command, "git"),
+            [["checkout", "-b", "feature"], ["checkout", "-b", "hotfix/a"]],
+        )
+
     def test_one_line_if_reads_arguments_without_the_glued_separator(self):
         """1行の if の gh は、区切りを分けた形の引数で検査する（`README.md;`と読まない）。
 

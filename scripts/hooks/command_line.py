@@ -418,17 +418,21 @@ def invocations(command, program, glued_separators=True):
     """
     found = []
     added = []
+    after_reserved = []
     for segment in segments(command):
         plain = _invocations_in(segment, program)
         found.extend(plain)
         if glued_separators:
-            added.extend(
-                args for args in _invocations_in(_split_glued_separators(segment), program, reserved=True)
-                if args not in plain
+            glued = _split_glued_separators(segment)
+            split = [args for args in _invocations_in(glued, program) if args not in plain]
+            added.extend(split)
+            after_reserved.extend(
+                args for args in _invocations_in(glued, program, reserved=True)
+                if args not in plain and args not in split
             )
-    # 足した分は、全行の前の呼び出しの後ろに置く。最初に見つかった呼び出しで決める hook
-    # （`branch_base_guard.py`）の判断を、前の行から足した呼び出しが変えないためである。
-    return found + added
+    # 足した分は、全行の前の呼び出しの後ろに置き、予約語の後ろで見つけた分はさらに後ろに置く。
+    # 最初に見つかった呼び出しで決める hook（`branch_base_guard.py`）の判断を、足した呼び出しが変えないためである。
+    return found + added + after_reserved
 
 
 def _invocations_in(command, program, reserved=False):
