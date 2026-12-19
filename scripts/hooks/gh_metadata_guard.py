@@ -40,9 +40,9 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 `-`で始まる語の直後の`--help`／`-h`をhelpと見なさない。**本当にhelpを求めても、
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
-**判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.invocations`が拾った`gh`の
-呼び出しだけで、`gh`の綴りでは先に抜けない。gh かを字句で決められない段があれば、skip の指定に
-関わらず ask にする（#983。その段の形は`command_line.unreadable_command_reason`が持つ）。
+**判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.gh_calls`が拾った`gh`の
+呼び出しだけで（command の位置でない`gh`の語の後ろも含む。#977）、`gh`の綴りでは先に抜けない。
+gh かを字句で決められない段があれば、skip の指定に関わらず ask にする（#983。その段の形は`command_line.unreadable_command_reason`が持つ）。
 
 5. `gh pr merge`の対象Pull Requestが慎重に扱うpath（`REVIEW_TARGET_PREFIXES`・
    `REVIEW_TARGET_FILES`。一覧はCONTRIBUTINGの「慎重に扱う path」と同じ）を含むのに、
@@ -94,7 +94,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import review_coverage  # noqa: E402
 
 # 検査する`gh`のsubcommand。`gh`の呼び出しに続く2語がこの組のときだけ見る。
-# 呼び出しの切り出しは`command_line.invocations`が行う。
+# 呼び出しの切り出しは`command_line.gh_calls`が行う。
 PR_CREATE_SUBCOMMAND = ("pr", "create")
 CREATE_SUBCOMMANDS = (("issue", "create"), PR_CREATE_SUBCOMMAND)
 MERGE_SUBCOMMAND = ("pr", "merge")
@@ -230,8 +230,13 @@ def _deny(reason):
     _decide(reason, "deny")
 
 
+# 検査している呼び出しを command の位置でない`gh`の語から拾ったとき、理由の後ろに足す文（#977）。
+_hint = ""
+
+
 def _decide(reason, decision):
     """PreToolUse hookの判定（`deny`か`ask`）を出力して終了する。"""
+    reason += _hint
     json.dump(
         {
             "hookSpecificOutput": {
@@ -1260,9 +1265,11 @@ def _main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
-    # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
-    # （`"g"h pr merge`も bash は gh として実行する。#983）。
-    for args in command_line.invocations(command, "gh"):
+    # **検査するのは`gh_calls`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
+    # （`"g"h pr merge`も bash は gh として実行する。#983）。command の位置でない`gh`の語の後ろも検査する（#977）。
+    global _hint
+    for args, loose in command_line.gh_calls(command):
+        _hint = command_line.LOOSE_GH_HINT if loose else ""
         # **subcommandより前のglobal optionを外す。**外さないと`gh --repo o/r pr create`の
         # ように1語足すだけで検査が抜ける（#325で実測）。
         global_repo = (
@@ -1285,7 +1292,7 @@ def _main():
                 # しないまま通らないよう、分類を出して exit 2 で止める（#833）。同じ command で
                 # 後ろに並ぶ検査も、止めれば走らずに済む。`_deny` の `SystemExit` は受けない。
                 hook_input.report("gh_metadata_guard: Issue／Pull Request の作成の前の検査の途中で"
-                                  f"予想しない例外が出たので止める（{type(error).__name__}: {error}）")
+                                  f"予想しない例外が出たので止める（{type(error).__name__}: {error}）" + _hint)
                 return hook_input.BLOCK
         elif head == MERGE_SUBCOMMAND:
             try:
@@ -1300,7 +1307,7 @@ def _main():
                 # 検査の途中の失敗で `gh pr merge` が素通りしないよう、分類を出して exit 2 で止める
                 # （#814 の作業リストの9）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
                 hook_input.report("gh_metadata_guard: merge の前の検査の途中で予想しない例外が"
-                                  f"出たので止める（{type(error).__name__}: {error}）")
+                                  f"出たので止める（{type(error).__name__}: {error}）" + _hint)
                 return hook_input.BLOCK
         elif head in (ISSUE_CLOSE_SUBCOMMAND, ITEM_EDIT_SUBCOMMAND):
             try:
@@ -1315,8 +1322,9 @@ def _main():
                 # を確かめないまま Issue が閉じる。merge と同じく、分類を出して exit 2 で止める
                 # （#822 の作業リストの2）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
                 hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
-                                  f"出たので止める（{type(error).__name__}: {error}）")
+                                  f"出たので止める（{type(error).__name__}: {error}）" + _hint)
                 return hook_input.BLOCK
+    _hint = ""
     # gh の呼び出しかを字句で決められない段があれば、skip の指定に関わらず ask にする（#983）。
     reason = command_line.unreadable_command_reason(command)
     if reason:

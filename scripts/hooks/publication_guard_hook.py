@@ -3,8 +3,8 @@
 
 The hook inspects literal CLI arguments and readable body files. Shell expansion,
 interactive editors, browser posts, and other clients need the manual command.
-Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
-early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
+Only gh calls found by `command_line.gh_calls` are scanned, including the words after a "gh"
+word that is not in command position (#977); the spelling "gh" is not an early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
 in `command_line.unreadable_command_reason`).
 """
 
@@ -27,8 +27,12 @@ POST_COMMANDS = {
 }
 
 
+# Appended to the reason while the call came from a "gh" word not in command position (#977).
+_hint = ""
+
+
 def deny(reason: str) -> None:
-    decide(reason, "deny")
+    decide(reason + _hint, "deny")
 
 
 def decide(reason: str, decision: str) -> None:
@@ -159,9 +163,11 @@ def main() -> int:
     command = command_line.command_from(payload)
     if command is None:
         deny("Publication scan hook command cannot be read")
-    # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
+    # Only gh calls found by `gh_calls` are scanned; no early exit on the spelling "gh" (#983).
+    global _hint
     try:
-        for args in command_line.invocations(command, "gh"):
+        for args, loose in command_line.gh_calls(command):
+            _hint = command_line.LOOSE_GH_HINT if loose else ""
             texts = _texts(args)
             if texts is None:
                 continue
@@ -177,6 +183,7 @@ def main() -> int:
                          ". The detected value is hidden; run scripts/check_publication.py on the body.")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
+    _hint = ""
     reason = command_line.unreadable_command_reason(command)
     if reason:
         decide(reason, "ask")

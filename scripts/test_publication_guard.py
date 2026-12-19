@@ -302,6 +302,22 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertIn('"permissionDecision": "deny"', blocked.stdout)
                 self.assertNotIn(value, blocked.stdout + blocked.stderr)
 
+    def test_claude_hook_scans_gh_word_outside_command_position(self):
+        """command の位置でない gh の語の後ろも、秘密の検査を受ける（#977）。"""
+        value = private_address()
+        for command in (f'for n in 1; do gh issue comment $n --body "{value}"; done',
+                        f'if gh pr comment 1 --body "{value}"; then :; fi',
+                        f'env -i gh issue comment 1 --body "{value}"',
+                        f'2>/dev/null gh issue comment 1 --body "{value}"'):
+            with self.subTest(command=command.split()[0]):
+                blocked = self._hook(command)
+                self.assertIn('"permissionDecision": "deny"', blocked.stdout)
+                self.assertIn("#977", blocked.stdout)
+                self.assertNotIn(value, blocked.stdout + blocked.stderr)
+        quoted = self._hook(f'echo "gh issue comment 1 --body {value}"')
+        self.assertEqual(quoted.returncode, 0)
+        self.assertEqual(quoted.stdout, "")
+
     def test_claude_hook_is_not_hidden_by_repo_option_placement_or_aliases(self):
         """`-R` の置き方と gh の別名で、秘密の検査が抜けない。"""
         value = private_address()

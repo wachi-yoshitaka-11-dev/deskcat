@@ -16,7 +16,9 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 と違うのが普通だからである。照らしたいのは「いま走っている hook の版」であり、それはこの file の
 置き場所で決まる。
 
-止め方は次のとおり。どれも、command に `gh` の呼び出しがあるときだけ照らす。この hook が走れないときの
+止め方は次のとおり。どれも、command に `gh` の呼び出しがあるときだけ照らす。`gh` の呼び出しは
+`command_line.gh_calls` で拾う（command の位置でない `gh` の語の後ろも含む。#977）。止める理由になった呼び出しが
+どれも command の位置でない `gh` の語から拾ったものなら、理由の後ろに書き直し方の文を足す。この hook が走れないときの
 起動の行の動きは、後の「この file が無い」の段落にある。
 
 1. 上の checkout の HEAD が `origin/develop` と同じなら、何もしない。
@@ -32,7 +34,7 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
    場合は除く（command を読まないので、dontAsk では Bash がすべて止まる）。
 5. `gh` の呼び出しと同じ command に、引数のどれかが `fetch`・`pull`・`remote`・`push` の語である
    `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **ask** にする（#986）。`git` の呼び出しは、
-   `gh` と同じく `command_line.invocations` で拾う。改行と、`&&`・`||`・`|`・`;`・`&` などの区切りで分けた
+   `command_line.invocations` で拾う。改行と、`&&`・`||`・`|`・`;`・`&` などの区切りで分けた
    各段の先頭（`env`・`sudo` などの前置語と `VAR=value` の後ろを含む）にある `git` である。hook は fetch の
    前の ref で照らすので、fetch で `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は
    読み解かない（#947 の方針）。それ以外の経路（`(git fetch)` のような空白の無い括弧、`$(git pull)` のような
@@ -72,8 +74,8 @@ fallback で worktree の hook が起動された場合である。worktree の 
 `scripts/hooks/` に手の変更があれば、その版で走る。この Issue の対象外とする。
 
 **`gh` の綴りで先に抜けない。**`"g"h pr merge` や `g""h` は、command の文字列に `gh` の綴りが
-無くても、bash は gh として実行し、`command_line.invocations` も呼び出しとして拾う。呼び出しの有無は
-`invocations` で決める。
+無くても、bash は gh として実行し、`command_line.gh_calls` も呼び出しとして拾う。呼び出しの有無は
+`gh_calls` で決める。
 
 **照らす途中の失敗で通さない。**git の呼び出しは合わせて `GIT_BUDGET_SECONDS` の中に収め、
 `.claude/settings.json` の timeout（30秒）より先に終える。timeout や git の失敗は「照らせない」として
@@ -225,15 +227,21 @@ def _remedy(head, trunk, git):
 
 
 def _gh_calls(command):
-    """`gh` の呼び出しを拾い、`(呼び出しがあるか, 書き込みと見分けたものがあるか)` を返す。"""
-    calls = [command_line.skip_global_options(args, "gh")
-             for args in command_line.invocations(command, "gh")]
+    """`gh` の呼び出しを拾い、`(呼び出しがあるか, 書き込みと見分けたものがあるか, 理由に足す文)` を返す。
+
+    足す文は、止める理由になる呼び出し（書き込みがあればそれ、無ければすべて）が、どれも command の
+    位置でない `gh` の語から拾ったものなら `command_line.LOOSE_GH_HINT`、そうでなければ空である（#977）。
+    """
+    calls = [(command_line.skip_global_options(args, "gh"), loose)
+             for args, loose in command_line.gh_calls(command)]
     if not calls:
-        return False, False
+        return False, False, ""
     writes = _write_subcommands()
-    write = any(command_line.gh_misplaced_option_hides(args, writes)
-                or command_line.gh_command_head(args) in writes for args in calls)
-    return True, write
+    written = [loose for args, loose in calls
+               if command_line.gh_misplaced_option_hides(args, writes)
+               or command_line.gh_command_head(args) in writes]
+    decisive = written or [loose for _, loose in calls]
+    return True, bool(written), command_line.LOOSE_GH_HINT if all(decisive) else ""
 
 
 def _fetches(command):
@@ -250,7 +258,7 @@ def _main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
-    found, write = _gh_calls(command)
+    found, write, hint = _gh_calls(command)
     if not found:
         return 0
     try:
@@ -259,19 +267,19 @@ def _main():
         _decide(
             "ask",
             f"hook を走らせる上の checkout（{CHECKOUT_ROOT}）の HEAD を `{TRUNK}` と照らせない"
-            f"（{error}）。照らせないまま gh を通さないので確認する（#877）。",
+            f"（{error}）。照らせないまま gh を通さないので確認する（#877）。" + hint,
         )
     if state in ("same", "worktree"):
         if _fetches(command):
             _decide("ask", "同じ command の中で git の fetch（`fetch`・`pull`・`remote`・`push` の語）と gh を続けると、"
                     "この hook は fetch の前の `origin/develop` で照らすので、fetch で進んだ分を見落とす。"
-                    "fetch と gh を別の Bash の呼び出しに分ける（#986）。")
+                    "fetch と gh を別の Bash の呼び出しに分ける（#986）。" + hint)
         return 0
     remedy = _remedy(head, trunk, git)
     if write:
-        _decide("deny", remedy)
+        _decide("deny", remedy + hint)
     _decide("ask", remedy + " この gh の呼び出しは書き込みと見分けていないが、読みと書きを"
-            "この hook では区別しないので確認する。")
+            "この hook では区別しないので確認する。" + hint)
 
 
 def main():

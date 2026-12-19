@@ -12,15 +12,16 @@ subcommandを位置で読む hook は、
 `gh --repo o/r pr create`のように**global optionを1語足すだけで検査が抜ける**
 （2026-09-17に`gh_metadata_guard.py`で実測。#325）。
 
-**語がcommand位置にあるかを見る。**単に`gh`という語を探すと、`echo gh pr merge`のような
-引数を呼び出しと読んでしまう。
-`gh_metadata_guard.py`なら誤って拒否する（偽陽性でhookごと無効化される側の失敗である）。
+**`invocations`は、語がcommand位置にあるかを見る。**`echo git push`の`git`は呼び出しとして返さない。
+**`gh`を止める側の hook は、`gh_calls`でcommand位置でない`gh`の語の後ろも呼び出しとして検査する**（#977）。
+引数としての`gh`（`echo gh pr merge 5`）も検査するので、止める側に出る。
 
 **判定は字句だけで行う。**shellの意味論は再現しない。次は取れない。
 
 - alias、shell function、変数展開経由の呼び出し
-- `xargs gh ...`のように、引数をstdinから受ける経由での起動
+- command位置でない`git`の語（予約語・前置したredirect・前置語のoption・`xargs`の後ろ。`gh`は`gh_calls`が拾う）
 - `sh -c '...'`の内側
+- 記号とつながって1語になる`git`／`gh`（`(`／`)`／`&`の前後に空白が無い形、中括弧の展開、空白の無い置換）
 
 **改行もcommandの区切りである。**bashは改行で区切った両方をcommandとして読むが、`shlex`は
 改行を空白へ潰すため、**2行目以降の`git`／`gh`がcommand位置から消えていた**（#389）。
@@ -421,6 +422,32 @@ def invocations(command, program, glued_separators=True):
     # 足した分は、全行の前の呼び出しの後ろに置く。最初に見つかった呼び出しで決める hook
     # （`branch_base_guard.py`）の判断を、前の行から足した呼び出しが変えないためである。
     return found + added
+
+
+def gh_calls(command):
+    """検査する`gh`の呼び出しを、`(後ろの語, command の位置でない語から拾ったか)`で返す（#977）。
+
+    `invocations(command, "gh")`の呼び出しをすべて返し、加えて、command の位置でない`gh`の語の後ろも、
+    段の終わりまでを呼び出しとして返す。`gh`の語は、shlex の後の語が`gh`か`/gh`で終わるものである。
+    予約語・前置したredirect・前置語の option など、前に何があっても同じに扱い、前の語は読まない。
+    引数としての`gh`も呼び出しとして検査するので、止める側に出る。
+    記号とつながって1語になる`gh`（中括弧の展開・空白の無い置換など）は拾わない。
+    止める側の hook だけが使う。「やった証拠」として数える側（`stop_claim_guard.py`）は使わない。
+    """
+    found = [(args, False) for args in invocations(command, "gh")]
+    for segment in segments(command):
+        tokens = _words(_split_glued_separators(segment)) or []
+        for head, args in _stages(tokens, "gh"):
+            for index, token in enumerate(args):
+                rest = args[index + 1:]
+                if is_program(token, "gh") and all(rest != seen for seen, _ in found):
+                    found.append((rest, True))
+    return found
+
+
+# command の位置でない`gh`の語から拾った呼び出しを止めるとき、理由の後ろに足す文（#977）。
+LOOSE_GH_HINT = ("（この gh は command の位置にない語から呼び出しとして拾った。"
+                 "呼び出しでないなら、gh を後ろの語と一緒に1つの引用符で包めば拾わない。#977）")
 
 
 def _invocations_in(command, program):
