@@ -85,27 +85,42 @@ class CheckItemTest(unittest.TestCase):
 
 
 class NamedItemsTest(unittest.TestCase):
-    def test_two_or_more_items(self):
-        body = ("## 結果\n#5 の作業リスト9 は別の節\n## 作業リストの項目\n<!-- #5 の作業リスト8 -->\n"
-                "#5 の作業リスト 8b-2b（`a`（入れ子））、8b-2c(b)・2c-規則 と 3\n## 範囲\n#5 の作業リスト7\n")
-        self.assertEqual(mc.named_items(body, 5), (["8b-2b", "8b-2c", "2c-規則", "3"], []))
-        for text in ("#5 の作業リスト3、PR #1085 の続き", "#5 の作業リスト3 と CodeRabbit", "#5 の作業リスト3、2026-12-18 に済み"):
-            with self.subTest(text=text):  # 区切りの後の語と日付は項目と読まない
-                self.assertEqual(mc.named_items(f"## 作業リストの項目\n{text}\n", 5), (["3"], []))
-        self.assertEqual(mc.named_items("## 作業リストの項目\n#5 の作業リスト3（a）、2つの PR に分けた\n", 5), (["3"], []))
-        with self.assertRaises(mc.CleanupError):
-            mc.named_items("## 作業リストの項目\n#5 の作業リスト3つ\n", 5)  # 3つは項目のIDと読めない
+    def read(self, text, issue=5):
+        return mc.named_items(f"## 作業リストの項目\n{text}\n", issue)
 
-    def test_unreadable_ids_stop(self):  # 読み切れなければ止める。親のIDへ縮めない（CodeRabbit の #1097 の指摘）
-        for text in ("#5 の項目2．1", "#5 の項目1、3.1を埋める", "#5 の項目1b、3を埋める", "#5 の作業リスト3、5件の直し"):
-            with self.subTest(text=text), self.assertRaises(mc.CleanupError):
-                mc.named_items(f"## 作業リストの項目\n{text}\n", 5)
-        self.assertEqual(mc.named_items("## 作業リストの項目\n#5 の項目1、3.1\n", 5), (["1", "3.1"], []))
+    def test_one_id_per_reference(self):
+        body = ("## 結果\n#5 の作業リスト9 は別の節\n## 作業リストの項目\n<!-- #5 の作業リスト8 -->\n"
+                "- #5 の作業リスト 8b-2b（`a`（入れ子））\n- #5 の作業リスト 2c-規則、#5 の作業リスト3。\n"
+                "#5 の作業リスト3.1：説明\n## 範囲\n#5 の作業リスト7\n")
+        self.assertEqual(mc.named_items(body, 5), (["8b-2b", "2c-規則", "3", "3.1"], []))
+
+    def test_cited_items_of_other_issue_are_not_filled(self):
+        self.assertEqual(self.read("- #814 の作業リスト5（#813 の項目2のうち、#813 の作業リスト3 が扱う）", 814),
+                         (["5"], ["#813 の 2", "#813 の 3"]))
+        with self.assertRaises(mc.CleanupError):
+            self.read("#813 の項目2 を引くだけ", 814)  # 埋める名指しが無い
+
+    def test_unreadable_stops_with_rewrite_example(self):  # 読み切れなければ止める。黙って読む・落とすをしない
+        for text in ("#5 の作業リスト 8b-2b（a）、8b-2c（b）",  # 続きのIDは読まない（#1069 の形）
+                     "#5 の作業リスト3、2 件の直し", "#5 の作業リスト3、4", "#5 の作業リスト3 と 4",
+                     "#5 の作業リスト3 及び 4",  # 読めない「作業リスト」の語
+                     "#5 の作業リスト3、b1", "#5 の作業リスト3、PR #1085 の続き",
+                     "#5 の作業リスト3（#5 の作業リスト4 と同じ形）",  # 括弧の中の同じIssue
+                     "#5 の項目3",  # 渡したIssueは「作業リスト」で指す
+                     "#5 の作業リスト2．1", "#5 の作業リスト3.1を埋める", "#5 の作業リスト3つ", "#5 の作業リスト3)",
+                     "#5 の作業リスト3 の下の控えのうち1行", "#5 の作業リスト3（x）のうち", "#5 の作業リスト3〜5",
+                     "作業リスト3", "Issueなし：typo"):
+            with self.subTest(text=text), self.assertRaises(mc.CleanupError) as caught:
+                self.read(text)
+            self.assertIn("#N の作業リスト 8b-2b、#N の作業リスト 8b-2c", str(caught.exception))
+        with self.assertRaises(mc.CleanupError):
+            mc.named_items("## 結果\n#5 の作業リスト3\n", 5)
 
     def test_comments_and_fences(self):
         for body in ("## 作業リストの項目\n```html\n<!--\n```\n#5 の作業リスト3\n<!-- x -->\n",
                      "## 作業リストの項目\n```\n-->\n```\n#5 の作業リスト3\n",
-                     "## 作業リストの項目\n#5 の作業リスト3\n<!-- 閉じない #5 の作業リスト4\n"):
+                     "## 作業リストの項目\n#5 の作業リスト3\n<!-- 閉じない #5 の作業リスト4\n",
+                     "## 作業リストの項目\n#5 の作業リスト3 は `<!--` を字として書く\n"):  # inline code でも止まる（既知の制限）
             with self.subTest(body=body), self.assertRaises(mc.CleanupError):
                 mc.named_items(body, 5)
         body = "## 作業リストの項目\n<!-- #5 の作業リスト8\n2行目 -->#5 の作業リスト3 <!-- #5 の作業リスト9 -->\n"
@@ -113,20 +128,6 @@ class NamedItemsTest(unittest.TestCase):
         template = (Path(__file__).resolve().parent.parent / ".github" / "pull_request_template.md").read_text("utf-8")
         filled = template.replace("## 作業リストの項目\n", "## 作業リストの項目\n\n#5 の作業リスト2\n", 1)
         self.assertEqual(mc.named_items(filled, 5), (["2"], []))  # 型の閉じたコメントはふつうに読める
-
-    def test_cited_items_of_other_issue_are_not_filled(self):
-        body = "## 作業リストの項目\n- #814 の作業リスト5（#813 の項目2のうち、#813 の項目2・3 が扱う）\n"
-        self.assertEqual(mc.named_items(body, 814), (["5"], ["#813 の 2", "#813 の 3"]))
-        with self.assertRaises(mc.CleanupError):
-            mc.named_items("## 作業リストの項目\n#813 の項目2 を引くだけ\n", 814)  # 埋める名指しが無い
-
-    def test_partial_range_or_missing_section_stops(self):
-        for text in ("#18 の作業リスト3 の下の控えのうち1行", "#18 の項目3（x）のうち", "#18 の作業リスト3〜5",
-                     "作業リスト3", "Issueなし：typo"):
-            with self.subTest(text=text), self.assertRaises(mc.CleanupError):
-                mc.named_items(f"## 作業リストの項目\n{text}\n", 18)
-        with self.assertRaises(mc.CleanupError):
-            mc.named_items("## 結果\n#18 の作業リスト3\n", 18)
 
     def test_mark_is_appended_at_line_end(self):
         body = "## 作業リスト\r\n- [ ] 2. a  \r\n- [ ] 3. b\n- [ ] 4. c"
@@ -223,12 +224,12 @@ class MainTest(unittest.TestCase):
             self.assertEqual(mc.main(["9", "--out", tmp, "5", "--rest", "残り無し"]), 0)
 
     def test_missing_item_writes_nothing(self):
-        code, _, err, files = self.call(pr(body="## 作業リストの項目\n#5 の作業リスト1b、7\n"), "5", "--rest", "残り無し")
+        code, _, err, files = self.call(pr(body="## 作業リストの項目\n- #5 の作業リスト1b\n- #5 の作業リスト7\n"), "5", "--rest", "残り無し")
         self.assertEqual((code, files), (2, {}))
         self.assertIn("項目：7（0 行）", err)
 
     def test_pr_filling_two_items_checks_both(self):
-        body = "## 作業リストの項目\n\n#5 の作業リスト 1b（a）、1b-0（b）。#813 の項目12 を引く\n"
+        body = "## 作業リストの項目\n\n- #5 の作業リスト 1b（a）\n- #5 の作業リスト 1b-0（b）。#813 の項目12 を引く\n"
         code, out, _, files = self.call(pr(body=body), "5", "--rest", "残り無し")
         self.assertEqual(code, 0)
         new = files["issue-body-9.md"]

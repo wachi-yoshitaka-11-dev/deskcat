@@ -13,13 +13,15 @@ hookがそのcommandを見る。
   2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
   3. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）
   4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
-- 埋める項目は、PRの本文の「作業リストの項目」の節で、渡したIssueを`#N の作業リスト ID`か`#N の項目 ID`で
-  指す名指しである。`、`・`,`・`・`・`と`で続くIDも読む。別のIssueを指す名指しは引いているだけとして表示し、チェックしない。
-  渡したIssueの項目の一部を埋める書き方（IDの直後の`の`。例：`3 の下の控えのうち`）と範囲（`〜`）、名指しが無いとき、名指した行が
-  未チェックで1行だけ無いときは、何も書かずに止める。括弧の中で同じIssueの項目を引くだけの書き方（`5（#N の項目1の…）`）も止まる。
-  IDは最長で読み、読み切れなければ（直後が`[-.．]`とIDの字、または来てよい字でない）止める。区切りの後の数字も同じで、
-  日付と`2つ`だけは続きのIDと読まない。code fenceの中の`<!--`・`-->`と、閉じていない`<!--`でも止める。
-  同じIssueの項目を文の中で引くだけの名指し（`#N の作業リスト4 と同じ形`）は埋める項目と区別できない。表示した項目を確かめてから走らせる。
+- 埋める項目は、PRの本文の「作業リストの項目」の節で、渡したIssueを`#N の作業リスト ID`の形で指す名指しである。
+  1つの名指しにIDは1つで、続きのIDは読まない（並べるときは`#N の作業リスト 8b-2b、#N の作業リスト 8b-2c`）。
+  別のIssueを`#M の作業リスト ID`か`#M の項目 ID`で指す名指しは、引いているだけとして表示し、チェックしない。
+  次のときは何も書かずに止める：IDの直後が空白・`。`・`、`・`（`・`：`・行の末でない／IDの後に区切りと次のIDらしい字が続くか、
+  括弧の後から次の`。`・行の末・`#`までに語の頭の数字がある／
+  項目の一部を埋める書き方（IDの後の`の`。例：`3 の下の控えのうち`）か範囲（`〜`）／渡したIssueを`項目`で指す／
+  渡したIssueの名指しが括弧の中にある／上の形で読めない「作業リスト」「項目」の語がある／名指しが無い／
+  名指した行が未チェックで1行だけ無い／code fenceの中の`<!--`・`-->`と、閉じていない`<!--`。
+  括弧の外で同じIssueの項目を文の中で引くだけの名指し（`#N の作業リスト4 と同じ形`）は区別できない。表示した項目を確かめてから走らせる。
 - 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
 - baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と3を出さない。
 - 上のcheckoutは`develop`に置くので、baseが`develop`でなければ4を出さない。
@@ -123,13 +125,14 @@ def check_items(body, items, mark=""):
     return "".join(lines)
 
 
-ITEM_TAIL = r"(?:[-.][0-9A-Za-z一-鿿]+)*"
-ITEM_ID = r"[0-9A-Za-z]+" + ITEM_TAIL
-ID_END = re.compile(r"[ \t\r\n、,・と（(）)。．.〜~～の]|$")  # IDの後に来てよい字。「2つ」の2はIDでない
-ANCHOR = re.compile(r"#(\d+)[ \t]*の[ \t]*(?:作業リスト|項目)[ \t]*(" + ITEM_ID + ")")
-NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*(\d[0-9A-Za-z]*" + ITEM_TAIL + ")")  # 続きは数字で始まる。最長で取り、後戻りしない
-NOT_NEXT = re.compile(r"\d{4}-|\d+つ")  # 日付と「2つ」は続きのIDでない（ここで並びを終える）
-CUT = re.compile(r"[-.．][0-9A-Za-z\u4e00-\u9fff]")  # IDの直後にこれが続けば、IDを読み切れていない
+ITEM_ID = r"[0-9A-Za-z]+(?:[-.][0-9A-Za-z\u4e00-\u9fff]+)*"
+REF = re.compile(r"#(\d+)[ \t]*の[ \t]*(作業リスト|項目)[ \t]*(" + ITEM_ID + ")?")
+WORD = re.compile(r"作業リスト|項目")
+ID_END = re.compile(r"[ \t\r\n。、（：]|$")  # IDの直後に来てよい字
+NEXT_LIKE = re.compile(r"[ \t]*[、,・と][ \t]*[0-9A-Za-z]")  # 続きのIDらしい字。読まずに止める
+CLAUSE = re.compile(r"[^。\n#]*")  # 名指しの後ろ、次の「。」・行の末・「#」まで
+DIGIT = re.compile(r"(?<![0-9A-Za-z])[0-9]")  # 語の頭の数字。続きのIDかもしれないので止める
+REWRITE = "（並べるときは「#N の作業リスト 8b-2b、#N の作業リスト 8b-2c」のように1つずつ書く）"
 CLOSE = {"（": "）", "(": ")"}
 SECTION_WORD = "作業リストの項目"
 
@@ -203,47 +206,59 @@ def _pr_item_section(body):
     return None if level is None else "\n".join(kept)
 
 
+def _in_brackets(text, pos):
+    """`pos`がその行の（）・()の中にあるか。"""
+    start, depth = text.rfind("\n", 0, pos) + 1, 0
+    for char in text[start:pos]:
+        depth += 1 if char in CLOSE else -1 if char in CLOSE.values() else 0
+    return depth > 0
+
+
 def named_items(pr_body, issue):
     """PRの本文が埋めるIssue`issue`の項目と、別のIssueを引いているだけの名指しを返す。
 
-    返すのは(埋める項目のlist, 引いているだけの名指しのlist)。読めない書き方なら止める。
+    返すのは(埋める項目のlist, 引いているだけの名指しのlist)。上の形で読み切れなければ止める。
     """
     text = _pr_item_section(pr_body)
     if text is None:
         raise CleanupError(f"PR の本文に「{SECTION_WORD}」の節が無い")
-    fills, cited, errors = [], [], []
-    for anchor in ANCHOR.finditer(text):
-        number, ids, pos = int(anchor.group(1)), [anchor.group(2)], anchor.end()
-        if not ID_END.match(text, pos) or CUT.match(text, pos):
-            if number == issue:
-                errors.append(f"#{number} の {anchor.group(2)}{text[pos:pos + 4]} は項目の ID と読めない")
+    fills, cited, errors, covered = [], [], [], set()
+    for ref in REF.finditer(text):
+        covered.add(ref.start(2))
+        number, word, item, end = int(ref.group(1)), ref.group(2), ref.group(3), ref.end()
+        if number != issue:
+            name = f"#{number} の {item or word}"
+            if name not in cited:
+                cited.append(name)
             continue
-        while True:
-            bare = len(text) - len(text[pos:].lstrip(" \t"))
-            after = _skip_brackets(text, pos)
-            part = next((at for at in (bare, after) if text.startswith("の", at)), None)
-            if number == issue and part is not None:
-                errors.append(f"#{number} の {ids[-1]} は項目の一部を埋める書き方（「{ids[-1]}{text[part:part + 6]}」）")
-            if number == issue and (text.startswith(("〜", "~", "～"), bare) or text.startswith(("〜", "~", "～"), after)):
-                errors.append(f"#{number} の {ids[-1]} の後の範囲（〜）は読まない。項目を1つずつ名指す")
-            more = NEXT_ID.match(text, after)
-            if not more or NOT_NEXT.match(text, more.start(1)):
-                break
-            if not ID_END.match(text, more.end()) or CUT.match(text, more.end()):
-                if number == issue:
-                    errors.append(f"#{number} の {ids[-1]} に続く {more.group(1)}{text[more.end():more.end() + 4]} は項目の ID と読めない")
-                break
-            ids.append(more.group(1))
-            pos = more.end()
-        if number == issue:
-            fills.extend(i for i in ids if i not in fills)
-        else:
-            cited.extend(f"#{number} の {i}" for i in ids if f"#{number} の {i}" not in cited)
+        quote = text[ref.start():end + 6]
+        if word != "作業リスト" or item is None:
+            errors.append(f"「{quote}」は「#N の作業リスト ID」の形でない")
+            continue
+        if _in_brackets(text, ref.start()):
+            errors.append(f"「{quote}」は括弧の中の名指し（引いているだけか区別できない）")
+            continue
+        if not ID_END.match(text, end):
+            errors.append(f"「{quote}」は ID を読み切れない（ID の直後は空白・「。」・「、」・「（」・「：」・行の末）")
+            continue
+        bare = len(text) - len(text[end:].lstrip(" \t"))
+        after = _skip_brackets(text, end)
+        if any(text.startswith(("の", "〜", "~", "～"), at) for at in (bare, after)):
+            errors.append(f"「{quote}」は項目の一部か範囲を埋める書き方。作業リストに埋める行を足し、本文の名指しをその行にする")
+            continue
+        if NEXT_LIKE.match(text, after) or DIGIT.search(CLAUSE.match(text, after).group()):
+            errors.append(f"「{text[ref.start():after + 6]}」は ID を続けて並べている（続きの ID は読まない）")
+            continue
+        if item not in fills:
+            fills.append(item)
+    for word in WORD.finditer(text):
+        if word.start() not in covered:
+            errors.append(f"「{text[max(word.start() - 6, 0):word.end() + 6]}」の「{word.group()}」を名指しと読めない")
     if errors:
-        raise CleanupError("、".join(errors) + "。作業リストに埋める行を足し、本文の名指しをその行にしてから走らせ直す")
+        raise CleanupError("、".join(errors) + "。本文を直してから走らせ直す" + REWRITE)
     if not fills:
         raise CleanupError(f"PR の本文の「{SECTION_WORD}」に、#{issue} の作業リストの項目の名指しが無い"
-                           "（「#N の作業リスト ID」か「#N の項目 ID」で書く）")
+                           "（「#N の作業リスト ID」で書く）" + REWRITE)
     return fills, cited
 
 
