@@ -1101,8 +1101,8 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
 - **squash messageをstdin（`-F -`）で渡す経路。**hookからは読めないため、
   読めないことを理由に止める。`--body-file`を使う。
-- **`gh`や`git`を、alias、shell function、`sh -c`の内側、commandを取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の引数の後ろから起動した場合。**
-  hookは字句だけを見るため、呼び出しとして拾えない。
+- **`gh`や`git`を、alias、shell function、`sh -c`の内側、commandを取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の引数の後ろ、前置したredirectの後ろから呼んだ場合。**
+  hookは字句だけを見るので拾えない。
   **誤検知はhookごと無効化される側の失敗なので、推測では拾わない。**
 - **1行に収めた`$(...)`と、引用の中の`$(...)`、および`eval`の内側。**実行されるのに
   呼び出しとして拾えない。**引用の外で改行を挟む`$( )`の中の行は、行として拾う。**

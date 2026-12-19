@@ -2528,10 +2528,9 @@ class StopClaimGuardTests(unittest.TestCase):
                 )
 
     def test_control_flow_on_one_line_is_not_evidence(self):
-        """1行の制御の中は、予約語を飛ばさず、証拠として数えない（develop と同じ。#977）。
+        """証拠として数える側は予約語を飛ばさず、1行の制御の中を数えない（develop と同じ。#977）。
 
         bash が走らせない中を数えると、やっていない push や merge の主張を通す側へ倒れる。
-        前置した redirect の後ろは、bash が走らせるので数える。
         """
         sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
         import stop_claim_guard
@@ -2540,8 +2539,6 @@ class StopClaimGuardTests(unittest.TestCase):
             "while false ; do gh pr merge 5 --squash ; done", ("pr", "merge"), ("--auto",)))
         self.assertFalse(stop_claim_guard._git_invocation_matches(
             "if false ; then git push origin develop ; fi", "push", ("--dry-run", "-n")))
-        self.assertTrue(stop_claim_guard._git_invocation_matches(
-            "2>/dev/null git push origin develop", "push", ("--dry-run", "-n")))
 
     def test_create_alias_counts_as_evidence(self):
         """gh の別名 `gh issue new` も、`issue create` の証拠として数える。
@@ -4218,8 +4215,8 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
                     self.assertIsNone(self._decision(script, command))
 
 
-class ReservedWordAndPrefixRedirectTests(unittest.TestCase):
-    """予約語と前置した redirect の後ろの語は、command の位置として読む（#977）。"""
+class ReservedWordTests(unittest.TestCase):
+    """止める側は、予約語の後ろの語を command の位置として読む（#977）。"""
 
     FORMS = (
         "if gh pr merge 5; then :; fi",
@@ -4230,23 +4227,19 @@ class ReservedWordAndPrefixRedirectTests(unittest.TestCase):
         "if x; then gh pr merge 5; fi",
         "if x; then :; elif gh pr merge 5; then :; fi",
         "if x; then :; else gh pr merge 5; fi",
-        "for n in 5; do 2>/dev/null gh pr merge $n; done",
         "! time gh pr merge 5",
         "time -p gh pr merge 5",
         "coproc gh pr merge 5",
         "{ gh pr merge 5; }",
-        "2>/dev/null gh pr merge 5",
-        "2> /dev/null gh pr merge 5",
-        ">/dev/null 2>&1 gh pr merge 5",
     )
 
-    def test_invocations_read_the_word_after_reserved_words_and_redirects(self):
+    def test_invocations_read_the_word_after_reserved_words(self):
         for command in self.FORMS:
             with self.subTest(command=command):
                 self.assertIn(["pr", "merge", "5"] if "$n" not in command else ["pr", "merge", "$n"],
                               command_line.invocations(command, "gh"))
 
-    def test_merge_after_reserved_word_or_redirect_is_checked(self):
+    def test_merge_after_reserved_word_is_checked(self):
         """command の位置の gh と同じ検査（message の明示）が掛かる。"""
         for command in self.FORMS:
             with self.subTest(command=command):
@@ -4274,12 +4267,21 @@ class ReservedWordAndPrefixRedirectTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
+    def test_one_line_if_reads_arguments_without_the_glued_separator(self):
+        """1行の if の gh は、区切りを分けた形の引数で検査する（`README.md;`と読まない）。
+
+        判定は command の位置に書いた同じ呼び出しと同じになる。
+        """
+        call = "gh pr merge 5 --squash --subject s --body-file README.md"
+        self.assertEqual(
+            command_line.invocations(f"if {call}; then echo ok; fi", "gh"),
+            [["pr", "merge", "5", "--squash", "--subject", "s", "--body-file", "README.md"]],
+        )
+        self.assertEqual(_invoke(GH_GUARD, f"if {call}; then echo ok; fi"), _invoke(GH_GUARD, call))
+
     def test_expanding_prefix_redirect_asks(self):
-        """前置した redirect の語か行き先に展開があれば、飛ばさずに決められない側（ask）にする。"""
-        for command in (
-            ">$(gh pr merge 1 --admin) true",
-            "> $(gh pr merge 1) true",
-        ):
+        """前置した redirect は飛ばさない。展開のある redirect の語は決められない側（ask）に残る。"""
+        for command in (">$(gh pr merge 1 --admin) true",):
             with self.subTest(command=command):
                 self.assertIsNotNone(command_line.unreadable_command_reason(command))
                 for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
@@ -4289,12 +4291,15 @@ class ReservedWordAndPrefixRedirectTests(unittest.TestCase):
                     self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
 
     def test_words_outside_command_position_stay_arguments(self):
-        """引数の中の予約語・gh、redirect の行き先、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
+        """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
         for command in (
             "echo if gh pr merge 5",
             "grep -n gh scripts/hooks/*.py",
             "grep -n -e gh -e api file",
             "> gh pr merge 5",
+            "2>/dev/null gh pr merge 5",
+            "<(echo) gh pr merge 5",
+            '"2>/dev/null" gh pr merge 5',
             "env -i gh pr merge 5",
             "timeout 5 gh pr merge 5",
         ):

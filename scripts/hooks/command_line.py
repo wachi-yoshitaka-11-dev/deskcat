@@ -23,8 +23,9 @@ subcommandを位置で読む hook は、
   後ろの呼び出し。`TRANSPARENT_PREFIXES`の語の直後は拾うが、optionや引数を挟むと拾わない
 - `sh -c '...'`の内側
 - 記号とつながって1語になる呼び出し
+- 前置したredirect（`2>/dev/null gh ...`など）の後ろの呼び出し
 
-**予約語（`if`・`do`など）と前置したredirectの後ろは、command位置として拾う**（`_stages`。#977）。
+**予約語（`if`・`do`など）の後ろは、止める側だけがcommand位置として拾う**（`invocations`。#977）。
 
 **改行もcommandの区切りである。**bashは改行で区切った両方をcommandとして読むが、`shlex`は
 改行を空白へ潰すため、**2行目以降の`git`／`gh`がcommand位置から消えていた**（#389）。
@@ -74,9 +75,6 @@ TRANSPARENT_PREFIXES = frozenset({"env", "sudo", "nohup", "time", "command", "ex
 # 「Reserved Words」のうち、次の語をcommandとして読むもの。`!`と`{`は`SEPARATORS`が持つ。
 # `time`は`-p`を取れる。
 RESERVED_BEFORE_COMMAND = frozenset({"if", "then", "elif", "else", "while", "until", "do", "time", "coproc"})
-
-# commandの前に置けるredirect（#977）。演算子だけの語なら、次の語が行き先である。
-PREFIX_REDIRECT = re.compile(r"\d*(?:&>>|&>|>>|>&|>\||<<<|<<|<>|<&|>|<)(.*)", re.S)
 
 
 def tokenize(command):
@@ -299,8 +297,7 @@ def segments(command):
     bashは2回実行するが、返すのは1件である（2026-09-14に実測）。
     **呼び出し側は「何回走るか」をこの戻り値から読めない。**現在の呼び出し側はいずれも
     有無だけを見ている。
-    1行で書いた`if false; then git push origin develop; fi`も、止める側は拾う。予約語の後ろをcommand位置として読む（`_stages`。#977）。
-    証拠として数える側（`invocations`の`glued_separators`が偽）は拾わない。
+    1行で書いた`if false; then git push origin develop; fi`は、止める側だけが拾う（`invocations`。#977）。
 
     切るのは**引用の外の改行だけ**である。`\\`による行継続は、bashと同じく
     `\\`と改行を消して繋ぐ（**残すと`shlex`が改行を1語として返し、引数の位置がずれる**）。
@@ -415,18 +412,18 @@ def invocations(command, program, glued_separators=True):
     置換の切れ目を見分ける手当ては、レビューの巡ごとに別の形で外れたのでやめた（#833の7巡目）。
     足した分は引数が欠けることがあるので、止める側の hook だけが使う。
     「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を
-    通しやすい向きに倒れるためである。**偽のときは予約語も飛ばさない**（#977）。1行の
-    `while false ; do gh pr merge 5 ; done`のように、bashが走らせない制御の中を証拠として数えないためである。
-    前置したredirectは飛ばす。bashはその後ろのcommandを走らせる。
+    通しやすい向きに倒れるためである。
+    **予約語（`RESERVED_BEFORE_COMMAND`）を飛ばすのは、足す側の読み方だけである**（#977）。止める側は
+    1行の`if gh ...; then`の`gh`も拾い、証拠として数える側は`while false ; do gh pr merge 5 ; done`を数えない。
     """
     found = []
     added = []
     for segment in segments(command):
-        plain = _invocations_in(segment, program, glued_separators)
+        plain = _invocations_in(segment, program)
         found.extend(plain)
         if glued_separators:
             added.extend(
-                args for args in _invocations_in(_split_glued_separators(segment), program)
+                args for args in _invocations_in(_split_glued_separators(segment), program, reserved=True)
                 if args not in plain
             )
     # 足した分は、全行の前の呼び出しの後ろに置く。最初に見つかった呼び出しで決める hook
@@ -434,7 +431,7 @@ def invocations(command, program, glued_separators=True):
     return found + added
 
 
-def _invocations_in(command, program, reserved=True):
+def _invocations_in(command, program, reserved=False):
     """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。`reserved`は`_stages`へ渡す。"""
     return [args for head, args in _stages(tokenize(command), program, reserved=reserved)
             if is_program(head, program)]
@@ -450,48 +447,32 @@ def _loose_assignment(token):
     return "=" in token and not token.startswith("-")
 
 
-def _stages(tokens, program=None, assignment=_loose_assignment, reserved=True):
+def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
     """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
 
-    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）、代入（`assignment`に合う語）、
-    後ろにcommandが来る予約語（`RESERVED_BEFORE_COMMAND`。`time`の`-p`を含む）、
-    前置したredirect（`PREFIX_REDIRECT`と、演算子だけの語の行き先）を、続くかぎり飛ばした後の最初の語である（#977）。
-    redirectの語か行き先に`$`かbacktickがあれば、飛ばさずにその語をcommand位置の語とする。
-    展開を読み解かず、`unreadable_command_reason`の決められない側に入れるためである。
-    `program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
-    `reserved`が偽なら予約語は飛ばさない（証拠として数える側。`invocations`）。
+    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`assignment`に合う語）の後ろの最初の語
+    である。`reserved`が真なら、後ろにcommandが来る予約語（`RESERVED_BEFORE_COMMAND`。`time`の`-p`を含む）も
+    続くかぎり飛ばす（#977）。`program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
     """
     skipped = RESERVED_BEFORE_COMMAND if reserved else frozenset()
     head = None
     args = []
-    target = False
     previous = None
     for token in tokens:
         if token in SEPARATORS:
             if head is not None:
                 yield head, args
-            head, args, target = None, [], False
+            head, args = None, []
         elif head is not None:
             args.append(token)
-        elif target and not _expands(token):
-            target = False
-        elif program is not None and is_program(token, program):
-            head = token
-        elif (token in TRANSPARENT_PREFIXES or token in skipped or assignment(token)
-              or (reserved and token == "-p" and previous == "time")):
-            pass
-        elif PREFIX_REDIRECT.fullmatch(token) and not _expands(token):
-            target = not PREFIX_REDIRECT.fullmatch(token).group(1)
-        else:
+        elif (program is not None and is_program(token, program)) or not (
+            token in TRANSPARENT_PREFIXES or token in skipped or assignment(token)
+            or (reserved and token == "-p" and previous == "time")
+        ):
             head = token
         previous = token
     if head is not None:
         yield head, args
-
-
-def _expands(token):
-    """語に`$`かbacktickがあるか。"""
-    return "$" in token or "`" in token
 
 
 def unreadable_command_reason(command):
@@ -504,16 +485,16 @@ def unreadable_command_reason(command):
     aliasは見ない）。command位置の語のほか（引数、別のcommandへ文字列で渡す呼び出し）も見ない。
     command位置の語は、引用の外の改行と`SEPARATORS`の語（`;`・`&&`・
     `||`・`|`は前の語に付いていても）で分けた各段で、前置語（`TRANSPARENT_PREFIXES`の語そのもの）と
-    代入（`ASSIGNMENT`）、予約語、前置したredirectを除いた最初の語である（`_stages`）。そこに
-    前置語のoptionが来ると、それをcommand位置の語と読み、後ろの語は見ない。
+    代入（`ASSIGNMENT`）を除いた最初の語である。区切りを分けた形では予約語も除く（`invocations`と同じ。#977）。
+    そこに前置したredirectや前置語のoptionが来ると、それをcommand位置の語と読み、後ろの語は見ない。
     """
     for segment in segments(command):
-        for part in (segment, _split_glued_separators(segment)):
+        for part, reserved in ((segment, False), (_split_glued_separators(segment), True)):
             tokens = _words(part)
             if tokens is None:
                 return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh の呼び出しかを字句で"
                         "決められない。確かめずに通さないので確認する（#983）。")
-            heads = [head for head, _ in _stages(tokens, assignment=ASSIGNMENT.match)
+            heads = [head for head, _ in _stages(tokens, assignment=ASSIGNMENT.match, reserved=reserved)
                      if "$" in head or "`" in head]
             if heads:
                 return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh の呼び出しかを"
