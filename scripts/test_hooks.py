@@ -4171,6 +4171,12 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
                 with self.subTest(script=script, command=command):
                     self.assertEqual(self._decision(script, command), "ask")
 
+    def test_expansion_before_command_keeps_invocations(self):
+        """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（ask にもなる）。"""
+        command = "${REVIEW_EMPTY:=} git push origin x"
+        self.assertEqual(command_line.invocations(command, "git"), [["push", "origin", "x"]])
+        self.assertIsNotNone(command_line.unreadable_command_reason(command))
+
     def test_gh_reason_is_not_hidden_by_unreadable_reason(self):
         """coderabbit_gate は、同じ command の決められない段より、gh の呼び出しの ask の理由を出す。"""
         code, output = _invoke(CODERABBIT_GATE, 'gh alias set x "pr view"; $X')

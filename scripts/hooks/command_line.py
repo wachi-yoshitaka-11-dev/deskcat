@@ -429,15 +429,20 @@ def _invocations_in(command, program):
 
 
 # bash が代入として読む語（名前は英字か`_`で始まり、添字を付けてよい）。`${GH:=gh}`のような展開は
-# 代入ではない（#983）。
+# 代入ではない。決められない段の判定（`unreadable_command_reason`）だけが使う（#983）。
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=")
 
 
-def _stages(tokens, program=None):
+def _loose_assignment(token):
+    """`invocations`が代入として読み飛ばす語（`=`を含み、`-`で始まらない語）。"""
+    return "=" in token and not token.startswith("-")
+
+
+def _stages(tokens, program=None, assignment=_loose_assignment):
     """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
 
-    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`ASSIGNMENT`）の後ろの最初の語である。
-    `program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
+    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`assignment`に合う語）の後ろの最初の語
+    である。`program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
     """
     head = None
     args = []
@@ -449,7 +454,7 @@ def _stages(tokens, program=None):
         elif head is not None:
             args.append(token)
         elif (program is not None and is_program(token, program)) or not (
-            token in TRANSPARENT_PREFIXES or ASSIGNMENT.match(token)
+            token in TRANSPARENT_PREFIXES or assignment(token)
         ):
             head = token
     if head is not None:
@@ -475,7 +480,8 @@ def unreadable_command_reason(command):
             if tokens is None:
                 return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh の呼び出しかを字句で"
                         "決められない。確かめずに通さないので確認する（#983）。")
-            heads = [head for head, _ in _stages(tokens) if "$" in head or "`" in head]
+            heads = [head for head, _ in _stages(tokens, assignment=ASSIGNMENT.match)
+                     if "$" in head or "`" in head]
             if heads:
                 return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh の呼び出しかを"
                         "字句で決められない。確かめずに通さないので確認する（#983）。"
