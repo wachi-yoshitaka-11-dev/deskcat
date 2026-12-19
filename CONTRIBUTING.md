@@ -1096,10 +1096,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   mergeもしないため、誤検知しか生まない。**2026-08-28に`gh issue create --help`、
   `gh pr create --help`、`gh pr merge --help`の3つとも拒否されることを実測した。
   hookが要求するoption名を`--help`で調べる手段そのものが塞がっていた。**
-  作成とcloseの検査（同fileのdocstringの1・2・4・6）の判定は完全一致であり、`--title -h`のように
-  値として`-h`を渡した呼び出しも検査を抜ける。
-  **`gh pr merge`の前の検査（3・5・7）は、値の位置の`--help`／`-h`では抜けない。**値を取るoptionの直後の語を値として読み、
-  `-`で始まる語の直後の`--help`／`-h`もhelpと見なさない（[#867](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/867)）。
+  **値の位置の`--help`／`-h`（`--title -h`など）では、どの検査も抜けない。**`-`で始まる語の直後の`--help`／`-h`をhelpと見なさない（[#867](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/867)・[#977](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/977)）。
   **本当にhelpを求めても`gh pr merge 7 --squash --help`はわざと止める**ので、optionの名前は`gh pr merge --help`で調べる。
 - **`gh api`や画面からIssueをcloseする経路。**closeの検査は`gh issue close`と`gh project item-edit`の字句だけを見る。
   **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
