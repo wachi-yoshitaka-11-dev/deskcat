@@ -463,7 +463,8 @@ def unreadable_command_reason(command):
     **理由を返すのは2つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）と、
     `shlex`が語に分けられない段である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
     command位置の語のほか（引数の中の展開、別のcommandへ文字列で渡す呼び出し）と、`$`とbacktickを
-    使わない展開（glob、alias）は見ない。
+    使わない展開（glob、alias）は見ない。command位置は`invocations`と同じに読むので、`invocations`が
+    command位置と読まない語（予約語や前置したredirectの後ろの語）も見ない。
     """
     for segment in segments(command):
         for part in (segment, _split_glued_separators(segment)):
