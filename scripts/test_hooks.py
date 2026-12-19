@@ -4171,6 +4171,13 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
                 with self.subTest(script=script, command=command):
                     self.assertEqual(self._decision(script, command), "ask")
 
+    def test_gh_reason_is_not_hidden_by_unreadable_reason(self):
+        """coderabbit_gate は、同じ command の決められない段より、gh の呼び出しの ask の理由を出す。"""
+        code, output = _invoke(CODERABBIT_GATE, 'gh alias set x "pr view"; $X')
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertIn("alias", _reason(output))
+
     def test_ordinary_commands_pass(self):
         """gh を呼ばない普通の command は、今のとおり通る。"""
         for command in (

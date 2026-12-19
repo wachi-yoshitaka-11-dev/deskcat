@@ -581,7 +581,7 @@ def main():
         return 0
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr comment`も bash は gh として実行する。#983）。
-    pending_ask = _outside_gh_reason(command) or command_line.unreadable_command_reason(command)
+    pending_ask = _outside_gh_reason(command)
     # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える（#963）。
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
@@ -608,6 +608,8 @@ def main():
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
+    # gh の呼び出しの理由（full review など）を隠さないよう、決められない段の理由は後に回す（#983）。
+    pending_ask = pending_ask or command_line.unreadable_command_reason(command)
     if pending_ask:
         _emit_ask(pending_ask)
     return 0
