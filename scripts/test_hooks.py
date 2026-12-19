@@ -2527,6 +2527,22 @@ class StopClaimGuardTests(unittest.TestCase):
                     f"証拠として数えなかった: {command}",
                 )
 
+    def test_control_flow_on_one_line_is_not_evidence(self):
+        """1行の制御の中は、予約語を飛ばさず、証拠として数えない（develop と同じ。#977）。
+
+        bash が走らせない中を数えると、やっていない push や merge の主張を通す側へ倒れる。
+        前置した redirect の後ろは、bash が走らせるので数える。
+        """
+        sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
+        import stop_claim_guard
+
+        self.assertFalse(stop_claim_guard._gh_invocation_matches(
+            "while false ; do gh pr merge 5 --squash ; done", ("pr", "merge"), ("--auto",)))
+        self.assertFalse(stop_claim_guard._git_invocation_matches(
+            "if false ; then git push origin develop ; fi", "push", ("--dry-run", "-n")))
+        self.assertTrue(stop_claim_guard._git_invocation_matches(
+            "2>/dev/null git push origin develop", "push", ("--dry-run", "-n")))
+
     def test_create_alias_counts_as_evidence(self):
         """gh の別名 `gh issue new` も、`issue create` の証拠として数える。
 

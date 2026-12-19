@@ -299,7 +299,8 @@ def segments(command):
     bashは2回実行するが、返すのは1件である（2026-09-14に実測）。
     **呼び出し側は「何回走るか」をこの戻り値から読めない。**現在の呼び出し側はいずれも
     有無だけを見ている。
-    1行で書いた`if false; then git push origin develop; fi`も拾う。予約語の後ろをcommand位置として読む（`_stages`。#977）。
+    1行で書いた`if false; then git push origin develop; fi`も、止める側は拾う。予約語の後ろをcommand位置として読む（`_stages`。#977）。
+    証拠として数える側（`invocations`の`glued_separators`が偽）は拾わない。
 
     切るのは**引用の外の改行だけ**である。`\\`による行継続は、bashと同じく
     `\\`と改行を消して繋ぐ（**残すと`shlex`が改行を1語として返し、引数の位置がずれる**）。
@@ -414,12 +415,14 @@ def invocations(command, program, glued_separators=True):
     置換の切れ目を見分ける手当ては、レビューの巡ごとに別の形で外れたのでやめた（#833の7巡目）。
     足した分は引数が欠けることがあるので、止める側の hook だけが使う。
     「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を
-    通しやすい向きに倒れるためである。
+    通しやすい向きに倒れるためである。**偽のときは予約語も飛ばさない**（#977）。1行の
+    `while false ; do gh pr merge 5 ; done`のように、bashが走らせない制御の中を証拠として数えないためである。
+    前置したredirectは飛ばす。bashはその後ろのcommandを走らせる。
     """
     found = []
     added = []
     for segment in segments(command):
-        plain = _invocations_in(segment, program)
+        plain = _invocations_in(segment, program, glued_separators)
         found.extend(plain)
         if glued_separators:
             added.extend(
@@ -431,9 +434,10 @@ def invocations(command, program, glued_separators=True):
     return found + added
 
 
-def _invocations_in(command, program):
-    """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。"""
-    return [args for head, args in _stages(tokenize(command), program) if is_program(head, program)]
+def _invocations_in(command, program, reserved=True):
+    """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。`reserved`は`_stages`へ渡す。"""
+    return [args for head, args in _stages(tokenize(command), program, reserved=reserved)
+            if is_program(head, program)]
 
 
 # bash が代入として読む語（名前は英字か`_`で始まり、添字を付けてよい）。`${GH:=gh}`のような展開は
@@ -446,7 +450,7 @@ def _loose_assignment(token):
     return "=" in token and not token.startswith("-")
 
 
-def _stages(tokens, program=None, assignment=_loose_assignment):
+def _stages(tokens, program=None, assignment=_loose_assignment, reserved=True):
     """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
 
     command位置の語は、前置語（`TRANSPARENT_PREFIXES`）、代入（`assignment`に合う語）、
@@ -455,7 +459,9 @@ def _stages(tokens, program=None, assignment=_loose_assignment):
     redirectの語か行き先に`$`かbacktickがあれば、飛ばさずにその語をcommand位置の語とする。
     展開を読み解かず、`unreadable_command_reason`の決められない側に入れるためである。
     `program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
+    `reserved`が偽なら予約語は飛ばさない（証拠として数える側。`invocations`）。
     """
+    skipped = RESERVED_BEFORE_COMMAND if reserved else frozenset()
     head = None
     args = []
     target = False
@@ -471,8 +477,8 @@ def _stages(tokens, program=None, assignment=_loose_assignment):
             target = False
         elif program is not None and is_program(token, program):
             head = token
-        elif (token in TRANSPARENT_PREFIXES or token in RESERVED_BEFORE_COMMAND or assignment(token)
-              or (token == "-p" and previous == "time")):
+        elif (token in TRANSPARENT_PREFIXES or token in skipped or assignment(token)
+              or (reserved and token == "-p" and previous == "time")):
             pass
         elif PREFIX_REDIRECT.fullmatch(token) and not _expands(token):
             target = not PREFIX_REDIRECT.fullmatch(token).group(1)
