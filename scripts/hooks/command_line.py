@@ -452,6 +452,8 @@ def _stages(tokens, program=None, assignment=_loose_assignment):
     command位置の語は、前置語（`TRANSPARENT_PREFIXES`）、代入（`assignment`に合う語）、
     後ろにcommandが来る予約語（`RESERVED_BEFORE_COMMAND`。`time`の`-p`を含む）、
     前置したredirect（`PREFIX_REDIRECT`と、演算子だけの語の行き先）を、続くかぎり飛ばした後の最初の語である（#977）。
+    redirectの語か行き先に`$`かbacktickがあれば、飛ばさずにその語をcommand位置の語とする。
+    展開を読み解かず、`unreadable_command_reason`の決められない側に入れるためである。
     `program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
     """
     head = None
@@ -465,20 +467,25 @@ def _stages(tokens, program=None, assignment=_loose_assignment):
             head, args, target = None, [], False
         elif head is not None:
             args.append(token)
-        elif target:
+        elif target and not _expands(token):
             target = False
         elif program is not None and is_program(token, program):
             head = token
         elif (token in TRANSPARENT_PREFIXES or token in RESERVED_BEFORE_COMMAND or assignment(token)
               or (token == "-p" and previous == "time")):
             pass
-        elif PREFIX_REDIRECT.fullmatch(token):
+        elif PREFIX_REDIRECT.fullmatch(token) and not _expands(token):
             target = not PREFIX_REDIRECT.fullmatch(token).group(1)
         else:
             head = token
         previous = token
     if head is not None:
         yield head, args
+
+
+def _expands(token):
+    """語に`$`かbacktickがあるか。"""
+    return "$" in token or "`" in token
 
 
 def unreadable_command_reason(command):

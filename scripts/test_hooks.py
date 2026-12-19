@@ -4258,6 +4258,20 @@ class ReservedWordAndPrefixRedirectTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
+    def test_expanding_prefix_redirect_asks(self):
+        """前置した redirect の語か行き先に展開があれば、飛ばさずに決められない側（ask）にする。"""
+        for command in (
+            ">$(gh pr merge 1 --admin) true",
+            "> $(gh pr merge 1) true",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNotNone(command_line.unreadable_command_reason(command))
+                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                    code, output = _invoke(script, command)
+                    self.assertEqual(code, 0)
+                    self.assertIsNotNone(output, f"通してしまった: {script}")
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+
     def test_words_outside_command_position_stay_arguments(self):
         """引数の中の予約語・gh、redirect の行き先、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
         for command in (
