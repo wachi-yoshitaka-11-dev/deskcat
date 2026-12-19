@@ -1933,6 +1933,35 @@ class TopCheckoutGuardTests(unittest.TestCase):
                 with self.subTest(command=command):
                     self.assertEqual(self._launch(self.top, self.work, command)[0], code)
 
+    def test_launch_line_keeps_guard_block(self):
+        """guard が自分で exit 2 を返したら、gh の語が無い command でも exit 2 のまま返す（#986）。"""
+        self._top_at("trunk")
+        Path(self.hook).write_text("raise SystemExit(2)\n", encoding="utf-8")
+        for command in self.LAUNCH_NOT_GH + ('"g"h pr merge 5',):
+            with self.subTest(command=command):
+                self.assertEqual(self._launch(self.top, self.work, command)[0], 2)
+
+    def test_non_gh_command_returns_before_git(self):
+        """gh を含まない command は、git を呼ぶ前に 0 で抜ける（#986）。
+
+        git が失敗しても、すべての Bash が止まる経路は無い。gh を含む command は、同じ状態で
+        照らせないとして ask になる（git が実際に失敗していることの確かめ）。
+        """
+        self._top_at(self.old)
+        fake = Path(self.directory) / "fakebin"
+        fake.mkdir()
+        (fake / "git").write_text("#!/bin/sh\nexit 128\n", encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        environment = {"PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"}
+        for command in ("git status", "ls"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    _invoke(self.hook, command, cwd=self.work, environment=environment), (0, None))
+        code, output = _invoke(self.hook, "gh pr view 5", cwd=self.work, environment=environment)
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertIn("照らせない", _reason(output))
+
     def test_fetch_in_same_command_asks(self):
         """同じ command の中で git の fetch と gh を続けると、HEAD が同じでも ask にする（#986）。
 

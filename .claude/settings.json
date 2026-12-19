@@ -54,7 +54,7 @@
           },
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; G=\"$R/scripts/hooks/top_checkout_guard.py\"; I=$(cat); h() { printf '%s' \"$I\" | grep -Eq '(^|[^A-Za-z0-9_-]|\\\\[nrt])gh([^A-Za-z0-9_/-]|$)'; [ $? -ne 1 ]; }; if [ -z \"$R\" ] || [ ! -f \"$G\" ] || ! command -v python3 >/dev/null 2>&1; then h || exit 0; echo 'Top checkout guard unavailable; gh denied' >&2; exit 2; fi; printf '%s' \"$I\" | python3 \"$G\" && exit 0; h || exit 0; exit 2",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; G=\"$R/scripts/hooks/top_checkout_guard.py\"; I=$(cat); h() { printf '%s' \"$I\" | grep -Eq '(^|[^A-Za-z0-9_-]|\\\\[nrt])gh([^A-Za-z0-9_/-]|$)'; [ $? -ne 1 ]; }; if [ -z \"$R\" ] || [ ! -f \"$G\" ] || ! command -v python3 >/dev/null 2>&1; then h || exit 0; echo 'Top checkout guard unavailable; gh denied' >&2; exit 2; fi; printf '%s' \"$I\" | python3 \"$G\"; c=$?; [ $c -eq 0 ] && exit 0; [ $c -eq 2 ] && exit 2; h || exit 0; exit 2",
             "timeout": 30,
             "statusMessage": "hook を走らせる上の checkout が develop と同じかを確認"
           }
