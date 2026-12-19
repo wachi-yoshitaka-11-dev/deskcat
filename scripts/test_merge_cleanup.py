@@ -204,6 +204,14 @@ class MainTest(unittest.TestCase):
         self.assertNotIn("gh issue", out)
         self.assertNotIn("merge --ff-only", out)
 
+    def test_no_issue_body(self):
+        body = "## 作業リストの項目\n\nIssueなし：作業リストの決まりの例外の直し\n"
+        code, _, err, files = self.call(pr(base="main", body=body))  # Issueを省いたmainのPRでは、本文を読まないので止まらない
+        self.assertEqual((code, err, set(files)), (0, "", {"plan-9.local.json"}))
+        code, _, err, files = self.call(pr(body=body), "5", "--rest", "残り無し")  # Issueを渡したのにIssueなしの本文なら止まる
+        self.assertEqual((code, files), (2, {}))
+        self.assertIn("名指しと読めない", err)
+
     def test_issue_and_item_needed_unless_main(self):
         self.assertEqual(self.call(pr())[0], 2)
         self.assertEqual(self.call(pr(base="feat/x"))[0], 2)
