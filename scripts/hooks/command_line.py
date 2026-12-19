@@ -462,8 +462,9 @@ def unreadable_command_reason(command):
     段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
     **理由を返すのは2つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）と、
     `shlex`が語に分けられない段である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
-    command位置の語のほか（引数の中の展開、別のcommandへ文字列で渡す呼び出し）と、`$`とbacktickを
-    使わない展開（glob、alias）は見ない。command位置の語は、引用の外の改行と`SEPARATORS`の語（`;`・`&&`・
+    展開として見るのは、command位置の語のうち`$`かbacktickを含むものだけである（ほかの字による展開と
+    aliasは見ない）。command位置の語のほか（引数、別のcommandへ文字列で渡す呼び出し）も見ない。
+    command位置の語は、引用の外の改行と`SEPARATORS`の語（`;`・`&&`・
     `||`・`|`は前の語に付いていても）で分けた各段で、前置語（`TRANSPARENT_PREFIXES`の語そのもの）と
     代入（`ASSIGNMENT`）を除いた最初の語である。そこに予約語（`if`・`while`など）、前置したredirect、
     前置語のoptionが来ると、それをcommand位置の語と読み、後ろの語は見ない。
