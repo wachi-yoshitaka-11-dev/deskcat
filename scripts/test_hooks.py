@@ -1935,6 +1935,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
             "git fetch origin && gh issue edit 5 --title x",
             "git -C x pull --ff-only; gh pr merge 5",
             "git remote update\ngh pr view 5",
+            "git push origin develop && gh pr merge 5",
         ):
             with self.subTest(command=command):
                 self.assertIn("fetch と gh を別の Bash", self.assertDecision(command, "ask"))

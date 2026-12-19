@@ -28,9 +28,10 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
    ask）。読むだけの呼び出しも、上の checkout を進めるまでは確認が出る。
 4. 照らせないとき（`origin/develop` の ref が無い、git が失敗する、上の checkout が git の作業ツリー
    でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。
-5. 同じ command の中に、`fetch`・`pull`・`remote` の語を含む `git` の呼び出しがあれば、HEAD が
+5. 同じ command の中に、`fetch`・`pull`・`remote`・`push` の語を含む `git` の呼び出しがあれば、HEAD が
    `origin/develop` と同じでも **ask** にする（#986）。hook は fetch の前の ref で照らすので、fetch で
    `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は読み解かない（#947 の方針）。
+   `sh -c` の内側、alias、script の中の fetch は、ほかの検査と同じく拾えない。
 
 **この hook は fetch しない。**全 Bash 呼び出しの前に走るので速さが要り、network が無いときにも
 止まらずに済ませたいからである。比べる `origin/develop` は、手元の ref が最後に fetch された時点の値で
@@ -44,7 +45,8 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 merge されていない版を規則として効かせない）。HEAD が `origin/develop` より進んでいる場合も、同じ理由で
 止める。比べるのは commit の SHA の一致だけで、branch の名前は見ない（detached HEAD でも、SHA が
 同じなら通す）。この file が無い branch（#984 より前）に切り替えた場合は、`.claude/settings.json` の
-起動の行が Bash の呼び出しをすべて exit 2 で止める（#986）。
+起動の行が Bash の呼び出しをすべて exit 2 で止める（#986）。上の checkout を戻す git もセッションからは
+走らないので、人がセッションの外の端末で戻す。
 
 **この file が linked worktree に置かれているとき（hook が上の checkout ではなく worktree の版で走って
 いるとき）は、照らさずに通す。**`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の
@@ -95,7 +97,7 @@ CHECKOUT_ROOT = Path(__file__).resolve().parent.parent.parent
 TRUNK = "origin/develop"
 TRUNK_BRANCH = "develop"
 # 同じ command の中にあれば ask にする、`git` の引数の語（#986）。option は読み解かない。
-FETCH_WORDS = frozenset({"fetch", "pull", "remote"})
+FETCH_WORDS = frozenset({"fetch", "pull", "remote", "push"})
 # git の呼び出しの合計の上限（秒）。settings.json の timeout（30秒）より短くする。
 GIT_BUDGET_SECONDS = 15
 # git の読み先（repository・作業ツリー・index・object・ref・設定）を変える環境変数。hook の process が
@@ -253,7 +255,7 @@ def _main():
         )
     if state in ("same", "worktree"):
         if _fetches(command):
-            _decide("ask", "同じ command の中で git の fetch（`fetch`・`pull`・`remote` の語）と gh を続けると、"
+            _decide("ask", "同じ command の中で git の fetch（`fetch`・`pull`・`remote`・`push` の語）と gh を続けると、"
                     "この hook は fetch の前の `origin/develop` で照らすので、fetch で進んだ分を見落とす。"
                     "fetch と gh を別の Bash の呼び出しに分ける（#986）。")
         return 0
