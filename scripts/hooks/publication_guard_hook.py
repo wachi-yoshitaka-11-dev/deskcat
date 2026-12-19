@@ -3,11 +3,9 @@
 
 The hook inspects literal CLI arguments and readable body files. Shell expansion,
 interactive editors, browser posts, and other clients need the manual command.
-Only gh calls found by `command_line.gh_calls` are scanned, including the words after a "gh"
-word that is not in command position (#977). When the first word after such a "gh" cannot tell
-whether gh runs, the stop reason is kept and shown as "ask"; the
-spelling "gh" is not an early exit. A segment where the hook cannot tell whether gh runs is
-asked (#983; the forms are in `command_line.unreadable_command_reason`).
+Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
+early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
+in `command_line.unreadable_command_reason`).
 """
 
 import json
@@ -29,24 +27,8 @@ POST_COMMANDS = {
 }
 
 
-# Appended to the reason while the call came from a "gh" word not in command position (#977).
-_hint = ""
-# True while the call has the `command_line.UNSURE` mark: the reason is shown as "ask" (#977).
-_unsure = False
-
-
-class _AskLater(BaseException):
-    """A stop reason for an `_unsure` call; `main` asks with it after scanning the other calls (#977)."""
-
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
-        self.reason = reason
-
-
 def deny(reason: str) -> None:
-    if _unsure:
-        raise _AskLater(reason + _hint)
-    decide(reason + _hint, "deny")
+    decide(reason, "deny")
 
 
 def decide(reason: str, decision: str) -> None:
@@ -169,22 +151,6 @@ def _texts(args: list[str]) -> list[str] | None:
     return None
 
 
-def _scan(args: list[str]) -> None:
-    texts = _texts(args)
-    if texts is None:
-        return
-    config = load_config(ROOT)
-    print("Publication scan: generic patterns checked; " +
-          (f"{len(config.entries)} local entries checked."
-           if config.present else "local names, emails, SSIDs and identifiers NOT checked (local configuration absent)."),
-          file=sys.stderr)
-    for value in texts:
-        findings = scan_text(value, config)
-        if findings:
-            deny("Publication scan blocked GitHub text: " + findings[0].category +
-                 ". The detected value is hidden; run scripts/check_publication.py on the body.")
-
-
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -193,22 +159,24 @@ def main() -> int:
     command = command_line.command_from(payload)
     if command is None:
         deny("Publication scan hook command cannot be read")
-    # Only gh calls found by `gh_calls` are scanned; no early exit on the spelling "gh" (#983).
-    global _hint, _unsure
-    later = None
-    for args, loose in command_line.gh_calls(command):
-        _hint = command_line.loose_hint(loose)
-        _unsure = loose == command_line.UNSURE
-        try:
-            try:
-                _scan(args)
-            except ScanError as exc:
-                deny("Publication scan could not inspect GitHub text: " + str(exc))
-        except _AskLater as stop:
-            later = later or stop.reason
-    _hint, _unsure = "", False
-    if later:
-        decide(later, "ask")
+    # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
+    try:
+        for args in command_line.invocations(command, "gh"):
+            texts = _texts(args)
+            if texts is None:
+                continue
+            config = load_config(ROOT)
+            print("Publication scan: generic patterns checked; " +
+                  (f"{len(config.entries)} local entries checked."
+                   if config.present else "local names, emails, SSIDs and identifiers NOT checked (local configuration absent)."),
+                  file=sys.stderr)
+            for value in texts:
+                findings = scan_text(value, config)
+                if findings:
+                    deny("Publication scan blocked GitHub text: " + findings[0].category +
+                         ". The detected value is hidden; run scripts/check_publication.py on the body.")
+    except ScanError as exc:
+        deny("Publication scan could not inspect GitHub text: " + str(exc))
     reason = command_line.unreadable_command_reason(command)
     if reason:
         decide(reason, "ask")

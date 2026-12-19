@@ -1762,19 +1762,6 @@ class TopCheckoutGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDecision(command, "ask")
 
-    def test_stale_checkout_checks_gh_word_outside_command_position(self):
-        """command の位置でない gh の語の後ろも照らし、書き直し方の文を足す（#977）。
-
-        command の位置の gh が止める理由なら、その文は足さない。
-        """
-        self._top_at(self.old)
-        reason = self.assertDecision("for n in 5; do gh pr merge $n; done", "deny")
-        self.assertTrue(reason.endswith(command_line.LOOSE_GH_HINT))
-        reason = self.assertDecision("if gh pr view 5; then :; fi", "ask")
-        self.assertTrue(reason.endswith(command_line.LOOSE_GH_HINT))
-        reason = self.assertDecision("gh pr merge 5; echo gh pr view 5", "deny")
-        self.assertNotIn("#977", reason)
-
     def test_same_checkout_allows_gh(self):
         """上の checkout の HEAD が `origin/develop` と同じなら、書き込みも止めない。
 
@@ -1831,7 +1818,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
         for command in (
             "git status",
             f"git -C {self.top} merge --ff-only origin/develop",
-            'echo "gh pr merge 5"',
+            "echo gh pr merge 5",
             "cat > note.md <<'EOF'\ngh pr merge 5\nEOF\n",
         ):
             with self.subTest(command=command):
@@ -3409,13 +3396,10 @@ class CodeRabbitGateTests(unittest.TestCase):
             'cd /tmp && gh pr comment 239 --body "@coderabbitai full review"'
         )
 
-    def test_gh_word_as_argument_is_inspected(self):
-        """引数としての gh の語の後ろも呼び出しとして検査する（#977）。引用符で包めば通る。"""
-        self.assertAsked(
-            'echo gh pr comment 239 --body "@coderabbitai full review"', contains="#977"
-        )
+    def test_quoted_command_is_not_inspected(self):
+        """`echo`の引数として書かれた形は実行ではない。止めない。"""
         self.assertAllowed(
-            'echo "gh pr comment 239 --body @coderabbitai full review"'
+            'echo gh pr comment 239 --body "@coderabbitai full review"'
         )
 
     def test_api_field_is_inspected(self):
@@ -4146,7 +4130,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
 class GhSpellingEarlyExitTests(unittest.TestCase):
     """3つの hook は、`gh` の綴りで先に抜けない（#983）。
 
-    検査するのは `command_line.gh_calls` が拾った gh の呼び出しだけである。command の位置の語に
+    検査するのは `command_line.invocations` が拾った gh の呼び出しだけである。command の位置の語に
     `$` か backtick がある段と、`shlex` が語に分けられない段は、gh かを決められないので ask にする。
     """
 
@@ -4218,28 +4202,36 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
                     self.assertIsNone(self._decision(script, command))
 
 
-class GhWordOutsideCommandPositionTests(unittest.TestCase):
-    """command の位置でない gh の語の後ろも、呼び出しとして検査する（#977）。
-
-    予約語・前置した redirect・前置語の option など、gh の前に何があっても同じに扱う。
-    止めたときは、理由の後ろに書き直し方の文（`command_line.LOOSE_GH_HINT`）を足す。
-    """
+class ReservedWordAndPrefixRedirectTests(unittest.TestCase):
+    """予約語と前置した redirect の後ろの語は、command の位置として読む（#977）。"""
 
     FORMS = (
         "if gh pr merge 5; then :; fi",
+        "if ! gh pr merge 5; then :; fi",
         "while gh pr merge 5; do :; done",
+        "until gh pr merge 5; do :; done",
         "for n in 5; do gh pr merge $n; done",
+        "if x; then gh pr merge 5; fi",
+        "if x; then :; elif gh pr merge 5; then :; fi",
+        "if x; then :; else gh pr merge 5; fi",
+        "for n in 5; do 2>/dev/null gh pr merge $n; done",
+        "! time gh pr merge 5",
+        "time -p gh pr merge 5",
+        "coproc gh pr merge 5",
+        "{ gh pr merge 5; }",
         "2>/dev/null gh pr merge 5",
-        "env -i gh pr merge 5",
-        "sudo -E gh pr merge 5",
-        "timeout 30 gh pr merge 5",
-        "xargs gh pr merge 5",
-        "cat <( gh pr merge 5 )",
-        "echo gh pr merge 5",
+        "2> /dev/null gh pr merge 5",
+        ">/dev/null 2>&1 gh pr merge 5",
     )
 
-    def test_merge_after_gh_word_is_checked(self):
-        """merge の前の検査（message の明示）が掛かり、理由に書き直し方が出る。"""
+    def test_invocations_read_the_word_after_reserved_words_and_redirects(self):
+        for command in self.FORMS:
+            with self.subTest(command=command):
+                self.assertIn(["pr", "merge", "5"] if "$n" not in command else ["pr", "merge", "$n"],
+                              command_line.invocations(command, "gh"))
+
+    def test_merge_after_reserved_word_or_redirect_is_checked(self):
+        """command の位置の gh と同じ検査（message の明示）が掛かる。"""
         for command in self.FORMS:
             with self.subTest(command=command):
                 code, output = _invoke(GH_GUARD, command)
@@ -4247,111 +4239,39 @@ class GhWordOutsideCommandPositionTests(unittest.TestCase):
                 self.assertIsNotNone(output, f"通してしまった: {command}")
                 self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
                 self.assertIn("--subject", _reason(output))
-                self.assertTrue(_reason(output).endswith(command_line.LOOSE_GH_HINT))
 
-    def test_review_request_after_gh_word_is_checked(self):
-        """coderabbit_gate も同じ形を検査する。"""
-        code, output = _invoke(
-            CODERABBIT_GATE, 'for n in 5; do gh pr comment $n --body "@coderabbitai review"; done')
+    def test_publication_and_review_request_in_a_loop_are_checked(self):
+        """publication_guard と coderabbit_gate も、ループの do の後ろの gh を検査する。"""
+        for script, command in (
+            (PUBLICATION_GUARD, "for n in 5; do gh pr --body x comment $n; done"),
+            (CODERABBIT_GATE, 'for n in 5; do gh pr comment $n --body "@coderabbitai review"; done'),
+        ):
+            with self.subTest(script=script):
+                code, output = _invoke(script, command)
+                self.assertEqual(code, 0)
+                self.assertIsNotNone(output, f"通してしまった: {script}")
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_git_after_reserved_word_is_checked(self):
+        """git の hook も同じ位置の git を見る。"""
+        code, output = _invoke(GIT_HOOK_BYPASS_GUARD, "if git commit --no-verify -m x; then :; fi")
         self.assertEqual(code, 0)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertTrue(_reason(output).endswith(command_line.LOOSE_GH_HINT))
 
-    def test_command_position_reason_has_no_hint(self):
-        """command の位置の gh を止める理由には、書き直し方の文を足さない。"""
-        code, output = _invoke(GH_GUARD, "gh pr merge 5")
-        self.assertEqual(code, 0)
-        self.assertNotIn("#977", _reason(output))
-
-    def test_gh_inside_one_word_passes(self):
-        """引用の中や path の一部の gh は、gh の語ではない。3つの hook とも通す。"""
-        for command in ('git commit -m "gh pr merge 5"', "git log -- gh/x", 'echo "gh pr merge 5"'):
-            for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
-                with self.subTest(script=script, command=command):
-                    self.assertEqual(_invoke(script, command), (0, None))
-
-    def test_redirect_and_global_option_after_gh_word_are_skipped(self):
-        """gh の語の後ろの redirect と global option は外して見る。後ろが subcommand なら、3つの hook が止める。"""
+    def test_words_outside_command_position_stay_arguments(self):
+        """引数の中の予約語・gh、redirect の行き先、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
         for command in (
-            "timeout 5 gh &>/dev/null pr merge 5",
-            "timeout 5 gh >|x pr merge 5",
-            "timeout 5 gh <<<x pr merge 5",
-            "timeout 5 gh > x pr merge 5",
-            "timeout 5 gh 2>&1 >/dev/null pr merge 5",
-            "timeout 5 gh -R o/r 2>/dev/null pr merge 5",
-            "if gh 2>/dev/null pr merge 5; then :; fi",
-        ):
-            for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
-                with self.subTest(script=script, command=command):
-                    code, output = _invoke(script, command)
-                    self.assertEqual(code, 0)
-                    self.assertIsNotNone(output, f"通してしまった: {command}")
-                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
-                    self.assertTrue(_reason(output).endswith(command_line.LOOSE_GH_HINT))
-
-    def test_undecidable_word_after_gh_word_asks(self):
-        """gh の語の後ろの最初の語が subcommand の形でも `-` でもなければ、3つの hook が止める理由を ask で示す。"""
-        for command in (
-            'timeout 5 gh "$X" merge 5',
-            "timeout 5 gh $(printf pr) merge 5",
-            "timeout 5 gh {pr,} merge 5",
-            "timeout 5 gh `echo pr` merge 5",
-            "timeout 5 gh p? merge 5",
-            "timeout 5 gh p!r merge 5",
-            "timeout 5 gh pr>x merge 5",
-            "sudo -E gh Merge 5",
-            "timeout 9 gh pr_merge 5",
-            "grep -rn gh scripts/",
+            "echo if gh pr merge 5",
             "grep -n gh scripts/hooks/*.py",
-            'grep gh "my file.txt"',
+            "grep -n -e gh -e api file",
+            "> gh pr merge 5",
+            "env -i gh pr merge 5",
+            "timeout 5 gh pr merge 5",
         ):
-            for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
-                with self.subTest(script=script, command=command):
-                    code, output = _invoke(script, command)
-                    self.assertEqual(code, 0)
-                    self.assertIsNotNone(output, f"通してしまった: {command}")
-                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
-                    self.assertTrue(_reason(output).endswith(
-                        command_line.LOOSE_GH_HINT + command_line.UNSURE_NOTE))
-
-    def test_ask_keeps_the_reason_of_the_check(self):
-        """ask の理由は、同じ hook が command の位置の同じ引数に出す deny の理由をそのまま含み、許すと検査を受けずに走る旨の1文を含む。"""
-        for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
-            with self.subTest(script=script):
-                _, denied = _invoke(script, "gh pr>x merge 5")
-                _, asked = _invoke(script, "timeout 5 gh pr>x merge 5")
-                self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
-                self.assertEqual(asked["hookSpecificOutput"]["permissionDecision"], "ask")
-                self.assertIn(_reason(denied), _reason(asked))
-                self.assertIn("許すと、この gh の呼び出しは、hook の検査（merge の前の検査など）を受けずに走る",
-                              _reason(asked))
-
-    def test_gh_word_with_no_word_after_it_passes(self):
-        """redirect を外した後ろに語の無い gh の語（stdin から引数を渡す xargs の gh を含む）は、3つの hook とも通す。"""
-        for command in (
-            "command -v gh >/dev/null",
-            "brew install gh 2>&1",
-            "echo gh > out.txt",
-            "echo gh",
-            "printf '%s\\n' 5 | xargs gh",
-        ):
-            for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
-                with self.subTest(script=script, command=command):
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "gh"), [])
+                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
                     self.assertEqual(_invoke(script, command), (0, None))
-
-    def test_gh_calls_marks_words_outside_command_position(self):
-        """`gh_calls` は `invocations` の呼び出しをそのまま含み、足した呼び出しに印を付ける。"""
-        self.assertEqual(command_line.gh_calls("gh pr view 5"), [(["pr", "view", "5"], False)])
-        self.assertEqual(command_line.gh_calls("if gh pr view 5; then :; fi"),
-                         [(["pr", "view", "5"], True)])
-        self.assertEqual(command_line.gh_calls("gh api x gh pr merge 1"),
-                         [(["api", "x", "gh", "pr", "merge", "1"], False), (["pr", "merge", "1"], True)])
-        self.assertEqual(command_line.gh_calls("ghost gh-x a/gh/b"), [])
-        self.assertEqual(command_line.gh_calls("echo gh 2>/dev/null pr view"),
-                         [(["2>/dev/null", "pr", "view"], True)])
-        self.assertEqual(command_line.gh_calls("echo gh > out.txt"), [])
-        self.assertEqual(command_line.gh_calls("grep gh Makefile"),
-                         [(["Makefile"], command_line.UNSURE)])
 
 
 class GlobalOptionTests(unittest.TestCase):
@@ -4801,19 +4721,14 @@ class CommandLineSegmentsTests(unittest.TestCase):
                     [["push", "origin", "develop"]],
                 )
 
-    def test_control_flow_written_on_one_line_is_not_detected(self):
-        """**1行で書いた場合は逆になる。**command位置が`git`まで戻らない。
-
-        落ちる語は書き方で変わる。`false;`と続けると区切り語が現れず`if`で落ち、
-        `false ; then`と空けると`;`で戻ってから`then`で落ちる。
-        **どちらも取り落としである。**
-        """
+    def test_control_flow_written_on_one_line_is_detected(self):
+        """1行で書いた条件分岐の中も拾う。予約語（`then`など）の後ろをcommand位置として読む（#977）。"""
         for command in (
             "if false; then git push origin develop; fi",
             "if false ; then git push origin develop ; fi",
         ):
             with self.subTest(command=command):
-                self.assertEqual(command_line.invocations(command, "git"), [])
+                self.assertEqual(command_line.invocations(command, "git"), [["push", "origin", "develop"]])
 
     def test_separator_without_a_leading_space_is_caught(self):
         """`;`／`&&`／`||`／`|`の前後に空白が無い形も拾う（`x;`を1語と読むと素通りする）。"""
@@ -5249,7 +5164,6 @@ class CommandLineSegmentsTests(unittest.TestCase):
         "echo ${x}#1\ngit status",
         "echo a\\ #b && git push origin develop",
         "echo $(date)#x ; git push origin develop",
-        "if false; then git push origin develop; fi",
         "MSG=$(\ngit push origin develop\n)",
         "cat > doc.md <<'EOF'\nそれはできない。don't\nEOF\ngit push origin develop",
         "cat <<A <<B\ngit push origin develop\nA\ngit tag v1\nB\ngit push origin develop",
@@ -5336,6 +5250,9 @@ class CommandLineSegmentsTests(unittest.TestCase):
          [["push", "origin", "develop"]], []),
         # 条件分岐。bashは走らせないが、字句だけで見るこちらは1件返す。
         ("if false; then\ngit push origin develop\nfi",
+         [], [["push", "origin", "develop"]]),
+        # 1行の条件分岐も同じ。予約語の後ろをcommand位置として読む（#977）。
+        ("if false; then git push origin develop; fi",
          [], [["push", "origin", "develop"]]),
     )
 

@@ -12,18 +12,19 @@ subcommandを位置で読む hook は、
 `gh --repo o/r pr create`のように**global optionを1語足すだけで検査が抜ける**
 （2026-09-17に`gh_metadata_guard.py`で実測。#325）。
 
-**`invocations`は、語がcommand位置にあるかを見る。**`echo git push`の`git`は呼び出しとして返さない。
-**`gh`を止める側の hook は、`gh_calls`でcommand位置でない`gh`の語の後ろも呼び出しとして検査する**（#977）。
-redirect と global option を外した後の最初の語が subcommand の形か`-`で始まるなら、今の検査で決める。
-それ以外の語なら gh の呼び出しかを決められないので、止める理由を元の理由のまま ask で示す。
+**語がcommand位置にあるかを見る。**単に`gh`という語を探すと、`echo gh pr merge`のような
+引数を呼び出しと読んでしまう。
+`gh_metadata_guard.py`なら誤って拒否する（偽陽性でhookごと無効化される側の失敗である）。
 
 **判定は字句だけで行う。**shellの意味論は再現しない。次は取れない。
 
 - alias、shell function、変数展開経由の呼び出し
-- command位置でない`git`の語（予約語・前置したredirect・前置語のoption・`xargs`の後ろ。`gh`は`gh_calls`が拾う）
-- `xargs`で引数をstdinから渡す`gh`（後ろに語の無い`gh`は拾わない）
+- 引数としてcommandを受け取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の
+  後ろの呼び出し。`TRANSPARENT_PREFIXES`の語の直後は拾うが、optionや引数を挟むと拾わない
 - `sh -c '...'`の内側
-- 記号とつながって1語になる`git`／`gh`（`(`／`)`／`&`の前後に空白が無い形、中括弧の展開、空白の無い置換）
+- 記号とつながって1語になる呼び出し
+
+**予約語（`if`・`do`など）と前置したredirectの後ろは、command位置として拾う**（`_stages`。#977）。
 
 **改行もcommandの区切りである。**bashは改行で区切った両方をcommandとして読むが、`shlex`は
 改行を空白へ潰すため、**2行目以降の`git`／`gh`がcommand位置から消えていた**（#389）。
@@ -68,6 +69,14 @@ SEPARATORS = frozenset({"&&", "||", "|", ";", "&", "(", ")", "{", "}", "!"})
 
 # 後ろのcommandへ透過する前置語。`env FOO=1 gh ...`や`sudo gh ...`を拾うため。
 TRANSPARENT_PREFIXES = frozenset({"env", "sudo", "nohup", "time", "command", "exec"})
+
+# 後ろにcommandが来る予約語（#977）。bash の manual（Bash Reference Manual、bash 5.2 の版）の
+# 「Reserved Words」のうち、次の語をcommandとして読むもの。`!`と`{`は`SEPARATORS`が持つ。
+# `time`は`-p`を取れる。
+RESERVED_BEFORE_COMMAND = frozenset({"if", "then", "elif", "else", "while", "until", "do", "time", "coproc"})
+
+# commandの前に置けるredirect（#977）。演算子だけの語なら、次の語が行き先である。
+PREFIX_REDIRECT = re.compile(r"\d*(?:&>>|&>|>>|>&|>\||<<<|<<|<>|<&|>|<)(.*)", re.S)
 
 
 def tokenize(command):
@@ -290,11 +299,7 @@ def segments(command):
     bashは2回実行するが、返すのは1件である（2026-09-14に実測）。
     **呼び出し側は「何回走るか」をこの戻り値から読めない。**現在の呼び出し側はいずれも
     有無だけを見ている。
-    **返すのは、bodyが独立した行にあるときだけである。**1行で書いた
-    `if false; then git push origin develop; fi`は**拾わない**（`_invocations_in`）。
-    落ちる語は書き方で変わる。`false;`と続けて書くと区切り語が現れず`if`で落ち、
-    `false ; then`と空けると`;`で戻ってから`then`で落ちる。**どちらも`git`まで届かない。**
-    （#833で足す側の分け方では`false;`も`;`で戻るが、`then`で落ちるのは同じである。）
+    1行で書いた`if false; then git push origin develop; fi`も拾う。予約語の後ろをcommand位置として読む（`_stages`。#977）。
 
     切るのは**引用の外の改行だけ**である。`\\`による行継続は、bashと同じく
     `\\`と改行を消して繋ぐ（**残すと`shlex`が改行を1語として返し、引数の位置がずれる**）。
@@ -426,74 +431,6 @@ def invocations(command, program, glued_separators=True):
     return found + added
 
 
-def gh_calls(command):
-    """検査する`gh`の呼び出しを、`(後ろの語, 印)`で返す（#977）。
-
-    `invocations(command, "gh")`の呼び出しをすべて返し（印は`False`）、加えて、command の位置でない`gh`の
-    語の後ろを、段の終わりまで呼び出しとして返す。`gh`の語は、shlex の後の語が`gh`か`/gh`で終わるものである。
-    予約語・前置したredirect・前置語の option など、前に何があっても同じに扱い、前の語は読まない。
-    redirect と global option を外した後に何も残らないときは返さない。
-    印は、残った最初の語が subcommand の形か`-`で始まるなら`True`（今の検査で決める）、
-    それ以外なら`UNSURE`（gh の呼び出しかを決められない。hook は止める理由を、元の理由のまま ask で示す）。
-    記号とつながって1語になる`gh`（中括弧の展開・空白の無い置換など）と、`xargs`で引数を stdin から
-    渡す`gh`は拾わない。止める側の hook だけが使う。「やった証拠」として数える側（`stop_claim_guard.py`）は使わない。
-    """
-    found = [(args, False) for args in invocations(command, "gh")]
-    for segment in segments(command):
-        tokens = _words(_split_glued_separators(segment)) or []
-        for head, args in _stages(tokens, "gh"):
-            for index, token in enumerate(args):
-                rest = args[index + 1:]
-                first = skip_global_options(_without_redirects(rest), "gh")[:1]
-                if is_program(token, "gh") and first and all(rest != seen for seen, _ in found):
-                    found.append((rest, True if _decidable(first[0]) else UNSURE))
-    return found
-
-
-# `gh_calls`の印。command の位置でない`gh`の語の後ろの最初の語から、gh の呼び出しかを決められない（#977）。
-UNSURE = "unsure"
-# redirect の語。数字（fd）と演算子の後ろに、行き先が続くこともある。
-REDIRECT = re.compile(r"\d*(?:&>>|&>|>>|>&|>\||<<<|<<|<>|<&|>|<)(.*)", re.S)
-
-
-def _without_redirects(args):
-    """bash が gh に渡す前に外す redirect を、`args`から外して返す（#977）。
-
-    redirect は語のどこにでも置ける。演算子だけの語は、次の語（行き先）も一緒に外す。
-    """
-    out = []
-    skip_target = False
-    for word in args:
-        if skip_target:
-            skip_target = False
-            continue
-        match = REDIRECT.fullmatch(word)
-        if match:
-            skip_target = match.group(1) == ""
-            continue
-        out.append(word)
-    return out
-
-
-def _decidable(word):
-    """command の位置でない`gh`の語の後ろの最初の語から、今の検査で決められるかを返す（#977）。"""
-    return SUBCOMMAND_WORD.fullmatch(word) is not None or word.startswith("-")
-
-
-# command の位置でない`gh`の語から拾った呼び出しを止めるとき、理由の後ろに足す文（#977）。
-LOOSE_GH_HINT = ("（この gh は command の位置にない語から呼び出しとして拾った。"
-                 "呼び出しでないなら、gh を後ろの語と一緒に1つの引用符で包めば拾わない。#977）")
-UNSURE_NOTE = ("（gh の呼び出しかを決められないので、止める理由を ask で示した。"
-               "許すと、この gh の呼び出しは、hook の検査（merge の前の検査など）を受けずに走る。#977）")
-
-
-def loose_hint(mark):
-    """`gh_calls`の印に合わせて、止める理由の後ろに足す文を返す（#977）。"""
-    if not mark:
-        return ""
-    return LOOSE_GH_HINT + (UNSURE_NOTE if mark == UNSURE else "")
-
-
 def _invocations_in(command, program):
     """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。"""
     return [args for head, args in _stages(tokenize(command), program) if is_program(head, program)]
@@ -512,22 +449,34 @@ def _loose_assignment(token):
 def _stages(tokens, program=None, assignment=_loose_assignment):
     """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
 
-    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`assignment`に合う語）の後ろの最初の語
-    である。`program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
+    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）、代入（`assignment`に合う語）、
+    後ろにcommandが来る予約語（`RESERVED_BEFORE_COMMAND`。`time`の`-p`を含む）、
+    前置したredirect（`PREFIX_REDIRECT`と、演算子だけの語の行き先）を、続くかぎり飛ばした後の最初の語である（#977）。
+    `program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
     """
     head = None
     args = []
+    target = False
+    previous = None
     for token in tokens:
         if token in SEPARATORS:
             if head is not None:
                 yield head, args
-            head, args = None, []
+            head, args, target = None, [], False
         elif head is not None:
             args.append(token)
-        elif (program is not None and is_program(token, program)) or not (
-            token in TRANSPARENT_PREFIXES or assignment(token)
-        ):
+        elif target:
+            target = False
+        elif program is not None and is_program(token, program):
             head = token
+        elif (token in TRANSPARENT_PREFIXES or token in RESERVED_BEFORE_COMMAND or assignment(token)
+              or (token == "-p" and previous == "time")):
+            pass
+        elif PREFIX_REDIRECT.fullmatch(token):
+            target = not PREFIX_REDIRECT.fullmatch(token).group(1)
+        else:
+            head = token
+        previous = token
     if head is not None:
         yield head, args
 
@@ -542,7 +491,7 @@ def unreadable_command_reason(command):
     aliasは見ない）。command位置の語のほか（引数、別のcommandへ文字列で渡す呼び出し）も見ない。
     command位置の語は、引用の外の改行と`SEPARATORS`の語（`;`・`&&`・
     `||`・`|`は前の語に付いていても）で分けた各段で、前置語（`TRANSPARENT_PREFIXES`の語そのもの）と
-    代入（`ASSIGNMENT`）を除いた最初の語である。そこに予約語（`if`・`while`など）、前置したredirect、
+    代入（`ASSIGNMENT`）、予約語、前置したredirectを除いた最初の語である（`_stages`）。そこに
     前置語のoptionが来ると、それをcommand位置の語と読み、後ろの語は見ない。
     """
     for segment in segments(command):

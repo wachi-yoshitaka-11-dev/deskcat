@@ -1057,7 +1057,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 | `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
 | `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |
 | `git commit`／`git push`／`git config`と、`core.hooksPath`を変える`git -c`の前 | gitのhook（`.githooks/`）を飛ばさないか（`git commit`の`--no-verify`／`-n`、`git push --no-verify`、`.githooks`以外を指す`core.hooksPath`、`git config`での`core.hooksPath`の書き換え）。**解除の手段は無い**。環境変数で変える形は止めない。止めない形と、止めすぎる形（本文がちょうど`-n`のcommit、`config`の直後に`--get`の無い読み出し）はfileのdocstringが持つ（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの10） | `scripts/hooks/git_hook_bypass_guard.py` |
-| Bashの前 | commandの位置の語に`$`かbacktickがあるか、語に分けられない段があるか（あれば`ask`。[#983](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/983)）。command位置でない`gh`の語の後ろも検査し、決められなければ理由を`ask`で示す（#977） | `gh_metadata_guard.py`・`publication_guard_hook.py`・`coderabbit_gate.py` |
+| Bashの前 | commandの位置の語に`$`かbacktickがあるか、語に分けられない段があるか（あれば`ask`。[#983](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/983)） | `gh_metadata_guard.py`・`publication_guard_hook.py`・`coderabbit_gate.py` |
 | `gh`の呼び出しの前 | hookを走らせる上のcheckout（hookのfileが置かれたcheckout）のHEADが`origin/develop`と同じか。違えば、書き込みと見分けた組を**拒否**し、それ以外の`gh`は`ask`にする。照らせないときと、引数にfetch・pull・remote・pushの語を持つgitの呼び出しが同じcommandにあるときは`ask`。guardが無いか走れないときは、すべてのBashを`ask`（dontAskでは止まる）。**fetchはしない**ので、誰もfetchしていなければ遅れに気づけない。意図して別のbranchにある場合も止める。解除の手段は無く、上のcheckoutを`origin/develop`にそろえる（fileのdocstring。[#877](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/877)） | `scripts/hooks/top_checkout_guard.py` |
 | 応答を終える前 | 完了の主張に、対応するtool呼び出しがあるか | `scripts/hooks/stop_claim_guard.py` |
 
@@ -1101,7 +1101,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
 - **squash messageをstdin（`-F -`）で渡す経路。**hookからは読めないため、
   読めないことを理由に止める。`--body-file`を使う。
-- **`gh`や`git`を、alias、shell function、`xargs`（`gh`は引数がstdinなら）、`sh -c`の内側から起動した場合。**
+- **`gh`や`git`を、alias、shell function、`sh -c`の内側、commandを取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の引数の後ろから起動した場合。**
   hookは字句だけを見るため、呼び出しとして拾えない。
   **誤検知はhookごと無効化される側の失敗なので、推測では拾わない。**
 - **1行に収めた`$(...)`と、引用の中の`$(...)`、および`eval`の内側。**実行されるのに
@@ -1109,8 +1109,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 - **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
   `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
   `coderabbit_gate.py`が拾わない（実測）。
-- **記号とつながって1語になる`git`／`gh`**（前後に空白の無い`(`／`)`／`&`、中括弧の展開、空白の無い置換）。
-  **bashは実行する。**
+- **記号とつながって1語になる`git`／`gh`**（前後に空白の無い`(`／`)`／`&`など）。**bashは実行する。**
   `;`／`&&`／`||`／`|`は、前の語に付いていても区切った呼び出しを足す（#833）。
   足すのは止める側のhookだけで、`stop_claim_guard.py`は空白だけで分ける。
   **置換の中かどうかは見ないので、置換（`$(...)`、`<(...)`、バッククォートなど）の中の`|`／`;`でも

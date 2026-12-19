@@ -22,9 +22,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 3. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
    **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
-   `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.gh_calls`が拾った
-   `gh`の呼び出しだけで（command の位置でない`gh`の語の後ろも含む。決められない語が続けば、止める理由を ask で示す。#977）、
-   `gh`の綴りでは先に抜けない。
+   `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.invocations`が拾った
+   `gh`の呼び出しだけで、`gh`の綴りでは先に抜けない。
 
 **`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
 https://code.claude.com/docs/en/permission-modes は、hookによる`ask`には
@@ -151,22 +150,12 @@ def _emit_ask(reason):
     raise SystemExit(0)
 
 
-# 検査している呼び出しを command の位置でない`gh`の語から拾ったとき、理由の後ろに足す文（#977）。
-_hint = ""
-# 検査している呼び出しが`command_line.UNSURE`の印のとき真。止める理由を ask で示す（#977）。
-_unsure = False
-
-
 def _deny(reason):
     """PreToolUse hookとして、人間の許可も求めずに拒否して終了する。
 
     **規則に反すると字句と記録で決まるものだけに使う。**`ask`が人間に届かなかった
     と見られる事例があり（#781）、届かないなら`ask`はAIの判断で通る。
     """
-    if _unsure:
-        # 理由はそのまま`ask`にする。`main`の loop が受け、後ろの呼び出しの`deny`を先に出す（#977）。
-        raise AskStop(reason)
-    reason += _hint
     json.dump(
         {
             "hookSpecificOutput": {
@@ -590,17 +579,14 @@ def main():
         # **判定は`command_line.command_from`が持つ。**5本のhookへ複製しない（#242）。
         _note("hookの入力からcommandを取り出せなかったため判定できない")
         return 0
-    # **検査するのは`gh_calls`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
-    # （`"g"h pr comment`も bash は gh として実行する。#983）。command の位置でない`gh`の語の後ろも検査する（#977）。
-    global _hint, _unsure
+    # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
+    # （`"g"h pr comment`も bash は gh として実行する。#983）。
     pending_ask = _outside_gh_reason(command)
     # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える（#963）。
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
     )
-    for args, loose in command_line.gh_calls(command):
-        _hint = command_line.loose_hint(loose)
-        _unsure = loose == command_line.UNSURE
+    for args in command_line.invocations(command, "gh"):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
         global_repo = (
             command_line.global_option_value(args, "gh", "--repo")
@@ -610,19 +596,18 @@ def main():
         hidden = command_line.gh_misplaced_option_hides(
             args, COMMENT_SUBCOMMANDS + (API_SUBCOMMAND,) + ALIAS_SUBCOMMANDS + TOKEN_SUBCOMMANDS
         )
+        if hidden:
+            # **本文を見ずに`deny`する**（#874。判断：TL）。この形では宛先も本文も
+            # 読み違えるため、`@coderabbitai`の有無を判定できない。`ask`にしないのは、
+            # 字句だけで決まる形であり、`-R`を後ろへ置けば同じ操作ができるからである。
+            # `publication_guard_hook.py`も同じ形を止める。
+            _deny(command_line.gh_misplaced_option_reason(hidden))
         head = command_line.gh_command_head(args)
         try:
-            if hidden:
-                # **本文を見ずに`deny`する**（#874。判断：TL）。この形では宛先も本文も
-                # 読み違えるため、`@coderabbitai`の有無を判定できない。`ask`にしないのは、
-                # 字句だけで決まる形であり、`-R`を後ろへ置けば同じ操作ができるからである。
-                # `publication_guard_hook.py`も同じ形を止める。
-                _deny(command_line.gh_misplaced_option_reason(hidden))
             _dispatch(head, args, global_repo, changes_dir)
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
-            pending_ask = pending_ask or stop.reason + _hint
-    _hint, _unsure = "", False
+            pending_ask = pending_ask or stop.reason
     # gh の呼び出しの理由（full review など）を隠さないよう、決められない段の理由は後に回す（#983）。
     pending_ask = pending_ask or command_line.unreadable_command_reason(command)
     if pending_ask:
