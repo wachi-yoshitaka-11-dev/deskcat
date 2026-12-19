@@ -86,13 +86,13 @@ class CheckItemTest(unittest.TestCase):
 
 class NamedItemsTest(unittest.TestCase):
     def read(self, text, issue=5):
-        return mc.named_items(f"## 作業リストの項目\n{text}\n", issue)
+        return mc.named_items(f"## 作業リストの項目\n{text}\n", issue)[0]
 
     def test_each_line_is_one_item(self):
         body = ("## 結果\n#5 の作業リスト9 は別の節\n## 作業リストの項目\n\n"
                 "- #5 の作業リスト 8b-2b（`a` を除く）\n* #5 の作業リスト 2c-規則。\n#5の作業リスト3.1\n"
                 "- #5 の作業リスト 8b-2b\n## 範囲\n#5 の作業リスト7\n")
-        self.assertEqual(mc.named_items(body, 5), ["8b-2b", "2c-規則", "3.1"])
+        self.assertEqual(mc.named_items(body, 5), (["8b-2b", "2c-規則", "3.1"], []))
 
     def test_lines_outside_the_form_stop_with_example(self):  # 形の外の行は、1つでもあれば止める
         for text in ("- #5 の作業リスト 8b-2b（a）、8b-2c（b）", "#5 の作業リスト3、2 件の直し", "#5 の作業リスト3 及び b1",
@@ -100,7 +100,7 @@ class NamedItemsTest(unittest.TestCase):
                      "#5 の作業リスト3（a、4", "#5 の作業リスト3（メモ：\n#5 の作業リスト4 と同じ形）",
                      "#5 の作業リスト3（#5 の作業リスト4 と同じ形）", "#5 の作業リスト3（`)`）",
                      "- #5 の作業リスト3 と同じ手で #5 の作業リスト4 を見る", "other/repo#5 の作業リスト3", "＃5 の作業リスト3",
-                     "#5 の項目3", "#6 の作業リスト3", "#5 の作業リスト2．1", "#5 の作業リスト3.1を埋める",
+                     "#5 の項目3", "#6 の作業リスト3 と同じ", "#5 の作業リスト2．1", "#5 の作業リスト3.1を埋める",
                      "#5 の作業リスト3 の下の控えのうち1行", "#5 の作業リスト3〜5", "#5 の作業リスト3。説明",
                      "#5 の作業リスト3\n説明の文", "作業リスト3", "```\n#5 の作業リスト3\n```"):
             with self.subTest(text=text), self.assertRaises(mc.CleanupError) as caught:
@@ -112,7 +112,7 @@ class NamedItemsTest(unittest.TestCase):
     def test_allowed_lines_outside_the_form(self):  # 許すのは、型のコメント・Issueなし：・空の行の3つだけ
         template = (Path(__file__).resolve().parent.parent / ".github" / "pull_request_template.md").read_text("utf-8")
         filled = template.replace("## 作業リストの項目\n", "## 作業リストの項目\n\n- #5 の作業リスト2\n", 1)
-        self.assertEqual(mc.named_items(filled, 5), ["2"])  # 型の閉じたコメント
+        self.assertEqual(mc.named_items(filled, 5), (["2"], []))  # 型の閉じたコメント
         self.assertEqual(self.read("<!-- メモ\n2行目 -->\n\n   \n- #5 の作業リスト3 <!-- x -->"), ["3"])
         self.assertEqual(self.read("Issueなし：決まりの例外\n- #5 の作業リスト3"), ["3"])
         with self.assertRaises(mc.CleanupError):
@@ -125,6 +125,17 @@ class NamedItemsTest(unittest.TestCase):
                      "## 作業リストの項目\n#5 の作業リスト3 は `<!--` を字として書く\n"):  # inline code でも止まる（既知の制限）
             with self.subTest(body=body), self.assertRaises(mc.CleanupError):
                 mc.named_items(body, 5)
+
+    def test_comments_and_fences_outside_the_section_are_not_read(self):
+        body = ("## 結果\n```\n## 作業リストの項目\n<!--\n```\n## 作業リストの項目\n<!-- 型\n## 見出しでない -->\n"
+                "- #5 の作業リスト3\n### 下の階層\n- #5 の作業リスト4\n## 変更\n- 型の `<!--` を直す\n```\n-->\n```\n<!-- 閉じない\n")
+        self.assertEqual(mc.named_items(body, 5), (["3", "4"], []))
+
+    def test_other_issue_lines_are_cited(self):  # 同じ形の別の Issue の行は止めず、引いているだけとして返す
+        self.assertEqual(mc.named_items("## 作業リストの項目\n- #5 の作業リスト2\n- #6 の作業リスト1（a）\n#813 の作業リスト12。\n", 5),
+                         (["2"], [(6, "- #6 の作業リスト1（a）"), (813, "#813 の作業リスト12。")]))
+        with self.assertRaises(mc.CleanupError):
+            self.read("- #6 の作業リスト1")  # #5 の名指しが無い
 
     def test_mark_is_appended_at_line_end(self):
         body = "## 作業リスト\r\n- [ ] 2. a  \r\n- [ ] 3. b\n- [ ] 4. c"
@@ -166,8 +177,9 @@ class MainTest(unittest.TestCase):
         self.assertIn("2026-12-18", files["comment-9.md"])  # JST
         self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9.md"])
         self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
-        block = out.split("\n\n", 1)[1].strip().split("\n")
+        block = out.split("\n\n")[1].strip().split("\n")
         self.assertEqual(len(block), 4)
+        self.assertTrue(out.endswith("\n\n引いているだけの行（チェックしない。その Issue の片付けは、Issue ごとに走らせる）：無し\n"))
         self.assertTrue(block[0].startswith("gh issue edit 5 --repo"))
         self.assertTrue(all(line.endswith(" &&") for line in block[:3]))
         self.assertIn("journal-9.local.json", block[1])
@@ -233,7 +245,7 @@ class MainTest(unittest.TestCase):
         self.assertIn("項目：7（0 行）", err)
 
     def test_pr_filling_two_items_checks_both(self):
-        body = "## 作業リストの項目\n\n- #5 の作業リスト 1b（a）\n- #5 の作業リスト 1b-0（b）。\n"
+        body = "## 作業リストの項目\n\n- #5 の作業リスト 1b（a）\n- #6 の作業リスト 2\n- #5 の作業リスト 1b-0（b）。\n"
         code, out, _, files = self.call(pr(body=body), "5", "--rest", "残り無し")
         self.assertEqual(code, 0)
         new = files["issue-body-9.md"]
@@ -241,6 +253,7 @@ class MainTest(unittest.TestCase):
         self.assertIn("- [x] 1b-0. 別（PR #9、bbbbbbbb）\r\n", new)
         self.assertIn("作業リスト 1b、1b-0 は PR #9", files["comment-9.md"])
         self.assertIn("#5 の作業リストでチェックする項目：1b、1b-0", out)
+        self.assertIn("走らせる）：\n#6：- #6 の作業リスト 2\n", out)
 
 
 if __name__ == "__main__":
