@@ -17,6 +17,8 @@ hookがそのcommandを見る。
   指す名指しである。`、`・`,`・`・`・`と`で続くIDも読む。別のIssueを指す名指しは引いているだけとして表示し、チェックしない。
   渡したIssueの項目の一部を埋める書き方（IDの直後の`の`。例：`3 の下の控えのうち`）と範囲（`〜`）、名指しが無いとき、名指した行が
   未チェックで1行だけ無いときは、何も書かずに止める。括弧の中で同じIssueの項目を引くだけの書き方（`5（#N の項目1の…）`）も止まる。
+  IDは最長で読み、読み切れなければ（直後が`[-.．]`とIDの字、または来てよい字でない）止める。区切りの後の数字も同じで、
+  日付と`2つ`だけは続きのIDと読まない。code fenceの中の`<!--`・`-->`と、閉じていない`<!--`でも止める。
   同じIssueの項目を文の中で引くだけの名指し（`#N の作業リスト4 と同じ形`）は埋める項目と区別できない。表示した項目を確かめてから走らせる。
 - 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
 - baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と3を出さない。
@@ -125,7 +127,9 @@ ITEM_TAIL = r"(?:[-.][0-9A-Za-z一-鿿]+)*"
 ITEM_ID = r"[0-9A-Za-z]+" + ITEM_TAIL
 ID_END = re.compile(r"[ \t\r\n、,・と（(）)。．.〜~～の]|$")  # IDの後に来てよい字。「2つ」の2はIDでない
 ANCHOR = re.compile(r"#(\d+)[ \t]*の[ \t]*(?:作業リスト|項目)[ \t]*(" + ITEM_ID + ")")
-NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*((?!\d{4}-)\d[0-9A-Za-z]*" + ITEM_TAIL + r")(?=" + ID_END.pattern + ")")  # 続きは数字で始まり、日付でない
+NEXT_ID = re.compile(r"[ \t]*(?:、|,|・|と)[ \t]*(\d[0-9A-Za-z]*" + ITEM_TAIL + ")")  # 続きは数字で始まる。最長で取り、後戻りしない
+NOT_NEXT = re.compile(r"\d{4}-|\d+つ")  # 日付と「2つ」は続きのIDでない（ここで並びを終える）
+CUT = re.compile(r"[-.．][0-9A-Za-z\u4e00-\u9fff]")  # IDの直後にこれが続けば、IDを読み切れていない
 CLOSE = {"（": "）", "(": ")"}
 SECTION_WORD = "作業リストの項目"
 
@@ -151,19 +155,42 @@ def _skip_brackets(text, pos):
             return pos
 
 
-def _pr_item_section(body):
-    """PRの本文の「作業リストの項目」の節の字を返す。HTMLのコメントとcode fenceの中は読まない。無ければNone。"""
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
-    kept, level, fence = [], None, None
-    for line in body.splitlines():
-        mark = FENCE.match(line)
-        if fence is not None:
+def _visible_lines(body):
+    """code fenceの外の行を、閉じたHTMLのコメントを除いて返す。fenceの中は読まない。
+
+    fenceの中の`<!--`・`-->`と、閉じていない`<!--`は、読み切れないので止める。
+    """
+    kept, fence, comment = [], None, False
+    for number, line in enumerate(body.splitlines(), 1):
+        if comment:
+            if "-->" not in line:
+                continue
+            line, comment = line.split("-->", 1)[1], False
+        elif fence is not None:
+            if "<!--" in line or "-->" in line:
+                raise CleanupError(f"PR の本文の {number} 行目：code fence の中に <!-- か --> がある（読み切れない）")
+            mark = FENCE.match(line)
             if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence) and not mark.group(2).strip():
                 fence = None
             continue
-        if mark:
-            fence = mark.group(1)
+        elif FENCE.match(line):
+            if "<!--" in line or "-->" in line:
+                raise CleanupError(f"PR の本文の {number} 行目：code fence の中に <!-- か --> がある（読み切れない）")
+            fence = FENCE.match(line).group(1)
             continue
+        line = re.sub(r"<!--.*?-->", "", line)
+        if "<!--" in line:
+            line, comment = line.split("<!--", 1)[0], True
+        kept.append(line)
+    if comment:
+        raise CleanupError("PR の本文に、閉じていない <!-- がある（読み切れない）")
+    return kept
+
+
+def _pr_item_section(body):
+    """PRの本文の「作業リストの項目」の節の字を返す。HTMLのコメントとcode fenceの中は読まない。無ければNone。"""
+    kept, level = [], None
+    for line in _visible_lines(body):
         heading = HEADING.match(line)
         if heading:
             if level is not None and len(heading.group(1)) <= level:
@@ -187,7 +214,7 @@ def named_items(pr_body, issue):
     fills, cited, errors = [], [], []
     for anchor in ANCHOR.finditer(text):
         number, ids, pos = int(anchor.group(1)), [anchor.group(2)], anchor.end()
-        if not ID_END.match(text, pos):
+        if not ID_END.match(text, pos) or CUT.match(text, pos):
             if number == issue:
                 errors.append(f"#{number} の {anchor.group(2)}{text[pos:pos + 4]} は項目の ID と読めない")
             continue
@@ -200,7 +227,11 @@ def named_items(pr_body, issue):
             if number == issue and (text.startswith(("〜", "~", "～"), bare) or text.startswith(("〜", "~", "～"), after)):
                 errors.append(f"#{number} の {ids[-1]} の後の範囲（〜）は読まない。項目を1つずつ名指す")
             more = NEXT_ID.match(text, after)
-            if not more:
+            if not more or NOT_NEXT.match(text, more.start(1)):
+                break
+            if not ID_END.match(text, more.end()) or CUT.match(text, more.end()):
+                if number == issue:
+                    errors.append(f"#{number} の {ids[-1]} に続く {more.group(1)}{text[more.end():more.end() + 4]} は項目の ID と読めない")
                 break
             ids.append(more.group(1))
             pos = more.end()

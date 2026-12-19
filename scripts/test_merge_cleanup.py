@@ -96,6 +96,24 @@ class NamedItemsTest(unittest.TestCase):
         with self.assertRaises(mc.CleanupError):
             mc.named_items("## 作業リストの項目\n#5 の作業リスト3つ\n", 5)  # 3つは項目のIDと読めない
 
+    def test_unreadable_ids_stop(self):  # 読み切れなければ止める。親のIDへ縮めない（CodeRabbit の #1097 の指摘）
+        for text in ("#5 の項目2．1", "#5 の項目1、3.1を埋める", "#5 の項目1b、3を埋める", "#5 の作業リスト3、5件の直し"):
+            with self.subTest(text=text), self.assertRaises(mc.CleanupError):
+                mc.named_items(f"## 作業リストの項目\n{text}\n", 5)
+        self.assertEqual(mc.named_items("## 作業リストの項目\n#5 の項目1、3.1\n", 5), (["1", "3.1"], []))
+
+    def test_comments_and_fences(self):
+        for body in ("## 作業リストの項目\n```html\n<!--\n```\n#5 の作業リスト3\n<!-- x -->\n",
+                     "## 作業リストの項目\n```\n-->\n```\n#5 の作業リスト3\n",
+                     "## 作業リストの項目\n#5 の作業リスト3\n<!-- 閉じない #5 の作業リスト4\n"):
+            with self.subTest(body=body), self.assertRaises(mc.CleanupError):
+                mc.named_items(body, 5)
+        body = "## 作業リストの項目\n<!-- #5 の作業リスト8\n2行目 -->#5 の作業リスト3 <!-- #5 の作業リスト9 -->\n"
+        self.assertEqual(mc.named_items(body, 5), (["3"], []))
+        template = (Path(__file__).resolve().parent.parent / ".github" / "pull_request_template.md").read_text("utf-8")
+        filled = template.replace("## 作業リストの項目\n", "## 作業リストの項目\n\n#5 の作業リスト2\n", 1)
+        self.assertEqual(mc.named_items(filled, 5), (["2"], []))  # 型の閉じたコメントはふつうに読める
+
     def test_cited_items_of_other_issue_are_not_filled(self):
         body = "## 作業リストの項目\n- #814 の作業リスト5（#813 の項目2のうち、#813 の項目2・3 が扱う）\n"
         self.assertEqual(mc.named_items(body, 814), (["5"], ["#813 の 2", "#813 の 3"]))
