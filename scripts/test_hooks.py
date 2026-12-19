@@ -57,6 +57,7 @@ sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
 
 import gh_metadata_guard as guard  # noqa: E402
 import coderabbit_gate  # noqa: E402
+import top_checkout_guard  # noqa: E402
 
 
 
@@ -1807,7 +1808,10 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertIsNone(output)
 
     def test_without_gh_nothing_is_checked(self):
-        """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。"""
+        """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。
+
+        guard が走れたときの話である。guard が無いか走れないときは、起動の行がすべての Bash に ask を返す。
+        """
         self._top_at(self.old)
         for command in (
             "git status",
@@ -1862,7 +1866,10 @@ class TopCheckoutGuardTests(unittest.TestCase):
                 self.assertIn(self.old[:12], _reason(output))
 
     def test_hook_in_linked_worktree_is_not_checked(self):
-        """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。"""
+        """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。
+
+        同じ command の git の fetch は、照らさなくても ask にする（docstring の5）。
+        """
         self._top_at("trunk")
         shutil.copytree(Path(self.top) / "scripts", Path(self.work) / "scripts",
                         ignore=shutil.ignore_patterns("__pycache__"))
@@ -1871,11 +1878,177 @@ class TopCheckoutGuardTests(unittest.TestCase):
 
     def test_registered_in_settings(self):
         """`.claude/settings.json` の Bash の PreToolUse に登録してある。"""
+        self.assertTrue(self._launch_line())
+
+    def _launch_line(self, script="top_checkout_guard.py"):
         settings = json.loads(
             (REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
         commands = [hook["command"] for entry in settings["hooks"]["PreToolUse"]
-                    if entry["matcher"] == "Bash" for hook in entry["hooks"]]
-        self.assertTrue(any("scripts/hooks/top_checkout_guard.py" in c for c in commands))
+                    if entry["matcher"] == "Bash" for hook in entry["hooks"]
+                    if f"scripts/hooks/{script}" in hook["command"]]
+        self.assertEqual(len(commands), 1)
+        return commands[0]
+
+    def _launch(self, project_dir, cwd, command="gh pr view 5", script="top_checkout_guard.py",
+                path=None):
+        """settings の起動の行を bash で走らせ、`(exit code, 標準出力)` を返す。"""
+        env = {key: value for key, value in os.environ.items()
+               if key != "CLAUDE_PROJECT_DIR" and not key.startswith("GIT_")}
+        if project_dir is not None:
+            env["CLAUDE_PROJECT_DIR"] = project_dir
+        if path is not None:
+            env["PATH"] = path
+        env["GIT_CEILING_DIRECTORIES"] = self.directory
+        result = subprocess.run(
+            [shutil.which("bash"), "-c", self._launch_line(script)], cwd=cwd, env=env,
+            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
+            capture_output=True, text=True, encoding="utf-8", timeout=60,
+        )
+        return result.returncode, result.stdout.strip()
+
+    def _without_python(self):
+        """git だけを置いた PATH。python3 が無い端末を作る。"""
+        bin_dir = Path(self.directory) / "gitonly"
+        bin_dir.mkdir(exist_ok=True)
+        if not (bin_dir / "git").exists():
+            (bin_dir / "git").symlink_to(shutil.which("git"))
+        return str(bin_dir)
+
+    def test_launch_line_runs_guard_when_present(self):
+        """上の checkout に guard があれば、その判定をそのまま返す（#986）。"""
+        self._top_at("trunk")
+        self.assertEqual(self._launch(self.top, self.work), (0, ""))
+        self._top_at(self.old)
+        code, output = self._launch(self.top, self.work, "gh pr merge 5")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    LAUNCH_COMMANDS = ("gh pr merge 5", "git status", "git -C top merge --ff-only origin/develop",
+                       '"g"h pr merge 5')
+
+    def assertLaunchAsks(self, result):
+        code, output = result
+        self.assertEqual(code, 0)
+        decision = json.loads(output)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "ask")
+        self.assertIn("top_checkout_guard.py", decision["permissionDecisionReason"])
+        self.assertIn("origin/develop にそろえて", decision["permissionDecisionReason"])
+        self.assertIn("PM に知らせる", decision["permissionDecisionReason"])
+        self.assertNotIn("merge --ff-only", decision["permissionDecisionReason"])
+
+    def test_launch_line_asks_when_guard_unavailable(self):
+        """guard が無い、`$R` が空、python3 が無いときは、command を読まずに ask を返す（#986）。
+
+        #984 より前の branch に切り替えた上の checkout、`$CLAUDE_PROJECT_DIR` が無く git も失敗する
+        （作業ツリーの外の cwd）場合、python3 の無い PATH。gh の有無で分けない。
+        """
+        bare = str(Path(self.directory) / "bare")
+        os.mkdir(bare)
+        self._top_at("trunk")
+        for name, project_dir, cwd, path in (
+            ("guard の無い上の checkout", bare, bare, None),
+            ("git が失敗する", None, bare, None),
+            ("python3 が無い", self.top, self.work, self._without_python()),
+        ):
+            for command in self.LAUNCH_COMMANDS:
+                with self.subTest(case=name, command=command):
+                    self.assertLaunchAsks(self._launch(project_dir, cwd, command, path=path))
+
+    def test_publication_line_blocks_first(self):
+        """`$R` が空のときと python3 が無いときは、publication guard の起動の行が exit 2 で止める（#986）。
+
+        top_checkout_guard の起動の行の ask より、こちらの exit 2 が効く。
+        """
+        bare = str(Path(self.directory) / "bare")
+        os.mkdir(bare)
+        for name, project_dir, cwd, path in (
+            ("git が失敗する", None, bare, None),
+            ("python3 が無い", self.top, self.work, self._without_python()),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(
+                    self._launch(project_dir, cwd, script="publication_guard_hook.py", path=path)[0], 2)
+
+    def test_launch_line_asks_when_guard_fails(self):
+        """guard が 0 と 2 以外で終わったら、標準出力を捨てて ask を返す（#986）。"""
+        self._top_at("trunk")
+        for body in ("raise SystemExit(1)\n", "print('{}')\nraise SystemExit(1)\n"):
+            Path(self.hook).write_text(body, encoding="utf-8")
+            for command in self.LAUNCH_COMMANDS:
+                with self.subTest(body=body, command=command):
+                    self.assertLaunchAsks(self._launch(self.top, self.work, command))
+
+    def test_launch_line_keeps_guard_block(self):
+        """guard が自分で exit 2 を返したら、gh の語が無い command でも exit 2 のまま返す（#986）。"""
+        self._top_at("trunk")
+        Path(self.hook).write_text("raise SystemExit(2)\n", encoding="utf-8")
+        for command in self.LAUNCH_COMMANDS:
+            with self.subTest(command=command):
+                self.assertEqual(self._launch(self.top, self.work, command)[0], 2)
+
+    def test_non_gh_command_returns_before_git(self):
+        """gh を含まない command は、git を呼ぶ前に 0 で抜ける（#986）。
+
+        git が失敗しても、すべての Bash が止まる経路は無い。起動の行が ask を返す故障の場合は除く
+        （dontAsk では Bash がすべて止まる）。gh を含む command は、同じ状態で照らせないとして ask になる
+        （git が実際に失敗していることの確かめ）。
+        """
+        self._top_at(self.old)
+        fake = Path(self.directory) / "fakebin"
+        fake.mkdir()
+        (fake / "git").write_text("#!/bin/sh\nexit 128\n", encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        environment = {"PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"}
+        for command in ("git status", "ls"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    _invoke(self.hook, command, cwd=self.work, environment=environment), (0, None))
+        code, output = _invoke(self.hook, "gh pr view 5", cwd=self.work, environment=environment)
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertIn("照らせない", _reason(output))
+
+    def test_fetch_in_same_command_asks(self):
+        """同じ command の中で git の fetch と gh を続けると、HEAD が同じでも ask にする（#986）。
+
+        hook は fetch の前の ref で照らす。git の option は読み解かず、git の呼び出しの引数の語だけを見る
+        （#947）。
+        """
+        self._top_at("trunk")
+        for command in (
+            "git fetch origin && gh issue edit 5 --title x",
+            "git -C x pull --ff-only; gh pr merge 5",
+            "git remote update\ngh pr view 5",
+            "git push origin develop && gh pr merge 5",
+        ):
+            with self.subTest(command=command):
+                self.assertIn("fetch と gh を別の Bash", self.assertDecision(command, "ask"))
+        for command in ("git status && gh pr view 5", "git fetch origin", "echo fetch; gh pr view 5"):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_remedy_on_git_failure_does_not_guess_state(self):
+        """そろえ方を決める途中で git が失敗したら、detached HEAD などと推して書かない（#986）。"""
+        class FailingGit:
+            def run(self, *args, check=True):
+                raise top_checkout_guard.GitError("git symbolic-ref: 終了コード 128（壊れた）")
+
+        reason = top_checkout_guard._remedy("a" * 40, "b" * 40, FailingGit())
+        self.assertNotIn("detached", reason)
+        self.assertNotIn("merge --ff-only", reason)
+        self.assertIn("そろえ方を決められなかった", reason)
+        self.assertIn("終了コード 128", reason)
+        self.assertIn("PM に知らせる", reason)
+
+    def test_remedy_quotes_checkout_path(self):
+        """理由の文が示す `merge --ff-only` の path を引用する（#986）。空白を含む path でも別の dir を指さない。"""
+        class BehindGit:
+            def run(self, *args, check=True):
+                return "develop" if args[0] == "symbolic-ref" else ""
+
+        with mock.patch.object(top_checkout_guard, "CHECKOUT_ROOT", Path("/tmp/a b")):
+            reason = top_checkout_guard._remedy("a" * 40, "b" * 40, BehindGit())
+        self.assertIn("`git -C '/tmp/a b' merge --ff-only origin/develop`", reason)
 
 
 WORKTREE_GUARD = str(SCRIPTS_ROOT / "hooks" / "worktree_guard.py")
