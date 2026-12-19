@@ -27,7 +27,8 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
    **ask** にする。gh の読みと書きの区別を、この hook の中で作り直さない（#947 の方針：怪しければ
    ask）。読むだけの呼び出しも、上の checkout を進めるまでは確認が出る。
 4. 照らせないとき（`origin/develop` の ref が無い、git が失敗する、上の checkout が git の作業ツリー
-   でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。
+   でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。起動の行が ask を返す故障の
+   場合は除く（command を読まないので、dontAsk では Bash がすべて止まる）。
 5. 同じ command の中に、`fetch`・`pull`・`remote`・`push` の語を含む `git` の呼び出しがあれば、HEAD が
    `origin/develop` と同じでも **ask** にする（#986）。hook は fetch の前の ref で照らすので、fetch で
    `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は読み解かない（#947 の方針）。

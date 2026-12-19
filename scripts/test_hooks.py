@@ -1927,6 +1927,8 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertEqual(decision["permissionDecision"], "ask")
         self.assertIn("top_checkout_guard.py", decision["permissionDecisionReason"])
         self.assertIn("origin/develop にそろえて", decision["permissionDecisionReason"])
+        self.assertIn("PM に知らせる", decision["permissionDecisionReason"])
+        self.assertNotIn("merge --ff-only", decision["permissionDecisionReason"])
 
     def test_launch_line_asks_when_guard_unavailable(self):
         """guard が無い、`$R` が空、python3 が無いときは、command を読まずに ask を返す（#986）。
@@ -1981,8 +1983,9 @@ class TopCheckoutGuardTests(unittest.TestCase):
     def test_non_gh_command_returns_before_git(self):
         """gh を含まない command は、git を呼ぶ前に 0 で抜ける（#986）。
 
-        git が失敗しても、すべての Bash が止まる経路は無い。gh を含む command は、同じ状態で
-        照らせないとして ask になる（git が実際に失敗していることの確かめ）。
+        git が失敗しても、すべての Bash が止まる経路は無い。起動の行が ask を返す故障の場合は除く
+        （dontAsk では Bash がすべて止まる）。gh を含む command は、同じ状態で照らせないとして ask になる
+        （git が実際に失敗していることの確かめ）。
         """
         self._top_at(self.old)
         fake = Path(self.directory) / "fakebin"
