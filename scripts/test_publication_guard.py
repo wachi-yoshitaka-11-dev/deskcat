@@ -293,6 +293,15 @@ class PublicationEntrypoints(unittest.TestCase):
         expanded = self._hook('gh issue comment 1 --body "$BODY"')
         self.assertIn('"permissionDecision": "deny"', expanded.stdout)
 
+    def test_claude_hook_is_not_skipped_by_quoted_spelling(self):
+        """引用符で `gh` の綴りを崩しても、秘密の検査が抜けない（#983）。"""
+        value = private_address()
+        for command in (f'"g"h issue comment 1 --body "{value}"', f"g''h pr comment 1 --body '{value}'"):
+            with self.subTest(command=command.split()[0]):
+                blocked = self._hook(command)
+                self.assertIn('"permissionDecision": "deny"', blocked.stdout)
+                self.assertNotIn(value, blocked.stdout + blocked.stderr)
+
     def test_claude_hook_is_not_hidden_by_repo_option_placement_or_aliases(self):
         """`-R` の置き方と gh の別名で、秘密の検査が抜けない。"""
         value = private_address()

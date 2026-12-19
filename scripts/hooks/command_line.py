@@ -70,13 +70,18 @@ TRANSPARENT_PREFIXES = frozenset({"env", "sudo", "nohup", "time", "command", "ex
 def tokenize(command):
     """command文字列を語へ分ける。分けられなければ空を返す。
 
-    `shlex`が失敗するのは引用符が閉じていない場合である。**そのときは検査しない。**
-    壊れたcommandはshell自身が落とすため、hookで二重に報告しない。
+    `shlex`が読めない段は、gh かを判定できないので、止める側の hook が ask にする
+    （`unreadable_command_reason`。#983）。
     """
+    return _words(command) or []
+
+
+def _words(command):
+    """`tokenize`と同じに分ける。分けられなければ`None`を返す（空と区別する。#983）。"""
     try:
         return shlex.split(command)
     except ValueError:
-        return []
+        return None
 
 
 def _split_glued_separators(command):
@@ -146,7 +151,7 @@ def _closing_quote(command, index):
     単一引用符の中にescapeは無い。二重引用符の中では`\\`が次の1文字をescapeする。
 
     **閉じていない場合は末尾まで引用の中として扱う。**引用の中の改行で切らないため、
-    その command は`tokenize`が失敗して検査されない形（今も検査しない形）に落ちる。
+    その段は`tokenize`が語に分けられない段になる（`unreadable_command_reason`が ask にする）。
     """
     quote = command[index]
     index += 1
@@ -420,33 +425,52 @@ def invocations(command, program, glued_separators=True):
 
 def _invocations_in(command, program):
     """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。"""
-    found = []
-    current = None
-    at_command_position = True
-    for token in tokenize(command):
+    return [args for head, args in _stages(tokenize(command), program) if is_program(head, program)]
+
+
+def _stages(tokens, program=None):
+    """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
+
+    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と`VAR=value`の後ろの最初の語である。
+    `program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
+    """
+    head = None
+    args = []
+    for token in tokens:
         if token in SEPARATORS:
-            if current is not None:
-                found.append(current)
-                current = None
-            at_command_position = True
-            continue
-        if current is not None:
-            current.append(token)
-            continue
-        if not at_command_position:
-            continue
-        if is_program(token, program):
-            current = []
-            continue
-        if token in TRANSPARENT_PREFIXES:
-            continue
-        if "=" in token and not token.startswith("-"):
-            # `VAR=value`の代入は、後ろのcommandへ透過する。
-            continue
-        at_command_position = False
-    if current is not None:
-        found.append(current)
-    return found
+            if head is not None:
+                yield head, args
+            head, args = None, []
+        elif head is not None:
+            args.append(token)
+        elif (program is not None and is_program(token, program)) or not (
+            token in TRANSPARENT_PREFIXES or ("=" in token and not token.startswith("-"))
+        ):
+            head = token
+    if head is not None:
+        yield head, args
+
+
+def unreadable_command_reason(command):
+    """gh の呼び出しかを字句で決められない段があれば、`ask`の理由を返す（#983）。
+
+    段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
+    **理由を返すのは2つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）と、
+    `shlex`が語に分けられない段である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
+    command位置の語のほか（引数の中の展開、別のcommandへ文字列で渡す呼び出し）は見ない。
+    """
+    for segment in segments(command):
+        for part in (segment, _split_glued_separators(segment)):
+            tokens = _words(part)
+            if tokens is None:
+                return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh の呼び出しかを字句で"
+                        "決められない。確かめずに通さないので確認する（#983）。")
+            heads = [head for head, _ in _stages(tokens) if "$" in head or "`" in head]
+            if heads:
+                return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh の呼び出しかを"
+                        "字句で決められない。確かめずに通さないので確認する（#983）。"
+                        "展開を使わずに書けば、この確認は出ない。")
+    return None
 
 
 # `git`／`gh`は、subcommandの前にglobal optionを取れる（`git -C <path> log`／

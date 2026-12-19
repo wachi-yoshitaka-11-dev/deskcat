@@ -671,8 +671,10 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         decision = json.loads(result.stdout.decode("utf-8"))
         self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
-        # 引用符が閉じていないcommandは、shell自身が落とす。ここで二重に報告しない。
-        self.assertAllowed('gh pr create --title "閉じていない')
+        # shlex が読めない段は、gh かを判定できないので ask にする（#983）。
+        code, output = _invoke(GH_GUARD, 'gh pr create --title "閉じていない')
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
 
     # --- 決定3: `--body`系の本文がtemplateの節を欠いていないかの検査 ---
 
@@ -4125,6 +4127,64 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 self.assertEqual(self._decision(command), "ask")
 
 
+class GhSpellingEarlyExitTests(unittest.TestCase):
+    """3つの hook は、`gh` の綴りで先に抜けない（#983）。
+
+    検査するのは `command_line.invocations` が拾った gh の呼び出しだけである。command の位置の語に
+    `$` か backtick がある段と、`shlex` が語に分けられない段は、gh かを決められないので ask にする。
+    """
+
+    HOOKS = (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE)
+
+    def _decision(self, script, command):
+        code, output = _invoke(script, command)
+        self.assertEqual(code, 0, command)
+        return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
+
+    def test_quoted_spelling_is_checked(self):
+        """引用符と `\\` で綴りを崩した gh も、各 hook の検査を受ける。"""
+        for script, command in (
+            (GH_GUARD, '"g"h pr merge 5'),
+            (GH_GUARD, 'g""h issue create --title x --body y'),
+            (GH_GUARD, "\\gh pr merge 5"),
+            (CODERABBIT_GATE, '"g"h pr comment 5 --body "@coderabbitai review"'),
+            (CODERABBIT_GATE, "g''h pr comment 5 --body '@coderabbitai review'"),
+        ):
+            with self.subTest(script=script, command=command):
+                self.assertEqual(self._decision(script, command), "deny")
+
+    def test_unreadable_command_word_is_asked(self):
+        """command の位置の語が展開で決まる段と、語に分けられない段は、3つとも ask にする。"""
+        for command in (
+            "$(echo gh) pr merge 5",
+            "`echo gh` pr merge 5",
+            '"$GH" pr merge 5',
+            "${GH} pr merge 5",
+            "cd x && $GH pr merge 5",
+            # bash は gh pr merge 5 を実行するが、shlex は `$'…'` の中の `\\'` を読めない。
+            "gh pr merge 5 --subject $'it\\'s'",
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertEqual(self._decision(script, command), "ask")
+
+    def test_ordinary_commands_pass(self):
+        """gh を呼ばない普通の command は、今のとおり通る。"""
+        for command in (
+            "ghost",
+            "github",
+            "git log -- gh/x",
+            'git commit -m "gh x"',
+            "ls",
+            "echo $HOME",
+            "X=$(date) ls",
+            "cat <<'EOF'\ndon't\nEOF",
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNone(self._decision(script, command))
+
+
 class GlobalOptionTests(unittest.TestCase):
     """`command_line`のglobal optionの読み飛ばし。"""
 
@@ -4899,11 +4959,14 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 )
 
     def test_unterminated_quote_is_still_not_inspected(self):
-        """引用符が閉じていないcommandは検査しない。**今と同じ扱いである。**
+        """引用符が閉じていないcommandから、`invocations`は呼び出しを返さない。
 
         引用の中で切らないため、後ろの行も引用の中として読む。`tokenize`が失敗し、
-        `invocations`は空を返す。**取り落としであって誤検知ではない。**
+        `invocations`は空を返す。止める側の hook は、この段を ask にする（#983）。
         """
+        self.assertIsNotNone(
+            command_line.unreadable_command_reason("echo 'x\ngit push origin develop")
+        )
         self.assertEqual(
             command_line.invocations("echo 'x\ngit push origin develop", "git"), []
         )

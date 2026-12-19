@@ -40,7 +40,9 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 `-`で始まる語の直後の`--help`／`-h`をhelpと見なさない。**本当にhelpを求めても、
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
-**判定は字句だけで行う。**意味は判定しない。
+**判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.invocations`が拾った`gh`の
+呼び出しだけで、`gh`の綴りでは先に抜けない。gh かを字句で決められない段があれば、skip の指定に
+関わらず ask にする（#983。その段の形は`command_line.unreadable_command_reason`が持つ）。
 
 5. `gh pr merge`の対象Pull Requestが慎重に扱うpath（`REVIEW_TARGET_PREFIXES`・
    `REVIEW_TARGET_FILES`。一覧はCONTRIBUTINGの「慎重に扱う path」と同じ）を含むのに、
@@ -225,11 +227,16 @@ MERGE_VALUE_OPTIONS = (
 
 def _deny(reason):
     """PreToolUse hookの拒否を出力して終了する。"""
+    _decide(reason, "deny")
+
+
+def _decide(reason, decision):
+    """PreToolUse hookの判定（`deny`か`ask`）を出力して終了する。"""
     json.dump(
         {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
+                "permissionDecision": decision,
                 "permissionDecisionReason": reason,
             }
         },
@@ -1251,10 +1258,10 @@ def _main():
         hook_input.report(f"gh_metadata_guard: hookの入力を読めないので止める（{error}）")
         return hook_input.BLOCK
     command = command_line.command_from(payload)
-    if command is None or "gh" not in command:
-        # 全Bash呼び出しでこのhookが走る。`if`条件でBash(gh *)へ絞ると
-        # `cd x && gh pr create`が素通りするため、絞らずここで安く抜ける。
+    if command is None:
         return 0
+    # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
+    # （`"g"h pr merge`も bash は gh として実行する。#983）。
     for args in command_line.invocations(command, "gh"):
         # **subcommandより前のglobal optionを外す。**外さないと`gh --repo o/r pr create`の
         # ように1語足すだけで検査が抜ける（#325で実測）。
@@ -1310,6 +1317,10 @@ def _main():
                 hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
                                   f"出たので止める（{type(error).__name__}: {error}）")
                 return hook_input.BLOCK
+    # gh の呼び出しかを字句で決められない段があれば、skip の指定に関わらず ask にする（#983）。
+    reason = command_line.unreadable_command_reason(command)
+    if reason:
+        _decide(reason, "ask")
     return 0
 
 

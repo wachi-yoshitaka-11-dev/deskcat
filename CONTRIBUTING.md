@@ -1011,7 +1011,7 @@ mergeされ、検証の経緯や測定値がcommitに残らない。`scripts/hoo
 
 **短いoptionは1つずつ分けて書き、値は空白で区切るか長い形で書く。**`-st`のようにまとめた短いoptionや、`-ts`・`-Ro/r`のように値を続けた短いoptionがあると、hookは止める。`-st`のように値を取るoptionで終わるまとめ方は、後ろの`--match-head-commit`を値として食い、hookの読みとずれうる。値を続けた形（`-ts`、`-Ro/r`）は食わないはずだが、ghの読み方を当てにしないため、**わざと広く止める。**値の語も見るので、`-`で始まる件名や本文（`--subject -ab`、`--body "- …"`）も止まる。`--subject=-ab`のように`=`でつなぐか、`--body-file`を使う。
 
-**`-R`（`--repo`）は、subcommandの後ろに置くか、subcommandより前なら空白で区切る（`--repo`は`--repo=o/r`のように`=`でつないでもよい）。**`gh -Ro/r pr merge`のように値を続けてsubcommandより前に置くか、`gh pr -R o/r merge`のようにgroupとsubcommandの間に置くと、hookが`gh pr merge`などを見分けられず、作成・merge・close・`Done`の前の検査が抜けていた。後ろに検査する組の語が現れるこの形は、`gh_metadata_guard.py`（[#873](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/873)）と、`publication_guard_hook.py`・`coderabbit_gate.py`（[#874](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/874)。`gh api`も含む）が止める。`gh --method POST api`や`gh --body X pr comment`のように、値を取る長いoptionをsubcommandより前に置く形と、groupとsubcommandの間に空の引数を置く形（`gh pr "" merge`）や、groupの直後にshellが展開しうる語を置く形（`gh pr $'merge'`）も、同じく止める（ghは実行する）。optionや空の引数の後ろに置いた展開の語（`gh pr -R o/r $'merge'`）は取れない（hookはshellの展開を再現しない）。ghの別名の`gh pr new`と`gh issue new`も、createとして検査する。公開の前の秘密の検査と、完了の主張の証拠（`stop_claim_guard.py`）も、別名を元の組として読む（#874）。2語は値の位置でも数えるので、`gh pr -R o/r list --search merge`のような読むだけのcommandも止まる（わざと広く止める）。ghの挙動はgh 2.106.0で確かめた（#874）。
+**`-R`（`--repo`）は、subcommandの後ろに置くか、subcommandより前なら空白で区切る（`--repo`は`--repo=o/r`のように`=`でつないでもよい）。**`gh -Ro/r pr merge`のように値を続けてsubcommandより前に置くか、`gh pr -R o/r merge`のようにgroupとsubcommandの間に置く形は、`gh_metadata_guard.py`（[#873](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/873)）と、`publication_guard_hook.py`・`coderabbit_gate.py`（[#874](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/874)。`gh api`も含む）が止める。`gh --method POST api`や`gh --body X pr comment`のように、値を取る長いoptionをsubcommandより前に置く形と、groupとsubcommandの間に空の引数を置く形（`gh pr "" merge`）や、groupの直後にshellが展開しうる語を置く形（`gh pr $'merge'`）も、同じく止める（ghは実行する）。optionや空の引数の後ろに置いた展開の語（`gh pr -R o/r $'merge'`）は取れない（hookはshellの展開を再現しない）。ghの別名の`gh pr new`と`gh issue new`も、createとして検査する。公開の前の秘密の検査と、完了の主張の証拠（`stop_claim_guard.py`）も、別名を元の組として読む（#874）。2語は値の位置でも数えるので、`gh pr -R o/r list --search merge`のような読むだけのcommandも止まる（わざと広く止める）。ghの挙動はgh 2.106.0で確かめた（#874）。
 
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
@@ -1057,6 +1057,7 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 | `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
 | `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |
 | `git commit`／`git push`／`git config`と、`core.hooksPath`を変える`git -c`の前 | gitのhook（`.githooks/`）を飛ばさないか（`git commit`の`--no-verify`／`-n`、`git push --no-verify`、`.githooks`以外を指す`core.hooksPath`、`git config`での`core.hooksPath`の書き換え）。**解除の手段は無い**。環境変数で変える形は止めない。止めない形と、止めすぎる形（本文がちょうど`-n`のcommit、`config`の直後に`--get`の無い読み出し）はfileのdocstringが持つ（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの10） | `scripts/hooks/git_hook_bypass_guard.py` |
+| Bashの前 | commandの位置の語に`$`かbacktickがあるか、語に分けられない段があるか（あれば`ask`。[#983](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/983)） | `gh_metadata_guard.py`・`publication_guard_hook.py`・`coderabbit_gate.py` |
 | `gh`の呼び出しの前 | hookを走らせる上のcheckout（hookのfileが置かれたcheckout）のHEADが`origin/develop`と同じか。違えば、書き込みと見分けた組を**拒否**し、それ以外の`gh`は`ask`にする。照らせないときと、引数にfetch・pull・remote・pushの語を持つgitの呼び出しが同じcommandにあるときは`ask`。guardが無いか走れないときは、すべてのBashを`ask`（dontAskでは止まる）。**fetchはしない**ので、誰もfetchしていなければ遅れに気づけない。意図して別のbranchにある場合も止める。解除の手段は無く、上のcheckoutを`origin/develop`にそろえる（fileのdocstring。[#877](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/877)） | `scripts/hooks/top_checkout_guard.py` |
 | 応答を終える前 | 完了の主張に、対応するtool呼び出しがあるか | `scripts/hooks/stop_claim_guard.py` |
 
@@ -1088,9 +1089,7 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 - **`--base`の値そのもの。**存在するかだけを見る。`develop`と書くべきか`main`と
   書くべきかはそのPull Requestの目的で決まり、字句からは読めない。
   **`--base main`は昇格と`hotfix/`でだけ正しい**（[Branches](#branches)）。
-  hookが直すのは「省略して既定の`main`になる」であって、選び間違いではない
-  （2026-08-28に[PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)が
-  base `main`で作られ、変更まで1時間17分かかった）。
+  hookが直すのは「省略して既定の`main`になる」であって、選び間違いではない。
 - **`gh issue create`には`--base`を要求しない。**option自体が存在しない。
 - **helpの表示だけを求める呼び出し（`gh pr create --help`など）は、`gh_metadata_guard.py`の7つの検査（同fileのdocstringの1〜7）すべてを抜ける。**helpの表示は何も作らず、
   mergeもしないため、誤検知しか生まない。**2026-08-28に`gh issue create --help`、
@@ -1109,20 +1108,19 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   呼び出しとして拾えない。**引用の外で改行を挟む`$( )`の中の行は、行として拾う。**
 - **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
   `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
-  `coderabbit_gate.py`が拾わない（実測）。**#389より前から同じである。**
+  `coderabbit_gate.py`が拾わない（実測）。
 - **`(`／`)`／`&`の前後に空白が無い形。**`cd x;(git push)`、`a &&(git push)`、`cat x|&git push`は
   `(git`や`&git`が1語になり、`git`がcommand位置から外れる。**bashは実行する。**
   `;`／`&&`／`||`／`|`は、前の語に付いていても区切った呼び出しを足す（#833）。
   足すのは止める側のhookだけで、`stop_claim_guard.py`は前と同じく空白だけで分ける。
   **置換の中かどうかは見ないので、置換（`$(...)`、`<(...)`、バッククォートなど）の中の`|`／`;`でも
   切った呼び出しを足す。止めすぎになる。**`gh pr merge 12 --squash --subject $(git log -1 --format=%s|cut -c1-50) --body-file m.md`は、
-  `|`で切れた呼び出しを足し、`--body-file`が無いとして止める。#833の前は、この形を理由には止めなかった。
+  `|`で切れた呼び出しを足し、`--body-file`が無いとして止める。
   `gh issue create`／`gh pr create`の検査も同じく当たる。
   denyの文は足した呼び出しに足りないものを示し、置換の中で切れたとは書かない。置換の中で`|`／`;`を
-  使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。置換の切れ目を見分ける手当ては、レビューの巡ごとに
-  別の形で外れたのでやめた（#833の7巡目）。
+  使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。
 - **`\>|`の後の`|`。**`\`で消した`>`をredirectと読むので、`echo \>|git push`の
-  `git`を拾わない。#833の前も拾っていなかった。1つだけの`&`は、もともと区切らない（上の項目）。
+  `git`を拾わない。1つだけの`&`は、もともと区切らない（上の項目）。
 - **heredocのbodyを、bodyをcommandとして実行する側へ流した場合。**`bash <<'EOF' … EOF`／
   `sh <<EOF`／`ssh host <<EOF`のbodyはbashが実行するが、hookはbodyを落とすため見ない。
   **`cat > file <<EOF`のためにbodyを落としており、受け取る側の綴りで絞っていない。**
