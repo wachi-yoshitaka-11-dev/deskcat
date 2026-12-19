@@ -1808,7 +1808,10 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertIsNone(output)
 
     def test_without_gh_nothing_is_checked(self):
-        """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。"""
+        """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。
+
+        guard が走れたときの話である。guard が無いか走れないときは、起動の行がすべての Bash に ask を返す。
+        """
         self._top_at(self.old)
         for command in (
             "git status",
@@ -1863,7 +1866,10 @@ class TopCheckoutGuardTests(unittest.TestCase):
                 self.assertIn(self.old[:12], _reason(output))
 
     def test_hook_in_linked_worktree_is_not_checked(self):
-        """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。"""
+        """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。
+
+        同じ command の git の fetch は、照らさなくても ask にする（docstring の5）。
+        """
         self._top_at("trunk")
         shutil.copytree(Path(self.top) / "scripts", Path(self.work) / "scripts",
                         ignore=shutil.ignore_patterns("__pycache__"))
@@ -2005,7 +2011,8 @@ class TopCheckoutGuardTests(unittest.TestCase):
     def test_fetch_in_same_command_asks(self):
         """同じ command の中で git の fetch と gh を続けると、HEAD が同じでも ask にする（#986）。
 
-        hook は fetch の前の ref で照らす。git の option は読み解かず、語だけを見る（#947）。
+        hook は fetch の前の ref で照らす。git の option は読み解かず、git の呼び出しの引数の語だけを見る
+        （#947）。
         """
         self._top_at("trunk")
         for command in (
