@@ -44,11 +44,11 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 であり、`develop` で review を経た版ではない（AGENTS.md の「指示として有効な `AGENTS.md`」と同じく、
 merge されていない版を規則として効かせない）。HEAD が `origin/develop` より進んでいる場合も、同じ理由で
 止める。比べるのは commit の SHA の一致だけで、branch の名前は見ない（detached HEAD でも、SHA が
-同じなら通す）。この file が無い branch（#984 より前）に切り替えた場合は、`.claude/settings.json` の
-起動の行が、入力に `gh` の語（前が英数字・`_`・`-` でなく、後ろが英数字・`_`・`/`・`-` でない）を
-含む Bash の呼び出しを exit 2 で止める（#986）。この hook が 0 と 2 以外で終わったとき（import の前の
-例外など、判定の前に終わったとき）も同じである。0 と 2 は、この hook の判定としてそのまま返す。
-gh を含まない git は走るので、上の checkout は git で戻せる。
+同じなら通す）。この file が無い（#984 より前の branch）、`$R` が空、python3 が無い、この hook が 0 と
+2 以外で終わる、のどれかのときは、`.claude/settings.json` の起動の行が command を読まずに **ask** を
+返す（#986）。0 と 2 は、この hook の判定としてそのまま返す。`$R` が空のときと python3 が無いときは、
+publication guard の起動の行の exit 2 が先に効く。ask は auto mode でも確認が出て、dontAsk では
+拒否になる。bypassPermissions では、資料の例外の一覧に hook の ask が無いので、通ると読む（試していない）。
 
 **この file が linked worktree に置かれているとき（hook が上の checkout ではなく worktree の版で走って
 いるとき）は、照らさずに通す。**`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の

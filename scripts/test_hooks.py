@@ -1874,28 +1874,39 @@ class TopCheckoutGuardTests(unittest.TestCase):
         """`.claude/settings.json` の Bash の PreToolUse に登録してある。"""
         self.assertTrue(self._launch_line())
 
-    def _launch_line(self):
+    def _launch_line(self, script="top_checkout_guard.py"):
         settings = json.loads(
             (REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
         commands = [hook["command"] for entry in settings["hooks"]["PreToolUse"]
                     if entry["matcher"] == "Bash" for hook in entry["hooks"]
-                    if "scripts/hooks/top_checkout_guard.py" in hook["command"]]
+                    if f"scripts/hooks/{script}" in hook["command"]]
         self.assertEqual(len(commands), 1)
         return commands[0]
 
-    def _launch(self, project_dir, cwd, command="gh pr view 5"):
+    def _launch(self, project_dir, cwd, command="gh pr view 5", script="top_checkout_guard.py",
+                path=None):
         """settings の起動の行を bash で走らせ、`(exit code, 標準出力)` を返す。"""
         env = {key: value for key, value in os.environ.items()
                if key != "CLAUDE_PROJECT_DIR" and not key.startswith("GIT_")}
         if project_dir is not None:
             env["CLAUDE_PROJECT_DIR"] = project_dir
+        if path is not None:
+            env["PATH"] = path
         env["GIT_CEILING_DIRECTORIES"] = self.directory
         result = subprocess.run(
-            ["bash", "-c", self._launch_line()], cwd=cwd, env=env,
+            [shutil.which("bash"), "-c", self._launch_line(script)], cwd=cwd, env=env,
             input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
             capture_output=True, text=True, encoding="utf-8", timeout=60,
         )
         return result.returncode, result.stdout.strip()
+
+    def _without_python(self):
+        """git だけを置いた PATH。python3 が無い端末を作る。"""
+        bin_dir = Path(self.directory) / "gitonly"
+        bin_dir.mkdir(exist_ok=True)
+        if not (bin_dir / "git").exists():
+            (bin_dir / "git").symlink_to(shutil.which("git"))
+        return str(bin_dir)
 
     def test_launch_line_runs_guard_when_present(self):
         """上の checkout に guard があれば、その判定をそのまま返す（#986）。"""
@@ -1906,38 +1917,64 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output)["hookSpecificOutput"]["permissionDecision"], "deny")
 
-    LAUNCH_GH = ("gh pr view 5", "gh pr create", "x && gh issue close",
-                 "git status\ngh issue comment 5 --body x")
-    LAUNCH_NOT_GH = ("git status", "ghost", "github", "git log -- gh/x")
+    LAUNCH_COMMANDS = ("gh pr merge 5", "git status", "git -C top merge --ff-only origin/develop",
+                       '"g"h pr merge 5')
 
-    def test_launch_line_blocks_gh_without_guard(self):
-        """上の checkout に guard が無ければ、gh の語を含む command だけを exit 2 で止める（#986）。
+    def assertLaunchAsks(self, result):
+        code, output = result
+        self.assertEqual(code, 0)
+        decision = json.loads(output)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "ask")
+        self.assertIn("top_checkout_guard.py", decision["permissionDecisionReason"])
+        self.assertIn("origin/develop にそろえて", decision["permissionDecisionReason"])
 
-        #984 より前の branch に切り替えた上の checkout と、`$CLAUDE_PROJECT_DIR` が無く git も
-        失敗する（作業ツリーの外の cwd）場合。gh を含まない git は通し、上の checkout を戻せるようにする。
+    def test_launch_line_asks_when_guard_unavailable(self):
+        """guard が無い、`$R` が空、python3 が無いときは、command を読まずに ask を返す（#986）。
+
+        #984 より前の branch に切り替えた上の checkout、`$CLAUDE_PROJECT_DIR` が無く git も失敗する
+        （作業ツリーの外の cwd）場合、python3 の無い PATH。gh の有無で分けない。
         """
         bare = str(Path(self.directory) / "bare")
         os.mkdir(bare)
-        for name, project_dir in (("guard の無い上の checkout", bare), ("git が失敗する", None)):
-            for commands, code in ((self.LAUNCH_GH, 2), (self.LAUNCH_NOT_GH, 0)):
-                for command in commands:
-                    with self.subTest(case=name, command=command):
-                        self.assertEqual(self._launch(project_dir, bare, command), (code, ""))
-
-    def test_launch_line_blocks_gh_with_broken_guard(self):
-        """guard が import の前に例外で終わっても（exit 1）、gh を含む command は exit 2 で止める（#986）。"""
         self._top_at("trunk")
-        Path(self.hook).write_text("raise SystemExit(1)\n", encoding="utf-8")
-        for commands, code in ((self.LAUNCH_GH, 2), (self.LAUNCH_NOT_GH, 0)):
-            for command in commands:
-                with self.subTest(command=command):
-                    self.assertEqual(self._launch(self.top, self.work, command)[0], code)
+        for name, project_dir, cwd, path in (
+            ("guard の無い上の checkout", bare, bare, None),
+            ("git が失敗する", None, bare, None),
+            ("python3 が無い", self.top, self.work, self._without_python()),
+        ):
+            for command in self.LAUNCH_COMMANDS:
+                with self.subTest(case=name, command=command):
+                    self.assertLaunchAsks(self._launch(project_dir, cwd, command, path=path))
+
+    def test_publication_line_blocks_first(self):
+        """`$R` が空のときと python3 が無いときは、publication guard の起動の行が exit 2 で止める（#986）。
+
+        top_checkout_guard の起動の行の ask より、こちらの exit 2 が効く。
+        """
+        bare = str(Path(self.directory) / "bare")
+        os.mkdir(bare)
+        for name, project_dir, cwd, path in (
+            ("git が失敗する", None, bare, None),
+            ("python3 が無い", self.top, self.work, self._without_python()),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(
+                    self._launch(project_dir, cwd, script="publication_guard_hook.py", path=path)[0], 2)
+
+    def test_launch_line_asks_when_guard_fails(self):
+        """guard が 0 と 2 以外で終わったら、標準出力を捨てて ask を返す（#986）。"""
+        self._top_at("trunk")
+        for body in ("raise SystemExit(1)\n", "print('{}')\nraise SystemExit(1)\n"):
+            Path(self.hook).write_text(body, encoding="utf-8")
+            for command in self.LAUNCH_COMMANDS:
+                with self.subTest(body=body, command=command):
+                    self.assertLaunchAsks(self._launch(self.top, self.work, command))
 
     def test_launch_line_keeps_guard_block(self):
         """guard が自分で exit 2 を返したら、gh の語が無い command でも exit 2 のまま返す（#986）。"""
         self._top_at("trunk")
         Path(self.hook).write_text("raise SystemExit(2)\n", encoding="utf-8")
-        for command in self.LAUNCH_NOT_GH + ('"g"h pr merge 5',):
+        for command in self.LAUNCH_COMMANDS:
             with self.subTest(command=command):
                 self.assertEqual(self._launch(self.top, self.work, command)[0], 2)
 

@@ -54,7 +54,7 @@
           },
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; G=\"$R/scripts/hooks/top_checkout_guard.py\"; I=$(cat); h() { printf '%s' \"$I\" | grep -Eq '(^|[^A-Za-z0-9_-]|\\\\[nrt])gh([^A-Za-z0-9_/-]|$)'; [ $? -ne 1 ]; }; if [ -z \"$R\" ] || [ ! -f \"$G\" ] || ! command -v python3 >/dev/null 2>&1; then h || exit 0; echo 'Top checkout guard unavailable; gh denied' >&2; exit 2; fi; printf '%s' \"$I\" | python3 \"$G\"; c=$?; [ $c -eq 0 ] && exit 0; [ $c -eq 2 ] && exit 2; h || exit 0; exit 2",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; G=\"$R/scripts/hooks/top_checkout_guard.py\"; A() { printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"上の checkout の top_checkout_guard.py（gh の書き込みを止める hook）が、無いか走れなかったので、この呼び出しを確かめていない。上の checkout を git で origin/develop にそろえてから再実行する（例: git -C 上の checkout merge --ff-only origin/develop）（#986）。\"}}'; exit 0; }; if [ -z \"$R\" ] || [ ! -f \"$G\" ] || ! command -v python3 >/dev/null 2>&1; then A; fi; O=$(python3 \"$G\"); c=$?; [ $c -eq 0 ] || [ $c -eq 2 ] || A; [ -n \"$O\" ] && printf '%s\\n' \"$O\"; exit $c",
             "timeout": 30,
             "statusMessage": "hook を走らせる上の checkout が develop と同じかを確認"
           }
