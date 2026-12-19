@@ -465,6 +465,16 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDenied(command, contains=reason)
 
+    def test_help_as_an_option_value_does_not_skip_the_create_checks(self):
+        """値を取る option の直後の `--help`／`-h` で、作成の検査（1・2・4）が抜けない（#977）。"""
+        for command in (
+            "gh issue create --title --help",
+            "gh pr create --title -h",
+            "gh issue create -t --help",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="--project")
+
     def test_help_is_matched_only_as_a_whole_word(self):
         """`-h`の連結判定をしない。`-help`や`-hello`をhelpと読まない。
 
@@ -931,7 +941,8 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         self.assertDenied(self._pr(["firmware/esp32/src/a.rs"], **commits), "Review skipped")
 
     def test_gh_failure_is_denied(self):
-        self.assertDenied({"fail": True}, "確認できないまま通さない")
+        # 「確認できないまま通さない」は範囲の検査も出す。CodeRabbit の検査だけが出す文で見る（#977）。
+        self.assertDenied({"fail": True}, self.UNVERIFIABLE)
 
     def test_skip_environment_does_not_disable_this_check(self):
         """解除の手段を足さない。`DESKCAT_SKIP_GH_GUARD=1`でも止まる。"""
@@ -1291,6 +1302,9 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
     """受け入れ条件に未チェックが残るIssueをcloseさせない。"""
 
     CLOSE = "gh issue close 9"
+    # close と item-edit の検査だけが出す文（`_unverifiable_close`）。「確認できないまま通さない」は
+    # merge の前の検査も出すので、そちらで見ない（#977）。
+    UNVERIFIABLE = "受け入れ条件を満たしているかを確認できなかった"
     DONE_EDIT = ("gh project item-edit --id PVTI_x --project-id P --field-id F"
                  " --single-select-option-id 98236657")
     OPEN_BODY = "## 背景\nb\n\n## 受け入れ条件\n\n- [x] 済み\n- [ ] 残り1\n- [ ]\n\n## 検証\n- [ ] 範囲外\n"
@@ -1439,13 +1453,13 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
     def test_gh_failure_is_denied(self):
         for command in (self.CLOSE, self.DONE_EDIT):
             with self.subTest(command=command):
-                self.assertDenied({"fail": True}, command, "確認できないまま通さない")
+                self.assertDenied({"fail": True}, command, self.UNVERIFIABLE)
 
     def test_unreadable_responses_are_denied(self):
-        self.assertDenied({"issue": {"number": 9}}, self.CLOSE, "確認できないまま通さない")
-        self.assertDenied({"item": None}, self.DONE_EDIT, "確認できないまま通さない")
+        self.assertDenied({"issue": {"number": 9}}, self.CLOSE, self.UNVERIFIABLE)
+        self.assertDenied({"item": None}, self.DONE_EDIT, self.UNVERIFIABLE)
         self.assertDenied(
-            {"item": {"content": None}}, self.DONE_EDIT, "確認できないまま通さない"
+            {"item": {"content": None}}, self.DONE_EDIT, self.UNVERIFIABLE
         )
 
     def test_unexpected_error_in_the_close_checks_blocks(self):
@@ -1501,8 +1515,27 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
                 )
 
     def test_help_is_not_checked(self):
-        self.assertAllowed({"fail": True}, "gh issue close --help")
-        self.assertAllowed({"fail": True}, self.DONE_EDIT + " --help")
+        for command in (
+            "gh issue close --help",
+            "gh issue close -h",
+            "gh issue close 9 --help",
+            self.DONE_EDIT + " --help",
+            "gh project item-edit -h",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed({"fail": True}, command)
+
+    def test_help_as_an_option_value_is_checked(self):
+        """値を取る option の直後の `--help`／`-h` で、close と item-edit の検査が抜けない（#977）。"""
+        for command in (
+            "gh issue close 9 --comment --help",
+            "gh issue close 9 -c -h",
+            self.DONE_EDIT + " --text --help",
+            "gh project item-edit --id --help --project-id P --field-id F"
+            " --single-select-option-id 98236657",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied({"fail": True}, command, self.UNVERIFIABLE)
 
 
 class BranchBaseGuardTests(unittest.TestCase):

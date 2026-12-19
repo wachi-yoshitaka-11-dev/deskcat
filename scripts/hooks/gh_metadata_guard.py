@@ -36,11 +36,9 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 拒否されることを実測した。**`gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
 明示をCONTRIBUTINGが要求しているのに、**そのoption名を`--help`で確認できなかった。**
 
-**`gh pr merge`の前の検査（3・5・7）は、値の位置の`--help`／`-h`では抜けない**（#867）。
-値を取るoption（`MERGE_VALUE_OPTIONS`）の直後の語を値として読み、`-`で始まる語の直後の
-`--help`／`-h`もhelpと見なさない。**本当にhelpを求めても、`gh pr merge 7 --squash --help`は
-わざと止める**（optionの名前は`gh pr merge --help`で調べる）。作成とcloseの検査（1・2・4・6）は
-完全一致だけを見るので、`--title -h`のような値の`-h`でも抜ける。
+**どの検査も、値の位置の`--help`／`-h`では抜けない**（mergeの3・5・7は#867、ほかは#977）。
+`-`で始まる語の直後の`--help`／`-h`をhelpと見なさない。**本当にhelpを求めても、
+`gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
 **判定は字句だけで行う。**意味は判定しない。
 
@@ -276,10 +274,7 @@ TEMPLATE_OPTIONS = ("--template", "-T")
 # `gh pr merge`では`--subject`と`--body-file`の名前がそこにある。
 #
 # **完全一致だけを見る。**`_has_option`の連結判定を当てると`-hello`がhelpになる。
-# 代わりに、作成とcloseの検査（1・2・4・6）は`--title -h`のように値としての`-h`も拾い、
-# **その呼び出しは検査を抜ける**（CONTRIBUTINGの「取り切れていないもの」に載せる）。
-# **`gh pr merge`の前の検査（3・5・7）は抜けない。**`_is_help`へ`MERGE_VALUE_OPTIONS`を渡し、
-# 値を取るoptionの直後の語を値として読む（#867）。
+# `--title -h`のような値としての`-h`は、`_is_help`が`-`で始まる語の直後として除く（#867・#977）。
 HELP_OPTIONS = ("--help", "-h")
 
 
@@ -300,20 +295,18 @@ def _has_option(args, *names):
     return False
 
 
-def _is_help(args, value_options=None):
+def _is_help(args, value_options):
     """helpの表示だけを求める呼び出しかを返す。**完全一致だけを見る。**
 
-    `value_options`（値を取る option の一覧）を渡すと、次の2つを help と見なさない（#867）。
+    次の2つを help と見なさない（#867・#977）。
 
-    - 一覧の option の直後の語。値である（`--subject --help` の `--help` は件名）。
+    - `value_options`（値を取る option の一覧）の option の直後の語。値である
+      （`--subject --help` の `--help` は件名）。
     - `-` で始まる語の直後の `--help`／`-h`。一覧に無い option（`-st` のようにまとめた短い option を
       含む）が値を取るかを読み解かず、**検査を掛ける側に倒す。**`gh pr merge 7 --squash --help` も
-      help と見なさない（`gh pr merge --help` で調べれば済む）。
-
-    `value_options` を渡さない呼び出し（merge 以外の検査）は、今までどおり完全一致だけを見る。
+      help と見なさない（`gh pr merge --help` で調べれば済む）。値の位置の `--help` は必ず option の
+      語の直後に来るので、一覧が空でもこの箇条で抜けない（gh の option を読み解かない。#947）。
     """
-    if value_options is None:
-        return any(arg in HELP_OPTIONS for arg in args)
     previous = None
     index = 0
     while index < len(args):
@@ -586,7 +579,8 @@ def _check_base(args):
 
 
 def _check_create(subcommand, args):
-    if _is_help(args):
+    # 値を取る option の一覧は持たない。値の位置の`--help`は`_is_help`の`-`の箇条で除く（#977）。
+    if _is_help(args, ()):
         # helpの表示だけを求める呼び出しは何も作らない。**metadataを要求しない。**
         return
     _check_project(subcommand, args)
@@ -868,7 +862,7 @@ def _check_issue_close(args, global_repo):
 
     **確認できない場合もdenyする。**逃げ道は足さない（`DESKCAT_SKIP_GH_GUARD`も効かない）。
     """
-    if _is_help(args):
+    if _is_help(args, ISSUE_CLOSE_VALUE_OPTIONS):
         return
     if (
         _option_value(args, "--reason", "-r") == NOT_PLANNED_REASON
@@ -908,7 +902,8 @@ def _check_item_done(args):
     `Done`はIssueを自動closeする。Pull Request itemとDraft issueは対象外である。
     既にCLOSEDのIssueは、`Done`が閉じるものが無いため止めない。
     """
-    if _is_help(args):
+    # `_check_create`と同じく、一覧は持たない（#977）。
+    if _is_help(args, ()):
         return
     if _option_value(args, "--single-select-option-id") != STATUS_DONE_OPTION_ID:
         return
