@@ -45,8 +45,9 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 merge されていない版を規則として効かせない）。HEAD が `origin/develop` より進んでいる場合も、同じ理由で
 止める。比べるのは commit の SHA の一致だけで、branch の名前は見ない（detached HEAD でも、SHA が
 同じなら通す）。この file が無い branch（#984 より前）に切り替えた場合は、`.claude/settings.json` の
-起動の行が Bash の呼び出しをすべて exit 2 で止める（#986）。上の checkout を戻す git もセッションからは
-走らないので、人がセッションの外の端末で戻す。
+起動の行が、入力に `gh` の語（前が英数字・`_`・`-` でなく、後ろが英数字・`_`・`/`・`-` でない）を
+含む Bash の呼び出しを exit 2 で止める（#986）。この hook が 0 以外で終わったときも同じである。
+gh を含まない git は走るので、上の checkout は git で戻せる。
 
 **この file が linked worktree に置かれているとき（hook が上の checkout ではなく worktree の版で走って
 いるとき）は、照らさずに通す。**`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の

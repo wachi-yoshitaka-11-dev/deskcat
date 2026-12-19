@@ -1906,24 +1906,32 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output)["hookSpecificOutput"]["permissionDecision"], "deny")
 
-    def test_launch_line_blocks_without_guard(self):
-        """上の checkout に guard が無ければ、exit 0 で通さず exit 2 で止める（#986）。
+    LAUNCH_GH = ("gh pr view 5", "gh pr create", "x && gh issue close",
+                 "git status\ngh issue comment 5 --body x")
+    LAUNCH_NOT_GH = ("git status", "ghost", "github", "git log -- gh/x")
+
+    def test_launch_line_blocks_gh_without_guard(self):
+        """上の checkout に guard が無ければ、gh の語を含む command だけを exit 2 で止める（#986）。
 
         #984 より前の branch に切り替えた上の checkout と、`$CLAUDE_PROJECT_DIR` が無く git も
-        失敗する（作業ツリーの外の cwd）場合。gh を含まない command も止める。
+        失敗する（作業ツリーの外の cwd）場合。gh を含まない git は通し、上の checkout を戻せるようにする。
         """
         bare = str(Path(self.directory) / "bare")
         os.mkdir(bare)
         for name, project_dir in (("guard の無い上の checkout", bare), ("git が失敗する", None)):
-            for command in ("gh pr view 5", "git status"):
-                with self.subTest(case=name, command=command):
-                    self.assertEqual(self._launch(project_dir, bare, command)[0], 2)
+            for commands, code in ((self.LAUNCH_GH, 2), (self.LAUNCH_NOT_GH, 0)):
+                for command in commands:
+                    with self.subTest(case=name, command=command):
+                        self.assertEqual(self._launch(project_dir, bare, command), (code, ""))
 
-    def test_launch_line_blocks_broken_guard(self):
-        """guard が import の前に例外で終わっても（exit 1）、通さず exit 2 で止める（#986）。"""
+    def test_launch_line_blocks_gh_with_broken_guard(self):
+        """guard が import の前に例外で終わっても（exit 1）、gh を含む command は exit 2 で止める（#986）。"""
         self._top_at("trunk")
         Path(self.hook).write_text("raise SystemExit(1)\n", encoding="utf-8")
-        self.assertEqual(self._launch(self.top, self.work)[0], 2)
+        for commands, code in ((self.LAUNCH_GH, 2), (self.LAUNCH_NOT_GH, 0)):
+            for command in commands:
+                with self.subTest(command=command):
+                    self.assertEqual(self._launch(self.top, self.work, command)[0], code)
 
     def test_fetch_in_same_command_asks(self):
         """同じ command の中で git の fetch と gh を続けると、HEAD が同じでも ask にする（#986）。
