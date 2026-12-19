@@ -4,8 +4,9 @@
 The hook inspects literal CLI arguments and readable body files. Shell expansion,
 interactive editors, browser posts, and other clients need the manual command.
 Only gh calls found by `command_line.gh_calls` are scanned, including the words after a "gh"
-word that is not in command position (#977); the spelling "gh" is not an early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
-in `command_line.unreadable_command_reason`).
+word that is not in command position, except the forms `gh_calls` lets through (#977); the
+spelling "gh" is not an early exit. A segment where the hook cannot tell whether gh runs is
+asked (#983; the forms are in `command_line.unreadable_command_reason`).
 """
 
 import json

@@ -14,7 +14,8 @@ subcommandを位置で読む hook は、
 
 **`invocations`は、語がcommand位置にあるかを見る。**`echo git push`の`git`は呼び出しとして返さない。
 **`gh`を止める側の hook は、`gh_calls`でcommand位置でない`gh`の語の後ろも呼び出しとして検査する**（#977）。
-引数としての`gh`（`echo gh pr merge 5`）も検査するので、止める側に出る。
+redirect と global option を外した後の最初の語が、英数字と`_ . / : @ % + = , -`だけでできていて、
+`-`で始まらず、subcommand の形でないときだけ通す。それ以外は引数としての`gh`の後ろも検査するので、止める側に出る。
 
 **判定は字句だけで行う。**shellの意味論は再現しない。次は取れない。
 
@@ -430,7 +431,9 @@ def gh_calls(command):
     `invocations(command, "gh")`の呼び出しをすべて返し、加えて、command の位置でない`gh`の語の後ろも、
     段の終わりまでを呼び出しとして返す。`gh`の語は、shlex の後の語が`gh`か`/gh`で終わるものである。
     予約語・前置したredirect・前置語の option など、前に何があっても同じに扱い、前の語は読まない。
-    引数としての`gh`も呼び出しとして検査するので、止める側に出る。
+    ただし、redirect と global option を外した後の最初の語が、英数字と`_ . / : @ % + = , -`だけで
+    できていて、`-`で始まらず、subcommand の形でないとき（`_plain_argument`）と、何も続かないときは拾わない。
+    引数としての`gh`の後ろに subcommand の形の語などが続けば呼び出しとして検査するので、止める側に出る。
     記号とつながって1語になる`gh`（中括弧の展開・空白の無い置換など）は拾わない。
     止める側の hook だけが使う。「やった証拠」として数える側（`stop_claim_guard.py`）は使わない。
     """
@@ -440,9 +443,49 @@ def gh_calls(command):
         for head, args in _stages(tokens, "gh"):
             for index, token in enumerate(args):
                 rest = args[index + 1:]
-                if is_program(token, "gh") and all(rest != seen for seen, _ in found):
+                if (is_program(token, "gh") and not _plain_argument(rest)
+                        and all(rest != seen for seen, _ in found)):
                     found.append((rest, True))
     return found
+
+
+# 通す側の語に使える字。shell が別の語へ変えない字だけを並べる（#977）。
+PLAIN_WORD = re.compile(r"[A-Za-z0-9_./:@%+=,-]+")
+# redirect の語。数字（fd）と演算子の後ろに、行き先が続くこともある。
+REDIRECT = re.compile(r"\d*(?:&>>|&>|>>|>&|>\||<<<|<<|<>|<&|>|<)(.*)", re.S)
+
+
+def _without_redirects(args):
+    """bash が gh に渡す前に外す redirect を、`args`から外して返す（#977）。
+
+    redirect は語のどこにでも置ける。演算子だけの語は、次の語（行き先）も一緒に外す。
+    """
+    out = []
+    skip_target = False
+    for word in args:
+        if skip_target:
+            skip_target = False
+            continue
+        match = REDIRECT.fullmatch(word)
+        if match:
+            skip_target = match.group(1) == ""
+            continue
+        out.append(word)
+    return out
+
+
+def _plain_argument(rest):
+    """command の位置でない`gh`の語の後ろを、呼び出しとして拾わずに通すかを返す（#977）。
+
+    redirect と global option を外した後の最初の語が、英数字と`_ . / : @ % + = , -`だけでできていて、
+    `-`で始まらず、subcommand の形でないときだけ通す。何も残らないときも通す。
+    """
+    rest = skip_global_options(_without_redirects(rest), "gh")
+    if not rest:
+        return True
+    word = rest[0]
+    return (PLAIN_WORD.fullmatch(word) is not None and not word.startswith("-")
+            and not SUBCOMMAND_WORD.fullmatch(word))
 
 
 # command の位置でない`gh`の語から拾った呼び出しを止めるとき、理由の後ろに足す文（#977）。

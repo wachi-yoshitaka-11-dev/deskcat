@@ -41,8 +41,9 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
 **判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.gh_calls`が拾った`gh`の
-呼び出しだけで（command の位置でない`gh`の語の後ろも含む。#977）、`gh`の綴りでは先に抜けない。
-gh かを字句で決められない段があれば、skip の指定に関わらず ask にする（#983。その段の形は`command_line.unreadable_command_reason`が持つ）。
+呼び出しだけで（command の位置でない`gh`の語の後ろも含む。通す形は`gh_calls`が持つ。#977）、
+`gh`の綴りでは先に抜けない。gh かを字句で決められない段があれば、skip の指定に関わらず ask にする
+（#983。その段の形は`command_line.unreadable_command_reason`が持つ）。
 
 5. `gh pr merge`の対象Pull Requestが慎重に扱うpath（`REVIEW_TARGET_PREFIXES`・
    `REVIEW_TARGET_FILES`。一覧はCONTRIBUTINGの「慎重に扱う path」と同じ）を含むのに、

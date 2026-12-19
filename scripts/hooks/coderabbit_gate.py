@@ -23,7 +23,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
    **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
    `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.gh_calls`が拾った
-   `gh`の呼び出しだけで（command の位置でない`gh`の語の後ろも含む。#977）、`gh`の綴りでは先に抜けない。
+   `gh`の呼び出しだけで（command の位置でない`gh`の語の後ろも含む。通す形は`gh_calls`が持つ。#977）、
+   `gh`の綴りでは先に抜けない。
 
 **`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
 https://code.claude.com/docs/en/permission-modes は、hookによる`ask`には

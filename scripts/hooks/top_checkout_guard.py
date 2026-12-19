@@ -17,9 +17,10 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 置き場所で決まる。
 
 止め方は次のとおり。どれも、command に `gh` の呼び出しがあるときだけ照らす。`gh` の呼び出しは
-`command_line.gh_calls` で拾う（command の位置でない `gh` の語の後ろも含む。#977）。止める理由になった呼び出しが
-どれも command の位置でない `gh` の語から拾ったものなら、理由の後ろに書き直し方の文を足す。この hook が走れないときの
-起動の行の動きは、後の「この file が無い」の段落にある。
+`command_line.gh_calls` で拾う（command の位置でない `gh` の語の後ろも含む。通す形は `gh_calls` が
+持つ。#977）。止める理由になった呼び出しが、どれも command の位置でない `gh` の語から拾ったものなら、
+理由の後ろに書き直し方の文を足す。この hook が走れないときの起動の行の動きは、後の「この file が無い」の
+段落にある。
 
 1. 上の checkout の HEAD が `origin/develop` と同じなら、何もしない。
 2. 違うとき、既存の hook が書き込みとして見分けている組（`gh_metadata_guard.GUARDED_SUBCOMMANDS`
