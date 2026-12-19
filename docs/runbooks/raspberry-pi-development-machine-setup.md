@@ -1,9 +1,6 @@
 # Raspberry Pi開発端末Setup
 
-> 状態: 1節から4節を対象のRaspberry Pi Zero Wで実行済み（2節のGitは#8の範囲外として未導入）
-> 更新: 2026-08-15 1節へfloat ABIの判定手順を追加（[#62](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/62)）
-> 更新: 2026-08-17 [#8](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/8) の実機作業で1節から4節を実行した。**float ABIの判定手順は実機で判別できた**（手段6つが一致）。記録は [Version Record](../toolchains/version-records/2026-08-17-pi-direct-build-native.md)。**5節（cross compilation）は保留のまま、依存を持つbuildは未測定である**。この更新は[PR #144](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/144)として2026-08-19に`develop`へmergeした
-> 更新: 2026-08-27 依存を持つcrateのbuild、lint、testを2026-08-26に実測し、**5節の保留を解いた。cross compilationは採らない**（[#11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11)）。正本は [Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#cross-compilationへ移る条件) であり、判断を覆す条件も同節にある
+> 前の版の状態と更新の記録は [消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/c78cfa8161b122bf92d0e211345f410e4dfcfda0/docs/runbooks/raspberry-pi-development-machine-setup.md) にある。
 > 適用範囲: Raspberry Pi RuntimeとRaspberry Pi Direct Build profile
 
 ## 目的
@@ -92,7 +89,7 @@ od -An -tx1 -j 36 -N 4 /bin/sh
 - これらの bit は executable file header（`e_type` が `ET_EXEC` または `ET_DYN`）にのみ設定される。object file や一部の library では判定に使えないため、判定対象には `/bin/sh` のような実行可能ファイルを選ぶ。
 - `file` は float ABI を語として出力しない。`interpreter` の path だけが手掛かりであり、interpreter を持たない静的 link binary では判断できない。その場合は `readelf -h` または `od` を使う。**`file` には `-L` が要る。**`file` は既定で symbolic link を追跡せず、対象が symlink だと `symbolic link to dash` のように link 自体を報告して interpreter を出さない（Linux x86_64 の `file` 5.41 で実測した）。`readelf` と `od` は path を開くため link を追跡し、`-L` に相当する option は要らない。
 - `readelf -A` の `Tag_ABI_FP_*` は hard-float と soft-float の**両方に出力される**ため、判定に使わない。判定に使うのは `Tag_ABI_VFP_args`（[Addenda32](https://github.com/ARM-software/abi-aa/blob/main/addenda32/addenda32.rst) の tag 28）だけである。
-- **hard-float であることと Armv6 であることは別の条件である。**`readelf -A` の `Tag_CPU_arch` を併せて記録する。ただし **`Tag_CPU_arch` は ELF の build attribute であり、その binary が要求する命令セットを示す。物理 CPU を測定した値ではない。**物理 CPU の確認は board model と SoC の公式情報で行う（[Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#arm-unknown-linux-gnueabihf-を適用してよい条件) の条件 4 と 5）。
+- `readelf -A` の `Tag_CPU_arch` を併せて記録する（[Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#arm-unknown-linux-gnueabihf-を適用してよい条件) の条件 5）。
 
 判定に使う出力の形は次である。
 
@@ -112,13 +109,7 @@ Flags:                             0x5000200, Version5 EABI, soft-float ABI
       [Requesting program interpreter: /lib/ld-linux.so.3]
 ```
 
-> **この節の出力例の出所。**Raspberry Pi 実機の出力ではない。Linux x86_64 の端末（`readelf` は GNU binutils 2.38）で、配布 package から取り出した binary を読んで得た出力である。検体は Raspbian の `coreutils_8.32-4_armhf.deb`、Debian の `coreutils_9.7-3_armhf.deb`、Debian の `coreutils_9.7-3_armel.deb` の 3 種で、armel を soft-float の対照に使った。package の `Architecture` field と ELF の float ABI が対応することも同時に確認した。確認日は 2026-08-15 である。
->
-> このとき `Tag_CPU_arch` は、同じ armhf でも Raspbian の検体が `v6`、Debian の検体が `v7` であった。**hard-float であることは Armv6 であることを意味しない。**この値は各 distribution が想定する baseline であり、**動かす CPU の値ではない。**
->
-> **2026-08-17 に実機で確認した。**[#8](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/8) の作業で対象の Raspberry Pi Zero W 上で手段 A・B・C をすべて実行し、**6 つの手段が hard-float で一致した。**`Tag_ABI_VFP_args` は判定表が hard と定める `VFP registers` そのもので、「判定不能」に当たる値ではなかった。`Tag_CPU_arch` は `v6` で、上の Raspbian 検体と同じである。実出力は [Version Record](../toolchains/version-records/2026-08-17-pi-direct-build-native.md) にある。**この手順が実機で判別できることを確認したのは、この 1 機体の 1 回である。**
->
-> **実機で現れた読み違えの罠。**この機体の `/proc/cpuinfo` は `CPU architecture: 7` と表示する。**これを Armv7 と読んではならない。**同 file の `CPU part: 0xb76` は ARM1176JZF-S であり Armv6 である。**この行は上の判定表にも `Tag_CPU_arch` にも関係しない。**物理 CPU の根拠は board model と SoC の公式情報に置く（[Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#arm-unknown-linux-gnueabihf-を適用してよい条件) の条件 4）。
+> この節の出力例の出所と、2026-08-17 の実機での確認は [消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/c78cfa8161b122bf92d0e211345f410e4dfcfda0/docs/runbooks/raspberry-pi-development-machine-setup.md#float-abiの判定) にある。実機の実出力は [2026-08-17 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-17-pi-direct-build-native.md) にある。
 
 ### ABIを判別できなかったとき
 
@@ -135,7 +126,7 @@ Flags:                             0x5000200, Version5 EABI, soft-float ABI
 - 候補 target を適用せず、先へ進まない（3節の停止規則と同じ扱いとする）。
 - 得た出力を、匿名化したうえで [#62](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/62) と [#8](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/8) へ記録する。判別できなかったこと自体を、手段と出力つきで残す。
 - **確定させる所有者は [#8](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/8) である。**記録だけして2節以降へ進まない。
-- [Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#候補-toolchain) の「候補 toolchain」表を書き換えない。**同表の `確定` は 2026-08-17 に検証した 1 機体についての記録であり、判別できなかった機体へ引き継げない。**その機体では候補 target を適用せず、判別できなかったことを手段と出力つきで記録する。
+- [Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#候補-toolchain) の「候補 toolchain」表を書き換えない。
 
 ## 2. Native build事前要件
 
@@ -166,7 +157,7 @@ cc --version
 
 `rustc -Vv` の `host` が OS と ABI に一致しない場合は先へ進まない。一致は次で判定する。
 
-- host triple の ABI 部分が `gnueabihf` なら hard-float、`gnueabi` なら soft-float を意味する（[Rust Arm Linux targets](https://doc.rust-lang.org/rustc/platform-support/arm-linux.html) の ABI Component）。1節で判定した float ABI と突き合わせる。**eabihf の実行物は eabi の system では正しく動作しない。**
+- host triple の ABI 部分が `gnueabihf` なら hard-float、`gnueabi` なら soft-float を意味する（[Rust Arm Linux targets](https://doc.rust-lang.org/rustc/platform-support/arm-linux.html) の ABI Component）。1節で判定した float ABI と突き合わせる。
 - host triple の architecture 部分を `readelf -A` の `Tag_CPU_arch` と突き合わせる。同資料では `arm` が Armv6、`armv7` が Armv7 に対応する。**`uname -m` は kernel 側の値であり、userspace の architecture を示すとは限らないため参考にとどめる。**
 - 突き合わせた結果が食い違う場合は、1節の[ABIを判別できなかったとき](#abiを判別できなかったとき)と同じ扱いにする。rustup が選んだ host を根拠に ABI を確定しない。
 
@@ -188,7 +179,6 @@ project workspace 生成後は、root で合意した format、lint、unit test�
 
 ## 5. Cross compilationの判断
 
-**2026-08-27 に cross compilation を採らないと決定した。**移行条件 4 つを実測し、いずれも当たらない。
 判断と、それを覆す条件は [Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#cross-compilationへ移る条件) が正本である。**ここへ再掲しない。**
 
 下の一覧は、**覆す条件に当たって導入することになった場合**に確定すべき項目である。
@@ -228,9 +218,8 @@ native build の計測前に cross compilation を導入しない。導入する
 
 ## 公式資料
 
+[Raspberry Pi Rust Toolchain](../toolchains/raspberry-pi-rust-toolchain.md#公式資料) の一覧のほか、次がある。
+
 - [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/)
 - [ELF for the Arm Architecture (AAELF32)](https://github.com/ARM-software/abi-aa/blob/main/aaelf32/aaelf32.rst) — `EF_ARM_ABI_FLOAT_HARD` と `EF_ARM_ABI_FLOAT_SOFT`
 - [Addenda to the ABI for the Arm Architecture](https://github.com/ARM-software/abi-aa/blob/main/addenda32/addenda32.rst) — build attribute `Tag_ABI_VFP_args`
-- [Rust platform support](https://doc.rust-lang.org/rustc/platform-support.html)
-- [Rust Arm Linux targets](https://doc.rust-lang.org/rustc/platform-support/arm-linux.html)
-- [Rustup installation](https://rustup.rs/)
