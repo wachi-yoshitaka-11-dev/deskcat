@@ -3,6 +3,9 @@
 
 The hook inspects literal CLI arguments and readable body files. Shell expansion,
 interactive editors, browser posts, and other clients need the manual command.
+Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
+early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
+in `command_line.unreadable_command_reason`).
 """
 
 import json
@@ -25,8 +28,12 @@ POST_COMMANDS = {
 
 
 def deny(reason: str) -> None:
+    decide(reason, "deny")
+
+
+def decide(reason: str, decision: str) -> None:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
-        "permissionDecision": "deny", "permissionDecisionReason": reason}}))
+        "permissionDecision": decision, "permissionDecisionReason": reason}}))
     raise SystemExit(0)
 
 
@@ -152,8 +159,7 @@ def main() -> int:
     command = command_line.command_from(payload)
     if command is None:
         deny("Publication scan hook command cannot be read")
-    if "gh" not in command:
-        return 0
+    # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
     try:
         for args in command_line.invocations(command, "gh"):
             texts = _texts(args)
@@ -171,6 +177,9 @@ def main() -> int:
                          ". The detected value is hidden; run scripts/check_publication.py on the body.")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
+    reason = command_line.unreadable_command_reason(command)
+    if reason:
+        decide(reason, "ask")
     return 0
 
 

@@ -21,7 +21,9 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    `Review stopped after lock loss`だけのとき**で、この場合は下の`ask`に戻る。
 3. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
-   **判定できないことを素通りにしない。**
+   **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
+   `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.invocations`が拾った
+   `gh`の呼び出しだけで、`gh`の綴りでは先に抜けない。
 
 **`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
 https://code.claude.com/docs/en/permission-modes は、hookによる`ask`には
@@ -577,13 +579,9 @@ def main():
         # **判定は`command_line.command_from`が持つ。**5本のhookへ複製しない（#242）。
         _note("hookの入力からcommandを取り出せなかったため判定できない")
         return 0
+    # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
+    # （`"g"h pr comment`も bash は gh として実行する。#983）。
     pending_ask = _outside_gh_reason(command)
-    if "gh" not in command:
-        # 全Bash呼び出しでこのhookが走る。`if`条件でBash(gh *)へ絞ると
-        # `cd x && gh pr comment`が素通りするため、絞らずここで安く抜ける。
-        if pending_ask:
-            _emit_ask(pending_ask)
-        return 0
     # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える（#963）。
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
@@ -610,6 +608,8 @@ def main():
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
+    # gh の呼び出しの理由（full review など）を隠さないよう、決められない段の理由は後に回す（#983）。
+    pending_ask = pending_ask or command_line.unreadable_command_reason(command)
     if pending_ask:
         _emit_ask(pending_ask)
     return 0
