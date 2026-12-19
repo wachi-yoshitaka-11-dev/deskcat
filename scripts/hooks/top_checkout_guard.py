@@ -17,9 +17,10 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 置き場所で決まる。
 
 止め方は次のとおり。どれも、command に `gh` の呼び出しがあるときだけ照らす。`gh` の呼び出しは
-`command_line.gh_calls` で拾う（command の位置でない `gh` の語の後ろも含む。通す形は `gh_calls` が
-持つ。#977）。止める理由になった呼び出しが、どれも command の位置でない `gh` の語から拾ったものなら、
-理由の後ろに書き直し方の文を足す。この hook が走れないときの起動の行の動きは、後の「この file が無い」の
+`command_line.gh_calls` で拾う（command の位置でない `gh` の語の後ろも含む。#977）。止める理由になった
+呼び出しが、どれも command の位置でない `gh` の語から拾ったものなら、理由の後ろに書き直し方の文を足す。
+書き込みと見分けた呼び出しが、どれも gh の呼び出しかを決められない印（`command_line.UNSURE`）なら、
+下の2の deny を、同じ理由の ask にする。この hook が走れないときの起動の行の動きは、後の「この file が無い」の
 段落にある。
 
 1. 上の checkout の HEAD が `origin/develop` と同じなら、何もしない。
@@ -228,10 +229,12 @@ def _remedy(head, trunk, git):
 
 
 def _gh_calls(command):
-    """`gh` の呼び出しを拾い、`(呼び出しがあるか, 書き込みと見分けたものがあるか, 理由に足す文)` を返す。
+    """`gh` の呼び出しを拾い、`(呼び出しがあるか, 書き込みの印, 理由に足す文)` を返す。
 
-    足す文は、止める理由になる呼び出し（書き込みがあればそれ、無ければすべて）が、どれも command の
-    位置でない `gh` の語から拾ったものなら `command_line.LOOSE_GH_HINT`、そうでなければ空である（#977）。
+    書き込みの印は、書き込みと見分けた呼び出しが無ければ `False`、`command_line.UNSURE` の印のものだけなら
+    `UNSURE`（止める理由を ask で示す）、それ以外は `True` である。足す文は、止める理由になる呼び出し
+    （書き込みがあればそれ、無ければすべて）の印から `command_line.loose_hint` で決める。どれかが
+    command の位置の呼び出しなら空、どれかが `True` の印なら `UNSURE` の文を付けない（#977）。
     """
     calls = [(command_line.skip_global_options(args, "gh"), loose)
              for args, loose in command_line.gh_calls(command)]
@@ -242,7 +245,11 @@ def _gh_calls(command):
                if command_line.gh_misplaced_option_hides(args, writes)
                or command_line.gh_command_head(args) in writes]
     decisive = written or [loose for _, loose in calls]
-    return True, bool(written), command_line.LOOSE_GH_HINT if all(decisive) else ""
+    mark = (False if not all(decisive)
+            else command_line.UNSURE if all(m == command_line.UNSURE for m in decisive) else True)
+    write = (False if not written
+             else command_line.UNSURE if all(m == command_line.UNSURE for m in written) else True)
+    return True, write, command_line.loose_hint(mark)
 
 
 def _fetches(command):
@@ -278,7 +285,7 @@ def _main():
         return 0
     remedy = _remedy(head, trunk, git)
     if write:
-        _decide("deny", remedy + hint)
+        _decide("ask" if write == command_line.UNSURE else "deny", remedy + hint)
     _decide("ask", remedy + " この gh の呼び出しは書き込みと見分けていないが、読みと書きを"
             "この hook では区別しないので確認する。" + hint)
 

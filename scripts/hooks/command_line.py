@@ -14,13 +14,14 @@ subcommandを位置で読む hook は、
 
 **`invocations`は、語がcommand位置にあるかを見る。**`echo git push`の`git`は呼び出しとして返さない。
 **`gh`を止める側の hook は、`gh_calls`でcommand位置でない`gh`の語の後ろも呼び出しとして検査する**（#977）。
-redirect と global option を外した後の最初の語が、英数字と`_ . / : @ % + = , -`だけでできていて、
-`-`で始まらず、subcommand の形でないときだけ通す。それ以外は引数としての`gh`の後ろも検査するので、止める側に出る。
+redirect と global option を外した後の最初の語が subcommand の形か`-`で始まるなら、今の検査で決める。
+それ以外の語なら gh の呼び出しかを決められないので、止める理由を元の理由のまま ask で示す。
 
 **判定は字句だけで行う。**shellの意味論は再現しない。次は取れない。
 
 - alias、shell function、変数展開経由の呼び出し
 - command位置でない`git`の語（予約語・前置したredirect・前置語のoption・`xargs`の後ろ。`gh`は`gh_calls`が拾う）
+- `xargs`で引数をstdinから渡す`gh`（後ろに語の無い`gh`は拾わない）
 - `sh -c '...'`の内側
 - 記号とつながって1語になる`git`／`gh`（`(`／`)`／`&`の前後に空白が無い形、中括弧の展開、空白の無い置換）
 
@@ -426,16 +427,16 @@ def invocations(command, program, glued_separators=True):
 
 
 def gh_calls(command):
-    """検査する`gh`の呼び出しを、`(後ろの語, command の位置でない語から拾ったか)`で返す（#977）。
+    """検査する`gh`の呼び出しを、`(後ろの語, 印)`で返す（#977）。
 
-    `invocations(command, "gh")`の呼び出しをすべて返し、加えて、command の位置でない`gh`の語の後ろも、
-    段の終わりまでを呼び出しとして返す。`gh`の語は、shlex の後の語が`gh`か`/gh`で終わるものである。
+    `invocations(command, "gh")`の呼び出しをすべて返し（印は`False`）、加えて、command の位置でない`gh`の
+    語の後ろを、段の終わりまで呼び出しとして返す。`gh`の語は、shlex の後の語が`gh`か`/gh`で終わるものである。
     予約語・前置したredirect・前置語の option など、前に何があっても同じに扱い、前の語は読まない。
-    ただし、redirect と global option を外した後の最初の語が、英数字と`_ . / : @ % + = , -`だけで
-    できていて、`-`で始まらず、subcommand の形でないとき（`_plain_argument`）と、何も続かないときは拾わない。
-    引数としての`gh`の後ろに subcommand の形の語などが続けば呼び出しとして検査するので、止める側に出る。
-    記号とつながって1語になる`gh`（中括弧の展開・空白の無い置換など）は拾わない。
-    止める側の hook だけが使う。「やった証拠」として数える側（`stop_claim_guard.py`）は使わない。
+    redirect と global option を外した後に何も残らないときは返さない。
+    印は、残った最初の語が subcommand の形か`-`で始まるなら`True`（今の検査で決める）、
+    それ以外なら`UNSURE`（gh の呼び出しかを決められない。hook は止める理由を、元の理由のまま ask で示す）。
+    記号とつながって1語になる`gh`（中括弧の展開・空白の無い置換など）と、`xargs`で引数を stdin から
+    渡す`gh`は拾わない。止める側の hook だけが使う。「やった証拠」として数える側（`stop_claim_guard.py`）は使わない。
     """
     found = [(args, False) for args in invocations(command, "gh")]
     for segment in segments(command):
@@ -443,14 +444,14 @@ def gh_calls(command):
         for head, args in _stages(tokens, "gh"):
             for index, token in enumerate(args):
                 rest = args[index + 1:]
-                if (is_program(token, "gh") and not _plain_argument(rest)
-                        and all(rest != seen for seen, _ in found)):
-                    found.append((rest, True))
+                first = skip_global_options(_without_redirects(rest), "gh")[:1]
+                if is_program(token, "gh") and first and all(rest != seen for seen, _ in found):
+                    found.append((rest, True if _decidable(first[0]) else UNSURE))
     return found
 
 
-# 通す側の語に使える字。shell が別の語へ変えない字だけを並べる（#977）。
-PLAIN_WORD = re.compile(r"[A-Za-z0-9_./:@%+=,-]+")
+# `gh_calls`の印。command の位置でない`gh`の語の後ろの最初の語から、gh の呼び出しかを決められない（#977）。
+UNSURE = "unsure"
 # redirect の語。数字（fd）と演算子の後ろに、行き先が続くこともある。
 REDIRECT = re.compile(r"\d*(?:&>>|&>|>>|>&|>\||<<<|<<|<>|<&|>|<)(.*)", re.S)
 
@@ -474,23 +475,23 @@ def _without_redirects(args):
     return out
 
 
-def _plain_argument(rest):
-    """command の位置でない`gh`の語の後ろを、呼び出しとして拾わずに通すかを返す（#977）。
-
-    redirect と global option を外した後の最初の語が、英数字と`_ . / : @ % + = , -`だけでできていて、
-    `-`で始まらず、subcommand の形でないときだけ通す。何も残らないときも通す。
-    """
-    rest = skip_global_options(_without_redirects(rest), "gh")
-    if not rest:
-        return True
-    word = rest[0]
-    return (PLAIN_WORD.fullmatch(word) is not None and not word.startswith("-")
-            and not SUBCOMMAND_WORD.fullmatch(word))
+def _decidable(word):
+    """command の位置でない`gh`の語の後ろの最初の語から、今の検査で決められるかを返す（#977）。"""
+    return SUBCOMMAND_WORD.fullmatch(word) is not None or word.startswith("-")
 
 
 # command の位置でない`gh`の語から拾った呼び出しを止めるとき、理由の後ろに足す文（#977）。
 LOOSE_GH_HINT = ("（この gh は command の位置にない語から呼び出しとして拾った。"
                  "呼び出しでないなら、gh を後ろの語と一緒に1つの引用符で包めば拾わない。#977）")
+UNSURE_NOTE = ("（gh の呼び出しかを決められないので、止める理由を ask で示した。"
+               "許すと、この gh の呼び出しは、hook の検査（merge の前の検査など）を受けずに走る。#977）")
+
+
+def loose_hint(mark):
+    """`gh_calls`の印に合わせて、止める理由の後ろに足す文を返す（#977）。"""
+    if not mark:
+        return ""
+    return LOOSE_GH_HINT + (UNSURE_NOTE if mark == UNSURE else "")
 
 
 def _invocations_in(command, program):

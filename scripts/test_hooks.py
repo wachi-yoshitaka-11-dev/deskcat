@@ -4270,19 +4270,9 @@ class GhWordOutsideCommandPositionTests(unittest.TestCase):
                 with self.subTest(script=script, command=command):
                     self.assertEqual(_invoke(script, command), (0, None))
 
-    def test_expanded_or_redirected_word_after_gh_word_is_checked(self):
-        """gh の語の後ろの最初の語が、ただの字の語でなければ拾い、3つの hook が止める。
-
-        redirect と global option は外してから見る。展開の字・redirect の記号・そのほかの記号を含む語は拾う側に入る。
-        """
+    def test_redirect_and_global_option_after_gh_word_are_skipped(self):
+        """gh の語の後ろの redirect と global option は外して見る。後ろが subcommand なら、3つの hook が止める。"""
         for command in (
-            'timeout 5 gh "$X" merge 5',
-            "timeout 5 gh $(printf pr) merge 5",
-            "timeout 5 gh {pr,} merge 5",
-            "timeout 5 gh `echo pr` merge 5",
-            "timeout 5 gh p? merge 5",
-            "timeout 5 gh p!r merge 5",
-            "timeout 5 gh pr>x merge 5",
             "timeout 5 gh &>/dev/null pr merge 5",
             "timeout 5 gh >|x pr merge 5",
             "timeout 5 gh <<<x pr merge 5",
@@ -4299,18 +4289,51 @@ class GhWordOutsideCommandPositionTests(unittest.TestCase):
                     self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
                     self.assertTrue(_reason(output).endswith(command_line.LOOSE_GH_HINT))
 
-    def test_plain_word_after_gh_word_passes(self):
-        """後ろの最初の語がただの字で subcommand の形でないとき、何も続かないときは、3つの hook とも通す。"""
+    def test_undecidable_word_after_gh_word_asks(self):
+        """gh の語の後ろの最初の語が subcommand の形でも `-` でもなければ、3つの hook が止める理由を ask で示す。"""
         for command in (
+            'timeout 5 gh "$X" merge 5',
+            "timeout 5 gh $(printf pr) merge 5",
+            "timeout 5 gh {pr,} merge 5",
+            "timeout 5 gh `echo pr` merge 5",
+            "timeout 5 gh p? merge 5",
+            "timeout 5 gh p!r merge 5",
+            "timeout 5 gh pr>x merge 5",
+            "sudo -E gh Merge 5",
+            "timeout 9 gh pr_merge 5",
             "grep -rn gh scripts/",
-            "rg -n gh README.md",
-            "grep gh Makefile",
-            "grep gh -r .",
+            "grep -n gh scripts/hooks/*.py",
+            'grep gh "my file.txt"',
+        ):
+            for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                with self.subTest(script=script, command=command):
+                    code, output = _invoke(script, command)
+                    self.assertEqual(code, 0)
+                    self.assertIsNotNone(output, f"通してしまった: {command}")
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+                    self.assertTrue(_reason(output).endswith(
+                        command_line.LOOSE_GH_HINT + command_line.UNSURE_NOTE))
+
+    def test_ask_keeps_the_reason_of_the_check(self):
+        """ask の理由は、同じ hook が command の位置の同じ引数に出す deny の理由をそのまま含み、許すと検査を受けずに走る旨の1文を含む。"""
+        for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+            with self.subTest(script=script):
+                _, denied = _invoke(script, "gh pr>x merge 5")
+                _, asked = _invoke(script, "timeout 5 gh pr>x merge 5")
+                self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertEqual(asked["hookSpecificOutput"]["permissionDecision"], "ask")
+                self.assertIn(_reason(denied), _reason(asked))
+                self.assertIn("許すと、この gh の呼び出しは、hook の検査（merge の前の検査など）を受けずに走る",
+                              _reason(asked))
+
+    def test_gh_word_with_no_word_after_it_passes(self):
+        """redirect を外した後ろに語の無い gh の語（stdin から引数を渡す xargs の gh を含む）は、3つの hook とも通す。"""
+        for command in (
             "command -v gh >/dev/null",
             "brew install gh 2>&1",
             "echo gh > out.txt",
             "echo gh",
-            "echo gh hello",
+            "printf '%s\\n' 5 | xargs gh",
         ):
             for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
                 with self.subTest(script=script, command=command):
@@ -4327,6 +4350,8 @@ class GhWordOutsideCommandPositionTests(unittest.TestCase):
         self.assertEqual(command_line.gh_calls("echo gh 2>/dev/null pr view"),
                          [(["2>/dev/null", "pr", "view"], True)])
         self.assertEqual(command_line.gh_calls("echo gh > out.txt"), [])
+        self.assertEqual(command_line.gh_calls("grep gh Makefile"),
+                         [(["Makefile"], command_line.UNSURE)])
 
 
 class GlobalOptionTests(unittest.TestCase):

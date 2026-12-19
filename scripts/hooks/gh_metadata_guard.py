@@ -41,7 +41,7 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
 **判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.gh_calls`が拾った`gh`の
-呼び出しだけで（command の位置でない`gh`の語の後ろも含む。通す形は`gh_calls`が持つ。#977）、
+呼び出しだけで（command の位置でない`gh`の語の後ろも含む。決められない語が続けば、止める理由を ask で示す。#977）、
 `gh`の綴りでは先に抜けない。gh かを字句で決められない段があれば、skip の指定に関わらず ask にする
 （#983。その段の形は`command_line.unreadable_command_reason`が持つ）。
 
@@ -233,11 +233,26 @@ def _deny(reason):
 
 # 検査している呼び出しを command の位置でない`gh`の語から拾ったとき、理由の後ろに足す文（#977）。
 _hint = ""
+# 検査している呼び出しが`command_line.UNSURE`の印のとき真。止める理由を ask で示す（#977）。
+_unsure = False
+
+
+class _AskLater(BaseException):
+    """`_unsure`の呼び出しを止める理由。`main`が受け、残りの呼び出しを検査してから ask で示す（#977）。
+
+    検査の`except Exception`に受けられないよう、`SystemExit`と同じく`BaseException`から作る。
+    """
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
 
 
 def _decide(reason, decision):
     """PreToolUse hookの判定（`deny`か`ask`）を出力して終了する。"""
     reason += _hint
+    if _unsure:
+        raise _AskLater(reason)
     json.dump(
         {
             "hookSpecificOutput": {
@@ -1268,64 +1283,74 @@ def _main():
         return 0
     # **検査するのは`gh_calls`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。command の位置でない`gh`の語の後ろも検査する（#977）。
-    global _hint
+    global _hint, _unsure
+    later = None
     for args, loose in command_line.gh_calls(command):
-        _hint = command_line.LOOSE_GH_HINT if loose else ""
-        # **subcommandより前のglobal optionを外す。**外さないと`gh --repo o/r pr create`の
-        # ように1語足すだけで検査が抜ける（#325で実測）。
-        global_repo = (
-            command_line.global_option_value(args, "gh", "--repo")
-            or command_line.global_option_value(args, "gh", "-R")
-        )
-        args = command_line.skip_global_options(args, "gh")
-        hidden = command_line.gh_misplaced_option_hides(args, GUARDED_SUBCOMMANDS)
-        if hidden:
-            # **skipの指定に関わらず止める。**解除の手段を足さない（#873）。
-            _deny(command_line.gh_misplaced_option_reason(hidden))
-        # 別名（`gh pr new`）は、元の組として検査する（#873）。
-        head = command_line.gh_command_head(args)
-        if head in CREATE_SUBCOMMANDS:
-            try:
-                if not skip:
-                    _check_create(head, args[2:])
-            except Exception as error:
-                # merge と close／item-edit と同じく、予想しない例外で exit 1 になって検査を
-                # しないまま通らないよう、分類を出して exit 2 で止める（#833）。同じ command で
-                # 後ろに並ぶ検査も、止めれば走らずに済む。`_deny` の `SystemExit` は受けない。
-                hook_input.report("gh_metadata_guard: Issue／Pull Request の作成の前の検査の途中で"
-                                  f"予想しない例外が出たので止める（{type(error).__name__}: {error}）" + _hint)
-                return hook_input.BLOCK
-        elif head == MERGE_SUBCOMMAND:
-            try:
-                if not skip:
-                    _check_merge(args[2:])
-                # **skipの指定に関わらず走らせる。**解除の手段を足さない（#688）。
-                _check_coderabbit_review(args[2:], global_repo)
-                # **skipの指定に関わらず走らせる。**解除の手段を足さない（#814 の作業リストの9）。
-                _check_review_coverage(args[2:], global_repo)
-            except Exception as error:
-                # 例外のまま終わると exit 1 になり、Claude Code は tool を止めない。merge の前の
-                # 検査の途中の失敗で `gh pr merge` が素通りしないよう、分類を出して exit 2 で止める
-                # （#814 の作業リストの9）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
-                hook_input.report("gh_metadata_guard: merge の前の検査の途中で予想しない例外が"
-                                  f"出たので止める（{type(error).__name__}: {error}）" + _hint)
-                return hook_input.BLOCK
-        elif head in (ISSUE_CLOSE_SUBCOMMAND, ITEM_EDIT_SUBCOMMAND):
-            try:
-                if head == ISSUE_CLOSE_SUBCOMMAND:
-                    # **skipの指定に関わらず走らせる。**解除の手段を足さない（#693）。
-                    _check_issue_close(args[2:], global_repo)
-                else:
-                    _check_item_done(args[2:])
-            except Exception as error:
-                # 予想した例外は各検査が受けて deny する（`_unverifiable_close`）。それ以外
-                # （AttributeError など）で exit 1 になると、Claude Code は tool を止めず、受け入れ条件
-                # を確かめないまま Issue が閉じる。merge と同じく、分類を出して exit 2 で止める
-                # （#822 の作業リストの2）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
-                hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
-                                  f"出たので止める（{type(error).__name__}: {error}）" + _hint)
-                return hook_input.BLOCK
-    _hint = ""
+        _hint = command_line.loose_hint(loose)
+        _unsure = loose == command_line.UNSURE
+        try:
+            # **subcommandより前のglobal optionを外す。**外さないと`gh --repo o/r pr create`の
+            # ように1語足すだけで検査が抜ける（#325で実測）。
+            global_repo = (
+                command_line.global_option_value(args, "gh", "--repo")
+                or command_line.global_option_value(args, "gh", "-R")
+            )
+            args = command_line.skip_global_options(args, "gh")
+            hidden = command_line.gh_misplaced_option_hides(args, GUARDED_SUBCOMMANDS)
+            if hidden:
+                # **skipの指定に関わらず止める。**解除の手段を足さない（#873）。
+                _deny(command_line.gh_misplaced_option_reason(hidden))
+            # 別名（`gh pr new`）は、元の組として検査する（#873）。
+            head = command_line.gh_command_head(args)
+            if head in CREATE_SUBCOMMANDS:
+                try:
+                    if not skip:
+                        _check_create(head, args[2:])
+                except Exception as error:
+                    # merge と close／item-edit と同じく、予想しない例外で exit 1 になって検査を
+                    # しないまま通らないよう、分類を出して exit 2 で止める（#833）。同じ command で
+                    # 後ろに並ぶ検査も、止めれば走らずに済む。`_deny` の `SystemExit` は受けない。
+                    hook_input.report("gh_metadata_guard: Issue／Pull Request の作成の前の検査の途中で"
+                                      f"予想しない例外が出たので止める（{type(error).__name__}: {error}）"
+                                      + (command_line.LOOSE_GH_HINT if loose else ""))
+                    return hook_input.BLOCK
+            elif head == MERGE_SUBCOMMAND:
+                try:
+                    if not skip:
+                        _check_merge(args[2:])
+                    # **skipの指定に関わらず走らせる。**解除の手段を足さない（#688）。
+                    _check_coderabbit_review(args[2:], global_repo)
+                    # **skipの指定に関わらず走らせる。**解除の手段を足さない（#814 の作業リストの9）。
+                    _check_review_coverage(args[2:], global_repo)
+                except Exception as error:
+                    # 例外のまま終わると exit 1 になり、Claude Code は tool を止めない。merge の前の
+                    # 検査の途中の失敗で `gh pr merge` が素通りしないよう、分類を出して exit 2 で止める
+                    # （#814 の作業リストの9）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
+                    hook_input.report("gh_metadata_guard: merge の前の検査の途中で予想しない例外が"
+                                      f"出たので止める（{type(error).__name__}: {error}）"
+                                      + (command_line.LOOSE_GH_HINT if loose else ""))
+                    return hook_input.BLOCK
+            elif head in (ISSUE_CLOSE_SUBCOMMAND, ITEM_EDIT_SUBCOMMAND):
+                try:
+                    if head == ISSUE_CLOSE_SUBCOMMAND:
+                        # **skipの指定に関わらず走らせる。**解除の手段を足さない（#693）。
+                        _check_issue_close(args[2:], global_repo)
+                    else:
+                        _check_item_done(args[2:])
+                except Exception as error:
+                    # 予想した例外は各検査が受けて deny する（`_unverifiable_close`）。それ以外
+                    # （AttributeError など）で exit 1 になると、Claude Code は tool を止めず、受け入れ条件
+                    # を確かめないまま Issue が閉じる。merge と同じく、分類を出して exit 2 で止める
+                    # （#822 の作業リストの2）。`_deny` の `SystemExit` は `Exception` ではないので受けない。
+                    hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
+                                      f"出たので止める（{type(error).__name__}: {error}）"
+                                      + (command_line.LOOSE_GH_HINT if loose else ""))
+                    return hook_input.BLOCK
+        except _AskLater as stop:
+            later = later or stop.reason
+    _hint, _unsure = "", False
+    if later:
+        _decide(later, "ask")
     # gh の呼び出しかを字句で決められない段があれば、skip の指定に関わらず ask にする（#983）。
     reason = command_line.unreadable_command_reason(command)
     if reason:
