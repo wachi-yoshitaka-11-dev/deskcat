@@ -2527,6 +2527,19 @@ class StopClaimGuardTests(unittest.TestCase):
                     f"証拠として数えなかった: {command}",
                 )
 
+    def test_control_flow_on_one_line_is_not_evidence(self):
+        """証拠として数える側は予約語を飛ばさず、1行の制御の中を数えない（develop と同じ。#977）。
+
+        bash が走らせない中を数えると、やっていない push や merge の主張を通す側へ倒れる。
+        """
+        sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
+        import stop_claim_guard
+
+        self.assertFalse(stop_claim_guard._gh_invocation_matches(
+            "while false ; do gh pr merge 5 --squash ; done", ("pr", "merge"), ("--auto",)))
+        self.assertFalse(stop_claim_guard._git_invocation_matches(
+            "if false ; then git push origin develop ; fi", "push", ("--dry-run", "-n")))
+
     def test_create_alias_counts_as_evidence(self):
         """gh の別名 `gh issue new` も、`issue create` の証拠として数える。
 
@@ -4202,6 +4215,111 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
                     self.assertIsNone(self._decision(script, command))
 
 
+class ReservedWordTests(unittest.TestCase):
+    """止める側は、予約語の後ろの語を command の位置として読む（#977）。"""
+
+    FORMS = (
+        "if gh pr merge 5; then :; fi",
+        "if ! gh pr merge 5; then :; fi",
+        "while gh pr merge 5; do :; done",
+        "until gh pr merge 5; do :; done",
+        "for n in 5; do gh pr merge $n; done",
+        "if x; then gh pr merge 5; fi",
+        "if x; then :; elif gh pr merge 5; then :; fi",
+        "if x; then :; else gh pr merge 5; fi",
+        "! time gh pr merge 5",
+        "time -p gh pr merge 5",
+        "coproc gh pr merge 5",
+        "{ gh pr merge 5; }",
+    )
+
+    def test_invocations_read_the_word_after_reserved_words(self):
+        for command in self.FORMS:
+            with self.subTest(command=command):
+                self.assertIn(["pr", "merge", "5"] if "$n" not in command else ["pr", "merge", "$n"],
+                              command_line.invocations(command, "gh"))
+
+    def test_merge_after_reserved_word_is_checked(self):
+        """command の位置の gh と同じ検査（message の明示）が掛かる。"""
+        for command in self.FORMS:
+            with self.subTest(command=command):
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("--subject", _reason(output))
+
+    def test_publication_and_review_request_in_a_loop_are_checked(self):
+        """publication_guard と coderabbit_gate も、ループの do の後ろの gh を検査する。"""
+        for script, command in (
+            (PUBLICATION_GUARD, "for n in 5; do gh pr --body x comment $n; done"),
+            (CODERABBIT_GATE, 'for n in 5; do gh pr comment $n --body "@coderabbitai review"; done'),
+        ):
+            with self.subTest(script=script):
+                code, output = _invoke(script, command)
+                self.assertEqual(code, 0)
+                self.assertIsNotNone(output, f"通してしまった: {script}")
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_git_after_reserved_word_is_checked(self):
+        """git の hook も同じ位置の git を見る。"""
+        code, output = _invoke(GIT_HOOK_BYPASS_GUARD, "if git commit --no-verify -m x; then :; fi")
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_calls_after_reserved_words_come_after_the_other_calls(self):
+        """予約語の後ろで見つけた呼び出しは、ほかの呼び出しの後ろに置く。
+
+        最初の作成で決める branch_base_guard の判断を、develop と同じに保つ。
+        """
+        command = "if git checkout -b hotfix/a; then :; fi; true;git checkout -b feature"
+        self.assertEqual(
+            command_line.invocations(command, "git"),
+            [["checkout", "-b", "feature"], ["checkout", "-b", "hotfix/a"]],
+        )
+
+    def test_one_line_if_reads_arguments_without_the_glued_separator(self):
+        """1行の if の gh は、区切りを分けた形の引数で検査する（`README.md;`と読まない）。
+
+        判定は command の位置に書いた同じ呼び出しと同じになる。
+        """
+        call = "gh pr merge 5 --squash --subject s --body-file README.md"
+        self.assertEqual(
+            command_line.invocations(f"if {call}; then echo ok; fi", "gh"),
+            [["pr", "merge", "5", "--squash", "--subject", "s", "--body-file", "README.md"]],
+        )
+        self.assertEqual(_invoke(GH_GUARD, f"if {call}; then echo ok; fi"), _invoke(GH_GUARD, call))
+
+    def test_expanding_prefix_redirect_asks(self):
+        """前置した redirect は飛ばさない。展開のある redirect の語は決められない側（ask）に残る。"""
+        for command in (">$(gh pr merge 1 --admin) true",):
+            with self.subTest(command=command):
+                self.assertIsNotNone(command_line.unreadable_command_reason(command))
+                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                    code, output = _invoke(script, command)
+                    self.assertEqual(code, 0)
+                    self.assertIsNotNone(output, f"通してしまった: {script}")
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+
+    def test_words_outside_command_position_stay_arguments(self):
+        """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
+        for command in (
+            "echo if gh pr merge 5",
+            "grep -n gh scripts/hooks/*.py",
+            "grep -n -e gh -e api file",
+            "> gh pr merge 5",
+            "2>/dev/null gh pr merge 5",
+            "<(echo) gh pr merge 5",
+            '"2>/dev/null" gh pr merge 5',
+            "env -i gh pr merge 5",
+            "timeout 5 gh pr merge 5",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "gh"), [])
+                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                    self.assertEqual(_invoke(script, command), (0, None))
+
+
 class GlobalOptionTests(unittest.TestCase):
     """`command_line`のglobal optionの読み飛ばし。"""
 
@@ -4649,19 +4767,14 @@ class CommandLineSegmentsTests(unittest.TestCase):
                     [["push", "origin", "develop"]],
                 )
 
-    def test_control_flow_written_on_one_line_is_not_detected(self):
-        """**1行で書いた場合は逆になる。**command位置が`git`まで戻らない。
-
-        落ちる語は書き方で変わる。`false;`と続けると区切り語が現れず`if`で落ち、
-        `false ; then`と空けると`;`で戻ってから`then`で落ちる。
-        **どちらも取り落としである。**
-        """
+    def test_control_flow_written_on_one_line_is_detected(self):
+        """1行で書いた条件分岐の中も拾う。予約語（`then`など）の後ろをcommand位置として読む（#977）。"""
         for command in (
             "if false; then git push origin develop; fi",
             "if false ; then git push origin develop ; fi",
         ):
             with self.subTest(command=command):
-                self.assertEqual(command_line.invocations(command, "git"), [])
+                self.assertEqual(command_line.invocations(command, "git"), [["push", "origin", "develop"]])
 
     def test_separator_without_a_leading_space_is_caught(self):
         """`;`／`&&`／`||`／`|`の前後に空白が無い形も拾う（`x;`を1語と読むと素通りする）。"""
@@ -5097,7 +5210,6 @@ class CommandLineSegmentsTests(unittest.TestCase):
         "echo ${x}#1\ngit status",
         "echo a\\ #b && git push origin develop",
         "echo $(date)#x ; git push origin develop",
-        "if false; then git push origin develop; fi",
         "MSG=$(\ngit push origin develop\n)",
         "cat > doc.md <<'EOF'\nそれはできない。don't\nEOF\ngit push origin develop",
         "cat <<A <<B\ngit push origin develop\nA\ngit tag v1\nB\ngit push origin develop",
@@ -5184,6 +5296,9 @@ class CommandLineSegmentsTests(unittest.TestCase):
          [["push", "origin", "develop"]], []),
         # 条件分岐。bashは走らせないが、字句だけで見るこちらは1件返す。
         ("if false; then\ngit push origin develop\nfi",
+         [], [["push", "origin", "develop"]]),
+        # 1行の条件分岐も同じ。予約語の後ろをcommand位置として読む（#977）。
+        ("if false; then git push origin develop; fi",
          [], [["push", "origin", "develop"]]),
     )
 

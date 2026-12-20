@@ -1101,18 +1101,17 @@ hookは対象commandとは別のprocessとして起動されるため、command�
   **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
 - **squash messageをstdin（`-F -`）で渡す経路。**hookからは読めないため、
   読めないことを理由に止める。`--body-file`を使う。
-- **`gh`や`git`を、alias、shell function、`xargs`、`sh -c`の内側から起動した場合。**
-  hookはcommandの字句だけを見るため、呼び出しとして拾えない。
-  **推測で拾わないのは、誤検知がhookごと無効化される側の失敗だからである。**
+- **`gh`や`git`を、alias、shell function、`sh -c`の内側、commandを取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の引数の後ろ、前置したredirectの後ろから呼んだ場合。**
+  hookは字句だけを見るので拾えない。
+  **誤検知はhookごと無効化される側の失敗なので、推測では拾わない。**
 - **1行に収めた`$(...)`と、引用の中の`$(...)`、および`eval`の内側。**実行されるのに
   呼び出しとして拾えない。**引用の外で改行を挟む`$( )`の中の行は、行として拾う。**
 - **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
   `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
   `coderabbit_gate.py`が拾わない（実測）。
-- **`(`／`)`／`&`の前後に空白が無い形。**`cd x;(git push)`、`a &&(git push)`、`cat x|&git push`は
-  `(git`や`&git`が1語になり、`git`がcommand位置から外れる。**bashは実行する。**
+- **記号とつながって1語になる`git`／`gh`**（前後に空白の無い`(`／`)`／`&`など）。**bashは実行する。**
   `;`／`&&`／`||`／`|`は、前の語に付いていても区切った呼び出しを足す（#833）。
-  足すのは止める側のhookだけで、`stop_claim_guard.py`は前と同じく空白だけで分ける。
+  足すのは止める側のhookだけで、`stop_claim_guard.py`は空白だけで分ける。
   **置換の中かどうかは見ないので、置換（`$(...)`、`<(...)`、バッククォートなど）の中の`|`／`;`でも
   切った呼び出しを足す。止めすぎになる。**`gh pr merge 12 --squash --subject $(git log -1 --format=%s|cut -c1-50) --body-file m.md`は、
   `|`で切れた呼び出しを足し、`--body-file`が無いとして止める。
