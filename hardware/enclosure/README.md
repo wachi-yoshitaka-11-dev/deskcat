@@ -38,6 +38,7 @@ openscad -D 'PART="clamp"' -o head-clamp.stl head.scad
 openscad -D 'PART="clamp_washer"' -o head-clamp-washer.stl head.scad
 openscad -D 'PART="screw_gauge"' -o head-screw-gauge.stl head.scad
 openscad -D 'PART="lid_test"' -o body-lid-test.stl body.scad
+openscad -D 'PART="rear_test"' -o rear-band-test.stl body.scad
 openscad -D 'PART="holder"' -o led-holder.stl led-holder.scad
 openscad -D 'PART="block"' -o pi-header-block.stl      pi-header-block.scad
 ```
@@ -154,8 +155,10 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 
 ## 組んだ現物との違い
 
-部品は `e620b36` の STL の5つで刷ってあり、ふたのほかは刷り直さない（[#829 issuecomment-7451759175](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7451759175)。判断：TL）。
+部品は `e620b36` の STL の5つで刷ってあり、胴の殻と頭の殻は刷り直さない（[#829 issuecomment-7451759175](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7451759175)。判断：TL）。
 ふたは、壁の上の端を挟む形で刷り直す（上の「ふたの留め具」）。
+後ろの壁（`body-rear.stl`）は、差し込む縁を長く・厚くした形で刷り直す。殻との隙は縁の側だけで詰め、左右の脚は、外の面を殻の内の面より外へ出して締める。後ろの壁は y の向きにまっすぐ差し込む。
+頭の背のふた（`head-back.stl`）は縁を長く・厚くして隙を詰めたモデルだが、刷ってあるのは `e620b36` の形である。
 組んだ現物は、次の点でモデルや上の手順と違う。モデルの値（「モデル」と書いた数）は、現物で確かめた値ではない。
 
 **後ろの壁：**[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で電源の基板ができるまで、外したまま使う。
@@ -366,6 +369,7 @@ servo の線の長さは、差し込みまで届くと所有者の申告があ�
    LED の押さえの部品を含めた順は、下の「LED の押さえの部品と組む順」に従う。電源の基板は #405 で付ける。
    そのときは、ばらす順で LED を抜いてから基板を留め、LED を入れ直す。
    **ばらすときは逆の順で、B1 と B2 を外し、LED を受けから抜いてから電源の基板を外す**
+14. #405 の後に、後ろの壁を、殻へまっすぐ差し込む。外すときは、まっすぐ後ろへ引く。差し込むときや外すときに途中で動かなくなったら、こじらず、工具を使わず、それ以上力を掛けずに止める
 
 ## LED の押さえの部品と組む順
 
