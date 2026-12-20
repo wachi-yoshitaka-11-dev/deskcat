@@ -1087,12 +1087,12 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 **hookを「通った」ことを「正しい」と読まない。**hookは字句だけを見て、shellの展開と実行を再現しない。
 次の種類は検査できていない。形の例は各hookのdocstringが持つ。
 
-- **呼び出しの拾い方。**拾うのは、改行と区切りの記号で分けた各段の先頭と、bashの予約語・代入・前置語（`env`・`sudo`など）の
+- **呼び出しの拾い方。**拾うのは、改行と区切りの記号で分けた各段の先頭と、bashの予約語・代入・`command_line.TRANSPARENT_PREFIXES`の語の
   直後に、空白で区切って書いた`gh`／`git`だけである。記号とつながった語、置換・`eval`・`sh -c`の内側、
-  bodyを実行する側へ流したheredoc、前置語のoptionや前置したredirectの後ろ、alias・function・scriptから
+  bodyを実行する側へ流したheredoc、ほかのcommandを取るcommandや前置語のoptionや前置したredirectの後ろ、alias・function・scriptから
   起動した呼び出しは見ない（[#977](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/977)の作業リスト5）。**誤検知はhookごと無効化される側の失敗なので、推測では拾わない。**
 - **区切りの読み違い。**止める側のhookは、置換の中の`|`／`;`でも呼び出しを切って足す。切れた呼び出しはoptionを欠くので、
-  止めすぎにも、欠けたoptionの検査を抜けて通す側にもなる。heredocの終端行を読み違えると、bashが実行する行を落とすことがある。
+  止めすぎにも、欠けたoptionの検査を抜けて通す側にもなる。denyの文は切れたとは書かないので、置換の中で`|`／`;`を使わない書き方にする。heredocの終端行を読み違えると、bashが実行する行を落とすことがある。
   `--help`の後の単独の`!`／`{`／`}`を区切りと読み、後ろの引数を走査しないことがある（[#993](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/993)）。
   `stop_claim_guard.py`は空白だけで語を分け、読めない形は通す。
 - **引数の読み方。**引数は、shellが展開・置換・redirectで書き換える前の字句で読む。値をshellが書き換える形と、
