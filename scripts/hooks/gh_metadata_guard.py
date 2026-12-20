@@ -71,7 +71,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 8. `gh api`の呼び出しが書き込みかもしれない（#852）。上の1〜7は`gh`の subcommand だけを見るので、
    同じ操作を`gh api`で呼ぶと、どの検査も掛からない。**書き込みかどうかを読み解かない。**
    宛先も GraphQL の本文も、option の値も見ず、書き込みに要る option の名前（`API_WRITE_OPTIONS`、
-   または短い option の字`API_WRITE_SHORT_LETTERS`）が1語でもあれば ask にする。`gh api`は、
+   または短い option の字`API_WRITE_SHORT_LETTERS`）が1語でもあれば ask にする。bash が展開して
+   option になりうる語（`API_EXPANSION_CHARS`で始まる語か、`-`で始まりその字を含む語）も ask にする。`gh api`は、
    これらが無ければ GET で送る。GraphQL はいつも本文を要るので、query も mutation も ask になる。
    `-X GET`のような読むだけの呼び出しも ask になる。
    **skipの指定に関わらず ask にする。**同じ command に deny があれば、deny を先に返す。
@@ -123,6 +124,9 @@ API_SUBCOMMAND = ("api",)
 API_WRITE_OPTIONS = ("--field", "--raw-field", "--input", "--method")
 # 上の短い形（`-F`・`-f`・`-X`）。`-iXPOST`のように束ねた短い option も、字が1つでもあれば当てる。
 API_WRITE_SHORT_LETTERS = "fFX"
+# bash が展開や glob で別の語に変える字。hook は展開の後を見られないので、この字で始まる語と、`-`で始まり
+# この字を含む語は、書き込みの option になりうるとして当てる（#852）。
+API_EXPANSION_CHARS = "{$`[*?"
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1258,10 +1262,15 @@ def _api_may_write(args):
     ask に倒れるだけなので受ける。
     """
     for arg in args:
-        if arg.startswith("--"):
-            if arg.split("=", 1)[0] in API_WRITE_OPTIONS:
+        # option の名前の部分。`--name=value`の値は見ない（`--jq=.[0]`の`[`を当てない）。
+        name = arg.split("=", 1)[0] if arg.startswith("--") else arg
+        if name[:1] in tuple(API_EXPANSION_CHARS) or (
+                name.startswith("-") and any(char in name for char in API_EXPANSION_CHARS)):
+            return True
+        if name.startswith("--"):
+            if name in API_WRITE_OPTIONS:
                 return True
-        elif arg.startswith("-") and any(letter in arg[1:] for letter in API_WRITE_SHORT_LETTERS):
+        elif name.startswith("-") and any(letter in name[1:] for letter in API_WRITE_SHORT_LETTERS):
             return True
     return False
 

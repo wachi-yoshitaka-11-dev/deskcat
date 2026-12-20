@@ -706,6 +706,23 @@ class GhMetadataGuardTests(unittest.TestCase):
                 self.assertEqual(
                     self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
 
+    def test_api_word_that_bash_may_expand_into_an_option_asks(self):
+        """**bash が展開して option になりうる語も ask にする**（#852）。hook は展開の後を見ない。"""
+        for command in (
+            "gh api repos/o/r/issues/7 {-X,PATCH} {-f,state=closed}",
+            "gh api repos/o/r/issues/7 $M",
+            "gh api repos/o/r/issues/7 \"$M\" x",
+            "gh api repos/o/r/issues/7 $'-X' PATCH",
+            "gh api repos/o/r/issues/7 $(echo -XPATCH)",
+            "gh api repos/o/r/issues/7 `echo -XPATCH`",
+            "gh api repos/o/r/issues/7 -$M",
+            "gh api repos/o/r/issues/7 [-]X PATCH",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+                self.assertEqual(
+                    self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+
     def test_api_hidden_behind_misplaced_option_asks(self):
         """**`api`が読めない option の陰にある形も ask にする**（#852）。"""
         for command in (
@@ -721,6 +738,8 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/pulls/7",
             "gh api --paginate repos/o/r/pulls/7/files --jq '.[].filename'",
             "gh api repos/o/r/issues -q .x",
+            "gh api repos/o/r/issues --jq '.[0] | {a: .b}'",
+            "gh api repos/o/r/issues --jq=.[0]",
             "gh api --help",
             "gh issue list --search api",
         ):
