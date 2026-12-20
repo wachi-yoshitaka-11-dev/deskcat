@@ -676,6 +676,61 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
 
+    # --- #852: `gh api`の書き込みかもしれない呼び出しは ask にする ---
+
+    def _decision(self, command, environment=None):
+        code, output = _invoke(GH_GUARD, command, environment=environment)
+        self.assertEqual(code, 0, command)
+        return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
+
+    def test_api_with_write_option_asks(self):
+        """**書き込みに要る option の名前が1語でもあれば ask にする**（#852）。値は見ない。"""
+        for command in (
+            "gh api -X PUT repos/o/r/pulls/7/merge",
+            "gh api --method=PATCH repos/o/r/issues/7",
+            "gh api repos/o/r/issues/7/comments -f body=x",
+            "gh api repos/o/r/issues -F title=x",
+            "gh api repos/o/r/issues --raw-field body=x",
+            "gh api repos/o/r/issues --field=title=x",
+            "gh api repos/o/r/issues --input body.json",
+            "gh api repos/o/r/issues --input=-",
+            "gh api -iXPOST repos/o/r/issues",
+            "gh api graphql -f query='query { viewer { login } }'",
+            "gh api graphql -f query='mutation { x }'",
+            "gh -R o/r api -F a=b repos/o/r/issues",
+            # 読むだけの method でも、値を読まないので ask になる。
+            "gh api -X GET repos/o/r/issues -f state=open",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+                self.assertEqual(
+                    self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+
+    def test_api_hidden_behind_misplaced_option_asks(self):
+        """**`api`が読めない option の陰にある形も ask にする**（#852）。"""
+        for command in (
+            "gh --method POST api repos/o/r/issues",
+            "gh -Ro/r api repos/o/r/issues",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+
+    def test_api_without_write_option_is_allowed(self):
+        """書き込みに要る option が無い`gh api`は GET で送られるので通す（#852）。"""
+        for command in (
+            "gh api repos/o/r/pulls/7",
+            "gh api --paginate repos/o/r/pulls/7/files --jq '.[].filename'",
+            "gh api repos/o/r/issues -q .x",
+            "gh api --help",
+            "gh issue list --search api",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+
+    def test_api_ask_does_not_weaken_a_later_deny(self):
+        """**`gh api`の ask を先に返さない。**同じ command の deny を ask へ弱めない（#852）。"""
+        self.assertEqual(self._decision("gh api -X PUT repos/o/r/x && gh pr merge 7"), "deny")
+
     # --- 決定3: `--body`系の本文がtemplateの節を欠いていないかの検査 ---
 
     def test_body_option_absent_is_not_checked(self):

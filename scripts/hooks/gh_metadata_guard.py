@@ -4,7 +4,7 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-止める対象は7つである。
+止める対象は7つ、確認の画面（ask）に回す対象は1つ（下の8）である。
 
 1. `gh issue create`／`gh pr create`に`--project`が無い。Projects v2 boardへの
    item追加は`CONTRIBUTING.md`の起票規約で必須だが、**#204／#205／#206は3件とも
@@ -68,6 +68,14 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    見た」と書き、#817 ではレビューしていない直しを commit・push した。**この検査は
    `DESKCAT_SKIP_GH_GUARD`で無効化できない**（`_check_review_coverage`）。
 
+8. `gh api`の呼び出しが書き込みかもしれない（#852）。上の1〜7は`gh`の subcommand だけを見るので、
+   同じ操作を`gh api`で呼ぶと、どの検査も掛からない。**書き込みかどうかを読み解かない。**
+   宛先も GraphQL の本文も、option の値も見ず、書き込みに要る option の名前（`API_WRITE_OPTIONS`、
+   または短い option の字`API_WRITE_SHORT_LETTERS`）が1語でもあれば ask にする。`gh api`は、
+   これらが無ければ GET で送る。GraphQL はいつも本文を要るので、query も mutation も ask になる。
+   `-X GET`のような読むだけの呼び出しも ask になる。
+   **skipの指定に関わらず ask にする。**同じ command に deny があれば、deny を先に返す。
+
 **この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
 「無効化できない」も Bash の tool での話である（CONTRIBUTING の「自己レビュー」の
 「hookが読まない呼び出し方」。Windows は #913 で support の対象外）。
@@ -109,6 +117,12 @@ STATUS_DONE_OPTION_ID = "98236657"
 # 別名（`gh pr new` など）の表と、隠れた組を探す判定は `command_line` が持つ（#874）。
 GUARDED_SUBCOMMANDS = CREATE_SUBCOMMANDS + (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND,
                                             ITEM_EDIT_SUBCOMMAND)
+
+# `gh api`で書き込みに要る option（`gh api --help`）。値は見ない。`--name=value`の形も名前で見る（#852）。
+API_SUBCOMMAND = ("api",)
+API_WRITE_OPTIONS = ("--field", "--raw-field", "--input", "--method")
+# 上の短い形（`-F`・`-f`・`-X`）。`-iXPOST`のように束ねた短い option も、字が1つでもあれば当てる。
+API_WRITE_SHORT_LETTERS = "fFX"
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1237,6 +1251,28 @@ def _check_review_coverage(args, global_repo):
         )
 
 
+def _api_may_write(args):
+    """`gh api`の引数（`api`の後ろ）に、書き込みに要る option の名前が1語でもあるかを返す（#852）。
+
+    **読み解かない。**宛先、method の値、GraphQL の本文を見ない。値の語が`-`で始まって当たる誤検知は、
+    ask に倒れるだけなので受ける。
+    """
+    for arg in args:
+        if arg.startswith("--"):
+            if arg.split("=", 1)[0] in API_WRITE_OPTIONS:
+                return True
+        elif arg.startswith("-") and any(letter in arg[1:] for letter in API_WRITE_SHORT_LETTERS):
+            return True
+    return False
+
+
+API_WRITE_REASON = (
+    "gh_metadata_guard: `gh api`の書き込みかもしれない呼び出しである（書き込みに要る option がある）。"
+    "`gh api`には、`gh pr merge`などの前の検査が掛からないので、確認の画面で止める（#852）。"
+    "同じ操作に gh の subcommand があれば、そちらを使う。"
+)
+
+
 def main():
     # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。終わったら戻す。同じprocessで
     # 後から検査の関数を呼ぶ（testの）ときに、古い期限を引き継がせない。
@@ -1260,6 +1296,8 @@ def _main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
+    # `gh api`の ask は、全部の呼び出しを見た後に返す。先に返すと、後ろの deny が ask に弱まる（#852）。
+    api_may_write = False
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。
     for args in command_line.invocations(command, "gh"):
@@ -1275,6 +1313,11 @@ def _main():
             # **skipの指定に関わらず止める。**解除の手段を足さない（#873）。
             _deny(command_line.gh_misplaced_option_reason(hidden))
         # 別名（`gh pr new`）は、元の組として検査する（#873）。
+        if ((args[:1] == list(API_SUBCOMMAND) and _api_may_write(args[1:]))
+                or command_line.gh_misplaced_option_hides(args, (API_SUBCOMMAND,))):
+            # **skipの指定に関わらず ask にする。**解除の手段を足さない。`api`が読めない option の陰に
+            # ある形（`gh --method POST api …`）も、書き込みかもしれないとして ask にする（#852）。
+            api_may_write = True
         head = command_line.gh_command_head(args)
         if head in CREATE_SUBCOMMANDS:
             try:
@@ -1321,6 +1364,8 @@ def _main():
     reason = command_line.unreadable_command_reason(command)
     if reason:
         _decide(reason, "ask")
+    if api_may_write:
+        _decide(API_WRITE_REASON, "ask")
     return 0
 
 
