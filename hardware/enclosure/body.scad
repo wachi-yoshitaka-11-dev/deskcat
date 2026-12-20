@@ -456,9 +456,10 @@ module rear_lip_out() {
 }
 // 後ろの壁の脚（出を含む）と、ふたの左右の内と外の出っ張り（壁の上の端を挟む。z が BODY_IN.z − max(LID_LIP, LID_SKIRT_D) から）の離れ。
 // 脚は出っ張りの下の端より FIT 下で止まる。下の2つ目の assert は、脚の出の面（x＝−REAR_LIP_OUT）と、ふたの外の出っ張りの内の面
-// （x＝−WALL − lid_skirt_gap）を比べる。脚に押されて広がった壁の外の面と、隙 0 の外の出っ張りの当たりは、この assert では見ていない
+// （x＝−WALL − lid_skirt_gap）を比べる。脚に押されて広がった壁の外の面と、隙 0 の外の出っ張りの当たりは、この assert では見ていない。
+// LID_GROOVE_PICK が無い（TBD）ときは、ふたは外の出っ張りを描かない（lid）ので、比べない
 assert(BODY_IN.z - max(LID_LIP, LID_SKIRT_D) - REAR_LIP_H >= FIT - 1e-6, "後ろの壁の脚が、ふたの内と外の出っ張りの下の端に近い");
-assert(-REAR_LIP_OUT > -WALL - lid_skirt_gap(LID_GROOVE_PICK), "後ろの壁の脚の出が、ふたの外の出っ張りの内の面より外へ出る");
+assert(is_undef(LID_GROOVE_PICK) || -REAR_LIP_OUT > -WALL - lid_skirt_gap(LID_GROOVE_PICK), "後ろの壁の脚の出が、ふたの外の出っ張りの内の面より外へ出る");
 
 // 板と、開口へ差し込む縁。電源の線（M-12001）を入れる切り欠き（cable_notch）を下の辺に開ける。
 // 組んだ現物では、#405 まで後ろの壁を外したまま使い、ESP32 の USB の線を後ろの開口から外へ出す。#405 の後は後ろの壁を戻し、
