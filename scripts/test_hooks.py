@@ -684,7 +684,7 @@ class GhMetadataGuardTests(unittest.TestCase):
         return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
 
     def test_api_with_write_option_asks(self):
-        """**書き込みに要る option の名前が1語でもあれば ask にする**（#852）。値は見ない。"""
+        """**REST の書き込みと、GraphQL の mutation か本文を読めない形を ask にする**（#852）。"""
         for command in (
             "gh api -X PUT repos/o/r/pulls/7/merge",
             "gh api --method=PATCH repos/o/r/issues/7",
@@ -695,11 +695,22 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/issues --input body.json",
             "gh api repos/o/r/issues --input=-",
             "gh api -iXPOST repos/o/r/issues",
-            "gh api graphql -f query='query { viewer { login } }'",
-            "gh api graphql -f query='mutation { x }'",
+            "gh api -X GET -X POST repos/o/r/issues",
+            "gh api -iXGET repos/o/r/issues",
+            "gh api -X GET repos/o/r/issues --input body.json",
             "gh -R o/r api -F a=b repos/o/r/issues",
-            # 読むだけの method でも、値を読まないので ask になる。
-            "gh api -X GET repos/o/r/issues -f state=open",
+            # 宛先が`api`の直後に無ければ GraphQL と見なさず、REST の field として ask にする。
+            "gh api repos/o/r/issues -f title=x -q graphql",
+            "gh api -f query='query { x }' graphql",
+            # GraphQL は、`mutation`の字か、本文の出どころが読めない形で ask。
+            "gh api graphql -f query='mutation { x }'",
+            "gh api graphql -f query='query { x }' -f m='mutation { y }'",
+            "gh api graphql -F query=@q.graphql",
+            "gh api graphql -F query=@-",
+            "gh api graphql --input q.json",
+            "gh api graphql -f query=\"$Q\"",
+            # 読む query に`mutation`の字があっても ask になる（止める側）。
+            "gh api graphql -f query='query { x(mutation: 1) }'",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
@@ -716,7 +727,7 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/issues/7 $(echo -XPATCH)",
             "gh api repos/o/r/issues/7 `echo -XPATCH`",
             "gh api repos/o/r/issues/7 -$M",
-            "gh api repos/o/r/issues/7 [-]X PATCH",
+            "gh api repos/o/r/issues/7 -q {x,-XPATCH}",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
@@ -738,8 +749,15 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/pulls/7",
             "gh api --paginate repos/o/r/pulls/7/files --jq '.[].filename'",
             "gh api repos/o/r/issues -q .x",
+            "gh api -X GET repos/o/r/issues -f state=open",
+            "gh api repos/o/r/issues --method=GET -F per_page=100",
+            "gh api -XGET repos/o/r/issues -f state=open",
+            "gh api graphql -f query='query { viewer { login } }'",
+            "gh api graphql --paginate -f query='query { x }' -F n=3",
             "gh api repos/o/r/issues --jq '.[0] | {a: .b}'",
             "gh api repos/o/r/issues --jq=.[0]",
+            "gh api repos/o/r/issues --jq '[.[] | select(.a)]'",
+            "gh api repos/o/r/issues -t '{{range .}}{{.x}}{{end}}'",
             "gh api --help",
             "gh issue list --search api",
         ):

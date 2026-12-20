@@ -69,12 +69,13 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    `DESKCAT_SKIP_GH_GUARD`で無効化できない**（`_check_review_coverage`）。
 
 8. `gh api`の呼び出しが書き込みかもしれない（#852）。上の1〜7は`gh`の subcommand だけを見るので、
-   同じ操作を`gh api`で呼ぶと、どの検査も掛からない。**書き込みかどうかを読み解かない。**
-   宛先も GraphQL の本文も、option の値も見ず、書き込みに要る option の名前（`API_WRITE_OPTIONS`、
-   または短い option の字`API_WRITE_SHORT_LETTERS`）が1語でもあれば ask にする。bash が展開して
-   option になりうる語（`API_EXPANSION_CHARS`で始まる語か、`-`で始まりその字を含む語）も ask にする。`gh api`は、
-   これらが無ければ GET で送る。GraphQL はいつも本文を要るので、query も mutation も ask になる。
-   `-X GET`のような読むだけの呼び出しも ask になる。
+   同じ操作を`gh api`で呼ぶと、どの検査も掛からない。**構文は解かず、字句で当てる**（`_api_may_write`）。
+   - GraphQL（`api`の直後の語が`graphql`）：引数のどこかに`mutation`の字があるか、本文の出どころが
+     読めない（`@`・`$`・backtick を含む語、`--input`）なら ask。読む query に`mutation`の字が
+     あっても ask になる。
+   - REST：`--input`があるか、method（`-X`／`--method`）が`GET`以外なら ask。method が無く、
+     field（`-f`・`-F`・`--field`・`--raw-field`）があれば、`gh`は POST で送るので ask。
+   - どちらも、bash が展開して別の語になりうる語（`_may_expand`）があれば ask。`-iXPOST`のように method を束ねた短い option も ask。
    **skipの指定に関わらず ask にする。**同じ command に deny があれば、deny を先に返す。
 
 **この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
@@ -119,14 +120,24 @@ STATUS_DONE_OPTION_ID = "98236657"
 GUARDED_SUBCOMMANDS = CREATE_SUBCOMMANDS + (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND,
                                             ITEM_EDIT_SUBCOMMAND)
 
-# `gh api`で書き込みに要る option（`gh api --help`）。値は見ない。`--name=value`の形も名前で見る（#852）。
+# `gh api`の option の名前（`gh api --help`）。`--name=value`の形も名前で見る（#852）。
 API_SUBCOMMAND = ("api",)
-API_WRITE_OPTIONS = ("--field", "--raw-field", "--input", "--method")
-# 上の短い形（`-F`・`-f`・`-X`）。`-iXPOST`のように束ねた短い option も、字が1つでもあれば当てる。
-API_WRITE_SHORT_LETTERS = "fFX"
-# bash が展開や glob で別の語に変える字。hook は展開の後を見られないので、この字で始まる語と、`-`で始まり
-# この字を含む語は、書き込みの option になりうるとして当てる（#852）。
-API_EXPANSION_CHARS = "{$`[*?"
+API_GRAPHQL_ENDPOINT = "graphql"
+API_FIELD_OPTIONS = ("--field", "--raw-field")
+API_FIELD_SHORT_LETTERS = "fF"
+API_METHOD_OPTION = "--method"
+API_METHOD_SHORT_LETTER = "X"
+API_INPUT_OPTION = "--input"
+API_READ_METHOD = "GET"
+API_MUTATION_WORD = "mutation"
+# GraphQL の本文の出どころが読めない字（`@`は file か stdin から読む。`$`・backtick は展開）。
+API_UNREADABLE_BODY_CHARS = "@$`"
+# bash が展開で別の語に変える字。hook は展開の後を見られないので、この字で始まる語と、`-`で始まり
+# この字を含む語は、書き込みの option になりうるとして当てる（#852）。`{`は、`,`があり空白の無い語だけ
+# 当てる（brace 展開。jq の`{a: .b}`は当てない）。glob（`[`・`*`・`?`）は、手元の file 名が
+# option の形のときだけ option に変わるので見ない。
+API_EXPANSION_CHARS = "$`"
+API_BRACE = "{"
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1255,24 +1266,61 @@ def _check_review_coverage(args, global_repo):
         )
 
 
-def _api_may_write(args):
-    """`gh api`の引数（`api`の後ろ）に、書き込みに要る option の名前が1語でもあるかを返す（#852）。
+def _may_expand(word):
+    """bash が展開して、書き込みの option を含む別の語になりうるかを返す（#852）。"""
+    brace = API_BRACE in word and "," in word and not any(char.isspace() for char in word)
+    return (word[:1] in tuple(API_EXPANSION_CHARS) or (word.startswith(API_BRACE) and brace)
+            or (word.startswith("-") and (brace or any(char in word for char in API_EXPANSION_CHARS))))
 
-    **読み解かない。**宛先、method の値、GraphQL の本文を見ない。値の語が`-`で始まって当たる誤検知は、
-    ask に倒れるだけなので受ける。
+
+def _api_may_write(args):
+    """`gh api`の引数（`api`の後ろ）が書き込みかもしれないかを返す（#852）。
+
+    **構文は解かない。**宛先は、`api`の直後の語が`graphql`かだけを見る。GraphQL の本文は`mutation`の
+    字の有無だけを見る。method は`-X`／`--method`の値が`GET`かだけを見る。値の語が`-`で始まって当たる
+    誤検知は、ask に倒れるだけなので受ける。
     """
-    for arg in args:
-        # option の名前の部分。`--name=value`の値は見ない（`--jq=.[0]`の`[`を当てない）。
-        name = arg.split("=", 1)[0] if arg.startswith("--") else arg
-        if name[:1] in tuple(API_EXPANSION_CHARS) or (
-                name.startswith("-") and any(char in name for char in API_EXPANSION_CHARS)):
+    graphql = args[:1] == [API_GRAPHQL_ENDPOINT]
+    methods = []
+    fields = False
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        index += 1
+        if arg.startswith("--"):
+            name, has_value, value = arg.partition("=")
+        else:
+            name, has_value, value = arg, "", ""
+        if _may_expand(name):
             return True
-        if name.startswith("--"):
-            if name in API_WRITE_OPTIONS:
+        if name == API_INPUT_OPTION:
+            return True
+        if name == API_METHOD_OPTION:
+            if not has_value:
+                value = args[index] if index < len(args) else ""
+                index += 1
+            methods.append(value)
+        elif name in API_FIELD_OPTIONS:
+            fields = True
+        elif name.startswith("-") and not name.startswith("--") and len(name) > 1:
+            letters = name[1:]
+            if letters.startswith(API_METHOD_SHORT_LETTER):
+                value = letters[1:].removeprefix("=")
+                if not value:
+                    value = args[index] if index < len(args) else ""
+                    index += 1
+                methods.append(value)
+            elif API_METHOD_SHORT_LETTER in letters:
+                # 束ねた短い option の中の method は、値の切れ目を読まずに ask にする。
                 return True
-        elif name.startswith("-") and any(letter in name[1:] for letter in API_WRITE_SHORT_LETTERS):
-            return True
-    return False
+            elif any(letter in letters for letter in API_FIELD_SHORT_LETTERS):
+                fields = True
+    if graphql:
+        return any(API_MUTATION_WORD in arg or any(char in arg for char in API_UNREADABLE_BODY_CHARS)
+                   for arg in args)
+    if methods:
+        return any(method.upper() != API_READ_METHOD for method in methods)
+    return fields
 
 
 API_WRITE_REASON = (
