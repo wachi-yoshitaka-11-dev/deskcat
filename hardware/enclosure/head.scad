@@ -391,7 +391,7 @@ module check_hold_arm(t, tip, fit, name) {
 }
 module hold_piece(fit, num) {
     f = HORN_T + HOLD_CEIL;
-    sl = HORN_ARM_SHORT + HOLD_SHORT_CLR / 2;
+    sl = HORN_ARM_SHORT + HOLD_SHORT_CLR;     // 短い腕の溝の端（先の側だけに遊びを取る）
     assert(HOLD_SIZE.x / 2 > HORN_ARM_LONG + FIT + 2, "1片が長い腕より小さい");
     assert(HORN_ARM_LONG > HORN_ARM_LONG_B + FIT + 1, "A が B の溝に入りうる（逆に組める）");
     check_hold_arm(HORN_LONG_A_W, HORN_ARM_LONG, fit, "A");
