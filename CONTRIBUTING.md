@@ -1084,76 +1084,33 @@ hookは対象commandとは別のprocessとして起動されるため、command�
 
 ### 取り切れていないもの
 
-**hookを「通った」ことを「正しい」と読まない。**次は検査できていない。
+**hookを「通った」ことを「正しい」と読まない。**hookは字句だけを見て、shellの展開と実行を再現しない。
+次の種類は検査できていない。形の例は各hookのdocstringが持つ。
 
-- **`--base`の値そのもの。**存在するかだけを見る。`develop`と書くべきか`main`と
-  書くべきかはそのPull Requestの目的で決まり、字句からは読めない。
-  **`--base main`は昇格と`hotfix/`でだけ正しい**（[Branches](#branches)）。
-  hookが直すのは「省略して既定の`main`になる」であって、選び間違いではない。
-- **`gh issue create`には`--base`を要求しない。**option自体が存在しない。
-- **helpの表示だけを求める呼び出し（`gh pr create --help`など）は、`gh_metadata_guard.py`の7つの検査（同fileのdocstringの1〜7）すべてを抜ける。**helpの表示は何も作らず、
-  mergeもしないため、誤検知しか生まない。**2026-08-28に`gh issue create --help`、
-  `gh pr create --help`、`gh pr merge --help`の3つとも拒否されることを実測した。
-  hookが要求するoption名を`--help`で調べる手段そのものが塞がっていた。**
-  **値の位置の`--help`／`-h`（`--title -h`など）では、どの検査も抜けない。**`-`で始まる語の直後の`--help`／`-h`をhelpと見なさない（[#867](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/867)・[#977](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/977)）。
-  **本当にhelpを求めても`gh pr merge 7 --squash --help`はわざと止める**ので、optionの名前は`gh pr merge --help`で調べる。
-- **`gh api`や画面からIssueをcloseする経路。**closeの検査は`gh issue close`と`gh project item-edit`の字句だけを見る。
-  **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
-- **squash messageをstdin（`-F -`）で渡す経路。**hookからは読めないため、
-  読めないことを理由に止める。`--body-file`を使う。
-- **`gh`や`git`を、alias、shell function、`sh -c`の内側、commandを取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の引数の後ろ、前置したredirectの後ろから呼んだ場合。**
-  hookは字句だけを見るので拾えない。
-  **誤検知はhookごと無効化される側の失敗なので、推測では拾わない。**
-- **1行に収めた`$(...)`と、引用の中の`$(...)`、および`eval`の内側。**実行されるのに
-  呼び出しとして拾えない。**引用の外で改行を挟む`$( )`の中の行は、行として拾う。**
-- **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
-  `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
-  `coderabbit_gate.py`が拾わない（実測）。
-- **記号とつながって1語になる`git`／`gh`**（前後に空白の無い`(`／`)`／`&`など）。**bashは実行する。**
-  `;`／`&&`／`||`／`|`は、前の語に付いていても区切った呼び出しを足す（#833）。
-  足すのは止める側のhookだけで、`stop_claim_guard.py`は空白だけで分ける。
-  **置換の中かどうかは見ないので、置換（`$(...)`、`<(...)`、バッククォートなど）の中の`|`／`;`でも
-  切った呼び出しを足す。止めすぎになる。**`gh pr merge 12 --squash --subject $(git log -1 --format=%s|cut -c1-50) --body-file m.md`は、
-  `|`で切れた呼び出しを足し、`--body-file`が無いとして止める。
-  `gh issue create`／`gh pr create`の検査も同じく当たる。
-  denyの文は足した呼び出しに足りないものを示し、置換の中で切れたとは書かない。置換の中で`|`／`;`を
-  使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。
-- **`\>|`の後の`|`。**`\`で消した`>`をredirectと読むので、`echo \>|git push`の
-  `git`を拾わない。1つだけの`&`は、もともと区切らない（上の項目）。
-- **heredocのbodyを、bodyをcommandとして実行する側へ流した場合。**`bash <<'EOF' … EOF`／
-  `sh <<EOF`／`ssh host <<EOF`のbodyはbashが実行するが、hookはbodyを落とすため見ない。
-  **`cat > file <<EOF`のためにbodyを落としており、受け取る側の綴りで絞っていない。**
-  綴りで絞ると、別名や絶対pathで書いた形を落とし損ねる。
-- **`<<`をheredocと読み違え、その語と同じ行が後に現れた場合。**
-  `echo $((1 << 2))`改行`git push origin develop`改行`2`は、delimiterを`2`と読み、
-  3行目を終端行と見て**間のpushを落とす。bashは実行する**（実測）。
-  **終端行が現れない場合は1文字も落とさない**（`scripts/hooks/command_line.py`の
-  `_skip_heredoc_bodies`）。
-- **branchをhook以外の経路で作った場合。**worktreeを外部の道具が作ると
-  `git checkout -b`を通らないため、基点は検査されない。
-- **`git fetch`ができない環境。**基点の検査は行わず、黙って通る。
-- **`git stash drop`／`git stash clear`／`git rm -f`／`git worktree remove --force`／
-  `git checkout-index -f`。**いずれも未commitの変更を失いうるが、
-  `worktree_guard.py`の対象は[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)の候補1が挙げた3系統
-  （`git reset --hard`／checkout系による破棄／`git clean`）だけである。
-  **広げるかどうかは判断であり、この変更では判断していない。**
-- **汚れていない範囲への破棄は通す**（`worktree_guard.py`）。**cleanなtreeでの
-  `git reset --hard <ref>`が落とす未pushのcommitも通る。**この検査が守るのは
-  未commitの変更である。
-- **`git clean`は、逆に作業treeの状態を見ない**（`-n`／`--dry-run`を除きaskする）。
-  **消える対象を`git status`では数え切れないためである。**
-- **`cd other && git restore x`のように、commandの中で移動した先のpath。**
-  自分のcwdで`git status`を実行する（`git -C <path>`は引き継ぐが、`cd`は字句であって
-  実行ではない）。**別のtreeを見て「汚れていない」と読む。**
-- **pathspecとして名指しした`pages/assets-manifest.json`だけは通す。**
-  [preflight skill](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.claude/skills/deskcat-preflight/SKILL.md)がpush前に`git restore`するよう指示している経路である。
-  **`git reset --hard`のようにpathを取らない形では効かない**（範囲全体を見るため、
-  このfileだけが汚れていてもaskになる）。
-- **staged済みで作業treeがindexと一致する変更も数える。**`git checkout -- <path>`は
-  indexから戻すため実際には失われないが、**askする側へ倒している。**
-- **`worktree_guard.py`に関する上の各項目について、そう決めた理由は同fileのdocstringが
-  持つ。ここへ複製しない。**同じ規則を2箇所で持つと、片方だけが実装とずれる。
-  **数で参照しない。**項目が増えたときに数だけが古くなる。
+- **呼び出しの拾い方。**拾うのは、改行と区切りの記号で分けた各段の先頭と、bashの予約語・代入・前置語（`env`・`sudo`など）の
+  直後に、空白で区切って書いた`gh`／`git`だけである。記号とつながった語、置換・`eval`・`sh -c`の内側、
+  bodyを実行する側へ流したheredoc、前置語のoptionや前置したredirectの後ろ、alias・function・scriptから
+  起動した呼び出しは見ない（[#977](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/977)の作業リスト5）。**誤検知はhookごと無効化される側の失敗なので、推測では拾わない。**
+- **区切りの読み違い。**止める側のhookは、置換の中の`|`／`;`でも呼び出しを切って足す。切れた呼び出しはoptionを欠くので、
+  止めすぎにも、欠けたoptionの検査を抜けて通す側にもなる。heredocの終端行を読み違えると、bashが実行する行を落とすことがある。
+  `--help`の後の単独の`!`／`{`／`}`を区切りと読み、後ろの引数を走査しないことがある（[#993](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/993)）。
+  `stop_claim_guard.py`は空白だけで語を分け、読めない形は通す。
+- **引数の読み方。**引数は、shellが展開・置換・redirectで書き換える前の字句で読む。値をshellが書き換える形と、
+  引用の中の`\`改行では、help・本文・宛先の読みがbashと食い違いうる。同じ意味のoptionを複数置くと
+  （`--repo`と`-R`など）、ghは後に書いた値を採るが、hookはそれぞれの綴りで読む（[#887](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/887)）。
+- **help。**helpの表示だけを求める呼び出しは検査を抜ける。helpは何も作らず、止めるとoptionの名前を調べられないためである。
+  `gh_metadata_guard.py`は、値を取るoptionの直後の`--help`／`-h`をhelpと見なさない（[#867](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/867)・[#977](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/977)）。
+  `worktree_guard.py`は、引数のどこかに`--help`／`-h`があればhelpと見なす。
+  **`gh pr merge 7 --squash --help`はわざと止める**ので、optionの名前は`gh pr merge --help`で調べる。
+- **見る経路。**closeの検査は`gh issue close`と`gh project item-edit`だけを見る。boardの`Done`のoption idは、boardを作り直すと変わる。
+  squash messageをstdin（`-F -`）で渡すと読めないので止める。`--body-file`を使う。
+- **値の正しさ。**`--base`は在るかだけを見る。`--base main`は昇格と`hotfix/`でだけ正しい（[Branches](#branches)）。
+  `gh issue create`には`--base`が無い。
+- **repositoryの状態。**`branch_base_guard.py`は、hookを通らずに作ったbranchと、`git fetch`ができない環境では基点を見ずに通す。
+  `worktree_guard.py`の対象は[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)の候補1の3系統（`git reset --hard`／checkout系による破棄／`git clean`）だけである。
+  守るのは未commitの変更で、hookのcwdのtreeを見る。`git clean`はtreeを見ずにaskする。
+  preflight skillが`git restore`する`pages/assets-manifest.json`は、pathspecとして名指ししたときだけ通す。
+  理由は同fileのdocstringが持つ。
 
 **hookで安全要件を代替しない。**hookが直すのは「忘れる」であって、
 [Hardware Safety Policy](docs/governance/hardware-safety-policy.md)が要求する根拠ではない。
