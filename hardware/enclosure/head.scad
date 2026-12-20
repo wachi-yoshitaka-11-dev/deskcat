@@ -125,6 +125,14 @@ module horn_seat() {
 module horn_boss() {
     translate([0, 0, -HEAD_FLOOR_DROP]) linear_extrude(HEAD_FLOOR_DROP + 0.01) rotate([0, 0, 90]) offset(r = HOLD_BOSS_WALL, $fn = 32) hold_seat_2d(HOLD_FIT);
 }
+// 受けのまわりの台は、頭のいちばん低い所。台の下面と、ふた・servo の本体の上面の隙間を確かめる（assembly.scad の neck_checks は頭の z＝0 で数える）
+module check_horn_boss_gap() {
+    assert(HEAD_FLOOR_DROP >= 0, "受けの深さが腕の厚みより深い（台が負になる）");
+    g = neck_gap_boss();
+    echo(str("モデルの値（現物で確かめていない）：受けのまわりの台の下面と、ふたの隙間 ", g, "、servo の本体の上面の隙間 ", g - SG90_BODY_ABOVE_EAR));
+    assert(g - SG90_BODY_ABOVE_EAR > 0, "受けのまわりの台が servo の本体の上面に当たる");
+}
+check_horn_boss_gap();
 // 受けの台の、軸からの左右（x）の広がり（短い腕の溝の端＋台の幅）。凹みと長い腕の溝の幅はこれより内（assert）
 function horn_boss_x() = HORN_ARM_SHORT + HOLD_SHORT_CLR + HOLD_BOSS_WALL;
 
