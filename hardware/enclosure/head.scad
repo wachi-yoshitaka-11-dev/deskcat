@@ -131,6 +131,13 @@ module check_horn_boss_gap() {
     g = neck_gap_boss();
     echo(str("モデルの値（現物で確かめていない）：受けのまわりの台の下面と、ふたの隙間 ", g, "、servo の本体の上面の隙間 ", g - SG90_BODY_ABOVE_EAR));
     assert(g - SG90_BODY_ABOVE_EAR > 0, "受けのまわりの台が servo の本体の上面に当たる");
+    // 台は servo の本体の上を覆う。本体の上面のいちばん遠い角（軸から rc）で触れる傾きが、いちばん小さい
+    off = need(SG90_SHAFT_OFFSET, "SG90_SHAFT_OFFSET");
+    if (!is_undef(off)) {
+        rc = sqrt(pow(SG90_B / 2 + abs(off), 2) + pow(SG90_D / 2, 2));
+        echo(str("モデルの値（現物で確かめていない）：受けのまわりの台が servo の本体の角に触れる傾き ",
+                 atan((g - SG90_BODY_ABOVE_EAR) / rc), " 度（軸から ", rc, " の点）"));
+    }
 }
 check_horn_boss_gap();
 // 受けの台の、軸からの左右（x）の広がり（短い腕の溝の端＋台の幅）。凹みと長い腕の溝の幅はこれより内（assert）
