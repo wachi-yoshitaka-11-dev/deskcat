@@ -115,16 +115,18 @@ module lcd_bosses() {
                 }
 }
 
-// 底の下面の、十字形ホーンの受け。4本とも長い腕の長さで掘る（params.scad）。
+// 底の下面の、ホーンの受け。試し片（hold_test）と同じ溝と凹みを、帯の差 HOLD_FIT で掘る。長い腕は前後の向き、A（長い方）を前に置く。
+// 受けの深さは腕の厚み（HORN_T）。床の上の面と受けの天井（z＝HORN_RECESS）は動かさず、受けのまわりの台（horn_boss）で底を HEAD_FLOOR_DROP 下げる。
 // 中心には、ホーンの中心のねじの頭を逃がす穴を通す。
 module horn_seat() {
-    long = need(HORN_ARM_LONG, "HORN_ARM_LONG");
-    if (!is_undef(long))
-        for (a = [0, 90])
-            rotate([0, 0, a]) translate([-long - FIT, -HORN_ARM_W / 2, -0.1])
-                cube([2 * (long + FIT), HORN_ARM_W, HORN_RECESS + 0.1]);
-    translate([0, 0, -1]) cylinder(d = HORN_CENTER_HOLE_D, h = FLOOR + 2);
+    translate([0, 0, -HEAD_FLOOR_DROP - 0.1]) linear_extrude(HORN_T + 0.1) rotate([0, 0, 90]) hold_seat_2d(HOLD_FIT);
+    translate([0, 0, -HEAD_FLOOR_DROP - 1]) cylinder(d = HORN_CENTER_HOLE_D, h = FLOOR + HEAD_FLOOR_DROP + 2);
 }
+module horn_boss() {
+    translate([0, 0, -HEAD_FLOOR_DROP]) linear_extrude(HEAD_FLOOR_DROP + 0.01) rotate([0, 0, 90]) offset(r = HOLD_BOSS_WALL, $fn = 32) hold_seat_2d(HOLD_FIT);
+}
+// 受けの台の、軸からの左右（x）の広がり（短い腕の溝の端＋台の幅）。凹みと長い腕の溝の幅はこれより内（assert）
+function horn_boss_x() = HORN_ARM_SHORT + HOLD_SHORT_CLR + HOLD_BOSS_WALL;
 
 // 底の右の、線を通す切り欠き。前の端（出口）は (HEAD_CABLE_X, HEAD_CABLE_Y) で、そこから背の縁まで前後に
 // まっすぐ開け、頭の中の束を背の開口から挿したまま滑り込ませる。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
@@ -145,21 +147,21 @@ function head_tie_holes_y() = [for (s = [-1, 1]) LCD_TIE_HEAD_Y + s * (LCD_TIE_H
 
 // 切り欠きが、ホーンの受けの溝と中心の穴に掛からない（溝の縁から 1 以上）。
 module check_cable_slot() {
-    long = need(HORN_ARM_LONG, "HORN_ARM_LONG");
     w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
-    if (!is_undef(long) && !is_undef(w)) {
-        // 切り欠きは前後にまっすぐ背の縁まで通るので、x の向きの腕（長さ long＋FIT）の先との離れで見る。
-        // y の向きの腕（x＝±HORN_ARM_W/2＋FIT）とは、切り欠きの左の縁の方が外にある
-        gap = HEAD_CABLE_X - w / 2 - (long + FIT);
+    if (!is_undef(w)) {
+        // 切り欠きは前後にまっすぐ背の縁まで通るので、受けの台の左右の広がり（horn_boss_x）との離れで見る
+        long = horn_boss_x();
+        assert(HORN_HUB_R + HOLD_HUB_CLR + HOLD_BOSS_WALL <= long && (max([for (p = HORN_LONG_A_W) p[1]]) + HOLD_LOOSE) / 2 + HOLD_BOSS_WALL <= long,
+               "受けの台の左右の広がりを、短い腕の溝で数えられない");
+        gap = HEAD_CABLE_X - w / 2 - long;
         echo(str("モデルの値（現物で確かめていない）：頭の底の線の切り欠きと、ホーンの受けの溝の離れ ", gap));
         assert(gap >= 1, "頭の底の線の切り欠きが、ホーンの受けの溝に近すぎる");
-        assert(HEAD_CABLE_X - w / 2 > HORN_ARM_W / 2 + FIT, "切り欠きの向きが、この確かめの前提（右）と合わない");
         // 留め位置（誤差の幅を含む）が溝の前の端より後ろにあり、留め穴が頭の右の壁とホーンの受けから離れる
         assert(LCD_TIE_HEAD_Y - LCD_TIE_TOL >= HEAD_CABLE_Y, "頭の留め位置が溝の前の端より前に来る");
         // 背のふたの差し込みの縁（head_back の BACK_LIP の帯）は、背の開口の前に BACK_LIP の幅で床に載るので、その帯より前に置く
         assert(max(head_tie_holes_y()) + LCD_TIE_HOLE_D / 2 <= HY1 - WALL - BACK_LIP, "頭の留め穴の後ろの縁が、背のふたの差し込みの縁の帯（HY1 − WALL − BACK_LIP）に掛かる");
         assert(head_tie_holes_x(w) + LCD_TIE_HOLE_D / 2 + VENT_EDGE <= HEAD_W / 2 - WALL, "頭の留め穴が右の壁に近い");
-        assert(head_tie_holes_x(w) - LCD_TIE_HOLE_D / 2 >= long + FIT + 1, "頭の留め穴がホーンの受けの溝に近い");
+        assert(head_tie_holes_x(w) - LCD_TIE_HOLE_D / 2 >= long + 1, "頭の留め穴がホーンの受けの台に近い");
     }
 }
 check_cable_slot();
@@ -169,6 +171,7 @@ module head_shell() {
         union() {
             head_outline();
             ears();
+            horn_boss();
         }
         // 殻の中を、耳の付け根ごとくり抜く（耳が殻の中を埋めないように）
         head_outline(WALL);
@@ -329,7 +332,7 @@ module check_head_clamp() {
     // ハブの上の面と腕の上の面の高さの差は測っていない（差があれば、その分さらに浮く）。この assert と、README の組む手順8
     // （止まらずに上がるか、腕が受けから外れるなら、通電せずに知らせる）で守る
     lift_max = CLAMP_SHOULDER_GAP + CLAMP_TOL_D + 3 * CLAMP_TOL_Z; // 真上に浮ける量の上限
-    assert(lift_max < HORN_RECESS, "頭が浮ける量が受けの深さ以上で、浮くとホーンの腕が受けから外れる");
+    assert(lift_max < HORN_T, "頭が浮ける量が受けの深さ以上で、浮くとホーンの腕が受けから外れる");
     // 片側を持ち上げて傾けたときの扱いは https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7741048079
     // ねじの頭は、ホーンに直に載せたとき（SG90 の元の留め方）より、縁の厚みだけ上に来る。掛かる長さは表の「ねじが軸に掛かる長さ」の行
     echo(str("モデルの値：ねじが軸に掛かる長さ 元の留め方 ", CLAMP_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP, "、この留め方 ", clamp_engage()));
@@ -376,10 +379,20 @@ function hold_long_slot_w(t, r, fit) = min(horn_w(t, r) + HOLD_LOOSE, horn_w(t, 
 function hold_sort(v) = len(v) <= 1 ? v : let (m = v[0]) concat(hold_sort([for (x = v) if (x < m) x]), [m], hold_sort([for (x = v) if (x > m) x])); // 重なりは1つに
 function hold_rs(t, lend) = let (ks = hold_sort(concat([0, lend], [for (v = concat([for (p = t) p[0]], HOLD_BAND_R)) if (v > 0 && v < lend) v])))
     concat([for (s = [0 : len(ks) - 2]) let (a = ks[s], b = ks[s + 1], n = max(1, ceil((b - a) / 0.1))) for (i = [0 : n - 1]) a + (b - a) * i / n], [lend]);
-// 片側（s＝+1 で +x、−1 で −x）の溝
-module hold_slot(s, wf, rs, h) {
-    translate([0, 0, -0.1]) linear_extrude(h + 0.1)
-        polygon(concat([for (r = rs) [s * r, wf(r) / 2]], [for (i = [len(rs) - 1 : -1 : 0]) [s * rs[i], -wf(rs[i]) / 2]]));
+// 片側（s＝+1 で +x、−1 で −x）の溝の輪郭（2D）
+module hold_slot(s, wf, rs) {
+    polygon(concat([for (r = rs) [s * r, wf(r) / 2]], [for (i = [len(rs) - 1 : -1 : 0]) [s * rs[i], -wf(rs[i]) / 2]]));
+}
+// 受けの輪郭（2D、片の座標）：長い腕 A（−x）と B（+x）の溝、短い腕の溝、真ん中の丸い所の凹み
+module hold_seat_2d(fit) {
+    sl = HORN_ARM_SHORT + HOLD_SHORT_CLR;     // 短い腕の溝の端（先の側だけに遊びを取る）
+    check_hold_arm(HORN_LONG_A_W, HORN_ARM_LONG, fit, "A");
+    check_hold_arm(HORN_LONG_B_W, HORN_ARM_LONG_B, fit, "B");
+    assert(HORN_ARM_LONG > HORN_ARM_LONG_B + FIT + 1, "A が B の溝に入りうる（逆に組める）");
+    hold_slot(-1, function (r) hold_long_slot_w(HORN_LONG_A_W, r, fit), hold_rs(HORN_LONG_A_W, HORN_ARM_LONG + FIT));
+    hold_slot(1, function (r) hold_long_slot_w(HORN_LONG_B_W, r, fit), hold_rs(HORN_LONG_B_W, HORN_ARM_LONG_B + FIT));
+    for (s = [-1, 1]) rotate([0, 0, 90]) hold_slot(s, function (r) horn_w(HORN_SHORT_W, r) + HOLD_SHORT_CLR, hold_rs(HORN_SHORT_W, sl));
+    circle(r = HORN_HUB_R + HOLD_HUB_CLR, $fn = 64);
 }
 module check_hold_arm(t, tip, fit, name) {
     rs = hold_rs(t, tip + FIT);
@@ -391,19 +404,10 @@ module check_hold_arm(t, tip, fit, name) {
 }
 module hold_piece(fit, num) {
     f = HORN_T + HOLD_CEIL;
-    sl = HORN_ARM_SHORT + HOLD_SHORT_CLR;     // 短い腕の溝の端（先の側だけに遊びを取る）
     assert(HOLD_SIZE.x / 2 > HORN_ARM_LONG + FIT + 2, "1片が長い腕より小さい");
-    assert(HORN_ARM_LONG > HORN_ARM_LONG_B + FIT + 1, "A が B の溝に入りうる（逆に組める）");
-    check_hold_arm(HORN_LONG_A_W, HORN_ARM_LONG, fit, "A");
-    check_hold_arm(HORN_LONG_B_W, HORN_ARM_LONG_B, fit, "B");
     difference() {
         translate([-HOLD_SIZE.x / 2, -HOLD_SIZE.y / 2, 0]) cube([HOLD_SIZE.x, HOLD_SIZE.y, f]);
-        hold_slot(-1, function (r) hold_long_slot_w(HORN_LONG_A_W, r, fit), hold_rs(HORN_LONG_A_W, HORN_ARM_LONG + FIT), HORN_T);
-        hold_slot(1, function (r) hold_long_slot_w(HORN_LONG_B_W, r, fit), hold_rs(HORN_LONG_B_W, HORN_ARM_LONG_B + FIT), HORN_T);
-        // 短い腕の溝（左右とも同じ）
-        for (s = [-1, 1]) rotate([0, 0, 90]) hold_slot(s, function (r) horn_w(HORN_SHORT_W, r) + HOLD_SHORT_CLR, hold_rs(HORN_SHORT_W, sl), HORN_T);
-        // 真ん中の丸い所とつなぎの丸みを逃がす凹み（腕の深さ）と、床を抜く穴
-        translate([0, 0, -0.1]) cylinder(r = HORN_HUB_R + HOLD_HUB_CLR, h = HORN_T + 0.1, $fn = 64);
+        translate([0, 0, -0.1]) linear_extrude(HORN_T + 0.1) hold_seat_2d(fit);
         translate([0, 0, -1]) cylinder(d = HORN_CENTER_HOLE_D, h = f + 2, $fn = 64);
         // 番号（頭の中の側の面、溝の無い角）。刷る向きに立てたとき（片の x が上）に読める向き
         translate([HOLD_SIZE.x / 2 - 4, HOLD_SIZE.y / 2 - 6, f - 0.6]) rotate([0, 0, -90]) linear_extrude(1) text(str(num), size = 6, halign = "center", valign = "top");
