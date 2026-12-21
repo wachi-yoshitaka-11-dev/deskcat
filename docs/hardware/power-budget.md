@@ -3109,7 +3109,7 @@ Arduino側の値は`EXP-001`の実測である（[experiment-log.md][experiment-
 |---|---|
 | `ZU4`＝`ATMEGA328P-PU`、`U3`＝`ATMEGA16U2`。**現物の刻印と一致する** | [UNO R3 schematic][arduino-A000066-schematics]（`UNO-TH_Rev3e`）、[UNO R3 User Manual][arduino-A000066-datasheet] SKU A000066 の`3.1 Board Topology` |
 | **USB-B connectorから給電される。**`To connect the UNO R3 to your computer, you'll need a USB-B cable. This also provides power to the board` | User Manual `4.1 Getting Started - IDE` |
-| 給電経路は`USBVCC → OPAMP → +5V → ATMEGA328P-PU`。**監視対象のDeskCat側railを通らない。****schematic粒度の確認（[#525][issue-525]、`HW-TBD-034`の項目6b）：**公式の[UNO R3 schematic][arduino-A000066-schematics]（`UNO-TH_Rev3e`、sha256 `2c1041200352485393108e03c5117a07d4ea03954654485526c2c56cd01f7a42`、2026-10-26取得）を読んだ。**図の読み取りは目視である。**USBの`VBUS`は`F1`（`MF-MSMF050-2` 500 mA）を経て`USBVCC`になり、`T1`（`FDN340P`、P-ch MOSFET）を経て`+5V`へ入る。**`T1`が電源電流経路に直列である。**`U5A`（`LMV358`）は`VIN`の分圧と`+3V3`を比べて`T1`のgateを駆動する制御側であり、電源電流は通らない。`VIN`側は`D1`（`M7`）と`U1`（`NCP1117ST50T3G`）を経て`+5V`へ入る。GNDは単一のnetに見える。**backfeed経路（Arduinoが給電されていない間に、dividerとGNDを通って回り込む経路）は、この回路図の確認の範囲外で、未確認である。****この確認は、USB給電のとき`+5V`がDeskCat側のrailを通らないことの、schematic粒度の裏付けである。**独立した観測の成立（GND topology、PC groundの影響、入力headroom、実機での動作）は別に残る。 | User Manual `3.3 Power Tree`（block図）、UNO R3 schematic（2026-10-26。粒度は上の更新のとおり） |
+| 給電経路は`USBVCC → OPAMP → +5V → ATMEGA328P-PU`。**監視対象のDeskCat側railを通らない。****これはPower Treeのblock図の粒度の記述である。****schematic粒度の確認（[#525][issue-525]、`HW-TBD-034`の項目6b）：**公式の[UNO R3 schematic][arduino-A000066-schematics]（`UNO-TH_Rev3e`、sha256 `2c1041200352485393108e03c5117a07d4ea03954654485526c2c56cd01f7a42`、2026-10-26取得）を読んだ。**図の読み取りは目視である。**USBの`VBUS`は`F1`（`MF-MSMF050-2` 500 mA）を経て`USBVCC`になり、`T1`（`FDN340P`、P-ch MOSFET）を経て`+5V`へ入る。**`T1`が電源電流経路に直列である。**`U5A`（`LMV358`）は`VIN`の分圧と`+3V3`を比べて`T1`のgateを駆動する制御側であり、電源電流は通らない。`VIN`側は`D1`（`M7`）と`U1`（`NCP1117ST50T3G`）を経て`+5V`へ入る。GNDは単一のnetに見える。**backfeed経路（Arduinoが給電されていない間に、dividerとGNDを通って回り込む経路）は、この回路図の確認の範囲外で、未確認である。****独立給電はそれまで候補条件として扱う。****この確認は、USB給電のとき`+5V`がDeskCat側のrailを通らないことの、schematic粒度の裏付けである。**独立した観測の成立（GND topology、PC groundの影響、入力headroom、実機での動作）は別に残る。 | User Manual `3.3 Power Tree`（block図）、UNO R3 schematic（2026-10-26。粒度は上の更新のとおり） |
 | USB connectorからの最大入力電圧`VUSBMax` **5.5 V** | User Manual `2.2 Power Consumption` |
 | `A0`〜`A5`が`ADC[0]`〜`ADC[5]`（`PC0`〜`PC5`）としてheaderへ出ている。**boardに分圧は入っていない** | User Manual `5.1 JANALOG`、schematic |
 | `AREF`がheaderへ出ており、`C4` 100 nFでGNDへ落ちている。`AVCC`は`+5V`から`L2` 10 µH経由 | schematic |
@@ -3306,7 +3306,7 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 **手順としては余裕を持たせた数を捨てる。**実際に捨てた数は
 [experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`にある。
 
-**あるAV<sub>CC</sub>で求めた`V_INT`を、別のAV<sub>CC</sub>へそのまま持ち込まない。**`DS40002061B`のFigure 31-365が、ATmega328Pの内蔵基準がV<sub>CC</sub>に依存することを示している（同文書にATmega328Pの温度依存の図は無いため、温度は測って記録する）。
+**あるAV<sub>CC</sub>で求めた`V_INT`を、別のAV<sub>CC</sub>へそのまま持ち込まない。**`DS40002061B`のFigure 31-365が、ATmega328Pの内蔵基準がV<sub>CC</sub>に依存することを示している（同文書にATmega328Pの温度依存の図は無いため、温度は測って記録する）。ArduinoのAV<sub>CC</sub>はPCのUSB由来で変動しうる（`手持ち候補の現物識別`）。**図から数値を引き写さない**（軸の目盛りは仕様値ではない）。
 
 ##### DT830Bを電流測定に使うときの制約（2026-08-21）
 
