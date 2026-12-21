@@ -28,7 +28,7 @@ module neck_checks() {
     if (!is_undef(g)) {
         echo(str("モデルの値（現物で確かめていない）：頭の底とふたの隙間 ", g));
         assert(g > 0, "頭の底がふたに当たる");
-        // servo の本体の上面（寸法表の記号の読みからの計算値）。頭の底のうち、いちばん近い所
+        // servo の本体の上面（寸法表の記号の読みからの計算値）。頭の底の z＝0 の面。いちばん近い所（受けのまわりの台）は head.scad の check_horn_boss_gap で数える
         gc = g - SG90_BODY_ABOVE_EAR;
         echo(str("モデルの値（現物で確かめていない）：頭の底と servo の本体の上面の隙間 ", gc));
         assert(gc > 0, "頭の底が servo の本体の上面に当たる");
