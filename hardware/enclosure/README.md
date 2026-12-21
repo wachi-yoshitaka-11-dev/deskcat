@@ -141,6 +141,8 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 
 **刷る物：**`head-clamp.stl` と `head-clamp-washer.stl` を1回ずつ。
 
+**組む前に：**[段2](../../docs/hardware/servo-safety-limits.md#段2頭を付けずに決めた範囲の内側で動かす) を終えてから組む。
+
 **組む（servo の電源と ESP32 の USB が抜けた状態で）：**
 1. 頭が首に載っていれば、線を引っ張らない所まで横へ下ろす。servo の本体と羽を手で押さえたまま、羽を留めているねじを外し、羽を真上へ抜く。servo の軸は手で回さない。
 2. 十字のホーンを、ねじを付けずに頭の底の受けへ押し込む。長い腕のうち穴が7つの方を頭の前（LCD の側）へ向ける。servo には付けない。
