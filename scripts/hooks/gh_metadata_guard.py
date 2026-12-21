@@ -4,7 +4,7 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-止める対象は7つである。
+止める対象は7つ、確認の画面（ask）に回す対象は1つ（下の8）である。
 
 1. `gh issue create`／`gh pr create`に`--project`が無い。Projects v2 boardへの
    item追加は`CONTRIBUTING.md`の起票規約で必須だが、**#204／#205／#206は3件とも
@@ -68,6 +68,24 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    見た」と書き、#817 ではレビューしていない直しを commit・push した。**この検査は
    `DESKCAT_SKIP_GH_GUARD`で無効化できない**（`_check_review_coverage`）。
 
+8. `gh api`の呼び出しが書き込みかもしれない（#852）。上の1〜7は`gh`の subcommand だけを見るので、
+   同じ操作を`gh api`で呼ぶと、どの検査も掛からない。**構文は解かず、字句で当てる**（`_api_may_write`）。
+   - 読めない形：`coderabbit_gate._unreadable_api_args`が挙げる形（`$`・backtick、つなげた短い option、
+     `-`で始まる値など）と、改行の前に backslash がある語は ask。基準は coderabbit_gate と同じものを使う。
+   - 宛先によらず、method の判定より前に：引数のどこかに`mutation`の字があるか、`@`で始まる値（file か
+     stdin から読む。`-F query=@file`の`@file`）があるか、`--input`があれば ask。読む GraphQL の query に
+     `mutation`の字があっても ask になる。
+   - 上に当たらず、**`api`の直後の語がちょうど`graphql`のときだけ通す。**GraphQL で書くには mutation が
+     要るからである。宛先の見分けはこの通す側の1点だけで、綴りや位置を変えた形は下の判定（止める側）へ落ちる。
+   - それ以外は、method（`-X`／`--method`）に`GET`以外があれば ask。method が無く、field（`-f`・`-F`・
+     `--field`・`--raw-field`）があれば、`gh`は POST で送るので ask。
+   - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
+   - coderabbit_gate を読めないか、判定の途中で例外が出たら ask にする。黙って通さない。
+   - **限界**：bash の brace 展開（`,`か`..`を伴う`{`）と glob（`[`・`*`・`?`）は見ない。hook は展開の
+     後の語を見られず、引用を外した後の語では jq や GraphQL の`{`と区別できないからである。展開で
+     option の名前か`mutation`の字ができる形は、ask にならずに通る。
+   **skipの指定に関わらず ask にする。**同じ command に deny があれば、deny を先に返す。
+
 **この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
 「無効化できない」も Bash の tool での話である（CONTRIBUTING の「自己レビュー」の
 「hookが読まない呼び出し方」。Windows は #913 で support の対象外）。
@@ -109,6 +127,19 @@ STATUS_DONE_OPTION_ID = "98236657"
 # 別名（`gh pr new` など）の表と、隠れた組を探す判定は `command_line` が持つ（#874）。
 GUARDED_SUBCOMMANDS = CREATE_SUBCOMMANDS + (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND,
                                             ITEM_EDIT_SUBCOMMAND)
+
+# `gh api`の書き込みかもしれない呼び出しを ask にする（#852）。option の名前は`gh api --help`。
+API_SUBCOMMAND = ("api",)
+API_GRAPHQL_ENDPOINT = "graphql"
+API_METHOD_OPTIONS = ("-X", "--method")
+API_FIELD_OPTIONS = ("-f", "-F", "--field", "--raw-field")
+API_INPUT_OPTION = "--input"
+API_READ_METHOD = "GET"
+API_MUTATION_WORD = "mutation"
+# 値を file か stdin から読む印（`-F query=@file`、`@-`）。
+API_FILE_MARK = "@"
+# 改行の前の backslash。bash は消して前後をつなぐが、hook の語には残る（`command_line.segments`）。
+API_LINE_CONTINUATION = "\\\n"
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1237,6 +1268,40 @@ def _check_review_coverage(args, global_repo):
         )
 
 
+def _api_may_write(args):
+    """`gh api`の引数（`api`の後ろ）が書き込みかもしれないかを返す（#852）。
+
+    **構文は解かない。**GraphQL の本文は`mutation`の字の有無だけを見る。宛先は、`api`の直後の語が
+    ちょうど`graphql`なら通す、の1点だけに使う。
+    読めない形の判定と値の読み方は coderabbit_gate のものを使う。coderabbit_gate は
+    ここで初めて読む。読めなければ例外になり、呼び出し側が ask にする。
+    """
+    import coderabbit_gate
+
+    if coderabbit_gate._unreadable_api_args(args, False):
+        return True
+    if any(API_LINE_CONTINUATION in arg for arg in args) or _has_option(args, API_INPUT_OPTION):
+        return True
+    if any(API_MUTATION_WORD in arg or arg.startswith(API_FILE_MARK) for arg in args):
+        return True
+    fields = coderabbit_gate._option_values(args, API_FIELD_OPTIONS)
+    if any(value.partition("=")[2].startswith(API_FILE_MARK) for value in fields):
+        return True
+    if args[:1] == [API_GRAPHQL_ENDPOINT]:
+        return False
+    methods = coderabbit_gate._option_values(args, API_METHOD_OPTIONS)
+    if methods:
+        return any(method.upper() != API_READ_METHOD for method in methods)
+    return _has_option(args, *API_FIELD_OPTIONS)
+
+
+API_WRITE_REASON = (
+    "gh_metadata_guard: `gh api`の書き込みかもしれない呼び出しである。"
+    "`gh api`には、`gh pr merge`などの前の検査が掛からないので、確認の画面で止める（#852）。"
+    "同じ操作に gh の subcommand があれば、そちらを使う。"
+)
+
+
 def main():
     # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。終わったら戻す。同じprocessで
     # 後から検査の関数を呼ぶ（testの）ときに、古い期限を引き継がせない。
@@ -1260,6 +1325,8 @@ def _main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
+    # `gh api`の ask は、全部の呼び出しを見た後に返す。先に返すと、後ろの deny が ask に弱まる（#852）。
+    api_reason = None
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。
     for args in command_line.invocations(command, "gh"):
@@ -1275,6 +1342,17 @@ def _main():
             # **skipの指定に関わらず止める。**解除の手段を足さない（#873）。
             _deny(command_line.gh_misplaced_option_reason(hidden))
         # 別名（`gh pr new`）は、元の組として検査する（#873）。
+        if args[:1] == list(API_SUBCOMMAND) or command_line.gh_misplaced_option_hides(
+                args, (API_SUBCOMMAND,)):
+            # **skipの指定に関わらず ask にする。**`api`が読めない option の陰にある形
+            # （`gh --method POST api …`）も、書き込みかもしれないとして ask にする（#852）。
+            try:
+                if args[:1] != list(API_SUBCOMMAND) or _api_may_write(args[1:]):
+                    api_reason = api_reason or API_WRITE_REASON
+            except Exception as error:
+                api_reason = ("gh_metadata_guard: `gh api`が書き込みかを判定できなかった（coderabbit_gate を"
+                              f"読めないか、判定の途中の例外。{type(error).__name__}: {error}）。"
+                              "確認の画面で止める（#852）。")
         head = command_line.gh_command_head(args)
         if head in CREATE_SUBCOMMANDS:
             try:
@@ -1321,6 +1399,8 @@ def _main():
     reason = command_line.unreadable_command_reason(command)
     if reason:
         _decide(reason, "ask")
+    if api_reason:
+        _decide(api_reason, "ask")
     return 0
 
 
