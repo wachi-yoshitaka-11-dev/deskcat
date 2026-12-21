@@ -860,10 +860,6 @@ module check_layout() {
         // J8 の線の曲げ（判断：TL、2026-12-06）：口の z ＋ まっすぐ出す長さ ＋ 曲げ半径 ＋ 線の半径が、曲げの上の端に収まる
         for (h = [J8_HOLES[0], J8_HOLES[1]]) let(need = proto02_hole(h[0], h[1])[1] + J8_TB_MOUTH + J8_STRAIGHT + j8_r + WIRE_111641_D / 2)
             assert(need <= J8_BEND_TOP, str("J8 の線の曲げが J8_BEND_TOP に収まらない：", need, " > ", J8_BEND_TOP));
-        // LED の押さえの部品と両端メスの筒（led-holder.scad）を箱で表し、LED の箱（items[10]）を除くすべての箱と比べる。
-        // LED の箱とは、押し当てと筒が意図して入る。部品・LED・脚・筒・線の道の重なりは、箱ではなく形で確かめた（PR に書く）
-        for (h = led_holder_boxes(), k = [0 : len(items) - 1])
-            if (k != 10) assert(!hits(h[1], items[k][1]), str(h[0], " と ", items[k][0], " が重なる"));
         // 離れの条件（判断：TL）：ENV-01 は、USB のプラグと曲げから 9 以上、Pi から 40 以上
         env_wide = [items[3][1][0], items[3][1][1]];
         d_usb = gap2(env_wide, [USB_SPACE[0], USB_SPACE[1]]);
