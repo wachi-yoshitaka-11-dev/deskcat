@@ -334,6 +334,8 @@ function clamp_gap_table() = let (
 
 // 筒と座金が床の穴と頭の中に収まり、ねじの頭が縁に載り、ビットが軸の真上で立つこと。
 module check_head_clamp() {
+    // 縁の穴と筒の内は、試し片の読んだ番号の穴と同じ径
+    assert(CLAMP_LIP_HOLE == GAUGE_HOLES[4] && CLAMP_BORE == GAUGE_HOLES[8], "縁の穴か筒の内径が、試し片の読んだ番号の穴と違う");
     assert(CLAMP_LIP_HOLE < CLAMP_BORE, "底の縁の穴が筒の内径より小さくない（試し片の読みが重なる。止めて相談）");
     assert(clamp_lip_z() + CLAMP_LIP_T < FLOOR, "底の縁が床の上の面より上に来る");
     for (r = clamp_gap_table()) {
