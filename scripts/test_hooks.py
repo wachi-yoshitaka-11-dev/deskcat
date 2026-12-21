@@ -5889,6 +5889,13 @@ class LaunchLineFailClosedTests(unittest.TestCase):
         finally:
             launcher.write_bytes(original)
 
+    def test_launcher_is_checked_out_with_lf(self):
+        """run_hook.sh は改行を LF で checkout する。CRLF では sh が読めず exit 2 で終わり、Stop が止まり続ける。"""
+        result = subprocess.run(
+            ["git", "check-attr", "eol", "--", "scripts/hooks/run_hook.sh"],
+            cwd=REPO_ROOT_FOR_TEMPLATES, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.strip(), "scripts/hooks/run_hook.sh: eol: lf")
+
     def test_launcher_unrunnable_fails_closed(self):
         """sh が PATH に無い、run_hook.sh が読めない、のどちらでも、起動の行の中で止める側に倒す。
 
