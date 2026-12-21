@@ -3306,7 +3306,7 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 **手順としては余裕を持たせた数を捨てる。**実際に捨てた数は
 [experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`にある。
 
-**あるAV<sub>CC</sub>で求めた`V_INT`を、別のAV<sub>CC</sub>へそのまま持ち込まない。**`DS40002061B`のFigure 31-365が、ATmega328Pの内蔵基準がV<sub>CC</sub>に依存することを示している（同文書にATmega328Pの温度依存の図は無いため、温度は測って記録する）。ArduinoのAV<sub>CC</sub>はPCのUSB由来で変動しうる（`手持ち候補の現物識別`）。**図から数値を引き写さない**（軸の目盛りは仕様値ではない）。
+**あるAV<sub>CC</sub>で求めた`V_INT`を、別のAV<sub>CC</sub>へそのまま持ち込まない。**`DS40002061B`のFigure 31-365が、ATmega328Pの内蔵基準がV<sub>CC</sub>に依存することを示している（同文書にATmega328Pの温度依存の図は無いため、温度は測って記録する）。ArduinoのAV<sub>CC</sub>はPCのUSB由来で変動しうる（`手持ち候補の現物識別`）。**図から数値を引き写さない**（軸の目盛りは仕様値ではない）。**AV<sub>CC</sub>依存の扱いは決まっていない。**`AVCC`（pin 20）を直接プローブするときは、隣が pin 19 と pin 21 であり、**プローブが滑れば短絡する。**
 
 ##### DT830Bを電流測定に使うときの制約（2026-08-21）
 
