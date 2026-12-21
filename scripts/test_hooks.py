@@ -1281,7 +1281,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
             hook["timeout"]
             for group in settings["hooks"]["PreToolUse"]
             for hook in group["hooks"]
-            if "scripts/hooks/gh_metadata_guard.py" in hook.get("command", "")
+            if '"$W" pre gh_metadata_guard;' in hook.get("command", "")
         ]
         self.assertEqual(len(timeouts), 1, timeouts)
         return timeouts[0]
@@ -5697,6 +5697,328 @@ class SourceCompileWarningTests(unittest.TestCase):
             found += [f"{path}:{w.lineno}: {w.message}" for w in caught
                       if issubclass(w.category, (SyntaxWarning, DeprecationWarning))]
         self.assertEqual(found, [])
+
+
+
+class LaunchLineFailClosedTests(unittest.TestCase):
+    """hook が走れなかったとき、起動の行が黙って通さない（#977 作業リスト8）。
+
+    Claude Code は hook の 0 と 2 以外の終わり方を「止めない誤り」として扱い、tool をそのまま走らせる。
+    publication guard（exit 2）と top_checkout_guard（#986 の ask）を除く8行は、
+    `scripts/hooks/run_hook.sh` を通して起動する。run_hook.sh は hook の 0・2 と、記録の側の hook が
+    意図して返す 3（`hook_input.NOTICE`）をそのまま返す。それ以外は PreToolUse で ask、PostToolUse で
+    exit 2 に倒す。Stop は止めずに exit 1 と理由を返す（stop_claim_guard は判定できなければ通す方針）。
+    """
+
+    WRAPPED = (
+        ("pre", "gh_metadata_guard"), ("pre", "coderabbit_gate"), ("pre", "branch_base_guard"),
+        ("pre", "worktree_guard"), ("pre", "git_hook_bypass_guard"), ("pre", "review_record"),
+        ("post", "review_record"), ("stop", "stop_claim_guard"),
+    )
+    EVENTS = {"pre": "PreToolUse", "post": "PostToolUse", "stop": "Stop"}
+    # run_hook.sh を通さない2行。どちらも自分の起動の行で止める側に倒す。
+    OWN_LINES = ("publication_guard_hook.py", "top_checkout_guard.py")
+
+    def setUp(self):
+        self.directory = tempfile.mkdtemp(prefix="deskcat-launch-")
+        self.addCleanup(shutil.rmtree, self.directory, ignore_errors=True)
+        self.project = str(Path(self.directory) / "project")
+        shutil.copytree(SCRIPTS_ROOT, Path(self.project) / "scripts",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        self.hooks = Path(self.project) / "scripts" / "hooks"
+        self.work = str(Path(self.directory) / "work")
+        os.mkdir(self.work)
+        _git(self.work, "init", "-q")
+
+    def _settings(self):
+        return json.loads(
+            (REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
+
+    def _line(self, event, name):
+        commands = [hook["command"] for entry in self._settings()["hooks"][self.EVENTS[event]]
+                    for hook in entry["hooks"] if f'"$W" {event} {name};' in hook["command"]]
+        self.assertEqual(len(commands), 1, (event, name))
+        return commands[0]
+
+    def _payload(self, event, command="git status", stop_active=False):
+        if event == "stop":
+            return json.dumps({"hook_event_name": "Stop", "session_id": "t",
+                               "transcript_path": str(Path(self.directory) / "none.jsonl"),
+                               "stop_hook_active": stop_active})
+        if event == "post":
+            return json.dumps({"hook_event_name": "PostToolUse", "session_id": "t",
+                               "tool_name": "Skill", "tool_input": {"skill": "simplify"},
+                               "tool_response": {}})
+        return json.dumps({"hook_event_name": "PreToolUse", "session_id": "t",
+                           "tool_name": "Bash", "tool_input": {"command": command}})
+
+    def _environment(self, project, path=None):
+        env = {key: value for key, value in os.environ.items()
+               if key != "CLAUDE_PROJECT_DIR" and not key.startswith(("GIT_", "DESKCAT_"))}
+        env["PATH"] = path or f"{_GH_SHIM_DIR}{os.pathsep}{os.environ['PATH']}"
+        env["GIT_CEILING_DIRECTORIES"] = self.directory
+        if project is not None:
+            env["CLAUDE_PROJECT_DIR"] = project
+        return env
+
+    def _run(self, event, name, payload=None, project="", cwd=None, path=None):
+        """起動の行を bash で走らせ、`(exit code, 標準出力, 標準エラー)` を返す。"""
+        payload = self._payload(event) if payload is None else payload
+        result = subprocess.run(
+            [shutil.which("bash"), "-c", self._line(event, name)],
+            cwd=cwd or self.work, input=payload.encode("utf-8"), capture_output=True, timeout=120,
+            env=self._environment(self.project if project == "" else project, path),
+        )
+        return (result.returncode, result.stdout.decode("utf-8"),
+                result.stderr.decode("utf-8", "replace"))
+
+    def _direct(self, event, name, payload):
+        result = subprocess.run(
+            [sys.executable, str(self.hooks / f"{name}.py")], cwd=self.work,
+            input=payload.encode("utf-8"), capture_output=True, timeout=120,
+            env=self._environment(self.project),
+        )
+        return result.returncode, result.stdout.decode("utf-8")
+
+    def assertFailsClosed(self, event, name, result):
+        code, out, err = result
+        if event == "pre":
+            self.assertEqual(code, 0, err)
+            decision = json.loads(out)["hookSpecificOutput"]
+            self.assertEqual(decision["permissionDecision"], "ask")
+            self.assertIn(f"{name}.py", decision["permissionDecisionReason"])
+            self.assertIn("確かめを行っていない" if "run_hook" in decision["permissionDecisionReason"]
+                          else "確かめていない", decision["permissionDecisionReason"])
+        else:
+            self.assertEqual(code, 1 if event == "stop" else 2, err)
+            self.assertEqual(out, "")
+            self.assertIn(f"{name}.py", err)
+
+    def _replace(self, name, body):
+        """hook の本体を差し替え、test の終わりに戻す。body が None なら消す。"""
+        path = self.hooks / f"{name}.py"
+        original = path.read_bytes()
+        self.addCleanup(path.write_bytes, original)
+        if body is None:
+            path.unlink()
+        else:
+            path.write_text(body, encoding="utf-8")
+
+    def test_every_launch_line_fails_closed(self):
+        """settings の hook の起動の行は、run_hook.sh を通すか、自分の行で止める側に倒す2行だけである。"""
+        wrapped = []
+        for event, entries in self._settings()["hooks"].items():
+            for entry in entries:
+                for hook in entry["hooks"]:
+                    command = hook["command"]
+                    if any(f"scripts/hooks/{own}" in command for own in self.OWN_LINES):
+                        continue
+                    self.assertIn('exec sh "$W" ', command)
+                    self.assertNotIn("exec python3", command)
+                    self.assertNotIn("|| exit 0", command)
+                    short = {value: key for key, value in self.EVENTS.items()}[event]
+                    wrapped += [pair for pair in self.WRAPPED if f'"$W" {pair[0]} {pair[1]};' in command
+                                and pair[0] == short]
+        self.assertEqual(sorted(wrapped), sorted(self.WRAPPED))
+
+    BROKEN_BODIES = (
+        ("import に失敗", "import deskcat_missing_module_977\n"),
+        ("例外で落ちる", "raise RuntimeError('boom')\n"),
+        ("何も出さずに exit 1", "import sys\nsys.exit(1)\n"),
+        ("出力の後に exit 1", "print('{}')\nraise SystemExit(1)\n"),
+        ("exit 4", "raise SystemExit(4)\n"),
+        ("exit 3（NOTICE を返さない hook の故障の形）", "raise SystemExit(3)\n"),
+        ("signal で落ちる", "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n"),
+    )
+
+    def test_broken_hook_fails_closed(self):
+        """hook が無い・import に失敗・例外・0 と 2 以外の終わり方で、止める側に倒す。"""
+        for event, name in self.WRAPPED:
+            for label, body in (("hook が無い", None),) + self.BROKEN_BODIES:
+                if name == "review_record" and label.startswith("exit 3"):
+                    continue
+                with self.subTest(event=event, hook=name, case=label):
+                    with contextlib.ExitStack() as stack:
+                        path = self.hooks / f"{name}.py"
+                        original = path.read_bytes()
+                        stack.callback(path.write_bytes, original)
+                        if body is None:
+                            path.unlink()
+                        else:
+                            path.write_text(body, encoding="utf-8")
+                        self.assertFailsClosed(event, name, self._run(event, name))
+
+    def test_missing_shared_module_fails_closed(self):
+        """実際の hook で、共通の module が無いときに黙って通らない（issuecomment-7897157637 の形）。"""
+        cases = (("command_line", [pair for pair in self.WRAPPED if pair[1] != "review_record"]),
+                 ("hook_input", [pair for pair in self.WRAPPED if pair[1] == "review_record"]))
+        for module, pairs in cases:
+            path = self.hooks / f"{module}.py"
+            original = path.read_bytes()
+            path.unlink()
+            try:
+                for event, name in pairs:
+                    with self.subTest(module=module, event=event, hook=name):
+                        self.assertFailsClosed(
+                            event, name, self._run(event, name, self._payload(event, "gh pr merge 5")))
+            finally:
+                path.write_bytes(original)
+
+    def test_launcher_unavailable_fails_closed(self):
+        """run_hook.sh が無い、`$R` が空、python3 が無いときも、止める側に倒す。"""
+        outside = str(Path(self.directory) / "outside")
+        os.mkdir(outside)
+        bin_dir = Path(self.directory) / "nopython"
+        bin_dir.mkdir()
+        for tool in ("git", "sh"):
+            (bin_dir / tool).symlink_to(shutil.which(tool))
+        launcher = self.hooks / "run_hook.sh"
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name, case="R が空"):
+                self.assertFailsClosed(event, name, self._run(event, name, project=None, cwd=outside))
+            with self.subTest(event=event, hook=name, case="python3 が無い"):
+                self.assertFailsClosed(event, name, self._run(event, name, path=str(bin_dir)))
+        original = launcher.read_bytes()
+        launcher.unlink()
+        try:
+            for event, name in self.WRAPPED:
+                with self.subTest(event=event, hook=name, case="run_hook.sh が無い"):
+                    result = self._run(event, name)
+                    self.assertFailsClosed(event, name, result)
+                    self.assertIn("run_hook.sh", result[1] + result[2])
+        finally:
+            launcher.write_bytes(original)
+
+    def test_launcher_is_checked_out_with_lf(self):
+        """run_hook.sh は改行を LF で checkout する。CRLF では sh が読めず exit 2 で終わり、Stop が止まり続ける。"""
+        result = subprocess.run(
+            ["git", "check-attr", "eol", "--", "scripts/hooks/run_hook.sh"],
+            cwd=REPO_ROOT_FOR_TEMPLATES, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.strip(), "scripts/hooks/run_hook.sh: eol: lf")
+
+    def test_launcher_unrunnable_fails_closed(self):
+        """sh が PATH に無い、run_hook.sh が読めない、のどちらでも、起動の行の中で止める側に倒す。
+
+        exec が失敗すると 127、読めない script を bash の sh で開くと 126 で終わり、止めない誤りになる。
+        """
+        no_sh = Path(self.directory) / "nosh"
+        no_sh.mkdir()
+        for tool in ("git", "python3"):
+            (no_sh / tool).symlink_to(shutil.which(tool))
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name, case="sh が無い"):
+                result = self._run(event, name, path=str(no_sh))
+                self.assertFailsClosed(event, name, result)
+                self.assertIn("sh が無い", result[1] + result[2])
+        if os.geteuid() == 0:
+            self.skipTest("root は読む権限の無い file も読めるので、読めない形を作れない")
+        launcher = self.hooks / "run_hook.sh"
+        launcher.chmod(0)
+        try:
+            for event, name in self.WRAPPED:
+                with self.subTest(event=event, hook=name, case="run_hook.sh が読めない"):
+                    result = self._run(event, name)
+                    self.assertFailsClosed(event, name, result)
+                    self.assertIn("読めない", result[1] + result[2])
+        finally:
+            launcher.chmod(0o644)
+
+    def test_stop_never_blocks(self):
+        """Stop は、hook が壊れても止めない（exit 1 と理由）。stop_hook_active で分けない。止まり続けない。"""
+        launcher = self.hooks / "run_hook.sh"
+        for active in (False, True):
+            payload = self._payload("stop", stop_active=active)
+            with self.subTest(case="壊れた hook", stop_hook_active=active):
+                self._replace("stop_claim_guard", "raise SystemExit(1)\n")
+                code, out, err = self._run("stop", "stop_claim_guard", payload)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("stop_claim_guard.py", err)
+            with self.subTest(case="run_hook.sh が無い", stop_hook_active=active):
+                original = launcher.read_bytes()
+                launcher.unlink()
+                try:
+                    code, out, err = self._run("stop", "stop_claim_guard", payload)
+                finally:
+                    launcher.write_bytes(original)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("run_hook.sh", err)
+
+    def test_notice_passes_only_for_review_record(self):
+        """NOTICE（3）は、意図して返す review_record だけ 3 のまま標準エラーとともに返す。
+
+        ほかの hook は NOTICE を返さないので、3 は故障として止める側に倒す（Windows では abort が 3 で終わる）。
+        """
+        body = ("import sys\nimport hook_input\nsys.stderr.write('記録しない理由\\n')\n"
+                "sys.exit(hook_input.NOTICE)\n")
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name):
+                self._replace(name, body)
+                result = self._run(event, name)
+                if name == "review_record":
+                    self.assertEqual(result, (3, "", "記録しない理由\n"))
+                else:
+                    self.assertFailsClosed(event, name, result)
+
+    def test_review_record_notice_is_not_asked(self):
+        """実際の review_record が範囲を使えない Skill で返す NOTICE は、ask にならず 3 のまま通る。"""
+        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Skill",
+                              "cwd": self.work, "tool_use_id": "t", "agent_id": "a",
+                              "session_id": "s",
+                              "tool_input": {"skill": "code-review", "args": "high --max-findings all"}})
+        code, out, err = self._run("pre", "review_record", payload)
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("記録しない", err)
+
+    def test_hook_decision_passes_unchanged(self):
+        """hook の 0 と 2 は、標準出力・標準エラーを変えずにそのまま返す。"""
+        deny = json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                                  "permissionDecision": "deny",
+                                                  "permissionDecisionReason": "止める \"理由\" \\ 改行\nも"}},
+                          ensure_ascii=False)
+        ask = deny.replace('"deny"', '"ask"')
+        for event, name in self.WRAPPED:
+            for label, body, expected in (
+                ("deny の JSON", f"print({deny!r})\n", (0, deny + "\n", "")),
+                ("ask の JSON", f"print({ask!r})\n", (0, ask + "\n", "")),
+                ("何も出さずに通す", "pass\n", (0, "", "")),
+                ("exit 2", "import sys\nsys.stderr.write('止める理由\\n')\nsys.exit(2)\n",
+                 (2, "", "止める理由\n")),
+            ):
+                with self.subTest(event=event, hook=name, case=label):
+                    self._replace(name, body)
+                    self.assertEqual(self._run(event, name), expected)
+
+    def test_stdin_reaches_hook_unchanged(self):
+        """hook の入力は、末尾の改行の有無を含めて、そのまま hook へ渡る。"""
+        sink = Path(self.directory) / "stdin"
+        body = (f"import sys\nopen({str(sink)!r}, 'wb').write(sys.stdin.buffer.read())\n")
+        for event, name in self.WRAPPED:
+            for payload in (self._payload(event), self._payload(event) + "\n",
+                            '{"a": "x\\ny"}\n\n', "改行の無い  末尾  "):
+                with self.subTest(event=event, hook=name, payload=payload):
+                    self._replace(name, body)
+                    self.assertEqual(self._run(event, name, payload)[0], 0)
+                    self.assertEqual(sink.read_bytes(), payload.encode("utf-8"))
+
+    REAL_COMMANDS = ("git status", "ls", "gh issue view 5", "gh pr view 5 --json title",
+                     "git commit --no-verify -m x", "git reset --hard", "gh pr merge 5")
+
+    def test_real_hooks_decide_the_same(self):
+        """今の8本の判定（exit code と標準出力）を、起動の行が書き換えない。ふだんの git・gh は ask なしで通る。"""
+        decided = 0
+        for event, name in self.WRAPPED:
+            commands = self.REAL_COMMANDS if event == "pre" else ("",)
+            for command in commands:
+                payload = self._payload(event, command)
+                with self.subTest(event=event, hook=name, command=command):
+                    direct = self._direct(event, name, payload)
+                    code, out, _ = self._run(event, name, payload)
+                    self.assertEqual((code, out.strip()), (direct[0], direct[1].strip()))
+                    decided += bool(out.strip()) or code == 2
+                    if command in ("git status", "ls", "gh issue view 5", "gh pr view 5 --json title", ""):
+                        self.assertIn(code, (0, 2) if event == "stop" else (0,))
+                        self.assertNotIn('"ask"', out)
+        self.assertGreater(decided, 0, "止める判定が1つも出ない（比べる意味が無い）")
 
 
 if __name__ == "__main__":

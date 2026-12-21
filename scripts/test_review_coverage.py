@@ -410,7 +410,7 @@ class ReviewRecordHookTests(unittest.TestCase):
             with self.subTest(args=args):
                 code, output = self._skill("PreToolUse", args, session_env=session_env)
                 self.assertIsNone(output, f"止めてしまった: {output}")
-                self.assertEqual(code, 1)
+                self.assertEqual(code, record.hook_input.NOTICE)
                 self.assertIn("記録しない", _hook.stderr.decode("utf-8"))
         self.assertFalse(self.repo.log.exists())
 
@@ -466,9 +466,9 @@ class ReviewRecordHookTests(unittest.TestCase):
             "result": '```json\n[{"summary": "指摘は0件 ✓   — \U0001f600 ①"}]\n```'})
         self.assertEqual(rc.completed_ranges(rc.read_log(self.repo.log)), [(first, last)])
 
-    def test_unreadable_input_is_reported_with_exit_1(self):
+    def test_unreadable_input_is_reported_with_notice(self):
         code, output = _hook(None, self.repo.root, raw=b"\xff\xfe not json")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, record.hook_input.NOTICE)
         self.assertIsNone(output)
         # 既定の文字コードが cp932 でも、stderr は UTF-8 で書く。
         self.assertIn("記録しなかった", _hook.stderr.decode("utf-8"))
@@ -499,8 +499,8 @@ class ReviewRecordHookTests(unittest.TestCase):
                      "HEAD~2...HEAD", ["HEAD~2..HEAD"]):
             with self.subTest(args=args):
                 code, output = self._skill("PreToolUse", args)
-                # 止めない（deny を出さない）が、黙らない（exit 1 と stderr の理由）。
-                self.assertEqual(code, 1)
+                # 止めない（deny を出さない）が、黙らない（NOTICE の exit と stderr の理由）。
+                self.assertEqual(code, record.hook_input.NOTICE)
                 self.assertIsNone(output)
                 self.assertIn("記録しない", _hook.stderr.decode("utf-8"))
         self.assertFalse(self.repo.log.exists())
@@ -629,7 +629,7 @@ class ReviewRecordHookTests(unittest.TestCase):
                     contextlib.redirect_stderr(err):
                 code = record.main()
                 err.flush()
-        self.assertEqual(code, 1)
+        self.assertEqual(code, record.hook_input.NOTICE)
         self.assertIn("時間切れ", raw.getvalue().decode("utf-8"))
 
     def _post_in_process(self, tool_use_id, **patches):
@@ -662,7 +662,7 @@ class ReviewRecordHookTests(unittest.TestCase):
                 self.assertEqual(self._skill("PreToolUse", f"{self.repo.shas[0]}..HEAD", tool_use_id=tool_use_id),
                                  (0, None), _hook.stderr)
                 code, stderr = self._post_in_process(tool_use_id, **{patch: timeout})
-                self.assertEqual(code, 1)
+                self.assertEqual(code, record.hook_input.NOTICE)
                 self.assertIn("時間切れ", stderr)
                 self.assertEqual(Path(marker_dir, f"{tool_use_id}.json").exists(), left)
                 self.assertEqual("それが残り" in stderr, left, stderr)
@@ -674,7 +674,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertFalse(Path(self.repo.root, ".git", record.REVIEW_WINDOW_DIR, "h-fix.json").exists())
         code, stderr = self._post_in_process(
             "h-fix", _common_dir=subprocess.TimeoutExpired(["git", "rev-parse"], 5))
-        self.assertEqual(code, 1)
+        self.assertEqual(code, record.hook_input.NOTICE)
         self.assertIn("前の hook が印を置いていれば", stderr)
 
     def test_change_of_only_the_index_is_reported(self):
@@ -887,7 +887,7 @@ class ReviewRecordHookTests(unittest.TestCase):
     def test_unrecorded_review_still_opens_the_window(self):
         """範囲の無い実行（PR 番号など）は記録しないが、レビューは走るので印を置く。"""
         code, _ = self._skill("PreToolUse", "high --max-findings all --comment 834", tool_use_id="r4")
-        self.assertEqual(code, 1)
+        self.assertEqual(code, record.hook_input.NOTICE)
         self.assertTrue(self._denied(self._tool("Write", {"file_path": str(Path(self.repo.root, "f.txt"))})))
 
     def test_writes_to_the_log_are_denied(self):
