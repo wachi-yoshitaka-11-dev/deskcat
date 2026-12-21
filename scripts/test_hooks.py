@@ -5889,6 +5889,33 @@ class LaunchLineFailClosedTests(unittest.TestCase):
         finally:
             launcher.write_bytes(original)
 
+    def test_launcher_unrunnable_fails_closed(self):
+        """sh が PATH に無い、run_hook.sh が読めない、のどちらでも、起動の行の中で止める側に倒す。
+
+        exec が失敗すると 127、読めない script を bash の sh で開くと 126 で終わり、止めない誤りになる。
+        """
+        no_sh = Path(self.directory) / "nosh"
+        no_sh.mkdir()
+        for tool in ("git", "python3"):
+            (no_sh / tool).symlink_to(shutil.which(tool))
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name, case="sh が無い"):
+                result = self._run(event, name, path=str(no_sh))
+                self.assertFailsClosed(event, name, result)
+                self.assertIn("sh が無い", result[1] + result[2])
+        if os.geteuid() == 0:
+            self.skipTest("root は読む権限の無い file も読めるので、読めない形を作れない")
+        launcher = self.hooks / "run_hook.sh"
+        launcher.chmod(0)
+        try:
+            for event, name in self.WRAPPED:
+                with self.subTest(event=event, hook=name, case="run_hook.sh が読めない"):
+                    result = self._run(event, name)
+                    self.assertFailsClosed(event, name, result)
+                    self.assertIn("読めない", result[1] + result[2])
+        finally:
+            launcher.chmod(0o644)
+
     def test_stop_never_blocks(self):
         """Stop は、hook が壊れても止めない（exit 1 と理由）。stop_hook_active で分けない。止まり続けない。"""
         launcher = self.hooks / "run_hook.sh"
