@@ -119,11 +119,13 @@ module lcd_bosses() {
 // 受けの深さは腕の厚み（HORN_T）。床の上の面と受けの天井（z＝HORN_RECESS）は動かさず、受けのまわりの台（horn_boss）で底を HEAD_FLOOR_DROP 下げる。
 // 中心には、ホーンの中心のねじの頭を逃がす穴を通す。
 module horn_seat() {
-    translate([0, 0, -HEAD_FLOOR_DROP - 0.1]) linear_extrude(HORN_T + 0.1) rotate([0, 0, 90]) hold_seat_2d(HOLD_FIT);
+    if (!is_undef(need(HORN_ARM_LONG, "HORN_ARM_LONG")))
+        translate([0, 0, -HEAD_FLOOR_DROP - 0.1]) linear_extrude(HORN_T + 0.1) rotate([0, 0, 90]) hold_seat_2d(HOLD_FIT);
     translate([0, 0, -HEAD_FLOOR_DROP - 1]) cylinder(d = HORN_CENTER_HOLE_D, h = FLOOR + HEAD_FLOOR_DROP + 2);
 }
 module horn_boss() {
-    translate([0, 0, -HEAD_FLOOR_DROP]) linear_extrude(HEAD_FLOOR_DROP + 0.01) rotate([0, 0, 90]) offset(r = HOLD_BOSS_WALL, $fn = 32) hold_seat_2d(HOLD_FIT);
+    if (!is_undef(need(HORN_ARM_LONG, "HORN_ARM_LONG")))
+        translate([0, 0, -HEAD_FLOOR_DROP]) linear_extrude(HEAD_FLOOR_DROP + 0.01) rotate([0, 0, 90]) offset(r = HOLD_BOSS_WALL, $fn = 32) hold_seat_2d(HOLD_FIT);
 }
 // 受けのまわりの台は、頭のいちばん低い所。台の下面と、ふた・servo の本体の上面の隙間を確かめる（assembly.scad の neck_checks は頭の z＝0 で数える）
 module check_horn_boss_gap() {
