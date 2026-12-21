@@ -678,12 +678,12 @@ class GhMetadataGuardTests(unittest.TestCase):
 
     # --- #852: `gh api`の書き込みかもしれない呼び出しは ask にする ---
 
-    def _decision(self, command, environment=None):
-        code, output = _invoke(GH_GUARD, command, environment=environment)
+    def _decision(self, command, environment=None, script=GH_GUARD):
+        code, output = _invoke(script, command, environment=environment)
         self.assertEqual(code, 0, command)
         return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
 
-    def test_api_with_write_option_asks(self):
+    def test_api_write_asks(self):
         """**REST の書き込みと、GraphQL の mutation か本文を読めない形を ask にする**（#852）。"""
         for command in (
             "gh api -X PUT repos/o/r/pulls/7/merge",
@@ -693,22 +693,17 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/issues --raw-field body=x",
             "gh api repos/o/r/issues --field=title=x",
             "gh api repos/o/r/issues --input body.json",
-            "gh api repos/o/r/issues --input=-",
-            "gh api -iXPOST repos/o/r/issues",
+            "gh api -X GET repos/o/r/issues --input=-",
             "gh api -X GET -X POST repos/o/r/issues",
-            "gh api -iXGET repos/o/r/issues",
-            "gh api -X GET repos/o/r/issues --input body.json",
             "gh -R o/r api -F a=b repos/o/r/issues",
-            # 宛先が`api`の直後に無ければ GraphQL と見なさず、REST の field として ask にする。
+            # `api`の直後に無い`graphql`は宛先と見なさず、REST の field として ask にする。
             "gh api repos/o/r/issues -f title=x -q graphql",
             "gh api -f query='query { x }' graphql",
-            # GraphQL は、`mutation`の字か、本文の出どころが読めない形で ask。
             "gh api graphql -f query='mutation { x }'",
             "gh api graphql -f query='query { x }' -f m='mutation { y }'",
             "gh api graphql -F query=@q.graphql",
             "gh api graphql -F query=@-",
             "gh api graphql --input q.json",
-            "gh api graphql -f query=\"$Q\"",
             # 読む query に`mutation`の字があっても ask になる（止める側）。
             "gh api graphql -f query='query { x(mutation: 1) }'",
         ):
@@ -717,22 +712,24 @@ class GhMetadataGuardTests(unittest.TestCase):
                 self.assertEqual(
                     self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
 
-    def test_api_word_that_bash_may_expand_into_an_option_asks(self):
-        """**bash が展開して option になりうる語も ask にする**（#852）。hook は展開の後を見ない。"""
+    def test_api_unreadable_args_ask(self):
+        """**hook が読み切れない引数は ask にする**（#852）。基準は coderabbit_gate と同じ。"""
         for command in (
-            "gh api repos/o/r/issues/7 {-X,PATCH} {-f,state=closed}",
             "gh api repos/o/r/issues/7 $M",
-            "gh api repos/o/r/issues/7 \"$M\" x",
-            "gh api repos/o/r/issues/7 $'-X' PATCH",
-            "gh api repos/o/r/issues/7 $(echo -XPATCH)",
+            "gh api repos/o/r/issues/7 -X \"$M\"",
             "gh api repos/o/r/issues/7 `echo -XPATCH`",
-            "gh api repos/o/r/issues/7 -$M",
-            "gh api repos/o/r/issues/7 -q {x,-XPATCH}",
+            "gh api -XPATCH repos/o/r/issues/7",
+            "gh api -iXGET repos/o/r/issues -f title=x",
+            # 値を取る option の値の位置の method は、method として信じない。
+            "gh api repos/o/r/issues -t -XGET -f title=x",
+            "gh api repos/o/r/issues -t -X GET -f title=x",
+            "gh api repos/o/r/issues --jq --method=GET -f title=x",
+            "gh api graphql -f query=\"mut\\\nation { x }\"",
+            "gh api repos/o/r/issues -X GET \"--met\\\nhod=POST\"",
+            "gh api graphql -f query='query($n: Int!) { x(n: $n) }' -F n=1",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
-                self.assertEqual(
-                    self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
 
     def test_api_hidden_behind_misplaced_option_asks(self):
         """**`api`が読めない option の陰にある形も ask にする**（#852）。"""
@@ -743,22 +740,18 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
 
-    def test_api_without_write_option_is_allowed(self):
-        """書き込みに要る option が無い`gh api`は GET で送られるので通す（#852）。"""
+    def test_api_read_is_allowed(self):
+        """書き込みでないと読める`gh api`は通す（#852）。"""
         for command in (
             "gh api repos/o/r/pulls/7",
             "gh api --paginate repos/o/r/pulls/7/files --jq '.[].filename'",
-            "gh api repos/o/r/issues -q .x",
+            "gh api repos/{owner}/{repo}/pulls -q '.[] | .number'",
             "gh api -X GET repos/o/r/issues -f state=open",
             "gh api repos/o/r/issues --method=GET -F per_page=100",
-            "gh api -XGET repos/o/r/issues -f state=open",
             "gh api graphql -f query='query { viewer { login } }'",
             "gh api graphql --paginate -f query='query { x }' -F n=3",
-            "gh api repos/o/r/issues --jq '.[0] | {a: .b}'",
-            "gh api repos/o/r/issues --jq=.[0]",
-            "gh api repos/o/r/issues --jq '[.[] | select(.a)]'",
-            "gh api repos/o/r/issues -t '{{range .}}{{.x}}{{end}}'",
             "gh api --help",
+            "gh api repos/o/r/issues --jq '.[] | select(.title | test(\"\\\\d\"))'",
             "gh issue list --search api",
         ):
             with self.subTest(command=command):
@@ -767,6 +760,27 @@ class GhMetadataGuardTests(unittest.TestCase):
     def test_api_ask_does_not_weaken_a_later_deny(self):
         """**`gh api`の ask を先に返さない。**同じ command の deny を ask へ弱めない（#852）。"""
         self.assertEqual(self._decision("gh api -X PUT repos/o/r/x && gh pr merge 7"), "deny")
+
+    def test_api_asks_when_coderabbit_gate_cannot_be_read(self):
+        """**coderabbit_gate が無いか壊れていれば、`gh api`を ask にする。**黙って通さない（#852）。
+
+        読む`gh api`でも ask になる。`gh api`を含まない command は、coderabbit_gate を読まずに検査する。
+        """
+        for broken in (None, "これは python ではない(\n"):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as root:
+                scripts = Path(root) / "scripts"
+                shutil.copytree(SCRIPTS_ROOT / "hooks", scripts / "hooks",
+                                ignore=shutil.ignore_patterns("__pycache__"))
+                shutil.copy(SCRIPTS_ROOT / "review_coverage.py", scripts / "review_coverage.py")
+                gate = scripts / "hooks" / "coderabbit_gate.py"
+                if broken is None:
+                    gate.unlink()
+                else:
+                    gate.write_text(broken, encoding="utf-8")
+                guard_copy = str(scripts / "hooks" / "gh_metadata_guard.py")
+                self.assertEqual(
+                    self._decision("gh api repos/o/r/pulls/7", script=guard_copy), "ask")
+                self.assertIsNone(self._decision("gh pr view 7", script=guard_copy))
 
     # --- 決定3: `--body`系の本文がtemplateの節を欠いていないかの検査 ---
 
