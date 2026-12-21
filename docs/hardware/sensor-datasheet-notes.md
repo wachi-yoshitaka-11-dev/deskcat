@@ -426,15 +426,13 @@ Issue `#16`は`未実施`／`開放`と書いていた。**[experiment-log.md](h
 走査では出てこないIssue `#16`を並べたものである（2026-09-22）。**
 **走査にはこれ以外に`firmware/esp32/src/main.rs`の`run_i2c_bringup`のdoc commentが掛かり、同じ変更で更新した。**
 **走査で当たった他のfile**（`firmware/esp32/README.md`、`docs/toolchains/esp32-rust-toolchain.md`、[当時の安全要件の中の証拠の水準の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0016-evidence-bar-inside-the-safety-requirements.md)）**は、ESP32-DevKitCのheader `J2`／`J3`と逆極性保護MOSFET`2SJ334`であり、この`J3`とは別物である。**
-**ただし網羅を主張しない。**走査の対象外に置いた既知の古い記述が4つある。
+**ただし網羅を主張しない。**走査の対象外に置いた既知の古い記述が3つある。
 
 1. [power-budget.md](power-budget.md)。`J3`の状態により読み直しが要る記述が12行ある。別の変更と並行するため今回触らない。
 2. [hardware-bom.md](hardware-bom.md)の`ENV-01`行`選択jumperの実装状態はTBD（現物確認要）`。
    **2026-08-22の実測時点で既に古く、今回の変更が生んだものではない。**
    **引き受け先は決めていない。**
-3. [hardware-bom.md](hardware-bom.md)の`TOOL-01`行の用途列（`ENV-01`の`J3`のはんだジャンパを、I2Cで使う場合の必須作業として挙げている）。
-   工具を持つ理由の記述であり状態の主張ではないが、**未了の作業として読める。引き受け先は決めていない。**
-4. `firmware/esp32/src/main.rs`の`run_i2c_bringup`のdoc commentに残る行番号参照2件（`134行目`と`140行目`）。
+3. `firmware/esp32/src/main.rs`の`run_i2c_bringup`のdoc commentに残る行番号参照2件（`134行目`と`140行目`）。
    **どちらもこの文書の171行目が該当する。**同commentの`182行目`→`213行目`は同じ変更で訂正したが、
    **この2件は触っていない行にあるため残した。**
 **再発を防ぐ運用は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)の`EXP-014`に提案として置いた。まだどの正本にも置いていない。**

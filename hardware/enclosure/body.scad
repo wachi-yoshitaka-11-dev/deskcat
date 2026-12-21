@@ -3,9 +3,8 @@
 // 部品：
 //   body_shell()  胴の殻（床・前・左右の壁。後ろとふたは開いている）
 //   rear_panel()  後ろの壁（抜いて外せる。何も付けない。正本）
-//   lid(n)        ふた（servo を留める。線の切り込み。左右の壁の上の端を挟む外の出っ張り）。n は試し片の番号（LID_GROOVE_PICK）
-//   lid_test()    ふたの溝の幅を選ぶ試し片5つ
-// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"lid_test"、"rear_test"、"assembly"）。
+//   lid(n)        ふた（servo を留める。線の切り込み。左右の壁の上の端を挟む外の出っ張り）。n は番号（LID_GROOVE_PICK）
+// 出力は PART で選ぶ（"shell"、"rear"、"lid"、"assembly"）。
 //   openscad -D 'PART="shell"' -o body-shell.stl body.scad
 
 include <params.scad>
@@ -501,54 +500,15 @@ module cable_notch() {
     }
 }
 
-// 後ろの壁の脚の出を選ぶ試し（帯）。後ろの壁を、z が REAR_TEST_Z の所で横に切り出した帯で、左右の脚と間の板を含み、
-// 左右の壁を両方またぐ。帯 k の脚の外の面は、殻の内の面から REAR_TEST_P[k − 1] だけ外へ出す。出の前の端（y）と下の端（z）は直角で、
-// 斜面も入りの面取りも付けない。番号は、板の上の縁（z の大きい側）の左右の真ん中に切る切り欠きの数（上のふたの帯と同じ大きさ）。
-// 後ろの壁と同じく、板の外の面をベッドに着けて刷る向きで出す（脚が上）。帯は y の向きに REAR_TEST_PITCH で並べる。
-module rear_test() {
-    for (k = [1 : len(REAR_TEST_P)]) translate([0, (k - 1) * REAR_TEST_PITCH, 0]) rear_test_band(k);
-}
-module rear_test_band(k) {
-    p = REAR_TEST_P[k - 1];
-    m = LID_TEST_MARK;
-    z0 = REAR_TEST_Z[0]; z1 = REAR_TEST_Z[1];
-    // 胴の座標から、(x, y, z) → (x, z − z0, BODY_IN.y + WALL − y) へ回す（板の外の面が z＝0、帯の下の端が y＝0）
-    multmatrix([[1, 0, 0, 0], [0, 0, 1, -z0], [0, -1, 0, BODY_IN.y + WALL], [0, 0, 0, 1]]) difference() {
-        union() {
-            intersection() {
-                rear_panel(false);
-                translate([-WALL - 1, BODY_IN.y - REAR_LIP_TAB - 1, z0]) cube([BODY_OUT.x + 2, REAR_LIP_TAB + WALL + 2, z1 - z0]);
-            }
-            for (s = [0, 1]) translate([s * BODY_IN.x, 0, 0]) mirror([s, 0, 0])
-                translate([-p, REAR_LIP_Y0, z0]) cube([p + LIP_FIT + 0.01, BODY_IN.y - REAR_LIP_Y0, z1 - z0]);
-        }
-        for (j = [0 : k - 1]) translate([BODY_IN.x / 2 + (j - (k - 1) / 2) * m[2] - m[1] / 2, BODY_IN.y - 1, z1 - m[0]])
-            cube([m[1], WALL + 2, m[0] + 1]);
-    }
-}
-// 帯の高さは、後ろの開口を通る物と重ならない。帯の板は開口の幅いっぱいにあるので、高さで避ける。
-// 下：ESP32 の USB の線（B1 の上面から、ESP32 の高さと線の幅まで。後ろの開口から外へ出る）。
-// 上：右の壁の J5 の爪と線の道、左の壁の USB の爪、Pi のピンの線の上を渡って後ろへ出る給電の線、ふたの内と外の出っ張り
-assert(REAR_TEST_Z[0] > B1_SIZE.z + ESP32_H_ON_B1 + USB_CABLE_W, "帯が、後ろの開口から出る USB の線の高さに掛かる");
-assert(REAR_TEST_Z[1] < J5_ROUTE_Z[0] - USB_CLAW_T, "帯の右の脚が、J5 の爪と線の道の高さに掛かる");
-assert(REAR_TEST_Z[1] < USB_ROUTE_Z[0] - USB_CLAW_T, "帯の左の脚が、左の壁の USB の爪の高さに掛かる");
-assert(REAR_TEST_Z[1] < PI_STANDOFF_H + PI_H_HEADER + PI_WIRE_SPACE, "帯が、Pi のピンの線の上を渡る給電の線の高さに掛かる");
-assert(REAR_TEST_Z[1] < BODY_IN.z - max(LID_LIP, LID_SKIRT_D), "帯が、ふたの出っ張りの高さに掛かる");
-assert(REAR_TEST_Z[0] >= EDGE_R_SIDE - WALL + FIT, "帯の脚の出が、下の縁の丸めの肉に掛かる");
-assert(BODY_IN.x + 2 * max(REAR_TEST_P) <= BED.x && (len(REAR_TEST_P) - 1) * REAR_TEST_PITCH + REAR_TEST_Z[1] - REAR_TEST_Z[0] <= BED.y,
-       "帯3本が、印刷できる大きさに収まらない");
-assert(REAR_TEST_PITCH > REAR_TEST_Z[1] - REAR_TEST_Z[0], "帯が重なる");
-assert((len(REAR_TEST_P) - 1) * LID_TEST_MARK[2] + LID_TEST_MARK[1] < BODY_IN.x - 2 * (REAR_LIP_LEG_X[0] + REAR_LIP_T) - 10, "番号の切り欠きが、脚に近い");
-
 // --- ふた -------------------------------------------------------------------
 
 // ふたは殻の上の縁に載せ、内側へ縁を差し込む（全周）。左右は、壁の外にも出っ張りを下ろし、壁の上の端を内と外から挟む
 // （params.scad の「ふたの留め具」）。servo の本体を通す切り抜きと、耳を留めるねじの下穴、servo の切り抜きから
-// 右の縁までの線の切り込み（cable_slit）を開ける。n は試し片の番号（1〜5）。n が無い（TBD）ときは、外の出っ張りと
+// 右の縁までの線の切り込み（cable_slit）を開ける。n は番号（1〜5）。n が無い（TBD）ときは、外の出っ張りと
 // 外へ出る板を描かない（ALLOW_TBD で形を見るときと、組んだ形の確かめ。印刷用の出力は PART="lid" の need() で止まる）。
 module lid(n) {
     if (is_undef(n)) echo("TBD のため描かない: LID_GROOVE_PICK（ふたの外の出っ張り）");
-    else assert(n == floor(n) && n >= 1 && n <= len(LID_GROOVE_EXTRA), str("LID_GROOVE_PICK は試し片の番号（1〜", len(LID_GROOVE_EXTRA), "）: ", n));
+    else assert(n == floor(n) && n >= 1 && n <= len(LID_GROOVE_EXTRA), str("LID_GROOVE_PICK は番号（1〜", len(LID_GROOVE_EXTRA), "）: ", n));
     o = is_undef(n) ? 0 : lid_overhang(n);
     difference() {
         union() {
@@ -621,40 +581,6 @@ module lid_skirt_chamfer(x0) {
     translate([x0, -WALL - 1, BODY_IN.z - LID_SKIRT_D]) rotate([-90, 0, 0]) linear_extrude(BODY_OUT.y + 2)
         polygon([[0.01, 0.01], [-c, 0.01], [0.01, -c]]);
 }
-
-// 溝の幅を選ぶ試し片（帯）5つ。番号 n のふた（lid(n)）を、y が LID_TEST_Y0 から LID_TEST_L の所で前後に切り出した帯で、
-// 左右の壁の上の端を両方またぐ。溝の位置と幅は、ふたと同じ（左右とも壁の名目の位置の真ん中）。
-// 番号は、帯の前の縁の左右の真ん中に切る切り欠きの数（挟む面と出っ張りから離れた所）。
-// ふたと同じく、板をベッドに着けて刷る向きで出す（出っ張りが上）。帯は y の向きに LID_TEST_PITCH で並べる。
-module lid_test() {
-    for (n = [1 : len(LID_GROOVE_EXTRA)]) translate([0, (n - 1) * LID_TEST_PITCH, 0]) lid_test_band(n);
-}
-module lid_test_band(n) {
-    m = LID_TEST_MARK;
-    o = lid_overhang(n);
-    // 胴の座標で切り出し、x の軸の周りに 180° 回して上下を返す（板の上の面が z＝0、帯は y 0〜LID_TEST_L。番号の切り欠きは y＝LID_TEST_L の側）
-    translate([0, LID_TEST_Y0 + LID_TEST_L, BODY_IN.z + FLOOR]) rotate([180, 0, 0]) difference() {
-        intersection() {
-            lid(n);
-            translate([-WALL - o - 1, LID_TEST_Y0, BODY_IN.z - max(LID_LIP, LID_SKIRT_D) - 2]) cube([BODY_OUT.x + 2 * o + 2, LID_TEST_L, max(LID_LIP, LID_SKIRT_D) + FLOOR + 3]);
-        }
-        for (k = [0 : n - 1]) translate([BODY_IN.x / 2 + (k - (n - 1) / 2) * m[2] - m[1] / 2, LID_TEST_Y0 - 1, BODY_IN.z - 1])
-            cube([m[1], m[0] + 1, FLOOR + 2]);
-    }
-}
-// ふたの前寄りの穴（servo の切り抜きと耳の下穴、線の切り込みと留め穴）の後ろの端の y。値が TBD なら数えない
-function lid_holes_back_y() = let(
-        off = need(SG90_SHAFT_OFFSET, "SG90_SHAFT_OFFSET"), pitch = need(SG90_EAR_HOLE_PITCH, "SG90_EAR_HOLE_PITCH"),
-        w = need(CABLE_SLIT_W, "CABLE_SLIT_W"))
-    max(concat([0],
-        is_undef(off) ? [] : [SERVO_AXIS.y - off + SG90_B / 2 + BOARD_GAP],
-        is_undef(off) || is_undef(pitch) ? [] : [SERVO_AXIS.y - off + pitch / 2 + SG90_EAR_PILOT_D / 2],
-        is_undef(w) ? [] : concat([SERVO_AXIS.y + LID_SLIT_Y + w / 2], [for (p = lid_tie_holes(w)) SERVO_AXIS.y + p.y + LCD_TIE_HOLE_D / 2])));
-assert(LID_TEST_Y0 >= lid_holes_back_y() + 5 && LID_TEST_Y0 + LID_TEST_L <= BODY_IN.y - FIT - WALL - 5, "帯を切り出す所が、ふたの板だけの所に無い");
-assert((len(LID_GROOVE_EXTRA) - 1) * LID_TEST_MARK[2] + LID_TEST_MARK[1] < BODY_IN.x - 2 * (FIT + WALL) - 10, "番号の切り欠きが、内の出っ張りに近い");
-assert(LID_TEST_MARK[2] > LID_TEST_MARK[1] && LID_TEST_MARK[0] < LID_TEST_L / 2, "番号の切り欠きの大きさと間隔");
-assert(BODY_OUT.x + 2 * max([for (n = [1 : len(LID_GROOVE_EXTRA)]) lid_overhang(n)]) <= BED.x && (len(LID_GROOVE_EXTRA) - 1) * LID_TEST_PITCH + LID_TEST_L <= BED.y,
-       "帯5本が、印刷できる大きさに収まらない");
 
 // servo の軸は SERVO_AXIS（左右の真ん中、前寄り。params.scad）。本体の長さは y の向きに置く（選択）。
 module servo_cutout() {
@@ -892,8 +818,6 @@ check_layout();
 if (PART == "shell") body_shell();
 else if (PART == "rear") rear_panel();
 else if (PART == "lid") lid(need(LID_GROOVE_PICK, "LID_GROOVE_PICK")); // ALLOW_TBD のときは、外の出っ張りの無い形を描く
-else if (PART == "lid_test") lid_test();
-else if (PART == "rear_test") rear_test();
 else if (PART == "assembly") {
     color("ivory") body_shell();
     color("wheat") rear_panel();
