@@ -131,12 +131,12 @@ module check_horn_boss_gap() {
     g = neck_gap_boss();
     echo(str("モデルの値（現物で確かめていない）：受けのまわりの台の下面と、ふたの隙間 ", g, "、servo の本体の上面の隙間 ", g - SG90_BODY_ABOVE_EAR));
     assert(g - SG90_BODY_ABOVE_EAR > 0, "受けのまわりの台が servo の本体の上面に当たる");
-    // 台は servo の本体の上を覆う。本体の上面のいちばん遠い角（軸から rc）で触れる傾きが、いちばん小さい
+    // 台が本体の上面に触れる傾きの下限。本体の上面でいちばん遠い角（軸から rc）を台が覆うときに、この傾きになる（覆うかは首の角度で変わる）
     off = need(SG90_SHAFT_OFFSET, "SG90_SHAFT_OFFSET");
     if (!is_undef(off)) {
         rc = sqrt(pow(SG90_B / 2 + abs(off), 2) + pow(SG90_D / 2, 2));
-        echo(str("モデルの値（現物で確かめていない）：受けのまわりの台が servo の本体の角に触れる傾き ",
-                 atan((g - SG90_BODY_ABOVE_EAR) / rc), " 度（軸から ", rc, " の点）"));
+        echo(str("モデルの値（現物で確かめていない）：受けのまわりの台が servo の本体の上面に触れる傾きの下限 ",
+                 atan((g - SG90_BODY_ABOVE_EAR) / rc), " 度（台が軸から ", rc, " の角を覆うとき）"));
     }
 }
 check_horn_boss_gap();
