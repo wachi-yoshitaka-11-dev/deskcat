@@ -5827,6 +5827,7 @@ class LaunchLineFailClosedTests(unittest.TestCase):
         ("何も出さずに exit 1", "import sys\nsys.exit(1)\n"),
         ("出力の後に exit 1", "print('{}')\nraise SystemExit(1)\n"),
         ("exit 4", "raise SystemExit(4)\n"),
+        ("exit 3（NOTICE を返さない hook の故障の形）", "raise SystemExit(3)\n"),
         ("signal で落ちる", "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n"),
     )
 
@@ -5834,6 +5835,8 @@ class LaunchLineFailClosedTests(unittest.TestCase):
         """hook が無い・import に失敗・例外・0 と 2 以外の終わり方で、止める側に倒す。"""
         for event, name in self.WRAPPED:
             for label, body in (("hook が無い", None),) + self.BROKEN_BODIES:
+                if name == "review_record" and label.startswith("exit 3"):
+                    continue
                 with self.subTest(event=event, hook=name, case=label):
                     with contextlib.ExitStack() as stack:
                         path = self.hooks / f"{name}.py"
@@ -5906,14 +5909,21 @@ class LaunchLineFailClosedTests(unittest.TestCase):
                 self.assertEqual((code, out), (1, ""))
                 self.assertIn("run_hook.sh", err)
 
-    def test_notice_passes_unchanged(self):
-        """記録の側の hook が意図して返す NOTICE（3）は、3 のまま、標準エラーを落とさずに返す。"""
+    def test_notice_passes_only_for_review_record(self):
+        """NOTICE（3）は、意図して返す review_record だけ 3 のまま標準エラーとともに返す。
+
+        ほかの hook は NOTICE を返さないので、3 は故障として止める側に倒す（Windows では abort が 3 で終わる）。
+        """
         body = ("import sys\nimport hook_input\nsys.stderr.write('記録しない理由\\n')\n"
                 "sys.exit(hook_input.NOTICE)\n")
         for event, name in self.WRAPPED:
             with self.subTest(event=event, hook=name):
                 self._replace(name, body)
-                self.assertEqual(self._run(event, name), (3, "", "記録しない理由\n"))
+                result = self._run(event, name)
+                if name == "review_record":
+                    self.assertEqual(result, (3, "", "記録しない理由\n"))
+                else:
+                    self.assertFailsClosed(event, name, result)
 
     def test_review_record_notice_is_not_asked(self):
         """実際の review_record が範囲を使えない Skill で返す NOTICE は、ask にならず 3 のまま通る。"""

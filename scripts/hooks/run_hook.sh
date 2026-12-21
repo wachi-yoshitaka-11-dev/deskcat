@@ -9,7 +9,8 @@
 # そのため hook の import の失敗や例外（Python では exit 1）は、検査を黙って外す。この script は、
 # 標準入力・標準出力・標準エラーに手を加えずに hook を走らせ、次の終わり方だけをそのまま返す：
 #   - 0 と 2：hook の判定。
-#   - 3（hook_input.NOTICE）：記録の側の hook が「知らせるが止めない」ために意図して返す。
+#   - 3（hook_input.NOTICE）：記録の側の hook（NOTICE_HOOKS）が「知らせるが止めない」ために意図して
+#     返す。ほかの hook の 3 は故障として扱う（Windows では abort が 3 で終わる）。
 # hook が無い、python3 が無い、それ以外の終わり方、引数が正しくない、のどれかのときは、
 #   - pre：ask の JSON を返して exit 0。command を読まない。
 #   - post：理由を標準エラーへ出して exit 2（tool は戻らないが、理由が Claude に返る）。
@@ -24,6 +25,8 @@
 
 E=$1
 N=$2
+# NOTICE（3）を意図して返す hook。空白で区切る。
+NOTICE_HOOKS=review_record
 DIR=${0%/*}
 [ "$DIR" = "$0" ] && DIR=.
 
@@ -58,10 +61,16 @@ command -v python3 >/dev/null 2>&1 || fail "走れない（python3 が無い）"
 
 O=$(python3 "$G")
 c=$?
+if [ "$c" = 3 ]; then
+    case " $NOTICE_HOOKS " in
+        *" $N "*) ;;
+        *) fail "意図しない終わり方（$c）で終わった" ;;
+    esac
+fi
 case "$c" in
     0 | 2 | 3)
         [ -n "$O" ] && printf '%s\n' "$O"
         exit "$c"
         ;;
 esac
-fail "0・2・3 以外（終わり方 $c）で終わった"
+fail "意図しない終わり方（$c）で終わった"
