@@ -72,10 +72,13 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    同じ操作を`gh api`で呼ぶと、どの検査も掛からない。**構文は解かず、字句で当てる**（`_api_may_write`）。
    - 読めない形：`coderabbit_gate._unreadable_api_args`が挙げる形（`$`・backtick、つなげた短い option、
      `-`で始まる値など）と、改行の前に backslash がある語は ask。基準は coderabbit_gate と同じものを使う。
-   - GraphQL（`api`の直後の語が`graphql`）：引数のどこかに`mutation`の字か`@`（本文を file か stdin
-     から読む）があるか、`--input`があれば ask。読む query に`mutation`の字があっても ask になる。
-   - REST：`--input`があるか、method（`-X`／`--method`）に`GET`以外があれば ask。method が無く、
-     field（`-f`・`-F`・`--field`・`--raw-field`）があれば、`gh`は POST で送るので ask。
+   - 宛先によらず、method の判定より前に：引数のどこかに`mutation`の字があるか、`@`で始まる値（file か
+     stdin から読む。`-F query=@file`の`@file`）があるか、`--input`があれば ask。読む GraphQL の query に
+     `mutation`の字があっても ask になる。
+   - 上に当たらず、**`api`の直後の語がちょうど`graphql`のときだけ通す。**GraphQL で書くには mutation が
+     要るからである。宛先の見分けはこの通す側の1点だけで、綴りや位置を変えた形は下の判定（止める側）へ落ちる。
+   - それ以外は、method（`-X`／`--method`）に`GET`以外があれば ask。method が無く、field（`-f`・`-F`・
+     `--field`・`--raw-field`）があれば、`gh`は POST で送るので ask。
    - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
    - coderabbit_gate を読めないか、判定の途中で例外が出たら ask にする。黙って通さない。
    - **限界**：bash の brace 展開（`,`か`..`を伴う`{`）と glob（`[`・`*`・`?`）は見ない。hook は展開の
@@ -133,7 +136,7 @@ API_FIELD_OPTIONS = ("-f", "-F", "--field", "--raw-field")
 API_INPUT_OPTION = "--input"
 API_READ_METHOD = "GET"
 API_MUTATION_WORD = "mutation"
-# GraphQL の本文を file か stdin から読む印（`-F query=@file`）。
+# 値を file か stdin から読む印（`-F query=@file`、`@-`）。
 API_FILE_MARK = "@"
 # 改行の前の backslash。bash は消して前後をつなぐが、hook の語には残る（`command_line.segments`）。
 API_LINE_CONTINUATION = "\\\n"
@@ -1268,8 +1271,9 @@ def _check_review_coverage(args, global_repo):
 def _api_may_write(args):
     """`gh api`の引数（`api`の後ろ）が書き込みかもしれないかを返す（#852）。
 
-    **構文は解かない。**宛先は、`api`の直後の語が`graphql`かだけを見る。GraphQL の本文は`mutation`の
-    字の有無だけを見る。読めない形の判定と値の読み方は coderabbit_gate のものを使う。coderabbit_gate は
+    **構文は解かない。**GraphQL の本文は`mutation`の字の有無だけを見る。宛先は、`api`の直後の語が
+    ちょうど`graphql`なら通す、の1点だけに使う。
+    読めない形の判定と値の読み方は coderabbit_gate のものを使う。coderabbit_gate は
     ここで初めて読む。読めなければ例外になり、呼び出し側が ask にする。
     """
     import coderabbit_gate
@@ -1278,8 +1282,13 @@ def _api_may_write(args):
         return True
     if any(API_LINE_CONTINUATION in arg for arg in args) or _has_option(args, API_INPUT_OPTION):
         return True
+    if any(API_MUTATION_WORD in arg or arg.startswith(API_FILE_MARK) for arg in args):
+        return True
+    fields = coderabbit_gate._option_values(args, API_FIELD_OPTIONS)
+    if any(value.partition("=")[2].startswith(API_FILE_MARK) for value in fields):
+        return True
     if args[:1] == [API_GRAPHQL_ENDPOINT]:
-        return any(API_MUTATION_WORD in arg or API_FILE_MARK in arg for arg in args)
+        return False
     methods = coderabbit_gate._option_values(args, API_METHOD_OPTIONS)
     if methods:
         return any(method.upper() != API_READ_METHOD for method in methods)

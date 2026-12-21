@@ -696,9 +696,18 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api -X GET repos/o/r/issues --input=-",
             "gh api -X GET -X POST repos/o/r/issues",
             "gh -R o/r api -F a=b repos/o/r/issues",
-            # `api`の直後に無い`graphql`は宛先と見なさず、REST の field として ask にする。
+            # 宛先は見分けない。`mutation`の字と`@`の値は、method の判定より前に見る。
             "gh api repos/o/r/issues -f title=x -q graphql",
             "gh api -f query='query { x }' graphql",
+            "gh api -X GET graphql -f query='mutation { x }'",
+            "gh api -X GET /graphql -F query=@q.graphql",
+            "gh api --method=GET graphql?x=1 -f query='mutation { x }'",
+            "gh api -X GET repos/o/r/issues -F body=@-",
+            # `api`の直後の`graphql`でも、`mutation`の字か`@`の値があれば ask。
+            "gh api graphql -f query='mutation { x }'",
+            "gh api graphql -F query=@q.graphql",
+            # `api`の直後でない`graphql`の読む query は、通す側に当たらず、field があるので ask。
+            "gh api /graphql -f query='query { viewer { login } }'",
             "gh api graphql -f query='mutation { x }'",
             "gh api graphql -f query='query { x }' -f m='mutation { y }'",
             "gh api graphql -F query=@q.graphql",
@@ -748,8 +757,10 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/{owner}/{repo}/pulls -q '.[] | .number'",
             "gh api -X GET repos/o/r/issues -f state=open",
             "gh api repos/o/r/issues --method=GET -F per_page=100",
+            "gh api -X GET graphql -f query='query { viewer { login } }'",
             "gh api graphql -f query='query { viewer { login } }'",
             "gh api graphql --paginate -f query='query { x }' -F n=3",
+            "gh api -X GET repos/o/r/issues -f q=a@b",
             "gh api --help",
             "gh api repos/o/r/issues --jq '.[] | select(.title | test(\"\\\\d\"))'",
             "gh issue list --search api",
