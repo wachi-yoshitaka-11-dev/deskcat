@@ -5705,8 +5705,9 @@ class LaunchLineFailClosedTests(unittest.TestCase):
 
     Claude Code は hook の 0 と 2 以外の終わり方を「止めない誤り」として扱い、tool をそのまま走らせる。
     publication guard（exit 2）と top_checkout_guard（#986 の ask）を除く8行は、
-    `scripts/hooks/run_hook.sh` を通して起動する。run_hook.sh は hook の 0 と 2 をそのまま返し、
-    それ以外は PreToolUse で ask、PostToolUse と Stop で exit 2 に倒す（Stop は同じ停止の2回目以降を通す）。
+    `scripts/hooks/run_hook.sh` を通して起動する。run_hook.sh は hook の 0・2 と、記録の側の hook が
+    意図して返す 3（`hook_input.NOTICE`）をそのまま返す。それ以外は PreToolUse で ask、PostToolUse で
+    exit 2 に倒す。Stop は止めずに exit 1 と理由を返す（stop_claim_guard は判定できなければ通す方針）。
     """
 
     WRAPPED = (
@@ -5779,7 +5780,7 @@ class LaunchLineFailClosedTests(unittest.TestCase):
         )
         return result.returncode, result.stdout.decode("utf-8")
 
-    def assertFailsClosed(self, event, name, result, stop_active=False):
+    def assertFailsClosed(self, event, name, result):
         code, out, err = result
         if event == "pre":
             self.assertEqual(code, 0, err)
@@ -5789,7 +5790,7 @@ class LaunchLineFailClosedTests(unittest.TestCase):
             self.assertIn("確かめを行っていない" if "run_hook" in decision["permissionDecisionReason"]
                           else "確かめていない", decision["permissionDecisionReason"])
         else:
-            self.assertEqual(code, 0 if stop_active else 2, err)
+            self.assertEqual(code, 1 if event == "stop" else 2, err)
             self.assertEqual(out, "")
             self.assertIn(f"{name}.py", err)
 
@@ -5825,7 +5826,7 @@ class LaunchLineFailClosedTests(unittest.TestCase):
         ("例外で落ちる", "raise RuntimeError('boom')\n"),
         ("何も出さずに exit 1", "import sys\nsys.exit(1)\n"),
         ("出力の後に exit 1", "print('{}')\nraise SystemExit(1)\n"),
-        ("exit 3", "raise SystemExit(3)\n"),
+        ("exit 4", "raise SystemExit(4)\n"),
         ("signal で落ちる", "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n"),
     )
 
@@ -5882,19 +5883,47 @@ class LaunchLineFailClosedTests(unittest.TestCase):
                     result = self._run(event, name)
                     self.assertFailsClosed(event, name, result)
                     self.assertIn("run_hook.sh", result[1] + result[2])
-                with self.subTest(event=event, hook=name, case="run_hook.sh が無い・2回目の停止"):
-                    if event == "stop":
-                        self.assertFailsClosed(event, name, self._run(
-                            event, name, self._payload(event, stop_active=True)), stop_active=True)
         finally:
             launcher.write_bytes(original)
 
-    def test_stop_passes_on_second_stop(self):
-        """Stop は、同じ停止の2回目以降（stop_hook_active が true）は理由を出して通す。止まり続けない。"""
-        self._replace("stop_claim_guard", "raise SystemExit(1)\n")
-        self.assertFailsClosed("stop", "stop_claim_guard", self._run("stop", "stop_claim_guard"))
-        self.assertFailsClosed("stop", "stop_claim_guard", self._run(
-            "stop", "stop_claim_guard", self._payload("stop", stop_active=True)), stop_active=True)
+    def test_stop_never_blocks(self):
+        """Stop は、hook が壊れても止めない（exit 1 と理由）。stop_hook_active で分けない。止まり続けない。"""
+        launcher = self.hooks / "run_hook.sh"
+        for active in (False, True):
+            payload = self._payload("stop", stop_active=active)
+            with self.subTest(case="壊れた hook", stop_hook_active=active):
+                self._replace("stop_claim_guard", "raise SystemExit(1)\n")
+                code, out, err = self._run("stop", "stop_claim_guard", payload)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("stop_claim_guard.py", err)
+            with self.subTest(case="run_hook.sh が無い", stop_hook_active=active):
+                original = launcher.read_bytes()
+                launcher.unlink()
+                try:
+                    code, out, err = self._run("stop", "stop_claim_guard", payload)
+                finally:
+                    launcher.write_bytes(original)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("run_hook.sh", err)
+
+    def test_notice_passes_unchanged(self):
+        """記録の側の hook が意図して返す NOTICE（3）は、3 のまま、標準エラーを落とさずに返す。"""
+        body = ("import sys\nimport hook_input\nsys.stderr.write('記録しない理由\\n')\n"
+                "sys.exit(hook_input.NOTICE)\n")
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name):
+                self._replace(name, body)
+                self.assertEqual(self._run(event, name), (3, "", "記録しない理由\n"))
+
+    def test_review_record_notice_is_not_asked(self):
+        """実際の review_record が範囲を使えない Skill で返す NOTICE は、ask にならず 3 のまま通る。"""
+        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Skill",
+                              "cwd": self.work, "tool_use_id": "t", "agent_id": "a",
+                              "session_id": "s",
+                              "tool_input": {"skill": "code-review", "args": "high --max-findings all"}})
+        code, out, err = self._run("pre", "review_record", payload)
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("記録しない", err)
 
     def test_hook_decision_passes_unchanged(self):
         """hook の 0 と 2 は、標準出力・標準エラーを変えずにそのまま返す。"""

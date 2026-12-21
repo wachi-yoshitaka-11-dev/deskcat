@@ -90,7 +90,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && exec sh \"$W\" stop stop_claim_guard; IFS= read -r I; case \"$I\" in *'\"stop_hook_active\":true'*|*'\"stop_hook_active\": true'*) echo 'hook を起動する scripts/hooks/run_hook.sh が無いか R が空なので、stop_claim_guard.py の確かめを行っていない（#977）。' >&2; exit 0;; esac; echo 'hook を起動する scripts/hooks/run_hook.sh が無いか R が空なので、stop_claim_guard.py の確かめを行っていない（#977）。' >&2; exit 2",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && exec sh \"$W\" stop stop_claim_guard; echo 'hook を起動する scripts/hooks/run_hook.sh が無いか R が空なので、stop_claim_guard.py の確かめを行っていない（#977）。' >&2; exit 1",
             "timeout": 30,
             "statusMessage": "完了の主張とtool呼び出しを確認"
           }

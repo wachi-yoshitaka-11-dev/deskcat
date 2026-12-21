@@ -10,7 +10,7 @@
      SHA に直せない、A が B の祖先でない、のどれでも記録しない。**範囲を使えないことでは、
      実行を止めない。**Skill の呼び出しを止めるのは、下の「数えられない実行は、前の hook で
      止める」（#828）の場合だけである（log を守る役目2は、別に Write や Bash を止める）。
-     記録しない理由は stderr に出し、exit 1 で終える（黙って落とさない）。
+     記録しない理由は stderr に出し、exit 3（`hook_input.NOTICE`）で終える（黙って落とさない）。
    - 後の hook：`completed` の行に、完了の状態（`success`、`report`、`status`）を書く。
      `report` は、報告が指摘の一覧の形だったか（`review_coverage.is_findings_report`）。
    - 前と後は `tool_use_id` で組にする。判定は `scripts/review_coverage.py` が持つ。
@@ -109,8 +109,8 @@
 log は改ざんを防ぐものではなく、レビューの実行を残すための記録である。
 hook の入力を読めないとき、git が使えないときは、何も記録せず、何も止めない
 （記録が無ければ merge の前の検査で止まるので、記録の側で止める必要が無い）。
-**ただし黙らない。**失敗を stderr に出し、exit 1（`hook_input.NOTICE`）で終える。
-exit 1 は、Claude Code では tool を止めないエラーとして扱われ、その stderr がモデルへ届くとは
+**ただし黙らない。**失敗を stderr に出し、exit 3（`hook_input.NOTICE`）で終える。
+exit 3 は、Claude Code では tool を止めないエラーとして扱われ、その stderr がモデルへ届くとは
 限らない。人が画面で見る前提で書く（モデルに確実に知らせる手段ではない）。
 入力は `hook_input.read_payload` で UTF-8 として読む。既定の文字コード（Windows の cp932）で
 読んでいたとき、ASCII でない報告の本文を読めず、完了の記録を黙って落としていた（2026-11-28）。
@@ -646,7 +646,7 @@ def main():
                 raise failure
     except (OSError, ValueError, TypeError, subprocess.SubprocessError) as error:
         # 記録できないことは、merge の前の検査（記録が無い）で止まる。ここでは止めないが、
-        # 黙らない。stderr に分類を出し、exit 1 で失敗を知らせる。
+        # 黙らない。stderr に分類を出し、exit 3（NOTICE）で失敗を知らせる。
         hook_input.report(f"review_record: {event}/{tool} を記録できなかった"
                           f"（{type(error).__name__}: {error}）")
         return hook_input.NOTICE
