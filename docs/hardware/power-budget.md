@@ -69,8 +69,8 @@ M-12001はMicro-Bオスplugであり、breadboardへ直接挿せない。
 
 | 段階 | 引き込み方 | 追加部品 | 通せる電流 |
 |---|---|---|---|
-| bring-up前半（**現在ここ**） | **Piを単体で起動する。**段階Aのadapter（[hardware-bom.md](hardware-bom.md)の`PSU-PI-A-02`。cable一体）のplugをPiの`PWR IN`へ挿して給電する（2026-10-11の差し替え以降。それまでは`PSU-PI-A-01`と`CABLE-PI-A-01`）。M-12001のplugは[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`で切断済みであり、`PWR IN`へ直挿しできない。**breadboard railを作らず、Piの5V GPIO pinへ何も接続しない** | **不要** | Pi単体のみ。gate不要（下記） |
-| 合成給電以降 | 下表の端子台でM-12001のcableを受け、railへ引き出す（**2026-09-09、案Bにより「変換基板でMicro-Bを受け」から差し替え**）。Piへは別途Micro-Bオスcableで給電する | 端子台、Piへの給電cable、過電流保護部品、大電流経路の線材・接続部材。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない** | ingress定格まで（下記`ingressの電流制限`）。**保護部品の実装が前提**（`過電流保護（段階Cのgate）`） |
+| bring-up前半（**現在ここ**） | **Piを単体で起動する。**段階Aのadapter（[hardware-bom.md](hardware-bom.md)の`PSU-PI-A-02`。cable一体）のplugをPiの`PWR IN`へ挿して給電する（2026-10-11の差し替え以降。それまでは`PSU-PI-A-01`と`CABLE-PI-A-01`）。M-12001のplugは[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`で切断済みであり、`PWR IN`へ直挿しできない。**breadboard railを作らず、Piの5V GPIO pinへ何も接続しない** | **不要** | Pi単体のみ。gate不要（下記） |
+| 合成給電以降 | 下表の端子台でM-12001のcableを受け、railへ引き出す（**2026-09-09、案Bにより「変換基板でMicro-Bを受け」から差し替え**）。Piへは別途Micro-Bオスcableで給電する | 端子台、Piへの給電cable、過電流保護部品、大電流経路の線材・接続部材。**調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない** | ingress定格まで（下記`ingressの電流制限`）。**保護部品の実装が前提**（`過電流保護（段階Cのgate）`） |
 
 **servo電流をPiのconnectorとPCB traceへ通してはならない。**servoを繋ぐ前に、必ず下段の構成へ移す。
 
@@ -158,9 +158,9 @@ gateも経路ごとに違う。
 これが得られるまではB-2aもB-2bも実施できない。**
 **ただし、今の接続のままの電流測定はこの規則の例外とする（次の段落）。**
 
-**今の接続のままB-2aとして測る。**段階B-2の電流は、今の接続のまま測る（2026-09-28に所有者が決定。記録は[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)のコメント）。
+**今の接続のままB-2aとして測る。**段階B-2の電流は、今の接続のまま測る（2026-09-28に所有者が決定。記録は[#488][issue-488]のコメント）。
 
-- **対象の構成:** `ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）と`DISP-01`（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）を、ESP32 boardの`3V3` pinから給電する構成。
+- **対象の構成:** `ACCEL-01`／`ENV-01`（[#445][issue-445]）と`DISP-01`（[#461][issue-461]）を、ESP32 boardの`3V3` pinから給電する構成。
   **両Issueで接続が認められ、すでに通電して使っている。**経路はB-2aにあたる。B-2bは対象外である。
 - **測り方:** `3V3` pinと周辺module3点のrailの間へ`MEAS-01`（0.1 Ω）を入れ、両端電圧を`DT830B`で読む（`DT830Bを電流測定に使うときの制約（2026-08-21）`節）。`DT830B`の電流端子は使わない。
 - **この測定を止めないもの:** 上の「B-2aもB-2bも実施できない」と、下の`B-2a: 3V3 pinから給電する経路`の`実施条件（定格）`・`実施条件（保護）`。
@@ -171,7 +171,7 @@ gateも経路ごとに違う。
   B-2aの`停止条件（電圧）`と`停止条件（その他）`（brownout、reset、LCDの表示異常、regulator周辺の発熱）は適用する。
   `停止条件（電流）`は数値を持たない。2026-09-28の決定では、基にする`3V3` pinの定格が未確定のためとした。2026-12-07（#982）からの理由は、限界は決まった（`3V3 pinの限界（2026-12-06）`）が、`MEAS-01`の読みからは`U2`の出力の全体を判定できないためである（下記`B-2a: 3V3 pinから給電する経路`の`停止条件（電流）`）。
 - **実施:** shuntを入れる配線替えは、通電前に配線を確かめてから行い、人間が監視する。停止手順は上の共通条件表のとおり（USB cableをhost側から抜く）。
-- **2026-10-01に実施した**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧)の`EXP-019`）。上の共通条件表の`測る量`（backlightの点灯とLCDの描画、I2C通信を継続した状態の定常電流）は得ていない。
+- **2026-10-01に実施した**（[experiment-log.md][experiment-log-720f407-exp-019]の`EXP-019`）。上の共通条件表の`測る量`（backlightの点灯とLCDの描画、I2C通信を継続した状態の定常電流）は得ていない。
 
 #### B-2bの電流制限値の上限が決められない理由（要約）
 
@@ -192,7 +192,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 1. `HW-TBD-024`の上限は、公開資料からも非破壊の方法からも得られていない。
    `U1`の過電流保護`Ilimt`は、datasheetの表にtypの値しか無く、上界にならない（下の表）。
 2. 段階Cの測定4（MSP2807）は行わず、「判定しない」と記録する。**測定1〜3・5と
-   [#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)の配線は止めない。**
+   [#405][issue-405]の配線は止めない。**
    `HW-TBD-025`(b)は、段階CでDISP-01を使わないため、段階Cの測定の条件から外れる。
    最終の構成でDISP-01を載せるときの確認は、#405の構成の見直しへ渡す。
 3. メーカー・販売元への問い合わせは、予備として残し、今は送らない。通電による正常動作の電流の測定も、今は頼まない
@@ -209,7 +209,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 **版に依らず言えること。**`U1`の入力脚が`VCC` pinと導通することは、現物の導通測定で確かめた（2026-09-05、`sensor-datasheet-notes.md`のBacklight行）。そのため`U1`の入力は、`VCC`が3.3 Vなら3.3 Vである。
 `U1`の入力が、出力の目標値に`Vdrop`（160／240 mV@50 mA）を足した値を下回る領域（dropout）で動き（`3.3 V`の上側でも同じである。下の`3.3 V railの許容電圧範囲`の節）、`Ilimt`・`Ishort`・`IOUT(max)`の表の条件
 （`VIN`＝出力の目標値＋1 Vまたは＋1.5 V）に入らない。**この領域での値は、datasheetに無い。**
-今のデモの給電（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）は、この状態で動いている。#461の承認が、回路図の注記を知ったうえでのものかは、記録に無い。
+今のデモの給電（[#461][issue-461]）は、この状態で動いている。#461の承認が、回路図の注記を知ったうえでのものかは、記録に無い。
 
 **資料と、取得した事実。**取得日はすべて2026-10-27である（回路図と仕様書のsha256は、[#556の2026-10-06のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556#issuecomment-6018962528)の値と一致した）。
 
@@ -218,8 +218,8 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 | LCDWikiの回路図 [`MSP2807-2.8-SPI.pdf`](https://www.lcdwiki.com/res/MSP2807/MSP2807-2.8-SPI.pdf)（Altium Designerの出力、2019-06-15） | `1d2d7af2f26d922e0c91da9118ca4ce211105b06fb4827366dd9eb30de2bacd0` | `VCC`は`U1`（XC6206）の入力、出力が`VCC3.3`。`LEDA`・`VDD`・`XPT2046`・SD slotの電源・`R4`は`VCC3.3`。`J1`（0 Ω）は`VCC`と`VCC3.3`の間。注記は「外部VCCが5 VのときJ1を開放、3.3 VのときJ1を短絡」。`R5`は10 Ω。title blockの`File:`欄は`TFT_TM022HDH26.SchDoc`で、MSP2807とは別の名前である（何の型番かは未確認）。`Title`・`Number`・`Revision`は空 |
 | パネル仕様書 [`QD-TFT2803 specification_v1.1.pdf`](https://www.lcdwiki.com/res/MSP2807/QD-TFT2803%20specification_v1.1.pdf) | `58395e17e8823119c35a79b20d51e88dcc9790f1193eb521ee6c4482744b5e83` | `Back Light`は`White LED*4`。`BL CIRCUIT DIAGRAM`は4個の並列で、`LEDK`が4本。注記は`Vf=3.2V, If=60mA`（全体か1個あたりかは図に無い）。`IF`はtyp 60／max 80 mA。`Vcc`はmin 2.5／typ 2.8／max 3.3 V。許容電流のグラフは軸の名前と曲線の向きが合わず、読まない。絶対最大定格の電圧は載っていない |
 | LCDWikiのUser Manual（`2.8inch_SPI_Module_MSP2807_User_Manual_EN.pdf`） | `0e0d3e57ca24213841907d845e509545819ec7303f0f43584c521a3f57a1d72c` | `Power Consumption 0.31w`。条件（`VCC`の値、backlightの状態）は書かれていない。同じ表に`Operating Voltage 5V`がある（0.31 Wの条件としては書かれていない） |
-| 秋月の[`msp2807.pdf`](https://akizukidenshi.com/goodsaffix/msp2807.pdf) | `98ecfa67963b32d9553bdca3b40e5a1960a7c5220b69569d51efa5009e578d59` | `Power Consumption`は`TBD` |
-| [UMW XC6206 datasheet](https://www.umw-ic.com/static/pdf/e442437afc9daa185da86486e2bfe8c5.pdf)（UTD Semiconductor、Mar.2025、13 page） | `8d8e3e30dbf48a39e0b4e11122ac242c2849b68ee8225ba0d672d83decf30504`（2026-08-15の記録と一致） | 絶対最大定格：`VIN` 9 V、`IOUT` 500 mA、`PD`（SOT-23）300 mW。3.3 V品（25 ℃、`Cin`＝`Cout`＝10 µF）：`IOUT(max)` min 100 mA（`VIN`＝出力の目標値＋1 V）、`Vdrop` typ 160／max 240 mV（`IOUT`＝50 mA）、`VIN`の範囲1.8〜8 V、`Ishort` 30 mA・`Ilimt` 380 mA（表のTyp欄にだけ値がある。条件は`VIN`＝出力の目標値＋1.5 V）。**datasheetに無いもの：`Ilimt`のminとmax、熱抵抗、周囲温度ごとの`PD`の低減、保護が折り返し型かどうか、100 mAを超える電流での`Vdrop`の表の値** |
+| 秋月の[`msp2807.pdf`][akizuki-msp2807] | `98ecfa67963b32d9553bdca3b40e5a1960a7c5220b69569d51efa5009e578d59` | `Power Consumption`は`TBD` |
+| [UMW XC6206 datasheet][umw-ic-e442437a]（UTD Semiconductor、Mar.2025、13 page） | `8d8e3e30dbf48a39e0b4e11122ac242c2849b68ee8225ba0d672d83decf30504`（2026-08-15の記録と一致） | 絶対最大定格：`VIN` 9 V、`IOUT` 500 mA、`PD`（SOT-23）300 mW。3.3 V品（25 ℃、`Cin`＝`Cout`＝10 µF）：`IOUT(max)` min 100 mA（`VIN`＝出力の目標値＋1 V）、`Vdrop` typ 160／max 240 mV（`IOUT`＝50 mA）、`VIN`の範囲1.8〜8 V、`Ishort` 30 mA・`Ilimt` 380 mA（表のTyp欄にだけ値がある。条件は`VIN`＝出力の目標値＋1.5 V）。**datasheetに無いもの：`Ilimt`のminとmax、熱抵抗、周囲温度ごとの`PD`の低減、保護が折り返し型かどうか、100 mAを超える電流での`Vdrop`の表の値** |
 
 **取得の経路。**UMWのdatasheetは、curlでの直接取得が403だった。回避せず、WebFetchが保存した原本のコピーを使い、sha256が2026-08-15の記録と一致することを確かめた。
 取得したPDFはrepoへ入れない。LCDWikiのAltium library（`Altium_Package_library.zip`）はフットプリントと記号だけで、部品の値は無い。
@@ -246,7 +246,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 通電を許可する値ではない）」として記録しているが、**同節が明記するとおり上限の3入力
 （`HW-TBD-024`、`HW-TBD-025`(b)、B-2b用配線の許容電流）はいずれも未解決であり、
 `実施前に満たす条件`はまだ揃っていない。**この節はその値の採否を決めない（実施者・PMが
-別途判断する）。**2026-09-23（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）で
+別途判断する）。**2026-09-23（[#461][issue-461]）で
 `HW-TBD-024`は「`DISP-01`を3.3 V系へ通常接続すること自体」を一律に妨げる扱いではなくなったが、
 **B-2b（この節が扱う、電流制限つき外部電源で給電する経路）の要求はそのまま残る。**
 `HW-TBD-025`(b)の代替条件（現物回路の確認）をMSP2807が満たしていないため、上記の3入力は
@@ -265,7 +265,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 1. [人間] [gpio-assignment.md](gpio-assignment.md)の`電源pinの短絡・誤配線の確認（非通電）`の
    うち、`DISP-01`に適用される項目（項目1〜4）がすべて完了していることを確認する。**同表は
    2026-09-22に`ACCEL-01`／`ENV-01`向けの項目5〜7が追加され、7項目になっている**
-   （[gpio-assignment.md](gpio-assignment.md) [Revision 36](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴)）。
+   （[gpio-assignment.md](gpio-assignment.md) [Revision 36][gpio-assignment-history-e7ee26e-revision履歴]）。
 2. [人間] 電源に手を掛けられる状態（コンセント／電源出力ボタンへすぐ手が届く）を確保する。
 3. [人間] 給電を開始する。**AIはこの操作を行わない。**
 4. [人間] 次のいずれかを認めた場合、直ちに給電を止める。
@@ -288,7 +288,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 
 **`ENV-01`（BME280）の`J3`は、2026-09-07にはんだ付け済みと、ユーザーが申告している**（[EXP-014](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)。
 根拠はユーザーの申告だけで、測定表は無く、はんだ付けの品質と`CSB`–`VDD`間の導通は確かめていない）。
-**`ENV-01`のDevice ID読み出しは、`J3`がはんだ付け済みとの申告の下で応答した**（[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)の`env_chip_id raw=0x60`。
+**`ENV-01`のDevice ID読み出しは、`J3`がはんだ付け済みとの申告の下で応答した**（[EXP-015][experiment-log-720f407-exp-015]の`env_chip_id raw=0x60`。
 応答があったことは、`J3`が閉じていることと整合するが、`J3`の導通を測ったものではない）。
 **この手順は`J3`がはんだ付け済みとの申告を前提に始める。**「`J3`をはんだ付けせずに始める」選択は、
 この手順に置かない。条件(1)の項目5（`CSB`→`VDD`を含む）は、通電の前に`ACCEL-01`／`ENV-01`両方について満たすことを求める。**`ENV-01`の`CSB`→`VDD`は、今は満たしたと言えない**（導通を測っていない）。
@@ -307,7 +307,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
       Pi link（UART1）を持ち、GPIO13をTXとして駆動する。この手順の配線（手順1）にGPIO13は無く、
       駆動しても接続先が無い（`gpio-assignment.md`の`PI-UART-TX`行）
 - [ ] (3) 電流の余裕計算（`B-2b を採る決定と MSP2807 の電流制限（2026-09-07）`節の
-      2026-09-22追記、[Revision 117](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)）を確認した
+      2026-09-22追記、[Revision 117][power-budget-history-e7ee26e-revision履歴]）を確認した
 - [ ] (4) `DISP-01`が`3V3` pinへ接続されていない（この節の条件(1)〜(6)はすべて、
       `ACCEL-01`／`ENV-01`だけを`3V3` pinへ接続する場合の前提である。`DISP-01`を追加接続する
       場合は、この節の条件ではなく`DISP-01`追加接続のbring-upの手順が持つ条件(1)〜(7)を
@@ -337,7 +337,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 7. [人間] 条件(6)（人間が「通電してよい」と明示すること）を満たしていることを確認する。
 8. [人間] USB経由でESP32へ接続し、firmwareを書き込む。**この接続が最初の通電である。**
    **書き込みのcommand（`espflash`）は、人間が立ち会って監視している状態であれば、実機Linuxの
-   AIセッションが実行してよい**（[#489](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/489)）。
+   AIセッションが実行してよい**（[#489][issue-489]）。
    USBの接続（通電の開始）と、給電を止める判断は人間が行う。
    ESP32が有効化されると同時に、手順1で配線済みの`ACCEL-01`／`ENV-01`も`3V3` pinを
    経由して同時に通電される（`DISP-01`は手順4で未接続を確認済みのため通電されない）。
@@ -363,7 +363,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
     前提なので、`ACCEL-01`と同様に成功を期待する。`env_chip_id_read_failed`（失敗）が出た場合は、
     `J3`の導通を含めて配線を疑う（`J3`の導通は未確認）。**また、`ENV-01`分のlogが成功・失敗の
     どちらも出ないまま止まるのは異常である。**
-    [#451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)でI2C読み出しは
+    [#451][issue-451]でI2C読み出しは
     有限timeoutになり、応答が無くても短い有界の待ちのあとに必ず`Err`としてlogへ出る
     （1回あたりの上限は`firmware/esp32/src/config.rs`の`I2C_TRANSACTION_TIMEOUT_MS`、
     上限がどう効くかは`main.rs`の`run_i2c_bringup`のdoc。**どちらもここへ再掲しない**）。
@@ -383,7 +383,7 @@ HW-TBD-024行が持つ事実であり、ここへ再掲しない。**この節�
 ##### `ACCEL-01`／`ENV-01`単体bring-upの手順：条件と手順の根拠
 
 **この節は`DISP-01`初回通電の手順（B-2b、外部の3.3 V電源）とは別経路である。**この節は
-ADXL345（`ACCEL-01`）とBME280（`ENV-01`）の2点に限り、[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)
+ADXL345（`ACCEL-01`）とBME280（`ENV-01`）の2点に限り、[#445][issue-445]
 の2026-09-22承認によりESP32自身の`3V3` pinから給電する。**`DISP-01`はこの承認（`#445`）の対象外
 であり、B-2b・将来の合成給電（段階B-2）には引き続き`B-2b を採る決定と MSP2807 の電流制限
 （2026-09-07）`節が適用される。この手順はB-2のgateを開けない**（MSP2807分の`HW-TBD-024`が
@@ -421,14 +421,14 @@ firmwareの`main.rs`はWi-Fi／Bluetooth APIを一切呼び出しておらず、
 
 **条件(4)の根拠。**計算はESP32＋`ACCEL-01`＋`ENV-01`の合計（約101.5 mA）であり、`DISP-01`を含まない。
 `DISP-01`が同じ`3V3` railに同時接続されている場合、この計算はDISP-01分の電流を含まないままになり、
-成立しない。**2026-09-23（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）で、
+成立しない。**2026-09-23（[#461][issue-461]）で、
 `HW-TBD-024`は「`DISP-01`を3.3 V系へ通常接続すること自体」を一律に妨げる扱いではなくなった。**
 それでも条件(4)がこの手順で未接続を求める理由は別にある。**この節の余裕計算はDISP-01分の電流を
 含めずに101.5 mAとして組まれているため、DISP-01を接続すると、この手順固有の余裕計算がそのまま
 では成立しなくなるからである。**`HW-TBD-024`が一律に妨げなくなったことは、この手順固有の
 余裕計算を組み直したことを意味しない。
 
-**この条件の根拠は2026-09-23に変わった。**[#451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)
+**この条件の根拠は2026-09-23に変わった。**[#451][issue-451]
 より前は、firmware側の理由が主だった。`main()`が`run_display_bringup`を無条件に呼び、その中で
 `lcd.backlight_on()`を実行していたため、`DISP-01`が配線されているだけでbacklightへ給電された。
 **`#451`で`run_display_bringup`は`bringup-display-13`か`face-21`のfeature付きbuildだけが
@@ -465,7 +465,7 @@ pull-upを並列合成した実効抵抗が有効範囲内である`（受け入
 未達のまま）。**これら2件は条件(1)が引用する`電源pinの短絡・誤配線の確認（非通電）`表の対象外
 であり、別途満たす必要がある。
 
-**条件(6)の根拠。**`DISP-01`初回通電の手順の条件(2)と同じ扱い。[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)
+**条件(6)の根拠。**`DISP-01`初回通電の手順の条件(2)と同じ扱い。[#445][issue-445]
 の2026-09-22承認は給電経路の例外であり、個々の初回通電の実施可否を自動的に認めるものではない。
 
 **手順2の根拠。**手順1で配線済みのため、項目1の測定はESP32側の`3V3`／`GND`railを含む状態で
@@ -493,7 +493,7 @@ railを含んでいても成立する（railを含む短絡もrailを含まな�
 
 **手順10の根拠。**手順の(a)(b)(c)は`run_i2c_bringup`側（`ACCEL-01`／`ENV-01`のDevice ID
 読み出し）のlogを指す。**この手順の`bringup-i2c-15-16`単独buildでは、その手前にdisplay側のlog
-（`display_madctl`／`display_fill`／`display_corner_pattern`）は出ない。**[#451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)
+（`display_madctl`／`display_fill`／`display_corner_pattern`）は出ない。**[#451][issue-451]
 で`run_display_bringup`が`bringup-display-13`か`face-21`のfeature（既定off）の付いたbuildだけの経路に
 なったためである（`main.rs`）。**`#451`より前の記述（display側のlogが先に現れるのは異常では
 ない）は、この手順の試験buildについては当てはまらない。**`--features bringup-display-13`を付けて
@@ -521,7 +521,7 @@ doc commentが持つ。**どちらもここへ値を再掲しない。**busが�
 **この手順はB-2bの手順（上記`DISP-01`初回通電の手順（給電構成の確定待ち）節）とは別経路である。**
 B-2bは外部の電流制限つき3.3 V電源を給電元とし、その前提2点（電流制限電源の確保、設定電流制限値の
 決定）は`HW-TBD-024`／`HW-TBD-025`(b)未解決のため引き続き揃わない。**この手順はESP32自身の`3V3`
-pinを給電元とし**（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)、2026-09-23
+pinを給電元とし**（[#461][issue-461]、2026-09-23
 承認）、B-2bの前提2点はこの手順には掛からない。**逆に、この手順が要求するACCEL-01／ENV-01先行接続
 という前提は、B-2b側の手順には掛からない。**2つの手順の条件を混用しない。
 
@@ -583,7 +583,7 @@ USB接続からflash書き込み完了までの間も消灯していると仮定
 別途・別の機会に要る）。いずれも解決したと主張せず、実施時の記録（手順11）へ未解決事項として残す。
 
 **前提: 接続順序。**この手順は、`ACCEL-01`／`ENV-01`単体bring-upの手順（上記節、`#445`承認範囲）が
-既に実施され、両moduleがESP32`3V3` pinへ接続され通電済みの状態（[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)）へ、
+既に実施され、両moduleがESP32`3V3` pinへ接続され通電済みの状態（[EXP-015][experiment-log-720f407-exp-015]）へ、
 `DISP-01`を同じrailへ追加接続する場合を扱う。**まだ`ACCEL-01`／`ENV-01`を接続していない場合は、
 先に同節を実施すること。**この手順の電流余裕計算（条件(3)）は、`HW-TBD-024`行が計算で出した
 ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。段階B-2＝周辺module3点合算の
@@ -610,7 +610,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 - [ ] (2) firmwareが`--features bringup-display-13`付きでbuild済みである。**commandの正本は
       [検証済みコマンド](../toolchains/verified-commands.md)であり、ここへ写さない。**同feature
       はLCDの試験構成を選び、Pi link（UART1）も同時に動く
-      （[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)。GPIO13をTXとして駆動する。
+      （[#487][issue-487]。GPIO13をTXとして駆動する。
       Piをつながない回は、手順1の配線がGPIO13を使わないため、GPIO13に接続先は無い。Piをつなぐ回は
       条件(3)(a)による。`gpio-assignment.md`の`PI-UART-TX`行）。既定の製品buildでは
       表情を描き、fill・四隅patternの試験を行わないため、受け入れ条件（初期化・fill・四隅・timing）を確認する材料と、
@@ -645,13 +645,13 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
       残ると、PiのRXの入力の保護を通じて電流が流れ込みうる。これも同じ段落と`HW-TBD-036`が扱い、
       直列抵抗で縛られるが、許容値は確かめていない。両方の電源が入っている間に、PiのTXの電位が
       ESP32の電源の電位を上回るかどうかも確かめていない。GNDを共通にしたときのPC–Pi間の電流経路も
-      確かめていない（`HW-TBD-036`）。(b) ESP32はUSB経由でPCから給電する（[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)と
+      確かめていない（`HW-TBD-036`）。(b) ESP32はUSB経由でPCから給電する（[EXP-015][experiment-log-720f407-exp-015]と
       同じ給電源。計算が`Vin=5V`前提の熱計算（`Vdrop`≈1.7 V）を使っているため、Piからの給電・
       5 V rail経由など別経路へは変えない）。(c) 周囲温度はambient 40℃の仮定に収まる範囲である。
       (d) firmwareがWi-Fi／Bluetoothを使用しない（計算の基礎となる101.54 mA自体がこの前提に
       立つ。確認結果は`ACCEL-01`／`ENV-01`単体bring-upの手順`条件(3)の根拠`が持ち、現在の
       firmwareはWi-Fi／Bluetooth APIを呼び出していないことを確認済みである）
-- [ ] (4) `ACCEL-01`／`ENV-01`が`3V3` pinへ接続済み（[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)）であり、
+- [ ] (4) `ACCEL-01`／`ENV-01`が`3V3` pinへ接続済み（[EXP-015][experiment-log-720f407-exp-015]）であり、
       `DISP-01`が同じ`3V3` railへ追加接続されている
 - [ ] (5) [gpio-assignment.md](gpio-assignment.md)の`module電源pinの独立性`／`pin header対応`と
       受け入れchecklistの`Moduleのpull-upを並列合成した実効抵抗が有効範囲内である`を確認した
@@ -664,7 +664,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
       であり、隠れた経路の不在は確認できていない**（[tbd-register.md](tbd-register.md)の
       `HW-TBD-024`行）
 - [ ] (7) 人間が、`run_display_bringup`（GPIO4による`DISP-01`のbacklight点灯を含む）を`3V3` pin
-      経路で実行することを明示的に承認しており、その記録（[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)
+      経路で実行することを明示的に承認しており、その記録（[Issue #13][issue-13]
       のコメント等、通電前に確認できる記録）がある。**通電後に手順11で残す試験のIssueの記録は、この
       条件の記録にはならない**（承認は通電前に済んでいる必要がある）。承認を求めるときは、次を示す。
       描画は`run_display_bringup`が返った後にmain loopの中で`firmware/esp32/src/display_test.rs`が
@@ -703,7 +703,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 7. [人間] USB経由でESP32へ接続し、`--features bringup-display-13`でbuildしたfirmwareを書き込む。
    **この接続がこの配線revisionでの最初の通電である。**
    **書き込みのcommand（`espflash`）は、人間が立ち会って監視している状態であれば、実機Linuxの
-   AIセッションが実行してよい**（[#489](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/489)）。
+   AIセッションが実行してよい**（[#489][issue-489]）。
    USBの接続（通電の開始）と、給電を止める判断は人間が行う。
    ESP32が有効化されると同時に、`ACCEL-01`／
    `ENV-01`（既存配線）と`DISP-01`（今回追加）が`3V3` pinを経由して同時に通電される。
@@ -818,7 +818,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
     新たに生じた可能性として再開しない。
 11. [AI] 結果（成功・停止のいずれも）をその試験のIssueへ
     記録する。**測った値は、その値の正本へ
-    [Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`のとおり（値・測り方・日付）書く。**受け入れ条件6件（[Issue #13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)）
+    [Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`のとおり（値・測り方・日付）書く。**受け入れ条件6件（[Issue #13][issue-13]）
     のうち何が確認でき、何が未達のまま残るかを明記する。**「更新中も通信とwatchdogがactiveである」
     （条件6）は、Piを条件(3)(a)に従ってつなぎ、#487のB2（Pi→ESP32の`hello`／`ping`／`get_status`を受信の
     経路へつなぐ変更）がmergeされたbuildを使う回で確かめる。Piをつながない回では条件6を示せない。
@@ -834,7 +834,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 **条件(1)の根拠。**[gpio-assignment.md](gpio-assignment.md)の項目2（一覧との目視照合）・項目3
 （逆極性・電圧違いpinの確認）が求める確認内容は給電元によらず成立し、そのまま適用する。項目4
 （給電経路の重複確認）はB-2b経由の接続を前提に元々書かれていたが、[gpio-assignment.md](gpio-assignment.md)
-[Revision 39](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴)で、給電元（B-2bか`3V3` pinか）ごとに参照先の節が変わる形へ更新済みである。この手順
+[Revision 39][gpio-assignment-history-e7ee26e-revision履歴]で、給電元（B-2bか`3V3` pinか）ごとに参照先の節が変わる形へ更新済みである。この手順
 （`3V3` pin経路）を実施する際は、項目4が定める判定基準「単一経路であること」（`3V3` pinの1系統
 だけから受電し、USBの5V・外部3.3V電源等が同時に到達しないこと）を適用する。
 
@@ -857,7 +857,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 成立させる。
 
 **条件(5)の根拠。**`ACCEL-01`／`ENV-01`単体bring-upの手順の条件(5)と同じ根拠（同節
-`条件(5)の根拠`）であり、[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)は
+`条件(5)の根拠`）であり、[EXP-015][experiment-log-720f407-exp-015]は
 この条件が未達（`module電源pinの独立性`が測定として成立しない配線だった）のまま、人間の現場判断で
 通電された記録を持つ。**この手順もその状態を引き継ぐ可能性がある。**同じ現場判断を今回も行うか、
 先に条件を満たすかは人間が判断する（条件(7)）。
@@ -885,7 +885,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 ##### 製品build（featureなし）の通電の条件
 
-[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**受け入れによる通電は、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」による。
+[#487][issue-487]の範囲である。**この節は、featureなしの製品buildを`3V3` pin給電で通電してよいと書かない（`TBD`）。**受け入れによる通電は、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「値の決め方」による。
 
 **`DISP-01`追加接続の手順の条件(2)は、この`TBD`の理由ではない。**条件(2)の本文が挙げる理由は、`#13`のbring-upの受け入れ条件（初期化・fill・四隅・timing）を確かめる材料であり、電流や熱の条件ではない。製品buildは、その試験を行わない。
 
@@ -893,7 +893,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 この`TBD`を扱う先は[#998](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/998)（実際に流れる値が資料で決まらないときの、所有者の1件ごとの受け入れによる通電を、policyに足すかを決める）である。
 
-**探した資料（2026-12-07、[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）。**どれにも`touch panel`の層の抵抗は無い。PDFのsha256は、この文書の`DISP-01`の資料の記録と一致した（sha256 と、ここに無い URL は`資料と、取得した事実`の表）。
+**探した資料（2026-12-07、[#994][issue-994]）。**どれにも`touch panel`の層の抵抗は無い。PDFのsha256は、この文書の`DISP-01`の資料の記録と一致した（sha256 と、ここに無い URL は`資料と、取得した事実`の表）。
 - LCDWIKI `2.8inch SPI Module MSP2807 User Manual`（Rev1.0、`https://www.lcdwiki.com/res/MSP2807/2.8inch_SPI_Module_MSP2807_User_Manual_EN.pdf`）。
 - LCDWIKI `MSP2807-2.8-SPI.pdf`（回路図、2019-06-15）。
 - QDtech `QD-TFT2803 specification`（Version 1.1、2018-03-21）。`Electrical Characteristics`はTFT-LCDとback-lightだけで、touch panelの電気的特性の表が無い。
@@ -901,12 +901,12 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 - LCDWIKIの製品の頁（`http://www.lcdwiki.com/2.8inch_SPI_Module_ILI9341_SKU:MSP2807`）。
 - panel `HSD028309 A2`のメーカーの資料は、見つからなかった。
 
-**資料とコードで決まったもの（[#994](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994)）。**(1)と(4)は資料、(2)と(3)はコードの行である。
+**資料とコードで決まったもの（[#994][issue-994]）。**(1)と(4)は資料、(2)と(3)はコードの行である。
 
 1. **資料**（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`行・`IRQ polarity／type`行・`Reset／起動sequence`行。XPTEKの`表1 XPT2046電気特性表`）。`PD`＝00は変換の間だけ上電し、`CS`をhighにすると直ちにpower-downに入る。
 2. **コード。**制御byteは`PD`＝00である（`crates/deskcat-core/src/sensor/touch.rs`の`control_byte`）。1回の変換は、`TOUCH-CS`をlowにして3 byte（24 clock）を1回転送し、成否によらずhighへ戻す（`firmware/esp32/src/touch.rs`の`convert`）。製品buildで`XPT2046`へ転送するのは`StrokeDetector::read_sample`だけで、`STROKE_CHANNELS`の3回である。その`poll`は転送の前に次の時刻を`POLL_INTERVAL_MS`（20 ms）後に決め、呼び出し元は`firmware/esp32/src/main.rs`のmain loopの1か所である。時刻（`health.uptime_ms()`）はmsの切り捨てで、次の時刻は`now_ms`＋20から決まり、遅れを取り戻さないので、変換は平均で19 msに最大1回である（変換どうしの間隔は、転送が遅れればそれより短くなりうるが、熱に効くのは平均である）。clockは`SPI_CLOCK_HZ`（1 MHz。下の`SPIのclock`）。busはDMAなし（`main.rs`の`DriverConfig::new()`）で、`esp-idf-hal` 0.46.2は64 byte以下の転送を`spi_transaction_t`の1個にする（`SpiDeviceDriver::transfer`から`spi_transfer_equal_transactions`）。
 3. **compile時の検査。**`firmware/esp32/src/touch.rs`の`MAX_TOUCH_DRIVE_DUTY_PPM`（1 %）。`STROKE_CHANNELS`の数 × 24 clock ÷ `SPI_CLOCK_HZ` ÷（`POLL_INTERVAL_MS` − 1 ms）がこれを超えるとbuildが止まる。**検査が見るのは、この3つの定数だけである。**`read_sample`は`STROKE_CHANNELS`をloopで変換し、`convert`を呼ぶのはそこだけだが、`poll`が`read_sample`を1回だけ呼ぶことは、上の(2)のコードの行で確かめたことであり、compile時には縛らない。
-4. **資料（ESP32のSPI）：1回のSPIの操作は、始めてから終わるまでhardwareが1回のburstで送る。**[ESP32 Technical Reference Manual](https://documentation.espressif.com/esp32_technical_reference_manual_en.pdf) Version 5.9（Espressif、2026-12-06取得、sha256 `1007b90e6fafc16541d693d7444b63e1c5b01e46e60cce9b6810e02340a64b82`）による。
+4. **資料（ESP32のSPI）：1回のSPIの操作は、始めてから終わるまでhardwareが1回のburstで送る。**[ESP32 Technical Reference Manual][espressif-esp32_technical_reference_manual_en] Version 5.9（Espressif、2026-12-06取得、sha256 `1007b90e6fafc16541d693d7444b63e1c5b01e46e60cce9b6810e02340a64b82`）による。
    - Register 20.1（`SPI_CMD_REG`）の`SPI_USR`：「An SPI operation will be triggered when this bit is set. The bit will be cleared once the operation is done.」
    - 20.3節：「When not using DMA, the maximum length of data received/sent in one burst is 64 bytes.」
    - 20.3.4節：送る・受けるdataは、16 × 32 bitのdata buffer（`SPI_W0_REG`〜`SPI_W15_REG`）に置く。
@@ -917,7 +917,7 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 **割合の上界。**駆動しうるのは、各変換の24 clockの中だけである（(1)の`PD`＝00と(4)）。`TOUCH-CS`がlowでも、転送の前と後は変換していない。割合は、平均で3 × 24 ÷ 1 MHz ÷ 19 ms ≈ **0.38 %**以下で、compile時の上限は1 %である（(3)）。
 
-**SPIのclock（確かめたこと）。**実際のclockは、資料の式とコードの行で1 MHzに決まる。[ESP32 Technical Reference Manual](https://documentation.espressif.com/esp32_technical_reference_manual_en.pdf) Version 5.9の20.4節は、masterのclockを`APB_CLK`を(`SPI_CLKCNT_N`＋1)(`SPI_CLKDIV_PRE`＋1)で割った値とし、7.2節の`Table 7.2-2`はCPU_CLKの160 MHzを`PLL_CLK`（320 MHz）÷ 2で作り、`Table 7.2-4`はCPU_CLKの源が`PLL_CLK`なら`APB_CLK`を80 MHzとする。ESP-IDF v5.5.3では、CPUの周波数の既定は160 MHz（`components/esp_system/port/soc/esp32/Kconfig.cpu`の`default ESP_DEFAULT_CPU_FREQ_MHZ_160`）で、`rtc_clk.c`は160 MHzを`SOC_CPU_CLK_SRC_PLL`の320 MHz ÷ 2で作る。power managementは既定でoff（`components/esp_pm/Kconfig`の`PM_ENABLE`の`default n`）である。`firmware/esp32/sdkconfig.defaults`は、どちらも変えていない。SPIのclockの源の既定はAPB（`components/soc/esp32/include/soc/clk_tree_defs.h`の`SPI_CLK_SRC_DEFAULT = SOC_MOD_CLK_APB`）で、`spi_master.c`の`spi_bus_add_device`はその周波数を`esp_clk_tree_src_get_freq_hz`で読む。`components/hal/esp32/clk_tree_hal.c`は、CPUの源が`PLL`なら`CLK_LL_AHB_MAX_FREQ_MHZ`（`clk_tree_ll.h`で80 MHz）を返す。ESP32は前段の分周を持たない（`spi_ll.h`に`SPI_LL_SUPPORT_CLK_SRC_PRE_DIV`が無い）。`spi_ll.h`の`spi_ll_master_cal_clock`は、n＝2〜64について`pre`＝round(80 MHz ÷ n ÷ 1 MHz)とし、誤差が最も小さい組（同じなら大きいn）を選ぶ。80 MHz ÷ (2 × 40)＝1 MHzで誤差0になり、n＝40、`pre`＝2を選ぶ。**この決定は、`sdkconfig.defaults`がCPUの周波数とpower managementを既定のままにしている間に限る。**変えたら、この段落を見直す。
+**SPIのclock（確かめたこと）。**実際のclockは、資料の式とコードの行で1 MHzに決まる。[ESP32 Technical Reference Manual][espressif-esp32_technical_reference_manual_en] Version 5.9の20.4節は、masterのclockを`APB_CLK`を(`SPI_CLKCNT_N`＋1)(`SPI_CLKDIV_PRE`＋1)で割った値とし、7.2節の`Table 7.2-2`はCPU_CLKの160 MHzを`PLL_CLK`（320 MHz）÷ 2で作り、`Table 7.2-4`はCPU_CLKの源が`PLL_CLK`なら`APB_CLK`を80 MHzとする。ESP-IDF v5.5.3では、CPUの周波数の既定は160 MHz（`components/esp_system/port/soc/esp32/Kconfig.cpu`の`default ESP_DEFAULT_CPU_FREQ_MHZ_160`）で、`rtc_clk.c`は160 MHzを`SOC_CPU_CLK_SRC_PLL`の320 MHz ÷ 2で作る。power managementは既定でoff（`components/esp_pm/Kconfig`の`PM_ENABLE`の`default n`）である。`firmware/esp32/sdkconfig.defaults`は、どちらも変えていない。SPIのclockの源の既定はAPB（`components/soc/esp32/include/soc/clk_tree_defs.h`の`SPI_CLK_SRC_DEFAULT = SOC_MOD_CLK_APB`）で、`spi_master.c`の`spi_bus_add_device`はその周波数を`esp_clk_tree_src_get_freq_hz`で読む。`components/hal/esp32/clk_tree_hal.c`は、CPUの源が`PLL`なら`CLK_LL_AHB_MAX_FREQ_MHZ`（`clk_tree_ll.h`で80 MHz）を返す。ESP32は前段の分周を持たない（`spi_ll.h`に`SPI_LL_SUPPORT_CLK_SRC_PRE_DIV`が無い）。`spi_ll.h`の`spi_ll_master_cal_clock`は、n＝2〜64について`pre`＝round(80 MHz ÷ n ÷ 1 MHz)とし、誤差が最も小さい組（同じなら大きいn）を選ぶ。80 MHz ÷ (2 × 40)＝1 MHzで誤差0になり、n＝40、`pre`＝2を選ぶ。**この決定は、`sdkconfig.defaults`がCPUの周波数とpower managementを既定のままにしている間に限る。**変えたら、この段落を見直す。
 
 **`T_CS`を挿さない配線では、割合の上界も成り立たない。**module側の`T_CS`・`T_CLK`・`T_DIN`が浮き、`module`のpull-upは`TBD`である（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Module pull-up`行）。`T_CS`がlowに浮くと、firmwareの転送の外でも変換が続きうる。
 
@@ -925,14 +925,14 @@ ESP32＋`ACCEL-01`＋`ENV-01`＋`DISP-01`の負荷合計（測定ではない。
 
 ##### touchを読まない製品build（`no-touch-487`）の通電の条件
 
-[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)の範囲である。feature `no-touch-487`を単独で付けた製品build（`firmware/esp32/README.md`の「build構成と通電」の表）を扱う。**この節のbuildは`IdleTouch`を持ち、`XPT2046`の電流が`TBD`（`HW-TBD-042`）なので、そのままでは通電しない（下の`XPT2046`の電流の箇条。2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**実機では[EXP-062](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-062-窓-b製品-buildno-touch-487を-pi-とつなぎ表情温湿度叩く揺れcompanion独り言713-を見た夜と朝の2回)・[EXP-065](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-065-窓c製品-buildno-touch-487を-pi-とつなぎ743-のコメントの見た目と751-の揺れの検出と温湿度の報告を見た)で動かした。
+[#487][issue-487]の範囲である。feature `no-touch-487`を単独で付けた製品build（`firmware/esp32/README.md`の「build構成と通電」の表）を扱う。**この節のbuildは`IdleTouch`を持ち、`XPT2046`の電流が`TBD`（`HW-TBD-042`）なので、そのままでは通電しない（下の`XPT2046`の電流の箇条。2026-12-07、[#996][issue-996]）。**実機では[EXP-062](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-062-窓-b製品-buildno-touch-487を-pi-とつなぎ表情温湿度叩く揺れcompanion独り言713-を見た夜と朝の2回)・[EXP-065](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-065-窓c製品-buildno-touch-487を-pi-とつなぎ743-のコメントの見た目と751-の揺れの検出と温湿度の報告を見た)で動かした。
 
 **`link-gap-20`を併用したbuild（`link-gap-20,no-touch-487`）も、この節と同じ扱いである（`TBD`）。**[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の`HW-TBD-017`の実測（[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)）に使う。`link-gap-20`は製品経路を外さない（`firmware/esp32/build.rs`は`deskcat_product_mode`を出し、`no-touch-487`があるので`deskcat_reads_touch`と`deskcat_product_led`を出さない）。足すのは、Piからのframeの到着の間隔の統計（`crates/deskcat-core`の`safety`の`RxGapStats`）と、health snapshotと同じ周期でUART0へ出すlog 1行（初回だけ見出しの`link_gap_bins`の行が加わる。`firmware/esp32/src/pi_link.rs`の`log_link_gap`）だけである。pinの設定、servo・LCD・touch・LEDの扱いは`no-touch-487`単独と同じで、条件(3)の計算の内訳に足す部品の駆動は無い。通電の扱いは、この節と同じである。`link-gap-20`単独（touchを読む製品build）は、直前の`製品build（featureなし）の通電の条件`の節に従う。
 
-**`led-no-touch-514`を併用したbuild（`no-touch-487,led-no-touch-514`）も、この節と同じ扱いである（`TBD`）。条件は、この節の条件に、LEDの2枝を足したものである。**[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)の白と赤の表示を実機で確かめるために使う。`build.rs`は`deskcat_product_mode`と`deskcat_product_led`を出し、`deskcat_reads_touch`を出さない。touchの扱いは`no-touch-487`単独と同じで、足すのは`crate::led`がGPIO2・GPIO5を駆動することだけである。その電流と熱の余裕（`DISP-01`の`R5`の先の短絡で`U2`の`TSD`までが約9 ℃から約5.2 ℃。どちらも`XPT2046`の電流を含まない。下の`XPT2046`の電流の箇条）は、条件(3)の計算の外にあり、2026-10-12にユーザーが承認した[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。前提は同じ回路案の配線である。**このbuildは、`touch`の`T_CS`を挿した配線に限る。**挿さない配線は、直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落と`残るTBD`がそのまま当たる（`T_CS`を抜くと、駆動の時間の割合にも瞬間の電流にも上界が無い）。挿した配線では、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ（下の箇条）。`CS`がhighでも、`XPT2046`のreferenceはonのままでありうる（下の`XPT2046`の電流の箇条）。下の箇条のうちLEDについての記述は、このbuildには当てない。
+**`led-no-touch-514`を併用したbuild（`no-touch-487,led-no-touch-514`）も、この節と同じ扱いである（`TBD`）。条件は、この節の条件に、LEDの2枝を足したものである。**[#514][issue-514]の白と赤の表示を実機で確かめるために使う。`build.rs`は`deskcat_product_mode`と`deskcat_product_led`を出し、`deskcat_reads_touch`を出さない。touchの扱いは`no-touch-487`単独と同じで、足すのは`crate::led`がGPIO2・GPIO5を駆動することだけである。その電流と熱の余裕（`DISP-01`の`R5`の先の短絡で`U2`の`TSD`までが約9 ℃から約5.2 ℃。どちらも`XPT2046`の電流を含まない。下の`XPT2046`の電流の箇条）は、条件(3)の計算の外にあり、2026-10-12にユーザーが承認した[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。前提は同じ回路案の配線である。**このbuildは、`touch`の`T_CS`を挿した配線に限る。**挿さない配線は、直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落と`残るTBD`がそのまま当たる（`T_CS`を抜くと、駆動の時間の割合にも瞬間の電流にも上界が無い）。挿した配線では、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ（下の箇条）。`CS`がhighでも、`XPT2046`のreferenceはonのままでありうる（下の`XPT2046`の電流の箇条）。下の箇条のうちLEDについての記述は、このbuildには当てない。
 
 - **`XPT2046`とLEDの扱いは、`face-21,bringup-display-13`と同じである。**`TOUCH-CS`（GPIO21）は、`firmware/esp32/src/main.rs`の`run_display_bringup`が`touch::IdleTouch::with_shared_bus`で出力Highにして保つ（`firmware/esp32/src/touch.rs`の`PinDriver::output`と`set_high`。以後main loopが終わらないかぎり保持する）。この呼び出しは`face-21,bringup-display-13`の構成と同じ行で、`IdleTouch`は転送せず、`XPT2046`へ命令を送らない。LEDは、`mod led`と`Leds::new`が`bringup-led-514`か`deskcat_product_led`（`firmware/esp32/build.rs`。`no-touch-487`では出さない）のときだけ有効であり、この構成は`crate::led`を作らず、GPIO2・GPIO5に触れない。前提は、`GPIO21`の外部10 kΩのpull-upと、`T_CS`を挿してHighに保つ配線である（`T_CS`を挿さない配線は、下の`XPT2046`の電流の箇条の(3)）。
-- **`XPT2046`の電流は`TBD`である（`IdleTouch`を持つbuildに当てる。どのbuildが持つかは`firmware/esp32/README.md`の「build構成と通電」の表の下の段落。[tbd-register.md](tbd-register.md)の`HW-TBD-042`。2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)）。**`IdleTouch`は`XPT2046`へ何も送らず、`PD1`＝0の制御byteも送らない。資料は、電源投入の後に`PD1`＝0を書くまでreferenceをoffにせず、`CS`をhighにしてもoffにならないとする（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Reset／起動sequence`行）。そのため、`CS`がhighでも、referenceはonのままでありうる。資料にある値は、内部参考onの電源電流780 µA（同`電源電流`行の条件での代表値。資料にmaxの欄は無い）と、`PD0`＝0を書くまでの約20 µA（同`Reset／起動sequence`行）だけである。3.3 Vでの値は資料に無いので、このbuildでの`XPT2046`の電流は決まらない。power-downの3 µA（同`電源電流`行）は`CS`＝`DCLK`＝`DIN`＝`IOVDD`の条件の値で、SPIのMode 0のidleでは`DCLK`がlowなので、`IdleTouch`を持つbuildには当てない。扱いは次の3点である。(1) `IdleTouch`を持つbuildの`XPT2046`の電流は`TBD`である（`HW-TBD-042`）。[Hardware Safety Policy](../governance/hardware-safety-policy.md#1-安全原則)§1のとおり、そのままでは通電してよい条件を満たさない。(2) 通電するときは、同policyの[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者が1件ごとに受け入れた通電による。示す項目と記録は、同箇条のとおりである。`DISP-01`追加接続の手順の条件(7)の承認とは別である。(3) `T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない（同箇条）。`T_CS`を挿さない配線では、`T_CS`・`T_CLK`・`T_DIN`が浮き、変換も起きうる（直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落）。touchの5本をつながない`DISP-01`追加接続の手順の手順1の配線も、これに当たる。この電流は、`3V3` pinの限界の表と条件(3)の計算に入っていない（`3V3 pinの限界（2026-12-06）`の表の下の注記）。
+- **`XPT2046`の電流は`TBD`である（`IdleTouch`を持つbuildに当てる。どのbuildが持つかは`firmware/esp32/README.md`の「build構成と通電」の表の下の段落。[tbd-register.md](tbd-register.md)の`HW-TBD-042`。2026-12-07、[#996][issue-996]）。**`IdleTouch`は`XPT2046`へ何も送らず、`PD1`＝0の制御byteも送らない。資料は、電源投入の後に`PD1`＝0を書くまでreferenceをoffにせず、`CS`をhighにしてもoffにならないとする（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Reset／起動sequence`行）。そのため、`CS`がhighでも、referenceはonのままでありうる。資料にある値は、内部参考onの電源電流780 µA（同`電源電流`行の条件での代表値。資料にmaxの欄は無い）と、`PD0`＝0を書くまでの約20 µA（同`Reset／起動sequence`行）だけである。3.3 Vでの値は資料に無いので、このbuildでの`XPT2046`の電流は決まらない。power-downの3 µA（同`電源電流`行）は`CS`＝`DCLK`＝`DIN`＝`IOVDD`の条件の値で、SPIのMode 0のidleでは`DCLK`がlowなので、`IdleTouch`を持つbuildには当てない。扱いは次の3点である。(1) `IdleTouch`を持つbuildの`XPT2046`の電流は`TBD`である（`HW-TBD-042`）。[Hardware Safety Policy](../governance/hardware-safety-policy.md#1-安全原則)§1のとおり、そのままでは通電してよい条件を満たさない。(2) 通電するときは、同policyの[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者が1件ごとに受け入れた通電による。示す項目と記録は、同箇条のとおりである。`DISP-01`追加接続の手順の条件(7)の承認とは別である。(3) `T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない（同箇条）。`T_CS`を挿さない配線では、`T_CS`・`T_CLK`・`T_DIN`が浮き、変換も起きうる（直前の`製品build（featureなし）の通電の条件`の節の`T_CS`を挿さない配線の段落）。touchの5本をつながない`DISP-01`追加接続の手順の手順1の配線も、これに当たる。この電流は、`3V3` pinの限界の表と条件(3)の計算に入っていない（`3V3 pinの限界（2026-12-06）`の表の下の注記）。
 - **ADXL345とBME280への書き込み。**安全要件の5項目に効かない（書き込みはregisterの設定であり、外れても測れないか誤検出になる）。電流は、条件(3)の計算の内訳（101.54 mA。本書の「この2点限定の給電」の行）に`ACCEL-01`と`ENV-01`が入っている。`firmware/esp32/README.md`の`env-sample-16`の行にある「新しい書き込みを含む構成の通電手順と承認は未確定」は、その試験buildの行の注記であり、この構成には当てない。
 - **`DISP-01`追加接続の手順のうち、この構成に当てるのは、条件(1)・(3)〜(7)、手順1〜4・手順6、書き込むimageをこの構成のbuildに置き換えた手順7、手順8のうち異音・発熱・火花・変色・異臭・電圧降下による停止、手順10、手順11の記録の形式だけである。**条件(2)は、電流や熱の条件ではない（直前の`製品build（featureなし）の通電の条件`の節）。
 
@@ -950,7 +950,7 @@ levelの再構成はこの差分の範囲外とする。**）
 
 | module | moduleとして受け入れてよい電圧 | 出典 | 積集合に使えるか |
 |---|---|---|---|
-| `DISP-01`（MSP2807） | VCC **3.3–5 V**。logic IOは3.3 V TTL | [msp2807.pdf](https://akizukidenshi.com/goodsaffix/msp2807.pdf)の`Product Parameters`（`VCC power voltage`／`Logic IO port voltage`）。**module levelの資料である** | **使える** |
+| `DISP-01`（MSP2807） | VCC **3.3–5 V**。logic IOは3.3 V TTL | [msp2807.pdf][akizuki-msp2807]の`Product Parameters`（`VCC power voltage`／`Logic IO port voltage`）。**module levelの資料である** | **使える** |
 | `ENV-01`（AE-BME280） | VDD **1.71–3.6 V**。module上でVDDとVDDIOは結線済みのため実効も同じ | [AE-BME280説明書](https://akizukidenshi.com/goodsaffix/AE-BME280_manu_v1.1.pdf) v1.1の`主な仕様`（電源電圧DC1.71V〜3.6V）。**module levelの資料である** | **使える** |
 | `ACCEL-01`（秋月 M-06724） | **IC自体の動作範囲と同一（`VS` 2.0–3.6 V）と2026-09-18に判定した**（module boardの資料は無いが、ユーザーへの確認結果から regulator等の能動部品が存在しないと判断した（推論であり、ユーザーの発言そのものではない）。この判定は対GNDの絶対値として見た場合であり、正しく製造された個体を前提とする。この前提（製造欠陥前提の故障モードを範囲外とする）は`#0PM`の判定である。**2026-09-21、この前提について人間の承認を得た**（PMが判定を提示し、ユーザーが承認した。2026-09-21より前は「人間の最終承認が未了である。承認されなければこの行も未解決へ戻る」としていた）（[tbd-register.md](tbd-register.md)の`HW-TBD-004`）。2026-09-18より前は「TBDのまま」としていた。詳細は[HW-TBD-004](tbd-register.md)） | ユーザーへの確認（口頭申告）と[tbd-register.md](tbd-register.md)の`HW-TBD-004` | **使える（2026-09-21、人間の承認を得た）**（2026-09-18から。正しく製造された個体を前提とする判定である。**それ以前は「一般には使えない」としていた。2026-09-21より前は「人間の最終承認が未了。承認されるまでの暫定」としていた**） |
 
@@ -1001,7 +1001,7 @@ bindingになっていないだけであり、「ESP32は積集合に関与し�
 
 - **module自身の電源**: 推奨動作条件は
   **3.0／3.3／3.6 V**（min／typ／max）、絶対最大定格は**−0.3〜3.6 V**である
-  （[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf) v2.7、Table 14／Table 13、page 26。
+  （[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet][espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en] v2.7、Table 14／Table 13、page 26。
   **推奨動作条件と絶対最大定格は別物であり、下限の判定に使うのは推奨動作条件の3.0 Vである**）
 - **logic level**: [`電圧domain`節](gpio-assignment.md#電圧domainすべての外部pull-upに適用)のとおり、
   この設計に5 V logicは存在しない
@@ -1018,7 +1018,7 @@ bindingになっていないだけであり、「ESP32は積集合に関与し�
 | 事実 | 値 | 出典 | 根拠の種類 |
 |---|---|---|---|
 | 暫定の積集合の下限 | 3.3 V | 上表（`DISP-01`のVCC下限） | **module levelの一次資料** |
-| 現物の`U2 = UMW LD1117-3.3`の出力電圧 | **3.234–3.366 V**（typ 3.300 V、`IOUT = 10 mA`、`VIN = 5 V`、`TJ = 25 ℃`。固定版の出力精度は2%） | [UMW LD1117 datasheet](https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf) Mar.2025の`9.Electrical Characteristics`、`Output Voltage`行（`LD1117-3.3`） | **現物の一次資料**（`HW-TBD-023`。2026-08-15に刻印`LD1117AG` / `33AQVCUV`とdatasheetのSOT-223 templateの一致でメーカーを特定した） |
+| 現物の`U2 = UMW LD1117-3.3`の出力電圧 | **3.234–3.366 V**（typ 3.300 V、`IOUT = 10 mA`、`VIN = 5 V`、`TJ = 25 ℃`。固定版の出力精度は2%） | [UMW LD1117 datasheet][umw-ic-a5e0c99c] Mar.2025の`9.Electrical Characteristics`、`Output Voltage`行（`LD1117-3.3`） | **現物の一次資料**（`HW-TBD-023`。2026-08-15に刻印`LD1117AG` / `33AQVCUV`とdatasheetのSOT-223 templateの一致でメーカーを特定した） |
 
 **2026-08-15に、この行の根拠が参照設計から現物へ移った。**それ以前は参照設計の`AMS1117-3.3`の値
 （狭い方3.251–3.349 V、広い方3.201–3.399 V）を暫定値として置いていたが、**現物の`U2`は`AMS1117-3.3`ではない。**
@@ -1081,7 +1081,7 @@ bindingになっていないだけであり、「ESP32は積集合に関与し�
 
 **分類と根拠水準**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`）: この下限は「供給電圧の動作の下限」に当たり、安全要件5項目のいずれにも該当しない。下回っても絶対最大定格を超えず、部品は壊れない（起動しないかhangするか、書き込み中の記録が壊れうるだけ）。「ロジック電圧の下限は一次資料側に置く」という[当時の同policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目以外の扱い)の例外は、異なる電圧domain間のlevel mismatch（貫通電流のリスク）を指す。本rail上の`DISP-01`／`ENV-01`／ESP32は同一railを共有しており、rail全体が一様に振れても跨domainの閾値ずれは生じないため、この例外には当たらない。**先例: `HW-TBD-028`(a)**（Pi入力の最低許容電圧）。当時の同policyはこの項目を、一次資料が存在せず確定のためだけに機材購入が必要になる同じ構造の例として挙げ、「一般値で開始してよい」分類に位置づけていた（同版の「5項目以外の扱い」節）。**ここで先例として指すのは分類の適用であり、`HW-TBD-028`(a)自体の値がtbd-register.mdで確定した、という意味ではない**（同行は本稿執筆時点でも数値未確定のまま残っている）。
 
-**`DISP-01`内部のLDO(`U1`)を通した場合の追加の裏付け。**`DISP-01`のboard上には`U1`（UMW `XC6206P332MR`、3.3 V固定LDO、`VCC`入力）が実装されている（`hardware-bom.md` DISP-01、2026-08-13現物確認／2026-08-15品番特定）。[UMW XC6206 datasheet](https://www.umw-ic.com/static/pdf/e442437afc9daa185da86486e2bfe8c5.pdf) Mar.2025 `8.Electrical characteristics`は、出力3.3 V品のVdropを`2.6V≤Vout(T)≤3.3V`区分でtyp 160 mV／max 240 mV（`Iout`=50 mA）と規定する。**したがって`U1`が3.3 Vを完全に規制するために必要な`Vin`は3.46〜3.54 Vであり、`VCC`=3.3 V（rail上限側の値）でも既に`U1`はdropout領域にある。**これは3.234 Vを受け入れて新たに生じる状態ではなく、rail電圧が3.3〜3.6 Vのどこにあってもこの構成（3.3 V rail上に3.3 V品のLDOを直列に置く構成）では常に生じている状態である。
+**`DISP-01`内部のLDO(`U1`)を通した場合の追加の裏付け。**`DISP-01`のboard上には`U1`（UMW `XC6206P332MR`、3.3 V固定LDO、`VCC`入力）が実装されている（`hardware-bom.md` DISP-01、2026-08-13現物確認／2026-08-15品番特定）。[UMW XC6206 datasheet][umw-ic-e442437a] Mar.2025 `8.Electrical characteristics`は、出力3.3 V品のVdropを`2.6V≤Vout(T)≤3.3V`区分でtyp 160 mV／max 240 mV（`Iout`=50 mA）と規定する。**したがって`U1`が3.3 Vを完全に規制するために必要な`Vin`は3.46〜3.54 Vであり、`VCC`=3.3 V（rail上限側の値）でも既に`U1`はdropout領域にある。**これは3.234 Vを受け入れて新たに生じる状態ではなく、rail電圧が3.3〜3.6 Vのどこにあってもこの構成（3.3 V rail上に3.3 V品のLDOを直列に置く構成）では常に生じている状態である。
 
 **ILI9341への実際の供給電圧は、経路を問わず次の2通りいずれでも成立する**（ILI9341の`VDDI`／`VCI`が`U1`出力経由か`VCC`直結かのパターン追跡は未了。`HW-TBD-002`はpin配列・電源pin・decouplingの3点のみを確認範囲としており、`HW-TBD-024`もbacklightのLED電流経路（`R5`／`R6`／`Q1`／`J1`）を対象とするだけで、いずれもこのcontroller自身の給電経路を確認範囲に含んでいない。**したがってこの点は現状どのTBD行にも明示的には属していない**）。
 
@@ -1129,7 +1129,7 @@ hostではなくregulatorである**。したがってgateは`3V3`側に置く�
 ICの供給能力は上限を与えるだけであり、datasheetのNote 1は`Rθja`が実装方法で変わると明記している。
 **したがってB-2aの`実施条件（定格）`を満たす手段は、現状では現物の実測しか残っていない。**
 **その実測はB-2そのものであるため、この経路は循環している。**
-**2026-12-06の訂正（[#971](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971)）。**定格の側は`U2`の資料で決まるようになった（下記`3V3 pinの限界（2026-12-06）`）。上の「実測しか残っていない」「循環している」は、定格の側については成り立たなくなった。保護の側（下の(2)）は未確定のままであり、B-2bを採った結論は変えない。
+**2026-12-06の訂正（[#971][issue-971]）。**定格の側は`U2`の資料で決まるようになった（下記`3V3 pinの限界（2026-12-06）`）。上の「実測しか残っていない」「循環している」は、定格の側については成り立たなくなった。保護の側（下の(2)）は未確定のままであり、B-2bを採った結論は変えない。
 **経路はB-2bを採った**（`B-2bを採る決定とMSP2807の電流制限（2026-09-07）`節。**ここへ再掲しない**）。
 **2026-09-28、ユーザーは今の接続（`3V3` pin）のままB-2aとして電流を測ると決めた**（`段階B-2の測定`。この循環する実測を、その決定で行う）。
 **判断材料として次の2点を`HW-TBD-009`へ渡す。**(1) B-2aの`実施条件（定格）`は資料では埋まらず循環すること（2026-12-06の訂正のとおり、(1)は成り立たなくなった）。
@@ -1138,15 +1138,15 @@ ICの供給能力は上限を与えるだけであり、datasheetのNote 1は`R�
 
 ###### `3V3` pinの限界（2026-12-06）
 
-**限界は`U2`（UMW `LD1117-3.3`）の資料で決める（[#971](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971)。所有者の決定）。**資料は[UMW LD1117 datasheet](https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf)（`UTD Semiconductor Co.,Limited`、`Mar.2025`、14 page。sha256 `5dec5c09027316c375c27108cbac9d088ba94060bebacd614a04a3b8bb18a3d3`。2026-12-06に取り直し、2026-08-15の記録と一致した）である。
+**限界は`U2`（UMW `LD1117-3.3`）の資料で決める（[#971][issue-971]。所有者の決定）。**資料は[UMW LD1117 datasheet][umw-ic-a5e0c99c]（`UTD Semiconductor Co.,Limited`、`Mar.2025`、14 page。sha256 `5dec5c09027316c375c27108cbac9d088ba94060bebacd614a04a3b8bb18a3d3`。2026-12-06に取り直し、2026-08-15の記録と一致した）である。
 
 - **資料にあるもの。**p.3の`7.Absolute Maximum Ratings`は`Junction Temperature Range` `TJ` **150 ℃**と、`Thermal Resistance from Junction to Ambient`（SOT-223）`Rθja` **88 ℃/W**を載せる。p.3の`8.Recommended Operating Conditions`は`TJ` **−40〜125 ℃**を載せる。
 - **資料に無いもの。**出力電流の行は、どちらの表にも無い。1 Aが出るのは、題（`1A LDO Voltage Regulator`）、p.1の`Description`・`Features`、p.5の`9.Electrical Characteristics`の試験の条件（`IOUT=1A`、`10mA≤IOUT≤1A`）だけである。**この文書の他の行が書く「`U2`の定格1 A」は、資料の言い方ではない。**
 - **温度の限界は`TJ` 125 ℃。**`TJ`は絶対最大定格と推奨動作条件の両方に載っており、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の「資料に同じ量の値が複数載っていれば…安全の側の値を採る」により、範囲が狭い推奨動作条件の125 ℃を採る。`TJ`は、p.3の表の下のNote1の式`PD(max) = (TJ(max) - Tamb)/Rθja`と`Rθja` 88 ℃/Wで見積もる。**Note1は`Rθja`が実装で変わると書いており、この基板の値は資料に無い。**ambient 40 ℃は仮定である。
 - **電流の上限は、次の2つの小さい方である。今の前提では(b)が効き、538.8 mAである。**出力電流の限界は、限界としても推奨動作条件としても資料に無い。熱の限界は資料にあり、Note1がその限界から許される損失を決める式を与えている。
   - (a) 電気的特性が規定する範囲（試験の条件の上限1 A）を資料の範囲として扱い（#971の決定）、その外へ広げず（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の「資料の範囲を外へ広げない」）、この文書のderatingの規則（上の`電流の上限`行と`deratingと判定量`）で80%を掛けた**0.8 A**。
-  - (b) `TJ` 125 ℃から、下の`計算`の式で逆に出す電流。**538.8 mA**。**ambient 40 ℃は仮定であり、変われば値も変わる。周りの温度の上界は`TBD`で、筐体の構成（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）で決める。**538.8 mAは資料の`Rθja` 88 ℃/Wで出した値である。資料（Note1）は`Rθja`が実装で変わると書いており、このboardの値は資料に無い（ambient 40 ℃と並ぶ、確かめていない条件である）。
-- **計算。**この節の熱の数字は、次の式と入力で出したscript（sha256 `a3bd54d466e32e2213423deeebfab48c3cc4654be77113d0b8d6465b1b0be15e`、出力のsha256 `2aa9322325b6eddec1d4153be3b4b95d2a65d70c93c76833fc6cb0180760801d`。repoの外にあり、[#971](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971)の決定の記録がsha256を持つ）の出力を写したものである。手で計算し直した値は書かない。
+  - (b) `TJ` 125 ℃から、下の`計算`の式で逆に出す電流。**538.8 mA**。**ambient 40 ℃は仮定であり、変われば値も変わる。周りの温度の上界は`TBD`で、筐体の構成（[#405][issue-405]）で決める。**538.8 mAは資料の`Rθja` 88 ℃/Wで出した値である。資料（Note1）は`Rθja`が実装で変わると書いており、このboardの値は資料に無い（ambient 40 ℃と並ぶ、確かめていない条件である）。
+- **計算。**この節の熱の数字は、次の式と入力で出したscript（sha256 `a3bd54d466e32e2213423deeebfab48c3cc4654be77113d0b8d6465b1b0be15e`、出力のsha256 `2aa9322325b6eddec1d4153be3b4b95d2a65d70c93c76833fc6cb0180760801d`。repoの外にあり、[#971][issue-971]の決定の記録がsha256を持つ）の出力を写したものである。手で計算し直した値は書かない。
   - 式：`TJ = (Vdrop × I + Vin × Iq) × Rθja + Ta`。入力は`Vdrop` 1.7 V（下の「この2点限定の給電について、`U2`の余裕を確認した」の段落。Schottkyの降下を無視した保守値）、`Vin` 5 V（`DISP-01`追加接続の手順の条件(3)の(b)）、`Iq` max 10 mA（資料p.5）、`Rθja` 88 ℃/W（資料p.3）、`Ta` 40 ℃（同(c)、仮定）。
   - 負荷の電流：ESP32 board 100 mA（`負荷表`のWi-Fi idleの上側）、ESP32が電源に求める容量0.5 A（下の`I_VDD`の行）、ADXL345 145 µA（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のRev. 0とRev. Gの大きい側）、BME280の湿度340・気圧714・温度350 µA（同、max）、`DISP-01`のbacklight 0.31 W÷3.3 V・`R5`の先の短絡3.366 V÷6.8 Ω・ILI9341ロジック50 mA（[HW-TBD-024の元の行](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-024)）、#514のLED 2枝（各3.6 V÷313.5 Ω）とpull 2本（各3.6 V÷5 kΩ）（[初回デモ回路案](led-514-demo.md)）。合計値は入力にしていない。
 
@@ -1166,7 +1166,7 @@ ICの供給能力は上限を与えるだけであり、datasheetのNote 1は`R�
 - **今の接続。**ふだんの動作（`ACCEL-01`・`ENV-01`・`DISP-01`・#514のLED）は、上の表のとおり限界の内側である。この見積もりは、firmwareがWi-Fi・Bluetoothを使わない前提（`DISP-01`追加接続の手順の条件(3)の(d)）に立つ。**この前提が崩れたら見直す。**
 - **ESP32が電源に求める容量（`I_VDD` min 0.5 A）。**0.5 Aは電源の側に求める供給能力の下限で、実際の連続電流ではない。連続で流れると置くのは、安全の側の仮定である。そう置くと、今の接続は上の表のとおり125 ℃を超える。
 - **故障のとき。**`DISP-01`の`R5`の先が短絡したときは、上の表のとおり125 ℃を超える。**この故障を止める部品は、今の経路に無い。**5 Vの入口の`PROT-OC-01`（PTC、`Ihold` 1.35 A）は、3.3 V側のこの故障を止めない。
-- **所有者の承認。**所有者が承認した（2026-12-06T04:07:55Z、PMのセッション）。範囲は、限界を538.8 mA（125 ℃）と決め、今の接続（`ACCEL-01`・`ENV-01`・`DISP-01`・[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)のLED）を続けること。ESP32が0.5 Aを流し続けると置いた場合と`R5`の先の短絡のときに125 ℃を超え、150 ℃まで約5 ℃しか無いことを、残る危険として受け入れた。条件は、firmwareがWi-Fi・Bluetoothを使わないこと。期限は、3.3 V側の対策（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）が入るまで。2026-09-23の[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の受け入れは、熱shutdown（`TSD` 150 ℃）までの余裕としてのもので、125 ℃との比較ではなかった。**これは値が分からないまま受け入れたもの（[Hardware Safety Policy](../governance/hardware-safety-policy.md#1-安全原則)§1が通電を止める場合）ではない。**限界は決まっており、受け入れたのは、仮定の場合と故障のときにその限界を超えることである。
+- **所有者の承認。**所有者が承認した（2026-12-06T04:07:55Z、PMのセッション）。範囲は、限界を538.8 mA（125 ℃）と決め、今の接続（`ACCEL-01`・`ENV-01`・`DISP-01`・[#514][issue-514]のLED）を続けること。ESP32が0.5 Aを流し続けると置いた場合と`R5`の先の短絡のときに125 ℃を超え、150 ℃まで約5 ℃しか無いことを、残る危険として受け入れた。条件は、firmwareがWi-Fi・Bluetoothを使わないこと。期限は、3.3 V側の対策（[#405][issue-405]）が入るまで。2026-09-23の[#461][issue-461]の受け入れは、熱shutdown（`TSD` 150 ℃）までの余裕としてのもので、125 ℃との比較ではなかった。**これは値が分からないまま受け入れたもの（[Hardware Safety Policy](../governance/hardware-safety-policy.md#1-安全原則)§1が通電を止める場合）ではない。**限界は決まっており、受け入れたのは、仮定の場合と故障のときにその限界を超えることである。
 - **保護の側は変わらない。**短絡保護と折り返し特性は資料に記載が無く（`short`・`foldback`の語も無い）、`実施条件（保護）`は満たされないままである（`HW-TBD-023`(c)）。
 
 ##### B-2b: 外部の3.3 V電源から給電する経路
@@ -1200,7 +1200,7 @@ ICの供給能力は上限を与えるだけであり、datasheetのNote 1は`R�
    決まらず、`IOUT` 1.0–1.25 Aの区間は電流制限が動作しない**（同上）
 3. **B-2bは`3V3` pinを使わないため、regulatorの定格も保護も条件にならず、`HW-TBD-023`の
    循環を経路ごと回避できる**
-4. **同じ形の循環を、この文書は2026-08-09（[Revision 17](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)）に既に解いている。**「案が確定するまで
+4. **同じ形の循環を、この文書は2026-08-09（[Revision 17][power-budget-history-e7ee26e-revision履歴]）に既に解いている。**「案が確定するまで
    通電しない」という書き方から、「経路を絞り、電流制限と監視を付けたbring-upを許可する」という
    書き方へ変えたのが先例である
 
@@ -1214,8 +1214,8 @@ B-2bの選択と、通常接続の限定判断は別である。現在の適用�
 
 この2点限定の給電について、`U2`の余裕を確認した(MSP2807を含まない場合)。想定合計電流は、ESP32-WROOM-32D board(Wi-Fi/BT不使用時)+ ADXL345(140µA typ)+ BME280(測定mode時、後述)の合計として見積もる。ESP32-WROOM-32D boardの電流は、本file後半の`負荷表`節（Wi-Fi idle行）が挙げる文献値約80〜100mAを用いる。**`実施前に満たす条件`(3)がWi-Fi/BT不使用を前提とするのに対し、この値は`Wi-Fi idle`（Wi-Fi機能自体は初期化されているが通信していない状態）の文献値であり、Wi-Fi機能を一切初期化しない現在のfirmwareの状態とは厳密には異なる。Wi-Fi idleはWi-Fi不使用より消費電流が高い側（保守側）だと考えられるが、その関係を示す一次資料は確認していない。****この値を`U2`の出力側電流（`Iout`）として扱う**（`負荷表`の当該行は`ESP32 3V3出力`ではなく`Logic`railの board電流として記録されたものであり、`U2`出力側の負荷という位置づけは本行が置く解釈である）。参考として、Espressif公式[ESP32 Series Datasheet v5.3](https://documentation.espressif.com/esp32_datasheet_en.pdf) Table 4-2「Power Consumption by Power Modes」(4.3節、p.30)はchip単体のModem-sleep・240MHz dual-coreの電流を30〜68mAと記載している。**ただし100mAとの差(約32mA)がboard上の他の消費(WROOM内のflash、USB-UARTブリッジ、電源LED)を覆うかどうかは確認していない。**bridgeの品種も特定していないため、「100mAが保守的である」とは断定しない。BME280は`sensor-datasheet-notes.md`の`消費電流`行（Bosch datasheet由来）が湿度測定340µA(max)・気圧測定714µA(max)・温度測定350µA(max)を挙げており、単純合算では約1.4mAとなる（`負荷表`の「<1mA」は同時発生を想定しない書き方であり、単純合算の約1.4mAより保守的ではない。以下ではこの1.4mAを用いる）。以上より`Iout`の合計は約101.5 mAとなる（ADXL345 0.14mA＋BME280 1.4mA＋ESP32 100mA＝101.54mA、小数第2位を四捨五入）。`U2`の電気的特性の範囲1A（資料は出力電流を定格として載せていない）に対する電流の余裕は1A÷101.5mAで約9.85倍。2026-12-06に決めた限界（`3V3 pinの限界（2026-12-06）`、538.8 mA）までの差は437.2 mA（同節の表の`センサ2つだけ・ふだん`）。
 
-**損失の計算には`U2`自身の`Iq`（quiescent current）も要る。**`Iq`は`U2`（UMW LD1117-3.3）のdatasheetの規格値（実測値ではない）で確認済みであり（[UMW LD1117 datasheet](https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf)の`9.Electrical Characteristics`、`Quiescent Current`行。typ 5 mA／max 10 mA。本file`5 V側への換算には根拠が要る`の段落に既存記録がある。行番号は版により
-動くため節の見出しで参照する）、`Iq`は`U2`の`Iout`定格を消費しない（`Iout`に含めない）が、`Vin`側からそのまま流れて損失に加わる（`Iin ≒ Iout + Iq`）ため、**保守側として`Iq` max 10 mAを損失計算に加える。**損失(Vin=5V、Schottky降下を無視した保守値、`Vdrop`≈1.7V)は約222.6mW（`Vdrop`×`Iout`の172.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約19.6℃（222.6mW×88℃/W。`Rθja`＝88℃/Wの出所は[HW-TBD-023の判断記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-023)行が既存記録として持つ値であり、datasheet上の位置はp.3の`7.Absolute Maximum Ratings`の表である（2026-12-06に記録した。`3V3 pinの限界（2026-12-06）`）。この文書はその既存記録をそのまま用いる）、ambient 40℃(仮定)で`TJ`は約59.6℃。`U2`のdatasheetが持つ温度関連の値は**熱shutdown`TSD` typ 150℃**であり（[HW-TBD-023の判断記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-023)。この値を記録したのは`power-budget.md`自身の[Revision 45](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)である）、この`power-budget.md`自身は`TJ(max)`（絶対最大接合温度）としての値を記録していない（2026-12-06訂正：資料は`TJ`を絶対最大定格150 ℃・推奨動作条件125 ℃として載せており、`3V3 pinの限界（2026-12-06）`に記録した）。**`tbd-register.md`の`HW-TBD-023`は「datasheetのNote 1が与えるPD(max)=(TJ(max)-Tamb)/Rθjaに`TJ(max)` 150℃と`Rθja` 88℃/Wを入れる」という形でこの2つを同じ150℃の数値として扱っているが、これは`TSD`とは別の観点（絶対最大定格）からの言及であり、同行自身も`TSD`と`TJ(max)`が同一の150℃であることを明示的に述べてはいない。****したがって以下の余裕は「`TSD`（熱shutdownが動作し始める温度のtyp値）までの余裕」であり、`TJ(max)`までの余裕ではない。**`TSD`とambientの差110℃÷温度上昇19.590…℃（四捨五入前）で、`Rθja`がdatasheetの88℃/Wより約5.62倍悪化すると`TSD`に届く計算になる。**board-levelの内訳を確認していない不確かさが結論に影響しないことを、ESP32の項を仮に2倍(約200mA)へ置いて確認した。**その場合`Iout`合計は約201.5mA、電流の余裕は`U2`の範囲1A比で約4.96倍、損失は約392.6mW（`Vdrop`×`Iout`の342.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約34.550…℃(四捨五入前。ambient 40℃で`TJ`約74.55℃)、`TSD`までの悪化許容倍率は約3.18倍（110℃÷34.550…℃、四捨五入前の値から算出。基準ケースと同じ丸め方に揃えた）であり、結論(実装依存性は結論を変えない、`TSD`に対しても十分な余裕がある)は変わらない。`I_VDD`(min 0.5A。[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet v2.8](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf) Table 14「Recommended Operating Conditions」。**これはEspressifが電源側に要求する供給能力の下限（規格値）であり、実際の消費電流の見積りではない。**したがって上の損失と温度上昇の見積もり（2倍試算を含む）には0.5Aを入れない。この確認は「`U2`が規格上要求される供給能力を満たせるか」だけを見る)の確認は、`U2`の範囲1Aから残る余力（1A−101.5mAで約898.5mA）が0.5Aを上回るとしていた。**2026-12-06：この比べ方は、101.5 mAに入っているESP32 boardの分を2回数えていたため、使わない。**決めた限界との照らしは、`3V3 pinの限界（2026-12-06）`の`計算`と`ESP32が電源に求める容量`の行が持つ。ESP32が0.5 Aを流し続けると置いた構成は、board上のmoduleの外の負荷（USB-UARTブリッジ、電源LED）を数えていないため、確かではない。この段落の見積もりは、Wi-Fi/BT不使用、ambient 40℃(仮定)、Vin=5V(保守側の見積り)の前提に立つ。
+**損失の計算には`U2`自身の`Iq`（quiescent current）も要る。**`Iq`は`U2`（UMW LD1117-3.3）のdatasheetの規格値（実測値ではない）で確認済みであり（[UMW LD1117 datasheet][umw-ic-a5e0c99c]の`9.Electrical Characteristics`、`Quiescent Current`行。typ 5 mA／max 10 mA。本file`5 V側への換算には根拠が要る`の段落に既存記録がある。行番号は版により
+動くため節の見出しで参照する）、`Iq`は`U2`の`Iout`定格を消費しない（`Iout`に含めない）が、`Vin`側からそのまま流れて損失に加わる（`Iin ≒ Iout + Iq`）ため、**保守側として`Iq` max 10 mAを損失計算に加える。**損失(Vin=5V、Schottky降下を無視した保守値、`Vdrop`≈1.7V)は約222.6mW（`Vdrop`×`Iout`の172.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約19.6℃（222.6mW×88℃/W。`Rθja`＝88℃/Wの出所は[HW-TBD-023の判断記録][tbd-register-history-0354a26-hw-tbd-023]行が既存記録として持つ値であり、datasheet上の位置はp.3の`7.Absolute Maximum Ratings`の表である（2026-12-06に記録した。`3V3 pinの限界（2026-12-06）`）。この文書はその既存記録をそのまま用いる）、ambient 40℃(仮定)で`TJ`は約59.6℃。`U2`のdatasheetが持つ温度関連の値は**熱shutdown`TSD` typ 150℃**であり（[HW-TBD-023の判断記録][tbd-register-history-0354a26-hw-tbd-023]。この値を記録したのは`power-budget.md`自身の[Revision 45][power-budget-history-e7ee26e-revision履歴]である）、この`power-budget.md`自身は`TJ(max)`（絶対最大接合温度）としての値を記録していない（2026-12-06訂正：資料は`TJ`を絶対最大定格150 ℃・推奨動作条件125 ℃として載せており、`3V3 pinの限界（2026-12-06）`に記録した）。**`tbd-register.md`の`HW-TBD-023`は「datasheetのNote 1が与えるPD(max)=(TJ(max)-Tamb)/Rθjaに`TJ(max)` 150℃と`Rθja` 88℃/Wを入れる」という形でこの2つを同じ150℃の数値として扱っているが、これは`TSD`とは別の観点（絶対最大定格）からの言及であり、同行自身も`TSD`と`TJ(max)`が同一の150℃であることを明示的に述べてはいない。****したがって以下の余裕は「`TSD`（熱shutdownが動作し始める温度のtyp値）までの余裕」であり、`TJ(max)`までの余裕ではない。**`TSD`とambientの差110℃÷温度上昇19.590…℃（四捨五入前）で、`Rθja`がdatasheetの88℃/Wより約5.62倍悪化すると`TSD`に届く計算になる。**board-levelの内訳を確認していない不確かさが結論に影響しないことを、ESP32の項を仮に2倍(約200mA)へ置いて確認した。**その場合`Iout`合計は約201.5mA、電流の余裕は`U2`の範囲1A比で約4.96倍、損失は約392.6mW（`Vdrop`×`Iout`の342.6mW＋`Vin`×`Iq(max)`の50mW）、温度上昇は約34.550…℃(四捨五入前。ambient 40℃で`TJ`約74.55℃)、`TSD`までの悪化許容倍率は約3.18倍（110℃÷34.550…℃、四捨五入前の値から算出。基準ケースと同じ丸め方に揃えた）であり、結論(実装依存性は結論を変えない、`TSD`に対しても十分な余裕がある)は変わらない。`I_VDD`(min 0.5A。[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet v2.8][espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en] Table 14「Recommended Operating Conditions」。**これはEspressifが電源側に要求する供給能力の下限（規格値）であり、実際の消費電流の見積りではない。**したがって上の損失と温度上昇の見積もり（2倍試算を含む）には0.5Aを入れない。この確認は「`U2`が規格上要求される供給能力を満たせるか」だけを見る)の確認は、`U2`の範囲1Aから残る余力（1A−101.5mAで約898.5mA）が0.5Aを上回るとしていた。**2026-12-06：この比べ方は、101.5 mAに入っているESP32 boardの分を2回数えていたため、使わない。**決めた限界との照らしは、`3V3 pinの限界（2026-12-06）`の`計算`と`ESP32が電源に求める容量`の行が持つ。ESP32が0.5 Aを流し続けると置いた構成は、board上のmoduleの外の負荷（USB-UARTブリッジ、電源LED）を数えていないため、確かではない。この段落の見積もりは、Wi-Fi/BT不使用、ambient 40℃(仮定)、Vin=5V(保守側の見積り)の前提に立つ。
 
 **MSP2807の電流制限値。**初回設定値は**暫定の初期候補**であり、**単独で通電を許可する値ではない。**
 LCD Wikiのtypical消費「0.31 W」（≈94 mA）を上回るという以外の根拠を持たず、**その「0.31 W」自体が
@@ -1330,7 +1330,7 @@ switching regulatorであれば電力比で決まるため、この足し方は�
 
 **2026-08-15に種別が確定した。`U2`はUMW `LD1117-3.3`であり、LDOである**（`HW-TBD-023`(b)）。
 したがって`Iin ≒ Iout + Iq`の側が成り立ち、**`Iq`は同datasheetでtyp 5 mA／max 10 mA**である
-（[UMW LD1117 datasheet](https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf)
+（[UMW LD1117 datasheet][umw-ic-a5e0c99c]
 Mar.2025の`9.Electrical Characteristics`、`Quiescent Current`行。条件は`4.25V ≤ VIN ≤ 6.5V`）。
 **ただしこの換算だけで5 V側の必要量を確定しない。**`Iin ≒ Iout + Iq`は**`U2`を通る分にしか掛からない。**
 board上で`EXT_5V`から直接取られる負荷があれば別に数える必要があり、**その有無は参照設計の回路図でしか見ていない。**
@@ -1343,24 +1343,24 @@ servo試験以降で用いる構成を次に定める。
 
 | 項目 | 内容 |
 |---|---|
-| 必要な部品 | 端子台（`114217`、6 A。**2026-09-09、案Bにより「Micro-Bメスreceptacleの2.54 mm変換基板（DIP化キット）」から差し替え**）。M-12001のcableをMicro-Bプラグの手前で切り、端子台で5 V／GNDを受ける。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない**。着荷済み（[hardware-bom.md](hardware-bom.md) `WIRE-PWR-01`）。この区間を配線するときの手順（2026-09-09、PM判断）: (1) cableを切って端子台へネジ止めする。(2) **下流（`PROT-OC-01`以降）に何も繋がない状態で**、`通電前の配線確認手順`の`確認の方法`3（テスターで導通を読む）に従いVBUS・GNDの対応を確認する。(3) 合っていることを確認してから下流を繋ぐ。**この区間自体は`通電前の配線確認手順`の対象には含めない**（`逆接可否表`の`M-12001 → 端子台`行を参照。この区間の逆接はMOSFETの担当であり、手順の担当ではない。ここへ再掲しない）。**2026-09-10、(1)を実施した。**ユーザーがcableを切り端子台へ接続した。極性は、切り落としたplug片を手元に残る`PSU-INGRESS-01`のreceptacleへ挿して判定した（記録は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`。プラグの金属シェルを基準にした判定は不成立だった）。**(2)(3)の下流接続はまだ行っていない**（`PROT-OC-01`・分岐点は未実装。通電もまだ行っていない）。**2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態を述べたものである。いまは次のとおりである。**(2)を実施し、通電も行った**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証)の`EXP-013`）。**(3)を満たしたかどうかを、`EXP-013`は判定していない。****順序は手順どおりである**（試験0を下流無接続・非通電で行い、そのあと下流を繋いで通電した。`EXP-013`の試験0と試験1）。**未決なのは、その確認が`確認の方法3`(ii)の記録要件を満たしているかであって、順序ではない。**`PROT-OC-01`と分岐点は**`PROTO-02`への実装が未了である**（`EXP-013`はブレッドボード上の仮組みで行った）。**この訂正は、(3)の未決も、`通電前の配線確認手順`の充足状態も動かさない**（同手順については`経路部品と定格`の`M-12001のcableを受ける端子台`行が持つ。**ここへ再掲しない**） |
+| 必要な部品 | 端子台（`114217`、6 A。**2026-09-09、案Bにより「Micro-Bメスreceptacleの2.54 mm変換基板（DIP化キット）」から差し替え**）。M-12001のcableをMicro-Bプラグの手前で切り、端子台で5 V／GNDを受ける。**調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない**。着荷済み（[hardware-bom.md](hardware-bom.md) `WIRE-PWR-01`）。この区間を配線するときの手順（2026-09-09、PM判断）: (1) cableを切って端子台へネジ止めする。(2) **下流（`PROT-OC-01`以降）に何も繋がない状態で**、`通電前の配線確認手順`の`確認の方法`3（テスターで導通を読む）に従いVBUS・GNDの対応を確認する。(3) 合っていることを確認してから下流を繋ぐ。**この区間自体は`通電前の配線確認手順`の対象には含めない**（`逆接可否表`の`M-12001 → 端子台`行を参照。この区間の逆接はMOSFETの担当であり、手順の担当ではない。ここへ再掲しない）。**2026-09-10、(1)を実施した。**ユーザーがcableを切り端子台へ接続した。極性は、切り落としたplug片を手元に残る`PSU-INGRESS-01`のreceptacleへ挿して判定した（記録は[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`。プラグの金属シェルを基準にした判定は不成立だった）。**(2)(3)の下流接続はまだ行っていない**（`PROT-OC-01`・分岐点は未実装。通電もまだ行っていない）。**2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態を述べたものである。いまは次のとおりである。**(2)を実施し、通電も行った**（[experiment-log.md][experiment-log-720f407-exp-013]の`EXP-013`）。**(3)を満たしたかどうかを、`EXP-013`は判定していない。****順序は手順どおりである**（試験0を下流無接続・非通電で行い、そのあと下流を繋いで通電した。`EXP-013`の試験0と試験1）。**未決なのは、その確認が`確認の方法3`(ii)の記録要件を満たしているかであって、順序ではない。**`PROT-OC-01`と分岐点は**`PROTO-02`への実装が未了である**（`EXP-013`はブレッドボード上の仮組みで行った）。**この訂正は、(3)の未決も、`通電前の配線確認手順`の充足状態も動かさない**（同手順については`経路部品と定格`の`M-12001のcableを受ける端子台`行が持つ。**ここへ再掲しない**） |
 | 分岐点 | 端子台の後に、`挿入位置`節と直列順序のとおり`PROT-OC-01`、`PROT-RP-01`を通してから、分岐の節点（`PROTO-02`の上のはんだ接続。下の`経路部品と定格`の`分岐点`の行）で分ける（保護部品より手前では分けない。大電流の経路にbreadboardの接点を使わない。`大電流経路にbreadboard接点とジャンパー線を使わない`節）。この構成では**Piの5 V GPIO pinを経由して他へ配らない**（下記の定格問題） |
-| Piの5 V入力 | 分岐点の端子台からMicro-Bオスcableで`PWR IN`へ入れる。PiのUSB OTG portはPiへの給電に使わない（**2026-09-28、[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)のユーザー決定でPi linkがGPIOのUARTへ変わったため、「PiのUSB OTG portはPi link専用とし、給電に使わない」から差し替え**） |
+| Piの5 V入力 | 分岐点の端子台からMicro-Bオスcableで`PWR IN`へ入れる。PiのUSB OTG portはPiへの給電に使わない（**2026-09-28、[#446][issue-446]のユーザー決定でPi linkがGPIOのUARTへ変わったため、「PiのUSB OTG portはPi link専用とし、給電に使わない」から差し替え**） |
 | Servo railの5 V入力 | 分岐点のservoの枝の端子台から分け、直近にbulk capacitorを置く |
-| **ESP32の5 V入力** | **案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節。条件は`案Bを採る条件`の行のとおり）。PMが示した理由（ユーザーの決定とは別）：M-12001の1本で全部を賄う完成形。`PROTO-02`のJ8−がESP32のGNDをstar pointへ直結する。案Aは2026-08-25にPiが落ちた記録があり、原因が切り分けられていない。**`PROTO-02`のJ8の＋からESP32の`5V` pinへ給電する（案B。`5V` pin給電）。J8−をESP32のGNDの戻りとするのは、ユーザーの決定ではなくPMの判断である（`universal-board/plan.md`のA7。`GND topology`の`ESP32のGNDはstar pointへ直結`の帰結）。案B（`5V` pin）の条件は下記`ESP32の給電経路`節の`案Bを採る条件`の行が持つ。案A（PiのUSB OTG portからのVBUS単独給電）は採らない。**2026-09-28、[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)のユーザー決定（最終の経路は#405で決める）に合わせて「案Aで確定・実測待ち（2026-08-22、人間の判断）。PiのUSB OTG portからのVBUS単独給電。案BはA不成立時の再検討先として残す」から差し替え** |
+| **ESP32の5 V入力** | **案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節。条件は`案Bを採る条件`の行のとおり）。PMが示した理由（ユーザーの決定とは別）：M-12001の1本で全部を賄う完成形。`PROTO-02`のJ8−がESP32のGNDをstar pointへ直結する。案Aは2026-08-25にPiが落ちた記録があり、原因が切り分けられていない。**`PROTO-02`のJ8の＋からESP32の`5V` pinへ給電する（案B。`5V` pin給電）。J8−をESP32のGNDの戻りとするのは、ユーザーの決定ではなくPMの判断である（`universal-board/plan.md`のA7。`GND topology`の`ESP32のGNDはstar pointへ直結`の帰結）。案B（`5V` pin）の条件は下記`ESP32の給電経路`節の`案Bを採る条件`の行が持つ。案A（PiのUSB OTG portからのVBUS単独給電）は採らない。**2026-09-28、[#446][issue-446]のユーザー決定（最終の経路は#405で決める）に合わせて「案Aで確定・実測待ち（2026-08-22、人間の判断）。PiのUSB OTG portからのVBUS単独給電。案BはA不成立時の再検討先として残す」から差し替え** |
 
 ### ESP32の給電経路
 
-**2026-09-30追記（[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)）。**ユーザーは、PiとESP32の間を最終の製品構成でもGPIOのUARTでつなぎ、
+**2026-09-30追記（[#446][issue-446]）。**ユーザーは、PiとESP32の間を最終の製品構成でもGPIOのUARTでつなぎ、
 ESP32のUSBは書き込みとdebug専用にすると決めた（[別電源とUARTの採用](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108)、
 [最終構成でもUART](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360)）。この節は次のとおり読む。
 
 - **検証の構成:** Piは段階Aのadapter（`5 V ingress`節の段階表のA行）、ESP32はPCのUSBから、別々に給電し、GNDを共通にする。
   信号線をつないでよい条件は`gpio-assignment.md`の`信号線をつないでよい条件`が持つ。**ここへ書き写さない。**
-- **ESP32の最終の給電経路は、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)の実装設計の見直し（はんだ付けの前）で決める。**
+- **ESP32の最終の給電経路は、[#405][issue-405]の実装設計の見直し（はんだ付けの前）で決める。**
   ユーザーの決定は、別電源とUART、最終構成もUART、この一文の3つである。
   その見直しを、はんだ付けの前の#512で行い、案Bに決めた。**案Bはユーザーの決定である。**（承認者 wachi-yoshitaka-11-dev、2026-11-23T13:49Zごろ、出所はPMのセッション、範囲はAIの問い「次の2つを、まとめて進めてよいですか？ #512：ESP32 の給電を案B（逆流の試験2通りに合格するまで USB と同時に給電しない、という条件つき）に決め、レビューを巡14まで延ばす。 #806：最初の段に Revision の表の廃止を足す。」）。案Bのgateは、同節の`案Bを採る条件`の行が持つ（ユーザーの決定の範囲は上の問いの原文のとおりで、gateの(a)(b)(c)(f)(g)は正本の規則（(c)の後半は上の決定の条件をPMの判断で広げたもので、受け入れ試験の組み合わせ1・2の接続を除くこと（組み合わせ1・2は同時接続そのものであるため）、試験を、`J8`を外し、Pi・servo・M-12001・`PROTO-02`を非給電側に含めず、組み合わせ2の`5V` pin側に計器を通した負荷を置く構成に限ること（組み立て済みの`PROTO-02`につないだまま組み合わせ2を行うと、VBUSが5V-NODEからQ1・F1を通ってM-12001の出力まで回るため。流れる先が無いと逆流を測れないため）と、給電していない`J8`につながった状態も含めること（組み合わせ2の、逆流を測っていない状態であるため）がPMの判断である）、(d)(e)は正本の規則の帰結である）。**理由はPMの提示であり、ユーザーの決定とは分ける：**M-12001の1本で全部を賄う完成形。`PROTO-02`のJ8−がESP32のGNDをstar pointへ直結する。案Aは2026-08-25にPiが落ちた記録があり、原因が切り分けられていない。
-- **案Bの`J8`の枝（往路と戻り）を`ESP32` boardの`5V` pin・GND pinへつなぐ線材と接続部材は`TBD`で、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が持つ。**`大電流経路にbreadboard接点とジャンパー線を使わない`は、gate対象の大電流経路（各railの5 V往路とGND戻り）を、公称許容電流のある線材と接続部材で組み、breadboard接点とジャンパー線を信号線と`3V3` pinから取る小電流branchに限ると定める。`J8`の枝はlogic railの5 V往路とGND戻りに当たるので、定格のある線材と接続部材で組み、breadboard接点とジャンパー線は使わない（その規則の帰結であり、新しい規則ではない）。案Bの構成では、ESP32 boardの`5V` pin（`J2-19`）の節点が5V-NODEになる。B1の上でこの節点につながる要素（`J2-19`が挿さるB1の列の接点と、ADC-5Vの分圧の上の抵抗（回路図のR8、B1の配線表のR11）とその接点・線（B1の配線表のS18を含む））も、F1だけで守られる5 Vの節点に載り、ブレッドボードの接点とジャンパー線を含む。これらの扱いは`TBD`で、#405が`J8`の枝の線とつなぎの部材と一緒に決める。**`J8`の枝の線とつなぎの部材と、これらの要素の扱いが決まるまで、案Bの構成で`J8`からESP32へ給電しない**（`案Bを採る条件`の(d)）。案Bの構成で`J8`−（X5）だけが外れると、ESP32の戻りの電流がW1（GPIO32の保護diode）やSERVO-SIGの線を通りうる。通電の前は、`通電前の配線確認手順`の`X5`の行（締結と保持、導通）で確かめる。通電の後の外れは、同じ手順の`この手順が主張しないこと`のとおり、この確かめでは防がない。今の構成（ESP32はPCのUSBから給電）では、ESP32の電源の電流はUSBの線で戻り、`J8`からの給電の枝を使わない。案Bの構成では、ESP32のGNDの戻りは`J8`−からESP32 boardのGND pinへ直接つなぎ、B1のレール穴は通さない。B1のレールのGNDとESP32のGNDのつなぎには、周辺moduleの`3V3`の枝と、ADC-5Vの分圧の戻り（回路図のR9、B1の配線表のR12）の電流が流れる。分圧の戻りの扱いは、上の5V-NODEに載る要素と一緒に#405が決める。`経路部品と定格`の表に、この枝の要素の行を`TBD`で足してある。
+- **案Bの`J8`の枝（往路と戻り）を`ESP32` boardの`5V` pin・GND pinへつなぐ線材と接続部材は`TBD`で、[#405][issue-405]が持つ。**`大電流経路にbreadboard接点とジャンパー線を使わない`は、gate対象の大電流経路（各railの5 V往路とGND戻り）を、公称許容電流のある線材と接続部材で組み、breadboard接点とジャンパー線を信号線と`3V3` pinから取る小電流branchに限ると定める。`J8`の枝はlogic railの5 V往路とGND戻りに当たるので、定格のある線材と接続部材で組み、breadboard接点とジャンパー線は使わない（その規則の帰結であり、新しい規則ではない）。案Bの構成では、ESP32 boardの`5V` pin（`J2-19`）の節点が5V-NODEになる。B1の上でこの節点につながる要素（`J2-19`が挿さるB1の列の接点と、ADC-5Vの分圧の上の抵抗（回路図のR8、B1の配線表のR11）とその接点・線（B1の配線表のS18を含む））も、F1だけで守られる5 Vの節点に載り、ブレッドボードの接点とジャンパー線を含む。これらの扱いは`TBD`で、#405が`J8`の枝の線とつなぎの部材と一緒に決める。**`J8`の枝の線とつなぎの部材と、これらの要素の扱いが決まるまで、案Bの構成で`J8`からESP32へ給電しない**（`案Bを採る条件`の(d)）。案Bの構成で`J8`−（X5）だけが外れると、ESP32の戻りの電流がW1（GPIO32の保護diode）やSERVO-SIGの線を通りうる。通電の前は、`通電前の配線確認手順`の`X5`の行（締結と保持、導通）で確かめる。通電の後の外れは、同じ手順の`この手順が主張しないこと`のとおり、この確かめでは防がない。今の構成（ESP32はPCのUSBから給電）では、ESP32の電源の電流はUSBの線で戻り、`J8`からの給電の枝を使わない。案Bの構成では、ESP32のGNDの戻りは`J8`−からESP32 boardのGND pinへ直接つなぎ、B1のレール穴は通さない。B1のレールのGNDとESP32のGNDのつなぎには、周辺moduleの`3V3`の枝と、ADC-5Vの分圧の戻り（回路図のR9、B1の配線表のR12）の電流が流れる。分圧の戻りの扱いは、上の5V-NODEに載る要素と一緒に#405が決める。`経路部品と定格`の表に、この枝の要素の行を`TBD`で足してある。
 - **案Aは今の計画ではない。**PiのUSB OTG portからESP32へ給電した状態では、Piと信号線をつながない（同条件の5）。
 - 下の案Bのgateと受け入れ試験は、案Bを採る条件としてこの文書に残す。案Aのgateと受け入れ試験は、案Aを採らないので当時の記録として残す。
   **値は変えていない。**案Aの不成立を案Bの条件から外した（#512、2026-11-23）。案Bを採る条件は、下の`案Bを採る条件`の行のとおりで、外さない。**同条件の5との関係は、#405の見直しで改めて決める。**案Bの最終構成ではPiの`J7`とESP32の`J8`が同じ`5V-NODE`で、同条件の5（PiとESP32は別々に給電し、GNDを共通にする）と両立しない。それまで、案Bの構成ではPiとESP32のUARTの信号線とGNDの線をつながない（同条件の冒頭「守れないときは…つながない」による）。
@@ -1430,7 +1430,7 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 
 #### 案Aを本線に確定した（2026-08-22、人間の判断。2026-09-28に置き換わった。以下は当時の記録）
 
-**2026-09-30追記（[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)）。この節は2026-09-28より前の状態を書いたものである。**
+**2026-09-30追記（[#446][issue-446]）。この節は2026-09-28より前の状態を書いたものである。**
 2026-09-28のユーザー決定（別電源とUART、最終の経路は#405で決める）により、案Aは本線ではなくなった（決定から導いた扱い）。**現行の状態は`ESP32の給電経路`節の冒頭の追記が持つ。**
 **#512の見直し（2026-11-23）で、案Aの不成立を案Bの条件から外した。この節のほかの条件は外さない。**
 案Bの条件は、下の`案Bを削除しない理由`の`案Bを採る条件`の行のとおりで、そのまま効く。案Bに決めた（ユーザーの決定、2026-11-23。記録は同節の上の段落）ので、案Aの不成立を案Bの条件にしない。
@@ -1472,10 +1472,10 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 
 #### Pi link経路に許容電流の公開要求を課さない（2026-08-22）
 
-**2026-09-30追記（[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)）。**この節の「Pi link経路」は、Pi linkがUSB serialだった当時の呼び名であり、
+**2026-09-30追記（[#446][issue-446]）。**この節の「Pi link経路」は、Pi linkがUSB serialだった当時の呼び名であり、
 案AのUSB cable（PiのUSB OTG port → ESP32のMicro USB）を指す。Pi linkは今はGPIOのUARTである（`gpio-assignment.md`のtransport節）。
 **案Aは今の計画ではない**（`ESP32の給電経路`節の冒頭の追記）。この節と、その下の`故障電流と温度上昇はこの判定に入っていない（2026-08-26に追記）`の判定と条件は、
-[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で案Aを採るなら要る確認として残す。
+[#405][issue-405]で案Aを採るなら要る確認として残す。
 
 **AWG／許容電流を公開している品から選ぶという規則は、5 V ingressの大電流経路に対して書かれたものである**
 （`WIRE-PWR-01`／`CABLE-PI-PWR-01`。規則の本体は`経路部品と定格`）。
@@ -1485,7 +1485,7 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 
 | 理由 | 内容 |
 |---|---|
-| **電流の水準が違う** | この経路を流れるのはESP32の消費分（文献値でpeak約500 mA）であり、ingressのgate（暫定1.08 A以下。2026-10-27に40 ℃基準の0.896 A以下へ当て直した）が通す電流とは水準が違う。**この行は2026-08-22まで「桁が違う」と書いていた。**gate値が2026-08-25に1.0 Aへ下がり（`判明している最小定格が1.25 Aへ下がった（2026-08-25）`）、**peak 500 mAとの比は桁ではなくなった**ため表現を直した。**2026-08-26にgate値は1.08 Aへ動いたが（`最小定格は1.35 Aへ上がった（2026-08-26）`）、桁ではないという結論は変わらない。**この行だけでは対象外の根拠として弱い。**対象外とする判断は下の2行（上限を決めるものが違う／市販品がAWGを公開していない）が支えており、**それらはgate値に依存しない。**[#174](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/174)の決定は引き直さない |
+| **電流の水準が違う** | この経路を流れるのはESP32の消費分（文献値でpeak約500 mA）であり、ingressのgate（暫定1.08 A以下。2026-10-27に40 ℃基準の0.896 A以下へ当て直した）が通す電流とは水準が違う。**この行は2026-08-22まで「桁が違う」と書いていた。**gate値が2026-08-25に1.0 Aへ下がり（`判明している最小定格が1.25 Aへ下がった（2026-08-25）`）、**peak 500 mAとの比は桁ではなくなった**ため表現を直した。**2026-08-26にgate値は1.08 Aへ動いたが（`最小定格は1.35 Aへ上がった（2026-08-26）`）、桁ではないという結論は変わらない。**この行だけでは対象外の根拠として弱い。**対象外とする判断は下の2行（上限を決めるものが違う／市販品がAWGを公開していない）が支えており、**それらはgate値に依存しない。**[#174][pr-174]の決定は引き直さない |
 | **上限を決めるものが違う** | 上限はUSB規格とPiのport能力で決まる。**ケーブルの太さで決まらない。**ingressの経路は最弱部品の定格で決まるのであって、ここは事情が違う |
 | **市販品がAWGを公開していない** | 下表のとおり、公開されているのは線材規格（`UL2725`）までである。**規則を課しても満たす品が市販されていない** |
 
@@ -1511,7 +1511,7 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 **`ADC-5V`はESP32の`GPIO33`であり、ESP32側の5 V nodeを測る。**
 **Piの`PWR IN`やOTGの`VBUS`を測っていない。**
 したがって`ADC-5V`だけでは、**OTG負荷がPiの入力電流を増やしたときにPi側の電圧が保たれるかを示せない。**
-（この点は[PR #174](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/174)の自動reviewの指摘である。
+（この点は[PR #174][pr-174]の自動reviewの指摘である。
 **それまでこの節は`ADC-5V`1つで両方を判定できると書いていた。誤りである。**）
 
 | 測る側 | 測る点 | 判定量 | 下限／停止条件 |
@@ -1547,15 +1547,15 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 
 **上の`代わりの判定方法`が測るのは、正常動作時の電圧と電流だけである。**
 **短絡したときの故障電流も、そのときの温度上昇も見ていない。**
-[PR #235](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/235)の手動reviewの指摘であり、
-[#236](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/236)で追記した。**この節はgateを開けない条件を増やす。緩めない。**
+[PR #235][pr-235]の手動reviewの指摘であり、
+[#236][issue-236]で追記した。**この節はgateを開けない条件を増やす。緩めない。**
 
 **この経路の故障電流を制限しうるものは2つだが、どちらも現時点では根拠にできない。**
 
 | 制限しうるもの | 現在の状態 | 根拠にできない理由 |
 |---|---|---|
 | **PiのUSB OTG portの供給能力と保護** | **未確認** | 上の`PiのOTG port供給能力に一次資料が無い（2026-08-22の調査）`のとおりである。**Zero W用のschematicsとproduct briefは公開されておらず、port側に電流制限素子が入っているかを一次資料で確認できていない。**同節が引くforumの記述（電源入力とOTGコネクターが銅トレースのみで直結）は**一次資料ではないため根拠にしないが、もし事実なら制限素子は無いことになる。****安全側では「制限は無いかもしれない」として扱う。**「USB規格が上限を決める」は規格の話であって、この現物の保護の話ではない |
-| **上流の`PROT-OC-01`**（ingressのPTC、`Ihold` 1.35 A） | **未実装**（調達の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ） | 実装されるまで**経路に過電流保護部品が1つも無い**（`通電前の配線確認手順`が逆極性について述べているのと同じ状態である）。**加えて、この素子はPi branch全体を通す位置にあり、Pi link経路だけを守る素子ではない。**3 Aでのtrip時間は下界だけ読める（`3 Aでのトリップ時間を読み、線材と嵌合接点の判定で止まった（2026-08-27）`）。故障のときの値は部品ごとの限界と比べない（`記録するtrip動作`） |
+| **上流の`PROT-OC-01`**（ingressのPTC、`Ihold` 1.35 A） | **未実装**（調達の状態は[#205][issue-205]が持つ） | 実装されるまで**経路に過電流保護部品が1つも無い**（`通電前の配線確認手順`が逆極性について述べているのと同じ状態である）。**加えて、この素子はPi branch全体を通す位置にあり、Pi link経路だけを守る素子ではない。**3 Aでのtrip時間は下界だけ読める（`3 Aでのトリップ時間を読み、線材と嵌合接点の判定で止まった（2026-08-27）`）。故障のときの値は部品ごとの限界と比べない（`記録するtrip動作`） |
 
 **温度上昇は評価する根拠が無い。**この節の上にある`対象外とする理由`の`市販OTGケーブルの公開情報`の表のとおり、OTG cableはAWGを公開しておらず、
 **AWGが分かったとしても許容電流への換算方法が`HW-TBD-022`で未確定である**
@@ -1563,7 +1563,7 @@ GPIOのUARTへ変わり（`gpio-assignment.md`のtransport節）、ESP32のUSB�
 **したがって「この電流なら何度上がるか」を書ける材料が無い。**
 
 **次の3つを、案Aのgateを開けない条件へ加える。**従来の条件（Pi側の最低電圧が未確定であること）に足す。
-**2026-09-30追記。**この3つは、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)で案Aを採るなら要る確認である。1の「一次資料または実測」の今の確かめ方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従う（2026-12-06、#971）。
+**2026-09-30追記。**この3つは、[#405][issue-405]で案Aを採るなら要る確認である。1の「一次資料または実測」の今の確かめ方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従う（2026-12-06、#971）。
 
 1. **PiのUSB OTG portの電流制限の有無と値**（一次資料または実測。**未確認**）
 2. **短絡時にこの経路を守るものの特定**（`PROT-OC-01`の実装、またはport側の保護の確認。**どちらも未了**）
@@ -1589,18 +1589,18 @@ Micro-B connectorの一般定格（約1.8 A）を上限に使うと、1.35〜1.8
 
 | 経路要素 | 定格（定常電流） | 根拠 | 状態 |
 |---|---|---|---|
-| 入力電源 M-12001の出力 | 5 V／3 A | [秋月商品ページ](https://akizukidenshi.com/catalog/g/g112001/) | 確定（上限を決めるのは下の最小値であり、この値ではない） |
-| M-12001に直付けされたcable | 5 V／3 A（製品の出力定格に含める） | **メーカーはcable導体の個別定格を示していないが、この導体はM-12001に直付けされた同一製品の一部であり、メーカーは5 V／3 Aを出力できる製品として販売している。**したがって製品の出力定格がこの区間を含むものとして扱う。**この論法はcable導体そのものに対するものであり、末端の処理（plugか、切って端子台へ受けるか）には依らない。**別途購入するcable（`CABLE-PI-PWR-01`）にはこの論法を適用しない（別製品であり、plugの定格が導体の定格を保証しない） | 確定（製品定格に含まれるものとして扱う）。**2026-09-09に人間が、この出力cableをMicro-Bプラグの手前で切り、導体を下記の端子台へ受ける構成（案B）を決定した。**終端方法（端子台へ直接ネジ止めか、はんだで線先を太らせるか）は`M-12001のcableを受ける端子台`行を参照。**ここへ再掲しない。****2026-09-10、ユーザーがcableをMicro-Bプラグの手前で切り、端子台へ接続した**（極性判定の記録は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`）。**通電はまだ行っていない。****2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証)の`EXP-013`）。**`通電前の配線確認手順`の充足状態は動かない**（`経路部品と定格`の`M-12001のcableを受ける端子台`行が持つ。**ここへ再掲しない**）。 |
-| M-12001のcableを受ける端子台 | 6 A | **2026-09-09の人間の決定（案B）により追加した行。**[秋月 通販114217](https://akizukidenshi.com/catalog/g/g114217/)（Cixi Wanjie Electronic `WJEK254-2.54-02P-140-00A`、`定格電流：6A`／`定格電圧：150V`、`適合電線範囲(AWG)：18〜26`）。**同品は他の行（`CABLE-PI-PWR-01`をrail側で受ける端子台、分岐点）で既に選定済みの品と同一である。**着荷済み（[hardware-bom.md](hardware-bom.md) `WIRE-PWR-01`）。**2026-09-09、ユーザーが撮影したcable印字の写真により終端方法を確定した。**印字は`E520447`／`AWM STYLE 2464`／`20AWG`／`80℃`／`300V`／`VW-1`／`CU AWM I A`／`FTI`／製造元名（`Xiamen Seebest-B...`、末尾は写真で切れており未確認）。**`20AWG`は端子台の適合電線範囲（`AWG18〜26`）の内側であるため、はんだで線先を太らせる必要はなく、端子台へ直接ネジ止めする。****この`20AWG`は`hardware-bom.md`の`PSU-SERVO-01`行（[Revision 61](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)、`PSU-PI-01`＝M-12001の現物確認として記載）が2026-08-22に既に記録していた値と一致する（裏付け）。**`PSU-PI-01`自体はBOM表に独立の行を持たず、`PSU-SERVO-01`行の記述と[Revision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)でのみ扱われている。`E520447`（UL file number）／`2464`（UL flexible cordの型式）／`80℃`／`300V`／`VW-1`／`FTI`（難燃性の試験規格）／製造元名は今回新たに得た一次資料であり、`hardware-bom.md`の`PSU-SERVO-01`行へ追記する。**`20AWG`の表示は定格の主張には使わない**（換算方法が未確定。`HW-TBD-022`。既存規則を維持する）。cableの許容電流は引き続き`M-12001に直付けされたcable`行のとおり、製品出力定格5 V／3 Aに含まれるものとして扱う。**芯数（2C／4Cのような複数芯表記）は印字に無かったが、2026-09-10にcableを切った際に確認した。赤・黒の2本だけであり、それ以外の導体は無かった**（`PROTO-02`（ユニバーサル基板）への直接はんだ付けは採らない。既に端子台が確定したため対象外）。**2026-09-10、ユーザーがcableをMicro-Bプラグの手前で切り、端子台へ接続した。**極性（VBUS／GND）はプラグの金属シェルを基準にした判定が不成立だったため、手元に残る`PSU-INGRESS-01`のreceptacleを使って判定し直し、赤＝VBUS・黒＝GNDとして端子台へネジ止めした（記録は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`）。**ただし`確認の方法3`(ii)が要求するテスター自体の自己確認（プローブ短絡・開放時の表示値）は記録できておらず、この判定は`通電前の配線確認手順`の記録要件を満たしていないため、同手順としては未完了のままである（詳細は`EXP-012`）。**この区間の極性は初回通電時に下流を繋ぐ前の電圧確認で確定させる（`サーボ接続前`checklist）。通電はまだ行っていない。**2026-09-16の訂正。**直前の1文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った。****ただし、同手順としては未完了であることは変わらない。**`EXP-013`の試験0は各導体が端子台のどちらの足へ出るかを同定したが、**赤＝VBUS・黒＝GNDの同定そのものは`EXP-012`のplug破片による判定に依存している**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証)の`EXP-013`の試験0）。**そして`EXP-012`は、`確認の方法3`(ii)が要求するテスター自体の自己確認の表示値を記録していない**（同欄の上の記述）。**したがって同(ii)の記録要件は依然として満たされていない** | **品は確定済みで着荷済み。**この区間の実装方法は「端子台へ直接ネジ止め」で確定した（2026-09-09、`20AWG`の実測に基づく）。**2026-09-10、実装（切断・端子台への接続）を完了した。通電は未了である**。**2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証)の`EXP-013`）。**`通電前の配線確認手順`の充足状態は動かない**（同じ行の`根拠`列が持つ。**ここへ再掲しない**）。 |
-| 過電流保護部品が連続通電できる電流 | **1.35 A**（**2026-08-26にPTCへ変更したため、この量は保持電流`Ihold`である。**23 ℃基準） | **2026-08-26に方式をPTCへ変更した**（`方式をPTCへ変更した（2026-08-26、人間の判断）`。**2026-08-25の決定はヒューズ＋ホルダで`In` 1.25 Aだった**（`方式と品番を決定した（2026-08-25）`、Littelfuse 218 Series `02181.25HXP`の`Electrical Characteristics`表として当時の記録に残る））。Bourns `MF-R135`のdatasheet。**定格は周囲23 ℃基準であり、同datasheetの`Thermal Derating Chart`が減額を与える** | **選定済み**（[hardware-bom.md](hardware-bom.md)の`PROT-OC-01`は`Status`＝`Selected`）。**方式はPTCで確定しており、品はBourns `MF-R135`である**（2026-08-26、人間の判断）。**品番は差し替えうるが、差し替えても方式と保持電流`Ihold` 1.35 Aは変わらない**（書き分けの正本は[hardware-bom.md](hardware-bom.md)の`PROT-OC-01`行であり、ここへ再掲しない）。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない。実装は未了である。この行が経路の最小値である**（`最小定格は1.35 Aへ上がった（2026-08-26）`）。**2026-09-09、案Bの反映で入力元がM-12001のcableを受ける端子台へ変わったが、挿入位置（端子台の直後、分岐点より手前）は変わらず、この行の値も変わらない**（[`挿入位置`](#挿入位置)節を参照。**ここへ再掲しない**） |
-| 逆極性保護のP-ch MOSFET（`102846`／`2SJ334`） | 30 A（`ID` DC） | **2026-08-25に確定した。**東芝 `2SJ334`。[datasheet](https://akizukidenshi.com/goodsaffix/2sj334.pdf)（2006-11-14、sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`）。**この表の最小値に対して桁が違うため、経路の最小定格にはならない。****ただし直列素子であるため電圧降下は経路に効く。**`RDS(on)`は`VGS`=−4 V・`ID`=−15 Aで最大60 mΩであり、**1.0 Aで最大60 mV相当**の降下になる（**`VGS` ≤ −4 Vが成り立つ場合の値である。**実回路の`VGS`は未確定である。`VGSが未確定である（2026-08-27）`）。**旧区分（[#912](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/912)の「やめた決定」）では`B-1`（別の条件で公開されており、余裕で決着する）である。**当時のpolicyの[`Bで済ませるときの条件`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#bで済ませるときの条件)（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)で無くなった）への当てはめは`2SJ334をB-1として通す根拠（2026-08-26）`にある。挿入位置と実装方法は`保留を同日に解除し、品番を確定した（2026-08-25、人間の判断）` | 確定。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない。**　**2026-09-09、案Bの反映で入力元が端子台へ変わったが、基板上の配置（分岐点より手前に直列）は変わらない**（`基板上の配置`節を参照。**ここへ再掲しない**） |
-| 端子台から分岐点までの5 V線 | **最悪側の条件（周囲40 ℃、`η0`=0.60）で約4.2 A**（2026-10-26。`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）。参考：**周囲30℃・2条密着（`η0=0.85`）で約6.6 A**（2026-08-26にグラフから読んだ。当時は周囲温度と条数が未確定であり、`111641は許容電流が公開されている（2026-08-25）`節の表で候補を並べていた。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）） | **2026-08-25に品を確定した。**[秋月 通販111641](https://akizukidenshi.com/catalog/g/g111641/)（住友電気工業、絶縁体`イラックスA`、導体断面積 0.3054 mm²＝**0.3 sq**、より線12本／0.18 mm、仕上がり外径1.55 mm、温度max. 90 ℃）。**この品は許容電流が公開されている**（`線材の許容電流をどう確定させるか（2026-08-22の調査）`の`111641は許容電流が公開されている（2026-08-25）`）。**数値はグラフの読み取りであり、2026-08-26に読了した。**読んだ点は同節にある。**2026-09-09、案Bの反映で起点が「変換基板」から「端子台」へ変わったが、区間そのもの（`PROT-OC-01`／`PROT-RP-01`より下流〜分岐点）と品・数値は変わらない**（旧行名は`変換基板から分岐点までの5 V線`） | **最悪側の条件で確定（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（周囲温度は`MEAS-04`で実測し、配列は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が決める）**2026-10-26、ユーザーが最悪側の条件での確定を承認した（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`。**ここへ再掲しない**）。 |
-| `CABLE-PI-PWR-01`をrail側で受ける端子台 | 6 A | **2026-08-25に品を確定した。**[秋月 通販114217](https://akizukidenshi.com/catalog/g/g114217/)（Cixi Wanjie Electronic `WJEK254-2.54-02P-140-00A`、2.54 mm／2P、`定格電流：6A`／`定格電圧：150V`、`適合電線範囲(AWG)：18〜26`、動作温度−40〜105 ℃）。**線材の仕上がり外径1.55 mm（AWG22相当）は適合範囲内である。**`rail側の受け方は②（直付け）で確定した（2026-08-24、人間の判断）`で分けた行 | 確定。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない。**　**この端子台への`CABLE-PI-PWR-01`の適合は、2026-09-15に確認した。**`電線外径 3.8mm`は**被覆を含む cable 全体の外径であって、端子へ入れる導体の寸法ではない。**外径から適合を推論しない、という規則は変わらない。**確かめるのは導体の寸法か、実際の締結と保持であるうち、前者を満たした。**`109314`のcable本体の被覆印字（[hardware-bom.md](hardware-bom.md)の`CABLE-PI-PWR-01`行、2026-09-03記録）に`22AWG/2C`とあり、電源対（VBUS／GND）の導体は22AWGである。**端子台の適合電線範囲（`AWG18〜26`）の内側であり、適合する。**この適合は許容電流の適合ではない（`CABLE-PI-PWR-01`のB-2分類には触れない。`経路部品と定格`の同行を参照）。**この判定は`rail側の受け方は②（直付け）で確定した（2026-08-24、人間の判断）`の構成（cableを切り、導体を端子台へ入れる）に対するものである。**印字は2026-09-03と2026-09-15の2回、12日空けて独立に読み取られ、判断に効く`22AWG/2C`の部分は一致した**（`FT1`／`FTI`の表記差と`DePuK`の有無は不一致だが、いずれも本判定には効かない。表記は既存の2026-09-03記録（より鮮明な拡大写真での再確認）を正とする）。**　**`111641`（`0.3sq`、仕上がり外径1.55mm）についての適合とは別に扱う。** |
-| 分岐点（logic railとservo railへ分ける接続部材） | 端子台は6 A。**基板上の節点の導体は`111641`（約4.2 A）** | **2026-08-25に構成を確定した。**分岐の節点はユニバーサル基板上のはんだ接続で作り、[秋月 通販114217](https://akizukidenshi.com/catalog/g/g114217/)（`定格電流：6A`／`定格電圧：150V`／`適合電線範囲(AWG)：18〜26`）を**6個**発注して、Pi branch・logic rail・servo railの3分岐の終端に使う（残り3個は予備）。**基板は[秋月 通販100517](https://akizukidenshi.com/catalog/g/g100517/)**（片面ガラス・ユニバーサル基板 Cタイプ 72×47.5 mm、FR-4、ランドピッチ2.54 mm、穴径1 mm、はんだメッキ）**を2枚**。**はんだ接続そのものに定格は無い。**この行の定格は端子台の値であり、**節点の導体は`111641`の線材が決める** | 確定。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない。**　設計どおりに組めた状態では、大電流は`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡さない（[plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md)）。だから設計どおりの電流と比べるのは`111641`の値である。はんだの不良などの故障のときの値は、ランドやはんだ接続の限界と比べず、`PROT-OC-01`と`通電前の配線確認手順`（配置・導通・絶縁）で扱う（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の1つ目の箇条）。 |
-| `CABLE-PI-PWR-01` Micro-Bオスcable | **非公開**（型番表記`2A`、被覆印字`22AWG/2C`） | **2026-08-25に品を確定した。**[秋月 通販109314](https://akizukidenshi.com/catalog/g/g109314/)（USB2.0 Aオス-マイクロBオス 0.5 m、¥150）。**仕様欄が公開しているのは`長さ：500mm`と`電線外径：3.8mm`だけであり、AWGも導体断面積も許容電流も記載が無い**（型番の`USB CABLE A-MICROB(2A L0.5m)`にある`2A`が何の定格かの説明も無い）。**メーカーは許容電流もAWGも公開していない。**cable本体の被覆印字は`22AWG/2C`である（[hardware-bom.md](hardware-bom.md)の`CABLE-PI-PWR-01`行、2026-09-03記録、2026-09-15に別セッションが独立に再読し一致）。**「非公開だから桁で余裕がある」とは書かない。**負荷側の上界は実在値で示されている。通す電流はPi branchの分だけであり、`負荷表`のRaspberry Pi Zero Wのstress時**350 mA**が上界である。**導体側の許容電流の決め方は、次の2つに絞った（2026-12-06、[#971](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971)。所有者の決定）。**(1) 所有者が承認した壊さない試験（温度上昇。使う値の10倍以上）。(2) 公開値のある品への変更。**(1)(2)は、所有者が承認してmergeした[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条（[#1035](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1035)）により要らなくなった（下の`今の判定`）。**同等品の公開値（USB 2.0の規格が電源対に課す導体の下限など）と導体抵抗からの換算は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の「型番の似た部品の資料は根拠にしない」「限界の値は資料の値で決める」に合わないため外した。**(2)の候補として[通販107666](https://akizukidenshi.com/catalog/g/g107666/)**（Useconn `MOUSB-5BM103AS`、ケーブル取付用Micro-Bオス、`定格電圧：30V`／`定格電流(1ピン)：1A`）**を1個発注してある。**導体は`111641`（許容電流が公開されている）になる。**採用した場合、コネクタの1 Aがこの表の新しい最小値になり、上限が0.8 Aへ下がって定常見積840 mAを下回る**（**この表の最小値が幹線だけを見るのか分岐も含むのかは、この文書で定めていない**）。**2026-08-25に人間がこの行へ許容電流の公開を求めないと決めている**（「調達を止めない」という判断）。**2026-09-17訂正（[#424](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/424)）。**右の`状態`列から分類名（`B-2`）を落とし、事実（許容電流がメーカー資料に無い）へ差し替えた。**`未確定`という評価そのものは変えていない。**この経路の最小値へ算入するかどうかの判定（`確定`／`未確定`をどちらにするか）は、ingressの上限1.08 Aと安全要件5項目の「短絡」に触れるため、本Issueでは扱わない。過去のRevision行も書き換えていない。**今の判定：**このcableはPiの`PWR IN`（Pi自身の電源の入口）に挿すUSBの線で、流すのはPiが使う電流（`負荷表`のstress時で350 mA）である。[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条（メーカーが想定する使い方で使う部品と、その口が想定する線）により、資料に無い許容電流を求めず、この表の最小値へ算入しない | **閉じた**（許容電流は資料に無いまま。上の判定による） |
+| 入力電源 M-12001の出力 | 5 V／3 A | [秋月商品ページ][akizuki-g112001] | 確定（上限を決めるのは下の最小値であり、この値ではない） |
+| M-12001に直付けされたcable | 5 V／3 A（製品の出力定格に含める） | **メーカーはcable導体の個別定格を示していないが、この導体はM-12001に直付けされた同一製品の一部であり、メーカーは5 V／3 Aを出力できる製品として販売している。**したがって製品の出力定格がこの区間を含むものとして扱う。**この論法はcable導体そのものに対するものであり、末端の処理（plugか、切って端子台へ受けるか）には依らない。**別途購入するcable（`CABLE-PI-PWR-01`）にはこの論法を適用しない（別製品であり、plugの定格が導体の定格を保証しない） | 確定（製品定格に含まれるものとして扱う）。**2026-09-09に人間が、この出力cableをMicro-Bプラグの手前で切り、導体を下記の端子台へ受ける構成（案B）を決定した。**終端方法（端子台へ直接ネジ止めか、はんだで線先を太らせるか）は`M-12001のcableを受ける端子台`行を参照。**ここへ再掲しない。****2026-09-10、ユーザーがcableをMicro-Bプラグの手前で切り、端子台へ接続した**（極性判定の記録は[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`）。**通電はまだ行っていない。****2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った**（[experiment-log.md][experiment-log-720f407-exp-013]の`EXP-013`）。**`通電前の配線確認手順`の充足状態は動かない**（`経路部品と定格`の`M-12001のcableを受ける端子台`行が持つ。**ここへ再掲しない**）。 |
+| M-12001のcableを受ける端子台 | 6 A | **2026-09-09の人間の決定（案B）により追加した行。**[秋月 通販114217][akizuki-g114217]（Cixi Wanjie Electronic `WJEK254-2.54-02P-140-00A`、`定格電流：6A`／`定格電圧：150V`、`適合電線範囲(AWG)：18〜26`）。**同品は他の行（`CABLE-PI-PWR-01`をrail側で受ける端子台、分岐点）で既に選定済みの品と同一である。**着荷済み（[hardware-bom.md](hardware-bom.md) `WIRE-PWR-01`）。**2026-09-09、ユーザーが撮影したcable印字の写真により終端方法を確定した。**印字は`E520447`／`AWM STYLE 2464`／`20AWG`／`80℃`／`300V`／`VW-1`／`CU AWM I A`／`FTI`／製造元名（`Xiamen Seebest-B...`、末尾は写真で切れており未確認）。**`20AWG`は端子台の適合電線範囲（`AWG18〜26`）の内側であるため、はんだで線先を太らせる必要はなく、端子台へ直接ネジ止めする。****この`20AWG`は`hardware-bom.md`の`PSU-SERVO-01`行（[Revision 61][hardware-bom-history-bfab51e-revision履歴]、`PSU-PI-01`＝M-12001の現物確認として記載）が2026-08-22に既に記録していた値と一致する（裏付け）。**`PSU-PI-01`自体はBOM表に独立の行を持たず、`PSU-SERVO-01`行の記述と[Revision履歴][hardware-bom-history-bfab51e-revision履歴]でのみ扱われている。`E520447`（UL file number）／`2464`（UL flexible cordの型式）／`80℃`／`300V`／`VW-1`／`FTI`（難燃性の試験規格）／製造元名は今回新たに得た一次資料であり、`hardware-bom.md`の`PSU-SERVO-01`行へ追記する。**`20AWG`の表示は定格の主張には使わない**（換算方法が未確定。`HW-TBD-022`。既存規則を維持する）。cableの許容電流は引き続き`M-12001に直付けされたcable`行のとおり、製品出力定格5 V／3 Aに含まれるものとして扱う。**芯数（2C／4Cのような複数芯表記）は印字に無かったが、2026-09-10にcableを切った際に確認した。赤・黒の2本だけであり、それ以外の導体は無かった**（`PROTO-02`（ユニバーサル基板）への直接はんだ付けは採らない。既に端子台が確定したため対象外）。**2026-09-10、ユーザーがcableをMicro-Bプラグの手前で切り、端子台へ接続した。**極性（VBUS／GND）はプラグの金属シェルを基準にした判定が不成立だったため、手元に残る`PSU-INGRESS-01`のreceptacleを使って判定し直し、赤＝VBUS・黒＝GNDとして端子台へネジ止めした（記録は[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`）。**ただし`確認の方法3`(ii)が要求するテスター自体の自己確認（プローブ短絡・開放時の表示値）は記録できておらず、この判定は`通電前の配線確認手順`の記録要件を満たしていないため、同手順としては未完了のままである（詳細は`EXP-012`）。**この区間の極性は初回通電時に下流を繋ぐ前の電圧確認で確定させる（`サーボ接続前`checklist）。通電はまだ行っていない。**2026-09-16の訂正。**直前の1文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った。****ただし、同手順としては未完了であることは変わらない。**`EXP-013`の試験0は各導体が端子台のどちらの足へ出るかを同定したが、**赤＝VBUS・黒＝GNDの同定そのものは`EXP-012`のplug破片による判定に依存している**（[experiment-log.md][experiment-log-720f407-exp-013]の`EXP-013`の試験0）。**そして`EXP-012`は、`確認の方法3`(ii)が要求するテスター自体の自己確認の表示値を記録していない**（同欄の上の記述）。**したがって同(ii)の記録要件は依然として満たされていない** | **品は確定済みで着荷済み。**この区間の実装方法は「端子台へ直接ネジ止め」で確定した（2026-09-09、`20AWG`の実測に基づく）。**2026-09-10、実装（切断・端子台への接続）を完了した。通電は未了である**。**2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った**（[experiment-log.md][experiment-log-720f407-exp-013]の`EXP-013`）。**`通電前の配線確認手順`の充足状態は動かない**（同じ行の`根拠`列が持つ。**ここへ再掲しない**）。 |
+| 過電流保護部品が連続通電できる電流 | **1.35 A**（**2026-08-26にPTCへ変更したため、この量は保持電流`Ihold`である。**23 ℃基準） | **2026-08-26に方式をPTCへ変更した**（`方式をPTCへ変更した（2026-08-26、人間の判断）`。**2026-08-25の決定はヒューズ＋ホルダで`In` 1.25 Aだった**（`方式と品番を決定した（2026-08-25）`、Littelfuse 218 Series `02181.25HXP`の`Electrical Characteristics`表として当時の記録に残る））。Bourns `MF-R135`のdatasheet。**定格は周囲23 ℃基準であり、同datasheetの`Thermal Derating Chart`が減額を与える** | **選定済み**（[hardware-bom.md](hardware-bom.md)の`PROT-OC-01`は`Status`＝`Selected`）。**方式はPTCで確定しており、品はBourns `MF-R135`である**（2026-08-26、人間の判断）。**品番は差し替えうるが、差し替えても方式と保持電流`Ihold` 1.35 Aは変わらない**（書き分けの正本は[hardware-bom.md](hardware-bom.md)の`PROT-OC-01`行であり、ここへ再掲しない）。**調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない。実装は未了である。この行が経路の最小値である**（`最小定格は1.35 Aへ上がった（2026-08-26）`）。**2026-09-09、案Bの反映で入力元がM-12001のcableを受ける端子台へ変わったが、挿入位置（端子台の直後、分岐点より手前）は変わらず、この行の値も変わらない**（[`挿入位置`](#挿入位置)節を参照。**ここへ再掲しない**） |
+| 逆極性保護のP-ch MOSFET（`102846`／`2SJ334`） | 30 A（`ID` DC） | **2026-08-25に確定した。**東芝 `2SJ334`。[datasheet][akizuki-2sj334]（2006-11-14、sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`）。**この表の最小値に対して桁が違うため、経路の最小定格にはならない。****ただし直列素子であるため電圧降下は経路に効く。**`RDS(on)`は`VGS`=−4 V・`ID`=−15 Aで最大60 mΩであり、**1.0 Aで最大60 mV相当**の降下になる（**`VGS` ≤ −4 Vが成り立つ場合の値である。**実回路の`VGS`は未確定である。`VGSが未確定である（2026-08-27）`）。**旧区分（[#912][issue-912]の「やめた決定」）では`B-1`（別の条件で公開されており、余裕で決着する）である。**当時のpolicyの[`Bで済ませるときの条件`][hardware-safety-policy-af99345-bで済ませるときの条件]（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)で無くなった）への当てはめは`2SJ334をB-1として通す根拠（2026-08-26）`にある。挿入位置と実装方法は`保留を同日に解除し、品番を確定した（2026-08-25、人間の判断）` | 確定。**調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない。**　**2026-09-09、案Bの反映で入力元が端子台へ変わったが、基板上の配置（分岐点より手前に直列）は変わらない**（`基板上の配置`節を参照。**ここへ再掲しない**） |
+| 端子台から分岐点までの5 V線 | **最悪側の条件（周囲40 ℃、`η0`=0.60）で約4.2 A**（2026-10-26。`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）。参考：**周囲30℃・2条密着（`η0=0.85`）で約6.6 A**（2026-08-26にグラフから読んだ。当時は周囲温度と条数が未確定であり、`111641は許容電流が公開されている（2026-08-25）`節の表で候補を並べていた。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）） | **2026-08-25に品を確定した。**[秋月 通販111641][akizuki-g111641]（住友電気工業、絶縁体`イラックスA`、導体断面積 0.3054 mm²＝**0.3 sq**、より線12本／0.18 mm、仕上がり外径1.55 mm、温度max. 90 ℃）。**この品は許容電流が公開されている**（`線材の許容電流をどう確定させるか（2026-08-22の調査）`の`111641は許容電流が公開されている（2026-08-25）`）。**数値はグラフの読み取りであり、2026-08-26に読了した。**読んだ点は同節にある。**2026-09-09、案Bの反映で起点が「変換基板」から「端子台」へ変わったが、区間そのもの（`PROT-OC-01`／`PROT-RP-01`より下流〜分岐点）と品・数値は変わらない**（旧行名は`変換基板から分岐点までの5 V線`） | **最悪側の条件で確定（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（周囲温度は`MEAS-04`で実測し、配列は[#405][issue-405]が決める）**2026-10-26、ユーザーが最悪側の条件での確定を承認した（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`。**ここへ再掲しない**）。 |
+| `CABLE-PI-PWR-01`をrail側で受ける端子台 | 6 A | **2026-08-25に品を確定した。**[秋月 通販114217][akizuki-g114217]（Cixi Wanjie Electronic `WJEK254-2.54-02P-140-00A`、2.54 mm／2P、`定格電流：6A`／`定格電圧：150V`、`適合電線範囲(AWG)：18〜26`、動作温度−40〜105 ℃）。**線材の仕上がり外径1.55 mm（AWG22相当）は適合範囲内である。**`rail側の受け方は②（直付け）で確定した（2026-08-24、人間の判断）`で分けた行 | 確定。**調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない。**　**この端子台への`CABLE-PI-PWR-01`の適合は、2026-09-15に確認した。**`電線外径 3.8mm`は**被覆を含む cable 全体の外径であって、端子へ入れる導体の寸法ではない。**外径から適合を推論しない、という規則は変わらない。**確かめるのは導体の寸法か、実際の締結と保持であるうち、前者を満たした。**`109314`のcable本体の被覆印字（[hardware-bom.md](hardware-bom.md)の`CABLE-PI-PWR-01`行、2026-09-03記録）に`22AWG/2C`とあり、電源対（VBUS／GND）の導体は22AWGである。**端子台の適合電線範囲（`AWG18〜26`）の内側であり、適合する。**この適合は許容電流の適合ではない（`CABLE-PI-PWR-01`のB-2分類には触れない。`経路部品と定格`の同行を参照）。**この判定は`rail側の受け方は②（直付け）で確定した（2026-08-24、人間の判断）`の構成（cableを切り、導体を端子台へ入れる）に対するものである。**印字は2026-09-03と2026-09-15の2回、12日空けて独立に読み取られ、判断に効く`22AWG/2C`の部分は一致した**（`FT1`／`FTI`の表記差と`DePuK`の有無は不一致だが、いずれも本判定には効かない。表記は既存の2026-09-03記録（より鮮明な拡大写真での再確認）を正とする）。**　**`111641`（`0.3sq`、仕上がり外径1.55mm）についての適合とは別に扱う。** |
+| 分岐点（logic railとservo railへ分ける接続部材） | 端子台は6 A。**基板上の節点の導体は`111641`（約4.2 A）** | **2026-08-25に構成を確定した。**分岐の節点はユニバーサル基板上のはんだ接続で作り、[秋月 通販114217][akizuki-g114217]（`定格電流：6A`／`定格電圧：150V`／`適合電線範囲(AWG)：18〜26`）を**6個**発注して、Pi branch・logic rail・servo railの3分岐の終端に使う（残り3個は予備）。**基板は[秋月 通販100517](https://akizukidenshi.com/catalog/g/g100517/)**（片面ガラス・ユニバーサル基板 Cタイプ 72×47.5 mm、FR-4、ランドピッチ2.54 mm、穴径1 mm、はんだメッキ）**を2枚**。**はんだ接続そのものに定格は無い。**この行の定格は端子台の値であり、**節点の導体は`111641`の線材が決める** | 確定。**調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない。**　設計どおりに組めた状態では、大電流は`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡さない（[plan.md][universal-board-plan-develop]）。だから設計どおりの電流と比べるのは`111641`の値である。はんだの不良などの故障のときの値は、ランドやはんだ接続の限界と比べず、`PROT-OC-01`と`通電前の配線確認手順`（配置・導通・絶縁）で扱う（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の1つ目の箇条）。 |
+| `CABLE-PI-PWR-01` Micro-Bオスcable | **非公開**（型番表記`2A`、被覆印字`22AWG/2C`） | **2026-08-25に品を確定した。**[秋月 通販109314](https://akizukidenshi.com/catalog/g/g109314/)（USB2.0 Aオス-マイクロBオス 0.5 m、¥150）。**仕様欄が公開しているのは`長さ：500mm`と`電線外径：3.8mm`だけであり、AWGも導体断面積も許容電流も記載が無い**（型番の`USB CABLE A-MICROB(2A L0.5m)`にある`2A`が何の定格かの説明も無い）。**メーカーは許容電流もAWGも公開していない。**cable本体の被覆印字は`22AWG/2C`である（[hardware-bom.md](hardware-bom.md)の`CABLE-PI-PWR-01`行、2026-09-03記録、2026-09-15に別セッションが独立に再読し一致）。**「非公開だから桁で余裕がある」とは書かない。**負荷側の上界は実在値で示されている。通す電流はPi branchの分だけであり、`負荷表`のRaspberry Pi Zero Wのstress時**350 mA**が上界である。**導体側の許容電流の決め方は、次の2つに絞った（2026-12-06、[#971][issue-971]。所有者の決定）。**(1) 所有者が承認した壊さない試験（温度上昇。使う値の10倍以上）。(2) 公開値のある品への変更。**(1)(2)は、所有者が承認してmergeした[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条（[#1035](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1035)）により要らなくなった（下の`今の判定`）。**同等品の公開値（USB 2.0の規格が電源対に課す導体の下限など）と導体抵抗からの換算は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の「型番の似た部品の資料は根拠にしない」「限界の値は資料の値で決める」に合わないため外した。**(2)の候補として[通販107666](https://akizukidenshi.com/catalog/g/g107666/)**（Useconn `MOUSB-5BM103AS`、ケーブル取付用Micro-Bオス、`定格電圧：30V`／`定格電流(1ピン)：1A`）**を1個発注してある。**導体は`111641`（許容電流が公開されている）になる。**採用した場合、コネクタの1 Aがこの表の新しい最小値になり、上限が0.8 Aへ下がって定常見積840 mAを下回る**（**この表の最小値が幹線だけを見るのか分岐も含むのかは、この文書で定めていない**）。**2026-08-25に人間がこの行へ許容電流の公開を求めないと決めている**（「調達を止めない」という判断）。**2026-09-17訂正（[#424](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/424)）。**右の`状態`列から分類名（`B-2`）を落とし、事実（許容電流がメーカー資料に無い）へ差し替えた。**`未確定`という評価そのものは変えていない。**この経路の最小値へ算入するかどうかの判定（`確定`／`未確定`をどちらにするか）は、ingressの上限1.08 Aと安全要件5項目の「短絡」に触れるため、本Issueでは扱わない。過去のRevision行も書き換えていない。**今の判定：**このcableはPiの`PWR IN`（Pi自身の電源の入口）に挿すUSBの線で、流すのはPiが使う電流（`負荷表`のstress時で350 mA）である。[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条（メーカーが想定する使い方で使う部品と、その口が想定する線）により、資料に無い許容電流を求めず、この表の最小値へ算入しない | **閉じた**（許容電流は資料に無いまま。上の判定による） |
 | `CABLE-PI-PWR-01`のMicro-B plugとPiの`PWR IN` receptacleの嵌合接点 | TBD | **2026-08-24に追加した。**②を採ってもPi側のplugとreceptacleは残るため、この嵌合接点はPi branchの電流を通す。**この行はPi branch内（Pi側）であり、ingress側とは別である。**（**2026-09-09、案Bの反映でingress側のMicro-B嵌合行は表から外れたため、参照先の記述を削除した。この行自体はingressの経路変更の影響を受けず、TBDのまま残る**。追跡は[tbd-register.md](tbd-register.md) `HW-TBD-007`）。**今の判定：**Piの`PWR IN`はPi自身の電源の入口で、流すのはPiが使う電流である。[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条により、receptacleと嵌合接点の資料に無い限界の値を求めず、この表の最小値へ算入しない | **閉じた**（定格は資料に無いまま。上の判定による。5.1 Vと5 Vの差は[HW-TBD-007](tbd-register.md)） |
-| servo railの5 V線 | **最悪側の条件（周囲40 ℃、`η0`=0.60）で約4.2 A**（2026-10-26。`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）。参考：**周囲30℃・2条密着（`η0=0.85`）で約6.6 A**（2026-08-26にグラフから読んだ。当時は周囲温度と条数が未確定であり、`111641は許容電流が公開されている（2026-08-25）`節の表で候補を並べていた。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）） | 上の`端子台から分岐点までの5 V線`と同じ品（`111641`）。**数値も同じである**（同じ品なので同じ曲線を読む） | **最悪側の条件で確定（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（周囲温度は`MEAS-04`で実測し、配列は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が決める）**2026-10-26、ユーザーが最悪側の条件での確定を承認した（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`。**ここへ再掲しない**）。 |
-| GND戻り経路（各railからstar pointまで） | **最悪側の条件（周囲40 ℃、`η0`=0.60）で約4.2 A**（2026-10-26。`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）。参考：**周囲30℃・2条密着（`η0=0.85`）で約6.6 A**（2026-08-26にグラフから読んだ。当時は周囲温度と条数が未確定であり、`111641は許容電流が公開されている（2026-08-25）`節の表で候補を並べていた。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）） | 同上（`111641`）。`GND topology`節の構成に従う。**戻り経路は往路と同じ電流を通す** | **最悪側の条件で確定（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（2026-10-26。品は確定、数値は2026-08-26に読了。`T`は`MEAS-04`で実測する量である。Owner: Human。配列は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が決める。**導体の許容電流評価そのものは2026-08-29の人間承認が及ぶ範囲であり新規判断を要さない**（`HW-TBD-022`を閉じるために残っていることの(4)を参照。**ここへ再掲しない**）。**`GND topology`節のstar point構成の確認（`方式1で残っている未解決3点`の3）は別に残る**。**2026-09-12、「段階B-1での通電確認」という記述を削除した。**`方式1の記録係をこのtopologyへ足すとき（HW-TBD-034 作業3）`が段階B-1の`確認できない`側にstar pointを置いており、両立しなかった。**段階B-1で何を確認できるかの正は`方式1の記録係をこのtopologyへ足すとき（HW-TBD-034 作業3）`であり、ここへ再掲しない**）**2026-10-26、ユーザーが最悪側の条件での確定を承認した（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`。**ここへ再掲しない**）。**上の「新規判断を要さない」が及ぶのは2条密着までで、最悪側の条件は2026-10-26のユーザー承認が及ぶ（`PROT-OC-01`より下流の連続電流の許容電流の値に限る。短絡安全は含まない）。** |
+| servo railの5 V線 | **最悪側の条件（周囲40 ℃、`η0`=0.60）で約4.2 A**（2026-10-26。`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）。参考：**周囲30℃・2条密着（`η0=0.85`）で約6.6 A**（2026-08-26にグラフから読んだ。当時は周囲温度と条数が未確定であり、`111641は許容電流が公開されている（2026-08-25）`節の表で候補を並べていた。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）） | 上の`端子台から分岐点までの5 V線`と同じ品（`111641`）。**数値も同じである**（同じ品なので同じ曲線を読む） | **最悪側の条件で確定（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（周囲温度は`MEAS-04`で実測し、配列は[#405][issue-405]が決める）**2026-10-26、ユーザーが最悪側の条件での確定を承認した（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`。**ここへ再掲しない**）。 |
+| GND戻り経路（各railからstar pointまで） | **最悪側の条件（周囲40 ℃、`η0`=0.60）で約4.2 A**（2026-10-26。`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）。参考：**周囲30℃・2条密着（`η0=0.85`）で約6.6 A**（2026-08-26にグラフから読んだ。当時は周囲温度と条数が未確定であり、`111641は許容電流が公開されている（2026-08-25）`節の表で候補を並べていた。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）） | 同上（`111641`）。`GND topology`節の構成に従う。**戻り経路は往路と同じ電流を通す** | **最悪側の条件で確定（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（2026-10-26。品は確定、数値は2026-08-26に読了。`T`は`MEAS-04`で実測する量である。Owner: Human。配列は[#405][issue-405]が決める。**導体の許容電流評価そのものは2026-08-29の人間承認が及ぶ範囲であり新規判断を要さない**（`HW-TBD-022`を閉じるために残っていることの(4)を参照。**ここへ再掲しない**）。**`GND topology`節のstar point構成の確認（`方式1で残っている未解決3点`の3）は別に残る**。**2026-09-12、「段階B-1での通電確認」という記述を削除した。**`方式1の記録係をこのtopologyへ足すとき（HW-TBD-034 作業3）`が段階B-1の`確認できない`側にstar pointを置いており、両立しなかった。**段階B-1で何を確認できるかの正は`方式1の記録係をこのtopologyへ足すとき（HW-TBD-034 作業3）`であり、ここへ再掲しない**）**2026-10-26、ユーザーが最悪側の条件での確定を承認した（`PROT-OC-01`より下流の、連続電流の許容電流の値に限る。短絡安全は含まない。端子台から`PROT-OC-01`までは`TBD`）**（`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`。**ここへ再掲しない**）。**上の「新規判断を要さない」が及ぶのは2条密着までで、最悪側の条件は2026-10-26のユーザー承認が及ぶ（`PROT-OC-01`より下流の連続電流の許容電流の値に限る。短絡安全は含まない）。** |
 | servo rail低側のshunt抵抗 | 電力定格5 W／0.1 Ωから逆算して約7 A相当。**メーカーが電流定格として示した値ではない** | `hardware-bom.md` MEAS-01。servo戻り専用であり、logic側は通らない | Selected |
 | 案Bの`J8`の枝の往路の線（`J8`＋から`ESP32` boardの`5V` pinまで） | TBD | 案Bに決めた（ユーザーの決定、2026-11-23）。`大電流経路にbreadboard接点とジャンパー線を使わない`により、定格のある線材と接続部材で組む。線材・定格は未選定（#405）。`hardware-bom.md`の`PROTO-01`行（gate対象の大電流経路には使わない）と矛盾しない | TBD |
 | 案Bの`ESP32` boardの`5V` pinへのつなぎ（接続部材） | TBD | 同上。ブレッドボードの接点とジャンパー線は使わない。部材は未選定（#405） | TBD |
@@ -1779,7 +1779,7 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
 **上の2小節は`UL1015 AWG18`（秋月 通販106753、絶縁体は塩化ビニル）についての調査である。
 その結論は当該製品については変わらない。****ただし別の製品では事情が違う。**
 
-**2026-08-25に`WIRE-PWR-01`の線材を[秋月 通販111641](https://akizukidenshi.com/catalog/g/g111641/)
+**2026-08-25に`WIRE-PWR-01`の線材を[秋月 通販111641][akizuki-g111641]
 （住友電気工業「耐熱電子ワイヤー 1m×10色 導体外径0.75mm(AWG22相当)」）で確定した。**
 **この品は`r0`ではなく許容電流そのものが公開されている。**
 
@@ -1852,7 +1852,7 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
    （Pi branch・logic rail・servo railの3分岐＋予備3）。
    **1極あたり3本を1つの端子で受けるのではなく、節点を基板上に作って各branchを別々の端子台で終端する。**
    **はんだ接続そのものに定格は無く、節点の導体は`111641`が決める。**
-   **残るのは基板上の配置である。****2026-11-15更新：**計画図を先に描き（[`hardware/universal-board/plan.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md)）、それに従ってはんだ付けし、付けた後に現物と照合して完成図にする（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）。旧文は「着荷後に現物合わせ。Owner: Human」だった。
+   **残るのは基板上の配置である。****2026-11-15更新：**計画図を先に描き（[`hardware/universal-board/plan.md`][universal-board-plan-develop]）、それに従ってはんだ付けし、付けた後に現物と照合して完成図にする（[#405][issue-405]）。旧文は「着荷後に現物合わせ。Owner: Human」だった。
 3. ~~**`CABLE-PI-PWR-01`**: Micro-Bオスcable。**未調査。**~~
    **2026-08-25に秋月 通販109314で確定した。****ただし同品は許容電流もAWGも公開しておらず、
    上表の線材・cableの条件を満たさない。****同日、人間がこの行へ許容電流の公開を求めないと決めた**
@@ -1860,34 +1860,34 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
    **したがってこの項目は「条件を満たして閉じる」のではなく「AIが条件を課さないことを提案し、人間が承認して閉じる」。**
    **Pi側の嵌合接点の定格は`TBD`のまま残る。**
 4. **GND戻り経路**: 往路と同じ電流を通すため、同じ規則で選ぶ。**線材は`111641`で同じ品であり、
-   許容電流の読み取り値も往路と同じ**（周囲25〜40℃・2条密着で約6.0〜6.9 A。[Revision 77](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)が
+   許容電流の読み取り値も往路と同じ**（周囲25〜40℃・2条密着で約6.0〜6.9 A。[Revision 77][power-budget-history-e7ee26e-revision履歴]が
    往路2本とGND戻りの3行へ同時に読み取り値を入れている）。**導体の許容電流評価について、
    2026-08-29に人間が下した「`PROT-OC-01`の`Ihold` 1.35 Aに対し約4.4〜4.9倍の余裕は足りる」
    という判断の対象は`WIRE-PWR-01`（導体）そのものであり、往路・戻り路を区別していない。
    したがって導体の評価については新規の人間判断を要さない**（AI判断としてここに明記する）。**2026-10-26：この判断が及ぶのは2条密着までである。最悪側の条件は、同日のユーザー承認が及ぶ（`PROT-OC-01`より下流の連続電流の許容電流の値に限り、短絡安全は含まない。`線材3行の周囲温度と条数を最悪側に置く（2026-10-26、#525）`）。**
-   **ただし残る2点は別である。**(a) **周囲温度`T`と条数・配列は未確定のまま残る**（2026-09-08時点。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）。配列は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が決める。**`T`は
+   **ただし残る2点は別である。**(a) **周囲温度`T`と条数・配列は未確定のまま残る**（2026-09-08時点。**2026-10-26更新：`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）。配列は[#405][issue-405]が決める。**`T`は
    `MEAS-04`で実測する量である。Owner: Human）。(b) この行は`GND topology`節の構成に従うが、
-   **同節のstar point構成そのものの確認は完了していない**（**2026-09-09、案Bにより阻害要因を「変換基板が揃うまで」から「端子台へcableを切って留めるまで」へ差し替え**。**2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めるまで」で、**その作業は2026-09-10に完了した**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。あわせて「段階B-1での通電確認」という記述を削除した。`方式1の記録係をこのtopologyへ足すとき（HW-TBD-034 作業3）`と`方式1で残っている未解決3点`の3が正であり、**ここへ再掲しない**）。
-   **2026-09-08時点では、この行は「確定した」とは書けなかった。2026-10-26更新：(a)は`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）。(b)のstar point構成の確認は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が持ち、残る。`GND戻り経路`行の「確定」は導体の許容電流についてであり、star point構成の確認を含まない**（正は`GND戻り経路（各railからstar pointまで）`行）。
+   **同節のstar point構成そのものの確認は完了していない**（**2026-09-09、案Bにより阻害要因を「変換基板が揃うまで」から「端子台へcableを切って留めるまで」へ差し替え**。**2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めるまで」で、**その作業は2026-09-10に完了した**（[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。あわせて「段階B-1での通電確認」という記述を削除した。`方式1の記録係をこのtopologyへ足すとき（HW-TBD-034 作業3）`と`方式1で残っている未解決3点`の3が正であり、**ここへ再掲しない**）。
+   **2026-09-08時点では、この行は「確定した」とは書けなかった。2026-10-26更新：(a)は`PROT-OC-01`より下流の連続電流の許容電流の値について、最悪側の条件で確定した（短絡安全は含まない）。(b)のstar point構成の確認は[#405][issue-405]が持ち、残る。`GND戻り経路`行の「確定」は導体の許容電流についてであり、star point構成の確認を含まない**（正は`GND戻り経路（各railからstar pointまで）`行）。
 
 **2026-08-22時点のこの節は選定していなかった。**選定規則を評価可能な形にし、候補が満たすべき
 公開項目を特定しただけである。**線材の選定は2026-08-25に行った**（上記）。
 
-##### 線材3行の周囲温度と条数を最悪側に置く（2026-10-26、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)）
+##### 線材3行の周囲温度と条数を最悪側に置く（2026-10-26、[#525][issue-525]）
 
 **実配線が無いため、実測ではなく、条件を最悪側に置いたときの値を整理したものである。**`111641は許容電流が公開されている（2026-08-25）`の読み取りに、`η0`の表を読み直して当てた。
 
 - **取得物。**住友電工`SUPPLEMENTARY DATA 許容電流計算式`（2014.02。[秋月 PC-CALCULATION-FORMULA.pdf](https://akizukidenshi.com/goodsaffix/PC-CALCULATION-FORMULA.pdf)）。sha256 `31f3293f0c0c84c527eee9f1f5b4800fb5aa759706ccb5d6ec85be4ce1326dc8`。**2026-10-26に再取得し、2026-08-25の記録と一致した。**1ページ目の`η0`の表を画像で読み直した。
 - **`η0`（多条布設の低減率の表。材料にも`T1`にもよらず、中心間隔`S=d`の行）。**`T1`=90 ℃は別の表（最高許容温度）の値である。1条 1.00、2条 0.85、3条 0.80、4条（2×2）0.70、6条（1列）0.70、6条（2×3）0.60。**8条、9条、12条は`S=d`に値が無い**（表は`ー`）。`S=2d`は8条 0.85、9条 0.80、12条 0.80。
-- **周囲温度。**40 ℃に置く。**M-12001の動作温度の上限（[秋月 g112001](https://akizukidenshi.com/catalog/g/g112001/)の`動作温度max.：40℃`）に揃えた設計上の仮定であり、室温の実測ではない。**実測する量（`MEAS-04`）は変わらない。
+- **周囲温度。**40 ℃に置く。**M-12001の動作温度の上限（[秋月 g112001][akizuki-g112001]の`動作温度max.：40℃`）に揃えた設計上の仮定であり、室温の実測ではない。**実測する量（`MEAS-04`）は変わらない。
 - **値。**40 ℃の単条は約7.1 A（上の表。換算式では7.07 A）。**`η0`=0.60を掛けると約4.2 A**（25 ℃は8.06 A×0.60で約4.8 A）。有効数字は2桁とみなす。
-- **条数の条件。**8本以上を`S=d`で束ねない（表に値が無い）。6本以内の`S=d`か、12本以内の`S=2d`以上で配線する。表にある条数は1、2、3、4、6、8、9、12だけで、5、7、10、11条の束は、次に多い条数の値を使う（表の値は条数が増えても上がらない）。13本以上は束ねない。**実配線の配列は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が決める。**
+- **条数の条件。**8本以上を`S=d`で束ねない（表に値が無い）。6本以内の`S=d`か、12本以内の`S=2d`以上で配線する。表にある条数は1、2、3、4、6、8、9、12だけで、5、7、10、11条の束は、次に多い条数の値を使う（表の値は条数が増えても上がらない）。13本以上は束ねない。**実配線の配列は[#405][issue-405]が決める。**
 - **この値で、`PROT-OC-01`より下流の線が、連続電流について最弱部品にならない理由。**最悪側の約4.2 Aは、`PROT-OC-01`の`Itrip`（23 ℃で2.70 A、40 ℃で2.24 A。`datasheetが与える量`）より大きい。**比べる軸は「どの部品より先に線材が限界に達するか」である。****これが言えるのは、連続して流れる電流についてである。**下流で短絡したときの電流はM-12001の公開されていない特性で決まり、PTCが実際に止めるまでの時間（トリップ時間）を線材と比べる評価は、この節では行っていない。**したがって下流の「確定」は、連続電流の許容電流の値（約4.2 A）の確定にとどめ、短絡安全（短絡しても線が最弱にならないこと）は確定の範囲に含めない。**`servo-safety-limits.md`の`承認の状態`は、同じ線材について、短絡時の電流がM-12001の出力定格3 Aを超えない場合だけ経路が守れるとしている。
-- **`PROT-OC-01`より上流の区間は確定しない。**`挿入位置`は`PROT-OC-01`を端子台の直後に置く。段階Cの合計電流の測定点は[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)が定める。`PROTO-02`は`J5`と`F1`の間に測定の部品を入れる穴を持たない。`J5`の手前（M-12001の線の側。端子台へ入る前の5 V往路）は、`J5`の＋から`F1`のaへ直列で同じ電流が流れる点で、#525が選べる候補の1つである。そこを選ぶなら、直列に入れる測定の部品とその接続は`PROT-OC-01`（`F1`）の保護の外にある（扱いは`TBD`。方式は#525、評価は#405）。端子台から`PROT-OC-01`までの区間と、その区間の短絡の電流が戻る経路は、`PROT-OC-01`の保護の外である。M-12001の短絡時の特性は公開されておらず（`servo-safety-limits.md`の`承認の状態`）、出力定格3 Aは短絡時の電流の上限ではない。**この区間は`TBD`とし、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)の構成で扱う。**
+- **`PROT-OC-01`より上流の区間は確定しない。**`挿入位置`は`PROT-OC-01`を端子台の直後に置く。段階Cの合計電流の測定点は[#525][issue-525]が定める。`PROTO-02`は`J5`と`F1`の間に測定の部品を入れる穴を持たない。`J5`の手前（M-12001の線の側。端子台へ入る前の5 V往路）は、`J5`の＋から`F1`のaへ直列で同じ電流が流れる点で、#525が選べる候補の1つである。そこを選ぶなら、直列に入れる測定の部品とその接続は`PROT-OC-01`（`F1`）の保護の外にある（扱いは`TBD`。方式は#525、評価は#405）。端子台から`PROT-OC-01`までの区間と、その区間の短絡の電流が戻る経路は、`PROT-OC-01`の保護の外である。M-12001の短絡時の特性は公開されておらず（`servo-safety-limits.md`の`承認の状態`）、出力定格3 Aは短絡時の電流の上限ではない。**この区間は`TBD`とし、[#405][issue-405]の構成で扱う。**
 - **前の判断との違い。**2026-08-29の人間の判断は、2条密着（周囲30 ℃で約4.9倍、40 ℃の最悪ケースで約4.4倍）を対象にしていた。この節の条件は上の「条数の条件」のとおりで、前提が変わっている。
-- **2026-10-26、ユーザーが、この条件で、`PROT-OC-01`より下流の線について上の3行を確定にすることを承認した。**同日、確定を下流に限り、上流を`TBD`にすることを承認し、さらに下流の確定を連続電流の許容電流の値に限り、短絡安全を含めないことも承認した。周囲温度40 ℃は設計上の仮定で、`MEAS-04`で実測する。配列は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)が決める。
+- **2026-10-26、ユーザーが、この条件で、`PROT-OC-01`より下流の線について上の3行を確定にすることを承認した。**同日、確定を下流に限り、上流を`TBD`にすることを承認し、さらに下流の確定を連続電流の許容電流の値に限り、短絡安全を含めないことも承認した。周囲温度40 ℃は設計上の仮定で、`MEAS-04`で実測する。配列は[#405][issue-405]が決める。
 
-##### Pi側の嵌合接点と`CABLE-PI-PWR-01`：USB-IFの原本で分かったこと（2026-10-26、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)）
+##### Pi側の嵌合接点と`CABLE-PI-PWR-01`：USB-IFの原本で分かったこと（2026-10-26、[#525][issue-525]）
 
 **どちらの行も埋まらない。**何が分かり、何が足りないかを記録する。
 
@@ -1898,7 +1898,7 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
 - **上界の計算（参考）。**Pi branchの350 mA（`負荷表`のstress時）、0.5 m、往復で、`0.0574 Ω × 0.35 A ≒ 20 mV`、`0.35² × 0.0574 ≒ 7 mW`。**前提は、現物のcableが22 AWG相当で規格の導体抵抗を満たすことであり、確認していない。**被覆印字は`22AWG/2C`だが規格適合の表示は無い。**この計算は許容電流の値ではない。**
 - **足りないもの。**(1) Pi上のreceptacleの特定（現物の確認であり、人の作業）。**5項目に効くTBDを、残るriskとして受け入れない**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#1-安全原則)の§1）。
 
-##### ingressのshuntの挿入降下とU2の入力余裕の見積もり（2026-10-26、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)）
+##### ingressのshuntの挿入降下とU2の入力余裕の見積もり（2026-10-26、[#525][issue-525]）
 
 **見積もりである。**値は既存の節の値を、上限1.08 Aで並べ直した。1.08 Aは、2026-10-27に当て直した上限0.896 Aより大きい電流である。ただしPTCの抵抗は23 ℃の値で、40 ℃の値は無いため、降下の見積もりが安全側に残るとは言えない。`MEAS-01`を入れるのは測定中だけである。
 
@@ -1916,8 +1916,8 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
 - **`MEAS-01`の付け方で、表は上限にならない。**(1) ブレッドボードに挿す場合：`EXP-035`の段2bは、約0.27 Aでシャント本体が29.1 mV、両リードの接点が約0.33 Ωずつ（約82 %）と記録している。段階Cの大電流経路はブレッドボードを通さない。(2) はんだ付けする場合：抵抗値の変化は±(2 %＋0.05 Ω)で、上限は約0.157 Ω（0.1 Ω×1.05×1.02＋0.05 Ω）、1.08 Aで約170 mVである。**トリップ後の合計は170＋184＋65＝419 mV、`U2`入力は約4.581 Vで、4.6 Vの要求を下回る**（初期は170＋124＋65＝359 mV、約4.641 V、余裕41 mV）。**余裕の符号が負になる条件がある。**トリップ後の値は、0.17 Ωを運転中の抵抗として置いた仮の値で、datasheetからは言えない。余裕の判定には使わない（下の`段階Cの構成は変えない`の項）。
 - **配線の降下は含まれていない。**`111641`は標準の銅の体積抵抗率（0.017241 Ω·mm²/m）と断面積0.3054 mm²から約0.0565 Ω/m、往復で約0.113 Ω/mである（より線は更に高い。メーカーの導体抵抗は取得していない）。**`U2`へ流れる電流が0.5 A、0.3 mなら約17 mV。**
 - **M-12001の出力誤差の公開値が無いため、余裕が正だとは言えない。**トリップ後（4.6 Vの要求）では38 mVであり、5 Vの約0.8 %で消える（0.17 Ωを運転中の抵抗として置いた仮の値で、datasheetからは言えない。余裕の判定には使わない）。**参考として、`EXP-013`の試験1は無負荷で`5.35`と表示した（`DT830B`、確度は未取得、無負荷）。判定には使わない。**
-- **余裕が負になる場合は、段階Cの構成（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）の設計の問題である。**この節では直さない。
-- **段階Cの構成は変えない（2026-10-27、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）。**`PROT-OC-01`の0.17 Ωは、datasheetの`1 Hour (R1) Post-Trip Resistance`の`Max.`（`at 23 °C`）である。datasheetの本文は、トリップからの時間と23 ℃のほかに、測定の条件（電源を外して測るか、通電中か）を書いていない。**この文書は、トリップから復帰した後の運転で、抵抗がこの値まで上がりうるかどうかを、datasheetから言えない。**そのため、トリップ後（0.17 Ω）の組の`U2`入力の余裕は計算できないものとして扱う。表の「トリップ後」の列（PTC 184 mV、合計 362 mV、`U2`入力 4.638 V、余裕 38 mV（4.55 Vなら88 mV））と、上の`MEAS-01`の付け方の項の(2)の計算（トリップ後の合計 419 mV、約4.581 V）は、0.17 Ωを運転中の抵抗として置いた場合の仮の値であり、余裕の判定には使わない。一方、初期抵抗の最大0.115 Ωの組（`MEAS-01`あり・はんだ付けの最大0.157 Ω、`PROT-RP-01`の最大0.060 Ω）は、上限を40 ℃基準の0.896 Aへ当て直したため（`上限を40 ℃基準の0.896 Aへ当て直す（2026-10-27、#405）`）、`U2`入力が5 V − 0.332 Ω × 0.896 A ≒ 4.703 Vで、4.6 Vの要求に対し約100 mVの余裕という見積もりになる（PTCの抵抗は23 ℃の値で、40 ℃の抵抗の資料は無い。配線の降下とM-12001の出力誤差も含まない）。**M-12001の出力誤差が分からず、余裕が正だとは言えない点は、上の項のまま残る。**`U2`の入力が足りないときに起きるのはESP32のbrownoutとresetであり、安全要件の5項目に入らない。そのため、測定中の`MEAS-01`を含む構成は変えず、ESP32をPCのUSBへ切り替える手順も足さない。brownoutとresetは、停止条件として観察する（`段階Cで`MEAS-01`を直列に入れている間の電圧の見張り方（2026-10-26の案、#525）`）。表の電流1.08 Aは上側の見積もりである。
+- **余裕が負になる場合は、段階Cの構成（[#405][issue-405]）の設計の問題である。**この節では直さない。
+- **段階Cの構成は変えない（2026-10-27、[#405][issue-405]）。**`PROT-OC-01`の0.17 Ωは、datasheetの`1 Hour (R1) Post-Trip Resistance`の`Max.`（`at 23 °C`）である。datasheetの本文は、トリップからの時間と23 ℃のほかに、測定の条件（電源を外して測るか、通電中か）を書いていない。**この文書は、トリップから復帰した後の運転で、抵抗がこの値まで上がりうるかどうかを、datasheetから言えない。**そのため、トリップ後（0.17 Ω）の組の`U2`入力の余裕は計算できないものとして扱う。表の「トリップ後」の列（PTC 184 mV、合計 362 mV、`U2`入力 4.638 V、余裕 38 mV（4.55 Vなら88 mV））と、上の`MEAS-01`の付け方の項の(2)の計算（トリップ後の合計 419 mV、約4.581 V）は、0.17 Ωを運転中の抵抗として置いた場合の仮の値であり、余裕の判定には使わない。一方、初期抵抗の最大0.115 Ωの組（`MEAS-01`あり・はんだ付けの最大0.157 Ω、`PROT-RP-01`の最大0.060 Ω）は、上限を40 ℃基準の0.896 Aへ当て直したため（`上限を40 ℃基準の0.896 Aへ当て直す（2026-10-27、#405）`）、`U2`入力が5 V − 0.332 Ω × 0.896 A ≒ 4.703 Vで、4.6 Vの要求に対し約100 mVの余裕という見積もりになる（PTCの抵抗は23 ℃の値で、40 ℃の抵抗の資料は無い。配線の降下とM-12001の出力誤差も含まない）。**M-12001の出力誤差が分からず、余裕が正だとは言えない点は、上の項のまま残る。**`U2`の入力が足りないときに起きるのはESP32のbrownoutとresetであり、安全要件の5項目に入らない。そのため、測定中の`MEAS-01`を含む構成は変えず、ESP32をPCのUSBへ切り替える手順も足さない。brownoutとresetは、停止条件として観察する（`段階Cで`MEAS-01`を直列に入れている間の電圧の見張り方（2026-10-26の案、#525）`）。表の電流1.08 Aは上側の見積もりである。
 
 #### 大電流経路にbreadboard接点とジャンパー線を使わない
 
@@ -1951,14 +1951,14 @@ PTC`Ihold` 1.35 A）だけで計算すれば`1.35 A × 0.8 = 1.08 A`（23 ℃基
 orderである。µsからmsのspikeは発熱にほとんど寄与しないため、peakでこの上限を
 評価すると過剰に厳しくなる。
 
-**したがってingressの電流は定常値で測る。**測定点は[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で定める。
+**したがってingressの電流は定常値で測る。**測定点は[#525][issue-525]で定める。
 ESP32 ADCによるpeak captureは、この上限の判定には使わない。
 
 peakが問題になるのは別の現象であり、別の量で見る。
 
 | 現象 | 見る量 | 測定点 |
 |---|---|---|
-| connectorとtraceの過熱 | **定常／平均電流** | ingress（測定点は[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で定める） |
+| connectorとtraceの過熱 | **定常／平均電流** | ingress（測定点は[#525][issue-525]で定める） |
 | peakによる電圧降下（Piのbrownout） | **電圧droop** | `ADC-5V`、`ADC-3V3`（`gpio-assignment.md`） |
 | servoのstall電流 | peak電流 | `ADC-SHUNT`（同上） |
 
@@ -1994,7 +1994,7 @@ brownout・resetの有無を見るために使う。connector定格の判定に�
 - **規則:** 経路の上限は、`経路部品と定格`表の定格の最小値の80%とする（上記）。値はその表が持ち、ここへ写さない。
 - **対象:** 入力電源、線材とcable、端子台と嵌合接点、保護部品、測定用shuntを含み、5 Vの往路とGNDの戻りの両方を数える。この表の最小値が幹線だけを見るのか分岐も含むのかは、同表の`CABLE-PI-PWR-01`行のとおり未定である（`HW-TBD-022`）。
 - **前提:** 電源は1系統に決めた（`電源rail構成案`節）。負荷をかけた定常電流の合否は段階Cで見る。合格しなければtrajectory制限を締めて測り直し、それでも合格しなければ、1系統の決定（`電源rail構成案`節）を開き直す。`ADC-5V`の電圧の落ち込みの合否の値は[HW-TBD-028](tbd-register.md#hw-tbd-028)の(b)・(d)が持つ（段階Cの前に決める）。ESP32の給電経路は案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節）。
-- **判定量:** 定常電流。測定点と読みの確かさは[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で定める。
+- **判定量:** 定常電流。測定点と読みの確かさは[#525][issue-525]で定める。
 - **根拠にしないもの:** 同表に未確定の行が残る間の上限値（確定値として扱わない）。connectorの一般定格。この定義があること自体（段階Cのgateを開かない）。
 - **未確定の行の解消**は、段階Cの初回通電の前提として扱う（`サーボ接続前`の「`経路部品と定格`表に未確定の行が残っていない」）。追跡は[tbd-register.md](tbd-register.md)の各行が持つ。
 
@@ -2041,7 +2041,7 @@ bring-upでは上限を意図的に探るため、**復帰の手間が運用に�
 **方式はガラス管ヒューズ＋ホルダである。PTCは採らない。****品番も選定した。**
 **ただし「選定した」は`選定順序（循環にしない）`の手順3を満たしたという意味であって、
 その品を買えることまでは確認していない**（`入手性はこの節で確認していない（2026-08-26）`）。
-決定の出所は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)であり、
+決定の出所は[#205][issue-205]であり、
 **PTCを採らなかった理由と、同じ理由で2 A品も採れなかった経緯は同Issueの本文が持つ。
 ここへ再掲しない。**
 
@@ -2086,7 +2086,7 @@ Farnellがhostする同一文書を使った（[218 Series datasheet](https://ww
 関門が与えられているのは210%であり、`Average Time Current Curves`が示すとおり
 **溶断時間は電流に対して単調に減少する**ため、210%で120秒以内なら240%でもそれより短い。
 **この一段の推論を挟んでいることを記録しておく。**
-**[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)がPTCを却下した2つ目の条件
+**[#205][issue-205]がPTCを却下した2つ目の条件
 （トリップ電流 < 電源の最大供給）を、この品は満たす。**
 
 ###### 遮断能力はDCで未確定である
@@ -2121,7 +2121,7 @@ DC定格を一次資料で確認するか、DC定格が公開されている品�
 ###### 入手性はこの節で確認していない（2026-08-26）
 
 **この節が確定させたのは方式と、一次資料から読める品の特性である。****どこから買えるかは
-確認していない。**調達は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ（[#204](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/204) (6)）。
+確認していない。**調達は[#205][issue-205]が持つ（[#204](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/204) (6)）。
 
 **同Issueから入手性の報告が来ている。****ただし報告の中身は確度が揃っていない。**
 同Issueが**販売店のページを直接取得して確認できた**のは次の2点である。
@@ -2152,7 +2152,7 @@ DC定格を一次資料で確認するか、DC定格が公開されている品�
 
 **それでもこの節はgateを開けない。**残っているものが5つある。
 
-1. **調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この節は持たない。**
+1. **調達（発注・着荷）の状態は[#205][issue-205]が持つ。この節は持たない。**
    `記録するtrip動作`のうち**実装後にしか埋まらない欄**（復帰と予備の有無、確認方法の実行）が空である
 2. **ホルダの定格が一次資料に無い。**記載が無いことの確認と、ヒューズ側のdatasheetが
    ホルダによる減額の参照を求めている点は、**`経路部品と定格`のヒューズホルダ行が正である**
@@ -2170,13 +2170,13 @@ DC定格を一次資料で確認するか、DC定格が公開されている品�
 **冷抵抗0.0446 Ωから計算した値を、その降下として使わない。**溶断直前まで抵抗は温度で上がるため、
 冷抵抗は下限側の値である（[AGENTS.md](../../AGENTS.md) 推測禁止）。
 
-**直列素子はヒューズだけではない。**逆極性保護のP-ch MOSFET（東芝`2SJ334`、[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)で発注対象）が
+**直列素子はヒューズだけではない。**逆極性保護のP-ch MOSFET（東芝`2SJ334`、[#205][issue-205]で発注対象）が
 同じ5 Vの往路に入る。**予算はこの2つを合わせて見る必要がある。**
 
 | 直列素子 | 降下 | 条件 |
 |---|---|---|
 | `PROT-OC-01`（ヒューズ） | **最大150 mV** | **定格電流1.25 Aでの値。**想定定常840 mAでの値はdatasheetに無い |
-| 逆極性保護のP-ch MOSFET（`2SJ334`） | `RDS(on) × I`。**最大60 mΩ**から、1.0 Aで**最大60 mV** | **`RDS(on)`の規定条件は`VGS = −4 V`、`ID = −15 A`である**（[2SJ334 datasheet](https://akizukidenshi.com/goodsaffix/2sj334.pdf) 東芝 2006-11-14、sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026-08-25取得。`VGS = −10 V`では最大38 mΩ）。**1 A付近の値をdatasheetは与えていない。**5 V railでは`VGS`が−5 V付近になる**見込みだが確定していない**ため、**−4 Vの欄を採るのが安全側である**（**`VGS` ≤ −4 Vが成り立つ場合の値である。**実回路の`VGS`は未確定である。`VGSが未確定である（2026-08-27）`） |
+| 逆極性保護のP-ch MOSFET（`2SJ334`） | `RDS(on) × I`。**最大60 mΩ**から、1.0 Aで**最大60 mV** | **`RDS(on)`の規定条件は`VGS = −4 V`、`ID = −15 A`である**（[2SJ334 datasheet][akizuki-2sj334] 東芝 2006-11-14、sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026-08-25取得。`VGS = −10 V`では最大38 mΩ）。**1 A付近の値をdatasheetは与えていない。**5 V railでは`VGS`が−5 V付近になる**見込みだが確定していない**ため、**−4 Vの欄を採るのが安全側である**（**`VGS` ≤ −4 Vが成り立つ場合の値である。**実回路の`VGS`は未確定である。`VGSが未確定である（2026-08-27）`） |
 
 **この2つを足した値を合計降下として書かない。**条件（電流）が違うためである。
 **`ID`(DC) −30 Aであり、MOSFETは経路の最小定格にならない**（最小はヒューズの1.25 Aのままである。
@@ -2189,7 +2189,7 @@ DC定格を一次資料で確認するか、DC定格が公開されている品�
 
 ###### 変更した理由
 
-**[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)の訂正③が置いた前提が誤っていた。**
+**[#205][issue-205]の訂正③が置いた前提が誤っていた。**
 訂正③はPTCを却下した理由を「**在庫のあるPTCに条件を満たす品が無い**」としていたが、
 **当時見たのは3品番（`100507`／`112629`／`101344`）だけであり、秋月のPTCカテゴリには41件ある。**
 **条件を満たす品が実在した。**
@@ -2216,7 +2216,7 @@ M-12001の3 Aは定格の240%であり、210%の関門より確実に速く溶�
 
 ###### datasheetが与える量
 
-出典は[MF-R Series datasheet](https://akizukidenshi.com/goodsaffix/mfr.pdf)（Bourns。sha256 `7d980de97abdadc53465454d48a39c6926f1287a2fcfca77d0520a7512245fe4`。2026-08-26取得）である。
+出典は[MF-R Series datasheet][akizuki-mfr]（Bourns。sha256 `7d980de97abdadc53465454d48a39c6926f1287a2fcfca77d0520a7512245fe4`。2026-08-26取得）である。
 
 | 量 | `MF-R135`の値 |
 |---|---|
@@ -2276,7 +2276,7 @@ M-12001の3 Aは定格の240%であり、210%の関門より確実に速く溶�
 
 **`PROT-OC-01`は`MF-R135`のままである。gateは1つも開かない。**
 
-###### 上限を40 ℃基準の0.896 Aへ当て直す（2026-10-27、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）
+###### 上限を40 ℃基準の0.896 Aへ当て直す（2026-10-27、[#405][issue-405]）
 
 **提案はPM、承認はユーザー（2026-10-27）。**`上限1.08 Aは据え置く（2026-09-14）`の、温度の基準だけを改める。係数0.8と、最小値が`PROT-OC-01`の`Ihold`であることは変えない。
 
@@ -2338,7 +2338,7 @@ M-12001の3 Aは定格の240%であり、210%の関門より確実に速く溶�
   840 mAを下回る。**卓上の想定では問題にならないが、周囲温度の記録は要る。**
 - **ヒューズホルダは経路から外れる。**`MF-R135`はスルーホール品で基板へ直付けするため、
   ホルダを通らない。**`110521`の調達（発注・着荷）の状態は
-  [#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この文書は持たない。**
+  [#205][issue-205]が持つ。この文書は持たない。**
 - **gateは1つも開かない。**方式と品が変わっただけである。
 
 ###### 3 Aでのトリップ時間を読み、線材と嵌合接点の判定で止まった（2026-08-27）
@@ -2349,7 +2349,7 @@ PTCのTime to Trip特性上もっともトリップが遅い帯である。datas
 グラフを読むまで確定しない（`この変更が主張しないこと`）。**このグラフを読んだ。**
 
 **読み取り方法。**出典は`方式をPTCへ変更した（2026-08-26、人間の判断）`が持つ
-[MF-R Series datasheet](https://akizukidenshi.com/goodsaffix/mfr.pdf)（Bourns、sha256
+[MF-R Series datasheet][akizuki-mfr]（Bourns、sha256
 `7d980de97abdadc53465454d48a39c6926f1287a2fcfca77d0520a7512245fe4`）の4ページ目、
 `Typical Time to Trip at 23 ºC`の下側グラフ（横軸`Fault Current (Amps)`、縦軸
 `Time to trip (Seconds)`、両軸とも対数目盛、`MF-R090-0-9`〜`MF-R1100`の系列を収める）。
@@ -2407,7 +2407,7 @@ PTCのTime to Trip特性上もっともトリップが遅い帯である。datas
 外れる。**したがって「1.5 A定格の接点が200%の電流を数百秒以上通したときに持つか」という
 この節の未解決の問い自体が、ingress側については対象を失う。**詳細と、この行が残す他の
 条件は[tbd-register.md](tbd-register.md) `HW-TBD-021`行を参照。ここへ再掲しない。**
-**2026-09-10、ユーザーがcableをMicro-Bプラグの手前で切り、端子台へ接続した（記録は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`）。通電はまだ行っていない。****2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証)の`EXP-013`）。**`通電前の配線確認手順`の充足状態は動かない**（`経路部品と定格`の`M-12001のcableを受ける端子台`行が持つ。**ここへ再掲しない**）。
+**2026-09-10、ユーザーがcableをMicro-Bプラグの手前で切り、端子台へ接続した（記録は[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`）。通電はまだ行っていない。****2026-09-16の訂正。**この文は`EXP-013`（2026-09-14〜09-15）より前の状態である。**通電は行った**（[experiment-log.md][experiment-log-720f407-exp-013]の`EXP-013`）。**`通電前の配線確認手順`の充足状態は動かない**（`経路部品と定格`の`M-12001のcableを受ける端子台`行が持つ。**ここへ再掲しない**）。
 
 ###### 最小定格は1.35 Aへ上がった（2026-08-26）
 
@@ -2449,7 +2449,7 @@ PTCのTime to Trip特性上もっともトリップが遅い帯である。datas
 
 **この値も周囲温度に従属する。**40 ℃なら`(840 + x) / 0.8 < 1120`で`x < 56 mA`まで狭まる。
 **23 ℃を前提にした値である。**
-**[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)のLEDを含まない構成の値である。**LEDを足す場合は`#514のLEDを追加する場合の差分`（23 ℃で`x < 215.6 mA`）を使う。
+**[#514][issue-514]のLEDを含まない構成の値である。**LEDを足す場合は`#514のLEDを追加する場合の差分`（23 ℃で`x < 215.6 mA`）を使う。
 
 
 
@@ -2553,7 +2553,7 @@ SERVO-01の割り当て予算）。**MSP2807は未確認であり、これが唯
 **`x`は、MSP2807の定常電流を5 V入力側へ換算した値である。**
 **段階B-2が測るのは3.3 V側であり、その測定値をそのまま`x`へ代入しない。**
 **換算前の3.3 V側の値を代入すると、実際のingress電流が上限を超える負荷を窓の中と判定しうる。**
-（この明示は[PR #235](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/235)の手動reviewの指摘であり、[#236](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/236)で追記した。**境界値は変えていない。**）
+（この明示は[PR #235][pr-235]の手動reviewの指摘であり、[#236][issue-236]で追記した。**境界値は変えていない。**）
 
 **換算の規則と、それが今は受け入れ判定に使えない理由は、上の[PC host側の扱い](#pc-host側の扱い)が正本である。**
 **ここへ再掲しない。**同節が持っているのは、`Iin ≒ Iout + Iq`が成り立つこと（`U2`はLDOであると
@@ -2578,7 +2578,7 @@ MSP2807の定常電流を5 V入力側へ換算した値を`x`とすると、窓�
 
 - **保護部品を入れたことで上限が上がったのではない。下がった。**「保護部品を付けたから
   余裕ができた」と読まない。**定常見積840 mAに対する上限1000 mAの余裕は19%である**
-  （[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)）
+  （[#205][issue-205]）
 - **「ヒューズを経路の最弱点に置いたから経路の定格を測らなくてよい」とは言えない。**
   経路には1.5 Aの嵌合接点が残っており、**1.5〜2.625 Aの帯では、このヒューズが120秒以内に
   溶断することが保証されない**（`方式と品番を決定した（2026-08-25）`の関門表。1.5〜1.875 Aは
@@ -2715,7 +2715,7 @@ ingressを実測できるのは段階Cであり、段階Cのgate（端子台（*
 | MSP2807（LCD＋backlight＋touch） | **未確認。段階B-2（3.3 V側で定常電流を測る）で実測できる。ここが唯一の未知数である。**実施には**共通条件**（許容電圧範囲と全moduleの安全な電流上限。`HW-TBD-025`）に加えて、B-2a（`3V3` pinの定格とregulator保護の確認）かB-2b（電流制限の動作確認、無負荷出力電圧の確認）のどちらかの条件が要る。**どちらの経路で得た値かを必ず記録する。**5 V側へ足せるのは**B-2aで得た値だけ**である（B-2bはregulatorを通らないため入力側の電流が発生しない。`B-2bの結果で言えないこと`）。**どちらの条件も満たせない場合、この行は段階Cまで実測待ちのまま残る。****2026-10-27更新：段階Cの測定4も行わないと決めた（`MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、#556）`）。この行の実測は、最終の構成を決める#405の見直しまで残る** | **実測待ち** |
 | SERVO-01（SG90） | **実測できない**（servoへ5 Vを供給する経路がingressしかないため）。**datasheetの保証値ではなく、設計上の割り当て予算である。**一般に示されるSG90の連続動作電流（概ね100〜250 mA）の上限側を採った。stall電流は採らない（connector定格は熱の制限であり、stallは過渡のため） | 250 mA（**予算**） |
 
-**#514のLEDを追加する場合の差分。**上表と本書の「840 mA＋MSP2807」「MSP2807の境界240 mA」はLEDを含まない既存構成の見積もりである。[初回デモ回路案](led-514-demo.md)では3V3 railに最大`2 × 3.6 V / 313.5 Ω + 2 × 3.6 V / 5 kΩ ≈ 24.4 mA`（2本のLED枝と2本のpull抵抗）を数える。LEDの電流はGPIOから出る。その電流が`3V3` pinを通るかは記録が無く、安全側の仮定として数える（[初回デモ回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`）。pullの10 kΩは許容差の記録が無いため、抵抗の半分（5 kΩ）として見積もる。313.5 Ωは電流制限抵抗`R`（330 Ωの`CF25J330RB`）のdatasheetの許容差の下限である。ESP32 board上のLDO入力電流の増分も約24.4 mAと置くと、合成給電の基礎値は `840 + 24.4 = 864.4 mA`、PTCの連続通電下限 `1.35 A × 0.8 = 1080 mA` に対するMSP2807の境界は `864.4 + x < 1080`、すなわち **`x < 215.6 mA`** となる（`x`は5 V入力側に換算したMSP2807の定常電流）。**240 mAの境界をLED追加後へ流用しない。**240 mAと同じく**23 ℃を前提にした値である**。**2026-10-27に上限を40 ℃基準の`1.12 A × 0.8 = 896 mA`へ当て直した**ため、設計の基準は`864.4 + x < 896`、すなわち`x < 31.6 mA`である（`上限を40 ℃基準の0.896 Aへ当て直す（2026-10-27、#405）`）。この計算は`R`のdatasheetの許容差の下限での見積もりである。2026-11-23の[EXP-072](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-072-514-の残りの測定リセット中の-gpio2gpio5-の電位と赤と白の-led-の電流抵抗の両端の電圧から)で、点灯中の`R`両端の電圧を330 Ω（表示の値）で割った電流の推定を取った（赤約4.15 mA、白約1.61 mA。テスターの確度は未取得）。受け入れに使えるLED電流の測定、3V3 railの電圧・regulator余裕、MSP2807の電流はまだ測っていない。LEDを含めた合成給電の受け入れはこれらの確認後に行う（2026-10-27更新：段階CではMSP2807を測らない。`MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、#556）`）。**上限は`marginの定義`の規則（定格の最小値の80%）による値である（1080 mAは23 ℃、896 mAは40 ℃）。測った電流を合否に使うときは`電流の測定点と読みの確かさの基準`に従い、`DT830B`の読みは合否に使わない。読みを合否に使える条件は[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)が持ち、LED電流の実測値はその条件が定まるまで記録にとどめる。****これは段階C（合成給電）の境界であり、段階B-2a（ESP32 boardの`3V3` pinから取る）の負荷にLEDを数えてよいかは別の問いである。**そちらは[初回デモ回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持ち、人間の承認は2026-10-12に得た（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）。
+**#514のLEDを追加する場合の差分。**上表と本書の「840 mA＋MSP2807」「MSP2807の境界240 mA」はLEDを含まない既存構成の見積もりである。[初回デモ回路案](led-514-demo.md)では3V3 railに最大`2 × 3.6 V / 313.5 Ω + 2 × 3.6 V / 5 kΩ ≈ 24.4 mA`（2本のLED枝と2本のpull抵抗）を数える。LEDの電流はGPIOから出る。その電流が`3V3` pinを通るかは記録が無く、安全側の仮定として数える（[初回デモ回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`）。pullの10 kΩは許容差の記録が無いため、抵抗の半分（5 kΩ）として見積もる。313.5 Ωは電流制限抵抗`R`（330 Ωの`CF25J330RB`）のdatasheetの許容差の下限である。ESP32 board上のLDO入力電流の増分も約24.4 mAと置くと、合成給電の基礎値は `840 + 24.4 = 864.4 mA`、PTCの連続通電下限 `1.35 A × 0.8 = 1080 mA` に対するMSP2807の境界は `864.4 + x < 1080`、すなわち **`x < 215.6 mA`** となる（`x`は5 V入力側に換算したMSP2807の定常電流）。**240 mAの境界をLED追加後へ流用しない。**240 mAと同じく**23 ℃を前提にした値である**。**2026-10-27に上限を40 ℃基準の`1.12 A × 0.8 = 896 mA`へ当て直した**ため、設計の基準は`864.4 + x < 896`、すなわち`x < 31.6 mA`である（`上限を40 ℃基準の0.896 Aへ当て直す（2026-10-27、#405）`）。この計算は`R`のdatasheetの許容差の下限での見積もりである。2026-11-23の[EXP-072](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-072-514-の残りの測定リセット中の-gpio2gpio5-の電位と赤と白の-led-の電流抵抗の両端の電圧から)で、点灯中の`R`両端の電圧を330 Ω（表示の値）で割った電流の推定を取った（赤約4.15 mA、白約1.61 mA。テスターの確度は未取得）。受け入れに使えるLED電流の測定、3V3 railの電圧・regulator余裕、MSP2807の電流はまだ測っていない。LEDを含めた合成給電の受け入れはこれらの確認後に行う（2026-10-27更新：段階CではMSP2807を測らない。`MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、#556）`）。**上限は`marginの定義`の規則（定格の最小値の80%）による値である（1080 mAは23 ℃、896 mAは40 ℃）。測った電流を合否に使うときは`電流の測定点と読みの確かさの基準`に従い、`DT830B`の読みは合否に使わない。読みを合否に使える条件は[#525][issue-525]が持ち、LED電流の実測値はその条件が定まるまで記録にとどめる。****これは段階C（合成給電）の境界であり、段階B-2a（ESP32 boardの`3V3` pinから取る）の負荷にLEDを数えてよいかは別の問いである。**そちらは[初回デモ回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持ち、人間の承認は2026-10-12に得た（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）。
 
 servoの250 mAは**割り当てた予算**であり、測って得た値ではない。実機がこれを継続して
 超えないことは、`servo-safety-limits.md`のtrajectory制限（可動域、速度、duty cycle）で
@@ -2759,8 +2759,8 @@ servo branchは上記の正式改訂の手順による。それ以外のbranch�
 |---|---|---:|---:|---:|---:|---|---|
 | Logic | ESP-WROOM-32D board | 1 | 約80〜100mA（WiFi idle） | 約240mA（WiFi TX時、文献値） | 短時間で最大約500mA相当のspikeが報告例あり | [ESP32技術資料](https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf)を含む複数の技術資料（[参考](https://lastminuteengineers.com/esp32-sleep-modes-power-consumption/)） | **文献値。実測前** |
 | Logic | Raspberry Pi Zero W | 1 | 約140mA（公式spec） | 実測未定 | Stress時最大約350mAの報告例あり | [Raspberry Pi公式spec](https://www.raspberrypi.com/products/raspberry-pi-zero-w/) | **文献値。実測前** |
-| ESP32 3V3出力 | MSP2807（LCD＋backlight＋touch） | 1 | TBD（メーカー未公開） | TBD | TBD | 秋月商品ページに電流記載なし。logic IOが3.3V TTLのため3.3V給電とする（`電源rail構成案`参照）。backlight込みの電流次第では3V3 pinの供給能力を超える可能性があり、その場合は別途3.3V regulatorが必要。2026-10-01に周辺module3点を合わせた電源pinの電流を読んだ（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧)の`EXP-019`。MSP2807単独の値ではない） | Blocked（**入手済み・単独の実測は未実施**） |
-| ESP32 3V3出力 | ADXL345（accelerometer） | 1 | 140µA typ（ODR ≥ 100Hz。standbyは0.1µA typ） | **TBD**（`HW-TBD-025`(b)） | **TBD**（`HW-TBD-025`(b)） | 消費電流の出典は[ADXL345 Data Sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/adxl345.pdf) Rev. G Table 1 page 4およびTable 7 page 13（**data rate別の表で最大は140µAである。ただしtyp値であり、datasheetにmax欄は無い**）。**旧記載はDigi-Keyの解説記事を出典としていたが、2026-08-12にメーカー一次資料へ差し替えた**（[Revision 37](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)）。**Logic 5V railへは直結しない。****確認前の安全規則である**（ICの動作上限3.6Vも絶対最大定格3.9Vも超えうるため。**IC定格だけからはmodule boardの許容入力電圧は決まらない**）。**moduleへ入れてよい電圧の判定は、module上の部品の現物確認を加えて済んでいる**（[HW-TBD-004](tbd-register.md#hw-tbd-004)。判定の出所と承認は[元の行全文](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-004)。ここへ再掲しない）。**headerからICまでの経路は未確認のまま残る**（同行）。**旧記載の「M-06724はregulator非搭載のため3.3V直結必須」は、根拠資料（秋月 商品ページ。現在404）を失ったため2026-08-12に削除した**（[Revision 36](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)） | **文献値。実測前** |
+| ESP32 3V3出力 | MSP2807（LCD＋backlight＋touch） | 1 | TBD（メーカー未公開） | TBD | TBD | 秋月商品ページに電流記載なし。logic IOが3.3V TTLのため3.3V給電とする（`電源rail構成案`参照）。backlight込みの電流次第では3V3 pinの供給能力を超える可能性があり、その場合は別途3.3V regulatorが必要。2026-10-01に周辺module3点を合わせた電源pinの電流を読んだ（[experiment-log.md][experiment-log-720f407-exp-019]の`EXP-019`。MSP2807単独の値ではない） | Blocked（**入手済み・単独の実測は未実施**） |
+| ESP32 3V3出力 | ADXL345（accelerometer） | 1 | 140µA typ（ODR ≥ 100Hz。standbyは0.1µA typ） | **TBD**（`HW-TBD-025`(b)） | **TBD**（`HW-TBD-025`(b)） | 消費電流の出典は[ADXL345 Data Sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/adxl345.pdf) Rev. G Table 1 page 4およびTable 7 page 13（**data rate別の表で最大は140µAである。ただしtyp値であり、datasheetにmax欄は無い**）。**旧記載はDigi-Keyの解説記事を出典としていたが、2026-08-12にメーカー一次資料へ差し替えた**（[Revision 37][power-budget-history-e7ee26e-revision履歴]）。**Logic 5V railへは直結しない。****確認前の安全規則である**（ICの動作上限3.6Vも絶対最大定格3.9Vも超えうるため。**IC定格だけからはmodule boardの許容入力電圧は決まらない**）。**moduleへ入れてよい電圧の判定は、module上の部品の現物確認を加えて済んでいる**（[HW-TBD-004](tbd-register.md#hw-tbd-004)。判定の出所と承認は[元の行全文](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-004)。ここへ再掲しない）。**headerからICまでの経路は未確認のまま残る**（同行）。**旧記載の「M-06724はregulator非搭載のため3.3V直結必須」は、根拠資料（秋月 商品ページ。現在404）を失ったため2026-08-12に削除した**（[Revision 36][power-budget-history-e7ee26e-revision履歴]） | **文献値。実測前** |
 | ESP32 3V3出力 | BME280（environment sensor） | 1 | 数µA〜1mA未満（測定mode時） | 無視できるほど小さい想定 | 無視できるほど小さい想定 | Bosch公式BME280データシート（一般値）。現物付属説明書の電源電圧DC1.71～3.6Vのため5V直結不可（Logic 5V railへは直結しない） | **文献値。実測前** |
 | ESP32 3V3出力 | #514の白・赤LEDと起動用pull | 各2 | TBD（白の3.3 Vでの点灯量は未確認） | 最大約24.4 mA（3.6 V、330 Ω−5%のLED枝×2と、許容差の記録が無いため5 kΩとして見積もった10 kΩ pull×2から計算した値。実測ではない。GPIOの電流が`3V3` pinを通るかは記録が無く、安全側の仮定として数えた） | 同左 | [初回デモ回路案](led-514-demo.md)。合成給電の差分計算は上の「#514のLEDを追加する場合の差分」 | 回路案・実機未確認 |
 | Servo | TowerPro SG90 | 1 | 数十〜数百mA（動作時、負荷依存） | **250 mAを予算として割り当て**（`ingressに必要な定格の見積もり`）。実測値はTBD | **動作電流としてのメーカー回答値は0.5〜2 A（負荷依存の広い範囲）。**この欄が指すtransient／peak電流そのものは未確定である（実測が要る。`HW-TBD-010`／`011`）。**`データシート値`という表記を2026-08-24に外した。****この値はメーカーが`operation current`として述べたものであり、transient／peak／stallの実測ではない**（`The operation current for our SG90 is about 0.5A - 2A.`）。**2026-08-25に、この欄の中で種別を書き分けた**（[#193](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/193)）。**値は落としていない。`TBD`へ戻したのでもない**（[PR #194](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/194)の判断は維持する）。**250 mAの予算、`確度`欄の`文献値。実測必須`、gate値はいずれも変えていない。** | [TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)（**公式のdatasheet PDFは無い。**この0.5〜2 Aは仕様表ではなくDigital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来し、**Analog側ページは`Reviews (0)`である。どちらの品かが未確定なため、variantに依存しない値として扱わない。**正は[hardware-bom.md](hardware-bom.md) `SERVO-01`） | **文献値。実測必須（`tbd-register.md` HW-TBD-010／011。model自体はHW-TBD-006で解決済み）。予算250 mAと実測の扱いは変えていない** |
@@ -2811,10 +2811,10 @@ required_transient_current
 
 | 項目 | 要件 | 選定値／部品 | 根拠 | 状態 |
 |---|---|---|---|---|
-| 入力電源 | 電圧、連続電流、peak電流 | スイッチングACアダプター MicroBオス 5V／3A（秋月 M-12001） | [秋月商品ページ](https://akizukidenshi.com/catalog/g/g112001/) | Selected（実測でmargin確認要）。**なおRaspberry Pi公式documentationは全modelが5.1 V供給を要求すると述べており、この品の5 Vとは一致しない**（`受け入れ条件`の`(a)の一次資料は存在しない`。可否の判断は[HW-TBD-007](tbd-register.md)／[HW-TBD-009](tbd-register.md)） |
-| **5 V ingress interface** | Micro-Bオスplugの cable を切り、端子台で5 V／GNDを受ける物理変換 | **調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない**。**2026-09-09、案Bにより端子台（秋月`114217`、6 A）で受ける構成へ変わった**（旧候補はMicro-Bメスreceptacleの2.54 mm変換基板、秋月 g110972、定格1ピン1.5 A）。M-12001のplugは`EXP-012`で切断済みであり、`PWR IN`へ直挿しできない。段階A・B-1（検証の構成）の間のPiの給電は、段階Aのadapter（`hardware-bom.md`の`PSU-PI-A-02`。cable一体。2026-10-11の差し替えまでは`PSU-PI-A-01`と`CABLE-PI-A-01`）で代用する | `5 V ingress`節の段階表 | **Blocked（合成給電（段階C）までに端子台から先の実装が必要。段階A・B-1（検証の構成）は段階Aのadapterで進行可。段階B-2はPiも5 V railも使わず、この行の実装に依らない）** |
-| ESP32の5 V入力経路 | 3系統（Micro USB／5V pin／3V3 pin）の排他制約を守る | **案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節）。PMが示した理由（ユーザーの決定とは別）：M-12001の1本で全部を賄う完成形。`PROTO-02`のJ8−がESP32のGNDをstar pointへ直結する。案Aは2026-08-25にPiが落ちた記録があり、原因が切り分けられていない。**案B（`5V` pin給電）を採る。条件は`ESP32の給電経路`節の`案Bを採る条件`の行のとおり。案A（PiのUSB OTG portからのVBUS単独給電）は採らない。検証の構成ではPCのUSBから給電する（`gpio-assignment.md`の`信号線をつないでよい条件`の5）。**2026-09-28、[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)のユーザー決定（最終の経路は#405で決める）に合わせて「案Aで確定（2026-08-22、人間の判断）。PiのUSB OTG portからのVBUS単独給電を本線とする。案B（`5V` pin給電＋USBはdata用）は採らないが、案Aが実測で不成立の場合の再検討先として残す」から差し替え** | Espressif ESP32-DevKitC V4文書（3系統は排他）。`ESP32の給電経路`節。2026-08-22の判断は同節の`案Aを本線に確定した（2026-08-22、人間の判断。2026-09-28に置き換わった。以下は当時の記録）` | **Blocked**（経路は案Bに決めた（ユーザーの決定、2026-11-23。記録は同節の上の段落）。案Bの`5V` pinのgateと受け入れ試験が未実施。案Bを採る条件は`ESP32の給電経路`節の`案Bを採る条件`の行のとおり。案Bを採る条件は同節に残す（案Aの記録、PiのUSB OTG portの供給能力に一次資料が無いことの調査結果も同節に残る）。**2026-09-28、同じ決定に合わせて「残るgateはPiのUSB OTG portの供給能力の実測だけである」を削った**） |
-| Piの5 V入力経路 | PWR IN portから給電し、USB OTG portはPiへの給電に使わない（**2026-09-28、[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)のユーザー決定でPi linkがGPIOのUARTへ変わったため、「USB OTG portはPi link専用とする」から差し替え**） | 段階C以降: 分岐点の端子台からMicro-Bオスcableで`PWR IN`へ。段階A（Pi単体起動）: `PSU-PI-A-02`（cable一体）のplugから`PWR IN`へ給電し（2026-10-11の差し替えまでは`PSU-PI-A-01`から`CABLE-PI-A-01`を通した）、**GPIOへは何も接続しない**（例外は`5 V ingress`節の`検証の構成の扱い`） | Raspberry Pi Zero W公式回路（PWR INはdata線未接続の給電専用） | Selected（cableの調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。段階Aは合成給電ではないため電流gateの対象外） |
+| 入力電源 | 電圧、連続電流、peak電流 | スイッチングACアダプター MicroBオス 5V／3A（秋月 M-12001） | [秋月商品ページ][akizuki-g112001] | Selected（実測でmargin確認要）。**なおRaspberry Pi公式documentationは全modelが5.1 V供給を要求すると述べており、この品の5 Vとは一致しない**（`受け入れ条件`の`(a)の一次資料は存在しない`。可否の判断は[HW-TBD-007](tbd-register.md)／[HW-TBD-009](tbd-register.md)） |
+| **5 V ingress interface** | Micro-Bオスplugの cable を切り、端子台で5 V／GNDを受ける物理変換 | **調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない**。**2026-09-09、案Bにより端子台（秋月`114217`、6 A）で受ける構成へ変わった**（旧候補はMicro-Bメスreceptacleの2.54 mm変換基板、秋月 g110972、定格1ピン1.5 A）。M-12001のplugは`EXP-012`で切断済みであり、`PWR IN`へ直挿しできない。段階A・B-1（検証の構成）の間のPiの給電は、段階Aのadapter（`hardware-bom.md`の`PSU-PI-A-02`。cable一体。2026-10-11の差し替えまでは`PSU-PI-A-01`と`CABLE-PI-A-01`）で代用する | `5 V ingress`節の段階表 | **Blocked（合成給電（段階C）までに端子台から先の実装が必要。段階A・B-1（検証の構成）は段階Aのadapterで進行可。段階B-2はPiも5 V railも使わず、この行の実装に依らない）** |
+| ESP32の5 V入力経路 | 3系統（Micro USB／5V pin／3V3 pin）の排他制約を守る | **案Bに決めた（ユーザーの決定、2026-11-23。記録は`ESP32の給電経路`節）。PMが示した理由（ユーザーの決定とは別）：M-12001の1本で全部を賄う完成形。`PROTO-02`のJ8−がESP32のGNDをstar pointへ直結する。案Aは2026-08-25にPiが落ちた記録があり、原因が切り分けられていない。**案B（`5V` pin給電）を採る。条件は`ESP32の給電経路`節の`案Bを採る条件`の行のとおり。案A（PiのUSB OTG portからのVBUS単独給電）は採らない。検証の構成ではPCのUSBから給電する（`gpio-assignment.md`の`信号線をつないでよい条件`の5）。**2026-09-28、[#446][issue-446]のユーザー決定（最終の経路は#405で決める）に合わせて「案Aで確定（2026-08-22、人間の判断）。PiのUSB OTG portからのVBUS単独給電を本線とする。案B（`5V` pin給電＋USBはdata用）は採らないが、案Aが実測で不成立の場合の再検討先として残す」から差し替え** | Espressif ESP32-DevKitC V4文書（3系統は排他）。`ESP32の給電経路`節。2026-08-22の判断は同節の`案Aを本線に確定した（2026-08-22、人間の判断。2026-09-28に置き換わった。以下は当時の記録）` | **Blocked**（経路は案Bに決めた（ユーザーの決定、2026-11-23。記録は同節の上の段落）。案Bの`5V` pinのgateと受け入れ試験が未実施。案Bを採る条件は`ESP32の給電経路`節の`案Bを採る条件`の行のとおり。案Bを採る条件は同節に残す（案Aの記録、PiのUSB OTG portの供給能力に一次資料が無いことの調査結果も同節に残る）。**2026-09-28、同じ決定に合わせて「残るgateはPiのUSB OTG portの供給能力の実測だけである」を削った**） |
+| Piの5 V入力経路 | PWR IN portから給電し、USB OTG portはPiへの給電に使わない（**2026-09-28、[#446][issue-446]のユーザー決定でPi linkがGPIOのUARTへ変わったため、「USB OTG portはPi link専用とする」から差し替え**） | 段階C以降: 分岐点の端子台からMicro-Bオスcableで`PWR IN`へ。段階A（Pi単体起動）: `PSU-PI-A-02`（cable一体）のplugから`PWR IN`へ給電し（2026-10-11の差し替えまでは`PSU-PI-A-01`から`CABLE-PI-A-01`を通した）、**GPIOへは何も接続しない**（例外は`5 V ingress`節の`検証の構成の扱い`） | Raspberry Pi Zero W公式回路（PWR INはdata線未接続の給電専用） | Selected（cableの調達（発注・着荷）の状態は[#205][issue-205]が持つ。段階Aは合成給電ではないため電流gateの対象外） |
 | Logic regulator／経路 | Pi／ESP32／周辺deviceの要件 | 追加regulatorなし。M-12001の5Vを`PROTO-02`の上の節点（分岐点）経由でそのまま供給するのは**Piのみ確定**（ESP32は上行のとおり案B（J8から`5V` pin）に決めた。gateは未実施）。周辺module3点（MSP2807、ADXL345、BME280）は5V railへ直結せず、ESP32 board上の3V3 pinから給電する（理由は`電源rail構成案`参照） | `hardware-bom.md` PSU-PI-01、DISP-01、TOUCH-01、ACCEL-01、ENV-01 | Blocked（案Bの`5V` pinのgateと受け入れ試験が未実施。加えて定常電流の合計と3V3 pinの供給能力が未実測） |
 | Servo regulator／経路 | 正確なservo要件 | 追加regulatorなし。M-12001の5Vを`PROTO-02`の上の節点で別railに分岐し、直近にbulk capacitorを配置 | `hardware-bom.md` PSU-SERVO-01 | Selected（bulk capacitor容量は実測待ち） |
 | Backfeed防止 | USB／外部電源の共存 | TBD | 回路図review | Blocked |
@@ -2823,8 +2823,8 @@ required_transient_current
 | Local decoupling | 各deviceのデータシートに従う | **datasheetが指定する値と配置は確定した**（[HW-TBD-029](tbd-register.md)は2026-08-12にclose）。値の正は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Local decoupling`節であり、ここには再掲しない。**`ENV-01`は外付け不要**（module上に`C1`／`C2`各0.1 µFを実装済み）。**`ACCEL-01`／`DISP-01`／`MCU-01`は外付けの要否がTBD。**判断は`local decouplingの外付け要否`節 | 各deviceのdatasheet（同節に出典を記載）。**要否はboardの実装でしか決まらないため、現物確認に従属する** | **一部確定**（`ENV-01`は外付け不要で確定。残る3点の**現物確認**は`ACCEL-01`が[HW-TBD-004](tbd-register.md)、`DISP-01`が[HW-TBD-002](tbd-register.md)、`MCU-01`が[HW-TBD-023](tbd-register.md)。**gateは維持している**） |
 | Wire gauge／許容電流 | **定常電流**と配線長。許容電流（ampacity）は導体の発熱と放熱で決まる熱の制限であり、判定量は定常電流である。peakは配線長による電圧降下として`ADC-5V`／`ADC-3V3`のdroop測定で確認する | TBD（`WIRE-PWR-01`が未選定）。**gate対象の大電流経路にbreadboard接点とジャンパー線を使わず、公称許容電流のある線材・接続部材で構成する**（`ingressの電流制限`の`大電流経路にbreadboard接点とジャンパー線を使わない`） | 製品資料／計算。判定量の根拠は`ingressの電流制限` | Blocked（[HW-TBD-022](tbd-register.md)） |
 | Connector定格 | **定常電流**と誤接続防止 | 上限は**経路上の全部品（保護部品が連続通電できる電流を含む）の定格の最小値の80%**。判明している最弱部品は`PROT-OC-01`のPTC（`MF-R135`）の`Ihold`（23 ℃で1.35 A、40 ℃で1.12 A）であるため**0.896 A以下**（40 ℃の1.12 A × 0.8。23 ℃基準は1.08 A。`上限を40 ℃基準の0.896 Aへ当て直す（2026-10-27、#405）`）だが、未確定の経路要素が残るため確定値ではない（`経路部品と定格`。**2026-08-25に1.2 Aから1.0 Aへ下がり、2026-08-26にPTCへ変更して1.08 Aへ上がった**）。判定はpeakではなく定常電流で行う（定格は熱の制限のため） | `5 V ingress`節の`ingressの電流制限` | **Blocked（経路部品の定格がすべて確定し、実測で定常電流が上限内に収まることを示すまで承認しない）** |
-| 過電流保護 | 故障電流の制限。M-12001は3 Aを供給でき、テスターの読みと手動停止では最弱部品が発熱する前に電流を止められない | **方式・品番とも2026-08-25に決定し（ガラス管ヒューズ）、2026-08-26に方式をPTCへ変更した。**Bourns `MF-R135`（秋月 通販113013、`Ihold` 1.35 A／`Vmax` 30 V直流）。**`Vmax`が直流で与えられているため、ヒューズで問題になった`DCでの遮断能力は未確定である`は生じない**（`遮断能力は「制限」で満たしたと判断した（2026-08-27、PMの判断）`）。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。この表は持たない。**選定の全文と一次資料値は`過電流保護（段階Cのgate）`の`方式をPTCへ変更した（2026-08-26、人間の判断）`。**この品の保持電流が経路の最小値になり、ingressの上限は1.08 Aへ上がった**（同節の`最小定格は1.35 Aへ上がった（2026-08-26）`） | `5 V ingress`節の`過電流保護（段階Cのgate）`。品の一次資料は[MF-R Series datasheet](https://akizukidenshi.com/goodsaffix/mfr.pdf) | **Blocked（段階Cのgate。**方式と品番は決まり、`記録するtrip動作`の表は揃っているが、**未実装である**（調達の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ）。`経路部品と定格`表の未確定行は残る。**trip値の締め直しの判断は段階B-2に従属する。**[HW-TBD-021](tbd-register.md)は解決済み） |
-| 逆極性保護 | 配線リスク | **要否と方式は2026-08-24に人間が承認した**（承認範囲の全文は`逆極性保護のdesign review`の`決定（2026-08-24）`が持つ）。**承認内容は1と2の両方であり、守る区間が違う。****1（ingressのP-ch MOSFET）は2026-08-25に品番が確定した**（東芝`2SJ334`。[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)。**同日に一度保留され、同日のうちに解除された。**経緯と品の定格は`逆極性保護のdesign review`節内の記録が持つ）。**未実装である。実装方法（向き、ゲート抵抗の値、基板上の配置）は2026-09-03に決定した**（`実装方法を決定した（2026-09-03）`）。**決定しただけであり、実装はまだ済んでいない。**調達の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。**2（極性が固定される接続方法と通電前の配線確認手順）は2026-08-25に手順を作成した**（`通電前の配線確認手順`）。**1は下流の手配線区間を守らない。**守る区間の定義は同節の確認箇所表が持つ。**`3V3` pin → 周辺module3点の区間は、2026-08-26に2（通電前の配線確認手順）の対象へ加えた**（従来は1でも2でも守っていなかった）。**1は引き続き守らない**（ingressに1個入るだけである） | Design review。**逆接が起こりうる区間の洗い出しと方式ごとの電圧降下の代償**は同節 | **一部確定。**承認内容の1は品番が確定し、2は手順を作成した。**ただし`Blocked`が残る**（[HW-TBD-030](tbd-register.md)）: **1が未実装である**（実装方法は2026-09-03に決定したが、実装そのものはまだ済んでいない。実装までは経路に逆極性の保護部品が1つも無い。調達の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ）、**色分けを成立させる接続部材が未選定**（`WIRE-PWR-01`。[HW-TBD-022](tbd-register.md)）、**2026-08-26に人間がcloseしないと判断した**（[HW-TBD-030](tbd-register.md)。**closeの条件は「方式が決まったこと」ではなく「守れる状態になったこと」と定めた**）。**`3V3` pin → 周辺module3点の区間は2026-08-26に2の対象へ加えたが、1は引き続き守らない。****段階Cの配線承認は与えていない** |
+| 過電流保護 | 故障電流の制限。M-12001は3 Aを供給でき、テスターの読みと手動停止では最弱部品が発熱する前に電流を止められない | **方式・品番とも2026-08-25に決定し（ガラス管ヒューズ）、2026-08-26に方式をPTCへ変更した。**Bourns `MF-R135`（秋月 通販113013、`Ihold` 1.35 A／`Vmax` 30 V直流）。**`Vmax`が直流で与えられているため、ヒューズで問題になった`DCでの遮断能力は未確定である`は生じない**（`遮断能力は「制限」で満たしたと判断した（2026-08-27、PMの判断）`）。**調達（発注・着荷）の状態は[#205][issue-205]が持つ。この表は持たない。**選定の全文と一次資料値は`過電流保護（段階Cのgate）`の`方式をPTCへ変更した（2026-08-26、人間の判断）`。**この品の保持電流が経路の最小値になり、ingressの上限は1.08 Aへ上がった**（同節の`最小定格は1.35 Aへ上がった（2026-08-26）`） | `5 V ingress`節の`過電流保護（段階Cのgate）`。品の一次資料は[MF-R Series datasheet][akizuki-mfr] | **Blocked（段階Cのgate。**方式と品番は決まり、`記録するtrip動作`の表は揃っているが、**未実装である**（調達の状態は[#205][issue-205]が持つ）。`経路部品と定格`表の未確定行は残る。**trip値の締め直しの判断は段階B-2に従属する。**[HW-TBD-021](tbd-register.md)は解決済み） |
+| 逆極性保護 | 配線リスク | **要否と方式は2026-08-24に人間が承認した**（承認範囲の全文は`逆極性保護のdesign review`の`決定（2026-08-24）`が持つ）。**承認内容は1と2の両方であり、守る区間が違う。****1（ingressのP-ch MOSFET）は2026-08-25に品番が確定した**（東芝`2SJ334`。[#205][issue-205]。**同日に一度保留され、同日のうちに解除された。**経緯と品の定格は`逆極性保護のdesign review`節内の記録が持つ）。**未実装である。実装方法（向き、ゲート抵抗の値、基板上の配置）は2026-09-03に決定した**（`実装方法を決定した（2026-09-03）`）。**決定しただけであり、実装はまだ済んでいない。**調達の状態は[#205][issue-205]が持つ。**2（極性が固定される接続方法と通電前の配線確認手順）は2026-08-25に手順を作成した**（`通電前の配線確認手順`）。**1は下流の手配線区間を守らない。**守る区間の定義は同節の確認箇所表が持つ。**`3V3` pin → 周辺module3点の区間は、2026-08-26に2（通電前の配線確認手順）の対象へ加えた**（従来は1でも2でも守っていなかった）。**1は引き続き守らない**（ingressに1個入るだけである） | Design review。**逆接が起こりうる区間の洗い出しと方式ごとの電圧降下の代償**は同節 | **一部確定。**承認内容の1は品番が確定し、2は手順を作成した。**ただし`Blocked`が残る**（[HW-TBD-030](tbd-register.md)）: **1が未実装である**（実装方法は2026-09-03に決定したが、実装そのものはまだ済んでいない。実装までは経路に逆極性の保護部品が1つも無い。調達の状態は[#205][issue-205]が持つ）、**色分けを成立させる接続部材が未選定**（`WIRE-PWR-01`。[HW-TBD-022](tbd-register.md)）、**2026-08-26に人間がcloseしないと判断した**（[HW-TBD-030](tbd-register.md)。**closeの条件は「方式が決まったこと」ではなく「守れる状態になったこと」と定めた**）。**`3V3` pin → 周辺module3点の区間は2026-08-26に2の対象へ加えたが、1は引き続き守らない。****段階Cの配線承認は与えていない** |
 
 ### local decouplingの外付け要否
 
@@ -2858,7 +2858,7 @@ required_transient_current
 
 | 区間 | 逆接の可否 | 理由 |
 |---|---|---|
-| M-12001 → 端子台 | **可**（**2026-09-09に`不可`から改めた**。旧区間名は`M-12001 → PSU-INGRESS-01`） | **2026-09-09にPM（`deskcat-f2`）の設計判断（案B）により、この区間が手配線になったためである。**M-12001の出力cableをMicro-Bプラグの手前で切り、端子台（`114217`）へ受ける（終端方法は`経路部品と定格`の`M-12001のcableを受ける端子台`行を参照。ここへ再掲しない）。**Micro-Bの嵌合による極性固定はもう無い。**端子台でVBUSとGNDを入れ替える誤りが起こりうる。**ただしPMが基板上の配置（入力側 → `PROT-OC-01`（PTC）→ `PROT-RP-01`（MOSFET。Drain=入力側／Source=分岐点側）→ 分岐点）を実測で確認したうえで、この区間の逆接はMOSFETが守ると判定した（2026-09-09、PM判断）。**入力側で極性を入れ替えても、MOSFETより下流は守られる。逆電圧に晒されるのは`PROT-OC-01`（PTC）だけであり、**同部品のdatasheet（[MF-R Series datasheet](https://akizukidenshi.com/goodsaffix/mfr.pdf)、Bourns）には極性の指定が無く（全ページを確認した。`polarity`等の語も無く、外形図も対称形状）、PTCは非極性の受動部品であるため害が無い。**したがってこの区間は`通電前の配線確認手順`の対象には含めない**（MOSFETの担当であり、手順の担当ではない。同手順の「守る区間が違う」という既存の分担を変えない、というPMの判断）。**ただし2点、次を明記する。**(1) この区間は従来（Micro-Bの嵌合固定）は逆接が起こりえなかったが、案Bにより起こりうる区間へ変わる。**したがって案BはMOSFET（`PROT-RP-01`）の実装の重要度を上げる**（従来、この区間に対するMOSFETのingress保護は起こりえない事象への備えだったが、案Bでは起こりうる事象への備えになる）。(2) MOSFETは`未実装`である（`逆極性保護のdesign review`節）。**実装されるまで、この区間には保護が無い**（同節の`通電前の配線確認手順が主張しないこと`が既に述べる一般的な警告と同じ） |
+| M-12001 → 端子台 | **可**（**2026-09-09に`不可`から改めた**。旧区間名は`M-12001 → PSU-INGRESS-01`） | **2026-09-09にPM（`deskcat-f2`）の設計判断（案B）により、この区間が手配線になったためである。**M-12001の出力cableをMicro-Bプラグの手前で切り、端子台（`114217`）へ受ける（終端方法は`経路部品と定格`の`M-12001のcableを受ける端子台`行を参照。ここへ再掲しない）。**Micro-Bの嵌合による極性固定はもう無い。**端子台でVBUSとGNDを入れ替える誤りが起こりうる。**ただしPMが基板上の配置（入力側 → `PROT-OC-01`（PTC）→ `PROT-RP-01`（MOSFET。Drain=入力側／Source=分岐点側）→ 分岐点）を実測で確認したうえで、この区間の逆接はMOSFETが守ると判定した（2026-09-09、PM判断）。**入力側で極性を入れ替えても、MOSFETより下流は守られる。逆電圧に晒されるのは`PROT-OC-01`（PTC）だけであり、**同部品のdatasheet（[MF-R Series datasheet][akizuki-mfr]、Bourns）には極性の指定が無く（全ページを確認した。`polarity`等の語も無く、外形図も対称形状）、PTCは非極性の受動部品であるため害が無い。**したがってこの区間は`通電前の配線確認手順`の対象には含めない**（MOSFETの担当であり、手順の担当ではない。同手順の「守る区間が違う」という既存の分担を変えない、というPMの判断）。**ただし2点、次を明記する。**(1) この区間は従来（Micro-Bの嵌合固定）は逆接が起こりえなかったが、案Bにより起こりうる区間へ変わる。**したがって案BはMOSFET（`PROT-RP-01`）の実装の重要度を上げる**（従来、この区間に対するMOSFETのingress保護は起こりえない事象への備えだったが、案Bでは起こりうる事象への備えになる）。(2) MOSFETは`未実装`である（`逆極性保護のdesign review`節）。**実装されるまで、この区間には保護が無い**（同節の`通電前の配線確認手順が主張しないこと`が既に述べる一般的な警告と同じ） |
 | 端子台 → 分岐点（`PROT-OC-01`／`PROT-RP-01`経由） | **可** | 手配線。**2026-09-09に案Bの反映で`PSU-INGRESS-01` → breadboard railから「端子台 → breadboard rail」へ、2026-11-15に分岐の位置を`PROTO-02`の上の節点に揃えて今の名前へ、区間名を改めた。**区間の可否・保護の扱いは変わらない |
 | rail → Piの`PWR IN` | **可**（**2026-08-24に`不可`から改めた**） | **rail側が手配線になったためである。**`CABLE-PI-PWR-01`は②（直付け）で確定し、rail側は端子台へのねじ止めになった（`rail側の受け方は②（直付け）で確定した（2026-08-24、人間の判断）`）。**Pi側のMicro-B plugが固定するのはpinの並びであって、どちらの導体が+5 Vかではない。**端子台でVBUSとGNDを入れ替えると、Piへ逆電圧が掛かる。**ingressのP-ch MOSFETはこの区間より上流にあり、守れない** |
 | rail → ESP32の`5V`／GND | **可** | 手配線 |
@@ -2895,7 +2895,7 @@ required_transient_current
 **それでもgateは開かない**（同節の`この手順が主張しないこと`）。
 
 **1のP-ch MOSFETは2026-08-25に品番が確定した**（東芝`2SJ334`。
-[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)。
+[#205][issue-205]。
 **同日に一度保留され、同日のうちに解除された。**経緯と品の定格は同節内に別途記録がある）。
 **それでも1は下流の手配線区間を守らない。**MOSFETはingressに1個入るだけであり、
 **この節の逆接可否表で`可`となっている区間は2が守る。**
@@ -2909,7 +2909,7 @@ required_transient_current
 および上の逆接可否表）。**したがってこの手順は保護部品と択一ではなく、
 保護部品が守らない区間を受け持つ。**
 
-**加えて、MOSFETは未実装である**（調達の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ。
+**加えて、MOSFETは未実装である**（調達の状態は[#205][issue-205]が持つ。
 実装方法も未決）。**実装されるまでは、経路に逆極性の保護部品が1つも無い。**
 **その間、手順を飛ばした通電は逆極性保護が無い状態の通電である。**
 
@@ -2923,13 +2923,13 @@ required_transient_current
 | 確認箇所 | 何を確認するか | この手順で守るか |
 |---|---|---|
 | 端子台の出力・GND出力のパッドと、そこから出る5 V幹線・GND戻り | パッドの表記と線の色が対応していること（**2026-09-09、案Bにより`PSU-INGRESS-01`の出力パッドから差し替え。対象・扱いは変えていない**） | **守る** |
-| 分岐点の節点（ユニバーサル基板上のはんだ接続） | 5 Vの往路とGND戻りが、基板上で意図した節点に落ちていること。**構成は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が決めた**（節点はユニバーサル基板上のはんだ接続、端子台は各branchの終端）。**想定した絶縁の確認は別項目である**（`測定計画`の`サーボ接続前`の導通・絶縁確認） | **守る** |
+| 分岐点の節点（ユニバーサル基板上のはんだ接続） | 5 Vの往路とGND戻りが、基板上で意図した節点に落ちていること。**構成は[#205][issue-205]が決めた**（節点はユニバーサル基板上のはんだ接続、端子台は各branchの終端）。**想定した絶縁の確認は別項目である**（`測定計画`の`サーボ接続前`の導通・絶縁確認） | **守る** |
 | 各branchの終端（端子台） | branchごとの`+5 V`側とGND側の端子割り当て。**logic rail、servo rail、Piへの給電のそれぞれについて見る** | **守る** |
 | **rail → Piの`PWR IN`**（`CABLE-PI-PWR-01`のrail側終端。②の直付け・ねじ止め） | 加工したcableのどちらの導体がPiの`VBUS`へ行くか。**被覆の色はplug内の結線を保証しないため、導通で確認する**（この区間の分類は上の可否表に従う） | **守る。ただし導体とplug pinの対応を導通で確認した記録が要る** |
 | rail → ESP32の`5V`／`GND` | ESP32 board側のpin表記と線の色 | **守る** |
 | rail → servo rail | servo railへ分岐する2線（+5 VとGND）の割り当て。**servoのsignal線はこの手順の対象ではない** | **守る** |
 | `3V3` pin → 周辺module3点（段階B-2） | module側のsilk表記と、`3V3`側・GND側それぞれの導体の対応。**色で追えないため、確認の方法の3（導通）で読む** | **守る**（**2026-08-26に`守らない`から改めた**）。**この区間は上の逆接可否表で`可`であり、この手順の対象の定義に入る。**除外していた理由は`WIRE-PWR-01`の赤黒の色分けが掛かっていないことだが、**色分けが掛からないことは確認が要らないことを意味しない。**確認の方法の2は既に「**色が付いていない導体が1本でも経路にある場合、目視だけで判定しない**」と定めており、その場合の手段は3（導通）である。**加えて、この区間の誤配線は安全要件の`電圧違いのpinへ挿す`に当たる**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`安全要件の5項目`）。**人間の監視は保護機構の代わりにならない** |
-| 分岐点の節点の導体（`PROTO-02`のはんだ面） | [plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md)の`はんだ面の導体`のとおり、`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡していないこと。**目視で見る** | **守る** |
+| 分岐点の節点の導体（`PROTO-02`のはんだ面） | [plan.md][universal-board-plan-develop]の`はんだ面の導体`のとおり、`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡していないこと。**目視で見る** | **守る** |
 | `J6`（端子台`114217`）に挟んだjumper wireの針（servoのplugへ行く＋・−の2本） | 針が端子のねじで締まり、軽く引いて抜けないこと。端子とservoのplugのpinの間が導通すること（延長を挟むときは端子と延長のservo側のpinの間。plugを挿す前に測る）。`PROTO-02`では、針を締めた後は、servoのplugを挿している間を除き、通電の前に毎回、開いた端（延長を挟むときは延長の端）を1本ずつ、ほかの導体に触れないよう覆う | **守る** |
 | servoの延長の両端の口（plugと延長、延長とjumper wireの針。＋・−の2本） | 挿さり、軽く引いて抜けないこと。導通は`J6`の行で測る。つなぎ目の極性は[servo-safety-limits.mdの段2](servo-safety-limits.md#段2頭を付けずに決めた範囲の内側で動かす)の「servo へ出力を出す前」の箇条で見る。servoのplugと延長の口は、確認の方法の3aの引いた後の導通を読まず（測る所が隠れる）、`J6`の行の測りの後にplugを1回挿すことを確認の方法の5の抜き差しに数えない | **守る。**`J6`の組み方では`J6`の端子と延長の色の対応の行が入るまでservoへ給電しない |
 | 首の区間のservoの線（ふたの切り込みからservoまで） | 線が留めに収まり、首の動きの範囲で引っ張られない余長があること。**目視で見る。**留めの形は[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829)が決める。決まるまでは、首の範囲で線が引っ張られないことを目視で見る | **守る**（目視。servo自身の線（plugからservoまで）はservoの部品であり、導通は測らない。首の区間の延長とつなぎ目も含める） |
@@ -2941,7 +2941,7 @@ required_transient_current
 1. **電源を接続しない。**Piと各部へ給電しているadapter（段階Aは`PSU-PI-A-02`、段階Cは`M-12001`）をコンセントから抜いた状態で始める。
    **通電はこの手順の全項目が済んでからである**
 2. **目視で色を追う。**5 Vの往路は赤、GND戻りは黒に固定する
-   （**この割り当ては**[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)**が決めた**。
+   （**この割り当ては**[#205][issue-205]**が決めた**。
    `決定（2026-08-24）`の2が言う「色分け」の具体である）。**色分けが成立する前提は部材側にあり、
    選定条件は`WIRE-PWR-01`が持つ**（[hardware-bom.md](hardware-bom.md)。**規則をここへ再掲しない**）。
    **色が付いていない導体が1本でも経路にある場合、目視だけで判定しない**
@@ -2990,7 +2990,7 @@ required_transient_current
 
 **上の決定は書き換えない。**承認内容そのものは2026-08-24のまま残す。
 **2026-08-25に、そのうち1の実装だけを当面保留すると人間が決めた。**
-[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)の発注に
+[#205][issue-205]の発注に
 P-ch MOSFETを含めていない。
 
 | 項目 | 内容 |
@@ -3014,7 +3014,7 @@ P-ch MOSFETを含めていない。
 ##### 保留を同日に解除し、品番を確定した（2026-08-25、人間の判断）
 
 **上の保留は書き換えない。**同日のうちに人間が**保留を解除**した。
-[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)の発注を
+[#205][issue-205]の発注を
 **まとめ買いに切り替えた**ためであり、送料が一度で済むうちに買う判断である。
 **2026-08-24の承認内容の1（ingressへP-ch MOSFETを置く）へ戻った。**
 
@@ -3030,14 +3030,14 @@ P-ch MOSFETを含めていない。
 | `RDS(on)` | **`VGS`=−4 V、`ID`=−15 A で 標準46 mΩ／最大60 mΩ**（`VGS`=−10 Vで 標準29 mΩ／最大38 mΩ） | **`VGS` ≤ −4 Vが成り立つ場合**、1.0 Aで**電圧降下 最大60 mV相当、発熱 60 mW**。（**`RDS(on)`の規定条件は`ID`=−15 Aであり、1 A付近の値をdatasheetは与えていない。「1.0 Aで最大60 mV」は条件を移した値である。**5 V railでは`VGS`が−5 V付近になる見込みであり、その場合は−4 Vの欄を採るのが安全側である。ただし見込みは確定していない**（`VGSが未確定である（2026-08-27）`） |
 | `Rth(ch-a)` | 62.5 ℃/W | 60 mWなら温度上昇は約3.8 ℃ |
 
-出典は[2SJ334 datasheet](https://akizukidenshi.com/goodsaffix/2sj334.pdf)（東芝、2006-11-14。
+出典は[2SJ334 datasheet][akizuki-2sj334]（東芝、2006-11-14。
 sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026-08-25取得）である。
 
 ##### 2SJ334をB-1として通す根拠（2026-08-26）
 
 **`RDS(on)`が運用電流（約1.0 A）で規定されていないことについて、
-旧区分（[#912](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/912)の「やめた決定」）の`B-1`として扱う。**
-`Bで済ませるときの条件`（[当時のHardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#bで済ませるときの条件)。#893 で無くなった節）への当てはめは次のとおりである。
+旧区分（[#912][issue-912]の「やめた決定」）の`B-1`として扱う。**
+`Bで済ませるときの条件`（[当時のHardware Safety Policy][hardware-safety-policy-af99345-bで済ませるときの条件]。#893 で無くなった節）への当てはめは次のとおりである。
 
 | 条件 | 当てはめ |
 |---|---|
@@ -3063,7 +3063,7 @@ sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026
 - **承認内容の2は依然として必要である。**MOSFETはingressに1個入るだけであり、
   **その下流の手配線区間（端子台でVBUSとGNDを入れ替える誤り）は守れない**（上表の逆接可否）。
   **2026-09-09に訂正: 「通電前の配線確認手順は、まだ書かれていない」としていたが誤りだった。**
-  同手順は前日の[Revision 72](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)（2026-08-25）で既に作成済みであり（[`通電前の配線確認手順`](#通電前の配線確認手順)節）、この節が新設された時点で既に古かった。
+  同手順は前日の[Revision 72][power-budget-history-e7ee26e-revision履歴]（2026-08-25）で既に作成済みであり（[`通電前の配線確認手順`](#通電前の配線確認手順)節）、この節が新設された時点で既に古かった。
 - **実装方法（向き、ゲート抵抗の値、基板上の配置）は決めていない。**品番と定格を確定しただけである。
 - **`配線・保護表`の`逆極性保護`行は`Blocked`のままである。**`HW-TBD-030`もcloseしない。
 
@@ -3080,18 +3080,18 @@ sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026
 **上の数値は、`VGS` ≤ −4 Vが成り立つ場合の値である。**成り立つかどうかは実装が決まってから判断する。
 **判断は`HW-TBD-030`の実装確定に従う。この節では決めない。**
 **`2SJ334`をB-1として通す判断そのものは、`Vth`が実在値であることに拠っており、この未確定はそれを覆さない。**
-覆るのは**電圧降下と発熱の見積り**であり、それは成否の判定に使っていない。**`VGS`=−10 V側の規定（max 38 mΩ）は使っていない。**実回路がその条件を満たさないためである。****`ID` −30 Aは経路の上限に対して桁が違うため最小定格にはならない（上限はこの表の最小値の80%で決まる（`deratingと判定量`））。**ゲート抵抗は`RES-PULL-01`の手持ちから取る。**保留を記録した節は書き換えず、解除の節を別に置いた。****承認内容の2の通電前の配線確認手順は未作成のままであり、`配線・保護表`の`逆極性保護`行は`Blocked`を維持した。**(b) **分岐点の構成を確定した。**分岐の節点は`PROTO-02`（ユニバーサル基板、秋月 通販100517）上のはんだ接続で作り、端子台`114217`を**6個**（Pi branch・logic rail・servo railの3分岐＋予備3）で各branchを終端する。**はんだ接続そのものに定格は無く、節点の導体は`111641`が決める。**(c) **`CABLE-PI-PWR-01`を秋月 通販109314で確定した。****同品は導体の許容電流もAWGも公開しておらず、この行の従来の選定規則を満たさない。****同日、人間がこの行へ許容電流の公開を求めないと決め、同日その扱いが正本にも入った**（当時の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md)の`安全要件の5項目`と`5項目以外の扱い`。根拠は[#912](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/912)（[当時の安全要件と一般値の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0014-safety-requirements-and-general-values.md)は当時`Accepted`））。**Pi link経路では[#174](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/174)が既に同じ判断をしている。**通す電流はPi branchの分だけで、`負荷表`のPi Zero Wのstress時350 mAが上界である。**自作用の選択肢として通販107666（`定格電流(1ピン)：1A`）も1個発注したが、採用すると1 Aが経路の新しい最小値になり上限が0.8 Aへ下がって定常見積840 mAを下回るため、採否は未決である。**(d) `経路部品と定格`表へ`PROT-RP-01`の行を足し、`分岐点`と`CABLE-PI-PWR-01`の行を書き換えた | [#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)、[#204](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/204)(3)、[2SJ334 datasheet](https://akizukidenshi.com/goodsaffix/2sj334.pdf)（東芝 2006-11-14、sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`、2026-08-25取得）、秋月 通販102846／100517／109314／107666／114217（2026-08-25取得）、ユーザーからの決定 |
+覆るのは**電圧降下と発熱の見積り**であり、それは成否の判定に使っていない。**`VGS`=−10 V側の規定（max 38 mΩ）は使っていない。**実回路がその条件を満たさないためである。****`ID` −30 Aは経路の上限に対して桁が違うため最小定格にはならない（上限はこの表の最小値の80%で決まる（`deratingと判定量`））。**ゲート抵抗は`RES-PULL-01`の手持ちから取る。**保留を記録した節は書き換えず、解除の節を別に置いた。****承認内容の2の通電前の配線確認手順は未作成のままであり、`配線・保護表`の`逆極性保護`行は`Blocked`を維持した。**(b) **分岐点の構成を確定した。**分岐の節点は`PROTO-02`（ユニバーサル基板、秋月 通販100517）上のはんだ接続で作り、端子台`114217`を**6個**（Pi branch・logic rail・servo railの3分岐＋予備3）で各branchを終端する。**はんだ接続そのものに定格は無く、節点の導体は`111641`が決める。**(c) **`CABLE-PI-PWR-01`を秋月 通販109314で確定した。****同品は導体の許容電流もAWGも公開しておらず、この行の従来の選定規則を満たさない。****同日、人間がこの行へ許容電流の公開を求めないと決め、同日その扱いが正本にも入った**（当時の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md)の`安全要件の5項目`と`5項目以外の扱い`。根拠は[#912][issue-912]（[当時の安全要件と一般値の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0014-safety-requirements-and-general-values.md)は当時`Accepted`））。**Pi link経路では[#174][pr-174]が既に同じ判断をしている。**通す電流はPi branchの分だけで、`負荷表`のPi Zero Wのstress時350 mAが上界である。**自作用の選択肢として通販107666（`定格電流(1ピン)：1A`）も1個発注したが、採用すると1 Aが経路の新しい最小値になり上限が0.8 Aへ下がって定常見積840 mAを下回るため、採否は未決である。**(d) `経路部品と定格`表へ`PROT-RP-01`の行を足し、`分岐点`と`CABLE-PI-PWR-01`の行を書き換えた | [#205][issue-205]、[#204](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/204)(3)、[2SJ334 datasheet][akizuki-2sj334]（東芝 2006-11-14、sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`、2026-08-25取得）、秋月 通販102846／100517／109314／107666／114217（2026-08-25取得）、ユーザーからの決定 |
 
 ##### 実装方法を決定した（2026-09-03）
 
 **向き、ゲート抵抗の値、基板上の配置を決定した。**`VGSが未確定である（2026-08-27）`が
 未決定として残していた3点のうち、ゲート抵抗の回路上の役割と`VGS`の確定方法を含む。
 
-**向き（2026-09-04訂正）。**2SJ334のdatasheet（[出典](https://akizukidenshi.com/goodsaffix/2sj334.pdf)、
+**向き（2026-09-04訂正）。**2SJ334のdatasheet（[出典][akizuki-2sj334]、
 東芝、2006-11-14、sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`）
 の1ページ目に掲載された外形図・pin配列図が`1. ゲート 2. ドレイン 3. ソース`（SC-67パッケージ、
 現品を刻印面から見て左から1・2・3）と明記している。**2026-09-03時点ではSourceを`PROT-OC-01`
-（PTC）側（入力側）、Drainを分岐点（rail）側（出力側）としていたが、[PR #342](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/342)
+（PTC）側（入力側）、Drainを分岐点（rail）側（出力側）としていたが、[PR #342][pr-342]
 のCodeRabbit `full review`の指摘を受けて再検討し、逆にする。**Drainを`PROT-OC-01`（PTC）
 側（入力側）へ、Sourceを分岐点（rail）側（出力側）へつなぐ。**直列順序は
 **端子台**（2026-09-09、案Bにより`PSU-INGRESS-01`から差し替え。当時の記述は`PSU-INGRESS-01`だった）
@@ -3196,14 +3196,14 @@ backfeedの実測に基づくものではない。**次を主張しない。
 端子台（`114217`）へ変わったが、分岐点より手前に直列という配置そのものは変わらない。****MOSFETのDrainリードをPTC側（入力側）、Sourceリードを分岐点側（出力側）へ
 向け**（2026-09-04訂正。従来はSource/Drainが逆だった）、Gateリードから共通GND戻りへの
 配線は最短距離で取る（gate抵抗もこの経路に直列で挿入する）。
-**正確な穴位置は、計画図（[`hardware/universal-board/plan.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md)）を先に描き、それに従ってはんだ付けし、付けた後に現物と照合して完成図にする（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)。2026-11-15に「`PROTO-02`の残作業と同じく着荷後に現物合わせで決める」から改めた）。**
+**正確な穴位置は、計画図（[`hardware/universal-board/plan.md`][universal-board-plan-develop]）を先に描き、それに従ってはんだ付けし、付けた後に現物と照合して完成図にする（[#405][issue-405]。2026-11-15に「`PROTO-02`の残作業と同じく着荷後に現物合わせで決める」から改めた）。**
 この節が決めるのは向き・直列順序・配線トポロジーであり、現物のレイアウト座標ではない。
 
-出典は[2SJ334 datasheet](https://akizukidenshi.com/goodsaffix/2sj334.pdf)（東芝、2006-11-14。
+出典は[2SJ334 datasheet][akizuki-2sj334]（東芝、2006-11-14。
 sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026-09-03に
 1ページ目のpin配列図、2ページ目の電気的特性表（`Ciss`／`IGSS`／`VDSF`）を確認、2026-09-04に
-向きの訂正にあたり同じ表を再確認）、[PR #342](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/342)のCodeRabbit `full review`、
-[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)。
+向きの訂正にあたり同じ表を再確認）、[PR #342][pr-342]のCodeRabbit `full review`、
+[#205][issue-205]。
 
 ## 測定計画
 
@@ -3221,7 +3221,7 @@ sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026
 
 **Piのbrownoutをsoftwareで検出できると仮定しない。**
 
-[Raspberry Pi公式documentation](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)の
+[Raspberry Pi公式documentation][raspberrypi-raspberry-pi]の
 `Power supply warnings`は、供給電圧が4.63 V（±5 %）を下回ったことを検出してkernel logへ記録する
 低電圧検出回路について、**`On all models of Raspberry Pi since the Raspberry Pi B+ (2014) except the Zero range`**
 と述べている。**`SBC-01`はRaspberry Pi Zero Wであり、この`Zero range`に該当する。**
@@ -3239,7 +3239,7 @@ sha256 `c01da93643cb1cb11075d9137897655c556989de647c38368d5c487274d5da46`。2026
   **したがってADC測定系は部品待ちではなく、実装と検証が残るだけである。****ただし実装できても合否は判定できない。**
   判定に使う最低電圧が`HW-TBD-028`(a)として未確定だからである。
   **2026-09-06にPMが(a)を要件から外すと決定したため、Pi側の電圧判定は対象外である**（復帰条件を満たすまで合否判定を行わない）
-  （`(a)を要件から外す（2026-09-06、PM決定）`。観測自体は[#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247)の診断作業として引き続き行える）
+  （`(a)を要件から外す（2026-09-06、PM決定）`。観測自体は[#247][issue-247]の診断作業として引き続き行える）
 
 **ESP32側は別である。**ESP32は自身でbrownoutを検出するため、ESP32のbrownoutとreset reasonの
 確認は有効であり、そのまま維持する。**Piと同じ扱いにしない。**
@@ -3316,7 +3316,7 @@ ESP32自身のADCで`ADC-5V`／`ADC-3V3`を測る構成には別の限界があ�
 （未解決の全数と close 条件は[tbd-register.md](tbd-register.md)の`HW-TBD-034`が持つ。
 **件数をここで数えない**）。
 
-論点の出所は[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)の2026-08-16の追記である。
+論点の出所は[#3][issue-3]の2026-08-16の追記である。
 **「Oscilloscopeを購入する」と先に結論づけるものではない**ことは追記自身が明記しており、
 **実際にoscilloscopeは購入しない。**購入しないという判断は変わらない。**ただし2026-08-20に、手持ちのdigital storage oscilloscope（`MEAS-05`。`QUIMAT DSO Shell`）が現物で判明した。****したがって候補はArduino Uno R3だけではない。**下の`手持ちの候補`を参照する。**どちらを採るかは決まっていない**（`HW-TBD-034`の`(1) 測定器の採否`。人間の判断である）。**2026-09-14に採否を決定した。**方式1の記録係はArduino Uno R3単独である（`測定器の採否を決定した（2026-09-14）`）。**この記述は決定前のものである。**
 
@@ -3330,11 +3330,11 @@ ESP32自身のADCで`ADC-5V`／`ADC-3V3`を測る構成には別の限界があ�
 
 | 項目 | 現状 |
 |---|---|
-| 必要帯域の根拠 | **TBD。**現在の根拠は「servo起動の過渡はms order」だけであり、`Sample rateとlog形式`はその目標sample rateを**「未実測の設計目標であり、受け入れの根拠にしない」**と自ら述べている。**必要帯域を決めるには、想定するtransientの立ち上がり時間を一次資料または実測で押さえる必要がある。**ここに値を置かない（[AGENTS.md](../../AGENTS.md) 推測禁止）。**2026-10-26、(6)の一次資料は得られていない。**servoの起動transientの公開値が無い（`SG90`は製品ページの仕様表だけで、突入電流の波形が無い。`HW-TBD-026`と同じ）。**実測の機会は[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)の受け入れ条件`5 Vと3.3 Vのtransientを取得した`である**（servoの通電が要るため、机上では埋まらない） |
+| 必要帯域の根拠 | **TBD。**現在の根拠は「servo起動の過渡はms order」だけであり、`Sample rateとlog形式`はその目標sample rateを**「未実測の設計目標であり、受け入れの根拠にしない」**と自ら述べている。**必要帯域を決めるには、想定するtransientの立ち上がり時間を一次資料または実測で押さえる必要がある。**ここに値を置かない（[AGENTS.md](../../AGENTS.md) 推測禁止）。**2026-10-26、(6)の一次資料は得られていない。**servoの起動transientの公開値が無い（`SG90`は製品ページの仕様表だけで、突入電流の波形が無い。`HW-TBD-026`と同じ）。**実測の機会は[#17][issue-17]の受け入れ条件`5 Vと3.3 Vのtransientを取得した`である**（servoの通電が要るため、机上では埋まらない） |
 | 候補の種別 | (1) 2 ch以上のdigital oscilloscope、(2) PCへ接続するUSB oscilloscopeまたはdata logger、(3) **監視対象とは別のmicrocontroller＋ADC**。(3)も、監視対象のESP32がresetしても記録が続く点では(1)(2)と同じ性質を持つ。**ただし(3)が塞ぐのは「記録係が監視対象と一緒に止まる」区間だけであり、sample間の未観測区間は残る**（`ESP32自身のADCは測定対象から独立していない`）。**「data logger」を名乗る製品には長時間記録向けの低速品も含まれる。**必要な時間分解能を満たすかを、品ごとにメーカー資料で確かめる |
 | **手持ちの候補（購入不要）** | **Arduino Unoを所持している**（[hardware-bom.md](hardware-bom.md)の`初期製作の明示的な対象外`。同表の`Not used`は**real-time controllerとして採らない**という意味であり、**測定機材として使えないという意味ではない**）。PCのUSBから給電すれば監視対象のESP32とは別電源になるため、****独立給電**の条件は満たしうる（**「独立した観測」の成立は別である。**`電源過渡の測定方式のdesign review`）。**上記(3)にあたる |
-| **手持ちの候補（購入不要）その2** | **2026-08-20に現物の写真でdigital storage oscilloscopeの所持が判明した**（[hardware-bom.md](hardware-bom.md)の`MEAS-05`）。筐体の表示は`DSO Shell`／`QUIMAT`、操作部は`V/DIV`／`SEC/DIV`／`TRIGGER`／`OK`と`ADJ`ノブ、入力は**BNC 1系統**である。**2026-08-21にJYE Techの`DSO150`のmanualを取得した。ただし現物の筐体表示は`QUIMAT`であり、同一機種である根拠は無いため、manualの数値はこの現物に対しては参考値である**（[PR #160](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/160)の自動reviewの指摘）（値の正は[hardware-bom.md](hardware-bom.md)の`MEAS-05`。**ここへ再掲しない**）。**channel数は現物の入力系統数が1であることから確定でき、上記(1)（2 ch以上）を満たさない。****これはmanualに依らない現物の観測である。**`ADC-5V`と`ADC-3V3`を同時に見られない。**これは判定できないのではなく、満たさないと確定した。**帯域・sample rate・入力範囲・記録長は**同manualの参考値であり、この現物では未確認である。****`Record length`が固定である点が採否に効く**（`2つの手持ち候補は代替ではなく相補である（2026-08-21の材料）`）。**垂直確度は同manualに記載が無く、未取得のままである。****電源は外部のDC入力で、PCにも測定対象にも依存しない。**適合する電源も手元にあり、plugの実物適合も確認した。**したがって独立給電の条件は満たす**（[hardware-bom.md](hardware-bom.md)の`MEAS-05`）。**ただし「独立した観測」の成立は別である**（同じ行の`その1`と同じ扱いにする）。独立給電は必要条件の1つにすぎず、**GND topology、入力headroom、実機での動作は別に検証が要る。****この品ではそのいずれも検証していない。****channel数が1で(1)を満たさないことも変わらない。****2026-08-21に初回通電し、画面が表示されることを確認した**（異音・発熱・異臭なし。人間が基板のそばで観察）。**BNCには何も接続していない。**確認したのは電源が入り画面が出ることまでで、**波形の取得も垂直確度の確認もしていない。**したがって**測定器として使えることは依然として確認できていない。**確認項目が埋まるまで採否を判断しない（[AGENTS.md](../../AGENTS.md) 推測禁止） |
-| 手持ち候補の確認項目 | **2026-08-16に(a)(b)(c)を一次資料で確定した**（下記`手持ち候補の現物識別`）。(a) 現物の刻印とArduino公式資料が一致。(b) sample rateは**2026-08-17に実測し、必須要件を2 channel同時で満たした**（値の正は`手持ち候補に固有の制約: SRAMと取得方式`。未加工の観測は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate)の`EXP-001`）。(c) 入力範囲は**0〜V<sub>CC</sub>**。**ただし直結の可否は別条件であり、`5 V railをADCへ直結する条件`を満たすまでdividerを外さない。**(d) **USB給電での動作は2026-08-17以降の実測で確認した**（`EXP-001`／`EXP-002`／`EXP-003`。**いずれもPCのUSB給電のみ**）。**2026-08-22には監視対象のESP32へ接続した状態でも異常が無いことを確認した**（`EXP-003`）。**加えて未解決が3点ある**（`方式1で残っている未解決3点`）。**方式1の採用は決定済みだが、この品の採否は確定していない****2026-09-14に採否を決定した。**方式1の記録係はArduino Uno R3単独である（`測定器の採否を決定した（2026-09-14）`）。**この記述は決定前のものである。** |
+| **手持ちの候補（購入不要）その2** | **2026-08-20に現物の写真でdigital storage oscilloscopeの所持が判明した**（[hardware-bom.md](hardware-bom.md)の`MEAS-05`）。筐体の表示は`DSO Shell`／`QUIMAT`、操作部は`V/DIV`／`SEC/DIV`／`TRIGGER`／`OK`と`ADJ`ノブ、入力は**BNC 1系統**である。**2026-08-21にJYE Techの`DSO150`のmanualを取得した。ただし現物の筐体表示は`QUIMAT`であり、同一機種である根拠は無いため、manualの数値はこの現物に対しては参考値である**（[PR #160][pr-160]の自動reviewの指摘）（値の正は[hardware-bom.md](hardware-bom.md)の`MEAS-05`。**ここへ再掲しない**）。**channel数は現物の入力系統数が1であることから確定でき、上記(1)（2 ch以上）を満たさない。****これはmanualに依らない現物の観測である。**`ADC-5V`と`ADC-3V3`を同時に見られない。**これは判定できないのではなく、満たさないと確定した。**帯域・sample rate・入力範囲・記録長は**同manualの参考値であり、この現物では未確認である。****`Record length`が固定である点が採否に効く**（`2つの手持ち候補は代替ではなく相補である（2026-08-21の材料）`）。**垂直確度は同manualに記載が無く、未取得のままである。****電源は外部のDC入力で、PCにも測定対象にも依存しない。**適合する電源も手元にあり、plugの実物適合も確認した。**したがって独立給電の条件は満たす**（[hardware-bom.md](hardware-bom.md)の`MEAS-05`）。**ただし「独立した観測」の成立は別である**（同じ行の`その1`と同じ扱いにする）。独立給電は必要条件の1つにすぎず、**GND topology、入力headroom、実機での動作は別に検証が要る。****この品ではそのいずれも検証していない。****channel数が1で(1)を満たさないことも変わらない。****2026-08-21に初回通電し、画面が表示されることを確認した**（異音・発熱・異臭なし。人間が基板のそばで観察）。**BNCには何も接続していない。**確認したのは電源が入り画面が出ることまでで、**波形の取得も垂直確度の確認もしていない。**したがって**測定器として使えることは依然として確認できていない。**確認項目が埋まるまで採否を判断しない（[AGENTS.md](../../AGENTS.md) 推測禁止） |
+| 手持ち候補の確認項目 | **2026-08-16に(a)(b)(c)を一次資料で確定した**（下記`手持ち候補の現物識別`）。(a) 現物の刻印とArduino公式資料が一致。(b) sample rateは**2026-08-17に実測し、必須要件を2 channel同時で満たした**（値の正は`手持ち候補に固有の制約: SRAMと取得方式`。未加工の観測は[experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`）。(c) 入力範囲は**0〜V<sub>CC</sub>**。**ただし直結の可否は別条件であり、`5 V railをADCへ直結する条件`を満たすまでdividerを外さない。**(d) **USB給電での動作は2026-08-17以降の実測で確認した**（`EXP-001`／`EXP-002`／`EXP-003`。**いずれもPCのUSB給電のみ**）。**2026-08-22には監視対象のESP32へ接続した状態でも異常が無いことを確認した**（`EXP-003`）。**加えて未解決が3点ある**（`方式1で残っている未解決3点`）。**方式1の採用は決定済みだが、この品の採否は確定していない****2026-09-14に採否を決定した。**方式1の記録係はArduino Uno R3単独である（`測定器の採否を決定した（2026-09-14）`）。**この記述は決定前のものである。** |
 | 手持ち候補に固有の論点 | **GND topologyが変わる。**外部の記録係を足すと、その GND を測定対象のどこへ落とすかを決める必要がある。`GND topology（測定前に必ず確定させる）`が定めたstar point構成を崩さないこと、およびPCのGNDが経路へ入ることの影響を、**配線前に確定させる。**未確定のまま測定しない |
 | 品番と概算 | **TBD。**`PROT-OC-01`と同じく、**発注直前にメーカーの一次資料で確定する。**この節では品番を挙げない |
 | 増える部品 | **手持ちのArduino Unoが上記の確認項目を満たせば、購入は不要になりうる。**満たさない場合に限り(1)(2)のいずれか1点と、必要なprobe・配線。**[hardware-bom.md](hardware-bom.md)の購入待ちリストへは、この節では何も足さない。**方式は2026-08-16に決まったが、この品で足りるかは未確認である。**この段階で発注対象へ載せると、要るかどうか決まっていない購入が発注時の唯一の参照先に載る（`local decouplingの外付け要否`節と同じ扱い） |
@@ -3383,11 +3383,11 @@ DSO Shellの値の出所はJYE Tech Ltd. `DSO150 Shell User Manual Rev. 07`の`S
 （URLとsha256は[hardware-bom.md](hardware-bom.md)の`MEAS-05`。**ここへ再掲しない**）。
 
 **この値は参考値である。**現物の筐体表示は`QUIMAT`であり、**同manualの`DSO150`と同一機種である根拠は無い**
-（[PR #160](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/160)の自動reviewの指摘）。
+（[PR #160][pr-160]の自動reviewの指摘）。
 **したがって下表のDSO Shell側の値のうち、manual由来のものはこの現物では未確認である。**
 **現物の観測に基づくのはchannel数（入力系統が1）と外部DC給電だけである。**
 **このため下の比較は採否の判断材料であって、判断そのものではない。**
-Arduino側の値は`EXP-001`の実測である（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate)）。
+Arduino側の値は`EXP-001`の実測である（[experiment-log.md][experiment-log-720f407-exp-001]）。
 
 | 論点 | Arduino Uno R3 | DSO Shell |
 |---|---|---|
@@ -3435,9 +3435,9 @@ Arduino側の値は`EXP-001`の実測である（[experiment-log.md](https://git
 
 | 確認できたこと | 一次資料 |
 |---|---|
-| `ZU4`＝`ATMEGA328P-PU`、`U3`＝`ATMEGA16U2`。**現物の刻印と一致する** | [UNO R3 schematic](https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf)（`UNO-TH_Rev3e`）、[UNO R3 User Manual](https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf) SKU A000066 の`3.1 Board Topology` |
+| `ZU4`＝`ATMEGA328P-PU`、`U3`＝`ATMEGA16U2`。**現物の刻印と一致する** | [UNO R3 schematic][arduino-A000066-schematics]（`UNO-TH_Rev3e`）、[UNO R3 User Manual][arduino-A000066-datasheet] SKU A000066 の`3.1 Board Topology` |
 | **USB-B connectorから給電される。**`To connect the UNO R3 to your computer, you'll need a USB-B cable. This also provides power to the board` | User Manual `4.1 Getting Started - IDE` |
-| 給電経路は`USBVCC → OPAMP → +5V → ATMEGA328P-PU`。**監視対象のDeskCat側railを通らない。****これはPower Treeのblock図の粒度の記述である。**同図の`OPAMP`が電源電流経路に直列なのか、MOSFETを制御する側なのかは**この出典からは決まらない。****`F1`、`T1`、GND、backfeed経路のschematic粒度での一致は未確認であり、`HW-TBD-034`で扱う。****独立給電はそれまで候補条件として扱う****2026-10-26更新（[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)、`HW-TBD-034`の項目6b）。**公式の[UNO R3 schematic](https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf)（`UNO-TH_Rev3e`、sha256 `2c1041200352485393108e03c5117a07d4ea03954654485526c2c56cd01f7a42`、2026-10-26取得）を読んだ。**図の読み取りは目視である。**USBの`VBUS`は`F1`（`MF-MSMF050-2` 500 mA）を経て`USBVCC`になり、`T1`（`FDN340P`、P-ch MOSFET）を経て`+5V`へ入る。**`T1`が電源電流経路に直列である。**`U5A`（`LMV358`）は`VIN`の分圧と`+3V3`を比べて`T1`のgateを駆動する制御側であり、電源電流は通らない。`VIN`側は`D1`（`M7`）と`U1`（`NCP1117ST50T3G`）を経て`+5V`へ入る。GNDは単一のnetに見える。**backfeed経路（Arduinoが給電されていない間に、dividerとGNDを通って回り込む経路）は、この回路図の確認の範囲外で、未確認である。****この確認は、USB給電のとき`+5V`がDeskCat側のrailを通らないことの、schematic粒度の裏付けである。**独立した観測の成立（GND topology、PC groundの影響、入力headroom、実機での動作）は別に残る。 | User Manual `3.3 Power Tree`（block図）、UNO R3 schematic（2026-10-26。粒度は上の更新のとおり） |
+| 給電経路は`USBVCC → OPAMP → +5V → ATMEGA328P-PU`。**監視対象のDeskCat側railを通らない。****これはPower Treeのblock図の粒度の記述である。**同図の`OPAMP`が電源電流経路に直列なのか、MOSFETを制御する側なのかは**この出典からは決まらない。****`F1`、`T1`、GND、backfeed経路のschematic粒度での一致は未確認であり、`HW-TBD-034`で扱う。****独立給電はそれまで候補条件として扱う****2026-10-26更新（[#525][issue-525]、`HW-TBD-034`の項目6b）。**公式の[UNO R3 schematic][arduino-A000066-schematics]（`UNO-TH_Rev3e`、sha256 `2c1041200352485393108e03c5117a07d4ea03954654485526c2c56cd01f7a42`、2026-10-26取得）を読んだ。**図の読み取りは目視である。**USBの`VBUS`は`F1`（`MF-MSMF050-2` 500 mA）を経て`USBVCC`になり、`T1`（`FDN340P`、P-ch MOSFET）を経て`+5V`へ入る。**`T1`が電源電流経路に直列である。**`U5A`（`LMV358`）は`VIN`の分圧と`+3V3`を比べて`T1`のgateを駆動する制御側であり、電源電流は通らない。`VIN`側は`D1`（`M7`）と`U1`（`NCP1117ST50T3G`）を経て`+5V`へ入る。GNDは単一のnetに見える。**backfeed経路（Arduinoが給電されていない間に、dividerとGNDを通って回り込む経路）は、この回路図の確認の範囲外で、未確認である。****この確認は、USB給電のとき`+5V`がDeskCat側のrailを通らないことの、schematic粒度の裏付けである。**独立した観測の成立（GND topology、PC groundの影響、入力headroom、実機での動作）は別に残る。 | User Manual `3.3 Power Tree`（block図）、UNO R3 schematic（2026-10-26。粒度は上の更新のとおり） |
 | USB connectorからの最大入力電圧`VUSBMax` **5.5 V** | User Manual `2.2 Power Consumption` |
 | `A0`〜`A5`が`ADC[0]`〜`ADC[5]`（`PC0`〜`PC5`）としてheaderへ出ている。**boardに分圧は入っていない** | User Manual `5.1 JANALOG`、schematic |
 | `AREF`がheaderへ出ており、`C4` 100 nFでGNDへ落ちている。`AVCC`は`+5V`から`L2` 10 µH経由 | schematic |
@@ -3488,7 +3488,7 @@ sha256 `b9b9d83cda56a95d999ea8d54fe5a540748ae9020e5e7ae19b913d384ba9320e`、2026
 **2 channelを同時に見る場合、1 channelあたりの実効rateは下がる。**`ADC-5V`相当と`ADC-3V3`相当を
 両方見るなら、上記のrateをchannel数で割った値で評価する。
 **この割り算どおりになることは2026-08-17に実測で確認した**（1 chと2 chで合計取得rateが変わらなかった。
-[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate)の`EXP-001`）。
+[experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`）。
 
 **channel切り替えの扱いは§24.5で確定した**（2026-08-17。同節はそれまで`未確認`としていた）。
 free running modeでは、ISRから`ADMUX`を書き換えても**次に上がる結果は「前のchannel」のもの**である。
@@ -3508,7 +3508,7 @@ channelの大小関係が入力と一致することを確認した**（`EXP-001
 ##### 手持ち候補に固有の制約: SRAMと取得方式
 
 **ATmega328PのSRAMは2 KBである**（`DS40002061B` Features `2Kbytes internal SRAM`。
-[UNO R3 User Manual](https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf)も`2 kB SRAM`）。
+[UNO R3 User Manual][arduino-A000066-datasheet]も`2 kB SRAM`）。
 **これは`Sample rateとlog形式`が定めるburst captureの前提を満たさない。**
 
 同節は1回のcaptureで最低200 msを要求し、必要RAMを`sample rate × 2 byte × 0.2 s`と定めている。
@@ -3526,7 +3526,7 @@ Pi–ESP32間のUSB serialが1本しかなく、**Protocolがそのbaudを共有
   **`sample間`は残る**
 
 **2026-08-17に実測し、2026-08-18に治具の集計の誤りを直して取り直した。**確認はArduino単体で行い、DeskCat側へは接続していない。
-未加工の観測と手順は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate)の`EXP-001`にあり、
+未加工の観測と手順は[experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`にあり、
 **ここに置くのは要件と照合する値だけである。**
 
 | ADC clock | 2 channel同時・合計 | 1 channelあたり | 取りこぼし | 最大分解能の規定（§24.4の50〜200 kHz） |
@@ -3540,7 +3540,7 @@ baudを入れ替えても同じrateが出た。
 **baud 115200では取りこぼしが出る**（transportが律速。1 sampleあたり2.1875 Bを要し、
 **実baudは公称より+2.1 %高い**ため約5.4 kSample/sが上限になる。
 `DS40002061B` Table 20-7 が16 MHz・U2X=1の`UBRRn`と誤差を与えている。導出は
-[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate)の`EXP-001`）。**測定にはbaud 500000以上を使う。**
+[experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`）。**測定にはbaud 500000以上を使う。**
 
 **`Sample rateとlog形式`が定める必須要件を、2 channel同時で満たした**（**要件値はここへ再掲しない**）。
 **したがってSRAM 2 KBは取得方式の障害にならない。**
@@ -3612,7 +3612,7 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 （**「満たさない」と断定しているのではない。**判定に必要な値が無いため、依存しないという選択である）
 
 2026-08-18に採れた値（AV<sub>CC</sub>基準、10 bit、単発変換、n = 64を4回反復。
-未加工の観測は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate)の`EXP-001`）。
+未加工の観測は[experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`）。
 
 | 入力 | MUX（§24.9.1 Table 24-4） | mean / 1024 |
 |---|---|---|
@@ -3633,12 +3633,12 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 **周囲温度を記録していない1条件下のものである。**AV<sub>CC</sub>・温度・channel切り替えの
 条件が変われば必要数が変わりうる（下記`温度とAV`<sub>`CC`</sub>`の依存が、この品では詰めきれない`）。
 **手順としては余裕を持たせた数を捨てる。**実際に捨てた数は
-[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate)の`EXP-001`にある。
+[experiment-log.md][experiment-log-720f407-exp-001]の`EXP-001`にある。
 
 ##### DT830Bを電流測定に使うときの制約（2026-08-21）
 
 **この文書の複数の手順がDT830Bで電流を測ることを前提にしているが、使う端子も測定時間も余裕も書いていなかった**
-（[PR #158](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/158)の自動reviewの指摘）。
+（[PR #158][pr-158]の自動reviewの指摘）。
 **端子を誤ると測定器を壊し、しきい値を下回る読みが実電流の上限を証明しない。**
 一次資料は付属取扱説明書と本体表示である（正は[hardware-bom.md](hardware-bom.md)の`MEAS-03`。**値をここへ再掲しない**）。
 
@@ -3661,8 +3661,8 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 - 代替として**特性の判っているshuntか、確度が公開されている測定器**を使う道がある。
   **どちらも未選定であり、購入待ちリストにも載せていない**（必要性が確定していないためである）。
   **2026-09-28にshuntを選んだ（次の項目）。**確度が公開されている測定器は購入しない（次の項目）。
-- **電流の測り方**（2026-09-28に所有者が決定。[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)のコメントに記録）：段階B-2、servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）、段階Cの電流は、手持ちのshunt（[hardware-bom.md](hardware-bom.md)の`MEAS-01`、0.1 Ω）の両端電圧から求める。DT830Bの電流端子は使わない。
-  **測定器は追加で購入しない。段階B-2の電流は、今の接続（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)・[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)で認めた構成）のまま、`MEAS-01`の両端電圧を手持ちの`DT830B`で読んで測る**（同日に所有者が決定。[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)のコメントに記録）。`MEAS-01`はbreadboardに挿して使い、はんだ付けしないため、抵抗値は許容差±5 %、温度係数±300 ppm/℃で扱い、校正しない（値は[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)の2026-09-28の調査コメントが、秋月の商品ページが示す資料`CementResistor.pdf`から読んだもの。同資料はメーカー名を本文に持たない）。**この扱いは、はんだ付けせずに使う場合に限る。**同資料ははんだ付け後の抵抗値の変化を±(2 %＋0.05 Ω)と規定しており、0.1 Ωに対して大きいため、段階C以降に`MEAS-01`をはんだ付けして使う場合は、この扱いを当てはめない。**`DT830B`は電圧rangeでも確度を取得できないため、測定値の確かさは評価できない。この制約は測定結果とあわせて記録する。**測った値を電流のgateの合否にどう使うかは、この節の上の規則（確度が未取得の読みを、しきい値との照合にそのまま使わない。B-2aでは、`MEAS-01`の読みは、board自身とGPIOから出る負荷の資料の値の上界が無い間は、確度が取れても照合に使わない）に従う。段階B-2の実施条件（`段階B-2の測定`）の改訂は、別のPull Requestで行う。
+- **電流の測り方**（2026-09-28に所有者が決定。[#3][issue-3]のコメントに記録）：段階B-2、servoの確認（[#17][issue-17]）、段階Cの電流は、手持ちのshunt（[hardware-bom.md](hardware-bom.md)の`MEAS-01`、0.1 Ω）の両端電圧から求める。DT830Bの電流端子は使わない。
+  **測定器は追加で購入しない。段階B-2の電流は、今の接続（[#445][issue-445]・[#461][issue-461]で認めた構成）のまま、`MEAS-01`の両端電圧を手持ちの`DT830B`で読んで測る**（同日に所有者が決定。[#488][issue-488]のコメントに記録）。`MEAS-01`はbreadboardに挿して使い、はんだ付けしないため、抵抗値は許容差±5 %、温度係数±300 ppm/℃で扱い、校正しない（値は[#3][issue-3]の2026-09-28の調査コメントが、秋月の商品ページが示す資料`CementResistor.pdf`から読んだもの。同資料はメーカー名を本文に持たない）。**この扱いは、はんだ付けせずに使う場合に限る。**同資料ははんだ付け後の抵抗値の変化を±(2 %＋0.05 Ω)と規定しており、0.1 Ωに対して大きいため、段階C以降に`MEAS-01`をはんだ付けして使う場合は、この扱いを当てはめない。**`DT830B`は電圧rangeでも確度を取得できないため、測定値の確かさは評価できない。この制約は測定結果とあわせて記録する。**測った値を電流のgateの合否にどう使うかは、この節の上の規則（確度が未取得の読みを、しきい値との照合にそのまま使わない。B-2aでは、`MEAS-01`の読みは、board自身とGPIOから出る負荷の資料の値の上界が無い間は、確度が取れても照合に使わない）に従う。段階B-2の実施条件（`段階B-2の測定`）の改訂は、別のPull Requestで行う。
 
 **この節が定めたのは、`MEAS-01`の両端電圧を電圧rangeで読む方式までである（2026-09-28の決定）。**読みを合否に使える条件は定めていない。
 **それは`電流の測定点と読みの確かさの基準`が`#525`へ送っている。**
@@ -3703,11 +3703,11 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 
 **`EXP-002`で測ったのは電源ヘッダの`5V` pinであり、ATmega328Pの`AVCC` pinではない。**
 その差が未評価であるため、得られた`V_INT`は代理値ベースの推定にとどまる
-（[PR #158](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/158)の自動reviewの指摘）。
+（[PR #158][pr-158]の自動reviewの指摘）。
 **経路を一次資料で特定した。差そのものはまだ出せない。**
 
 **経路**: `+5V` → **`L2`（10 µH インダクタ）** → `AVCC`（pin 20）。
-出典は[UNO R3 schematic](https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf)（`UNO-TH_Rev3e`）で、
+出典は[UNO R3 schematic][arduino-A000066-schematics]（`UNO-TH_Rev3e`）で、
 取得物の sha256 は `2c1041200352485393108e03c5117a07d4ea03954654485526c2c56cd01f7a42` である。
 
 **したがって直流の差は`I_AVCC × DCR(L2)`である。**
@@ -3781,9 +3781,9 @@ AREF pinでの測定に`high impedance voltmeter`を要求し、`only a capaciti
 
 | # | 未解決 | 状態（2026-08-22時点） | 解けないと何が起きるか | どこで解くか |
 |---|---|---|---|---|
-| 1 | **基準電圧の校正** | **解けた**（2026-08-22。未加工の観測は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-002`と`EXP-005`）。比率法でAV<sub>CC</sub>を実測し、周囲温度を記録して`V_INT`のこの個体の実値を確定した。**`DS40002061B`の規定内である。****代理値の限定は`EXP-005`で解消した。**`5V` pinと`AVCC` pin（pin 20）の差を直接測り、**その上限がテスターのゼロ点以下で、`EXP-002`が記録している不確かさに埋もれることを確認した。****したがってその不確かさの範囲で絶対値として扱える。****確度を超える主張はしていない。**テスターのrange別確度は取得できないことが確定しているため、不確かさは`最小単位`とADC量子化から出した下限である | 測定値が基準に対する相対値のままになり、`HW-TBD-028`(b)のような**絶対電圧の閾値と照合できない** | `基準電圧が未解決である（設計上の論点）` |
+| 1 | **基準電圧の校正** | **解けた**（2026-08-22。未加工の観測は[experiment-log.md][experiment-log-720f407]の`EXP-002`と`EXP-005`）。比率法でAV<sub>CC</sub>を実測し、周囲温度を記録して`V_INT`のこの個体の実値を確定した。**`DS40002061B`の規定内である。****代理値の限定は`EXP-005`で解消した。**`5V` pinと`AVCC` pin（pin 20）の差を直接測り、**その上限がテスターのゼロ点以下で、`EXP-002`が記録している不確かさに埋もれることを確認した。****したがってその不確かさの範囲で絶対値として扱える。****確度を超える主張はしていない。**テスターのrange別確度は取得できないことが確定しているため、不確かさは`最小単位`とADC量子化から出した下限である | 測定値が基準に対する相対値のままになり、`HW-TBD-028`(b)のような**絶対電圧の閾値と照合できない** | `基準電圧が未解決である（設計上の論点）` |
 | 2 | **SRAM 2 KBに対する取得方式** | **解けた**（2026-08-17）。連続streamingが必須要件を2 channel同時で満たすことを実測した | burst captureでは200 ms分を溜められない | `手持ち候補に固有の制約: SRAMと取得方式` |
-| 3 | **GND topologyへの影響** | **未解決**（2026-08-22。未加工の観測は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-003`と`EXP-004`）。**(i) GNDの両極性の確認は`EXP-004`で解消した。**DT830Bの`200m`レンジ（最小単位0.1 mV、極性を読める）で測り、**ESP32の`GND`はArduinoの`GND`より低く、ADCの1 LSBより大きいoffsetがADCの死角にあった。****`GND`の直結はoffsetを縮めるが消さない。****(ii) star point構成そのものの確認が残る。****2026-09-09、案Bにより阻害要因を「変換基板`PSU-INGRESS-01`が揃うまで」から「端子台へcableを切って留めるまで」へ差し替えた。****2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めるまで」で、**その作業は2026-09-10に完了した**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。**したがって(ii)により未解決である。****異常は無かった**（異音・発熱・reset・brownoutのいずれも無し。人間が基板のそばで観察） | star point構成を崩すと**全ADC値がずれる。****`GND`の直結でoffsetが消えないことが実測で分かったため、star pointの設計は「直結すれば同電位になる」という前提で行えない**（`EXP-004`）。**未完了なのは、star point・5 V ingress・shuntを含む完全なtopologyである** | `GND topology（測定前に必ず確定させる）`と、`電源過渡の測定方式のdesign review`の方式1の表にある`手持ち候補に固有の論点`の行 |
+| 3 | **GND topologyへの影響** | **未解決**（2026-08-22。未加工の観測は[experiment-log.md][experiment-log-720f407]の`EXP-003`と`EXP-004`）。**(i) GNDの両極性の確認は`EXP-004`で解消した。**DT830Bの`200m`レンジ（最小単位0.1 mV、極性を読める）で測り、**ESP32の`GND`はArduinoの`GND`より低く、ADCの1 LSBより大きいoffsetがADCの死角にあった。****`GND`の直結はoffsetを縮めるが消さない。****(ii) star point構成そのものの確認が残る。****2026-09-09、案Bにより阻害要因を「変換基板`PSU-INGRESS-01`が揃うまで」から「端子台へcableを切って留めるまで」へ差し替えた。****2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めるまで」で、**その作業は2026-09-10に完了した**（[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。**したがって(ii)により未解決である。****異常は無かった**（異音・発熱・reset・brownoutのいずれも無し。人間が基板のそばで観察） | star point構成を崩すと**全ADC値がずれる。****`GND`の直結でoffsetが消えないことが実測で分かったため、star pointの設計は「直結すれば同電位になる」という前提で行えない**（`EXP-004`）。**未完了なのは、star point・5 V ingress・shuntを含む完全なtopologyである** | `GND topology（測定前に必ず確定させる）`と、`電源過渡の測定方式のdesign review`の方式1の表にある`手持ち候補に固有の論点`の行 |
 
 **1と2はArduino単体で確認でき、DeskCat側へ接続しない。**3はDeskCat側の配線を伴う。
 **いずれもUSBを扱える端末が要るため、Docs / Review端末では実施できない**
@@ -3792,7 +3792,7 @@ profileの新設は要さない。**デジタルテスターと同じ扱いで�
 
 **3が済むまで、この測定系で得た値を受け入れ判定に使わない。**
 
-**3の(ii) star point構成の実配線での確認は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)の受け入れ条件が持つ**（`HW-TBD-034`(5)）。#3は持たない。
+**3の(ii) star point構成の実配線での確認は[#405][issue-405]の受け入れ条件が持つ**（`HW-TBD-034`(5)）。#3は持たない。
 
 #### 方式2: ADC loggingに限定し、合格主張を狭める — **採らない**
 
@@ -3835,7 +3835,7 @@ profileの新設は要さない。**デジタルテスターと同じ扱いで�
   この電位差がそのまま `I_servo × 0.1Ω` になる。差動amplifierは使わない。
 - 測定される極性が正になるよう、shuntの向き（どちら側をstar pointに繋ぐか）を配線時に記録する。
 - **許容するGND offset**: shunt両端の電位差は最大で `2 A × 0.1Ω = 0.2 V`。この0.2 Vは
-  **servo側にのみ現れ、logic側には現れない**構成であることを、電源off時の導通checkで確認する（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)の受け入れ条件）。
+  **servo側にのみ現れ、logic側には現れない**構成であることを、電源off時の導通checkで確認する（[#405][issue-405]の受け入れ条件）。
   logic GNDとservo GNDの間に0.1Ωが入ってしまっている配線は不可とする。
 
 この構成が取れない場合（star pointを作れない、shuntを迂回する戻り経路が残る等）は、
@@ -3846,8 +3846,8 @@ profileの新設は要さない。**デジタルテスターと同じ扱いで�
 **上図のstar pointは`5V ingress GND`を含む。****2026-09-09に人間が決定した案Bにより、
 その5 V ingressは変換基板`PSU-INGRESS-01`ではなく端子台でM-12001を受けて作る**（当時の
 記述は`PSU-INGRESS-01`だった。正は[経路部品と定格](#経路部品と定格)。ここへ再掲しない）。
-**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持つ**。
-**上図の完全な構成は、現時点では組めない。****2026-09-12更新。**旧文はこの理由を「cableを端子台へ切って留める作業がまだのため」としていたが、**その作業は2026-09-10に完了した**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`。**通電は未了**）。**組めないこと自体は変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。
+**調達（発注・着荷）の状態は[#205][issue-205]が持つ**。
+**上図の完全な構成は、現時点では組めない。****2026-09-12更新。**旧文はこの理由を「cableを端子台へ切って留める作業がまだのため」としていたが、**その作業は2026-09-10に完了した**（[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`。**通電は未了**）。**組めないこと自体は変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。
 
 **組める範囲は段階B-1に限られる。**同節（`5 V ingress`）は段階B-1を
 「ESP32を単体でPCのUSBから給電し、flashingとADC loggingを行う」と定め、
@@ -3857,16 +3857,16 @@ profileの新設は要さない。**デジタルテスターと同じ扱いで�
 
 | 確認できる | 確認できない |
 |---|---|
-| **PCのGNDが経路へ入る影響。**記録係（Arduino）はPCのUSB給電であり、そのGNDはPC側へ繋がる。ESP32もPCのUSB給電なので、**両者のGNDがPC内部で共通化される**。この経路が測定へ与える影響は段階B-1で評価できる | **servo戻りとshuntを含むstar point。**shuntはservo戻り専用である。**2026-09-12訂正。**旧文は「servoも`PROT-OC-01`も未購入である」だったが、**どちらも未購入ではない**（`SERVO-01`は[hardware-bom.md](hardware-bom.md)の同行が現物確認済みと記録し、`PROT-OC-01`は同fileの[Revision 89](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)が2026-09-08の現物刻印の照合を記録している。**調達（発注・着荷）の状態は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)が持ち、値も日付もここへ再掲しない**）。 |
-| **記録係のGNDをESP32 GNDへ落としたときのADC値の妥当性**（既知電圧を入れた状態での照合） | **`5V ingress GND`とstar pointの同一node性。****2026-09-09、案Bにより阻害要因を「変換基板が無いため」から「端子台へcableを切って留めていないため ingress そのものが無い」へ差し替えた。****2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めていないため ingress そのものが無い」で、**その作業は2026-09-10に完了した**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。** |
+| **PCのGNDが経路へ入る影響。**記録係（Arduino）はPCのUSB給電であり、そのGNDはPC側へ繋がる。ESP32もPCのUSB給電なので、**両者のGNDがPC内部で共通化される**。この経路が測定へ与える影響は段階B-1で評価できる | **servo戻りとshuntを含むstar point。**shuntはservo戻り専用である。**2026-09-12訂正。**旧文は「servoも`PROT-OC-01`も未購入である」だったが、**どちらも未購入ではない**（`SERVO-01`は[hardware-bom.md](hardware-bom.md)の同行が現物確認済みと記録し、`PROT-OC-01`は同fileの[Revision 89][hardware-bom-history-bfab51e-revision履歴]が2026-09-08の現物刻印の照合を記録している。**調達（発注・着荷）の状態は[#205][issue-205]が持ち、値も日付もここへ再掲しない**）。 |
+| **記録係のGNDをESP32 GNDへ落としたときのADC値の妥当性**（既知電圧を入れた状態での照合） | **`5V ingress GND`とstar pointの同一node性。****2026-09-09、案Bにより阻害要因を「変換基板が無いため」から「端子台へcableを切って留めていないため ingress そのものが無い」へ差し替えた。****2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めていないため ingress そのものが無い」で、**その作業は2026-09-10に完了した**（[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。** |
 | **入力headroom**（`5 V railをADCへ直結する条件`。dividerは既定で残す） | **`ADC-SHUNT`の基準電位**。**2026-09-12訂正。**旧文は「shuntが無い」だった。**「無い」が未所持を指すのか未接続を指すのかは、旧文からは読み取れない。****所持はしている**（記載は[hardware-bom.md](hardware-bom.md)の`MEAS-01`。**ここへ再掲しない**）。**未接続かどうかはこの訂正では判定しない**（次のPull Requestで扱う）。 |
 
 **段階B-1で得た結果を、段階Cのtopologyの検証として扱わない。**`HW-TBD-034`の未解決3点のうち
-(3)は、**star point構成そのものの確認を含むため、完了していない。****2026-09-09、案Bにより阻害要因を「変換基板が揃うまで」から「端子台へcableを切って留めるまで」へ差し替えた。****2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めるまで」で、**その作業は2026-09-10に完了した**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。
+(3)は、**star point構成そのものの確認を含むため、完了していない。****2026-09-09、案Bにより阻害要因を「変換基板が揃うまで」から「端子台へcableを切って留めるまで」へ差し替えた。****2026-09-12更新。**旧文の阻害要因は「端子台へcableを切って留めるまで」で、**その作業は2026-09-10に完了した**（[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`。**通電は未了**）。**この項目が未解決であることは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。
 
 **2026-08-22に段階B-1を実施した。**上表の`確認できる`3項目はすべて実測した
 （未加工の観測は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-003-段階b-1でのgnd-topologyと入力headroom)の`EXP-003`。**値をここへ再掲しない**）。
-**`確認できない`3項目は手を付けていない。****2026-09-12更新。**旧文の理由は「shuntもservoも端子台への実装も無い」だった（**2026-09-09、案Bにより「変換基板も無い」から差し替え**）。**このうち端子台への実装は完了した**（M-12001のcableを受ける側。2026-09-10。[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`。**通電は未了**）。**shuntとservoの「無い」が未所持を指すのか未接続を指すのかは旧文からは読み取れず、どちらも所持はしている。未接続かどうかはこの訂正では判定しない**。**3項目に手を付けていないことは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。
+**`確認できない`3項目は手を付けていない。****2026-09-12更新。**旧文の理由は「shuntもservoも端子台への実装も無い」だった（**2026-09-09、案Bにより「変換基板も無い」から差し替え**）。**このうち端子台への実装は完了した**（M-12001のcableを受ける側。2026-09-10。[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`。**通電は未了**）。**shuntとservoの「無い」が未所持を指すのか未接続を指すのかは旧文からは読み取れず、どちらも所持はしている。未接続かどうかはこの訂正では判定しない**。**3項目に手を付けていないことは変わらない。****残る理由をこの訂正では判定しない**（次のPull Requestで扱う）。
 
 **入力headroomの実測は、この節の`5 V railをADCへ直結する条件`を定量的に裏付けた。**
 ADCのfull scaleはArduinoのAV<sub>CC</sub>であり、監視対象の5 V railとの差が
@@ -3953,14 +3953,14 @@ PC USBからのflashing、周辺module3点の3.3 V側定常電流の実測）と
       `通電前の配線確認手順`である（**確認箇所・方法・記録先はそこが正であり、ここへ再掲しない**）。
       **保護部品では守っていない**ため、この項目を飛ばすと逆極性保護が無い状態で通電することになる
 - [ ] **M-12001 → 端子台区間の極性は、初回通電時に下流（`PROT-OC-01`以降）を繋ぐ前に、端子台の2端子間の電圧を符号付きで読んで確定させる。**
-      同区間は`通電前の配線確認手順`の対象外（MOSFETの担当）であり、非通電での判定（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定)の`EXP-012`）は
+      同区間は`通電前の配線確認手順`の対象外（MOSFETの担当）であり、非通電での判定（[experiment-log.md][experiment-log-720f407-exp-012]の`EXP-012`）は
       テスター自体の自己確認の記録要件（`確認の方法3`(ii)）を満たしていない。**したがって、この通電時の電圧確認が同区間の極性を
       確定させる場所である。**M-12001をアダプターへ挿し、**赤プローブをVBUSとして配線した端子、黒プローブをGNDとして配線した端子へ当てて電圧を読む。約`+5 V`（正の値）なら想定どおり、負の値が出た場合は極性が逆である。**確認してから
       下流を繋ぐ。**初回通電には人間の立ち会いが要る**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の
       `人間の監視が必要な操作`）
 - [ ] 確認済み部品に適した電流制限を設定する
 - [ ] 無負荷の各railを測定する
-- [ ] **ingressを通る合計電流を段階的に測る。**測定点は[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)が定める（`PROTO-02`は`J5`と`F1`の間に測定の部品を入れる穴を持たない）。
+- [ ] **ingressを通る合計電流を段階的に測る。**測定点は[#525][issue-525]が定める（`PROTO-02`は`J5`と`F1`の間に測定の部品を入れる穴を持たない）。
       候補の`J5`の手前（M-12001の線の側。端子台へ入る前の5 V往路）は、`J5`の＋から`F1`のaへ直列で、流れる電流は同じである（**2026-09-09、案Bにより「変換基板の直後」から差し替え**）。そこを選ぶなら、直列に入れる測定の部品とその接続は`PROT-OC-01`（`F1`）の保護の外にある（扱いは`TBD`。方式は#525、評価は#405）。
       各段階で記録する。**`ingressの電流制限`の上限（経路部品の定格の最小値の80%）を
       超えた時点で中止**する。**中止は人の操作であり保護ではない。**上限を超えた電流を
@@ -3973,7 +3973,7 @@ PC USBからのflashing、周辺module3点の3.3 V側定常電流の実測）と
 
   （この1〜5は段階C内の測定順序であり、`5 V ingress`節の段階A／B-1／B-2／Cとは別の
   番号体系である。混同しない）
-- [ ] 各段階で**ingressの定常電流**を、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で定める測定点で記録する。
+- [ ] 各段階で**ingressの定常電流**を、[#525][issue-525]で定める測定点で記録する。
       これが`ingressの電流制限`の判定量である（connector定格は熱の制限のため）
 - [ ] 各段階で**5 Vと3.3 Vの電圧droop**を`ADC-5V`／`ADC-3V3`で記録する。
       **この項目はdivider（10 kΩ／10 kΩ）の実装と検証に従属する**（抵抗は入手済み。
@@ -3987,13 +3987,13 @@ PC USBからのflashing、周辺module3点の3.3 V側定常電流の実測）と
 - [ ] サーボなしでlogicへ給電し、電流を記録する（上記の段階測定の結果をそのまま用いる）
 - [ ] UndervoltageなしでESP32とPiがbootすることを確認する
 - [ ] 外部電源とUSB間のbackfeed動作を確認する
-- [ ] **電流の測定点と読みの確かさを決める**（[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)。決まるまで電流の読みを合否に使わない）
+- [ ] **電流の測定点と読みの確かさを決める**（[#525][issue-525]。決まるまで電流の読みを合否に使わない）
 - [ ] **方式1の記録係を実装し、必要帯域とPower Treeを確かめる**（`HW-TBD-034`(2)(6)(6b)）
-- [ ] **実配線に対して、4文書の合格主張を照合し直す**（`HW-TBD-034`(7b)。(2)と[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)のstar point確認の後）
+- [ ] **実配線に対して、4文書の合格主張を照合し直す**（`HW-TBD-034`(7b)。(2)と[#405][issue-405]のstar point確認の後）
 
 ### サーボ試験
 
-**2026-09-28追記（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）。**ユーザーは、はんだ付け（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）より前のservoの確認（#17〜#19）を、servo専用の別電源と故障電流の制限手段で行うと決めた。その条件と状態は[servo-safety-limits.md](servo-safety-limits.md)の`承認の状態`の項目6が持つ（ここへ再掲しない）。**次の段落の下段構成への移行は、はんだ付け後の最終構成でservoを試験する場合に適用する。**
+**2026-09-28追記（[#17][issue-17]）。**ユーザーは、はんだ付け（[#405][issue-405]）より前のservoの確認（#17〜#19）を、servo専用の別電源と故障電流の制限手段で行うと決めた。その条件と状態は[servo-safety-limits.md](servo-safety-limits.md)の`承認の状態`の項目6が持つ（ここへ再掲しない）。**次の段落の下段構成への移行は、はんだ付け後の最終構成でservoを試験する場合に適用する。**
 
 **この段階に入る前に、`5 V ingress`節の下段構成（端子台＋Piへの給電cable
 ＋過電流保護部品＋大電流経路の線材。**2026-09-09、案Bにより「Micro-Bメス変換基板」から差し替え**）へ移す。**Pi直挿しのままservoを繋ぐと、servo電流が
@@ -4038,7 +4038,7 @@ PiのconnectorとPCB traceを通る。
 | 項目 | 定義した規則 | 数値 | **確定／従属／一次資料無し** | 状態 |
 |---|---|---|---|---|
 | **(a)** Pi入力で許容する最低電圧 | Piの入力端で、メーカーが示す動作範囲の下限を下回らないこと | **対象外**（2026-09-06。**下記`(a)を要件から外す（2026-09-06、PM決定）`のとおり、受け入れ試験の閾値として要求しない**） | **一次資料無し。**この点は変わらない（下記`(a)の一次資料は存在しない`）。**PM（`deskcat-f2`）が2026-09-06に、要件から外す決定を下した**（Owner `Joint`。[HW-TBD-028](tbd-register.md)） | **対象外。**一次資料に最低電圧も許容範囲も無いことを確認したうえで、受け入れ試験の閾値としては要求しないと決定した（下記`(a)を要件から外す（2026-09-06、PM決定）`） |
-| **(b)** ESP32入力／3.3 Vで許容する最低電圧 | 2つに分ける。**ESP32 boardの5 V入力**はboard上regulatorが3.3 Vを出し続けられる入力電圧を下回らないこと。**3.3 V rail**は`3.3 V railの許容電圧範囲`の下限を下回らないこと | 5 V入力: **4.6 V**（**2026-08-15に現物の`U2`＝UMW `LD1117-3.3`のdatasheetによる値になった。**`IOUT = 1 A`（この品の定格上限）でのdropout最大1.30 Vから導いており、より軽い負荷なら要求は下がる）。3.3 V rail: `許容電圧範囲`行の下限に従う（**再掲しない**） | **2つに分かれる。****5 V入力側は確定**（現物の`U2`のdatasheetによる。ただし`3V3`から取ってよい電流の上限は`HW-TBD-023`(a)に従属し、**閾値として公表するかは未判断**）。**3.3 V rail側は従属**（`HW-TBD-025`(a)と`HW-TBD-004`）。**あわせて`PROT-OC-01`のPTCが5 V経路へ直列の電圧降下を持ち込む**（初期抵抗0.065〜0.115 Ω・トリップ後0.17 Ωから、1 Aで115〜170 mV相当。**2026-08-26にPTCへ変更してから抵抗が上側へ寄る点が新たに効く**（トリップを繰り返すたびに上側へ寄る）。`方式をPTCへ変更した（2026-08-26、人間の判断）`） | 5 V入力は**現物の一次資料に基づく**（`HW-TBD-023`(b)(c)は2026-08-15に確定）。**ただし`3V3`から取ってよい電流の上限は別途未確定である**（`HW-TBD-023`(a)）。**3.3 V railの下限は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値であり、同節の`この3.234 Vを「無条件の保証最小出力」として扱わない`を併せて読む**）。**2026-09-08に訂正した。**それ以前は「3.3 V railは確定しない（`暫定値の下限は、そのままでは成立しない`の3経路）」と書いており、[Revision 88](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を反映していなかった。**残るのは`HW-TBD-004`（module一般としての受け入れ電圧範囲）であって、railの下限ではない。****(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
+| **(b)** ESP32入力／3.3 Vで許容する最低電圧 | 2つに分ける。**ESP32 boardの5 V入力**はboard上regulatorが3.3 Vを出し続けられる入力電圧を下回らないこと。**3.3 V rail**は`3.3 V railの許容電圧範囲`の下限を下回らないこと | 5 V入力: **4.6 V**（**2026-08-15に現物の`U2`＝UMW `LD1117-3.3`のdatasheetによる値になった。**`IOUT = 1 A`（この品の定格上限）でのdropout最大1.30 Vから導いており、より軽い負荷なら要求は下がる）。3.3 V rail: `許容電圧範囲`行の下限に従う（**再掲しない**） | **2つに分かれる。****5 V入力側は確定**（現物の`U2`のdatasheetによる。ただし`3V3`から取ってよい電流の上限は`HW-TBD-023`(a)に従属し、**閾値として公表するかは未判断**）。**3.3 V rail側は従属**（`HW-TBD-025`(a)と`HW-TBD-004`）。**あわせて`PROT-OC-01`のPTCが5 V経路へ直列の電圧降下を持ち込む**（初期抵抗0.065〜0.115 Ω・トリップ後0.17 Ωから、1 Aで115〜170 mV相当。**2026-08-26にPTCへ変更してから抵抗が上側へ寄る点が新たに効く**（トリップを繰り返すたびに上側へ寄る）。`方式をPTCへ変更した（2026-08-26、人間の判断）`） | 5 V入力は**現物の一次資料に基づく**（`HW-TBD-023`(b)(c)は2026-08-15に確定）。**ただし`3V3`から取ってよい電流の上限は別途未確定である**（`HW-TBD-023`(a)）。**3.3 V railの下限は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値であり、同節の`この3.234 Vを「無条件の保証最小出力」として扱わない`を併せて読む**）。**2026-09-08に訂正した。**それ以前は「3.3 V railは確定しない（`暫定値の下限は、そのままでは成立しない`の3経路）」と書いており、[Revision 88][power-budget-history-e7ee26e-revision履歴]を反映していなかった。**残るのは`HW-TBD-004`（module一般としての受け入れ電圧範囲）であって、railの下限ではない。****(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
 | **(c)** 最大定常ripple | 下記`(c)(d)の導出規則`。DC設定誤差とrippleを足した**瞬時値**が許容電圧範囲の内側に収まること | **数値は従属**（ESP32側）。**Pi側は対象外** | **従属。**ESP32側の数値は(b)の下限に従属する。**合否判定はさらに`HW-TBD-034`に従属する**（未観測区間があるため、閾値が確定しても測定値から合格を導けない）。**Pi側は(a)が対象外のため、恒久的に数値を持てない**（下記`(a)を要件から外す（2026-09-06、PM決定）`） | ESP32側は(b)の下限が決まるまで確定しない。**Pi側は対象外（2026-09-06）** |
 | **(d)** 最大transient droopと継続時間 | 同上にdroopを加える。**許容するdroopの深さは許容電圧範囲の下限まで**であり、**そこを外れた状態の許容継続時間は0である** | **深さは従属（ESP32側）。Pi側は対象外。継続時間は0で確定** | **2つに分かれる。****継続時間0は確定済み**（この行で唯一の確定値である。**(a)を要件から外しても変わらない**）。**深さはESP32側が(b)に従属し、Pi側は(a)が対象外のため恒久的に数値を持てない。**合否判定はさらに`HW-TBD-034`に従属する | ESP32側の深さは(b)に従属。**Pi側は対象外（2026-09-06）**。継続時間0は確定のまま |
 | **(e)** connector／wireで許容する最大温度上昇 | 経路上の各部品について、**そのメーカーが許容電流を定義した温度上昇条件**を超えないこと。経路の上限は各部品の値の最小値とする | **数値は従属** | **従属。**`HW-TBD-022`の残り（`HW-TBD-021`は解決済み）。**2026-08-26に`HW-TBD-021`の方式がヒューズ＋ホルダからPTCへ変更されたため**（`方式をPTCへ変更した（2026-08-26、人間の判断）`）、**以前ここに記録していた「ヒューズホルダ（`FUC-03A`）は定格が一次資料に無く、従属先が解けても数値が出ない」という一次資料無し要素は無くなった。**PTCはスルーホール品を基板へ直付けするため、ホルダという経路要素自体が存在しない。**ただし(e)全体の従属状態は変わらない。**`HW-TBD-022`の残りの経路要素は引き続き未確認である | 経路部品が未確認（`HW-TBD-022`の残り）。**一次資料に無い温度上昇値を代わりに置かない** |
@@ -4051,7 +4051,7 @@ undervoltageをsoftwareで数えられないためである（`Pi Zero Wには�
 **0回という規定をPiについて満たしたと主張しない。**Pi側で低電圧を捉える手段は`ADC-5V`の
 droop実測だけであり、**2026-09-06にPMが(a)を要件から外すと決定したため、その合否判定は
 対象外である**（復帰条件を満たすまで行わない）（`(a)を要件から外す（2026-09-06、PM決定）`。`ADC-5V`による観測自体は
-[#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247)の診断作業として引き続き行える。
+[#247][issue-247]の診断作業として引き続き行える。
 合否を導けないだけである）。**この差し替えは判定を緩めるものではなく、
 softwareで数えられないものを数えたことにしないための書き分けである。**
 
@@ -4061,7 +4061,7 @@ softwareで数えられないものを数えたことにしないための書き
 
 | 当たった先 | 結果 |
 |---|---|
-| [Raspberry Pi公式documentationの`Power supply`](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html) | **`All models require a 5.1V supply`**と述べるのみで、**許容範囲も最低電圧も示さない。**`Typical power requirements`表が`Zero W`に与えるのは推奨PSU容量1.2 Aとbare-board動作電流150 mAであり、電圧の下限ではない |
+| [Raspberry Pi公式documentationの`Power supply`][raspberrypi-raspberry-pi] | **`All models require a 5.1V supply`**と述べるのみで、**許容範囲も最低電圧も示さない。**`Typical power requirements`表が`Zero W`に与えるのは推奨PSU容量1.2 Aとbare-board動作電流150 mAであり、電圧の下限ではない |
 | 同`Power supply warnings` | 低電圧検出回路は**`except the Zero range`**と明記されており、**しきい値4.63 V（±5 %）はPi Zero Wに適用されない**（下記`Pi Zero Wには低電圧検出が無い`） |
 | `datasheets.raspberrypi.com`のZero W向けproduct brief／reduced schematics | **取得できない。**`rpizerow`のproduct briefとreduced schematicsはいずれも404であり、取得できるのは`rpizero`向けのreduced schematicsだけである（2026-08-12確認）。**当たったpathの範囲での結果であり、Raspberry Piが他の場所で公開していないことまでは確認していない** |
 
@@ -4097,7 +4097,7 @@ Pi入力の**定常電圧はDMMで読める**が、**droopとrippleは`ADC-5V`�
 - **外しても壊れない。**(a)は[hardware-safety-policy.md](../governance/hardware-safety-policy.md#安全要件の5項目)の
   安全要件5項目のいずれにも該当しない（同policyの`値の決め方`の「5項目に効かない値」）。下回っても絶対最大定格を
   超えず、起きるのは起動しない・hangする・SDカードへの書き込み中の記録が壊れる、のいずれかである
-- **「実測で決める」は可変電源の調達を伴う。**調達判断は[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)の範囲であり、この節では扱わない
+- **「実測で決める」は可変電源の調達を伴う。**調達判断は[#205][issue-205]の範囲であり、この節では扱わない
 
 **外すものと外さないもの:**
 
@@ -4108,7 +4108,7 @@ Pi入力の**定常電圧はDMMで読める**が、**droopとrippleは`ADC-5V`�
 | ESP32側の(b)と、それに従属するESP32側の(c)(d) | **対象外にしない。**(a)を要件から外したことによる影響は無い |
 | (d)の継続時間0 | **対象外にしない。**これは(a)とは独立に成立している確定値である |
 | `HW-TBD-007`／`HW-TBD-009`（`PSU-PI-01`の5Vと公式要求5.1Vの適合性） | **対象外にしない。**別の問い（nominal値の適合性）であり、(a)の決定では自動的に解決しない。引き続きOpen |
-| [#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247)の診断作業（`EXP-010`の独立観測系によるbaseline比較） | **対象外にしない。**この観測は絶対値に対する合否ではなく`EXP-010`のbaseline（アイドル5.293 V、build負荷で平均−14.8 mV／瞬時最深−18.6 mV）との比較であり（実施日2026-09-01 JST。記録係はArduino Uno R3、監視対象はPiの5 V入力で**GPIO 40pinヘッダ`pin2`(5V)／`pin6`(GND)**、分圧比0.7501、1 channelあたり208 µs間隔、1 LSBのrail換算6.56 mV。**`PWR IN`の入力電圧ではない。**GPIOの5V pinはUSB入力と同一railだが、USB側にあるfuse／TVS／filterの保護回路を経由しない。記録は[EXP-010](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-010-pi入力の独立観測系の構築と初回測定)）、閾値の不在は観測する能力を妨げない |
+| [#247][issue-247]の診断作業（`EXP-010`の独立観測系によるbaseline比較） | **対象外にしない。**この観測は絶対値に対する合否ではなく`EXP-010`のbaseline（アイドル5.293 V、build負荷で平均−14.8 mV／瞬時最深−18.6 mV）との比較であり（実施日2026-09-01 JST。記録係はArduino Uno R3、監視対象はPiの5 V入力で**GPIO 40pinヘッダ`pin2`(5V)／`pin6`(GND)**、分圧比0.7501、1 channelあたり208 µs間隔、1 LSBのrail換算6.56 mV。**`PWR IN`の入力電圧ではない。**GPIOの5V pinはUSB入力と同一railだが、USB側にあるfuse／TVS／filterの保護回路を経由しない。記録は[EXP-010](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-010-pi入力の独立観測系の構築と初回測定)）、閾値の不在は観測する能力を妨げない |
 
 **復帰条件。**外すのは恒久的な放棄ではない。次のいずれかが起きた場合、(a)を要件へ戻せる。
 
@@ -4117,10 +4117,10 @@ Pi入力の**定常電圧はDMMで読める**が、**droopとrippleは`ADC-5V`�
 
 **2026-10-04追記（ユーザーの購入申告）。**可変・電流制限付き電源が購入された
 （[hardware-bom.md](hardware-bom.md#ベンチ電源)の`PSU-BENCH-01`）。上の調達による復帰条件を
-再検討する材料が得られた。**2026-10-31追記：現物確認と初回使用は[EXP-051](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-051-ベンチ電源psu-bench-01を無負荷と負荷ボードで初めて使いccに入ることを確かめた)に記録した（DeskCatの回路はつながない）。**Piへ接続する経路・設定値・測定手順の承認、
+再検討する材料が得られた。**2026-10-31追記：現物確認と初回使用は[EXP-051][experiment-log-720f407-exp-051]に記録した（DeskCatの回路はつながない）。**Piへ接続する経路・設定値・測定手順の承認、
 最低入力電圧の確定についての記録は未取得である。**購入だけで(a)やPi側の(c)(d)の合否判定を再開しない。**
 要件へ戻す範囲と試験計画を人間が確認するまでは、上記の`対象外`の扱いを維持する。
-追跡は`HW-TBD-028`と[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で行う。
+追跡は`HW-TBD-028`と[#525][issue-525]で行う。
 既存の給電経路とサーボ試験の構成を、この購入記録だけで置き換えない。
 
 **経緯の記録（4.63 Vを一度置いて取り下げたこと）。**この決定に至る過程で、2026-09-06に一度
@@ -4143,7 +4143,7 @@ SOT-223 template（1行目`LD1117AG`、2行目`xxAQwwT S`）と一致するこ�
 （dropout最大1.3 V＠`IOUT ≤ 0.8 A`）はもう使わない。
 
 現物の`U2`は`UMW LD1117-3.3`（LDO、1 A）であり、dropout電圧`Vdrop`は**最大1.30 V**（`IOUT = 1 A`）と
-規定されている（[UMW LD1117 datasheet](https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf)
+規定されている（[UMW LD1117 datasheet][umw-ic-a5e0c99c]
 Mar.2025の`9.Electrical Characteristics`、`Dropout Voltage`行。`IOUT = 500 mA`で最大1.25 V、
 `IOUT = 100 mA`で最大1.20 V）。したがってこの品の定格上限である1 Aまで3.3 Vを出し続けるには入力に
 **3.3 + 1.30 = 4.6 V**が要る。
@@ -4205,9 +4205,9 @@ samplingが止まる区間**と、**burst captureのwindowの外**も観測で�
 
 | 項目 | 測れる段階 | 測定のgate | **合否判定** |
 |---|---|---|---|
-| (a) Pi入力の最低電圧 | **段階A**（Piを単体でアダプターから起動） | **DMMで直流値を読むだけなら不要**（追加購入も不要）。**`ADC-5V`でdroopまで見るならdividerの実装と検証が要る**（抵抗は入手済み。実装と検証が残る）。**[#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247)の診断作業としての観測は、以下の合否判定と無関係に行える** | **対象外（2026-09-06、PM決定。復帰条件を満たすまで合否判定なし）。**閾値`HW-TBD-028`(a)を受け入れ試験の要件から外したため（`(a)を要件から外す（2026-09-06、PM決定）`）。復帰条件（可変電源の調達、またはPi Zero W向け一次資料の公開）が満たされない限り、この項目の合否は判定しない |
-| (b) ESP32入力／3.3 Vの最低電圧 | 5 V入力側は**段階B-1**。3.3 V rail側は周辺moduleを足す**段階B-2** | 段階B-1は**不要**。段階B-2は**必要** | **Blocked。**5 V入力側の4.6 Vは**2026-08-15に現物の`U2`のdatasheetによる値になった**ため、部品未確認を理由とするBlockedは解消した（閾値として確定させるかは`HW-TBD-028`で扱う）。**3.3 V rail側の閾値は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値である**）。**2026-09-08に訂正した。**それ以前は「閾値そのものが未確定」と書いており、[Revision 88](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を反映していなかった。**この項目が引き続きBlockedである理由は閾値の不在ではなく、下記の未観測区間である。****加えて、測定系がESP32自身であることによる未観測区間がある**（`HW-TBD-034`）。**(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
-| (c) 最大定常ripple | 段階A／B-1で各railを単独で、段階Cで合成後を測る。**両者を混ぜない** | **段階を問わず`ADC-5V`／`ADC-3V3`のdivider（10 kΩ／10 kΩ）の実装と検証が要る。**rippleはDMMでは捉えられず、この文書が定める測定手段はADC loggingだけである。**抵抗は入手済みであり**（`hardware-bom.md`の`MEAS-01`）、**残るのは実装と検証である。**段階Cはこれに加えて段階Cのgateが要る | **ESP32側はBlocked。**5 V入力側と3.3 V rail側の下限はいずれも確定しているが（3.3 V railは`3.3 V rail下限の設計判断`節。**2026-09-08に訂正した。**それ以前は「下限が決まらないと不等式を評価できない」と書いており、[Revision 88](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を反映していなかった）、**下限が決まっても、未観測区間があるため測定値から合格を導けない**（`HW-TBD-034`）。**Pi側は対象外**（(a)を要件から外したため。`(a)を要件から外す（2026-09-06、PM決定）`） |
+| (a) Pi入力の最低電圧 | **段階A**（Piを単体でアダプターから起動） | **DMMで直流値を読むだけなら不要**（追加購入も不要）。**`ADC-5V`でdroopまで見るならdividerの実装と検証が要る**（抵抗は入手済み。実装と検証が残る）。**[#247][issue-247]の診断作業としての観測は、以下の合否判定と無関係に行える** | **対象外（2026-09-06、PM決定。復帰条件を満たすまで合否判定なし）。**閾値`HW-TBD-028`(a)を受け入れ試験の要件から外したため（`(a)を要件から外す（2026-09-06、PM決定）`）。復帰条件（可変電源の調達、またはPi Zero W向け一次資料の公開）が満たされない限り、この項目の合否は判定しない |
+| (b) ESP32入力／3.3 Vの最低電圧 | 5 V入力側は**段階B-1**。3.3 V rail側は周辺moduleを足す**段階B-2** | 段階B-1は**不要**。段階B-2は**必要** | **Blocked。**5 V入力側の4.6 Vは**2026-08-15に現物の`U2`のdatasheetによる値になった**ため、部品未確認を理由とするBlockedは解消した（閾値として確定させるかは`HW-TBD-028`で扱う）。**3.3 V rail側の閾値は2026-09-06に確定した**（`3.3 V rail下限の設計判断`節。3.234 V。**条件付きのdatasheet値である**）。**2026-09-08に訂正した。**それ以前は「閾値そのものが未確定」と書いており、[Revision 88][power-budget-history-e7ee26e-revision履歴]を反映していなかった。**この項目が引き続きBlockedである理由は閾値の不在ではなく、下記の未観測区間である。****加えて、測定系がESP32自身であることによる未観測区間がある**（`HW-TBD-034`）。**(a)を要件から外したことによる影響は無い**（(b)は(a)に従属していない） |
+| (c) 最大定常ripple | 段階A／B-1で各railを単独で、段階Cで合成後を測る。**両者を混ぜない** | **段階を問わず`ADC-5V`／`ADC-3V3`のdivider（10 kΩ／10 kΩ）の実装と検証が要る。**rippleはDMMでは捉えられず、この文書が定める測定手段はADC loggingだけである。**抵抗は入手済みであり**（`hardware-bom.md`の`MEAS-01`）、**残るのは実装と検証である。**段階Cはこれに加えて段階Cのgateが要る | **ESP32側はBlocked。**5 V入力側と3.3 V rail側の下限はいずれも確定しているが（3.3 V railは`3.3 V rail下限の設計判断`節。**2026-09-08に訂正した。**それ以前は「下限が決まらないと不等式を評価できない」と書いており、[Revision 88][power-budget-history-e7ee26e-revision履歴]を反映していなかった）、**下限が決まっても、未観測区間があるため測定値から合格を導けない**（`HW-TBD-034`）。**Pi側は対象外**（(a)を要件から外したため。`(a)を要件から外す（2026-09-06、PM決定）`） |
 | (d) 最大transient droopと継続時間 | **段階C**（servo起動過渡を含む）。段階A／B-1では出ない | **必要。**段階Cのgateに加えて、(c)と同じく`ADC-5V`／`ADC-3V3`のdividerの実装と検証が要る（抵抗は入手済み） | **継続時間0は確定している。**ESP32側の深さの下限も(b)のとおり2026-09-06に確定した。**この項目が引き続きBlockedである理由は下限の不在ではなく、sample間・reset中・capture window外の未観測区間があるため、「継続時間0」規則をsampleした測定値から合格にできないことである**（`(c)(d)の導出規則`、`ESP32自身のADCは測定対象から独立していない`、`HW-TBD-034`）。**Pi側の深さは(a)を要件から外したため対象外** |
 | (e) connector／wireの最大温度上昇 | **段階C**。`HW-TBD-022`の残りが揃ってから | **必要** | **Blocked。**経路部品が未選定で、比較対象となるメーカー定義の温度上昇条件が存在しない |
 
@@ -4251,9 +4251,9 @@ rippleはDMMで代替できない。
 |---|---|
 | 段階B-2（B-2a）の3点合計の定常電流 | `段階B-2の測定`の`今の接続のままB-2aとして測る（2026-09-28、ユーザー決定）`の構成 |
 | 段階B-2（B-2b）の3点合計の定常電流 | `B-2b: 外部の3.3 V電源から給電する経路`の手順の測定点 |
-| 段階C（合成給電）の合計電流 | 測定点は#525が定める（`サーボ接続前`の記述が正。ここへ再掲しない）。**`MEAS-01`は5 V往路の線に入れる前提で書く（基板のR20とは別の1本。`MEAS-01`のshuntは5本ある。`hardware-bom.md`の`MEAS-01`行）（`deratingと判定量`は`ingress低側へshuntを入れてESP32 ADCで測る案は採らない`と定める。`GND topology`は`5V ingress GND`をstar pointと同一nodeに置く）。`J5`の手前を選ぶなら、直列に入れる部品とその接続は`PROT-OC-01`（`F1`）の保護の外にある（扱いは`TBD`。方式は#525、評価は#405）。具体の使い方は段階Cの合計電流の測定を持つ[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)で決める（`TBD`）** |
+| 段階C（合成給電）の合計電流 | 測定点は#525が定める（`サーボ接続前`の記述が正。ここへ再掲しない）。**`MEAS-01`は5 V往路の線に入れる前提で書く（基板のR20とは別の1本。`MEAS-01`のshuntは5本ある。`hardware-bom.md`の`MEAS-01`行）（`deratingと判定量`は`ingress低側へshuntを入れてESP32 ADCで測る案は採らない`と定める。`GND topology`は`5V ingress GND`をstar pointと同一nodeに置く）。`J5`の手前を選ぶなら、直列に入れる部品とその接続は`PROT-OC-01`（`F1`）の保護の外にある（扱いは`TBD`。方式は#525、評価は#405）。具体の使い方は段階Cの合計電流の測定を持つ[#525][issue-525]で決める（`TBD`）** |
 
-#### 読みを合否に使える条件（2026-10-26の案、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)）
+#### 読みを合否に使える条件（2026-10-26の案、[#525][issue-525]）
 
 **この条件は案である。人間の承認までは、段階Cの電流の読みを合否に使わない。**
 
@@ -4270,12 +4270,12 @@ rippleはDMMで代替できない。
 | `DT830B`（200 mVレンジ、最小単位0.1 mV） | 無い（`DT830Bの一次資料で分かったこと（2026-08-21）`） | **使えない。**(3)の項に値が置けない |
 | `DSO Shell` | 垂直確度の記載が無い。manualは`DSO150`のもので、現物との同一性が未確認 | **使えない** |
 | Arduino Uno R3のADC | `DS40002061B` `Table 29-15`の絶対確度は2 LSB（**Typ欄の値で、Max欄は空である。保証値ではない**）。**条件は`V_REF`=4 V、`V_CC`=4 V、ADC clock 200 kHzである**（取得日・sha256は`ADCの性能値は`の表の出典） | **使えない。**Unoは`V_CC`が約5 V（USB給電）で、100 mV（1 A）を読むなら内蔵1.1 Vを基準にする。**どちらも条件と一致せず、その条件での絶対確度は記載が無い。**`MEAS-01`を5 V往路へ入れると、両端が5 V付近で、単端のADCは差の100 mVを読めない（`V_REF`=`AV_CC`なら1 LSBは約4.9 mV）。**戻りへ入れる案は採らない**（`GND topology`） |
-| `PSU-BENCH-01`（`SPS-3010V`） | `SPS-3010V`の説明書（ユーザーの写真、2026-10-31）が、表示精度`0.5%+5digit`、表示分解能（電圧0.01 V・電流0.001 A）、CV／CCの変動率とリップルの上限を載せる。測定条件は説明書に無い。[EXP-051](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-051-ベンチ電源psu-bench-01を無負荷と負荷ボードで初めて使いccに入ることを確かめた)（2026-10-31 JST）で、接地なし・出力端子に何もつながない状態の5.00 V出力（本体5.00 V、`DT830B` 5.02 V。**どちらが正しいかは分からない**（`DT830B`の確度が未確認））とCC（0.100 A、3.80 V）を観察した。`SPS-3010M`の値を流用しない | 判定は書かない（`hardware-safety-policy.md`の事実だけの規則。判定は[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)が下す）。`U`の項としての確度の扱いは未決 |
+| `PSU-BENCH-01`（`SPS-3010V`） | `SPS-3010V`の説明書（ユーザーの写真、2026-10-31）が、表示精度`0.5%+5digit`、表示分解能（電圧0.01 V・電流0.001 A）、CV／CCの変動率とリップルの上限を載せる。測定条件は説明書に無い。[EXP-051][experiment-log-720f407-exp-051]（2026-10-31 JST）で、接地なし・出力端子に何もつながない状態の5.00 V出力（本体5.00 V、`DT830B` 5.02 V。**どちらが正しいかは分からない**（`DT830B`の確度が未確認））とCC（0.100 A、3.80 V）を観察した。`SPS-3010M`の値を流用しない | 判定は書かない（`hardware-safety-policy.md`の事実だけの規則。判定は[#525][issue-525]が下す）。`U`の項としての確度の扱いは未決 |
 | ESP32のADC | `MEAS-01`の両端を読む用途として評価していない | **使えない**（既存の方針のとおり、peak captureはこの判定に使わない） |
 
 **結論。**手持ちの機材に、`U`を一次資料の値だけで組める測定器は無い。**段階Cの電流の読みは、現時点では合否に使えない。**`#525`の受け入れ条件「電流の読みの確かさの基準を満たす測定器を決めた」は、手持ちだけでは満たせない。**これは人間の判断が要る事実であり、この節は購入の案を扱わない。**
 
-#### 段階Cで`MEAS-01`を直列に入れている間の電圧の見張り方（2026-10-26の案、[#525](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525)）
+#### 段階Cで`MEAS-01`を直列に入れている間の電圧の見張り方（2026-10-26の案、[#525][issue-525]）
 
 **この節は手順の案であり、確定ではない。段階Cの前に人間の承認が要る。承認までこの手順を実施しない。**
 
@@ -4286,10 +4286,62 @@ rippleはDMMで代替できない。
 - **採らない手順。**`MEAS-01`を短絡して読む手順。短絡の部材は、大電流経路にjumper線を通さない規則（`大電流経路にbreadboard接点とジャンパー線を使わない`）に当たり、付け外しは新しい配線revisionになる（`通電前の配線確認手順`の`確認の方法`）。
 - **採らない。**`DSO Shell`による電圧の目視（確度が未確認）。
 - **停止の閾値の数値は`TBD`。**`U2`の要求（4.6 V、または4.55 V）に、(a)のADCの誤差を足して決める。**(a)のADCの誤差は、条件が一致しないため値が置けない**（上の評価）。
-- **GND topologyとの両立。**`MEAS-01`は5 V往路に入れるため、`GND topology`は変わらない。ArduinoのGNDをESP32のGNDへ落とす影響は、段階B-1の`EXP-003`・`EXP-004`が評価した。**ただし両者は、段階Cのtopology（star pointと`5V ingress GND`の同一node性）の検証ではないと明記している。**その確認は[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)の受け入れ条件が持ち、未確認である。
+- **GND topologyとの両立。**`MEAS-01`は5 V往路に入れるため、`GND topology`は変わらない。ArduinoのGNDをESP32のGNDへ落とす影響は、段階B-1の`EXP-003`・`EXP-004`が評価した。**ただし両者は、段階Cのtopology（star pointと`5V ingress GND`の同一node性）の検証ではないと明記している。**その確認は[#405][issue-405]の受け入れ条件が持ち、未確認である。
 
 ## Revision履歴
 
-[従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴)を参照する。過去の番号・日付・根拠は保持し、
+[従来のRevision履歴][power-budget-history-e7ee26e-revision履歴]を参照する。過去の番号・日付・根拠は保持し、
 重複した93も再採番しない。今後は手動連番を追加せずGitのcommitとIssue／PRで版を識別する。
 部品・配線・実験のrevisionとは別であり、それらの識別は続ける。
+
+[issue-205]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205
+[experiment-log-720f407-exp-012]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-012-m-12001cableのplug側破片を使ったvbusgnd極性判定
+[issue-488]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488
+[issue-445]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445
+[issue-461]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461
+[experiment-log-720f407-exp-019]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧
+[issue-405]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405
+[akizuki-msp2807]: https://akizukidenshi.com/goodsaffix/msp2807.pdf
+[umw-ic-e442437a]: https://www.umw-ic.com/static/pdf/e442437afc9daa185da86486e2bfe8c5.pdf
+[gpio-assignment-history-e7ee26e-revision履歴]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴
+[experiment-log-720f407-exp-015]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し
+[power-budget-history-e7ee26e-revision履歴]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/power-budget-history.md#revision履歴
+[issue-489]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/489
+[issue-451]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451
+[issue-487]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487
+[issue-13]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13
+[issue-994]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994
+[espressif-esp32_technical_reference_manual_en]: https://documentation.espressif.com/esp32_technical_reference_manual_en.pdf
+[issue-996]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996
+[issue-514]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514
+[espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en]: https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf
+[umw-ic-a5e0c99c]: https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf
+[issue-971]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971
+[tbd-register-history-0354a26-hw-tbd-023]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-023
+[experiment-log-720f407-exp-013]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証
+[issue-446]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446
+[pr-174]: https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/174
+[pr-235]: https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/235
+[issue-236]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/236
+[akizuki-g112001]: https://akizukidenshi.com/catalog/g/g112001/
+[akizuki-g114217]: https://akizukidenshi.com/catalog/g/g114217/
+[hardware-bom-history-bfab51e-revision履歴]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴
+[akizuki-2sj334]: https://akizukidenshi.com/goodsaffix/2sj334.pdf
+[issue-912]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/912
+[hardware-safety-policy-af99345-bで済ませるときの条件]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#bで済ませるときの条件
+[akizuki-g111641]: https://akizukidenshi.com/catalog/g/g111641/
+[universal-board-plan-develop]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md
+[issue-525]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525
+[akizuki-mfr]: https://akizukidenshi.com/goodsaffix/mfr.pdf
+[pr-342]: https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/342
+[raspberrypi-raspberry-pi]: https://www.raspberrypi.com/documentation/computers/raspberry-pi.html
+[issue-247]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247
+[issue-3]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3
+[issue-17]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17
+[pr-160]: https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/160
+[experiment-log-720f407-exp-001]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-001-連続streamingの実効sample-rate
+[arduino-A000066-schematics]: https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf
+[arduino-A000066-datasheet]: https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf
+[pr-158]: https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/158
+[experiment-log-720f407]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
+[experiment-log-720f407-exp-051]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-051-ベンチ電源psu-bench-01を無負荷と負荷ボードで初めて使いccに入ることを確かめた
