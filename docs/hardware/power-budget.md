@@ -279,7 +279,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - **`XPT2046`の電流。**次は、`IdleTouch`を持つbuildのすべてに当てる（`no-touch-487`のほか、`bringup-display-13`か`face-21`を含む構成。[firmwareのREADME](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の`build構成と通電`）。
   - `IdleTouch`は`XPT2046`へ何も送らないので、`CS`がhighでもreferenceがonのままでありうる。資料にある値は、780 µA（内部参考on、代表値）と、`PD0`＝0を書くまでの約20 µAだけで、3.3 Vでの値は無い（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`・`Reset／起動sequence`）。power-downの3 µAは、`DCLK`などを`IOVDD`にした条件の値なので当てない。
   - 通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる。`DISP-01`追加接続の手順の条件(7)の承認とは別である。
-  - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**`T_CS`を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
+  - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**touchの5本をつながない、`DISP-01`追加接続の手順の手順1の配線も、これに当たる。`T_CS`を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
 - **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下、10、11の記録の形だけを当てる。
 - **`led-no-touch-514`を併せたbuild。**`R5`の先の短絡で、`U2`の`TSD`までの余裕が約9 ℃から約5.2 ℃になる（`XPT2046`の電流を含まない）。承認（2026-10-12）と前提の配線は、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
 
