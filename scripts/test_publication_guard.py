@@ -395,6 +395,56 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
+    def test_claude_hook_asks_about_spellings_that_cannot_be_checked(self):
+        """merge・close・reopen の、確かめられない書き方は人に聞く。値が見つかれば止める。"""
+        value = private_address()
+
+        def decided(command):
+            result = self._hook(command)
+            self.assertEqual(result.returncode, 0)
+            self.assertNotIn(value, result.stdout + result.stderr)
+            if not result.stdout:
+                return None, ""
+            output = json.loads(result.stdout)["hookSpecificOutput"]
+            return output["permissionDecision"], output["permissionDecisionReason"]
+
+        def asked(command, reason):
+            with self.subTest(command=command.replace(value, "VALUE")):
+                decision, text = decided(command)
+                self.assertEqual(decision, "ask")
+                self.assertIn(reason, text)
+
+        # 値で止まらない語は、長さによらず人に聞く。
+        for command in ("gh pr close 5 -dcsafe", "gh pr merge 5 -sd", "gh issue close 5 -csafe",
+                        "gh pr close 5; ls -rt", f'gh pr close 5 -dddc"{value}"',
+                        f'gh pr close 5 -ddddc"{value}"'):
+            asked(command, "`-` と英字で始まる3字以上の語")
+        for command in (f'gh pr close 5 -c"{value}"', f'gh pr close 5 -ddc"{value}"'):
+            with self.subTest(command=command.replace(value, "VALUE")):
+                self.assertEqual(decided(command)[0], "deny")
+        for command in ("gh issue close 5 --comment '- done'", "gh issue close 5 --comment -5度"):
+            with self.subTest(command=command):
+                self.assertEqual(decided(command), (None, ""))
+        self.assertEqual(
+            decided(f'gh pr close 5 -dcsafe ; gh issue close 6 --comment "{value}"')[0], "deny")
+        # merge の本文の file は、値が見つからなくても人に聞く。
+        merge = "gh pr merge 5 --squash --subject safe"
+        with tempfile.TemporaryDirectory() as directory:
+            clean, flagged = Path(directory) / "clean.txt", Path(directory) / "body.txt"
+            clean.write_text("safe")
+            flagged.write_text(value)
+            for option in ("--body-file ", "--body-file=", "-F "):
+                asked(f"{merge} {option}{clean}", "同じ物かは確かめていない")
+            asked(f"{merge} --body-file {clean} --subject -F", "同じ物かは確かめていない")
+            asked(f"{merge} -F{clean}", "`-` と英字で始まる3字以上の語")
+            for command in (f"{merge} --body-file {flagged}", f"{merge} --body-file={flagged}",
+                            f"{merge} -F {flagged}", f"{merge} -F{flagged}",
+                            f"{merge} -F{directory}/missing.txt", f"{merge} -F-",
+                            # 聞く形があっても、後ろの gh の値で止める。
+                            f'{merge} -F {clean} ; gh issue comment 6 --body "{value}"'):
+                with self.subTest(command=command.replace(value, "VALUE")):
+                    self.assertEqual(decided(command)[0], "deny")
+
     def test_claude_hook_checks_merge_messages_and_state_change_comments(self):
         """merge の件名・本文と、close・reopen に付けるコメントも走査する。"""
         value = private_address()
@@ -433,12 +483,11 @@ class PublicationEntrypoints(unittest.TestCase):
                     for text in values:
                         self.assertNotIn(text, result.stdout + result.stderr)
             # 値が無ければ通す。文を渡さない呼び出しと、後ろに別の command が続く形も通す。
-            for command in (f"gh pr merge 5 --squash --subject safe --body-file {clean}",
-                            "gh pr merge 5 --squash --subject safe --body safe",
+            for command in ("gh pr merge 5 --squash --subject safe --body safe",
                             "gh pr merge 5", "gh pr merge 5 --auto --squash",
                             "gh issue close 5", "gh issue close 5 --reason completed -c safe",
                             "gh issue reopen 5", "gh pr close 5 --delete-branch", "gh pr reopen 5",
-                            "gh pr close 5; ls -rt", "gh pr close 5 2>&1"):
+                            "gh pr close 5; ls", "gh pr close 5 2>&1"):
                 with self.subTest(command=command):
                     result = self._hook(command)
                     self.assertEqual(result.returncode, 0)

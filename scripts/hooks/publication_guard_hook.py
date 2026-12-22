@@ -6,8 +6,8 @@ interactive editors, browser posts, and other clients need the manual command.
 Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
 early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
 in `command_line.unreadable_command_reason`).
-For commands that also run without text, every argument word is scanned. If the shell may expand
-a word, the expanded content is not scanned and the user is asked.
+For commands that also run without text, every argument word is scanned, and the user is asked
+about spellings that cannot be checked (`_uncheckable`).
 """
 
 import json
@@ -184,11 +184,22 @@ def _texts(args: list[str]) -> list[str] | None:
     return None
 
 
-def _may_expand(args: list[str]) -> bool:
-    """引数の語をすべて走査する command に、shell が展開しうる語があるかを返す。"""
+def _uncheckable(args: list[str]) -> str | None:
+    """引数の語をすべて走査する command に、確かめられない書き方があれば、人に聞く理由を返す。"""
     args = command_line.skip_global_options(args, "gh")
-    return (command_line.gh_command_head(args) in OPTIONAL_TEXT_COMMANDS
-            and any(_EXPANDABLE.search(arg) for arg in args[2:]))
+    head = command_line.gh_command_head(args)
+    if head not in OPTIONAL_TEXT_COMMANDS:
+        return None
+    if any(_EXPANDABLE.search(arg) for arg in args[2:]):
+        return ("展開される字があり、走査できない。展開された後の字は検査していない。"
+                "展開を使わずに書くか、本文を file で渡す。")
+    if any(re.match(r"-[A-Za-z].", arg, re.DOTALL) for arg in args[2:]):
+        return ("`-` と英字で始まる3字以上の語があり、確かめられない。"
+                "短い option は1字ずつ分け、値との間に空白を置いて書く。")
+    if head[1] == "merge" and any(arg == "-F" or arg.split("=", 1)[0] == "--body-file"
+                                  for arg in args[2:]):
+        return "本文の file が、送られる本文と同じ物かは確かめていない。送る本文を人が確かめる。"
+    return None
 
 
 def main() -> int:
@@ -199,7 +210,7 @@ def main() -> int:
     command = command_line.command_from(payload)
     if command is None:
         deny("Publication scan hook command cannot be read")
-    may_expand = False
+    uncheckable = None
     # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
     try:
         for args in command_line.invocations(command, "gh"):
@@ -207,7 +218,7 @@ def main() -> int:
             if texts is None:
                 continue
             # すべての gh を走査してから ask にする。先に ask で終えると、後ろの gh の値を見落とす。
-            may_expand = may_expand or _may_expand(args)
+            uncheckable = uncheckable or _uncheckable(args)
             config = load_config(ROOT)
             print("Publication scan: generic patterns checked; " +
                   (f"{len(config.entries)} local entries checked."
@@ -220,10 +231,7 @@ def main() -> int:
                          ". The detected value is hidden; run scripts/check_publication.py on the body.")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
-    reason = command_line.unreadable_command_reason(command)
-    if reason is None and may_expand:
-        reason = ("展開される字があり、走査できない。展開された後の字は検査していない。"
-                  "展開を使わずに書くか、本文を file で渡す。")
+    reason = command_line.unreadable_command_reason(command) or uncheckable
     if reason:
         decide(reason, "ask")
     return 0
