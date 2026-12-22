@@ -6,11 +6,11 @@ Raspberry Pi Zero W で OS、ABI、Rust host を確かめ、native build でき�
 
 ## 1. BoardとOSの記録
 
-[適用してよい条件](../toolchains/raspberry-pi-rust-toolchain.md#arm-unknown-linux-gnueabihf-を適用してよい条件) の表の確認手段を実行し、[Version Record Template](../toolchains/version-record-template.md) へ記録する。公開する前に hostname、username、IP address などを除く。
+[適用してよい条件](../toolchains/raspberry-pi-rust-toolchain.md#arm-unknown-linux-gnueabihf-を適用してよい条件) の表の条件 1〜7 の確認手段を実行し（条件 8 は 3 節で確かめる）、[Version Record Template](../toolchains/version-record-template.md) へ記録する。公開する前に hostname、username、IP address などを除く。
 
 ### float ABIの判定
 
-先に `getconf LONG_BIT` が `32` であることを確認する。次をすべて実行し、結果を突き合わせる。**権威的なのは `readelf -h` の `Flags:` である。**
+先に `getconf LONG_BIT` が `32` であることを確認する。`readelf` が無ければ、先に 2 節の `binutils` を導入する。次をすべて実行し、結果を突き合わせる。**権威的なのは `readelf -h` の `Flags:` である。**
 
 ```sh
 dpkg --print-architecture

@@ -12,12 +12,13 @@
 2. **サーボは接続しない**（plug を抜く）。`PSU-BENCH-01` は電源プラグを抜いたままにする。ESP32 は端末の USB から給電する（電流は測らない）。
 3. **この build は、そのままでは通電しない。**次をすべて満たす。正本は [Power Budget](../hardware/power-budget.md) の `touchを読まない製品build（no-touch-487）の通電の条件` と、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方) の「値の決め方」である。
    - 所有者が1件ごとに受け入れた通電（「値の決め方」）を、通電の前に得る。`DISP-01` 追加接続の手順の条件(7)の承認は、それとは別に要る。
-   - `T_CS` を挿した配線に限る。挿さない配線は、受け入れの対象にならない。EXP-065 の配線が `T_CS` を挿したものかは記録に無く、確かめていない。
+   - `T_CS` を挿した配線に限る。挿さない配線は、受け入れの対象にならない。EXP-065 の配線が `T_CS` を挿したものかは記録に無く、確かめていない。通電の前に目視し、挿していなければ窓を始めない。
    - この窓で足す操作（EN ボタン、信号線の抜き差し、USB の抜き差し、センサーの線の抜き差し）を、承認の問いに含める。
    - **意図的な fault injection と回路変更後の試験は、人間が立ち会い、電源を遮断できる状態で行う**（Hardware Safety Policy §7）。
 4. **Pi link をつなぐ試験として、所有者の承認が窓ごとに別に要る**（[GPIO Assignment](../hardware/gpio-assignment.md) の `信号線をつないでよい条件` の 3）。**この runbook は承認の代わりにならない。**
 5. **配線は、サーボの plug を抜くことを除き、[EXP-065](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-065-窓c製品-buildno-touch-487を-pi-とつなぎ743-のコメントの見た目と751-の揺れの検出と温湿度の報告を見た) と同じ構成から変えない。**サーボの plug は電源を切った状態で抜く。Pi との UART と GND の線を変えたら、通電前の確認をやり直す（`信号線をつないでよい条件` の 6）。センサーの信号線の抜き差し（手順 5）は、挿し先の目視と記録した位置との照合を行う。**それがセンサーの線の通電前の確認として足りるかを示す正本は確かめていない**ため、手順 5 を承認の問いに含め、人間が決める（立ち会いは Hardware Safety Policy §7）。
 6. **Pi の `deskcatd` は 1 つだけ動かす。**Pi を再起動すると `deskcatd` service が自動で起動し、serial を取り合う。`link_stress.py` を使う前に `sudo systemctl stop deskcatd` する。
+7. **証拠は repository の外に置く**（ESP32 の log は MAC を含みうる）。記録に device 名、個人 path、SSID を残さない。
 
 **危険、異音、発熱、異臭、LCD の異常を認めたら、試験を止める**（AGENTS.md）。止めるときは電源を切る。
 **ESP32 の USB を抜くときは、先に信号線を ESP32 側で外す**（次節 A）。同じ操作を繰り返さず、log と reset reason を保存し、
@@ -39,7 +40,7 @@
 
 ## 3. 何を見れば合否が決まるか
 
-ESP32 の `status.protocol` の counter は、**今の firmware では増えない（常に 0）。**拒否は UART0 の log にだけ出て、Pi へは返らない
+ESP32 の `status.protocol` の counter は、**今の firmware では増えない（常に 0）。**拒否の分類は UART0 の log だけで、`get_status` で Pi へ返らない
 （`firmware/esp32/src/pi_link.rs` の module doc、`health.rs`）。Pi 側の counter は `deskcatd` が**終了するときだけ**
 1 行ずつ出す（`終了する:`、`session:`、`peer:`、`daemon:`）。
 
@@ -87,7 +88,7 @@ ESP32 の `status.protocol` の counter は、**今の firmware では増えな�
 
 ### 手順 1: 基線
 
-1. 承認を確認し、サーボの plug が抜けていることを目視する。
+1. 承認を確認し、サーボの plug が抜けていることと、`T_CS` が挿さっていること（前提 3）を目視する。
 2. 両方の電源を入れてから信号線をつなぐ（`信号線をつないでよい条件` の 2、6）。
 3. ESP32 が `reset_reason=power_on` と `servo=not_driven` を出し、`deskcatd` が session を確立し、B3 を叩いて
    `tapped_received` が出ることを確かめる。**ここで 5 分、log を取る**（基線の health 行：`overrun_ticks`、
