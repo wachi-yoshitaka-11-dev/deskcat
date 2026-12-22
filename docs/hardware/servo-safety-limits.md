@@ -8,9 +8,7 @@
 - サーボにはESP32の電源pinではなく、外部電源経路を使用する。
 - ESP32とサーボ電源のGNDを意図的に共通化する。
 - ESP32はRaspberry Piから独立して、hard motion limitを強制する。
-- AIが生成したcommandやdebug commandでもhard limitを迂回できない。**`bench-servo-test-17`
-  featureによる単発bench試験は、この規則が禁じる迂回に該当する（[承認の状態](#承認の状態)参照）。**
-  **2026-09-28追記: 初回駆動の方法はユーザーが決めた（[承認の状態](#承認の状態)の項目6）。**
+- AIが生成したcommandやdebug commandでもhard limitを迂回できない。
 - 初回動作では負荷を外すか、意図的に狭い安全範囲を使用する。
 
 ## サーボ識別情報
@@ -23,17 +21,17 @@
 |---|---|---|
 | メーカー | TowerPro | 現物ラベル（`TOWER PRO Micro servo 9g SG90`）。[HW-TBD-006](tbd-register.md)で解決済み |
 | 正確なmodel／suffix | SG90 | 同上 |
-| データシートrevision | **公式のdatasheet PDFは無い。**一次資料は公式製品ページの仕様表だけである（[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。revision表記なし）。従来引いていた[Soldered_101246.pdf](https://www.mouser.com/catalog/specsheets/Soldered_101246.pdf)は**TowerPro発行と確認できず、取得もできない**（2026-08-24。正はBOM） | メーカーの製品ページ |
-| 定格電圧範囲 | 4.8–6 V | **Digital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来する。**仕様表の記載は`Operating voltage: 4.8v`だけで、Analog側ページは`Reviews (0)`である。**上限の扱いは[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)が持つ。****なお同名の3品目`SG90 360 degree`は仕様表が`Operating voltage: 4.8v-6V`を載せており、どの品かによって仕様表の裏付けの有無が変わる**（連続回転で寸法も異なるため別物の可能性が高い）。**2026-08-28に現物の高さを実測した（[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。27 mm）。**`23×12.2x29mm`（Digital／Analog）側に近く、`23×12.5x22mm`（360 degree）とは5 mm差があるため、**`SG90 360 degree`ではないと判定した。**`Digital`と`Analog`は寸法が同一で、この実測では分離できない。未確定のまま残る。**5 V（`M-12001`）で使うことは[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。この表では決めない**（2026-08-24。正はBOM） |
+| データシートrevision | **公式のdatasheet PDFは無い。**一次資料は公式製品ページの仕様表だけである（[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。revision表記なし。正はBOM） | メーカーの製品ページ |
+| 定格電圧範囲 | 4.8–6 V | **Digital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来する**（正はBOM）。上限の扱いは[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)が持つ。**5 V（`M-12001`）で使うことは[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（2026-12-02）。この表では決めない** |
 | 無負荷電流 | **TBD** | 測定（**一次資料に記載が無い**。正はBOM） |
-| 動作電流 | **TBD**（0.5–2 Aと負荷依存で幅が広い。**`データシート値`という表記を2026-08-24に外した。**この値もDigital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来する（Analog側は`Reviews (0)`）。**値は変えていない。**確定は`HW-TBD-010`／`011`の範囲である） | 測定（**一次資料に記載が無い**。正はBOM） |
+| 動作電流 | **TBD**（0.5–2 Aと負荷依存で幅が広い。この値もDigital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来する（Analog側は`Reviews (0)`）。確定は`HW-TBD-010`／`011`の範囲である） | 測定（**一次資料に記載が無い**。正はBOM） |
 | Stall／peak電流 | **TBD**（実測必須。[HW-TBD-010／011](tbd-register.md)、`power-budget.md`測定計画） | 測定（**一次資料に記載が無い**。正はBOM） |
-| 制御logic要件 | **TBD**（ESP32のGPIOは3.3 V。SG90のlogic閾値を現物確認するまで確定しない）。**2026-08-24に、一次資料にlogic閾値の記載が無いことを確認した**（Digital／Analog両ページ）。**したがって3.3 V driveの可否をこの資料では判定できない。**level shifterの要否も決まらない | **一次資料に記載が無い**（[tbd-register HW-TBD-026](tbd-register.md)） |
-| PWM周期／rate | **TBD**（50 Hzが一般値だが、この表の確定値として採らない）。**2026-08-24に、一次資料に記載が無いことを確認した。**50 Hzは出所を持たない | **一次資料に記載が無い**（[tbd-register HW-TBD-026](tbd-register.md)） |
-| 許容最小pulse | **TBD**。**2026-08-24に、一次資料に記載が無いことを確認した** | **一次資料に記載が無い。**残るのは無負荷試験（[tbd-register HW-TBD-026](tbd-register.md)） |
+| 制御logic要件 | **TBD**（ESP32のGPIOは3.3 V。SG90のlogic閾値を現物確認するまで確定しない）。一次資料にlogic閾値の記載が無く（Digital／Analog両ページ）、**3.3 V driveの可否をこの資料では判定できない。**level shifterの要否も決まらない | **一次資料に記載が無い**（[tbd-register HW-TBD-026](tbd-register.md)） |
+| PWM周期／rate | **TBD**（50 Hzが一般値だが、この表の確定値として採らない）。50 Hzは出所を持たない | **一次資料に記載が無い**（[tbd-register HW-TBD-026](tbd-register.md)） |
+| 許容最小pulse | **TBD** | **一次資料に記載が無い。**残るのは無負荷試験（[tbd-register HW-TBD-026](tbd-register.md)） |
 | Neutral pulse | **TBD** | Calibration |
-| 許容最大pulse | **TBD**。**2026-08-24に、一次資料に記載が無いことを確認した** | **一次資料に記載が無い。**残るのは無負荷試験（[tbd-register HW-TBD-026](tbd-register.md)） |
-| Dead band width | **1 us**（`SG90 Digital`／`SG90 Analog`の両ページ共通）。**確定した運用値ではない。****同名の3品目`SG90 360 degree`については確認していない。**この`1 us`は2品の仕様表だけを出所とし、**3品目は2026-08-28の実測（27 mm、[Issue #257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)）で除外できたが、`Digital`と`Analog`の分離はできていないため、variantに依存しない値として扱わない**（[tbd-register HW-TBD-026](tbd-register.md#hw-tbd-026)）。一次資料が示す制御信号の電気仕様であり、**許容pulse幅範囲の代わりにならない**（範囲の内側の分解能に当たる量である）。**この値だけでpulse幅範囲を導かない** | 公式製品ページの仕様表（[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。2026-08-24取得）。**正は[tbd-register HW-TBD-026](tbd-register.md)である**（`SERVO-01`にはこの項目を載せる列が無い） |
+| 許容最大pulse | **TBD** | **一次資料に記載が無い。**残るのは無負荷試験（[tbd-register HW-TBD-026](tbd-register.md)） |
+| Dead band width | **1 us**（`SG90 Digital`／`SG90 Analog`の両ページ共通）。**確定した運用値ではない。**この`1 us`は2品の仕様表だけを出所とし、**`Digital`と`Analog`の分離はできていないため、variantに依存しない値として扱わない**（[tbd-register HW-TBD-026](tbd-register.md#hw-tbd-026)）。一次資料が示す制御信号の電気仕様であり、**許容pulse幅範囲の代わりにならない**（範囲の内側の分解能に当たる量である）。**この値だけでpulse幅範囲を導かない** | 公式製品ページの仕様表（[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。2026-08-24取得）。**正は[tbd-register HW-TBD-026](tbd-register.md)である**（`SERVO-01`にはこの項目を載せる列が無い） |
 
 **modelは確定したが、駆動条件はまだ確定していない。**上表で`TBD`が残る項目は、
 一般的なhobby servoの値やdatasheetの代表値を確定値として使用しない。
@@ -74,17 +72,6 @@ Software可動域は、明示的なmarginを設けて機械的可動域の内側
 | 最大duty cycle（一定時間窓あたりの動作時間比） | TBD | TBD | 温度／電流試験。[HW-TBD-020](tbd-register.md) |
 | 秒あたり受理motion command数 | TBD | TBD | 動作・温度試験。[HW-TBD-020](tbd-register.md) |
 | Command timeout | TBD | TBD | Protocol／fail-safe試験。[HW-TBD-020](tbd-register.md) |
-
-この表は、[Hardware Safety Policy](../governance/hardware-safety-policy.md)が
-Firmwareへ強制を要求する制限のうち、**数値と受理上限**に対応する。
-policy側のその種の項目がこの表に無い状態を作らない。無いと、強制すべき値が
-定義もされず追跡もされないまま残る。
-
-policyが要求する**挙動**（拘束・過負荷時の停止、通信断時の動作、
-resetとdriver故障時の動作）はこの表の対象外であり、それぞれ
-「[拘束（stall）と過負荷](#拘束stallと過負荷)」「[通信断時動作](#通信断時動作)」
-「[起動時とdriver故障時の動作](#起動時とdriver故障時の動作)」と有効化ゲートで扱う。
-数値の行として重複させない。
 
 Runtime設定では、動作をより保守的にしてよい。Firmwareへcompileするか安全にprovisionしたhard configurable boundを超えてはならない。
 
@@ -230,19 +217,6 @@ heartbeat方式やstale commandの拒否条件、runtime faultの報告形式が
 **列挙したIDを解決するには、その前提となるIDも解決している必要がある。**
 ここに現れないIDでも、台帳の依存を辿って未解決であれば、ゲートは通らない。
 
-`HW-TBD-010`と`HW-TBD-011`は、[Hardware Safety Policy](../governance/hardware-safety-policy.md)が
-Firmwareの必須制限として要求する値（calibration済みの最小・neutral・最大位置、
-最大角速度、最大角加速度）そのものである。これらが未確定なら、
-強制すべき制限値が存在しないまま出力を有効にすることになる。
-
-`HW-TBD-007`と`HW-TBD-009`は電源側の条件である。サーボは基板より大きな電流を引くため、
-供給能力とbackfeed経路が未確定のまま出力を有効にすると、brownoutでESP32がresetし、
-その瞬間のGPIO状態でサーボが動く。servo modelだけを確定しても防げない。
-
-`HW-TBD-020`は実行時の安全制御そのものである。他が解決しても、これらが未定であれば、
-機構が拘束されたまま最大torqueを出し続ける状態を止められない。
-field単位の正は[TBD台帳](tbd-register.md)に定義しており、一部だけの解決でcloseしない。
-
 加えて、初回動作時は次を満たす。
 
 - 負荷を外すか、意図的に狭い安全範囲を設定する
@@ -250,8 +224,6 @@ field単位の正は[TBD台帳](tbd-register.md)に定義しており、一部�
 
 この文書の状態`Blocked`は、**有効化ゲートが閉じていること**を表す。
 個別の`TBD`は先に解決してよく、その進捗は[TBD台帳](tbd-register.md)を正とする。
-ゲートは、列挙したすべての依存が解決するまで閉じたままとする。
-ゲートの状態と個別項目の状態を同じ記述で扱わない。
 
 ### 測定のための駆動（承認の状態の項目6）
 
@@ -262,7 +234,7 @@ field単位の正は[TBD台帳](tbd-register.md)に定義しており、一部�
 駆動してよいのは、次をすべて満たすときだけである。
 
 - **電源:** 項目6の(a)の構成（`M-12001`を試験の間だけservo専用にし、予備の`MF-R135`を直列に入れる。Piは外す。ESP32はPCのUSBから給電する。servo電源の経路は端子台と線材で組み、breadboardとjumper wireを使わない（#18の段0・段1は、servoのplugへ行く2本のjumper wireとシャントだけを除く。段2は`PSU-BENCH-01`の CC の間に限り同じ。servo の plug とその2本の jumper wire の間の延長のジャンパ線も、この確かめの例外に含める。理由は [Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方) の値の決め方の2つ目の箇条（servo の plug に挿す jumper wire）による〔段2の`jumper wire の例外`の箇条の末尾〕。breadboardは通さない。[#18の校正（案）](#18の校正案)の段0の2と[#18の段2（案）](#段2頭を付けずに決めた範囲の内側で動かす)））。
-- **build:** 測定用のbuildだけを使い、**Piとの通信linkを持たない。**初回（#17）は、1回の起動で1 commandだけを出し、動作角を狭い仮の制限でclampし、露出時間の後にdutyを0へ戻し、NVSのlatchで再実行を止めるbuildを使う（下の`初回動作の実行手順`の`build`と`単発動作`）。**#18の校正と#19の実機limiter試験で使うbuild（複数のcommandやlimiterを通す駆動）は、その動作と仮の制限をこの文書に書いたうえで、その回の実行承認で範囲を決める。**（#18の分の動作と仮の制限の案は[#18の校正（案）](#18の校正案)。承認していない。）firmwareの変更と`compile_error!`の扱いは、項目5の、外す注記を挙げた段落（「再開の条件は、この節では定めない。」で始まる段落）とその後の2026-09-30追記の手順に従う別のPull Requestで行う（2026-10-13に行った。[承認の状態](#承認の状態)の項目6の(b)の記録）。
+- **build:** 測定用のbuildだけを使い、**Piとの通信linkを持たない。**初回（#17）は、1回の起動で1 commandだけを出し、動作角を狭い仮の制限でclampし、露出時間の後にdutyを0へ戻し、NVSのlatchで再実行を止めるbuildを使う（下の`初回動作の実行手順`の`build`と`単発動作`）。**#18の校正と#19の実機limiter試験で使うbuild（複数のcommandやlimiterを通す駆動）は、その動作と仮の制限をこの文書に書いたうえで、その回の実行承認で範囲を決める。**（#18の分の動作と仮の制限の案は[#18の校正（案）](#18の校正案)。承認していない。）
 - **負荷:** 初回は無負荷（ホーンを外す）。頭を載せる駆動（#18の校正）は、その回の実行承認で範囲を決める。
 - **監視:** 人間が立ち会い、`M-12001`を直ちに抜ける状態を保つ。無人で続けない。停止基準は`初回動作の実行手順`の`停止基準`に従う。
 
@@ -371,13 +343,6 @@ recovery／reconnect動作は`HW-TBD-018`の範囲に含める。fail-safe seque
 確定して`HW-TBD-018`をcloseすると、**復帰時の再有効化条件が持ち主のないまま残り**、
 サーボ出力のゲートを素通りする。断の検知、断時の動作、復帰時の動作の3つが揃うまでcloseしない。
 
-`hardware-safety-policy.md` §8は、断の検知だけでなく、検知後に取る動作の確定も要求している。
-断を検知できても取るべき動作が未定であれば、fail-safeは成立しない。
-検知手段だけが決まった状態を、出力有効化の条件として扱わない。
-
-有効化条件の全体は「[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)」を参照する。
-この節の3項目だけを満たしても、有効化してよいことにはならない。
-
 再接続後に古いrelative-motion commandを再実行してはならない。
 
 ## 緊急停止
@@ -415,69 +380,19 @@ recovery／reconnect動作は`HW-TBD-018`の範囲に含める。fail-safe seque
 各step、firmware側のdoc comment、commit message）は状態を再掲せず、この節を
 参照する。状態が変わったら、この節だけを更新する。
 
-1. **2026-09-22、ユーザーがこの手順1回分に限り承認した**（[Issue #17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）。
-2. **ただし、この承認は次の3点を明示せずに得たものだった（PMの不備）。**
-   - [Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)と
-     [AGENTS.md](../../AGENTS.md)が禁じる「debug経路によるservo安全制限の迂回」に、
-     この試験が該当すること。
-   - §6が要求する「電流制限を設定でき十分な定格を持つ電源」が、この試験に無いこと。
-   - SG90のstall電流はメーカー資料に無く`TBD`であり、承認依頼文にあった
-     「0.5–2 A」は動作電流の目安であって、stall電流ではないこと。
-3. **2026-09-22、上記3点に加えて次の点を明示した再確認を送った。**この再確認は
-   Issueやpull requestのcommentではなく、この変更（PR）を作成したAI session と
-   ユーザーとの対話の中で直接行った。全文の記録は、この節と、この変更を含む
-   commitおよびpull requestが持つ。
-   - 品種（TowerPro SG90のDigital／Analog）を識別していないこと。
-   - サーボの機械的な真の中心位置（neutral）は未計測であり、firmwareが使う
-     「90度を中央とする」は規約上の仮定にすぎないこと。
-   - PWMの周波数・パルス幅の範囲は、メーカー資料に記載が無いため一般的な
-     hobby servoの慣行値を使っていること。
-   - サーボの電源をRaspberry Piと同じM-12001から分岐する**構成自体**は
-     2026-08-05に人の判断として確定済みだが（[hardware-bom.md](hardware-bom.md)
-     `PSU-SERVO-01`の[Revision 5](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)）、分岐点の接続部材と上流の過電流保護部品
-     （`PROT-OC-01`）の物理的な実装・検証状況は、下記残余riskのとおり
-     `通電前の現物確認`まで確認できないこと。
-4. **ユーザーから、承認の回答を得た。**この回答は2026-09-22の当初承認
-   （上記1）の範囲（本手順1回分に限る、単発command、繰り返しなし）を変えずに、
-   その不備（上記2）を補うものである。**以後、この節の状態は「進めてよい」として
-   扱う。**この状態は、`単発動作`が1回実行されるか、`停止基準`により中止される
-   まで有効であり、実行後は再び`再武装`と改めての承認が要る（`再武装`step参照）。
-   結果が「進めてよい」でなくなった場合、`gate確認`は実行の承認を出さない。
+項目1〜5（置き換わった判断の記録）は、[`59283d8a`の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/59283d8a09606a87664814f334f9cc5a7ba4c280/docs/hardware/servo-safety-limits.md#承認の状態)にある。番号6は、ほかの文書とcodeが指すので変えない。
 
 **gate自体（[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)）は
-開いていない。**上記の承認は、gateの「次の`TBD`が**すべて**解決するまでサーボ出力を
-有効にしない」という原則に対する例外としてユーザーが個別に認めたものであり、
-gate表のいずれの行も解決していない。動かなかった場合、再試行する場合は、
-そこで止めて改めてこの節の状態を
-更新する。
+開いていない。**
 
-5. **2026-09-25、[#474](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/474)により、この節の状態を「進めてよい」から「実行しない」へ改めた。**PMと作業セッションの判断であり、ユーザーが承認した。承認はIssueやpull requestのcommentではなく、この変更（PR）を作成したAI sessionとユーザーとの対話の中で得た。承認を求めたときに示したのは、下の2つの理由（短絡、循環）と、`AGENTS.md`とHardware Safety Policyを変えずにfeatureを`compile_error!`で塞ぐことである。flash済みのESP32についての注意と再開の手順は、承認の後にこの変更のreviewで足した。記録は、この節、#474の本文、この変更を含むcommitとpull requestが持つ。**上の1〜4の記録は書き換えていない。**
-
-   この例外は規則と整合させられないと判断した。理由は2つある。
-   - **5項目の短絡と両立しない。**[Hardware Safety Policy](../governance/hardware-safety-policy.md)の`安全要件の5項目`の`短絡`の行は、`PROT-OC-01`が入るまで故障電流を制限するものが経路に無く、connectorと線材の発熱は秒から分のorderで進むため「人が読み取って電源を落とすのでは止まらない」と定める。この試験は、`PROT-OC-01`が経路に入っているかを`通電前の現物確認`で記録するだけで、結果にかかわらず進む（下の`決定事項`）。入っていなければ、故障電流への備えは人間の手動遮断だけになる（下の残余riskの「この試験には、故障電流を制限する手段が無い。」）。**1〜4の承認時に示した点に、この衝突は含まれていない**（項目2は§6の電流制限電源が無いことを、項目3は`PROT-OC-01`の実装状況が未確認であることを示したが、そのとき人の遮断では止まらないという`短絡`の行の定めは示していない）。`PROT-OC-01`が入っていることを条件に足すと、上の1〜4で承認された手順（結果にかかわらず進む）とは別の手順になり、その承認の範囲を超える。
-   - **例外を規則に書く道も取れない（前提が循環する）。**PR #471のreviewは、承認の記録だけでは迂回を禁じる規則が変わらないと指摘した。規則に例外として書くことを先に検討した（#474）。[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)は、`HW-TBD-010`を含む全行が解決するまでservo出力を有効にしないと定める。この試験は`HW-TBD-010`の実測に着手する最初のstepである（下の`初回動作の実行手順`）。`010`は`026`を含む項目にBlockedされ、`026`に残るのは無負荷試験を要する範囲である（[TBD台帳](tbd-register.md)の各行）。そのため、gateを満たすまで待つ形に書くと例外は一度も使えず、使える形に書くとgateと5項目（上の短絡）を外す規則になる。**`PROT-OC-01`を条件に足しても、この循環は解けない。**
-
-   `bench-servo-test-17` featureは、有効にするとcompileが止まる形で塞いだ（`firmware/esp32/src/main.rs`の`compile_error!`）。**`compile_error!`が止めるのは、これからのbuildだけである。**`bench-servo-test-17`付きbuildを一度flashしたESP32は、NVSに実行済みflagが無ければ次の起動で試験を実行する（`run_servo_bench_test`のdoc）。[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)に、同featureを付けたbuildをflashした記録は無い。flashしたESP32があれば、servoの外部5 V電源を入れる前に既定buildを書き込む。同featureを付けて以前buildした成果物（ELF）が残っていても、書き込まない。
-
-   codeとfeatureの定義は、再開するときの出発点として残す。**ただし`#[cfg(feature = "bench-servo-test-17")]`の付いたcode（`run_servo_bench_test`等）は、この間どのbuildも成功せず、既定buildとCIの型検査・lint・buildはこのcodeに届かない（届くのは`cargo fmt`の構文検査だけである）。壊れても気づきにくい。**再開するときに確かめる。
-
-   **再開の条件は、この節では定めない。**[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)は`HW-TBD-010`（監視下calibration）を含む全行の解決を求めるが、`010`の実測にはservo出力が要る。**gateと5項目の範囲で最初の駆動をどう行うかは未決であり、[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)が扱う。**`PROT-OC-01`の実装（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）は、その前提の1つである。再開するには、この節の状態を改め、`main.rs`の#474の`compile_error!`を外し、#474の`compile_error!`で止まることを述べた注記を外す変更が要る。**`pi-protocol-mode`との排他の`compile_error!`とその注記は残し、#474に触れた括弧書き・文だけを外す。**外す注記は、`firmware/esp32`の`Cargo.toml`・`README.md`・`src/main.rs`・`src/servo.rs`のものと、この文書の`確定しているproject規則`・`build`stepへの2026-09-25追記である。**この項目5、残余riskへの2026-09-25追記、[Revision 28](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/servo-safety-limits-history.md#revision履歴)は記録として残す。**これらの注記は承認の状態ではなく、`compile_error!`があるというfirmwareの挙動を述べたものであり、`compile_error!`を外すと偽になるため外す。
-
-   **2026-09-30追記（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)のPR B1）: 上の「`pi-protocol-mode`との排他の`compile_error!`とその注記は残し」の`compile_error!`は、もう無い。**#487で`pi-protocol-mode` featureを廃止し、Piとの通信link（UART1）を製品build（既定build）へ入れたためである。**測定用のbuild（`bench-servo-test-17`）がPiとの通信linkを持たないこと（[測定のための駆動](#測定のための駆動承認の状態の項目6)の`build`）は、`firmware/esp32/src/main.rs`の`#[cfg(not(feature = "bench-servo-test-17"))]`で保っている**（このfeature付きbuildはPi link（`crate::boot_session`とUART1）をcompileしない）。**再開のときに外すのは、#474の`compile_error!`とその注記だけである。**ただし、このfeature付きbuildは#474の`compile_error!`があるためbuildしておらず、#487でmain loopを組み替えた後に、外してcompileが通るかは確かめていない。この項目5の本文は、当時の記録として書き換えていない。
-
-6. **2026-09-28、ユーザーが初回駆動の方法を決めた（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）。**判断者はユーザー（wachi-yoshitaka-11-dev）であり、決定の記録は#17のコメントにある。**あわせてユーザーは、項目5の「実行しない」について述べた（内容は記録しない（ai-agent-policy.md））**（#17、[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)）。**上の1〜5の記録は書き換えていない。**
+6. **2026-09-28、ユーザーが初回駆動の方法を決めた（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）。**判断者はユーザー（wachi-yoshitaka-11-dev）であり、決定の記録は#17のコメントにある。
 
    決定の内容は次のとおりである。
    - #17（電気特性）、#18（可動域・速度・加速度の校正）、#19（実機limiterの監視下試験）は、**servo専用の別電源に故障電流を制限する手段を置いて、はんだ付け（[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)）より前に行う。**`PROT-OC-01`の実装を待たない。
    - 初回は無負荷・単発commandから始め、人間が立ち会って監視する。
    - 故障電流を制限する手段は手持ち部品から選び、**根拠（一次資料または実測）を確認してから決める。**今の確かめ方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従う（2026-12-06、#971）。
 
-   **項目5の2つの理由に対する扱い。**
-   - **短絡:** 故障電流を制限する手段を経路に置くことを条件にする。[Hardware Safety Policy](../governance/hardware-safety-policy.md)の`安全要件の5項目`は変えない。
-   - **循環:** 最初の駆動は、上の条件を満たしたうえで`HW-TBD-010`等を測るための監視下の測定として行う（ユーザーの決定、2026-09-28、#17）。
-
-   **現在の状態: その回の実行承認が無い間は、駆動しない。**（2026-10-13に改めた。それまでは「まだ実行しない。次の(a)〜(c)がそろうまで、この項目による駆動を始めない。」だった。）(a)(b)は下の記録のとおりそろった。(c)は、reviewと、駆動の回ごとの実行承認に分ける（下の(c)の記録）。**駆動してよいかは、その回の実行承認の記録（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)のcomment。判断者・出所・内容の形）が持つ。**この節が承認の状態を持つこと（この節の冒頭）は変えない。この節が定めるのは、回ごとの実行承認のcommentをその回の状態の記録とする規則であり、駆動のたびにこの節を書き換えない。**上の項目4の「進めてよい」は、2026-09-22の承認（項目1〜4）の範囲の語であり、この項目による駆動には使わない。**
-   **2026-10-19追記（ユーザーの承認）:** ユーザーは、#17を完成させるための実機作業を1回だけ行い、測定用buildの指令角を規約上の90度に変えてAC投入時と動作時の電流を測り、reset回数を数えるというPMの判断を承認した。この追記とbuildの変更は、実機での動作・測定を記録するものではない。これまでの105度指令から軸が105度付近にあるという読みは未確認であり、90度がこの個体の機械的中央かどうかも未確認（`HW-TBD-010`）である。回ごとの実行承認を[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)のcommentで確認する条件と停止基準は維持する。
+   **現在の状態: その回の実行承認が無い間は、駆動しない。**(a)(b)は下の記録のとおりそろった。(c)は、reviewと、駆動の回ごとの実行承認に分ける（下の(c)の記録）。**駆動してよいかは、その回の実行承認の記録（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)のcomment。判断者・出所・内容の形）が持つ。**この節が承認の状態を持つこと（この節の冒頭）は変えない。この節が定めるのは、回ごとの実行承認のcommentをその回の状態の記録とする規則であり、駆動のたびにこの節を書き換えない。
    - (a) servo専用の別電源と、故障電流を制限する手段を選び、手段・値・根拠をこの節へ記録する。
      **(a)の記録（2026-09-28、ユーザー決定。購入なし）。**決定の記録は[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)のコメントにある。
      - **別電源:** `M-12001`（5 V／3 A）を、servoの試験の間だけservo専用にする。Piは外す（試験にPiは要らない）。ESP32はPCのUSBから給電する。
@@ -491,16 +406,11 @@ gate表のいずれの行も解決していない。動かなかった場合、�
        **ただし人間が電源を抜くのでは、配線と接点の発熱に間に合わないことがある。**[Hardware Safety Policy](../governance/hardware-safety-policy.md)の`安全要件の5項目`の「短絡」は、connectorと線材の発熱は秒から分のorderで進み、人が読み取って電源を落とすのでは止まらない、としている。
      - **経路の部品（2026-09-28、CodeRabbitの指摘を受けて追加）:** 上の弱点を小さくするため、servo電源の経路は`M-12001`の出力定格3 Aに耐える手持ちの部品だけで組む。端子台（`114217`、定格6 A。[hardware-bom.md](hardware-bom.md)の`WIRE-PWR-01`）と線材（`111641`、AWG22相当。servo railの5 V線として周囲30 ℃・2条密着で約6.6 A。[power-budget.md](power-budget.md)の`経路部品と定格`）を使い、**breadboardをservo電源の経路に使わない。**servoのplugへ行く2本はjumper wireでよい（[power-budget.md](power-budget.md)の`大電流経路にbreadboard接点とジャンパー線を使わない`）。`MF-R135`の`Imax`は40 Aである（同datasheet）。servo本体のリード線とconnector、plugに挿すjumper wireは、servoが使う電流を流す限り、資料に無い限界の値を求めない。故障のときの値は部品ごとの限界と比べない（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`）。#18の段が例外を決めている所は、その段の字に従う（段0・段1は[#18の校正（案）](#18の校正案)の段0の2、段2は[#18の段2（案）](#段2頭を付けずに決めた範囲の内側で動かす)）。
      - 配線の方法（PTCの置き場所、GNDの共通化の方法）は、(b)では決めていない。初回の実行承認（(c)）を求めるときに、配線図とあわせて示す。
-     - **（下は、上の`経路部品`の箇条がjumper wireを使わないとしていた間の記録である。今は、servoのplugへ行く2本にjumper wireを使ってよい。）ジャンパー線（2026-10-17追記。[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)）:** 上の「経路の部品」の条件（breadboardとjumper wireをservo電源の経路に使わない）は、AIが2026-09-28のPR #500で、CodeRabbitの指摘を受けて足したものである。ユーザーの継続承認の範囲に書いてあるのは、breadboardを通さない条件だけであり、jumper wireは無い（[#17のcomment 5870421147](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-5870421147)の`範囲`の(2)）。jumper wireを使わない条件は、AIがPR #500のdiffで、その範囲の外へ足したものである。**この条件は、この追記では書き換えない。**EXP-028では、ユーザーの決定（[#17のcomment 6222108076](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6222108076)。#17の初回のサーボ動作とその前後の確認）で、サーボ電源の経路（端子台Sとサーボのplugの穴のあいだ）に、両端オスのジャンパー線を使った。**この条件と食い違ったまま使った。**ジャンパー線の導体の太さと定格は、記録に無い。この条件の目的は、短絡や拘束のときに、経路が発熱しないことである。EXP-028の時点で、その目的に対して置いたものは、直列のPTC（`MF-R135`。3 A付近でtripが遅い）、人間の立ち会いとACプラグを直ちに抜けること（上の弱点のとおり、配線と接点の発熱に間に合わないことがある）、単発300 ms、停止基準である。ジャンパー線の導体が耐える電流は、記録に無く、PTCの特性や`M-12001`の出力定格3 Aと比べられない（未確認）。短絡や拘束での発熱は、検証していない。EXP-028では、端子台Sの−の穴に3導体（黒い線、サーボの茶のジャンパー線の針、ESP32のGNDのジャンパー線の針）を入れた。ジャンパー線の針の断面積は記録に無く、0.64 mm角と仮定した計算では、1つの穴の導体の断面積の合計の目安（AWG18＝0.8230 mm²）を超える。引いて抜けないことは、ユーザーの申告である
      - **サーボの線の並び（2026-10-17追記。[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)）:** 赤＝＋5 V、茶＝GND、黄＝信号は、**慣行であり、仮説である。**メーカー（TowerPro）の資料に線の説明は無く（作業セッションが2026-10-14に取得して読んだ、公式のSG90 Digitalと Analogの製品ページの記載は、`Servo Plug: JR (Fits JR and Futaba)`と`servo wire length: 25 cm`まで。取得したHTMLのsha256の先頭16桁は、Digitalが`ba35a5dd53879b20`、Analogが`b243fb8a28371761`）、袋・同梱物・本体にも説明は無い（ユーザーの申告。[#17のcomment 6166559786](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6166559786)）。無電源の抵抗の測定は、黄−茶＝約13 kΩ（向きを替えても同じ）、赤は黄・茶の両方に対して両方向とも開放（`OL`）だった。電流制限つきの通電（電源の経路に330 Ωを入れた）で、端子台Sの＋−間が+2.10 V（赤の穴の側が高い向き）、330 Ωの両端が+3.22 V（`3.22 V÷330 Ω`の資料値の計算で約9.8 mA）だった。**これらは、慣行と矛盾しない、までである。並びを確定させる実測は無い。**ユーザーの決定（[#17のcomment 6222108076](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6222108076)。測定せず、慣行を決定とする）は、出所として残す。**この決定は、[Hardware Safety Policy](../governance/hardware-safety-policy.md)が一次資料または実測を要する水準の根拠ではなく、この記録は、その水準の例外として置いたものではない。**並びが違えば、サーボが壊れうるほか、信号の線からESP32のGPIO27へ5 Vが加わりうる（信号用の330 Ωに5.0 Vが加わり、GPIO27がLowを出力している場合、電流は約15.2 mA、記録の5.35 Vなら約16.2 mAとなりうる。これは計算上の可能電流であり、安全な許容電流ではない。ESP32のclamp電流の許容値は未確認）
-   - (b) 別電源の構成に合わせて、下の`初回動作の実行手順`を改める。現行の手順は`M-12001`からの分岐と`PROT-OC-01`を前提に書かれている。測定用のbuildも、項目5が挙げた「hard limitの迂回」に当たらない形（試験の範囲を狭い仮の制限で強制する等）にする。あわせて、[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)（有効化条件の正本）に、この測定のための駆動をどう扱うかを書く。**それまで同節の「すべて解決するまで出力を有効にしない」がそのまま適用される。**
-     **(b)の記録（2026-09-28）。**下の`初回動作の実行手順`を(a)の構成に合わせ、[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)へ`測定のための駆動（承認の状態の項目6）`を足した。
-     **測定用のbuildのfirmware側の変更（`compile_error!`の扱いを含む）はまだ行っていない。**別のPull Requestで行い、それまでこの項目による駆動は始めない。
-     **2026-10-13追記: 行った。**#474の`compile_error!`と、項目5が挙げた注記を外した。測定用のbuildの動作（1回の起動で1 command、動作角のclamp、露出時間の後にdutyを0、NVSのlatch）は変えていない。このbuildはlimiterを通らない。limiterを通らないことは、上の「試験の範囲を狭い仮の制限で強制する」で扱った（limiterを通す駆動は#18・#19のbuildで扱う。[測定のための駆動](#測定のための駆動承認の状態の項目6)の`build`）。
+   - (b) 別電源の構成に合わせて、下の`初回動作の実行手順`、測定用のbuild（試験の範囲を狭い仮の制限で強制する）、[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の`測定のための駆動（承認の状態の項目6）`を整える。
+     **(b)の記録（2026-10-13にそろった）。**測定用のbuildの動作は、1回の起動で1 command、動作角のclamp、露出時間の後にdutyを0、NVSのlatchである。このbuildはlimiterを通らない。limiterを通らないことは、試験の範囲を狭い仮の制限で強制することで扱った（limiterを通す駆動は#18・#19のbuildで扱う。[測定のための駆動](#測定のための駆動承認の状態の項目6)の`build`）。
    - (c) (a)(b)の変更をPull Requestでreviewし、ユーザーが実行を承認する。
      **(c)の記録（2026-10-13）。**(c)を2つに分ける。**review:** (b)のfirmware側の変更のPull Requestで行い、ユーザーがその内容を読んでmergeを承認する。**実行承認:** 駆動の回ごとに取り、[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)のcommentに判断者・出所・内容の形で保存してから通電する。承認を求めるときは、配線図（PTCの置き場所、GNDの共通化）、手順、停止基準、firmwareの版、起動の回数を示す。
-
-   **`firmware/esp32/src/main.rs`の#474の`compile_error!`は、(a)〜(c)がそろうまで外さない。**（2026-10-13追記: この文のとおりに読むと、外すPull Requestのreview自体が(c)の一部であるため、外せなかった。**`compile_error!`は、(c)のreviewのPull Requestで外した。外しても、flashとservoの通電は、その回の実行承認まで行わない。**）外すときの手順は項目5の、外す注記を挙げた段落（「再開の条件は、この節では定めない。」で始まる段落）と、その後の2026-09-30追記に従う。
 
 ## 初回動作の実行手順（人間とAIの作業順序）
 
@@ -517,125 +427,40 @@ firmware（`firmware/esp32/src/servo.rs`、
   「サーボ接続前にPWMを測定した」は、この試験だけでは満たされない。
 - **手順6（検証済みneutral候補）:** 満たさない。`config::SERVO_ANGLE_CONVENTION_NEUTRAL_DEG`
   （90度）は規約上の仮定であり、検証済みの値ではない（`HW-TBD-010`）。
-- **手順3のうち「安全な電流制限」:** 満たさない。詳細は下記残余riskの
-  「この試験には、故障電流を制限する手段が無い」を参照する。
+- **手順3のうち「安全な電流制限」:** 満たさない。詳細は[承認の状態](#承認の状態)の
+  項目6の(a)の`弱点`を参照する。
 
-**実行条件はここでは再掲しない。**[承認の状態](#承認の状態)が「進めてよい」に
-なるまで、以下のstepは`ホーン除去`以降へ進まない（`gate確認`参照）。
-項目6による駆動では、「進めてよい」の代わりに、その回の実行承認の記録で読む（同節の項目6）。
+**実行条件はここでは再掲しない。**[承認の状態](#承認の状態)の項目6の条件(a)〜(c)がそろい、その回の
+実行承認の記録があるまで、以下のstepは`ホーン除去`以降へ進まない（`gate確認`参照）。
+駆動してよい条件の全体は[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の`測定のための駆動（承認の状態の項目6）`が持つ。
 
-**2026-09-28、項目6の条件(b)としてこの手順を別電源の構成に合わせた。**電源は項目6の(a)の構成（`M-12001`を試験の間だけservo専用にし、予備の`MF-R135`を直列に入れる。Piは外す）である。下の残余riskのうち、`PSU-SERVO-01`の共用、`PROT-OC-01`が経路に入っているか、故障電流を制限する手段が無いこと、を述べた3項目は、この構成で扱いが変わる（各項目の末尾の2026-09-28の追記）。駆動してよい条件の全体は[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の`測定のための駆動（承認の状態の項目6）`が持つ。
-
-**この手順は`HW-TBD-010`（機械的可動域とneutral）の実測に着手する最初のstepである**
-（`HW-TBD-010`自体は`HW-TBD-007`〜`009`によりBlockedのまま。closeするものではない。
-経緯はPR本文参照）。
-
-残余riskとして次を明示する。**gate表の他の行（`HW-TBD-007`／`009`／`011`／`019`／
-`020`／`026`／`027`／`035`ほか）もこの承認だけでは解決しておらず、Blockedのまま
+残余riskとして次を明示する。**gate表の行（`HW-TBD-007`／`009`／`010`／`011`／`019`／
+`020`／`026`／`027`ほか）は、項目6の決定だけでは解決しておらず、Blockedのまま
 残る**（`HW-TBD-017`／`018`は本手順にPi通信linkが無いため該当しない）。
 
-- `HW-TBD-035`（servoへ入れてよい電圧）は、この承認では解決しなかった。2026-12-02に[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)で決めた（`M-12001`から給電して使う。根拠と限界は同Issue）。
 - `HW-TBD-009`（backfeed）はservoの内部回路図が非公開のため机上reviewで排除できない。
   **ESP32とservoの電源を分離した構成（下記`電源準備`）は、片方だけ電源が落ちる状況をむしろ生みうる。**
   この経路を遮断する対策（追加部品等）は無く、人間の監視だけに委ねている。
-- `HW-TBD-026`（logic閾値・PWM周期・pulse幅）は、当時の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目以外の扱い)の`5項目以外の扱い`対応表で
-  一次資料または実測を要する側に分類されていた（この節は[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)で無くなった。今の決め方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)である）。**「5項目に効かないので一般値でよい」
-  という扱いはしていない。**一般的な慣行値を使うこと自体が、この承認が受容した
+- `HW-TBD-026`（logic閾値・PWM周期・pulse幅）の決め方は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)である。一般的な慣行値を使うこと自体が、
   未解決の、一次資料または実測を要する項目である。
 - **信号（PWM pulse）を止めても、servoが駆動を止める保証は無い。**Analog servoなら信号停止で
   駆動が終わると期待されるが、Digital servoは最後の位置を保持し続ける実装がある。品種を
   識別しないため、どちらとも言えない。メーカー資料にsignal loss時の挙動の記載は無い。
   **拘束を確実に止める手段は信号停止ではなく、人間による外部5 V電源の遮断である。**
-- **`PSU-SERVO-01`はservo専用電源ではない。**[hardware-bom.md](hardware-bom.md)の同行に
-  よれば、`PSU-PI-01`と**同一のM-12001アダプターから分岐したrail**であり（状態
-  `Selected（入力源は確定。分岐後の部品はTBD）`）、分岐後の配線・端子・電流制限手段は
-  BOM上`TBD`のままである。**この試験でPiが同じM-12001に接続されているかどうかを、
-  `通電前の現物確認`で人間が確認し記録する。**接続されている場合、servoの過電流はPi側の電圧降下・
-  brownoutを経路として引き起こしうる（残余riskに追加）。この箇条のBOMの引用は項目6の当時の状態である。最終形（1系統）で残る危険は[power-budget.md](power-budget.md)の`電源rail構成案`節が持つ。接続されていなければこの経路は
-  生じない。**どちらであるかをこの文書だけでは決められない。**
-  **2026-09-28追記: 項目6の構成では、試験の間`M-12001`をservo専用にし、Piは外す。**`通電前の現物確認`の(a)は記録ではなく、満たさなければ試験を始めない条件になる。
-- `hardware-bom.md`の`PROT-OC-01`（Bourns MF-R135、`Ihold` 1.35 A／`Itrip` 2.70 A）は
-  5 V ingressの過電流保護として`Selected`だが、**この部品がこの試験の物理経路に
-  実際に入っているかはBOMからもこの文書からも確認できない。**入っていれば、servoの
-  動作電流（`TBD`。目安は0.5–2 A、上記参照）は保持帯とtrip帯の間に架かりうる。
-  `通電前の現物確認`で人間が現物を確認して記録する。
-  **2026-09-28追記: 項目6の構成では、予備の`MF-R135`をservo電源の経路に直列に入れる。**`通電前の現物確認`の(b)は、満たさなければ試験を始めない条件になる。
-- `動作制限`表が定める**最大連続電流の予算は250 mA**である。SG90の動作電流
-  （`TBD`。目安は0.5–2 A）はこの予算を大きく超える見込みである。**この試験は可動域・速度・duty
-  cycleでこの予算内に収める調整を行っていない**（そのための実測自体が`HW-TBD-010`／
-  `011`で未完了である）。250 mA予算の遵守はこの試験の対象外であり、電流を制限する
-  手段は人間による外部5 V電源の監視・遮断だけである。
-- 当時の[Hardware Safety Policy §6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ)（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の版）は、
-  最初のPWM出力前に行う7項目（正確なservo model確認、電圧・電流・PWM周期・pulse
-  width要件の確認、hornまたは機械負荷の除去、**故障電流を制限する手段の明記**
-  （手段が無い場合は無いことと代わりに何が守るのかを書く。2026-09-22改定。
-  [#454](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/454)）、
-  狭いpulse範囲と可動域の設定、直ちに操作できる電源遮断手段、手や
-  cableを動作範囲の外へ置くこと）と、「debug commandでもこれらの制限を迂回しては
-  ならない」という条件下でfirmwareが強制すべき11項目（calibration済み位置、
-  速度・加速度制限、受理command数、連続動作時間とduty cycle、拘束検知時の停止、
-  通信断時・reset時の定義済み動作）の両方を定めている。[AGENTS.md](../../AGENTS.md)
-  「ハードウェア安全」も独立に「サーボ安全制限をデバッグ経路からも迂回させない」と
-  定める。**`bench-servo-test-17` featureによる単発bench試験は、11項目のうち
-  calibration済み位置・neutral位置・calibration済み最大位置・最大角速度・最大角加速度・
-  受理command数の制限・連続動作時間とduty cycleの強制・拘束検知時の停止・通信断時の
-  定義済み動作・reset時の定義済み動作の10項目を実装しない。**残る1項目「最大command
-  範囲」は、`Sg90::move_to_angle_once`が`SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`で
-  角度をclampする形で部分的に対応するが、この値自体が一次資料にも実測にも基づかない
-  暫定値である（`config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`のdoc参照）ため、
-  §6が要求する水準を満たす実装とは言えない。**加えて7項目のうち「電圧・電流・PWM
-  周期・pulse width要件の確認」（`HW-TBD-026`が未解決）も満たしていない。これは
-  両文書が明示的に禁じる「debug経路によるservo安全制限の迂回」に該当する。**
-  承認の状態は[承認の状態](#承認の状態)を参照する（ここへ再掲しない）。
-- **この試験には、故障電流を制限する手段が無い。**（2026-09-22、
-  [Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)は
-  「電流制限を設定でき十分な定格を持つ電源を使用する」という要求から、「故障電流を
-  制限する手段を明記する。手段が無い場合は、無いことと、代わりに何が守るのかを書く」
-  という要求へ書き換わった（[#454](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/454)）。
-  この項目は、その書き換え後の要求に対する回答である。**
-  [power-budget.md](power-budget.md)の段階B-2b（`DISP-01`等の周辺module3点を
-  外部3.3 V電源から給電する段階）は、「電流制限値の根拠と上限を定めてから」
-  進める条件を明記しており、**その根拠と上限が定まっていないという同種の未達が
-  LCD側にも存在する。**（正確には、LCD側の未達は「制限値の根拠と上限が無いこと」
-  であり、この試験の未達は「制限付き電源そのものを使っていないこと」である。
-  形は完全に同一ではないが、**どちらも故障電流を制限する手段を確立していないという点で
-  共通する。**）**LCDはこの理由で段階B-2bを止めているのに
-  対し、この試験は止まらずに進む。**扱いが異なることを明示する。**（2026-09-25追記: 「この試験は止まらずに進む」は#474より前の扱いである。この試験を行うかは[承認の状態](#承認の状態)が持つ。flash済みのESP32の扱いも同節にある。）**実際に電流を
-  制限しうるのは、
-  [hardware-bom.md](hardware-bom.md)の`PROT-OC-01`（PTC、Bourns `MF-R135`。
-  `Ihold` 1.35 A／`Itrip` 2.70 A。値の正は同文書、ここへ再掲しない）が経路に
-  物理的に入っている場合だけである。**入っているかは`通電前の現物確認`で人間が確認するまで
-  分からない。**入っていなければ、電流を制限するものは無く、人間の手動遮断だけが
-  残る。**入っていても「2.70 Aでtripするから安全」とは言えない。**`MF-R135`の
-  `Max. Time to Trip`は5×`Ihold`（6.75 A）で7.3秒であり、**動作電流の目安である
-  0.5–2 A付近の電流ではtripまでの時間ははるかに長い**（一般にPTCのtrip時間は電流が低いほど
-  長くなる。具体的な秒数は`hardware-bom.md`にも記載が無く、この文書では算出しない）。
-  **2026-09-28追記: 項目6の構成では、故障電流を制限する手段は直列の`MF-R135`である。**ただし`M-12001`の出力定格3 A付近ではtypのトリップ時間が1000秒前後以上であり（項目6の(a)の記録）、**短絡時に実際に電流を止める手段は、引き続き人間が`M-12001`を抜くことである。**
-- この試験がもたらしうる最悪の事態: SG90の**動作電流**は、上表`サーボ識別情報`の
-  `動作電流`行によれば**`TBD`のまま**（0.5–2 Aと負荷依存で幅が広く、確定は
-  `HW-TBD-010`／`011`の範囲）であり、値の出所もDigital側ページのQ&A欄の`admin`
-  回答に限られ、variantに依存しない定格として扱わない。**この0.5–2 Aという幅は
-  確定値ではなく、メーカー回答由来の目安にすぎない。**stall電流はメーカー資料に無く、
-  `TBD`のまま実測が
-  必要である**（同表`Stall／peak電流`行、`HW-TBD-010`／`011`）。一般にDCモーターの
-  stall電流は動作電流より高いため、**0.5–2 Aを最悪値として扱わない。**拘束が続けば
-  少なくともこの程度以上の電流が流れ続け、サーボ内部で発熱し、樹脂ギアの変形・溶融が
-  起こり得る。**煙が出る可能性まで否定できない。**Piが同じM-12001に接続されている
-  場合はPi側への影響も上記のとおり否定できない。これ以上先は資料から判断できない。
+- **項目6の構成では、試験の間`M-12001`をservo専用にし、Piは外す。**`通電前の現物確認`の(a)は記録ではなく、満たさなければ試験を始めない条件になる。
+  最終形（1系統）で残る危険は[power-budget.md](power-budget.md)の`電源rail構成案`節が持つ。
+- **項目6の構成では、予備の`MF-R135`をservo電源の経路に直列に入れる。**`通電前の現物確認`の(b)は、満たさなければ試験を始めない条件になる。
+- SG90の動作電流（`TBD`。目安は0.5–2 A）は、`動作制限`表が定める**最大連続電流の予算250 mA**を大きく超える見込みである。
+- **項目6の構成では、故障電流を制限する手段は直列の`MF-R135`である。**ただし`M-12001`の出力定格3 A付近ではtypのトリップ時間が1000秒前後以上であり（項目6の(a)の記録）、**短絡時に実際に電流を止める手段は、引き続き人間が`M-12001`を抜くことである。**
+- この試験がもたらしうる最悪の事態: 拘束が続けば
+  少なくとも動作電流の目安（0.5–2 A）以上の電流が流れ続け、サーボ内部で発熱し、樹脂ギアの変形・溶融が
+  起こり得る。**煙が出る可能性まで否定できない。**これ以上先は資料から判断できない。
   このriskを限定しているのは、人間がいつでも外部5 V電源を手動遮断できる状態を
   維持することだけである。
-- **`DISP-01`を接続しないことを引き続き求める。**2026-09-23（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）で、
-  `HW-TBD-024`は「`DISP-01`を3.3 V系へ通常接続すること自体」を一律に妨げる扱いではなくなった。
-  **それでもこの試験でDISP-01を接続しない理由は別にある。**この試験はservoの拘束・過負荷を
+- **`DISP-01`を接続しないことを引き続き求める。**この試験はservoの拘束・過負荷を
   対象とする試験であり、`DISP-01`を足すと3.3V railの状態にこの試験が説明しない変数が
   加わる。試験を単純に保つため、`DISP-01`は引き続き接続しない。
-  [#451](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/451)より前、
-  `run_display_bringup`は既定buildでも常時実行され`lcd.backlight_on()`を呼んでいた。
-  **`#451`で同関数は`bringup-display-13`か`face-21`のfeature（既定off）付きbuildだけの経路になり、
-  [#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)で製品build（featureなし）も加わった。
-  `bench-servo-test-17`単独のbuildは、製品buildではなく（featureを指定すると製品経路のcfgが外れる）、
-  それらのfeatureも付けないため、firmwareがbacklightを点ける経路は無い。**確認は下の`通電前の現物確認`(d)で行う
-  （backlight以外に残る理由もそちらが持つ。**ここへ再掲しない**）。
+  確認は下の`通電前の現物確認`(d)で行う。
 
 **対象部品の識別（Digital／Analog）は行わない**（2026-09-22、ユーザー決定。
 「識別できた」のではない。経緯は[tbd-register.md](tbd-register.md)の`HW-TBD-026`が正本）。
@@ -653,8 +478,9 @@ firmware（`firmware/esp32/src/servo.rs`、
   入力して改行した後にだけ、latchを立て、`arm delay`の後に1回動かす（`main::wait_for_bench_confirmation`）。
 - SG90のstall電流はメーカー資料に無く`TBD`である。0.5–2 Aはメーカー回答由来の
   **動作電流**の目安であり、stall電流ではない。stall電流は一般に動作電流より高い。
-- `通電前の現物確認`（(a)(b)(c)）はgateではなく記録である。結果がどうであれ
-  試験を中止しない（中止基準は`停止基準`が別に定める）。**2026-09-28追記: 項目6の構成では、(a)（Piを外している）と(b)（`MF-R135`が経路に入っている）は満たさなければ試験を始めない条件である。(c)(d)の扱いは変わらない。** **(c)（`RES-PULL-01`未実装）
+- `通電前の現物確認`の(a)（Piを外している）と(b)（`MF-R135`が経路に入っている）は、満たさなければ試験を始めない条件である。
+  (c)(d)はgateではなく記録である。結果がどうであれ
+  試験を中止しない（中止基準は`停止基準`が別に定める）。**(c)（`RES-PULL-01`未実装）
   でも続けてよいと判定済み。**`Sg90::new`が呼ばれる（`起動とarm delay`終了後）まで
   GPIO27は未configuredのままであり、`起動とarm delay`の間（servoへ5 V電源が入る
   window）を含めて未定義状態が続く。**この未定義windowの長さや servoの給電有無に
@@ -665,10 +491,8 @@ firmware（`firmware/esp32/src/servo.rs`、
   「必須」要求は変えない。
 
 1. **`gate確認`（人間）** gateの解決状況を[TBD台帳](tbd-register.md)で確認する。
-   **加えて、[承認の状態](#承認の状態)が「進めてよい」になっていることを確認する。**
+   **加えて、[承認の状態](#承認の状態)の項目6の条件(a)〜(c)がそろい、その回の実行承認の記録（判断者・出所・内容）があることを確認する。**
    なっていない間は、`ホーン除去`以降へ進まない。
-   **2026-09-28追記: 項目6による駆動では、同項目の条件(a)〜(c)がそろい、その回のユーザーの実行承認があることを確認する。**
-   **2026-10-13追記: 項目6による駆動では、上の「進めてよい」の確認を、その回の実行承認の[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)のcomment（判断者・出所・内容）があることの確認で読む。**
 2. **`ホーン除去`（人間）** サーボのホーンを外す（未装着なら不要）。軸が自由に
    回ることを確認する。
 3. **`通電前の現物確認`（人間）** `SERVO-PWM`（GPIO27）からサーボの信号線、外部
@@ -695,26 +519,24 @@ firmware（`firmware/esp32/src/servo.rs`、
    ESP32側の信号レベルまでしか確認できていない
    （[gpio-assignment.md](gpio-assignment.md)の`信号inventory`の`LCD-BL`行、
    [experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-011-en保持での起動時状態の再測定lcd-cslcd-rsttouch-cslcd-bl)の`EXP-011`。**ここへ再掲しない**）。
-   **(a)(b)(c)(d)の結果は残余riskの該当項目を変えるが、実行可否は変えない**
+   **(c)(d)の結果は残余riskの該当項目を変えるが、実行可否は変えない**
    （上記「決定事項」参照）。
 4. **`電源準備`（人間）** サーボの電源をまだ入れない。ESP32側だけ電源を入れられる
    状態にする（ESP32はPCのUSBから給電する。servoの外部5 V系とは電源を分離する）。
    **2026-09-28追記: 項目6の構成では、servoの電源は`M-12001`（servo専用）から`MF-R135`を経て供給する。**
-   手やcableを、サーボが動きうる範囲の外へ置く（[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy §6](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#6-サーボ)のPWM出力前7項目の1つ。今の[§6](../governance/hardware-safety-policy.md#6-サーボ)にもある）。
+   手やcableを、サーボが動きうる範囲の外へ置く（[Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)）。
 5. **`build`（AI。flashは人間の立ち会いのもとでAIまたは人間）** 既存の105度指令には`cargo build --locked --features bench-servo-test-17`、2026-10-19に承認された90度指令には`cargo build --locked --features bench-servo-90-17`を使って
    AIがfirmwareをbuildし、ESP32 Flash／HIL profileの端末でflashする（`espflash`）。**flashの
    実行者は、[power-budget.md](power-budget.md)の`ACCEL-01`／`ENV-01`単体bring-upの手順8と同じである**
    （[#489](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/489)。書き込みのcommandと、USBの接続・
    給電を止める判断を、同手順が分けて定めている）。AIがこの端末を持たない場合、この工程は人間が行う。
    `再武装`と`終了処理`の再flashも同じである。このfeatureを付けない通常buildでは
-   `crate::servo`は`main()`から呼ばれず、GPIO27は駆動されない。build検証の状況は
-   PR本文参照。
+   `crate::servo`は`main()`から呼ばれず、GPIO27は駆動されない。
    `run_servo_bench_test`はESP32起動のたびに呼ばれるが、**起動だけではservoを動かさない。**
    latchが立っていなければ、人間がUART0のconsoleへ`GO17`を入力して改行するまで待つ
    （違う語や改行だけでは動かない。consoleの読み取りに失敗したら動かさずに抜ける）。
    書き込みの後のreset、記録用の読み取りがportを開いたときのDTR／RTSのreset、brownout resetでは、
-   入力が無いので動かない（[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)で、
-   起動のたびに自動で動く作りが、書き込みの手順とDTR／RTSの扱い次第で意図しない起動を動作にしうると分かったため）。
+   入力が無いので動かない。
    入力を受けた後、**NVSへ実行済みflagを実際に動かす前にcommitし**、resetのたびの再実行を防ぐ。
 6. **`起動とarm delay`（人間）** ESP32を起動する（flash直後）。consoleで
    `servo_bench_test_waiting_for_confirmation`のlogを待つ。出たら、サーボの外部5 V電源を入れ、
@@ -736,7 +558,6 @@ firmware（`firmware/esp32/src/servo.rs`、
    `Sg90::stop`までの短い間（既定300 ms）はduty出力が残っており、「`arm delay`を
    過ぎたら絶対に動かない」とは言えない（`停止基準`の「動かなかった場合」はこの
    windowも逃した場合を含む）。
-   **2026-10-17追記（[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)。実施の記録で、この手順を変えるものではない）:** 書き込みを`espflash flash --after no-reset`で行った直後は、ENを押したあとの出力が無く、`espflash reset`のあとにダウンロードモードの出力（`boot:0x3 (DOWNLOAD_BOOT...)`、`waiting for download.`）が出た。1回目の試みは、この状態だった可能性が高い（起動ログが無く、確かめていない）。pyserialでDTRを解除し、RTSでリセットを保持・解除すると、appが起動した。記録用の読み取りは、pyserialでポートを開くと、開いた直後にESP32がリセットされる。`stty -hupcl`を指定して`cat`で読むと、起動中のappの出力は読めて、リセットの出力は出なかった。2回目の試みは、ESP32をリセットしたままサーボの電源を先に入れ、そのあとでリセットを解除して起動した。**この順序は、当時のこのstepの本文（logを待ち、arm delayの間に外部5 V電源を入れる。同日の`GO17`の変更より前の版）の外である**（EXP-028は`手順書からの逸脱2`として書いている）。作業セッションの案を、PMが了承し（VMも了解）、ユーザーの指示（内容は記録しない（ai-agent-policy.md））の範囲として、作業セッションが書き添えた（[#17のcomment 6224969168](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6224969168)。「順序を変える：ユーザーが先にACを挿し…そのあとでENを押す」は、作業セッションの文で、ユーザーが見て違えば止める、と書いた）。この間、GPIO27は未設定で、実際のレベルとpull-downの有無は確かめていない。**この追記は、順序の変更を手順として認めるものではない**
 7. **`監視維持`（人間、`起動とarm delay`と並行して行う）** `起動とarm delay`の
    電源投入と同時に、直ちに遮断できる状態を維持する（別のstepとして順番に行う
    ものではない）。動作の合図は人間の`GO17`の入力だけであり、AIへの実行指示は無い
@@ -778,7 +599,7 @@ firmware（`firmware/esp32/src/servo.rs`、
     **latchが効いている場合を除き、servoの外部5 V電源を入れずに報告する**
     （`終了処理`の通常buildへの復帰まで再試行しない）。結果はAIへ伝え、`記録`で
     まとめてその試験のIssueへ記録する。
-    **2026-10-17追記（[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)）:** 1回目の試みのあと、作業セッションが、ACが抜けているかを確認せずに、ポートを開いてESP32をリセットした。ポートを開く、閉じる、リセットする操作の前に、「servoの外部5 V電源は抜けているか」を確認する。latchは、2回目の試みの動作のあとの再起動で効いた（`skipped_already_ran`）。1回目の試みのあとの最初の再起動で、動作の指令の行まで進んだことは、1回目の試みでbenchが走っておらず、その再起動が最初の実行だった、と読めば整合するが、確かめていない。「latchが効かなかった」とは言えない
+    ポートを開く、閉じる、リセットする操作の前に、「servoの外部5 V電源は抜けているか」を確認する。
 12. **`再武装`（人間）** 繰り返す場合は改めて承認を取ってから再武装する。**NVSの
     flagが立ったままでは再実行されないため**（`servo_bench_test_skipped_already_ran`）、
     NVSを消去してから再flashする（`espflash`の`erase-flash`または`erase-parts nvs`
@@ -790,16 +611,11 @@ firmware（`firmware/esp32/src/servo.rs`、
     承認なしに消えうる。**#487のPR B1以降、`bench-servo-test-17`以外のすべてのbuild（既定buildを含む）は、
     起動のたびに`generate_sid`（`firmware/esp32/src/main.rs`）から`EspDefaultNvsPartition::take()`を呼ぶ。
     呼ぶのは起動のときだけである（実行中に`sid`を選び直さない）。
-    これは`reinit=true`で初期化し（esp-idf-svc 0.52.1 `src/nvs.rs`）、`nvs_flash_init()`が
-    `ESP_ERR_NVS_NO_FREE_PAGES`または`ESP_ERR_NVS_NEW_VERSION_FOUND`を返すと、default partition全体を
-    `nvs_flash_erase()`で消してから再初期化する。**latch（namespace `bench17`、key `ran`）も同じpartitionに
-    あるため、このときlatchも消える。**`終了処理`で通常buildへ戻した後も同じである。同じ消去の経路は
-    bench build自身の`run_servo_bench_test`の起動にもある。firmwareの中で`bench17`／`ran`を読むのは
-    `run_servo_bench_test`だけであり、**firmwareの中には、bench buildを書き込む前にlatchの状態を確かめる
+    `nvs_flash_init()`が`ESP_ERR_NVS_NO_FREE_PAGES`または`ESP_ERR_NVS_NEW_VERSION_FOUND`を返すと、default partition全体を
+    消してから再初期化する。**latch（namespace `bench17`、key `ran`）も同じpartitionに
+    あるため、このときlatchも消える。**`終了処理`で通常buildへ戻した後も同じである。**firmwareの中には、bench buildを書き込む前にlatchの状態を確かめる
     手段は無い。** **したがって、bench buildの書き込みは、latchが立っているはずの場合も含めて毎回
-    「servoが1回動きうる操作」として扱う。**この扱いは、既存の手順の順序（`電源準備`でservoの電源を
-    入れる前にESP32側を準備する）と、繰り返すときの改めての承認（この手順12）の中に入る。この追記は、
-    値と手順の条件を足さず、上の手順12と各stepの本文を書き換えていない。
+    「servoが1回動きうる操作」として扱う。**
 13. **`終了処理`（人間）** 試験終了後、外部5 V電源を遮断する。`単発動作`まで到達して
     いればGPIO27は`run_servo_bench_test`が返るとlowへ固定される（`Sg90`のdrop。
     [`crate::servo::Sg90::stop`]のdoc参照）。**`Sg90::new`より前にreturnした場合
@@ -913,7 +729,7 @@ firmware（`firmware/esp32/src/servo.rs`、
    - **組む配線（端子台の6穴）：**A の赤＝`M-12001`の赤と PTC（`MF-R135`）の足、A の黒＝`M-12001`の黒と黒い線（W−）、B の穴1＝PTC の足と赤い線（W+）、B の穴2＝シャント（`MEAS-01`）の足2と、servo の plug の茶へ行く両端オスの jumper wire の針、S の＋＝W+ と、servo の plug の赤へ行く両端オスの jumper wire の針、S の−＝W− とシャントの足1（[EXP-045][exp-045]の`組んだ配線`）。
    - **この配線に入れないもの：**EXP-049 の測定のための緑の jumper wire と分圧、組み直す前の板から出ていた基準の線のクリップ、Arduino（`MEAS-02`）の線（**段0の4と、窓の (A)・(D) の読みの間だけつなぐ（下の小節1の窓の順）。段1の配線には入れない**）、組み直す前の板から servo の黄へ行っていた jumper wire（`X4`に替える）。
    - **例外：**この配線は、「servo電源の経路は端子台と線材で組み、breadboardとjumper wireを使わない」という条件（`測定のための駆動`の電源の項、[承認の状態](#承認の状態)の項目6の(a)の`経路の部品`、`通電前の現物確認`の2026-09-28追記）のうち、servo の plug へ行く2本の jumper wire とシャントだけの例外である。**breadboard は、servo 電源の経路に入れない。**
-   - **残る risk：**jumper wire の導体の太さと定格は記録に無く、短絡や拘束のときの発熱は確かめていない（項目6の(a)の弱点と`ジャンパー線`の追記のとおり）。端子台の6穴にはそれぞれ2本が入り、B の穴2は導体の断面積の合計が目安の上限を超える（EXP-045 の記録。針の断面積は仮定）。**範囲を広げる段（ホーンを付ける段以降）では、この例外を当てない。**ただし段2は、`PSU-BENCH-01`の CC の間に限り、この例外を当てる（[段2](#段2頭を付けずに決めた範囲の内側で動かす)の`jumper wire の例外`）。
+   - **残る risk：**jumper wire の導体の太さと定格は記録に無く、短絡や拘束のときの発熱は確かめていない（項目6の(a)の弱点のとおり）。端子台の6穴にはそれぞれ2本が入り、B の穴2は導体の断面積の合計が目安の上限を超える（EXP-045 の記録。針の断面積は仮定）。**範囲を広げる段（ホーンを付ける段以降）では、この例外を当てない。**ただし段2は、`PSU-BENCH-01`の CC の間に限り、この例外を当てる（[段2](#段2頭を付けずに決めた範囲の内側で動かす)の`jumper wire の例外`）。
    - **段1へ進む条件：**jumper wire の定格は、[#893](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/893)より前の[Hardware Safety Policy](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目の中での根拠の水準)の`5項目の中での根拠の水準`で資格として要る数（B）に当たり、公開値が無い（B-2）。最悪値になる`M-12001`の短絡時の電流も公開されていない。そのため、**段1の servo の電源を`PSU-BENCH-01`（電流上限 `I_lim` を設定できるベンチ電源）に替え、`I_lim`で定常の電流を押さえる**（出力コンデンサの放電による瞬時の電流は除く）（ユーザーの決定、2026-11-07。問い「段1の servo の電源を、今の AC アダプタ（M-12001）から、ベンチ電源（PSU-BENCH-01、Jesverty SPS-3010V）に替えてよいですか。」への回答は承認だった。原文は省略）。**段1でこの配線を通して servo へ通電する前に、下の[段1の前の、servo 電源の経路の測れる区間の発熱の実測（案）](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)の記録を残す（発熱の実測 (B) は行わず、置き換えた一覧の (iv) による。[EXP-060][exp-060]）。jumper wire の針と servo の plug の接点、servo 本体のリード線（測れない区間）は、この実測では扱わない。比べる相手は[#711 の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711#issuecomment-6707654178)による（段1は OCP を無効にして CC で運用する。`I_lim`は[決定の補足](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711#issuecomment-6741451276)の2〜3のとおり、段1の前の窓の (D) で置いて固定し、段1の窓の中で上げない。ここでは議論し直さない）。**段1へ進む前に要るのは、下の`段1へ進む前に、次を確かめて記録する`の一覧のすべてである。もう1つ、段1の前に別に扱うと #711 が決めた件がある：firmware が止まったとき（hang。#712（d2b99ea）の前は、task watchdog は警告だけで reset しなかった（#711 の記録 6707317592）。#712 で PANIC=y と、calib build の main task の登録を入れた。[EXP-060][exp-060]の (A) は、bench-wdt-711 の panic reset を実機で確かめた。calib が hang したときに止まることは確かめていない）の、servo の持続的拘束としての扱い**（[#711 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711#issuecomment-6707317592)。firmware の作業は #712 で行った（[#711 の 6741948327](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711#issuecomment-6741948327)）。この文書は決めない）。**その扱いが決まり、記録されるまで、段1へ進まない。**段0は servo へ通電しないため、この配線で組んでよい。
    - **次の順に行う。**(i) 端子台の6穴を現物と照合し、上の`組む配線`と違っていれば、その配線に直す（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)の組み直しでは端子台とシャントに触れていないが、EXP-049 の窓の終わりにユーザーが機材を片付けており、何をどう片付けたかは記録に無い）。上の`この配線に入れないもの`が残っていれば、すべて外す（端子台の穴に入った線、シャントの足を挟んだクリップ、servo の plug に挿さった線を含む。緑の jumper wire は、EXP-049 の後に S の＋から抜いた記録が無い）。**servo の plug が jumper wire の針に挿さっていれば、外す。**外したことを記録し、外れたと確かめられなければ、ここで止める。(ii) ESP32 の GND と信号を、組み直しの結線表の`X5`・`X4`でつなぐ（GND を共通にする線と信号線であり、servo 電源の経路ではない）。**`X5`の端は、端子台Sの−の穴へは挿さない。**`X5`の針をクリップ付コード（`PROTO-01`）で挟み、もう一方のクリップで、S の−に入ったシャントの足を、穴と本体のあいだの金属で挟む（EXP-045 の基準の線と同じつなぎ方。穴の導体を増やさない）。(iii) servo の plug は、段1まで jumper wire の針に挿さない（段0の4。(i)で外れていることを確かめた状態のまま）。その後に段0の3を行う。
 3. `通電前の現物確認`の(a)〜(d)を、配線と現物で照合して記録する。
@@ -1012,12 +828,12 @@ firmware（`firmware/esp32/src/servo.rs`、
 - servo へ出力を出す前：servo の plug と延長のジャンパ線のつなぎ目が挿さり（所有者の申告では、今は外してある：[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7646181227)）、つなぎ目で、servo の線の茶・赤・橙のそれぞれにつながる延長の線の色を記録し、延長の先を目でたどって、茶の側が L8、赤の側が L7、橙の側が `X4` の針に挿さっていることを見て記録してある（測らない）。どの穴にどの色の針が入っているかを照らして記録してある（逆極性。[EXP-060][exp-060] では照らしていない）。[power-budget の延長と`J6`の行](power-budget.md#確認する箇所)を通して記録してある（`J6`の端子は上の配線表のP6・P9、針は L7・L8 と読む。延長の行の`J6`の止めは除く）。負荷はつながっていない。`I_lim` は上のとおり置いてある。出力は OFF である。
 - 負荷へ出力を出す前（試験）：servo の plug は抜いてあり、負荷だけがつながっている。出力は OFF である。
 - PSU の POWER を入れる前：出力の先に負荷も servo もつながっておらず、開いた針どうしが触れていない。**段2では、小節12 の (i)（POWER を入れる前は出力端子に何もつながない）を当てない**（PSU から端子台への線は付け替えない。ユーザーの承認、2026-12-19、[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7860421128)）。(i) が防ぐのは、電源を入れた瞬間に出力の先の負荷へ電圧が出ることであり、負荷を外して針を離しておけば、電流の流れる先が無い。POWER の後、"OPN" の LED が消え、出力が OFF であることを見る（小節12 の (ii)）。
-- CV：段2の CV の設定は段1と同じ 4.80 のままにし、上げない。servo も負荷もつないでいない状態で出力を ON にし、PSU の電圧の表示を読んで記録し、出力を OFF にする。**表示が 4.92 を超えていれば、servo へ出力を出さない**（表示精度と表示分解能は上の`jumper wire の試験`の箇条のとおり。表示 4.92 の最大の実際値は約 4.995 V で、上限 5 V（小節の4）を超えない）。**段2では、小節の4 の「毎回、servo をつなぐ前に、出力端で `DT830B` で測って記録する」と小節12 の (vi) を、この出力 ON の表示の確認で代える**（出力端を `DT830B` で読まない。ユーザーの承認、2026-12-19、[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7860421128)）。開放の端子に出力を出すだけなので、小節12 の (i) が防ぐもの（出力の先の負荷へ電圧が出ること）には当たらない。
+- CV：段2の CV の設定は段1と同じ 4.80 のままにし、上げない。servo も負荷もつないでいない状態で出力を ON にし、PSU の電圧の表示を読んで記録し、出力を OFF にする。**表示が 4.92 を超えていれば、servo へ出力を出さない**（表示精度と表示分解能は上の`jumper wire の試験`の箇条のとおり。表示 4.92 の最大の実際値は約 4.995 V で、上限 5 V（小節の4）を超えない）。**段2では、小節の4 の「毎回、servo をつなぐ前に、出力端で `DT830B` で測って記録する」と小節12 の (vi) を、この出力 ON の表示の確認で代える**（出力端を `DT830B` で読まない。ユーザーの承認、2026-12-19、[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7860421128)）。
   - **前の窓の読みを引き継ぐとき：**前の窓で、この項のとおり（servo も負荷もつないでいない状態で）表示 4.92 以下を記録し、その後に電圧のつまみに触れていなければ、その窓では、この項の出力 ON の読みを行わず、前の窓の読みを引き継いでよい。`PSU-BENCH-01` は電源を切る前の電圧と電流の設定値を記憶する（説明書 p.6 特長6。[小節12](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)）ので、電圧のつまみに触れていなければ、POWER を切っても CV の設定は前の窓のまま残る。引き継ぐときは、窓の始めに、引き継ぐ読み（その記録の場所）と、その後に電圧のつまみに触れていないこと（触れたかを知る人の申告）を記録する。触れたか分からないときは引き継がず、この項の読みを行う。引き継げるのは、前の窓がこの項の出力 ON の読みを実際に取ったときだけで、引き継いだ読みを、次の窓へもう一度引き継がない。
 - `MEAS-04` が 40 ℃以下である（小節の2 の `Ihold` の条件）。
 - LCD（`DISP-01`）：段2では、VCC の線（LCD pin 1）を板から抜かない。`通電前の現物確認`の (d) の目的（この試験の変数に LCD を含めない）は、次の2つで満たす。(1) 校正 build は LCD を描かず、backlight を点ける経路も無い（`校正buildの仕様（案）`の`併用`の行）。(2) LCD の VCC は ESP32 の 3.3 V（[breadboard-rebuild の配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/2c45c27d3f6e9b227ef2f4e0fd77aaa8417e5e41/hardware/breadboard-rebuild/wiring-table.md)の LCD pin 1 の行。B2 a1、3V3〔J2-1 から〕）からで、`PSU-BENCH-01` の `I_lim` の経路の外にあり、PSU の電流の表示に入らない。今の組み方では B2 が胴の中にあり、抜くにはふたを開ける要があるため、この形にした（判断：TL、2026-12-12）。
 - 窓の始めに、PSU の本体の銘板の型番が `SPS-3010V` であることを読んで記録してある（段1の前の一覧の (i)。上の表示精度は、この型番の説明書の値）。違えば止める。
-- 羽を付け外しするとき：出力は OFF である。servo の軸を回すために手で回さない（その間に軸が動くことはあり、その分は、その後の 90° の指令で戻す）。
+- 羽を付け外しするとき：servo の軸を回すために手で回さない（その間に軸が動くことはあり、その分は、その後の 90° の指令で戻す）。
 
 **範囲と margin（`APPROVED_MIN_DEG`／`APPROVED_MAX_DEG` の行、決めたことの3）：**
 - 段2の承認範囲は、指令で 75°〜105° である（下の`75° の側の扱い`で狭めた場合は、その範囲）。`APPROVED_MIN_DEG`／`APPROVED_MAX_DEG` の行の「実測した機構の制限（非通電で手で測る）」は、段3の前に、受け入れ条件1 の確かめ（上の`取る受け入れ条件`）で、前の向きから ±30° の位置に隙間があることを実測することで代える（制限の角度そのものは測らない）。margin は下の`決め方`による。
@@ -1084,11 +900,6 @@ firmware（`firmware/esp32/src/servo.rs`、
 5. 手順は、上の「手順・停止基準・受け入れ条件」の段0・段1だけを書く。範囲を広げる段に関わる決定（servo内部の端を探さないこと、電流・電圧の記録、加速度の扱いなど）は、その段のPull Requestで書く。**2026-11-11追記：**段2は、条件だけを段2の節に書く。
 
 ## 受け入れchecklist
-
-**2026-10-04追記。**ベンチ電源の購入申告は[hardware-bom.md](hardware-bom.md#ベンチ電源)に記録した。
-Pi最低入力電圧の復帰条件に関する現在の扱いは[power-budget.md](power-budget.md#受け入れ条件)の
-`(a)を要件から外す（2026-09-06、PM決定）`節の同日追記を参照する。
-下記のPi電圧droopの項目を合格にした記録ではなく、サーボ試験の電源構成や承認範囲も変更していない。
 
 - [ ] 正確なサーボとデータシートを記録した
 - [ ] **定常電流**でingressとconnectorの定格を確認した（[power-budget.md](power-budget.md)の`ingressの電流制限`。定格は熱の制限のため、判定量は定常電流である）
