@@ -21,13 +21,13 @@
 - 次の担当に要ることはIssueかPull Requestに書き、URLを渡す。指示書（`WORK-INSTRUCTIONS-*.md`）はGitに入らないので、唯一の置き場にしない。用が済めば消してよい。
 - 次を書く。
   - 冒頭に基点：base branch、確かめたcommitの40桁のSHA、その日時
-  - 走らせる端末：[Machine Profiles](docs/toolchains/machine-profiles.md)の名前。人が判断や現物を担う段でも書く
+  - 走らせる端末：[Machine Profiles](docs/toolchains/machine-profiles.md)の名前。人が判断や現物を担う段でも、セッションが走る端末を書く
   - 触ってよい範囲と、触ってはいけないもの（file、Pull Requestの番号）
   - 誰の判断か（人間・PM・AI）。未承認のものは未承認と書く。承認の書き方は[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)に従う
   - 完了の条件。引き継ぐときは、成果と検証の記録の場所、未実行の確かめ、残件
-- 承認するのは[承認の区分](#承認の区分)の人間で、PMではない。PMは承認の出所（承認者・日時・セッション・範囲）を伝え、作業セッションは出所を開いて確かめる。PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
+- 承認するのは[承認の区分](#承認の区分)の人間で、PMではない。PMを通すときは、PMが承認の出所（承認者・日時・セッション・範囲）を伝え、作業セッションは出所を開いて確かめる。PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
 - 縮める作業では、新しい主張を足さず、範囲はリンクで指し、この作業が加えた目的の外の変更はbaseへ戻す。
-- その作業に固有のことだけを書き、この文書の中身を写さない。機械で確かめられる手順は[deskcat-preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md)の名前を挙げる（skillを使えない人は、基点の版のそのfileに従う）。
+- その作業に固有のことだけを書き、この文書の中身を写さない。機械で確かめられる手順は[deskcat-preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md)の名前を挙げるだけでよい（skillを使えない人は、基点の版のそのfileに従う）。
 
 ## Issueの範囲
 
@@ -52,7 +52,7 @@ Issueには、背景、一つの目的、対象範囲と対象外、依存関係
 | 規約、仕様、安全、電気、protocol、GPIO、電源、toolchain、CI、依存の**意味**を変えるもの | **必須** | **必要** |
 | 複数のPull Requestに跨る、または他の作業をblockするもの | **必須** | **必要** |
 
-**repositoryへの変更は必ずPull Requestを通す。**Issueが要るか迷ったら、「意味を変えるもの」として扱う。
+**repositoryへの変更は必ずPull Requestを通す。**Issueが要るか迷ったら、「意味を変えるもの」として扱う。安全に関わる範囲は緩めない。
 Issueが不要でも、[人間の承認](#pull-requestのレビュー)と[承認の区分](#承認の区分)は変わらない。
 
 ## 承認の区分
@@ -122,13 +122,13 @@ Issue titleは`<概要>`だけの説明文にする。種別は`type:*`のlabel�
 | project | 必須 | [`deskcat` board](https://github.com/users/wachi-yoshitaka-11-dev/projects/5)にitemとして追加し、`Status`を設定する |
 | `Start date`／`Target date` | 必須 | 着手予定日と完了目標。予定でよく、確定していないことを理由に空欄にしない。変わったら更新する |
 
-close後は、close実施者が`Start date`を着手日、`Target date`をclose日にする（boardのworkflowは日付を更新しない）。日付はJSTで判断する。日付の更新のためにCIへ長期secretを置かない。
+Issueのclose後は、close実施者が`Start date`を着手日、`Target date`をclose日にする（boardのworkflowは日付を更新しない）。日付はJSTで判断する。日付の更新のためにCIへ長期secretを置かない。
 作成・更新・close・reopenの後は、[metadata操作手順](docs/runbooks/github-metadata.md)で保存された実値を読み戻す。checkboxだけを設定済みの証拠にしない。
 
 ## Branches
 
 `main`は安定版とGitHub Pages公開元、`develop`は通常開発の統合先である。
-最新の`develop`からIssue branchを作成し、Pull Requestのbaseも`develop`にする。Releaseまたはmilestoneの基準を満たしたら、`develop`から`main`へPull Requestする。
+通常は最新の`develop`からIssue branchを作成し、Pull Requestのbaseも`develop`にする。Releaseまたはmilestoneの基準を満たしたら、`develop`から`main`へPull Requestする。
 緊急の`hotfix/`は`main`から行い、同じ修正を直ちに`develop`にも取り込む。
 
 branch名は`<種類>/<issue>-<short-name>`（種類は`feature`・`fix`・`docs`・`chore`・`experiment`・`hotfix`）を推奨し、一つのbranchを一Issue、一つの目的に絞る。
@@ -181,7 +181,7 @@ Servoの行は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md
 
 初回通電、初回サーボ動作、動作範囲拡張、電源・GPIO変更後のtestでは、人間がactuator電源を切れる状態にする。
 
-**配線を変えたら、同じPull Requestで配線図も更新する。**図の一覧と作り方は`hardware/README.md`が持つ。
+**配線を変えたら、同じPull Requestでブレッドボード配線図も更新する。**図の一覧と作り方は`hardware/README.md`が持つ。
 `Wiring figure sync` workflow（baseが`develop`のときだけ走る）は生成物と写しの一致だけを検査し、データが現物の配線と合っているかは判定しない。照合は人が行う。
 
 ## 文書
@@ -223,7 +223,7 @@ Pull Requestを作る前に、作業者が次を行う。
 
 - 変更は小さく保つ。
 - build・test・lintを走らせ、その出力をPull Request本文に示す。
-- commitし、`git status --porcelain --untracked-files=all`で未commitの変更が無いことを確かめてから（レビューは作業ツリーも読む）、`/code-review`か`.claude/agents/fresh-context-reviewer.md`のsubagentで差分をレビューする。
+- commitし、`git status --porcelain --untracked-files=all`で未commitの変更が無いことを確かめてから（レビューは作業ツリーも読むので、レビューするheadと同じcommitにしておく）、`/code-review`か`.claude/agents/fresh-context-reviewer.md`のsubagentで差分をレビューする。
 - `/code-review`には、effortを毎回指定し、`--max-findings all`を付ける。安全・電気・サーボの制限・配線図と基板の変更は`high`にする。
 - `/security-review`も走らせる。`main`との差分を見るので、このPull Requestの差分の外の指摘はPre-existingとして扱う。
 - 1巡は、レビューを1回走らせ、その指摘を直すまでとする。巡を重ねるのは危険度の高い変更でよい。
@@ -236,12 +236,12 @@ Pull Requestを作る前に、作業者が次を行う。
 - 記録はcloneごとにあり、同じcloneのworktreeの間だけで共有する。レビューしたcloneでmergeする。
 - ターミナルのセッションは`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する（付けないと記録に数えられない。desktopのCode tabでは要らない）。
 - Pull Request本文の`<!-- review-ranges -->`と`<!-- /review-ranges -->`の2行の間に、記録の範囲を、40桁のSHAをbacktickで囲んだ`A..B`の形ですべて書く。
-- 昇格では、範囲の各commitが`develop`へmerge済みのPull Requestのsquashのcommitかを見る。Pull Requestを通らずに入ったcommitには、`<sha>^..<sha>`を含み、昇格の範囲のcommitで終わる記録が要る。
+- 昇格では、範囲のつながりの代わりに、範囲の各commitが`develop`へmerge済みのPull Requestのsquashのcommitかを見る。Pull Requestを通らずに入ったcommitには、`<sha>^..<sha>`を含み、昇格の範囲のcommitで終わる記録が要る。
 
 `fresh-context-reviewer`を使うときは、次に従う。
 
 - baseとの差分（2巡目からは前の巡のheadからの差分も）をセッションのscratchpadのfileに書き出し、pathを渡す（gitを使えないため）。
-- 差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を変えるときは、baseに在った文書ごとにbaseの版（`git show <base>:<path>`）も書き出し、元のpathと組で渡す。
+- 差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を変えるときは、変えた文書のうちbaseに在ったものごとにbaseの版（`git show <base>:<path>`）も書き出し、元のpathと組で渡す。
 - `.claude/agents/fresh-context-reviewer.md`そのものを変えるPull Requestでは使わない。
 
 ### Pull Requestのレビュー
@@ -267,7 +267,7 @@ Pull Requestを作る前に、作業者が次を行う。
 
 - 重さは作業者（Pull Requestを作る人かセッション）が付け、扱いはその重さで決める。ほかの節が重さを決めている指摘は、その節に従う。承認が要るPull Requestでは、承認する人が重さを確かめる。
 - AIの指摘は、コード、公式文書、test、測定のいずれかで裏付けられるまでは仮説として扱う。
-- **レビュー役のすべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く。**書くのは、指摘、reviewerとそのreviewerが付けた重さ（無ければ「なし」）、作業者が付けた重さ、次の理由である。同じ指摘は1行にまとめ、1件も無ければ「指摘なし」と書く。`<details>`で畳むなら、見出しは外に置く。
+- **レビュー役のすべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く。**書くのは、指摘、reviewerとそのreviewerが付けた重さ（無ければ「なし」）、作業者が付けた重さ、次の理由である。同じ指摘は1行にまとめてreviewerと重さをすべて書き、1件も無ければ「指摘なし」と書く。`<details>`で畳むなら、見出しは外に置く。
 - **Important以外の重さにはその理由を、直さなかった指摘には直さなかった理由を書く。**ユーザーの発言は書かない（[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)）。
 - 承認の後に`## 指摘の重さ`の節を変えたら（指摘を足すときも）、承認し直してもらう。hookは確かめない。
 - 同じ指摘が繰り返し出たら、元で直す：skill、lintの規則、`AGENTS.md`のどれかに足す。
@@ -377,7 +377,7 @@ gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> 
 - `--subject`と`--body-file`を明示する。省略すると、検証の経緯がcommitに残らない。
 - `--match-head-commit`に、mergeするheadの40桁のSHAを1つ渡す。許可した後にpushされたcommitをmergeさせないためである。
 - commit・Pull Request本文・squashの本文にCo-Authored-Byの行を付けない。
-- 短いoptionは1つずつ分け、値は空白で区切る。`-`で始まる件名は`--subject=-ab`のように`=`でつなぐ。`-R`（`--repo`）はsubcommandの後ろに置く。外れた形はhookが止める。
+- 短いoptionは1つずつ分け、値は空白で区切るか長い形で書く。`-`で始まる件名は`--subject=-ab`のように`=`でつなぐ。`-R`（`--repo`）はsubcommandの後ろに置くか、前なら空白で区切る。外れた形はhookが止める。
 
 squash mergeしたbranchは`git branch -d`が「未merge」と判定する。`git diff <branch> origin/develop`が空であることを確認してから`-D`する。
 
