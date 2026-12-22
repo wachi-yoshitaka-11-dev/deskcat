@@ -26,7 +26,7 @@ review:  CodeRabbitにはfull reviewを使う
 機械で止める。**hookが止めない段の実行手順は`.claude/skills/deskcat-preflight`が持つ**
 （規則ではなく実行だけを持ち、規則はこの文書を参照する）。**merge前の承認は止められない**（人の判断である）。
 reviewの依頼は、規則に反する形（`full`の付かない`review`、走った後の`full review`）は`coderabbit_gate.py`が`deny`し、それ以外の`full review`は`ask`で人間に確認する。
-hookの一覧と回避手順は[hookが止めたとき](#hookが止めたとき)にある。
+hookに止められたときは[hookが止めたとき](#hookが止めたとき)に従う。
 
 ## 作業開始前
 
@@ -630,20 +630,6 @@ Anthropicの[Code Reviewの文書](https://code.claude.com/docs/en/code-review)�
   - 昇格（`develop`→`main`）では、範囲のつながりの代わりに、範囲の各commitが`develop`へmerge済みの
     Pull Requestのsquashのcommitかを見る。Pull Requestを通らずに入ったcommitは、`<sha>^..<sha>`を
     含み、範囲の終わりが昇格の範囲のcommitである記録があるときだけ通す（終わりが範囲の外の記録は数えない）。
-  - **限界：**hookは、subagentが範囲の全部を実際に読んだかまでは確かめない。logへの書き込みを
-    止めるのはうっかりの書き込みだけで、名前を組み立てるscriptを走らせるか、記録のhookに偽の入力を
-    流せば記録を偽れる。所有者が画面から
-    mergeする経路はhookを通らない。CIはPull Request側の
-    workflowの版で動くので、workflowを書き換えたPull Requestは自分の検査を変えられる。
-    hookが時間切れになると、止める側に倒れない。
-  - **hookが読まない呼び出し方：**hookはうっかりを防ぐもので、意図的な迂回は前提にしない。
-    別のshell（`bash -c`、`pwsh -Command`、`cmd /c`など）に渡したcommandは、検査が呼び出しとして
-    読み解かないので、通りうる。`GH`や`gh.exe`と書いた呼び出しも`gh`として読まないので、それでghが
-    走る環境（大文字と小文字を区別しないfile system、WSL2）では通りうる。
-    Claude Codeのhookは、`.claude/settings.json`で登録したtoolにだけ働く。この repositoryの
-    PreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるもの
-    （どれも`review_record.py`）を除き、Bashのtoolにだけ登録している（正本は`.claude/settings.json`）。WindowsのPowerShellのtoolでは、それらの検査は働かない
-    （[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)でWindowsはsupportの対象外）。
 
 **自動reviewは行わない**（[#910](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/910)）。
 [`.coderabbit.yaml`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.coderabbit.yaml)は
@@ -767,7 +753,8 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 `scripts/test_hooks.py`が一致を検査する。`/`で終わるものはその配下のすべてである。
 
 - CIのworkflow：`.github/workflows/`
-- hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`（hook と CI が共有するレビューの記録の判定）
+- hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`（hook と CI が共有するレビューの記録の判定）、
+  `scripts/lib/publication_guard.py`、`scripts/check_publication.py`、`.claude/agents/`
 - 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`
@@ -1025,138 +1012,18 @@ squash mergeしたbranchはcommit hashが変わるため、`git branch -d`が「
 
 ## hookが止めたとき
 
-`.claude/settings.json`がhookとして起動するscriptのうち、下の表は8つ、**検査は16である。**
-**この数は下の表と一致させる。**一致していない間、表に無いhookは「無い」ものとして読まれる。
-**数えるのは検査であってscriptではない。**`gh_metadata_guard.py`は1 scriptで7つを見る
-（同fileのdocstring「止める対象は7つである」）。表のPreToolUseの検査は、logへの書き込みを止めるもの、Skill（`code-review`）の前の検査、レビューの間にsubagentの書き込みを止めるものを除き、Bashのtoolのcommandだけを見る
-（正本は`.claude/settings.json`）。「解除の手段は無い」もBashのtoolでの話で、PowerShellのtoolでは働かない
-（[自己レビュー](#自己レビュー)の「hookが読まない呼び出し方」）。`review_record.py`は、止める検査のほかに
-レビューの記録を書く（範囲を使えないことでは、レビューを止めない。ターミナルのセッションの例外は、表の「Skill（`code-review`）の前」の行）。公開前の検査（`publication_guard_hook.py`）は、この表とは別に起動する。
+hookの一覧は`.claude/settings.json`、何を見て何を見ないかは`scripts/hooks/`の各fileのdocstringが持つ。
+**hookを「通った」ことを「正しい」と読まない。**検査できない形がある。
 
-**文書に書いても実行されないことが実測で分かっている。**
-[#204](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/204)、
-[#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)、
-[#206](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/206)は
-**3件とも作成時にboardへ入っておらず、5分55秒〜18分29秒後に追加されている**
-（`added_to_project_v2`のevent時刻と作成時刻の差）。規約は当時も同じだった。
-そこで[全体の流れ](#全体の流れ)のうち機械で判定できる段をhookで止めている。
-
-| いつ | 何を見る | 実体 |
-|---|---|---|
-| `gh issue create`／`gh pr create`の前 | `--project`（短縮形`-p`）があるか | `scripts/hooks/gh_metadata_guard.py` |
-| `gh pr create`の前 | `--base`（短縮形`-B`）があるか | 同上 |
-| `gh issue create`／`gh pr create`の前 | 本文がtemplateの`## `節を持つか | 同上 |
-| `gh pr merge`の前 | [慎重に扱う path](#慎重に扱う-path)を含むPull Requestで、CodeRabbitのreviewがどれかのcommitで完走しているか。**解除の手段は無い** | 同上 |
-| `gh issue close`の前、およびboardの`Status`を`Done`にする`gh project item-edit`の前 | 対象Issueの`受け入れ条件`の節に`- [ ]`が残っていないか（節が無い本文も止める）。**解除の手段は無い** | 同上 |
-| `@coderabbitai`へreviewを投げる前 | 同じ行の`review`が`full review`か（**`full`の付かない`review`は`deny`**）。対象PRのどれかのcommitでreviewが完走・進行中なら`full review`も**`deny`**。完走も進行中も無いPR（`Review rate limited`や`Review stopped after lock loss`の後を含む）への`full review`と、対象PRやcheckを判定できないときは`ask`。[`ask`の扱い](#手動で依頼する前に状態を確認する) | `scripts/hooks/coderabbit_gate.py` |
-| `gh pr merge`の前 | `--subject`と`--body`／`--body-file`があるか | `scripts/hooks/gh_metadata_guard.py` |
-| `gh pr merge`の前 | レビューの記録が merge-base から head まで途切れずにつながっているか。本文の「自己レビュー」の範囲が手元の log の完了した記録と一致するか。慎重に扱うpathに触れるPull Requestで、本文の全体が`承認 <headの40桁のSHA>`だけの人のコメントがあるか。昇格では、範囲のつながりの代わりに、各commitがPull Requestを通ったか、記録を持つかを見る。**解除の手段は無い**（[自己レビュー](#自己レビュー)） | 同上 |
-| Write／Edit／MultiEdit／NotebookEdit／Bash／PowerShellの前 | レビューの記録のlog（`deskcat-review-log.jsonl`）へ書き込まないか。shellのcommandに、logの名前が無いか | `scripts/hooks/review_record.py` |
-| subagentからのWrite／Edit／MultiEdit／NotebookEdit の前、とSkill（`code-review`）の後 | 同じsessionで、subagentの中のSkill（`code-review`）が走っている間に、repositoryのworktreeかgitの共通のdirの中へWrite系で書き込まないか（止める）。Skillの後に、Skillを呼んだworktreeのHEAD、`git status`、追跡しているfileの変更の中身、indexの中身、refとstashの名前、worktreeの一覧が前と変わっていないか（無視されたfileと、追跡の外のfileの中身は見ない）（変わっていればexit 2でClaudeに知らせる。止めはしない）。Bashは字句で見ず、前後の比べで見つける。scratchpadなど作業ツリーの外への書き込みと、mainの文脈は止めない（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)） | `scripts/hooks/review_record.py` |
-| Skill（`code-review`）の前 | 範囲`A..B`を渡したsubagentの中の実行で、ターミナルのセッション（`CLAUDE_CODE_ENTRYPOINT`が`cli`）が`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けずに起動されていないか。付けていなければbackgroundで走り、記録に数えられないので止める（[#828](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/828)、[自己レビュー](#自己レビュー)） | 同上 |
-| `git checkout -b`／`git switch -c`の前 | 基点が最新の`origin/develop`か | `scripts/hooks/branch_base_guard.py` |
-| `git reset --hard`／`git clean`／checkout・switch・restoreによる破棄の前 | 捨てる範囲に未commitの変更があるか | `scripts/hooks/worktree_guard.py` |
-| `git commit`／`git push`／`git config`と、`core.hooksPath`を変える`git -c`の前 | gitのhook（`.githooks/`）を飛ばさないか（`git commit`の`--no-verify`／`-n`、`git push --no-verify`、`.githooks`以外を指す`core.hooksPath`、`git config`での`core.hooksPath`の書き換え）。**解除の手段は無い**。環境変数で変える形は止めない。止めない形と、止めすぎる形（本文がちょうど`-n`のcommit、`config`の直後に`--get`の無い読み出し）はfileのdocstringが持つ（[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)の作業リストの10） | `scripts/hooks/git_hook_bypass_guard.py` |
-| Bashの前 | commandの位置の語に`$`かbacktickがあるか、語に分けられない段があるか（あれば`ask`。[#983](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/983)） | `gh_metadata_guard.py`・`publication_guard_hook.py`・`coderabbit_gate.py` |
-| `gh`の呼び出しの前 | hookを走らせる上のcheckout（hookのfileが置かれたcheckout）のHEADが`origin/develop`と同じか。違えば、書き込みと見分けた組を**拒否**し、それ以外の`gh`は`ask`にする。照らせないときと、引数にfetch・pull・remote・pushの語を持つgitの呼び出しが同じcommandにあるときは`ask`。guardが無いか走れないときは、すべてのBashを`ask`（dontAskでは止まる）。**fetchはしない**ので、誰もfetchしていなければ遅れに気づけない。意図して別のbranchにある場合も止める。解除の手段は無く、上のcheckoutを`origin/develop`にそろえる（fileのdocstring。[#877](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/877)） | `scripts/hooks/top_checkout_guard.py` |
-| 応答を終える前 | 完了の主張に、対応するtool呼び出しがあるか | `scripts/hooks/stop_claim_guard.py` |
-
-**判定は字句だけで行う。**意味は判定しない。
-**字句だけでは決まらない検査は、repositoryの状態も見る。**`branch_base_guard.py`は
-基点を、`worktree_guard.py`は捨てる対象が在るかを、それぞれ子processのgitで読む。
-**`git reset --hard`は、汚れたtreeでは破壊的で、汚れていないtreeでは何も失わない。
-同じcommandである。**
-
-**改行、heredoc、コメントをどう読むかと、その境界は`scripts/hooks/command_line.py`のdocstringが持つ。
-ここへ複製しない。**
+**hookで安全要件を代替しない。**hookが直すのは「忘れる」であって、
+[Hardware Safety Policy](docs/governance/hardware-safety-policy.md)が要求する根拠ではない。
 
 ### 止まったときにどうするか
 
 **まず、指摘が当たっているかを見る。**当たっていれば、足りないものを足して再実行する。
 
-**誤検知で止まったときは、所有者の承認を得て通す。**`DESKCAT_SKIP_*`の環境変数をcommand行頭に
-書いても効かない。2026-08-28に`DESKCAT_SKIP_GH_GUARD=1 gh issue create --help`を実行し、拒否された。
-hookは対象commandとは別のprocessとして起動されるため、command行頭の代入はhookのenvironmentへ届かない。
-
-`branch_base_guard.py`は、基点を明示した場合（`git checkout -b <name> <start>`）と
-`hotfix/`で始まるbranchを対象外にする。`hotfix/`は`main`から作るのが正しい
-（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）。
-
-### 取り切れていないもの
-
-**hookを「通った」ことを「正しい」と読まない。**次は検査できていない。
-
-- **`--base`の値そのもの。**存在するかだけを見る。`develop`と書くべきか`main`と
-  書くべきかはそのPull Requestの目的で決まり、字句からは読めない。
-  **`--base main`は昇格と`hotfix/`でだけ正しい**（[Branches](#branches)）。
-  hookが直すのは「省略して既定の`main`になる」であって、選び間違いではない。
-- **`gh issue create`には`--base`を要求しない。**option自体が存在しない。
-- **helpの表示だけを求める呼び出し（`gh pr create --help`など）は、`gh_metadata_guard.py`の7つの検査（同fileのdocstringの1〜7）すべてを抜ける。**helpの表示は何も作らず、
-  mergeもしないため、誤検知しか生まない。**2026-08-28に`gh issue create --help`、
-  `gh pr create --help`、`gh pr merge --help`の3つとも拒否されることを実測した。
-  hookが要求するoption名を`--help`で調べる手段そのものが塞がっていた。**
-  **値の位置の`--help`／`-h`（`--title -h`など）では、どの検査も抜けない。**`-`で始まる語の直後の`--help`／`-h`をhelpと見なさない（[#867](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/867)・[#977](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/977)）。
-  **本当にhelpを求めても`gh pr merge 7 --squash --help`はわざと止める**ので、optionの名前は`gh pr merge --help`で調べる。
-- **`gh api`や画面からIssueをcloseする経路。**closeの検査は`gh issue close`と`gh project item-edit`の字句だけを見る。
-  **boardの`Done`のoption idは`Status`fieldのものであり、boardを作り直すと変わる。**
-- **squash messageをstdin（`-F -`）で渡す経路。**hookからは読めないため、
-  読めないことを理由に止める。`--body-file`を使う。
-- **`gh`や`git`を、alias、shell function、`sh -c`の内側、commandを取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の引数の後ろ、前置したredirectの後ろから呼んだ場合。**
-  hookは字句だけを見るので拾えない。
-  **誤検知はhookごと無効化される側の失敗なので、推測では拾わない。**
-- **1行に収めた`$(...)`と、引用の中の`$(...)`、および`eval`の内側。**実行されるのに
-  呼び出しとして拾えない。**引用の外で改行を挟む`$( )`の中の行は、行として拾う。**
-- **引用の中の`\`改行。**bashは消して1行に繋ぐが、hookは繋がない。
-  `--body "@coderabbitai \`改行`full review"`は、bashでは依頼として投稿されるが
-  `coderabbit_gate.py`が拾わない（実測）。
-- **記号とつながって1語になる`git`／`gh`**（前後に空白の無い`(`／`)`／`&`など）。**bashは実行する。**
-  `;`／`&&`／`||`／`|`は、前の語に付いていても区切った呼び出しを足す（#833）。
-  足すのは止める側のhookだけで、`stop_claim_guard.py`は空白だけで分ける。
-  **置換の中かどうかは見ないので、置換（`$(...)`、`<(...)`、バッククォートなど）の中の`|`／`;`でも
-  切った呼び出しを足す。止めすぎになる。**`gh pr merge 12 --squash --subject $(git log -1 --format=%s|cut -c1-50) --body-file m.md`は、
-  `|`で切れた呼び出しを足し、`--body-file`が無いとして止める。
-  `gh issue create`／`gh pr create`の検査も同じく当たる。
-  denyの文は足した呼び出しに足りないものを示し、置換の中で切れたとは書かない。置換の中で`|`／`;`を
-  使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。
-- **`\>|`の後の`|`。**`\`で消した`>`をredirectと読むので、`echo \>|git push`の
-  `git`を拾わない。1つだけの`&`は、もともと区切らない（上の項目）。
-- **heredocのbodyを、bodyをcommandとして実行する側へ流した場合。**`bash <<'EOF' … EOF`／
-  `sh <<EOF`／`ssh host <<EOF`のbodyはbashが実行するが、hookはbodyを落とすため見ない。
-  **`cat > file <<EOF`のためにbodyを落としており、受け取る側の綴りで絞っていない。**
-  綴りで絞ると、別名や絶対pathで書いた形を落とし損ねる。
-- **`<<`をheredocと読み違え、その語と同じ行が後に現れた場合。**
-  `echo $((1 << 2))`改行`git push origin develop`改行`2`は、delimiterを`2`と読み、
-  3行目を終端行と見て**間のpushを落とす。bashは実行する**（実測）。
-  **終端行が現れない場合は1文字も落とさない**（`scripts/hooks/command_line.py`の
-  `_skip_heredoc_bodies`）。
-- **branchをhook以外の経路で作った場合。**worktreeを外部の道具が作ると
-  `git checkout -b`を通らないため、基点は検査されない。
-- **`git fetch`ができない環境。**基点の検査は行わず、黙って通る。
-- **`git stash drop`／`git stash clear`／`git rm -f`／`git worktree remove --force`／
-  `git checkout-index -f`。**いずれも未commitの変更を失いうるが、
-  `worktree_guard.py`の対象は[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)の候補1が挙げた3系統
-  （`git reset --hard`／checkout系による破棄／`git clean`）だけである。
-  **広げるかどうかは判断であり、この変更では判断していない。**
-- **汚れていない範囲への破棄は通す**（`worktree_guard.py`）。**cleanなtreeでの
-  `git reset --hard <ref>`が落とす未pushのcommitも通る。**この検査が守るのは
-  未commitの変更である。
-- **`git clean`は、逆に作業treeの状態を見ない**（`-n`／`--dry-run`を除きaskする）。
-  **消える対象を`git status`では数え切れないためである。**
-- **`cd other && git restore x`のように、commandの中で移動した先のpath。**
-  自分のcwdで`git status`を実行する（`git -C <path>`は引き継ぐが、`cd`は字句であって
-  実行ではない）。**別のtreeを見て「汚れていない」と読む。**
-- **pathspecとして名指しした`pages/assets-manifest.json`だけは通す。**
-  [preflight skill](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/.claude/skills/deskcat-preflight/SKILL.md)がpush前に`git restore`するよう指示している経路である。
-  **`git reset --hard`のようにpathを取らない形では効かない**（範囲全体を見るため、
-  このfileだけが汚れていてもaskになる）。
-- **staged済みで作業treeがindexと一致する変更も数える。**`git checkout -- <path>`は
-  indexから戻すため実際には失われないが、**askする側へ倒している。**
-- **`worktree_guard.py`に関する上の各項目について、そう決めた理由は同fileのdocstringが
-  持つ。ここへ複製しない。**同じ規則を2箇所で持つと、片方だけが実装とずれる。
-  **数で参照しない。**項目が増えたときに数だけが古くなる。
-
-**hookで安全要件を代替しない。**hookが直すのは「忘れる」であって、
-[Hardware Safety Policy](docs/governance/hardware-safety-policy.md)が要求する根拠ではない。
+**誤検知で止まったときは、所有者の承認を得て通す。**解除の手段が無い検査もある（各fileのdocstring）。
+`DESKCAT_SKIP_*`の環境変数をcommand行頭に書いても効かない。
 
 ## 報告と成果物
 

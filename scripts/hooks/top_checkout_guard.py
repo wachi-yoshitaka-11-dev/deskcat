@@ -62,7 +62,7 @@ fallback で worktree の hook が起動された場合である。worktree の 
 すべての `gh` の書き込みが止まる。差分の hook が効いてしまうという別の問題であり、この Issue の対象外とする。
 
 **判定は字句だけで行う。**`gh` の呼び出しの拾い方と、拾えない形（`sh -c` の内側、1行の `$(...)`
-など）は `command_line.py` と CONTRIBUTING の「取り切れていないもの」が持つ。
+など）は `command_line.py` の docstring が持つ。
 
 **git は、受け継いだ読み先の環境変数（`GIT_DIR`、`GIT_WORK_TREE`、`GIT_INDEX_FILE` など。一覧は
 `GIT_LOCATION_ENV`）を消して呼ぶ。**残すと、`git -C` で上の checkout を指しても別の repository を読み、

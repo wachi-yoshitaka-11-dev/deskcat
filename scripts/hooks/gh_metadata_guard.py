@@ -56,7 +56,7 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    `gh project item-edit`）で、そのIssueの`受け入れ条件`の節に`- [ ]`が残っている（#693）。
    2026-11-02に受け入れ条件を照合せずに#679がcloseされた。走査するとclose済み193件のうち
    122件に未チェックが残っていた。人が覚えていても守られなかったため、closeの時点で止める。
-   Issueはboardの`Done`で自動closeされるため、`item-edit`が主な経路である。
+   Issueはboardの`Done`で自動closeされるため、`item-edit`が主な経路である。画面からのcloseは見ない。
    **節が無い本文もdenyする**（CONTRIBUTINGの「Issueの範囲」が受け入れ条件を必須と
    しており、無ければ照合できない）。**この検査は`DESKCAT_SKIP_GH_GUARD`で無効化できない**
    （`_check_issue_close`／`_check_item_done`）。
@@ -87,8 +87,7 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    **skipの指定に関わらず ask にする。**同じ command に deny があれば、deny を先に返す。
 
 **この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
-「無効化できない」も Bash の tool での話である（CONTRIBUTING の「自己レビュー」の
-「hookが読まない呼び出し方」。Windows は #913 で support の対象外）。
+「無効化できない」も Bash の tool での話である（Windows は #913 で support の対象外）。
 
 `DESKCAT_SKIP_GH_GUARD=1`で5〜7以外を丸ごと無効化できる。**誤検知で作業が止まったときの
 逃げ道であり、常用するものではない。**使ったら理由をPull Request本文へ書く。
@@ -171,6 +170,7 @@ REVIEW_TARGET_PREFIXES = (
     ".github/workflows/",
     "scripts/hooks/",
     ".githooks/",
+    ".claude/agents/",
     "hardware/DeskCat.pretty/",
     "hardware/overview/",
     "hardware/breadboard/",
@@ -183,6 +183,8 @@ REVIEW_TARGET_FILES = (
     # libmのfeature（`force-soft-floats`）が、limiterの`braking_velocity`の計算の経路を決める（#903）。
     "crates/deskcat-core/Cargo.toml",
     "scripts/review_coverage.py",
+    "scripts/lib/publication_guard.py",
+    "scripts/check_publication.py",
     "AGENTS.md",
     "CLAUDE.md",
     "CONTRIBUTING.md",
@@ -609,8 +611,8 @@ def _check_base(args):
         " 省略すると`gh`はrepositoryのdefault branchを使い、"
         "このrepositoryのdefaultは`main`である。"
         " 2026-08-28にPR #250がbase `main`で作られ、baseの変更まで1時間17分かかった。"
-        " 日常のPull Requestのbaseは`develop`であり、`main`は昇格でだけ使う"
-        "（CONTRIBUTINGの「全体の流れ」）。"
+        " 日常のPull Requestのbaseは`develop`であり、`main`は昇格と`hotfix/`でだけ使う"
+        "（CONTRIBUTINGの「Branches」）。"
         " **どちらが正しいかはhookは判定しない。明示することだけを求めている。**"
         f" 意図して既定へ委ねる場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
     )
