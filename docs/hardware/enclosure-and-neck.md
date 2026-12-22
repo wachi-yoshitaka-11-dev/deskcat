@@ -74,4 +74,4 @@
 
 **電源：**AC アダプター M-12001（5 V）の線は、後ろの壁の下の辺の右寄りの切り欠きから入れ、右の壁の電源の基板の端子台 J5 で受ける。流れは [power-budget.md](power-budget.md) の`挿入位置`節と `PROT-OC-01` → `PROT-RP-01` → 分岐点の直列順序に従う。ESP32、LCD、センサーの給電は、power-budget.md の構成案と `HW-TBD-024` に従い、この節では決めない。ベンチ電源と PC は、#18 の試験の間だけの物で、完成形には付かない。
 
-**決めていないこと（この節では決めない）：**LCD の VCC（最終は `HW-TBD-024`・`HW-TBD-025`(a) と #405 で決める。[overview/wiring-table.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/overview/wiring-table.md) の T2）。servo の枝のコンデンサの値。端子台S の大きさ。全体の高さ（servo のふたより上の高さを測ってから出す）。B3 を取り付けた後の揺れと叩くの検出の軸と設定。`ENV-01` の通気（センサーの向きと壁の穴の位置）と、Pi の熱の影響。ふたの保持が首の振りに耐えるかと、胴に組んだ後の線の余長（胴を組んでから見る）。頭の質量。
+**決めていないこと（この節では決めない）：**LCD の VCC（最終は `HW-TBD-024`・`HW-TBD-025`(a) と #809 で決める。[overview/wiring-table.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/overview/wiring-table.md) の T2）。servo の枝のコンデンサの値。端子台S の大きさ。全体の高さ（servo のふたより上の高さを測ってから出す）。B3 を取り付けた後の揺れと叩くの検出の軸と設定。`ENV-01` の通気（センサーの向きと壁の穴の位置）と、Pi の熱の影響。ふたの保持が首の振りに耐えるかと、胴に組んだ後の線の余長（胴を組んでから見る）。頭の質量。
