@@ -418,15 +418,20 @@ class PublicationEntrypoints(unittest.TestCase):
                 f'gh pr close 5 --comment "$NOTE" ; gh issue comment 6 --body "{value}"',
                 f'gh pr close 5 --comment "$NOTE" ; gh issue close 6 --comment "{value}"',
             ]
+            # 値は、語のどこに在っても、どの種類でも止める。
+            values = (value, mailbox("person"), "token" + ": " + "x" * 12)
             for head in ("issue close", "issue reopen", "pr close", "pr reopen"):
-                blocked += [f'gh {head} 5 --comment "{value}"', f'gh {head} 5 --comment="{value}"',
-                            f'gh {head} 5 -c "{value}"', f'gh {head} 5 -c"{value}"']
+                blocked += [f'gh {head} 5 {option}"{text}"' for text in values
+                            for option in ("--comment ", "--comment=", "-c ", "-c")]
+            blocked += [f'gh pr merge 5 --squash --subject{sign}"{text}" --body{sign}safe'
+                        for text in values for sign in (" ", "=")]
             for command in blocked:
-                with self.subTest(command=command.replace(value, "VALUE")):
+                with self.subTest(command=command):
                     result = self._hook(command)
                     self.assertIn('"permissionDecision": "deny"', result.stdout)
                     self.assertIn("Publication scan blocked GitHub text", result.stdout)
-                    self.assertNotIn(value, result.stdout + result.stderr)
+                    for text in values:
+                        self.assertNotIn(text, result.stdout + result.stderr)
             # 値が無ければ通す。文を渡さない呼び出しと、後ろに別の command が続く形も通す。
             for command in (f"gh pr merge 5 --squash --subject safe --body-file {clean}",
                             "gh pr merge 5 --squash --subject safe --body safe",
@@ -444,7 +449,11 @@ class PublicationEntrypoints(unittest.TestCase):
             with self.subTest(source=source):
                 result = self._hook(f"gh pr merge 5 --squash --subject safe --body-file {source}")
                 self.assertIn("Publication scan could not inspect GitHub text", result.stdout)
-        # 展開されうる字があれば人に聞く。理由の文に、引数の中身を写さない。
+        # 展開されうる字があれば、どの字でも人に聞く。理由の文に、引数の中身を写さない。
+        for mark in "$`{~*?[":
+            with self.subTest(mark=mark):
+                self.assertIn('"permissionDecision": "ask"',
+                              self._hook(f"gh issue close 5 --comment '{mark}WORD'").stdout)
         for command in ('gh pr merge 5 --squash --subject "$WORD" --body safe',
                         "gh pr merge 5 --squash --subject safe --body safe $WORD",
                         'gh issue close 5 --comment "`cat WORD`"', 'gh pr close 5 "${WORD[@]}"',
@@ -463,8 +472,8 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertNotIn("Publication scan", result.stderr)
         # 前から走査している command の動きは変えない。
         for command, decision in (('gh issue comment 5 --body "$WORD"', "deny"),
-                                  ("gh issue comment 5", "deny"), ('gh pr comment "$WORD" --body safe', None),
-                                  ("gh issue edit 5 --add-label $WORD", None)):
+                                  ("gh issue comment 5", "deny"), ('gh pr comment 5 --body "safe?"', None),
+                                  ("gh issue edit 5 --add-label safe", None)):
             with self.subTest(command=command):
                 result = self._hook(command)
                 self.assertEqual(result.returncode, 0)

@@ -33,7 +33,7 @@ POST_COMMANDS = OPTIONAL_TEXT_COMMANDS | {
     ("issue", "edit"), ("pr", "edit"),
 }
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
-_EXPANDABLE = re.compile(r"[$`{]")
+_EXPANDABLE = re.compile(r"[$`{~*?\[]")
 
 
 def deny(reason: str) -> None:
@@ -134,12 +134,17 @@ def _is_help(args: list[str]) -> bool:
 
 
 def _every_word(args: list[str]) -> list[str]:
-    """引数の語をすべて返す。`-` で始まる語は、先頭の4字までを順に外した形も返す。
+    """引数の語をすべて返す。option の字とつながった値は、option の字を外した形も返す。
 
-    短い option に続けて書いた値は、option の字とつながって patterns に当たらないためである。
+    `-` で始まる語は、先頭の4字までを順に外した形と、最初の `=` の後ろも返す。
     """
-    return [word[start:] for word in args
-            for start in range(min(5, len(word)) if word.startswith("-") else 1)]
+    words = []
+    for word in args:
+        words.append(word)
+        if word.startswith("-"):
+            words += [word[start:] for start in range(1, min(5, len(word)))]
+            words += word.split("=", 1)[1:]
+    return words
 
 
 def _texts(args: list[str]) -> list[str] | None:
