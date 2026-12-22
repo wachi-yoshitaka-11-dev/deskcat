@@ -408,7 +408,7 @@ def _check(prefix, subcommand, args, moved, assigned):
         _ask(
             f"`{form}`は未commitの変更を捨てうるが、同じcommandに`-C`のほかのglobal optionか"
             "`GIT_`で始まる変数の代入があり、作業treeの状態は確かめていない。"
-            " 捨ててよいかを人が確かめる。それを外して書けば、"
+            " 捨ててよいかを人が確かめる。それを外し、別の作業treeを指すなら`git -C <path>`で書けば、"
             "作業treeの状態を見て判定する。"
         )
     targets = [path for path in paths if not _is_generated(path)]

@@ -2307,6 +2307,7 @@ class WorktreeGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertAsked(command, contains="`-C`のほか")
+                self.assertAsked(command, contains="`git -C <path>`で書けば")
         for command in (
             "git --no-pager status",
             "git -c user.name=x reset --soft HEAD",
