@@ -35,6 +35,8 @@ OPTIONAL_TEXT = {
 }
 # 値を取らない短い option の後ろに、文を渡す短い option をつないだ語（`-dc`）。`_option` では読めない。
 _BUNDLED_TEXT = re.compile(r"-[dmrs]+[bcFt]")
+# shell が別の語に展開しうる字。文が見つからないとき、文を渡す option が展開で現れうるかを見る。
+_EXPANDABLE = re.compile(r"[$`{]")
 
 
 def deny(reason: str) -> None:
@@ -128,7 +130,10 @@ def _is_help(args: list[str]) -> bool:
 
 
 def _optional_texts(head: tuple[str, ...], args: list[str]) -> list[str] | None:
-    """`OPTIONAL_TEXT` の subcommand の文を返す。文が無ければ、走査するものが無いので `None`。"""
+    """`OPTIONAL_TEXT` の subcommand の文を返す。文が無ければ、走査するものが無いので `None`。
+
+    文が見つからず、展開されうる語があれば、文が無いとは決められないので止める。
+    """
     if head[0] == "pr" and any(_BUNDLED_TEXT.match(arg) for arg in args):
         raise ScanError("bundled short options cannot be read; write each short option separately")
     text = _option(args, *OPTIONAL_TEXT[head[1]])
@@ -136,6 +141,9 @@ def _optional_texts(head: tuple[str, ...], args: list[str]) -> list[str] | None:
     body = _body(args) if head[1] == "merge" else None
     if body is not None:
         texts.append(body)
+    if not texts and any(_EXPANDABLE.search(arg) for arg in args):
+        raise ScanError("no text was found, but expanded arguments cannot be inspected by the hook; "
+                        "write the arguments literally")
     return texts or None
 
 

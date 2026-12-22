@@ -431,7 +431,10 @@ class PublicationEntrypoints(unittest.TestCase):
                         'gh pr merge 5 --squash --subject "$TITLE" --body safe',
                         'gh issue close 5 --comment "$(cat note.txt)"',
                         f'gh pr close 5 -dc "{value}"', f'gh pr merge 5 -sb "{value}" --subject safe',
-                        f'gh pr merge 5 -dst "{value}" --body safe'):
+                        f'gh pr merge 5 -dst "{value}" --body safe',
+                        # 文が無いように見えても、展開で文の option が現れうる。
+                        'gh pr close 5 "${ARGS[@]}"', "gh issue reopen 5 $OPTIONS", "gh pr reopen 5 `options`",
+                        f'gh issue close 5 {{--comment,"{value}"}}'):
             with self.subTest(command=command.replace(value, "VALUE")):
                 result = self._hook(command)
                 self.assertIn("Publication scan could not inspect GitHub text", result.stdout)
@@ -439,7 +442,7 @@ class PublicationEntrypoints(unittest.TestCase):
         # 文を読んで、見つからなければ通す。
         for command in ("gh pr merge 5 --squash --subject safe --body safe",
                         "gh issue close 5 --reason completed -c safe", "gh issue close 5 -rcompleted -c safe",
-                        "gh pr close 5 -d --comment safe"):
+                        "gh pr close 5 -d --comment safe", 'gh pr merge "$NUMBER" --squash -t safe -b safe'):
             with self.subTest(command=command):
                 result = self._hook(command)
                 self.assertEqual(result.returncode, 0)
@@ -448,7 +451,7 @@ class PublicationEntrypoints(unittest.TestCase):
         # 文を渡さない呼び出しと help は、走査するものが無いので通す。
         for command in ("gh pr merge 5", "gh pr merge 5 --auto --squash", "gh issue close 5", "gh issue reopen 5",
                         "gh pr close 5 --delete-branch", "gh pr reopen 5",
-                        "gh pr merge --help", "gh issue close 5 --help"):
+                        "gh pr close 5 2>&1", "gh pr merge --help", "gh issue close 5 --help"):
             with self.subTest(command=command):
                 result = self._hook(command)
                 self.assertEqual(result.returncode, 0)
