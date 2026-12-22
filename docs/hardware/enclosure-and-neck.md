@@ -1,6 +1,6 @@
 # #34 筐体・実装基板・首機構の設計案
 
-> 中の配置と線の通り道は[物理的な完成形](#物理的な完成形2026-11-14実機側の-pm-が決めユーザーが承認した)が持つ。寸法の正本は [hardware/enclosure/params.scad](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/params.scad)、組む手順と今の現物は [hardware/enclosure/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/README.md) である。方式の選定の記録は [#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-6172627887) にある。
+> 中の配置と線の通り道は[物理的な完成形](#物理的な完成形2026-11-14実機側の-pm-が決めユーザーが承認した)が持つ。刷る部品の寸法は [hardware/enclosure/params.scad](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/params.scad)、組む手順と今の現物は [hardware/enclosure/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/README.md) である。方式の選定の記録は [#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-6172627887) にある。
 > 現物適合は未了。製作、購入、通電、サーボ駆動の許可ではない。本番筐体の寸法は、[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) のはんだ付けの前に確定する。
 
 ## 頭と胴の14線
@@ -24,7 +24,7 @@
 | 13 | T_DO | pin 9 と同じ信号 |
 | 14 | T_IRQ | TOUCH-IRQ |
 
-線そのものの長さは 20cm の申告。LCD の線は、LCD にも板にも挿したままにする（抜いて挿し直さない。挿し間違えると電圧違いの pin へ入りうるため）。**ただし VCC の線（LCD pin 1、赤）は、[EXP-055](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-055-段0の1回目の窓校正build0fd97bfの値でサーボを接続せずpwmの波形と拒否を取り動作が141-msで止まった) で板から抜いたまま、挿さない（EXP-056〜EXP-059 は抜いたままと記録し、EXP-060 以降は記録に無いので、手作業の前に抜けていることを見る）。**これが LCD に通電しない手段である（[servo-safety-limits.md](servo-safety-limits.md) の`通電前の現物確認`の (d)）。挿したままにするのは、ほかの13本である。抜いた VCC の線は束から分け、空いた端を頭の側（背板の後ろ）に帯とテープで留める。胴の側へ垂らさないのは、端子台 S の＋に入る servo 5 V の jumper wire の針（[servo-safety-limits.md](servo-safety-limits.md) の段0の2）に、空いた端が触れないようにするためである。挿したままの13本を通した LCD への回り込みがあるかは、確かめていない（`EXP-055` 以降、同じ状態のまま）。
+線そのものの長さは 20cm の申告。組んだ形では、LCD の線は14本とも挿したままにし、抜いて挿し直さない（挿し間違えると電圧違いの pin へ入りうる）。
 
 ### 本番筐体の可動部ケーブルと未解決点
 
@@ -37,6 +37,10 @@
 **承認：**ユーザー（wachi-yoshitaka-11-dev）、2026-11-15、実機側の PM のセッション（胴の外形・Pi の位置・電源の線の入口・後ろの壁・B1 の位置と、ふたの線の通り道を縁からの切り込みにしたこと、前の壁の通気の穴をやめて通気を決めていないことにしたことを、VM 側の PM のクロスレビューと自己レビューで直した後の形で、取り直した承認）。範囲はこの節に書いた形（頭、胴の箱、中の配置と留め方、線の通り道、電源の線の入口と電源の基板の位置）。「決めていないこと」に挙げた事柄は範囲に入らない。この承認が指すのは発泡スチロールの形で、[当時の版のこの節](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/59283d8a09606a87664814f334f9cc5a7ba4c280/docs/hardware/enclosure-and-neck.md#物理的な完成形2026-11-14実機側の-pm-が決めユーザーが承認した)にある。今の形は、次の 3D 印刷の胴である。
 
 寸法の単位は mm。左右は、前から見たときの左右。
+
+**頭：**外形は幅 109 × 高さ 100（底板を含む）、底板の奥行きは 60。ホーンは底板の下の面の中央。LCD は表示面を前に向ける。
+
+**背面：**背面から USB・端子・配線へ触れる。後ろの壁は抜いて外せ、何も付けない（外すときに線や板が動かないようにするため）。
 
 **3D 印刷の胴（#829、版9）：**内側 128（幅）× 150（奥行き）× 80（高さ）。寸法の正本は [hardware/enclosure/params.scad](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/params.scad)。
 承認：所有者、2026-12-01、#829 の作業セッション C。範囲：版9 の外見の3点（胴を内側 128 × 150 × 80 の奥行きの長い形にする、頭を前寄りにする、横と床の穴を横長のスリットの区画にそろえる）と、香箱座りの脚の形、ENV-01 の真下の床の穴をやめて横の壁の下の段と脚の間の床の穴で代えること、横の上の穴の役目の入れ替え（右の前の2区画を溝に、左の前の2区画を貫通に。外見と面積は同じ）、電源の線の切り欠きを後ろの真ん中から右へ約 26 寄せること。
@@ -64,10 +68,10 @@
 
   **この数は、servo の軸をモデルの軸の位置（`SERVO_AXIS`）とみなした値である。組んだ現物は出力軸を後ろ寄りに向けて留めていて、寄りの量は測っていないので、その分は含まない［未確かめ］**（`hardware/enclosure/README.md` の「組んだ現物との違い」）。±78° の余りは下限まで約 0.3 しかない。
 
-  この値は #18 の可動域の上限の候補ではない。可動域は、#18 が policy の「値の決め方」で確かめて決める（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)）。#18 の段2の間は、VCC の1本を抜いたままにする（上の節のとおり）ため13本である。
+  この値は #18 の可動域の上限の候補ではない。可動域は、#18 が policy の「値の決め方」で確かめて決める（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)）。
 - **servo の線：**電源の基板の servo の枝（#18 の試験の間は端子台S）と B1（信号）へ。ふたの切り込みを通るかは、線が servo の本体から出る高さで決まる。高さと線の長さは記録が無いので、測って決める（#829）。
 - **ESP32 の USB：**USB の線は胴の中にしまい、外へ出さない。#405 で電源の基板（`J8` を持つ）ができるまでの出し方は、`hardware/enclosure/README.md` の「組んだ現物との違い」にある。**USB を PC などへつなぐときと、給電と書き込みのときは、[power-budget.md](power-budget.md) の`ESP32の給電経路`節の条件に従う**（同節の`案Bを採る条件`(c)：逆流の受け入れ試験に合格するまで、ESP32 に USB と `J8` の両方がつながった状態にしない。M-12001 から給電しているかによらない）。
 
 **電源：**AC アダプター M-12001（5 V）の線は、後ろの壁の下の辺の右寄りの切り欠きから入れ、右の壁の電源の基板の端子台 J5 で受ける。流れは [power-budget.md](power-budget.md) の`挿入位置`節と `PROT-OC-01` → `PROT-RP-01` → 分岐点の直列順序に従う。ESP32、LCD、センサーの給電は、power-budget.md の構成案と `HW-TBD-024` に従い、この節では決めない。ベンチ電源と PC は、#18 の試験の間だけの物で、完成形には付かない。
 
-**決めていないこと（この節では決めない）：**LCD の VCC（[overview/wiring-table.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/overview/wiring-table.md) の T2）。servo の枝のコンデンサの値。端子台S の大きさ。全体の高さ（servo のふたより上の高さを測ってから出す）。B3 を取り付けた後の揺れと叩くの検出の軸と設定。`ENV-01` の通気（センサーの向きと壁の穴の位置）と、Pi の熱の影響。ふたの保持が首の振りに耐えるかと、胴に組んだ後の線の余長（胴を組んでから見る）。頭の質量。
+**決めていないこと（この節では決めない）：**LCD の VCC（最終は `HW-TBD-024`・`HW-TBD-025`(a) と #405 で決める。[overview/wiring-table.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/overview/wiring-table.md) の T2）。servo の枝のコンデンサの値。端子台S の大きさ。全体の高さ（servo のふたより上の高さを測ってから出す）。B3 を取り付けた後の揺れと叩くの検出の軸と設定。`ENV-01` の通気（センサーの向きと壁の穴の位置）と、Pi の熱の影響。ふたの保持が首の振りに耐えるかと、胴に組んだ後の線の余長（胴を組んでから見る）。頭の質量。

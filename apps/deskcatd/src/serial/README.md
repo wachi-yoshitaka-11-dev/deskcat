@@ -36,7 +36,7 @@ Pi上の検証済みのcommandは[検証済みコマンド](../../../../docs/too
 
 ## 実機に残っていること
 
-実portでのopenと往復は[EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-029-piのserial_linkで実portgpio-uartdevserial0を開き行の往復とprotocolの往復と信号線を外したときの観察を行った)で観察した。次は確かめていない。
+実portでのopenと往復は[EXP-029](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-029-piのserial_linkで実portgpio-uartdevserial0を開き行の往復とprotocolの往復と信号線を外したときの観察を行った)で観察した（`mod.rs`と`config.rs`のdocは、openと通信をまだ「確かめていない」と書いている。この節が今の状態である）。次は確かめていない。
 
 - 実portでのlink喪失判定とpartial I/O
 - **`HUPCL`の判断（`TBD`）。**ESP32 boardのDTR／RTSが自動resetへ繋がっているかは確認していない（`device.rs`の「決めていないこと」）
