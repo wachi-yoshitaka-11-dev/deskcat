@@ -211,10 +211,10 @@ TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#�
 
 - Issueの作業を終えるPull Request（base `develop`）では`Closes #N`を、途中の項目を埋めるだけでIssueを閉じないものでは`Refs: #N`を使う。
 - `develop`から`main`への昇格では`Closes #N`を使わない（GitHubの自動closeが働く）。`Refs #N`かplain linkで列挙する。
-- **`develop`へのmergeだけではIssueはcloseされない。**merge後にIssue itemの`Status`を`Done`にすると、boardのworkflowがIssueをcloseする。
+- **`develop`へのmergeだけではIssueはcloseされない。**作業を終えるPull Requestのmerge後に、Issue itemの`Status`を`Done`にする（boardのworkflowがIssueをcloseする）。
 - **closeの前に、受け入れ条件を1つずつ照合し、満たしたものをIssue本文でチェックする。**満たせない項目があるIssueはcloseせず、openのまま残りを書く。方針として閉じる場合だけ、`gh issue close --reason "not planned" --comment <理由>`を使う。
 
-**IssueをcloseしないPull Requestをmergeしたら、mergeした者がIssueへ1コメント書く。**書くのは、このmergeで済んだこと、まだ残っていること（無ければ「残り無し」）、参照するPull Requestとcommitである。
+**IssueをcloseしないPull Request（`Refs: #N`だけのもの）をmergeしたら、mergeした者がIssueへ1コメント書く。**書くのは、このmergeで済んだこと、まだ残っていること（無ければ「残り無し」）、参照するPull Requestとcommitである。
 同じ者が、このmergeで満たしたと確かめた受け入れ条件だけに、Issue本文でチェックを付ける。
 
 ### 自己レビュー
