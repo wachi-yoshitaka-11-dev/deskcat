@@ -754,7 +754,7 @@ AIによるreviewの指摘は、コード、公式文書、test、測定のい�
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`（hook と CI が共有するレビューの記録の判定）、
-  `scripts/lib/publication_guard.py`、`scripts/check_publication.py`、`.claude/agents/`
+  `scripts/lib/publication_guard.py`、`scripts/lib/publish_guards.py`、`scripts/check_publication.py`、`.claude/agents/`
 - 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`

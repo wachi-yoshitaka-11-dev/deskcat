@@ -184,6 +184,7 @@ REVIEW_TARGET_FILES = (
     "crates/deskcat-core/Cargo.toml",
     "scripts/review_coverage.py",
     "scripts/lib/publication_guard.py",
+    "scripts/lib/publish_guards.py",
     "scripts/check_publication.py",
     "AGENTS.md",
     "CLAUDE.md",
