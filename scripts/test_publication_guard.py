@@ -395,6 +395,66 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
+    def test_claude_hook_checks_merge_messages_and_state_change_comments(self):
+        """merge の件名・本文と、close・reopen に付けるコメントも走査する。"""
+        value = private_address()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "body.txt"
+            path.write_text(value)
+            blocked = [
+                f'gh pr merge 5 --squash --subject "{value}" --body safe',
+                f'gh pr merge 5 --squash -t "{value}" -b safe',
+                f'gh pr merge 5 --squash --subject safe --body "{value}"',
+                f"gh pr merge 5 --squash --subject safe --body-file {path}",
+                f"gh pr merge 5 --squash --subject safe -F {path}",
+                # 値の位置の `--help` は help ではない。
+                f'gh pr merge 5 --squash --body "{value}" --subject --help',
+            ]
+            for head in ("issue close", "issue reopen", "pr close", "pr reopen"):
+                blocked += [f'gh {head} 5 --comment "{value}"', f'gh {head} 5 --comment="{value}"',
+                            f'gh {head} 5 -c "{value}"', f'gh {head} 5 -c"{value}"']
+            clean = Path(directory) / "clean.txt"
+            clean.write_text("safe")
+            blocked.append(f'gh pr merge 5 --squash --subject "{value}" --body-file {clean}')
+            result = self._hook(f"gh pr merge 5 --squash --subject safe --body-file {clean}")
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("NOT checked", result.stderr)
+            for command in blocked:
+                with self.subTest(command=command.replace(value, "VALUE")):
+                    result = self._hook(command)
+                    self.assertIn("Publication scan blocked GitHub text", result.stdout)
+                    self.assertNotIn(value, result.stdout + result.stderr)
+        # 読めない文は、走査せずに通さない。
+        for command in ("gh pr merge 5 --squash --subject safe --body-file /missing/body.txt",
+                        "gh pr merge 5 --squash --subject safe --body-file -",
+                        'gh pr merge 5 --squash --subject "$TITLE" --body safe',
+                        'gh issue close 5 --comment "$(cat note.txt)"',
+                        f'gh pr close 5 -dc "{value}"', f'gh pr merge 5 -sb "{value}" --subject safe',
+                        f'gh pr merge 5 -dst "{value}" --body safe'):
+            with self.subTest(command=command.replace(value, "VALUE")):
+                result = self._hook(command)
+                self.assertIn("Publication scan could not inspect GitHub text", result.stdout)
+                self.assertNotIn(value, result.stdout + result.stderr)
+        # 文を読んで、見つからなければ通す。
+        for command in ("gh pr merge 5 --squash --subject safe --body safe",
+                        "gh issue close 5 --reason completed -c safe", "gh issue close 5 -rcompleted -c safe",
+                        "gh pr close 5 -d --comment safe"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("NOT checked", result.stderr)
+        # 文を渡さない呼び出しと help は、走査するものが無いので通す。
+        for command in ("gh pr merge 5", "gh pr merge 5 --auto --squash", "gh issue close 5", "gh issue reopen 5",
+                        "gh pr close 5 --delete-branch", "gh pr reopen 5",
+                        "gh pr merge --help", "gh issue close 5 --help"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Publication scan", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

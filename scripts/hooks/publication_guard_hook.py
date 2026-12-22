@@ -24,7 +24,17 @@ POST_COMMANDS = {
     ("issue", "create"), ("pr", "create"),
     ("issue", "comment"), ("pr", "comment"), ("pr", "review"),
     ("issue", "edit"), ("pr", "edit"),
+    ("pr", "merge"),
+    ("issue", "close"), ("issue", "reopen"), ("pr", "close"), ("pr", "reopen"),
 }
+# 文を渡さなくても走る subcommand と、本文のほかに文を渡す option。
+OPTIONAL_TEXT = {
+    "merge": ("--subject", "-t"),
+    "close": ("--comment", "-c"),
+    "reopen": ("--comment", "-c"),
+}
+# 値を取らない短い option の後ろに、文を渡す短い option をつないだ語（`-dc`）。`_option` では読めない。
+_BUNDLED_TEXT = re.compile(r"-[dmrs]+[bcFt]")
 
 
 def deny(reason: str) -> None:
@@ -117,6 +127,18 @@ def _is_help(args: list[str]) -> bool:
     return all(arg in HELP_OPTIONS or _PLAIN_WORD.fullmatch(arg) for arg in args)
 
 
+def _optional_texts(head: tuple[str, ...], args: list[str]) -> list[str] | None:
+    """`OPTIONAL_TEXT` の subcommand の文を返す。文が無ければ、走査するものが無いので `None`。"""
+    if head[0] == "pr" and any(_BUNDLED_TEXT.match(arg) for arg in args):
+        raise ScanError("bundled short options cannot be read; write each short option separately")
+    text = _option(args, *OPTIONAL_TEXT[head[1]])
+    texts = [_literal(text)] if text is not None else []
+    body = _body(args) if head[1] == "merge" else None
+    if body is not None:
+        texts.append(body)
+    return texts or None
+
+
 def _texts(args: list[str]) -> list[str] | None:
     args = list(command_line.skip_global_options(args, "gh"))
     hidden = command_line.gh_misplaced_option_hides(args, tuple(sorted(POST_COMMANDS)) + (("api",),))
@@ -127,6 +149,8 @@ def _texts(args: list[str]) -> list[str] | None:
     if head in POST_COMMANDS:
         if _is_help(args[2:]):
             return None
+        if head[1] in OPTIONAL_TEXT:
+            return _optional_texts(head, args[2:])
         body = _body(args[2:])
         title = _option(args[2:], "--title", "-t") if head[1] in ("create", "edit") else None
         if title is not None:
