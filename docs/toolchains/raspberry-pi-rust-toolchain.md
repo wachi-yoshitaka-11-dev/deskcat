@@ -34,7 +34,7 @@ Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり
 
 Pi 上の direct build を続ける。次のどれかを実測して Issue に証拠を残したら、判定をやり直す。
 
-- clean build が `deskcat-serial`（今の tree に無い crate）の 22 分 24 秒（[記録](version-records/2026-08-17-pi-direct-build-native.md)）の倍を超える。`deskcatd`（`72def39f`）は 39分01秒だった（[記録](version-records/2026-12-15-product-build-window-native.md)）
+- clean build が開発の周期として許容できない、または `deskcat-serial`（今の tree に無い crate）の 22 分 24 秒（[記録](version-records/2026-08-17-pi-direct-build-native.md)）の倍を超える。`deskcatd`（`72def39f`）は 39分01秒だった（[記録](version-records/2026-12-15-product-build-window-native.md)）
 - `--workspace` を回す必要があってそれが memory で通らない、または依存の build が memory 不足で安定しない
 - 配布する Pi が2台以上になる
 - storage の消費や書き込みの負荷が大きい

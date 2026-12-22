@@ -1,6 +1,6 @@
 # Version Records
 
-実際の開発端末で確かめた環境の記録を置く。様式と判定語は [Version Record Template](../version-record-template.md)、Profile と判定は各記録が持つ。今の版の記録は次の5本である。
+実際の開発端末で確かめた環境の記録を置く。様式、判定語、記録してはいけないものは [Version Record Template](../version-record-template.md)、Profile と判定は各記録が持つ。今の版の記録は次の5本である。
 
 - [2026-12-15 製品 build の窓：ESP32 の書き込みと Pi の `deskcatd` の build](2026-12-15-product-build-window-native.md)
 - [2026-12-07 製品 build の検査・build・書き込み・起動](2026-12-07-product-build-flash-native.md)
