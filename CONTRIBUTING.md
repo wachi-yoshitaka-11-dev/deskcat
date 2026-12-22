@@ -236,7 +236,7 @@ Pull Requestを作る前に、作業者が次を行う。
 - 記録はcloneごとにあり、同じcloneのworktreeの間だけで共有する。レビューしたcloneでmergeする。
 - ターミナルのセッションは`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する（付けないと記録に数えられない。desktopのCode tabでは要らない）。
 - Pull Request本文の`<!-- review-ranges -->`と`<!-- /review-ranges -->`の2行の間に、記録の範囲を、40桁のSHAをbacktickで囲んだ`A..B`の形ですべて書く。
-- 昇格では、範囲のつながりの代わりに、範囲の各commitが`develop`へmerge済みのPull Requestのsquashのcommitかを見る。Pull Requestを通らずに入ったcommitには、`<sha>^..<sha>`を含み、昇格の範囲のcommitで終わる記録が要る。
+- 昇格では、範囲のつながりと本文との一致の代わりに、範囲の各commitが`develop`へmerge済みのPull Requestのsquashのcommitかを見る。Pull Requestを通らずに入ったcommitには、`<sha>^..<sha>`を含み、昇格の範囲のcommitで終わる記録が要る。
 
 `fresh-context-reviewer`を使うときは、次に従う。
 
