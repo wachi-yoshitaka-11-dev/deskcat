@@ -434,6 +434,7 @@ class PublicationEntrypoints(unittest.TestCase):
                         f'gh pr merge 5 -dst "{value}" --body safe',
                         # 文が無いように見えても、展開で文の option が現れうる。
                         'gh pr close 5 "${ARGS[@]}"', "gh issue reopen 5 $OPTIONS", "gh pr reopen 5 `options`",
+                        "gh pr close 5 $OPTIONS; echo done", "gh pr close $NUMBER; echo done",
                         f'gh issue close 5 {{--comment,"{value}"}}'):
             with self.subTest(command=command.replace(value, "VALUE")):
                 result = self._hook(command)
@@ -451,6 +452,9 @@ class PublicationEntrypoints(unittest.TestCase):
         # 文を渡さない呼び出しと help は、走査するものが無いので通す。
         for command in ("gh pr merge 5", "gh pr merge 5 --auto --squash", "gh issue close 5", "gh issue reopen 5",
                         "gh pr close 5 --delete-branch", "gh pr reopen 5",
+                        # 後ろの別の command の語は、文を渡す option になりえない。
+                        'gh issue close 5; echo "exit=$?"', "gh pr close 5&& echo $?",
+                        "gh pr reopen 5; gh pr view 5 --json state --jq '{state}'",
                         "gh pr close 5 2>&1", "gh pr merge --help", "gh issue close 5 --help"):
             with self.subTest(command=command):
                 result = self._hook(command)

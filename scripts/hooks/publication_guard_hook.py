@@ -8,6 +8,7 @@ early exit. A segment where the hook cannot tell whether gh runs is asked (#983;
 in `command_line.unreadable_command_reason`).
 """
 
+import itertools
 import json
 from pathlib import Path
 import re
@@ -37,6 +38,8 @@ OPTIONAL_TEXT = {
 _BUNDLED_TEXT = re.compile(r"-[dmrs]+[bcFt]")
 # shell が別の語に展開しうる字。文が見つからないとき、文を渡す option が展開で現れうるかを見る。
 _EXPANDABLE = re.compile(r"[$`{]")
+# 語に付いた区切り。そこから後ろは別の command の語で、区切りを分けた呼び出し（`invocations`）の側で見る。
+_GLUED_SEPARATOR = re.compile(r";|&&|\|")
 
 
 def deny(reason: str) -> None:
@@ -141,7 +144,8 @@ def _optional_texts(head: tuple[str, ...], args: list[str]) -> list[str] | None:
     body = _body(args) if head[1] == "merge" else None
     if body is not None:
         texts.append(body)
-    if not texts and any(_EXPANDABLE.search(arg) for arg in args):
+    own = itertools.takewhile(lambda arg: not _GLUED_SEPARATOR.search(arg), args)
+    if not texts and any(_EXPANDABLE.search(arg) for arg in own):
         raise ScanError("no text was found, but expanded arguments cannot be inspected by the hook; "
                         "write the arguments literally")
     return texts or None
