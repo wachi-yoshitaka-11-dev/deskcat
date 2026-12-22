@@ -48,6 +48,7 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 `command_line.py`が取れない範囲（alias、`xargs`経由等）はここでも取れない。
 **同じcommandに`cd`か`pushd`という語があれば、treeの状態を見ずにaskする。**
 移動先も順番も、その語がcommandとして走るかも読み解かない。
+**`GIT_`で始まる変数の代入の語（`GIT_…=`）があるときも、同じに扱う。**
 
 **`git status`には`--no-optional-locks`を付ける。**素の`git status`は既定で
 indexをrefreshし、`.git/index`を書く（2026-09-16実測。mtimeを変えたfileがある
@@ -128,6 +129,9 @@ HELP_OPTIONS = ("--help", "-h")
 
 # 作業treeを移るcommandの語。同じcommandにあれば、どのtreeを捨てるかを決められない。
 MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
+
+# `GIT_`で始まる変数の代入の語。どの変数か、どのgitに掛かるかは見ない。
+GIT_VARIABLE = re.compile(r"(?<!\w)GIT_\w+\+?=")
 
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
 WHOLE_TREE = ()
@@ -377,7 +381,7 @@ def _reason(form, changes):
     )
 
 
-def _check(prefix, subcommand, args, moved):
+def _check(prefix, subcommand, args, moved, assigned):
     plan = _plan(subcommand, args)
     if plan is None:
         return
@@ -400,11 +404,11 @@ def _check(prefix, subcommand, args, moved):
             "その作業treeの状態を見て判定する。branchを移るだけなら`git switch`を使う。"
         )
     # `-C`は値を取るので、`-C`だけなら1つおきの語がすべて`-C`になる。
-    if any(word != "-C" for word in prefix[::2]):
+    if assigned or any(word != "-C" for word in prefix[::2]):
         _ask(
-            f"`{form}`は未commitの変更を捨てうるが、`-C`のほかのglobal optionが付いていて、"
-            "作業treeの状態は確かめていない。"
-            " 捨ててよいかを人が確かめる。そのoptionを外して書けば、"
+            f"`{form}`は未commitの変更を捨てうるが、同じcommandに`-C`のほかのglobal optionか"
+            "`GIT_`で始まる変数の代入があり、作業treeの状態は確かめていない。"
+            " 捨ててよいかを人が確かめる。それを外して書けば、"
             "作業treeの状態を見て判定する。"
         )
     targets = [path for path in paths if not _is_generated(path)]
@@ -436,6 +440,7 @@ def main():
     if command is None:
         return 0
     moved = MOVE_WORD.search(command) is not None
+    assigned = GIT_VARIABLE.search(command) is not None
     for args in command_line.invocations(command, "git"):
         remaining = command_line.skip_global_options(args, "git")
         if not remaining:
@@ -444,7 +449,7 @@ def main():
             continue
         # 読み飛ばしたglobal option（`git -C <path>`）は、状態を見るときにも要る。
         prefix = args[:len(args) - len(remaining)]
-        _check(prefix, remaining[0], remaining[1:], moved)
+        _check(prefix, remaining[0], remaining[1:], moved, assigned)
     return 0
 
 

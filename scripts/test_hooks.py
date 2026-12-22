@@ -2315,6 +2315,25 @@ class WorktreeGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertAllowed(command)
 
+    def test_a_discard_with_a_git_variable_is_asked(self):
+        """同じcommandに`GIT_…=`の語があれば、cleanなtreeでもaskする。"""
+        for command in (
+            "GIT_EDITOR=true git reset --hard",
+            "A=b GIT_PAGER= git restore note.md",
+            "export GIT_PAGER=cat; git checkout -- note.md",
+            "git reset --hard && GIT_EDITOR=true git commit --amend",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`GIT_`で始まる変数")
+        for command in (
+            "GIT_PAGER=cat git log",
+            "GIT_EDITOR=true git reset --soft HEAD",
+            "MY_GIT_X=1 git reset --hard",
+            "echo $GIT_PAGER; git reset --hard",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
     def test_a_discard_with_a_directory_change_is_asked(self):
         """同じcommandに`cd`か`pushd`の語があれば、treeの状態を見ずにaskする。"""
         for command in (
