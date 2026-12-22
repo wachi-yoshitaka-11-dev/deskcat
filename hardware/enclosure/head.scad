@@ -202,21 +202,23 @@ module head_shell() {
 
 module head_back() {
     difference() {
-        intersection() {
-            head_outline();
-            translate([-HEAD_W / 2 - 1, HY1 - WALL, -1]) cube([HEAD_W + 2, WALL, HEAD_SHELL_H + 2]);
+        union() {
+            intersection() {
+                head_outline();
+                translate([-HEAD_W / 2 - 1, HY1 - WALL, -1]) cube([HEAD_W + 2, WALL, HEAD_SHELL_H + 2]);
+            }
+            // 差し込む縁
+            intersection() {
+                difference() {
+                    head_outline(WALL + LIP_FIT);
+                    head_outline(WALL + LIP_FIT + BACK_LIP_T);
+                }
+                translate([-HEAD_W / 2, HY1 - WALL - BACK_LIP, -1]) cube([HEAD_W, BACK_LIP, HEAD_SHELL_H + 2]);
+            }
+            for (m = [0, 1]) mirror([m, 0, 0]) back_lip_out();
         }
         for (m = [0, 1]) mirror([m, 0, 0]) back_grip();
     }
-    // 差し込む縁
-    intersection() {
-        difference() {
-            head_outline(WALL + LIP_FIT);
-            head_outline(WALL + LIP_FIT + BACK_LIP_T);
-        }
-        translate([-HEAD_W / 2, HY1 - WALL - BACK_LIP, -1]) cube([HEAD_W, BACK_LIP, HEAD_SHELL_H + 2]);
-    }
-    for (m = [0, 1]) mirror([m, 0, 0]) back_lip_out();
 }
 
 // 右の縁の外の面から、殻の内の面より BACK_LIP_OUT 外まで出す帯。z は BACK_LIP_OUT_Z、y は縁の前の端から板まで。
@@ -235,10 +237,9 @@ module back_lip_out() {
             polygon([[x0 - 1, y0], [x0, y0], [x0 + d, y0 + d], [x0 + d, y1], [x0 - 1, y1]]);
     }
 }
-// 板の右の縁に掘る、爪を掛ける溝。内の端は帯の外の面に合わせ、帯の根元を板に載せたままにする。
+// 板の右の縁に掘る、爪を掛ける溝。奥行きは殻の壁の厚み（縁から WALL）で、外の側に板の残りを残す。
 module back_grip() {
-    x = HEAD_W / 2 - WALL + BACK_LIP_OUT;
-    translate([x, HY1 - WALL - 1, BACK_GRIP_Z[0]]) cube([WALL, 1 + BACK_GRIP_D, BACK_GRIP_Z[1] - BACK_GRIP_Z[0]]);
+    translate([HEAD_W / 2 - WALL, HY1 - WALL, BACK_GRIP_Z[0]]) cube([WALL + 1, BACK_GRIP_D, BACK_GRIP_Z[1] - BACK_GRIP_Z[0]]);
 }
 // 刷る向き：板の外の面をベッドに着け、縁を上に立てる
 module back_print() {
