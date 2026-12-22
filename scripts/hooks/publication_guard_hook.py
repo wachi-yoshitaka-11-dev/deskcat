@@ -6,9 +6,10 @@ interactive editors, browser posts, and other clients need the manual command.
 Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
 early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
 in `command_line.unreadable_command_reason`).
+For commands that also run without text, every argument word is scanned. If the shell may expand
+a word, the expanded content is not scanned and the user is asked.
 """
 
-import itertools
 import json
 from pathlib import Path
 import re
@@ -21,25 +22,18 @@ from lib.publication_guard import ScanError, load_config, read_text, scan_text  
 
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-POST_COMMANDS = {
-    ("issue", "create"), ("pr", "create"),
-    ("issue", "comment"), ("pr", "comment"), ("pr", "review"),
-    ("issue", "edit"), ("pr", "edit"),
+# 文を渡さなくても走る command。option を読み解かず、引数の語をすべて走査する。
+OPTIONAL_TEXT_COMMANDS = {
     ("pr", "merge"),
     ("issue", "close"), ("issue", "reopen"), ("pr", "close"), ("pr", "reopen"),
 }
-# 文を渡さなくても走る subcommand と、本文のほかに文を渡す option。
-OPTIONAL_TEXT = {
-    "merge": ("--subject", "-t"),
-    "close": ("--comment", "-c"),
-    "reopen": ("--comment", "-c"),
+POST_COMMANDS = OPTIONAL_TEXT_COMMANDS | {
+    ("issue", "create"), ("pr", "create"),
+    ("issue", "comment"), ("pr", "comment"), ("pr", "review"),
+    ("issue", "edit"), ("pr", "edit"),
 }
-# 値を取らない短い option の後ろに、文を渡す短い option をつないだ語（`-dc`）。`_option` では読めない。
-_BUNDLED_TEXT = re.compile(r"-[dmrs]+[bcFt]")
-# shell が別の語に展開しうる字。文が見つからないとき、文を渡す option が展開で現れうるかを見る。
+# shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{]")
-# 語に付いた区切り。そこから後ろは別の command の語で、区切りを分けた呼び出し（`invocations`）の側で見る。
-_GLUED_SEPARATOR = re.compile(r";|&&|\|")
 
 
 def deny(reason: str) -> None:
@@ -70,12 +64,19 @@ def _literal(value: str) -> str:
     return value
 
 
-def _body(args: list[str]) -> str | None:
+def _body_file(args: list[str]) -> str | None:
     path = _option(args, "--body-file", "-F")
-    if path is not None:
-        if path == "-":
-            raise ScanError("stdin body cannot be read by the hook")
-        return read_text(Path(path))
+    if path is None:
+        return None
+    if path == "-":
+        raise ScanError("stdin body cannot be read by the hook")
+    return read_text(Path(path))
+
+
+def _body(args: list[str]) -> str | None:
+    text = _body_file(args)
+    if text is not None:
+        return text
     value = _option(args, "--body", "-b")
     return _literal(value) if value is not None else None
 
@@ -132,23 +133,13 @@ def _is_help(args: list[str]) -> bool:
     return all(arg in HELP_OPTIONS or _PLAIN_WORD.fullmatch(arg) for arg in args)
 
 
-def _optional_texts(head: tuple[str, ...], args: list[str]) -> list[str] | None:
-    """`OPTIONAL_TEXT` の subcommand の文を返す。文が無ければ、走査するものが無いので `None`。
+def _every_word(args: list[str]) -> list[str]:
+    """引数の語をすべて返す。`-` で始まる語は、先頭の4字までを順に外した形も返す。
 
-    文が見つからず、展開されうる語があれば、文が無いとは決められないので止める。
+    短い option に続けて書いた値は、option の字とつながって patterns に当たらないためである。
     """
-    if head[0] == "pr" and any(_BUNDLED_TEXT.match(arg) for arg in args):
-        raise ScanError("bundled short options cannot be read; write each short option separately")
-    text = _option(args, *OPTIONAL_TEXT[head[1]])
-    texts = [_literal(text)] if text is not None else []
-    body = _body(args) if head[1] == "merge" else None
-    if body is not None:
-        texts.append(body)
-    own = itertools.takewhile(lambda arg: not _GLUED_SEPARATOR.search(arg), args)
-    if not texts and any(_EXPANDABLE.search(arg) for arg in own):
-        raise ScanError("no text was found, but expanded arguments cannot be inspected by the hook; "
-                        "write the arguments literally")
-    return texts or None
+    return [word[start:] for word in args
+            for start in range(min(5, len(word)) if word.startswith("-") else 1)]
 
 
 def _texts(args: list[str]) -> list[str] | None:
@@ -161,8 +152,9 @@ def _texts(args: list[str]) -> list[str] | None:
     if head in POST_COMMANDS:
         if _is_help(args[2:]):
             return None
-        if head[1] in OPTIONAL_TEXT:
-            return _optional_texts(head, args[2:])
+        if head in OPTIONAL_TEXT_COMMANDS:
+            text = _body_file(args[2:]) if head[1] == "merge" else None
+            return _every_word(args[2:]) + ([text] if text is not None else [])
         body = _body(args[2:])
         title = _option(args[2:], "--title", "-t") if head[1] in ("create", "edit") else None
         if title is not None:
@@ -187,6 +179,13 @@ def _texts(args: list[str]) -> list[str] | None:
     return None
 
 
+def _may_expand(args: list[str]) -> bool:
+    """引数の語をすべて走査する command に、shell が展開しうる語があるかを返す。"""
+    args = command_line.skip_global_options(args, "gh")
+    return (command_line.gh_command_head(args) in OPTIONAL_TEXT_COMMANDS
+            and any(_EXPANDABLE.search(arg) for arg in args[2:]))
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -195,12 +194,15 @@ def main() -> int:
     command = command_line.command_from(payload)
     if command is None:
         deny("Publication scan hook command cannot be read")
+    may_expand = False
     # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
     try:
         for args in command_line.invocations(command, "gh"):
             texts = _texts(args)
             if texts is None:
                 continue
+            # すべての gh を走査してから ask にする。先に ask で終えると、後ろの gh の値を見落とす。
+            may_expand = may_expand or _may_expand(args)
             config = load_config(ROOT)
             print("Publication scan: generic patterns checked; " +
                   (f"{len(config.entries)} local entries checked."
@@ -214,6 +216,8 @@ def main() -> int:
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
     reason = command_line.unreadable_command_reason(command)
+    if reason is None and may_expand:
+        reason = "展開される字があり、走査できない。"
     if reason:
         decide(reason, "ask")
     return 0

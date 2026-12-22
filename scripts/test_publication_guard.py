@@ -401,66 +401,73 @@ class PublicationEntrypoints(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "body.txt"
             path.write_text(value)
+            clean = Path(directory) / "clean.txt"
+            clean.write_text("safe")
             blocked = [
                 f'gh pr merge 5 --squash --subject "{value}" --body safe',
-                f'gh pr merge 5 --squash -t "{value}" -b safe',
                 f'gh pr merge 5 --squash --subject safe --body "{value}"',
                 f"gh pr merge 5 --squash --subject safe --body-file {path}",
-                f"gh pr merge 5 --squash --subject safe -F {path}",
-                # 値の位置の `--help` は help ではない。
+                f"gh pr merge 5 --squash -t safe -F {path}",
+                f'gh pr merge 5 --squash --subject "{value}" --body-file {clean}',
                 f'gh pr merge 5 --squash --body "{value}" --subject --help',
+                f'gh pr close 5 -dc "{value}"', f'gh pr close 5 -dc"{value}"',
+                f'gh issue close 5 --comment "$NOTE {value}"',
+                # 先の gh が ask になる形でも、後ろの gh の値で止める。
+                f'gh pr close 5 --comment "$NOTE" ; gh issue comment 6 --body "{value}"',
+                f'gh pr close 5 --comment "$NOTE" ; gh issue close 6 --comment "{value}"',
             ]
             for head in ("issue close", "issue reopen", "pr close", "pr reopen"):
                 blocked += [f'gh {head} 5 --comment "{value}"', f'gh {head} 5 --comment="{value}"',
                             f'gh {head} 5 -c "{value}"', f'gh {head} 5 -c"{value}"']
-            clean = Path(directory) / "clean.txt"
-            clean.write_text("safe")
-            blocked.append(f'gh pr merge 5 --squash --subject "{value}" --body-file {clean}')
-            result = self._hook(f"gh pr merge 5 --squash --subject safe --body-file {clean}")
-            self.assertEqual(result.returncode, 0)
-            self.assertEqual(result.stdout, "")
-            self.assertIn("NOT checked", result.stderr)
             for command in blocked:
                 with self.subTest(command=command.replace(value, "VALUE")):
                     result = self._hook(command)
+                    self.assertIn('"permissionDecision": "deny"', result.stdout)
                     self.assertIn("Publication scan blocked GitHub text", result.stdout)
                     self.assertNotIn(value, result.stdout + result.stderr)
-        # 読めない文は、走査せずに通さない。
-        for command in ("gh pr merge 5 --squash --subject safe --body-file /missing/body.txt",
-                        "gh pr merge 5 --squash --subject safe --body-file -",
-                        'gh pr merge 5 --squash --subject "$TITLE" --body safe',
-                        'gh issue close 5 --comment "$(cat note.txt)"',
-                        f'gh pr close 5 -dc "{value}"', f'gh pr merge 5 -sb "{value}" --subject safe',
-                        f'gh pr merge 5 -dst "{value}" --body safe',
-                        # 文が無いように見えても、展開で文の option が現れうる。
-                        'gh pr close 5 "${ARGS[@]}"', "gh issue reopen 5 $OPTIONS", "gh pr reopen 5 `options`",
-                        "gh pr close 5 $OPTIONS; echo done", "gh pr close $NUMBER; echo done",
-                        f'gh issue close 5 {{--comment,"{value}"}}'):
-            with self.subTest(command=command.replace(value, "VALUE")):
-                result = self._hook(command)
+            # 値が無ければ通す。文を渡さない呼び出しと、後ろに別の command が続く形も通す。
+            for command in (f"gh pr merge 5 --squash --subject safe --body-file {clean}",
+                            "gh pr merge 5 --squash --subject safe --body safe",
+                            "gh pr merge 5", "gh pr merge 5 --auto --squash",
+                            "gh issue close 5", "gh issue close 5 --reason completed -c safe",
+                            "gh issue reopen 5", "gh pr close 5 --delete-branch", "gh pr reopen 5",
+                            "gh pr close 5; ls -rt", "gh pr close 5 2>&1"):
+                with self.subTest(command=command):
+                    result = self._hook(command)
+                    self.assertEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("NOT checked", result.stderr)
+        # 読めない本文の file は、走査せずに通さない。
+        for source in ("/missing/body.txt", "-"):
+            with self.subTest(source=source):
+                result = self._hook(f"gh pr merge 5 --squash --subject safe --body-file {source}")
                 self.assertIn("Publication scan could not inspect GitHub text", result.stdout)
-                self.assertNotIn(value, result.stdout + result.stderr)
-        # 文を読んで、見つからなければ通す。
-        for command in ("gh pr merge 5 --squash --subject safe --body safe",
-                        "gh issue close 5 --reason completed -c safe", "gh issue close 5 -rcompleted -c safe",
-                        "gh pr close 5 -d --comment safe", 'gh pr merge "$NUMBER" --squash -t safe -b safe'):
+        # 展開されうる字があれば人に聞く。理由の文に、引数の中身を写さない。
+        for command in ('gh pr merge 5 --squash --subject "$WORD" --body safe',
+                        "gh pr merge 5 --squash --subject safe --body safe $WORD",
+                        'gh issue close 5 --comment "`cat WORD`"', 'gh pr close 5 "${WORD[@]}"',
+                        "gh issue reopen 5 {WORD,safe}", "gh pr reopen 5 --comment 'uses $WORD'"):
             with self.subTest(command=command):
                 result = self._hook(command)
-                self.assertEqual(result.returncode, 0)
-                self.assertEqual(result.stdout, "")
-                self.assertIn("NOT checked", result.stderr)
-        # 文を渡さない呼び出しと help は、走査するものが無いので通す。
-        for command in ("gh pr merge 5", "gh pr merge 5 --auto --squash", "gh issue close 5", "gh issue reopen 5",
-                        "gh pr close 5 --delete-branch", "gh pr reopen 5",
-                        # 後ろの別の command の語は、文を渡す option になりえない。
-                        'gh issue close 5; echo "exit=$?"', "gh pr close 5&& echo $?",
-                        "gh pr reopen 5; gh pr view 5 --json state --jq '{state}'",
-                        "gh pr close 5 2>&1", "gh pr merge --help", "gh issue close 5 --help"):
+                self.assertIn('"permissionDecision": "ask"', result.stdout)
+                self.assertNotIn("WORD", result.stdout + result.stderr)
+        for command in ("gh pr merge --help", "gh issue close 5 --help"):
             with self.subTest(command=command):
                 result = self._hook(command)
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
                 self.assertNotIn("Publication scan", result.stderr)
+        # 前から走査している command の動きは変えない。
+        for command, decision in (('gh issue comment 5 --body "$WORD"', "deny"),
+                                  ("gh issue comment 5", "deny"), ('gh pr comment "$WORD" --body safe', None),
+                                  ("gh issue edit 5 --add-label $WORD", None)):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                if decision is None:
+                    self.assertEqual(result.stdout, "")
+                else:
+                    self.assertIn(f'"permissionDecision": "{decision}"', result.stdout)
 
 
 if __name__ == "__main__":
