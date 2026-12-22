@@ -63,13 +63,13 @@ Next action:
 - private repository URL に含まれる credential
 - 個人名、端末名、ユーザー名
 - IP address、MAC address、machine ID
-- 個人の絶対 path
+- 個人の絶対 path（log の home directory の path は `<home>` などへ置き換える）
 - 公開不要な USB serial number
 - `.env` の内容
 
 ## 判定
 
-この節が判定語の正本である。結果は次の4つのどれかで結論づける。
+結果は次の4つのどれかで結論づける。
 
 - `Verified`: 記録した profile の必須 command が成功した
 - `Partial`: 一部だけ成功し、未実行の項目がある

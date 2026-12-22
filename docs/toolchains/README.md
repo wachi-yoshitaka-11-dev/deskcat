@@ -13,8 +13,6 @@
 | [Version Record Template](version-record-template.md) | 環境の記録の様式と判定語 |
 | [Version Records](version-records/README.md) | 実際の端末で確かめた環境の記録 |
 
-端末を用意する手順は [ESP32 開発端末セットアップ](../runbooks/esp32-development-machine-setup.md) と [Raspberry Pi 開発端末セットアップ](../runbooks/raspberry-pi-development-machine-setup.md) が持つ。
-
 ## 状態ラベル
 
 | 状態 | 意味 |

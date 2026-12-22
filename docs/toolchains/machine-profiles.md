@@ -2,13 +2,9 @@
 
 ## 標準OS
 
-[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)に従い、開発環境の標準OSは**実機の Linux**とする。
-Windows は support 対象外であり、DeskCat の検証根拠として扱わない。macOS は #913 の標準 OS の決定で判断していない。
-Raspberry Pi 側の 2 profile は対象外で、引き続き Raspberry Pi OS を使う。
+開発環境の標準OSは**実機の Linux**とする（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。Windows は support 対象外で、検証根拠として扱わない。macOS は判断していない。Raspberry Pi の 2 profile は対象外で、Raspberry Pi OS を使う。
 
-Docker 上の Linux を使ってよいのは、USB を必要としない作業だけである（下の表の各 profile の欄）。flash、serial monitor、実機試験は、USB device と board identity を直接確かめるため、実機 Linux に限る。
-
-container で得た結果を、実機の根拠として扱わない。
+Docker 上の Linux を使ってよいのは、USB を必要としない作業だけである。flash、serial monitor、実機試験は実機 Linux に限る。container で得た結果を、実機の根拠として扱わない。
 
 ## Profile一覧
 
