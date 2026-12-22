@@ -1,6 +1,6 @@
 # Raspberry Pi Rust Toolchain
 
-> 状態：実機で確かめた（Raspberry Pi Zero W V1.1 の1台。[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。確かめたコマンドと範囲は [検証済みコマンド](verified-commands.md#raspberry-pi) が持つ。
+> 状態：Raspberry Pi Zero W V1.1 の1台で確かめた（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。コマンドと範囲は [検証済みコマンド](verified-commands.md#raspberry-pi) が持つ。
 
 ## 結論
 
@@ -24,30 +24,22 @@ Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり
 - 物理 CPU の根拠に、`uname -m`（kernel 側の値）と `/proc/cpuinfo` の `CPU architecture` を使わない。この機体は `CPU architecture: 7` と表示するが、`CPU part: 0xb76` は ARM1176JZF-S（Armv6）である。
 - 確かめたのは1台だけである。別の機体、別の OS image、入れ直した後は、8条件を確かめ直す。判別できないときは [runbook](../runbooks/raspberry-pi-development-machine-setup.md#abiを判別できなかったとき)に従う。
 
-## 候補 toolchain
+## 採用した構成
 
-| 項目 | 値 | 状態 |
-|---|---|---|
-| OS | Raspberry Pi OS 32-bit（Raspbian GNU/Linux 13 trixie） | 確定 |
-| Rust channel | rustup の stable（distribution の `rustc` は root `Cargo.toml` の `rust-version` を満たさないので使わない） | 確定 |
-| Native host/target | `arm-unknown-linux-gnueabihf` | 確定 |
-| Linker | OS の native GNU linker | 確定 |
-| Build method | Pi 上の direct build | 確定 |
-| Cross compilation | 採らない（下の条件に当たらない） | 確定 |
-
-ESP32 用の `esp` toolchain を Pi の build に使わない。
+- OS：Raspberry Pi OS 32-bit（Raspbian GNU/Linux 13 trixie）
+- Rust：rustup の stable。distribution の `rustc` は root `Cargo.toml` の `rust-version` を満たさないので使わない。ESP32 用の `esp` toolchain も使わない
+- build：Pi 上の direct build。linker は OS の native GNU linker。cross compilation は採らない
 
 ## Cross compilationへ移る条件
 
-次のどれかを実測して Issue に証拠を残したら、cross compilation を検討する。`deskcat-serial`（今の tree に無い crate）で測ったときは、どれにも当たらなかった（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。`deskcatd`（`72def39f`）の build は 39分01秒だった（[2026-12-15 の記録](version-records/2026-12-15-product-build-window-native.md)。この記録に memory の値は無い）。
+Pi 上の direct build を続ける。次のどれかを実測して Issue に証拠を残したら、判定をやり直す。
 
-- clean build が開発の周期として許容できない
-- 依存の build が memory 不足で安定しない
+- clean build が開発の周期として許容できない、または `deskcat-serial`（今の tree に無い crate）の 22 分 24 秒（[記録](version-records/2026-08-17-pi-direct-build-native.md)）の倍を超える。`deskcatd`（`72def39f`）は 39分01秒だった（[記録](version-records/2026-12-15-product-build-window-native.md)。この記録に memory の値は無い）
+- `--workspace` を回す必要があってそれが memory で通らない、または依存の build が memory 不足で安定しない
+- 配布する Pi が2台以上になる
 - storage の消費や書き込みの負荷が大きい
-- 複数の Pi への配布を自動化する必要がある
 
-次のどれかが起きたら、判定をやり直す：clean build が `deskcat-serial` の 22 分 24 秒の倍を超える、`--workspace` を回す必要があってそれが memory で通らない、配布する Pi が2台以上になる。
-2026-08 に測ったのは debug の build で、1 crate ずつ `-p` で絞った。`--workspace` と release profile は測っていない。
+`--workspace` と release profile は測っていない。
 
 ## 公式資料
 
