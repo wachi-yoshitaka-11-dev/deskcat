@@ -22,7 +22,7 @@ ESP32 firmware は、`std` を使える ESP-IDF ベースの Rust 構成にす�
 
 ## 生成条件の候補
 
-既定のまま。ESP-IDF は v5.5.3。
+Advanced options は `true`、ほかは既定のまま。ESP-IDF は v5.5.3。
 
 導入する道具と手順は [ESP32 開発端末セットアップ](../runbooks/esp32-development-machine-setup.md) が持つ。
 
