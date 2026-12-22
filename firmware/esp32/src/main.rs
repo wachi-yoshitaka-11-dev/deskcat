@@ -143,14 +143,13 @@
 //! 電流制限値の上限を決めるためのmodule側の安全な上限」は未解決である**
 //! （[tbd-register.md](../../../docs/hardware/tbd-register.md)の`HW-TBD-024`行）。
 //! B-2bの給電構成も確定していない（[power-budget.md](../../../docs/hardware/power-budget.md)の
-//! `DISP-01`初回通電の手順（給電構成の確定待ち）が、B-2bを採る場合の実行前提として
-//! 2点を挙げている）。
+//! `B-2b: 外部の3.3 V電源から給電する経路`が、通電の前にそろえる条件を挙げている）。
 //! featureなしの製品buildもLCDを使う。`bringup-display-13`は、
 //! 試験構成で単色fill・四隅patternを描くモードを選ぶ。
 //!
 //! **もう一つは、`#461`（2026-09-23）が認めたESP32`3V3` pinからの通常接続である。**
 //! `ACCEL-01`／`ENV-01`と同じ経路（B-2bではなく`3V3` pin）であり、
-//! B-2bの前提2点は`3V3` pin経路には掛からない。**`3V3` pin経路での`DISP-01`
+//! B-2bの条件は`3V3` pin経路には掛からない。**`3V3` pin経路での`DISP-01`
 //! bring-up手順は[power-budget.md](../../../docs/hardware/power-budget.md)の
 //! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ**（
 //! `ACCEL-01`／`ENV-01`が同じ`3V3` railへ既に接続済みの状態
@@ -170,10 +169,9 @@
 //! **この手順にも、人間の監視は掛かっている**
 //! （policyの「人間の監視が必要な操作」は「回路を変えた後の試験」を条件なしで定めている）。
 //!
-//! **B-2b経由でこのfeatureを有効にする場合、B-2bの前提2つが解けたら、人間が次の手順で行う。**
+//! **B-2b経由でこのfeatureを有効にする場合、B-2bの条件がそろったら、人間が次の手順で行う。**
 //!
-//! 1. `power-budget.md`の`DISP-01`初回通電の手順（給電構成の確定待ち）が挙げる
-//!    B-2bの前提2点を満たす。
+//! 1. `power-budget.md`の`B-2b: 外部の3.3 V電源から給電する経路`が挙げる条件を満たす。
 //! 2. `--features bringup-display-13`を付けてbuildする（`face-21`の通電は`face-21,bringup-display-13`で行う。
 //!    `docs/hardware/power-budget.md`の条件(2)）。**commandの正本は
 //!    [検証済みコマンド](../../../docs/toolchains/verified-commands.md)であり、
@@ -1511,8 +1509,7 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// `bootloader_random_enable()`を呼んでいるか、second-stage bootloader実行中の
 /// いずれかを満たさない限り、RNGの出力は「pseudo-random only」と明記する。
 /// このfirmwareはWi-Fi／Bluetoothを一切初期化しない（`Peripherals::take()`は呼ぶが、
-/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は、`docs/hardware/power-budget.md`の
-/// `ACCEL-01`／`ENV-01`単体bring-upの手順`条件(3)の根拠`が記録する走査で、
+/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は走査で、
 /// `src`・`Cargo.toml`・`sdkconfig.defaults`はcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
 /// （呼ぶには`unsafe`が要る）。**したがって乱数側を使っても、
 /// 上記の非衝突要件に対する根拠のある確率は示せない。**
