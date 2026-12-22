@@ -14,8 +14,8 @@
 //! `deskcat_core::safety`のhost testが示す範囲であり、firmwareでは`LimitedServo`を作る後続の変更まで届かない。
 //!
 //! **別threadで読む。**`stdin.read`が入力を待つのか`WouldBlock`を返すのかは、`crate::touch`と同じく
-//! どちらでもmain loopが止まらないようにするためである（`touch_console`が実機で動いた前例は
-//! `crate::touch`のmodule docにある。この読み取りthreadそのものは実機で動かしていない）。
+//! どちらでもmain loopが止まらないようにするためである
+//! （この読み取りthreadそのものは実機で動かしていない）。
 
 use std::io::{ErrorKind, Read};
 use std::sync::mpsc;
