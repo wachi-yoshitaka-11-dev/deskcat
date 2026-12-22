@@ -89,7 +89,7 @@ host workspace、ESP32 firmware、Raspberry Pi の実行手順と、それぞれ
 
 **以前はこの節が command と来歴を重複して持っており、実際に古くなっていた。**
 2026-09-09 の時点で、ESP32 の「現行 tree に対する最新の検証」を 2026-08-10 と書いていたが、
-2026-08-15 の[Version Record](docs/toolchains/version-records/2026-08-15-esp32-build-native-linux.md)が存在していた。
+2026-08-15 の[Version Record](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-15-esp32-build-native-linux.md)が存在していた。
 「未確定の command」として ESP32 の flash・serial monitor と Raspberry Pi の build を挙げていたが、
 どちらも[2026-08-20](docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)と
 [2026-08-26](docs/toolchains/version-records/2026-08-17-pi-direct-build-native.md)に検証済みだった。

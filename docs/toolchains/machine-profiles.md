@@ -1,7 +1,5 @@
 # Machine Profiles
 
-DeskCat は複数端末で作業する。すべての端末へ同じツールを導入せず、担当する作業に必要な最小環境だけを用意する。
-
 ## 標準OS
 
 [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)に従い、開発環境の標準OSは**実機の Linux**とする。
@@ -10,15 +8,9 @@ Raspberry Pi 側の 2 profile は対象外で、引き続き Raspberry Pi OS を
 
 Docker 上の Linux を使ってよいのは、USB を必要としない作業だけである（下の表の各 profile の欄）。flash、serial monitor、実機試験は、USB device と board identity を直接確かめるため、実機 Linux に限る。
 
-Docker、VM、実機のいずれで実行したかは、[Version Record Template](version-record-template.md) の
-`Container / VM / native:` へ記録する。container で得た結果を、実機の根拠として扱わない。
-
-distribution と CPU architecture は固定しない。CI は `ubuntu-24.04` の x86_64 である。
-開発端末の distribution、version、architecture は、実際に検証した端末の version record へ記録する。
+container で得た結果を、実機の根拠として扱わない。
 
 ## Profile一覧
-
-OS は上記の標準OSに従う。次の表は、標準OS の上で profile ごとに追加する要件を示す。
 
 | Profile | 用途 | 必須要件 | 不要なもの |
 |---|---|---|---|
@@ -31,8 +23,6 @@ OS は上記の標準OSに従う。次の表は、標準OS の上で profile ご
 | CAD（候補） | 筐体の 3D モデル（`hardware/enclosure/`）の編集と、印刷用の STL の出力 | Docs / Review 要件、OpenSCAD（CLI で STL を出す）。USB 不要のため Docker 上の Linux でもよい | Rust、ESP-IDF、USB ドライバ、実機、slicer と印刷機（印刷は人が行う） |
 | CI | 再現可能な自動検証 | 固定 runner（`ubuntu-24.04`）、pin 済み action、秘密情報を使わない build | flash と無人実機駆動 |
 
-`python3` は文書検証 script（`scripts/*.py`）に要る。script は標準ライブラリだけを使うので、package の追加も virtualenv も要らない（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
-
 一台の端末が複数 profile を兼ねてもよい。ただし、その場合も各 profile の検証結果を区別する。
 
 ## 作業開始時の判断
@@ -44,38 +34,8 @@ OS は上記の標準OSに従う。次の表は、標準OS の上で profile ご
 5. 不足ツールの導入が必要なら、対象 Issue と人間の承認を確認する。
 6. 文書だけで完了できる場合は、ツールを導入しない。
 
-## Profile間で共有するもの
-
-Git で共有する。
-
-- toolchain 方針と採用版
-- `rust-toolchain.toml` または toolchain 指定
-- Cargo manifest とアプリケーションの lockfile
-- ESP-IDF 選択と生成条件
-- format、lint、test、build の正式コマンド
-- 非秘密の設定例
-- 実機試験手順と匿名化した証拠
-
-Git で共有しない。
-
-- `.env`
-- access token、秘密鍵、Wi-Fi 認証情報
-- 個人の絶対パス
-- IDE の個人設定
-- USB ポート名の固定値
-- 端末固有キャッシュ
-- 再配布権が不明な SDK、PDF、バイナリ
-
 ## 検証の移送
 
-ある端末で成功したという記録だけでは、別端末の profile を検証済みにしない。別端末では最低限、次を再確認する。
-
-- OS と CPU architecture
-- container、VM、実機のどれで実行したか
-- toolchain と target
-- linker と SDK
-- repository commit
-- lockfile が変更されていないこと
-- clean build の結果
+ある端末で成功したという記録だけでは、別端末の profile を検証済みにしない。別端末では、[Version Record Template](version-record-template.md) の項目と clean build の結果を再確認する。
 
 flash または実機試験を行う端末では、USB 接続、board identity、電源、安全制限も別途確認する。
