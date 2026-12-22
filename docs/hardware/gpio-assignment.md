@@ -122,7 +122,8 @@ addressは一般値で開始してよい側である（[値の決め方](../gove
 
 - **両moduleとも`SDO`は基板上でどこにも固定されていない。配線しなければaddressが定まらないので、未接続のまま通電しない。**
 - 今の板は、両方とも`SDO`→GNDである（[結線表][wiring-table]）。ADXL345は`0x53`、BME280は`0x76`になり、firmwareもこの値を使う。VDD側（`0x1D`／`0x77`）を含むどの組み合わせでも衝突しない。ADXL345の実装済みaddressの確認は[`HW-TBD-004`](tbd-register.md)が持つ。
-- `0x76`はmodule資料が「既定」と記す側である。上の材料には電気的な優劣が無く、実装コストの差だけである。
+- `0x76`はmodule資料が「既定」と記す側である。
+- どちらのaddressを採るか：上の材料には電気的な優劣が無く、実装コストの差だけである。
 
 ## ESP32の使用制限pin（Espressif公式資料より、この基板に適用）
 
@@ -156,7 +157,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | ACCEL-IRQ | ACCEL-01 | Interrupt（tap／free-fall検出） | Input | GPIO35 | 入力専用 | **外部pull要確認**（[`HW-TBD-004`](tbd-register.md)） | Edge想定 | ICはpush-pull固定で、既定はactive-highである（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Interrupt pinと動作`行）。**ICの事実からmoduleの配線条件を導かない。**外部pullの要否とheaderで観測されるpolarityは、現物確認まで確定しない |
 | ENV-SDA | ENV-01 | I2C SDA | Bidirectional | GPIO25（ACCEL-01と共有） | ACCEL-SDAと同じ | ACCEL-SDAと同じ1本 | ACCEL-SDAと同じ | BME280の選択jumper（`J1`／`J2`／`J3`）の状態は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節が持つ |
 | ENV-SCL | ENV-01 | I2C SCL | Bidirectional | GPIO26（ACCEL-01と共有） | ACCEL-SCLと同じ | ACCEL-SCLと同じ1本 | ACCEL-SCLと同じ | 同上 |
-| SERVO-PWM | SERVO-01 | PWM control | Output | GPIO27 | **不定**。reset時はhigh-Zで、Lowにdriveされる保証はない。**Lowと仮定しない。**外部pull-downが確定させるまで、servoは不定pulseを受けうる | **外部pull-down必須**（推奨ではない）`4.7 kΩ`×1。high-Z期間中もLowを保証する唯一の手段であり、これがないとPWM driver初期化前にservoが動きうる。**実装済みだが、今の板でのreset中の実測は未了である**（[`HW-TBD-027`](tbd-register.md#hw-tbd-027)） | 50Hz、pulse幅は[servo-safety-limits.md](servo-safety-limits.md)の制限に従う | **`PROTO-02`の構成では、shunt（R20）が開放になると、servoの信号入力から`SERVO-SIG`とR19（回路図の番号。B1の配線表のR6）を通って、3.3 Vを超えうる電位がこのpinへ回りうる。**`PROTO-02`の`J6`からservoへ給電する前に、[power-budget.md](power-budget.md)の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（`HW-TBD-038`）。起動時とdriver故障時の状態は`HW-TBD-019`で検討する |
+| SERVO-PWM | SERVO-01 | PWM control | Output | GPIO27 | **不定**。reset時はhigh-Zで、Lowにdriveされる保証はない。**Lowと仮定しない。**外部pull-downが確定させるまで、servoは不定pulseを受けうる | **外部pull-down必須**（推奨ではない）`4.7 kΩ`×1（[値の根拠](#servo-pwmを47-kωにした理由)）。high-Z期間中もLowを保証する唯一の手段であり、これがないとPWM driver初期化前にservoが動きうる。**実装済みだが、今の板でのreset中の実測は未了である**（[`HW-TBD-027`](tbd-register.md#hw-tbd-027)） | 50Hz、pulse幅は[servo-safety-limits.md](servo-safety-limits.md)の制限に従う | **`PROTO-02`の構成では、shunt（R20）が開放になると、servoの信号入力から`SERVO-SIG`とR19（回路図の番号。B1の配線表のR6）を通って、3.3 Vを超えうる電位がこのpinへ回りうる。**`PROTO-02`の`J6`からservoへ給電する前に、[power-budget.md](power-budget.md)の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（`HW-TBD-038`）。起動時とdriver故障時の状態は`HW-TBD-019`で検討する |
 | ADC-SHUNT | MEAS-01 | Servo rail低側shuntの電圧 | Input（ADC1_CH4） | GPIO32 | 入力専用扱い、high-Z | 外部pull不要（shunt両端が電位を決める） | ADC1、減衰0 dB（0–1.1 V）。0.1 Ω×最大2 A＝0.2 V | `PROTO-02`のW1でつなぐ前に、[power-budget.md](power-budget.md)の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（`HW-TBD-038`）。低電流側の精度限界は同文書の測定計画を参照 |
 | ADC-5V | MEAS-01 | 5 V railの電圧 | Input（ADC1_CH5） | GPIO33 | 入力専用扱い、high-Z | **分圧器10 kΩ／10 kΩ（比1/2）。**分圧後の最大は約2.5 V | ADC1、減衰11 dB（約0–3.1 V） | 分圧なしでは5 VがADC定格3.3 Vを超え破損する。**分圧が入っていることは、今の板で確かめていない**（`EXP-052`） |
 | ADC-3V3 | MEAS-01 | ESP32 3.3 V railの電圧 | Input（ADC1_CH0） | GPIO36（VP） | 入力専用、high-Z | 分圧器10 kΩ／10 kΩ（比1/2）。分圧後の最大は約1.65 V | ADC1、減衰11 dB | 3.3 Vは減衰11 dBのfull scale（約3.1 V）を超えるため直結しない |
@@ -254,7 +255,7 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 - [ ] MSP2807のlogic IOが3.3Vで動作することを現物で確認した（**未達である。**理由は[下の節](#msp2807のlogic-ioが33vで動作することを現物で確認した)。[#803][issue-803]が持つ）
 - [ ] PiとESP32の間のUARTで、片方だけ電源が入っているときに信号線から電流が回り込まない（対策は直列4.7 kΩと、両方の電源が入っている間だけつなぐ手順。**流れ込んでよい電流の公開値が無いため、この項目は達成と判定しない。**`HW-TBD-036`）
 - [ ] ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（**未検証であり、未達である。**方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。[#803][issue-803]が持つ）
-- [x] Resetとbacklight lineが安全な状態で起動する（2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た。`EXP-011`。達成の取り消しではないが、次の2点が残る。(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である（`EXP-011`はLCD／touch panelを接続せずに行った。確認は`#13`（LCD bring-up）で行う））
+- [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た。`EXP-011`。達成の取り消しではないが、次の2点が残る。(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である（`EXP-011`はLCD／touch panelを接続せずに行った））
 - [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た。
   2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値（`HW-TBD-026`）にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
   **この判定が閉じるのはこの項目だけである。**servoの出力を有効化してよいかの[gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)は依然`Blocked`であり、`HW-TBD-019`もこの1点だけでは閉じない）
@@ -275,18 +276,18 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 
 - 閾値を2 kΩ未満に置くのは、pull-upを経由する経路（最小で約2.42 kΩ）を、数十Ωの桁の直結と分けるためである。**buzzer（導通音）単独では判定しない。**
 - **意図したGPIOへ直結していることの証明にはならない。**直結の同一性を要求する場合はパターン追跡が要る。受動的な抵抗経路が起動時levelへ与える影響も、この項目では確認しない。
-- **`ACCEL-01`／`ENV-01`は未実施である。**`HW-TBD-004`が記録する`Vs`／`VDD`間の導通確認は別の測定である。`DISP-01`も、ESP32の`3V3` pinへ接続する場合は対象であり、未実施である（外部の3.3 V電源を使うB-2bの経路では、この測定は発生しない）。
+- **`ACCEL-01`／`ENV-01`は未実施である。**`HW-TBD-004`が記録する`Vs`／`VDD`間の導通確認は別の測定である。`DISP-01`も、ESP32の`3V3` pinへ接続する場合は対象であり、未実施である（外部の3.3 V電源を使うB-2bの経路では、`DISP-01`はこの節の対象外である）。
 
 ### 電源pinの短絡・誤配線の確認（非通電）
 
 上の表とは目的が異なり、電源経路の短絡、逆極性、電圧違い、給電経路の重複を見る。
 
-**項目1は、固定した抵抗値のしきい値では判定しない。**コンデンサの充電で、読みが低い値から上昇することがある。**瞬時値で決めない。**瞬時値だけを読んで、正常な経路を短絡と誤判定しかけた例がある（`EXP-013`試験0）。3点とも起きうるものとして扱う。
+**項目1は、固定した抵抗値のしきい値では判定しない。**読みが低い値から上昇することがある（コンデンサの充電によると推定した。原因は確定していない）。**瞬時値で決めない。**瞬時値だけを読んで、正常な経路を短絡と誤判定しかけた例がある（`EXP-013`試験0）。周辺module3点とも起きうるものとして扱う。
 
 | # | 対象 | 項目 | 手順 | 判定基準 |
 |---|---|---|---|---|
 | 1 | 共通（`DISP-01`／`ACCEL-01`／`ENV-01`） | `VCC`–`GND`間の短絡検出 | 電源off状態（ESP32・moduleとも無給電）で、moduleの`VCC`（`ACCEL-01`は`Vs`／`VDD`、`ENV-01`は`VDD`）pinと`GND` pin間の抵抗をテスターで測り、**プローブを当てた瞬間だけでなく、数秒間読みの変化を観察する** | **低いまま動かない場合だけを短絡とする。**時間とともに上昇する場合と、最初から高い値で安定している場合は、いずれも正常とする。どの挙動を観察したかを記録する |
-| 2 | `DISP-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`pin定義（LCDWiki公式User Manual原文、9pin。touch用5pinを除く）`と`信号inventory`の`LCD-*`各行へ1本ずつ照らす | `VCC`／`GND`／`LCD-CS`／`LCD-RST`／`LCD-DC`／`LCD-MOSI`／`LCD-SCLK`／`LCD-BL`／`LCD-MISO`の9本すべてが表と一致すること。touch用5本（`T_CLK`等）は、これから行う手順が定める配線と一致すること（今の板の配線は[結線表][wiring-table]） |
+| 2 | `DISP-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`pin定義（LCDWiki公式User Manual原文、9pin。touch用5pinを除く）`と`信号inventory`の`LCD-*`各行へ1本ずつ照らす | `VCC`／`GND`／`LCD-CS`／`LCD-RST`／`LCD-DC`／`LCD-MOSI`／`LCD-SCLK`／`LCD-BL`／`LCD-MISO`の9本すべてが表と一致すること。touch用5本（`T_CLK`等）は、これから行う手順が定める配線と一致すること（手順に定めが無いときは、未配線であること。今の板の配線は[結線表][wiring-table]） |
 | 3 | `DISP-01`限定 | 逆極性・電圧違いpinの確認 | `VCC`が3.3 V系統以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pinへ電源ラインが誤配線されていないことを、上記1・2の結果と照らして確認する | すべて一致すること。**1本でもずれがあれば通電しない** |
 | 4 | `DISP-01`限定 | 給電経路の重複確認 | `VCC`が単一の給電源だけから受電し、複数の電源（USBの5V、`3V3` pin、外部3.3V電源）が同時に到達しないことを確認する。給電元は、[power-budget.md](power-budget.md)の、B-2b（外部の3.3 V電源）か、`DISP-01`追加接続のbring-upの手順（ESP32の`3V3` pin）のどちらを採るかで決まる | 単一経路であること |
 | 5 | `ACCEL-01`／`ENV-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のADXL345の`pin列`とBME280の`pin配列`（`SDI`＝SDA相当、`SCK`＝SCL相当。この行には行単位の出所が無い）へ1本ずつ照らす。`SDA`／`SCL`の4本は`信号inventory`の各行とも照らす | 配線した各pinが表と一致すること。次の3つは未配線ではない。**(a) `SDO`は両方とも`GND`へ配線する**（firmwareのaddress `0x53`／`0x76`の前提）。**(b) ADXL345の`CS`は、I2Cモード選択のためheaderの`VDD`へ配線する**（IC側の`VDD I/O`への直結かは未確認。`HW-TBD-004`(5)）。**(c) BME280の`CSB`は、I2Cモード選択のため`VDD`へ配線する**（`J3`のはんだジャンパ。状態は同文書の`J3をはんだ付けした（2026-09-07）`節）。`INT1`／`INT2`は、割り込みを使わない段階では両方とも未配線でよい。項目1が拾うのは`VDD`–`GND`間の短絡だけで、未接合や`CSB`以外の隣接pinへの流れは拾わない |
@@ -304,7 +305,7 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 | `VCC`直結 | 2.587–2.693 V | 約160–170 mVの余裕 |
 | `U1`出力経由（約2.99 V。導出値で、実測ではない） | 約2.392 V | **約34–133 mV不足**（ESP32が`VOH`をLowと誤読しうる） |
 
-**不足しうるのは、moduleからESP32への向きだけである。**ESP32からmoduleへの向きは、どちらのnodeでも余裕がある。
+**不足しうるのは、moduleからESP32への向き（touchの`DOUT`／`PENIRQ`等）だけである。**ESP32からmoduleへの向きは、どちらのnodeでも余裕がある。
 非通電で`U1`の出力側の脚とcontroller ICの電源pinの導通を追う方法は、部品が小さく決まらない可能性が高い。残るのは通電を伴う実測（`U1`出力またはcontroller ICの電源pinの電圧）で、[#803][issue-803]が持つ。
 
 [experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
