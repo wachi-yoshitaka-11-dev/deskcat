@@ -503,6 +503,8 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 
 ## 競合check
 
+`[x]`の根拠のうち、ブレッドボードでの実装と実測は、2026-10-31に組み直す前の板の記録である（`EXP-052`）。
+
 - [x] 割り当てたpinがmodule flash用に予約されていない（GPIO6-11を使用していないことを確認済み）
 - [ ] Outputがbootstrap要件と競合しない（**2026-10-01に`[x]`から戻した。**それまでの根拠「GPIO0/2/5/12/15を一切使用していない」は、[#514][issue-514]の初回デモ案がGPIO2／5を`LED-COMM`／`LED-REACT`へ割り当てたため成り立たない。外部pullで起動時の値を定める設計はdatasheetと整合する（[回路案](led-514-demo.md)の`起動時の電位`）が、起動と書き込みを実機で確かめるまで`[x]`にしない。GPIO0／12／15は引き続き使っていない）
 - [x] UART flashingとboot logを引き続き利用できる（GPIO1/3を変更していない。既定buildのdebug logの仕組み自体は変えていないが、`boot=`というlog行はこの変更で削除した（`firmware/esp32/src/main.rs`参照）。[#487][issue-487]からはどのbuildでもdebug logが出る（それより前は、当時の`pi-protocol-mode`のbuildで`silence_logging`が`esp_log`経由の出力を止めていた）。詳細は`UART0`行、`docs/protocol/esp32-pi-protocol.md`§2参照）
