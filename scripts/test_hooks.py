@@ -2286,7 +2286,7 @@ class WorktreeGuardTests(unittest.TestCase):
                 self.assertAsked(command)
 
     def test_a_discard_with_a_directory_change_is_asked(self):
-        """同じcommandに`cd`か`pushd`があれば、treeの状態を見ずにaskする。"""
+        """同じcommandに`cd`か`pushd`の語があれば、treeの状態を見ずにaskする。"""
         for command in (
             "cd other && git reset --hard",
             "cd other; git restore note.md",
@@ -2297,6 +2297,9 @@ class WorktreeGuardTests(unittest.TestCase):
             "cd other && git restore pages/assets-manifest.json",
             "cd other && git checkout -f -b topic origin/develop",
             "cd other && git checkout -- -b note.md",
+            "(cd other && git reset --hard HEAD)",
+            "echo cd other && git reset --hard",
+            "cd other && git checkout main",
         ):
             with self.subTest(command=command):
                 self.assertAsked(command, contains="`cd`か`pushd`")
@@ -2308,7 +2311,8 @@ class WorktreeGuardTests(unittest.TestCase):
             "cd other && git reset --help",
             "cd other && git checkout -b topic origin/develop",
             "cd other && git checkout -q -B topic origin/develop",
-            "echo cd other && git reset --hard",
+            "cd other && git switch main",
+            "git restore docs/cd/note.md",
         ):
             with self.subTest(command=command):
                 self.assertAllowed(command)

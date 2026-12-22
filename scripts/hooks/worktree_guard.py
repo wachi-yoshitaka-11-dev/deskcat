@@ -46,7 +46,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 
 **判定は字句と`git status`だけで行う。**shellの意味論は再現しない。
 `command_line.py`が取れない範囲（alias、`xargs`経由等）はここでも取れない。
-**同じcommandに`cd`か`pushd`があれば、treeの状態を見ずにaskする。**移動先も順番も読み解かない。
+**同じcommandに`cd`か`pushd`という語があれば、treeの状態を見ずにaskする。**
+移動先も順番も、その語がcommandとして走るかも読み解かない。
 
 **`git status`には`--no-optional-locks`を付ける。**素の`git status`は既定で
 indexをrefreshし、`.git/index`を書く（2026-09-16実測。mtimeを変えたfileがある
@@ -61,6 +62,7 @@ indexをrefreshし、`.git/index`を書く（2026-09-16実測。mtimeを変え�
 import json
 import os
 import posixpath
+import re
 import subprocess
 import sys
 import time
@@ -124,8 +126,8 @@ PATHSPEC_FROM_FILE = "--pathspec-from-file"
 # （**字句だけで値と区別する手立てが無い。**）
 HELP_OPTIONS = ("--help", "-h")
 
-# 作業treeを移るcommand。同じcommandにあれば、どのtreeを捨てるかを決められない。
-MOVE_COMMANDS = ("cd", "pushd")
+# 作業treeを移るcommandの語。同じcommandにあれば、どのtreeを捨てるかを決められない。
+MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
 
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
 WHOLE_TREE = ()
@@ -397,7 +399,7 @@ def _check(prefix, subcommand, args, moved):
             f"`{form}`は未commitの変更を捨てうるが、同じcommandに`cd`か`pushd`があり、"
             "移った先の作業treeは確かめていない。"
             " 捨ててよいかを人が確かめる。移動せずに`git -C <path>`で書けば、"
-            "その作業treeの状態を見て判定する。"
+            "その作業treeの状態を見て判定する。branchを移るだけなら`git switch`を使う。"
         )
     targets = [path for path in paths if not _is_generated(path)]
     if paths and not targets:
@@ -427,7 +429,7 @@ def main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
-    moved = any(command_line.invocations(command, name) for name in MOVE_COMMANDS)
+    moved = MOVE_WORD.search(command) is not None
     for args in command_line.invocations(command, "git"):
         remaining = command_line.skip_global_options(args, "git")
         if not remaining:
