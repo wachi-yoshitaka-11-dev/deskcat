@@ -87,7 +87,21 @@ FAT32経由とraw deviceの測定は、I/O方式と対象範囲も異なるた�
 
 ## 同じ検査をするときのcommand
 
-**既存の内容をすべて破壊する。**root権限を要するものはhumanが実行した。
+root権限を要するものはhumanが実行した。
+
+```bash
+# card識別情報（CID由来field、CSD、SCR、SSR）。root不要
+for f in type manfid oemid name hwrev fwrev date scr ssr ocr cid csd preferred_erase_size; do
+  printf "%-22s " "$f"; cat "/sys/block/mmcblk0/device/$f"
+done
+```
+
+```bash
+# host側のbus modeとclock、およびcapability register。root必須
+sudo sh -c 'for f in /sys/kernel/debug/mmc0/*; do [ -f "$f" ] && echo "--- $f" && cat "$f"; done; echo "=== dmesg ==="; dmesg | grep -i mmc0'
+```
+
+**次のcommandは、既存の内容をすべて破壊する。**
 
 ```bash
 # 検査対象を単一partitionにする（既存内容を破壊する）。root必須
