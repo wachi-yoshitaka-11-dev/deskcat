@@ -207,6 +207,10 @@ Rev. Gの`REVISION HISTORY`によれば、**絶対最大定格はRev. 0→Aで�
 
 pin配列: 1=`VDD`, 2=`GND`, 3=`CSB`, 4=`SDI`, 5=`SDO`, 6=`SCK`。
 
+必要なベンチ試験の根拠:
+
+- サーボ動作中の動作
+
 ### jumper（AE-BME280）
 
 | jumper | 意味 | 2026-08-22の実測 | 現在の状態（2026-09-22時点。**根拠はユーザーの申告であり、実測ではない**） |
@@ -281,7 +285,15 @@ M-06724に何が実装済みかが未確認である以上、外付けの要否�
 正確なdevice選定後、次を確認する。
 
 - [ ] Clock stretchingとrepeated-start要件に対応している
+- [ ] Timeoutとbus recovery動作を定義した
 - [ ] 組み立て後の配線でwaveformを取得した
+
+## 共有SPIのreview
+
+正確なdevice選定後、次を確認する。
+
+- [ ] 非選択時のMISO動作が明確である
+- [ ] 組み立て後のハードウェアを基準に速度を検証した
 
 [exp-014]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録
 [exp-015]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し
