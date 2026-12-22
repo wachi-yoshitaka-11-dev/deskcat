@@ -4,7 +4,6 @@
 // 正本は docs/hardware/power-budget.md の次の節であり、値も規則もここへ再掲しない。
 //   - `Sample rateとlog形式`
 //   - `手持ち候補に固有の制約: SRAMと取得方式`
-//   - `手持ち候補の現物識別`
 //
 // これは測定治具であって DeskCat firmware ではない。DeskCat の Protocol とは無関係であり、
 // このUSB serialは測定に専有する。
