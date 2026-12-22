@@ -30,7 +30,7 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 
 ## 独り言とクラウドの有効化
 
-既定のunitは、独り言もクラウド（`--cloud-speech`）も起動しない。**クラウドの有効化は未実施である。**次の順に有効化する。
+既定のunitは、独り言もクラウド（`--cloud-speech`）も起動しない。**unitに`--cloud-speech`を足して運転した記録は無い。**次の順に有効化する。
 
 1. 表示の実機確認を終えた後、`ExecStart`にローカル独り言の2引数（`--speech-min-interval-ms`、`--speech-duration-ms`）を足す。
 2. 次をすべて人間が確認した後だけ、`--cloud-speech`を足す（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）：Pi Zero W上で`deskcatd`とHTTPSが動くこと、[#23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)のローカル独り言を表示できること、非DefaultのAnthropic Workspaceに月額`$2`の上限が設定され、専用キーがそのWorkspaceだけで使えること。
