@@ -92,17 +92,6 @@ Closes #
 
 <!-- /review-ranges -->
 
-巡の数:
-
-指摘の対応（[指摘の重さと扱い](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#指摘の重さと扱い)）:
-
-| 対応 | 件数 |
-|---|---|
-| 直した | |
-| 指摘が誤り | |
-| 意図どおり | |
-| 影響が無い | |
-
 Pre-existingの追跡Issue:
 
 ## 指摘の重さ
