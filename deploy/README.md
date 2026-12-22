@@ -1,7 +1,7 @@
 # 配置・運用
 
 Raspberry Pi用のservice（`systemd/deskcatd.service`、`systemd/deskcatd.env.example`）を置く。
-**下の手順は、2026-10-12にPi Zero Wで1回行った内容の記録であり、検証済みコマンドではない**（観察は[EXP-024](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-024-deskcatdの常駐systemdをpiへ導入し電源投入での起動とfailedからの戻しを確かめた)）。
+**「導入」と「電源を入れる順序と、failedからの戻し」の手順は、2026-10-12にPi Zero Wで1回行った内容の記録であり、検証済みコマンドではない**（観察は[EXP-024](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-024-deskcatdの常駐systemdをpiへ導入し電源投入での起動とfailedからの戻しを確かめた)）。
 
 ## 導入（Pi上）
 
@@ -30,7 +30,7 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 
 ## 独り言とクラウドの有効化
 
-既定のunitは、独り言もクラウド（`--cloud-speech`）も起動しない。次の順に有効化する。
+既定のunitは、独り言もクラウド（`--cloud-speech`）も起動しない。**クラウドの有効化は未実施である。**次の順に有効化する。
 
 1. 表示の実機確認を終えた後、`ExecStart`にローカル独り言の2引数（`--speech-min-interval-ms`、`--speech-duration-ms`）を足す。
 2. 次をすべて人間が確認した後だけ、`--cloud-speech`を足す（[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）：Pi Zero W上で`deskcatd`とHTTPSが動くこと、[#23](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23)のローカル独り言を表示できること、非DefaultのAnthropic Workspaceに月額`$2`の上限が設定され、専用キーがそのWorkspaceだけで使えること。
