@@ -306,7 +306,7 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 | `U1`出力経由（約2.99 V。導出値で、実測ではない） | 約2.392 V | **約34–133 mV不足**（ESP32が`VOH`をLowと誤読しうる） |
 
 **不足しうるのは、moduleからESP32への向き（touchの`DOUT`／`PENIRQ`等）だけである。**ESP32からmoduleへの向きは、どちらのnodeでも余裕がある。
-給電のnodeが`VCC`直結だと確かめられれば、上の表の余裕で達成にできる（`U1`の出力側の脚とcontroller ICの電源pinが非導通なだけでは、直結とは決まらない）。非通電で導通を追う方法は、部品が小さく決まらない可能性が高い。決まらなければ、通電を伴う実測（`U1`出力またはcontroller ICの電源pinの電圧）が要る。この項目は[#803][issue-803]が持つ。
+給電のnodeが`VCC`直結だと確かめられれば、上の表の余裕で達成にできる（`U1`の出力側の脚とcontroller ICの電源pinが非導通なだけでは、直結とは決まらない）。非通電で導通を追う方法は、部品が小さく決まらない可能性が高い。直結と確かめられなければ（`U1`出力経由と決まった場合を含む）、通電を伴う実測（`U1`出力またはcontroller ICの電源pinの電圧）が要る。この項目は[#803][issue-803]が持つ。
 
 [experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
 [wiring-table]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
