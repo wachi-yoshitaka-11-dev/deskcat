@@ -8,7 +8,7 @@
 - サーボにはESP32の電源pinではなく、外部電源経路を使用する。
 - ESP32とサーボ電源のGNDを意図的に共通化する。
 - ESP32はRaspberry Piから独立して、hard motion limitを強制する。
-- AIが生成したcommandやdebug commandでもhard limitを迂回できない。
+- AIが生成したcommandやdebug commandでもhard limitを迂回できない。`bench-servo-test-17`のbuildの扱いは、[承認の状態](#承認の状態)の項目6が持つ。
 - 初回動作では負荷を外すか、意図的に狭い安全範囲を使用する。
 
 ## サーボ識別情報
@@ -450,7 +450,7 @@ firmware（`firmware/esp32/src/servo.rs`、
 - **項目6の構成では、試験の間`M-12001`をservo専用にし、Piは外す。**`通電前の現物確認`の(a)は記録ではなく、満たさなければ試験を始めない条件になる。
   最終形（1系統）で残る危険は[power-budget.md](power-budget.md)の`電源rail構成案`節が持つ。
 - **項目6の構成では、予備の`MF-R135`をservo電源の経路に直列に入れる。**`通電前の現物確認`の(b)は、満たさなければ試験を始めない条件になる。
-- SG90の動作電流（`TBD`。目安は0.5–2 A）は、`動作制限`表が定める**最大連続電流の予算250 mA**を大きく超える見込みである。
+- SG90の動作電流（`TBD`。目安は0.5–2 A）は、`動作制限`表が定める**最大連続電流の予算250 mA**を大きく超える見込みである。この試験は予算内に収める調整を行っておらず、250 mA予算の遵守はこの試験の対象外である。
 - **`bench-servo-test-17` featureによる単発bench試験は、calibration済み位置・neutral位置・calibration済み最大位置・
   最大角速度・最大角加速度・受理command数の制限・連続動作時間とduty cycleの強制・拘束検知時の停止・通信断時の
   定義済み動作・reset時の定義済み動作の10項目を実装しない。**limiterを通らないことの扱いは、項目6の(b)の記録が持つ。角度は`config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`で
@@ -484,7 +484,7 @@ firmware（`firmware/esp32/src/servo.rs`、
   **動作電流**の目安であり、stall電流ではない。stall電流は一般に動作電流より高い。
 - `通電前の現物確認`の(a)（Piを外している）と(b)（`MF-R135`が経路に入っている）は、満たさなければ試験を始めない条件である。
   (c)はgateではなく記録である。結果がどうであれ
-  試験を中止しない（中止基準は`停止基準`が別に定める）。**(c)（`RES-PULL-01`未実装）
+  試験を中止しない（中止基準は`停止基準`が別に定める）。(d)の結果も実行可否を変えない（`通電前の現物確認`）。**(c)（`RES-PULL-01`未実装）
   でも続けてよいと判定済み。**`Sg90::new`が呼ばれる（`起動とarm delay`終了後）まで
   GPIO27は未configuredのままであり、`起動とarm delay`の間（servoへ5 V電源が入る
   window）を含めて未定義状態が続く。**この未定義windowの長さや servoの給電有無に
@@ -540,7 +540,7 @@ firmware（`firmware/esp32/src/servo.rs`、
    latchが立っていなければ、人間がUART0のconsoleへ`GO17`を入力して改行するまで待つ
    （違う語や改行だけでは動かない。consoleの読み取りに失敗したら動かさずに抜ける）。
    書き込みの後のreset、記録用の読み取りがportを開いたときのDTR／RTSのreset、brownout resetでは、
-   入力が無いので動かない。**`GO17`の入力待ちが入る前（2026-10-17より前）にbuildした成果物（ELF）が残っていても、書き込まない。**
+   入力が無いので動かない。**`GO17`の入力待ちが入る前の版（`014d0580`を含まないcommit）からbuildした成果物（ELF）が残っていても、書き込まない。**
    それをflashしたESP32があれば、servoの外部5 V電源を入れる前に既定buildを書き込む。
    入力を受けた後、**NVSへ実行済みflagを実際に動かす前にcommitし**、resetのたびの再実行を防ぐ。
 6. **`起動とarm delay`（人間）** ESP32を起動する（flash直後）。consoleで
