@@ -2295,6 +2295,8 @@ class WorktreeGuardTests(unittest.TestCase):
             "if cd other; then git reset --hard; fi",
             "cd other && git -C . reset --hard",
             "cd other && git restore pages/assets-manifest.json",
+            "cd other && git checkout -f -b topic origin/develop",
+            "cd other && git checkout -- -b note.md",
         ):
             with self.subTest(command=command):
                 self.assertAsked(command, contains="`cd`か`pushd`")
@@ -2304,6 +2306,8 @@ class WorktreeGuardTests(unittest.TestCase):
             "cd other && git restore --staged note.md",
             "cd other && git clean -n",
             "cd other && git reset --help",
+            "cd other && git checkout -b topic origin/develop",
+            "cd other && git checkout -q -B topic origin/develop",
             "echo cd other && git reset --hard",
         ):
             with self.subTest(command=command):

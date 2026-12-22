@@ -112,6 +112,9 @@ VALUE_OPTIONS = {
     "restore": ("-s", "--source", "--conflict", "--pathspec-from-file"),
 }
 
+# branchを作って移る`git checkout`のoption。
+BRANCH_OPTIONS = ("-b", "-B")
+
 # pathspecをfileから読むoption。**中身はhookから読めない。**
 # 対象が分からないため、作業tree全体を見る側へ倒す。
 PATHSPEC_FROM_FILE = "--pathspec-from-file"
@@ -305,6 +308,10 @@ def _plan(subcommand, args):
                 or _has_short_letter(args, PATCH_SHORT_LETTER) \
                 or _has_long_option(args, (PATHSPEC_FROM_FILE,)):
             return f"git {subcommand}", WHOLE_TREE
+        if subcommand == "checkout" and "--" not in args \
+                and any(option in args for option in BRANCH_OPTIONS):
+            # branchを作る形はpathを取らない（gitが拒否する）。
+            return None
         paths = _pathspecs(args, subcommand)
         if paths:
             return f"git {subcommand} <path>", paths
@@ -387,7 +394,7 @@ def _check(prefix, subcommand, args, moved):
         )
     if moved:
         _ask(
-            f"`{form}`は未commitの変更を捨てるが、同じcommandに`cd`か`pushd`があり、"
+            f"`{form}`は未commitの変更を捨てうるが、同じcommandに`cd`か`pushd`があり、"
             "移った先の作業treeは確かめていない。"
             " 捨ててよいかを人が確かめる。移動せずに`git -C <path>`で書けば、"
             "その作業treeの状態を見て判定する。"
