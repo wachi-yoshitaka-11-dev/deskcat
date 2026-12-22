@@ -618,7 +618,7 @@ firmware（`firmware/esp32/src/servo.rs`、
     呼ぶのは起動のときだけである（実行中に`sid`を選び直さない）。
     `nvs_flash_init()`が`ESP_ERR_NVS_NO_FREE_PAGES`または`ESP_ERR_NVS_NEW_VERSION_FOUND`を返すと、default partition全体を
     消してから再初期化する。**latch（namespace `bench17`、key `ran`）も同じpartitionに
-    あるため、このときlatchも消える。**`終了処理`で通常buildへ戻した後も同じである。**firmwareの中には、bench buildを書き込む前にlatchの状態を確かめる
+    あるため、このときlatchも消える。**`終了処理`で通常buildへ戻した後も同じである。同じ消去の経路はbench build自身の`run_servo_bench_test`の起動にもある。**firmwareの中には、bench buildを書き込む前にlatchの状態を確かめる
     手段は無い。** **したがって、bench buildの書き込みは、latchが立っているはずの場合も含めて毎回
     「servoが1回動きうる操作」として扱う。**
 13. **`終了処理`（人間）** 試験終了後、外部5 V電源を遮断する。`単発動作`まで到達して
