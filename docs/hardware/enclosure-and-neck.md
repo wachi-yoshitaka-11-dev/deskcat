@@ -43,10 +43,6 @@
 | 13 | T_DO | pin 9 と同じ信号 |
 | 14 | T_IRQ | TOUCH-IRQ |
 
-### 仮筐体
-
-[手持ち品についてのユーザー申告](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5866477571)と[最新の訂正](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5868309922)に従い、両端メスのジャンパー線14本を使う。14線を両端で番号付けし、一本ずつ導通と隣接線間の短絡がないことを電源 off で確認する。線を首に挟まず、コネクタを引っ張らないよう胴と頭の固定部へ余長を逃がす。手持ち線の長さ、端子の保持、首の動きへの適合は未確認であり、反復屈曲の最終配線として認定しない。購入候補だった圧着済み QI コードはこの段階に追加しない。
-
 ### 本番筐体の可動部ケーブルと未解決点
 
 [後のユーザー決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488#issuecomment-5868574686)に従い、本番筐体の可動部ケーブルは、その段階で手持ち品から検討する。[#34 で記録した `KRT` AWG28 の 8C＋6C](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5864974935)は過去の候補であり、採用や購入を前提にしない。`KRT` が手持ちにあるかも未確認である。同じく、[ジャンパー線の端を切って `KRT` へはんだ付けする案](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5868309922)は現行の製作指示ではない。手持ち品の加工は、ケーブルと端末方式を選んだ後に別途判断する。

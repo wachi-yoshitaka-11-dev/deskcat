@@ -5,9 +5,7 @@
 //   head_back()   背のふた（差し込む。LCD と線へ触れるときに外す）
 //   head_clamp()  頭留めの筒（頭の中から座金と床の中心の穴に差し、ホーンの真ん中のねじで頭をホーンへ留める）
 //   head_clamp_washer() 頭留めの座金（床の上に置き、頭が浮いたときに筒の肩を 45° のすり鉢で受けて止める（抜け止め）。両面にすり鉢があり、裏表が無い）
-//   screw_gauge() ホーンの真ん中のねじの太さと頭の大きさを、刷った穴に入れて知る試し片
-//   hold_test()   頭の底でホーンの長い腕を溝で締めて抱える形の試し片5片。頭と同じく、床の面を縦にして刷る
-// 出力は PART で選ぶ（"shell"、"back"、"clamp"、"clamp_washer"、"screw_gauge"、"hold_test"、"assembly"）。
+// 出力は PART で選ぶ（"shell"、"back"、"clamp"、"clamp_washer"、"assembly"）。
 // 頭の座標：x＝servo の軸から右、y＝軸から後ろ、z＝頭の底の下面から上。
 
 include <params.scad>
@@ -115,7 +113,7 @@ module lcd_bosses() {
                 }
 }
 
-// 底の下面の、ホーンの受け。試し片（hold_test）と同じ溝と凹みを、帯の差 HOLD_FIT で掘る。長い腕は前後の向き、A（長い方）を前に置く。
+// 底の下面の、ホーンの受け。溝と凹みを、帯の差 HOLD_FIT で掘る。長い腕は前後の向き、A（長い方）を前に置く。
 // 受けの深さは腕の厚み（HORN_T）。床の上の面と受けの天井（z＝HORN_RECESS）は動かさず、受けのまわりの台（horn_boss）で底を HEAD_FLOOR_DROP 下げる。
 // 中心には、ホーンの中心のねじの頭を逃がす穴を通す。
 module horn_seat() {
@@ -233,7 +231,7 @@ module head_clamp() {
             translate([0, 0, z0]) cylinder(d = CLAMP_OD, h = zs - z0, $fn = 64);
             translate([0, 0, zs]) cylinder(d1 = CLAMP_OD, d2 = CLAMP_OD + 2 * CLAMP_SHOULDER_H, h = CLAMP_SHOULDER_H, $fn = 64);
         }
-        // 筒の内（ねじの頭が入る）と、底の縁の穴（ねじ山が通る）。どちらも試し片と同じ $fn
+        // 筒の内（ねじの頭が入る）と、底の縁の穴（ねじ山が通る）
         translate([0, 0, z0 + CLAMP_LIP_T]) cylinder(d = CLAMP_BORE, h = top, $fn = 64);
         translate([0, 0, z0 - 1]) cylinder(d = CLAMP_LIP_HOLE, h = CLAMP_LIP_T + 2, $fn = 64);
     }
@@ -356,32 +354,7 @@ module check_head_clamp() {
 }
 check_head_clamp();
 
-// 穴の試し片。番号は各穴のすぐ下に彫る（1 が細い側）。軸が通るいちばん細い穴（1〜6）と、頭まで通るいちばん細い穴（7〜15）の番号を答えてもらう。
-module screw_gauge() {
-    n = len(GAUGE_HOLES);
-    rows = [[for (i = [0 : GAUGE_PER_ROW - 1]) i], [for (i = [GAUGE_PER_ROW : n - 1]) i]];
-    // 各列の穴の中心の x（左から詰める）
-    function xs(r) = [for (k = [0 : len(r) - 1])
-        GAUGE_GAP + sum_d(r, k) + GAUGE_GAP * k + GAUGE_HOLES[r[k]] / 2];
-    function sum_d(r, k) = k == 0 ? 0 : GAUGE_HOLES[r[k - 1]] + sum_d(r, k - 1);
-    // 各列の高さは、その列のいちばん太い穴と番号（高さ 3）と、その間の 1 で決める。穴は番号のすぐ上に置く
-    num_h = 3;
-    function dmax(r) = max([for (i = r) GAUGE_HOLES[i]]);
-    function row_h(r) = num_h + 1 + dmax(r) + GAUGE_GAP;
-    y0s = [GAUGE_GAP, GAUGE_GAP + row_h(rows[0])];
-    len_x = max([for (r = rows) xs(r)[len(r) - 1] + GAUGE_HOLES[r[len(r) - 1]] / 2 + GAUGE_GAP]);
-    difference() {
-        cube([len_x, y0s[1] + row_h(rows[1]), GAUGE_T]);
-        for (j = [0 : 1]) let (r = rows[j], y0 = y0s[j])
-            for (k = [0 : len(r) - 1]) {
-                translate([xs(r)[k], y0 + num_h + 1 + GAUGE_HOLES[r[k]] / 2, -1]) cylinder(d = GAUGE_HOLES[r[k]], h = GAUGE_T + 2, $fn = 64);
-                translate([xs(r)[k], y0, GAUGE_T - 0.6]) linear_extrude(1)
-                    text(str(r[k] + 1), size = num_h, halign = "center");
-            }
-    }
-}
-
-// --- ホーンを抱える形の試し片 ---------------------------------------------------
+// --- ホーンを抱える形 ---------------------------------------------------
 // 1片の座標：x＝長い腕の向き（−x＝頭の前）、y＝短い腕の向き、z＝頭の底の下面から上（頭の中へ）。溝の深さは腕の厚みと同じで、腕の上の面は床の天井に載る。
 // 長い腕は2本で形が違うので、溝も別にする。A（長い方）を前（−x）、B（短い方）を後ろ（+x）に置く。B の溝は A より短く狭いので、A は B の溝に入らない（逆には組めない）。
 // 長い腕は、帯（HOLD_BAND_R）の中だけ腕の幅＋fit（負は締める）で締め、帯の外は HOLD_LOOSE の遊びで当てない。
@@ -419,32 +392,10 @@ module check_hold_arm(t, tip, fit, name) {
     for (r = [HOLD_BAND_R[0] : 0.25 : HOLD_BAND_R[1]]) assert(abs(hold_long_slot_w(t, r, fit) - (horn_w(t, r) + fit)) < 1e-6, str(name, "：帯の中の溝が腕の幅＋差でない：r = ", r));
     for (r = rs) if (band_out(r) >= HOLD_RAMP_MAX) assert(hold_long_slot_w(t, r, fit) >= horn_w(t, r) + HOLD_LOOSE - 1e-6, str(name, "：帯の外で溝が狭い：r = ", r));
 }
-module hold_piece(fit, num) {
-    f = HORN_T + HOLD_CEIL;
-    assert(HOLD_SIZE.x / 2 > HORN_ARM_LONG + FIT + 2, "1片が長い腕より小さい");
-    difference() {
-        translate([-HOLD_SIZE.x / 2, -HOLD_SIZE.y / 2, 0]) cube([HOLD_SIZE.x, HOLD_SIZE.y, f]);
-        translate([0, 0, -0.1]) linear_extrude(HORN_T + 0.1) hold_seat_2d(fit);
-        translate([0, 0, -1]) cylinder(d = HORN_CENTER_HOLE_D, h = f + 2, $fn = 64);
-        // 番号（頭の中の側の面、溝の無い角）。刷る向きに立てたとき（片の x が上）に読める向き
-        translate([HOLD_SIZE.x / 2 - 4, HOLD_SIZE.y / 2 - 6, f - 0.6]) rotate([0, 0, -90]) linear_extrude(1) text(str(num), size = 6, halign = "center", valign = "top");
-    }
-}
-// 本物の頭の殻と同じ向きに立てて並べる（床が縦、頭の前の側が下）。長い腕は頭の前後の向き（刷るとき縦）に置き、溝の幅が層の面に乗る。
-// 下の縁に倒れ止めの足を、頭の中の側（z ≥ 0）だけに付ける
-module hold_test() {
-    for (i = [0 : len(HOLD_FITS) - 1])
-        translate([(i % 3) * (HOLD_SIZE.y + 6), floor(i / 3) * 14, HOLD_SIZE.x / 2]) rotate([90, 0, 0]) rotate([0, 0, 90]) {
-            hold_piece(HOLD_FITS[i], i + 1);
-            translate([-HOLD_SIZE.x / 2, -HOLD_SIZE.y / 2, 0]) cube([1.5, HOLD_SIZE.y, HORN_T + HOLD_CEIL + 6]);
-        }
-}
 
 if (PART == "shell") head_shell();
 else if (PART == "clamp") clamp_print();
 else if (PART == "clamp_washer") clamp_washer_print();
-else if (PART == "screw_gauge") screw_gauge();
-else if (PART == "hold_test") hold_test();
 else if (PART == "back") head_back();
 else if (PART == "assembly") {
     color("ivory") head_shell();
