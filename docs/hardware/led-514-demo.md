@@ -70,11 +70,11 @@ pullの10 kΩ（`RES-PULL-01`）は許容差の記録が無いため、[Power Bu
 
 **この条件は、2026-10-12にユーザーが承認して満たした**（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）。承認の範囲は、LEDの2枝を足して通電してよいこと（その電流は安全側の仮定として`3V3`系に数える）である。規則の例外として、起動時の状態が未確認のまま駆動することと、下の残余riskを含む。
 
-ESP32 boardの`3V3` pinから外部負荷を取ること（段階B-2a）は、[HW-TBD-023](tbd-register.md#hw-tbd-023)の(a)が未確定の間は許可されていない。ほかの例外は`ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）と`DISP-01`（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）である。
+ESP32 boardの`3V3` pinから外部負荷を取ること（段階B-2a）は許可されておらず、許可の条件は[HW-TBD-023](tbd-register.md#hw-tbd-023)の`妨げる対象`が持つ。ほかの例外は`ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）と`DISP-01`（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）である。
 
 - **増える電流の見積もり。**LEDが短絡した場合の計算値は、330 Ωの許容差の下限で各枝約11.5 mA、pullを含めた増分は約24.4 mAである（上の`電流の見積もりと残る観察`）。
 - **通常動作の余裕。**`3V3`系の合計は、#461の見積もりの約245.4 mAに増分を足して約270 mAで、[Power Budget](power-budget.md)の`3V3 pinの限界（2026-12-06）`の節が決めた上限538.8 mAに対して約2.0倍である。typ値を含む見積もりであり、worst-caseは未確定のままである。LEDを含む今の接続の扱いは、同節の`所有者の承認`の箇条が持つ。`U2`（UMW `LD1117-3.3`）の損失の増分は、USB給電（`Vin`＝5 V）で約41 mW、温度上昇は約3.7 ℃増える（計算）。
-- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合の電流は約646.5 mA、そのとき働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけで、`TJ`は約141 ℃、`TSD`まで約9 ℃である（[HW-TBD-024](tbd-register.md#hw-tbd-024)の2026-09-23追記）。LEDの増分を足すと約671 mA、`TJ`は約144.8 ℃で、**`TSD`までの余裕は約5.2 ℃に縮む**（計算）。`U2`の`TJ(max)`は記録が無く、約141 ℃が`U2`にとって許容される温度かどうかは、正本のどこにも書かれていない。#461の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
+- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合の電流は約646.5 mA、そのとき働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけで、`TJ`は約141 ℃、`TSD`まで約9 ℃である（[HW-TBD-024](tbd-register.md#hw-tbd-024)の2026-09-23追記）。LEDの増分を足すと約671 mA、`TJ`は約144.8 ℃で、**`TSD`までの余裕は約5.2 ℃に縮む**（計算）。**この温度は、[Power Budget](power-budget.md)の`3V3 pinの限界（2026-12-06）`の節が決めた限界の`TJ` 125 ℃を超えている。**それを残る危険として受け入れた承認と、その条件・期限は、同節の`所有者の承認`の箇条が持つ。#461の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
 
 - **残余risk（承認の文に入れる）：**
   - `U2`の余裕はtyp値を含む見積もりで、worst-caseは未確定である。`DISP-01`の`R5`の先が短絡する故障では、`TSD`までの余裕が約9 ℃から約5.2 ℃に縮む（計算）。
