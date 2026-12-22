@@ -28,7 +28,7 @@
 | `required_pull_request_reviews` | 有り | 有り | CONTRIBUTINGの「repositoryへの変更は必ずPull Requestを通す」をGitHub側で強制する |
 | `required_approving_review_count` | `0` | `0` | 所有者は自分のPull RequestをGitHubでapproveできない。外部contribution受付時は`1`にする |
 | `dismiss_stale_reviews`、`require_code_owner_reviews`、`require_last_push_approval` | `false` | `false` | — |
-| `required_conversation_resolution` | `true` | `true` | 未解決threadがあると`mergeStateStatus`が`BLOCKED`になる（[PR #88](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/88)で確かめた）。導入の契機は[PR #40](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/40)で未解決thread 1件を残したmergeが起きたことである |
+| `required_conversation_resolution` | `true` | `true` | 未解決threadがあると`mergeStateStatus`が`BLOCKED`になる（base `develop`の[PR #88](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/88)で確かめた）。導入の契機は[PR #40](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/40)で未解決thread 1件を残したmergeが起きたことである |
 | `allow_force_pushes`、`allow_deletions` | `false` | `false` | force pushと削除を禁止する（`develop`の削除はRulesetでも禁止） |
 | `enforce_admins` | `false` | `true` | 下の「`enforce_admins`」 |
 
@@ -41,7 +41,7 @@ requiredのcheckの選び方:
 
 - 存在しないstatus checkを必須にしない。
 - pathで絞らないcheckだけを選ぶ。Pages（`Build and validate`）とHost（`Format, lint, and test`）はpathで絞っており、pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるので、requiredにしていない。
-- Firmware（`Format, lint, and build`）は、Pull Requestでは`paths`で絞らずに常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる。飛ばしてsuccessになったcheckがrequiredを満たすことは、[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で確かめた。
+- Firmware（`Format, lint, and build`）は、Pull Requestでは`paths`で絞らずに常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる。飛ばしてsuccessになったcheckがrequiredを満たすことは、base `develop`の[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で確かめた。base `main`では、[#1089](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1089)で、飛ばしたcheckがrequiredのpassと表示されることを確かめた。
 - `main`では、base `main`のPull Request（昇格とDependabot security update）でも走る3つだけを選ぶ。`Verify review ranges reach the head`と`Verify wiring figure is updated with wiring records`はbase `develop`だけで走る。
 - **PRのreopenでcheckが作られるかは未確認である。**
 
