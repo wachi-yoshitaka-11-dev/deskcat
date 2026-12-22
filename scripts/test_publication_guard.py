@@ -411,7 +411,9 @@ class PublicationEntrypoints(unittest.TestCase):
                 f'gh pr merge 5 --squash --subject "{value}" --body-file {clean}',
                 f'gh pr merge 5 --squash --body "{value}" --subject --help',
                 f'gh pr close 5 -dc "{value}"', f'gh pr close 5 -dc"{value}"',
+                # 値と展開が両方あれば、同じ gh の中でも、値で止める。
                 f'gh issue close 5 --comment "$NOTE {value}"',
+                f'gh pr merge 5 --squash --subject "$NOTE" --body-file {path}',
                 # 先の gh が ask になる形でも、後ろの gh の値で止める。
                 f'gh pr close 5 --comment "$NOTE" ; gh issue comment 6 --body "{value}"',
                 f'gh pr close 5 --comment "$NOTE" ; gh issue close 6 --comment "{value}"',
@@ -450,6 +452,8 @@ class PublicationEntrypoints(unittest.TestCase):
             with self.subTest(command=command):
                 result = self._hook(command)
                 self.assertIn('"permissionDecision": "ask"', result.stdout)
+                self.assertIn("展開された後の字は検査していない", json.loads(result.stdout)
+                              ["hookSpecificOutput"]["permissionDecisionReason"])
                 self.assertNotIn("WORD", result.stdout + result.stderr)
         for command in ("gh pr merge --help", "gh issue close 5 --help"):
             with self.subTest(command=command):

@@ -217,7 +217,8 @@ def main() -> int:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
     reason = command_line.unreadable_command_reason(command)
     if reason is None and may_expand:
-        reason = "展開される字があり、走査できない。"
+        reason = ("展開される字があり、走査できない。展開された後の字は検査していない。"
+                  "展開を使わずに書くか、本文を file で渡す。")
     if reason:
         decide(reason, "ask")
     return 0
