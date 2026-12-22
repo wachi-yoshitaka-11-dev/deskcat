@@ -2,429 +2,186 @@
 
 > 正本とする情報: ESP32 boardのpin割り当て
 
-## 現在の判断への入口
-
-GPIO割り当ての完了と、実機接続・サーボ出力の許可は別の判断である。
-値は[信号inventory](#信号inventory)、現在の達成・未達と根拠は[競合check](#競合check)を読む。
-未達項目の確認方法は[実機check](#実機check電源offの確認方法)、#2が対象とした範囲は
-[初回bring-upの範囲](#初回bring-upの範囲)、サーボ有効化は[専用gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)に従う。
-日付付きの経緯とRevision履歴を持っていた`gpio-assignment-history.md`は消した。消す前の版の[経緯](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#gpio承認とbring-up範囲の経緯)と[Revision履歴][gpio-assignment-history-e7ee26e-revision履歴]で読める。
+GPIO割り当ての完了と、実機接続・サーボ出力の許可は別の判断である。この文書の状態は`Blocked`である（未達の項目は[競合check](#競合check)）。
+サーボ出力の有効化は[専用gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)に従う。
 
 ## 割り当て規則
 
-- 正確な現物board（下記「Board識別情報」参照）と搭載moduleの文書を使用する。
+- 正確な現物board（下の「Board識別情報」）と搭載moduleの文書を使用する。Tutorialまたは類似boardのGPIO番号をコピーしない。
 - flash、bootstrapping、USB-UART、board LED、使用制限のあるpinを考慮する。
 - すべてのmoduleについて、電圧と起動時drive stateを確認する。
-- 物理信号ごとに一行を使用する。
-- Tutorialまたは類似boardのGPIO番号をコピーしない。
-- Firmwareのpin定数は、この文書から生成するか、この文書と手動で同期させる。
+- Firmwareのpin定数は、この文書と同期させる。
 
 ## Board識別情報
 
 | 項目 | 値 | 根拠 |
 |---|---|---|
-| Board family | ESP-WROOM-32D開発ボード（秋月電子 M-13628）。Espressif ESP32-DevKitC V4 wide版（38pin、flash pin露出タイプ）のpin配置に相当 | [hardware-bom.md](hardware-bom.md) MCU-01、現物写真（`D0`–`D3`／`CMD`／`CLK`相当のpin露出）、基板裏面silkscreen「**`ESP32_DevKitc_V4`**」（2026-08-15に大文字小文字を訂正。旧記載 `ESP32_DevkitC_V4`） |
-| 正確なboard revision | 基板自体にrevision表示なし | 現物確認済み（`hardware-bom.md` [Revision履歴3][hardware-bom-history-bfab51e-revision履歴]）。**旧記載の理由「秋月オリジナル基板のため」は根拠が無いため削除した**（`hardware-bom.md` [Revision 29][hardware-bom-history-bfab51e-revision履歴]） |
-| 搭載ESP32 module suffix | ESP-WROOM-32D | 購入履歴（秋月電子 M-13628商品名）、`hardware-bom.md` |
-| 公式回路図revision | **正は[ESP32-DevKitC V4公式回路図](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf)**（title block `ESP32_DevKitc_V4`、2017-12-06。2026-08-10に図面を直接読み、`J2`／`J3`の19pin×2列の対応を取得済み）。[Espressif ESP32-DevKitC V4 pinout](https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32/hw-reference/esp32/get-started-devkitc.html)のpin description表も同じ並びを示すが、**番号の正は回路図とする**。**照合は2026-08-13に完了し、一致した。**38pinヘッダ両側のsilkが公式`J2`／`J3`と19pin×2列すべてで一致した（GNDの位置を含む）。左列 `3V3 EN VP VN 34 35 32 33 25 26 27 14 12 GND 13 D2 D3 CMD 5V`、右列 `GND 23 22 TX RX 21 GND 19 18 5 17 16 4 0 2 15 D1 D0 CLK`（[tbd-register HW-TBD-001](tbd-register.md)） | Espressif公式資料。**秋月商品ページの添付はモジュールとチップのdatasheetのみで、boardのpin配列表・回路図を含まない**（旧記載はこれを照合先としていたが、実在しなかった） |
+| Board family | ESP-WROOM-32D開発ボード（秋月電子 M-13628）。Espressif ESP32-DevKitC V4 wide版（38pin、flash pin露出タイプ）のpin配置に相当 | [hardware-bom.md](hardware-bom.md) MCU-01、現物写真、基板裏面silk「`ESP32_DevKitc_V4`」 |
+| 正確なboard revision | 基板自体にrevision表示なし | 現物確認済み |
+| 搭載ESP32 module suffix | ESP-WROOM-32D | 購入履歴、`hardware-bom.md` |
+| 公式回路図revision | [ESP32-DevKitC V4公式回路図](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf)（title block `ESP32_DevKitc_V4`、2017-12-06）を番号の正とする。38pinヘッダ両側のsilkが公式`J2`／`J3`と19pin×2列すべてで一致した（2026-08-13、GNDの位置を含む）。左列 `3V3 EN VP VN 34 35 32 33 25 26 27 14 12 GND 13 D2 D3 CMD 5V`、右列 `GND 23 22 TX RX 21 GND 19 18 5 17 16 4 0 2 15 D1 D0 CLK` | Espressif公式資料 |
 | Firmware board configuration ID | TBD | Toolchain bring-up時（#5）に定義する |
 
 ## 電圧domain（すべての外部pull-upに適用）
 
-**この設計に5V logicは存在しない。**ESP32のGPIOは3.3V系であり、周辺moduleも
-すべて3.3Vで給電する（`power-budget.md`の電源rail構成案を参照）。したがって次を守る。
+**この設計に5V logicは存在しない。**ESP32のGPIOは3.3V系であり、周辺moduleもすべて3.3Vで給電する。
 
-- この文書で「pull-up」と書いた抵抗は、**すべて3.3Vへ接続する**。5Vへ接続しない。
-- 5Vへpull-upすると、ESP32のGPIOと周辺module双方が定格超過となり破損しうる。
+- この文書で「pull-up」と書いた抵抗は、**すべて3.3Vへ接続する**。5Vへpull-upすると、ESP32のGPIOと周辺module双方が定格超過となり破損しうる。
 - 5V railはservoとlogic基板への給電に使用する。**GPIOへ5Vを直接入力してはならない。**
-- **例外は`ADC-5V`だけである。**5V railの電圧を測るため、**指定した分圧器（10 kΩ／10 kΩ、比1/2）を介して**GPIO33へ入れる。分圧後は約2.5 Vであり、5VがGPIOへ直接掛かることはない。**分圧器を省いて直結すると、ADC定格3.3 Vを超えて破損する。**
+- **例外は`ADC-5V`だけである。**5V railの電圧を測るため、**指定した分圧器（10 kΩ／10 kΩ、比1/2）を介して**GPIO33へ入れる。分圧後は約2.5 Vである。**分圧器を省いて直結すると、ADC定格3.3 Vを超えて破損する。**
 
 ## 起動時状態を確定させる外部pull
 
-**この節は値と本数の導出の正本である。**選定した値は`信号inventory`の`Pull`列にも書く。
-**[I2C busの実効pull-up](#i2c-busの実効pull-up)とは別の計算である。**
-あちらはbus容量とrise timeから決まる。**こちらは漏れ電流、受け側の入力閾値、driverと競合しないことから決まる。**
-**同じ部品（[hardware-bom.md](hardware-bom.md) `RES-PULL-01`）を使うが、片方の値を他方へ流用しない。**
-
-**この節が決めるのは値と本数である。**GPIO割り当ての承認ではない。
-**この文書の状態は`Blocked`のままである。**
+値と本数の正本である。[I2C busの実効pull-up](#i2c-busの実効pull-up)とは別の計算なので、片方の値を他方へ流用しない。
 
 ### 一次資料と、そこから取った値
 
 | 出所 | 取った値 |
 |---|---|
-| **ESP32 Series Datasheet v5.3、Table 5-3 `DC Characteristics (3.3 V, 25 °C)`（p.52）** | `VIH` ≥ 0.75×VDD、`VIL` ≤ 0.25×VDD、`IIH`／`IIL` ≤ **50 nA**、`VOH` ≥ 0.8×VDD、`VOL` ≤ 0.1×VDD、`IOH` typ 40 mA（`VDD3P3_CPU`／`VDD3P3_RTC` domain）／20 mA（`VDD_SDIO` domain）、`IOL` typ 28 mA、内部pull-up／pull-down抵抗 `RPU`／`RPD` typ **45 kΩ**（内部weak pullの駆動能力は約75 µA） |
-| **同 Appendix `IO_MUX` の`At Reset`／`After Reset`列** | 下表の`reset時`。**resetの間は全pinがoutput-disableである**（同appendixの注記9） |
-| **同 §3.2 `Internal LDO (VDD_SDIO) Voltage Control`（p.24）** | `MTDI`（GPIO12）= 0（既定）で`VDD_SDIO`は`VDD3P3_RTC`から直接給電され、典型値は3.3 Vである |
-| **ILI9341 Datasheet V1.11 §18.2.1 `General DC Characteristics`（p.236）** | `VIH` ≥ 0.7×VDDI、`VIL` ≤ 0.3×VDDI、`IIH` ≤ **1 µA**、`IIL` ≥ −1 µA、`ILEA` ±0.1 µA、`VDDI` 1.65–3.3 V |
-| **同 §12.1／§12.2（p.214–215）** | `RESX`が電源投入時にHighまたは不定なら、**VCIとVDDI投入後にhardware resetを当てる必要がある**（timing制約なし）。Lowで安定なら**投入後10 µs以上Lowに保つ**必要がある |
-| **XPT2046 Datasheet（2007.5）`DIGITAL INPUT/OUTPUT`** | Logic FamilyはCMOS。`VIH` ≥ 0.7×IOVDD（\|`IIH`\| ≤ **5 µA**）、`VIL` ≤ 0.3×IOVDD（\|`IIL`\| ≤ 5 µA）、入力容量5–15 pF |
-| **同 `PENIRQ Output`** | `PENIRQ`は**内部pull-up付きの出力**である。公称50 kΩで、process・温度で36 k–67 kΩに振れる。**logic low 0.35×(+VCC)を保証するには、X+とY−間の合成抵抗が21 kΩ未満である必要がある** |
+| ESP32 Series Datasheet v5.3、Table 5-3（3.3 V, 25 °C、p.52） | `VIH` ≥ 0.75×VDD、`VIL` ≤ 0.25×VDD、`VOH` ≥ 0.8×VDD、`VOL` ≤ 0.1×VDD、`IOH` typ 40 mA（`VDD3P3_CPU`／`VDD3P3_RTC` domain）／20 mA（`VDD_SDIO` domain）、`IOL` typ 28 mA、内部pull `RPU`／`RPD` typ 45 kΩ |
+| ILI9341 Datasheet V1.11 §18.2.1（p.236） | `VIH` ≥ 0.7×VDDI、`VIL` ≤ 0.3×VDDI、`VOH` ≥ 0.8×VDDI（`IOL` = −1.0 mA）、`VDDI` 1.65–3.3 V |
+| 同 §12.1／§12.2（p.214–215） | `RESX`が電源投入時にHighまたは不定なら、VCIとVDDI投入後にhardware resetを当てる。Lowで安定なら、投入後10 µs以上Lowに保つ |
+| XPT2046 Datasheet（2007.5） | `VIH` ≥ 0.7×IOVDD、`VIL` ≤ 0.3×IOVDD、`VOH` ≥ 0.8×IOVDD（`IOH` = −250 µA）。`PENIRQ`は内部pull-up付きの出力（公称50 kΩ） |
 
-**polarityは一次資料で確定した。**ILI9341の`CSX`と`RESX`はどちらも**active low**である
-（同datasheet。`RESX`は`Signal is active low.`と明記）。XPT2046の`CS`も**active low**である
-（同datasheetのpin表で`CS`にoverlineが付く）。**したがって`LCD-CS`と`TOUCH-CS`のpolarityは現物確認を要しない。**
+ILI9341の`CSX`・`RESX`とXPT2046の`CS`は、同datasheetで**active low**と確定した。現物のpolarity確認は要しない。
 
 ### reset時のpin状態（`IO_MUX`から）
 
-| 信号 | GPIO | Pin No. | Power domain | `At Reset` | 意味 |
-|---|---|---|---|---|---|
-| `SERVO-PWM` | 27 | 16 | `VDD3P3_RTC` | `oe=0, ie=0` | **内部pullが無い。真のhigh-Zである** |
-| `LCD-BL` | 4 | 24 | `VDD3P3_RTC` | `oe=0, ie=1, wpd` | **内部weak pull-downが有効である。floatingではない** |
-| `LCD-RST` | 16 | 25 | **`VDD_SDIO`** | `oe=0, ie=0` | 内部pullが無い |
-| `LCD-CS` | 22 | 39 | `VDD3P3_CPU` | `oe=0, ie=0` | 内部pullが無い |
-| `TOUCH-CS` | 21 | 42 | `VDD3P3_CPU` | `oe=0, ie=0` | 内部pullが無い |
-| `LED-COMM`（#514の初回デモ案） | 2 | 22 | `VDD3P3_RTC` | `oe=0, ie=1, wpd` | **内部weak pull-downが有効である。**strapping pin（`After Reset`も同じ） |
-| `LED-REACT`（#514の初回デモ案） | 5 | 34 | `VDD3P3_CPU` | `oe=0, ie=1, wpu` | **内部weak pull-upが有効である。**strapping pin（`After Reset`も同じ） |
+ESP32 Series Datasheet v5.3 Appendix `IO_MUX`による。resetの間は全pinがoutput-disableである。
 
-**`SERVO-PWM`のreset時状態が`oe=0, ie=0`であることは、外部pull-downが必須である理由そのものである。**
-内部pullが無いため、**ESP32側には線をLowへ引く要素が何も無い。**
-
-### pull-upの上限（`Rmax = (VDD - VIH) / I漏れ`）
-
-VDD = 3.3 Vである（`電圧domain`節）。受け側の`VIH`は0.7×3.3 = **2.310 V**である。
-
-| 信号 | 受け側 | 数える漏れ電流 | `Rmax` | 選定値10 kΩの余裕 |
+| 信号 | GPIO | Power domain | `At Reset` | 意味 |
 |---|---|---|---|---|
-| `TOUCH-CS` | XPT2046 `CS` | 5 µA（XPT2046）＋50 nA（ESP32）＝5.05 µA | **196 kΩ** | **約20倍** |
-| `LCD-CS` | ILI9341 `CSX` | 1 µA（ILI9341）＋50 nA（ESP32）＝1.05 µA | **943 kΩ** | **約94倍** |
-| `LCD-RST` | ILI9341 `RESX` | 同上 | **943 kΩ** | **約94倍** |
-
-**下限は駆動側で決まる。**10 kΩのとき、ESP32がLowを出す間に流れるのは
-(3.3 − 0.33) / 10 kΩ = **297 µA**であり、`IOL` typ 28 mAの**1.1 %**である。
-受け側の`VIL`（0.3×3.3 = 0.990 V）に対して、ESP32の`VOL`は0.1×3.3 = 0.330 V以下であり**余裕がある。**
+| `SERVO-PWM` | 27 | `VDD3P3_RTC` | `oe=0, ie=0` | **内部pullが無い。真のhigh-Zであり、ESP32側に線をLowへ引く要素が無い** |
+| `LCD-BL` | 4 | `VDD3P3_RTC` | `oe=0, ie=1, wpd` | 内部weak pull-downが有効 |
+| `LCD-RST` | 16 | **`VDD_SDIO`** | `oe=0, ie=0` | 内部pullが無い |
+| `LCD-CS` | 22 | `VDD3P3_CPU` | `oe=0, ie=0` | 内部pullが無い |
+| `TOUCH-CS` | 21 | `VDD3P3_CPU` | `oe=0, ie=0` | 内部pullが無い |
+| `LED-COMM` | 2 | `VDD3P3_RTC` | `oe=0, ie=1, wpd` | 内部weak pull-downが有効。strapping pin（`After Reset`も同じ） |
+| `LED-REACT` | 5 | `VDD3P3_CPU` | `oe=0, ie=1, wpu` | 内部weak pull-upが有効。strapping pin（`After Reset`も同じ） |
 
 ### 選定した値と本数
 
-| 信号 | 向き | 値 | 本数 | 決め手 |
-|---|---|---|---|---|
-| **`SERVO-PWM`** | **pull-down（必須）** | **4.7 kΩ** | **1** | 下記「`SERVO-PWM`を4.7 kΩにした理由」。**2026-08-26に一般値側と決まったため確定した** |
-| `LCD-CS` | pull-up | **10 kΩ** | 1 | `Rmax` 943 kΩに対して94倍の余裕。駆動負荷は`IOL`の1.1 % |
-| `LCD-RST` | pull-up | **10 kΩ** | 1 | 同上。**あわせて下記「`LCD-RST`の2つの注意」** |
-| `TOUCH-CS` | pull-up | **10 kΩ** | 1 | `Rmax` 196 kΩに対して20倍の余裕 |
-| `LCD-BL` | pull-down | **4.7 kΩ** | 1 | **2026-09-06に確定した。**極性は2026-09-05に一次資料（MSP2807公式User Manual）で`active-high`（`LED` pin「high level lighting」）と判明済みであり、`SERVO-PWM`と同じ理由（未知の競合電流に対しては、駆動側に余裕がある範囲で値を下げるほうが安全側）で`4.7 kΩ`を採った。下記「`LCD-BL`を4.7 kΩにした理由」 |
-| `TOUCH-IRQ` | **外部pullを付けない** | — | **0** | 下記「`TOUCH-IRQ`へ外部pull-upを付けてはならない」 |
-| `LED-COMM`（#514の初回デモ案、承認済み） | pull-down | **10 kΩ** | 1 | 内部pull-down（上表）と同じ向き。download bootの条件は「GPIO0＝0かつGPIO2＝0」（ESP-WROOM-32D datasheet v2.8 §3.1 Table 6）。GPIO0には触らず、外部10 kΩ pull-downでGPIO2はLowになる（[led-514-demo.md](led-514-demo.md)の`起動時の電位`） |
-| `LED-REACT`（#514の初回デモ案、承認済み） | pull-down | **10 kΩ** | 1 | 内部pull-up（上表）に対してLowへ定め、LEDを起動中に消灯側へ保つ。WROOM-32D datasheet v2.8 §3.4 Table 8でGPIO5が効くのはMTDOとの組でのSDIO slaveのtimingだけである（[led-514-demo.md](led-514-demo.md)の`起動時の電位`） |
+| 信号 | 向き | 値 | 本数 |
+|---|---|---|---|
+| **`SERVO-PWM`** | **pull-down（必須）** | **4.7 kΩ** | 1 |
+| `LCD-CS` | pull-up | 10 kΩ | 1 |
+| `LCD-RST` | pull-up | 10 kΩ | 1 |
+| `TOUCH-CS` | pull-up | 10 kΩ | 1 |
+| `LCD-BL` | pull-down | 4.7 kΩ | 1 |
+| `TOUCH-IRQ` | **外部pullを付けない** | — | 0 |
+| `LED-COMM` | pull-down | 10 kΩ | 1 |
+| `LED-REACT` | pull-down（内部pull-upに対してLowへ定め、起動中に消灯側へ保つ） | 10 kΩ | 1 |
 
-10 kΩ（秋月 125103）と4.7 kΩ（秋月 125472）がどちらも1袋100本入で2026-08-08に着荷している
-（[hardware-bom.md](hardware-bom.md) `RES-PULL-01`）。**確定した5本（4.7 kΩ×2 と 10 kΩ×3）は手元の2種でまかなえる。追加の発注は要らない。**#514の初回デモ案の10 kΩ×2（`LED-COMM`／`LED-REACT`）は確定した5本に含めない（#514の枠で、2026-11-15に承認済み）。足しても手元の10 kΩでまかなえる。
-**ただし現物の表示・値の確認はしていない**（同BOMの`着荷済み`と`受け入れ済み`の区別）。
-消費電力はどちらも問題にならない（3.3 Vで4.7 kΩが2.32 mW、10 kΩが1.09 mW。**1/4 W = 250 mWの1 %未満**）。
+部品は[hardware-bom.md](hardware-bom.md)の`RES-PULL-01`。LEDの2本の根拠は[回路案](led-514-demo.md)の`起動時の電位`が持つ。
 
 #### `SERVO-PWM`を4.7 kΩにした理由
 
-**この信号だけ、上限を一次資料から計算できない。**SG90の`logic閾値`と入力インピーダンスは
-**どの一次資料にも記載が無い**（2026-08-24に確定。[`HW-TBD-026`](tbd-register.md)(a)）。
-**したがって「Lowと解釈される上限電圧」が無く、`Rmax`を出せない。**
-
-**それでも決められることがある。**
-
-- **既知の漏れだけを数えた持ち上がりは、どちらの値でも無視できる。**
-  ESP32側の漏れは50 nA以下であり、4.7 kΩで**0.235 mV**、10 kΩで**0.500 mV**である。
-- **駆動側の下限は両方とも余裕がある。**ESP32がHighを出す間に流れるのは
-  4.7 kΩで**702 µA**（`IOH` typ 40 mAの1.8 %）、10 kΩで330 µA（0.8 %）である。
-- **未知はservo側が信号線へ流し込む電流である。**同じ電流に対して、
-  **4.7 kΩは10 kΩの半分の電圧しか持ち上がらない。**
-
-**未知に対して強い側が安全側である。**上限が計算できない状況では、**下限側に余裕がある範囲で値を下げるほうが安全である。**
-4.7 kΩは駆動負荷が`IOH`の1.8 %にとどまり、手元にもある。**したがって4.7 kΩ×1本を推奨とする。確定はしない。**
-
-**振り分けは2026-08-26に決着した。**経緯を残す。当時の[hardware-safety-policy.md][hardware-safety-policy-af99345-5項目以外の扱い]の対応表は
-「pull-upとdecouplingの値」を**一般値で開始してよい側**、「サーボPWM、可動域、速度、加速度」を**一次資料を要する側**に置いていた。
-**`SERVO-PWM`のpull-down抵抗値は両方に読めた。**pull抵抗の値であるから前者に読め、
-外すとreset時のhigh-Z区間でservoが不定pulseを受け、機構へ押し付けられれば安全5項目の
-「servoの持続的拘束」に至りうるから後者にも読める。
-
-**2026-08-26に人間が一般値側と決めた。**判断の材料は3つである。
-
-- **持続的拘束に至る経路が成立しにくい。**servoが動くには有効なPWM pulse列が要る。
-  high-Zで浮いた線が出すのは静的なレベルかノイズであり、pulse列ではない。
-- **一次資料側に振ると無期限に止まる。**SG90の`logic閾値`とPWM受理条件は公式datasheetが存在せず、
-  仕様表にも記載が無い（2026-08-24に全数確認）。一次資料を要求すると存在しない文書を待つことになる。
-- **値の妥当性は文書ではなく実測で決まる。**`HW-TBD-027`の証拠契約は項目4でreset中の実測を求めており、
-  格を上げてもこの実測は要る。
-
-**この決定が変えたのは値の根拠の水準だけである。pull-down自体が必須であることは変わらない。**
-
-**揃えた材料は3つである。**(1) reset時のpin状態（`oe=0, ie=0`＝内部pull無しの真のhigh-Z）、
-(2) 内部pullの強さ（`RPU`／`RPD` typ 45 kΩ、駆動能力約75 µA。**ただしGPIO27にはそれが無い**）、
-(3) **不定pulseが実際にservoを動かしうるかは判定できない**（SG90の`logic閾値`とPWM受理条件が
-一次資料に無い。[`HW-TBD-026`](tbd-register.md)(a)(b)(c)）。**(3)が埋まらないため、
-「動かない」とも「動く」とも言えない。**
-
-**この選定は`HW-TBD-027`をcloseしない。**同行の証拠契約は選定のほかに購入・実装・reset中の実測を要求し、
-**その判定閾値は`HW-TBD-026`が決まるまで確定しない。**値を決めたことと、Lowであることを確かめたことは別である。
+SG90の`logic閾値`と入力インピーダンスは一次資料に無く（[`HW-TBD-026`](tbd-register.md)(a)）、Lowと解釈される上限電圧から値を計算できない。
+未知なのはservo側が信号線へ流し込む電流で、同じ電流に対して4.7 kΩは10 kΩの半分の電圧しか持ち上がらない。駆動側は、Highを出す間に流れるのが702 µA（`IOH` typ 40 mAの1.8 %）で余裕がある。そのため手元の2種の低い方を一般値として採った（一般値で始めてよいと、2026-08-26に人間が決めた）。
+**pull-down自体が必須であることは変わらない。**値を決めたことと、Lowであることを確かめたことは別である（[`HW-TBD-027`](tbd-register.md#hw-tbd-027)）。
 
 #### `LCD-RST`の2つの注意
 
-1. **`LCD-RST`（GPIO16）は`VDD_SDIO` domainにある。**この domain の電圧は`MTDI`（GPIO12）のreset時の値で決まる
-   （同datasheet §3.2）。**`MTDI`はreset時に内部weak pull-downが有効（`oe=0, ie=1, wpd`）であり、既定は0である。**
-   0なら`VDD_SDIO`は`VDD3P3_RTC`から直接給電され3.3 Vになる。
-   **module内のflashは`VDD_SDIO`で給電されており、2026-08-20にflashと起動が成立していることから、
-   この基板では`VDD_SDIO` = 3.3 Vである**（[Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。
-   **3.3 Vへのpull-upが定格内である前提はここにある。**`MTDI`をHighへ引く改造を行うと`VDD_SDIO`は1.8 Vになり、**この前提が崩れる。**
-2. **pull-upを付けても、firmwareのhardware resetは省けない。**ILI9341 §12.1は、`RESX`が電源投入時に
-   **Highまたは不定**なら「VCIとVDDI投入後にhardware resetを当てる必要がある。当てなければ正しい動作を保証しない」としている。
-   **`High`と`不定`を同じ扱いにしている。**したがってpull-upの効果は「初期化を正しくすること」ではなく、
-   **入力を閾値付近に浮かせないことと、意図しないreset assertを防ぐことである。**
-   **§12.2（Lowで安定＝pull-down）も一次資料が認めた選択肢であり、その場合は投入後10 µs以上Lowを保つ必要がある。**
-   `HW-TBD-032`は極性も選定対象に含めている。**この節はpull-upの値を`正本`の推奨に沿って決めたが、
-   向きそのものの最終判断は人間に残る。**
+1. **`LCD-RST`（GPIO16）は`VDD_SDIO` domainにある。**この電圧は`MTDI`（GPIO12）のreset時の値で決まる（同datasheet §3.2）。既定（内部weak pull-downで0）では3.3 Vであり、この基板でもflashと起動が成立していることから3.3 Vである（[Version Record](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。**`MTDI`をHighへ引く改造を行うと1.8 Vになり、3.3 Vへのpull-upが定格内である前提が崩れる。**
+2. **pull-upを付けても、firmwareのhardware resetは省けない**（ILI9341 §12.1）。pull-upの効果は、入力を閾値付近に浮かせないことと、意図しないreset assertを防ぐことである。
 
 #### `LCD-BL`を4.7 kΩにした理由
 
-- **極性は2026-09-05に一次資料で確定した。**MSP2807公式User Manual（LCDWIKI、
-  `2.8inch_SPI_Module_MSP2807_User_Manual_EN.pdf`）のInterface Description表が
-  `LED` pinを「high level lighting」と定めている（正は
-  [sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Backlight回路／電流／polarity`行、
-  [Revision 12](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/sensor-datasheet-notes-history.md#revision履歴)）。**`active-high`（HighでOn）であり、`信号inventory`が前提としてきた
-  「外部pull-down推奨」の向きと一致する。**現物確認は要しない。
-- **backlight回路の入力条件のうち、点灯時に流れる電流の上限は未確定のままである**
-  （`R5`＝6.8 Ω／`R6`＝1 kΩ／`Q1`＝`J3Y`は2026-08-13に読み取ったが、**パターンを追っていないため
-  回路modelが確定していない**。[`HW-TBD-024`](tbd-register.md)）。**ただし2026-09-06に判定した
-  とおり、この未確定はpull-down値の選定を止めない。**`HW-TBD-024`が要るのは「backlightを
-  点灯させるときにどれだけ電流を流してよいか」（段階B-2の電流制限設定）であり、pull-downの
-  仕事は「firmware初期化前にGPIO4をLowへ保ち、backlightを消したままにする」ことである。
-  **消えている状態では、backlightのLED電流経路そのものに電流が流れない。**したがって
-  点灯時の耐性電流上限を知らなくても、消灯を維持するpull-downの値は選べる。
-- **ESP32側は分かっている。**GPIO4はreset時も reset後も`oe=0, ie=1, wpd`であり、**内部weak pull-downが有効である。**
-  **この pin は floating ではない。**外部pull-downは内部`RPD`（typ 45 kΩ）と並列になる
-  （外部10 kΩで8.18 kΩ、外部4.7 kΩで4.26 kΩ）。
-- **値は`SERVO-PWM`と同じ理由で`4.7 kΩ`を採った。**backlight回路の正確な入力impedanceが
-  未確定（上記）であるため`Rmax`を一次資料から計算できない。**未知に対して強い側が安全側である**
-  という`SERVO-PWM`で確立した原則（上限が計算できない状況では、下限側（駆動能力）に余裕がある
-  範囲で値を下げるほうが安全）をそのまま適用し、手元の2種のうち低い方（`4.7 kΩ`）を選定した。
-  **これは当時の`hardware-safety-policy.md`の[対応表][hardware-safety-policy-af99345-5項目以外の扱い]が「pull-upとdecouplingの値」を一般値で開始してよい
-  側に置いていたことに基づく一般値であり、一次資料からの導出ではない。**
-
-**したがって`LCD-BL`の値・向き・本数は2026-09-06に確定した（`4.7 kΩ`・pull-down・1本）。**
-`HW-TBD-032`が対象とする残作業は実装と起動時の状態確認だけである（本節と`信号inventory`の
-`LCD-BL`行を参照。ここへ再掲しない）。
+`LED` pinは`active-high`である（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Backlight回路／電流／polarity`行）。pull-downは、firmware初期化前にGPIO4をLowへ保ち、backlightを消したままにする。
+backlight回路の入力impedanceが未確定で上限を計算できないため、`SERVO-PWM`と同じ理由で低い方を一般値として採った。点灯時に流れる電流の上限は未確定である（[`HW-TBD-024`](tbd-register.md)）。
 
 #### `TOUCH-IRQ`へ外部pull-upを付けてはならない
 
-**XPT2046の`PENIRQ`は内部pull-up付きの出力である**（公称50 kΩ、36 k–67 kΩ）。**外部pull-upは不要であり、有害である。**
-
-- **不要**: 内部pull-upだけで、GPIO34の漏れ（50 nA以下）に対する High は3.297 V である。
-  ESP32の`VIH`（0.75×3.3 = 2.475 V）に対して1.33倍の余裕がある。
-- **有害**: datasheetは`logic low 0.35×(+VCC)`を保証する条件として**X+とY−間の合成抵抗が21 kΩ未満**であることを挙げている。
-  外部10 kΩを並列に足すと実効pull-upは8.33 kΩになり、同じ21 kΩに対する low は
-  **0.716×VCC**（2.362 V）まで上がる。**0.35×VCCを大きく超え、touchがLowとして読めなくなる。**
-  4.7 kΩならさらに悪く0.830×VCCである。
-
-**したがって`TOUCH-IRQ`の外部pull本数は0本である。**
+XPT2046の`PENIRQ`は内部pull-up付きの出力なので、外部pull-upは不要である。並列に足すとlow levelが`0.35×VCC`の保証を大きく超え、**touchがLowとして読めなくなる。**
 
 ## I2C busの実効pull-up
 
-**この節は計算の式と前提の正本である。**`I2C sensor bus`行はここを参照する。
+I2Cのpull-upは一般値で始めてよい（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)）。外れてもbusが応答しないだけである。この節は、動かなかったときに診断するためにある。
 
-**この節は必須要件ではない。**I2Cのpull-up値は
-[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`で
-**一般値で開始してよい側**に置かれている（2026-08-26に[当時の対応表][hardware-safety-policy-af99345-5項目以外の扱い]で同じ側に置いた。#912）。
-**したがって一次資料から式を導くことは要求されていない。一般値で始めてよい。**
-外れても busが応答しないだけで、安全要件5項目のどれにも当たらない。
-**この節を置く理由は、始めた値で動かなかったときに診断できるようにするためである。**
-値を詰める必要が出た時点で、下の式と境界表をそのまま使える。
+- **実効値は各line約2.42 kΩである。**ADXL345のmodule上の`01C`（10 kΩ）が`SDA`・`SCL`に2本ずつ付いて5.00 kΩ（現物確認済み）、これと外部4.7 kΩが並列になる。BME280側の4.7 kΩは、`J1`／`J2`が開放なので数えない。
+- 式は[UM10204 Rev. 7.0](https://web.archive.org/web/2023/https://www.nxp.com/docs/en/user-guide/UM10204.pdf)の§7.1による。`Rp(max) = tr / (0.8473 × Cb)`、`Rp(min) = (VDD(max) - VOL(max)) / IOL`。
+- `Rp(min)`は、`VOL(max)` 0.4 V、`IOL` 3 mAで約967 Ω（3.3 V）、rail上限3.366 Vで約989 Ωであり、実効値はこれを上回る。
+- **bus容量`Cb`は測っていない。**
 
-**値そのものはまだ確定していない。**下記`確定した入力・まだ確定できない1つの入力`が埋まるまで決まらない。
-**ただし確定を待つ必要は無い。**上のとおり一般値で開始してよい。
-
-### 式（一次資料）
-
-正本は **I2C-bus specification and user manual UM10204 Rev. 7.0（NXP B.V.、2021-10-01）**の
-[§7.1 `Pull-up resistor sizing`](https://web.archive.org/web/2023/https://www.nxp.com/docs/en/user-guide/UM10204.pdf)（p.50/62）である。
-**NXPの直リンク `https://www.nxp.com/docs/en/user-guide/UM10204.pdf` は404を返す**（2026-08-25確認）ため、
-同一pathのarchive snapshotを参照先にする。
-
-- **Rp(max) = tr / (0.8473 × Cb)**
-  係数`0.8473`は、`VIL(max)`＝0.3VDDから`VIH(min)`＝0.7VDDまでのRC充電時間である。
-  同節が導出を示している（`t1 = 0.3566749 × RC`、`t2 = 1.2039729 × RC`、`T = t2 - t1 = 0.8473 × RC`）。
-- **Rp(min) = (VDD(max) - VOL(max)) / IOL**
-  同文書§7.2.4の計算例が同じ式である（`VDD = 5 V ± 10 %`、`VOL(max) = 0.4 V` at 3 mA で
-  `Rp(min) = (5.5 - 0.4) / 0.003 = 1.7 kΩ`）。
-
-規定値は同文書のTable 10（p.43/62）とTable 11（p.44/62）による。
-
-| Mode | `fSCL` max | `tr` max | `Cb` max | `IOL`（`VOL` = 0.4 V） |
-|---|---|---|---|---|
-| Standard-mode | 100 kHz | 1000 ns | 400 pF | 3 mA |
-| Fast-mode | 400 kHz | 300 ns | 400 pF | 3 mA |
-| Fast-mode Plus | 1000 kHz | 120 ns | 550 pF | 20 mA |
-
-`VOL1`の最大値は0.4 V（open-drain、Table 10）である。
-
-### 前提
-
-- **VDD = 3.3 Vである**（`電圧domain`節。この設計に5V logicは存在しない）。
-  したがって`IOL` 3 mAの側では **`Rp(min)` = (3.3 - 0.4) / 0.003 = 約967 Ω** である。
-  **これは公称3.3 Vでの値であり、受け入れの下限そのものではない。**`Rp(min)`は`VDD(max)`で決まる。
-  この基板の3.3 V railは`U2 = UMW LD1117-3.3`の出力で **3.234–3.366 V** である
-  （正は[power-budget.md](power-budget.md)。**ここへ再掲しない**）。**上限3.366 Vを入れると`Rp(min)`は約989 Ωになる。**
-  **ESP-WROOM-32Dの`VDD33`が受けられる3.6 Vを使わない。**あれはmoduleの受入範囲であって、この基板のrail電圧ではない。
-  **選定した10 kΩはどちらで測っても約10倍の余裕があり、この差は選定を変えない。**
-- **BME280側の4.7 kΩは数えない。**`J1`／`J2`が開放でbusへ繋がっていないことを2026-08-22に実測で確定した
-  （正は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)。**ここへ再掲しない**）。
-- **module搭載のpull-upとして数える候補はADXL345側の`01C`（EIA-96で10 kΩ、1%）だけである**（同文書`Module搭載pull-up`）。**ただし`ACCEL-SDA`／`ACCEL-SCL`行（[信号inventory](#信号inventory)）で外部`4.7 kΩ` pull-upを選定済みであり、実際のbus上ではmodule搭載分と並列になる。**下の表はmodule搭載分だけの参考値であり、受け入れ計算にはその下の実構成値を使う。
-
-### 確定した入力・まだ確定できない1つの入力
-
-1. **ADXL345 module側の`01C`（10 kΩ）4個がどのpinへ付くかは、2026-08-27に現物写真のパターンを
-   追って確定した。**`SDA`へ2本、`SCL`へ2本であり、それぞれ並列合成で**各line 5.00 kΩ**になる
-   （[`HW-TBD-004`](tbd-register.md)）。
-2. **採るmodeは、2026-09-06に初回bring-upの範囲としてStandard-modeへ決定した。**
-   理由と根拠は下記「初回bring-upのmode決定」節。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の
-   `検証済み最大bus速度`は、実測して確認した値ではないため`TBD`のまま変更しない
-   （**この決定は「採用するmode」であり「実測して確認した最大速度」ではない**）。
-3. **bus容量`Cb`を得ていない。**`Cb`は配線・接続・pinの合計容量であり、**実配線が存在しない。**（2026-09-24追記（[#472][issue-472]）: [experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)の`EXP-015`（2026-09-22）で両moduleをGPIO25／GPIO26へ配線した。`Cb`は同記録でも未測定である。上の「実配線が存在しない」はこの追記が置き換える）
-
-### 判断に使える境界
-
-上の式へ値を入れたものである。**確定値ではなく、確定した時点で判断に使う境界である。**
-
-`Rp`に許される`Cb`の上限（`Cb(max) = tr / (0.8473 × Rp)`）。
-
-**下表はmodule搭載のpull-upだけを数えた参考値であり、外部`4.7 kΩ`（`ACCEL-SDA`／`ACCEL-SCL`）を含まない。受け入れ計算には使わない。**
-
-| `Rp`（module搭載分のみ） | 成立する場合 | Standard-mode | Fast-mode |
+| Mode | 規定の`tr`／`Cb`の上限 | 規定`Cb`上限での`Rp(max)` | 約2.42 kΩで`tr`が許す`Cb` |
 |---|---|---|---|
-| 10 kΩ | ADXL345側の1本だけがbusに付く（**現物確認により不成立。各lineに2本ずつ付く**） | 118 pF | 35 pF |
-| 5.00 kΩ | **ADXL345側の`01C`が2本並列で同じlineに付く（2026-08-27に現物確認で確定。SDA/SCLとも該当）** | 236 pF | 71 pF |
-| 3.20 kΩ | 10 kΩに`J1`／`J2`の4.7 kΩを並列に足す（**`J1`／`J2`は開放で実測済みのため、この構成は現状不成立**） | 369 pF | 111 pF |
+| Standard-mode（100 kHz） | 1000 ns／400 pF | 約2.945 kΩ | 約488 pF |
+| Fast-mode（400 kHz） | 300 ns／400 pF | 約885 Ω（`Rp(min)`を下回り成立しない） | 約145 pF |
 
-**実構成（受け入れ計算に使う値）**: ADXL345側の`01C`並列5.00 kΩと、外部選定済みの`4.7 kΩ`（`ACCEL-SDA`／`ACCEL-SCL`）が同じlineで並列になる。
-
-| `Rp`（実構成） | 内訳 | Standard-mode | Fast-mode |
-|---|---|---|---|
-| 約2.42 kΩ | ADXL345側5.00 kΩ ∥ 外部4.7 kΩ | 約488 pF | 約145 pF |
-
-**あわせて次が言える。**Fast-modeで`Cb`が規定上限の400 pFに達した場合、
-`Rp(max)` = 300 ns / (0.8473 × 400 pF) = **約885 Ω**となり、**`Rp(min)`を下回る**（公称3.3 Vでの約967 Ω、rail上限3.366 Vでの約989 Ωのいずれに対しても下回る）。
-**この組み合わせは3.3 Vの受動pull-upでは成立しない。**
-UM10204 Table 10の注記も、400 kHzでfull bus loadを駆動するには`VOL` = 0.6 Vで`IOL` 6 mAが要るとしている。
-**したがってmodeと`Cb`の決定は、pull-up値の選定と切り離せない。**
+`Cb`が400 pFを超え488 pF以下の場合、rise timeの計算は通っても、Standard-modeの規定範囲内とは言い切れない可能性が残る（rise time以外の制約を確認できていない）。
 
 ### 初回bring-upのmode決定
 
 **2026-09-06に、初回bring-upで採るmodeをStandard-mode（100 kHz）と決定した。**
-**この決定自体は取り消していない。**ただし[#2][issue-2]の受け入れchecklist
-「Moduleのpull-upを並列合成した実効抵抗が有効範囲内である」は、この決定だけでは閉じない
-（2026-09-06、PR #358のCodeRabbit手動reviewでの指摘を受けて訂正した。詳細は競合checklistの
-当該項目を参照。**ここへ再掲しない**）。
-
-**mode決定の根拠。**上の`判断に使える境界`節のとおり、Fast-modeは規定`Cb`上限（400 pF）で成立しない
-（現在のpull-up構成のままではFast-modeを採れない）。Standard-modeは、同じ規定`Cb`上限でも`Rp(max)`約2.945 kΩを
-実構成（`Rp`約2.42 kΩ）が下回り、**rise timeの制約だけを見れば実配線の`Cb`を測らなくても余裕がある。**
-
-**用途側の要求を確認した。**現時点でこのbusを使う受け入れ条件（[#15][issue-15]
-のaccelerometer bring-up、[#22][issue-22]の軽打→驚く反応統合）は、
-tapしきい値・retrigger動作・end-to-end latencyを「測定する」と書くのみで、**具体的な数値要求（下限bus速度）を挙げていない。**
-[#12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)（boot/ping/status/ACK/reconnect）はPi–ESP32間のserial protocol側であり、
-I2C busの速度と無関係である。加速度の軽打検出は`ACCEL-IRQ`によるhardware割り込みで受ける設計（`信号inventory`）であり、
-割り込み後にレジスタを数byte読むだけであれば100 kHzでも遅延はサブミリ秒order、BME280のpollingは秒orderであるため、
-**bus速度がこれらの検出遅延を決めない。**したがってStandard-modeを妨げる下流要件は現時点で見つからない。
-（製品buildと`tap-21`試験buildは、この設計と別に、`ACCEL-IRQ`を使わずpollingで検出する（構成ごとの動作は`firmware/esp32/README.md`の「build構成と通電」の表。`ACCEL-IRQ`の確保は変えない）。検出遅延を決めるのはpollの間隔であり、bus速度ではない。結論は変わらない。）
-
-**この決定の性質を明記する。**これは**初回bring-upの選択であり、恒久的な確定ではない。**
-見直す条件は次のとおりである。
-
-- 後の統合（[#15][issue-15]／[#22][issue-22]）で
-  Fast-mode相当の速度が実際に必要だと判明した場合、**まずpull-up値の再設計から着手する**
-  （現在の実構成`Rp`約2.42 kΩはFast-modeのRp(max)約885 Ωを満たさないため、値を下げるかADXL345側の
-  搭載pull-upとの並列関係を見直す必要がある）。
+規定`Cb`上限でも`Rp(max)`約2.945 kΩを実効値が下回り、rise timeの制約だけを見れば余裕がある。ただし、これは実効抵抗が規定範囲内にあることの確認ではない（[競合check](#競合check)で未達）。
+初回bring-upの選択であり、恒久的な確定でも、実測して確認した最大速度でもない。Fast-mode相当の速度が必要になったら、まずpull-up値の再設計から着手する。
 
 ## I2C addressの選択
 
-**この節は判断材料までである。**
+addressは一般値で開始してよい側である（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)）。外れてもdeviceが応答しないだけで壊れない。
 
-**addressは一般値で開始してよい側である**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`。2026-08-26に[当時の対応表][hardware-safety-policy-af99345-5項目以外の扱い]で同じ側に置いた）。
-**外れても deviceが応答しないだけで壊れない。**したがって「決まらないから配線できない」ではない。
-**下の材料は、どちらを採るかを選ぶためのものであって、着手の前提条件ではない。**
-**候補値そのものの正本は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)であり、ここへ再掲しない。**
-**実装は配線である。**配線の状態の正は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`closeまでに要ること（実装と確認を含む）`表である。**ここへ再掲しない。**
-
-| 判断材料 | 内容 |
-|---|---|
-| **衝突では決まらない** | ADXL345の候補（`0x1D`／`0x53`）とBME280の候補（`0x76`／`0x77`）は、**2×2の4通りすべてで重複しない**（2026-08-25に確認）。**どの組み合わせを採っても衝突回避の観点では差が付かない** |
-| **未接続は選択肢ではない** | **両moduleとも`SDO`が基板上でどこにも固定されていないことを2026-08-22に実測で確定した。**したがって**配線しなければaddressが定まらない。**未接続のまま通電しない |
-| **`0x76`はmodule資料が「既定」と記す側である** | `SDO`→GNDが`0x76`である。**driverやlibraryの既定値と一致しやすく、実装時の不一致を減らせる。**これは実装コストの差であって電気的な優劣ではない |
-| **2個目のBME280は現時点の判断材料にならない** | 同一busへ同種deviceを2個載せるなら両addressが要るが、**初期MVPにその計画は無い** |
-| **ADXL345側も同じ状態である** | ADXL345の`実装済みI2C address`も`TBD`であり、`SDO/ALT ADDRESS`の配線で決まる（[`HW-TBD-004`](tbd-register.md)）。**BME280側だけを決めても、bus上のaddressは確定しない** |
-
-**この節が決めていないこと。**
-
-- **どちらのaddressを採るか。**上の材料には電気的な優劣が無く、**実装コストの差だけである。**
-- **ADXL345側のaddress。**追跡は[`HW-TBD-004`](tbd-register.md)である。
+- **両moduleとも`SDO`は基板上でどこにも固定されていない。配線しなければaddressが定まらないので、未接続のまま通電しない。**
+- 今の板は、両方とも`SDO`→GNDである（[結線表][wiring-table]）。ADXL345は`0x53`、BME280は`0x76`になり、firmwareもこの値を使う。VDD側（`0x1D`／`0x77`）を含むどの組み合わせでも衝突しない。ADXL345の実装済みaddressの確認は[`HW-TBD-004`](tbd-register.md)が持つ。
+- `0x76`はmodule資料が「既定」と記す側である。上の材料には電気的な優劣が無く、実装コストの差だけである。
 
 ## ESP32の使用制限pin（Espressif公式資料より、この基板に適用）
 
 | 区分 | GPIO | 制約 |
 |---|---|---|
 | Flash通信専用（**使用禁止**） | 6, 7, 8, 9, 10, 11（`CLK`／`D0`／`D1`／`D2`／`D3`／`CMD`） | 内蔵SPI Flashとの通信に使用。外部回路から絶対に使用しない |
-| Strapping pin（起動modeを決定。用途を厳選） | 0, 2, 5, 12, 15 | GPIO0: boot button。GPIO2: download mode判定。GPIO12(MTDI): flash電圧選択（Highだと起動しない可能性）。GPIO15(MTDO): boot logのsilence制御。GPIO5: MTDOとの組でSDIO slaveのtimingを決める（WROOM-32D datasheet v2.8 §3.4 Table 8）。GPIO2／5は[#514][issue-514]の初回デモ案として割り当てる（AIの選定、人間が承認した。2026-11-15、VM側のPMのセッション。配線と点灯の観察は[EXP-025](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-025-追加ledの点灯試験赤だけ白だけ両方)）。GPIO5は外部10 kΩでLowに定めるため、Table 8の組は（MTDO＝1、GPIO5＝0）になる。DeskCatはSDIO slaveを使わない。GPIO0／12／15は未使用。GPIO2／5の起動条件は、datasheetと回路図を読んで記録した（[回路案](led-514-demo.md)の`起動時の電位`と`board上の接続`） |
-| UART0（board上USB-UARTブリッジ専用。書き込みとdebug logに使う） | 1（TX）, 3（RX） | board上のUSB-UARTブリッジが占有するため、外部配線用のGPIOとして使わない（新たな配線を追加しない、という意味）。**2026-09-28の決定でPi linkはUART0から外し、GPIO13／GPIO14のUARTへ移した**（下の`Pi–ESP32間のtransport`節）。firmwareは[#487][issue-487]で移行し、UART0は書き込みとdebug logに使う（`firmware/esp32/src/console.rs`参照）。例外として、stdin（UART0）を読むbuildがある（[信号inventory](#信号inventory)の`UART-RX`行）。 |
-| Input-only（出力不可） | 34, 35, 36（VP）, 39（VN） | 純粋なinput信号（interrupt、ADC）にのみ割り当て可 |
+| Strapping pin（起動modeを決定。用途を厳選） | 0, 2, 5, 12, 15 | GPIO0: boot button。GPIO2: download mode判定。GPIO12(MTDI): flash電圧選択（Highだと起動しない可能性）。GPIO15(MTDO): boot logのsilence制御。GPIO5: MTDOとの組でSDIO slaveのtimingを決める（DeskCatはSDIO slaveを使わない）。GPIO2／5は[#514][issue-514]のLEDに割り当てた（AIの選定、人間が承認した。2026-11-15、VM側のPMのセッション。起動条件は[回路案](led-514-demo.md)の`起動時の電位`と`board上の接続`）。GPIO0／12／15は未使用 |
+| UART0（board上USB-UARTブリッジ専用） | 1（TX）, 3（RX） | 書き込みとdebug logに使う。新たな外部配線を追加しない |
+| Input-only（出力不可） | 34, 35, 36（VP）, 39（VN） | 純粋なinput信号（interrupt、ADC）にのみ割り当て可。GPIO39は、SAR ADCの電源投入時に入力が約80 ns Lowに引かれるため、ADC1を使うこの設計ではUARTの受信に使えない（[ESP32 Series SoC Errata](https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/esp-chip-errata-en-master-esp32.pdf) v3.0の`[GPIO-3.11]`） |
 | WROOM/SOLO-1専用（WROVERでは予約） | 16, 17 | 今回のmoduleはESP-WROOM-32Dのため使用可 |
+
+ADC2はWi-Fi有効時に使えないので割り当てない。
 
 ## 信号inventory
 
-| Signal ID | Device | 信号 | ESP32側の方向 | GPIO | Boot state | Pull | Bus設定 | 共有先 | 制約／根拠 |
-|---|---|---|---|---|---|---|---|---|---|
-| LCD-SCLK | DISP-01 | SCLK | Output | GPIO18 | 起動時floating（input）。CSがinactiveの間はbus上で無害 | 外部pull不要 | VSPI、**SPI Mode 0（CPOL=0, CPHA=0）で確定した**（2026-09-17。ILI9341 Datasheet V1.11 §4 Pin Descriptions「Interface Logic Signals」表、p.10。`SDA`/`SDI`はSCL立ち上がりでlatch、`SDO`はSCL立ち下がりで出力される旨の記載から導いた。`firmware/esp32/src/display.rs`のmodule docに同じ引用がある）。**clockは6 MHzに固定した**（同datasheet §18.3.4 4-line SPI system timing、p.242。write `twc`最小100ns→最大10 MHz、read `trc`最小150ns→最大約6.67 MHzの両方を満たす値として選定。実測ではなく一次資料の上限から導いた値である。`#13`の受け入れ条件「更新timingを測定した」は、この固定clockでの所要時間として測った（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-016-disp-01msp2807esp323v3-pin追加接続のbring-upcontroller識別単色fill四隅pattern)の`EXP-016`）） | TOUCH-01と共有 | ESP32 VSPIの既定CLK pin。Flash／strapping pinではない |
-| LCD-MOSI | DISP-01 | MOSI | Output | GPIO23 | 同上 | 外部pull不要 | 同上 | TOUCH-01と共有 | ESP32 VSPIの既定MOSI pin |
-| LCD-MISO | DISP-01 | MISO | Input | GPIO19 | 同上 | 外部pull不要 | 同上 | TOUCH-01と共有 | **ILI9341からの読み出しは、現物で期待する値を返さなかった**（[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-016`〜`EXP-018`。`EXP-018`ではRead IDがすべて`00`で、値の範囲が80h〜FFhと決まっているDBhも範囲外）。原因は特定していない（候補は`EXP-018`）。**firmwareはILI9341からは読まない**（`firmware/esp32/src/display.rs`のmodule doc）。Touch controller（**`XPT2046`。2026-08-13に現物刻印で確定**）の読み取りに使用 |
-| LCD-CS | DISP-01 | Chip select | Output | GPIO22 | 起動時floating→firmware初期化前は不定 | **外部`10 kΩ`×`1本`を選定した**（2026-08-25。active-low CSをfirmware初期化前もinactive＝Highに保つため）（導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**ここへ再掲しない**）。実装と`EN`保持測定は[競合check](#競合check)が持つ。判定の記録は[HW-TBD-032](tbd-register.md)を参照 | **Active-low（一次資料で確定）。**ILI9341 datasheet V1.11が`CSX`をactive lowと明記している。**現物のpolarity確認は要しない** | なし | Output設定前にinactiveにする。Pull-up未実装の場合、起動直後の数十ms間bus contentionのriskがある |
-| LCD-DC | DISP-01 | Data／command | Output | GPIO17 | floating | 外部pull不要（WROOM-32Dのため使用可） | Device固有（要現物確認） | なし | WROOM/SOLO-1専用pin。今回のmoduleはWROOM-32Dのため使用可 |
-| LCD-RST | DISP-01 | Reset | Output | GPIO16 | floating | **外部`10 kΩ`×`1本`を選定した**（2026-08-25）（導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**ここへ再掲しない**）。**pull-upを付けてもfirmwareのhardware resetは省けない**（ILI9341 §12.1は`RESX`がHighまたは不定なら電源投入後にhardware resetを要するとしている）。**GPIO16は`VDD_SDIO` domainであり、3.3 Vへのpull-upが定格内である前提は同domainが3.3 Vであることに依る**（同節）。実装と`EN`保持測定は[競合check](#競合check)が持つ。判定の記録は[HW-TBD-032](tbd-register.md)を参照 | **Active-low（一次資料で確定。**ILI9341 datasheet V1.11が`RESX`を`Signal is active low.`と明記**）。**Pulse timingは現物確認後に決定 | なし | 起動時glitchを防ぐ。Firmwareが最初にHighを出力するまでの間もHighに保つ設計が望ましい |
-| LCD-BL | DISP-01 | Backlight | Output（PWM調光は将来検討） | GPIO4 | **不定**。ESP32のGPIO4はreset時にinput（内部weak pull-downあり）で、driveされた状態にはならない。ただし内部weak pullは外部回路に対して弱く、backlight回路の入力仕様によっては点灯しうる。firmwareまたは外部pullが確定させるまでOffを保証しない | **外部pull-down（確定）**（backlightをfirmware初期化前もOffに確定させるため。極性は`active-high`）。**`4.7 kΩ`×`1本`**（導出は[`LCD-BLを4.7 kΩにした理由`](#lcd-blを47-kωにした理由)節。**ここへ再掲しない**）。2026-09-07にブレッドボードへ実装し（GPIO4→抵抗→GND帯）、同日の`EN`保持測定でGPIO4＝0.00 Vを得た。**確認できたのはESP32側の信号レベルまでである。****外部pull-downの存在そのものの確認と、LCD接続後の物理的なbacklight消灯確認の両方が残る**（正は下記`受け入れchecklist`の該当項目。**ここへ再掲しない**） | 現状はdigital on/off。将来PWM調光も可能なpinを選定 | なし | 回路上のLED電流経路はmodule内蔵に依存。直接大電流をdriveしない（module側で電流制限されている前提、現物確認要） |
-| TOUCH-CS | TOUCH-01 | Chip select（touch controller用、LCD-SPIバスを共有） | Output | GPIO21 | 起動時floating→不定 | **外部`10 kΩ`×`1本`を選定した**（2026-08-25。LCD-CSと同じ理由）（導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**ここへ再掲しない**）。**根拠は別である**（受け側がXPT2046であり、漏れ電流が\|`IIH`\| ≤ 5 µAでILI9341の1 µAより大きい。`Rmax`は196 kΩ）。実装と実測は[競合check](#競合check)が持つ | **Active-low（一次資料で確定）。**XPT2046 datasheetのpin表が`CS`にoverlineを付けている。**現物のpolarity確認は要しない** | DISP-01とSCLK／MOSI／MISOを共有 | **Touch controllerは2026-08-13に`XPT2046`と確定した**（現物chip刻印。`hardware-bom.md` TOUCH-01）。polarityは`XPT2046`のdatasheetで確認する |
-| TOUCH-IRQ | TOUCH-01 | Interrupt（touch検出） | Input | GPIO34 | 入力専用、floating | **外部pullを付けない（本数0本）。**2026-08-25に一次資料から判定した。**XPT2046の`PENIRQ`は内部pull-up付きの出力**（公称50 kΩ）であり、外部pull-upは不要かつ**有害である**（並列に足すとlow levelが`0.35×VCC`の保証を超える）（導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**ここへ再掲しない**）。 | Edge／level要確認 | なし | Input-only pin。Output不可のため他用途に転用できない |
-| ACCEL-SDA | ACCEL-01 | I2C SDA | Bidirectional | GPIO25 | floating（open-drain想定） | 外部4.7kΩ pull-up（**一般値での開始値である。導出された確定値ではない。**式、前提、module搭載のpull-upは[I2C busの実効pull-up](#i2c-busの実効pull-up)節にある） | **100 kHz(Standard-mode)を初回bring-upとして採用した**（2026-09-06。導出は[初回bring-upのmode決定](#初回bring-upのmode決定)節。**ここへ再掲しない**）。**Fast-modeへの変更にはpull-up値の再設計が要る**（現構成はFast-modeの`Rp(max)`を満たさない）。 | ENV-01と共有 | ADXL345はI2C／SPI選択式。Interface選択jumperの現物確認が必要（`hardware-bom.md` ACCEL-01） |
-| ACCEL-SCL | ACCEL-01 | I2C SCL | Bidirectional | GPIO26 | 同上 | 同上 | 同上 | ENV-01と共有 | 同上 |
-| ACCEL-IRQ | ACCEL-01 | Interrupt（tap／free-fall検出） | Input | GPIO35 | 入力専用 | **外部pull要確認**（`HW-TBD-004`）。**ICの事実:**ADXL345のINT1/INT2は**push-pull固定**であり、設定で切り替えられない（`Both interrupt pins are push-pull, low impedance pins`。Rev. G page 19）。polarityは`DATA_FORMAT` register（`0x31`）の`INT_INVERT` bitで選び、**同registerのreset値が`00000000`であるためICの既定はactive-highである**（Rev. G Table 19 page 23、page 27）。**module levelは別である。**M-06724のboard上でINT pinがheaderへ直結しているか（直列抵抗、level shift、引き出しの有無）を示す資料が無いため、**外部pullの要否とheaderで観測されるpolarityは現物確認まで確定しない。ICがpush-pullであることからmoduleの配線条件を導かない**（[tbd-register HW-TBD-004](tbd-register.md)） | Edge想定 | なし | ADXL345のtap／free-fall検出hardwareを軽打／持ち上げ判定に使う場合に使用（`hardware-bom.md` ACCEL-01の採用理由） |
-| ENV-SDA | ENV-01 | I2C SDA | Bidirectional | GPIO25（ACCEL-01と共有） | 同上 | 同上 | 同上 | ACCEL-01と共有 | BME280はI2C／SPI選択式。選択jumper（`J1`／`J2`／`J3`）の状態の正は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節と`J3をはんだ付けした（2026-09-07）`節である。**ここへ再掲しない** |
-| ENV-SCL | ENV-01 | I2C SCL | Bidirectional | GPIO26（ACCEL-01と共有） | 同上 | 同上 | 同上 | ACCEL-01と共有 | 同上 |
-| SERVO-PWM | SERVO-01 | PWM control | Output | GPIO27 | **不定**。ESP32のGPIO27はreset時にhigh-Z（output disable、input disable）であり、Lowにdriveされる保証はない。**Lowと仮定しない。**外部pull-downが確定させるまで、servoは不定pulseを受けうる | **外部pull-down必須**（推奨ではない）。high-Z期間中もLowを保証する唯一の手段であり、これがないとPWM driver初期化前にservoが動きうる。詳細は`servo-safety-limits.md`。**`4.7 kΩ`×`1本`で確定した。**導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**ここへ再掲しない。****実装済みだが、今の板でのreset中の実測は未了である（[`HW-TBD-027`](tbd-register.md#hw-tbd-027)）。**`PROTO-02`の構成では、shunt（R20）が開放になると、servoの信号入力から`SERVO-SIG`とR19（回路図の番号。B1の配線表のR6）を通って、3.3 Vを超えうる電位がこのpinへ回りうる。`PROTO-02`の`J6`からservoへ給電する前に、[power-budget.md](power-budget.md)の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（台帳の`HW-TBD-038`） | 50Hz、pulse幅は`servo-safety-limits.md`で規定する制限に従う | なし | Strapping pinでもflash pinでもない。起動時とdriver故障時の状態は`tbd-register.md` HW-TBD-019で引き続き検討する |
-| ADC-SHUNT | MEAS-01 | Servo rail低側shuntの電圧 | Input（ADC1_CH4） | GPIO32 | 入力専用扱い、high-Z | 外部pull不要（shunt両端が電位を決める） | ADC1、減衰0 dB（0–1.1 V）。0.1Ω×最大2 A＝0.2 Vがfull scale内 | なし（`PROTO-02`のW1でつなぐ前に、[power-budget.md](power-budget.md)の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す。台帳の`HW-TBD-038`） | ADC1のためWi-Fi動作中も使用可。ADC2は**Wi-Fi有効時に使用不可**のため測定へ割り当てない。低電流側の精度限界（実用域は約1 A以上）は`power-budget.md`の測定計画を参照 |
-| ADC-5V | MEAS-01 | 5 V railの電圧 | Input（ADC1_CH5） | GPIO33 | 入力専用扱い、high-Z | 分圧器10 kΩ／10 kΩ（比1/2）。分圧後の最大は約2.5 V | ADC1、減衰11 dB（約0–3.1 V）。分圧なしでは5 VがADC定格3.3 Vを超え破損する | なし | 分圧比は10 kΩ抵抗で構成する（`hardware-bom.md` MEAS-01）。**`ADC-5V`と`ADC-3V3`で計4本を使う。**今の板の配置は[結線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の`R11`／`R12`／`R17`／`R18`。`ADC-5V`の分圧が入っていることは、今の板で確かめていない（`EXP-052`） |
-| ADC-3V3 | MEAS-01 | ESP32 3.3 V railの電圧 | Input（ADC1_CH0） | GPIO36（VP） | 入力専用、high-Z | 分圧器10 kΩ／10 kΩ（比1/2）。分圧後の最大は約1.65 V | ADC1、減衰11 dB | なし | 3.3 Vは減衰11 dBのfull scale（約3.1 V）を超えるため直結しない。Input-only pinのためoutputへ転用不可 |
-| UART-TX | Firmware flashingとdebug log（どのbuildでも。[#487][issue-487]） | TX | Output | GPIO1（固定、board上USB-UARTブリッジへ内部接続） | SDK既定（起動logを出力） | 変更不可（chip内蔵UART0） | ESP-IDFのconsole設定（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`） | なし（Pi linkは`PI-UART-TX`／`PI-UART-RX`） | board上のUSB-UARTブリッジが占有するため、**新たな外部配線用のGPIOとして使用しない**（GPIO headerからの直接配線は無い、という意味）。**2026-09-28の決定でPi linkは`PI-UART-TX`／`PI-UART-RX`（GPIO13／GPIO14）へ移し、firmwareは#487で移行した。** |
-| UART-RX | Firmware flashing。**`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）と`touch-sample-14`と`debug-motion-19`以外のbuildはapplicationからは読まない**（[#487][issue-487]）。`bench-servo-test-17`を有効にするbuildは、servoを動かす前に、人間がconsoleへ入力する確認の語をstdin（UART0）から読む（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)。`firmware/esp32/src/main.rs`の`wait_for_bench_confirmation`）。`touch-sample-14`の試験buildも、操作の区切りの`MARK`をstdin（UART0）から別threadで読む（[#14][issue-14]、`firmware/esp32/src/touch.rs`。Pi linkのUARTではない）。`debug-motion-19`の試験build（製品buildには入らない）も、`MOTION <name> <target>`の行をstdin（UART0）から別threadで読む（[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)、`firmware/esp32/src/debug_motion.rs`。Pi linkのUARTではない）。pinと電気的な接続は変えない | RX | Input | GPIO3（固定） | 同上 | 変更不可 | 同上 | USB-UARTブリッジの物理line（同じchipのTXと対） | 同上 |
-| PI-UART-TX | SBC-01（Raspberry Pi Zero W。受ける側はPiのGPIO15＝header pin 10、`RXD`） | UART TX（ESP32→Pi） | Output | GPIO13（`MTCK`） | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpd`（ESP32 Series Datasheet v5.3 Appendix `IO_MUX`）。**確かめたのはreset中とreset直後の値だけである。**resetからUART driverの初期化までの区間（ROM／2nd-stage bootloaderが動く区間）の状態は、一次資料でも実機でも確かめていない（`esp32-pi-protocol.md`§2の既知の例外） | 外部pullは付けない（安全要件の5項目に効かない。初期化前のLowやglitchはPi側で不正なbyteとして受け、改行境界で再同期する前提である。改行を含む不正なbyte列の後に改行の境界で再同期する仕組みは、`apps/deskcatd/tests/serial_simulator.rs`のtestで確かめた。**初期化時のglitchそのもの（とくに、改行を含まないbyteが最初の`boot`行の先頭へ連結するcase）は、testでも実機でも確かめていない**（`esp32-pi-protocol.md`§2） | UART（UART0以外。GPIO matrixで割り当てる。firmwareはUART1を使う（[#487][issue-487]。`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）以外のすべてのbuild。既定buildを含む））。115200 8N1（候補、`esp32-pi-protocol.md`§2） | なし | **2026-09-28に決定した**（[#446][issue-446]）。根拠は下の`Pi–ESP32間のtransport`節。GPIO13は`MTCK`（JTAG）を兼ねるため、この割り当てでJTAG debugは使えない。**Piとの信号線は、下の`信号線をつないでよい条件`（直列4.7 kΩ、両方の電源が入っている間だけつなぐ）に従って接続する。**[#487][issue-487]のPR B1から、**既定build（製品build）も起動のたびにこのpinをUARTのTXとして駆動する**（それより前は`pi-protocol-mode`のbuildだけだった）。GPIO13／GPIO14に基板上の部品がつながっていないことは公式回路図で確かめてある（下の`Pi–ESP32間のtransport`節、[#446のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5865068972)。現物の導通は測っていない）。したがってGPIO13に何もつないでいない台では、駆動しても電流の流れる先が無い。**既定buildでもJTAG debugは使えない** |
-| PI-UART-RX | SBC-01（送る側はPiのGPIO14＝header pin 8、`TXD`） | UART RX（Pi→ESP32） | Input | GPIO14（`MTMS`） | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpu`（同上）。resetからUART driverの初期化までの区間は、`PI-UART-TX`行と同じく確かめていない。[#487][issue-487]のPR B1から既定buildもこのpinをUARTのRXとして有効にする。ESP-IDF v5.5.3の`uart_set_pin`（`esp_driver_uart/src/uart.c`）はRXのpinのpullを変えないため、何もつないでいない台ではreset直後の`wpu`が残り、idleのHighに保たれる見込みである（sourceから導いたもので、実機では確かめていない。ROM／bootloaderの区間も確かめていない） | 外部pullは付けない（同上） | 同上 | なし | 同上。GPIO14は`MTMS`（JTAG）を兼ねる。**ESP32の電源が切れているときにPiの送信線がHighだと、ESP32の入力の上限（VDD＋0.3 V）を超える。**対策（直列4.7 kΩと接続の手順）と弱点は`HW-TBD-036` |
-| LED-COMM | LED-COMM-01（白） | 通信状態の点灯／点滅 | Output（Highで点灯） | GPIO2（DevKitC V4のJ3-15、#514の初回デモ案） | reset時は内部pull-downでLow（上の`reset時のpin状態`）。外部10 kΩ pull-downも置く。bootloader期間の全波形は未確認、起動時の電位の実測は未実施 | 外部10 kΩ pull-down | GPIO（初回デモ案） | なし | LEDへは直列の電流制限抵抗`R`（330 Ω、[hardware-bom.md](hardware-bom.md)の`RES-LED-01`）を入れる。Strapping pin。GPIO0をLowにして書き込むとき、GPIO2がLowならdownload modeへ入れる。firmwareは製品build（featureなし）、`link-gap-20`単独、`no-touch-487,led-no-touch-514`、`bringup-led-514` feature付きbuildが駆動する |
-| LED-REACT | LED-REACT-01（赤） | 猫の反応 | Output（Highで点灯） | GPIO5（DevKitC V4のJ3-10、#514の初回デモ案） | reset時は内部pull-up（上の`reset時のpin状態`）。外部10 kΩ pull-downでLowに定める。bootloader期間の全波形は未確認、起動時の電位の実測は未実施 | 外部10 kΩ pull-down | GPIO（初回デモ案） | なし | LEDへは直列の電流制限抵抗`R`（330 Ω、[hardware-bom.md](hardware-bom.md)の`RES-LED-01`）を入れる。Strapping pin。効くのはMTDOとの組でのSDIO slaveのtimingだけで、DeskCatはSDIO slaveを使わない。firmwareは製品build（featureなし）、`link-gap-20`単独、`no-touch-487,led-no-touch-514`、`bringup-led-514` feature付きbuildが駆動する |
+今の板の配線は[結線表][wiring-table]が持つ。
 
-正確なmoduleが使用しない信号は削除し、不足しているreset、enable、address-select、interrupt、power-control信号はすべて追加する。
+| Signal ID | Device | 信号 | ESP32側の方向 | GPIO | Boot state | Pull | Bus設定 | 制約／根拠 |
+|---|---|---|---|---|---|---|---|---|
+| LCD-SCLK | DISP-01 | SCLK | Output | GPIO18 | 起動時floating（input）。CSがinactiveの間はbus上で無害 | 外部pull不要 | VSPI、SPI Mode 0、clock 6 MHz固定（一次資料の上限から導いた値で、実測ではない。根拠は`firmware/esp32/src/display.rs`のmodule doc） | TOUCH-01と共有 |
+| LCD-MOSI | DISP-01 | MOSI | Output | GPIO23 | 同上 | 外部pull不要 | 同上 | TOUCH-01と共有 |
+| LCD-MISO | DISP-01 | MISO | Input | GPIO19 | 同上 | 外部pull不要 | 同上 | TOUCH-01と共有。**ILI9341からの読み出しは期待する値を返さず、原因は特定していない**（[experiment-log][experiment-log]の`EXP-016`〜`EXP-018`）。firmwareはILI9341からは読まず、touch controller（`XPT2046`）の読み取りに使用する |
+| LCD-CS | DISP-01 | Chip select | Output | GPIO22 | 起動時floating→firmware初期化前は不定 | 外部pull-up `10 kΩ`×1（firmware初期化前もinactive＝Highに保つ） | Active-low | Output設定前にinactiveにする。pull-upが無いと、起動直後にbus contentionのriskがある |
+| LCD-DC | DISP-01 | Data／command | Output | GPIO17 | floating | 外部pull不要 | Device固有（要現物確認） | — |
+| LCD-RST | DISP-01 | Reset | Output | GPIO16 | floating | 外部pull-up `10 kΩ`×1。[2つの注意](#lcd-rstの2つの注意)を守る | Active-low。Pulse timingは現物確認後に決定 | Firmwareが最初にHighを出力するまでの間もHighに保つ |
+| LCD-BL | DISP-01 | Backlight | Output | GPIO4 | **不定**。reset時はinput（内部weak pull-downあり）で、backlight回路の入力仕様によっては点灯しうる。firmwareまたは外部pullが確定させるまでOffを保証しない | 外部pull-down `4.7 kΩ`×1（firmware初期化前もOffに確定させる） | `active-high`、digital on/off | **確認できたのはESP32側の信号レベルまでである**（`EXP-011`）。外部pull-downの存在そのものの確認と、LCD接続後の物理的なbacklight消灯確認の両方が残る（[競合check](#競合check)）。直接大電流をdriveしない（module側で電流制限されている前提、現物確認要） |
+| TOUCH-CS | TOUCH-01 | Chip select | Output | GPIO21 | 起動時floating→不定 | 外部pull-up `10 kΩ`×1（LCD-CSと同じ理由） | Active-low | DISP-01とSCLK／MOSI／MISOを共有 |
+| TOUCH-IRQ | TOUCH-01 | Interrupt（touch検出） | Input | GPIO34 | 入力専用、floating | **外部pullを付けない**（付けると[有害](#touch-irqへ外部pull-upを付けてはならない)） | Edge／level要確認 | — |
+| ACCEL-SDA | ACCEL-01 | I2C SDA | Bidirectional | GPIO25 | floating（open-drain想定） | 外部pull-up `4.7 kΩ`×1（一般値での開始値。導出された確定値ではない） | 100 kHz（[Standard-mode](#初回bring-upのmode決定)） | ENV-01と共有。ADXL345はI2C／SPI選択式で、Interface選択jumperの現物確認が必要 |
+| ACCEL-SCL | ACCEL-01 | I2C SCL | Bidirectional | GPIO26 | 同上 | 同上 | 同上 | ENV-01と共有。同上 |
+| ACCEL-IRQ | ACCEL-01 | Interrupt（tap／free-fall検出） | Input | GPIO35 | 入力専用 | **外部pull要確認**（[`HW-TBD-004`](tbd-register.md)） | Edge想定 | ICはpush-pull固定で、既定はactive-highである（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Interrupt pinと動作`行）。**ICの事実からmoduleの配線条件を導かない。**外部pullの要否とheaderで観測されるpolarityは、現物確認まで確定しない |
+| ENV-SDA | ENV-01 | I2C SDA | Bidirectional | GPIO25（ACCEL-01と共有） | ACCEL-SDAと同じ | ACCEL-SDAと同じ1本 | ACCEL-SDAと同じ | BME280の選択jumper（`J1`／`J2`／`J3`）の状態は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節が持つ |
+| ENV-SCL | ENV-01 | I2C SCL | Bidirectional | GPIO26（ACCEL-01と共有） | ACCEL-SCLと同じ | ACCEL-SCLと同じ1本 | ACCEL-SCLと同じ | 同上 |
+| SERVO-PWM | SERVO-01 | PWM control | Output | GPIO27 | **不定**。reset時はhigh-Zで、Lowにdriveされる保証はない。**Lowと仮定しない。**外部pull-downが確定させるまで、servoは不定pulseを受けうる | **外部pull-down必須**（推奨ではない）`4.7 kΩ`×1。high-Z期間中もLowを保証する唯一の手段であり、これがないとPWM driver初期化前にservoが動きうる。**実装済みだが、今の板でのreset中の実測は未了である**（[`HW-TBD-027`](tbd-register.md#hw-tbd-027)） | 50Hz、pulse幅は[servo-safety-limits.md](servo-safety-limits.md)の制限に従う | **`PROTO-02`の構成では、shunt（R20）が開放になると、servoの信号入力から`SERVO-SIG`とR19（回路図の番号。B1の配線表のR6）を通って、3.3 Vを超えうる電位がこのpinへ回りうる。**`PROTO-02`の`J6`からservoへ給電する前に、[power-budget.md](power-budget.md)の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（`HW-TBD-038`）。起動時とdriver故障時の状態は`HW-TBD-019`で検討する |
+| ADC-SHUNT | MEAS-01 | Servo rail低側shuntの電圧 | Input（ADC1_CH4） | GPIO32 | 入力専用扱い、high-Z | 外部pull不要（shunt両端が電位を決める） | ADC1、減衰0 dB（0–1.1 V）。0.1 Ω×最大2 A＝0.2 V | `PROTO-02`のW1でつなぐ前に、[power-budget.md](power-budget.md)の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（`HW-TBD-038`）。低電流側の精度限界は同文書の測定計画を参照 |
+| ADC-5V | MEAS-01 | 5 V railの電圧 | Input（ADC1_CH5） | GPIO33 | 入力専用扱い、high-Z | **分圧器10 kΩ／10 kΩ（比1/2）。**分圧後の最大は約2.5 V | ADC1、減衰11 dB（約0–3.1 V） | 分圧なしでは5 VがADC定格3.3 Vを超え破損する。**分圧が入っていることは、今の板で確かめていない**（`EXP-052`） |
+| ADC-3V3 | MEAS-01 | ESP32 3.3 V railの電圧 | Input（ADC1_CH0） | GPIO36（VP） | 入力専用、high-Z | 分圧器10 kΩ／10 kΩ（比1/2）。分圧後の最大は約1.65 V | ADC1、減衰11 dB | 3.3 Vは減衰11 dBのfull scale（約3.1 V）を超えるため直結しない |
+| UART-TX | Firmware flashingとdebug log（どのbuildでも） | TX | Output | GPIO1（固定、board上USB-UARTブリッジへ内部接続） | SDK既定（起動logを出力） | 変更不可（chip内蔵UART0） | ESP-IDFのconsole設定 | 新たな外部配線用のGPIOとして使用しない |
+| UART-RX | Firmware flashing。applicationがstdin（UART0）を読むbuildは`firmware/esp32/src/console.rs`のmodule docが持つ | RX | Input | GPIO3（固定） | 同上 | 変更不可 | 同上 | 同上 |
+| PI-UART-TX | SBC-01（PiのGPIO15＝header pin 10、`RXD`） | UART TX（ESP32→Pi） | Output | GPIO13（`MTCK`） | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpd`（`IO_MUX`）。**resetからUART driverの初期化までの区間（ROM／2nd-stage bootloader）の状態は、一次資料でも実機でも確かめていない** | 外部pullは付けない（5項目に効かない。初期化前の不正なbyteは改行境界で再同期する前提で、**初期化時のglitchそのものは確かめていない**。[protocol](../protocol/esp32-pi-protocol.md)の「Transport」） | UART1。115200 8N1（候補） | 接続は下の[信号線をつないでよい条件](#信号線をつないでよい条件)に従う。**Pi linkを持つbuild（既定buildを含む）は、起動のたびにこのpinをTXとして駆動する。**何もつないでいない台では電流の流れる先が無い（基板上の部品は公式回路図で確認。下の節）。`MTCK`・`MTMS`を使うため、JTAG debugは使えない |
+| PI-UART-RX | SBC-01（PiのGPIO14＝header pin 8、`TXD`） | UART RX（Pi→ESP32） | Input | GPIO14（`MTMS`） | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpu`。driverの初期化までの区間は同上。何もつないでいない台ではidleのHighに保たれる見込みである（sourceから導いたもので、実機では確かめていない） | 外部pullは付けない（同上） | 同上 | 同上。**ESP32の電源が切れているときにPiの送信線がHighだと、ESP32の入力の上限（VDD＋0.3 V）を超える。**対策と弱点は`HW-TBD-036` |
+| LED-COMM | LED-COMM-01（白） | 通信状態の点灯／点滅 | Output（Highで点灯） | GPIO2（J3-15） | reset時は内部pull-downでLow。bootloader期間の全波形は未確認、起動時の電位の実測は未実施 | 外部pull-down `10 kΩ`×1 | GPIO | 直列の電流制限抵抗330 Ω（[hardware-bom.md](hardware-bom.md)の`RES-LED-01`）を入れる。Strapping pin。GPIO0をLowにして書き込むとき、GPIO2がLowならdownload modeへ入れる。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
+| LED-REACT | LED-REACT-01（赤） | 猫の反応 | Output（Highで点灯） | GPIO5（J3-10） | reset時は内部pull-up。外部pull-downでLowに定める。bootloader期間の全波形は未確認、起動時の電位の実測は未実施 | 外部pull-down `10 kΩ`×1 | GPIO | 直列の電流制限抵抗330 Ω（同上）を入れる。Strapping pin。駆動するbuildは同上 |
 
 ## Pi–ESP32間のtransport（GPIO UART、2026-09-28に変更）
 
-**2026-09-28、ユーザーの決定で、PiとESP32の間をGPIO UARTで直接つなぐ方式へ変えた。**
-最終の製品構成でもUARTを使い、ESP32のUSB portは書き込みとdebug専用にする。
+PiとESP32の間は、GPIO UARTで直接つなぐ（2026-09-28のユーザー決定）。最終の製品構成でもUARTを使い、ESP32のUSB portは書き込みとdebug専用にする。
 検証の構成では、PiとESP32を別の電源から給電し（給電元は下の`信号線をつないでよい条件`の5）、GNDを共通にする。
 **最終構成でのESP32の給電経路は案Bである**（記録は[power-budget.md](power-budget.md)の`ESP32の給電経路`）。案Bの最終構成ではPiの`J7`とESP32の`J8`が同じ`5V-NODE`で、下の条件5（別々に給電）と両立しない。条件5との関係は#809で決める。それまで、案Bの構成ではPiとESP32のUARTの信号線とGNDの線をつながない（`信号線をつないでよい条件`の冒頭「守れないときは…つながない」による）。
-決定の記録は[#446][issue-446]の次のコメントにある。
-
-- 別電源とUARTの採用: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
-- 最終構成でもUART、回り込み対策: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360
-- pinとPi側のUART: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5864973568
+決定の記録：[別電源とUARTの採用][issue-446-c5863027108]、[最終構成でもUART、回り込み対策][issue-446-c5863142360]、[pinとPi側のUART](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5864973568)。
 
 | 項目 | 採用する方式 |
 |---|---|
 | 物理接続 | ESP32のGPIO13（`PI-UART-TX`）→ PiのGPIO15（header pin 10、`RXD`）。PiのGPIO14（header pin 8、`TXD`）→ ESP32のGPIO14（`PI-UART-RX`）。GNDを共通にする |
-| ESP32側の経路 | UART0以外のUARTを、GPIO matrixでGPIO13／GPIO14へ割り当てる。UART0（GPIO1／GPIO3）はboard上のUSB-UARTブリッジ専用のまま、書き込みとdebug logに使う |
-| Pi側のdevice | PL011を`dtoverlay=disable-bt`でGPIO14／GPIO15へ出す（Bluetoothは止める。MVPで使わない）。login consoleはserialから外す。hostが開くdeviceは`/dev/serial0`（下の`Pi側の設定`） |
-| 追加部品 | jumper wireと、2本の信号線にそれぞれ直列に入れる4.7 kΩ（手持ちの`RES-PULL-01`、秋月 125472）。**購入しない**（2026-09-28のユーザー決定） |
+| ESP32側の経路 | UART0以外のUARTを、GPIO matrixでGPIO13／GPIO14へ割り当てる |
+| Pi側のdevice | PL011を`dtoverlay=disable-bt`でGPIO14／GPIO15へ出す（Bluetoothは止める）。login consoleはserialから外す。hostが開くdeviceは`/dev/serial0`（下の`Pi側の設定`） |
+| 追加部品 | jumper wireと、2本の信号線にそれぞれ直列に入れる4.7 kΩ（手持ちの`RES-PULL-01`） |
 
-**pinの選び方。**2026-09-28のUART選定時に未割当だったpinは、flash用とstrapping pin（[使用制限pin](#esp32の使用制限pinespressif公式資料よりこの基板に適用)）を除くとGPIO13、GPIO14、GPIO39の3本だった。GPIO13／GPIO14は現在PiとのUARTに割り当て済みなので、この条件では追加の出力は空いていない。一方、GPIO0／12／15は現在も未使用であり、GPIO2／5は[#514][issue-514]のLED用に初回デモの割当案を置いた。ESP32の出力pinがすべて埋まっていたわけではない。[Espressifの設計資料](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/schematic-checklist.html#strapping-pins)によれば、strapping pinはreset時に設定を読み取った後、通常のGPIOとして動作する。GPIO2／5の起動時電位、基板回路と駆動回路の検討は[回路案](led-514-demo.md)に記録した。
-GPIO39は入力専用で、ESP32 Series SoC Errata v3.0の`[GPIO-3.11]`（SAR ADCの電源投入時に
-GPIO36／GPIO39の入力が約80 ns Lowに引かれる）があり、ADC1を使うこの設計では受信に使えない。
-（errataの出典: https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/esp-chip-errata-en-master-esp32.pdf 、
-2025-10-11版、sha256 `11994de91a76475513449027bff845310f2f2a5be7d0132dc6b09885ffb988a3`、2026-09-28取得）
-**GPIO13／GPIO14に基板上の部品がつながっていないことは、公式回路図（[Board識別情報](#board識別情報)の
-`公式回路図revision`）で確かめた**（次のコメント。現物の導通は測っていない）。
-
-- https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5865068972
+GPIO13／GPIO14に基板上の部品がつながっていないことは、公式回路図で確かめた（[記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5865068972)）。現物の導通は測っていない。
 
 **ロジック電圧。**両者とも3.3 Vであり、level shifterは要らない（計算）。
 
@@ -434,33 +191,19 @@ GPIO36／GPIO39の入力が約80 ns Lowに引かれる）があり、ADC1を使�
 | ESP32 → Pi | ESP32 `VOH` ≥ 0.8×VDD＝2.64 V、`VOL` ≤ 0.1×VDD＝0.33 V | Pi `VIH` ≥ 1.6 V、`VIL` ≤ 0.9 V |
 
 ESP32の値は[一次資料と、そこから取った値](#一次資料とそこから取った値)のTable 5-3（VDD＝3.3 Vで計算）。
-Piの値はRaspberry Pi公式文書「GPIO」のVoltage specifications（原稿は`raspberrypi/documentation`
-commit `34dfb87`の`gpio-on-raspberry-pi.adoc`、sha256
-`6867ef1baafbb3be2c96b82266ba04c4344e09aad3c6276d588adeec24560b04`、2026-09-28取得）。
-UARTの設定は同文書「Configure UARTs」（同commitの`interfaces.adoc`、sha256
-`acc0b97d694ac130bfd816446e38c067616558624a8578ec71a12d7b81e68c09`）による。
-errataとPiの値は、[#446の調査コメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5864820541)が
-これらの資料から読んだものである。
+Piの値はRaspberry Pi公式文書「GPIO」のVoltage specifications（`raspberrypi/documentation` commit `34dfb87`の`gpio-on-raspberry-pi.adoc`、
+sha256 `6867ef1baafbb3be2c96b82266ba04c4344e09aad3c6276d588adeec24560b04`、2026-09-28取得）。
 
 ### Pi側の設定
 
-Raspberry Pi公式文書「Configure UARTs」（上で引いた`interfaces.adoc`、commit `34dfb87`）の次の節による。
-設定と`/dev/serial0`の指す先は、信号線をつなぐ前にPiだけで確かめる。現物で行った記録は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-020-段階aのpiの給電を手持ちのadapterへ移しwi-fiの切断を切り分けpiのuartを設定した)の`EXP-020`にある。
+設定と`/dev/serial0`の指す先は、信号線をつなぐ前にPiだけで確かめる。手順は同文書「Configure UARTs」（同commitの`interfaces.adoc`、
+sha256 `acc0b97d694ac130bfd816446e38c067616558624a8578ec71a12d7b81e68c09`）による。
 
-- `Disable Bluetooth and make UART0 primary`: `sudo systemctl disable hciuart`でBluetooth modemの
-  初期化serviceを止め、`/boot/firmware/config.txt`へ`dtoverlay=disable-bt`を足して再起動する。
-  これで最初のPL011（Pi側の呼び名で`UART0`。**ESP32のUART0とは別物である**）がprimary UARTになる。
-  現物（raspi-config 20260522のRaspberry Pi OS）で2026-10-02〜2026-10-03（JST）に行ったこと：`dtoverlay=disable-bt`を足し、
-  `raspi-config nonint do_serial_cons 1`と`do_serial_hw 0`を実行して再起動した。`hciuart`のunitは無かった
-  （`systemctl is-enabled hciuart`が`not-found`）ので、その手順は行っていない。
-  結果として見えたもの：`config.txt`に`enable_uart=1`が加わっていた（変える前の写しとの差分）、`/dev/serial0`は`ttyAMA0`を指した、`serial-getty@ttyAMA0`は`inactive`だった。
-- `Disable the Linux serial console`: `raspi-config`の`Interface Options > Serial Port`で、
-  serialのlogin shellを`No`、serial port hardwareを`Yes`にして再起動する。
-- `Linux device names`: `/dev/serial0`はprimary UARTを指すsymbolic linkであり、`/dev/ttyAMA0`は
-  最初のPL011である。上の設定でPL011がprimaryになるため、`/dev/serial0`は`/dev/ttyAMA0`を指す
-  （2つの記述を組み合わせて導いたもの）。hostの`serial_link` example（`apps/deskcatd/examples/serial_link.rs`）は、
-  `--port /dev/serial0`を渡して起動する（他の必須引数は同exampleのusageにある）。deviceの名前は既定値にしない（`--port`は必須引数であり、crate本体の`SerialConfig`も
-  `Default`を持たない）。
+1. `/boot/firmware/config.txt`へ`dtoverlay=disable-bt`を足す。`hciuart`のunitがあれば`sudo systemctl disable hciuart`で止める（現物のRaspberry Pi OSには無かった）。
+2. `raspi-config nonint do_serial_cons 1`（serialのlogin shellを止める）と`raspi-config nonint do_serial_hw 0`（serial portを有効にする）を実行し、再起動する。
+3. `/dev/serial0`が`ttyAMA0`（最初のPL011）を指し、`serial-getty@ttyAMA0`が`inactive`であることを確かめる。現物ではそうなった（[experiment-log][experiment-log]の`EXP-020`）。
+
+hostへは`--port /dev/serial0`を渡す（既定値は無い）。
 
 ### 信号線をつないでよい条件
 
@@ -470,9 +213,14 @@ Raspberry Pi公式文書「Configure UARTs」（上で引いた`interfaces.adoc`
 1. **2本の信号線（`PI-UART-TX`、`PI-UART-RX`）に、それぞれ4.7 kΩを直列に入れる。**
 2. **UARTの信号線は、PiとESP32の両方に電源が入っている間だけつなぐ。**電源を入れるときは両方を
    入れてから信号線をつなぎ、どちらかの電源を切るとき（USBや電源cableを抜くときを含む）は、先に信号線を外す。
-3. firmwareとhostがこのUARTに対応している。firmwareはPi linkを持つbuild（`bench-servo-test-17`を有効にするbuild以外のすべて。`bench-servo-90-17`も`bench-servo-test-17`を有効にするbuildである。製品buildである既定buildを含む。#487）が対応する（どのbuildがどれを送る・受理するかは、`firmware/esp32/README.md`の`build構成と通電`の表と、`firmware/esp32/src/pi_link.rs`のmodule docが持つ。同docの「実装していないもの」は対応しない）。このbuildをつなぐのは、ユーザーの決定（[#446のコメント][issue-446-c5863027108]。別電源とUARTの構成で、はんだ付け（#405）の前に進める試験を挙げている）が挙げる試験に限る。#446の受け入れ条件4、#11の実portの確認、#12の実機の確認、#13の受け入れ条件6である。これに加えて、ユーザーが別に承認した試験がある。#21のデモ（承認：[#21のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21#issuecomment-6077223726)。記録は[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-021-叩いて表情が変わるデモの通電)の`EXP-021`）と、#23の実機確認（承認：[#23のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23#issuecomment-6145032343)。承認の範囲に限る1件である。記録は同文書の`EXP-026`）と、Pi linkを持つbuildをPiとつないだ、ユーザーが窓ごとに承認した試験（承認の出所と範囲は、同文書の各EXPの`承認`の行）である（Pi→ESP32方向の受信は、decodeで拒否した行のうち、未対応のtypeとpayload・envelopeの不正の行には相関ACKを返さない既知の逸脱があり、流量制限も実装していない。`firmware/esp32/src/console.rs`の(3)、`firmware/esp32/src/pi_link.rs`のmodule doc）。#13の受け入れ条件6と、#21のデモと#23の実機確認の試験は、`power-budget.md`の`DISP-01`追加接続のbring-upの手順の条件(3)(a)の、Piをつなぐ場合の扱いに従う。**常時接続する製品の構成として使える段階ではない。**理由は`firmware/esp32/src/console.rs`のmodule doc）。hostは上の`Pi側の設定`を済ませたPiで`/dev/serial0`を開く（実portでのopenは、hostの側でもまだ確かめていない。`apps/deskcatd/src/serial/README.md`）。
+3. firmwareとhostがこのUARTに対応している。firmwareはPi linkを持つbuild（製品buildである既定buildを含む。持たないbuildの列挙は`firmware/esp32/src/main.rs`のmodule docの「buildの構成」節）が対応する（どのbuildがどれを送る・受理するかは、`firmware/esp32/README.md`の`build構成と通電`の表と、`firmware/esp32/src/pi_link.rs`のmodule docが持つ。同docの「実装していないもの」は対応しない）。このbuildをつなぐのは、次の試験に限る。
+   - ユーザーの決定（[#446のコメント][issue-446-c5863027108]。別電源とUARTの構成で、はんだ付け（#405）の前に進める試験を挙げている）が挙げる試験：#446の受け入れ条件4、#11の実portの確認、#12の実機の確認、#13の受け入れ条件6
+   - ユーザーが別に承認した試験：#21のデモ（承認：[#21のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21#issuecomment-6077223726)。記録は[experiment-log][experiment-log]の`EXP-021`）と、#23の実機確認（承認：[#23のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23#issuecomment-6145032343)。承認の範囲に限る1件である。記録は`EXP-026`）
+   - Pi linkを持つbuildをPiとつないだ、ユーザーが窓ごとに承認した試験（承認の出所と範囲は、同文書の各EXPの`承認`の行）
+
+   #13の受け入れ条件6と、#21のデモと#23の実機確認の試験は、`power-budget.md`の`DISP-01`追加接続のbring-upの手順の条件(3)(a)の、Piをつなぐ場合の扱いに従う。**常時接続する製品の構成として使える段階ではない。**理由は`firmware/esp32/src/console.rs`のmodule docが持つ。hostは上の`Pi側の設定`を済ませたPiで`/dev/serial0`を開く（実portでのopenは、hostの側でもまだ確かめていない。`apps/deskcatd/src/serial/README.md`）。
 4. 初回の接続と通電は、人間が監視する。baud 115200で直列抵抗を入れたまま通信できるかも、初回の接続で確かめる。
-5. **PiとESP32は別々に給電し、GNDを共通にする**（ESP32はPCのUSB、Piは段階Aのadapter。[power-budget.md](power-budget.md)の`ESP32の給電経路`節の`検証の構成`）。**ESP32をPiのUSB OTGから給電した状態では、信号線をつながない。**給電の構成はユーザーの決定である（[#446の決定][issue-446-c5863027108]、[別電源接続の安全](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360)）。後半の一文（USB OTG給電ではつながない）は、決定の「別電源にする」から導いたものである。
+5. **PiとESP32は別々に給電し、GNDを共通にする**（ESP32はPCのUSB、Piは段階Aのadapter。[power-budget.md](power-budget.md)の`ESP32の給電経路`節の`検証の構成`）。**ESP32をPiのUSB OTGから給電した状態では、信号線をつながない。**給電の構成はユーザーの決定である（[#446の決定][issue-446-c5863027108]、[別電源接続の安全][issue-446-c5863142360]）。後半の一文（USB OTG給電ではつながない）は、決定の「別電源にする」から導いたものである。
 6. **通電の前に、GNDの線と、UARTの2本の線のPiのheader側の端を確かめる。**方法と記録は[power-budget.md](power-budget.md)の`通電前の配線確認手順`の`確認の方法`の1、3、4、5による（1は、ESP32のUSBも抜いた状態で始める）。
    - GNDの線：Piのheaderの、線を挿していない別のGNDのpinと、ESP32 boardの、線を挿していない別のGNDのpinの間を、`MEAS-03`の`2000Ω` rangeで測る。確認の方法3(ii)の自己確認も同じrangeで行う。開放側の値として、GNDの線を挿す前に同じ2点間を読み、記録する。プローブを当てた瞬間の値だけで判定せず、数秒間読みを見る。**読みが、3(ii)の短絡の表示と同じ程度のまま変わらない場合を導通側として合格とする。**それ以外は通電しない
    - UARTの2本：Piのheader側の端が上の表の`物理接続`のpinに挿さっていることと、条件1の4.7 kΩが入っていることを、目で確かめる。ESP32側の端は、条件2でつなぐ前に、挿す先が`物理接続`のpinであることを目で確かめる
@@ -487,301 +235,82 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 **予期しない電源断（cableの抜け、PCのsleepによるUSB給電の停止など）では手順2は働かず、回り込みを抑えるのは
 直列抵抗だけになる。**Piのcrashのように電源が入ったまま止まる場合は、回り込みは起きない。
 GNDを共通にしたときのPC–Pi間の電流経路は確認していない（`HW-TBD-036`）。
-決定の記録は次にある。
-
-- https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488#issuecomment-5868574686
-
-## Bus計画
-
-| Bus | 候補device | 状態 | 不足している根拠 |
-|---|---|---|---|
-| UART（Pi link） | Raspberry Pi | **GPIO13（TX）／GPIO14（RX）に確定**（2026-09-28。`Pi–ESP32間のtransport`節） | 回り込み対策の保証値（`HW-TBD-036`）。実機での通信（`boot`→ACK、[#446][issue-446]の受け入れ条件4） |
-| ADC測定（`power-budget.md`） | Shunt、5 V rail、3.3 V rail | GPIO32／33／36に確定（すべてADC1） | 実測値。ADC2はWi-Fi有効時に使用不可のため割り当てない |
-| SPI display bus | LCD（MSP2807／ILI9341）、touch（同module） | GPIO18／23／19（SCLK／MOSI／MISO）＋CS個別（LCD: GPIO22、Touch: GPIO21）に確定 | Touch controller型番の現物確認、実際のSPI mode／速度の実測 |
-| I2C sensor bus | Accelerometer（ADXL345）、environment sensor（BME280） | GPIO25（SDA）／GPIO26（SCL）に確定 | 残る入力は`Cb`の1つである。計算の式、前提、確定した入力は[I2C busの実効pull-up](#i2c-busの実効pull-up)節が正本であり、**ここへ再掲しない。**BME280側のjumperの状態の正は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節である。`J1`／`J2`は付けない（[tbd-register.md](tbd-register.md)の`HW-TBD-005`の解決行） |
-| PWM／timer | Servo（SG90） | GPIO27に確定 | `servo-safety-limits.md`のpulse幅制限確定、起動時安全状態のreview |
+決定の記録は[#488のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488#issuecomment-5868574686)にある。
 
 ## 競合check
 
-`[x]`の根拠のうち、ブレッドボードでの実装と実測は、2026-10-31に組み直す前の板の記録である（`EXP-052`）。
+`[x]`の根拠のうち、ブレッドボードでの実装と実測は、2026-10-31に組み直す前の板の記録である（`EXP-052`）。`EXP-*`は[experiment-log][experiment-log]にある。
 
-- [x] 割り当てたpinがmodule flash用に予約されていない（GPIO6-11を使用していないことを確認済み）
-- [ ] Outputがbootstrap要件と競合しない（**2026-10-01に`[x]`から戻した。**それまでの根拠「GPIO0/2/5/12/15を一切使用していない」は、[#514][issue-514]の初回デモ案がGPIO2／5を`LED-COMM`／`LED-REACT`へ割り当てたため成り立たない。外部pullで起動時の値を定める設計はdatasheetと整合する（[回路案](led-514-demo.md)の`起動時の電位`）が、起動と書き込みを実機で確かめるまで`[x]`にしない。GPIO0／12／15は引き続き使っていない）
-- [x] UART flashingとboot logを引き続き利用できる（GPIO1/3を変更していない。既定buildのdebug logの仕組み自体は変えていないが、`boot=`というlog行はこの変更で削除した（`firmware/esp32/src/main.rs`参照）。[#487][issue-487]からはどのbuildでもdebug logが出る（それより前は、当時の`pi-protocol-mode`のbuildで`silence_logging`が`esp_log`経由の出力を止めていた）。詳細は`UART0`行、`docs/protocol/esp32-pi-protocol.md`§2参照）
-- [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用。GPIO36はADC-3V3、outputへ転用しない）
+- [x] 割り当てたpinがmodule flash用に予約されていない（GPIO6-11を使用していない）
+- [ ] Outputがbootstrap要件と競合しない（GPIO2／5を`LED-COMM`／`LED-REACT`へ割り当てた。外部pullで起動時の値を定める設計はdatasheetと整合する（[回路案](led-514-demo.md)の`起動時の電位`）が、起動と書き込みを実機で確かめるまで`[x]`にしない。GPIO0／12／15は使っていない）
+- [x] UART flashingとboot logを引き続き利用できる（GPIO1/3を変更していない）
+- [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用）
 - [x] ADC測定pinを予約済みで、ADC2をWi-Fi併用下で使っていない（GPIO32/33/36はすべてADC1）
-- [x] 5 Vと3.3 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2を規定済み。**2026-09-07にブレッドボード上へ実装した。**`ADC-5V`(GPIO33)側は`5V`ピン→10 kΩ→分圧点→GPIO33、分圧点→10 kΩ→GND。`ADC-3V3`(GPIO36)側は3V3帯→10 kΩ→分圧点→GPIO36、分圧点→10 kΩ→GND。**抵抗の個別実測（DT830B）は行っていない。**5 %許容差の着荷済み品であり`Rp`等の余裕は桁で足りるため、2026-09-07に人間と合意のうえ個別実測をしないと決めた。**通電しての起動時電圧の検証はこの項目の対象外**（ADCは受動素子でありreset時のGPIO駆動状態に関わらない）
+- [x] 5 Vと3.3 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2。2026-09-07に実装した。抵抗の個別実測は、しないと人間と合意した。通電しての起動時電圧の検証はこの項目の対象外）
 - [x] 共有SPI上の各deviceに個別CSがある（LCD: GPIO22、Touch: GPIO21）
-- [x] I2C deviceのaddressが一意、または明示的な対策がある（ADXL345は`0x1D`（`SDO/ALT ADDRESS`をhigh）／`0x53`（同pinをGNDへ）、BME280は`0x76`（`SDO`→GND）／`0x77`（`SDO`→VDD）であり、**候補の全組み合わせで衝突しない。**候補の出所は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)である。未接続のまま通電しない。確認日と選択の判断材料は[I2C addressの選択](#i2c-addressの選択)節にある）
-- [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`電圧domain`節で規定済み。`LCD-CS`／`LCD-RST`／`TOUCH-CS`の3本（10 kΩ pull-up）は[Revision 20][gpio-assignment-history-e7ee26e-revision履歴]でブレッドボードへ実装済みであり、[Revision 21][gpio-assignment-history-e7ee26e-revision履歴]の確認で3.3Vへの接続を確認済み。**残る2本（`ACCEL-SDA`／`ACCEL-SCL`の外部4.7 kΩ pull-up、`LCD-BL`のpull-down`4.7 kΩ`）も2026-09-07にブレッドボードへ実装した。**`ACCEL-SDA`(GPIO25)→抵抗→3V3帯、`ACCEL-SCL`(GPIO26)→抵抗→3V3帯。`LCD-BL`はpull-downのためGND帯へ接続（GPIO4→抵抗→GND帯）であり、この項目（3.3Vへの接続）の対象は`ACCEL-SDA`／`ACCEL-SCL`の2本である。5Vへの誤接続は無い）
-- [ ] Moduleのpull-upを並列合成した実効抵抗が有効範囲内である（**式、前提、確定した入力の正本は[I2C busの実効pull-up](#i2c-busの実効pull-up)節である。**）
-  **`Cb`が未測定のため、この項目は未達である。**この項目は[#803][issue-803]が持つ。
-  `Rp(min)`側（約967 Ω）は実構成の`Rp`約2.42 kΩが常に上回り、`Cb`／modeの値によらず成立する。**`Rp(max)`側は`Cb`とmodeに依存する**（`判断に使える境界`節）。
-  採るmodeはStandard-modeに決定しており（根拠は[初回bring-upのmode決定](#初回bring-upのmode決定)節）、
-  規定`Cb`上限（400 pF）における`Rp(max)`約2.945 kΩを実構成の約2.42 kΩが下回る。
-  **2026-09-06に、CodeRabbitの手動review（PR #358）で、この結論だけでは項目を達成にできないという指摘を受け、検討のうえ採用した。**
-  `Rp(max)`約2.945 kΩという数字は**rise time（`tr`）の制約からRpの側で導いた上限であり、
-  「実配線のCbがStandard-modeの規定上限400 pFを超えていないこと」を示すものではない。**
-  実構成`Rp`（約2.42 kΩ）を使えば、rise timeの制約だけを見るなら実際には`Cb`が約488 pFまで
-  許容される（`Rp(max) = tr/(0.8473×Cb)`を`Cb`について解いた値）。**しかしStandard-modeの
-  `Cb`上限400 pFは、この文書が引用した一次資料の範囲では、rise time以外の制約（fall time等、
-  driveする素子の出力impedanceに依存し`Rp`の選定では動かせない可能性がある制約）から来ている
-  可能性があり、この文書は`tr`／`Cb`／`IOL`の列しか引用していないため、その制約の有無を
-  確認できていない。**したがって、実配線の`Cb`が400 pFを超えて488 pF以下に収まる場合、
-  rise timeの計算だけは通っても、Standard-modeとして規定範囲内と言い切れない可能性が残る。
-  **実配線の`Cb`が存在しない現状では、これを判定できない。**（2026-09-24追記（[#472][issue-472]）: 配線は`EXP-015`で行われたが、`Cb`は未測定のままであり、判定できないことは変わらない。上の「実配線の`Cb`が存在しない」はこの追記が置き換える）**mode決定（Standard-mode採用）は
-  取り消さない。**初回bring-upの選択としては変わらず有効である。**ただしこの項目（実効抵抗が
-  有効範囲内である）は、実配線の`Cb`を測定するか、`Cb`≤400 pFを裏付ける設計上の根拠を得るまで、
-  未達のまま残す。**
-- [ ] MSP2807のlogic IOが3.3Vで動作することを現物で確認した（**未達である。**VCC 3.3–5V対応だがlogic IOは3.3V TTL。`power-budget.md`参照。**確認方法、記載だけでは足りないと判定した理由、`VOH`／`VIH`の計算は[実機check（電源off）の確認方法](#実機check電源offの確認方法)節にある。**`U1`出力側の脚とcontroller IC電源pinの導通追跡は、決まらない可能性が高いため試みず、`#13`（LCD bring-up）の通電実測へ送った。`#13`は閉じた。残りは[#803][issue-803]が持つ）
-- [ ] PiとESP32の間のUARTで、片方だけ電源が入っているときに信号線から電流が回り込まない（`PI-UART-TX`／`PI-UART-RX`。**2026-09-28に対策を決めた**（直列4.7 kΩと、両方の電源が入っている間だけつなぐ手順。`Pi–ESP32間のtransport`節）。**流れ込んでよい電流の公開値が無いため、この項目は達成と判定しない**。`HW-TBD-036`）
-- [ ] ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（**未検証であり、未達である。**実機電源offでの導通checkが必要。**確認方法は[実機check（電源off）の確認方法](#実機check電源offの確認方法)節を参照。**この項目は[#803][issue-803]が持つ）
-- [x] Resetとbacklight lineが安全な状態で起動する（LCD-RST/LCD-CSへの外部pull-up実装が前提。`LCD-RST`／`LCD-CS`とも10 kΩ×1本。導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**2026-08-27にブレッドボード上へ実装した。**2026-08-29の通電実測（`LCD-CS`＝3.30 V、`LCD-RST`＝3.30 V）は`EN`保持なしであり、pull-upの効果とfirmwareのHigh駆動を区別できなかった。**2026-09-07に`EN`を押し続けてESP32をresetに保持した状態で再測定し、`LCD-CS`(GPIO22)＝3.31 V、`LCD-RST`(GPIO16)＝3.31 Vを得た（`EN`押下の有無で値は変化しない。`fc42332`の`SERVO-PWM`測定と同じ方法。記録は[`experiment-log.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-011-en保持での起動時状態の再測定lcd-cslcd-rsttouch-cslcd-bl)の`EXP-011`）。**firmwareが動作しない状態でHighを維持しており、pull-upが正常であることを確認した。**`LCD-BL`も2026-09-07にpull-down（`4.7 kΩ`×1本、GPIO4）を実装し、同じ`EN`保持測定でGPIO4＝0.00 Vを得た（期待どおりLow）。**この項目が要求するのはbacklight lineが安全な状態（Low）にあることであり、それは実測（GPIO4＝0.00 V）と一次資料（`LED` pinは`active-high`。[`LCD-BLを4.7 kΩにした理由`](#lcd-blを47-kωにした理由)節）の組み合わせで満たしている。すべての構成要素（`LCD-CS`／`LCD-RST`／`LCD-BL`）が達成した。**あわせて次の2点はcaveatとして残す（達成の取り消しではない）。**(1) `EN`保持のGPIO4＝0.00 Vは、外部pull-downの存在を内部weak pull-down（`wpd`）から切り分けない**（`LCD-CS`／`LCD-RST`は内部pullが無いため区別できるが、`LCD-BL`は異なる。PM指摘、2026-09-07）。**(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である**（`EXP-011`はLCD／touch panelを接続せずに行った。確認は`#13`（LCD bring-up）で行う）。[`HW-TBD-032`](tbd-register.md)を参照）
-- [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（GPIO27はreset時high-Zであり、外部pull-downを**必須**とした。reset時状態と値の導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**2026-08-27にブレッドボード上へ実装した。****2026-08-29に通電しての実測を行い、GPIO27＝0 Vを確認した（期待どおり、pull-down正常。USB抜き差しによる再現性も確認した）。****この実測はservo・LCD本体を接続していない状態（[Revision 23][gpio-assignment-history-e7ee26e-revision履歴]参照）で行った。**
-  **2026-09-06に机上reviewを行い、下記の論はservoの接続有無に依存しないことを確認したうえで、この項目を達成と判定した。**`HW-TBD-026`（SG90の`logic閾値`が一次資料に無い）は、この項目を止めない。**理由**: RC servoのPWM制御信号は、周期的な立ち上がり・立ち下がりedgeとpulse幅で位置commandを符号化する方式であり、**受信側は一定のDC levelからpulse幅を測れない。**GPIO27の起動時state（内部pullの無い真のhigh-Zを、外部4.7 kΩ pull-downで確定させた定常0 V）は、SG90側の`VIH`／`VIL`が具体的にいくつであっても——0 Vはどのような正の閾値よりも低く、high側に誤読される余地が無い——edgeを持たないDC levelとしてしか受信されず、**有効なPWM pulseとして復号されない。**したがって「起動時に安全な（動きえない）状態で止まっているか」は`HW-TBD-026`の数値によらず判定できる。**この論はservoの接続有無にも依存しない。**2026-08-29の実測はservo・LCD本体を接続していない状態（[Revision 23][gpio-assignment-history-e7ee26e-revision履歴]）で行ったが、edgeが無いという性質は信号線の電圧レベルそのものに依るのではなく波形の形（DC定常か周期パルスか）に依るため、servoを接続してGPIO27側から見た電位が仮に変化したとしても——たとえばservo内部のpull-up等でlevelが持ち上がったとしても——**edgeを持たないDC levelである限り復号されないことに変わりはない。**したがって接続後の再測定を待たずにこの結論を採用してよい。**`HW-TBD-026`が実際に要るのは別の判定である**（firmware初期化後、3.3 V driveのactiveなPWM pulseがSG90側に正しく`HIGH`として認識されるかという実運用側の判定であり、この項目＝起動時のdisabled stateとは別の問いである）。
-  **この判定が閉じるのはこの項目（gpio-assignment.md側のGPIO27起動時state review）だけである。**servoの出力を実際に有効化してよいかの判断（[servo-safety-limits.md](servo-safety-limits.md#サーボ出力を有効化してよい条件)のgate）は、`HW-TBD-007`／`009`／`010`／`011`／`019`／`020`／`026`／`035`ほか多数のTBDとProtocol側TBDが未解決のままであり、依然`Blocked`である。**`HW-TBD-019`（起動時とdriver故障時の動作の全6サブ項目）もこの1点の解決だけでは閉じない**（「PWM driver初期化前のGPIO state」というサブ項目1つが埋まっただけであり、開始mode・enableまでのdelay・Pi未接続時の動作・reset／panic後の動作・driver故障検知時の動作の5項目は未解決のまま`tbd-register.md`で追跡する）。`tbd-register.md` HW-TBD-019と連動、当該サブ項目のみ解決）
-- [x] Touch CS lineが安全な状態（inactive＝High）で起動する（`TOUCH-CS`(GPIO21)への外部pull-up実装が前提。10 kΩ×1本。導出は[起動時状態を確定させる外部pull](#起動時状態を確定させる外部pull)節。**2026-08-27にブレッドボード上へ実装した。**2026-08-29の通電実測（GPIO21＝3.30 V）は`EN`保持なしであり、pull-upの効果とfirmwareのHigh駆動を区別できなかった。**2026-09-07に、上の`Resetとbacklight line`の項目と同じ`EN`保持の測定で、GPIO21＝3.31 Vを得た。firmwareが動作しない状態でHighを維持しており、pull-upが正常であることを確認した。この項目は達成した**）
+- [x] I2C deviceのaddressが一意、または明示的な対策がある（候補の全組み合わせで衝突しない。[I2C addressの選択](#i2c-addressの選択)）
+- [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
+- [ ] Moduleのpull-upを並列合成した実効抵抗が有効範囲内である（**`Cb`が未測定のため未達である。**`Rp(min)`の側は成立する。実配線の`Cb`を測定するか、`Cb`≤400 pFを裏付ける設計上の根拠を得るまで、未達のまま残す。値と、400 pFを超えたときの扱いは[I2C busの実効pull-up](#i2c-busの実効pull-up)。[#803][issue-803]が持つ）
+- [ ] MSP2807のlogic IOが3.3Vで動作することを現物で確認した（**未達である。**理由は[下の節](#msp2807のlogic-ioが33vで動作することを現物で確認した)。[#803][issue-803]が持つ）
+- [ ] PiとESP32の間のUARTで、片方だけ電源が入っているときに信号線から電流が回り込まない（対策は直列4.7 kΩと、両方の電源が入っている間だけつなぐ手順。**流れ込んでよい電流の公開値が無いため、この項目は達成と判定しない。**`HW-TBD-036`）
+- [ ] ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（**未検証であり、未達である。**方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。[#803][issue-803]が持つ）
+- [x] Resetとbacklight lineが安全な状態で起動する（2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た。`EXP-011`。達成の取り消しではないが、次の2点が残る。(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である（`EXP-011`はLCD／touch panelを接続せずに行った。確認は`#13`（LCD bring-up）で行う））
+- [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た。
+  2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値（`HW-TBD-026`）にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
+  **この判定が閉じるのはこの項目だけである。**servoの出力を有効化してよいかの[gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)は依然`Blocked`であり、`HW-TBD-019`もこの1点だけでは閉じない）
+- [x] Touch CS lineが安全な状態（inactive＝High）で起動する（2026-09-07に、`Resetとbacklight line`の項目と同じ`EN`保持の測定で、GPIO21＝3.31 Vを得た）
 
 ## 実機check（電源off）の確認方法
 
-**[#2][issue-2]本文は実機checkの範囲を
-「電源offでの導通とpin header対応だけを確認する。Actuatorは動作させない」と定めている。**
-競合checklistの2項目（MSP2807のlogic IO、外部moduleがESP32 pinをdriveしないこと）は、
-この範囲でどう確認するかを定義していなかった。2026-09-06に定義する。
+電源offでの導通とpin header対応だけを確認する。Actuatorは動作させない。
 
 ### ESP32の電源投入前に外部moduleがESP32 pinをdriveしない
 
-**結論: この項目は非通電の導通checkだけで判定できる。module側の出力段の性質は効かない。**
-
-**前提。**この設計では、周辺module3点（`DISP-01`／`ACCEL-01`／`ENV-01`）はいずれも
-ESP32 boardの`3V3` pinから給電される（[power-budget.md](power-budget.md#測定計画)の
-測定点定義「ESP32 boardの`3V3` pinと周辺module3点のrailの間」）。**独立した電源を持つ
-moduleは無い。**したがってESP32が電源offのとき（USB非接続。`3V3` pinはESP32board上の
-regulatorが作るrailであり、ESP32自体が無給電ならこのrailも無給電である）、周辺module側も
-無給電である。
-
-**判定に効かない理由。**無給電のIC出力段は、内部topology（`Rp`直列抵抗の値、
-`MSP2807`の`U1`経由かVCC直結か等）によらず、能動的にlogic levelを駆動できない。
-駆動には電源が要るためである。無給電状態で存在しうるのは、内部ESD／clamp diode経由の
-微小な漏れ電流だけであり、これは「drive」ではない。**したがって`HW-TBD-004`の直列抵抗
-未追跡やMSP2807の`U1`経路未追跡は、この項目の判定に影響しない。**（比較として、通電後の
-微小漏れ電流はすでに`起動時状態を確定させる外部pull`節のpull-up `Rmax`計算で余裕を
-確認済みであり、別の話である。）
-
-**したがって、確認すべきは「module側が本当に独立電源を持たないこと」と「配線が
-意図した1対1対応どおりであること」の2点である。**
-
-**この2点で、導通checkから言えることの強さが違う。**「独立電源を持たないこと」は
-導通の有無で判定できる。**「1対1対応どおりであること」は、導通の有無だけでは判定できない。**
-導通が示すのは導電経路の存在であり、**直結（1:1）そのものではない。**
-このboard上には直結でない導電経路が実在する。`ACCEL-SDA`／`ACCEL-SCL`の2本については、
-**module側にADXL345の`01C`（10 kΩ）が各lineへ2本ずつ付いて並列合成5.00 kΩ**であり
-（[I2C busの実効pull-up](#i2c-busの実効pull-up)節。**ここへ再掲しない**）、
-**ESP32側にも外部`4.7 kΩ`のpull-upが2026-09-07に実装済み**である（`信号inventory`の該当行）。
-**したがってjumperが1本欠けていても、module pin→5.00 kΩ→`3V3`→4.7 kΩ→GPIOの経路で
-約9.7 kΩの導通が読める。**同じ`3V3`へpull-upされたpin同士（`SDA`と`SCL`など）も同様に
-9 kΩ台で導通する。**いずれも配線の存在を意味しない。**
-したがって**判定は抵抗値で行い、閾値を下に置く**（下表）。
-**それでも「意図したGPIOへ直結している」ことの証明にはならない**（同じ抵抗値を示す別経路を
-排除できない）。**直結の同一性そのものを要求する場合はパターン追跡が要る。**
-この節が導通checkで判定するのは「独立電源が無いこと」と「意図しない導通が無いこと」までである。
+周辺module3点（`DISP-01`／`ACCEL-01`／`ENV-01`）はESP32 boardの`3V3` pinから給電され、独立した電源を持つmoduleは無い。無給電のICは能動的にlogic levelを駆動できないので、次の2行を両方満たせば達成とする。
 
 | 測定項目 | 測定点 | 計器・レンジ | 判定基準 |
 |---|---|---|---|
-| module電源pinの独立性 | 各moduleの電源pin（`DISP-01`の`VCC`、`ACCEL-01`の`Vs`／`VDD`、`ENV-01`の`VDD`）⇔ ESP32の`3V3` pin | DT830B、**抵抗レンジ（2000 Ωレンジ、`HW-TBD-002`の先例に合わせる）** | **2000 Ωレンジでフルスケール未満（＝2 kΩ未満）の値として読めること。****5V rail・他の独立電源へは2 kΩ未満の導通が無いこと** |
-| pin header対応 | `信号inventory`の各signalについて、moduleの header pin ⇔ 対応するESP32 GPIO pin | 同上 | **2000 Ωレンジでフルスケール未満（＝2 kΩ未満）の値として読めること。****他のGPIO・5V rail・GND・`3V3`へ2 kΩ未満の導通が無いこと**（`3V3`直結の誤配線は、pull-up経由の経路と同様2 kΩ未満で読めてしまうため、除外先へ加える） |
+| module電源pinの独立性 | 各moduleの電源pin（`DISP-01`の`VCC`、`ACCEL-01`の`Vs`／`VDD`、`ENV-01`の`VDD`）⇔ ESP32の`3V3` pin | DT830B、2000 Ωレンジ | **2 kΩ未満の値として読めること。5V rail・他の独立電源へは2 kΩ未満の導通が無いこと** |
+| pin header対応 | `信号inventory`の各signalについて、moduleの header pin ⇔ 対応するESP32 GPIO pin | 同上 | **2 kΩ未満の値として読めること。他のGPIO・5V rail・GND・`3V3`へ2 kΩ未満の導通が無いこと** |
 
-**閾値を2 kΩ未満に置く理由。**このboard上のpassive経路の最小値は、`ACCEL-SDA`／`ACCEL-SCL`が
-結線済みのときの並列合成**約2.42 kΩ**である（module側5.00 kΩとESP32側4.7 kΩの並列。
-[I2C busの実効pull-up](#i2c-busの実効pull-up)節）。pull-upを2つ直列に経由する経路は約9.7 kΩである。
-**2000 Ωレンジではいずれもフルスケールを超えて読めない。**
-一方、直結のjumperはcontact抵抗を含めても数十Ωの桁である。**桁が3つ違うため、
-このレンジで読めるか否かがpassive経路と直結を分ける。**
-**buzzer（導通音）単独では判定しない。**鳴る閾値が計器の仕様として定まっておらず、
-上のpassive経路を除外できるとは言えないためである。
-
-**判定基準を両方満たせば、この項目は達成とする。**電源pinの独立性が確認できれば
-「moduleが独立電源でESP32 pinを駆動する経路自体が存在しない」ことが示され、
-pin header対応が確認できれば「配線ミスによる意図しない接続」も排除される。
-**この項目が要求するのはこの2点であり、直結（1:1）の同一性の証明ではない。**
-**この表が求める測定（各moduleの電源pin ⇔ ESP32の`3V3` pin）は、`ACCEL-01`／`ENV-01`について
-未実施である。**`ACCEL-01`について`HW-TBD-004`が記録する2026-09-05の`Vs`／`VDD`間導通確認は、
-header内部の別pin同士が同一netであることを見た**別の測定**であり、この表が求める「ESP32の
-`3V3` pinとの導通」の確認ではない（2026-09-22訂正。旧記載はこの2つの測定を同一視していた）。
-**`DISP-01`については、B-2b経由（外部の3.3 V電源、`3V3` pinは使わない）の場合、この表が求める
-測定（`DISP-01`の`VCC`⇔ESP32の`3V3` pin）自体が発生しない**（`DISP-01`はB-2b経由ではこの節の
-対象外であり、`#15`／`#16`の範囲を超える）。**`DISP-01`をESP32自身の`3V3` pinへ接続する場合
-（[#461][issue-461]、2026-09-23承認）は、
-この表の`module電源pinの独立性`行が`DISP-01`の`VCC`も対象に含めており、`ACCEL-01`／`ENV-01`と
-同様に未実施のまま残る（測定は`power-budget.md`の`DISP-01`追加接続のbring-upの手順が扱う）。**
-`DISP-01`固有の非通電確認は下の`電源pinの短絡・誤配線の確認（非通電）`表の項目2〜4が別途扱う。
-
-**この項目が見ていないもの。**module側のpull-upがESP32の起動時levelへ与える影響は、
-この項目の対象外である。`ACCEL-01`は`01C`（10 kΩ）を4個搭載しており（`信号inventory`の
-`ACCEL-SDA`行）、ESP32が電源offの間もmodule側にこの抵抗経由の経路が物理的に存在する。
-**ただし、この経路がESP32の起動時levelに与える影響（内部weak pullとの兼ね合い等）は、
-`起動時状態を確定させる外部pull`節とbootstrap pinのreview（`ESP32の使用制限pin`節）が
-扱う範囲であり、この項目（moduleが能動的にdriveしないこと）が扱う範囲ではない。**この項目が
-確認するのは「無給電のmoduleが能動的にlogic levelを出力しないこと」だけであり、
-「受動的な抵抗経路が起動時levelへ与える影響が無いこと」までは確認しない。混同しないこと。
+- 閾値を2 kΩ未満に置くのは、pull-upを経由する経路（最小で約2.42 kΩ）を、数十Ωの桁の直結と分けるためである。**buzzer（導通音）単独では判定しない。**
+- **意図したGPIOへ直結していることの証明にはならない。**直結の同一性を要求する場合はパターン追跡が要る。受動的な抵抗経路が起動時levelへ与える影響も、この項目では確認しない。
+- **`ACCEL-01`／`ENV-01`は未実施である。**`HW-TBD-004`が記録する`Vs`／`VDD`間の導通確認は別の測定である。`DISP-01`も、ESP32の`3V3` pinへ接続する場合は対象であり、未実施である（外部の3.3 V電源を使うB-2bの経路では、この測定は発生しない）。
 
 ### 電源pinの短絡・誤配線の確認（非通電）
 
-**上記2項目とは目的が異なるため分ける。**「module電源pinの独立性」は`VCC`が
-ESP32の`3V3`と同一netであること（2 kΩ未満）を確認するが、これは**独立電源の不在**を
-示すためであり、`VCC`と`GND`の間の**短絡**（数Ω以下）を検出するものではない
-（2 kΩ未満は`ACCEL-SDA`等のpull-up経由の経路も含む広い閾値であり、短絡検出には粗すぎる）。
-「pin header対応」も信号pin（GPIOへ繋がるpin）の対応を扱い、電源pinの逆極性や
-給電経路の重複は対象にしていない。各行の対象は下表の`対象`列が示す。
+上の表とは目的が異なり、電源経路の短絡、逆極性、電圧違い、給電経路の重複を見る。
 
-**項目1（`VCC`–`GND`間短絡検出）は、固定した抵抗値のしきい値では判定しない。**
-`EXP-013`試験0（2026-09-14、[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-013-ブレッドボード上でのingress保護回路ptcmosfetの通電検証)）は、端子台の別対象への測定中に、
-放電した状態でプローブを当てた瞬間は0 Ω付近を示し、充電が進むにつれ値が上昇して安定する
-現象を観測したと記録している（`M-12001`の出力平滑コンデンサによるものと推定したが、
-**原因は確定していない。容量も時定数も測っていない**）。**同じ記録は、この現象を知らずに
-瞬時値だけを読み、赤と黒の間が2 Ωで短絡していると誤って判定しかけたことも明記している。**
-この記録自体は`VCC`–`GND`間の短絡検出を目的とした測定ではなく、対象も本項目のmoduleでは
-ないが、**瞬時値だけを導通の判定に使うと正常な経路を短絡と誤判定しかけた実例として参照する。**
-この項目は周辺module3点すべての`VCC`／`GND`pinに共通で適用する。**充電に伴う読みの上昇は、3点とも起きうるものとして扱う。**
-decoupling capacitorは、`ACCEL-01`が`C1`を2個（値は不明）、`ENV-01`が`VDD`に0.1 µFを搭載し、`DISP-01`は搭載の有無が未確認である
-（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Local decoupling`節と`module boardの値（秋月 M-06724）`節）。**これらのmoduleでその挙動が観測されたことではない。**
+**項目1は、固定した抵抗値のしきい値では判定しない。**コンデンサの充電で、読みが低い値から上昇することがある。**瞬時値で決めない。**瞬時値だけを読んで、正常な経路を短絡と誤判定しかけた例がある（`EXP-013`試験0）。3点とも起きうるものとして扱う。
 
 | # | 対象 | 項目 | 手順 | 判定基準 |
 |---|---|---|---|---|
-| 1 | 共通（`DISP-01`／`ACCEL-01`／`ENV-01`） | `VCC`–`GND`間の短絡検出 | 電源off状態（ESP32・moduleとも無給電）で、moduleの`VCC`（`ACCEL-01`は`Vs`／`VDD`、`ENV-01`は`VDD`）pinと`GND` pin間の抵抗をテスターで測り、**プローブを当てた瞬間だけでなく、数秒間読みの変化を観察する** | **低いまま動かない場合を短絡とする。**それ以外（読みが低い値から始まり時間とともに上昇していく場合、または**最初から高い値で安定している場合**（decoupling capacitorの容量が小さく、充電がテスターの反応時間より速く完了した場合に起こりうる。特に`ENV-01`の0.1 µFのような小容量で典型的）を指す）はいずれも正常とする。**判定に効くのは「低いまま停滞するか否か」だけであり、上昇が観測できたかどうかそのものではない。**どの挙動を観察したかを記録する。上記2項目が使う2 kΩ閾値（`VCC`が独立電源でないことの確認、信号線の意図しない導通の検出）とは目的が異なり、**電源経路そのものの短絡故障を検出する**ための項目である |
-| 2 | `DISP-01`限定 | 一覧との目視照合 | 実際の配線（breadboard／jumper）を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`pin定義（LCDWiki公式User Manual原文、9pin。touch用5pinを除く）`と本文書の`信号inventory`（`LCD-*`各行）へ1本ずつ照らす | `VCC`／`GND`／`LCD-CS`／`LCD-RST`／`LCD-DC`／`LCD-MOSI`／`LCD-SCLK`／`LCD-BL`／`LCD-MISO`の9本すべてが表と一致すること。touch用5本（`T_CLK`等）は未配線であること（[#14][issue-14]の範囲であり、この段階では接続しない） |
-| 3 | `DISP-01`限定 | 逆極性・電圧違いpinの確認 | `VCC`が3.3 V系統以外（5V rail等）へ繋がっていないこと、`GND`がGND以外へ繋がっていないこと、信号pin（`CS`／`RESET`／`DC/RS`等）へ電源ラインが誤配線されていないことを、上記1・2の結果と照らして確認する | すべて一致すること。1本でもずれがあれば通電しない |
-| 4 | `DISP-01`限定 | 給電経路の重複確認 | `DISP-01`の`VCC`が単一の給電源だけから受電する構成になっており、複数の電源（USBの5V、`3V3` pin、外部3.3V電源の複数台）が同時に`DISP-01`へ到達しないことを確認する。**給電元は経路によって異なる。**B-2b（外部の3.3 V電源。`3V3` pinは使わない）を採る場合は[power-budget.md](power-budget.md)の`B-2b を採る決定と MSP2807 の電流制限（2026-09-07）`節を、ESP32自身の`3V3` pinから給電する場合（[#461][issue-461]、2026-09-23承認）は同文書の`DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節を、それぞれ参照する。**どちらの経路を採るかで「単一」の基準となる給電源が変わるだけであり、判定基準（単一経路であること）自体は経路によらず同じである。**この項目は`DISP-01`固有であり、`ACCEL-01`／`ENV-01`の給電経路には適用しない**（項目7の対象） | 単一経路であること |
-| 5 | `ACCEL-01`／`ENV-01`限定 | 一覧との目視照合 | 実際の配線（breadboard／jumper）を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`module boardの値（秋月 M-06724）`の`pin列`（ADXL345、`CS`／`Vs`／`GND`／`VDD`／`INT1`／`INT2`／`SDO`／`SDA`／`SCL`）と`Environmental sensor`節のpin配列（BME280、`VDD`／`GND`／`CSB`／`SDI`／`SDO`／`SCK`。**同節冒頭は出典としてBosch BME280 Data SheetとAE-BME280製品説明書を挙げているが、pin配列行自体には行単位の出所（silkの現物観察か資料の転記か）が明記されていない。****`SDI`＝SDA相当、`SCK`＝SCL相当という対応は、同文書の`jumper（AE-BME280）`節（`J1`＝I2C時のSDA用プルアップ選択、その実装状態を`VDD`↔`SDI`間の導通で判定。`J2`＝I2C時のSCL用プルアップ選択、`VDD`↔`SCK`間で判定）が既に対応付けている**）へ1本ずつ照らす。**`SDA`／`SCL`（`ACCEL-*`／`ENV-*`）の4本は、GPIOへ接続する信号として本文書の`信号inventory`（`ACCEL-SDA`／`ACCEL-SCL`／`ENV-SDA`／`ENV-SCL`各行）とも照らす。**`CS`／`CSB`／`SDO`／`INT1`／`INT2`はGPIOへ接続せず固定railへ配線するか、この段階では未配線のいずれかであるため、`信号inventory`とは照合しない | 配線した各pinが表と一致すること。**`SDO`は「未配線」ではなく`GND`へ配線が必要である。**firmwareは`ACCEL-01`のI2C addressを`0x53`、`ENV-01`のI2C addressを`0x76`へhardcodeしており（`firmware/esp32/src/main.rs`。両addressとも`SDO`→`GND`を前提とする値）、`SDO`の配線先が異なれば期待するaddressで応答しない。**`ACCEL-IRQ`（[信号inventory](#信号inventory)、GPIO35。ADXL345の`INT1`／`INT2`のどちらか一方を将来使う計画）は、現行の`run_i2c_bringup`（Device ID読み出しのみ、割り込み処理を行わない）では使わないため、この段階のbring-upでは`INT1`／`INT2`とも未配線でよい**（どちらを`ACCEL-IRQ`に使うかは割り込みを使う段階で決める。この段階では両方未配線のため`信号inventory`との照合対象にならない）。**`CS`（ADXL345）／`CSB`（BME280）は「未配線」ではない。**`CS`はI2Cモード選択のため`VDD I/O`（IC pin名）へ配線が必要である（`firmware/esp32/src/main.rs`の`run_i2c_bringup`のdoc comment、Analog Devices ADXL345 Data Sheet Rev. 0「I2C mode is enabled if the CS pin is tied high to VDD I/O」）。**M-06724のheader silkに`VDD I/O`という表記のpinは無い。**headerには`VDD`のみがあり、`Vs`と`VDD`は2026-09-05の非通電導通測定で同一netと確認済みである（[tbd-register.md](tbd-register.md)の`HW-TBD-004`(5)。IC側の`VS`／`VDD I/O`それぞれへの直結か、直列抵抗が入るかは未確認のまま残る）。**したがって現物での配線先はheader上の`VDD`である。**`CSB`はI2Cモード選択のため`VDD`へ配線が必要であり、AE-BME280では`J3`のはんだジャンパで行う（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節）。**`J3`の状態と根拠の水準は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`J3をはんだ付けした（2026-09-07）`節が持つ。ここへ再掲しない。****この項目5は非通電での現物確認を求めるものであり、その確認自体はこの手順の実施時に行う**。**項目1が拾うのは`VDD`–`GND`間の短絡だけである。****未接合（導通していない）や`CSB`以外の隣接pinへの流れは、項目1の判定基準の対象ではない。** |
-| 6 | `ACCEL-01`／`ENV-01`限定 | 逆極性・電圧違いpinの確認 | `VDD`／`Vs`が3.3 V系統（ESP32の`3V3` pin。[#445][issue-445]の2026-09-22承認）以外（5V rail等）へ繋がっていないこと、`GND`がGND以外へ繋がっていないこと、信号pin（`SDA`／`SCL`相当を含む）へ電源ラインが誤配線されていないことを、上記1・5の結果と照らして確認する | すべて一致すること。1本でもずれがあれば通電しない |
-| 7 | `ACCEL-01`／`ENV-01`限定 | 給電経路の重複確認 | 各moduleの`VDD`／`Vs`が単一の給電源（[#445][issue-445]の2026-09-22承認により、この2点に限りESP32自身の`3V3` pinを使う。[power-budget.md](power-budget.md)の`B-2b を採る決定と MSP2807 の電流制限（2026-09-07）`節の2026-09-22追記）だけから受電する構成になっており、複数の電源（USBの5V、外部3.3V電源等）が同時に到達しないことを確認する。**この項目は`ACCEL-01`／`ENV-01`限定であり、`DISP-01`には適用しない**（項目4の対象） | 単一経路であること |
+| 1 | 共通（`DISP-01`／`ACCEL-01`／`ENV-01`） | `VCC`–`GND`間の短絡検出 | 電源off状態（ESP32・moduleとも無給電）で、moduleの`VCC`（`ACCEL-01`は`Vs`／`VDD`、`ENV-01`は`VDD`）pinと`GND` pin間の抵抗をテスターで測り、**プローブを当てた瞬間だけでなく、数秒間読みの変化を観察する** | **低いまま動かない場合だけを短絡とする。**時間とともに上昇する場合と、最初から高い値で安定している場合は、いずれも正常とする。どの挙動を観察したかを記録する |
+| 2 | `DISP-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`pin定義（LCDWiki公式User Manual原文、9pin。touch用5pinを除く）`と`信号inventory`の`LCD-*`各行へ1本ずつ照らす | `VCC`／`GND`／`LCD-CS`／`LCD-RST`／`LCD-DC`／`LCD-MOSI`／`LCD-SCLK`／`LCD-BL`／`LCD-MISO`の9本すべてが表と一致すること。touch用5本（`T_CLK`等）は、これから行う手順が定める配線と一致すること（今の板の配線は[結線表][wiring-table]） |
+| 3 | `DISP-01`限定 | 逆極性・電圧違いpinの確認 | `VCC`が3.3 V系統以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pinへ電源ラインが誤配線されていないことを、上記1・2の結果と照らして確認する | すべて一致すること。**1本でもずれがあれば通電しない** |
+| 4 | `DISP-01`限定 | 給電経路の重複確認 | `VCC`が単一の給電源だけから受電し、複数の電源（USBの5V、`3V3` pin、外部3.3V電源）が同時に到達しないことを確認する。給電元は、[power-budget.md](power-budget.md)の、B-2b（外部の3.3 V電源）か、`DISP-01`追加接続のbring-upの手順（ESP32の`3V3` pin）のどちらを採るかで決まる | 単一経路であること |
+| 5 | `ACCEL-01`／`ENV-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のADXL345の`pin列`とBME280の`pin配列`（`SDI`＝SDA相当、`SCK`＝SCL相当。この行には行単位の出所が無い）へ1本ずつ照らす。`SDA`／`SCL`の4本は`信号inventory`の各行とも照らす | 配線した各pinが表と一致すること。次の3つは未配線ではない。**(a) `SDO`は両方とも`GND`へ配線する**（firmwareのaddress `0x53`／`0x76`の前提）。**(b) ADXL345の`CS`は、I2Cモード選択のためheaderの`VDD`へ配線する**（IC側の`VDD I/O`への直結かは未確認。`HW-TBD-004`(5)）。**(c) BME280の`CSB`は、I2Cモード選択のため`VDD`へ配線する**（`J3`のはんだジャンパ。状態は同文書の`J3をはんだ付けした（2026-09-07）`節）。`INT1`／`INT2`は、割り込みを使わない段階では両方とも未配線でよい。項目1が拾うのは`VDD`–`GND`間の短絡だけで、未接合や`CSB`以外の隣接pinへの流れは拾わない |
+| 6 | `ACCEL-01`／`ENV-01`限定 | 逆極性・電圧違いpinの確認 | `VDD`／`Vs`が3.3 V系統（ESP32の`3V3` pin）以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pin（`SDA`／`SCL`相当を含む）へ電源ラインが誤配線されていないことを、上記1・5の結果と照らして確認する | すべて一致すること。**1本でもずれがあれば通電しない** |
+| 7 | `ACCEL-01`／`ENV-01`限定 | 給電経路の重複確認 | `VDD`／`Vs`が単一の給電源（この2点に限りESP32の`3V3` pin。[#445][issue-445]の2026-09-22承認）だけから受電し、複数の電源（USBの5V、外部3.3V電源等）が同時に到達しないことを確認する | 単一経路であること |
 
-**実施者はいずれも人間である。**AIはcommandとchecklistを準備するだけであり、物理的な
-結果の確認は人間が行う（[Hardware Safety Policy](../governance/hardware-safety-policy.md)
-「7. 人間の監視が必要な操作」）。結果はその試験のIssueへ
-記録する（この文書自身には実測値を書かない）。
+**実施者はいずれも人間である。**AIはcommandとchecklistを準備するだけである（[Hardware Safety Policy](../governance/hardware-safety-policy.md#7-人間の監視が必要な操作)）。結果はその試験のIssueへ記録する（この文書には実測値を書かない）。
 
 ### MSP2807のlogic IOが3.3Vで動作することを現物で確認した
 
-**結論: メーカー資料の記載（Logic IO port voltage: 3.3 V TTL）だけでは足りないと判定する。
-非通電で追加確認できる項目を1つ定義するが、それでも解決しない可能性が残る。**
+未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller IC（ILI9341・XPT2046）が`VCC`（3.234–3.366 V）から直接給電されるのか、board上の`U1`（3.3 V LDO。このrail電圧ではdropout領域）の出力から給電されるのかが分からないためである。
 
-**なぜ記載だけでは足りないか。**この設計は`DISP-01`のVCCをESP32の`3V3` rail
-（3.234–3.366 V）から給電し、5 Vを給電しない。**これは「5V給電時の出力levelが不明」
-という既知のriskを避けるためであり、記載どおりの動作を保証する行為ではない。**
-`DISP-01`のboard上には`U1`（`UMW XC6206P332MR`、3.3 V固定LDO）があり、
-**このrail電圧（3.234–3.366 V）では`U1`は常時dropout領域にあり、出力は入力からVdrop
-（typ 160 mV／max 240 mV）だけ下がる**（[power-budget.md](power-budget.md#33-v-rail下限の設計判断2026-09-06)）。
-**controller IC（ILI9341・XPT2046）が`U1`の出力（dropoutにより約3.0–3.2 V）から
-給電されているのか、`VCC`（rail電圧そのもの、3.234–3.366 V）から直接給電されているのかは、
-現時点でどちらの一次資料にも記録が無い。**したがって、メーカー資料の「3.3 V TTL」という
-記載は、**このboardの実際のlogic供給nodeの電圧を保証しない。**
+| logic供給node | module側の`VOH`min（`0.8×VDDI`） | ESP32の`VIH`min（0.75×VDD＝2.4255–2.5245 V）との差 |
+|---|---|---|
+| `VCC`直結 | 2.587–2.693 V | 約160–170 mVの余裕 |
+| `U1`出力経由（約2.99 V。導出値で、実測ではない） | 約2.392 V | **約34–133 mV不足**（ESP32が`VOH`をLowと誤読しうる） |
 
-**非通電で追加確認できること。**`U1`の出力側の脚は`HW-TBD-024`の測定（2026-09-05）で
-すでに識別済みである。**この脚とcontroller ICの電源pinの間の導通を追跡すれば、
-logic供給nodeが`U1`出力側か`VCC`側かを非通電で判別できる可能性がある。**
+**不足しうるのは、moduleからESP32への向きだけである。**ESP32からmoduleへの向きは、どちらのnodeでも余裕がある。
+非通電で`U1`の出力側の脚とcontroller ICの電源pinの導通を追う方法は、部品が小さく決まらない可能性が高い。残るのは通電を伴う実測（`U1`出力またはcontroller ICの電源pinの電圧）で、[#803][issue-803]が持つ。
 
-| 測定項目 | 測定点 | 計器・レンジ | 判定基準 |
-|---|---|---|---|
-| logic供給nodeの特定 | `U1`の出力側の脚 ⇔ controller IC（ILI9341／XPT2046）の電源pin | DT830B、導通（buzzer）または抵抗レンジ | 導通していれば`U1`出力側から給電（dropoutにより約3.0–3.2 V）。非導通なら`VCC`直結の可能性を検討する |
-
-**ただしこの追跡が成功する保証は無い。**`backlight`回路のLED給電経路特定
-（`R5`・`Q1`を用いた同種の追跡）は、**部品が小さくプローブを確実に当てられないため
-非通電の導通測定では決められないとすでに結論している**（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)
-の`Backlight回路／電流／polarity`行）。controller ICのpinも同程度に微小である可能性が高く、
-**同じ理由で追跡できない場合、この項目は`TBD`のまま残る。**
-
-**計算で閉じられないかを試した。**ILI9341とXPT2046のdatasheetがVOHを与えているかを
-一次資料で確認した。**両方とも与えている。**
-
-- **ILI9341 Datasheet V1.11 §18.2.1（p.236）**: `VOH` Min `0.8×VDDI`、条件`IOL=-1.0mA`
-  （2026-09-06にPDFを取得し直接確認した。この文書がこれまで引用してきた§18.2.1の抜粋
-  （`VIH`／`VIL`／`IIH`／`IIL`／`ILEA`）は`VOH`を含んでいなかったため、新たに読み取った）
-- **XPT2046 Datasheet（2007.5）`DIGITAL INPUT/OUTPUT`**: `VOH` Min `IOVDD×0.8`、条件`IOH=-250µA`
-  （同様に新たに読み取った）
-
-**ESP32側の`VIH`（受信側のしきい値）と突き合わせる。**ESP32の`VIH` ≥ 0.75×VDDであり
-（`起動時状態を確定させる外部pull`節の一次資料）、rail上限3.366 Vのとき`VIH`min = **2.5245 V**、
-rail下限3.234 Vのとき`VIH`min = **2.4255 V**である（ESP32とDISP-01は同一rail上にあるため、
-実際にはこの2値の間でrail電圧に応じて連動して動く）。
-
-**2通りのlogic供給nodeで場合分けする。**
-
-| logic供給node | `VDDI`（module側供給電圧） | `VOH`min（`0.8×VDDI`） | ESP32`VIH`minとの余裕 |
-|---|---|---|---|
-| `VCC`直結（rail電圧そのまま） | 3.234–3.366 V | 2.587–2.693 V | **約160–170 mVの余裕がある**（railの両端で確認。ESP32の`VIH`もrailに連動するため） |
-| `U1`出力経由（dropout、約2.99 V） | 約2.99 V（`power-budget.md`導出値、実測値ではない） | **約2.392 V** | **不足する**（ESP32`VIH`min 2.4255–2.5245 Vに対し約34–133 mV不足。ESP32が`VOH`をLowと誤読しうる） |
-
-**したがって、計算だけではこの項目を閉じられない。**`VCC`直結なら余裕があるが、`U1`出力経由なら
-datasheetの保証値どうしを突き合わせただけで不足が出る。**答えはlogic供給nodeがどちらであるかに
-懸かっており、それこそが上表の非通電追跡（`U1`出力側の脚とcontroller IC電源pinの導通）が
-判定しようとしているものである。**この追跡が成功すれば、上の表のどちらの行を採るかが決まり、
-`VCC`直結ならこの項目は計算で達成にできる。**追跡が失敗する場合（部品サイズの理由で）、
-この項目は`TBD`のまま残り、通電を伴う実測（`U1`出力またはcontroller IC`VDDI`pinの電圧測定）が
-必要になる。**なお、ESP32からmoduleへの向き（`SCLK`／`MOSI`／`CS`／`DC`／`RST`）は、
-`VDDI`がどちらの値でもESP32の`VOH`（0.8×VDD以上）がmodule側`VIH`（0.7×`VDDI`以下）を
-十分に上回るため問題にならない（`起動時状態を確定させる外部pull`節の`Rmax`計算とは別に、
-この方向の余裕はどちらのnode想定でも成立する）。**余裕が不足しうるのはmoduleからESP32への
-向き（touch controllerの`DOUT`／`PENIRQ`等）だけである。**
-
-**この場合に要ること。**非通電の追跡で解決しない場合、残る手段は通電を伴う実測
-（controller ICのVDD pinの電圧を実際に測る）であり、これは`#2`本文の範囲（非通電）を超える。
-**通電を伴う実際のlogic動作確認（SPI通信が実際に成立するか）は、そもそもこの項目の範囲外であり、
-LCD bring-up（[#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)）で行う**
-（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Data／command動作`行にも同じ切り分けが
-すでに書かれている）。
-
-## 初回bring-upの範囲
-
-**[#2][issue-2]の受け入れ条件7件目
-「最初のbring-up範囲について未解決GPIOがない」は、範囲の定義を要する。**
-2026-09-06に、初回bring-upの範囲を次のとおり定義した（設計判断）。
-
-**含める。**ESP32単体を、PCのUSB経由（`power-budget.md`の段階B-1）で給電し、
-`信号inventory`に列挙したすべての信号へGPIOを割り当て、起動時stateとpull方向を確定させること。
-
-**含めない。**
-
-- **`#247`が止めているPi→ESP32のUSB OTG給電（案A、段階C）。**GPIO割り当てとは無関係な
-  電源topologyの問題であり、servoのPWM制御用信号にもLCD／sensor用信号にも影響しない。
-- **servoの実actuator動作（torque出力）。**これは`servo-safety-limits.md`の
-  `サーボ出力を有効化してよい条件`gateが扱う範囲であり、GPIO割り当ての完了条件ではない。
-
-**この定義の下で判定する。**`信号inventory`のすべての行（LCD、touch、accelerometer、
-environment sensor、servo、ADC測定、UART）にGPIO番号が入っており、GPIO番号が空欄または
-`TBD`の信号は無い。**したがってこの範囲では未解決GPIOが無い。**未確定が残るのは個々の属性
-（`LCD-BL`の実装、I2C bus容量`Cb`、`ACCEL`／`ENV`のaddress配線）であり、これらはGPIO割り当て
-そのものではなく、別のTBD（`HW-TBD-004`／`005`／`024`／`026`／`027`／`032`）が個別に追跡する。
-
-## Firmwareとの同期
-
-割り当てを承認した後、次を行う。
-
-1. 配線revisionへ識別子を付ける。
-2. 一致するfirmware board configuration IDを追加する。
-3. `firmware/esp32`内でpinを一元管理する。
-4. 起動時にboard configuration IDを出力する。
-5. 可能であれば、重複割り当てに対する起動checkを追加する。
-6. GPIOを変更するPull Requestでは、この文書の更新を必須にする。
-
-## Revision履歴
-
-従来のRevision履歴は[現在の判断への入口](#現在の判断への入口)のリンクから読める。重複した33も含め再採番しない。
-今後は手動連番を追加せず、GitのcommitとIssue／PRで版を識別する。配線revisionとfirmware設定IDは
-[Firmwareとの同期](#firmwareとの同期)のとおり維持する。
-
-[gpio-assignment-history-e7ee26e-revision履歴]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md#revision履歴
-[hardware-bom-history-bfab51e-revision履歴]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴
-[hardware-safety-policy-af99345-5項目以外の扱い]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/af993458d7e19d9e4b5b2c5a6b171755243252c1/docs/governance/hardware-safety-policy.md#5項目以外の扱い
-[issue-472]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/472
-[issue-2]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/2
-[issue-15]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/15
-[issue-22]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22
-[issue-514]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514
-[issue-487]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487
-[issue-14]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/14
-[issue-446]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446
-[issue-446-c5863027108]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
-[issue-803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
-[issue-461]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461
+[experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
+[wiring-table]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
 [issue-445]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445
+[issue-446-c5863027108]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
+[issue-446-c5863142360]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360
+[issue-514]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514
+[issue-803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
