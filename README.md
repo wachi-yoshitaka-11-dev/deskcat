@@ -67,7 +67,7 @@ workspaceの判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/is
 1. [AGENTS.md](AGENTS.md)を読む。
 2. [Governance一覧](docs/governance/README.md)を読む。
 3. [ハードウェアTBD一覧](docs/hardware/tbd-register.md)を確認する。
-4. 組込み設計とbring-upには[マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)を使う。
+4. bring-upの手順とMVPの動きには[マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)を使う。
 5. [ESP32–Pi protocol draft](docs/protocol/esp32-pi-protocol.md)を読む。
 6. 現在の端末の[開発profile](docs/toolchains/machine-profiles.md)を選ぶ。
 

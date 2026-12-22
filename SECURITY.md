@@ -51,4 +51,4 @@ DeskCatは、対応対象となるfirmwareまたはhost softwareのversionをま
 3. logと外部serviceの活動を確認する。
 4. 履歴cleanupは別作業として調整する。
 
-実際の秘密情報をIssue、pull request、test fixture、serial log、AI promptへ送らない。
+実際の秘密情報をIssue、pull request、test fixture、serial log、crash dump、CI log、AI promptへ送らない。
