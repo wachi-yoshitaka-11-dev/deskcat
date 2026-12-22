@@ -6,8 +6,10 @@ interactive editors, browser posts, and other clients need the manual command.
 Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
 early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
 in `command_line.unreadable_command_reason`).
-For commands that also run without text, every argument word is scanned, and the user is asked
-about spellings that cannot be checked (`_uncheckable`).
+Every argument word of every gh call is scanned. Calls outside `POST_COMMANDS` and `gh api` are
+checked by their argument words only; the contents of files passed to them are not scanned.
+For commands that also run without text, the user is asked about spellings that cannot be checked
+(`_uncheckable`).
 """
 
 import json
@@ -22,7 +24,7 @@ from lib.publication_guard import ScanError, load_config, read_text, scan_text  
 
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-# 文を渡さなくても走る command。option を読み解かず、引数の語をすべて走査する。
+# 文を渡さなくても走る command。option を読み解かず、引数の語の走査だけで見る。
 OPTIONAL_TEXT_COMMANDS = {
     ("pr", "merge"),
     ("issue", "close"), ("issue", "reopen"), ("pr", "close"), ("pr", "reopen"),
@@ -148,6 +150,7 @@ def _every_word(args: list[str]) -> list[str]:
 
 
 def _texts(args: list[str]) -> list[str] | None:
+    """引数の語のほかに走査する文を返す。help の表示だけなら `None`。"""
     args = list(command_line.skip_global_options(args, "gh"))
     hidden = command_line.gh_misplaced_option_hides(args, tuple(sorted(POST_COMMANDS)) + (("api",),))
     if hidden:
@@ -159,16 +162,16 @@ def _texts(args: list[str]) -> list[str] | None:
             return None
         if head in OPTIONAL_TEXT_COMMANDS:
             text = _body_file(args[2:]) if head[1] == "merge" else None
-            return _every_word(args[2:]) + ([text] if text is not None else [])
+            return [text] if text is not None else []
         body = _body(args[2:])
         title = _option(args[2:], "--title", "-t") if head[1] in ("create", "edit") else None
         if title is not None:
             title = _literal(title)
         if head == ("pr", "review") and body is None and "--approve" in args[2:]:
-            return None
+            return []
         if body is None and (head[1] != "edit" or title is None):
             if head[1] == "edit":
-                return None  # Metadata-only edit; no text is supplied.
+                return []  # Metadata-only edit; no text is supplied.
             if any(value in HELP_OPTIONS for value in args[2:]):
                 raise ScanError("--help/-h was not read as help because other options or shell "
                                 "syntax are present; run `gh " + " ".join(head) + " --help` alone")
@@ -181,11 +184,11 @@ def _texts(args: list[str]) -> list[str] | None:
         method = _option(args[1:], "--method", "-X")
         if method and method.upper() in ("POST", "PUT", "PATCH"):
             raise ScanError("API write payload cannot be inspected")
-    return None
+    return []
 
 
 def _uncheckable(args: list[str]) -> str | None:
-    """引数の語をすべて走査する command に、確かめられない書き方があれば、人に聞く理由を返す。"""
+    """`OPTIONAL_TEXT_COMMANDS` の呼び出しに、確かめられない書き方があれば、人に聞く理由を返す。"""
     args = command_line.skip_global_options(args, "gh")
     head = command_line.gh_command_head(args)
     if head not in OPTIONAL_TEXT_COMMANDS:
@@ -224,7 +227,7 @@ def main() -> int:
                   (f"{len(config.entries)} local entries checked."
                    if config.present else "local names, emails, SSIDs and identifiers NOT checked (local configuration absent)."),
                   file=sys.stderr)
-            for value in texts:
+            for value in texts + _every_word(args):
                 findings = scan_text(value, config)
                 if findings:
                     deny("Publication scan blocked GitHub text: " + findings[0].category +

@@ -531,6 +531,27 @@ class PublicationEntrypoints(unittest.TestCase):
                 else:
                     self.assertIn(f'"permissionDecision": "{decision}"', result.stdout)
 
+    def test_claude_hook_scans_the_arguments_of_every_call(self):
+        """どの gh の呼び出しでも、引数の語に値があれば止め、無ければ通す。"""
+        for text in (private_address(), mailbox("person"), "token" + ": " + "x" * 12):
+            for command in (f'gh sample run "{text}"', f'gh sample run --option "{text}"',
+                            f'gh sample run --option="{text}"', f'gh sample "{text}"',
+                            f'gh issue comment 5 --body safe --option "{text}"',
+                            f'gh issue edit 5 --option "{text}"', f'gh pr review 5 --approve --option "{text}"',
+                            f'gh pr merge 5 --option "{text}"', f'gh api sample --option "{text}"'):
+                with self.subTest(command=command):
+                    result = self._hook(command)
+                    self.assertIn('"permissionDecision": "deny"', result.stdout)
+                    self.assertIn("Publication scan blocked GitHub text", result.stdout)
+                    self.assertNotIn(text, result.stdout + result.stderr)
+        # 値が無ければ、展開される字や読めない file を理由に止めない。
+        for command in ("gh sample run", 'gh sample list --search "$WORD"', "gh sample run --file /missing/file",
+                        "gh sample run -", "gh sample --help", "gh api sample", "gh"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()
