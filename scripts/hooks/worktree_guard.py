@@ -46,7 +46,7 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 
 **判定は字句と`git status`だけで行う。**shellの意味論は再現しない。
 `command_line.py`が取れない範囲（alias、`xargs`経由等）はここでも取れない。
-`cd`で移動した先のpathも取れない（`_is_clean_tree`）。
+**同じcommandに`cd`か`pushd`があれば、treeの状態を見ずにaskする。**移動先も順番も読み解かない。
 
 **`git status`には`--no-optional-locks`を付ける。**素の`git status`は既定で
 indexをrefreshし、`.git/index`を書く（2026-09-16実測。mtimeを変えたfileがある
@@ -120,6 +120,9 @@ PATHSPEC_FROM_FILE = "--pathspec-from-file"
 # **位置は見ない。**引数のどこかに`-h`という語があれば検査ごと飛ばす
 # （**字句だけで値と区別する手立てが無い。**）
 HELP_OPTIONS = ("--help", "-h")
+
+# 作業treeを移るcommand。同じcommandにあれば、どのtreeを捨てるかを決められない。
+MOVE_COMMANDS = ("cd", "pushd")
 
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
 WHOLE_TREE = ()
@@ -337,9 +340,8 @@ def _is_clean_tree(prefix, paths):
     `git --bare status`のように`status`が受け付けない組み合わせでは実行が失敗し、
     **「確認できなかった」側のaskになる**（通す側へは倒れない）。
 
-    **それでも、pathspecはhookのcwdからの相対で解決される。**
-    `cd other && git restore x`のようにcommandの中で移動した場合、ここで見るpathは
-    実際の対象と違う。**別のtreeを見て「汚れていない」と読みうる。**
+    **pathspecはhookのcwdからの相対で解決される。**commandの中で移動する形は、
+    `_check`が先にaskする。
     """
     arguments = list(prefix) + [
         "--no-optional-locks", "status", "--porcelain", "--untracked-files=no",
@@ -368,7 +370,7 @@ def _reason(form, changes):
     )
 
 
-def _check(prefix, subcommand, args):
+def _check(prefix, subcommand, args, moved):
     plan = _plan(subcommand, args)
     if plan is None:
         return
@@ -382,6 +384,13 @@ def _check(prefix, subcommand, args):
             "作業treeの状態を見ていない。**消してよいかを`git clean -n`で"
             "確かめてから実行する。"
             f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
+        )
+    if moved:
+        _ask(
+            f"`{form}`は未commitの変更を捨てるが、同じcommandに`cd`か`pushd`があり、"
+            "移った先の作業treeは確かめていない。"
+            " 捨ててよいかを人が確かめる。移動せずに`git -C <path>`で書けば、"
+            "その作業treeの状態を見て判定する。"
         )
     targets = [path for path in paths if not _is_generated(path)]
     if paths and not targets:
@@ -411,6 +420,7 @@ def main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
+    moved = any(command_line.invocations(command, name) for name in MOVE_COMMANDS)
     for args in command_line.invocations(command, "git"):
         remaining = command_line.skip_global_options(args, "git")
         if not remaining:
@@ -419,7 +429,7 @@ def main():
             continue
         # 読み飛ばしたglobal option（`git -C <path>`）は、状態を見るときにも要る。
         prefix = args[:len(args) - len(remaining)]
-        _check(prefix, remaining[0], remaining[1:])
+        _check(prefix, remaining[0], remaining[1:], moved)
     return 0
 
 

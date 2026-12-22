@@ -2285,6 +2285,30 @@ class WorktreeGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertAsked(command)
 
+    def test_a_discard_with_a_directory_change_is_asked(self):
+        """同じcommandに`cd`か`pushd`があれば、treeの状態を見ずにaskする。"""
+        for command in (
+            "cd other && git reset --hard",
+            "cd other; git restore note.md",
+            "cd other\ngit checkout -- note.md",
+            "pushd other && git checkout -f main",
+            "if cd other; then git reset --hard; fi",
+            "cd other && git -C . reset --hard",
+            "cd other && git restore pages/assets-manifest.json",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`cd`か`pushd`")
+        for command in (
+            "cd other && git status",
+            "cd other && git reset --soft HEAD~1",
+            "cd other && git restore --staged note.md",
+            "cd other && git clean -n",
+            "cd other && git reset --help",
+            "echo cd other && git reset --hard",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
     def test_reset_hard_with_a_clean_tree_is_allowed(self):
         """**汚れていなければ失うものが無い。**
 
