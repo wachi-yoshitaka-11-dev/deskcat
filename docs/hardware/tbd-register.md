@@ -216,63 +216,19 @@
 
 ## 対応Issue列
 
-`対応Issue`列は、その`TBD`を**解消する作業Issue**を指す。台帳を見た人が
-「この`TBD`を解くのはどのIssueか」を判断できるようにするための列である。
+`対応Issue`列には、その`TBD`を**解消する側**のIssueだけを書く。解けるのを待っている側は書かない（`妨げる対象`列と各Issueの依存関係が表す）。同じIssue番号が両方の列に現れたら、どちらかが誤りである。
 
-逆方向（Issue → TBD）は、[#65](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/65)で
-[#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)と[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)の本文へ対応表を追加した。
-**この2件以外のIssue本文には対応表が無い。**2026-11-23に起票した[#801](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801)・[#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802)・[#803](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803)・[#804](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/804)の本文は、この列でそのIssueを指す行を、表でなく本文の記述で示す。それ以外のIssueでは、この列が両方向を辿れる唯一の起点である行が多い。
+- 解消するかどうかは、その行の`必要な根拠`列が求める作業を範囲に含むかで判定する。Issueの題名や扱う領域の近さで決めない。
+- 複数のIssueに跨るときは、主従を付けずに**すべて**列挙する。どれか一つが解決しても行はcloseしない。
+- 行を追加するときに、この列も同時に埋める。対応Issueが無い行は`なし（未起票）`と書き、空欄にしない。
+- **Issueがcloseされていても、その`TBD`が解決済みであることを意味しない。**この列のIssueがcloseされたら、[解決手順](#解決手順)の1〜8を満たしたかを確認する。満たしていなければ行と列の記載を残し、残作業を担うIssueが無くなったなら、起票してこの列へ追加する。
+- 本文から`TBD`の字が消えても、行を自動でcloseしない。
 
-### 記載規則
-
-| 場面 | 書き方 |
-|---|---|
-| 対応Issueが1件 | `[#N](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/N)` |
-| 複数Issueに跨る | 該当Issueを`、`で区切って**すべて**列挙する。**主従を付けない。**どれか一つが解決しても行はcloseしない |
-| 対応Issueが無い | `なし（未起票）`と書く。**空欄にしない。**空欄では「未記入」と「対応Issueが無い」を区別できない |
-
-書くのは**解消する側**のIssueだけである。その`TBD`が解けるのを待っている側のIssueは書かない。
-両方を書くと列が依存関係の写しになり、「どれを進めれば解けるか」が読めなくなる。
-待っている側は`妨げる対象`列と各Issueの依存関係が表す。
-
-**同じIssue番号が`妨げる対象`と`対応Issue`の両方に現れたら、どちらかが誤りである。**
-待っている側が解消する側を兼ねることはない。
-
-どのIssueが解消するかは、**その行の`必要な根拠`列が求める作業を範囲に含むか**で判定する。
-Issueの題名や扱う領域の近さで決めない。たとえば`HW-TBD-019`の根拠は
-「無負荷でのPWM測定＋起動時glitch確認」であり、これを範囲に持つのは
-[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)である。
-[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)は同じ状態を**検証する**側であって、値を決める側ではない。
-
-行を追加するときは、この列も同時に埋める。埋められないなら`なし（未起票）`とし、
-下の一覧へ加える。
-
-### closeしたIssue番号の扱い
-
-**Issueがcloseされていても、その`TBD`が解決済みであることを意味しない。**
-台帳の行のcloseは[解決手順](#解決手順)の1〜8による別の判定であり、Issueのcloseとは一致しない。
-Issueは受け入れ条件を満たせばcloseされるが、`TBD`は根拠の記録、正本文書への反映、
-関連Issueのblocked解除まで終えて初めてcloseする。
-
-この列のIssueがcloseされたら次を行う。**列の記載は消さない。**
-
-1. [解決手順](#解決手順)の1〜8を満たしたかを確認する
-2. 満たしていれば[解決済み項目](#解決済み項目)へ移す
-3. 満たしていなければ行を残す。残作業を担うIssueが無くなったなら、起票してこの列へ追加する
-
-### 対応Issueが無い行
-
-| 行 | 対応Issueが無い理由 |
-|---|---|
-| HW-TBD-041 | 2026-11-30に[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)で登録した。#862 は試験を止める側であり、値を得る作業は範囲に持たない。その作業を範囲に持つIssueはまだ無い |
-| HW-TBD-042 | 2026-12-07に[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)で登録した。#996 は前提の食い違いを直して`TBD`として記録する側であり、値を得る作業もfirmwareの変更も範囲に持たない。その作業を範囲に持つIssueはまだ無い |
-| なし（2026-11-23の時点） | 2026-11-23に、閉じたIssueだけを指していた行と`なし（未起票）`の行のすべてへ、残りを受け持つIssueを起票して足した |
-
-2026-11-23まで`HW-TBD-014`がここにあった（transport testを受け入れ条件に持つIssueが無かった）。同日に[#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802)を起票して列へ足した。
+`HW-TBD-041`を登録した[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)は、値を得る作業を範囲に持たない。`HW-TBD-042`を登録した[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)は、値を得る作業もfirmwareの変更も範囲に持たない。
 
 ## Owner列
 
-`Owner`列は、**その行に残っている行為を誰が行うかを示す。****「誰が中身を決めるか」を示す列ではない。**
+`Owner`列は、**その行に残っている行為を誰が行うかを示す。**誰が中身を決めるか、提案を誰が出すかは示さない。提案はどの行でもAIが出し、承認は人間が行う。
 
 | 値 | 意味 |
 |---|---|
@@ -280,39 +236,18 @@ Issueは受け入れ条件を満たせばcloseされるが、`TBD`は根拠の�
 | `Joint` | 人間しかできない行為と、机上で閉じる行為の両方が残っている |
 | `AI` | 机上で閉じる行為だけが残っている（一次資料の読み取り、導出、値・方式・要否の提案） |
 
-**この列は、提案を誰が出すかを示さない。****提案はAIが出し、承認は人間が行う。**
-これはどの行でも同じであるため、列では区別しない。
-
-`Owner: Human`は「人間が値を決める」ではなく、「**人間が手を動かさないと先へ進まない**」を意味する。
-**`Owner`を、AIが提案を出さない理由として引用しない。**AIが提案を出さない理由になるのは、
-一次資料が無いこと（[AGENTS.md](../../AGENTS.md) 推測禁止）と、実測が要ることだけである。
-
-**この定義は2026-09-07に置いた。****それ以前に各行へ付けた値は、この定義に照らして付けたものではない。**
-各行の値は、その行の`対応Issue`を進めるときに、残っている行為を読み直して合わせる。
+**`Owner`を、AIが提案を出さない理由として引用しない。**AIが提案を出さない理由になるのは、一次資料が無いこと（[AGENTS.md](../../AGENTS.md) 推測禁止）と、実測が要ることだけである。
+2026-09-07より前に付けた値は、この定義に照らして付けたものではない。その行の`対応Issue`を進めるときに、残っている行為を読み直して合わせる。
 
 ## 登録範囲
-
-`status:blocked`判定の根拠は、**この台帳と[Protocol TBD register](../protocol/esp32-pi-protocol.md#13-未決定事項)の和集合**である。
-どちらか一方だけを見ると、もう一方の未解決項目がgateを素通りする。
-
-台帳に無い未確定事項は着手可否のgateを素通りするため、次を守る。
 
 - 正本文書の本文に`TBD`と書いた安全・電気・機械項目は、必ずこの台帳へ行を追加する。表の`TBD`セルだけで管理しない。
 - 追加した行から、値を確定させる正本文書へリンクする。
 - Protocol側の未決事項は`PROTO-TBD-*`で管理し、ここでは行を重複させない。
-  **ただしIssueのblocked判定では、`PROTO-TBD-*`も同じ強さで扱う。**
-  行を重複させないのは記述の重複を避けるためであり、gateの対象から外す意味ではない。
 
-Issueの着手可否を判断するときは、次の両方を確認する。
-
-1. この台帳の`HW-TBD-*`で、そのIssueを妨げる行が解決済みか
-2. Protocol側の`PROTO-TBD-*`で、そのIssueを妨げる行が解決済みか
-
-protocol実装Issue（M2系）は、hardware側TBDが未解決でも`PROTO-TBD-*`だけで
-blockedになりうる。逆にhardware Issueが`PROTO-TBD-*`でblockedになることもある。
+Issueの着手可否（`status:blocked`）は、**この台帳の`HW-TBD-*`と[Protocol TBD register](../protocol/esp32-pi-protocol.md#13-未決定事項)の`PROTO-TBD-*`の両方**で、そのIssueを妨げる行が解決済みかを確認して判断する。両者は同じ強さで扱う。
 
 両方に関係する項目は、片方を正、もう片方を参照とする。
-
 正・参照はIDの単位ではなくfieldの単位で決める。片方が解決しても、もう片方を自動でcloseしない。
 
 | このIDの正 | 対応するprotocol側ID | field単位の正 |
@@ -325,8 +260,7 @@ blockedになりうる。逆にhardware Issueが`PROTO-TBD-*`でblockedになる
 
 ### HW-TBD-027の証拠契約
 
-**closeに必要な記録をここで一意に定める。**「実装した」「測ってLowだった」という主張だけでは
-closeしない。次の4点がすべて揃うまでOpenとする。
+「実装した」「測ってLowだった」という主張だけではcloseしない。次の4点がすべて揃うまでOpenとする。
 
 | # | 条件 | 記録先 | 記録する内容 |
 |---|---|---|---|
@@ -337,26 +271,18 @@ closeしない。次の4点がすべて揃うまでOpenとする。
 
 測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**
 
-- **servoを接続せず**、servo電源も投入しない状態で測る。servo側の入力が並列に入ると、
-  pull-downだけの効果を分離できない
-- **ESP32をresetに保持した状態**で測る。GPIO27がhigh-Zになるのはこの区間であり、
-  通常起動後の測定では何も確認したことにならない
+- **servoを接続せず**、servo電源も投入しない状態で測る。servo側の入力が並列に入ると、pull-downだけの効果を分離できない
+- **ESP32をresetに保持した状態**で測る。GPIO27がhigh-Zになるのはこの区間であり、通常起動後の測定では何も確認したことにならない
 - 測定点は`SERVO-PWM`の信号線とGNDの間である
 
-**判定閾値は`HW-TBD-026`が決まるまで確定しない。**「Lowである」と言うには、SG90が
-Lowと解釈する電圧の上限が要る。それは`HW-TBD-026`の`制御logic要件`である。
-**したがって`HW-TBD-027`は`HW-TBD-026`より先にcloseできない。**測定値だけを記録して
-「Lowだった」と結論しない。
+**判定閾値は`HW-TBD-026`の`制御logic要件`（SG90がLowと解釈する電圧の上限）が決まるまで確定しない。したがって`HW-TBD-027`は`HW-TBD-026`より先にcloseできない。**測定値だけを記録して「Lowだった」と結論しない。
 
 ### HW-TBD-020のfield単位の正
 
-`HW-TBD-020`は対象fieldが多いため、field単位で正を一つだけ定める。
-二つの文書が同じfieldの正を名乗ると、片方だけを見た判断が起きる。
-
-分担の原則は次のとおり。**[servo-safety-limits](servo-safety-limits.md)は安全要件と
-有効化ゲートの正本**（何を満たすべきか、検知したら何をするか）であり、
+`HW-TBD-020`は、field単位で正を一つだけ定める。
+**[servo-safety-limits](servo-safety-limits.md)は安全要件と有効化ゲートの正本**（何を満たすべきか、検知したら何をするか）であり、
 **この台帳は実測値の正本**（しきい値、時間、上限の数値）である。
-正でない側は evidence 及び参照として扱い、値や要件をそこで確定しない。
+正でない側はevidence及び参照として扱い、値や要件をそこで確定しない。
 
 | Field | 正 | もう一方の役割 |
 |---|---|---|
@@ -376,7 +302,6 @@ Lowと解釈する電圧の上限が要る。それは`HW-TBD-026`の`制御logi
 
 HW-TBD-017は、heartbeat方式とloss timeoutの両方が確定するまでcloseしない。
 HW-TBD-018は、fail-safe sequenceとrecovery／reconnect動作の両方が確定するまでcloseしない。
-片方だけでcloseすると、残る一方が持ち主のないままサーボ出力のgateを素通りする。
 
 `HW-TBD-020`は、上表の**全field**について、正本へ確定した要件または値、根拠へのlink、
 適用条件、review結果がfield単位で記録されるまでcloseしない。さらに、対応する
@@ -385,269 +310,13 @@ Protocolの未決定事項表からすべて削除され、Revision履歴に解�
 残ることを必要とする。一つでもfieldのevidenceまたは対応Protocol TBDが欠ける場合は、
 `HW-TBD-020`を未解決のまま保ち、サーボ出力の有効化gateを開かない。
 
-**`HW-TBD-017`・`HW-TBD-018`・`HW-TBD-019`・`HW-TBD-020`の4つがすべてcloseしたら、
-[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)を見直す。**
-同Issueのモデル検査の決定は「状態機械の遷移が未確定であること」を理由にモデル検査を見送っている。
-**4つのcloseが意味するのは、その決定が再検討の起点として挙げた条件が揃ったことである。
-決定が自動的に反転するわけではない。**判断そのものは同Issueが持つ。
-
-**この段落を`HW-TBD-020`の節へ置いたのは、close条件の散文が`017`・`018`・`020`とも
-この節に集まっているためである。**見出しは`020`だけを名指ししているが、**見直しの対象は4件である。**
-とくに`019`は、この節にclose条件の散文を持たない。**4件から外さない。**
-同項目が扱うサーボ出力状態を状態機械の遷移として数えるのは**元の決定（モデル検査の見送り）の起案者の読みである**
-（この台帳は同項目を遷移とは書いていない）。その範囲は
-[未解決項目](#未解決項目)の`HW-TBD-019`の行が持ち、**同行の`必要な根拠`欄が「正本:」として指す
-[起動時とdriver故障時の動作](servo-safety-limits.md#起動時とdriver故障時の動作)が最終的な正本である**
-（`reset後`の限定はそちらにある）。**ここへ写さない。**
-
-**再検討の条件の正本は[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)側である。**この段落が持つのは、同Issueの決定理由の一文、
-見直しの起点となるID 4件、それが何を意味しないかの注意、`019`を外さないための注意、
-`019`を遷移と数えるのが元の決定の起案者の読みであることの断り、範囲の参照先、
-この節へ置いた理由、および正本がどちらにあるかの明示である。
-**各TBDのclose条件も、再検討の可否の判断も、ここへ複製しない。**
-
-関連する安全要件は[Servo Safety Limits](servo-safety-limits.md)を参照する。
-
-## 本文との照合手順
-
-台帳に行が無い`TBD`はgateを素通りするため、正本文書の本文と台帳を全数照合する。
-手順は再実行できる形で残し、**使用したpatternそのものをreviewの対象とする。**
-過去に狭いpatternで「0件」と誤報告した例がある（[hardware-bom.md](hardware-bom.md)の[Revision 19](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)。
-3語から9語へ広げて5件の漏れが出た）。
-
-### 対象範囲
-
-| 区分 | 対象 |
-|---|---|
-| 対象 | `docs/hardware/`配下、`docs/toolchains/` |
-| 対象外 | `docs/toolchains/version-records/`、Issue本文 |
-
-version-recordは実施時点のsnapshotであり、遡って改変しない。
-`docs/protocol/`の未決事項は`PROTO-TBD-*`として別に管理するため、この照合には含めない
-（[登録範囲](#登録範囲)を参照）。**protocol側の全数照合はまだ実施していない。**
-
-### 抽出command
-
-```bash
-# 1) 対象範囲の全出現
-grep -rn "TBD" docs/hardware docs/toolchains \
-  --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md
-
-# 2) 識別子参照を除いた「本文のTBD」
-grep -rnE "TBD" docs/hardware docs/toolchains \
-  --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md \
-  | grep -vE "(HW|PROTO)-TBD-[0-9]{3}"
-```
-
-**この台帳自身を`--exclude`で外している。**台帳の`TBD`は行の識別子か、この節のような
-自己言及であり、いずれも登録対象ではない。外さないと、この節を書き足すだけで件数が動き、
-前回と比較できなくなる。台帳の行そのものは、定義上すでに登録済みである。
-
-**command 2)は行単位で除外するため、識別子と本文の`TBD`が同じ行にあると本文側も落ちる。**
-1)と2)の差分（識別子を含む行）を必ず開き、**その行の識別子が、同じ行の`TBD`を
-指しているか**を確認する。指していなければ登録漏れである。この確認を省くと、
-表の1行に複数の`TBD`セルがある文書で漏れが出る。
-
-差分は次の2つに分かれる。目視が要るのは後者だけである。
-
-1. 行に現れる`TBD`が**識別子だけ**の行。本文の`TBD`を含まないため、落ちるものが無い
-2. 識別子を除いても`TBD`が残る行。**この行を開いて、識別子が同じ行の`TBD`の登録先かを確かめる**
-
-2 の絞り込みは次で行う。「TBD台帳」という台帳名も識別子と同じ扱いで外す。
-
-```bash
-grep -rnE "TBD" docs/hardware docs/toolchains \
-  --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md \
-  | grep -E "(HW|PROTO)-TBD-[0-9]{3}" \
-  | sed -E 's/(HW|PROTO)-TBD-[0-9]{3}//g; s/TBD ?台帳|TBD register//g' \
-  | grep "TBD"
-```
-
-### 区別の基準
-
-`TBD`という語は、識別子としても、説明文中の「未確定である」という語としても使われる。
-**数える前に次の3段で区別する。**
-
-1. **識別子**: `HW-TBD-\d{3}`／`PROTO-TBD-\d{3}`の一部。台帳行への参照であり、新規登録の対象ではない。上のcommand 2)で機械的に除く
-2. **本文の`TBD`**: 値または判断が未確定であることを示す記述。表のセル、箇条書き、散文を問わない
-3. 2 のうち**安全・電気・機械項目**、および**下記の識別項目**に当たるものだけが登録対象である
-
-**識別項目とは、正本文書が確定条件として挙げている部品・chipの同定である。**安全・電気・機械の
-どれにも当たらないが、**満たされないと正本文書が状態を上げられない**ため追跡する。
-`HW-TBD-031`（ESP32 chipの識別。**登録時の要件は「chipの刻印」であり、2026-08-15に書き換えた**）が
-これに当たり、[ESP32 Rust Toolchain](../toolchains/esp32-rust-toolchain.md)が
-`検証済み`ではなく`build検証済み`にとどまっていた理由の一方であった。
-**2026-08-20に満たされ、同文書は`検証済み`へ昇格した**（`esptool` 4.12.0が`ESP32-D0WD`を報告した）。
-**この行は解決手順を通して2026-08-25にcloseした。**登録対象としての性質（識別項目）は変わらない。
-**この段を明記するまで、031は基準3のどれにも当てはまらないまま登録されていた**
-（2026-08-11の全数分類で登録し、[PR #105](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/105)のreviewで基準側の不足を指摘されて補った）。
-`HW-TBD-001`〜`005`も同じ性質を持つが、いずれもGPIO割り当てや給電経路という
-電気項目を直接blockするため、基準3の1つ目で拾えている。
-
-3 に当たらないものは対象外とし、**1件ごとに理由を残す。**次の類型が繰り返し現れる。
-
-| 類型 | 例 | 対象外とする理由 |
-|---|---|---|
-| **この台帳の名前** | 「TBD台帳」「TBD register」 | 識別子と同じく台帳への参照である。**command 2)の正規表現では除けないため、目視で分ける** |
-| 規則文 | 「不明値は`TBD`とする」「識別情報が`TBD`の間はdriver開発を開始しない」 | 特定の未確定値を指していない |
-| 凡例 | [toolchains/README.md](../toolchains/README.md)の状態ラベル表の`TBD`行 | 語の定義であり、未確定値ではない |
-| Revision履歴 | 「実GPIO割り当てはすべて引き続きTBD」 | 過去時点の記録であり、現在の未確定を表さない |
-| firmwareまたは文書運用の項目 | `Firmware board configuration ID`、公式文書欄の`TBD` | 安全・電気・機械項目ではない |
-| 既存行が包含するtemplateの空欄 | [sensor-datasheet-notes.md](sensor-datasheet-notes.md)の未記入セル | module単位で`HW-TBD-002`〜`004`が既に追跡している。cell単位の行を追加しない |
-
-**この基準は`TBD`という語だけを見る。**「未選定」「未決定」「未購入」のように、
-`TBD`以外の語で書かれた未確定は上のcommandに掛からない。実際、`HW-TBD-027`は
-`TBD`セル（公式文書欄）ではなく同じ行の「未購入・未選定」から登録した（**この記述は2026-08-15に「一部入手済み・未選定」へ訂正した。訂正後も`TBD`の語は無く、この例が成り立たなくなったわけではない**）。
-**`TBD`だけを走査した照合は、この1件を取り落とす。**
-
-### command 3) `TBD`以外の語で書かれた未確定
-
-patternは2群からなる。**群ごとに正本を1つだけ置く。**同じ語の一覧を2箇所に書くと、
-片方だけを広げた状態で「走査した」と言えてしまう。実際に過去、狭いpatternで
-「0件」と誤報告している。
-
-| 群 | 語 | 正本 |
-|---|---|---|
-| A: 調達状態 | `未購入`／`購入`／`発注`／`未選定`／`未確定`／`Required`／`Blocked`／`手配`／`調達` | [hardware-bom.md](hardware-bom.md#購入待ちリスト)の発注前の走査。**この台帳では再定義しない** |
-| B: 検証状態 | `未実装`／`未測定`／`未確認`／`未検証` | **この節。**部品が手元にあっても、実装・測定・確認が済んでいない状態を指す |
-
-**群Bを発注前の走査へ足さない。**あちらの目的は発注漏れの検出であり、`未測定`や`未検証`は
-買う対象を示さない。混ぜると発注時に無関係なhitを読ませることになる。
-
-```bash
-# 群A（正本はhardware-bom.md）と群B（正本はこの節）を合わせて走査する。
-grep -rnE "未購入|購入|発注|未選定|未確定|Required|Blocked|手配|調達|未実装|未測定|未確認|未検証" \
-  docs/hardware docs/toolchains \
-  --include="*.md" --exclude-dir=version-records --exclude=tbd-register.md
-```
-
-**このcommandはtracked Markdownしか見ない。**GitHubのIssue本文・Pull Request本文・
-commentはどの引数にも入らず、台帳への登録漏れを生む経路になっていた
-（[#289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/289)）。群A（調達状態）だけを
-GitHub側へ広げる報告専用の補助scriptが`scripts/scan_procurement_mentions.py`にある。
-**このcommandを代替しない。**群Bを含まず、判定も止めず、tracked Markdown側は
-引き続きこのcommandで走査する。
-
-```bash
-python3 scripts/scan_procurement_mentions.py --owner wachi-yoshitaka-11-dev --repo deskcat
-```
-
-**発注前の走査とこの command 3) は出力先が違う。**あちらは`購入待ちリスト`への計上漏れを探し、
-こちらは台帳への**登録**漏れを探す。群Aが重なっていても判定は別であるため、
-一方を実施したことをもって他方を済ませたとしない。
-
-hitは[区別の基準](#区別の基準)の3段に掛けたうえで、次のいずれかへ分類する。**分類結果は
-[実施記録](#実施記録)へ残す。**
-
-| 分類 | 扱い |
-|---|---|
-| 既存の台帳行が包含する | 行番号を記録し、新規登録しない |
-| 安全・電気・機械の未確定で、包含する行が無い | **新規登録する。**`HW-TBD-027`がこれに当たる |
-| 発注状態のみを表す（部品は決まっており購入していないだけ） | 台帳の対象外。`購入待ちリスト`側で追う |
-| 規則文・凡例・Revision履歴 | 上表の類型と同じ理由で対象外 |
-
-### 逆方向（台帳にあるが本文から`TBD`が消えた行）
-
-本文から`TBD`表記が消えても、台帳行を自動でcloseしない。closeは[解決手順](#解決手順)の1〜8による別の判定である。
-現在該当するのは次の2種で、いずれも**行を残す**と判断した。
-
-| 行 | 状態 | 扱い |
-|---|---|---|
-| `HW-TBD-008` | [gpio-assignment.md](gpio-assignment.md)は全信号へGPIOを割り当て済みで、**GPIO割り当てそのものについての`TBD`表記は残っていない**（同fileに残る`TBD`は`Firmware board configuration ID`とRevision履歴であり、いずれも別件） | 競合checkに未完了項目が残るため行を残す。この事情は同行の状態欄に記載済みである |
-| `HW-TBD-013` | しきい値の正本はこの台帳であり、正本文書側に`TBD`行を持たない | 実測値の正本を台帳側に置く方針（[HW-TBD-020のfield単位の正](#hw-tbd-020のfield単位の正)と同じ構造）に従い、行を残す |
-
-### 実施記録
-
-件数は上のcommandをそのまま実行した値である。
-
-| 照合日 | 1) | 2) | 差分（1−2） | 差分のうち目視した行 | 追加した行 | 実施 |
-|---|---|---|---|---|---|---|
-| 2026-08-10 | 219 | 136 | 83 | 30。**いずれも同じ行の`TBD`を指す識別子であり、漏れ0件**。残る53行は行中の`TBD`が識別子だけで、落ちる本文`TBD`が無い | `HW-TBD-026`〜`HW-TBD-030`（5件） | [#72](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/72) |
-
-読み方を2点補う。`grep -n`が数えるのは**出現回数ではなく行数**であり、1行に複数の`TBD`が
-あっても1と数える。また2)のhitは候補であって登録対象ではない。
-[区別の基準](#区別の基準)で3段に分けたうえで判定する。
-
-件数は照合を実施したcommitに対する値である。文書を変更すれば動くため、
-**次の照合では件数を突き合わせず、commandを再実行して判定する。**
-
-追加した5行の出所は次のとおりである。**どの記述から登録したかを残さないと、次の照合で
-同じ記述を二重登録するか、逆に「既に登録済み」と誤って飛ばす。**
-
-| 行 | 出所 |
-|---|---|
-| `HW-TBD-026` | [servo-safety-limits.md](servo-safety-limits.md#サーボ識別情報)の`サーボ識別情報`表。`制御logic要件`・`PWM周期／rate`・`許容最小／最大pulse`が`TBD` |
-| `HW-TBD-027` | [gpio-assignment.md](gpio-assignment.md#信号inventory)の`SERVO-PWM`行。**`TBD`ではなく「未購入・未選定」**から登録した（**登録時の記述である。同記述は訂正済みで、両文書とも「未購入」とは書いていない**）。[command 3)](#command-3-tbd以外の語で書かれた未確定)を設けた契機である |
-| `HW-TBD-028` | [power-budget.md](power-budget.md#受け入れ条件)の受け入れ条件。電源品質の数値制限が未定義 |
-| `HW-TBD-029` | [power-budget.md](power-budget.md)の`配線・保護表`。local decouplingが`TBD`／`Blocked`（**登録時点の状態。同行は2026-08-12にcloseした**） |
-| `HW-TBD-030` | [power-budget.md](power-budget.md)の`配線・保護表`。逆極性保護が`TBD`／`Blocked`（**登録時点の状態。要否と方式は2026-08-24に人間が承認したが、品番・定格が未確定で、同行は`Blocked`のまま。行もcloseしていない**） |
-
-**2026-08-10の記録は、command 2)の136件をどう分類したかを残していない。**上表の「漏れ0件」は
-差分83行についての判定であり、136件の候補そのものについての判定ではない。
-**2026-08-11に、command 2)の136件とcommand 3)の156件を全件分類した。**内訳を下に残す。
-
-### 2026-08-11の全数分類
-
-commit `52661b9` に対して実行した。**件数は文書を変更すれば動く。**次回は件数を
-突き合わせず、commandを再実行して判定する。
-
-#### command 2)（本文の`TBD`）136件
-
-| 分類 | 件数 | 内訳 |
-|---|---|---|
-| 既存行が包含する（templateの空欄） | 57 | [sensor-datasheet-notes.md](sensor-datasheet-notes.md)の4 module節。`HW-TBD-002`〜`005`がmodule単位で追跡する |
-| 既存行が包含する（安全・電気・機械） | 32 | servo識別情報と駆動条件 7（`HW-TBD-010`／`011`／`026`）、機械組み立て 8（`HW-TBD-010`。`PWM停止時の重力による動作`は`HW-TBD-018`の監視下機械試験）、拘束・過負荷 6（`HW-TBD-020`）、経路部品と定格 6（`HW-TBD-021`／`022`）、負荷表 1（`HW-TBD-024`）、配線・保護表 3（`HW-TBD-009`／`029`／`030`）、受け入れ条件 1（`HW-TBD-028`） |
-| 既存行が包含する（BOMの列） | 9 | `Address／mode`列 4（`HW-TBD-003`／`004`／`005`／`016`）、`Peak電流`列 4（[power-budget.md](power-budget.md#測定計画)の測定計画が包含。段階ごとに`HW-TBD-007`／`021`／`022`でgate済みであり、部品ごとの行を足すと二重管理になる）、`RES-PULL-01` 1（`HW-TBD-027`／`032`） |
-| Revision履歴・履歴的記述 | 13 | 過去時点の記録。「従来は`TBD`／`Blocked`だった」を含む |
-| 規則文 | 12 | 「不明値は`TBD`とする」「`TBD`が残る項目は一般値を使わない」等。特定の未確定値を指していない |
-| 台帳への参照 | 10 | 「追跡は`HW-TBD-021`で行う」「field単位の正は台帳に定義」等 |
-| firmware／文書運用の項目 | 1 | [gpio-assignment.md](gpio-assignment.md)の`Firmware board configuration ID` |
-| 凡例 | 1 | [toolchains/README.md](../toolchains/README.md)の状態ラベル表 |
-| 未分類 | 0 | — |
-| **新規登録** | **1** | **`HW-TBD-031`**（ESP32 chipの刻印）。[esp32-rust-toolchain.md](../toolchains/esp32-rust-toolchain.md)が「刻印の読み取りはTBD台帳の追跡対象にはなっていない」と**自ら書いていた** |
-
-#### command 3)（`TBD`以外の語）156件
-
-| 分類 | 件数 | 内訳 |
-|---|---|---|
-| 既存行が包含する | 63 | `未購入`／`未選定`／`未確定`の大半は`HW-TBD-007`／`021`／`022`／`023`／`024`／`025`／`027`が追跡する部品と値。`未確認`は`HW-TBD-001`〜`005`の現物確認 |
-| Revision履歴 | 34 | 過去時点の記録。`power-budget.md`と`hardware-bom.md`のRevision履歴が長いため件数が大きい |
-| 規則文・状態ラベル・確定済み記述 | 23 | 表header、`Required`／`Blocked`の凡例、確定済みの購入履歴への言及など |
-| 発注状態のみ | 21 | 部品は決まっており購入していないだけ。**調達はIssueで追う**（[購入待ちリスト](hardware-bom.md#購入待ちリスト)節が方針を持つ） |
-| 文書運用・toolchain状態 | 13 | [当時の役割別の開発環境の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0002-role-based-development-environments.md)、[当時のbranch運用の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0004-main-develop-branch-strategy.md)、[当時のreview範囲の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0007-review-scope-and-self-review.md)、[machine-profiles.md](../toolchains/machine-profiles.md)、toolchain索引。安全・電気・機械項目ではない |
-| 未分類 | 0 | — |
-| **新規登録** | **2行（1件）** | **`HW-TBD-032`**（`LCD-RST`／`LCD-CS`のpull-upと`LCD-BL`のpull-down）。[gpio-assignment.md](gpio-assignment.md#信号inventory)の受け入れchecklistが「**未実装のため要対応**」と書いていたが、`HW-TBD-027`は`SERVO-PWM`のpull-downだけを対象としており含んでいなかった |
-
-群Aだけなら122件、群Bだけなら41件である（重なる行があるため合計は一致しない）。
-
-### この分類で分かったこと
-
-**2つの走査は、それぞれ相手が拾えないものを拾った。**
-
-| 新規行 | 検出した走査 | もう一方では |
-|---|---|---|
-| `HW-TBD-031`（chip刻印） | command 2)（`TBD`） | 群Bの`未読`は走査語に含めていないため**検出できない** |
-| `HW-TBD-032`（LCDの外部pull） | command 3) 群B（`未実装`） | 該当行に`TBD`の語が無いため**検出できない** |
-
-**片方だけの走査では、どちらも取り落とす。**`HW-TBD-027`（登録時の`未購入・未選定`から登録。現在は`一部入手済み・未選定`）に続き、
-`TBD`だけを見る照合では不十分であることが2件目・3件目の実例として確かめられた。
-
-あわせて`HW-TBD-022`の記述へ`CABLE-PI-PWR-01`を明示した。同じ規則の適用対象でありながら
-行の題名が`WIRE-PWR-01`だけを挙げており、包含関係が読み取れなかったためである。
-
-**両commandの分類が完了したため、[Implementation Readiness Review](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/feb70555d2e2721c89f3a8a74d4d39424f84b8c3/docs/runbooks/implementation-readiness-review.md)の
-Hardware gateに対する本節由来の阻止条件は解消した。**ただしgate自体は
-`HW-TBD-004`以下の未解決項目により`Fail／TBD`のままである（**`HW-TBD-001`は2026-08-15に、`HW-TBD-002`は2026-09-06にcloseしたため、
-この代表例を差し替えた**）。**分類の完了は、
-「取り落としが無いことを示した」だけであって、項目が解決したという意味ではない。**
+`HW-TBD-017`・`HW-TBD-018`・`HW-TBD-019`・`HW-TBD-020`の4つがすべてcloseしたら、[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)のモデル検査を見送った決定を見直す（決定は自動では反転しない）。
 
 ## 解決手順
 
 ### 状態変更時の参照確認
 
-状態を変える前に、対象IDと関連ID・部品IDで`docs/`全体を検索し、関連Issue／PRの本文・コメントも確認する。
-例えば`rg -n 'HW-TBD-024|HW-TBD-025|DISP-01' docs`で候補を出す。
-この検索は下の登録漏れ照合とは目的が異なり、履歴や計画文書も最初から除外しない。
+状態を変える前に、対象IDと関連ID・部品IDで`docs/`全体を検索し（例：`rg -n 'HW-TBD-024|HW-TBD-025|DISP-01' docs`。履歴や計画文書も除外しない）、関連Issue／PRの本文・コメントも確認する。
 
 | 分類 | 更新の扱い |
 |---|---|
@@ -659,19 +328,11 @@ Hardware gateに対する本節由来の阻止条件は解消した。**ただ�
 検索範囲・採否・変更前後・残件は同じIssue／PRに残す。行番号だけで引用せず、現在の参照には
 節へのリンク、過去の証拠にはcommit SHAを固定したリンクを使う。
 
-
-`PROTO-TBD-*`の解決判定は、[Protocol](../protocol/esp32-pi-protocol.md#13-未決定事項)の
-未決定事項表に**行が残っているかどうか**で行う。解決した項目はその表から削除し、
-同文書のRevision履歴へ解決日と根拠を残す。この台帳のように行を残してcloseする方式ではない。
-判定方法が違うため、ゲートの確認時にどちらの規約かを取り違えない。
-
-Protocol側の表に行が残っている限り未解決として扱い、その`TBD`をfieldに含む
-`HW-TBD-*`はcloseしない。
-
-**以下の手順1-8は`HW-TBD-*`にだけ適用する。**`PROTO-TBD-*`は行をcloseせず、
-Protocolの未決定事項表から削除する。削除前に、同文書のRevision履歴へ
+`PROTO-TBD-*`は、[Protocol](../protocol/esp32-pi-protocol.md#13-未決定事項)の未決定事項表に行が残っている限り未解決として扱い、
+その`TBD`をfieldに含む`HW-TBD-*`はcloseしない。解決した行を表から削除する前に、同文書のRevision履歴の節へ
 **そのIDそのもの**、解決日、根拠へのlink、解決したfieldを記録する。
-IDを書かずに削除すると、どの`TBD`が解決したのかを後から辿れない。
+
+次の手順1〜8は`HW-TBD-*`にだけ適用する。
 
 1. 現物の正確な表示を記録する。
 2. 公式文書を添付またはリンクする。
@@ -680,25 +341,28 @@ IDを書かずに削除すると、どの`TBD`が解決したのかを後から�
 5. 試験のIssueをリンクする。
 6. [状態変更時の参照確認](#状態変更時の参照確認)で分類し、影響するGPIO、電源、protocol、安全文書の現在の記述を更新する。
 7. 関連Issueをblockedからreadyへ変更する。
-8. 解決referenceを付けてTBD行をcloseする。履歴は削除しない。
+8. 行を[解決済み項目](#解決済み項目)へ移し、解決内容・根拠・Close日を書く。
 
 ## 解決済み項目
 
+次の番号の解決内容と根拠は、[行を消す前の版（`6a5a584a`）の解決済み項目](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6a5a584a06cf1377c2ac539a4fa2e6f0895c3f06/docs/hardware/tbd-register.md#解決済み項目)にある。ほかの記述がこれらの番号の行を指すときは、その版の行を読む。
+
+| Close日 | ID |
+|---|---|
+| 2026-08-05 | `HW-TBD-006` |
+| 2026-08-12 | `HW-TBD-029` |
+| 2026-08-15 | `HW-TBD-001`、`HW-TBD-003`、`HW-TBD-015` |
+| 2026-08-25 | `HW-TBD-031` |
+| 2026-09-07 | `HW-TBD-032` |
+| 2026-11-10 | `HW-TBD-012`、`HW-TBD-016` |
+| 2026-11-11 | `HW-TBD-005` |
+| 2026-12-12 | `HW-TBD-021`、`HW-TBD-038`、`HW-TBD-039`、`HW-TBD-040` |
+
+`HW-TBD-012`で採った値を後で変える場合は、製品buildを書き込む実機の窓で判定の回数を数える（`EXP-044`と同じ形）。
+
+次の行は、値・適用条件・限界か根拠がほかの今の文書に無いので残す。
+
 | ID | 解決内容 | 根拠 | Close日 |
 |---|---|---|---|
-| HW-TBD-015 | **使用前のhealth checkを実施し、`SD-01`の健全性を確認した。**`f3`が書き込んだ全空き領域（29.80 GiB）へ位置依存dataを書いて読み戻し、`Data LOST`は0 sectorであった（**容量詐称は確認されず、検査範囲に読み書き不良も確認されなかった**）。判定は`Partial`である。**この行の`必要な根拠`は`health checkの実施`であり、それを満たした。****`妨げる対象`にあった「耐久性」は、この行が未解決だと妨げられる対象であって、測定すべき項目ではない。**2026-08-15までこの行を「耐久性を別途測定する」と読み違えてopenのまま残していたが、誤りであった（[PR #128](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/128)）。**判定基準③（速度）と`manfid`によるメーカー照合は、いずれもこの行の`必要な根拠`に含まれず、追跡を打ち切っている** | [sd-health-check.md](sd-health-check.md)、[hardware-bom.md](hardware-bom.md) SD-01、[#114](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/114) | 2026-08-15 |
-| HW-TBD-006 | 正確なservo modelを`TowerPro Micro servo 9g SG90`と確定した。**`SG90 Digital`のQ&A欄でメーカーが許容と回答した電圧範囲は4.8–6 V**、動作電流は0.5–2 A（負荷依存）。**2026-08-26に、出所と欄名の記載を訂正した。****旧記載は`定格電圧4.8–6 V、stall電流はデータシート値0.5–2 A`だった。****この2値はデータシート値ではない。**公式siteの`SG90 Digital`ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来し、**仕様表の記載は`Operating voltage: 4.8v`だけである。**また`0.5–2 A`はメーカーが`operation current`として述べた値であり、**stall電流ではない**（`The operation current for our SG90 is about 0.5A - 2A.`）。**`定格`という語を外したのは、出所の格を決めたからではない**（その判断は#193に残る）。**値は1つも変えておらず、この行を再openしたのでもない**（[PR #194](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/194)が`TBD`へ戻さない判断を下している）。**同名の品が複数あり現物ラベルで判別できない点は`HW-TBD-026`が正である**（ここへ再掲しない）。**Peak／stall電流の実測は本行の範囲外**であり、`power-budget.md`の測定計画と`HW-TBD-010`／`HW-TBD-011`で追跡する | 現物ラベルの写真（`TOWER PRO Micro servo 9g SG90`）、[TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)（仕様表と、`admin`回答のあるQ&A欄）。**[Soldered_101246.pdf](https://www.mouser.com/catalog/specsheets/Soldered_101246.pdf)を`datasheet`として引いていた記載は、2026-08-26に外した。**TowerPro発行と確認できておらず、[hardware-bom.md](hardware-bom.md) `SERVO-01`は同じPDFを**「一次資料の扱いにしない」**としている。**2箇所が同じ資料へ別の格を与えていた。**反映先: [hardware-bom.md](hardware-bom.md) SERVO-01、[power-budget.md](power-budget.md)負荷表、[gpio-assignment.md](gpio-assignment.md) SERVO-PWM | 2026-08-05 |
-| HW-TBD-029 | **各deviceのlocal decouplingについて、datasheetが指定する値と配置を確定した。**`ENV-01`（AE-BME280）は`C1`／`C2`とも0.1 µFをmodule上に実装済みで、Bosch datasheetの推奨100 nFを満たすため**外付けは不要である**。`ACCEL-01`（ADXL345 IC）は`CS` 1 µF tantalum＠`VS`／`CI/O` 0.1 µF ceramic＠`VDD I/O`をsupply pin近傍へ、追加が要れば100 Ω以下の抵抗かferrite beadを`VS`と直列に、`VS`のbypassは10 µF tantalum ∥ 0.1 µF ceramicへ増やす。**`CS`は推奨値1 µFを採ることを根拠付きで決めた**（Table 1の10 µFは測定条件であって設計要件ではない）。`DISP-01`（MSP2807）は**メーカーdatasheetに記載が無いことを確認した**。`MCU-01`は参照設計で`U2`入出力とも22 µFである。**残る「module boardに何が実装済みか、外付けが要るか」は現物確認であり、この行では追わない。**datasheetでは決まらないためであり、`HW-TBD-004`（`ACCEL-01`）、`HW-TBD-002`（`DISP-01`）、`HW-TBD-023`（`MCU-01`）の確認項目へ移した。**gateは維持している**（3行とも未解決であり、電源系の受け入れ承認を引き続き塞ぐ） | [sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Local decoupling`節（値と出典の正）、[power-budget.md](power-budget.md)の`local decouplingの外付け要否`節（要否の判断）。一次資料は[ADXL345 Data Sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/adxl345.pdf) Rev. G `POWER SUPPLY DECOUPLING` page 29、[BME280 Data Sheet](https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf) Revision 1.24 Figure 17–19、[AE-BME280説明書](https://akizukidenshi.com/goodsaffix/AE-BME280_manu_v1.1.pdf) v1.1 部品表、[msp2807.pdf](https://akizukidenshi.com/goodsaffix/msp2807.pdf) Product Parameters | 2026-08-12 |
-| HW-TBD-001 | **公式pin表と現物pin表記の照合が一致した。**38pinヘッダ両側のsilkがEspressif公式`J2`／`J3`のpin description表と**19pin×2列すべてで一致**した（GNDの位置を含む）。左列（`J2`）`3V3 EN VP VN 34 35 32 33 25 26 27 14 12 GND 13 D2 D3 CMD 5V`、右列（`J3`）`GND 23 22 TX RX 21 GND 19 18 5 17 16 4 0 2 15 D1 D0 CLK`。**これによりGPIO割り当ての前提が成立した。**module suffix（ESP-WROOM-32D）と「基板にrevision表示なし」も現物確認済みで、**module刻印**（`ESPRESSIF` / `ESP32-WROOM-32D`）も読了した。**旧記載の「秋月独自基板のため一致する保証がない」は根拠が無く、2026-08-10に削除済みである** | 現物写真（2026-08-13、斜光＋接写。写真はrepositoryへ置かない）と[ESP32-DevKitC V4公式回路図](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf)（`J2`／`J3`はいずれも`CON19X1_2P54`で計38pin）。[公式guide](https://docs.espressif.com/projects/esp-idf/en/v5.1/esp32/hw-reference/esp32/get-started-devkitc.html)のpin description表も同じ並びを示すが、**番号の正は回路図とする**（HTML経由の取得時に`J3`の一部で番号表示に乱れがあったため）。反映先: [hardware-bom.md](hardware-bom.md) `MCU-01`、[gpio-assignment.md](gpio-assignment.md#board識別情報)、[esp32-rust-toolchain.md](../toolchains/esp32-rust-toolchain.md)の確定条件 | 2026-08-15 |
-| HW-TBD-003 | **touch controllerを`XPT2046`と確定した。**現物裏面`U2`（TSSOP-16）の刻印（`XPT`ロゴ、`XPT2046`、ロット`ABDEAB`）による。**メーカーdatasheetには型番の記載が無いため、刻印が唯一の根拠である。**「`XPT2046`系と推定、未確認」は推定でなくなった。**driverに要る動作仕様（SPI mode、最大bus速度、raw出力、calibration、IRQのedge／level）は`XPT2046`のdatasheetを当てる段階へ移った**（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のTouch controller節に`TBD`として残る） | 現物写真（2026-08-13、斜光＋接写。写真はrepositoryへ置かない）。型番がdatasheetに無いことの確認は[msp2807.pdf](https://akizukidenshi.com/goodsaffix/msp2807.pdf)（2026-08-10）。反映先: [hardware-bom.md](hardware-bom.md) `TOUCH-01`、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)、[gpio-assignment.md](gpio-assignment.md)の`LCD-MISO`／`TOUCH-CS` | 2026-08-15 |
-| HW-TBD-031 | **搭載moduleの識別と中核chipの識別の両方を満たした。**module刻印は2026-08-13に読了した（`ESPRESSIF` / `ESP32-WROOM-32D` / `FCC ID : 2AC7Z-ESPWROOM32D`。斜光＋接写）。**中核chipの識別は、要件を2026-08-15に書き換えた。**旧要件「chip刻印の読み取り」は**非破壊では成立しない**（chipは半田付けされた金属シールドの内側にあり、シールドの除去は分解であるため範囲外）。同日に満たし方を`esptool`が報告するchip名へ再定義し、**2026-08-20に[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)のflash時に実施した。**`esptool` 4.12.0が`ESP32-D0WD`を報告し、期待値に一致した。**`espflash`の出力では満たせない**（family名しか返さない）。**主張するのはchip名が期待値に一致したことまでであり、周辺回路・servo・Protocol・電源品質は含まない。**満たし方の正本は[esp32-rust-toolchain.md](../toolchains/esp32-rust-toolchain.md)の`chip 識別の満たし方`であり、**ここへ再掲しない。**<br>**解決手順6（影響文書の更新）**: [esp32-rust-toolchain.md](../toolchains/esp32-rust-toolchain.md)の状態を`build検証済み`から`検証済み`へ昇格し、同文書内に残っていた「この項目は未達のままである」を訂正した。[implementation-readiness-review.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/feb70555d2e2721c89f3a8a74d4d39424f84b8c3/docs/runbooks/implementation-readiness-review.md)の「未達なのは次の1項目である」も訂正した。本台帳の`登録範囲`節にあった「`build検証済み`にとどまる理由」も過去形へ直した。<br>**解決手順7（関連Issueのblockedからreadyへの変更）は対象が無い。**031に言及するIssueは[#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)（open）、[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)（closed）、[#133](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/133)（closed）の3件だけであり、**openな#1は`status:blocked`を持たない**（2026-08-25にlabelを確認）。**031だけにblockされていた行も無い。**この行の`妨げる対象`はIssueではなく正本文書の状態であった | module刻印は現物の斜光＋接写（2026-08-13）。chip識別は[Version Record 2026-08-20-esp32-flash-boot-native](../toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)の`chip 識別（HW-TBD-031）`節（`esptool`の未加工出力を収録）。満たし方の正本は[esp32-rust-toolchain.md](../toolchains/esp32-rust-toolchain.md)の`chip 識別の満たし方`。chipの品番の出所は[ESP-WROOM-32D datasheet v2.7](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf)。反映先: [hardware-bom.md](hardware-bom.md) `MCU-01` | 2026-08-25 |
-| HW-TBD-002 | **残っていた3点（pin配列の現物照合、電源pinの現物照合、board上のdecoupling実装の確認）をすべて満たした。**pin配列は2026-08-13の現物確認で既に照合済みだった（裏面ラベルが左→右に`T_IRQ`〜`VCC`、datasheetの1=VCC…14=T_IRQとは逆順であることを確認済み）。**電源pinの現物照合は2026-09-05に、非通電導通測定で行った。**`VCC`ピンが`U1`（3.3V LDO、刻印`662K`／`UMW S4T`）の入力側の脚と導通し、`GND`ピンが`U1`のGND側の脚と導通することを確認し、両ピンがラベル通りの電源ネットであることを裏付けた。**decoupling実装は`C1`（積層セラミック、`U1`近傍）1個の存在を接写で確認した。容量表記は無く値は不明のままだが、これはメーカーdatasheetに記載が無いことが`HW-TBD-029`で既に確定しているため、現物確認で得られる情報の上限である。**backlight回路のLED接続経路（`VCC`側か`U1`出力側か）は非通電測定では決定できないと判明したが、これは`HW-TBD-024`（LED個数・電流上限）の範囲であり、この行（pin配列・電源pin・decoupling）には含まれない | pin配列: 現物写真（2026-08-13、斜光＋接写）と[メーカーdatasheet](https://akizukidenshi.com/goodsaffix/msp2807.pdf)＋[LCD Wiki](http://www.lcdwiki.com/2.8inch_SPI_Module_ILI9341_SKU:MSP2807)の14pin定義。電源pin: 2026-09-05の非通電導通測定（DT830B、`2000Ω`レンジ）。decoupling: 2026-09-05の接写。反映先: [hardware-bom.md](hardware-bom.md) `DISP-01`、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のBacklight行 | 2026-09-06 |
-| HW-TBD-032 | **`LCD-RST`／`LCD-CS`／`LCD-BL`の外部pull（`RES-PULL-01`）の抵抗値・本数・極性の選定、購入、実装、起動時の状態確認3点をすべて満たした。**`LCD-CS`／`LCD-RST`は10 kΩ×1本（active-low、pull-up）、`LCD-BL`は4.7 kΩ×1本（active-high、pull-down）で確定済み。**2026-09-07に`LCD-BL`をブレッドボードへ実装し、3信号すべての実装が完了した。**同日、`EN`を押し続けてESP32をresetに保持した状態（firmware非動作）で3信号を再測定し、`LCD-CS`(GPIO22)＝3.31 V、`LCD-RST`(GPIO16)＝3.31 V、`LCD-BL`(GPIO4)＝0.00 Vを得た（いずれも期待どおりで`EN`押下の有無による変化なし）。**`LCD-CS`／`LCD-RST`は内部pullが無い（`oe=0, ie=0`）ため、この3.31 Vは外部pull-upがfirmwareのHigh駆動と切り分けて有効であることの証拠になる。**`LCD-BL`（GPIO4）は内部weak pull-down（`wpd`）が有効なため、0.00 Vだけでは外部pull-downの存在を切り分けられない（PM指摘、2026-09-07）。**ただし項目6が要求する「reset中に安全な状態（backlight Off）」自体はこの0.00 Vで満たしている** | [gpio-assignment.md](gpio-assignment.md)の`起動時状態を確定させる外部pull`節・`LCD-BLを4.7 kΩにした理由`節・受け入れchecklist、[experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-011-en保持での起動時状態の再測定lcd-cslcd-rsttouch-cslcd-bl) `EXP-011`、[#2](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/2) | 2026-09-07 |
-| HW-TBD-016 | **COLOR-01（Hamamatsu S11059-02DT、秋月 K-08316、I2C）を初期MVPへ含めない、と決めた。**識別情報は特定済みで、[hardware-bom.md](hardware-bom.md) COLOR-01は`Deferred`、「初期MVPでは選定しない」と記録している。残っていた採否の判断を、2026-11-10にPM（VM側）が「MVPへ入れない」と下した。役割の定義は、将来featureで再検討する際に行う。MVP後の拡張は[#686](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/686)で扱う。**`対応Issueが無い行`の本行の記載は、判断が済んだため外した** | PM（VM側）の判断（2026-11-10）。承認の有無・日時・出所の記録先はPull Requestの本文である（ユーザーの発言は書かない）。根拠: [hardware-bom.md](hardware-bom.md) COLOR-01、[#686](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/686) | 2026-11-10 |
-| HW-TBD-012 | **MVPの撫でのしきい値として、firmwareが今持つ値を採ると決めた。**値の正は[touch.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/touch.rs)の`STROKE_*`定数であり、**ここへ写さない。**[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`を参照。**観測（事実だけを書く。受け入れ条件の判定は書かない）**: `EXP-041`（2026-10-24）の`touch-sample-14`（このしきい値を使わないraw sampling）は、操作40件のうち見逃し6件（すべて「軽く触れる」）、窓の外の`level=low`は0件。`EXP-044`（2026-10-26、製品build、develop `f3a3a97`）は、撫でる15合図に`stroke`22件（15合図すべてで1回以上）、長押し10合図に9件（7合図）、軽く触れる10合図に`pressed`0件、窓の外の`stroke`は0件。**採った値を後で変える場合は、製品buildを書き込む実機の窓で判定の回数を数える**（`EXP-044`と同じ形） | [experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-041`・`EXP-044`、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)。PM（VM側）の判断（2026-11-10）。承認の有無・日時・出所の記録先はPull Requestの本文である（ユーザーの発言は書かない）。反映先: [touch.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/touch.rs)のdoc comment（「暫定」と「数えてから決める」の文を外した。コードの値は変えていない） | 2026-11-10 |
-| HW-TBD-005 | **`ENV-01`（BME280）の`J1`／`J2`は付けない、と決めた。bus の pull-up は今の構成のままである。**`J3`は付けた。はんだ付けは2026-09-07に行われた（ユーザーの申告であり、実測ではない。状態と根拠の水準の正は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節で、**ここへ再掲しない**）。`SDO`は`GND`へ配線し、Chip IDを読み出した（生byte。`EXP-015`自身は一致の判定をしていない。**値と条件は[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し)が持ち、ここへ写さない**）。I2Cのpull-up値とaddressの扱いは[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`を参照。**`Cb`は測っていない。**この判断は`Cb`の測定を待たない。`J1`／`J2`を足さないので、BME280側の4.7 kΩは bus に入らず、実効pull-upの計算に数えない（正は[gpio-assignment.md](gpio-assignment.md)の`I2C busの実効pull-up`節）。**`Cb`の扱いは[gpio-assignment.md](gpio-assignment.md)の受け入れchecklistが持つ。** | PM（VM側）の判断（2026-11-11）。承認の有無・日時・出所の記録先はPull Requestの本文である（ユーザーの発言は書かない）。根拠: [experiment-log.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)の`EXP-014`（`J3`）・`EXP-015`（`SDO`→`GND`、Chip ID）、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`closeまでに要ること（実装と確認を含む）`表。反映先: [sensor-datasheet-notes.md](sensor-datasheet-notes.md)（`推奨測定rate`行は、レジスタの値を[env.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/env.rs)、周期を[env_report.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/env_report.rs)が持つ）、[gpio-assignment.md](gpio-assignment.md)（`J1`／`J2`の判断の節を外した）、[hardware-bom.md](hardware-bom.md) `ENV-01` | 2026-11-11 |
-| HW-TBD-035 | **`SERVO-01`（TowerPro SG90）は`M-12001`（公称5 V）から給電して使う、と決めた。**上限は、メーカーが`SG90 Digital`のページで答えた4.8–6 Vの6 Vによる。servoの入力の設計どおりの値は`M-12001`の公称の出力5 Vで、この上限の内である（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の1つ目と2つ目の箇条。設計どおりの値と比べ、想定どおりの使い方は電圧を含めて資料で確かめる）。メーカーの答えは"our SG90"と型番を名指ししており、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の「現物と同じ型番の資料に限る」に当たると読む。仕様表の`Operating voltage: 4.8v`は、トルクと速度の値を書いた条件の1つの値で、上限ではないと読む（この2つの読みは#936の決定1による）。**限界：**異常が無かった記録は無負荷の単発の指令（EXP-028、2026-10-17）で、記録された電圧は`M-12001`の無負荷の出力`+5.35 V`（テスターの読み）である。servoの入力端の電圧は動作中も停止中も測っていない。メーカーの答えは`SG90 Digital`のページのReviewsの中にあり、利用者の問いは電流についてだった。現物は`Digital`と`Analog`を分けていない（`HW-TBD-026`）。荷重のある駆動を守るのは電圧ではなく、[servo-safety-limits](servo-safety-limits.md#サーボ出力を有効化してよい条件)の`HW-TBD-020`の電流と時間の上限である | 決定：[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定1（所有者の承認 2026-12-02T07:59:22Z と、根拠の直しの承認 2026-12-02T08:11:26Z。同Issueの`承認`の節）。メーカーの答え：[TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)のReviewsの`admin`の答え（2021-11-07、"Voltages from 4.8V – 6V are fine."）。取得 2026-12-11、保存した写しの sha256 `ff8bbc41ff1538d1f679c0dd126610ea3685f49aa03ece06b6ef8d0ddab580a1`。ページは取るたびに関連商品の欄が変わり、取り直しても sha256 は一致しない。実測：[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)。以前の行全文と2026-12-02までの証拠契約は、[判断記録（`0354a26f`の版）の HW-TBD-035](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-035)にある | 2026-12-02 |
-| HW-TBD-021 | **`PROT-OC-01`（Bourns `MF-R135`）の選定と、`記録するtrip動作`の表を揃えた。**ふだんの電流の上限（40 ℃基準0.896 A）ではtripしない。3 Aでのtrip時間は下界だけ読め、`Imax`は40 Aで3 A以上である。短絡などの故障のときの電流は、部品ごとの限界の値と比べず、この保護部品と`通電前の配線確認手順`で扱う（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の1つ目の箇条）。値の正は[power-budget.md](power-budget.md)の`記録するtrip動作`で、**ここへ写さない** | [power-budget.md](power-budget.md)の`記録するtrip動作`、Bourns `MF-R135`のdatasheet、[#809](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809) | 2026-12-12 |
-| HW-TBD-038 | **`PROTO-02`でservoの戻りがshunt（R20）を通らなくなったときの、3.3 Vの入力（GPIO32・GPIO27）の保護を、通電の前の確かめで扱うと決めた。**(a) R20かその足のはんだ付けの開放は、はんだの不良（故障）であり、[power-budget.md](power-budget.md)の`通電前の配線確認手順`の`R20`の行（AとBの間の導通）で扱う。(b) `J8`−（`X5`）だけが外れるのは線の外れであり、同じ手順の`X5`の行（締結と保持、導通）で扱う。どちらも[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の1つ目の箇条による。保護の部品は足さない。**通電の後に起きる外れと割れは、この確かめでは拾えず、残る危険である**（同手順の`この手順が主張しないこと`） | [power-budget.md](power-budget.md)の`通電前の配線確認手順`、[#809](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809) | 2026-12-12 |
-| HW-TBD-039 | **ベンチ電源（`PSU-BENCH-01`）の電流の上限で絞った #18 の段2の通電では、頭なしの回で servo（`SERVO-01`）が内部の止めに当たったときに拘束の間に耐えられる熱の量を、求めないと決めた。値は決めていない。**段2の拘束は、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の`servoの拘束`の箇条により、[servo-safety-limits.md](servo-safety-limits.md)の`段2の止め`の扱い（停止基準、1 command の露出の期限、立ち会い）で扱う。 | [Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の`servoの拘束`の箇条（[#1035](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1035)）、[#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18) の作業リスト9 の Pull Request。行は [#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862) で登録 | 2026-12-12 |
-| HW-TBD-040 | **ベンチ電源（`PSU-BENCH-01`）の電流の上限で絞った #18 の段2の通電では、頭なしの回で servo が内部の止めに当たってから PSU の出力を OFF にするまでの時間の上限を、求めないと決めた。値は決めていない。**段2の拘束は、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の`servoの拘束`の箇条により、[servo-safety-limits.md](servo-safety-limits.md)の`段2の止め`の扱い（停止基準、1 command の露出の期限、立ち会い）で扱う。 | [Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の`servoの拘束`の箇条（[#1035](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1035)）、[#18](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18) の作業リスト9 の Pull Request。行は [#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862) で登録 | 2026-12-12 |
+| HW-TBD-002 | **`DISP-01`（MSP2807）のpin配列、電源pin、board上のdecoupling実装を現物で確かめた。**裏面ラベルは左→右に`T_IRQ`〜`VCC`で、datasheetの1=VCC…14=T_IRQとは逆順である。decouplingは`C1`（積層セラミック、`U1`近傍）1個の存在を確認した。容量表記は無く、値は不明のままである。backlight回路のLED接続経路は`HW-TBD-024`の範囲であり、この行には含まれない | pin配列：現物写真（2026-08-13）。電源pin：2026-09-05の非通電導通測定（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のBacklight行）。decoupling：2026-09-05の接写。[縮める前の行](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6a5a584a06cf1377c2ac539a4fa2e6f0895c3f06/docs/hardware/tbd-register.md#解決済み項目) | 2026-09-06 |
+| HW-TBD-035 | **`SERVO-01`（TowerPro SG90）は`M-12001`（公称5 V）から給電して使う、と決めた。**上限は、メーカーが答えた4.8–6 Vの6 Vによる。servoの入力の設計どおりの値は`M-12001`の公称の出力5 Vで、この上限の内である（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の1つ目と2つ目の箇条）。メーカーの答えは"our SG90"と型番を名指ししており、同節の「現物と同じ型番の資料に限る」に当たると読む。仕様表の`Operating voltage: 4.8v`は、トルクと速度の値を書いた条件の1つの値で、上限ではないと読む（この2つの読みは#936の決定1による）。**限界：**servoの入力端の電圧は動作中も停止中も測っていない。異常が無かった記録は無負荷の単発の指令（EXP-028、2026-10-17）で、記録された電圧は`M-12001`の無負荷の出力`+5.35 V`（テスターの読み）である。メーカーの答えは`SG90 Digital`のページのReviewsの中にあり、利用者の問いは電流についてだった。現物は`Digital`と`Analog`を分けていない（`HW-TBD-026`）。荷重のある駆動を守るのは電圧ではなく、[servo-safety-limits](servo-safety-limits.md#サーボ出力を有効化してよい条件)の`HW-TBD-020`の電流と時間の上限である | 決定：[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定1（所有者の承認 2026-12-02T07:59:22Z と、根拠の直しの承認 2026-12-02T08:11:26Z。同Issueの`承認`の節）。メーカーの答え：[TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)のReviewsの`admin`の答え（2021-11-07、"Voltages from 4.8V – 6V are fine."）。取得 2026-12-11、保存した写しの sha256 `ff8bbc41ff1538d1f679c0dd126610ea3685f49aa03ece06b6ef8d0ddab580a1`（ページは取るたびに関連商品の欄が変わり、取り直しても一致しない）。実測：[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) | 2026-12-02 |

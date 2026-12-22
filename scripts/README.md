@@ -61,8 +61,7 @@ bot／noreply形式のmailboxを例外とする。接尾辞だけがbot形のmai
 
 docstringに無い前提と限界:
 
-- `scan_procurement_mentions.py`と`issue_checklist.py`には、認証済みの`gh`が要る。
-- `scan_procurement_mentions.py`はCIに組み込まず、手で走らせる。
+- `issue_checklist.py`には、認証済みの`gh`が要る。
 - 入力を`hooks/hook_input.py`でUTF-8と明示して読むのは、`hooks/review_record.py`、`hooks/gh_metadata_guard.py`、`hooks/git_hook_bypass_guard.py`、`hooks/top_checkout_guard.py`だけである。
 
 ## 実行環境の前提
