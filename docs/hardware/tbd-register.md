@@ -83,7 +83,7 @@
 |---|---|
 | 優先度 | P0 |
 | 不足している情報／判断 | (a) `U2`の出力の全体の限界（`3V3` pinから外へ出せる量ではない。2026-12-06から資料で決める。必要な根拠の欄）と、全体がその内側にあると判定する材料（board自身とGPIOから出る負荷の資料の値の上界と、`3V3` pinから外のmoduleの分を確度の分かる方法で測る手段。または、全体を確度の分かる方法で測る手段。2026-12-07、#982）、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
-| 必要な根拠 | [部品同定・資料・限定判断](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-023)。(a)の限界の値はboard levelで非公開。2026-12-06から`U2`の資料で決める（`TJ` 125 ℃から出す電流と、1 A×80%の小さい方。今の前提で538.8 mA。周りの温度の上界は`TBD`〔#809〕。538.8 mAは資料の`Rθja` 88 ℃/Wで出した値で、資料は`Rθja`が実装で変わると書いており、このboardの値は資料に無い（周りの温度と並ぶ、確かめていない条件）。[電源文書](power-budget.md#3v3-pinの限界2026-12-06)。#971）。今の接続で、ESP32が電源に求める容量（`I_VDD` min 0.5 A）が流れ続けると置いた場合と、`DISP-01`の`R5`の先の短絡のときは、125 ℃を超える。これは**受け入れた残る危険**である（2026-12-06T04:07:55Zの所有者の承認。条件：firmwareがWi-Fi・Bluetoothを使わない。期限：3.3 V側の対策〔#809〕が入るまで）。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
+| 必要な根拠 | [部品同定・資料・限定判断](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-023)。(a)の限界の値はboard levelで非公開。2026-12-06から`U2`の資料で決める（`TJ` 125 ℃から出す電流と、1 A×80%の小さい方。今の前提で538.8 mA。周りの温度の上界は`TBD`〔#809〕。538.8 mAは資料の`Rθja` 88 ℃/Wで出した値で、資料は`Rθja`が実装で変わると書いており、このboardの値は資料に無い（周りの温度と並ぶ、確かめていない条件）。[電源文書](power-budget.md#3v3-pinの限界2026-12-06)。#971）。今の接続で、ESP32が電源に求める容量（`I_VDD` min 0.5 A）が流れ続けると置いた場合と、`DISP-01`の`R5`の先の短絡のときは、125 ℃を超える。これは**受け入れた残る危険**である（2026-12-06T04:07:55Zの所有者の承認。条件：firmwareがWi-Fi・Bluetoothを使わない。期限：3.3 V側の対策〔設計は#809〕が入るまで）。(c)は電流制限・熱shutdownのみ確定、(d)は個数まで確認 |
 | 妨げる対象 | B-2a。(c)（保護）が満たされない限り許可しない（(a)の限界の値は2026-12-06から資料で決める。値が決まったことは、B-2aの`実施条件（定格）`を満たしたことではない〔[電源文書](power-budget.md#b-2a-3v3-pinから給電する経路)。#982〕）。B-2bは別条件。ACCEL-01／ENV-01の限定判断は#445、DISP-01の通常接続は[HW-TBD-024](#hw-tbd-024)を参照。**LEDの2枝（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)。白＝GPIO2、赤＝GPIO5、各330 Ωと各10 kΩ pull-down）は、2026-10-12のユーザーの承認（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）による例外である。その電流は安全側の仮定として`3V3`系に数える。書き込みと初回通電は、別の承認（版・起動の回数・停止条件）を取る。**いずれも本項の値の解決ではない |
 | 対応Issue | [#1](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1)、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)、[#809](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809)、[#804](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/804) |
 | Owner | Human |
@@ -107,7 +107,7 @@
 #461は残余riskの受け入れ判断であり、
 上限値や下流module保護の証明ではない。通常動作と故障時を分けた計算、R5の公差不明、
 未知の枝、U1の保証範囲と熱の限定は[元の行全文](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-024)で読む。
-2026-12-06（#971）：`3V3` pinの限界を`U2`の資料で決めた（`TJ` 125 ℃。今の前提で538.8 mA）。`R5`の先の短絡のときはこれを超え、所有者が、3.3 V側の対策（#809）が入るまで残る危険として受け入れた（2026-12-06T04:07:55Z）。5 Vの入口の`PROT-OC-01`はこの故障を止めない（[電源文書](power-budget.md#3v3-pinの限界2026-12-06)）。
+2026-12-06（#971）：`3V3` pinの限界を`U2`の資料で決めた（`TJ` 125 ℃。今の前提で538.8 mA）。`R5`の先の短絡のときはこれを超え、所有者が、3.3 V側の対策（設計は#809）が入るまで残る危険として受け入れた（2026-12-06T04:07:55Z）。5 Vの入口の`PROT-OC-01`はこの故障を止めない（[電源文書](power-budget.md#3v3-pinの限界2026-12-06)）。
 接続許可とfirmware実行の承認も別である。実行には[電源文書](power-budget.md)の
 `DISP-01`追加接続手順の条件(1)〜(7)・停止条件を用い、人間の当日の判断を得る。
 
