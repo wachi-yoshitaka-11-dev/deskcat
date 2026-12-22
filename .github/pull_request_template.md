@@ -69,7 +69,7 @@ Closes #
 ## 作成時の設定
 
 - [ ] 対応するIssueと同じassigneeを設定した
-- [ ] 対応するIssueと同じlabel（`area:*`／`type:*`／`priority:*`）を設定した
+- [ ] 対応するIssueと同じlabel（`type:*`／`priority:*`、対象componentがある場合のみ`area:*`）を設定した
 - [ ] Projects v2の`deskcat` boardへitemとして追加した
 - [ ] `Status`を設定した
 - [ ] `Start date`（作成日）を設定した
@@ -91,17 +91,6 @@ Closes #
 <!-- review-ranges -->
 
 <!-- /review-ranges -->
-
-巡の数:
-
-指摘の対応（[指摘の重さと扱い](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#指摘の重さと扱い)）:
-
-| 対応 | 件数 |
-|---|---|
-| 直した | |
-| 指摘が誤り | |
-| 意図どおり | |
-| 影響が無い | |
 
 Pre-existingの追跡Issue:
 
