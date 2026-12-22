@@ -329,7 +329,7 @@ Protocolの未決定事項表からすべて削除され、Revision履歴に解�
 節へのリンク、過去の証拠にはcommit SHAを固定したリンクを使う。
 
 `PROTO-TBD-*`は、[Protocol](../protocol/esp32-pi-protocol.md#13-未決定事項)の未決定事項表に行が残っている限り未解決として扱い、
-その`TBD`をfieldに含む`HW-TBD-*`はcloseしない。解決した行を表から削除する前に、同文書のRevision履歴へ
+その`TBD`をfieldに含む`HW-TBD-*`はcloseしない。解決した行を表から削除する前に、同文書のRevision履歴の節へ
 **そのIDそのもの**、解決日、根拠へのlink、解決したfieldを記録する。
 
 次の手順1〜8は`HW-TBD-*`にだけ適用する。
@@ -341,11 +341,11 @@ Protocolの未決定事項表からすべて削除され、Revision履歴に解�
 5. 試験のIssueをリンクする。
 6. [状態変更時の参照確認](#状態変更時の参照確認)で分類し、影響するGPIO、電源、protocol、安全文書の現在の記述を更新する。
 7. 関連Issueをblockedからreadyへ変更する。
-8. 解決referenceを付けてTBD行をcloseする。行を消し、番号・Close日・固定したリンクを[解決済み項目](#解決済み項目)に残す。
+8. 解決referenceを付けてTBD行をcloseする。解決内容・根拠と、この台帳が正である値を正本文書へ移してから行を消し、番号・Close日・固定したリンク（解決内容と根拠が読める版）を[解決済み項目](#解決済み項目)に残す。
 
 ## 解決済み項目
 
-次の番号の解決内容と根拠は、[行を消す前の版（`6a5a584a`）の解決済み項目](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6a5a584a06cf1377c2ac539a4fa2e6f0895c3f06/docs/hardware/tbd-register.md#解決済み項目)にある。
+次の番号の解決内容と根拠は、[行を消す前の版（`6a5a584a`）の解決済み項目](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6a5a584a06cf1377c2ac539a4fa2e6f0895c3f06/docs/hardware/tbd-register.md#解決済み項目)にある。ほかの記述がこれらの番号の行を指すときは、その版の行を読む。
 
 | Close日 | ID |
 |---|---|
@@ -358,6 +358,8 @@ Protocolの未決定事項表からすべて削除され、Revision履歴に解�
 | 2026-11-10 | `HW-TBD-012`、`HW-TBD-016` |
 | 2026-11-11 | `HW-TBD-005` |
 | 2026-12-12 | `HW-TBD-021`、`HW-TBD-038`、`HW-TBD-039`、`HW-TBD-040` |
+
+`HW-TBD-012`で採った値を後で変える場合は、製品buildを書き込む実機の窓で判定の回数を数える（`EXP-044`と同じ形）。
 
 次の行は、ほかの文書が根拠と限界の置き場として指すので残す。
 
