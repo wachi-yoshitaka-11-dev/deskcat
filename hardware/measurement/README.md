@@ -77,7 +77,7 @@ python3 rail_logger.py <出力file> --interval 1
 - `# session end` 行の欠落は異常終了の印になる
 - **引数の検証を持たない。**再利用するときは値（特に `--interval`）を確かめること
 - Pi が完全に応答停止した後の状態と、polling 間隔より短い過渡は分からない。`SBC-01`（Pi Zero W）には低電圧検出回路が無いため、
-  `under-voltage` 系の bit は期待できない（正本は [power-budget.md](../../docs/hardware/power-budget.md) の `Pi Zero Wには低電圧検出が無い`）
+  `under-voltage` 系の bit は期待できない（正本は [power-budget.md](../../docs/hardware/power-budget.md) の `測定計画`）
 
 ### parameter を振る
 
@@ -103,11 +103,10 @@ arduino-cli compile --fqbn arduino:avr:uno --build-property compiler.cpp.extra_f
 
 ## この治具が保証しないこと
 
-- **`sample間` の未観測区間は残る。**「電源過渡をすべて実測済み」とは扱わない（正本は power-budget.md の
-  `ESP32自身のADCは測定対象から独立していない`）
+CSV の時刻のほかは、[power-budget.md](../../docs/hardware/power-budget.md) の `測定計画` が正本である。
+
+- **`sample間` の未観測区間は残る。**「電源過渡をすべて実測済み」とは扱わない
 - **CSV の時刻は復元値である。**sample 毎の実測時刻ではない
-- **基準電圧の校正は別作業である。**生値のままでは絶対電圧の閾値と照合できない（正本は power-budget.md の
-  `基準電圧が未解決である（設計上の論点）`）。**電圧へ戻すときの分母は 1024 である**（§24.7）
-- **DeskCat 側へ接続する場合は GND topology の確定が先である**（power-budget.md の `GND topology（測定前に必ず確定させる）`）。
-  star point 構成を崩すと全 ADC 値がずれる。PC の GND が経路へ入る影響も別に評価する。
-  5 V rail をつなぐ条件は、同文書の `5 V railをADCへ直結する条件` が持つ
+- **基準電圧の校正は別作業である。**生値のままでは絶対電圧の閾値と照合できない
+- **DeskCat 側へ接続する場合は `GND topology` の確定が先である。**PC の GND が経路へ入る影響も別に評価する。
+  5 V rail は、`測定計画` の条件を満たすまで直結しない

@@ -75,7 +75,7 @@ ESP32 boardの`3V3` pinから外部負荷を取ること（段階B-2a）は許�
 **残余risk：**
 
 - `U2`の余裕はtyp値を含む見積もりで、worst-caseは未確定である。
-- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合の電流は約646.5 mA、`TJ`は約141 ℃で、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（[HW-TBD-024](tbd-register.md#hw-tbd-024)）。LEDの増分を足すと約671 mA、`TJ`は約144.8 ℃で、**`TSD`までの余裕は約9 ℃から約5.2 ℃に縮む**（計算）。**この温度は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている。**#461の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
+- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合の電流は約646.5 mA、`TJ`は約141 ℃で、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（[HW-TBD-024](tbd-register.md#hw-tbd-024)）。LEDの増分を足すと約671 mA、`TJ`は約144.8 ℃で、**`TSD`までの余裕は約9 ℃から約5.2 ℃に縮む**（計算）。**この温度は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている。**それを残る危険として受け入れた承認と、その条件・期限は、2026-10-12の承認とは別で、同節の`所有者の承認`の箇条が持つ。#461の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
 - firmwareの初期化で、両pinとも、向きの設定と消灯levelの設定の間に出力registerの値が一瞬出る。その値が点灯側（High）か消灯側（Low）かも、長さも確かめていない。電流は`R`で制限される。
 
 GPIO2／GPIO5の起動時の出力registerの値は、ESP32 Technical Reference Manual v5.8の§6.13.1がresetの値を規定しておらず、ESP-IDF v5.5.3とesp-idf-hal 0.46.2にはレベルを先に設定する経路が無い。ROMの挙動と実機の電位は確かめていない（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124124400)）。

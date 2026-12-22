@@ -13,17 +13,18 @@ controllerの挙動は`ILI9341 Datasheet V1.13`（Ilitek、2011-08-05）によ�
 Ilitek公式の配布先は見つかっていないため、[Adafruitがhostする版](https://cdn-shop.adafruit.com/datasheets/ILI9341.pdf)を開いた
 （PDF metadataのTitleが`ILI9341_DS_V1.13_20110805.doc`。245page）。**mirrorであり、公式配布物との同一性は確認していない。**
 
-初期化、向き（MADCTL）、色の並びとbyte order、SPIのmodeとclock、resetのtiming、IDを読み出さない理由は、[display.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/display.rs)のdocが持つ。
+初期化、向き（MADCTL）、色の並び、SPIのmodeとclock、resetのtiming、IDを読み出さない理由は、[display.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/display.rs)のdocが持つ。
+1 pixelは上位byteから送る（big-endian。[EXP-018][exp-018]の写真で、赤・緑・青が正しく表示された）。
 
 | 項目 | 値 |
 |---|---|
 | Module識別情報 | MSP2807（touch付。touch無しは MSP2806）。PCB 50.0×86.0 mm、AA 43.2×57.6 mm（datasheet記載のまま） |
 | Controller IC | `ILI9341` |
-| 解像度 | 現物silkは`2.8 TFT SPI 240X320 V1.2`（2026-08-13確認。パネルは`HSD028309 A2`）。メーカーdatasheetの表記は`320×240`で向きが逆である。firmwareは横向き（320×240）で使う |
+| 解像度 | 現物silkは`2.8 TFT SPI 240X320 V1.2`（2026-08-13確認。パネルは`HSD028309 A2`）。メーカーdatasheetの表記は`320×240`で向きが逆である。firmwareは横向き（320×240、14pinの`J2`のheaderが右の辺）で使う |
 | Interface | 4-wire SPI（14pin。LCDとtouchでbusを共有し、CSを分ける） |
 | 供給電圧 | VCC 3.3–5 V |
 | Logic電圧 | **3.3 V TTL**。`hardware-bom.md` DISP-01のとおり、5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
-| Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（`ILI9341 Datasheet V1.13`の`When DCX = '1', data is selected. When DCX = '0', command is selected.`）。**MSP2807のメーカーdatasheetは`high level: register, low level: data`と逆に記載しているが、この値は採らない。**送出byteの解釈を決めるのは、`DC/RS`がつながるILI9341である |
+| Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（`ILI9341 Datasheet V1.13`の`When DCX = '1', data is selected. When DCX = '0', command is selected.`）。**MSP2807のメーカーdatasheetは`high level: register, low level: data`と逆に記載しているが、この値は採らない。**送出byteの解釈を決めるのは、`DC/RS`がつながるILI9341である。現物での確認はLCD bring-up（[#13](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13)）のbench試験で行う |
 | Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは、公式User Manual（下の9pinの表の8番）が定める制御信号線であり、電源ラインではない。**回路と電流は未公開**であり、`msp2807.pdf`の`Power Consumption`欄は`TBD`と印字されている。**2026-09-05の非通電導通測定：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO、刻印`662K`／`UMW S4T`）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`と導通（入力側）、1本が`GND`と導通、残る1本はどちらとも非導通（出力側、消去法）である。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、非通電の導通測定では確定できない。**`R5`（6.8Ω）は両脚とも`VCC`・`U1`出力側と非導通と読めたが、部品が小さく読み取りの信頼性が低い。`Q1`（SOT-23、刻印`J3Y`）は、接合の向き次第で導通を示さないため、この方法では判定できない。**LED個数と、`R5`／`R6`／`Q1`／`J1`を経た電流経路は、カプトンテープに隠れており未確認のまま**（分解を要するため確認しない）。配線規則の正本は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
 | 動作／保存温度 | 動作 -20〜60 ℃、保存 -30〜70 ℃ |
 
@@ -88,6 +89,7 @@ controllerの挙動は、メーカー（SHENZHEN XPTEK TECHNOLOGY CO.,LTD）の`
 | 検証済み最大bus速度 | **検証済みは無い（TBD。実機で`DOUT`が読めることを確かめる）。**資料から導ける上限は**2.5 MHz**（`tCH`・`tCL`とも最小200 ns、`Table 9`。導出）。電気特性表の測定条件は2 MHz（`fSAMPLE`＝125 kHz） |
 | IRQ polarity／type | **touch検出時にlow。**`PENIRQ`はactive lowで、内部pull-up付きの出力（公称50 kΩ、36 k〜67 kΩ。`-90`版は公称90 kΩ）。`X`／`Y`／`Z`測定のあいだは無効でlowになる。**資料は、制御byteを送るあいだ`PENIRQ`に結ぶ割り込みをmaskするよう勧める**（`PENIRQ Output`、p.24） |
 | 制御byteとRaw出力 | 12 bit・差動・`PD=00`の制御byteと、応答3 byteからの12 bitの取り出し方は、**どちらも導出**（制御byteはbit配置から組み立てた値、bit位置はFigure 12からの読み）。値と式は`sensor/touch.rs`が持つ |
+| Calibration方法 | TBD（資料に手順の記載は無い）。圧力の計算に使う`RX-plate`（`X`面板の抵抗）も未測定でTBD |
 | Reset／起動sequence | **reset端子は無い。**電源投入後は、`CS=0`かつ`DCLK=IOVDD`で立ち上げるのでなければ、制御byteに`PD0=0`を書くまで約20 µAを流す（`Power Dissipation`、p.30）。**電源投入後は`PD1=0`の書き込みでreferenceをoffにする必要がある**（`Internal Reference`、p.15。後の書き込みなしにはoffにならない）。**`PD=00`の制御byteを送れば両方を満たす。**`CS`がhighになると変換を打ち切ってpower-downに入る（internal referenceはoffにならない） |
 | 非選択時の`DOUT` | `CS`の立ち上がりから最大200 nsでdisable（`Table 9`。high impedanceになると読める。導出）。**`LCD-MISO`と`TOUCH-DOUT`は同じ線であり、`T_CS`がhighの間に`T_DO`が線を駆動しないことは、実機（`T_CS`の外部pull-upが効くこと）で確認していない** |
 | Module pull-up | TBD（moduleの回路図は未確認。`T_CS`の外部10 kΩ pull-upは[gpio-assignment.md](gpio-assignment.md)が選定済み） |
@@ -213,15 +215,14 @@ pin配列: 1=`VDD`, 2=`GND`, 3=`CSB`, 4=`SDI`, 5=`SDO`, 6=`SCK`。
 **この節がdatasheet由来のdecoupling指定の正である**（[tbd-register HW-TBD-029](tbd-register.md)）。
 module搭載分で足りるか外付けが要るかの判断は、[power-budget.md](power-budget.md)の`local decouplingの外付け要否`節にある。
 
-| device | datasheetの指定 | 出典 | module boardの実装 |
-|---|---|---|---|
-| **BME280（IC）** | `C1`（VDD–GND間）／`C2`（VDDIO–GND間）の推奨値は**100 nF** | Bosch Revision 1.24のFigure 17〜19のNote | **AE-BME280は`C1` 0.1 µF（VDD用）／`C2` 0.1 µF（VDDIO用）を実装済み**（[AE-BME280説明書](https://akizukidenshi.com/goodsaffix/AE-BME280_manu_v1.1.pdf) v1.1の◆部品表） |
-| **ADXL345（IC）** | `CS` **1 µF tantalum**を`VS`へ、`CI/O` **0.1 µF ceramic**を`VDD I/O`へ、**supply pinの近くに**置くことを推奨する。追加のdecouplingが要る場合は、**100 Ω以下**の抵抗またはferrite beadを`VS`と直列に入れるとよい。`VS`のbypassを**10 µF tantalum ∥ 0.1 µF ceramic**へ増やすとノイズが改善しうる。**`VS`と`VDD I/O`を別電源にすることを推奨し、できない場合は上記の追加filteringが要るとする。**GNDからpower supply GNDへの接続は**低impedance**に保つ | Rev. Gの`POWER SUPPLY DECOUPLING`、page 29 | **TBD。**M-06724のboard資料が無く、実装済みの部品を現物でしか読めない（[tbd-register HW-TBD-004](tbd-register.md)の確認項目）。**`VS`と`VDD I/O`がboard上で結線されているかも未確認である** |
-| **MSP2807（module）** | **記載が無いことを確認した**（`Product Parameters`は、decouplingにもbacklight駆動回路にも触れない） | [msp2807.pdf](https://akizukidenshi.com/goodsaffix/msp2807.pdf)（2026-08-12確認） | **TBD。**現物確認は[tbd-register HW-TBD-002](tbd-register.md)の確認項目である |
+| device | datasheetの指定 | 出典 |
+|---|---|---|
+| BME280 | VDD–GND間、VDDIO–GND間とも**100 nF**を推奨。**AE-BME280は各0.1 µF（`C1`／`C2`）を実装済み** | Bosch Revision 1.24のFigure 17〜19のNote、[AE-BME280説明書](https://akizukidenshi.com/goodsaffix/AE-BME280_manu_v1.1.pdf) v1.1の◆部品表 |
+| ADXL345 | `CS` **1 µF tantalum**を`VS`へ、`CI/O` **0.1 µF ceramic**を`VDD I/O`へ、**supply pinの近くに**置くことを推奨する。追加が要る場合は、**100 Ω以下**の抵抗かferrite beadを`VS`と直列に入れるとよい。`VS`のbypassを**10 µF tantalum ∥ 0.1 µF ceramic**へ増やすとノイズが改善しうる。**`VS`と`VDD I/O`は別電源を推奨し、できない場合は上記の追加filteringが要るとする。**GNDの接続は**低impedance**に保つ | Rev. Gの`POWER SUPPLY DECOUPLING`、page 29 |
+| MSP2807 | **記載が無いことを確認した** | [msp2807.pdf](https://akizukidenshi.com/goodsaffix/msp2807.pdf)の`Product Parameters`（2026-08-12確認） |
 
-**`CS`は推奨値の1 µFを採り、実機で不足した場合に10 µF ∥ 0.1 µFへ上げる。**Table 1（page 3）の`CS = 10 µF tantalum`は、電気的特性の測定条件であって設計要件ではない。
-
-**これはICへの指定に対する選択であって、外付け部品を発注する決定ではない。**外付けの要否は、M-06724の実装が未確認のため決まっていない（`HW-TBD-004`）。
+**`CS`は推奨値の1 µFを採り、実機で不足した場合に10 µF ∥ 0.1 µFへ上げる。**Table 1（page 3）の`CS = 10 µF tantalum`は測定条件であって設計要件ではない。
+**これはICへの指定に対する選択であって、外付け部品を発注する決定ではない。**
 
 ## 共有I2Cのreview
 
@@ -240,3 +241,4 @@ module搭載分で足りるか外付けが要るかの判断は、[power-budget.
 
 [exp-014]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録
 [exp-015]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-015-accel-01adxl345env-01bme280のesp323v3-pin給電による初回通電とdevice-id読み出し
+[exp-018]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-018-disp-01msp2807横向きの向きの決定と単色fill色の並び四隅の写真記録idの読み出しの打ち止め
