@@ -395,6 +395,142 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
 
+    def test_claude_hook_asks_about_spellings_that_cannot_be_checked(self):
+        """merge・close・reopen の、確かめられない書き方は人に聞く。値が見つかれば止める。"""
+        value = private_address()
+
+        def decided(command):
+            result = self._hook(command)
+            self.assertEqual(result.returncode, 0)
+            self.assertNotIn(value, result.stdout + result.stderr)
+            if not result.stdout:
+                return None, ""
+            output = json.loads(result.stdout)["hookSpecificOutput"]
+            return output["permissionDecision"], output["permissionDecisionReason"]
+
+        def asked(command, reason):
+            with self.subTest(command=command.replace(value, "VALUE")):
+                decision, text = decided(command)
+                self.assertEqual(decision, "ask")
+                self.assertIn(reason, text)
+
+        # 値で止まらない語は、長さによらず人に聞く。
+        for command in ("gh pr close 5 -dcsafe", "gh pr merge 5 -sd", "gh issue close 5 -csafe",
+                        "gh pr close 5; ls -rt", f'gh pr close 5 -dddc"{value}"',
+                        f'gh pr close 5 -ddddc"{value}"'):
+            asked(command, "`-` と英字で始まる3字以上の語")
+        for command in (f'gh pr close 5 -c"{value}"', f'gh pr close 5 -ddc"{value}"'):
+            with self.subTest(command=command.replace(value, "VALUE")):
+                self.assertEqual(decided(command)[0], "deny")
+        for command in ("gh issue close 5 --comment '- done'", "gh issue close 5 --comment -5度"):
+            with self.subTest(command=command):
+                self.assertEqual(decided(command), (None, ""))
+        self.assertEqual(
+            decided(f'gh pr close 5 -dcsafe ; gh issue close 6 --comment "{value}"')[0], "deny")
+        # merge の本文の file は、値が見つからなくても人に聞く。
+        merge = "gh pr merge 5 --squash --subject safe"
+        with tempfile.TemporaryDirectory() as directory:
+            clean, flagged = Path(directory) / "clean.txt", Path(directory) / "body.txt"
+            clean.write_text("safe")
+            flagged.write_text(value)
+            for option in ("--body-file ", "--body-file=", "-F "):
+                asked(f"{merge} {option}{clean}", "同じ物かは確かめていない")
+            asked(f"{merge} --body-file {clean} --subject -F", "同じ物かは確かめていない")
+            asked(f"{merge} -F{clean}", "`-` と英字で始まる3字以上の語")
+            for command in (f"{merge} --body-file {flagged}", f"{merge} --body-file={flagged}",
+                            f"{merge} -F {flagged}", f"{merge} -F{flagged}",
+                            f"{merge} -F{directory}/missing.txt", f"{merge} -F-",
+                            # 聞く形があっても、後ろの gh の値で止める。
+                            f'{merge} -F {clean} ; gh issue comment 6 --body "{value}"'):
+                with self.subTest(command=command.replace(value, "VALUE")):
+                    self.assertEqual(decided(command)[0], "deny")
+
+    def test_claude_hook_checks_merge_messages_and_state_change_comments(self):
+        """merge の件名・本文と、close・reopen に付けるコメントも走査する。"""
+        value = private_address()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "body.txt"
+            path.write_text(value)
+            clean = Path(directory) / "clean.txt"
+            clean.write_text("safe")
+            blocked = [
+                f'gh pr merge 5 --squash --subject "{value}" --body safe',
+                f'gh pr merge 5 --squash --subject safe --body "{value}"',
+                f"gh pr merge 5 --squash --subject safe --body-file {path}",
+                f"gh pr merge 5 --squash -t safe -F {path}",
+                f'gh pr merge 5 --squash --subject "{value}" --body-file {clean}',
+                f'gh pr merge 5 --squash --body "{value}" --subject --help',
+                f'gh pr close 5 -dc "{value}"', f'gh pr close 5 -dc"{value}"',
+                # 値と展開が両方あれば、同じ gh の中でも、値で止める。
+                f'gh issue close 5 --comment "$NOTE {value}"',
+                f'gh pr merge 5 --squash --subject "$NOTE" --body-file {path}',
+                # 先の gh が ask になる形でも、後ろの gh の値で止める。
+                f'gh pr close 5 --comment "$NOTE" ; gh issue comment 6 --body "{value}"',
+                f'gh pr close 5 --comment "$NOTE" ; gh issue close 6 --comment "{value}"',
+            ]
+            # 値は、語のどこに在っても、どの種類でも止める。
+            values = (value, mailbox("person"), "token" + ": " + "x" * 12)
+            for head in ("issue close", "issue reopen", "pr close", "pr reopen"):
+                blocked += [f'gh {head} 5 {option}"{text}"' for text in values
+                            for option in ("--comment ", "--comment=", "-c ", "-c")]
+            blocked += [f'gh pr merge 5 --squash --subject{sign}"{text}" --body{sign}safe'
+                        for text in values for sign in (" ", "=")]
+            for command in blocked:
+                with self.subTest(command=command):
+                    result = self._hook(command)
+                    self.assertIn('"permissionDecision": "deny"', result.stdout)
+                    self.assertIn("Publication scan blocked GitHub text", result.stdout)
+                    for text in values:
+                        self.assertNotIn(text, result.stdout + result.stderr)
+            # 値が無ければ通す。文を渡さない呼び出しと、後ろに別の command が続く形も通す。
+            for command in ("gh pr merge 5 --squash --subject safe --body safe",
+                            "gh pr merge 5", "gh pr merge 5 --auto --squash",
+                            "gh issue close 5", "gh issue close 5 --reason completed -c safe",
+                            "gh issue reopen 5", "gh pr close 5 --delete-branch", "gh pr reopen 5",
+                            "gh pr close 5; ls", "gh pr close 5 2>&1"):
+                with self.subTest(command=command):
+                    result = self._hook(command)
+                    self.assertEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("NOT checked", result.stderr)
+        # 読めない本文の file は、走査せずに通さない。
+        for source in ("/missing/body.txt", "-"):
+            with self.subTest(source=source):
+                result = self._hook(f"gh pr merge 5 --squash --subject safe --body-file {source}")
+                self.assertIn("Publication scan could not inspect GitHub text", result.stdout)
+        # 展開されうる字があれば、どの字でも人に聞く。理由の文に、引数の中身を写さない。
+        for mark in "$`{~*?[":
+            with self.subTest(mark=mark):
+                self.assertIn('"permissionDecision": "ask"',
+                              self._hook(f"gh issue close 5 --comment '{mark}WORD'").stdout)
+        for command in ('gh pr merge 5 --squash --subject "$WORD" --body safe',
+                        "gh pr merge 5 --squash --subject safe --body safe $WORD",
+                        'gh issue close 5 --comment "`cat WORD`"', 'gh pr close 5 "${WORD[@]}"',
+                        "gh issue reopen 5 {WORD,safe}", "gh pr reopen 5 --comment 'uses $WORD'"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertIn('"permissionDecision": "ask"', result.stdout)
+                self.assertIn("展開された後の字は検査していない", json.loads(result.stdout)
+                              ["hookSpecificOutput"]["permissionDecisionReason"])
+                self.assertNotIn("WORD", result.stdout + result.stderr)
+        for command in ("gh pr merge --help", "gh issue close 5 --help"):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Publication scan", result.stderr)
+        # 前から走査している command の動きは変えない。
+        for command, decision in (('gh issue comment 5 --body "$WORD"', "deny"),
+                                  ("gh issue comment 5", "deny"), ('gh pr comment 5 --body "safe?"', None),
+                                  ("gh issue edit 5 --add-label safe", None)):
+            with self.subTest(command=command):
+                result = self._hook(command)
+                self.assertEqual(result.returncode, 0)
+                if decision is None:
+                    self.assertEqual(result.stdout, "")
+                else:
+                    self.assertIn(f'"permissionDecision": "{decision}"', result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

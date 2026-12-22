@@ -6,6 +6,8 @@ interactive editors, browser posts, and other clients need the manual command.
 Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
 early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
 in `command_line.unreadable_command_reason`).
+For commands that also run without text, every argument word is scanned, and the user is asked
+about spellings that cannot be checked (`_uncheckable`).
 """
 
 import json
@@ -20,11 +22,18 @@ from lib.publication_guard import ScanError, load_config, read_text, scan_text  
 
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-POST_COMMANDS = {
+# 文を渡さなくても走る command。option を読み解かず、引数の語をすべて走査する。
+OPTIONAL_TEXT_COMMANDS = {
+    ("pr", "merge"),
+    ("issue", "close"), ("issue", "reopen"), ("pr", "close"), ("pr", "reopen"),
+}
+POST_COMMANDS = OPTIONAL_TEXT_COMMANDS | {
     ("issue", "create"), ("pr", "create"),
     ("issue", "comment"), ("pr", "comment"), ("pr", "review"),
     ("issue", "edit"), ("pr", "edit"),
 }
+# shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
+_EXPANDABLE = re.compile(r"[$`{~*?\[]")
 
 
 def deny(reason: str) -> None:
@@ -55,12 +64,19 @@ def _literal(value: str) -> str:
     return value
 
 
-def _body(args: list[str]) -> str | None:
+def _body_file(args: list[str]) -> str | None:
     path = _option(args, "--body-file", "-F")
-    if path is not None:
-        if path == "-":
-            raise ScanError("stdin body cannot be read by the hook")
-        return read_text(Path(path))
+    if path is None:
+        return None
+    if path == "-":
+        raise ScanError("stdin body cannot be read by the hook")
+    return read_text(Path(path))
+
+
+def _body(args: list[str]) -> str | None:
+    text = _body_file(args)
+    if text is not None:
+        return text
     value = _option(args, "--body", "-b")
     return _literal(value) if value is not None else None
 
@@ -117,6 +133,20 @@ def _is_help(args: list[str]) -> bool:
     return all(arg in HELP_OPTIONS or _PLAIN_WORD.fullmatch(arg) for arg in args)
 
 
+def _every_word(args: list[str]) -> list[str]:
+    """引数の語をすべて返す。option の字とつながった値は、option の字を外した形も返す。
+
+    `-` で始まる語は、先頭の4字までを順に外した形と、最初の `=` の後ろも返す。
+    """
+    words = []
+    for word in args:
+        words.append(word)
+        if word.startswith("-"):
+            words += [word[start:] for start in range(1, min(5, len(word)))]
+            words += word.split("=", 1)[1:]
+    return words
+
+
 def _texts(args: list[str]) -> list[str] | None:
     args = list(command_line.skip_global_options(args, "gh"))
     hidden = command_line.gh_misplaced_option_hides(args, tuple(sorted(POST_COMMANDS)) + (("api",),))
@@ -127,6 +157,9 @@ def _texts(args: list[str]) -> list[str] | None:
     if head in POST_COMMANDS:
         if _is_help(args[2:]):
             return None
+        if head in OPTIONAL_TEXT_COMMANDS:
+            text = _body_file(args[2:]) if head[1] == "merge" else None
+            return _every_word(args[2:]) + ([text] if text is not None else [])
         body = _body(args[2:])
         title = _option(args[2:], "--title", "-t") if head[1] in ("create", "edit") else None
         if title is not None:
@@ -151,6 +184,24 @@ def _texts(args: list[str]) -> list[str] | None:
     return None
 
 
+def _uncheckable(args: list[str]) -> str | None:
+    """引数の語をすべて走査する command に、確かめられない書き方があれば、人に聞く理由を返す。"""
+    args = command_line.skip_global_options(args, "gh")
+    head = command_line.gh_command_head(args)
+    if head not in OPTIONAL_TEXT_COMMANDS:
+        return None
+    if any(_EXPANDABLE.search(arg) for arg in args[2:]):
+        return ("展開される字があり、走査できない。展開された後の字は検査していない。"
+                "展開を使わずに書くか、本文を file で渡す。")
+    if any(re.match(r"-[A-Za-z].", arg, re.DOTALL) for arg in args[2:]):
+        return ("`-` と英字で始まる3字以上の語があり、確かめられない。"
+                "短い option は1字ずつ分け、値との間に空白を置いて書く。")
+    if head[1] == "merge" and any(arg == "-F" or arg.split("=", 1)[0] == "--body-file"
+                                  for arg in args[2:]):
+        return "本文の file が、送られる本文と同じ物かは確かめていない。送る本文を人が確かめる。"
+    return None
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -159,12 +210,15 @@ def main() -> int:
     command = command_line.command_from(payload)
     if command is None:
         deny("Publication scan hook command cannot be read")
+    uncheckable = None
     # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
     try:
         for args in command_line.invocations(command, "gh"):
             texts = _texts(args)
             if texts is None:
                 continue
+            # すべての gh を走査してから ask にする。先に ask で終えると、後ろの gh の値を見落とす。
+            uncheckable = uncheckable or _uncheckable(args)
             config = load_config(ROOT)
             print("Publication scan: generic patterns checked; " +
                   (f"{len(config.entries)} local entries checked."
@@ -177,7 +231,7 @@ def main() -> int:
                          ". The detected value is hidden; run scripts/check_publication.py on the body.")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
-    reason = command_line.unreadable_command_reason(command)
+    reason = command_line.unreadable_command_reason(command) or uncheckable
     if reason:
         decide(reason, "ask")
     return 0
