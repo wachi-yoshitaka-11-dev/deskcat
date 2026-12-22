@@ -69,7 +69,7 @@ Closes #
 ## 作成時の設定
 
 - [ ] 対応するIssueと同じassigneeを設定した
-- [ ] 対応するIssueと同じlabel（`type:*`／`priority:*`、対象componentがある場合のみ`area:*`）を設定した
+- [ ] 対応するIssueと同じlabel（`area:*`／`type:*`／`priority:*`）を設定した
 - [ ] Projects v2の`deskcat` boardへitemとして追加した
 - [ ] `Status`を設定した
 - [ ] `Start date`（作成日）を設定した

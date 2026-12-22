@@ -201,7 +201,7 @@ TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#�
 
 本文は`.github/pull_request_template.md`に従う。
 
-作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabel（`area:*`は対象componentがある場合のみ）を設定し、boardへitemを追加して`Status`と日付を設定し、[metadata操作手順](docs/runbooks/github-metadata.md)で読み戻す。
+作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabel（Issueと違い、`area:*`も必須）を設定し、boardへitemを追加して`Status`と日付を設定し、[metadata操作手順](docs/runbooks/github-metadata.md)で読み戻す。
 `status:blocked`／`needs:*`はIssueから写さず、そのPull Requestに当てはまるときだけ付ける。
 
 - `Start date`は作成日で、後から変えない。
