@@ -40,7 +40,7 @@ Protocol channelから送信するすべてのbyteは、有効にframe化され�
 
 **Pi linkを持つbuildの既知の逸脱：**
 
-- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。拒否した行の`(sid, id)`を取り出さないためである。型の無い`show_choices`もこれに当たる。commandごとの今の扱いは`firmware/esp32/src/pi_link.rs`のmodule docの表が持つ。
+- (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、§8の相関ACKを返さない。拒否した行の`(sid, id)`を取り出さないためである。commandごとの今の扱いは`firmware/esp32/src/pi_link.rs`のmodule docの表が持つ。
 - (ii) §7のParser counterによる区別を`log`でだけ行う。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
 - (iii) §8.1／§8.2の流量制限を実装していない。
 
@@ -276,6 +276,8 @@ state名は16 byte以下とする。全fieldを上限まで詰めた`status`の�
 
 ## 5. PiからESP32へのcommand
 
+§5.5は欠番である。
+
 ### 5.1 `hello`
 
 Piがprocessを起動した直後に、他のcommandより先に一度送信する。
@@ -432,14 +434,6 @@ firmwareは20字・30000 msも上限とする。この3つの上限は[EXP-046](
 
 Textとface描画の優先順位はUI state machineで定義する。
 
-### 5.5 `show_choices`
-
-```json
-{"v":1,"sid":90312,"id":904,"ts_ms":53000,"type":"show_choices","payload":{"prompt":"少し休憩する？","choices":[{"id":"yes","label":"する"},{"id":"later","label":"あとで"}],"timeout_ms":15000}}
-```
-
-Choice count、ID、label、prompt length、timeoutに上限を設ける（`PROTO-TBD-007`）。正確なinteraction eventは、touch hardwareとlayoutの選定まで保留する。
-
 ### 5.6 `get_status`
 
 ```json
@@ -461,7 +455,7 @@ ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`�
 {"v":1,"sid":90312,"id":907,"ts_ms":54000,"type":"ping","payload":{}}
 ```
 
-ESP32はACKを返し、ACK payloadにuptimeを含めてよい。
+ESP32はACKを返す。
 
 **Heartbeatの方式（`PROTO-TBD-010`の案。確定ではない）:**
 
@@ -558,7 +552,7 @@ Receiverは次の手順で動作する。
 5. そのlineの不正なUTF-8またはJSONをrejectする。
 6. Overflow時は次の改行まで破棄し、`oversize_lines`の計数だけを行う。行の中身は保持せず、`sid`と`id`も取り出さない。応答しない。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら**受理budgetを消費せず**に拒否し、上の表に従って応答する。
-8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、受けた最大以下の`id`の`play_motion`は`duplicate_expired`で拒む（§9）。どちらもここで終了し、受理budgetもcooldownも消費しない。ACKの送出は§8.2の送出上限に従う。拒否しなかったほかのmessageは手順9へ進める。
+8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、現在のsessionの`play_motion`は、受けた最大以下の`id`なら`duplicate_expired`で拒む（§9）。どちらもここで終了し、受理budgetもcooldownも消費しない。ACKの送出は§8.2の送出上限に従う。**受けた最大より大きい`id`の`play_motion`は、ここで最大を進めてから手順9へ進める。**拒否しなかったほかのmessageも手順9へ進める。
 9. **未処理の`hello`の状態依存条件を検証してから、受理上限を適用する。**
    - `hello`の`reason`と`sid`の整合を検証する。異なる未知の`sid`の`startup`だけを許す。不整合は`invalid_payload`で拒否し、どのbudgetも消費しない。
    - 単位時間あたりの受理上限（§8.1）は、上記の検証を通った未処理messageすべてへ適用する。`hello`はこの判定に予約枠を使う。
@@ -597,7 +591,7 @@ Receiverは次を満たす。
 
 上限値、集約window、確保する帯域の割合は`PROTO-TBD-012`で扱う。
 
-serial linkには認証がない。物理accessを得た相手はPiと同等のcommandを送れる。**安全境界はprotocolではなくESP32側のhard limitで担保する。**
+serial linkには認証がない。物理accessを得た相手はPiと同等のcommandを送れる。**安全境界はprotocolではなくESP32側のhard limitで担保する**という前提を、実装で崩さない。
 
 ## 9. Retryとduplicate処理
 
@@ -608,7 +602,7 @@ Draft 2のpolicy:
 - 不明と判定したcommandを別の明示的な要求として再発行するときは、新しい`(sid, id)`の新規commandとして扱う。retryではないため1回制限を引き継がない。
 - `hello`はこの1回制限の対象外とし、§3.1に従って再送する。暫定値は`apps/deskcatd`の`src/serial/config.rs`（`RetryPolicy::provisional`）と`src/daemon.rs`（`HELLO_RETRY_LIMIT`）が持つ。
 - 通常commandが明示的な`rate_limited`を受けた場合、そのrequestは最終的に拒否されたものとして扱う。同じ`(sid, id)`をretryせず、cooldown後に改めて要求する場合は新しい`id`を割り当てる。
-- **ESP32は`play_motion`の結果を保持せず、現在のsessionの`play_motion`で受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む（同じ`(sid, id)`の再送、`busy`の後の再送を含む）。拒否した`play_motion`でも最大の`id`を進める（`stale_session`で拒否したものを除く）。改めて要求するときは新しい`id`を割り当てる。
+- **ESP32は`play_motion`の結果を保持せず、現在のsessionの`play_motion`で受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む（同じ`(sid, id)`の再送、`busy`の後の再送を含む）。最大の`id`は§8の手順8で進めるので、手順9以降で拒否した`play_motion`でも進む。改めて要求するときは新しい`id`を割り当てる。
 - **Piは`play_motion`を追跡も再送もしない。**
 - 停止時（§3の`id`の上限）に未ACKで残るcommandの扱いは`PROTO-TBD-013`に従う。
 - **ESP32が処理済みの結果を保持するのは`hello`だけである。**現在のsessionを確立した`hello`の`(id, ACK)`を1件持ち、同じ`(sid, id)`の再送に同じACKを返す。session遷移を再実行しない。
@@ -693,7 +687,7 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 | PROTO-TBD-002 | 最終最大line byte数 | Worst-caseの上限付きpayloadとmemory test。対: HW-TBD-014（分担は001と同じ） |
 | PROTO-TBD-004 | ACK timeout | 測定latencyとrecovery test |
 | PROTO-TBD-006 | 最終status field（`protocol`のcounterの幅と飽和時の扱いを含む） | 診断要件とencode size test |
-| PROTO-TBD-007 | Textとchoiceの制限。`text`の上限値（20字、884 byte、30000 ms）の妥当性は判定していない。`choice`は未着手 | `text`：行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定。`choice`：LCD layoutとmemory測定 |
+| PROTO-TBD-007 | Textの制限。上限値（20字、884 byte、30000 ms）の妥当性は判定していない | 行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定 |
 | PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**（§5.3。[Servo Safety Limits](../hardware/servo-safety-limits.md)の有効化条件の一覧には、まだ載せていない） |
 | PROTO-TBD-009 | Touch strengthの意味 | `XPT2046`のdatasheetでの意味づけと実験 |
 | PROTO-TBD-010 | Heartbeat方式とlink-loss判定（案は§5.7） | 測定latencyとfail-safe試験。対: HW-TBD-017。**gate** |
