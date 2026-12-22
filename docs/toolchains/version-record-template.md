@@ -64,7 +64,7 @@ Next action:
 - 個人名、端末名、ユーザー名
 - IP address、MAC address、machine ID
 - 個人の絶対 path（log の home directory の path は `<home>` などへ置き換える）
-- 公開不要な USB serial number
+- USB serial number
 - `.env` の内容
 
 ## 判定
