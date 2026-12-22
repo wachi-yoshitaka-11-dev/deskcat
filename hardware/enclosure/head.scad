@@ -201,9 +201,12 @@ module head_shell() {
 }
 
 module head_back() {
-    intersection() {
-        head_outline();
-        translate([-HEAD_W / 2 - 1, HY1 - WALL, -1]) cube([HEAD_W + 2, WALL, HEAD_SHELL_H + 2]);
+    difference() {
+        intersection() {
+            head_outline();
+            translate([-HEAD_W / 2 - 1, HY1 - WALL, -1]) cube([HEAD_W + 2, WALL, HEAD_SHELL_H + 2]);
+        }
+        for (m = [0, 1]) mirror([m, 0, 0]) back_grip();
     }
     // 差し込む縁
     intersection() {
@@ -231,6 +234,11 @@ module back_lip_out() {
         linear_extrude(HEAD_SHELL_H)
             polygon([[x0 - 1, y0], [x0, y0], [x0 + d, y0 + d], [x0 + d, y1], [x0 - 1, y1]]);
     }
+}
+// 板の右の縁に掘る、爪を掛ける溝。内の端は帯の外の面に合わせ、帯の根元を板に載せたままにする。
+module back_grip() {
+    x = HEAD_W / 2 - WALL + BACK_LIP_OUT;
+    translate([x, HY1 - WALL - 1, BACK_GRIP_Z[0]]) cube([WALL, 1 + BACK_GRIP_D, BACK_GRIP_Z[1] - BACK_GRIP_Z[0]]);
 }
 // 刷る向き：板の外の面をベッドに着け、縁を上に立てる
 module back_print() {
