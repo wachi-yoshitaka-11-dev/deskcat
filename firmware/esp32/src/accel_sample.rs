@@ -10,7 +10,7 @@
 //!
 //! すべて UART0 の log。`accel_raw` は設定後の最初の [`RAW_LOG_SAMPLES`] 件（warm-up を除く）の
 //! 生値（LSB）。`accel_window` は [`WINDOW_SAMPLES`] 件ごとの平均・標準偏差（mLSB は LSB の 1/1000）と
-//! 最小・最大（LSB）。[`WINDOWS`] 窓で終わる。**この file の現在の手順は、実機で動かした記録が無い。**
+//! 最小・最大（LSB）。[`WINDOWS`] 窓で終わる。
 //!
 //! # 確かめていないこと
 //!

@@ -27,8 +27,6 @@
 //! **このmoduleはaddressを定数で持たない。**`SDO`（`ALT ADDRESS`）の配線で
 //! `0x1D`（`SDO`→VDD）／`0x53`（`SDO`→GND）のどちらになるかが決まる（同文書「I2C addressの選択」節。
 //! 安全要件5項目に効かない一般値扱いであり、未確定でも着手を止めない。台帳は`HW-TBD-004`）。
-//! `EXP-015`は、`SDO`を`GND`へ配線した`0x53`でDevice ID `0xE5`（期待値と同じ値）の読み出しを得た記録である
-//! （[`docs/hardware/experiment-log.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)が正本で、ここへ再掲しない）。
 //! 呼び出し側（`main.rs`の`ACCEL_I2C_ADDRESS`）が[`Adxl345::new`]へ渡す。
 //!
 //! # register・timingの根拠
