@@ -1,7 +1,5 @@
 # 開発環境Version Record
 
-この template は、開発端末で実際に確認した環境を記録する。秘密情報や個人を識別する値を含めない。
-
 ## 記録template
 
 ```text

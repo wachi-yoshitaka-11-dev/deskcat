@@ -2,8 +2,7 @@
 
 > 適用範囲: build、lint、test、flash の実行コマンドと、その来歴
 
-**この文書が検証済みコマンドの正本である。**`.claude/rules/` は path ごとにこの文書へリンクする。コマンドを両方へ書かない（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
-実行の順序と、実機試験が要る変更の扱いは [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md) の「検証」が持つ。
+**この文書が検証済みコマンドの正本である。**実行の順序と、実機試験が要る変更の扱いは [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md) の「検証」が持つ。
 CI が何を実行するかは [Workflow](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.github/workflows/README.md#現在のworkflow) が持つ。Raspberry Pi 上の build と実行は CI では確かめない。
 
 ## host workspace
