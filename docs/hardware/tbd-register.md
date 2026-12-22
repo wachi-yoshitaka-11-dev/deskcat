@@ -341,7 +341,7 @@ Protocolの未決定事項表からすべて削除され、Revision履歴に解�
 5. 試験のIssueをリンクする。
 6. [状態変更時の参照確認](#状態変更時の参照確認)で分類し、影響するGPIO、電源、protocol、安全文書の現在の記述を更新する。
 7. 関連Issueをblockedからreadyへ変更する。
-8. 解決referenceを付けてTBD行をcloseする。行を消し、番号・Close日・固定したリンク（解決内容と根拠が読める版）を[解決済み項目](#解決済み項目)に残す。この台帳が値か根拠の正である行は消さず、解決済み項目へ移して短い行で残す。
+8. 行を[解決済み項目](#解決済み項目)へ移し、解決内容・根拠・Close日を書く。値・適用条件・限界が今のほかの正本文書かcodeにあり、根拠がIssueかmerge済みの版で読める行だけは、行を消し、番号・Close日・固定したリンクを残してよい。
 
 ## 解決済み項目
 
@@ -353,7 +353,6 @@ Protocolの未決定事項表からすべて削除され、Revision履歴に解�
 | 2026-08-12 | `HW-TBD-029` |
 | 2026-08-15 | `HW-TBD-001`、`HW-TBD-003`、`HW-TBD-015` |
 | 2026-08-25 | `HW-TBD-031` |
-| 2026-09-06 | `HW-TBD-002` |
 | 2026-09-07 | `HW-TBD-032` |
 | 2026-11-10 | `HW-TBD-012`、`HW-TBD-016` |
 | 2026-11-11 | `HW-TBD-005` |
@@ -361,8 +360,9 @@ Protocolの未決定事項表からすべて削除され、Revision履歴に解�
 
 `HW-TBD-012`で採った値を後で変える場合は、製品buildを書き込む実機の窓で判定の回数を数える（`EXP-044`と同じ形）。
 
-次の行は、ほかの文書が根拠と限界の置き場として指すので残す。
+次の行は、値・適用条件・限界か根拠がほかの今の文書に無いので残す。
 
 | ID | 解決内容 | 根拠 | Close日 |
 |---|---|---|---|
+| HW-TBD-002 | **`DISP-01`（MSP2807）のpin配列、電源pin、board上のdecoupling実装を現物で確かめた。**裏面ラベルは左→右に`T_IRQ`〜`VCC`で、datasheetの1=VCC…14=T_IRQとは逆順である。decouplingは`C1`（積層セラミック、`U1`近傍）1個の存在を確認した。容量表記は無く、値は不明のままである。backlight回路のLED接続経路は`HW-TBD-024`の範囲であり、この行には含まれない | pin配列：現物写真（2026-08-13）。電源pin：2026-09-05の非通電導通測定（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のBacklight行）。decoupling：2026-09-05の接写。[縮める前の行](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6a5a584a06cf1377c2ac539a4fa2e6f0895c3f06/docs/hardware/tbd-register.md#解決済み項目) | 2026-09-06 |
 | HW-TBD-035 | **`SERVO-01`（TowerPro SG90）は`M-12001`（公称5 V）から給電して使う、と決めた。**上限は、メーカーが答えた4.8–6 Vの6 Vによる。servoの入力の設計どおりの値は`M-12001`の公称の出力5 Vで、この上限の内である（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の1つ目と2つ目の箇条）。メーカーの答えは"our SG90"と型番を名指ししており、同節の「現物と同じ型番の資料に限る」に当たると読む。仕様表の`Operating voltage: 4.8v`は、トルクと速度の値を書いた条件の1つの値で、上限ではないと読む（この2つの読みは#936の決定1による）。**限界：**servoの入力端の電圧は動作中も停止中も測っていない。異常が無かった記録は無負荷の単発の指令（EXP-028、2026-10-17）で、記録された電圧は`M-12001`の無負荷の出力`+5.35 V`（テスターの読み）である。メーカーの答えは`SG90 Digital`のページのReviewsの中にあり、利用者の問いは電流についてだった。現物は`Digital`と`Analog`を分けていない（`HW-TBD-026`）。荷重のある駆動を守るのは電圧ではなく、[servo-safety-limits](servo-safety-limits.md#サーボ出力を有効化してよい条件)の`HW-TBD-020`の電流と時間の上限である | 決定：[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定1（所有者の承認 2026-12-02T07:59:22Z と、根拠の直しの承認 2026-12-02T08:11:26Z。同Issueの`承認`の節）。メーカーの答え：[TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)のReviewsの`admin`の答え（2021-11-07、"Voltages from 4.8V – 6V are fine."）。取得 2026-12-11、保存した写しの sha256 `ff8bbc41ff1538d1f679c0dd126610ea3685f49aa03ece06b6ef8d0ddab580a1`（ページは取るたびに関連商品の欄が変わり、取り直しても一致しない）。実測：[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) | 2026-12-02 |
