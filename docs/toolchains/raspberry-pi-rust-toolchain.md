@@ -4,13 +4,7 @@
 
 ## 結論
 
-Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり、Zero 2 W とは違う。64-bit Arm と Armv7 を前提にしない。target は次である。
-
-```text
-arm-unknown-linux-gnueabihf
-```
-
-Rust 公式の platform support では、この target は Armv6 Linux hard-float（kernel 3.2+、glibc 2.17）である（[Rust Arm Linux targets](https://doc.rust-lang.org/rustc/platform-support/arm-linux.html)）。
+Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり、Zero 2 W とは違う。64-bit Arm と Armv7 を前提にしない。target は `arm-unknown-linux-gnueabihf` である。
 
 ## `arm-unknown-linux-gnueabihf` を適用してよい条件
 
@@ -45,17 +39,15 @@ ESP32 用の `esp` toolchain を Pi の build に使わない。
 
 ## Cross compilationへ移る条件
 
-次のどれかを実測して Issue に証拠を残したら、cross compilation を検討する。今はどれにも当たらない（測った値は [Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。
+次のどれかを実測して Issue に証拠を残したら、cross compilation を検討する。`deskcat-serial`（今の tree に無い crate）で測ったときは、どれにも当たらなかった（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。`deskcatd`（`72def39f`）の build は 39分01秒だった（[2026-12-15 の記録](version-records/2026-12-15-product-build-window-native.md)。この記録に memory の値は無い）。
 
 - clean build が開発の周期として許容できない
 - 依存の build が memory 不足で安定しない
 - storage の消費や書き込みの負荷が大きい
 - 複数の Pi への配布を自動化する必要がある
 
-次のどれかが起きたら、判定をやり直す：clean build が今（22 分 24 秒）の倍を超える、`--workspace` を回す必要があってそれが memory で通らない、配布する Pi が2台以上になる。
-測ったのは debug の build で、1 crate ずつ `-p` で絞った。`--workspace` と release profile は測っていない。
-
-cross compilation では、Armv6 hard-float の linker と target libc が要る。build host の library へ誤って link していないことを、`file`、ELF metadata、実機での実行で確かめる。
+次のどれかが起きたら、判定をやり直す：clean build が `deskcat-serial` の 22 分 24 秒の倍を超える、`--workspace` を回す必要があってそれが memory で通らない、配布する Pi が2台以上になる。
+2026-08 に測ったのは debug の build で、1 crate ずつ `-p` で絞った。`--workspace` と release profile は測っていない。
 
 ## 公式資料
 

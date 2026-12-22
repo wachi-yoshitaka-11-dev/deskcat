@@ -23,8 +23,6 @@ container で得た結果を、実機の根拠として扱わない。
 | CAD（候補） | 筐体の 3D モデル（`hardware/enclosure/`）の編集と、印刷用の STL の出力 | Docs / Review 要件、OpenSCAD（CLI で STL を出す）。USB 不要のため Docker 上の Linux でもよい | Rust、ESP-IDF、USB ドライバ、実機、slicer と印刷機（印刷は人が行う） |
 | CI | 再現可能な自動検証 | 固定 runner（`ubuntu-24.04`）、pin 済み action、秘密情報を使わない build | flash と無人実機駆動 |
 
-`python3` は文書検証 script（`scripts/*.py`）に要る。script は標準ライブラリだけを使うので、package の追加も virtualenv も要らない（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
-
 一台の端末が複数 profile を兼ねてもよい。ただし、その場合も各 profile の検証結果を区別する。
 
 ## 作業開始時の判断

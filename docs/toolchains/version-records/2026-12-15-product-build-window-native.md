@@ -31,7 +31,8 @@ Pi の Rust の版、kernel、libc、空き容量: この記録では取って�
 Commands run / Actual result:
   Host と Firmware の検査と build（verified-commands.md の「host workspace」と「ESP32 firmware」）: 成功
     （host の clippy は警告2件）
-  espflash flash --chip esp32 --port <port> --non-interactive --after no-reset <ELF>: 書き込みと起動に成功
+  espflash flash --chip esp32 --port <port> --non-interactive --after no-reset <ELF>: 書き込みに成功
+    起動は、console を開いて reset を放したときと、USB を挿したときに見た
   Pi の deskcatd: systemd の unit で起動。撫でと叩くの確かめの間だけ、unit を止め、引数を足した一時の unit で起動した
   窓で見た動作の結果は firmware/esp32/README.md の「現在の状態」が持つ。README が次の窓で書き換わったら、
     この記録を足した commit の版の README を見る
