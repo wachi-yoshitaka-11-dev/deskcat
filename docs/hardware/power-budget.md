@@ -76,8 +76,9 @@ M-12001はMicro-Bオスplugであり、breadboardへ直接挿せない。
 
 ### 合成給電を部品が揃うまで行わない理由
 
-合成給電を許可するgateが見るのはPiの`PWR IN`を通る合計電流だが、M-12001はMicro-Bオスplugの直結cableであり、
-**アダプターとPiの間に測定器を挿入できない**。挿入するには途中に受け口（端子台）が要る。
+Piの5V GPIO pinからbreadboard railを作って合成給電し、合計1.0 Aを超えたら中止する、という段階は成立しない。
+そのgateが見るのはPiの`PWR IN`を通る合計電流だが、途中に受け口（端子台）が無ければ
+**アダプターとPiの間に測定器を挿入できない**。
 つまり**合成給電を許可するgateを、合成給電の構成では測れない**。測れないgateはgateではない。
 
 したがって段階を次のように分ける。**gateが要る作業と、要らない作業を混ぜない。**
@@ -1692,7 +1693,7 @@ I = η0 * sqrt( (T1 - T) / (r * R) )
    **1極あたり3本を1つの端子で受けるのではなく、節点を基板上に作って各branchを別々の端子台で終端する。**
    **はんだ接続そのものに定格は無く、節点の導体は`111641`が決める。**
    配置は、計画図を先に描き（[`hardware/universal-board/plan.md`][universal-board-plan-develop]）、それに従ってはんだ付けし、付けた後に現物と照合して完成図にする（[#405][issue-405]）。
-3. **`CABLE-PI-PWR-01`**: 秋月 通販109314で確定した。**ただし同品は許容電流もAWGも公開しておらず、
+3. **`CABLE-PI-PWR-01`**: 2026-08-25に秋月 通販109314で確定した。**ただし同品は許容電流もAWGも公開しておらず、
    上表の線材・cableの条件を満たさない。****同日、人間がこの行へ許容電流の公開を求めないと決めた**
    （根拠の置き方と、`Proposed`のADRへ依拠しない理由は`経路部品と定格`の同行）。
    **したがってこの項目は「条件を満たして閉じる」のではなく「AIが条件を課さないことを提案し、人間が承認して閉じる」。**
@@ -2264,7 +2265,7 @@ servo branchは上記の正式改訂の手順による。それ以外のbranch�
 | ESP32 3V3出力 | ADXL345（accelerometer） | 1 | 140µA typ（ODR ≥ 100Hz。standbyは0.1µA typ） | **TBD**（`HW-TBD-025`(b)） | **TBD**（`HW-TBD-025`(b)） | 消費電流の出典は[ADXL345 Data Sheet](https://www.analog.com/media/en/technical-documentation/data-sheets/adxl345.pdf) Rev. G Table 1 page 4およびTable 7 page 13（**data rate別の表で最大は140µAである。ただしtyp値であり、datasheetにmax欄は無い**）。**Logic 5V railへは直結しない。****確認前の安全規則である**（ICの動作上限3.6Vも絶対最大定格3.9Vも超えうるため。**IC定格だけからはmodule boardの許容入力電圧は決まらない**）。**moduleへ入れてよい電圧の判定は、module上の部品の現物確認を加えて済んでいる**（[HW-TBD-004](tbd-register.md#hw-tbd-004)。判定の出所と承認は[元の行全文](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/0354a26fa2f45c0092b8e387f125db8f537952f4/docs/hardware/tbd-register-history.md#hw-tbd-004)。ここへ再掲しない）。**headerからICまでの経路は未確認のまま残る**（同行） | **文献値。実測前** |
 | ESP32 3V3出力 | BME280（environment sensor） | 1 | 数µA〜1mA未満（測定mode時） | 無視できるほど小さい想定 | 無視できるほど小さい想定 | Bosch公式BME280データシート（一般値）。現物付属説明書の電源電圧DC1.71～3.6Vのため5V直結不可（Logic 5V railへは直結しない） | **文献値。実測前** |
 | ESP32 3V3出力 | #514の白・赤LEDと起動用pull | 各2 | TBD（白の3.3 Vでの点灯量は未確認） | 最大約24.4 mA（3.6 V、330 Ω−5%のLED枝×2と、許容差の記録が無いため5 kΩとして見積もった10 kΩ pull×2から計算した値。実測ではない。GPIOの電流が`3V3` pinを通るかは記録が無く、安全側の仮定として数えた） | 同左 | [初回デモ回路案](led-514-demo.md)。合成給電の差分計算は上の「#514のLEDを追加する場合の差分」 | 回路案・実機未確認 |
-| Servo | TowerPro SG90 | 1 | 数十〜数百mA（動作時、負荷依存） | **250 mAを予算として割り当て**（`ingressに必要な定格の見積もり`）。実測値はTBD | **動作電流としてのメーカー回答値は0.5〜2 A（負荷依存の広い範囲）。**この欄が指すtransient／peak電流そのものは未確定である（実測が要る。`HW-TBD-010`／`011`）。**この値はメーカーが`operation current`として述べたものであり、transient／peak／stallの実測ではない**（`The operation current for our SG90 is about 0.5A - 2A.`）。**250 mAの予算、`確度`欄の`文献値。実測必須`、gate値はいずれも変えていない。** | [TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)（**公式のdatasheet PDFは無い。**この0.5〜2 Aは仕様表ではなくDigital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来し、**Analog側ページは`Reviews (0)`である。どちらの品かが未確定なため、variantに依存しない値として扱わない。**正は[hardware-bom.md](hardware-bom.md) `SERVO-01`） | **文献値。実測必須（`tbd-register.md` HW-TBD-010／011。model自体はHW-TBD-006で解決済み）。予算250 mAと実測の扱いは変えていない** |
+| Servo | TowerPro SG90 | 1 | 数十〜数百mA（動作時、負荷依存） | **250 mAを予算として割り当て**（`ingressに必要な定格の見積もり`）。実測値はTBD | **動作電流としてのメーカー回答値は0.5〜2 A（負荷依存の広い範囲）。**この欄が指すtransient／peak電流そのものは未確定である（実測が要る。`HW-TBD-010`／`011`）。**0.5〜2 Aはメーカーが`operation current`として述べたものであり、transient／peak／stallの実測ではない**（`The operation current for our SG90 is about 0.5A - 2A.`）。**250 mAの予算、`確度`欄の`文献値。実測必須`、gate値はいずれも変えていない。** | [TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)（**公式のdatasheet PDFは無い。**この0.5〜2 Aは仕様表ではなくDigital側ページのQ&A欄にある`admin`（メーカー側）の回答（2021-11-07）にのみ由来し、**Analog側ページは`Reviews (0)`である。どちらの品かが未確定なため、variantに依存しない値として扱わない。**正は[hardware-bom.md](hardware-bom.md) `SERVO-01`） | **文献値。実測必須（`tbd-register.md` HW-TBD-010／011。model自体はHW-TBD-006で解決済み）。予算250 mAと実測の扱いは変えていない** |
 
 **重要**: 上表の大半は「文献値」であり、この文書の目的である実測値ではない。特にLogic railの同時最大peak
 （ESP32 TX spike＋Pi stress＋LCD backlight）とServoのstall電流が重なる最悪caseは、単一電源(M-12001、5V/3A)の
@@ -2345,8 +2346,8 @@ required_transient_current
 ### 逆極性保護のdesign review
 
 **2026-08-24に人間が下記の推奨案を承認した。**この節の
-`決定（2026-08-24）`がその承認内容である。**
-`配線・保護表`の`逆極性保護`行は`Blocked`のままである。**
+`決定（2026-08-24）`がその承認内容である。
+**`配線・保護表`の`逆極性保護`行は`Blocked`のままである。**
 
 **下表は段階C（合成給電）の構成に、段階B-2の周辺module配線を加えたものである。**
 段階A・B-1にはbreadboard railが無く、Piは段階Aのadapter（段階表のA行）から`PWR IN`へ、ESP32はUSBへ直挿しする。
@@ -2484,7 +2485,7 @@ required_transient_current
 
 ##### 保留を同日に解除し、品番を確定した（2026-08-25、人間の判断）
 
-**2026-08-24の承認内容の1（ingressへP-ch MOSFETを置く）は、同日に一度保留し、同日のうちに人間が保留を解除した。**
+**2026-08-24の承認内容の1（ingressへP-ch MOSFETを置く）は、2026-08-25に一度保留し、同日のうちに人間が保留を解除した。**
 
 **品番を確定した。**東芝 **`2SJ334`**（P-channel MOSFET、JEITA `SC-67`／東芝 `2-10R1B`、
 2.54 mmピッチのスルーホール。秋月 通販102846、¥110）。
