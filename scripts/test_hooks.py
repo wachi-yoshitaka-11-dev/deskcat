@@ -3440,8 +3440,8 @@ class CodeRabbitGateTests(unittest.TestCase):
         `segments`は引用の中を素通しし、`_review_kinds`は行ごとに見るため、
         `@coderabbitai`と`review`が別の行になる。
         **#389より前から同じである**（2026-09-14に実測）。
-        CONTRIBUTINGの「取り切れていないもの」に書いた形であり、
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
+        `command_line.segments`のdocstringに書いた形であり、
+        **直したらこのtestが落ちる。**そのときはdocstringも直す。
         """
         self.assertAllowed('gh pr comment 239 --body "@coderabbitai \\\nfull review"')
 
@@ -4921,7 +4921,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_glued_paren_and_background_are_still_missed(self):
         """**`(`／`)`／`&`の前後に空白が無い形は素通りする。**前後に空白が無くても区切りとして読むのは、`;`／`&&`／`||`／`|`だけである。
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。**直したらこのtestが落ちる。**
+        `command_line`のdocstringに書いた形である。**直したらこのtestが落ちる。**
         """
         for command in (
             "(git push origin develop)",
@@ -4978,7 +4978,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_a_call_cut_inside_a_substitution_is_still_added(self):
         """**置換の中の`|`／`;`で切れた呼び出しも足す。止めすぎになる。**
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。前の分け方の呼び出しは先頭に
+        `command_line.invocations`のdocstringに書いた形である。前の分け方の呼び出しは先頭に
         そのまま残り、切れた呼び出しが後ろに足される。**直したらこのtestが落ちる。**
         """
         cases = {
@@ -4996,10 +4996,10 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_command_substitution_on_one_line_is_still_missed(self):
         """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。置換の中の`(`／`)`／`;`で
+        `command_line`のdocstringに書いた形である。置換の中の`(`／`)`／`;`で
         語を切ると、閉じの`)`が区切りになり後ろの引数が落ちるので切らない。
         **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
+        **直したらこのtestが落ちる。**そのときはdocstringも直す。
         """
         for command in (
             "echo $(git push origin develop)",

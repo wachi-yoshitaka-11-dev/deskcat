@@ -21,8 +21,10 @@ subcommandを位置で読む hook は、
 - alias、shell function、変数展開経由の呼び出し
 - 引数としてcommandを受け取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の
   後ろの呼び出し。`TRANSPARENT_PREFIXES`の語の直後は拾うが、optionや引数を挟むと拾わない
-- `sh -c '...'`の内側
-- 記号とつながって1語になる呼び出し
+- 別のshellへ渡したcommandの内側（`sh -c`・`bash -c`・`pwsh -Command`・`cmd /c`など）と、`eval`の内側
+- 1行に収めた`$(...)`と、引用の中の`$(...)`。引用の外で改行を挟む`$( )`の中の行は拾う
+- 記号とつながって1語になる呼び出し（前後に空白の無い`(`／`)`／`&`など）
+- `GH`や`gh.exe`と書いた呼び出し。大文字と小文字を区別しないfile systemやWSL2では`gh`が走りうる
 - 前置したredirect（`2>/dev/null gh ...`など）の後ろの呼び出し
 
 **予約語（`if`・`do`など）の後ろは、止める側だけがcommand位置として拾う**（`invocations`。#977）。
@@ -36,7 +38,7 @@ subcommandを位置で読む hook は、
 bashが実行しないheredocのbodyである。**#389が挙げたのは改行だけだが、`segments`が
 引用とheredocを追う以上、この3つは同じ走査の中で決まる。**分けて別の走査にすると、
 同じ文字列を2回別の規則で読むことになる。
-**残る取り落ちはCONTRIBUTINGの「取り切れていないもの」にある。**
+**残る取り落ちは`_split_glued_separators`・`segments`・`_skip_heredoc_bodies`のdocstringにある。**
 
 **`\r`は区切りにしない。**bashも区切りにせず、語の一部として扱う。CRLFの改行は`\n`の側で
 切れるため、2行目のcommandは検出する。**ただし`shlex`は`\r`を空白として落とすため、
@@ -49,7 +51,7 @@ bashが実行しないheredocのbodyである。**#389が挙げたのは改行�
 #389では変えていない。
 
 **取れないものは取れないままにする。**推測で拾うと誤検知になり、誤検知はhookそのものを
-無効化される側の失敗である。取り切れない範囲はCONTRIBUTINGの「hookが止めたとき」に書く。
+無効化される側の失敗である。
 
 **このfileが「実測」と書いた挙動は、2026-09-12と2026-09-14に
 bash 5.1.16(1)-release／python3 3.10.12／git 2.34.1（Linux x86_64）で取得した。**
@@ -101,7 +103,7 @@ def _split_glued_separators(command):
     後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29）。
     **置換の中かどうかは見ない。**この分け方で取った呼び出しは、`invocations`が前の分け方の
     呼び出しに**足すだけ**なので、置換の中で切って引数が欠けても、前の呼び出しは残る。
-    `>|`（redirect）の`|`には入れない。
+    `>|`（redirect）の`|`には入れない。`\\`で消した`>`もredirectと読むので、`echo \\>|git push`の`git`は拾わない。
     """
     out = []
     quote = None
@@ -230,7 +232,7 @@ def _skip_heredoc_bodies(command, index, pending):
     `echo $((1 << 2))`改行`git push origin develop`改行`2`では、delimiterを`2`と読み、
     3行目の`2`が終端行に見えるため、**bashが実行するpushが検査から消える**
     （2026-09-14に実測。bashは`git push`を起動し、`2: command not found`で終わる）。
-    **門が黙る側の乖離である。**CONTRIBUTINGの「取り切れていないもの」に書いた。
+    **門が黙る側の乖離である。**
     """
     length = len(command)
     cursor = index
@@ -304,8 +306,7 @@ def segments(command):
     **二重引用符の中の`\\`改行は残す。**bashは消して1行へ繋ぐ。**command位置の判定は変わらないが、
     引数の文字列は違う**（`shlex`は引用の中では`\\`を残すため、`\\`と改行の2文字になる。実測）。
     **本文を読む判定は取り落とす側へ出る**（`--body "@coderabbitai \\`改行`full review"`は
-    bashでは1行に繋がるが、`coderabbit_gate.py`は拾わない。**#389より前から同じである。**
-    CONTRIBUTINGの「取り切れていないもの」に書いた）。合わせないのは、**引用の中の展開を
+    bashでは1行に繋がるが、`coderabbit_gate.py`は拾わない。**#389より前から同じである**）。合わせないのは、**引用の中の展開を
     再現しないという方針による。**
     **引用の外で開いたheredocのbodyは落とす。**bashが実行しないものを呼び出しとして
     数えないためであり、body の中の引用符で`tokenize`が失敗して**後続のcommandまで
@@ -320,7 +321,7 @@ def segments(command):
     bashがpushを実行するのに呼び出しとして返さない（2026-09-14に実測）。
     **落とす対象をcommandの綴りで絞ってはいない。**`cat`だけを落とす形にすると、
     別名や絶対pathで書いた`cat`を落とし損ね、bodyの引用符で`tokenize`が失敗する側へ戻る。
-    **門が黙る側の乖離であり、CONTRIBUTINGの「取り切れていないもの」に書いた。**
+    **門が黙る側の乖離である。**
 
     **語頭の`#`から行末までは落とす。**bashと同じ扱いである（残すと
     `git push origin main # develop`の`develop`をrefspecとして数える）。
@@ -408,7 +409,8 @@ def invocations(command, program, glued_separators=True):
     呼び出しのうち、空白だけで分けたときに無いものを、**全行の前の呼び出しの後ろに足す**（`_split_glued_separators`。
     #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**まったく同じ
     呼び出しは足さない。**置換の中かどうかは見ない。**置換の中の`|`／`;`で切れた呼び出しも足すので、
-    欠けたoptionを理由に止めすぎることがある（CONTRIBUTINGの「取り切れていないもの」）。
+    欠けたoptionを理由に止めすぎることがある。denyの文は、置換の中で切れたとは書かない。置換の中で
+    `|`／`;`を使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。
     置換の切れ目を見分ける手当ては、レビューの巡ごとに別の形で外れたのでやめた（#833の7巡目）。
     足した分は引数が欠けることがあるので、止める側の hook だけが使う。
     「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を

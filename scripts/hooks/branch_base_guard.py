@@ -15,6 +15,10 @@ Claude CodeのPreToolUse hookとして、`git checkout -b`／`git switch -c`の�
 branchを作る頻度は低いため、その都度fetchする方を採る。
 
 `hotfix/`で始まるbranchは対象外である。`main`から作るのが正しい（#909）。
+基点を明示した場合（`git checkout -b <name> <start>`）も対象外である。
+
+**検査しない形：**hook以外の経路で作ったbranch（worktreeを外部の道具が作る場合など）は見えない。
+`git fetch`ができない環境では、検査せずに黙って通る。
 
 `DESKCAT_SKIP_BASE_GUARD=1`で無効化できる。**意図して別の基点から作る場合の
 逃げ道である。**使ったら理由を残す。
