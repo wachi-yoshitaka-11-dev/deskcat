@@ -1509,7 +1509,7 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// `bootloader_random_enable()`を呼んでいるか、second-stage bootloader実行中の
 /// いずれかを満たさない限り、RNGの出力は「pseudo-random only」と明記する。
 /// このfirmwareはWi-Fi／Bluetoothを一切初期化しない（`Peripherals::take()`は呼ぶが、
-/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は走査で、
+/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は2026-09-30の走査（語は`wi-fi`・`wifi`・`bluetooth`・`ble`・`bt`・`nimble`・`bluedroid`）で、
 /// `src`・`Cargo.toml`・`sdkconfig.defaults`はcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
 /// （呼ぶには`unsafe`が要る）。**したがって乱数側を使っても、
 /// 上記の非衝突要件に対する根拠のある確率は示せない。**
