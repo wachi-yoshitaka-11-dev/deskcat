@@ -8,7 +8,7 @@
 - [2026-12-01 回路図の注記と netlist の書き出し](2026-12-01-kicad-netlist-container.md)
 - [2026-11-29 筐体の 3D モデルの STL の出力](2026-11-29-openscad-enclosure-container.md)
 
-次の3本は、前の版の記録の案内だけを持つ（指す文書をすべて直した後に消す）：`2026-08-06-esp32-build-linux.md`、`2026-08-20-esp32-flash-boot-native.md`、`2026-11-23-kicad-pcb-native-linux.md`。前の記録の全文は、[消す直前の commit](https://github.com/wachi-yoshitaka-11-dev/deskcat/tree/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records) で読める。
+`2026-08-20-esp32-flash-boot-native.md` は、前の版の記録の案内だけを持つ（指す文書を直した後に消す）。前の記録の全文は、[消す直前の commit](https://github.com/wachi-yoshitaka-11-dev/deskcat/tree/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records) で読める。
 
 ## 規則
 
