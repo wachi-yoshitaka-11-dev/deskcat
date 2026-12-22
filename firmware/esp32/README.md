@@ -1,6 +1,6 @@
 # ESP32 firmware
 
-このディレクトリには、ESP-WROOM-32D開発ボード（秋月電子 M-13628）用のRust firmwareを置く。基板裏面silkscreenは`ESP32_DevKitc_V4`である（2026-08-15に大文字小文字を訂正。旧記載 `ESP32_DevkitC_V4`）。
+このディレクトリには、ESP-WROOM-32D開発ボード（秋月電子 M-13628）用のRust firmwareを置く。基板裏面silkscreenは`ESP32_DevKitc_V4`である。
 
 専用のESP-IDF/Xtensa toolchainを使用するため、rootのhost workspaceとは別のCargo workspaceとする。
 
@@ -14,15 +14,25 @@
 
 ## 現在の状態
 
-Issue #5 でtoolchainを固定し、最小projectのclean buildを確認した。既定の製品build（featureなし）は、Pi link、heartbeat／health snapshot、`ACCEL-01`のID読み出しとtap検出、`ENV-01`の周期測定と`environment`の送出（同じI2C busを共有する。`src/env_report.rs`）、LCDの表情描画、タッチの撫での判定を1つのmain loopで扱う（#487、#21）。表情とtapの動作は、それぞれ`face-21`と`tap-21`の試験buildから製品経路へ接続した。列挙した試験featureを指定すると試験構成を選び、従来の`tap-21,face-21,bringup-display-13`のデモを含め、各featureが有効にするI/Oは従来どおりである（ただし、`bringup-display-13`か`face-21`を含む構成は`TOUCH-CS`（GPIO21）をHighに保つ。下の「build構成と通電」の表の注記）。`bringup-i2c-15-16`は、以前のfeatureなしbuildと同じ、LCDに触れないセンサー単体試験である。構成の一覧は`src/main.rs`のmodule doc「buildの構成」節が持つ。**製品build（featureなし、develop `72def39f1448631ab8fc8d568309eec0652be6e4`）を、2026-12-15 に実機で2回通電した**（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9。UTC 14:09:36〜14:32:52 と 14:43:57〜14:51:55。受け入れは[issuecomment-7737691792](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7737691792)と[issuecomment-7738693289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738693289)が持つ）。ESP32 はこの端末の USB、Pi は別の電源で、Pi の `deskcatd` は同じ develop から Pi の上で build した debug build である。servo の電源は使わなかった。LED の線は、2026-12-07 に外した記録のままで、この窓では目で確かめていない。Pi との UART の線は、両方に電源を入れた後に ESP32 の側の端で挿し、電源を切る前に抜いた。**[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の6（Pi との GND の線の確かめ）は行わなかった。条件6 から外れている。**同じ節は、条件を守れないときは UART の信号線と GND の線をつながないと定める。この窓の接続は、所有者の承認（2026-12-15T14:07:26Z と 14:41:02Z。出所は CS のセッションの選択肢の画面で、PM のセッションが中継した。範囲は、この窓の2回の通電に限り、条件6 を行わずに Pi とつなぐこと）で行った。条件6 の見直しは #903 の作業リスト10 が持ち、それまでは次の窓にも条件6 が当たる。条件1（2本の線にそれぞれ直列の 4.7 kΩ）を確かめた記録は、ESP32→Pi の線の、1回目の後の下の導通の読みだけで、Pi→ESP32 の線には無い。1回目は Pi→ESP32 の向きだけが通り、ESP32→Pi の向きは通らなかった（Pi の `deskcatd` の受信が0バイト）。電源を切った状態で、ESP32 の GPIO13 から Pi へ向かう線の主板の側の端までが、直列の抵抗の値で通ることを確かめた。そのうえで ESP32 の側と Pi の側の線の差し込みを挿し直した。どちらが原因だったかは分けていない。2回目は両方向が通り、6項目を確かめた。LCD の表情（`face_drawn`、所有者の目視）、Pi link（Pi の `hello` を ESP32 が `pi_rx_hello … outcome=Established` で受けた）、`environment`（Pi の `deskcatd` が `environment_received … complete=true` を5回出した）、撫での反応（`touch_event kind=stroke`の後に Pi の `set_expression` の `Happy` を受理して描いた。所有者の目視でも顔が変わった）、叩く反応（`tap_confirmed`の後に Pi の `deskcatd` が `tapped_received` を出し、`Surprised` を描いた。所有者の目視でも顔が変わった）、task watchdog（`product_wdt_registered`の後、2回の通電の間に `task_wdt`・`panic`・`brownout` の log が0件）。**撫でと叩くの反応は、Pi の `deskcatd` を試験用の引数（`--companion-sleep-at 03:00 --companion-wake-at 04:00`）で一時に起動し直して確かめた。**窓は Pi の時刻で 23 時台だった。既定の寝る時間帯（22:00〜7:00）の間、`deskcatd` は寝顔を送り、撫でと叩くで表情を替えない（`apps/deskcatd/src/daemon.rs`の`apply_reaction`）。確かめた後、systemd の unit の引数のとおりに起動し直した。**電流・電圧・温度は測っていない。**この通電で動いたことは、製品buildの通電の条件の根拠ではなく、値は `TBD` のまま残る。前の窓（2026-12-07、develop `b46399fa`）では、`environment` の Pi の受信を除く5項目を確かめた。
+製品build（featureなし）と試験buildの構成、各featureが有効にするI/Oは、`src/main.rs`のmodule doc「buildの構成」節と、下の「build構成と通電」の表が持つ。pinは[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号inventory`が正本である。
 
-LCDのpinは`docs/hardware/gpio-assignment.md`の`信号inventory`が正本である。製品buildと`face-21`試験buildはLCDを初期化し、backlightを点けたまま`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く。`bringup-display-13`試験buildは単色fillと四隅patternを1段ずつ描く（`src/display_test.rs`）。その試験のflash・通電・目視結果は[`docs/hardware/experiment-log.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-016`〜`EXP-018`にある。製品経路のLCDの描画は、2026-12-15 の窓（develop `72def39f` どうし）で確かめた（この節の第1段落）。段階描画経路は、今も実機で確認していない。`ACCEL-01`／`ENV-01`のID読み出しは既存のI2C driverを使う。`env-sample-16`試験buildと製品buildが、BME280のID一致後に補正係数とraw値を読み、測定設定を書いて補償値をUART0にlogする（製品buildは60 sごとに測り、session確立後に`environment`をPiへ送る。`src/env_report.rs`）。製品buildと`tap-21`試験buildは、ADXL345のIDが一致した場合だけ設定を書き、tapを検出する。`SERVO-PWM`、`ADC-*`は製品buildでは駆動しない。`TOUCH-*`は、`TOUCH-CS`（GPIO21）でLCDと同じbusのタッチを読み、撫でを判定する。`TOUCH-IRQ`（GPIO34）は使わない（下の「build構成と通電」の表の注記）。servoの安全gateは[servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md)が持つ。製品buildの通電は、[Power Budget](../../docs/hardware/power-budget.md)の`製品build（featureなし）の通電の条件`が`TBD`として持つ（通電不可。[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md#値の決め方)の「値の決め方」も参照）。下の「build構成と通電」の表の「通電」欄は、その結果である。
+**製品buildの通電は不可である**（条件は[Power Budget](../../docs/hardware/power-budget.md)の`製品build（featureなし）の通電の条件`が`TBD`として持つ）。
 
-`crate::led`（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)）は`LED-COMM`（GPIO2）と`LED-REACT`（GPIO5）を駆動する。**既定の製品buildは、起動時に両pinを出力にして消灯側へ設定し、白（GPIO2）を、通信の見張りが生きていなければ1秒周期で点滅させ、Piの`set_expression`で`happy`を受理したら赤（GPIO5）を1秒点ける。**LEDの2枝を配線していない台では、pinを駆動しても電流の流れる先が無い。`bringup-led-514` featureを付けた試験buildは、その前に点灯試験（赤→白→両方）を行う。`bringup-display-13`とも組み合わせられる。**白は、Piからの受信の見張り（`PiLink::link_alive`。loss timeoutは`LINK_LOSS_TIMEOUT_MS`、見張りは`hello`の確立から始まる。#20）が生きている間は点灯し、それ以外は点滅する。**`PiLink::session_established`は、Piが止まっても下りないので点灯に使わない。赤の`happy`点灯は、`pi_link`が受理した`set_expression`だけで点く（LCDを描けない状態では拒否されるため点かない）。**この製品buildの動作は、build-onlyの確認までで、実機で動かした記録は無い。**配線と試験の手順は[led-514-demo.md](../../docs/hardware/led-514-demo.md)が持つ。実機での点灯の観察は[EXP-025](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-025-追加ledの点灯試験赤だけ白だけ両方)にある。
+**製品build（develop `72def39f1448631ab8fc8d568309eec0652be6e4`）を、2026-12-15 に実機で2回通電した**（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9。受け入れは[issuecomment-7737691792](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7737691792)と[issuecomment-7738693289](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738693289)）。
 
-heartbeat と health snapshot は、いずれのbuildでもloopが動き続け、ESP logger の log にのみ出す（どのbuildでも出る。[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)より前の`pi-protocol-mode`はloggingを止めており、出力されなかった。`src/console.rs`参照）。**「log へ出す」は「serial へ出ない」ではない。**logger の出力は UART0（USB）を通って serial monitor に現れる。送らないのは、protocol の message として application の serial link（#11）へ流すことである。周期は `src/config.rs` が持ち、**いずれも暫定値である**（一次資料の根拠が無い）。health snapshot は `deskcat_core::protocol` の `Status` を組み立てて JSON 1 行として出す。**`ProtocolCounters` はすべて 0 のままである。**いずれのbuildにも`ProtocolCounters`を増やす経路が無いためである（`src/health.rs`のmodule doc参照）。
+- 2回目の通電で、同じdevelopの`deskcatd`とつなぎ、6項目を確かめた：LCDの表情、Pi link（`hello`の確立）、`environment`、撫での反応、叩く反応、task watchdog（登録の後、2回の通電の間に`task_wdt`・`panic`・`brownout`のlogが0件）。撫でと叩くの反応は、`deskcatd`の寝る時間帯を試験用の引数でずらして確かめた。
+- **電流・電圧・温度は測っていない。**この通電で動いたことは、製品buildの通電の条件の根拠ではなく、値は `TBD` のまま残る。
+- **[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の6（Pi との GND の線の確かめ）は行わなかった。条件6 から外れている。**この窓の接続は、所有者の承認（2026-12-15T14:07:26Z と 14:41:02Z。出所は CS のセッションの選択肢の画面で、PM のセッションが中継した。範囲は、この窓の2回の通電に限り、条件6 を行わずに Pi とつなぐこと）で行った。条件6 の見直しは #903 の作業リスト10 が持ち、それまでは次の窓にも条件6 が当たる。
+- 条件1（2本の線にそれぞれ直列の 4.7 kΩ）を確かめた記録は、ESP32→Pi の線の導通の読みだけで、Pi→ESP32 の線には無い。
+- 窓の細部は[当時の版の「現在の状態」](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/59283d8a09606a87664814f334f9cc5a7ba4c280/firmware/esp32/README.md#現在の状態)と[Version Record](../../docs/toolchains/version-records/2026-12-15-product-build-window-native.md)にある。
 
-`deskcat_core::protocol::PiSession`は`hello`のsession遷移、`ping`／`get_status`への応答、`stale_session`の判定を持ち（host testは`crates/deskcat-core/tests/protocol_pi_session.rs`）、`apps/deskcatd/src/serial/peer.rs`（Pi側、Issue #12）と対になる。Pi linkを持つbuildでは、`src/pi_link.rs`の`PiLink`がPi linkのUARTから受けた行をdecodeし、`hello`／`ping`／`get_status`をこの型へ渡して応答を書く（#487）。**Pi linkはGPIOのUARTである**（`PI-UART-TX`＝GPIO13、`PI-UART-RX`＝GPIO14。pinと接続の条件の正は[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`Pi–ESP32間のtransport`節）。`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）以外のすべてのbuild（既定buildを含む）が、UART0以外のUART（UART1）をこの2本へ割り当てて使う（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)。`bench-servo-test-17`のbuildは、#17の測定用buildとしてPi linkを持たない）。**既定buildも起動のたびにGPIO13をTXとして駆動し、既定buildでもJTAG debugは使えない**（gpio-assignment.mdの`PI-UART-TX`行）。**UART0（board上のUSB-UARTブリッジ、GPIO1／GPIO3）は書き込みとdebug logに使う。**例外として、`bench-servo-test-17`を有効にするbuild（`bench-servo-90-17`を含む）は、servoを動かす前に人間が入力する確認の語をstdin（UART0）から読む（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)。`src/main.rs`の`wait_for_bench_confirmation`）。`touch-sample-14`の試験buildも、操作の区切りの`MARK`をstdin（UART0）から別threadで読む（[#14](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/14)、`src/touch.rs`。Pi linkのUARTではない）。`debug-motion-19`の試験build（製品buildには入らない）も、`MOTION <name> <target>`の行をstdin（UART0）から別threadで読む（[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)、`src/debug_motion.rs`。Pi linkのUARTではない）。#487より前は、UART0をbuild時のfeatureでdebug logとPi–ESP32 protocol streamのどちらかへ排他的に使っていた。詳細は`docs/protocol/esp32-pi-protocol.md`§2、`src/console.rs`参照。Pi linkを持つbuildは、`src/boot_session.rs`の`BootSession`が起動後に`boot`を1回送り（ACKを待たず、再送しない）、受信の異常（ring bufferの満杯など）を数えてhealth snapshotの行へ出す（#487）。**Piとつないでよい場面と条件は、gpio-assignment.mdの`信号線をつないでよい条件`が持つ**（とくに条件3（つないでよい試験）と条件5（給電の構成）。ここへ書き写さない。protocolの既知の制約は`src/console.rs`）。**`PiLink`と`BootSession`のhost testはまだ無い。実機でのsession確立は、2026-12-15 の窓（develop `72def39f` どうし）で確かめた**（この節の第1段落）。それ以外の版の組み合わせと長い運転は主張しない。`sid`の生成方法は`src/main.rs`の`generate_sid`が決める（`PROTO-TBD-011`のうち生成方法を部分解決。PR A）。この型（`PiSession`）自体は生成方法を持たない。
+確かめていないこと、暫定のこと:
+
+- 上の版の組み合わせ以外と、長い運転。
+- `bringup-display-13`の段階描画経路は、実機で確認していない（[`EXP-016`〜`EXP-018`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で書き込んだ版とは、送るcommandの列が違う）。
+- `crate::led`（[#514](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514)）は`LED-COMM`（GPIO2、白）と`LED-REACT`（GPIO5、赤）を駆動する。動作は`src/led.rs`のmodule doc、配線と試験の手順は[led-514-demo.md](../../docs/hardware/led-514-demo.md)が持つ。**既定の製品buildのこの動作は、build-onlyの確認までで、実機で動かした記録は無い。**
+- heartbeatとhealth snapshotの周期（`src/config.rs`）は**暫定値である。`ProtocolCounters`はすべて 0 のままである**（増やす経路が無い。`src/health.rs`のmodule doc）。
+- **`PiLink`と`BootSession`のhost testはまだ無い。**Piとつないでよい場面と条件は、gpio-assignment.mdの`信号線をつないでよい条件`が持つ。protocolの既知の制約は`src/console.rs`にある。
 
 | 項目 | 確定版 |
 |---|---|
@@ -47,44 +57,11 @@ ESP32 Build profileの端末で、このディレクトリにて実行する。*
 
 ## host crateの再利用
 
-`deskcat-core`をpath dependencyで使う。wire protocolの実装、
-servoのhard limitとtrajectory limitingの実装、`set_expression`の表情の図形と受理の判定の順序、`accel-sample-15`のADXL345連続測定の設定値と復号・統計、tap検出の設定値と`tapped`の送出条件、BME280の生値と補正係数からの補償計算、`touch-sample-14`のXPT2046の制御byteと応答の復号を、
-それぞれhostのtestとfirmwareで1つに保つためである。
-判断の記録は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)にある
-（`deskcat-core`へ束ねる前の`deskcat-servo`・`deskcat-face`・`deskcat-tap`・`deskcat-accel`・`deskcat-touch`は元の決定の追記。wire protocolは、元の決定が決めた`deskcat-protocol`を`deskcat-core`の`protocol`へ移したもの。`deskcat-core`へ束ねたのは#903）。
+`deskcat-core`をpath dependencyで使う（判断の記録は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)）。lockfileはroot `Cargo.lock`とこのディレクトリの`Cargo.lock`の2つに分かれる。`rust-version`を上げてはならない理由は`crates/deskcat-core/Cargo.toml`にある。
 
-```toml
-deskcat-core = { path = "../../crates/deskcat-core" }
-```
-
-- root workspaceの`exclude = ["firmware/esp32"]`は**維持する。**lockfileはroot `Cargo.lock`と
-  このディレクトリの`Cargo.lock`の2つに分かれたままでよい。
-- **共有crateの`rust-version`は、host（1.97.1）とESP toolchain（rustc 1.95.0-nightly）の
-  両方を満たす下限にしてある。**`crates/deskcat-core/Cargo.toml`が理由込みで宣言している。
-  ここを上げるとfirmwareのbuildが`rustc 1.95.0-nightly is not supported`でcompile前に止まる。
-- `crates/deskcat-core/**`の変更でも
-  `.github/workflows/firmware.yml`が発火する。
-  host側だけの変更でfirmware buildが壊れるのを検知するためである。
-- `bench-servo-test-17`付きのbuildを除くbuildで、`src/servo.rs`を通って角度を出せるのは、同fileの`LimitedServo`だけである。`bench-servo-test-17`付きのbuildは、`Sg90::move_to_angle_once`でlimiterを通らずに1回動かす（`src/servo.rs`のmodule docの例外段落）。
-  `bench-servo-test-17`単独の指令角は規約上の98.33度（1583 µs。`0`〜`180`度の前の規約の105度と同じpulse）、派生の`bench-servo-90-17`は規約上の90度である。実機の機械的中央は未確認（`HW-TBD-010`）。buildと実行の条件は[servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md#初回動作の実行手順人間とaiの作業順序)に従う。
-  `Sg90`と`deskcat_core::safety`の`Limiter`を1つずつ所有し、`Limiter`も`Setpoint`も受理済みのtargetも
-  外から受け取らず、`tick`の間隔を自分で測る。**成立の条件**（`bench-servo-test-17`の経路を除く、
-  `LedcDriver`を直接作る経路は型では止められない、`unsafe`を使わない）は同fileのmodule docにある。
-  **既定buildの`main()`はservoを駆動しない。**
-  limiterへ渡す値（可動域、速度、加速度等）はどれも未確定であり、firmwareはまだ持たない。
-
-`src/health.rs`がこのcrateの`Status`と`ProtocolCounters`を組み立てる。ただし**送信はしない。**
-serial deviceは[#11](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/11)、
-session stateとserial taskの配線は
-[#12](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/12)の担当である。
-現時点で示せているのは、固定toolchainで`xtensa-esp32-espidf`向けにcross compileできること、
-および同crateの`status` payloadを実機上でserializeできることまでで、
-**共有fixtureへの合格は主張しない。**
-
-実機でのserializeの証拠は
-[Version Recordの「2026-08-25 再検証」](../../docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)
-にある（`status` payloadのJSON 1行と`serialize失敗 0`）。**同記録の2026-08-20の確認とは別である。**
-そちらが示したのは#6の起動出力とchip名までであり、`deskcat-protocol`を呼んでいなかった。
+- **既定buildの`main()`はservoを駆動しない。**limiterへ渡す値（可動域、速度、加速度等）はどれも未確定であり、firmwareはまだ持たない。
+- `bench-servo-test-17`付きのbuildを除くbuildで、`src/servo.rs`を通って角度を出せるのは、同fileの`LimitedServo`だけである。成立の条件は同fileのmodule docにある。
+- `bench-servo-test-17`付きのbuildは、`Sg90::move_to_angle_once`でlimiterを通らずに1回動かす。単独の指令角は規約上の98.33度（1583 µs）、派生の`bench-servo-90-17`は規約上の90度である。実機の機械的中央は未確認（`HW-TBD-010`）。buildと実行の条件は[servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md#初回動作の実行手順人間とaiの作業順序)に従う。
 
 ## build構成と通電
 
@@ -122,12 +99,6 @@ build構成の説明を書き写さない（featureの一覧と、各featureが�
 
 ## 未確定の前提
 
-機種と搭載moduleは確定している（ESP-WROOM-32D開発ボード／秋月電子 M-13628。基板にrevision表示は無い）。根拠は[hardware-bom.md](../../docs/hardware/hardware-bom.md)のMCU-01である。
-
-**公式pin表と現物pin表記の照合は2026-08-15に完了し、[HW-TBD-001](../../docs/hardware/tbd-register.md)はcloseした**（38pinヘッダ両側のsilkが公式`J2`／`J3`と19pin×2列すべてで一致した）。照合先は[ESP32-DevKitC V4公式回路図](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf)と公式guideのpin description表である（秋月商品ページの添付はモジュールとチップのdatasheetのみで、boardのpin配列表を含まない）。GPIO割り当ては[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号inventory`に従う。**中核chipの識別（`HW-TBD-031`）は2026-08-20に満たした。**中核chipは半田付けされた金属シールドの内側にあり刻印を読めないため、要件は2026-08-15にesptoolの報告で満たす形へ再定義され（[esp32-rust-toolchain.md](../../docs/toolchains/esp32-rust-toolchain.md)の`chip識別の満たし方`）、#6のflash時に`esptool`が`ESP32-D0WD`を報告した。**値と未加工の出力はそちらとVersion Recordが持ち、ここへ再掲しない。**
-
-ESP-WROOM-32D datasheet v2.7にはPSRAM内蔵variantの記載が無いため、PSRAMを前提とする設定は不要である。
-
-**flash、serial monitor、実機起動は2026-08-20に#6で実施した**（記録は[Version Record](../../docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md)）。**確認したのは起動出力とchip名までであり、周辺回路とservoには触れていない。****USB抜き差しによる電源再投入後の起動出力は未検証である**（host側のserial portがUSB enumerate後にしか存在せず、その時点で起動出力が終わっているため。再現は`espflash`のresetによる4回で示した）。
-
-**Issue #13の`DISP-01`driverのこの版そのものは、ESP32 Build profile端末でのbuild確認までである**（書き込んだのは`EXP-018`のB2である。driver（`src/display.rs`）は、B2と同じcommandの列を送る版として`EXP-018`の後にcommitしたものであり、それ自体は書き込んでいない。#487からbring-upの描画は帯ごとにCASET／PASET／RAMWRを送るため、bring-up全体として送るcommandの列はB2と同じではなく、実機では動かしていない）。flash・実機通電はESP32 Flash / HIL profile端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)、初回通電）。実機での結果（単色fillの色、color order、四隅と向き、更新timing。controllerのIDは読まない）は[`docs/hardware/experiment-log.md`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の`EXP-016`〜`EXP-018`にある。
+- 機種と搭載moduleは確定している。根拠は[hardware-bom.md](../../docs/hardware/hardware-bom.md)のMCU-01、chipの識別は[esp32-rust-toolchain.md](../../docs/toolchains/esp32-rust-toolchain.md)が持つ。
+- **USB抜き差しによる電源再投入後の起動出力は未検証である**（host側のserial portがUSB enumerate後にしか存在せず、その時点で起動出力が終わっているため）。
+- flash・実機通電はESP32 Flash / HIL profile端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)、初回通電）。
