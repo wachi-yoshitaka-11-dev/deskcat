@@ -344,10 +344,8 @@ def _is_clean_tree(prefix, paths):
     **`prefix`は、検査対象のcommandでsubcommandより前にあったglobal optionである。**
     `git -C other reset --hard`が見るのはhookのcwdではない。**同じ`-C`を付けずに
     数えると、別のrepositoryのtreeを見て「汚れていない」と読む。**
-    `-C`以外（`-c key=value`／`--no-pager`等）もそのまま渡す。**選り分けない。**
-    選り分けると、どれを渡すかの一覧を`command_line`側と二重に持つことになる。
-    `git --bare status`のように`status`が受け付けない組み合わせでは実行が失敗し、
-    **「確認できなかった」側のaskになる**（通す側へは倒れない）。
+    **渡すのは`-C`だけである。**ほかのglobal optionが付いた形は確かめられないので、
+    `_check`が先にaskする。
 
     **pathspecはhookのcwdからの相対で解決される。**commandの中で移動する形は、
     `_check`が先にaskする。
@@ -400,6 +398,14 @@ def _check(prefix, subcommand, args, moved):
             "移った先の作業treeは確かめていない。"
             " 捨ててよいかを人が確かめる。移動せずに`git -C <path>`で書けば、"
             "その作業treeの状態を見て判定する。branchを移るだけなら`git switch`を使う。"
+        )
+    # `-C`は値を取るので、`-C`だけなら1つおきの語がすべて`-C`になる。
+    if any(word != "-C" for word in prefix[::2]):
+        _ask(
+            f"`{form}`は未commitの変更を捨てうるが、`-C`のほかのglobal optionが付いていて、"
+            "作業treeの状態は確かめていない。"
+            " 捨ててよいかを人が確かめる。そのoptionを外して書けば、"
+            "作業treeの状態を見て判定する。"
         )
     targets = [path for path in paths if not _is_generated(path)]
     if paths and not targets:

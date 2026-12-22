@@ -2263,12 +2263,11 @@ class WorktreeGuardTests(unittest.TestCase):
         # 自分のtreeはcleanのまま。汚れているのは`-C`の先だけである。
         self.assertAsked(f"git -C {other} reset --hard")
 
-    def test_value_options_select_the_tree_and_do_not_hide_the_subcommand(self):
-        """`--git-dir X --work-tree Y reset --hard`は`Y`のtreeを見る。
+    def test_value_options_do_not_hide_the_subcommand(self):
+        """`--git-dir X --work-tree Y reset --hard`を取り落とさない。
 
         **`--git-dir`等を1語として飛ばすと、値`X`を subcommand と読み、
-        検査ごと素通りする。**読んだ値は`git status`へ引き継ぐため、
-        `-C`と同じく指した先のtreeを見る。
+        検査ごと素通りする。**
         """
         other = tempfile.mkdtemp()
         self.addCleanup(guards.remove_tree, Path(other))
@@ -2284,6 +2283,37 @@ class WorktreeGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertAsked(command)
+
+    def test_a_discard_with_only_a_path_option_is_judged_by_the_tree(self):
+        """`-C`だけなら、指した先のtreeの状態で決める。"""
+        commands = ("git -C . reset --hard", "git -C . -C . checkout -- note.md")
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+        self._dirty_note()
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="1件ある")
+
+    def test_a_discard_with_another_global_option_is_asked(self):
+        """`-C`のほかのglobal optionが付いていれば、cleanなtreeでもaskする。"""
+        for command in (
+            "git --no-pager reset --hard",
+            "git -c user.name=x reset --hard",
+            "git -C . -c user.name=x restore note.md",
+            "git -c user.name=x -C . reset --hard",
+            "git --git-dir .git --work-tree . reset --hard",
+            "git --no-pager restore pages/assets-manifest.json",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`-C`のほか")
+        for command in (
+            "git --no-pager status",
+            "git -c user.name=x reset --soft HEAD",
+            "git --no-pager checkout -b topic",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
 
     def test_a_discard_with_a_directory_change_is_asked(self):
         """同じcommandに`cd`か`pushd`の語があれば、treeの状態を見ずにaskする。"""
