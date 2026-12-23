@@ -253,8 +253,8 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 3. [人間] (5)を行う。
 4. [人間] USB cableをすぐ抜ける状態にする。
 5. [人間] 待機時間の上限を決める（表示を保つ時間`DISPLAY_HOLD_MS`と描画の時間を含める）。
-6. [人間] (7)と、その下の受け入れを確認する。
-7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。書き込みを始められないか失敗したら、USB cableを抜く。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。前のimageがtouchを読むbuildなら、`製品build（featureなし）の通電の条件`の受け入れも先に得る。前のimageのlogは手順9の判定に使わず、手順11に記録する。
+6. [人間] (7)と、その下の受け入れを確認する。前のimageがfeatureなしの製品buildなら、その受け入れも得る。ほかのtouchを読むbuildなら通電しない。
+7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。書き込みを始められないか失敗したら、USB cableを抜く。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
 8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／`display_driver_new_failed`か`touch_device_new_failed`のlogが出た／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ない。故障のとき、`TSD`（typ 150 ℃）まで約9 ℃しかない。
 9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)（手順8の2つのlogを除く）、(c)の背景、`i2c_driver_new_failed`の失敗で後が出ないのは停止条件にせず、未達として記録する。出そろったら給電を止める。
 10. [人間] `VCC`–`GND`間の抵抗を測り直し、手順2の値と比べる。低いまま動かなければ再開しない。
@@ -279,7 +279,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 
 - **`XPT2046`の電流。**次は、`IdleTouch`を持つbuildのすべてに当てる（`firmware/esp32/README.md`の`build構成と通電`）。
   - `IdleTouch`は起動時に`PD`＝00の制御byteを1回送るが、届いたかは確かめられない（#996より前のimageは送らない）。届かない間は、referenceがonのままでありうる。
-  - 見積もり（上限ではない。3.3 Vでの値は無い。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`・`Reset／起動sequence`）：届いた後は650 µA（max）。届かない間は780 µA（代表値）＋約20 µAで、MSP2807の回路図どおり`Vref`が`VCC3.3`につながるなら、3.366 V÷250 Ω（同じ出所の表1の代表値）を足して14.26 mA。`3V3 pinの限界（2026-12-06）`の余裕は、約2.1 ℃減る（150 ℃まで最小3.1 ℃）。
+  - 見積もり（上限ではない。3.3 Vでの値は無い。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`・`Reset／起動sequence`）：届いた後は650 µA（max）。届かない間は780 µA（代表値）＋約20 µAで、MSP2807の回路図どおり`Vref`が`VCC3.3`につながるなら、3.366 V÷250 Ω（同じ表1の代表値）を足して14.26 mA。`3V3 pinの限界（2026-12-06）`の余裕は、約2.1 ℃減る（150 ℃まで最小3.1 ℃）。
   - 通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる。`DISP-01`追加接続の手順の条件(7)の承認とは別である。
   - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
 - **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下と2つのlog、10、11の記録の形だけを当てる。
