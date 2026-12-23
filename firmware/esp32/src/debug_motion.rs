@@ -42,7 +42,7 @@ pub enum ConsoleEvent {
     TooLong(usize),
     /// 読み取りに失敗した（threadは止まる）。
     ReadFailed(String),
-    /// 空の行（改行だけ）。**`bench-servo-calib-18`のbuildだけが受ける**（仕様が改行だけの行をlogに出すと定めるため。
+    /// 空の行（改行だけ）。**`bench-servo-calib-18`のbuildだけが受ける**（改行だけの行もlogに出すため。
     /// `debug-motion-19`のbuildは空行を事象にしない）。CRとLFが続く場合は1つとして数える。
     #[cfg(feature = "bench-servo-calib-18")]
     Empty,
