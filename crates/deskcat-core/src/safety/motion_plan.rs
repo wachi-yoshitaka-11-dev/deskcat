@@ -14,9 +14,33 @@ pub struct Waypoint {
     /// この点を目標にしておく時間（ms）。過ぎたら次の点へ移る。**時間の上限ではない**
     /// （上限は列の全体に[`RunLimits`]が掛ける）。
     ///
-    /// **短すぎると、この点は一度も出力されない。**出力の口は`tick`を間引くので、値を決めるときに出力の間隔より長くする。
-    /// ここでは確かめない（このmoduleは間隔を知らない）。
+    /// 短すぎて一度も出力されない点は、[`MotionPlan::check`]が拒む。**着くのに足りるかは確かめない**ので、値を決めるときに見込む。
+    /// 最後の点では、終わりの[`OutputTiming::settle_ms`]の間は新しい位置を出さないので、動けるのはその手前までである。
     pub dwell_ms: u32,
+}
+
+/// 出力の口が新しい位置を出す間隔と、出した後に落ち着くまでの時間。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputTiming {
+    /// 新しい位置を出す間隔の最大（ms）。`tick`を間引くなら、間引いた後の間隔。
+    pub interval_ms: u32,
+    /// 新しい位置を出してから、待たされずに止められるまでの時間（ms）。
+    pub settle_ms: u32,
+}
+
+impl OutputTiming {
+    /// 点が少なくとも1回は出力される長さ（ms）。最初の点は、最初の`tick`までの待ちと時刻の基準を取る`tick`の分だけ
+    /// 遅れるので、間隔の2倍を見る。
+    #[must_use]
+    pub const fn min_dwell_ms(self) -> u32 {
+        self.interval_ms.saturating_mul(2)
+    }
+
+    /// 終わりに[`OutputTiming::settle_ms`]を残しても、少なくとも1回は出力される長さ（ms）。
+    #[must_use]
+    pub const fn min_last_dwell_ms(self) -> u32 {
+        self.min_dwell_ms().saturating_add(self.settle_ms)
+    }
 }
 
 /// 名前つきの点の列。空でなく、どの点も有限で、時間が0でないことを[`MotionPlan::new`]が確かめる。
@@ -88,6 +112,8 @@ impl MotionPlan {
     ///   同じ列を始め直せるようにする（繰り返しで最後から最初へ戻る変化も、これに含まれる）。
     ///   [`overshoot`]が上限より大きい制限の組では、どの列も拒む。
     ///   別の列や1点の指示が止めた所からは確かめない。列を決めるときに見込む
+    /// - 時間が[`OutputTiming::min_dwell_ms`]より短い点、[`OutputTiming::min_last_dwell_ms`]より短い最後の点
+    ///   （[`Rejection::PointTooShort`]）
     /// - 全体の時間が上限**以上**（[`Rejection::RunTooLong`]）。列の終わりが、必ず上限より前に来るようにする
     pub fn check(
         self,
@@ -95,6 +121,7 @@ impl MotionPlan {
         repeat: u32,
         limits: &ServoLimits,
         run: RunLimits,
+        timing: OutputTiming,
     ) -> Result<(), Rejection> {
         if repeat == 0 {
             return Err(Rejection::PlayOutOfRange);
@@ -107,10 +134,22 @@ impl MotionPlan {
                 return Err(Rejection::TargetOutOfHardRange);
             }
             check_command_delta(previous, point.target, limits)?;
-            if (point.target - first).abs() > reach {
+            // `reach`が数でない（速度と加速度の上限がどちらも0の）ときも拒む。
+            let within_reach = (point.target - first).abs() <= reach;
+            if !within_reach {
                 return Err(Rejection::CommandDeltaTooLarge);
             }
+            if point.dwell_ms < timing.min_dwell_ms() {
+                return Err(Rejection::PointTooShort);
+            }
             previous = point.target;
+        }
+        if self
+            .points
+            .last()
+            .is_some_and(|last| last.dwell_ms < timing.min_last_dwell_ms())
+        {
+            return Err(Rejection::PointTooShort);
         }
         match self.total_ms(repeat) {
             Some(total) if total < u64::from(run.max_on_ms()) => Ok(()),
@@ -132,6 +171,8 @@ pub fn overshoot(limits: &ServoLimits) -> f32 {
 /// 指令1回の変化の**合計**が、`単一commandの最大変化量`の`承認値`以下か。
 ///
 /// `Limiter::step`の同じ名前の制限は1 stepごとなので、指令全体の大きさは止めない。
+/// 上限が1 stepあたりか1 commandあたりかは正本が決めておらず、両方に使うのは実装の選択である。
+/// 測るのは目標までの1区間で、行き過ぎ（[`overshoot`]）も、列の区間を足した長さも含まない。
 /// `target`が有限でなければ通す（`Limiter::admit`が[`Rejection::NonFiniteTarget`]で拒む）。
 ///
 /// # Errors

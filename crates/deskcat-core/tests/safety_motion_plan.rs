@@ -4,13 +4,19 @@
 
 use deskcat_core::safety::{
     Cap, CommandSource, ControlPeriod, Limiter, LimiterCounters, MotionCatalog, MotionPlan,
-    MotionRequest, PositionRange, Rejection, RunLimits, ServoLimits, Waypoint, check_command_delta,
-    overshoot,
+    MotionRequest, OutputTiming, PositionRange, Rejection, RunLimits, ServoLimits, Waypoint,
+    check_command_delta, overshoot,
 };
 
 const fn at(target: f32, dwell_ms: u32) -> Waypoint {
     Waypoint { target, dwell_ms }
 }
+
+/// 点の時間の下限が無い出力の口。
+const NO_WAIT: OutputTiming = OutputTiming {
+    interval_ms: 0,
+    settle_ms: 0,
+};
 
 fn limits() -> ServoLimits {
     limits_with(20.0, 40.0)
@@ -36,6 +42,7 @@ fn check(points: &'static [Waypoint], from: f32, repeat: u32) -> Result<(), Reje
             repeat,
             &limits(),
             RunLimits::new(100, 1).expect("test run limits"),
+            NO_WAIT,
         )
 }
 
@@ -188,8 +195,45 @@ fn limits_whose_overshoot_exceeds_one_command_refuse_every_plan() {
     let plan = MotionPlan::new("test", &STAY).expect("valid points");
     // 行き過ぎは 20*20/(2*8) = 25 で、上限の20を超える。
     assert_eq!(
-        plan.check(0.0, 1, &limits_with(20.0, 8.0), run),
+        plan.check(0.0, 1, &limits_with(20.0, 8.0), run, NO_WAIT),
         Err(Rejection::CommandDeltaTooLarge)
     );
-    assert_eq!(plan.check(0.0, 1, &limits_with(20.0, 40.0), run), Ok(()));
+    // 速度と加速度がどちらも0だと、行き過ぎが数にならない。
+    assert_eq!(
+        plan.check(0.0, 1, &limits_with(0.0, 0.0), run, NO_WAIT),
+        Err(Rejection::CommandDeltaTooLarge)
+    );
+    assert_eq!(
+        plan.check(0.0, 1, &limits_with(20.0, 40.0), run, NO_WAIT),
+        Ok(())
+    );
+}
+
+/// 間隔10、落ち着くまで40なら、点は20以上、最後の点は60以上の時間が要る。
+#[test]
+fn a_point_too_short_to_be_output_is_refused() {
+    static OK: [Waypoint; 2] = [at(1.0, 20), at(0.0, 60)];
+    static SHORT_FIRST: [Waypoint; 2] = [at(1.0, 19), at(0.0, 60)];
+    static SHORT_LAST: [Waypoint; 2] = [at(1.0, 20), at(0.0, 59)];
+    static LAST_WITHIN_SETTLE: [Waypoint; 2] = [at(1.0, 50), at(0.0, 40)];
+    static WHOLE_WITHIN_SETTLE: [Waypoint; 1] = [at(0.0, 39)];
+    let timing = OutputTiming {
+        interval_ms: 10,
+        settle_ms: 40,
+    };
+    let run = RunLimits::new(100, 1).expect("test run limits");
+    let check = |points| {
+        MotionPlan::new("test", points)
+            .expect("valid points")
+            .check(0.0, 1, &limits(), run, timing)
+    };
+    assert_eq!(check(&OK), Ok(()));
+    for points in [
+        &SHORT_FIRST[..],
+        &SHORT_LAST,
+        &LAST_WITHIN_SETTLE,
+        &WHOLE_WITHIN_SETTLE,
+    ] {
+        assert_eq!(check(points), Err(Rejection::PointTooShort));
+    }
 }

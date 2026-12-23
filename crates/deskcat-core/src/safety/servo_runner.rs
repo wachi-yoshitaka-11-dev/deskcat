@@ -7,6 +7,8 @@
 //!
 //! **時間は[`ServoRunner::poll`]が見る。`tick`では見ない。**`tick`は、間引きや目標なしで早く戻るためである。
 //! 休みはPi sessionが替わっても消えない（このmoduleはsessionを知らない）。
+//! 動きの終わりと時間の上限の手前[`OutputTiming::settle_ms`]の間は、新しい位置を出さない。止めるときに、出力の口が
+//! 前の更新を待ってCPUを止めないためである。**止める時刻は変えない。**[`Drive::stop`]では待ちが残る。時刻を取ってから`tick`までに遅れたときも、その分だけ残りうる。
 //! 時間の上限が効かない場合は[`crate::safety::run_gate`]のmodule docが持つ。
 //!
 //! # 動き出しで、速度の制限が効かない場合
@@ -17,7 +19,8 @@
 
 use crate::safety::{
     Applied, CommandSource, Drive, LimiterCounters, MotionPlan, MotionRequest, MotionSink,
-    PlanRequest, Rejection, RunGate, RunLimits, ServoLimits, StopLatch, check_command_delta,
+    OutputTiming, PlanRequest, Rejection, RunGate, RunLimits, ServoLimits, StopLatch,
+    check_command_delta,
 };
 
 /// `Limiter`を通る出力の口。firmwareは`LimitedServo`を包み、host testは偽物を渡す。
@@ -31,6 +34,9 @@ pub trait ServoPort {
 
     /// 口の中の`Limiter`が強制している制限。
     fn limits(&self) -> ServoLimits;
+
+    /// 新しい位置を出す間隔と、落ち着くまでの時間。
+    fn timing(&self) -> OutputTiming;
 
     /// `Limiter::admit`を通して目標を置き換える。出力はしない。
     ///
@@ -85,6 +91,8 @@ pub struct Ended<S> {
     pub reason: RunEnd,
     /// 動き始めてから、終わりに気づくまでの時間（ms）。**main loopが止まっていれば、上限より長くなる。**
     pub ran_ms: u64,
+    /// `ran_ms`のうち、時間の上限を超えた分（ms）。
+    pub over_ms: u64,
     /// `stop`の結果。**失敗なら出力が残っている恐れがある。**呼び出し側は[`ServoRunner::stop_pending`]の間、
     /// [`Drive::stop`]を呼び直す。
     pub stop: Result<(), S>,
@@ -182,6 +190,25 @@ impl<P: ServoPort> ServoRunner<P> {
         None
     }
 
+    /// 動きの終わりか時間の上限の手前で、新しい位置を出さない間か。
+    fn is_settling(&self) -> bool {
+        let Some(elapsed) = self.gate.elapsed_ms() else {
+            return false;
+        };
+        let limit = u64::from(self.run.max_on_ms());
+        let end = match self.playing {
+            Some(Playing {
+                plan,
+                repeat,
+                index,
+                point_ends_ms,
+                ..
+            }) if plan.point(index.saturating_add(1), repeat).is_none() => point_ends_ms.min(limit),
+            _ => limit,
+        };
+        elapsed.saturating_add(self.port.timing().settle_ms.into()) > end
+    }
+
     fn end(&mut self, reason: RunEnd, ran_ms: u64) -> Ended<P::StopError> {
         if reason == RunEnd::TimeLimit {
             self.time_stops = self.time_stops.saturating_add(1);
@@ -195,6 +222,7 @@ impl<P: ServoPort> ServoRunner<P> {
         Ended {
             reason,
             ran_ms,
+            over_ms: ran_ms.saturating_sub(self.run.max_on_ms().into()),
             stop,
         }
     }
@@ -269,7 +297,7 @@ impl<P: ServoPort> ServoRunner<P> {
     }
 
     /// 終わりまで動いたが、気づいたのが時間の上限を過ぎた後だった列の回数（出力は上限より長く続いた）。
-    /// 1点の指示は、いつも上限で終わるので数えない（[`Ended::ran_ms`]で見る）。
+    /// 1点の指示は、いつも上限で終わるので数えない（[`Ended::over_ms`]で見る）。
     #[must_use]
     pub const fn late_ends(&self) -> u32 {
         self.late_ends
@@ -290,6 +318,11 @@ impl<P: ServoPort> MotionSink for ServoRunner<P> {
         if !self.gate.is_ready() {
             return Err(Rejection::Busy);
         }
+        // 1点の指示は上限で終わる。上限が短すぎて一度も出力されないなら、受けない。
+        if self.run.max_on_ms() < self.port.timing().min_last_dwell_ms() {
+            self.carried.record_rejection(Rejection::PointTooShort);
+            return Err(Rejection::PointTooShort);
+        }
         let from = self.port.last_position();
         if let Err(rejection) = check_command_delta(from, request.target, &self.port.limits()) {
             self.carried.record_rejection(rejection);
@@ -304,7 +337,11 @@ impl<P: ServoPort> MotionSink for ServoRunner<P> {
         }
         let from = self.port.last_position();
         let limits = self.port.limits();
-        if let Err(rejection) = request.plan.check(from, request.repeat, &limits, self.run) {
+        if let Err(rejection) =
+            request
+                .plan
+                .check(from, request.repeat, &limits, self.run, self.port.timing())
+        {
             self.carried.record_rejection(rejection);
             return Err(rejection);
         }
@@ -339,7 +376,7 @@ impl<P: ServoPort> Drive for ServoRunner<P> {
     type StopError = P::StopError;
 
     fn tick(&mut self) -> Result<Option<Applied>, P::TickError> {
-        if self.gate.is_running() {
+        if self.gate.is_running() && !self.is_settling() {
             self.port.tick()
         } else {
             Ok(None)

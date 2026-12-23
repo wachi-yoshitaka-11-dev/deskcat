@@ -15,8 +15,8 @@
 #![allow(dead_code)]
 
 use deskcat_core::safety::{
-    Applied, ControlPeriod, LimiterCounters, MotionCatalog, MotionPlan, MotionRequest, PlayLimits,
-    Rejection, RunLimits, ServoLimits, ServoPort, ServoRunner,
+    Applied, ControlPeriod, LimiterCounters, MotionCatalog, MotionPlan, MotionRequest,
+    OutputTiming, PlayLimits, Rejection, RunLimits, ServoLimits, ServoPort, ServoRunner,
 };
 use esp_idf_svc::sys::EspError;
 
@@ -136,6 +136,16 @@ impl ServoPort for LimitedServoPort<'_> {
 
     fn limits(&self) -> ServoLimits {
         self.limits
+    }
+
+    fn timing(&self) -> OutputTiming {
+        // 正の有限の値で、`as`は飽和する。
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let tick_ms = (self.period.longest_s() * 1000.0).ceil() as u32;
+        OutputTiming {
+            interval_ms: tick_ms.saturating_mul(crate::config::SERVO_OUTPUT_DECIMATION_TICKS),
+            settle_ms: crate::config::SERVO_DUTY_SETTLE_MS,
+        }
     }
 
     fn retarget(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {

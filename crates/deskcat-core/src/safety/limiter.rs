@@ -154,12 +154,14 @@ pub enum Rejection {
     ///
     /// Protocol が「値そのものが許容範囲外」を`out_of_range`としている。
     TargetOutOfHardRange,
-    /// 指令1回の変化の合計が`単一commandの最大変化量`を超える。
+    /// 目標までの1区間の変化が`単一commandの最大変化量`を超える（[`crate::safety::check_command_delta`]、[`crate::safety::MotionPlan::check`]）。
     CommandDeltaTooLarge,
     /// `speed`か`repeat`が範囲の外にある（`PROTO-TBD-008`）。
     PlayOutOfRange,
     /// 点の列の全体が、1回の動きの時間の上限に収まらない。
     RunTooLong,
+    /// 時間が短すぎて、一度も出力されない点がある。
+    PointTooShort,
     /// 動いている間、動きの後の休みの間、または戻さない停止の後で、新しいcommandを受けられない。
     ///
     /// Protocol が「実行中trajectoryによるresourceの一時的な占有」を`busy`としている。
@@ -181,7 +183,8 @@ impl Rejection {
             | Self::IntervalOutsideControlPeriod
             | Self::CommandDeltaTooLarge
             | Self::PlayOutOfRange
-            | Self::RunTooLong => ErrorCode::OutOfRange,
+            | Self::RunTooLong
+            | Self::PointTooShort => ErrorCode::OutOfRange,
             Self::Busy => ErrorCode::Busy,
         }
     }
@@ -200,6 +203,7 @@ impl fmt::Display for Rejection {
             Self::CommandDeltaTooLarge => "command changes the position by more than the limit",
             Self::PlayOutOfRange => "speed or repeat lies outside its range",
             Self::RunTooLong => "the whole motion does not fit in the run time limit",
+            Self::PointTooShort => "a point is too short to be output",
             Self::Busy => "the servo is running, resting, or stopped",
         };
         write!(f, "{reason} ({})", self.code().as_str())

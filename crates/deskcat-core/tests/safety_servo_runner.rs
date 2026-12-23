@@ -5,8 +5,9 @@
 use deskcat_core::safety::{
     AdmittedTarget, Applied, Cap, CommandSource, ControlPeriod, Drive, DriveOutcome, Ended,
     Limiter, LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch, MotionPlan, MotionRequest,
-    MotionSink, PlanRequest, PositionRange, Rejection, RunEnd, RunLimits, ServoLimits, ServoPort,
-    ServoRunner, Waypoint, drive_tick, fail_safe_on_loss, stop_on_new_session,
+    MotionSink, OutputDecimator, OutputTiming, PlanRequest, PositionRange, Rejection, RunEnd,
+    RunLimits, ServoLimits, ServoPort, ServoRunner, Waypoint, drive_tick, fail_safe_on_loss,
+    stop_on_new_session,
 };
 
 const TEST_MOTION: &str = "test-motion";
@@ -58,6 +59,10 @@ struct FakePort {
     fail_resumes: u32,
     fail_ticks: bool,
     refuse_target: Option<f32>,
+    timing: OutputTiming,
+    /// `tick`を間引く。出力した`tick`の番号（1始まり）と、そのときの目標を`outputs`に残す。
+    decimator: Option<OutputDecimator>,
+    outputs: Vec<(u32, f32)>,
     /// `tick`で本物の`Limiter`を0.02秒ずつ進め、止まった位置をそこから取る。
     simulate: bool,
     /// 目標へ着く前に止まった位置。`None`なら、目標に着いていたとする。
@@ -79,6 +84,12 @@ impl FakePort {
             fail_resumes: 0,
             fail_ticks: false,
             refuse_target: None,
+            timing: OutputTiming {
+                interval_ms: 0,
+                settle_ms: 0,
+            },
+            decimator: None,
+            outputs: Vec::new(),
             simulate: false,
             stopped_at: None,
         }
@@ -92,6 +103,10 @@ impl ServoPort for &mut FakePort {
 
     fn limits(&self) -> ServoLimits {
         test_limits()
+    }
+
+    fn timing(&self) -> OutputTiming {
+        self.timing
     }
 
     fn retarget(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {
@@ -109,6 +124,11 @@ impl ServoPort for &mut FakePort {
         self.ticks += 1;
         if self.fail_ticks {
             return Err("tick failed");
+        }
+        if let (Some(decimator), Some(target)) = (self.decimator.as_mut(), self.target)
+            && decimator.advance()
+        {
+            self.outputs.push((self.ticks, target.target()));
         }
         if let (true, Some(target)) = (self.simulate, self.target) {
             let setpoint = self.limiter.step(target, 0.02).expect("test step");
@@ -330,6 +350,7 @@ fn a_finished_plan_seen_after_the_limit_is_counted_as_a_late_end() {
             Some(Ended {
                 reason: RunEnd::Completed,
                 ran_ms,
+                over_ms: ran_ms.saturating_sub(100),
                 stop: Ok(()),
             })
         );
@@ -391,6 +412,7 @@ fn a_failed_stop_is_retried_and_never_released() {
         Some(Ended {
             reason: RunEnd::Completed,
             ran_ms: TEST_ON_MS.into(),
+            over_ms: 0,
             stop: Err("stop failed")
         })
     );
@@ -565,4 +587,109 @@ fn counters_never_go_back_across_motions() {
         rest(&mut runner, now + 1);
         now += 301;
     }
+}
+
+/// 間隔10（5 msごとの`tick`の2回に1回）、落ち着くまで40の口。
+fn slow_port() -> FakePort {
+    let mut port = FakePort::new();
+    port.timing = OutputTiming {
+        interval_ms: 10,
+        settle_ms: 40,
+    };
+    port.decimator = OutputDecimator::new(2);
+    port
+}
+
+/// 受けた時刻1000から、5 msごとに`poll`と`tick`を呼ぶ。終わった時刻と理由、出力した時刻と目標を返す。
+fn play_out(
+    port: &mut FakePort,
+    start: impl FnOnce(&mut Runner<'_>),
+) -> (u64, End, Vec<(u64, f32)>) {
+    let mut runner = ready(port);
+    start(&mut runner);
+    let mut now = 1000;
+    let mut ticks = Vec::new();
+    let end = loop {
+        now += 5;
+        if let Some(end) = end_at(&mut runner, now) {
+            break end;
+        }
+        assert!(matches!(drive_tick(&mut runner), DriveOutcome::Idle));
+        ticks.push(now);
+    };
+    let outputs = port
+        .outputs
+        .iter()
+        .map(|&(tick, target)| (ticks[tick as usize - 1], target))
+        .collect();
+    (now, end, outputs)
+}
+
+/// 終わる時刻は変えず、その手前40 msは新しい位置を出さない。どの点も一度は出力される。
+#[test]
+fn no_output_is_left_settling_when_a_motion_ends() {
+    static PLAN: [Waypoint; 2] = [at(1.0, 20), at(0.0, 60)];
+    let mut port = slow_port();
+    let (ended_at, end, outputs) = play_out(&mut port, |runner| {
+        assert_eq!(runner.admit_plan(&plan(&PLAN, 1)), Ok(()));
+    });
+    assert_eq!((ended_at, end), (1080, ended(RunEnd::Completed)));
+    assert_eq!(
+        outputs,
+        [(1010, 1.0), (1020, 0.0), (1030, 0.0), (1040, 0.0)]
+    );
+
+    let mut port = slow_port();
+    let (ended_at, end, outputs) = play_out(&mut port, |runner| {
+        assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    });
+    assert_eq!((ended_at, end), (1100, ended(RunEnd::Completed)));
+    assert_eq!(outputs.last(), Some(&(1060, 5.0)));
+}
+
+/// main loopがどこで遅れて上限で止まっても、止める時刻は変わらず、その手前40 msに出力は無い。
+#[test]
+fn a_late_loop_stops_at_the_limit_with_no_output_left_settling() {
+    static LATE: [Waypoint; 2] = [at(1.0, 20), at(0.0, 79)];
+    for last_seen in 1001..1099 {
+        let mut port = slow_port();
+        port.decimator = OutputDecimator::new(1);
+        let mut runner = ready(&mut port);
+        assert_eq!(runner.admit_plan(&plan(&LATE, 1)), Ok(()));
+        assert_eq!(runner.poll(last_seen), None);
+        assert!(matches!(drive_tick(&mut runner), DriveOutcome::Idle));
+        let reason = if last_seen < 1020 {
+            RunEnd::TimeLimit
+        } else {
+            RunEnd::Completed
+        };
+        assert_eq!(end_at(&mut runner, 1100), Some(ended(reason)));
+        // 列は1099で終わるので、最後の出力は1059までである。
+        assert_eq!(port.outputs.is_empty(), last_seen > 1059, "{last_seen}");
+    }
+}
+
+/// 通信断などの`stop`は、落ち着くのを待たずにすぐ止める。
+#[test]
+fn a_fail_safe_stop_never_waits_for_the_output_to_settle() {
+    let mut port = slow_port();
+    port.decimator = OutputDecimator::new(1);
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(runner.poll(1010), None);
+    assert!(matches!(drive_tick(&mut runner), DriveOutcome::Idle));
+    assert_eq!(runner.stop(), Ok(()));
+    assert!(runner.is_latched());
+    assert_eq!((port.outputs.len(), port.stops), (1, 1));
+}
+
+/// 上限が短すぎて一度も出力されない1点の指示は、受けたことにしない。
+#[test]
+fn a_single_target_that_would_never_be_output_is_refused() {
+    let mut port = slow_port();
+    port.timing.settle_ms = TEST_ON_MS;
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::PointTooShort));
+    assert_eq!(runner.counters().rejected_out_of_range, 1);
+    assert!(!runner.is_running());
 }

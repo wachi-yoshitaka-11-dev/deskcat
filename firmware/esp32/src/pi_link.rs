@@ -313,14 +313,24 @@ impl PiLink {
         }
         if let Some(ended) = path.poll(now_ms) {
             match ended.reason {
-                RunEnd::Completed => log::info!(
-                    "servo_motion_completed now_ms={now_ms} ran_ms={} late_ends={}",
-                    ended.ran_ms,
-                    path.late_ends()
-                ),
+                RunEnd::Completed => {
+                    let level = if ended.over_ms > 0 {
+                        log::Level::Warn
+                    } else {
+                        log::Level::Info
+                    };
+                    log::log!(
+                        level,
+                        "servo_motion_completed now_ms={now_ms} ran_ms={} over_ms={} late_ends={}",
+                        ended.ran_ms,
+                        ended.over_ms,
+                        path.late_ends()
+                    );
+                }
                 RunEnd::TimeLimit => log::error!(
-                    "servo_motion_time_limit now_ms={now_ms} ran_ms={} time_stops={}",
+                    "servo_motion_time_limit now_ms={now_ms} ran_ms={} over_ms={} time_stops={}",
                     ended.ran_ms,
+                    ended.over_ms,
                     path.time_stops()
                 ),
                 RunEnd::PointRejected(rejection) => {
