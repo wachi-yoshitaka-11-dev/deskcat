@@ -119,7 +119,7 @@ F1 と Q1 の本体（資料の外形）の間は 3 mm 以上にする。Q1 の�
 
 ## 測る所（資料に寸法が無い）
 
-測るのは人間である。現物は改変しない（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)の`測定は現物を改変しない`）。結果で穴の割り当てが変わる場合は、KiCad で基板ファイルを直し、DRC を通してから図を書き出し直す。M2・M4・M6・M7・M8 は測っていない。どれも穴は動かない。
+測るのは人間である。現物は改変しない（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)の`測定は現物を改変しない`）。結果で穴の割り当てが変わる場合は、KiCad で基板ファイルを直し、DRC（回路図との照合を含む）を通してから図を書き出し直す。M2・M4・M6・M7・M8 は測っていない。どれも穴は動かない。
 
 | ID | 測る所 | 状態・理由 |
 |---|---|---|
