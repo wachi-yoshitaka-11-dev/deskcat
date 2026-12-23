@@ -45,7 +45,7 @@ CODERABBIT_GATE = str(SCRIPTS_ROOT / "hooks" / "coderabbit_gate.py")
 PUBLICATION_GUARD = str(SCRIPTS_ROOT / "hooks" / "publication_guard_hook.py")
 REPO_ROOT_FOR_TEMPLATES = SCRIPTS_ROOT.parent
 # `gh pr merge` を縛る head（hook は `--match-head-commit` を必須にする）。
-# gh の shim は、fixture が head を指定しなければ、作業ツリーの HEAD を head として答える。
+# gh の shim は、fixture が head を指定しなければ、この値を head として答える。
 PIN = "--match-head-commit " + subprocess.run(
     ["git", "-C", str(REPO_ROOT_FOR_TEMPLATES), "rev-parse", "HEAD"],
     capture_output=True, text=True, check=True,
@@ -114,15 +114,13 @@ if fixture.get("fail"):
     sys.stderr.write("gh: boom")
     sys.exit(1)
 args = sys.argv[1:]
+here = "{PIN.split()[1]}"
 if args[:2] == ["pr", "view"]:
-    # base と head を指定しない fixture では、どちらも作業ツリーの HEAD にする。
+    # base と head を指定しない fixture では、どちらも PIN の値にする。
     # merge-base と head が同じなので、レビューの記録の検査は
     # 範囲を要さずに通る。ただし本文の範囲の欄は、つなぐものが無くても要るので、
     # 本文を指定しない fixture では、空の範囲の欄だけを持つ本文にする。
     # 記録の検査そのものは ReviewCoverageMergeTests が見る。
-    import subprocess
-    here = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
-                          text=True).stdout.strip()
     print(json.dumps({{"number": 7, "url": "https://github.com/o/r/pull/7",
                       "baseRefOid": fixture.get("base", here),
                       "headRefOid": fixture.get("head", here),
@@ -138,9 +136,6 @@ elif args[0] == "api":
         print("\\n".join(fixture.get("files", ["README.md"])))
     elif path.startswith("repos/o/r/issues/7/comments"):
         # 指定が無ければ、head の SHA を書いた承認のコメントが1件ある扱いにする。
-        import subprocess
-        here = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
-                              text=True).stdout.strip()
         default = ["承認 " + fixture.get("head", here)]
         print(json.dumps([[{{"user": {{"type": "User"}}, "body": body}}
                            for body in fixture.get("comments", default)]]))
@@ -1236,8 +1231,8 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
             payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
             start = time.monotonic()
             # `_invoke` と同じく repository の中で走らせる。CI は test を repository の外
-            # （`runner.temp`）で走らせるので、そのままでは shim が HEAD を読めず、merge の前の
-            # レビューの記録の検査が base と head を空として止める。
+            # （`runner.temp`）で走らせるので、そのままでは hook が base と head の commit を引けず、
+            # merge の前のレビューの記録の検査が止める。
             result = subprocess.run([sys.executable, "-c", driver], input=payload,
                                     capture_output=True, text=True, env=env, timeout=60,
                                     cwd=str(REPO_ROOT_FOR_TEMPLATES))
