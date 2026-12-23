@@ -199,6 +199,7 @@ module搭載分で足りるか外付けが要るかの判断は、[power-budget.
 - [ ] 共有I2C：clock stretchingとrepeated-startの要件に対応している
 - [ ] 共有I2C：timeoutとbus recoveryの動作を定義した
 - [ ] 共有I2C：組み立て後の配線でwaveformを取得した
+- [ ] 共有SPI：非選択時のMISO動作が明確である
 - [ ] 共有SPI：組み立て後のハードウェアを基準に速度を検証した
 
 必要なベンチ試験の根拠：`ACCEL-01`は机の振動とサーボ動作時のsample、`ENV-01`はサーボ動作中の動作。
