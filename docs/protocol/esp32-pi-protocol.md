@@ -34,6 +34,7 @@ Protocol channelから送信するすべてのbyteは、有効にframe化され�
 
 - (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、`(sid, id)`を取り出さないため、§8の相関ACKを返さない。commandごとの今の扱いは`firmware/esp32/src/pi_link.rs`のmodule docの表が持つ。
 - (ii) §7のParser counterによる区別を`log`でだけ行う。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
+- (iii) 応答を送信bufferへ積み終えるまで、main loopが止まる（§8の手順13に反する）。止まる長さと、servoの制御への影響は測っていない（[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
 
 ## 3. Envelope
 
@@ -461,10 +462,10 @@ Receiverは次の手順で動作する。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら拒否し、上の表に従って応答する。
 8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、現在のsessionの`play_motion`は、受けた最大以下の`id`なら`duplicate_expired`で拒む（§9）。どちらもここで終了する。**受けた最大より大きい`id`の`play_motion`は、ここで最大を進めてから手順9へ進める。**拒否しなかったほかのmessageも手順9へ進める。
 9. **未処理の`hello`の`sid`の整合を検証する。**異なる未知の`sid`だけを許す。不整合は`invalid_payload`で拒否する。
-10. `sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`で占有があれば、`busy`で拒否する（§5.3）。
+10. `sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`は、§5.3の(a)に当たれば拒否する。
 11. 該当counterを増加させる。
 12. Resetせず後続lineのparseを続ける。
-13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない（ESP32は、応答が送信bufferに積めるまで待つ。その間も止まらないかは未確認。実機での確かめは[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
+13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない。
 
 **手順7から10の順序を入れ替えてはならない。**拒否されるはずのmessageが、拒否前に副作用（最大の`id`の戻し、servoの停止）を残すためである。
 
