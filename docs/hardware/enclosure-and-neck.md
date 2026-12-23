@@ -5,7 +5,7 @@
 
 ## 頭と胴の14線
 
-[#34 の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5864974935)に従い、[MSP2807](https://akizukidenshi.com/goodsaffix/msp2807.pdf) の 14 pin をそれぞれ首に通し、touch 側の `T_CLK`／`T_DIN`／`T_DO` を胴側で LCD 側の `SCK`／`SDI`／`SDO` と対応付ける。14 pin と信号の対応は[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)が持つ。現物の向きと [GPIO 正本](gpio-assignment.md)との照合前に通電してよいという意味ではない。VCC と GND の電流上限と経路は [電源](power-budget.md)を参照する。
+[#34 の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5864974935)に従い、[MSP2807](https://akizukidenshi.com/goodsaffix/msp2807.pdf) の 14 pin をそれぞれ首に通し、touch 側の `T_CLK`／`T_DIN`／`T_DO` を胴側で LCD 側の `SCK`／`SDI`／`SDO` と対応付ける。pin 名は[部品の資料の記録](sensor-datasheet-notes.md)、信号と GPIO は [GPIO Assignment](gpio-assignment.md#信号inventory)、今の配線は[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)が持つ。現物の向きと [GPIO 正本](gpio-assignment.md)との照合前に通電してよいという意味ではない。VCC と GND の電流上限と経路は [電源](power-budget.md)を参照する。
 
 線そのものの長さは 20cm の申告。組んだ形では、LCD の線は14本とも挿したままにし、抜いて挿し直さない（挿し間違えると電圧違いの pin へ入りうる）。
 
