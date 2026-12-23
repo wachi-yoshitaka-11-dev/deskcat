@@ -13,7 +13,7 @@
 //! # linkの断は扱わない
 //!
 //! **serial linkの断（EOF、切断のI/O error、致命的なI/O error）は、すべてprocessの終了（75）で扱う。**
-//! 再接続も、`port_reopen`の`hello`も持たない。supervisorが新しい`sid`でprocessを起動し直し、
+//! 再接続を持たない。supervisorが新しい`sid`でprocessを起動し直し、
 //! 仕様の「Piが再起動した場合」の手順に入る（仕様の「Envelope」は「protocolはその再起動の自動化を禁じない」とする）。
 //! このprocessの設計はlink断をESP32の再起動とは扱わない（覚えたESP32の`sid`は、process終了とともにPiの側で捨てる。
 //! ESP32は再起動していないので`sid`は変わらず、新しいPi processは`hello`のACKからその`sid`を知る。仕様の「Piが再起動した場合」）。
@@ -43,7 +43,7 @@
 //! # 要求の結果と振る舞いの表
 //!
 //! Piが送る要求（`hello`（`startup`だけ）、`get_status`、`set_expression`）と、返りうる結果の
-//! **全数**である。`port_reopen`・`resync`の`hello`は送らない。`ping`は表の外で、下の「`ping`」に書く。[`crate::disposition::disposition`]が
+//! **全数**である。`ping`は表の外で、下の「`ping`」に書く。[`crate::disposition::disposition`]が
 //! この表を関数にしたもので、`tests/disposition.rs`が`ErrorCode::ALL`の全codeを走査して表と一致することを、
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
@@ -856,7 +856,6 @@ impl Daemon {
         let event = match message {
             Message::HeadTouched(_) => Some(ContactEvent::HeadTouched),
             Message::Tapped => Some(ContactEvent::Tapped),
-            Message::Lifted(_) => Some(ContactEvent::Lifted),
             Message::Shaken => {
                 self.counters.shaken_received = self.counters.shaken_received.saturating_add(1);
                 self.on_shake(now_ms);

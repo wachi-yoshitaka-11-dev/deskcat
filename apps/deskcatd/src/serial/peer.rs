@@ -156,8 +156,7 @@ pub struct AcceptedStatus {
     /// Piが送った`get_status`への応答として待っていたものか（仕様の「`get_status`」）。
     ///
     /// `false`は、`get_status`の`ok` ACKを受けていない時点で届いた`status`である。
-    /// 仕様の「`status`」は`status`を「必要に応じてrate limit付きの定期health messageとして」送ることも
-    /// 認めているため、**`false`を異常として拒否しない。**区別を呼び出し側へ渡すだけである。
+    /// **`false`を異常として拒否しない。**区別を呼び出し側へ渡すだけである。
     pub solicited: bool,
 }
 
@@ -533,7 +532,7 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
-    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`lifted`、`environment`）を
+    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`）を
     /// 受けてよいかを判定する。
     ///
     /// eventには応答を返さない（返す先の要求が無い。仕様の「受信動作」）。
@@ -918,7 +917,7 @@ mod tests {
         let hello = super::Message::Hello(deskcat_core::protocol::Hello {
             host: "deskcatd".to_owned(),
             version: "0.1.0".to_owned(),
-            reason: deskcat_core::protocol::HelloReason::Resync,
+            reason: deskcat_core::protocol::HelloReason::Startup,
         });
 
         assert_eq!(peer.note_sent(1, hello, 0), None);
