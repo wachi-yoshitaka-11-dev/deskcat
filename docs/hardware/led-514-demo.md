@@ -84,4 +84,6 @@ ESP32 boardの`3V3` pinから外部負荷を取ること（段階B-2a）は許�
 
 点灯中の`R`の両端電圧÷330 Ωは、電流の推定値の記録であり、合否には使わない（[Power Budget](power-budget.md)の`電流の測定点と読みの確かさの基準`）。
 
+表示試験だけでservoの通信断安全試験を代替しない。
+
 [explog]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
