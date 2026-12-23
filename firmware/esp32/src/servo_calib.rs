@@ -14,6 +14,12 @@
 //! servoの制御・limiter・露出・停止の動作と順序は変えない）。足すのは、`run`の中の起動（`session`の前）と停止の伝達（`session`の後）、
 //! `run_motion`の`servo_calib_18_motion_clock`の1行（`stop`の後に出す）だけである。このfeatureのbuildだけがI2Cを持つ（下の「持たないもの」の例外）。
 //!
+//! # touch（`XPT2046`）の内部参考電圧
+//!
+//! 起動のたびに、`GO18`を待つ前に`crate::touch::IdleTouch`を作る（内部参考電圧をoffにする指示を1回送り、`TOUCH-CS`をHighに保つ）。
+//! 失敗しても`touch_device_new_failed`のlogを出して続ける。`GO18`は止めないので、人がlogを見て、servo電源を入れずにUSBを抜く
+//! （`docs/hardware/servo-safety-limits.md`の段3の`各通電の前に真であること`）。
+//!
 //! # 持たないもの
 //!
 //! Pi link（`crate::boot_session`、UART1）、heartbeat、health snapshot、I2C（`accel-log-18`のbuildを除く）、LCD、NVSを持たない。
@@ -78,6 +84,7 @@
 //!   立てば`TickError::AccelerationConceded`でlatchし、回を終える（出力しない）。
 
 use std::ops::ControlFlow;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use deskcat_core::safety::{
@@ -86,6 +93,7 @@ use deskcat_core::safety::{
 };
 use esp_idf_svc::hal::delay::FreeRtos;
 use esp_idf_svc::hal::peripherals::Peripherals;
+use esp_idf_svc::hal::spi::{config::DriverConfig, SpiDriver};
 use esp_idf_svc::hal::task::watchdog::WatchdogSubscription;
 use esp_idf_svc::sys::EspError;
 
@@ -93,6 +101,7 @@ use crate::config::{self, calib_18_required};
 use crate::debug_motion::{ConsoleEvent, DebugConsole};
 use crate::servo::{exact_pulse_width_us_for_angle, LimitedServo, Sg90, Stopped};
 use crate::task_wdt;
+use crate::touch::IdleTouch;
 
 const APPROVED_MIN_DEG: f32 = calib_18_required(config::SERVO_CALIB_18_APPROVED_MIN_DEG);
 const APPROVED_MAX_DEG: f32 = calib_18_required(config::SERVO_CALIB_18_APPROVED_MAX_DEG);
@@ -271,6 +280,17 @@ fn log_main_thread_info() {
 pub fn run() -> ! {
     // **ここまでGPIO27を設定しない**（`GO18`の入力を受けるまで、`Sg90::new`を呼ばない）。
     let peripherals = Peripherals::take().expect("Peripherals::take must succeed exactly once");
+    // `run`は戻らないので、`TOUCH-CS`のHighは再起動まで保たれる。pinは`docs/hardware/gpio-assignment.md`の`信号inventory`に従う
+    // （`LCD-SCLK`=18、`LCD-MOSI`=23、`LCD-MISO`=19、`TOUCH-CS`=21）。`LCD-CS`（GPIO22）は触らず、外部pull-upのHighに任せる。
+    let _touch = SpiDriver::new(
+        peripherals.spi3,
+        peripherals.pins.gpio18,
+        peripherals.pins.gpio23,
+        Some(peripherals.pins.gpio19),
+        &DriverConfig::new(),
+    )
+    .and_then(|bus| IdleTouch::with_shared_bus(Rc::new(bus), peripherals.pins.gpio21))
+    .inspect_err(|err| log::error!("touch_device_new_failed error={err}"));
     let console = DebugConsole::start();
     log_main_thread_info();
 

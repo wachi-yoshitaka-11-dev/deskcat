@@ -72,7 +72,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 | `mem-probe-23,face-21,tap-21` | 点灯したまま表情を描く。touchは読まない。memoryのlogを足す | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken`。`show_text`と`set_expression`を受理 | **不可**（追加手順が当たらず、`製品build（featureなし）の通電の条件`の対象でもない。通電はユーザーの承認が要る） |
 | `tap-21,face-21,bringup-display-13`（デモ用） | `face-21,bringup-display-13`と同じ | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken` | **不可**（注1。手順は追加手順） |
 
-**LCDを点けるbuild（既定・製品と、`bringup-display-13`か`face-21`を含む構成）は、`TOUCH-CS`（GPIO21）をHighに保つ**（転送の間だけLow）。このうちtouchを読むのは既定・製品だけで、`no-touch-487`付きと、`bringup-display-13`か`face-21`を含む構成は読まない（`IdleTouch`）。`touch-sample-14`・`touch-lcd-14`は別の型で読む。
+**LCDを点けるbuild（既定・製品と、`bringup-display-13`か`face-21`を含む構成）は、`TOUCH-CS`（GPIO21）をHighに保つ**（転送の間だけLow）。このうちtouchを読むのは既定・製品だけで、`no-touch-487`付きと、`bringup-display-13`か`face-21`を含む構成は読まない（`IdleTouch`）。LCDを点けない`bench-servo-calib-18`も`IdleTouch`を持つ。`touch-sample-14`・`touch-lcd-14`は別の型で読む。
 
 この表に無い組み合わせ（`bringup-led-514`、`debug-motion-19`と`face-21`・`tap-21`・`bringup-display-13`との組み合わせなど）の通電の可否は、この表では決めていない。
 実機で動かした[当時の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)は、この表の可否を変えない。
