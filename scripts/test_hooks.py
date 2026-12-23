@@ -887,6 +887,32 @@ class GhMetadataGuardTests(unittest.TestCase):
             contains="読み出しに失敗",
         )
 
+    def test_relative_body_file_asks_when_the_directory_changes(self):
+        """作業 directory を移る語と相対 path の本文 file が同じ command にあれば、ask にする（#977）。"""
+        template = ".github/pull_request_template.md"
+        create = "gh pr create --title t --project deskcat --base develop "
+        for command in (
+            f"cd sub && {create}--body-file {template}",
+            f"pushd sub; {create}--body-file={template}",
+            f"{create}-F {template} && cd sub",
+            f"cd sub && gh pr new --title t --project deskcat --base develop -F {template}",
+            f"cd sub && {create}-F {template} && gh pr view 7",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+        for command in (
+            f"{create}--body-file {template}",
+            f"cd sub && {create}--body-file {REPO_ROOT_FOR_TEMPLATES / template}",
+            f"cd sub && {create}",
+            f"cd sub && gh pr create --body-file {template} --help",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+        # 後ろに deny があれば、deny を返す。
+        self.assertDenied(f"cd sub && {create}-F {template} && gh pr create --title t", contains="--project")
+        self.assertDenied(f"cd sub && {create}-F {template} && gh pr merge 7 --squash",
+                          contains="messageを確認できない")
+
     def test_help_skips_body_check(self):
         """`--help`は`--body`が付いていても節検査をしない。何も作らないためである。"""
         self.assertAllowed(
