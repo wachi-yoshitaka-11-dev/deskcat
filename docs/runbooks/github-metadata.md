@@ -41,12 +41,20 @@ exit 0は指定した範囲で非noticeの指摘なし、1はviolation/pending�
 
 ## 部分成功・反映待ちからの復旧
 
-- 作成の後にProjectの更新が失敗したときや反映待ちのときは、**同じplan・journal**で再開する。`review a new plan`で止まったら、実値を見直して新しい番号指定planとjournalを作る。
-- journalを捨てて別のcreate planを作ると、二重に起票しうる。
-- create応答を失った場合は、bodyのmarkerを検索し、1件だけなら採用する。0件または複数なら停止する。後で同じjournalを再実行するか、GitHub上の結果を人が確認して対応する。
-- 指定更新を読み戻したjournal（`updates_verified`）の再実行は読み取りだけである。再更新には、新しい番号指定planとjournalを作る。
-- 停止processの確認前にlockを消さない。
-- read/write間の競合はread-backで検出するだけで、自動rollbackは行わない。Statusとstateへの介入は他担当と同時に行わない。
+create前にmarkerとattemptをjournalへ原子的に保存する。作成成功後は番号を保存し、
+Project更新が失敗しても**同じplan・journal**で既存番号から再開する。
+create応答を失った場合は全pageからbodyのmarkerを検索する。1件だけなら採用する。
+0件または複数なら停止し、もう一度createを送らない。反映待ちか通信前失敗かを機械で断定しない。
+後で同じjournalを再実行するか、GitHub上の結果を人が確認して対応する。
+journalを捨てて別のcreate planを作る操作、別clone・別journalからの同時起票までは防げない。
+指定更新を読み戻したjournal（`updates_verified`）の再実行は読み取りだけにする。
+再更新には、新しい番号指定planとjournalを作る。
+
+write成功は合格ではない。最大3回、2秒間隔でread-backし、期待値の不一致が残ればexit 1。
+この待ち時間はAPI反映の保証上限ではない。
+同一journalへの同時実行はlockで拒否。停止processの確認前にlockを消さない。
+GitHubとのcompare-and-swapは無いためread/write間の競合余地は残る。read-backで検出し、
+自動rollbackは行わない。Statusとstateへの介入は他担当と同時に行わない。
 
 ## CIと強制力
 
