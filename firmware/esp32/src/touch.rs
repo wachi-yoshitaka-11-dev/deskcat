@@ -445,7 +445,8 @@ pub struct IdleTouch {
 )]
 impl IdleTouch {
     /// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、`TOUCH-CS` を High にしてから、[`REFERENCE_OFF_FRAME`] を 1 回送る。
-    /// 送信に失敗したら `Err` を返す。**`Ok` は、XPT2046 が受け取った証拠ではない**（応答で確かめる手段が無い）。
+    /// 送信だけに失敗したら、log を出して `TOUCH-CS` の High を保つ（`Err` を返すと、drop で High の出力を手放すため）。`Err` は、pin か
+    /// device を作れないときと、`TOUCH-CS` を High にできないとき。**`Ok` は、XPT2046 が受け取った証拠ではない**（応答で確かめる手段が無い）。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'static>>,
         cs: impl OutputPin + 'static,
@@ -453,7 +454,11 @@ impl IdleTouch {
         let mut cs = PinDriver::output(cs)?;
         cs.set_high()?;
         let mut device = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
-        exchange(&mut device, &mut cs, REFERENCE_OFF_FRAME)?;
+        if let Err(err) = exchange(&mut device, &mut cs, REFERENCE_OFF_FRAME) {
+            // `exchange` の `Err` は、CS を High へ戻せたかを区別しない。ここで High にし直し、できなければ `Err` を返す。
+            cs.set_high()?;
+            log::error!("touch_device_new_failed stage=reference_off error={err}");
+        }
         Ok(Self {
             _device: device,
             _cs: cs,

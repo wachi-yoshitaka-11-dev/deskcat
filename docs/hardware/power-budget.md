@@ -279,7 +279,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 
 - **`XPT2046`の電流と配線。**`IdleTouch`を持つbuildのすべてに当てる（[firmwareのREADME](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の`build構成と通電`）。
   - **touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ配線に限る。**入力が浮く配線では通電しない。これは、挿していない線が残る配線を指す。挿してある線の、初期化までと書き込みの間は含まない（その間の電源電流は資料に無い。[承認の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996#issuecomment-7975073699)、2026-12-23T01:33Zごろ）。
-  - **通電してよいのは、`IdleTouch`が起動時に`PD`＝00の制御byteを1回送る版（[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)の作業リスト6）のbuildだけである。**
+  - **通電してよいのは、`IdleTouch`が起動時に`PD`＝00の制御byteを1回送る版（[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)の作業リスト6）のbuildだけである。**書き込みのための接続で動く前のimageは、手順7に従う（電流は、下の「送る前」の見積もりを当てる）。
   - この配線と版は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の2つ目の箇条（メーカーが想定する使い方）に当たると読み、`HW-TBD-042`を理由とする1件ごとの受け入れは求めない（[承認の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996#issuecomment-7974859811)、2026-12-23T01:24Zごろ）。初期化までと書き込みの間に内部参考がonなのは、その使い方の内と読む。
   - 送った後の値：内部参考offの静止電流のmax 650 µA（`VCC` 2.7 Vの条件。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`）。SPIの送信の成功は、byteが届いた証拠にならない。
   - 送る前と、byteが届かなかった場合の見積もり（上限ではない）：内部参考onの代表値780 µA（2.7 Vの条件）と約20 µAで0.80 mA。回路図では`Vref`が`VCC3.3`につながる（現物は未確認）ので、内部参考がonのときの入力250 Ω（代表値）の先をGNDと置いた3.366 V ÷ 250 Ωを足すと、14.26 mA（導出）。`3V3 pinの限界（2026-12-06）`の表のLEDありの構成に足すと、ふだんは284.2 mAで限界の内。150 ℃までの余裕は、0.5 Aを流し続けると置く場合で5.4 ℃から3.2 ℃、`R5`の先の短絡で5.2 ℃から3.1 ℃に減る。`T_IRQ`のpull-up（`R4`）の0.34 mAは入れていない。
