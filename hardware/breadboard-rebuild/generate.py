@@ -198,8 +198,8 @@ SOFT = [
     ("S16", "B1:K14", "B3:f14", "GPIO36", ""),
     ("S17", "B1:K19", "B1:G4", "GPIO33", ""),
     ("S18", "B1:K30", "B1:G8", "5V", "G8 側を先に挿し、K30 側を後に挿す（5 V の端を最後にする）"),
-    ("S19", "B1:A26", "B1:G5", "GPIO2", "挿す（USB を挿す前に挿し、窓の間は抜き差ししない。実機側の PM の決定、2026-10-31）"),
-    ("S20", "B1:A21", "B1:G2", "GPIO5", "挿す（USB を挿す前に挿し、窓の間は抜き差ししない。実機側の PM の決定、2026-10-31）"),
+    ("S19", "B1:A26", "B1:G5", "GPIO2", "挿す（USB を挿す前に挿し、窓の間は抜き差ししない）"),
+    ("S20", "B1:A21", "B1:G2", "GPIO5", "挿す（USB を挿す前に挿し、窓の間は抜き差ししない）"),
     ("S21", "B1:K23", "B1:F1", "GPIO14",
      "K23 側を抜いておく。挿すのは gpio-assignment.md の `信号線をつないでよい条件` を満たすときだけ（ESP32 側の端で抜き差しする）"),
     ("S22", "B1:K26", "B1:F2", "GPIO13", "K26 側を抜いておく。条件は S21 と同じ"),
@@ -222,8 +222,8 @@ OFFBOARD = [
      "A18 側を抜いておく。挿す前に、gpio-assignment.md の `信号線をつないでよい条件` の6の開放側の値を読む"),
     ("X4", "B1:D7", "SERVO_SIG", "サーボの plug の黄の穴",
      "D7 側を抜いておく。挿すのは #17 のサーボの試験、または #18 の段0・段1（docs/hardware/servo-safety-limits.md の「#18の校正（案）」の段0の2）の手順と承認に従うときだけ"),
-    ("X5", "B1:-30", "GND", "共通 GND（この組み直しの配置での線。`PROTO-02` を使う最終の構成（案B）では、ESP32 の GND の戻りは B1 のレール穴を通さず、J8− から ESP32 board の GND pin へ直接つなぐ。universal-board/plan.md の A7）（ESP32 の GND をサーボの GND と共通にする線）",
-     "−30 側を抜いておく。条件は X4 と同じ。ほかに、#801 の reset 中の SERVO-PWM の読み（docs/hardware/servo-safety-limits.md の「reset中のSERVO-PWMの読み（#801）」）の手順と承認に従うときは、−30 側だけを挿し、板の外の端をテスターの黒の線を留める点にする。#18 の試験の間は、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（同じ段0の2）。端子台S は #18 の試験の間だけの物である。組み直す前の基準線（EXP-034 の Wiring revision）は Git の履歴にある組み直す前の hardware/breadboard/layout.svg"),
+    ("X5", "B1:-30", "GND", "共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず universal-board/plan.md の A7 のとおりつなぐ）",
+     "−30 側を抜いておく。条件は X4 と同じ。ほかに、#801 の reset 中の SERVO-PWM の読み（docs/hardware/servo-safety-limits.md の「reset中のSERVO-PWMの読み（#801）」）の手順と承認に従うときは、−30 側だけを挿し、板の外の端をテスターの黒の線を留める点にする。#18 の試験の間は、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（同じ段0の2）"),
 ]
 
 # 首を通る14本（LCD 側は MSP2807 の pin 番号。#34 の決定）。
@@ -922,7 +922,7 @@ def end_text(e):
 # 柔らかい線の長さ。出所は所有者の申告（2026-12-01、#829 の作業セッション C）。測っていない。
 # 板の外へ出る線は、2本をつないで 40 cm にもできる（同じ申告）。筐体の中で届くかは #829 の作業リストの3で見る。
 SOFT_LEN = "20 cm"
-SOFT_LEN_NOTE = "長さは、ユーザーの申告（2026-12-01、#829 の作業セッション C）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。"
+SOFT_LEN_NOTE = "長さは申告の値（2026-12-01、#829）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。"
 
 def build_table():
     L = []
@@ -930,7 +930,7 @@ def build_table():
     L.append("# 組み直しの結線表（#512）")
     L.append("")
     L.append("穴の書き方: `B1 L12` は主板の L 行・12列、`B1 −25` は主板の − の列の25列の下の穴、`B2 e3` は LCD 板の e 行・3列。")
-    L.append("配置の考え方、値と並びの出所、`TBD` は [README.md](README.md) にある。")
+    L.append("配置の決まり、値と並びの出所、`TBD` は [README.md](README.md) にある。")
     L.append("")
     L.append("## 板と module")
     L.append("")
@@ -938,7 +938,7 @@ def build_table():
     L.append("|---|---|---|")
     L.append("| ESP32 DevKitC V4（`MCU-01`） | B1。J3（GND 23 22 … CLK）を B 行の12〜30列、J2（3V3 EN VP … 5V）を J 行の12〜30列 | USB を30列の側（板の端）、アンテナを12列の側にする。B 行の上に1穴（A）、J 行の下に2穴（K・L）が残る |")
     L.append("| `ENV-01`（AE-BME280） | B3 の a 行。VDD 10、GND 11、CSB 12、SDI 13、SDO 14、SCK 15 | 本体を板の外（上の辺の外）へ出す向き。ピンの名前の順が逆になる向きしか取れないときは止める（TBD） |")
-    L.append("| `ACCEL-01`（M-06724） | 下段5本を B3 の f 行。SCL 2、SDA 3、SDO 4、INT2 5、INT1 6（基板の印字で左から）。上段4本は 3〜6列の b 行（VDD 3、GND 4、Vs 5、CS 6）。2列の間隔は6穴分（ユーザーの計測、2026-10-31） | 2列が溝をまたぐ向き。上段の上の a 行が空き穴になる |")
+    L.append("| `ACCEL-01`（M-06724） | 下段5本を B3 の f 行。SCL 2、SDA 3、SDO 4、INT2 5、INT1 6（基板の印字で左から）。上段4本は 3〜6列の b 行（VDD 3、GND 4、Vs 5、CS 6）。2列の間隔は6穴分（計測、2026-10-31） | 2列が溝をまたぐ向き。上段の上の a 行が空き穴になる |")
     L.append("")
     L.append("## 抵抗（足は切る）")
     L.append("")
@@ -977,7 +977,7 @@ def build_table():
     L.append("")
     L.append("## 板の外へ出る線（柔らかい線）")
     L.append("")
-    L.append(SOFT_LEN_NOTE)
+    L.append("長さの扱いは上の表と同じである。")
     L.append("")
     L.append("| ID | 板の端 | 板の外の端 | 信号 | 色 | 長さ | 組み直した直後 |")
     L.append("|---|---|---|---|---|---|---|")
@@ -986,24 +986,23 @@ def build_table():
     L.append("")
     L.append("## 首を通る LCD の14本（メスオス線のオス側を直接挿す）")
     L.append("")
-    L.append("今の仮組で LCD に付いているメスオス線のメス側を LCD のピンに挿したまま、オス側を下の穴へ直接挿す。細ピンヘッダ（`PROTO-01`）は使わない。#34 の決定（両端メス）とは違う暫定で、首の経路の長さは未確認（#34）。ユーザーの原文（省略）（2026-10-31）を受けた実機側の PM の判断。")
+    L.append("LCD に付いているメスオス線のメス側を LCD のピンに挿したまま、オス側を下の穴へ直接挿す。#34 の決定（両端メス）とは違う暫定で、首の経路の長さは未確認（#34）。")
     L.append("")
-    L.append("| LCD pin | 表記 | 挿す穴 | 信号 | 線の色（LCD に付いている線。記録の色。色は記録どおり（人間の回答）） |")
+    L.append("| LCD pin | 表記 | 挿す穴 | 信号 | 線の色（LCD に付いている線。記録の色） |")
     L.append("|---:|---|---|---|---|")
     for n, name, h, net in NECK:
         L.append(f"| {n} | {name} | {hole_name(parse_hole(h))} | {net_text(net)} | {NECK_COLOR[n]} |")
     L.append("")
     L.append("## 足を切る部品・切らない部品")
     L.append("")
-    L.append(f"- 切る: 抵抗 {len(RESISTORS)} 本（R1〜R{len(RESISTORS)}）。穴の奥まで入る長さを残し、板の上に出る金属を短くする。LED（D1・D2）の足は切っていない（実機側の PM の決定、2026-10-31）。")
-    L.append("- LED は長い足（アノード）を確かめ、上の表の穴に挿してから、向きを表と照らした（足は切っていない）。")
+    L.append(f"- 切る: 抵抗 {len(RESISTORS)} 本（R1〜R{len(RESISTORS)}）。穴の奥まで入る長さを残し、板の上に出る金属を短くする。LED（D1・D2）の足は切っていない。")
     L.append("- 切らない: `PROTO-02` へ移す電源部の部品（`PROT-OC-01` の PTC、`WIRE-PWR-01` の端子台と線、`MEAS-01` の shunt）。どれもブレッドボードに載せない。")
     L.append("- module（ESP32、`ENV-01`、`ACCEL-01`）のピンは切らない。")
     L.append("")
     L.append("## 載せないもの")
     L.append("")
-    L.append("- `MEAS-02`（Arduino）の線（A0・GND）と、EXP-030 の Arduino 用の 10 kΩ 分圧（a10–a12、b12–b14）。測定器であり、必要なら実機側が試験のときに足す。")
-    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。shunt はサーボの電流を通すのでブレッドボードに載せない。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（universal-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す）。J2-7 の列 B1 K18・L18 を空けてある。")
+    L.append("- `MEAS-02`（Arduino）の線（A0・GND）と、その 10 kΩ 分圧。測定器であり、試験のときに足す。")
+    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（universal-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す）。J2-7 の列 B1 K18・L18 を空けてある。")
     L.append("")
     return "\n".join(L) + "\n"
 
