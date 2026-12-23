@@ -199,22 +199,11 @@ Piの取るべき動作が異なるためである。拘束は物理的な干渉
 
 値だけ決めても、どのcommandをstaleとみなすかが未定なら強制できない。
 
-**`HW-TBD-*`の解決だけではこのゲートは開かない。**上表で`／`区切りで併記したIDは、
-field単位でProtocol側が正となるものである（`PROTO-TBD-010`のheartbeat方式、`PROTO-TBD-011`の`sid`衝突許容確率と`stale_session`による選び直しの回数の上限（session回復契約）、
-`PROTO-TBD-012`のlink負荷管理と`hello`の再送回数の上限、
-`PROTO-TBD-013`のstale command拒否条件、`PROTO-TBD-014`のfault event schema）。hardware側だけをcloseしても、
-heartbeat方式やstale commandの拒否条件、runtime faultの報告形式が未定のまま
-サーボ出力を許すことになる。
-
-対応関係の正本は[TBD台帳](tbd-register.md)のHW↔PROTO対応表である。
-併記が台帳と食い違った場合は台帳に従い、この表を直す。
-
+**`HW-TBD-*`の解決だけではこのゲートは開かない。**上表で`／`区切りで併記した`PROTO-TBD-*`は、field単位でProtocol側が正となる。
+どのIDがどのfieldを持つかの正本は[TBD台帳](tbd-register.md)のHW↔PROTO対応表である。食い違ったら台帳に従い、この表を直す。
 対応するProtocol側`TBD`が解決するまで、そのfieldを含む`HW-TBD-*`はcloseしない。
-対応表は[TBD台帳](tbd-register.md)のfield単位の正に従う。
 
-ここに挙げた`TBD`は、[TBD台帳](tbd-register.md)側で別の`TBD`にBlockedされているものがある
-（例: `HW-TBD-010`は`HW-TBD-007`〜`HW-TBD-009`によりBlocked）。
-**列挙したIDを解決するには、その前提となるIDも解決している必要がある。**
+**列挙したIDを解決するには、その前提となるIDも解決している必要がある**（例: `HW-TBD-010`は`HW-TBD-007`〜`HW-TBD-009`によりBlocked）。
 ここに現れないIDでも、台帳の依存を辿って未解決であれば、ゲートは通らない。
 
 加えて、初回動作時は次を満たす。
@@ -399,8 +388,7 @@ recovery／reconnect動作は`HW-TBD-018`の範囲に含める。fail-safe seque
      - **故障電流を制限する手段:** 手持ちの予備のPTC（`PROT-OC-01`と同じBourns `MF-R135`）を、servo電源の経路に直列に入れる。
        `Ihold` 1.35 A／`Itrip` 2.70 A（23 ℃）、`5×Ihold`＝6.75 Aでの最大トリップ時間7.3秒（MF-R Series datasheet REV. AG。
        sha256 `7d980de97abdadc53465454d48a39c6926f1287a2fcfca77d0520a7512245fe4`、[hardware-bom.md](hardware-bom.md)の`PROT-OC-01`の記録と一致）。
-     - **弱点（ユーザーが記録したうえで採った）:** `M-12001`の出力定格は3 Aである。`MF-R135`の3 A付近のtypのトリップ時間は1000秒前後以上である
-       （[power-budget.md](power-budget.md)の`3 Aでのトリップ時間を読み、線材と嵌合接点の判定で止まった（2026-08-27）`節）。
+     - **弱点（ユーザーが記録したうえで採った）:** `M-12001`の出力定格は3 Aである。`MF-R135`に3 Aを流したときのトリップ時間は、typで少なくとも数百秒である（グラフから言える下界。[power-budget.md](power-budget.md#記録するtrip動作)の`記録するtrip動作`）。
        `M-12001`の短絡時の特性は公開されていない（[#17][issue-17]の2026-09-28の調査コメント）。
        **したがって短絡時に実際に電流を止める手段は、人間が電源を抜くことである。**この試験は人間の監視を前提とし、無人で続けない。
        **ただし人間が電源を抜くのでは、配線と接点の発熱に間に合わないことがある。**[Hardware Safety Policy](../governance/hardware-safety-policy.md)の`安全要件の5項目`の「短絡」は、connectorと線材の発熱は秒から分のorderで進み、人が読み取って電源を落とすのでは止まらない、としている。
@@ -455,7 +443,7 @@ firmware（`firmware/esp32/src/servo.rs`、
   最大角速度・最大角加速度・受理command数の制限・連続動作時間とduty cycleの強制・拘束検知時の停止・通信断時の
   定義済み動作・reset時の定義済み動作の10項目を実装しない。**limiterを通らないことの扱いは、項目6の(b)の記録が持つ。角度は`config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`で
   clampするが、この値は一次資料にも実測にも基づかない暫定値である。
-- **項目6の構成では、故障電流を制限する手段は直列の`MF-R135`である。**ただし`M-12001`の出力定格3 A付近ではtypのトリップ時間が1000秒前後以上であり（項目6の(a)の記録）、**短絡時に実際に電流を止める手段は、引き続き人間が`M-12001`を抜くことである。**
+- **項目6の構成では、故障電流を制限する手段は直列の`MF-R135`である。**ただし`M-12001`の出力定格3 Aではトリップ時間がtypで少なくとも数百秒であり（項目6の(a)の記録）、**短絡時に実際に電流を止める手段は、引き続き人間が`M-12001`を抜くことである。**
 - この試験がもたらしうる最悪の事態: 拘束が続けば
   少なくとも動作電流の目安（0.5–2 A）以上の電流が流れ続け、サーボ内部で発熱し、樹脂ギアの変形・溶融が
   起こり得る。**煙が出る可能性まで否定できない。**これ以上先は資料から判断できない。
@@ -883,10 +871,10 @@ firmware（`firmware/esp32/src/servo.rs`、
 ## 受け入れchecklist
 
 - [ ] 正確なサーボとデータシートを記録した
-- [ ] **定常電流**でingressとconnectorの定格を確認した（[power-budget.md](power-budget.md)の`ingressの電流制限`。定格は熱の制限のため、判定量は定常電流である）
+- [ ] **定常電流**でingressとconnectorの定格を確認した（[power-budget.md](power-budget.md#経路部品と定格)の`経路部品と定格`。定格は熱の制限のため、判定量は定常電流である）
 - [ ] **peak時**の5 V／3.3 Vの電圧droopを測定し、**ESP32の**brownoutとresetが起きないことを確認した（peakはこの確認にのみ使う）
-- [ ] **（Blocked）**ESP32入力と3.3 V railの電圧が、peak時も許容範囲内に収まることを確認した。**上の項目のbrownout／resetが起きないことは、この項目の代わりにならない。**railはbrownout検出の閾値へ達しないまま動作範囲の下限を割りうるためである。**現状はこの項目を合格にできない。**`HW-TBD-028`の(b)（ESP32入力／3.3 Vで許容する最低電圧）、(c)（最大定常ripple）、(d)（最大transient droopと継続時間）はいずれも合否判定が`Blocked`であり、(b)の5 V入力側の4.6 Vは**2026-08-15に現物の`U2`（UMW `LD1117-3.3`）のdatasheetによる値になった**ため部品未確認を理由とするBlockedは解消したが、**閾値として確定させるかは`HW-TBD-028`で扱う。**3.3 V rail側は`HW-TBD-025`(a)に従属する。**測定値を記録してよいが、そこから受け入れの合否を導かない**（[power-budget.md](power-budget.md#受け入れ条件)の`電源品質の数値制限`、[tbd-register HW-TBD-028](tbd-register.md)）。**さらに`HW-TBD-034`により、閾値が確定してもこの項目を合格にできない。****現状の**測定系がESP32自身のADCであり、**brownout／reset中とsample間とcapture window外が未観測である**。**2026-08-16に方式1（独立した外部観測）を採用したため、これはESP32のADCを最終の受け入れ条件として固定するものではない。**方式1が実装されれば`brownout／reset中`と`capture window外`は観測対象にできるが、**`sample間`は方式1でも残る**（[power-budget.md](power-budget.md#測定計画)の`ESP32自身のADCは測定対象から独立していない`が定める未観測区間3種のうち、独立した記録係で塞げるのは`brownout／reset中`と`capture window外`だけである。**ここへ数値も規則も再掲しない**）。**したがって方式1の実装だけでこの項目を合格にできない。****合格にできるかは`HW-TBD-034`のclose条件が満たされたかで決まる**（条件の全数は[tbd-register.md](tbd-register.md)の`HW-TBD-034`。**ここへ再掲しない**）（[power-budget.md](power-budget.md#測定計画)の`ESP32自身のADCは測定対象から独立していない`。**ここへ再掲しない**）
-- [ ] **（対象外）**Pi入力の電圧droopが許容範囲内であることを確認した。**現状はこの項目の合否を判定しない。**Raspberry Pi Zero Wには低電圧検出回路が無く（[power-budget.md](power-budget.md)の`Pi Zero Wには低電圧検出が無い`）、判定は`ADC-5V`の実測に依るが、**(i) 2026-09-06にPM（`deskcat-f2`）が`HW-TBD-028`(a)（判定に使う最低入力電圧）を受け入れ試験の要件から外す決定をしたため、この項目は対象外である。復帰条件（可変電源の調達、またはPi Zero W向け一次資料の公開）を満たすまで合否判定を行わない。(ii) `ADC-5V`の測定系も未実装である（**分圧抵抗は入手済み。実装と検証が残る**。2026-08-12に購入履歴と照合して訂正した）。****「確認した」と記入しない**（[power-budget.md](power-budget.md#受け入れ条件)の`(a)を要件から外す（2026-09-06、PM決定）`、[tbd-register HW-TBD-028](tbd-register.md)、[hardware-bom.md](hardware-bom.md)の`MEAS-01`）
+- [ ] **（Blocked）**ESP32入力と3.3 V railの電圧が、peak時も許容範囲内に収まることを確認した。**上の項目のbrownout／resetが起きないことは、この項目の代わりにならない。**railはbrownout検出の閾値へ達しないまま動作範囲の下限を割りうるためである。**現状はこの項目を合格にできない。測定値を記録してよいが、そこから受け入れの合否を導かない。**規則と値は[power-budget.mdの受け入れ条件](power-budget.md#受け入れ条件)、閾値は[HW-TBD-028](tbd-register.md#hw-tbd-028)、測定系の限界と合格にできる条件は[HW-TBD-034](tbd-register.md#hw-tbd-034)が持つ。閾値の確定だけ、または方式1の実装だけでは、合格にできない。
+- [ ] **（対象外）**Pi入力の電圧droopが許容範囲内であることを確認した。**現状はこの項目の合否を判定しない。「確認した」と記入しない。**理由と、対象へ戻す条件は[power-budget.mdの受け入れ条件](power-budget.md#受け入れ条件)の(a)が持つ。`ADC-5V`の測定系も未実装である（[hardware-bom.md](hardware-bom.md)の`MEAS-01`）。
 - [ ] **承認範囲内の最悪動作**でservo railの**定常電流**を実測し、`動作制限`表の`最大連続電流`の予算（250 mA）以下であることを確認した。超える場合は可動域・速度・duty cycleを締めて再測定した。**[power-budget.md](power-budget.md)でingressの定格を上げただけでは、この項目を合格にしない**（予算はこの表がfirmwareへ渡す値であり、経路側の定格とは別の量である）
 - [ ] 予算そのものを変えた場合は、[power-budget.md](power-budget.md)の`ingressに必要な定格の見積もり`にある**正式改訂の手順**（両文書の値を同時に改訂し、経路部品とgate値を決め直し、受け入れchecklistを通し直す）を踏んだ。**測定値に合わせて判定を緩めていない**
 - [ ] そのとき**強制していた**可動域、最大速度、最大加速度、最大連続動作時間、最大duty cycleを`動作制限`表へ記録した（予算を守らせているのはこれらの値であり、電流の設定値ではない）
