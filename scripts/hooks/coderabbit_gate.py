@@ -19,7 +19,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    （`Review completed`）、または進行中（`Review in progress`）のcommitが1つでもあれば走っている。
    **例外は、走っていない原因がcheckの説明文の`Review rate limited`か
    `Review stopped after lock loss`だけのとき**で、この場合は下の`ask`に戻る。
-3. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
+3. **`gh api`の引数に`$`かバッククォートがあれば`deny`。**値を書けば読めるので、人間に聞かずに書き直させる（#977）。
+4. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
    **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
    `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.invocations`が拾った
@@ -34,7 +35,7 @@ https://code.claude.com/docs/en/hooks は、auto modeのhookの`ask`は
 **資料の上では、auto modeの`ask`は人間に届く。**2026-11-19に`ask`をすり抜けた3回の原因は
 資料からは説明できず、**未確認のままである。**`dontAsk`と`bypassPermissions`での`ask`の扱いは、
 読んだ範囲に記述が無い。**そのため、`ask`に頼る範囲を最小にした。**規則に反すると
-字句と記録で決まるもの（上の1と2）は`deny`にし、人間の判断が要るもの（`full review`の初回、再依頼の条件に当たりうる場合、
+字句と記録で決まるもの（上の1と2）と、書き直せば判定できるもの（3）は`deny`にし、人間の判断が要るもの（`full review`の初回、再依頼の条件に当たりうる場合、
 判定できない場合）と、本文を読めず判定できない経路だけを`ask`にする。**確認のために実際に`@coderabbitai`へ投稿はしていない。**
 
 **環境変数によるバイパスを設けていない。**他のhookの`SKIP_ENV`に当たるものが無いのは
@@ -153,7 +154,7 @@ def _emit_ask(reason):
 def _deny(reason):
     """PreToolUse hookとして、人間の許可も求めずに拒否して終了する。
 
-    **規則に反すると字句と記録で決まるものだけに使う。**`ask`が人間に届かなかった
+    **規則に反すると字句と記録で決まるものと、書き直せば判定できるものだけに使う。**`ask`が人間に届かなかった
     と見られる事例があり（#781）、届かないなら`ask`はAIの判断で通る。
     """
     json.dump(
@@ -648,7 +649,19 @@ def _dispatch(head, args, global_repo, changes_dir=False):
         ):
             # 読み取りと明示されている。**commentは投げられない。**
             return
-        _check(API_SUBCOMMAND, rest, global_repo)
+        rewrite = EXPANSION_REASON in unreadable
+        try:
+            _check(API_SUBCOMMAND, rest, global_repo)
+        except AskStop:
+            # 書き直せば読めるので、人間に聞くより先に書き直させる。
+            if not rewrite:
+                raise
+        if rewrite:
+            _deny(
+                f"`gh api`の引数に{EXPANSION_REASON}ので、送る内容をhookで読めない（#977）。"
+                " 変数・置換・GraphQLやjqの変数を使わず、値をそのまま書いて打ち直す（繰り返しは1件ずつに分ける）。"
+                " scriptや別のfileに移して通さない。直せなければ、止まって知らせる。"
+            )
         if unreadable:
             _ask(
                 f"`gh api`の引数をhookで読み切れない（{'／'.join(unreadable)}）。"
@@ -684,11 +697,15 @@ def _is_graphql(arg):
     return arg.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1] == "graphql"
 
 
+# `_unreadable_api_args`が返す理由のうち、値をそのまま書けば無くなるもの。
+EXPANSION_REASON = "`$`かバッククォートによる展開がある"
+
+
 def _unreadable_api_args(args, changes_dir):
     """`gh api`の引数のうち、hookが読み切れないものの説明を返す（#963。判断：TL）。
 
     **読み解かない。**bashの展開もghの読み方も再現せず、読み違えうる印があれば挙げる。
-    呼び出し側は、挙がれば`ask`にする（止めすぎの側。普段の書き方では当たらない見込み）。
+    呼び出し側は、`$`とバッククォート（`EXPANSION_REASON`）なら`deny`、ほかは`ask`にする（止めすぎの側）。
 
     - `$`とバッククォート：変数・コマンド置換・`$'...'`は、bashが解いた後の文字列をhookが見られない
     - つなげた短いoption（`-fbody=...`・`-if`・`-XPOST`）：hookは`-f`と値が分かれた形だけを読む
@@ -699,7 +716,7 @@ def _unreadable_api_args(args, changes_dir):
     """
     reasons = []
     if any("$" in arg or "`" in arg for arg in args):
-        reasons.append("`$`かバッククォートによる展開がある")
+        reasons.append(EXPANSION_REASON)
     method_count = 0
     for index, arg in enumerate(args):
         if arg.startswith("-") and not arg.startswith("--") and len(arg) > 2:

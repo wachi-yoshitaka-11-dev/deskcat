@@ -2153,8 +2153,8 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
         self.assertIn("照らせない", _reason(output))
 
-    def test_fetch_in_same_command_asks(self):
-        """同じ command の中で git の fetch と gh を続けると、HEAD が同じでも ask にする（#986）。
+    def test_fetch_in_same_command_is_denied(self):
+        """同じ command の中に git の fetch と gh があれば、HEAD が同じでも deny にし、分けさせる（#986・#977）。
 
         hook は fetch の前の ref で照らす。git の option は読み解かず、git の呼び出しの引数の語だけを見る
         （#947）。
@@ -2167,7 +2167,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
             "git push origin develop && gh pr merge 5",
         ):
             with self.subTest(command=command):
-                self.assertIn("fetch と gh を別の Bash", self.assertDecision(command, "ask"))
+                self.assertIn("fetch と gh を別の Bash", self.assertDecision(command, "deny"))
         for command in ("git status && gh pr view 5", "git fetch origin", "echo fetch; gh pr view 5"):
             with self.subTest(command=command):
                 self.assertAllowed(command)
@@ -4357,8 +4357,8 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 with self.subTest(command=command):
                     self.assertIsNone(self._decision(command))
 
-    def test_any_expansion_in_api_is_asked_even_when_reading(self):
-        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`ask`にする（判断：TL）。
+    def test_any_expansion_in_api_is_denied_even_when_reading(self):
+        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`deny`にし、書き直させる（#977）。
 
         読むだけの変数を許す線（書き込みになりうる呼び出しだけで見る、素の変数だけを許す）は、
         新しい素通りを生む。`shlex`は`$'raw-field'`を
@@ -4390,9 +4390,17 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             "gh api $\"graphql\" --$'raw-field' 'query={viewer{login}}'",
             "gh api repos/o/r/issues/5/comments$IFS-f$IFS'body=hello'",
             "X=-f; gh api repos/o/r/issues/5/comments $X 'body=hello'",
+            # `full review`の依頼と、読み切れないほかの印が重なっても、書き直しを先にする。
+            "gh api repos/o/r/issues/5/comments -f " + shlex.quote("body=" + self.FULL) + ' -H "X: $V"',
+            "gh api -XPOST repos/$R/issues/5/comments -F 'body={owner}'",
+            # 先の呼び出しが`ask`でも、`deny`を返す。
+            "gh auth token ; gh api repos/$R/pulls/5",
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
+                code, output = _invoke(CODERABBIT_GATE, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("値をそのまま書いて打ち直す", _reason(output))
 
 
 class GhSpellingEarlyExitTests(unittest.TestCase):
