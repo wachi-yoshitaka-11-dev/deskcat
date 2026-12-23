@@ -61,17 +61,10 @@ assignees: ""
 
 ## 作業リスト
 
-<!-- そのために何をするか。1項目は1つのpull requestである。pull requestを伴わない項目（調査、設定の変更）は、結果をこのIssueのコメントに残してチェックする。規則はCONTRIBUTINGの「作業リストの決まり」。 -->
+<!-- CONTRIBUTINGの「作業リストの決まり」に従って書く。 -->
 
 - [ ]
 
 ## 起票時の設定
 
-- [ ] milestoneを設定した
-- [ ] `priority:*` labelを1つ設定した
-- [ ] assigneeを設定した
-- [ ] Projects v2の`deskcat` boardへ追加し、`Status`を設定した
-- [ ] `Start date`（着手予定日）を設定した
-- [ ] `Target date`（完了目標）を設定した
-
-<!-- どちらの日付も予定でよい。確定していないことを理由に空欄にしない。 -->
+- [ ] CONTRIBUTINGの「起票時に設定する項目」をすべて設定し、読み戻した
