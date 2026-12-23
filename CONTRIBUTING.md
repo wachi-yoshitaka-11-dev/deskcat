@@ -4,7 +4,7 @@
 
 `git fetch origin`し、最新の`origin/develop`を基点にして、そのSHAを記録する。規則は、そのSHAの版の[AGENTS.md](AGENTS.md)とリンク先を読む。公開文書の`blob/main/`のリンクも、そのSHAの同じpathを読む。
 
-正確な部品、関連GPIO、電源、安全値が`TBD`のときはhardware driverへ着手しない。
+サーボの出力は[サーボ出力を有効化してよい条件](docs/hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)に従い、満たすまで無効にする。すべての通電と出力は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md)に従う。
 
 ## 作業の受け渡し
 
@@ -40,8 +40,7 @@ Issueが不要でも、レビューと承認は変わらない。
 
 依頼されたタスクとリポジトリの範囲内で、次を実行できる。
 
-- リポジトリ内のファイルを読む
-- 状態を変更せずGit statusと履歴を確認する
+- リポジトリ内のファイル、Git status、履歴を読む
 - 既存仕様を整理する
 - ローカル文書を作成・編集する
 - 小さく可逆的なローカルコード変更を行う
@@ -51,8 +50,6 @@ Issueが不要でも、レビューと承認は変わらない。
 - `TBD`、リスク、regression、根拠不足を特定する
 - 公式資料から検証項目を抽出する
 - GitHubのcommentを投稿・修正する、Issue／Pull Request本文を修正する、review threadへ返信・resolveする、起票・Pull Request作成の直後または以後にmetadataを設定する（boardの`Status`を`Done`にする操作を除く）
-
-GitHubへの書き込みで個別承認なしに行える操作は上記の列挙に限る。列挙にない操作は人間の確認を要する。
 
 ### 人間の確認が必要なこと
 
@@ -69,7 +66,7 @@ GitHubへの書き込みで個別承認なしに行える操作は上記の列�
 - `unsafe`の導入
 - 安全境界またはsecurity境界の縮小
 
-共有branchの履歴書き換えとforce pushは、確認で許す操作ではない。[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」が持つ。
+共有branchの履歴書き換えとforce pushは、確認で許す操作ではない。[AGENTS.md](AGENTS.md#git-と公開)が持つ。
 
 ### AIが影響する操作を停止する条件
 
