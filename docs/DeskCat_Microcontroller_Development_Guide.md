@@ -41,13 +41,9 @@
 
 **ゲート A: 基板の初回通電（step 1–8）**
 
-- 通電する各 device について、[Hardware Safety Policy](governance/hardware-safety-policy.md)が要求する
-  根拠一式が揃っている。**電圧の確認だけでゲート A を通さない。**
-  - 正確なメーカー名と型番
-  - 絶対最大定格
-  - 通常時とピーク時の消費電流
-  - pinout
-  - 必要な外付け部品（pull-up、デカップリング、保護素子）
+- 通電する各 device について、Hardware Safety Policy の[接続前に確かめること](governance/hardware-safety-policy.md#2-接続前に確かめること)と
+  [値の決め方](governance/hardware-safety-policy.md#値の決め方)に従って確かめてある。
+  下の合格条件で使う絶対最大定格と、通常時・ピーク時の消費電流も揃っている。**電圧の確認だけでゲート A を通さない。**
 - 各 device の供給電圧とロジック電圧を、公式資料で確認済みである
 - 電源経路と backfeed の有無を確認済みである。**配線レビューだけを根拠にしない。**
   内部保護経路の有無は外形からは判断できないため、**メーカー資料の記述、または
@@ -88,10 +84,9 @@
 実測値を[GPIO Assignment](hardware/gpio-assignment.md)へ記録したあとに接続してよいのは、
 **アクチュエータ以外の負荷だけ**である。
 
-**サーボの電源線と信号線は、ゲート B を満たすまで接続も通電もしない。**
-GPIO の実測記録はゲート B の条件の一部でしかなく、
-[Servo Safety Limits の有効化条件](hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)、
-`HW-TBD-009`（backfeed review）、通信断検知が揃うまでは再接続を許さない。
+**サーボの電源線と信号線は、ゲート B を満たすまで接続も通電もしない。**例外は、Servo Safety Limits の
+[測定のための駆動](hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)だけで、その条件に従う。
+ゲート A が未測定の項目のために不合格の間も、この例外は当たる。基板の初回通電と、実測値が承認範囲外のときには当たらない。
 
 **ゲート B: サーボ電源投入と初回動作（step 9）**
 
