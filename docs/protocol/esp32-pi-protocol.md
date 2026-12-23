@@ -548,7 +548,7 @@ Draft 2のpolicy:
 - 停止時（§3の`id`の上限）に未ACKで残るcommandの扱いは`PROTO-TBD-013`に従う。
 - Relativeまたは名前付きの物理motionにはduplicate suppressionが必要である。
 
-受け入れ前の`TBD`は、「ACKを必要とするmessage」（eventのACKの要否）と、[§13](#13-未決定事項)の`PROTO-TBD-004`・`PROTO-TBD-006`・`PROTO-TBD-011`である。
+受け入れ前の`TBD`は、「ACKを必要とするmessage」（eventのACKの要否を含む）と、[§13](#13-未決定事項)の`PROTO-TBD-004`・`PROTO-TBD-006`（`protocol`のcounterの幅と飽和時の扱い）・`PROTO-TBD-011`（`sid`の衝突許容確率）である。
 
 ## 10. Reconnect
 
