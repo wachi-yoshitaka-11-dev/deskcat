@@ -11,11 +11,8 @@ use crate::safety::{Rejection, RunLimits, ServoLimits};
 pub struct Waypoint {
     /// 目標（command単位）。
     pub target: f32,
-    /// この点を目標にしておく時間（ms）。過ぎたら次の点へ移る。**時間の上限ではない**
-    /// （上限は列の全体に[`RunLimits`]が掛ける）。
-    ///
-    /// 短すぎて一度も出力されない点は、[`MotionPlan::check`]が拒む。**着くのに足りるかは確かめない**ので、値を決めるときに見込む。
-    /// 最後の点では、終わりの[`OutputTiming::settle_ms`]の間は新しい位置を出さないので、動けるのはその手前までである。
+    /// この点を最初に出力してから、次の点へ移るまでの時間（ms）。**時間の上限ではない**
+    /// （上限は列の全体に[`RunLimits`]が掛ける）。**着くのに足りるかは確かめない**ので、値を決めるときに見込む。
     pub dwell_ms: u32,
 }
 
@@ -29,17 +26,15 @@ pub struct OutputTiming {
 }
 
 impl OutputTiming {
-    /// 点が少なくとも1回は出力される長さ（ms）。最初の点は、最初の`tick`までの待ちと時刻の基準を取る`tick`の分だけ
-    /// 遅れるので、間隔の2倍を見る。
+    /// `points`個の点を動かすときに、点の時間のほかに要る時間（ms）。点ごとの最初の出力までの待ち、動き始めの
+    /// 時刻の基準を取る`tick`の分（間隔1つ分で見る）、終わりの[`OutputTiming::settle_ms`]の和。
+    /// **main loopの遅れは含まない**（遅れて収まらなければ、時間の上限が切る）。
     #[must_use]
-    pub const fn min_dwell_ms(self) -> u32 {
-        self.interval_ms.saturating_mul(2)
-    }
-
-    /// 終わりに[`OutputTiming::settle_ms`]を残しても、少なくとも1回は出力される長さ（ms）。
-    #[must_use]
-    pub const fn min_last_dwell_ms(self) -> u32 {
-        self.min_dwell_ms().saturating_add(self.settle_ms)
+    pub fn overhead_ms(self, points: u64) -> u64 {
+        points
+            .saturating_add(1)
+            .saturating_mul(self.interval_ms.into())
+            .saturating_add(self.settle_ms.into())
     }
 }
 
@@ -112,9 +107,8 @@ impl MotionPlan {
     ///   同じ列を始め直せるようにする（繰り返しで最後から最初へ戻る変化も、これに含まれる）。
     ///   [`overshoot`]が上限より大きい制限の組では、どの列も拒む。
     ///   別の列や1点の指示が止めた所からは確かめない。列を決めるときに見込む
-    /// - 時間が[`OutputTiming::min_dwell_ms`]より短い点、[`OutputTiming::min_last_dwell_ms`]より短い最後の点
-    ///   （[`Rejection::PointTooShort`]）
-    /// - 全体の時間が上限**以上**（[`Rejection::RunTooLong`]）。列の終わりが、必ず上限より前に来るようにする
+    /// - 全体の時間と[`OutputTiming::overhead_ms`]の和が上限**以上**（[`Rejection::RunTooLong`]）。遅れが無ければ、
+    ///   列の終わりが必ず上限より前に来るようにする
     pub fn check(
         self,
         from: f32,
@@ -139,20 +133,12 @@ impl MotionPlan {
             if !within_reach {
                 return Err(Rejection::CommandDeltaTooLarge);
             }
-            if point.dwell_ms < timing.min_dwell_ms() {
-                return Err(Rejection::PointTooShort);
-            }
             previous = point.target;
         }
-        if self
-            .points
-            .last()
-            .is_some_and(|last| last.dwell_ms < timing.min_last_dwell_ms())
-        {
-            return Err(Rejection::PointTooShort);
-        }
+        let outputs = (self.points.len() as u64).saturating_mul(repeat.into());
+        let overhead = timing.overhead_ms(outputs);
         match self.total_ms(repeat) {
-            Some(total) if total < u64::from(run.max_on_ms()) => Ok(()),
+            Some(total) if total.saturating_add(overhead) < u64::from(run.max_on_ms()) => Ok(()),
             _ => Err(Rejection::RunTooLong),
         }
     }

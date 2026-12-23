@@ -209,31 +209,28 @@ fn limits_whose_overshoot_exceeds_one_command_refuse_every_plan() {
     );
 }
 
-/// 間隔10、落ち着くまで40なら、点は20以上、最後の点は60以上の時間が要る。
+/// 出力を待つ分（点の数＋1つの間隔）と、終わりの待ちも、上限に収まらなければならない。
 #[test]
-fn a_point_too_short_to_be_output_is_refused() {
-    static OK: [Waypoint; 2] = [at(1.0, 20), at(0.0, 60)];
-    static SHORT_FIRST: [Waypoint; 2] = [at(1.0, 19), at(0.0, 60)];
-    static SHORT_LAST: [Waypoint; 2] = [at(1.0, 20), at(0.0, 59)];
-    static LAST_WITHIN_SETTLE: [Waypoint; 2] = [at(1.0, 50), at(0.0, 40)];
-    static WHOLE_WITHIN_SETTLE: [Waypoint; 1] = [at(0.0, 39)];
+fn the_waits_for_the_outputs_must_also_fit_in_the_run_limit() {
+    static POINTS: [Waypoint; 2] = [at(1.0, 5), at(0.0, 5)];
     let timing = OutputTiming {
         interval_ms: 10,
         settle_ms: 40,
     };
-    let run = RunLimits::new(100, 1).expect("test run limits");
-    let check = |points| {
-        MotionPlan::new("test", points)
+    let check = |repeat, max_on_ms| {
+        MotionPlan::new("test", &POINTS)
             .expect("valid points")
-            .check(0.0, 1, &limits(), run, timing)
+            .check(
+                0.0,
+                repeat,
+                &limits(),
+                RunLimits::new(max_on_ms, 1).expect("test run limits"),
+                timing,
+            )
     };
-    assert_eq!(check(&OK), Ok(()));
-    for points in [
-        &SHORT_FIRST[..],
-        &SHORT_LAST,
-        &LAST_WITHIN_SETTLE,
-        &WHOLE_WITHIN_SETTLE,
-    ] {
-        assert_eq!(check(points), Err(Rejection::PointTooShort));
-    }
+    // 10 + 3×10 + 40 = 80、2回なら 20 + 5×10 + 40 = 110。
+    assert_eq!(check(1, 81), Ok(()));
+    assert_eq!(check(1, 80), Err(Rejection::RunTooLong));
+    assert_eq!(check(2, 111), Ok(()));
+    assert_eq!(check(2, 110), Err(Rejection::RunTooLong));
 }

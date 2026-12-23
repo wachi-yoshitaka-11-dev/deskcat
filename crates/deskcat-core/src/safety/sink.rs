@@ -9,7 +9,7 @@ use crate::protocol::PlayMotion;
 
 use crate::safety::{
     AdmittedTarget, Applied, CommandSource, DebugRefusal, Limiter, LimiterCounters, MotionDecision,
-    MotionDispatch, MotionPlan, MotionRequest, MotionSession, Rejection,
+    MotionDispatch, MotionPlan, MotionRequest, MotionSession, Rejection, Waypoint,
 };
 
 /// 点の列を動かす要求。名前は列が持つ。
@@ -21,6 +21,18 @@ pub struct PlanRequest {
     pub repeat: u32,
     /// commandの出所。
     pub source: CommandSource,
+}
+
+impl PlanRequest {
+    /// 列の1点を目標にする要求。
+    #[must_use]
+    pub const fn at(&self, point: Waypoint) -> MotionRequest<'static> {
+        MotionRequest {
+            name: self.plan.name(),
+            target: point.target,
+            source: self.source,
+        }
+    }
 }
 
 /// `play_motion`の`speed`と`repeat`の上限（`PROTO-TBD-008`）。
@@ -115,11 +127,7 @@ impl MotionSink for LimiterSink {
     }
 
     fn admit_plan(&mut self, request: &PlanRequest) -> Result<(), Rejection> {
-        self.admit(&MotionRequest {
-            name: request.plan.name(),
-            target: request.plan.first().target,
-            source: request.source,
-        })
+        self.admit(&request.at(request.plan.first()))
     }
 
     fn record_refusal(&mut self, rejection: Rejection) {

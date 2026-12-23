@@ -7,8 +7,21 @@
 //!
 //! **時間は[`ServoRunner::poll`]が見る。`tick`では見ない。**`tick`は、間引きや目標なしで早く戻るためである。
 //! 休みはPi sessionが替わっても消えない（このmoduleはsessionを知らない）。
-//! 動きの終わりと時間の上限の手前[`OutputTiming::settle_ms`]の間は、新しい位置を出さない。止めるときに、出力の口が
-//! 前の更新を待ってCPUを止めないためである。**止める時刻は変えない。**[`Drive::stop`]では待ちが残る。時刻を取ってから`tick`までに遅れたときも、その分だけ残りうる。
+//!
+//! # 動きの段階
+//!
+//! | 段階 | 次へ移る時 |
+//! |---|---|
+//! | 出力待ち | この点を最初に出力した |
+//! | 保持 | 点の時間（最初の出力から数える）が過ぎた。次の点の出力待ちか、終わり待ちへ移る |
+//! | 終わり待ち | 最後の出力から[`OutputTiming::settle_ms`]が過ぎたか、時間の上限に達した。止める |
+//!
+//! - **一度も出力していない点は、終わったことにならない。**
+//! - **時間の上限は、どの段階でも動き始めから数える。**上限の手前[`OutputTiming::settle_ms`]からは、どの段階でも終わり待ちへ移る。
+//! - 終わり待ちでは新しい位置を出さない。止めるときに、出力の口が前の更新を待ってCPUを止めないためである。
+//!   新しい位置を計算しないので、`tick`の間隔が乱れても速度の制限は破れない（間隔の検査も要らない）。
+//! - [`Drive::stop`]は、どの段階でもすぐ止める。出力の直後なら、その待ちが残る。
+//!
 //! 時間の上限が効かない場合は[`crate::safety::run_gate`]のmodule docが持つ。
 //!
 //! # 動き出しで、速度の制限が効かない場合
@@ -18,9 +31,8 @@
 //! 開放loopでは防げないので、出力を有効にする前に、起きてよいかを判断する。
 
 use crate::safety::{
-    Applied, CommandSource, Drive, LimiterCounters, MotionPlan, MotionRequest, MotionSink,
-    OutputTiming, PlanRequest, Rejection, RunGate, RunLimits, ServoLimits, StopLatch,
-    check_command_delta,
+    Applied, Drive, LimiterCounters, MotionRequest, MotionSink, OutputTiming, PlanRequest,
+    Rejection, RunGate, RunLimits, ServoLimits, StopLatch, check_command_delta,
 };
 
 /// `Limiter`を通る出力の口。firmwareは`LimitedServo`を包み、host testは偽物を渡す。
@@ -76,9 +88,9 @@ pub trait ServoPort {
 /// 動きが終わった理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunEnd {
-    /// 列の終わりまで動いた。debugの1点の指示では、時間の上限に達した。
+    /// 全部の点を出力し、点の時間を終えた。debugの1点の指示では、出力した後に時間の上限が来た。
     Completed,
-    /// 列の途中で時間の上限に達した。
+    /// 出力していない点か、時間の残った点があるまま、時間の上限が来た。
     TimeLimit,
     /// 途中の点を`Limiter`が拒んだ。始める前に全部の点を確かめるので、起きないはずである。戻さない。
     PointRejected(Rejection),
@@ -98,16 +110,82 @@ pub struct Ended<S> {
     pub stop: Result<(), S>,
 }
 
-/// 実行中の列。
+/// 動かしているもの。
 #[derive(Debug, Clone, Copy)]
-struct Playing {
-    plan: MotionPlan,
-    repeat: u32,
-    source: CommandSource,
-    /// 今の点の番号（繰り返しを通した番号）。
-    index: u64,
-    /// 今の点を終える時刻（動き始めからのms）。
-    point_ends_ms: u64,
+enum Course {
+    /// debugの1点の指示。時間の上限まで保持する。
+    Single,
+    /// 点の列。`index`は今の点の、繰り返しを通した番号。
+    Plan { request: PlanRequest, index: u64 },
+}
+
+impl Course {
+    /// 今の点の時間（ms）。上限まで保持するなら`None`。
+    fn dwell_ms(self) -> Option<u32> {
+        match self {
+            Self::Single => None,
+            Self::Plan { request, index } => request
+                .plan
+                .point(index, request.repeat)
+                .map(|point| point.dwell_ms),
+        }
+    }
+}
+
+/// 動きの段階（module doc）。時刻はどれも動き始めからのms。
+#[derive(Debug, Clone, Copy)]
+enum Stage {
+    /// 今の点を、まだ出力していない。
+    Waiting,
+    /// 今の点を`since_ms`に最初に出力した。
+    Holding { since_ms: u64 },
+    /// もう出力しない。止まったら`end`と報告する。
+    Settling { end: RunEnd },
+}
+
+/// 実行中の動き。
+#[derive(Debug, Clone, Copy)]
+struct Active {
+    course: Course,
+    stage: Stage,
+    last_output_ms: Option<u64>,
+}
+
+impl Active {
+    const fn new(course: Course) -> Self {
+        Self {
+            course,
+            stage: Stage::Waiting,
+            last_output_ms: None,
+        }
+    }
+
+    fn note_output(&mut self, elapsed_ms: u64) {
+        self.last_output_ms = Some(elapsed_ms);
+        if matches!(self.stage, Stage::Waiting) {
+            self.stage = Stage::Holding {
+                since_ms: elapsed_ms,
+            };
+        }
+    }
+
+    /// 今の点の時間が過ぎたか。
+    fn is_point_over(&self, elapsed_ms: u64) -> bool {
+        match (self.stage, self.course.dwell_ms()) {
+            (Stage::Holding { since_ms }, Some(dwell_ms)) => {
+                elapsed_ms.saturating_sub(since_ms) >= u64::from(dwell_ms)
+            }
+            _ => false,
+        }
+    }
+
+    /// 時間の上限が来たときの終わり方。
+    const fn end_at_limit(&self) -> RunEnd {
+        match (self.course, self.stage) {
+            (Course::Single, Stage::Holding { .. }) => RunEnd::Completed,
+            _ => RunEnd::TimeLimit,
+        }
+    }
 }
 
 /// [`ServoPort`]を所有し、[`MotionSink`]と[`Drive`]を実装する。
@@ -116,8 +194,8 @@ pub struct ServoRunner<P> {
     port: P,
     run: RunLimits,
     gate: RunGate,
-    /// 列を動かしている間だけ`Some`。debugの1点の指示では`None`のまま、上限まで動く。
-    playing: Option<Playing>,
+    /// 動いている間だけ`Some`。
+    active: Option<Active>,
     /// `port`が`stop`の後で、次の動きの前に`resume`が要るか。
     needs_resume: bool,
     stop_latch: StopLatch,
@@ -136,7 +214,7 @@ impl<P: ServoPort> ServoRunner<P> {
             port,
             run,
             gate: RunGate::new(run),
-            playing: None,
+            active: None,
             needs_resume: false,
             stop_latch: StopLatch::new(),
             carried: LimiterCounters::default(),
@@ -147,71 +225,60 @@ impl<P: ServoPort> ServoRunner<P> {
         }
     }
 
-    /// main loopの1周ごとに、指令を渡す前に呼ぶ。時間の上限と列の終わりを見て止め、次の点へ移す。
+    /// main loopの1周ごとに、指令と[`Drive::tick`]の前に、同じ時刻で呼ぶ。段階を進め、終わったら止める。
     ///
-    /// 動きを終えたときだけ`Some`を返す。1回の呼び出しで移る点は1つまでである（main loopが遅れても、
-    /// 次の点を選び飛ばさない。遅れた分は時間の上限が切る）。
-    /// **遅れた後は、時間の過ぎた点を、呼ぶたびに続けて移る。**間に`tick`が無ければ、その点は出力されない。
+    /// 動きを終えたときだけ`Some`を返す。
     #[must_use = "止めた理由と、止めの失敗をlogへ残す"]
     pub fn poll(&mut self, now_ms: u64) -> Option<Ended<P::StopError>> {
         let expired = self.gate.poll(now_ms);
         let elapsed = self.gate.elapsed_ms()?;
-        let Some(playing) = self.playing else {
-            return expired.then(|| self.end(RunEnd::Completed, elapsed));
-        };
-        let index = playing.index.saturating_add(1);
-        let next = playing.plan.point(index, playing.repeat);
-        // 上限より前に終わる列でも、`poll`が遅れると、上限を過ぎてから終わりに気づく。それは時間切れでなく`late_ends`に数える。
-        if next.is_none() && elapsed >= playing.point_ends_ms {
-            if elapsed > u64::from(self.run.max_on_ms()) {
-                self.late_ends = self.late_ends.saturating_add(1);
-            }
-            return Some(self.end(RunEnd::Completed, elapsed));
-        }
-        if expired {
-            return Some(self.end(RunEnd::TimeLimit, elapsed));
-        }
-        let point = next.filter(|_| elapsed >= playing.point_ends_ms)?;
-        let request = MotionRequest {
-            name: playing.plan.name(),
-            target: point.target,
-            source: playing.source,
-        };
-        if let Err(rejection) = self.port.retarget(&request) {
-            return Some(self.end(RunEnd::PointRejected(rejection), elapsed));
-        }
-        self.playing = Some(Playing {
-            index,
-            point_ends_ms: playing
-                .point_ends_ms
-                .saturating_add(u64::from(point.dwell_ms)),
-            ..playing
-        });
-        None
-    }
+        let mut active = self.active?;
+        let settle_ms = u64::from(self.port.timing().settle_ms);
+        let out_of_time =
+            expired || elapsed.saturating_add(settle_ms) > u64::from(self.run.max_on_ms());
 
-    /// 動きの終わりか時間の上限の手前で、新しい位置を出さない間か。
-    fn is_settling(&self) -> bool {
-        let Some(elapsed) = self.gate.elapsed_ms() else {
-            return false;
+        if !matches!(active.stage, Stage::Settling { .. }) {
+            let next = match active.course {
+                Course::Plan { request, index } if active.is_point_over(elapsed) => {
+                    let index = index.saturating_add(1);
+                    Some((request, index, request.plan.point(index, request.repeat)))
+                }
+                _ => None,
+            };
+            active.stage = match next {
+                Some((_, _, None)) => Stage::Settling {
+                    end: RunEnd::Completed,
+                },
+                _ if out_of_time => Stage::Settling {
+                    end: active.end_at_limit(),
+                },
+                Some((request, index, Some(point))) => {
+                    if let Err(rejection) = self.port.retarget(&request.at(point)) {
+                        return Some(self.end(RunEnd::PointRejected(rejection), elapsed));
+                    }
+                    active.course = Course::Plan { request, index };
+                    Stage::Waiting
+                }
+                None => active.stage,
+            };
+        }
+        self.active = Some(active);
+
+        let Stage::Settling { end } = active.stage else {
+            return None;
         };
-        let limit = u64::from(self.run.max_on_ms());
-        let end = match self.playing {
-            Some(Playing {
-                plan,
-                repeat,
-                index,
-                point_ends_ms,
-                ..
-            }) if plan.point(index.saturating_add(1), repeat).is_none() => point_ends_ms.min(limit),
-            _ => limit,
-        };
-        elapsed.saturating_add(self.port.timing().settle_ms.into()) > end
+        let settled = active
+            .last_output_ms
+            .is_none_or(|last| elapsed >= last.saturating_add(settle_ms));
+        (settled || expired).then(|| self.end(end, elapsed))
     }
 
     fn end(&mut self, reason: RunEnd, ran_ms: u64) -> Ended<P::StopError> {
-        if reason == RunEnd::TimeLimit {
-            self.time_stops = self.time_stops.saturating_add(1);
+        let over_ms = ran_ms.saturating_sub(self.run.max_on_ms().into());
+        match reason {
+            RunEnd::TimeLimit => self.time_stops = self.time_stops.saturating_add(1),
+            RunEnd::Completed if over_ms > 0 => self.late_ends = self.late_ends.saturating_add(1),
+            RunEnd::Completed | RunEnd::PointRejected(_) => {}
         }
         let stop = self.stop_port();
         if stop.is_err() || matches!(reason, RunEnd::PointRejected(_)) {
@@ -222,13 +289,13 @@ impl<P: ServoPort> ServoRunner<P> {
         Ended {
             reason,
             ran_ms,
-            over_ms: ran_ms.saturating_sub(self.run.max_on_ms().into()),
+            over_ms,
             stop,
         }
     }
 
     fn stop_port(&mut self) -> Result<(), P::StopError> {
-        self.playing = None;
+        self.active = None;
         self.needs_resume = true;
         let result = self.port.stop();
         self.stop_latch.record(&result);
@@ -236,11 +303,7 @@ impl<P: ServoPort> ServoRunner<P> {
     }
 
     /// 検査を通った後に、最初の目標を渡して動き始める。
-    fn start(
-        &mut self,
-        request: &MotionRequest<'_>,
-        playing: Option<Playing>,
-    ) -> Result<(), Rejection> {
+    fn start(&mut self, request: &MotionRequest<'_>, course: Course) -> Result<(), Rejection> {
         if self.needs_resume {
             let before = self.port.counters();
             if self.port.resume().is_err() {
@@ -255,7 +318,7 @@ impl<P: ServoPort> ServoRunner<P> {
         if !self.gate.begin() {
             return Err(Rejection::Busy);
         }
-        self.playing = playing;
+        self.active = Some(Active::new(course));
         self.has_admitted = true;
         Ok(())
     }
@@ -290,14 +353,13 @@ impl<P: ServoPort> ServoRunner<P> {
         self.stop_latch.failures()
     }
 
-    /// 列の途中で時間の上限に達した回数。
+    /// 終わる前に時間の上限が来た回数（[`RunEnd::TimeLimit`]）。
     #[must_use]
     pub const fn time_stops(&self) -> u32 {
         self.time_stops
     }
 
-    /// 終わりまで動いたが、気づいたのが時間の上限を過ぎた後だった列の回数（出力は上限より長く続いた）。
-    /// 1点の指示は、いつも上限で終わるので数えない（[`Ended::over_ms`]で見る）。
+    /// 終わりまで動いたが、止めたのが時間の上限を過ぎた後だった回数（main loopの遅れ。出力は上限より長く続いた）。
     #[must_use]
     pub const fn late_ends(&self) -> u32 {
         self.late_ends
@@ -318,17 +380,16 @@ impl<P: ServoPort> MotionSink for ServoRunner<P> {
         if !self.gate.is_ready() {
             return Err(Rejection::Busy);
         }
-        // 1点の指示は上限で終わる。上限が短すぎて一度も出力されないなら、受けない。
-        if self.run.max_on_ms() < self.port.timing().min_last_dwell_ms() {
-            self.carried.record_rejection(Rejection::PointTooShort);
-            return Err(Rejection::PointTooShort);
+        if self.port.timing().overhead_ms(1) >= u64::from(self.run.max_on_ms()) {
+            self.carried.record_rejection(Rejection::RunTooLong);
+            return Err(Rejection::RunTooLong);
         }
         let from = self.port.last_position();
         if let Err(rejection) = check_command_delta(from, request.target, &self.port.limits()) {
             self.carried.record_rejection(rejection);
             return Err(rejection);
         }
-        self.start(request, None)
+        self.start(request, Course::Single)
     }
 
     fn admit_plan(&mut self, request: &PlanRequest) -> Result<(), Rejection> {
@@ -345,20 +406,12 @@ impl<P: ServoPort> MotionSink for ServoRunner<P> {
             self.carried.record_rejection(rejection);
             return Err(rejection);
         }
-        let first = request.plan.first();
         self.start(
-            &MotionRequest {
-                name: request.plan.name(),
-                target: first.target,
-                source: request.source,
-            },
-            Some(Playing {
-                plan: request.plan,
-                repeat: request.repeat,
-                source: request.source,
+            &request.at(request.plan.first()),
+            Course::Plan {
+                request: *request,
                 index: 0,
-                point_ends_ms: u64::from(first.dwell_ms),
-            }),
+            },
         )
     }
 
@@ -376,11 +429,17 @@ impl<P: ServoPort> Drive for ServoRunner<P> {
     type StopError = P::StopError;
 
     fn tick(&mut self) -> Result<Option<Applied>, P::TickError> {
-        if self.gate.is_running() && !self.is_settling() {
-            self.port.tick()
-        } else {
-            Ok(None)
+        let Some(active) = self.active.as_mut() else {
+            return Ok(None);
+        };
+        if matches!(active.stage, Stage::Settling { .. }) {
+            return Ok(None);
         }
+        let applied = self.port.tick()?;
+        if let (Some(_), Some(elapsed)) = (applied, self.gate.elapsed_ms()) {
+            active.note_output(elapsed);
+        }
+        Ok(applied)
     }
 
     /// **戻さない停止。**休みの間に呼ばれても同じである。止め終えた後は何もしない。

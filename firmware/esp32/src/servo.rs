@@ -166,7 +166,7 @@
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
 //! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする
 //!   （#915 の間引きの決定の「残るリスク」）。製品の経路の`ServoRunner`は、動きの終わりの手前で出力をやめて避ける。
-//!   通信断と失敗で止めるときは残る
+//!   `Drive::stop`（通信断、sessionの置き換え、失敗）では残る
 //!
 //! # 止めた後の再開
 //!

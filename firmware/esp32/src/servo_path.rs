@@ -139,7 +139,7 @@ impl ServoPort for LimitedServoPort<'_> {
     }
 
     fn timing(&self) -> OutputTiming {
-        // 正の有限の値で、`as`は飽和する。
+        // 正の有限の値で、`as`は飽和する。f32の誤差での切り上げは、間隔を1 ms長く見積もるだけである。
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let tick_ms = (self.period.longest_s() * 1000.0).ceil() as u32;
         OutputTiming {
