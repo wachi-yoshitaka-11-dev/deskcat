@@ -14,9 +14,9 @@
 //! servoの制御・limiter・露出・停止の動作と順序は変えない）。足すのは、`run`の中の起動（`session`の前）と停止の伝達（`session`の後）、
 //! `run_motion`の`servo_calib_18_motion_clock`の1行（`stop`の後に出す）だけである。このfeatureのbuildだけがI2Cを持つ（下の「持たないもの」の例外）。
 //!
-//! # touch（`XPT2046`）の内部参考電圧
+//! # touch（`XPT2046`）
 //!
-//! 起動のたびに、`GO18`を待つ前に`crate::touch::IdleTouch`を作る（内部参考電圧をoffにする指示を1回送り、`TOUCH-CS`をHighに保つ）。
+//! 起動のたびに、`GO18`を待つ前に`crate::touch::IdleTouch`を作り、`TOUCH-CS`をHighに保つ。
 //! 失敗しても`touch_device_new_failed`のlogを出して続ける。`GO18`は止めないので、人がlogを見て、servo電源を入れずにUSBを抜く
 //! （`docs/hardware/servo-safety-limits.md`の段3の`各通電の前に真であること`）。
 //!

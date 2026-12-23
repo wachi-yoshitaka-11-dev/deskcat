@@ -408,7 +408,7 @@ heartbeat source、loss timeout、fail-safe sequence、recovery／reconnect動�
 - **`GO18`（完全一致）を受けるまで PWM を出さない（GPIO27を設定しない）。**reset・書き込み・portを開いたときのresetだけでは動かない。`GO18`は起動のたびに要る。
 - **limiter を通る型（`LimitedServo`）だけで駆動する。**
 - **Pi link** を持たない。他の試験 feature とは、`accel-log-18`を除いて併用できない。
-- LCD（`DISP-01`）は描かず、backlight も点けない。`GO18`を待つ前に、touch（`XPT2046`）へ内部参考電圧を off にする指示を1回送り、`TOUCH-CS`を High に保つ。
+- LCD（`DISP-01`）は描かず、backlight も点けない。`GO18`を待つ前に`IdleTouch`を作り、`TOUCH-CS`を High に保つ。
 - 受ける command は、`MOTION calib <deg>`（`<deg>`は角度規約の度）・`STOP`・`END`の3種だけで、大文字小文字を区別する。`STOP`は進行中の動きを中止する。`END`は動いていないときだけ受ける。拒否は理由の名前を log に出し、duty に触れず、動作を始めず、回も終えない。
 - **次の目標は、前の command の log の`position_deg`（回の最初は`START_DEG`）から`MAX_STEP_DEG`以内に置く。**着かずに終わった後や行き過ぎた後は拒否されうるので、人が log を見て選び直す。
 - **1 command は、目標へ着く（出力した位置が`REACHED_TOLERANCE_DEG`以内の状態が、出力2回続く）か、`EXPOSURE_MS`の期限に達したら、duty を0にする。**`reached`は出力した位置での判定で、軸を見ていない。期限は厳密な上限ではなく、信号は最大1周期遅れて止まる（下の`stop`が効く時点の箇条）。
@@ -520,9 +520,9 @@ jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も�
 - servo の plug、`X4`・`X5`、LCD の線を抜き差しするのは、電気が来ていないときだけである：PSU の POWER と ESP32 の USB がどちらも入っていないか、下の`動かし方`の、手を範囲へ入れてよい状態。servo の plug は、CV を見て出力を OFF にした後、USB を挿す前に、POWER を切らずに挿す。
 - PSU の POWER を入れる前：servo の plug も負荷もつながっておらず、開いた針どうしが触れていない（小節12 の (i) は当てない。承認者 wachi-yoshitaka-11-dev、2026-12-23T05:56Z、PM のセッション。範囲は、段3で、POWER を入れる前に出力端子から線を外すことを省くこと）。POWER の後、"OPN" の LED が消え、出力が OFF であることを見る。
 - CV：4.80 のまま上げない。窓の始めに、何もつないでいない状態で出力を ON にし、電圧の表示と、端子台の P6・P9 に留めたテスターを読んで記録し、OFF にする（小節の4 の`DT830B`の読みと小節12 の (vi) は、これで行う）。表示が 4.92 を超えるか（表示 4.92 の最大の実際値は約 4.995 V）、テスターが 5 V を超えるか 0 付近（経路の外れ）なら、servo をつながず、止めて報告する。その後は窓の終わりまで電圧のつまみに触れず、触れたら servo を抜いてやり直す。
-- servo へ出力を出す前：出力 OFF で、servo の3本の線が挿さった jumper wire を、反対の端の穴まで目でたどり、次のとおりであることを見て記録する。色だけで決めない。茶は、端子台B の穴2 から来る茶の線（L8）。赤は、端子台S の＋の穴から来る赤の線（L7）。信号の線（記録では橙とも黄とも書く）は、ESP32 の載ったブレッドボード（B1）の D7 の穴から来る黄の線（`X4`）。`X5`（黒）の両端（B1 の −30 と、シャントの足）と、シャントの両足が挿さっていることも見る。胴のふたが閉まっていて B1 の穴が見えないときは、servo をつなぐ前に、電源をどちらも切って、`X4`の針と`X5`の外の端の間が約 5 kΩ（`R6`＋`R3`）であることで代える。
+- servo へ出力を出す前：出力 OFF で、servo の3本の線が挿さった jumper wire を、反対の端の穴まで目でたどり、次のとおりであることを見て記録する。色だけで決めない。茶は、端子台B の穴2 から来る茶の線（L8）。赤は、端子台S の＋の穴から来る赤の線（L7）。信号の線（記録では橙とも黄とも書く）は、ESP32 の載ったブレッドボード（B1）の D7 の穴から来る黄の線（`X4`）。`X5`（黒）の両端（B1 の −30 と、シャントの足）と、シャントの両足が挿さっていることも見る。胴のふたが閉まっていて B1 の穴が見えないときは、servo をつなぐ前に、電源をどちらも切って、`X4`の針と`X5`の外の端の間が`R6`と`R3`の和（`R6`が 330 Ω なら約 5 kΩ）であることで代える。
 - `MEAS-04`が 40 ℃以下である。窓の始めに、PSU の銘板の型番が`SPS-3010V`であることを見る。
-- LCD（`DISP-01`）の線は、touch の5本も含めて14本とも挿したままにし（VCC は ESP32 の 3.3 V からで、`I_lim`の経路の外にある）、power-budget.md の`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流と配線の箇条を満たす校正 build だけを使う。サーボの信号線は、[配線表][rebuild-wiring-dev]の`R6`（330 Ω）を通す配線に限る：この線へ出る電流は、サーボの入力によらず 11.5 mA 以下（3.6 V ÷ 313.5 Ω）で、この build が点けない LED の2枝（23.0 mA）より小さく、ESP32 の 3.3 V の負荷は、同じ箇条の「ふだんは284.2 mA」を超えない（`DISP-01`追加接続の手順の条件(3)(a)の「servoとほかのmoduleは、同時につながない」は、その手順の電流の計算の前提なので、段3では当てない）。この build は`touch_device_new_failed`の log を出した後も`GO18`を受けるので、起動 log にそれが出たら、出力を ON にせず、USB を抜く。
+- LCD（`DISP-01`）の線は、touch の5本も含めて14本とも挿したままにする（VCC は ESP32 の 3.3 V からで、`I_lim`の経路の外にある）。校正 build の通電は、power-budget.md の`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流の箇条（`HW-TBD-042`）に従う。サーボの信号線は、[配線表][rebuild-wiring-dev]の`R6`（330 Ω 以上）を通す配線に限る：この線へ出る電流は、サーボの入力によらず 11.5 mA 以下（3.6 V ÷ 313.5 Ω）で、この build が点けない LED の2枝（合わせて 23.0 mA）より小さく、ESP32 の 3.3 V の負荷は、同じ文書の「今の接続・ふだん」を超えない（どちらも`XPT2046`の分を除く。`DISP-01`追加接続の手順の条件(3)(a)の「servoとほかのmoduleは、同時につながない」は、その手順の電流の計算の前提なので、段3では当てない）。この build は`touch_device_new_failed`の log を出した後も`GO18`を受けるので、起動 log にそれが出たら、出力を ON にせず、USB を抜く。
 
 **範囲と margin：**`APPROVED_MIN_DEG`／`APPROVED_MAX_DEG`の行の「実測した機構の制限」は、受け入れ条件1 の ±30° で代える。margin は両側で 30° −（D × k + 10°）とする。D は 90° から承認範囲の端まで（指令の目標ではなく範囲の端で数える）、k は 1.782（[2026-12-14 の窓][c7702865204]の上側。今の規約）、10° は頭を載せるときの向きのずれの上限で、端まで使うと約 5.2° である。0° 以下なら案を作らず、報告する。D × k を軸の実移動の上限と確かめてはいない（`HW-TBD-041`）。案の値は、`動作制限`表を埋める Pull Request で承認を受ける。
 
@@ -597,7 +597,7 @@ jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も�
 [exp-045]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-045-sg90の90度指令と105度指令で端子台に付けたシャントの両端電圧をarduinoで記録しac投入時と動作時の読みとreset回数を取った
 [exp-060]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-060-段1の前の窓と段1task-wdt-の-panic-resetpsu-の負極と-esp32-の-gnd-の読みi_limの平坦部4-countを取り段1で-servo-へ指令を出し発熱の実測は行わなかった
 [enc-asm]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/README.md#頭留めの筒と座金
-[before-stage3]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/cdc7a1d689645a3dfb8eb6dc9732a35c202ddb87/docs/hardware/servo-safety-limits.md
+[before-stage3]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/395d5567caa3e1ff0f31e530eb101219ea8b08e2/docs/hardware/servo-safety-limits.md
 [before-2c4f3]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/hardware/servo-safety-limits.md
 [bench18-wiring]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/2c45c27d3f6e9b227ef2f4e0fd77aaa8417e5e41/hardware/bench-18/wiring-table.md
 [c6474881537]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6474881537
