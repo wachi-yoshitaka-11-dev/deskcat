@@ -1,6 +1,6 @@
 # ESP32 firmware
 
-ESP-WROOM-32D開発ボード（秋月電子 M-13628。基板裏面のsilkscreenは`ESP32_DevKitc_V4`）用のRust firmwareを置く。LCD、touch・加速度・環境sensor、サーボPWMと強制安全上限、JSON Lines通信、watchdog・診断・fail-safe動作を受け持つ。
+ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmwareを置く。LCD、touch・加速度・環境sensor、サーボPWMと強制安全上限、JSON Lines通信、watchdog・診断・fail-safe動作を受け持つ。
 専用のtoolchainを使うため、rootのhost workspaceとは別のCargo workspaceとする。
 
 ## 現在の状態
@@ -17,7 +17,7 @@ ESP-WROOM-32D開発ボード（秋月電子 M-13628。基板裏面のsilkscreen�
 
 - 上の版の組み合わせ以外と、長い運転。
 - `bringup-display-13`の段階描画経路の、実機での動作。
-- 製品build（featureなし）のLED（`src/led.rs`）の表示。確かめた記録が無い。
+- 製品build（featureなし）のLED（`src/led.rs`）の表示（`HW-TBD-037`）。
 - heartbeatとhealth snapshotの周期（`src/config.rs`）は暫定値で、`ProtocolCounters`はすべて0のままである（`src/health.rs`）。
 - `PiLink`と`BootSession`のhost testはまだ無い。
 

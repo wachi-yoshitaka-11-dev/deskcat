@@ -5,24 +5,7 @@
 
 ## 頭と胴の14線
 
-[#34 の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5864974935)に従い、[MSP2807](https://akizukidenshi.com/goodsaffix/msp2807.pdf) の 14 pin をそれぞれ首に通し、touch 側の `T_CLK`／`T_DIN`／`T_DO` を胴側で LCD 側の `SCK`／`SDI`／`SDO` と対応付ける。対応表は接続の識別用であり、現物の向きと [GPIO 正本](gpio-assignment.md)との照合前に通電してよいという意味ではない。VCC と GND の電流上限と経路は [電源](power-budget.md)を参照する。
-
-| LCD pin | 表記 | 胴側での接続先 |
-|---:|---|---|
-| 1 | VCC | LCD 電源経路 |
-| 2 | GND | LCD GND 戻り |
-| 3 | CS | LCD-CS |
-| 4 | RESET | LCD-RST |
-| 5 | DC/RS | LCD-DC |
-| 6 | SDI | LCD-MOSI |
-| 7 | SCK | LCD-SCLK |
-| 8 | LED | LCD-BL |
-| 9 | SDO | LCD-MISO |
-| 10 | T_CLK | pin 7 と同じ信号 |
-| 11 | T_CS | TOUCH-CS |
-| 12 | T_DIN | pin 6 と同じ信号 |
-| 13 | T_DO | pin 9 と同じ信号 |
-| 14 | T_IRQ | TOUCH-IRQ |
+[#34 の決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34#issuecomment-5864974935)に従い、[MSP2807](https://akizukidenshi.com/goodsaffix/msp2807.pdf) の 14 pin をそれぞれ首に通し、touch 側の `T_CLK`／`T_DIN`／`T_DO` を胴側で LCD 側の `SCK`／`SDI`／`SDO` と対応付ける。pin 名は[部品の資料の記録](sensor-datasheet-notes.md)、信号と GPIO は [GPIO Assignment](gpio-assignment.md#信号inventory)、今の配線は[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)が持つ。現物の向きと [GPIO 正本](gpio-assignment.md)との照合前に通電してよいという意味ではない。VCC と GND の電流上限と経路は [電源](power-budget.md)を参照する。
 
 線そのものの長さは 20cm の申告。組んだ形では、LCD の線は14本とも挿したままにし、抜いて挿し直さない（挿し間違えると電圧違いの pin へ入りうる）。
 
@@ -65,11 +48,11 @@
 - **LCD の14本：**頭の底の溝から、ふたの切り込みを通して B2 へ。溝は背の縁から、切り込みは右の縁から、線を挿したまま滑り込ませる。束は両端とも留める。留めないと、首を回したときに線が張りうる。溝・切り込み・留める所の位置は params.scad の「線の通り道と開口」と「頭」の節、留め方は hardware/enclosure/README.md が持つ。
 - **線から決まる首の角度の上限：`TBD`**（モデルの値は ±78°。束の太さを測って数え直し、通電せず出力軸も回さずに、ホーンを軸に付けずに（付いていれば外して）、頭を首の軸の位置で回して確かめるまで確定しない）。±78° の余りは下限まで約 0.3 しかない。前提と数え方は params.scad の `NECK_CABLE_MAX`・`LCD_BUNDLE_DS`・`LCD_SLACK_MIN` と、assembly.scad の `lcd_slack_checks` が持つ。
 
-  **この数は、servo の軸をモデルの軸の位置（`SERVO_AXIS`）とみなした値である。組んだ現物は出力軸を後ろ寄りに向けて留めていて、寄りの量は測っていないので、その分は含まない［未確かめ］**（`hardware/enclosure/README.md` の「組んだ現物との違い」）。
+  **この数は、servo の軸をモデルの軸の位置（`SERVO_AXIS`）とみなした値で、組んだ現物の出力軸の後ろ寄り（量は測っていない）を含まない［未確かめ］。**
 
   この値は #18 の可動域の上限の候補ではない。可動域は、#18 が policy の「値の決め方」で確かめて決める（[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)）。
 - **servo の線：**電源の基板の servo の枝（#18 の試験の間は端子台S）と B1（信号）へ。ふたの切り込みを通るかは、線が servo の本体から出る高さで決まる。高さと線の長さは記録が無いので、測って決める（#829）。
-- **ESP32 の USB：**USB の線は胴の中にしまい、外へ出さない。#405 で電源の基板（`J8` を持つ）ができるまでの出し方は、`hardware/enclosure/README.md` の「組んだ現物との違い」にある。**USB を PC などへつなぐときと、給電と書き込みのときは、[power-budget.md](power-budget.md) の`ESP32の給電経路`節の条件に従う**（同節の`案Bを採る条件`(c)：逆流の受け入れ試験に合格するまで、ESP32 に USB と `J8` の両方がつながった状態にしない。M-12001 から給電しているかによらない）。
+- **ESP32 の USB：**USB の線は胴の中にしまい、外へ出さない。#405 までの出し方は、`hardware/enclosure/README.md` の「組んだ現物との違い」にある。**USB を PC などへつなぐときと、給電と書き込みのときは、[power-budget.md](power-budget.md) の`ESP32の給電経路`節の条件に従う**（USB と `J8` の両方をつながない条件は、同節の`案Bを採る条件`(c)）。
 
 **電源：**AC アダプター M-12001（5 V）の線は、後ろの壁の下の辺の右寄りの切り欠きから入れ、右の壁の電源の基板の端子台 J5 で受ける。流れと、ESP32・LCD・センサーの給電は [power-budget.md](power-budget.md) に従い、この節では決めない。ベンチ電源と PC は、#18 の試験の間だけの物で、完成形には付かない。
 

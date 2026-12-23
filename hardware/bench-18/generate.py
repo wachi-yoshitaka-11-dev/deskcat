@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""#18 の窓（WDT、GND、I_lim、発熱）と段1の servo 電源の経路の、図と結線表を1つのデータから作る。
+"""#18 の窓（WDT、GND、I_lim）と段1の servo 電源の経路の、図と結線表を1つのデータから作る。
 
 配線の正本はこのファイルのデータである。結線表 `wiring-table.md`（節点の表）と `layout.svg` は
 そこから生成し、手で直さない。`hardware/breadboard-rebuild/generate.py` と同じ作りである。
 
 描くもの: PSU の出力端子 → 新しい線 → 端子台 A・B・S の6穴（各穴の2本）→ MF-R135 → シャント →
-jumper wire → 窓の (D)・(B) の負荷（両端メスの jumper wire 2本と MEAS-01 の予備）／段1の servo の
+jumper wire → 窓の (D) の負荷（両端メスの jumper wire 2本と MEAS-01 の予備）／段1の servo の
 plug、X4・X5 の行き先。
 描かないもの: MEAS-02（Arduino）の線。測定のためだけの一時配線である（hardware/README.md の規則）。
 
@@ -64,17 +64,17 @@ LINKS = [
     ("L4", "赤い線 W+", "赤い線 W+（B1側）", "赤い線 W+（S＋側）", "赤", "B1 の穴と S＋の穴の間"),
     ("L5", "黒い線 W−", "黒い線 W−（S−側）", "黒い線 W−（A黒側）", "黒", "S−の穴と A黒の穴の間"),
     ("L6", "シャント（`MEAS-01`）", "シャントの足2", "シャントの足1", "—", "B2 の穴と S−の穴の間"),
-    ("L7", "赤の jumper wire（両端オス）", "赤の jumper wire の針（S＋側）", "赤の jumper wire の針（負荷側）", "赤", "(D)・(B) では両端メスの jumper wire（赤側）へ、段1では servo の plug の赤へ"),
-    ("L8", "茶の jumper wire（両端オス）", "茶の jumper wire の針（B2側）", "茶の jumper wire の針（負荷側）", "茶", "(D)・(B) では両端メスの jumper wire（茶側）へ、段1では servo の plug の茶へ"),
+    ("L7", "赤の jumper wire（両端オス）", "赤の jumper wire の針（S＋側）", "赤の jumper wire の針（負荷側）", "赤", "(D) では両端メスの jumper wire（赤側）へ、段1では servo の plug の赤へ"),
+    ("L8", "茶の jumper wire（両端オス）", "茶の jumper wire の針（B2側）", "茶の jumper wire の針（負荷側）", "茶", "(D) では両端メスの jumper wire（茶側）へ、段1では servo の plug の茶へ"),
 ]
 
 # 線の針のように、1つの導体が両端で同じ節点にあるもの（線の中は導通する）は、
 # 端1と端2が同じ節点でなければならない。部品（MF-R135・シャント）は節点をまたぐ。
 THROUGH = {"L1", "L2", "L4", "L5", "L7", "L8"}
 
-# 窓の (D)・(B) の負荷と、段1の servo の plug（どちらも N2 と N3 の間に入る）
+# 窓の (D) の負荷と、段1の servo の plug（どちらも N2 と N3 の間に入る）
 LOAD_STEPS = [
-    ("窓の (D)・(B)", [
+    ("窓の (D)", [
         "赤い jumper wire の針（負荷側、N2）",
         "両端メスの jumper wire（赤側）",
         "`MEAS-01` の予備（セメント抵抗。赤側の足 → 茶側の足）",
@@ -90,9 +90,8 @@ LOAD_STEPS = [
     ]),
 ]
 
-# (B) でプローブを当てる点（`DT830B` のプローブが届く金属だけ）と、区間（点の連なり）。
-# 穴の中の導体（線の導体、jumper wire の針、メス側の接点）には届かないので、足の無い穴
-# （S＋、A黒）は隣の区間に含め、届く点の連なりで13区間に区切る。
+# プローブを当てる点（`DT830B` のプローブが届く金属だけ）。PSU の＋から−への順に並べる。
+# 穴の中の導体（線の導体、jumper wire の針、メス側の接点）には届かない。
 PROBES = [
     ("P1", "PSU の＋の端子の金属", "N1"),
     ("P2", "A赤の端子の金属", "N1"),
@@ -109,27 +108,11 @@ PROBES = [
     ("P13", "A黒の端子の金属", "N4"),
     ("P14", "PSU の−の端子の金属", "N4"),
 ]
-# (番号, 始点, 終点, 何を含むか)
-INTERVALS = [
-    (1, "P1", "P2", "新しい線（＋）と、その両端の接点（PSU の＋端子、A赤の穴）"),
-    (2, "P2", "P3", "A赤の穴の、MF-R135 の足1の接点"),
-    (3, "P3", "P4", "MF-R135"),
-    (4, "P4", "P5", "B穴1の穴の、MF-R135 の足2の接点"),
-    (5, "P5", "P6", "赤い線 W+ と、その両端の接点（B穴1、S＋の穴）"),
-    (6, "P6", "P7", "S＋の穴の jumper 側の接点、赤の jumper wire、針とメスの接点、両端メスの jumper wire（赤側）"),
-    (7, "P7", "P8", "負荷（抵抗の2本の足の間）"),
-    (8, "P8", "P9", "両端メスの jumper wire（茶側）、針とメスの接点、茶の jumper wire、B穴2の穴の jumper 側の接点"),
-    (9, "P9", "P10", "B穴2の穴の、シャントの足2の接点"),
-    (10, "P10", "P11", "シャント"),
-    (11, "P11", "P12", "S−の穴の、シャントの足1の接点"),
-    (12, "P12", "P13", "黒い線 W−と、その両端の接点（S−の穴、A黒の穴）"),
-    (13, "P13", "P14", "新しい線（−）と、その両端の接点（A黒の穴、PSU の−端子）"),
-]
 
 # ESP32 から出る2本（`hardware/breadboard-rebuild/wiring-table.md` の X4・X5。段0のまま）
 ESP_LINES = [
     ("X4", "B1 D7", "servo の plug の黄（段1。窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ）", "SERVO_SIG", "黄"),
-    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の段1でつなぐ。(C)〜(B) の間は外す（小節1・9）", "GND", "黒"),
+    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の段1でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節1・9）", "GND", "黒"),
 ]
 
 
@@ -168,7 +151,6 @@ def run_checks():
         for i in items:
             if i not in link_points:
                 errors.append(f"{h}: {i} が線・部品の表に無い")
-    ids = {p for p, _, _ in PROBES}
     net_ids = {n for n, _, _ in NETS}
     for pid, _, n in PROBES:
         if n not in net_ids:
@@ -180,10 +162,9 @@ def run_checks():
     #   名前を3つの表とも変え、P4 を N1 にすると、誤りは0件になる）。
     # - P5〜P9 の節点（N2 か N3 か）は、順が戻らない限り、N2 と N3 の分け目がどこにあっても
     #   拾えない（例：P7 を N3、P8 を N2、P5・P6・P7 をまとめて N3 にしても、誤りは0件）。
-    #   名前で節点が決まるのは、その両側の P4（N2）と P10（N3）だけだからである。拾うには
-    #   区間の種類のデータが要るが、足していない。
-    if len(ids) != len(PROBES):
-        errors.append("点の識別子が重複している")
+    #   名前で節点が決まるのは、その両側の P4（N2）と P10（N3）だけだからである。
+    if [p for p, _, _ in PROBES] != [f"P{i}" for i in range(1, 15)]:
+        errors.append("点の識別子が P1〜P14 の順にそろっていない")
     for pid, name, n in PROBES:
         if name in point_net and point_net[name] != n:
             errors.append(f"{pid}: 節点が節点の表と違う（{n}、表では {point_net[name]}）")
@@ -191,13 +172,6 @@ def run_checks():
     seq = [order.index(n) for _, _, n in PROBES if n in order]
     if seq != sorted(seq) or sorted(set(seq)) != list(range(len(order))):
         errors.append(f"点の連なりが節点の順（{'→'.join(order)}）に進まない")
-    for k, (num, a, b, _) in enumerate(INTERVALS):
-        if num != k + 1 or a not in ids or b not in ids:
-            errors.append(f"区間{num}: 番号か点が不正")
-        elif a != PROBES[k][0] or b != PROBES[k + 1][0]:
-            errors.append(f"区間{num}: 点の連なりでない")
-    if len(INTERVALS) != len(PROBES) - 1:
-        errors.append("区間の数が点の数と合わない")
     if len(NETS) != 4:
         errors.append("節点が4つでない")
     if len(net_ids) != len(NETS):
@@ -243,26 +217,19 @@ def build_table():
     L.append("")
     L.append("## 負荷（N2 と N3 の間）")
     L.append("")
-    L.append("窓の (D)・(B) と段1は、同じ2本の jumper wire の負荷側の針に、別の物をつなぐ。**両端メスの jumper wire は窓の (D)・(B) の間だけ使い、段1では外して servo の plug を jumper wire の針に挿す。**"
-             "メス側の接点はハウジングの中にあり、プローブが届かない。")
+    L.append("窓の (D) と段1は、同じ2本の jumper wire の負荷側の針に、別の物をつなぐ。**両端メスの jumper wire は窓の (D) の間だけ使い、段1では外して servo の plug を jumper wire の針に挿す。**")
     L.append("")
     for name, chain in LOAD_STEPS:
         L.append(f"- **{name}：**" + " → ".join(chain))
     L.append("")
-    L.append("## プローブを当てる点と区間（窓の (B)）")
+    L.append("## プローブを当てる点")
     L.append("")
-    L.append("`DT830B` のプローブが届く金属だけを点にする。穴の中の導体（線の導体、jumper wire の針、メス側の接点）には届かないので、"
-             "足の無い穴（S＋、A黒）は隣の区間に含め、届く点の連なりで13区間に区切る。")
+    L.append("`DT830B` のプローブが届く金属だけを点にする。穴の中の導体（線の導体、jumper wire の針、メス側の接点）には届かない。")
     L.append("")
     L.append("| 点 | 何 | 節点 |")
     L.append("|---|---|---|")
     for pid, name, n in PROBES:
         L.append(f"| {pid} | {name} | {n} |")
-    L.append("")
-    L.append("| 区間 | 点 | 含むもの |")
-    L.append("|---:|---|---|")
-    for num, a, b, what in INTERVALS:
-        L.append(f"| {num} | {a} ↔ {b} | {what} |")
     L.append("")
     L.append("## ESP32 から出る線（`breadboard-rebuild/wiring-table.md` の X4・X5。段0のまま）")
     L.append("")
@@ -347,7 +314,7 @@ def build_svg():
     line([(xB, yL), (xB, yBr), (bx + bw + 25, yBr), (bx + bw + 25, 150), (bx + bw, 150)], COLORS["茶"], 4)
     text(xB + 14, yBr - 10, "茶の jumper wire", 12, fill=COLORS["茶"], bold=True)
     a(f'<rect x="{bx}" y="100" width="{bw}" height="100" rx="8" fill="#fbf7ea" stroke="#556" stroke-dasharray="6 4"/>')
-    text(bx, 88, "窓の (D)・(B) の負荷（plug の代わりの点）", 13, bold=True)
+    text(bx, 88, "窓の (D) の負荷（plug の代わりの点）", 13, bold=True)
     a(f'<rect x="{bx + 20}" y="135" width="60" height="30" fill="#e8e8e8" stroke="#555"/>')
     text(bx + 50, 128, "両端メス", 10, "middle", fill="#555")
     text(bx + 50, 154, "赤側", 11, "middle")
@@ -374,7 +341,7 @@ def build_svg():
     text(300, 558, "X4 → servo の plug の黄（段1）", 11, fill="#555")
     line([(240, 584), (xS - 60, 584), (xS - 60, yL + 20), (xS - 6, yL + 20)], COLORS["黒"], 3, "3 3")
     text(300, 602, "X5 → クリップで、S− の穴に入ったシャントの足1を挟む（穴の導体を増やさない）", 11, fill="#555")
-    text(300, 619, "(A) と、9 の判断の後の段1でつなぐ。(C)〜(B) の間は外す（小節1・9）", 11, fill="#555")
+    text(300, 619, "(A) と、9 の判断の後の段1でつなぐ。(C)〜(D) の間は外す（小節1・9）", 11, fill="#555")
     # 穴（線の上）とラベル
     hole(xA, yH, "A 赤", xA, yH - 18, "middle")
     hole(xA, yL, "A 黒", xA - 16, yL + 26, "end")

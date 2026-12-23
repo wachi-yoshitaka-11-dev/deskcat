@@ -67,20 +67,17 @@ type固有payloadのfieldは次のとおりとする。必須fieldの欠落と�
 | type固有payloadのfield | 型 | 必須 |
 |---|---|---|
 | `set_expression.name` | string。§5.2の初期のexpression名のいずれか | 必須 |
-| `set_expression.transition_ms`、`show_text.duration_ms`、`head_touched.duration_ms`、`lifted.duration_ms` | `u32`（ms） | 必須 |
+| `set_expression.transition_ms`、`show_text.duration_ms`、`head_touched.duration_ms` | `u32`（ms） | 必須 |
 | `show_text.text` | UTF-8 string。上限は§5.4、制御文字は§7 | 必須 |
 | `play_motion.name` | UTF-8 string。byte長にこの型の上限を置かず、行の最大長（§2）が縛る。受理する名前はfirmwareが持つ（§5.3） | 必須 |
 | `play_motion.speed` | 有限の32-bit浮動小数点数。上限を設ける（§5.3）。値は`PROTO-TBD-008`で未決 | 必須 |
 | `play_motion.repeat` | `u32`。上限を設ける（§5.3）。値は`PROTO-TBD-008`で未決 | 必須 |
 | `environment.temperature_c`、`environment.humidity_pct`、`environment.pressure_hpa` | 有限の32-bit浮動小数点数 | 省略可 |
-| `head_touched.strength`、`tapped.magnitude_g`、`shaken`の強さ | 持たない。受けた場合は上の未知の追加fieldとして無視する | — |
 
 **送信側が`id`の上限に達したときの動作**（`PROTO-TBD-003`で確定）:
 
 - **`id`はwrapさせない。**
-- **次に割り当てる新規`id`が`u32`の上限値になった時点で、その値を終端報告のために予約する。**予約した`id`は`protocol_fault`ちょうど1件にだけ使う。新しい`(sid, id)`を要するほかの送出は、この時点からすべて止める。
-- **予約と払い出しは不可分に行う。採番は単一の点で直列化し、上限値に達した採番要求は「予約済み」として拒否する。**
-- **上限値も正当な`id`である。**受信側に特別な判定を足さない。
+- **次に割り当てる新規`id`が`u32`の上限値になったら、新しい`(sid, id)`を要する送出をすべて止める。**上限値は払い出さない。採番は単一の点で直列化する。
 - 既に送出したmessageの再送は新しい`id`を消費しないので、上限に達した後も、§3.1と§9の回数の範囲で行ってよい。
 - **`id`の枯渇を`sid`変更の契機にしない。**復帰は、processの再起動か、運用者の明示的なsession reset（§3.1）による。**protocolはその再起動の自動化を禁じない。**
 
@@ -108,6 +105,8 @@ Piは次に従う。
 
 ## 4. ESP32からPiへのmessage
 
+§4.4は欠番である。
+
 `head_touched`・`tapped`・`shaken`・`environment`を送るのは、**`hello`でPi sessionが確立した後だけ**である（§5.1）。確立前の分は捨てる（`environment`だけは§4.5に従う）。
 
 `boot`とeventはACKを待たず、再送しない（eventのACKの要否は§9の受け入れ前の`TBD`のままである）。書き込みに失敗したeventは失われ、firmwareのlogにだけ残る。送らずに捨てたeventの数もfirmwareのlogに数え、`status`のcounterへは出さない。構成ごとの動作は`firmware/esp32/README.md`の「build構成と通電」の表が持つ。
@@ -130,20 +129,18 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 ### 4.2 `head_touched`
 
 ```json
-{"v":1,"sid":41207,"id":22,"ts_ms":8400,"type":"head_touched","payload":{"duration_ms":720,"strength":0.68}}
+{"v":1,"sid":41207,"id":22,"ts_ms":8400,"type":"head_touched","payload":{"duration_ms":720}}
 ```
-
-正確なtouch hardwareが確定するまで、`strength`の意味と範囲は`TBD`とする。比較可能なstrengthが存在しない場合、値を捏造せずfieldを省略する。
 
 製品buildは、撫でと判定した時点で、離れるのを待たずに、1回の接触につき1回送る（接触の途中でSPIの転送が失敗すると、2回送りうる）。`duration_ms`は、触れたと判定してから撫でと判定するまでの時間（ms）である。判定の値は`firmware/esp32/src/touch.rs`が持つ。
 
 ### 4.3 `tapped`
 
 ```json
-{"v":1,"sid":41207,"id":23,"ts_ms":9300,"type":"tapped","payload":{"magnitude_g":1.84}}
+{"v":1,"sid":41207,"id":23,"ts_ms":9300,"type":"tapped","payload":{}}
 ```
 
-正確なevent classifierと報告するmagnitudeの意味は、選定したaccelerometerと実験根拠を必要とする。今の実装は**空のpayload（`{}`）**を送る。
+**空のpayload（`{}`）**を送る。
 
 次のtapは送らず捨てる。値は暫定の一般値で、`deskcat_core::sensor::tap`と`firmware/esp32/src/touch.rs`が持つ。
 
@@ -158,14 +155,6 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 ```
 
 揺すられたことを、**空のpayload（`{}`）**で知らせる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。`ACCEL-01`（ADXL345）のActivityが、窓の中で一定の回数（2以上）立ったときに送る。前の`shaken`から最小間隔未満の揺れは捨てる（最小間隔は§4.3と同じく`PROTO-TBD-012`で置き換える）。§4.3のタッチ・保留の条件は持たない。暫定の値と、確かめていないこと（servoの振動での誤検出を含む）は`deskcat_core::sensor::tap::shake`の`SHAKE`が持つ。
-
-### 4.4 `lifted`
-
-```json
-{"v":1,"sid":41207,"id":24,"ts_ms":11000,"type":"lifted","payload":{"duration_ms":1200}}
-```
-
-最初の受け入れsliceではoptionalとする。Accelerometer classifierを検証した後にのみ有効化する。
 
 ### 4.5 `environment`
 
@@ -184,7 +173,7 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 
 ### 4.6 `status`
 
-`get_status`へのresponseとして送信し、必要に応じてrate limit付きの定期health messageとして送信する。どの`get_status`への応答かは送信の順序で決める（§5.6）。
+`get_status`へのresponseとして送信する。どの`get_status`への応答かは送信の順序で決める（§5.6）。
 
 初期payload group:
 
@@ -233,17 +222,6 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 
 **§7の全error codeが、この表のいずれかのcounterへ対応する。**`rate_limited`と`suppressed_responses`の内訳を分けるかは`PROTO-TBD-006`で決める。拘束／過負荷は`rate_limited`ではなくfault eventで報告する。
 
-### 4.7 完了・fault event
-
-提案中のtype:
-
-- `motion_completed`
-- `motion_stopped`
-- `sensor_fault`
-- `protocol_fault`
-
-長時間commandには直ちに`ack`を返し、完了時には元のcommandの`(sid, id)`を`reply_sid`と`reply_to`で参照する個別eventを使用する。
-
 ## 5. PiからESP32へのcommand
 
 §5.5は欠番である。
@@ -256,12 +234,9 @@ Piがprocessを起動した直後に、他のcommandより先に一度送信す�
 {"v":1,"sid":90312,"id":1,"ts_ms":40,"type":"hello","payload":{"host":"deskcatd","version":"0.1.0","reason":"startup"}}
 ```
 
-payloadはすべて必須のstringである：`host`（process identity）、`version`（version／build identity）、`reason`（`startup`、`port_reopen`、`resync`のいずれか）。Piは`startup`だけを送る。ESP32は、次の`hello`を`invalid_payload`で拒否し、**session stateを変更しない**。受理budgetも消費しない。
+payloadはすべて必須のstringである：`host`（process identity）、`version`（version／build identity）、`reason`（`startup`だけ）。ESP32は、現在のPi sessionと同じ`sid`で、未処理の`id`の`hello`を`invalid_payload`で拒否し、**session stateを変更しない**。
 
-- `port_reopen`または`resync`の`hello`
-- 現在のPi sessionと同じ`sid`で、未処理の`id`の`startup`
-
-処理済みの`hello`の再送と、直前の1件の`sid`の`hello`は、`reason`によらず、これより先に§8の手順8で判定する。
+処理済みの`hello`の再送と、直前の1件の`sid`の`hello`は、これより先に§8の手順8で判定する。
 
 ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi sessionとも直前の1件とも異なる場合にだけ、次を実行する。
 
@@ -286,7 +261,7 @@ session遷移は、最大の`id`の戻しとservoの停止という**取り消�
 2. `v`が対応するmajor versionか確認する。対応外なら`unsupported_version`を返す。
 3. **`type`に対応するschemaで**payloadを検証する。
 4. Session権限を判定する。処理済みの`hello`の再送なら保持したACKを返して終了する。
-5. 未処理messageの`reason`と`sid`の整合を検証する。不整合なら`invalid_payload`で拒否する。
+5. 未処理の`hello`の`sid`の整合を検証する。不整合なら`invalid_payload`で拒否する。
 6. 受理上限を判定する（§8.1）。
 7. ここまで**すべて通った場合にだけ**遷移を確定し、最大の`id`の戻しと、上の手順3の条件のときのservoの停止を行う。
 
@@ -300,7 +275,7 @@ session遷移は、最大の`id`の戻しとservoの停止という**取り消�
 
 | 拒否code | 送信側の動作 |
 |---|---|
-| `invalid_payload`、`unsupported_version` | **終端。**再送で直らない。`hello`の送出を止め、`protocol_fault`で報告する。同じ`sid`のままcommandを送らない |
+| `invalid_payload`、`unsupported_version` | **終端。**再送で直らない。`hello`の送出を止める。同じ`sid`のままcommandを送らない |
 | `rate_limited` | **終端ではない。**cooldown経過後に**同じ`(sid, id)`で**再送する。回数の上限はACKが無いときの再送と共有する（§3.1） |
 | `stale_session` | **終端ではない。**Piはprocessを終え、起動し直して新しい`sid`を選ぶ（§3.1） |
 
@@ -386,10 +361,8 @@ Textとface描画の優先順位はUI state machineで定義する。
 
 ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`は応答先を示すfieldを持たないため、応答の対応は次の2つの規則で決める。
 
-1. **送信側（ESP32）:** `get_status`への応答の`status`は、その`get_status`への`status: ok`のACKの**直後**に送る。間に、ほかの`status`（定期のhealth message）を挟まない。
+1. **送信側（ESP32）:** `get_status`への応答の`status`は、その`get_status`への`status: ok`のACKの**直後**に送る。
 2. **受信側（Pi）:** 現在のESP32 sessionから`get_status`への`status: ok`のACKを受けた後に、同じsessionから最初に届いた`status`を、その`get_status`への応答とみなす。ACKを受けていない間に届いた`status`は、応答とみなさない。
-
-応答の行が失われると、次に届いた定期の`status`を応答とみなしうるが、それもESP32の実際の状態のsnapshotである。
 
 **Piは、応答の`status`を待つtimeoutを持たない。待ちは、次に届いた`status`か、ESP32 sessionの遷移で解ける。**応答を得られないまま実stateが要る場合は、Piは**新しい`id`**で`get_status`を送る。
 
@@ -460,7 +433,7 @@ Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown
 | top-level typeが不正、envelope必須fieldの欠落、envelope数値が宣言幅・符号・整数性を満たさない、`payload`がobjectでない | `invalid_envelope` |
 | `v`が未対応 | `unsupported_version` |
 | `type`が未知 | `unknown_type` |
-| type固有payloadの必須field欠落・型違い・列挙外の値（例: `reason`が`startup`／`port_reopen`／`resync`以外） | `invalid_payload` |
+| type固有payloadの必須field欠落・型違い・列挙外の値（例: `reason`が`startup`以外） | `invalid_payload` |
 | 上限のある値が範囲外（string byte長の超過など） | `out_of_range` |
 
 判定は§8の手順どおりこの表の上から順に行い、**先に落ちたものが返るcodeを決める。**
@@ -492,7 +465,7 @@ Receiverは次の手順で動作する。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら**受理budgetを消費せず**に拒否し、上の表に従って応答する。
 8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、現在のsessionの`play_motion`は、受けた最大以下の`id`なら`duplicate_expired`で拒む（§9）。どちらもここで終了し、受理budgetもcooldownも消費しない。ACKの送出は§8.2の送出上限に従う。**受けた最大より大きい`id`の`play_motion`は、ここで最大を進めてから手順9へ進める。**拒否しなかったほかのmessageも手順9へ進める。
 9. **未処理の`hello`の状態依存条件を検証してから、受理上限を適用する。**
-   - `hello`の`reason`と`sid`の整合を検証する。異なる未知の`sid`の`startup`だけを許す。不整合は`invalid_payload`で拒否し、どのbudgetも消費しない。
+   - `hello`の`sid`の整合を検証する。異なる未知の`sid`だけを許す。不整合は`invalid_payload`で拒否し、どのbudgetも消費しない。
    - 単位時間あたりの受理上限（§8.1）は、上記の検証を通った未処理messageすべてへ適用する。`hello`はこの判定に予約枠を使う。
    - 上限超過は`rate_limited`で拒否し、**session stateと実行中motionを変更しない。結果は保持せず、同じ`(sid, id)`の再送でこの手順を再評価する。**`play_motion`は再評価しない（手順8で最大の`id`が進んでいるので、再送は`duplicate_expired`になる）。
 10. 上限内であれば、`sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`で占有があれば、`busy`で拒否する（§5.3）。
@@ -621,21 +594,20 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 | PROTO-TBD-006 | 最終status field（`protocol`のcounterの幅と飽和時の扱いを含む） | 診断要件とencode size test |
 | PROTO-TBD-007 | Textの制限。上限値（20字、884 byte、30000 ms）の妥当性は判定していない | 行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定 |
 | PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**（§5.3。[Servo Safety Limits](../hardware/servo-safety-limits.md)の有効化条件の一覧には、まだ載せていない） |
-| PROTO-TBD-009 | Touch strengthの意味 | `XPT2046`のdatasheetでの意味づけと実験 |
 | PROTO-TBD-010 | Heartbeat方式とlink-loss判定（案は§5.7） | 測定latencyとfail-safe試験。対: HW-TBD-017。**gate** |
 | PROTO-TBD-011 | `sid`の衝突許容確率（生成方法は確定済み。§3.1）、`stale_session`受信による`sid`選び直し（Piのprocessの起動し直し）の回数の上限 | 再起動試験とRust実装の検討。対: HW-TBD-020。**gate** |
 | PROTO-TBD-012 | 単位時間あたりの受理上限、応答の送出上限と集約window、`hello`の再送回数の上限（ACKが無いときと`rate_limited`のときで共有する）と`rate_limited`の後のcooldown、`hello`の受理予約枠割合、ACK・完了event・fault event・`status`用に確保する帯域 | protocolの負荷試験（throughput、応答遅延、buffer占有、枯渇の有無）。温度／電流試験では決まらない。対: HW-TBD-020のservoの秒あたり受理command数（値はhardware台帳が正本）。**gate** |
 | PROTO-TBD-013 | Stale commandの拒否条件（command age、session遷移後の未ACK commandの扱い） | Reconnect試験とfail-safe試験。対: HW-TBD-018の通信断時fail-safe／reconnect条件、HW-TBD-020のCommand timeout（実測値はhardware側、拒否条件はProtocol側を正とする）。**gate** |
 | PROTO-TBD-014 | 実行時安全制限の超過を報告するfault eventの名前とpayload schema（§5.3の(b)の区別を含む） | [Servo Safety Limits](../hardware/servo-safety-limits.md#拘束stallと過負荷)の検知手段確定後。対: HW-TBD-020。**gate** |
-| PROTO-TBD-015 | Draft schema revisionの表明方法（envelope fieldかout-of-band照合か） | Draft間の相互接続が必要になった時点。fixture一致で足りるなら追加しない |
 | PROTO-TBD-016 | ESP32側のsession判定（`BootSession`）のtestと、実機上でのfirmware側のfixtureの合格確認、budgetと応答の群のfixture（§12） | `BootSession`はfirmware crateがhostで動かない。実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)、budgetと応答の群は`PROTO-TBD-011`／`012`の確定を待つ |
-| PROTO-TBD-018 | **`protocol_fault`のwire表現**（message type名とpayload schema）。`deskcat_core::protocol`の`Message`にvariantが無く、今は符号化できない。`PROTO-TBD-014`とは別物である | 終端報告を実装する時点で確定する。§3の`id`枯渇の終端報告で、payloadに`id`と枯渇の区別を持たせるかを併せて決める。§11のversion規則に従う |
 
 ## Revision履歴
 
 これから解決する`TBD`は、ID、解決日、根拠、解決したfieldをここに書く。
 
 解決済み：`PROTO-TBD-003`・`PROTO-TBD-005`・`PROTO-TBD-017`の全部と、`PROTO-TBD-002`・`PROTO-TBD-011`・`PROTO-TBD-012`の一部。解決日と根拠は[固定した版の表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/protocol/esp32-pi-protocol.md#revision履歴)にある。
+
+`PROTO-TBD-009`・`PROTO-TBD-015`・`PROTO-TBD-018`の全部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：使っていないので値を決めずに、`head_touched.strength`、Draft schema revisionの表明、`protocol_fault`をやめた。
 
 ### Draft schemaの互換性
 

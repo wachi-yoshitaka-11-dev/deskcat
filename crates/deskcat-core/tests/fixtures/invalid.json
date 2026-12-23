@@ -87,7 +87,7 @@
       "name": "unknown_message_type",
       "line": "{\"v\":1,\"sid\":41207,\"id\":1,\"ts_ms\":100,\"type\":\"motion_completed\",\"payload\":{\"name\":\"sway\"}}\n",
       "expect_error": "unknown_type",
-      "note": "今回型を起こさないtype（§4.7。PROTO-TBD-008）。motion_completedの型を足すときは、このcaseのtypeを差し替える。unknown_typeではpayloadを解釈しないため、payloadの形は§4.7由来ではなく任意である。"
+      "note": "定義されていないtype。unknown_typeではpayloadを解釈しないため、payloadの形は任意である。"
     },
     {
       "name": "play_motion_missing_name",
@@ -244,11 +244,6 @@
       "line": "{\"v\":1,\"sid\":41207,\"id\":22,\"ts_ms\":8400,\"type\":\"head_touched\",\"payload\":{\"strength\":0.68}}\n",
       "expect_error": "invalid_payload",
       "note": "strengthだけではduration_msの欠落を補わない。"
-    },
-    {
-      "name": "lifted_duration_ms_wrong_type",
-      "line": "{\"v\":1,\"sid\":41207,\"id\":24,\"ts_ms\":11000,\"type\":\"lifted\",\"payload\":{\"duration_ms\":\"1200\"}}\n",
-      "expect_error": "invalid_payload"
     },
     {
       "name": "environment_value_not_finite_as_f32",

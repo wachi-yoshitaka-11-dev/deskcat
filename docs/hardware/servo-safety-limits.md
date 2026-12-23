@@ -136,7 +136,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 
 | 事象 | 物理動作 | 応答（[Protocol](../protocol/esp32-pi-protocol.md)のcode） |
 |---|---|---|
-| 拘束／過負荷の検知 | trajectory中止またはPWM disable | 専用のfault eventで報告する。`sensor_fault`／`protocol_fault`は使わない。event名とpayload schemaは`PROTO-TBD-014`で確定する |
+| 拘束／過負荷の検知 | trajectory中止またはPWM disable | 専用のfault eventで報告する。event名とpayload schemaは`PROTO-TBD-014`で確定する |
 | 最大連続動作時間の超過 | **実行中のtrajectoryを中止する** | 同上のfault event。原因を`PROTO-TBD-014`のpayloadで拘束／過負荷と区別する |
 | Duty cycle上限の超過 | **実行中のtrajectoryを中止する** | 同上のfault event。原因を`PROTO-TBD-014`のpayloadで拘束／過負荷と区別する |
 

@@ -161,8 +161,8 @@ pub struct Session {
     receiver: LineReceiver,
     outbox: Outbox,
     /// linkが繋がっているか。**停止とは独立に持つ。**`id`枯渇は送出の停止で
-    /// あってlinkの切断ではなく、両者を1つのfieldに畳むと、停止後に終端報告を
-    /// 書き切れなくなる。
+    /// あってlinkの切断ではなく、両者を1つのfieldに畳むと、停止後に、
+    /// queueへ積んだmessageを書き切れなくなる。
     link_connected: bool,
     /// 書き切ったmessageの`flush`が未完了か。
     /// **`WouldBlock`や`TimedOut`は再試行できるerrorであり、1回失敗しただけでは
@@ -227,8 +227,8 @@ impl Session {
 
     /// linkが繋がっているか。
     ///
-    /// 停止していても`true`でありうる。`id`枯渇で停止したsessionは、
-    /// 予約した`id`で作った終端報告を書き切る必要がある。
+    /// 停止していても`true`でありうる。`id`枯渇で停止したsessionも、
+    /// queueへ積んだmessageを書き切る。
     #[must_use]
     pub const fn link_connected(&self) -> bool {
         self.link_connected
@@ -322,8 +322,7 @@ impl Session {
 
     /// pumpを回してよいか。**linkが繋がっていることだけを見る。**
     ///
-    /// `id`枯渇で停止していても、queueへ積んだ終端報告は書き切る。
-    /// 予約した`id`を送れないなら、予約する意味が無い。
+    /// `id`枯渇で停止していても、queueへ積んだmessageは書き切る。
     const fn can_pump(&self) -> bool {
         self.link_connected
     }
@@ -399,9 +398,6 @@ impl Session {
     /// （このdocが持つのは契約だけであり、理由はcodeの変更に追随する必要が
     /// 無いため別に置く）。
     ///
-    /// **[`Self::send_terminal`]はこの判定に従わない。**`stopped`も
-    /// `link_connected`も見ず、`id`空間の予約が残っていれば積む。
-    ///
     /// # Errors
     ///
     /// `stopped`していて、かつlinkが繋がっていなければ[`SendError::Stopped`]を
@@ -417,27 +413,6 @@ impl Session {
             return Err(SendError::Stopped(reason));
         }
         self.encode_and_enqueue(id, ts_ms, message)
-    }
-
-    /// 終端報告を、予約しておいた上限値の`id`で1件だけ送る。
-    ///
-    /// 仕様の「Envelope」が予約する`id`である。呼び出し側は
-    /// `id`空間を使い切ったあと、`protocol_fault`に相当するmessageをここへ渡す。
-    ///
-    /// # Errors
-    ///
-    /// 予約を既に使っている場合は[`SendError::IdSpaceExhausted`]を返す。
-    pub fn send_terminal(&mut self, message: Message, ts_ms: u64) -> Result<u32, SendError> {
-        let Some(id) = self.ids.peek_terminal() else {
-            return Err(SendError::IdSpaceExhausted);
-        };
-        // **queueへ入ってから予約を消費する。**先に消費すると、queueが満杯だった
-        // 場合に予約を失ったまま終端報告を送れなくなる。予約は1件しかなく、
-        // 取り戻せない。呼び出し側はqueueが掃けてから再試行できる。
-        self.encode_and_enqueue(id, ts_ms, message)?;
-        let taken = self.ids.take_terminal();
-        debug_assert_eq!(taken, Some(id), "覗いた予約と消費した予約が一致する");
-        Ok(id)
     }
 
     fn encode_and_enqueue(
