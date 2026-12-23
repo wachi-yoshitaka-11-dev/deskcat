@@ -3,13 +3,19 @@
 > 適用範囲: ESP32 Build profileとESP32 Flash / HIL profile
 > 前提OS: 実機のLinux（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。flashは実機Linuxに限る
 
-開発端末へ ESP32 の Rust build 環境を導入する。端末の役割と導入の承認は [Machine Profiles](../toolchains/machine-profiles.md) に従う。採用版は [ESP32 Rust Toolchain](../toolchains/esp32-rust-toolchain.md)、記録は [Version Records](../toolchains/version-records/README.md) が持つ。template からの生成の手順と細かい説明は [消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/runbooks/esp32-development-machine-setup.md) にある。
+ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](../toolchains/machine-profiles.md) に従う。確かめた範囲は [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) が持つ。周辺回路、servo、Protocol、電源品質は含まない。
+
+## 構成
+
+ESP32 firmware は、`std` を使える ESP-IDF ベースの Rust 構成にする。classic ESP32 は Xtensa なので、`espup` が導入する Espressif Rust toolchain を使う。target は `xtensa-esp32-espidf` である。
+
+- module：ESP-WROOM-32D（識別は [hardware-bom.md](../hardware/hardware-bom.md) の MCU-01）。中核は `ESP32-D0WD`、Xtensa dual-core 32-bit LX6。PSRAM を内蔵する variant は無い（[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet v2.7](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf)）
+- target の出典：[esp-idf-template `08115a06` の `pre-script.rhai`](https://github.com/esp-rs/esp-idf-template/blob/08115a069d167a5ee37363e84f168a565f17bbca/cargo/pre-script.rhai)（MCU `esp32`、gcc target `xtensa-esp32-elf`）。`firmware/esp32` もこの template から生成した
+- 使っている版は、`firmware/esp32/` の `rust-toolchain.toml`（Rust の版付きの `channel`）、`.cargo/config.toml` の `[env]`（ESP-IDF。`force = true`）、`Cargo.lock`（依存。`--locked`）が持つ
 
 ## 1. Host事前要件
 
-### Linux
-
-ESP-IDF Programming Guide が対象 distribution に指定する package を導入する。package 名は distribution ごとに公式手順を使う。
+ESP-IDF Programming Guide が対象 distribution に指定する package を導入する。
 
 Ubuntu 22.04 では、[ESP-IDF v5.5.3 の公式手順](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32/get-started/linux-macos-setup.html)（2026-08-06 取得）が列挙する次の package で検証した。
 
@@ -65,15 +71,9 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 
 `IDF_PATH` が設定されていると、選んだ ESP-IDF の版を上書きする。`export-esp.sh` は unset しない。扱いは [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build) の Build の節が持つ。
 
-## 5. Review済みtemplateから生成
+## 5〜6. 生成と生成物のreview
 
-`firmware/esp32` は生成済みである。生成し直すときの commit と値は [ESP32 Rust Toolchain](../toolchains/esp32-rust-toolchain.md#生成条件の候補) が持つ。
-
-## 6. 生成物のreview
-
-- template 由来の `.gitignore` が `/Cargo.lock` を除外していたら、その行を外す（application の `Cargo.lock` は追跡する）。
-- `Cargo.toml` の `authors` を消す。`cargo generate` が git 設定の氏名とメールを埋め込むためである。
-- 新しい依存は [AGENTS.md](../../AGENTS.md#変更規則) の「変更規則」に従って確認する。
+生成し直すときの手順、入力の値、生成物の review は [固定した版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/runbooks/esp32-development-machine-setup.md#5-review済みtemplateから生成) にある。
 
 ## 7. Build-only検証
 
@@ -94,3 +94,15 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 - 対象 port を確認した
 - 人間が監視している
 - rollback または再flash 手順がある
+
+## chip 識別の満たし方
+
+chip は module の金属シールドの内側にあり、刻印は非破壊では読めない。そこで、実機へつないだときに `esptool` が報告する chip 名で確かめる。
+
+| 項目 | 内容 |
+|---|---|
+| command | `"$IDFPY" "$ESPTOOL" --port <port> chip_id`（`IDFPY` と `ESPTOOL` は `firmware/esp32/.embuild/espressif/python_env/idf5.5_py3.12_env/bin/` の `python` と `esptool.py`。pin した ESP-IDF v5.5.3 の tool に含まれる `esptool` 4.12.0。[2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md) で実行した） |
+| 期待値 | `ESP32-D0WD` または `ESP32-D0WD-V3`（major revision 3 の個体には `-V3` が付く）。照合するのは chip 名だけで、revision の書式は照合しない |
+| 結果 | `ESP32-D0WD` を報告した（同じ記録） |
+| `espflash` では満たせない | `espflash` が出すのは family 名 `esp32` だけである |
+| 担保しないこと | efuse の値は package／variant を示すもので、刻印ではない。`esptool` の対応表の正しさは検証していない |

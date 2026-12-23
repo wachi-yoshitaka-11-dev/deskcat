@@ -37,7 +37,8 @@ AIエージェントへの指示は[AGENTS.md](../../AGENTS.md)、開発の規�
 | 安全要件の5項目 | [Hardware Safety Policy](hardware-safety-policy.md#安全要件の5項目) |
 | ハードウェアTBDの状態と解決手順 | `docs/hardware/tbd-register.md` |
 | ESP32–Pi間のwire protocol | `docs/protocol/esp32-pi-protocol.md` |
-| 開発端末の役割とtoolchain選定 | `docs/toolchains/` |
+| 開発端末の役割 | `docs/toolchains/machine-profiles.md` |
+| toolchain選定 | `docs/runbooks/`の開発端末のセットアップ2本 |
 | 検証済みのコマンドと来歴 | `docs/toolchains/verified-commands.md` |
 | 開発・運用手順 | `docs/runbooks/` |
 | Pagesの公開方針 | [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914) |
