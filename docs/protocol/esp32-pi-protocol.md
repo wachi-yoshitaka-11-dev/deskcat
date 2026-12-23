@@ -1,6 +1,6 @@
 # ESP32–Raspberry Pi Protocol
 
-> 状態: Draft v2 — transport制限、session境界、流量制限の実装fixtureは引き続き検証が必要
+> 状態: Draft v2 — transport制限、session境界の実装fixtureは引き続き検証が必要
 > 正本とする情報: serial（UART）／JSON Linesのwire上の動作
 
 ## 1. 適用範囲
@@ -34,7 +34,6 @@ Protocol channelから送信するすべてのbyteは、有効にframe化され�
 
 - (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、`(sid, id)`を取り出さないため、§8の相関ACKを返さない。commandごとの今の扱いは`firmware/esp32/src/pi_link.rs`のmodule docの表が持つ。
 - (ii) §7のParser counterによる区別を`log`でだけ行う。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
-- (iii) §8.1／§8.2の流量制限を実装していない。
 
 ## 3. Envelope
 
@@ -144,7 +143,7 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 
 次のtapは送らず捨てる。値は暫定の一般値で、`deskcat_core::sensor::tap`と`firmware/esp32/src/touch.rs`が持つ。
 
-- 前の`tapped`から最小間隔未満のtap。最小間隔は、§8.2の送出の上限（`PROTO-TBD-012`）が決まれば置き換える。
+- 前の`tapped`から最小間隔未満のtap。
 - **製品buildだけ:** タッチ（§4.2）が触れている間と、離れてから一定の間のtap。タッチの検出が止まった後は、すべてのtap。
 - **製品buildだけ:** 見つけたtapは一定の間保留してから送る。保留の間にタッチの接触が始まるか、tap検出が止まるか、Pi sessionが入れ替わったら、そのtap。保留の間の2件目は、最小間隔未満として捨てる。
 
@@ -154,7 +153,7 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 {"v":1,"sid":41207,"id":28,"ts_ms":9500,"type":"shaken","payload":{}}
 ```
 
-揺すられたことを、**空のpayload（`{}`）**で知らせる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。`ACCEL-01`（ADXL345）のActivityが、窓の中で一定の回数（2以上）立ったときに送る。前の`shaken`から最小間隔未満の揺れは捨てる（最小間隔は§4.3と同じく`PROTO-TBD-012`で置き換える）。§4.3のタッチ・保留の条件は持たない。暫定の値と、確かめていないこと（servoの振動での誤検出を含む）は`deskcat_core::sensor::tap::shake`の`SHAKE`が持つ。
+揺すられたことを、**空のpayload（`{}`）**で知らせる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。`ACCEL-01`（ADXL345）のActivityが、窓の中で一定の回数（2以上）立ったときに送る。前の`shaken`から最小間隔未満の揺れは捨てる。§4.3のタッチ・保留の条件は持たない。暫定の値と、確かめていないこと（servoの振動での誤検出を含む）は`deskcat_core::sensor::tap::shake`の`SHAKE`が持つ。
 
 ### 4.5 `environment`
 
@@ -214,11 +213,11 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 | `unsupported_versions` | `unsupported_version`で拒否した件数 |
 | `oversize_lines` | §8の手順6のoverflow |
 | `unknown_types` | 未知type（§3）。方向を問わない |
-| `rate_limited` | §8.1の受理上限超過と、[Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理command数超過の**合算** |
+| `rate_limited` | [Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理command数超過で拒否した件数 |
 | `stale_sessions` | `stale_session`で拒否した件数 |
 | `busy`、`out_of_range`、`hardware_unavailable`、`duplicate_expired` | 同じ名前のcodeで拒否した件数。**`busy`と`hardware_unavailable`を合算しない** |
 | `session_switches` | 実際に発生したsession遷移（§5.1） |
-| `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数**（§8.2で集約・抑制した拒否応答と、送出上限を超えた`hello`の保持ACKを含む） |
+| `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数** |
 
 **§7の全error codeが、この表のいずれかのcounterへ対応する。**`rate_limited`と`suppressed_responses`の内訳を分けるかは`PROTO-TBD-006`で決める。拘束／過負荷は`rate_limited`ではなくfault eventで報告する。
 
@@ -262,10 +261,9 @@ session遷移は、最大の`id`の戻しとservoの停止という**取り消�
 3. **`type`に対応するschemaで**payloadを検証する。
 4. Session権限を判定する。処理済みの`hello`の再送なら保持したACKを返して終了する。
 5. 未処理の`hello`の`sid`の整合を検証する。不整合なら`invalid_payload`で拒否する。
-6. 受理上限を判定する（§8.1）。
-7. ここまで**すべて通った場合にだけ**遷移を確定し、最大の`id`の戻しと、上の手順3の条件のときのservoの停止を行う。
+6. ここまで**すべて通った場合にだけ**遷移を確定し、最大の`id`の戻しと、上の手順3の条件のときのservoの停止を行う。
 
-手順1〜6で拒否するときは、**session stateを一切変更しない**。
+手順1〜5で拒否するときは、**session stateを一切変更しない**。
 
 **ESP32は`hello`による遷移に上限とcooldownを設けない。**このため、2回の遷移をまたいで遅れて届いた旧`sid`の`startup`を受理すると（§3.1）、その旧sessionの`play_motion`の遅れた再送を、新しいsessionのcommandとしてもう一度処理しうる。
 
@@ -291,8 +289,6 @@ session遷移は、最大の`id`の戻しとservoの停止という**取り消�
 2. 送信元`sid`が現在のsessionなら、処理を続ける。処理済みの`hello`の再送には保持したACKを返す。`play_motion`は受けた最大の`id`と照らす（§9）。
 3. 送信元`sid`が未知で`hello`なら、遷移の候補とする。
 4. 送信元`sid`が未知でそれ以外なら、session切り替えを行わず、`stale_session`で拒否する。
-
-流量制限のbudgetはsessionではなくlinkに対して持つ。`sid`を変えても受理上限をresetできない。
 
 **PiがESP32から受けるmessageの判定**は次のとおりとする。
 
@@ -418,14 +414,14 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | `busy` | 初期化済みのresourceが一時的に塞がっている。待てば受け付けられる |
 | `hardware_unavailable` | 対象hardwareの初期化が完了していない状態で受けたdisplay／motion command。待っても受け付けられない |
 | `duplicate_expired` | duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
-| `rate_limited` | 単位時間あたりの受理上限、または[Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
+| `rate_limited` | [Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
 
 Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown type、oversize line、rate limit超過、session不一致を区別する。
 
 ### 単一lineの検証で決まるcodeの対応付け
 
-**この表が定めるのは「どのcodeに分類するか」だけである。**相手へ返すかどうかは、方向（§8の表）と§8.2の送出上限に従う。共有fixture（§12）が次の対応を固定している。変更する場合はfixtureも同時に変える。
+**この表が定めるのは「どのcodeに分類するか」だけである。**相手へ返すかどうかは、方向（§8の表）に従う。共有fixture（§12）が次の対応を固定している。変更する場合はfixtureも同時に変える。
 
 | 事象 | Code |
 |---|---|
@@ -462,45 +458,15 @@ Receiverは次の手順で動作する。
 4. 改行受信時に、直前にある任意のcarriage returnを除去する。
 5. そのlineの不正なUTF-8またはJSONをrejectする。
 6. Overflow時は次の改行まで破棄し、`oversize_lines`の計数だけを行う。行の中身は保持せず、`sid`と`id`も取り出さない。応答しない。
-7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら**受理budgetを消費せず**に拒否し、上の表に従って応答する。
-8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、現在のsessionの`play_motion`は、受けた最大以下の`id`なら`duplicate_expired`で拒む（§9）。どちらもここで終了し、受理budgetもcooldownも消費しない。ACKの送出は§8.2の送出上限に従う。**受けた最大より大きい`id`の`play_motion`は、ここで最大を進めてから手順9へ進める。**拒否しなかったほかのmessageも手順9へ進める。
-9. **未処理の`hello`の状態依存条件を検証してから、受理上限を適用する。**
-   - `hello`の`sid`の整合を検証する。異なる未知の`sid`だけを許す。不整合は`invalid_payload`で拒否し、どのbudgetも消費しない。
-   - 単位時間あたりの受理上限（§8.1）は、上記の検証を通った未処理messageすべてへ適用する。`hello`はこの判定に予約枠を使う。
-   - 上限超過は`rate_limited`で拒否し、**session stateと実行中motionを変更しない。結果は保持せず、同じ`(sid, id)`の再送でこの手順を再評価する。**`play_motion`は再評価しない（手順8で最大の`id`が進んでいるので、再送は`duplicate_expired`になる）。
-10. 上限内であれば、`sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`で占有があれば、`busy`で拒否する（§5.3）。
+7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら拒否し、上の表に従って応答する。
+8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、現在のsessionの`play_motion`は、受けた最大以下の`id`なら`duplicate_expired`で拒む（§9）。どちらもここで終了する。**受けた最大より大きい`id`の`play_motion`は、ここで最大を進めてから手順9へ進める。**拒否しなかったほかのmessageも手順9へ進める。
+9. **未処理の`hello`の`sid`の整合を検証する。**異なる未知の`sid`だけを許す。不整合は`invalid_payload`で拒否する。
+10. `sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`で占有があれば、`busy`で拒否する（§5.3）。
 11. 該当counterを増加させる。
 12. Resetせず後続lineのparseを続ける。
-13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない。
+13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない（実機での確かめは[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
 
 **手順7から10の順序を入れ替えてはならない。**拒否されるはずのmessageが、拒否前に副作用（最大の`id`の戻し、servoの停止）を残すためである。
-
-### 8.1 流量制限
-
-Receiverは次を満たす。
-
-- 受理するmessage数に、単位時間あたりの上限を設ける。
-- 上限超過時にbufferを無制限に伸ばさず、拒否して計数する。
-- 物理動作を起こすcommandには、§5.3の連続動作制限を併用する。
-- 上限超過が継続する場合も、parse stateをresetせず、`status`への応答能力を維持する。
-- `hello`のために、受理budgetの一部を予約するか、優先度を与える。予約分は通常commandが消費できない。
-
-予約割合と受理上限は`PROTO-TBD-012`で追跡し、protocolの負荷試験で決める。link全体のbudgetは、servoの秒あたり受理motion command数（値は[TBD台帳](../hardware/tbd-register.md)、要件は[Servo Safety Limits](../hardware/servo-safety-limits.md)が正本）を下回ってはならない。
-
-### 8.2 送出応答の流量制限
-
-応答がlinkを占有して`status`やeventの送出を枯渇させないよう、送信側にも次の上限を設ける。
-
-- 単位時間あたりに送出する応答の総数に上限を設ける。初回応答を優先するが、同じidentityへの応答を無制限に上限外へ置かない。
-- **受理済みcommandへの最初のACK、完了event、fault event、ESP32の`boot`の1回の送出、および`hello`への最初の`status: ok`のACKは抑制しない。**送出順序でこれらを最優先とし、必要な容量を予約する。
-- 処理済みの`hello`の再送へ返す保持したACKと、拒否応答は、送出総数の上限に従う。超過分は抑制して`suppressed_responses`を増やす。
-- 要求identityを参照しない同一codeの連続した**非ACK拒否**は、受信側とcodeが同じ場合に限り、個別に返さず1件へ集約してよい。
-- **ACK-required requestへの`status: rejected`は、`hello`／command／未知typeのいずれも集約しない。**
-- 応答の抑制は、**受理budgetとcooldownのいずれも消費しない**。session stateを変えない性質と、非idempotentな動作を再実行しない性質を変えない。
-- `status`と安全に関わるeventのために、送出帯域の一部を確保する。
-- 応答の抑制によって、sensor処理、motion safety、watchdogの進行をblockしない。
-
-上限値、集約window、確保する帯域の割合は`PROTO-TBD-012`で扱う。
 
 serial linkには認証がない。物理accessを得た相手はPiと同等のcommandを送れる。**安全境界はprotocolではなくESP32側のhard limitで担保する**という前提を、実装で崩さない。
 
@@ -576,11 +542,11 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 | Schema | envelope、type固有payload、上限の境界、未知version／type | 共有fixture |
 | Framing／parse | 分割受信、CRLF、invalid UTF-8／JSON、line長境界 | 共有fixture |
 | Session判定 | 遷移の成否、`stale_session`、再送、衝突、process終了、最大の`id`、方向が逆のmessage | 各側のtest。Pi側は`apps/deskcatd/src/serial/`のunit testと`apps/deskcatd/tests/`、ESP32側は`crates/deskcat-core/tests/`の`protocol_pi_session.rs`・`safety_dedup.rs`・`safety_dispatch.rs`・`safety_new_session.rs`。**`firmware/esp32/src/boot_session.rs`の`BootSession`にはtestが無い** |
-| Budgetと応答 | 受理上限、`hello`の再送回数の上限とcooldown、予約枠、送出上限、ACKの優先 | **値（`PROTO-TBD-011`／`012`）が決まるまで作らない** |
+| 再送のbudget | `hello`の再送回数の上限とcooldown | **値（`PROTO-TBD-011`／`012`）が決まるまで作らない** |
 
 type固有payloadの値について、共有fixtureが固定するのは§8の手順7で受理・拒否する範囲である。手順7が持たない上限（§5.2の`transition_ms`、§5.4の`duration_ms`と、行数またはlayout処理量）は手順10の処理で適用する。
 
-共有fixtureに合格したのはhost workspaceのRust実装だけであり、**実機上でのfixture実行はまだ行っていない。**`v: 1`が確定版を意味するのは、共有fixtureの2群に両側のparserが合格し、Session判定を両側のtestが確かめ、Budgetと応答の群を値の確定後に作って合格した時点である。
+共有fixtureに合格したのはhost workspaceのRust実装だけであり、**実機上でのfixture実行はまだ行っていない。**`v: 1`が確定版を意味するのは、共有fixtureの2群に両側のparserが合格し、Session判定を両側のtestが確かめ、再送のbudgetの群を値の確定後に作って合格した時点である。
 
 ## 13. 未決定事項
 
@@ -596,10 +562,10 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 | PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**（§5.3。[Servo Safety Limits](../hardware/servo-safety-limits.md)の有効化条件の一覧には、まだ載せていない） |
 | PROTO-TBD-010 | Heartbeat方式とlink-loss判定（案は§5.7） | 測定latencyとfail-safe試験。対: HW-TBD-017。**gate** |
 | PROTO-TBD-011 | `sid`の衝突許容確率（生成方法は確定済み。§3.1）、`stale_session`受信による`sid`選び直し（Piのprocessの起動し直し）の回数の上限 | 再起動試験とRust実装の検討。対: HW-TBD-020。**gate** |
-| PROTO-TBD-012 | 単位時間あたりの受理上限、応答の送出上限と集約window、`hello`の再送回数の上限（ACKが無いときと`rate_limited`のときで共有する）と`rate_limited`の後のcooldown、`hello`の受理予約枠割合、ACK・完了event・fault event・`status`用に確保する帯域 | protocolの負荷試験（throughput、応答遅延、buffer占有、枯渇の有無）。温度／電流試験では決まらない。対: HW-TBD-020のservoの秒あたり受理command数（値はhardware台帳が正本）。**gate** |
+| PROTO-TBD-012 | `hello`の再送回数の上限（ACKが無いときと`rate_limited`のときで共有する）と`rate_limited`の後のcooldown | protocolの負荷試験（throughput、応答遅延、buffer占有、枯渇の有無）。温度／電流試験では決まらない。対: HW-TBD-020。**gate** |
 | PROTO-TBD-013 | Stale commandの拒否条件（command age、session遷移後の未ACK commandの扱い） | Reconnect試験とfail-safe試験。対: HW-TBD-018の通信断時fail-safe／reconnect条件、HW-TBD-020のCommand timeout（実測値はhardware側、拒否条件はProtocol側を正とする）。**gate** |
 | PROTO-TBD-014 | 実行時安全制限の超過を報告するfault eventの名前とpayload schema（§5.3の(b)の区別を含む） | [Servo Safety Limits](../hardware/servo-safety-limits.md#拘束stallと過負荷)の検知手段確定後。対: HW-TBD-020。**gate** |
-| PROTO-TBD-016 | ESP32側のsession判定（`BootSession`）のtestと、実機上でのfirmware側のfixtureの合格確認、budgetと応答の群のfixture（§12） | `BootSession`はfirmware crateがhostで動かない。実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)、budgetと応答の群は`PROTO-TBD-011`／`012`の確定を待つ |
+| PROTO-TBD-016 | ESP32側のsession判定（`BootSession`）のtestと、実機上でのfirmware側のfixtureの合格確認、再送のbudgetの群のfixture（§12） | `BootSession`はfirmware crateがhostで動かない。実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)、再送のbudgetの群は`PROTO-TBD-011`／`012`の確定を待つ |
 
 ## Revision履歴
 
@@ -608,6 +574,8 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 解決済み：`PROTO-TBD-003`・`PROTO-TBD-005`・`PROTO-TBD-017`の全部と、`PROTO-TBD-002`・`PROTO-TBD-011`・`PROTO-TBD-012`の一部。解決日と根拠は[固定した版の表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/protocol/esp32-pi-protocol.md#revision履歴)にある。
 
 `PROTO-TBD-009`・`PROTO-TBD-015`・`PROTO-TBD-018`の全部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：使っていないので値を決めずに、`head_touched.strength`、Draft schema revisionの表明、`protocol_fault`をやめた。
+
+`PROTO-TBD-012`の一部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：値を決めずに、受理上限、`hello`の受理予約枠、応答の送出上限と集約window、確保する帯域をやめた。
 
 ### Draft schemaの互換性
 

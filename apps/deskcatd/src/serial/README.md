@@ -16,7 +16,7 @@ message型、検証、上限付きline受信は[`deskcat_core::protocol`](../../
 | `serial2`の選定 | [`Cargo.toml`](../../Cargo.toml)のcomment |
 
 **portのlockが取れなかった失敗（`SerialDevice::is_port_locked`）は再試行しない。**
-再接続の回数上限とbackoff、送信queueの容量は**暫定であり、確定値ではない**（`PROTO-TBD-012`）。
+再接続の回数上限とbackoff、送信queueの容量は**暫定であり、確定値ではない**。
 
 ## examples
 

@@ -23,7 +23,7 @@
 //! 含まないもの:
 //!
 //! - serial deviceのopen、read／write、切断と再接続
-//! - Pi 側が持つ ESP32 peer の session state（`apps/deskcatd`の`serial`）、受理budget
+//! - Pi 側が持つ ESP32 peer の session state（`apps/deskcatd`の`serial`）
 //! - hardwareに依存する値と処理
 //!
 //! # 例
