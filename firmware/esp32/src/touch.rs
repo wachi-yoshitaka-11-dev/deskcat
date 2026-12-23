@@ -24,7 +24,7 @@
 //! - **製品 build（[`StrokeDetector`]）は LCD と `SpiDriver` を共有し、touch を読む。**`X`・`Y`・`Z1` の 3 回の転送で 1 sample で、
 //!   `T_IRQ` は読まず、`TOUCH-IRQ` は取らない。LCD の帯と帯の間（main loop の周回）で読み、帯の途中では読まない（`touch-lcd-14` と同じ）。
 //! - **LCD を描く試験 build（`bringup-display-13`、`face-21` を含む構成）と `no-touch-487` は [`IdleTouch`] を持つ。**LCD と `SpiDriver` を共有し、touch の
-//!   device を足すが、**touch を読まない**（転送しない）。`TOUCH-IRQ` は取らない。
+//!   device を足すが、**touch を読まない。**転送は、作るときに内部参考電圧を off にする 1 回だけである。`TOUCH-IRQ` は取らない。
 //!
 //! 製品 build と LCD を描く試験 build は、`TOUCH-CS` を High に保ち、LCD の転送中に XPT2046 を選ばない。GPIO21 には外部 10 kΩ の
 //! pull-up があり（`gpio-assignment.md`）、High に保つのはその電気的な状態と同じ側である。
@@ -74,6 +74,7 @@ use std::rc::Rc;
 
 use deskcat_core::sensor::touch::{
     decode_12bit, frame, Channel, Sample, TouchConfig, TouchEvent, TouchTracker, FRAME_LEN,
+    REFERENCE_OFF_FRAME,
 };
 use esp_idf_svc::hal::gpio::{Input, InputPin, Output, OutputPin, PinDriver, Pull};
 use esp_idf_svc::hal::spi::config::DriverConfig;
@@ -168,19 +169,27 @@ const STROKE_CONFIG: TouchConfig = match TouchConfig::new(
     Err(_) => panic!("STROKE_* の組み合わせを TouchConfig::new が拒んだ"),
 };
 
-/// 1 回の変換。CS を Low にして 3 byte を転送し、**転送の成否に関わらず** CS を High へ戻す（`crate::display::Ili9341::with_transaction` と同じ）。
+/// 1 回の変換。
 fn convert(
     bus: &mut SpiPort<'static>,
     cs: &mut PinDriver<'static, Output>,
     channel: Channel,
 ) -> Result<u16, EspError> {
-    let tx = frame(channel);
+    exchange(bus, cs, frame(channel)).map(decode_12bit)
+}
+
+/// CS を Low にして 3 byte を転送し、**転送の成否に関わらず** CS を High へ戻す（`crate::display::Ili9341::with_transaction` と同じ）。
+fn exchange(
+    bus: &mut SpiPort<'static>,
+    cs: &mut PinDriver<'static, Output>,
+    tx: [u8; FRAME_LEN],
+) -> Result<[u8; FRAME_LEN], EspError> {
     let mut rx = [0u8; FRAME_LEN];
     cs.set_low()?;
     let result = bus.transfer(&mut rx, &tx);
     let released = cs.set_high();
     match result {
-        Ok(()) => released.map(|()| decode_12bit(rx)),
+        Ok(()) => released.map(|()| rx),
         Err(err) => Err(err),
     }
 }
@@ -435,14 +444,16 @@ pub struct IdleTouch {
     allow(dead_code)
 )]
 impl IdleTouch {
-    /// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、`TOUCH-CS` を High にする。**何も送らない。**
+    /// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、`TOUCH-CS` を High にしてから、[`REFERENCE_OFF_FRAME`] を 1 回送る。
+    /// 送信に失敗したら `Err` を返す。**`Ok` は、XPT2046 が受け取った証拠ではない**（応答で確かめる手段が無い）。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'static>>,
         cs: impl OutputPin + 'static,
     ) -> Result<Self, EspError> {
         let mut cs = PinDriver::output(cs)?;
         cs.set_high()?;
-        let device = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
+        let mut device = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
+        exchange(&mut device, &mut cs, REFERENCE_OFF_FRAME)?;
         Ok(Self {
             _device: device,
             _cs: cs,

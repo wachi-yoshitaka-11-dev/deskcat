@@ -61,6 +61,14 @@ pub const fn frame(channel: Channel) -> [u8; FRAME_LEN] {
     [control_byte(channel), 0, 0]
 }
 
+/// touchを読まないbuildが、起動時に1回だけ送る3 byte。内部参考電圧をoffにするためで、変換の結果は捨てる。
+///
+/// 制御byteは`S`＝1、`A2 A1 A0`＝`000`（TEMP0）、`MODE`＝0、`SER/DFR`＝1、`PD1 PD0`＝`00`。根拠はメーカーのsiteの版
+/// （`docs/hardware/sensor-datasheet-notes.md`の`電源電流`の行の出所）である。TEMP0は`X`・`Y`の駆動がどちらもoffで（12頁の表2。
+/// [`Channel`]の4つは、どれもpanelを駆動する）、`PD1`＝0は参考電圧を、`PD0`＝0は電源投入後の約20 µAを止める（13頁、23頁）。
+/// bitの並びは19頁の表5、`PD`の意味は同頁の表6。
+pub const REFERENCE_OFF_FRAME: [u8; FRAME_LEN] = [0x84, 0, 0];
+
 /// 受け取った3 byteから12 bitの値を取り出す。
 ///
 /// 1 byte目は制御byteの間に`DOUT`が出す値で、読まない。**2 byte目の最上位bitは0で（変換が始まる前の区間）、続く7 bitが`D11`〜`D5`、
@@ -322,6 +330,18 @@ mod tests {
             assert_eq!(b & 0x80, 0x80, "S bit");
             assert_eq!(b & 0x0F, 0, "MODE, SER/DFR, PD1, PD0 are all 0");
         }
+    }
+
+    #[test]
+    fn reference_off_frame_selects_temp0_without_driving_the_panel() {
+        let [control, rest @ ..] = REFERENCE_OFF_FRAME;
+        assert_eq!(control >> 7, 1, "S bit");
+        assert_eq!((control >> 4) & 0b111, 0b000, "A2 A1 A0 = TEMP0");
+        assert_eq!((control >> 3) & 1, 0, "MODE = 12 bit");
+        assert_eq!((control >> 2) & 1, 1, "SER/DFR = single-ended");
+        assert_eq!(control & 0b11, 0b00, "PD1 PD0");
+        // 続く2 byteはclockを出すだけで、開始bit（`S`）を含まない。
+        assert_eq!(rest, [0, 0]);
     }
 
     #[test]
