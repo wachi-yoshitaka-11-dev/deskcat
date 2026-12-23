@@ -15,7 +15,7 @@ Linker: cc (Raspbian 14.2.0-19+rpi1) 14.2.0、GNU ld 2.44
 Board model: Raspberry Pi Zero W Rev 1.1（BCM2835）
 libc: glibc 2.41
 Memory: MemTotal 437156 kB
-Target の確定: raspberry-pi-rust-toolchain.md の8条件をすべて満たした
+Target の確定: raspberry-pi-development-machine-setup.md の8条件をすべて満たした
 Build（-p deskcat-serial）: clean 22 分 24 秒、cache あり 3 秒。
   単一 process の RSS の最大 247364 kB（MemTotal の 56.6%）、OOM なし
 Storage: target/ が約 232 MiB 増えた。toolchain は約 820 MiB。空き約 24.7 GiB（測定前）
