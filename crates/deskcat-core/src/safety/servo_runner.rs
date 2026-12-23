@@ -8,6 +8,12 @@
 //! **時間は[`ServoRunner::poll`]が見る。`tick`では見ない。**`tick`は、間引きや目標なしで早く戻るためである。
 //! 休みはPi sessionが替わっても消えない（このmoduleはsessionを知らない）。
 //! 時間の上限が効かない場合は[`crate::safety::run_gate`]のmodule docが持つ。
+//!
+//! # 動き出しで、速度の制限が効かない場合
+//!
+//! 次の動きは、最後に出した位置から始める。**休みの間（出力が無い）に首が手などで動かされていても、分からない。**
+//! そのときは最初の出力で、`Limiter`の速度・加速度の制限を受けずに、最後に出した位置へ戻りうる。
+//! 開放loopでは防げないので、出力を有効にする前に、起きてよいかを判断する。
 
 use crate::safety::{
     Applied, CommandSource, Drive, LimiterCounters, MotionPlan, MotionRequest, MotionSink,
