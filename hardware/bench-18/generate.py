@@ -164,8 +164,8 @@ def run_checks():
     # - P5〜P9 の節点（N2 か N3 か）は、順が戻らない限り、N2 と N3 の分け目がどこにあっても
     #   拾えない（例：P7 を N3、P8 を N2、P5・P6・P7 をまとめて N3 にしても、誤りは0件）。
     #   名前で節点が決まるのは、その両側の P4（N2）と P10（N3）だけだからである。
-    if len(ids) != len(PROBES):
-        errors.append("点の識別子が重複している")
+    if [p for p, _, _ in PROBES] != [f"P{i}" for i in range(1, 15)]:
+        errors.append("点の識別子が P1〜P14 の順にそろっていない")
     for pid, name, n in PROBES:
         if name in point_net and point_net[name] != n:
             errors.append(f"{pid}: 節点が節点の表と違う（{n}、表では {point_net[name]}）")
