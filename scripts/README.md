@@ -59,11 +59,6 @@ bot／noreply形式のmailboxを例外とする。接尾辞だけがbot形のmai
 
 `hooks/`配下はClaude Codeのhookである。一覧は`.claude/settings.json`、動きと限界は各fileのdocstring、止まったときの手順は[CONTRIBUTINGの「止まったときにどうするか」](../CONTRIBUTING.md#止まったときにどうするか)が持つ。
 
-docstringに無い前提と限界:
-
-- `issue_checklist.py`には、認証済みの`gh`が要る。
-- 入力を`hooks/hook_input.py`でUTF-8と明示して読むのは、`hooks/review_record.py`、`hooks/gh_metadata_guard.py`、`hooks/git_hook_bypass_guard.py`、`hooks/top_checkout_guard.py`だけである。
-
 ## 実行環境の前提
 
 **Python 3の標準ライブラリだけ**を前提とする（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
@@ -79,16 +74,8 @@ python3 scripts/prepare_pages.py
 python3 -m unittest discover --start-directory scripts --pattern "test_*.py" --verbose
 ```
 
-`validate_pages_output.py`は生成済みの`_site/`を対象とするため、localで実行するにはJekyll build
-（Ruby、Jekyll、GitHub Pages gem）が必要である。用意しない端末では、出力検査はPull RequestのCIに任せる。
-
-```bash
-jekyll build --source .pages-src --destination _site
-python3 scripts/validate_pages_output.py --site-root ./_site
-```
-
-CIのPages buildは`actions/jekyll-build-pages`が内部のGemfileで実行し、localのbuild環境とは一致しない。
-**localの成功をCIの成功の根拠にしない。**
+生成済みの`_site/`の検査は[GitHub Pages公開](../docs/runbooks/github-pages-publishing.md#ローカルで可能なcheck)が持つ。
+CIのPages buildの環境はlocalと一致しないので、**localの成功をCIの成功の根拠にしない。**
 
 ## 公開物のscan範囲
 
