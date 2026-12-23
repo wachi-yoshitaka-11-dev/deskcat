@@ -112,7 +112,7 @@ PROBES = [
 # ESP32 から出る2本（`hardware/breadboard-rebuild/wiring-table.md` の X4・X5。段0のまま）
 ESP_LINES = [
     ("X4", "B1 D7", "servo の plug の黄（段1。窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ）", "SERVO_SIG", "黄"),
-    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) の後に外し、(C) の4つの読みで GND を共通にしてよいと判断した後につなぐ（servo-safety-limits.md の小節1・9）", "GND", "黒"),
+    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の段1でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節1・9）", "GND", "黒"),
 ]
 
 
