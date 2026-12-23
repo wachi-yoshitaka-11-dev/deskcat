@@ -27,6 +27,7 @@ pub struct PlanRequest {
 ///
 /// **`speed`は範囲を検査するだけで、動きの速さを変えない。**速さは`Limiter`と点の列が決める。
 /// ACKが成功でも、`speed`の値で速さは変わらない。
+/// ここでの拒否は`sink`へ届く前なので、[`LimiterCounters`]には数えない。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlayLimits {
     speed_max: f32,

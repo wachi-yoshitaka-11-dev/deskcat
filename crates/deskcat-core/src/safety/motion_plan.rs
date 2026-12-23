@@ -72,13 +72,16 @@ impl MotionPlan {
 
     /// 動き出す前に、列の全部を確かめる。`from`は最後に指令した位置。
     ///
+    /// 変化は点と点の間で測る。前の点へ着く前に次の点へ移れば、実際の位置からの変化はこれより大きくなりうる
+    /// （そのときも、`Limiter::step`の1 stepごとの制限は効く）。
+    ///
     /// # Errors
     ///
     /// - `repeat`が0（[`Rejection::PlayOutOfRange`]）
     /// - hard boundの外の点（[`Rejection::TargetOutOfHardRange`]）
     /// - 前の点（最初の点は`from`）からの変化が`単一commandの最大変化量`を超える点
     ///   （[`Rejection::CommandDeltaTooLarge`]）。2回以上繰り返すなら、最後から最初へ戻る変化も見る
-    /// - 全体の時間が上限**以上**（[`Rejection::RunTooLong`]）。普通の終わりが、必ず上限より前に来るようにする
+    /// - 全体の時間が上限**以上**（[`Rejection::RunTooLong`]）。列の終わりが、必ず上限より前に来るようにする
     pub fn check(
         self,
         from: f32,

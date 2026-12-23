@@ -146,16 +146,16 @@ impl<P: ServoPort> ServoRunner<P> {
         let Some(playing) = self.playing else {
             return expired.then(|| self.end(RunEnd::Completed));
         };
+        let index = playing.index.saturating_add(1);
+        let next = playing.plan.point(index, playing.repeat);
+        // 上限より前に終わる列でも、`poll`が遅れると、上限を過ぎてから終わりに気づく。それは時間切れに数えない。
+        if next.is_none() && elapsed >= playing.point_ends_ms {
+            return Some(self.end(RunEnd::Completed));
+        }
         if expired {
             return Some(self.end(RunEnd::TimeLimit));
         }
-        if elapsed < playing.point_ends_ms {
-            return None;
-        }
-        let index = playing.index.saturating_add(1);
-        let Some(point) = playing.plan.point(index, playing.repeat) else {
-            return Some(self.end(RunEnd::Completed));
-        };
+        let point = next.filter(|_| elapsed >= playing.point_ends_ms)?;
         let request = MotionRequest {
             name: playing.plan.name(),
             target: point.target,
@@ -263,6 +263,8 @@ impl<P: ServoPort> ServoRunner<P> {
     }
 }
 
+/// 動いている間、休みの間、戻さない停止の後は、指令の値を見ずに[`Rejection::Busy`]で拒む
+/// （変化の合計は、止まっている位置からしか測れない）。
 impl<P: ServoPort> MotionSink for ServoRunner<P> {
     /// 1点の指示。時間の上限まで動いて止まる。
     fn admit(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {

@@ -129,8 +129,7 @@ fn every_transition_after_a_motion_was_admitted_calls_stop() {
 
 /// 止めた後の`play_motion`は、出力の口の`admit`が`Busy`で拒む。
 ///
-/// **fakeの約束を確かめるだけである。**firmwareの`ServoPath::admit`が`stop`の後に`Busy`を返すことは、
-/// このtestでは確かめていない。
+/// **fakeの約束を確かめるだけである。**`ServoRunner`が`stop`の後に`Busy`を返すことは`safety_servo_runner.rs`が確かめる。
 #[test]
 fn after_the_stop_a_new_motion_is_refused_by_the_drive() {
     let mut dispatch = dispatch();

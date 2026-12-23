@@ -14,6 +14,7 @@
 //!   task watchdogのresetまで（実測で約5秒）続きうる。
 //! - 切れるのは、上限に達した後の最初の[`RunGate::poll`]である。main loopの1周と、出力を止める呼び出しの
 //!   待ち（firmwareの`servo.rs`のmodule doc）の分だけ、上限より長くなる。値を決めるときに見込む。
+//! - **止めるのはpulseだけである。**pulseを止めても、servoが駆動を止める保証は無い（firmwareの`Sg90::stop`のdoc）。
 //!
 //! # 時刻
 //!

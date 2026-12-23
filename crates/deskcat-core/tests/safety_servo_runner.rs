@@ -209,6 +209,19 @@ fn a_late_loop_moves_one_point_at_a_time_and_the_limit_cuts_the_rest() {
     assert_eq!(port.targets, [10.0, 0.0], "no point is skipped");
 }
 
+/// 列は上限の前に終わるが、`poll`が上限の後に来た。
+#[test]
+fn a_finished_plan_seen_after_the_limit_is_not_a_time_stop() {
+    static ALMOST: [Waypoint; 1] = [at(5.0, TEST_ON_MS - 1)];
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&ALMOST, 1)), Ok(()));
+    assert_eq!(runner.poll(1090), None);
+    assert_eq!(runner.poll(1110), Some(ended(RunEnd::Completed)));
+    assert_eq!(runner.time_stops(), 0);
+    assert_eq!(port.stops, 1);
+}
+
 #[test]
 fn the_limit_works_without_any_tick() {
     let mut port = FakePort::new();
