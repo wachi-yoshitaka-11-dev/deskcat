@@ -238,6 +238,64 @@ fn a_plan_cut_near_its_far_end_can_start_again() {
     }
 }
 
+/// 目標を行き過ぎた所で切れると、端が上限ちょうどの列は断られ続ける。端に余裕を見た列は始め直せる。
+#[test]
+fn a_plan_cut_past_its_far_end_needs_a_margin_to_start_again() {
+    static NO_MARGIN: [Waypoint; 3] = [at(0.0, 18), at(20.0, 18), at(0.0, 18)];
+    static MARGIN: [Waypoint; 3] = [at(0.0, 18), at(19.0, 18), at(0.0, 18)];
+    for (points, stopped_at, again) in [
+        (
+            &NO_MARGIN,
+            20.5,
+            Err::<(), _>(Rejection::CommandDeltaTooLarge),
+        ),
+        (&MARGIN, 19.5, Ok(())),
+    ] {
+        let mut port = FakePort::new();
+        port.stopped_at = Some(stopped_at);
+        let mut runner = ready(&mut port);
+        assert_eq!(runner.admit_plan(&plan(points, 1)), Ok(()));
+        assert_eq!(runner.poll(1018), None);
+        assert_eq!(runner.poll(1100), Some(ended(RunEnd::TimeLimit)));
+        rest(&mut runner, 1101);
+        assert_eq!(runner.admit_plan(&plan(points, 1)), again);
+        if again.is_err() {
+            rest(&mut runner, 2000);
+            assert_eq!(runner.admit_plan(&plan(points, 1)), again, "stays refused");
+        }
+    }
+}
+
+/// debugの1点で列の外へ動かすと、列は断られ続ける。debugの1点で内へ戻せば始められる。
+#[test]
+fn a_plan_refused_after_single_targets_starts_once_a_single_target_returns() {
+    // 最初の点は0なので、30からは30離れる。
+    static FROM_CENTRE: [Waypoint; 3] = [at(0.0, 18), at(10.0, 18), at(0.0, 18)];
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    let mut now = 1000;
+    for target in [20.0, 30.0] {
+        assert_eq!(runner.admit(&point(target)), Ok(()));
+        now += 100;
+        assert_eq!(runner.poll(now), Some(ended(RunEnd::Completed)));
+        rest(&mut runner, now + 1);
+        now += 301;
+    }
+    for _ in 0..2 {
+        assert_eq!(
+            runner.admit_plan(&plan(&FROM_CENTRE, 1)),
+            Err(Rejection::CommandDeltaTooLarge)
+        );
+        rest(&mut runner, now + 1);
+        now += 301;
+    }
+    assert_eq!(runner.admit(&point(15.0)), Ok(()));
+    now += 100;
+    assert_eq!(runner.poll(now), Some(ended(RunEnd::Completed)));
+    rest(&mut runner, now + 1);
+    assert_eq!(runner.admit_plan(&plan(&FROM_CENTRE, 1)), Ok(()));
+}
+
 /// 列は上限の前に終わるが、`poll`が上限の後に来た。
 #[test]
 fn a_finished_plan_seen_after_the_limit_is_not_a_time_stop() {
