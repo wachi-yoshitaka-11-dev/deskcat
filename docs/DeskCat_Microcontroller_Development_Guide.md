@@ -81,8 +81,8 @@
 実測値を[GPIO Assignment](hardware/gpio-assignment.md)へ記録したあとに接続してよいのは、
 **アクチュエータ以外の負荷だけ**である。
 
-**サーボの電源線と信号線は、ゲート B を満たすまで接続も通電もしない。**例外は、Servo Safety Limits の
-[測定のための駆動](hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)だけで、その条件に従う。
+**サーボの電源線と信号線は、ゲート B を満たすまで接続も通電もしない。**例外は、ゲート A が不合格の間も含めて、
+Servo Safety Limits の[測定のための駆動](hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)だけで、その条件に従う。
 
 **ゲート B: サーボ電源投入と初回動作（step 9）**
 
