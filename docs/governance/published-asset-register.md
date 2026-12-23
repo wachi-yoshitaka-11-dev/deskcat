@@ -42,7 +42,6 @@ Assetを追加する前に、次をすべて満たす。
 | 作成方法 | repository所有者がChatGPTを用いて生成し、1254 x 1254から720 x 720へ縮小 |
 | 確認日 | 2026-07-29 |
 | SHA-256 | `615063ED60596F55066D602E1C44ACFB46D6D3103B9D234AEB8170E864FBB5B2` |
-| 寸法・size | 720 x 720、77,305 bytes |
 
 ### `pages/assets/deskcat-paw.svg`
 
@@ -52,7 +51,6 @@ Assetを追加する前に、次をすべて満たす。
 | 作成方法 | repository所有者がconcept image（mugとnotebookに描かれた肉球）を基に、幾何形状だけで作図 |
 | 確認日 | 2026-08-21 |
 | SHA-256 | 記録しない。text assetであり内容はdiff reviewとscanの対象 |
-| 寸法・size | viewBox 24 x 24、1 KiB未満 |
 
 ### `pages/assets/deskcat-paw-tile.svg`
 
@@ -62,7 +60,6 @@ Assetを追加する前に、次をすべて満たす。
 | 作成方法 | repository所有者が`deskcat-paw.svg`の肉球を、720 x 720のtileの中へ90個、seed `20260823`の擬似乱数で位置・角度・大きさを変えて配置した。**新しい図形は描いていない**（`deskcat-paw.svg`の派生） |
 | 確認日 | 2026-08-23 |
 | SHA-256 | 記録しない。text assetであり内容はdiff reviewとscanの対象 |
-| 寸法・size | viewBox 720 x 720、約8 KiB |
 
 ### `favicon.ico`
 
@@ -72,4 +69,3 @@ Assetを追加する前に、次をすべて満たす。
 | 作成方法 | repository所有者が`pages/assets/deskcat-concept.jpg`の猫顔を32 x 32と16 x 16のpixel artへ落とし（concept imageの派生）、`scripts/prepare_pages.py`が`FAVICON_ART_32`／`FAVICON_ART_16`からICOを組み立てる |
 | 確認日 | 2026-08-21 |
 | SHA-256 | 記録しない。正本はsourceのASCII artであり、内容はdiff reviewで読める。形式と寸法は`scripts/test_pages_guards.py`が検証する |
-| 寸法・size | 32 x 32と16 x 16の2枚、5,430 bytes |
