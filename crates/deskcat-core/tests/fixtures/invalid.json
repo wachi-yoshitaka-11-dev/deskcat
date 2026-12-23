@@ -153,7 +153,7 @@
       "name": "hello_reason_not_in_enum",
       "line": "{\"v\":1,\"sid\":90312,\"id\":1,\"ts_ms\":40,\"type\":\"hello\",\"payload\":{\"host\":\"deskcatd\",\"version\":\"0.1.0\",\"reason\":\"reboot\"}}\n",
       "expect_error": "invalid_payload",
-      "note": "§12: payloadが不正な`hello`（`reason`が列挙外）はinvalid_payload。"
+      "note": "§7: payloadが不正な`hello`（`reason`が列挙外）はinvalid_payload。"
     },
     {
       "name": "hello_missing_reason",

@@ -2259,8 +2259,8 @@ mod peer_protocol {
         assert_eq!(peer.counters().unmatched_acks, 0);
     }
 
-    /// `hello`は自動で再送しない（`PROTO-TBD-011`が決まるまで）。ACK timeoutを過ぎても、
-    /// `retry_due_requests`は`hello`を送り直さず、取り下げもしない。
+    /// ACK timeoutを過ぎても、`retry_due_requests`は`hello`を送り直さず、取り下げもしない
+    /// （再送は`deskcatd::daemon`が持つ）。
     #[test]
     fn a_hello_is_not_retried_by_retry_due_requests() {
         let mut peer = PeerSession::new();

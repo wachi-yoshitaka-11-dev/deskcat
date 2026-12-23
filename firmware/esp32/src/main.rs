@@ -34,7 +34,7 @@
 //!   白の表示（Piからの受信の見張りが生きている間は点灯、それ以外は点滅）と、`set_expression`で
 //!   `happy`を受理したときの赤の1秒点灯を行う。`bringup-led-514` feature付きbuildは、その前に点灯試験
 //!   （赤→白→両方）を行う。このfeatureは`bringup-display-13`とも組み合わせられる（pinが重ならない）。
-//!   **実機で動かした記録は、点灯試験用のbuildだけである。**
+//!   製品buildの表示を実機で確かめたかは、[README](../README.md)の「現在の状態」が持つ。
 //!
 //! # buildの構成
 //!
@@ -135,9 +135,8 @@
 //!
 //! # `DISP-01`のbring-upを有効にする手順
 //!
-//! この節は`bringup-display-13`を使う試験の通電条件を扱う。製品buildの通電条件は、
-//! `docs/hardware/power-budget.md`の`製品build（featureなし）の通電の条件`節が持つ。`no-touch-487`を付けた製品buildは、
-//! 同書の`touchを読まない製品build（no-touch-487）の通電の条件`節が持つ。
+//! この節は`bringup-display-13`を使う試験の手順を扱う。**どのbuildも、通電の可否は
+//! [README](../README.md)の「build構成と通電」の表が持つ。**
 //! `run_display_bringup`は、二つの給電経路のいずれかで使う。一つは電流制限つき外部3.3 V
 //! 電源（段階B-2b）を使った`DISP-01`（MSP2807）の初回通電である。**この段階B-2bが要求する「設定する
 //! 電流制限値の上限を決めるためのmodule側の安全な上限」は未解決である**

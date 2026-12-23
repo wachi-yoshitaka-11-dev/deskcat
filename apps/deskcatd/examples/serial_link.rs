@@ -40,7 +40,7 @@
 //! **3が成り立つのは、ESP32がこの実行体の`hello`を受理し、その後に再起動していない場合だけである。**
 //! それ以外では、ESP32は`get_status`を`stale_session`で拒否し、`status`を返さない
 //! （`deskcat_core::protocol::PiSession::handle_get_status`）。`hello`がESP32へ届かなかった
-//! 場合が当たる（この実行体は同一port内で`hello`のACK timeout再送をしない。`PROTO-TBD-011`）。
+//! 場合が当たる（この実行体は同一port内で`hello`のACK timeout再送をしない）。
 //! 仕様は、Piが`stale_session`を受けたらprocessを終えて起動し直すと定める（仕様の「Piが再起動した場合」）。この場合は実行体を起動し直す。
 //! ESP32が再起動して`sid`が変わった場合も同じである（logに出し、link probeのACKが得られずに止まる）。
 //!
@@ -1181,7 +1181,7 @@ fn pump_until_break(
         {
             // ACK timeoutした`ping`／`get_status`を同じ`id`で送り直す（仕様の「Retryとduplicate処理」）。対象は`get_status`と、
             // `--ping-count`を付けたときの`ping`である。`hello`は対象外
-            // （`PROTO-TBD-011`。`OutstandingKind::Hello`のdoc参照）。
+            // （`OutstandingKind::Hello`のdoc参照）。
             let retries = retry_due_requests(session, peer, uptime_ms(started));
             log_retries(&retries);
             if monitoring.motion.is_none()

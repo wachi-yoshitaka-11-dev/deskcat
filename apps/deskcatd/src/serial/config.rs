@@ -106,7 +106,7 @@ impl SerialConfig {
 
     /// 送信queue容量の暫定既定値。
     ///
-    /// **正本は`PROTO-TBD-012`（応答の送出上限と保留table）であり、負荷試験待ちである。**
+    /// **正本は`PROTO-TBD-012`（応答の送出上限）であり、負荷試験待ちである。**
     /// この値は「上限が存在する」という性質を満たすための暫定値であって、
     /// 測定に基づく確定値ではない。
     pub const DEFAULT_OUTBOX_CAPACITY: NonZeroUsize = NonZeroUsize::new(32).expect("32は0ではない");
@@ -315,7 +315,7 @@ mod tests {
     use super::RetryPolicy;
 
     /// `max_retries`は仕様の「Retryとduplicate処理」のDraft 2 policy（「ACKが必要なcommandはtimeout後に
-    /// 1回retryする」）が確定した値であり、`PROTO-TBD-011`（`hello`専用）待ちの
+    /// 1回retryする」）が確定した値であり、`PROTO-TBD-012`（`hello`の再送）待ちの
     /// 暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
     #[test]
     fn provisional_max_retries_matches_the_confirmed_protocol_value() {

@@ -255,7 +255,7 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 ///
 /// # 容量の根拠
 ///
-/// `main()`のloopは、次の締切（heartbeat／health snapshot／`boot`再送）までの
+/// `main()`のloopは、次の締切（heartbeat、health snapshotなど）までの
 /// 残り時間を`UartDriver::read`のtimeoutへ渡す（`sleep_ms_until`の代わり）。
 /// interrupt駆動のring bufferはこの待ちの間もhardware FIFOから継続的に吸い上げる
 /// ため、**待ち時間の長さ（heartbeatの`1_000` msなど）そのものはring buffer容量に

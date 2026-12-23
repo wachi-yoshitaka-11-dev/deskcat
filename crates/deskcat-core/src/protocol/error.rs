@@ -31,7 +31,7 @@ pub enum ErrorCode {
     /// duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた
     /// 最大の`id`以下のときに返す（再実行しない）。
     DuplicateExpired,
-    /// 単位時間あたりの受理上限、session遷移budget／cooldownを超過。
+    /// 単位時間あたりの受理上限、またはservoの秒あたりの受理command数を超過。
     RateLimited,
     /// 現在のsessionとして承認されていない`sid`のmessageを受信した。
     StaleSession,
