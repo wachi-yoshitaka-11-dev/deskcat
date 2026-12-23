@@ -200,12 +200,16 @@ impl ServoPort for &mut FakePort {
 
 type Runner<'a> = ServoRunner<&'a mut FakePort>;
 
+fn runner_with(port: &mut FakePort, max_on_ms: u32, min_rest_ms: u32) -> Runner<'_> {
+    let run = RunLimits::new(max_on_ms, min_rest_ms).expect("test run limits");
+    ServoRunner::new(port, run)
+        .ok()
+        .expect("the limit is long enough to output")
+}
+
 /// 時刻1000で休みが済んでいるrunner。
 fn ready(port: &mut FakePort) -> Runner<'_> {
-    let mut runner = ServoRunner::new(
-        port,
-        RunLimits::new(TEST_ON_MS, TEST_REST_MS).expect("test run limits"),
-    );
+    let mut runner = runner_with(port, TEST_ON_MS, TEST_REST_MS);
     rest(&mut runner, 700);
     runner
 }
@@ -330,10 +334,7 @@ fn a_plan_can_start_again_wherever_it_normally_ends() {
         let points: &'static [Waypoint] = Box::leak(Box::new([at(0.0, 20), at(15.0, dwell_ms)]));
         let mut port = FakePort::new();
         port.simulate = true;
-        let mut runner = ServoRunner::new(
-            &mut port,
-            RunLimits::new(5000, TEST_REST_MS).expect("test run limits"),
-        );
+        let mut runner = runner_with(&mut port, 5000, TEST_REST_MS);
         rest(&mut runner, 700);
         assert_eq!(runner.admit_plan(&plan(points, 1)), Ok(()));
         let mut now = 1000;
@@ -434,7 +435,7 @@ fn the_limit_ends_a_motion_that_never_reached_the_output() {
             }
             assert_eq!(end_at(&mut runner, 1061), Some(ended(RunEnd::TimeLimit)));
             assert_eq!(runner.time_stops(), 1);
-            assert!(port.outputs.is_empty());
+            assert_eq!(port.outputs.len(), 0);
             assert_eq!(port.stops, 1);
         }
     }
@@ -539,10 +540,7 @@ fn a_new_session_stops_only_after_a_motion_and_never_shortens_the_rest() {
 
     // 一度も動いていなければ止めない。起動の休みも消えない。
     let mut port = FakePort::new();
-    let mut runner = ServoRunner::new(
-        &mut port,
-        RunLimits::new(TEST_ON_MS, TEST_REST_MS).expect("test run limits"),
-    );
+    let mut runner = runner_with(&mut port, TEST_ON_MS, TEST_REST_MS);
     assert_eq!(runner.poll(700), None);
     let admitted = runner.has_admitted();
     assert!(stop_on_new_session(&mut dispatch, &mut runner, Some(1), admitted).is_none());
@@ -729,8 +727,8 @@ fn a_stall_never_hides_a_missing_output_or_stretches_the_limit() {
     for stall_at in 1000..1100 {
         for stall_ms in [1, 7, 30, 60, 145, 3000] {
             let mut port = slow_port();
-            let step = |now| if now == stall_at { stall_ms } else { 1 };
-            let (ended_at, (reason, stop), outputs) = play_out(&mut port, start_brief, step);
+            let advance = |now| if now == stall_at { stall_ms } else { 1 };
+            let (ended_at, (reason, stop), outputs) = play_out(&mut port, start_brief, advance);
             let case = format!("stall_at={stall_at} stall_ms={stall_ms}");
             assert_eq!(stop, Ok(()), "{case}");
             // 最初の点（1.0）より前に、最後の点（0.0）は出ない。
@@ -797,13 +795,98 @@ fn a_fail_safe_stop_is_immediate_in_every_stage() {
     }
 }
 
-/// 上限が、出力を待つ分と終わりの待ちに足りなければ、1点の指示も受けない。
+/// 終わり待ちの間に通信断か停止の失敗が来ても、待たずに止め、休みが過ぎても戻らない。
 #[test]
-fn a_single_target_that_cannot_fit_in_the_limit_is_refused() {
+fn a_fault_while_settling_stops_at_once_and_is_never_released() {
+    for link_lost in [true, false] {
+        let mut port = slow_port();
+        port.fail_stops = u32::from(!link_lost);
+        let mut runner = ready(&mut port);
+        let mut watch = LinkWatch::new(Some(30));
+        watch.note_rx(1000);
+        start_brief(&mut runner);
+        for now in 1001..=1029 {
+            assert_eq!(runner.poll(now), None);
+            tick(&mut runner);
+        }
+        assert_eq!(runner.poll(1030), None, "still settling");
+        if link_lost {
+            assert_eq!(
+                fail_safe_on_loss(&mut watch, &mut runner, 1030),
+                Some(Ok(()))
+            );
+        } else {
+            assert_eq!(runner.stop(), Err("stop failed"));
+            assert!(runner.stop_pending());
+            assert_eq!(runner.stop(), Ok(()));
+        }
+        assert!(runner.is_latched());
+        rest(&mut runner, 2000);
+        assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
+    }
+}
+
+/// main loopが遅れて、上限の手前の区切り（1060）を飛び越えたら、次の点は出力せず、上限までに止まる。
+#[test]
+fn a_loop_that_jumps_past_the_cut_off_outputs_nothing_more() {
+    // 最後の出力の時刻と、止まる時刻（出力の後40か、上限の早い方。もう過ぎていれば、すぐ）。
+    for (last_output, resumes_at, ends_at) in [
+        (None, 1070, 1070),
+        (Some(1002), 1061, 1061),
+        (Some(1050), 1070, 1090),
+    ] {
+        let mut port = slow_port();
+        port.decimator = None;
+        let mut runner = ready(&mut port);
+        start_brief(&mut runner);
+        if let Some(at) = last_output {
+            assert_eq!(runner.poll(at), None);
+            assert!(tick(&mut runner));
+        }
+        let mut now = resumes_at;
+        let end = loop {
+            if let Some(end) = end_at(&mut runner, now) {
+                break end;
+            }
+            assert!(!tick(&mut runner), "now={now}");
+            now += 1;
+        };
+        assert_eq!((now, end), (ends_at, ended(RunEnd::TimeLimit)));
+        assert_eq!(port.outputs.len(), usize::from(last_output.is_some()));
+    }
+}
+
+/// 点が替わった後、間引きで出力しない周が続いても、その点の時間は始まらない。
+#[test]
+fn a_point_does_not_start_until_it_is_output() {
     let mut port = slow_port();
-    port.timing.settle_ms = TEST_ON_MS;
-    let mut runner = ready(&mut port);
-    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::RunTooLong));
-    assert_eq!(runner.counters().rejected_out_of_range, 1);
-    assert!(!runner.is_running());
+    port.decimator = OutputDecimator::new(20);
+    let mut runner = runner_with(&mut port, 1000, TEST_REST_MS);
+    rest(&mut runner, 700);
+    start_brief(&mut runner);
+    let mut outputs = Vec::new();
+    let mut now = 1000;
+    let end = loop {
+        now += 1;
+        if let Some(end) = end_at(&mut runner, now) {
+            break end;
+        }
+        if tick(&mut runner) {
+            outputs.push(now);
+        }
+    };
+    // 最初の点の時間（5）は1025に過ぎるが、次の点が出るのは1040である。そこから5で終わり、40待つ。
+    assert_eq!(outputs, [1020, 1040]);
+    assert_eq!((now, end), (1080, ended(RunEnd::Completed)));
+    assert_eq!(port.targets, [1.0, 0.0]);
+}
+
+/// 上限が、出力を待つ分と終わりの待ち（2×10 + 40）以下なら、作れない。
+#[test]
+fn a_limit_too_short_to_output_cannot_be_built() {
+    for (max_on_ms, is_ok) in [(40, false), (60, false), (61, true)] {
+        let mut port = slow_port();
+        let run = RunLimits::new(max_on_ms, TEST_REST_MS).expect("test run limits");
+        assert_eq!(ServoRunner::new(&mut port, run).is_ok(), is_ok);
+    }
 }

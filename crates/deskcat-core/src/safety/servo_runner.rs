@@ -209,8 +209,16 @@ pub struct ServoRunner<P> {
 
 impl<P: ServoPort> ServoRunner<P> {
     /// 出力を始めていない口から作る。最初の動きは、休みの後である。
-    pub fn new(port: P, run: RunLimits) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// 時間の上限が、1点を出力して落ち着くまでの時間（[`OutputTiming::overhead_ms`]）**以下**。口を返す。
+    /// 一度も出力しないまま終わる動きを作らせない。
+    pub fn new(port: P, run: RunLimits) -> Result<Self, P> {
+        if port.timing().overhead_ms(1) >= u64::from(run.max_on_ms()) {
+            return Err(port);
+        }
+        Ok(Self {
             port,
             run,
             gate: RunGate::new(run),
@@ -222,7 +230,7 @@ impl<P: ServoPort> ServoRunner<P> {
             late_ends: 0,
             resume_failures: 0,
             has_admitted: false,
-        }
+        })
     }
 
     /// main loopの1周ごとに、指令と[`Drive::tick`]の前に、同じ時刻で呼ぶ。段階を進め、終わったら止める。
@@ -379,10 +387,6 @@ impl<P: ServoPort> MotionSink for ServoRunner<P> {
     fn admit(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {
         if !self.gate.is_ready() {
             return Err(Rejection::Busy);
-        }
-        if self.port.timing().overhead_ms(1) >= u64::from(self.run.max_on_ms()) {
-            self.carried.record_rejection(Rejection::RunTooLong);
-            return Err(Rejection::RunTooLong);
         }
         let from = self.port.last_position();
         if let Err(rejection) = check_command_delta(from, request.target, &self.port.limits()) {
