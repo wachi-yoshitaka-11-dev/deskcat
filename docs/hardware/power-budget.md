@@ -52,7 +52,7 @@ M-12001（5 V／3 A、単一入力）
 | **C** | `M-12001`を端子台で受け、`PROT-OC-01`・`PROT-RP-01`の後の分岐点からPi・ESP32・センサへ給電する。MSP2807はつながない（[#556](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556)） | 端子台・Piへの給電cable・`PROT-OC-01`・`PROT-RP-01`・大電流経路の線材がそろい、`経路部品と定格`に未確定が無く、`記録するtrip動作`があり、ingressで測れるまで行わない |
 
 - Piの5 V GPIO pinから、ほかへ配らない。
-- servoの電流をPiのconnectorとPCB traceに通さない。servoをつなぐ前に、端子台で受ける構成（`経路部品と定格`、`ESP32の給電経路`）へ移す。分岐は`PROT-OC-01`・`PROT-RP-01`の後だけで行い、保護部品より手前で分けない。PiのUSB OTG portは、Piへの給電に使わない。
+- servoの電流をPiのconnectorとPCB traceに通さない。はんだ付け後の構成では、servoをつなぐ前に、端子台で受ける構成（`経路部品と定格`、`ESP32の給電経路`）へ移す。はんだ付けより前の確認は`サーボ試験`の節による。分岐は`PROT-OC-01`・`PROT-RP-01`の後だけで行い、保護部品より手前で分けない。PiのUSB OTG portは、Piへの給電に使わない。
 
 **検証の構成の扱い。**段階AとB-1（ESP32に周辺moduleをつながない）を同時に行い、PiとESP32の間をUARTの信号線2本とGNDだけでつなぐ。段階Aの「GPIOへ何もつながない」の例外は、この3本だけである。
 
