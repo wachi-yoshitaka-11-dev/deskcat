@@ -456,12 +456,12 @@ Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown
 
 | 事象 | Code |
 |---|---|
+| 改行を含むlineが最大長を超過。**相手へ返さない**（§8の手順6）。送信側は、送る前に自分で拒む | `line_too_long` |
 | top-level typeが不正、envelope必須fieldの欠落、envelope数値が宣言幅・符号・整数性を満たさない、`payload`がobjectでない | `invalid_envelope` |
 | `v`が未対応 | `unsupported_version` |
 | `type`が未知 | `unknown_type` |
 | type固有payloadの必須field欠落・型違い・列挙外の値（例: `reason`が`startup`／`port_reopen`／`resync`以外） | `invalid_payload` |
 | 上限のある値が範囲外（string byte長の超過など） | `out_of_range` |
-| 改行を含むlineが最大長を超過。**相手へ返さない**（§8の手順6）。送信側は、送る前に自分で拒む | `line_too_long` |
 
 判定は§8の手順どおりこの表の上から順に行い、**先に落ちたものが返るcodeを決める。**
 
