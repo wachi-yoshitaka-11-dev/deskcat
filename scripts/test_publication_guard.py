@@ -641,6 +641,85 @@ class PublicationEntrypoints(unittest.TestCase):
                 with self.subTest(command=command.replace(value, "VALUE")):
                     self.assertEqual(self._hook(command).stdout, "")
 
+    def test_claude_hook_scans_decoded_text(self):
+        """escape を戻した文と、行の途中の `token` の値も走査する。値が無ければ通す。"""
+        token = "token" + ": " + "x" * 12
+        address = private_address()
+        emoji = chr(0x1F600)
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "body.txt"
+            body.write_text("safe")
+            payload = Path(directory) / "payload.json"
+            post = f"gh issue comment 5 --body-file {body}"
+            for text, denied in ((token, True), (f"done {emoji} tokens", False)):
+                for command in (f'echo "{text}" > {body} ; {post}', f"echo {text} > {body} && {post}",
+                                f"printf 'safe\\n{text}\\n' > {body}\n{post}",
+                                f"cat > {body} <<'EOF'\nsafe {text}\nEOF\n{post}"):
+                    with self.subTest(command=command.replace(token, "VALUE")):
+                        result = self._hook(command)
+                        self.assertNotIn(token, result.stdout + result.stderr)
+                        self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
+                        if not denied:
+                            self.assertEqual(result.stdout, "")
+            escaped = "".join(f"\\u{ord(char):04x}" for char in address)
+            query = 'mutation { sample(body: "safe\\n%s") }'
+            cases = ((json.dumps({"body": token}), True), (json.dumps({"body": "safe\n" + token}), True),
+                     (json.dumps({"items": [{"body": "safe\r\n" + token}]}), True),
+                     ('{"body": "' + escaped + '"}', True), (json.dumps({"query": query % token}), True),
+                     (json.dumps({"body": f"safe\n{emoji} tokens \\d"}), False),
+                     (json.dumps({"query": query % "safe"}), False), ("safe", False))
+            for text, denied in cases:
+                payload.write_text(text)
+                for command in (f"gh api sample --input {payload}", f"gh api sample --input={payload}"):
+                    with self.subTest(text=text.replace(token, "VALUE"), command=command):
+                        result = self._hook(command)
+                        self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
+                        if not denied:
+                            self.assertEqual(result.stdout, "")
+            for text, denied in ((query % token, True), (query % "safe", False)):
+                payload.write_text(text)
+                for command in (f"gh api graphql -f query='{text}'", f"gh api graphql -F query=@{payload}"):
+                    with self.subTest(command=command.replace(token, "VALUE")):
+                        self.assertEqual('"permissionDecision": "deny"' in self._hook(command).stdout, denied)
+
+    def test_claude_hook_asks_about_content_it_does_not_read(self):
+        """中身を読まない file、引数に無い題名、shell が展開する字は人に聞く。値が見つかれば止める。"""
+        value = private_address()
+        tick = chr(96)
+        cases = {
+            "ask": ("gh gist create sample.txt", "gh gist new sample.txt", "gh gist create -",
+                    "gh gist edit 5 sample.txt", "gh gist edit 5 --add sample.txt",
+                    "gh release upload v1 sample.txt",
+                    "gh issue create --title t --body safe --attach sample.png",
+                    "gh issue comment 5 --body safe --attach=sample.png",
+                    "gh pr create --body safe", "gh pr create --fill --body safe", "gh pr new -f -b safe",
+                    f'gh issue comment 5 --body "{tick}date{tick}"', f"gh issue comment 5 --body {tick}date{tick}",
+                    f'gh pr create --title "{tick}date{tick}" --body safe',
+                    f'gh issue edit 5 --title "it\'s {tick}date{tick}"',
+                    f'gh api sample -f body="{tick}date{tick}"'),
+            "deny": (f'gh gist create sample.txt --desc "{value}"', f'gh release upload v1 "sample.txt#{value}"',
+                     f'gh issue create --title t --body safe --attach "sample.png#{value}"',
+                     f'gh pr create --fill --body "{value}"',
+                     f'gh issue comment 5 --body "{tick}date{tick} {value}"'),
+            None: ("gh gist list", "gh gist view 5", "gh gist create --help", "gh release upload --help",
+                   "gh pr create --title t --body safe", "gh pr create --help",
+                   f"gh issue comment 5 --body 'use {tick}date{tick}'",
+                   f'gh issue comment 5 --body "use \\{tick}date\\{tick}"',
+                   f"echo {tick}date{tick} ; gh issue comment 5 --body safe",
+                   f"cat <<'EOF'\n{tick}date{tick}\nEOF\ngh issue comment 5 --body 'use {tick}date{tick}'"),
+        }
+        for decision, commands in cases.items():
+            for command in commands:
+                with self.subTest(decision=decision, command=command.replace(value, "VALUE")):
+                    result = self._hook(command)
+                    self.assertEqual(result.returncode, 0)
+                    self.assertNotIn(value, result.stdout + result.stderr)
+                    if decision is None:
+                        self.assertEqual(result.stdout, "")
+                    else:
+                        self.assertIn(f'"permissionDecision": "{decision}"', result.stdout)
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -619,10 +619,10 @@ def global_option_value(tokens, program, option):
 
 
 # gh の subcommand の別名（gh 2.106.0 の、組ごとの `--help` の ALIASES で確かめた。#873・#874）。
-# hook が照らす組のうち、別名を持つのは create の3つだけだった。**別名のまま照らすと、
+# hook が照らす組のうち、別名を持つのは create だけだった。**別名のまま照らすと、
 # 元の組の検査が掛からない。**新しく組を照らす hook は、その組の ALIASES を見て、ここへ足す。
 GH_SUBCOMMAND_ALIASES = {("pr", "new"): ("pr", "create"), ("issue", "new"): ("issue", "create"),
-                         ("release", "new"): ("release", "create")}
+                         ("release", "new"): ("release", "create"), ("gist", "new"): ("gist", "create")}
 
 # 作業 directory を移る command の語。同じ command にあれば、相対 path の基準を決められない。
 MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
