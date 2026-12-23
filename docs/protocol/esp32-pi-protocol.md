@@ -143,7 +143,7 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 {"v":1,"sid":41207,"id":23,"ts_ms":9300,"type":"tapped","payload":{"magnitude_g":1.84}}
 ```
 
-`magnitude_g`の意味は決めていない。今の実装は**空のpayload（`{}`）**を送る。
+正確なevent classifierと報告するmagnitudeの意味は、選定したaccelerometerと実験根拠を必要とする。今の実装は**空のpayload（`{}`）**を送る。
 
 次のtapは送らず捨てる。値は暫定の一般値で、`deskcat_core::sensor::tap`と`firmware/esp32/src/touch.rs`が持つ。
 
@@ -216,7 +216,7 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 
 各fieldは`u32`で、飽和加算する。意味の正本は`deskcat_core::safety`の`LimiterCounters`であり、上の並びの順に`clamped_position`、`clamped_step`、`clamped_velocity`、`clamped_braking`、`clamped_acceleration`、`acceleration_bound_conceded`、`rejected_invalid_payload`、`rejected_out_of_range`へ対応する。
 
-state名とexpression名は、§2の行長に収めるため16 byte以下とする。payloadは`PROTO-TBD-006`で確定するまでDraftである。
+state名とexpression名は、§2の行長に収めるため16 byte以下とする。payloadは`PROTO-TBD-006`で確定するまでDraftである。最終schemaは、意味が安定し、encode後のsizeに上限を設けられるfieldだけに絞る。
 
 | Counter | 数えるもの |
 |---|---|
@@ -362,7 +362,7 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 
 連続動作時間とduty cycleの超過、および拘束・過負荷の検知が当たる。動作は[Servo Safety Limits](../hardware/servo-safety-limits.md#拘束stallと過負荷)が持つ。`busy`へ対応づけてはならず、専用のfault eventで報告する。event名とpayload schemaは`PROTO-TBD-014`で確定する。schemaは、拘束／過負荷、最大連続動作時間の超過、duty cycle上限の超過を**区別できなければならない**。
 
-この節の制限の要件は[Servo Safety Limits](../hardware/servo-safety-limits.md)、実測値は[TBD台帳](../hardware/tbd-register.md)が正本である。
+この節の安全制限（`speed`と`repeat`の上限を除く）の要件は[Servo Safety Limits](../hardware/servo-safety-limits.md)、実測値は[TBD台帳](../hardware/tbd-register.md)が正本である。
 
 ### 5.4 `show_text`
 
@@ -370,7 +370,7 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 {"v":1,"sid":90312,"id":903,"ts_ms":52300,"type":"show_text","payload":{"text":"なでてくれて、ありがと。","duration_ms":5000}}
 ```
 
-Firmwareは、UTF-8 byte length、display duration、line countまたはlayout処理量に上限を設け、control characterを拒否する（§7）。
+Firmwareは、UTF-8 byte length、display duration、control character（§7）、line countまたはlayout処理量に上限を設ける。
 
 `text`のUTF-8 byte長の上限は884 byte（暫定）とする。escapeが起きない文字で§2の行に収まる最大であり、`"`、`\`、`\uXXXX`を含む`text`は上限内でも`line_too_long`になりうる。
 
@@ -408,6 +408,7 @@ ESP32はACKを返す。
 - **`ping`のACKは、生きている印の判定に使わない。**拒否や無応答（§9の再送の後）でも、Piは終了せず、次の間隔で新しい`id`の`ping`を送る。`stale_session`だけは§3.1に従う。
 - **`ping`の間隔は1000 msとする**（`apps/deskcatd`の`PING_INTERVAL_MS`）。根拠は[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)で測った、Pi→ESP32のframeの到着の間隔である。この条件で、定常の最大は3380 ms（Piの負荷あり）だった。ESP32のloss timeoutはその約2倍とし、値は[HW-TBD-017](../hardware/tbd-register.md)が持つ。1000 ms以外の間隔の分布は測っていない。servo出力の有効化の前に、`HW-TBD-020`の連続動作時間の上限と比較する（[HW-TBD-017](../hardware/tbd-register.md)）。
 - **ESP32は、`hello`でPi sessionが確立してから見張りを始める**（§5.1）。遷移の後は、新しいPi sessionのframeを記録する。
+- ESP32の`HEARTBEAT_PERIOD_MS`（ESP32自身のlogとhealthの周期）は、Piからの受信とは別のものである。
 
 ## 6. Acknowledgement
 
@@ -534,7 +535,7 @@ serial linkには認証がない。物理accessを得た相手はPiと同等のc
 
 Draft 2のpolicy:
 
-- ACKが必要なcommandはtimeout後に同じ`(sid, id)`で1回retryする。`hello`は§3.1に従って再送し、`play_motion`は再送しない。暫定値は`apps/deskcatd/src/serial/config.rs`の`RetryPolicy::provisional`と`src/daemon.rs`の`HELLO_RETRY_LIMIT`が持つ。
+- ACKが必要なcommandはtimeout後に同じ`(sid, id)`で1回retryする。`hello`は§3.1に従って再送し、`play_motion`は再送しない。ACK timeoutの暫定値は`apps/deskcatd/src/serial/config.rs`の`RetryPolicy::provisional`、`hello`の再送回数の暫定値は`apps/deskcatd/src/daemon.rs`の`HELLO_RETRY_LIMIT`が持つ。
 - retry後もACKが無ければ実行結果を**不明**として扱う。同じ非idempotent commandを新しい`id`で自動再実行せず、linkを安全側へ倒して診断を報告する。sessionが有効なら`get_status`で実stateを再取得してよいが、**その応答を根拠に自動再送しない**。
 - 不明と判定したcommandを別の明示的な要求として再発行するときは、新しい`(sid, id)`の新規commandとして扱い、1回制限を引き継がない。
 - 通常commandが`rate_limited`を受けたら、最終的に拒否されたものとして扱う。同じ`(sid, id)`をretryせず、cooldown後に改めて要求する場合は新しい`id`を割り当てる。
@@ -547,7 +548,7 @@ Draft 2のpolicy:
 - 停止時（§3の`id`の上限）に未ACKで残るcommandの扱いは`PROTO-TBD-013`に従う。
 - Relativeまたは名前付きの物理motionにはduplicate suppressionが必要である。
 
-受け入れ前の`TBD`は、「ACKを必要とするmessage」（eventのACKの要否）と、[§13](#13-未決定事項)の行である。
+受け入れ前の`TBD`は、「ACKを必要とするmessage」（eventのACKの要否）と、[§13](#13-未決定事項)の`PROTO-TBD-004`・`PROTO-TBD-006`・`PROTO-TBD-011`である。
 
 ## 10. Reconnect
 
