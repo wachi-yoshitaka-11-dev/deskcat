@@ -67,13 +67,21 @@ ESP32 boardの`3V3` pinから外部負荷を取ること（段階B-2a）は許�
 **残余risk：**
 
 - `U2`の余裕はtyp値を含む見積もりで、worst-caseは未確定である。
-- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（[HW-TBD-024](tbd-register.md#hw-tbd-024)）。LEDの増分を足すと、**`TSD`までの余裕は約9 ℃から約5.2 ℃に縮む**（計算）。**この温度は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている**（受け入れは同節の`所有者の承認`の箇条）。[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
+- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（[HW-TBD-024](tbd-register.md#hw-tbd-024)）。LEDの増分を足すと`TJ`は約144.8 ℃で、**`TSD`までの余裕は約9 ℃から約5.2 ℃に縮む**（計算）。**この温度は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている**（受け入れは同節の`所有者の承認`の箇条）。[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
 - firmwareの初期化で、両pinとも、向きの設定と消灯levelの設定の間に出力registerの値が一瞬出る。その値が点灯側（High）か消灯側（Low）かも、長さも確かめていない。電流は`R`で制限される。ESP32 Technical Reference Manual v5.8はresetの値を規定しておらず、ESP-IDF v5.5.3とesp-idf-hal 0.46.2にはレベルを先に設定する経路が無い。ROMの挙動も確かめていない（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124124400)）。
 
 ## 段階的な確認
 
 回路変更後の初回通電は人間が監視する（[Hardware Safety Policy](../governance/hardware-safety-policy.md)）。書き込みと初回通電の承認は、その都度別に取る（2026-10-12の分の記録は[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125689974)）。
 
-点灯試験は`bringup-led-514`付きbuildだけが行い、赤だけ→白だけ→両方を10秒ずつ点ける。赤が`lamp_white`の区間や`link_unconfirmed`・`link_up`に入った後も点いたままなら、異常として止める。点灯中の`R`の両端電圧÷330 Ωは、電流の推定値の記録であり、合否には使わない（[Power Budget](power-budget.md)の`電流の測定点と読みの確かさの基準`）。
+通電の前に、電源を切った状態でGPIO番号、3V3・GND、LEDの極性と、各枝で`R`がLEDと直列に入っていることを目で確かめる。
+
+点灯試験は`bringup-led-514`付きbuildだけが行い、赤だけ→白だけ→両方を10秒ずつ点ける。次を人間の監視下で確認する。
+
+- 起動・reset・書き込み時に、想定外の点灯や起動失敗がないこと。起動・reset中は消灯している。pinの初期化の瞬間に一瞬光ることはありうる。
+- 赤は`lamp_red`と`lamp_both`の区間だけ点灯する。**`lamp_white`の区間や`link_unconfirmed`・`link_up`に入った後も点いたままなら、異常として止める。**
+- 白は`lamp_white`と`lamp_both`で点灯し、その後は`link_up`の間は点灯、`link_unconfirmed`の間は点滅する。
+
+点灯中の`R`の両端電圧÷330 Ωは、電流の推定値の記録であり、合否には使わない（[Power Budget](power-budget.md)の`電流の測定点と読みの確かさの基準`）。
 
 [explog]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
