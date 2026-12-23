@@ -127,6 +127,7 @@ impl MotionSink for FakeDrive {
     fn admit_plan(&mut self, _request: &PlanRequest) -> Result<(), Rejection> {
         unreachable!("this file sends single targets only")
     }
+    fn record_refusal(&mut self, _rejection: Rejection) {}
     fn counters(&self) -> LimiterCounters {
         LimiterCounters::default()
     }

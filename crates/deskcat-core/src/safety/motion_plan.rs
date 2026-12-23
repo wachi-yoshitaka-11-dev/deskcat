@@ -13,6 +13,9 @@ pub struct Waypoint {
     pub target: f32,
     /// この点を目標にしておく時間（ms）。過ぎたら次の点へ移る。**時間の上限ではない**
     /// （上限は列の全体に[`RunLimits`]が掛ける）。
+    ///
+    /// **短すぎると、この点は一度も出力されない。**出力の口は`tick`を間引くので、値を決めるときに出力の間隔より長くする。
+    /// ここでは確かめない（このmoduleは間隔を知らない）。
     pub dwell_ms: u32,
 }
 
@@ -81,9 +84,10 @@ impl MotionPlan {
     /// - hard boundの外の点（[`Rejection::TargetOutOfHardRange`]）
     /// - 前の点（最初の点は`from`）からの変化が`単一commandの最大変化量`を超える点
     ///   （[`Rejection::CommandDeltaTooLarge`]）
-    /// - 最初の点からの変化が同じ上限を超える点（同じcode）。途中で切れて止まった所から、同じ列を始め直せるようにする
-    ///   （繰り返しで最後から最初へ戻る変化も、これに含まれる）。上限いっぱいの列では、目標を行き過ぎて止まった分だけ
-    ///   超えうる。別の列や1点の指示が止めた所からは確かめない。どちらも、列を決めるときに見込む
+    /// - 最初の点からの変化が、同じ上限から[`overshoot`]を引いた値を超える点（同じcode）。どこで止まっても、
+    ///   同じ列を始め直せるようにする（繰り返しで最後から最初へ戻る変化も、これに含まれる）。
+    ///   [`overshoot`]が上限より大きい制限の組では、どの列も拒む。
+    ///   別の列や1点の指示が止めた所からは確かめない。列を決めるときに見込む
     /// - 全体の時間が上限**以上**（[`Rejection::RunTooLong`]）。列の終わりが、必ず上限より前に来るようにする
     pub fn check(
         self,
@@ -96,13 +100,16 @@ impl MotionPlan {
             return Err(Rejection::PlayOutOfRange);
         }
         let first = self.first().target;
+        let reach = limits.max_step().approved() - overshoot(limits);
         let mut previous = from;
         for point in self.points {
             if !limits.position().within_hard(point.target) {
                 return Err(Rejection::TargetOutOfHardRange);
             }
             check_command_delta(previous, point.target, limits)?;
-            check_command_delta(first, point.target, limits)?;
+            if (point.target - first).abs() > reach {
+                return Err(Rejection::CommandDeltaTooLarge);
+            }
             previous = point.target;
         }
         match self.total_ms(repeat) {
@@ -110,6 +117,16 @@ impl MotionPlan {
             _ => Err(Rejection::RunTooLong),
         }
     }
+}
+
+/// `Limiter`が目標を行き過ぎる距離の上限（command単位）。`最大速度`から`最大加速度`で止まるまでの距離である。
+///
+/// `Limiter::step`は、位置範囲の端の手前では減速を始めるが、目標の手前では始めない。目標を過ぎた後は毎step減速する。
+/// stepの刻みで進む距離は、連続時間の`v^2 / (2a)`を超えない。
+#[must_use]
+pub fn overshoot(limits: &ServoLimits) -> f32 {
+    let velocity = limits.max_velocity().approved();
+    velocity * velocity / (2.0 * limits.max_acceleration().approved())
 }
 
 /// 指令1回の変化の**合計**が、`単一commandの最大変化量`の`承認値`以下か。

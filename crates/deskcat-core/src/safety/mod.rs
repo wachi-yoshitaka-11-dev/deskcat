@@ -126,7 +126,7 @@ pub use limits::{Cap, ControlPeriod, LimitsError, PositionRange, ServoLimits};
 pub use link::{
     LinkVerdict, LinkWatch, RX_GAP_BIN_UPPER_MS, RX_GAP_BINS, RxGapStats, fail_safe_on_loss,
 };
-pub use motion_plan::{MotionPlan, Waypoint, check_command_delta};
+pub use motion_plan::{MotionPlan, Waypoint, check_command_delta, overshoot};
 pub use run_gate::{RunGate, RunLimits};
 pub use schedule::TickSchedule;
 pub use servo_runner::{Ended, RunEnd, ServoPort, ServoRunner};

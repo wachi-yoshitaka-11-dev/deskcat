@@ -27,7 +27,6 @@ pub struct PlanRequest {
 ///
 /// **`speed`は範囲を検査するだけで、動きの速さを変えない。**速さは`Limiter`と点の列が決める。
 /// ACKが成功でも、`speed`の値で速さは変わらない。
-/// ここでの拒否は`sink`へ届く前なので、[`LimiterCounters`]には数えない。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlayLimits {
     speed_max: f32,
@@ -76,6 +75,9 @@ pub trait MotionSink {
     /// [`MotionSink::admit`]と同じ。列のどれかの点か全体の時間が制限を外れるときも、動かさずに拒む。
     fn admit_plan(&mut self, request: &PlanRequest) -> Result<(), Rejection>;
 
+    /// ここへ渡す前の検査（[`PlayLimits`]）での拒否を、[`MotionSink::counters`]に加える。
+    fn record_refusal(&mut self, rejection: Rejection);
+
     /// 累計counter（`status`の`servo.limiter`へ渡す）。
     fn counters(&self) -> LimiterCounters;
 }
@@ -85,15 +87,17 @@ pub trait MotionSink {
 pub struct LimiterSink {
     limiter: Limiter,
     target: Option<AdmittedTarget>,
+    refused: LimiterCounters,
 }
 
 impl LimiterSink {
     /// `Limiter`を所有して作る。
     #[must_use]
-    pub const fn new(limiter: Limiter) -> Self {
+    pub fn new(limiter: Limiter) -> Self {
         Self {
             limiter,
             target: None,
+            refused: LimiterCounters::default(),
         }
     }
 
@@ -118,8 +122,12 @@ impl MotionSink for LimiterSink {
         })
     }
 
+    fn record_refusal(&mut self, rejection: Rejection) {
+        self.refused.record_rejection(rejection);
+    }
+
     fn counters(&self) -> LimiterCounters {
-        self.limiter.counters()
+        self.refused.saturating_add(self.limiter.counters())
     }
 }
 
@@ -151,7 +159,10 @@ pub fn admit_pi(
         let (Some(sink), Some(limits), Some(plan)) = (sink, limits, resolve(&command.name)) else {
             return Err(Rejection::UnknownMotion);
         };
-        limits.check(command)?;
+        if let Err(rejection) = limits.check(command) {
+            sink.record_refusal(rejection);
+            return Err(rejection);
+        }
         sink.admit_plan(&PlanRequest {
             plan,
             repeat: command.repeat,

@@ -210,6 +210,9 @@ fn speed_and_repeat_outside_the_limits_never_reach_the_sink() {
         let code = (!accepted).then_some(ErrorCode::OutOfRange);
         assert_eq!(decision.code(), code, "speed={speed} repeat={repeat}");
         assert_eq!(sink.target().is_some(), accepted);
+        let counters = sink.counters();
+        assert_eq!(counters.rejected_out_of_range, u32::from(!accepted));
+        assert_eq!(counters.rejected_invalid_payload, 0);
     }
 }
 

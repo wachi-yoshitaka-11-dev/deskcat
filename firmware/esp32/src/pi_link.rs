@@ -313,9 +313,14 @@ impl PiLink {
         }
         if let Some(ended) = path.poll(now_ms) {
             match ended.reason {
-                RunEnd::Completed => log::info!("servo_motion_completed now_ms={now_ms}"),
+                RunEnd::Completed => log::info!(
+                    "servo_motion_completed now_ms={now_ms} ran_ms={} late_ends={}",
+                    ended.ran_ms,
+                    path.late_ends()
+                ),
                 RunEnd::TimeLimit => log::error!(
-                    "servo_motion_time_limit now_ms={now_ms} time_stops={}",
+                    "servo_motion_time_limit now_ms={now_ms} ran_ms={} time_stops={}",
+                    ended.ran_ms,
                     path.time_stops()
                 ),
                 RunEnd::PointRejected(rejection) => {

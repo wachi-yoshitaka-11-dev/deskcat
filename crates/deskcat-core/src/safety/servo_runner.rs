@@ -83,6 +83,8 @@ pub enum RunEnd {
 pub struct Ended<S> {
     /// 終わった理由。
     pub reason: RunEnd,
+    /// 動き始めてから、終わりに気づくまでの時間（ms）。**main loopが止まっていれば、上限より長くなる。**
+    pub ran_ms: u64,
     /// `stop`の結果。**失敗なら出力が残っている恐れがある。**呼び出し側は[`ServoRunner::stop_pending`]の間、
     /// [`Drive::stop`]を呼び直す。
     pub stop: Result<(), S>,
@@ -114,6 +116,7 @@ pub struct ServoRunner<P> {
     /// 作り直す前の`Limiter`の累計と、ここで拒んだ数。
     carried: LimiterCounters,
     time_stops: u32,
+    late_ends: u32,
     resume_failures: u32,
     has_admitted: bool,
 }
@@ -130,6 +133,7 @@ impl<P: ServoPort> ServoRunner<P> {
             stop_latch: StopLatch::new(),
             carried: LimiterCounters::default(),
             time_stops: 0,
+            late_ends: 0,
             resume_failures: 0,
             has_admitted: false,
         }
@@ -138,22 +142,26 @@ impl<P: ServoPort> ServoRunner<P> {
     /// main loopの1周ごとに、指令を渡す前に呼ぶ。時間の上限と列の終わりを見て止め、次の点へ移す。
     ///
     /// 動きを終えたときだけ`Some`を返す。1回の呼び出しで移る点は1つまでである（main loopが遅れても、
-    /// 点を飛ばして大きく動かさない。遅れた分は時間の上限が切る）。
+    /// 次の点を選び飛ばさない。遅れた分は時間の上限が切る）。
+    /// **遅れた後は、時間の過ぎた点を、呼ぶたびに続けて移る。**間に`tick`が無ければ、その点は出力されない。
     #[must_use = "止めた理由と、止めの失敗をlogへ残す"]
     pub fn poll(&mut self, now_ms: u64) -> Option<Ended<P::StopError>> {
         let expired = self.gate.poll(now_ms);
         let elapsed = self.gate.elapsed_ms()?;
         let Some(playing) = self.playing else {
-            return expired.then(|| self.end(RunEnd::Completed));
+            return expired.then(|| self.end(RunEnd::Completed, elapsed));
         };
         let index = playing.index.saturating_add(1);
         let next = playing.plan.point(index, playing.repeat);
-        // 上限より前に終わる列でも、`poll`が遅れると、上限を過ぎてから終わりに気づく。それは時間切れに数えない。
+        // 上限より前に終わる列でも、`poll`が遅れると、上限を過ぎてから終わりに気づく。それは時間切れでなく`late_ends`に数える。
         if next.is_none() && elapsed >= playing.point_ends_ms {
-            return Some(self.end(RunEnd::Completed));
+            if elapsed > u64::from(self.run.max_on_ms()) {
+                self.late_ends = self.late_ends.saturating_add(1);
+            }
+            return Some(self.end(RunEnd::Completed, elapsed));
         }
         if expired {
-            return Some(self.end(RunEnd::TimeLimit));
+            return Some(self.end(RunEnd::TimeLimit, elapsed));
         }
         let point = next.filter(|_| elapsed >= playing.point_ends_ms)?;
         let request = MotionRequest {
@@ -162,7 +170,7 @@ impl<P: ServoPort> ServoRunner<P> {
             source: playing.source,
         };
         if let Err(rejection) = self.port.retarget(&request) {
-            return Some(self.end(RunEnd::PointRejected(rejection)));
+            return Some(self.end(RunEnd::PointRejected(rejection), elapsed));
         }
         self.playing = Some(Playing {
             index,
@@ -174,7 +182,7 @@ impl<P: ServoPort> ServoRunner<P> {
         None
     }
 
-    fn end(&mut self, reason: RunEnd) -> Ended<P::StopError> {
+    fn end(&mut self, reason: RunEnd, ran_ms: u64) -> Ended<P::StopError> {
         if reason == RunEnd::TimeLimit {
             self.time_stops = self.time_stops.saturating_add(1);
         }
@@ -184,7 +192,11 @@ impl<P: ServoPort> ServoRunner<P> {
         } else {
             self.gate.finish();
         }
-        Ended { reason, stop }
+        Ended {
+            reason,
+            ran_ms,
+            stop,
+        }
     }
 
     fn stop_port(&mut self) -> Result<(), P::StopError> {
@@ -256,6 +268,13 @@ impl<P: ServoPort> ServoRunner<P> {
         self.time_stops
     }
 
+    /// 終わりまで動いたが、気づいたのが時間の上限を過ぎた後だった列の回数（出力は上限より長く続いた）。
+    /// 1点の指示は、いつも上限で終わるので数えない（[`Ended::ran_ms`]で見る）。
+    #[must_use]
+    pub const fn late_ends(&self) -> u32 {
+        self.late_ends
+    }
+
     /// `resume`の失敗の累計。
     #[must_use]
     pub const fn resume_failures(&self) -> u32 {
@@ -304,6 +323,10 @@ impl<P: ServoPort> MotionSink for ServoRunner<P> {
                 point_ends_ms: u64::from(first.dwell_ms),
             }),
         )
+    }
+
+    fn record_refusal(&mut self, rejection: Rejection) {
+        self.carried.record_rejection(rejection);
     }
 
     fn counters(&self) -> LimiterCounters {

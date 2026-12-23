@@ -148,9 +148,10 @@ impl LimiterCounters {
         }
     }
 
-    /// rejectを、対応するwire error codeごとに数える。
+    /// rejectを、対応するwire error codeごとに数える。[`Rejection::Busy`]は数えない。
     pub fn record_rejection(&mut self, rejection: Rejection) {
         match rejection.code() {
+            ErrorCode::Busy => {}
             ErrorCode::OutOfRange => {
                 self.rejected_out_of_range = self.rejected_out_of_range.saturating_add(1);
             }

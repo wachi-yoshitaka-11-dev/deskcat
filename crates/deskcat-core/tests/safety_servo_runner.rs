@@ -58,6 +58,8 @@ struct FakePort {
     fail_resumes: u32,
     fail_ticks: bool,
     refuse_target: Option<f32>,
+    /// `tick`で本物の`Limiter`を0.02秒ずつ進め、止まった位置をそこから取る。
+    simulate: bool,
     /// 目標へ着く前に止まった位置。`None`なら、目標に着いていたとする。
     stopped_at: Option<f32>,
 }
@@ -77,6 +79,7 @@ impl FakePort {
             fail_resumes: 0,
             fail_ticks: false,
             refuse_target: None,
+            simulate: false,
             stopped_at: None,
         }
     }
@@ -106,6 +109,10 @@ impl ServoPort for &mut FakePort {
         self.ticks += 1;
         if self.fail_ticks {
             return Err("tick failed");
+        }
+        if let (true, Some(target)) = (self.simulate, self.target) {
+            let setpoint = self.limiter.step(target, 0.02).expect("test step");
+            self.stopped_at = Some(setpoint.position());
         }
         Ok(None)
     }
@@ -178,11 +185,17 @@ fn plan(points: &'static [Waypoint], repeat: u32) -> PlanRequest {
     }
 }
 
-fn ended(reason: RunEnd) -> Ended<&'static str> {
-    Ended {
-        reason,
-        stop: Ok(()),
-    }
+type End = (RunEnd, Result<(), &'static str>);
+
+/// `poll`の報告から、終わった理由と`stop`の結果だけを取る。
+fn end_at(runner: &mut Runner<'_>, now_ms: u64) -> Option<End> {
+    runner
+        .poll(now_ms)
+        .map(|Ended { reason, stop, .. }| (reason, stop))
+}
+
+fn ended(reason: RunEnd) -> End {
+    (reason, Ok(()))
 }
 
 #[test]
@@ -193,7 +206,7 @@ fn a_plan_plays_every_point_and_repeat_then_stops_once() {
     for now in 1001..1080 {
         assert_eq!(runner.poll(now), None, "now={now}");
     }
-    assert_eq!(runner.poll(1080), Some(ended(RunEnd::Completed)));
+    assert_eq!(end_at(&mut runner, 1080), Some(ended(RunEnd::Completed)));
     assert_eq!(runner.poll(1081), None);
     assert_eq!(runner.time_stops(), 0);
     assert_eq!(port.targets, [10.0, 0.0, 10.0, 0.0]);
@@ -206,7 +219,7 @@ fn a_late_loop_moves_one_point_at_a_time_and_the_limit_cuts_the_rest() {
     let mut runner = ready(&mut port);
     assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 2)), Ok(()));
     assert_eq!(runner.poll(1099), None);
-    assert_eq!(runner.poll(1100), Some(ended(RunEnd::TimeLimit)));
+    assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::TimeLimit)));
     assert_eq!(runner.time_stops(), 1);
     assert!(!runner.is_latched());
     assert_eq!(port.targets, [10.0, 0.0], "no point is skipped");
@@ -215,15 +228,15 @@ fn a_late_loop_moves_one_point_at_a_time_and_the_limit_cuts_the_rest() {
 /// 端の点でも、その手前（2つの点の間）でも、切れた所から同じ列を始め直せる。
 #[test]
 fn a_plan_cut_near_its_far_end_can_start_again() {
-    // 端の点は、最初の点からちょうど`単一commandの最大変化量`（20）だけ離れている。
+    // 端の点は、最初の点から、`単一commandの最大変化量`（20）から行き過ぎ（5）を引いた分だけ離れている。
     static SWAY: [Waypoint; 5] = [
         at(0.0, 18),
-        at(20.0, 18),
+        at(15.0, 18),
         at(0.0, 18),
-        at(-20.0, 18),
+        at(-15.0, 18),
         at(0.0, 18),
     ];
-    for stopped_at in [-20.0, -19.5] {
+    for stopped_at in [-20.0, -15.0, -14.5] {
         let mut port = FakePort::new();
         port.stopped_at = Some(stopped_at);
         let mut runner = ready(&mut port);
@@ -231,39 +244,45 @@ fn a_plan_cut_near_its_far_end_can_start_again() {
         for now in [1018, 1036, 1054] {
             assert_eq!(runner.poll(now), None);
         }
-        assert_eq!(runner.poll(1100), Some(ended(RunEnd::TimeLimit)));
+        assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::TimeLimit)));
         rest(&mut runner, 1101);
         assert_eq!(runner.admit_plan(&plan(&SWAY, 1)), Ok(()));
         assert_eq!(port.last_position, stopped_at);
     }
 }
 
-/// 目標を行き過ぎた所で切れると、端が上限ちょうどの列は断られ続ける。端に余裕を見た列は始め直せる。
+/// 本物の`Limiter`で動かし、行き過ぎた所を含むどこで終わっても、同じ列を始め直せる。
 #[test]
-fn a_plan_cut_past_its_far_end_needs_a_margin_to_start_again() {
-    static NO_MARGIN: [Waypoint; 3] = [at(0.0, 18), at(20.0, 18), at(0.0, 18)];
-    static MARGIN: [Waypoint; 3] = [at(0.0, 18), at(19.0, 18), at(0.0, 18)];
-    for (points, stopped_at, again) in [
-        (
-            &NO_MARGIN,
-            20.5,
-            Err::<(), _>(Rejection::CommandDeltaTooLarge),
-        ),
-        (&MARGIN, 19.5, Ok(())),
-    ] {
+fn a_plan_can_start_again_wherever_it_normally_ends() {
+    let mut furthest = 0.0_f32;
+    for dwell_ms in (20..3000).step_by(20) {
+        let points: &'static [Waypoint] = Box::leak(Box::new([at(0.0, 20), at(15.0, dwell_ms)]));
         let mut port = FakePort::new();
-        port.stopped_at = Some(stopped_at);
-        let mut runner = ready(&mut port);
+        port.simulate = true;
+        let mut runner = ServoRunner::new(
+            &mut port,
+            RunLimits::new(5000, TEST_REST_MS).expect("test run limits"),
+        );
+        rest(&mut runner, 700);
         assert_eq!(runner.admit_plan(&plan(points, 1)), Ok(()));
-        assert_eq!(runner.poll(1018), None);
-        assert_eq!(runner.poll(1100), Some(ended(RunEnd::TimeLimit)));
-        rest(&mut runner, 1101);
-        assert_eq!(runner.admit_plan(&plan(points, 1)), again);
-        if again.is_err() {
-            rest(&mut runner, 2000);
-            assert_eq!(runner.admit_plan(&plan(points, 1)), again, "stays refused");
-        }
+        let mut now = 1000;
+        let end = loop {
+            now += 20;
+            if let Some(end) = end_at(&mut runner, now) {
+                break end;
+            }
+            assert!(matches!(drive_tick(&mut runner), DriveOutcome::Idle));
+        };
+        assert_eq!(end, ended(RunEnd::Completed));
+        rest(&mut runner, now + 1);
+        assert_eq!(
+            runner.admit_plan(&plan(points, 1)),
+            Ok(()),
+            "dwell={dwell_ms}"
+        );
+        furthest = furthest.max(port.last_position);
     }
+    assert!(furthest > 19.0, "no run ended past its target: {furthest}");
 }
 
 /// debugの1点で列の外へ動かすと、列は断られ続ける。debugの1点で内へ戻せば始められる。
@@ -277,7 +296,7 @@ fn a_plan_refused_after_single_targets_starts_once_a_single_target_returns() {
     for target in [20.0, 30.0] {
         assert_eq!(runner.admit(&point(target)), Ok(()));
         now += 100;
-        assert_eq!(runner.poll(now), Some(ended(RunEnd::Completed)));
+        assert_eq!(end_at(&mut runner, now), Some(ended(RunEnd::Completed)));
         rest(&mut runner, now + 1);
         now += 301;
     }
@@ -291,22 +310,33 @@ fn a_plan_refused_after_single_targets_starts_once_a_single_target_returns() {
     }
     assert_eq!(runner.admit(&point(15.0)), Ok(()));
     now += 100;
-    assert_eq!(runner.poll(now), Some(ended(RunEnd::Completed)));
+    assert_eq!(end_at(&mut runner, now), Some(ended(RunEnd::Completed)));
     rest(&mut runner, now + 1);
     assert_eq!(runner.admit_plan(&plan(&FROM_CENTRE, 1)), Ok(()));
 }
 
 /// 列は上限の前に終わるが、`poll`が上限の後に来た。
 #[test]
-fn a_finished_plan_seen_after_the_limit_is_not_a_time_stop() {
+fn a_finished_plan_seen_after_the_limit_is_counted_as_a_late_end() {
     static ALMOST: [Waypoint; 1] = [at(5.0, TEST_ON_MS - 1)];
-    let mut port = FakePort::new();
-    let mut runner = ready(&mut port);
-    assert_eq!(runner.admit_plan(&plan(&ALMOST, 1)), Ok(()));
-    assert_eq!(runner.poll(1090), None);
-    assert_eq!(runner.poll(1110), Some(ended(RunEnd::Completed)));
-    assert_eq!(runner.time_stops(), 0);
-    assert_eq!(port.stops, 1);
+    // 上限ちょうどまでは遅れでない。main loopが3秒止まれば、出力も3秒続く。
+    for (ran_ms, late_ends) in [(99, 0), (100, 0), (101, 1), (3000, 1)] {
+        let mut port = FakePort::new();
+        let mut runner = ready(&mut port);
+        assert_eq!(runner.admit_plan(&plan(&ALMOST, 1)), Ok(()));
+        assert_eq!(runner.poll(1090), None);
+        assert_eq!(
+            runner.poll(1000 + ran_ms),
+            Some(Ended {
+                reason: RunEnd::Completed,
+                ran_ms,
+                stop: Ok(()),
+            })
+        );
+        assert_eq!(runner.time_stops(), 0);
+        assert_eq!(runner.late_ends(), late_ends);
+        assert_eq!(port.stops, 1);
+    }
 }
 
 #[test]
@@ -315,7 +345,7 @@ fn the_limit_works_without_any_tick() {
     let mut runner = ready(&mut port);
     assert_eq!(runner.admit(&point(5.0)), Ok(()));
     assert_eq!(runner.poll(1099), None);
-    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::Completed)));
     assert_eq!(port.ticks, 0);
     assert_eq!(port.stops, 1);
 }
@@ -325,7 +355,7 @@ fn after_the_rest_the_next_motion_starts_without_a_reboot() {
     let mut port = FakePort::new();
     let mut runner = ready(&mut port);
     assert_eq!(runner.admit(&point(5.0)), Ok(()));
-    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::Completed)));
     assert_eq!(runner.poll(1101), None);
     assert_eq!(runner.poll(1400), None);
     assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
@@ -360,6 +390,7 @@ fn a_failed_stop_is_retried_and_never_released() {
         runner.poll(1100),
         Some(Ended {
             reason: RunEnd::Completed,
+            ran_ms: TEST_ON_MS.into(),
             stop: Err("stop failed")
         })
     );
@@ -480,7 +511,7 @@ fn the_delta_is_measured_from_the_last_commanded_position() {
     let mut port = FakePort::new();
     let mut runner = ready(&mut port);
     assert_eq!(runner.admit(&point(20.0)), Ok(()));
-    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::Completed)));
     rest(&mut runner, 1101);
     assert_eq!(
         runner.admit(&point(-1.0)),
@@ -496,7 +527,7 @@ fn a_point_refused_midway_stops_for_good() {
     let mut runner = ready(&mut port);
     assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
     assert_eq!(
-        runner.poll(1020),
+        end_at(&mut runner, 1020),
         Some(ended(RunEnd::PointRejected(
             Rejection::TargetOutOfHardRange
         )))
@@ -510,7 +541,7 @@ fn a_failed_resume_is_never_released() {
     port.fail_resumes = 1;
     let mut runner = ready(&mut port);
     assert_eq!(runner.admit(&point(5.0)), Ok(()));
-    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::Completed)));
     rest(&mut runner, 1101);
     assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
     assert_eq!(runner.resume_failures(), 1);
@@ -529,7 +560,7 @@ fn counters_never_go_back_across_motions() {
         assert_eq!(runner.admit(&point(target)), Ok(()));
         assert_eq!(runner.counters().clamped_position, count);
         now += 100;
-        assert_eq!(runner.poll(now), Some(ended(RunEnd::Completed)));
+        assert_eq!(end_at(&mut runner, now), Some(ended(RunEnd::Completed)));
         assert_eq!(runner.counters().clamped_position, count);
         rest(&mut runner, now + 1);
         now += 301;
