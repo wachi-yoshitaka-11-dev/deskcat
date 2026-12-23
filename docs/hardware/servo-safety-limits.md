@@ -352,7 +352,7 @@ heartbeat source、loss timeout、fail-safe sequence、recovery／reconnect動�
 
 ## 承認の状態
 
-**この節だけが、初回動作手順の承認状態を持つ。**他の箇所（節見出し、Revision履歴、
+**この節だけが、初回動作手順の承認状態を持つ。**他の箇所（節見出し、
 各step、firmware側のdoc comment、commit message）は状態を再掲せず、この節を
 参照する。状態が変わったら、この節だけを更新する。
 
@@ -577,8 +577,8 @@ heartbeat source、loss timeout、fail-safe sequence、recovery／reconnect動�
 
 ## #18の校正（案）
 
-> **案である。まだ誰も承認していない。**[測定のための駆動](#測定のための駆動承認の状態の項目6)の`build`の項が求める、#18の校正で使うbuildの**動作と仮の制限**と、段0・段1の手順、段2の条件を書く（下の「手順・停止基準・受け入れ条件」）。段2は、頭を付けずに、決めた範囲の内側で動かす段である。それより先の段は、別のPull Requestで足す。
-> 承認の状態は[承認の状態](#承認の状態)が持つ（ここへ再掲しない）。**この節が書いてあることは、駆動してよいことを意味しない。**駆動の回ごとの実行承認（項目6の(c)）が要る。
+> **案である。まだ誰も承認していない。**[測定のための駆動](#測定のための駆動承認の状態の項目6)の`build`の項が求める、#18の校正で使うbuildの**動作と仮の制限**と、段0・段1の手順、段2の条件を書く。
+> 承認の状態は[承認の状態](#承認の状態)が持つ。**この節が書いてあることは、駆動してよいことを意味しない。**駆動の回ごとの実行承認（項目6の(c)）が要る。
 > **値は「出所あり」（記録を指す）、「運用上の値」、「TBD」（決め方を書く）に分ける。AIの記憶では決めない。**
 > **「運用上の値」は出所が無く、監視下の測定のための仮の制限であり、回ごとの実行承認が決める。5項目の根拠にはしない**（小さい側・短い側へ倒した。実行承認は小さくしてよい。大きくするときは、直前の回の記録を根拠に示す）。
 
@@ -586,9 +586,9 @@ heartbeat source、loss timeout、fail-safe sequence、recovery／reconnect動�
 
 | 項目 | 値 | 限界・出所 |
 |---|---|---|
-| 指令して動いた範囲 | 前の角度規約（一般値。確定値ではない。[角度規約](#角度規約)）の90°と105°。無負荷（ホーンなし）、露出300 ms（105°は2026-10-17〔EXP-028〕、90°と105°は2026-10-26〔EXP-045〕、最後の105°の指令は2026-10-29〔EXP-049〕） | 規約上の90°が機械的中央かは未確認。[EXP-028][exp-028]、[EXP-045][exp-045]、[EXP-049][exp-049]、[#17の判定comment 6474881537][c6474881537] |
+| 指令して動いた範囲 | 前の角度規約（一般値。確定値ではない。[角度規約](#角度規約)）の90°と105°。無負荷（ホーンなし）、露出300 ms | 規約上の90°が機械的中央かは未確認。[EXP-028][exp-028]、[EXP-045][exp-045]、[EXP-049][exp-049]（最後の105°の指令）、[#17の判定comment 6474881537][c6474881537] |
 | 動いた向きと量 | 時計回り（軸を上から見て）、90°指令で約90°、105°指令で約105°（ユーザーの申告） | 目視。動く前の位置は不明。**機械的中央・可動域の根拠にしない** |
-| PWM（実測） | 周期19.97〜20.07 ms、パルス幅1.56〜1.66 ms（16パルス、301.5 ms） | 刻み約0.104 ms。[EXP-030][exp-030]の段1・段1b（2026-10-17〜2026-10-18。`MEAS-02`、1ch（約9615 Sample/s、約104 µs刻み）、ブレッドボードi28） |
+| PWM（実測） | 周期19.97〜20.07 ms、パルス幅1.56〜1.66 ms（16パルス、301.5 ms） | 刻み約0.104 ms。[EXP-030][exp-030]の段1・段1b |
 | 電流（無負荷） | AC投入 約0.51〜0.73 A、動作 約0.76〜0.86 A（山の幅 約144 ms） | 絶対値の確度は主張しない。[#17の判定comment 6474451236](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6474451236)。連続電流との比較は、範囲を広げる段のPull Requestで書く |
 | 熱・異音・唸り | 無し（ユーザーの申告） | 荷重をかけた駆動は未実施 |
 | 速度・加速度・stall電流 | **取っていない** | 無負荷の単発のみ。stall電流は取らない方針（[#17の判定comment 6474881537][c6474881537]の(d)）。**stall電流の実測は、`HW-TBD-010`／`011`で引き続き必要であり、未解決**（[tbd-register.md](tbd-register.md)） |
@@ -596,64 +596,62 @@ heartbeat source、loss timeout、fail-safe sequence、recovery／reconnect動�
 
 ### 校正buildの仕様（案）
 
-**firmwareの実装はこの節だけを仕様にする。**値の分け方と「運用上の値」の扱いは、`#18の校正（案）`の冒頭のとおり。**どの値も、build定数として回ごとの実行承認が決める**（下の「build定数」）。
+**firmwareの実装はこの節だけを仕様にする。**
 
 **名前と構成**
 
 | 項目 | 仕様 |
 |---|---|
-| feature名 | **`bench-servo-calib-18`**（案。`firmware/esp32/Cargo.toml`の`[features]`へ`bench-servo-calib-18 = []`。他のfeatureを含まない） |
-| Pi link | **持たない。**`crate::boot_session`とUART1を、このfeatureのbuildでcompileしない。`bench-servo-test-17`と同じく、`#[cfg(not(feature = "bench-servo-calib-18"))]`で外す（製品経路の`cfg`も外れる） |
-| 併用 | **単独の試験buildとして使う。**他の試験feature（`bench-servo-test-17`、`bench-servo-90-17`、`tap-21`、`debug-motion-19`、`mem-probe-23`、`bringup-*`、`*-sample-*`、`touch-*`、`face-21`ほか）と併用できない（`compile_error!`で理由を示して止める。`main.rs`の既存の同種の止め方に合わせる）。LCD（`DISP-01`）は描かず、backlight も点けない（`通電前の現物確認`(d)。段2では VCC の線を抜かない：段2の`各通電の前に真であること`の LCD の項）。**例外は`accel-log-18`（別threadでADXL345のraw sampleをlogへ出す。校正buildのうち、このfeatureのbuildだけがI2Cを持つ）で、`bench-servo-calib-18`と併用する**（単独は`compile_error!`で止める）。servoの制御・limiter・露出・停止の動作と順序は変えない。校正の経路へ足すのは、回の前の起動、回の後の停止の伝達、各commandの`motion_start`の時刻のlog（`servo_calib_18_motion_clock`。`stop`の後に出す）だけで、加速度のthreadが起動・設定に失敗してもservoの回は続ける。時刻の基準とlogの形は`firmware/esp32/src/accel_log_18.rs`のmodule docが持つ。加速度のthreadのlogの名前は、すべて`accel_log_18_`で始まる |
+| feature名 | **`bench-servo-calib-18`**（案。他のfeatureを含まない） |
+| Pi link | **持たない。**`crate::boot_session`とUART1を、このfeatureのbuildでcompileしない。製品経路の`cfg`も外れる |
+| 併用 | **単独の試験buildとして使う。**他の試験featureと併用できない（`main.rs`の`compile_error!`が止める）。LCD（`DISP-01`）は描かず、backlight も点けない（`通電前の現物確認`(d)。段2では VCC の線を抜かない：段2の`各通電の前に真であること`の LCD の項）。**例外は`accel-log-18`（別threadでADXL345のraw sampleをlogへ出す。校正buildのうち、このfeatureのbuildだけがI2Cを持つ）で、`bench-servo-calib-18`と併用する**（単独は`compile_error!`で止める）。servoの制御・limiter・露出・停止の動作と順序は変えない。校正の経路へ足すのは、回の前の起動、回の後の停止の伝達、各commandの`motion_start`の時刻のlog（`servo_calib_18_motion_clock`。`stop`の後に出す）だけで、加速度のthreadが起動・設定に失敗してもservoの回は続ける。時刻の基準とlogの名前・形は`firmware/esp32/src/accel_log_18.rs`のmodule docが持つ |
 | 製品build | 変えない。featureを付けない通常buildは、`crate::servo`を呼ばず、GPIO27を駆動しない |
 | servoを駆動する型 | **`LimitedServo`（`Limiter`を通る）だけを使う。**`Sg90::move_to_angle_once`（limiterを通らない）をこのbuildから呼ばない。`bench-servo-test-17`の`GO17`・NVSのlatch・単発の経路をこのbuildへ持ち込まない |
 | `Sg90::new`を呼ぶ時点 | `GO18`の入力を受けた後。それまでGPIO27は未設定のまま（#17と同じ） |
 
-**build定数（`firmware/esp32/src/config.rs`の`SERVO_CALIB_18_*`）。**値は**回ごとの実行承認**が決める。実行承認で決まった値を書いたものが、その回のfirmwareの版になる（書き換えはその回の承認の範囲で行い、`承認の状態`の項目6の(c)に従う）。**値が未設定の間、このfeature付きの実機buildができてはならない**（`compile_error!`等。型検査・host testのための値を、実機buildに入る形で置かない。方法は実装が決めてPR本文に示す）。
+**build定数（`firmware/esp32/src/config.rs`の`SERVO_CALIB_18_*`）。**値は**回ごとの実行承認**が決め、それを書いたものがその回のfirmwareの版になる（書き換えはその回の承認の範囲で行い、`承認の状態`の項目6の(c)に従う）。**値が未設定の間、このfeature付きの実機buildができてはならない**（`compile_error!`等。型検査・host testのための値を、実機buildに入る形で置かない）。
 
 **この表と、段1・段2の範囲・歩幅・`START_DEG`の度は、前の規約の度である（[角度規約](#角度規約)）。`config.rs`へ書くときは、今の規約の度へ直す（位置（範囲の端・`START_DEG`・`NEUTRAL_DEG`）は 40 + a × 5/9、歩幅・速さ・加速度は a × 5/9。範囲の端は内側へ、歩幅・速さ・加速度は小さい側へ丸める。`START_DEG`と`NEUTRAL_DEG`は、直した範囲の内に収まるように丸める）。直さずに写すと、出るpulseが広がる（例：105°は今の規約では1650 µsで、試した1583 µsより大きい）。log の`position_deg`を`START_DEG`などに使うときも、その log を出した build の規約を確かめ、前の規約の build の値なら位置の式（40 + a × 5/9）で直す。**
 
 | 定数 | 意味 | 値 | 決め方・出所 |
 |---|---|---|---|
-| `APPROVED_MIN_DEG`／`APPROVED_MAX_DEG` | limiterの承認値の位置範囲（角度規約の度）。hard boundも同じ値にする（範囲を変える＝再build・再flash） | **TBD**（回ごと） | **範囲は、全ての回で、実測した機構の制限（非通電で手で測る）からmarginを引いた位置の内側でなければならない**（広げる回に限らない）。**ホーンや頭など荷重をかける回は、その状態で測った機構の制限による。**ホーンなしの回（軸の周りに機構が無い回）は、**#17で指令して動いた90°〜105°の内側**で足りる（`APPROVED_MAX_DEG`が105°を含む。前の規約の度。[角度規約](#角度規約)）。測り方とmarginの決め方は範囲を広げる段のPull Requestで書く。その外へ広げる量は、直前の回の記録を見て、その回の実行承認が決める。位置範囲の不変条件は、既存のlimiterが検査する。 |
-| `START_DEG` | `LimitedServo::new`へ渡す起動時の位置（承認値の範囲の内側） | **TBD**（回ごと） | 前の回の最後のlogの`position_deg`を第一にする（前の規約の build の log なら、今の規約の度へ直して使う。上の表の前の段落）。人が目盛で読んだ位置と食い違ったら、その回の実行承認で扱う。**最初の回は105°**（前の規約の度。今の規約では98.33°。[EXP-049][exp-049]の指令値。到達位置は未確認）。`APPROVED_MAX_DEG`が105°未満の回は、`START_DEG`を範囲の内側へ合わせる（外だと`LimitedServo::new`が拒否する）。**実機の位置と違えば、最初の出力はlimiterの速度制限を受けない**（`servo.rs`のmodule doc。動く量の上限は、実機の位置が不明なため決まらない。実機の位置が承認値の範囲の外にあれば、範囲の幅を超えうる）**同じ版のまま再起動して`GO18`を入れると、新しい回の`LimitedServo::new`には、flashした時点の`START_DEG`が渡る（前の回の終わりの位置ではない）。**そのため、回が終わった後、次の`GO18`の前に、(i) 前の回の最後のlogの`position_deg`で`START_DEG`を書き換えてflashし直すか、(ii) 人が目盛で軸が`START_DEG`にあることを確かめるか（**(ii)で軸が`START_DEG`にあると確かめられなければ、(i)を行う**）、のどちらかを行う（どちらを行うかは実行承認が決める。buildに、再起動後に`GO18`を受けない仕組みは足さない。NVSを使わない決定と両立しないため） |
+| `APPROVED_MIN_DEG`／`APPROVED_MAX_DEG` | limiterの承認値の位置範囲（角度規約の度）。hard boundも同じ値にする（範囲を変える＝再build・再flash） | **TBD**（回ごと） | **範囲は、全ての回で、実測した機構の制限（非通電で手で測る）からmarginを引いた位置の内側でなければならない。ホーンや頭など荷重をかける回は、その状態で測った機構の制限による。**ホーンなしの回（軸の周りに機構が無い回）は、**#17で指令して動いた90°〜105°の内側**で足りる。測り方とmarginの決め方は範囲を広げる段のPull Requestで書く。その外へ広げる量は、直前の回の記録を見て、その回の実行承認が決める。 |
+| `START_DEG` | `LimitedServo::new`へ渡す起動時の位置（承認値の範囲の内側） | **TBD**（回ごと） | 前の回の最後のlogの`position_deg`を第一にする（度の直し方は上の段落）。人が目盛で読んだ位置と食い違ったら、その回の実行承認で扱う。**最初の回は105°**（今の規約では98.33°。[EXP-049][exp-049]の指令値。到達位置は未確認）。`APPROVED_MAX_DEG`が105°未満の回は、範囲の内側へ合わせる（外だと`LimitedServo::new`が拒否する）。**実機の位置と違えば、最初の出力はlimiterの速度制限を受けない**（`servo.rs`のmodule doc。動く量の上限は、実機の位置が不明なため決まらず、実機の位置が承認値の範囲の外にあれば、範囲の幅を超えうる）。**同じ版のまま再起動して`GO18`を入れると、前の回の終わりの位置ではなく、flashした時点の`START_DEG`が渡る。**そのため、次の`GO18`の前に、(i) 前の回の最後のlogの`position_deg`で`START_DEG`を書き換えてflashし直すか、(ii) 人が目盛で軸が`START_DEG`にあることを確かめる（**確かめられなければ、(i)を行う**）。どちらを行うかは実行承認が決める。buildに、再起動後に`GO18`を受けない仕組みは足さない |
 | `NEUTRAL_DEG` | `ServoLimits::new`へ渡すneutral（承認値の範囲の内側でなければならない） | **範囲が90°を含むときは90°**（規約上の仮定。運用上の値）。含まないときは、範囲の内側の値（`START_DEG`と同じでよい） | **検証していない。**機械的neutralとして記録しない（`HW-TBD-010`） |
-| `MAX_STEP_DEG` | 単一commandの最大変化量（`Cap`の承認値） | **2°**（運用上の値。前の規約の度。[角度規約](#角度規約)） | 実行承認がこの値を大きくする場合も、最初の回は#17で指令した2点の差（15°）を超えない。目盛の読みの分解能より大きいことの確かめ方は、範囲を広げる段のPull Requestで書く。 |
-| `MAX_VELOCITY_DEG_S` | limiterの速度上限 | **10°/s**（運用上の値。前の規約の度。[角度規約](#角度規約)） | servoの実際の速度は取っていない。2°の移動は、加速と最初の`tick`の基準取り（出力しない）の分、算術の200 msより長くかかる。収まらなければ6の`exposure_elapsed`。**TBD：上げた後の値**（上げ方と見るものは、範囲を広げる段のPull Requestで書く） |
+| `MAX_STEP_DEG` | 単一commandの最大変化量（`Cap`の承認値） | **2°**（運用上の値） | 実行承認がこの値を大きくする場合も、最初の回は#17で指令した2点の差（15°）を超えない。目盛の読みの分解能より大きいことの確かめ方は、範囲を広げる段のPull Requestで書く。 |
+| `MAX_VELOCITY_DEG_S` | limiterの速度上限 | **10°/s**（運用上の値） | servoの実際の速度は取っていない。2°の移動は、算術の200 msより長くかかる。収まらなければ6の`exposure_elapsed`。**TBD：上げた後の値**（上げ方と見るものは、範囲を広げる段のPull Requestで書く） |
 | `REACHED_TOLERANCE_DEG` | 「目標へ着いた」と判定する、位置と目標の差 | **TBD**（最初の回の値は実行承認が置く） | LEDCのdutyの1刻みに相当する角度より大きく、`MAX_STEP_DEG`より小さい値 |
 | `MAX_ACCELERATION_DEG_S2` | limiterの加速度上限 | **TBD**（最初の回の値は実行承認が置く） | 手持ちに角加速度を測る手段が無い。**決め方：**最初の回は低い側から置き、行き過ぎ量・追従・音を見て上げる（範囲を広げる段のPull Requestで書く）。`acceleration_bound_conceded`が立たない組み合わせ（速度上限、制御周期との関係）は、実装が`Limiter`の仕様から確かめる。**測っているのは、上限を課したときの様子であり、servoの角加速度そのものではない** |
-| `CONTROL_PERIOD_NOMINAL_MS` | `ControlPeriod`の公称 | **20 ms**（運用上の値。PWM周期に合わせる選択。[EXP-030][exp-030]は、PWM周期の実測19.97〜20.07 msであり、制御周期の出所ではない） | |
+| `CONTROL_PERIOD_NOMINAL_MS` | `ControlPeriod`の公称 | **20 ms**（運用上の値。PWM周期に合わせる選択。[EXP-030][exp-030]の実測は、制御周期の出所ではない） | |
 | `CONTROL_PERIOD_TOLERANCE_MS` | `ControlPeriod`の許容幅 | **TBD**（最初の回の値は実行承認が置く） | **最初の回は、この値を決めるための回でもある**（`tick`の間隔をlogに出す）。外れると（各tickの間隔は`LimitedServo`が、窓の間隔は`Limiter`が検査する）rejectしてlatchし、dutyは0になる。間隔はlogに残るので、次の回で値を決める |
-| `EXPOSURE_MS` | 1 commandの露出時間の期限（移動時間を含む。期限は制御の周の単位で判定するため、厳密な上限ではない。信号が止まるのは、止める呼び出しの次の PWM の周期の頭で、最大1周期遅れる〔下の`段0で分かったこと`。観察からの当てはめ〕） | **300 ms以下**（#17で駆動した値〔無負荷・ホーンなし、熱と異音の申告なし。安全の根拠ではない〕。ホーンなしより荷重をかける駆動は**TBD**） | 荷重（ホーン・底板・頭）をかけた値は#17に無い。その回の実行承認が、直前の記録（電流の山、熱、唸り）を見て決める。 |
+| `EXPOSURE_MS` | 1 commandの露出時間の期限（移動時間を含む。期限は制御の周の単位で判定するため、厳密な上限ではない。信号が止まるのは、止める呼び出しの次の PWM の周期の頭で、最大1周期遅れる〔下の`stop`の箇条。観察からの当てはめ〕） | **300 ms以下**（#17で駆動した値〔無負荷・ホーンなし、熱と異音の申告なし。安全の根拠ではない〕。ホーンなしより荷重をかける駆動は**TBD**） | 荷重（ホーン・底板・頭）をかけた値は#17に無い。その回の実行承認が、直前の記録（電流の山、熱、唸り）を見て決める。 |
 | `MAX_COMMANDS` | 1回の起動で受理するmotion commandの数（N） | **10**（運用上の値） | その回の目的に要るstep数が10を超えるときは、回を分ける（実行承認が決める） |
 | `MIN_COMMAND_INTERVAL_MS` | 前のcommandが終わってから、次を受けるまでの最短間隔 | **5000 ms**（運用上の値） | 人が結果を読む時間。`秒あたり受理command数`（`HW-TBD-020`）の仮の代わり |
 | `MAX_SESSION_S` | `GO18`から回を打ち切るまでの時間 | **TBD**（実行承認が置く） | 運用上の値 |
 
 **起動から終了までの動作**
 
-1. 起動する。**PWMを出さない（GPIO27を設定しない）。**`servo_calib_18_waiting_for_confirmation token=GO18`をlogに出し、UART0のconsoleで`GO18`（完全一致）を待つ。違う語・改行だけ・長すぎる行（16 byte超）は捨てて、`servo_calib_18_confirmation_rejected reason=mismatch|too_long`を出す。consoleの読み取りに失敗したら、**動かさずに終える（再起動まで何も受けない。`Sg90::new`を呼ばない）。`servo_calib_18_confirmation_failed error=...`をlogに出す。**待つ間の期限は置かない。**resetと書き込みとportを開いたときのresetは`GO18`を入力しないので動かない。NVSのlatchは使わない**（NVSは他のbuildの起動で消えうる。初回動作の実行手順の`再武装`step）。
+1. 起動する。**PWMを出さない（GPIO27を設定しない）。**`servo_calib_18_waiting_for_confirmation token=GO18`をlogに出し、UART0のconsoleで`GO18`（完全一致）を待つ（期限は置かない）。違う語・改行だけ・長すぎる行（16 byte超）は捨てて、`servo_calib_18_confirmation_rejected reason=mismatch|too_long`を出す。consoleの読み取りに失敗したら、`servo_calib_18_confirmation_failed error=...`を出し、**動かさずに終える（`Sg90::new`を呼ばず、再起動まで何も受けない）。resetと書き込みとportを開いたときのresetは`GO18`を入力しないので動かない。NVSのlatchは使わない**（他のbuildの起動で消えうる。初回動作の実行手順の`再武装`step）。
 2. `GO18`を受けたら`servo_calib_18_confirmed`と、build定数の値（全部）を1行のlogに出す。`Sg90::new`、`LimitedServo::new`（`START_DEG`、`NEUTRAL_DEG`、上の制限、制御周期、catalog＝`calib`の1つ）を作る。作れなければ`servo_calib_18_limits_rejected error=...`を出して終える（PWMを出さない）。
-3. 以降、1つのloopで、(a) consoleの読み取り（別threadで読みmain loopへ渡す。`crate::debug_motion`と同じ形。`STOP`をtickの間隔の内で受けられるように、blockingで読まない。**読み取りthreadが失敗した場合（`ConsoleEvent::ReadFailed`、threadを起こせない）は、`servo_calib_18_console_failed error=...`を出し、dutyを0にして回を終える**）、(b) 動いている間は制御周期ごとに`LimitedServo::tick`を回す。
+3. 以降、1つのloopで、(a) consoleの読み取り（別threadで読む。`STOP`をtickの間隔の内で受けられるように、blockingで読まない。**読み取りthreadが失敗した場合（`ConsoleEvent::ReadFailed`、threadを起こせない）は、`servo_calib_18_console_failed error=...`を出し、dutyを0にして回を終える**）、(b) 動いている間は制御周期ごとに`LimitedServo::tick`を回す。
 4. 受けるcommandは**3種だけ**。大文字小文字を区別する。1行の長さの上限は既存の`MAX_DEBUG_LINE_BYTES`。
    - `MOTION calib <deg>`：`<deg>`は角度規約の度（小数可）。形は`deskcat_core::safety::parse_debug_line`で読む。**`calib`以外のmotion名は、下の5の最初の判定で`UnknownMotion`として拒否する。**
    - `STOP`：**進行中の動きを中止して、直ちにdutyを0にし、その回を終える**（下の「回の終わり」）。
    - `END`：動いていないときに、dutyを0にして、その回を終える。動いている間に受けたら`Busy`で拒否する。
-   - それ以外の行は`UnknownCommand`で拒否し、logに残す。**拒否の名前は、`deskcat_core::safety::Rejection`の変数名をそのまま出す（`UnknownMotion`、`TargetOutOfHardRange`、`Busy`など）。校正buildが足す拒否は`UnknownCommand`、`RateLimited`、`ExceedsMaxStep`である。****無言で捨てない。**
+   - それ以外の行は`UnknownCommand`で拒否し、logに残す。**拒否の名前は、`deskcat_core::safety::Rejection`の変数名をそのまま出す（`UnknownMotion`、`TargetOutOfHardRange`、`Busy`など）。校正buildが足す拒否は`UnknownCommand`、`RateLimited`、`ExceedsMaxStep`である。無言で捨てない。**
 5. `MOTION calib <deg>`を受けたときの判定（この順）：(0) motion名が`calib`でなければ`UnknownMotion`、(i) 動いている間は`Busy`（N個目の動作中に届いたものもここ）、(ii) 前のcommandの終了から`MIN_COMMAND_INTERVAL_MS`未満なら`RateLimited`、(iii) 目標と現在位置（直前に出した位置。回の最初は`START_DEG`）の差の絶対値が`MAX_STEP_DEG`を超えるなら`ExceedsMaxStep`（**校正buildが自分で行う判定。**limiterの`max_step`は`Limiter::step`1回（N tickの窓）分のclampで、これではない。`ServoLimits`の`max_step`には`MAX_STEP_DEG`を渡す）、(iv) `LimitedServo::admit`が拒否したらその理由。拒否はどれも、dutyに触れず、動作を始めず、回も終えない。**次の目標は、前のcommandのlogの`position_deg`から`MAX_STEP_DEG`以内に置く**（着かずに終わった、または行き過ぎた後は、`ExceedsMaxStep`になりうる。人がlogを見て選び直す）。受理したら`servo_calib_18_command_accepted n=<何個目> target_deg=<値>`をlogに出す。
-6. **1 commandの動作：**受理した目標へ、`tick`ごとに間隔を検査し、N tickに1回（`SERVO_OUTPUT_DECIMATION_TICKS`）だけ、`Limiter`を窓（最後の出力から今回の出力までの時間）の間隔で進めて、その位置をLEDCへ出す。**目標へ着く（出力した位置と目標の差が`REACHED_TOLERANCE_DEG`以内の状態が、出力2回続く。N＝3なら最短6 tick）か、`EXPOSURE_MS`の期限に達した時点で`LimitedServo::stop`を呼び、dutyを0にする**（期限は周の単位で判定するため、厳密な上限ではない）（次のcommandは`LimitedServo::resume`で、`Stopped`が持つ最後の位置から作り直す）。dutyを保持しない。着いたら`servo_calib_18_motion_done reason=reached`、着かずに露出が尽きたら`reason=exposure_elapsed`。`Limiter`は目標の手前で減速しないため、加速度の上限が低いと行き過ぎて往復しうる（位置は承認値の範囲の内側）。`MAX_STEP_DEG`は目標の指定の上限で、行き過ぎの分を含まない。`position_deg=`（最後に出した位置）、`position_min_deg=`・`position_max_deg=`（そのcommandの間の最小・最大）、`pulse_us=`（位置から線形変換で計算した値。LEDCの量子化とclampの後の値ではない）、`elapsed_ms=`を出す。**limiterのcounter（`LimitedServo::counters`）の値を`stop`の前に取り、`stop`の後に`servo_calib_18_limiter_counters`としてcommandごとにlogへ出す**（dutyを先に0にするため。`stop`で捨てるため、回全体の値はlogを足して読む）。動作中に拒否した行のlog（`servo_calib_18_command_refused`）も`stop`の後に出す。**診断用の時刻の列（`servo_calib_18_tick_trace`・`servo_calib_18_wake_trace`・`servo_calib_18_phase_trace`・`servo_calib_18_output_trace`・`servo_calib_18_stop_trace`）を`stop`の後に、`servo_calib_18_thread_info`を起動時に1回、logへ出す。値と形、1行と全体の上限、tick数とtaskの優先度を出さない理由は、`firmware/esp32/src/servo_calib.rs`のmodule docの「時刻の記録」とcodeが持つ。判定・許容・出力の順序は変えない。****`stop`の失敗は握りつぶさずerrorで出し、その回を終える**（人が外部電源を切る）。
-7. **回の終わり**（次のどれか。終えたら**dutyを0にして、再起動まで何も受けない**。`servo_calib_18_session_end reason=... position_deg=<`Stopped::resume_position`>`を出し、`ServoFaultCounters`（`stop`と`resume`を越えて残る）を出す。limiterのcounterは上の6でcommandごとに出す）：`STOP`、`END`、`MAX_COMMANDS`個目の動作の終了（それまで次のcommandは上の5の(i)で`Busy`）、`MAX_SESSION_S`の経過、faultのlatch（`TickError`のどれか）、`stop`の失敗、consoleの読み取りの失敗（上の3）。**終えた後に届いた行は、`servo_calib_18_ignored_after_end len=<byte数>`をlogに出して捨てる**（無言で捨てない。動かさない。Nの後の拒否として、段0の5で観察する）。**`MAX_SESSION_S`の経過で動いている最中なら、動きを中止してdutyを0にする。**
+6. **1 commandの動作：**受理した目標へ、`tick`ごとに間隔を検査し、N tickに1回（`SERVO_OUTPUT_DECIMATION_TICKS`）だけ、`Limiter`を窓（最後の出力から今回の出力までの時間）の間隔で進めて、その位置をLEDCへ出す。**目標へ着く（出力した位置と目標の差が`REACHED_TOLERANCE_DEG`以内の状態が、出力2回続く。N＝3なら最短6 tick）か、`EXPOSURE_MS`の期限に達した時点で`LimitedServo::stop`を呼び、dutyを0にする**（次のcommandは`LimitedServo::resume`で、`Stopped`が持つ最後の位置から作り直す）。dutyを保持しない。着いたら`servo_calib_18_motion_done reason=reached`、着かずに露出が尽きたら`reason=exposure_elapsed`。`Limiter`は目標の手前で減速しないため、加速度の上限が低いと行き過ぎて往復しうる（位置は承認値の範囲の内側）。`MAX_STEP_DEG`は目標の指定の上限で、行き過ぎの分を含まない。`position_deg=`（最後に出した位置）、`position_min_deg=`・`position_max_deg=`（そのcommandの間の最小・最大）、`pulse_us=`（位置から線形変換で計算した値。LEDCの量子化とclampの後の値ではない）、`elapsed_ms=`を出す。**limiterのcounter（`LimitedServo::counters`）の値を`stop`の前に取り、`stop`の後に`servo_calib_18_limiter_counters`としてcommandごとにlogへ出す**（dutyを先に0にするため。`stop`で捨てるため、回全体の値はlogを足して読む）。動作中に拒否した行のlog（`servo_calib_18_command_refused`）も`stop`の後に出す。診断用の時刻の列も`stop`の後に出す（列の名前と形は`firmware/esp32/src/servo_calib.rs`のmodule docが持つ）。判定・許容・出力の順序は変えない。**`stop`の失敗は握りつぶさずerrorで出し、その回を終える**（人が外部電源を切る）。
+7. **回の終わり**（次のどれか。終えたら**dutyを0にして、再起動まで何も受けない**。`servo_calib_18_session_end reason=... position_deg=<`Stopped::resume_position`>`を出し、`ServoFaultCounters`（`stop`と`resume`を越えて残る）を出す。limiterのcounterは上の6でcommandごとに出す）：`STOP`、`END`、`MAX_COMMANDS`個目の動作の終了（それまで次のcommandは上の5の(i)で`Busy`）、`MAX_SESSION_S`の経過、faultのlatch（`TickError`のどれか）、`stop`の失敗、consoleの読み取りの失敗（上の3）。**終えた後に届いた行は、`servo_calib_18_ignored_after_end len=<byte数>`をlogに出して捨てる**（動かさない。段0の5で観察する）。**`MAX_SESSION_S`の経過で動いている最中なら、動きを中止してdutyを0にする。**
 8. **fault：**`LimitedServo::tick`のエラー（測った間隔のreject、加速度の譲り、PWM出力の失敗）は、既存の動きどおりlatchし、`LimitedServo::stop`を呼び、回を終える。実機で確かめていないことは`servo.rs`のmodule docが持つ。
 9. logは全部UART0（`crate::console`）。**logの名前は上のとおり固定する**（人がgrepして記録する）。commandごとに`tick`の間隔の最小・最大（ms）も出す（`CONTROL_PERIOD_TOLERANCE_MS`を決めるため）。
 
 **この節の値は、`動作制限`表の承認値ではない。**表の承認値と設定可能なhard boundは、#18の測定が終わった後に、実測を根拠にPull Requestで埋める。
 
-### 段0で分かったこと：`tick`の間隔が必ず外れる原因（[#705](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/705)）
-
-**出力を間引く前の校正 build では、`tick`の間隔が制御周期20 msの許容を必ず外れた。原因は jitter ではなく、LEDC の更新の遅れである。**判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915)、実装は[#708](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/708)。仕組み、出典、出力の間引き（N）、N の下限の検査、代償は、`firmware/esp32/src/servo.rs`の module doc と`firmware/esp32/src/config.rs`の`SERVO_OUTPUT_DECIMATION_TICKS`が持つ。EXP-057・058 の実測の値と読みは、[消す前の版][before-2c4f2]のこの節にある。
+**`stop`が効く時点と、出力した`tick`の時間**（出力を間引く理由と N は、`firmware/esp32/src/servo.rs`のmodule docと`firmware/esp32/src/config.rs`の`SERVO_OUTPUT_DECIMATION_TICKS`が持つ）
 
 - **LEDC の更新の読み（EXP-058 のパルス数への当てはめ。TRM は未確認）なら、`stop`（`set_duty(0)`）が効くのは、呼んだ次の周期の頭（最大1周期）。**`stop()`が戻るのは、前の更新が効いた後（出力した tick の直後なら最大約40 ms）。`stop_post_us`は`stop()`が戻った時刻であり、信号が止まった時刻ではない。**STOP の入力から信号が止まるまでの時間の同期した実測は、まだ無い**（実機側が持つ）。
 - **出力した tick は`servo_calib_18_output_trace`（`tick=`：`tick_trace`の何番目か、0始まり）で分かる。**その tick の`after_tick_us − at_us`（`servo_calib_18_phase_trace`と`servo_calib_18_tick_trace`）が、`set_duty`を含む`tick`の時間である。**段0で、出力した tick の時間が全部小さいことを、実機側が確かめる**（ユーザーの承認を得て、窓で）。
-- **閾値の案（#708の実装が置く。実機側が段0で確かめて確定する）：出力した tick の時間が全部 2 ms 以下。**小さい待ちを見落とさないよう、閾値は低く置く。[EXP-059][exp-059] では最大 632 µs だった（2026-11-07、出力した tick 51点、servo 未接続）。閾値は確定していない。**2 ms を超える出力した tick が1つでもあれば、busy-wait が残っている疑いとして段1へ進まず、同じ周の他の core・task の処理（`wake_trace`などの時刻）と分けて見たうえで、N（または出力の形）を見直す。**
+- **閾値の案（実機側が段0で確かめて確定する）：出力した tick の時間が全部 2 ms 以下。**[EXP-059][exp-059] では最大 632 µs だった（出力した tick 51点、servo 未接続）。閾値は確定していない。**2 ms を超える出力した tick が1つでもあれば、busy-wait が残っている疑いとして段1へ進まず、同じ周の他の core・task の処理（`wake_trace`などの時刻）と分けて見たうえで、N（または出力の形）を見直す。**
 
 ### 手順・停止基準・受け入れ条件
 
@@ -666,68 +664,86 @@ heartbeat source、loss timeout、fail-safe sequence、recovery／reconnect動�
 1. 項目6の(a)の構成で組む（`M-12001`を servo 専用、`MF-R135`を直列、Pi はつながない、ESP32 は PC の USB、`DISP-01`は3.3 V へつながない）。**段1の servo の電源だけは、`M-12001`ではなく`PSU-BENCH-01`にする**（下の[段1の前の発熱の実測](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)。段0は servo へ通電しないので、AC も出力も入れない）。
 2. **段0・段1では、servo 電源の経路を、下の配線で組む**（ユーザーの決定、2026-11-03。#17 の [EXP-045][exp-045]・EXP-047・EXP-048・[EXP-049][exp-049] で使った端子台まわりの配線である）。
    - **組む配線（端子台の6穴）：**A の赤＝`M-12001`の赤と PTC（`MF-R135`）の足、A の黒＝`M-12001`の黒と黒い線（W−）、B の穴1＝PTC の足と赤い線（W+）、B の穴2＝シャント（`MEAS-01`）の足2と、servo の plug の茶へ行く両端オスの jumper wire の針、S の＋＝W+ と、servo の plug の赤へ行く両端オスの jumper wire の針、S の−＝W− とシャントの足1（[EXP-045][exp-045]の`組んだ配線`）。
-   - **この配線に入れないもの：**EXP-049 の測定のための緑の jumper wire と分圧、組み直す前の板から出ていた基準の線のクリップ、Arduino（`MEAS-02`）の線（**段0の4と、窓の (A)・(D) の読みの間だけつなぐ（下の小節1の窓の順）。段1の配線には入れない**）、組み直す前の板から servo の黄へ行っていた jumper wire（`X4`に替える）。
+   - **この配線に入れないもの：**EXP-049 の測定のための緑の jumper wire と分圧、組み直す前の板から出ていた基準の線のクリップ、組み直す前の板から servo の黄へ行っていた jumper wire（`X4`に替える）、Arduino（`MEAS-02`）の線（**段0の4と、窓の (A)・(D) の読みの間だけつなぐ。段1の配線には入れない**）。
    - **例外：**この配線は、「servo電源の経路は端子台と線材で組み、breadboardとjumper wireを使わない」という条件（`測定のための駆動`の電源の項、[承認の状態](#承認の状態)の項目6の(a)の`経路の部品`、`通電前の現物確認`の(b)）のうち、servo の plug へ行く2本の jumper wire とシャントだけの例外である。**breadboard は、servo 電源の経路に入れない。**
    - **残る risk：**jumper wire の導体の太さと定格は記録に無く、短絡や拘束のときの発熱は確かめていない（項目6の(a)の弱点のとおり）。端子台の6穴にはそれぞれ2本が入り、B の穴2は導体の断面積の合計が目安の上限を超える（EXP-045 の記録。針の断面積は仮定）。**範囲を広げる段（ホーンを付ける段以降）では、この例外を当てない。**ただし段2は、`PSU-BENCH-01`の CC の間に限り、この例外を当てる（[段2](#段2頭を付けずに決めた範囲の内側で動かす)の`jumper wire の例外`）。
-   - **段1へ進む条件：**jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も、公開されていない。そのため、**段1の servo の電源を`PSU-BENCH-01`（電流上限 `I_lim` を設定できるベンチ電源）に替え、`I_lim`で定常の電流を押さえる**（出力コンデンサの放電による瞬時の電流は除く）（ユーザーの決定、2026-11-07。範囲は、AI の問い「段1の servo の電源を、今の AC アダプタ（M-12001）から、ベンチ電源（PSU-BENCH-01、Jesverty SPS-3010V）に替えてよいですか。」）。**段1でこの配線を通して servo へ通電する前に、下の[段1の前の、servo 電源の経路の測れる区間の発熱の実測（案）](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)の記録を残す（発熱の実測 (B) は行わず、置き換えた一覧の (iv) による。[EXP-060][exp-060]）。jumper wire の針と servo の plug の接点、servo 本体のリード線（測れない区間）は、この実測では扱わない。比べる相手は[#711 の決定][c6707654178]による（段1は OCP を無効にして CC で運用する。`I_lim`は[決定の補足][c6741451276]の2〜3のとおり、段1の前の窓の (D) で置いて固定し、段1の窓の中で上げない）。**段1へ進む前に要るのは、下の`段1へ進む前に、次を確かめて記録する`の一覧のすべてと、firmware が止まったとき（hang）の、servo の持続的拘束としての扱い（[#711 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711#issuecomment-6707317592)。この文書は決めない）である。**その扱いが決まり、記録されるまで、段1へ進まない。**firmware には #712 で PANIC=y と、calib build の main task の登録を入れ、[EXP-060][exp-060]の (A) で bench-wdt-711 の panic reset を実機で確かめた。**calib が hang したときに止まることは確かめていない。**段0は servo へ通電しないため、この配線で組んでよい。
-   - **次の順に行う。**(i) 端子台の6穴を現物と照合し、上の`組む配線`と違っていれば、その配線に直す（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った)の組み直しでは端子台とシャントに触れていないが、EXP-049 の窓の終わりにユーザーが機材を片付けており、何をどう片付けたかは記録に無い）。上の`この配線に入れないもの`が残っていれば、すべて外す（端子台の穴に入った線、シャントの足を挟んだクリップ、servo の plug に挿さった線を含む。緑の jumper wire は、EXP-049 の後に S の＋から抜いた記録が無い）。**servo の plug が jumper wire の針に挿さっていれば、外す。**外したことを記録し、外れたと確かめられなければ、ここで止める。(ii) ESP32 の GND と信号を、組み直しの結線表の`X5`・`X4`でつなぐ（GND を共通にする線と信号線であり、servo 電源の経路ではない）。**`X5`の端は、端子台Sの−の穴へは挿さない。**`X5`の針をクリップ付コード（`PROTO-01`）で挟み、もう一方のクリップで、S の−に入ったシャントの足を、穴と本体のあいだの金属で挟む（EXP-045 の基準の線と同じつなぎ方。穴の導体を増やさない）。(iii) servo の plug は、段1まで jumper wire の針に挿さない（段0の4。(i)で外れていることを確かめた状態のまま）。その後に段0の3を行う。
+   - **段1へ進む条件：**jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も、公開されていない。そのため、**段1の servo の電源を`PSU-BENCH-01`（電流上限 `I_lim` を設定できるベンチ電源）に替え、`I_lim`で定常の電流を押さえる**（出力コンデンサの放電による瞬時の電流は除く）（ユーザーの決定、2026-11-07。範囲は、AI の問い「段1の servo の電源を、今の AC アダプタ（M-12001）から、ベンチ電源（PSU-BENCH-01、Jesverty SPS-3010V）に替えてよいですか。」）。**段1でこの配線を通して servo へ通電する前に、下の[段1の前の、servo 電源の経路の測れる区間の発熱の実測（案）](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)の記録を残す。**測れない区間（jumper wire の針と servo の plug の接点、servo 本体のリード線）は、この実測では扱わず、比べる相手は[#711 の決定][c6707654178]による。**段1へ進む前に要るのは、下の`段1へ進む前に、次を確かめて記録する`の一覧のすべてと、firmware が止まったとき（hang）の、servo の持続的拘束としての扱い（[#711 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/711#issuecomment-6707317592)。この文書は決めない）である。その扱いが決まり、記録されるまで、段1へ進まない。**実機で確かめたのは bench-wdt-711 の panic reset で（[EXP-060][exp-060]の (A)）、**calib が hang したときに止まることは確かめていない。**段0は servo へ通電しないため、この配線で組んでよい。
+   - **次の順に行う。**(i) 端子台の6穴を現物と照合し、上の`組む配線`と違っていれば、その配線に直す（EXP-049 の窓の終わりに、何をどう片付けたかの記録が無い）。上の`この配線に入れないもの`が残っていれば、すべて外す（端子台の穴に入った線、シャントの足を挟んだクリップ、servo の plug に挿さった線を含む。緑の jumper wire は、S の＋から抜いた記録が無い）。**servo の plug が jumper wire の針に挿さっていれば、外す。**外したことを記録し、外れたと確かめられなければ、ここで止める。(ii) ESP32 の GND と信号を、組み直しの結線表の`X5`・`X4`でつなぐ（GND を共通にする線と信号線であり、servo 電源の経路ではない）。**`X5`の端は、端子台Sの−の穴へは挿さない**（穴の導体を増やさない）。`X5`の針をクリップ付コード（`PROTO-01`）で挟み、もう一方のクリップで、S の−に入ったシャントの足を、穴と本体のあいだの金属で挟む。(iii) servo の plug は、段1まで jumper wire の針に挿さない。
 3. `通電前の現物確認`の(a)〜(d)を、配線と現物で照合して記録する。
-4. **servo を接続しない状態で、PWM の波形を確かめる**（[Calibration手順](#calibration手順)の4）。servo の plug は挿さず、AC は挿さない。ESP32 に校正 build を書き（build 定数は全部に値が要る。値は段0の実行承認が置く）、`GO18` を入れ、信号線を、`X4`の servo 側の端で Arduino（`MEAS-02`）で記録する。(i) `MOTION calib <deg>` を1つ出し、その command が終わるまで待って、**周期とパルス幅**を読む。(ii) 別の `MOTION calib <deg>` を出し、その動作の間に `STOP` を送る（console へ送るのは AI。`MOTION` を送ってから、動作が終わる前の間隔で送る）。`servo_calib_18_motion_interrupted reason=stop` と `servo_calib_18_session_end reason=stop` が出ること、Arduino の記録で信号が止まったことを確かめる。**`STOP` の入力の時刻は log に出ないため、入力から信号が止まるまでの時間は、この段では測らない。**
-5. 同じ状態で、**拒否と回の終わりを観察する**（servo を接続しないので動かない）。**回が終わると、校正 build は再起動まで何も受けないため、回が終わるたびに ESP32 を再起動し、`GO18` を入れ直してから次を観察する**（AC は挿さないので、再起動してよい）：`UnknownCommand`、`UnknownMotion`、`RateLimited`、`ExceedsMaxStep`、`TargetOutOfHardRange`、動作中の `Busy`（`MOTION` を送ってから、動作が終わる前の間隔でもう1つ `MOTION` を送る）、`MAX_COMMANDS`個目の後の `servo_calib_18_ignored_after_end`。拒否（`UnknownCommand`から`Busy`まで）は `servo_calib_18_command_refused` で確かめる（拒否しても回は続き、`servo_calib_18_session_end` は出ない）。`MAX_COMMANDS`個目の動作の終わりは `servo_calib_18_session_end reason=max_commands` で、その後に届いた行は `servo_calib_18_ignored_after_end`（`servo_calib_18_command_refused` は出ない）で確かめる。**校正 build の判定には host test が無いため、駆動の前にここで確かめる。**
-6. **tick の間隔**（log の `tick_min_ms`・`tick_max_ms`）を記録する。`CONTROL_PERIOD_TOLERANCE_MS`は、段0の build に段0の実行承認が置いた値が入っている。間隔がその値を外れると reject して latch する（各 tick の間隔は`LimitedServo`が検査して`interval_rejections`に数え、`Limiter`の counter には入らない。窓の間隔は`Limiter`が検査する）（その回は終わる。間隔は log に残る）。段1の値は、この記録を見て段1の実行承認が置く。
+4. **servo を接続しない状態で、PWM の波形を確かめる**（[Calibration手順](#calibration手順)の4）。servo の plug も AC も挿さない。ESP32 に校正 build を書き（build 定数は全部に値が要る。値は段0の実行承認が置く）、`GO18` を入れ、信号線を、`X4`の servo 側の端で Arduino（`MEAS-02`）で記録する。(i) `MOTION calib <deg>` を1つ出し、その command が終わるまで待って、**周期とパルス幅**を読む。(ii) 別の `MOTION calib <deg>` を出し、その動作が終わる前に `STOP` を送る（console へ送るのは AI）。`servo_calib_18_motion_interrupted reason=stop` と `servo_calib_18_session_end reason=stop` が出ること、Arduino の記録で信号が止まったことを確かめる。**`STOP` の入力の時刻は log に出ないため、入力から信号が止まるまでの時間は、この段では測らない。**
+5. 同じ状態で、**拒否と回の終わりを観察する**（servo を接続しないので動かない）。**回が終わるたびに ESP32 を再起動し、`GO18` を入れ直してから次を観察する**（校正 build は再起動まで何も受けない。AC は挿さないので、再起動してよい）。**校正 build の判定には host test が無いため、駆動の前にここで確かめる。**
+   - 拒否：`UnknownCommand`、`UnknownMotion`、`RateLimited`、`ExceedsMaxStep`、`TargetOutOfHardRange`、動作中の `Busy`（動作が終わる前に、もう1つ `MOTION` を送る）。`servo_calib_18_command_refused` で確かめる（回は続き、`servo_calib_18_session_end` は出ない）。
+   - `MAX_COMMANDS`個目の動作の終わり：`servo_calib_18_session_end reason=max_commands`。その後に届いた行は `servo_calib_18_ignored_after_end`（`servo_calib_18_command_refused` は出ない）。
+6. **tick の間隔**（log の `tick_min_ms`・`tick_max_ms`）を記録する。段0の build の`CONTROL_PERIOD_TOLERANCE_MS`は、段0の実行承認が置く。間隔がその値を外れると reject して latch し、その回は終わる（間隔は log に残る。各 tick の間隔の reject は`interval_rejections`に数え、`Limiter`の counter には入らない）。段1の値は、この記録を見て段1の実行承認が置く。
 
 #### 段1の前の、servo 電源の経路の測れる区間の発熱の実測（案）
 
 > **案である。まだ誰も承認していない。**CV の電圧の値は、**その回の実行承認が置く**。この小節は、段1で`PSU-BENCH-01`を使うための条件を書く。
 
-窓は1つで、順は (A) WDT、(C) GND の判断、(D) `I_lim`の読みである（小節1）。(B) 発熱の実測は、一覧の (iv) を置き換えたため行わない（[EXP-060][exp-060]。手順は[消す前の版][before-2c4f2]の小節1・10・11）。**servo は窓の最後までつながない。この小節が merge されるまで、窓を開かない。**
+(B) 発熱の実測は、一覧の (iv) を置き換えたため行わない（[EXP-060][exp-060]。手順は[消す前の版][before-2c4f2]の小節1・10・11）。**servo は窓の最後までつながない。この小節が merge されるまで、窓を開かない。**
 
-**1. 窓の順（1つの窓。servo は最後までつながない）。**(A)→(C)→(D) の順に行う（この窓を「段1の前の窓」、段1で servo を動かす窓を「段1の窓」と書く）。
+**1. 窓の順。**(A)→(C)→(D) の順に行う（この窓を「段1の前の窓」、段1で servo を動かす窓を「段1の窓」と書く）。
 
    - **(A) WDT。**`bench-wdt-711`を書き、hang させて約 5 s で panic reset することと、reset の後に`X4`の信号が low のままであることを`MEAS-02`で見る。続けて calib build（[EXP-059][exp-059]の config）を通しで動かし、誤 reset が無いことを見る。状態：PSU は端子台につながない（`M-12001`も無い）、servo の plug なし、ESP32 は USB、`X4`・`X5`は段0のまま、`MEAS-02`の A0 は`X4`の servo 側の端につなぐ。判定は log の時刻と記録で行う。
-   - **(A) の後の手順（外したことの確かめ）。**(C) の前に、`X5`（シャントの足を挟んだクリップ）と`MEAS-02`の線（Arduino の GND と A0 のピンから出た線。[EXP-045][exp-045]では、A0 の線の先をクリップでシャントの足に挟んだ）を外す。外れたことは現物で見て記録し、外れたと確かめられなければここで止める（段0の2の(i)と同じ扱い）。
+   - **(A) の後の手順（外したことの確かめ）。**(C) の前に、`X5`（シャントの足を挟んだクリップ）と`MEAS-02`の線（Arduino の GND と A0 のピンから出た線）を外す。外れたことは現物で見て記録し、外れたと確かめられなければここで止める（段0の2の(i)と同じ扱い）。
    - **(C) GND の判断（9）。**PSU を端子台Aへつなぎ（7・8・12。出力 OFF）、PSU の−と ESP32 の GND の間を読んで、共通にしてよいかを判断する。**共通にしてよいと判断できなければ、(D) へ進まず、止めて報告する（段1へ進まない）。**
-   - **(D) `I_lim`の読み。**(C) で共通にしてよいときだけ行う。出力 OFF で、負荷（`MEAS-01`の予備。つなぎ方は6）を plug の代わりの点に置き、`MEAS-02`の GND の線を S の−のシャントの足、A0 の線を B の穴2のシャントの足へ、それぞれクリップで挟む（[EXP-060][exp-060]の (D)）。logger の hex の sha256 と`MEAS-02`の個体の照合（[決定の補足][c6741451276]の2。同じでなければ止める）は、この前に行う。電流のつまみを下げてから出力を ON にし、平坦部（9点の移動中央値の中央値）が 9 count 以下になる値を探して記録する（count のまま比べ、A に直さない）。**電流のつまみは出力 OFF の間だけ動かし、電圧のつまみには触れない。**読みの後は出力を OFF にして`MEAS-02`を外す。次のどれかに当たれば、出力を OFF にして止める：`MEAS-04`が 40 ℃を超えた。におい・変色。
+   - **(D) `I_lim`の読み。**(C) で共通にしてよいときだけ行う。先に、logger の hex の sha256 と`MEAS-02`の個体を照合する（[決定の補足][c6741451276]の2。同じでなければ止める）。出力 OFF で、負荷（`MEAS-01`の予備。つなぎ方は6）を plug の代わりの点に置き、`MEAS-02`の GND の線を S の−のシャントの足、A0 の線を B の穴2のシャントの足へ、それぞれクリップで挟む。電流のつまみを下げてから出力を ON にし、平坦部（9点の移動中央値の中央値）が 9 count 以下になる値を探して記録する（count のまま比べ、A に直さない）。**電流のつまみは出力 OFF の間だけ動かし、電圧のつまみには触れない。**読みの後は出力を OFF にして`MEAS-02`を外す。`MEAS-04`が 40 ℃を超えるか、におい・変色があれば、出力を OFF にして止める。
 
 **2. `I_lim`は段1の前の窓の (D) で置いて固定し、段1の窓の中で上げない**（[決定の補足][c6741451276]の2〜4。具体値は書かず、決め方だけを書く）。次の2つのうち、いちばん低い値にする。
    - **補足の2の値。**servo（`SERVO-01`）が普段の動作で続けて流す電流（EXP-045 の Run 1 の読み）を上限にし、補足の2の読み（`MEAS-02`の平坦部が 9 count 以下）になる値。
-   - **`MF-R135`の`Ihold`の内側。**`Ihold`は温度で下がる（23 ℃で1.35 A、40 ℃で1.12 A。datasheet の値で、[power-budget.md](power-budget.md)が持つ）。power-budget の測定の規則に従い、`MEAS-04`で読んだ温度が40 ℃以下なら、40 ℃の`Ihold`の0.8倍（0.896 A）以下に置く。40 ℃を超えたら、続けずに止める。
+   - **`MF-R135`の`Ihold`の内側。**`Ihold`は温度で下がる（23 ℃で1.35 A、40 ℃で1.12 A。datasheet の値で、[power-budget.md](power-budget.md)が持つ）。`MEAS-04`で読んだ温度が40 ℃以下なら、40 ℃の`Ihold`の0.8倍（0.896 A）以下に置く（power-budget の測定の規則）。40 ℃を超えたら、続けずに止める。
 
 **3. 段1で電流が`I_lim`に届いたとき（CC に入ったとき）。**段1は OCP を無効にして CC で運用する（5。[#711 の決定][c6707654178]の4）ので、出力は切れず、電圧が下がって電流が`I_lim`に留まる。**CC に入った回の校正値の扱い**（同決定の6）：
    - 使う：動きが止まり、CC の LED が消えた後の位置（軸の角度、指令の度と回転の対応、向き、neutral の再現）。
    - 使わない：速度、到達までの時間、追従、動作中の電流。
    - **速度と加速度の制限を測る段では、比べる相手を別に決める**（同決定の7。段1の`I_lim`ではその受け入れ条件は取れない）。
 
-**4. CV の電圧（電圧違いのpin、5項目）。**値は**その回の実行承認が置く。「`M-12001`と同じ 5 V だから」とは書かない。**servo へ入れる電圧は [#936][issue-936] で決めた（`M-12001`（公称 5 V）から給電して使う）。**案：回ごとの承認が置く値の上限は 5 V とし、それを超える値は置かない**（`PSU-BENCH-01`は 0–30 V を出せ、OVP は無い前提〔5〕のため）。毎回、servo をつなぐ前に、出力端で`DT830B`で測って記録する。段1で servo に通電している間（PSU の出力が ON の間）、電圧と電流のつまみに触れない。**例外は窓の (D)（段2で行い直すものを含む）と、段2の jumper wire の試験だけで、電流のつまみを出力 OFF の間だけ動かす（電圧のつまみには触れない）。**OVP は説明書に記述が無く、無い前提にする（5）。
+**4. CV の電圧（電圧違いのpin、5項目）。**値は**その回の実行承認が置く。「`M-12001`と同じ 5 V だから」とは書かない。**servo へ入れる電圧は [#936][issue-936] で決めた（`M-12001`（公称 5 V）から給電して使う）。**案：回ごとの承認が置く値の上限は 5 V とし、それを超える値は置かない**（`PSU-BENCH-01`は 0–30 V を出せ、OVP は無い前提〔5〕のため）。毎回、servo をつなぐ前に、出力端で`DT830B`で測って記録する。段1で servo に通電している間（PSU の出力が ON の間）、電圧と電流のつまみに触れない。**例外は窓の (D)（段2で行い直すものを含む）と、段2の jumper wire の試験だけで、電流のつまみを出力 OFF の間だけ動かす（電圧のつまみには触れない）。**
 
-**5. 保護機能。**段1は OCP を無効にする（[#711 の決定][c6707654178]の4）。OVP は無い前提にする（説明書に記述が無い）。
+**5. 保護機能。**段1は OCP を無効にする（[#711 の決定][c6707654178]の4）。OVP は説明書に記述が無く、無い前提にする。
 
 **6. 接続部材と負荷のつなぎ方。**
-   - **PSU から端子台Aまで。**EXP-051 で使ったワニ口のクリップは、大電流の経路に使わない条件（`PROTO-01`の行。`WIRE-PWR-01`の端子台と線材で組む）と合わない。`WIRE-PWR-01`の線材（`111641`、AWG22相当）の端を剥き、`PSU-BENCH-01`の出力端子（ねじで締める。説明書 p.9）と、端子台Aの2つの穴（`M-12001`を外した穴）につなぐ。穴位置と線の対応は [`hardware/bench-18/wiring-table.md`][bench18-wiring] に載せる（`generate.py` が生成する）。クリップとブレッドボードは使わない。
-   - **(D) の負荷（plug の代わりの点）。**赤い jumper wire の針 → 両端メスの jumper wire（赤側） → `MEAS-01`の予備（セメント抵抗） → 両端メスの jumper wire（茶側） → 茶の jumper wire の針の順につなぐ（2026-11-09 のユーザーの申告で、手元にあり、セメント抵抗の足に嵌まる）。メス側の接点はハウジングの中にあり、プローブが届かない。ほかの負荷抵抗は入れない。
-   - **段1では**、両端メスの jumper wire を外し、servo の plug を jumper wire の針に挿す。両端メスの jumper wire は窓の (D) の間だけ使う。
+   - **PSU から端子台Aまで。**`WIRE-PWR-01`の線材（`111641`、AWG22相当）の端を剥き、`PSU-BENCH-01`の出力端子（ねじで締める。説明書 p.9）と、端子台Aの2つの穴（`M-12001`を外した穴）につなぐ。クリップとブレッドボードは使わない（大電流の経路に使わない条件による）。穴位置と線の対応は [`hardware/bench-18/wiring-table.md`][bench18-wiring] にある。
+   - **(D) の負荷（plug の代わりの点）。**赤い jumper wire の針 → 両端メスの jumper wire（赤側） → `MEAS-01`の予備（セメント抵抗） → 両端メスの jumper wire（茶側） → 茶の jumper wire の針の順につなぐ。メス側の接点はハウジングの中にあり、プローブが届かない。ほかの負荷抵抗は入れない。
+   - 両端メスの jumper wire は窓の (D) の間だけ使う。**段1では**外し、servo の plug を jumper wire の針に挿す。
 
 **7. 給電経路の重複（5項目）。**`PSU-BENCH-01`をつなぐ前に、`M-12001`の AC プラグが抜けていることと、その線が端子台Aの穴に入っていないことを現物で確かめて記録する。端子台Aの穴に給電する電源が、同時に2つ入らないようにする。Pi はつながない。
 
 **8. 逆極性（5項目）。**説明書は、出力端子の極性を逆にすると本機が破損する可能性があると書く（p.9）。`PSU-BENCH-01`の出力を ON にする前に、次の節点を**1つずつ**、色と穴と極性を現物で照らして記録する（PSU の端子から端子台Aまでの新しい線も、＋−を取り違えていないことを、ここで照らす）：PSU の＋ → 新しい線 → A の赤の穴（`M-12001`を外した穴） → `MF-R135` → B の穴1 → 赤い線（W+） → S の＋ → 赤い jumper wire → servo の plug（窓の (D) では、plug の代わりの負荷。6） → 茶の jumper wire → B の穴2 → シャント（足2から足1） → S の− → 黒い線（W−） → A の黒の穴 → 新しい線 → PSU の−。各穴に入る2本の導体も、どの線かを照らす。
 
-**9. PSU の−と ESP32 の GND の共通。**段0の2の(ii)で`X5`（GND を共通にする線）はシャントの足につながっていて、S の−は PSU の−へつながるので、`X5`をつないだままでは PSU の−と ESP32 の GND が導通する。`X5`を戻して GND を共通にしてよいかは、窓の (C) で判断する。`X5`と`MEAS-02`を外した状態（小節1）で、PSU を端子台Aへつなぎ（7・8・12。出力 OFF）、`DT830B`で PSU の−と ESP32 の GND の間を、DC 2000 mV レンジと AC 200 V レンジで、PSU の電源 OFF と ON（出力 OFF）の両方で読む（計4つ）。**4つとも表示が 0（DC は ±1 digit 以内）なら共通にしてよい。1つでも読めたら、共通にせず止めて報告する（段1へ進まない）。**PC の USB の GND との回り込みの道があるかは、この読みで確かめ、判断できなければ`X5`をつながない。控え（条件ではない）：止まった場合の候補は、前面端子（− / GND / ＋）で−と GND の間が離れているかを見ること。
+**9. PSU の−と ESP32 の GND の共通。**`X5`（GND を共通にする線）は、シャントの足と S の−を通って PSU の−へつながる。`X5`を戻して GND を共通にしてよいかは、窓の (C) で、次の読みで判断する。`X5`と`MEAS-02`を外した状態（小節1）で、PSU を端子台Aへつなぎ（7・8・12。出力 OFF）、`DT830B`で PSU の−と ESP32 の GND の間を、DC 2000 mV レンジと AC 200 V レンジで、PSU の電源 OFF と ON（出力 OFF）の両方で読む（計4つ）。**4つとも表示が 0（DC は ±1 digit 以内）なら共通にしてよい。1つでも読めたら、共通にせず止めて報告する（段1へ進まない）。**PC の USB の GND との回り込みの道があるかも、この読みで確かめ、判断できなければ`X5`をつながない。控え（条件ではない）：止まった場合の候補は、前面端子（− / GND / ＋）で−と GND の間が離れているかを見ること。
 
 **10.** 小節10 は、行わないと決めた (B) の手順（[消す前の版][before-2c4f2]）。
 
 **11. プローブの当て方。**プローブは片方を先に固定してから、もう片方を当てる。プローブが滑って S の＋と−を短絡しても、定常の電流は`I_lim`に収まる。ただし PSU の出力コンデンサの放電による瞬時の電流は、CC では制限されず、大きさは分からない。短絡を意図して作らない。温度・におい・変色で止める条件は、小節1の (D) が持つ。
 
-**12. 段1の前の窓と段1の窓での PSU の設定の順。**`PSU-BENCH-01`は、電源を切る前の電圧と電流の設定値を記憶し（p.6 特長6）、電源投入時の出力状態の設定（OPN、p.7「6」）が有効だと POWER を入れた直後に出力が出る。そのため、(i) POWER を入れる前は、出力端子に何もつながない。(ii) POWER を入れ、"OPN" の LED が消灯していること、"OCP" の LED の状態、表示された設定値を記録する。(iii) 出力は OFF のまま、電圧をその回の承認が置いた値にする。電流は、段1の窓では`I_lim`（補足の2〜3の値に固定されたもの）にする。段1の前の窓では、(D) の前までは電流を小さい値にしておき、(D) の手順で置く（小節1）。(iv) POWER を切り、出力端子へ線をつなぐ（7・8）。(v) POWER を入れ直し、表示を確かめる。(vi) servo（段1の前の窓では plug の代わりの負荷）をつなぐ前に、出力を ON にして出力端で電圧を測って記録し（4）、出力を OFF にする。測った値が、その回の承認が置いた値を超えていれば（上限 5 V を超える場合を含む）、servo（段1の前の窓では負荷）をつながずに止める。(vii) 出力が OFF のまま servo の plug（段1の前の窓では負荷）をつなぎ、つないだ後で出力を ON にする（電圧が出ている出力へ servo をつながない）。
+**12. 段1の前の窓と段1の窓での PSU の設定の順。**`PSU-BENCH-01`は、電源を切る前の電圧と電流の設定値を記憶し（p.6 特長6）、電源投入時の出力状態の設定（OPN、p.7「6」）が有効だと POWER を入れた直後に出力が出る。そのため、次の順に行う。段1の前の窓では、(vi) の「servo」と (vii) の「servo の plug」を、plug の代わりの負荷と読む。
+   - (i) POWER を入れる前は、出力端子に何もつながない。
+   - (ii) POWER を入れ、"OPN" の LED が消灯していること、"OCP" の LED の状態、表示された設定値を記録する。
+   - (iii) 出力は OFF のまま、電圧をその回の承認が置いた値にする。電流は、段1の窓では`I_lim`（補足の2〜3の値に固定されたもの）にする。段1の前の窓では、(D) の前までは小さい値にしておき、(D) の手順で置く（小節1）。
+   - (iv) POWER を切り、出力端子へ線をつなぐ（7・8）。
+   - (v) POWER を入れ直し、表示を確かめる。
+   - (vi) servo をつなぐ前に、出力を ON にして出力端で電圧を測って記録し（4）、出力を OFF にする。測った値が、その回の承認が置いた値を超えていれば（上限 5 V を超える場合を含む）、servo をつながずに止める。
+   - (vii) 出力が OFF のまま servo の plug をつなぎ、つないだ後で出力を ON にする（電圧が出ている出力へ servo をつながない）。
 
-**段1へ進む前に、次を確かめて記録する（TBD。手順は小節1〜12。確かめた記録は、その回に残す）。**(i) 本体の銘板の型番が`SPS-3010V`であること。(ii) は外した（守りたいのは GND を共通にしたときに回り込みの電流が流れないことで、9の4つの読みが、つなぐ2点の間の電位差を直接見ている）。(iii) 段1で OCP が無効であること。(iv) `I_lim`と、記録のある抵抗から出した`P＝I²R`の見積もり。計算は[消す前の版][before-2c4f2]にある。赤の jumper wire：抵抗の記録は無い。jumper wire は、定格が非公開である。**赤・茶の jumper wire の導体の比べる相手は TBD である。**[#711 の決定][c6707654178]の3（保守側に倒した選定）が覆うのは、servo の plug の接点とリード線であり、jumper wire の導体ではない。**比べる相手を決めて記録するまで、この例外で再通電しない。**段2では、[段2](#段2頭を付けずに決めた範囲の内側で動かす)の jumper wire の試験が比べる相手になる。その試験の通電は、比べる相手を得るための通電であり、この禁止の例外とする。**発熱を実測した記録ではない。**この置き換えで段1を行う回は、`I_lim`を合わせる前に`MEAS-04`の温度を1回読んで記録し、40 ℃を超えていたら止める（2 の`Ihold`の条件）。[EXP-060][exp-060] の回では読んでいない（未記録）。(v) `I_lim`が補足の2〜3の値に固定されていること（2）。(vi) logger の hex の sha256 と`MEAS-02`の個体の照合（(D) の前に行う。同じでなければ止める）。(vii) firmware が止まったとき（hang）の扱いが決まり、記録されていること（段0の2。#711）。(viii) 9の判断。`X5`を戻して GND を共通にできると判断できなければ、段1へ進まない。確かめて記録するまで、段1へ進まない。
+**段1へ進む前に、次を確かめて記録する（TBD。手順は小節1〜12。確かめた記録は、その回に残す）。**確かめて記録するまで、段1へ進まない。(ii) は外した（9の4つの読みが、つなぐ2点の間の電位差を直接見ている）。
+   - (i) 本体の銘板の型番が`SPS-3010V`であること。
+   - (iii) 段1で OCP が無効であること。
+   - (iv) `I_lim`と、記録のある抵抗から出した`P＝I²R`の見積もり（計算は[消す前の版][before-2c4f2]にある）。**発熱を実測した記録ではない。**赤の jumper wire は抵抗の記録が無く、jumper wire の定格は非公開である。
+      - **赤・茶の jumper wire の導体の比べる相手は TBD である。**[#711 の決定][c6707654178]の3（保守側に倒した選定）が覆うのは、servo の plug の接点とリード線であり、jumper wire の導体ではない。**比べる相手を決めて記録するまで、この例外で再通電しない。**段2では、[段2](#段2頭を付けずに決めた範囲の内側で動かす)の jumper wire の試験が比べる相手になる。その試験の通電は、比べる相手を得るための通電であり、この禁止の例外とする。
+      - この置き換えで段1を行う回は、`I_lim`を合わせる前に`MEAS-04`の温度を1回読んで記録し、40 ℃を超えていたら止める（2 の`Ihold`の条件）。[EXP-060][exp-060] の回では読んでいない（未記録）。
+   - (v) `I_lim`が補足の2〜3の値に固定されていること（2）。
+   - (vi) logger の hex の sha256 と`MEAS-02`の個体の照合（小節1の (D)）。
+   - (vii) firmware が止まったとき（hang）の扱いが決まり、記録されていること（段0の2。#711）。
+   - (viii) 9の判断。`X5`を戻して GND を共通にできると判断できなければ、段1へ進まない。
 
 **この小節が決めないこと：**段1で servo へ通電してよいこと。置き換えた (iv) の記録（[EXP-060][exp-060]）と、(iv) の jumper wire の導体の比べる相手の記録が出て、その回の実行承認が出るまで、段1へ進まない。
 
 #### 段1：無負荷（ホーンなし）、90°〜105°の内側
 
 - **段1の servo の電源は`PSU-BENCH-01`である**（ユーザーの決定、2026-11-07）。この節より前の、`M-12001`を前提にした記述（項目6の(a)、測定のための駆動の表を含む）は、段1では`PSU-BENCH-01`に読み替える（「AC を挿す・抜く」は出力の ON／OFF。`通電前の現物確認`の(a)は、Pi と`M-12001`が外れていること）。ただし servo へ入れる電圧（HW-TBD-035）は、[小節の4](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)が持つ。
-- **段1は OCP を無効にし、CC で運用する**（[#711 の決定][c6707654178]）。`I_lim`は (D) で置いた固定値で、段1の窓の中で上げない（[小節の2](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)）。**その`I_lim`で servo が目標に着かなければ、段1を止めて報告する**（`I_lim`を上げない。CC で遅くなるのは構わない）。CC に入った回は、止まった後の位置だけを校正に使い、速度・時間・追従・動作中の電流は使わない（小節の3）。速度を測る段では、比べる相手を別に決める。
-- **最初の回は、軸が`START_DEG`にあることを確かめられない。**最後の指令は105°（[EXP-049][exp-049]）だが、軸がどこへ着いたかは記録に無く（同 EXP の「主張しないこと」）、角度の規約と軸の向きの対応も駆動する前には分からない。そのため、最初の出力で軸は`START_DEG`へ、limiter の速度制限を受けずに動きうる（`START_DEG`の行）。**最初の回はホーンを付けず、軸の周りに当たるものが無いため、これを受け入れて始める。**最初の回の範囲は90°〜105°の内側とし、最初の出力の後の動きは limiter を通る。
+- **段1は OCP を無効にし、CC で運用する**（[#711 の決定][c6707654178]）。`I_lim`の置き方は[小節の2](#段1の前のservo-電源の経路の測れる区間の発熱の実測案)による。**その`I_lim`で servo が目標に着かなければ、段1を止めて報告する**（`I_lim`を上げない。CC で遅くなるのは構わない）。CC に入った回の値の扱いは、小節の3による。
+- **最初の回は、軸が`START_DEG`にあることを確かめられない。**最後の指令は105°（[EXP-049][exp-049]）だが、軸がどこへ着いたかは記録に無く、角度の規約と軸の向きの対応も駆動する前には分からない。そのため、最初の出力で軸は`START_DEG`へ、limiter の速度制限を受けずに動きうる（`START_DEG`の行）。**最初の回はホーンを付けず、軸の周りに当たるものが無いため、これを受け入れて始める。**最初の回の範囲は90°〜105°の内側とし、最初の出力の後の動きは limiter を通る。
 - 2回目以降は、`START_DEG`の行の(i)か(ii)を行う。
 - 軸の先に目印を付け、周りに置いた紙の目盛で位置を読む。**指令角の変化に対して軸が回る向き**（最初の回は105°からのため、指令角を減らす向きで読む）と、**指令の度の変化と軸の回転の変化が同じ大きさか**を読む。
 - 1つの回で動かす向きは1つ（90°→105°、または105°→90°）。
@@ -845,11 +861,6 @@ heartbeat source、loss timeout、fail-safe sequence、recovery／reconnect動�
 - [ ] 緊急電源遮断を試験した
 - [ ] 受け入れ動作試験中にESP32 brownoutがない
 - [ ] 動作中もLCD、sensor、serialが機能する
-
-## Revision履歴
-
-[従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/servo-safety-limits-history.md#revision履歴)を参照する。
-今後は手動連番を追加せず、GitのcommitとIssue／PRで版を識別する。
 
 [exp-045]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-045-sg90の90度指令と105度指令で端子台に付けたシャントの両端電圧をarduinoで記録しac投入時と動作時の読みとreset回数を取った
 [exp-060]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-060-段1の前の窓と段1task-wdt-の-panic-resetpsu-の負極と-esp32-の-gnd-の読みi_limの平坦部4-countを取り段1で-servo-へ指令を出し発熱の実測は行わなかった
