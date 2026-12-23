@@ -35,8 +35,8 @@
 //! # SPI の設定
 //!
 //! Mode 0、[`SPI_CLOCK_HZ`]（1 MHz）。Mode 0 は資料からの導出で、資料が明記した値ではない（`sensor-datasheet-notes.md` の
-//! `Touch controller` 節）。**clock は資料の上限（導出で 2.5 MHz、電気特性表の条件は 2 MHz）より下に取った一般値**であり、
-//! 触覚の入力は安全要件の 5 項目に効かない。実機で `DOUT` が読めなければ、下げるか、`LCD-MISO` の線の状態（EXP-016〜018）を疑う。
+//! `Touch controller` 節）。**clock は資料の上限（導出で 2.5 MHz、電気特性表の条件は 2 MHz）より下に取った一般値**だが、
+//! [`MAX_TOUCH_DRIVE_DUTY_PPM`]（touch panel を駆動しうる時間の割合の上限）の検査の入力でもある。実機で `DOUT` が読めなければ、下げるか、`LCD-MISO` の線の状態（EXP-016〜018）を疑う。
 //!
 //! # 出力と、確かめていないこと
 //!
@@ -82,7 +82,7 @@ use esp_idf_svc::sys::EspError;
 
 use crate::spi_port::SpiPort;
 
-/// 読む間隔（ms）。1 sample は 4 回の転送で、1 MHz なら 1 回 24 µs 強。触れ方を見るための一般値で、`crate::config` の周期とは独立。
+/// 読む間隔（ms）。触れ方を見るための一般値だが、[`MAX_TOUCH_DRIVE_DUTY_PPM`] の検査の入力でもある。
 pub const POLL_INTERVAL_MS: u64 = 20;
 /// SPI の clock。module doc の「SPI の設定」。
 pub const SPI_CLOCK_HZ: u32 = 1_000_000;
@@ -103,7 +103,7 @@ const MARK_IDLE_SLEEP_MS: u64 = 20;
 /// console の読み取り thread の stack（byte）。この stack の大きさで足りるかは、実機で確かめていない。
 const MARK_THREAD_STACK_BYTES: usize = 6144;
 
-/// 製品 build の撫での判定（[`StrokeDetector`]）に渡す値。**MVP の値として採った**（採った根拠と日は `docs/hardware/tbd-register.md` の `HW-TBD-012`）。
+/// 製品 build の撫での判定（[`StrokeDetector`]）に渡す値。**MVP の値として採った。**
 /// 触覚の感度は安全要件の 5 項目に効かない（外れても誤検出か見逃しになるだけで、何も壊れない。`deskcat_core::sensor::touch` の module doc）。値の置き場はここで、`deskcat_core::sensor::touch` は値を持たない。
 ///
 /// `pressure` には `Z1` の raw 値をそのまま使う。根拠は `EXP-038` と `EXP-041`（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>）の観測である：`EXP-038` の idle の `z1` は
@@ -144,8 +144,8 @@ const CLOCKS_PER_CONVERSION: u128 = FRAME_LEN as u128 * 8;
 ///
 /// 下の assert は、[`STROKE_CONVERSIONS_PER_POLL`] × 24 clock ÷ [`SPI_CLOCK_HZ`] ÷（[`POLL_INTERVAL_MS`] − 1 ms）がこの上限以下であることを
 /// compile 時に確かめる（poll の間隔、clock、[`STROKE_CHANNELS`] の数を変えて割合が上限を超えると build が止まる）。− 1 ms は、poll の時刻が ms の
-/// 切り捨て（`crate::health::Health::uptime_ms`）で、次の時刻を `now_ms` ＋ [`POLL_INTERVAL_MS`] から決め遅れを取り戻さないので、変換が平均で
-/// （[`POLL_INTERVAL_MS`] − 1 ms）に最大 1 回になるためである（割合は平均で見る）。**見るのはこの 3 つの定数だけで、
+/// 切り捨て（`crate::health::Health::uptime_ms`）で、次の時刻を `now_ms` ＋ [`POLL_INTERVAL_MS`] から決め遅れを取り戻さないので、poll が平均で
+/// （[`POLL_INTERVAL_MS`] − 1 ms）に最大 1 回になるためである。**見るのはこの 3 つの定数だけで、
 /// [`StrokeDetector::poll`] が [`StrokeDetector::read_sample`] を 1 回だけ呼ぶことは compile 時には縛らない。**
 pub const MAX_TOUCH_DRIVE_DUTY_PPM: u128 = 10_000;
 
