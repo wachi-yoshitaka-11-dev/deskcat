@@ -1,63 +1,40 @@
 # DeskCatへのcontribution
 
-変更はreview可能で、証拠に基づく必要がある。
-
 ## 作業開始前
 
-1. `git fetch origin`し、最新の`origin/develop`を基点にする。
-2. 対象baseのcommit SHAを記録し、その版の[AGENTS.md](AGENTS.md)とリンク先の規則を読む。未mergeの差分は規則として適用しない。
-3. [Governance](docs/governance/README.md)と[ハードウェアTBD](docs/hardware/tbd-register.md)を確認する。
-4. 一つの目的に絞ったIssueを探すか作成し、依存関係と受け入れ条件を確認する。
-5. 編集前にworking treeを確認する。
-
-公開文書の`blob/main/`リンクは安定版なので、`develop`の作業では記録したSHAの同じpathを読む。
+`git fetch origin`し、最新の`origin/develop`を基点にして、そのSHAを記録する。規則は、そのSHAの版の[AGENTS.md](AGENTS.md)とリンク先を読む。公開文書の`blob/main/`のリンクも、そのSHAの同じpathを読む。
 
 正確な部品、関連GPIO、電源、安全値が`TBD`のときはhardware driverへ着手しない。
 
 ## 作業の受け渡し
 
-人間・PM・別のAIセッションから作業を渡すとき（指示書・引き継ぎ）は、次を守る。受け取る側は[AGENTS.md](AGENTS.md#セッションの役割)の「セッションの役割」に従う。
-
-- 次の担当に要ることはIssueかPull Requestに書き、URLを渡す。指示書（`WORK-INSTRUCTIONS-*.md`）はGitに入らないので、唯一の置き場にしない。用が済めば消してよい。
-- 次を書く。
-  - 冒頭に基点：base branch、確かめたcommitの40桁のSHA、その日時
-  - 走らせる端末：[Machine Profiles](docs/toolchains/machine-profiles.md)の名前。人が判断や現物を担う段でも、セッションが走る端末を書く
-  - 触ってよい範囲と、触ってはいけないもの（file、Pull Requestの番号）
-  - 誰の判断か（人間・PM・AI）。未承認のものは未承認と書く。承認の書き方は[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)に従う
-  - 完了の条件。引き継ぐときは、成果と検証の記録の場所、未実行の確かめ、残件
-- 承認するのは[承認の区分](#承認の区分)の人間で、PMではない。PMを通すときは、PMが承認の出所（承認者・日時・セッション・範囲）を伝え、作業セッションは出所を開いて確かめる。PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
+- 次の担当に要ることはIssueかPull Requestに書き、URLを渡す。指示書（`WORK-INSTRUCTIONS-*.md`）はGitに入らないので、唯一の置き場にしない。
+- 次を書く。この文書の中身は写さない。
+  - 基点：base branch、確かめたcommitの40桁のSHA、日時
+  - セッションが走る端末：[Machine Profiles](docs/toolchains/machine-profiles.md)の名前
+  - 触ってよい範囲と、触ってはいけないfile・Pull Request
+  - 誰の判断か（人間・PM・AI）と、未承認のもの
+  - 完了の条件。引き継ぎでは、成果と検証の記録の場所、未実行の確かめ、残件
+- 承認するのは人間で、PMではない。PMは承認の出所（承認者・日時・セッション・範囲）を伝え、作業セッションは出所を開いて確かめる。PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
 - 縮める作業では、新しい主張を足さず、範囲はリンクで指し、この作業が加えた目的の外の変更はbaseへ戻す。
-- その作業に固有のことだけを書き、この文書の中身を写さない。機械で確かめられる手順は[deskcat-preflight](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.claude/skills/deskcat-preflight/SKILL.md)の名前を挙げるだけでよい（skillを使えない人は、基点の版のそのfileに従う）。
 
 ## Issueの範囲
 
-Issueには、背景、一つの目的、対象範囲と対象外、依存関係、正式な基準文書、測定可能な受け入れ条件（何ができたら終わりか）、[作業リスト](#作業リストの決まり)（そのために何をするか）、PC確認、実機確認、保存する証拠を書く。
-無関係なrefactor、新たに見つけた不具合、別実験には別Issueを使う。
+Issueは一つの目的に絞り、templateの項目（測定可能な受け入れ条件と[作業リスト](#作業リストの決まり)を含む）を書く。無関係なrefactor、新たに見つけた不具合、別実験には別Issueを使う。
 
 ### 作業リストの決まり
 
-- 作業リストの1項目は1つのPull Requestである。調査や設定の変更のようにPull Requestを伴わない項目は、結果をIssueのコメントに残してチェックする。
-- Pull Requestは、Issueの作業リストのどれかの項目を埋めるものだけを立て、本文に埋める項目を書く。
-  例外は[Issueが不要なもの](#issueを立てずに直接反映してよい範囲)だけで、本文の「作業リストの項目」に「Issueなし：」と理由を書く（節は消さない）。
-  この例外は、レビューと承認を外さない。
-- 途中で要る作業が見つかったら、先に理由を添えて作業リストに足してから着手する。済んだ作業に合わせて、後から項目を足して埋めない。
-- mergeしたら、mergeした者がその項目にチェックを付ける。すべての項目が済んでも受け入れ条件が満たされないなら、作業リストを見直す。
+- 1項目は1つのPull Requestである。Pull Requestを伴わない項目は、結果をIssueのコメントに残してチェックする。
+- Pull Requestは、作業リストの項目を埋めるものだけを立て、埋める項目を本文に書く。[Issueが不要なもの](#issueを立てずに直接反映してよい範囲)では「Issueなし：」と理由を書く（節は消さない）。
+- 途中で要る作業が見つかったら、先に理由を添えて作業リストに足してから着手する。済んだ作業に合わせて後から足さない。
+- mergeした者が、その項目にチェックを付ける。すべて済んでも受け入れ条件が満たされないなら、作業リストを見直す。
 
 ### Issueを立てずに直接反映してよい範囲
 
-| 対象 | Issue | Pull Request |
-|---|---|---|
-| boardのmetadata記入漏れ。repositoryの変更ではない | 不要 | 不要 |
-| typo、リンク修正、表記ゆれ、言い回しの修正で、**意味を変えないもの** | 不要 | **必要** |
-| 規約、仕様、安全、電気、protocol、GPIO、電源、toolchain、CI、依存の**意味**を変えるもの | **必須** | **必要** |
-| 複数のPull Requestに跨る、または他の作業をblockするもの | **必須** | **必要** |
-
-**repositoryへの変更は必ずPull Requestを通す。**Issueが要るか迷ったら、「意味を変えるもの」として扱う。安全に関わる範囲は緩めない。
-Issueが不要でも、[人間の承認](#pull-requestのレビュー)と[承認の区分](#承認の区分)は変わらない。
+**repositoryへの変更は必ずPull Requestを通す。**Issueが不要なのは、typo、リンク修正、表記ゆれ、言い回しの修正で**意味を変えないもの**だけである（boardのmetadataの記入漏れはrepositoryの変更ではなく、どちらも不要）。複数のPull Requestに跨るもの、他の作業をblockするもの、迷うものはIssueを立てる。
+Issueが不要でも、レビューと承認は変わらない。
 
 ## 承認の区分
-
-AIの作業の承認の区分である。
 
 ### AIが個別承認なしで実行できること
 
@@ -106,34 +83,28 @@ GitHubへの書き込みで個別承認なしに行える操作は上記の列�
 
 停止した操作から独立した作業は継続してよい。
 
-## Issueの命名
-
-Issue titleは`<概要>`だけの説明文にする。種別は`type:*`のlabelで表し、`[Bug]`のようなprefixや連番のIDを付けない。
-
 ### 起票時に設定する項目
 
-| 項目 | 必須／任意 | 値の決め方 |
-|---|---|---|
-| milestone | 必須 | 対応するM0〜M7。Issueだけに設定し、Pull Requestには設定しない |
-| label（`type:*`／`priority:*`） | 必須 | それぞれ1つ |
-| label（`area:*`） | 対象componentがある場合のみ | 対象componentのlabel |
-| label（`status:blocked`／`needs:*`） | 該当時のみ | 依存未解決なら`status:blocked`、実機証拠や人間の判断が必要なら`needs:hardware-test`／`needs:decision` |
-| assignee | 必須 | 担当する人。未定なら起票者 |
-| project | 必須 | [`deskcat` board](https://github.com/users/wachi-yoshitaka-11-dev/projects/5)にitemとして追加し、`Status`を設定する |
-| `Start date`／`Target date` | 必須 | 着手予定日と完了目標。予定でよく、確定していないことを理由に空欄にしない。変わったら更新する |
+titleは概要だけの説明文にし、`[Bug]`のようなprefixや連番のIDを付けない。
 
-Issueのclose後は、close実施者が`Start date`を着手日、`Target date`をclose日にする（boardのworkflowは日付を更新しない）。日付はJSTで判断する。日付の更新のためにCIへ長期secretを置かない。
-作成・更新・close・reopenの後は、[metadata操作手順](docs/runbooks/github-metadata.md)で保存された実値を読み戻す。checkboxだけを設定済みの証拠にしない。
+| 項目 | 値 |
+|---|---|
+| milestone | M0〜M7。Issueだけに設定し、Pull Requestには設定しない |
+| `type:*`／`priority:*` | それぞれ1つ |
+| `area:*` | 対象componentがある場合のみ |
+| `status:blocked`／`needs:*` | 該当時のみ。依存未解決、実機証拠（`needs:hardware-test`）、人間の判断（`needs:decision`） |
+| assignee | 担当する人。未定なら起票者 |
+| project | [`deskcat` board](https://github.com/users/wachi-yoshitaka-11-dev/projects/5)に追加し、`Status`を設定する |
+| `Start date`／`Target date` | 着手と完了の予定日（JST）。空欄にしない。変わったら更新する |
+
+Issueのclose後は、close実施者が`Start date`を着手日、`Target date`をclose日にする。日付の更新のためにCIへ長期secretを置かない。
+作成・更新・close・reopenの後は、[metadata操作手順](docs/runbooks/github-metadata.md)で実値を読み戻す。
 
 ## Branches
 
-`main`は安定版とGitHub Pages公開元、`develop`は通常開発の統合先である。
-通常は最新の`develop`からIssue branchを作成し、Pull Requestのbaseも`develop`にする。Releaseまたはmilestoneの基準を満たしたら、`develop`から`main`へPull Requestする。
-緊急の`hotfix/`は`main`から行い、同じ修正を直ちに`develop`にも取り込む。
-
-branch名は`<種類>/<issue>-<short-name>`（種類は`feature`・`fix`・`docs`・`chore`・`experiment`・`hotfix`）を推奨し、一つのbranchを一Issue、一つの目的に絞る。
-
-共有branchは`main`と`develop`である。他者がpullした可能性のあるbranchと、判断に迷うものも共有として扱う。行わない操作は[AGENTS.md](AGENTS.md#git-と公開)の「Git と公開」が持つ。
+`main`は安定版とPagesの公開元、`develop`は通常開発の統合先で、この2つが共有branchである。他者がpullした可能性のあるbranchと、迷うものも共有として扱う。
+Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
+branch名は`<種類>/<issue>-<short-name>`（`feature`・`fix`・`docs`・`chore`・`experiment`・`hotfix`）を推奨し、一つのIssueに絞る。
 
 ## 実装
 
@@ -141,120 +112,92 @@ branch名は`<種類>/<issue>-<short-name>`（種類は`feature`・`fix`・`docs
 
 - buffer、queue、retry、timeout、入力sizeに上限を設ける。
 - 可能であれば、先に失敗するtestを追加または更新する。
-- 依存を追加するときは、「変更規則」の確認に加えて、対応するtargetとtoolchain、security上の考慮事項も記録する。
-- device register、CRC、calibration、変換処理の詳細はadapter内に閉じ込める。
-- 共有busごとに明示的なownerとlocking規則を定め、初期化の依存関係を明示する。
-- ISRで行ってよいのは、発生源の特定とclear、最小限のdataまたはtimestampの取得、queue・task・flagへの通知、overflow counterの増加である。禁止は「変更規則」が持つ。
+- device register、CRC、calibration、変換処理はadapter内に閉じ込める。
+- 共有busごとにownerとlocking規則を定め、初期化の依存関係を明示する。
+- ISRで行ってよいのは、発生源の特定とclear、最小限のdataまたはtimestampの取得、queue・task・flagへの通知、overflow counterの増加だけである。
 
 ### Rust
 
-- 互換性のあるRust、ESP-IDF、target、crateのversionを、現在の公式文書で確認する。
-- 再現可能なapplication buildに必要なlockfileを維持する。
-- 保守対象のコードではwarningをfailureとして扱う。
+- 依存とtoolchainのversionの互換性を現在の公式文書で確認し、applicationのlockfileを維持する。
 - 単位、ID、状態、検証済みの値を型で区別する。
 - real-timeまたは長時間動作するpathでは、上限のないallocationを避ける。
 
-## 検証
+## 検証マトリクス
 
-変更に関係する検証commandをすべて実行する。commandの正本は[検証済みコマンド](docs/toolchains/verified-commands.md)で、root READMEとcomponent READMEには書かない。
-PC testはLCD、電気、timing、sensor、機構の検証を代替しない。
-
-### 検証マトリクス
+commandは[検証済みコマンド](docs/toolchains/verified-commands.md)が持つ。
 
 | 変更種別 | 最低限のcheck |
 |---|---|
 | Markdownのみ | 構造、リンク、参照path、整合性 |
 | 純粋なRust logic | format、lint、unit test |
-| Protocol | format、lint、unit test、境界値、不正入力、互換性test |
+| Protocol | 上に加えて、境界値、不正入力、互換性test |
 | ESP32設定 | buildと文書化されたハードウェアreview |
 | Driver | host logic test、ESP32 build、独立したdevice test |
 | Integration | component regression、組み合わせtest、counterとlog |
 | Release | clean build、final profile、受け入れtest、fault test |
-
-Servoの行は[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)の9節にある（安全要件に効くため）。
+| Servo | [Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)の9節 |
 
 未実行のcheckが受け入れ条件ならIssueをopenのままにする。
 
 ## ハードウェア実験
 
-ハードウェア実験Issue templateを使用し、faultとreset reasonも記録する。
+初回通電、初回サーボ動作、動作範囲拡張、電源・GPIO変更後のtestでは、人間がactuator電源を切れる状態にする。faultとreset reasonも記録する。
 
-初回通電、初回サーボ動作、動作範囲拡張、電源・GPIO変更後のtestでは、人間がactuator電源を切れる状態にする。
-
-**配線を変えたら、同じPull Requestでブレッドボード配線図も更新する。**図の一覧と作り方は`hardware/README.md`が持つ。
-`Wiring figure sync` workflow（baseが`develop`のときだけ走る）は生成物と写しの一致だけを検査し、データが現物の配線と合っているかは判定しない。照合は人が行う。
+**配線を変えたら、同じPull Requestでブレッドボード配線図も更新する**（作り方は`hardware/README.md`）。CIは生成物と写しの一致だけを検査する。現物の配線との照合は人が行う。
 
 ## 文書
 
-アーキテクチャ、GPIO、電源、部品identity、protocol、サーボ安全、toolchain、build・flash・test手順、受け入れ条件を変更する場合は、正式文書を更新する。
-同じ定数を複数のMarkdownファイルへコピーせず、正本へリンクする。現在の状態は正本へ集約し、日付付きの根拠・実験・訂正は履歴として参照する。
-
-複数componentに影響する判断、戻すコストが高い判断、projectの慣例を定める判断は、label `type:decision` のIssueに書いてcloseする。
-TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
+- 仕様、手順、受け入れ条件を変えたら、正本の文書も更新する。同じ値や決まりを2か所に書かず、正本へリンクする。
+- 複数componentに影響する判断、戻すコストが高い判断、慣例を定める判断は、label `type:decision` のIssueに書いてcloseする。
+- TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
 
 ### 文書言語
 
-文書とIssue／PRテンプレートの本文は日本語で書く。
-ファイル名、コード、command、label、milestone、API名、公式名称、状態の語（`Active`、`TBD`等）、引用するログは原文のままにする。
+文書とtemplateの本文は日本語で書く。ファイル名、コード、command、label、API名、公式名称、状態の語（`Active`、`TBD`等）、引用するログは原文のままにする。
 
 ## Pull request
 
-本文は`.github/pull_request_template.md`に従う。
+本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabelを設定し、boardへ追加して`Status`と日付を設定し、読み戻す。
 
-作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabel（Issueと違い、`area:*`も必須）を設定し、boardへitemを追加して`Status`と日付を設定し、[metadata操作手順](docs/runbooks/github-metadata.md)で読み戻す。
-`status:blocked`／`needs:*`はIssueから写さず、そのPull Requestに当てはまるときだけ付ける。
-
-- `Start date`は作成日で、後から変えない。
-- `Target date`はmergeを見込む日で、mergeまたはcloseの**後**に、その操作の実施者が実績日へ直す。reopenしたら、実施者が新しい見込み日へ戻す。
+- `area:*`は、Pull Requestでは必須である。Issueに無ければ、変えたfileのcomponentのlabel（無ければ`area:docs`）をPull Requestにだけ付け、`scripts/github_metadata.py`のplanに`related_issues`を書かない。
+- `status:blocked`／`needs:*`は写さず、そのPull Requestに当てはまるときだけ付ける。
+- `Start date`は作成日で、変えない。`Target date`はmergeを見込む日で、mergeかcloseの後に実施者が実績日へ直す。reopenしたら新しい見込み日へ戻す。
 
 ### 関連Issueの書き方
 
-- Issueの作業を終えるPull Request（base `develop`）では`Closes #N`を、途中の項目を埋めるだけでIssueを閉じないものでは`Refs: #N`を使う。
-- `develop`から`main`への昇格では`Closes #N`を使わない（GitHubの自動closeが働く）。`Refs #N`かplain linkで列挙する。
-- **`develop`へのmergeだけではIssueはcloseされない。**作業を終えるPull Requestのmerge後に、Issue itemの`Status`を`Done`にする（boardのworkflowがIssueをcloseする）。
-- **closeの前に、受け入れ条件を1つずつ照合し、満たしたものをIssue本文でチェックする。**満たせない項目があるIssueはcloseせず、openのまま残りを書く。方針として閉じる場合だけ、`gh issue close --reason "not planned" --comment <理由>`を使う。
-
-**IssueをcloseしないPull Request（`Refs: #N`だけのもの）をmergeしたら、mergeした者がIssueへ1コメント書く。**書くのは、このmergeで済んだこと、まだ残っていること（無ければ「残り無し」）、参照するPull Requestとcommitである。
-同じ者が、このmergeで満たしたと確かめた受け入れ条件だけに、Issue本文でチェックを付ける。
+- Issueの作業を終えるもの（base `develop`）は`Closes #N`、途中の項目を埋めるものは`Refs: #N`を使う。`main`への昇格では`Closes`を使わない（GitHubの自動closeが働く）。
+- **`develop`へのmergeだけではIssueはcloseされない。**作業を終えるPull Requestのmerge後に、Issue itemの`Status`を`Done`にする（boardがcloseする）。
+- **closeの前に、受け入れ条件を1つずつ照合し、満たしたものをチェックする。**満たせない項目があればopenのまま残りを書く。方針として閉じるときだけ`gh issue close --reason "not planned" --comment <理由>`を使う。
+- **`Refs: #N`だけのものをmergeしたら、mergeした者がIssueへ、済んだこと、残り（無ければ「残り無し」）、Pull Requestとcommitを1コメントで書く。**満たしたと確かめた受け入れ条件だけにチェックを付ける。
 
 ### 自己レビュー
 
 Pull Requestを作る前に、作業者が次を行う。
 
-- 変更は小さく保つ。
-- build・test・lintを走らせ、その出力をPull Request本文に示す。
-- commitし、`git status --porcelain --untracked-files=all`で未commitの変更が無いことを確かめてから（レビューは作業ツリーも読むので、レビューするheadと同じcommitにしておく）、`/code-review`か`.claude/agents/fresh-context-reviewer.md`のsubagentで差分をレビューする。
+- 変更は小さく保つ。build・test・lintを走らせ、出力をPull Request本文に示す。
+- commitし、`git status --porcelain --untracked-files=all`が空であることを確かめてから、`/code-review`で差分をレビューする（レビューは作業ツリーも読む）。
 - `/code-review`には、effortを毎回指定し、`--max-findings all`を付ける。安全・電気・サーボの制限・配線図と基板の変更は`high`にする。
-- `/security-review`も走らせる。`main`との差分を見るので、このPull Requestの差分の外の指摘はPre-existingとして扱う。
-- 1巡は、レビューを1回走らせ、その指摘を直すまでとする。巡を重ねるのは危険度の高い変更でよい。
+- 1巡は、レビューを1回走らせ、その指摘を直すまでとする。差分の全体を見るのは最初の1巡で、次の巡からは直した分だけを見る。全体を見直すのは、上の`high`にする変更だけでよい。3巡で収まらなければ、直し方そのものを見直す。
+- `/security-review`も走らせる。`main`との差分を見るので、このPull Requestの外の指摘はPre-existingとして扱う。
 
-**レビューの記録は、最後のcommitまで途切れずにつなぐ。**`scripts/hooks/review_record.py`が記録し、`gh pr merge`の前にhookが、記録がmerge-baseからheadまでつながり、本文の範囲と一致するかを確かめる。CIは本文の範囲のつながりだけを見る。
+**レビューの記録は、最後のcommitまで途切れずにつなぐ。**`gh pr merge`の前にhookが、CIでは本文の範囲だけを、確かめる。数え方と限界は`scripts/review_coverage.py`のdocstringが持つ。
 
-- `/code-review`はsubagent（fork）の中で、範囲`A..B`を1つだけ渡して走らせる。Aは前の記録の終わりのSHA（初回はbaseとのmerge-base）、BはHEADである。引数のほかの依頼の文は`/code-review`に届かない。
-- `...`（3点）、PR番号、mainの文脈、ユーザーが打った`/code-review`は、記録に数えない。
-- 乗せ直した後（`develop`のmergeも同じ）は、新しいmerge-baseからheadまでを1回走らせてつなぐ。
-- 記録はcloneごとにあり、同じcloneのworktreeの間だけで共有する。レビューしたcloneでmergeする。
-- ターミナルのセッションは`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する（付けないと記録に数えられない。desktopのCode tabでは要らない）。
-- Pull Request本文の`<!-- review-ranges -->`と`<!-- /review-ranges -->`の2行の間に、記録の範囲を、40桁のSHAをbacktickで囲んだ`A..B`の形ですべて書く。
-- 昇格では、範囲のつながりと本文との一致の代わりに、範囲の各commitが`develop`へmerge済みのPull Requestのsquashのcommitかを見る。Pull Requestを通らずに入ったcommitには、`<sha>^..<sha>`を含み、昇格の範囲のcommitで終わる記録が要る。
-
-`fresh-context-reviewer`を使うときは、次に従う。
-
-- baseとの差分（2巡目からは前の巡のheadからの差分も）をセッションのscratchpadのfileに書き出し、pathを渡す（gitを使えないため）。
-- 差分がレビューの基準の文書（`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`配下、baseの版の`AGENTS.md`の「作業開始時に読むもの」に挙がる文書）を変えるときは、変えた文書のうちbaseに在ったものごとにbaseの版（`git show <base>:<path>`）も書き出し、元のpathと組で渡す。
-- `.claude/agents/fresh-context-reviewer.md`そのものを変えるPull Requestでは使わない。
+- `/code-review`はsubagent（fork）の中で、範囲`A..B`を1つだけ渡して走らせる。Aは前の記録の終わりのSHA（初回はbaseとのmerge-base）、BはHEADである。引数のほかの依頼の文は届かない。
+- 乗せ直した後（`develop`のmergeも同じ）は、新しいmerge-baseからheadまでを1回走らせる（巡に数えない）。
+- 記録はcloneごとにある。レビューしたcloneでmergeする。
+- ターミナルのセッションは`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`を付けて起動する。
+- 本文の`<!-- review-ranges -->`と`<!-- /review-ranges -->`の間に、範囲を40桁のSHAの`A..B`（backtickで囲む）ですべて書く。
+- 昇格では、範囲の各commitが`develop`へmerge済みのPull Requestのsquashのcommitかを見る。Pull Requestを通らずに入ったcommitには、`<sha>^..<sha>`を含み、昇格の範囲のcommitで終わる記録が要る。
 
 ### Pull Requestのレビュー
 
-- **CI（lint、test、build）が通らない間はmergeしない。**requiredでないcheck（`.github/REPOSITORY_SETTINGS.md`）も、赤のままmergeしない。
+- **CIが通らない間と、指摘が未解決の間はmergeしない。**requiredでないcheckも、赤のままmergeしない。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない（公開しない中身を含む指摘も、作業者が見る前に公開の行に投稿するため）。
-- [慎重に扱う path](#慎重に扱う-path)に触れるPull Requestでは、加えてCodeRabbitに[`full review`で依頼する](#手動で依頼する前に状態を確認する)。
-- **誤りのレビューとセキュリティのレビューの指摘が未解決の間はmergeしない**（[指摘の重さと扱い](#指摘の重さと扱い)）。
 - **人間の承認は、作った人ではなく変更の中身で決める。**
-  - [慎重に扱う path](#慎重に扱う-path)：必ず所有者が承認する。
+  - [慎重に扱う path](#慎重に扱う-path)：必ず所有者が承認する。加えてCodeRabbitの`full review`が要る。
   - それ以外の、文書や言葉だけの変更：自動のレビューとセキュリティの確認が通れば要らない。
   - それ以外：所有者が承認する。AIに作らせたPull Requestでは、作らせた人が承認する。
-- AIの承認は人間の承認に数えない。**承認は、そのcommitにだけ効く。**新しいcommitが入ったら承認し直す。承認は、承認するcommitのSHAを書いたPull Requestのコメントで残す。
+- AIの承認は人間の承認に数えない。**承認は、そのcommitにだけ効く。**新しいcommitが入ったら承認し直す。承認するcommitのSHAを書いたPull Requestのコメントで残す。
 - 人間が見るもの：作るべきかどうか、後の作りを決める設計、示された証拠。検査が何を見逃し得るか言えないときは、すぐ承認せず、しっかりしたレビューを求める。
 
 #### 指摘の重さと扱い
@@ -263,14 +206,13 @@ Pull Requestを作る前に、作業者が次を行う。
 |---|---|---|
 | Important | mergeの前に直すべき誤り | 直す。指摘が誤りなら、理由を書く |
 | Nit | 小さな問題。止めない | 直すか、理由を書く |
-| Pre-existing | このPull Requestが持ち込んだのではない誤り | このPull Requestでは直さない。resolveする前に、追跡Issueを作るか似たIssueへ足し、指摘に番号を書く。安全・電気・サーボの制限・配線図と基板に関わるものは`priority:high`にし、その作業リストより先に着手する |
+| Pre-existing | このPull Requestが持ち込んだのではない誤り | ここでは直さず、追跡Issueを作るか似たIssueへ足し、番号を書く。安全・電気・サーボの制限・配線図と基板に関わるものは`priority:high`にし、その作業リストより先に着手する |
 
-- 重さは作業者（Pull Requestを作る人かセッション）が付け、扱いはその重さで決める。ほかの節が重さを決めている指摘は、その節に従う。承認が要るPull Requestでは、承認する人が重さを確かめる。
+- 重さは作業者が付ける。承認が要るPull Requestでは、承認する人が重さを確かめる。
 - AIの指摘は、コード、公式文書、test、測定のいずれかで裏付けられるまでは仮説として扱う。
-- **レビュー役のすべての指摘を、Pull Request本文の`## 指摘の重さ`の節に1件1行の箇条で書く。**書くのは、指摘、reviewerとそのreviewerが付けた重さ（無ければ「なし」）、作業者が付けた重さ、次の理由である。同じ指摘は1行にまとめてreviewerと重さをすべて書き、1件も無ければ「指摘なし」と書く。`<details>`で畳むなら、見出しは外に置く。
-- **Important以外の重さにはその理由を、直さなかった指摘には直さなかった理由を書く。**ユーザーの発言は書かない（[AGENTS.md](AGENTS.md#ユーザーの発言を書かない)）。
-- 承認の後に`## 指摘の重さ`の節を変えたら（指摘を足すときも）、承認し直してもらう。hookは確かめない。
-- 同じ指摘が繰り返し出たら、元で直す：skill、lintの規則、`AGENTS.md`のどれかに足す。
+- **すべての指摘を、本文の`## 指摘の重さ`の節に1件1行で書く。**指摘、reviewerとその付けた重さ（無ければ「なし」）、作業者が付けた重さ、Important以外にした理由、直さなかった理由を書く。無ければ「指摘なし」と書く。`<details>`で畳むなら、見出しは外に置く。
+- 承認の後にこの節を変えたら、承認し直してもらう。
+- 同じ指摘が繰り返し出たら、skill、lintの規則、`AGENTS.md`のどれかで元を直す。
 - **[SECURITY.md](SECURITY.md)が公開しないとする中身を含む指摘は、公開の場に書かない**
   （[#830](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/830)）。中身は、SECURITY.mdのいずれかの節が
   公開しないとするものすべてで、例は「脆弱性の報告」に挙がる項目、「ハードウェア安全報告」の危険な正確なcommand、
@@ -294,13 +236,10 @@ Pull Requestを作る前に、作業者が次を行う。
   当たる指摘があったこと自体は分かる。`/code-review`に`--comment`を付けても、hookは止めない。作業セッションは、確認の画面の
   相手が所有者かを確かめられない。外部のcontributorのPull Requestでの経路は決めていない。
 
-レビュー役への指示は[AGENTS.md](AGENTS.md#レビュー役への指示)の「レビュー役への指示」が持つ。
-
 ### 慎重に扱う path
 
-次のpathに触れるPull Requestは、CodeRabbitの`full review`の完走（どれか1つのcommitで）と所有者の承認が要る。`gh pr merge`の前に`scripts/hooks/gh_metadata_guard.py`が記録を確かめる。
-承認を得たら、本文の全体が`承認 <承認したheadの40桁のSHA>`の1行だけのコメントを残し、承認の記録はPull Requestの本文か別のコメントに書く。**これは記録の確認であって、承認そのものの確認ではない。**所有者とAIは同じaccountで書くため、書き手で見分けられない。
-この一覧とhookの一覧（`REVIEW_TARGET_PREFIXES`・`REVIEW_TARGET_FILES`）は一致させる（`scripts/test_hooks.py`が検査する）。`/`で終わるものはその配下のすべてである。
+次のpathに触れるPull Requestは、CodeRabbitの`full review`の完走（どれか1つのcommitで）と所有者の承認が要る。承認を得たら、本文の全体が`承認 <承認したheadの40桁のSHA>`の1行だけのコメントを残し、承認の記録は別に書く。`gh pr merge`の前にhookが確かめるのは記録だけで、承認そのものではない。
+この一覧とhookの一覧は一致させる（`scripts/test_hooks.py`が検査する）。`/`で終わるものはその配下のすべてである。
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`（hook と CI が共有するレビューの記録の判定）、
@@ -317,41 +256,32 @@ Pull Requestを作る前に、作業者が次を行う。
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
 - 通信が切れたときの止め方：`crates/deskcat-core/src/protocol/`、`docs/protocol/esp32-pi-protocol.md`
 
-`hardware/`のうち対象外は次だけである（`scripts/test_hooks.py`が、`hardware/`の追跡fileがすべて上の一覧かこの一覧のどちらかに入ることを検査する）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`。
+`hardware/`のうち対象外は次だけである：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`。
 
 ### Merge前の確認
 
-**未解決のreview threadを残してmergeしない。**base が`develop`ではGitHubが止めるので、数えなくてよい。base が`main`では管理者が未解決のままmergeできるので、昇格に限らず、merge前にdeskcat-preflightの「merge前」で0件を確かめる。
+**未解決のreview threadを残してmergeしない。**base が`main`では管理者が未解決のままmergeできるので、deskcat-preflightの「merge前」で0件を確かめる。
 
 threadは、直したらcommitのSHAを、直さないなら理由を返信し、レビューした側がその返信を確かめてからresolveする（CodeRabbitには返信で確かめを頼む）。レビューした側が答えないか同意しないthreadは、mergeの問いで名指しして所有者の承認を受けてからresolveする。
-SECURITY.mdが公開しないとする中身を含む指摘は、[指摘の重さと扱い](#指摘の重さと扱い)の「公開の場に書かない」の箇条が先に効く。
 
 #### GitHubが強制しないもの
 
-CodeRabbitの自動reviewは行わない。**checkが`pass`でも、説明文が`Review rate limited`（枠切れ）か`Review skipped`（対象の外。既定の状態）ならreviewは走っていないので、「受けた」と書かない。**この2つは別の状態なので、同じ言葉で記録しない。
-`Review stopped after lock loss`はcheckが赤くなり、完走していない。merge前にcheckの説明文を読み、知らない文言は推測しない。
+**CodeRabbitのcheckは`pass`でも、説明文が`Review rate limited`（枠切れ）か`Review skipped`（対象の外）ならreviewは走っていない。**「受けた」と書かず、2つを区別して書く。`Review stopped after lock loss`も完走していない。merge前に説明文を読み、知らない文言は推測しない。
 
 #### 手動で依頼する前に状態を確認する
 
-- 依頼するのは[慎重に扱う path](#慎重に扱う-path)に触れるPull Requestで、PR担当のセッションが`@coderabbitai full review`を投稿する。`review`だけでは、走っていないPRで空振りする。
-- **投稿は1時間に1本である。**開いている全PRの最新の`@coderabbitai`投稿時刻を確認し、いずれかが1時間以内なら待ち、投稿直前に再確認する。
-- **reviewが開始したら依頼は最大1回。**対応commitは自己レビューで見て、投げ直さない。
-- `Review rate limited`で開始しなかった投稿と、`Review stopped after lock loss`で完走しなかったreviewは、この1回に数えない。確定したらPMへ知らせ、上の間隔と再確認を満たせば、そのつど1回だけ`full review`を再依頼できる。結果が確定していない間は再依頼しない。
-- **[慎重に扱う path](#慎重に扱う-path)に触れる変更は、reviewが完走するまでmergeしない。**
+PR担当のセッションが、[慎重に扱う path](#慎重に扱う-path)に触れるPull Requestだけに`@coderabbitai full review`を投稿する。形は`coderabbit_gate.py`が検査する。
 
-依頼の形は`coderabbit_gate.py`が検査する。
-**mergeは所有者が確認の画面で許可する**（`.claude/settings.json`の`ask`）。別のshellを通す形、fileから読ませたquery、GitHubの画面からのmergeは当たらない。画面が必ず人に届くとは確かめていない。
+- **投稿は1時間に1本である。**開いている全PRの最新の`@coderabbitai`投稿時刻を投稿の直前に確認し、1時間以内のものがあれば待つ。
+- **reviewが開始したら依頼は最大1回。**対応commitは自己レビューで見て、投げ直さない。
+- `Review rate limited`か`Review stopped after lock loss`と確定したものは1回に数えない。PMへ知らせ、上の間隔を守って、そのつど1回だけ再依頼できる。
 
 #### 昇格Pull Requestでの手動reviewと未解決thread
 
-base が`main`のPull Requestについて定める。3〜5は昇格（headが`develop`）だけに当たり、6は`hotfix/`ではheadをそのbranchにする。
-
-1. 範囲が[慎重に扱う path](#慎重に扱う-path)に触れるときは、手動reviewの対象である。[回数](#手動で依頼する前に状態を確認する)も例外ではない。
-2. 未解決threadは[Merge前の確認](#merge前の確認)に従う。
-3. 内容への指摘は、Issueを立てて`develop`側のPull Requestで直す（headへ直すと共有branchへの直接pushになる）。本文への指摘は昇格Pull Requestで直す。
-4. 範囲が変わっても作り直さず、本文を更新する。増えたcommitは自己レビューで見る。
-5. 作るのは、範囲が確定し、3で立てたIssueがすべて`develop`へ入った後である。
-6. 作る前に、範囲内commitのclosing keywordを走査する。merge時に発火し、Pull Request本文の確認では検出できない。
+1. 慎重に扱うpathに触れるときの手動reviewと回数は、昇格でも同じである。
+2. 内容への指摘は、Issueを立てて`develop`側のPull Requestで直す（headへ直すと共有branchへの直接pushになる）。本文への指摘は昇格Pull Requestで直す。
+3. 作るのは、範囲が確定し、2のIssueがすべて`develop`へ入った後である。範囲が変わっても作り直さず、本文を更新する。増えたcommitは自己レビューで見る。
+4. base が`main`のPull Requestでは、作る前に範囲内commitのclosing keywordを走査する（`hotfix/`ではheadをそのbranchにする）。merge時に発火し、Pull Request本文では検出できない。
 
 ```bash
 git fetch origin
@@ -360,58 +290,34 @@ python3 scripts/report_promotion_closing_keywords.py --base origin/main --head "
 gh pr view <N> --json headRefOid --jq .headRefOid
 ```
 
-**作成直後とmergeの直前の2回、`headRefOid`が走査したSHAと同じかを照合する**（headの`develop`は動く）。食い違ったらmergeせず、走査からやり直して本文を更新する。
+**作成直後とmergeの直前の2回、`headRefOid`が走査したSHAと同じかを照合する。**食い違ったらmergeせず、走査からやり直す。
 走査で見つけたIssueは、CLOSEDでもIssue itemの`Status`を実測し、`Done`でなければmergeの前に`Done`にする。更新できない場合はmergeしない。
 
 ### Merge方式
 
-| base | 方式 | 理由 |
-|---|---|---|
-| `develop` | **squash merge** | 履歴を「1 Issue = 1 commit」に保つ |
-| `main` | **squashせず、merge commitにする** | squashすると`develop`側のcommitが`main`の履歴から消え、両branchが別系列になる |
+`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeは所有者が確認の画面で許可する（別のshellを通す形、fileから読ませたquery、GitHubの画面からのmergeには画面が出ない。必ず人に届くとは確かめていない）。
 
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
 ```
 
-- `--subject`と`--body-file`を明示する。省略すると、検証の経緯がcommitに残らない。
-- `--match-head-commit`に、mergeするheadの40桁のSHAを1つ渡す。許可した後にpushされたcommitをmergeさせないためである。
+- 上のoptionは省かない。短いoptionは1つずつ分け、`-`で始まる件名は`--subject=-ab`とし、`-R`はsubcommandの後ろに置く。
 - commit・Pull Request本文・squashの本文にCo-Authored-Byの行を付けない。
-- 短いoptionは1つずつ分け、値は空白で区切るか長い形で書く。`-`で始まる件名は`--subject=-ab`のように`=`でつなぐ。`-R`（`--repo`）はsubcommandの後ろに置くか、前なら空白で区切る。外れた形はhookが止める。
-
-squash mergeしたbranchは`git branch -d`が「未merge」と判定する。`git diff <branch> origin/develop`が空であることを確認してから`-D`する。
-
-## hookが止めたとき
-
-hookの一覧は`.claude/settings.json`、何を見て何を見ないかは`scripts/hooks/`の各fileのdocstringが持つ。
-**hookを「通った」ことを「正しい」と読まない。**検査できない形がある。
-
-**hookで安全要件を代替しない。**hookが直すのは「忘れる」であって、
-[Hardware Safety Policy](docs/governance/hardware-safety-policy.md)が要求する根拠ではない。
+- squash mergeしたbranchは、`git diff <branch> origin/develop`が空であることを確認してから`-D`する。
 
 ### 止まったときにどうするか
 
-**まず、指摘が当たっているかを見る。**当たっていれば、足りないものを足して再実行する。
-
-**誤検知で止まったときは、所有者の承認を得て通す。**解除の手段が無い検査もある（各fileのdocstring）。
-`DESKCAT_SKIP_*`の環境変数をcommand行頭に書いても効かない。
+hookに止められたら、まず指摘が当たっているかを見て、足りないものを足す。**誤検知なら、所有者の承認を得て通す。**`DESKCAT_SKIP_*`をcommand行頭に書いても効かない。見る範囲は各hookのdocstringが持つ。
+**hookを「通った」ことを「正しい」と読まない。hookで安全要件を代替しない。**
 
 ## Gitと秘密情報
 
-- `.env`、資格情報、token、秘密鍵をcommitしない。
-- commit前にstage対象pathとdiffを確認する。
-- build生成物をcommitしない。
+- `.env`、資格情報、token、秘密鍵、ローカル設定、build生成物をcommitしない。
+- commit前にstage対象pathとdiffを、外部へ書き込む前に正確なremoteとbranchを確認する。
 - 許可なく第三者参考資料を公開しない。ローカルで提供された参考資料は、再配布が明示的に許可されていない限り公開しない。
 - 永続文書に個人のローカルpathを書かない。
 - 外部のsource、font、image、design assetの出所とlicenseを確かめる。
-- 関係のないfileを整形しない。
 - 未使用に見えるという理由だけで不明なfileを削除しない。
 - 可能な限り復元可能な操作を使用する。
-- 一つのcommitには一つのまとまった目的だけを含める。
-- 命令形のsummaryを使用する。
 - 指示なしにユーザーのcommitをamendまたはrewriteしない。
-- 外部へ書き込む前に正確なremoteとbranchを確認する。
-
-## Security上の報告
-
-脆弱性や秘密情報をpublic Issueで開示しない。[SECURITY.md](SECURITY.md)に従う。
+- 脆弱性や秘密情報をpublic Issueで開示しない。[SECURITY.md](SECURITY.md)に従う。
