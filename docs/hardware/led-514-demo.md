@@ -96,7 +96,7 @@ flashと実機試験は、ESP32 Flash / HIL端末で行う（[Machine Profiles](
 3. 両方を接続し、起動・reset・書き込み時に想定外の点灯や起動失敗がないか確認する。ESP32の`boot:` logでstrapping値と起動modeを確認する。電源railの電圧、LEDの電流、発熱の有無を記録する。
 4. `no-touch-487,led-no-touch-514`のbuildを書き込み、`役割と表示`のとおり表示することを、Piをつないで確認する（`neutral`／`surprised`と、拒否された`happy`では赤が点かないこと、Pi停止で白が点滅へ戻ること、logに`led_react_pulse`が出ることを含む）。通電は[Power Budget](power-budget.md)の`touchを読まない製品build（no-touch-487）の通電の条件`とユーザーの承認による。表示試験だけでservoの通信断安全試験を代替しない。
 
-合成給電で数えるLEDの電流は、[Power Budget](power-budget.md)の`負荷表`にある。
+LEDを足した段階C（合成給電）の境界は、[Power Budget](power-budget.md#過電流保護段階cのgate)の`過電流保護（段階Cのgate）`にある。
 
 [exp-025]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-025-追加ledの点灯試験赤だけ白だけ両方
 [exp-052]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った

@@ -22,7 +22,7 @@ controllerの挙動は`ILI9341 Datasheet V1.11`（Ilitek。[Adafruitのmirror](h
 | Interface | 4-wire SPI（14pin。LCDとtouchでbusを共有し、CSを分ける） |
 | 供給電圧 | VCC 3.3–5 V |
 | Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
-| Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の`When DCX = '1', data is selected. When DCX = '0', command is selected.`）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**この向きで、commandが実機で期待どおりに効いた（[EXP-018][exp-018]） |
+| Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の`When DCX = '1', data is selected. When DCX = '0', command is selected.`）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**実機では色が正しく表示された（[EXP-018][exp-018]。`DC/RS`の向きだけを単独で確かめた記録ではない） |
 | Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは、公式User Manual（下の9pinの表の8番）が定める制御信号線であり、電源ラインではない。**回路と電流は未公開**であり、`msp2807.pdf`の`Power Consumption`欄は`TBD`と印字されている。**2026-09-05の非通電導通測定：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO、刻印`662K`／`UMW S4T`）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`と導通（入力側）、1本が`GND`と導通、残る1本はどちらとも非導通（出力側、消去法）である。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、非通電の導通測定では確定できない。**`R5`（6.8Ω）は両脚とも`VCC`・`U1`出力側と非導通と読めたが、部品が小さく読み取りの信頼性が低い。`Q1`（SOT-23、刻印`J3Y`）は、接合の向き次第で導通を示さないため、この方法では判定できない。**LED個数と、`R5`／`R6`／`Q1`／`J1`を経た電流経路は、カプトンテープに隠れており未確認のまま**（分解を要するため確認しない）。配線規則の正本は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
 | 動作／保存温度 | 動作 -20〜60 ℃、保存 -30〜70 ℃ |
 
@@ -81,12 +81,12 @@ controllerの挙動は、メーカー（SHENZHEN XPTEK TECHNOLOGY CO.,LTD）の`
 |---|---|
 | Module／controller識別情報 | Moduleは MSP2807（DISP-01と同一）。controller ICは`XPT2046`（4線式抵抗膜用。現物`U2`の刻印）。`-90`版（`PENIRQ`のpull-upが約90 kΩ）かどうかは判別していない |
 | 供給／logic電圧 | DISP-01と同一（VCC 3.3–5 V、logic 3.3 V TTL）。ICの`+VCC`は`Specified Performance`で2.7–3.6 V、`Operating Range`で2.2–5.25 V、`IOVDD`は1.5 V〜`VCC`（`Electrical Characteristics`、p.6） |
-| 電源電流（`VCC`と`IOVDD`の合計） | **XPTEK site版の`表1 XPT2046電気特性表`による。**条件は`VCC`＝+2.7 V、`fSAMPLE`＝125 kHz、`fCLK`＝2 MHz、内部参考電圧2.5 V。**静止電流**: 内部参考off、typ 280 µA・max 650 µA。内部参考on、780 µA（max欄なし）。power-down（`CS`＝`DCLK`＝`DIN`＝`IOVDD`）3 µA。**電源投入後は、`PD1`＝0を書くまで内部参考はoffにならない**（2007.5の版の`Internal Reference`、p.15）。内部参考onの3.3 Vでの値は資料に無い。図（p.8）は、`VCC`＝3.3 V付近・125 kHzで約280 µA、`IOVDD`側は約30 µA（図から読んだ概数）。**`CS`をhighにすると直ちにpower-downに入り、変換は打ち切られる**（`PD`＝00は変換の間だけ上電する）。**touch panelの駆動**: 駆動switchの導通抵抗`YP`・`XP`が5 Ω、`YN`・`XN`が6 Ω、`X`・`Y`の駆動電流は100 ms保持で50 mA（同表の注2は「50 mAを超えない」）。**touch panelの層の抵抗は、この資料にも本repositoryにも無い** |
+| 電源電流（`VCC`と`IOVDD`の合計） | **XPTEK site版の`表1 XPT2046電気特性表`による。**条件は`VCC`＝+2.7 V、`fSAMPLE`＝125 kHz、`fCLK`＝2 MHz、内部参考電圧2.5 V。**静止電流**: 内部参考off、typ 280 µA・max 650 µA。内部参考on、780 µA（max欄なし）。power-down（`CS`＝`DCLK`＝`DIN`＝`IOVDD`）3 µA。電源投入後に内部参考がonのままでありうる条件は`Reset／起動sequence`の行。内部参考onの3.3 Vでの値は資料に無い。図（p.8）は、`VCC`＝3.3 V付近・125 kHzで約280 µA、`IOVDD`側は約30 µA（図から読んだ概数）。**`CS`をhighにすると直ちにpower-downに入り、変換は打ち切られる**（`PD`＝00は変換の間だけ上電する）。**touch panelの駆動**: 駆動switchの導通抵抗`YP`・`XP`が5 Ω、`YN`・`XN`が6 Ω、`X`・`Y`の駆動電流は100 ms保持で50 mA（同表の注2は「50 mAを超えない」）。**touch panelの層の抵抗は、この資料にも本repositoryにも無い** |
 | AddressまたはSPI mode | **Mode 0（`CPOL=0, CPHA=0`）。導出**（`DIN`は`DCLK`の立ち上がりで取り込まれ、`DOUT`は立ち下がりで出る。pin表、p.9。Figure 12、p.23の`DCLK`はidle low）。addressは無い（`CS`で選ぶ） |
 | 検証済み最大bus速度 | **TBD。**資料から導ける上限は**2.5 MHz**（`tCH`・`tCL`とも最小200 ns、`Table 9`。導出）。電気特性表の測定条件は2 MHz（`fSAMPLE`＝125 kHz） |
 | IRQ polarity／type | **touch検出時にlow。**`PENIRQ`はactive lowで、内部pull-up付きの出力（公称50 kΩ、36 k〜67 kΩ。`-90`版は公称90 kΩ）。`X`／`Y`／`Z`測定のあいだは無効でlowになる。**資料は、制御byteを送るあいだ`PENIRQ`に結ぶ割り込みをmaskするよう勧める**（`PENIRQ Output`、p.24） |
 | Calibration方法 | TBD（資料に手順の記載は無い）。圧力の計算に使う`RX-plate`（`X`面板の抵抗）も未測定でTBD |
-| Reset／起動sequence | **reset端子は無い。**電源投入後は、`CS=0`かつ`DCLK=IOVDD`で立ち上げるのでなければ、制御byteに`PD0=0`を書くまで約20 µAを流す（`Power Dissipation`、p.30）。**`PD1=0`を書くまでreferenceもoffにならない**（`電源電流`の行）。**`PD=00`の制御byteを送れば両方を満たす。**`CS`がhighになると変換を打ち切ってpower-downに入る（internal referenceはoffにならない） |
+| Reset／起動sequence | **reset端子は無い。**電源投入後は、`CS=0`かつ`DCLK=IOVDD`で立ち上げるのでなければ、制御byteに`PD0=0`を書くまで約20 µAを流す（`Power Dissipation`、p.30）。**電源投入後は`PD1=0`の書き込みでreferenceをoffにする必要がある**（`Internal Reference`、p.15。後の書き込みなしにはoffにならない）。**`PD=00`の制御byteを送れば両方を満たす。**`CS`がhighになると変換を打ち切ってpower-downに入る（internal referenceはoffにならない） |
 | 非選択時の`DOUT` | `CS`の立ち上がりから最大200 nsでdisable（`Table 9`。high impedanceになると読める。導出）。**`LCD-MISO`と`TOUCH-DOUT`は同じ線であり、`T_CS`がhighの間に`T_DO`が線を駆動しないことは、実機（`T_CS`の外部pull-upが効くこと）で確認していない** |
 | Module pull-up | TBD（moduleの回路図は未確認。`T_CS`の外部10 kΩ pull-upは[gpio-assignment.md](gpio-assignment.md)が選定済み） |
 
@@ -199,7 +199,6 @@ module搭載分で足りるか外付けが要るかの判断は、[power-budget.
 - [ ] 共有I2C：clock stretchingとrepeated-startの要件に対応している
 - [ ] 共有I2C：timeoutとbus recoveryの動作を定義した
 - [ ] 共有I2C：組み立て後の配線でwaveformを取得した
-- [ ] 共有SPI：非選択時のMISOの動作が明確である
 - [ ] 共有SPI：組み立て後のハードウェアを基準に速度を検証した
 
 必要なベンチ試験の根拠：`ACCEL-01`は机の振動とサーボ動作時のsample、`ENV-01`はサーボ動作中の動作。
