@@ -47,8 +47,8 @@ pub struct Health {
     /// 期限を 1 周期以上過ぎた回数。
     ///
     /// **Protocol counter ではない。**[`ProtocolCounters::rate_limited`] を流用しない。
-    /// 仕様の「`status`」は `rate_limited` を「受理上限／session遷移budget・cooldown／servoの
-    /// 受理command数超過の合算」と定めており、heartbeat の遅延はそのいずれでもない。
+    /// 仕様の「`status`」は `rate_limited` を、受理上限の超過とservoの受理command数の超過の
+    /// 合算と定めており、heartbeat の遅延はどちらでもない。
     overrun_ticks: u32,
     /// Snapshot の serialize に失敗した回数。**Protocol counter ではない。**
     snapshot_errors: u32,

@@ -8,8 +8,7 @@
 //! `docs/hardware/gpio-assignment.md`の`Pi–ESP32間のtransport`節）。そのため
 //! どのbuildでも、`init_log_mode`が
 //! `esp_idf_svc::log::EspLogger`を初期化し、logはUART0へ出る（ESP-IDFのconsoleがUART0で
-//! あることは、debug profileで生成された`sdkconfig`で確かめた。範囲は
-//! `docs/protocol/esp32-pi-protocol.md`の「Transport」）。
+//! あることは、debug profileで生成された`sdkconfig`で確かめた）。
 //!
 //! Pi linkはUART0を使わないので、Pi linkを持つbuildもloggingを止めない。
 //!

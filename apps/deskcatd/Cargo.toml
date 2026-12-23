@@ -47,7 +47,7 @@ log = "0.4"
 #   host の`Cargo.lock`は現在FFI crateを1つも持たない純Rustの木であり、
 #   Pi Zero W（公称512 MB、実測の使用可能memoryは**426 MiB**。**依存を伴うbuildが
 #   memory不足で安定しないかは未評価のまま残っている。**
-#   `docs/toolchains/raspberry-pi-rust-toolchain.md`と
+#   `docs/runbooks/raspberry-pi-development-machine-setup.md`と
 #   `docs/toolchains/version-records/2026-08-17-pi-direct-build-native.md`）へ
 #   持ち込む量を最小にする
 # - 代替: `serialport` 4.9.0を検討して**採らなかった**。MPL-2.0（file単位のweak copyleft）で、

@@ -1,6 +1,6 @@
 # 開発script
 
-このディレクトリには、project作業を再現するための小さくreview可能な補助scriptを置く。
+project作業を再現するための、小さくreview可能な補助scriptを置く。
 
 ## GitHub 投稿と commit の前の公開情報検査
 
@@ -16,18 +16,16 @@ python3 scripts/check_publication.py --staged
 入力を読めない・設定不正・staged binaryを検査できない場合が2である。
 診断には種別と行番号だけを出し、検出値は再掲しない。
 
-個人に固有の名前、メール、SSID、その他の識別子は、repository rootの`.publication.local.json`へ置く。
-この名前は既存の`*.local.json`でgitignoreされる。fileはUTF-8のJSONで、次の4つの配列を持つ。
-実際の値はこのfileだけに記入し、例やtest、Issue、PRへ転記しない。
-各値はUnicode正規化と大文字・小文字の差を吸収して照合する。全配列の合計は256件まで。
+個人に固有の名前、メール、SSID、その他の識別子は、repository rootの`.publication.local.json`（gitignoreされる）へ置く。
+UTF-8のJSONで、次の4つの配列を持つ。実際の値はこのfileだけに記入し、例やtest、Issue、PRへ転記しない。
+全配列の合計は256件まで。
 
 ```json
 {"names": [], "emails": [], "ssids": [], "identifiers": []}
 ```
 
 このfileが無ければ、共通pattern（指定されたプライベートIPv4範囲、区切り付きMAC／BSSID、
-秘密情報、証明書、一般的なメール形式）は引き続き検査し、固有文字列だけを省いたことを表示する。
-fileが読めない、構造が不正、または入力が読めない場合は失敗する。
+秘密情報、証明書、一般的なメール形式）だけを検査し、固有文字列を省いたことを表示する。
 
 commit前の自動検査は`.githooks/pre-commit`と`.githooks/commit-msg`が呼ぶ。
 **追跡されているだけではGit hookは動かない。**専用cloneでは
@@ -36,9 +34,7 @@ commit前の自動検査は`.githooks/pre-commit`と`.githooks/commit-msg`が呼
 この設定を無断で変更しない。設定できない場合はcommit時に
 `git -c core.hooksPath=.githooks commit ...`を使い、両hookを起動する。
 新しいfileもstaged additionsへ含める。binaryの中身は判定できないため止める。
-`git commit -v`でeditor用messageに付く差分は、Gitのmarkerとstaged差分が一致した場合だけ
-commit messageの走査から外す。Gitの`--cleanup`指定はhookから確定できないため、
-comment行は残して走査する。判定できない形は保守的に止める。
+commit messageは、comment行も走査する。`git commit -v`で付く差分は、staged差分と一致した場合だけ外す。
 
 Claude Codeでは`.claude/settings.json`が`publication_guard_hook.py`を起動する。
 `gh`の本文引数／読める本文file／API fieldを対象にするが、shell展開、対話editor、

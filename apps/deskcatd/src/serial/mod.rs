@@ -33,7 +33,7 @@
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
 //!   仕様の「ESP32が再起動した場合」の手順6（実際のstateとdesired stateの比較）とstep7（安全な状態設定command
 //!   の送出）も、「望ましい状態」がdomainの概念であるため同じ理由で含まない
-//! - **単位時間あたりの受理上限、session遷移budget、cooldown。**`PROTO-TBD-012`が
+//! - **単位時間あたりの受理上限とcooldown。**`PROTO-TBD-012`が
 //!   未確定であり、値を推測しない。[`PeerSession`]はこれらのbudgetに依存しない
 //!   部分だけを扱う（`peer`モジュールのdoc参照）
 //!

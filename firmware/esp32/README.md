@@ -28,7 +28,7 @@ ESP-WROOM-32D開発ボード（秋月電子 M-13628。基板裏面のsilkscreen�
 | ESP-IDF | `v5.5.3`（tools install dirは`workspace`） |
 | linker | `ldproxy` |
 
-採用根拠は[ESP32 Rust toolchain](../../docs/toolchains/esp32-rust-toolchain.md)、導入手順は[ESP32開発端末セットアップ](../../docs/runbooks/esp32-development-machine-setup.md)、この版を実測した環境は[2026-08-06の記録][vr-0806]にある。
+採用根拠と導入手順は[ESP32開発端末セットアップ](../../docs/runbooks/esp32-development-machine-setup.md)、この版を実測した環境は[2026-08-06の記録][vr-0806]にある。
 
 ## Build
 

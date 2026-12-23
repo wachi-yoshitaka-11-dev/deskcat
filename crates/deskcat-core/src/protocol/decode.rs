@@ -24,8 +24,8 @@ use crate::protocol::message::{
 ///
 /// payloadを[`RawValue`]で受けるのは、`unknown_type`と`invalid_payload`を区別するためである。
 /// serdeのadjacently tagged enum（`#[serde(tag = "type", content = "payload")]`）では
-/// 失敗理由が「どのvariantにも一致しない」に潰れ、仕様の「受信動作」の手順7が要求する
-/// 「typeに対応するschemaが解決できない時点で拒否する」を表現できない。
+/// 失敗理由が「どのvariantにも一致しない」に潰れ、仕様の「Error code」が
+/// `unknown_type`と`invalid_payload`を分けることを表現できない。
 #[derive(Deserialize)]
 struct RawEnvelope<'a> {
     v: u16,

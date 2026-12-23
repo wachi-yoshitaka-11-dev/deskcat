@@ -25,8 +25,8 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 
 ## Pi linkのportを開くもの
 
-- **Pi linkのport（`DESKCATD_PORT`）を、`screen`・`minicom`などの端末programで開かない。**`deskcatd`と診断の実行体（`serial_link`・`show_text_probe`・`scripts/link_stress.py`）はportを排他のlockで開くが、lockを取らないprogramは防げない。Piの書き手が同時に2つあると、ESP32が古い行を新しいsessionとして受けうる（`docs/protocol/esp32-pi-protocol.md`の§3.1）。
-- 診断の実行体を走らせるときは、先に`sudo systemctl stop deskcatd`で止める。止めないと、後から開いた側はlockが取れずに終わる。`deskcatd`の側は終了コード75で再起動を繰り返し、長く続くと`failed`になる。
+- **Pi linkのport（`DESKCATD_PORT`）を、`screen`・`minicom`などの端末programで開かない。**`deskcatd`と診断の実行体（`serial_link`・`show_text_probe`・`scripts/link_stress.py`）の排他のlockは、lockを取らないprogramを防げない。Piの書き手が2つあると、ESP32が古い行を新しいsessionとして受けうる（`docs/protocol/esp32-pi-protocol.md`の§3.1）。
+- 診断の実行体を走らせるときは、先に`sudo systemctl stop deskcatd`で止める。止めないと、後から開いた側はlockが取れずに終わる。`deskcatd`は再起動を繰り返し、長く続くと`failed`になる。
 
 ## 独り言とクラウドの有効化
 
@@ -37,7 +37,7 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 
 キーの扱い：
 
-- 元のキーは、Piの`/etc/deskcatd/anthropic-api-key`へroot所有・mode `0600`で置く。fileが無ければ、`deskcatd`はクラウドの経路を使わずに起動する（仕組みはunitのcommentが持つ）。
+- 元のキーは、Piの`/etc/deskcatd/anthropic-api-key`へroot所有・mode `0600`で置く。fileが無ければ、`deskcatd`はクラウドの経路を使わずに起動する。
 - **キーの値を、unit、環境file、CLI引数、log、repository、IssueやPRに書かない。**
 - 漏洩が疑われる場合は、クラウド経路を無効にし、その専用キーをAnthropic側で失効させて、Workspaceの使用量を確認する。再発行後も、Workspaceのscopeと月額上限を確認してからPiへ置き直す。
 - 予算の記録は`/var/lib/deskcatd`へ保存する。読書きに失敗した場合はクラウドへ送らず、ローカル独り言を使う。
@@ -49,4 +49,4 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 - logとrestartの方針（unitの値以外）、`failed`の自動の復帰が要るか
 - `deskcatd`の長時間の運転と、unitの値（portとbaudを除く。`RestartSec`、`StartLimitBurst`、`--startup-deadline-ms`など）が適切であること。どれも暫定で、根拠は無い
 
-実行file、path、実行user、service動作が確定する前に、install・update用のscriptを作成しない（unitが固定する値は暫定で、確定していない）。
+実行file、path、実行user、service動作が確定する前に、install・update用のscriptを作成しない。
