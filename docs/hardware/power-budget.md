@@ -248,7 +248,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - backlightが起動時に消えていることの、物理的な確認。
 - GPIO4から`DISP-01`の`LED` pinへ流れる電流。値の記録が無く、(3)の計算に入っていない。推定して足さない。
 
-1. [人間] 無給電で、touchを含む14本を、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の`首を通る LCD の14本`のとおりに配線する（`T_CS`の外部10 kΩも）。pinの正は[gpio-assignment.md](gpio-assignment.md)の`信号inventory`である。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあれば前の節の(1)へ戻る。
+1. [人間] 無給電で、touchを含む14本を、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の`首を通る LCD の14本`の`信号`の列のとおり、ESP32の`3V3`・`GND`・各GPIOまでつなぐ（間の線・ジャンパー・抵抗も同じ配線表。`T_CS`の外部10 kΩを含む）。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあれば前の節の(1)へ戻る。
 2. [人間] (1)を行う。
 3. [人間] (5)を行う。
 4. [人間] USB cableをすぐ抜ける状態にする。
