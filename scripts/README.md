@@ -59,6 +59,8 @@ bot／noreply形式のmailboxを例外とする。接尾辞だけがbot形のmai
 
 `hooks/`配下はClaude Codeのhookである。一覧は`.claude/settings.json`、動きと限界は各fileのdocstring、止まったときの手順は[CONTRIBUTINGの「止まったときにどうするか」](../CONTRIBUTING.md#止まったときにどうするか)が持つ。
 
+docstringに無い限界：入力を`hooks/hook_input.py`でUTF-8と明示して読むのは、`hooks/review_record.py`、`hooks/gh_metadata_guard.py`、`hooks/git_hook_bypass_guard.py`、`hooks/top_checkout_guard.py`だけである。
+
 ## 実行環境の前提
 
 **Python 3の標準ライブラリだけ**を前提とする（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。
