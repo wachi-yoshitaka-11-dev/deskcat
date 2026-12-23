@@ -15,7 +15,7 @@
   - 触ってよい範囲と、触ってはいけないfile・Pull Request
   - 誰の判断か（人間・PM・AI）と、未承認のもの
   - 完了の条件。引き継ぎでは、成果と検証の記録の場所、未実行の確かめ、残件
-- 承認するのは人間で、PMではない。PMは承認の出所（承認者・日時・セッション・範囲）を伝え、作業セッションは出所を開いて確かめる。PMの続行の判定やAIの「承認済み」の申告だけで承認済みにしない。
+- PMは承認の出所（承認者・日時・セッション・範囲）を伝える。承認の扱いと確かめ方は[AGENTS.md](AGENTS.md#セッションの役割)が持つ。
 - 縮める作業では、新しい主張を足さず、範囲はリンクで指し、この作業が加えた目的の外の変更はbaseへ戻す。
 
 ## Issueの範囲
@@ -32,7 +32,6 @@ Issueは一つの目的に絞り、templateの項目（測定可能な受け入�
 ### Issueを立てずに直接反映してよい範囲
 
 **repositoryへの変更は必ずPull Requestを通す。**Issueが不要なのは、typo、リンク修正、表記ゆれ、言い回しの修正で**意味を変えないもの**だけである（boardのmetadataの記入漏れはrepositoryの変更ではなく、どちらも不要）。複数のPull Requestに跨るもの、他の作業をblockするもの、迷うものはIssueを立てる。
-Issueが不要でも、レビューと承認は変わらない。
 
 ## 承認の区分
 
@@ -155,7 +154,7 @@ commandは[検証済みコマンド](docs/toolchains/verified-commands.md)が持
 
 ## Pull request
 
-本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabelを設定し、boardへ追加して`Status`と日付を設定し、読み戻す。
+本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabelを設定し、boardへ追加して`Status`と日付を設定する。
 
 - `area:*`は、Pull Requestでは必須である。Issueに無ければ、変えたfileのcomponentのlabel（無ければ`area:docs`）をPull Requestにだけ付け、`scripts/github_metadata.py`のplanに`related_issues`を書かない。
 - `status:blocked`／`needs:*`は写さず、そのPull Requestに当てはまるときだけ付ける。
@@ -190,14 +189,14 @@ Pull Requestを作る前に、作業者が次を行う。
 ### Pull Requestのレビュー
 
 - **CIが通らない間と、指摘が未解決の間はmergeしない。**requiredでないcheckも、赤のままmergeしない。
-- **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない（公開しない中身を含む指摘も、作業者が見る前に公開の行に投稿するため）。
+- **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
 - **人間の承認は、作った人ではなく変更の中身で決める。**
   - [慎重に扱う path](#慎重に扱う-path)：必ず所有者が承認する。加えてCodeRabbitの`full review`が要る。
-  - `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`SECURITY.md`、`.claude/`、`scripts/hooks/`、`.githooks/`、`scripts/lib/`、`scripts/check_publication.py`、`scripts/precommit_lint.py`、`scripts/review_coverage.py`：版ごとに所有者が承認する。次の文書だけの変更の扱いも、下の例外も当てない。
+  - その一覧の「CIのworkflow」「hook」「指示と規則」のpath、`SECURITY.md`、`.claude/`、`scripts/lib/`、`scripts/precommit_lint.py`：版ごとに所有者が承認する。次の文書だけの変更の扱いも、下の例外も当てない。
   - それ以外の、文書や言葉だけの変更：自動のレビューとセキュリティの確認が通れば要らない。
   - それ以外：所有者が承認する。AIに作らせたPull Requestでは、作らせた人が承認する。
 - AIの承認は人間の承認に数えない。**承認は、そのcommitにだけ効く。**新しいcommitが入ったら承認し直す。承認するcommitのSHAを書いたPull Requestのコメントで残す。
-  - **例外：**所有者の承認の後に、指摘を小さく直したcommitは、次の全部を満たせば承認し直さない（[人間の確認が必要なこと](#人間の確認が必要なこと)に当たる直しを除く）：決まり・値・止める条件・動きの守りを緩めていない、直した分のレビューに残る指摘が無い、直した本人でない側（AIでもよいが、直したセッションのsubagentは数えない）が差分を読み、守りを緩めていないことに同意した。承認の記録に、所有者が承認したhead、直した範囲`A..B`、同意した側と日時を書く。
+  - **例外：**所有者の承認の後に指摘を小さく直したcommitは、次を全部満たせば承認し直さない（[人間の確認が必要なこと](#人間の確認が必要なこと)に当たる直しを除く）：決まり・値・止める条件・動きの守りを緩めていない、直した分のレビューに残る指摘が無い、直した本人でない側（AIでもよいが、直したセッションのsubagentは数えない）が差分を読み、守りを緩めていないことに同意した。承認の記録に、所有者が承認したhead、直した範囲`A..B`、同意した側と日時を書く。
 - 人間が見るもの：作るべきかどうか、後の作りを決める設計、示された証拠。検査が何を見逃し得るか言えないときは、すぐ承認せず、しっかりしたレビューを求める。
 
 #### 指摘の重さと扱い
@@ -226,12 +225,12 @@ Pull Requestを作る前に、作業者が次を行う。
     「秘密情報の露出」に従う。**扱いのすべて（push、merge、CodeRabbitに依頼する時期、記録を残す場所を含む）は
     所有者が決め、決めるまでそのbranchをpushせず、mergeせず、CodeRabbitにも依頼しない。**
     実際の秘密情報のrevoke・rotateは、ほかの扱いの決定を待たない。資格情報の扱いは[人間の確認](#人間の確認が必要なこと)が
-    要るので、作業者はすぐ所有者に伝え、所有者がSECURITY.mdの「秘密情報の露出」に従って行う。残す場所の例は、SECURITY.mdの非公開の報告の場（GitHubのPrivate vulnerability reporting）である。
+    要るので、作業者はすぐ所有者に伝え、所有者が行う。残す場所の例は、SECURITY.mdの非公開の報告の場である。
   - Pre-existingでも、公開の追跡Issueを作らない。公開の行に既に出たthreadは、先に消すか隠すかを所有者が決め
     （commentの削除は[人間の確認](#人間の確認が必要なこと)が要る）、その後で理由を書かずにresolveする。
 - **限界：** 人間の承認が要らないPull Requestでは、作業者が付けた重さを誰も確かめない。「非公開」の行は、承認する人も確かめられない。
 - **限界（公開の場に書かない箇条）：** 守れるのは指摘の文だけで、pushしたcommitとPull Requestの差分は公開になり、
-  差分から中身が分かりうる。所有者が決めるまでは、当たる指摘と関係の無い直しもそのbranchへpushできない。
+  差分から中身が分かりうる。
   CodeRabbitは、依頼すると指摘を自分で公開の行に投稿する。当たる指摘に気づく前の依頼はこの箇条では防げない。隠したcommentは、開けば読める。レビューの範囲`A..B`、「非公開」の行から、
   当たる指摘があったこと自体は分かる。`/code-review`に`--comment`を付けても、hookは止めない。作業セッションは、確認の画面の
   相手が所有者かを確かめられない。外部のcontributorのPull Requestでの経路は決めていない。
@@ -239,7 +238,7 @@ Pull Requestを作る前に、作業者が次を行う。
 ### 慎重に扱う path
 
 次のpathに触れるPull Requestは、CodeRabbitの`full review`の完走（どれか1つのcommitで）と所有者の承認が要る。承認を得たら、本文の全体が`承認 <mergeするheadの40桁のSHA>`の1行だけのコメントを残し（上の例外でも）、承認の記録は別に書く。`gh pr merge`の前にhookが確かめるのは記録だけで、承認そのものではない。
-この一覧とhookの一覧は一致させる（`scripts/test_hooks.py`が検査する）。`/`で終わるものはその配下のすべてである。
+この一覧とhookの一覧は一致させる。`/`で終わるものはその配下のすべてである。
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`、
@@ -270,7 +269,7 @@ threadは、直したらcommitのSHAを、直さないなら理由を返信し�
 
 #### 手動で依頼する前に状態を確認する
 
-PR担当のセッションが、[慎重に扱う path](#慎重に扱う-path)に触れるPull Requestだけに`@coderabbitai full review`を投稿する。形は`coderabbit_gate.py`が検査する。
+PR担当のセッションが、[慎重に扱う path](#慎重に扱う-path)に触れるPull Requestだけに`@coderabbitai full review`を投稿する。
 
 - **投稿は1時間に1本である。**開いている全PRの最新の`@coderabbitai`投稿時刻を投稿の直前に確認し、1時間以内のものがあれば待つ。
 - **reviewが開始したら依頼は最大1回。**対応commitは自己レビューで見て、投げ直さない。
@@ -278,10 +277,9 @@ PR担当のセッションが、[慎重に扱う path](#慎重に扱う-path)に
 
 #### 昇格Pull Requestでの手動reviewと未解決thread
 
-1. 慎重に扱うpathに触れるときの手動reviewと回数は、昇格でも同じである。
-2. 内容への指摘は、Issueを立てて`develop`側のPull Requestで直す（headへ直すと共有branchへの直接pushになる）。本文への指摘は昇格Pull Requestで直す。
-3. 作るのは、範囲が確定し、2のIssueがすべて`develop`へ入った後である。範囲が変わっても作り直さず、本文を更新する。増えたcommitは自己レビューで見る。
-4. base が`main`のPull Requestでは、作る前に範囲内commitのclosing keywordを走査する（`hotfix/`ではheadをそのbranchにする）。
+1. 内容への指摘は、Issueを立てて`develop`側のPull Requestで直す（headへ直すと共有branchへの直接pushになる）。本文への指摘は昇格Pull Requestで直す。
+2. 作るのは、範囲が確定し、1のIssueがすべて`develop`へ入った後である。範囲が変わっても作り直さず、本文を更新する。増えたcommitは自己レビューで見る。
+3. base が`main`のPull Requestでは、作る前に範囲内commitのclosing keywordを走査する（`hotfix/`ではheadをそのbranchにする）。
 
 ```bash
 git fetch origin
@@ -307,7 +305,7 @@ gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> 
 
 ### 止まったときにどうするか
 
-hookに止められたら、まず指摘が当たっているかを見て、足りないものを足す。**誤検知なら、所有者の承認を得て通す。**`DESKCAT_SKIP_*`をcommand行頭に書いても効かない。見る範囲は各hookのdocstringが持つ。
+hookに止められたら、まず指摘が当たっているかを見て、足りないものを足す。**誤検知なら、所有者の承認を得て通す。**`DESKCAT_SKIP_*`をcommand行頭に書いても効かない。
 **hookを「通った」ことを「正しい」と読まない。hookで安全要件を代替しない。**
 
 ## Gitと秘密情報
