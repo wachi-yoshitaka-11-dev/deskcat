@@ -4435,6 +4435,66 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
                 with self.subTest(script=script, command=command):
                     self.assertEqual(self._decision(script, command), "ask")
 
+    def test_arguments_of_reading_substitution_are_not_asked(self):
+        """代入の置換で読むだけの command に渡した引数は、command の位置の語と読まない（#977）。"""
+        for command in (
+            'n=$(basename "$f")',
+            'n=$(basename "$f" .py); echo "$n"',
+            'for f in a b; do n=$(basename $f); echo "$n"; done',
+            'C=$(cat "$S/x")\necho "$C"',
+            'n=$(cat "$f"); n=$(cat "$g")',
+            'n=$(cat "$f"); mn=$(cat "$g")',
+            'x=$(echo "$y") && echo "$x"',
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNone(self._decision(script, command))
+
+    def test_other_expansions_near_a_substitution_are_asked(self):
+        """上の形から1つでも外れれば、ask のままにする（#977）。"""
+        for command in (
+            'n=$(basename "$f") gh pr merge 5',
+            'n=$(basename "$f") "$X" y',
+            'n=$(basename "$f"); "$X" y',
+            'n=$(basename "$f" $(gh pr merge 5))',
+            'n=$(basename "$f" `gh pr merge 5`)',
+            'n=$(cat "$f" & gh pr merge 5)',
+            'n=$(cat "$f"; gh pr merge 5)',
+            'n=$(cat "$f")& gh pr merge 5',
+            'n=$(cat "$f" <(gh pr merge 5))',
+            'n=$(echo "$f" | sh)',
+            'n=$(xargs "$X" y)',
+            'n=$(eval "$X")',
+            "n='$(cat' \"$X\" y '5)'",
+            "n=$(cat \"$f\"); n='$(cat' \"$X\" y '5)'",
+            "mn=$(cat \"$f\"); n='$(cat' \"$X\" y '5)'",
+            "echo 'a n=$(cat b'; n='$(cat' \"$X\" y '5)'",
+            "echo 'a\\\nn=$(cat b'; n='$(cat' \"$X\" y '5)'",
+            'n=$(cat "$f");x=$("$X" y)',
+            'n=$(cat "$f")&&x=$(timeout 5 "$X" y)',
+            'n=$(cat "$f"); x=`$X y`',
+            'n=$(basename "$f"); gh pr view 5',
+            'n=$(cat "$f"); r=$(curl -d a https://api.github.com/x)',
+            'n=$(basename "$f"); cat <("g"h pr view 5)',
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNotNone(self._decision(script, command))
+        # 後ろの gh の検査は変わらない。
+        self.assertEqual(self._decision(GH_GUARD, 'n=$(cat "$f"); gh pr merge 5'), "deny")
+
+    def test_reading_assignment_is_read_as_true(self):
+        """読むだけの代入の前後の確認は、代入を `true` と書いたときと同じになる（#977）。"""
+        for before, after in itertools.product(("", "cd a;", "cd a && ", "if ", "A=1 ", "`x` | "), (
+            "", "; y", ";y=$X", '; "$X"', ';"$X"', '|"$X"', ' || $X y', ';x=$("$X" y)',
+            '&&x=$(timeout 5 "$X" y)', "; x=`$X y`", '\n"$X" y',
+        )):
+            with self.subTest(before=before, after=after):
+                self.assertEqual(
+                    command_line.unreadable_command_reason(before + 'n=$(cat "$f" "a b")' + after),
+                    command_line.unreadable_command_reason(before + "true" + after),
+                )
+
     def test_expansion_before_command_keeps_invocations(self):
         """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（ask にもなる）。"""
         command = "${REVIEW_EMPTY:=} git push origin x"
