@@ -2,7 +2,6 @@
 paths:
   - "crates/**"
   - "apps/**"
-  - "simulator/**"
   - "Cargo.toml"
   - "Cargo.lock"
 ---

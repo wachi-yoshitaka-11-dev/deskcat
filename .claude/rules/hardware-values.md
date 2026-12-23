@@ -3,7 +3,6 @@ paths:
   - "docs/hardware/**"
   - "docs/protocol/**"
   - "hardware/**"
-  - "tests/hil/**"
 ---
 
 # ハードウェアの値と安全に触れるとき

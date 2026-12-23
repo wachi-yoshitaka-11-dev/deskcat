@@ -34,5 +34,5 @@ build artifact の静的比較であり、実行時の peak RAM 使用量では�
 
 - この glyph は独り言の**文字**を表示するための文字データであり、初期 MVP に含めない画像アセットではない。
 - 描き方と表情との優先順位は `crates/deskcat-core/src/face/text.rs` と `firmware/esp32/src/face.rs` が持つ。
-- 表示の上限は暫定で、[Protocol](../protocol/esp32-pi-protocol.md) の `PROTO-TBD-007` が持つ。表示時間を受理時刻から数えるのも暫定で、最終値と起算点は決めていない。
+- 表示の上限は暫定で、[Protocol](../../../../docs/protocol/esp32-pi-protocol.md) の `PROTO-TBD-007` が持つ。表示時間を受理時刻から数えるのも暫定で、最終値と起算点は決めていない。
 - 実 LCD での表示は EXP-037 と EXP-046 で観察した（目視は利用者の申告。字形の可読性は判定していない）。受理から描き終わりまでの時間（`accept_to_draw_ms`）は EXP-046 で 612〜709 ms だった。事実の記録であり、上限の根拠にはしない。
