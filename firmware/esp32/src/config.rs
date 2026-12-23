@@ -213,7 +213,7 @@ pub const SERVO_CALIB_18_CONTROL_PERIOD_NOMINAL_MS: Option<u32> = None;
 /// `ControlPeriod`の許容幅。
 #[cfg(feature = "bench-servo-calib-18")]
 pub const SERVO_CALIB_18_CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
-/// 1 commandの露出時間の上限（移動時間を含む）。
+/// 1 commandの露出の期限（移動時間を含む。制御の周の単位で判定し、厳密な上限ではない）。
 #[cfg(feature = "bench-servo-calib-18")]
 pub const SERVO_CALIB_18_EXPOSURE_MS: Option<u32> = None;
 /// 1回の起動で受理するmotion commandの数。
