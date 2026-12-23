@@ -17,18 +17,18 @@
 
 ## 役割と表示
 
-ESP32が両LEDを駆動する。通信LEDはESP32が自分のprotocol受信状態から判定し、Piが停止しても通信未成立を示せるようにする。判定の細目は[led.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/led.rs)のdocが持つ。
+ESP32が両LEDを駆動する。判定の細目は[led.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/led.rs)のdocが持つ。
 
 | LED | デモで表示する状態 |
 |---|---|
 | 白 `LED-COMM-01` | Piとの通信が未成立・喪失なら1秒周期で点滅（0.5秒ずつ）。通信が継続して成立すれば点灯。成立・喪失を決めるheartbeat／timeoutは[PROTO-TBD-010](../protocol/esp32-pi-protocol.md)と[HW-TBD-017](tbd-register.md)に依存する |
 | 赤 `LED-REACT-01` | Piが撫でられた反応として`happy`を指示し、ESP32が受理したら1秒点灯する（一般値）。通常時は消灯。拒否された`happy`では点かない |
 
-白の点滅は「通信の成立と継続を確認できていない」の表示であり、点灯が無いことを通信の異常と読まない。ESP32自体の電源断はLEDの消灯にしか見えない。白の消灯を「通信正常」と解釈しない。
+白の点滅は「通信の成立と継続を確認できていない」の表示であり、点灯が無いことを通信の異常と読まない。ESP32の電源断は消灯にしか見えないので、白の消灯を「通信正常」と読まない。
 
 ## 初回デモの配線案
 
-ESP32 boardのGPIOから電流を出し、GPIOとLEDの間にそれぞれ独立した電流制限抵抗`R`を入れる。LEDの向きは現物の極性を確認する。
+GPIOとLEDの間に、1本ずつ電流制限抵抗`R`を入れる。
 
 ```text
 白: ESP32 GPIO2 (J3-15) ─ R ─ 白LEDのアノード → カソード ─ GND
@@ -40,11 +40,11 @@ ESP32 boardのGPIOから電流を出し、GPIOとLEDの間にそれぞれ独立�
 
 どちらもHighで点灯する。GPIOが電流を引き込む向き（sink）は、絶対最大も保証値（max）も公開されていない（公開は`IOL`のtyp 28 mAだけ。[GPIO Assignment](gpio-assignment.md)）ため使わない。
 
-**起動時の電位。**[ESP32-WROOM-32D／32U datasheet v2.8](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf)の§3 Table 4は、strapping pinの既定をGPIO2がpull-down、GPIO5がpull-upとする。外部10 kΩはどちらもpull-downとして置く。同§3.1 Table 6はdownload bootを「GPIO0＝0かつGPIO2＝0」とし、GPIO2のLowはこれと整合する。同§3.4 Table 8によれば、GPIO5が効くのはMTDOとの組でのSDIO slaveのtimingだけであり、DeskCatはSDIO slaveを使わない。GPIO0／12／15には触れない。**reset中とreset直後の内部pullは[GPIO Assignment](gpio-assignment.md)の`reset時のpin状態`による。その後、bootloaderが動く区間の実際の電位は確かめていない。**
+**起動時の電位。**[ESP32-WROOM-32D／32U datasheet v2.8](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf)の§3 Table 4は、strapping pinの既定をGPIO2がpull-down、GPIO5がpull-upとする。同§3.1 Table 6はdownload bootを「GPIO0＝0かつGPIO2＝0」とし、GPIO2のLowはこれと整合する。同§3.4 Table 8によれば、GPIO5が効くのはMTDOとの組でのSDIO slaveのtimingだけであり、DeskCatはSDIO slaveを使わない。**reset中とreset直後の内部pullは[GPIO Assignment](gpio-assignment.md)の`reset時のpin状態`による。その後、bootloaderが動く区間の実際の電位は確かめていない。**
 
 **board上の接続。**[ESP32-DevKitC V4回路図](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf)（この基板に当てる理由は[GPIO Assignment](gpio-assignment.md#board識別情報)）では、IO2とIO5がつながる先はmodule、未実装の`ESP32_WROVER(NC)` footprint、header `J3`だけである。module内（WROOM-32D datasheet v2.8のFigure 5）でも、GPIO5はpin 29へ出ているだけである。**回路図の上では、board上にLED、pull抵抗、コンデンサは無い。**現物の導通は測っていない。
 
-**抵抗`R`。**330 Ω（`J = ± 5%`、70 ℃まで1/4 W）の`CF25J330RB`を使う。`CF25J330RB`以外の抵抗は使わない。品の識別、資料、定格連続使用電圧は[hardware-bom.md](hardware-bom.md)の`RES-LED-01`が持つ。10 kΩは手持ちの`RES-PULL-01`から2本を使う。電流制限抵抗を省略しない。
+**抵抗`R`。**330 Ω（`J = ± 5%`、70 ℃まで1/4 W）の`CF25J330RB`だけを使う（品と資料は[hardware-bom.md](hardware-bom.md)の`RES-LED-01`）。10 kΩは手持ちの`RES-PULL-01`から2本を使う。電流制限抵抗を省略しない。
 
 ### 電流の見積もりと残る観察
 
@@ -58,7 +58,7 @@ pull 1本の電流          3.6 V / 5 kΩ ≈ 0.72 mA
 ```
 
 - `I_max`は、白LEDのDC絶対最大30 mA、赤LEDの50 mAより低い（品と資料は[hardware-bom.md](hardware-bom.md)の`LED-COMM-01`／`LED-REACT-01`）。
-- GPIOの側は、ESP-WROOM-32D datasheet v2.8 §5.1 Table 13（Absolute Maximum Ratings）が`Cumulative IO output current`をmax 1,100 mAとする。drive strengthはESP-IDFの既定のままにする。
+- GPIOの側は、ESP-WROOM-32D datasheet v2.8 §5.1 Table 13（Absolute Maximum Ratings）が`Cumulative IO output current`をmax 1,100 mAとする。
 - `P_max`は、datasheetの70 ℃での定格1/4 W（250 mW）の約17%である。
 - 白LEDのVfは20 mA・25 ℃で2.8–4.0 Vなので、3.3 Vで期待する明るさは保証できない。
 
@@ -70,7 +70,7 @@ pull 1本の電流          3.6 V / 5 kΩ ≈ 0.72 mA
 
 ESP32 boardの`3V3` pinから外部負荷を取ること（段階B-2a）は許可されておらず、許可の条件は[HW-TBD-023](tbd-register.md#hw-tbd-023)の`妨げる対象`が持つ。ほかの例外は`ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）と`DISP-01`（[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)）である。
 
-通常動作の合計の電流と上限538.8 mAとの比べ、LEDを含む今の接続を続ける所有者の承認と条件・期限は、[Power Budget](power-budget.md)の`3V3 pinの限界（2026-12-06）`の節が持つ。
+LEDを含む今の接続の電流と上限の比べ、続ける所有者の承認と条件・期限は、[Power Budget](power-budget.md)の`3V3 pinの限界（2026-12-06）`の節が持つ。
 
 **残余risk：**
 
@@ -82,13 +82,13 @@ GPIO2／GPIO5の起動時の出力registerの値は、ESP32 Technical Reference 
 
 ## 点灯試験用のfirmware
 
-両pinを駆動するbuild、表示の動作、logは[led.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/led.rs)が、値は`firmware/esp32/src/config.rs`の`LED_*`定数が、build commandは[検証済みコマンド](../toolchains/verified-commands.md)が持つ。点灯試験を行うのは`bringup-led-514`付きbuildだけで、赤だけ→白だけ→両方を10秒ずつ点ける。
+build、表示の動作、logは[led.rs](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/led.rs)が、build commandは[検証済みコマンド](../toolchains/verified-commands.md)が持つ。点灯試験を行うのは`bringup-led-514`付きbuildだけで、赤だけ→白だけ→両方を10秒ずつ点ける。
 
 flashと実機試験は、ESP32 Flash / HIL端末で行う（[Machine Profiles](../toolchains/machine-profiles.md)）。2026-10-12の書き込みと各回の通電の承認の記録は[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6125689974)にある。
 
 ## 段階的な確認
 
-回路変更後の初回通電は[Hardware Safety Policy](../governance/hardware-safety-policy.md)に従い人間が監視する。書き込みと初回通電の承認は、その都度別に取る。
+回路変更後の初回通電は人間が監視する（[Hardware Safety Policy](../governance/hardware-safety-policy.md)）。書き込みと初回通電の承認は、その都度別に取る。
 
 0. 上の`3V3 pinへ負荷を足す条件`を満たしたことを確認する（人間の承認の記録がある）。
 1. 電源を切った状態でGPIO番号、3V3・GND、LEDの極性を確認する。`R`の袋の表示で、メーカーがFAITHFUL LINKで型番が`CF25J330RB`であることを確かめて記録する（[#538](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/538)の袋の表示の記録と同じ品であること）。違う品は使わない。各枝で`R`がLEDと直列に入っていることを目で確かめる。
@@ -96,7 +96,7 @@ flashと実機試験は、ESP32 Flash / HIL端末で行う（[Machine Profiles](
 3. 両方を接続し、起動・reset・書き込み時に想定外の点灯や起動失敗がないか確認する。ESP32の`boot:` logでstrapping値と起動modeを確認する。電源railの電圧、LEDの電流、発熱の有無を記録する。
 4. `no-touch-487,led-no-touch-514`のbuildを書き込み、`役割と表示`のとおり表示することを、Piをつないで確認する（`neutral`／`surprised`と、拒否された`happy`では赤が点かないこと、Pi停止で白が点滅へ戻ること、logに`led_react_pulse`が出ることを含む）。通電は[Power Budget](power-budget.md)の`touchを読まない製品build（no-touch-487）の通電の条件`とユーザーの承認による。表示試験だけでservoの通信断安全試験を代替しない。
 
-段階C（合成給電）の境界は[Power Budget](power-budget.md)の`#514のLEDを追加する場合の差分`にある。
+LEDを足した段階C（合成給電）の境界は、[Power Budget](power-budget.md#過電流保護段階cのgate)の`過電流保護（段階Cのgate）`にある。
 
 [exp-025]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-025-追加ledの点灯試験赤だけ白だけ両方
 [exp-052]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-052-組み直した3枚の板で初回通電しbringup-led-514のled点灯と導通を取った
