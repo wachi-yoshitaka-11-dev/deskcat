@@ -80,7 +80,10 @@ impl MotionPlan {
     /// - `repeat`が0（[`Rejection::PlayOutOfRange`]）
     /// - hard boundの外の点（[`Rejection::TargetOutOfHardRange`]）
     /// - 前の点（最初の点は`from`）からの変化が`単一commandの最大変化量`を超える点
-    ///   （[`Rejection::CommandDeltaTooLarge`]）。2回以上繰り返すなら、最後から最初へ戻る変化も見る
+    ///   （[`Rejection::CommandDeltaTooLarge`]）
+    /// - 最初の点からの変化が同じ上限を超える点（同じcode）。途中で切れて止まった所から、同じ列を始め直せるようにする
+    ///   （繰り返しで最後から最初へ戻る変化も、これに含まれる）。上限いっぱいの列では、目標を行き過ぎて止まった分だけ
+    ///   超えうる。別の列や1点の指示が止めた所からは確かめない。どちらも、列を決めるときに見込む
     /// - 全体の時間が上限**以上**（[`Rejection::RunTooLong`]）。列の終わりが、必ず上限より前に来るようにする
     pub fn check(
         self,
@@ -92,16 +95,15 @@ impl MotionPlan {
         if repeat == 0 {
             return Err(Rejection::PlayOutOfRange);
         }
+        let first = self.first().target;
         let mut previous = from;
         for point in self.points {
             if !limits.position().within_hard(point.target) {
                 return Err(Rejection::TargetOutOfHardRange);
             }
             check_command_delta(previous, point.target, limits)?;
+            check_command_delta(first, point.target, limits)?;
             previous = point.target;
-        }
-        if repeat > 1 {
-            check_command_delta(previous, self.first().target, limits)?;
         }
         match self.total_ms(repeat) {
             Some(total) if total < u64::from(run.max_on_ms()) => Ok(()),

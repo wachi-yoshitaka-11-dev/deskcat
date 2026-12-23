@@ -58,6 +58,8 @@ struct FakePort {
     fail_resumes: u32,
     fail_ticks: bool,
     refuse_target: Option<f32>,
+    /// 目標へ着く前に止まった位置。`None`なら、目標に着いていたとする。
+    stopped_at: Option<f32>,
 }
 
 impl FakePort {
@@ -75,6 +77,7 @@ impl FakePort {
             fail_resumes: 0,
             fail_ticks: false,
             refuse_target: None,
+            stopped_at: None,
         }
     }
 }
@@ -111,7 +114,7 @@ impl ServoPort for &mut FakePort {
         self.stops += 1;
         self.stopped = true;
         if let Some(target) = self.target.take() {
-            self.last_position = target.target();
+            self.last_position = self.stopped_at.unwrap_or(target.target());
         }
         if self.fail_stops > 0 {
             self.fail_stops -= 1;
@@ -207,6 +210,32 @@ fn a_late_loop_moves_one_point_at_a_time_and_the_limit_cuts_the_rest() {
     assert_eq!(runner.time_stops(), 1);
     assert!(!runner.is_latched());
     assert_eq!(port.targets, [10.0, 0.0], "no point is skipped");
+}
+
+/// 端の点でも、その手前（2つの点の間）でも、切れた所から同じ列を始め直せる。
+#[test]
+fn a_plan_cut_near_its_far_end_can_start_again() {
+    // 端の点は、最初の点からちょうど`単一commandの最大変化量`（20）だけ離れている。
+    static SWAY: [Waypoint; 5] = [
+        at(0.0, 18),
+        at(20.0, 18),
+        at(0.0, 18),
+        at(-20.0, 18),
+        at(0.0, 18),
+    ];
+    for stopped_at in [-20.0, -19.5] {
+        let mut port = FakePort::new();
+        port.stopped_at = Some(stopped_at);
+        let mut runner = ready(&mut port);
+        assert_eq!(runner.admit_plan(&plan(&SWAY, 1)), Ok(()));
+        for now in [1018, 1036, 1054] {
+            assert_eq!(runner.poll(now), None);
+        }
+        assert_eq!(runner.poll(1100), Some(ended(RunEnd::TimeLimit)));
+        rest(&mut runner, 1101);
+        assert_eq!(runner.admit_plan(&plan(&SWAY, 1)), Ok(()));
+        assert_eq!(port.last_position, stopped_at);
+    }
 }
 
 /// 列は上限の前に終わるが、`poll`が上限の後に来た。

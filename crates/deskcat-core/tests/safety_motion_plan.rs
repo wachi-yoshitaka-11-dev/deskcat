@@ -76,10 +76,16 @@ fn the_first_point_is_measured_from_the_last_position() {
 }
 
 #[test]
-fn the_turn_back_to_the_first_point_counts_only_when_repeated() {
-    static POINTS: [Waypoint; 3] = [at(-15.0, 10), at(0.0, 10), at(15.0, 10)];
-    assert_eq!(check(&POINTS, 0.0, 1), Ok(()));
-    assert_eq!(check(&POINTS, 0.0, 2), Err(Rejection::CommandDeltaTooLarge));
+fn every_point_stays_within_one_command_of_the_first() {
+    static SIDE_FIRST: [Waypoint; 3] = [at(-15.0, 10), at(0.0, 10), at(15.0, 10)];
+    static CENTRE_FIRST: [Waypoint; 4] = [at(0.0, 10), at(-15.0, 10), at(0.0, 10), at(15.0, 10)];
+    for repeat in [1, 2] {
+        assert_eq!(
+            check(&SIDE_FIRST, 0.0, repeat),
+            Err(Rejection::CommandDeltaTooLarge)
+        );
+        assert_eq!(check(&CENTRE_FIRST, 0.0, repeat), Ok(()));
+    }
 }
 
 #[test]
