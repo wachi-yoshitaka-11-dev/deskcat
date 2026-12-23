@@ -1,8 +1,8 @@
 //! サーボの校正build（`bench-servo-calib-18` feature付きのbuildだけが持つ）。
 //!
-//! 仕様は[servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の`#18の校正（案）`の
-//! `校正buildの仕様（案）`節だけである（**この文書へ値も規則も写さない**）。この文書が書くのは、
-//! 仕様の各項目を実装のどこが持つかと、仕様が決めていないために実装が選んだことだけである。
+//! **動作は、このmodule（codeとこのdoc）を正とする。**[servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
+//! `#18の校正（案）`の`校正buildの仕様（案）`節が持つのは、回ごとの実行承認が決める値の決め方と、人が窓で使う決まりである
+//! （**値の決め方と人の決まりは、ここへ写さない**）。人が窓で使う動作を変えるときは、同じPull Requestで同節の`動作`も直す。
 //!
 //! 実機では[EXP-060](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で通した（通しの10動作）。host testは無い（firmware crateはhostで動かせない）。
 //! 回ごとの実行承認（`承認の状態`の項目6の(c)）なしに、このbuildで駆動しない。手順・停止基準は`docs/hardware/servo-safety-limits.md`の
@@ -18,7 +18,7 @@
 //!
 //! Pi link（`crate::boot_session`、UART1）、heartbeat、health snapshot、I2C（`accel-log-18`のbuildを除く）、LCD、NVSを持たない。
 //! `main.rs`の`servo_calib`用の`main`は、識別のlogを出してから[`run`]を呼ぶだけである。
-//! **仕様が書いていないheartbeatとI2Cを足さなかった（I2Cは`accel-log-18`のbuildだけが持つ。上の「加速度のlog」）**（`bench-servo-test-17`はI2CのID読み出しとheartbeatを持つ）。
+//! **heartbeatとI2Cを持たない（I2Cは`accel-log-18`のbuildだけが持つ。上の「加速度のlog」）**（`bench-servo-test-17`はI2CのID読み出しとheartbeatを持つ）。
 //!
 //! # servoを駆動する型
 //!
@@ -31,17 +31,17 @@
 //! 下の定数の評価でcompileが止まる**（`config::calib_18_required`）。回ごとの実行承認が決めた値を
 //! `Some(..)`で書いたものが、その回のfirmwareの版になる。
 //!
-//! # 仕様が決めておらず、実装が選んだこと
+//! # 実装が選んだこと
 //!
 //! - **limiterの`Cap`のhard boundは承認値と同じ値にする**（位置範囲と同じ。`Limiter`は`Cap::hard`を読まない）。
 //! - **`LimitedServo`は、次のcommandを待つ間も持つ**（`new`または`resume`で作ったもの。`admit`は出力せず、
 //!   拒否してもdutyに触れない）。**`stop`（dutyを0にする）は、動作の終わりと回の終わりだけで呼ぶ**。動作の終わりの
 //!   `stop`の後は、すぐ`resume`で作り直して次のcommandを待つ（tickの履歴を持ち越すと、間隔が許容幅の外になりlatchするため）。
 //! - **`position_min_deg`／`position_max_deg`は、そのcommandの開始位置を含む。**
-//! - **logの名前を足した**: `servo_calib_18_command_refused`（拒否の記録。`reason=`は仕様の名前）、
-//!   `servo_calib_18_limiter_counters`（動作中のcommandでは、counterの値を`stop`の前に取り、logは`stop`の後に出す。dutyを先に0にするため。仕様の動作の6と同じ）、`servo_calib_18_tick_trace`・`servo_calib_18_wake_trace`（診断用。各tickの時刻と、待ちから戻った時刻。下の「時刻の記録」）、`servo_calib_18_refusals_dropped`（動作中に拒否した行のlogが溜める上限を超えた件数）、`servo_calib_18_motion_interrupted`（途中で終えたcommandの`motion_done`と同じ項目。`reason=`は`session_end`と同じ）。`reason=`の値で仕様が列挙していない
-//!   `session_end`のもの（`stop`、`end`、`max_commands`、`max_session`、`fault`、`stop_failed`、
-//!   `console_failed`、`limits_rejected`）は実装が付けた。
+//! - **診断と拒否のlog**: `servo_calib_18_command_refused`（拒否の記録。`reason=`は`Refusal::name`が出す名前）、
+//!   `servo_calib_18_limiter_counters`（動作中のcommandでは、counterの値を`stop`の前に取り、logは`stop`の後に出す。dutyを先に0にするため）、`servo_calib_18_tick_trace`・`servo_calib_18_wake_trace`（診断用。各tickの時刻と、待ちから戻った時刻。下の「時刻の記録」）、`servo_calib_18_refusals_dropped`（動作中に拒否した行のlogが溜める上限を超えた件数）、`servo_calib_18_motion_interrupted`（途中で終えたcommandの`motion_done`と同じ項目。`reason=`は`session_end`と同じ）。`session_end`の
+//!   `reason=`は、`stop`、`end`、`max_commands`、`max_session`、`fault`、`stop_failed`、
+//!   `console_failed`、`limits_rejected`のどれかである。
 //! - **tickの間隔は、`delay_ms(公称周期)`で刻む。**`FreeRtos::delay_ms`はtick単位（`CONFIG_FREERTOS_HZ`。
 //!   生成された`sdkconfig`で100なら10 ms）で待つ。最初のtickの前に1 tick待って、tickの境に揃えてから刻む。
 //!   実機での間隔は[EXP-059](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で測った（commandごとに`tick_min_ms`／`tick_max_ms`をlogに出す。`CONTROL_PERIOD_TOLERANCE_MS`を
@@ -127,7 +127,7 @@ const _: () = assert!(
     "SERVO_OUTPUT_DECIMATION_TICKS × 制御周期がPWMの周期の2倍に満たない（LEDCの更新の遅れの必要条件）"
 );
 
-/// 人間がUART0のconsoleへ入力して、servoを動かしてよいと確かめる語（仕様の起動の1）。
+/// 人間がUART0のconsoleへ入力して、servoを動かしてよいと確かめる語。
 const CONFIRM_TOKEN: &str = "GO18";
 /// [`CONFIRM_TOKEN`]の確認として受ける行の長さの上限（byte）。超える行は`too_long`で捨てる。
 const CONFIRM_MAX_LINE_BYTES: usize = 16;
@@ -136,7 +136,7 @@ const MOTION_NAME: &str = "calib";
 /// consoleを待つ間（動いていないとき）の周期（ms）。人が打つ行を読むためだけの値で、
 /// 安全要件の5項目に効かない。
 const IDLE_POLL_MS: u32 = 20;
-/// 「目標へ着いた」と判定するのに要る、続けて収まる**出力の数**（仕様の動作の6。間引いた`tick`は数えない）。
+/// 「目標へ着いた」と判定するのに要る、続けて収まる**出力の数**（間引いた`tick`は数えない）。
 const REACHED_TICKS: u32 = 2;
 
 /// 回の終わりの後、再起動まで持ち続けるもの。dropするとLEDCがGPIO27をlowへ固定する
@@ -148,7 +148,7 @@ enum Held {
     Stopped(Stopped<'static>),
 }
 
-/// 受けた行の種類（仕様の動作の4）。大文字小文字を区別する。
+/// 受けた行の種類。大文字小文字を区別する。
 #[derive(Debug, PartialEq)]
 enum Command<'a> {
     Stop,
@@ -191,7 +191,7 @@ impl Refusal {
     }
 }
 
-/// `MOTION calib <deg>`を、`Limiter`へ渡す前に判定する（仕様の動作の5の(0)〜(iii)。(i)の`Busy`は
+/// `MOTION calib <deg>`を、`Limiter`へ渡す前に判定する（motion名、最短間隔、最大変化量の順。`Busy`は
 /// 動いている間の判定であり、[`run_motion`]が持つ）。
 ///
 /// `since_last_end`は前のcommandの終了からの経過（最初のcommandは`None`）、`position`は直前に出した位置
@@ -210,7 +210,7 @@ fn precheck(
     {
         return Err(Refusal::RateLimited);
     }
-    // NaNは比べて偽になり、(iv)の`LimitedServo::admit`（`NonFiniteTarget`）へ進む。
+    // NaNは比べて偽になり、この後の`LimitedServo::admit`（`NonFiniteTarget`）へ進む。
     if (target - position).abs() > MAX_STEP_DEG {
         return Err(Refusal::ExceedsMaxStep);
     }
@@ -664,7 +664,7 @@ enum Motion {
     Ended(Held),
 }
 
-/// 受理した目標へ動かす（仕様の動作の3(b)・6・8）。
+/// 受理した目標へ動かす。
 fn run_motion(
     console: &DebugConsole,
     mut servo: LimitedServo<'static>,
