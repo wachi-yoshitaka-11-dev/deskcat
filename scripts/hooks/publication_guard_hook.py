@@ -9,8 +9,8 @@ in `command_line.unreadable_command_reason`).
 Every argument word of every gh call is scanned. Calls outside `POST_COMMANDS` and `gh api` are
 checked by their argument words only; the contents of files passed to them are not scanned.
 When a post takes its text from a file, the whole command string is scanned as well.
-For `POST_COMMANDS` and `gh api`, the user is asked about spellings that cannot be checked
-(`_uncheckable`).
+For `POST_COMMANDS` and `gh api`, the user is asked only about the spellings listed in
+`_uncheckable`.
 """
 
 import json
@@ -220,7 +220,7 @@ def _text_files(args: list[str]) -> list[str]:
 
 
 def _uncheckable(args: list[str], command: str) -> str | None:
-    """`POST_COMMANDS` と `gh api` に、確かめられない書き方があれば、人に聞く理由を返す。"""
+    """`POST_COMMANDS` と `gh api` に、下に並べた確かめられない書き方があれば、人に聞く理由を返す。"""
     args = command_line.skip_global_options(args, "gh")
     head = command_line.gh_command_head(args)
     api = args[:1] == ["api"]
