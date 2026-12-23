@@ -146,7 +146,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 項目 | 現在の判定 |
 |---|---|
 | 優先度／Owner | P1／Joint |
-| 不足している情報／判断 | **電源品質の数値制限。**(a) Pi入力の最低電圧、(b) ESP32入力／3.3 Vの最低電圧、(c) 最大定常ripple、(d) 最大transient droopと継続時間、(e) connector／wireの最大温度上昇。規則と値は[受け入れ条件](power-budget.md#受け入れ条件)が持つ。確定しているのは(d)の継続時間0である。(b)のESP32の5 V入力側は4.6 Vを導いてあり、合否の閾値として確定させるかが残る。許容するbrownout／reset回数の0回は確定済みで、この行に含めない |
+| 不足している情報／判断 | **電源品質の数値制限。**(a) Pi入力の最低電圧、(b) ESP32入力／3.3 Vの最低電圧、(c) 最大定常ripple、(d) 最大transient droopと継続時間、(e) connector／wireの最大温度上昇。規則と値は[受け入れ条件](power-budget.md#受け入れ条件)が持つ。確定しているのは(d)の継続時間0である。(b)のESP32の5 V入力側は4.6 Vを導いてあり、合否の閾値として確定させるかが残る。3.3 V側の下限は[HW-TBD-025](#hw-tbd-025)(a)の条件付きの設計判断に従う。許容するbrownout／reset回数の0回は確定済みで、この行に含めない |
 | 必要な根拠 | 各deviceの動作電圧範囲と、線材・connectorの温度の条件（一次資料）。実測は、その後の受け入れ試験で照らす。資料に無い値を代わりに置かない |
 | 妨げる対象 | 電源系の受け入れ承認、合成給電（段階C）の合否判定 |
 | 対応Issue | [#525][i525]、[#809][i809] |
@@ -180,7 +180,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|
 | 優先度／Owner | P0／Joint |
 | 不足している情報／判断 | **#514のLEDの回路・表示の実機での成立。**回路・部品・表示の意味と、未了の項目は[回路案](led-514-demo.md)が持つ |
-| 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信（`PROTO-TBD-010`）を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（[電源文書](power-budget.md)の`#514のLEDを追加する場合の差分`。計算で、実測の前の値）を、LED電流の実測の後に見直す（条件は[#525][i525]が持つ）。**`DT830B`の読みは合否に使わない。**白が暗い場合は駆動回路を見直す |
+| 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信（`PROTO-TBD-010`）を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（[電源文書](power-budget.md)の`#514のLEDを追加する場合の差分`。計算で、実測の前の値）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（条件は[#525][i525]が持つ）。白が暗い場合は駆動回路を見直す |
 | 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。用途と本数はユーザーが、抵抗の型番と回路は人間が承認した（2026-11-15、VM側のPMのセッション）。**色の割当てはAIの選定で、人間の承認はまだ無い** |
 | 対応Issue | [#20][i20]（Pi停止後の再接続と`PROTO-TBD-010`）、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)（撫で操作） |
 | 状態 | Open。通電は2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](../toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
