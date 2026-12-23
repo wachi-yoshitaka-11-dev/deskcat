@@ -15,7 +15,7 @@ git rev-list --count HEAD..origin/develop
 python3 scripts/issue_checklist.py <番号>
 ```
 
-2つ目が0でなければ、基点が古いので先に揃える（既にあるbranchではhookは止まらない）。
+2つ目が0でなければ、基点が古いので先に揃える（hookが止めるのはbranchを作るときだけで、既にあるbranchの遅れは止めない）。
 
 ### 作業セッションへの依頼文
 

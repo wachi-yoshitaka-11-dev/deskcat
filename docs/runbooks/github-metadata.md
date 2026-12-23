@@ -35,14 +35,15 @@ exit 0は指定した範囲で非noticeの指摘なし、1はviolation/pending�
 - `before`へ監査時の実値を渡せば、適用前に他者が変えた値は上書きせず停止する。渡さなければ、初回の実値をjournalへ保存する。
 - Project所属が無ければ追加する。既存itemの削除・archive解除・他Projectへの移動はしない。
 - 新規作成は`number`の代わりに`create: {"title": "...", "body": "..."}`を指定する。PRでは`base`/`head`も要る。bodyはtemplateに従って完成させる（Issue templateの表示名は`template`へ書ける）。完全な`expected`（label/assignee/Status/両日付、Issueならmilestone）と`context`が要る。
-- PRのStart dateには`@created`を使える。`context.related_issues`へ対応Issueの番号の配列を書くと、label（`area:*`・`type:*`・`priority:*`）とassigneeを照合する。`status:blocked`・`needs:*`は写さないので、当てはまるときは`context`と`expected.labels`の両方に書く。`labels`を書かない更新では、体系の外のlabelがPRから外れる。
+- PRのStart dateには`@created`を使える。`context.related_issues`へ対応Issueの番号の配列を書くと、`expected`の`labels`（`area:*`・`type:*`・`priority:*`）と`assignees`を照合し、違えば止まる。`expected`で省いたものは、対応Issueの値でPRの集合を置き換える（体系の外のlabelと、`context`に無い`status:*`・`needs:*`は外れる）。`status:blocked`・`needs:*`は`context`に書き、`expected.labels`も書くときはそこにも同じものを入れる。
 - closeは`state: closed`、`Status: Done`、`Target date: @closed`を同じplanへ書く（stateを省いたDoneは拒否する）。reopenは`state: open`、active Status、新しいTarget dateのplanと新しいjournalを使う。
 - PRのmergeはこのscriptで行わない。merge後にcheck/applyで実績を確認する。
 
 ## 部分成功・反映待ちからの復旧
 
-- 途中で失敗したら、**同じplan・journal**で再開する。journalを捨てて別のcreate planを作らない（二重に起票しうる）。
-- create応答を失った場合は、bodyのmarkerを検索し、1件だけなら採用する。0件または複数なら停止する。後で同じjournalを再実行するか、GitHub上の結果を人が確認する。
+- 作成の後にProjectの更新が失敗したときや反映待ちのときは、**同じplan・journal**で再開する。`review a new plan`で止まったら、実値を見直して新しい番号指定planとjournalを作る。
+- journalを捨てて別のcreate planを作ると、二重に起票しうる。
+- create応答を失った場合は、bodyのmarkerを検索し、1件だけなら採用する。0件または複数なら停止する。後で同じjournalを再実行するか、GitHub上の結果を人が確認して対応する。
 - 指定更新を読み戻したjournal（`updates_verified`）の再実行は読み取りだけである。再更新には、新しい番号指定planとjournalを作る。
 - 停止processの確認前にlockを消さない。
 - read/write間の競合はread-backで検出するだけで、自動rollbackは行わない。Statusとstateへの介入は他担当と同時に行わない。
