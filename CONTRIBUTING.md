@@ -189,7 +189,7 @@ Pull Requestを作る前に、作業者が次を行う。
 ### Pull Requestのレビュー
 
 - **CIが通らない間と、指摘が未解決の間はmergeしない。**requiredでないcheckも、赤のままmergeしない。
-- **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない。
+- **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない（公開しない中身も投稿されるため）。
 - **人間の承認は、作った人ではなく変更の中身で決める。**
   - [慎重に扱う path](#慎重に扱う-path)：必ず所有者が承認する。加えてCodeRabbitの`full review`が要る。
   - その一覧の「CIのworkflow」「hook」「指示と規則」のpath、`SECURITY.md`、`.claude/`、`scripts/lib/`、`scripts/precommit_lint.py`：版ごとに所有者が承認する。次の文書だけの変更の扱いも、下の例外も当てない。
