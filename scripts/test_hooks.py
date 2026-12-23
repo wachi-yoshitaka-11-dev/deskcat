@@ -2258,12 +2258,11 @@ class WorktreeGuardTests(unittest.TestCase):
         # 自分のtreeはcleanのまま。汚れているのは`-C`の先だけである。
         self.assertAsked(f"git -C {other} reset --hard")
 
-    def test_value_options_select_the_tree_and_do_not_hide_the_subcommand(self):
-        """`--git-dir X --work-tree Y reset --hard`は`Y`のtreeを見る。
+    def test_value_options_do_not_hide_the_subcommand(self):
+        """`--git-dir X --work-tree Y reset --hard`を取り落とさない。
 
         **`--git-dir`等を1語として飛ばすと、値`X`を subcommand と読み、
-        検査ごと素通りする。**読んだ値は`git status`へ引き継ぐため、
-        `-C`と同じく指した先のtreeを見る。
+        検査ごと素通りする。**
         """
         other = tempfile.mkdtemp()
         self.addCleanup(guards.remove_tree, Path(other))
@@ -2279,6 +2278,89 @@ class WorktreeGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertAsked(command)
+
+    def test_a_discard_with_only_a_path_option_is_judged_by_the_tree(self):
+        """`-C`だけなら、指した先のtreeの状態で決める。"""
+        commands = ("git -C . reset --hard", "git -C . -C . checkout -- note.md")
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+        self._dirty_note()
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="1件ある")
+
+    def test_a_discard_with_another_global_option_is_asked(self):
+        """`-C`のほかのglobal optionが付いていれば、cleanなtreeでもaskする。"""
+        for command in (
+            "git --no-pager reset --hard",
+            "git -c user.name=x reset --hard",
+            "git -C . -c user.name=x restore note.md",
+            "git -c user.name=x -C . reset --hard",
+            "git --git-dir .git --work-tree . reset --hard",
+            "git --no-pager restore pages/assets-manifest.json",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`-C`のほか")
+                self.assertAsked(command, contains="`git -C <path>`で書けば")
+        for command in (
+            "git --no-pager status",
+            "git -c user.name=x reset --soft HEAD",
+            "git --no-pager checkout -b topic",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_a_discard_with_a_git_variable_is_asked(self):
+        """同じcommandに`GIT_…=`の語があれば、cleanなtreeでもaskする。"""
+        for command in (
+            "GIT_EDITOR=true git reset --hard",
+            "A=b GIT_PAGER= git restore note.md",
+            "export GIT_PAGER=cat; git checkout -- note.md",
+            "git reset --hard && GIT_EDITOR=true git commit --amend",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`GIT_`で始まる変数")
+        for command in (
+            "GIT_PAGER=cat git log",
+            "GIT_EDITOR=true git reset --soft HEAD",
+            "MY_GIT_X=1 git reset --hard",
+            "echo $GIT_PAGER; git reset --hard",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_a_discard_with_a_directory_change_is_asked(self):
+        """同じcommandに`cd`か`pushd`の語があれば、treeの状態を見ずにaskする。"""
+        for command in (
+            "cd other && git reset --hard",
+            "cd other; git restore note.md",
+            "cd other\ngit checkout -- note.md",
+            "pushd other && git checkout -f main",
+            "if cd other; then git reset --hard; fi",
+            "cd other && git -C . reset --hard",
+            "cd other && git restore pages/assets-manifest.json",
+            "cd other && git checkout -f -b topic origin/develop",
+            "cd other && git checkout -- -b note.md",
+            "(cd other && git reset --hard HEAD)",
+            "echo cd other && git reset --hard",
+            "cd other && git checkout main",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`cd`か`pushd`")
+        for command in (
+            "cd other && git status",
+            "cd other && git reset --soft HEAD~1",
+            "cd other && git restore --staged note.md",
+            "cd other && git clean -n",
+            "cd other && git reset --help",
+            "cd other && git checkout -b topic origin/develop",
+            "cd other && git checkout -q -B topic origin/develop",
+            "cd other && git switch main",
+            "git restore docs/cd/note.md",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
 
     def test_reset_hard_with_a_clean_tree_is_allowed(self):
         """**汚れていなければ失うものが無い。**
