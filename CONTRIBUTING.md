@@ -302,7 +302,7 @@ gh pr view <N> --json headRefOid --jq .headRefOid
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
 ```
 
-- 上のoptionは省かない。短いoptionは1つずつ分け、`-`で始まる件名は`--subject=-ab`とし、`-R`はsubcommandの後ろに置く。
+- `--subject`・`--body-file`・`--match-head-commit`は省かない。短いoptionは1つずつ分け、`-`で始まる件名は`--subject=-ab`とし、`-R`はsubcommandの後ろに置く。
 - commit・Pull Request本文・squashの本文にCo-Authored-Byの行を付けない。
 - squash mergeしたbranchは、`git diff <branch> origin/develop`が空であることを確認してから`-D`する。
 
