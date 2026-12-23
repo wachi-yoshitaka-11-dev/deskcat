@@ -9,7 +9,7 @@
 | したいこと | 条件と手順 | 状態 |
 |---|---|---|
 | `ACCEL-01`／`ENV-01`だけをつなぐ | `ACCEL-01`／`ENV-01`単体bring-upの手順 | [HW-TBD-023](tbd-register.md#hw-tbd-023) |
-| `DISP-01`を足す | `DISP-01`追加接続のbring-upの手順 | [HW-TBD-024](tbd-register.md#hw-tbd-024)。手順1の配線では通電しない |
+| `DISP-01`を足す | `DISP-01`追加接続のbring-upの手順 | [HW-TBD-024](tbd-register.md#hw-tbd-024) |
 | 製品のbuildを動かす | `製品build（featureなし）の通電の条件`、`touchを読まない製品build（no-touch-487）の通電の条件` | featureなしは`TBD`で、所有者の1件ごとの受け入れが要る |
 | 周辺module3点の電流を測る | [段階B-2の測定](#段階b-2の測定) | [HW-TBD-025](tbd-register.md#hw-tbd-025) |
 | 合成給電 | [過電流保護](#過電流保護段階cのgate)、[経路部品と定格](#経路部品と定格)、[ESP32の給電経路](#esp32の給電経路) | 段階Cの全条件が要る |
@@ -248,13 +248,13 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - backlightが起動時に消えていることの、物理的な確認。
 - GPIO4から`DISP-01`の`LED` pinへ流れる電流。値の記録が無く、(3)の計算に入っていない。推定して足さない。
 
-1. [人間] 無給電で配線する。`VCC`→`3V3`、`GND`→`GND`、`LCD-CS`→GPIO22、`LCD-DC`→GPIO17、`LCD-RST`→GPIO16、`LCD-MOSI`→GPIO23、`LCD-SCLK`→GPIO18、`LCD-BL`→GPIO4、`LCD-MISO`→GPIO19。touchの5本はつながない。pinの正は[gpio-assignment.md](gpio-assignment.md)の`信号inventory`である。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあれば前の節の(1)へ戻る。
+1. [人間] 無給電で配線する。`VCC`→`3V3`、`GND`→`GND`、`LCD-CS`→GPIO22、`LCD-DC`→GPIO17、`LCD-RST`→GPIO16、`LCD-MOSI`→GPIO23、`LCD-SCLK`→GPIO18、`LCD-BL`→GPIO4、`LCD-MISO`→GPIO19、`T_CLK`→GPIO18、`T_CS`→GPIO21（R15〔`TOUCH-CS`の外部10 kΩ〕で3.3 Vへ引く）、`T_DIN`→GPIO23、`T_DO`→GPIO19、`T_IRQ`→GPIO34。pinの正は[gpio-assignment.md](gpio-assignment.md)の`信号inventory`である。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあれば前の節の(1)へ戻る。
 2. [人間] (1)を行う。
 3. [人間] (5)を行う。
 4. [人間] USB cableをすぐ抜ける状態にする。
 5. [人間] 待機時間の上限を決める（表示を保つ時間`DISPLAY_HOLD_MS`と描画の時間を含める）。
 6. [人間] (7)と、その下の配線の条件を確認する。
-7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
+7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。書き込みを始められないか失敗したら、USB cableを抜く。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
 8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_driver_new_failed`・`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ない。故障のとき、`TSD`（typ 150 ℃）まで約9 ℃しかない。
 9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)、(c)の背景、`i2c_driver_new_failed`の失敗で後が出ないのは停止条件にせず、未達として記録する。出そろったら給電を止める。
 10. [人間] `VCC`–`GND`間の抵抗を測り直し、手順2の値と比べる。低いまま動かなければ再開しない。
@@ -278,7 +278,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 `no-touch-487`のbuildと、`link-gap-20`か`led-no-touch-514`を併せたbuildは、次をすべて満たすときだけ通電する。
 
 - **`XPT2046`の電流と配線。**`IdleTouch`を持つbuildのすべてに当てる（[firmwareのREADME](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の`build構成と通電`）。
-  - **touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ配線に限る。**入力が浮く配線では通電しない。`DISP-01`追加接続の手順の手順1の配線も、これに当たる（[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)の作業リスト4）。
+  - **touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ配線に限る。**入力が浮く配線では通電しない。これは、挿していない線が残る配線を指す。挿してある線の、初期化までと書き込みの間は含まない（その間の電源電流は資料に無い。[承認の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996#issuecomment-7975073699)、2026-12-23T01:33Zごろ）。
   - この配線は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の2つ目の箇条（メーカーが想定する使い方）に当たると読み、`HW-TBD-042`を理由とする1件ごとの受け入れは求めない（[承認の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996#issuecomment-7974859811)、2026-12-23T01:24Zごろ）。
   - 見積もり（どれも上限ではない）：`IdleTouch`は何も送らないので、内部参考がonのままでありうる。代表値の780 µA（測定条件は内部の2.5 V）と約20 µAで0.80 mA。回路図では`Vref`が`VCC3.3`につながる（現物は未確認）ので、内部参考がonのときの入力250 Ω（代表値）の先をGNDと置いた3.366 V ÷ 250 Ωを足すと、14.26 mA（導出）。
   - 14.26 mAを`3V3 pinの限界（2026-12-06）`の表のLEDありの構成に足すと、ふだんは284.2 mAで限界の内。故障の2つの場合は、150 ℃までの余裕が、0.5 Aを流し続けると置く場合で5.4 ℃から3.2 ℃、`R5`の先の短絡で5.2 ℃から3.1 ℃に減る。`T_IRQ`のpull-up（`R4`）の0.34 mAは入れていない。
