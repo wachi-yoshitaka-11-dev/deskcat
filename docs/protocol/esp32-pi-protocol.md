@@ -464,7 +464,7 @@ Receiverは次の手順で動作する。
 10. `sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`で占有があれば、`busy`で拒否する（§5.3）。
 11. 該当counterを増加させる。
 12. Resetせず後続lineのparseを続ける。
-13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない（実機での確かめは[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
+13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない（ESP32は、応答が送信bufferに積めるまで待つ。その間も止まらないかは未確認。実機での確かめは[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
 
 **手順7から10の順序を入れ替えてはならない。**拒否されるはずのmessageが、拒否前に副作用（最大の`id`の戻し、servoの停止）を残すためである。
 
