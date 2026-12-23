@@ -151,7 +151,6 @@ def run_checks():
         for i in items:
             if i not in link_points:
                 errors.append(f"{h}: {i} が線・部品の表に無い")
-    ids = {p for p, _, _ in PROBES}
     net_ids = {n for n, _, _ in NETS}
     for pid, _, n in PROBES:
         if n not in net_ids:
