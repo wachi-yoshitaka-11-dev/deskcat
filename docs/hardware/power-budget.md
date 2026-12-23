@@ -723,7 +723,7 @@ ESP32のADC loggingの要件である。
 
 ### サーボ試験
 
-持ち主は[#20][issue-20]の作業リスト4である。はんだ付けより前のservoの確認は、[servo-safety-limits.md](servo-safety-limits.md)の`承認の状態`の項目6による。この段階に入る前に、端子台・Piへの給電cable・`PROT-OC-01`・大電流経路の線材の構成へ移す。Pi直挿しのままservoを繋がない。
+持ち主は[#20][issue-20]の作業リスト4である。はんだ付けより前のservoの確認は、[servo-safety-limits.md](servo-safety-limits.md)の`承認の状態`の項目6による。この段階に入る前に、はんだ付け後の構成では、端子台・Piへの給電cable・`PROT-OC-01`・大電流経路の線材の構成へ移す。Pi直挿しのままservoを繋がない。
 
 - [ ] ingressを端子台経由へ移し、Piの5 V GPIO pinから他へ配電していないことを確認する
 - [ ] 可能であれば機械負荷を外す
