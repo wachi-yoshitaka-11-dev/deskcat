@@ -71,29 +71,17 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 
 `IDF_PATH` が設定されていると、選んだ ESP-IDF の版を上書きする。`export-esp.sh` は unset しない。扱いは [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build) の Build の節が持つ。
 
-## 5. 生成と生成物のreview
+## 5〜6. 生成と生成物のreview
 
 生成し直すときの手順、入力の値、生成物の review は [固定した版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/runbooks/esp32-development-machine-setup.md#5-review済みtemplateから生成) にある。
 
-## 6. Build-only検証
+## 7. Build-only検証
 
 [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) のとおりに実行する。初回は ESP-IDF 本体を取得するため長い。この段階では flash しない。
 
-## 7. 証拠
+## 8. 証拠
 
 [Version Record Template](../toolchains/version-record-template.md) を使って記録する。
-
-## 8. chip 識別の満たし方
-
-chip は module の金属シールドの内側にあり、刻印は非破壊では読めない。そこで、実機へつないだときに `esptool` が報告する chip 名で確かめる。
-
-| 項目 | 内容 |
-|---|---|
-| command | `"$IDFPY" "$ESPTOOL" --port <port> chip_id`（`IDFPY` と `ESPTOOL` は `firmware/esp32/.embuild/espressif/python_env/idf5.5_py3.12_env/bin/` の `python` と `esptool.py`。pin した ESP-IDF v5.5.3 の tool に含まれる `esptool` 4.12.0。[2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md) で実行した） |
-| 期待値 | `ESP32-D0WD` または `ESP32-D0WD-V3`（major revision 3 の個体には `-V3` が付く）。照合するのは chip 名だけで、revision の書式は照合しない |
-| 結果 | `ESP32-D0WD` を報告した（同じ記録） |
-| `espflash` では満たせない | `espflash` が出すのは family 名 `esp32` だけである |
-| 担保しないこと | efuse の値は package／variant を示すもので、刻印ではない。`esptool` の対応表の正しさは検証していない |
 
 ## 9. Flashへの移行
 
@@ -106,3 +94,15 @@ chip は module の金属シールドの内側にあり、刻印は非破壊で�
 - 対象 port を確認した
 - 人間が監視している
 - rollback または再flash 手順がある
+
+## chip 識別の満たし方
+
+chip は module の金属シールドの内側にあり、刻印は非破壊では読めない。そこで、実機へつないだときに `esptool` が報告する chip 名で確かめる。
+
+| 項目 | 内容 |
+|---|---|
+| command | `"$IDFPY" "$ESPTOOL" --port <port> chip_id`（`IDFPY` と `ESPTOOL` は `firmware/esp32/.embuild/espressif/python_env/idf5.5_py3.12_env/bin/` の `python` と `esptool.py`。pin した ESP-IDF v5.5.3 の tool に含まれる `esptool` 4.12.0。[2026-08-20 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md) で実行した） |
+| 期待値 | `ESP32-D0WD` または `ESP32-D0WD-V3`（major revision 3 の個体には `-V3` が付く）。照合するのは chip 名だけで、revision の書式は照合しない |
+| 結果 | `ESP32-D0WD` を報告した（同じ記録） |
+| `espflash` では満たせない | `espflash` が出すのは family 名 `esp32` だけである |
+| 担保しないこと | efuse の値は package／variant を示すもので、刻印ではない。`esptool` の対応表の正しさは検証していない |

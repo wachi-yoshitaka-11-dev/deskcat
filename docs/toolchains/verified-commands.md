@@ -55,7 +55,7 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 記録の範囲：製品 build の debug build、この1台の board とこの端末、`espflash` 4.5.0。判定は `Partial`（未達は、CI での再現、firmware の unit test、別の端末での再現、USB の抜き差しでの起動の再現）（[Version Record](version-records/2026-12-07-product-build-flash-native.md)）。
 主張するのは書き込みと起動までで、周辺回路と servo は含まない。
 
-- chip の識別は `esptool` で行う。`espflash` では代わりにならない（[chip 識別の満たし方](../runbooks/esp32-development-machine-setup.md#8-chip-識別の満たし方)）。
+- chip の識別は `esptool` で行う。`espflash` では代わりにならない（[chip 識別の満たし方](../runbooks/esp32-development-machine-setup.md#chip-識別の満たし方)）。
 - USB の抜き差しで電源を入れ直したあと firmware が定常状態に着くこと（`reset_reason=power_on`、3回）は、2026-08-29 に、8月に書き込んだ firmware で確かめた（今の製品 build ではない。[2026-08-29 追加検証](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md#2026-08-29-追加検証usb-の抜き差しによる電源再投入)）。起動の出力そのもの（ROM の boot banner など）は取れない。
 
 ## Raspberry Pi
