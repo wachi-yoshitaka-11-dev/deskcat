@@ -26,9 +26,7 @@ pub const HEARTBEAT_PERIOD_MS: u32 = 1_000;
 /// **暫定値である。**根拠は [`HEARTBEAT_PERIOD_MS`] と同じく無い。
 ///
 /// Heartbeat より粗くしてある。Heartbeat は「task が進んでいる」ことだけを示す
-/// 安価な行であり、snapshot は counter を含む重い行である。Protocol §4.6 が
-/// `status` を「必要に応じてrate limit付きの定期health messageとして送信する」と
-/// している対応物であり、同じ頻度で出す必要が無い。
+/// 安価な行であり、snapshot は counter を含む重い行である。同じ頻度で出す必要が無い。
 pub const HEALTH_SNAPSHOT_PERIOD_MS: u32 = 10_000;
 
 /// I2Cの1 transactionのtimeout（milliseconds）。`crate::accel`・`crate::env`が

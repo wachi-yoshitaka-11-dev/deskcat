@@ -28,7 +28,6 @@
 //! |---|---|---|
 //! | [`ContactEvent::HeadTouched`] | [`Expression::Happy`] | [`MotionIntent::Sway`] |
 //! | [`ContactEvent::Tapped`] | [`Expression::Surprised`] | なし |
-//! | [`ContactEvent::Lifted`] | [`Expression::Surprised`] | なし |
 //! | 保つ時間（[`Timing`]）の経過 | [`Expression::Neutral`] | なし |
 //!
 //! 受け付けたeventは今の表情を上書きし、保つ時間を測り直す。
@@ -40,7 +39,7 @@
 //!
 //! **[`MotionIntent::Sway`]の振動を加速度がtapとして拾うと、[`ContactEvent::Tapped`]が
 //! `Happy`を`Surprised`で上書きしうる。**このmoduleはmotionがいつ終わるかを知らない
-//! （仕様の「完了・fault event」の完了eventは未導入）。どこで抑えるか（ESP32のclassifierか、
+//! （完了eventは無い）。どこで抑えるか（ESP32のclassifierか、
 //! 完了eventを使う`deskcatd`か）は#22で決める。
 
 mod companion;

@@ -590,12 +590,9 @@ fn the_outbox_never_grows_past_its_capacity() {
     assert_eq!(outbox.enqueue(b"x".to_vec()), Enqueued::Dropped);
 }
 
-/// `id`の上限に達したらsessionは停止するが、終端報告は1件だけ送れる。
-///
-/// 仕様の「Envelope」の`PROTO-TBD-003`である。wrapさせず、上限値は終端報告のために
-/// 予約されており、通常の送出はそこで止まる。
+/// `id`の上限に達したらsessionは停止する。wrapさせず、上限値も送らない（仕様の「Envelope」）。
 #[test]
-fn id_exhaustion_stops_the_session_and_leaves_exactly_one_terminal_report() {
+fn id_exhaustion_stops_the_session() {
     let mut session = Session::with_first_id(config(), 90_312, u32::MAX - 1);
     session.note_connected();
 
@@ -608,43 +605,27 @@ fn id_exhaustion_stops_the_session_and_leaves_exactly_one_terminal_report() {
     assert_eq!(
         session.send(Message::Ping, 20),
         Err(SendError::IdSpaceExhausted),
-        "上限値は予約済みであり、通常の送出へは払い出さない"
+        "上限値は払い出さない"
     );
     assert_eq!(
         session.state(),
         ConnectionState::Stopped(StopReason::IdSpaceExhausted)
     );
-
-    // 停止後も終端報告は送れる。予約はこのためにある。
-    assert_eq!(
-        session.send_terminal(Message::Ping, 30),
-        Ok(u32::MAX),
-        "終端報告は予約した上限値を使う"
-    );
-    assert_eq!(
-        session.send_terminal(Message::Ping, 40),
-        Err(SendError::IdSpaceExhausted),
-        "終端報告はちょうど1件である"
-    );
 }
 
 /// 停止しても、既にqueueへ入ったbyte列は書き切れる。
 ///
-/// 止まるのは新しい`(sid, id)`を要する送出だけである。**予約した`id`で作った
-/// 終端報告を書き切れないなら、予約する意味が無い。**
+/// 止まるのは新しい`(sid, id)`を要する送出だけである。
 #[test]
 fn a_session_stopped_by_id_exhaustion_still_flushes_what_it_already_queued() {
-    let mut session = Session::with_first_id(config(), 90_312, u32::MAX);
+    let mut session = Session::with_first_id(config(), 90_312, u32::MAX - 1);
     session.note_connected();
 
+    assert_eq!(session.send(Message::Ping, 10), Ok(u32::MAX - 1));
     assert_eq!(
-        session.send(Message::Ping, 10),
+        session.send(Message::Ping, 20),
         Err(SendError::IdSpaceExhausted)
     );
-    let terminal = session
-        .send_terminal(Message::Ping, 20)
-        .expect("終端報告は送れる");
-    assert_eq!(terminal, u32::MAX);
     assert_eq!(session.pending_out(), 1);
 
     // 停止していてもlinkは繋がったままであり、書き切れる。
@@ -655,11 +636,11 @@ fn a_session_stopped_by_id_exhaustion_still_flushes_what_it_already_queued() {
     };
     while matches!(session.pump_write(&mut sim), Pump::Progress(_)) {}
 
-    assert_eq!(session.pending_out(), 0, "終端報告を送り切る");
+    assert_eq!(session.pending_out(), 0, "queueを送り切る");
     let written = String::from_utf8(sim.written).expect("UTF-8である");
     assert!(
-        written.contains(&format!("\"id\":{}", u32::MAX)),
-        "予約した上限値のidで出ている: {written}"
+        written.contains(&format!("\"id\":{}", u32::MAX - 1)),
+        "停止の前に積んだidで出ている: {written}"
     );
 }
 
@@ -817,42 +798,6 @@ fn resend_still_enqueues_when_reconnect_exhausted_but_the_link_is_still_connecte
         "linkが繋がっている限り、停止理由だけでは積むのを止めない"
     );
     assert_eq!(session.pending_out(), 1);
-}
-
-/// 終端報告は、queueが満杯でも**予約を失わない**。
-///
-/// 先に予約を消費してからqueueへ入れる実装では、満杯だったときに予約だけが
-/// 消え、終端報告を永久に送れなくなる。予約は1件しかなく取り戻せない。
-#[test]
-fn a_full_outbox_does_not_consume_the_terminal_reservation() {
-    // 容量1のqueueを通常の送信でふさいでから、終端報告を試す。
-    let mut session = Session::with_first_id(
-        config().with_outbox_capacity(1).expect("容量は1以上である"),
-        90_312,
-        u32::MAX - 1,
-    );
-    session.note_connected();
-    assert_eq!(session.send(Message::Ping, 10), Ok(u32::MAX - 1));
-    assert_eq!(
-        session.send(Message::Ping, 20),
-        Err(SendError::IdSpaceExhausted)
-    );
-
-    // queueは満杯である。ここで終端報告は入らないが、予約は残る。
-    assert_eq!(
-        session.send_terminal(Message::Ping, 30),
-        Err(SendError::Dropped),
-        "満杯なので入らない"
-    );
-
-    // queueが掃ければ、同じ予約で送れる。
-    let mut sim = Sim::default();
-    while matches!(session.pump_write(&mut sim), Pump::Progress(_)) {}
-    assert_eq!(
-        session.send_terminal(Message::Ping, 40),
-        Ok(u32::MAX),
-        "予約は失われていない"
-    );
 }
 
 /// 不正な設定はpanicではなく分類されたerrorになる。
@@ -1301,7 +1246,7 @@ mod peer_protocol {
         ProtocolCounters, Pump, SensorStatus, ServoStatus, Sim, Status, config, decode_line,
         encode_line, limits,
     };
-    use deskcat_core::protocol::{Environment, ExpressionName, HeadTouched, Lifted, SetExpression};
+    use deskcat_core::protocol::{Environment, ExpressionName, HeadTouched, SetExpression};
     use deskcatd::serial::{
         BootOutcome, OutstandingKind, PeerRejection, PeerSession, Received, RetryOutcome,
         RetryPolicy, Session, handle_boot, handle_frame, retry_due_requests,
@@ -2024,7 +1969,6 @@ mod peer_protocol {
         let events = [
             Message::HeadTouched(HeadTouched { duration_ms: 720 }),
             Message::Tapped,
-            Message::Lifted(Lifted { duration_ms: 1_200 }),
             Message::Environment(Environment {
                 temperature_c: None,
                 humidity_pct: None,

@@ -22,26 +22,6 @@
       }
     },
     {
-      "name": "hello_port_reopen",
-      "line": "{\"v\":1,\"sid\":90312,\"id\":2,\"ts_ms\":41,\"type\":\"hello\",\"payload\":{\"host\":\"deskcatd\",\"version\":\"0.1.0\",\"reason\":\"port_reopen\"}}\n",
-      "canonical": true,
-      "expect": {
-        "type": "hello",
-        "sid": 90312,
-        "id": 2
-      }
-    },
-    {
-      "name": "hello_resync",
-      "line": "{\"v\":1,\"sid\":90312,\"id\":3,\"ts_ms\":42,\"type\":\"hello\",\"payload\":{\"host\":\"deskcatd\",\"version\":\"0.1.0\",\"reason\":\"resync\"}}\n",
-      "canonical": true,
-      "expect": {
-        "type": "hello",
-        "sid": 90312,
-        "id": 3
-      }
-    },
-    {
       "name": "ping",
       "line": "{\"v\":1,\"sid\":90312,\"id\":907,\"ts_ms\":54000,\"type\":\"ping\",\"payload\":{}}\n",
       "canonical": true,
@@ -331,7 +311,7 @@
         "sid": 41207,
         "id": 22
       },
-      "note": "§4.2。strengthは意味が未定（PROTO-TBD-009）のため省略する。"
+      "note": "§4.2。payloadはduration_msだけである。"
     },
     {
       "name": "head_touched_with_strength_is_ignored",
@@ -342,7 +322,7 @@
         "sid": 41207,
         "id": 26
       },
-      "note": "§4.2の例。strengthは型に持たず、§3の未知の追加fieldとして無視する。再encodeで落ちるためcanonicalではない。"
+      "note": "strengthは定義されていないfieldであり、§3の未知の追加fieldとして無視する。再encodeで落ちるためcanonicalではない。"
     },
     {
       "name": "tapped_empty",
@@ -364,7 +344,7 @@
         "sid": 41207,
         "id": 27
       },
-      "note": "§4.3の例。magnitude_gは意味が未定のため型に持たず、§3の未知の追加fieldとして無視する。"
+      "note": "magnitude_gは定義されていないfieldであり、§3の未知の追加fieldとして無視する。"
     },
     {
       "name": "shaken_empty",
@@ -376,17 +356,6 @@
         "id": 28
       },
       "note": "§4.3a。payloadは{}。"
-    },
-    {
-      "name": "lifted_example",
-      "line": "{\"v\":1,\"sid\":41207,\"id\":24,\"ts_ms\":11000,\"type\":\"lifted\",\"payload\":{\"duration_ms\":1200}}\n",
-      "canonical": true,
-      "expect": {
-        "type": "lifted",
-        "sid": 41207,
-        "id": 24
-      },
-      "note": "§4.4の例。型があることは送ってよいことを意味しない（classifierの検証後に有効化）。"
     },
     {
       "name": "environment_example",

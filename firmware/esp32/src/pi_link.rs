@@ -388,7 +388,7 @@ impl PiLink {
                 );
             }
             Message::Hello(hello) => {
-                let handled = self.pi.handle_hello(sid, id, &hello);
+                let handled = self.pi.handle_hello(sid, id);
                 // 新しいPi sessionの確立では、sessionをまたぐ間隔を数えない（次のframeを基準にする）。
                 if matches!(handled.outcome, HelloOutcome::Established { .. }) {
                     self.restart_rx_gap();

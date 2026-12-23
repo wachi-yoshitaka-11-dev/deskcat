@@ -7,29 +7,22 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Millis(pub u64);
 
-/// 接触event。payload（強さ、加速度の大きさ、時間）は受け取らない。
-///
-/// `head_touched`の`strength`は`PROTO-TBD-009`、`tapped`の`magnitude_g`は仕様の「`tapped`」で
-/// 意味が未確定である。
+/// 接触event。payloadは受け取らない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContactEvent {
     /// 頭を撫でられた（仕様の「`head_touched`」）。
     HeadTouched,
     /// 軽く叩かれた（仕様の「`tapped`」）。
     Tapped,
-    /// 持ち上げられた（仕様の「`lifted`」）。「`lifted`」でoptionalのため、`deskcatd`が渡すのは
-    /// accelerometer classifierの検証の後である。
-    Lifted,
 }
 
 impl ContactEvent {
-    const COUNT: usize = 3;
+    const COUNT: usize = 2;
 
     const fn index(self) -> usize {
         match self {
             Self::HeadTouched => 0,
             Self::Tapped => 1,
-            Self::Lifted => 2,
         }
     }
 }
@@ -225,7 +218,7 @@ impl Mind {
 
         let (expression, motion) = match event {
             ContactEvent::HeadTouched => (Expression::Happy, Some(MotionIntent::Sway)),
-            ContactEvent::Tapped | ContactEvent::Lifted => (Expression::Surprised, None),
+            ContactEvent::Tapped => (Expression::Surprised, None),
         };
         self.expression = expression;
         self.expression_since = now;

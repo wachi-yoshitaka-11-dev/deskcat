@@ -12,7 +12,7 @@
 //!
 //! - 接続のたびに`hello`を送り、その`id`を[`deskcatd::serial::PeerSession::note_hello_sent`]で記録する。
 //!   `hello`は接続したときに1回だけ送り、送り直さない。`reason`は`Startup`だけである。
-//!   ESP32は`PortReopen`と`Resync`の`hello`を受理しないので、linkが切れたら再接続せずに終了する。
+//!   linkが切れたら再接続せずに終了する。
 //! - 通常時の受信frameは[`deskcatd::serial::handle_frame`]へ渡す。`boot`には応答しない。
 //!   この実行体の`hello`が`ok`でACKされたら`get_status`を1件送る（`boot`で`sid`を覚えただけでは送らない）。`ack`は送ったrequestと相関させる。`status`は
 //!   `get_status`への応答かどうかを分ける（仕様の「`get_status`」）。診断中のmotionと切替用helloのACKだけは

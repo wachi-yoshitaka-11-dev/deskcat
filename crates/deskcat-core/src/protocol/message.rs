@@ -1,7 +1,7 @@
 //! Message typeとtype固有payload。
 //!
 //! typeは、最小集合（`boot`、`hello`、`ping`、`get_status`、`status`、`ack`）と、
-//! `set_expression`、`show_text`、`head_touched`、`tapped`、`lifted`、`environment`、`shaken`、
+//! `set_expression`、`show_text`、`head_touched`、`tapped`、`environment`、`shaken`、
 //! `play_motion`である。`play_motion`以外のtypeのfieldは、安全要件の5項目（`docs/governance/hardware-safety-policy.md`）の
 //! どれにも効かない。5項目のうちmessageが関わりうるのはservoの持続的拘束だけであり、
 //! servoを動かす経路は`play_motion`だけだからである。
@@ -17,16 +17,7 @@
 //! 上限値は、決める前に、安全要件の5項目に効くかを`docs/governance/hardware-safety-policy.md`で
 //! 判定する。上限が決まる前にmotionを受理しない（仕様の「`play_motion`」の有効化の条件）。
 //!
-//! 含めないtypeと理由:
-//!
-//! - 仕様の「完了・fault event」の`motion_completed`／`motion_stopped`: motion名と範囲が`PROTO-TBD-008`
-//! - 仕様の「`play_motion`」の(b)のservoのfault event: `PROTO-TBD-014`。「完了・fault event」の`sensor_fault`: 仕様にschemaが無い
-//! - `protocol_fault`: 仕様にpayload schemaが無い（`PROTO-TBD-018`）
-//!
-//! **仕様が意味を決めていないfieldは型に持たない。**`head_touched.strength`（`PROTO-TBD-009`）と
-//! `tapped.magnitude_g`である。受けたときは仕様の「Envelope」の
-//! 「未知の追加payload fieldは無視してよい」により読み捨てる。意味が決まったら、
-//! 仕様の「Versioning」のoptional fieldの追加として足す。
+//! 仕様の「`play_motion`」の(b)のservoのfault eventは、まだ型に持たない（`PROTO-TBD-014`）。
 //!
 //! **時間の値（`transition_ms`、`duration_ms`）には数値の上限を置かない。**仕様の「`set_expression`」と「`show_text`」は
 //! その上限をdisplayとfirmwareの実装に置いており、ここで数を決めれば推測になる。
@@ -49,7 +40,7 @@ use crate::protocol::limits;
 pub enum Message {
     /// ESP32→Pi。protocol taskの準備完了を伝え、新しいESP32 sessionを開始する。
     Boot(Boot),
-    /// Pi→ESP32。新しいPi sessionを開始する、またはlink再開後の同期を求める。
+    /// Pi→ESP32。新しいPi sessionを開始する。
     Hello(Hello),
     /// Pi→ESP32。payloadを持たないheartbeat。
     Ping,
@@ -69,18 +60,12 @@ pub enum Message {
     HeadTouched(HeadTouched),
     /// ESP32→Pi。軽く叩かれた。
     ///
-    /// payloadは`{}`である。仕様の「`tapped`」の例にある`magnitude_g`は、意味が決まっていないため
-    /// 型に持たない（module doc）。
+    /// payloadは`{}`である。
     Tapped,
     /// ESP32→Pi。揺すられた。
     ///
     /// payloadは`{}`である。`tapped`と同じく、強さは持たない。
     Shaken,
-    /// ESP32→Pi。持ち上げられた。
-    ///
-    /// 型があることは送ってよいことを意味しない。仕様の「`lifted`」は、accelerometerのclassifierを
-    /// 検証した後にだけ有効にすると定めている。
-    Lifted(Lifted),
     /// ESP32→Pi。環境sensorの測定値。
     Environment(Environment),
     /// Pi→ESP32。名前付きの高水準motionを要求する。
@@ -107,7 +92,6 @@ impl Message {
             Self::HeadTouched(_) => "head_touched",
             Self::Tapped => "tapped",
             Self::Shaken => "shaken",
-            Self::Lifted(_) => "lifted",
             Self::Environment(_) => "environment",
             Self::PlayMotion(_) => "play_motion",
         }
@@ -132,7 +116,6 @@ impl Message {
             | Self::HeadTouched(_)
             | Self::Tapped
             | Self::Shaken
-            | Self::Lifted(_)
             | Self::Environment(_)
             | Self::PlayMotion(_) => Ok(()),
         }
@@ -161,7 +144,6 @@ impl Message {
             | Self::HeadTouched(_)
             | Self::Tapped
             | Self::Shaken
-            | Self::Lifted(_)
             | Self::Environment(_)
             | Self::PlayMotion(_) => Ok(()),
         }
@@ -204,18 +186,13 @@ impl Boot {
 
 /// `hello`の`reason`。
 ///
-/// `reason`と`sid`の整合は、session stateを持つ受信側が判定する。ESP32が受理するのは`startup`だけで、
-/// `port_reopen`と`resync`は拒否する（[`crate::protocol::PiSession`]）。この型は列挙値だけを保証する。
+/// `sid`の整合は、session stateを持つ受信側（[`crate::protocol::PiSession`]）が判定する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum HelloReason {
     /// Piのprocessを起動した。新しい`sid`を使う。
     Startup,
-    /// serial portを開き直した。現在の`sid`を維持する。
-    PortReopen,
-    /// stateの再取得を求める。現在の`sid`を維持する。
-    Resync,
 }
 
 /// `hello`のpayload。
@@ -547,18 +524,9 @@ impl ShowText {
 }
 
 /// `head_touched`のpayload。
-///
-/// 仕様の「`head_touched`」の例にある`strength`は、意味が決まっていないため持たない（module doc）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeadTouched {
     /// 触れていた時間（ms）。
-    pub duration_ms: u32,
-}
-
-/// `lifted`のpayload。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Lifted {
-    /// 持ち上げられていた時間（ms）。
     pub duration_ms: u32,
 }
 

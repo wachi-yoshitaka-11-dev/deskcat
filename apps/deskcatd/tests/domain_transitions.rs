@@ -42,14 +42,12 @@ fn head_touch_makes_happy_and_sways() {
 }
 
 #[test]
-fn tap_and_lift_make_surprised_without_motion() {
-    for event in [ContactEvent::Tapped, ContactEvent::Lifted] {
-        let mut m = mind();
-        assert_eq!(
-            m.on_event(event, Millis(10)),
-            shows(Expression::Surprised, None)
-        );
-    }
+fn tap_makes_surprised_without_motion() {
+    let mut m = mind();
+    assert_eq!(
+        m.on_event(ContactEvent::Tapped, Millis(10)),
+        shows(Expression::Surprised, None)
+    );
 }
 
 #[test]
@@ -119,12 +117,6 @@ fn cooldown_is_per_kind() {
         m.on_event(ContactEvent::Tapped, Millis(1)),
         shows(Expression::Surprised, None)
     );
-    assert_eq!(
-        m.on_event(ContactEvent::Lifted, Millis(2)),
-        Reaction::NONE,
-        "表情はSurprisedのままで、受け付けてはいる"
-    );
-    assert_eq!(m.counters().event(ContactEvent::Lifted).accepted, 1);
 }
 
 #[test]
@@ -191,7 +183,7 @@ fn same_input_sequence_gives_same_output_sequence() {
         (Some(ContactEvent::Tapped), 2_500),
         (None, 4_499),
         (None, 4_500),
-        (Some(ContactEvent::Lifted), 9_000),
+        (Some(ContactEvent::Tapped), 9_000),
         (None, 20_000),
     ];
     let run = || {

@@ -16,8 +16,8 @@ use crate::protocol::envelope::{Envelope, Frame};
 use crate::protocol::error::{DecodeError, ErrorCode};
 use crate::protocol::limits;
 use crate::protocol::message::{
-    Ack, Boot, Environment, HeadTouched, Hello, Lifted, Message, PlayMotion, SetExpression,
-    ShowText, Status,
+    Ack, Boot, Environment, HeadTouched, Hello, Message, PlayMotion, SetExpression, ShowText,
+    Status,
 };
 
 /// envelopeだけを解釈し、payloadは未解釈のまま保持する中間表現。
@@ -152,7 +152,6 @@ fn decode_payload(type_name: &str, payload: &RawValue) -> Result<Message, Decode
         "head_touched" => parse::<HeadTouched>(payload).map(Message::HeadTouched),
         "tapped" => parse_empty(payload).map(|()| Message::Tapped),
         "shaken" => parse_empty(payload).map(|()| Message::Shaken),
-        "lifted" => parse::<Lifted>(payload).map(Message::Lifted),
         "environment" => parse::<Environment>(payload).map(Message::Environment),
         "play_motion" => parse::<PlayMotion>(payload).map(Message::PlayMotion),
         unknown => Err(DecodeError::new(
@@ -268,7 +267,6 @@ fn encode_payload(message: &Message) -> Result<String, DecodeError> {
         Message::SetExpression(set_expression) => serde_json::to_string(set_expression),
         Message::ShowText(show_text) => serde_json::to_string(show_text),
         Message::HeadTouched(head_touched) => serde_json::to_string(head_touched),
-        Message::Lifted(lifted) => serde_json::to_string(lifted),
         Message::Environment(environment) => serde_json::to_string(environment),
         Message::PlayMotion(play_motion) => serde_json::to_string(play_motion),
     };
