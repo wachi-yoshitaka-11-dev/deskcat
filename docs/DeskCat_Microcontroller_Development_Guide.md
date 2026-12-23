@@ -42,7 +42,8 @@
 **ゲート A: 基板の初回通電（step 1–8）**
 
 - 通電する各 device について、Hardware Safety Policy の[接続前に確かめること](governance/hardware-safety-policy.md#2-接続前に確かめること)と
-  [値の決め方](governance/hardware-safety-policy.md#値の決め方)に従って確かめてある。**電圧の確認だけでゲート A を通さない。**
+  [値の決め方](governance/hardware-safety-policy.md#値の決め方)に従って確かめてある。
+  下の合格条件で使う絶対最大定格と、通常時・ピーク時の消費電流も揃っている。**電圧の確認だけでゲート A を通さない。**
 - 各 device の供給電圧とロジック電圧を、公式資料で確認済みである
 - 電源経路と backfeed の有無を確認済みである。**配線レビューだけを根拠にしない。**
   内部保護経路の有無は外形からは判断できないため、**メーカー資料の記述、または
