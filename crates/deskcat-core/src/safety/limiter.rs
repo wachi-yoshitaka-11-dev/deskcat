@@ -25,14 +25,9 @@
 //! `calibrated pulse conversion`（calibration値が`HW-TBD-010`で未確定）、
 //! `hardware PWM`（実機）。
 //!
-//! **`単位時間あたりの受理数`と`実行中trajectoryによる占有`も含まない。**
-//! Protocol はそれぞれ`rate_limited`と`busy`を返すと定めているが、
-//! `動作制限`表の`秒あたり受理motion command数`は`HW-TBD-020`で未確定であり、
-//! trajectoryの実行管理はこの型の範囲外である。`busy`の型（[`Rejection::Busy`]）はあるが、
-//! [`Limiter::admit`]は返さない。
-//!
-//! **正規化speedとrepeat countの上限も含まない。**Protocol が上限を要求しているが、
-//! 値の持ち主が`動作制限`表に無く、受理するmotion名自体がProtocolで`TBD`である。
+//! 動いている間と休みの間の占有（[`Rejection::Busy`]）、時間の上限、指令1回の変化の合計は
+//! [`crate::safety::ServoRunner`]が、`speed`と`repeat`の上限は[`crate::safety::PlayLimits`]が見る。
+//! [`Limiter::admit`]はどれも見ない。
 //!
 //! # clampとrejectの分かれ目は推論である
 //!
@@ -159,7 +154,13 @@ pub enum Rejection {
     ///
     /// Protocol が「値そのものが許容範囲外」を`out_of_range`としている。
     TargetOutOfHardRange,
-    /// 実行中のtrajectoryがservoを占有していて、新しいcommandを受けられない。
+    /// 指令1回の変化の合計が`単一commandの最大変化量`を超える。
+    CommandDeltaTooLarge,
+    /// `speed`か`repeat`が範囲の外にある（`PROTO-TBD-008`）。
+    PlayOutOfRange,
+    /// 点の列の全体が、1回の動きの時間の上限に収まらない。
+    RunTooLong,
+    /// 動いている間、動きの後の休みの間、または戻さない停止の後で、新しいcommandを受けられない。
     ///
     /// Protocol が「実行中trajectoryによるresourceの一時的な占有」を`busy`としている。
     /// **[`Limiter::admit`]は返さない。**占有の判定は、trajectoryを持つ呼び出し側が行い、
@@ -176,9 +177,11 @@ impl Rejection {
             Self::UnknownMotion | Self::NonFiniteTarget | Self::NonPositiveInterval => {
                 ErrorCode::InvalidPayload
             }
-            Self::TargetOutOfHardRange | Self::IntervalOutsideControlPeriod => {
-                ErrorCode::OutOfRange
-            }
+            Self::TargetOutOfHardRange
+            | Self::IntervalOutsideControlPeriod
+            | Self::CommandDeltaTooLarge
+            | Self::PlayOutOfRange
+            | Self::RunTooLong => ErrorCode::OutOfRange,
             Self::Busy => ErrorCode::Busy,
         }
     }
@@ -194,7 +197,10 @@ impl fmt::Display for Rejection {
             Self::IntervalOutsideControlPeriod => {
                 "interval lies outside the configured control period"
             }
-            Self::Busy => "a running trajectory occupies the servo",
+            Self::CommandDeltaTooLarge => "command changes the position by more than the limit",
+            Self::PlayOutOfRange => "speed or repeat lies outside its range",
+            Self::RunTooLong => "the whole motion does not fit in the run time limit",
+            Self::Busy => "the servo is running, resting, or stopped",
         };
         write!(f, "{reason} ({})", self.code().as_str())
     }
@@ -654,16 +660,7 @@ impl Limiter {
     }
 
     fn reject(&mut self, rejection: Rejection) -> Rejection {
-        match rejection.code() {
-            ErrorCode::OutOfRange => {
-                self.counters.rejected_out_of_range =
-                    self.counters.rejected_out_of_range.saturating_add(1);
-            }
-            _ => {
-                self.counters.rejected_invalid_payload =
-                    self.counters.rejected_invalid_payload.saturating_add(1);
-            }
-        }
+        self.counters.record_rejection(rejection);
         rejection
     }
 }

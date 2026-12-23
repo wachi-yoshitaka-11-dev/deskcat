@@ -1,0 +1,437 @@
+//! `ServoRunner`（動かす・休ませる・止める判断）の振る舞い。出力の口は偽物で、中身は本物の`Limiter`である。
+//!
+//! 値はこのtestだけの入力であり、`servo-safety-limits.md`の値ではない。正本へ写さない。
+
+use deskcat_core::safety::{
+    AdmittedTarget, Applied, Cap, CommandSource, ControlPeriod, Drive, DriveOutcome, Ended,
+    Limiter, LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch, MotionPlan, MotionRequest,
+    MotionSink, PlanRequest, PositionRange, Rejection, RunEnd, RunLimits, ServoLimits, ServoPort,
+    ServoRunner, Waypoint, drive_tick, fail_safe_on_loss, stop_on_new_session,
+};
+
+const TEST_MOTION: &str = "test-motion";
+/// **test用の値。**
+const TEST_ON_MS: u32 = 100;
+/// **test用の値。**
+const TEST_REST_MS: u32 = 300;
+
+const fn at(target: f32, dwell_ms: u32) -> Waypoint {
+    Waypoint { target, dwell_ms }
+}
+
+static THERE_AND_BACK: [Waypoint; 2] = [at(10.0, 20), at(0.0, 20)];
+
+fn test_limits() -> ServoLimits {
+    let cap = |value| Cap::new(value, value, "test").expect("test cap");
+    ServoLimits::new(
+        PositionRange::new(-40.0, -30.0, 30.0, 40.0).expect("test range"),
+        0.0,
+        cap(20.0),
+        cap(40.0),
+        cap(20.0),
+    )
+    .expect("test limits")
+}
+
+fn limiter_at(position: f32) -> Limiter {
+    Limiter::new(
+        test_limits(),
+        ControlPeriod::new(0.02, 0.002).expect("test period"),
+        MotionCatalog::new([TEST_MOTION]),
+        position,
+    )
+    .expect("test limiter")
+}
+
+/// firmwareの`LimitedServoPort`の代わり。`stop`と`resume`を失敗させられる。
+struct FakePort {
+    limiter: Limiter,
+    stopped: bool,
+    target: Option<AdmittedTarget>,
+    /// 受けた目標の列。
+    targets: Vec<f32>,
+    last_position: f32,
+    ticks: u32,
+    stops: u32,
+    resumes: u32,
+    fail_stops: u32,
+    fail_resumes: u32,
+    fail_ticks: bool,
+    refuse_target: Option<f32>,
+}
+
+impl FakePort {
+    fn new() -> Self {
+        Self {
+            limiter: limiter_at(0.0),
+            stopped: false,
+            target: None,
+            targets: Vec::new(),
+            last_position: 0.0,
+            ticks: 0,
+            stops: 0,
+            resumes: 0,
+            fail_stops: 0,
+            fail_resumes: 0,
+            fail_ticks: false,
+            refuse_target: None,
+        }
+    }
+}
+
+impl ServoPort for &mut FakePort {
+    type TickError = &'static str;
+    type StopError = &'static str;
+    type ResumeError = &'static str;
+
+    fn limits(&self) -> ServoLimits {
+        test_limits()
+    }
+
+    fn retarget(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {
+        assert!(!self.stopped, "a stopped port must be resumed first");
+        if self.refuse_target == Some(request.target) {
+            return Err(Rejection::TargetOutOfHardRange);
+        }
+        self.target = Some(self.limiter.admit(request)?);
+        self.targets.push(request.target);
+        Ok(())
+    }
+
+    fn tick(&mut self) -> Result<Option<Applied>, &'static str> {
+        assert!(!self.stopped, "a stopped port must not tick");
+        self.ticks += 1;
+        if self.fail_ticks {
+            return Err("tick failed");
+        }
+        Ok(None)
+    }
+
+    fn stop(&mut self) -> Result<(), &'static str> {
+        self.stops += 1;
+        self.stopped = true;
+        if let Some(target) = self.target.take() {
+            self.last_position = target.target();
+        }
+        if self.fail_stops > 0 {
+            self.fail_stops -= 1;
+            return Err("stop failed");
+        }
+        Ok(())
+    }
+
+    fn resume(&mut self) -> Result<(), &'static str> {
+        assert!(self.stopped, "only a stopped port is resumed");
+        self.resumes += 1;
+        if self.fail_resumes > 0 {
+            self.fail_resumes -= 1;
+            return Err("resume failed");
+        }
+        self.stopped = false;
+        self.limiter = limiter_at(self.last_position);
+        Ok(())
+    }
+
+    fn last_position(&self) -> f32 {
+        self.last_position
+    }
+
+    fn counters(&self) -> LimiterCounters {
+        self.limiter.counters()
+    }
+}
+
+type Runner<'a> = ServoRunner<&'a mut FakePort>;
+
+/// 時刻1000で休みが済んでいるrunner。
+fn ready(port: &mut FakePort) -> Runner<'_> {
+    let mut runner = ServoRunner::new(
+        port,
+        RunLimits::new(TEST_ON_MS, TEST_REST_MS).expect("test run limits"),
+    );
+    rest(&mut runner, 700);
+    runner
+}
+
+/// `from`から休みの長さだけ進める。何も起きないことも確かめる。
+fn rest(runner: &mut Runner<'_>, from: u64) {
+    assert_eq!(runner.poll(from), None);
+    assert_eq!(runner.poll(from + u64::from(TEST_REST_MS)), None);
+}
+
+fn point(target: f32) -> MotionRequest<'static> {
+    MotionRequest {
+        name: TEST_MOTION,
+        target,
+        source: CommandSource::Debug,
+    }
+}
+
+fn plan(points: &'static [Waypoint], repeat: u32) -> PlanRequest {
+    PlanRequest {
+        plan: MotionPlan::new(TEST_MOTION, points).expect("valid points"),
+        repeat,
+        source: CommandSource::Pi,
+    }
+}
+
+fn ended(reason: RunEnd) -> Ended<&'static str> {
+    Ended {
+        reason,
+        stop: Ok(()),
+    }
+}
+
+#[test]
+fn a_plan_plays_every_point_and_repeat_then_stops_once() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 2)), Ok(()));
+    for now in 1001..1080 {
+        assert_eq!(runner.poll(now), None, "now={now}");
+    }
+    assert_eq!(runner.poll(1080), Some(ended(RunEnd::Completed)));
+    assert_eq!(runner.poll(1081), None);
+    assert_eq!(runner.time_stops(), 0);
+    assert_eq!(port.targets, [10.0, 0.0, 10.0, 0.0]);
+    assert_eq!(port.stops, 1);
+}
+
+#[test]
+fn a_late_loop_moves_one_point_at_a_time_and_the_limit_cuts_the_rest() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 2)), Ok(()));
+    assert_eq!(runner.poll(1099), None);
+    assert_eq!(runner.poll(1100), Some(ended(RunEnd::TimeLimit)));
+    assert_eq!(runner.time_stops(), 1);
+    assert!(!runner.is_latched());
+    assert_eq!(port.targets, [10.0, 0.0], "no point is skipped");
+}
+
+#[test]
+fn the_limit_works_without_any_tick() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(runner.poll(1099), None);
+    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    assert_eq!(port.ticks, 0);
+    assert_eq!(port.stops, 1);
+}
+
+#[test]
+fn after_the_rest_the_next_motion_starts_without_a_reboot() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    assert_eq!(runner.poll(1101), None);
+    assert_eq!(runner.poll(1400), None);
+    assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
+    assert!(matches!(drive_tick(&mut runner), DriveOutcome::Idle));
+    assert_eq!(runner.poll(1401), None);
+    assert_eq!(runner.admit(&point(0.0)), Ok(()));
+    assert!(runner.is_running());
+    assert_eq!(port.resumes, 1);
+    assert_eq!(port.ticks, 0, "no tick while resting");
+}
+
+#[test]
+fn a_command_while_running_is_busy_and_keeps_the_target() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(runner.admit(&point(-5.0)), Err(Rejection::Busy));
+    assert_eq!(
+        runner.admit_plan(&plan(&THERE_AND_BACK, 1)),
+        Err(Rejection::Busy)
+    );
+    assert_eq!(port.targets, [5.0]);
+}
+
+#[test]
+fn a_failed_stop_is_retried_and_never_released() {
+    let mut port = FakePort::new();
+    port.fail_stops = 2;
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(
+        runner.poll(1100),
+        Some(Ended {
+            reason: RunEnd::Completed,
+            stop: Err("stop failed")
+        })
+    );
+    assert!(runner.stop_pending());
+    assert_eq!(runner.stop(), Err("stop failed"));
+    assert_eq!(runner.stop(), Ok(()));
+    assert!(!runner.stop_pending());
+    assert_eq!(runner.stop_failures(), 2);
+    assert_eq!(runner.stop(), Ok(()));
+    rest(&mut runner, 2000);
+    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::Busy));
+    assert_eq!(port.stops, 3, "a confirmed stop is not repeated");
+}
+
+#[test]
+fn a_tick_failure_is_never_released() {
+    let mut port = FakePort::new();
+    port.fail_ticks = true;
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert!(matches!(
+        drive_tick(&mut runner),
+        DriveOutcome::Stopped { stop: Ok(()), .. }
+    ));
+    assert!(runner.is_latched());
+    assert_eq!(runner.poll(1050), None, "the plan does not continue");
+    rest(&mut runner, 2000);
+    assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
+}
+
+#[test]
+fn a_link_loss_is_never_released_whether_running_or_resting() {
+    for running in [true, false] {
+        let mut port = FakePort::new();
+        let mut runner = ready(&mut port);
+        let mut watch = LinkWatch::new(Some(50));
+        watch.note_rx(1000);
+        if running {
+            assert_eq!(runner.admit(&point(5.0)), Ok(()));
+        }
+        assert_eq!(
+            fail_safe_on_loss(&mut watch, &mut runner, 1050),
+            Some(Ok(()))
+        );
+        watch.note_rx(1060);
+        rest(&mut runner, 2000);
+        assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
+        assert_eq!(port.stops, 1);
+    }
+}
+
+#[test]
+fn a_new_session_stops_only_after_a_motion_and_never_shortens_the_rest() {
+    let mut dispatch = MotionDispatch::new(MotionCatalog::new([TEST_MOTION]));
+
+    // 一度も動いていなければ止めない。起動の休みも消えない。
+    let mut port = FakePort::new();
+    let mut runner = ServoRunner::new(
+        &mut port,
+        RunLimits::new(TEST_ON_MS, TEST_REST_MS).expect("test run limits"),
+    );
+    assert_eq!(runner.poll(700), None);
+    let admitted = runner.has_admitted();
+    assert!(stop_on_new_session(&mut dispatch, &mut runner, Some(1), admitted).is_none());
+    assert_eq!(runner.poll(999), None);
+    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::Busy));
+    assert_eq!(runner.poll(1000), None);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+
+    // 動いた後の置き換えは、戻さない停止である。
+    let admitted = runner.has_admitted();
+    assert_eq!(
+        stop_on_new_session(&mut dispatch, &mut runner, Some(1), admitted),
+        Some(Ok(()))
+    );
+    rest(&mut runner, 2000);
+    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::Busy));
+}
+
+#[test]
+fn a_refused_command_starts_neither_a_run_nor_a_rest() {
+    static TOO_LONG: [Waypoint; 1] = [at(5.0, TEST_ON_MS)];
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(
+        runner.admit(&point(20.5)),
+        Err(Rejection::CommandDeltaTooLarge)
+    );
+    assert_eq!(
+        runner.admit(&point(f32::NAN)),
+        Err(Rejection::NonFiniteTarget)
+    );
+    assert_eq!(
+        runner.admit(&MotionRequest {
+            name: "other",
+            ..point(5.0)
+        }),
+        Err(Rejection::UnknownMotion)
+    );
+    assert_eq!(
+        runner.admit_plan(&plan(&TOO_LONG, 1)),
+        Err(Rejection::RunTooLong)
+    );
+    assert!(!runner.is_running());
+    assert!(!runner.has_admitted());
+    let counters = runner.counters();
+    assert_eq!(counters.rejected_out_of_range, 2);
+    assert_eq!(counters.rejected_invalid_payload, 2);
+    assert_eq!(
+        runner.admit(&point(5.0)),
+        Ok(()),
+        "the next one starts at once"
+    );
+}
+
+#[test]
+fn the_delta_is_measured_from_the_last_commanded_position() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(20.0)), Ok(()));
+    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    rest(&mut runner, 1101);
+    assert_eq!(
+        runner.admit(&point(-1.0)),
+        Err(Rejection::CommandDeltaTooLarge)
+    );
+    assert_eq!(runner.admit(&point(0.0)), Ok(()));
+}
+
+#[test]
+fn a_point_refused_midway_stops_for_good() {
+    let mut port = FakePort::new();
+    port.refuse_target = Some(0.0);
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(
+        runner.poll(1020),
+        Some(ended(RunEnd::PointRejected(
+            Rejection::TargetOutOfHardRange
+        )))
+    );
+    assert!(runner.is_latched());
+}
+
+#[test]
+fn a_failed_resume_is_never_released() {
+    let mut port = FakePort::new();
+    port.fail_resumes = 1;
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(runner.poll(1100), Some(ended(RunEnd::Completed)));
+    rest(&mut runner, 1101);
+    assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
+    assert_eq!(runner.resume_failures(), 1);
+    rest(&mut runner, 2000);
+    assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
+    assert_eq!(port.resumes, 1);
+}
+
+#[test]
+fn counters_never_go_back_across_motions() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    let mut now = 1000;
+    // 承認値（±30）とhard bound（±40）の間の目標は、clampされて1つ数える。
+    for (count, target) in [(0, 15.0), (1, 35.0), (2, 35.0), (3, 35.0)] {
+        assert_eq!(runner.admit(&point(target)), Ok(()));
+        assert_eq!(runner.counters().clamped_position, count);
+        now += 100;
+        assert_eq!(runner.poll(now), Some(ended(RunEnd::Completed)));
+        assert_eq!(runner.counters().clamped_position, count);
+        rest(&mut runner, now + 1);
+        now += 301;
+    }
+}

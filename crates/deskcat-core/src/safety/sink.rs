@@ -1,31 +1,85 @@
 //! Piの`play_motion`とdebugの指示が同じ入口（[`MotionSink`]）へ届く共通の関数と、
 //! `tick`のエラーで必ず`stop`を呼ぶ関数。
 //!
-//! firmwareの`LimitedServo`と、host testの[`LimiterSink`]が[`MotionSink`]を実装する。
-//! **このmoduleは値を持たない。**name→targetの表は呼び出し側が渡す（表の値はPROTO-TBD-008と
-//! HW-TBD-010の後）。sinkが無い（`None`）ときは、catalogが空でないbuildでも`UnknownMotion`で拒否する。
+//! [`crate::safety::ServoRunner`]と、host testの[`LimiterSink`]が[`MotionSink`]を実装する。
+//! **このmoduleは値を持たない。**名前→点の列の表と、`speed`・`repeat`の上限は呼び出し側が渡す
+//! （値はPROTO-TBD-008とHW-TBD-010の後）。sinkが無い（`None`）ときは、catalogが空でないbuildでも`UnknownMotion`で拒否する。
 
 use crate::protocol::PlayMotion;
 
 use crate::safety::{
     AdmittedTarget, Applied, CommandSource, DebugRefusal, Limiter, LimiterCounters, MotionDecision,
-    MotionDispatch, MotionRequest, MotionSession, Rejection,
+    MotionDispatch, MotionPlan, MotionRequest, MotionSession, Rejection,
 };
+
+/// 点の列を動かす要求。名前は列が持つ。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlanRequest {
+    /// 点の列。
+    pub plan: MotionPlan,
+    /// 列を繰り返す回数。
+    pub repeat: u32,
+    /// commandの出所。
+    pub source: CommandSource,
+}
+
+/// `play_motion`の`speed`と`repeat`の上限（`PROTO-TBD-008`）。
+///
+/// **`speed`は範囲を検査するだけで、動きの速さを変えない。**速さは`Limiter`と点の列が決める。
+/// ACKが成功でも、`speed`の値で速さは変わらない。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlayLimits {
+    speed_max: f32,
+    repeat_max: u32,
+}
+
+impl PlayLimits {
+    /// 上限から作る。`speed_max`が有限の正の数でない、または`repeat_max`が0なら`None`。
+    #[must_use]
+    pub fn new(speed_max: f32, repeat_max: u32) -> Option<Self> {
+        (speed_max.is_finite() && speed_max > 0.0 && repeat_max > 0).then_some(Self {
+            speed_max,
+            repeat_max,
+        })
+    }
+
+    /// `speed`が`0`より大きく上限以下で、`repeat`が1以上で上限以下か。
+    ///
+    /// # Errors
+    ///
+    /// 外れていれば[`Rejection::PlayOutOfRange`]。
+    pub fn check(self, command: &PlayMotion) -> Result<(), Rejection> {
+        let speed = command.speed.get();
+        if speed > 0.0 && speed <= self.speed_max && (1..=self.repeat_max).contains(&command.repeat)
+        {
+            Ok(())
+        } else {
+            Err(Rejection::PlayOutOfRange)
+        }
+    }
+}
 
 /// motion commandを`Limiter::admit`へ通す入口。Piとdebugは同じ実装へ届く。
 pub trait MotionSink {
-    /// `Limiter::admit`の結果をそのまま返す。出力はしない。
+    /// 1点の指示（debug）。`Limiter::admit`の結果をそのまま返す。出力はしない。
     ///
     /// # Errors
     ///
     /// `Limiter::admit`のreject、またはsinkが新しいcommandを受けられない状態でのreject。
     fn admit(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection>;
 
+    /// 点の列（Piの`play_motion`）。出力はしない。
+    ///
+    /// # Errors
+    ///
+    /// [`MotionSink::admit`]と同じ。列のどれかの点か全体の時間が制限を外れるときも、動かさずに拒む。
+    fn admit_plan(&mut self, request: &PlanRequest) -> Result<(), Rejection>;
+
     /// 累計counter（`status`の`servo.limiter`へ渡す）。
     fn counters(&self) -> LimiterCounters;
 }
 
-/// host test用の[`MotionSink`]。`Limiter`と受理したtargetを持つ。
+/// host test用の[`MotionSink`]。`Limiter`と受理したtargetを持つ。**時間を見ず、列は最初の点だけを受ける。**
 #[derive(Debug)]
 pub struct LimiterSink {
     limiter: Limiter,
@@ -55,6 +109,14 @@ impl MotionSink for LimiterSink {
         Ok(())
     }
 
+    fn admit_plan(&mut self, request: &PlanRequest) -> Result<(), Rejection> {
+        self.admit(&MotionRequest {
+            name: request.plan.name(),
+            target: request.plan.first().target,
+            source: request.source,
+        })
+    }
+
     fn counters(&self) -> LimiterCounters {
         self.limiter.counters()
     }
@@ -73,23 +135,25 @@ pub struct PiMotion<'a> {
 
 /// Piの`play_motion`を`MotionDispatch::handle`へ通し、受理したものを`sink`へ渡す。
 ///
-/// `resolve`は名前からtargetを引く表である（`PlayMotion`はtargetを持たない）。引けなければ
-/// `UnknownMotion`。`sink`が`None`でも`UnknownMotion`で拒否する（動かさない）。
+/// `resolve`は名前から点の列を引く表である（`PlayMotion`は角度を持たない）。引けなければ
+/// `UnknownMotion`。`limits`か`sink`が`None`でも`UnknownMotion`で拒否する（動かさない）。
 pub fn admit_pi(
     dispatch: &mut MotionDispatch,
     session: MotionSession,
     motion: PiMotion<'_>,
-    resolve: impl FnOnce(&str) -> Option<f32>,
+    limits: Option<PlayLimits>,
+    resolve: impl FnOnce(&str) -> Option<MotionPlan>,
     sink: Option<&mut dyn MotionSink>,
 ) -> MotionDecision {
     let PiMotion { sid, id, command } = motion;
     dispatch.handle(session, sid, id, command, |command| {
-        let (Some(sink), Some(target)) = (sink, resolve(&command.name)) else {
+        let (Some(sink), Some(limits), Some(plan)) = (sink, limits, resolve(&command.name)) else {
             return Err(Rejection::UnknownMotion);
         };
-        sink.admit(&MotionRequest {
-            name: &command.name,
-            target,
+        limits.check(command)?;
+        sink.admit_plan(&PlanRequest {
+            plan,
+            repeat: command.repeat,
             source: CommandSource::Pi,
         })
     })

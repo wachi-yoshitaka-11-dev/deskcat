@@ -14,7 +14,7 @@ fn dispatch() -> MotionDispatch {
     MotionDispatch::new(MotionCatalog::new([TEST_MOTION]))
 }
 
-/// `stop`の回数と、失敗させる回数だけを持つ。`stop`の後は`admit`を`Busy`で拒む（`ServoPath`と同じ）。
+/// `stop`の回数と、失敗させる回数だけを持つ。`stop`の後は`admit`を`Busy`で拒む（`ServoRunner`と同じ）。
 struct FakeDrive {
     stops: u32,
     fail_stops: u32,

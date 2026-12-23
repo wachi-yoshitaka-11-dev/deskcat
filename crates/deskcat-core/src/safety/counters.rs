@@ -23,8 +23,10 @@
 //! 「clampが起きていない」と読める値へ戻り、安全側の判断ができなくなる。
 //! 幅と飽和時の扱いの正本は`PROTO-TBD-006`であり、**このmoduleでは決めない。**
 //! ここで`u32`を採るのは[`crate::protocol::ProtocolCounters`]の各fieldに揃えるためである。
-//!
-//! [`Rejection::code`]: crate::safety::Rejection::code
+
+use crate::protocol::ErrorCode;
+
+use crate::safety::Rejection;
 
 /// 1回のstepで作用した制限。
 ///
@@ -143,6 +145,53 @@ impl LimiterCounters {
         }
         if report.acceleration_bound_conceded {
             self.acceleration_bound_conceded = self.acceleration_bound_conceded.saturating_add(1);
+        }
+    }
+
+    /// rejectを、対応するwire error codeごとに数える。
+    pub fn record_rejection(&mut self, rejection: Rejection) {
+        match rejection.code() {
+            ErrorCode::OutOfRange => {
+                self.rejected_out_of_range = self.rejected_out_of_range.saturating_add(1);
+            }
+            _ => {
+                self.rejected_invalid_payload = self.rejected_invalid_payload.saturating_add(1);
+            }
+        }
+    }
+
+    /// fieldごとの和。飽和加算する。`Limiter`を作り直しても累計を減らさないために使う。
+    ///
+    /// **全fieldを分解して書く**（fieldを足したら、ここがcompileできなくなる）。
+    #[must_use]
+    pub const fn saturating_add(self, other: Self) -> Self {
+        let Self {
+            clamped_position,
+            clamped_step,
+            clamped_velocity,
+            clamped_braking,
+            clamped_acceleration,
+            acceleration_bound_conceded,
+            rejected_invalid_payload,
+            rejected_out_of_range,
+        } = other;
+        Self {
+            clamped_position: self.clamped_position.saturating_add(clamped_position),
+            clamped_step: self.clamped_step.saturating_add(clamped_step),
+            clamped_velocity: self.clamped_velocity.saturating_add(clamped_velocity),
+            clamped_braking: self.clamped_braking.saturating_add(clamped_braking),
+            clamped_acceleration: self
+                .clamped_acceleration
+                .saturating_add(clamped_acceleration),
+            acceleration_bound_conceded: self
+                .acceleration_bound_conceded
+                .saturating_add(acceleration_bound_conceded),
+            rejected_invalid_payload: self
+                .rejected_invalid_payload
+                .saturating_add(rejected_invalid_payload),
+            rejected_out_of_range: self
+                .rejected_out_of_range
+                .saturating_add(rejected_out_of_range),
         }
     }
 

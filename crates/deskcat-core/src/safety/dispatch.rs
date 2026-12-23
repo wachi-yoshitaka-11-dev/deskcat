@@ -25,7 +25,7 @@ use crate::safety::{
 ///   入れ替わる順（新しい`boot`を見て終わり、起こし直されて新しい`hello`を送る）で、servoが止まったままになる。
 ///
 /// 止めた後に新しいmotionを受けないのは、出力の口（`Drive`を実装する側）の`admit`が持つ。
-/// firmwareの`ServoPath`は`stop`の後に戻らず、ESP32を起動し直すまで動かない（通信断の後と同じ）。
+/// [`crate::safety::ServoRunner`]は、この`stop`の後、ESP32を起動し直すまで動かない（通信断の後と同じ）。
 /// **`stop`の失敗は握りつぶさず返す**（試し直しは呼び出し側の`StopLatch`）。止めなかったときは`None`。
 #[must_use = "止めの失敗を握りつぶさず、logへ残して試し直す"]
 pub fn stop_on_new_session<D: Drive>(
