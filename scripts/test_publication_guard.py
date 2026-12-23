@@ -568,6 +568,7 @@ class PublicationEntrypoints(unittest.TestCase):
                         "gh api sample -XGET",
                         f"cd . && gh issue comment 5 --body-file {relative}",
                         f"cd . && gh pr create --title t --body-file={relative}",
+                        f"c''d . && gh issue comment 5 --body-file {relative}",
                         f"(pushd . ; gh issue edit 5 -F {relative} )",
                         f"cd . && gh api sample --input {relative}",
                         f"cd . && gh api sample --input={relative}",
@@ -718,7 +719,6 @@ class PublicationEntrypoints(unittest.TestCase):
                         self.assertEqual(result.stdout, "")
                     else:
                         self.assertIn(f'"permissionDecision": "{decision}"', result.stdout)
-
 
 
 if __name__ == "__main__":

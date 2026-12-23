@@ -628,6 +628,16 @@ GH_SUBCOMMAND_ALIASES = {("pr", "new"): ("pr", "create"), ("issue", "new"): ("is
 MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
 
 
+def without_quotes(command):
+    """引用符、`\\`、行継続を除いた字を返す。語に分けず、字が在るかだけを見る判定に使う。"""
+    return re.sub(r"\\\n|[\"'\\]", "", command)
+
+
+def changes_directory(command):
+    """作業 directory を移る語があるかを返す。書いたままの字と、引用符と`\\`を除いた字の両方で見る。"""
+    return any(MOVE_WORD.search(text) for text in (command, without_quotes(command)))
+
+
 def gh_command_head(args, length=2):
     """global option を外した後の `gh` の `args` から、先頭の組を別名を解いて返す。"""
     head = tuple(args[:length])

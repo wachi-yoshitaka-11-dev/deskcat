@@ -276,7 +276,7 @@ def _uncheckable(args: list[str], command: str) -> str | None:
     if head in TEXT_FILE_OPTIONS and any(
             arg == "-F" or arg.split("=", 1)[0] == TEXT_FILE_OPTIONS[head] for arg in rest):
         return "本文の file が、送られる本文と同じ物かは確かめていない。送る本文を人が確かめる。"
-    if command_line.MOVE_WORD.search(command) and any(
+    if command_line.changes_directory(command) and any(
             not os.path.isabs(path) for path in _text_files(args)):
         return ("作業 directory を移る語と、相対 path の file が同じ command にあり、"
                 "どの file が送られるかを確かめられない。file は絶対 path で書く。")

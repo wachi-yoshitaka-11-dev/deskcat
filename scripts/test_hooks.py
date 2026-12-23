@@ -894,6 +894,7 @@ class GhMetadataGuardTests(unittest.TestCase):
         for command in (
             f"cd sub && {create}--body-file {template}",
             f"pushd sub; {create}--body-file={template}",
+            f"c''d sub && {create}--body-file {template}",
             f"{create}-F {template} && cd sub",
             f"cd sub && gh pr new --title t --project deskcat --base develop -F {template}",
             f"cd sub && {create}-F {template} && gh pr view 7",
@@ -2371,6 +2372,20 @@ class WorktreeGuardTests(unittest.TestCase):
             "(cd other && git reset --hard HEAD)",
             "echo cd other && git reset --hard",
             "cd other && git checkout main",
+            "c''d other && git reset --hard",
+            'p"ush"d other && git reset --hard',
+            "c\\d other && git reset --hard",
+            "(cd other && git reset --hard)",
+            "(cd other; git restore note.md)",
+            "cd other && git checkout -qfB topic",
+            "cd other && git checkout --forc -bnew HEAD~1",
+            "cd other && git checkout . &git checkout -qb new",
+            "cd other && git checkout -qb new&git checkout .",
+            "cd other && git checkout -qb new \\>&git checkout .",
+            "cd other && git checkout . > >(tee -ab log)",
+            "cd other && git checkout . $(git checkout -qb new)",
+            "cd other && git checkout . `git checkout -qb new`",
+            "cd other && git checkout -qb topic -- note.md",
         ):
             with self.subTest(command=command):
                 self.assertAsked(command, contains="`cd`か`pushd`")
@@ -2382,11 +2397,27 @@ class WorktreeGuardTests(unittest.TestCase):
             "cd other && git reset --help",
             "cd other && git checkout -b topic origin/develop",
             "cd other && git checkout -q -B topic origin/develop",
+            "cd other && git checkout -bnew origin/develop",
+            "cd other && git checkout -qb topic origin/develop",
+            "cd other && git checkout -qb topic 2>&1",
+            "cd other && git checkout -b topic &>/dev/null",
+            "(cd other && git checkout -qBnew HEAD)",
+            "(cd other && git status)",
             "cd other && git switch main",
             "git restore docs/cd/note.md",
         ):
             with self.subTest(command=command):
                 self.assertAllowed(command)
+
+    def test_creating_a_branch_with_merge_looks_at_the_tree(self):
+        """変更を起点と混ぜるoptionが付いたbranchの作成は、起点の語をpathとしても見る。"""
+        self._dirty_note()
+        for option in ("-m -b topic", "-mb topic", "-b topic -m", "--merge -b topic", "--conflict=merge -b topic",
+                       "--conflict diff3 -B topic", "--mer -b topic", "--conf=merge -b topic"):
+            with self.subTest(option=option):
+                self.assertAsked(f"git checkout {option} note.md")
+                self.assertAllowed(f"git checkout {option} HEAD")
+        self.assertAllowed("git checkout -b topic note.md")
 
     def test_reset_hard_with_a_clean_tree_is_allowed(self):
         """**汚れていなければ失うものが無い。**

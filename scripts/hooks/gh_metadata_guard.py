@@ -29,7 +29,7 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    [#267](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/267)で
    `coderabbit_gate.py`が同じ理由でfail-openを廃止した前例に倣い、`_body_text`の
    「特定できない」は3の`_check_merge`と同じ扱い（`deny`）にする。
-   作業 directory を移る語（`command_line.MOVE_WORD`）と、相対 path の本文 file が同じ command に
+   作業 directory を移る語（`command_line.changes_directory`）と、相対 path の本文 file が同じ command に
    あれば、節が揃っていても ask にする（#977）。
 
 **helpの表示だけを求める呼び出し（`--help`／`-h`）は、1〜4の対象外にする**（下の5〜7も同じく対象外にする）。helpの表示は何も作らず、
@@ -585,7 +585,7 @@ def _moved_body_reason(args, command):
     """作業 directory を移る語と、相対 path の本文 file が同じ command にあれば、`ask`の理由を返す。"""
     path = _option_value(args, "--body-file", "-F")
     if path is None or os.path.isabs(path) or _is_help(args, ()) \
-            or not command_line.MOVE_WORD.search(command):
+            or not command_line.changes_directory(command):
         return None
     return ("gh_metadata_guard: 作業 directory を移る語と、相対 path の本文 file が同じ command にあり、"
             "節を確かめた file が送る file と同じかを決められない。file は絶対 path で書く（#977）。")
