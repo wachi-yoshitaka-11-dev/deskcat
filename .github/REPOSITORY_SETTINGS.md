@@ -2,18 +2,11 @@
 
 この文書は今の設定だけを持つ。過去の設定、事故、照合の記録はGitの履歴にある。
 
-## 確認済み
+## 基本の設定
 
-- Repository: `wachi-yoshitaka-11-dev/deskcat`
-- 公開範囲: public
-- Default branch: `main`
-- Stable／Pages branch: `main`
-- Integration branch: `develop`
-- Branch strategy: [#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)
-
-## 認証後の適用結果
-
-- Issueは有効。Discussionsは、利用目的が生じるまで無効
+- Repository: `wachi-yoshitaka-11-dev/deskcat`（public）
+- Default branch: `main`（Stable／Pagesも`main`、Integrationは`develop`。[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）
+- Issueは有効。Discussionsは、利用目的が生じるまで無効。`has_projects`は`true`
 - Private vulnerability reporting、Secret scanning、push protectionは有効
 - labelは`.github/labels.yml`、milestone（M0–M7）のtitle／descriptionは`.github/MILESTONES.md`に同期する
 - Repository description、homepage、topicsを設定済み
@@ -48,11 +41,6 @@ requiredのcheckの選び方:
 設定の前と後の値と戻す手順は、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメントにある。
 
 **`Review rate limited`はcheckが`pass`と表示されGitHubは止めない**ため、その確認は手作業として残している（[CONTRIBUTING](../CONTRIBUTING.md#githubが強制しないもの)）。
-
-未了:
-
-- [ ] 外部contributionにreviewを必須化
-- [ ] signed commitとlinear historyを別途評価
 
 ### developの削除の禁止
 
@@ -145,28 +133,10 @@ Wiki: 無効（`has_wiki: false`。[#884](https://github.com/wachi-yoshitaka-11-
 
 ## Projects
 
-- Repositoryは`repository.projectsV2`（GraphQL）で**Projects v2のboard 1件**にlinkされている
-  - Owner: `wachi-yoshitaka-11-dev`（**user**単位。organizationではない）
-  - Number: `5`、Title: `deskcat`、Visibility: Public
-  - URL: `https://github.com/users/wachi-yoshitaka-11-dev/projects/5`
-  - 使用中のfield: `Status`（single select）、`Milestone`、`Repository`、`Start date`、`Target date`（他にTitle／Assignees／Labels等のdefault field）
-
-workflow（`user.projectV2(number:5).workflows`）:
-
-| Workflow | 有効 |
-|---|---|
-| `Auto-add sub-issues to project` | true |
-| `Auto-add to project` | true |
-| `Auto-close issue` | true |
-| `Item added to project` | true |
-| `Item closed` | true |
-| `Pull request linked to issue` | true |
-| `Pull request merged` | true |
+Projects v2の[`deskcat` board](https://github.com/users/wachi-yoshitaka-11-dev/projects/5)（Public）を使う。
+次のworkflowはすべて有効である：`Auto-add sub-issues to project`、`Auto-add to project`、`Auto-close issue`、`Item added to project`、`Item closed`、`Pull request linked to issue`、`Pull request merged`。
 
 Issueのcloseの手順は[CONTRIBUTING.md](../CONTRIBUTING.md#関連issueの書き方)が持つ。
-
-`has_projects`は`true`のまま変更しない。classic projectの機能の有効化のflagで、Projects v2のboardがlinkされているかを示さない。
-classic projectは使っておらず、GitHubで既にsunsetしている。
 
 ## merge方式の設定
 
@@ -177,9 +147,8 @@ allow_rebase_merge:  true
 allow_auto_merge:    false
 ```
 
-rebase mergeは[CONTRIBUTING.md](../CONTRIBUTING.md#merge方式)の規約に無いが、設定では選べる。
-**2026-08-22に、repository所有者が`allow_rebase_merge`を無効化しないと判断した。**
-merge方式は設定では絞らず、規約とreviewで守る。次の照合で「規約と設定が食い違っている」として再度上げない。
+使う方式は[CONTRIBUTING.md](../CONTRIBUTING.md#merge方式)が持つ。
+**`allow_rebase_merge`を無効化しないのは、repository所有者の決定である（2026-08-22）。**規約との食い違いとして再度上げない。
 
 ## secretの検出
 
@@ -211,11 +180,3 @@ credentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す�
 `scripts/lib/publish_guards.py`にある。
 `CONTRIBUTING.md`（「Gitと秘密情報」）が「永続文書に個人のlocal pathを記載しない」と定めており、**この範囲は規約と
 reviewが担保する。**継続的な機械検査は無い。
-
-## 保留
-
-- CODEOWNERS: 安定したreviewer／owner対応が複数になった時点で追加
-- Code of Conduct: 外部communityへ積極的に参加を求める前に追加
-- Release workflow: versionとartifact方針の確定後に追加
-- Discussions: community supportにIssueだけでは不足した場合に追加
-- Signed commit: SSH署名で導入コストが小さいため、次のrepository運用変更で評価する
