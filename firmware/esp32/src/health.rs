@@ -65,8 +65,7 @@ pub struct Health {
 /// **frame errorとparity errorは数えない。**frame errorの割り込みは有効にしておらず、parityは使って
 /// いない（8N1）ため、どちらもeventが積まれる経路が無い（`main.rs`の`drain_uart_events`のdoc）。
 ///
-/// **Protocol counterではない**（`Health`のmodule doc参照）。Pi linkを持たない`bench-servo-test-17`付きbuildでは
-/// 数える経路が無く、health snapshotの行の値は常に0である（Pi linkの状態を表さない）。
+/// **Protocol counterではない**（`Health`のmodule doc参照）。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct UartObservations {
     /// ESP-IDFのUART driverが報告した、受信のring bufferの満杯（`UART_BUFFER_FULL`）の回数。

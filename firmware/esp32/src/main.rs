@@ -26,9 +26,7 @@
 //!   [`run_display_bringup`]経由でLCDを初期化してbacklightを点ける。`bringup-display-13`は単色fill・四隅patternを
 //!   main loopの中で1段ずつ進め、`face-21`は点けたまま`set_expression`の表情を描く（`crate::face`）（`crate::display_test`。
 //!   **試験buildでの有効化の手順は下の「`DISP-01`のbring-upを有効にする手順」節。**）。
-//!   `bench-servo-test-17` feature付きbuildが[`run_servo_bench_test`]経由で、`bench-servo-calib-18` feature付きbuildが
-//!   `crate::servo_calib`経由で、servoを呼ぶ（
-//!   詳細は[`crate::servo`]と[`run_servo_bench_test`]のdoc参照）。
+//!   `bench-servo-calib-18` feature付きbuildが`crate::servo_calib`経由で、servoを呼ぶ（詳細は[`crate::servo`]のdoc参照）。
 //! - **追加LED（`LED-COMM`＝GPIO2、`LED-REACT`＝GPIO5）は`crate::led`が駆動する。**
 //!   既定の製品buildは、
 //!   白の表示（Piからの受信の見張りが生きている間は点灯、それ以外は点滅）と、`set_expression`で
@@ -43,8 +41,8 @@
 //! I2Cのbring-upは起動時に1回走る（`bringup-display-13`付きbuildでは、LCDの
 //! bring-upの後にmain loopの中で1回。下の`i2c_pending`を参照）。logはどのbuildでもUART0（USB）へ出る
 //! （`crate::console`）。表の試験featureを指定すると既存の試験構成を選び、
-//! 試験feature同士は加える向きにする。**例外は`bench-servo-test-17`（`bench-servo-90-17`を含む）・`bench-servo-calib-18`・`bench-wdt-711`の3つだけであり、Pi linkを
-//! 外す**（Pi linkを持たないbuildの列挙は、この文だけに置く。`mod pi_link`の`cfg`と一致させる）。servoの2つは正本の要求により（下の表）、`bench-wdt-711`は単独の試験buildだからである。そのため、Pi linkで送る`tap-21`とは併用できない（`compile_error!`で止める）。
+//! 試験feature同士は加える向きにする。**例外は`bench-servo-calib-18`・`bench-wdt-711`の2つだけであり、Pi linkを
+//! 外す**（Pi linkを持たないbuildの列挙は、この文だけに置く。`mod pi_link`の`cfg`と一致させる）。`bench-servo-calib-18`は正本の要求により（下の表）、`bench-wdt-711`は単独の試験buildだからである。そのため、Pi linkで送る`tap-21`とは併用できない（`compile_error!`で止める）。
 //!
 //! 通電の可否は[README](../README.md)の「build構成と通電」を参照する。
 //!
@@ -63,14 +61,12 @@
 //! | `bringup-led-514` | 追加LED（GPIO2／GPIO5）の点灯試験（赤→白→両方）と、その後の白の表示（`crate::led`）。製品buildにある赤の`happy`点灯も同じ経路を持つ。このfeatureだけのbuildは表情を持たないため`set_expression`を受理せず、赤は点灯試験の区間だけ点く。`face-21`と組み合わせたbuildは`happy`を受理し、赤を1秒点ける（この併用は`compile_error!`で止めていない） | 表情とtapは有効にしない。`bringup-display-13`とも組み合わせられる |
 //! | `face-21` | LCDの初期化とbacklightの点灯を保ち、`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く（`crate::face`） | `bringup-display-13`とも組み合わせられる。**表情を持たない試験buildは`set_expression`を`hardware_unavailable`で拒否する** |
 //! | `tap-21` | ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読み、`hello`でPi sessionが確立した後に`tapped`を送る（`crate::tap`）。ADXL345のDevice IDが`0xE5`のときだけ設定を書き、I2Cのdriverを持ち続ける（一致しなければ何も書かず、driverを手放す） | INT線は使わない（配線は要らない）。`face-21`・`bringup-display-13`とも組み合わせられる。**試験buildのうち`tap-21`も`accel-sample-15`も持たないものは、ADXL345へ書き込まず、Device IDを読むだけである**（既定・製品buildは`tap-21`と同じく書く） |
-//! | `mem-probe-23` | health snapshotと同じ周期で、空きheap・起動からの最小の空きheap・main taskのstackのhigh water markを1行logへ出す（`PROTO-TBD-007`の測定用、`crate::mem_probe`）。**このfeatureのbuildだけが`unsafe`を持つ**（`unsafe_code`を`deny`へ下げ、`mem_probe`の3呼び出しだけ`allow`） | logを足すだけで、LCD・Pi link・tapの挙動は変えない。featureを指定すると製品経路のcfgが外れるので、製品buildと同じ構成で測るときは`face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`bringup-display-13`とも組み合わせられる。単独の試験build（`env-sample-16`・`accel-sample-15`・`touch-sample-14`・`touch-lcd-14`）、`bringup-i2c-15-16`、`bringup-led-514`、`bench-servo-test-17`、`debug-motion-19`とは併用できない（`compile_error!`） |
+//! | `mem-probe-23` | health snapshotと同じ周期で、空きheap・起動からの最小の空きheap・main taskのstackのhigh water markを1行logへ出す（`PROTO-TBD-007`の測定用、`crate::mem_probe`）。**このfeatureのbuildだけが`unsafe`を持つ**（`unsafe_code`を`deny`へ下げ、`mem_probe`の3呼び出しだけ`allow`） | logを足すだけで、LCD・Pi link・tapの挙動は変えない。featureを指定すると製品経路のcfgが外れるので、製品buildと同じ構成で測るときは`face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`bringup-display-13`とも組み合わせられる。単独の試験build（`env-sample-16`・`accel-sample-15`・`touch-sample-14`・`touch-lcd-14`）、`bringup-i2c-15-16`、`bringup-led-514`、`debug-motion-19`とは併用できない（`compile_error!`） |
 //! | `link-gap-20` | 現在のPi sessionのframeの到着の間隔を数え、health snapshotと同じ周期で1行logへ出す（`HW-TBD-017`の実測用、`deskcat_core::safety::RxGapStats`、`crate::pi_link::PiLink::log_link_gap`）。**観測だけを足す。**`LINK_LOSS_TIMEOUT_MS`・`LinkWatch`の判定・servo出力・Pi linkの応答は変えない。`unsafe`は持たない | **製品buildの経路を外さない**（`no-touch-487`と同じ扱い。`build.rs`）。LCDの描画・`ENV-01`の周期測定・撫での判定・LEDが製品buildと同じ負荷で動く（`no-touch-487`と併用すると、touchを読まず、撫での判定とLEDは動かない）。併用してよいのは`no-touch-487`だけで、他のfeatureとは併用できない（`compile_error!`） |
-//! | `debug-motion-19` | UART0のconsoleから`MOTION <name> <target>`の行を別threadで読み、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す（`crate::debug_motion`、`crate::pi_link::PiLink::on_debug_line`）。**servoを駆動せず、`LimitedServo`も`Limiter`も作らない。catalogが空のため、debugの指示も全て拒否される。同じ`Limiter`（同じcounter）を通ることは、`deskcat_core::safety`のhost testが示す範囲である** | **製品buildには入らない**（featureなし）。featureを指定すると製品経路のcfgが外れる。Pi linkを持つ。`bench-servo-test-17`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`compile_error!`） |
-//! | `bench-servo-test-17` | servoの単発bench試験（測定用build） | **Pi linkを外す。**正本`docs/hardware/servo-safety-limits.md`の`測定のための駆動（承認の状態の項目6）`節が、測定用のbuildは「Piとの通信linkを持たない」と定めているためである |
+//! | `debug-motion-19` | UART0のconsoleから`MOTION <name> <target>`の行を別threadで読み、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す（`crate::debug_motion`、`crate::pi_link::PiLink::on_debug_line`）。**servoを駆動せず、`LimitedServo`も`Limiter`も作らない。catalogが空のため、debugの指示も全て拒否される。同じ`Limiter`（同じcounter）を通ることは、`deskcat_core::safety`のhost testが示す範囲である** | **製品buildには入らない**（featureなし）。featureを指定すると製品経路のcfgが外れる。Pi linkを持つ。`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`compile_error!`） |
 //! | `bench-servo-calib-18` | サーボの校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、`LimitedServo`（`Limiter`を通る）だけでservoを駆動する（動作の正は`crate::servo_calib`、値と条件は`servo-safety-limits.md`の`校正buildの仕様（案）`）。NVSのlatchは使わず、起動のたびに`GO18`を待つ | **Pi link・heartbeat・I2C（`accel-log-18`を足したbuildを除く）・LCDを持たない。専用の`main`を持つ。**`config.rs`の`SERVO_CALIB_18_*`が`None`の間はcompileが止まる（値は回ごとの実行承認が決める）。単独の試験buildで、`accel-log-18`以外の試験featureとは併用できない（`compile_error!`） |
 //! | `accel-log-18` | `bench-servo-calib-18`の校正buildへ足す。別threadでADXL345（`ACCEL-01`）のDevice IDが`0xE5`のときだけ連続測定を設定し、raw値をUART0へlogする（サーボの振動の材料を校正の段2の窓で同時に取る。`crate::accel_log_18`）。servoの制御・limiter・露出・停止の動作と順序は変えない | **`bench-servo-calib-18`と併用する**（単独は`compile_error!`）。校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。実機では動かしていない |
 //! | `bench-wdt-711` | task WDTの検証build。main taskをTWDTへ登録し、**その後は一度もfeedしない**。約timeout（sdkconfigの値）でpanicしてresetし、再起動後の`reset_reason`が`task_watchdog`になることを実機で見る（`crate::task_wdt`） | **servo・LEDC・GPIO27・Pi link・I2C・LCDに触れない。専用の`main`を持つ。**製品buildと校正buildには、hangを起こすcommandを入れていない。単独の試験buildで、他の試験featureとは併用できない（`compile_error!`） |
-//! | `bench-servo-90-17` | 上の単発bench試験で、指令角だけを規約上の90度にする | `bench-servo-test-17`を含む。90度が機械的中央かどうかは未確認（`HW-TBD-010`） |
 //!
 //! **既定buildは、起動のたびにGPIO13（`PI-UART-TX`）をUARTのTXとして駆動する。**GPIO13／GPIO14に基板上の部品はつながっていない
 //! （`docs/hardware/gpio-assignment.md`の`Pi–ESP32間のtransport`節、公式回路図で確かめたもの。
@@ -80,7 +76,7 @@
 //! 既定buildで`Peripherals::take()`の戻り値から実際にdriverへ渡すのは、I2C関連2本
 //! （`crate::accel`・`crate::env`のmodule doc参照）、Pi link関連（`peripherals.uart1`、GPIO13＝TX、
 //! GPIO14＝RX）、LCD関連6+1本（`crate::display`のmodule doc参照）、`TOUCH-CS`（GPIO21。idleはHigh、touchの転送の間だけLow）である。
-//! LCDに触れない試験buildはLCD関連pinを渡さない。`bench-servo-test-17` feature付きbuildは`SERVO-PWM`（GPIO27）と
+//! LCDに触れない試験buildはLCD関連pinを渡さない。`bench-servo-calib-18` feature付きbuildは`SERVO-PWM`（GPIO27）と
 //! `peripherals.ledc.timer0`／`channel0`を追加で渡し、Pi link関連を渡さない。製品buildと`bringup-led-514` feature付きbuildは
 //! GPIO2とGPIO5を`crate::led`へ渡す。
 //!
@@ -130,7 +126,7 @@
 //! delay.**」と doc に明記しており、これが「logging が watchdog の進行を block しない」
 //! 根拠である。Pi linkを持つbuildは、[`FreeRtos::delay_ms`]の代わりに`UartDriver::read`の
 //! timeoutで待つ（main loop参照）。どちらもbusy wait をしないよう、待ち時間は必ず 1 ms 以上へ
-//! 丸める（`sleep_ms_until`とmain loopのcomment参照。IDLE taskへ時間が回る条件は、main loopのcomment）。LCDのbring-up（`bringup-display-13`
+//! 丸める（IDLE taskへ時間が回る条件とあわせて、main loopのcomment参照）。LCDのbring-up（`bringup-display-13`
 //! feature付きbuild）は描画を1段ずつ進め、段と段の間でmain loopへ戻る（`crate::display_test`）。
 //!
 //! # `DISP-01`のbring-upを有効にする手順
@@ -229,17 +225,8 @@ mod accel_log_18;
 #[cfg(feature = "accel-sample-15")]
 mod accel_sample;
 // Pi link（UART1）の`boot`の送出と採番。**Pi linkを持たないbuild（module doc「buildの構成」節）は持たない。**
-// 正本`docs/hardware/servo-safety-limits.md`の`測定のための駆動（承認の状態の項目6）`節が、
-// 測定用のbuildは「Piとの通信linkを持たない」と定めているためである（`bench-servo-calib-18`も同じ。
-// featureどうしの排他ではない。Pi linkを外すだけである）。
-// `tap-21`は、検出を`tapped`としてPi linkで送る。測定用build（`bench-servo-test-17`）はPi linkを
-// 持たないため、この2つは併用できない。併用すると`boot_session`と`pi_link`が無いことで
-// 分かりにくいcompile errorになるので、ここで理由を示して止める。
-#[cfg(all(feature = "bench-servo-test-17", feature = "tap-21"))]
-compile_error!(
-    "bench-servo-test-17とtap-21は併用できない。tapの検出はPi linkで送るが、\
-     測定用buildはPi linkを持たない。"
-);
+// `bench-servo-calib-18`が持たないのは、正本`docs/hardware/servo-safety-limits.md`の
+// `測定のための駆動（承認の状態の項目6）`節が、測定用のbuildは「Piとの通信linkを持たない」と定めているためである。
 #[cfg(all(
     feature = "env-sample-16",
     any(
@@ -247,8 +234,7 @@ compile_error!(
         feature = "bringup-display-13",
         feature = "bringup-led-514",
         feature = "face-21",
-        feature = "tap-21",
-        feature = "bench-servo-test-17"
+        feature = "tap-21"
     )
 ))]
 compile_error!("env-sample-16 は単独の試験 build として使う");
@@ -260,7 +246,6 @@ compile_error!("env-sample-16 は単独の試験 build として使う");
         feature = "bringup-led-514",
         feature = "face-21",
         feature = "tap-21",
-        feature = "bench-servo-test-17",
         feature = "env-sample-16"
     )
 ))]
@@ -273,7 +258,6 @@ compile_error!("accel-sample-15 は単独の試験 build として使う");
         feature = "bringup-led-514",
         feature = "face-21",
         feature = "tap-21",
-        feature = "bench-servo-test-17",
         feature = "env-sample-16",
         feature = "accel-sample-15"
     )
@@ -287,7 +271,6 @@ compile_error!("touch-sample-14 は単独の試験 build として使う（SPI3 
         feature = "bringup-led-514",
         feature = "face-21",
         feature = "tap-21",
-        feature = "bench-servo-test-17",
         feature = "env-sample-16",
         feature = "accel-sample-15",
         feature = "touch-sample-14",
@@ -300,7 +283,6 @@ compile_error!("touch-lcd-14 は単独の試験 build として使う");
     any(
         feature = "bringup-i2c-15-16",
         feature = "bringup-led-514",
-        feature = "bench-servo-test-17",
         feature = "env-sample-16",
         feature = "accel-sample-15",
         feature = "touch-sample-14"
@@ -310,14 +292,13 @@ compile_error!(
     "mem-probe-23は、製品経路（face-21、tap-21、bringup-display-13）と組み合わせる。\
      単独の試験buildや別の試験featureとは併用しない。"
 );
-// `debug-motion-19`は、UART0のconsoleから読んだ行を、Pi linkの`MotionDispatch`へ渡す。Pi linkを持たない
-// 測定用build（`bench-servo-test-17`）、UART0のstdinを別の目的で読む`touch-sample-14`、
+// `debug-motion-19`は、UART0のconsoleから読んだ行を、Pi linkの`MotionDispatch`へ渡す。
+// UART0のstdinを別の目的で読む`touch-sample-14`、
 // 単独の試験build（`touch-lcd-14`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`）、
 // `unsafe`を持つ`mem-probe-23`とは併用できない。**製品build（featureなし）には入らない。**
 #[cfg(all(
     feature = "debug-motion-19",
     any(
-        feature = "bench-servo-test-17",
         feature = "touch-sample-14",
         feature = "touch-lcd-14",
         feature = "mem-probe-23",
@@ -329,7 +310,7 @@ compile_error!(
 ))]
 compile_error!(
     "debug-motion-19は、Pi linkを持ち、UART0のstdinを他の目的で読まないbuildとだけ使う。\
-     bench-servo-test-17、touch-sample-14、touch-lcd-14、mem-probe-23、env-sample-16、accel-sample-15、\
+     touch-sample-14、touch-lcd-14、mem-probe-23、env-sample-16、accel-sample-15、\
      bringup-i2c-15-16、bringup-led-514とは併用しない。"
 );
 // `bench-servo-calib-18`（サーボの校正build）も、Pi link（`boot_session`、UART1）をcompileしない。
@@ -337,8 +318,6 @@ compile_error!(
 #[cfg(all(
     feature = "bench-servo-calib-18",
     any(
-        feature = "bench-servo-test-17",
-        feature = "bench-servo-90-17",
         feature = "bringup-i2c-15-16",
         feature = "bringup-display-13",
         feature = "bringup-led-514",
@@ -354,7 +333,7 @@ compile_error!(
 ))]
 compile_error!(
     "bench-servo-calib-18は単独の試験buildとして使う。Pi linkを持たず、UART0のstdinをこのbuildだけが読む。\
-     他の試験feature（bench-servo-test-17、bench-servo-90-17、bringup-*、*-sample-*、touch-*、face-21、tap-21、\
+     他の試験feature（bringup-*、*-sample-*、touch-*、face-21、tap-21、\
      mem-probe-23、debug-motion-19）とは併用しない。"
 );
 // `accel-log-18`は、`bench-servo-calib-18`の校正buildへ加速度のlogを足すfeatureであり、単独ではbuildしない。
@@ -364,8 +343,6 @@ compile_error!("accel-log-18はbench-servo-calib-18と併用する（単独で�
 #[cfg(all(
     feature = "bench-wdt-711",
     any(
-        feature = "bench-servo-test-17",
-        feature = "bench-servo-90-17",
         feature = "bench-servo-calib-18",
         feature = "bringup-i2c-15-16",
         feature = "bringup-display-13",
@@ -381,11 +358,7 @@ compile_error!("accel-log-18はbench-servo-calib-18と併用する（単独で�
     )
 ))]
 compile_error!("bench-wdt-711は単独の試験buildとして使う。他の試験featureとは併用しない。");
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 mod boot_session;
 mod config;
 mod console;
@@ -406,11 +379,7 @@ mod i2c_bus;
 mod led;
 #[cfg(feature = "mem-probe-23")]
 mod mem_probe;
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 mod pi_link;
 mod servo;
 #[cfg(feature = "bench-servo-calib-18")]
@@ -453,22 +422,14 @@ use esp_idf_svc::hal::peripherals::Peripherals;
     deskcat_product_mode
 ))]
 use esp_idf_svc::hal::spi::SpiAnyPins;
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 use esp_idf_svc::hal::uart::{config::Config as UartConfig, UartDriver, UartEventPayload};
 use esp_idf_svc::hal::units::Hertz;
 
 use crate::accel::Adxl345;
 #[cfg(feature = "accel-sample-15")]
 use crate::accel_sample::AccelSampler;
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 use crate::boot_session::BootSession;
 #[cfg(any(
     feature = "bringup-display-13",
@@ -490,11 +451,7 @@ use crate::face::FaceState;
 use crate::health::Health;
 #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
 use crate::led::Leds;
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 use crate::pi_link::{FaceTargets, PiLink};
 #[cfg(any(feature = "tap-21", deskcat_product_mode))]
 use crate::tap::TapDetector;
@@ -626,24 +583,6 @@ fn next_deadline(deadline: u64, period_ms: u32, now: u64) -> (u64, bool) {
     }
 }
 
-/// `until` まで待つ。
-///
-/// **必ず 1 ms 以上を渡す。**`delay_ms(0)` は yield せずに戻るため、loop に置くと
-/// busy wait になり、優先度の低い IDLE task を starve させる。IDLE task が回らないと
-/// Task Watchdog Timer が進まないため、これは watchdog の前提を壊す。
-///
-/// 待ち時間が `u32` に収まらない場合は `u32::MAX` で頭打ちにする。頭打ちにしても
-/// 次の周回で残りを待ち直すだけであり、期限を飛ばさない。
-///
-/// この関数を使うのは`bench-servo-test-17`のbuildだけである。Pi linkを持つbuild（module doc「buildの構成」節）は、この関数の代わりに
-/// `UartDriver::read`のtimeoutで待つ（main loop参照。同じく1 ms以上へ丸める）。
-#[cfg(feature = "bench-servo-test-17")]
-fn sleep_ms_until(until: u64, now: u64) {
-    let remaining = until.saturating_sub(now);
-    let ms = u32::try_from(remaining).unwrap_or(u32::MAX).max(1);
-    FreeRtos::delay_ms(ms);
-}
-
 /// `bench-servo-calib-18`のbuildの`main`。製品経路の`main`（下）は、このbuildにcompileしない。
 /// Pi link・heartbeat・I2C（`accel-log-18`を足したbuildを除く）・LCDを持たず、`GO18`を待ってから`crate::servo_calib`が回を進める。
 #[cfg(feature = "bench-servo-calib-18")]
@@ -697,7 +636,7 @@ fn main() {
     // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
     esp_idf_svc::sys::link_patches();
 
-    // UART0はdebug logに使う（`bench-servo-test-17`は確認の語、`touch-sample-14`は`MARK`、`debug-motion-19`は`MOTION`の行も読む。`crate::console`のmodule doc参照）。
+    // UART0はdebug logに使う（`touch-sample-14`は`MARK`、`debug-motion-19`は`MOTION`の行も読む。`crate::console`のmodule doc参照）。
     console::init_log_mode();
 
     // build identity。profile は `Cargo.toml` の `[profile.dev]`／`[profile.release]` に対応する。
@@ -760,11 +699,6 @@ fn main() {
     } else {
         "not_driven"
     };
-    let servo_state = if cfg!(feature = "bench-servo-test-17") {
-        "bench_test_pending"
-    } else {
-        "not_driven"
-    };
     let touch_state = if cfg!(feature = "touch-sample-14") {
         "raw_sample"
     } else if cfg!(feature = "touch-lcd-14") {
@@ -780,13 +714,8 @@ fn main() {
     } else {
         "not_driven"
     };
-    let pi_link = if cfg!(feature = "bench-servo-test-17") {
-        "none"
-    } else {
-        "uart1"
-    };
     log::info!(
-        "peripherals=taken display={display_state} servo={servo_state} i2c=id_read_attempt pi_link={pi_link} adc=not_driven touch={touch_state}"
+        "peripherals=taken display={display_state} servo=not_driven i2c=id_read_attempt pi_link=uart1 adc=not_driven touch={touch_state}"
     );
     log::info!(
         "i2c_addresses accel=0x{ACCEL_I2C_ADDRESS:02x} env=0x{ENV_I2C_ADDRESS:02x} baudrate_hz={I2C_BAUDRATE_HZ}"
@@ -815,8 +744,6 @@ fn main() {
         health.uptime_ms(),
     );
     // `set_expression`を受理できるか（`crate::face`）。LCDを描けるbuild（`face-21`）だけが立てる。
-    // `bench-servo-test-17`だけのbuildはPi linkも表情も持たず、これを読まない。
-    #[cfg_attr(feature = "bench-servo-test-17", allow(unused_mut, unused_variables))]
     let mut face = FaceState::new();
     #[cfg(feature = "bringup-display-13")]
     let mut display = lcd.map(DisplayBringup::new);
@@ -917,14 +844,6 @@ fn main() {
     ))]
     drop(i2c_driver);
 
-    // featureが無ければこのblockはbuildへ含まれない（`run_servo_bench_test`のdoc参照）。
-    #[cfg(feature = "bench-servo-test-17")]
-    run_servo_bench_test(
-        peripherals.ledc.timer0,
-        peripherals.ledc.channel0,
-        peripherals.pins.gpio27,
-    );
-
     // 周期は `config` が持つ。**ここへ数値を直接書かない。**暫定値である根拠は
     // `config` の doc comment にある。
     log::info!(
@@ -959,7 +878,6 @@ fn main() {
     // `config::PI_PROTOCOL_UART_BAUDRATE_HZ`、ring buffer容量は
     // `config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`、event queueの長さは
     // `config::PI_PROTOCOL_UART_EVENT_QUEUE_LEN`のdoc参照。
-    #[cfg(not(feature = "bench-servo-test-17"))]
     let mut uart = {
         let uart_config = UartConfig::default()
             .baudrate(Hertz(config::PI_PROTOCOL_UART_BAUDRATE_HZ))
@@ -978,20 +896,16 @@ fn main() {
     };
     // event queueが無ければ、受信の異常を数えられない（`drain_uart_events`のdoc「数えられない場合」）。
     // 起動時に1回だけ確かめてlogへ出す。
-    #[cfg(not(feature = "bench-servo-test-17"))]
     if uart.event_queue().is_none() {
         log::error!("pi_uart_event_queue_missing (受信の異常を数えない)");
     }
 
     // `boot`を1回送る（`crate::boot_session`参照）。`sid`は起動のたびに1回だけ選び、processの中で変えない（仕様の「Envelope」）。
-    #[cfg(not(feature = "bench-servo-test-17"))]
     let mut boot_session =
         BootSession::start(generate_sid(&health), reset_reason, &health, &mut uart);
     // 受信を読みに行く間隔を測る起点（`crate::health::UartObservations::max_read_gap_ms`）。
-    #[cfg(not(feature = "bench-servo-test-17"))]
     let mut last_read_ms = health.uptime_ms();
     // Pi→ESP32方向の受信を振り分ける（`crate::pi_link`）。
-    #[cfg(not(feature = "bench-servo-test-17"))]
     let mut pi_link = PiLink::new(servo_path::product(), health.uptime_ms());
     // debug consoleの読み取り（`crate::debug_motion`。`debug-motion-19`付きのbuildだけ）。
     #[cfg(feature = "debug-motion-19")]
@@ -1013,9 +927,7 @@ fn main() {
         product_wdt.feed();
         let now = health.uptime_ms();
         // 制御周期の期限が来たときだけ`tick`する。`LimitedServo`が無い間は何もしない（`PiLink::tick_servo`）。
-        #[cfg(not(feature = "bench-servo-test-17"))]
         pi_link.check_link(now);
-        #[cfg(not(feature = "bench-servo-test-17"))]
         pi_link.tick_servo(now);
         // debug consoleの行を、Pi由来と同じ`MotionDispatch`へ渡す（`PiLink::on_debug_line`）。
         #[cfg(feature = "debug-motion-19")]
@@ -1052,10 +964,7 @@ fn main() {
         }
 
         if now >= next_snapshot {
-            #[cfg(not(feature = "bench-servo-test-17"))]
             let limiter = pi_link.servo_counters();
-            #[cfg(feature = "bench-servo-test-17")]
-            let limiter = None;
             emit_health_snapshot(&mut health, now, limiter);
             #[cfg(feature = "mem-probe-23")]
             mem_probe::log(now);
@@ -1218,22 +1127,12 @@ fn main() {
         }
 
         // 期限を積み直した後の時刻で残りを測る。log の所要時間を待ち時間から差し引く。
-        #[cfg_attr(
-            all(
-                feature = "bench-servo-test-17",
-                not(feature = "bringup-display-13"),
-                not(feature = "bringup-led-514")
-            ),
-            allow(unused_mut)
-        )]
         let mut until = next_heartbeat.min(next_snapshot);
         // `tick`の期限（制御周期）。待ちはこの下のUART read timeoutで行い、blockingしない。
-        #[cfg(not(feature = "bench-servo-test-17"))]
         if let Some(deadline) = pi_link.next_servo_deadline_ms() {
             until = until.min(deadline);
         }
         // Piからの受信が途切れたと判定する時刻。
-        #[cfg(not(feature = "bench-servo-test-17"))]
         if let Some(deadline) = pi_link.next_link_deadline_ms() {
             until = until.min(deadline);
         }
@@ -1301,16 +1200,11 @@ fn main() {
                 leds.pulse_react(now_led);
             }
             // 白は、Piからの受信の見張りが生きている間は点灯、それ以外は点滅（`crate::led`）。
-            // Pi linkを持たないbuild（`bench-servo-test-17`）は点滅だけになる。
-            #[cfg(not(feature = "bench-servo-test-17"))]
             let link_up = pi_link.link_alive(now_led);
-            #[cfg(feature = "bench-servo-test-17")]
-            let link_up = false;
             leds.update(led_start_ms, now_led, link_up);
             if let Some(deadline) = leds.next_deadline_ms(led_start_ms, now_led, link_up) {
                 until = until.min(deadline);
             }
-            #[cfg(not(feature = "bench-servo-test-17"))]
             if let Some(deadline) = pi_link.link_alive_until_ms(now_led) {
                 until = until.min(deadline);
             }
@@ -1320,7 +1214,7 @@ fn main() {
         // timeoutいっぱいまで待たず即座に戻る（`config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`の
         // doc「容量の根拠」参照）ため、busy-waitにならずACK受信への反応latencyも下がる。
         //
-        // **必ず1 ms以上を渡す**（`sleep_ms_until`と同じ理由）。LCDのbring-upの描く段は、締切を
+        // **必ず1 ms以上を渡す**。LCDのbring-upの描く段は、締切を
         // 「すぐ」として返す（`crate::display_test::DisplayBringup::next_deadline_ms`）。0 tickの
         // `read`はdataが無ければyieldせずに戻るため、帯を続けて描く間、優先度の低いIDLE taskが
         // 回らず、Task Watchdog Timerの前提を壊す。1 msは`TickType::new_millis`（esp-idf-hal
@@ -1328,7 +1222,6 @@ fn main() {
         // debug profile）では1 tick＝10 msになる。1 tickのblockは次のtickの割り込みで解けるため、
         // 実際の待ちは0〜10 msであり、dataが届けばそれより早く戻る。ring bufferにdataが残っている間は
         // `read`がblockせずに戻るため、その周は下の`post_read_yield_ms`で譲る。
-        #[cfg(not(feature = "bench-servo-test-17"))]
         {
             drain_uart_events(&uart, &mut health);
             let now2 = health.uptime_ms();
@@ -1380,8 +1273,6 @@ fn main() {
                 FreeRtos::delay_ms(ms);
             }
         }
-        #[cfg(feature = "bench-servo-test-17")]
-        sleep_ms_until(until, health.uptime_ms());
     }
 }
 
@@ -1391,16 +1282,12 @@ fn main() {
 /// `read`はdataがあると最初の`NON_BLOCK`の読みで戻り、blockしない。dataが無い周は、timeout
 /// （1 tick以上）のblockで既に譲っている。**譲るときは必ず1 ms以上を返す**（`delay_ms(0)`の
 /// `vTaskDelay(0)`は同じ優先度以上のtaskにしか譲らず、優先度の低いIDLE taskは回らない。
-/// `sleep_ms_until`と同じ理由）。1 msは1 tickへ切り上がる
+/// 回らないとTask Watchdog Timerの前提が崩れる）。1 msは1 tickへ切り上がる
 /// （`CONFIG_FREERTOS_HZ=100`では10 ms）ため、値は新しく置かず、1 tickに任せる。
 ///
 /// firmware crateは`harness = false`でhostのtestを持たない。この関数の性質は、下の定数式が
 /// build時に確かめる（満たさなければ、このfirmwareはcompileできない）。
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 const fn post_read_yield_ms(read_bytes: usize) -> Option<u32> {
     if read_bytes > 0 {
         Some(1)
@@ -1409,11 +1296,7 @@ const fn post_read_yield_ms(read_bytes: usize) -> Option<u32> {
     }
 }
 
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 const _: () = {
     // dataが無い周は、既にblockしているので譲らない。
     assert!(post_read_yield_ms(0).is_none());
@@ -1450,11 +1333,7 @@ const _: () = {
 /// できるまでbyteをhardware FIFOに残す**（ESP-IDF v5.5.3 `esp_driver_uart/src/uart.c`の
 /// `rx_buffer_full_flg`）。FIFOも溢れたbyteは失われる。どちらの場合も、行が壊れれば
 /// `crate::pi_link::PiLink::on_bytes`が壊れた行として捨てる。
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 fn drain_uart_events(uart: &UartDriver<'_>, health: &mut Health) {
     let Some(queue) = uart.event_queue() else {
         return;
@@ -1476,21 +1355,11 @@ fn drain_uart_events(uart: &UartDriver<'_>, health: &mut Health) {
     }
 }
 
-/// NVS namespace。`bench17`（`run_servo_bench_test`が使うnamespace）とは別の名前にする。
-/// 用途が異なるnamespaceを共有すると、片方のkey追加がもう片方の`erase_all`等を
-/// 誤って巻き込みうる。
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+/// `sid`を保存するNVS namespace。
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 const SID_NVS_NAMESPACE: &str = "pi_session";
 /// 次回起動が使う`sid`をこのkeyへ保存する。
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 const SID_NVS_KEY_NEXT: &str = "next_sid";
 
 /// 起動のたびに新しい`sid`を選ぶ（`PROTO-TBD-011`のうち`sid`の生成方法に
@@ -1534,10 +1403,6 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// 人がflash全体を消去した場合も同じ結果になる。**したがって「commitが
 /// 成功する限り再利用しない」だけでは正しくない。**
 ///
-/// この消去は`run_servo_bench_test`の単発latch（namespace `bench17`）も消す。
-/// servoの安全に関わる性質であり、正本は`docs/hardware/servo-safety-limits.md`の
-/// `初回動作の実行手順`の`再武装`stepである（ここへ書き写さない）。
-///
 /// ESP32は`sid`を選び直さない。Piは前のESP32の`sid`と違う`sid`を見たら終了し、起こし直される（仕様の「ESP32が再起動した場合」）ため、
 /// counterが`0`から数え直されても、選び直しを要する衝突にはならない。
 ///
@@ -1551,11 +1416,7 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// 満たさないまま`boot`を送る。エラーは`log::error!`で分類し、UART0（USB）の
 /// debug logへ出る。
 /// counterは持たない（`health.rs`のmodule doc）。
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 fn generate_sid(health: &Health) -> u32 {
     use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs};
 
@@ -1591,8 +1452,7 @@ fn generate_sid(health: &Health) -> u32 {
     // 逆に衝突を作り込む。
     let sid = previous.wrapping_add(1);
 
-    // **実際に返す前にcommitする。**`run_servo_bench_test`の「実際に動かす前に
-    // latchをcommitする」と同じ順序（module doc参照）。
+    // **実際に返す前にcommitする。**
     if let Err(err) = nvs.set_u32(SID_NVS_KEY_NEXT, sid) {
         log::error!("sid_nvs_set_failed error={err}");
         return sid_from_uptime(health.uptime_ms());
@@ -1603,11 +1463,7 @@ fn generate_sid(health: &Health) -> u32 {
 
 /// [`generate_sid`]のNVS不使用時の縮退経路が使う。`ts_ms`（`u64`）を`sid`（`u32`）へ
 /// 切り詰める（下位32 bit）。**非衝突を主張しない**（[`generate_sid`]のdoc参照）。
-#[cfg(not(any(
-    feature = "bench-servo-test-17",
-    feature = "bench-servo-calib-18",
-    feature = "bench-wdt-711"
-)))]
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 const fn sid_from_uptime(ts_ms: u64) -> u32 {
     ts_ms as u32
 }
@@ -2054,186 +1910,6 @@ fn run_i2c_bringup(
         #[cfg(feature = "env-sample-16")]
         env_id,
     })
-}
-
-/// `SERVO-01`（SG90）の単発bench試験。
-/// `bench-servo-test-17` feature付きbuildだけがこの関数を呼ぶ。承認の状態は
-/// [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
-/// `承認の状態`節が正本（ここへ再掲しない）。
-///
-/// # NVSによる単発latch
-///
-/// この関数はESP32起動のたびに呼ばれる。**起動だけでは動かさない。**latchが立っていなければ、
-/// 人間がUART0のconsoleへ[`BENCH_CONFIRM_TOKEN`]を入力して改行するまで待つ
-/// （[`wait_for_bench_confirmation`]）。書き込みの後のreset、記録用の読み取りがportを開いたときの
-/// DTR／RTSのreset、brownout resetなど、人間が意図しない起動では動かない。
-/// 確認を受けた後、**実際にPWMで動かす前に**NVSへ実行済みflagをcommitする
-/// （`EspNvs::set_u8`。`unsafe`は増やさない）。commit済みなら次回起動時にskipする。
-/// flagのcommit自体に失敗した場合はservoを動かさずに抜ける（誤判定を避けるため
-/// 動かさない側へ倒す）。再武装（NVS消去して再実行）には改めて承認が要る
-/// （[servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
-/// `再武装`step参照）。
-///
-/// 確認の入力を待つ間と`config::SERVO_BENCH_TEST_ARM_DELAY_MS`の間、heartbeatは出ない。人間は
-/// `servo_bench_test_waiting_for_confirmation`／`servo_bench_test_arm_delay_start`等のlogで状況を判断する。
-///
-/// 既存の`bench-servo-test-17`単独では、規約上の中央から
-/// `config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`だけ+側の角度を1回指令する。
-/// `bench-servo-90-17`では指令角だけを規約上の中央にする。
-/// どちらも`config::SERVO_BENCH_TEST_EXPOSURE_MS`を挟んでdutyを0へ戻す。
-#[cfg(feature = "bench-servo-test-17")]
-fn run_servo_bench_test(
-    timer0: esp_idf_svc::hal::ledc::TIMER0<'static>,
-    channel0: esp_idf_svc::hal::ledc::CHANNEL0<'static>,
-    pin: impl OutputPin + 'static,
-) {
-    use crate::servo::Sg90;
-    use esp_idf_svc::nvs::{EspDefaultNvsPartition, EspNvs};
-
-    const NVS_NAMESPACE: &str = "bench17";
-    const NVS_KEY_RAN: &str = "ran";
-
-    let nvs_partition = match EspDefaultNvsPartition::take() {
-        Ok(partition) => partition,
-        Err(err) => {
-            log::error!("servo_bench_test_nvs_partition_failed error={err}");
-            return;
-        }
-    };
-    let nvs = match EspNvs::new(nvs_partition, NVS_NAMESPACE, true) {
-        Ok(nvs) => nvs,
-        Err(err) => {
-            log::error!("servo_bench_test_nvs_open_failed error={err}");
-            return;
-        }
-    };
-
-    match nvs.get_u8(NVS_KEY_RAN) {
-        Ok(Some(1)) => {
-            log::warn!(
-                "servo_bench_test_skipped_already_ran reason=nvs_latch_set. \
-                 このESP32は既に本試験を1回実行済みである（reset後の再実行を防ぐ）。\
-                 改めて承認を得てNVSを消去するまで再実行しない"
-            );
-            return;
-        }
-        Ok(_) => {}
-        Err(err) => {
-            log::error!("servo_bench_test_nvs_get_failed error={err}");
-            return;
-        }
-    }
-
-    // 人間の明示の確認を待つ。確認の前にresetされても、latchは消費されず、次の起動でも待つ。
-    if !wait_for_bench_confirmation() {
-        return;
-    }
-
-    // **実際に動かす前にlatchをcommitする。**動作中・動作直後のbrownout resetでも
-    // 次回起動でこのflagが読め、再実行しない（module doc「NVSによる単発latch」参照）。
-    if let Err(err) = nvs.set_u8(NVS_KEY_RAN, 1) {
-        log::error!("servo_bench_test_nvs_set_failed error={err}");
-        return;
-    }
-    log::info!("servo_bench_test_nvs_latch_set");
-
-    log::info!(
-        "servo_bench_test_arm_delay_start ms={}",
-        config::SERVO_BENCH_TEST_ARM_DELAY_MS
-    );
-    FreeRtos::delay_ms(config::SERVO_BENCH_TEST_ARM_DELAY_MS);
-    log::info!("servo_bench_test_arm_delay_done");
-
-    let mut servo = match Sg90::new(timer0, channel0, pin) {
-        Ok(servo) => servo,
-        Err(err) => {
-            log::error!("servo_bench_test_new_failed error={err}");
-            return;
-        }
-    };
-
-    #[cfg(not(feature = "bench-servo-90-17"))]
-    let target_deg =
-        config::SERVO_ANGLE_CONVENTION_NEUTRAL_DEG + config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG;
-    #[cfg(feature = "bench-servo-90-17")]
-    let target_deg = config::SERVO_ANGLE_CONVENTION_NEUTRAL_DEG;
-    match servo.move_to_angle_once(target_deg) {
-        Ok(()) => log::info!("servo_bench_test_move target_deg={target_deg}"),
-        Err(err) => log::error!("servo_bench_test_move_failed error={err}"),
-    }
-
-    // 露出時間の技術的な最小化。「この秒数まで安全」の主張ではない（定数doc参照）。
-    FreeRtos::delay_ms(config::SERVO_BENCH_TEST_EXPOSURE_MS);
-
-    match servo.stop() {
-        Ok(()) => log::info!("servo_bench_test_stop"),
-        Err(err) => log::error!("servo_bench_test_stop_failed error={err}"),
-    }
-}
-
-/// `bench-servo-test-17`で、人間がUART0のconsoleへ入力してservoの動作を確かめる語。
-/// 秘密ではない。誤って改行だけ・別の語を送っても動かないよう、完全一致だけを受ける。
-#[cfg(feature = "bench-servo-test-17")]
-const BENCH_CONFIRM_TOKEN: &str = "GO17";
-
-/// [`BENCH_CONFIRM_TOKEN`]の長さを超える入力行を捨てる上限（byte）。
-#[cfg(feature = "bench-servo-test-17")]
-const BENCH_CONFIRM_MAX_LINE: usize = 16;
-
-/// UART0のconsole（stdin）から1行ずつ読み、[`BENCH_CONFIRM_TOKEN`]と完全一致した行を
-/// 受けたら`true`を返す。一致しない行は捨てて待ち続ける。読み取りの失敗（データが無い場合を除く）は
-/// `false`を返し、servoを動かさない側へ倒す。
-///
-/// 期限は置かない（人間が入力するまで、servoへ信号を出さずに待つ）。データが無いときは
-/// `FreeRtos::delay_ms`でtaskを譲る。
-#[cfg(feature = "bench-servo-test-17")]
-fn wait_for_bench_confirmation() -> bool {
-    use std::io::{ErrorKind, Read};
-
-    log::warn!(
-        "servo_bench_test_waiting_for_confirmation token={BENCH_CONFIRM_TOKEN}. \
-         servo電源を入れ、立ち会いを確かめてから、このconsoleへ{BENCH_CONFIRM_TOKEN}と入力して改行する"
-    );
-    let mut stdin = std::io::stdin();
-    let mut line: Vec<u8> = Vec::with_capacity(BENCH_CONFIRM_MAX_LINE);
-    let mut overflowed = false;
-    let mut byte = [0_u8; 1];
-    loop {
-        match stdin.read(&mut byte) {
-            Ok(1) => match byte[0] {
-                b'\r' | b'\n' => {
-                    if overflowed {
-                        log::warn!("servo_bench_test_confirmation_rejected reason=too_long");
-                    } else if line == BENCH_CONFIRM_TOKEN.as_bytes() {
-                        log::info!("servo_bench_test_confirmed");
-                        return true;
-                    } else if !line.is_empty() {
-                        log::warn!(
-                            "servo_bench_test_confirmation_rejected reason=mismatch len={}",
-                            line.len()
-                        );
-                    }
-                    line.clear();
-                    overflowed = false;
-                }
-                other => {
-                    if line.len() < BENCH_CONFIRM_MAX_LINE {
-                        line.push(other);
-                    } else {
-                        overflowed = true;
-                    }
-                }
-            },
-            Ok(_) => FreeRtos::delay_ms(20),
-            Err(err) if matches!(err.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => {
-                FreeRtos::delay_ms(20);
-            }
-            Err(err) => {
-                log::error!("servo_bench_test_console_read_failed error={err}");
-                return false;
-            }
-        }
-    }
 }
 
 /// Health snapshot を 1 行の JSON として log へ出す。
