@@ -10,9 +10,9 @@
 1. **build は `no-touch-487` を単独で付けた製品 build。**ESP32 Flash／HIL profile の**実機 Linux**で書き込む（[Machine Profiles](../toolchains/machine-profiles.md)。
    コマンドは[検証済みコマンド](../toolchains/verified-commands.md)）。起動 log に `servo=not_driven` が出ることを確かめる。
 2. **サーボは接続しない**（plug を抜く）。`PSU-BENCH-01` は電源プラグを抜いたままにする。ESP32 は端末の USB から給電する（電流は測らない）。
-3. **この build は、そのままでは通電しない。**次をすべて満たす。正本は [Power Budget](../hardware/power-budget.md) の `touchを読まない製品build（no-touch-487）の通電の条件` と、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方) の「値の決め方」である。
-   - 所有者が1件ごとに受け入れた通電（「値の決め方」）を、通電の前に得る。`DISP-01` 追加接続の手順の条件(7)の承認は、それとは別に要る。
-   - `T_CS` を挿した配線に限る。挿さない配線は、受け入れの対象にならない。EXP-065 の配線が `T_CS` を挿したものかは記録に無く、確かめていない。通電の前に目視し、挿していなければ窓を始めない。
+3. **この build は、次をすべて満たすときだけ通電する。**正本は [Power Budget](../hardware/power-budget.md) の `touchを読まない製品build（no-touch-487）の通電の条件` である。
+   - `DISP-01` 追加接続の手順の条件(7)の承認を、通電の前に得る。
+   - touch の5本を挿した配線に限る。EXP-065 の配線が `T_CS` を挿したものかは記録に無く、確かめていない。通電の前に目視し、挿していなければ窓を始めない。
    - この窓で足す操作（EN ボタン、信号線の抜き差し、USB の抜き差し、センサーの線の抜き差し）を、承認の問いに含める。
    - **意図的な fault injection と回路変更後の試験は、人間が立ち会い、電源を遮断できる状態で行う**（Hardware Safety Policy §7）。
 4. **Pi link をつなぐ試験として、所有者の承認が窓ごとに別に要る**（[GPIO Assignment](../hardware/gpio-assignment.md) の `信号線をつないでよい条件` の 3）。**この runbook は承認の代わりにならない。**
