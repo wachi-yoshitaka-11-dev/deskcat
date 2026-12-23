@@ -193,7 +193,7 @@ Pull Requestを作る前に、作業者が次を行う。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない（公開しない中身を含む指摘も、作業者が見る前に公開の行に投稿するため）。
 - **人間の承認は、作った人ではなく変更の中身で決める。**
   - [慎重に扱う path](#慎重に扱う-path)：必ず所有者が承認する。加えてCodeRabbitの`full review`が要る。
-  - `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`.claude/`、`scripts/hooks/`、`.githooks/`、`scripts/lib/`、`scripts/check_publication.py`、`scripts/precommit_lint.py`、`scripts/review_coverage.py`：版ごとに所有者が承認する。次の文書だけの変更の扱いも、下の例外も当てない。
+  - `AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`、`SECURITY.md`、`.claude/`、`scripts/hooks/`、`.githooks/`、`scripts/lib/`、`scripts/check_publication.py`、`scripts/precommit_lint.py`、`scripts/review_coverage.py`：版ごとに所有者が承認する。次の文書だけの変更の扱いも、下の例外も当てない。
   - それ以外の、文書や言葉だけの変更：自動のレビューとセキュリティの確認が通れば要らない。
   - それ以外：所有者が承認する。AIに作らせたPull Requestでは、作らせた人が承認する。
 - AIの承認は人間の承認に数えない。**承認は、そのcommitにだけ効く。**新しいcommitが入ったら承認し直す。承認するcommitのSHAを書いたPull Requestのコメントで残す。
@@ -295,7 +295,7 @@ gh pr view <N> --json headRefOid --jq .headRefOid
 
 ### Merge方式
 
-`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、別のshellを通す形、fileから読ませたquery、GitHubの画面からのmergeには出ず、必ず人に届くとは確かめていない。
+`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、別のshellを通す形、fileから読ませたquery、GitHubの画面からのmergeには出ず、必ず人に届くとは確かめていない。画面を避けるために、これらの経路を使わない。
 
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
