@@ -88,7 +88,7 @@ ESP32 の `status.protocol` の counter は、**今の firmware では増えな�
 
 ### 手順 1: 基線
 
-1. 承認を確認し、サーボの plug が抜けていることと、`T_CS` が挿さっていること（前提 3）を目視する。
+1. 承認を確認し、サーボの plug が抜けていることと、touch の5本が挿さっていること（前提 3）を目視する。
 2. 両方の電源を入れてから信号線をつなぐ（`信号線をつないでよい条件` の 2、6）。
 3. ESP32 が `reset_reason=power_on` と `servo=not_driven` を出し、`deskcatd` が session を確立し、B3 を叩いて
    `tapped_received` が出ることを確かめる。**ここで 5 分、log を取る**（基線の health 行：`overrun_ticks`、
