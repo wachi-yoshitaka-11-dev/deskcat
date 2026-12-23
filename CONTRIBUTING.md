@@ -119,6 +119,7 @@ branch名は`<種類>/<issue>-<short-name>`（`feature`・`fix`・`docs`・`chor
 ### Rust
 
 - 依存とtoolchainのversionの互換性を現在の公式文書で確認し、applicationのlockfileを維持する。
+- 保守対象のコードではwarningをfailureとして扱う。
 - 単位、ID、状態、検証済みの値を型で区別する。
 - real-timeまたは長時間動作するpathでは、上限のないallocationを避ける。
 
