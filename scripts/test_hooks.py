@@ -5656,20 +5656,6 @@ class HookPayloadShapeTests(unittest.TestCase):
                                      f"{Path(script).name} が止めてしまった")
 
 
-class ReviewerAgentToolsTests(unittest.TestCase):
-    """**レビュー役の subagent は Bash を持たない。**読み取り専用を tools で絞る（#813、#814 の作業4）。"""
-
-    def test_reviewer_agent_has_no_bash(self):
-        text = (REPO_ROOT_FOR_TEMPLATES / ".claude" / "agents" / "fresh-context-reviewer.md").read_text(
-            encoding="utf-8")
-        front = text[4:text.index("\n---\n", 4) + 1]
-        tools = [line for line in front.splitlines() if line.startswith("tools:")]
-        self.assertEqual(len(tools), 1, "tools の行が1つでない")
-        names = [name.strip() for name in tools[0][len("tools:"):].split(",")]
-        self.assertEqual(sorted(names), ["Glob", "Grep", "Read"])
-        self.assertNotIn("hooks:", front)
-
-
 class SourceCompileWarningTests(unittest.TestCase):
     """**hooksに限らず、`git ls-files`の全`.py`を対象にする。**"""
 

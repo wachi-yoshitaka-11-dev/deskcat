@@ -80,7 +80,7 @@ Closes #
 手順は[自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)と[Pull Requestのレビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-requestのレビュー)に従う。
 
 - [ ] build・test・lintを走らせ、その出力を「検証」に示した
-- [ ] `/code-review`（effortを指定し、`--max-findings all`を付けた）か`fresh-context-reviewer`で差分をレビューした
+- [ ] `/code-review`（effortを指定し、`--max-findings all`を付けた）で差分をレビューした
 - [ ] `/security-review`を走らせた
 - [ ] [慎重に扱う path](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#慎重に扱う-path)に触れる場合は、CodeRabbitに`full review`で依頼した（触れない場合は「触れない」と書く）
 
