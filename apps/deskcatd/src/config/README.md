@@ -1,7 +1,7 @@
 # `deskcatd`の`config`
 
 `apps/deskcatd`のmoduleである。
-型付き設定のparseと検証の基盤を持つ。**`deskcatd`のほかのmoduleは、まだこれを使っていない。**
+型付き設定のparseと検証の基盤を持つ。
 
 責務:
 

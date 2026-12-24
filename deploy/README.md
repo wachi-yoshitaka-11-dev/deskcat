@@ -37,16 +37,15 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 
 キーの扱い：
 
-- 元のキーは、Piの`/etc/deskcatd/anthropic-api-key`へroot所有・mode `0600`で置く。fileが無ければ、`deskcatd`はクラウドの経路を使わずに起動する。
+- 元のキーは、Piの`/etc/deskcatd/anthropic-api-key`へroot所有・mode `0600`で置く。
 - **キーの値を、unit、環境file、CLI引数、log、repository、IssueやPRに書かない。**
 - 漏洩が疑われる場合は、クラウド経路を無効にし、その専用キーをAnthropic側で失効させて、Workspaceの使用量を確認する。再発行後も、Workspaceのscopeと月額上限を確認してからPiへ置き直す。
 - 予算の記録は`/var/lib/deskcatd`へ保存する。読書きに失敗した場合はクラウドへ送らず、ローカル独り言を使う。
 
 ## 未確認
 
-- PiとESP32を同時に入れて、`deskcatd`が自動でESP32とつながること
 - update（新しいbuildへの入れ替え）の手順
 - logとrestartの方針（unitの値以外）、`failed`の自動の復帰が要るか
-- `deskcatd`の長時間の運転と、unitの値（portとbaudを除く。`RestartSec`、`StartLimitBurst`、`--startup-deadline-ms`など）が適切であること。どれも暫定で、根拠は無い
+- `deskcatd`の長時間の運転と、`systemd/deskcatd.service`のコメントに在る物（同時に電源を入れたときの自動接続、根拠の無い暫定の値）
 
 実行file、path、実行user、service動作が確定する前に、install・update用のscriptを作成しない。

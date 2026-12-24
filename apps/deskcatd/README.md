@@ -5,7 +5,7 @@ Raspberry Pi Zero W（V1.1）向けのRustサービスである。ESP32とのシ
 - Pi上のtoolchainの状態：[Raspberry Pi開発端末Setup](../../docs/runbooks/raspberry-pi-development-machine-setup.md)（targetを実機で確定したことを指し、`deskcatd`の動作の検証ではない）
 - Pi上で検証済みのcommandと範囲：[検証済みコマンド](../../docs/toolchains/verified-commands.md#raspberry-pi)
 - 導入と運用：[deploy/README.md](../../deploy/README.md)
-- 終了の規則は`src/daemon.rs`、引数は`src/cli.rs`（`--help`）が持つ。必須の引数は既定値を持たない。
+- 終了の規則は`src/daemon.rs`、引数は`src/cli.rs`（`--help`）が持つ。
 
 | module | 責務 |
 |---|---|
@@ -15,7 +15,7 @@ Raspberry Pi Zero W（V1.1）向けのRustサービスである。ESP32とのシ
 
 ## 独り言
 
-`--speech-min-interval-ms`と`--speech-duration-ms`を両方指定した場合に限り、`domain`の固定文候補を`show_text`で送る。最短間隔と表示時間の運用値は未確定で、systemdのunitには指定していない（既定はoff）。
+最短間隔と表示時間の運用値は未確定である。有効化は[deploy/README.md](../../deploy/README.md#独り言とクラウドの有効化)が持つ。
 
 ## 実機確認用の引数
 
