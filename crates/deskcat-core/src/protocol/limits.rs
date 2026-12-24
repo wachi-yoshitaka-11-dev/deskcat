@@ -79,6 +79,9 @@ pub const MAX_DETAIL_BYTES: usize = 128;
 /// （`tests/protocol_limits.rs`の`known_state_names_fit_in_the_limit`が検査する）。
 pub const MAX_STATE_NAME_BYTES: usize = 16;
 
+/// `servo_fault.reason`のbyte上限。`status`のstate名と同じ長さにそろえた。
+pub const MAX_FAULT_REASON_BYTES: usize = 16;
+
 /// `show_text.text`のbyte上限。
 ///
 /// **行長から計算した値であり、表示の都合で決めた値ではない。**escapeが起きない文字で

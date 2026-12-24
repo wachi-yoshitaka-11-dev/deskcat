@@ -19,7 +19,7 @@
 //! ESP32は再起動していないので`sid`は変わらず、新しいPi processは`hello`のACKからその`sid`を知る。仕様の「Piが再起動した場合」）。
 //! **Pi自身のprocessの再起動**は、仕様の「Piが再起動した場合」の手順であり、「Envelope」は「protocolはその再起動の
 //! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32は新しいPi sessionへ遷移し、ESP32の起動後に
-//! 出力の口が一度でもmotionを受けていたならservoの出力を止める。止めた後は、ESP32を起動し直すまでmotionを受けない**
+//! 出力の口が一度でもmotionを始めていたならservoの出力を止める。止めた後は、ESP32を起動し直すまでmotionを受けない**
 //! （仕様の「Piが再起動した場合」の手順2〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
 //! 待ちの状態が重なる組み合わせを持たない（2b-iの自己レビューで、この組み合わせから欠陥が続けて出た）。
 //!
@@ -244,6 +244,8 @@ pub struct DaemonCounters {
     pub tapped_received: u64,
     /// 現在のESP32 sessionから受理した`shaken` event。`Companion`を使わないときも数える。
     pub shaken_received: u64,
+    /// 現在のESP32 sessionから受理した`servo_fault` event。記録するだけで、表情も首振りの要求も変えない。
+    pub servo_faults_received: u64,
     /// 送信queueへ入れた`show_text`（再送を除く）。
     pub show_text_sent: u64,
     /// `show_text`の受理ACK。
@@ -677,6 +679,19 @@ impl Daemon {
                         frame.envelope.ts_ms,
                         now_ms,
                         self.counters.tapped_received
+                    );
+                }
+                if let Message::ServoFault(fault) = &frame.message {
+                    self.counters.servo_faults_received =
+                        self.counters.servo_faults_received.saturating_add(1);
+                    log::warn!(
+                        "servo_fault_received reason={:?} sid={} id={} esp_ts_ms={} pi_uptime_ms={} total={}",
+                        fault.reason,
+                        frame.envelope.sid,
+                        frame.envelope.id,
+                        frame.envelope.ts_ms,
+                        now_ms,
+                        self.counters.servo_faults_received
                     );
                 }
                 if let Message::Environment(environment) = &frame.message {

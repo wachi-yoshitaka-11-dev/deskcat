@@ -73,6 +73,7 @@ use std::time::{Duration, Instant};
 
 use std::rc::Rc;
 
+use deskcat_core::safety::Touch;
 use deskcat_core::sensor::touch::{
     decode_12bit, frame, Channel, Sample, TouchConfig, TouchEvent, TouchTracker, FRAME_LEN,
     REFERENCE_OFF_FRAME,
@@ -106,7 +107,7 @@ const MARK_IDLE_SLEEP_MS: u64 = 20;
 const MARK_THREAD_STACK_BYTES: usize = 6144;
 
 /// 製品 build の撫での判定（[`StrokeDetector`]）に渡す値。**MVP の値として採った。**
-/// 触覚の感度は安全要件の 5 項目に効かない（外れても誤検出か見逃しになるだけで、何も壊れない。`deskcat_core::sensor::touch` の module doc）。値の置き場はここで、`deskcat_core::sensor::touch` は値を持たない。
+/// 触覚の感度は安全要件の 5 項目に効かない（ただし、触れている間は首を動かさない判定にも使う。`deskcat_core::sensor::touch` の module doc）。値の置き場はここで、`deskcat_core::sensor::touch` は値を持たない。
 ///
 /// `pressure` には `Z1` の raw 値をそのまま使う。根拠は `EXP-038` と `EXP-041`（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>）の観測である：`EXP-038` の idle の `z1` は
 /// 0〜69（A・C の窓）、`irq_low=1` の塊 9 個のうち 8 個の `z1` は 213 以上で、残る 1 個は 1 sample で `z1`=2（`x`=0、`y`=4095）だった。`EXP-041` の五点の `z1` の中央値は 342〜2251。
@@ -133,6 +134,9 @@ pub const STROKE_TRAVEL: u32 = 600;
 /// 接触の始まりの側は、この値ではなく`deskcat_core::sensor::tap::TAP_CONFIRM_MS`の保留が受ける（接触が「触れた」と判定される前の10〜260 msのtap）。
 /// **値は、製品buildを書き込む実機の窓で、離れた後のtapの遅れを数えてから詰める。**
 pub const TAP_HOLDOFF_AFTER_RELEASE_MS: u64 = 3000;
+
+/// IC が答えなくなった・戻ったの log を出す間隔の下限（ms）。log の量を抑えるだけの一般値である。
+const SILENCE_LOG_INTERVAL_MS: u64 = 1000;
 
 /// 製品 build（[`StrokeDetector`]）が 1 poll で変換するチャネルの並び（`X`、`Y`、`Z1`）。[`StrokeDetector::read_sample`] はこの並びを loop で
 /// 変換し、製品 build で `convert` を呼ぶのはそこだけである。下の assert は、この並びの長さを 1 poll の変換の数として数える。
@@ -486,6 +490,17 @@ pub struct StrokeDetector {
     next_poll_ms: u64,
     consecutive_errors: u32,
     enabled: bool,
+    /// 直前の読み出しに IC が答えたか（`Sample::is_silent` でない）。まだ読んでいないか、SPI が失敗したら `false`。
+    last_read_answered: bool,
+    /// 直前に読んだ（失敗を含む）時刻。
+    last_read_at_ms: u64,
+    /// IC が答えない状態が続いているか（SPI の失敗では変えない）。
+    silent: bool,
+    /// 最後に log へ出した `silent` と、次に出してよい時刻。
+    logged_silent: bool,
+    next_silence_log_ms: u64,
+    /// IC が答えなくなった回数。
+    silences: u32,
     /// 触れたと判定した poll の時刻。接触していなければ `None`。
     pressed_at_ms: Option<u64>,
     /// 接触が終わった（離れた、またはSPIの失敗で状態を捨てた）poll の時刻。まだ一度も離れていなければ `None`。
@@ -516,6 +531,12 @@ impl StrokeDetector {
             next_poll_ms: now_ms,
             consecutive_errors: 0,
             enabled: true,
+            last_read_answered: false,
+            last_read_at_ms: now_ms,
+            silent: false,
+            logged_silent: false,
+            next_silence_log_ms: now_ms,
+            silences: 0,
             pressed_at_ms: None,
             released_at_ms: None,
             spi_errors: 0,
@@ -541,12 +562,27 @@ impl StrokeDetector {
         )
     }
 
+    /// 首を動かしてよいかの判定に渡す、今の接触の状態。**軽く触れた手は、今のしきい値（[`STROKE_CONFIG`]）でも「触れていない」になりうる。**
+    pub fn touch(&self) -> Touch {
+        Touch::from_detection(
+            self.enabled,
+            self.last_read_answered,
+            self.tracker.may_be_touching(),
+        )
+    }
+
+    /// [`StrokeDetector::touch`]の元になった読みの時刻（ms）。
+    pub const fn last_read_at_ms(&self) -> u64 {
+        self.last_read_at_ms
+    }
+
     /// 時刻に達していれば 1 sample 読む。**`head_touched` を送るべきなら、接触の始まりからの時間（ms）を返す。**
     pub fn poll(&mut self, now_ms: u64, session_established: bool) -> Option<u32> {
         if !self.enabled || now_ms < self.next_poll_ms {
             return None;
         }
         self.next_poll_ms = now_ms + POLL_INTERVAL_MS;
+        self.last_read_at_ms = now_ms;
         let sample = match self.read_sample() {
             Ok(sample) => sample,
             Err(err) => {
@@ -555,6 +591,7 @@ impl StrokeDetector {
             }
         };
         self.consecutive_errors = 0;
+        self.note_answer(!sample.is_silent(), now_ms);
         match self.tracker.update(sample)? {
             TouchEvent::Pressed { x, y } => {
                 self.pressed_at_ms = Some(now_ms);
@@ -595,6 +632,28 @@ impl StrokeDetector {
         }
     }
 
+    /// IC が答えたかを覚え、答えなくなったときと戻ったときに log へ出す。接触不良で行き来しても、log は
+    /// [`SILENCE_LOG_INTERVAL_MS`] に 1 行までとし、回数は全部数える。
+    fn note_answer(&mut self, answered: bool, now_ms: u64) {
+        self.last_read_answered = answered;
+        if self.silent == answered {
+            self.silent = !answered;
+            if self.silent {
+                self.silences = self.silences.saturating_add(1);
+            }
+        }
+        if self.silent == self.logged_silent || now_ms < self.next_silence_log_ms {
+            return;
+        }
+        self.logged_silent = self.silent;
+        self.next_silence_log_ms = now_ms.saturating_add(SILENCE_LOG_INTERVAL_MS);
+        if self.silent {
+            log::error!("touch_fault kind=silent count={}", self.silences);
+        } else {
+            log::info!("touch_answered_again silences={}", self.silences);
+        }
+    }
+
     /// [`STROKE_CHANNELS`] の順に 1 回ずつ変換する。**製品 build で `convert` を呼ぶのはこの loop だけである**（変換の数は
     /// [`STROKE_CONVERSIONS_PER_POLL`]。compile 時の assert が見る数と同じ）。失敗した変換で止め、残りは変換しない。
     fn read_sample(&mut self) -> Result<Sample, EspError> {
@@ -611,6 +670,7 @@ impl StrokeDetector {
     fn on_spi_error(&mut self, err: &EspError, now_ms: u64) {
         self.spi_errors = self.spi_errors.saturating_add(1);
         self.consecutive_errors += 1;
+        self.last_read_answered = false;
         if self.tracker.is_touching() {
             self.released_at_ms = Some(now_ms);
         }

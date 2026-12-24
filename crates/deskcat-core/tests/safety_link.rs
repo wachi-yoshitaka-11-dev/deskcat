@@ -139,6 +139,7 @@ impl Drive for FakeDrive {
     fn tick(&mut self) -> Result<Option<Applied>, ()> {
         Ok(None)
     }
+    fn discard_held(&mut self) {}
     fn stop(&mut self) -> Result<(), ()> {
         self.stops += 1;
         self.stopped = true;

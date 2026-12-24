@@ -3,7 +3,7 @@
 //! **servoを駆動するbuildは、[`register_main_task`]で登録する。**main taskが止まったまま、LEDCが最後のdutyを
 //! 出し続けてservoを拘束し続けることを、timeoutで限るためである。`bench-servo-calib-18`
 //! （`crate::servo_calib`）が呼ぶ。**製品build（`deskcat_product_mode`。既定、`no-touch-487`、
-//! `led-no-touch-514`、`link-gap-20`）も、servoを駆動しないが、同じ関数で登録する**（[`ProductWatchdog`]。servoを出すより前に、
+//! `led-no-touch-514`、`link-gap-20`、`debug-motion-19`単独）も、servoを駆動しないが、同じ関数で登録する**（[`ProductWatchdog`]。servoを出すより前に、
 //! main loopが止まったときにresetする経路を、servoの無い構成で先に動かすためである）。
 //!
 //! **この関数は設定を決めない。**timeout・idle taskの監視・panicは、`TWDTConfig::new()`＝sdkconfigの値のままである
@@ -71,9 +71,13 @@ pub fn register_main_task<'a>(
         .map_err(RegisterError::Subscribe)
 }
 
-/// 製品buildのmain taskのwatchdog。**登録できなくても、製品buildは動き続ける**（servoを駆動しないため。
-/// 登録できなかったことは`product_wdt_unavailable`としてlogへ出す）。**servoを駆動する製品buildにする
-/// ときは、登録できなければservoを動かさない扱いへ変える**（`bench-servo-calib-18`と同じ。#20）。
+/// main taskがtask watchdogに登録され、発火したらresetすることの印。**作れるのは[`ProductWatchdog::servo_permit`]だけである。**
+/// `crate::servo_path::LimitedServoPort::new`が求めるので、これが無ければservoの経路を作れない。
+#[cfg(deskcat_product_mode)]
+pub struct ServoPermit(());
+
+/// 製品buildのmain taskのwatchdog。**登録できなくても、製品buildは動き続け、servoだけを動かさない**（[`ServoPermit`]）。
+/// 登録できなかったことは`product_wdt_unavailable`としてlogへ出す。
 ///
 /// 設定は`TWDTConfig::new()`＝sdkconfigの値であり、ここでtimeoutを決めない
 /// （[`register_main_task`]）。**feedは、main loopの各周の初めに1回だけ行う。**
@@ -81,6 +85,7 @@ pub fn register_main_task<'a>(
 #[cfg(deskcat_product_mode)]
 pub struct ProductWatchdog<'a> {
     subscription: Option<WatchdogSubscription<'a>>,
+    panic_on_trigger: bool,
     feed_failure_logged: bool,
 }
 
@@ -106,8 +111,15 @@ impl<'a> ProductWatchdog<'a> {
         };
         Self {
             subscription,
+            panic_on_trigger,
             feed_failure_logged: false,
         }
+    }
+
+    /// 登録できていて、発火したらresetする設定なら`Some`。
+    #[must_use]
+    pub fn servo_permit(&self) -> Option<ServoPermit> {
+        (self.subscription.is_some() && self.panic_on_trigger).then_some(ServoPermit(()))
     }
 
     /// 登録していれば餌付けする。失敗は最初の1回だけlogへ出す（毎周の出力にしない）。

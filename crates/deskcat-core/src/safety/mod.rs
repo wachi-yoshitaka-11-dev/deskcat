@@ -37,7 +37,7 @@
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
 //! - 同じcommandの再送や古いcommandでmotionを二重に始めない層（[`MotionDedup`]。現在sessionの`play_motion`で受けた最大の`id`を1つ持つ）
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
-//! - 1回の動きの時間の上限とその後の休み（[`RunGate`]）、点の列（[`MotionPlan`]）、それらで動かし・止める判断（[`ServoRunner`]）
+//! - 1回の動きの時間の上限とその後の休み（[`RunGate`]）、点の列（[`MotionPlan`]）、それらと画面に触れているかで動かし・止める判断（[`ServoRunner`]）
 //!
 //! firmwareの`pi_link.rs`は[`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
 //! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。
@@ -129,7 +129,7 @@ pub use link::{
 pub use motion_plan::{MotionPlan, OutputTiming, Waypoint, check_command_delta, overshoot};
 pub use run_gate::{RunGate, RunLimits};
 pub use schedule::TickSchedule;
-pub use servo_runner::{Ended, RunEnd, ServoPort, ServoRunner};
+pub use servo_runner::{Ended, HoldLimits, RunEnd, ServoPort, ServoRunner, Touch};
 pub use sink::{
     Drive, DriveOutcome, LimiterSink, MotionSink, PiMotion, PlanRequest, PlayLimits, StopLatch,
     admit_debug, admit_pi, drive_tick,

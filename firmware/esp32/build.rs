@@ -1,12 +1,13 @@
 fn main() {
-    // No non-default feature selects the product path. Any non-default Cargo
-    // feature except `no-touch-487` uses the existing test path, including future features.
+    // No non-default feature selects the product path. Any non-default Cargo feature except
+    // those listed below uses the existing test path, including future features.
     // This cfg is also emitted for clippy's check-cfg validation.
     println!("cargo:rustc-check-cfg=cfg(deskcat_product_mode)");
     println!("cargo:rustc-check-cfg=cfg(deskcat_reads_touch)");
     println!("cargo:rustc-check-cfg=cfg(deskcat_product_led)");
-    // `no-touch-487`・`link-gap-20`・`led-no-touch-514`だけは製品経路を外さない（`Cargo.toml`の注記）。
+    // `no-touch-487`・`link-gap-20`・`led-no-touch-514`・`debug-motion-19`だけは製品経路を外さない（`Cargo.toml`の注記）。
     // `link-gap-20`は受信の間隔をlogへ出すだけで、製品buildと同じ負荷の下で測るためである。
+    // `debug-motion-19`は、画面に触れている間は首を動かさない守りを、製品buildと同じに働かせるためである。
     let test_mode = std::env::vars_os().any(|(name, _)| {
         name.to_str().is_some_and(|name| {
             name.starts_with("CARGO_FEATURE_")
@@ -14,12 +15,13 @@ fn main() {
                 && name != "CARGO_FEATURE_NO_TOUCH_487"
                 && name != "CARGO_FEATURE_LINK_GAP_20"
                 && name != "CARGO_FEATURE_LED_NO_TOUCH_514"
+                && name != "CARGO_FEATURE_DEBUG_MOTION_19"
         })
     });
     if !test_mode {
         println!("cargo:rustc-cfg=deskcat_product_mode");
         // 製品経路のうちtouchを読み、LEDを駆動するもの（`no-touch-487`以外）。
-        // `link-gap-20`は触れない（touchもLEDも製品buildのまま）。
+        // `link-gap-20`と`debug-motion-19`は触れない（touchもLEDも製品buildのまま）。
         if std::env::var_os("CARGO_FEATURE_NO_TOUCH_487").is_none() {
             println!("cargo:rustc-cfg=deskcat_reads_touch");
             println!("cargo:rustc-cfg=deskcat_product_led");

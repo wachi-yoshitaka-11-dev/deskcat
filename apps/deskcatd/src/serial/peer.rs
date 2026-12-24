@@ -532,7 +532,7 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
-    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`）を
+    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）を
     /// 受けてよいかを判定する。
     ///
     /// eventには応答を返さない（返す先の要求が無い。仕様の「受信動作」）。

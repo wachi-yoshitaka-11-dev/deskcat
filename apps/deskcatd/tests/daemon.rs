@@ -9,8 +9,8 @@ use std::num::NonZeroU64;
 
 use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, ErrorCode, ExpressionName, Frame, HeadTouched,
-    HelloReason, Message, ProtocolCounters, SensorStatus, ServoStatus, Status, decode_line,
-    encode_line, limits,
+    HelloReason, Message, ProtocolCounters, SensorStatus, ServoFault, ServoStatus, Status,
+    decode_line, encode_line, limits,
 };
 use deskcatd::daemon::{
     Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
@@ -1328,6 +1328,39 @@ fn a_shaken_event_makes_the_companion_show_dizzy_and_counts_the_unsent_neck_requ
     // 値が未決の間は、首振りの要求を送らず数える（`PROTO-TBD-008`）。
     assert_eq!(d.counters().motions_not_sent, 1);
     assert_eq!(d.counters().motions_sent, 0);
+}
+
+/// 知らない`reason`も受けて数える。表情も首振りの要求も変えず、返事もしない。
+#[test]
+fn a_servo_fault_is_only_recorded_whatever_the_reason() {
+    let (mut d, mut t) = with_companion(Some(4_000), 12);
+    let _ = t.sent();
+
+    for (id, reason) in [(4, ServoFault::TIME_LIMIT), (5, "later_reason")] {
+        let reason = reason.to_owned();
+        t.feed(Message::ServoFault(ServoFault { reason }), ESP_SID, id);
+    }
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    assert!(t.sent().is_empty());
+    assert_eq!(d.counters().servo_faults_received, 2);
+    assert_eq!(d.counters().motions_not_sent, 0);
+}
+
+/// 後から増えたtypeの行は断って数えるだけで、返事も終了もせず、次の行を受け続ける。
+#[test]
+fn a_line_of_an_unknown_type_is_skipped_and_the_next_one_is_received() {
+    let (mut d, mut t) = established_with(daemon(), "neutral");
+    let _ = t.sent();
+    let line =
+        format!(r#"{{"v":1,"sid":{ESP_SID},"id":4,"ts_ms":1,"type":"later_type","payload":{{}}}}"#)
+            + "\n";
+    let rejected = d.session_counters().rejected_in;
+    t.reads.push_back(Ok(line.into_bytes()));
+    t.feed(Message::Shaken, ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    assert!(t.sent().is_empty());
+    assert_eq!(d.session_counters().rejected_in, rejected + 1);
+    assert_eq!(d.counters().shaken_received, 1);
 }
 
 #[test]

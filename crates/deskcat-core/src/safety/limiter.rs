@@ -25,7 +25,7 @@
 //! `calibrated pulse conversion`（calibration値が`HW-TBD-010`で未確定）、
 //! `hardware PWM`（実機）。
 //!
-//! 動いている間と休みの間の占有（[`Rejection::Busy`]）、時間の上限、指令1回の変化の合計は
+//! 動いている間、休みの間、画面から手が離れるのを待つ間の占有（[`Rejection::Busy`]）、時間の上限、指令1回の変化の合計は
 //! [`crate::safety::ServoRunner`]が、`speed`と`repeat`の上限は[`crate::safety::PlayLimits`]が見る。
 //! [`Limiter::admit`]はどれも見ない。秒あたりの受理数（`HW-TBD-020`）は、まだどこも見ない。
 //!
@@ -160,13 +160,16 @@ pub enum Rejection {
     PlayOutOfRange,
     /// 動きの全体（出力を待つ時間を含む）が、1回の動きの時間の上限に収まらない。
     RunTooLong,
-    /// 動いている間、動きの後の休みの間、または戻さない停止の後で、新しいcommandを受けられない。
+    /// 動いている間、動きの後の休みの間、列を預かっている間、画面から手が離れるのを待つ間（debugの1点の指示だけ）、
+    /// または戻さない停止の後で、新しいcommandを受けられない。
     ///
-    /// Protocol が「実行中trajectoryによるresourceの一時的な占有」を`busy`としている。
     /// **[`Limiter::admit`]は返さない。**占有の判定は、trajectoryを持つ呼び出し側が行い、
     /// [`crate::safety::MotionDedup::admit_once`]の`admit`のclosureから返す。そのため
     /// [`LimiterCounters`]には数えない（Protocolの`busy` counterが数える）。
     Busy,
+    /// 画面に触れているかを読めないので、首を動かさない。`busy`と違い、待てば受けられるとは限らない。
+    /// [`LimiterCounters`]には数えない。[`crate::safety::ServoRunner::touch_unknown_refusals`]が数える。
+    TouchUnavailable,
 }
 
 impl Rejection {
@@ -183,6 +186,7 @@ impl Rejection {
             | Self::PlayOutOfRange
             | Self::RunTooLong => ErrorCode::OutOfRange,
             Self::Busy => ErrorCode::Busy,
+            Self::TouchUnavailable => ErrorCode::HardwareUnavailable,
         }
     }
 }
@@ -200,7 +204,8 @@ impl fmt::Display for Rejection {
             Self::CommandDeltaTooLarge => "command changes the position by more than the limit",
             Self::PlayOutOfRange => "speed or repeat lies outside its range",
             Self::RunTooLong => "the whole motion does not fit in the run time limit",
-            Self::Busy => "the servo is running, resting, or stopped",
+            Self::Busy => "the servo is running, waiting, resting, or stopped",
+            Self::TouchUnavailable => "the touch state cannot be read",
         };
         write!(f, "{reason} ({})", self.code().as_str())
     }

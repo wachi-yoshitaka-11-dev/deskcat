@@ -1098,3 +1098,70 @@ impl<'a> WithName<'a> for MotionRequest<'a> {
         MotionRequest { name, ..self }
     }
 }
+
+/// `単一commandの最大変化量`をどれだけ大きくしても、速度・加速度・位置の範囲は、ほかの上限だけで守られる。
+/// 往復の途中で目標が替わるときも、間隔が許容幅の中で揺れるときも同じである。
+#[test]
+fn a_larger_max_step_never_loosens_velocity_or_acceleration() {
+    const JITTER_S: f32 = 0.002;
+    // 承認値の範囲の幅は55。最後の2つは、その全部とそれ以上を1回で許す。
+    for max_step in [1.0, TEST_MAX_STEP, 55.0, 1000.0] {
+        let base = test_limits();
+        let limits = ServoLimits::new(
+            base.position(),
+            TEST_NEUTRAL,
+            base.max_velocity(),
+            base.max_acceleration(),
+            Cap::new(max_step, max_step, "max_step").expect("test step cap"),
+        )
+        .expect("test limits are consistent");
+        let mut limiter = Limiter::new(
+            limits,
+            // 揺れより少し広くし、f32の丸めで端を外れないようにする。
+            ControlPeriod::new(TEST_DT_S, JITTER_S * 1.5).expect("test period"),
+            MotionCatalog::new([TEST_MOTION]),
+            TEST_NEUTRAL,
+        )
+        .expect("test limiter");
+        let (mut position, mut velocity) = (limiter.position(), limiter.velocity());
+        let mut fastest = 0.0_f32;
+        // 端から端への往復。短い方は、着く前に目標が替わる。
+        for steps in [20, 400] {
+            for target in [TEST_APPROVED_MAX, TEST_APPROVED_MIN, TEST_NEUTRAL] {
+                let admitted = limiter
+                    .admit(&MotionRequest {
+                        name: TEST_MOTION,
+                        target,
+                        source: CommandSource::Pi,
+                    })
+                    .expect("inside the range");
+                for step in 0..steps {
+                    let dt = TEST_DT_S + [0.0, JITTER_S, -JITTER_S][step % 3];
+                    let next = limiter.step(admitted, dt).expect("inside the period");
+                    let case = format!("max_step={max_step} target={target} step={step}");
+                    assert!(
+                        next.velocity().abs() <= TEST_MAX_VELOCITY + EPSILON,
+                        "{case}"
+                    );
+                    let acceleration = (next.velocity() - velocity).abs() / dt;
+                    assert!(acceleration <= acceleration_ceiling(dt), "{case}");
+                    assert!(
+                        (next.position() - position).abs() <= TEST_MAX_VELOCITY * dt + EPSILON,
+                        "{case}"
+                    );
+                    assert!(
+                        (TEST_APPROVED_MIN..=TEST_APPROVED_MAX).contains(&next.position()),
+                        "{case}"
+                    );
+                    fastest = fastest.max(next.velocity().abs());
+                    (position, velocity) = (next.position(), next.velocity());
+                }
+            }
+        }
+        // 上限まで速くなる動きで見ている。
+        assert!(
+            fastest > TEST_MAX_VELOCITY - 1.0,
+            "max_step={max_step} fastest={fastest}"
+        );
+    }
+}
