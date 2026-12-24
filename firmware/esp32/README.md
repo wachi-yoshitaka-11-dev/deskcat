@@ -11,7 +11,7 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 
 - 2回目に、同じdevelopの`deskcatd`とつなぎ、LCDの表情、Pi link（`hello`の確立）、`environment`、撫での反応、叩く反応、task watchdog（登録の後、2回の通電の間に`task_wdt`・`panic`・`brownout`のlogが0件）を確かめた。撫でと叩くの反応は、`deskcatd`の寝る時間帯を試験用の引数でずらして確かめた。
 - **電流・電圧・温度は測っていない。**動いたことは通電の条件の根拠にならず、値は`TBD`のまま残る。
-- **[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の6は行わなかった。**承認はこの2回に限る。条件6の見直しは#903の作業リスト10が持ち、それまでは次の窓にも条件6が当たる。条件1（2本の線に直列の4.7 kΩ）を確かめた記録は、ESP32→Piの線の導通の読みだけで、Pi→ESP32の線には無い。
+- **[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の6は行わなかった。**承認はこの2回に限る。条件1（2本の線に直列の4.7 kΩ）を確かめた記録は、ESP32→Piの線の導通の読みだけで、Pi→ESP32の線には無い。
 
 確かめていないこと、暫定のこと:
 
