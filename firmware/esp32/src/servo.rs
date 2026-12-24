@@ -18,8 +18,8 @@
 //! **`単一commandの最大変化量`は、この保証に入れていない。**`Limiter::step`がそれで制限するのは、
 //! 加速度のclampより前の要求値だけであり、測った間隔が制御周期の許容幅の中で揺れると、1 stepの
 //! 移動量はそれを超えうる（`deskcat_core::safety`のdocが保つと書くのも位置・速度・加速度の3つである）。
-//! 1 stepあたりか1 commandあたりかも、正本がまだ決めていない。製品の経路の`ServoRunner`は、同じ値で
-//! 指令1回の変化も拒む（[#19の残件](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5892732352)）。
+//! 正本の意味は1回の指令の中の幅で、`ServoRunner`が拒む。その幅に合わせた値では1 stepの制限はほとんど働かず、
+//! 1 stepの動きを抑えるのは速度と加速度の上限である。
 //!
 //! **この保証はcodeを読んで立てたものである。**`LimitedServo`、dutyの量子化、latchを実行して
 //! 確かめた試験は、hostにもtargetにも無い（testがあるのは`deskcat_core::safety`の`Limiter`だけである）。

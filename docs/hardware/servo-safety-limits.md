@@ -52,7 +52,7 @@ Software可動域は、明示的なmarginを設けて機械的可動域の内側
 | 最大command範囲 | TBD | TBD | 受理してよいcommand値の範囲。最小位置と最大位置で決まる。[HW-TBD-010](tbd-register.md) |
 | 最大速度 | TBD | TBD | 動作／電流試験。[HW-TBD-011](tbd-register.md) |
 | 最大加速度 | TBD | TBD | 動作／電流試験。[HW-TBD-011](tbd-register.md) |
-| 単一commandの最大変化量 | TBD | TBD | 動作・安全試験。[HW-TBD-020](tbd-register.md) |
+| 単一commandの最大変化量 | TBD | TBD | 動作・安全試験。[HW-TBD-020](tbd-register.md)。1回の指令の中の、始めの位置から最初の点まで、点と点の間、最初の点からほかの点までの、どの幅も超えない。3つ目は、行き過ぎの距離（最大速度² ÷（2 × 最大加速度））を引いた値と比べる |
 | **最大連続電流** | **250 mA（予算）** | **firmwareへ直接は設定しない。**電流監視を採用しない構成ではfirmwareが電流を測れないため、強制点はこの表の**可動域・最大速度・最大加速度・最大連続動作時間・最大duty cycle**である。250 mAは、それらを強制した状態での**実測結果として確認する**量である（電流監視を採用する場合の遮断しきい値は`TBD`。[HW-TBD-020](tbd-register.md)） | servoへ割り当てた予算。超えたときの扱いと予算を変える手順は[power-budget.md](power-budget.md)の`ingressに必要な定格の見積もり`による |
 | 最大連続動作時間 | TBD | TBD | 温度／電流試験。[HW-TBD-020](tbd-register.md)。1回の動きの時間の上限であり、通信断のloss timeoutより短くする |
 | 最大duty cycle（一定時間窓あたりの動作時間比） | TBD | TBD | 温度／電流試験。[HW-TBD-020](tbd-register.md) |
