@@ -147,7 +147,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 | `HW-TBD-010` | 機械的可動域とneutral | calibration済みの最小・neutral・最大位置が無いまま駆動し、機械端へ衝突する |
 | `HW-TBD-011` | 速度／加速度制限 | 最大角速度・角加速度が未定のまま駆動する |
 | `HW-TBD-026` | SG90の電気的駆動条件（制御logic要件、PWM周期／rate、許容pulse幅範囲） | 3.3 V出力でlogic入力を確実に駆動できるかが未確認のままになり、`HW-TBD-010`のcalibrationが基準を持たない |
-| `HW-TBD-017`／`PROTO-TBD-010` | 通信断の検知方式（heartbeat source、loss timeout） | 断を検知できず、fail-safeが起動しない |
+| `HW-TBD-017` | 通信断の検知方式（heartbeat source、loss timeout） | 断を検知できず、fail-safeが起動しない |
 | `HW-TBD-018`／`PROTO-TBD-013` | 通信断時のfail-safe sequenceと**recovery／reconnect動作** | 断のときに取る動作が無い。断から戻った直後に条件を満たさないまま駆動しうる。断の前後で受理すべきcommandを判別できない |
 | `HW-TBD-019` | 起動時とdriver故障時のサーボ出力状態 | 電源投入直後の挙動が未定。PWM driverの初期化失敗・実行中故障を検知したときの動作も未定 |
 | `HW-TBD-027` | `SERVO-PWM`の外部pull-down（`RES-PULL-01`）の抵抗値と本数 | GPIO27はreset時にhigh-Zであり、pull-downが実装されるまでPWM driver初期化前のservoの動きを止められない。**抵抗値を決めただけではこのgateは開かない。**[HW-TBD-027の証拠契約](tbd-register.md#hw-tbd-027の証拠契約)の4点がすべて揃うまで閉じたままとする。**文書上の選定完了をもって通電しない** |
@@ -266,7 +266,7 @@ PWMをdisableにしたときに首が落下したり予期せず動いたりす�
 
 | 項目 | 値 | 追跡ID |
 |---|---|---|
-| Heartbeat source | 案は[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)。確定ではない | HW-TBD-017／PROTO-TBD-010 |
+| Heartbeat source | [protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping) | HW-TBD-017 |
 | Loss timeout | 値は[HW-TBD-017](tbd-register.md)が持つ。`hello`によるPi sessionの確立から見張る。実機での確認は未実施 | HW-TBD-017 |
 | 選択したfail-safe sequence | TBD | HW-TBD-018 |
 | Recovery／reconnect動作 | TBD | HW-TBD-018（復帰時に受理するcommandは PROTO-TBD-013） |

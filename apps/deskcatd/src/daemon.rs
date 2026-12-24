@@ -66,7 +66,7 @@
 //! `set_expression`の再送が新しい`id`なのは、通常commandの`rate_limited`は最終的な拒否であり、改めて要求する
 //! 場合は新しい`id`を使うため（仕様の「Retryとduplicate処理」）。`hello`の`rate_limited`の再送とACKが無いときの再送だけが、同じ`(sid, id)`を扱う。
 //!
-//! # `ping`（生きている印。`PROTO-TBD-010`の案）
+//! # `ping`（生きている印）
 //!
 //! ESP32は、現在のPi sessionのdecodeできたframeを受けるたびに通信の生存を記録する（仕様の「`ping`」）。Piは、
 //! 最後にframeを書き出してから[`PING_INTERVAL_MS`]（1000 ms。EXP-066）が空いたら`ping`を1つ送る。**間隔が`None`なら送らない**
@@ -170,7 +170,7 @@ pub const HELLO_RETRY_LIMIT: u32 = 3;
 /// `ping`（仕様の「`ping`」）を送る間隔（ms）。**`None`の間は`ping`を送らない。**
 ///
 /// 1000 msは、EXP-066で到着の間隔を測った条件（Piが1000 msごとに送る）と同じ値である。別の間隔の分布は測っていない。
-/// ESP32の`loss timeout`（7000 ms、`HW-TBD-017`）より十分短い（`PROTO-TBD-010`）。値はこの1か所だけが持つ。
+/// ESP32の`loss timeout`（7000 ms、`HW-TBD-017`）より十分短い。値はこの1か所だけが持つ。
 /// 最後に送ったframe（`ping`に限らない）からこの間隔が空いたら、`ping`を1つ送る。
 pub const PING_INTERVAL_MS: Option<NonZeroU64> = NonZeroU64::new(1_000);
 
