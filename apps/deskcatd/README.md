@@ -4,18 +4,8 @@ Raspberry Pi Zero W（V1.1）向けのRustサービスである。ESP32とのシ
 
 - Pi上のtoolchainの状態：[Raspberry Pi開発端末Setup](../../docs/runbooks/raspberry-pi-development-machine-setup.md)（targetを実機で確定したことを指し、`deskcatd`の動作の検証ではない）
 - Pi上で検証済みのcommandと範囲：[検証済みコマンド](../../docs/toolchains/verified-commands.md#raspberry-pi)
-- 導入と運用：[deploy/README.md](../../deploy/README.md)
-- 終了の規則は`src/daemon.rs`、引数は`src/cli.rs`（`--help`）が持つ。
-
-| module | 責務 |
-|---|---|
-| [`serial`](src/serial/README.md) | host側のserial session（上限付きI/O、切断の観測、送信queue、実deviceのbackend） |
-| [`domain`](src/domain/README.md) | 感情、接触event、行動判断、純粋ロジック |
-| [`config`](src/config/README.md) | 型付き設定のparseと検証の基盤。ほかのmoduleは、まだ使っていない |
-
-## 独り言
-
-最短間隔と表示時間の運用値は未確定である。有効化は[deploy/README.md](../../deploy/README.md#独り言とクラウドの有効化)が持つ。
+- 導入と運用、独り言の有効化：[deploy/README.md](../../deploy/README.md)
+- moduleの一覧は`src/lib.rs`、終了の規則は`src/daemon.rs`、引数は`src/cli.rs`（`--help`）が持つ。
 
 ## 実機確認用の引数
 
@@ -29,7 +19,6 @@ Raspberry Pi Zero W（V1.1）向けのRustサービスである。ESP32とのシ
 deskcatd <必須の引数> --no-companion --probe-expression happy --probe-interval-ms <ms>
 ```
 
-- session確立と`status`の受信の後、指定の表情と`neutral`を、指定の間隔で交互に送る。`play_motion`は送らない。
 - 間隔は、赤の点灯時間（[led-514-demo.md](../../docs/hardware/led-514-demo.md#役割と表示)）より長くする。
 - firmwareは、LEDを持つ製品buildか、`bringup-led-514`と`face-21`を併せたbuildを使う（`no-touch-487`単独はLEDを持たない）。撫でるeventを読むbuildでは、`Mind`の表情が混ざる。
 
@@ -37,8 +26,7 @@ deskcatd <必須の引数> --no-companion --probe-expression happy --probe-inter
 
 休憩・寝起き・環境の反応を、1回の実機の窓で確かめる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。首振り・motionの経路と安全制限は変えない。
 
-- 上書きできるのは、休憩の間隔、寝る時刻と起きる時刻（日本時間）、暑い・寒い・乾燥・気圧低下の入る側と戻る側である。
-- **片側だけを指定した場合も、`Config::MVP`の残り片側との関係を検査する**（例: `--companion-hot-on-c 20`だけだと、`hot_off_c`の28と矛盾して拒否される）。
+時刻は日本時間である。片側だけを指定すると、`Config::MVP`の残り片側と矛盾して拒否されることがある。
 
 ```text
 deskcatd <必須の引数> --companion-rest-interval-ms 60000 --companion-sleep-at 14:30 --companion-wake-at 14:40
