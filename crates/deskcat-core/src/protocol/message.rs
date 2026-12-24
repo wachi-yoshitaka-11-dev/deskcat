@@ -297,7 +297,7 @@ pub struct ServoStatus {
 /// （変換は`crate::safety`の`From<LimiterCounters>`が持つ。全fieldを書かないとcompileが通らない）。
 /// 各fieldの意味と飽和の扱いは`LimiterCounters`が正本である。
 /// **field名を短くしたのは、`status`の行が[`limits::MAX_LINE_BYTES`]に収まるためである**
-/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。対応表は仕様の「`status`」にある。
+/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。
 ///
 /// **`servo.limiter`の省略は「このbuildにlimiterが無い」を表し、全て0は「limiterがあり、
 /// 作用が1度も無い」を表す。**0を省略の代わりに出すと「clampが起きていない」と読めてしまうため、
