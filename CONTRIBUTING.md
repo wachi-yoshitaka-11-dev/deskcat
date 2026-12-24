@@ -102,6 +102,10 @@ Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`�
 - 共有busごとにownerとlocking規則を定め、初期化の依存関係を明示する。
 - ISRで行ってよいのは、発生源の特定とclear、最小限のdataまたはtimestampの取得、queue・task・flagへの通知、overflow counterの増加だけである。
 
+### Rust
+
+- real-timeまたは長時間動作するpathでは、上限のないallocationを避ける。
+
 ## 検証マトリクス
 
 順は[AGENTS.md](AGENTS.md#検証)、commandは[検証済みコマンド](docs/toolchains/verified-commands.md)、サーボの変更の最低限のcheckは[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)が持つ。
