@@ -33,17 +33,10 @@ pub const PULSE_WIDTH_NEUTRAL_US: u32 = 1_500;
 /// pulse幅の上限（マイクロ秒）。一般値（`HW-TBD-026`）。
 pub const PULSE_WIDTH_MAX_US: u32 = 2_000;
 
-/// `bench-servo-test-17`（#17の単発のbench試験）で、[`NEUTRAL_DEG`]から1回だけ動かす偏角（度）の上限。
-///
-/// 一次資料にも実測にも基づかない暫定値であり、根拠は無い（`HW-TBD-010`確定まで）。前の規約の15度と同じ
-/// pulse（1583 µs）を出すための値で、前の規約の15度を× 5/9 した8.333…度を、pulseが広がらない側
-/// （小さい側）へ切った（目標98.33度は1583.3 µs、前は1583.33… µs）。
-pub const FIRST_MOTION_MAX_DEVIATION_DEG: f32 = 8.33;
-
 /// 角度規約の度を、丸める前の制御pulse幅（マイクロ秒）へ線形に変換する。規約の範囲の外は両端へ飽和する。
 ///
 /// **`NaN`は飽和せず、`NaN`を返す**（0になるのは[`pulse_width_us`]だけで、firmwareのdutyの経路は別に扱う）。呼び出し側は有限の度だけを渡す
-/// （firmwareでは`Limiter`が有限でない位置を拒み、`bench-servo-test-17`は定数を渡す）。
+/// （firmwareでは`Limiter`が有限でない位置を拒む）。
 // pulse幅の上下（1000と2000）はf32で厳密に表せる。
 #[allow(clippy::cast_precision_loss)]
 #[must_use]
@@ -179,21 +172,5 @@ mod tests {
                 - exact_pulse_width_us(NEUTRAL_DEG);
             assert!((before - after).abs() < 1e-3, "{previous_step}");
         }
-    }
-
-    /// #17の単発の目標は、前の規約の105度と同じ1583 µsで、丸める前の値も前より広がらない。
-    #[test]
-    fn first_motion_target_keeps_the_previous_pulse() {
-        let target = NEUTRAL_DEG + FIRST_MOTION_MAX_DEVIATION_DEG;
-        assert_eq!(pulse_width_us(target), 1_583);
-        assert_eq!(
-            pulse_width_us(target),
-            libm::roundf(previous_exact_pulse_width_us(105.0)) as u32
-        );
-        assert!(exact_pulse_width_us(target) <= previous_exact_pulse_width_us(105.0));
-        assert!(
-            exact_pulse_width_us(NEUTRAL_DEG - FIRST_MOTION_MAX_DEVIATION_DEG)
-                >= previous_exact_pulse_width_us(75.0)
-        );
     }
 }

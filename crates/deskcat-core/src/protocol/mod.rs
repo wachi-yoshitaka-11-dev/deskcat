@@ -10,9 +10,8 @@
 //!
 //! - envelopeと最小message type（`boot`、`hello`、`ping`、
 //!   `get_status`、`status`、`ack`）、および`set_expression`、
-//!   `show_text`、`head_touched`、`tapped`、`lifted`、`environment`、
-//!   `play_motion`、`shaken`。含めないtypeと
-//!   その理由は[`message`]のmodule docにある
+//!   `show_text`、`head_touched`、`tapped`、`environment`、
+//!   `play_motion`、`shaken`
 //! - error codeと、それを計上するcounterへの対応付け
 //! - 1 lineのdecodeとencode、および検証順序
 //! - byte列からlineを組み立てる上限付きreceiver（仕様の「受信動作」の手順1〜6）。
@@ -24,7 +23,7 @@
 //! 含まないもの:
 //!
 //! - serial deviceのopen、read／write、切断と再接続
-//! - Pi 側が持つ ESP32 peer の session state（`apps/deskcatd`の`serial`）、受理budget
+//! - Pi 側が持つ ESP32 peer の session state（`apps/deskcatd`の`serial`）
 //! - hardwareに依存する値と処理
 //!
 //! # 例
@@ -67,7 +66,7 @@ pub use error::{DecodeError, ErrorCode};
 pub use framing::{Framed, LineFramer, Progress};
 pub use message::{
     Ack, AckStatus, Boot, DisplayStatus, Environment, ExpressionName, FiniteF32, HeadTouched,
-    Hello, HelloReason, Lifted, LimiterStatus, Message, PlayMotion, ProtocolCounters, SensorStatus,
+    Hello, HelloReason, LimiterStatus, Message, PlayMotion, ProtocolCounters, SensorStatus,
     ServoStatus, SetExpression, ShowText, Status,
 };
 pub use pi_session::{HelloHandled, HelloOutcome, PiRejection, PiSession};

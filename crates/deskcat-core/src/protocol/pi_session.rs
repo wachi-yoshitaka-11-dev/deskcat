@@ -13,22 +13,20 @@
 //! - 直前の1件の`sid`の`hello`は`stale_session`で拒む。遅れて届いた旧processの`hello`で、
 //!   旧sessionへ戻らないためである。覚えるのは1件だけで、2回の遷移をまたいで届く旧`sid`は防げない。
 //! - 現在の`sid`の`startup`は、処理済みの`id`の再送なら保持したACKを返し、それ以外は`invalid_payload`で拒む。
-//! - `port_reopen`と`resync`は受理しない（`invalid_payload`）。Piは起動のたびに`startup`だけを送り、
-//!   linkが切れたら終了して起動し直す。
 //! - 拒んだ`hello`はsessionの状態を変えない。
 //! - `ping`と`get_status`は現在の`sid`からだけ受理し、それ以外とsessionが無い間は`stale_session`で拒む。
 
 use alloc::boxed::Box;
 
-use crate::protocol::{Ack, AckStatus, ErrorCode, Hello, HelloReason, Message, Status};
+use crate::protocol::{Ack, AckStatus, ErrorCode, Message, Status};
 
 /// `hello`を拒否した、または`ping`／`get_status`を受理しなかった理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PiRejection {
-    /// 現在のsessionでない`sid`（直前の1件、または未知の`sid`の`startup`以外）からのmessage。
+    /// 現在のsessionでない`sid`（直前の1件、または未知の`sid`の`hello`以外）からのmessage。
     StaleSession,
-    /// `hello`の`reason`と`sid`の組を受理しない（現在の`sid`の新しい`startup`、`port_reopen`、`resync`）。
+    /// 現在の`sid`で、処理済みでない`id`の`hello`を受理しない。
     InvalidPayload,
 }
 
@@ -101,7 +99,7 @@ impl PiSession {
     }
 
     /// `hello`を処理する。
-    pub fn handle_hello(&mut self, sid: u32, id: u32, hello: &Hello) -> HelloHandled {
+    pub fn handle_hello(&mut self, sid: u32, id: u32) -> HelloHandled {
         if self.previous_sid == Some(sid) {
             return Self::rejected(sid, id, PiRejection::StaleSession);
         }
@@ -117,10 +115,6 @@ impl PiSession {
                     reply: Message::Ack(ack.clone()),
                 };
             }
-            return Self::rejected(sid, id, PiRejection::InvalidPayload);
-        }
-
-        if hello.reason != HelloReason::Startup {
             return Self::rejected(sid, id, PiRejection::InvalidPayload);
         }
 

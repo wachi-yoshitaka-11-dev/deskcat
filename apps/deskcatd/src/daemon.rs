@@ -13,7 +13,7 @@
 //! # linkの断は扱わない
 //!
 //! **serial linkの断（EOF、切断のI/O error、致命的なI/O error）は、すべてprocessの終了（75）で扱う。**
-//! 再接続も、`port_reopen`の`hello`も持たない。supervisorが新しい`sid`でprocessを起動し直し、
+//! 再接続を持たない。supervisorが新しい`sid`でprocessを起動し直し、
 //! 仕様の「Piが再起動した場合」の手順に入る（仕様の「Envelope」は「protocolはその再起動の自動化を禁じない」とする）。
 //! このprocessの設計はlink断をESP32の再起動とは扱わない（覚えたESP32の`sid`は、process終了とともにPiの側で捨てる。
 //! ESP32は再起動していないので`sid`は変わらず、新しいPi processは`hello`のACKからその`sid`を知る。仕様の「Piが再起動した場合」）。
@@ -43,7 +43,7 @@
 //! # 要求の結果と振る舞いの表
 //!
 //! Piが送る要求（`hello`（`startup`だけ）、`get_status`、`set_expression`）と、返りうる結果の
-//! **全数**である。`port_reopen`・`resync`の`hello`は送らない。`ping`は表の外で、下の「`ping`」に書く。[`crate::disposition::disposition`]が
+//! **全数**である。`ping`は表の外で、下の「`ping`」に書く。[`crate::disposition::disposition`]が
 //! この表を関数にしたもので、`tests/disposition.rs`が`ErrorCode::ALL`の全codeを走査して表と一致することを、
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
@@ -150,6 +150,7 @@ use crate::serial::{
 use deskcat_core::protocol::{
     AckStatus, ErrorCode, Frame, Hello, HelloReason, Message, Outcome, SetExpression, ShowText,
 };
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use crate::disposition::{Answer, Disposition, Request, disposition};
@@ -343,6 +344,17 @@ struct LastTx {
     bytes_out: u64,
 }
 
+/// 拒否した行の種類をlogへ残す。行の中身は載せない。
+///
+/// 種類ごとに、件数が2の冪になったときだけ出す。同じ拒否が続いてもlogはあふれない。
+fn log_rejection(counts: &mut HashMap<ErrorCode, u64>, code: ErrorCode) {
+    let count = counts.entry(code).or_insert(0);
+    *count = count.saturating_add(1);
+    if count.is_power_of_two() {
+        log::warn!("受けた行を拒否した: code={} 累計={count}", code.as_str());
+    }
+}
+
 /// linkの一生。
 #[derive(Debug)]
 pub struct Daemon {
@@ -356,6 +368,8 @@ pub struct Daemon {
     probe: Option<ProbeState>,
     identity: Identity,
     counters: DaemonCounters,
+    /// 拒否した行の、種類ごとの件数（[`log_rejection`]）。
+    rejected_lines: HashMap<ErrorCode, u64>,
     speech_pending: Option<(String, u32, NonZeroU64)>,
     speech_in_flight: Option<u32>,
     last_speech_sent_at: Option<u64>,
@@ -400,6 +414,7 @@ impl Daemon {
             probe: None,
             identity,
             counters: DaemonCounters::default(),
+            rejected_lines: HashMap::new(),
             speech_pending: None,
             speech_in_flight: None,
             last_speech_sent_at: None,
@@ -559,10 +574,10 @@ impl Daemon {
         // 覚えたことに続く`get_status`は、この後に積まれる。
         self.send_hello(now_ms);
         let mut frames: Vec<Frame> = Vec::new();
-        let read = self.session.pump_read(transport, |outcome| {
-            // 拒否した行は`Session`が数えている。
-            if let Outcome::Frame(frame) = outcome {
-                frames.push(frame);
+        let read = self.session.pump_read(transport, |outcome| match outcome {
+            Outcome::Frame(frame) => frames.push(frame),
+            Outcome::Rejected(rejection) => {
+                log_rejection(&mut self.rejected_lines, rejection.code());
             }
         });
         for frame in frames {
@@ -856,7 +871,6 @@ impl Daemon {
         let event = match message {
             Message::HeadTouched(_) => Some(ContactEvent::HeadTouched),
             Message::Tapped => Some(ContactEvent::Tapped),
-            Message::Lifted(_) => Some(ContactEvent::Lifted),
             Message::Shaken => {
                 self.counters.shaken_received = self.counters.shaken_received.saturating_add(1);
                 self.on_shake(now_ms);

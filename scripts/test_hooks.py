@@ -887,6 +887,37 @@ class GhMetadataGuardTests(unittest.TestCase):
             contains="読み出しに失敗",
         )
 
+    def test_relative_body_file_asks_when_the_directory_changes(self):
+        """作業 directory を移る語と相対 path の本文 file が同じ command にあれば、ask にする（#977）。"""
+        template = ".github/pull_request_template.md"
+        create = "gh pr create --title t --project deskcat --base develop "
+        for command in (
+            f"cd sub && {create}--body-file {template}",
+            f"pushd sub; {create}--body-file={template}",
+            f"c''d sub && {create}--body-file {template}",
+            f"{create}-F {template} && cd sub",
+            f"cd sub && gh pr new --title t --project deskcat --base develop -F {template}",
+            f"cd sub && {create}-F {template} && gh pr view 7",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+        for command in (
+            f"{create}--body-file {template}",
+            f"cd sub && {create}--body-file {REPO_ROOT_FOR_TEMPLATES / template}",
+            f"cd sub && {create}",
+            f"cd sub && gh pr create --body-file {template} --help",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+        # 読んだ file が無いか節を欠けば deny のままで、文が直し方を言う。
+        for path in ("no-such-file.md", "README.md"):
+            self.assertDenied(f"cd sub && {create}-F {path}", contains="絶対 path で書く")
+            self.assertNotIn("絶対 path で書く", _reason(_invoke(GH_GUARD, f"{create}-F {path}")[1]))
+        # 後ろに deny があれば、deny を返す。
+        self.assertDenied(f"cd sub && {create}-F {template} && gh pr create --title t", contains="--project")
+        self.assertDenied(f"cd sub && {create}-F {template} && gh pr merge 7 --squash",
+                          contains="messageを確認できない")
+
     def test_help_skips_body_check(self):
         """`--help`は`--body`が付いていても節検査をしない。何も作らないためである。"""
         self.assertAllowed(
@@ -2122,8 +2153,8 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
         self.assertIn("照らせない", _reason(output))
 
-    def test_fetch_in_same_command_asks(self):
-        """同じ command の中で git の fetch と gh を続けると、HEAD が同じでも ask にする（#986）。
+    def test_fetch_in_same_command_is_denied(self):
+        """同じ command の中に git の fetch と gh があれば、HEAD が同じでも deny にし、分けさせる（#986・#977）。
 
         hook は fetch の前の ref で照らす。git の option は読み解かず、git の呼び出しの引数の語だけを見る
         （#947）。
@@ -2136,7 +2167,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
             "git push origin develop && gh pr merge 5",
         ):
             with self.subTest(command=command):
-                self.assertIn("fetch と gh を別の Bash", self.assertDecision(command, "ask"))
+                self.assertIn("fetch と gh を別の Bash", self.assertDecision(command, "deny"))
         for command in ("git status && gh pr view 5", "git fetch origin", "echo fetch; gh pr view 5"):
             with self.subTest(command=command):
                 self.assertAllowed(command)
@@ -2258,12 +2289,11 @@ class WorktreeGuardTests(unittest.TestCase):
         # 自分のtreeはcleanのまま。汚れているのは`-C`の先だけである。
         self.assertAsked(f"git -C {other} reset --hard")
 
-    def test_value_options_select_the_tree_and_do_not_hide_the_subcommand(self):
-        """`--git-dir X --work-tree Y reset --hard`は`Y`のtreeを見る。
+    def test_value_options_do_not_hide_the_subcommand(self):
+        """`--git-dir X --work-tree Y reset --hard`を取り落とさない。
 
         **`--git-dir`等を1語として飛ばすと、値`X`を subcommand と読み、
-        検査ごと素通りする。**読んだ値は`git status`へ引き継ぐため、
-        `-C`と同じく指した先のtreeを見る。
+        検査ごと素通りする。**
         """
         other = tempfile.mkdtemp()
         self.addCleanup(guards.remove_tree, Path(other))
@@ -2279,6 +2309,119 @@ class WorktreeGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertAsked(command)
+
+    def test_a_discard_with_only_a_path_option_is_judged_by_the_tree(self):
+        """`-C`だけなら、指した先のtreeの状態で決める。"""
+        commands = ("git -C . reset --hard", "git -C . -C . checkout -- note.md")
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+        self._dirty_note()
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="1件ある")
+
+    def test_a_discard_with_another_global_option_is_asked(self):
+        """`-C`のほかのglobal optionが付いていれば、cleanなtreeでもaskする。"""
+        for command in (
+            "git --no-pager reset --hard",
+            "git -c user.name=x reset --hard",
+            "git -C . -c user.name=x restore note.md",
+            "git -c user.name=x -C . reset --hard",
+            "git --git-dir .git --work-tree . reset --hard",
+            "git --no-pager restore pages/assets-manifest.json",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`-C`のほか")
+                self.assertAsked(command, contains="`git -C <path>`で書けば")
+        for command in (
+            "git --no-pager status",
+            "git -c user.name=x reset --soft HEAD",
+            "git --no-pager checkout -b topic",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_a_discard_with_a_git_variable_is_asked(self):
+        """同じcommandに`GIT_…=`の語があれば、cleanなtreeでもaskする。"""
+        for command in (
+            "GIT_EDITOR=true git reset --hard",
+            "A=b GIT_PAGER= git restore note.md",
+            "export GIT_PAGER=cat; git checkout -- note.md",
+            "git reset --hard && GIT_EDITOR=true git commit --amend",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`GIT_`で始まる変数")
+        for command in (
+            "GIT_PAGER=cat git log",
+            "GIT_EDITOR=true git reset --soft HEAD",
+            "MY_GIT_X=1 git reset --hard",
+            "echo $GIT_PAGER; git reset --hard",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_a_discard_with_a_directory_change_is_asked(self):
+        """同じcommandに`cd`か`pushd`の語があれば、treeの状態を見ずにaskする。"""
+        for command in (
+            "cd other && git reset --hard",
+            "cd other; git restore note.md",
+            "cd other\ngit checkout -- note.md",
+            "pushd other && git checkout -f main",
+            "if cd other; then git reset --hard; fi",
+            "cd other && git -C . reset --hard",
+            "cd other && git restore pages/assets-manifest.json",
+            "cd other && git checkout -f -b topic origin/develop",
+            "cd other && git checkout -- -b note.md",
+            "(cd other && git reset --hard HEAD)",
+            "echo cd other && git reset --hard",
+            "cd other && git checkout main",
+            "c''d other && git reset --hard",
+            'p"ush"d other && git reset --hard',
+            "c\\d other && git reset --hard",
+            "(cd other && git reset --hard)",
+            "(cd other; git restore note.md)",
+            "cd other && git checkout -qfB topic",
+            "cd other && git checkout --forc -bnew HEAD~1",
+            "cd other && git checkout . &git checkout -qb new",
+            "cd other && git checkout -qb new&git checkout .",
+            "cd other && git checkout -qb new \\>&git checkout .",
+            "cd other && git checkout . > >(tee -ab log)",
+            "cd other && git checkout . $(git checkout -qb new)",
+            "cd other && git checkout . `git checkout -qb new`",
+            "cd other && git checkout -qb topic -- note.md",
+        ):
+            with self.subTest(command=command):
+                self.assertAsked(command, contains="`cd`か`pushd`")
+        for command in (
+            "cd other && git status",
+            "cd other && git reset --soft HEAD~1",
+            "cd other && git restore --staged note.md",
+            "cd other && git clean -n",
+            "cd other && git reset --help",
+            "cd other && git checkout -b topic origin/develop",
+            "cd other && git checkout -q -B topic origin/develop",
+            "cd other && git checkout -bnew origin/develop",
+            "cd other && git checkout -qb topic origin/develop",
+            "cd other && git checkout -qb topic 2>&1",
+            "cd other && git checkout -b topic &>/dev/null",
+            "(cd other && git checkout -qBnew HEAD)",
+            "(cd other && git status)",
+            "cd other && git switch main",
+            "git restore docs/cd/note.md",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_creating_a_branch_with_merge_looks_at_the_tree(self):
+        """変更を起点と混ぜるoptionが付いたbranchの作成は、起点の語をpathとしても見る。"""
+        self._dirty_note()
+        for option in ("-m -b topic", "-mb topic", "-b topic -m", "--merge -b topic", "--conflict=merge -b topic",
+                       "--conflict diff3 -B topic", "--mer -b topic", "--conf=merge -b topic"):
+            with self.subTest(option=option):
+                self.assertAsked(f"git checkout {option} note.md")
+                self.assertAllowed(f"git checkout {option} HEAD")
+        self.assertAllowed("git checkout -b topic note.md")
 
     def test_reset_hard_with_a_clean_tree_is_allowed(self):
         """**汚れていなければ失うものが無い。**
@@ -4196,7 +4339,11 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             body.write_text("thanks", encoding="utf-8")
             payload = Path(directory) / "body.json"
             payload.write_text(json.dumps({"body": "thanks"}), encoding="utf-8")
+            # `$`で止めたときの文が勧める、ページ送りの書き方。metadataのhookの確認も出ない。
+            page = "gh api graphql -f 'query={viewer{issues(first:9,after:\"abc\"){nodes{id}}}}'"
+            self.assertEqual(_invoke(GH_GUARD, page), (0, None))
             for command in (
+                page,
                 f"gh pr comment 5 --body-file {body}",
                 f"gh issue comment 5 --body-file {body}",
                 f"cd {directory} && gh pr comment 5 --body-file {body}",
@@ -4214,8 +4361,8 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 with self.subTest(command=command):
                     self.assertIsNone(self._decision(command))
 
-    def test_any_expansion_in_api_is_asked_even_when_reading(self):
-        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`ask`にする（判断：TL）。
+    def test_any_expansion_in_api_is_denied_even_when_reading(self):
+        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`deny`にし、書き直させる（#977）。
 
         読むだけの変数を許す線（書き込みになりうる呼び出しだけで見る、素の変数だけを許す）は、
         新しい素通りを生む。`shlex`は`$'raw-field'`を
@@ -4247,9 +4394,22 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             "gh api $\"graphql\" --$'raw-field' 'query={viewer{login}}'",
             "gh api repos/o/r/issues/5/comments$IFS-f$IFS'body=hello'",
             "X=-f; gh api repos/o/r/issues/5/comments $X 'body=hello'",
+            # `full review`の依頼と、読み切れないほかの印が重なっても、書き直しを先にする。
+            "gh api repos/o/r/issues/5/comments -f " + shlex.quote("body=" + self.FULL) + ' -H "X: $V"',
+            "gh api -XPOST repos/$R/issues/5/comments -F 'body={owner}'",
+            # 先の呼び出しが`ask`でも、`deny`を返す。
+            "gh auth token ; gh api repos/$R/pulls/5",
+            # `;`が前の語に付くと後ろのcommandの`$`も、一重引用の中の字も当たる。文が直し方を言う。
+            "gh api repos/o/r/pulls/5 --jq .state; echo \"exit $?\"",
+            "gh api repos/o/r/pulls/5/comments/9/replies -f body='use `foo` here'",
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
+                code, output = _invoke(CODERABBIT_GATE, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                for remedy in ("`gh api`だけの呼び出しに分け", "値をそのまま書いて打ち直す", "`--input`で渡す",
+                               "直に書いて1ページずつ呼ぶ", "秘密の値は書かず"):
+                    self.assertIn(remedy, _reason(output))
 
 
 class GhSpellingEarlyExitTests(unittest.TestCase):
@@ -4295,6 +4455,66 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
                     self.assertEqual(self._decision(script, command), "ask")
+
+    def test_arguments_of_reading_substitution_are_not_asked(self):
+        """代入の置換で読むだけの command に渡した引数は、command の位置の語と読まない（#977）。"""
+        for command in (
+            'n=$(basename "$f")',
+            'n=$(basename "$f" .py); echo "$n"',
+            'for f in a b; do n=$(basename $f); echo "$n"; done',
+            'C=$(cat "$S/x")\necho "$C"',
+            'n=$(cat "$f"); n=$(cat "$g")',
+            'n=$(cat "$f"); mn=$(cat "$g")',
+            'x=$(echo "$y") && echo "$x"',
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNone(self._decision(script, command))
+
+    def test_other_expansions_near_a_substitution_are_asked(self):
+        """上の形から1つでも外れれば、ask のままにする（#977）。"""
+        for command in (
+            'n=$(basename "$f") gh pr merge 5',
+            'n=$(basename "$f") "$X" y',
+            'n=$(basename "$f"); "$X" y',
+            'n=$(basename "$f" $(gh pr merge 5))',
+            'n=$(basename "$f" `gh pr merge 5`)',
+            'n=$(cat "$f" & gh pr merge 5)',
+            'n=$(cat "$f"; gh pr merge 5)',
+            'n=$(cat "$f")& gh pr merge 5',
+            'n=$(cat "$f" <(gh pr merge 5))',
+            'n=$(echo "$f" | sh)',
+            'n=$(xargs "$X" y)',
+            'n=$(eval "$X")',
+            "n='$(cat' \"$X\" y '5)'",
+            "n=$(cat \"$f\"); n='$(cat' \"$X\" y '5)'",
+            "mn=$(cat \"$f\"); n='$(cat' \"$X\" y '5)'",
+            "echo 'a n=$(cat b'; n='$(cat' \"$X\" y '5)'",
+            "echo 'a\\\nn=$(cat b'; n='$(cat' \"$X\" y '5)'",
+            'n=$(cat "$f");x=$("$X" y)',
+            'n=$(cat "$f")&&x=$(timeout 5 "$X" y)',
+            'n=$(cat "$f"); x=`$X y`',
+            'n=$(basename "$f"); gh pr view 5',
+            'n=$(cat "$f"); r=$(curl -d a https://api.github.com/x)',
+            'n=$(basename "$f"); cat <("g"h pr view 5)',
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNotNone(self._decision(script, command))
+        # 後ろの gh の検査は変わらない。
+        self.assertEqual(self._decision(GH_GUARD, 'n=$(cat "$f"); gh pr merge 5'), "deny")
+
+    def test_reading_assignment_is_read_as_true(self):
+        """読むだけの代入の前後の確認は、代入を `true` と書いたときと同じになる（#977）。"""
+        for before, after in itertools.product(("", "cd a;", "cd a && ", "if ", "A=1 ", "`x` | "), (
+            "", "; y", ";y=$X", '; "$X"', ';"$X"', '|"$X"', ' || $X y', ';x=$("$X" y)',
+            '&&x=$(timeout 5 "$X" y)', "; x=`$X y`", '\n"$X" y',
+        )):
+            with self.subTest(before=before, after=after):
+                self.assertEqual(
+                    command_line.unreadable_command_reason(before + 'n=$(cat "$f" "a b")' + after),
+                    command_line.unreadable_command_reason(before + "true" + after),
+                )
 
     def test_expansion_before_command_keeps_invocations(self):
         """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（ask にもなる）。"""

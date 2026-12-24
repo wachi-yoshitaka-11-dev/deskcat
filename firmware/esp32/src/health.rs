@@ -47,8 +47,8 @@ pub struct Health {
     /// 期限を 1 周期以上過ぎた回数。
     ///
     /// **Protocol counter ではない。**[`ProtocolCounters::rate_limited`] を流用しない。
-    /// 仕様の「`status`」は `rate_limited` を、受理上限の超過とservoの受理command数の超過の
-    /// 合算と定めており、heartbeat の遅延はどちらでもない。
+    /// 仕様の「`status`」は `rate_limited` を、servoの受理command数の超過と
+    /// 定めており、heartbeat の遅延はそれではない。
     overrun_ticks: u32,
     /// Snapshot の serialize に失敗した回数。**Protocol counter ではない。**
     snapshot_errors: u32,
@@ -65,8 +65,7 @@ pub struct Health {
 /// **frame errorとparity errorは数えない。**frame errorの割り込みは有効にしておらず、parityは使って
 /// いない（8N1）ため、どちらもeventが積まれる経路が無い（`main.rs`の`drain_uart_events`のdoc）。
 ///
-/// **Protocol counterではない**（`Health`のmodule doc参照）。Pi linkを持たない`bench-servo-test-17`付きbuildでは
-/// 数える経路が無く、health snapshotの行の値は常に0である（Pi linkの状態を表さない）。
+/// **Protocol counterではない**（`Health`のmodule doc参照）。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct UartObservations {
     /// ESP-IDFのUART driverが報告した、受信のring bufferの満杯（`UART_BUFFER_FULL`）の回数。

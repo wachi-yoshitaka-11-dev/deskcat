@@ -197,8 +197,6 @@ jobs:
             touch-lcd-14 \
             debug-motion-19 \
             debug-motion-19,face-21,tap-21 \
-            bench-servo-test-17 \
-            bench-servo-90-17 \
             bench-wdt-711; do
             cargo clippy --all-targets --locked --features "$features" -- -D warnings
             cargo build --locked --features "$features"

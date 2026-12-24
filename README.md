@@ -42,10 +42,7 @@ Piから不正なcommandを受け取った場合も、ESP32が物理安全制限
 apps/deskcatd/             Raspberry Pi service
 crates/                    host側Rust library
 firmware/esp32/            独立したESP-IDF Rust workspace
-simulator/deskcat-sim/     host simulator
-configs/                   秘密情報を含まない設定例
 deploy/                    Raspberry Pi deployment artifact
-docs/architecture/         アーキテクチャ（予定文書の一覧）
 docs/governance/           AI、workflow、安全方針
 docs/hardware/             ハードウェア情報の正式な定義元
 docs/protocol/             wire protocolの正式な定義元
@@ -53,7 +50,6 @@ docs/runbooks/             再現可能な手順
 docs/toolchains/           端末roleとtoolchainの正式な定義元
 hardware/                  version管理する回路図・CAD source
 pages/                     GitHub Pages固有の入口、設定、404
-tests/hil/                 Hardware-in-the-Loop test
 scripts/                   再現可能な開発補助script
 ```
 

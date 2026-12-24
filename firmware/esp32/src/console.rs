@@ -1,7 +1,6 @@
 //! UART0（board上のUSB-UARTブリッジ）をdebug logに使う。
 //!
-//! **UART0は書き込みとdebug log専用である**（ただし4つのbuildだけは、人間が入力する語をstdinから読む。`bench-servo-calib-18`は`GO18`と`MOTION calib <deg>`・`STOP`・`END`を読む（`crate::servo_calib`。読み取りthreadは`crate::debug_motion`を使う）。`debug-motion-19`は`MOTION <name> <target>`の行を読む（`crate::debug_motion`）。
-//! `bench-servo-test-17`はservoを動かす前の確認の語を読み（`main.rs`の`wait_for_bench_confirmation`）、
+//! **UART0は書き込みとdebug log専用である**（ただし3つのbuildだけは、人間が入力する語をstdinから読む。`bench-servo-calib-18`は`GO18`と`MOTION calib <deg>`・`STOP`・`END`を読む（`crate::servo_calib`。読み取りthreadは`crate::debug_motion`を使う）。`debug-motion-19`は`MOTION <name> <target>`の行を読む（`crate::debug_motion`）。
 //! `touch-sample-14`は操作の区切りの`MARK`を別threadで読む（`crate::touch`のmodule doc））。Pi–ESP32 protocol streamは
 //! UART0を使わず、`main.rs`がUART0以外のUARTを`PI-UART-TX`（GPIO13）／
 //! `PI-UART-RX`（GPIO14）へ割り当てて使う（pinと接続の条件の正は
@@ -37,8 +36,7 @@
 //! (3) Pi→ESP32方向の受信（`crate::pi_link`）は、decodeで拒否した行（未対応のtype、payloadや
 //! envelopeの不正）の`(sid, id)`を復元しないため、相関ACKを返さない。仕様の「受信動作」は
 //! identityを復元できる要求に相関ACKを返すよう定めており、**これに反する既知の逸脱である**
-//! （正本は`docs/protocol/esp32-pi-protocol.md`の「Transport」）。仕様の「流量制限」と「送出応答の流量制限」も実装していない
-//! （`crate::pi_link`のmodule doc「実装していないもの」）。
+//! （正本は`docs/protocol/esp32-pi-protocol.md`の「Transport」）。
 //!
 //! 仕様の「Transport」との関係、既知の逸脱、行長・line endingの扱いは
 //! `docs/protocol/esp32-pi-protocol.md`の「Transport」が正本として持つ。

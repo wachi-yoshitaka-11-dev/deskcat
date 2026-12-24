@@ -45,8 +45,6 @@
 //!
 //! # 実装していないもの
 //!
-//! - 受信と送出応答の流量制限（`PROTO-TBD-012`）。
-//!   影響は`docs/protocol/esp32-pi-protocol.md`の「Transport」の既知の逸脱(iii)。
 //! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
 //!   `status`のcounterは0のままである。
 //!
@@ -388,7 +386,7 @@ impl PiLink {
                 );
             }
             Message::Hello(hello) => {
-                let handled = self.pi.handle_hello(sid, id, &hello);
+                let handled = self.pi.handle_hello(sid, id);
                 // 新しいPi sessionの確立では、sessionをまたぐ間隔を数えない（次のframeを基準にする）。
                 if matches!(handled.outcome, HelloOutcome::Established { .. }) {
                     self.restart_rx_gap();

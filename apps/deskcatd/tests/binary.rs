@@ -313,6 +313,50 @@ fn a_touch_reaches_the_esp32_as_happy_and_a_closed_link_is_75() {
 }
 
 #[test]
+fn rejected_lines_are_logged_by_kind_without_their_content_or_a_reply() {
+    let mut p = pty();
+    let child = spawn_on(&p, "60000");
+    {
+        let mut esp = Esp::new(&mut p.master);
+        establish(&mut esp);
+        for id in 100..105 {
+            let line = format!(
+                "{{\"v\":1,\"sid\":{ESP_SID},\"id\":{id},\"ts_ms\":1,\"type\":\"lifted\",\"payload\":{{}}}}\n"
+            );
+            esp.master.write_all(line.as_bytes()).expect("書ける");
+        }
+        esp.master.write_all(b"not-json\n").expect("書ける");
+        // 上の行を読み終えたことを、後から送ったeventへの反応で確かめる。
+        esp.send(Message::HeadTouched(HeadTouched { duration_ms: 700 }));
+        esp.read_until(|f| {
+            assert!(!matches!(f.message, Message::Ack(_)), "応答を返さない");
+            matches!(&f.message, Message::SetExpression(e) if e.name == ExpressionName::Happy)
+                .then_some(())
+        });
+    }
+    let Pty {
+        master,
+        _slave: slave,
+        ..
+    } = p;
+    drop(master);
+    drop(slave);
+    let run = wait(child);
+    let logged = |code: &str| {
+        run.stderr
+            .lines()
+            .filter(|l| l.contains("受けた行を拒否した") && l.contains(code))
+            .count()
+    };
+    // 5件のうち、1・2・4件目だけを出す。
+    assert_eq!(logged("code=unknown_type"), 3, "{}", run.stderr);
+    assert_eq!(logged("code=invalid_envelope"), 1, "{}", run.stderr);
+    for content in ["lifted", "not-json"] {
+        assert!(!run.stderr.contains(content), "{}", run.stderr);
+    }
+}
+
+#[test]
 fn a_rejected_hello_is_exit_1() {
     let mut p = pty();
     let child = spawn_on(&p, "60000");

@@ -46,7 +46,9 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 
 **判定は字句と`git status`だけで行う。**shellの意味論は再現しない。
 `command_line.py`が取れない範囲（alias、`xargs`経由等）はここでも取れない。
-`cd`で移動した先のpathも取れない（`_is_clean_tree`）。
+**同じcommandに`cd`か`pushd`という語があれば、treeの状態を見ずにaskする。**
+移動先も順番も、その語がcommandとして走るかも読み解かない。
+**`GIT_`で始まる変数の代入の語（`GIT_…=`）があるときも、同じに扱う。**
 
 **`git status`には`--no-optional-locks`を付ける。**素の`git status`は既定で
 indexをrefreshし、`.git/index`を書く（2026-09-16実測。mtimeを変えたfileがある
@@ -61,6 +63,7 @@ indexをrefreshし、`.git/index`を書く（2026-09-16実測。mtimeを変え�
 import json
 import os
 import posixpath
+import re
 import subprocess
 import sys
 import time
@@ -112,6 +115,16 @@ VALUE_OPTIONS = {
     "restore": ("-s", "--source", "--conflict", "--pathspec-from-file"),
 }
 
+# branchを作って移る`git checkout`の短いoption。
+BRANCH_LETTERS = ("b", "B")
+# branchを作るときも作業treeのfileを書き換える`git checkout`のoption（`-m`・`--merge`・`--conflict`・
+# `--force`）。gitは長いoptionを略しても受け、`--m`・`--c`・`--f`で始まるのはこの3つだけである
+# （git 2.43.0の`git checkout -h`）。
+MERGE_LETTER = "m"
+REWRITING_LONG_PREFIXES = ("--m", "--c", "--f")
+# `&`か置換の字がある語。別のcommandの引数が混ざりうる。`2>&1`と`&>file`の形の語だけは除く。
+OTHER_COMMAND = re.compile(r"(?!(?:\d*[<>]&[\d-]+|&>>?[^&(`]*)\Z).*[&(`]", re.DOTALL)
+
 # pathspecをfileから読むoption。**中身はhookから読めない。**
 # 対象が分からないため、作業tree全体を見る側へ倒す。
 PATHSPEC_FROM_FILE = "--pathspec-from-file"
@@ -120,6 +133,9 @@ PATHSPEC_FROM_FILE = "--pathspec-from-file"
 # **位置は見ない。**引数のどこかに`-h`という語があれば検査ごと飛ばす
 # （**字句だけで値と区別する手立てが無い。**）
 HELP_OPTIONS = ("--help", "-h")
+
+# `GIT_`で始まる変数の代入の語。どの変数か、どのgitに掛かるかは見ない。
+GIT_VARIABLE = re.compile(r"(?<!\w)GIT_\w+\+?=")
 
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
 WHOLE_TREE = ()
@@ -302,6 +318,12 @@ def _plan(subcommand, args):
                 or _has_short_letter(args, PATCH_SHORT_LETTER) \
                 or _has_long_option(args, (PATHSPEC_FROM_FILE,)):
             return f"git {subcommand}", WHOLE_TREE
+        if subcommand == "checkout" and "--" not in args \
+                and any(_has_short_letter(args, letter) for letter in BRANCH_LETTERS) \
+                and not _has_short_letter(args, MERGE_LETTER) \
+                and not any(arg.startswith(REWRITING_LONG_PREFIXES) or OTHER_COMMAND.match(arg) for arg in args):
+            # branchを作る形はpathを取らない（gitが拒否する）。
+            return None
         paths = _pathspecs(args, subcommand)
         if paths:
             return f"git {subcommand} <path>", paths
@@ -332,14 +354,11 @@ def _is_clean_tree(prefix, paths):
     **`prefix`は、検査対象のcommandでsubcommandより前にあったglobal optionである。**
     `git -C other reset --hard`が見るのはhookのcwdではない。**同じ`-C`を付けずに
     数えると、別のrepositoryのtreeを見て「汚れていない」と読む。**
-    `-C`以外（`-c key=value`／`--no-pager`等）もそのまま渡す。**選り分けない。**
-    選り分けると、どれを渡すかの一覧を`command_line`側と二重に持つことになる。
-    `git --bare status`のように`status`が受け付けない組み合わせでは実行が失敗し、
-    **「確認できなかった」側のaskになる**（通す側へは倒れない）。
+    **渡すのは`-C`だけである。**ほかのglobal optionが付いた形は確かめられないので、
+    `_check`が先にaskする。
 
-    **それでも、pathspecはhookのcwdからの相対で解決される。**
-    `cd other && git restore x`のようにcommandの中で移動した場合、ここで見るpathは
-    実際の対象と違う。**別のtreeを見て「汚れていない」と読みうる。**
+    **pathspecはhookのcwdからの相対で解決される。**commandの中で移動する形は、
+    `_check`が先にaskする。
     """
     arguments = list(prefix) + [
         "--no-optional-locks", "status", "--porcelain", "--untracked-files=no",
@@ -368,7 +387,7 @@ def _reason(form, changes):
     )
 
 
-def _check(prefix, subcommand, args):
+def _check(prefix, subcommand, args, moved, assigned):
     plan = _plan(subcommand, args)
     if plan is None:
         return
@@ -382,6 +401,21 @@ def _check(prefix, subcommand, args):
             "作業treeの状態を見ていない。**消してよいかを`git clean -n`で"
             "確かめてから実行する。"
             f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
+        )
+    if moved:
+        _ask(
+            f"`{form}`は未commitの変更を捨てうるが、同じcommandに`cd`か`pushd`があり、"
+            "移った先の作業treeは確かめていない。"
+            " 捨ててよいかを人が確かめる。移動せずに`git -C <path>`で書けば、"
+            "その作業treeの状態を見て判定する。branchを移るだけなら`git switch`を使う。"
+        )
+    # `-C`は値を取るので、`-C`だけなら1つおきの語がすべて`-C`になる。
+    if assigned or any(word != "-C" for word in prefix[::2]):
+        _ask(
+            f"`{form}`は未commitの変更を捨てうるが、同じcommandに`-C`のほかのglobal optionか"
+            "`GIT_`で始まる変数の代入があり、作業treeの状態は確かめていない。"
+            " 捨ててよいかを人が確かめる。それを外し、別の作業treeを指すなら`git -C <path>`で書けば、"
+            "作業treeの状態を見て判定する。"
         )
     targets = [path for path in paths if not _is_generated(path)]
     if paths and not targets:
@@ -411,6 +445,8 @@ def main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
+    moved = command_line.changes_directory(command)
+    assigned = GIT_VARIABLE.search(command) is not None
     for args in command_line.invocations(command, "git"):
         remaining = command_line.skip_global_options(args, "git")
         if not remaining:
@@ -419,7 +455,9 @@ def main():
             continue
         # 読み飛ばしたglobal option（`git -C <path>`）は、状態を見るときにも要る。
         prefix = args[:len(args) - len(remaining)]
-        _check(prefix, remaining[0], remaining[1:])
+        # 閉じ括弧が最後の語に付いた形（`(cd x && git reset --hard)`）は、外した形でも見る。
+        for words in (remaining, remaining[:-1] + [remaining[-1].rstrip(")")]):
+            _check(prefix, words[0], words[1:], moved, assigned)
     return 0
 
 

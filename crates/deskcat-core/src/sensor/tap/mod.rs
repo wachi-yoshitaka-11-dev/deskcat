@@ -93,7 +93,7 @@ pub const fn is_single_tap(int_source: u8) -> bool {
 }
 
 /// `tapped`を続けて送る最小の間隔（ms）。前の送出からこれ未満のtapは送らない。
-/// **暫定の一般値である**（安全要件の5項目に効かない）。送出の上限（`PROTO-TBD-012`）が決まれば置き換える。
+/// **暫定の一般値である**（安全要件の5項目に効かない）。
 pub const MIN_TAP_INTERVAL_MS: u64 = 500;
 
 /// 製品buildが、tapを見つけてから`tapped`を送るまで待つ時間（ms）。待つ間にタッチの接触が始まれば（[`touch_blocks_tap`]が`true`になれば）

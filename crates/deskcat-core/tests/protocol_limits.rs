@@ -7,9 +7,9 @@
 
 use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DecodeError, DisplayStatus, Envelope, Environment, ErrorCode,
-    ExpressionName, FiniteF32, Frame, HeadTouched, Hello, HelloReason, Lifted, LimiterStatus,
-    Message, PlayMotion, ProtocolCounters, SensorStatus, ServoStatus, SetExpression, ShowText,
-    Status, encode_line, limits,
+    ExpressionName, FiniteF32, Frame, HeadTouched, Hello, HelloReason, LimiterStatus, Message,
+    PlayMotion, ProtocolCounters, SensorStatus, ServoStatus, SetExpression, ShowText, Status,
+    encode_line, limits,
 };
 
 /// 最悪のenvelopeのうち、`encode_line`が送れる形。`sid`・`id`・`ts_ms`は幅の最大値、
@@ -63,8 +63,7 @@ fn worst_case_messages() -> Vec<Message> {
         Message::Hello(Hello {
             host: filled(limits::MAX_HOST_BYTES),
             version: filled(limits::MAX_VERSION_BYTES),
-            // 最も長い列挙値を選ぶ。
-            reason: HelloReason::PortReopen,
+            reason: HelloReason::Startup,
         }),
         Message::Ping,
         Message::GetStatus,
@@ -129,9 +128,6 @@ fn worst_case_messages() -> Vec<Message> {
         }),
         Message::Tapped,
         Message::Shaken,
-        Message::Lifted(Lifted {
-            duration_ms: u32::MAX,
-        }),
         Message::Environment(Environment {
             temperature_c: Some(longest_finite_f32()),
             humidity_pct: Some(longest_finite_f32()),

@@ -11,7 +11,7 @@ use deskcat_core::protocol::ErrorCode;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Request {
-    /// `startup`の`hello`（`port_reopen`と`resync`の`hello`は送らない）。
+    /// `startup`の`hello`。
     Hello,
     /// `get_status`（仕様の「`get_status`」）。
     GetStatus,

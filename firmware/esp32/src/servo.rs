@@ -4,8 +4,7 @@
 //!
 //! # 型が保証すること
 //!
-//! **この型が保証するのは、command の水準までである。**`bench-servo-test-17`付きのbuildを除くbuildで、このmoduleを通る
-//! 出力について、次の2つを保証する（`bench-servo-test-17`付きのbuildは、下の例外段落のとおり、この保証の外にある）。
+//! **この型が保証するのは、command の水準までである。**このmoduleを通る出力について、次の2つを保証する。
 //!
 //! - **出力の元になる`Setpoint`の列（量子化の前）が、自分で測った間隔で`Limiter`の制限**
 //!   （位置、速度、加速度）**を満たす。**`Limiter`が加速度の
@@ -34,7 +33,7 @@
 //!
 //! # 角度を出せるのは、limiterを所有する[`LimitedServo`]だけである
 //!
-//! **`bench-servo-test-17`付きのbuildを除くbuildで、このmoduleの外から角度を指定してpulseを出す入口は
+//! **このmoduleの外から角度を指定してpulseを出す入口は
 //! [`LimitedServo::tick`]だけである。**[`LimitedServo`]は[`Sg90`]と`deskcat_core::safety::Limiter`を
 //! **1つずつ所有**し、外へ出す操作は[`LimitedServo::new`]、[`LimitedServo::resume`]、
 //! [`LimitedServo::admit`]、[`LimitedServo::tick`]、[`LimitedServo::stop`]、
@@ -51,7 +50,6 @@
 //!   渡す経路は無い。`apply`は`Setpoint`を値で受け取って消費し、出した値の報告（`Applied`）を返す。
 //!   `Setpoint`は`Clone`も`Copy`も持たないので、同じ`Setpoint`を2回出して、古い値で
 //!   速度と加速度の制限を通らずに位置を跳ばすことはできない。
-//!   型の名前は`Sg90`である（安全の正本の手順が`Sg90::move_to_angle_once`などを名指しするため）
 //! - **制御周期の間隔を呼び出し側から受け取らない。**`tick`は前回の`tick`からの経過時間と、
 //!   最後の出力からの経過時間（窓）を単調時計（`std::time::Instant`）で**自分で測り**、前者は毎回検査し、後者を
 //!   `Limiter::step`へ渡す。
@@ -66,31 +64,12 @@
 //!   [`Stopped`]から[`Sg90`]を取り出す手段は無い
 //! - [`Sg90`]が外へ出すのは[`Sg90::new`]と[`Sg90::stop`]（dutyを0へ戻す。角度を指定しない）
 //!   だけであり、角度を出す関数（`apply`）はこのmoduleのprivateである。**出力の口は`apply`（角度）と
-//!   `stop`（duty 0）の2つで、`stop`は角度を出さない。**例外は`bench-servo-test-17`付きのbuildの
-//!   `Sg90::move_to_angle_once`だけである（下の例外段落）
+//!   `stop`（duty 0）の2つで、`stop`は角度を出さない。**
 //! - Pi由来でもdebug由来でも、`MotionRequest::source`で判定を分けない（`Limiter::admit`のdoc）
 //!
 //! **型が塞ぐのは、このmoduleを通る経路までである。**LEDC timer・channel・pinを[`Sg90::new`]へ
 //! 渡さずに、`esp_idf_svc`の`LedcDriver`を直接作る経路は型では止められない。
 //! `SERVO-PWM`へ触る経路をこのmoduleの外に作らないことは、呼び出し側（`main.rs`）の規則である。
-//!
-//! **例外は`bench-servo-test-17`の`Sg90::move_to_angle_once`である。**limiterを通らない。
-//! 同featureのbuildでだけcompileされる。このbuildはservoの初回の駆動のためのものであり、
-//! `servo-safety-limits.md`の`承認の状態`の項目6（2026-09-28、ユーザーの決定）と
-//! `測定のための駆動`節が定める、狭い仮の制限で強制する単発のbuildである（1回の起動で1 command、
-//! 動作角のclamp、露出時間の後にdutyを0、NVSのlatch。`main.rs`の`run_servo_bench_test`）。
-//! **clampの幅は一次資料にも実測にも基づかない暫定値であり**（`crate::config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`）、
-//! 露出時間は安全な保持時間の主張ではない（`crate::config::SERVO_BENCH_TEST_EXPOSURE_MS`）。
-//! limiterを通す駆動は、校正build（`bench-servo-calib-18`）と製品の経路で扱う（同節）。
-//!
-//! **この例外は広げない。**`bench-servo-test-17`・`bench-servo-90-17`は、
-//! `servo-safety-limits.md`の`初回動作の実行手順`のstep`build`と`単発動作`が使うので、limiterを通らない
-//! 例外として残す（根拠は同手順）。`move_to_angle_once`は同featureの
-//! cfgの中だけにあり、製品のbuildと`bench-servo-calib-18`のbuildの出力の口（`apply`と`stop`）には現れない。
-//! 黙って動かさない仕組みは、Pi linkで送る`tap-21`や、単独で使う試験buildとの併用を止める
-//! `compile_error!`（`main.rs`の先頭。試験のfeatureどうしの併用をすべて止めるものではない）、
-//! `GO17`の入力待ちとNVSの単発latch（`main.rs`の`run_servo_bench_test`）、人の立ち会いでのflash（同手順の
-//! step`build`）である。benchをやめるかは別の判断である（#18か#903の作業リスト6）。
 //!
 //! # 制御周期の外の間隔、加速度の譲り、出力の失敗ではlatchする
 //!
@@ -227,11 +206,10 @@
 //! 度からpulse幅への変換は、下の一般値による線形変換のままであり、**calibration済みの
 //! 変換ではない**（`HW-TBD-026`／`010`）。
 //!
-//! **既定build（`bench-servo-test-17`も`bench-servo-calib-18`も付けないbuild）は`main()`からこのmoduleを
+//! **既定build（`bench-servo-calib-18`を付けないbuild）は`main()`からこのmoduleを
 //! 呼ばない**（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
-//! `サーボ出力を有効化してよい条件`が正本）。`bench-servo-test-17` feature付きbuild
-//! が[`run_servo_bench_test`](../../../firmware/esp32/src/main.rs)経由で、`bench-servo-calib-18` feature付きbuild
+//! `サーボ出力を有効化してよい条件`が正本）。`bench-servo-calib-18` feature付きbuild
 //! が[`servo_calib::run`](../../../firmware/esp32/src/servo_calib.rs)経由で呼ぶ
 //! （承認の状態は同文書の`承認の状態`節が正本）。
 //!
@@ -242,10 +220,9 @@
 //!
 //! PWM周期・pulse幅・角度規約は一次資料に基づかない一般値であり、確定は
 //! `HW-TBD-026`／`010`の範囲。詳細は
-//! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の残余riskを参照。
+//! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の`角度規約`節を参照。
 
 // 既定buildは`main()`からこのmoduleを呼ばないためdead_codeになる（module doc参照）。
-// `Sg90`の一部は`bench-servo-test-17` feature付きbuildで呼ばれる。
 // `LimitedServo`、`Stopped`、`ServoFaultCounters`は、`bench-servo-calib-18`付きのbuild（`crate::servo_calib`）と`crate::servo_path`だけが呼ぶ。
 #![allow(dead_code)]
 
@@ -264,9 +241,8 @@ use esp_idf_svc::sys::EspError;
 
 /// `SERVO-01`（SG90）のPWM driver。hardware LEDCでpulseを生成する（module doc参照）。
 /// `Sg90::new`はLEDC channelを初期duty 0%で設定する。**同じ起動の中で`Sg90::new`の後は、**
-/// [`LimitedServo::tick`]が出力するまで、このmoduleは有効なservo pulseを設定しない
-/// （`bench-servo-test-17`付きbuildでは`move_to_angle_once`も同じ）。**resetやpanicの後、`Sg90::new`より
-/// 前の出力は保証しない**（module docの「実機での実現は保証しない」）。**角度を出す関数はこのmoduleのprivateである**（module doc参照）。
+/// [`LimitedServo::tick`]が出力するまで、このmoduleは有効なservo pulseを設定しない。
+/// **resetやpanicの後、`Sg90::new`より前の出力は保証しない**（module docの「実機での実現は保証しない」）。**角度を出す関数はこのmoduleのprivateである**（module doc参照）。
 pub struct Sg90<'d> {
     driver: LedcDriver<'d>,
 }
@@ -338,43 +314,15 @@ impl<'d> Sg90<'d> {
         Ok(setpoint.into_applied())
     }
 
-    /// 指定した角度（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）へ**1回だけ**動かす
-    /// （連続動作は行わない）。中央からの偏角を
-    /// [`crate::config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG`]でclampする
-    /// （暫定値。同定数のdoc参照）。
-    ///
-    /// **limiterを通らない。**そのため`bench-servo-test-17`付きbuildでだけcompileする
-    /// （module doc参照）。
-    #[cfg(feature = "bench-servo-test-17")]
-    pub fn move_to_angle_once(&mut self, angle_deg: f32) -> Result<(), EspError> {
-        let neutral = crate::config::SERVO_ANGLE_CONVENTION_NEUTRAL_DEG;
-        let max_deviation = crate::config::SERVO_FIRST_MOTION_MAX_DEVIATION_DEG;
-        let clamped_angle_deg = angle_deg.clamp(neutral - max_deviation, neutral + max_deviation);
-
-        let pulse_width_us = pulse_width_us_for_angle(clamped_angle_deg);
-        let duty = self.duty_for_pulse_width_us(pulse_width_us);
-        self.driver.set_duty(duty)
-    }
-
     /// dutyを0へ戻し、pulseの生成を止める。**信号を止めてもservo側が駆動を止める
     /// 保証は無い**（詳細は
     /// [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
-    /// 残余risk参照）。拘束を確実に止める手段は人間による外部電源の遮断である。
+    /// `緊急停止`節参照）。拘束を確実に止める手段は人間による外部電源の遮断である。
     ///
     /// `Self`が後でdropされると、`esp-idf-hal`の`LedcDriver::drop`が`ledc_stop`を
     /// idle level `0`で呼び、GPIO27をlowへ固定する（high-Zには戻らない）。
     pub fn stop(&mut self) -> Result<(), EspError> {
         self.driver.set_duty(0)
-    }
-
-    /// pulse幅（マイクロ秒）をLEDCのduty値（`set_duty`が受ける単位）へ変換する。
-    ///
-    /// `duty = pulse_width_us / period_us * max_duty`。`period_us`は
-    /// [`crate::config::SERVO_PWM_FREQUENCY_HZ`]から求める。
-    fn duty_for_pulse_width_us(&self, pulse_width_us: u32) -> u32 {
-        let period_us = 1_000_000 / crate::config::SERVO_PWM_FREQUENCY_HZ;
-        let max_duty = self.driver.get_max_duty();
-        ((u64::from(pulse_width_us) * u64::from(max_duty)) / u64::from(period_us)) as u32
     }
 }
 
@@ -767,13 +715,8 @@ impl<'d> LimitedServo<'d> {
     }
 }
 
-/// 角度（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）をpulse幅（マイクロ秒）へ
-/// 線形変換する（module doc参照）。変換とそのhost testは`deskcat_core::servo_angle`が持つ。
-fn pulse_width_us_for_angle(angle_deg: f32) -> u32 {
-    deskcat_core::servo_angle::pulse_width_us(angle_deg)
-}
-
-/// [`pulse_width_us_for_angle`]の、丸める前の値（マイクロ秒）。**LEDCの量子化とclampの前の、一般値の
+/// 角度（`SERVO_ANGLE_CONVENTION_MIN_DEG`〜`_MAX_DEG`）を、丸める前のpulse幅（マイクロ秒）へ
+/// 線形変換する（module doc参照）。変換とそのhost testは`deskcat_core::servo_angle`が持つ。**LEDCの量子化とclampの前の、一般値の
 /// 線形変換の値である**（`bench-servo-calib-18`がlogへ出す`pulse_us`。`crate::servo_calib`）。
 pub(crate) fn exact_pulse_width_us_for_angle(angle_deg: f32) -> f32 {
     deskcat_core::servo_angle::exact_pulse_width_us(angle_deg)

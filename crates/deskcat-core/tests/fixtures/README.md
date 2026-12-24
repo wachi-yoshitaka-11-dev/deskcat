@@ -2,7 +2,7 @@
 
 [Protocol](../../../../docs/protocol/esp32-pi-protocol.md)の§12が要求する共有fixtureを置く。どの群を共有fixtureにするかは、同じ§12が持つ。
 
-**Rust側に期待値を埋め込まず、言語に依存しないJSON fileとして持つ。**hostとfirmwareの両実装が、同じfileを使うためである。検証したのはhost側だけで、firmware側の状態は§12が持つ。
+**Rust側に期待値を埋め込まず、言語に依存しないJSON fileとして持つ。**hostとfirmwareの両実装が、同じfileを使うためである。
 
 | File | 内容 |
 |---|---|

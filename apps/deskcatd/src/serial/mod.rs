@@ -33,16 +33,12 @@
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
 //!   仕様の「ESP32が再起動した場合」の手順6（実際のstateとdesired stateの比較）とstep7（安全な状態設定command
 //!   の送出）も、「望ましい状態」がdomainの概念であるため同じ理由で含まない
-//! - **単位時間あたりの受理上限とcooldown。**`PROTO-TBD-012`が
-//!   未確定であり、値を推測しない。[`PeerSession`]はこれらのbudgetに依存しない
-//!   部分だけを扱う（`peer`モジュールのdoc参照）
 //!
 //! # 暫定値について
 //!
 //! 再接続の回数上限とbackoff、送信queueの容量は**設定parameterとして受け取る。**
 //! [`ReconnectPolicy::provisional`]と[`SerialConfig::DEFAULT_OUTBOX_CAPACITY`]が
-//! 返す値は**暫定であり、確定値ではない。**正本は`PROTO-TBD-012`で、
-//! 負荷試験・reconnect試験待ちである。[`RetryPolicy::provisional`]の
+//! 返す値は**暫定であり、確定値ではない。**[`RetryPolicy::provisional`]の
 //! `ack_timeout`も同様に暫定であり、正本は`PROTO-TBD-004`である。**`max_retries`は
 //! 確定値であり暫定ではない**（`RetryPolicy`のdoc参照）。
 //!

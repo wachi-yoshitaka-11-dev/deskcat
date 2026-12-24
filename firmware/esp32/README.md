@@ -1,6 +1,6 @@
 # ESP32 firmware
 
-ESP-WROOM-32D開発ボード（秋月電子 M-13628。基板裏面のsilkscreenは`ESP32_DevKitc_V4`）用のRust firmwareを置く。LCD、touch・加速度・環境sensor、サーボPWMと強制安全上限、JSON Lines通信、watchdog・診断・fail-safe動作を受け持つ。
+ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmwareを置く。LCD、touch・加速度・環境sensor、サーボPWMと強制安全上限、JSON Lines通信、watchdog・診断・fail-safe動作を受け持つ。
 専用のtoolchainを使うため、rootのhost workspaceとは別のCargo workspaceとする。
 
 ## 現在の状態
@@ -17,7 +17,7 @@ ESP-WROOM-32D開発ボード（秋月電子 M-13628。基板裏面のsilkscreen�
 
 - 上の版の組み合わせ以外と、長い運転。
 - `bringup-display-13`の段階描画経路の、実機での動作。
-- 製品build（featureなし）のLED（`src/led.rs`）の表示。確かめた記録が無い。
+- 製品build（featureなし）のLED（`src/led.rs`）の表示（`HW-TBD-037`）。
 - heartbeatとhealth snapshotの周期（`src/config.rs`）は暫定値で、`ProtocolCounters`はすべて0のままである（`src/health.rs`）。
 - `PiLink`と`BootSession`のhost testはまだ無い。
 
@@ -41,7 +41,6 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 ## servo
 
 - **既定buildの`main()`はservoを駆動しない。**limiterへ渡す値（可動域、速度、加速度等）はどれも未確定で、firmwareはまだ持たない。
-- `bench-servo-test-17`付きのbuildだけは、limiterを通らずに1回動かす（指令角は規約上の98.33度＝1583 µs、`bench-servo-90-17`は90度。機械的中央は未確認、`HW-TBD-010`）。buildと実行の条件は[servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md#初回動作の実行手順人間とaiの作業順序)に従う。ほかのbuildの制限は`src/servo.rs`のmodule docが持つ。
 
 ## build構成と通電
 
@@ -75,7 +74,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 **LCDを点けるbuild（既定・製品と、`bringup-display-13`か`face-21`を含む構成）は、`TOUCH-CS`（GPIO21）をHighに保つ**（転送の間だけLow）。このうちtouchを読むのは既定・製品だけで、`no-touch-487`付きと、`bringup-display-13`か`face-21`を含む構成は読まない（`IdleTouch`）。`touch-sample-14`・`touch-lcd-14`は別の型で読む。
 
-この表に無い組み合わせ（`bringup-led-514`、`bench-servo-test-17`・`bench-servo-90-17`、`debug-motion-19`と`face-21`・`tap-21`・`bringup-display-13`との組み合わせなど）の通電の可否は、この表では決めていない。
+この表に無い組み合わせ（`bringup-led-514`、`debug-motion-19`と`face-21`・`tap-21`・`bringup-display-13`との組み合わせなど）の通電の可否は、この表では決めていない。
 実機で動かした[当時の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)は、この表の可否を変えない。
 
 flashと実機の通電は、ESP32 Flash / HIL profileの端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)）。

@@ -35,11 +35,10 @@ deskcatd <必須の引数> --no-companion --probe-expression happy --probe-inter
 
 ### Companionの値の上書き（`--companion-*`）
 
-休憩・寝起き・環境の反応を、1回の実機の窓で確かめる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。指定した項目だけ、`Config::MVP`（`src/domain/companion.rs`）の値を起動時に上書きする。首振り・motionの経路と安全制限は変えない。
+休憩・寝起き・環境の反応を、1回の実機の窓で確かめる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。首振り・motionの経路と安全制限は変えない。
 
 - 上書きできるのは、休憩の間隔、寝る時刻と起きる時刻（日本時間）、暑い・寒い・乾燥・気圧低下の入る側と戻る側である。
 - **片側だけを指定した場合も、`Config::MVP`の残り片側との関係を検査する**（例: `--companion-hot-on-c 20`だけだと、`hot_off_c`の28と矛盾して拒否される）。
-- `--no-companion`とは併用できない。
 
 ```text
 deskcatd <必須の引数> --companion-rest-interval-ms 60000 --companion-sleep-at 14:30 --companion-wake-at 14:40

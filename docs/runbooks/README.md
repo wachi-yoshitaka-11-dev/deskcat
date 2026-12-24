@@ -9,6 +9,3 @@
 - [Raspberry Pi開発端末セットアップ](raspberry-pi-development-machine-setup.md)
 - [GitHub Pages公開](github-pages-publishing.md)
 - [GitHub metadataの操作と読み戻し](github-metadata.md)
-- [Issue #24: サーボを使わないfaultの窓とrecovery runbook](issue-24-fault-window.md)
-
-`Status: Draft`のrunbookにあるcommandは、DeskCatでの成功が未確認である。

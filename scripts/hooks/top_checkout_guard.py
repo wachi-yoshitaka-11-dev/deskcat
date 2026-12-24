@@ -31,7 +31,7 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
    でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。起動の行が ask を返す故障の
    場合は除く（command を読まないので、dontAsk では Bash がすべて止まる）。
 5. `gh` の呼び出しと同じ command に、引数のどれかが `fetch`・`pull`・`remote`・`push` の語である
-   `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **ask** にする（#986）。`git` の呼び出しは、
+   `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **deny** にし、分けて書き直させる（#986・#977）。`git` の呼び出しは、
    `gh` と同じく `command_line.invocations` で拾う。改行と、`&&`・`||`・`|`・`;`・`&` などの区切りで分けた
    各段の先頭（`env`・`sudo` などの前置語と `VAR=value` の後ろを含む）にある `git` である。hook は fetch の
    前の ref で照らすので、fetch で `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は
@@ -42,7 +42,7 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 止まらずに済ませたいからである。比べる `origin/develop` は、手元の ref が最後に fetch された時点の値で
 ある。refs は上の checkout と全 worktree で共有なので、どのセッションが fetch しても値は進む。
 **誰も fetch していなければ、遅れに気づけない**（上の checkout が古い `origin/develop` と同じなら通す）。
-同じ command の中の fetch は、上の5の形だけ ask にする。
+同じ command の中の fetch は、上の5の形だけ deny にする。
 `develop` へ merge した直後は、merge したセッションか PM が fetch した時点から止まり始める。
 
 **上の checkout が意図して別の branch にある場合も止める。**そのときに走る hook は、その branch の版
@@ -56,7 +56,7 @@ publication guard の起動の行の exit 2 が先に効く。ask は auto mode 
 拒否になる（Bash がすべて止まる）。bypassPermissions では、資料の例外の一覧に hook の ask が無いので、通ると読む（試していない）。
 
 **この file が linked worktree に置かれているとき（hook が上の checkout ではなく worktree の版で走って
-いるとき）は、照らさずに通す。**ただし上の5の fetch は ask にする。この file が無い worktree は、上の段落の
+いるとき）は、照らさずに通す。**ただし上の5の fetch は deny にする。この file が無い worktree は、上の段落の
 起動の行の ask になる。`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の
 fallback で worktree の hook が起動された場合である。worktree の HEAD は作業の branch なので、照らすと
 すべての `gh` の書き込みが止まる。差分の hook が効いてしまうという別の問題であり、この Issue の対象外とする。
@@ -104,7 +104,7 @@ import hook_input
 CHECKOUT_ROOT = Path(__file__).resolve().parent.parent.parent
 TRUNK = "origin/develop"
 TRUNK_BRANCH = "develop"
-# 同じ command の中にあれば ask にする、`git` の引数の語（#986）。option は読み解かない。
+# 同じ command の中にあれば deny にする、`git` の引数の語（#986）。option は読み解かない。
 FETCH_WORDS = frozenset({"fetch", "pull", "remote", "push"})
 # git の呼び出しの合計の上限（秒）。settings.json の timeout（30秒）より短くする。
 GIT_BUDGET_SECONDS = 15
@@ -263,9 +263,9 @@ def _main():
         )
     if state in ("same", "worktree"):
         if _fetches(command):
-            _decide("ask", "同じ command の中で git の fetch（`fetch`・`pull`・`remote`・`push` の語）と gh を続けると、"
-                    "この hook は fetch の前の `origin/develop` で照らすので、fetch で進んだ分を見落とす。"
-                    "fetch と gh を別の Bash の呼び出しに分ける（#986）。")
+            _decide("deny", "同じ command に git の `fetch`・`pull`・`remote`・`push` と gh があり、fetch で進んだ分を"
+                    "この hook は見落とす（#986）。fetch と gh を別の Bash の呼び出しに分けて打ち直す。"
+                    "script や別の file に移して通さない。分けられなければ、止まって知らせる。")
         return 0
     remedy = _remedy(head, trunk, git)
     if write:
