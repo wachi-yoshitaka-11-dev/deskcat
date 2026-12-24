@@ -58,6 +58,17 @@ impl Drive for FakeDrive {
     }
 }
 
+/// firmwareのmain loop（最大の`id`を戻す）と首のthread（止める）が分けて行うことを、続けて行う。
+fn new_session(
+    dispatch: &mut MotionDispatch,
+    drive: &mut FakeDrive,
+    replaced: Option<u32>,
+    has_started: bool,
+) -> Option<Result<(), ()>> {
+    dispatch.on_new_session();
+    stop_on_new_session(drive, replaced.is_some(), has_started)
+}
+
 fn play(
     dispatch: &mut MotionDispatch,
     sid: u32,
@@ -91,7 +102,7 @@ fn a_session_that_replaces_another_stops_the_drive_and_clears_history() {
     );
 
     assert_eq!(
-        stop_on_new_session(&mut dispatch, &mut drive, Some(10), true),
+        new_session(&mut dispatch, &mut drive, Some(10), true),
         Some(Ok(()))
     );
     assert_eq!(drive.stops, 1);
@@ -110,7 +121,7 @@ fn a_failed_stop_is_returned() {
     let mut drive = FakeDrive::new(1);
 
     assert_eq!(
-        stop_on_new_session(&mut dispatch, &mut drive, Some(10), true),
+        new_session(&mut dispatch, &mut drive, Some(10), true),
         Some(Err(()))
     );
     assert_eq!(drive.stops, 1);
@@ -122,8 +133,8 @@ fn every_transition_after_a_motion_started_calls_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 
-    let _ = stop_on_new_session(&mut dispatch, &mut drive, Some(10), true);
-    let _ = stop_on_new_session(&mut dispatch, &mut drive, Some(11), true);
+    let _ = new_session(&mut dispatch, &mut drive, Some(10), true);
+    let _ = new_session(&mut dispatch, &mut drive, Some(11), true);
 
     assert_eq!(drive.stops, 2);
 }
@@ -135,7 +146,7 @@ fn every_transition_after_a_motion_started_calls_stop() {
 fn after_the_stop_a_new_motion_is_refused_by_the_drive() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
-    let _ = stop_on_new_session(&mut dispatch, &mut drive, Some(10), true);
+    let _ = new_session(&mut dispatch, &mut drive, Some(10), true);
 
     assert_eq!(
         play(&mut dispatch, 11, 1, || drive.admit()),
@@ -149,10 +160,7 @@ fn the_first_session_after_start_does_not_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 
-    assert_eq!(
-        stop_on_new_session(&mut dispatch, &mut drive, None, true),
-        None
-    );
+    assert_eq!(new_session(&mut dispatch, &mut drive, None, true), None);
     assert_eq!(drive.stops, 0);
     assert_eq!(
         play(&mut dispatch, 10, 1, || drive.admit()),
@@ -167,7 +175,7 @@ fn replacing_a_session_before_any_motion_started_does_not_stop() {
     let mut drive = FakeDrive::new(0);
 
     assert_eq!(
-        stop_on_new_session(&mut dispatch, &mut drive, Some(10), false),
+        new_session(&mut dispatch, &mut drive, Some(10), false),
         None
     );
     assert_eq!(drive.stops, 0);

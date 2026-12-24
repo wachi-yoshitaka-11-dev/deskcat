@@ -3,7 +3,7 @@
 //! | 終わり方 | その後 |
 //! |---|---|
 //! | 列の終わり、時間の上限、途中で画面に触れたか、触れたか分からなくなった | 休み（[`RunLimits::min_rest_ms`]）が過ぎれば、次の動きを受ける |
-//! | [`Drive::stop`]（通信断、sessionの置き換え）、`tick`の失敗、`stop`の失敗、再開の失敗 | ESP32を起動し直すまで動かない |
+//! | [`Drive::stop`]（通信断、sessionの置き換え、task watchdogへの合図の失敗）、`tick`の失敗、`stop`の失敗、再開の失敗 | ESP32を起動し直すまで動かない |
 //!
 //! **時間は[`ServoRunner::poll`]が見る。`tick`では見ない。**`tick`は、間引きや目標なしで早く戻るためである。
 //! 休みはPi sessionが替わっても消えない（このmoduleはsessionを知らない）。一度も動きを始めていなければ、
@@ -22,6 +22,8 @@
 //! - 終わり待ちでは新しい位置を出さない。止めるときに、出力の口が前の更新を待ってCPUを止めないためである。
 //!   新しい位置を計算しないので、`tick`の間隔が乱れても速度の制限は破れない（間隔の検査も要らない）。
 //! - 画面に触れたか、触れたか分からなくなったら、どの段階でも終わり待ちへ移る。手が離れても戻らない。
+//!   **動いている間に、最後の接触の読みが[`HoldLimits::max_read_gap_ms`]より古くなったときも、分からないとする**
+//!   （読む側が固まっても、出力を続けない）。
 //!   止まるのは最後の出力から[`OutputTiming::settle_ms`]の後で、それまでは最後の位置を出し続ける。
 //! - [`Drive::stop`]は、どの段階でもすぐ止める。出力の直後なら、その待ちが残る。
 //!
@@ -112,7 +114,7 @@ pub enum RunEnd {
     TimeLimit,
     /// 途中で画面に触れた。続きは動かさない。
     Touched,
-    /// 途中で、画面に触れたか分からなくなった（検出の停止、読み出しの失敗、ICの無応答）。続きは動かさない。
+    /// 途中で、画面に触れたか分からなくなった（検出の停止、読み出しの失敗、ICの無応答、読みが古い）。続きは動かさない。
     TouchUnknown,
     /// 途中の点を`Limiter`が拒んだか、預かった列を始められなかった（再開の失敗は[`Rejection::Busy`]）。
     /// 受ける前に全部の点を確かめるので、拒むことは起きないはずである。戻さない。
@@ -171,7 +173,7 @@ impl Touch {
 pub struct Ended<S> {
     /// 終わった理由。
     pub reason: RunEnd,
-    /// 動き始めてから、終わりに気づくまでの時間（ms）。**main loopが止まっていれば、上限より長くなる。**
+    /// 動き始めてから、終わりに気づくまでの時間（ms）。**呼ぶのが遅れれば、上限より長くなる。**
     pub ran_ms: u64,
     /// `ran_ms`のうち、時間の上限を超えた分（ms）。
     pub over_ms: u64,
@@ -232,12 +234,15 @@ struct Active {
     course: Course,
     stage: Stage,
     last_output_ms: Option<u64>,
+    /// 起動してから最初の動きか。
+    is_first: bool,
 }
 
 impl Active {
-    const fn new(course: Course) -> Self {
+    const fn new(course: Course, is_first: bool) -> Self {
         Self {
             course,
+            is_first,
             stage: Stage::Waiting,
             last_output_ms: None,
         }
@@ -272,20 +277,19 @@ impl Active {
 }
 
 /// [`ServoPort`]を所有し、[`MotionSink`]と[`Drive`]を実装する。
-#[derive(Debug)]
-pub struct ServoRunner<P> {
+pub struct ServoRunner<P: ServoPort> {
     port: P,
     run: RunLimits,
     gate: RunGate,
     hold: HoldLimits,
-    /// 最後の`poll`か[`ServoRunner::note_touch`]の時刻と、触れているか。
+    /// 最後の`poll`の時刻と、触れているか。
     polled_at_ms: u64,
     touch: Touch,
     /// 触れていない状態が始まった時刻。触れている間は`None`。
     clear_since_ms: Option<u64>,
     /// 最後に接触を読んだ時刻。
     read_at_ms: u64,
-    /// その時に、触れていない状態が[`HoldLimits::clear_ms`]続いていたか。
+    /// 最後の`poll`で、触れていない状態が[`HoldLimits::clear_ms`]続いていたか。
     is_clear: bool,
     /// 検査を通り、触れていない状態が続くのを待っている列。
     held: Option<Held>,
@@ -296,6 +300,8 @@ pub struct ServoRunner<P> {
     /// `tick`が失敗したか。戻さない。呼び出し側が[`Drive::stop`]を呼ばなくても、止めた後に次の動きを受けないためである。
     tick_failed: bool,
     stop_latch: StopLatch,
+    /// まだ取り出していない、最後の`resume`の失敗。
+    resume_error: Option<P::ResumeError>,
     /// 作り直す前の`Limiter`の累計と、ここで拒んだ数。
     carried: LimiterCounters,
     time_stops: u32,
@@ -334,6 +340,7 @@ impl<P: ServoPort> ServoRunner<P> {
             needs_resume: false,
             tick_failed: false,
             stop_latch: StopLatch::new(),
+            resume_error: None,
             carried: LimiterCounters::default(),
             time_stops: 0,
             late_ends: 0,
@@ -346,7 +353,7 @@ impl<P: ServoPort> ServoRunner<P> {
         })
     }
 
-    /// main loopの1周ごとに、指令と[`Drive::tick`]の前に、同じ時刻で呼ぶ。段階を進め、終わったら止める。画面に触れたら終わり待ちへ移す。
+    /// 制御周期ごとに、[`Drive::tick`]の前に呼ぶ（[`crate::safety::ServoControl::cycle`]）。段階を進め、終わったら止める。画面に触れたら終わり待ちへ移す。
     /// 触れていない状態が続いたら、預かった列を始める。期限が過ぎたか、触れたか分からなくなったら捨てる
     /// （[`ServoRunner::held_discards`]が増える）。
     ///
@@ -360,7 +367,10 @@ impl<P: ServoPort> ServoRunner<P> {
     ) -> Option<Ended<P::StopError>> {
         let expired = self.gate.poll(now_ms);
         self.watch_touch(now_ms, touch, touch_read_at_ms);
+        let is_stale =
+            now_ms.saturating_sub(touch_read_at_ms) > u64::from(self.hold.max_read_gap_ms);
         let touched = match touch {
+            Touch::Clear if is_stale => Some(RunEnd::TouchUnknown),
             Touch::Clear => None,
             Touch::Touched => Some(RunEnd::Touched),
             Touch::Unknown => Some(RunEnd::TouchUnknown),
@@ -408,12 +418,6 @@ impl<P: ServoPort> ServoRunner<P> {
             .last_output_ms
             .is_none_or(|last| elapsed >= last.saturating_add(settle_ms));
         (settled || expired).then(|| self.end(end, elapsed))
-    }
-
-    /// `poll`の後、指令を渡す前に、もっと新しい接触の読みと、その時刻を伝える。触れているか、前の読みとの間が空きすぎていれば、
-    /// その後の指令は始めずに預かる。動いている動きは、次の`poll`が止める。
-    pub fn note_touch(&mut self, touch: Touch, read_at_ms: u64) {
-        self.watch_touch(self.polled_at_ms.max(read_at_ms), touch, read_at_ms);
     }
 
     /// 触れていない時間を、読んだ時刻で数える。前の読みとの間が空きすぎたら、間に触れたかもしれないので、この読みから数え直す。
@@ -527,7 +531,8 @@ impl<P: ServoPort> ServoRunner<P> {
     fn start(&mut self, request: &MotionRequest<'_>, course: Course) -> Result<(), Rejection> {
         if self.needs_resume {
             let before = self.port.counters();
-            if self.port.resume().is_err() {
+            if let Err(err) = self.port.resume() {
+                self.resume_error = Some(err);
                 self.resume_failures = self.resume_failures.saturating_add(1);
                 self.gate.latch();
                 return Err(Rejection::Busy);
@@ -539,12 +544,28 @@ impl<P: ServoPort> ServoRunner<P> {
         if !self.gate.begin() {
             return Err(Rejection::Busy);
         }
-        self.active = Some(Active::new(course));
+        self.active = Some(Active::new(course, !self.has_started));
         self.has_started = true;
         Ok(())
     }
 
-    /// 動きを一度でも始めたか（Piとdebugを問わない。預かっただけでは数えない）。戻る経路は無い。
+    /// 受けた直後で、まだ何も出力していない指令を取り消す。預かりは捨て、始めた動きは止めて休みへ移る（戻さない停止にはしない）。
+    ///
+    /// # Errors
+    ///
+    /// 止められなかった失敗。戻さない停止になる。
+    pub fn withdraw(&mut self) -> Result<(), P::StopError> {
+        self.discard_held();
+        let Some(active) = self.active else {
+            return Ok(());
+        };
+        if active.is_first && active.last_output_ms.is_none() {
+            self.has_started = false;
+        }
+        self.end(RunEnd::Completed, 0).stop
+    }
+
+    /// 動きを一度でも始めたか（Piとdebugを問わない。預かっただけと、出力の前に取り消したものは数えない）。
     #[must_use]
     pub const fn has_started(&self) -> bool {
         self.has_started
@@ -586,7 +607,7 @@ impl<P: ServoPort> ServoRunner<P> {
         self.time_stops
     }
 
-    /// 時間の上限のほかの理由で終わったが、止めたのが上限を過ぎた後だった回数（main loopの遅れ。出力は上限より長く続いた）。
+    /// 時間の上限のほかの理由で終わったが、止めたのが上限を過ぎた後だった回数（呼ぶのが遅れた。出力は上限より長く続いた）。
     #[must_use]
     pub const fn late_ends(&self) -> u32 {
         self.late_ends
@@ -615,6 +636,11 @@ impl<P: ServoPort> ServoRunner<P> {
     #[must_use]
     pub const fn touch_refusals(&self) -> u32 {
         self.touch_refusals
+    }
+
+    /// まだ取り出していない`resume`の失敗を取り出す。ここではlogへ出さないので、呼び出し側が残す。
+    pub fn take_resume_error(&mut self) -> Option<P::ResumeError> {
+        self.resume_error.take()
     }
 
     /// `resume`の失敗の累計。

@@ -170,6 +170,9 @@ pub enum Rejection {
     /// 画面に触れているかを読めないので、首を動かさない。`busy`と違い、待てば受けられるとは限らない。
     /// [`LimiterCounters`]には数えない。[`crate::safety::ServoRunner::touch_unknown_refusals`]が数える。
     TouchUnavailable,
+    /// 首の制御が動いていない（起動できなかった）か、時間内に答えなかった。動かさない。
+    /// [`LimiterCounters`]には数えない。
+    ServoUnavailable,
 }
 
 impl Rejection {
@@ -186,7 +189,7 @@ impl Rejection {
             | Self::PlayOutOfRange
             | Self::RunTooLong => ErrorCode::OutOfRange,
             Self::Busy => ErrorCode::Busy,
-            Self::TouchUnavailable => ErrorCode::HardwareUnavailable,
+            Self::TouchUnavailable | Self::ServoUnavailable => ErrorCode::HardwareUnavailable,
         }
     }
 }
@@ -206,6 +209,7 @@ impl fmt::Display for Rejection {
             Self::RunTooLong => "the whole motion does not fit in the run time limit",
             Self::Busy => "the servo is running, waiting, resting, or stopped",
             Self::TouchUnavailable => "the touch state cannot be read",
+            Self::ServoUnavailable => "the servo control is not running or did not answer in time",
         };
         write!(f, "{reason} ({})", self.code().as_str())
     }
@@ -267,9 +271,8 @@ pub struct MotionRequest<'a> {
 /// **`Clone`と`Copy`を持たない。**出力の口は`Setpoint`を値で受け取って消費し、出した値の報告として
 /// [`Applied`]を返す（[`Setpoint::into_applied`]）。**同じ`Setpoint`を2回出せない**。
 ///
-/// **型が止めるのは、同じ`Setpoint`の出し直しまでである。**[`Limiter`]は`Clone`なので、複製した
-/// `Limiter`の`step`で同じ値の`Setpoint`を作り直すことは型では止めない。firmwareでは、`Limiter`と
-/// 出力の口（`Sg90`の`apply`）をどちらもprivateに持つ`LimitedServo`が、それを塞ぐ。
+/// [`Limiter`]も`Clone`を持たないので、複製して同じ値の`Setpoint`を作り直せない。**[`Limiter::new`]でもう1つ作ることは、
+/// 型では止めない。**firmwareでは、`Limiter`と出力の口（`Sg90`の`apply`）をどちらもprivateに持つ`LimitedServo`が、それを塞ぐ。
 #[derive(Debug, PartialEq)]
 pub struct Setpoint {
     position: f32,
@@ -368,7 +371,7 @@ impl Applied {
 ///
 /// **唯一の入口が[`Limiter::admit`]である。**module docの「clampとrejectの分かれ目は推論である」
 /// も参照する。
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Limiter {
     limits: ServoLimits,
     period: ControlPeriod,
