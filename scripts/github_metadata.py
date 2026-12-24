@@ -21,7 +21,8 @@ planの例（例は承認ではない）:
    "context": {"areas": [], "blocked": false, "needs": [], "source": "範囲と依存の根拠"}}
 
 作成はnumberの代わりにcreate（title・body。PRはbase・headも）を書く。
-PRはcontext.related_issuesに対応Issueの番号を書くと、省いたlabelとassigneeをIssueに合わせる。
+labelsとassigneesは、足すのでなく全体を置き換える。PRはcontext.related_issuesに対応Issueの番号を
+書くと、省いた分をIssueの値で置き換える（体系の外のlabelと、contextに無いstatus:*・needs:*は外れる）。
 日付はPRのStart dateに@created、closeのTarget dateに@closedを使える。
 
 途中で止まったら、同じplan・journalで再実行する。journalを捨てて作り直すと二重に起票しうる。
