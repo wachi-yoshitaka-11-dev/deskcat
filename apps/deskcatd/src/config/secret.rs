@@ -4,9 +4,8 @@ use crate::config::error::ConfigError;
 
 /// 秘密情報を、TOMLではなく環境変数から明示的に読む。
 ///
-/// README（apps/deskcatd/src/config/README.md）の「秘密情報に対する明示的な環境変数
-/// override」の実装。秘密情報はTOML fileへ書けないため、version管理下のfileへ
-/// 秘密情報が入る経路をそもそも作らない。
+/// `config`の責務（`mod.rs`の冒頭）の「秘密情報に対する明示的な環境変数override」の実装。
+/// 秘密情報はTOML fileへ書けないため、version管理下のfileへ秘密情報が入る経路をそもそも作らない。
 ///
 /// **意図的に`Deserialize`を実装しない。**実装すると、この型を含む構造体を
 /// `TOML`からparseした時点で秘密情報が`TOML`のfieldとして書けてしまい、

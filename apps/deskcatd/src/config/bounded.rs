@@ -4,7 +4,7 @@ use crate::config::error::ConfigError;
 
 /// `[min, max]`の範囲内であることを検証済みの値。
 ///
-/// README（apps/deskcatd/src/config/README.md）の「強制安全上限を外れる値の拒否」の実装。
+/// `config`の責務（`mod.rs`の冒頭）の「強制安全上限を外れる値の拒否」の実装。
 /// [`Self::new`]を通った値だけが存在でき、範囲内であることが型で保証される。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Bounded<T> {

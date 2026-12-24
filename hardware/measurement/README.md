@@ -4,15 +4,7 @@
 要件値・合格条件・測定結果は [power-budget.md](../../docs/hardware/power-budget.md)、部品は [hardware-bom.md](../../docs/hardware/hardware-bom.md) の `MEAS-01`・`MEAS-02` が持つ。
 Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/machine-profiles.md) の profile は要さない。
 
-## 構成
-
-| file | 役割 |
-|---|---|
-| `arduino-transient-logger/arduino-transient-logger.ino` | Arduino Uno R3 側。ADC を free running で回し、連続 streaming で PC へ流す |
-| `arduino-vref-calibrate/arduino-vref-calibrate.ino` | Arduino Uno R3 側。基準電圧の校正用。AV<sub>CC</sub> 基準で内蔵 1.1 V を読む |
-| `adc_stream_rate.py` | PC 側。実効 sample rate、取りこぼし、channel別の生値を集計する |
-| `test_adc_stream_rate.py` | 合成した byte 列に対する parser の検証。**board を占有せずに回せる** |
-| `rail_logger.py` | **Raspberry Pi 側。**`vcgencmd` を一定間隔で polling し、再起動をまたいで残る CSV へ追記する |
+各 file の役割、実行の command、定数は、それぞれの冒頭が持つ。
 
 ## 前提
 
@@ -20,64 +12,18 @@ Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/mach
 - `arduino-cli` と `arduino:avr` core。導入した版は Version Record へ記録する
 - serial device を開ける権限。`dialout` group へ追加したうえで、**再 login していない session では
   `sg dialout -c '...'` で包む**
+- port は環境依存なので固定値を document へ書かない。`arduino-cli board list` で確かめる
+- 大容量の計測データは repo に入れない（`.gitignore`）
 
-```bash
-sg dialout -c 'PATH="$HOME/.local/bin:$PATH" arduino-cli board list'
-```
-
-## 使い方
-
-compile（board 不要）。
-
-```bash
-arduino-cli compile --fqbn arduino:avr:uno --warnings all hardware/measurement/arduino-transient-logger
-```
-
-parser の自己 test（board 不要）。
-
-```bash
-python3 hardware/measurement/test_adc_stream_rate.py
-```
-
-upload。**port は環境依存なので固定値を document へ書かない。**`arduino-cli board list` で確かめる。
-
-```bash
-sg dialout -c 'PATH="$HOME/.local/bin:$PATH" arduino-cli upload --fqbn arduino:avr:uno --port /dev/ttyACM0 hardware/measurement/arduino-transient-logger'
-```
-
-測定。生値を CSV へ出すときは `--csv out.csv` を足す。
-
-```bash
-sg dialout -c 'python3 hardware/measurement/adc_stream_rate.py --port /dev/ttyACM0 --baud 1000000 --seconds 10'
-```
-
-- 大容量の計測データは repo に入れない（`.gitignore`）。
+**`LOGGER_REF` を 3（内部 1.1 V 基準）にするときは、測定の前に、AREF の端子に何も挿さっていない（電圧を加える線が無い）ことを確かめる。**
+外から電圧を加えると、内部基準はその電圧と短絡する（`DS40002061B` §24.5.2）。1.1 V 基準の実値は個体・AVCC・温度に紐づく。
 
 ## `rail_logger.py`（Pi 側）
-
-Pi の上で、script を置いた場所から実行する。
-
-```bash
-python3 rail_logger.py <出力file> --interval 1
-```
 
 - **毎行 SD へ書く。測定窓の外で回し続けない**
 - `# session end` 行の欠落は異常終了の印になる
 - **引数の検証を持たない。**再利用するときは値（特に `--interval`）を確かめること
 - `SBC-01`（Pi Zero W）には低電圧検出回路が無いため、`under-voltage` 系の bit は期待できない
-
-### parameter を振る
-
-sketch 側は compile 時定数である（表に無い物は sketch の冒頭が持つ）。`arduino-cli` から上書きする。
-
-```bash
-arduino-cli compile --fqbn arduino:avr:uno --build-property compiler.cpp.extra_flags="-DLOGGER_BAUD=500000 -DLOGGER_ADPS=6 -DLOGGER_NCH=1" hardware/measurement/arduino-transient-logger
-```
-
-| 定数 | 意味 |
-|---|---|
-| `LOGGER_BAUD` | UART の baud。**PC 側の `--baud` と一致させる** |
-| `LOGGER_REF` | ADC の基準電圧（ADMUX の REFS1:0）。1 = AVCC（既定）、3 = 内部 1.1 V。**3 は、AREF の pin に外から電圧を加えないことが条件**（`DS40002061B` §24.5.2。加えると、内部基準はその電圧と短絡する）。**測定の前に、AREF の端子に何も挿さっていない（電圧を加える線が無い）ことを確かめる。**1.1 V 基準の実値は個体・AVCC・温度に紐づく |
 
 ## 入力の配線（作業1）
 

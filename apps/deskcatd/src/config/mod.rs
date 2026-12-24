@@ -1,8 +1,7 @@
 //! 型付き設定のparseと検証。
 //!
-//! 責務はREADME（apps/deskcatd/src/config/README.md）が定める。TOMLのparse、値の検証、
-//! 秘密情報を含まない安全なdefault、秘密情報への明示的な環境変数override、
-//! 強制安全上限を外れる値の拒否。
+//! 責務は、TOMLのparse、値の検証、秘密情報を含まない安全なdefault、
+//! 秘密情報に対する明示的な環境変数override、強制安全上限を外れる値の拒否である。
 //!
 //! # 具体的な設定schemaの移設はこの作業に含まない
 //!
