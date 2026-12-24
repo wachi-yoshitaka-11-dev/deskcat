@@ -751,6 +751,59 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
 
+    def test_api_write_reason_says_what_is_written(self):
+        """**書き込みと分かる形は何に何を書き込むかを言い切り、ほかは読み解けなかったと書く**（#977）。"""
+        for command, words in (
+            ("gh api repos/o/r/issues/7 -X PATCH -f title=secretvalue -F body=@/tmp/b.md",
+             ("`repos/o/r/issues/7`に、`PATCH`で書き込む", "送る物：`title`、`body`）")),
+            ("gh api -X DELETE repos/o/r/issues/comments/7", ("に、`DELETE`で書き込む（送る物：なし）",)),
+            ("gh api repos/o/r/issues -f title=x", ("`repos/o/r/issues`に、`POST`で書き込む",)),
+            ("gh api repos/o/r/issues --input b.json", ("`POST`で書き込む（送る物：`--input`の中身）",)),
+            ("gh api graphql -f query='mutation { closeIssue(input: {}) { x } }'",
+             ("GraphQL の mutation で GitHub に書き込む（最初の操作は`closeIssue`。",)),
+            ("gh api -X POST 'repos/o/r/dispatches?a=secretvalue'",
+             ("`repos/o/r/dispatches`に、`POST`で書き込む（送る物：宛先の`?`の後ろ）",)),
+        ):
+            with self.subTest(command=command):
+                reason = _reason(_invoke(GH_GUARD, command)[1])
+                for word in words:
+                    self.assertIn(word, reason)
+                self.assertNotIn("読み解けなかったので止めた", reason)
+                self.assertNotIn("secretvalue", reason)
+        for command in (
+            "gh api graphql -F query=@q.graphql",
+            "gh api graphql -f query='query { x(mutation: 1) }'",
+            "gh api /graphql -f query='query { x }'",
+            "gh api -XPATCH repos/o/r/issues/7",
+            "gh api repos/o/r/issues -t -X GET -f title=x",
+            "gh api -X GET repos/o/r/issues -F body=@-",
+            "gh api repos/o/r/issues/7 -X \"$M\"",
+            "gh --method POST api repos/o/r/issues",
+            # ほかの command があれば、別の option や2つ目の書き込みを取り違えるので言い切らない。
+            "gh api repos/o/r/issues/7 -X PATCH -f title=x; gh api -X DELETE repos/o/r/git/refs/heads/y",
+            "gh api repos/o/r/issues/7 --jq .body > \"$F\"; git commit -F \"$F\"",
+            "gh api repos/o/r/pulls/7 -q .a& gh api repos/o/r/x -X DELETE",
+            "gh api repos/o/r/issues/$N -X PATCH -f title=x",
+            "gh api repos/o/r/issues/7 -X PATCH -f secretvalue",
+            "gh api repos/o/r/issues/7 -X PATCH -f title=x --hostname example.com",
+            "gh api graphql -f query='mutation #{ addStar\n{ deleteRef(input: {}) { x } }'",
+            "gh api graphql -f query='mutation A { addStar } mutation B { deleteRef }' -f operationName=B",
+            "gh api graphql -f query='mutation { addStar }' -f query='{ x }'",
+            "gh api graphql -f query='mutation { addStar(input: {}) { x } }' --input /tmp/x.json",
+            "gh api graphql -f query='mutation { addStar,:deleteRef(input: {}) { x } }'",
+            "gh api graphql -f query='mutation @a(b: \"{ addStar(\") { deleteRef(input: {}) { x } }'",
+            "gh api -X DELETE repos/o/r/git/refs/heads/graphql -f query='mutation { addStar(input: {}) { x } }'",
+            "gh api https://example.com/graphql -f query='mutation { addStar(input: {}) { x } }'",
+            "gh api https://secretvalue@example.com/x -X PATCH",
+            "gh api repos/o/r/issues/7 -X POST -H 'X-HTTP-Method-Override: DELETE'",
+            "gh api repos/o/r/issues/7 repos/o/r/issues/8 -X PATCH",
+        ):
+            with self.subTest(command=command):
+                reason = _reason(_invoke(GH_GUARD, command)[1])
+                self.assertNotIn("secretvalue", reason)
+                self.assertIn("読み解けなかったので止めた", reason)
+                self.assertNotIn("で書き込む", reason)
+
     def test_api_read_is_allowed(self):
         """書き込みでないと読める`gh api`は通す（#852）。"""
         for command in (
@@ -769,6 +822,72 @@ class GhMetadataGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
+
+    def test_merge_field_reads_are_rewritten(self):
+        """**読む field の名前だけに`merge`の字がある読み取りは、`gh pr view`へ書き直させる**（#977）。"""
+        for command in (
+            "gh api graphql -f query='{ x(number: 1) { headRefOid mergeStateStatus } }' --jq '.data.x.mergeStateStatus'",
+            "gh api graphql -f query='{ x { mergeCommit { oid } mergedAt } }'",
+            "gh api repos/o/r/pulls/7 --jq '{mergeable,mergeable_state}'",
+            "gh api repos/o/r/pulls/7 --jq '{ title, mergeable, state: .mergeable_state }'",
+            "gh api repos/o/r/pulls/7 --jq=.merged_at",
+            "gh api repos/o/r/pulls/7 --jq '.data | \"\\(.a.mergeable) \\(.merged_at)\", .mergeable'",
+            "gh api graphql --raw-field=query='{ x { mergeable } }'",
+            "gh api repos/o/r/pulls/7 --jq '[.merge_commit_sha,.merged_at]|@tsv'",
+            "gh -R o/r api repos/o/r/pulls/7 -q .merged_at",
+            "git status; gh api repos/o/r/pulls/7 -q .merged_at",
+            "gh api repos/o/r/pulls/7 --jq .title; gh api repos/o/r/pulls/7 -q .merged_at; echo merge",
+            "gh api repos/o/r/pulls/7 -q .merged_at|cat",
+        ):
+            with self.subTest(command=command):
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("gh pr view <N> --json", _reason(output))
+                self.assertIsNone(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}))
+
+    def test_other_merge_words_are_left_to_the_settings(self):
+        """**`merge`の字がほかに残れば deny せず、設定の ask に任せる**（#977）。書き込みは8の ask のまま。"""
+        for command, expected in (
+            # merge する形
+            ("gh api -X PUT repos/o/r/pulls/5/merge", "ask"),
+            ("gh api repos/o/r/pulls/5/\"merge\" -X PUT", "ask"),
+            ("gh api repos/o/r/merges -f base=a", "ask"),
+            ("gh api graphql -f query='mutation { mergePullRequest(input: {}) { x } }'", "ask"),
+            ("gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'", "ask"),
+            ("gh api graphql -f query='mutation { mergeBranch(input: {}) { x } }'", "ask"),
+            ("gh api graphql -F query=@merge.graphql", "ask"),
+            ("gh -R o/r api repos/o/r/pulls/5/merge -X PUT", "ask"),
+            # 読む field の名前と混ざった形
+            ("gh api -X PUT repos/o/r/pulls/5/merge --jq .merged", "ask"),
+            ("gh api graphql -f query='mutation { mergePullRequest(input: {}) { mergeCommit { oid } } }'", "ask"),
+            ("gh api graphql -f query='mutation { mergeBranch(input: {}) { mergeCommit { oid } } }'", "ask"),
+            ("gh api graphql -f query='mutation { x { merged } }'", "ask"),
+            ("gh api graphql -f query='{ x { mergePullRequest mergeStateStatus } }'", None),
+            ("gh api repos/o/r/pulls/5/merge --jq .merged", None),
+            ("gh api repos/o/r/pulls/5 --jq '\"merge=\\(.mergeable)\"'", None),
+            ("gh api repos/o/r --jq '{allow_auto_merge,delete_branch_on_merge}'", None),
+            # `merge`の字が無い（後ろの別の command にはある）
+            ("gh api repos/o/r/pulls/5 --jq .title; gh pr view 5 --json mergedAt", None),
+            ("gh api repos/o/r/pulls/5 --jq .title;gh pr view 5 --json mergedAt", None),
+            ("gh api repos/o/r/pulls/5 --jq .title&& gh pr view 5 --json mergedAt", None),
+            ("gh api repos/o/r/pulls/5 --jq .title| grep mergedAt", None),
+            # 名前が、読む field の位置に無い
+            ("gh api 'search/code?q=mergeStateStatus+repo:o/r'", None),
+            ("gh api repos/o/r/issues/7/comments --jq '.[] | select(.body | test(\"mergeable\"))'", None),
+            ("gh api repos/o/r/issues/7/comments --jq '.[] | select(.body | test(\"clean, mergeable\"))'", None),
+            ("gh api repos/o/r/issues/7/comments --jq '\"\\(.a)\", (.b | test(\"x,mergeable .mergeable\"))'", None),
+            ("gh api graphql -f query='{ search(query: \"\\\"mergeable\\\" in:title\") { issueCount } }'", None),
+            ("gh api repos/o/r/pulls/7 --jq .title > merged_at.txt", None),
+            ("gh api graphql -f query='{ search(query: \"mergeable\") { issueCount } }'", None),
+            ("gh api -X GET search/code -f query=mergeable", None),
+            # `merged`は値にもなる
+            ("gh api repos/o/r/pulls/5 -q .merged", None),
+            ("gh api 'repos/o/r/issues?labels=merged'", None),
+            ("gh api graphql -f query='{ x(states: OPEN) { headRefOid } }'", None),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), expected)
 
     REPO_API = "gh api repos/" + guard.REPOSITORY
     RESOLVE = 'mutation{resolveReviewThread(input:{threadId:"PRRT_kwDOTg9Ros5xY"}){thread{isResolved}}}'
@@ -3597,7 +3716,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                 with self.subTest(command=command, runs=runs):
                     output = self._state(command, self._first(runs))["hookSpecificOutput"]
                     self.assertNotIn("permissionDecision", output)
-                    self.assertIn("gh pr checks 7", output["additionalContext"])
+                    self.assertIn(f"gh pr checks 7 --repo {self.REPO}`", output["additionalContext"])
 
     def test_first_full_review_passes_when_this_pr_only_mentions_coderabbit(self):
         """依頼でない投稿と、本文の無い review があっても、初めての依頼として通す（#977）。"""
