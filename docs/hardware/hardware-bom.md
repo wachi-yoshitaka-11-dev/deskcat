@@ -3,12 +3,7 @@
 > 状態: Draft — 正確なmoduleは現物確認が必要
 > 正本とする情報: 部品識別情報と一次資料
 
-## 規則
-
-- 正確なメーカー、model、suffix、module boardの識別情報と、識別に使った現物の表示または写真を記録する。
-- 候補例や類似部品を、採用済み部品として扱わない。
-- メーカーのデータシートとmodule回路図を個別にリンクする。
-- 部品を交換する場合は、既存行を黙って変更せず新しいBOM revisionとして記録する。
+候補例や類似部品を、採用済み部品として扱わない。
 
 ## 状態ラベル
 
@@ -17,8 +12,6 @@
 | `Selected` | 初期DeskCat製作で使用する予定 |
 | `Required` | 機能は必要だが、正確な部品は未選定 |
 | `Candidate` | 評価中 |
-| `Deferred` | 初期MVPには含めない |
-| `Not used` | 初期製作の対象外と明示済み |
 
 ## 計算機とstorage
 
@@ -40,27 +33,22 @@ moduleの電気的な値、pin、jumper、データシートは[sensor-datasheet
 | ENV-01 | 温度／湿度／気圧 | BME280使用温湿度・気圧センサモジュールキット（秋月 K-09421） | Selected | Bosch BME280（AE-BME280） | I2C（承認はACCEL-01と同じ） | `SDO`は`GND`へ | 3.3 V給電。**5 Vへ直結しない** | [秋月](https://akizukidenshi.com/catalog/g/g109421/) | — |
 | LED-COMM-01 | Pi–ESP32通信状態の外部表示 | 白色発光ダイオード×1（手持ち5本） | Selected | OptoSupply `OSPW5111B-QR`（包装の`Part NO.`。`Lot NO.: JEC10003`。写真、2026-10-01） | [回路案](led-514-demo.md) | 該当なし | Vf 2.8–4.0 V（typ 3.4 V、20 mA・25 ℃）、DC順方向電流の絶対最大定格30 mA | [datasheet](https://akizukidenshi.com/goodsaffix/OSPW5111B-QR.pdf) Rev A.0（メーカー作成、販売店掲載）、[秋月](https://akizukidenshi.com/catalog/g/g101170/) | 袋の`Vf: 2.9-3.6 V`は測定条件が不明で、使わない。未了の項目は回路案が持つ（[HW-TBD-037](tbd-register.md#hw-tbd-037)） |
 | LED-REACT-01 | 猫の反応の外部演出 | 赤色発光ダイオード×1（手持ち約20本） | Selected | OptoSupply `OSHR5161A-QR`。根拠はユーザーの申告（`K-03249`のセット由来）と[セット写真](https://cba.sakura.ne.jp/imagekit3/kit686i1.jpg)の袋の型番（ロットは照合していない） | [回路案](led-514-demo.md) | 該当なし | Vf 1.8–2.6 V（typ 2.1 V、20 mA・25 ℃）、DC順方向電流の絶対最大定格50 mA | [datasheet](https://akizukidenshi.com/goodsaffix/OSHR5161A-QR.pdf) | 袋の`Vf: 1.8-2.0V`でなく、datasheetの広い範囲を使う。未了の項目は同上 |
-| COLOR-01 | 環境色 | カラーセンサモジュール S11059-02DT（秋月 K-08316） | Deferred | Hamamatsu S11059-02DT | I2C | TBD | TBD | [Hamamatsu公式](https://www.hamamatsu.com/us/en/product/type/S11059-02DT/index.html) | 初期MVPでは選定しない |
-
-部品候補は、正確な現物識別と公式文書の確認後に追加する。
 
 ## 駆動系と電源
 
 経路の上限、部品の判定に使う値、配線の条件は[power-budget.md](power-budget.md)が持つ。
 
+- **本体表記の無いUSBケーブルは使わない**（[#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247#issuecomment-5863026168)のユーザーの決定）。
+- 手持ちのUSB ACアダプター（ELECOM `NY-PW012-0001000`）はPiの給電に使わない。labelの1.0 Aは、公式がZero Wに推奨する1.2 Aを下回る。
+
 | Ref | 機能 | 部品／module | 状態 | 正確なmodel | 定格電圧 | Peak／stall電流 | 公式文書 | 残作業 |
 |---|---|---|---|---|---|---|---|---|
 | SERVO-01 | 首振り | TowerPro Micro servo 9g SG90 | Selected | TowerPro SG90。現物ラベル`TOWER PRO Micro servo 9g SG90`。袋の印字`TH270`は識別に使わない | 4.8–6 V。出所はDigital側ページのQ&A欄の`admin`（メーカー側）の回答（2021-11-07）だけで、仕様表は`Operating voltage: 4.8v`とだけ書く | peak／stall電流は未確定（実測が要る。[HW-TBD-010／011](tbd-register.md)）。同じ回答の動作電流は0.5–2 A（負荷依存）で、peak／stallではない。Digital側の回答なので、Analogにも当たる値として扱わない | 製品ページの仕様表だけ：[SG90 Digital](https://towerpro.com.tw/product/sg90-7/)、[SG90 Analog](https://towerpro.com.tw/product/sg90-analog/)。公式のdatasheet PDFは無い（2026-08-24確認。第三者掲載のPDFの扱いは[HW-TBD-026](tbd-register.md#hw-tbd-026)） | `Digital`か`Analog`かは未確定（[HW-TBD-026](tbd-register.md#hw-tbd-026)）。機械的可動域は[servo-safety-limits.md](servo-safety-limits.md)の`#18の校正（案）`に従い実測が必要 |
 | PSU-SERVO-01 | サーボ電源（Pi・ESP32と共通の入力から分けたservo rail） | ACアダプター（秋月 M-12001）。PSU-PI-01と同一 | Selected | cableの印字（2026-09-09撮影）：`E520447`／`AWM STYLE 2464`／`20AWG`／`80℃`／`300V`／`VW-1`／`CU AWM I A`／`FTI`／`Xiamen Seebest-B...`（末尾は未確認）。どれも定格の主張には使わない（`HW-TBD-022`）。分岐後の部品は[plan.md][plan]の`J6`・`C1`・`C2`・`R20` | 5 V／3 A（M-12001の出力） | TBD | [秋月](https://akizukidenshi.com/catalog/g/g112001/) | Servo直近のbulk capacitorの容量は実測待ち（候補は[配線・保護表](power-budget.md#配線保護表)）。logic railへの影響の評価も要る |
-| PSU-INGRESS-01 | ACアダプターのplugをbreadboardへ引き込む物理変換 | Micro-Bメスreceptacleの変換基板 | Not used（2026-09-09、案Bにより5 V ingressの経路から外れた） | 秋月 通販110972 `AE-MRUSB-DIP`（電源専用、`定格電圧：30V`／`定格電流(1ピン)：1.5A`）。着荷時は未組立のキットだった。現物は手元に残る | 5 V | — | [秋月](https://akizukidenshi.com/catalog/g/g110972/)（2026-08-25取得） | — |
 | CABLE-PI-PWR-01 | `PROTO-02`の分岐点の端子台からPiの`PWR IN`への給電（段階Cから） | Micro-Bオスcable | Selected | 秋月 通販109314 `USB CABLE A-MICROB(2A L0.5m)`。公開値は`長さ：500mm`と`電線外径：3.8mm`だけで、導体の許容電流とAWG、`2A`が何の定格かは公開が無い（[経路部品と定格](power-budget.md#経路部品と定格)）。印字は`AWM E337974 2725 VW-1 80℃ 30V 28AWG/1P 22AWG/2C [判読できない記号] AWM I A 80℃ 30V FT1 DePuK`。USB-Aのplugを切り、VBUSとGNDを`WIRE-PWR-01`の端子台へねじ止めする。Pi側のplugは加工しない（極性が固定される） | 5 V | Piの分だけ（[負荷表](power-budget.md#負荷表)のstress時350 mA） | [秋月](https://akizukidenshi.com/catalog/g/g109314/)（2026-08-25取得） | **安全要件5項目の「短絡」の対象で、公開値の有無で免除されない。**`PROT-OC-01`と`通電前の配線確認手順`で扱う（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)） |
-| PSU-PI-A-01 | 段階AのPiの給電 | USB ACアダプター（USB-A） | Not used（2026-10-11に`PSU-PI-A-02`へ差し替えた。[記録][446-out]。`EXP-020`が参照するため行は残す） | ELECOM `NY-PW012-0001000`（手持ち）。label（ユーザーの書き写し、2026-10-02）：入力「100V～240V 50/60Hz MAX0.2A」、出力「5.0V=1.0A」 | 5.0 V（label）。公式の要求5.1 Vを満たすかは未判断 | 1.0 A（label）。公式がZero Wに推奨する1.2 Aを下回る | メーカーの資料は確かめていない | この組み合わせでPiが動いた観察は[EXP-020][exp-020] |
-| CABLE-PI-A-01 | `PSU-PI-A-01`からPiの`PWR IN`への給電 | USB-A→Micro-Bのcable（手持ち） | Not used（2026-10-11に`PSU-PI-A-02`のcable一体の線へ差し替えた。[記録][446-out]。`EXP-020`が参照するため行は残す） | `TBD`（印字は無い） | `TBD` | `TBD` | `TBD` | 許容電流とAWGは不明で、短絡安全の対象経路に含まれる（`HW-TBD-022`）。この品を使う例外（#247の決定に対する）は、2026-10-12に[終了した](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-6126183055) |
 | PSU-PI-A-02 | 段階Aと段階B-1（検証の構成）のPiの給電（[段階表](power-budget.md#5-v-ingress物理的な引き込み経路)） | AC100-240V入力のACアダプター（cable一体） | Selected（段階Aの給電は[ユーザーの決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5952463629)。112001への差し替えの決定は記録を確認できない） | label（ユーザーの[書き写し](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-6104039603)、2026-10-11）：入力「AC100-240V 41-55VA 50/60Hz」、出力「DC5V 3.0A」。別に`20AWG`の印字。型番は無い。**M-12001と同じ品だという根拠は[ユーザーの申告](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-6104068278)だけである** | 5 V（label）。公式の要求5.1 Vを満たすかは未判断 | 3.0 A（label） | メーカーの資料は確かめていない | **極性と出力電圧を実測していない**（事前測定を行わないのは[ユーザーの決定](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-6105175775)）。別の個体の極性判定（`EXP-012`）を当てはめない。plugの形も確かめていない。**cable一体の線は短絡安全の対象経路に含まれ、許容電流は未確認である**（`20AWG`は定格の主張に使わない。`HW-TBD-022`）。Piが動いた観察は[EXP-023][exp-023]と`EXP-024`（負荷をかけた長時間の運転は試していない） |
-| CABLE-PI-LINK-01 | Pi–ESP32間のUSB serial link | USB OTG cableまたはMicro-B ⇔ Micro-B OTG変換（PiのUSB OTG port ⇔ ESP32のMicro USB） | Not used（2026-09-28に、Pi linkがGPIOのUARTへ変わった。[#446](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446)、[gpio-assignment.md](gpio-assignment.md)の`Pi–ESP32間のtransport`節） | 手持ちのUSBケーブル（2026-08-22、所有者の申告）：OTG 1本とA-microB 4本は表示が無い。A-microBの1 mは`28AWG`の印字があり、ESP32とPCの間のflashingに使う | — | — | — | **本体表記の無いUSBケーブルは使わない**（[#247](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247#issuecomment-5863026168)のユーザーの決定。機序は測定していない）。`EXP-009`の「表記なし」がどの現物かは同定していない |
 | PROTO-01 | 試作用配線 | ブレッドボード（秋月 EIC-3901、6穴版）、ミニブレッドボードBB-601×2、クリップ付コード45 cm×10本、細いピンヘッダ20P×5 | Selected | 手持ち品（現物写真・購入履歴で確認） | 回路に従う | 許容電流が資料に無い。[大電流経路に使わない](power-budget.md#大電流経路にbreadboard接点とジャンパー線を使わない) | TBD | — |
 | PROTO-02 | スルーホール部品の実装先 | 片面ガラス・ユニバーサル基板 Cタイプ（72×47.5 mm） | Selected | 秋月 通販100517。FR-4、板厚1.6 mm、ランドピッチ2.54 mm、穴径1 mm、取付穴径3.2 mm、片面、はんだメッキ仕上げ。2枚（1枚は予備）。基板シルク`PICO 94V-0`、`2546`（メーカーは特定していない） | 回路に従う | ランドとはんだ接続に電流定格は無い。基板上のパターンで大電流を流さず、節点は`WIRE-PWR-01`の線材のはんだ接続で作る。端子台と線材の定格を、基板側の根拠にしない | [秋月](https://akizukidenshi.com/catalog/g/g100517/)（2026-08-25取得） | **配置、導通、絶縁の確認が済むまで、この基板上の分岐点を定格の付いた部材として扱わない**（`HW-TBD-022`）。配置は[plan.md][plan]、はんだ付けは[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405)、筐体への固定は[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)が持つ |
-| PROTO-03 | 試作用の汎用部品（用途は未割り当て） | 秋月 K-03249 スターターパーツセット（手持ち。ユーザーの申告、2026-10-01） | Candidate | 内訳は[販売元の部品表PDF][k-03249-pdf]（2012-02-16保存の版、2026-10-01取得。sha256 `3abe143c481383e79580d84fc5d774ffa21e75ba103f616b5b6dc06fe58f6a2a`）。現物と照合していない | 全部品で`TBD`（部品表に載っていない）。用途を割り当てるときに[値の決め方](../governance/hardware-safety-policy.md#値の決め方)で確かめる | ブレッドボードとジャンパーワイヤは`PROTO-01`と同じ制限 | — | — |
 | PROT-OC-01 | 5 V ingressの過電流保護 | PTC（ポリマーPTC、自己復帰型）。方式と保持電流1.35 Aは品が替わっても変わらない。品番は候補である | Selected | Bourns `MF-R135`（秋月 通販113013、スルーホール、8.9×3×18.9 mm）。刻印は`R135`、`5334S`、Bournsのロゴ | 右の節 | 定格、ingressの上限、温度による値は[過電流保護](power-budget.md#過電流保護段階cのgate)が持つ。品を替えるときは、温度による上限を当て直す | [MF-R Series datasheet](https://akizukidenshi.com/goodsaffix/mfr.pdf)（sha256は同じ節）、[秋月](https://akizukidenshi.com/catalog/g/gP-13013/)。2026-08-26取得 | 未実装 |
 | PROT-RP-01 | 5 V ingressの逆極性保護 | P-channel MOSFET | Selected | 東芝 `2SJ334`（秋月 通販102846、`SC-67`／`2-10R1B`、2.54 mmピッチ、3端子）。`VDSS` −60 V／`VGSS` ±20 V／`ID`(DC) −30 A／`Vth` −0.8〜−2.0 V（`VDS`=−10 V、`ID`=−1 mA）／`RDS(on)` 最大60 mΩ（`VGS`=−4 V、`ID`=−15 A）、最大38 mΩ（`VGS`=−10 V）／`Rth(ch-a)` 62.5 ℃/W。刻印は`J334`、ロット`5Z`で、datasheetの`現品表示`図と一致する | 5 V | 経路を直列に通る | [2SJ334 datasheet](https://akizukidenshi.com/goodsaffix/2sj334.pdf)（版とsha256は[実装方法](power-budget.md#実装方法を決定した2026-09-03)）、[秋月](https://akizukidenshi.com/catalog/g/g102846/) | 段階Cの配線承認のgate。未実装。向き、Gateの抵抗、言えないこと（完全な遮断など）も同じ節が持つ。下流の手配線区間の逆接は守れない（[HW-TBD-030](tbd-register.md#hw-tbd-030)） |
 | WIRE-PWR-01 | 大電流経路の線材・接続部材 | 公称許容電流が公開されている線材と端子台 | Selected | 線材：秋月 通販111641「耐熱電子ワイヤー 1m×10色 導体外径0.75mm(AWG22相当)」（住友電気工業、`イラックスA`、0.3054 mm²＝0.3 sq、より線12本／0.18 mm、仕上がり外径1.55 mm、max. 90 ℃、スズメッキ軟銅）。端子台：秋月 通販114217（Cixi Wanjie Electronic `WJEK254-2.54-02P-140-00A`、2.54 mm 2P、`定格電流：6A`／`定格電圧：150V`、AWG18〜26、ねじ止め、−40〜105 ℃）×6個（使う所は[plan.md][plan]の`J5`〜`J8`）。手元に在る。成型品に定格の印字は無く、定格は秋月商品ページの公表値による | 5 V | 線材の許容電流と、その計算式の資料は[経路部品と定格](power-budget.md#経路部品と定格)が持つ。端子台の6 Aは経路の最小ではない | [秋月 111641](https://akizukidenshi.com/catalog/g/g111641/)、[秋月 114217](https://akizukidenshi.com/catalog/g/g114217/)。2026-08-25取得 | 定格が公開されている品だけを使う。手配線区間の接続部材は極性が固定される形であること（`HW-TBD-030`）。追跡は`HW-TBD-022` |
@@ -70,7 +58,6 @@ moduleの電気的な値、pin、jumper、データシートは[sensor-datasheet
 | MEAS-02 | 電源過渡の独立した記録係 | Arduino Uno R3（手持ち） | Candidate | silk`BOARD MODEL UNO R3`。`ATMEGA328P-PU`（DIP-28、socket実装、ロット`1344`）、`MEGA16U2`（QFN、ロット`1336`）。2026-08-16に刻印で確認 | PCのUSBから給電（`VUSBMax` 5.5 V）。DeskCat側のrailから給電しない | — | [UNO R3 User Manual](https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf)。回路図（`UNO-TH_Rev3e`）とATmega328Pの資料（2026-08-16取得）は[測定計画](power-budget.md#測定計画)が持つ | 独立給電だけでは「独立した観測」は成立しない（[測定計画](power-budget.md#測定計画)）。未解決の項目とclose条件は[HW-TBD-034](tbd-register.md#hw-tbd-034)が持つ |
 | MEAS-03 | 電圧・電流の実測（デジタルテスター） | `DT830B`（手持ち） | Candidate | 未確認。本体表示は`DT830B`／`DIGITAL MULTIMETER`だけで、brand表記が無い | 本体表示は`VΩmA`端子`1000V⎓MAX`／`750V~MAX`、`COM`端子`500V⎓MAX`、取扱説明書は`600Vを越える電圧は計測しないで下さい`。**低い方の600 Vを上限とする。**DC電圧の最小単位は`200mV`=0.1 mV／`2000mV`=1 mV／`20V`=10 mV／`200V`=100 mV／`1000V`=1 V | `VΩmA`端子は`500mA⎓MAX FUSED`（`0.5A 250V`、長さ20 mm・直径5 mm）。**`10A`端子は`10A⎓MAX MAX 10SEC EACH 15MIN UNFUSED`**（本体表示）。取扱説明書は`10A端子では保護ヒューズは働きません`、200 mA以上10 A以下は`10A`端子で`15秒以内`とする。DC電流の最小単位は`200µA`=0.1 µA／`2000µA`=1 µA／`20mA`=0.01 mA／`200mA`=0.1 mA／`10A`=10 mA | 『ミニデジタルテスター 取扱説明書』（付属、発行: ウィキャン株式会社）。range別の確度、基準温度、入力インピーダンスは載っていない（2026-08-21確認） | **確度は得られない。**最小単位は不確かさの下限で、確度ではない。電流端子を使わないことと、読みを合否に使わないことは[power-budget.md](power-budget.md#dt830bを電流測定に使うときの制約2026-08-21)が持つ。**`200 Ω`レンジ・ダイオード・電流測定は、既知の値で再確認し、結果をこの行へ記録するまで使わない**（2026-08-22に電池の電圧低下を観測した。電池は交換済み〔ユーザーの申告、2026-10-01〕だが、再確認の記録は無い）。抵抗は`20k`／`200k`／`2000k`を既知の10 kΩで確認した。電池は`006P`／9 V |
 | MEAS-04 | 測定時の周囲温度の記録 | SwitchBot 温湿度計（手持ち） | Candidate | 型番は未確認（要件の充足には要らない） | 電池駆動 | — | 未取得 | 要件（摂氏で読め、記録できること。確度は含まない）を満たすことを2026-08-21に確認した。小数第1位まで表示する |
-| MEAS-05 | 電源過渡の外部観測の候補だった品 | `DSO Shell`（`QUIMAT`。手持ち） | Candidate | 未確認。筐体の表示は`DSO Shell`と`QUIMAT`だけで、型番・serial・製造元の表示は無い | 電源は`9V DC`（center positive、5.5×2.1 mm plug）。**入力の上限は`Max 50Vpk`（筐体表示）** | 約120 mA（manual）。手持ちのアダプター（`MODEL:0910`、`9V ⎓ 1A`、center positive）が合う | JYE Tech [`DSO150 Shell User Manual Rev. 07`](https://jyetech.com/wp-content/uploads/2019/01/dso150-shell-user-manual.pdf)（sha256 `599fb2b4926c234c26eb110cb76dedb436e0acbde4f9f25f562baf1592a713a2`）。**現物と同一機種である根拠は無く、数値は参考値である**（`1MSa/s`、`0 -- 200KHz`、`12 bits`、`1024 points`、`1M ohm/20pF`）。帯域・sample rate・入力範囲・記録長・入力インピーダンスを確定値として使わない | 記録係には使わない（[測定計画](power-budget.md#測定計画)）。入力はBNC 1系統、結合は`AC`／`DC`／`GND`の切替。垂直確度・帯域・時間軸・分圧比は実測しておらず、DeskCatのrailへ接続していない |
 
 ## ベンチ電源
 
@@ -84,20 +71,8 @@ moduleの電気的な値、pin、jumper、データシートは[sensor-datasheet
 
 ## 購入待ちリスト
 
-**この文書は調達の状態を持たない。**買う物の一覧、在庫、発注の可否、発注と着荷の状態は、発注のIssueが持つ（例: [#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)）。発注のときは、openな発注Issueをすべて見る。
-
-- 部品が必要と判明したら、その時点で部品表へ行を足す。
-- 品の確定に実測が要るものは、実測できる状態になってから選び、発注Issueへ何を待っているかを書く。保護部品を先に入れても、この原則は免除されない（連続電流の上限は経路の最弱部品が決める）。
-
-## 初期製作の明示的な対象外
-
-| 部品 | 状態 | 理由 |
-|---|---|---|
-| Arduino Uno | Not used（controllerとして） | real-time controllerはESP32とする。測定機材としては`MEAS-02` |
-| Raspberry Pi Pico | Not used | 同上 |
-| Camera、Microphone | Not used | Projectのprivacyとscopeに関する決定 |
-| Audio output | Not used | 静かなdesktop動作を維持する |
-| LCDキャラクターディスプレイモジュール（HD44780系、手持ち） | Not used | 文字専用で、`DISP-01`の要件（顔の画像表示）を満たさない |
+買う物、在庫、発注と着荷の状態は、発注のIssueが持つ（例: [#205](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205)）。
+品の確定に実測が要るものは、保護部品を先に入れる場合も、実測できる状態になってから選ぶ。
 
 ## 部品受け入れchecklist
 
@@ -126,8 +101,5 @@ GPIO割り当てと電源budgetを承認するためのgateである。`状態`�
 [従来のRevision履歴](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/bfab51efa86da977e2a355c9345aea9dd6f5da66/docs/hardware/hardware-bom-history.md#revision履歴)を参照する。今後は手動連番を追加せず、GitのcommitとIssue／PRで版を識別する。
 
 [plan]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md
-[446-out]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-6109307768
-[exp-020]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-020-段階aのpiの給電を手持ちのadapterへ移しwi-fiの切断を切り分けpiのuartを設定した
 [exp-023]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-023-piの給電を112001へ差し替えuartの通信を確かめた
 [exp-051]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-051-ベンチ電源psu-bench-01を無負荷と負荷ボードで初めて使いccに入ることを確かめた
-[k-03249-pdf]: https://web.archive.org/web/20120216184428/http://akizukidenshi.com/download/%83u%83%8C%83b%83h%83%7B%81%5B%83_%81%5B%83Y_%83X%83%5E%81%5B%83%5E%81%5B%83p%81%5B%83c%83Z%83b%83g.pdf
