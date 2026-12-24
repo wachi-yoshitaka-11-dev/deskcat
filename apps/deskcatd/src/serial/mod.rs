@@ -26,9 +26,10 @@
 //! 含まないもの:
 //!
 //! - **実portを開いての確認。**このmoduleのtestはhost上であり、擬似端末
-//!   （`SerialPort::pair`）までである。Piの`/dev/serial0`でのopenと往復は、`serial_link`で観察した
-//!   （<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-029`）。
-//!   **実portでの切断（link喪失判定）、再接続、partial I/Oは確かめていない。**
+//!   （`SerialPort::pair`）までである。Piの`/dev/serial0`でのopenと往復（`EXP-029`）、link probeの
+//!   ACKの不在による喪失判定と再接続の上限（`EXP-032`）は、`serial_link`で観察した
+//!   （<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>）。
+//!   **実portでの、deviceのerrorやEOFによる切断の検出とpartial I/Oは確かめていない。**
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
 //!   仕様の「ESP32が再起動した場合」の手順6（実際のstateとdesired stateの比較）とstep7（安全な状態設定command
 //!   の送出）も、「望ましい状態」がdomainの概念であるため同じ理由で含まない

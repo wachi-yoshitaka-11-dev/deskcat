@@ -11,53 +11,21 @@ No shell hooks, token storage, merge, settings changes or background writer.
   python3 scripts/github_metadata.py check --number 466 --expect update.local.json
   python3 scripts/github_metadata.py apply --plan update.local.json --journal update-journal.local.json
 
-auditとcheckは読み取りだけで、現在値を現行規則へ照合する。violationは確定した不一致、
-pendingは値の決定に根拠が要る欠落、noticeは古い予定である。
-exit 0は指定した範囲で非noticeの指摘なし、1はviolation/pendingあり、2は取得・操作・入力失敗。
-coverage_pendingは未検証の範囲（本文の意味、Issueの実着手日など）で、あるときは全面準拠と
-報告しない。CIのexit 0はProjectsの合格ではない。
+exit 0は指摘なし（noticeを除く）、1はviolation/pendingあり、2は失敗。
+coverage_pendingがあるときは全面準拠と報告しない。CIのexit 0はProjectsの合格ではない。
 
-更新planの例（値とsourceは実際の判断に置き換える。例は承認ではない）:
+planの例（例は承認ではない）:
 
-  {
-    "repo": "wachi-yoshitaka-11-dev/deskcat",
-    "kind": "issue",
-    "number": 466,
-    "source": "対象Issueのユーザー依頼と着手判断へのURL",
-    "expected": {"Status": "In Progress", "Target date": "2026-09-30"},
-    "context": {"areas": [], "blocked": false, "needs": [], "source": "対象範囲・依存・必要検証の根拠"}
-  }
+  {"repo": "wachi-yoshitaka-11-dev/deskcat", "kind": "issue", "number": 466, "source": "判断へのURL",
+   "expected": {"Status": "In Progress", "Target date": "2026-09-30"},
+   "context": {"areas": [], "blocked": false, "needs": [], "source": "範囲と依存の根拠"}}
 
-- expectedには変更・照合するfieldだけを書く。labels/assigneesは正確な集合、milestoneは番号
-  （PRから外すならnull）、stateはopen/closed。
-- beforeへ監査時の実値を渡せば、適用前に他者が変えた値は上書きせず停止する。渡さなければ、
-  初回の実値をjournalへ保存する。
-- 新規作成はnumberの代わりに create: {"title": "...", "body": "..."} を指定する。PRではbase/headも
-  要る。bodyはtemplateに従って完成させる（Issue templateの表示名はtemplateへ書ける）。完全な
-  expected（label/assignee/Status/両日付、Issueならmilestone）とcontextが要る。
-- PRのStart dateには@createdを使える。context.related_issuesへ対応Issueの番号の配列を書くと、
-  expectedのlabels（area:*・type:*・priority:*）とassigneesを照合し、違えば止まる。expectedで
-  省いたものは、対応Issueの値でPRの集合を置き換える（体系の外のlabelと、contextに無い
-  status:*・needs:*は外れる）。status:blocked・needs:*はcontextに書き、expected.labelsも書くときは
-  そこにも同じものを入れる。
-- closeは state: closed、Status: Done、Target date: @closed を同じplanへ書く（stateを省いたDoneは
-  拒否する）。reopenは state: open、active Status、新しいTarget dateのplanと新しいjournalを使う。
+作成はnumberの代わりにcreate（title・body。PRはbase・headも）を書く。
+PRはcontext.related_issuesに対応Issueの番号を書くと、省いたlabelとassigneeをIssueに合わせる。
+日付はPRのStart dateに@created、closeのTarget dateに@closedを使える。
 
-部分成功・反映待ちからの復旧:
-
-create前にmarkerとattemptをjournalへ原子的に保存する。作成成功後は番号を保存し、
-Project更新が失敗しても同じplan・journalで既存番号から再開する。
-create応答を失った場合は全pageからbodyのmarkerを検索する。1件だけなら採用する。
-0件または複数なら停止し、もう一度createを送らない。反映待ちか通信前失敗かを機械で断定しない。
-後で同じjournalを再実行するか、GitHub上の結果を人が確認して対応する。
-journalを捨てて別のcreate planを作る操作、別clone・別journalからの同時起票までは防げない。
-指定更新を読み戻したjournal（updates_verified）の再実行は読み取りだけにする。
-再更新には、新しい番号指定planとjournalを作る。
-
-write成功は合格ではない。最大3回、2秒間隔でread-backし、期待値の不一致が残ればexit 1。
-同一journalへの同時実行はlockで拒否。停止processの確認前にlockを消さない。
-GitHubとのcompare-and-swapは無いためread/write間の競合余地は残る。read-backで検出し、
-自動rollbackは行わない。Statusとstateへの介入は他担当と同時に行わない。
+途中で止まったら、同じplan・journalで再実行する。journalを捨てて作り直すと二重に起票しうる。
+止まったprocessを確かめる前にlockを消さない。Statusとstateは他担当と同時に変えない。
 """
 
 import argparse
