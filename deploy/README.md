@@ -25,8 +25,8 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 
 ## Pi linkのportを開くもの
 
-- **Pi linkのport（`DESKCATD_PORT`）を、`screen`・`minicom`などの端末programで開かない。**`deskcatd`と診断の実行体（`serial_link`・`show_text_probe`・`scripts/link_stress.py`）の排他のlockは、lockを取らないprogramを防げない。Piの書き手が2つあると、ESP32が古い行を新しいsessionとして受けうる（`docs/protocol/esp32-pi-protocol.md`の§3.1）。
-- 診断の実行体を走らせるときは、先に`sudo systemctl stop deskcatd`で止める。止めないと、後から開いた側はlockが取れずに終わる。`deskcatd`は再起動を繰り返し、長く続くと`failed`になる。
+- **Pi linkのport（`DESKCATD_PORT`）を、`screen`・`minicom`などの端末programで開かない。**理由は`docs/protocol/esp32-pi-protocol.md`の§3.1が持つ。
+- 診断の実行体（`serial_link`・`show_text_probe`・`scripts/link_stress.py`）を走らせるときは、先に`sudo systemctl stop deskcatd`で止める。止めないと、後から開いた側はlockが取れずに終わる。`deskcatd`は再起動を繰り返し、長く続くと`failed`になる。
 
 ## 独り言とクラウドの有効化
 
