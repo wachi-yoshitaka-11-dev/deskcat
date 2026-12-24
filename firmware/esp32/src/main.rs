@@ -1537,7 +1537,7 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
             return (None, None);
         }
     };
-    // **`TOUCH-CS`をHighにするため、touchのdeviceをLCDの初期化より前に作る。**この段では何も送らない。
+    // **`TOUCH-CS`をHighにするため、touchのdeviceをLCDの初期化より前に作る。**この段で送るのは`IdleTouch`の1回だけで、`StrokeDetector`は何も送らない。
     // 作れなくてもLCDは続ける（GPIO21の外部pull-upがHighを保つ。`gpio-assignment.md`）。その場合、製品build（`no-touch-487`を除く）は撫でを判定しない。
     #[cfg(deskcat_reads_touch)]
     let created = StrokeDetector::with_shared_bus(Rc::clone(&bus), touch_cs, now_ms);

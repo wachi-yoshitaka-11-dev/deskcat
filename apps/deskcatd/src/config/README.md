@@ -1,6 +1,6 @@
 # `deskcatd`の`config`
 
-`apps/deskcatd`のmoduleである（#903で`crates/deskcat-config`から移した。Piだけが使うため）。
+`apps/deskcatd`のmoduleである。
 型付き設定のparseと検証の基盤を持つ。**`deskcatd`のほかのmoduleは、まだこれを使っていない。**
 
 責務:

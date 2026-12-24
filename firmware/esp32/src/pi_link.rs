@@ -45,8 +45,6 @@
 //!
 //! # 実装していないもの
 //!
-//! - 受信と送出応答の流量制限（`PROTO-TBD-012`）。
-//!   影響は`docs/protocol/esp32-pi-protocol.md`の「Transport」の既知の逸脱(iii)。
 //! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
 //!   `status`のcounterは0のままである。
 //!

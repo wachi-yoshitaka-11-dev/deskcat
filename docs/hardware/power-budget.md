@@ -227,7 +227,7 @@ AIは準備だけを行い、実行と判定は人間が行う。(1)〜(6)をす
 ### `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）
 
 AIは準備だけを行い、実行と判定は人間が行う。前の節の手順で`ACCEL-01`／`ENV-01`をつないだ台へ、`DISP-01`を同じrailに足す手順である。`DISP-01`だけの接続には使わない。
-`#461`が認めたのは接続だけで、`run_display_bringup`（backlightの点灯を含む）の実行は(7)で別に承認を得る。(1)〜(7)と、その下の`HW-TBD-042`の受け入れをすべて満たすまで通電しない。人間の現場の判断で省けることがあるのは(5)だけである（先例は`EXP-015`）。
+`#461`が認めたのは接続だけで、`run_display_bringup`（backlightの点灯を含む）の実行は(7)で別に承認を得る。(1)〜(7)と、その下の`HW-TBD-042`の受け入れをすべて満たすまで通電しない。人間の現場の判断で省けることがあるのは(5)だけである。
 
 - [ ] (1) gpio-assignment.mdの`電源pinの短絡・誤配線の確認（非通電）`の項目1〜4（`DISP-01`）。項目4は、`3V3` pinの1系統だけから受電し、USBの5 V・外部の3.3 V電源が同時に届かないこと
 - [ ] (2) `--features bringup-display-13`のbuild（commandは[検証済みコマンド](../toolchains/verified-commands.md)）
@@ -248,15 +248,15 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - backlightが起動時に消えていることの、物理的な確認。
 - GPIO4から`DISP-01`の`LED` pinへ流れる電流。値の記録が無く、(3)の計算に入っていない。推定して足さない。
 
-1. [人間] 無給電で配線する。`VCC`→`3V3`、`GND`→`GND`、`LCD-CS`→GPIO22、`LCD-DC`→GPIO17、`LCD-RST`→GPIO16、`LCD-MOSI`→GPIO23、`LCD-SCLK`→GPIO18、`LCD-BL`→GPIO4、`LCD-MISO`→GPIO19。touchの5本はつながない。pinの正は[gpio-assignment.md](gpio-assignment.md)の`信号inventory`である。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあれば前の節の(1)へ戻る。
+1. [人間] 無給電で、touchを含む14本を、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の`首を通る LCD の14本`の`信号`の列のとおり、ESP32の`3V3`・`GND`・各GPIOまでつなぐ（間の線・ジャンパー・抵抗も同じ配線表。`T_CS`の外部10 kΩを含む）。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあれば前の節の(1)へ戻る。
 2. [人間] (1)を行う。
 3. [人間] (5)を行う。
 4. [人間] USB cableをすぐ抜ける状態にする。
 5. [人間] 待機時間の上限を決める（表示を保つ時間`DISPLAY_HOLD_MS`と描画の時間を含める）。
-6. [人間] (7)と、その下の受け入れを確認する。
-7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
-8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_driver_new_failed`・`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ない。故障のとき、`TSD`（typ 150 ℃）まで約9 ℃しかない。
-9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)、(c)の背景、`i2c_driver_new_failed`の失敗で後が出ないのは停止条件にせず、未達として記録する。出そろったら給電を止める。
+6. [人間] (7)と、その下の受け入れを確認する。GPIO18・23を駆動するimageが入っている記録が無ければ始めない。
+7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。書き込みを始められないか失敗したら、USB cableを抜く。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
+8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／`display_driver_new_failed`か`touch_device_new_failed`のlogが出た／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ない。故障のとき、`TSD`（typ 150 ℃）まで約9 ℃しかない。
+9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)（手順8の2つのlogを除く）、(c)の背景、`i2c_driver_new_failed`の失敗で後が出ないのは停止条件にせず、未達として記録する。出そろったら給電を止める。
 10. [人間] `VCC`–`GND`間の抵抗を測り直し、手順2の値と比べる。低いまま動かなければ再開しない。
 11. [AI] 結果をその試験のIssueへ記録する。測った値はその値の正本へ書く。
 
@@ -277,11 +277,12 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 
 `no-touch-487`のbuildと、`link-gap-20`か`led-no-touch-514`を併せたbuildは、**そのままでは通電しない（`TBD`、[台帳](tbd-register.md)の`HW-TBD-042`）。**
 
-- **`XPT2046`の電流。**次は、`IdleTouch`を持つbuildのすべてに当てる（`no-touch-487`のほか、`bringup-display-13`か`face-21`を含む構成。[firmwareのREADME](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md)の`build構成と通電`）。
-  - `IdleTouch`は`XPT2046`へ何も送らないので、`CS`がhighでもreferenceがonのままでありうる。資料にある値は、780 µA（内部参考on、代表値）と、`PD0`＝0を書くまでの約20 µAだけで、3.3 Vでの値は無い（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`・`Reset／起動sequence`）。power-downの3 µAは、`DCLK`などを`IOVDD`にした条件の値なので当てない。
+- **`XPT2046`の電流。**次は、`IdleTouch`を持つbuildのすべてに当てる（`firmware/esp32/README.md`の`build構成と通電`）。
+  - `IdleTouch`は起動時に`PD`＝00の制御byteを1回送るが、届いたかは確かめられない（#996より前のimageは送らない）。届かない間は、referenceがonのままでありうる。
+  - 見積もり（上限ではない。3.3 Vでの値は無い。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`・`Reset／起動sequence`）：届いた後は650 µA（max）。届かない間は780 µA（代表値）＋約20 µA、MSP2807の回路図どおり`Vref`が`VCC3.3`につながるなら3.366 V÷250 Ω（XPTEKの表1の代表値）を足して14.26 mA。`3V3 pinの限界（2026-12-06）`の余裕は約2.1 ℃減る（150 ℃まで最小3.1 ℃）。power-downの3 µAは、`DCLK`などを`IOVDD`にした条件の値なので当てない。
   - 通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる。`DISP-01`追加接続の手順の条件(7)の承認とは別である。
-  - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**touchの5本をつながない、`DISP-01`追加接続の手順の手順1の配線も、これに当たる。`T_CS`を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
-- **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下、10、11の記録の形だけを当てる。
+  - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
+- **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下と2つのlog、10、11の記録の形だけを当てる。
 - **`led-no-touch-514`を併せたbuild。**`R5`の先の短絡で、`U2`の`TSD`までの余裕が約9 ℃から約5.2 ℃になる（`XPT2046`の電流を含まない）。承認（2026-10-12）と前提の配線は、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
 
 ### ESP32の給電経路

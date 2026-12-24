@@ -481,6 +481,26 @@ def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
         yield head, args
 
 
+# `gh`の語と、GitHubのAPIの宛先。`without_quotes`の後の字に当てる。大文字と小文字は区別しない。
+GH_WORD = re.compile(r"(?<![\w-])gh(?![\w-])|api\.github\.com", re.IGNORECASE)
+
+# 引数を読むだけの command の置換を、変数に入れる代入（`n=$(basename "$f")`）。ここに無い形は ask に残す。
+# 引用と`\\`で消した字は先に読み飛ばすので、代入に当たるのは引用の外だけである。引数には、置換・区切り・
+# redirect・`\\`・`$'…'`を認めない。代入の後ろは、段の終わりか区切りに限る。
+READING_ASSIGNMENT = re.compile(
+    r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\."""
+    r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|printf|readlink|realpath)\s"""
+    r"""(?:[^()`&|;<>"'\\$]|\$(?!["'(])|"[^"`\\()]*"|'[^']*')*\)(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
+
+
+def _without_reading_assignments(segment):
+    """`READING_ASSIGNMENT`の代入を、何もしない`true`に替えた段を返す。
+
+    残りは前と同じ読み方で見る。確認が消えるのは、代入を`true`と書いても確認なしで通る段だけである。
+    """
+    return READING_ASSIGNMENT.sub(lambda match: "true" if match[1] else match[0], segment)
+
+
 def unreadable_command_reason(command):
     """gh の呼び出しかを字句で決められない段があれば、`ask`の理由を返す（#983）。
 
@@ -493,8 +513,13 @@ def unreadable_command_reason(command):
     `||`・`|`は前の語に付いていても）で分けた各段で、前置語（`TRANSPARENT_PREFIXES`の語そのもの）と
     代入（`ASSIGNMENT`）を除いた最初の語である。区切りを分けた形では予約語も除く（`invocations`と同じ。#977）。
     そこに前置したredirectや前置語のoptionが来ると、それをcommand位置の語と読み、後ろの語は見ない。
+    commandのどこにも`gh`の語（`GH_WORD`）が無ければ、引数を読むだけのcommandの置換を入れる代入は、
+    `true`と読む（`_without_reading_assignments`。#977）。
     """
+    has_gh = GH_WORD.search(without_quotes(command)) is not None
     for segment in segments(command):
+        if not has_gh:
+            segment = _without_reading_assignments(segment)
         for part, reserved in ((segment, False), (_split_glued_separators(segment), True)):
             tokens = _words(part)
             if tokens is None:
@@ -619,13 +644,23 @@ def global_option_value(tokens, program, option):
 
 
 # gh の subcommand の別名（gh 2.106.0 の、組ごとの `--help` の ALIASES で確かめた。#873・#874）。
-# hook が照らす組のうち、別名を持つのは create の3つだけだった。**別名のまま照らすと、
+# hook が照らす組のうち、別名を持つのは create だけだった。**別名のまま照らすと、
 # 元の組の検査が掛からない。**新しく組を照らす hook は、その組の ALIASES を見て、ここへ足す。
 GH_SUBCOMMAND_ALIASES = {("pr", "new"): ("pr", "create"), ("issue", "new"): ("issue", "create"),
-                         ("release", "new"): ("release", "create")}
+                         ("release", "new"): ("release", "create"), ("gist", "new"): ("gist", "create")}
 
 # 作業 directory を移る command の語。同じ command にあれば、相対 path の基準を決められない。
 MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
+
+
+def without_quotes(command):
+    """引用符、`\\`、行継続を除いた字を返す。語に分けず、字が在るかだけを見る判定に使う。"""
+    return re.sub(r"\\\n|[\"'\\]", "", command)
+
+
+def changes_directory(command):
+    """作業 directory を移る語があるかを返す。書いたままの字と、引用符と`\\`を除いた字の両方で見る。"""
+    return any(MOVE_WORD.search(text) for text in (command, without_quotes(command)))
 
 
 def gh_command_head(args, length=2):

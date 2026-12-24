@@ -39,8 +39,7 @@
 //!
 //! **[`MotionIntent::Sway`]の振動を加速度がtapとして拾うと、[`ContactEvent::Tapped`]が
 //! `Happy`を`Surprised`で上書きしうる。**このmoduleはmotionがいつ終わるかを知らない
-//! （完了eventは無い）。どこで抑えるか（ESP32のclassifierか、
-//! 完了eventを使う`deskcatd`か）は#22で決める。
+//! （完了eventは無い）。どこで抑えるか（ESP32のclassifierか`deskcatd`か）は#22で決める。
 
 mod companion;
 mod local_speech;

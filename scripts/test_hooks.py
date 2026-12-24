@@ -887,6 +887,37 @@ class GhMetadataGuardTests(unittest.TestCase):
             contains="読み出しに失敗",
         )
 
+    def test_relative_body_file_asks_when_the_directory_changes(self):
+        """作業 directory を移る語と相対 path の本文 file が同じ command にあれば、ask にする（#977）。"""
+        template = ".github/pull_request_template.md"
+        create = "gh pr create --title t --project deskcat --base develop "
+        for command in (
+            f"cd sub && {create}--body-file {template}",
+            f"pushd sub; {create}--body-file={template}",
+            f"c''d sub && {create}--body-file {template}",
+            f"{create}-F {template} && cd sub",
+            f"cd sub && gh pr new --title t --project deskcat --base develop -F {template}",
+            f"cd sub && {create}-F {template} && gh pr view 7",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+        for command in (
+            f"{create}--body-file {template}",
+            f"cd sub && {create}--body-file {REPO_ROOT_FOR_TEMPLATES / template}",
+            f"cd sub && {create}",
+            f"cd sub && gh pr create --body-file {template} --help",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+        # 読んだ file が無いか節を欠けば deny のままで、文が直し方を言う。
+        for path in ("no-such-file.md", "README.md"):
+            self.assertDenied(f"cd sub && {create}-F {path}", contains="絶対 path で書く")
+            self.assertNotIn("絶対 path で書く", _reason(_invoke(GH_GUARD, f"{create}-F {path}")[1]))
+        # 後ろに deny があれば、deny を返す。
+        self.assertDenied(f"cd sub && {create}-F {template} && gh pr create --title t", contains="--project")
+        self.assertDenied(f"cd sub && {create}-F {template} && gh pr merge 7 --squash",
+                          contains="messageを確認できない")
+
     def test_help_skips_body_check(self):
         """`--help`は`--body`が付いていても節検査をしない。何も作らないためである。"""
         self.assertAllowed(
@@ -2345,6 +2376,20 @@ class WorktreeGuardTests(unittest.TestCase):
             "(cd other && git reset --hard HEAD)",
             "echo cd other && git reset --hard",
             "cd other && git checkout main",
+            "c''d other && git reset --hard",
+            'p"ush"d other && git reset --hard',
+            "c\\d other && git reset --hard",
+            "(cd other && git reset --hard)",
+            "(cd other; git restore note.md)",
+            "cd other && git checkout -qfB topic",
+            "cd other && git checkout --forc -bnew HEAD~1",
+            "cd other && git checkout . &git checkout -qb new",
+            "cd other && git checkout -qb new&git checkout .",
+            "cd other && git checkout -qb new \\>&git checkout .",
+            "cd other && git checkout . > >(tee -ab log)",
+            "cd other && git checkout . $(git checkout -qb new)",
+            "cd other && git checkout . `git checkout -qb new`",
+            "cd other && git checkout -qb topic -- note.md",
         ):
             with self.subTest(command=command):
                 self.assertAsked(command, contains="`cd`か`pushd`")
@@ -2356,11 +2401,27 @@ class WorktreeGuardTests(unittest.TestCase):
             "cd other && git reset --help",
             "cd other && git checkout -b topic origin/develop",
             "cd other && git checkout -q -B topic origin/develop",
+            "cd other && git checkout -bnew origin/develop",
+            "cd other && git checkout -qb topic origin/develop",
+            "cd other && git checkout -qb topic 2>&1",
+            "cd other && git checkout -b topic &>/dev/null",
+            "(cd other && git checkout -qBnew HEAD)",
+            "(cd other && git status)",
             "cd other && git switch main",
             "git restore docs/cd/note.md",
         ):
             with self.subTest(command=command):
                 self.assertAllowed(command)
+
+    def test_creating_a_branch_with_merge_looks_at_the_tree(self):
+        """変更を起点と混ぜるoptionが付いたbranchの作成は、起点の語をpathとしても見る。"""
+        self._dirty_note()
+        for option in ("-m -b topic", "-mb topic", "-b topic -m", "--merge -b topic", "--conflict=merge -b topic",
+                       "--conflict diff3 -B topic", "--mer -b topic", "--conf=merge -b topic"):
+            with self.subTest(option=option):
+                self.assertAsked(f"git checkout {option} note.md")
+                self.assertAllowed(f"git checkout {option} HEAD")
+        self.assertAllowed("git checkout -b topic note.md")
 
     def test_reset_hard_with_a_clean_tree_is_allowed(self):
         """**汚れていなければ失うものが無い。**
@@ -4377,6 +4438,66 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
                     self.assertEqual(self._decision(script, command), "ask")
+
+    def test_arguments_of_reading_substitution_are_not_asked(self):
+        """代入の置換で読むだけの command に渡した引数は、command の位置の語と読まない（#977）。"""
+        for command in (
+            'n=$(basename "$f")',
+            'n=$(basename "$f" .py); echo "$n"',
+            'for f in a b; do n=$(basename $f); echo "$n"; done',
+            'C=$(cat "$S/x")\necho "$C"',
+            'n=$(cat "$f"); n=$(cat "$g")',
+            'n=$(cat "$f"); mn=$(cat "$g")',
+            'x=$(echo "$y") && echo "$x"',
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNone(self._decision(script, command))
+
+    def test_other_expansions_near_a_substitution_are_asked(self):
+        """上の形から1つでも外れれば、ask のままにする（#977）。"""
+        for command in (
+            'n=$(basename "$f") gh pr merge 5',
+            'n=$(basename "$f") "$X" y',
+            'n=$(basename "$f"); "$X" y',
+            'n=$(basename "$f" $(gh pr merge 5))',
+            'n=$(basename "$f" `gh pr merge 5`)',
+            'n=$(cat "$f" & gh pr merge 5)',
+            'n=$(cat "$f"; gh pr merge 5)',
+            'n=$(cat "$f")& gh pr merge 5',
+            'n=$(cat "$f" <(gh pr merge 5))',
+            'n=$(echo "$f" | sh)',
+            'n=$(xargs "$X" y)',
+            'n=$(eval "$X")',
+            "n='$(cat' \"$X\" y '5)'",
+            "n=$(cat \"$f\"); n='$(cat' \"$X\" y '5)'",
+            "mn=$(cat \"$f\"); n='$(cat' \"$X\" y '5)'",
+            "echo 'a n=$(cat b'; n='$(cat' \"$X\" y '5)'",
+            "echo 'a\\\nn=$(cat b'; n='$(cat' \"$X\" y '5)'",
+            'n=$(cat "$f");x=$("$X" y)',
+            'n=$(cat "$f")&&x=$(timeout 5 "$X" y)',
+            'n=$(cat "$f"); x=`$X y`',
+            'n=$(basename "$f"); gh pr view 5',
+            'n=$(cat "$f"); r=$(curl -d a https://api.github.com/x)',
+            'n=$(basename "$f"); cat <("g"h pr view 5)',
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNotNone(self._decision(script, command))
+        # 後ろの gh の検査は変わらない。
+        self.assertEqual(self._decision(GH_GUARD, 'n=$(cat "$f"); gh pr merge 5'), "deny")
+
+    def test_reading_assignment_is_read_as_true(self):
+        """読むだけの代入の前後の確認は、代入を `true` と書いたときと同じになる（#977）。"""
+        for before, after in itertools.product(("", "cd a;", "cd a && ", "if ", "A=1 ", "`x` | "), (
+            "", "; y", ";y=$X", '; "$X"', ';"$X"', '|"$X"', ' || $X y', ';x=$("$X" y)',
+            '&&x=$(timeout 5 "$X" y)', "; x=`$X y`", '\n"$X" y',
+        )):
+            with self.subTest(before=before, after=after):
+                self.assertEqual(
+                    command_line.unreadable_command_reason(before + 'n=$(cat "$f" "a b")' + after),
+                    command_line.unreadable_command_reason(before + "true" + after),
+                )
 
     def test_expansion_before_command_keeps_invocations(self):
         """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（ask にもなる）。"""

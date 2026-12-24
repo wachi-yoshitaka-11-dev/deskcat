@@ -106,7 +106,6 @@ impl SerialConfig {
 
     /// 送信queue容量の暫定既定値。
     ///
-    /// **正本は`PROTO-TBD-012`（応答の送出上限）であり、負荷試験待ちである。**
     /// この値は「上限が存在する」という性質を満たすための暫定値であって、
     /// 測定に基づく確定値ではない。
     pub const DEFAULT_OUTBOX_CAPACITY: NonZeroUsize = NonZeroUsize::new(32).expect("32は0ではない");
@@ -171,8 +170,7 @@ impl SerialConfig {
 /// 再接続の上限とrate limit。
 ///
 /// **受け入れ条件は「Reconnectに上限とrate limitがある」ことであり、
-/// 具体的な数値は`serial`が決めない。**正本は`PROTO-TBD-012`（cooldownと送出上限）であり、
-/// **負荷試験・reconnect試験待ちである。**
+/// 具体的な数値は`serial`が決めない。**
 ///
 /// [`Self::provisional`]が返す値は暫定であり、確定値として扱わない。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -211,7 +209,7 @@ impl ReconnectPolicy {
 
     /// 暫定の既定値を返す。
     ///
-    /// **確定値ではない。**`PROTO-TBD-012`が決まるまでの仮置きであり、
+    /// **確定値ではない。**
     /// 「上限が有限である」「試行間隔が単調に伸びる」という性質だけを満たす。
     /// 数値そのものに根拠は無い。
     #[must_use]
