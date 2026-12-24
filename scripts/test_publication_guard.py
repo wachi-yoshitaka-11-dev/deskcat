@@ -293,6 +293,68 @@ class PublicationEntrypoints(unittest.TestCase):
         expanded = self._hook('gh issue comment 1 --body "$BODY"')
         self.assertIn('"permissionDecision": "deny"', expanded.stdout)
 
+    def test_claude_hook_denies_personal_paths_only_in_the_text_that_is_sent(self):
+        """送る文に個人の絶対 path の形があれば止める。手元の file の path だけなら止めない。"""
+        value = "/" + "home/someone/work/x.log"
+        windows = "C:" + "\\Users\\someone\\x.log"
+        marker = "個人の絶対 path"
+        with tempfile.TemporaryDirectory() as directory:
+            local = Path(directory) / "home" / "someone"
+            local.mkdir(parents=True)
+            clean, flagged = local / "clean.txt", local / "flagged.txt"
+            clean.write_text("safe")
+            flagged.write_text(f"log: {value}")
+            escaped, slashes, nested, lines = (local / f"{name}.json" for name in ("a", "b", "c", "d"))
+            escaped.write_text(json.dumps({"body": f"log: {windows}"}))
+            slashes.write_text(json.dumps({"body": value}).replace("/", "\\/"))
+            nested.write_text(json.dumps({"query": f"mutation {{ a(body: {json.dumps(windows)}) }}"}))
+            # `\\` の付いた語の直後や行末の `\\` で改行する文は、復号しないと共有の path に見える。
+            # 名前の無い home も、文字列の終わりの引用符を名前と読まない。
+            lines.write_text(json.dumps({"body": "target\\debug\nnext \\d\nbuild \\\n--release\nend /" + "home/"}))
+            denied = (f'gh issue comment 5 --body "log: {value}"', f"gh issue comment 5 --body-file {flagged}",
+                      f'gh issue create --title "{value}" --body safe', f"gh pr create --title t -F {flagged}",
+                      f'gh pr review 5 --comment --body "{value}"', f"gh pr edit 5 --body-file={flagged}",
+                      f'gh api sample -f body="{value}"', f"gh api sample -F body=@{flagged}",
+                      f"gh api sample --input {flagged}", f"gh api sample --input {escaped}",
+                      f"gh api sample --input {slashes}", f"gh api graphql --input {nested}",
+                      # 復号や、1つに直した形だけでは見つからない書き方。
+                      "gh api graphql -f b='" + "\\\\" + "server\\someone'",
+                      "gh api sample -f body='" + '{"p": "' + "\\\\" + "server\\backup" + '"}\'',
+                      f"gh api graphql -f query='{json.dumps(windows)}'", f"gh issue comment 5 --body '{windows}'",
+                      f'gh issue close 5 --comment "{value}"', f'gh pr close 5 -c "{value}"',
+                      f'gh pr merge 5 --body "{value}"', f'gh pr merge 5 --subject="{value}"',
+                      f"gh pr merge 5 --body-file {flagged}", f'gh pr revert 5 --title "{value}"',
+                      f'gh release create v1 --notes "{value}"', f'gh release edit v1 -n "{value}"',
+                      f'gh release create v1 -t "{value}"', f"gh release create v1 --notes-file {flagged}",
+                      f'gh gist create a.txt --desc "{value}"', f'gh gist edit 5 -d "{value}"',
+                      f'gh issue comment 5 --body safe && gh issue comment 6 --body "{value}"',
+                      # `<home>` への置き換えでは直らない形。
+                      'gh issue comment 5 --body "file://<home>/x.log"',
+                      'gh issue comment 5 --body "/' + 'home/<someone>/x.log"',
+                      'gh issue comment 5 --body "/' + 'users/someone/projects"',
+                      "gh issue comment 5 --body '" + "\\\\" + "server\\someone'")
+            passed = (f"gh issue comment 5 --body-file {clean}", f"gh api sample --input {clean}",
+                      f"gh pr merge 5 --body-file {clean}", f"gh issue view 5 > {local}/out.txt",
+                      f"cd {local} && gh issue comment 5 --body safe", f"gh issue comment 5 -b safe --repo {local}",
+                      f"gh release create v1 {local}/a.zip --notes-file {clean}", f"gh pr list --repo {local}",
+                      f"gh gist create {local}/a.txt --desc safe",
+                      f"gh api sample --input {lines}",
+                      f"gh run download 5 --dir {local}", f"gh api sample --cache 1h > {local}/out.json",
+                      f'gh search code "{value}"', f"cat {flagged} ; gh pr view 5 --json body",
+                      'gh issue comment 5 --body "<home>/work/x.log"', "gh issue comment 5 --body '<home>\\x.log'",
+                      'gh issue comment 5 --body "https://github.com/users/someone/projects/5"')
+            for commands, expected in ((denied, True), (passed, False)):
+                for command in commands:
+                    with self.subTest(command=command, expected=expected):
+                        result = self._hook(command)
+                        self.assertEqual(result.returncode, 0)
+                        output = json.loads(result.stdout)["hookSpecificOutput"] if result.stdout else {}
+                        # 理由の文は1回だけ出す。
+                        self.assertEqual(output.get("permissionDecisionReason", "").count(marker), int(expected))
+                        if expected:
+                            self.assertEqual(output["permissionDecision"], "deny")
+                            self.assertNotIn("someone", result.stdout + result.stderr)
+
     def test_claude_hook_is_not_skipped_by_quoted_spelling(self):
         """引用符で `gh` の綴りを崩しても、秘密の検査が抜けない（#983）。"""
         value = private_address()

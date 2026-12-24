@@ -81,7 +81,7 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 
 ## 8. 証拠
 
-[Version Record Template](../toolchains/version-record-template.md) を使って記録する。
+[Version Record Template](../toolchains/README.md#version-record-template) を使って記録する。
 
 ## 9. Flashへの移行
 

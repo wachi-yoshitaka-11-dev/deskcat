@@ -3,6 +3,8 @@
 
 The hook inspects literal CLI arguments and readable body files. Shell expansion,
 interactive editors, browser posts, and other clients need the manual command.
+Text to be sent is also denied when it has the form of a personal absolute path
+(`publish_guards.personal_path`, shared with the Pages checks).
 Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
 early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
 in `command_line.unreadable_command_reason`).
@@ -23,6 +25,7 @@ import command_line
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from lib.publication_guard import ScanError, load_config, read_text, scan_text  # noqa: E402
+from lib.publish_guards import personal_path  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -44,6 +47,13 @@ POST_COMMANDS = OPTIONAL_TEXT_COMMANDS | {
     ("issue", "comment"), ("pr", "comment"), ("pr", "review"),
     ("issue", "edit"), ("pr", "edit"),
 }
+# `OPTIONAL_TEXT_COMMANDS` のうち、引数で送る文を渡す option。
+TEXT_OPTIONS = (("--body", "-b"), ("--comment", "-c"), ("--subject", "-t"), ("--title", "-t"),
+                ("--notes", "-n"))
+# 仮の名前の例示（`/home/user` など）も止める。
+PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。home directory までを `<home>` に置き換える。"
+                        "それで直らない形（`file://`、Windows の共有の path、github.com の付かない `/users/…`、"
+                        "名前だけを替えた path）は、相対 path か言葉に直す。")
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
 # 引用でひと続きになる所と、`\` で消した字。
@@ -179,6 +189,37 @@ def _is_help(args: list[str]) -> bool:
     return all(arg in HELP_OPTIONS or _PLAIN_WORD.fullmatch(arg) for arg in args)
 
 
+def _strings(text: str) -> list[str]:
+    """JSON なら復号した文字列をすべて返す。JSON でなければ、文をそのまま返す。"""
+    def walk(value: object) -> list[str]:
+        if isinstance(value, (list, tuple)):
+            return [found for item in value for found in walk(item)]
+        return [value] if isinstance(value, str) else []
+    try:
+        # 同じ key が2つあっても落とさないよう、object は組の list で受ける。
+        return walk(json.loads(text, object_pairs_hook=list))
+    except (ValueError, RecursionError):
+        return [text]
+
+
+def _sends_personal_path(args: list[str], texts: list[str]) -> bool:
+    """GitHub へ送る文に、個人の絶対 path の形があるか。手元の file の path などの語は見ない。"""
+    args = list(command_line.skip_global_options(args, "gh"))
+    if args[:1] == ["api"]:
+        if _option(args[1:], "--input") is not None:
+            # `--input` の file（`_api_payloads` が `_decoded` の形で先頭に置く）は、JSON の文字列ごとに見る。
+            # 全体を1つの文として見ると、JSON の `\n` や `"` が path の続きに見える。
+            texts = [form for string in _strings(texts[0]) for form in _decoded(string)
+                     ] + texts[len(_decoded(texts[0])):]
+    elif command_line.gh_command_head(args) in OPTIONAL_TEXT_COMMANDS:
+        # `-d` は、gist では説明文、release では下書きである。
+        options = TEXT_OPTIONS + ((("--desc", "-d"),) if args[0] == "gist" else ())
+        values = [_option(args[2:], *names) for names in options]
+        texts = texts + [value for value in values if value is not None]
+    # 引用した code と GraphQL の中では `\` が二重になるので、1つに直した形も見る。
+    return any(personal_path(text) or personal_path(text.replace("\\\\", "\\")) for text in texts)
+
+
 def _every_word(args: list[str]) -> list[str]:
     """引数の語をすべて返す。option の字とつながった値は、option の字を外した形も返す。
 
@@ -298,6 +339,8 @@ def main() -> int:
             texts = _texts(args)
             if texts is None:
                 continue
+            if _sends_personal_path(args, texts):
+                deny(PERSONAL_PATH_REASON)
             # すべての gh を走査してから ask にする。先に ask で終えると、後ろの gh の値を見落とす。
             uncheckable = uncheckable or _uncheckable(args, command)
             config = load_config(ROOT)

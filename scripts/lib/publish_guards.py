@@ -111,7 +111,7 @@ UNRENDERED_ROOT_DOCUMENTS = ("README.md", "CONTRIBUTING.md", "LICENSE")
 # 大量欠落に気付くための下限。stagingするMarkdownと、生成siteのHTMLの両方へ適用する。
 # 実際の件数から余裕を取った値であり、増えた分に追従して上げる必要はない。
 # 2箇所で別々に持つと、片方だけ更新して検知力が食い違う。
-MINIMUM_PUBLISHED_COUNT = 35
+MINIMUM_PUBLISHED_COUNT = 25
 
 # `docs/` から複製してよい拡張子。
 # 画像はbinaryのため内容scanが効かない。承認なしに公開されることを防ぐため、

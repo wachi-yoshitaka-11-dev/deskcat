@@ -26,12 +26,12 @@ Docker 上の Linux を使ってよいのは、USB を必要としない作業�
 1. 今回の作業に必要な profile を選ぶ。
 2. USB または実機が必要かを判定する。不要なら Docker 上の Linux で済ませる。
 3. 端末がその profile を意図的に担うか確認する。
-4. [Version Record Template](version-record-template.md) で既存環境を調べる。
+4. [Version Record Template](README.md#version-record-template) で既存環境を調べる。
 5. 不足ツールの導入が必要なら、対象 Issue と人間の承認を確認する。
 6. 文書だけで完了できる場合は、ツールを導入しない。
 
 ## 検証の移送
 
-ある端末で成功したという記録だけでは、別端末の profile を検証済みにしない。別端末では、[Version Record Template](version-record-template.md) の項目と clean build の結果を再確認する。
+ある端末で成功したという記録だけでは、別端末の profile を検証済みにしない。別端末では、[Version Record Template](README.md#version-record-template) の項目と clean build の結果を再確認する。
 
 flash または実機試験を行う端末では、USB 接続、board identity、電源、安全制限も別途確認する。
