@@ -548,18 +548,22 @@ def _expected_template(subcommand, args):
     )
 
 
-def _check_body_sections(subcommand, args):
+def _check_body_sections(subcommand, args, moved=None):
     """`--body`系で渡された本文が、templateの`## `節を欠いていないかを見る。
 
     **`--body`系が付いていない呼び出しは対象外である。**対話prompt／`-e`は
     templateを経由しており、迂回にならない（module docstringの4を参照）。
+    `moved`（`_moved_body_reason`の戻り）があれば、読んだ file が送る file と限らないので、denyの文に直し方を足す。
     """
     if not _has_option(args, *BODY_OPTIONS):
         return
+    hint = "" if moved is None else (
+        " 作業 directory を移る語があり、別の file を読んだかもしれない。"
+        "`cd`を外すか、本文の file を絶対 path で書く。")
     text, source = _body_text(args)
     if text is None:
         _deny(
-            f"`gh {' '.join(subcommand)}`の本文（{source}）を確認できない。"
+            f"`gh {' '.join(subcommand)}`の本文（{source}）を確認できない。{hint}"
             " templateの節が揃っているか判定できないため、確認できる形で本文を渡す。"
             " `--body-file`にfileのpathを渡すと判定できる。"
             f" 意図して確認させない場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
@@ -573,7 +577,7 @@ def _check_body_sections(subcommand, args):
     if missing:
         _deny(
             f"`gh {' '.join(subcommand)}`の本文（{source}）が、templateの節を"
-            f"{len(missing)}個欠いている: {'／'.join(missing)}。"
+            f"{len(missing)}個欠いている: {'／'.join(missing)}。{hint}"
             " `--body`はtemplateを丸ごと迂回できる経路であり、欠けた節は記載漏れとして"
             " 残る。欠けている節を本文へ足すか、templateを埋めたfileを用意して"
             " `--body-file`で渡す。"
@@ -631,7 +635,7 @@ def _check_base(args):
     )
 
 
-def _check_create(subcommand, args):
+def _check_create(subcommand, args, moved=None):
     # 値を取る option の一覧は持たない。値の位置の`--help`は`_is_help`の`-`の箇条で除く（#977）。
     if _is_help(args, ()):
         # helpの表示だけを求める呼び出しは何も作らない。**metadataを要求しない。**
@@ -640,7 +644,7 @@ def _check_create(subcommand, args):
     # `--base`は`gh pr create`だけが持つ。`gh issue create`へ要求しない。
     if subcommand == PR_CREATE_SUBCOMMAND:
         _check_base(args)
-    _check_body_sections(subcommand, args)
+    _check_body_sections(subcommand, args, moved)
 
 
 def _check_merge(args):
@@ -1374,8 +1378,9 @@ def _main():
         if head in CREATE_SUBCOMMANDS:
             try:
                 if not skip:
-                    _check_create(head, args[2:])
-                    moved_reason = moved_reason or _moved_body_reason(args[2:], command)
+                    moved = _moved_body_reason(args[2:], command)
+                    _check_create(head, args[2:], moved)
+                    moved_reason = moved_reason or moved
             except Exception as error:
                 # merge と close／item-edit と同じく、予想しない例外で exit 1 になって検査を
                 # しないまま通らないよう、分類を出して exit 2 で止める（#833）。同じ command で

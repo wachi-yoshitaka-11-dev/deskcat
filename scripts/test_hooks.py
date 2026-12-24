@@ -909,6 +909,10 @@ class GhMetadataGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertAllowed(command)
+        # 読んだ file が無いか節を欠けば deny のままで、文が直し方を言う。
+        for path in ("no-such-file.md", "README.md"):
+            self.assertDenied(f"cd sub && {create}-F {path}", contains="絶対 path で書く")
+            self.assertNotIn("絶対 path で書く", _reason(_invoke(GH_GUARD, f"{create}-F {path}")[1]))
         # 後ろに deny があれば、deny を返す。
         self.assertDenied(f"cd sub && {create}-F {template} && gh pr create --title t", contains="--project")
         self.assertDenied(f"cd sub && {create}-F {template} && gh pr merge 7 --squash",

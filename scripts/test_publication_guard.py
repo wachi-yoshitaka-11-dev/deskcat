@@ -658,6 +658,7 @@ class PublicationEntrypoints(unittest.TestCase):
                                 f"cat > {body} <<'EOF'\nsafe {text}\nEOF\n{post}"):
                     with self.subTest(command=command.replace(token, "VALUE")):
                         result = self._hook(command)
+                        self.assertEqual(result.returncode, 0)
                         self.assertNotIn(token, result.stdout + result.stderr)
                         self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
                         if not denied:
@@ -674,6 +675,7 @@ class PublicationEntrypoints(unittest.TestCase):
                 for command in (f"gh api sample --input {payload}", f"gh api sample --input={payload}"):
                     with self.subTest(text=text.replace(token, "VALUE"), command=command):
                         result = self._hook(command)
+                        self.assertEqual(result.returncode, 0)
                         self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
                         if not denied:
                             self.assertEqual(result.stdout, "")
@@ -681,7 +683,9 @@ class PublicationEntrypoints(unittest.TestCase):
                 payload.write_text(text)
                 for command in (f"gh api graphql -f query='{text}'", f"gh api graphql -F query=@{payload}"):
                     with self.subTest(command=command.replace(token, "VALUE")):
-                        self.assertEqual('"permissionDecision": "deny"' in self._hook(command).stdout, denied)
+                        result = self._hook(command)
+                        self.assertEqual(result.returncode, 0)
+                        self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
 
     def test_claude_hook_asks_about_content_it_does_not_read(self):
         """中身を読まない file、引数に無い題名、shell が展開する字は人に聞く。値が見つかれば止める。"""
