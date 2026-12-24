@@ -55,7 +55,7 @@ sg dialout -c 'python3 hardware/measurement/adc_stream_rate.py --port /dev/ttyAC
 
 ## `rail_logger.py`（Pi 側）
 
-Pi の software が動いていた区間の `get_throttled` と `measure_volts` を残す。Pi の上で、script を置いた場所から実行する。
+Pi の上で、script を置いた場所から実行する。
 
 ```bash
 python3 rail_logger.py <出力file> --interval 1
@@ -77,7 +77,6 @@ arduino-cli compile --fqbn arduino:avr:uno --build-property compiler.cpp.extra_f
 | 定数 | 意味 |
 |---|---|
 | `LOGGER_BAUD` | UART の baud。**PC 側の `--baud` と一致させる** |
-| `LOGGER_NCH` | 1 または 2。2 のとき `A0` と `A1` を交互に読む |
 | `LOGGER_REF` | ADC の基準電圧（ADMUX の REFS1:0）。1 = AVCC（既定）、3 = 内部 1.1 V。**3 は、AREF の pin に外から電圧を加えないことが条件**（`DS40002061B` §24.5.2。加えると、内部基準はその電圧と短絡する）。**測定の前に、AREF の端子に何も挿さっていない（電圧を加える線が無い）ことを確かめる。**1.1 V 基準の実値は個体・AVCC・温度に紐づく |
 
 ## 入力の配線（作業1）

@@ -55,7 +55,7 @@ GitHubとのcompare-and-swapは無いためread/write間の競合余地は残る
 ## CIと強制力
 
 - Project UIの変更など、イベントを受けない操作は監視されない。ローカルの全件auditで検出する。
-- Issueイベントでは`main`の版のworkflowが動く。PRイベントではworkflowのfileはPRの版、scriptはbaseの版で動く（PRが自分の検査を変えられる）。**そのため、このcheckをrequiredに登録しない。**
+- Issueイベントでは`main`の版のworkflowが動く。PRは自分の検査を変えられる（理由は`metadata-audit.yml`の冒頭）。**そのため、このcheckをrequiredに登録しない。**
 
 公開するのは必要なmetadataの差分と非秘密の結果だけにする。token・認証header・個人pathは載せない。
 新たな台帳やテストIssueを量産せず、失敗・再開は`scripts/test_github_metadata.py`のfixtureで検証する。
