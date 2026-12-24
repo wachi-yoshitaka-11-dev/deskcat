@@ -10,8 +10,7 @@
 //!
 //! **このtestは、ESP32 firmwareの受信（UART、ring buffer、main loopの読み取り間隔）を試さない。**
 //! hostの`LineReceiver`だけが対象であり、`status.protocol`のcounterはfirmwareが増やさない
-//! （`firmware/esp32/src/pi_link.rs`のmodule doc）。実機の入力の試験は
-//! `docs/runbooks/issue-24-fault-window.md`が持つ。
+//! （`firmware/esp32/src/pi_link.rs`のmodule doc）。実機の入力の試験は#24が持つ。
 //!
 //! 乱数は固定seedのxorshiftである。失敗を再現できるようにするため、実行ごとに変えない。
 

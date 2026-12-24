@@ -2,8 +2,7 @@
 """Pi–ESP32 link へ、不正・高 rate の行を流す試験用の送り手（Issue #24）。
 
 **製品の動作を変えない。**`deskcatd` の option にせず、試験の入力だけをここで作る。標準ライブラリだけを使う。
-実機の窓で、サーボを接続していない no-touch-487 の製品 build に対して使う。手順と合否は
-`docs/runbooks/issue-24-fault-window.md` が持つ。
+実機の窓で、サーボを接続していない no-touch-487 の製品 build に対して使う。手順と合否は #24 で決める。
 
 使う前に **`deskcatd` を止める**。この script も `deskcatd` と同じ排他の lock（`flock`）で port を開き、取れなければ port に触らず
 終了 code 75（`PORT_LOCKED_EXIT`）で終わる。回復の失敗（終了 code 1）とは別の code にしてある。
@@ -288,7 +287,7 @@ def main(argv=None):
     if args.count < 0:
         p.error("--count は 0 以上")
     # count が stress の量になる mode では 0 も同じ（newline-free は改行だけで expected_rejections=1 と食い違う）。
-    # flood の 0 は確認だけを送り直す使い方があるので残す（docs/runbooks/issue-24-fault-window.md）。corpus は count を使わない
+    # flood の 0 は、溢れて recovered=no になった後に確認だけを送り直すために残す。corpus は count を使わない
     if args.mode in ("noise", "oversize", "newline-free") and args.count < 1:
         p.error(f"{args.mode} の --count は 1 以上")
     # flood の id は 100 から順に振る。確認の PROBE_ID と重なると、flood の応答だけで recovered=yes になる
