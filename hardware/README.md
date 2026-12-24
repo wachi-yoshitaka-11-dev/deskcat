@@ -32,6 +32,5 @@ ERC と DRC の結果は [`plan.md`](universal-board/plan.md) の`データの�
 ## 残っている TBD と、閉じた項目
 
 - **LCD の信号線と touch の線（2026-10-31 の組み直し後）：**導通を測ったのは電源2本と短絡だけである（EXP-052）。`CS`・`DC`・`SDI`・`SCK`・`LED` は、製品 build で LCD が描かれたことで確かめた（EXP-062 など）。**`RESET`・`SDO`・`T_DO`・`T_CS`・`T_IRQ` は、組み直し後の確認が無い**（`RESET` は、`display.rs` が SWRESET を送るので、描画だけでは線の有無を断定できない）。LCD の touch を使う作業が出たとき、その作業の窓で1本ずつ確かめる。
-- **ESP32 の 5 V 入力（`J8`）と LCD の VCC：**未決の項目は [`overview/wiring-table.md`](overview/wiring-table.md) の T2・T3 にある。T3 が決まるまで J8 から ESP32 へ給電しない（条件は [power-budget.md](../docs/hardware/power-budget.md) の`案Bを採る条件`）。
-- **回路図の `R19`（サーボ信号の直列抵抗）：**`Value` は現在組んである値（出所は [EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)。ブレッドボードでは結線表の `R6`）で、**設計値の正本ではない。**
+- **回路図の `R19`（サーボ信号の直列抵抗）：**`Value` は現在組んである値（ブレッドボードの `R6`。出所は [breadboard-rebuild/README.md](breadboard-rebuild/README.md#値と並びの出所)）で、**設計値の正本ではない。**
 - **`ENV-01` の `CSB`–`VDD` はんだジャンパ `J3` の導通：測らずに閉じた（2026-11-15）。**根拠は、はんだ付け済みの記録（[EXP-014](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)）と、BME280 が I2C で読めたことである。測定値は無い。安全要件の5項目には効かない。
