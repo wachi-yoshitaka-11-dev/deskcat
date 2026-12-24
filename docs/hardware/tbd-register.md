@@ -253,7 +253,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | Command timeout | この台帳（Protocol／fail-safe試験） | 同上。Protocol側のstale command拒否条件はPROTO-TBD-013 |
 | ESP32がPiの`sid`について持つ記録 | [protocol §3.1](../protocol/esp32-pi-protocol.md#31-session-idが必要な理由) | この台帳は値を持たない。足りる条件は[servo-safety-limits.mdのgateの行](servo-safety-limits.md#サーボ出力を有効化してよい条件)が持つ |
 | `sid`の衝突許容確率と、`stale_session`による選び直しの回数の上限（session回復契約） | PROTO-TBD-011 | — |
-| link全体の負荷管理parameter（`hello`の再送回数の上限を含む） | PROTO-TBD-012（protocol負荷試験） | — |
+| `hello`の再送回数の上限と、`rate_limited`の後のcooldown | PROTO-TBD-012（protocol負荷試験） | — |
 | fault eventの名前とpayload schema（3原因を区別） | PROTO-TBD-014 | — |
 
 - `HW-TBD-017`は、heartbeat方式とloss timeoutの両方が確定するまでcloseしない。
