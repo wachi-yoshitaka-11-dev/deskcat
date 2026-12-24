@@ -45,8 +45,8 @@
 //! ESP32が再起動して`sid`が変わった場合も同じである（logに出し、link probeのACKが得られずに止まる）。
 //!
 //! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`（当時の`boot`にはACKがあった）と、診断用`ping`3件への
-//! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使う
-//! （`apps/deskcatd/src/serial/README.md`の「host（VM）で確認済みの挙動」）。
+//! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使った
+//! （[当時の記録]。link監視を足す前の、`boot`にACKを返していた版で、今の版の記録ではない）。
 //! **実portでのlink喪失判定は未確認である。**
 //! 記録するときは「行が通った」と「protocolが成立した」を書き分ける。
 //!
@@ -102,6 +102,7 @@
 //! この出力をそのまま記録へ貼れるようにしておく。開いた事実だけを出す。
 //!
 //! [EXP-029]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
+//! [当時の記録]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/59283d8a09606a87664814f334f9cc5a7ba4c280/apps/deskcatd/src/serial/README.md
 
 use std::io::Read;
 use std::process::ExitCode;

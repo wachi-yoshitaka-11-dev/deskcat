@@ -22,7 +22,6 @@ controllerは`ILI9341 Datasheet V1.11`（[Adafruitのmirror](https://cdn-shop.ad
 | Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
 | Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の資料）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**実機では色が正しく表示された（`EXP-018`。`DC/RS`の向きだけを単独で確かめた記録ではない） |
 | Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは制御信号線であり、電源ラインではない（下の9pinの表の8番）。**回路と電流は未公開**（`msp2807.pdf`の`Power Consumption`欄は`TBD`）。**2026-09-05の非通電導通測定：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO、刻印`662K`／`UMW S4T`）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`、1本が`GND`と導通し、残る1本を消去法で出力とした。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、確定できない**（`R5`〔6.8Ω〕は両側と非導通と読めたが信頼性が低く、`Q1`〔SOT-23、刻印`J3Y`〕はこの方法で判定できない）。**LED個数と電流経路は、カプトンテープに隠れて未確認のまま**（分解を要するため確認しない）。配線規則は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
-| 動作／保存温度 | 動作 -20〜60 ℃、保存 -30〜70 ℃ |
 
 touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_CLK`、11=`T_CS`（low有効）、12=`T_DIN`（input）、13=`T_DO`（output）、14=`T_IRQ`（touch検出時low）。
 
@@ -127,7 +126,6 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 | Device ID | register `0xD0`、reset値 `0x60`。`EXP-015`で生byte `0x60`を読んだ（**一致の判定はしていない**） |
 | 起動時間 | `t_startup` 2 ms（VDD > 1.58 V かつ VDDIO > 0.65 V を満たしてから最初の通信まで） |
 | 測定range | 温度 -40〜+85 ℃、湿度 0〜100 %、気圧 300〜1100 hPa |
-| 精度 | 温度 ±0.5 ℃（0〜65 ℃。内部の温度センサーの値で、PCB温度・自己加熱・周囲温度に依存し、周囲より高いのが典型）、湿度 ±3 %RH（20〜80 %RH、25 ℃、hysteresis込み）、気圧 ±1.0 hPa（300〜1100 hPa、0〜65 ℃）（`Table 2`〜`Table 4`） |
 | 消費電流 | sleep 0.1 µA（typ）／0.3 µA（max）、standby 0.2／0.5 µA、湿度測定 340 µA（85 ℃でのmax）、気圧測定 714 µA（-40 ℃でのmax）、温度測定 350 µA（85 ℃でのmax）。**絶対最大定格ではない** |
 
 ### jumper（AE-BME280）

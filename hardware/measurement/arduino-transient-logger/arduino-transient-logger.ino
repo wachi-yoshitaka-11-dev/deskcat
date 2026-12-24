@@ -11,6 +11,10 @@
 // 一次資料: ATmega48A/PA/88A/PA/168A/PA/328/P Data Sheet `DS40002061B`
 //   sha256 b9b9d83cda56a95d999ea8d54fe5a540748ae9020e5e7ae19b913d384ba9320e
 //   （sha256の記録は docs/hardware/hardware-bom.md の `MEAS-02` 行にある）
+//
+// compile（board 不要）と upload（<port> は `arduino-cli board list` で確かめる）:
+//   arduino-cli compile --fqbn arduino:avr:uno --warnings all hardware/measurement/arduino-transient-logger
+//   arduino-cli upload --fqbn arduino:avr:uno --port <port> hardware/measurement/arduino-transient-logger
 
 #include <Arduino.h>
 
@@ -18,6 +22,7 @@
 // arduino-cli からは次のように上書きする。
 //   --build-property compiler.cpp.extra_flags="-DLOGGER_BAUD=500000 -DLOGGER_ADPS=6"
 
+// UART の baud。PC 側（adc_stream_rate.py）の --baud と一致させる。
 #ifndef LOGGER_BAUD
 #define LOGGER_BAUD 1000000UL
 #endif
