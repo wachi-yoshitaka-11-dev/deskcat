@@ -771,9 +771,10 @@ class GhMetadataGuardTests(unittest.TestCase):
                 self.assertIsNone(self._decision(command))
 
     REPO_API = "gh api repos/" + guard.REPOSITORY
+    RESOLVE = 'mutation{resolveReviewThread(input:{threadId:"PRRT_kwDOTg9Ros5xY"}){thread{isResolved}}}'
 
     def test_comment_rewrite_and_thread_reply_are_allowed(self):
-        """**この repository のコメントの書き直しと、review thread への返信だけは、確認なしで通す**（#977）。"""
+        """**この repository のコメントの書き直しと、review thread への返信・解決だけは、確認なしで通す**（#977）。"""
         patch, post = f"{self.REPO_API}/issues/comments/12", f"{self.REPO_API}/pulls/7/comments/12/replies"
         for command in (
             f"{patch} -X PATCH -f body=x",
@@ -784,6 +785,12 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"{post} -X POST -f \"body=直した it's\"",
             f"{post} -X POST -f 'body=@someone 直した'",
             f"gh api -X POST --field body=@/tmp/b.md {post[7:]}\n",
+            f"{post} -X POST -F body=@/tmp/b.md --jq '.html_url, .body'",
+            f"{patch} -X PATCH -f body=x --jq .user.login",
+            f"gh api graphql -f query='{self.RESOLVE}'",
+            f"gh api graphql -f query='{self.RESOLVE}' --jq .data.resolveReviewThread.thread.isResolved",
+            "gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: \"PRRT_kwDOTg9Ros5x_-Y\"})"
+            " { thread { id isResolved } } }'",
         ):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
@@ -823,11 +830,11 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"{patch} -X PATCH -f bodyx=x",
             f"{patch} -X PATCH -f body=x -f body=y",
             f"{patch} -X PATCH -f body=x -f state=closed",
-            f"{patch} -X PATCH -f body=x --jq '.id, .body'",
+            f"{patch} -X PATCH -f body=x --jq '.id, length'",
+            f"{patch} -X PATCH -f body=x --jq '.id,'",
             f"{patch} -X PATCH -f body=x --jq '.id | length'",
             f"{patch} -X PATCH -f body=x --jq length",
             f"{patch} -X PATCH -f body=x --jq '{{id}}'",
-            f"{patch} -X PATCH -f body=x --jq .user.login",
             f"{patch} -X PATCH -f body=x --jq '.id\n'",
             f"{patch} -X PATCH -f body=x --jq .",
             f"{patch} -X PATCH -f body=x --jq",
@@ -841,6 +848,17 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"{patch} -X PATCH -f body=@/tmp/b.md",
             f"{post} -X POST --raw-field body=@b.md",
             f"{patch} -X PATCH --input /tmp/b.json",
+            # thread の解決
+            f"gh api graphql -f query='{self.RESOLVE.replace('Tg9Ros', 'AAAAAA')}'",
+            f"gh api graphql -f query='{self.RESOLVE.replace('resolve', 'unresolve')}'",
+            f"gh api graphql -f query='{self.RESOLVE[:-1]} b:deleteIssue(input:{{issueId:\"x\"}}){{clientMutationId}}}}'",
+            f"gh api graphql -f query='{self.RESOLVE} mutation b{{x}}'",
+            f"gh api graphql -F query='{self.RESOLVE}'",
+            f"gh api graphql -f query='{self.RESOLVE}' -f x=y",
+            f"gh api graphql -X POST -f query='{self.RESOLVE}'",
+            f"gh api graphql -f query='{self.RESOLVE}' --hostname example.com",
+            f"gh api graphql -f query='{self.RESOLVE}'; reboot",
+            f"{patch} -f query='{self.RESOLVE}'",
             # 前後に別の物がある
             f"GH_HOST=example.com {patch} -X PATCH -f body=x",
             f"env {patch} -X PATCH -f body=x",

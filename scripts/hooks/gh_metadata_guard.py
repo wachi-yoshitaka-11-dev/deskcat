@@ -145,9 +145,14 @@ API_COMMENT_WRITES = {
     "PATCH": re.compile(rf"repos/{REPOSITORY}/(?:issues|pulls)/comments/[0-9]+"),
     "POST": re.compile(rf"repos/{REPOSITORY}/pulls/[0-9]+/comments/[0-9]+/replies"),
 }
-# 上の書き込みに1つだけ付けてよい、答えの表示の option と、その値の形（field の名前だけ）。
+# 確認なしで通す GraphQL の書き込み。review thread を1つ解決するものだけで、答えは解決したかと ID だけを読む（#977）。
+# ID の頭の字は、この repository の番号を含む（2026-12-24 に、記録の49個で確かめた）。
+API_THREAD_RESOLVE = re.compile(
+    r'query=mutation ?\{ ?resolveReviewThread\(input: ?\{ ?threadId: ?"PRRT_kwDOTg9Ros[A-Za-z0-9_-]+" ?\}\) ?'
+    r"\{ ?thread ?\{ ?(?:id )?isResolved ?\} ?\} ?\}")
+# 上の書き込みに1つだけ付けてよい、答えの表示の option と、その値の形（field の名前だけ。`,`で並べてよい）。
 API_JQ_OPTIONS = ("--jq", "-q")
-API_JQ_FIELD = re.compile(r"\.[A-Za-z_]+")
+API_JQ_FIELD = re.compile(r"(?:\.[A-Za-z_]+)+(?:, ?(?:\.[A-Za-z_]+)+)*")
 # 値を file か stdin から読む印（`-F query=@file`、`@-`）。
 API_FILE_MARK = "@"
 # 改行の前の backslash。bash は消して前後をつなぐが、hook の語には残る（`command_line.segments`）。
@@ -1326,11 +1331,12 @@ def _api_may_write(args):
 
 
 def _is_comment_write(command):
-    """command の全体が、コメントの書き直しか review thread への返信1つだけかを返す（#977）。
+    """command の全体が、コメントの書き直しか、review thread への返信か解決の1つだけかを返す（#977）。
 
+    解決は、`API_THREAD_RESOLVE`の query を`-f`で渡す形だけを通す。書き直しと返信で
     通すのは、宛先・method・本文が1つずつで、ほかの語が無い形だけである。本文は`-f body=<文>`か、
     `-F body=@<絶対 path>`で渡す。`-f`の本文が`@`で始まる1語なら、`-F`との取り違えで path の字を書き込みうるので
-    通さない。`--jq`は、field の名前だけの形（`.html_url`など）に限って1つ付けてよい。秘密の走査と CodeRabbit への依頼の検査は、別の hook が前と同じに掛ける。
+    通さない。`--jq`は、field の名前だけの形（`.html_url, .body`など）に限って1つ付けてよい。秘密の走査と CodeRabbit への依頼の検査は、別の hook が前と同じに掛ける。
     """
     words = command_line.plain_words(command)
     if not words or words[:2] != ["gh", *API_SUBCOMMAND]:
@@ -1348,10 +1354,14 @@ def _is_comment_write(command):
             targets.append(word)
     if len(fields) > 1 or not all(API_JQ_FIELD.fullmatch(field) for field in fields):
         return False
-    if not len(targets) == len(methods) == len(bodies) == 1:
+    if not len(targets) == len(bodies) == 1:
+        return False
+    raw, body = bodies[0]
+    if targets == [API_GRAPHQL_ENDPOINT]:
+        return raw and not methods and API_THREAD_RESOLVE.fullmatch(body) is not None
+    if len(methods) != 1:
         return False
     target = API_COMMENT_WRITES.get(methods[0])
-    raw, body = bodies[0]
     return (target is not None and target.fullmatch(targets[0]) is not None
             and re.match(r"body=(?!@\S*\Z)" if raw else "body=@/", body) is not None)
 
@@ -1362,7 +1372,8 @@ API_WRITE_REASON = (
     "同じ操作に gh の subcommand があれば、そちらを使う。"
     "この repository のコメントの書き直し（`-X PATCH`）と review thread への返信（`-X POST …/replies`）は、"
     "宛先・method・本文（`-f body=<文>`か`-F body=@<絶対 path>`）だけの1つの command なら、確認は出ない（#977）。"
-    "`--jq`は、field の名前だけの形（`.html_url`など）を1つだけ付けてよい。"
+    "thread を解決する`resolveReviewThread`も、`-f query=…`に ID を直に書いて1つだけ呼ぶなら出ない。"
+    "`--jq`は、field の名前だけの形（`.html_url, .body`など）を1つだけ付けてよい。"
 )
 
 
