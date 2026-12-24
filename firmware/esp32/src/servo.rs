@@ -137,9 +137,8 @@
 //!   窓の許容が広い分、境界への接近の見積もりが保守的になること（違反ではなく遅さ）
 //! - **上限の判定は`Limiter`の内部状態（`Setpoint::velocity`）で数える。**出力した位置の差分から求めると、f32の
 //!   分解能（100付近で約7.6e-6）の丸めで、公称の周期でも50.011のような値が出る
-//! - **Nの下限。**N ≥ 1はこのmoduleがcompile時に検査する。`N × 制御周期 ≥ PWMの周期 × 2`は、
-//!   [`crate::config::decimation_meets_pwm_floor`]を使って**校正build（`servo_calib`）だけ**がcompile時に検査する
-//!   （製品の制御周期はまだ無い。#19の後続が自分で検査する）。**必要条件であり、十分条件ではない。**実際の更新の遅れ（約40.1〜40.2 ms）を
+//! - **Nの下限。**N ≥ 1と、製品の`N × 制御周期 ≥ PWMの周期 × 2`は、このmoduleがcompile時に検査する（校正buildの制御周期は`servo_calib`が同じ関数で検査する）。
+//!   **必要条件であり、十分条件ではない。**実際の更新の遅れ（約40.1〜40.2 ms）を
 //!   超えるかは、PWMの周期がLEDCのtimer分周の丸めで決まる（約20.06〜20.12 ms）ことと、「2回目の周期の頭」で落ちる理由が
 //!   TRMで未確認なことから、compile時には検査できない。**出力した`tick`の時間をlogに残して確かめる**
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
@@ -486,6 +485,19 @@ const NEW_DECIMATOR: OutputDecimator =
         Some(decimator) => decimator,
         None => panic!("SERVO_OUTPUT_DECIMATION_TICKSは1以上にする"),
     };
+
+// 製品の制御周期が短すぎればcompileを止める。値が`None`の間は通す（出力が始まらない）。
+const _: () = assert!(
+    match crate::servo_path::CONTROL_PERIOD_NOMINAL_MS {
+        Some(period_ms) => crate::config::decimation_meets_pwm_floor(
+            crate::config::SERVO_OUTPUT_DECIMATION_TICKS,
+            period_ms,
+            crate::config::SERVO_PWM_FREQUENCY_HZ
+        ),
+        None => true,
+    },
+    "SERVO_OUTPUT_DECIMATION_TICKS × 製品の制御周期がPWMの周期の2倍に満たない"
+);
 
 /// 制限がservoの角度規約とdutyの刻みに収まるかを確かめ、速度0の`Limiter`と、
 /// 承認値の位置範囲をdutyの内側へ丸めた範囲を作る。
