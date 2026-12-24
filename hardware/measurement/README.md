@@ -23,7 +23,6 @@ Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/mach
 - **毎行 SD へ書く。測定窓の外で回し続けない**
 - `# session end` 行の欠落は異常終了の印になる
 - **引数の検証を持たない。**再利用するときは値（特に `--interval`）を確かめること
-- `SBC-01`（Pi Zero W）には低電圧検出回路が無いため、`under-voltage` 系の bit は期待できない
 
 ## 入力の配線（作業1）
 

@@ -20,22 +20,15 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 
 ## 出力
 
-この directory で実行する。
+胴の殻・後ろの壁・ふた、頭の殻・背のふたの command は[検証済みコマンド](../../docs/toolchains/verified-commands.md#筐体の-3d-モデルopenscad)にある。
+頭留めの2つは、この directory で次を実行する。
 
 ```bash
-openscad -D 'PART="shell"' -o body-shell.stl body.scad
-openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
-openscad -D 'PART="shell"' -o head-shell.stl head.scad
-openscad -D 'PART="back"'  -o head-back.stl  head.scad
 openscad -D 'PART="clamp"' -o head-clamp.stl head.scad
 openscad -D 'PART="clamp_washer"' -o head-clamp-washer.stl head.scad
-openscad -D 'PART="lid"' -o body-lid.stl body.scad
 ```
 
 ふたは、`params.scad` の `LID_GROOVE_PICK` の番号の溝の幅で出る。
-
-印刷できる大きさは、Bambu Lab A1 mini の 180 × 180 × 180 mm とした（slicer の設定値。
-公式の仕様の数字は [#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829) で確かめる）。
 
 ## 印刷のしかた
 
@@ -67,10 +60,7 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 
 ## ふたの留め具
 
-ふたの左右の縁から、壁の外と内へ出っ張りを下ろし、胴の左右の壁の上の端を挟んで差し込む
-（承認：所有者、2026-12-14T12:19:55Z、CS のセッションの選択肢の画面。範囲は、挟む形にし、先に試し片5つを刷り、番号を受けてからふたを1枚刷ること。
-[#829 issuecomment-7698641969](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7698641969)）。
-形は `params.scad` の「ふたの留め具」の節にある。
+形と、承認の範囲は `params.scad` の「ふたの留め具」の節にある。
 
 刷ったふたが軽く押しても下りなければ、押し切らずに外し、1つ広い番号で刷り直す。
 5番でも下りなければ止めて知らせる。
@@ -121,20 +111,13 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 （[#829 issuecomment-7454165429](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7454165429)）。
 外している間は、後ろへ押されたときにふたが滑りうる（後ろの壁がふたのずれを止める役が欠ける）。
 
-**サーボの向き：**出力軸を後ろ（後ろの壁の側）へ寄せる向きで、ふたに留めた。耳は付属のねじで、ふたの上から留めた。
-承認：所有者、2026-12-06T08:14:41Z、PM のセッションの選択肢の画面。範囲は、PM が出した問い
-「サーボの出力軸を後ろ寄りに向けて留めてよいか」のとおり
-（[#829 issuecomment-7454239943](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7454239943)、
-[issuecomment-7454355456](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7454355456)）。
-本体の中心は刷った切り抜き（`SERVO_AXIS`）にあり、現物の軸はそこから寄りの量だけ後ろにある。頭はそのぶん後ろに付く。
-寄りの量は測らない（同じ承認の範囲）。モデルは寄りを 0 のまま（`SG90_SHAFT_OFFSET`）なので、`assembly.scad` の首の確かめは
-軸を `SERVO_AXIS` とみなした値である［未確かめ］。
+**サーボの向き：**出力軸を後ろへ寄せる向きで、耳を付属のねじで、ふたの上から留めた。
+承認の範囲と、モデルが寄りを含まないことは、`params.scad` の `SG90_SHAFT_OFFSET` の上のコメントにある。
 
 **サーボの耳のねじ：**付属のねじの長さは記録が無い。ねじの先がふたの下の面から 21.5 より出なければ、板どうしの線の束に届かない
 （モデル。`body.scad` の `check_layout` の ECHO）。ねじの先が束に触れているかの申告は、まだ無い。
 
-**ESP32 の USB の線：**プラグの高さのまま、床の上をまっすぐ後ろへ伸ばし、後ろの開口から外へ出す。胴の中で曲げず、
-立ち上げない（判断：TL、2026-12-07）。使わない爪と、切った受けの柱は、`params.scad` の `USB_CABLE_W` の上のコメントにある。
+**ESP32 の USB の線：**道と、使わない爪と、切った受けの柱は、`params.scad` の `USB_CABLE_W` の上のコメントにある。
 切っていない外側の柱は、幅 5 の線の溝の左の壁になる。線やプラグが溝より太ければ当たる［未確かめ］。切った柱の所では線は浮かない。柱の後ろから開口までの 41.5 は、下から支える物が無い（モデル）。
 #405 の後に後ろの壁を戻すと、この道は後ろの壁の板でふさがる。書き込みのたびに後ろの壁を外す。
 
@@ -182,7 +165,7 @@ LCD の束の留め位置と太さ（`LCD_TIE_HEAD_Y`、`LCD_TIE_SLIT_X`、`LCD_
 そのため、この directory は CONTRIBUTING の「慎重に扱う path」に入れてある。
 
 ESP32 の USB の線は胴の中にしまう。#405 までの出し方は「組んだ現物との違い」にある。`J8` は電源の基板（#405 で作る）の上にある。
-**書き込みや debug で USB を PC などへつなぐときは、[power-budget.md](../../docs/hardware/power-budget.md) の`ESP32の給電経路`節の条件に従う。**同節の`案Bを採る条件`(c) により、逆流の受け入れ試験に合格するまで、ESP32 に USB と `J8` の両方がつながった状態にしない（M-12001 から給電しているかによらない。安全要件の5項目の給電経路の重複）。
+**書き込みや debug で USB を PC などへつなぐときは、[power-budget.md](../../docs/hardware/power-budget.md) の`ESP32の給電経路`節の条件に従う**（USB と `J8` の両方をつながない条件は、同節の`案Bを採る条件`(c)）。
 
 ## 作業リストの3で見る項目
 
@@ -195,8 +178,8 @@ ESP32 の USB の線は胴の中にしまう。#405 までの出し方は「組�
    頭では溝の右の縁へ、ふたでは切り込みの前の縁へ寄せて締める。ふたの外し方と戻し方は [#829 issuecomment-7700121922](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7700121922) にある。
    **サーボに通電せず、出力軸も手で回さない。ホーンは軸に付けない（付いていれば外す）。頭は手で持ち、組んだ servo の出力軸の真上と
    首の高さに合わせて、その軸の周りに ±78° まで回し、LCD の14本が張らないこと、束が頭の底と servo の本体の間に挟まらないことを見る。**
-   ±78° はモデルの値で、現物の軸の後ろ寄りを含まない［未確かめ］（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md#物理的な完成形) の「線から決まる首の角度の上限」の箇条）。
-   ±78° の余りは下限まで約 0.3 なので、±78° の手前で張らないかを見る。張るか挟まるときは、刷り直しの前に TL と相談する
+   ±78° はモデルの値で、前提と余りは [enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md#物理的な完成形) の「線から決まる首の角度の上限」の箇条にある。
+   ±78° の手前で張らないかも見る。張るか挟まるときは、刷り直しの前に TL と相談する
 4. LED 2本（前の壁の右上。前から見て左が赤、右が白）が筒に入り、頭が窓の縁で止まって外から見えるか。受けが硬すぎれば手で広げる。
    押さえの部品は [`misc/`](misc/README.md) にある。
    **差し替えは通電していないときに行い、向き（アノードとカソード）を
