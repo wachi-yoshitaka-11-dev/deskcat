@@ -70,8 +70,8 @@ type固有payloadのfieldは次のとおりとする。必須fieldの欠落と�
 | `set_expression.transition_ms`、`show_text.duration_ms`、`head_touched.duration_ms` | `u32`（ms） | 必須 |
 | `show_text.text` | UTF-8 string。上限は§5.4、制御文字は§7 | 必須 |
 | `play_motion.name` | UTF-8 string。byte長にこの型の上限を置かず、行の最大長（§2）が縛る。受理する名前はfirmwareが持つ（§5.3） | 必須 |
-| `play_motion.speed` | 有限の32-bit浮動小数点数。上限を設ける（§5.3）。値は`PROTO-TBD-008`で未決 | 必須 |
-| `play_motion.repeat` | `u32`。上限を設ける（§5.3）。値は`PROTO-TBD-008`で未決 | 必須 |
+| `play_motion.speed` | 有限の32-bit浮動小数点数。上限は暫定1.0（`PROTO-TBD-008`） | 必須 |
+| `play_motion.repeat` | `u32`。上限は暫定1（`PROTO-TBD-008`） | 必須 |
 | `environment.temperature_c`、`environment.humidity_pct`、`environment.pressure_hpa` | 有限の32-bit浮動小数点数 | 省略可 |
 
 **送信側が`id`の上限に達したときの動作**（`PROTO-TBD-003`で確定）:
@@ -105,9 +105,7 @@ Piは次に従う。
 
 ## 4. ESP32からPiへのmessage
 
-§4.4は欠番である。
-
-`head_touched`・`tapped`・`shaken`・`environment`を送るのは、**`hello`でPi sessionが確立した後だけ**である（§5.1）。確立前の分は捨てる（`environment`だけは§4.5に従う）。
+`head_touched`・`tapped`・`shaken`・`servo_fault`・`environment`を送るのは、**`hello`でPi sessionが確立した後だけ**である（§5.1）。確立前の分は捨てる（`environment`だけは§4.5に従う）。
 
 `boot`とeventはACKを待たず、再送しない（eventのACKの要否は§9の受け入れ前の`TBD`のままである）。書き込みに失敗したeventは失われ、firmwareのlogにだけ残る。送らずに捨てたeventの数もfirmwareのlogに数え、`status`のcounterへは出さない。構成ごとの動作は`firmware/esp32/README.md`の「build構成と通電」の表が持つ。
 
@@ -155,6 +153,14 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 ```
 
 揺すられたことを、**空のpayload（`{}`）**で知らせる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。`ACCEL-01`（ADXL345）のActivityが、窓の中で一定の回数（2以上）立ったときに送る。前の`shaken`から最小間隔未満の揺れは捨てる。§4.3のタッチ・保留の条件は持たない。暫定の値と、確かめていないこと（servoの振動での誤検出を含む）は`deskcat_core::sensor::tap::shake`の`SHAKE`が持つ。
+
+### 4.4 `servo_fault`
+
+```json
+{"v":1,"sid":41207,"id":29,"ts_ms":9800,"type":"servo_fault","payload":{"reason":"time_limit"}}
+```
+
+首の動きが実行時の安全制限（§5.3の(b)）に達したら、止める処理の後に1回送る（通信断などで先に止めれば送らない）。**止まったことの保証ではない。**`reason`（必須。16 byte以下のstring）は`time_limit`（連続動作時間）、`duty_limit`（duty cycle）、`overload`（拘束／過負荷）で、今送るのは`time_limit`だけである。Piは記録だけし、知らない`reason`も受ける。
 
 ### 4.5 `environment`
 
@@ -220,7 +226,7 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 | `session_switches` | 実際に発生したsession遷移（§5.1） |
 | `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数** |
 
-**§7の全error codeが、この表のいずれかのcounterへ対応する。**`rate_limited`と`suppressed_responses`の内訳を分けるかは`PROTO-TBD-006`で決める。拘束／過負荷は`rate_limited`ではなくfault eventで報告する。
+**§7の全error codeが、この表のいずれかのcounterへ対応する。**`rate_limited`と`suppressed_responses`の内訳を分けるかは`PROTO-TBD-006`で決める。
 
 ## 5. PiからESP32へのcommand
 
@@ -242,13 +248,13 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 1. 送信元の`sid`を現在のPi sessionとして記録し、それまでの`sid`を直前の1件として覚える（§3.1）。
 2. `play_motion`の受けた最大の`id`を戻す（§9）。この`hello`の`(id, ACK)`を保持し、前のsessionの`hello`の保持を捨てる。
-3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつ出力の口がESP32の起動後に一度でもmotionを受け入れていた（出力の口の`admit`が`Ok`を返した）**ときは、servoの出力を止める（Piとdebugの経路を問わない。`admit`が拒んだmotionは数えない）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない。**判定は`deskcat_core::safety::stop_on_new_session`が持つ。
+3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつ出力の口がESP32の起動後に一度でもmotionを始めていた**ときは、servoの出力を止める（Piとdebugの経路を問わない。拒んだmotionと、預かったままのmotionは数えない）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない。**預かったmotionは、止めないときも捨てる。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
 4. ACKを返す。
 
 **Pi sessionは`hello`だけで確立する。**ESP32は、`hello`でPi sessionが確立した後にだけ、次を行う。確立の前は、Pi commandを`stale_session`で拒否する。
 
 - `play_motion`と`show_text`を受理する（ほかのcommandも現在のPi sessionからだけ受理する）。
-- event（`head_touched`、`tapped`、`shaken`、`environment`）を送る。
+- event（§4）を送る。
 - 通信断の見張りを始める（§5.7）。
 
 `hello`はACKを必要とする。ACKが`ok`なら、Piは`get_status`を1回送って実stateを取得する（§10.1の手順4）。
@@ -316,23 +322,24 @@ Piはraw pulse widthではなく、名前付きの高水準motionを送信する
 
 Firmwareは、motion名と、数値が有限であることを検証し、正規化されたspeed、repeat count、単位時間あたりの受理数、連続動作時間の上限と、hard angle、velocity、accelerationのlimitを適用する。要求をrejectするか、clampしたことを報告する。
 
-初期に受け入れるmotion名は、サーボ機構のcalibrationが完了するまで`TBD`とする。受理する名前はfirmwareが持つmotion catalogが決める。未知の`name`と、catalogが空の間の`name`は、`invalid_payload`で拒否する。`hardware_unavailable`は、サーボ出力の有効化条件が決まってから扱う。
+受理するmotion名はfirmwareのmotion catalogが決め、サーボ機構のcalibrationが完了するまで`TBD`とする。未知の`name`（catalogが空なら全部）は、`invalid_payload`で拒否する。`hardware_unavailable`は、下の表のほかは、サーボ出力の有効化条件が決まってから扱う。
 
-**型があることは、motionを実行してよいことを意味しない。catalogが空でなくなる（motionを受理し始める）前に、`speed`と`repeat`の上限（`PROTO-TBD-008`）が決まっていることを、有効化の条件とする。**サーボ出力の有効化条件（[Servo Safety Limits](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)）とは別に要る条件である。
+**型があることは、motionを実行してよいことを意味しない。catalogが空でなくなる前に、`speed`と`repeat`の上限（`PROTO-TBD-008`）が決まっていることを、[サーボ出力の有効化条件](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)とは別の条件とする。**
 
 **(a) commandを受理しない場合** — 新しいtrajectoryを開始せず、実行中の動作は継続する。
 
-| 超過した制限 | 返すcode |
+| 理由 | 返すcode |
 |---|---|
 | 単位時間あたりの受理数 | `rate_limited` |
-| 実行中trajectoryによるresourceの一時的な占有 | `busy` |
+| 動作中、休み、停止後、預かり中 | `busy` |
+| 画面の接触を読めない（`busy`より優先。動作中は止める） | `hardware_unavailable` |
 | 値そのものが許容範囲外 | `out_of_range` |
 
-占有の判定は、受けた最大より大きい`id`の`play_motion`にだけ行う。**`busy`は、そのrequestの最終拒否結果である。**同じ`(sid, id)`の再送は`duplicate_expired`で拒む（§9）。
+**`busy`は、そのrequestの最終拒否結果である。**motionは、画面に触れない状態が続くまで1つだけ預かる（暫定10秒で捨てる。`PROTO-TBD-013`）。途中で触れれば止める。`ok`は動いたことを示さず、捨てても止めても知らせない。
 
 **(b) 実行時の安全制限を超過した場合** — 実行中のtrajectoryを中止する。
 
-連続動作時間とduty cycleの超過、および拘束・過負荷の検知が当たる。動作は[Servo Safety Limits](../hardware/servo-safety-limits.md#拘束stallと過負荷)が持つ。`busy`へ対応づけてはならず、専用のfault eventで報告する。event名とpayload schemaは`PROTO-TBD-014`で確定する。schemaは、拘束／過負荷、最大連続動作時間の超過、duty cycle上限の超過を**区別できなければならない**。
+§4.4の3つが当たる。`busy`でなく`servo_fault`で知らせる。
 
 この節の安全制限（`speed`と`repeat`の上限を除く）の要件は[Servo Safety Limits](../hardware/servo-safety-limits.md)、実測値は[TBD台帳](../hardware/tbd-register.md)が正本である。
 
@@ -412,8 +419,8 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 
 | Code | 意味 |
 |---|---|
-| `busy` | 初期化済みのresourceが一時的に塞がっている。待てば受け付けられる |
-| `hardware_unavailable` | 対象hardwareの初期化が完了していない状態で受けたdisplay／motion command。待っても受け付けられない |
+| `busy` | 初期化済みのresourceが塞がっている。停止後の首を除き、待てば受け付けられる |
+| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、画面の接触を読めない間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
 | `duplicate_expired` | duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
 | `rate_limited` | [Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
@@ -565,7 +572,7 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 | PROTO-TBD-011 | `sid`の衝突許容確率（生成方法は確定済み。§3.1）、`stale_session`受信による`sid`選び直し（Piのprocessの起動し直し）の回数の上限 | 再起動試験とRust実装の検討。対: HW-TBD-020。**gate** |
 | PROTO-TBD-012 | `hello`の再送回数の上限（ACKが無いときと`rate_limited`のときで共有する）と`rate_limited`の後のcooldown | protocolの負荷試験（throughput、応答遅延、buffer占有、枯渇の有無）。温度／電流試験では決まらない。対: HW-TBD-020。**gate** |
 | PROTO-TBD-013 | Stale commandの拒否条件（command age、session遷移後の未ACK commandの扱い） | Reconnect試験とfail-safe試験。対: HW-TBD-018の通信断時fail-safe／reconnect条件、HW-TBD-020のCommand timeout（実測値はhardware側、拒否条件はProtocol側を正とする）。**gate** |
-| PROTO-TBD-014 | 実行時安全制限の超過を報告するfault eventの名前とpayload schema（§5.3の(b)の区別を含む） | [Servo Safety Limits](../hardware/servo-safety-limits.md#拘束stallと過負荷)の検知手段確定後。対: HW-TBD-020。**gate** |
+| PROTO-TBD-014 | 実行時安全制限の超過の知らせ。形は§4.4で決めた | 安全の文書と台帳を§4.4に合わせる。対: HW-TBD-020。**gate** |
 | PROTO-TBD-016 | ESP32側のsession判定（`BootSession`）のtestと、実機上でのfirmware側のfixtureの合格確認、再送のbudgetの群のfixture（§12） | `BootSession`はfirmware crateがhostで動かない。実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)、再送のbudgetの群は`PROTO-TBD-011`／`012`の確定を待つ |
 
 ## Revision履歴

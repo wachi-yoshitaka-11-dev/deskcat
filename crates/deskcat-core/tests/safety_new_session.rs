@@ -45,6 +45,7 @@ impl Drive for FakeDrive {
     fn tick(&mut self) -> Result<Option<Applied>, ()> {
         Ok(None)
     }
+    fn discard_held(&mut self) {}
     fn stop(&mut self) -> Result<(), ()> {
         self.stops += 1;
         self.stopped = true;
@@ -115,9 +116,9 @@ fn a_failed_stop_is_returned() {
     assert_eq!(drive.stops, 1);
 }
 
-/// 出力の口がmotionを受けたことがあれば、遷移が続いても、そのたびに`stop`を呼ぶ。
+/// 出力の口がmotionを始めたことがあれば、遷移が続いても、そのたびに`stop`を呼ぶ。
 #[test]
-fn every_transition_after_a_motion_was_admitted_calls_stop() {
+fn every_transition_after_a_motion_started_calls_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 
@@ -159,9 +160,9 @@ fn the_first_session_after_start_does_not_stop() {
     );
 }
 
-/// 置き換えでも、出力の口が一度もmotionを受けていなければ止めない（出力は動いていない）。
+/// 置き換えでも、出力の口が一度もmotionを始めていなければ止めない（出力は動いていない）。
 #[test]
-fn replacing_a_session_before_any_motion_was_admitted_does_not_stop() {
+fn replacing_a_session_before_any_motion_started_does_not_stop() {
     let mut dispatch = dispatch();
     let mut drive = FakeDrive::new(0);
 

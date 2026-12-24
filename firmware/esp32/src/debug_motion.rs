@@ -8,10 +8,10 @@
 //! catalogを判定しない。**debug経路だけが飛ばせる検査は、Piのsession（`sid`）とduplicate（`id`）だけである
 //! （`handle_debug`のdoc）。
 //!
-//! **このbuildもservoを駆動しない。**`LimitedServo`も`Limiter`も作らず、`Sg90`・LEDC・`SERVO-PWM`（GPIO27）にも
-//! 触れない（`crate::pi_link`のmodule doc「`play_motion`」）。catalogは空のままなので、**debugの指示も全て
-//! `UnknownMotion`で拒否され、logに残る。**debugの指示がPi由来と同じ`Limiter`（同じcounter）へ届くことは、
-//! `deskcat_core::safety`のhost testが示す範囲であり、firmwareでは`LimitedServo`を作る後続の変更まで届かない。
+//! **`crate::servo_path`の値と受ける名前がそろうまでは、このbuildもservoを駆動しない。**`LimitedServo`も`Limiter`も作らず、
+//! `Sg90`・LEDC・`SERVO-PWM`（GPIO27）にも触れず、**debugの指示も全て`UnknownMotion`で拒否し、logに残す。**
+//! **そろえば、製品buildと同じに、起動でLEDCを設定し、指示で駆動する。**debugの指示がPi由来と同じ`Limiter`（同じcounter）へ
+//! 届くことは、`deskcat_core::safety`のhost testが示す範囲である。
 //!
 //! **別threadで読む。**`stdin.read`が入力を待つのか`WouldBlock`を返すのかは、`crate::touch`と同じく
 //! どちらでもmain loopが止まらないようにするためである
@@ -31,6 +31,8 @@ const IDLE_SLEEP_MS: u64 = 20;
 /// 送る側で待つ（`std::sync::mpsc::sync_channel`）。入力は人が打つ行であり、上限のない確保を避けるための値である
 /// （`CONTRIBUTING.md`の「Rust」の「real-timeまたは長時間動作するpathでは、上限のないallocationを避ける」）。
 const EVENT_QUEUE_CAPACITY: usize = 16;
+/// main loopが1周に取り出す件数の上限。
+pub const MAX_EVENTS_PER_PASS: usize = 16;
 /// 読み取りthreadのstack（byte）。`crate::touch`のconsole threadと同じ大きさで、足りるかは実機で確かめていない。
 const THREAD_STACK_BYTES: usize = 6144;
 

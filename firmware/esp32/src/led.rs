@@ -1,7 +1,7 @@
 //! 追加LEDの
 //! bring-up。`LED-COMM`（白、GPIO2）と`LED-REACT`（赤、GPIO5）を駆動する。どちらもHighで点灯する。
 //!
-//! **製品build（featureなし）、`link-gap-20`単独、`no-touch-487,led-no-touch-514`、`bringup-led-514` feature付きbuildがcompileする（`no-touch-487`単独は持たない）。**それ以外の試験buildは
+//! **製品build（featureなし）、`link-gap-20`単独、`debug-motion-19`単独、`no-touch-487,led-no-touch-514`、`bringup-led-514` feature付きbuildがcompileする（`no-touch-487`単独は持たない）。**それ以外の試験buildは
 //! GPIO2／GPIO5に触れない。点灯試験（下の1）を行うのは`bringup-led-514`付きbuildだけで、製品buildは
 //! 点灯試験を行わない。配線、抵抗、起動時の電位、試験の順序は
 //! [led-514-demo.md](../../../docs/hardware/led-514-demo.md)が正本であり、ここへ再掲しない。

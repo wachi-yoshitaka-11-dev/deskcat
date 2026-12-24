@@ -8,8 +8,8 @@
 use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DecodeError, DisplayStatus, Envelope, Environment, ErrorCode,
     ExpressionName, FiniteF32, Frame, HeadTouched, Hello, HelloReason, LimiterStatus, Message,
-    PlayMotion, ProtocolCounters, SensorStatus, ServoStatus, SetExpression, ShowText, Status,
-    encode_line, limits,
+    PlayMotion, ProtocolCounters, SensorStatus, ServoFault, ServoStatus, SetExpression, ShowText,
+    Status, encode_line, limits,
 };
 
 /// 最悪のenvelopeのうち、`encode_line`が送れる形。`sid`・`id`・`ts_ms`は幅の最大値、
@@ -132,6 +132,9 @@ fn worst_case_messages() -> Vec<Message> {
             temperature_c: Some(longest_finite_f32()),
             humidity_pct: Some(longest_finite_f32()),
             pressure_hpa: Some(longest_finite_f32()),
+        }),
+        Message::ServoFault(ServoFault {
+            reason: filled(limits::MAX_FAULT_REASON_BYTES),
         }),
         // `name`は個別の上限を持たず、行の最大長が縛る（`PlayMotion::name`）。ここでは固定部分
         // （`speed`と`repeat`）の最大だけを詰める。`name`を詰めると行が上限を超えて当然であり、

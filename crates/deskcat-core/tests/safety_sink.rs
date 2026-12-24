@@ -267,6 +267,7 @@ impl Drive for FakeDrive {
         }
     }
 
+    fn discard_held(&mut self) {}
     fn stop(&mut self) -> Result<(), &'static str> {
         self.stops += 1;
         self.stop_result

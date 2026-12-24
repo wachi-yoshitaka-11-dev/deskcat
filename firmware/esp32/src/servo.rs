@@ -144,7 +144,7 @@
 //!   TRMで未確認なことから、compile時には検査できない。**出力した`tick`の時間をlogに残して確かめる**
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
 //! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする
-//!   （#915 の間引きの決定の「残るリスク」）。製品の経路の`ServoRunner`は、動きの終わりの手前で出力をやめて避ける。
+//!   （#915 の間引きの決定の「残るリスク」）。製品の経路の`ServoRunner`は、動きの終わりの手前と、画面に触れて止める手前で出力をやめて避ける。
 //!   `Drive::stop`（通信断、sessionの置き換え、失敗）では残る
 //!
 //! # 止めた後の再開
@@ -208,8 +208,8 @@
 //! 度からpulse幅への変換は、下の一般値による線形変換のままであり、**calibration済みの
 //! 変換ではない**（`HW-TBD-026`／`010`）。
 //!
-//! **既定build（`bench-servo-calib-18`を付けないbuild）は`main()`からこのmoduleを
-//! 呼ばない**（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
+//! **既定build（`bench-servo-calib-18`を付けないbuild）は、`crate::servo_path`の値が
+//! 決まるまで、このmoduleを呼ばない**（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
 //! `サーボ出力を有効化してよい条件`が正本）。`bench-servo-calib-18` feature付きbuild
 //! が[`servo_calib::run`](../../../firmware/esp32/src/servo_calib.rs)経由で呼ぶ
@@ -224,7 +224,7 @@
 //! `HW-TBD-026`／`010`の範囲。詳細は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の`角度規約`節を参照。
 
-// 既定buildは`main()`からこのmoduleを呼ばないためdead_codeになる（module doc参照）。
+// 値が決まるまで、既定buildではdead_codeになる（module doc参照）。
 // `LimitedServo`、`Stopped`、`ServoFaultCounters`は、`bench-servo-calib-18`付きのbuild（`crate::servo_calib`）と`crate::servo_path`だけが呼ぶ。
 #![allow(dead_code)]
 

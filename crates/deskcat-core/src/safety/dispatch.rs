@@ -15,13 +15,13 @@ use crate::safety::{
     CommandSource, DedupOutcome, Drive, MotionCatalog, MotionDedup, MotionRequest, Rejection,
 };
 
-/// 新しいPi sessionの確立で、旧sessionの最大の`id`を戻す。`drive.stop()`を呼ぶのは、**別のsessionを置き換え、
-/// かつ出力の口がこれまでに一度でもmotionを受けた（`admit`が`Ok`を返した）とき**だけである。
+/// 新しいPi sessionの確立で、旧sessionの最大の`id`を戻し、まだ始めていないmotionを捨てる。`drive.stop()`を呼ぶのは、**別のsessionを置き換え、
+/// かつ出力の口がこれまでに一度でもmotionを始めたとき**だけである。
 ///
 /// `replaced`は[`crate::protocol::HelloOutcome::Established`]の`replaced`（置き換えた直前のPi `sid`）を渡す。
-/// `drive_has_admitted`は、出力の口が一度でもmotionを受けたか（Piとdebugの経路を問わない）を渡す。
+/// `drive_has_started`は、出力の口が一度でもmotionを始めたか（Piとdebugの経路を問わない）を渡す。
 /// - 起動後の最初の確立（`replaced`が`None`）では止めない。止めると、servoが一度も動けなくなる。
-/// - 一度もmotionを受けていなければ、出力は動いていない。止めると、ESP32を起動し直した直後にPiの実行体が
+/// - 一度もmotionを始めていなければ、出力は動いていない。止めると、ESP32を起動し直した直後にPiの実行体が
 ///   入れ替わる順（新しい`boot`を見て終わり、起こし直されて新しい`hello`を送る）で、servoが止まったままになる。
 ///
 /// 止めた後に新しいmotionを受けないのは、出力の口（`Drive`を実装する側）の`admit`が持つ。
@@ -32,10 +32,11 @@ pub fn stop_on_new_session<D: Drive>(
     dispatch: &mut MotionDispatch,
     drive: &mut D,
     replaced: Option<u32>,
-    drive_has_admitted: bool,
+    drive_has_started: bool,
 ) -> Option<Result<(), D::StopError>> {
     dispatch.on_new_session();
-    (replaced.is_some() && drive_has_admitted).then(|| drive.stop())
+    drive.discard_held();
+    (replaced.is_some() && drive_has_started).then(|| drive.stop())
 }
 
 /// 現在のPi session。firmwareが受信ごとに渡す。
