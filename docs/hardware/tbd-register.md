@@ -256,7 +256,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 
 ## 解決手順
 
-- 状態を変える前に、そのID（`010／011`のような略記も）と関わる部品IDで、repo全体とIssueを検索し、状態を写した文と`status:blocked`を直す。
+- 状態を変える前に、そのID（`010／011`のような略記も）と関わる部品IDで、repo全体とIssueを検索し、状態を写した文を直す。
 - 手順の開始・停止の条件は、状態が変わっても自動で外さない。
 - 承認と実測の要点は消さない。
 - `PROTO-TBD-*`は、[Protocolの未決定事項](../protocol/esp32-pi-protocol.md#13-未決定事項)に行が残る限り未解決とし、それをfieldに含む`HW-TBD-*`はcloseしない。行を消す前に、同文書のRevision履歴へID、解決日、根拠、解決したfieldを書く。
