@@ -220,7 +220,7 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 | `unsupported_versions` | `unsupported_version`で拒否した件数 |
 | `oversize_lines` | §8の手順6のoverflow |
 | `unknown_types` | 未知type（§3）。方向を問わない |
-| `rate_limited` | [Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理command数超過で拒否した件数 |
+| `rate_limited` | `rate_limited`で拒否した件数。今は数えるものが無い |
 | `stale_sessions` | `stale_session`で拒否した件数 |
 | `busy`、`out_of_range`、`hardware_unavailable`、`duplicate_expired` | 同じ名前のcodeで拒否した件数。**`busy`と`hardware_unavailable`を合算しない** |
 | `session_switches` | 実際に発生したsession遷移（§5.1） |
@@ -320,7 +320,7 @@ Firmwareは未知の名前をrejectする。Transition durationにはdisplay実�
 
 Piはraw pulse widthではなく、名前付きの高水準motionを送信する。**wireは角度を運ばない。**角度と指令の向きは[Servo Safety Limits](../hardware/servo-safety-limits.md#角度規約)の`角度規約`が持つ。
 
-Firmwareは、motion名と、数値が有限であることを検証し、正規化されたspeed、repeat count、単位時間あたりの受理数、連続動作時間の上限と、hard angle、velocity、accelerationのlimitを適用する。要求をrejectするか、clampしたことを報告する。
+Firmwareは、motion名と、数値が有限であることを検証し、正規化されたspeed、repeat count、連続動作時間の上限と、hard angle、velocity、accelerationのlimitを適用する。要求をrejectするか、clampしたことを報告する。
 
 受理するmotion名はfirmwareのmotion catalogが決め、サーボ機構のcalibrationが完了するまで`TBD`とする。未知の`name`（catalogが空なら全部）は、`invalid_payload`で拒否する。
 
@@ -330,7 +330,6 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 
 | 理由 | 返すcode |
 |---|---|
-| 単位時間あたりの受理数 | `rate_limited` |
 | 動作中、休み、停止後、預かり中 | `busy` |
 | 画面の接触を読めない（`busy`より優先。動作中は止める）、首の制御が時間内に答えない | `hardware_unavailable` |
 | 値そのものが許容範囲外 | `out_of_range` |
@@ -422,7 +421,7 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | `busy` | 初期化済みのresourceが塞がっている。停止後の首を除き、待てば受け付けられる |
 | `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、画面の接触を読めないか首の制御が答えない間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
 | `duplicate_expired` | duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
-| `rate_limited` | [Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
+| `rate_limited` | 今は返すものが無い。`hello`が受けたときの扱いは§3.1 |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
 
 Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown type、oversize line、rate limit超過、session不一致を区別する。
@@ -485,7 +484,7 @@ Draft 2のpolicy:
 - ACKが必要なcommandはtimeout後に同じ`(sid, id)`で1回retryする。`hello`は§3.1に従って再送し、`play_motion`は再送しない。ACK timeoutの暫定値は`apps/deskcatd/src/serial/config.rs`の`RetryPolicy::provisional`、`hello`の再送回数の暫定値は`apps/deskcatd/src/daemon.rs`の`HELLO_RETRY_LIMIT`が持つ。
 - retry後もACKが無ければ実行結果を**不明**として扱う。同じ非idempotent commandを新しい`id`で自動再実行せず、linkを安全側へ倒して診断を報告する。sessionが有効なら`get_status`で実stateを再取得してよいが、**その応答を根拠に自動再送しない**。
 - 不明と判定したcommandを別の明示的な要求として再発行するときは、新しい`(sid, id)`の新規commandとして扱い、1回制限を引き継がない。
-- 通常commandが`rate_limited`を受けたら、最終的に拒否されたものとして扱う。同じ`(sid, id)`をretryせず、cooldown後に改めて要求する場合は新しい`id`を割り当てる。
+- 拒否された通常commandを改めて要求するときは、新しい`id`を割り当てる。
 - **Duplicate判定は必ず`(sid, id)`の組で行う。`id`だけで判定してはならない。**
 - **ESP32が処理済みの結果を保持するのは`hello`だけである。**現在のsessionを確立した`hello`の`(id, ACK)`を1件持ち、同じ`(sid, id)`の再送に同じACKを返す。session遷移を再実行しない。
 - **`play_motion`は、現在のsessionで受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む。最大の`id`は§8の手順8で進めるので、手順9以降で拒否した`play_motion`（`busy`を含む）でも進む。改めて要求するときは新しい`id`を割り当てる。
