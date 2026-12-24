@@ -4,7 +4,7 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-止める対象は7つ、確認の画面（ask）に回す対象は1つ（下の8）である。
+止める対象は7つ、確認の画面（ask）だけに回す対象は1つ（下の8）である。
 
 1. `gh issue create`／`gh pr create`に`--project`が無い。Projects v2 boardへの
    item追加は`CONTRIBUTING.md`の起票規約で必須だが、**#204／#205／#206は3件とも
@@ -29,6 +29,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    [#267](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/267)で
    `coderabbit_gate.py`が同じ理由でfail-openを廃止した前例に倣い、`_body_text`の
    「特定できない」は3の`_check_merge`と同じ扱い（`deny`）にする。
+   作業 directory を移る語（`command_line.changes_directory`）と、相対 path の本文 file が同じ command に
+   あれば、節が揃っていても ask にする（#977）。
 
 **helpの表示だけを求める呼び出し（`--help`／`-h`）は、1〜4の対象外にする**（下の5〜7も同じく対象外にする）。helpの表示は何も作らず、
 mergeもしない。metadataを要求しても誤検知しか生まない。**2026-08-28に
@@ -546,18 +548,22 @@ def _expected_template(subcommand, args):
     )
 
 
-def _check_body_sections(subcommand, args):
+def _check_body_sections(subcommand, args, moved=None):
     """`--body`系で渡された本文が、templateの`## `節を欠いていないかを見る。
 
     **`--body`系が付いていない呼び出しは対象外である。**対話prompt／`-e`は
     templateを経由しており、迂回にならない（module docstringの4を参照）。
+    `moved`（`_moved_body_reason`の戻り）があれば、読んだ file が送る file と限らないので、denyの文に直し方を足す。
     """
     if not _has_option(args, *BODY_OPTIONS):
         return
+    hint = "" if moved is None else (
+        " 作業 directory を移る語があり、別の file を読んだかもしれない。"
+        "`cd`を外すか、本文の file を絶対 path で書く。")
     text, source = _body_text(args)
     if text is None:
         _deny(
-            f"`gh {' '.join(subcommand)}`の本文（{source}）を確認できない。"
+            f"`gh {' '.join(subcommand)}`の本文（{source}）を確認できない。{hint}"
             " templateの節が揃っているか判定できないため、確認できる形で本文を渡す。"
             " `--body-file`にfileのpathを渡すと判定できる。"
             f" 意図して確認させない場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
@@ -571,12 +577,22 @@ def _check_body_sections(subcommand, args):
     if missing:
         _deny(
             f"`gh {' '.join(subcommand)}`の本文（{source}）が、templateの節を"
-            f"{len(missing)}個欠いている: {'／'.join(missing)}。"
+            f"{len(missing)}個欠いている: {'／'.join(missing)}。{hint}"
             " `--body`はtemplateを丸ごと迂回できる経路であり、欠けた節は記載漏れとして"
             " 残る。欠けている節を本文へ足すか、templateを埋めたfileを用意して"
             " `--body-file`で渡す。"
             f" 意図して外す場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
         )
+
+
+def _moved_body_reason(args, command):
+    """作業 directory を移る語と、相対 path の本文 file が同じ command にあれば、`ask`の理由を返す。"""
+    path = _option_value(args, "--body-file", "-F")
+    if path is None or os.path.isabs(path) or _is_help(args, ()) \
+            or not command_line.changes_directory(command):
+        return None
+    return ("gh_metadata_guard: 作業 directory を移る語と、相対 path の本文 file が同じ command にあり、"
+            "節を確かめた file が送る file と同じかを決められない。file は絶対 path で書く（#977）。")
 
 
 def _option_names(names):
@@ -619,7 +635,7 @@ def _check_base(args):
     )
 
 
-def _check_create(subcommand, args):
+def _check_create(subcommand, args, moved=None):
     # 値を取る option の一覧は持たない。値の位置の`--help`は`_is_help`の`-`の箇条で除く（#977）。
     if _is_help(args, ()):
         # helpの表示だけを求める呼び出しは何も作らない。**metadataを要求しない。**
@@ -628,7 +644,7 @@ def _check_create(subcommand, args):
     # `--base`は`gh pr create`だけが持つ。`gh issue create`へ要求しない。
     if subcommand == PR_CREATE_SUBCOMMAND:
         _check_base(args)
-    _check_body_sections(subcommand, args)
+    _check_body_sections(subcommand, args, moved)
 
 
 def _check_merge(args):
@@ -1330,6 +1346,8 @@ def _main():
         return 0
     # `gh api`の ask は、全部の呼び出しを見た後に返す。先に返すと、後ろの deny が ask に弱まる（#852）。
     api_reason = None
+    # 本文 file の ask も、同じく後で返す（#977）。
+    moved_reason = None
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。
     for args in command_line.invocations(command, "gh"):
@@ -1360,7 +1378,9 @@ def _main():
         if head in CREATE_SUBCOMMANDS:
             try:
                 if not skip:
-                    _check_create(head, args[2:])
+                    moved = _moved_body_reason(args[2:], command)
+                    _check_create(head, args[2:], moved)
+                    moved_reason = moved_reason or moved
             except Exception as error:
                 # merge と close／item-edit と同じく、予想しない例外で exit 1 になって検査を
                 # しないまま通らないよう、分類を出して exit 2 で止める（#833）。同じ command で
@@ -1402,8 +1422,8 @@ def _main():
     reason = command_line.unreadable_command_reason(command)
     if reason:
         _decide(reason, "ask")
-    if api_reason:
-        _decide(api_reason, "ask")
+    if api_reason or moved_reason:
+        _decide(api_reason or moved_reason, "ask")
     return 0
 
 
