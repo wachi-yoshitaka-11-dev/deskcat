@@ -658,9 +658,11 @@ def _dispatch(head, args, global_repo, changes_dir=False):
                 raise
         if rewrite:
             _deny(
-                f"`gh api`の引数に{EXPANSION_REASON}ので、送る内容をhookで読めない（#977）。"
-                " 変数・置換・GraphQLやjqの変数を使わず、値をそのまま書いて打ち直す（繰り返しは1件ずつに分ける）。"
-                " scriptや別のfileに移して通さない。直せなければ、止まって知らせる。"
+                "`gh api`の引数か、後ろにつないだcommandに`$`かバッククォートがあり、送る内容をhookで読めない（#977）。"
+                " `gh api`だけの呼び出しに分け、変数・置換・GraphQLやjqの変数を使わず、値をそのまま書いて打ち直す"
+                "（繰り返しは1件ずつに分ける）。"
+                " 本文に字として書く`$`とバッククォートは、絶対pathのJSONのfileに書いて`--input`で渡す。"
+                " scriptに移して通さない。直せなければ、止まって知らせる。"
             )
         if unreadable:
             _ask(

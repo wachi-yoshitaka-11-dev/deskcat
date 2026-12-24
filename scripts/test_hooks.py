@@ -4395,12 +4395,16 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             "gh api -XPOST repos/$R/issues/5/comments -F 'body={owner}'",
             # 先の呼び出しが`ask`でも、`deny`を返す。
             "gh auth token ; gh api repos/$R/pulls/5",
+            # `;`が前の語に付くと後ろのcommandの`$`も、一重引用の中の字も当たる。文が直し方を言う。
+            "gh api repos/o/r/pulls/5 --jq .state; echo \"exit $?\"",
+            "gh api repos/o/r/pulls/5/comments/9/replies -f body='use `foo` here'",
         ):
             with self.subTest(command=command):
                 code, output = _invoke(CODERABBIT_GATE, command)
                 self.assertEqual(code, 0)
                 self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
-                self.assertIn("値をそのまま書いて打ち直す", _reason(output))
+                for remedy in ("`gh api`だけの呼び出しに分け", "値をそのまま書いて打ち直す", "`--input`で渡す"):
+                    self.assertIn(remedy, _reason(output))
 
 
 class GhSpellingEarlyExitTests(unittest.TestCase):
