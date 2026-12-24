@@ -12,7 +12,7 @@
 2. **サーボは接続しない**（plug を抜く）。`PSU-BENCH-01` は電源プラグを抜いたままにする。ESP32 は端末の USB から給電する（電流は測らない）。
 3. **この build は、そのままでは通電しない。**次をすべて満たす。正本は [Power Budget](../hardware/power-budget.md) の `touchを読まない製品build（no-touch-487）の通電の条件` と、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方) の「値の決め方」である。
    - 所有者が1件ごとに受け入れた通電（「値の決め方」）を、通電の前に得る。`DISP-01` 追加接続の手順の条件(7)の承認は、それとは別に要る。
-   - `T_CS` を挿した配線に限る。挿さない配線は、受け入れの対象にならない。EXP-065 の配線が `T_CS` を挿したものかは記録に無く、確かめていない。通電の前に目視し、挿していなければ窓を始めない。
+   - touch の5本を挿した配線に限る。挿さない配線は、受け入れの対象にならない。通電の前に目視し、挿していなければ窓を始めない。
    - この窓で足す操作（EN ボタン、信号線の抜き差し、USB の抜き差し、センサーの線の抜き差し）を、承認の問いに含める。
    - **意図的な fault injection と回路変更後の試験は、人間が立ち会い、電源を遮断できる状態で行う**（Hardware Safety Policy §7）。
 4. **Pi link をつなぐ試験として、所有者の承認が窓ごとに別に要る**（[GPIO Assignment](../hardware/gpio-assignment.md) の `信号線をつないでよい条件` の 3）。**この runbook は承認の代わりにならない。**
@@ -88,7 +88,7 @@ ESP32 の `status.protocol` の counter は、**今の firmware では増えな�
 
 ### 手順 1: 基線
 
-1. 承認を確認し、サーボの plug が抜けていることと、`T_CS` が挿さっていること（前提 3）を目視する。
+1. 承認を確認し、サーボの plug が抜けていることと、touch の5本が挿さっていること（前提 3）を目視する。
 2. 両方の電源を入れてから信号線をつなぐ（`信号線をつないでよい条件` の 2、6）。
 3. ESP32 が `reset_reason=power_on` と `servo=not_driven` を出し、`deskcatd` が session を確立し、B3 を叩いて
    `tapped_received` が出ることを確かめる。**ここで 5 分、log を取る**（基線の health 行：`overrun_ticks`、
