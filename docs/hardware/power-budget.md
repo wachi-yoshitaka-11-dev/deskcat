@@ -281,7 +281,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
   - `IdleTouch`は起動時に`PD`＝00の制御byteを1回送るが、届いたかは確かめられない（#996より前のimageは送らない）。届かない間は、referenceがonのままでありうる。
   - 見積もり（上限ではない。3.3 Vでの値は無い。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`・`Reset／起動sequence`）：届いた後は650 µA（max）。届かない間は780 µA（代表値）＋約20 µA、MSP2807の回路図どおり`Vref`が`VCC3.3`につながるなら3.366 V÷250 Ω（XPTEKの表1の代表値）を足して14.26 mA。`3V3 pinの限界（2026-12-06）`の余裕は約2.1 ℃減る（150 ℃まで最小3.1 ℃）。power-downの3 µAは、`DCLK`などを`IOVDD`にした条件の値なので当てない。
   - 通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる。`DISP-01`追加接続の手順の条件(7)の承認とは別である。
-  - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
+  - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**挿した線の、初期化までと書き込みの間は数えない（[承認][approval-996]）。touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
 - **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下と2つのlog、10、11の記録の形だけを当てる。
 - **`led-no-touch-514`を併せたbuild。**`R5`の先の短絡で、`U2`の`TSD`までの余裕が約9 ℃から約5.2 ℃になる（`XPT2046`の電流を含まない）。承認（2026-10-12）と前提の配線は、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
 
@@ -535,7 +535,7 @@ ICへの推奨値を、そのまま外付けで要る部品として扱わない
 | `3V3` pin → 周辺module3点（段階B-2） | module側のsilk表記と、`3V3`側・GND側それぞれの導体の対応。**色で追えないため、確認の方法の3（導通）で読む** | **守る**（**2026-08-26に`守らない`から改めた**）。**この区間は上の逆接可否表で`可`であり、この手順の対象の定義に入る。**除外していた理由は`WIRE-PWR-01`の赤黒の色分けが掛かっていないことだが、**色分けが掛からないことは確認が要らないことを意味しない。**確認の方法の2は既に「**色が付いていない導体が1本でも経路にある場合、目視だけで判定しない**」と定めており、その場合の手段は3（導通）である。**加えて、この区間の誤配線は安全要件の`電圧違いのpinへ挿す`に当たる**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`安全要件の5項目`）。**人間の監視は保護機構の代わりにならない** |
 | 分岐点の節点の導体（`PROTO-02`のはんだ面） | [plan.md][universal-board-plan-develop]の`はんだ面の導体`のとおり、`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡していないこと。**目視で見る** | **守る** |
 | `J6`（端子台`114217`）に挟んだjumper wireの針（servoのplugへ行く＋・−の2本） | 針が端子のねじで締まり、軽く引いて抜けないこと。端子とservoのplugのpinの間が導通すること（延長を挟むときは端子と延長のservo側のpinの間。plugを挿す前に測る）。`PROTO-02`では、針を締めた後は、servoのplugを挿している間を除き、通電の前に毎回、開いた端（延長を挟むときは延長の端）を1本ずつ、ほかの導体に触れないよう覆う | **守る** |
-| servoの延長の両端の口（plugと延長、延長とjumper wireの針。＋・−の2本） | 挿さり、軽く引いて抜けないこと。導通は`J6`の行で測る。つなぎ目の極性は[servo-safety-limits.mdの段2](servo-safety-limits.md#段2頭を付けずに決めた範囲の内側で動かす)の「servo へ出力を出す前」の箇条で見る。servoのplugと延長の口は、確認の方法の3aの引いた後の導通を読まず（測る所が隠れる）、`J6`の行の測りの後にplugを1回挿すことを確認の方法の5の抜き差しに数えない | **守る。**`J6`の組み方では`J6`の端子と延長の色の対応の行が入るまでservoへ給電しない |
+| servoの延長の両端の口（plugと延長、延長とjumper wireの針。＋・−の2本） | 挿さり、軽く引いて抜けないこと。導通は`J6`の行で測る。つなぎ目の極性は、servoの線の茶・赤につながる延長の線の色を見て記録し、延長の先のjumper wireが入る端子まで目でたどる。茶がGND、赤が＋5 Vの端子に着けば合格とし、違えば給電しない（この合格は、右の欄の`J6`の止めを解かない）。servoのplugと延長の口は、確認の方法の3aの引いた後の導通を読まず（測る所が隠れる）、`J6`の行の測りの後にplugを1回挿すことを確認の方法の5の抜き差しに数えない | **守る。**`J6`の組み方では`J6`の端子と延長の色の対応の行が入るまでservoへ給電しない |
 | 首の区間のservoの線（ふたの切り込みからservoまで） | 線が留めに収まり、首の動きの範囲で引っ張られない余長があること。**目視で見る。**留めの形は[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829)が決める。決まるまでは、首の範囲で線が引っ張られないことを目視で見る | **守る**（目視。servo自身の線（plugからservoまで）はservoの部品であり、導通は測らない。首の区間の延長とつなぎ目も含める） |
 | `X5`（`J8`−からESP32 boardのGND pin。`X5`を使う構成のとき） | つなぎが締まり、軽く引いて抜けないこと。`J8`−とESP32 boardのGND pinの間が導通すること | **守る** |
 | `R20`（shunt）の両端（servoのGNDの節点Aと、star point B） | AとBの間が導通すること。確認の方法の3で読み、プローブの短絡と同じ程度の表示を合格とする。**0.1 Ωを値として読まない** | **守る。**`R20`かその足が開くと、servoの戻りが3.3 Vの入力へ回りうる（[解決済みの`HW-TBD-038`](tbd-register.md#解決済み項目)） |
@@ -787,6 +787,7 @@ ESP32のADC loggingの要件である。
 [akizuki-msp2807]: https://akizukidenshi.com/goodsaffix/msp2807.pdf
 [espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en]: https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf
 [issue-803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
+[approval-996]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996#issuecomment-7975073699
 [umw-ic-e442437a]: https://www.umw-ic.com/static/pdf/e442437afc9daa185da86486e2bfe8c5.pdf
 [issue-405]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405
 [issue-489]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/489
