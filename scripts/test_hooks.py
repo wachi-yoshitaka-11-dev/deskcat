@@ -782,6 +782,7 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"{patch} -X PATCH -F body=@/tmp/b.md --jq .updated_at",
             f"{post} -X POST -f body=x -q '.html_url'",
             f"{post} -X POST -f \"body=直した it's\"",
+            f"{post} -X POST -f 'body=@someone 直した'",
             f"gh api -X POST --field body=@/tmp/b.md {post[7:]}\n",
         ):
             with self.subTest(command=command):
@@ -837,6 +838,8 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"{patch} -X PATCH -F body=x",
             f"{patch} -X PATCH -F body=@b.md",
             f"{patch} -X PATCH -F body=@-",
+            f"{patch} -X PATCH -f body=@/tmp/b.md",
+            f"{post} -X POST --raw-field body=@b.md",
             f"{patch} -X PATCH --input /tmp/b.json",
             # 前後に別の物がある
             f"GH_HOST=example.com {patch} -X PATCH -f body=x",

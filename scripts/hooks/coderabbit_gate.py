@@ -507,7 +507,7 @@ def _is_first_request(command, repo, number, deadline):
     - 人が書いた依頼が、このPRのコメント・review・review threadに無い。書き直した人のコメントも、依頼だった
       かもしれないので、無いものとして扱わない。受け付けられなかった依頼の投げ直しは、人間へ確認する。
     - 直近1時間に更新された、repository全体のコメントとreview threadに、人が書いた`@coderabbitai`が無い
-      （投稿は1時間に1本）。**限界：**reviewの本文は、この間隔には数えない。
+      （投稿は1時間に1本）。**限界：**reviewの本文は、この間隔には数えず、書き直されたかも見分けない。
     """
     body, target = ["--body", FIRST_REQUEST], ["--repo", guard.REPOSITORY]
     words = command_line.plain_words(command)
@@ -561,8 +561,11 @@ def _tell_acceptance_check(number):
                 "hookEventName": "PreToolUse",
                 "additionalContext": (
                     "CodeRabbitへの依頼は、投稿しただけでは受け付けられたと分からない。"
-                    f"数分のうちに`gh pr checks {number}`で、CodeRabbitのcheckが進行中か完了に変わったかを確かめる。"
-                    "変わらなければ投げ直さず、PMに知らせる。"
+                    f"数分のうちに`gh pr checks {number}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
+                    "passは枠切れでも出うるので、受け付けの証拠にしない。`gh api`で"
+                    f"`repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit`の"
+                    "started_atとoutputの文を読み、依頼の後に始まったreviewかを見る。"
+                    "確かめられなければ投げ直さず、PMに知らせる。"
                 ),
             }
         },

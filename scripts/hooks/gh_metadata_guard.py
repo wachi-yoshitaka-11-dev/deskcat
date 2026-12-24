@@ -1329,7 +1329,8 @@ def _is_comment_write(command):
     """command の全体が、コメントの書き直しか review thread への返信1つだけかを返す（#977）。
 
     通すのは、宛先・method・本文が1つずつで、ほかの語が無い形だけである。本文は`-f body=<文>`か、
-    `-F body=@<絶対 path>`で渡す。`--jq`は、field の名前だけの形（`.html_url`など）に限って1つ付けてよい。秘密の走査と CodeRabbit への依頼の検査は、別の hook が前と同じに掛ける。
+    `-F body=@<絶対 path>`で渡す。`-f`の本文が`@`で始まる1語なら、`-F`との取り違えで path の字を書き込みうるので
+    通さない。`--jq`は、field の名前だけの形（`.html_url`など）に限って1つ付けてよい。秘密の走査と CodeRabbit への依頼の検査は、別の hook が前と同じに掛ける。
     """
     words = command_line.plain_words(command)
     if not words or words[:2] != ["gh", *API_SUBCOMMAND]:
@@ -1352,7 +1353,7 @@ def _is_comment_write(command):
     target = API_COMMENT_WRITES.get(methods[0])
     raw, body = bodies[0]
     return (target is not None and target.fullmatch(targets[0]) is not None
-            and body.startswith("body=" if raw else "body=@/"))
+            and re.match(r"body=(?!@\S*\Z)" if raw else "body=@/", body) is not None)
 
 
 API_WRITE_REASON = (
