@@ -3,7 +3,7 @@
 //! - [`StrokeDetector`]：製品 build の撫での判定。状態機械（`deskcat_core::sensor::touch::TouchTracker`）で撫でを判定し、呼び出し側が
 //!   `head_touched` を Pi へ送る。
 //! - [`TouchSampler`]：試験 build（`touch-sample-14`、`touch-lcd-14`）の raw 読み出し。下の段落と「出力と、確かめていないこと」。
-//! - [`IdleTouch`]：LCD を描く試験 build と `no-touch-487` が、touch を読まずに持つ device。
+//! - [`IdleTouch`]：LCD を描く試験 build・`no-touch-487`・`bench-servo-calib-18` が、touch を読まずに持つ device。
 //!
 //! 制御 byte と 3 byte 応答の復号は `deskcat_core::sensor::touch` が持つ（host test 済み。ここへ再掲しない）。
 //! 試験 build（[`TouchSampler`]）は `POLL_INTERVAL_MS` ごとに `X`・`Y`・`Z1`・`Z2` を 1 回ずつ読み（4 回の転送で 1 sample）、`T_IRQ`（`TOUCH-IRQ`）の level とあわせて
@@ -25,8 +25,9 @@
 //!   `T_IRQ` は読まず、`TOUCH-IRQ` は取らない。LCD の帯と帯の間（main loop の周回）で読み、帯の途中では読まない（`touch-lcd-14` と同じ）。
 //! - **LCD を描く試験 build（`bringup-display-13`、`face-21` を含む構成）と `no-touch-487` は [`IdleTouch`] を持つ。**LCD と `SpiDriver` を共有し、touch の
 //!   device を足すが、**touch を読まない。**転送は、作るときに内部参考電圧を off にする 1 回だけである。`TOUCH-IRQ` は取らない。
+//!   `bench-servo-calib-18` も [`IdleTouch`] を持つが、LCD を初期化せず、bus は `crate::servo_calib` が作る。
 //!
-//! 製品 build と LCD を描く試験 build は、`TOUCH-CS` を High に保ち、LCD の転送中に XPT2046 を選ばない。GPIO21 には外部 10 kΩ の
+//! [`StrokeDetector`] か [`IdleTouch`] を持つ build は、`TOUCH-CS` を High に保ち、LCD の転送中に XPT2046 を選ばない。GPIO21 には外部 10 kΩ の
 //! pull-up があり（`gpio-assignment.md`）、High に保つのはその電気的な状態と同じ側である。
 //!
 //! どの経路も CS は `crate::display` と同じく、hardware CS なしと自前の GPIO で扱う: idle は High、転送ごとに Low にし、
