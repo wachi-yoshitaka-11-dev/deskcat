@@ -3,7 +3,6 @@
 規則の正本は[CONTRIBUTINGの起票項目](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#起票時に設定する項目)と
 [PRの手順](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-request)。
 `scripts/github_metadata.py`は既存の認証済み`gh`を使う。tokenや認証headerをplan、journal、報告へ保存しない。
-検査の対象の表と経路ごとの限界の表は[消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/718fac3deaa07898bdaa6cfa1c7df9d1750bbfcb/docs/runbooks/github-metadata.md)にある。
 
 ## 読み取りと操作
 
@@ -33,11 +32,9 @@ exit 0は指定した範囲で非noticeの指摘なし、1はviolation/pending�
 
 - `expected`には変更・照合するfieldだけを書く。`labels`/`assignees`は正確な集合、`milestone`は番号（PRから外すならnull）、`state`はopen/closed。
 - `before`へ監査時の実値を渡せば、適用前に他者が変えた値は上書きせず停止する。渡さなければ、初回の実値をjournalへ保存する。
-- Project所属が無ければ追加する。既存itemの削除・archive解除・他Projectへの移動はしない。
 - 新規作成は`number`の代わりに`create: {"title": "...", "body": "..."}`を指定する。PRでは`base`/`head`も要る。bodyはtemplateに従って完成させる（Issue templateの表示名は`template`へ書ける）。完全な`expected`（label/assignee/Status/両日付、Issueならmilestone）と`context`が要る。
 - PRのStart dateには`@created`を使える。`context.related_issues`へ対応Issueの番号の配列を書くと、`expected`の`labels`（`area:*`・`type:*`・`priority:*`）と`assignees`を照合し、違えば止まる。`expected`で省いたものは、対応Issueの値でPRの集合を置き換える（体系の外のlabelと、`context`に無い`status:*`・`needs:*`は外れる）。`status:blocked`・`needs:*`は`context`に書き、`expected.labels`も書くときはそこにも同じものを入れる。
 - closeは`state: closed`、`Status: Done`、`Target date: @closed`を同じplanへ書く（stateを省いたDoneは拒否する）。reopenは`state: open`、active Status、新しいTarget dateのplanと新しいjournalを使う。
-- PRのmergeはこのscriptで行わない。merge後にcheck/applyで実績を確認する。
 
 ## 部分成功・反映待ちからの復旧
 
@@ -51,7 +48,6 @@ journalを捨てて別のcreate planを作る操作、別clone・別journalか�
 再更新には、新しい番号指定planとjournalを作る。
 
 write成功は合格ではない。最大3回、2秒間隔でread-backし、期待値の不一致が残ればexit 1。
-この待ち時間はAPI反映の保証上限ではない。
 同一journalへの同時実行はlockで拒否。停止processの確認前にlockを消さない。
 GitHubとのcompare-and-swapは無いためread/write間の競合余地は残る。read-backで検出し、
 自動rollbackは行わない。Statusとstateへの介入は他担当と同時に行わない。
