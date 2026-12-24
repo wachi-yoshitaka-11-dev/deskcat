@@ -17,6 +17,7 @@ controllerは`ILI9341 Datasheet V1.11`（[Adafruitのmirror](https://cdn-shop.ad
 | 項目 | 値 |
 |---|---|
 | 寸法 | PCB 50.0×86.0 mm、AA 43.2×57.6 mm |
+| 向き | firmwareは横向き（320×240、14pinの`J2`のheaderが右の辺）で使う |
 | 供給電圧 | VCC 3.3–5 V |
 | Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
 | Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の資料）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**実機では色が正しく表示された（`EXP-018`。`DC/RS`の向きだけを単独で確かめた記録ではない） |
