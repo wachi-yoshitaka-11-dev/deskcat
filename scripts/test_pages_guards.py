@@ -796,12 +796,13 @@ class StagedContentGuardTests(PublishGuardTestCase):
         )
 
     def test_personal_path_fails_without_exposing_values(self):
-        personal_path = "/home/exampleuser/staged.md"
-        _write(PORTAL_PAGE_PATH, f"# Synthetic\n{personal_path}")
-        self.assert_staging_fails(
-            "Personal absolute path detected: 404.md",
-            forbidden_messages=(personal_path,),
-        )
+        for personal_path in ("/home/exampleuser/staged.md", "/tmp/x/-home-exampleuser-work/staged.md"):
+            with self.subTest(personal_path=personal_path):
+                _write(PORTAL_PAGE_PATH, f"# Synthetic\n{personal_path}")
+                self.assert_staging_fails(
+                    "Personal absolute path detected: 404.md",
+                    forbidden_messages=(personal_path,),
+                )
 
 
 class DocsBoundaryTests(PublishGuardTestCase):

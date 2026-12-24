@@ -96,6 +96,19 @@ def _words(command):
         return None
 
 
+# shell が書き換えない字と、展開の無い引用だけでできた、1つの command。許す字だけを数える。
+_PLAIN_COMMAND = re.compile(r"""(?:[\w@%+=:,./ -]|'[^']*'|"[^"$`\\]*")+""")
+
+
+def plain_words(command):
+    """command の全体が、展開・区切り・redirect・引用の外の改行の無い1つの command なら、語を返す。無ければ`None`。
+
+    確認なしで通す側の判定だけが使う（#977）。
+    """
+    command = command.strip(" \t\n")  # ほかの空白の字は、bash が語の一部として渡す。
+    return _words(command) if _PLAIN_COMMAND.fullmatch(command) else None
+
+
 def _split_glued_separators(command):
     """引用と`\\`の外の`;`、`&&`、`||`、`|`の前後に空白を入れる（#833）。
 
