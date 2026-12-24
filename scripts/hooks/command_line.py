@@ -503,7 +503,7 @@ GH_WORD = re.compile(r"(?<![\w-])gh(?![\w-])|api\.github\.com", re.IGNORECASE)
 _PLAIN_VARIABLE = r"\$(?:[A-Za-z_]|\{[A-Za-z_][A-Za-z0-9_]*\})"
 READING_ASSIGNMENT = re.compile(
     r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\."""
-    r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|printf|readlink|realpath)\s"""
+    r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|readlink|realpath)\s"""
     rf"""(?:[^()`&|;<>"'\\$]|{_PLAIN_VARIABLE}|"(?:[^"`\\()$]|{_PLAIN_VARIABLE})*"|'[^']*')*\)"""
     r"""(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
 

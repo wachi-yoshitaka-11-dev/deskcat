@@ -4709,6 +4709,7 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             'n=$(echo "$[x]")',
             'n=$(basename "${f%.md}")',
             'n=$(basename "$1")',
+            'n=$(printf "$x")',
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
