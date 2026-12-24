@@ -1,17 +1,10 @@
 # Raspberry Pi Rust Toolchain
 
-> 状態: 実機で確かめた（Raspberry Pi Zero W V1.1 の1台）。記録は [Version Record](version-records/2026-08-17-pi-direct-build-native.md)。
-> 測った crate は今の tree に無い。今の tree を Pi で build した記録は無い。
+> 状態：実機で確かめた（Raspberry Pi Zero W V1.1 の1台。[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。確かめたコマンドと範囲は [検証済みコマンド](verified-commands.md#raspberry-pi) が持つ。
 
 ## 結論
 
-Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり、Zero 2 W とは違う。64-bit Arm と Armv7 を前提にしない。target は次である。
-
-```text
-arm-unknown-linux-gnueabihf
-```
-
-Rust 公式の platform support では、この target は Armv6 Linux hard-float（kernel 3.2+、glibc 2.17）である（[Rust Arm Linux targets](https://doc.rust-lang.org/rustc/platform-support/arm-linux.html)）。
+Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり、Zero 2 W とは違う。64-bit Arm と Armv7 を前提にしない。target は `arm-unknown-linux-gnueabihf` である。
 
 ## `arm-unknown-linux-gnueabihf` を適用してよい条件
 
@@ -28,7 +21,6 @@ Rust 公式の platform support では、この target は Armv6 Linux hard-floa
 | 7 | kernel が 3.2 以上である | `uname -r` |
 | 8 | `rustc -Vv` の `host` が `arm-unknown-linux-gnueabihf` である | `rustc -Vv` |
 
-- 3・4・5 は互いに別の条件である。hard-float であることは Armv6 であることを意味しない。`Tag_CPU_arch` は ELF が要求する architecture で、CPU を測った値ではない。
 - 物理 CPU の根拠に、`uname -m`（kernel 側の値）と `/proc/cpuinfo` の `CPU architecture` を使わない。この機体は `CPU architecture: 7` と表示するが、`CPU part: 0xb76` は ARM1176JZF-S（Armv6）である。
 - 確かめたのは1台だけである。別の機体、別の OS image、入れ直した後は、8条件を確かめ直す。判別できないときは [runbook](../runbooks/raspberry-pi-development-machine-setup.md#abiを判別できなかったとき)に従う。
 
@@ -43,29 +35,21 @@ Rust 公式の platform support では、この target は Armv6 Linux hard-floa
 | Build method | Pi 上の direct build | 確定 |
 | Cross compilation | 採らない（下の条件に当たらない） | 確定 |
 
-`確定` は、上の条件を確かめた1台についての記録である。確かめていない機体へは引き継がない。
-
-ESP32 用の `esp` toolchain を Pi の build に使わない。端末名、ユーザー名、IP address、Wi-Fi の情報、machine ID は記録しない。
+ESP32 用の `esp` toolchain を Pi の build に使わない。
 
 ## Cross compilationへ移る条件
 
-次のどれかを実測して Issue に証拠を残したら、cross compilation を検討する。
+次のどれかを実測して Issue に証拠を残したら、cross compilation を検討する。`deskcat-serial`（今の tree に無い crate）で測ったときは、どれにも当たらなかった（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)）。`deskcatd`（`72def39f`）の build は 39分01秒だった（[2026-12-15 の記録](version-records/2026-12-15-product-build-window-native.md)。この記録に memory の値は無い）。
 
-| 条件 | 実測（[Version Record](version-records/2026-08-17-pi-direct-build-native.md)） | 判断 |
-|---|---|---|
-| clean build が開発の周期として許容できない | 依存 16 crate を含む `deskcat-serial` の clean build が 22 分 24 秒、cache ありの再 build は 3 秒 | 当たらない |
-| 依存の build が memory 不足で安定しない | peak の単一 process RSS 247364 kB（MemTotal 437156 kB の 56.6%）、OOM なし | 当たらない |
-| storage の消費や書き込みの負荷が大きい | toolchain 約 820 MiB、`target/` 232 MiB、空き約 24.5 GiB | 当たらない |
-| 複数の Pi への配布を自動化する必要がある | 対象は1台 | 当たらない |
+- clean build が開発の周期として許容できない
+- 依存の build が memory 不足で安定しない
+- storage の消費や書き込みの負荷が大きい
+- 複数の Pi への配布を自動化する必要がある
 
-次のどれかが起きたら、判定をやり直す：clean build が今（22 分 24 秒）の倍を超える、`--workspace` を回す必要があってそれが memory で通らない、配布する Pi が2台以上になる。
-測ったのは debug の build で、1 crate ずつ `-p` で絞った。`--workspace`、release profile、実際の serial port は測っていない。
-
-cross compilation では、Armv6 hard-float の linker と target libc が要る。build host の library へ誤って link していないことを、`file`、ELF metadata、実機での実行で確かめる。
+次のどれかが起きたら、判定をやり直す：clean build が `deskcat-serial` の 22 分 24 秒の倍を超える、`--workspace` を回す必要があってそれが memory で通らない、配布する Pi が2台以上になる。
+2026-08 に測ったのは debug の build で、1 crate ずつ `-p` で絞った。`--workspace` と release profile は測っていない。
 
 ## 公式資料
 
 - [Raspberry Pi computer hardware](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)
-- [Rust platform support](https://doc.rust-lang.org/rustc/platform-support.html)
 - [Rust Arm Linux targets](https://doc.rust-lang.org/rustc/platform-support/arm-linux.html)
-- [Rustup installation](https://rustup.rs/)

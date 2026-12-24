@@ -2,13 +2,6 @@
 
 このディレクトリは、開発端末の要件、採用した toolchain、検証の記録の正本である。
 
-## 現在の状態
-
-- 開発環境の標準OSは実機の Linux である。Windows は対象外（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。USB を使わない作業では Docker 上の Linux も使う。
-- ESP32：今の製品 build の検査・build・書き込み・起動を、実機 Linux で確かめた（[ESP32 Rust Toolchain](esp32-rust-toolchain.md)）。
-- Raspberry Pi：target `arm-unknown-linux-gnueabihf` と Pi 上の direct build に決めた。今の tree を Pi で build した記録は無い（[Raspberry Pi Rust Toolchain](raspberry-pi-rust-toolchain.md)）。
-- 実行した記録が無い版を「検証済み」と扱わない。
-
 ## 文書
 
 | 文書 | 役割 |
@@ -32,22 +25,3 @@
 | 検証済み | 記録した端末と手順で、必要なコマンドが通った |
 | 確定 | 検証の結果をレビューし、リポジトリの設定と lockfile に入れた |
 | TBD | 公式の情報、実機の確認、または判断が要る |
-
-調べた時点の最新版と、DeskCat が採る版は別である。最新版を自動では採らず、互換性と再現性を確かめる。
-
-## 更新規則
-
-- 端末へ道具を入れる前に、その端末が担う [Machine Profile](machine-profiles.md) を決める。
-- 実行した端末では [Version Record Template](version-record-template.md) を埋める。
-- ESP32 の application の `Cargo.lock` は追跡する。
-- `IDF_PATH` などの環境変数が、選んだ SDK を上書きしていないかを記録する。
-- toolchain の変更は1つの Issue にし、生成の設定、lockfile、build の結果を一緒にレビューする。
-- 個人名、端末名、ユーザーディレクトリ、資格情報、シリアル番号を公開の文書へ書かない。
-
-## 公式情報
-
-- [The Rust on ESP Book](https://docs.espressif.com/projects/rust/book/)
-- [esp-rs/esp-idf-template](https://github.com/esp-rs/esp-idf-template)
-- [Rust platform support](https://doc.rust-lang.org/rustc/platform-support.html)
-- [rustup](https://rustup.rs/)
-- [Raspberry Pi documentation](https://www.raspberrypi.com/documentation/)

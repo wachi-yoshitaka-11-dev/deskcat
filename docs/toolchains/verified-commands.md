@@ -2,8 +2,7 @@
 
 > 適用範囲: build、lint、test、flash の実行コマンドと、その来歴
 
-**この文書が検証済みコマンドの正本である。**`.claude/rules/` は path ごとにこの文書へリンクする。コマンドを両方へ書かない（[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。
-実行の順序と、実機試験が要る変更の扱いは [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md) の「検証」が持つ。
+**この文書が検証済みコマンドの正本である。**実行の順序と、実機試験が要る変更の扱いは [AGENTS.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/AGENTS.md) の「検証」が持つ。
 CI が何を実行するかは [Workflow](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/.github/workflows/README.md#現在のworkflow) が持つ。Raspberry Pi 上の build と実行は CI では確かめない。
 
 ## host workspace
@@ -80,7 +79,6 @@ CAD（候補）profile の端末で、`hardware/enclosure/` にて実行する�
 ```bash
 openscad -D 'PART="shell"' -o body-shell.stl body.scad
 openscad -D 'PART="rear"'  -o body-rear.stl  body.scad
-openscad -D 'PART="lid_test"' -o body-lid-test.stl body.scad
 openscad -D 'PART="lid"' -o body-lid.stl body.scad
 openscad -D 'PART="shell"' -o head-shell.stl head.scad
 openscad -D 'PART="back"'  -o head-back.stl  head.scad
@@ -89,7 +87,7 @@ openscad -o /tmp/assembly.stl assembly.scad
 
 検証：OpenSCAD 2021.01（[Version Record](version-records/2026-11-29-openscad-enclosure-container.md)）。最後の行は組んだ形の確かめで、出力の STL は使わない（`ECHO` の値と `assert` を見る）。
 同じ入力から出しても STL の三角形の並びは毎回変わるので、file のハッシュは一致しない。STL の差分は形の変化を示さない。
-ふたの溝の幅は、`params.scad` の `LID_GROOVE_PICK`（試し片で選んだ番号。`hardware/enclosure/README.md` の「ふたの留め具」）で決まる。Version Record が持つのは、その記録の commit での5つの STL と組んだ形の確かめだけで、試し片の行と、今の番号でのふたの行は含まない。この2行は、#1058 の検証の欄で確かめた（Version Record は無い）。
+ふたの溝の幅は、`params.scad` の `LID_GROOVE_PICK`（`hardware/enclosure/README.md` の「ふたの留め具」）で決まる。Version Record が持つのは、その記録の commit での5つの STL と組んだ形の確かめだけで、今の番号でのふたの行は含まない。この行は、#1058 の検証の欄で確かめた（Version Record は無い）。
 主張するのは STL の出力と `assert` が通ることまでで、印刷と現物への当て合わせは含まない。
 
 ## まだコマンドが無いもの

@@ -74,7 +74,7 @@ CodeRabbitへ投げる場合の時刻確認、投稿、再依頼の条件は
 ## merge後
 
 ```bash
-python3 scripts/merge_cleanup.py <PR> <Issue> <項目> --out <scratchpad>
+python3 scripts/merge_cleanup.py -h
 ```
 
 Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。

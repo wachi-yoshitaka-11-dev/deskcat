@@ -11,7 +11,9 @@ Windows の既定（cp932）では、レビューの報告のような ASCII で
 
 **読めないときの動きは、hook の役割で決める。**止める側の hook（PreToolUse の guard）は、
 `BLOCK`（exit 2）で止める。Claude Code では exit 2 か JSON の deny だけが tool を止め、
-exit 1 は止めない。記録や通知の側の hook は、`NOTICE`（exit 1）で失敗を出すだけにする。
+それ以外の終わり方は止めない。記録や通知の側の hook は、`NOTICE`（exit 3）で失敗を出すだけにする。
+exit 1 にしないのは、Python の例外と import の失敗が exit 1 で終わり、起動の行（`run_hook.sh`）が
+それを hook の故障として止める側に倒すからである（#977 作業リスト8）。
 """
 
 import json
@@ -20,7 +22,8 @@ import sys
 # 止める側の hook が、読めない入力で返す exit code。Claude Code は exit 2 で tool を止める。
 BLOCK = 2
 # 記録や通知の側の hook が、失敗を知らせるときの exit code。tool は止めない。
-NOTICE = 1
+# 例外の exit 1 と分けるため 3 にする。`run_hook.sh` は 3 をそのまま返す。
+NOTICE = 3
 
 
 class HookInputError(Exception):

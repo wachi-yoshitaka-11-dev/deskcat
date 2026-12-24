@@ -43,9 +43,6 @@
 //! すべて UART0 の log。`touch_raw` は IRQ が low の sample と、idle の [`IDLE_LOG_EVERY`] 件に 1 件。
 //! `touch_window` は [`WINDOW_SAMPLES`] 件ごとに、各値の窓内の最小・最大と、起動からの累計（IRQ が low だった件数、全値が 0 または 0x0FFF の sample の件数、SPI の失敗）を出す
 //! （`DOUT` が読めていないとき（線が駆動されていない、つながっていない）に、期待どおりの idle と区別するため）。
-//! **実機で動かしたのは、`touch-sample-14` の `EXP-038`（develop `79f29ea`）と `EXP-041`（develop `b9a04e8`）の版、`touch-lcd-14` の `EXP-041` の版である**
-//! （どれも touch 用 5 本を足した配線で、SPI の失敗なしに `touch_raw` と `touch_window` が出た。`EXP-041` の版は `T_IRQ` の変化と `MARK` の log、
-//! `crate::spi_port` の bus の持ち方を含む。`touch-lcd-14` は LCD を描きながら 157 秒読み、`touch_spi_errors_total=0`。<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>）。
 //! 24 clock の転送での bit 位置（`deskcat_core::sensor::touch::decode_12bit`）と、`T_CS` が High の間 `T_DO` が線を駆動しないことは未確認である。
 //! `T_IRQ` の level と X/Y/Z の値の関係は、`EXP-038` の観測（`irq_low=1` の 201 sample と idle の sample）に限り、一般化していない。
 //! `T_IRQ` は poll で読み、ISR は使わない（資料は、制御 byte を送る間は `PENIRQ` が無効になるため、割り込みを mask するよう勧める）。
@@ -68,7 +65,6 @@
 //!   thread が読んだ `Instant` との差を足し引きしたもの）で、完全一致の行だけを受ける。
 //!   **console は別 thread（`touch_console`）で読む。**`stdin.read` が入力を待って blocking なのか `WouldBlock` を返すのかは、実機で確かめていない
 //!   （`bench-servo-test-17` の確認語は入力を待つ loop で、どちらでも動くため、実績はどちらも示さない）。別 thread なら、どちらでも poll は止まらない。
-//!   **この thread は `EXP-041` で実機で動いた**（`MARK` を打たずに `touch_raw` が続き、`MARK` を打った 31 回に `touch_mark` 31 件）。
 
 use std::io::{ErrorKind, Read};
 use std::sync::mpsc;

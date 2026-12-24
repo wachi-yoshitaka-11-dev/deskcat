@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/gh_metadata_guard.py\" ] && exec python3 \"$R/scripts/hooks/gh_metadata_guard.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" pre gh_metadata_guard; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、gh_metadata_guard.py の確かめを行っていない（#977）。\"}}'; exit 0",
             "timeout": 60,
             "statusMessage": "gh の必須 metadata を確認"
           },
@@ -30,31 +30,31 @@
           },
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/coderabbit_gate.py\" ] && exec python3 \"$R/scripts/hooks/coderabbit_gate.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" pre coderabbit_gate; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、coderabbit_gate.py の確かめを行っていない（#977）。\"}}'; exit 0",
             "timeout": 30,
             "statusMessage": "CodeRabbit への review 依頼を確認"
           },
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/branch_base_guard.py\" ] && exec python3 \"$R/scripts/hooks/branch_base_guard.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" pre branch_base_guard; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、branch_base_guard.py の確かめを行っていない（#977）。\"}}'; exit 0",
             "timeout": 90,
             "statusMessage": "branch の基点を確認"
           },
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/worktree_guard.py\" ] && exec python3 \"$R/scripts/hooks/worktree_guard.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" pre worktree_guard; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、worktree_guard.py の確かめを行っていない（#977）。\"}}'; exit 0",
             "timeout": 30,
             "statusMessage": "未 commit の変更を失う git 操作を確認"
           },
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/git_hook_bypass_guard.py\" ] && exec python3 \"$R/scripts/hooks/git_hook_bypass_guard.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" pre git_hook_bypass_guard; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、git_hook_bypass_guard.py の確かめを行っていない（#977）。\"}}'; exit 0",
             "timeout": 30,
             "statusMessage": "git の hook を飛ばす操作を確認"
           },
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/top_checkout_guard.py\" ] && exec python3 \"$R/scripts/hooks/top_checkout_guard.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; G=\"$R/scripts/hooks/top_checkout_guard.py\"; A() { printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"上の checkout（無ければ cwd の作業ツリー）の top_checkout_guard.py（gh の書き込みを止める hook）が、無いか走れなかったので、この呼び出しを確かめていない。上の checkout を origin/develop にそろえてから再実行する。そろえられないとき（develop の branch にない場合など）は PM に知らせる（#986）。\"}}'; exit 0; }; if [ -z \"$R\" ] || [ ! -f \"$G\" ] || ! command -v python3 >/dev/null 2>&1; then A; fi; O=$(python3 \"$G\"); c=$?; [ $c -eq 0 ] || [ $c -eq 2 ] || A; [ -n \"$O\" ] && printf '%s\\n' \"$O\"; exit $c",
             "timeout": 30,
             "statusMessage": "hook を走らせる上の checkout が develop と同じかを確認"
           }
@@ -65,7 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/review_record.py\" ] && exec python3 \"$R/scripts/hooks/review_record.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" pre review_record; printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、review_record.py の確かめを行っていない（#977）。\"}}'; exit 0",
             "timeout": 30,
             "statusMessage": "レビューの記録を残し、記録の log を守る"
           }
@@ -78,7 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/review_record.py\" ] && exec python3 \"$R/scripts/hooks/review_record.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" post review_record; echo 'hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、review_record.py の確かめを行っていない（#977）。' >&2; exit 2",
             "timeout": 30,
             "statusMessage": "レビューの完了を記録する"
           }
@@ -90,7 +90,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; [ -n \"$R\" ] && [ -f \"$R/scripts/hooks/stop_claim_guard.py\" ] && exec python3 \"$R/scripts/hooks/stop_claim_guard.py\" || exit 0",
+            "command": "R=\"${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}\"; W=\"$R/scripts/hooks/run_hook.sh\"; [ -n \"$R\" ] && [ -f \"$W\" ] && [ -r \"$W\" ] && command -v sh >/dev/null 2>&1 && exec sh \"$W\" stop stop_claim_guard; echo 'hook を起動する scripts/hooks/run_hook.sh が無いか読めない、sh が無い、または R が空なので、stop_claim_guard.py の確かめを行っていない（#977）。' >&2; exit 1",
             "timeout": 30,
             "statusMessage": "完了の主張とtool呼び出しを確認"
           }

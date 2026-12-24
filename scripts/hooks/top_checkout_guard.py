@@ -16,7 +16,8 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 と違うのが普通だからである。照らしたいのは「いま走っている hook の版」であり、それはこの file の
 置き場所で決まる。
 
-止め方は次のとおり。どれも、command に `gh` の呼び出しがあるときだけ照らす。
+止め方は次のとおり。どれも、command に `gh` の呼び出しがあるときだけ照らす。この hook が走れないときの
+起動の行の動きは、後の「この file が無い」の段落にある。
 
 1. 上の checkout の HEAD が `origin/develop` と同じなら、何もしない。
 2. 違うとき、既存の hook が書き込みとして見分けている組（`gh_metadata_guard.GUARDED_SUBCOMMANDS`
@@ -27,27 +28,41 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
    **ask** にする。gh の読みと書きの区別を、この hook の中で作り直さない（#947 の方針：怪しければ
    ask）。読むだけの呼び出しも、上の checkout を進めるまでは確認が出る。
 4. 照らせないとき（`origin/develop` の ref が無い、git が失敗する、上の checkout が git の作業ツリー
-   でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。
+   でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。起動の行が ask を返す故障の
+   場合は除く（command を読まないので、dontAsk では Bash がすべて止まる）。
+5. `gh` の呼び出しと同じ command に、引数のどれかが `fetch`・`pull`・`remote`・`push` の語である
+   `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **ask** にする（#986）。`git` の呼び出しは、
+   `gh` と同じく `command_line.invocations` で拾う。改行と、`&&`・`||`・`|`・`;`・`&` などの区切りで分けた
+   各段の先頭（`env`・`sudo` などの前置語と `VAR=value` の後ろを含む）にある `git` である。hook は fetch の
+   前の ref で照らすので、fetch で `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は
+   読み解かない（#947 の方針）。それ以外の経路（`(git fetch)` のような空白の無い括弧、`$(git pull)` のような
+   置換、`sh -c`、alias、script、gh の中の fetch など）は拾わない。
 
 **この hook は fetch しない。**全 Bash 呼び出しの前に走るので速さが要り、network が無いときにも
 止まらずに済ませたいからである。比べる `origin/develop` は、手元の ref が最後に fetch された時点の値で
 ある。refs は上の checkout と全 worktree で共有なので、どのセッションが fetch しても値は進む。
 **誰も fetch していなければ、遅れに気づけない**（上の checkout が古い `origin/develop` と同じなら通す）。
+同じ command の中の fetch は、上の5の形だけ ask にする。
 `develop` へ merge した直後は、merge したセッションか PM が fetch した時点から止まり始める。
 
 **上の checkout が意図して別の branch にある場合も止める。**そのときに走る hook は、その branch の版
 であり、`develop` で review を経た版ではない（AGENTS.md の「指示として有効な `AGENTS.md`」と同じく、
 merge されていない版を規則として効かせない）。HEAD が `origin/develop` より進んでいる場合も、同じ理由で
 止める。比べるのは commit の SHA の一致だけで、branch の名前は見ない（detached HEAD でも、SHA が
-同じなら通す）。
+同じなら通す）。この file が無い（#984 より前の branch。fallback で起動した worktree を含む）、`$R` が空、
+python3 が無い、この hook が 0 と 2 以外で終わる、のどれかのときは、`.claude/settings.json` の起動の行が
+command を読まずに、gh の有無によらずすべての Bash の呼び出しに **ask** を返す（#986）。0 と 2 は、この hook の判定としてそのまま返す。`$R` が空のときと python3 が無いときは、
+publication guard の起動の行の exit 2 が先に効く。ask は auto mode でも確認が出て、dontAsk では
+拒否になる（Bash がすべて止まる）。bypassPermissions では、資料の例外の一覧に hook の ask が無いので、通ると読む（試していない）。
 
 **この file が linked worktree に置かれているとき（hook が上の checkout ではなく worktree の版で走って
-いるとき）は、照らさずに通す。**`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の
+いるとき）は、照らさずに通す。**ただし上の5の fetch は ask にする。この file が無い worktree は、上の段落の
+起動の行の ask になる。`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の
 fallback で worktree の hook が起動された場合である。worktree の HEAD は作業の branch なので、照らすと
 すべての `gh` の書き込みが止まる。差分の hook が効いてしまうという別の問題であり、この Issue の対象外とする。
 
 **判定は字句だけで行う。**`gh` の呼び出しの拾い方と、拾えない形（`sh -c` の内側、1行の `$(...)`
-など）は `command_line.py` と CONTRIBUTING の「取り切れていないもの」が持つ。
+など）は `command_line.py` の docstring が持つ。
 
 **git は、受け継いだ読み先の環境変数（`GIT_DIR`、`GIT_WORK_TREE`、`GIT_INDEX_FILE` など。一覧は
 `GIT_LOCATION_ENV`）を消して呼ぶ。**残すと、`git -C` で上の checkout を指しても別の repository を読み、
@@ -62,18 +77,21 @@ fallback で worktree の hook が起動された場合である。worktree の 
 
 **照らす途中の失敗で通さない。**git の呼び出しは合わせて `GIT_BUDGET_SECONDS` の中に収め、
 `.claude/settings.json` の timeout（30秒）より先に終える。timeout や git の失敗は「照らせない」として
-ask にし、理由に git の失敗の文を出す。予想しない例外（書き込みの組を借りる module の import の失敗を
-含む）は exit 2 で止める。
+ask にし、理由に git の失敗の文を出す。そろえ方を決める途中で git が失敗したときは、branch の状態を
+推して書かず、そろえ方を決められなかったと書く。予想しない例外（書き込みの組を借りる module の import
+の失敗を含む）は exit 2 で止める。
 
 **解除の環境変数は持たない。**止まったら、上の checkout を `origin/develop` にそろえる。
 上の checkout が `develop` の branch にあり、HEAD が `origin/develop` の祖先のときだけ、理由の文に
 `git -C <上の checkout> merge --ff-only origin/develop` を示す。進んでいる場合や別の branch に
 ある場合は、fast-forward では直らないか、別の branch を動かしてしまうので、command を示さず
-PM に知らせるよう書く。この hook は上の checkout を自動では進めない。
+PM に知らせるよう書く。示す command の path は `shlex.quote` で引用する。この hook は上の checkout を
+自動では進めない。
 """
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -86,6 +104,8 @@ import hook_input
 CHECKOUT_ROOT = Path(__file__).resolve().parent.parent.parent
 TRUNK = "origin/develop"
 TRUNK_BRANCH = "develop"
+# 同じ command の中にあれば ask にする、`git` の引数の語（#986）。option は読み解かない。
+FETCH_WORDS = frozenset({"fetch", "pull", "remote", "push"})
 # git の呼び出しの合計の上限（秒）。settings.json の timeout（30秒）より短くする。
 GIT_BUDGET_SECONDS = 15
 # git の読み先（repository・作業ツリー・index・object・ref・設定）を変える環境変数。hook の process が
@@ -189,10 +209,11 @@ def _remedy(head, trunk, git):
         branch = git.run("symbolic-ref", "--quiet", "--short", "HEAD", check=False)
         behind = git.run("merge-base", "--is-ancestor", head, trunk, check=False) is not None
     except GitError as error:
-        branch, behind = None, False
-        why += f"（そろえ方を決められなかった：{error}）"
+        how = f"そろえ方を決められなかった（{error}）。手で戻さず、止まって PM に知らせる。"
+        return where + why + how + "（#877）"
     if branch == TRUNK_BRANCH and behind:
-        how = (f"上の checkout を進めてから再実行する（`git -C {CHECKOUT_ROOT} merge --ff-only {TRUNK}`）。"
+        root = shlex.quote(str(CHECKOUT_ROOT))
+        how = (f"上の checkout を進めてから再実行する（`git -C {root} merge --ff-only {TRUNK}`）。"
                "進められないときは止まって PM に知らせる。")
     else:
         state = (f"`{branch}` の branch にある" if branch and branch != TRUNK_BRANCH
@@ -213,6 +234,11 @@ def _gh_calls(command):
     write = any(command_line.gh_misplaced_option_hides(args, writes)
                 or command_line.gh_command_head(args) in writes for args in calls)
     return True, write
+
+
+def _fetches(command):
+    """同じ command の中に、`FETCH_WORDS` の語を含む `git` の呼び出しがあるかを返す。"""
+    return any(FETCH_WORDS.intersection(args) for args in command_line.invocations(command, "git"))
 
 
 def _main():
@@ -236,6 +262,10 @@ def _main():
             f"（{error}）。照らせないまま gh を通さないので確認する（#877）。",
         )
     if state in ("same", "worktree"):
+        if _fetches(command):
+            _decide("ask", "同じ command の中で git の fetch（`fetch`・`pull`・`remote`・`push` の語）と gh を続けると、"
+                    "この hook は fetch の前の `origin/develop` で照らすので、fetch で進んだ分を見落とす。"
+                    "fetch と gh を別の Bash の呼び出しに分ける（#986）。")
         return 0
     remedy = _remedy(head, trunk, git)
     if write:

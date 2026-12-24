@@ -24,6 +24,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 **checkout系は強制optionだけではない。**pathを指した`git restore <path>`や
 `git checkout -- <path>`、hunk単位の`-p`も、そのpathの変更を捨てる。
 **強制optionが無ければ見ない、ではない。**
+`git stash drop`／`git stash clear`／`git rm -f`／`git worktree remove --force`／
+`git checkout-index -f`も未commitの変更を失いうるが、対象にしていない。
 
 **working treeが汚れていなければ通す**（#325の「working treeが汚れていない場合の
 扱いを決め、記録する」への決定である）。失うものが無い呼び出しまで毎回askすると、
@@ -44,7 +46,7 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 
 **判定は字句と`git status`だけで行う。**shellの意味論は再現しない。
 `command_line.py`が取れない範囲（alias、`xargs`経由等）はここでも取れない。
-**取り切れていない形はCONTRIBUTINGの「取り切れていないもの」にある。**
+`cd`で移動した先のpathも取れない（`_is_clean_tree`）。
 
 **`git status`には`--no-optional-locks`を付ける。**素の`git status`は既定で
 indexをrefreshし、`.git/index`を書く（2026-09-16実測。mtimeを変えたfileがある
@@ -86,6 +88,7 @@ _started = None
 # `deskcat-preflight` skillが「`git status`が汚れていたら`git restore`」と
 # 指示している経路そのものである。**この経路を止めると、push前の手順が回らない。**
 # **広げない。**ここへ入れた分だけ、この検査は効かなくなる。
+# pathを取らない形（`git reset --hard`）では効かず、このfileだけが汚れていてもaskになる。
 GENERATED_PATHS = ("pages/assets-manifest.json",)
 
 # 作業treeを上書きする強制option。`git switch`の`--force`は`--discard-changes`の
@@ -115,8 +118,7 @@ PATHSPEC_FROM_FILE = "--pathspec-from-file"
 
 # helpの表示だけを求める呼び出し。**何も捨てない。**既存hookと同じ扱いに揃える。
 # **位置は見ない。**引数のどこかに`-h`という語があれば検査ごと飛ばす
-# （`gh_metadata_guard.py`と同じ性質であり、CONTRIBUTINGの「取り切れていないもの」が
-# 既に持っている。**字句だけで値と区別する手立てが無い。**）
+# （**字句だけで値と区別する手立てが無い。**）
 HELP_OPTIONS = ("--help", "-h")
 
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
@@ -337,7 +339,7 @@ def _is_clean_tree(prefix, paths):
 
     **それでも、pathspecはhookのcwdからの相対で解決される。**
     `cd other && git restore x`のようにcommandの中で移動した場合、ここで見るpathは
-    実際の対象と違う。**取り切れていないものとしてCONTRIBUTINGに書いてある。**
+    実際の対象と違う。**別のtreeを見て「汚れていない」と読みうる。**
     """
     arguments = list(prefix) + [
         "--no-optional-locks", "status", "--porcelain", "--untracked-files=no",

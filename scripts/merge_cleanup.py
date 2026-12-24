@@ -9,10 +9,20 @@ hookがそのcommandを見る。
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
 - mergeされていれば、次のcommandを順に表示する。1〜4は`&&`でつなぎ、落ちた所で止まる。
   途中で落ちたら、残りのcommandを手で続ける。
-  1. Issueの作業リストの項目を1つチェックする（`gh issue edit --body-file`）
+  1. Issueの作業リストの、PRが埋める項目をすべてチェックし、行の末に`（PR #N、mergeのSHAの8桁）`を足す（`gh issue edit --body-file`）
   2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
-  3. 済んだことのコメント（`gh issue comment --body-file`）
+  3. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）
   4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
+- 埋める項目は、PRの本文の「作業リストの項目」の節の行で読む。節の空でない行は、どれも次の形と全体で一致しなければならない：
+  `- #N の作業リスト ID`（`- `・`* `は省ける）。後ろに付けてよいのは、`#`と括弧を含まない閉じた`（…）`1つと`。`だけ。
+  IDは半角の英数字で、`-`・`.`の後には漢字も置ける。形の外として許すのは、空の行（閉じたHTMLのコメントだけの行を含む）と、
+  `Issueなし：`で始まる行だけである。ほかの行（説明の文、別のrepoの名指し、全角の数字、code fence）があれば、何も書かずに止める。
+  同じ形で別のIssueを指す行は、引いているだけとして最後に並べ、チェックしない。
+  名指しが無いとき、名指した行が未チェックで1行だけ無いとき、節の中のcode fenceの中の`<!--`・`-->`と、節の中で閉じていない`<!--`でも止める。
+  節の外のコメントとcode fenceは、fenceの中の見出しを読まないことのほかは見ない。
+- 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
+- baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と3を出さない。
+- 上のcheckoutは`develop`に置くので、baseが`develop`でなければ4を出さない。
 """
 
 import argparse
@@ -24,9 +34,17 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from issue_checklist import _UNCHECKED_RE  # noqa: E402  行の読み方をissue_checklist.pyとそろえる
+
 TIMEOUT = 60
 REPO = "wachi-yoshitaka-11-dev/deskcat"
 JST = timezone(timedelta(hours=9))
+WORK_LIST_WORD = "作業リスト"
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")  # 見出しの読み方はhookの受け入れ条件の節と同じ
+LINE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$")
+FENCE = re.compile(r"^[ \t>]*(`{3,}(?=[^`]*$)|~{3,})(.*)$")  # `のfenceはinfo stringに`を含まない（CommonMark）
 
 
 class CleanupError(Exception):
@@ -51,17 +69,144 @@ def _gh_json(arguments):
         raise CleanupError(f"gh の応答を読めない: {error}") from error
 
 
-def check_item(body, item):
-    """作業リストの項目`item`の未チェックの行を1つだけチェックした本文を返す。
+def _work_list_lines(lines):
+    """作業リストの節の中の未チェックの行を、(行の番号, 箱の終わりの位置)で返す。
 
-    0行か2行以上なら止める。改行の種類と他の行は変えない。
+    節は「作業リスト」を含む見出し（`##`〜`######`）から、次の同じかそれより上の階層の見出しまで。
+    code fenceの中の見出しと行は読まない（bashのコメントの`#`を見出しと読まない）。
     """
-    pattern = re.compile(r"^([ \t]*[-*+][ \t]+)\[ \]([ \t]+" + re.escape(item) + r"(?:[.)．：:]|[ \t]|\r?$))",
-                         re.MULTILINE)
-    found = pattern.findall(body)
-    if len(found) != 1:
-        raise CleanupError(f"未チェックの作業リストの項目 {item} が {len(found)} 行ある（1行のときだけ進める）")
-    return pattern.sub(r"\1[x]\2", body, count=1)
+    found, section_level, fence = [], None, None
+    for index, line in enumerate(lines):
+        mark = FENCE.match(line.rstrip("\r\n"))
+        if mark and fence is None:
+            fence = mark.group(1)
+            continue
+        if fence is not None:
+            if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence) \
+                    and not mark.group(2).strip():
+                fence = None
+            continue
+        heading = HEADING.match(line.rstrip("\r\n"))
+        if heading:
+            level = len(heading.group(1))
+            if section_level is not None and level <= section_level:
+                section_level = None
+            if section_level is None and level >= 2 and WORK_LIST_WORD in heading.group(2):
+                section_level = level
+            continue
+        box = _UNCHECKED_RE.match(line) if section_level is not None else None
+        if box:
+            found.append((index, box.end()))
+    return found
+
+
+def check_items(body, items, mark=""):
+    """作業リストの項目`items`の未チェックの行をそれぞれ1つずつチェックし、行の末に`mark`を足した本文を返す。
+
+    どれかが0行か2行以上なら、全部を挙げて止める（何もチェックしない）。改行の種類と他の行は変えない。
+    """
+    lines, found, errors = LINE.findall(body), _work_list_lines(LINE.findall(body)), []
+    hits = []
+    for item in items:
+        name = re.compile(r"[ \t]+" + re.escape(item) + r"[.)．：:]?(?:[ \t]|\r?\n?$)")  # 2は2.1・2．1・2:1に当たらない
+        rows = [(index, end) for index, end in found if name.match(lines[index], end)]
+        if len(rows) != 1:
+            errors.append(f"{item}（{len(rows)} 行）")
+        hits.extend(rows[:1])
+    if errors:
+        raise CleanupError("作業リストの節で、未チェックの行が1行でない項目：" + "、".join(errors) + "（どれも1行のときだけ進める）")
+    for index, end in hits:
+        line = lines[index]
+        text = line.rstrip("\r\n")
+        rest = text[end - 1:].rstrip() + mark if mark else text[end - 1:]
+        lines[index] = text[:end - 2] + "x" + rest + line[len(text):]
+    return "".join(lines)
+
+
+ITEM_LINE = re.compile(r"(?:[-*][ \t]+)?#(\d+)[ \t]*の[ \t]*作業リスト[ \t]*"
+                       r"([0-9A-Za-z]+(?:[-.][0-9A-Za-z\u4e00-\u9fff]+)*)(?:[ \t]*（[^（）()#\r\n]*）)?。?[ \t]*")
+LINE_FORM = ("行の形：「- #N の作業リスト ID」。後ろに付けてよいのは、# と括弧を含まない閉じた（…）1つと「。」だけ。"
+             "説明は節の外に書く。例：「- #1060 の作業リスト 8b-2b（message.rs を除く）」を1行に1つ")
+SECTION_WORD = "作業リストの項目"
+
+
+def _fence_step(line, fence):
+    """fenceの外ならfenceを開く字（無ければNone）、中なら閉じた後の状態を返す。返り値の2つ目はfenceの行か。"""
+    mark = FENCE.match(line)
+    if fence is None:
+        return (mark.group(1), True) if mark else (None, False)
+    closes = mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence) and not mark.group(2).strip()
+    return (None if closes else fence), True
+
+
+def _pr_item_section(body):
+    """PRの本文の「作業リストの項目」の節の行を、閉じたHTMLのコメントを除いて返す。見出しは除く。節が無ければNone。
+
+    節の外は、code fenceの中の見出しを読まないことだけを見る。節の中では、code fenceの行をNoneにし、
+    fenceの中の`<!--`・`-->`と、閉じていない`<!--`は、読み切れないので止める。
+    """
+    kept, level, fence, comment = [], None, None, False
+    for number, line in enumerate(body.splitlines(), 1):
+        if level is None:
+            fence, fenced = _fence_step(line, fence)
+            heading = None if fenced or fence is not None else HEADING.match(line)
+            if heading and SECTION_WORD in heading.group(2):
+                level = len(heading.group(1))
+            continue
+        if comment:
+            if "-->" not in line:
+                kept.append("")  # 閉じたコメントの中の行
+                continue
+            line, comment = line.split("-->", 1)[1], False
+        else:
+            opened = fence is None
+            fence, fenced = _fence_step(line, fence)
+            if fenced:
+                if "<!--" in line or "-->" in line:
+                    raise CleanupError(f"PR の本文の {number} 行目：code fence の中に <!-- か --> がある（読み切れない）")
+                kept.append(None)  # fenceの行は読まない。Noneで印を付ける
+                continue
+            heading = HEADING.match(line) if opened else None
+            if heading and len(heading.group(1)) <= level:
+                break
+        line = re.sub(r"<!--.*?-->", "", line)
+        if "<!--" in line:
+            line, comment = line.split("<!--", 1)[0], True
+        if not HEADING.match(line):
+            kept.append(line)
+    if comment:
+        raise CleanupError("「作業リストの項目」の節に、閉じていない <!-- がある（読み切れない）")
+    return None if level is None else kept
+
+
+def named_items(pr_body, issue):
+    """PRの本文が埋めるIssue`issue`の項目と、別のIssueを引いているだけの行を(項目, [(Issue, 行)])で返す。
+
+    節の空でない行が1つでも形に合わなければ止める。別のIssueの行も同じ形を求め、チェックしない。
+    """
+    lines = _pr_item_section(pr_body)
+    if lines is None:
+        raise CleanupError(f"PR の本文に「{SECTION_WORD}」の節が無い。{LINE_FORM}")
+    fills, cited, errors = [], [], []
+    for line in lines:
+        if line is None:
+            errors.append("節の中の code fence")
+            continue
+        text = line.strip()
+        if not text or text.startswith("Issueなし："):
+            continue
+        item = ITEM_LINE.fullmatch(text)
+        if item is None:
+            errors.append(f"「{text[:40]}」")
+        elif int(item.group(1)) != issue:
+            cited.append((int(item.group(1)), text))
+        elif item.group(2) not in fills:
+            fills.append(item.group(2))
+    if errors:
+        raise CleanupError("「作業リストの項目」の節に、形に合わない行がある：" + "、".join(errors) + f"。{LINE_FORM}")
+    if not fills:
+        raise CleanupError(f"「作業リストの項目」の節に、#{issue} の作業リストの名指しが無い。{LINE_FORM}")
+    return fills, cited
 
 
 def top_checkout():
@@ -91,13 +236,17 @@ def paths(out, number):
 
 
 def cleanup_commands(pr, issue, out, top):
+    """`issue`が`None`ならIssueの本文とコメントを出さない。baseが`develop`でなければffを出さない。"""
     q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"]).items()}
     git = f"git -C {q(top)}"
-    remote = " &&\n".join([
+    apply = f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}"
+    remote = " &&\n".join([apply] if issue is None else [
         f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
-        f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}",
+        apply,
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
     ])
+    if pr["baseRefName"] != "develop":
+        return remote
     return remote + " &&\n" + (
         f"{{ {git} diff --quiet HEAD -- && test \"$({git} branch --show-current)\" = {q(pr['baseRefName'])}"
         f" && {git} fetch origin {q(pr['baseRefName'])} && {git} merge --ff-only FETCH_HEAD"
@@ -111,45 +260,65 @@ def _positive_int(text):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。")
+    parser = argparse.ArgumentParser(
+        description="merge の後の片付けの command を表示する（GitHubへ書き込まない）。",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="例：python3 scripts/merge_cleanup.py 1085 1078 --rest 残り無し --out scratchpadのpath\n"
+               "項目は渡さない。PR の本文の「作業リストの項目」から読む。")
     parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
-    parser.add_argument("issue", type=_positive_int, help="Issueの番号")
-    parser.add_argument("item", help="作業リストの項目（例：3、1b、2c-5）")
+    parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
+    parser.add_argument("--rest", help="Issueを渡すときは必須。このmergeの後もIssueにまだ残っていること"
+                        "（CONTRIBUTINGの「IssueをcloseしないPull Request」）を作業者が書いて渡す。"
+                        "字はそのまま「まだ残っていること：」の後ろに入る。残りが無ければ「残り無し」とだけ渡す")
     parser.add_argument("--out", required=True, type=Path, help="本文とplanを置くdir（scratchpad）")
-    arguments = parser.parse_args(argv)
+    arguments = parser.parse_intermixed_args(argv)
+    if (arguments.issue is None) != (arguments.rest is None) or (arguments.rest is not None and not arguments.rest.strip()):
+        parser.error("Issue を渡すときは --rest にまだ残っていること（無ければ「残り無し」）を渡す。Issue を省くときは --rest も省く")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
 
     try:
         pr = _gh_json(["pr", "view", str(arguments.pr), "--repo", REPO, "--json",
-                       "number,state,mergedAt,mergeCommit,headRefOid,title,baseRefName"])
+                       "number,state,mergedAt,mergeCommit,headRefOid,title,baseRefName,body"])
         if pr["state"] == "OPEN":
             print("まだ merge されていない。次は表示だけで、打たない：\n")
             print(merge_commands(pr))
             return 1
         if pr["state"] != "MERGED":
             raise CleanupError(f"PR #{pr['number']} は {pr['state']}（merge されていない）")
-        body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
-        new_body = check_item(body, arguments.item)
-        top = top_checkout()
+        if arguments.issue is None and pr["baseRefName"] != "main":
+            raise CleanupError("base が main でない PR では、Issue を渡す")
+        if arguments.issue is not None:
+            body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
+            items, cited = named_items(pr["body"], arguments.issue)
+            new_body = check_items(body, items, f"（PR #{pr['number']}、{pr['mergeCommit']['oid'][:8]}）")
+        top = top_checkout() if pr["baseRefName"] == "develop" else None
     except (CleanupError, KeyError, TypeError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    out = arguments.out
+    out = arguments.out.resolve()  # 表示したcommandをrepoの根で走らせても同じfileを指す
     out.mkdir(parents=True, exist_ok=True)
     merged = f"{pr['mergeCommit']['oid']}、{jst_date(pr['mergedAt'])}"
     f = paths(out, pr["number"])
-    f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
-    f["comment"].write_text(
-        f"作業リスト {arguments.item} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n",
-        encoding="utf-8")
+    if arguments.issue is not None:
+        f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
+        rest = arguments.rest
+        left = "残り無し。" if rest == "残り無し" else f"まだ残っていること：{rest}"
+        f["comment"].write_text(
+            f"作業リスト {'、'.join(items)} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n\n"
+            f"{left}\n", encoding="utf-8")
     plan = {"repo": REPO, "kind": "pr", "number": pr["number"],
             "source": f"https://github.com/{REPO}/pull/{pr['number']}",
             "expected": {"Target date": "@closed"}}
     f["plan"].write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if arguments.issue is not None:
+        print(f"#{arguments.issue} の作業リストでチェックする項目：{'、'.join(items)}")
     print(f"PR #{pr['number']} は merge 済み（{merged}）。中身を確かめて、repo の根で次を順に走らせる：\n")
     print(cleanup_commands(pr, arguments.issue, out, top))
+    if arguments.issue is not None:
+        print("\n引いているだけの行（チェックしない。その Issue の片付けは、Issue ごとに走らせる）："
+              + ("".join(f"\n#{number}：{text}" for number, text in cited) if cited else "無し"))
     return 0
 
 

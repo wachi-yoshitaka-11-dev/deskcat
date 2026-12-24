@@ -57,6 +57,7 @@ sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
 
 import gh_metadata_guard as guard  # noqa: E402
 import coderabbit_gate  # noqa: E402
+import top_checkout_guard  # noqa: E402
 
 
 
@@ -465,6 +466,16 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDenied(command, contains=reason)
 
+    def test_help_as_an_option_value_does_not_skip_the_create_checks(self):
+        """値を取る option の直後の `--help`／`-h` で、作成の検査（1・2・4）が抜けない（#977）。"""
+        for command in (
+            "gh issue create --title --help",
+            "gh pr create --title -h",
+            "gh issue create -t --help",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied(command, contains="--project")
+
     def test_help_is_matched_only_as_a_whole_word(self):
         """`-h`の連結判定をしない。`-help`や`-hello`をhelpと読まない。
 
@@ -660,8 +671,127 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         decision = json.loads(result.stdout.decode("utf-8"))
         self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
-        # 引用符が閉じていないcommandは、shell自身が落とす。ここで二重に報告しない。
-        self.assertAllowed('gh pr create --title "閉じていない')
+        # shlex が読めない段は、gh かを判定できないので ask にする（#983）。
+        code, output = _invoke(GH_GUARD, 'gh pr create --title "閉じていない')
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+
+    # --- #852: `gh api`の書き込みかもしれない呼び出しは ask にする ---
+
+    def _decision(self, command, environment=None, script=GH_GUARD):
+        code, output = _invoke(script, command, environment=environment)
+        self.assertEqual(code, 0, command)
+        return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
+
+    def test_api_write_asks(self):
+        """**REST の書き込みと、GraphQL の mutation か本文を読めない形を ask にする**（#852）。"""
+        for command in (
+            "gh api -X PUT repos/o/r/pulls/7/merge",
+            "gh api --method=PATCH repos/o/r/issues/7",
+            "gh api repos/o/r/issues/7/comments -f body=x",
+            "gh api repos/o/r/issues -F title=x",
+            "gh api repos/o/r/issues --raw-field body=x",
+            "gh api repos/o/r/issues --field=title=x",
+            "gh api repos/o/r/issues --input body.json",
+            "gh api -X GET repos/o/r/issues --input=-",
+            "gh api -X GET -X POST repos/o/r/issues",
+            "gh -R o/r api -F a=b repos/o/r/issues",
+            # 宛先は見分けない。`mutation`の字と`@`の値は、method の判定より前に見る。
+            "gh api repos/o/r/issues -f title=x -q graphql",
+            "gh api -f query='query { x }' graphql",
+            "gh api -X GET graphql -f query='mutation { x }'",
+            "gh api -X GET /graphql -F query=@q.graphql",
+            "gh api --method=GET graphql?x=1 -f query='mutation { x }'",
+            "gh api -X GET repos/o/r/issues -F body=@-",
+            # `api`の直後の`graphql`でも、`mutation`の字か`@`の値があれば ask。
+            "gh api graphql -f query='mutation { x }'",
+            "gh api graphql -F query=@q.graphql",
+            # `api`の直後でない`graphql`の読む query は、通す側に当たらず、field があるので ask。
+            "gh api /graphql -f query='query { viewer { login } }'",
+            "gh api graphql -f query='mutation { x }'",
+            "gh api graphql -f query='query { x }' -f m='mutation { y }'",
+            "gh api graphql -F query=@q.graphql",
+            "gh api graphql -F query=@-",
+            "gh api graphql --input q.json",
+            # 読む query に`mutation`の字があっても ask になる（止める側）。
+            "gh api graphql -f query='query { x(mutation: 1) }'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+                self.assertEqual(
+                    self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+
+    def test_api_unreadable_args_ask(self):
+        """**hook が読み切れない引数は ask にする**（#852）。基準は coderabbit_gate と同じ。"""
+        for command in (
+            "gh api repos/o/r/issues/7 $M",
+            "gh api repos/o/r/issues/7 -X \"$M\"",
+            "gh api repos/o/r/issues/7 `echo -XPATCH`",
+            "gh api -XPATCH repos/o/r/issues/7",
+            "gh api -iXGET repos/o/r/issues -f title=x",
+            # 値を取る option の値の位置の method は、method として信じない。
+            "gh api repos/o/r/issues -t -XGET -f title=x",
+            "gh api repos/o/r/issues -t -X GET -f title=x",
+            "gh api repos/o/r/issues --jq --method=GET -f title=x",
+            "gh api graphql -f query=\"mut\\\nation { x }\"",
+            "gh api repos/o/r/issues -X GET \"--met\\\nhod=POST\"",
+            "gh api graphql -f query='query($n: Int!) { x(n: $n) }' -F n=1",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+
+    def test_api_hidden_behind_misplaced_option_asks(self):
+        """**`api`が読めない option の陰にある形も ask にする**（#852）。"""
+        for command in (
+            "gh --method POST api repos/o/r/issues",
+            "gh -Ro/r api repos/o/r/issues",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+
+    def test_api_read_is_allowed(self):
+        """書き込みでないと読める`gh api`は通す（#852）。"""
+        for command in (
+            "gh api repos/o/r/pulls/7",
+            "gh api --paginate repos/o/r/pulls/7/files --jq '.[].filename'",
+            "gh api repos/{owner}/{repo}/pulls -q '.[] | .number'",
+            "gh api -X GET repos/o/r/issues -f state=open",
+            "gh api repos/o/r/issues --method=GET -F per_page=100",
+            "gh api -X GET graphql -f query='query { viewer { login } }'",
+            "gh api graphql -f query='query { viewer { login } }'",
+            "gh api graphql --paginate -f query='query { x }' -F n=3",
+            "gh api -X GET repos/o/r/issues -f q=a@b",
+            "gh api --help",
+            "gh api repos/o/r/issues --jq '.[] | select(.title | test(\"\\\\d\"))'",
+            "gh issue list --search api",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+
+    def test_api_ask_does_not_weaken_a_later_deny(self):
+        """**`gh api`の ask を先に返さない。**同じ command の deny を ask へ弱めない（#852）。"""
+        self.assertEqual(self._decision("gh api -X PUT repos/o/r/x && gh pr merge 7"), "deny")
+
+    def test_api_asks_when_coderabbit_gate_cannot_be_read(self):
+        """**coderabbit_gate が無いか壊れていれば、`gh api`を ask にする。**黙って通さない（#852）。
+
+        読む`gh api`でも ask になる。`gh api`を含まない command は、coderabbit_gate を読まずに検査する。
+        """
+        for broken in (None, "これは python ではない(\n"):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as root:
+                scripts = Path(root) / "scripts"
+                shutil.copytree(SCRIPTS_ROOT / "hooks", scripts / "hooks",
+                                ignore=shutil.ignore_patterns("__pycache__"))
+                shutil.copy(SCRIPTS_ROOT / "review_coverage.py", scripts / "review_coverage.py")
+                gate = scripts / "hooks" / "coderabbit_gate.py"
+                if broken is None:
+                    gate.unlink()
+                else:
+                    gate.write_text(broken, encoding="utf-8")
+                guard_copy = str(scripts / "hooks" / "gh_metadata_guard.py")
+                self.assertEqual(
+                    self._decision("gh api repos/o/r/pulls/7", script=guard_copy), "ask")
+                self.assertIsNone(self._decision("gh pr view 7", script=guard_copy))
 
     # --- 決定3: `--body`系の本文がtemplateの節を欠いていないかの検査 ---
 
@@ -931,7 +1061,8 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         self.assertDenied(self._pr(["firmware/esp32/src/a.rs"], **commits), "Review skipped")
 
     def test_gh_failure_is_denied(self):
-        self.assertDenied({"fail": True}, "確認できないまま通さない")
+        # 「確認できないまま通さない」は範囲の検査も出す。CodeRabbit の検査だけが出す文で見る（#977）。
+        self.assertDenied({"fail": True}, self.UNVERIFIABLE)
 
     def test_skip_environment_does_not_disable_this_check(self):
         """解除の手段を足さない。`DESKCAT_SKIP_GH_GUARD=1`でも止まる。"""
@@ -1150,7 +1281,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
             hook["timeout"]
             for group in settings["hooks"]["PreToolUse"]
             for hook in group["hooks"]
-            if "scripts/hooks/gh_metadata_guard.py" in hook.get("command", "")
+            if '"$W" pre gh_metadata_guard;' in hook.get("command", "")
         ]
         self.assertEqual(len(timeouts), 1, timeouts)
         return timeouts[0]
@@ -1291,6 +1422,9 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
     """受け入れ条件に未チェックが残るIssueをcloseさせない。"""
 
     CLOSE = "gh issue close 9"
+    # close と item-edit の検査だけが出す文（`_unverifiable_close`）。「確認できないまま通さない」は
+    # merge の前の検査も出すので、そちらで見ない（#977）。
+    UNVERIFIABLE = "受け入れ条件を満たしているかを確認できなかった"
     DONE_EDIT = ("gh project item-edit --id PVTI_x --project-id P --field-id F"
                  " --single-select-option-id 98236657")
     OPEN_BODY = "## 背景\nb\n\n## 受け入れ条件\n\n- [x] 済み\n- [ ] 残り1\n- [ ]\n\n## 検証\n- [ ] 範囲外\n"
@@ -1439,13 +1573,13 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
     def test_gh_failure_is_denied(self):
         for command in (self.CLOSE, self.DONE_EDIT):
             with self.subTest(command=command):
-                self.assertDenied({"fail": True}, command, "確認できないまま通さない")
+                self.assertDenied({"fail": True}, command, self.UNVERIFIABLE)
 
     def test_unreadable_responses_are_denied(self):
-        self.assertDenied({"issue": {"number": 9}}, self.CLOSE, "確認できないまま通さない")
-        self.assertDenied({"item": None}, self.DONE_EDIT, "確認できないまま通さない")
+        self.assertDenied({"issue": {"number": 9}}, self.CLOSE, self.UNVERIFIABLE)
+        self.assertDenied({"item": None}, self.DONE_EDIT, self.UNVERIFIABLE)
         self.assertDenied(
-            {"item": {"content": None}}, self.DONE_EDIT, "確認できないまま通さない"
+            {"item": {"content": None}}, self.DONE_EDIT, self.UNVERIFIABLE
         )
 
     def test_unexpected_error_in_the_close_checks_blocks(self):
@@ -1501,8 +1635,27 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
                 )
 
     def test_help_is_not_checked(self):
-        self.assertAllowed({"fail": True}, "gh issue close --help")
-        self.assertAllowed({"fail": True}, self.DONE_EDIT + " --help")
+        for command in (
+            "gh issue close --help",
+            "gh issue close -h",
+            "gh issue close 9 --help",
+            self.DONE_EDIT + " --help",
+            "gh project item-edit -h",
+        ):
+            with self.subTest(command=command):
+                self.assertAllowed({"fail": True}, command)
+
+    def test_help_as_an_option_value_is_checked(self):
+        """値を取る option の直後の `--help`／`-h` で、close と item-edit の検査が抜けない（#977）。"""
+        for command in (
+            "gh issue close 9 --comment --help",
+            "gh issue close 9 -c -h",
+            self.DONE_EDIT + " --text --help",
+            "gh project item-edit --id --help --project-id P --field-id F"
+            " --single-select-option-id 98236657",
+        ):
+            with self.subTest(command=command):
+                self.assertDenied({"fail": True}, command, self.UNVERIFIABLE)
 
 
 class BranchBaseGuardTests(unittest.TestCase):
@@ -1774,7 +1927,10 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertIsNone(output)
 
     def test_without_gh_nothing_is_checked(self):
-        """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。"""
+        """gh の呼び出しが無ければ、遅れていても止めない。heredoc の body の gh も呼び出しではない。
+
+        guard が走れたときの話である。guard が無いか走れないときは、起動の行がすべての Bash に ask を返す。
+        """
         self._top_at(self.old)
         for command in (
             "git status",
@@ -1829,7 +1985,10 @@ class TopCheckoutGuardTests(unittest.TestCase):
                 self.assertIn(self.old[:12], _reason(output))
 
     def test_hook_in_linked_worktree_is_not_checked(self):
-        """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。"""
+        """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。
+
+        同じ command の git の fetch は、照らさなくても ask にする（docstring の5）。
+        """
         self._top_at("trunk")
         shutil.copytree(Path(self.top) / "scripts", Path(self.work) / "scripts",
                         ignore=shutil.ignore_patterns("__pycache__"))
@@ -1838,11 +1997,177 @@ class TopCheckoutGuardTests(unittest.TestCase):
 
     def test_registered_in_settings(self):
         """`.claude/settings.json` の Bash の PreToolUse に登録してある。"""
+        self.assertTrue(self._launch_line())
+
+    def _launch_line(self, script="top_checkout_guard.py"):
         settings = json.loads(
             (REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
         commands = [hook["command"] for entry in settings["hooks"]["PreToolUse"]
-                    if entry["matcher"] == "Bash" for hook in entry["hooks"]]
-        self.assertTrue(any("scripts/hooks/top_checkout_guard.py" in c for c in commands))
+                    if entry["matcher"] == "Bash" for hook in entry["hooks"]
+                    if f"scripts/hooks/{script}" in hook["command"]]
+        self.assertEqual(len(commands), 1)
+        return commands[0]
+
+    def _launch(self, project_dir, cwd, command="gh pr view 5", script="top_checkout_guard.py",
+                path=None):
+        """settings の起動の行を bash で走らせ、`(exit code, 標準出力)` を返す。"""
+        env = {key: value for key, value in os.environ.items()
+               if key != "CLAUDE_PROJECT_DIR" and not key.startswith("GIT_")}
+        if project_dir is not None:
+            env["CLAUDE_PROJECT_DIR"] = project_dir
+        if path is not None:
+            env["PATH"] = path
+        env["GIT_CEILING_DIRECTORIES"] = self.directory
+        result = subprocess.run(
+            [shutil.which("bash"), "-c", self._launch_line(script)], cwd=cwd, env=env,
+            input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
+            capture_output=True, text=True, encoding="utf-8", timeout=60,
+        )
+        return result.returncode, result.stdout.strip()
+
+    def _without_python(self):
+        """git だけを置いた PATH。python3 が無い端末を作る。"""
+        bin_dir = Path(self.directory) / "gitonly"
+        bin_dir.mkdir(exist_ok=True)
+        if not (bin_dir / "git").exists():
+            (bin_dir / "git").symlink_to(shutil.which("git"))
+        return str(bin_dir)
+
+    def test_launch_line_runs_guard_when_present(self):
+        """上の checkout に guard があれば、その判定をそのまま返す（#986）。"""
+        self._top_at("trunk")
+        self.assertEqual(self._launch(self.top, self.work), (0, ""))
+        self._top_at(self.old)
+        code, output = self._launch(self.top, self.work, "gh pr merge 5")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    LAUNCH_COMMANDS = ("gh pr merge 5", "git status", "git -C top merge --ff-only origin/develop",
+                       '"g"h pr merge 5')
+
+    def assertLaunchAsks(self, result):
+        code, output = result
+        self.assertEqual(code, 0)
+        decision = json.loads(output)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "ask")
+        self.assertIn("top_checkout_guard.py", decision["permissionDecisionReason"])
+        self.assertIn("origin/develop にそろえて", decision["permissionDecisionReason"])
+        self.assertIn("PM に知らせる", decision["permissionDecisionReason"])
+        self.assertNotIn("merge --ff-only", decision["permissionDecisionReason"])
+
+    def test_launch_line_asks_when_guard_unavailable(self):
+        """guard が無い、`$R` が空、python3 が無いときは、command を読まずに ask を返す（#986）。
+
+        #984 より前の branch に切り替えた上の checkout、`$CLAUDE_PROJECT_DIR` が無く git も失敗する
+        （作業ツリーの外の cwd）場合、python3 の無い PATH。gh の有無で分けない。
+        """
+        bare = str(Path(self.directory) / "bare")
+        os.mkdir(bare)
+        self._top_at("trunk")
+        for name, project_dir, cwd, path in (
+            ("guard の無い上の checkout", bare, bare, None),
+            ("git が失敗する", None, bare, None),
+            ("python3 が無い", self.top, self.work, self._without_python()),
+        ):
+            for command in self.LAUNCH_COMMANDS:
+                with self.subTest(case=name, command=command):
+                    self.assertLaunchAsks(self._launch(project_dir, cwd, command, path=path))
+
+    def test_publication_line_blocks_first(self):
+        """`$R` が空のときと python3 が無いときは、publication guard の起動の行が exit 2 で止める（#986）。
+
+        top_checkout_guard の起動の行の ask より、こちらの exit 2 が効く。
+        """
+        bare = str(Path(self.directory) / "bare")
+        os.mkdir(bare)
+        for name, project_dir, cwd, path in (
+            ("git が失敗する", None, bare, None),
+            ("python3 が無い", self.top, self.work, self._without_python()),
+        ):
+            with self.subTest(case=name):
+                self.assertEqual(
+                    self._launch(project_dir, cwd, script="publication_guard_hook.py", path=path)[0], 2)
+
+    def test_launch_line_asks_when_guard_fails(self):
+        """guard が 0 と 2 以外で終わったら、標準出力を捨てて ask を返す（#986）。"""
+        self._top_at("trunk")
+        for body in ("raise SystemExit(1)\n", "print('{}')\nraise SystemExit(1)\n"):
+            Path(self.hook).write_text(body, encoding="utf-8")
+            for command in self.LAUNCH_COMMANDS:
+                with self.subTest(body=body, command=command):
+                    self.assertLaunchAsks(self._launch(self.top, self.work, command))
+
+    def test_launch_line_keeps_guard_block(self):
+        """guard が自分で exit 2 を返したら、gh の語が無い command でも exit 2 のまま返す（#986）。"""
+        self._top_at("trunk")
+        Path(self.hook).write_text("raise SystemExit(2)\n", encoding="utf-8")
+        for command in self.LAUNCH_COMMANDS:
+            with self.subTest(command=command):
+                self.assertEqual(self._launch(self.top, self.work, command)[0], 2)
+
+    def test_non_gh_command_returns_before_git(self):
+        """gh を含まない command は、git を呼ぶ前に 0 で抜ける（#986）。
+
+        git が失敗しても、すべての Bash が止まる経路は無い。起動の行が ask を返す故障の場合は除く
+        （dontAsk では Bash がすべて止まる）。gh を含む command は、同じ状態で照らせないとして ask になる
+        （git が実際に失敗していることの確かめ）。
+        """
+        self._top_at(self.old)
+        fake = Path(self.directory) / "fakebin"
+        fake.mkdir()
+        (fake / "git").write_text("#!/bin/sh\nexit 128\n", encoding="utf-8")
+        (fake / "git").chmod(0o755)
+        environment = {"PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"}
+        for command in ("git status", "ls"):
+            with self.subTest(command=command):
+                self.assertEqual(
+                    _invoke(self.hook, command, cwd=self.work, environment=environment), (0, None))
+        code, output = _invoke(self.hook, "gh pr view 5", cwd=self.work, environment=environment)
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertIn("照らせない", _reason(output))
+
+    def test_fetch_in_same_command_asks(self):
+        """同じ command の中で git の fetch と gh を続けると、HEAD が同じでも ask にする（#986）。
+
+        hook は fetch の前の ref で照らす。git の option は読み解かず、git の呼び出しの引数の語だけを見る
+        （#947）。
+        """
+        self._top_at("trunk")
+        for command in (
+            "git fetch origin && gh issue edit 5 --title x",
+            "git -C x pull --ff-only; gh pr merge 5",
+            "git remote update\ngh pr view 5",
+            "git push origin develop && gh pr merge 5",
+        ):
+            with self.subTest(command=command):
+                self.assertIn("fetch と gh を別の Bash", self.assertDecision(command, "ask"))
+        for command in ("git status && gh pr view 5", "git fetch origin", "echo fetch; gh pr view 5"):
+            with self.subTest(command=command):
+                self.assertAllowed(command)
+
+    def test_remedy_on_git_failure_does_not_guess_state(self):
+        """そろえ方を決める途中で git が失敗したら、detached HEAD などと推して書かない（#986）。"""
+        class FailingGit:
+            def run(self, *args, check=True):
+                raise top_checkout_guard.GitError("git symbolic-ref: 終了コード 128（壊れた）")
+
+        reason = top_checkout_guard._remedy("a" * 40, "b" * 40, FailingGit())
+        self.assertNotIn("detached", reason)
+        self.assertNotIn("merge --ff-only", reason)
+        self.assertIn("そろえ方を決められなかった", reason)
+        self.assertIn("終了コード 128", reason)
+        self.assertIn("PM に知らせる", reason)
+
+    def test_remedy_quotes_checkout_path(self):
+        """理由の文が示す `merge --ff-only` の path を引用する（#986）。空白を含む path でも別の dir を指さない。"""
+        class BehindGit:
+            def run(self, *args, check=True):
+                return "develop" if args[0] == "symbolic-ref" else ""
+
+        with mock.patch.object(top_checkout_guard, "CHECKOUT_ROOT", Path("/tmp/a b")):
+            reason = top_checkout_guard._remedy("a" * 40, "b" * 40, BehindGit())
+        self.assertIn("`git -C '/tmp/a b' merge --ff-only origin/develop`", reason)
 
 
 WORKTREE_GUARD = str(SCRIPTS_ROOT / "hooks" / "worktree_guard.py")
@@ -2318,6 +2643,19 @@ class StopClaimGuardTests(unittest.TestCase):
                     ),
                     f"証拠として数えなかった: {command}",
                 )
+
+    def test_control_flow_on_one_line_is_not_evidence(self):
+        """証拠として数える側は予約語を飛ばさず、1行の制御の中を数えない（develop と同じ。#977）。
+
+        bash が走らせない中を数えると、やっていない push や merge の主張を通す側へ倒れる。
+        """
+        sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
+        import stop_claim_guard
+
+        self.assertFalse(stop_claim_guard._gh_invocation_matches(
+            "while false ; do gh pr merge 5 --squash ; done", ("pr", "merge"), ("--auto",)))
+        self.assertFalse(stop_claim_guard._git_invocation_matches(
+            "if false ; then git push origin develop ; fi", "push", ("--dry-run", "-n")))
 
     def test_create_alias_counts_as_evidence(self):
         """gh の別名 `gh issue new` も、`issue create` の証拠として数える。
@@ -3102,8 +3440,8 @@ class CodeRabbitGateTests(unittest.TestCase):
         `segments`は引用の中を素通しし、`_review_kinds`は行ごとに見るため、
         `@coderabbitai`と`review`が別の行になる。
         **#389より前から同じである**（2026-09-14に実測）。
-        CONTRIBUTINGの「取り切れていないもの」に書いた形であり、
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
+        `command_line.segments`のdocstringに書いた形であり、
+        **直したらこのtestが落ちる。**そのときはdocstringも直す。
         """
         self.assertAllowed('gh pr comment 239 --body "@coderabbitai \\\nfull review"')
 
@@ -3919,6 +4257,186 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 self.assertEqual(self._decision(command), "ask")
 
 
+class GhSpellingEarlyExitTests(unittest.TestCase):
+    """3つの hook は、`gh` の綴りで先に抜けない（#983）。
+
+    検査するのは `command_line.invocations` が拾った gh の呼び出しだけである。command の位置の語に
+    `$` か backtick がある段と、`shlex` が語に分けられない段は、gh かを決められないので ask にする。
+    """
+
+    HOOKS = (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE)
+
+    def _decision(self, script, command):
+        code, output = _invoke(script, command)
+        self.assertEqual(code, 0, command)
+        return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
+
+    def test_quoted_spelling_is_checked(self):
+        """引用符と `\\` で綴りを崩した gh も、各 hook の検査を受ける。"""
+        for script, command in (
+            (GH_GUARD, '"g"h pr merge 5'),
+            (GH_GUARD, 'g""h issue create --title x --body y'),
+            (GH_GUARD, "\\gh pr merge 5"),
+            (CODERABBIT_GATE, '"g"h pr comment 5 --body "@coderabbitai review"'),
+            (CODERABBIT_GATE, "g''h pr comment 5 --body '@coderabbitai review'"),
+        ):
+            with self.subTest(script=script, command=command):
+                self.assertEqual(self._decision(script, command), "deny")
+
+    def test_unreadable_command_word_is_asked(self):
+        """command の位置の語が展開で決まる段と、語に分けられない段は、3つとも ask にする。"""
+        for command in (
+            "$(echo gh) pr merge 5",
+            "`echo gh` pr merge 5",
+            '"$GH" pr merge 5',
+            "${GH} pr merge 5",
+            "cd x && $GH pr merge 5",
+            # `=` を含んでも、名前の形でない語は代入ではなく command の位置の語である。
+            "${GH:=gh} pr merge 5",
+            "$(GH=gh; echo $GH) pr merge 5",
+            # bash は gh pr merge 5 を実行するが、shlex は `$'…'` の中の `\\'` を読めない。
+            "gh pr merge 5 --subject $'it\\'s'",
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertEqual(self._decision(script, command), "ask")
+
+    def test_expansion_before_command_keeps_invocations(self):
+        """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（ask にもなる）。"""
+        command = "${REVIEW_EMPTY:=} git push origin x"
+        self.assertEqual(command_line.invocations(command, "git"), [["push", "origin", "x"]])
+        self.assertIsNotNone(command_line.unreadable_command_reason(command))
+
+    def test_gh_reason_is_not_hidden_by_unreadable_reason(self):
+        """coderabbit_gate は、同じ command の決められない段より、gh の呼び出しの ask の理由を出す。"""
+        code, output = _invoke(CODERABBIT_GATE, 'gh alias set x "pr view"; $X')
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertIn("alias", _reason(output))
+
+    def test_ordinary_commands_pass(self):
+        """gh を呼ばない普通の command は、今のとおり通る。"""
+        for command in (
+            "ghost",
+            "github",
+            "git log -- gh/x",
+            'git commit -m "gh x"',
+            "ls",
+            "echo $HOME",
+            "X=$(date) ls",
+            "a[0]=$(date) ls",
+            "cat <<'EOF'\ndon't\nEOF",
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNone(self._decision(script, command))
+
+
+class ReservedWordTests(unittest.TestCase):
+    """止める側は、予約語の後ろの語を command の位置として読む（#977）。"""
+
+    FORMS = (
+        "if gh pr merge 5; then :; fi",
+        "if ! gh pr merge 5; then :; fi",
+        "while gh pr merge 5; do :; done",
+        "until gh pr merge 5; do :; done",
+        "for n in 5; do gh pr merge $n; done",
+        "if x; then gh pr merge 5; fi",
+        "if x; then :; elif gh pr merge 5; then :; fi",
+        "if x; then :; else gh pr merge 5; fi",
+        "! time gh pr merge 5",
+        "time -p gh pr merge 5",
+        "coproc gh pr merge 5",
+        "{ gh pr merge 5; }",
+    )
+
+    def test_invocations_read_the_word_after_reserved_words(self):
+        for command in self.FORMS:
+            with self.subTest(command=command):
+                self.assertIn(["pr", "merge", "5"] if "$n" not in command else ["pr", "merge", "$n"],
+                              command_line.invocations(command, "gh"))
+
+    def test_merge_after_reserved_word_is_checked(self):
+        """command の位置の gh と同じ検査（message の明示）が掛かる。"""
+        for command in self.FORMS:
+            with self.subTest(command=command):
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertIsNotNone(output, f"通してしまった: {command}")
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("--subject", _reason(output))
+
+    def test_publication_and_review_request_in_a_loop_are_checked(self):
+        """publication_guard と coderabbit_gate も、ループの do の後ろの gh を検査する。"""
+        for script, command in (
+            (PUBLICATION_GUARD, "for n in 5; do gh pr --body x comment $n; done"),
+            (CODERABBIT_GATE, 'for n in 5; do gh pr comment $n --body "@coderabbitai review"; done'),
+        ):
+            with self.subTest(script=script):
+                code, output = _invoke(script, command)
+                self.assertEqual(code, 0)
+                self.assertIsNotNone(output, f"通してしまった: {script}")
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_git_after_reserved_word_is_checked(self):
+        """git の hook も同じ位置の git を見る。"""
+        code, output = _invoke(GIT_HOOK_BYPASS_GUARD, "if git commit --no-verify -m x; then :; fi")
+        self.assertEqual(code, 0)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_calls_after_reserved_words_come_after_the_other_calls(self):
+        """予約語の後ろで見つけた呼び出しは、ほかの呼び出しの後ろに置く。
+
+        最初の作成で決める branch_base_guard の判断を、develop と同じに保つ。
+        """
+        command = "if git checkout -b hotfix/a; then :; fi; true;git checkout -b feature"
+        self.assertEqual(
+            command_line.invocations(command, "git"),
+            [["checkout", "-b", "feature"], ["checkout", "-b", "hotfix/a"]],
+        )
+
+    def test_one_line_if_reads_arguments_without_the_glued_separator(self):
+        """1行の if の gh は、区切りを分けた形の引数で検査する（`README.md;`と読まない）。
+
+        判定は command の位置に書いた同じ呼び出しと同じになる。
+        """
+        call = "gh pr merge 5 --squash --subject s --body-file README.md"
+        self.assertEqual(
+            command_line.invocations(f"if {call}; then echo ok; fi", "gh"),
+            [["pr", "merge", "5", "--squash", "--subject", "s", "--body-file", "README.md"]],
+        )
+        self.assertEqual(_invoke(GH_GUARD, f"if {call}; then echo ok; fi"), _invoke(GH_GUARD, call))
+
+    def test_expanding_prefix_redirect_asks(self):
+        """前置した redirect は飛ばさない。展開のある redirect の語は決められない側（ask）に残る。"""
+        for command in (">$(gh pr merge 1 --admin) true",):
+            with self.subTest(command=command):
+                self.assertIsNotNone(command_line.unreadable_command_reason(command))
+                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                    code, output = _invoke(script, command)
+                    self.assertEqual(code, 0)
+                    self.assertIsNotNone(output, f"通してしまった: {script}")
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+
+    def test_words_outside_command_position_stay_arguments(self):
+        """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
+        for command in (
+            "echo if gh pr merge 5",
+            "grep -n gh scripts/hooks/*.py",
+            "grep -n -e gh -e api file",
+            "> gh pr merge 5",
+            "2>/dev/null gh pr merge 5",
+            "<(echo) gh pr merge 5",
+            '"2>/dev/null" gh pr merge 5',
+            "env -i gh pr merge 5",
+            "timeout 5 gh pr merge 5",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(command_line.invocations(command, "gh"), [])
+                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                    self.assertEqual(_invoke(script, command), (0, None))
+
+
 class GlobalOptionTests(unittest.TestCase):
     """`command_line`のglobal optionの読み飛ばし。"""
 
@@ -4366,19 +4884,14 @@ class CommandLineSegmentsTests(unittest.TestCase):
                     [["push", "origin", "develop"]],
                 )
 
-    def test_control_flow_written_on_one_line_is_not_detected(self):
-        """**1行で書いた場合は逆になる。**command位置が`git`まで戻らない。
-
-        落ちる語は書き方で変わる。`false;`と続けると区切り語が現れず`if`で落ち、
-        `false ; then`と空けると`;`で戻ってから`then`で落ちる。
-        **どちらも取り落としである。**
-        """
+    def test_control_flow_written_on_one_line_is_detected(self):
+        """1行で書いた条件分岐の中も拾う。予約語（`then`など）の後ろをcommand位置として読む（#977）。"""
         for command in (
             "if false; then git push origin develop; fi",
             "if false ; then git push origin develop ; fi",
         ):
             with self.subTest(command=command):
-                self.assertEqual(command_line.invocations(command, "git"), [])
+                self.assertEqual(command_line.invocations(command, "git"), [["push", "origin", "develop"]])
 
     def test_separator_without_a_leading_space_is_caught(self):
         """`;`／`&&`／`||`／`|`の前後に空白が無い形も拾う（`x;`を1語と読むと素通りする）。"""
@@ -4408,7 +4921,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_glued_paren_and_background_are_still_missed(self):
         """**`(`／`)`／`&`の前後に空白が無い形は素通りする。**前後に空白が無くても区切りとして読むのは、`;`／`&&`／`||`／`|`だけである。
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。**直したらこのtestが落ちる。**
+        `command_line`のdocstringに書いた形である。**直したらこのtestが落ちる。**
         """
         for command in (
             "(git push origin develop)",
@@ -4465,7 +4978,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_a_call_cut_inside_a_substitution_is_still_added(self):
         """**置換の中の`|`／`;`で切れた呼び出しも足す。止めすぎになる。**
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。前の分け方の呼び出しは先頭に
+        `command_line.invocations`のdocstringに書いた形である。前の分け方の呼び出しは先頭に
         そのまま残り、切れた呼び出しが後ろに足される。**直したらこのtestが落ちる。**
         """
         cases = {
@@ -4483,10 +4996,10 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_command_substitution_on_one_line_is_still_missed(self):
         """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
 
-        CONTRIBUTINGの「取り切れていないもの」に書いた形である。置換の中の`(`／`)`／`;`で
+        `command_line`のdocstringに書いた形である。置換の中の`(`／`)`／`;`で
         語を切ると、閉じの`)`が区切りになり後ろの引数が落ちるので切らない。
         **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
-        **直したらこのtestが落ちる。**そのときはCONTRIBUTINGも直す。
+        **直したらこのtestが落ちる。**そのときはdocstringも直す。
         """
         for command in (
             "echo $(git push origin develop)",
@@ -4693,11 +5206,14 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 )
 
     def test_unterminated_quote_is_still_not_inspected(self):
-        """引用符が閉じていないcommandは検査しない。**今と同じ扱いである。**
+        """引用符が閉じていないcommandから、`invocations`は呼び出しを返さない。
 
         引用の中で切らないため、後ろの行も引用の中として読む。`tokenize`が失敗し、
-        `invocations`は空を返す。**取り落としであって誤検知ではない。**
+        `invocations`は空を返す。止める側の hook は、この段を ask にする（#983）。
         """
+        self.assertIsNotNone(
+            command_line.unreadable_command_reason("echo 'x\ngit push origin develop")
+        )
         self.assertEqual(
             command_line.invocations("echo 'x\ngit push origin develop", "git"), []
         )
@@ -4811,7 +5327,6 @@ class CommandLineSegmentsTests(unittest.TestCase):
         "echo ${x}#1\ngit status",
         "echo a\\ #b && git push origin develop",
         "echo $(date)#x ; git push origin develop",
-        "if false; then git push origin develop; fi",
         "MSG=$(\ngit push origin develop\n)",
         "cat > doc.md <<'EOF'\nそれはできない。don't\nEOF\ngit push origin develop",
         "cat <<A <<B\ngit push origin develop\nA\ngit tag v1\nB\ngit push origin develop",
@@ -4898,6 +5413,9 @@ class CommandLineSegmentsTests(unittest.TestCase):
          [["push", "origin", "develop"]], []),
         # 条件分岐。bashは走らせないが、字句だけで見るこちらは1件返す。
         ("if false; then\ngit push origin develop\nfi",
+         [], [["push", "origin", "develop"]]),
+        # 1行の条件分岐も同じ。予約語の後ろをcommand位置として読む（#977）。
+        ("if false; then git push origin develop; fi",
          [], [["push", "origin", "develop"]]),
     )
 
@@ -5179,6 +5697,328 @@ class SourceCompileWarningTests(unittest.TestCase):
             found += [f"{path}:{w.lineno}: {w.message}" for w in caught
                       if issubclass(w.category, (SyntaxWarning, DeprecationWarning))]
         self.assertEqual(found, [])
+
+
+
+class LaunchLineFailClosedTests(unittest.TestCase):
+    """hook が走れなかったとき、起動の行が黙って通さない（#977 作業リスト8）。
+
+    Claude Code は hook の 0 と 2 以外の終わり方を「止めない誤り」として扱い、tool をそのまま走らせる。
+    publication guard（exit 2）と top_checkout_guard（#986 の ask）を除く8行は、
+    `scripts/hooks/run_hook.sh` を通して起動する。run_hook.sh は hook の 0・2 と、記録の側の hook が
+    意図して返す 3（`hook_input.NOTICE`）をそのまま返す。それ以外は PreToolUse で ask、PostToolUse で
+    exit 2 に倒す。Stop は止めずに exit 1 と理由を返す（stop_claim_guard は判定できなければ通す方針）。
+    """
+
+    WRAPPED = (
+        ("pre", "gh_metadata_guard"), ("pre", "coderabbit_gate"), ("pre", "branch_base_guard"),
+        ("pre", "worktree_guard"), ("pre", "git_hook_bypass_guard"), ("pre", "review_record"),
+        ("post", "review_record"), ("stop", "stop_claim_guard"),
+    )
+    EVENTS = {"pre": "PreToolUse", "post": "PostToolUse", "stop": "Stop"}
+    # run_hook.sh を通さない2行。どちらも自分の起動の行で止める側に倒す。
+    OWN_LINES = ("publication_guard_hook.py", "top_checkout_guard.py")
+
+    def setUp(self):
+        self.directory = tempfile.mkdtemp(prefix="deskcat-launch-")
+        self.addCleanup(shutil.rmtree, self.directory, ignore_errors=True)
+        self.project = str(Path(self.directory) / "project")
+        shutil.copytree(SCRIPTS_ROOT, Path(self.project) / "scripts",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        self.hooks = Path(self.project) / "scripts" / "hooks"
+        self.work = str(Path(self.directory) / "work")
+        os.mkdir(self.work)
+        _git(self.work, "init", "-q")
+
+    def _settings(self):
+        return json.loads(
+            (REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
+
+    def _line(self, event, name):
+        commands = [hook["command"] for entry in self._settings()["hooks"][self.EVENTS[event]]
+                    for hook in entry["hooks"] if f'"$W" {event} {name};' in hook["command"]]
+        self.assertEqual(len(commands), 1, (event, name))
+        return commands[0]
+
+    def _payload(self, event, command="git status", stop_active=False):
+        if event == "stop":
+            return json.dumps({"hook_event_name": "Stop", "session_id": "t",
+                               "transcript_path": str(Path(self.directory) / "none.jsonl"),
+                               "stop_hook_active": stop_active})
+        if event == "post":
+            return json.dumps({"hook_event_name": "PostToolUse", "session_id": "t",
+                               "tool_name": "Skill", "tool_input": {"skill": "simplify"},
+                               "tool_response": {}})
+        return json.dumps({"hook_event_name": "PreToolUse", "session_id": "t",
+                           "tool_name": "Bash", "tool_input": {"command": command}})
+
+    def _environment(self, project, path=None):
+        env = {key: value for key, value in os.environ.items()
+               if key != "CLAUDE_PROJECT_DIR" and not key.startswith(("GIT_", "DESKCAT_"))}
+        env["PATH"] = path or f"{_GH_SHIM_DIR}{os.pathsep}{os.environ['PATH']}"
+        env["GIT_CEILING_DIRECTORIES"] = self.directory
+        if project is not None:
+            env["CLAUDE_PROJECT_DIR"] = project
+        return env
+
+    def _run(self, event, name, payload=None, project="", cwd=None, path=None):
+        """起動の行を bash で走らせ、`(exit code, 標準出力, 標準エラー)` を返す。"""
+        payload = self._payload(event) if payload is None else payload
+        result = subprocess.run(
+            [shutil.which("bash"), "-c", self._line(event, name)],
+            cwd=cwd or self.work, input=payload.encode("utf-8"), capture_output=True, timeout=120,
+            env=self._environment(self.project if project == "" else project, path),
+        )
+        return (result.returncode, result.stdout.decode("utf-8"),
+                result.stderr.decode("utf-8", "replace"))
+
+    def _direct(self, event, name, payload):
+        result = subprocess.run(
+            [sys.executable, str(self.hooks / f"{name}.py")], cwd=self.work,
+            input=payload.encode("utf-8"), capture_output=True, timeout=120,
+            env=self._environment(self.project),
+        )
+        return result.returncode, result.stdout.decode("utf-8")
+
+    def assertFailsClosed(self, event, name, result):
+        code, out, err = result
+        if event == "pre":
+            self.assertEqual(code, 0, err)
+            decision = json.loads(out)["hookSpecificOutput"]
+            self.assertEqual(decision["permissionDecision"], "ask")
+            self.assertIn(f"{name}.py", decision["permissionDecisionReason"])
+            self.assertIn("確かめを行っていない" if "run_hook" in decision["permissionDecisionReason"]
+                          else "確かめていない", decision["permissionDecisionReason"])
+        else:
+            self.assertEqual(code, 1 if event == "stop" else 2, err)
+            self.assertEqual(out, "")
+            self.assertIn(f"{name}.py", err)
+
+    def _replace(self, name, body):
+        """hook の本体を差し替え、test の終わりに戻す。body が None なら消す。"""
+        path = self.hooks / f"{name}.py"
+        original = path.read_bytes()
+        self.addCleanup(path.write_bytes, original)
+        if body is None:
+            path.unlink()
+        else:
+            path.write_text(body, encoding="utf-8")
+
+    def test_every_launch_line_fails_closed(self):
+        """settings の hook の起動の行は、run_hook.sh を通すか、自分の行で止める側に倒す2行だけである。"""
+        wrapped = []
+        for event, entries in self._settings()["hooks"].items():
+            for entry in entries:
+                for hook in entry["hooks"]:
+                    command = hook["command"]
+                    if any(f"scripts/hooks/{own}" in command for own in self.OWN_LINES):
+                        continue
+                    self.assertIn('exec sh "$W" ', command)
+                    self.assertNotIn("exec python3", command)
+                    self.assertNotIn("|| exit 0", command)
+                    short = {value: key for key, value in self.EVENTS.items()}[event]
+                    wrapped += [pair for pair in self.WRAPPED if f'"$W" {pair[0]} {pair[1]};' in command
+                                and pair[0] == short]
+        self.assertEqual(sorted(wrapped), sorted(self.WRAPPED))
+
+    BROKEN_BODIES = (
+        ("import に失敗", "import deskcat_missing_module_977\n"),
+        ("例外で落ちる", "raise RuntimeError('boom')\n"),
+        ("何も出さずに exit 1", "import sys\nsys.exit(1)\n"),
+        ("出力の後に exit 1", "print('{}')\nraise SystemExit(1)\n"),
+        ("exit 4", "raise SystemExit(4)\n"),
+        ("exit 3（NOTICE を返さない hook の故障の形）", "raise SystemExit(3)\n"),
+        ("signal で落ちる", "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n"),
+    )
+
+    def test_broken_hook_fails_closed(self):
+        """hook が無い・import に失敗・例外・0 と 2 以外の終わり方で、止める側に倒す。"""
+        for event, name in self.WRAPPED:
+            for label, body in (("hook が無い", None),) + self.BROKEN_BODIES:
+                if name == "review_record" and label.startswith("exit 3"):
+                    continue
+                with self.subTest(event=event, hook=name, case=label):
+                    with contextlib.ExitStack() as stack:
+                        path = self.hooks / f"{name}.py"
+                        original = path.read_bytes()
+                        stack.callback(path.write_bytes, original)
+                        if body is None:
+                            path.unlink()
+                        else:
+                            path.write_text(body, encoding="utf-8")
+                        self.assertFailsClosed(event, name, self._run(event, name))
+
+    def test_missing_shared_module_fails_closed(self):
+        """実際の hook で、共通の module が無いときに黙って通らない（issuecomment-7897157637 の形）。"""
+        cases = (("command_line", [pair for pair in self.WRAPPED if pair[1] != "review_record"]),
+                 ("hook_input", [pair for pair in self.WRAPPED if pair[1] == "review_record"]))
+        for module, pairs in cases:
+            path = self.hooks / f"{module}.py"
+            original = path.read_bytes()
+            path.unlink()
+            try:
+                for event, name in pairs:
+                    with self.subTest(module=module, event=event, hook=name):
+                        self.assertFailsClosed(
+                            event, name, self._run(event, name, self._payload(event, "gh pr merge 5")))
+            finally:
+                path.write_bytes(original)
+
+    def test_launcher_unavailable_fails_closed(self):
+        """run_hook.sh が無い、`$R` が空、python3 が無いときも、止める側に倒す。"""
+        outside = str(Path(self.directory) / "outside")
+        os.mkdir(outside)
+        bin_dir = Path(self.directory) / "nopython"
+        bin_dir.mkdir()
+        for tool in ("git", "sh"):
+            (bin_dir / tool).symlink_to(shutil.which(tool))
+        launcher = self.hooks / "run_hook.sh"
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name, case="R が空"):
+                self.assertFailsClosed(event, name, self._run(event, name, project=None, cwd=outside))
+            with self.subTest(event=event, hook=name, case="python3 が無い"):
+                self.assertFailsClosed(event, name, self._run(event, name, path=str(bin_dir)))
+        original = launcher.read_bytes()
+        launcher.unlink()
+        try:
+            for event, name in self.WRAPPED:
+                with self.subTest(event=event, hook=name, case="run_hook.sh が無い"):
+                    result = self._run(event, name)
+                    self.assertFailsClosed(event, name, result)
+                    self.assertIn("run_hook.sh", result[1] + result[2])
+        finally:
+            launcher.write_bytes(original)
+
+    def test_launcher_is_checked_out_with_lf(self):
+        """run_hook.sh は改行を LF で checkout する。CRLF では sh が読めず exit 2 で終わり、Stop が止まり続ける。"""
+        result = subprocess.run(
+            ["git", "check-attr", "eol", "--", "scripts/hooks/run_hook.sh"],
+            cwd=REPO_ROOT_FOR_TEMPLATES, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.strip(), "scripts/hooks/run_hook.sh: eol: lf")
+
+    def test_launcher_unrunnable_fails_closed(self):
+        """sh が PATH に無い、run_hook.sh が読めない、のどちらでも、起動の行の中で止める側に倒す。
+
+        exec が失敗すると 127、読めない script を bash の sh で開くと 126 で終わり、止めない誤りになる。
+        """
+        no_sh = Path(self.directory) / "nosh"
+        no_sh.mkdir()
+        for tool in ("git", "python3"):
+            (no_sh / tool).symlink_to(shutil.which(tool))
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name, case="sh が無い"):
+                result = self._run(event, name, path=str(no_sh))
+                self.assertFailsClosed(event, name, result)
+                self.assertIn("sh が無い", result[1] + result[2])
+        if os.geteuid() == 0:
+            self.skipTest("root は読む権限の無い file も読めるので、読めない形を作れない")
+        launcher = self.hooks / "run_hook.sh"
+        launcher.chmod(0)
+        try:
+            for event, name in self.WRAPPED:
+                with self.subTest(event=event, hook=name, case="run_hook.sh が読めない"):
+                    result = self._run(event, name)
+                    self.assertFailsClosed(event, name, result)
+                    self.assertIn("読めない", result[1] + result[2])
+        finally:
+            launcher.chmod(0o644)
+
+    def test_stop_never_blocks(self):
+        """Stop は、hook が壊れても止めない（exit 1 と理由）。stop_hook_active で分けない。止まり続けない。"""
+        launcher = self.hooks / "run_hook.sh"
+        for active in (False, True):
+            payload = self._payload("stop", stop_active=active)
+            with self.subTest(case="壊れた hook", stop_hook_active=active):
+                self._replace("stop_claim_guard", "raise SystemExit(1)\n")
+                code, out, err = self._run("stop", "stop_claim_guard", payload)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("stop_claim_guard.py", err)
+            with self.subTest(case="run_hook.sh が無い", stop_hook_active=active):
+                original = launcher.read_bytes()
+                launcher.unlink()
+                try:
+                    code, out, err = self._run("stop", "stop_claim_guard", payload)
+                finally:
+                    launcher.write_bytes(original)
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("run_hook.sh", err)
+
+    def test_notice_passes_only_for_review_record(self):
+        """NOTICE（3）は、意図して返す review_record だけ 3 のまま標準エラーとともに返す。
+
+        ほかの hook は NOTICE を返さないので、3 は故障として止める側に倒す（Windows では abort が 3 で終わる）。
+        """
+        body = ("import sys\nimport hook_input\nsys.stderr.write('記録しない理由\\n')\n"
+                "sys.exit(hook_input.NOTICE)\n")
+        for event, name in self.WRAPPED:
+            with self.subTest(event=event, hook=name):
+                self._replace(name, body)
+                result = self._run(event, name)
+                if name == "review_record":
+                    self.assertEqual(result, (3, "", "記録しない理由\n"))
+                else:
+                    self.assertFailsClosed(event, name, result)
+
+    def test_review_record_notice_is_not_asked(self):
+        """実際の review_record が範囲を使えない Skill で返す NOTICE は、ask にならず 3 のまま通る。"""
+        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Skill",
+                              "cwd": self.work, "tool_use_id": "t", "agent_id": "a",
+                              "session_id": "s",
+                              "tool_input": {"skill": "code-review", "args": "high --max-findings all"}})
+        code, out, err = self._run("pre", "review_record", payload)
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("記録しない", err)
+
+    def test_hook_decision_passes_unchanged(self):
+        """hook の 0 と 2 は、標準出力・標準エラーを変えずにそのまま返す。"""
+        deny = json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                                  "permissionDecision": "deny",
+                                                  "permissionDecisionReason": "止める \"理由\" \\ 改行\nも"}},
+                          ensure_ascii=False)
+        ask = deny.replace('"deny"', '"ask"')
+        for event, name in self.WRAPPED:
+            for label, body, expected in (
+                ("deny の JSON", f"print({deny!r})\n", (0, deny + "\n", "")),
+                ("ask の JSON", f"print({ask!r})\n", (0, ask + "\n", "")),
+                ("何も出さずに通す", "pass\n", (0, "", "")),
+                ("exit 2", "import sys\nsys.stderr.write('止める理由\\n')\nsys.exit(2)\n",
+                 (2, "", "止める理由\n")),
+            ):
+                with self.subTest(event=event, hook=name, case=label):
+                    self._replace(name, body)
+                    self.assertEqual(self._run(event, name), expected)
+
+    def test_stdin_reaches_hook_unchanged(self):
+        """hook の入力は、末尾の改行の有無を含めて、そのまま hook へ渡る。"""
+        sink = Path(self.directory) / "stdin"
+        body = (f"import sys\nopen({str(sink)!r}, 'wb').write(sys.stdin.buffer.read())\n")
+        for event, name in self.WRAPPED:
+            for payload in (self._payload(event), self._payload(event) + "\n",
+                            '{"a": "x\\ny"}\n\n', "改行の無い  末尾  "):
+                with self.subTest(event=event, hook=name, payload=payload):
+                    self._replace(name, body)
+                    self.assertEqual(self._run(event, name, payload)[0], 0)
+                    self.assertEqual(sink.read_bytes(), payload.encode("utf-8"))
+
+    REAL_COMMANDS = ("git status", "ls", "gh issue view 5", "gh pr view 5 --json title",
+                     "git commit --no-verify -m x", "git reset --hard", "gh pr merge 5")
+
+    def test_real_hooks_decide_the_same(self):
+        """今の8本の判定（exit code と標準出力）を、起動の行が書き換えない。ふだんの git・gh は ask なしで通る。"""
+        decided = 0
+        for event, name in self.WRAPPED:
+            commands = self.REAL_COMMANDS if event == "pre" else ("",)
+            for command in commands:
+                payload = self._payload(event, command)
+                with self.subTest(event=event, hook=name, command=command):
+                    direct = self._direct(event, name, payload)
+                    code, out, _ = self._run(event, name, payload)
+                    self.assertEqual((code, out.strip()), (direct[0], direct[1].strip()))
+                    decided += bool(out.strip()) or code == 2
+                    if command in ("git status", "ls", "gh issue view 5", "gh pr view 5 --json title", ""):
+                        self.assertIn(code, (0, 2) if event == "stop" else (0,))
+                        self.assertNotIn('"ask"', out)
+        self.assertGreater(decided, 0, "止める判定が1つも出ない（比べる意味が無い）")
 
 
 if __name__ == "__main__":

@@ -19,8 +19,15 @@ subcommandを位置で読む hook は、
 **判定は字句だけで行う。**shellの意味論は再現しない。次は取れない。
 
 - alias、shell function、変数展開経由の呼び出し
-- `xargs gh ...`のように、引数をstdinから受ける経由での起動
-- `sh -c '...'`の内側
+- 引数としてcommandを受け取るcommand（`env`・`sudo`・`timeout`・`xargs`・`nice`・`nohup`・`command`・`exec`など）の
+  後ろの呼び出し。`TRANSPARENT_PREFIXES`の語の直後は拾うが、optionや引数を挟むと拾わない
+- 別のshellへ渡したcommandの内側（`sh -c`・`bash -c`・`pwsh -Command`・`cmd /c`など）と、`eval`の内側
+- 1行に収めた`$(...)`と、引用の中の`$(...)`。引用の外で改行を挟む`$( )`の中の行は拾う
+- 記号とつながって1語になる呼び出し（前後に空白の無い`(`／`)`／`&`など）
+- `GH`や`gh.exe`と書いた呼び出し。大文字と小文字を区別しないfile systemやWSL2では`gh`が走りうる
+- 前置したredirect（`2>/dev/null gh ...`など）の後ろの呼び出し
+
+**予約語（`if`・`do`など）の後ろは、止める側だけがcommand位置として拾う**（`invocations`。#977）。
 
 **改行もcommandの区切りである。**bashは改行で区切った両方をcommandとして読むが、`shlex`は
 改行を空白へ潰すため、**2行目以降の`git`／`gh`がcommand位置から消えていた**（#389）。
@@ -31,7 +38,7 @@ subcommandを位置で読む hook は、
 bashが実行しないheredocのbodyである。**#389が挙げたのは改行だけだが、`segments`が
 引用とheredocを追う以上、この3つは同じ走査の中で決まる。**分けて別の走査にすると、
 同じ文字列を2回別の規則で読むことになる。
-**残る取り落ちはCONTRIBUTINGの「取り切れていないもの」にある。**
+**残る取り落ちは`_split_glued_separators`・`segments`・`_skip_heredoc_bodies`のdocstringにある。**
 
 **`\r`は区切りにしない。**bashも区切りにせず、語の一部として扱う。CRLFの改行は`\n`の側で
 切れるため、2行目のcommandは検出する。**ただし`shlex`は`\r`を空白として落とすため、
@@ -44,7 +51,7 @@ bashが実行しないheredocのbodyである。**#389が挙げたのは改行�
 #389では変えていない。
 
 **取れないものは取れないままにする。**推測で拾うと誤検知になり、誤検知はhookそのものを
-無効化される側の失敗である。取り切れない範囲はCONTRIBUTINGの「hookが止めたとき」に書く。
+無効化される側の失敗である。
 
 **このfileが「実測」と書いた挙動は、2026-09-12と2026-09-14に
 bash 5.1.16(1)-release／python3 3.10.12／git 2.34.1（Linux x86_64）で取得した。**
@@ -66,17 +73,27 @@ SEPARATORS = frozenset({"&&", "||", "|", ";", "&", "(", ")", "{", "}", "!"})
 # 後ろのcommandへ透過する前置語。`env FOO=1 gh ...`や`sudo gh ...`を拾うため。
 TRANSPARENT_PREFIXES = frozenset({"env", "sudo", "nohup", "time", "command", "exec"})
 
+# 後ろにcommandが来る予約語（#977）。bash の manual（Bash Reference Manual、bash 5.2 の版）の
+# 「Reserved Words」のうち、次の語をcommandとして読むもの。`!`と`{`は`SEPARATORS`が持つ。
+# `time`は`-p`を取れる。
+RESERVED_BEFORE_COMMAND = frozenset({"if", "then", "elif", "else", "while", "until", "do", "time", "coproc"})
+
 
 def tokenize(command):
     """command文字列を語へ分ける。分けられなければ空を返す。
 
-    `shlex`が失敗するのは引用符が閉じていない場合である。**そのときは検査しない。**
-    壊れたcommandはshell自身が落とすため、hookで二重に報告しない。
+    `shlex`が読めない段は、gh かを判定できないので、止める側の hook が ask にする
+    （`unreadable_command_reason`。#983）。
     """
+    return _words(command) or []
+
+
+def _words(command):
+    """`tokenize`と同じに分ける。分けられなければ`None`を返す（空と区別する。#983）。"""
     try:
         return shlex.split(command)
     except ValueError:
-        return []
+        return None
 
 
 def _split_glued_separators(command):
@@ -86,7 +103,7 @@ def _split_glued_separators(command):
     後ろの`gh`を呼び出しとして拾わず、closeの検査が掛からずに通った（2026-11-29）。
     **置換の中かどうかは見ない。**この分け方で取った呼び出しは、`invocations`が前の分け方の
     呼び出しに**足すだけ**なので、置換の中で切って引数が欠けても、前の呼び出しは残る。
-    `>|`（redirect）の`|`には入れない。
+    `>|`（redirect）の`|`には入れない。`\\`で消した`>`もredirectと読むので、`echo \\>|git push`の`git`は拾わない。
     """
     out = []
     quote = None
@@ -146,7 +163,7 @@ def _closing_quote(command, index):
     単一引用符の中にescapeは無い。二重引用符の中では`\\`が次の1文字をescapeする。
 
     **閉じていない場合は末尾まで引用の中として扱う。**引用の中の改行で切らないため、
-    その command は`tokenize`が失敗して検査されない形（今も検査しない形）に落ちる。
+    その段は`tokenize`が語に分けられない段になる（`unreadable_command_reason`が ask にする）。
     """
     quote = command[index]
     index += 1
@@ -215,7 +232,7 @@ def _skip_heredoc_bodies(command, index, pending):
     `echo $((1 << 2))`改行`git push origin develop`改行`2`では、delimiterを`2`と読み、
     3行目の`2`が終端行に見えるため、**bashが実行するpushが検査から消える**
     （2026-09-14に実測。bashは`git push`を起動し、`2: command not found`で終わる）。
-    **門が黙る側の乖離である。**CONTRIBUTINGの「取り切れていないもの」に書いた。
+    **門が黙る側の乖離である。**
     """
     length = len(command)
     cursor = index
@@ -282,19 +299,14 @@ def segments(command):
     bashは2回実行するが、返すのは1件である（2026-09-14に実測）。
     **呼び出し側は「何回走るか」をこの戻り値から読めない。**現在の呼び出し側はいずれも
     有無だけを見ている。
-    **返すのは、bodyが独立した行にあるときだけである。**1行で書いた
-    `if false; then git push origin develop; fi`は**拾わない**（`_invocations_in`）。
-    落ちる語は書き方で変わる。`false;`と続けて書くと区切り語が現れず`if`で落ち、
-    `false ; then`と空けると`;`で戻ってから`then`で落ちる。**どちらも`git`まで届かない。**
-    （#833で足す側の分け方では`false;`も`;`で戻るが、`then`で落ちるのは同じである。）
+    1行で書いた`if false; then git push origin develop; fi`は、止める側だけが拾う（`invocations`。#977）。
 
     切るのは**引用の外の改行だけ**である。`\\`による行継続は、bashと同じく
     `\\`と改行を消して繋ぐ（**残すと`shlex`が改行を1語として返し、引数の位置がずれる**）。
     **二重引用符の中の`\\`改行は残す。**bashは消して1行へ繋ぐ。**command位置の判定は変わらないが、
     引数の文字列は違う**（`shlex`は引用の中では`\\`を残すため、`\\`と改行の2文字になる。実測）。
     **本文を読む判定は取り落とす側へ出る**（`--body "@coderabbitai \\`改行`full review"`は
-    bashでは1行に繋がるが、`coderabbit_gate.py`は拾わない。**#389より前から同じである。**
-    CONTRIBUTINGの「取り切れていないもの」に書いた）。合わせないのは、**引用の中の展開を
+    bashでは1行に繋がるが、`coderabbit_gate.py`は拾わない。**#389より前から同じである**）。合わせないのは、**引用の中の展開を
     再現しないという方針による。**
     **引用の外で開いたheredocのbodyは落とす。**bashが実行しないものを呼び出しとして
     数えないためであり、body の中の引用符で`tokenize`が失敗して**後続のcommandまで
@@ -309,7 +321,7 @@ def segments(command):
     bashがpushを実行するのに呼び出しとして返さない（2026-09-14に実測）。
     **落とす対象をcommandの綴りで絞ってはいない。**`cat`だけを落とす形にすると、
     別名や絶対pathで書いた`cat`を落とし損ね、bodyの引用符で`tokenize`が失敗する側へ戻る。
-    **門が黙る側の乖離であり、CONTRIBUTINGの「取り切れていないもの」に書いた。**
+    **門が黙る側の乖離である。**
 
     **語頭の`#`から行末までは落とす。**bashと同じ扱いである（残すと
     `git push origin main # develop`の`develop`をrefspecとして数える）。
@@ -397,56 +409,104 @@ def invocations(command, program, glued_separators=True):
     呼び出しのうち、空白だけで分けたときに無いものを、**全行の前の呼び出しの後ろに足す**（`_split_glued_separators`。
     #833）。**空白だけで分けた呼び出しは、引数も含めて前と同じ形で全部残る。**まったく同じ
     呼び出しは足さない。**置換の中かどうかは見ない。**置換の中の`|`／`;`で切れた呼び出しも足すので、
-    欠けたoptionを理由に止めすぎることがある（CONTRIBUTINGの「取り切れていないもの」）。
+    欠けたoptionを理由に止めすぎることがある。denyの文は、置換の中で切れたとは書かない。置換の中で
+    `|`／`;`を使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。
     置換の切れ目を見分ける手当ては、レビューの巡ごとに別の形で外れたのでやめた（#833の7巡目）。
     足した分は引数が欠けることがあるので、止める側の hook だけが使う。
     「やった証拠」として数える側（`stop_claim_guard.py`）は偽を渡す。多く数えると、主張を
     通しやすい向きに倒れるためである。
+    **予約語（`RESERVED_BEFORE_COMMAND`）を飛ばすのは、足す側の読み方だけである**（#977）。止める側は
+    1行の`if gh ...; then`の`gh`も拾い、証拠として数える側は`while false ; do gh pr merge 5 ; done`を数えない。
     """
     found = []
     added = []
+    after_reserved = []
     for segment in segments(command):
         plain = _invocations_in(segment, program)
         found.extend(plain)
         if glued_separators:
-            added.extend(
-                args for args in _invocations_in(_split_glued_separators(segment), program)
-                if args not in plain
+            glued = _split_glued_separators(segment)
+            split = [args for args in _invocations_in(glued, program) if args not in plain]
+            added.extend(split)
+            after_reserved.extend(
+                args for args in _invocations_in(glued, program, reserved=True)
+                if args not in plain and args not in split
             )
-    # 足した分は、全行の前の呼び出しの後ろに置く。最初に見つかった呼び出しで決める hook
-    # （`branch_base_guard.py`）の判断を、前の行から足した呼び出しが変えないためである。
-    return found + added
+    # 足した分は、全行の前の呼び出しの後ろに置き、予約語の後ろで見つけた分はさらに後ろに置く。
+    # 最初に見つかった呼び出しで決める hook（`branch_base_guard.py`）の判断を、足した呼び出しが変えないためである。
+    return found + added + after_reserved
 
 
-def _invocations_in(command, program):
-    """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。"""
-    found = []
-    current = None
-    at_command_position = True
-    for token in tokenize(command):
+def _invocations_in(command, program, reserved=False):
+    """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。`reserved`は`_stages`へ渡す。"""
+    return [args for head, args in _stages(tokenize(command), program, reserved=reserved)
+            if is_program(head, program)]
+
+
+# bash が代入として読む語（名前は英字か`_`で始まり、添字を付けてよい）。`${GH:=gh}`のような展開は
+# 代入ではない。決められない段の判定（`unreadable_command_reason`）だけが使う（#983）。
+ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=")
+
+
+def _loose_assignment(token):
+    """`invocations`が代入として読み飛ばす語（`=`を含み、`-`で始まらない語）。"""
+    return "=" in token and not token.startswith("-")
+
+
+def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
+    """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
+
+    command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`assignment`に合う語）の後ろの最初の語
+    である。`reserved`が真なら、後ろにcommandが来る予約語（`RESERVED_BEFORE_COMMAND`。`time`の`-p`を含む）も
+    続くかぎり飛ばす（#977）。`program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
+    """
+    skipped = RESERVED_BEFORE_COMMAND if reserved else frozenset()
+    head = None
+    args = []
+    previous = None
+    for token in tokens:
         if token in SEPARATORS:
-            if current is not None:
-                found.append(current)
-                current = None
-            at_command_position = True
-            continue
-        if current is not None:
-            current.append(token)
-            continue
-        if not at_command_position:
-            continue
-        if is_program(token, program):
-            current = []
-            continue
-        if token in TRANSPARENT_PREFIXES:
-            continue
-        if "=" in token and not token.startswith("-"):
-            # `VAR=value`の代入は、後ろのcommandへ透過する。
-            continue
-        at_command_position = False
-    if current is not None:
-        found.append(current)
-    return found
+            if head is not None:
+                yield head, args
+            head, args = None, []
+        elif head is not None:
+            args.append(token)
+        elif (program is not None and is_program(token, program)) or not (
+            token in TRANSPARENT_PREFIXES or token in skipped or assignment(token)
+            or (reserved and token == "-p" and previous == "time")
+        ):
+            head = token
+        previous = token
+    if head is not None:
+        yield head, args
+
+
+def unreadable_command_reason(command):
+    """gh の呼び出しかを字句で決められない段があれば、`ask`の理由を返す（#983）。
+
+    段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
+    **理由を返すのは2つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）と、
+    `shlex`が語に分けられない段である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
+    展開として見るのは、command位置の語のうち`$`かbacktickを含むものだけである（ほかの字による展開と
+    aliasは見ない）。command位置の語のほか（引数、別のcommandへ文字列で渡す呼び出し）も見ない。
+    command位置の語は、引用の外の改行と`SEPARATORS`の語（`;`・`&&`・
+    `||`・`|`は前の語に付いていても）で分けた各段で、前置語（`TRANSPARENT_PREFIXES`の語そのもの）と
+    代入（`ASSIGNMENT`）を除いた最初の語である。区切りを分けた形では予約語も除く（`invocations`と同じ。#977）。
+    そこに前置したredirectや前置語のoptionが来ると、それをcommand位置の語と読み、後ろの語は見ない。
+    """
+    for segment in segments(command):
+        for part, reserved in ((segment, False), (_split_glued_separators(segment), True)):
+            tokens = _words(part)
+            if tokens is None:
+                return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh の呼び出しかを字句で"
+                        "決められない。確かめずに通さないので確認する（#983）。")
+            heads = [head for head, _ in _stages(tokens, assignment=ASSIGNMENT.match, reserved=reserved)
+                     if "$" in head or "`" in head]
+            if heads:
+                return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh の呼び出しかを"
+                        "字句で決められない。確かめずに通さないので確認する（#983）。"
+                        "展開を使わずに書けば、この確認は出ない。")
+    return None
 
 
 # `git`／`gh`は、subcommandの前にglobal optionを取れる（`git -C <path> log`／

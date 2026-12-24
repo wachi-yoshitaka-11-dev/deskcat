@@ -1,7 +1,5 @@
 # 開発環境Version Record
 
-この template は、開発端末で実際に確認した環境を記録する。秘密情報や個人を識別する値を含めない。
-
 ## 記録template
 
 ```text
@@ -12,27 +10,21 @@ Operator role:
 Repository commit:
 Working tree clean: yes / no
 
-OS name:
-OS version:
-CPU architecture:
-Userspace bitness:
+OS name / version:
+CPU architecture / userspace:
 Container / VM / native:
 
-Rustup version:
-Rust channel:
-Rust compiler version:
-Rust host:
-Installed Rust targets:
-Cargo version:
-rustfmt version:
-Clippy version:
-Linker identity and version:
+Rustup:
+Rust channel / compiler:
+Rust host / target:
+Cargo:
+rustfmt / Clippy:
+Linker:
 
 ESP32 only:
   Physical board:
   Module marking:
   Board revision:
-  Rust target:
   espup version:
   cargo-generate version:
   ldproxy version:
@@ -48,19 +40,15 @@ ESP32 only:
   USB-UART identity:
 
 Raspberry Pi only:
-  Board model:
-  Board revision:
+  Board model / revision:
   Kernel architecture:
-  libc identity and version:
-  Available memory before build:
-  Available storage before build:
+  libc:
+  Memory / storage before build:
 
 Commands run:
 Expected result:
 Actual result:
-Build duration:
-Peak memory if measured:
-Storage delta if measured:
+Build duration / peak memory / storage delta:
 Generated artifact identity:
 Log or evidence path:
 Known differences from documented profile:
