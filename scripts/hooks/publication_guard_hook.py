@@ -30,8 +30,12 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 OPTIONAL_TEXT_COMMANDS = {
     ("pr", "merge"),
     ("issue", "close"), ("issue", "reopen"), ("pr", "close"), ("pr", "reopen"),
-    ("pr", "revert"), ("release", "create"), ("release", "edit"),
+    ("pr", "revert"),
 }
+# file の中身や tag から取る文を送る command。中身は読まず、いつも人に聞く。
+FILE_COMMANDS = {("release", "create"), ("release", "edit"), ("release", "upload"),
+                 ("gist", "create"), ("gist", "edit")}
+OPTIONAL_TEXT_COMMANDS |= FILE_COMMANDS
 # `OPTIONAL_TEXT_COMMANDS` のうち本文を file で渡せるものと、その option（短い形はどれも `-F`）。
 TEXT_FILE_OPTIONS = {("pr", "merge"): "--body-file", ("pr", "revert"): "--body-file",
                      ("release", "create"): "--notes-file", ("release", "edit"): "--notes-file"}
@@ -42,6 +46,11 @@ POST_COMMANDS = OPTIONAL_TEXT_COMMANDS | {
 }
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
+# 引用でひと続きになる所と、`\` で消した字。
+_QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.DOTALL)
+_ESCAPE = re.compile(r"\\(?:u([0-9A-Fa-f]{4})|(.))", re.DOTALL)
+_CONTROL = {"n": "\n", "r": "\n", "t": "\t"}
+_TOKEN_NAME = re.compile(r"(?i)(?<![\w-])(?=token\s*[:=])")
 
 
 def deny(reason: str) -> None:
@@ -79,6 +88,25 @@ def _read_file(path: str) -> str:
     return read_text(Path(path))
 
 
+def _decoded(text: str) -> list[str]:
+    """元の文と、`\\` の escape を0〜2回戻して `token` の語を行の先頭に置いた文を返す。"""
+    texts = [text]
+    for _ in range(3):
+        texts.append(_TOKEN_NAME.sub("\n", text))
+        text = _ESCAPE.sub(lambda match: chr(int(match[1], 16)) if match[1]
+                           else _CONTROL.get(match[2], match[2]), text)
+        # 2つに分けて書かれた字を1字に戻す。
+        text = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    return texts
+
+
+def _has_live_backtick(command: str) -> bool:
+    """heredoc の本文と一重引用符の外に、`\\` で消していないバッククォートがあるかを返す。"""
+    def visible(match: re.Match) -> str:
+        return re.sub(r"\\.", "", match[0], flags=re.DOTALL) if match[0][0] == '"' else ""
+    return any("`" in _QUOTED.sub(visible, segment) for segment in command_line.segments(command))
+
+
 def _body_file(args: list[str], option: str = "--body-file") -> str | None:
     path = _option(args, option, "-F")
     if path is None:
@@ -102,7 +130,7 @@ def _api_payloads(args: list[str]) -> list[str]:
     if path is not None:
         if path == "-":
             raise ScanError("stdin API input cannot be read by the hook")
-        parts.append(_read_file(path))
+        parts += _decoded(_read_file(path))
     for index, arg in enumerate(args):
         if arg in ("-f", "-F", "--field", "--raw-field"):
             if index + 1 >= len(args):
@@ -118,12 +146,15 @@ def _api_payloads(args: list[str]) -> list[str]:
             raise ScanError("API field cannot be inspected")
         field_name, field_value = value.split("=", 1)
         if typed and field_value.startswith("@"):
-            parts.append(_read_file(field_value[1:]))
+            field_value = _read_file(field_value[1:])
+            parts.append(field_value)
         else:
             # GraphQL variables use '$' in a literal query. shlex has already
             # removed shell quotes, so treating them as expansion would reject
             # normal read-only and write queries alike.
             parts.append(field_value if field_name == "query" else _literal(field_value))
+        if field_name == "query":
+            parts += _decoded(field_value)
     return parts
 
 
@@ -233,12 +264,19 @@ def _uncheckable(args: list[str], command: str) -> str | None:
     if any(re.match(r"-[A-Za-z].", arg, re.DOTALL) for arg in rest):
         return ("`-` と英字で始まる3字以上の語があり、確かめられない。"
                 "短い option は1字ずつ分け、値との間に空白を置いて書く。")
-    if head[:1] == ("release",):
-        return "release に載る file と、tag から取る文は検査していない。送る内容を人が確かめる。"
+    if head in FILE_COMMANDS:
+        return "送る file の中身と、tag から取る文は検査していない。送る内容を人が確かめる。"
+    if any(arg.split("=", 1)[0] == "--attach" for arg in rest):
+        return "添付する file の中身は検査していない。送る内容を人が確かめる。"
+    if head == ("pr", "create") and _option(rest, "--title", "-t") is None:
+        return "題名が引数に無く、送られる題名を検査していない。`--title` で渡す。"
+    if any("`" in arg for arg in rest) and _has_live_backtick(command):
+        return ("shell が展開するバッククォートがあり、展開された後の字は検査していない。"
+                "一重引用符で囲むか、本文を file で渡す。")
     if head in TEXT_FILE_OPTIONS and any(
             arg == "-F" or arg.split("=", 1)[0] == TEXT_FILE_OPTIONS[head] for arg in rest):
         return "本文の file が、送られる本文と同じ物かは確かめていない。送る本文を人が確かめる。"
-    if command_line.MOVE_WORD.search(command) and any(
+    if command_line.changes_directory(command) and any(
             not os.path.isabs(path) for path in _text_files(args)):
         return ("作業 directory を移る語と、相対 path の file が同じ command にあり、"
                 "どの file が送られるかを確かめられない。file は絶対 path で書く。")
@@ -268,7 +306,7 @@ def main() -> int:
                    if config.present else "local names, emails, SSIDs and identifiers NOT checked (local configuration absent)."),
                   file=sys.stderr)
             # 文を file で渡す投稿は、command の字の全体も走査する。
-            whole = [command] if _text_files(args) else []
+            whole = _decoded(command) if _text_files(args) else []
             for value in texts + _every_word(args) + whole:
                 findings = scan_text(value, config)
                 if findings:

@@ -115,8 +115,15 @@ VALUE_OPTIONS = {
     "restore": ("-s", "--source", "--conflict", "--pathspec-from-file"),
 }
 
-# branchを作って移る`git checkout`のoption。
-BRANCH_OPTIONS = ("-b", "-B")
+# branchを作って移る`git checkout`の短いoption。
+BRANCH_LETTERS = ("b", "B")
+# branchを作るときも作業treeのfileを書き換える`git checkout`のoption（`-m`・`--merge`・`--conflict`・
+# `--force`）。gitは長いoptionを略しても受け、`--m`・`--c`・`--f`で始まるのはこの3つだけである
+# （git 2.43.0の`git checkout -h`）。
+MERGE_LETTER = "m"
+REWRITING_LONG_PREFIXES = ("--m", "--c", "--f")
+# `&`か置換の字がある語。別のcommandの引数が混ざりうる。`2>&1`と`&>file`の形の語だけは除く。
+OTHER_COMMAND = re.compile(r"(?!(?:\d*[<>]&[\d-]+|&>>?[^&(`]*)\Z).*[&(`]", re.DOTALL)
 
 # pathspecをfileから読むoption。**中身はhookから読めない。**
 # 対象が分からないため、作業tree全体を見る側へ倒す。
@@ -126,9 +133,6 @@ PATHSPEC_FROM_FILE = "--pathspec-from-file"
 # **位置は見ない。**引数のどこかに`-h`という語があれば検査ごと飛ばす
 # （**字句だけで値と区別する手立てが無い。**）
 HELP_OPTIONS = ("--help", "-h")
-
-# 作業treeを移るcommandの語。同じcommandにあれば、どのtreeを捨てるかを決められない。
-MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
 
 # `GIT_`で始まる変数の代入の語。どの変数か、どのgitに掛かるかは見ない。
 GIT_VARIABLE = re.compile(r"(?<!\w)GIT_\w+\+?=")
@@ -315,7 +319,9 @@ def _plan(subcommand, args):
                 or _has_long_option(args, (PATHSPEC_FROM_FILE,)):
             return f"git {subcommand}", WHOLE_TREE
         if subcommand == "checkout" and "--" not in args \
-                and any(option in args for option in BRANCH_OPTIONS):
+                and any(_has_short_letter(args, letter) for letter in BRANCH_LETTERS) \
+                and not _has_short_letter(args, MERGE_LETTER) \
+                and not any(arg.startswith(REWRITING_LONG_PREFIXES) or OTHER_COMMAND.match(arg) for arg in args):
             # branchを作る形はpathを取らない（gitが拒否する）。
             return None
         paths = _pathspecs(args, subcommand)
@@ -439,7 +445,7 @@ def main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
-    moved = MOVE_WORD.search(command) is not None
+    moved = command_line.changes_directory(command)
     assigned = GIT_VARIABLE.search(command) is not None
     for args in command_line.invocations(command, "git"):
         remaining = command_line.skip_global_options(args, "git")
@@ -449,7 +455,9 @@ def main():
             continue
         # 読み飛ばしたglobal option（`git -C <path>`）は、状態を見るときにも要る。
         prefix = args[:len(args) - len(remaining)]
-        _check(prefix, remaining[0], remaining[1:], moved, assigned)
+        # 閉じ括弧が最後の語に付いた形（`(cd x && git reset --hard)`）は、外した形でも見る。
+        for words in (remaining, remaining[:-1] + [remaining[-1].rstrip(")")]):
+            _check(prefix, words[0], words[1:], moved, assigned)
     return 0
 
 
