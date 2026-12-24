@@ -191,7 +191,7 @@ Pull Requestを作る前に、作業者が次を行う。
 - **CIが通らない間と、指摘が未解決の間はmergeしない。**requiredでないcheckも、赤のままmergeしない。
 - **すべてのPull Requestで、Claudeのレビューを走らせる。**`/code-review`に`--comment`を付けない（公開しない中身も投稿されるため）。
 - **人間の承認は、作った人ではなく変更の中身で決める。**
-  - [慎重に扱う path](#慎重に扱う-path)（CodeRabbitの`full review`も要る）と、`docs/`、`firmware/esp32/README.md`：必ず所有者が承認する。
+  - [慎重に扱う path](#慎重に扱う-path)と、`.github/`、`docs/`、`hardware/`、`firmware/esp32/README.md`：必ず所有者が承認する。
   - 慎重に扱う pathの「CIのworkflow」「hook」「指示と規則」、`SECURITY.md`、`.claude/`、`scripts/lib/`、`scripts/precommit_lint.py`：版ごとに所有者が承認する。次の行も、下の例外も当てない。
   - それ以外の、文書や言葉だけの変更：自動のレビューとセキュリティの確認が通れば要らない。
   - それ以外：所有者が承認する。AIに作らせたPull Requestでは、作らせた人が承認する。
