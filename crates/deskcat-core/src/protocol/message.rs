@@ -343,7 +343,7 @@ pub struct ProtocolCounters {
     pub oversize_lines: u32,
     /// 未知のmessage type。方向を問わず計上する。
     pub unknown_types: u32,
-    /// 受理上限の超過と、servoの受理command数の超過の合算。
+    /// servoの秒あたりの受理command数の超過による拒否。
     pub rate_limited: u32,
     /// resourceの一時的な占有による拒否。
     pub busy: u32,
