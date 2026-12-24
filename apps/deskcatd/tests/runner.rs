@@ -27,6 +27,11 @@ use deskcatd::watchdog::StartupWatchdog;
 const PI_SID: u32 = 1000;
 const ESP_SID: u32 = 2000;
 
+/// cloudのtestで、UARTの側が進むのをworkerが待つ上限。正しければ待たない。
+const UART_PROGRESS_LIMIT: Duration = Duration::from_secs(10);
+/// cloudのtestで、文が書かれるのを待つ空読みの上限。1回に1 ms以上かかるので、[`UART_PROGRESS_LIMIT`]より長い。
+const TEXT_IDLE_READ_LIMIT: usize = 20_000;
+
 /// 台本が尽きたら、`eof`ならEOF（切断）、でなければ`WouldBlock`を返す。
 #[derive(Default)]
 struct Fake {
@@ -34,6 +39,8 @@ struct Fake {
     written: Vec<u8>,
     eof: bool,
     eof_after_idle_reads: Option<usize>,
+    /// `show_text`が書かれた後の空読みで、EOFを返す。
+    eof_after_text: bool,
     idle_reads: usize,
     cloud_request_started: Option<Receiver<()>>,
     uart_progress: Option<Sender<()>>,
@@ -54,39 +61,30 @@ impl Transport for Fake {
             }
             None if self.eof => Ok(0),
             None => {
-                if self.auto_ack_text {
-                    let written = std::str::from_utf8(&self.written).expect("UTF-8");
-                    if let Some(id) = written
-                        .lines()
-                        .filter_map(|line| {
-                            let frame = decode_line(line).expect("frame");
-                            matches!(frame.message, Message::ShowText(_))
-                                .then_some(frame.envelope.id)
-                        })
-                        .next_back()
-                        && self.acked_text_id != Some(id)
-                    {
-                        self.acked_text_id = Some(id);
-                        let answer = Frame::new(
-                            Envelope {
-                                v: limits::PROTOCOL_VERSION,
-                                sid: ESP_SID,
-                                id: 100 + id,
-                                ts_ms: 1,
-                            },
-                            Message::Ack(Ack {
-                                reply_sid: PI_SID,
-                                reply_to: id,
-                                status: AckStatus::Ok,
-                                code: None,
-                                detail: None,
-                            }),
-                        );
-                        let line = encode_line(&answer).expect("ACKはencodeできる");
-                        let bytes = line.as_bytes();
-                        buf[..bytes.len()].copy_from_slice(bytes);
-                        return Ok(bytes.len());
-                    }
+                if self.auto_ack_text
+                    && let Some(id) = self.last_text_id()
+                    && self.acked_text_id != Some(id)
+                {
+                    self.acked_text_id = Some(id);
+                    let answer = Frame::new(
+                        Envelope {
+                            v: limits::PROTOCOL_VERSION,
+                            sid: ESP_SID,
+                            id: 100 + id,
+                            ts_ms: 1,
+                        },
+                        Message::Ack(Ack {
+                            reply_sid: PI_SID,
+                            reply_to: id,
+                            status: AckStatus::Ok,
+                            code: None,
+                            detail: None,
+                        }),
+                    );
+                    let line = encode_line(&answer).expect("ACKはencodeできる");
+                    let bytes = line.as_bytes();
+                    buf[..bytes.len()].copy_from_slice(bytes);
+                    return Ok(bytes.len());
                 }
                 self.idle_reads += 1;
                 if let (Some(started), Some(progress)) =
@@ -98,6 +96,7 @@ impl Transport for Fake {
                 if self
                     .eof_after_idle_reads
                     .is_some_and(|limit| self.idle_reads >= limit)
+                    || (self.eof_after_text && self.last_text_id().is_some())
                 {
                     Ok(0)
                 } else {
@@ -118,6 +117,18 @@ impl Transport for Fake {
 }
 
 impl Fake {
+    /// 書かれた最後の`show_text`の`id`。
+    fn last_text_id(&self) -> Option<u32> {
+        std::str::from_utf8(&self.written)
+            .expect("UTF-8")
+            .lines()
+            .filter_map(|line| {
+                let frame = decode_line(line).expect("frame");
+                matches!(frame.message, Message::ShowText(_)).then_some(frame.envelope.id)
+            })
+            .next_back()
+    }
+
     fn feed(&mut self, message: Message, sid: u32, id: u32) {
         let frame = Frame::new(
             Envelope {
@@ -295,9 +306,7 @@ impl Client for StubClaude {
             .send(())
             .expect("UARTへ要求開始を通知");
         self.progress_during_request.store(
-            self.uart_progress
-                .recv_timeout(Duration::from_secs(1))
-                .is_ok(),
+            self.uart_progress.recv_timeout(UART_PROGRESS_LIMIT).is_ok(),
             Ordering::Relaxed,
         );
         Ok(20)
@@ -311,7 +320,9 @@ impl Client for StubClaude {
 #[test]
 fn cloud_worker_keeps_uart_running_and_failure_shows_local_line() {
     let (mut d, mut t) = ready();
-    t.eof_after_idle_reads = Some(200);
+    // 文は、workerの失敗が届いた後にだけ書かれる。それまでの長さは、threadの始まりと予算fileの書き込みで変わる。
+    t.eof_after_text = true;
+    t.eof_after_idle_reads = Some(TEXT_IDLE_READ_LIMIT);
     let (request_started_tx, request_started_rx) = mpsc::channel();
     let (uart_progress_tx, uart_progress_rx) = mpsc::channel();
     let progress_during_request = Arc::new(AtomicBool::new(false));
@@ -334,14 +345,13 @@ fn cloud_worker_keeps_uart_running_and_failure_shows_local_line() {
         min_interval_ms: NonZeroU64::new(60_000).expect("nonzero"),
         duration_ms: 500,
     };
-    let mut now = 100;
     let end = run_loop_with_cloud(
         &mut d,
         &mut t,
         || {
             std::thread::sleep(Duration::from_millis(1));
-            now += 1;
-            now
+            // 進めない。長く待つと、文より先に`ping`が出る。
+            100
         },
         StartupWatchdog::new(1_000),
         Some(config),
