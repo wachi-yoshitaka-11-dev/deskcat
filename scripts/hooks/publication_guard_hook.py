@@ -51,6 +51,12 @@ _QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.DOTALL)
 _ESCAPE = re.compile(r"\\(?:u([0-9A-Fa-f]{4})|(.))", re.DOTALL)
 _CONTROL = {"n": "\n", "r": "\n", "t": "\t"}
 _TOKEN_NAME = re.compile(r"(?i)(?<![\w-])(?=token\s*[:=])")
+# 行の途中の `token` の語のうち、後ろ（囲みの字は飛ばす）が8字以上続き、英字と数字の両方を含むもの。
+# 字数の上限は、長い文で hook が時間切れにならないためである。
+_VALUE_CHAR = r"[A-Za-z0-9_+/.~%-]"
+_TOKEN_VALUE = re.compile(
+    r"(?<![A-Za-z0-9_-])(?=(?i:token)\s*[:=]\s*" + r"""["'`*(\[{\\<「『“]{0,4}"""
+    rf"(?={_VALUE_CHAR}{{0,199}}[0-9])(?={_VALUE_CHAR}{{0,199}}[A-Za-z]){_VALUE_CHAR}{{8}})")
 
 
 def deny(reason: str) -> None:
@@ -334,6 +340,8 @@ def main() -> int:
             whole = _decoded(command) if _text_files(args) else []
             for value in texts + _every_word(args) + whole:
                 findings = scan_text(value, config)
+                if not findings and _TOKEN_VALUE.search(value):
+                    findings = scan_text(_TOKEN_VALUE.sub("\n", value), config)
                 if findings:
                     deny("Publication scan blocked GitHub text: " + findings[0].category +
                          ". The detected value is hidden; run scripts/check_publication.py on the body"
