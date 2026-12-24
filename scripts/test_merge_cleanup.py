@@ -177,15 +177,20 @@ class MainTest(unittest.TestCase):
         self.assertIn("2026-12-18", files["comment-9.md"])  # JST
         self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9.md"])
         self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
-        block = out.split("\n\n")[1].strip().split("\n")
-        self.assertEqual(len(block), 4)
+        parts = out.split("\n\n")
+        block, ff = parts[1].strip().split("\n"), parts[3]
+        self.assertEqual((len(parts), len(block)), (5, 3))
+        self.assertEqual(parts[2], "上が通ったら、別の Bash の呼び出しで走らせる：")
         self.assertTrue(out.endswith("\n\n引いているだけの行（チェックしない。その Issue の片付けは、Issue ごとに走らせる）：無し\n"))
         self.assertTrue(block[0].startswith("gh issue edit 5 --repo"))
-        self.assertTrue(all(line.endswith(" &&") for line in block[:3]))
+        self.assertEqual([line.endswith(" &&") for line in block], [True, True, False])
         self.assertIn("journal-9.local.json", block[1])
         self.assertTrue(block[2].startswith("gh issue comment 5 --repo"))
-        self.assertIn("diff --quiet HEAD -- &&", block[3])
-        self.assertTrue(block[3].endswith("|| { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }; }"))
+        self.assertNotIn("fetch", parts[1])  # fetch と gh を同じ command に置かない
+        self.assertNotIn("gh ", ff)
+        self.assertIn("diff --quiet HEAD -- &&", ff)
+        self.assertIn(" fetch origin develop && ", ff)
+        self.assertTrue(ff.endswith("|| { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }; }"))
         self.assertNotIn("cd ", out)
 
     def test_relative_out_is_shown_absolute(self):
