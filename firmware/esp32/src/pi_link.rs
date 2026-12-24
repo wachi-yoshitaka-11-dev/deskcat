@@ -63,7 +63,7 @@ use deskcat_core::protocol::{
 use deskcat_core::safety::{
     admit_pi, drive_tick, fail_safe_on_loss, stop_on_new_session, Drive, DriveOutcome,
     LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch, MotionSession, MotionSink, PiMotion,
-    TickSchedule,
+    RunEnd, TickSchedule,
 };
 #[cfg(feature = "link-gap-20")]
 use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
@@ -72,7 +72,9 @@ use esp_idf_svc::hal::uart::UartDriver;
 use crate::boot_session::BootSession;
 use crate::face::{FaceDrawer, FaceState};
 use crate::health::Health;
-use crate::servo_path::{resolve_target, tick_period_ms, ServoPath, LINK_LOSS_TIMEOUT_MS};
+use crate::servo_path::{
+    play_limits, resolve_plan, tick_period_ms, ServoPath, LINK_LOSS_TIMEOUT_MS,
+};
 
 /// Pi linkが参照するLCDの状態と描画器。表情を持たない試験構成では描画器を持たない。
 pub struct FaceTargets<'a, 'd> {
@@ -288,7 +290,8 @@ impl PiLink {
         );
     }
 
-    /// main loopの1周ごとに呼ぶ。Piからの受信が途切れたと最初に判定したとき、`stop`してlogへ残す。
+    /// main loopの1周ごとに、指令を渡す前に呼ぶ。Piからの受信が途切れたと最初に判定したとき、`stop`してlogへ残す。
+    /// 続けて、動きの時間の上限と列の終わりを見る（`ServoRunner::poll`）。
     /// `stop`が失敗したら、`tick_servo`が試し直す。
     pub fn check_link(&mut self, now_ms: u64) {
         let Some(path) = self.servo.as_mut() else {
@@ -300,6 +303,39 @@ impl PiLink {
                 self.link_watch.losses()
             );
             if let Err(err) = result {
+                log::error!(
+                    "servo_stop_failed error={err} stop_failures={}",
+                    path.stop_failures()
+                );
+            }
+        }
+        if let Some(ended) = path.poll(now_ms) {
+            match ended.reason {
+                RunEnd::Completed => {
+                    let level = if ended.over_ms > 0 {
+                        log::Level::Warn
+                    } else {
+                        log::Level::Info
+                    };
+                    log::log!(
+                        level,
+                        "servo_motion_completed now_ms={now_ms} ran_ms={} over_ms={} late_ends={}",
+                        ended.ran_ms,
+                        ended.over_ms,
+                        path.late_ends()
+                    );
+                }
+                RunEnd::TimeLimit => log::error!(
+                    "servo_motion_time_limit now_ms={now_ms} ran_ms={} over_ms={} time_stops={}",
+                    ended.ran_ms,
+                    ended.over_ms,
+                    path.time_stops()
+                ),
+                RunEnd::PointRejected(rejection) => {
+                    log::error!("servo_motion_point_rejected reason={rejection}");
+                }
+            }
+            if let Err(err) = ended.stop {
                 log::error!(
                     "servo_stop_failed error={err} stop_failures={}",
                     path.stop_failures()
@@ -552,7 +588,8 @@ impl PiLink {
             &mut self.motion_dispatch,
             MotionSession::new(self.pi.pi_sid()),
             PiMotion { sid, id, command },
-            resolve_target,
+            play_limits(),
+            resolve_plan,
             sink,
         );
         match outcome.code() {

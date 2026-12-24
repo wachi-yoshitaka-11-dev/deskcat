@@ -1,22 +1,26 @@
 //! 製品buildで、Piの`play_motion`とdebugの指示、`tick`／`stop`、`status`の`servo.limiter`が通る経路。
 //!
-//! **値は[`LINK_LOSS_TIMEOUT_MS`]のほかは持たない。**制限・制御周期・初期位置・name→targetの表は、HW-TBD-010／011／019／020と
+//! 動かす・休ませる・止める判断は`deskcat_core::safety::ServoRunner`が持つ（host testがある）。
+//! ここが持つのは、[`LimitedServo`]と[`Stopped`]の持ち替え（[`LimitedServoPort`]）と、値の置き場だけである。
+//!
+//! **値は[`LINK_LOSS_TIMEOUT_MS`]のほかは持たない。**制限・制御周期・初期位置・動きの時間・点の列は、HW-TBD-010／011／019／020と
 //! PROTO-TBD-008が決まるまで`None`であり、[`product`]は`None`を返す（`LimitedServo`を作らない。
 //! `Sg90`も、LEDC timer・channel・GPIO27も取らない）。**この経路の中で、サーボ出力を有効にする
 //! 条件（`servo-safety-limits.md`の`サーボ出力を有効化してよい条件`）を変えない。**
 //!
-//! `stop`の後は[`ServoPath`]を`Stopped`のままにし、`resume`しない（再開は人の承認の後の別の手順）。
-//! `stop`が失敗した間は`Stopped`でも止まったと扱わず、成功するまで`stop`を試し直す（[`ServoPath::stop_pending`]）。
+//! 動きの終わりと時間の上限で止めた後は、休みが過ぎれば`resume`する。通信断・sessionの置き換え・`tick`の失敗・
+//! `stop`の失敗の後は`resume`せず、ESP32を起動し直すまで動かない。`stop`が失敗した間は、成功するまで試し直す。
 
 // 製品buildは`product()`が`None`を返すため、`ServoPath`の中身は呼ばれない。
 #![allow(dead_code)]
 
 use deskcat_core::safety::{
-    Applied, ControlPeriod, Drive, LimiterCounters, MotionRequest, MotionSink, Rejection, StopLatch,
+    Applied, ControlPeriod, LimiterCounters, MotionCatalog, MotionPlan, MotionRequest,
+    OutputTiming, PlayLimits, Rejection, RunLimits, ServoLimits, ServoPort, ServoRunner,
 };
 use esp_idf_svc::sys::EspError;
 
-use crate::servo::{LimitedServo, Stopped, TickError};
+use crate::servo::{LimitedServo, LimitedServoError, Sg90, Stopped, TickError};
 
 /// 製品buildの制御周期の公称（ms）。**firmwareの制御周期であり、servoの実測値ではない。TBD。**
 pub const CONTROL_PERIOD_NOMINAL_MS: Option<u32> = None;
@@ -49,9 +53,26 @@ pub fn control_period() -> Option<ControlPeriod> {
     ControlPeriod::new(nominal as f32 / 1000.0, tolerance as f32 / 1000.0).ok()
 }
 
-/// Piの`play_motion`の名前からtargetを引く表。**表は無い**（PROTO-TBD-008とHW-TBD-010の後）。
+/// 1回の動きの時間の上限（ms。HW-TBD-020）。TBD。上限より長くなる分は`deskcat_core::safety::run_gate`のmodule doc。
+pub const MAX_ON_MS: Option<u32> = None;
+/// 動きの後に必ず取る休み（ms。HW-TBD-020）。TBD。
+pub const MIN_REST_MS: Option<u32> = None;
+
+/// 動きの時間の上限と休み。**どちらかの値が無い間は`None`**（`ServoPath`を作れない）。
 #[must_use]
-pub fn resolve_target(_name: &str) -> Option<f32> {
+pub fn run_limits() -> Option<RunLimits> {
+    RunLimits::new(MAX_ON_MS?, MIN_REST_MS?)
+}
+
+/// `play_motion`の`speed`と`repeat`の上限。**値は無い**（PROTO-TBD-008）。
+#[must_use]
+pub fn play_limits() -> Option<PlayLimits> {
+    None
+}
+
+/// Piの`play_motion`の名前から点の列を引く表。**表は無い**（PROTO-TBD-008とHW-TBD-010の後）。
+#[must_use]
+pub fn resolve_plan(_name: &str) -> Option<MotionPlan> {
     None
 }
 
@@ -61,87 +82,78 @@ pub fn product() -> Option<ServoPath<'static>> {
     None
 }
 
+/// 製品buildの出力の経路。
+pub type ServoPath<'d> = ServoRunner<LimitedServoPort<'d>>;
+
 enum State<'d> {
     Running(LimitedServo<'d>),
     Stopped(Stopped<'d>),
-    /// `stop`の途中の一時的な状態。
+    /// `stop`と`resume`の途中の一時的な状態。
     Taken,
 }
 
-/// `LimitedServo`を所有し、`MotionSink`と`Drive`を実装する。
-pub struct ServoPath<'d> {
+/// [`LimitedServo`]と[`Stopped`]を持ち替える、[`ServoPort`]の実装。**判断を持たない。**
+pub struct LimitedServoPort<'d> {
     state: State<'d>,
-    /// `stop`の直前の`Limiter`の累計（`Limiter`は`stop`で捨てるため）。
+    limits: ServoLimits,
+    period: ControlPeriod,
+    catalog: MotionCatalog,
+    /// 最後の`stop`のときの再開の位置。`stop`の前は起動時の初期位置。
+    last_position: f32,
+    /// 最後の`stop`の直前の`Limiter`の累計（`Limiter`は`stop`で捨てるため）。
     counters_at_stop: LimiterCounters,
-    /// `stop`の失敗の記録。失敗している間は、`stop`を成功するまで試し直す。
-    stop_latch: StopLatch,
-    /// `admit`が一度でも`Ok`を返したか。立てるのは`admit`の`Ok`の所だけで、戻す経路は無い
-    /// （ESP32の起動し直しでだけ消える）。新しいPi sessionで止めるかの判定に使う。
-    has_admitted: bool,
 }
 
-impl<'d> ServoPath<'d> {
-    /// 作った`LimitedServo`を渡して作る。
-    #[must_use]
-    pub fn new(servo: LimitedServo<'d>) -> Self {
-        Self {
+impl<'d> LimitedServoPort<'d> {
+    /// `LimitedServo`を作って包む。引数は[`LimitedServo::new`]と同じで、**この時点では何も出力しない。**
+    ///
+    /// # Errors
+    ///
+    /// [`LimitedServo::new`]と同じ。
+    pub fn new(
+        servo: Sg90<'d>,
+        limits: ServoLimits,
+        period: ControlPeriod,
+        catalog: MotionCatalog,
+        initial_position: f32,
+    ) -> Result<Self, (Sg90<'d>, LimitedServoError)> {
+        let servo = LimitedServo::new(servo, limits, period, catalog.clone(), initial_position)?;
+        Ok(Self {
             state: State::Running(servo),
+            limits,
+            period,
+            catalog,
+            last_position: initial_position,
             counters_at_stop: LimiterCounters::default(),
-            stop_latch: StopLatch::new(),
-            has_admitted: false,
+        })
+    }
+}
+
+impl ServoPort for LimitedServoPort<'_> {
+    type TickError = TickError;
+    type StopError = EspError;
+    type ResumeError = LimitedServoError;
+
+    fn limits(&self) -> ServoLimits {
+        self.limits
+    }
+
+    fn timing(&self) -> OutputTiming {
+        // 正の有限の値で、`as`は飽和する。f32の誤差での切り上げは、間隔を1 ms長く見積もるだけである。
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let tick_ms = (self.period.longest_s() * 1000.0).ceil() as u32;
+        OutputTiming {
+            interval_ms: tick_ms.saturating_mul(crate::config::SERVO_OUTPUT_DECIMATION_TICKS),
+            settle_ms: crate::config::SERVO_DUTY_SETTLE_MS,
         }
     }
 
-    /// `admit`が一度でも`Ok`を返したか（Piと出力の口のdebugの経路を問わない）。一度も無ければ、
-    /// 出力は一度も動いていない。
-    #[must_use]
-    pub fn has_admitted(&self) -> bool {
-        self.has_admitted
-    }
-
-    /// `stop`の後か。
-    #[must_use]
-    pub fn is_stopped(&self) -> bool {
-        !matches!(self.state, State::Running(_))
-    }
-
-    /// 直近の`stop`が失敗したままか（dutyを0へ戻せていない可能性がある）。
-    #[must_use]
-    pub fn stop_pending(&self) -> bool {
-        self.stop_latch.is_pending()
-    }
-
-    /// `stop`の失敗の累計。
-    #[must_use]
-    pub fn stop_failures(&self) -> u32 {
-        self.stop_latch.failures()
-    }
-}
-
-impl MotionSink for ServoPath<'_> {
-    fn admit(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {
+    fn retarget(&mut self, request: &MotionRequest<'_>) -> Result<(), Rejection> {
         match &mut self.state {
-            State::Running(servo) => {
-                let admitted = servo.admit(request);
-                self.has_admitted |= admitted.is_ok();
-                admitted
-            }
-            // `stop`の後は新しい動作を始めない。
+            State::Running(servo) => servo.admit(request),
             State::Stopped(_) | State::Taken => Err(Rejection::Busy),
         }
     }
-
-    fn counters(&self) -> LimiterCounters {
-        match &self.state {
-            State::Running(servo) => servo.counters(),
-            State::Stopped(_) | State::Taken => self.counters_at_stop,
-        }
-    }
-}
-
-impl Drive for ServoPath<'_> {
-    type TickError = TickError;
-    type StopError = EspError;
 
     fn tick(&mut self) -> Result<Option<Applied>, TickError> {
         match &mut self.state {
@@ -155,26 +167,50 @@ impl Drive for ServoPath<'_> {
             State::Running(servo) => {
                 self.counters_at_stop = servo.counters();
                 let (stopped, result) = servo.stop();
-                self.stop_latch.record(&result);
+                self.last_position = stopped.resume_position();
                 self.state = State::Stopped(stopped);
                 result
             }
-            // 失敗した`stop`は、成功するまで試し直す。成功した後は何もしない。
             State::Stopped(mut stopped) => {
-                let result = if self.stop_latch.is_pending() {
-                    let retried = stopped.retry_stop();
-                    self.stop_latch.record(&retried);
-                    retried
-                } else {
-                    Ok(())
-                };
+                let result = stopped.retry_stop();
                 self.state = State::Stopped(stopped);
                 result
             }
-            State::Taken => {
-                self.state = State::Taken;
+            State::Taken => Ok(()),
+        }
+    }
+
+    fn resume(&mut self) -> Result<(), LimitedServoError> {
+        match core::mem::replace(&mut self.state, State::Taken) {
+            State::Stopped(stopped) => {
+                match LimitedServo::resume(stopped, self.limits, self.period, self.catalog.clone())
+                {
+                    Ok(servo) => {
+                        self.state = State::Running(servo);
+                        Ok(())
+                    }
+                    Err((stopped, err)) => {
+                        log::error!("servo_resume_failed error={err}");
+                        self.state = State::Stopped(stopped);
+                        Err(err)
+                    }
+                }
+            }
+            other => {
+                self.state = other;
                 Ok(())
             }
+        }
+    }
+
+    fn last_position(&self) -> f32 {
+        self.last_position
+    }
+
+    fn counters(&self) -> LimiterCounters {
+        match &self.state {
+            State::Running(servo) => servo.counters(),
+            State::Stopped(_) | State::Taken => self.counters_at_stop,
         }
     }
 }

@@ -6,8 +6,8 @@
 use deskcat_core::protocol::{ErrorCode, Frame, Message, PlayMotion, decode_line};
 use deskcat_core::safety::{
     Cap, ControlPeriod, DebugRefusal, Drive, DriveOutcome, Limiter, LimiterSink, MotionCatalog,
-    MotionDecision, MotionDispatch, MotionSession, MotionSink, PiMotion, PositionRange, Rejection,
-    ServoLimits, admit_debug, admit_pi, drive_tick,
+    MotionDecision, MotionDispatch, MotionPlan, MotionSession, MotionSink, PiMotion, PlayLimits,
+    PositionRange, Rejection, ServoLimits, Waypoint, admit_debug, admit_pi, drive_tick,
 };
 
 /// **test用の名前。**
@@ -43,9 +43,32 @@ fn test_dispatch() -> MotionDispatch {
     MotionDispatch::new(MotionCatalog::new([TEST_MOTION]))
 }
 
+/// **test用の列。**1点だけで、時間はこのfileでは見ない。
+static BETWEEN: [Waypoint; 1] = [Waypoint {
+    target: TEST_BETWEEN,
+    dwell_ms: 1,
+}];
+static BEYOND: [Waypoint; 1] = [Waypoint {
+    target: TEST_BEYOND,
+    dwell_ms: 1,
+}];
+static INSIDE: [Waypoint; 1] = [Waypoint {
+    target: TEST_INSIDE,
+    dwell_ms: 1,
+}];
+
+/// **test用の値。**
+fn test_play_limits() -> PlayLimits {
+    PlayLimits::new(1.0, 3).expect("test play limits")
+}
+
 fn play(id: u32, name: &str) -> PlayMotion {
+    play_with(id, name, "0.5", 1)
+}
+
+fn play_with(id: u32, name: &str, speed: &str, repeat: u32) -> PlayMotion {
     let line = format!(
-        r#"{{"v":1,"sid":10,"id":{id},"ts_ms":0,"type":"play_motion","payload":{{"name":"{name}","speed":0.5,"repeat":1}}}}"#
+        r#"{{"v":1,"sid":10,"id":{id},"ts_ms":0,"type":"play_motion","payload":{{"name":"{name}","speed":{speed},"repeat":{repeat}}}}}"#
     );
     let Frame { message, .. } = decode_line(&line).expect("valid test wire line");
     let Message::PlayMotion(command) = message else {
@@ -59,7 +82,7 @@ fn pi(
     sink: Option<&mut dyn MotionSink>,
     id: u32,
     name: &str,
-    target: Option<f32>,
+    points: Option<&'static [Waypoint]>,
 ) -> MotionDecision {
     admit_pi(
         dispatch,
@@ -69,7 +92,8 @@ fn pi(
             id,
             command: &play(id, name),
         },
-        |_| target,
+        Some(test_play_limits()),
+        |_| MotionPlan::new(TEST_MOTION, points?),
         sink,
     )
 }
@@ -84,7 +108,7 @@ fn pi_and_debug_reach_the_same_sink_and_the_same_counters() {
         Some(&mut sink),
         1,
         TEST_MOTION,
-        Some(TEST_BETWEEN),
+        Some(&BETWEEN),
     );
     assert_eq!(decision.code(), None);
     assert_eq!(sink.counters().clamped_position, 1);
@@ -108,7 +132,7 @@ fn rejections_count_the_same_way_from_pi_and_debug() {
         Some(&mut sink),
         1,
         TEST_MOTION,
-        Some(TEST_BEYOND),
+        Some(&BEYOND),
     );
     assert_eq!(decision.code(), Some(ErrorCode::OutOfRange));
     let after_pi = sink.counters();
@@ -128,7 +152,7 @@ fn an_unresolved_name_or_a_missing_sink_is_unknown_motion() {
     assert_eq!(decision.code(), Some(ErrorCode::InvalidPayload));
     assert!(sink.target().is_none());
 
-    let decision = pi(&mut dispatch, None, 2, TEST_MOTION, Some(TEST_INSIDE));
+    let decision = pi(&mut dispatch, None, 2, TEST_MOTION, Some(&INSIDE));
     assert_eq!(decision.code(), Some(ErrorCode::InvalidPayload));
     assert_eq!(
         admit_debug(&dispatch, true, TEST_MOTION, TEST_INSIDE, None),
@@ -152,15 +176,77 @@ fn debug_without_a_pi_session_never_reaches_the_sink() {
 fn a_motion_name_outside_the_catalog_never_reaches_the_sink() {
     let mut dispatch = test_dispatch();
     let mut sink = test_sink();
-    let decision = pi(
+    let decision = pi(&mut dispatch, Some(&mut sink), 1, "other", Some(&INSIDE));
+    assert_eq!(decision.code(), Some(ErrorCode::InvalidPayload));
+    assert!(sink.target().is_none());
+}
+
+#[test]
+fn speed_and_repeat_outside_the_limits_never_reach_the_sink() {
+    let limits = test_play_limits();
+    for (speed, repeat, accepted) in [
+        ("0.5", 1, true),
+        ("1.0", 3, true),
+        ("0.0", 1, false),
+        ("-0.5", 1, false),
+        ("1.01", 1, false),
+        ("0.5", 0, false),
+        ("0.5", 4, false),
+    ] {
+        let mut dispatch = test_dispatch();
+        let mut sink = test_sink();
+        let decision = admit_pi(
+            &mut dispatch,
+            MotionSession::new(Some(10)),
+            PiMotion {
+                sid: 10,
+                id: 1,
+                command: &play_with(1, TEST_MOTION, speed, repeat),
+            },
+            Some(limits),
+            |_| MotionPlan::new(TEST_MOTION, &INSIDE),
+            Some(&mut sink),
+        );
+        let code = (!accepted).then_some(ErrorCode::OutOfRange);
+        assert_eq!(decision.code(), code, "speed={speed} repeat={repeat}");
+        assert_eq!(sink.target().is_some(), accepted);
+        let counters = sink.counters();
+        assert_eq!(counters.rejected_out_of_range, u32::from(!accepted));
+        assert_eq!(counters.rejected_invalid_payload, 0);
+    }
+}
+
+#[test]
+fn undecided_play_limits_refuse_every_motion() {
+    let mut dispatch = test_dispatch();
+    let mut sink = test_sink();
+    let decision = admit_pi(
         &mut dispatch,
+        MotionSession::new(Some(10)),
+        PiMotion {
+            sid: 10,
+            id: 1,
+            command: &play(1, TEST_MOTION),
+        },
+        None,
+        |_| MotionPlan::new(TEST_MOTION, &INSIDE),
         Some(&mut sink),
-        1,
-        "other",
-        Some(TEST_INSIDE),
     );
     assert_eq!(decision.code(), Some(ErrorCode::InvalidPayload));
     assert!(sink.target().is_none());
+}
+
+#[test]
+fn play_limits_need_a_finite_positive_speed_and_a_repeat() {
+    for (speed_max, repeat_max) in [
+        (f32::NAN, 1),
+        (f32::INFINITY, 1),
+        (0.0, 1),
+        (-1.0, 1),
+        (1.0, 0),
+    ] {
+        assert!(PlayLimits::new(speed_max, repeat_max).is_none());
+    }
 }
 
 /// `tick`と`stop`の呼び出しを数える。

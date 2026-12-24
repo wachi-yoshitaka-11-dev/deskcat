@@ -197,7 +197,7 @@ fn busy_maps_to_the_busy_code() {
     assert_eq!(Rejection::Busy.code(), ErrorCode::Busy);
     assert_eq!(
         Rejection::Busy.to_string(),
-        "a running trajectory occupies the servo (busy)"
+        "the servo is running, resting, or stopped (busy)"
     );
 }
 
