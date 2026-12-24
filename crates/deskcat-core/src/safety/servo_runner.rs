@@ -3,7 +3,7 @@
 //! | 終わり方 | その後 |
 //! |---|---|
 //! | 列の終わり、時間の上限 | 休み（[`RunLimits::min_rest_ms`]）が過ぎれば、次の動きを受ける |
-//! | [`Drive::stop`]（通信断、sessionの置き換え、`tick`の失敗）、`stop`の失敗、再開の失敗 | ESP32を起動し直すまで動かない |
+//! | [`Drive::stop`]（通信断、sessionの置き換え）、`tick`の失敗、`stop`の失敗、再開の失敗 | ESP32を起動し直すまで動かない |
 //!
 //! **時間は[`ServoRunner::poll`]が見る。`tick`では見ない。**`tick`は、間引きや目標なしで早く戻るためである。
 //! 休みはPi sessionが替わっても消えない（このmoduleはsessionを知らない）。
@@ -13,7 +13,7 @@
 //! | 段階 | 次へ移る時 |
 //! |---|---|
 //! | 出力待ち | この点を最初に出力した |
-//! | 保持 | 点の時間（最初の出力から数える）が過ぎた。次の点の出力待ちか、終わり待ちへ移る |
+//! | 保持 | 点の時間（最初に出力した周の`poll`の時刻から数える。下の「最後の出力」も同じ）が過ぎた。次の点の出力待ちか、終わり待ちへ移る |
 //! | 終わり待ち | 最後の出力から[`OutputTiming::settle_ms`]が過ぎたか、時間の上限に達した。止める |
 //!
 //! - **一度も出力していない点は、終わったことにならない。**
@@ -198,6 +198,8 @@ pub struct ServoRunner<P> {
     active: Option<Active>,
     /// `port`が`stop`の後で、次の動きの前に`resume`が要るか。
     needs_resume: bool,
+    /// `tick`が失敗したか。戻さない。呼び出し側が[`Drive::stop`]を呼ばなくても、止めた後に次の動きを受けないためである。
+    tick_failed: bool,
     stop_latch: StopLatch,
     /// 作り直す前の`Limiter`の累計と、ここで拒んだ数。
     carried: LimiterCounters,
@@ -224,6 +226,7 @@ impl<P: ServoPort> ServoRunner<P> {
             gate: RunGate::new(run),
             active: None,
             needs_resume: false,
+            tick_failed: false,
             stop_latch: StopLatch::new(),
             carried: LimiterCounters::default(),
             time_stops: 0,
@@ -289,7 +292,7 @@ impl<P: ServoPort> ServoRunner<P> {
             RunEnd::Completed | RunEnd::PointRejected(_) => {}
         }
         let stop = self.stop_port();
-        if stop.is_err() || matches!(reason, RunEnd::PointRejected(_)) {
+        if stop.is_err() || self.tick_failed || matches!(reason, RunEnd::PointRejected(_)) {
             self.gate.latch();
         } else {
             self.gate.finish();
@@ -439,7 +442,7 @@ impl<P: ServoPort> Drive for ServoRunner<P> {
         if matches!(active.stage, Stage::Settling { .. }) {
             return Ok(None);
         }
-        let applied = self.port.tick()?;
+        let applied = self.port.tick().inspect_err(|_| self.tick_failed = true)?;
         if let (Some(_), Some(elapsed)) = (applied, self.gate.elapsed_ms()) {
             active.note_output(elapsed);
         }

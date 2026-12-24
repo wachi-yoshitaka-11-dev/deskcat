@@ -513,6 +513,21 @@ fn a_tick_failure_is_never_released() {
     assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
 }
 
+/// `drive_tick`を通さず、失敗の後に`stop`を呼ばなくても、時間の上限が止め、休みが過ぎても戻らない。
+#[test]
+fn a_tick_failure_without_drive_tick_is_never_released() {
+    let mut port = FakePort::new();
+    port.fail_ticks = true;
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert!(runner.tick().is_err());
+    assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::TimeLimit)));
+    assert!(runner.is_latched());
+    rest(&mut runner, 2000);
+    assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
+    assert_eq!((port.stops, port.resumes), (1, 0));
+}
+
 #[test]
 fn a_link_loss_is_never_released_whether_running_or_resting() {
     for running in [true, false] {
