@@ -133,20 +133,13 @@
 //!
 //! この節は`bringup-display-13`を使う試験の手順を扱う。**どのbuildも、通電の可否は
 //! [README](../README.md)の「build構成と通電」の表が持つ。**
-//! `run_display_bringup`は、二つの給電経路のいずれかで使う。一つは電流制限つき外部3.3 V
-//! 電源（段階B-2b）を使った`DISP-01`（MSP2807）の初回通電である。**この段階B-2bが要求する「設定する
-//! 電流制限値の上限を決めるためのmodule側の安全な上限」は未解決である**
-//! （[tbd-register.md](../../../docs/hardware/tbd-register.md)の`HW-TBD-024`行）。
-//! B-2bの給電構成も確定していない（[power-budget.md](../../../docs/hardware/power-budget.md)の
-//! `B-2b: 外部の3.3 V電源から給電する経路`が、通電の前にそろえる条件を挙げている）。
+//! `run_display_bringup`は、ESP32の`3V3` pinからの給電で使う。
 //! featureなしの製品buildもLCDを使う。`bringup-display-13`は、
 //! 試験構成で単色fill・四隅patternを描くモードを選ぶ。
 //!
-//! **もう一つは、`#461`（2026-09-23）が認めたESP32`3V3` pinからの通常接続である。**
-//! `ACCEL-01`／`ENV-01`と同じ経路（B-2bではなく`3V3` pin）であり、
-//! B-2bの条件は`3V3` pin経路には掛からない。**`3V3` pin経路での`DISP-01`
-//! bring-up手順は[power-budget.md](../../../docs/hardware/power-budget.md)の
-//! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ**（
+//! **この接続は、`#461`（2026-09-23）が認めた通常接続である。**`3V3` pin経路での`DISP-01`の
+//! bring-upの手順は[power-budget.md](../../../docs/hardware/power-budget.md)の
+//! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ（
 //! `ACCEL-01`／`ENV-01`が同じ`3V3` railへ既に接続済みの状態
 //! （[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)）へ`DISP-01`を追加する場合を扱い、
 //! `ACCEL-01`／`ENV-01`単体bring-upの手順とは別節である）。`#461`は接続そのものを
@@ -156,7 +149,7 @@
 //! `run_display_bringup`が追加で引く負荷は無い。**したがって上記の新設手順は、この余裕解析を
 //! そのまま前提とし（[tbd-register.md](../../../docs/hardware/tbd-register.md)の`HW-TBD-024`行）、
 //! 余裕の再計算はしていない。**
-//! `3V3` pin経路の初回接続も、B-2bと同じく人間の監視下で行い、異音・発熱・変色・異臭を
+//! `3V3` pin経路の初回接続は、人間の監視下で行い、異音・発熱・変色・異臭を
 //! 認めたら直ちに停止する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
 //! 「人間の監視が必要な操作」、[tbd-register.md](../../../docs/hardware/tbd-register.md)の
 //! `HW-TBD-024`行が持つ停止基準）。結果はその試験のIssueへ記録し、測った値は
@@ -164,24 +157,11 @@
 //! **この手順にも、人間の監視は掛かっている**
 //! （policyの「人間の監視が必要な操作」は「回路を変えた後の試験」を条件なしで定めている）。
 //!
-//! **B-2b経由でこのfeatureを有効にする場合、B-2bの条件がそろったら、人間が次の手順で行う。**
-//!
-//! 1. `power-budget.md`の`B-2b: 外部の3.3 V電源から給電する経路`が挙げる条件を満たす。
-//! 2. `--features bringup-display-13`を付けてbuildする（`face-21`の通電は`face-21,bringup-display-13`で行う。
-//!    `docs/hardware/power-budget.md`の条件(2)）。**commandの正本は
-//!    [検証済みコマンド](../../../docs/toolchains/verified-commands.md)であり、
-//!    ここへ写さない。**
-//! 3. ESP32 Flash / HIL profileの端末で人間がflashし、人間の監視下で通電する
-//!    （[Machine Profiles](../../../docs/toolchains/machine-profiles.md)、
-//!    [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
-//!    「人間の監視が必要な操作」）。
-//!
-//! **`3V3` pin経路でこのfeatureを有効にする場合は、上記1〜3の代わりに`power-budget.md`の
+//! **このfeatureを有効にする場合は、`power-budget.md`の
 //! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ実施前提条件と
 //! 手順に従う。**同節もこのfeatureを要求する（条件(2)）。
 //!
-//! **このfeatureはB-2bのgateを開けない。**開けてよいかの判定は上記の正本文書が
-//! 持つ。**このfeatureの試験buildは単色fill・四隅patternを描き、表情とtapを有効にしない。**
+//! **このfeatureの試験buildは単色fill・四隅patternを描き、表情とtapを有効にしない。**
 //! I2Cのbring-upはLCDのbring-upの後にmain loopの中で走り、その所要時間は
 //! `overrun`と`max_read_gap_ms`に入る（下の`i2c_pending`）。回路側の制約も、`DISP-01`を接続してよいかの
 //! 判定も、これで変わらない。
