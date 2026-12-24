@@ -4339,7 +4339,11 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             body.write_text("thanks", encoding="utf-8")
             payload = Path(directory) / "body.json"
             payload.write_text(json.dumps({"body": "thanks"}), encoding="utf-8")
+            query = Path(directory) / "query.graphql"
+            query.write_text("query($endCursor:String){viewer{issues(first:9,after:$endCursor){nodes{id}}}}",
+                             encoding="utf-8")
             for command in (
+                f"gh api graphql --paginate -F query=@{query}",
                 f"gh pr comment 5 --body-file {body}",
                 f"gh issue comment 5 --body-file {body}",
                 f"cd {directory} && gh pr comment 5 --body-file {body}",
@@ -4403,7 +4407,8 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 code, output = _invoke(CODERABBIT_GATE, command)
                 self.assertEqual(code, 0)
                 self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
-                for remedy in ("`gh api`だけの呼び出しに分け", "値をそのまま書いて打ち直す", "`--input`で渡す"):
+                for remedy in ("`gh api`だけの呼び出しに分け", "値をそのまま書いて打ち直す", "`--input`で渡す",
+                               "`-F query=@<絶対path>`で渡す", "秘密の値は書かず"):
                     self.assertIn(remedy, _reason(output))
 
 

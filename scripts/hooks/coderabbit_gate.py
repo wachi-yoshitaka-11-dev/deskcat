@@ -662,6 +662,8 @@ def _dispatch(head, args, global_repo, changes_dir=False):
                 " `gh api`だけの呼び出しに分け、変数・置換・GraphQLやjqの変数を使わず、値をそのまま書いて打ち直す"
                 "（繰り返しは1件ずつに分ける）。"
                 " 本文に字として書く`$`とバッククォートは、絶対pathのJSONのfileに書いて`--input`で渡す。"
+                " ページ送りなどで変数が要るGraphQLは、queryをfileに書いて`-F query=@<絶対path>`で渡す。"
+                " tokenなどの秘密の値は書かず、`gh`の認証に任せる。"
                 " scriptに移して通さない。直せなければ、止まって知らせる。"
             )
         if unreadable:
