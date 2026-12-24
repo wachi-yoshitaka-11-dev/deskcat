@@ -50,7 +50,7 @@ Gitが追跡していないfileは複製しない。1 fileの大きさの上限�
 
 - `pages/_config.yml`の`theme: jekyll-theme-cayman`は**削除しない**（理由は同fileのcomment）。
 - 文字色と背景色の組は、明暗いずれのmodeでもWCAG AAのcontrast比（4.5:1、24 px以上または18.66 px以上のboldは3:1）を満たす。
-- Sassのcompileを確かめられるのは、GitHub ActionsのPR buildだけである。
+- Sassのcompileを確かめられるのは、GitHub Actionsのbuildだけである。
 - 外部fontは、Google FontsのM PLUS Rounded 1c（SIL OFL 1.1）を`_layouts/default.html`で読み込む。
 - `favicon.ico`は`prepare_pages.py`が生成する。
 

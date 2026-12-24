@@ -31,12 +31,14 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual([], self.findings())
         self.assertEqual([], self.findings(record("pr")))
 
-    def test_cardinality_differs_for_promotion_pr(self):
-        r = record("pr")
-        r["labels"].append({"name": "type:bug"})
-        self.assertEqual([], self.findings(r))
-        r["kind"] = "issue"
-        self.assertTrue(any("exactly one" in str(f) for f in self.findings(r)))
+    def test_label_cardinality_is_issue_only(self):
+        for labels in ([], [{"name": v} for v in ("type:maintenance", "type:bug", "priority:high")]):
+            r = record("pr")
+            r["labels"] = labels
+            self.assertEqual([], self.findings(r))
+            r = record()
+            r["labels"] = labels
+            self.assertTrue(any("exactly one" in str(f) for f in self.findings(r)))
 
     def test_unknown_and_missing_labels_assignee_milestone(self):
         r = record()
@@ -52,10 +54,10 @@ class PolicyTests(unittest.TestCase):
         r["milestone"] = {"number": 9, "title": "M8 Later"}
         self.assertIn("milestone", {f["field"] for f in self.findings(r)})
 
-    def test_pr_milestone_forbidden_and_area_required(self):
+    def test_pr_milestone_forbidden_and_unknown_label_found(self):
         r = record("pr")
         r["milestone"] = {"number": 1}
-        r["labels"].pop()
+        r["labels"] = [{"name": "unknown"}]
         self.assertEqual({"milestone", "labels"}, {f["field"] for f in self.findings(r)})
 
     def test_conditional_labels_use_evidence(self):
@@ -63,6 +65,7 @@ class PolicyTests(unittest.TestCase):
         findings = self.findings(context=context)
         self.assertEqual(1, len(findings))
         self.assertIn("status:blocked", findings[0]["expected"])
+        self.assertEqual([], self.findings(record("pr"), context=context))
         context["blocked"] = False
         context["needs"] = []
         self.assertEqual([], self.findings(context=context))
@@ -70,18 +73,29 @@ class PolicyTests(unittest.TestCase):
             self.findings(context={})
 
     def test_missing_project_and_dates(self):
-        fields = {f["field"] for f in m.validate(record("pr"), None, m.vocabulary())}
+        fields = {f["field"] for f in m.validate(record(), None, m.vocabulary())}
         self.assertEqual({"project", "Status", "Start date", "Target date"}, fields)
+        fields = {f["field"] for f in m.validate(record("pr"), None, m.vocabulary())}
+        self.assertEqual({"project", "Status"}, fields)
+
+    def test_closed_pr_requires_done_but_no_dates(self):
+        r = record("pr")
+        r.update(state="closed", closed_at="2026-09-26T15:00:00Z")
+        i = item()
+        i.update(start=None, target=None)
+        self.assertEqual(["Status"], [f["field"] for f in self.findings(r, i)])
+        i["status"]["name"] = "Done"
+        self.assertEqual([], self.findings(r, i))
 
     def test_jst_boundary_and_latest_close(self):
         self.assertEqual("2026-09-25", m.jst("2026-09-25T14:59:59Z"))
         self.assertEqual("2026-09-26", m.jst("2026-09-25T15:00:00Z"))
-        r = record("pr")
+        r = record()
         r.update(state="closed", closed_at="2026-09-26T15:00:00Z")
         i = item()
         i.update(status={"name": "Done"}, target={"date": "2026-09-26"})
         self.assertEqual("2026-09-27", self.findings(r, i)[0]["expected"])
-        r["merged_at"] = "2026-09-26T14:59:59Z"
+        r["closed_at"] = "2026-09-26T14:59:59Z"
         self.assertEqual([], self.findings(r, i))
 
     def test_issue_start_not_inferred_from_creation(self):
@@ -374,72 +388,16 @@ class RecoveryTests(unittest.TestCase):
             with self.assertRaisesRegex(m.Failure, "metadata changed"):
                 self.run_plan()
 
-    def related_plan(self, issues, labels=None):
-        """#946: PR plan whose corresponding Issues are served by number."""
+    def test_corresponding_issue_gives_assignees_but_not_labels(self):
         self.plan["kind"] = "pr"
-        self.api.r = record("pr")
-        self.plan["context"] = {"related_issues": sorted(issues), "areas": ["area:docs"], "blocked": False, "needs": [], "source": "fixture"}
-        if labels is not None:
-            self.plan["expected"]["labels"] = labels
-        get = self.api.record
-        def serve(n):
-            if n not in issues:
-                return get(n)
-            r = record("issue", n)
-            r["labels"] = [{"name": v} for v in issues[n]]
-            return r
-        return patch.object(self.api, "record", side_effect=serve)
-
-    def test_conditional_issue_labels_are_not_copied_to_pr(self):
-        issues = {1: ["type:maintenance", "priority:high", "area:docs", "status:blocked", "needs:hardware-test"]}
-        with self.related_plan(issues):
-            self.assertEqual(["area:docs", "priority:high", "type:maintenance"],
-                             m.related_expectations(self.api, self.plan)["labels"])
-            self.assertEqual([], self.run_plan()["findings"])
-        self.assertEqual(["area:docs", "priority:high", "type:maintenance"], m.actual(self.api.r, None)["labels"])
-
-    def test_inherited_labels_of_several_issues_are_still_united(self):
-        issues = {1: ["type:maintenance", "priority:high", "area:docs"],
-                  2: ["type:decision", "priority:critical", "area:docs", "needs:decision"]}
-        with self.related_plan(issues):
-            self.assertEqual(["area:docs", "priority:critical", "priority:high", "type:decision", "type:maintenance"],
-                             m.related_expectations(self.api, self.plan)["labels"])
-
-    def test_explicit_conditional_label_is_expected_and_only_area_type_priority_compared(self):
-        issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
-        with self.related_plan(issues, ["type:maintenance", "priority:high", "area:docs", "status:blocked"]):
-            self.plan["context"]["blocked"] = True
-            self.assertEqual(["area:docs", "priority:high", "status:blocked", "type:maintenance"],
-                             m.related_expectations(self.api, self.plan)["labels"])
-        with self.related_plan(issues, ["type:maintenance", "priority:low", "area:docs", "status:blocked"]):
-            self.plan["context"]["blocked"] = True
+        self.plan["context"] = {"related_issues": [1], "areas": [], "blocked": False, "needs": [], "source": "fixture"}
+        with patch.object(self.api, "record", return_value=record("issue", 1)):
+            expected = m.related_expectations(self.api, self.plan)
+            self.assertEqual(["owner"], expected["assignees"])
+            self.assertNotIn("labels", expected)
+            self.plan["expected"]["assignees"] = ["other"]
             with self.assertRaisesRegex(m.Failure, "differs from explicitly corresponding Issues"):
                 m.related_expectations(self.api, self.plan)
-
-    def test_explicit_conditional_label_differing_from_context_stops_before_write(self):
-        issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
-        for labels, blocked in ((["type:maintenance", "priority:high", "area:docs", "status:blocked"], False),
-                                (["type:maintenance", "priority:high", "area:docs"], True)):
-            with self.subTest(labels=labels, blocked=blocked), self.related_plan(issues, labels):
-                self.plan["context"]["blocked"] = blocked
-                with self.assertRaisesRegex(m.Failure, "conditional labels differ from context"):
-                    self.run_plan()
-        self.assertEqual([], self.api.writes)
-
-    def test_labels_outside_the_scheme_are_not_copied(self):
-        issues = {1: ["type:maintenance", "priority:high", "area:docs", "documentation", "help wanted"]}
-        with self.related_plan(issues):
-            self.assertEqual(["area:docs", "priority:high", "type:maintenance"],
-                             m.related_expectations(self.api, self.plan)["labels"])
-
-    def test_context_conditional_labels_kept_on_existing_pr_without_explicit_labels(self):
-        issues = {1: ["type:maintenance", "priority:high", "area:docs"]}
-        with self.related_plan(issues):
-            self.plan["context"].update(blocked=True, needs=["needs:decision"])
-            self.api.r["labels"] += [{"name": "status:blocked"}, {"name": "needs:decision"}]
-            self.assertEqual([], self.run_plan()["findings"])
-        self.assertEqual(["area:docs", "needs:decision", "priority:high", "status:blocked", "type:maintenance"],
-                         m.actual(self.api.r, None)["labels"])
 
     def test_cli_exit_codes_and_error_snapshot(self):
         output = Path(self.directory.name) / "audit.json"
@@ -479,11 +437,24 @@ class RecoveryTests(unittest.TestCase):
     def test_pr_create_base_is_read_back(self):
         self.create_plan()
         self.plan["kind"] = "pr"
-        self.plan["expected"].pop("milestone")
+        self.plan["expected"] = {"assignees": ["owner"], "Status": "In Progress"}  # labelと日付、contextは要らない
+        self.plan.pop("context")
         self.plan["create"].update(base="develop", head="codex/test", body=(m.ROOT / ".github/pull_request_template.md").read_text(encoding="utf-8"))
         self.api.r = record("pr")
         self.api.r["base"] = "main"
-        self.assertTrue(any(f["field"] == "base" for f in self.run_plan()["findings"]))
+        self.assertEqual(["base"], [f["field"] for f in self.run_plan()["findings"]])
+
+    def test_pr_reopen_needs_status_but_no_forecast(self):
+        self.plan["kind"] = "pr"
+        self.api.r = record("pr")
+        self.api.r.update(state="closed", closed_at="2026-09-26T15:00:00Z")
+        self.api.i["status"]["name"] = "Done"
+        self.plan["expected"] = {"state": "open"}
+        with self.assertRaisesRegex(m.Failure, "reopen requires"):
+            self.run_plan()
+        self.journal = self.journal.with_name("reopen.json")
+        self.plan["expected"] = {"state": "open", "Status": "In Progress"}
+        self.assertEqual([], self.run_plan()["findings"])
 
     def test_rest_reflection_delay_is_retried(self):
         self.plan["expected"] = {"assignees": ["new-owner"]}

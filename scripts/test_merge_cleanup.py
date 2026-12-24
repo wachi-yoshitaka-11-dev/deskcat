@@ -177,7 +177,7 @@ class MainTest(unittest.TestCase):
         self.assertIn(MERGE, files["comment-9-5.md"])
         self.assertIn("2026-12-18", files["comment-9-5.md"])  # JST
         self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9-5.md"])
-        self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
+        self.assertEqual(set(files), {"issue-body-9-5.md", "comment-9-5.md"})
         parts = out.split("\n\n")
         block, ff = parts[1].strip().split("\n"), parts[3]
         self.assertEqual((len(parts), len(block)), (5, 3))
@@ -185,8 +185,8 @@ class MainTest(unittest.TestCase):
         self.assertTrue(out.endswith("\n\n引いているだけの行（チェックしない。その Issue の片付けは、Issue ごとに走らせる）：無し\n"))
         self.assertTrue(block[0].startswith("gh issue edit 5 --repo"))
         self.assertEqual([line.endswith(" &&") for line in block], [True, True, False])
-        self.assertIn("journal-9.local.json", block[1])
-        self.assertTrue(block[2].startswith("gh issue comment 5 --repo"))
+        self.assertTrue(block[1].startswith("gh issue comment 5 --repo"))
+        self.assertEqual(block[2], "python3 scripts/github_metadata.py check --number 9")
         self.assertNotIn("fetch", parts[1])  # fetch と gh を同じ command に置かない
         self.assertNotIn("gh ", ff)
         self.assertIn("diff --quiet HEAD -- &&", ff)
@@ -212,17 +212,16 @@ class MainTest(unittest.TestCase):
     def test_promotion_to_main_without_item_does_not_stop(self):
         code, out, err, files = self.call(pr(base="main"))
         self.assertEqual((code, err), (0, ""))
-        self.assertEqual(set(files), {"plan-9.local.json"})
+        self.assertEqual(files, {})
         block = out.split("\n\n", 1)[1].strip().split("\n")
-        self.assertEqual(len(block), 1)
-        self.assertTrue(block[0].startswith("python3 scripts/github_metadata.py apply"))
+        self.assertEqual(block, ["python3 scripts/github_metadata.py check --number 9"])
         self.assertNotIn("gh issue", out)
         self.assertNotIn("merge --ff-only", out)
 
     def test_no_issue_body(self):
         body = "## 作業リストの項目\n\nIssueなし：作業リストの決まりの例外の直し\n"
         code, _, err, files = self.call(pr(base="main", body=body))  # Issueを省いたmainのPRでは、本文を読まないので止まらない
-        self.assertEqual((code, err, set(files)), (0, "", {"plan-9.local.json"}))
+        self.assertEqual((code, err, files), (0, "", {}))
         code, _, err, files = self.call(pr(body=body), "5", "--rest", "残り無し")  # Issueを渡したのにIssueなしの本文なら止まる
         self.assertEqual((code, files), (2, {}))
         self.assertIn("名指しが無い", err)

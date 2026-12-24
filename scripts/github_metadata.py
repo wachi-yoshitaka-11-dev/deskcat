@@ -22,8 +22,7 @@ planの例（例は承認ではない）:
 
 作成はnumberの代わりにcreate（title・body。PRはbase・headも）を書く。
 labelsとassigneesは、足すのでなく全体を置き換える。PRはcontext.related_issuesに対応Issueの番号を
-書くと、省いた分をIssueの値で置き換える（体系の外のlabelと、contextに無いstatus:*・needs:*は外れる）。
-日付はPRのStart dateに@created、closeのTarget dateに@closedを使える。
+書くと、省いたassigneesをIssueの値で置き換える。日付はcloseのTarget dateに@closedを使える。
 
 途中で止まったら、同じplan・journalで再実行する。journalを捨てて作り直すと二重に起票しうる。
 止まったprocessを確かめる前にlockを消さない。Statusとstateは他担当と同時に変えない。
@@ -301,11 +300,7 @@ def actual(record, item):
 def resolved(expected, record):
     result = dict(expected)
     for name, value in result.items():
-        if value == "@created":
-            if name != "Start date" or record["kind"] != "pr":
-                raise Failure("@created is only valid for PR Start date")
-            result[name] = jst(record["created_at"])
-        elif value == "@closed":
+        if value == "@closed":
             timestamp = record.get("merged_at") or record["closed_at"]
             if name != "Target date" or not timestamp or record["state"] != "closed":
                 raise Failure("@closed requires a completed close/merge")
@@ -324,12 +319,10 @@ def validate(record, item, known, expected=None, context=None, repository_only=F
     labels = values["labels"]
     if set(labels) - known:
         add("labels", "labels.yml vocabulary", "unknown label: " + ", ".join(sorted(set(labels) - known)))
-    for prefix in ("type:", "priority:"):
-        count = sum(x.startswith(prefix) for x in labels)
-        if (record["kind"] == "issue" and count != 1) or (record["kind"] == "pr" and count == 0):
-            add("labels", prefix + (" exactly one" if record["kind"] == "issue" else " at least one"), "Issue/PR cardinality differs")
-    if record["kind"] == "pr" and not any(x.startswith("area:") for x in labels):
-        add("labels", "area:*", "PR label rule requires area")
+    if record["kind"] == "issue":
+        for prefix in ("type:", "priority:"):
+            if sum(x.startswith(prefix) for x in labels) != 1:
+                add("labels", prefix + " exactly one", "Issue label cardinality")
     if not values["assignees"]:
         add("assignees", "responsible person", "do not infer a historical assignee", "pending")
     if record["kind"] == "pr" and values["milestone"] is not None:
@@ -346,25 +339,24 @@ def validate(record, item, known, expected=None, context=None, repository_only=F
                 add("Status", "Done", "closed/merged item")
         elif values["Status"] not in ("Todo", "In Progress"):
             add("Status", "Todo or In Progress", "open/reopened item requires active status")
+    if not repository_only and record["kind"] == "issue":
         for field in ("Start date", "Target date"):
             try:
                 iso_date(values[field])
             except (ValueError, TypeError):
                 add(field, "ISO date", "required date missing/invalid", "pending")
-        if record["kind"] == "pr" and values["Start date"] != jst(record["created_at"]):
-            add("Start date", jst(record["created_at"]), "PR creation date in JST")
         if values["state"] == "closed":
             timestamp = record.get("merged_at") or record["closed_at"]
             if not timestamp:
                 raise Failure("closed object without termination timestamp")
             if values["Target date"] != jst(timestamp):
-                add("Target date", jst(timestamp), "latest close/merge date in JST")
+                add("Target date", jst(timestamp), "latest close date in JST")
         elif values["Target date"] and values["Target date"] < datetime.now(JST).date().isoformat():
             add("Target date", "review forecast", "past plan is not a proven violation", "notice")
     if context is not None:
         conditional = conditional_labels(context, known)
         observed = sorted(x for x in labels if x.startswith(("area:", "needs:")) or x == "status:blocked")
-        if observed != conditional:
+        if record["kind"] == "issue" and observed != conditional:
             add("labels", conditional, "conditional labels from " + context["source"])
     for field, original in (expected or {}).items():
         if original == "@closed" and record["state"] != "closed":
@@ -387,7 +379,7 @@ def snapshot(api, repository_only=False):
             "counts": {"issues": sum(r["kind"] == "issue" for r in records), "prs": sum(r["kind"] == "pr" for r in records), "project_items": len(items)},
             "deduplication": "REST by id; conflicting duplicates fail; GraphQL ids/count/cursors checked",
             "coverage_pending": ["conditional area/needs/blocked and responsible person require scope evidence",
-                                 "historical PR labels/assignees at creation and Issue actual start require evidence",
+                                 "historical PR assignees at creation and Issue actual start require evidence",
                                  "reopened forecast requires operator expectation; an old date alone cannot prove intent"],
             "records": records, "project": project, "items": items, "findings": findings}
 
@@ -420,16 +412,16 @@ def validate_plan(plan):
     if plan["kind"] == "pr" and expected.get("milestone") is not None:
         raise Failure("PR milestone prohibited")
     for name in ("Start date", "Target date"):
-        if name in expected and expected[name] not in ("@created", "@closed"):
+        if name in expected and expected[name] != "@closed":
             iso_date(expected[name])
-    if expected.get("Start date") == "@closed" or expected.get("Target date") == "@created" or (plan["kind"] == "issue" and expected.get("Start date") == "@created"):
+    if expected.get("Start date") == "@closed":
         raise Failure("date source does not match field semantics")
     if "create" in plan:
-        required = {"labels", "assignees", "Status", "Start date", "Target date"}
+        required = {"assignees", "Status"}
         if plan["kind"] == "issue":
-            required.add("milestone")
-        if not required <= expected.keys() or not plan.get("context"):
-            raise Failure("create requires complete metadata and conditional context")
+            required |= {"labels", "Start date", "Target date", "milestone"}
+        if not required <= expected.keys() or (plan["kind"] == "issue" and not plan.get("context")):
+            raise Failure("create requires complete metadata and, for an Issue, conditional context")
         create = plan["create"]
         allowed = {"title", "body"} if plan["kind"] == "issue" else {"title", "body", "base", "head", "draft"}
         if set(create) - allowed:
@@ -438,17 +430,13 @@ def validate_plan(plan):
             raise Failure("create requires title/body")
         if plan["kind"] == "pr" and (not create.get("base") or not create.get("head")):
             raise Failure("PR create requires explicit base/head")
-        if expected.get("state", "open") != "open" or expected["Status"] == "Done" or expected["Target date"] == "@closed":
-            raise Failure("create must have active status and a forecast")
+        if expected.get("state", "open") != "open" or expected["Status"] == "Done" or expected.get("Target date") == "@closed":
+            raise Failure("create must have active status and no close date")
         if not expected["assignees"] or (plan["kind"] == "issue" and not expected["milestone"]):
             raise Failure("create requires assignee and Issue milestone")
-        labels = expected["labels"]
-        for prefix in ("type:", "priority:"):
-            count = sum(label.startswith(prefix) for label in labels)
-            if count == 0 or (plan["kind"] == "issue" and count != 1):
-                raise Failure("invalid create label cardinality")
-        if plan["kind"] == "pr" and not any(label.startswith("area:") for label in labels):
-            raise Failure("PR create requires area label")
+        labels = expected.get("labels", [])
+        if plan["kind"] == "issue" and any(sum(label.startswith(prefix) for label in labels) != 1 for prefix in ("type:", "priority:")):
+            raise Failure("invalid create label cardinality")
         template_args = ["--label", ",".join(labels)]
         if plan.get("template"):
             template_args += ["--template", plan["template"]]
@@ -459,18 +447,8 @@ def validate_plan(plan):
         missing = set(headings) - set(gh_metadata_guard._section_headings(create["body"]))
         if missing:
             raise Failure("create body missing template headings: " + ", ".join(sorted(missing)))
-        if sorted(s for s in labels if s.startswith(("area:", "needs:")) or s == "status:blocked") != conditional_labels(plan["context"], vocabulary()):
+        if plan["kind"] == "issue" and sorted(s for s in labels if s.startswith(("area:", "needs:")) or s == "status:blocked") != conditional_labels(plan["context"], vocabulary()):
             raise Failure("create labels do not match conditional context")
-
-
-# Only the repository's own label families follow the corresponding
-# Issues onto a PR. status:*/needs:* apply "only when relevant" (CONTRIBUTING),
-# so a PR gets them only when the plan states them: in context.blocked/
-# context.needs, and also in expected.labels when the plan writes labels (both
-# must agree before any write). Labels outside the scheme (GitHub defaults such
-# as `bug`) are not copied, and an update without expected.labels drops them.
-INHERITED_LABEL_PREFIXES = ("area:", "type:", "priority:")
-CONDITIONAL_LABEL_PREFIXES = ("status:", "needs:")
 
 
 def related_expectations(api, plan):
@@ -483,22 +461,10 @@ def related_expectations(api, plan):
         records = [api.record(n) for n in context["related_issues"]]
         if any(r["kind"] != "issue" for r in records):
             raise Failure("corresponding Issue is a PR")
-        stated = sorted(context.get("needs", []) + (["status:blocked"] if context.get("blocked") else []))
-        for field in ("labels", "assignees"):
-            derived = sorted({value for r in records for value in actual(r, None)[field]})
-            explicit = sorted(expected.get(field, []))
-            compared = explicit
-            if field == "labels":
-                derived = [v for v in derived if v.startswith(INHERITED_LABEL_PREFIXES)]
-                compared = [v for v in explicit if v.startswith(INHERITED_LABEL_PREFIXES)]
-            if field in expected and compared != derived:
-                raise Failure("PR " + field + " differs from explicitly corresponding Issues; resolve scope first")
-            if field == "labels" and "labels" in expected:
-                if [v for v in explicit if v.startswith(CONDITIONAL_LABEL_PREFIXES)] != stated:
-                    raise Failure("PR conditional labels differ from context; resolve before writing")
-            elif field == "labels":
-                explicit = stated
-            expected[field] = sorted(set(derived) | set(explicit))
+        derived = sorted({value for r in records for value in actual(r, None)["assignees"]})
+        if "assignees" in expected and sorted(expected["assignees"]) != derived:
+            raise Failure("PR assignees differs from explicitly corresponding Issues; resolve scope first")
+        expected["assignees"] = derived
     return expected
 
 
@@ -552,13 +518,14 @@ def apply(api, plan, journal_path, pause=time.sleep):
         if expected.get("state") == "open" and record["state"] == "closed":
             if record.get("merged_at"):
                 raise Failure("a merged PR cannot be reopened")
-            if not {"Status", "Target date"} <= expected.keys() or expected["Target date"] == "@closed" or expected["Status"] == "Done":
-                raise Failure("reopen requires active Status and new forecast")
+            required = {"Status", "Target date"} if plan["kind"] == "issue" else {"Status"}
+            if not required <= expected.keys() or expected.get("Target date") == "@closed" or expected["Status"] == "Done":
+                raise Failure("reopen requires active Status and, for an Issue, new forecast")
         def conflict(field, target, observed):
             if observed != target and observed != journal["before"].get(field):
                 raise Failure(f"#{number} {field} changed concurrently; expected {target!r}, actual {observed!r}; review a new plan")
         for field in expected:
-            if expected[field] not in ("@created", "@closed"):
+            if expected[field] != "@closed":
                 target = sorted(expected[field]) if field in ("labels", "assignees") else expected[field]
                 conflict(field, target, current[field])
         # Reset Done before reopening, so the board auto-close rule cannot undo reopen.
