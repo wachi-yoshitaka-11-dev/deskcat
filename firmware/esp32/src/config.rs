@@ -130,11 +130,6 @@ pub const fn decimation_meets_pwm_floor(
 #[allow(dead_code)]
 pub const SERVO_PULSE_WIDTH_MIN_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_MIN_US;
 
-/// パルス幅の中央（マイクロ秒、約1.5 ms）。一般値。現時点では未参照
-/// （`pulse_width_us_for_angle`は角度からの線形変換のみを使う）。
-#[allow(dead_code)]
-pub const SERVO_PULSE_WIDTH_NEUTRAL_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_NEUTRAL_US;
-
 /// パルス幅の上限（マイクロ秒、約2 ms）。一般値。根拠は`SERVO_PWM_FREQUENCY_HZ`と同じ。値は`deskcat_core::servo_angle`が持つ。
 #[allow(dead_code)]
 pub const SERVO_PULSE_WIDTH_MAX_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_MAX_US;
@@ -146,29 +141,7 @@ pub const SERVO_PULSE_WIDTH_MAX_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH
 #[allow(dead_code)]
 pub const SERVO_ANGLE_CONVENTION_MIN_DEG: f32 = deskcat_core::servo_angle::MIN_DEG;
 #[allow(dead_code)]
-pub const SERVO_ANGLE_CONVENTION_NEUTRAL_DEG: f32 = deskcat_core::servo_angle::NEUTRAL_DEG;
-#[allow(dead_code)]
 pub const SERVO_ANGLE_CONVENTION_MAX_DEG: f32 = deskcat_core::servo_angle::MAX_DEG;
-
-/// 初回動作で許容する、`SERVO_ANGLE_CONVENTION_NEUTRAL_DEG`からの最大偏角（度）。
-/// 一次資料にも実測にも基づかない暫定値であり、根拠は無い（`HW-TBD-010`確定まで）。
-/// 前の規約の15度と同じpulseを出す値で、`deskcat_core::servo_angle::FIRST_MOTION_MAX_DEVIATION_DEG`が持つ。
-#[allow(dead_code)]
-pub const SERVO_FIRST_MOTION_MAX_DEVIATION_DEG: f32 =
-    deskcat_core::servo_angle::FIRST_MOTION_MAX_DEVIATION_DEG;
-
-/// `bench-servo-test-17` featureで、人間がUART0のconsoleへ確認の語を入力してから
-/// servoを動かすまで待つ時間（ミリ秒）。人間が手を離して見守る運用上の猶予であり、安全要件には効かない。
-/// 起動だけではservoを動かさない（`main.rs`の`wait_for_bench_confirmation`）。
-/// 詳細は[servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
-/// `決定事項`と`起動とarm delay`stepを参照。
-#[allow(dead_code)]
-pub const SERVO_BENCH_TEST_ARM_DELAY_MS: u32 = 10_000;
-
-/// `bench-servo-test-17` featureで、1回の指令の後にservoへ信号を出し続ける時間
-/// （ミリ秒）。安全な保持時間の主張ではなく露出時間の最小化。
-#[allow(dead_code)]
-pub const SERVO_BENCH_TEST_EXPOSURE_MS: u32 = 300;
 
 // `bench-servo-calib-18`（#18の校正build）のbuild定数。仕様は
 // [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の`#18の校正（案）`の
@@ -242,7 +215,6 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 /// 直列4.7 kΩを入れたままこのbaudで通信できるかは、初回の接続で確かめる
 /// （`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`4）。
 /// Pi linkはUART0のconsoleとは別のUARTであり、console（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える必要は無い。
-#[cfg(not(feature = "bench-servo-test-17"))]
 pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 
 /// Pi link UARTの受信ring buffer容量（byte）。`UartDriver`（interrupt駆動）が
@@ -254,7 +226,7 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// # 容量の根拠
 ///
 /// `main()`のloopは、次の締切（heartbeat、health snapshotなど）までの
-/// 残り時間を`UartDriver::read`のtimeoutへ渡す（`sleep_ms_until`の代わり）。
+/// 残り時間を`UartDriver::read`のtimeoutへ渡す。
 /// interrupt駆動のring bufferはこの待ちの間もhardware FIFOから継続的に吸い上げる
 /// ため、**待ち時間の長さ（heartbeatの`1_000` msなど）そのものはring buffer容量に
 /// 効かない。**効くのは、1回の`read`呼び出しから次の呼び出しまでの間にどれだけ
@@ -299,7 +271,6 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// 節参照。この経路の実在はesp-idf-svcのsourceで確認済み）。**この書き込み・
 /// 消去の間、UART受信interruptが遅延・停止しうるかどうかは一次資料で
 /// 確認しておらず、この版ではその影響を測っていない。**
-#[cfg(not(feature = "bench-servo-test-17"))]
 pub const PI_PROTOCOL_UART_RX_BUFFER_BYTES: usize = 512;
 
 /// Pi link UARTの送信ring buffer容量（byte）。受信側ほど余裕を必要と
@@ -308,7 +279,6 @@ pub const PI_PROTOCOL_UART_RX_BUFFER_BYTES: usize = 512;
 /// 戻らない（wireへ送り終えるまでではない。`crate::boot_session`の`send_boot`の
 /// comment参照）ため、tx ring bufferが溢れて送信側がdataを失うことは無い。`uart_driver_install`は`tx_fifo_size`にも
 /// `> UART_HW_FIFO_LEN`（または`0`）を要求するため、受信側と同じ値にしておく。
-#[cfg(not(feature = "bench-servo-test-17"))]
 pub const PI_PROTOCOL_UART_TX_BUFFER_BYTES: usize = 512;
 
 /// `main()`のloopで1回の`UartDriver::read`に渡すstack buffer長（byte）。
@@ -317,12 +287,10 @@ pub const PI_PROTOCOL_UART_TX_BUFFER_BYTES: usize = 512;
 /// 受信済みbyteを跨いで行を組み立てる）。stack上に置くため小さく抑えた
 /// （ring buffer容量の半分）。**`main()`の他のlocal変数と合わせた合計stack使用量は
 /// 測っていない。**task stack sizeを圧迫しないという主張はしない。
-#[cfg(not(feature = "bench-servo-test-17"))]
 pub const PI_PROTOCOL_UART_READ_CHUNK_BYTES: usize = 256;
 
 /// Pi link UARTのevent queueの長さ（件）。受信の異常（ring bufferの満杯、FIFOの溢れ）を
 /// 数えるために使う（`main.rs`の`drain_uart_events`）。**導出した値ではない。**
-#[cfg(not(feature = "bench-servo-test-17"))]
 pub const PI_PROTOCOL_UART_EVENT_QUEUE_LEN: usize = 32;
 
 /// `LED-COMM`（白）の

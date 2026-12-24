@@ -33,17 +33,6 @@ env-sample-16-repeat = ["env-sample-16-slow"]
 # ADXL345 の連続測定専用。Device ID が 0xE5 のときだけ設定を書き、FIFO を読んで
 # raw 値と静止時の統計を UART0 に出す。他の試験 feature とは併用しない。
 accel-sample-15 = []
-# 単発servo bench試験だけを有効にする。既定ではoffであり、
-# 通常のbuildはこのfeatureを持たず`crate::servo`を呼ばない。承認の状態は
-# `docs/hardware/servo-safety-limits.md`の`承認の状態`節を参照する（ここへ再掲しない。
-# `main.rs`のmodule doc、`servo.rs`のmodule doc参照）。
-# **このfeature付きbuildはPi linkを持たない。**同文書の`測定のための駆動（承認の状態の項目6）`節が、
-# 測定用のbuildは「Piとの通信linkを持たない」と定めているためである。featureを加える向きにする中で、
-# Pi linkを外す例外の1つである（featureどうしの排他ではない。このbuildはPi linkを外すだけであり、
-# `bringup-display-13`と組み合わせることは禁じていない。ただしPi linkで`tapped`を送る`tap-21`とは併用できず、`main.rs`の`compile_error!`で止める）。
-bench-servo-test-17 = []
-# 90度指令用。元のbench構成を含み、指令角だけを規約上の中央にする。
-bench-servo-90-17 = ["bench-servo-test-17"]
 # `DISP-01`（MSP2807）bring-up（初期化、backlight点灯、単色fill、
 # 四隅pattern）の試験構成を選ぶ。このfeatureだけを指定したbuildは表情とtapを有効にしない。
 # 有効化してよい条件・手順は`main.rs`のmodule docの
@@ -78,13 +67,13 @@ led-no-touch-514 = []
 # **logを足すだけで、LCD・Pi link・tapの挙動は変えない。製品buildには入らない。**ESP-IDFの統計を読むAPIは
 # すべて`unsafe`であり、この featureのときだけ`main.rs`の`unsafe_code`が`deny`へ下がる（下の`unsafe_code`の注記）。
 # featureを1つでも指定すると（`no-touch-487`・`link-gap-20`・`led-no-touch-514`を除く）製品経路のcfgが外れるため、製品buildと同じ構成で測るときは
-# `face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`bench-servo-test-17`・`env-sample-16`・`accel-sample-15`・
+# `face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`env-sample-16`・`accel-sample-15`・
 # `touch-sample-14`・`touch-lcd-14`・`bringup-i2c-15-16`・`bringup-led-514`・`debug-motion-19`とは併用できない（`main.rs`の`compile_error!`）。
 mem-probe-23 = []
 # UART0のconsoleから`MOTION <name> <target>`の行を読み、Pi由来の`play_motion`と同じ
 # `MotionDispatch`のcatalogへ渡す（`src/debug_motion.rs`）。**製品buildには入らない**（既定buildはfeatureなし）。
 # servoを駆動せず、`LimitedServo`も`Limiter`も作らない。catalogが空のため、debugの指示も全て拒否される。Pi linkを持つ。
-# `bench-servo-test-17`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・
+# `touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・
 # `bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`main.rs`の`compile_error!`）。
 debug-motion-19 = []
 # サーボの校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、
@@ -134,7 +123,7 @@ opt-level = "z"
 # `sensor::tap`はADXL345のtap検出の設定値と`tapped`の送出条件、`sensor::accel`は`accel-sample-15`の
 # 連続測定の設定値・復号・統計、`sensor::env`はBME280の補償、`sensor::touch`はXPT2046の制御byteと
 # 3 byte応答の復号を持つ。`safety`はservoのhard limitとtrajectory limitingを、hostと同じ実装で強制する。
-# `bench-servo-test-17`付きのbuildを除くbuildで、`crate::servo`を通って角度を出せるのは、
+# `crate::servo`を通って角度を出せるのは、
 # `Sg90`と`safety`の`Limiter`を1つずつ所有する`crate::servo::LimitedServo`だけである（成立の条件は`src/servo.rs`のmodule doc）。
 # LCD・SPI・I2Cを知らず、hostでtestできる。
 deskcat-core = { path = "../../crates/deskcat-core" }

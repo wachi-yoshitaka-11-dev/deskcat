@@ -63,8 +63,8 @@
 //!   次の `touch_mark` までの `touch_irq_edge` を、その操作のものとして時刻で対応づけられる（`touch_raw` の payload は時刻を持たない。
 //!   行頭の log の時刻（`t_ms` と同じ clock かは未確認）か、行の並びで対応づける）。`t_ms` は改行を読んだ時刻（poll の先頭の時刻と `Instant` の対を基準に、
 //!   thread が読んだ `Instant` との差を足し引きしたもの）で、完全一致の行だけを受ける。
-//!   **console は別 thread（`touch_console`）で読む。**`stdin.read` が入力を待って blocking なのか `WouldBlock` を返すのかは、実機で確かめていない
-//!   （`bench-servo-test-17` の確認語は入力を待つ loop で、どちらでも動くため、実績はどちらも示さない）。別 thread なら、どちらでも poll は止まらない。
+//!   **console は別 thread（`touch_console`）で読む。**`stdin.read` が入力を待って blocking なのか `WouldBlock` を返すのかは、実機で確かめていない。
+//!   別 thread なら、どちらでも poll は止まらない。
 
 use std::io::{ErrorKind, Read};
 use std::sync::mpsc;

@@ -18,12 +18,11 @@
 //!
 //! Pi link（`crate::boot_session`、UART1）、heartbeat、health snapshot、I2C（`accel-log-18`のbuildを除く）、LCD、NVSを持たない。
 //! `main.rs`の`servo_calib`用の`main`は、識別のlogを出してから[`run`]を呼ぶだけである。
-//! **heartbeatとI2Cを持たない（I2Cは`accel-log-18`のbuildだけが持つ。上の「加速度のlog」）**（`bench-servo-test-17`はI2CのID読み出しとheartbeatを持つ）。
+//! **heartbeatとI2Cを持たない（I2Cは`accel-log-18`のbuildだけが持つ。上の「加速度のlog」）**。
 //!
 //! # servoを駆動する型
 //!
-//! [`crate::servo::LimitedServo`]（`Limiter`を通る）だけで出力する。`Sg90::move_to_angle_once`は
-//! `bench-servo-test-17`でだけcompileされ、このbuildには無い。
+//! [`crate::servo::LimitedServo`]（`Limiter`を通る）だけで出力する。
 //!
 //! # 値
 //!
