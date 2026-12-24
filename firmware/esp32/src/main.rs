@@ -34,7 +34,7 @@
 //!   白の表示（Piからの受信の見張りが生きている間は点灯、それ以外は点滅）と、`set_expression`で
 //!   `happy`を受理したときの赤の1秒点灯を行う。`bringup-led-514` feature付きbuildは、その前に点灯試験
 //!   （赤→白→両方）を行う。このfeatureは`bringup-display-13`とも組み合わせられる（pinが重ならない）。
-//!   **実機で動かした記録は、点灯試験用のbuildだけである。**
+//!   製品buildの表示を実機で確かめたかは、[README](../README.md)の「現在の状態」が持つ。
 //!
 //! # buildの構成
 //!
@@ -67,7 +67,7 @@
 //! | `link-gap-20` | 現在のPi sessionのframeの到着の間隔を数え、health snapshotと同じ周期で1行logへ出す（`HW-TBD-017`の実測用、`deskcat_core::safety::RxGapStats`、`crate::pi_link::PiLink::log_link_gap`）。**観測だけを足す。**`LINK_LOSS_TIMEOUT_MS`・`LinkWatch`の判定・servo出力・Pi linkの応答は変えない。`unsafe`は持たない | **製品buildの経路を外さない**（`no-touch-487`と同じ扱い。`build.rs`）。LCDの描画・`ENV-01`の周期測定・撫での判定・LEDが製品buildと同じ負荷で動く（`no-touch-487`と併用すると、touchを読まず、撫での判定とLEDは動かない）。併用してよいのは`no-touch-487`だけで、他のfeatureとは併用できない（`compile_error!`） |
 //! | `debug-motion-19` | UART0のconsoleから`MOTION <name> <target>`の行を別threadで読み、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す（`crate::debug_motion`、`crate::pi_link::PiLink::on_debug_line`）。**servoを駆動せず、`LimitedServo`も`Limiter`も作らない。catalogが空のため、debugの指示も全て拒否される。同じ`Limiter`（同じcounter）を通ることは、`deskcat_core::safety`のhost testが示す範囲である** | **製品buildには入らない**（featureなし）。featureを指定すると製品経路のcfgが外れる。Pi linkを持つ。`bench-servo-test-17`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`compile_error!`） |
 //! | `bench-servo-test-17` | servoの単発bench試験（測定用build） | **Pi linkを外す。**正本`docs/hardware/servo-safety-limits.md`の`測定のための駆動（承認の状態の項目6）`節が、測定用のbuildは「Piとの通信linkを持たない」と定めているためである |
-//! | `bench-servo-calib-18` | サーボの校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、`LimitedServo`（`Limiter`を通る）だけでservoを駆動する（`crate::servo_calib`。仕様は`docs/hardware/servo-safety-limits.md`の`校正buildの仕様（案）`）。NVSのlatchは使わず、起動のたびに`GO18`を待つ | **Pi link・heartbeat・I2C（`accel-log-18`を足したbuildを除く）・LCDを持たない。専用の`main`を持つ。**`config.rs`の`SERVO_CALIB_18_*`が`None`の間はcompileが止まる（値は回ごとの実行承認が決める）。単独の試験buildで、`accel-log-18`以外の試験featureとは併用できない（`compile_error!`） |
+//! | `bench-servo-calib-18` | サーボの校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、`LimitedServo`（`Limiter`を通る）だけでservoを駆動する（動作の正は`crate::servo_calib`、値と条件は`servo-safety-limits.md`の`校正buildの仕様（案）`）。NVSのlatchは使わず、起動のたびに`GO18`を待つ | **Pi link・heartbeat・I2C（`accel-log-18`を足したbuildを除く）・LCDを持たない。専用の`main`を持つ。**`config.rs`の`SERVO_CALIB_18_*`が`None`の間はcompileが止まる（値は回ごとの実行承認が決める）。単独の試験buildで、`accel-log-18`以外の試験featureとは併用できない（`compile_error!`） |
 //! | `accel-log-18` | `bench-servo-calib-18`の校正buildへ足す。別threadでADXL345（`ACCEL-01`）のDevice IDが`0xE5`のときだけ連続測定を設定し、raw値をUART0へlogする（サーボの振動の材料を校正の段2の窓で同時に取る。`crate::accel_log_18`）。servoの制御・limiter・露出・停止の動作と順序は変えない | **`bench-servo-calib-18`と併用する**（単独は`compile_error!`）。校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。実機では動かしていない |
 //! | `bench-wdt-711` | task WDTの検証build。main taskをTWDTへ登録し、**その後は一度もfeedしない**。約timeout（sdkconfigの値）でpanicしてresetし、再起動後の`reset_reason`が`task_watchdog`になることを実機で見る（`crate::task_wdt`） | **servo・LEDC・GPIO27・Pi link・I2C・LCDに触れない。専用の`main`を持つ。**製品buildと校正buildには、hangを起こすcommandを入れていない。単独の試験buildで、他の試験featureとは併用できない（`compile_error!`） |
 //! | `bench-servo-90-17` | 上の単発bench試験で、指令角だけを規約上の90度にする | `bench-servo-test-17`を含む。90度が機械的中央かどうかは未確認（`HW-TBD-010`） |
@@ -135,22 +135,20 @@
 //!
 //! # `DISP-01`のbring-upを有効にする手順
 //!
-//! この節は`bringup-display-13`を使う試験の通電条件を扱う。製品buildの通電条件は、
-//! `docs/hardware/power-budget.md`の`製品build（featureなし）の通電の条件`節が持つ。`no-touch-487`を付けた製品buildは、
-//! 同書の`touchを読まない製品build（no-touch-487）の通電の条件`節が持つ。
+//! この節は`bringup-display-13`を使う試験の手順を扱う。**どのbuildも、通電の可否は
+//! [README](../README.md)の「build構成と通電」の表が持つ。**
 //! `run_display_bringup`は、二つの給電経路のいずれかで使う。一つは電流制限つき外部3.3 V
 //! 電源（段階B-2b）を使った`DISP-01`（MSP2807）の初回通電である。**この段階B-2bが要求する「設定する
 //! 電流制限値の上限を決めるためのmodule側の安全な上限」は未解決である**
 //! （[tbd-register.md](../../../docs/hardware/tbd-register.md)の`HW-TBD-024`行）。
 //! B-2bの給電構成も確定していない（[power-budget.md](../../../docs/hardware/power-budget.md)の
-//! `DISP-01`初回通電の手順（給電構成の確定待ち）が、B-2bを採る場合の実行前提として
-//! 2点を挙げている）。
+//! `B-2b: 外部の3.3 V電源から給電する経路`が、通電の前にそろえる条件を挙げている）。
 //! featureなしの製品buildもLCDを使う。`bringup-display-13`は、
 //! 試験構成で単色fill・四隅patternを描くモードを選ぶ。
 //!
 //! **もう一つは、`#461`（2026-09-23）が認めたESP32`3V3` pinからの通常接続である。**
 //! `ACCEL-01`／`ENV-01`と同じ経路（B-2bではなく`3V3` pin）であり、
-//! B-2bの前提2点は`3V3` pin経路には掛からない。**`3V3` pin経路での`DISP-01`
+//! B-2bの条件は`3V3` pin経路には掛からない。**`3V3` pin経路での`DISP-01`
 //! bring-up手順は[power-budget.md](../../../docs/hardware/power-budget.md)の
 //! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ**（
 //! `ACCEL-01`／`ENV-01`が同じ`3V3` railへ既に接続済みの状態
@@ -170,10 +168,9 @@
 //! **この手順にも、人間の監視は掛かっている**
 //! （policyの「人間の監視が必要な操作」は「回路を変えた後の試験」を条件なしで定めている）。
 //!
-//! **B-2b経由でこのfeatureを有効にする場合、B-2bの前提2つが解けたら、人間が次の手順で行う。**
+//! **B-2b経由でこのfeatureを有効にする場合、B-2bの条件がそろったら、人間が次の手順で行う。**
 //!
-//! 1. `power-budget.md`の`DISP-01`初回通電の手順（給電構成の確定待ち）が挙げる
-//!    B-2bの前提2点を満たす。
+//! 1. `power-budget.md`の`B-2b: 外部の3.3 V電源から給電する経路`が挙げる条件を満たす。
 //! 2. `--features bringup-display-13`を付けてbuildする（`face-21`の通電は`face-21,bringup-display-13`で行う。
 //!    `docs/hardware/power-budget.md`の条件(2)）。**commandの正本は
 //!    [検証済みコマンド](../../../docs/toolchains/verified-commands.md)であり、
@@ -335,8 +332,8 @@ compile_error!(
      bench-servo-test-17、touch-sample-14、touch-lcd-14、mem-probe-23、env-sample-16、accel-sample-15、\
      bringup-i2c-15-16、bringup-led-514とは併用しない。"
 );
-// `bench-servo-calib-18`（サーボの校正build）も、Pi link（`boot_session`、UART1）をcompileしない
-// （`docs/hardware/servo-safety-limits.md`の`校正buildの仕様`の`Pi link`行）。単独の試験buildである。
+// `bench-servo-calib-18`（サーボの校正build）も、Pi link（`boot_session`、UART1）をcompileしない。
+// 単独の試験buildである。
 #[cfg(all(
     feature = "bench-servo-calib-18",
     any(
@@ -1511,8 +1508,7 @@ const SID_NVS_KEY_NEXT: &str = "next_sid";
 /// `bootloader_random_enable()`を呼んでいるか、second-stage bootloader実行中の
 /// いずれかを満たさない限り、RNGの出力は「pseudo-random only」と明記する。
 /// このfirmwareはWi-Fi／Bluetoothを一切初期化しない（`Peripherals::take()`は呼ぶが、
-/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は、`docs/hardware/power-budget.md`の
-/// `ACCEL-01`／`ENV-01`単体bring-upの手順`条件(3)の根拠`が記録する走査で、
+/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は2026-09-30の走査（語は`wi-fi`・`wifi`・`bluetooth`・`ble`・`bt`・`nimble`・`bluedroid`）で、
 /// `src`・`Cargo.toml`・`sdkconfig.defaults`はcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
 /// （呼ぶには`unsafe`が要る）。**したがって乱数側を使っても、
 /// 上記の非衝突要件に対する根拠のある確率は示せない。**

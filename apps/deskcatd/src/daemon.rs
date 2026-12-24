@@ -18,7 +18,7 @@
 //! このprocessの設計はlink断をESP32の再起動とは扱わない（覚えたESP32の`sid`は、process終了とともにPiの側で捨てる。
 //! ESP32は再起動していないので`sid`は変わらず、新しいPi processは`hello`のACKからその`sid`を知る。仕様の「Piが再起動した場合」）。
 //! **Pi自身のprocessの再起動**は、仕様の「Piが再起動した場合」の手順であり、「Envelope」は「protocolはその再起動の
-//! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32はPiの旧sessionをretiredにし、ESP32の起動後に
+//! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32は新しいPi sessionへ遷移し、ESP32の起動後に
 //! 出力の口が一度でもmotionを受けていたならservoの出力を止める。止めた後は、ESP32を起動し直すまでmotionを受けない**
 //! （仕様の「Piが再起動した場合」の手順2〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
 //! 待ちの状態が重なる組み合わせを持たない（2b-iの自己レビューで、この組み合わせから欠陥が続けて出た）。
@@ -555,8 +555,7 @@ impl Daemon {
 
     /// 1周進める。`now_ms`はprocess起動からの経過時間（単調。wall-clock timeではない）。
     pub fn step<T: Transport>(&mut self, transport: &mut T, now_ms: u64) -> Step {
-        // **`hello`を、他のcommandより先に送る**（仕様の「`hello`」。「Piがprocessを起動した直後、およびserial portを
-        // 開き直した直後に、他のcommandより先に一度送信する」）。`boot`が先に届いていても、ESP32の`sid`を
+        // **`hello`を、他のcommandより先に送る**（仕様の「`hello`」）。`boot`が先に届いていても、ESP32の`sid`を
         // 覚えたことに続く`get_status`は、この後に積まれる。
         self.send_hello(now_ms);
         let mut frames: Vec<Frame> = Vec::new();

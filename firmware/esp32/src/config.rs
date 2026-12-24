@@ -213,7 +213,7 @@ pub const SERVO_CALIB_18_CONTROL_PERIOD_NOMINAL_MS: Option<u32> = None;
 /// `ControlPeriod`の許容幅。
 #[cfg(feature = "bench-servo-calib-18")]
 pub const SERVO_CALIB_18_CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
-/// 1 commandの露出時間の上限（移動時間を含む）。
+/// 1 commandの露出の期限（移動時間を含む。制御の周の単位で判定し、厳密な上限ではない）。
 #[cfg(feature = "bench-servo-calib-18")]
 pub const SERVO_CALIB_18_EXPOSURE_MS: Option<u32> = None;
 /// 1回の起動で受理するmotion commandの数。
@@ -255,7 +255,7 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 ///
 /// # 容量の根拠
 ///
-/// `main()`のloopは、次の締切（heartbeat／health snapshot／`boot`再送）までの
+/// `main()`のloopは、次の締切（heartbeat、health snapshotなど）までの
 /// 残り時間を`UartDriver::read`のtimeoutへ渡す（`sleep_ms_until`の代わり）。
 /// interrupt駆動のring bufferはこの待ちの間もhardware FIFOから継続的に吸い上げる
 /// ため、**待ち時間の長さ（heartbeatの`1_000` msなど）そのものはring buffer容量に

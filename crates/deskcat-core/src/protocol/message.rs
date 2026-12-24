@@ -21,7 +21,6 @@
 //!
 //! - 仕様の「完了・fault event」の`motion_completed`／`motion_stopped`: motion名と範囲が`PROTO-TBD-008`
 //! - 仕様の「`play_motion`」の(b)のservoのfault event: `PROTO-TBD-014`。「完了・fault event」の`sensor_fault`: 仕様にschemaが無い
-//! - `show_choices`: touchとlayoutの選定待ち
 //! - `protocol_fault`: 仕様にpayload schemaが無い（`PROTO-TBD-018`）
 //!
 //! **仕様が意味を決めていないfieldは型に持たない。**`head_touched.strength`（`PROTO-TBD-009`）と
@@ -367,7 +366,7 @@ pub struct ProtocolCounters {
     pub oversize_lines: u32,
     /// 未知のmessage type。方向を問わず計上する。
     pub unknown_types: u32,
-    /// 受理上限、session遷移budget／cooldown、servoの受理command数超過の合算。
+    /// 受理上限の超過と、servoの受理command数の超過の合算。
     pub rate_limited: u32,
     /// resourceの一時的な占有による拒否。
     pub busy: u32,

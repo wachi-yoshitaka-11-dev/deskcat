@@ -161,8 +161,7 @@ pub struct AcceptedStatus {
     pub solicited: bool,
 }
 
-/// Pi側で観測するcounter（仕様の「受信動作」「Piも`parse_errors`、`unknown_types`、`suppressed_responses`を
-/// local metricとlogへ保持する」）。
+/// Pi側で観測するcounter（仕様の「受信動作」が、受けずに捨てた件数をPiが保持すると定める）。
 ///
 /// `parse_errors`に当たるものは、lineを復元する層の[`crate::serial::SessionCounters::rejected_in`]が
 /// 持つ。ここはframeを復元できた後の拒否と確立だけを数える。

@@ -4,7 +4,7 @@
 //! 公開するのはconnection stateとcounterだけである。
 //!
 //! ESP32の`sid`の判定と受理budgetは**この層では扱わない**。
-//! ESP32の`sid`の判定は`peer`が持つ。受理budgetとsession遷移budgetは未確定で、
+//! ESP32の`sid`の判定は`peer`が持つ。受理budgetは未確定で、
 //! 実装していない（`PROTO-TBD-012`。`peer`のmodule doc）。
 
 use core::time::Duration;
@@ -387,9 +387,8 @@ impl Session {
 
     /// 既存の`id`のまま、同じ`message`を送信queueへ入れ直す。
     ///
-    /// **`id`空間を消費しない。**仕様が求める「既に送出したmessageの再送は同じ
-    /// `(sid, id)`で行う」（仕様の「Retryとduplicate処理」）に従って、ACK timeoutしたPi発の要求（`ping`や
-    /// `get_status`）を送り直すためにある。新しい送出には[`Self::send`]を使う。
+    /// **`id`空間を消費しない。**仕様の「Retryとduplicate処理」に従って、ACK timeoutしたPi発の要求（`ping`や
+    /// `get_status`）を同じ`(sid, id)`で送り直すためにある。新しい送出には[`Self::send`]を使う。
     ///
     /// どの`id`を使うかは呼び出し側が決める。典型的には
     /// [`crate::serial::PeerSession::poll_outstanding`]が返した`id`をそのまま渡す。
@@ -422,7 +421,7 @@ impl Session {
 
     /// 終端報告を、予約しておいた上限値の`id`で1件だけ送る。
     ///
-    /// 仕様の「Envelope」の「終端報告のために最後の1件を残す」に対応する。呼び出し側は
+    /// 仕様の「Envelope」が予約する`id`である。呼び出し側は
     /// `id`空間を使い切ったあと、`protocol_fault`に相当するmessageをここへ渡す。
     ///
     /// # Errors
