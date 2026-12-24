@@ -54,7 +54,7 @@ Software可動域は、明示的なmarginを設けて機械的可動域の内側
 | 最大加速度 | TBD | TBD | 動作／電流試験。[HW-TBD-011](tbd-register.md) |
 | 単一commandの最大変化量 | TBD | TBD | 動作・安全試験。[HW-TBD-020](tbd-register.md) |
 | **最大連続電流** | **250 mA（予算）** | **firmwareへ直接は設定しない。**電流監視を採用しない構成ではfirmwareが電流を測れないため、強制点はこの表の**可動域・最大速度・最大加速度・最大連続動作時間・最大duty cycle**である。250 mAは、それらを強制した状態での**実測結果として確認する**量である（電流監視を採用する場合の遮断しきい値は`TBD`。[HW-TBD-020](tbd-register.md)） | servoへ割り当てた予算。超えたときの扱いと予算を変える手順は[power-budget.md](power-budget.md)の`ingressに必要な定格の見積もり`による |
-| 最大連続動作時間 | TBD | TBD | 温度／電流試験。[HW-TBD-020](tbd-register.md) |
+| 最大連続動作時間 | TBD | TBD | 温度／電流試験。[HW-TBD-020](tbd-register.md)。1回の動きの時間の上限であり、通信断のloss timeoutより短くする |
 | 最大duty cycle（一定時間窓あたりの動作時間比） | TBD | TBD | 温度／電流試験。[HW-TBD-020](tbd-register.md) |
 | 秒あたり受理motion command数 | TBD | TBD | 動作・温度試験。[HW-TBD-020](tbd-register.md) |
 | Command timeout | TBD | TBD | Protocol／fail-safe試験。[HW-TBD-020](tbd-register.md) |
@@ -98,17 +98,16 @@ Firmwareは、正確なservoが確定した後に次を**少なくとも一つ**
 | Servo電源ラインの電流監視 | 低側shunt抵抗とESP32 ADC、またはcurrent sense IC | 拘束を直接検知できる。部品追加が必要 |
 | 時間baseの強制duty制限 | 追加部品なし | 検知ではなく予防。連続動作時間とduty cycleの上限で無条件に停止する |
 
-正確な部品が確定するまでは、時間base制限を**設計上のfallback**として扱う。
-
 次を確定する。`HW-TBD-020`のfieldである。
 
 | 項目 | 正 | 状態 |
 |---|---|---|
 | 採用する検知／予防手段 | この文書 | TBD |
 | 拘束／過負荷を検知したときの物理動作 | この文書 | TBD（trajectory中止、またはPWM disable） |
-| 復帰条件 | この文書 | TBD |
+| 復帰条件 | この文書 | 拘束の検知とdutyの超過の後はTBD。ほかは下 |
 
-電流しきい値と判定時間、連続動作時間の上限、duty cycle窓と上限は、[TBD台帳](tbd-register.md#hw-tbd-020のfield単位の正)が正であり、どれも`TBD`である。
+- 点の列の終わり、時間の上限、画面の接触（読めないときを含む）で止めた後は、休み（長さはTBD）の後に次の動きを受ける。上の`採用する検知／予防手段`の決定に従う。
+- 通信断、Pi sessionの置き換え、点の拒否、出力の失敗、watchdogへの合図の失敗で止めた後は、ESP32を起動し直すまで受けない（通信断とsessionの置き換えは、`HW-TBD-018`が決まるまで）。
 
 **拘束または過負荷を検知した場合は、必ず物理的に停止する。**
 error codeの返却は報告であって停止ではない。両方を行う。
@@ -122,9 +121,6 @@ error codeの返却は報告であって停止ではない。両方を行う。
 | 拘束／過負荷の検知 | trajectory中止またはPWM disable | 専用のfault event（`PROTO-TBD-014`） |
 | 最大連続動作時間の超過 | **実行中のtrajectoryを中止する** | 同上 |
 | Duty cycle上限の超過 | **実行中のtrajectoryを中止する** | 同上 |
-
-連続動作時間とduty cycleは、電流監視を採用しない場合の唯一の過熱予防手段である
-（上記「時間baseの強制duty制限」）。超過しても動作を継続させると、この予防が成立しない。
 
 3事象は同じfault eventで報告するが、**原因は区別できなければならない**（Piの取るべき動作が、干渉の除去と冷却待ちで異なる）。
 
@@ -152,12 +148,12 @@ error codeの返却は報告であって停止ではない。両方を行う。
 | `HW-TBD-019` | 起動時とdriver故障時のサーボ出力状態 | 電源投入直後の挙動が未定。PWM driverの初期化失敗・実行中故障を検知したときの動作も未定 |
 | `HW-TBD-027` | `SERVO-PWM`の外部pull-down（`RES-PULL-01`）の抵抗値と本数 | GPIO27はreset時にhigh-Zであり、pull-downが実装されるまでPWM driver初期化前のservoの動きを止められない。**抵抗値を決めただけではこのgateは開かない。**[HW-TBD-027の証拠契約](tbd-register.md#hw-tbd-027の証拠契約)の4点がすべて揃うまで閉じたままとする。**文書上の選定完了をもって通電しない** |
 | `HW-TBD-020`／`PROTO-TBD-011`／`PROTO-TBD-012`／`PROTO-TBD-013`／`PROTO-TBD-014` | 実行時のサーボ安全制御（検知／予防手段、電流しきい値と判定時間、連続動作時間、duty cycle窓と上限、検知時の物理動作、復帰条件、秒あたり受理command数、**単一commandの最大変化量**、**command timeout**） | 拘束を検知できず、また動作時間、受理数、1 commandあたりの変化量、timeoutの上限が未定のまま駆動する。**ESP32がPiの`sid`について覚えるのは直前の1件だけである。**これで足りるのは、次の4つが成り立つ間である。(1) Pi→ESP32が1本のUARTである。(2) deskcatの実行体（`deskcatd`、`apps/deskcatd/examples/`、`scripts/link_stress.py`）はportを排他のlockで開き、取れなければprocessを終えるので、portを開くdeskcatのprocessは同時に1つに限られる（advisory lockなので、lockを取らない別のprogramは防げない。そうしたprogramでPi linkのportを開かない）。(3) ESP32は受けた行を受信の順に処理し、完成した行を持ち越さない。(4) PiのOSは1つのttyの送信を書いた順に出す。**(4)は確かめていない前提として置く**（[#1032のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032#issuecomment-7627064118)）。**(1)〜(3)のどれかが崩れたら、または(4)が崩れていると分かったら、このgateを開かない。**遅延した相対移動commandを新規commandとして再実行させない（二重動作を防ぐ）という要件は変えない。さらに`PROTO-TBD-011`の`sid`衝突許容確率と`stale_session`による選び直しの回数の上限（session回復契約）、または`PROTO-TBD-012`の`hello`の再送回数の上限が未解決なら、ACK喪失時の動作を有限に保てないためgateを開かない |
+| `PROTO-TBD-008`の`speed`と`repeat`の上限 | `play_motion`の値の上限。motionを受理し始める前にも要る | 上限の無い値を受けたまま駆動する |
 
 `command timeout`は、timeoutを設ける要件と超過時に取る動作をこの文書が、実測値を[TBD台帳](tbd-register.md#hw-tbd-020のfield単位の正)が、staleとみなす拒否条件をProtocolの`PROTO-TBD-013`が持つ。値だけ決めても、拒否条件が未定なら強制できない。
 
-**`HW-TBD-*`の解決だけではこのゲートは開かない。**上表で`／`区切りで併記した`PROTO-TBD-*`は、field単位でProtocol側が正となる。
-どのIDがどのfieldを持つかの正本は[TBD台帳の`登録範囲`](tbd-register.md#登録範囲)の、`対応するprotocol側ID`の表である。食い違ったら台帳に従い、この表を直す。
-対応するProtocol側`TBD`が解決するまで、そのfieldを含む`HW-TBD-*`はcloseしない。
+**`HW-TBD-*`の解決だけではこのゲートは開かない。**上表の`PROTO-TBD-*`は、field単位でProtocol側が正となる。
+併記したIDのどれがどのfieldを持つかの正本は[TBD台帳の`登録範囲`](tbd-register.md#登録範囲)の、`対応するprotocol側ID`の表である。食い違ったら台帳に従い、この表を直す。
 
 **列挙したIDを解決するには、その前提となるIDも解決している必要がある**。
 ここに現れないIDでも、台帳の依存を辿って未解決であれば、ゲートは通らない。
@@ -262,12 +258,12 @@ ESP32はPCのUSBだけ。板は[組み直した配置][rebuild-wiring-dev]（`SE
 
 PWMをdisableにしたときに首が落下したり予期せず動いたりするかを考慮して選択する。
 
-次を記録する。行ごとの追跡IDで追跡し、表の`TBD`だけで管理しない。
+次を記録する。
 
 | 項目 | 値 | 追跡ID |
 |---|---|---|
 | Heartbeat source | 案は[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)。確定ではない | HW-TBD-017／PROTO-TBD-010 |
-| Loss timeout | 値は[HW-TBD-017](tbd-register.md)が持つ。`hello`によるPi sessionの確立から見張る。実機での確認は未実施 | HW-TBD-017 |
+| Loss timeout | 値は[HW-TBD-017](tbd-register.md)が持つ。`hello`によるPi sessionの確立から見張る。判定はmain loopの遅れの分だけ延びるが、動いている首への出力は1回の動きの時間の上限で止める | HW-TBD-017 |
 | 選択したfail-safe sequence | TBD | HW-TBD-018 |
 | Recovery／reconnect動作 | TBD | HW-TBD-018（復帰時に受理するcommandは PROTO-TBD-013） |
 | Stale command rejection | TBD | PROTO-TBD-013 |

@@ -324,7 +324,7 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 
 受理するmotion名はfirmwareのmotion catalogが決め、サーボ機構のcalibrationが完了するまで`TBD`とする。未知の`name`（catalogが空なら全部）は、`invalid_payload`で拒否する。
 
-**型があることは、motionを実行してよいことを意味しない。catalogが空でなくなる前に、`speed`と`repeat`の上限（`PROTO-TBD-008`）が決まっていることを、[サーボ出力の有効化条件](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)とは別の条件とする。**
+**型があることは、motionを実行してよいことを意味しない。**条件は[サーボ出力の有効化条件](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)が持つ。
 
 **(a) commandを受理しない場合** — 新しいtrajectoryを開始せず、実行中の動作は継続する。
 
@@ -567,7 +567,7 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 | PROTO-TBD-004 | ACK timeout | 測定latencyとrecovery test |
 | PROTO-TBD-006 | 最終status field（`protocol`のcounterの幅と飽和時の扱いを含む） | 診断要件とencode size test |
 | PROTO-TBD-007 | Textの制限。上限値（20字、884 byte、30000 ms）の妥当性は判定していない | 行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定 |
-| PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**（§5.3） |
+| PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**。この2つは**gate** |
 | PROTO-TBD-010 | Heartbeat方式とlink-loss判定（案は§5.7） | 測定latencyとfail-safe試験。対: HW-TBD-017。**gate** |
 | PROTO-TBD-011 | `sid`の衝突許容確率（生成方法は確定済み。§3.1）、`stale_session`受信による`sid`選び直し（Piのprocessの起動し直し）の回数の上限 | 再起動試験とRust実装の検討。対: HW-TBD-020。**gate** |
 | PROTO-TBD-012 | `hello`の再送回数の上限（ACKが無いときと`rate_limited`のときで共有する）と`rate_limited`の後のcooldown | protocolの負荷試験（throughput、応答遅延、buffer占有、枯渇の有無）。温度／電流試験では決まらない。対: HW-TBD-020。**gate** |
