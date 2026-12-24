@@ -5,14 +5,14 @@
 use std::cell::{Cell, RefCell, RefMut};
 use std::rc::Rc;
 
-use deskcat_core::protocol::ServoFault;
+use deskcat_core::protocol::{PiSession, ServoFault};
 use deskcat_core::safety::{
     AdmittedTarget, Applied, Cap, CommandSource, ControlPeriod, Drive, DriveOutcome, Ended,
     HeldEvent, HoldLimits, Limiter, LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch,
-    MotionPlan, MotionRequest, MotionSink, OutputDecimator, OutputTiming, PlanRequest,
+    MotionPlan, MotionRequest, MotionSink, OutputDecimator, OutputTiming, PiReceive, PlanRequest,
     PositionRange, Rejection, RunEnd, RunLimits, ServoCommand, ServoControl, ServoLimits,
-    ServoMailbox, ServoPort, ServoReport, ServoRunner, SessionChange, ShareMailbox, Ticket, Touch,
-    Waypoint, drive_tick, fail_safe_on_loss, stop_on_new_session, wait_for,
+    ServoMailbox, ServoPort, ServoReport, ServoRunner, ServoSession, SessionChange, ShareMailbox,
+    Ticket, Touch, Waypoint, drive_tick, fail_safe_on_loss, stop_on_new_session, wait_for,
 };
 
 const TEST_MOTION: &str = "test-motion";
@@ -1764,6 +1764,77 @@ fn a_replaced_session_is_done_only_after_the_stop() {
     );
     assert!(task.main().is_session_done());
     assert!(!task.cycle(1130).has_news());
+    assert_eq!((port.stops, port.ticks), (1, 2));
+}
+
+/// firmwareの`ServoTask`の代わり。待つ間に、首の側を1周だけ進める。
+struct WaitingTask<'a> {
+    task: RefCell<Task<'a>>,
+    now_ms: u64,
+}
+
+impl ServoSession for WaitingTask<'_> {
+    fn note_rx(&self, now_ms: u64) {
+        self.task.borrow().main().note_rx(now_ms);
+    }
+
+    fn begin_session(&self, is_replaced: bool, now_ms: u64) {
+        let task = self.task.borrow();
+        let mut mailbox = task.main();
+        mailbox.begin_session(is_replaced);
+        mailbox.note_rx(now_ms);
+    }
+
+    fn wait_session_done(&self) -> bool {
+        let mut task = self.task.borrow_mut();
+        let _ = task.cycle(self.now_ms);
+        task.main().is_session_done()
+    }
+}
+
+/// `hello`のACKは、首が動きを止めた後にだけ出る。旧sessionの指令は、その後も動かない。
+#[test]
+fn a_replacing_hello_is_acknowledged_only_after_the_real_stop() {
+    let mut port = FakePort::new();
+    let ticks = Rc::clone(&port.tick_count);
+    let mut pi = PiSession::new();
+    let mut motion_dispatch = MotionDispatch::new(MotionCatalog::new([TEST_MOTION]));
+    let mut link_watch = LinkWatch::new(Some(TEST_LINK_MS));
+    let mut servo = WaitingTask {
+        task: RefCell::new(Task::ready(&mut port)),
+        now_ms: 1100,
+    };
+    let mut hello = |servo: &WaitingTask<'_>, sid| {
+        PiReceive {
+            pi: &mut pi,
+            motion_dispatch: &mut motion_dispatch,
+            link_watch: &mut link_watch,
+            servo: Some(servo),
+        }
+        .on_hello(sid, 1, servo.now_ms, |_| {})
+        .reply
+    };
+    assert!(hello(&servo, 10).is_some());
+    let task = servo.task.get_mut();
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+    assert_eq!(ticks.get(), 1);
+
+    // 首の側が印を受け取れない間は、まだ動いていて、ACKも出ない。
+    task.shared.is_borrowed.set(true);
+    servo.now_ms = 1115;
+    assert_eq!(hello(&servo, 11), None);
+    assert_eq!(ticks.get(), 2);
+
+    servo.task.get_mut().shared.is_borrowed.set(false);
+    servo.now_ms = 1120;
+    assert!(hello(&servo, 11).is_some());
+    let task = servo.task.get_mut();
+    // 受信が途切れたと判定する時刻の手前まで。
+    for now in (1130..1500).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news());
+    }
     assert_eq!((port.stops, port.ticks), (1, 2));
 }
 

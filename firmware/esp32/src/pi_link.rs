@@ -51,8 +51,8 @@
 //! # 確かめていないこと
 //!
 //! `firmware/esp32`はhostのworkspaceから除外されており、`esp_idf_svc`へ依存するため、
-//! このmoduleと`crate::boot_session`はhost testでは動かせない。Pi sessionの判定（`PiSession`）は
-//! `deskcat_core`にあり、host testを持つ。
+//! このmoduleと`crate::boot_session`はhost testでは動かせない。Pi sessionの判定（`PiSession`）と、
+//! 受けたframeを見張りと首へ伝える順序（`PiReceive`）は`deskcat_core`にあり、host testを持つ。
 //! 共用する`MotionDispatch`はhost testを持つが、firmwareからの呼び出しは含まない。
 
 use deskcat_core::face::DisplayState;
@@ -64,7 +64,7 @@ use deskcat_core::protocol::{
 use deskcat_core::safety::Touch;
 use deskcat_core::safety::{
     admit_pi, HeldEvent, LimiterCounters, LinkWatch, MotionDispatch, MotionSession, MotionSink,
-    PiMotion, RunEnd,
+    PiMotion, PiReceive, RunEnd,
 };
 #[cfg(feature = "link-gap-20")]
 use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
@@ -257,11 +257,13 @@ impl PiLink {
         );
     }
 
-    /// 現在のPi sessionの受信の時刻を、表示と首のthreadの見張りへ伝える。
-    fn note_rx(&mut self, now_ms: u64) {
-        self.link_watch.note_rx(now_ms);
-        if let Some(servo) = self.servo.as_ref() {
-            servo.note_rx(now_ms);
+    /// 受けたframeを見張りと首へ伝える順序（`deskcat_core`）へ、状態を貸す。
+    fn receive(&mut self) -> PiReceive<'_, ServoTask> {
+        PiReceive {
+            pi: &mut self.pi,
+            motion_dispatch: &mut self.motion_dispatch,
+            link_watch: &mut self.link_watch,
+            servo: self.servo.as_ref(),
         }
     }
 
@@ -339,9 +341,7 @@ impl PiLink {
         let (sid, id) = (envelope.sid, envelope.id);
         // 仮置き：現在のPi sessionのframeを受信とみなす（heartbeatの方式はPROTO-TBD-010）。
         // 見張りは`hello`でPi sessionが確立してから始まる（現在のPi `sid`があるのは確立の後だけである）。
-        let noted_before_hello = self.pi.pi_sid() == Some(sid);
-        if noted_before_hello {
-            self.note_rx(now_ms);
+        if self.receive().note_frame(sid, now_ms) {
             self.observe_rx_gap(now_ms);
         }
         match message {
@@ -353,50 +353,26 @@ impl PiLink {
                 );
             }
             Message::Hello(hello) => {
-                let handled = self.pi.handle_hello(sid, id);
-                // 新しいPi sessionの確立では、sessionをまたぐ間隔を数えない（次のframeを基準にする）。
-                if matches!(handled.outcome, HelloOutcome::Established { .. }) {
+                let received = self.receive().on_hello(sid, id, now_ms, |outcome| {
+                    log::info!(
+                        "pi_rx_hello sid={sid} id={id} reason={:?} outcome={outcome:?}",
+                        hello.reason
+                    );
+                });
+                let is_established = matches!(received.outcome, HelloOutcome::Established { .. });
+                // 新しいPi sessionの確立では、sessionをまたぐ間隔を数えない（このframeを新しい基準にする）。
+                if is_established {
                     self.restart_rx_gap();
                     self.session_epoch = self.session_epoch.wrapping_add(1);
+                    self.observe_rx_gap(now_ms);
                 }
-                // 新しいPi sessionの確立は、旧sessionの最大の`id`を戻す唯一の経路である。
-                // 別のsessionを置き換え、出力の口が一度でもmotionを始めていたときは、ACKを返す前にservoも止める。
-                let established = match handled.outcome {
-                    HelloOutcome::Established { replaced, .. } => Some(replaced),
-                    _ => None,
-                };
-                if let Some(replaced) = established {
-                    // 旧sessionの最大の`id`を戻し、首のthreadに入れ替わりを伝える（要れば止める）。下の`note_rx`より先に行う。
-                    self.motion_dispatch.on_new_session();
-                    if let Some(servo) = self.servo.as_ref() {
-                        servo.begin_session(replaced.is_some(), now_ms);
-                    }
-                }
-                if self.pi.pi_sid() == Some(sid) {
-                    self.note_rx(now_ms);
-                    // 上で数えたframeを二重に数えない。確立で基準を戻した場合は、このframeを新しい基準にする。
-                    if !noted_before_hello
-                        || matches!(handled.outcome, HelloOutcome::Established { .. })
-                    {
-                        self.observe_rx_gap(now_ms);
-                    }
-                }
-                log::info!(
-                    "pi_rx_hello sid={sid} id={id} reason={:?} outcome={:?}",
-                    hello.reason,
-                    handled.outcome
-                );
-                // **首のthreadが入れ替わりを済ませるまで、ACKを返さない。**Piは同じ`hello`を送り直すので、そのときに確かめ直す
-                // （再送への保持したACKも、ここを通る）。
-                if self.pi.pi_sid() == Some(sid)
-                    && !self.servo.as_ref().is_none_or(ServoTask::wait_session_done)
-                {
+                let Some(reply) = received.reply else {
                     log::error!(
                         "servo_session_change_timeout sid={sid} id={id}. helloへのACKを返さない"
                     );
                     return;
-                }
-                send(vec![handled.reply], boot, health, uart);
+                };
+                send(vec![reply], boot, health, uart);
             }
             Message::Ping => {
                 send(vec![self.pi.handle_ping(sid, id)], boot, health, uart);
