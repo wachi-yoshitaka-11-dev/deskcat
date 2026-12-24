@@ -499,11 +499,13 @@ GH_WORD = re.compile(r"(?<![\w-])gh(?![\w-])|api\.github\.com", re.IGNORECASE)
 
 # 引数を読むだけの command の置換を、変数に入れる代入（`n=$(basename "$f")`）。ここに無い形は ask に残す。
 # 引用と`\\`で消した字は先に読み飛ばすので、代入に当たるのは引用の外だけである。引数には、置換・区切り・
-# redirect・`\\`・`$'…'`を認めない。代入の後ろは、段の終わりか区切りに限る。
+# redirect・`\\`を認めず、`$`は`$名前`と`${名前}`（英数字と`_`だけ）に限る。代入の後ろは、段の終わりか区切りに限る。
+_PLAIN_VARIABLE = r"\$(?:[A-Za-z_]|\{[A-Za-z_][A-Za-z0-9_]*\})"
 READING_ASSIGNMENT = re.compile(
     r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\."""
     r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|printf|readlink|realpath)\s"""
-    r"""(?:[^()`&|;<>"'\\$]|\$(?!["'(])|"[^"`\\()]*"|'[^']*')*\)(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
+    rf"""(?:[^()`&|;<>"'\\$]|{_PLAIN_VARIABLE}|"(?:[^"`\\()$]|{_PLAIN_VARIABLE})*"|'[^']*')*\)"""
+    r"""(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
 
 
 def _without_reading_assignments(segment):

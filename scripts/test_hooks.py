@@ -4670,6 +4670,8 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             'n=$(cat "$f"); n=$(cat "$g")',
             'n=$(cat "$f"); mn=$(cat "$g")',
             'x=$(echo "$y") && echo "$x"',
+            'n=$(basename "${f}"); echo "$n"',
+            "n=$(cat ${d}/x_$f.md)",
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
@@ -4701,6 +4703,12 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             'n=$(basename "$f"); gh pr view 5',
             'n=$(cat "$f"); r=$(curl -d a https://api.github.com/x)',
             'n=$(basename "$f"); cat <("g"h pr view 5)',
+            'n=$(echo "${P@P}")',
+            "n=$(echo ${P@P})",
+            "n=$(echo $[x])",
+            'n=$(echo "$[x]")',
+            'n=$(basename "${f%.md}")',
+            'n=$(basename "$1")',
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
