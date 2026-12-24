@@ -124,7 +124,7 @@ def check_items(body, items, mark=""):
     return "".join(lines)
 
 
-ITEM_LINE = re.compile(r"(?:[-*][ \t]+)?#(\d+)[ \t]*の[ \t]*作業リスト[ \t]*"
+ITEM_LINE = re.compile(r"(?:[-*][ \t]+)?#([0-9]+)[ \t]*の[ \t]*作業リスト[ \t]*"
                        r"([0-9A-Za-z]+(?:[-.][0-9A-Za-z\u4e00-\u9fff]+)*)(?:[ \t]*（[^（）()#\r\n]*）)?。?[ \t]*")
 LINE_FORM = ("行の形：「- #N の作業リスト ID」。後ろに付けてよいのは、# と括弧を含まない閉じた（…）1つと「。」だけ。"
              "説明は節の外に書く。例：「- #1060 の作業リスト 8b-2b（message.rs を除く）」を1行に1つ")
@@ -230,15 +230,15 @@ def merge_commands(pr):
     ])
 
 
-def paths(out, number):
-    """PRごとに別の名前にする。別のPRのjournalを読ませない。"""
+def paths(out, number, issue):
+    """PRごと、本文とコメントはIssueごとにも、別の名前にする。別のPRのjournalを読ませない。"""
     return {name: out / f"{name}-{number}{ext}" for name, ext in (
-        ("plan", ".local.json"), ("journal", ".local.json"), ("issue-body", ".md"), ("comment", ".md"))}
+        ("plan", ".local.json"), ("journal", ".local.json"), ("issue-body", f"-{issue}.md"), ("comment", f"-{issue}.md"))}
 
 
 def cleanup_commands(pr, issue, out, top):
     """`issue`が`None`ならIssueの本文とコメントを出さない。baseが`develop`でなければffを出さない。"""
-    q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"]).items()}
+    q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"], issue).items()}
     git = f"git -C {q(top)}"
     apply = f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}"
     remote = " &&\n".join([apply] if issue is None else [
@@ -301,7 +301,7 @@ def main(argv=None):
     out = arguments.out.resolve()  # 表示したcommandをrepoの根で走らせても同じfileを指す
     out.mkdir(parents=True, exist_ok=True)
     merged = f"{pr['mergeCommit']['oid']}、{jst_date(pr['mergedAt'])}"
-    f = paths(out, pr["number"])
+    f = paths(out, pr["number"], arguments.issue)
     if arguments.issue is not None:
         f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
         rest = arguments.rest

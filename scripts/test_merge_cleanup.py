@@ -4,6 +4,7 @@
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
@@ -96,7 +97,7 @@ class NamedItemsTest(unittest.TestCase):
 
     def test_lines_outside_the_form_stop_with_example(self):  # 形の外の行は、1つでもあれば止める
         for text in ("- #5 の作業リスト 8b-2b（a）、8b-2c（b）", "#5 の作業リスト3、2 件の直し", "#5 の作業リスト3 及び b1",
-                     "#5 の作業リスト3 や A2", "#5 の作業リスト3、４", "#5 の作業リスト３",
+                     "#5 の作業リスト3 や A2", "#5 の作業リスト3、４", "#5 の作業リスト３", "#５ の作業リスト3",
                      "#5 の作業リスト3（a、4", "#5 の作業リスト3（メモ：\n#5 の作業リスト4 と同じ形）",
                      "#5 の作業リスト3（#5 の作業リスト4 と同じ形）", "#5 の作業リスト3（`)`）",
                      "- #5 の作業リスト3 と同じ手で #5 の作業リスト4 を見る", "other/repo#5 の作業リスト3", "＃5 の作業リスト3",
@@ -171,11 +172,11 @@ class MainTest(unittest.TestCase):
     def test_merged_writes_files_and_prints(self):
         code, out, _, files = self.call(pr(), "5", "--rest", "作業リストの 1b-0、3")
         self.assertEqual(code, 0)
-        self.assertEqual(files["issue-body-9.md"], BODY.replace("- [ ] 1b. 進める", "- [x] 1b. 進める（PR #9、bbbbbbbb）"))
-        self.assertIn("作業リスト 1b は PR #9", files["comment-9.md"])
-        self.assertIn(MERGE, files["comment-9.md"])
-        self.assertIn("2026-12-18", files["comment-9.md"])  # JST
-        self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9.md"])
+        self.assertEqual(files["issue-body-9-5.md"], BODY.replace("- [ ] 1b. 進める", "- [x] 1b. 進める（PR #9、bbbbbbbb）"))
+        self.assertIn("作業リスト 1b は PR #9", files["comment-9-5.md"])
+        self.assertIn(MERGE, files["comment-9-5.md"])
+        self.assertIn("2026-12-18", files["comment-9-5.md"])  # JST
+        self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9-5.md"])
         self.assertEqual(json.loads(files["plan-9.local.json"])["expected"], {"Target date": "@closed"})
         parts = out.split("\n\n")
         block, ff = parts[1].strip().split("\n"), parts[3]
@@ -196,16 +197,17 @@ class MainTest(unittest.TestCase):
     def test_relative_out_is_shown_absolute(self):
         out = io.StringIO()
         here = os.getcwd()
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mc, "_run", fake_run(pr())), redirect_stdout(out):
+        with tempfile.TemporaryDirectory(prefix="a b") as tmp, mock.patch.object(mc, "_run", fake_run(pr())), \
+                redirect_stdout(out):  # 空白のあるpathは引用符で囲んで表示する
             tmp = os.path.realpath(tmp)
             os.chdir(tmp)
             try:
                 self.assertEqual(mc.main(["9", "5", "--out", "rel", "--rest", "残り無し"]), 0)
             finally:
                 os.chdir(here)
-            self.assertTrue((Path(tmp) / "rel" / "comment-9.md").is_file())
-            self.assertTrue((Path(tmp) / "rel" / "comment-9.md").read_text("utf-8").endswith("\n\n残り無し。\n"))
-        self.assertIn(f"--body-file {Path(tmp) / 'rel' / 'issue-body-9.md'}", out.getvalue())
+            self.assertTrue((Path(tmp) / "rel" / "comment-9-5.md").is_file())
+            self.assertTrue((Path(tmp) / "rel" / "comment-9-5.md").read_text("utf-8").endswith("\n\n残り無し。\n"))
+        self.assertIn(f"--body-file {shlex.quote(str(Path(tmp) / 'rel' / 'issue-body-9-5.md'))}", out.getvalue())
 
     def test_promotion_to_main_without_item_does_not_stop(self):
         code, out, err, files = self.call(pr(base="main"))
@@ -253,12 +255,25 @@ class MainTest(unittest.TestCase):
         body = "## 作業リストの項目\n\n- #5 の作業リスト 1b（a）\n- #6 の作業リスト 2\n- #5 の作業リスト 1b-0（b）。\n"
         code, out, _, files = self.call(pr(body=body), "5", "--rest", "残り無し")
         self.assertEqual(code, 0)
-        new = files["issue-body-9.md"]
+        new = files["issue-body-9-5.md"]
         self.assertIn("- [x] 1b. 進める（PR #9、bbbbbbbb）\r\n", new)
         self.assertIn("- [x] 1b-0. 別（PR #9、bbbbbbbb）\r\n", new)
-        self.assertIn("作業リスト 1b、1b-0 は PR #9", files["comment-9.md"])
+        self.assertIn("作業リスト 1b、1b-0 は PR #9", files["comment-9-5.md"])
         self.assertIn("#5 の作業リストでチェックする項目：1b、1b-0", out)
         self.assertIn("走らせる）：\n#6：- #6 の作業リスト 2\n", out)
+
+    def test_two_issues_in_the_same_out_keep_both_files(self):
+        data = pr(body="## 作業リストの項目\n\n- #5 の作業リスト 1b\n- #6 の作業リスト 1b-0\n")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mc, "_run", fake_run(data)):
+            for issue in ("5", "6"):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(mc.main(["9", issue, "--out", tmp, "--rest", "残り無し"]), 0)
+                self.assertIn(f"issue-body-9-{issue}.md", out.getvalue())
+                self.assertIn(f"comment-9-{issue}.md", out.getvalue())
+            for issue, item in (("5", "1b"), ("6", "1b-0")):
+                self.assertIn(f"- [x] {item}. ", (Path(tmp) / f"issue-body-9-{issue}.md").read_text("utf-8"))
+                self.assertIn(f"作業リスト {item} は", (Path(tmp) / f"comment-9-{issue}.md").read_text("utf-8"))
 
 
 if __name__ == "__main__":
