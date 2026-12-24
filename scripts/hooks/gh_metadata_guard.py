@@ -82,6 +82,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    - それ以外は、method（`-X`／`--method`）に`GET`以外があれば ask。method が無く、field（`-f`・`-F`・
      `--field`・`--raw-field`）があれば、`gh`は POST で送るので ask。
    - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
+   - **この repository のコメントの書き直しと、review thread への返信だけは、決めた形なら通す**
+     （`_is_comment_write`。#977）。CONTRIBUTING の「承認の区分」で、承認の要らない書き込みである。
    - coderabbit_gate を読めないか、判定の途中で例外が出たら ask にする。黙って通さない。
    - **限界**：bash の brace 展開（`,`か`..`を伴う`{`）と glob（`[`・`*`・`?`）は見ない。hook は展開の
      後の語を見られず、引用を外した後の語では jq や GraphQL の`{`と区別できないからである。展開で
@@ -137,6 +139,15 @@ API_FIELD_OPTIONS = ("-f", "-F", "--field", "--raw-field")
 API_INPUT_OPTION = "--input"
 API_READ_METHOD = "GET"
 API_MUTATION_WORD = "mutation"
+# 確認なしで通す書き込みの method と宛先（#977）。宛先は字のまま照らす。
+REPOSITORY = "wachi-yoshitaka-11-dev/deskcat"
+API_COMMENT_WRITES = {
+    "PATCH": re.compile(rf"repos/{REPOSITORY}/(?:issues|pulls)/comments/[0-9]+"),
+    "POST": re.compile(rf"repos/{REPOSITORY}/pulls/[0-9]+/comments/[0-9]+/replies"),
+}
+# 上の書き込みに1つだけ付けてよい、答えの表示の option と、その値の形（field の名前だけ）。
+API_JQ_OPTIONS = ("--jq", "-q")
+API_JQ_FIELD = re.compile(r"\.[A-Za-z_]+")
 # 値を file か stdin から読む印（`-F query=@file`、`@-`）。
 API_FILE_MARK = "@"
 # 改行の前の backslash。bash は消して前後をつなぐが、hook の語には残る（`command_line.segments`）。
@@ -1314,10 +1325,43 @@ def _api_may_write(args):
     return _has_option(args, *API_FIELD_OPTIONS)
 
 
+def _is_comment_write(command):
+    """command の全体が、コメントの書き直しか review thread への返信1つだけかを返す（#977）。
+
+    通すのは、宛先・method・本文が1つずつで、ほかの語が無い形だけである。本文は`-f body=<文>`か、
+    `-F body=@<絶対 path>`で渡す。`--jq`は、field の名前だけの形（`.html_url`など）に限って1つ付けてよい。秘密の走査と CodeRabbit への依頼の検査は、別の hook が前と同じに掛ける。
+    """
+    words = command_line.plain_words(command)
+    if not words or words[:2] != ["gh", *API_SUBCOMMAND]:
+        return False
+    targets, methods, bodies, fields = [], [], [], []
+    rest = iter(words[2:])
+    for word in rest:
+        if word in API_METHOD_OPTIONS:
+            methods.append(next(rest, ""))
+        elif word in API_FIELD_OPTIONS:
+            bodies.append((word in ("-f", "--raw-field"), next(rest, "")))
+        elif word in API_JQ_OPTIONS:
+            fields.append(next(rest, ""))
+        else:
+            targets.append(word)
+    if len(fields) > 1 or not all(API_JQ_FIELD.fullmatch(field) for field in fields):
+        return False
+    if not len(targets) == len(methods) == len(bodies) == 1:
+        return False
+    target = API_COMMENT_WRITES.get(methods[0])
+    raw, body = bodies[0]
+    return (target is not None and target.fullmatch(targets[0]) is not None
+            and body.startswith("body=" if raw else "body=@/"))
+
+
 API_WRITE_REASON = (
     "gh_metadata_guard: `gh api`の書き込みかもしれない呼び出しである。"
     "`gh api`には、`gh pr merge`などの前の検査が掛からないので、確認の画面で止める（#852）。"
     "同じ操作に gh の subcommand があれば、そちらを使う。"
+    "この repository のコメントの書き直し（`-X PATCH`）と review thread への返信（`-X POST …/replies`）は、"
+    "宛先・method・本文（`-f body=<文>`か`-F body=@<絶対 path>`）だけの1つの command なら、確認は出ない（#977）。"
+    "`--jq`は、field の名前だけの形（`.html_url`など）を1つだけ付けてよい。"
 )
 
 
@@ -1368,7 +1412,8 @@ def _main():
             # **skipの指定に関わらず ask にする。**`api`が読めない option の陰にある形
             # （`gh --method POST api …`）も、書き込みかもしれないとして ask にする（#852）。
             try:
-                if args[:1] != list(API_SUBCOMMAND) or _api_may_write(args[1:]):
+                if args[:1] != list(API_SUBCOMMAND) or (
+                        _api_may_write(args[1:]) and not _is_comment_write(command)):
                     api_reason = api_reason or API_WRITE_REASON
             except Exception as error:
                 api_reason = ("gh_metadata_guard: `gh api`が書き込みかを判定できなかった（coderabbit_gate を"
