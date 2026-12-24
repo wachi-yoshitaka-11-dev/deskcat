@@ -51,10 +51,6 @@ sg dialout -c 'PATH="$HOME/.local/bin:$PATH" arduino-cli upload --fqbn arduino:a
 sg dialout -c 'python3 hardware/measurement/adc_stream_rate.py --port /dev/ttyACM0 --baud 1000000 --seconds 10'
 ```
 
-- **取りこぼしか回線上の block 欠落があると、既定では CSV を書かない**（時刻の復元が曖昧になるため）。
-  承知のうえで書くなら `--allow-drops` を付ける。**その場合の時刻は近似である。**
-- CSV の先頭の `#` 行は、別系統の log と突き合わせる時刻である。**PC が block を受け取った時刻で、sample した時刻ではない。**
-- `--seconds` は 4000 未満に制限してある（`micros()` の wrap を跨ぐと時刻を復元できない）。
 - 大容量の計測データは repo に入れない（`.gitignore`）。
 
 ## `rail_logger.py`（Pi 側）
@@ -68,12 +64,11 @@ python3 rail_logger.py <出力file> --interval 1
 - **毎行 SD へ書く。測定窓の外で回し続けない**
 - `# session end` 行の欠落は異常終了の印になる
 - **引数の検証を持たない。**再利用するときは値（特に `--interval`）を確かめること
-- Pi が完全に応答停止した後の状態と、polling 間隔より短い過渡は分からない。`SBC-01`（Pi Zero W）には低電圧検出回路が無いため、
-  `under-voltage` 系の bit は期待できない
+- `SBC-01`（Pi Zero W）には低電圧検出回路が無いため、`under-voltage` 系の bit は期待できない
 
 ### parameter を振る
 
-sketch 側は compile 時定数である。`arduino-cli` から上書きする。
+sketch 側は compile 時定数である（表に無い物は sketch の冒頭が持つ）。`arduino-cli` から上書きする。
 
 ```bash
 arduino-cli compile --fqbn arduino:avr:uno --build-property compiler.cpp.extra_flags="-DLOGGER_BAUD=500000 -DLOGGER_ADPS=6 -DLOGGER_NCH=1" hardware/measurement/arduino-transient-logger
@@ -82,10 +77,8 @@ arduino-cli compile --fqbn arduino:avr:uno --build-property compiler.cpp.extra_f
 | 定数 | 意味 |
 |---|---|
 | `LOGGER_BAUD` | UART の baud。**PC 側の `--baud` と一致させる** |
-| `LOGGER_ADPS` | ADPS2:0。ADC clock = F_CPU / 2^ADPS。`DS40002061B` §24.4 は最大分解能に 50〜200 kHz を要求する |
 | `LOGGER_NCH` | 1 または 2。2 のとき `A0` と `A1` を交互に読む |
 | `LOGGER_REF` | ADC の基準電圧（ADMUX の REFS1:0）。1 = AVCC（既定）、3 = 内部 1.1 V。**3 は、AREF の pin に外から電圧を加えないことが条件**（`DS40002061B` §24.5.2。加えると、内部基準はその電圧と短絡する）。**測定の前に、AREF の端子に何も挿さっていない（電圧を加える線が無い）ことを確かめる。**1.1 V 基準の実値は個体・AVCC・温度に紐づく |
-| `LOGGER_BLOCK` | 1 block の sample 数 |
 
 ## 入力の配線（作業1）
 

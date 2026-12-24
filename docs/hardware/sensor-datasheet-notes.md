@@ -5,7 +5,7 @@
 >
 > 残る`TBD`は、現物確認が要るもの、メーカーが公開していないもの、bench試験で決めるもののいずれかである。**推定で埋めない。**
 
-`EXP-*`は[実験記録][log]にある。
+型番、刻印、interfaceは[hardware-bom.md](hardware-bom.md)、`EXP-*`は[実験記録][log]にある。
 
 ## LCD module
 
@@ -16,9 +16,8 @@ controllerは`ILI9341 Datasheet V1.11`（[Adafruitのmirror](https://cdn-shop.ad
 
 | 項目 | 値 |
 |---|---|
-| Module識別情報 | MSP2807（touch付）。controllerは`ILI9341`。PCB 50.0×86.0 mm、AA 43.2×57.6 mm |
-| 解像度 | 現物silkは`2.8 TFT SPI 240X320 V1.2`（パネルは`HSD028309 A2`）。firmwareは横向き（320×240、14pinの`J2`のheaderが右の辺）で使う |
-| Interface | 4-wire SPI（LCDとtouchでbusを共有し、CSを分ける） |
+| 寸法 | PCB 50.0×86.0 mm、AA 43.2×57.6 mm |
+| 向き | firmwareは横向き（320×240、14pinの`J2`のheaderが右の辺）で使う |
 | 供給電圧 | VCC 3.3–5 V |
 | Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
 | Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の資料）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**実機では色が正しく表示された（`EXP-018`。`DC/RS`の向きだけを単独で確かめた記録ではない） |
@@ -61,7 +60,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 
 | 項目 | 値 |
 |---|---|
-| 供給／logic電圧 | moduleはMSP2807と同一（VCC 3.3–5 V、logic 3.3 V TTL）。ICの`+VCC`は`Specified Performance`で2.7–3.6 V、`Operating Range`で2.2–5.25 V、`IOVDD`は1.5 V〜`VCC`（p.6） |
+| 供給／logic電圧 | moduleはMSP2807と同一。ICの`+VCC`は`Specified Performance`で2.7–3.6 V、`Operating Range`で2.2–5.25 V、`IOVDD`は1.5 V〜`VCC`（p.6） |
 | 電源電流（`VCC`と`IOVDD`の合計） | `表1`の条件は`VCC`＝+2.7 V、`fSAMPLE`＝125 kHz、`fCLK`＝2 MHz、内部参考電圧2.5 V。**静止電流**: 内部参考off、typ 280 µA・max 650 µA。内部参考on、780 µA（max欄なし。3.3 Vでの値は資料に無い）。power-down（`CS`＝`DCLK`＝`DIN`＝`IOVDD`）3 µA。図（p.8）は、`VCC`＝3.3 V付近・125 kHzで約280 µA、`IOVDD`側は約30 µA（図から読んだ概数）。**touch panelの駆動**: 駆動switchの導通抵抗`YP`・`XP`が5 Ω、`YN`・`XN`が6 Ω、`X`・`Y`の駆動電流は100 ms保持で50 mA（注2は「50 mAを超えない」）。**touch panelの層の抵抗は、この資料にも本repositoryにも無い** |
 | SPI mode | **Mode 0（`CPOL=0, CPHA=0`）。導出**（`DIN`は`DCLK`の立ち上がりで取り込まれ、`DOUT`は立ち下がりで出る。p.9。`DCLK`はidle low。Figure 12、p.23） |
 | 検証済み最大bus速度 | **TBD。**資料から導ける上限は**2.5 MHz**（`tCH`・`tCL`とも最小200 ns、`Table 9`。導出）。電気特性表の測定条件は2 MHz |
@@ -106,7 +105,6 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 
 | 項目 | 値 |
 |---|---|
-| IC刻印 | `345B` / `#727` / `750B` / `PHIL`。`345B`はADXL345の刻印である |
 | pin列 | 上段 `CS` `Vs` `GND` `VDD`、下段 `INT1` `INT2` `SDO` `SDA` `SCL`（headerのsilk）。**`Vs`ピンと`VDD`ピンの間は導通している（2026-09-05の非通電導通測定）。この共通netがICの`VS`／`VDD I/O`へ直結しているか、直列抵抗が入るかは、未解決のまま残る。** |
 | 実装されているinterface（jumper設定） | TBD。**裏面の半田ジャンパ2箇所はいずれもオープンである。**何を選ぶかは不明 |
 | 実装済みI2C address | TBD。**`SDO`は基板上で固定されておらず**、addressは配線時に決まる |
@@ -120,7 +118,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 
 | 項目 | 値 |
 |---|---|
-| Module／IC識別情報 | Module: AE-BME280（秋月 K-09421）。IC: Bosch BME280。6pin SIP（2.54 mmピッチ）、基板16×10 mm |
+| 寸法 | 6pin SIP（2.54 mmピッチ）、基板16×10 mm |
 | pin配列 | 1=`VDD`, 2=`GND`, 3=`CSB`, 4=`SDI`, 5=`SDO`, 6=`SCK` |
 | Interface | I2C（最大3.4 MHz）または SPI（最大10 MHz）。DeskCatはI2Cで使う |
 | 供給／logic電圧（動作範囲） | VDD 1.71–3.6 V、VDDIO 1.2–3.6 V。**module上でVDDとVDDIOは接続済み**のため実効は1.71–3.6 V。**絶対最大定格ではない** |
@@ -142,7 +140,6 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 
 **はんだ付けの前の実測（2026-08-22、`MEAS-03`）：**モジュール単体、電源を接続しない状態で、pin間の抵抗を測った（`Ω`の`20k`レンジ、最小単位10 Ω）。
 `VDD`↔`SDI`（`J1`）、`VDD`↔`SCK`（`J2`）、`VDD`↔`CSB`（`J3`）、`VDD`↔`GND`、`SDO`↔`VDD`、`SDO`↔`GND`は、すべて開放だった。開放か導通かの判定であり、`4.7 kΩ`の実測値は得ていない。
-**`SDO`は基板上で固定されておらず、配線しないとI2Cアドレスが定まらない。**
 
 #### J3をはんだ付けした（2026-09-07）
 

@@ -91,7 +91,6 @@
 **ゲート B: サーボ電源投入と初回動作（step 9）**
 
 ゲート A に加えて、[Servo Safety Limits の有効化条件](hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)を**すべて**満たす。
-本書では条件を再掲しない。再掲すると正本との差分が生じ、片方だけを見た判断を招く。
 
 サーボ初回動作は、[Hardware Safety Policy](governance/hardware-safety-policy.md#7-人間の監視が必要な操作)が人間の監視を必須としている操作である。
 必ず[Servo Safety Limits](hardware/servo-safety-limits.md#calibration手順)の手順に従う。
@@ -161,7 +160,7 @@
 
 1. 持ち上げると、驚く表情を出す（Issue #22 の「軽い衝撃」と同じ経路）。
 2. 揺らすと、目を回す表情を出し、首を振る。
-3. 首振りを要求してから一定時間（既定は一般値）の揺れは、サーボ自身の振動として扱い、反応しない。首振りの完了 event は無いため起点は要求した時刻であり、首振りがこの時間より長く続くとその振動を揺れとして数えうる。首振りの長さは #19・#20 で決まるまで `TBD` とする。
+3. 首振りを要求してから一定時間（既定は一般値）の揺れは、サーボ自身の振動として扱い、反応しない。数える起点と残る制限は`apps/deskcatd/src/domain/companion.rs`の冒頭が持つ。
 4. 首振りは、すべてサーボの安全制限（`docs/hardware/servo-safety-limits.md`）の範囲に収まる。この反応が新しい角度・速度の値を作ることはない。
 
 #### 休憩のお知らせ（Issue #685）
