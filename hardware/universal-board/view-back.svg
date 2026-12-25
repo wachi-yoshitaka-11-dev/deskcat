@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1011" font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">
-<rect width="900" height="1011" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1033" font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">
+<rect width="900" height="1033" fill="#fff"/>
 <text x="30" y="36" font-size="22" font-weight="bold">PROTO-02 の実装の計画（はんだ面。真上から、左右を裏返した向き）</text>
 <text x="30" y="62" fill="#444">生成元: hardware/universal-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図と同じ。</text>
 <rect x="60.0" y="340.0" width="623.6" height="411.4" rx="10" fill="#dcd69c" stroke="#888"/>
@@ -948,22 +948,6 @@
 <text x="60.0" y="773.4" font-size="17" font-weight="bold">PROTO-02 はんだ面</text>
 <g data-solder="1,4"><circle cx="657.6" cy="435.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
 </g>
-<g data-solder="1,5"><circle cx="657.6" cy="457.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
-<g data-solder="1,6"><circle cx="657.6" cy="479.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
-<g data-solder="1,7"><circle cx="657.6" cy="501.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
-<g data-solder="1,8"><circle cx="657.6" cy="523.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
-<g data-solder="1,9"><circle cx="657.6" cy="545.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
-<g data-solder="1,10"><circle cx="657.6" cy="567.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
-<g data-solder="1,11"><circle cx="657.6" cy="589.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
-<g data-solder="1,12"><circle cx="657.6" cy="611.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
-</g>
 <g data-solder="1,13"><circle cx="657.6" cy="633.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
 </g>
 <g data-solder="2,4"><circle cx="635.6" cy="435.9" r="9.1" fill="#e3e6ea" stroke="#6b7078" stroke-width="1"/>
@@ -1339,6 +1323,7 @@
 <text x="60" y="871.4173228346457" font-size="12.5">はんだ面（左右を裏返した向き。部品面の図と同じ穴が、鏡の位置に出る）。基板ファイルの B.Cu の導体と、足の穴を描く。</text>
 <text x="60" y="893.4173228346457" font-size="12.5">線の色は部品面の図と同じ：赤＝＋、黒＝GND、緑＝Gate、紫＝ADC-SHUNT。太い線＝芯線（111641、被覆を剥いた区間。導体外径 0.75）。</text>
 <text x="60" y="915.4173228346457" font-size="12.5">銀の丸＝はんだの盛り（導体が通る穴と足の穴。通る穴ごとにはんだ付けする）。灰の円＝ランド、その中の黒い点＝穴（使わない穴も同じ）。</text>
-<text x="60" y="937.4173228346457" font-size="12.5">銀の丸の中の小さい濃い点＝部品の足が入る穴。</text>
-<text x="60" y="959.4173228346457" font-size="12.5">TBD（資料に無い）：ランドの外径（pad と同じ 1.8 mm で描く）、はんだの盛りの大きさ（見た目）。基板の色は秋月 100517 の商品写真。</text>
+<text x="60" y="937.4173228346457" font-size="12.5">例外：J7− の列1の線は、角の手前まで被覆を残し、途中の穴（銀の丸の無い所）でははんだ付けしない（隣の列2が 5V-IN のため）。</text>
+<text x="60" y="959.4173228346457" font-size="12.5">銀の丸の中の小さい濃い点＝部品の足が入る穴。</text>
+<text x="60" y="981.4173228346457" font-size="12.5">TBD（資料に無い）：ランドの外径（pad と同じ 1.8 mm で描く）、はんだの盛りの大きさ（見た目）。基板の色は秋月 100517 の商品写真。</text>
 </svg>
