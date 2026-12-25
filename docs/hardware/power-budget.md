@@ -38,7 +38,6 @@ M-12001（5 V／3 A、単一入力）
 
 - servoの電流で`PROT-OC-01`が切れうる（過負荷に限らない）。切れると、Pi・ESP32も落ちる。
 - servoの電流で5 Vが落ちると、Piがbrownoutしうる（[HW-TBD-028](tbd-register.md#hw-tbd-028)の(a)）。resetやstorageの破損につながりうる。
-- servoのstall電流は`TBD`（`HW-TBD-010`／`HW-TBD-011`）。
 - servoの枝に保護部品を後から足すには、`PROTO-02`のservoの枝の芯線に手を入れる。
 
 ## 5 V ingress（物理的な引き込み経路）
@@ -281,10 +280,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 | servo railの5 V線 | 約4.2 A（`111641`） | 連続の電流に限り確定 |
 | GND戻り経路（各railからstar pointまで） | 約4.2 A（`111641`） | 連続の電流に限り確定。star pointの構成の確認は別に残る（`GND topology`） |
 | servo rail低側のshunt（`R20`） | 5 W／0.1 Ω（約7 A相当。メーカーが示した電流の定格ではない） | Selected |
-| 案Bの`J8`の枝の往路の線（`J8`＋からESP32 boardの`5V` pinまで） | `TBD`（#809） | `TBD` |
-| 案BのESP32 boardの`5V` pinへのつなぎ（接続部材） | `TBD`（#809） | `TBD` |
-| 案Bの`J8`の枝のGND戻りの線とつなぎ（`J8`−からESP32 boardのGND pinまで） | `TBD`（#809） | `TBD` |
-| 案Bで5V-NODEに載るB1の上の要素（`案Bを採る条件`の(d)） | `TBD`（#809）。外すか、定格のある部材にするかを決めていない | `TBD` |
+| 案Bの`J8`の枝の往路の線、ESP32 boardの`5V` pinへのつなぎ、GND戻りの線とつなぎ、5V-NODEに載るB1の上の要素（`案Bを採る条件`の(d)） | `TBD`（#809）。B1の上の要素は、外すか、定格のある部材にするかを決めていない | `TBD` |
 
 **線材111641の値と条件。**周囲40 ℃の単条 約7.1 A × `η0` 0.60 ＝ **約4.2 A**。
 
@@ -387,8 +383,6 @@ servoの予算は、[servo-safety-limits.md](servo-safety-limits.md)の動作制
 | Servo 5 V | TowerPro SG90 | 数十〜数百 mA | **250 mA（予算）**。実測は`TBD` | `TBD`（`HW-TBD-010`／`011`）。メーカーの回答の動作電流は0.5〜2 A | [hardware-bom.md](hardware-bom.md)の`SERVO-01` |
 
 **ESP32の3.3 Vの負荷は、5 V側の合計にも入れる。**`U2`はLDOなので、入力の電流は`Iin ≒ Iout + Iq`（`Iq`はtyp 5／max 10 mA。[datasheet][umw-ic-a5e0c99c]、`VIN` 4.25〜6.5 V）である。`U2`を通らず`EXT_5V`から直接取る負荷は現物で確かめていないので、この換算値をingressの受け入れの判定に使わない。
-
-connectorの定格は定常電流で、servoのpeakは`ADC-SHUNT`で、電圧の落ち込みは`ADC-5V`／`ADC-3V3`で見る。
 
 ## 配線・保護表
 
