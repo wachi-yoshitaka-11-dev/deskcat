@@ -53,9 +53,9 @@ pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
 /// Piからの受信が途切れたと判定するまでの時間（ms。HW-TBD-017）。
 ///
 /// 7000 msは、EXP-066で測った定常の到着の間隔の最大（3380 ms、Piが1000 msごとに送る条件）の約2倍である。
-/// 根拠の水準はAとして扱い、満たすのは下限側（誤って断と判定しない側）だけである。上限側（`HW-TBD-020`の
-/// 連続動作時間の上限より十分短いこと）は、servo出力の有効化の前に確かめる
-/// （`docs/hardware/servo-safety-limits.md`の「通信断時動作」）。
+/// 根拠の水準はAとして扱い、満たすのは下限側（誤って断と判定しない側）だけである。`HW-TBD-020`の
+/// 連続動作時間の上限をこれより短くすることは、servo出力の有効化の前に確かめる
+/// （`docs/hardware/servo-safety-limits.md`の「動作制限」）。
 /// 見張りは`hello`でPi sessionが確立してから始める（`PiLink`）。判定は首のthreadが行う（`crate::servo_task`）。
 /// 何を「受信」とみなすかは、仕様の「`ping`」が決める。
 pub const LINK_LOSS_TIMEOUT_MS: Option<u32> = Some(7_000);
