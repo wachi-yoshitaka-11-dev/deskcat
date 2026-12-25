@@ -377,10 +377,10 @@ ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`�
 
 ESP32はACKを返す。
 
-**Heartbeatの方式（`PROTO-TBD-010`の案。確定ではない）:**
+**Heartbeatの方式:**
 
 - **生きている印は、現在のPi sessionの、decodeできたframeすべてとする。**`ping`に限らない。decodeできなかった行、別の`sid`のframeは印にならない。
-- **Piは、ほかに送るものが無い間、`ping`を送る。**最後にframeを書き出してから間隔が空いたら1つ送る。`startup`の`hello`が済むまでは送らない。
+- **Piは、ほかに送るものが無い間、`ping`を、首振りを決めるのと同じloopから送る。**最後にframeを書き出してから間隔が空いたら1つ送る。`startup`の`hello`が済むまでは送らない。
 - **`ping`のACKは、生きている印の判定に使わない。**拒否や無応答（§9の再送の後）でも、Piは終了せず、次の間隔で新しい`id`の`ping`を送る。`stale_session`だけは§3.1に従う。
 - **`ping`の間隔は1000 msとする**（`apps/deskcatd`の`PING_INTERVAL_MS`）。根拠は[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)で測った、Pi→ESP32のframeの到着の間隔である。この条件で、定常の最大は3380 ms（Piの負荷あり）だった。ESP32のloss timeoutはその約2倍とし、値は[HW-TBD-017](../hardware/tbd-register.md)が持つ。1000 ms以外の間隔の分布は測っていない。
 - **ESP32は、`hello`でPi sessionが確立してから見張りを始める**（§5.1）。遷移の後は、新しいPi sessionのframeを記録する。
@@ -525,7 +525,7 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 
 ### 10.3 通信断
 
-物理linkの断とPiの停止を、ESP32はprotocol上区別できない。いずれの場合も、承認済みのサーボfail-safe動作へ移行する。検知方式（heartbeat sourceとloss timeout）は`PROTO-TBD-010`および[HW-TBD-017](../hardware/tbd-register.md)で、断を検知した後に取る動作（fail-safe sequence）は[HW-TBD-018](../hardware/tbd-register.md)で確定する。**検知だけでは足りない。**
+物理linkの断とPiの停止を、ESP32はprotocol上区別できない。いずれの場合も、承認済みのサーボfail-safe動作へ移行する。検知方式は§5.7（heartbeat source）と[HW-TBD-017](../hardware/tbd-register.md)（loss timeout）が持ち、断を検知した後に取る動作（fail-safe sequence）は[HW-TBD-018](../hardware/tbd-register.md)で確定する。**検知だけでは足りない。**
 
 サーボ出力の有効化条件の正本は[Servo Safety Limits](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)であり、ここではない。
 
@@ -566,7 +566,6 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 | PROTO-TBD-006 | 最終status field（`protocol`のcounterの幅と飽和時の扱いを含む） | 診断要件とencode size test |
 | PROTO-TBD-007 | Textの制限。上限値（20字、884 byte、30000 ms）の妥当性は判定していない | 行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定 |
 | PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**。この2つは**gate** |
-| PROTO-TBD-010 | Heartbeat方式とlink-loss判定（案は§5.7） | 測定latencyとfail-safe試験。対: HW-TBD-017。**gate** |
 | PROTO-TBD-011 | `sid`の衝突許容確率（生成方法は確定済み。§3.1）、`stale_session`受信による`sid`選び直し（Piのprocessの起動し直し）の回数の上限 | 再起動試験とRust実装の検討。対: HW-TBD-020。**gate** |
 | PROTO-TBD-012 | `hello`の再送回数の上限（ACKが無いときと`rate_limited`のときで共有する）と`rate_limited`の後のcooldown | protocolの負荷試験（throughput、応答遅延、buffer占有、枯渇の有無）。温度／電流試験では決まらない。対: HW-TBD-020。**gate** |
 | PROTO-TBD-013 | Stale commandの拒否条件（command age、session遷移後の未ACK commandの扱い） | Reconnect試験とfail-safe試験。対: HW-TBD-018の通信断時fail-safe／reconnect条件、HW-TBD-020のCommand timeout（実測値はhardware側、拒否条件はProtocol側を正とする）。**gate** |
@@ -582,6 +581,8 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 `PROTO-TBD-009`・`PROTO-TBD-015`・`PROTO-TBD-018`の全部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：使っていないので値を決めずに、`head_touched.strength`、Draft schema revisionの表明、`protocol_fault`をやめた。
 
 `PROTO-TBD-012`の一部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：値を決めずに、受理上限、`hello`の受理予約枠、応答の送出上限と集約window、確保する帯域をやめた。
+
+`PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。方式は設計の判断で、EXP-066は`ping`の間隔とloss timeoutの根拠である。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
 
 ### Draft schemaの互換性
 
