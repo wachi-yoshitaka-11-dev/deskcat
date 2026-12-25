@@ -210,10 +210,9 @@ impl Config {
         ambient_hold_ms: 5 * 1000,
         dizzy_hold_ms: 3 * 1000,
         // 暫定。ESP32が首振りを預かる最大の10秒（`firmware/esp32/src/servo_path.rs`の`MAX_HOLD_MS`。暫定）に、
-        // 動きと揺れの収まりの一般値2秒を足した。首振りの長さは`TBD`で、2秒を超えれば足りない。
-        // 確定させる手段：預かりの上限と首振りの長さが決まったら足し直し、実機で、首振りの後に
-        // `shaken`が最後に届くまでの時間を測って、それより長くする。
-        motion_settle_ms: (10 + 2) * 1000,
+        // 1回の動きの上限3500 ms（ESP32の仮の値）と、揺れの収まりの一般値500 msを足した。
+        // 確定させる手段：実機で、首振りの後に`shaken`が最後に届くまでの時間を測って、それより長くする。
+        motion_settle_ms: 10_000 + 3_500 + 500,
         shake_cooldown_ms: 5 * 1000,
         rest_interval_ms: 25 * 60 * 1000,
         sleep_at: LocalMinutes(22 * 60),
@@ -389,17 +388,21 @@ impl Companion {
         self.latest_neck.take_if(|(latest, _)| *latest == id);
     }
 
+    /// 自分の首振りがまだ動いているか、揺れが収まっていないことがある間か。
+    #[must_use]
+    pub fn in_own_motion(&self, now: Millis) -> bool {
+        self.latest_neck
+            .map(|(_, sent_at)| sent_at)
+            .or(self.last_neck_sent_at)
+            .is_some_and(|t| now.0.saturating_sub(t.0) < self.config.motion_settle_ms)
+    }
+
     /// 揺れを受け取る。目を回す表情と首振りを出す。
     pub fn on_shake(&mut self, now: Millis) -> Output {
         if !self.advance_clock(now) {
             return Output::NONE;
         }
-        let own_motion = self
-            .latest_neck
-            .map(|(_, sent_at)| sent_at)
-            .or(self.last_neck_sent_at)
-            .is_some_and(|t| now.0.saturating_sub(t.0) < self.config.motion_settle_ms);
-        if self.asleep || own_motion {
+        if self.asleep || self.in_own_motion(now) {
             self.counters.ignored_shakes = self.counters.ignored_shakes.saturating_add(1);
             return Output::NONE;
         }

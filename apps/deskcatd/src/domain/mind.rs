@@ -50,8 +50,7 @@ pub enum Expression {
 
 /// 首の動きの意図。角度、速度、回数を持たない。
 ///
-/// motion名と範囲は`PROTO-TBD-008`で未確定である。wireの`play_motion`へ変換するのは
-/// `deskcatd`であり、PROTO-TBD-008が決まるまで送らない。
+/// wireの`play_motion`への変換は[`crate::motion`]が持つ。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MotionIntent {
     /// 首を左右に小さく振る。
@@ -80,11 +79,9 @@ impl Reaction {
 /// 時間に関する値。ハードウェアの値ではなく、表示と反応の振る舞いを決める値である。
 ///
 /// **`same_kind_cooldown_ms`は[`MotionIntent::Sway`]を出す頻度も決める。**撫でが続くと、
-/// 最短でこの間隔ごとに`Sway`を1回出す。それでも現時点で安全要件の5項目
-/// （docs/governance/hardware-safety-policy.md）に効かないのは、`deskcatd`が
-/// `PROTO-TBD-008`の決定まで`play_motion`を送らないと決めたためである
-/// （<https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5945349700>）。
-/// **`play_motion`を送り始める時点で、この判定をやり直す。**
+/// 最短でこの間隔ごとに`Sway`を1回出す。それでも安全要件の5項目
+/// （docs/governance/hardware-safety-policy.md）に効かないのは、ESP32が1回の動きの時間を区切り、
+/// 動きの後に必ず休みを取り、その間の首振りを断るためである。その値が無い間、ESP32はどの動きも断る。
 /// それ以外の点では、値が外れても、表情が不自然な長さになるか、反応しすぎる・反応を
 /// 逃すだけである。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,7 +215,7 @@ impl Mind {
 
         let (expression, motion) = match event {
             ContactEvent::HeadTouched => (Expression::Happy, Some(MotionIntent::Sway)),
-            ContactEvent::Tapped => (Expression::Surprised, None),
+            ContactEvent::Tapped => (Expression::Surprised, Some(MotionIntent::Sway)),
         };
         self.expression = expression;
         self.expression_since = now;

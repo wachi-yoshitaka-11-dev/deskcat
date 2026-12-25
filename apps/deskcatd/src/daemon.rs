@@ -20,7 +20,7 @@
 //! **Pi自身のprocessの再起動**は、仕様の「Piが再起動した場合」の手順であり、「Envelope」は「protocolはその再起動の
 //! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32は新しいPi sessionへ遷移し、ESP32の起動後に
 //! 出力の口が一度でもmotionを始めていたならservoの出力を止める。止めた後は、ESP32を起動し直すまでmotionを受けない**
-//! （仕様の「Piが再起動した場合」の手順2〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
+//! （仕様の「Piが再起動した場合」の手順2〜3）。首が一度でも動いた後は、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
 //! 待ちの状態が重なる組み合わせを持たない（2b-iの自己レビューで、この組み合わせから欠陥が続けて出た）。
 //!
 //! # 終了する場合（[`ExitReason`]）
@@ -125,9 +125,7 @@
 //!
 //! **`serial link`に送り手の認証は無い。**`UART`は配線で結んだ1対1の物理linkであり、
 //! protocolも認証を持たない。`sid`の一致は**sessionの新しさ**であって、認可ではない。
-//! このprocessがeventから起こすのは表情の変更と、サーボを動かす`play_motion`である。**サーボを動かす
-//! 経路は繋いだが、[`crate::motion::MOTION_CONFIG`]が`None`の間は送らない**（`PROTO-TBD-008`が未確定である。
-//! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。**サーボの安全は、送り手を信じずに
+//! このprocessがeventから起こすのは表情の変更と、サーボを動かす`play_motion`である。**サーボの安全は、送り手を信じずに
 //! ESP32の制限で守る。**繰り返し届くeventは、
 //! [`crate::domain::Mind`]の同種eventの抑制と、`set_expression`を同時に1件しか応答待ちにしない
 //! こと（[`crate::expression_sync`]）の2段で抑える。**eventには`(sid, id)`のduplicate判定を
@@ -271,7 +269,7 @@ pub struct DaemonCounters {
     pub set_expression_stopped_silent: u64,
     /// messageにできなかった`set_expression`。
     pub input_faults: u64,
-    /// 反応が首の動きを求めたが、送らなかった回数（`PROTO-TBD-008`。値が未決の間は常にここへ数える）。
+    /// 反応が首の動きを求めたが、送らなかった回数。
     pub motions_not_sent: u64,
     /// 送信queueへ入れた`play_motion`。
     pub motions_sent: u64,
@@ -381,7 +379,7 @@ pub struct Daemon {
     speech_in_flight: Option<u32>,
     last_speech_sent_at: Option<u64>,
     speech_disabled: bool,
-    /// 首の動きの値。`None`の間は`play_motion`を送らない（`PROTO-TBD-008`）。
+    /// 首の動きの値。`None`の間は`play_motion`を送らない。
     motion_config: Option<MotionConfig>,
     /// まだ送っていない首の動きの意図。新しい意図が来たら置き換える。
     motion_pending: Option<MotionIntent>,
@@ -471,8 +469,7 @@ impl Daemon {
 
     /// `Companion`を使う。吹き出しは`bubble_duration_ms`で送り、`None`なら送らずに数える。
     ///
-    /// 首振り（揺れと休憩のお知らせ）は`Mind`の首の意図と同じ経路で扱う。値が`None`の間（`PROTO-TBD-008`）は
-    /// 送らず数える。寝ている間は出さない。`shaken`（仕様の「`shaken`」）を受けたら`Companion::on_shake`へ渡す。
+    /// 首振り（揺れと休憩のお知らせ）は`Mind`の首の意図と同じ経路で扱う。寝ている間は出さない。`shaken`（仕様の「`shaken`」）を受けたら`Companion::on_shake`へ渡す。
     #[must_use]
     pub fn with_companion(mut self, companion: Companion, bubble_duration_ms: Option<u32>) -> Self {
         self.companion = Some(CompanionLink {
@@ -921,7 +918,18 @@ impl Daemon {
             _ => None,
         };
         if let Some(event) = event {
-            let reaction = self.mind.on_event(event, Millis(now_ms));
+            let mut reaction = self.mind.on_event(event, Millis(now_ms));
+            // 自分の首振りの振動をtapと読んで、首を振り続けないため。`Companion`が無ければ区別できないので、送らない。
+            if event == ContactEvent::Tapped
+                && reaction.motion.is_some()
+                && self
+                    .companion
+                    .as_ref()
+                    .is_none_or(|link| link.companion.in_own_motion(Millis(now_ms)))
+            {
+                reaction.motion = None;
+                self.counters.motions_not_sent += 1;
+            }
             self.apply_reaction(reaction);
         }
     }
@@ -1036,8 +1044,7 @@ impl Daemon {
 
     /// 首の動きの意図を、送る予約にする。`Mind`と`Companion`の両方がここを通る。
     ///
-    /// 値は`PROTO-TBD-008`で未確定の間`None`であり、その間は送らず数える。
-    /// 寝ている間（夜の時間帯）と、probe中も送らず数える。サーボの安全制限はESP32が強制する。
+    /// 値が`None`の間、寝ている間（夜の時間帯）、probe中は、送らず数える。サーボの安全制限はESP32が強制する。
     fn queue_motion(&mut self, intent: MotionIntent) {
         if self.motion_config.is_some() && self.probe.is_none() && !self.companion_asleep() {
             // 送る前に次の意図が来たら、前の意図は捨てる。送らなかったものとして数える。
@@ -1046,7 +1053,7 @@ impl Daemon {
             }
         } else {
             self.counters.motions_not_sent += 1;
-            log::debug!("首の動きの意図は送らない（値が未確定、寝ている間、またはprobe中）");
+            log::debug!("首の動きの意図は送らない（値が無い、寝ている間、またはprobe中）");
         }
     }
 

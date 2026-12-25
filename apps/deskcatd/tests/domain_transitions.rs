@@ -42,11 +42,11 @@ fn head_touch_makes_happy_and_sways() {
 }
 
 #[test]
-fn tap_makes_surprised_without_motion() {
+fn tap_makes_surprised_and_sways() {
     let mut m = mind();
     assert_eq!(
         m.on_event(ContactEvent::Tapped, Millis(10)),
-        shows(Expression::Surprised, None)
+        shows(Expression::Surprised, Some(MotionIntent::Sway))
     );
 }
 
@@ -115,7 +115,7 @@ fn cooldown_is_per_kind() {
     m.on_event(ContactEvent::HeadTouched, Millis(0));
     assert_eq!(
         m.on_event(ContactEvent::Tapped, Millis(1)),
-        shows(Expression::Surprised, None)
+        shows(Expression::Surprised, Some(MotionIntent::Sway))
     );
 }
 
@@ -204,10 +204,10 @@ fn same_input_sequence_gives_same_output_sequence() {
             shows(Expression::Happy, Some(MotionIntent::Sway)),
             Reaction::NONE,
             Reaction::NONE,
-            shows(Expression::Surprised, None),
+            shows(Expression::Surprised, Some(MotionIntent::Sway)),
             Reaction::NONE,
             shows(Expression::Neutral, None),
-            shows(Expression::Surprised, None),
+            shows(Expression::Surprised, Some(MotionIntent::Sway)),
             shows(Expression::Neutral, None),
         ]
     );

@@ -21,7 +21,7 @@ use deskcatd::domain::{
     Mind, Timing,
 };
 use deskcatd::expression_sync::{SILENT_RETRY_LIMIT, TRANSIENT_RETRY_LIMIT};
-use deskcatd::motion::{MOTION_CONFIG, MotionConfig, MotionSpec};
+use deskcatd::motion::{MotionConfig, MotionSpec};
 use deskcatd::serial::{
     ConnectionState, PeerSession, SerialConfig, Session, StopReason, Transport,
 };
@@ -242,7 +242,8 @@ fn speech_candidates_satisfy_protocol_bounds_and_control_rules() {
 
 #[test]
 fn speech_follows_expression_and_busy_is_counted_without_blocking_expression() {
-    let (mut d, mut t) = established("neutral");
+    // 首振りは送らせず、表情と独り言の順だけを見る。
+    let (mut d, mut t) = established_with(daemon().with_motion_config(None), "neutral");
     let _ = t.sent();
     assert!(d.speech_ready());
     d.queue_speech(LOCAL_SPEECH_LINES[0], 200, NonZeroU64::new(200).unwrap());
@@ -389,7 +390,7 @@ fn a_touch_sends_happy_and_time_returns_it_to_neutral() {
     // 保つ時間（3000 ms）が過ぎる。
     assert_eq!(run(&mut d, &mut t, 3_200), Step::Continue);
     assert_eq!(expressions(&t.sent()), [ExpressionName::Neutral]);
-    assert_eq!(d.counters().motions_not_sent, 1, "首の動きは送らない");
+    assert_eq!(d.counters().motions_sent, 1);
 }
 
 /// 最後に送った`set_expression`のid。
@@ -497,15 +498,17 @@ fn only_one_set_expression_is_in_flight_and_the_latest_is_sent_after_the_ack() {
 }
 
 #[test]
-fn one_tap_sends_surprised_without_motion() {
+fn one_tap_without_a_companion_sends_surprised_without_motion() {
     let (mut d, mut t) = established("neutral");
     let _ = t.sent();
 
     t.feed(Message::Tapped, ESP_SID, 4);
     assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
-    assert_eq!(expressions(&t.sent()), [ExpressionName::Surprised]);
+    let sent = t.sent();
+    assert_eq!(expressions(&sent), [ExpressionName::Surprised]);
+    assert_eq!(play_motions(&sent), []);
     assert_eq!(d.counters().tapped_received, 1);
-    assert_eq!(d.counters().motions_not_sent, 0);
+    assert_eq!(d.counters().motions_not_sent, 1);
 }
 
 #[test]
@@ -1317,7 +1320,7 @@ fn a_hot_environment_shows_one_bubble_and_the_hot_expression_and_sends_no_motion
 }
 
 #[test]
-fn a_shaken_event_makes_the_companion_show_dizzy_and_counts_the_unsent_neck_request() {
+fn a_shaken_event_makes_the_companion_show_dizzy_and_sway() {
     let (mut d, mut t) = with_companion(Some(4_000), 12);
     let _ = t.sent();
 
@@ -1325,9 +1328,7 @@ fn a_shaken_event_makes_the_companion_show_dizzy_and_counts_the_unsent_neck_requ
     assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
     assert_eq!(expressions(&t.sent()), [ExpressionName::Dizzy]);
     assert_eq!(d.counters().shaken_received, 1);
-    // 値が未決の間は、首振りの要求を送らず数える（`PROTO-TBD-008`）。
-    assert_eq!(d.counters().motions_not_sent, 1);
-    assert_eq!(d.counters().motions_sent, 0);
+    assert_eq!(d.counters().motions_sent, 1);
 }
 
 /// 知らない`reason`も受けて数える。表情も首振りの要求も変えず、返事もしない。
@@ -1434,13 +1435,13 @@ fn at_night_the_companion_sleeps_and_a_tap_does_not_wake_the_face() {
 }
 
 #[test]
-fn the_rest_notice_is_a_bubble_and_the_neck_request_is_only_counted() {
+fn the_rest_notice_is_a_bubble_and_a_sway() {
     let (mut d, mut t) = with_companion(Some(4_000), 12);
     let _ = t.sent();
 
     assert_eq!(run(&mut d, &mut t, 25 * 60 * 1000), Step::Continue);
     assert_eq!(texts(&t.sent()), ["ひと休みしよう"]);
-    assert_eq!(d.counters().motions_not_sent, 1);
+    assert_eq!(d.counters().motions_sent, 1);
 }
 
 #[test]
@@ -1623,10 +1624,8 @@ fn touch(d: &mut Daemon, t: &mut Fake) -> Vec<Frame> {
 }
 
 #[test]
-fn while_the_motion_values_are_undecided_a_touch_sends_no_play_motion() {
-    // 製品の値（`PROTO-TBD-008`）は未決である。
-    assert_eq!(MOTION_CONFIG, None);
-    let (mut d, mut t) = established("neutral");
+fn without_motion_values_a_touch_sends_no_play_motion() {
+    let (mut d, mut t) = established_with(daemon().with_motion_config(None), "neutral");
     let _ = t.sent();
 
     let sent = touch(&mut d, &mut t);
@@ -1938,11 +1937,11 @@ fn a_play_motion_rejected_as_unavailable_still_hides_shakes() {
     assert_eq!(play_motions(&t.sent()).len(), 1);
 }
 
-/// 値が未決の今の製品は送らないので、揺れを無視する時間が始まらない。
+/// 送らなかった首振りでは、揺れを無視する時間が始まらない。
 #[test]
 fn an_unsent_motion_does_not_hide_the_next_shake() {
-    assert_eq!(MOTION_CONFIG, None);
-    let (mut d, mut t) = with_companion(Some(4_000), 12);
+    let (d, mut t) = with_companion(Some(4_000), 12);
+    let mut d = d.with_motion_config(None);
     let _ = t.sent();
     t.feed(Message::Shaken, ESP_SID, 4);
     assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
@@ -1951,6 +1950,25 @@ fn an_unsent_motion_does_not_hide_the_next_shake() {
     assert_eq!(run(&mut d, &mut t, next), Step::Continue);
     assert_eq!(d.counters().motions_not_sent, 2);
     assert_eq!(d.counters().motions_sent, 0);
+}
+
+/// 自分の首振りの振動をtapと読んでも、首を振り続けない。
+#[test]
+fn a_tap_sways_once_and_not_again_during_its_own_motion() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+
+    for (id, now, expected) in [
+        (4, 100, 1),
+        (5, 100 + settle_ms - 1, 0),
+        (6, 100 + settle_ms + 1_000, 1),
+    ] {
+        t.feed(Message::Tapped, ESP_SID, id);
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        assert_eq!(play_motions(&t.sent()).len(), expected, "{now} ms");
+    }
+    assert_eq!(d.counters().tapped_received, 3);
 }
 
 #[test]

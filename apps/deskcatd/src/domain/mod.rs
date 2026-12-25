@@ -16,8 +16,7 @@
 //! - serial、file、network、GPIO、GUI。**時計も読まない。**時刻は呼び出し側が
 //!   [`Millis`]で渡す。同じ入力列から必ず同じ出力列が出る
 //! - wire形式（`deskcat_core::protocol`）への変換。`apps/deskcatd`が持つ
-//! - 首の角度、速度、回数。motion名は`PROTO-TBD-008`で未確定であり、サーボの安全制限は
-//!   設計上ESP32が強制する分担である（AGENTS.mdのプロジェクト境界）
+//! - 首の角度、速度、回数。サーボの安全制限は、設計上ESP32が強制する分担である（AGENTS.mdのプロジェクト境界）
 //! - 表情の見た目
 //! - protocolの`(sid, id)`による重複の判定。`serial`の責務である。
 //!   ここで抑えるのは、別の`id`で短い間隔に届いた同じ種類のeventである
@@ -27,13 +26,13 @@
 //! | 入力 | 表情 | 首の意図 |
 //! |---|---|---|
 //! | [`ContactEvent::HeadTouched`] | [`Expression::Happy`] | [`MotionIntent::Sway`] |
-//! | [`ContactEvent::Tapped`] | [`Expression::Surprised`] | なし |
+//! | [`ContactEvent::Tapped`] | [`Expression::Surprised`] | [`MotionIntent::Sway`] |
 //! | 保つ時間（[`Timing`]）の経過 | [`Expression::Neutral`] | なし |
 //!
 //! 受け付けたeventは今の表情を上書きし、保つ時間を測り直す。
 //!
-//! `Surprised`に首の意図を付けないのは、首を動かさなければ自分の振動でtapを拾い直す
-//! 経路が生まれないためである（motionは任意である）。
+//! **自分の首振りの振動をtapと読むと、首を振り続ける。**そのため呼び出し側（`daemon`）は、首振りを送ってから
+//! `motion_settle_ms`の間（[`Companion::in_own_motion`]）のtapでは、首振りを送らない。
 //!
 //! # 残っている相互作用（このmoduleでは抑えない）
 //!

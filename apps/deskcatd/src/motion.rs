@@ -1,13 +1,9 @@
 //! 首の動きの意図（[`MotionIntent`]）を、wireの`play_motion`（仕様の「`play_motion`」）へ変える。
 //!
-//! # 値は未決である（`PROTO-TBD-008`）
+//! # 値
 //!
-//! `speed`と`repeat`の上限は、仕様の「`play_motion`」の表が暫定の値を持つ。**ここへは、ESP32が動きを受け始めるときに入れる。**
-//! 値は[`MOTION_CONFIG`]の1か所だけに置き、決まるまで`None`とする。
-//! Piが送るmotion名は`sway`である（[`SWAY_NAME`]）。ESP32が受け付ける名前
-//! （catalog）は仕様の「`play_motion`」と`PROTO-TBD-008`のとおり`TBD`であり、受け付けるまでは届いても拒否される。
-//! **`None`の間は`play_motion`を送らない**（`Daemon`が数えるだけである）。これは`mind.rs`の
-//! 決まり（PROTO-TBD-008が決まるまで送らない）の意味を変えない。
+//! 値は[`MOTION_CONFIG`]の1か所だけに置く。**`speed`を変えても首の速さは変わらない**（ESP32は範囲を検査するだけである）。
+//! 首の角度・速さ・長さは、ESP32が名前[`SWAY_NAME`]から引く。ESP32がその名前を受け付けるまでは、送っても拒否される。
 //!
 //! # 範囲
 //!
@@ -20,14 +16,6 @@
 //! `stale_session`なら、ほかのcommandと同じくprocessを終える。そのほかは、どのcodeで断られても（`hardware_unavailable`を含む）、
 //! ACKが無くても、processを終えず、送り直さず、次の意図は新しい`id`で送る。1回の断りで以後の首振りをやめない。
 //! 断られたcodeはlogに出る。`tests/daemon.rs`の`play_motion`のtestが固定する。
-//!
-//! # 値を入れる前に
-//!
-//! **[`MOTION_CONFIG`]を`Some`にする前に、次をすべて満たす。**
-//!
-//! - 首振りの長さが決まったら、揺れを無視する時間（`domain`の`companion.rs`の`motion_settle_ms`）を見直す。
-//! - ESP32が動きの後に必ず取る休みの値（`HW-TBD-020`）が決まったら、`same_kind_cooldown_ms`が安全要件の5項目に
-//!   効かないことを確定する（`domain`の`mind.rs`の`Timing`のdoc）。それまでは効く側として扱う。
 
 use crate::domain::MotionIntent;
 use deskcat_core::protocol::{FiniteF32, PlayMotion};
@@ -56,10 +44,17 @@ pub struct MotionConfig {
     pub repeat_max: u32,
 }
 
-/// 変換に使う値。**`PROTO-TBD-008`が決まるまで`None`である。**
+/// 製品の値。上限は、仕様の「`play_motion`」の暫定の上限（`PROTO-TBD-008`）に合わせる。
 ///
-/// 決まったら、根拠（校正の記録とsafety policyの水準）とともに`Some`へ置き換える。
-pub const MOTION_CONFIG: Option<MotionConfig> = None;
+/// `speed`は、範囲の内の一般値である。`None`にすれば首振りを送らない。
+pub const MOTION_CONFIG: Option<MotionConfig> = Some(MotionConfig {
+    sway: MotionSpec {
+        speed: 0.5,
+        repeat: 1,
+    },
+    speed_max: 1.0,
+    repeat_max: 1,
+});
 
 /// 変換できなかった理由。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,9 +131,10 @@ mod tests {
     };
 
     #[test]
-    fn the_shipped_config_is_still_undecided() {
-        // 値が入ったら、この testと、`Daemon`の「送らない」testを、根拠とともに直す。
-        assert_eq!(MOTION_CONFIG, None);
+    fn the_shipped_config_builds_a_sway() {
+        let config = MOTION_CONFIG.expect("値がある");
+        let pm = play_motion(MotionIntent::Sway, &config).expect("作れる");
+        assert_eq!((pm.name.as_str(), pm.repeat), ("sway", 1));
     }
 
     #[test]
