@@ -11,6 +11,7 @@ hookを子processとして起動し、stdinへhookの入力JSONを渡して、**
 
 import atexit
 import contextlib
+import fnmatch
 import io
 import itertools
 import json
@@ -125,6 +126,7 @@ if args[:2] == ["pr", "view"]:
     print(json.dumps({{"number": 7, "url": f"https://github.com/{{repo}}/pull/7",
                       "baseRefOid": fixture.get("base", here),
                       "headRefOid": fixture.get("head", here),
+                      "baseRefName": fixture.get("base_name"),
                       "body": fixture.get("body", "## 自己レビュー\\n<!-- review-ranges -->\\n"
                                                   "<!-- /review-ranges -->\\n")}}))
 elif args[:2] == ["issue", "view"]:
@@ -217,6 +219,13 @@ class GhMetadataGuardTests(unittest.TestCase):
         code, output = _invoke(GH_GUARD, command)
         self.assertEqual(code, 0, command)
         self.assertIsNone(output, f"止めてしまった: {command}")
+
+    def assertMergeAsked(self, command):
+        """拒否せず、merge の確認の画面だけを出す（`MergePromptTests`）。"""
+        code, output = _invoke(GH_GUARD, command)
+        self.assertEqual(code, 0, command)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask", command)
+        self.assertIn("Pull Request を merge する", _reason(output))
 
     def test_global_options_do_not_hide_the_subcommand(self):
         """**subcommandより前のglobal optionで検査が抜けない**。
@@ -521,16 +530,16 @@ class GhMetadataGuardTests(unittest.TestCase):
 
     def test_merge_message_without_trailers_is_allowed(self):
         """messageの中身は見ない。trailerが無くても、`--subject`と本文があれば通す。"""
-        self.assertAllowed(f'gh pr merge 1 {PIN} --squash --subject s --body "本文だけ"')
-        self.assertAllowed(f'gh pr merge 1 {PIN} --subject s --body "本文だけ"')
-        self.assertAllowed(f'gh pr merge 1 {PIN} --rebase --subject s --body "本文だけ"')
+        self.assertMergeAsked(f'gh pr merge 1 {PIN} --squash --subject s --body "本文だけ"')
+        self.assertMergeAsked(f'gh pr merge 1 {PIN} --subject s --body "本文だけ"')
+        self.assertMergeAsked(f'gh pr merge 1 {PIN} --rebase --subject s --body "本文だけ"')
 
     def test_merge_strategy_allows_main_promotion(self):
         """`--merge`（`main`昇格）も、`--subject`と本文があれば通す。"""
-        self.assertAllowed(
+        self.assertMergeAsked(
             f'gh pr merge 383 {PIN} --merge --subject "s" --body "develop を main へ昇格する"'
         )
-        self.assertAllowed(f'gh pr merge 383 {PIN} -m --subject s --body "本文"')
+        self.assertMergeAsked(f'gh pr merge 383 {PIN} -m --subject s --body "本文"')
 
     def test_merge_strategy_still_requires_a_message(self):
         """**`--merge`でも、messageの指定そのものは省略できない。**
@@ -567,10 +576,10 @@ class GhMetadataGuardTests(unittest.TestCase):
                 f"gh pr merge 383 {PIN} -m --body-file {body}",
                 contains="`--subject`が無い",
             )
-            self.assertAllowed(
+            self.assertMergeAsked(
                 f'gh pr merge 383 {PIN} --merge --subject "s" --body-file {body}'
             )
-            self.assertAllowed(f"gh pr merge 383 {PIN} -m -t s -F {body}")
+            self.assertMergeAsked(f"gh pr merge 383 {PIN} -m -t s -F {body}")
 
     def test_squash_strategy_requires_subject_too(self):
         """**`--squash`も`--subject`が無ければ拒否する。**
@@ -593,7 +602,7 @@ class GhMetadataGuardTests(unittest.TestCase):
                 f"gh pr merge 1 {PIN} -s --body-file {body}",
                 contains="`--subject`が無い",
             )
-            self.assertAllowed(f"gh pr merge 1 {PIN} -s -t s --body-file {body}")
+            self.assertMergeAsked(f"gh pr merge 1 {PIN} -s -t s --body-file {body}")
 
     def test_subject_short_form_with_attached_value_is_denied(self):
         """**`-ts`（`-t`＋値の結合形）は、merge では止める**（判断：TL）。
@@ -1213,9 +1222,12 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             self.assertIn(text, _reason(output))
 
     def assertAllowed(self, fixture, **kwargs):
+        """拒否しないことを見る。merge の確認の画面（`MergePromptTests`）は出てよい。"""
         code, output = self._run(fixture, **kwargs)
         self.assertEqual(code, 0)
-        self.assertIsNone(output, f"止めてしまった: {output}")
+        if output is not None:
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask", output)
+            self.assertIn("Pull Request を merge する", _reason(output))
 
     def _pr(self, files, **commits):
         return {"files": files, "commits": {
@@ -1397,6 +1409,148 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         )
 
 
+class MergePromptTests(unittest.TestCase):
+    """`gh pr merge`の確認の画面を省くのは、決めた形の`develop`への merge だけである（#977）。"""
+
+    REPO = "wachi-yoshitaka-11-dev/deskcat"
+    DEVELOP = {"repo": REPO, "base_name": "develop"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._tmp.cleanup)
+        body = Path(cls._tmp.name) / "body.txt"
+        body.write_text("本文\n", encoding="utf-8")
+        cls.BODY = str(body)
+        cls.MERGE = f'gh pr merge 7 --squash --subject "#977: 題 (x)" --body-file {body} {PIN}'
+
+    def _decision(self, command=None, fixture=None, environment=None):
+        """（gh_metadata_guard、publication_guard_hook）の判定を返す。"""
+        env = {"DESKCAT_TEST_GH": json.dumps(fixture or self.DEVELOP), **(environment or {})}
+        decisions = []
+        for script in (GH_GUARD, PUBLICATION_GUARD):
+            code, output = _invoke(script, command or self.MERGE, environment=env)
+            self.assertEqual(code, 0)
+            decisions.append(output and output["hookSpecificOutput"]["permissionDecision"])
+        return tuple(decisions)
+
+    def test_plain_merge_into_develop_is_not_asked(self):
+        for command in (self.MERGE, f"gh pr merge {PIN} --body-file {self.BODY} --subject s --squash 7",
+                        f"{self.MERGE} --repo {self.REPO}", f"{self.MERGE} -R {self.REPO}",
+                        self.MERGE.replace("--subject ", "--subject="),
+                        self.MERGE.replace('--subject "#977: 題 (x)"', "--subject=--body-file=/x"),
+                        "gh pr merge --help", "gh pr merge -h"):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), (None, None))
+
+    def test_other_targets_are_asked(self):
+        for change in ({"base_name": "main"}, {"base_name": None}, {"base_name": "release/x"}, {"repo": "o/r"},
+                       {"files": []}, {"files": [f"a{n}" for n in range(3000)]}):
+            with self.subTest(change=str(change)[:40]):
+                self.assertEqual(self._decision(fixture={**self.DEVELOP, **change})[0], "ask")
+
+    def test_owner_approval_paths_are_asked(self):
+        done = {"check_runs": [CodeRabbitReviewMergeGateTests.DONE]}
+        for path in ("scripts/hooks/x.py", ".claude/skills/a/SKILL.md", ".github/workflows/ci.yml", "SECURITY.md",
+                     "scripts/lib/x.py", "scripts/precommit_lint.py", "CONTRIBUTING.md"):
+            with self.subTest(path=path):
+                fixture = {**self.DEVELOP, "files": ["README.md", path], "commits": {"a": done}}
+                self.assertEqual(self._decision(fixture=fixture)[0], "ask")
+
+    def test_owner_approval_paths_match_contributing(self):
+        """CONTRIBUTING が「版ごとに所有者が承認する」と書く path を、hook がすべて持つ。"""
+        text = (REPO_ROOT_FOR_TEMPLATES / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        section = text.split("### 慎重に扱う path\n", 1)[1].split("\n### ", 1)[0]
+        paths = []
+        for name in ("CIのworkflow", "hook", "指示と規則"):
+            paths += re.findall(r"`([^`]+)`", re.search(rf"^- {name}：(.*(?:\n  .*)*)", section, re.MULTILINE)[1])
+        rule = re.search(r"^  - 慎重に扱う pathの.*版ごとに所有者が承認する。", text, re.MULTILINE)[0]
+        paths += re.findall(r"`([^`]+)`", rule)
+        self.assertGreater(len(paths), 12)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue(path in guard.OWNER_APPROVAL_FILES
+                                or path.startswith(guard.OWNER_APPROVAL_PREFIXES))
+
+    def test_other_shapes_are_asked(self):
+        """形が1つでも外れれば、どちらかの hook が確認の画面を出す（拒否でもよい）。"""
+        merge = self.MERGE
+        for command in (
+            merge.replace("--squash", "--merge"), merge.replace("--squash", "--rebase"),
+            merge.replace("--squash", "-m"), merge.replace("--squash", "-r"), merge.replace("--squash", "-s"),
+            merge.replace("--squash ", ""), merge + " --merge", merge + " --admin", merge + " --auto",
+            merge + " --delete-branch", merge + " --repo o/r", merge + " --repo", merge + " --squash", merge + " 8",
+            merge + f" --repo {self.REPO} -R {self.REPO}", merge + f" --repo {self.REPO} --admin",
+            merge.replace("merge 7", "merge"), merge.replace("merge 7", "merge my-branch"),
+            merge.replace(self.BODY, "README.md"), merge.replace(f"--body-file {self.BODY}", "--body x"),
+            merge.replace(PIN, ""), merge.replace("gh pr", "gh -R o/r pr"),
+            merge + "; true", "cd x && " + merge, merge + " | cat", merge + " > a.txt", merge + "\ntrue",
+            merge.replace('--subject "#977: 題 (x)"', "--subject --body-file=/x"), merge + " --subject=a",
+            merge.replace('--subject "#977: 題 (x)"', "--subject="),
+            merge + " --help --help=false", merge.replace("merge 7", "merge 7 --help --help=false"),
+            "gh pr merge --help --help=false 7 --squash --admin", "gh pr merge -h --help=false 7 --squash",
+            "gh pr merge -h -h=false 7", "gh pr merge --help 7",
+            "A=1 " + merge, merge + " &", merge + "\n" + merge, "x=$(" + merge + ")", merge + " $X",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue({"ask", "deny"} & set(self._decision(command)))
+
+    def test_merge_in_places_the_checks_do_not_read_is_asked(self):
+        """`invocations`が拾わない位置の merge も、確認の画面を出す。"""
+        for command in (
+            "timeout 5 gh pr merge 5 --squash", "nice -n 5 gh pr merge 5", "env -i gh pr merge 5",
+            "xargs gh pr merge < a", "x=$(gh pr merge 5)", 'x="$(gh pr merge 5)"', "echo `gh pr merge 5`",
+            "(gh pr merge 5)", "2>/dev/null gh pr merge 5", "timeout 5 /usr/bin/gh pr merge 5;true",
+            'echo "$(echo "a #b")"; gh pr merge 7 --squash', "echo $'it\\'s #1'; gh pr merge 7 --squash",
+            "echo $((1 << 2))\ngh pr merge 7 --squash\n2",
+            'echo "it\'s $(gh pr merge 5 --squash) isn\'t"', 'x="$(gh pr \'merge\' 5)"',
+            "timeout 60 gh pr --subject gh merge 7", "timeout 60 gh pr --subject '!' merge 7",
+            "timeout 60 gh pr --subject git merge 7", "timeout 60 gh pr -R o/gh merge 7",
+            "timeout 5 gh pr>/dev/null merge 5", "timeout 5 gh </dev/null pr merge 5",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(self._decision(command)[0], ("ask", "deny"))
+
+    def test_skip_environment_is_asked(self):
+        for value in ("1", "0", ""):
+            with self.subTest(value=value):
+                self.assertEqual(self._decision(environment={"DESKCAT_SKIP_GH_GUARD": value})[0], "ask")
+
+    def test_commands_that_do_not_merge_are_not_asked(self):
+        for command in ("gh pr view 5", "gh pr list --state merged", "git merge x", "gh pr checks 5; git merge x",
+                        'git commit -m "gh pr merge の説明"', "grep -n 'gh pr merge' a.md",
+                        "echo '(gh pr merge 5)'", "cat <<'EOF'\ngh pr merge 5\nEOF",
+                        "for c in 'timeout 5 gh pr merge 5' 'a; gh pr merge 5'; do echo x; done",
+                        "gh pr view 5 --json state; git merge x"):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command)[0])
+
+    def test_merge_reading_stays_linear(self):
+        for text in ("gh pr " * 40000, "gh -a " * 40000, "nice " * 40000, " " * 200000, "gh;" * 60000,
+                     "1" * 200000, "<" * 200000, "'" * 200000, "\\\n" * 100000, '"$(' * 60000,
+                     '\\"' * 100000 + "$(", '"' + "\\" * 100001):
+            with self.subTest(text=text[:8]):
+                start = time.monotonic()
+                command_line._starts_with_merge(text)
+                command_line._QUOTED.sub("", text)
+                self.assertLess(time.monotonic() - start, 2)
+
+    def test_settings_keep_asking_without_the_hook(self):
+        """hook が時間切れでも、`--merge`・`--rebase`（短い形も）・`--admin`・`--auto`の merge は設定の ask に当たる。"""
+        settings = json.loads((REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        rules = [rule[len("Bash("):-1] for rule in settings["permissions"]["ask"]]
+
+        def asked(command):
+            return any(fnmatch.fnmatchcase(command, rule) for rule in rules)
+
+        for flag in ("--merge", "--rebase", "-m", "-r", "--admin", "--auto"):
+            for command in (f"gh pr merge 5 {flag} --subject s", f"gh pr merge 5 --subject s {flag}",
+                            f"gh pr merge {flag} 5", f"gh -R o/r pr merge 5 {flag}", f"gh pr -R o/r merge 5 {flag}"):
+                with self.subTest(command=command):
+                    self.assertTrue(asked(command))
+        self.assertFalse(asked(self.MERGE))
+
+
 class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
     """`-Rowner/repo`の読み取りと、検査ごとの期限と hook の実行全体の期限。
 
@@ -1539,7 +1693,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory() as directory:
             fixture = self._fixture(
-                cold_marker=str(Path(directory) / "cold"), cold_sleep=11)
+                cold_marker=str(Path(directory) / "cold"), cold_sleep=11, **MergePromptTests.DEVELOP)
             elapsed, output = self._timed(fixture)
         self.assertIsNone(output, f"最初の遅れだけで止めた: {output}")
         self.assertGreaterEqual(elapsed, 11)
@@ -1585,7 +1739,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         終わる。全体の期限を merge ごとに作り直すと、3つとも通ってしまう。merge 1つの側に約4秒の
         余裕を取り、遅い runner で merge 1つが止まらないようにする。
         """
-        fixture = self._fixture(sleep=0.5)
+        fixture = self._fixture(sleep=0.5, **MergePromptTests.DEVELOP)
         elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=1)
         self.assertIsNone(output, f"merge 1つで止めた: {output}")
         elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=3)
@@ -4966,7 +5120,11 @@ class ReservedWordTests(unittest.TestCase):
                     self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
 
     def test_words_outside_command_position_stay_arguments(self):
-        """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
+        """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。
+
+        gh を起動しうる merge には、gh_metadata_guard だけが確認の画面を出す（`merge_in_unread_place`。#977）。
+        """
+        asked = ("echo if gh pr merge 5", "2>/dev/null gh pr merge 5", "env -i gh pr merge 5", "timeout 5 gh pr merge 5")
         for command in (
             "echo if gh pr merge 5",
             "grep -n gh scripts/hooks/*.py",
@@ -4980,8 +5138,12 @@ class ReservedWordTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "gh"), [])
-                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                for script in (PUBLICATION_GUARD, CODERABBIT_GATE):
                     self.assertEqual(_invoke(script, command), (0, None))
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output and output["hookSpecificOutput"]["permissionDecision"],
+                                 "ask" if command in asked else None)
 
 
 class GlobalOptionTests(unittest.TestCase):

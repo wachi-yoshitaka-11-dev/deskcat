@@ -4,7 +4,7 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-止める対象は8つ、確認の画面（ask）だけに回す対象は1つ（下の8）である。
+止める対象は8つ、確認の画面（ask）だけに回す対象は2つ（下の8と10）である。
 
 1. `gh issue create`／`gh pr create`に`--project`が無い。Projects v2 boardへの
    item追加は`CONTRIBUTING.md`の起票規約で必須だが、**#204／#205／#206は3件とも
@@ -94,6 +94,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    ある（#977）。`.claude/settings.json`の ask が merge と区別できずに確認の画面を出すので、`gh pr view`へ
    書き直させる。`merge`の字がほかに1つでも残るか、8に当たれば何もせず、設定の ask に任せる。
 
+10. `gh pr merge`のある command は、決めた形の`develop`への merge のほかは ask にする（`_merge_ask_reason`。#977）。
+
 **この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
 「無効化できない」も Bash の tool での話である（Windows は #913 で support の対象外）。
 
@@ -145,7 +147,7 @@ API_INPUT_OPTION = "--input"
 API_READ_METHOD = "GET"
 API_MUTATION_WORD = "mutation"
 # 確認なしで通す書き込みの method と宛先（#977）。宛先は字のまま照らす。
-REPOSITORY = "wachi-yoshitaka-11-dev/deskcat"
+REPOSITORY = command_line.REPOSITORY
 API_COMMENT_WRITES = {
     "PATCH": re.compile(rf"repos/{REPOSITORY}/(?:issues|pulls)/comments/[0-9]+"),
     "POST": re.compile(rf"repos/{REPOSITORY}/pulls/[0-9]+/comments/[0-9]+/replies"),
@@ -241,6 +243,16 @@ REVIEW_TARGET_FILES = (
     "hardware/fp-lib-table",
     "hardware/sym-lib-table",
 )
+
+# 版ごとに所有者が承認する path（CONTRIBUTINGの「Pull Requestのレビュー」）。触れる Pull Request の merge では、
+# 確認の画面を省かない（`_merge_ask_reason`。#977）。
+OWNER_APPROVAL_PREFIXES = (".github/workflows/", "scripts/hooks/", ".githooks/", ".claude/", "scripts/lib/")
+OWNER_APPROVAL_FILES = (
+    "scripts/review_coverage.py", "scripts/check_publication.py", "scripts/precommit_lint.py",
+    "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "SECURITY.md",
+)
+# GitHub の API が返す file の数の上限。届いていれば、残りの file を見られていない。
+PULL_FILES_LIMIT = 3000
 
 # CodeRabbitの結果を持つcheck-runの名前。**2026-11時点の結果はcheck-runに残り、
 # commit statusには出ない**（#678の全commitでstatus 0件。
@@ -379,6 +391,7 @@ def _has_option(args, *names):
 def _is_help(args, value_options):
     """helpの表示だけを求める呼び出しかを返す。**完全一致だけを見る。**
 
+    `--help=false`のように値を付けた help は表示を取り消せるので、1つでもあれば help と見なさない（#977）。
     次の2つを help と見なさない（#867・#977）。
 
     - `value_options`（値を取る option の一覧）の option の直後の語。値である
@@ -388,6 +401,8 @@ def _is_help(args, value_options):
       help と見なさない（`gh pr merge --help` で調べれば済む）。値の位置の `--help` は必ず option の
       語の直後に来るので、一覧が空でもこの箇条で抜けない（gh の option を読み解かない。#947）。
     """
+    if any(re.match(r"--help=|-\w*h=", arg) for arg in args):
+        return False
     previous = None
     index = 0
     while index < len(args):
@@ -1295,12 +1310,14 @@ def _check_review_coverage(args, global_repo):
             _check_promotion_commits(number, repo, base, head, deadline)
         else:
             _check_review_chain(number, base, head, body, deadline)
+        # 名前を変えた file は、前の名前も見る。
         files = _gh_json([
             "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
-            "--jq", ".[].filename",
+            "--jq", ".[] | .filename, (.previous_filename // empty)",
         ], deadline).split()
+        target = (repo, info.get("baseRefName"), files)
         if not _review_targets(files):
-            return
+            return target
         # bot（CodeRabbit など）のコメントは数えない。本文に head の SHA を載せることがある。
         comments = json.loads(_gh_json([
             "api", "--paginate", "--slurp",
@@ -1323,6 +1340,41 @@ def _check_review_coverage(args, global_repo):
             "（CONTRIBUTING の「慎重に扱う path」）。この確認は記録の確認であって、"
             "承認そのものの確認ではない。"
         )
+    return target
+
+
+def _merge_ask_reason(command, called, target):
+    """`gh pr merge`のある command で、確認の画面を出す理由を返す。省いてよければ`None`（#977）。
+
+    省くのは、`gh pr merge --help`（`-h`）だけの command と、決めた形（`command_line.plain_squash_merge`）の、
+    この repository の`develop`への merge で、`OWNER_APPROVAL_PREFIXES`・`OWNER_APPROVAL_FILES`に触れないもの
+    だけである。拒否の検査は、これより前に全部走る。`called`は`invocations`が`gh pr merge`を拾ったか、
+    `target`は`_check_review_coverage`が返した（repository、merge 先、file）である。
+    **この hook が時間切れになると、この確認も出ない。**`.claude/settings.json`の ask が、`--merge`・`--rebase`・
+    `--admin`・`--auto`の分を持つ。
+    """
+    if not called and not command_line.merge_in_unread_place(command):
+        return None
+    words = command_line.plain_words(command) or []
+    if words[:3] == ["gh", *MERGE_SUBCOMMAND] and len(words) == 4 and words[3] in HELP_OPTIONS:
+        return None
+    if SKIP_ENV in os.environ:
+        why = f"環境変数 `{SKIP_ENV}` がある"
+    elif not command_line.plain_squash_merge(command) or target is None:
+        why = "番号・`--squash`・`--subject`・絶対 path の`--body-file`・`--match-head-commit`だけの、1つの command でない"
+    else:
+        repo, base, files = target
+        owned = [name for name in files
+                 if name in OWNER_APPROVAL_FILES or name.startswith(OWNER_APPROVAL_PREFIXES)]
+        if repo != REPOSITORY or base != "develop":
+            why = f"merge 先が `{repo}` の `{base}` である"
+        elif not files or len(files) >= PULL_FILES_LIMIT:
+            why = "変わる file の一覧を全部は読めていない"
+        elif owned:
+            why = f"版ごとに所有者が承認する path に触れる（`{owned[0]}`など{len(owned)}件）"
+        else:
+            return None
+    return f"gh_metadata_guard: Pull Request を merge する。{why}ので、人が確かめる（#977）。"
 
 
 def _api_may_write(args):
@@ -1534,6 +1586,7 @@ def _main():
     api_reason = None
     # 本文 file の ask も、同じく後で返す（#977）。
     moved_reason = None
+    merge_called, merge_target = False, None
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。
     for call in command_line.invocations(command, "gh"):
@@ -1579,13 +1632,14 @@ def _main():
                                   f"予想しない例外が出たので止める（{type(error).__name__}: {error}）")
                 return hook_input.BLOCK
         elif head == MERGE_SUBCOMMAND:
+            merge_called = True
             try:
                 if not skip:
                     _check_merge(args[2:])
                 # **skipの指定に関わらず走らせる。**解除の手段を足さない（#688）。
                 _check_coderabbit_review(args[2:], global_repo)
                 # **skipの指定に関わらず走らせる。**解除の手段を足さない（#814 の作業リストの9）。
-                _check_review_coverage(args[2:], global_repo)
+                merge_target = _check_review_coverage(args[2:], global_repo)
             except Exception as error:
                 # 例外のまま終わると exit 1 になり、Claude Code は tool を止めない。merge の前の
                 # 検査の途中の失敗で `gh pr merge` が素通りしないよう、分類を出して exit 2 で止める
@@ -1612,8 +1666,9 @@ def _main():
     reason = command_line.unreadable_command_reason(command)
     if reason:
         _decide(reason, "ask")
-    if api_reason or moved_reason:
-        _decide(api_reason or moved_reason, "ask")
+    reason = api_reason or moved_reason or _merge_ask_reason(command, merge_called, merge_target)
+    if reason:
+        _decide(reason, "ask")
     return 0
 
 

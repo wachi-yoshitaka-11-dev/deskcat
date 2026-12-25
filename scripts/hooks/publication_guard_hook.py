@@ -274,7 +274,8 @@ def _uncheckable(args: list[str], command: str) -> str | None:
         return ("shell が展開するバッククォートがあり、展開された後の字は検査していない。"
                 "一重引用符で囲むか、本文を file で渡す。")
     if head in TEXT_FILE_OPTIONS and any(
-            arg == "-F" or arg.split("=", 1)[0] == TEXT_FILE_OPTIONS[head] for arg in rest):
+            arg == "-F" or arg.split("=", 1)[0] == TEXT_FILE_OPTIONS[head] for arg in rest
+    ) and not command_line.plain_squash_merge(command):  # merge 先は gh_metadata_guard が見る（#977）。
         return "本文の file が、送られる本文と同じ物かは確かめていない。送る本文を人が確かめる。"
     if command_line.changes_directory(command) and any(
             not os.path.isabs(path) for path in _text_files(args)):

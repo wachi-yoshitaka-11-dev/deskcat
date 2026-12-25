@@ -109,6 +109,94 @@ def plain_words(command):
     return _words(command) if _PLAIN_COMMAND.fullmatch(command) else None
 
 
+REPOSITORY = "wachi-yoshitaka-11-dev/deskcat"
+# `plain_squash_merge`が1つずつ求める、値を取る option と値の形。
+_SQUASH_MERGE_VALUES = {"--subject": "[^-].*", "--body-file": "/.+", "--match-head-commit": "[0-9a-fA-F]{40}"}
+
+
+def plain_squash_merge(command):
+    """command の全体が、決めた形の`gh pr merge`1つだけかを返す（#977）。
+
+    決めた形は、番号・`--squash`・`--subject`・絶対 path の`--body-file`・40桁の`--match-head-commit`が1つずつで、
+    ほかの語が無い形である。この repository を書いた`--repo`（`-R`）は、1つだけ付けてよい。
+    `-`で始まる件名は、`--subject=-ab`の形だけを認める（別の語だと、ほかの検査が option と読み違える）。
+    確認の画面を省く側の判定だけが使う。merge 先は見ない。
+    """
+    words = plain_words(command) or []
+    if words[:3] != ["gh", "pr", "merge"]:
+        return False
+    seen = []
+    rest = iter(words[3:])
+    for word in rest:
+        if word in _SQUASH_MERGE_VALUES:
+            if not re.fullmatch(_SQUASH_MERGE_VALUES[word], next(rest, ""), re.DOTALL):
+                return False
+        elif re.match("--subject=.", word, re.DOTALL):
+            word = "--subject"
+        elif word in ("--repo", "-R") and next(rest, "") == REPOSITORY:
+            word = "--repo"
+        elif re.fullmatch("[1-9][0-9]*", word):
+            word = "number"
+        elif word != "--squash":
+            return False
+        seen.append(word)
+    needed = ["number", "--squash", *_SQUASH_MERGE_VALUES]
+    return sorted(seen) in (sorted(needed), sorted([*needed, "--repo"]))
+
+
+# 引用された文字列。閉じていなければ最後まで。
+_QUOTED = re.compile(r"""'[^']*(?:'|\Z)|"(?:[^"\\]|\\.)*(?:"|\\?\Z)""", re.DOTALL)
+
+
+def merge_in_unread_place(command):
+    """`invocations`が拾わない位置（`timeout 5 gh pr merge 5`、`$(…)`の中など）の`gh pr merge`があるかを返す（#977）。
+
+    確認の画面を出す側の判定だけが使う。引用の中の文は見ない。引用の読みを間違えうる command だけは、引用を
+    読まずに見て、見本の字に当たることを受け入れる。**shell の文法は読み解かない。**見る形を足さない（#947）。
+    """
+    def hide(quoted):
+        text = quoted[0]
+        return "Q" if re.search(r"\s", text) and len(text) > 1 and text[-1] == text[0] else text
+
+    if _starts_with_merge("\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))):
+        return True
+    if "<<" in command:
+        unsure = "((" in command
+    else:
+        unsure = "$'" in command or re.search(r'"[^"\n]*(?:\$\(|`)', command)
+    return bool(unsure) and _starts_with_merge(command)
+
+
+def _starts_with_merge(command):
+    """区切りの字で切った片の頭に`gh`があり、option とその値だけを挟んで`pr`、`merge`と続くかを返す（#977）。
+
+    引用、コメント、heredoc を読まない。
+    """
+    text = re.sub(r"\\\n", "", command)
+    text = re.sub(r"&?[0-9]?[<>]&?[ \t]*[^\s;&|()<>`]+", " ", text)  # redirect
+    for part in re.split(r"[\n;&|(`]", text):
+        words = [re.sub(r"""^(['"])(.*)\1$""", r"\2", word).replace("\\", "") for word in part.split()]
+        # 頭の`timeout 5`、`env -i`、`A=1`などは、引用の無い8語まで飛ばす。
+        start = next((n for n, word in enumerate(words[:9]) if re.fullmatch(r"(?:[\w./-]*/)?gh", word)), None)
+        if start is None or not all(re.fullmatch(r"[\w./=:+!{$-]+", word, re.ASCII) for word in words[:start]):
+            continue
+        targets = ["pr", "merge"]
+        value = False  # 直前の語が option で、この語がその値かもしれない。
+        for word in words[start + 1:]:
+            if re.match(rf"{targets[0]}(?![\w-])", word):
+                targets.pop(0)
+                value = False
+                if not targets:
+                    return True
+            elif word.startswith("-"):
+                value = True
+            elif value:
+                value = False
+            else:
+                break
+    return False
+
+
 def _split_glued_separators(command):
     """引用と`\\`の外の`;`、`&&`、`||`、`|`の前後に空白を入れる（#833）。
 
