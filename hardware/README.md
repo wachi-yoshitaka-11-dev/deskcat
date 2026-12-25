@@ -32,7 +32,7 @@ ERC と DRC の結果は [`plan.md`](universal-board/plan.md) の`データの�
 
 ## 残っている TBD と、閉じた項目
 
-- **LCD の信号線と touch の線（2026-10-31 の組み直し後）：**導通を測ったのは電源2本と短絡だけである（EXP-052）。`CS`・`DC`・`SDI`・`SCK`・`LED` は、製品 build で LCD が描かれたことで確かめた（EXP-062 など）。`T_CLK`・`T_CS`・`T_DIN`・`T_DO` は、撫でを読めたことで確かめた（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)）。**`RESET`・`SDO`・`T_IRQ` は、組み直し後の確認が無い**（`RESET` は、`display.rs` が SWRESET を送るので、描画だけでは線の有無を断定できない）。残りは [`HW-TBD-043`](../docs/hardware/tbd-register.md) が持つ。
+- **LCD の信号線と touch の線（2026-10-31 の組み直し後）：**導通を測ったのは電源2本と短絡だけである（EXP-052）。`CS`・`DC`・`SDI`・`SCK`・`LED` は、製品 build で LCD が描かれたことで確かめた（EXP-062 など）。`T_CLK`・`T_CS`・`T_DIN`・`T_DO` は、撫でを読めたことで確かめた（#903 のコメント）。**`RESET`・`SDO`・`T_IRQ` は、組み直し後の確認が無い**（`RESET` は、`display.rs` が SWRESET を送るので、描画だけでは線の有無を断定できない）。残りは [`HW-TBD-043`](../docs/hardware/tbd-register.md) が持つ。
 - **ESP32 の 5 V 入力（`J8`）と LCD の VCC：**未決の項目は [`overview/wiring-table.md`](overview/wiring-table.md) の T2・T3 にある。T3 が決まるまで J8 から ESP32 へ給電しない（条件は [power-budget.md](../docs/hardware/power-budget.md) の`案Bを採る条件`）。
 - **回路図の `R19`（サーボ信号の直列抵抗）：**`Value` は現在組んである値（出所は [EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)。ブレッドボードでは結線表の `R6`）で、**設計値の正本ではない。**
-- **`ENV-01` の `CSB`–`VDD` はんだジャンパ `J3` の導通：測らずに閉じた。**所有者の承認、2026-12-25、PM のセッションの選択肢の画面。範囲は、`J3` を測らずに終わりとし、文書の食い違いをそろえること。根拠は、はんだ付け済みの記録（[EXP-014](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-014-env-01bme280のj3はんだジャンパの実施記録)）と、BME280 が I2C で読めたことである。測定値は無い。外れると SPI の形になり、GND につないだ `SDO` が出力になりうる（説明書の表からの推定）。
+- **`ENV-01` の `CSB`–`VDD` はんだジャンパ `J3` の導通：測らずに閉じた**（所有者の承認、2026-12-25、PM のセッション）。根拠は、はんだ付け済みの記録（EXP-014）と、BME280 が I2C で読めたことである。測定値は無い。外れると、GND につないだ `SDO` が出力になりうる。

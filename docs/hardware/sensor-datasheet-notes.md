@@ -108,7 +108,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 | 実装されているinterface（jumper設定） | TBD。**裏面の半田ジャンパ2箇所はいずれもオープンである。**何を選ぶかは不明 |
 | 実装済みI2C address | `0x53`（今の板の`SDO`→GND。`EXP-052`）。**`SDO`は基板上で固定されておらず**、addressは配線で決まる |
 | board上のregulatorの有無 | **非搭載（確定）**（IC＋`C1`×2＋抵抗のみで、3端子部品が無い） |
-| moduleへ入れてよい電圧 | 判定は[解決済みの`HW-TBD-004`](tbd-register.md#解決済み項目)が持つ。**ICの動作上限3.6 Vも絶対最大定格3.9 Vも、boardの許容値と同一視しない。**headerからICまでの経路は未確認である。5 Vへ直結しない（[power-budget.md](power-budget.md)） |
+| moduleへ入れてよい電圧 | 判定は解決済みの`HW-TBD-004`が持つ。**ICの動作上限3.6 Vも絶対最大定格3.9 Vも、boardの許容値と同一視しない。**headerからICまでの経路は未確認である。5 Vへ直結しない（[power-budget.md](power-budget.md)） |
 | Module搭載pull-up | **`01C`（EIA-96で10 kΩ、1%）が4個**（SDAへ2本、SCLへ2本）。ほかに`R2`＝`0`（0 Ωジャンパ）が1個 |
 
 ## Environmental sensor
