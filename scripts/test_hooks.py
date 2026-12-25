@@ -123,7 +123,7 @@ if args[:2] == ["pr", "view"]:
     # 範囲を要さずに通る。ただし本文の範囲の欄は、つなぐものが無くても要るので、
     # 本文を指定しない fixture では、空の範囲の欄だけを持つ本文にする。
     # 記録の検査そのものは ReviewCoverageMergeTests が見る。
-    print(json.dumps({{"number": 7, "url": f"https://github.com/{{repo}}/pull/7",
+    print(json.dumps({{"number": 7, "url": f"https://{{fixture.get('host', 'github.com')}}/{{repo}}/pull/7",
                       "baseRefOid": fixture.get("base", here),
                       "headRefOid": fixture.get("head", here),
                       "baseRefName": fixture.get("base_name"),
@@ -136,7 +136,9 @@ elif args[:2] == ["api", "graphql"]:
 elif args[0] == "api":
     path = [a for a in args[1:] if a.startswith("repos/")][0].replace(f"repos/{{repo}}/", "repos/o/r/", 1)
     if path.startswith("repos/o/r/pulls/7/files"):
-        print("\\n".join(fixture.get("files", ["README.md"])))
+        # 前の名前は、照会が求めたときだけ返す。
+        before = fixture.get("before", []) if "previous_filename" in args[-1] else []
+        print("\\n".join(fixture.get("files", ["README.md"]) + before))
     elif path.startswith("repos/o/r/issues/7/comments"):
         # 指定が無ければ、head の SHA を書いた承認のコメントが1件ある扱いにする。
         default = ["承認 " + fixture.get("head", here)]
@@ -1235,6 +1237,13 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         return {"files": files, "commits": {
             sha: {"check_runs": runs} for sha, runs in commits.items()}}
 
+    def test_changed_files_are_read_the_same_way_in_both_checks(self):
+        fixture = {**self._pr(["docs/a.md"], a=[self.SKIPPED]), "before": ["AGENTS.md"]}
+        self.assertDenied(fixture, "reviewが完走していない", "AGENTS.md")
+        fixture["commits"]["a"]["check_runs"] = [self.DONE]
+        self.assertAllowed(fixture)
+        self.assertDenied({**fixture, "comments": []}, "承認のコメントが無い")
+
     def test_every_target_path_is_checked(self):
         """対象のどれか1つに当たればdenyし、理由に当たったfileと状態を出す。"""
         targets = [
@@ -1447,6 +1456,7 @@ class MergePromptTests(unittest.TestCase):
 
     def test_other_targets_are_asked(self):
         for change in ({"base_name": "main"}, {"base_name": None}, {"base_name": "release/x"}, {"repo": "o/r"},
+                       {"host": "github.example.com"},
                        {"files": []}, {"files": [f"a{n}" for n in range(3000)]}):
             with self.subTest(change=str(change)[:40]):
                 self.assertEqual(self._decision(fixture={**self.DEVELOP, **change})[0], "ask")
@@ -1516,6 +1526,7 @@ class MergePromptTests(unittest.TestCase):
             'x="$(gh pr merge 5)"; cat <<< "$x"', 'x="a\n$(gh pr merge 5)"',
             "timeout 5 gh pr --subject 'a)b' merge 5", "timeout 5 gh --repo o\\)r pr merge 5",
             "cat <<< x; ((i=1)); echo ${v/ #/}; gh pr merge 5",
+            'timeout 5 g""h pr merge 5', "timeout 5 gh pr mer'ge' 5",
         ):
             with self.subTest(command=command):
                 self.assertIn(self._decision(command)[0], ("ask", "deny"))
@@ -3899,6 +3910,12 @@ class CodeRabbitGateTests(unittest.TestCase):
             "pulls/7/reviews": [{"user": None, "body": None}, {"user": {"type": "User"}, "body": ""}]})
         self.assertNotIn("permissionDecision", self._state(self.FIRST, fixture)["hookSpecificOutput"])
 
+    def test_first_full_review_reads_changed_files_like_the_merge_checks(self):
+        for change in ({"files": ["docs/a.md"], "before": ["AGENTS.md"]}, {"files": ["docs/x AGENTS.md"]}):
+            with self.subTest(change=change):
+                output = self._state(self.FIRST, self._first(**change))["hookSpecificOutput"]
+                self.assertNotIn("permissionDecision", output)
+
     def test_other_full_review_requests_still_ask(self):
         """初めての依頼と確かめられないか、決めた形でなければ`ask`のまま（#977）。"""
         unknown = {**self.SKIPPED, "output": {"title": "Something new", "summary": ""}}
@@ -3912,7 +3929,7 @@ class CodeRabbitGateTests(unittest.TestCase):
             ("依頼のコメントがある", self._first(comments=["@coderabbitai full review"])),
             ("コメントを読めない", self._first(comments=None)),
             ("本文に非公開がある", self._first(body="## 指摘の重さ\n\n- 非公開\n")),
-            ("pathの一部だけが当たるfile名", self._first(files=["docs/x AGENTS.md"])),
+            ("pathの一部だけが当たるfile名", self._first(files=["docs/xAGENTS.md"])),
             *((f"依頼が{kind}にある", self._first(other_comments={kind: [
                 {"user": {"type": "User"}, "body": "@coderabbitai full review"}]}))
               for kind in ("issues/comments", "pulls/comments", "pulls/7/reviews", "pulls/7/comments")),

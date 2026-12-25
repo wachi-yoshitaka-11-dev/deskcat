@@ -796,6 +796,14 @@ def _gh_json(command, deadline=None):
     return result.stdout
 
 
+def _changed_files(repo, number, deadline):
+    """Pull Request が触れる path を返す。名前を変えた file は、前の名前も入れる。"""
+    return _gh_json([
+        "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
+        "--jq", ".[] | .filename, (.previous_filename // empty)",
+    ], deadline).split()
+
+
 def _review_targets(files):
     return [
         name for name in files
@@ -865,10 +873,7 @@ def _check_coderabbit_review(args, global_repo):
         number = info["number"]
         match = re.match(r"https://[^/]+/([^/]+/[^/]+)/pull/\d+", info["url"])
         repo = match.group(1)
-        files = _gh_json([
-            "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
-            "--jq", ".[].filename",
-        ], deadline).split()
+        files = _changed_files(repo, number, deadline)
         targets = _review_targets(files)
         if not targets:
             return
@@ -1302,7 +1307,7 @@ def _check_review_coverage(args, global_repo):
                 f"`--match-head-commit` の値（{pinned[:7]}）が、PR #{number} の head（{head[:7]}）と"
                 "違う。確認の画面で許可した head でなければ merge させない。"
             )
-        repo = re.match(r"https://[^/]+/([^/]+/[^/]+)/pull/\d+", info["url"]).group(1)
+        host, repo = re.match(r"https://([^/]+)/([^/]+/[^/]+)/pull/\d+", info["url"]).groups()
         # 昇格（`develop` → `main`）は、範囲のつながりの代わりに、各 commit が PR を通ったか、
         # レビューの記録を持つかを見る。squash の commit は記録の SHA と別物なので、
         # 昇格の範囲を記録でつなぐことはできない。承認のコメントの確認は残す。
@@ -1310,12 +1315,8 @@ def _check_review_coverage(args, global_repo):
             _check_promotion_commits(number, repo, base, head, deadline)
         else:
             _check_review_chain(number, base, head, body, deadline)
-        # 名前を変えた file は、前の名前も見る。
-        files = _gh_json([
-            "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
-            "--jq", ".[] | .filename, (.previous_filename // empty)",
-        ], deadline).split()
-        target = (repo, info.get("baseRefName"), files)
+        files = _changed_files(repo, number, deadline)
+        target = (f"{host}/{repo}", info.get("baseRefName"), files)
         if not _review_targets(files):
             return target
         # bot（CodeRabbit など）のコメントは数えない。本文に head の SHA を載せることがある。
@@ -1349,7 +1350,7 @@ def _merge_ask_reason(command, called, target):
     省くのは、`gh pr merge --help`（`-h`）だけの command と、決めた形（`command_line.plain_squash_merge`）の、
     この repository の`develop`への merge で、`OWNER_APPROVAL_PREFIXES`・`OWNER_APPROVAL_FILES`に触れないもの
     だけである。拒否の検査は、これより前に全部走る。`called`は`invocations`が`gh pr merge`を拾ったか、
-    `target`は`_check_review_coverage`が返した（repository、merge 先、file）である。
+    `target`は`_check_review_coverage`が返した（host と repository、merge 先、file）である。
     **この hook が時間切れになると、この確認も出ない。**`.claude/settings.json`の ask が、`--merge`・`--rebase`・
     `--admin`・`--auto`の分を持つ。
     """
@@ -1366,7 +1367,7 @@ def _merge_ask_reason(command, called, target):
         repo, base, files = target
         owned = [name for name in files
                  if name in OWNER_APPROVAL_FILES or name.startswith(OWNER_APPROVAL_PREFIXES)]
-        if repo != REPOSITORY or base != "develop":
+        if repo != f"github.com/{REPOSITORY}" or base != "develop":
             why = f"merge 先が `{repo}` の `{base}` である"
         elif not files or len(files) >= PULL_FILES_LIMIT:
             why = "変わる file の一覧を全部は読めていない"

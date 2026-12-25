@@ -526,8 +526,9 @@ class PublicationEntrypoints(unittest.TestCase):
                 with self.subTest(command=command):
                     output = json.loads(self._hook(command).stdout)["hookSpecificOutput"]
                     self.assertEqual(output["permissionDecision"], "deny")
-                    self.assertIn("本文は `--body-file` に", output["permissionDecisionReason"])
-        self.assertNotIn("本文は `--body-file` に", self._hook("gh api graphql -f query='query($n: Int!) { x }'").stdout)
+                    way = "`-F body=@<絶対 path>` で" if command.startswith("gh api") else "`--body-file` に"
+                    self.assertIn(f"本文は {way}", output["permissionDecisionReason"])
+        self.assertNotIn("展開の後の字", self._hook("gh api graphql -f query='query($n: Int!) { x }'").stdout)
         for command in ("gh pr merge --help", "gh issue close 5 --help"):
             with self.subTest(command=command):
                 result = self._hook(command)

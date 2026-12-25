@@ -517,10 +517,7 @@ def _is_first_request(command, repo, number, deadline):
     ]:
         return False
     try:
-        files = guard._gh_json([
-            "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
-            "--jq", ".[].filename",
-        ], deadline).split("\n")
+        files = guard._changed_files(repo, number, deadline)
         view = json.loads(guard._gh_json(["pr", "view", str(number), "-R", repo, "--json", "body"], deadline))
         if not guard._review_targets(files) or PRIVATE_WORD in view["body"]:
             return False

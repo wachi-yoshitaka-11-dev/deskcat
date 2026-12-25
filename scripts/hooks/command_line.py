@@ -182,7 +182,8 @@ def _starts_with_merge(command):
     text = re.sub(r"&?[0-9]?[<>]&?[ \t]*[^\s;&|()<>`]+", " ", text)  # redirect
     # `)`で切る片と切らない片の両方を見る。切ると、値に`)`がある option の後ろを見落とす。
     for part in (*re.split(r"[\n;&|(`]", text), *re.split(r"[\n;&|()`]", text)):
-        words = [re.sub(r"""^(['"])(.*)\1$""", r"\2", word).replace("\\", "") for word in part.split()]
+        # 対になる引用符は、語の途中でも外す。片方だけの引用符は残す（見本の文に当てない）。
+        words = [re.sub(r"""(['"])(.*?)\1""", r"\2", word).replace("\\", "") for word in part.split()]
         # `gh`の前の語（`timeout 5`、`env -i`、`A=1`など）は、字も数も見ない。
         start = next((n for n, word in enumerate(words) if re.fullmatch(r"(?:[\w./-]*/)?gh", word)), None)
         if start is None:

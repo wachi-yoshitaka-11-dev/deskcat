@@ -75,9 +75,9 @@ def _option(args: list[str], long: str, short: str | None = None) -> str | None:
     return value
 
 
-def _literal(value: str) -> str:
+def _literal(value: str, file_option: str = "`--body-file` に絶対 path の file で") -> str:
     if "$" in value:
-        raise ScanError("`$` のある文は、展開の後の字を検査できない。本文は `--body-file` に絶対 path の file で渡し、"
+        raise ScanError(f"`$` のある文は、展開の後の字を検査できない。本文は {file_option}渡し、"
                         "題名は `$` を使わずに書く")
     return value
 
@@ -153,7 +153,8 @@ def _api_payloads(args: list[str]) -> list[str]:
             # GraphQL variables use '$' in a literal query. shlex has already
             # removed shell quotes, so treating them as expansion would reject
             # normal read-only and write queries alike.
-            parts.append(field_value if field_name == "query" else _literal(field_value))
+            parts.append(field_value if field_name == "query"
+                         else _literal(field_value, "`-F body=@<絶対 path>` で"))
         if field_name == "query":
             parts += _decoded(field_value)
     return parts
