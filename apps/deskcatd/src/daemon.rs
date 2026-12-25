@@ -30,7 +30,7 @@
 //! | linkが切れた、または致命的なI/O errorで`Session`が停止した | 75 | 上の「linkの断は扱わない」 |
 //! | 覚えたESP32の`sid`と違う`sid`を見た（`boot`、ACK、`status`、event） | 75 | 仕様の「ESP32が再起動した場合」。ESP32が再起動した |
 //! | Piの`hello`が`stale_session`で拒否された | 75 | 仕様の「Session IDが必要な理由」。`sid`の衝突。processの再起動で選び直す |
-//! | `hello`の同じ`(sid, id)`の再送（`rate_limited`の拒否の後、またはACKが無いとき）の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | 仕様の「`hello`」。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
+//! | `hello`の同じ`(sid, id)`の再送（`rate_limited`の拒否の後、またはACKが無いとき）の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | 仕様の「Session IDが必要な理由」。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
 //! | 通常command（`get_status`、`set_expression`、`show_text`、`ping`）が`stale_session`で拒否された | 75 | 仕様の「Piが再起動した場合」。ESP32がPiの`sid`を知らない（下の「`stale_session`」） |
 //! | `get_status`が無応答で取り下げられた連続の回数が上限（[`STATUS_RETRY_LIMIT`]）を超えた | 75 | 下の「応答が無いとき」 |
 //! | `Session`が停止した（`id`空間の枯渇） | 75 | 仕様の「Envelope」。新しいsessionが要る。再起動が復帰の経路である |
@@ -54,13 +54,13 @@
 //! |---|---|---|---|
 //! | `ok` | 確立を確かめた。stateを取り直す（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」の手順6） | `status`を待つ。**待ちにtimeoutを持たない**（仕様の「`get_status`」）。`status`がまだ要るあいだ、ACK timeoutと同じ間隔で、新しい`id`の`get_status`を送る（仕様の「`get_status`」が許す。上限は置かない） | 反映済みとする |
 //! | `stale_session` | 終了75。`sid`の衝突（仕様の「Session IDが必要な理由」） | 終了75（下記。仕様の「Piが再起動した場合」） | 終了75（下記。仕様の「Piが再起動した場合」） |
-//! | `rate_limited` | cooldownの後、**同じ`(sid, id)`**で再送。[`HELLO_RETRY_LIMIT`]の後は終了75（仕様の「`hello`」の拒否code表） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
+//! | `rate_limited` | cooldownの後、**同じ`(sid, id)`**で再送。[`HELLO_RETRY_LIMIT`]の後は終了75（仕様の「Session IDが必要な理由」） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
 //! | `busy` | 終了1（仕様が`hello`の再送を定めない） | cooldownの後、新しい`id`で再要求（上限は置かない。仕様の「Error code」「待てば受け付けられる」） | cooldownの後、新しい`id`で再送（仕様の「Error code」「待てば受け付けられる」）。`rate_limited`と同じ`TRANSIENT_RETRY_LIMIT`（3つのcodeで共有）の後は停止 |
 //! | `duplicate_expired` | 終了1 | cooldownの後、新しい`id`で再要求（結果が不明なだけで、状態を読むだけのcommand。仕様の「`get_status`」） | cooldownの後、新しい`id`で再送。結果が不明なだけで、idempotent（仕様の「Retryとduplicate処理」）。上と同じ上限の後は停止 |
 //! | `invalid_payload` | 終了1（仕様の「`hello`」の拒否code表。終端で、同じ`sid`のままcommandを送らない）。再起動すれば新しい`sid`の`startup`になる（仕様の「Envelope」） | 終了1（決まった拒否。繰り返しても結果は変わらない） | 停止。内容の拒否 |
 //! | `unsupported_version`、`unknown_type`、`invalid_envelope`、`out_of_range`、`line_too_long`、`hardware_unavailable` | 終了1（`unsupported_version`は仕様の「`hello`」が終端。他は再評価しても変わらない拒否） | 終了1（同上） | 停止。`hardware_unavailable`は待てば直るとは限らない（仕様の「Error code」）。`unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。応答なしの行を参照 |
 //! | `code`が無い拒否 | 終了1 | 終了1（仕様は`code`を必須とする。違反は安全側に倒す） | 停止（仕様は`code`を必須とする。違反は安全側に倒す） |
-//! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。`rate_limited`と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「`hello`」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
+//! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。`rate_limited`と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「Session IDが必要な理由」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
 //!
 //! `get_status`の再要求が新しい`id`なのは、状態を読むだけで二重実行の問題が無いため（仕様の「`get_status`」）。
 //! `set_expression`の再送が新しい`id`なのは、通常commandの`rate_limited`は最終的な拒否であり、改めて要求する
@@ -163,7 +163,7 @@ pub const STATUS_RETRY_LIMIT: u32 = 3;
 
 /// `hello`が`rate_limited`で拒否されてから、同じ`(sid, id)`で再送してよい回数。**暫定値。**
 ///
-/// 仕様の「`hello`」は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。ACKが無いときの再送も同じ予算を使う。
+/// 仕様の「Session IDが必要な理由」は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。ACKが無いときの再送も同じ予算を使う。
 pub const HELLO_RETRY_LIMIT: u32 = 3;
 
 /// `ping`（仕様の「`ping`」）を送る間隔（ms）。**`None`の間は`ping`を送らない。**
@@ -857,7 +857,7 @@ impl Daemon {
         }
     }
 
-    /// `rate_limited`で拒否された`hello`を、cooldownの後に同じ`(sid, id)`で再送する（仕様の「`hello`」）。
+    /// `rate_limited`で拒否された`hello`を、cooldownの後に同じ`(sid, id)`で再送する（仕様の「Session IDが必要な理由」）。
     fn retry_hello(&mut self, now_ms: u64) {
         let Some((id, message)) = self.hello_msg.clone() else {
             return;

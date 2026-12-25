@@ -6,8 +6,6 @@
 
 - `esp32-pi-protocol.md`
 
-Rustの型とserializerはこの仕様を実装するものであり、仕様の代わりにはならない。
-
 protocol変更では次を明記する。
 
 - versionへの影響
