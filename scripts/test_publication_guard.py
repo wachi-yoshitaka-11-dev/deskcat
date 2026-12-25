@@ -737,11 +737,14 @@ class PublicationEntrypoints(unittest.TestCase):
             body = Path(directory) / "body.txt"
             for text, denied in texts:
                 body.write_text(text)
-                for command in (f"gh issue comment 5 --body-file {body}", f"gh issue comment 5 --body '{text}'",
-                                f"gh api sample -f body='{text}'", f"gh api sample -F body=@{body}",
-                                f"gh pr create --title '{text}' --body safe", f"gh issue list --search '{text}'"):
+                inline = (f"gh issue comment 5 --body '{text}'", f"gh api sample -f body='{text}'",
+                          f"gh pr create --title '{text}' --body safe")
+                for command in (*inline, f"gh issue comment 5 --body-file {body}",
+                                f"gh api sample -F body=@{body}", f"gh issue list --search '{text}'"):
+                    # 直に書いた文の `$` は、値かによらず止める。
+                    stopped = denied or ("$" in text and command in inline)
                     with self.subTest(command=command, text=text):
-                        self.assertEqual(self._decision(command), "deny" if denied else "")
+                        self.assertEqual(self._decision(command), "deny" if stopped else "")
 
     def test_claude_hook_asks_about_content_it_does_not_read(self):
         """中身を読まない file と引数に無い題名は人に聞く。shell が展開する字と、値が見つかった物は止める。"""
