@@ -252,7 +252,7 @@ Pull Requestを作る前に、作業者が次を行う。
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
 - 通信が切れたときの止め方：`crates/deskcat-core/src/protocol/`、`docs/protocol/esp32-pi-protocol.md`
 
-`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`。
+`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`。
 
 ### Merge前の確認
 
