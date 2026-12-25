@@ -203,13 +203,13 @@ hostへは`--port /dev/serial0`を渡す（既定値は無い）。
 1. **2本の信号線（`PI-UART-TX`、`PI-UART-RX`）に、それぞれ4.7 kΩを直列に入れる。**
 2. **UARTの信号線は、PiとESP32の両方に電源が入っている間だけつなぐ。**電源を入れるときは両方を
    入れてから信号線をつなぎ、どちらかの電源を切るとき（USBや電源cableを抜くときを含む）は、先に信号線を外す。
-   段3の通電中に線が抜けたときと、段3の`停止基準`で USB も抜くときは、[servo-safety-limits.md](servo-safety-limits.md)の段3の`線の目視`の順による。
+   段3（`仮の値の製品build`を含む）の通電中に線が抜けたときと、段3の`停止基準`で USB も抜くときは、[servo-safety-limits.md](servo-safety-limits.md)の段3の`線の目視`の順による。
 3. firmwareとhostがこのUARTに対応している。firmwareはPi linkを持つbuild（製品buildである既定buildを含む。持たないbuildの列挙は`firmware/esp32/src/main.rs`のmodule docの「buildの構成」節）が対応する（どのbuildがどれを送る・受理するかは、`firmware/esp32/README.md`の`build構成と通電`の表と、`firmware/esp32/src/pi_link.rs`のmodule docが持つ。同docの「実装していないもの」は対応しない）。このbuildをつなぐのは、次の試験に限る。
    - ユーザーの決定（[#446のコメント][issue-446-c5863027108]。別電源とUARTの構成で、はんだ付け（#405）の前に進める試験を挙げている）が挙げる試験：#446の受け入れ条件4、#11の実portの確認、#12の実機の確認、#13の受け入れ条件6
    - ユーザーが別に承認した試験：#21のデモ（承認：[#21のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21#issuecomment-6077223726)。記録は[experiment-log][experiment-log]の`EXP-021`）と、#23の実機確認（承認：[#23のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23#issuecomment-6145032343)。承認の範囲に限る1件である。記録は`EXP-026`）
    - Pi linkを持つbuildをPiとつないだ、ユーザーが窓ごとに承認した試験（承認の出所と範囲は、同文書の各EXPの`承認`の行）
 
-   #13の受け入れ条件6と、#21のデモと#23の実機確認の試験は、`power-budget.md`の`DISP-01`追加接続のbring-upの手順の条件(3)(a)の、Piをつなぐ場合の扱いに従う。**常時接続する製品の構成として使える段階ではない。**理由は`firmware/esp32/src/console.rs`のmodule docが持つ。hostは上の`Pi側の設定`を済ませたPiで`/dev/serial0`を開く（実portでのopenは、hostの側でもまだ確かめていない。`apps/deskcatd/src/serial/README.md`）。
+   #13の受け入れ条件6と、#21のデモと#23の実機確認の試験は、`power-budget.md`の`DISP-01`追加接続のbring-upの手順の条件(3)(a)の、Piをつなぐ場合の扱いに従う。**常時接続する製品の構成として使える段階ではない。**理由は`firmware/esp32/src/console.rs`のmodule docが持つ。実portでのopenは、hostの側でもまだ確かめていない（`apps/deskcatd/src/serial/README.md`）。
 4. 初回の接続と通電は、人間が監視する。baud 115200で直列抵抗を入れたまま通信できるかも、初回の接続で確かめる。
 5. **PiとESP32は別々に給電し、GNDを共通にする**（ESP32はPCのUSB、Piは段階Aのadapter。[power-budget.md](power-budget.md)の`ESP32の給電経路`節の`検証の構成`）。**ESP32をPiのUSB OTGから給電した状態では、信号線をつながない。**給電の構成はユーザーの決定である（[#446の決定][issue-446-c5863027108]、[別電源接続の安全][issue-446-c5863142360]）。後半の一文（USB OTG給電ではつながない）は、決定の「別電源にする」から導いたものである。
 6. **通電の前に、GNDの線と、UARTの2本の線のPiのheader側の端を確かめる。**方法と記録は[power-budget.md](power-budget.md)の`通電前の配線確認手順`の`確認の方法`の1、3(i)(ii)、4による（1は、ESP32のUSBも抜いた状態で始める。4の開放側の値は要らない）。
@@ -225,7 +225,6 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 保証は無い。**手順2は、片方の電源が切れた状態で信号線がつながる時間を無くすためのものである。
 **予期しない電源断（cableの抜け、PCのsleepによるUSB給電の停止など）では手順2は働かず、回り込みを抑えるのは
 直列抵抗だけになる。**Piのcrashのように電源が入ったまま止まる場合は、回り込みは起きない。
-GNDを共通にしたときのPC–Pi間の電流経路は確認していない（`HW-TBD-036`）。
 決定の記録は[#488のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488#issuecomment-5868574686)にある。
 
 ## 競合check
