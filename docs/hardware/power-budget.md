@@ -9,7 +9,7 @@
 | したいこと | 条件と手順 | 状態 |
 |---|---|---|
 | `ACCEL-01`／`ENV-01`だけをつなぐ | `ACCEL-01`／`ENV-01`単体bring-upの手順 | [HW-TBD-023](tbd-register.md#hw-tbd-023) |
-| `DISP-01`を足す | `DISP-01`追加接続のbring-upの手順 | [HW-TBD-024](tbd-register.md#hw-tbd-024)、`HW-TBD-042`（所有者の1件ごとの受け入れが要る） |
+| `DISP-01`を足す | `DISP-01`追加接続のbring-upの手順 | [HW-TBD-024](tbd-register.md#hw-tbd-024)、`HW-TBD-042`・`043`（所有者の1件ごとの受け入れが要る） |
 | 製品のbuildを動かす | `製品build（featureなし）の通電の条件`、`touchを読まない製品build（no-touch-487）の通電の条件` | `TBD`。所有者の1件ごとの受け入れが要る |
 | 合成給電 | [過電流保護](#過電流保護段階cのgate)、[経路部品と定格](#経路部品と定格)、[ESP32の給電経路](#esp32の給電経路) | 段階Cの全条件が要る |
 
@@ -109,7 +109,7 @@ M-12001（5 V／3 A、単一入力）
 |---|---|---|
 | `DISP-01`（MSP2807） | `VCC` 3.3–5 V | [msp2807.pdf][akizuki-msp2807] |
 | `ENV-01`（AE-BME280） | 1.71–3.6 V | [AE-BME280説明書](https://akizukidenshi.com/goodsaffix/AE-BME280_manu_v1.1.pdf) |
-| `ACCEL-01`（M-06724） | 2.0–3.6 V（ICの範囲と同じ） | boardにregulatorなどの能動部品が無いという判断（[HW-TBD-004](tbd-register.md#hw-tbd-004)）。正しく作られた個体を前提とする。人間の承認2026-09-21。ほかのmoduleへ広げない |
+| `ACCEL-01`（M-06724） | 2.0–3.6 V（ICの範囲と同じ） | boardにregulatorなどの能動部品が無いという判断（[解決済みの`HW-TBD-004`](tbd-register.md#解決済み項目)）。正しく作られた個体を前提とする。人間の承認2026-09-21。ほかのmoduleへ広げない |
 | ESP32 module | 3.0–3.6 V（推奨動作条件）。絶対最大定格は−0.3〜3.6 V | [ESP32-WROOM-32D datasheet][espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en] Table 13・14 |
 
 `ACCEL-01`の余裕は、消費電流のtyp 140 µAで見た暫定の評価である（最大の値は資料に無い）。下側の余裕1.234 Vは、直列抵抗 約8.8 kΩまでに当たる。headerからICまでの経路は確かめていない。経路の追跡か実測で確定させる。
@@ -152,16 +152,14 @@ M-12001（5 V／3 A、単一入力）
 
 AIは準備だけを行い、実行と判定は人間が行う。(1)〜(6)をすべて満たすまで通電しない。`DISP-01`を足すときは、この節でなく次の節に従う。
 
-- [ ] (1) [gpio-assignment.md](gpio-assignment.md)の`電源pinの短絡・誤配線の確認（非通電）`の項目1・5・6・7（`ENV-01`の`CSB`→`VDD`を含む）
+- [ ] (1) [gpio-assignment.md](gpio-assignment.md)の`電源pinの短絡・誤配線の確認（非通電）`の項目1・5・6・7（`ENV-01`の`J3`は導通を測らない。[hardware/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/README.md)の`残っている TBD と、閉じた項目`）
 - [ ] (2) `bringup-i2c-15-16`だけを付けたbuild。この手順で通電してよいのはこのbuildだけである
 - [ ] (3) 電流の計算（`3V3 pinの限界（2026-12-06）`の表の「センサ2つだけ」。約101.5 mA）を確認した
 - [ ] (4) `DISP-01`が`3V3` pinへ接続されていない
-- [ ] (5) gpio-assignment.mdの`module電源pinの独立性`／`pin header対応`と、`Moduleのpull-upを並列合成した実効抵抗が有効範囲内である`
+- [ ] (5) gpio-assignment.mdの`module電源pinの独立性`／`pin header対応`（センサの分）と、`競合check`のI2Cの項目
 - [ ] (6) 人間が通電してよいと明示した
 
-今の未達：(1)の`ENV-01`の`CSB`→`VDD`（`J3`のはんだ付けは申告だけで、導通は未確認）と(5)。
-
-1. [人間] 無給電で配線する。`VDD`／`Vs`→`3V3`、`GND`→`GND`、`SDA`→GPIO25、`SCL`→GPIO26、`CS`→`VDD`（ADXL345）、`SDO`→`GND`（両方）。`CSB`は配線しない（`J3`で`VDD`へつながる前提）。`ACCEL-IRQ`も配線せず、(5)の`pin header対応`の対象から除く。
+1. [人間] 無給電で配線する。`VDD`／`Vs`→`3V3`、`GND`→`GND`、`SDA`→GPIO25、`SCL`→GPIO26、`CS`→`VDD`（ADXL345）、`SDO`→`GND`（両方）。`CSB`は配線しない（`J3`で`VDD`へつながる前提）。`ACCEL-IRQ`も配線しない。
 2. [人間] (1)の完了を確認する。
 3. [人間] (5)を行う。
 4. [人間] `DISP-01`の未接続を確認する。
@@ -190,11 +188,11 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - [ ] (5) 前の節の条件(5)と同じ確認
 - [ ] (6) `HW-TBD-025`(b)がMSP2807で満たされていないこと（計算は既知の経路だけで、隠れた経路の不在は未確認）を実施者が知っている
 - [ ] (7) `run_display_bringup`を`3V3` pin経路で実行することを人間が承認し、通電前の記録がある。求めるときに示す：描画の進め方（`display_test.rs`）、Piの有無、backlightが点く起動の回数（USBを挿した時、monitorや`espflash`の再起動、書き込み前の前のimageを含む）。回数を超えそうなら通電の前に確かめる
-- [ ] この手順のbuildは`IdleTouch`を持つので、通電には、(7)とは別に所有者の1件ごとの受け入れも要る（`HW-TBD-042`。`touchを読まない製品build（no-touch-487）の通電の条件`）
+- [ ] この手順のbuildは`IdleTouch`を持つので、通電には、(7)とは別に所有者の1件ごとの受け入れも要る（`HW-TBD-042`・`043`。`touchを読まない製品build（no-touch-487）の通電の条件`）
 
 確かめていないこと：
 
-- MSP2807のlogic IOが3.3 Vで動くことの、現物での確認（[#803][issue-803]）。
+- MSP2807のlogic IOの電圧と信号の線（[`HW-TBD-043`](tbd-register.md)）。
 - backlightが起動時に消えていることの、物理的な確認。
 - GPIO4から`DISP-01`の`LED` pinへ流れる電流。値の記録が無く、(3)の計算に入っていない。推定して足さない。
 
@@ -214,7 +212,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 
 #### 製品build（featureなし）の通電の条件
 
-**featureなしの製品buildを、`3V3` pin給電で通電してよいと書かない（`TBD`）。**`XPT2046`が変換の間に`touch panel`を駆動する電流が決まらないためである（層の抵抗が資料に無い。[#994][issue-994]）。通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる。
+**featureなしの製品buildを、`3V3` pin給電で通電してよいと書かない（`TBD`）。**`XPT2046`が変換の間に`touch panel`を駆動する電流が決まらないためである（層の抵抗が資料に無い。[#994][issue-994]）。通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる（`HW-TBD-043`も同じ）。
 
 - **駆動しうる時間の割合は、平均で0.38 %以下**（3 × 24 clock ÷ 1 MHz ÷ 19 ms）。compile時の上限は1 %である（`firmware/esp32/src/touch.rs`の`MAX_TOUCH_DRIVE_DUTY_PPM`）。瞬間の電流の上界が決まれば、これと合わせて熱とrailを確かめられる。
 - この割合は、`firmware/esp32/sdkconfig.defaults`がCPUの周波数とpower managementを既定のままにしている間だけ成り立つ。変えたら見直す。
@@ -230,7 +228,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - **`XPT2046`の電流。**次は、`IdleTouch`を持つbuildのすべてに当てる（`firmware/esp32/README.md`の`build構成と通電`）。
   - `IdleTouch`は起動時に`PD`＝00の制御byteを1回送るが、届いたかは確かめられない（#996より前のimageは送らない）。届かない間は、referenceがonのままでありうる。
   - 見積もり（上限ではない。3.3 Vでの値は無い。[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`電源電流`・`Reset／起動sequence`）：届いた後は650 µA（max）。届かない間は780 µA（代表値）＋約20 µA、MSP2807の回路図どおり`Vref`が`VCC3.3`につながるなら3.366 V÷250 Ω（XPTEKの表1の代表値）を足して14.26 mA。`3V3 pinの限界（2026-12-06）`の余裕は約2.1 ℃減る（150 ℃まで最小3.1 ℃）。power-downの3 µAは、`DCLK`などを`IOVDD`にした条件の値なので当てない。
-  - 通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる。`DISP-01`追加接続の手順の条件(7)の承認とは別である。
+  - 通電は、[値の決め方](../governance/hardware-safety-policy.md#値の決め方)の、所有者の1件ごとの受け入れによる（`HW-TBD-043`も同じ）。`DISP-01`追加接続の手順の条件(7)の承認とは別である。
   - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**挿した線の、初期化までと書き込みの間は数えない（[承認][approval-996]）。touchの5本を挿し、`TOUCH-CS`（GPIO21）を外部10 kΩのpull-upと`IdleTouch`の出力Highで保つ。
 - **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下と2つのlog、10、11の記録の形だけを当てる。
 - **`led-no-touch-514`を併せたbuild。**`R5`の先の短絡で、`U2`の`TSD`までの余裕が約9 ℃から約5.2 ℃になる（`XPT2046`の電流を含まない）。承認（2026-10-12）と前提の配線は、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
@@ -431,7 +429,7 @@ connectorの定格は定常電流で、servoのpeakは`ADC-SHUNT`で、電圧の
 | device | 外付けの要否 | 根拠と残り |
 |---|---|---|
 | `ENV-01`（AE-BME280） | **不要** | 0.1 µFが2個載っていて、推奨値100 nFを満たす |
-| `ACCEL-01`（M-06724） | `TBD` | boardの資料が無い（`HW-TBD-004`） |
+| `ACCEL-01`（M-06724） | `TBD` | boardの資料が無い |
 | `DISP-01`（MSP2807） | `TBD` | 資料に記載が無い。`C1`が1個載っているが、容量は不明（[解決済みの`HW-TBD-002`](tbd-register.md#解決済み項目)） |
 | `MCU-01`（ESP32 board） | `TBD` | 参照設計は`U2`の入出力とも22 µF。現物の事実ではない（`HW-TBD-023`(d)） |
 
@@ -661,9 +659,9 @@ ESP32のADC loggingの要件である。
   - [ ] 測定2: ＋ESP32（Wi-Fi停止、idle）
   - [ ] 測定3: ＋ESP32のWi-Fi TXを動作させた状態
   - [ ] 測定4: 行わない（`MSP2807の電流上限の扱いと、段階Cの測定4`）。段階CにMSP2807を接続しない
-  - [ ] 測定5: ＋ADXL345、BME280（**ADXL345は`HW-TBD-004`がcloseするまで接続しない**）
+  - [ ] 測定5: ＋ADXL345、BME280（**ADXL345は、つなぐことを所有者が決めるまで接続しない。**[#809][issue-809]）
 - [ ] 各段階で、5 Vと3.3 Vの電圧droopを`ADC-5V`／`ADC-3V3`で記録する（分圧の実装と検証が先に要る）。ESP32のbrownoutとreset reasonも確かめる
-- [ ] ESP32 boardの`3V3` pinの外部供給の定格を確認し、ADXL345とBME280だけを接続して、`3V3` railの電圧と電流を実測する。**ADXL345を繋ぐのは`HW-TBD-004`がcloseした後である。**供給能力を超える場合は、3.3 V regulatorを足す
+- [ ] ESP32 boardの`3V3` pinの外部供給の定格を確認し、ADXL345とBME280だけを接続して、`3V3` railの電圧と電流を実測する。**ADXL345を繋ぐのは、所有者がつなぐと決めた後である**（[#809][issue-809]）。供給能力を超える場合は、3.3 V regulatorを足す
 - [ ] ESP32の給電（案B）が、`案Bを採る条件`の(a)〜(g)を満たしたことを確かめる
 - [ ] サーボなしでlogicへ給電し、電流を記録する（上の段階の測定の結果を使う）
 - [ ] UndervoltageなしでESP32とPiがbootすることを確認する

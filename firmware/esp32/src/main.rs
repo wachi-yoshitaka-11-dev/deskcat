@@ -473,11 +473,9 @@ type BusTouch = IdleTouch;
 ///
 /// `SDO`／`ALT ADDRESS`をGNDへ配線すると`0x53`になる
 /// （[`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)
-/// の`Accelerometer`節`ICの値`表の`I2Cアドレスの選択方式`行。**ただしどちらになるかはmodule board上の実装で決まり、現物確認まで確定しない**
-/// （[`HW-TBD-004`](../../../docs/hardware/tbd-register.md)）。この定数は`SDO`→GND前提の値である）。
+/// の`Accelerometer`節`ICの値`表の`I2Cアドレスの選択方式`行）。
 /// **`EXP-015`は、この配線でこのaddress（`0x53`）にDevice ID `0xE5`（期待値と同じ値）の読み出しを得た記録である**
-/// （記録は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>が正本であり、ここへ再掲しない。
-/// **台帳（`HW-TBD-004`）の状態は、このdocでは更新していない**）。
+/// （記録は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>が正本であり、ここへ再掲しない）。
 /// addressは一般値で開始してよい側であり
 /// （[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
 /// `I2C addressの選択`節「addressは一般値で開始してよい側である」（節が無くなる前のhardware-safety-policy.mdの
@@ -504,9 +502,8 @@ const ENV_I2C_ADDRESS: u8 = 0x76;
 /// [`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
 /// `初回bring-upのmode決定`節「2026-09-06に、初回bring-upで採るmodeをStandard-mode（100 kHz）と決定した」。
 /// 同節が根拠（実効pull-up 約2.42 kΩは規定`Cb`上限でもStandard-modeの
-/// rise time制約を満たす。Fast-modeは成立しない）。**ただし同節が明記するとおり、
-/// 「rise timeの制約に余裕がある」ことと「実効抵抗がStandard-modeの規定範囲内にあることの
-/// 確認」は別であり、この定数は後者を確かめない**（同文書の受け入れchecklist項目）。
+/// rise time制約を満たす。Fast-modeは成立しない）。**`Cb`は測っておらず、実効抵抗が
+/// 規定の範囲内にあるとは確かめていない。**
 const I2C_BAUDRATE_HZ: u32 = 100_000;
 
 /// `ResetReason` を Protocol の語彙（snake_case）へ写す。
@@ -1837,19 +1834,7 @@ struct I2cBringup {
 /// **したがってこの関数の読み出しが失敗（`Err`）しても、原因をdriverやbus配線に限らない。**
 /// 上に挙げた`CS`の配線要求が満たされていない場合がありうる。`J3`についても、はんだ付け済みという記述は
 /// ユーザーの申告であって測定で確かめられておらず、**付いていない場合と、付いていても
-/// 品質に問題がある場合の両方が残る。**下記のbus配線側の未完了も併せて見る。
-///
-/// **bus配線の確認も残っている。**`ACCEL-SDA`／`ACCEL-SCL`の外部pull-upは
-/// breadboardへ実装済みだが（`docs/hardware/gpio-assignment.md`の`競合check`節の
-/// 受け入れchecklist「すべての外部pull-upが3.3Vへ接続され」の項目、2026-09-07）、
-/// I2C実効pull-upが有効範囲内であることの確認（`Cb`未測定）と、ESP32電源投入前に
-/// 外部moduleがpinを駆動していないことの非通電導通checkは済んでいない
-/// （同文書冒頭の項目一覧、(3)・(5)）。**したがってこの関数を
-/// 実機で動かす前に、これらの現物確認が要る。**
-/// **ただし、これらの確認の前に通電した記録がある。**[EXP-015](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)は、両moduleを
-/// GPIO25／GPIO26・`3V3`・`GND`へ配線して通電したと書いている。上の確認は、未通電の現物の話ではなく、残っている確認である。同記録は、`module電源pinの独立性`／
-/// `pin header対応`の確認（`docs/hardware/power-budget.md`の`ACCEL-01／ENV-01単体bring-upの手順`の
-/// 条件(5)(a)）が未達のまま、`Cb`が未測定のまま通電したと書いている。
+/// 品質に問題がある場合の両方が残る。**
 ///
 /// 生byteの解釈は、この前提込みでlogを読む人間の判断とする。
 ///
