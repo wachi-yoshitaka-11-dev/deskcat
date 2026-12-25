@@ -1665,6 +1665,39 @@ fn with_values_a_touch_sends_one_play_motion_built_from_them() {
     assert!(play_motions(&t.sent()).is_empty());
 }
 
+/// 断られても終了せず、次の撫でで新しい`id`の`play_motion`を送る。断られた要求は送り直さない。
+#[test]
+fn a_rejected_play_motion_neither_ends_the_process_nor_stops_later_motions() {
+    for code in ErrorCode::ALL {
+        // `stale_session`での終了は、送り始める前に足す（`motion.rs`の「値を入れる前に」）。
+        if code == ErrorCode::StaleSession {
+            continue;
+        }
+        let (mut d, mut t) =
+            established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+        let _ = t.sent();
+
+        let sent = touch(&mut d, &mut t);
+        let first = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+        let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+        t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 5);
+        t.feed(rejected(first, code), ESP_SID, 6);
+        assert_eq!(run(&mut d, &mut t, 200), Step::Continue, "{code:?}");
+        assert!(play_motions(&t.sent()).is_empty(), "{code:?}: 送り直さない");
+
+        t.feed(
+            Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+            ESP_SID,
+            7,
+        );
+        assert_eq!(run(&mut d, &mut t, 60_000), Step::Continue, "{code:?}");
+        let second = find_id(&t.sent(), |m| matches!(m, Message::PlayMotion(_)))
+            .expect("断られた後も、次の撫でで送る");
+        assert!(second > first, "{code:?}: 新しいidで送る");
+        assert_eq!(d.counters().motions_sent, 2, "{code:?}");
+    }
+}
+
 #[test]
 fn the_play_motion_is_encoded_as_the_section_5_3_shape() {
     let (mut d, mut t) =
@@ -1774,6 +1807,61 @@ fn with_values_a_shaken_event_sends_one_play_motion_and_the_same_expression() {
     assert_eq!(expressions(&sent), [ExpressionName::Dizzy]);
     assert_eq!(d.counters().motions_sent, 1);
     assert_eq!(d.counters().motions_not_sent, 0);
+}
+
+/// 撫でて始まった首振りの振動も、揺れと読んで次の首振りを送らない。
+#[test]
+fn a_shake_after_a_sent_motion_is_ignored_until_the_settle_time_ends() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+    assert_eq!(play_motions(&touch(&mut d, &mut t)).len(), 1);
+
+    // ESP32が預かって遅れて始めた首振りの振動。
+    t.feed(Message::Shaken, ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms - 1), Step::Continue);
+    assert_eq!(play_motions(&t.sent()), []);
+    assert_eq!(d.counters().motions_sent, 1);
+
+    t.feed(Message::Shaken, ESP_SID, 6);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1);
+}
+
+/// 断られたことはPiに分からないので、首が動かなくても、送った首振りの分の揺れは無視する。
+#[test]
+fn a_rejected_play_motion_still_hides_shakes_for_the_settle_time() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+    let id = find_id(&touch(&mut d, &mut t), |m| {
+        matches!(m, Message::PlayMotion(_))
+    })
+    .expect("送った");
+    t.feed(rejected(id, ErrorCode::HardwareUnavailable), ESP_SID, 5);
+
+    t.feed(Message::Shaken, ESP_SID, 6);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms - 1), Step::Continue);
+    assert_eq!(play_motions(&t.sent()), []);
+
+    t.feed(Message::Shaken, ESP_SID, 7);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1);
+}
+
+/// 値が未決の今の製品は送らないので、揺れを無視する時間が始まらない。
+#[test]
+fn an_unsent_motion_does_not_hide_the_next_shake() {
+    assert_eq!(MOTION_CONFIG, None);
+    let (mut d, mut t) = with_companion(Some(4_000), 12);
+    let _ = t.sent();
+    t.feed(Message::Shaken, ESP_SID, 4);
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    t.feed(Message::Shaken, ESP_SID, 5);
+    let next = 100 + CompanionConfig::MVP.shake_cooldown_ms;
+    assert_eq!(run(&mut d, &mut t, next), Step::Continue);
+    assert_eq!(d.counters().motions_not_sent, 2);
+    assert_eq!(d.counters().motions_sent, 0);
 }
 
 #[test]

@@ -155,8 +155,8 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | UART-RX | Firmware flashing。applicationがstdin（UART0）を読むbuildは`firmware/esp32/src/console.rs`のmodule docが持つ | Input | GPIO3（固定） | 変更不可 | 同上 | 同上 |
 | PI-UART-TX | SBC-01（PiのGPIO15＝header pin 10、`RXD`） | Output | GPIO13（`MTCK`） | 外部pullは付けない（5項目に効かない。初期化前の不正なbyteは改行境界で再同期する前提で、**初期化時のglitchそのものは確かめていない**。[protocol](../protocol/esp32-pi-protocol.md)の「Transport」） | UART1。115200 8N1（候補） | 接続は[信号線をつないでよい条件](#信号線をつないでよい条件)に従う。reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpd`（`IO_MUX`）。**resetからUART driverの初期化までの区間（ROM／2nd-stage bootloader）の状態は、一次資料でも実機でも確かめていない。**`MTCK`・`MTMS`を使うため、JTAG debugは使えない。**Pi linkを持つbuild（既定buildを含む）は、起動のたびにこのpinをTXとして駆動する。** |
 | PI-UART-RX | SBC-01（PiのGPIO14＝header pin 8、`TXD`） | Input | GPIO14（`MTMS`） | 外部pullは付けない（同上） | 同上 | 接続の条件は同上。reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpu`。driverの初期化までの区間は同上。何もつないでいない台ではidleのHighに保たれる見込みである（sourceから導いたもので、実機では確かめていない）。**ESP32の電源が切れているときにPiの送信線がHighだと、ESP32の入力の上限（VDD＋0.3 V）を超える。**対策と弱点は`HW-TBD-036` |
-| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down `10 kΩ` | GPIO | 通信状態の表示。直列に330 Ωを入れる（[回路案](led-514-demo.md)）。Strapping pin。bootloader期間の全波形は未確認、起動時の電位の実測は未実施。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
-| LED-REACT | LED-REACT-01（赤） | Output（Highで点灯） | GPIO5（J3-10） | 外部pull-down `10 kΩ` | GPIO | 猫の反応の表示。330 Ω、Strapping pin、駆動するbuildは同上。bootloader期間の全波形は未確認、起動時の電位の実測は未実施 |
+| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down `10 kΩ` | GPIO | 通信状態の表示。直列に330 Ωを入れる（[回路案](led-514-demo.md)）。Strapping pin。リセット中の電位は0（`EXP-072`）。解除からfirmwareの設定までは未確認。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
+| LED-REACT | LED-REACT-01（赤） | Output（Highで点灯） | GPIO5（J3-10） | 外部pull-down `10 kΩ` | GPIO | 猫の反応の表示。330 Ω、Strapping pin、起動時の電位、駆動するbuildは同上 |
 
 ## Pi–ESP32間のtransport（GPIO UART、2026-09-28に変更）
 
@@ -211,8 +211,8 @@ hostへは`--port /dev/serial0`を渡す（既定値は無い）。
    #13の受け入れ条件6と、#21のデモと#23の実機確認の試験は、`power-budget.md`の`DISP-01`追加接続のbring-upの手順の条件(3)(a)の、Piをつなぐ場合の扱いに従う。**常時接続する製品の構成として使える段階ではない。**理由は`firmware/esp32/src/console.rs`のmodule docが持つ。hostは上の`Pi側の設定`を済ませたPiで`/dev/serial0`を開く（実portでのopenは、hostの側でもまだ確かめていない。`apps/deskcatd/src/serial/README.md`）。
 4. 初回の接続と通電は、人間が監視する。baud 115200で直列抵抗を入れたまま通信できるかも、初回の接続で確かめる。
 5. **PiとESP32は別々に給電し、GNDを共通にする**（ESP32はPCのUSB、Piは段階Aのadapter。[power-budget.md](power-budget.md)の`ESP32の給電経路`節の`検証の構成`）。**ESP32をPiのUSB OTGから給電した状態では、信号線をつながない。**給電の構成はユーザーの決定である（[#446の決定][issue-446-c5863027108]、[別電源接続の安全][issue-446-c5863142360]）。後半の一文（USB OTG給電ではつながない）は、決定の「別電源にする」から導いたものである。
-6. **通電の前に、GNDの線と、UARTの2本の線のPiのheader側の端を確かめる。**方法と記録は[power-budget.md](power-budget.md)の`通電前の配線確認手順`の`確認の方法`の1、3、4、5による（1は、ESP32のUSBも抜いた状態で始める）。
-   - GNDの線：Piのheaderの、線を挿していない別のGNDのpinと、ESP32 boardの、線を挿していない別のGNDのpinの間を、`MEAS-03`の`2000Ω` rangeで測る。確認の方法3(ii)の自己確認も同じrangeで行う。開放側の値として、GNDの線を挿す前に同じ2点間を読み、記録する。プローブを当てた瞬間の値だけで判定せず、数秒間読みを見る。**読みが、3(ii)の短絡の表示と同じ程度のまま変わらない場合を導通側として合格とする。**それ以外は通電しない
+6. **通電の前に、GNDの線と、UARTの2本の線のPiのheader側の端を確かめる。**方法と記録は[power-budget.md](power-budget.md)の`通電前の配線確認手順`の`確認の方法`の1、3(i)(ii)、4による（1は、ESP32のUSBも抜いた状態で始める。4の開放側の値は要らない）。
+   - GNDの線：挿した後に、Piのheaderの、線を挿していない別のGNDのpinと、ESP32 boardの、線を挿していない別のGNDのpinの間を、`MEAS-03`の`2000Ω` rangeで1回測る。GND どうしを読むので、電源を全部抜いてあれば、3(i) の 0 V は電圧で読まなくてよい。3(ii)の自己確認も同じrangeで行う。**読みが、3(ii)の短絡の表示と同じ程度で落ち着けば合格とする。**それ以外は通電しない
    - UARTの2本：Piのheader側の端が上の表の`物理接続`のpinに挿さっていることと、条件1の4.7 kΩが入っていることを、目で確かめる。ESP32側の端は、条件2でつなぐ前に、挿す先が`物理接続`のpinであることを目で確かめる
    - pinの位置は、Piは上で引いたRaspberry Pi公式文書「GPIO」（`gpio-on-raspberry-pi.adoc`）のpinout図、ESP32 boardは[Board識別情報](#board識別情報)の`公式回路図revision`の並びで確かめる。ここへ写さない
    - 条件2の抜き差しは、Piのheader側の端では行わない。確かめた後に、GNDの線のどちらかの端、またはUARTの線のPiのheader側の端を抜き差ししたら、この確認をやり直す

@@ -90,7 +90,7 @@
 //! **Task Watchdog Timer の timeout は ESP-IDF の既定値のままである。**`sdkconfig.defaults` が足した watchdog の項目は
 //! `CONFIG_ESP_TASK_WDT_PANIC=y` だけである（
 //! 発火したら警告で止めず panic して reset する）。**全ての build が同じ `sdkconfig` を使うので、この設定は全 build に効く**
-//! （製品 build を含む）。登録するのは idle task（既定。両 core）と、main task である。
+//! （製品 build を含む）。登録するのは idle task（既定。両 core）と、main task と、servo を動かすときの首の thread（`crate::servo_task`）である。
 //! **main task を登録する build は、`bench-servo-calib-18`、`bench-wdt-711`（servo に触れない）、そして製品 build
 //! （`deskcat_product_mode`。既定、`no-touch-487`、`led-no-touch-514`、`link-gap-20`、`debug-motion-19`。servo は駆動しない）である**
 //! （`crate::task_wdt`）。製品 build は、初期化の後・servo の経路を作る前に登録し、
@@ -367,6 +367,8 @@ mod servo;
 #[cfg(feature = "bench-servo-calib-18")]
 mod servo_calib;
 mod servo_path;
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
+mod servo_task;
 mod spi_port;
 mod tap;
 #[cfg(any(
@@ -454,8 +456,8 @@ use crate::touch::TouchSampler;
 use crate::touch_lcd::TouchLcd;
 #[cfg(deskcat_reads_touch)]
 use deskcat_core::protocol::HeadTouched;
+#[cfg(any(feature = "tap-21", deskcat_product_mode))]
 use deskcat_core::protocol::Message;
-use deskcat_core::safety::Touch;
 
 /// `run_display_bringup`がLCDと同じbusに足すtouchの型。製品buildは撫でを判定し、LCDを描く試験buildは読まない（`crate::touch`）。
 #[cfg(deskcat_reads_touch)]
@@ -913,13 +915,14 @@ fn main() {
     #[cfg(deskcat_product_mode)]
     let mut product_wdt = task_wdt::ProductWatchdog::register(&mut twdt, peripherals.twdt);
 
-    // servoの経路。製品build以外は持たない。
+    // servoの経路と、それを動かすthread（`crate::servo_task`）。製品build以外は持たない。
     #[cfg(deskcat_product_mode)]
-    let servo = servo_path::product(servo_off, product_wdt.servo_permit());
+    let servo =
+        servo_task::ServoTask::start(servo_off, product_wdt.take_servo_permit(), health.clock());
     #[cfg(not(deskcat_product_mode))]
     let servo = None;
     // Pi→ESP32方向の受信を振り分ける（`crate::pi_link`）。
-    let mut pi_link = PiLink::new(servo, health.uptime_ms());
+    let mut pi_link = PiLink::new(servo);
     // debug consoleの読み取り（`crate::debug_motion`。`debug-motion-19`付きのbuildだけ）。
     #[cfg(feature = "debug-motion-19")]
     let debug_console = debug_motion::DebugConsole::start();
@@ -931,28 +934,11 @@ fn main() {
         #[cfg(deskcat_product_mode)]
         product_wdt.feed();
         let now = health.uptime_ms();
-        // ここで使う接触は、前の周に読んだ値である。touchを読まないbuildと、touchを作れなかったときは「分からない」とし、首を動かさない。
-        #[cfg(deskcat_reads_touch)]
-        let (touch, touch_read_at_ms) = bus_touch
-            .as_ref()
-            .map_or((Touch::Unknown, now), |detector| {
-                (detector.touch(), detector.last_read_at_ms())
-            });
-        #[cfg(not(deskcat_reads_touch))]
-        let (touch, touch_read_at_ms) = (Touch::Unknown, now);
-        let servo_fault = pi_link.check_link(now, touch, touch_read_at_ms);
-        // 制御周期の期限が来たときだけ`tick`する。`LimitedServo`が無い間は何もしない（`PiLink::tick_servo`）。
-        pi_link.tick_servo(now);
-        // 知らせは`tick_servo`の後に送る。送信は送信bufferが空くまで待つので、先に送ると、この周に期限が来ている`stop`の試し直しが遅れる
-        // （期限がまだの周では、送信が待った分だけ遅れうる）。
-        // 首が動き始めるにはPi sessionが要り、一度確立したsessionは消えないので、知らせがあるときsessionは必ずある。
-        if let Some(fault) = servo_fault {
-            pi_link::send_event(
-                Message::ServoFault(fault),
-                &mut boot_session,
-                &health,
-                &mut uart,
-            );
+        // 首のthreadで起きたことをlogへ出し、時間の上限に達していればPiへ知らせる。止める処理は済んでいる。
+        // 首が動き始めるにはPi sessionが要り、一度確立したsessionは消えないので、知らせがあるときsessionは必ずある
+        // （入れ替わっていれば、前のsessionの動きの知らせも、今のsessionへ送る）。
+        for fault in pi_link.take_servo_faults() {
+            pi_link::send_event(fault, &mut boot_session, &health, &mut uart);
         }
         // debug consoleの行を、Pi由来と同じ`MotionDispatch`へ渡す（`PiLink::on_debug_line`）。
         // 入力が続いても、1周の件数を限って餌付けへ戻る。残りはqueueに残る。
@@ -1096,9 +1082,10 @@ fn main() {
         // 製品buildでtouchを1 sample読み、撫でと判定して送ってよいときだけ`head_touched`を送る（`crate::touch::StrokeDetector`）。
         #[cfg(deskcat_reads_touch)]
         if let Some(detector) = bus_touch.as_mut() {
-            if let Some(duration_ms) =
-                detector.poll(health.uptime_ms(), pi_link.session_established())
-            {
+            let stroke = detector.poll(health.uptime_ms(), pi_link.session_established());
+            // 送信を待つ前に、首のthreadへ伝える。
+            pi_link.note_touch(detector.touch(), detector.last_read_at_ms());
+            if let Some(duration_ms) = stroke {
                 pi_link::send_event(
                     Message::HeadTouched(HeadTouched { duration_ms }),
                     &mut boot_session,
@@ -1106,7 +1093,6 @@ fn main() {
                     &mut uart,
                 );
             }
-            pi_link.note_touch(detector.touch(), detector.last_read_at_ms());
         }
 
         // 製品buildで`ENV-01`の測定を1段進め、sessionが確立していれば、測れた`environment`を送る（`crate::env_report`）。
@@ -1155,15 +1141,9 @@ fn main() {
         }
 
         // 期限を積み直した後の時刻で残りを測る。log の所要時間を待ち時間から差し引く。
+        // 期限を足す所が1つも無い試験buildがある。
+        #[allow(unused_mut)]
         let mut until = next_heartbeat.min(next_snapshot);
-        // `tick`の期限（制御周期）。待ちはこの下のUART read timeoutで行い、blockingしない。
-        if let Some(deadline) = pi_link.next_servo_deadline_ms() {
-            until = until.min(deadline);
-        }
-        // Piからの受信が途切れたと判定する時刻。
-        if let Some(deadline) = pi_link.next_link_deadline_ms() {
-            until = until.min(deadline);
-        }
         #[cfg(feature = "bringup-display-13")]
         if let Some(bringup) = &display {
             until = until.min(bringup.next_deadline_ms(health.uptime_ms()));

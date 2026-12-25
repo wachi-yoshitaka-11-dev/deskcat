@@ -12,8 +12,13 @@
 //! # 範囲
 //!
 //! この変換は、firmwareの検査の**代わりではない**。受理する名前、上限、速度・角度・加速度、
-//! 単位時間あたりの受理数は、ESP32が強制する（仕様の「`play_motion`」）。ここで見るのは、Pi側が
+//! 動きの後の休みは、ESP32が強制する（仕様の「`play_motion`」）。ここで見るのは、Pi側が
 //! 意味の決まっていない値を送らないための前段だけである。
+//!
+//! # 断られたとき
+//!
+//! `stale_session`のほかは、どのcodeで断られても（`hardware_unavailable`を含む）、processを終えず、送り直さず、次の意図は新しい`id`で送る。
+//! 1回の断りで以後の首振りをやめない。`tests/daemon.rs`の`a_rejected_play_motion_*`が固定する。
 //!
 //! # 値を入れる前に
 //!
@@ -23,6 +28,8 @@
 //!   **今は`play_motion`を追跡しないため、再送もしない。**
 //! - 送った`play_motion`への正常なACKは、今のままでは相関できず`UnmatchedAck`（仕様の「Acknowledgement」の本物の
 //!   不一致）に数えられる。ACKの相関と、counterの分類を直す。
+//! - 断られた理由のcodeを、logに出す（今は`UnmatchedAck`とだけ出る）。
+//! - 首振りの長さが決まったら、揺れを無視する時間（`domain`の`companion.rs`の`motion_settle_ms`）を見直す。
 //! - 特権的な動作（サーボ）を繋ぐ前の条件として、送り手の認証の境界と、繰り返し届くeventの扱いを
 //!   決める（`daemon`のmodule docの「認証の境界」）。
 //! - `same_kind_cooldown_ms`が安全要件の5項目に効くかを、やり直して判定する
