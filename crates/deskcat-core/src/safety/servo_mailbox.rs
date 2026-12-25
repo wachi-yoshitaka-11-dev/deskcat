@@ -137,10 +137,11 @@ impl ServoMailbox {
     }
 
     /// 接触の読みを伝える。首のthreadが受け取る前に「触れていない」で上書きされても、触れたことは残る。
+    /// 「分からない」は、後の「触れた」でも上書きしない。預かった列を捨てるためである。
     pub fn note_touch(&mut self, touch: Touch, read_at_ms: u64) {
         self.inbox.touch = touch;
         self.inbox.touch_read_at_ms = read_at_ms;
-        if touch != Touch::Clear {
+        if touch != Touch::Clear && self.inbox.unseen_touch != Some(Touch::Unknown) {
             self.inbox.unseen_touch = Some(touch);
         }
     }

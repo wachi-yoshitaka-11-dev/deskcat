@@ -2045,3 +2045,121 @@ fn waiting_ends_with_the_answer_or_at_the_limit() {
         assert_eq!((answer.is_some(), now.get() - 1000), (expected, waited));
     }
 }
+
+/// 答えを渡せないうちに動きが終わっても、出力の前に取り消した指令は、始めたうちに数えない。
+#[test]
+fn a_command_that_ended_before_its_reply_does_not_count_as_started() {
+    for (now, touch, reason) in [
+        (1110, Touch::Touched, RunEnd::Touched),
+        (1200, Touch::Clear, RunEnd::TimeLimit),
+    ] {
+        // 取り消しの後に入れ替わる場合と、取り消しと同じ周に入れ替わる場合。
+        for withdraws_first in [true, false] {
+            let mut port = FakePort::new();
+            let mut task = Task::ready(&mut port);
+            let ticket = task.post();
+            let take_only = TakeOnly {
+                shared: &task.shared,
+                uses: Cell::new(0),
+            };
+            let _ = task.control.cycle(&take_only, || 1100, true);
+            task.main().note_touch(touch, now);
+            let take_only = TakeOnly {
+                shared: &task.shared,
+                uses: Cell::new(0),
+            };
+            let report = task.control.cycle(&take_only, || now, true);
+            assert_eq!(report.ended.map(|end| end.reason), Some(reason));
+            assert_eq!(task.main().give_up(ticket), None);
+            if withdraws_first {
+                assert!(!task.cycle(now + 5).has_news());
+                assert_eq!(task.cycle(now + 6).withdrawn, Some(Ok(())));
+            }
+            task.main().begin_session(true);
+            for now in (now + 10..1700).step_by(10) {
+                task.main().note_touch(Touch::Clear, now);
+                assert_eq!(task.cycle(now).session, None);
+            }
+            assert_eq!(task.request(1700), Some(Ok(())));
+            assert_eq!(port.ticks, 0);
+        }
+    }
+}
+
+/// 後の指令を取り消しても、先に受けた動きは、出力の前に終わっていても、始めたうちに数えたままにする。
+#[test]
+fn withdrawing_a_later_command_keeps_an_earlier_motion_counted() {
+    for is_held in [false, true] {
+        let mut port = FakePort::new();
+        let mut runner = ready(&mut port);
+        assert_eq!(runner.admit(&point(5.0)), Ok(()));
+        assert!(end_with(&mut runner, 1010, Touch::Touched).is_some());
+        rest(&mut runner, 1020);
+        if is_held {
+            assert_eq!(runner.poll_now(1330, Touch::Touched), None);
+        }
+        assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+        assert_eq!(runner.is_holding(), is_held);
+        assert_eq!(runner.withdraw(), Ok(()));
+        assert!(runner.has_started());
+    }
+}
+
+/// 首の側が受け取る前に「分からない」の後で触れても、「分からない」として扱い、預かった列を捨てる。
+#[test]
+fn an_unknown_read_before_a_touch_still_drops_the_held_plan() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    task.main().note_touch(Touch::Touched, 1100);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    task.main().note_touch(Touch::Unknown, 1102);
+    task.main().note_touch(Touch::Touched, 1104);
+    let report = task.cycle(1110);
+    assert_eq!(report.held, Some(HeldEvent::TouchUnknown));
+    assert_eq!(report.counts.held_discards, 1);
+    for now in (1120..1300).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news(), "now={now}");
+    }
+    // 1回だけ効く。次の列は受け、触れたら触れたとして止める。
+    assert_eq!(task.request(1300), Some(Ok(())));
+    task.main().note_touch(Touch::Touched, 1304);
+    let ended = task.cycle(1310).ended.expect("it must stop");
+    assert_eq!(ended.reason, RunEnd::Touched);
+    assert_eq!(port.ticks, 0);
+}
+
+/// 新しいsessionの受信の時刻だけが先に見えると、前のsessionの列が始まる。入れ替わりと一緒に渡せば、始めずに捨てる。
+#[test]
+fn a_new_session_is_handed_over_together_with_its_receive_time() {
+    for is_together in [false, true] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        task.main().note_rx(1100);
+        task.main().note_touch(Touch::Touched, 1100);
+        assert_eq!(task.request(1100), Some(Ok(())));
+        for now in (1110..1450).step_by(10) {
+            task.main().note_touch(Touch::Touched, now);
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        for now in (1450..1500).step_by(10) {
+            task.main().note_touch(Touch::Clear, now);
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        // 前のsessionの受信からは、途切れの時間が過ぎている。
+        task.main().note_touch(Touch::Clear, 1500);
+        if is_together {
+            task.main().begin_session(true);
+        }
+        task.main().note_rx(1500);
+        let report = task.cycle(1500);
+        assert_eq!(report.link_lost, None);
+        if is_together {
+            let change = report.session.expect("the held plan is dropped");
+            assert_eq!((change.discarded, change.stop), (true, None));
+            assert_eq!(report.held, None);
+        } else {
+            assert_eq!(report.held, Some(HeldEvent::Started));
+        }
+    }
+}

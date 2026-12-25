@@ -141,10 +141,14 @@ impl ServoTask {
         }
     }
 
-    /// 新しいPi sessionの確立を伝える。待たない（[`ServoTask::wait_session_done`]）。
-    pub fn begin_session(&self, is_replaced: bool) {
+    /// 新しいPi sessionの確立と、その`hello`を受信した時刻を伝える。待たない（[`ServoTask::wait_session_done`]）。
+    ///
+    /// 1回借りる間に両方を渡す。時刻だけが先に見えると、首のthreadが前のsessionの列を始めうる。
+    pub fn begin_session(&self, is_replaced: bool, now_ms: u64) {
         if let Some(link) = &self.link {
-            link.mailbox.lock().begin_session(is_replaced);
+            let mut mailbox = link.mailbox.lock();
+            mailbox.begin_session(is_replaced);
+            mailbox.note_rx(now_ms);
         }
     }
 

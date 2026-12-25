@@ -359,6 +359,19 @@ impl PiLink {
                     self.restart_rx_gap();
                     self.session_epoch = self.session_epoch.wrapping_add(1);
                 }
+                // 新しいPi sessionの確立は、旧sessionの最大の`id`を戻す唯一の経路である。
+                // 別のsessionを置き換え、出力の口が一度でもmotionを始めていたときは、ACKを返す前にservoも止める。
+                let established = match handled.outcome {
+                    HelloOutcome::Established { replaced, .. } => Some(replaced),
+                    _ => None,
+                };
+                if let Some(replaced) = established {
+                    // 旧sessionの最大の`id`を戻し、首のthreadに入れ替わりを伝える（要れば止める）。下の`note_rx`より先に行う。
+                    self.motion_dispatch.on_new_session();
+                    if let Some(servo) = self.servo.as_ref() {
+                        servo.begin_session(replaced.is_some(), now_ms);
+                    }
+                }
                 if self.pi.pi_sid() == Some(sid) {
                     self.note_rx(now_ms);
                     // 上で数えたframeを二重に数えない。確立で基準を戻した場合は、このframeを新しい基準にする。
@@ -373,19 +386,6 @@ impl PiLink {
                     hello.reason,
                     handled.outcome
                 );
-                // 新しいPi sessionの確立は、旧sessionの最大の`id`を戻す唯一の経路である。
-                // 別のsessionを置き換え、出力の口が一度でもmotionを始めていたときは、ACKを返す前にservoも止める。
-                let established = match handled.outcome {
-                    HelloOutcome::Established { replaced, .. } => Some(replaced),
-                    _ => None,
-                };
-                if let Some(replaced) = established {
-                    // 旧sessionの最大の`id`を戻し、首のthreadに入れ替わりを伝える（要れば止める）。
-                    self.motion_dispatch.on_new_session();
-                    if let Some(servo) = self.servo.as_ref() {
-                        servo.begin_session(replaced.is_some());
-                    }
-                }
                 // **首のthreadが入れ替わりを済ませるまで、ACKを返さない。**Piは同じ`hello`を送り直すので、そのときに確かめ直す
                 // （再送への保持したACKも、ここを通る）。
                 if self.pi.pi_sid() == Some(sid)

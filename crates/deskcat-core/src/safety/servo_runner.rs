@@ -234,15 +234,12 @@ struct Active {
     course: Course,
     stage: Stage,
     last_output_ms: Option<u64>,
-    /// 起動してから最初の動きか。
-    is_first: bool,
 }
 
 impl Active {
-    const fn new(course: Course, is_first: bool) -> Self {
+    const fn new(course: Course) -> Self {
         Self {
             course,
-            is_first,
             stage: Stage::Waiting,
             last_output_ms: None,
         }
@@ -312,6 +309,8 @@ pub struct ServoRunner<P: ServoPort> {
     touch_lost_stops: u32,
     resume_failures: u32,
     has_started: bool,
+    /// 最後に受けた指令が起動してから最初の動きを始め、まだ出力していないか。動きが先に終わっても残す（[`ServoRunner::withdraw`]）。
+    is_first_unsent: bool,
 }
 
 impl<P: ServoPort> ServoRunner<P> {
@@ -350,6 +349,7 @@ impl<P: ServoPort> ServoRunner<P> {
             touch_lost_stops: 0,
             resume_failures: 0,
             has_started: false,
+            is_first_unsent: false,
         })
     }
 
@@ -544,7 +544,8 @@ impl<P: ServoPort> ServoRunner<P> {
         if !self.gate.begin() {
             return Err(Rejection::Busy);
         }
-        self.active = Some(Active::new(course, !self.has_started));
+        self.active = Some(Active::new(course));
+        self.is_first_unsent = !self.has_started;
         self.has_started = true;
         Ok(())
     }
@@ -556,11 +557,13 @@ impl<P: ServoPort> ServoRunner<P> {
     /// 止められなかった失敗。戻さない停止になる。
     pub fn withdraw(&mut self) -> Result<(), P::StopError> {
         self.discard_held();
-        let Some(active) = self.active else {
-            return Ok(());
-        };
-        if active.is_first && active.last_output_ms.is_none() {
+        // 答えを渡せないうちに、動きが先に終わっていることがある。
+        if self.is_first_unsent {
+            self.is_first_unsent = false;
             self.has_started = false;
+        }
+        if self.active.is_none() {
+            return Ok(());
         }
         self.end(RunEnd::Completed, 0).stop
     }
@@ -690,6 +693,7 @@ impl<P: ServoPort> MotionSink for ServoRunner<P> {
             request: *request,
             since_ms: self.polled_at_ms,
         });
+        self.is_first_unsent = false;
         Ok(())
     }
 
@@ -716,6 +720,7 @@ impl<P: ServoPort> Drive for ServoRunner<P> {
         let applied = self.port.tick().inspect_err(|_| self.tick_failed = true)?;
         if let (Some(_), Some(elapsed)) = (applied, self.gate.elapsed_ms()) {
             active.note_output(elapsed);
+            self.is_first_unsent = false;
         }
         Ok(applied)
     }
