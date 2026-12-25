@@ -159,7 +159,7 @@ def merge_in_unread_place(command):
 
     if _starts_with_merge("\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))):
         return True
-    if "<<" in command:
+    if re.search(r"(?<!<)<<(?!<)", command):  # heredoc。`<<<`は本文を持たない。
         unsure = "((" in command
     else:
         unsure = "$'" in command or re.search(r'"[^"\n]*(?:\$\(|`)', command)
@@ -167,17 +167,17 @@ def merge_in_unread_place(command):
 
 
 def _starts_with_merge(command):
-    """区切りの字で切った片の頭に`gh`があり、option とその値だけを挟んで`pr`、`merge`と続くかを返す（#977）。
+    """区切りの字で切った片の最初の`gh`の後ろに、option とその値だけを挟んで`pr`、`merge`と続くかを返す（#977）。
 
     引用、コメント、heredoc を読まない。
     """
     text = re.sub(r"\\\n", "", command)
     text = re.sub(r"&?[0-9]?[<>]&?[ \t]*[^\s;&|()<>`]+", " ", text)  # redirect
-    for part in re.split(r"[\n;&|(`]", text):
+    for part in re.split(r"[\n;&|()`]", text):
         words = [re.sub(r"""^(['"])(.*)\1$""", r"\2", word).replace("\\", "") for word in part.split()]
-        # 頭の`timeout 5`、`env -i`、`A=1`などは、引用の無い8語まで飛ばす。
-        start = next((n for n, word in enumerate(words[:9]) if re.fullmatch(r"(?:[\w./-]*/)?gh", word)), None)
-        if start is None or not all(re.fullmatch(r"[\w./=:+!{$-]+", word, re.ASCII) for word in words[:start]):
+        # `gh`の前の語（`timeout 5`、`env -i`、`A=1`など）は、字も数も見ない。
+        start = next((n for n, word in enumerate(words) if re.fullmatch(r"(?:[\w./-]*/)?gh", word)), None)
+        if start is None:
             continue
         targets = ["pr", "merge"]
         value = False  # 直前の語が option で、この語がその値かもしれない。

@@ -1509,6 +1509,11 @@ class MergePromptTests(unittest.TestCase):
             "timeout 60 gh pr --subject gh merge 7", "timeout 60 gh pr --subject '!' merge 7",
             "timeout 60 gh pr --subject git merge 7", "timeout 60 gh pr -R o/gh merge 7",
             "timeout 5 gh pr>/dev/null merge 5", "timeout 5 gh </dev/null pr merge 5",
+            "A='' timeout 5 gh pr merge 5", 'A="$T" timeout 5 gh pr merge 5', "A=a,b timeout 5 gh pr merge 5",
+            "A=1 " * 9 + "timeout 5 gh pr merge 5", "timeout 5 env A='1' gh pr merge 5",
+            "echo 5 | xargs -I{} gh pr merge {} --squash", "echo 5 | xargs -I % gh pr merge % --squash",
+            "case $x in\na) gh pr merge 5 ;;\nesac", "f(){ gh pr merge 5; }; f",
+            'x="$(gh pr merge 5)"; cat <<< "$x"',
         ):
             with self.subTest(command=command):
                 self.assertIn(self._decision(command)[0], ("ask", "deny"))
