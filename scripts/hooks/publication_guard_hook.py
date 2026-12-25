@@ -340,12 +340,13 @@ def main() -> int:
             whole = _decoded(command) if _text_files(args) else []
             for value in texts + _every_word(args) + whole:
                 findings = scan_text(value, config)
+                advice = "run scripts/check_publication.py on the body and check the rest of the command."
                 if not findings and _TOKEN_VALUE.search(value):
                     findings = scan_text(_TOKEN_VALUE.sub("\n", value), config)
+                    advice = "`token` の後ろの値を消すか、言い換える。"
                 if findings:
                     deny("Publication scan blocked GitHub text: " + findings[0].category +
-                         ". The detected value is hidden; run scripts/check_publication.py on the body"
-                         " and check the rest of the command.")
+                         ". The detected value is hidden; " + advice)
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
     unreadable = command_line.unreadable_command_reason(command) or expanded
