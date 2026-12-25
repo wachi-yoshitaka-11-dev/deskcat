@@ -1671,6 +1671,9 @@ def _main():
     reason = command_line.unreadable_command_reason(command)
     if reason:
         _deny(reason)
+    if command_line.merge_beside_heredoc(command):
+        _deny("heredoc と`gh pr merge`が同じ command にあり、merge の前の検査を掛けられない。本文の file を先に書き、"
+              "gh は単独の command で実行する。見本の字なら、file に置く（#977）。")
     reason = api_reason or moved_reason or _merge_ask_reason(command, merge_called, merge_target)
     if reason:
         _decide(reason, "ask")

@@ -1534,14 +1534,26 @@ class MergePromptTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command)[0])
 
+    def test_merge_beside_a_heredoc_is_denied(self):
+        heredoc = "cat > /tmp/b.md <<'EOF'\n本文\nEOF\n"
+        for command in (f'{heredoc}out="$(gh pr merge 5 --squash)"', f"{heredoc}out=$(gh pr merge 5)",
+                        f'out="$( gh  pr merge 5)"\n{heredoc}'):
+            for environment in ({}, {"DESKCAT_SKIP_GH_GUARD": "1"}):
+                with self.subTest(command=command, environment=environment):
+                    self.assertEqual(self._decision(command, environment=environment)[0], "deny")
+        for command in (f'{heredoc}out="$(gh pr view 5)"', f"{heredoc}git log"):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command)[0])
+
     def test_merge_reading_stays_linear(self):
         for text in ("gh pr " * 40000, "gh -a " * 40000, "nice " * 40000, " " * 200000, "gh;" * 60000,
-                     "1" * 200000, "<" * 200000, "'" * 200000, "\\\n" * 100000, '"$(' * 60000,
+                     "1" * 200000, "<" * 200000, "'" * 200000, "\\\n" * 100000, '"$(' * 60000, "$( gh " * 40000,
                      '\\"' * 100000 + "$(", '"' + "\\" * 100001):
             with self.subTest(text=text[:8]):
                 start = time.monotonic()
                 command_line._starts_with_merge(text)
                 command_line._QUOTED.sub("", text)
+                command_line.merge_beside_heredoc("<<" + text)
                 self.assertLess(time.monotonic() - start, 2)
 
     def test_settings_keep_asking_without_the_hook(self):

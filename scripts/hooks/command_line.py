@@ -165,6 +165,14 @@ def merge_in_unread_place(command):
     return bool(unsure) and _starts_with_merge(command)
 
 
+def merge_beside_heredoc(command):
+    """heredoc と、字のままの`$(gh pr merge`が同じ command にあるかを返す（#977）。
+
+    拒否して書き直させる側の判定だけが使う。引用と heredoc の本文を区別しないので、見本の字にも当たる。
+    """
+    return bool(re.search(r"(?<!<)<<(?!<)", command) and re.search(r"\$\(\s*gh\s+pr\s+merge(?![\w-])", command))
+
+
 def _starts_with_merge(command):
     """区切りの字で切った片の最初の`gh`の後ろに、option とその値だけを挟んで`pr`、`merge`と続くかを返す（#977）。
 
