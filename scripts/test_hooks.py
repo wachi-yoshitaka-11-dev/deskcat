@@ -682,10 +682,10 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         decision = json.loads(result.stdout.decode("utf-8"))
         self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
-        # shlex が読めない段は、gh かを判定できないので ask にする（#983）。
+        # gh の字があって shlex が読めない段は、止めて書き直させる（#983・#977）。
         code, output = _invoke(GH_GUARD, 'gh pr create --title "閉じていない')
         self.assertEqual(code, 0)
-        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
     # --- #852: `gh api`の書き込みかもしれない呼び出しは ask にする ---
 
@@ -4893,10 +4893,13 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
     """3つの hook は、`gh` の綴りで先に抜けない（#983）。
 
     検査するのは `command_line.invocations` が拾った gh の呼び出しだけである。command の位置の語に
-    `$` か backtick がある段と、`shlex` が語に分けられない段は、gh かを決められないので ask にする。
+    `$` か backtick がある段と、`shlex` が語に分けられない段は、gh か、git と見張る操作の字があれば
+    止めて書き直させ、無ければ通す（#977）。
     """
 
     HOOKS = (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE)
+    # 読めない段を止める側に置くために足す、見張る操作の git。
+    WATCHED = "\ngit push origin x"
 
     def _decision(self, script, command):
         code, output = _invoke(script, command)
@@ -4915,9 +4918,25 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             with self.subTest(script=script, command=command):
                 self.assertEqual(self._decision(script, command), "deny")
 
-    def test_unreadable_command_word_is_asked(self):
-        """command の位置の語が展開で決まる段と、語に分けられない段は、3つとも ask にする。"""
+    def test_unreadable_command_word_is_denied(self):
+        """command の位置の語が展開で決まる段と、語に分けられない段は、3つとも止めて書き直させる。"""
         for command in (
+            "G=git; $G reset --hard",
+            "$(echo git) clean -fd",
+            "${CLI:-gh} pr merge 5",
+            "${CLI-gh} pr merge 5",
+            "${CLI[0]:-gh} pr merge 5",
+            "${@:-git} push --no-verify",
+            "$SHELL -c $'cd /x\\ngh pr merge 5'",
+            "$SHELL -c $'cd /x\\x20git\\tpush --no-verify'",
+            "$GH_BIN pr merge 5",
+            '"$D"gh pr merge 5',
+            "echo a\\\\\ngh pr merge 5 --subject $'it\\'s'",
+            "${CLI:-git} push --no-verify",
+            '"${GIT_BIN}" reset --hard',
+            '"$X" y; git commit -m x',
+            "$X -c core.hooksPath=/x merge y; git log",
+            "$X https://api.github.com/x",
             "$(echo gh) pr merge 5",
             "`echo gh` pr merge 5",
             '"$GH" pr merge 5',
@@ -4931,9 +4950,38 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
-                    self.assertEqual(self._decision(script, command), "ask")
+                    code, output = _invoke(script, command)
+                    self.assertEqual(code, 0)
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                    self.assertIn("展開をやめて字のまま書いて", _reason(output))
+                    self.assertIn("script や別の file に移して通さない", _reason(output))
 
-    def test_arguments_of_reading_substitution_are_not_asked(self):
+    def test_unreadable_commands_without_gh_or_watched_git_pass(self):
+        """gh・GitHub の API の字が無く、git の見張る操作の字も無ければ、読めなくても通す（#977）。"""
+        for command in (
+            '"$X" y',
+            "$S/check.sh 5",
+            "t=$(( $(date +%s) - 5 )); sleep $t",
+            "for f in $(git diff --name-only a b); do echo $(($(git show a:$f | wc -m) - 1)); done",
+            "G=git; $G status",
+            "echo 'x",
+            "$X --hard; reset",
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNone(self._decision(script, command))
+
+    def test_checked_git_words_cover_the_git_hooks(self):
+        import branch_base_guard
+        import git_hook_bypass_guard
+        import worktree_guard
+        words = {*git_hook_bypass_guard.CHECKED_SUBCOMMANDS, *worktree_guard.CHECKED_SUBCOMMANDS,
+                 *(verb for verb, _ in branch_base_guard.CREATE_FORMS), git_hook_bypass_guard.HOOKS_PATH_KEY}
+        for word in words:
+            with self.subTest(word=word):
+                self.assertIsNotNone(command_line.CHECKED_GIT_WORD.fullmatch(word))
+
+    def test_arguments_of_reading_substitution_are_not_denied(self):
         """代入の置換で読むだけの command に渡した引数は、command の位置の語と読まない（#977）。"""
         for command in (
             'n=$(basename "$f")',
@@ -4948,10 +4996,10 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
-                    self.assertIsNone(self._decision(script, command))
+                    self.assertIsNone(self._decision(script, command + self.WATCHED))
 
-    def test_other_expansions_near_a_substitution_are_asked(self):
-        """上の形から1つでも外れれば、ask のままにする（#977）。"""
+    def test_other_expansions_near_a_substitution_are_not_passed(self):
+        """上の形から1つでも外れれば、読めない段のままにする（#977）。"""
         for command in (
             'n=$(basename "$f") gh pr merge 5',
             'n=$(basename "$f") "$X" y',
@@ -4986,34 +5034,32 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
-                    self.assertIsNotNone(self._decision(script, command))
+                    self.assertIsNotNone(self._decision(script, command + self.WATCHED))
         # 後ろの gh の検査は変わらない。
         self.assertEqual(self._decision(GH_GUARD, 'n=$(cat "$f"); gh pr merge 5'), "deny")
 
     def test_reading_assignment_is_read_as_true(self):
-        """読むだけの代入の前後の確認は、代入を `true` と書いたときと同じになる（#977）。"""
+        """読むだけの代入の前後の判定は、代入を `true` と書いたときと同じになる（#977）。"""
         for before, after in itertools.product(("", "cd a;", "cd a && ", "if ", "A=1 ", "`x` | "), (
             "", "; y", ";y=$X", '; "$X"', ';"$X"', '|"$X"', ' || $X y', ';x=$("$X" y)',
             '&&x=$(timeout 5 "$X" y)', "; x=`$X y`", '\n"$X" y',
         )):
             with self.subTest(before=before, after=after):
                 self.assertEqual(
-                    command_line.unreadable_command_reason(before + 'n=$(cat "$f" "a b")' + after),
-                    command_line.unreadable_command_reason(before + "true" + after),
+                    command_line.unreadable_command_reason(before + 'n=$(cat "$f" "a b")' + after + self.WATCHED),
+                    command_line.unreadable_command_reason(before + "true" + after + self.WATCHED),
                 )
 
     def test_expansion_before_command_keeps_invocations(self):
-        """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（ask にもなる）。"""
+        """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（止める理由にもなる）。"""
         command = "${REVIEW_EMPTY:=} git push origin x"
         self.assertEqual(command_line.invocations(command, "git"), [["push", "origin", "x"]])
         self.assertIsNotNone(command_line.unreadable_command_reason(command))
 
-    def test_gh_reason_is_not_hidden_by_unreadable_reason(self):
-        """coderabbit_gate は、同じ command の決められない段より、gh の呼び出しの ask の理由を出す。"""
-        code, output = _invoke(CODERABBIT_GATE, 'gh alias set x "pr view"; $X')
-        self.assertEqual(code, 0)
-        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
-        self.assertIn("alias", _reason(output))
+    def test_unreadable_segment_is_denied_before_asking(self):
+        """coderabbit_gate は、同じ command の gh の呼び出しを人に聞くより先に、読めない段を書き直させる。"""
+        self.assertEqual(self._decision(CODERABBIT_GATE, 'gh alias set x "pr view"; $X'), "deny")
+        self.assertEqual(self._decision(CODERABBIT_GATE, 'gh alias set x "pr view"'), "ask")
 
     def test_ordinary_commands_pass(self):
         """gh を呼ばない普通の command は、今のとおり通る。"""
@@ -5108,8 +5154,8 @@ class ReservedWordTests(unittest.TestCase):
         )
         self.assertEqual(_invoke(GH_GUARD, f"if {call}; then echo ok; fi"), _invoke(GH_GUARD, call))
 
-    def test_expanding_prefix_redirect_asks(self):
-        """前置した redirect は飛ばさない。展開のある redirect の語は決められない側（ask）に残る。"""
+    def test_expanding_prefix_redirect_is_denied(self):
+        """前置した redirect は飛ばさない。展開のある redirect の語は決められない側（deny）に残る。"""
         for command in (">$(gh pr merge 1 --admin) true",):
             with self.subTest(command=command):
                 self.assertIsNotNone(command_line.unreadable_command_reason(command))
@@ -5117,7 +5163,7 @@ class ReservedWordTests(unittest.TestCase):
                     code, output = _invoke(script, command)
                     self.assertEqual(code, 0)
                     self.assertIsNotNone(output, f"通してしまった: {script}")
-                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_words_outside_command_position_stay_arguments(self):
         """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。
@@ -5147,7 +5193,7 @@ class ReservedWordTests(unittest.TestCase):
 
 
 class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
-    """repository の指定が2つ以上あれば止め、引数か区切りかを決められない語は確認に回す（#977）。"""
+    """repository の指定が2つ以上あれば止め、引数か区切りかを決められない語も止める（#977）。"""
 
     def _decision(self, script, command):
         code, output = _invoke(script, command)
@@ -5186,16 +5232,16 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
         for script in (GH_GUARD, CODERABBIT_GATE):
             self.assertIsNone(_invoke(script, command)[1])
 
-    def test_doubtful_separators_ask(self):
+    def test_doubtful_separators_are_denied(self):
         for word in ("!", "{", "}", "'!'", "'|'", '"&&"', "';'", "'('", r"\;", r"\|", '""\\&'):
             for script in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
                 with self.subTest(word=word, script=script):
                     decision, reason = self._decision(script, f"gh pr view 5 {word} --json title")
-                    self.assertEqual(decision, "ask")
+                    self.assertEqual(decision, "deny")
                     self.assertIn("引数がどこまでか", reason)
 
-    def test_doubtful_separators_ask_in_the_git_hooks(self):
-        """それぞれの hook が見る subcommand と、subcommand の前で切れた形だけを確認に回す。"""
+    def test_doubtful_separators_are_denied_in_the_git_hooks(self):
+        """それぞれの hook が見る subcommand と、subcommand の前で切れた形だけを止める。"""
         for script, forms in (
             (GIT_HOOK_BYPASS_GUARD, ("commit -m {}", "push origin {}", "config user.name {}", "-c {} commit")),
             (WORKTREE_GUARD, ("reset {}", "clean -n {}", "switch {}", "checkout {} -b x", "restore {}")),
@@ -5205,14 +5251,22 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                     command = "git " + form.format(word)
                     with self.subTest(command=command, script=script):
                         decision, reason = self._decision(script, command)
-                        self.assertEqual(decision, "ask")
+                        self.assertEqual(decision, "deny")
                         self.assertIn("git の引数の位置", reason)
 
-    def test_git_deny_wins_over_a_doubtful_separator(self):
-        decision, _ = self._decision(GIT_HOOK_BYPASS_GUARD, "git commit -m '|'; git commit --no-verify -m x")
-        self.assertEqual(decision, "deny")
+    def test_doubtful_separator_is_denied_before_asking_about_a_discard(self):
+        """捨てる操作でも、引数を字句で決められなければ、人に聞くより先に書き直させる。"""
+        with tempfile.TemporaryDirectory() as directory:
+            _git(directory, "init", "--quiet", ".")
+            with open(os.path.join(directory, "dirty.txt"), "w", encoding="utf-8") as handle:
+                handle.write("x")
+            for command, expected in (("git clean -fd", "ask"), ("git clean -fd '|' x", "deny"),
+                                      ("git reset --hard {", "deny")):
+                with self.subTest(command=command):
+                    _, output = _invoke(WORKTREE_GUARD, command, cwd=directory)
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], expected)
 
-    def test_plain_git_calls_do_not_ask(self):
+    def test_plain_git_calls_are_not_denied(self):
         for command in ("git grep -n -e '&&' -- scripts", "git log --grep '|'", "{ git commit -m x; }",
                         "! git push origin x", "git commit -m 'a | b ; c'", "git commit -m x || { echo y; exit 1; }",
                         "git switch x && git push", "(git commit -m x)", "if ! git push; then echo x; fi",
@@ -5221,7 +5275,7 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                 with self.subTest(command=command, script=script):
                     self.assertIsNone(_invoke(script, command)[1])
 
-    def test_plain_separators_do_not_ask(self):
+    def test_plain_separators_are_not_denied(self):
         for command in (
             "{ gh pr view 5; }", "{ gh pr view 5 ; } 2>&1", "( gh pr view 5 )", "! gh pr view 5",
             "if ! gh pr view 5; then echo x; fi", "gh pr view 5 || { echo x; exit 1; }",
@@ -6007,7 +6061,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         """引用符が閉じていないcommandから、`invocations`は呼び出しを返さない。
 
         引用の中で切らないため、後ろの行も引用の中として読む。`tokenize`が失敗し、
-        `invocations`は空を返す。止める側の hook は、この段を ask にする（#983）。
+        `invocations`は空を返す。gh か、見張る操作の git の字があれば、止める理由になる（#983・#977）。
         """
         self.assertIsNotNone(
             command_line.unreadable_command_reason("echo 'x\ngit push origin develop")

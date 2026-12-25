@@ -43,8 +43,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
 **判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.invocations`が拾った`gh`の
-呼び出しだけで、`gh`の綴りでは先に抜けない。gh かを字句で決められない段があれば、skip の指定に
-関わらず ask にする（#983。その段の形は`command_line.unreadable_command_reason`が持つ）。
+呼び出しだけで、`gh`の綴りでは先に抜けない。字句で決められない段は、`command_line.unreadable_command_reason`が
+理由を返せば、skip の指定に関わらず deny にし、書き直させる（#983・#977）。
 
 5. `gh pr merge`の対象Pull Requestが慎重に扱うpath（`REVIEW_TARGET_PREFIXES`・
    `REVIEW_TARGET_FILES`。一覧はCONTRIBUTINGの「慎重に扱う path」と同じ）を含むのに、
@@ -1666,10 +1666,10 @@ def _main():
                 hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
                                   f"出たので止める（{type(error).__name__}: {error}）")
                 return hook_input.BLOCK
-    # gh の呼び出しかを字句で決められない段があれば、skip の指定に関わらず ask にする（#983）。
+    # 字句で決められない段は、skip の指定に関わらず止めて書き直させる（#983・#977）。
     reason = command_line.unreadable_command_reason(command)
     if reason:
-        _decide(reason, "ask")
+        _deny(reason)
     reason = api_reason or moved_reason or _merge_ask_reason(command, merge_called, merge_target)
     if reason:
         _decide(reason, "ask")

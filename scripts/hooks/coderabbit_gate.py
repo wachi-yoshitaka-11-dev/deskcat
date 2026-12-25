@@ -24,8 +24,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    受け付けを確かめる手順をClaudeに伝える（`additionalContext`）。
 5. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
-   **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
-   `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.invocations`が拾った
+   **判定できないことを素通りにしない。**字句で決められない段は、`command_line.unreadable_command_reason`が
+   理由を返せば`deny`にし、書き直させる（#983・#977）。検査するのは`command_line.invocations`が拾った
    `gh`の呼び出しだけで、`gh`の綴りでは先に抜けない。
 
 **`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
@@ -708,8 +708,10 @@ def main():
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
-    # gh の呼び出しの理由（full review など）を隠さないよう、決められない段の理由は後に回す（#983）。
-    pending_ask = pending_ask or command_line.unreadable_command_reason(command)
+    # 字句で決められない段は、人間に聞くより先に書き直させる（#983・#977）。
+    unreadable = command_line.unreadable_command_reason(command)
+    if unreadable:
+        _deny(unreadable)
     if pending_ask:
         _emit_ask(pending_ask)
     return 0

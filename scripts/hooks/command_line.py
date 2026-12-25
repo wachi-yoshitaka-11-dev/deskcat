@@ -82,8 +82,7 @@ RESERVED_BEFORE_COMMAND = frozenset({"if", "then", "elif", "else", "while", "unt
 def tokenize(command):
     """command文字列を語へ分ける。分けられなければ空を返す。
 
-    `shlex`が読めない段は、gh かを判定できないので、止める側の hook が ask にする
-    （`unreadable_command_reason`。#983）。
+    `shlex`が読めない段の扱いは`unreadable_command_reason`が決める（#983）。
     """
     return _words(command) or []
 
@@ -264,7 +263,7 @@ def _closing_quote(command, index):
     単一引用符の中にescapeは無い。二重引用符の中では`\\`が次の1文字をescapeする。
 
     **閉じていない場合は末尾まで引用の中として扱う。**引用の中の改行で切らないため、
-    その段は`tokenize`が語に分けられない段になる（`unreadable_command_reason`が ask にする）。
+    その段は`tokenize`が語に分けられない段になる（扱いは`unreadable_command_reason`が決める）。
     """
     quote = command[index]
     index += 1
@@ -586,12 +585,16 @@ def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
 # commandの先頭でだけ区切りになる語。引数の位置では、bash はただの字として渡す。
 LEADING_SEPARATORS = frozenset({"{", "}", "!"})
 
+# 読めない command を止めるときに、AI へ返す直し方（#977）。
+REWRITE = ("gh か git の呼び出しを別の command に分け、展開をやめて字のまま書いて打ち直す。"
+           "script や別の file に移して通さない。直せなければ、止まって知らせる。")
+
 # 引用と、`\\`で消した字。
 _QUOTED_TEXT = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.DOTALL)
 
 
 def doubtful_separator_reason(command, program, subcommands=None):
-    """`program`の引数を、区切りでない`SEPARATORS`の語で切ったおそれがあれば、`ask`の理由を返す（#977）。
+    """`program`の引数を、区切りでない`SEPARATORS`の語で切ったおそれがあれば、止める理由を返す（#977）。
 
     見るのは、`program`の段を切った`LEADING_SEPARATORS`の語と、その段にある、引用か`\\`で書いた
     `SEPARATORS`の語である。引数だったかは決めない。語に分けられない段は見ない。
@@ -612,15 +615,22 @@ def doubtful_separator_reason(command, program, subcommands=None):
             rest = skip_global_options(args, program)
             if subcommands is None or not rest or rest[0] in subcommands:
                 return (f"{program} の引数の位置に、区切りにも引数にも読める語（単独の`{{`・`}}`・`!`か、引用した"
-                        "区切り）があり、引数がどこまでかを字句で決められない。確かめずに通さないので確認する"
-                        "（#977）。その語を除くか、本文なら file で渡せば、この確認は出ない。")
+                        "区切り）があり、引数がどこまでかを字句で決められないので止める（#977）。"
+                        "その語を除くか、本文なら file で渡す。" + REWRITE)
     return None
 
 
-# `gh`の語と、GitHubのAPIの宛先。`without_quotes`の後の字に当てる。大文字と小文字は区別しない。
-GH_WORD = re.compile(r"(?<![\w-])gh(?![\w-])|api\.github\.com", re.IGNORECASE)
+# `gh`の語と、GitHubのAPIの宛先。`_mentions`で当てる。大文字と小文字は区別しない。
+# 見落とすより多めに拾う側に倒し、前後が英数字でなければ語と数える。`GIT_WORD`も同じ。
+GH_WORD = re.compile(r"(?<![a-z0-9])gh(?![a-z0-9])|api\.github\.com", re.IGNORECASE)
 
-# 引数を読むだけの command の置換を、変数に入れる代入（`n=$(basename "$f")`）。ここに無い形は ask に残す。
+# `git`の語と、git の hook が引数を見る操作の語（各 hook の`CHECKED_SUBCOMMANDS`と、hook の場所の設定）。
+GIT_WORD = re.compile(r"(?<![a-z0-9])git(?![a-z0-9])", re.IGNORECASE)
+CHECKED_GIT_WORD = re.compile(
+    r"(?<![a-z0-9])(?:checkout|clean|commit|config|push|reset|restore|switch)(?![a-z0-9])|core\.hookspath",
+    re.IGNORECASE)
+
+# 引数を読むだけの command の置換を、変数に入れる代入（`n=$(basename "$f")`）。ここに無い形は止める側に残す。
 # 引用と`\\`で消した字は先に読み飛ばすので、代入に当たるのは引用の外だけである。引数には、置換・区切り・
 # redirect・`\\`を認めず、`$`は`$名前`と`${名前}`（英数字と`_`だけ）に限る。代入の後ろは、段の終わりか区切りに限る。
 _PLAIN_VARIABLE = r"\$(?:[A-Za-z_]|\{[A-Za-z_][A-Za-z0-9_]*\})"
@@ -640,7 +650,10 @@ def _without_reading_assignments(segment):
 
 
 def unreadable_command_reason(command):
-    """gh の呼び出しか、その引数がどこまでかを字句で決められない段があれば、`ask`の理由を返す（#983）。
+    """gh の呼び出しか、その引数がどこまでかを字句で決められない段があれば、止める理由を返す（#983・#977）。
+
+    **読めないだけでは止めない。**`gh`の語かGitHubのAPIの宛先（`GH_WORD`）か、`git`の語と git の hook が見る
+    操作の語（`CHECKED_GIT_WORD`）の両方が、commandのどこかに在るときだけ理由を返す。
 
     段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
     **理由を返すのは3つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）、
@@ -655,21 +668,22 @@ def unreadable_command_reason(command):
     commandのどこにも`gh`の語（`GH_WORD`）が無ければ、引数を読むだけのcommandの置換を入れる代入は、
     `true`と読む（`_without_reading_assignments`。#977）。
     """
-    has_gh = GH_WORD.search(without_quotes(command)) is not None
+    has_gh = _mentions(command, GH_WORD)
+    if not has_gh and not (_mentions(command, GIT_WORD) and _mentions(command, CHECKED_GIT_WORD)):
+        return None
     for segment in segments(command):
         if not has_gh:
             segment = _without_reading_assignments(segment)
         for part, reserved in ((segment, False), (_split_glued_separators(segment), True)):
             tokens = _words(part)
             if tokens is None:
-                return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh の呼び出しかを字句で"
-                        "決められない。確かめずに通さないので確認する（#983）。")
+                return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh か git の呼び出しかを字句で"
+                        "決められないので止める（#983）。" + REWRITE)
             heads = [head for head, _, _ in _stages(tokens, assignment=ASSIGNMENT.match, reserved=reserved)
                      if "$" in head or "`" in head]
             if heads:
-                return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh の呼び出しかを"
-                        "字句で決められない。確かめずに通さないので確認する（#983）。"
-                        "展開を使わずに書けば、この確認は出ない。")
+                return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh か git の呼び出しかを"
+                        "字句で決められないので止める（#983）。" + REWRITE)
     return doubtful_separator_reason(command, "gh")
 
 
@@ -810,6 +824,12 @@ MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
 def without_quotes(command):
     """引用符、`\\`、行継続を除いた字を返す。語に分けず、字が在るかだけを見る判定に使う。"""
     return re.sub(r"\\\n|[\"'\\]", "", command)
+
+
+def _mentions(command, word):
+    """`word`があるかを返す。書いたままの字、引用符と`\\`を除いた字、escape（`\\n`など）を空白にした字で見る。"""
+    spaced = re.sub(r"\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,4}|.)", " ", command)
+    return any(word.search(text) for text in (command, without_quotes(command), spaced))
 
 
 def changes_directory(command):

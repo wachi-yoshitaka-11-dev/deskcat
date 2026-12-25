@@ -27,7 +27,7 @@ Claude Code の PreToolUse hook として、Bash の tool の command の前に�
 
 key の名前は大文字と小文字を区別しない（git と同じ）。
 
-commit・push・config の引数がどこまでかを字句で決められなければ、ask にする
+commit・push・config の引数がどこまでかを字句で決められなければ、deny にして書き直させる
 （`command_line.doubtful_separator_reason`。#977）。
 
 **環境変数で hook の場所を変える形（`GIT_CONFIG_PARAMETERS`、`GIT_CONFIG_KEY_n` など）は止めない。**
@@ -65,12 +65,12 @@ COMMIT_VALUE_LETTERS = "mFCctuS"
 CHECKED_SUBCOMMANDS = ("commit", "push", "config")
 
 
-def _deny(reason, decision="deny"):
+def _deny(reason):
     json.dump(
         {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
-                "permissionDecision": decision,
+                "permissionDecision": "deny",
                 "permissionDecisionReason": reason,
             }
         },
@@ -161,7 +161,7 @@ def _check(command):
                   "所有者に頼む（`scripts/README.md`、#814 の作業リストの10。解除の手段は無い）。")
     reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
     if reason:
-        _deny(reason, "ask")
+        _deny(reason)
 
 
 def main():
