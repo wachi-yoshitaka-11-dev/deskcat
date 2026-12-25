@@ -4,7 +4,7 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-止める対象は7つ、確認の画面（ask）だけに回す対象は1つ（下の8）である。
+止める対象は8つ、確認の画面（ask）だけに回す対象は1つ（下の8）である。
 
 1. `gh issue create`／`gh pr create`に`--project`が無い。Projects v2 boardへの
    item追加は`CONTRIBUTING.md`の起票規約で必須だが、**#204／#205／#206は3件とも
@@ -90,6 +90,10 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
      option の名前か`mutation`の字ができる形は、ask にならずに通る。
    **skipの指定に関わらず ask にする。**同じ command に deny があれば、deny を先に返す。
 
+9. 読むだけの`gh api`の引数で、`merge`の字が、読む field の位置にある決めた名前（`API_MERGE_FIELDS`）の中だけに
+   ある（#977）。`.claude/settings.json`の ask が merge と区別できずに確認の画面を出すので、`gh pr view`へ
+   書き直させる。`merge`の字がほかに1つでも残るか、8に当たれば何もせず、設定の ask に任せる。
+
 **この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
 「無効化できない」も Bash の tool での話である（Windows は #913 で support の対象外）。
 
@@ -98,6 +102,7 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 **ただしcommand行頭へ置く形では効かない**（`SKIP_ENV`の隣に実測を書いてある）。
 """
 
+import functools
 import json
 import os
 import re
@@ -153,10 +158,27 @@ API_THREAD_RESOLVE = re.compile(
 # 上の書き込みに1つだけ付けてよい、答えの表示の option と、その値の形（field の名前だけ。`,`で並べてよい）。
 API_JQ_OPTIONS = ("--jq", "-q")
 API_JQ_FIELD = re.compile(r"(?:\.[A-Za-z_]+)+(?:, ?(?:\.[A-Za-z_]+)+)*")
+# Pull Request の状態を読む field の名前（GraphQL と REST）。`gh pr view --json`で同じことを読める物だけを置く。
+# `merged`は、label・event・検索の条件の値にもなる語なので置かない。
+API_MERGE_FIELDS = (r"(?:mergeStateStatus|mergeable|mergeable_state|mergeCommit|merge_commit_sha"
+                    r"|mergedAt|merged_at)(?![\w/-])")
+# 読む field の位置にある名前（`_only_reads_merge_fields`）。`"`の文字列は、値なので group 1 として残す。
+# 閉じない文字列は最後まで値と読む（閉じるのを必須にすると、`\"`が続く長い入力で、長さの2乗で遅くなる）。
+API_STRING = r'("(?:[^"\\]|\\.)*"?)'
+API_MERGE_JQ = re.compile(API_STRING + r"|([.{,]\s*)" + API_MERGE_FIELDS, re.DOTALL)
+# jq の文字列の中で field を読む形（`\(.名前)`）。
+API_MERGE_JQ_IN_STRING = re.compile(r"(\\\((?:\.\w+)*\.)" + API_MERGE_FIELDS)
+API_QUERY_ARG = re.compile(r"(?:--(?:raw-)?field=)?query=")
+API_MERGE_QUERY = re.compile(API_STRING + r"|(?<![\w/-])" + API_MERGE_FIELDS, re.DOTALL)
+API_MERGE_WORD = re.compile("merge", re.IGNORECASE)
 # 値を file か stdin から読む印（`-F query=@file`、`@-`）。
 API_FILE_MARK = "@"
 # 改行の前の backslash。bash は消して前後をつなぐが、hook の語には残る（`command_line.segments`）。
 API_LINE_CONTINUATION = "\\\n"
+# 確認の画面の文で言い切ってよい option と宛先の形、mutation の最初の操作の名前（`_api_write_reason`。#977）。
+API_SAID_OPTIONS = (*API_METHOD_OPTIONS, *API_FIELD_OPTIONS, API_INPUT_OPTION, *API_JQ_OPTIONS)
+API_TARGET = re.compile(r"[\w./{}?=&%\[\]+,-]+")
+API_MUTATION_NAME = re.compile(r"query=\s*mutation\b[^{\"]*\{\s*(?:\w+\s*:\s*)?(\w+)\s*[({]")
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1366,14 +1388,122 @@ def _is_comment_write(command):
             and re.match(r"body=(?!@\S*\Z)" if raw else "body=@/", body) is not None)
 
 
-API_WRITE_REASON = (
-    "gh_metadata_guard: `gh api`の書き込みかもしれない呼び出しである。"
+@functools.lru_cache(maxsize=1)
+def _split_calls(command):
+    """前の語に付いた`;`・`|`・`&&`で切り直した`gh`の呼び出しを返す（`_only_reads_merge_fields`だけに使う。#977）。
+
+    **書き込みの判定には使わない。**後ろの別の command の語で余分な確認が出ても、確認が消えるよりよい。
+    呼び出しごとに解き直すと、行の数の2乗で遅くなるので、1回だけ作る。
+    """
+    return [call for segment in dict.fromkeys(command_line.segments(command))
+            for call in command_line.invocations(command_line._split_glued_separators(segment), "gh")]
+
+
+def _api_target(args):
+    """`gh api`の引数から宛先の語を返す。画面の文だけに使う。
+
+    宛先が path 1つでないか、`API_SAID_OPTIONS`のほかの option（`--hostname`・`-H`など）があれば`None`。
+    """
+    targets = []
+    rest = iter(args)
+    for arg in rest:
+        name, equal, _ = arg.partition("=")
+        if arg in API_SAID_OPTIONS:
+            next(rest, None)
+        elif not arg.startswith("-"):
+            targets.append(arg)
+        elif not (equal and name in API_SAID_OPTIONS):
+            return None
+    return targets[0] if len(targets) == 1 and API_TARGET.fullmatch(targets[0]) else None
+
+
+def _api_write_reason(command):
+    """確認の画面の文を返す（#977）。
+
+    **言い切るのは、command の全体が`gh api`1つだけで、引数を全部読めたときだけである。**ほかの command や変数が
+    あると、別の command の option や2つ目の書き込みを取り違えるので、読み解けなかったので止めたと書く。
+    **判定はしない。**止めるかは`_api_may_write`が決めた後である。値は、秘密を含みうるので文に出さない。
+    """
+    import coderabbit_gate
+
+    def unread(why):
+        return f"gh_metadata_guard: `gh api`の呼び出しを読み解けなかったので止めた（{why}）。{API_WRITE_GUIDE}"
+
+    words = command_line.plain_words(command) or []
+    if words[:2] != ["gh", *API_SUBCOMMAND]:
+        return unread("`gh api`1つだけの command でなく、ほかの command・変数・redirect などがある")
+    args = words[2:]
+    reasons = coderabbit_gate._unreadable_api_args(args, False)
+    if reasons:
+        return unread("、".join(reasons))
+    fields = coderabbit_gate._option_values(args, API_FIELD_OPTIONS)
+    names = [name for name, equal, _ in (field.partition("=") for field in fields)
+             if equal and re.fullmatch(r"[\w\[\]]+", name)]
+    target = _api_target(args)
+    has_input = _has_option(args, API_INPUT_OPTION)
+    if target is None or len(names) != len(fields):
+        return unread("宛先か、送る field か、ほかの option の働きを決められない")
+    if coderabbit_gate._is_graphql(target):
+        said = target == API_GRAPHQL_ENDPOINT and names == ["query"] and not has_input
+        operation = API_MUTATION_NAME.match(fields[0]) if said else None
+        if operation is None or "#" in fields[0] or fields[0].count(API_MUTATION_WORD) > 1:
+            return unread("GraphQL の本文が、何を書き込むかを決められない")
+        return (f"gh_metadata_guard: GraphQL の mutation で GitHub に書き込む（最初の操作は`{operation.group(1)}`。"
+                f"後ろに並ぶ操作は、ここに出ない）。{API_WRITE_GUIDE}")
+    methods = coderabbit_gate._option_values(args, API_METHOD_OPTIONS)
+    # method が無ければ、field か`--input`があるとき`gh`は POST で送る。
+    method = (methods[0] if methods else "POST" if fields or has_input else API_READ_METHOD).upper()
+    if method == API_READ_METHOD or not re.fullmatch("[A-Z]+", method):
+        return unread("method か、値を読む file を決められない")
+    what = [f"`{name}`" for name in dict.fromkeys(names)]
+    if has_input:
+        what.append("`--input`の中身")
+    path, query, _ = target.partition("?")
+    if query:
+        what.append("宛先の`?`の後ろ")
+    return (f"gh_metadata_guard: `{path}`に、`{method}`で書き込む"
+            f"（送る物：{'、'.join(what) or 'なし'}）。{API_WRITE_GUIDE}")
+
+
+API_WRITE_GUIDE = (
     "`gh api`には、`gh pr merge`などの前の検査が掛からないので、確認の画面で止める（#852）。"
     "同じ操作に gh の subcommand があれば、そちらを使う。"
     "この repository のコメントの書き直し（`-X PATCH`）と review thread への返信（`-X POST …/replies`）は、"
     "宛先・method・本文（`-f body=<文>`か`-F body=@<絶対 path>`）だけの1つの command なら、確認は出ない（#977）。"
     "thread を解決する`resolveReviewThread`も、`-f query=…`に ID を直に書いて1つだけ呼ぶなら出ない。"
     "`--jq`は、field の名前だけの形（`.html_url, .body`など）を1つだけ付けてよい。"
+)
+
+
+def _only_reads_merge_fields(call, command):
+    """`merge`の字があり、どれも、読む field の位置にある決めた名前の中だけにあるかを返す（#977）。構文は解かない。
+
+    読む field の位置は、`"`の外では、`--jq`の値の`.`・`{`・`,`の後ろと GraphQL の query の全体、`"`の中では
+    `--jq`の`\\(.名前)`だけである。検索の語、比べる値、
+    file の名前にあれば、`gh pr view`では同じことを読めないので止めない。
+    `call`は`invocations`が返した引数である。前の語に付いた`;`・`|`・`&&`の後ろの、別の command の語が
+    混ざっていれば見ない。区切り直した呼び出しも`invocations`が返すので、そちらで見る。
+    """
+    found = False
+    for before, arg in zip(["", *call], call):
+        rest = arg
+        if before in API_JQ_OPTIONS or arg.startswith("--jq="):
+            rest = API_MERGE_JQ.sub(
+                lambda match: API_MERGE_JQ_IN_STRING.sub(r"\1", match.group(1) or match.group(2)), arg)
+        elif API_QUERY_ARG.match(arg) and API_GRAPHQL_ENDPOINT in call:
+            rest = API_MERGE_QUERY.sub(lambda match: match.group(1) or "", arg)
+        if API_MERGE_WORD.search(rest):
+            return False
+        found = found or rest != arg
+    return found and call in _split_calls(command)
+
+
+API_MERGE_FIELD_REASON = (
+    "gh_metadata_guard: 読むだけの`gh api`に merge の状態の field の名前があり、merge を見張る設定の確認が出る（#977）。"
+    "この field は、`gh pr view <N> --json mergeStateStatus,mergeable,mergeCommit,mergedAt,state`のうち要る物を"
+    "（merge の前の`merge_commit_sha`は`potentialMergeCommit`）、"
+    "別の Bash の呼び出しで読む（commit から Pull Request を探すときは`gh pr list --state merged --search <SHA>`）。"
+    "`gh api`には、ほかに要る field だけを残す。script や file に移して通さない。"
 )
 
 
@@ -1406,7 +1536,8 @@ def _main():
     moved_reason = None
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。
-    for args in command_line.invocations(command, "gh"):
+    for call in command_line.invocations(command, "gh"):
+        args = call
         # **subcommandより前のglobal optionを外す。**外さないと`gh --repo o/r pr create`の
         # ように1語足すだけで検査が抜ける（#325で実測）。
         global_repo = (
@@ -1424,9 +1555,11 @@ def _main():
             # **skipの指定に関わらず ask にする。**`api`が読めない option の陰にある形
             # （`gh --method POST api …`）も、書き込みかもしれないとして ask にする（#852）。
             try:
-                if args[:1] != list(API_SUBCOMMAND) or (
-                        _api_may_write(args[1:]) and not _is_comment_write(command)):
-                    api_reason = api_reason or API_WRITE_REASON
+                if args[:1] != list(API_SUBCOMMAND) or _api_may_write(args[1:]):
+                    if not _is_comment_write(command):
+                        api_reason = api_reason or _api_write_reason(command)
+                elif not skip and _only_reads_merge_fields(call, command):
+                    _deny(API_MERGE_FIELD_REASON)
             except Exception as error:
                 api_reason = ("gh_metadata_guard: `gh api`が書き込みかを判定できなかった（coderabbit_gate を"
                               f"読めないか、判定の途中の例外。{type(error).__name__}: {error}）。"

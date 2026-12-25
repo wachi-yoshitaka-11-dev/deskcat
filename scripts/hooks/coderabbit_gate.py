@@ -561,7 +561,7 @@ def _tell_acceptance_check(number):
                 "hookEventName": "PreToolUse",
                 "additionalContext": (
                     "CodeRabbitへの依頼は、投稿しただけでは受け付けられたと分からない。"
-                    f"数分のうちに`gh pr checks {number}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
+                    f"数分のうちに`gh pr checks {number} --repo {guard.REPOSITORY}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
                     "passは枠切れでも出うるので、受け付けの証拠にしない。`gh api`で"
                     f"`repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit`の"
                     "started_atとoutputの文を読み、依頼の後に始まったreviewかを見る。"
