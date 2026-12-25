@@ -2,7 +2,7 @@
 //!
 //! `TEST_`の値はこのtestだけの入力であり、`servo-safety-limits.md`の値ではない。正本へ写さない。
 
-use deskcat_core::safety::{RunGate, RunLimits};
+use deskcat_core::safety::{RunGate, RunLimits, is_run_shorter_than_link_loss};
 
 /// **test用の値。**
 const TEST_ON_MS: u32 = 100;
@@ -26,6 +26,24 @@ fn ready_at(now: u64) -> RunGate {
 fn a_zero_limit_or_a_zero_rest_is_not_accepted() {
     assert!(RunLimits::new(0, 1).is_none());
     assert!(RunLimits::new(1, 0).is_none());
+}
+
+#[test]
+fn a_run_must_be_shorter_than_the_link_loss_time() {
+    for (max_on_ms, link_loss_ms, expected) in [
+        (Some(99), Some(100), true),
+        (Some(100), Some(100), false),
+        (Some(101), Some(100), false),
+        (Some(1), None, false),
+        (None, Some(100), true),
+        (None, None, true),
+    ] {
+        assert_eq!(
+            is_run_shorter_than_link_loss(max_on_ms, link_loss_ms),
+            expected,
+            "max_on_ms={max_on_ms:?} link_loss_ms={link_loss_ms:?}"
+        );
+    }
 }
 
 #[test]

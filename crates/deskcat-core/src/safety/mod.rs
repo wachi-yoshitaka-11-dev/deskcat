@@ -128,7 +128,7 @@ pub use link::{
     LinkVerdict, LinkWatch, RX_GAP_BIN_UPPER_MS, RX_GAP_BINS, RxGapStats, fail_safe_on_loss,
 };
 pub use motion_plan::{MotionPlan, OutputTiming, Waypoint, check_command_delta, overshoot};
-pub use run_gate::{RunGate, RunLimits};
+pub use run_gate::{RunGate, RunLimits, is_run_shorter_than_link_loss};
 pub use servo_control::{
     HeldEvent, LinkLost, ServoControl, ServoCounts, ServoReport, SessionChange, ShareMailbox,
     TickFailed,

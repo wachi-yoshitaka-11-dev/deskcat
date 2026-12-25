@@ -57,6 +57,22 @@ impl RunLimits {
     }
 }
 
+/// 1回の動きの時間の上限が、通信断と判定するまでの時間より短いか。上限が決まっていない間は`true`、
+/// 上限だけが決まっていれば`false`。
+///
+/// 動きの長さは、通信の状態によらず時間の上限が切る。通信断の判定が止めるのは、受信が途切れた後に始まる動きである。
+#[must_use]
+pub const fn is_run_shorter_than_link_loss(
+    max_on_ms: Option<u32>,
+    link_loss_ms: Option<u32>,
+) -> bool {
+    match (max_on_ms, link_loss_ms) {
+        (Some(max_on_ms), Some(link_loss_ms)) => max_on_ms < link_loss_ms,
+        (Some(_), None) => false,
+        (None, _) => true,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Phase {
     /// 休み。`since_ms`が`None`の間は、まだ数え始めていない。
