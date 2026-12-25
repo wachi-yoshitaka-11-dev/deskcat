@@ -683,6 +683,9 @@ def main():
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
     )
+    repeated = command_line.gh_repeated_repo_reason(command, COMMENT_SUBCOMMANDS)
+    if repeated:
+        _deny(repeated)
     for args in command_line.invocations(command, "gh"):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
         global_repo = (

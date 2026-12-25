@@ -1587,6 +1587,10 @@ def _main():
     # 本文 file の ask も、同じく後で返す（#977）。
     moved_reason = None
     merge_called, merge_target = False, None
+    # repository を読む検査の組だけを見る。**skipの指定に関わらず止める**（#977）。
+    repeated = command_line.gh_repeated_repo_reason(command, (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND))
+    if repeated:
+        _deny(repeated)
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。
     for call in command_line.invocations(command, "gh"):

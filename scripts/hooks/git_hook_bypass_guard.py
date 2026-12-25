@@ -27,6 +27,9 @@ Claude Code の PreToolUse hook として、Bash の tool の command の前に�
 
 key の名前は大文字と小文字を区別しない（git と同じ）。
 
+commit・push・config の引数がどこまでかを字句で決められなければ、ask にする
+（`command_line.doubtful_separator_reason`。#977）。
+
 **環境変数で hook の場所を変える形（`GIT_CONFIG_PARAMETERS`、`GIT_CONFIG_KEY_n` など）は止めない。**
 項目10の本文は名指ししているが、字句で見分ける形がレビューの巡ごとに別の形で漏れ（command の位置、
 `sudo`、`if … then`、`+=`、引用で割った値）、字句の全体を見ると commit の本文や heredoc まで
@@ -57,12 +60,17 @@ CONFIG_READ_FORMS = ("--get", "--get-all", "--get-regexp", "--get-urlmatch", "--
 # `git commit` の短い option のうち値を取るもの。まとまりの中で、この文字より後ろは値である。
 COMMIT_VALUE_LETTERS = "mFCctuS"
 
-def _deny(reason):
+
+# この hook が引数を見る subcommand。
+CHECKED_SUBCOMMANDS = ("commit", "push", "config")
+
+
+def _deny(reason, decision="deny"):
     json.dump(
         {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
+                "permissionDecision": decision,
                 "permissionDecisionReason": reason,
             }
         },
@@ -151,6 +159,9 @@ def _check(command):
                   "書き換えとみなして止める。書き換えると、後の commit がすべて `.githooks` の検査を"
                   "飛ばしうる。読むだけなら `git config --get core.hooksPath` にする。変える必要があるなら"
                   "所有者に頼む（`scripts/README.md`、#814 の作業リストの10。解除の手段は無い）。")
+    reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+    if reason:
+        _deny(reason, "ask")
 
 
 def main():

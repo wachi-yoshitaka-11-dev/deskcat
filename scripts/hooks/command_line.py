@@ -540,7 +540,7 @@ def invocations(command, program, glued_separators=True):
 
 def _invocations_in(command, program, reserved=False):
     """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。`reserved`は`_stages`へ渡す。"""
-    return [args for head, args in _stages(tokenize(command), program, reserved=reserved)
+    return [args for head, args, _ in _stages(tokenize(command), program, reserved=reserved)
             if is_program(head, program)]
 
 
@@ -555,8 +555,9 @@ def _loose_assignment(token):
 
 
 def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
-    """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
+    """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語, 段を切った区切り)`を返す。
 
+    最後の段の区切りは`None`である。
     command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`assignment`に合う語）の後ろの最初の語
     である。`reserved`が真なら、後ろにcommandが来る予約語（`RESERVED_BEFORE_COMMAND`。`time`の`-p`を含む）も
     続くかぎり飛ばす（#977）。`program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
@@ -568,7 +569,7 @@ def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
     for token in tokens:
         if token in SEPARATORS:
             if head is not None:
-                yield head, args
+                yield head, args, token
             head, args = None, []
         elif head is not None:
             args.append(token)
@@ -579,7 +580,41 @@ def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
             head = token
         previous = token
     if head is not None:
-        yield head, args
+        yield head, args, None
+
+
+# commandの先頭でだけ区切りになる語。引数の位置では、bash はただの字として渡す。
+LEADING_SEPARATORS = frozenset({"{", "}", "!"})
+
+# 引用と、`\\`で消した字。
+_QUOTED_TEXT = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.DOTALL)
+
+
+def doubtful_separator_reason(command, program, subcommands=None):
+    """`program`の引数を、区切りでない`SEPARATORS`の語で切ったおそれがあれば、`ask`の理由を返す（#977）。
+
+    見るのは、`program`の段を切った`LEADING_SEPARATORS`の語と、その段にある、引用か`\\`で書いた
+    `SEPARATORS`の語である。引数だったかは決めない。語に分けられない段は見ない。
+    `subcommands`を渡せば、その subcommand の段と、subcommand の前で切れた段だけを見る。
+    """
+    quoted = "\0"  # 引用で書いた区切りの印。bash の command には入らない字である。
+    for segment in segments(command):
+        segment = _split_glued_separators(segment)
+        tokens = _words(segment)
+        if not tokens:
+            continue
+        written = re.split(r"[ \t\r\n]+", _QUOTED_TEXT.sub("_", segment).strip(" \t\r\n"))
+        tokens = [quoted if token in SEPARATORS and token != raw else token
+                  for token, raw in zip(tokens, written, strict=True)]
+        for head, args, end in _stages(tokens, program, reserved=True):
+            if not is_program(head, program) or not (end in LEADING_SEPARATORS or quoted in args):
+                continue
+            rest = skip_global_options(args, program)
+            if subcommands is None or not rest or rest[0] in subcommands:
+                return (f"{program} の引数の位置に、区切りにも引数にも読める語（単独の`{{`・`}}`・`!`か、引用した"
+                        "区切り）があり、引数がどこまでかを字句で決められない。確かめずに通さないので確認する"
+                        "（#977）。その語を除くか、本文なら file で渡せば、この確認は出ない。")
+    return None
 
 
 # `gh`の語と、GitHubのAPIの宛先。`without_quotes`の後の字に当てる。大文字と小文字は区別しない。
@@ -605,11 +640,12 @@ def _without_reading_assignments(segment):
 
 
 def unreadable_command_reason(command):
-    """gh の呼び出しかを字句で決められない段があれば、`ask`の理由を返す（#983）。
+    """gh の呼び出しか、その引数がどこまでかを字句で決められない段があれば、`ask`の理由を返す（#983）。
 
     段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
-    **理由を返すのは2つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）と、
-    `shlex`が語に分けられない段である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
+    **理由を返すのは3つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）、
+    `shlex`が語に分けられない段、gh の引数を区切りと読み違えたおそれのある段
+    （`doubtful_separator_reason`。#977）である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
     展開として見るのは、command位置の語のうち`$`かbacktickを含むものだけである（ほかの字による展開と
     aliasは見ない）。command位置の語のほか（引数、別のcommandへ文字列で渡す呼び出し）も見ない。
     command位置の語は、引用の外の改行と`SEPARATORS`の語（`;`・`&&`・
@@ -628,13 +664,13 @@ def unreadable_command_reason(command):
             if tokens is None:
                 return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh の呼び出しかを字句で"
                         "決められない。確かめずに通さないので確認する（#983）。")
-            heads = [head for head, _ in _stages(tokens, assignment=ASSIGNMENT.match, reserved=reserved)
+            heads = [head for head, _, _ in _stages(tokens, assignment=ASSIGNMENT.match, reserved=reserved)
                      if "$" in head or "`" in head]
             if heads:
                 return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh の呼び出しかを"
                         "字句で決められない。確かめずに通さないので確認する（#983）。"
                         "展開を使わずに書けば、この確認は出ない。")
-    return None
+    return doubtful_separator_reason(command, "gh")
 
 
 # `git`／`gh`は、subcommandの前にglobal optionを取れる（`git -C <path> log`／
@@ -744,6 +780,21 @@ def global_option_value(tokens, program, option):
     """
     _, values = _global_prefix(tokens, program)
     return values.get(option)
+
+
+def gh_repeated_repo_reason(command, heads):
+    """`heads`の組の`gh`の1つに repository の指定が2つ以上あれば、止める理由を返す。無ければ`None`（#977）。
+
+    どの指定が効くかは読み解かない。`--repo`と`-R`の形の語は、ほかの option の値の位置にあっても数える
+    （止めすぎの側）。前の語に付いた区切りを分けた形だけで数え、後ろの command の指定を合わせない。
+    """
+    for segment in segments(command):
+        for args in _invocations_in(_split_glued_separators(segment), "gh", reserved=True):
+            named = [arg for arg in args if arg.split("=", 1)[0] == "--repo" or arg.startswith("-R")]
+            if len(named) > 1 and gh_command_head(skip_global_options(args, "gh")) in heads:
+                return ("`--repo`／`-R`が2つ以上あり、どの repository への操作かを決められないので止める（#977）。"
+                        "repository の指定を1つにして打ち直す。")
+    return None
 
 
 # gh の subcommand の別名（gh 2.106.0 の、組ごとの `--help` の ALIASES で確かめた。#873・#874）。

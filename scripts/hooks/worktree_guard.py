@@ -137,6 +137,9 @@ HELP_OPTIONS = ("--help", "-h")
 # `GIT_`で始まる変数の代入の語。どの変数か、どのgitに掛かるかは見ない。
 GIT_VARIABLE = re.compile(r"(?<!\w)GIT_\w+\+?=")
 
+# `_plan`が見るsubcommand。
+CHECKED_SUBCOMMANDS = ("reset", "clean", "switch", "checkout", "restore")
+
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
 WHOLE_TREE = ()
 
@@ -458,6 +461,10 @@ def main():
         # 閉じ括弧が最後の語に付いた形（`(cd x && git reset --hard)`）は、外した形でも見る。
         for words in (remaining, remaining[:-1] + [remaining[-1].rstrip(")")]):
             _check(prefix, words[0], words[1:], moved, assigned)
+    # 引数がどこまでかを字句で決められなければ、treeの状態を見ずにaskする（#977）。
+    reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+    if reason:
+        _ask(reason)
     return 0
 
 

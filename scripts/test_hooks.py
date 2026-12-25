@@ -5146,6 +5146,95 @@ class ReservedWordTests(unittest.TestCase):
                                  "ask" if command in asked else None)
 
 
+class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
+    """repository の指定が2つ以上あれば止め、引数か区切りかを決められない語は確認に回す（#977）。"""
+
+    def _decision(self, script, command):
+        code, output = _invoke(script, command)
+        self.assertEqual(code, 0)
+        return (output["hookSpecificOutput"]["permissionDecision"], _reason(output)) if output else (None, "")
+
+    def test_two_repositories_are_denied(self):
+        merge = "pr merge 5 --squash --subject s --body b"
+        for script, command in (
+            (GH_GUARD, f"gh --repo a/b -R c/d {merge}"),
+            (GH_GUARD, f"gh -R a/b --repo= {merge}"),
+            (GH_GUARD, f"gh --repo a/b {merge} -R c/d"),
+            (GH_GUARD, f"gh {merge} -Ra/b --repo=c/d"),
+            (GH_GUARD, "gh issue close 5 --repo a/b -R c/d"),
+            (CODERABBIT_GATE, "gh pr comment 5 --repo a/b -R c/d --body x"),
+        ):
+            with self.subTest(command=command):
+                decision, reason = self._decision(script, command)
+                self.assertEqual(decision, "deny")
+                self.assertIn("どの repository", reason)
+
+    def test_one_repository_is_not_repeated(self):
+        heads = (("pr", "merge"), ("issue", "close"), ("pr", "comment"))
+        for command in ("gh pr merge 5", "gh -R a/b pr merge 5", "gh pr merge 5 -Ra/b",
+                        "gh pr comment 5 --repo=a/b --body '--repo と -R の話'",
+                        "gh issue close 5 --repo a/b; gh issue close 6 --repo a/b",
+                        "gh issue close 5 --repo a/b;gh issue close 6 --repo a/b",
+                        "gh issue close 5 --repo a/b&& ls -R",
+                        "gh issue close 5 --repo a/b\ngh issue close 6 --repo a/b"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.gh_repeated_repo_reason(command, heads))
+
+    def test_reading_commands_may_name_two_repositories(self):
+        """`gh search` は repository を繰り返せる。"""
+        command = "gh search issues x --repo a/b --repo c/d"
+        for script in (GH_GUARD, CODERABBIT_GATE):
+            self.assertIsNone(_invoke(script, command)[1])
+
+    def test_doubtful_separators_ask(self):
+        for word in ("!", "{", "}", "'!'", "'|'", '"&&"', "';'", "'('", r"\;", r"\|", '""\\&'):
+            for script in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
+                with self.subTest(word=word, script=script):
+                    decision, reason = self._decision(script, f"gh pr view 5 {word} --json title")
+                    self.assertEqual(decision, "ask")
+                    self.assertIn("引数がどこまでか", reason)
+
+    def test_doubtful_separators_ask_in_the_git_hooks(self):
+        """それぞれの hook が見る subcommand と、subcommand の前で切れた形だけを確認に回す。"""
+        for script, forms in (
+            (GIT_HOOK_BYPASS_GUARD, ("commit -m {}", "push origin {}", "config user.name {}", "-c {} commit")),
+            (WORKTREE_GUARD, ("reset {}", "clean -n {}", "switch {}", "checkout {} -b x", "restore {}")),
+        ):
+            for form in forms:
+                for word in ("!", "{", "}", "'|'", r"\;"):
+                    command = "git " + form.format(word)
+                    with self.subTest(command=command, script=script):
+                        decision, reason = self._decision(script, command)
+                        self.assertEqual(decision, "ask")
+                        self.assertIn("git の引数の位置", reason)
+
+    def test_git_deny_wins_over_a_doubtful_separator(self):
+        decision, _ = self._decision(GIT_HOOK_BYPASS_GUARD, "git commit -m '|'; git commit --no-verify -m x")
+        self.assertEqual(decision, "deny")
+
+    def test_plain_git_calls_do_not_ask(self):
+        for command in ("git grep -n -e '&&' -- scripts", "git log --grep '|'", "{ git commit -m x; }",
+                        "! git push origin x", "git commit -m 'a | b ; c'", "git commit -m x || { echo y; exit 1; }",
+                        "git switch x && git push", "(git commit -m x)", "if ! git push; then echo x; fi",
+                        "git commit -m x; echo '|'"):
+            for script in (GIT_HOOK_BYPASS_GUARD, WORKTREE_GUARD):
+                with self.subTest(command=command, script=script):
+                    self.assertIsNone(_invoke(script, command)[1])
+
+    def test_plain_separators_do_not_ask(self):
+        for command in (
+            "{ gh pr view 5; }", "{ gh pr view 5 ; } 2>&1", "( gh pr view 5 )", "! gh pr view 5",
+            "if ! gh pr view 5; then echo x; fi", "gh pr view 5 || { echo x; exit 1; }",
+            "gh pr view 5 | jq '{' ", "gh pr view 5 & wait", "gh pr view 5 && ! false",
+            "gh pr view 5 --jq '{a: .b} | !c'", 'gh pr view 5 --jq "a ; b"', "gh pr view 5 '' --json title",
+            "find . -name '!' -exec ls {} \\;", "find . \\( -name a \\) ; gh pr view 5",
+            "f() { gh pr view 5; }", "while ! gh pr view 5; do sleep 1; done", "gh pr view 5 # } !",
+            "{\ngh pr view 5\n}",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.unreadable_command_reason(command))
+
+
 class GlobalOptionTests(unittest.TestCase):
     """`command_line`のglobal optionの読み飛ばし。"""
 
