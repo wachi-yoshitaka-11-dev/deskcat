@@ -56,6 +56,7 @@ PERSONAL_PATH_PATTERN = "|".join(
         r"[A-Za-z]:\\Users\\[^\\\s]+",
         r"/home/[^/\s]+",
         r"(?<!github\.com)/Users/[^/\s]+",
+        r"(?<![\w-])-(?:home|Users)-[^-/\s]+",
         r"\\\\[A-Za-z0-9._-]+\\[A-Za-z0-9$._-]+",
         r"file://",
     ]

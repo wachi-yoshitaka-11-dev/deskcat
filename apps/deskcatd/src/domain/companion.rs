@@ -8,10 +8,10 @@
 //!
 //! - **環境**: 暑い・寒い・乾燥・気圧低下を、しきい値を越えたときに1回だけ出す。戻る側のしきい値を
 //!   別に持つ（hysteresis）。しきい値の付近で値が揺れても、出し直さない
-//! - **揺れ**: [`Companion::on_shake`]で目を回す表情と首振りを出す。**首振りを要求してから
+//! - **揺れ**: [`Companion::on_shake`]で目を回す表情と首振りを出す。**首振りを送ってから
 //!   `motion_settle_ms`の間の揺れは、自分の振動として無視する。**首振りの完了eventは無いため、
-//!   起点は要求した時刻である。首振りが`motion_settle_ms`より
-//!   長く続くと、その振動を揺れとして数えうる。首振りの長さは#19・#20で決まるまで`TBD`である
+//!   起点は、呼び出し側が[`Companion::note_neck_sent`]で知らせる送信の時刻である。撫でられて始まる
+//!   首振り（[`crate::domain::Mind`]）も含む。送らなかった首振りと、`busy`で断られた首振りでは無視しない
 //! - **休憩**: 起きている間、`rest_interval_ms`ごとに吹き出しと首振りを出す
 //! - **寝起き**: 夜の時間帯は寝顔にして、吹き出しも首振りも出さない。朝の時間帯で起きる
 //!
@@ -180,8 +180,9 @@ pub struct Config {
     pub ambient_hold_ms: u64,
     /// 目を回す表情を保つ時間（ミリ秒）。
     pub dizzy_hold_ms: u64,
-    /// 首振りを要求してから、揺れを無視する時間（ミリ秒）。完了eventが無いため、要求した時刻から数える。
-    /// 首振りがこの時間より長く続くと、その振動を揺れとして数えうる（長さは#19・#20まで`TBD`）。
+    /// 首振りを送ってから、揺れを無視する時間（ミリ秒）。完了eventが無いため、送った時刻から数える。
+    ///
+    /// 短いと、自分の振動を揺れと読んでまた首を振る。長いと、その間に本当に揺らされても反応しない。
     pub motion_settle_ms: u64,
     /// 首振りを出す前提の、揺れを受け付ける最短の間隔（ミリ秒）。
     pub shake_cooldown_ms: u64,
@@ -208,7 +209,11 @@ impl Config {
         bubble_gap_ms: 30 * 1000,
         ambient_hold_ms: 5 * 1000,
         dizzy_hold_ms: 3 * 1000,
-        motion_settle_ms: 2 * 1000,
+        // 暫定。ESP32が首振りを預かる最大の10秒（`firmware/esp32/src/servo_path.rs`の`MAX_HOLD_MS`。暫定）に、
+        // 動きと揺れの収まりの一般値2秒を足した。首振りの長さは`TBD`で、2秒を超えれば足りない。
+        // 確定させる手段：預かりの上限と首振りの長さが決まったら足し直し、実機で、首振りの後に
+        // `shaken`が最後に届くまでの時間を測って、それより長くする。
+        motion_settle_ms: (10 + 2) * 1000,
         shake_cooldown_ms: 5 * 1000,
         rest_interval_ms: 25 * 60 * 1000,
         sleep_at: LocalMinutes(22 * 60),
@@ -224,7 +229,7 @@ const PRESSURE_HISTORY: usize = 18;
 pub struct Counters {
     /// 有限でない、または範囲外のセンサ値の数。
     pub invalid_samples: u64,
-    /// 首振りを要求してから`motion_settle_ms`の間、または寝ている間のために無視した揺れの数。
+    /// 首振りを送ってから`motion_settle_ms`の間、または寝ている間のために無視した揺れの数。
     pub ignored_shakes: u64,
     /// 前回より前の時刻のために処理しなかった入力の数。
     pub clock_regressions: u64,
@@ -265,7 +270,10 @@ pub struct Companion {
     face: Face,
     face_since: Millis,
     asleep: bool,
-    last_neck_at: Option<Millis>,
+    /// 動いたかもしれない首振りのうち、最後に送った時刻。
+    last_neck_sent_at: Option<Millis>,
+    /// 最後に送った首振りの`id`と時刻。断られれば消し、次を送るときに`last_neck_sent_at`へ移す。
+    latest_neck: Option<(u32, Millis)>,
     last_shake_at: Option<Millis>,
     rest_since: Millis,
     last_now: Millis,
@@ -301,7 +309,8 @@ impl Companion {
             face: Face::Neutral,
             face_since: now,
             asleep: false,
-            last_neck_at: None,
+            last_neck_sent_at: None,
+            latest_neck: None,
             last_shake_at: None,
             rest_since: now,
             last_now: now,
@@ -362,14 +371,34 @@ impl Companion {
         self.emit_ambient(now)
     }
 
+    /// 首振りを送ったことを受け取る。ここから`motion_settle_ms`の間の揺れを無視する。
+    ///
+    /// いつ動き始めたかは分からない。動かないと分かる（[`Companion::note_neck_refused`]）まで、動きうるものとして扱う。
+    pub const fn note_neck_sent(&mut self, id: u32, now: Millis) {
+        if let Some((_, sent_at)) = self.latest_neck {
+            self.last_neck_sent_at = Some(sent_at);
+        }
+        self.latest_neck = Some((id, now));
+    }
+
+    /// 最後に送った首振りが断られ、後からも動かないことを受け取る。その首振りでは揺れを無視しない。
+    ///
+    /// 前に送った首振りはまだ動いていることがあるので、そちらの`motion_settle_ms`は残す。`id`が最後の首振りでなければ
+    /// 何もしない（無視が長くなる側）。
+    pub fn note_neck_refused(&mut self, id: u32) {
+        self.latest_neck.take_if(|(latest, _)| *latest == id);
+    }
+
     /// 揺れを受け取る。目を回す表情と首振りを出す。
     pub fn on_shake(&mut self, now: Millis) -> Output {
         if !self.advance_clock(now) {
             return Output::NONE;
         }
         let own_motion = self
-            .last_neck_at
-            .is_some_and(|t| now.0 - t.0 < self.config.motion_settle_ms);
+            .latest_neck
+            .map(|(_, sent_at)| sent_at)
+            .or(self.last_neck_sent_at)
+            .is_some_and(|t| now.0.saturating_sub(t.0) < self.config.motion_settle_ms);
         if self.asleep || own_motion {
             self.counters.ignored_shakes = self.counters.ignored_shakes.saturating_add(1);
             return Output::NONE;
@@ -381,7 +410,6 @@ impl Companion {
             return Output::NONE;
         }
         self.last_shake_at = Some(now);
-        self.last_neck_at = Some(now);
         Output {
             face: self.set_face(Face::Dizzy, now),
             bubble: None,
@@ -437,7 +465,6 @@ impl Companion {
             self.rest_since = now;
             out.bubble = self.say(Bubble::TakeBreak, now);
             out.neck = Some(NeckRequest::Sway);
-            self.last_neck_at = Some(now);
             return out;
         }
         let ambient = self.emit_ambient(now);

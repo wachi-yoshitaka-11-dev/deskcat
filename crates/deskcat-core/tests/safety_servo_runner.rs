@@ -2,15 +2,17 @@
 //!
 //! 値はこのtestだけの入力であり、`servo-safety-limits.md`の値ではない。正本へ写さない。
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell, RefMut};
 use std::rc::Rc;
 
+use deskcat_core::protocol::ServoFault;
 use deskcat_core::safety::{
     AdmittedTarget, Applied, Cap, CommandSource, ControlPeriod, Drive, DriveOutcome, Ended,
-    Limiter, LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch, MotionPlan, MotionRequest,
-    MotionSink, OutputDecimator, OutputTiming, PlanRequest, PositionRange, Rejection, RunEnd,
-    RunLimits, ServoLimits, ServoPort, ServoRunner, Waypoint, drive_tick, fail_safe_on_loss,
-    stop_on_new_session,
+    HeldEvent, HoldLimits, Limiter, LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch,
+    MotionPlan, MotionRequest, MotionSink, OutputDecimator, OutputTiming, PlanRequest,
+    PositionRange, Rejection, RunEnd, RunLimits, ServoCommand, ServoControl, ServoLimits,
+    ServoMailbox, ServoPort, ServoReport, ServoRunner, SessionChange, ShareMailbox, Ticket, Touch,
+    Waypoint, drive_tick, fail_safe_on_loss, stop_on_new_session, wait_for,
 };
 
 const TEST_MOTION: &str = "test-motion";
@@ -18,6 +20,12 @@ const TEST_MOTION: &str = "test-motion";
 const TEST_ON_MS: u32 = 100;
 /// **test用の値。**
 const TEST_REST_MS: u32 = 300;
+/// **test用の値。**読みの間隔は、それを見るtestだけが短くする（[`GAP_HOLD`]）。
+const TEST_HOLD: HoldLimits = HoldLimits {
+    clear_ms: 50,
+    max_read_gap_ms: u32::MAX,
+    max_hold_ms: 500,
+};
 
 const fn at(target: f32, dwell_ms: u32) -> Waypoint {
     Waypoint { target, dwell_ms }
@@ -151,7 +159,7 @@ impl ServoPort for &mut FakePort {
             return Ok(None);
         }
         self.outputs.push((self.ticks, target.target()));
-        let mut scratch = self.limiter.clone();
+        let mut scratch = limiter_at(self.last_position);
         let limiter = if self.simulate {
             &mut self.limiter
         } else {
@@ -202,7 +210,7 @@ type Runner<'a> = ServoRunner<&'a mut FakePort>;
 
 fn runner_with(port: &mut FakePort, max_on_ms: u32, min_rest_ms: u32) -> Runner<'_> {
     let run = RunLimits::new(max_on_ms, min_rest_ms).expect("test run limits");
-    ServoRunner::new(port, run)
+    ServoRunner::new(port, run, TEST_HOLD)
         .ok()
         .expect("the limit is long enough to output")
 }
@@ -216,8 +224,11 @@ fn ready(port: &mut FakePort) -> Runner<'_> {
 
 /// `from`から休みの長さだけ進める。何も起きないことも確かめる。
 fn rest(runner: &mut Runner<'_>, from: u64) {
-    assert_eq!(runner.poll(from), None);
-    assert_eq!(runner.poll(from + u64::from(TEST_REST_MS)), None);
+    assert_eq!(runner.poll_now(from, Touch::Clear), None);
+    assert_eq!(
+        runner.poll_now(from + u64::from(TEST_REST_MS), Touch::Clear),
+        None
+    );
 }
 
 fn point(target: f32) -> MotionRequest<'static> {
@@ -240,13 +251,38 @@ type End = (RunEnd, Result<(), &'static str>);
 
 /// `poll`の報告から、終わった理由と`stop`の結果だけを取る。
 fn end_at(runner: &mut Runner<'_>, now_ms: u64) -> Option<End> {
+    end_with(runner, now_ms, Touch::Clear)
+}
+
+/// 接触を`now_ms`に読んだとして`poll`する。
+trait PollNow {
+    fn poll_now(&mut self, now_ms: u64, touch: Touch) -> Option<Ended<&'static str>>;
+}
+
+impl PollNow for Runner<'_> {
+    fn poll_now(&mut self, now_ms: u64, touch: Touch) -> Option<Ended<&'static str>> {
+        self.poll(now_ms, touch, now_ms)
+    }
+}
+
+fn end_with(runner: &mut Runner<'_>, now_ms: u64, touch: Touch) -> Option<End> {
     runner
-        .poll(now_ms)
+        .poll_now(now_ms, touch)
         .map(|Ended { reason, stop, .. }| (reason, stop))
 }
 
 fn ended(reason: RunEnd) -> End {
     (reason, Ok(()))
+}
+
+/// 別のsessionを置き換えた確立。firmwareのmain loopと首のthreadが分けて行うことを、続けて行う。
+fn new_session(
+    dispatch: &mut MotionDispatch,
+    runner: &mut Runner<'_>,
+    has_started: bool,
+) -> Option<Result<(), &'static str>> {
+    dispatch.on_new_session();
+    stop_on_new_session(runner, true, has_started)
 }
 
 /// `tick`を1回呼ぶ。失敗しないことを確かめ、出力したかを返す。
@@ -271,11 +307,11 @@ fn a_plan_plays_every_point_and_repeat_then_stops_once() {
     assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 2)), Ok(()));
     assert!(tick(&mut runner));
     for now in 1001..1080 {
-        assert_eq!(runner.poll(now), None, "now={now}");
+        assert_eq!(runner.poll_now(now, Touch::Clear), None, "now={now}");
         assert!(tick(&mut runner));
     }
     assert_eq!(end_at(&mut runner, 1080), Some(ended(RunEnd::Completed)));
-    assert_eq!(runner.poll(1081), None);
+    assert_eq!(runner.poll_now(1081, Touch::Clear), None);
     assert_eq!(runner.time_stops(), 0);
     assert_eq!(port.targets, [10.0, 0.0, 10.0, 0.0]);
     assert_eq!(port.stops, 1);
@@ -289,7 +325,7 @@ fn a_late_loop_skips_no_point_and_the_limit_cuts_the_rest() {
     assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 2)), Ok(()));
     assert!(tick(&mut runner));
     for now in [1090, 1091, 1099] {
-        assert_eq!(runner.poll(now), None);
+        assert_eq!(runner.poll_now(now, Touch::Clear), None);
         assert!(tick(&mut runner));
     }
     assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::TimeLimit)));
@@ -316,7 +352,7 @@ fn a_plan_cut_near_its_far_end_can_start_again() {
         assert_eq!(runner.admit_plan(&plan(&SWAY, 1)), Ok(()));
         assert!(tick(&mut runner));
         for now in [1018, 1036, 1054] {
-            assert_eq!(runner.poll(now), None);
+            assert_eq!(runner.poll_now(now, Touch::Clear), None);
             assert!(tick(&mut runner));
         }
         assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::TimeLimit)));
@@ -397,9 +433,9 @@ fn a_finished_plan_seen_after_the_limit_is_counted_as_a_late_end() {
         let mut runner = ready(&mut port);
         assert_eq!(runner.admit_plan(&plan(&ALMOST, 1)), Ok(()));
         assert!(tick(&mut runner));
-        assert_eq!(runner.poll(1090), None);
+        assert_eq!(runner.poll_now(1090, Touch::Clear), None);
         assert_eq!(
-            runner.poll(1000 + ran_ms),
+            runner.poll_now(1000 + ran_ms, Touch::Clear),
             Some(Ended {
                 reason: RunEnd::Completed,
                 ran_ms,
@@ -428,7 +464,7 @@ fn the_limit_ends_a_motion_that_never_reached_the_output() {
             }
             // 上限の手前40 msを過ぎたら、出力の後の待ちが無いので、すぐ止める。
             for now in 1001..=1060 {
-                assert_eq!(runner.poll(now), None);
+                assert_eq!(runner.poll_now(now, Touch::Clear), None);
                 if ticks {
                     assert!(!tick(&mut runner));
                 }
@@ -447,11 +483,11 @@ fn after_the_rest_the_next_motion_starts_without_a_reboot() {
     let mut runner = ready(&mut port);
     admit_and_output(&mut runner, 5.0);
     assert_eq!(end_at(&mut runner, 1100), Some(ended(RunEnd::Completed)));
-    assert_eq!(runner.poll(1101), None);
-    assert_eq!(runner.poll(1400), None);
+    assert_eq!(runner.poll_now(1101, Touch::Clear), None);
+    assert_eq!(runner.poll_now(1400, Touch::Clear), None);
     assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
     assert!(matches!(drive_tick(&mut runner), DriveOutcome::Idle));
-    assert_eq!(runner.poll(1401), None);
+    assert_eq!(runner.poll_now(1401, Touch::Clear), None);
     assert_eq!(runner.admit(&point(0.0)), Ok(()));
     assert!(runner.is_running());
     assert_eq!(port.resumes, 1);
@@ -478,7 +514,7 @@ fn a_failed_stop_is_retried_and_never_released() {
     let mut runner = ready(&mut port);
     admit_and_output(&mut runner, 5.0);
     assert_eq!(
-        runner.poll(1100),
+        runner.poll_now(1100, Touch::Clear),
         Some(Ended {
             reason: RunEnd::Completed,
             ran_ms: TEST_ON_MS.into(),
@@ -508,7 +544,11 @@ fn a_tick_failure_is_never_released() {
         DriveOutcome::Stopped { stop: Ok(()), .. }
     ));
     assert!(runner.is_latched());
-    assert_eq!(runner.poll(1050), None, "the plan does not continue");
+    assert_eq!(
+        runner.poll_now(1050, Touch::Clear),
+        None,
+        "the plan does not continue"
+    );
     rest(&mut runner, 2000);
     assert_eq!(runner.admit(&point(0.0)), Err(Rejection::Busy));
 }
@@ -556,18 +596,18 @@ fn a_new_session_stops_only_after_a_motion_and_never_shortens_the_rest() {
     // 一度も動いていなければ止めない。起動の休みも消えない。
     let mut port = FakePort::new();
     let mut runner = runner_with(&mut port, TEST_ON_MS, TEST_REST_MS);
-    assert_eq!(runner.poll(700), None);
-    let admitted = runner.has_admitted();
-    assert!(stop_on_new_session(&mut dispatch, &mut runner, Some(1), admitted).is_none());
-    assert_eq!(runner.poll(999), None);
+    assert_eq!(runner.poll_now(700, Touch::Clear), None);
+    let started = runner.has_started();
+    assert!(new_session(&mut dispatch, &mut runner, started).is_none());
+    assert_eq!(runner.poll_now(999, Touch::Clear), None);
     assert_eq!(runner.admit(&point(5.0)), Err(Rejection::Busy));
-    assert_eq!(runner.poll(1000), None);
+    assert_eq!(runner.poll_now(1000, Touch::Clear), None);
     assert_eq!(runner.admit(&point(5.0)), Ok(()));
 
     // 動いた後の置き換えは、戻さない停止である。
-    let admitted = runner.has_admitted();
+    let started = runner.has_started();
     assert_eq!(
-        stop_on_new_session(&mut dispatch, &mut runner, Some(1), admitted),
+        new_session(&mut dispatch, &mut runner, started),
         Some(Ok(()))
     );
     rest(&mut runner, 2000);
@@ -599,7 +639,7 @@ fn a_refused_command_starts_neither_a_run_nor_a_rest() {
         Err(Rejection::RunTooLong)
     );
     assert!(!runner.is_running());
-    assert!(!runner.has_admitted());
+    assert!(!runner.has_started());
     let counters = runner.counters();
     assert_eq!(counters.rejected_out_of_range, 2);
     assert_eq!(counters.rejected_invalid_payload, 2);
@@ -770,7 +810,7 @@ fn no_tick_follows_once_a_motion_is_settling() {
     start_brief(&mut runner);
     let mut ticked_at = Vec::new();
     for now in 1001.. {
-        if runner.poll(now).is_some() {
+        if runner.poll_now(now, Touch::Clear).is_some() {
             break;
         }
         let before = ticks.get();
@@ -796,12 +836,12 @@ fn a_fail_safe_stop_is_immediate_in_every_stage() {
         let mut runner = ready(&mut port);
         start_brief(&mut runner);
         for now in 1001..=stop_at {
-            assert_eq!(runner.poll(now), None);
+            assert_eq!(runner.poll_now(now, Touch::Clear), None);
             tick(&mut runner);
         }
         assert_eq!(runner.stop(), Ok(()));
         assert!(runner.is_latched());
-        assert_eq!(runner.poll(stop_at + 1), None);
+        assert_eq!(runner.poll_now(stop_at + 1, Touch::Clear), None);
         assert_eq!(
             (port.targets_output(), port.stops),
             (outputs, 1),
@@ -821,10 +861,10 @@ fn a_fault_while_settling_stops_at_once_and_is_never_released() {
         watch.note_rx(1000);
         start_brief(&mut runner);
         for now in 1001..=1029 {
-            assert_eq!(runner.poll(now), None);
+            assert_eq!(runner.poll_now(now, Touch::Clear), None);
             tick(&mut runner);
         }
-        assert_eq!(runner.poll(1030), None, "still settling");
+        assert_eq!(runner.poll_now(1030, Touch::Clear), None, "still settling");
         if link_lost {
             assert_eq!(
                 fail_safe_on_loss(&mut watch, &mut runner, 1030),
@@ -855,7 +895,7 @@ fn a_loop_that_jumps_past_the_cut_off_outputs_nothing_more() {
         let mut runner = ready(&mut port);
         start_brief(&mut runner);
         if let Some(at) = last_output {
-            assert_eq!(runner.poll(at), None);
+            assert_eq!(runner.poll_now(at, Touch::Clear), None);
             assert!(tick(&mut runner));
         }
         let mut now = resumes_at;
@@ -902,6 +942,1224 @@ fn a_limit_too_short_to_output_cannot_be_built() {
     for (max_on_ms, is_ok) in [(40, false), (60, false), (61, true)] {
         let mut port = slow_port();
         let run = RunLimits::new(max_on_ms, TEST_REST_MS).expect("test run limits");
-        assert_eq!(ServoRunner::new(&mut port, run).is_ok(), is_ok);
+        assert_eq!(ServoRunner::new(&mut port, run, TEST_HOLD).is_ok(), is_ok);
+    }
+}
+
+/// 時刻1000で休みは済んでいるが、画面に触れているrunner。
+fn touched(port: &mut FakePort) -> Runner<'_> {
+    let mut runner = ready(port);
+    assert_eq!(runner.poll_now(1000, Touch::Touched), None);
+    runner
+}
+
+#[test]
+fn a_plan_received_while_touched_starts_after_the_touch_stays_clear() {
+    let mut port = FakePort::new();
+    let mut runner = touched(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    // 離れてすぐ触れ直すと、数え直す。
+    for (now, touch) in [
+        (1010, Touch::Clear),
+        (1059, Touch::Clear),
+        (1060, Touch::Touched),
+        (1070, Touch::Clear),
+        (1119, Touch::Clear),
+    ] {
+        assert_eq!(runner.poll_now(now, touch), None);
+        assert!(!runner.is_running(), "now={now}");
+    }
+    assert_eq!(runner.poll_now(1120, Touch::Clear), None);
+    assert!(runner.is_running());
+    assert!(tick(&mut runner));
+    assert_eq!(runner.poll_now(1140, Touch::Clear), None);
+    assert!(tick(&mut runner));
+    // 時間は、受けた時でなく、動き始めから数える。
+    assert_eq!(runner.poll_now(1159, Touch::Clear), None);
+    assert_eq!(
+        end_with(&mut runner, 1160, Touch::Clear),
+        Some(ended(RunEnd::Completed))
+    );
+    assert_eq!(port.targets, [10.0, 0.0]);
+}
+
+#[test]
+fn only_one_plan_waits_and_a_single_target_never_waits() {
+    let mut port = FakePort::new();
+    let mut runner = touched(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::Busy));
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(
+        runner.admit_plan(&plan(&THERE_AND_BACK, 1)),
+        Err(Rejection::Busy)
+    );
+    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::Busy));
+    assert_eq!(runner.touch_refusals(), 3);
+    assert_eq!(runner.poll_now(1499, Touch::Touched), None);
+    assert!(runner.is_holding());
+    assert!(!runner.is_running());
+    assert_eq!(port.targets, Vec::<f32>::new());
+}
+
+#[test]
+fn a_plan_outside_the_limits_is_refused_before_it_waits() {
+    static TOO_FAR: [Waypoint; 1] = [at(25.0, 20)];
+    let mut port = FakePort::new();
+    let mut runner = touched(&mut port);
+    assert_eq!(
+        runner.admit_plan(&plan(&TOO_FAR, 1)),
+        Err(Rejection::CommandDeltaTooLarge)
+    );
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+}
+
+#[test]
+fn a_touch_stops_the_motion_and_the_rest_follows() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(
+        end_with(&mut runner, 1010, Touch::Touched),
+        Some(ended(RunEnd::Touched))
+    );
+    assert!(!runner.is_latched());
+    rest(&mut runner, 1011);
+    assert!(!runner.is_running(), "the stopped plan does not continue");
+    // 休みの後は次を受ける。debugの1点の指示も、触れたら止める。
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(
+        end_with(&mut runner, 1320, Touch::Touched),
+        Some(ended(RunEnd::Touched))
+    );
+    assert_eq!(runner.time_stops(), 0);
+    assert_eq!(port.stops, 2);
+}
+
+/// 通信断は、まだ動いていない預かりも捨て、戻さない。
+#[test]
+fn a_held_plan_is_dropped_when_the_link_is_lost() {
+    let mut port = FakePort::new();
+    let mut runner = touched(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    let mut watch = LinkWatch::new(Some(50));
+    watch.note_rx(1000);
+    assert_eq!(
+        fail_safe_on_loss(&mut watch, &mut runner, 1050),
+        Some(Ok(()))
+    );
+    rest(&mut runner, 1100);
+    assert!(!runner.is_running());
+    assert!(runner.is_latched());
+    assert_eq!(port.targets, Vec::<f32>::new());
+}
+
+/// 動く前にsessionが替わると、預かりだけを捨て、新しいsessionの動きは受ける。
+#[test]
+fn a_new_session_before_any_motion_drops_the_held_plan_and_accepts_the_next() {
+    let mut port = FakePort::new();
+    let mut runner = touched(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    let mut dispatch = MotionDispatch::new(MotionCatalog::new([TEST_MOTION]));
+    assert!(runner.is_holding());
+    let started = runner.has_started();
+    assert!(!started, "a held plan has not started");
+    assert!(new_session(&mut dispatch, &mut runner, started).is_none());
+    assert!(!runner.is_holding());
+    rest(&mut runner, 1100);
+    assert!(!runner.is_running(), "the old session's plan is gone");
+    assert!(!runner.is_latched());
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert!(runner.is_running());
+    assert_eq!(port.targets, [10.0]);
+    assert_eq!(port.stops, 0);
+}
+
+/// 一度動いた後にsessionが替わると、預かりを捨て、止まったままにする。
+#[test]
+fn a_new_session_after_a_motion_drops_the_held_plan_and_latches() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(
+        end_with(&mut runner, 1010, Touch::Touched),
+        Some(ended(RunEnd::Touched))
+    );
+    assert_eq!(runner.poll_now(1011, Touch::Touched), None);
+    assert_eq!(runner.poll_now(1311, Touch::Touched), None);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    let mut dispatch = MotionDispatch::new(MotionCatalog::new([TEST_MOTION]));
+    let started = runner.has_started();
+    assert_eq!(
+        new_session(&mut dispatch, &mut runner, started),
+        Some(Ok(()))
+    );
+    rest(&mut runner, 2000);
+    assert!(!runner.is_running());
+    assert_eq!(
+        runner.admit_plan(&plan(&THERE_AND_BACK, 1)),
+        Err(Rejection::Busy)
+    );
+    assert_eq!(port.targets, [10.0]);
+}
+
+#[test]
+fn a_held_plan_that_cannot_resume_latches() {
+    let mut port = FakePort::new();
+    port.fail_resumes = 1;
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    assert_eq!(
+        end_with(&mut runner, 1010, Touch::Touched),
+        Some(ended(RunEnd::Touched))
+    );
+    assert_eq!(runner.poll_now(1011, Touch::Touched), None);
+    assert_eq!(runner.poll_now(1311, Touch::Touched), None);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(runner.poll_now(1312, Touch::Clear), None);
+    assert_eq!(
+        end_with(&mut runner, 1362, Touch::Clear),
+        Some(ended(RunEnd::PointRejected(Rejection::Busy)))
+    );
+    assert!(runner.is_latched());
+}
+
+/// 触れたか分からなくなったら、触れたときと別の理由で、同じように止める。
+#[test]
+fn losing_the_touch_reading_stops_the_motion_for_its_own_reason() {
+    let mut port = FakePort::new();
+    let mut runner = ready(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(
+        end_with(&mut runner, 1010, Touch::Unknown),
+        Some(ended(RunEnd::TouchUnknown))
+    );
+    assert_eq!(runner.touch_lost_stops(), 1);
+    assert!(!runner.is_latched());
+    // 分からない間は、次の列を始めない。
+    assert_eq!(runner.poll_now(1011, Touch::Unknown), None);
+    assert_eq!(runner.poll_now(1311, Touch::Unknown), None);
+    assert_eq!(
+        runner.admit_plan(&plan(&THERE_AND_BACK, 1)),
+        Err(Rejection::TouchUnavailable)
+    );
+    assert!(!runner.is_holding());
+    assert_eq!(runner.touch_unknown_refusals(), 1);
+    assert_eq!(runner.touch_refusals(), 0);
+}
+
+/// 期限は預かった時から、触れている間も進む。捨てた後の新しい列は、普通に受ける。
+#[test]
+fn a_held_plan_expires_even_while_touched() {
+    // 期限（1500）に、触れていない状態が続いていても、触れたままでも捨てる。
+    for touch in [Touch::Touched, Touch::Clear] {
+        let mut port = FakePort::new();
+        let mut runner = touched(&mut port);
+        assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+        assert_eq!(runner.poll_now(1449, Touch::Touched), None);
+        assert_eq!(runner.poll_now(1451, touch), None);
+        assert_eq!(runner.poll_now(1499, touch), None);
+        assert!(runner.is_holding());
+        assert_eq!(runner.poll_now(1501, touch), None);
+        assert!(!runner.is_holding() && !runner.is_running());
+        assert_eq!(runner.held_discards(), 1);
+
+        assert_eq!(runner.poll_now(1502, Touch::Clear), None);
+        assert_eq!(runner.poll_now(1552, Touch::Clear), None);
+        assert!(!runner.is_running(), "the old plan is gone");
+        assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+        assert!(runner.is_running());
+        assert_eq!(port.targets, [10.0]);
+    }
+}
+
+/// 期限と「触れていない状態が続いた」が同じ周に重なったら、始めずに捨てる。1つ前の周なら始める。
+#[test]
+fn the_deadline_wins_when_it_meets_the_clear_time() {
+    for (clear_from, now, starts) in [(1449, 1499, true), (1450, 1500, false)] {
+        let mut port = FakePort::new();
+        let mut runner = touched(&mut port);
+        assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+        assert_eq!(runner.poll_now(clear_from, Touch::Clear), None);
+        assert!(runner.is_holding());
+        assert_eq!(runner.poll_now(now, Touch::Clear), None);
+        assert!(!runner.is_holding());
+        assert_eq!(runner.is_running(), starts, "now={now}");
+        assert_eq!(runner.held_discards(), u32::from(!starts));
+    }
+}
+
+/// 触れたか分からなくなったら、預かりを捨てる。読めるようになっても、前の列では動かない。
+#[test]
+fn a_held_plan_is_dropped_when_the_touch_cannot_be_read() {
+    let mut port = FakePort::new();
+    let mut runner = touched(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(runner.poll_now(1010, Touch::Unknown), None);
+    assert!(!runner.is_holding());
+    assert_eq!(runner.held_discards(), 1);
+    assert_eq!(runner.admit(&point(5.0)), Err(Rejection::TouchUnavailable));
+    assert_eq!(runner.poll_now(1020, Touch::Clear), None);
+    assert_eq!(runner.poll_now(1070, Touch::Clear), None);
+    assert!(!runner.is_running());
+    assert_eq!(port.targets, Vec::<f32>::new());
+}
+
+/// `slow_port`で`start`の動きを始め、`touch_at`の1回だけ触れる。止まった時刻と理由、出力した時刻を返す。
+fn touch_once(
+    port: &mut FakePort,
+    start: impl FnOnce(&mut Runner<'_>),
+    touch_at: u64,
+    touch: Touch,
+) -> (u64, End, Vec<u64>) {
+    let mut runner = ready(port);
+    start(&mut runner);
+    let mut outputs = Vec::new();
+    for now in 1001..2000 {
+        let seen = if now == touch_at { touch } else { Touch::Clear };
+        if let Some(end) = end_with(&mut runner, now, seen) {
+            assert!(!runner.is_latched());
+            return (now, end, outputs);
+        }
+        if tick(&mut runner) {
+            outputs.push(now);
+        }
+    }
+    panic!("the motion never ended");
+}
+
+/// 触れたら、どの段階でも新しい位置を出さず、最後の出力から40 msで止める。すぐ手が離れても戻らない。
+#[test]
+fn a_touch_stops_the_output_and_ends_after_it_settles() {
+    // 出力の前、保持の間、終わり待ちの間（終わり方は変えない）。
+    for (touch_at, ended_at, reason, outputs) in [
+        (1001, 1001, RunEnd::Touched, 0),
+        (1003, 1042, RunEnd::Touched, 1),
+        (1015, 1052, RunEnd::Completed, 6),
+    ] {
+        let mut port = slow_port();
+        let (at, end, seen) = touch_once(&mut port, start_brief, touch_at, Touch::Touched);
+        assert_eq!((at, end), (ended_at, ended(reason)), "touch_at={touch_at}");
+        assert_eq!(seen.len(), outputs, "touch_at={touch_at}");
+        assert_eq!(port.stops, 1);
+    }
+    let mut port = slow_port();
+    let (at, end, _) = touch_once(&mut port, start_brief, 1003, Touch::Unknown);
+    assert_eq!((at, end), (1042, ended(RunEnd::TouchUnknown)));
+}
+
+/// 触れた後の待ちは、時間の上限を延ばさない。
+#[test]
+fn waiting_after_a_touch_never_passes_the_time_limit() {
+    let single = |runner: &mut Runner<'_>| assert_eq!(runner.admit(&point(5.0)), Ok(()));
+    // 上限（1100）の40 ms手前の最後の出力の直後に触れると、ちょうど上限で止まる。
+    let mut port = slow_port();
+    let (at, end, outputs) = touch_once(&mut port, single, 1061, Touch::Touched);
+    assert_eq!(outputs.last(), Some(&1060));
+    assert_eq!((at, end), (1100, ended(RunEnd::Touched)));
+
+    // 待つ間にmain loopが遅れて上限を過ぎたら、次の`poll`で止める。
+    let mut port = slow_port();
+    let mut runner = ready(&mut port);
+    single(&mut runner);
+    for now in 1001..1055 {
+        assert_eq!(runner.poll_now(now, Touch::Clear), None);
+        tick(&mut runner);
+    }
+    assert_eq!(runner.poll_now(1055, Touch::Touched), None);
+    let end = runner.poll_now(1150, Touch::Clear).expect("past the limit");
+    assert_eq!((end.reason, end.over_ms), (RunEnd::Touched, 50));
+    assert_eq!((runner.late_ends(), runner.time_stops()), (1, 0));
+}
+
+/// 触れた後の待ちの間に通信が切れたら、待たずに止め、戻さない。
+#[test]
+fn a_link_loss_while_waiting_after_a_touch_stops_at_once() {
+    let mut port = slow_port();
+    let mut runner = ready(&mut port);
+    let mut watch = LinkWatch::new(Some(10));
+    start_brief(&mut runner);
+    for now in 1001..1003 {
+        assert_eq!(runner.poll_now(now, Touch::Clear), None);
+        tick(&mut runner);
+    }
+    assert_eq!(runner.poll_now(1003, Touch::Touched), None);
+    assert!(runner.is_running(), "it waits for the output to settle");
+    watch.note_rx(1003);
+    assert_eq!(
+        fail_safe_on_loss(&mut watch, &mut runner, 1013),
+        Some(Ok(()))
+    );
+    assert!(!runner.is_running() && runner.is_latched());
+    rest(&mut runner, 1014);
+    assert!(!runner.is_running());
+    assert_eq!(port.stops, 1);
+}
+
+#[test]
+fn a_touch_is_known_only_while_the_detector_works() {
+    for (enabled, last_read_answered, may_be_touching, expected) in [
+        (true, true, false, Touch::Clear),
+        (true, true, true, Touch::Touched),
+        (true, false, false, Touch::Unknown),
+        (true, false, true, Touch::Unknown),
+        (false, true, false, Touch::Unknown),
+        (false, true, true, Touch::Unknown),
+        (false, false, false, Touch::Unknown),
+        (false, false, true, Touch::Unknown),
+    ] {
+        assert_eq!(
+            Touch::from_detection(enabled, last_read_answered, may_be_touching),
+            expected
+        );
+    }
+}
+
+/// **test用の値。**
+const GAP_HOLD: HoldLimits = HoldLimits {
+    clear_ms: 50,
+    max_read_gap_ms: 20,
+    max_hold_ms: 5000,
+};
+
+/// 休みが済み、1000から1100まで10 msごとに触れていないと読んだrunner。
+fn long_clear(port: &mut FakePort) -> Runner<'_> {
+    let run = RunLimits::new(TEST_ON_MS, TEST_REST_MS).expect("test run limits");
+    let mut runner = ServoRunner::new(port, run, GAP_HOLD)
+        .ok()
+        .expect("the limit is long enough to output");
+    assert_eq!(runner.poll_now(700, Touch::Clear), None);
+    for now in (1000..=1100).step_by(10) {
+        assert_eq!(runner.poll_now(now, Touch::Clear), None);
+    }
+    runner
+}
+
+/// 10 msごとに触れていないと読み、始まった時刻を返す。
+fn started_at(runner: &mut Runner<'_>, from: u64) -> u64 {
+    for now in (from..from + 1000).step_by(10) {
+        assert_eq!(runner.poll_now(now, Touch::Clear), None);
+        if runner.is_running() {
+            return now;
+        }
+    }
+    panic!("the plan never started");
+}
+
+/// 長く触れていなかった後でも、読みが長く途切れたら、そこから数え直す。
+#[test]
+fn a_long_gap_between_reads_restarts_the_clear_time() {
+    let mut port = FakePort::new();
+    let mut runner = long_clear(&mut port);
+    // 1.5秒止まった間に、触れて離れたかもしれない。
+    assert_eq!(runner.poll_now(2600, Touch::Clear), None);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert!(runner.is_holding() && !runner.is_running());
+    assert_eq!(started_at(&mut runner, 2610), 2650);
+}
+
+#[test]
+fn a_gap_while_waiting_restarts_the_clear_time() {
+    let mut port = FakePort::new();
+    let mut runner = long_clear(&mut port);
+    assert_eq!(runner.poll_now(1110, Touch::Touched), None);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    assert_eq!(runner.poll_now(1120, Touch::Clear), None);
+    assert_eq!(runner.poll_now(1130, Touch::Clear), None);
+    assert_eq!(runner.poll_now(1151, Touch::Clear), None);
+    assert_eq!(started_at(&mut runner, 1161), 1201);
+}
+
+/// 上限ちょうどの間隔と、同じ読みを何度も渡した周は、途切れに数えない。
+#[test]
+fn a_gap_at_the_limit_or_a_repeated_read_keeps_the_clear_time() {
+    let mut port = FakePort::new();
+    let mut runner = long_clear(&mut port);
+    assert_eq!(runner.poll_now(1110, Touch::Touched), None);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+    for (now, read_at) in [(1120, 1120), (1130, 1120), (1140, 1140), (1160, 1160)] {
+        assert_eq!(runner.poll(now, Touch::Clear, read_at), None);
+    }
+    assert!(runner.is_holding());
+    assert_eq!(runner.poll_now(1170, Touch::Clear), None);
+    assert!(runner.is_running());
+}
+
+/// 続いた後でも、最後の読みが上限より古ければ始めない。
+#[test]
+fn an_old_read_does_not_start_a_plan() {
+    for (now, starts) in [(1120, true), (1121, false)] {
+        let mut port = FakePort::new();
+        let mut runner = long_clear(&mut port);
+        assert_eq!(runner.poll(now, Touch::Clear, 1100), None);
+        assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+        assert_eq!(runner.is_running(), starts, "now={now}");
+        assert_eq!(runner.is_holding(), !starts, "now={now}");
+    }
+}
+
+/// 上限までに終われば知らせず、上限を超えていれば、終わった理由の種類によらず知らせる。debugの1点の指示も同じである。
+/// `poll`が`Some`を返したときには、`stop`を呼び終えている（知らせを送るのは、その後である）。
+#[test]
+fn every_end_past_the_limit_is_reported_after_the_stop() {
+    static ONE: [Waypoint; 1] = [at(5.0, 30)];
+    for is_plan in [true, false] {
+        for (touch, reason) in [
+            (Touch::Clear, RunEnd::Completed),
+            (Touch::Touched, RunEnd::Touched),
+            (Touch::Unknown, RunEnd::TouchUnknown),
+        ] {
+            for (ran_ms, is_reported) in [(100, false), (101, true), (3000, true)] {
+                let case = format!("is_plan={is_plan} {reason:?} ran_ms={ran_ms}");
+                let mut port = slow_port();
+                let mut runner = ready(&mut port);
+                if is_plan {
+                    assert_eq!(runner.admit_plan(&plan(&ONE, 1)), Ok(()));
+                } else {
+                    assert_eq!(runner.admit(&point(5.0)), Ok(()));
+                }
+                for now in 1001..1015 {
+                    assert_eq!(runner.poll_now(now, Touch::Clear), None);
+                    tick(&mut runner);
+                }
+                assert_eq!(runner.poll_now(1015, touch), None);
+                // ここでmain loopが止まり、上限かその後に気づく。
+                let end = runner
+                    .poll_now(1000 + ran_ms, touch)
+                    .expect("the limit has come");
+                assert_eq!((end.reason, end.ran_ms), (reason, ran_ms), "{case}");
+                let fault = is_reported.then(ServoFault::time_limit);
+                assert_eq!(end.fault(), fault, "{case}");
+                assert_eq!(port.stops, 1, "{case}");
+            }
+        }
+    }
+}
+
+/// 上限で打ち切ったときは、超えた分が無くても、止める処理が失敗していても知らせる。
+#[test]
+fn a_run_cut_at_the_limit_is_reported_even_if_the_stop_failed() {
+    for fail_stops in [0, 1] {
+        let mut port = slow_port();
+        port.fail_stops = fail_stops;
+        let mut runner = ready(&mut port);
+        // 一度も出力されないまま、上限が来る。
+        assert_eq!(runner.admit_plan(&plan(&BRIEF, 1)), Ok(()));
+        let end = runner.poll_now(1061, Touch::Clear).expect("cut");
+        assert_eq!((end.reason, end.over_ms), (RunEnd::TimeLimit, 0));
+        assert_eq!(end.stop.is_err(), fail_stops > 0);
+        assert_eq!(end.fault(), Some(ServoFault::time_limit()));
+        assert_eq!(port.stops, 1);
+    }
+}
+
+/// 動いている間に読みが古くなったら、触れたか分からないとして止める。上限ちょうどの古さでは止めない。
+#[test]
+fn an_old_read_stops_a_running_motion() {
+    let mut port = FakePort::new();
+    let mut runner = long_clear(&mut port);
+    assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 2)), Ok(()));
+    assert!(tick(&mut runner));
+    assert_eq!(runner.poll(1120, Touch::Clear, 1100), None);
+    let end = runner.poll(1121, Touch::Clear, 1100).expect("it must stop");
+    assert_eq!((end.reason, end.stop), (RunEnd::TouchUnknown, Ok(())));
+    assert_eq!(runner.touch_lost_stops(), 1);
+    assert!(!runner.is_latched());
+}
+
+/// `ServoControl`のtestの、受信の途切れの時間。**test用の値。**
+const TEST_LINK_MS: u32 = 400;
+
+/// 首のthreadとmain loopの間の置き場。`is_borrowed`の間は、main loopが借りたままとする。
+struct TestMailbox {
+    mailbox: RefCell<ServoMailbox>,
+    is_borrowed: Cell<bool>,
+}
+
+impl ShareMailbox for TestMailbox {
+    fn try_with<R>(&self, access: impl FnOnce(&mut ServoMailbox) -> R) -> Option<R> {
+        (!self.is_borrowed.get()).then(|| access(&mut self.mailbox.borrow_mut()))
+    }
+}
+
+struct Task<'a> {
+    control: ServoControl<&'a mut FakePort>,
+    shared: TestMailbox,
+}
+
+type TaskReport = ServoReport<&'static str, &'static str, &'static str>;
+
+impl<'a> Task<'a> {
+    fn new(runner: Runner<'a>) -> Self {
+        Self {
+            control: ServoControl::new(runner, LinkWatch::new(Some(TEST_LINK_MS))),
+            shared: TestMailbox {
+                mailbox: RefCell::default(),
+                is_borrowed: Cell::new(false),
+            },
+        }
+    }
+
+    /// 休みが済み、1100まで触れていないと読んだ。読みの間隔の上限は20 ms。
+    fn ready(port: &'a mut FakePort) -> Self {
+        let mut task = Self::new(long_clear(port));
+        task.main().begin_session(false);
+        task.main().note_touch(Touch::Clear, 1100);
+        assert!(!task.cycle(1100).has_news());
+        assert!(task.main().is_session_done());
+        task
+    }
+
+    /// main loopが借りる。
+    fn main(&self) -> RefMut<'_, ServoMailbox> {
+        self.shared.mailbox.borrow_mut()
+    }
+
+    fn cycle(&mut self, now_ms: u64) -> TaskReport {
+        self.control.cycle(&self.shared, || now_ms, true)
+    }
+
+    fn post(&self) -> Ticket {
+        self.main()
+            .post(ServoCommand::Plan(plan(&THERE_AND_BACK, 2)))
+            .expect("the servo is not running")
+    }
+
+    /// 指令を渡し、次の周の答えを返す。
+    fn request(&mut self, now_ms: u64) -> Option<Result<(), Rejection>> {
+        let ticket = self.post();
+        assert!(!self.cycle(now_ms).has_news());
+        self.main().take_reply(ticket)
+    }
+}
+
+/// main loopが止まっても、置き場を借りたまま止まっても、首の側だけで止まり、その後は出力しない。
+#[test]
+fn a_frozen_main_loop_stops_the_motion() {
+    for is_borrowed in [false, true] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        assert_eq!(task.request(1100), Some(Ok(())));
+        task.shared.is_borrowed.set(is_borrowed);
+        assert!(!task.cycle(1110).has_news());
+        assert!(!task.cycle(1120).has_news());
+        let ended = task.cycle(1130).ended.expect("it must stop");
+        assert_eq!((ended.reason, ended.stop), (RunEnd::TouchUnknown, Ok(())));
+        for now in (1140..3000).step_by(10) {
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        assert_eq!((port.stops, port.ticks), (1, 2));
+    }
+}
+
+/// main loopが、最後に「触れていない」と読んだまま止まったら、預かった列も、その後に届いた列も始めず、期限で捨てる。
+#[test]
+fn a_frozen_main_loop_never_starts_a_motion() {
+    // 離れてから、始めるのに要る時間が続く前に止まった。
+    for is_borrowed in [false, true] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        task.main().note_touch(Touch::Touched, 1100);
+        assert_eq!(task.request(1100), Some(Ok(())));
+        for now in (1110..1160).step_by(10) {
+            task.main().note_touch(Touch::Clear, now);
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        task.shared.is_borrowed.set(is_borrowed);
+        assert_never_starts(task, 1160);
+        assert_eq!(port.ticks, 0);
+    }
+
+    // 触れていない状態は続いたが、列が届いたときには、最後の読みが古い。
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1121), Some(Ok(())));
+    assert_never_starts(task, 1130);
+    assert_eq!(port.ticks, 0);
+}
+
+/// 新しい読みが無いまま、預かった列が期限で捨てられるまで進める。
+fn assert_never_starts(mut task: Task<'_>, from_ms: u64) {
+    let seen: Vec<HeldEvent> = (from_ms..7000)
+        .step_by(10)
+        .filter_map(|now| task.cycle(now).held)
+        .collect();
+    assert_eq!(seen, [HeldEvent::Expired]);
+}
+
+/// debugの1点の指示も、届いたときに最後の読みが古ければ断る。上限ちょうどの古さなら受ける。
+#[test]
+fn a_single_target_is_refused_when_the_last_read_is_old() {
+    for (now, expected) in [(1120, Ok(())), (1121, Err(Rejection::Busy))] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        let ticket = task
+            .main()
+            .post(ServoCommand::Single {
+                name: TEST_MOTION,
+                target: 5.0,
+            })
+            .expect("the servo is not running");
+        assert!(!task.cycle(now).has_news());
+        assert_eq!(task.main().take_reply(ticket), Some(expected), "now={now}");
+        assert_eq!(
+            task.main().status().touch_refusals,
+            u32::from(expected.is_err())
+        );
+    }
+}
+
+/// 読みが途切れた後の周に届いた列は、触れていないと読めていても預かり、途切れの後の読みから数え直して始める。
+#[test]
+fn a_gap_between_reads_holds_the_command() {
+    for (read_at, is_held) in [(1120, false), (1121, true)] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        task.main().note_touch(Touch::Clear, read_at);
+        assert_eq!(task.request(read_at), Some(Ok(())));
+        assert_eq!(task.main().status().is_holding, is_held);
+        let started = (read_at + 10..1300).step_by(10).find(|&now| {
+            task.main().note_touch(Touch::Clear, now);
+            task.cycle(now).held == Some(HeldEvent::Started)
+        });
+        assert_eq!(started, is_held.then_some(1171), "read_at={read_at}");
+    }
+}
+
+/// 触れたことは、同じ周に届いた列より先に効く。始めずに預かり、手が離れた状態が続いてから始める。
+#[test]
+fn a_touch_in_the_same_cycle_holds_the_command() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    task.main().note_touch(Touch::Touched, 1105);
+    task.main().note_touch(Touch::Clear, 1109);
+    assert_eq!(task.request(1110), Some(Ok(())));
+    assert!(task.main().status().is_holding);
+    let started: Vec<u64> = (1120..1200)
+        .step_by(10)
+        .filter(|&now| {
+            task.main().note_touch(Touch::Clear, now);
+            task.cycle(now).held == Some(HeldEvent::Started)
+        })
+        .collect();
+    assert_eq!(started, [1170]);
+}
+
+/// 首の側が受け取る前に触れて離れた手も、止める。
+#[test]
+fn a_touch_between_two_cycles_is_not_lost() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+    task.main().note_touch(Touch::Touched, 1112);
+    task.main().note_touch(Touch::Clear, 1118);
+    let ended = task.cycle(1120).ended.expect("it must stop");
+    assert_eq!(ended.reason, RunEnd::Touched);
+}
+
+/// 最初の接触の読みが来るまでは、指令を断る。
+#[test]
+fn nothing_starts_before_the_first_touch_read() {
+    let mut port = FakePort::new();
+    let mut task = Task::new(runner_with(&mut port, TEST_ON_MS, TEST_REST_MS));
+    for now in (700..1200).step_by(10) {
+        assert!(!task.cycle(now).has_news());
+    }
+    assert_eq!(task.request(1200), Some(Err(Rejection::TouchUnavailable)));
+    assert_eq!(task.main().status().touch_unknown_refusals, 1);
+}
+
+/// 待つのをやめた指令は、どの時点でやめても、一度も出力しない。次の指令は受けられる。
+#[test]
+fn a_command_given_up_never_moves() {
+    // 首の側が受け取る前にやめる、受け取って答えを渡す前にやめる、やめた後にすぐ次を渡す。
+    for (is_taken, posts_again) in [(false, false), (true, false), (true, true)] {
+        let mut port = FakePort::new();
+        port.timing.settle_ms = 0;
+        let mut task = Task::ready(&mut port);
+        let ticket = task.post();
+        if is_taken {
+            // 受け取った後、答えを渡す時だけ、main loopが借りている。
+            let _ = task.control.cycle(
+                &TakeOnly {
+                    shared: &task.shared,
+                    uses: Cell::new(0),
+                },
+                || 1100,
+                true,
+            );
+        }
+        assert_eq!(task.main().give_up(ticket), None);
+        let next = posts_again.then(|| task.post());
+        for now in (1110..1200).step_by(10) {
+            task.main().note_touch(Touch::Clear, now);
+            let _ = task.cycle(now);
+        }
+        assert_eq!(task.main().take_reply(ticket), None);
+        if let Some(next) = next {
+            // 取り消した後の休みの間なので、断る。
+            assert_eq!(task.main().take_reply(next), Some(Err(Rejection::Busy)));
+        }
+        for now in (1200..1600).step_by(10) {
+            task.main().note_touch(Touch::Clear, now);
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        assert_eq!(task.request(1600), Some(Ok(())));
+        assert_eq!(port.ticks, 0);
+    }
+}
+
+/// 1回目の借用だけを許す。
+struct TakeOnly<'a> {
+    shared: &'a TestMailbox,
+    uses: Cell<u32>,
+}
+
+impl ShareMailbox for TakeOnly<'_> {
+    fn try_with<R>(&self, access: impl FnOnce(&mut ServoMailbox) -> R) -> Option<R> {
+        self.uses.set(self.uses.get() + 1);
+        (self.uses.get() == 1)
+            .then(|| self.shared.try_with(access))
+            .flatten()
+    }
+}
+
+/// 答えを渡せるまでは出力せず、渡した後に動く。
+#[test]
+fn an_accepted_command_waits_for_its_reply_to_be_delivered() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    let ticket = task.post();
+    let take_only = TakeOnly {
+        shared: &task.shared,
+        uses: Cell::new(0),
+    };
+    let _ = task.control.cycle(&take_only, || 1100, true);
+    assert_eq!(task.main().take_reply(ticket), None);
+    task.main().note_touch(Touch::Clear, 1110);
+    assert!(!task.cycle(1110).has_news());
+    assert_eq!(task.main().take_reply(ticket), Some(Ok(())));
+    assert!(!task.cycle(1120).has_news());
+    assert_eq!(port.ticks, 1);
+}
+
+/// sessionの置き換えの印は、首の側が止め終えるまで残る。
+#[test]
+fn a_replaced_session_is_done_only_after_the_stop() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+    task.main().begin_session(true);
+    task.shared.is_borrowed.set(true);
+    assert_eq!(task.cycle(1115).session, None);
+    assert!(!task.main().is_session_done());
+    task.shared.is_borrowed.set(false);
+    assert_eq!(
+        task.cycle(1120).session,
+        Some(SessionChange {
+            discarded: false,
+            stop: Some(Ok(())),
+        })
+    );
+    assert!(task.main().is_session_done());
+    assert!(!task.cycle(1130).has_news());
+    assert_eq!((port.stops, port.ticks), (1, 2));
+}
+
+/// `port`を、一度動いて休みが済み、`now`まで触れていないと読んだ状態にする。
+fn ready_after_a_motion(port: &mut FakePort) -> (Task<'_>, u64) {
+    let mut task = Task::ready(port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+    task.main().note_touch(Touch::Touched, 1120);
+    assert!(task.cycle(1120).ended.is_some());
+    for now in (1130..1600).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news());
+    }
+    (task, 1600)
+}
+
+/// main loopが待つのをやめた後に止め終えても、済んだと分かる。その前に来た指令は、先に止めてから断る。
+#[test]
+fn a_late_session_change_still_finishes_and_refuses_the_next_command() {
+    let mut port = FakePort::new();
+    let (mut task, now) = ready_after_a_motion(&mut port);
+    // `hello`の後、首の側が答えないまま上限が過ぎ、その間に指令が来た。
+    task.main().begin_session(true);
+    let ticket = task.post();
+    assert!(!task.main().is_session_done());
+    let change = task.cycle(now).session.expect("it must stop first");
+    assert_eq!(change.stop, Some(Ok(())));
+    assert_eq!(task.main().take_reply(ticket), Some(Err(Rejection::Busy)));
+    // 送り直された`hello`は、ここを見てACKを返す。
+    assert!(task.main().is_session_done());
+    assert_eq!(port.ticks, 1);
+}
+
+/// 入れ替わりの前に渡した指令は、捨てて動かさない。
+#[test]
+fn a_command_from_the_old_session_is_dropped() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    let ticket = task.post();
+    task.main().begin_session(true);
+    for now in (1110..1300).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news());
+    }
+    assert_eq!(task.main().take_reply(ticket), None);
+    assert_eq!(task.request(1300), Some(Ok(())));
+    assert_eq!((port.stops, port.ticks), (0, 0));
+}
+
+/// 出力の前に取り消した指令は、始めたうちに数えない。その後の置き換えで、首を止めたままにしない。
+#[test]
+fn a_withdrawn_command_does_not_count_as_started() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    let ticket = task.post();
+    let take_only = TakeOnly {
+        shared: &task.shared,
+        uses: Cell::new(0),
+    };
+    let _ = task.control.cycle(&take_only, || 1100, true);
+    assert_eq!(task.main().give_up(ticket), None);
+    assert!(!task.cycle(1110).has_news());
+    assert_eq!(task.cycle(1115).withdrawn, Some(Ok(())));
+    task.main().begin_session(true);
+    for now in (1120..1600).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert_eq!(task.cycle(now).session, None);
+    }
+    assert_eq!(task.request(1600), Some(Ok(())));
+}
+
+/// 答えを渡せなかったと首の側が知る前に置き換わっても、先に取り消し、首を止めたままにしない。
+#[test]
+fn a_session_change_withdraws_an_undelivered_command_first() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    let ticket = task.post();
+    let take_only = TakeOnly {
+        shared: &task.shared,
+        uses: Cell::new(0),
+    };
+    let _ = task.control.cycle(&take_only, || 1100, true);
+    assert_eq!(task.main().give_up(ticket), None);
+    task.main().begin_session(true);
+    let report = task.cycle(1110);
+    assert_eq!((report.withdrawn, report.session), (Some(Ok(())), None));
+    assert!(task.main().is_session_done());
+    for now in (1120..1600).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news(), "now={now}");
+    }
+    assert_eq!(task.request(1600), Some(Ok(())));
+    assert_eq!(port.ticks, 0);
+}
+
+/// 動いている間の指令は、首の側へ渡さず、待たずに断る。
+#[test]
+fn a_command_during_a_motion_is_refused_without_waiting() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    let command = ServoCommand::Plan(plan(&THERE_AND_BACK, 2));
+    assert_eq!(task.main().post(command), Err(Rejection::Busy));
+    task.main().note_touch(Touch::Touched, 1110);
+    assert!(task.cycle(1110).ended.is_some());
+    assert!(!task.main().status().is_busy);
+}
+
+/// 最初の確立では、動いている動きを止めない。まだ動きを始めていない置き換えでも止めず、預かった列だけを捨てる。
+#[test]
+fn a_session_change_stops_nothing_that_the_old_session_did_not_start() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    task.main().begin_session(false);
+    assert!(!task.cycle(1110).has_news());
+    assert!(task.main().is_session_done());
+    assert_eq!((port.stops, port.ticks), (0, 1));
+
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    task.main().note_touch(Touch::Touched, 1100);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(task.main().status().is_holding);
+    task.main().begin_session(true);
+    assert_eq!(
+        task.cycle(1110).session,
+        Some(SessionChange {
+            discarded: true,
+            stop: None,
+        })
+    );
+    assert_eq!(port.stops, 0);
+}
+
+/// 受信が途切れたら止め、預かった列も捨て、戻さない。報告は1回だけである。
+#[test]
+fn a_lost_link_stops_once_and_latches() {
+    for (touch, held) in [
+        (Touch::Clear, None),
+        (Touch::Touched, Some(HeldEvent::LinkLost)),
+    ] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        task.main().note_rx(1100);
+        task.main().note_touch(touch, 1100);
+        assert_eq!(task.request(1100), Some(Ok(())));
+        task.main().note_touch(touch, 1500);
+        let report = task.cycle(1500);
+        let lost = report.link_lost.expect("the link is lost");
+        assert_eq!((lost.losses, lost.stop), (1, Ok(())));
+        assert_eq!((report.held, report.ended), (held, None));
+        assert!(!task.cycle(1510).has_news());
+        task.main().note_touch(Touch::Clear, 1900);
+        assert_eq!(task.request(1900), Some(Err(Rejection::Busy)));
+        assert_eq!(port.stops, 1);
+    }
+}
+
+/// 預かった列が、始まったか、なぜ捨てられたかを報告する。
+#[test]
+fn a_held_plan_reports_what_became_of_it() {
+    for (touch, until, expected) in [
+        (Touch::Clear, 1300, HeldEvent::Started),
+        (Touch::Touched, 7000, HeldEvent::Expired),
+        (Touch::Unknown, 1300, HeldEvent::TouchUnknown),
+    ] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        task.main().note_touch(Touch::Touched, 1100);
+        assert_eq!(task.request(1100), Some(Ok(())));
+        let seen: Vec<HeldEvent> = (1110..until)
+            .step_by(10)
+            .filter_map(|now| {
+                task.main().note_touch(touch, now);
+                task.cycle(now).held
+            })
+            .collect();
+        assert_eq!(seen, [expected]);
+    }
+}
+
+/// `stop`が失敗したら、main loopが置き場を借りたまま待っていても、`tick`の周でなくても、毎周試し直す。
+/// 報告は、失敗の累計が2の累乗のときと成功だけである。
+#[test]
+fn a_failed_stop_is_retried_every_cycle_without_the_main_loop() {
+    let mut port = FakePort::new();
+    port.fail_ticks = true;
+    port.fail_stops = 6;
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    let failed = task.cycle(1110).tick_failed.expect("the tick fails");
+    assert_eq!(
+        (failed.error, failed.stop),
+        ("tick failed", Err("stop failed"))
+    );
+    task.shared.is_borrowed.set(true);
+    let retries: Vec<_> = (0..8)
+        .map(|i| {
+            task.control
+                .cycle(&task.shared, || 1120 + i * 10, false)
+                .stop_retry
+        })
+        .collect();
+    let failed = Some(Err("stop failed"));
+    assert_eq!(
+        retries,
+        [failed, None, failed, None, None, Some(Ok(())), None, None]
+    );
+    assert_eq!((port.stops, port.ticks), (7, 1));
+}
+
+/// 見張りへの合図に失敗したときの`halt`は、動作中でも、預かり中でも、休みの間でも、止めて戻さない。失敗した`stop`は次の周から試し直す。
+#[test]
+fn a_halt_is_never_released() {
+    for (touch, fail_stops) in [
+        (Touch::Clear, 0),
+        (Touch::Clear, 1),
+        (Touch::Touched, 0),
+        (Touch::Unknown, 0),
+    ] {
+        let mut port = FakePort::new();
+        port.fail_stops = fail_stops;
+        let mut task = Task::ready(&mut port);
+        task.main().note_touch(touch, 1100);
+        // 動く、預かる、断られる（休みのまま）の3通り。
+        assert_eq!(
+            task.request(1100).map(|r| r.is_ok()),
+            Some(touch != Touch::Unknown)
+        );
+        assert_eq!(task.control.halt().is_err(), fail_stops > 0);
+        let retried = task.cycle(1110).stop_retry;
+        assert_eq!(retried, (fail_stops > 0).then_some(Ok(())));
+        for now in (1120..2000).step_by(10) {
+            task.main().note_touch(Touch::Clear, now);
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        assert_eq!(task.request(2000), Some(Err(Rejection::Busy)));
+        assert_eq!((port.ticks, port.stops), (0, 1 + fail_stops));
+    }
+}
+
+/// `resume`の失敗は、1回だけ返す。
+#[test]
+fn a_failed_resume_is_reported_once() {
+    let mut port = FakePort::new();
+    port.fail_resumes = 1;
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    task.main().note_touch(Touch::Touched, 1110);
+    assert!(task.cycle(1110).ended.is_some());
+    for now in (1120..1600).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news());
+    }
+    let ticket = task.post();
+    assert_eq!(task.cycle(1600).resume_error, Some("resume failed"));
+    assert_eq!(task.main().take_reply(ticket), Some(Err(Rejection::Busy)));
+    assert!(!task.cycle(1610).has_news());
+}
+
+/// 答えが来れば待つのをやめ、来なければ上限で戻る。上限の時刻に来た答えは受け取る。
+#[test]
+fn waiting_ends_with_the_answer_or_at_the_limit() {
+    for (answers_at, expected, waited) in [
+        (0, true, 0),
+        (30, true, 30),
+        (50, true, 50),
+        (60, false, 50),
+    ] {
+        let now = Cell::new(1000_u64);
+        let answer = wait_for(
+            50,
+            || now.get(),
+            || now.set(now.get() + 10),
+            || (now.get() >= 1000 + answers_at).then_some(()),
+        );
+        assert_eq!((answer.is_some(), now.get() - 1000), (expected, waited));
+    }
+}
+
+/// 答えを渡せないうちに動きが終わっても、出力の前に取り消した指令は、始めたうちに数えない。
+#[test]
+fn a_command_that_ended_before_its_reply_does_not_count_as_started() {
+    for (now, touch, reason) in [
+        (1110, Touch::Touched, RunEnd::Touched),
+        (1200, Touch::Clear, RunEnd::TimeLimit),
+    ] {
+        // 取り消しの後に入れ替わる場合と、取り消しと同じ周に入れ替わる場合。
+        for withdraws_first in [true, false] {
+            let mut port = FakePort::new();
+            let mut task = Task::ready(&mut port);
+            let ticket = task.post();
+            let take_only = TakeOnly {
+                shared: &task.shared,
+                uses: Cell::new(0),
+            };
+            let _ = task.control.cycle(&take_only, || 1100, true);
+            task.main().note_touch(touch, now);
+            let take_only = TakeOnly {
+                shared: &task.shared,
+                uses: Cell::new(0),
+            };
+            let report = task.control.cycle(&take_only, || now, true);
+            assert_eq!(report.ended.map(|end| end.reason), Some(reason));
+            assert_eq!(task.main().give_up(ticket), None);
+            if withdraws_first {
+                assert!(!task.cycle(now + 5).has_news());
+                assert_eq!(task.cycle(now + 6).withdrawn, Some(Ok(())));
+            }
+            task.main().begin_session(true);
+            for now in (now + 10..1700).step_by(10) {
+                task.main().note_touch(Touch::Clear, now);
+                assert_eq!(task.cycle(now).session, None);
+            }
+            assert_eq!(task.request(1700), Some(Ok(())));
+            assert_eq!(port.ticks, 0);
+        }
+    }
+}
+
+/// 後の指令を取り消しても、先に受けた動きは、出力の前に終わっていても、始めたうちに数えたままにする。
+#[test]
+fn withdrawing_a_later_command_keeps_an_earlier_motion_counted() {
+    for is_held in [false, true] {
+        let mut port = FakePort::new();
+        let mut runner = ready(&mut port);
+        assert_eq!(runner.admit(&point(5.0)), Ok(()));
+        assert!(end_with(&mut runner, 1010, Touch::Touched).is_some());
+        rest(&mut runner, 1020);
+        if is_held {
+            assert_eq!(runner.poll_now(1330, Touch::Touched), None);
+        }
+        assert_eq!(runner.admit_plan(&plan(&THERE_AND_BACK, 1)), Ok(()));
+        assert_eq!(runner.is_holding(), is_held);
+        assert_eq!(runner.withdraw(), Ok(()));
+        assert!(runner.has_started());
+    }
+}
+
+/// 首の側が受け取る前に「分からない」の後で触れても、「分からない」として扱い、預かった列を捨てる。
+#[test]
+fn an_unknown_read_before_a_touch_still_drops_the_held_plan() {
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    task.main().note_touch(Touch::Touched, 1100);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    task.main().note_touch(Touch::Unknown, 1102);
+    task.main().note_touch(Touch::Touched, 1104);
+    let report = task.cycle(1110);
+    assert_eq!(report.held, Some(HeldEvent::TouchUnknown));
+    assert_eq!(report.counts.held_discards, 1);
+    for now in (1120..1300).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news(), "now={now}");
+    }
+    // 1回だけ効く。次の列は受け、触れたら触れたとして止める。
+    assert_eq!(task.request(1300), Some(Ok(())));
+    task.main().note_touch(Touch::Touched, 1304);
+    let ended = task.cycle(1310).ended.expect("it must stop");
+    assert_eq!(ended.reason, RunEnd::Touched);
+    assert_eq!(port.ticks, 0);
+}
+
+/// 新しいsessionの受信の時刻だけが先に見えると、前のsessionの列が始まる。入れ替わりと一緒に渡せば、始めずに捨てる。
+#[test]
+fn a_new_session_is_handed_over_together_with_its_receive_time() {
+    for is_together in [false, true] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        task.main().note_rx(1100);
+        task.main().note_touch(Touch::Touched, 1100);
+        assert_eq!(task.request(1100), Some(Ok(())));
+        for now in (1110..1450).step_by(10) {
+            task.main().note_touch(Touch::Touched, now);
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        for now in (1450..1500).step_by(10) {
+            task.main().note_touch(Touch::Clear, now);
+            assert!(!task.cycle(now).has_news(), "now={now}");
+        }
+        // 前のsessionの受信からは、途切れの時間が過ぎている。
+        task.main().note_touch(Touch::Clear, 1500);
+        if is_together {
+            task.main().begin_session(true);
+        }
+        task.main().note_rx(1500);
+        let report = task.cycle(1500);
+        assert_eq!(report.link_lost, None);
+        if is_together {
+            let change = report.session.expect("the held plan is dropped");
+            assert_eq!((change.discarded, change.stop), (true, None));
+            assert_eq!(report.held, None);
+        } else {
+            assert_eq!(report.held, Some(HeldEvent::Started));
+        }
     }
 }

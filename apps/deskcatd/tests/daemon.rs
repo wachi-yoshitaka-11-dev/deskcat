@@ -9,8 +9,8 @@ use std::num::NonZeroU64;
 
 use deskcat_core::protocol::{
     Ack, AckStatus, Boot, DisplayStatus, Envelope, ErrorCode, ExpressionName, Frame, HeadTouched,
-    HelloReason, Message, ProtocolCounters, SensorStatus, ServoStatus, Status, decode_line,
-    encode_line, limits,
+    HelloReason, Message, ProtocolCounters, SensorStatus, ServoFault, ServoStatus, Status,
+    decode_line, encode_line, limits,
 };
 use deskcatd::daemon::{
     Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
@@ -1330,6 +1330,39 @@ fn a_shaken_event_makes_the_companion_show_dizzy_and_counts_the_unsent_neck_requ
     assert_eq!(d.counters().motions_sent, 0);
 }
 
+/// 知らない`reason`も受けて数える。表情も首振りの要求も変えず、返事もしない。
+#[test]
+fn a_servo_fault_is_only_recorded_whatever_the_reason() {
+    let (mut d, mut t) = with_companion(Some(4_000), 12);
+    let _ = t.sent();
+
+    for (id, reason) in [(4, ServoFault::TIME_LIMIT), (5, "later_reason")] {
+        let reason = reason.to_owned();
+        t.feed(Message::ServoFault(ServoFault { reason }), ESP_SID, id);
+    }
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    assert!(t.sent().is_empty());
+    assert_eq!(d.counters().servo_faults_received, 2);
+    assert_eq!(d.counters().motions_not_sent, 0);
+}
+
+/// 後から増えたtypeの行は断って数えるだけで、返事も終了もせず、次の行を受け続ける。
+#[test]
+fn a_line_of_an_unknown_type_is_skipped_and_the_next_one_is_received() {
+    let (mut d, mut t) = established_with(daemon(), "neutral");
+    let _ = t.sent();
+    let line =
+        format!(r#"{{"v":1,"sid":{ESP_SID},"id":4,"ts_ms":1,"type":"later_type","payload":{{}}}}"#)
+            + "\n";
+    let rejected = d.session_counters().rejected_in;
+    t.reads.push_back(Ok(line.into_bytes()));
+    t.feed(Message::Shaken, ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    assert!(t.sent().is_empty());
+    assert_eq!(d.session_counters().rejected_in, rejected + 1);
+    assert_eq!(d.counters().shaken_received, 1);
+}
+
 #[test]
 fn a_shaken_event_without_a_companion_is_counted_and_changes_nothing() {
     let (mut d, mut t) = established_with(daemon(), "neutral");
@@ -1632,6 +1665,93 @@ fn with_values_a_touch_sends_one_play_motion_built_from_them() {
     assert!(play_motions(&t.sent()).is_empty());
 }
 
+/// 受理のACKを相関し、本物の不一致（`unmatched_acks`）に数えない。
+#[test]
+fn an_accepted_play_motion_is_correlated() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let motion = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+
+    // 送ってからACK timeoutを1回過ぎた後に届いても、相関できる。
+    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
+    t.feed(ack(motion, AckStatus::Ok, None), ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 800), Step::Continue);
+
+    assert_eq!(d.counters().motions_accepted, 1);
+    assert_eq!(d.counters().motions_rejected, 0);
+    assert_eq!(d.peer_counters().unmatched_acks, 0);
+}
+
+/// ACKが無くても、送り直さず、終了もしない。
+#[test]
+fn an_unanswered_play_motion_is_never_resent() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    assert_eq!(play_motions(&sent).len(), 1);
+    let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 5);
+
+    for now in [200, 700, 1_300, 2_000] {
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        assert_eq!(play_motions(&t.sent()), [], "{now} ms");
+    }
+    assert_eq!(d.counters().motions_no_response, 1);
+}
+
+/// 相手がPiの`sid`を知らないので、ほかのcommandと同じく終了する。
+#[test]
+fn a_play_motion_rejected_with_stale_session_asks_for_a_restart() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let motion = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+    t.feed(rejected(motion, ErrorCode::StaleSession), ESP_SID, 5);
+
+    let step = run(&mut d, &mut t, 200);
+    assert_eq!(step, Step::Exit(ExitReason::StaleSession));
+    assert_eq!(step_code(step), EXIT_SESSION_REDO);
+}
+
+/// 断られても終了せず、次の撫でで新しい`id`の`play_motion`を送る。断られた要求は送り直さない。
+#[test]
+fn a_rejected_play_motion_neither_ends_the_process_nor_stops_later_motions() {
+    for code in ErrorCode::ALL {
+        // 終了する（`a_play_motion_rejected_with_stale_session_asks_for_a_restart`）。
+        if code == ErrorCode::StaleSession {
+            continue;
+        }
+        let (mut d, mut t) =
+            established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+        let _ = t.sent();
+
+        let sent = touch(&mut d, &mut t);
+        let first = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+        let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+        t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 5);
+        t.feed(rejected(first, code), ESP_SID, 6);
+        assert_eq!(run(&mut d, &mut t, 200), Step::Continue, "{code:?}");
+        assert!(play_motions(&t.sent()).is_empty(), "{code:?}: 送り直さない");
+        assert_eq!(d.counters().motions_rejected, 1, "{code:?}");
+        assert_eq!(d.peer_counters().unmatched_acks, 0, "{code:?}");
+
+        t.feed(
+            Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+            ESP_SID,
+            7,
+        );
+        assert_eq!(run(&mut d, &mut t, 60_000), Step::Continue, "{code:?}");
+        let second = find_id(&t.sent(), |m| matches!(m, Message::PlayMotion(_)))
+            .expect("断られた後も、次の撫でで送る");
+        assert!(second > first, "{code:?}: 新しいidで送る");
+        assert_eq!(d.counters().motions_sent, 2, "{code:?}");
+    }
+}
+
 #[test]
 fn the_play_motion_is_encoded_as_the_section_5_3_shape() {
     let (mut d, mut t) =
@@ -1741,6 +1861,96 @@ fn with_values_a_shaken_event_sends_one_play_motion_and_the_same_expression() {
     assert_eq!(expressions(&sent), [ExpressionName::Dizzy]);
     assert_eq!(d.counters().motions_sent, 1);
     assert_eq!(d.counters().motions_not_sent, 0);
+}
+
+/// 撫でて始まった首振りの振動も、揺れと読んで次の首振りを送らない。
+#[test]
+fn a_shake_after_a_sent_motion_is_ignored_until_the_settle_time_ends() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+    assert_eq!(play_motions(&touch(&mut d, &mut t)).len(), 1);
+
+    // ESP32が預かって遅れて始めた首振りの振動。
+    t.feed(Message::Shaken, ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms - 1), Step::Continue);
+    assert_eq!(play_motions(&t.sent()), []);
+    assert_eq!(d.counters().motions_sent, 1);
+
+    t.feed(Message::Shaken, ESP_SID, 6);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1);
+}
+
+/// 撫で続けて`busy`で断られても、揺れを無視する時間は、受けられた首振りから延びない。
+#[test]
+fn busy_motions_during_a_long_touch_do_not_extend_the_settle_time() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let first = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+    let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(first, AckStatus::Ok, None), ESP_SID, 5);
+    t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 6);
+
+    let mut esp_id = 7;
+    for now in (2_100..=10_100).step_by(2_000) {
+        t.feed(
+            Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+            ESP_SID,
+            esp_id,
+        );
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        let id = find_id(&t.sent(), |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+        t.feed(rejected(id, ErrorCode::Busy), ESP_SID, esp_id + 1);
+        assert_eq!(run(&mut d, &mut t, now + 10), Step::Continue);
+        esp_id += 2;
+    }
+    assert_eq!(d.counters().motions_rejected, 5);
+
+    t.feed(Message::Shaken, ESP_SID, esp_id);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms - 1), Step::Continue);
+    assert_eq!(play_motions(&t.sent()), [], "受けられた首振りの分は残る");
+    t.feed(Message::Shaken, ESP_SID, esp_id + 1);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1);
+}
+
+/// `busy`のほかの拒否では、揺れを無視する時間を取り消さない。
+#[test]
+fn a_play_motion_rejected_as_unavailable_still_hides_shakes() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+    let id = find_id(&touch(&mut d, &mut t), |m| {
+        matches!(m, Message::PlayMotion(_))
+    })
+    .expect("送った");
+    t.feed(rejected(id, ErrorCode::HardwareUnavailable), ESP_SID, 5);
+
+    t.feed(Message::Shaken, ESP_SID, 6);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms - 1), Step::Continue);
+    assert_eq!(play_motions(&t.sent()), []);
+
+    t.feed(Message::Shaken, ESP_SID, 7);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1);
+}
+
+/// 値が未決の今の製品は送らないので、揺れを無視する時間が始まらない。
+#[test]
+fn an_unsent_motion_does_not_hide_the_next_shake() {
+    assert_eq!(MOTION_CONFIG, None);
+    let (mut d, mut t) = with_companion(Some(4_000), 12);
+    let _ = t.sent();
+    t.feed(Message::Shaken, ESP_SID, 4);
+    assert_eq!(run(&mut d, &mut t, 100), Step::Continue);
+    t.feed(Message::Shaken, ESP_SID, 5);
+    let next = 100 + CompanionConfig::MVP.shake_cooldown_ms;
+    assert_eq!(run(&mut d, &mut t, next), Step::Continue);
+    assert_eq!(d.counters().motions_not_sent, 2);
+    assert_eq!(d.counters().motions_sent, 0);
 }
 
 #[test]

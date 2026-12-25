@@ -35,6 +35,9 @@ pub enum OutstandingKind {
     SetExpression,
     /// `show_text`（仕様の「`show_text`」）。ACKを相関し、応答が無ければ同じ要求を再送する。
     ShowText,
+    /// `play_motion`（仕様の「`play_motion`」）。ACKを相関するためだけに持ち、**再送しない**（仕様の「Retryとduplicate処理」）。
+    /// ほかの要求が再送を終えて取り下げるまでと同じ長さだけACKを待ち、無ければ取り下げる。
+    PlayMotion,
     /// Pi自身の`hello`（仕様の「`hello`」）。**[`PeerSession::note_hello_sent`]だけが記録し、
     /// [`PeerSession::poll_outstanding`]の対象にしない**（`hello`の再送と回数は`crate::daemon`が持つ）。
     /// [`CorrelatedAck::request`]にだけ現れる。
@@ -56,8 +59,14 @@ impl OutstandingKind {
             Message::GetStatus => Some(Self::GetStatus),
             Message::SetExpression(_) => Some(Self::SetExpression),
             Message::ShowText(_) => Some(Self::ShowText),
+            Message::PlayMotion(_) => Some(Self::PlayMotion),
             _ => None,
         }
+    }
+
+    /// ACKが無いとき、同じ`(sid, id)`で再送してよいか。
+    const fn is_resent(self) -> bool {
+        !matches!(self, Self::PlayMotion)
     }
 }
 
@@ -89,7 +98,7 @@ struct OutstandingEntry {
     message: Message,
     /// 最後に送信した（または再送した）時刻。
     sent_at_ms: u64,
-    /// これまでの再送回数。最初の送信では0。
+    /// これまでの再送回数。最初の送信では0。再送しない種別（`play_motion`）では、待ち直した回数。
     retries: u32,
 }
 
@@ -278,7 +287,7 @@ impl PeerSession {
     ///
     /// **`kind`は`message`から導く**（呼び出し側が別々に指定する経路は無い。
     /// `OutstandingKind::classify`参照）。`message`が`ping`／`get_status`／
-    /// `set_expression`／`show_text`のいずれでもない場合は追跡せず`None`を返す。
+    /// `set_expression`／`show_text`／`play_motion`のいずれでもない場合は追跡せず`None`を返す。
     ///
     /// **`message`が`get_status`なら、[`Self::status_sync_pending`]も
     /// 合わせて`false`にする。**呼び出し側へ2手を強いると対が崩れうるため、
@@ -361,6 +370,8 @@ impl PeerSession {
     /// [`OutstandingAction::GaveUp`]として返す。**再送そのものは行わない**
     /// （送信はtransportを持つ[`crate::serial::Session`]の役割。module doc参照）。
     ///
+    /// `play_motion`には[`OutstandingAction::Retry`]を返さない。同じ長さだけ待って取り下げる。
+    ///
     /// `now_ms`は[`Self::note_sent`]へ渡した`sent_at_ms`と同じ時計（送信側の
     /// uptime。仕様の「Envelope」）で、単調に増加する値を渡す（巻き戻るとそのentryがtimeoutを
     /// 検出できなくなる）。
@@ -387,10 +398,12 @@ impl PeerSession {
             } else {
                 entry.retries += 1;
                 entry.sent_at_ms = now_ms;
-                due.push((
-                    id,
-                    OutstandingAction::Retry(entry.kind, entry.message.clone()),
-                ));
+                if entry.kind.is_resent() {
+                    due.push((
+                        id,
+                        OutstandingAction::Retry(entry.kind, entry.message.clone()),
+                    ));
+                }
                 true
             }
         });
@@ -532,7 +545,7 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
-    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`）を
+    /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）を
     /// 受けてよいかを判定する。
     ///
     /// eventには応答を返さない（返す先の要求が無い。仕様の「受信動作」）。
@@ -779,9 +792,10 @@ mod tests {
         assert_eq!(peer.outstanding_len(), 1, "取り下げていない");
     }
 
-    /// `play_motion`は追跡せず、ACKが来なくても送り直さない（届かなかったmotionは行われない側へ倒す）。
+    /// `play_motion`はACKを待つが、来なくても送り直さず、ほかの要求と同じ長さで取り下げる
+    /// （届かなかったmotionは行われない側へ倒す）。
     #[test]
-    fn play_motion_is_not_tracked_and_never_resent() {
+    fn play_motion_is_tracked_but_never_resent() {
         let mut peer = PeerSession::new();
         let frame = deskcat_core::protocol::decode_line(
             r#"{"v":1,"sid":7,"id":1,"ts_ms":0,"type":"play_motion","payload":{"name":"test","speed":0.5,"repeat":1}}"#,
@@ -789,13 +803,22 @@ mod tests {
         .expect("test line decodes");
         assert!(matches!(frame.message, super::Message::PlayMotion(_)));
 
-        assert_eq!(peer.note_sent(1, frame.message, 1_000), None);
-        assert_eq!(peer.outstanding_len(), 0);
         assert_eq!(
-            peer.poll_outstanding(10_000, &retry_policy(500, 3)),
-            Vec::new(),
-            "送り直す要求が無い"
+            peer.note_sent(1, frame.message, 1_000),
+            Some(OutstandingKind::PlayMotion)
         );
+        let policy = retry_policy(500, 1);
+        assert_eq!(
+            peer.poll_outstanding(1_500, &policy),
+            [],
+            "ほかの要求なら再送する時刻でも、送り直さない"
+        );
+        assert_eq!(peer.outstanding_len(), 1, "遅れたACKをまだ相関できる");
+        assert_eq!(
+            peer.poll_outstanding(2_000, &policy),
+            [(1, OutstandingAction::GaveUp(OutstandingKind::PlayMotion))]
+        );
+        assert_eq!(peer.outstanding_len(), 0);
     }
 
     /// timeoutを超え、再送予算が残っていれば`Retry`を返し、送信時刻を更新する。
@@ -905,7 +928,7 @@ mod tests {
         );
     }
 
-    /// 追跡対象外の`message`（`ping`／`get_status`／`set_expression`／`show_text`以外）は記録しない。
+    /// 追跡対象外の`message`（`ping`／`get_status`／`set_expression`／`show_text`／`play_motion`以外）は記録しない。
     ///
     /// `kind`を`message`から導くようにしたのは、呼び出し側が`kind`と`message`を
     /// 食い違う組み合わせで渡せてしまう経路を無くすためである

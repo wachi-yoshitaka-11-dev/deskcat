@@ -3,6 +3,30 @@
 
 Policy: CONTRIBUTING metadata sections. See docs/runbooks/github-metadata.md.
 No shell hooks, token storage, merge, settings changes or background writer.
+
+使い方:
+
+  python3 scripts/github_metadata.py audit --output before.local.json
+  python3 scripts/github_metadata.py check --number 466
+  python3 scripts/github_metadata.py check --number 466 --expect update.local.json
+  python3 scripts/github_metadata.py apply --plan update.local.json --journal update-journal.local.json
+
+exit 0は指摘なし（noticeを除く）、1はviolation/pendingあり、2は失敗。
+coverage_pendingがあるときは全面準拠と報告しない。CIのexit 0はProjectsの合格ではない。
+
+planの例（例は承認ではない）:
+
+  {"repo": "wachi-yoshitaka-11-dev/deskcat", "kind": "issue", "number": 466, "source": "判断へのURL",
+   "expected": {"Status": "In Progress", "Target date": "2026-09-30"},
+   "context": {"areas": [], "blocked": false, "needs": [], "source": "範囲と依存の根拠"}}
+
+作成はnumberの代わりにcreate（title・body。PRはbase・headも）を書く。
+labelsとassigneesは、足すのでなく全体を置き換える。PRはcontext.related_issuesに対応Issueの番号を
+書くと、省いた分をIssueの値で置き換える（体系の外のlabelと、contextに無いstatus:*・needs:*は外れる）。
+日付はPRのStart dateに@created、closeのTarget dateに@closedを使える。
+
+途中で止まったら、同じplan・journalで再実行する。journalを捨てて作り直すと二重に起票しうる。
+止まったprocessを確かめる前にlockを消さない。Statusとstateは他担当と同時に変えない。
 """
 
 import argparse
@@ -594,7 +618,7 @@ def apply(api, plan, journal_path, pause=time.sleep):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     audit = sub.add_parser("audit")
     audit.add_argument("--output", required=True)

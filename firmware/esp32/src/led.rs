@@ -1,7 +1,7 @@
 //! 追加LEDの
 //! bring-up。`LED-COMM`（白、GPIO2）と`LED-REACT`（赤、GPIO5）を駆動する。どちらもHighで点灯する。
 //!
-//! **製品build（featureなし）、`link-gap-20`単独、`no-touch-487,led-no-touch-514`、`bringup-led-514` feature付きbuildがcompileする（`no-touch-487`単独は持たない）。**それ以外の試験buildは
+//! **製品build（featureなし）、`link-gap-20`単独、`debug-motion-19`単独、`no-touch-487,led-no-touch-514`、`bringup-led-514` feature付きbuildがcompileする（`no-touch-487`単独は持たない）。**それ以外の試験buildは
 //! GPIO2／GPIO5に触れない。点灯試験（下の1）を行うのは`bringup-led-514`付きbuildだけで、製品buildは
 //! 点灯試験を行わない。配線、抵抗、起動時の電位、試験の順序は
 //! [led-514-demo.md](../../../docs/hardware/led-514-demo.md)が正本であり、ここへ再掲しない。
@@ -26,7 +26,7 @@
 //! **白の点灯は`PiLink::session_established`では決めない。**それは`hello`で一度立つと、Piが止まっても
 //! 下りないためである。点灯は`PiLink::link_alive`（`LinkWatch::is_alive`）で
 //! 決める。見張りは`hello`の確立から始まり、最後に受信してから`LINK_LOSS_TIMEOUT_MS`が過ぎると点滅へ戻る。
-//! **読むだけで、途切れの判定とservoのstopは変えない**（それは`PiLink::check_link`が行う）。
+//! **読むだけで、途切れの判定とservoのstopは変えない**（それは首のthreadが行う。`crate::servo_task`）。
 //! heartbeatの方式（`PROTO-TBD-010`）は案である。白の点滅は「成立と継続を確認できていない」の表示であり、
 //! 点灯が無いことを通信の異常と読まない。実機での確認は`HW-TBD-037`が追う。
 //!

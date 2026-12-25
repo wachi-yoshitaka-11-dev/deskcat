@@ -1,10 +1,14 @@
 {
   "permissions": {
     "ask": [
-      "Bash(gh pr merge *)",
-      "Bash(gh * pr merge *)",
-      "Bash(gh pr * merge *)",
-      "Bash(gh * pr * merge *)",
+      "Bash(gh * merge *--merge*)",
+      "Bash(gh * merge *--rebase*)",
+      "Bash(gh * merge *-m)",
+      "Bash(gh * merge *-m *)",
+      "Bash(gh * merge *-r)",
+      "Bash(gh * merge *-r *)",
+      "Bash(gh * merge *--admin*)",
+      "Bash(gh * merge *--auto*)",
       "Bash(gh api *merge*)",
       "Bash(gh api *Merge*)",
       "Bash(gh * api *merge*)",

@@ -152,10 +152,44 @@ fn shake_makes_dizzy_and_sways_the_neck() {
 fn shake_right_after_own_neck_motion_is_ignored() {
     let mut c = Companion::new(C, Millis(0));
     c.on_shake(Millis(10_000));
+    c.note_neck_sent(1, Millis(10_000));
     // 自分の首振りの振動を、揺れとして拾い直さない。
     assert_eq!(c.on_shake(Millis(11_999)), Output::NONE);
     assert_eq!(c.counters().ignored_shakes, 1);
     assert_eq!(c.on_shake(Millis(12_000)).neck, Some(NeckRequest::Sway));
+}
+
+/// 断られた首振りは無視の時間を延ばさないが、前に送った首振りの分は残る。
+#[test]
+fn a_refused_neck_motion_keeps_only_the_earlier_settle_time() {
+    let mut c = Companion::new(C, Millis(0));
+    c.note_neck_sent(1, Millis(10_000));
+    c.note_neck_sent(2, Millis(11_000));
+    c.note_neck_refused(2);
+    c.note_neck_sent(3, Millis(11_900));
+    c.note_neck_refused(3);
+    assert_eq!(c.on_shake(Millis(11_999)), Output::NONE);
+    assert_eq!(c.on_shake(Millis(12_000)).neck, Some(NeckRequest::Sway));
+}
+
+/// 後の首振りを送った後に届いた断りは、後の首振りの分を消さない。
+#[test]
+fn a_late_refusal_does_not_cancel_a_newer_motion() {
+    let mut c = Companion::new(C, Millis(0));
+    c.note_neck_sent(1, Millis(10_000));
+    c.note_neck_sent(2, Millis(11_000));
+    c.note_neck_refused(1);
+    assert_eq!(c.on_shake(Millis(12_999)), Output::NONE);
+    assert_eq!(c.on_shake(Millis(13_000)).neck, Some(NeckRequest::Sway));
+}
+
+#[test]
+fn a_neck_request_that_was_not_sent_does_not_hide_the_next_shake() {
+    let mut c = Companion::new(C, Millis(0));
+    c.on_shake(Millis(10_000));
+    // 送っていない首振りは振動を起こさない。`shake_cooldown_ms`（500 ms）だけが効く。
+    assert_eq!(c.on_shake(Millis(10_500)).neck, Some(NeckRequest::Sway));
+    assert_eq!(c.counters().ignored_shakes, 0);
 }
 
 #[test]

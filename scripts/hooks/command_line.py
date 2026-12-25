@@ -82,8 +82,7 @@ RESERVED_BEFORE_COMMAND = frozenset({"if", "then", "elif", "else", "while", "unt
 def tokenize(command):
     """command文字列を語へ分ける。分けられなければ空を返す。
 
-    `shlex`が読めない段は、gh かを判定できないので、止める側の hook が ask にする
-    （`unreadable_command_reason`。#983）。
+    `shlex`が読めない段の扱いは`unreadable_command_reason`が決める（#983）。
     """
     return _words(command) or []
 
@@ -94,6 +93,116 @@ def _words(command):
         return shlex.split(command)
     except ValueError:
         return None
+
+
+# shell が書き換えない字と、展開の無い引用だけでできた、1つの command。許す字だけを数える。
+_PLAIN_COMMAND = re.compile(r"""(?:[\w@%+=:,./ -]|'[^']*'|"[^"$`\\]*")+""")
+
+
+def plain_words(command):
+    """command の全体が、展開・区切り・redirect・引用の外の改行の無い1つの command なら、語を返す。無ければ`None`。
+
+    確認なしで通す側の判定だけが使う（#977）。
+    """
+    command = command.strip(" \t\n")  # ほかの空白の字は、bash が語の一部として渡す。
+    return _words(command) if _PLAIN_COMMAND.fullmatch(command) else None
+
+
+REPOSITORY = "wachi-yoshitaka-11-dev/deskcat"
+# `plain_squash_merge`が1つずつ求める、値を取る option と値の形。
+_SQUASH_MERGE_VALUES = {"--subject": "[^-].*", "--body-file": "/.+", "--match-head-commit": "[0-9a-fA-F]{40}"}
+
+
+def plain_squash_merge(command):
+    """command の全体が、決めた形の`gh pr merge`1つだけかを返す（#977）。
+
+    決めた形は、番号・`--squash`・`--subject`・絶対 path の`--body-file`・40桁の`--match-head-commit`が1つずつで、
+    ほかの語が無い形である。この repository を書いた`--repo`（`-R`）は、1つだけ付けてよい。
+    `-`で始まる件名は、`--subject=-ab`の形だけを認める（別の語だと、ほかの検査が option と読み違える）。
+    確認の画面を省く側の判定だけが使う。merge 先は見ない。
+    """
+    words = plain_words(command) or []
+    if words[:3] != ["gh", "pr", "merge"]:
+        return False
+    seen = []
+    rest = iter(words[3:])
+    for word in rest:
+        if word in _SQUASH_MERGE_VALUES:
+            if not re.fullmatch(_SQUASH_MERGE_VALUES[word], next(rest, ""), re.DOTALL):
+                return False
+        elif re.match("--subject=.", word, re.DOTALL):
+            word = "--subject"
+        elif word in ("--repo", "-R") and next(rest, "") == REPOSITORY:
+            word = "--repo"
+        elif re.fullmatch("[1-9][0-9]*", word):
+            word = "number"
+        elif word != "--squash":
+            return False
+        seen.append(word)
+    needed = ["number", "--squash", *_SQUASH_MERGE_VALUES]
+    return sorted(seen) in (sorted(needed), sorted([*needed, "--repo"]))
+
+
+# 引用された文字列。閉じていなければ最後まで。
+_QUOTED = re.compile(r"""'[^']*(?:'|\Z)|"(?:[^"\\]|\\.)*(?:"|\\?\Z)""", re.DOTALL)
+
+
+def merge_in_unread_place(command):
+    """`invocations`が拾わない位置（`timeout 5 gh pr merge 5`、`$(…)`の中など）の`gh pr merge`があるかを返す（#977）。
+
+    確認の画面を出す側の判定だけが使う。引用の中の文は見ない。引用の読みを間違えうる command だけは、引用を
+    読まずに見て、見本の字に当たることを受け入れる。**shell の文法は読み解かない。**見る形を足さない（#947）。
+    """
+    def hide(quoted):
+        text = quoted[0]
+        return "Q" if re.search(r"\s", text) and len(text) > 1 and text[-1] == text[0] else text
+
+    if _starts_with_merge("\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))):
+        return True
+    unsure = "<<" in command and "((" in command
+    if not re.search(r"(?<!<)<<(?!<)", command):  # heredoc が無い。`<<<`は本文を持たない。
+        unsure = unsure or "$'" in command or re.search(r'"[^"]*(?:\$\(|`)', command)
+    return bool(unsure) and _starts_with_merge(command)
+
+
+def merge_beside_heredoc(command):
+    """heredoc と、字のままの`$(gh pr merge`が同じ command にあるかを返す（#977）。
+
+    拒否して書き直させる側の判定だけが使う。引用と heredoc の本文を区別しないので、見本の字にも当たる。
+    """
+    return bool(re.search(r"(?<!<)<<(?!<)", command) and re.search(r"\$\(\s*gh\s+pr\s+merge(?![\w-])", command))
+
+
+def _starts_with_merge(command):
+    """区切りの字で切った片の最初の`gh`の後ろに、option とその値だけを挟んで`pr`、`merge`と続くかを返す（#977）。
+
+    引用、コメント、heredoc を読まない。
+    """
+    text = re.sub(r"\\\n", "", command)
+    text = re.sub(r"&?[0-9]?[<>]&?[ \t]*[^\s;&|()<>`]+", " ", text)  # redirect
+    # `)`で切る片と切らない片の両方を見る。切ると、値に`)`がある option の後ろを見落とす。
+    for part in (*re.split(r"[\n;&|(`]", text), *re.split(r"[\n;&|()`]", text)):
+        # 対になる引用符は、語の途中でも外す。片方だけの引用符は残す（見本の文に当てない）。
+        words = [re.sub(r"""(['"])(.*?)\1""", r"\2", word).replace("\\", "") for word in part.split()]
+        # `gh`の前の語（`timeout 5`、`env -i`、`A=1`など）は、字も数も見ない。
+        start = next((n for n, word in enumerate(words) if re.fullmatch(r"(?:[\w./-]*/)?gh", word)), None)
+        if start is None:
+            continue
+        targets = ["pr", "merge"]
+        value = False  # 直前の語が option で、この語がその値かもしれない。
+        for word in words[start + 1:]:
+            if re.match(rf"{targets[0]}(?![\w-])", word):
+                targets.pop(0)
+                value = False
+                if not targets:
+                    return True
+            elif word.startswith("-"):
+                value = True
+            elif value:
+                value = False
+            else:
+                break
+    return False
 
 
 def _split_glued_separators(command):
@@ -163,7 +272,7 @@ def _closing_quote(command, index):
     単一引用符の中にescapeは無い。二重引用符の中では`\\`が次の1文字をescapeする。
 
     **閉じていない場合は末尾まで引用の中として扱う。**引用の中の改行で切らないため、
-    その段は`tokenize`が語に分けられない段になる（`unreadable_command_reason`が ask にする）。
+    その段は`tokenize`が語に分けられない段になる（扱いは`unreadable_command_reason`が決める）。
     """
     quote = command[index]
     index += 1
@@ -439,7 +548,7 @@ def invocations(command, program, glued_separators=True):
 
 def _invocations_in(command, program, reserved=False):
     """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。`reserved`は`_stages`へ渡す。"""
-    return [args for head, args in _stages(tokenize(command), program, reserved=reserved)
+    return [args for head, args, _ in _stages(tokenize(command), program, reserved=reserved)
             if is_program(head, program)]
 
 
@@ -454,8 +563,9 @@ def _loose_assignment(token):
 
 
 def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
-    """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語)`を返す。
+    """語を`SEPARATORS`で段に分け、各段の`(command位置の語, 後ろの語, 段を切った区切り)`を返す。
 
+    最後の段の区切りは`None`である。
     command位置の語は、前置語（`TRANSPARENT_PREFIXES`）と代入（`assignment`に合う語）の後ろの最初の語
     である。`reserved`が真なら、後ろにcommandが来る予約語（`RESERVED_BEFORE_COMMAND`。`time`の`-p`を含む）も
     続くかぎり飛ばす（#977）。`program`に当たる語は、前置語や代入の形でもcommand位置の語とする。
@@ -467,7 +577,7 @@ def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
     for token in tokens:
         if token in SEPARATORS:
             if head is not None:
-                yield head, args
+                yield head, args, token
             head, args = None, []
         elif head is not None:
             args.append(token)
@@ -478,19 +588,66 @@ def _stages(tokens, program=None, assignment=_loose_assignment, reserved=False):
             head = token
         previous = token
     if head is not None:
-        yield head, args
+        yield head, args, None
 
 
-# `gh`の語と、GitHubのAPIの宛先。`without_quotes`の後の字に当てる。大文字と小文字は区別しない。
-GH_WORD = re.compile(r"(?<![\w-])gh(?![\w-])|api\.github\.com", re.IGNORECASE)
+# commandの先頭でだけ区切りになる語。引数の位置では、bash はただの字として渡す。
+LEADING_SEPARATORS = frozenset({"{", "}", "!"})
 
-# 引数を読むだけの command の置換を、変数に入れる代入（`n=$(basename "$f")`）。ここに無い形は ask に残す。
+# 読めない command を止めるときに、AI へ返す直し方（#977）。
+REWRITE = ("gh か git の呼び出しを別の command に分け、展開をやめて字のまま書いて打ち直す。"
+           "script や別の file に移して通さない。直せなければ、止まって知らせる。")
+
+# 引用と、`\\`で消した字。
+_QUOTED_TEXT = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.DOTALL)
+
+
+def doubtful_separator_reason(command, program, subcommands=None):
+    """`program`の引数を、区切りでない`SEPARATORS`の語で切ったおそれがあれば、止める理由を返す（#977）。
+
+    見るのは、`program`の段を切った`LEADING_SEPARATORS`の語と、その段にある、引用か`\\`で書いた
+    `SEPARATORS`の語である。引数だったかは決めない。語に分けられない段は見ない。
+    `subcommands`を渡せば、その subcommand の段と、subcommand の前で切れた段だけを見る。
+    """
+    quoted = "\0"  # 引用で書いた区切りの印。bash の command には入らない字である。
+    for segment in segments(command):
+        segment = _split_glued_separators(segment)
+        tokens = _words(segment)
+        if not tokens:
+            continue
+        written = re.split(r"[ \t\r\n]+", _QUOTED_TEXT.sub("_", segment).strip(" \t\r\n"))
+        tokens = [quoted if token in SEPARATORS and token != raw else token
+                  for token, raw in zip(tokens, written, strict=True)]
+        for head, args, end in _stages(tokens, program, reserved=True):
+            if not is_program(head, program) or not (end in LEADING_SEPARATORS or quoted in args):
+                continue
+            rest = skip_global_options(args, program)
+            if subcommands is None or not rest or rest[0] in subcommands:
+                return (f"{program} の引数の位置に、区切りにも引数にも読める語（単独の`{{`・`}}`・`!`か、引用した"
+                        "区切り）があり、引数がどこまでかを字句で決められないので止める（#977）。"
+                        "その語を除くか、本文なら file で渡す。" + REWRITE)
+    return None
+
+
+# `gh`の語と、GitHubのAPIの宛先。`_mentions`で当てる。大文字と小文字は区別しない。
+# 見落とすより多めに拾う側に倒し、前後が英数字でなければ語と数える。`GIT_WORD`も同じ。
+GH_WORD = re.compile(r"(?<![a-z0-9])gh(?![a-z0-9])|api\.github\.com", re.IGNORECASE)
+
+# `git`の語と、git の hook が引数を見る操作の語（各 hook の`CHECKED_SUBCOMMANDS`と、hook の場所の設定）。
+GIT_WORD = re.compile(r"(?<![a-z0-9])git(?![a-z0-9])", re.IGNORECASE)
+CHECKED_GIT_WORD = re.compile(
+    r"(?<![a-z0-9])(?:checkout|clean|commit|config|push|reset|restore|switch)(?![a-z0-9])|core\.hookspath",
+    re.IGNORECASE)
+
+# 引数を読むだけの command の置換を、変数に入れる代入（`n=$(basename "$f")`）。ここに無い形は止める側に残す。
 # 引用と`\\`で消した字は先に読み飛ばすので、代入に当たるのは引用の外だけである。引数には、置換・区切り・
-# redirect・`\\`・`$'…'`を認めない。代入の後ろは、段の終わりか区切りに限る。
+# redirect・`\\`を認めず、`$`は`$名前`と`${名前}`（英数字と`_`だけ）に限る。代入の後ろは、段の終わりか区切りに限る。
+_PLAIN_VARIABLE = r"\$(?:[A-Za-z_]|\{[A-Za-z_][A-Za-z0-9_]*\})"
 READING_ASSIGNMENT = re.compile(
     r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\."""
-    r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|printf|readlink|realpath)\s"""
-    r"""(?:[^()`&|;<>"'\\$]|\$(?!["'(])|"[^"`\\()]*"|'[^']*')*\)(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
+    r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|readlink|realpath)\s"""
+    rf"""(?:[^()`&|;<>"'\\$]|{_PLAIN_VARIABLE}|"(?:[^"`\\()$]|{_PLAIN_VARIABLE})*"|'[^']*')*\)"""
+    r"""(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
 
 
 def _without_reading_assignments(segment):
@@ -502,11 +659,15 @@ def _without_reading_assignments(segment):
 
 
 def unreadable_command_reason(command):
-    """gh の呼び出しかを字句で決められない段があれば、`ask`の理由を返す（#983）。
+    """gh の呼び出しか、その引数がどこまでかを字句で決められない段があれば、止める理由を返す（#983・#977）。
+
+    **読めないだけでは止めない。**`gh`の語かGitHubのAPIの宛先（`GH_WORD`）か、`git`の語と git の hook が見る
+    操作の語（`CHECKED_GIT_WORD`）の両方が、commandのどこかに在るときだけ理由を返す。
 
     段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
-    **理由を返すのは2つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）と、
-    `shlex`が語に分けられない段である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
+    **理由を返すのは3つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）、
+    `shlex`が語に分けられない段、gh の引数を区切りと読み違えたおそれのある段
+    （`doubtful_separator_reason`。#977）である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
     展開として見るのは、command位置の語のうち`$`かbacktickを含むものだけである（ほかの字による展開と
     aliasは見ない）。command位置の語のほか（引数、別のcommandへ文字列で渡す呼び出し）も見ない。
     command位置の語は、引用の外の改行と`SEPARATORS`の語（`;`・`&&`・
@@ -516,22 +677,23 @@ def unreadable_command_reason(command):
     commandのどこにも`gh`の語（`GH_WORD`）が無ければ、引数を読むだけのcommandの置換を入れる代入は、
     `true`と読む（`_without_reading_assignments`。#977）。
     """
-    has_gh = GH_WORD.search(without_quotes(command)) is not None
+    has_gh = _mentions(command, GH_WORD)
+    if not has_gh and not (_mentions(command, GIT_WORD) and _mentions(command, CHECKED_GIT_WORD)):
+        return None
     for segment in segments(command):
         if not has_gh:
             segment = _without_reading_assignments(segment)
         for part, reserved in ((segment, False), (_split_glued_separators(segment), True)):
             tokens = _words(part)
             if tokens is None:
-                return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh の呼び出しかを字句で"
-                        "決められない。確かめずに通さないので確認する（#983）。")
-            heads = [head for head, _ in _stages(tokens, assignment=ASSIGNMENT.match, reserved=reserved)
+                return ("語に分けられない段があり（`$'…'`の中の`\\'`など）、gh か git の呼び出しかを字句で"
+                        "決められないので止める（#983）。" + REWRITE)
+            heads = [head for head, _, _ in _stages(tokens, assignment=ASSIGNMENT.match, reserved=reserved)
                      if "$" in head or "`" in head]
             if heads:
-                return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh の呼び出しかを"
-                        "字句で決められない。確かめずに通さないので確認する（#983）。"
-                        "展開を使わずに書けば、この確認は出ない。")
-    return None
+                return (f"command の位置の語 `{heads[0]}` が展開（`$`・backtick）で決まり、gh か git の呼び出しかを"
+                        "字句で決められないので止める（#983）。" + REWRITE)
+    return doubtful_separator_reason(command, "gh")
 
 
 # `git`／`gh`は、subcommandの前にglobal optionを取れる（`git -C <path> log`／
@@ -643,6 +805,21 @@ def global_option_value(tokens, program, option):
     return values.get(option)
 
 
+def gh_repeated_repo_reason(command, heads):
+    """`heads`の組の`gh`の1つに repository の指定が2つ以上あれば、止める理由を返す。無ければ`None`（#977）。
+
+    どの指定が効くかは読み解かない。`--repo`と`-R`の形の語は、ほかの option の値の位置にあっても数える
+    （止めすぎの側）。前の語に付いた区切りを分けた形だけで数え、後ろの command の指定を合わせない。
+    """
+    for segment in segments(command):
+        for args in _invocations_in(_split_glued_separators(segment), "gh", reserved=True):
+            named = [arg for arg in args if arg.split("=", 1)[0] == "--repo" or arg.startswith("-R")]
+            if len(named) > 1 and gh_command_head(skip_global_options(args, "gh")) in heads:
+                return ("`--repo`／`-R`が2つ以上あり、どの repository への操作かを決められないので止める（#977）。"
+                        "repository の指定を1つにして打ち直す。")
+    return None
+
+
 # gh の subcommand の別名（gh 2.106.0 の、組ごとの `--help` の ALIASES で確かめた。#873・#874）。
 # hook が照らす組のうち、別名を持つのは create だけだった。**別名のまま照らすと、
 # 元の組の検査が掛からない。**新しく組を照らす hook は、その組の ALIASES を見て、ここへ足す。
@@ -656,6 +833,12 @@ MOVE_WORD = re.compile(r"(?<![\w./-])(?:cd|pushd)(?![\w./-])")
 def without_quotes(command):
     """引用符、`\\`、行継続を除いた字を返す。語に分けず、字が在るかだけを見る判定に使う。"""
     return re.sub(r"\\\n|[\"'\\]", "", command)
+
+
+def _mentions(command, word):
+    """`word`があるかを返す。書いたままの字、引用符と`\\`を除いた字、escape（`\\n`など）を空白にした字で見る。"""
+    spaced = re.sub(r"\\(?:x[0-9a-fA-F]{1,2}|[0-7]{1,4}|.)", " ", command)
+    return any(word.search(text) for text in (command, without_quotes(command), spaced))
 
 
 def changes_directory(command):

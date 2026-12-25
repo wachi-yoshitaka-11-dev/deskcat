@@ -251,7 +251,7 @@ impl PositionRange {
 /// - `max_step` — `単一commandの最大変化量`
 ///
 /// 同表の残りの行（`最大連続電流`、`最大連続動作時間`、`最大duty cycle`、
-/// `秒あたり受理motion command数`、`Command timeout`）は**この型が持たない。**
+/// `動きの後の休み`、`Command timeout`）は**この型が持たない。**
 /// 時間と電流に関わる強制はこのmoduleの範囲外である。
 ///
 /// [`Limiter`]: crate::safety::Limiter

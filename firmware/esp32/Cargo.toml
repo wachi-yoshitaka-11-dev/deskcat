@@ -54,7 +54,7 @@ face-21 = []
 # 製品buildもこの経路を持つ。`face-21`・`bringup-display-13`とも組み合わせられる。
 tap-21 = []
 # **製品build（featureなし）から、touchを読むことだけを外す。**`TOUCH-CS`（GPIO21）は、LCDを描く試験buildと同じ`IdleTouch`が出力Highにして保つ
-# （`src/touch.rs`）。`StrokeDetector`は作らず、`head_touched`は送らず、`crate::led`も作らない（GPIO2・GPIO5に触れない）。`build.rs`はこのfeatureを製品経路のcfg（`deskcat_product_mode`）から外さない。
+# （`src/touch.rs`）。`StrokeDetector`は作らず、`head_touched`は送らず、首を動かさず、`crate::led`も作らない（GPIO2・GPIO5に触れない）。`build.rs`はこのfeatureを製品経路のcfg（`deskcat_product_mode`）から外さない。
 # 他のfeatureと併用すると製品経路が外れるため、`main.rs`の`compile_error!`で止める（例外は、同じく製品経路を外さない`link-gap-20`と`led-no-touch-514`）。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。
 no-touch-487 = []
 # **`no-touch-487`の製品buildに、`crate::led`（GPIO2・GPIO5のLED）だけを戻す。**touchは読まない（`no-touch-487`のまま）。
@@ -66,14 +66,15 @@ led-no-touch-514 = []
 # 起動からの最小の空きheap、main taskのstackのhigh water markを1行logへ出す（`src/mem_probe.rs`）。
 # **logを足すだけで、LCD・Pi link・tapの挙動は変えない。製品buildには入らない。**ESP-IDFの統計を読むAPIは
 # すべて`unsafe`であり、この featureのときだけ`main.rs`の`unsafe_code`が`deny`へ下がる（下の`unsafe_code`の注記）。
-# featureを1つでも指定すると（`no-touch-487`・`link-gap-20`・`led-no-touch-514`を除く）製品経路のcfgが外れるため、製品buildと同じ構成で測るときは
+# featureを1つでも指定すると（`no-touch-487`・`link-gap-20`・`led-no-touch-514`・`debug-motion-19`を除く）製品経路のcfgが外れるため、製品buildと同じ構成で測るときは
 # `face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`env-sample-16`・`accel-sample-15`・
 # `touch-sample-14`・`touch-lcd-14`・`bringup-i2c-15-16`・`bringup-led-514`・`debug-motion-19`とは併用できない（`main.rs`の`compile_error!`）。
 mem-probe-23 = []
 # UART0のconsoleから`MOTION <name> <target>`の行を読み、Pi由来の`play_motion`と同じ
 # `MotionDispatch`のcatalogへ渡す（`src/debug_motion.rs`）。**製品buildには入らない**（既定buildはfeatureなし）。
-# servoを駆動せず、`LimitedServo`も`Limiter`も作らない。catalogが空のため、debugの指示も全て拒否される。Pi linkを持つ。
-# `touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・
+# `src/servo_path.rs`の値がそろうまでは、servoを駆動せず、debugの指示も全て拒否する。そろえば、製品buildと同じに駆動する。Pi linkを持つ。
+# **単独なら製品buildと同じ経路で、touchも読む（`build.rs`）。LCDとタッチをつないだ構成が前提である。**
+# `no-touch-487`・`link-gap-20`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・
 # `bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`main.rs`の`compile_error!`）。
 debug-motion-19 = []
 # サーボの校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、

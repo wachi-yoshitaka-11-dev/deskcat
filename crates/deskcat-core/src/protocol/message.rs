@@ -2,7 +2,7 @@
 //!
 //! typeは、最小集合（`boot`、`hello`、`ping`、`get_status`、`status`、`ack`）と、
 //! `set_expression`、`show_text`、`head_touched`、`tapped`、`environment`、`shaken`、
-//! `play_motion`である。`play_motion`以外のtypeのfieldは、安全要件の5項目（`docs/governance/hardware-safety-policy.md`）の
+//! `servo_fault`、`play_motion`である。`play_motion`以外のtypeのfieldは、安全要件の5項目（`docs/governance/hardware-safety-policy.md`）の
 //! どれにも効かない。5項目のうちmessageが関わりうるのはservoの持続的拘束だけであり、
 //! servoを動かす経路は`play_motion`だけだからである。
 //!
@@ -10,14 +10,11 @@
 //! servoを動かしてよいことは別である。`name`は閉じたenumにせず、有界でない`String`とする。
 //! 受理する名前は、firmwareのmotion catalogが持つ方針である。motion名をこのmoduleに書くと
 //! `PROTO-TBD-008`を先取りするためである。`speed`と`repeat`の上限値も、ここでは決めない。
-//! 型の幅が縛るだけである。**受信した`play_motion`をcatalogと上限で判定してservoへ渡す経路は、まだ無い（`pi_link.rs`は拒否ACKまでで、servoへ渡さない）**
-//! （`firmware/esp32`の`pi_link.rs`）。catalogの型（`crate::safety`の`MotionCatalog`。
-//! 既定は空で何も受理しない）と、名前が無いときの拒否（`Rejection::UnknownMotion`）は
-//! `crate::safety`にある。まだ無いのは、catalogの中身の名前と、`speed`／`repeat`の上限である。
+//! 型の幅が縛るだけである。firmwareの`pi_link.rs`は`crate::safety::admit_pi`を通し、名前は`MotionDispatch`が、上限は`PlayLimits`が判定する。
+//! **製品buildはcatalogが空で、servoの経路も無いので、どの`play_motion`も拒否する。**
+//! `speed`／`repeat`の上限は、暫定の値をfirmwareの`servo_path.rs`が持つ。
 //! 上限値は、決める前に、安全要件の5項目に効くかを`docs/governance/hardware-safety-policy.md`で
 //! 判定する。上限が決まる前にmotionを受理しない（仕様の「`play_motion`」の有効化の条件）。
-//!
-//! 仕様の「`play_motion`」の(b)のservoのfault eventは、まだ型に持たない（`PROTO-TBD-014`）。
 //!
 //! **時間の値（`transition_ms`、`duration_ms`）には数値の上限を置かない。**仕様の「`set_expression`」と「`show_text`」は
 //! その上限をdisplayとfirmwareの実装に置いており、ここで数を決めれば推測になる。
@@ -68,11 +65,13 @@ pub enum Message {
     Shaken,
     /// ESP32→Pi。環境sensorの測定値。
     Environment(Environment),
+    /// ESP32→Pi。首の動きが、実行時の安全制限に達した。
+    ServoFault(ServoFault),
     /// Pi→ESP32。名前付きの高水準motionを要求する。
     ///
     /// **型があることは、motionを実行してよいことを意味しない。**受理する名前と
     /// `speed`／`repeat`の上限は、firmwareが持つ方針である。名前の判定はfirmwareの`pi_link.rs`が行い（catalogが空の間は
-    /// `invalid_payload`）、`speed`／`repeat`の上限を判定する経路はまだ無い（module doc）。
+    /// `invalid_payload`）、上限の判定はservoの経路があるときだけ動く（module doc）。
     PlayMotion(PlayMotion),
 }
 
@@ -93,6 +92,7 @@ impl Message {
             Self::Tapped => "tapped",
             Self::Shaken => "shaken",
             Self::Environment(_) => "environment",
+            Self::ServoFault(_) => "servo_fault",
             Self::PlayMotion(_) => "play_motion",
         }
     }
@@ -110,6 +110,11 @@ impl Message {
             Self::Status(status) => status.check_bounds(),
             Self::Ack(ack) => ack.check_bounds(),
             Self::ShowText(show_text) => show_text.check_bounds(),
+            Self::ServoFault(fault) => check_len(
+                "servo_fault.reason",
+                &fault.reason,
+                limits::MAX_FAULT_REASON_BYTES,
+            ),
             Self::Ping
             | Self::GetStatus
             | Self::SetExpression(_)
@@ -145,6 +150,7 @@ impl Message {
             | Self::Tapped
             | Self::Shaken
             | Self::Environment(_)
+            | Self::ServoFault(_)
             | Self::PlayMotion(_) => Ok(()),
         }
     }
@@ -343,7 +349,7 @@ pub struct ProtocolCounters {
     pub oversize_lines: u32,
     /// 未知のmessage type。方向を問わず計上する。
     pub unknown_types: u32,
-    /// servoの秒あたりの受理command数の超過による拒否。
+    /// `rate_limited`での拒否。今は数えるものが無い。
     pub rate_limited: u32,
     /// resourceの一時的な占有による拒否。
     pub busy: u32,
@@ -351,10 +357,9 @@ pub struct ProtocolCounters {
     pub out_of_range: u32,
     /// 承認されていない`sid`による拒否。
     pub stale_sessions: u32,
-    /// 初期化が完了していないhardwareへのcommandによる拒否。
+    /// 対象hardwareが使えない間（条件は仕様の「Error code」）のcommandの拒否。
     ///
-    /// `busy`と混同しない。仕様の「Error code」のとおり`busy`は初期化済みのresourceが一時的に塞がっている
-    /// 状態であり、待てば受け付けられる。こちらは待っても受け付けられない。
+    /// `busy`と混同しない。こちらは、待てば直るとは限らない。
     pub hardware_unavailable: u32,
     /// duplicateを再実行できず拒否した件数。`play_motion`の`id`が、このsessionの`play_motion`で
     /// 受けた最大の`id`以下のときに数える。
@@ -594,6 +599,26 @@ pub struct Environment {
     pub pressure_hpa: Option<FiniteF32>,
 }
 
+/// `servo_fault`のpayload。**制限に達したことだけを表し、servoが止まったことの保証ではない。**
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServoFault {
+    /// 達した制限の名前。閉じたenumにしない。受ける側が、後から増えた名前も断らずに記録するためである。
+    pub reason: String,
+}
+
+impl ServoFault {
+    /// 連続動作時間の上限。
+    pub const TIME_LIMIT: &'static str = "time_limit";
+
+    /// 連続動作時間の上限に達した。
+    #[must_use]
+    pub fn time_limit() -> Self {
+        Self {
+            reason: String::from(Self::TIME_LIMIT),
+        }
+    }
+}
+
 /// `play_motion`のpayload。
 ///
 /// 3つのfieldはすべて必須である。省略を許す変更は、意味が決まってから別に扱う。
@@ -608,11 +633,11 @@ pub struct PlayMotion {
     pub name: String,
     /// 正規化されたspeed。
     ///
-    /// 有限であることだけを検査する。上限は仕様の「`play_motion`」で`TBD`であり、ここでは決めない。下限は検査せず、
+    /// 有限であることだけを検査する。上限はこの型では検査しない（module doc）。下限は検査せず、
     /// 負の有限値もdecodeを通る。その扱いは固定しない（`PROTO-TBD-008`。fixtureも置かない）。
     pub speed: FiniteF32,
     /// 繰り返す回数。
     ///
-    /// 幅は仕様の「Envelope」の型表の先例に合わせて`u32`とする。上限は仕様の「`play_motion`」で`TBD`であり、ここでは決めない。
+    /// 幅は仕様の「Envelope」の型表の先例に合わせて`u32`とする。上限はこの型では検査しない（module doc）。
     pub repeat: u32,
 }

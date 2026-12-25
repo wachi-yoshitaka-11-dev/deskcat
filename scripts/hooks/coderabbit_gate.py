@@ -9,7 +9,7 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 `rate limit`、`resolve`、`help`は素通りする。**免除listを持たせると、`rate limit`で
 始めて後ろに`full review`を置く形で抜ける**（実測した）。
 
-**返す判定は3段である**（#781）。
+**返す判定は次のとおりである**（#781・#977）。
 
 1. **`full`の付かない`review`は`deny`。**CONTRIBUTINGの「手動で依頼する前に状態を確認する」は
    初回を`full review`と定め、`review`は新しい変更だけを見るため、reviewがまだ走っていない
@@ -20,10 +20,12 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    **例外は、走っていない原因がcheckの説明文の`Review rate limited`か
    `Review stopped after lock loss`だけのとき**で、この場合は下の`ask`に戻る。
 3. **`gh api`の引数に`$`かバッククォートがあれば`deny`。**値を書けば読めるので、人間に聞かずに書き直させる（#977）。
-4. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
+4. **初めての`full review`の依頼は、決めた形なら確認なしで通す**（`_is_first_request`。#977）。通すときは、
+   受け付けを確かめる手順をClaudeに伝える（`additionalContext`）。
+5. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
-   **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
-   `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.invocations`が拾った
+   **判定できないことを素通りにしない。**字句で決められない段は、`command_line.unreadable_command_reason`が
+   理由を返せば`deny`にし、書き直させる（#983・#977）。検査するのは`command_line.invocations`が拾った
    `gh`の呼び出しだけで、`gh`の綴りでは先に抜けない。
 
 **`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
@@ -35,7 +37,7 @@ https://code.claude.com/docs/en/hooks は、auto modeのhookの`ask`は
 **資料の上では、auto modeの`ask`は人間に届く。**2026-11-19に`ask`をすり抜けた3回の原因は
 資料からは説明できず、**未確認のままである。**`dontAsk`と`bypassPermissions`での`ask`の扱いは、
 読んだ範囲に記述が無い。**そのため、`ask`に頼る範囲を最小にした。**規則に反すると
-字句と記録で決まるもの（上の1と2）と、書き直せば判定できるもの（3）は`deny`にし、人間の判断が要るもの（`full review`の初回、再依頼の条件に当たりうる場合、
+字句と記録で決まるもの（上の1と2）と、書き直せば判定できるもの（3）は`deny`にし、人間の判断が要るもの（4に当たらない`full review`、再依頼の条件に当たりうる場合、
 判定できない場合）と、本文を読めず判定できない経路だけを`ask`にする。**確認のために実際に`@coderabbitai`へ投稿はしていない。**
 
 **環境変数によるバイパスを設けていない。**他のhookの`SKIP_ENV`に当たるものが無いのは
@@ -382,6 +384,13 @@ CONTRIBUTING_SECTION = "CONTRIBUTINGの「手動で依頼する前に状態を�
 _DEADLINE = None
 
 
+# 確認なしで通す依頼の本文と、CodeRabbitが走っていないと読む文言（#977）。
+FIRST_REQUEST = f"{MENTION} full review"
+SKIPPED_TEXT = "review skipped"
+PRIVATE_WORD = "非公開"
+REQUEST_INTERVAL_SECONDS = 3600
+
+
 class Undetermined(Exception):
     """対象のPRまたはcheckの状態を判定できなかった。**`ask`に倒す。**"""
 
@@ -448,9 +457,10 @@ def _commit_coderabbit(repo, sha, deadline):
 
 
 def _review_state(repo, number, deadline):
-    """PRのCodeRabbitの状態を返す。`"ran"`／`"pending"`／`"retryable"`／`"none"`。
+    """PRのCodeRabbitの状態を返す。`"ran"`／`"pending"`／`"retryable"`／`"none"`／`"unknown"`。
 
     **どのcommitで完走していてもranである。**対応commitのheadは`Review skipped`になる。
+    `"none"`は、記録が無いか`Review skipped`だけのとき。知らない文言は推測せず`"unknown"`にする。
     読めなければ`Undetermined`。
     """
     try:
@@ -482,11 +492,88 @@ def _review_state(repo, number, deadline):
         return "pending"
     if any(word in record["text"] for record in records for word in RETRYABLE_TEXTS):
         return "retryable"
+    if not shas or any(SKIPPED_TEXT not in record["text"] for record in records):
+        return "unknown"
     return "none"
 
 
-def _check_full_review(subcommand, args, global_repo):
-    """`full review`の依頼を、対象PRの状態で`deny`か`ask`に振り分ける。"""
+def _is_first_request(command, repo, number, deadline):
+    """確認なしで通せる、初めての`full review`の依頼かを返す（#977）。checkが未実施と読めた後に呼ぶ。
+
+    command の全体が、このrepositoryのPRへの依頼1つだけで、次をすべて満たすときだけ通す。1つでも
+    読めなければ、人間へ確認する。
+    - PRが慎重に扱うpathに触れる。
+    - PRの本文に「非公開」の字が無い（あれば、依頼する時期は所有者が決める。CONTRIBUTINGの「指摘の重さと扱い」）。
+    - 人が書いた依頼が、このPRのコメント・review・review threadに無い。書き直した人のコメントも、依頼だった
+      かもしれないので、無いものとして扱わない。受け付けられなかった依頼の投げ直しは、人間へ確認する。
+    - 直近1時間に更新された、repository全体のコメントとreview threadに、人が書いた`@coderabbitai`が無い
+      （投稿は1時間に1本）。**限界：**reviewの本文は、この間隔には数えず、書き直されたかも見分けない。
+    """
+    body, target = ["--body", FIRST_REQUEST], ["--repo", guard.REPOSITORY]
+    words = command_line.plain_words(command)
+    if repo != guard.REPOSITORY or words not in [
+        ["gh", "pr", "comment", str(number), *options]
+        for options in (body, body + target, target + body)
+    ]:
+        return False
+    try:
+        files = guard._changed_files(repo, number, deadline)
+        view = json.loads(guard._gh_json(["pr", "view", str(number), "-R", repo, "--json", "body"], deadline))
+        if not guard._review_targets(files) or PRIVATE_WORD in view["body"]:
+            return False
+        since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - REQUEST_INTERVAL_SECONDS))
+        for path, on_this_pr in (
+            (f"issues/comments?since={since}&per_page=100", False),
+            (f"pulls/comments?since={since}&per_page=100", False),
+            (f"issues/{number}/comments?per_page=100", True),
+            (f"pulls/{number}/reviews?per_page=100", True),
+            (f"pulls/{number}/comments?per_page=100", True),
+        ):
+            pages = json.loads(guard._gh_json(
+                ["api", "--paginate", "--slurp", f"repos/{repo}/{path}"], deadline))
+            if not pages or not all(isinstance(page, list) for page in pages):
+                raise TypeError("コメントの一覧の形が想定と違う")
+            for item in (item for page in pages for item in page):
+                if (item.get("user") or {}).get("type") == "Bot":
+                    continue
+                body = item["body"] or ""
+                if on_this_pr:
+                    found = _review_kinds(body) or item.get("created_at") != item.get("updated_at")
+                else:
+                    found = MENTION in body.lower()
+                if found:
+                    return False
+        return True
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError,
+            AttributeError, TypeError) as error:
+        _note(f"初めての依頼かを確かめられない（{type(error).__name__}）")
+        return False
+
+
+def _tell_acceptance_check(number):
+    """判定を付けずに、依頼の後に受け付けを確かめる手順だけをClaudeに伝える（#977）。"""
+    json.dump(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "additionalContext": (
+                    "CodeRabbitへの依頼は、投稿しただけでは受け付けられたと分からない。"
+                    f"数分のうちに`gh pr checks {number} --repo {guard.REPOSITORY}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
+                    "passは枠切れでも出うるので、受け付けの証拠にしない。`gh api`で"
+                    f"`repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit`の"
+                    "started_atとoutputの文を読み、依頼の後に始まったreviewかを見る。"
+                    "確かめられなければ投げ直さず、PMに知らせる。"
+                ),
+            }
+        },
+        sys.stdout,
+        ensure_ascii=False,
+    )
+    sys.stdout.write("\n")
+
+
+def _check_full_review(subcommand, args, global_repo, command):
+    """`full review`の依頼を、対象PRの状態で`deny`か`ask`に振り分ける。初めての依頼は通しうる。"""
     label = " ".join(subcommand)
     # **hook全体で1つの期限を共有する**（最初の呼び出しで始める）。呼び出しごとに持つと、
     # `full review`が複数ある1つのcommandで合計がhookの30秒を超え、時間切れで判定が捨てられる
@@ -515,11 +602,17 @@ def _check_full_review(subcommand, args, global_repo):
             " 再依頼してよいのは、checkの説明文が`Review rate limited`か"
             "`Review stopped after lock loss`でreviewが完走していないときだけである。"
         )
+    if state == "none" and _is_first_request(command, repo, number, deadline):
+        _tell_acceptance_check(number)
+        return
     reason_tail = (
         " 直前のcheckは枠切れかlock lossで、再依頼の条件に当たりうる。"
         " 間隔（全PRの最新投稿から1時間以上）と投稿直前の再確認を満たすか確かめる。"
         if state == "retryable"
+        else " CodeRabbitのcheckに知らない文言がある。" if state == "unknown"
         else " このPRではreviewがまだ走っていない。"
+        " 慎重に扱うpathに触れるPRへの初めての依頼は、直近1時間に`@coderabbitai`の投稿が無く、本文に「非公開」が無ければ、"
+        f"`gh pr comment <番号> --repo {guard.REPOSITORY} --body '{FIRST_REQUEST}'`だけの1つのcommandなら、確認は出ない。"
     )
     _ask(
         f"`{label}`で`{MENTION}`へ`full review`を投げようとしている。"
@@ -532,7 +625,7 @@ def _check_full_review(subcommand, args, global_repo):
     )
 
 
-def _check(subcommand, args, global_repo=None):
+def _check(subcommand, args, command, global_repo=None):
     texts, unreadable = _texts(args, is_api=subcommand == API_SUBCOMMAND)
     kinds = set()
     for text in texts:
@@ -548,7 +641,7 @@ def _check(subcommand, args, global_repo=None):
     # **読めない本文を足しても、読めた`full review`の`deny`は`ask`に下がらない。**
     # `_check_full_review`は判定できなければ自分で`ask`を返す。
     if "full" in kinds:
-        _check_full_review(subcommand, args, global_repo)
+        _check_full_review(subcommand, args, global_repo, command)
     if unreadable:
         # **読めない本文を「reviewではない」と扱わない。**判定はaskであり、人が通せる。
         # **誤検知の代償は確認1回、見逃しの代償はこのgateが在る理由そのものである。**
@@ -587,6 +680,9 @@ def main():
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
     )
+    repeated = command_line.gh_repeated_repo_reason(command, COMMENT_SUBCOMMANDS)
+    if repeated:
+        _deny(repeated)
     for args in command_line.invocations(command, "gh"):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
         global_repo = (
@@ -605,21 +701,23 @@ def main():
             _deny(command_line.gh_misplaced_option_reason(hidden))
         head = command_line.gh_command_head(args)
         try:
-            _dispatch(head, args, global_repo, changes_dir)
+            _dispatch(head, args, global_repo, command, changes_dir)
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
-    # gh の呼び出しの理由（full review など）を隠さないよう、決められない段の理由は後に回す（#983）。
-    pending_ask = pending_ask or command_line.unreadable_command_reason(command)
+    # 字句で決められない段は、人間に聞くより先に書き直させる（#983・#977）。
+    unreadable = command_line.unreadable_command_reason(command)
+    if unreadable:
+        _deny(unreadable)
     if pending_ask:
         _emit_ask(pending_ask)
     return 0
 
 
-def _dispatch(head, args, global_repo, changes_dir=False):
+def _dispatch(head, args, global_repo, command, changes_dir=False):
     """1つの`gh`呼び出しを検査する。`ask`は`AskStop`、`deny`は終了で返す。"""
     if head in COMMENT_SUBCOMMANDS:
-        _check(head, args[2:], global_repo)
+        _check(head, args[2:], command, global_repo)
     elif head in ALIAS_SUBCOMMANDS:
         # **aliasの中身は読まない。**作った後の`gh <alias>`は、hookから依頼かどうかを
         # 判定できない（#963 の作業リスト1で、alias経由の依頼の素通りを実測した）。
@@ -651,7 +749,7 @@ def _dispatch(head, args, global_repo, changes_dir=False):
             return
         rewrite = EXPANSION_REASON in unreadable
         try:
-            _check(API_SUBCOMMAND, rest, global_repo)
+            _check(API_SUBCOMMAND, rest, command, global_repo)
         except AskStop:
             # 書き直せば読めるので、人間に聞くより先に書き直させる。
             if not rewrite:

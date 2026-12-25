@@ -4,14 +4,14 @@
 //! ここでやるのは3つだけである。
 //!
 //! - 受信した[`Frame`]をtypeごとに振り分ける（[`handle_frame`]）。`boot`は次項へ、
-//!   `ack`はPiの要求（`ping`／`get_status`／`set_expression`）との相関へ、`status`は受理へ、
-//!   event（`head_touched`、`tapped`、`shaken`、`environment`）は現在sessionの判定を
+//!   `ack`はPiの要求との相関へ、`status`は受理へ、
+//!   event（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）は現在sessionの判定を
 //!   通して呼び出し側へ回し、ESP32→Piで定義されていないtypeは応答せず計上する
 //!   （仕様の「Envelope」、各eventの節、「Acknowledgement」、「受信動作」）
 //! - `boot`を1件処理する（ACKは返さない。仕様の「`boot`」）。Piの`hello`が`ok`でACKされたら現在状態を要求し（仕様の「ESP32が再起動した場合」の手順4）、
 //!   こちらの送信が失敗した場合は、送れる見込みがある間だけ次回以降のtickで再試行する
 //!   （`SendError`ごとの扱いは`try_send_get_status`が持つ）
-//! - 応答待ちの要求がACK timeoutを超えたら、同じ`id`で再送する（仕様の「Retryとduplicate処理」）
+//! - 応答待ちの要求がACK timeoutを超えたら、同じ`id`で再送する（仕様の「Retryとduplicate処理」。`play_motion`は再送しない）
 //!
 //! **desired stateとの比較（仕様の「ESP32が再起動した場合」の手順6）や、状態設定commandの送出（step7）は
 //! ここに含まない。**「望ましい状態」はdomain層の概念であり、`serial`の`mod.rs`の
@@ -43,7 +43,7 @@ pub enum Received {
         /// 拒否した理由。
         rejection: PeerRejection,
     },
-    /// 現在sessionのevent（`head_touched`、`tapped`、`shaken`、`environment`）を
+    /// 現在sessionのevent（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）を
     /// 受けた。**応答は返さない**（仕様の「受信動作」）。何をするかは呼び出し側が決める。
     Event(Frame),
     /// ESP32→Piで定義されていないtype（`hello`・`ping`・`get_status`・`set_expression`・
@@ -60,12 +60,12 @@ pub enum Received {
 /// | `boot` | [`handle_boot`]へ渡す。ACKは返さない（仕様の「`boot`」） |
 /// | `ack` | [`PeerSession::correlate_ack`]でPiの要求と相関する。`reply_sid`はこの`Session`の`sid`と照合する。Piの`hello`へのACKも相関する（下記） |
 /// | `status` | [`PeerSession::accept_status`]で受理する。`get_status`への応答かどうかも返す |
-/// | `head_touched`、`tapped`、`shaken`、`environment` | [`PeerSession::accept_event`]で現在sessionかを判定し、[`Received::Event`]にする。応答しない |
+/// | `head_touched`、`tapped`、`shaken`、`environment`、`servo_fault` | [`PeerSession::accept_event`]で現在sessionかを判定し、[`Received::Event`]にする。応答しない |
 /// | それ以外 | ESP32→Piでは定義されていない。応答せず[`PeerSession::note_undefined_type`]で計上する |
 ///
 /// 拒否と無視は`log::warn!`へ残す。握りつぶさない。
 ///
-/// **`ping`／`get_status`／`set_expression`が`stale_session`で拒否された場合のprocessの終了（仕様の「Piが再起動した場合」）は、
+/// **通常commandが`stale_session`で拒否された場合のprocessの終了（仕様の「Piが再起動した場合」）は、
 /// ここでは行わない。**この関数は判断を[`Received::Ack`]として呼び出し側へ返すだけである。
 ///
 /// **Piの`hello`へのACK**は、呼び出し側が[`PeerSession::note_hello_sent`]で`hello`の`id`を
@@ -111,7 +111,8 @@ pub fn handle_frame(
         event @ (Message::HeadTouched(_)
         | Message::Tapped
         | Message::Shaken
-        | Message::Environment(_)) => match peer.accept_event(envelope.sid) {
+        | Message::Environment(_)
+        | Message::ServoFault(_)) => match peer.accept_event(envelope.sid) {
             Ok(()) => Received::Event(Frame {
                 envelope,
                 message: event,
@@ -268,7 +269,7 @@ pub fn retry_due_requests(
                 }
             },
             OutstandingAction::GaveUp(kind) => {
-                log::warn!("id {id}の応答待ちを取り下げた（再送予算を使い切った）");
+                log::warn!("id {id}の{kind:?}の応答待ちを取り下げた（ACKを待つ予算を使い切った）");
                 RetryOutcome::GaveUp(id, kind)
             }
         })

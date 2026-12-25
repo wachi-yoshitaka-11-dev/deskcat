@@ -2,8 +2,6 @@
 
 [Protocol](../../../../docs/protocol/esp32-pi-protocol.md)の§12が要求する共有fixtureを置く。どの群を共有fixtureにするかは、同じ§12が持つ。
 
-**Rust側に期待値を埋め込まず、言語に依存しないJSON fileとして持つ。**hostとfirmwareの両実装が、同じfileを使うためである。
-
 | File | 内容 |
 |---|---|
 | `valid.json` | decodeに成功し、round-tripできるline |
@@ -16,7 +14,7 @@
 
 | Key | 意味 |
 |---|---|
-| `name` | case名。file全体で一意 |
+| `name` | case名 |
 | `line` | wire上のline。改行を含む |
 | `canonical` | `true`なら、再encodeした結果がbyte単位で`line`と一致しなければならない |
 | `expect.type` | 期待するmessage type |
@@ -29,7 +27,7 @@
 
 | Key | 意味 |
 |---|---|
-| `name` | case名。file全体で一意 |
+| `name` | case名 |
 | `line` | wire上のline |
 | `expect_error` | §7のerror code文字列 |
 | `note` | 任意 |
@@ -40,7 +38,7 @@ JSON文字列の`line`では、invalid UTF-8もbyte単位の分割も表現で�
 
 | Key | 意味 |
 |---|---|
-| `name` | case名。file全体で一意 |
+| `name` | case名 |
 | `note` | そのcaseが何を固定しているか |
 | `capacity` | bodyの最大byte数。省略時は`MAX_LINE_BODY_BYTES` |
 | `chunks` | 1回のreadに相当するbyte列の並び。各要素は`utf8`と`hex`の**どちらか一方だけ**を持つ |

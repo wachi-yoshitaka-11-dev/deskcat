@@ -211,6 +211,9 @@ pub trait Drive {
     /// 出力できず、以後も出さない失敗。
     fn tick(&mut self) -> Result<Option<Applied>, Self::TickError>;
 
+    /// 受けたがまだ始めていないmotionを捨てる。出力も、動いているmotionも変えない。
+    fn discard_held(&mut self);
+
     /// 出力を止める。
     ///
     /// # Errors

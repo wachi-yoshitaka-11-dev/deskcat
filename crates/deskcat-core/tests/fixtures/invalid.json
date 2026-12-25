@@ -255,6 +255,17 @@
       "name": "environment_value_wrong_type",
       "line": "{\"v\":1,\"sid\":41207,\"id\":25,\"ts_ms\":15000,\"type\":\"environment\",\"payload\":{\"humidity_pct\":\"55.1\"}}\n",
       "expect_error": "invalid_payload"
+    },
+    {
+      "name": "servo_fault_reason_missing",
+      "line": "{\"v\":1,\"sid\":41207,\"id\":29,\"ts_ms\":9800,\"type\":\"servo_fault\",\"payload\":{}}\n",
+      "expect_error": "invalid_payload"
+    },
+    {
+      "name": "servo_fault_reason_over_limit",
+      "line": "{\"v\":1,\"sid\":41207,\"id\":29,\"ts_ms\":9800,\"type\":\"servo_fault\",\"payload\":{\"reason\":\"あああああrr\"}}\n",
+      "expect_error": "out_of_range",
+      "note": "17 byte、7文字。上限の16を1 byte超える。byteで数える。"
     }
   ]
 }

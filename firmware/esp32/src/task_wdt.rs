@@ -3,7 +3,7 @@
 //! **servoを駆動するbuildは、[`register_main_task`]で登録する。**main taskが止まったまま、LEDCが最後のdutyを
 //! 出し続けてservoを拘束し続けることを、timeoutで限るためである。`bench-servo-calib-18`
 //! （`crate::servo_calib`）が呼ぶ。**製品build（`deskcat_product_mode`。既定、`no-touch-487`、
-//! `led-no-touch-514`、`link-gap-20`）も、servoを駆動しないが、同じ関数で登録する**（[`ProductWatchdog`]。servoを出すより前に、
+//! `led-no-touch-514`、`link-gap-20`、`debug-motion-19`単独）も、servoを駆動しないが、同じ設定で登録する**（[`ProductWatchdog`]。servoを出すより前に、
 //! main loopが止まったときにresetする経路を、servoの無い構成で先に動かすためである）。
 //!
 //! **この関数は設定を決めない。**timeout・idle taskの監視・panicは、`TWDTConfig::new()`＝sdkconfigの値のままである
@@ -60,27 +60,50 @@ impl core::fmt::Display for RegisterError {
 /// # Errors
 ///
 /// 設定または登録に失敗したとき（[`RegisterError`]）。**失敗した場合、main taskは登録されていない。**
+#[cfg(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711"))]
 pub fn register_main_task<'a>(
     slot: &'a mut Option<TWDTDriver<'static>>,
     twdt: TWDT<'static>,
 ) -> Result<WatchdogSubscription<'a>, RegisterError> {
-    let driver =
-        slot.insert(TWDTDriver::new(twdt, &TWDTConfig::new()).map_err(RegisterError::Driver)?);
+    watch(slot.insert(new_driver(twdt)?))
+}
+
+fn new_driver(twdt: TWDT<'static>) -> Result<TWDTDriver<'static>, RegisterError> {
+    TWDTDriver::new(twdt, &TWDTConfig::new()).map_err(RegisterError::Driver)
+}
+
+fn watch<'a>(
+    driver: &'a mut TWDTDriver<'static>,
+) -> Result<WatchdogSubscription<'a>, RegisterError> {
     driver
         .watch_current_task()
         .map_err(RegisterError::Subscribe)
 }
 
-/// 製品buildのmain taskのwatchdog。**登録できなくても、製品buildは動き続ける**（servoを駆動しないため。
-/// 登録できなかったことは`product_wdt_unavailable`としてlogへ出す）。**servoを駆動する製品buildにする
-/// ときは、登録できなければservoを動かさない扱いへ変える**（`bench-servo-calib-18`と同じ。#20）。
+/// main taskがtask watchdogに登録され、発火したらresetすることの印。**作れるのは[`ProductWatchdog::register`]だけで、1つだけである。**
+/// `crate::servo_path::LimitedServoPort::new`が求めるので、これが無ければservoの経路を作れない。
+/// 首のthread（`crate::servo_task`）が、自分を同じwatchdogに登録するのにも使う。
+#[cfg(deskcat_product_mode)]
+pub struct ServoPermit(TWDTDriver<'static>);
+
+#[cfg(deskcat_product_mode)]
+impl ServoPermit {
+    /// 登録に使うdriverを取り出す。
+    pub fn into_driver(self) -> TWDTDriver<'static> {
+        self.0
+    }
+}
+
+/// 製品buildのmain taskのwatchdog。**登録できなくても、製品buildは動き続け、servoだけを動かさない**（[`ServoPermit`]）。
+/// 登録できなかったことは`product_wdt_unavailable`としてlogへ出す。
 ///
 /// 設定は`TWDTConfig::new()`＝sdkconfigの値であり、ここでtimeoutを決めない
-/// （[`register_main_task`]）。**feedは、main loopの各周の初めに1回だけ行う。**
+/// （module doc）。**feedは、main loopの各周の初めに1回だけ行う。**
 /// timeoutと、loopの1周の最悪の長さの関係は、`main.rs`のmodule docの`Task Watchdog Timer`の段落が持つ。
 #[cfg(deskcat_product_mode)]
 pub struct ProductWatchdog<'a> {
     subscription: Option<WatchdogSubscription<'a>>,
+    permit: Option<ServoPermit>,
     feed_failure_logged: bool,
 }
 
@@ -89,25 +112,39 @@ impl<'a> ProductWatchdog<'a> {
     /// main taskを登録する。失敗は握りつぶさず、1回だけlogへ出し、以後`feed`は何もしない。
     pub fn register(slot: &'a mut Option<TWDTDriver<'static>>, twdt: TWDT<'static>) -> Self {
         let panic_on_trigger = TWDTConfig::new().panic_on_trigger;
-        let subscription = match register_main_task(slot, twdt) {
-            Ok(subscription) => {
+        let registered = new_driver(twdt).and_then(|driver| {
+            let for_servo = driver.clone();
+            watch(slot.insert(driver)).map(|subscription| (subscription, for_servo))
+        });
+        let (subscription, permit) = match registered {
+            Ok((subscription, for_servo)) => {
                 log::info!(
                     "product_wdt_registered timeout_s={} panic_on_trigger={panic_on_trigger}",
                     esp_idf_svc::sys::CONFIG_ESP_TASK_WDT_TIMEOUT_S
                 );
-                Some(subscription)
+                (
+                    Some(subscription),
+                    panic_on_trigger.then_some(ServoPermit(for_servo)),
+                )
             }
             Err(err) => {
                 log::error!(
                     "product_wdt_unavailable error={err}. main taskは未登録で、製品buildはwatchdogなしで動く"
                 );
-                None
+                (None, None)
             }
         };
         Self {
             subscription,
+            permit,
             feed_failure_logged: false,
         }
+    }
+
+    /// 登録できていて、発火したらresetする設定なら、1回だけ`Some`。
+    #[must_use]
+    pub fn take_servo_permit(&mut self) -> Option<ServoPermit> {
+        self.permit.take()
     }
 
     /// 登録していれば餌付けする。失敗は最初の1回だけlogへ出す（毎周の出力にしない）。
