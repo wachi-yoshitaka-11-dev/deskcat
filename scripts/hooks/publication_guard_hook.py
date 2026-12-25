@@ -76,8 +76,9 @@ def _option(args: list[str], long: str, short: str | None = None) -> str | None:
 
 
 def _literal(value: str) -> str:
-    if "$(" in value or re.search(r"\$[A-Za-z_{]", value):
-        raise ScanError("expanded text cannot be inspected by the hook")
+    if "$" in value:
+        raise ScanError("`$` のある文は、展開の後の字を検査できない。本文は `--body-file` に絶対 path の file で渡し、"
+                        "題名は `$` を使わずに書く")
     return value
 
 

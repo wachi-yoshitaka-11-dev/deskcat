@@ -519,6 +519,15 @@ class PublicationEntrypoints(unittest.TestCase):
                     self.assertIn(f'"permissionDecision": "{decision}"', result.stdout)
                     self.assertIn(reason, json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"])
                     self.assertNotIn("WORD", result.stdout + result.stderr)
+        # 直に書いた文の `$` は、後ろの字と引用によらず止め、file で渡させる。`query` だけは見ない。
+        for text in ("$WORD", '"$1"', '"$@"', '"$*"', '"$#"', "$'\\x41'", '"$日本"', "'$'", "'5 $ です'"):
+            for command in (f"gh issue comment 5 --body {text}", f"gh pr create --title {text} --body safe",
+                            f"gh api sample -f body={text}"):
+                with self.subTest(command=command):
+                    output = json.loads(self._hook(command).stdout)["hookSpecificOutput"]
+                    self.assertEqual(output["permissionDecision"], "deny")
+                    self.assertIn("本文は `--body-file` に", output["permissionDecisionReason"])
+        self.assertNotIn("本文は `--body-file` に", self._hook("gh api graphql -f query='query($n: Int!) { x }'").stdout)
         for command in ("gh pr merge --help", "gh issue close 5 --help"):
             with self.subTest(command=command):
                 result = self._hook(command)
