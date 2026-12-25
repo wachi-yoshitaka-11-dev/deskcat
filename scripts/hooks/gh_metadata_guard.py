@@ -798,10 +798,10 @@ def _gh_json(command, deadline=None):
 
 def _changed_files(repo, number, deadline):
     """Pull Request が触れる path を返す。名前を変えた file は、前の名前も入れる。"""
-    return _gh_json([
+    return [name for name in _gh_json([
         "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
         "--jq", ".[] | .filename, (.previous_filename // empty)",
-    ], deadline).splitlines()
+    ], deadline).split("\n") if name]
 
 
 def _review_targets(files):
