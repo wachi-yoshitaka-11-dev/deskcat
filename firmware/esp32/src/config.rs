@@ -215,7 +215,7 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 }
 
 /// Pi link（`PI-UART-TX`／`PI-UART-RX`）のbaud（Hz）。
-/// **確定値ではない。**`docs/protocol/esp32-pi-protocol.md`の「Transport」の`Baud`行が`Candidate`
+/// **確定値ではない。**`docs/protocol/esp32-pi-protocol.md`§2の`Baud`行が`Candidate`
 /// （両端で検証する）とする115200 bpsを使う（`PROTO-TBD-001`、最終baudは未確定）。
 /// 直列4.7 kΩを入れたままこのbaudで通信できるかは、初回の接続で確かめる
 /// （`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`4）。

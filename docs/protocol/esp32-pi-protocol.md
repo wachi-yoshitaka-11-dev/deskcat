@@ -253,7 +253,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 #### 遷移は完全な検証を通してから確定する
 
-session遷移は、最大の`id`の戻しとservoの停止という**取り消せない副作用**を伴う。次の順で処理し、副作用は最後のstepでだけ起こす。
+session遷移は、最大の`id`の戻しとservoの停止という**取り消せない副作用**を伴う。次の順で処理し、session stateの変更と副作用は最後のstepでだけ起こす。
 
 1. Envelopeを検証する（`v`、`sid`、`id`、`ts_ms`、`type`、`payload`のtypeと必須性）。
 2. `v`が対応するmajor versionか確認する。対応外なら`unsupported_version`を返す。
