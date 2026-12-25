@@ -1882,9 +1882,44 @@ fn a_shake_after_a_sent_motion_is_ignored_until_the_settle_time_ends() {
     assert_eq!(play_motions(&t.sent()).len(), 1);
 }
 
-/// 断られても、前に送った首振りがまだ動いていることがあるので、揺れを無視する時間を取り消さない。
+/// 撫で続けて`busy`で断られても、揺れを無視する時間は、受けられた首振りから延びない。
 #[test]
-fn a_rejected_play_motion_still_hides_shakes_for_the_settle_time() {
+fn busy_motions_during_a_long_touch_do_not_extend_the_settle_time() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let first = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+    let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(first, AckStatus::Ok, None), ESP_SID, 5);
+    t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 6);
+
+    let mut esp_id = 7;
+    for now in (2_100..=10_100).step_by(2_000) {
+        t.feed(
+            Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+            ESP_SID,
+            esp_id,
+        );
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        let id = find_id(&t.sent(), |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+        t.feed(rejected(id, ErrorCode::Busy), ESP_SID, esp_id + 1);
+        assert_eq!(run(&mut d, &mut t, now + 10), Step::Continue);
+        esp_id += 2;
+    }
+    assert_eq!(d.counters().motions_rejected, 5);
+
+    t.feed(Message::Shaken, ESP_SID, esp_id);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms - 1), Step::Continue);
+    assert_eq!(play_motions(&t.sent()), [], "受けられた首振りの分は残る");
+    t.feed(Message::Shaken, ESP_SID, esp_id + 1);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1);
+}
+
+/// `busy`のほかの拒否では、揺れを無視する時間を取り消さない。
+#[test]
+fn a_play_motion_rejected_as_unavailable_still_hides_shakes() {
     let settle_ms = CompanionConfig::MVP.motion_settle_ms;
     let (mut d, mut t) = with_companion_and_motion(12);
     let _ = t.sent();

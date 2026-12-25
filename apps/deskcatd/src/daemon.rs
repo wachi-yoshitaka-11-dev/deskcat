@@ -127,14 +127,13 @@
 //! protocolも認証を持たない。`sid`の一致は**sessionの新しさ**であって、認可ではない。
 //! このprocessがeventから起こすのは表情の変更と、サーボを動かす`play_motion`である。**サーボを動かす
 //! 経路は繋いだが、[`crate::motion::MOTION_CONFIG`]が`None`の間は送らない**（`PROTO-TBD-008`が未確定である。
-//! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。繰り返し届くeventは、
+//! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。**サーボの安全は、送り手を信じずに
+//! ESP32の制限で守る。**繰り返し届くeventは、
 //! [`crate::domain::Mind`]の同種eventの抑制と、`set_expression`を同時に1件しか応答待ちにしない
 //! こと（[`crate::expression_sync`]）の2段で抑える。**eventには`(sid, id)`のduplicate判定を
 //! 適用しない。**
-//! **eventに特権的な動作（サーボ、電源、設定の変更）を繋ぐ前に（サーボは、送り始める前。
-//! `MOTION_CONFIG`を`Some`にする前）、送り手の認証の境界と、
-//! 繰り返し届くeventの扱いを決めること。**サーボは[`crate::motion`]の「値を入れる前に」が
-//! この条件を持つ。
+//! **サーボのほかの特権的な動作（電源、設定の変更）をeventに繋ぐ前と、network越しに首振りを頼む口を足す前に、
+//! 送り手の認証の境界と、繰り返し届くeventの扱いを決め直すこと。**
 //!
 
 use crate::domain::Output as CompanionOutput;
@@ -809,7 +808,16 @@ impl Daemon {
                     self.counters.motions_rejected += 1;
                     self.exit_stale("play_motion");
                 }
-                _ => self.counters.motions_rejected += 1,
+                _ => {
+                    self.counters.motions_rejected += 1;
+                    // `busy`は最終の拒否で、後から動かない（仕様の「`play_motion`」）。ほかのcodeは、撫で続けても
+                    // 繰り返すとは限らないので、動いたものとして数える（無視が長くなる側）。
+                    if ack.code == Some(ErrorCode::Busy)
+                        && let Some(link) = &mut self.companion
+                    {
+                        link.companion.note_neck_refused(ack.reply_to);
+                    }
+                }
             },
         }
     }
@@ -1227,7 +1235,7 @@ impl Daemon {
                 self.motion_pending = None;
                 self.counters.motions_sent += 1;
                 if let Some(link) = &mut self.companion {
-                    link.companion.note_neck_sent(Millis(now_ms));
+                    link.companion.note_neck_sent(id, Millis(now_ms));
                 }
                 log::info!("play_motion_queued id={id} intent={intent:?} pi_uptime_ms={now_ms}");
             }

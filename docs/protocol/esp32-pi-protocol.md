@@ -489,7 +489,6 @@ Draft 2のpolicy:
 - **Duplicate判定は必ず`(sid, id)`の組で行う。`id`だけで判定してはならない。**
 - **ESP32が処理済みの結果を保持するのは`hello`だけである。**現在のsessionを確立した`hello`の`(id, ACK)`を1件持ち、同じ`(sid, id)`の再送に同じACKを返す。session遷移を再実行しない。
 - **`play_motion`は、現在のsessionで受けた最大の`id`を1つ持つ。**`id`がそれ以下なら、動かさずに`duplicate_expired`で拒む。最大の`id`は§8の手順8で進めるので、手順9以降で拒否した`play_motion`（`busy`を含む）でも進む。改めて要求するときは新しい`id`を割り当てる。
-- **Piは`play_motion`を追跡も再送もしない。**
 - `set_expression`・`show_text`・`ping`・`get_status`の結果は保持しない。同じ`(sid, id)`の再送は、もう一度処理する。状態設定commandはidempotentにする。
 - `hello`の保持と`play_motion`の最大の`id`を捨てるのは、**異なる`sid`の`hello`によるsession遷移を確定したときだけ**とする（§5.1）。
 - 停止時（§3の`id`の上限）に未ACKで残るcommandの扱いは`PROTO-TBD-013`に従う。

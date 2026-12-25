@@ -2,8 +2,8 @@
 //!
 //! # 値は未決である（`PROTO-TBD-008`）
 //!
-//! `speed`、`repeat`、および`speed`と`repeat`の上限は、サーボの校正（#18）の後に決まる。
-//! **記憶や推測で置かない。**値は[`MOTION_CONFIG`]の1か所だけに置き、決まるまで`None`とする。
+//! `speed`と`repeat`の上限は、仕様の「`play_motion`」の表が暫定の値を持つ。**ここへは、ESP32が動きを受け始めるときに入れる。**
+//! 値は[`MOTION_CONFIG`]の1か所だけに置き、決まるまで`None`とする。
 //! Piが送るmotion名は`sway`である（[`SWAY_NAME`]）。ESP32が受け付ける名前
 //! （catalog）は仕様の「`play_motion`」と`PROTO-TBD-008`のとおり`TBD`であり、受け付けるまでは届いても拒否される。
 //! **`None`の間は`play_motion`を送らない**（`Daemon`が数えるだけである）。これは`mind.rs`の
@@ -26,10 +26,8 @@
 //! **[`MOTION_CONFIG`]を`Some`にする前に、次をすべて満たす。**
 //!
 //! - 首振りの長さが決まったら、揺れを無視する時間（`domain`の`companion.rs`の`motion_settle_ms`）を見直す。
-//! - 特権的な動作（サーボ）を繋ぐ前の条件として、送り手の認証の境界と、繰り返し届くeventの扱いを
-//!   決める（`daemon`のmodule docの「認証の境界」）。
-//! - `same_kind_cooldown_ms`が安全要件の5項目に効くかを、やり直して判定する
-//!   （`domain`の`mind.rs`の`Timing`のdoc）。
+//! - ESP32が動きの後に必ず取る休みの値（`HW-TBD-020`）が決まったら、`same_kind_cooldown_ms`が安全要件の5項目に
+//!   効かないことを確定する（`domain`の`mind.rs`の`Timing`のdoc）。それまでは効く側として扱う。
 
 use crate::domain::MotionIntent;
 use deskcat_core::protocol::{FiniteF32, PlayMotion};
