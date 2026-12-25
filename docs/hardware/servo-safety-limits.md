@@ -213,7 +213,7 @@ received command
 
 承認されるまで、安全状態は「未検証の動作出力を行わない」とする。
 
-製品build（featureなし）はservoの出力を有効にしない（`firmware/esp32/Cargo.toml`の`[features]`）。[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の行がすべて解決するまで、有効にしない。
+製品build（featureなし）は、[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の行がすべて解決するまで、servoの出力を有効にしない（`firmware/esp32/Cargo.toml`の`[features]`。`仮の値の製品build`を除く）。
 開始mode、enableまでのdelay、Pi未接続時の動作、watchdog・panic・brownout reset後の動作、driver故障を検知したときの動作は、servoを駆動する製品buildができてから[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の作業リスト3の窓で取る。
 **製品buildの信号を、その条件が閉じる前にどの承認の下で取るか（servoをつながずに信号だけを取る形を含む）は、まだ決めていない。**#20の作業リスト3で決める。
 
