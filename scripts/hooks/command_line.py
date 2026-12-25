@@ -96,6 +96,19 @@ def _words(command):
         return None
 
 
+# shell が書き換えない字と、展開の無い引用だけでできた、1つの command。許す字だけを数える。
+_PLAIN_COMMAND = re.compile(r"""(?:[\w@%+=:,./ -]|'[^']*'|"[^"$`\\]*")+""")
+
+
+def plain_words(command):
+    """command の全体が、展開・区切り・redirect・引用の外の改行の無い1つの command なら、語を返す。無ければ`None`。
+
+    確認なしで通す側の判定だけが使う（#977）。
+    """
+    command = command.strip(" \t\n")  # ほかの空白の字は、bash が語の一部として渡す。
+    return _words(command) if _PLAIN_COMMAND.fullmatch(command) else None
+
+
 def _split_glued_separators(command):
     """引用と`\\`の外の`;`、`&&`、`||`、`|`の前後に空白を入れる（#833）。
 
@@ -486,11 +499,13 @@ GH_WORD = re.compile(r"(?<![\w-])gh(?![\w-])|api\.github\.com", re.IGNORECASE)
 
 # 引数を読むだけの command の置換を、変数に入れる代入（`n=$(basename "$f")`）。ここに無い形は ask に残す。
 # 引用と`\\`で消した字は先に読み飛ばすので、代入に当たるのは引用の外だけである。引数には、置換・区切り・
-# redirect・`\\`・`$'…'`を認めない。代入の後ろは、段の終わりか区切りに限る。
+# redirect・`\\`を認めず、`$`は`$名前`と`${名前}`（英数字と`_`だけ）に限る。代入の後ろは、段の終わりか区切りに限る。
+_PLAIN_VARIABLE = r"\$(?:[A-Za-z_]|\{[A-Za-z_][A-Za-z0-9_]*\})"
 READING_ASSIGNMENT = re.compile(
     r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\."""
-    r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|printf|readlink|realpath)\s"""
-    r"""(?:[^()`&|;<>"'\\$]|\$(?!["'(])|"[^"`\\()]*"|'[^']*')*\)(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
+    r"""|(?<![^\s;&|])([A-Za-z_]\w*\+?=\$\()(?:basename|cat|dirname|echo|readlink|realpath)\s"""
+    rf"""(?:[^()`&|;<>"'\\$]|{_PLAIN_VARIABLE}|"(?:[^"`\\()$]|{_PLAIN_VARIABLE})*"|'[^']*')*\)"""
+    r"""(?=\s*(?:[;|]|&&|\Z))""", re.DOTALL)
 
 
 def _without_reading_assignments(segment):

@@ -15,7 +15,9 @@
 //! [`TouchConfig`]のしきい値・連続sample数・撫での移動量は、**このmoduleは値を持たない。**呼び出し側が渡す。実機のraw sample
 //! （idle時のnoiseと、触れたときの値）を取るまで根拠のある値が無く、仮の値をここへ書くと正本の値に見えるためである
 //! （[AGENTS.md](../../../../AGENTS.md)の推測禁止）。testの値は、境界の挙動を見るための入力であり、推奨値ではない。
-//! **触覚の感度は安全要件の5項目に効かない**（外れても誤検出や検出漏れになるだけで、何も壊れない）。
+//! **触覚の感度は安全要件の5項目に効かない。**ただし、触れている間は首を動かさない判定（`crate::safety::Touch`）も使う。
+//! **軽く触れた手は、今の製品のしきい値でも「触れていない」と読まれ、触れていても首が動きうる。**軽く触れる10回で`Pressed`が一度も出なかった観測がある
+//! （`EXP-044`。面に触れていたかは区別できない）。鈍くすると、さらに起こりやすい。
 
 /// XPT2046が1回の変換に要する転送の長さ（byte）。制御byte、結果の上位、結果の下位の3回（各8 clock、計24 clock）。
 pub const FRAME_LEN: usize = 3;
@@ -90,6 +92,20 @@ pub struct Sample {
     pub x: u16,
     /// `Y`のraw値。
     pub y: u16,
+}
+
+impl Sample {
+    /// 3つの値がすべて0か、すべて`0x0FFF`か。ICが答えず、線が0か1に張り付いたときの値である。
+    /// 1つの値だけでは決めない（触れていないときの`Y`は`4095`になる。`EXP-038`）。
+    ///
+    /// **線が浮いて、ほかの値を返すときは見分けられない。**
+    #[must_use]
+    pub const fn is_silent(self) -> bool {
+        matches!(
+            (self.pressure, self.x, self.y),
+            (0, 0, 0) | (0x0FFF, 0x0FFF, 0x0FFF)
+        )
+    }
 }
 
 /// [`TouchConfig::new`]が拒む設定。
@@ -199,6 +215,8 @@ enum State {
 pub struct TouchTracker {
     config: TouchConfig,
     state: State,
+    /// 直前のsampleの押しの強さ。
+    last_pressure: u16,
 }
 
 impl TouchTracker {
@@ -208,6 +226,7 @@ impl TouchTracker {
         Self {
             config,
             state: State::Idle { pressed_run: 0 },
+            last_pressure: 0,
         }
     }
 
@@ -217,14 +236,23 @@ impl TouchTracker {
         matches!(self.state, State::Touching { .. })
     }
 
+    /// 接触中か、直前のsampleが`release_threshold`以上か。**続けて何回かを待たない**ので、1回だけの強いsampleも含む。
+    /// [`TouchTracker::reset`]の後に、弱く触れ続けている手を見失わないように、低い方のしきい値で見る。
+    #[must_use]
+    pub const fn may_be_touching(&self) -> bool {
+        self.is_touching() || self.last_pressure >= self.config.release_threshold
+    }
+
     /// 触れていない状態へ戻す（接触の途中で入力が途切れたときなど）。eventは出さない。
     pub fn reset(&mut self) {
         self.state = State::Idle { pressed_run: 0 };
+        self.last_pressure = 0;
     }
 
     /// sampleを1つ入れる。
     pub fn update(&mut self, sample: Sample) -> Option<TouchEvent> {
         let config = self.config;
+        self.last_pressure = sample.pressure;
         match self.state {
             State::Idle { pressed_run } => {
                 if sample.pressure < config.press_threshold {
@@ -311,6 +339,68 @@ mod tests {
 
     fn run(t: &mut TouchTracker, samples: &[Sample]) -> Vec<Option<TouchEvent>> {
         samples.iter().map(|&x| t.update(x)).collect()
+    }
+
+    #[test]
+    fn a_single_strong_sample_may_be_a_touch() {
+        let mut t =
+            TouchTracker::new(TouchConfig::new(100, 80, 2, 2, 1000).expect("valid test config"));
+        assert!(!t.may_be_touching());
+        assert_eq!(t.update(s(100, 1, 1)), None);
+        assert!(t.may_be_touching() && !t.is_touching());
+        assert_eq!(t.update(s(79, 1, 1)), None);
+        assert!(!t.may_be_touching());
+    }
+
+    /// 低い方のしきい値で見るのは`may_be_touching`だけである。撫での判定（event）と、tapの判定が使う`is_touching`は変わらない。
+    #[test]
+    fn a_weak_touch_changes_neither_the_events_nor_is_touching() {
+        let mut t =
+            TouchTracker::new(TouchConfig::new(100, 80, 2, 2, 50).expect("valid test config"));
+        for x in [0, 1000, 2000, 3000] {
+            assert_eq!(t.update(s(99, x, 0)), None);
+            assert!(!t.is_touching() && t.may_be_touching());
+        }
+        // 弱い読みは、触れたと数える回数にも入らない。
+        assert_eq!(t.update(s(100, 0, 0)), None);
+        assert_eq!(t.update(s(99, 0, 0)), None);
+        assert_eq!(t.update(s(100, 0, 0)), None);
+        assert!(!t.is_touching());
+        assert_eq!(
+            t.update(s(100, 0, 0)),
+            Some(TouchEvent::Pressed { x: 0, y: 0 })
+        );
+        assert!(t.is_touching());
+    }
+
+    #[test]
+    fn a_weak_touch_is_not_lost_after_a_reset() {
+        let mut t =
+            TouchTracker::new(TouchConfig::new(100, 80, 1, 1, 1000).expect("valid test config"));
+        assert!(t.update(s(100, 1, 1)).is_some());
+        assert_eq!(t.update(s(80, 1, 1)), None);
+        assert!(t.is_touching());
+        t.reset();
+        // 触れ直したとは数えない強さでも、触れているかもしれない。
+        assert_eq!(t.update(s(80, 1, 1)), None);
+        assert!(!t.is_touching() && t.may_be_touching());
+        assert_eq!(t.update(s(79, 1, 1)), None);
+        assert!(!t.may_be_touching());
+    }
+
+    #[test]
+    fn only_a_sample_stuck_at_zero_or_full_scale_is_silent() {
+        assert!(s(0, 0, 0).is_silent());
+        assert!(s(4095, 4095, 4095).is_silent());
+        assert!(!s(4094, 4095, 4095).is_silent());
+        assert!(!s(4095, 0, 4095).is_silent());
+        assert!(!s(4095, 4095, 0).is_silent());
+        assert!(!s(0, 4095, 4095).is_silent());
+        // `EXP-038`の触れていないときの例と、`Z1`が0のidle。
+        assert!(!s(1, 0, 4095).is_silent());
+        assert!(!s(0, 0, 4095).is_silent());
+        assert!(!s(0, 1, 0).is_silent());
+        assert!(!s(1, 0, 0).is_silent());
     }
 
     #[test]

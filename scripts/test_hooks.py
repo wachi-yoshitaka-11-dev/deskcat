@@ -115,13 +115,14 @@ if fixture.get("fail"):
     sys.exit(1)
 args = sys.argv[1:]
 here = "{PIN.split()[1]}"
+repo = fixture.get("repo", "o/r")
 if args[:2] == ["pr", "view"]:
     # base と head を指定しない fixture では、どちらも PIN の値にする。
     # merge-base と head が同じなので、レビューの記録の検査は
     # 範囲を要さずに通る。ただし本文の範囲の欄は、つなぐものが無くても要るので、
     # 本文を指定しない fixture では、空の範囲の欄だけを持つ本文にする。
     # 記録の検査そのものは ReviewCoverageMergeTests が見る。
-    print(json.dumps({{"number": 7, "url": "https://github.com/o/r/pull/7",
+    print(json.dumps({{"number": 7, "url": f"https://github.com/{{repo}}/pull/7",
                       "baseRefOid": fixture.get("base", here),
                       "headRefOid": fixture.get("head", here),
                       "body": fixture.get("body", "## 自己レビュー\\n<!-- review-ranges -->\\n"
@@ -131,14 +132,20 @@ elif args[:2] == ["issue", "view"]:
 elif args[:2] == ["api", "graphql"]:
     print(json.dumps({{"data": {{"node": fixture["item"]}}}}))
 elif args[0] == "api":
-    path = [a for a in args[1:] if a.startswith("repos/")][0]
+    path = [a for a in args[1:] if a.startswith("repos/")][0].replace(f"repos/{{repo}}/", "repos/o/r/", 1)
     if path.startswith("repos/o/r/pulls/7/files"):
         print("\\n".join(fixture.get("files", ["README.md"])))
     elif path.startswith("repos/o/r/issues/7/comments"):
         # 指定が無ければ、head の SHA を書いた承認のコメントが1件ある扱いにする。
         default = ["承認 " + fixture.get("head", here)]
-        print(json.dumps([[{{"user": {{"type": "User"}}, "body": body}}
-                           for body in fixture.get("comments", default)]]))
+        print(json.dumps([[{{"user": {{"type": kind}}, "body": body}}
+                           for kind, bodies in (("User", fixture.get("comments", default)),
+                                                ("Bot", fixture.get("bot_comments", [])))
+                           for body in bodies]]))
+    elif path.startswith(("repos/o/r/issues/comments?since=", "repos/o/r/pulls/comments?since=",
+                          "repos/o/r/pulls/7/reviews", "repos/o/r/pulls/7/comments")):
+        kind = path.split("?")[0].removeprefix("repos/o/r/")
+        print(json.dumps(fixture.get("pages", {{}}).get(kind, [fixture.get("other_comments", {{}}).get(kind, [])])))
     elif path.startswith("repos/o/r/pulls/7/commits"):
         print("\\n".join(fixture.get("commits", {{}}).keys()))
     elif "/check-runs" in path:
@@ -762,6 +769,131 @@ class GhMetadataGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
+
+    REPO_API = "gh api repos/" + guard.REPOSITORY
+    RESOLVE = 'mutation{resolveReviewThread(input:{threadId:"PRRT_kwDOTg9Ros5xY"}){thread{isResolved}}}'
+
+    def test_comment_rewrite_and_thread_reply_are_allowed(self):
+        """**この repository のコメントの書き直しと、review thread への返信・解決だけは、確認なしで通す**（#977）。"""
+        patch, post = f"{self.REPO_API}/issues/comments/12", f"{self.REPO_API}/pulls/7/comments/12/replies"
+        for command in (
+            f"{patch} -X PATCH -f body=x",
+            f"{patch} --method PATCH --raw-field 'body=a; b & c > d | mutation @x\n# y'",
+            f"{self.REPO_API}/pulls/comments/12 -X PATCH -F body=@/tmp/b.md",
+            f"{patch} -X PATCH -F body=@/tmp/b.md --jq .updated_at",
+            f"{post} -X POST -f body=x -q '.html_url'",
+            f"{post} -X POST -f \"body=直した it's\"",
+            f"{post} -X POST -f 'body=@someone 直した'",
+            f"gh api -X POST --field body=@/tmp/b.md {post[7:]}\n",
+            f"{post} -X POST -F body=@/tmp/b.md --jq '.html_url, .body'",
+            f"{patch} -X PATCH -f body=x --jq .user.login",
+            f"gh api graphql -f query='{self.RESOLVE}'",
+            f"gh api graphql -f query='{self.RESOLVE}' --jq .data.resolveReviewThread.thread.isResolved",
+            "gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: \"PRRT_kwDOTg9Ros5x_-Y\"})"
+            " { thread { id isResolved } } }'",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+
+    def test_other_forms_of_comment_writes_still_ask(self):
+        """決めた形から1つでも外れれば、確認のまま（#977）。"""
+        patch, post = f"{self.REPO_API}/issues/comments/12", f"{self.REPO_API}/pulls/7/comments/12/replies"
+        for command in (
+            # 宛先
+            "gh api repos/o/r/issues/comments/12 -X PATCH -f body=x",
+            f"gh api /{patch[7:]} -X PATCH -f body=x",
+            f"gh api {patch[7:].upper()} -X PATCH -f body=x",
+            f"gh api https://api.github.com/{patch[7:]} -X PATCH -f body=x",
+            f"{patch}/reactions -X PATCH -f body=x",
+            f"{patch}?x=1 -X PATCH -f body=x",
+            f"{self.REPO_API}/issues/comments/12a -X PATCH -f body=x",
+            f"{self.REPO_API}/issues/7 -X PATCH -f body=x",
+            f"{self.REPO_API}/pulls/7 -X PATCH -f body=x",
+            f"{self.REPO_API}/issues/7/comments -X POST -f body=x",
+            f"{self.REPO_API}/pulls/7/comments -X POST -f body=x",
+            # method
+            f"{patch} -X DELETE",
+            f"{patch} -X DELETE -f body=x",
+            f"{patch} -X POST -f body=x",
+            f"{patch} -X patch -f body=x",
+            f"{patch} -X PATCH -X PATCH -f body=x",
+            f"{patch} -XPATCH -f body=x",
+            f"{patch} --method=PATCH -f body=x",
+            f"{patch} -f body=x",
+            f"{patch} -f body=x -X",
+            f"{post} -f body=x",
+            f"{post} -X PATCH -f body=x",
+            # 引数
+            f"{patch} -X PATCH",
+            f"{patch} -X PATCH -f",
+            f"{patch} -X PATCH -f title=x",
+            f"{patch} -X PATCH -f bodyx=x",
+            f"{patch} -X PATCH -f body=x -f body=y",
+            f"{patch} -X PATCH -f body=x -f state=closed",
+            f"{patch} -X PATCH -f body=x --jq '.id, length'",
+            f"{patch} -X PATCH -f body=x --jq '.id,'",
+            f"{patch} -X PATCH -f body=x --jq '.id | length'",
+            f"{patch} -X PATCH -f body=x --jq length",
+            f"{patch} -X PATCH -f body=x --jq '{{id}}'",
+            f"{patch} -X PATCH -f body=x --jq '.id\n'",
+            f"{patch} -X PATCH -f body=x --jq .",
+            f"{patch} -X PATCH -f body=x --jq",
+            f"{patch} -X PATCH -f body=x --jq=.id",
+            f"{patch} -X PATCH -f body=x --jq .id -q .body",
+            f"{patch} -X PATCH -f body=x -H 'X: y'",
+            f"{patch} -X PATCH -f body=x --hostname example.com",
+            f"{patch} -X PATCH -F body=x",
+            f"{patch} -X PATCH -F body=@b.md",
+            f"{patch} -X PATCH -F body=@-",
+            f"{patch} -X PATCH -f body=@/tmp/b.md",
+            f"{post} -X POST --raw-field body=@b.md",
+            f"{patch} -X PATCH --input /tmp/b.json",
+            # thread の解決
+            f"gh api graphql -f query='{self.RESOLVE.replace('Tg9Ros', 'AAAAAA')}'",
+            f"gh api graphql -f query='{self.RESOLVE.replace('resolve', 'unresolve')}'",
+            f"gh api graphql -f query='{self.RESOLVE[:-1]} b:deleteIssue(input:{{issueId:\"x\"}}){{clientMutationId}}}}'",
+            f"gh api graphql -f query='{self.RESOLVE} mutation b{{x}}'",
+            f"gh api graphql -F query='{self.RESOLVE}'",
+            f"gh api graphql -f query='{self.RESOLVE}' -f x=y",
+            f"gh api graphql -X POST -f query='{self.RESOLVE}'",
+            f"gh api graphql -f query='{self.RESOLVE}' --hostname example.com",
+            f"gh api graphql -f query='{self.RESOLVE}'; reboot",
+            f"{patch} -f query='{self.RESOLVE}'",
+            # 前後に別の物がある
+            f"GH_HOST=example.com {patch} -X PATCH -f body=x",
+            f"env {patch} -X PATCH -f body=x",
+            f"gh -R o/r {patch[3:]} -X PATCH -f body=x",
+            f"{patch} -X PATCH -f body=x > /tmp/f",
+            f"{patch} -X PATCH -f body=x>/tmp/f",
+            f"{patch} -X PATCH -f body=x&reboot",
+            f"{patch} -X PATCH -f body=x;reboot",
+            f"{patch} -X PATCH -f body=x\nreboot",
+            f"{patch} -X PATCH -f body=x | cat",
+            f"{patch} -X PATCH -F body=@/tmp/b.md\r",
+            f"{patch} -X PATCH -f body=x\u3000",
+            f"{patch} -X PATCH -f body=x # y",
+            f"{patch} -X PATCH -f body={{x,y}}",
+            f"{patch} -X PATCH -f body=x && {post} -X POST -f body=x",
+            f"for i in 1 2; do {patch} -X PATCH -f body=x; done",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+
+    def test_allowed_comment_writes_are_still_scanned(self):
+        """確認なしの形にも、秘密の走査と CodeRabbit への依頼の検査は掛かる（#977）。"""
+        patch = f"{self.REPO_API}/issues/comments/12 -X PATCH"
+        token = "token" + ": " + "x" * 12
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "b.md"
+            body.write_text(token, encoding="utf-8")
+            for script, option, expected in (
+                (PUBLICATION_GUARD, f"-f 'body={token}'", "deny"),
+                (PUBLICATION_GUARD, f"-F body=@{body}", "deny"),
+                (CODERABBIT_GATE, "-f 'body=@coderabbitai review'", "deny"),
+                (CODERABBIT_GATE, "-f 'body=@coderabbitai full review'", "ask"),
+            ):
+                with self.subTest(option=option):
+                    self.assertEqual(self._decision(f"{patch} {option}", script=script), expected)
 
     def test_api_ask_does_not_weaken_a_later_deny(self):
         """**`gh api`の ask を先に返さない。**同じ command の deny を ask へ弱めない（#852）。"""
@@ -3447,6 +3579,78 @@ class CodeRabbitGateTests(unittest.TestCase):
             with self.subTest(fixture=fixture):
                 self.assertDecision("ask", self.FULL, fixture)
 
+    REPO = coderabbit_gate.guard.REPOSITORY
+    FIRST = f"gh pr comment 7 --repo {REPO} --body '@coderabbitai full review'"
+
+    def _first(self, runs=(SKIPPED,), **changes):
+        return {"repo": self.REPO, "files": ["AGENTS.md"], "commits": {"a": {"check_runs": list(runs)}},
+                "comments": ["直した"], "bot_comments": ["`@coderabbitai full review` で依頼できる"],
+                "other_comments": {"issues/comments": [
+                    {"user": {"type": "User"}, "body": "済み", "created_at": "a", "updated_at": "b"},
+                    {"user": {"type": "Bot"}, "body": "@coderabbitai full review"}]}, **changes}
+
+    def test_first_full_review_passes_and_tells_how_to_confirm(self):
+        """慎重に扱うpathに触れるPRへの、初めての`full review`は通し、受け付けの確かめ方を伝える（#977）。"""
+        body = " --body '@coderabbitai full review'"
+        for command in (self.FIRST, f"gh pr comment 7{body}", f"gh pr comment 7{body} --repo {self.REPO}"):
+            for runs in ((self.SKIPPED,), ()):
+                with self.subTest(command=command, runs=runs):
+                    output = self._state(command, self._first(runs))["hookSpecificOutput"]
+                    self.assertNotIn("permissionDecision", output)
+                    self.assertIn("gh pr checks 7", output["additionalContext"])
+
+    def test_first_full_review_passes_when_this_pr_only_mentions_coderabbit(self):
+        """依頼でない投稿と、本文の無い review があっても、初めての依頼として通す（#977）。"""
+        fixture = self._first(comments=["@coderabbitai resolve"], other_comments={
+            "pulls/7/reviews": [{"user": None, "body": None}, {"user": {"type": "User"}, "body": ""}]})
+        self.assertNotIn("permissionDecision", self._state(self.FIRST, fixture)["hookSpecificOutput"])
+
+    def test_other_full_review_requests_still_ask(self):
+        """初めての依頼と確かめられないか、決めた形でなければ`ask`のまま（#977）。"""
+        unknown = {**self.SKIPPED, "output": {"title": "Something new", "summary": ""}}
+        for name, fixture in (
+            ("慎重に扱うpathに触れない", self._first(files=["README.md"])),
+            ("ほかのrepository", self._first(repo="o/r")),
+            ("枠切れ", self._first((self.LIMITED,))),
+            ("枠切れとskip", self._first((self.LIMITED, self.SKIPPED))),
+            ("知らない文言", self._first((unknown,))),
+            ("commitを読めない", self._first(commits={})),
+            ("依頼のコメントがある", self._first(comments=["@coderabbitai full review"])),
+            ("コメントを読めない", self._first(comments=None)),
+            ("本文に非公開がある", self._first(body="## 指摘の重さ\n\n- 非公開\n")),
+            ("pathの一部だけが当たるfile名", self._first(files=["docs/x AGENTS.md"])),
+            *((f"依頼が{kind}にある", self._first(other_comments={kind: [
+                {"user": {"type": "User"}, "body": "@coderabbitai full review"}]}))
+              for kind in ("issues/comments", "pulls/comments", "pulls/7/reviews", "pulls/7/comments")),
+            *((f"直近の投稿が{kind}にある", self._first(other_comments={kind: [
+                {"user": {"type": "User"}, "body": "@CodeRabbitAI resolve"}]}))
+              for kind in ("issues/comments", "pulls/comments")),
+            *((f"答えの形が違う {pages}", self._first(pages={"pulls/7/reviews": pages}))
+              for pages in ([], {}, [{}], [[{}]], "", None)),
+            ("書き直したコメントがある", self._first(other_comments={"pulls/7/comments": [
+                {"user": {"type": "User"}, "body": "済み", "created_at": "a", "updated_at": "b"}]})),
+            ("照会の失敗", self._first(fail=True)),
+        ):
+            with self.subTest(name=name):
+                self.assertDecision("ask", self.FIRST, fixture)
+        for command in (
+            self.FIRST.replace("full review'", "full review please'"),
+            self.FIRST.replace("--body '", "--body '直した\n"),
+            self.FIRST.replace("gh pr", "gh issue"),
+            self.FIRST.replace("comment 7", "comment"),
+            self.FIRST.replace("comment 7", f"comment https://github.com/{self.REPO}/pull/7"),
+            self.FIRST + " --edit-last",
+            self.FIRST + "; " + self.FIRST,
+            self.FIRST + " > /tmp/f",
+            "GH_HOST=example.com " + self.FIRST,
+            f"for i in 1 2; do {self.FIRST}; done",
+            f"gh api repos/{self.REPO}/issues/7/comments -X POST -f 'body=@coderabbitai full review'",
+        ):
+            with self.subTest(command=command):
+                self.assertDecision("ask", command, self._first())
+        for runs in ((self.DONE,), (self.PENDING,)):
+            self.assertDecision("deny", self.FIRST, self._first(runs))
+
     def test_full_review_is_asked_when_the_state_cannot_be_determined(self):
         """判定できないときは素通りさせず`ask`。`deny`でもない。"""
         completed = {"commits": {"a": {"check_runs": [self.DONE]}}}
@@ -4466,6 +4670,8 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             'n=$(cat "$f"); n=$(cat "$g")',
             'n=$(cat "$f"); mn=$(cat "$g")',
             'x=$(echo "$y") && echo "$x"',
+            'n=$(basename "${f}"); echo "$n"',
+            "n=$(cat ${d}/x_$f.md)",
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
@@ -4497,6 +4703,13 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             'n=$(basename "$f"); gh pr view 5',
             'n=$(cat "$f"); r=$(curl -d a https://api.github.com/x)',
             'n=$(basename "$f"); cat <("g"h pr view 5)',
+            'n=$(echo "${P@P}")',
+            "n=$(echo ${P@P})",
+            "n=$(echo $[x])",
+            'n=$(echo "$[x]")',
+            'n=$(basename "${f%.md}")',
+            'n=$(basename "$1")',
+            'n=$(printf "$x")',
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):

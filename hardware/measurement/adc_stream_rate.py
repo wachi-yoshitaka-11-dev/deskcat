@@ -8,6 +8,8 @@
 `手持ち候補に固有の制約: SRAMと取得方式` であり、合格条件も要件値もここへ再掲しない。
 
 Python 3 の標準ライブラリだけを使う。pyserial は導入しない。
+
+    python3 hardware/measurement/adc_stream_rate.py --port <port> --baud 1000000 --seconds 10
 """
 
 from __future__ import annotations

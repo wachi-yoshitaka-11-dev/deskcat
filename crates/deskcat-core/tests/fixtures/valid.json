@@ -358,6 +358,27 @@
       "note": "§4.3a。payloadは{}。"
     },
     {
+      "name": "servo_fault_time_limit",
+      "line": "{\"v\":1,\"sid\":41207,\"id\":29,\"ts_ms\":9800,\"type\":\"servo_fault\",\"payload\":{\"reason\":\"time_limit\"}}\n",
+      "canonical": true,
+      "expect": {
+        "type": "servo_fault",
+        "sid": 41207,
+        "id": 29
+      }
+    },
+    {
+      "name": "servo_fault_unknown_reason_at_the_limit",
+      "line": "{\"v\":1,\"sid\":41207,\"id\":30,\"ts_ms\":9900,\"type\":\"servo_fault\",\"payload\":{\"reason\":\"あああああr\"}}\n",
+      "canonical": true,
+      "expect": {
+        "type": "servo_fault",
+        "sid": 41207,
+        "id": 30
+      },
+      "note": "知らないreasonも受ける。上限の16 byteちょうど。"
+    },
+    {
       "name": "environment_example",
       "line": "{\"v\":1,\"sid\":41207,\"id\":25,\"ts_ms\":15000,\"type\":\"environment\",\"payload\":{\"temperature_c\":27.4,\"humidity_pct\":55.1,\"pressure_hpa\":1008.3}}\n",
       "canonical": true,

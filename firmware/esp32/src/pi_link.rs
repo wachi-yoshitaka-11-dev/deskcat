@@ -14,7 +14,7 @@
 //! | `show_text` | 現在のPi sessionを確認し、LCDが使える場合は`crate::face::FaceDrawer::show_text`へ渡す。受理なら`ok`、文字・時間が描画範囲外なら`out_of_range`、LCDが使えなければ`busy`または`hardware_unavailable`、session未確立なら`stale_session`のACKを書く |
 //! | （受信ではない）`tapped`、`shaken`（揺れの設定に値が入ったときだけ） | 製品buildと`tap-21`試験buildが、`hello`でPi sessionが確立した後に[`send_event`]で書く。受信の振り分けとは別の経路である（`crate::tap`） |
 //! | `boot` | `unknown_type`の拒否ACKを書く（仕様の「受信動作」の表「方向が逆のsession確立message」） |
-//! | `play_motion` | session権限（現在のPi `sid`でなければ`stale_session`。仕様の「受信動作」の手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、**どの経路でも拒否ACKを書く**（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、どのservoのcodeにも渡さない** |
+//! | `play_motion` | session権限（現在のPi `sid`でなければ`stale_session`。仕様の「受信動作」の手順8）→`deskcat_core::safety::MotionDispatch::handle`の順に扱い、受理なら`ok`、断れば拒否のACKを書く（下記「`play_motion`」）。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、必ず拒否し、どのservoのcodeにも渡さない** |
 //! | `status` | 応答しない（ESP32→Piのmessageである）。logで分類する |
 //! | decodeで拒否した行 | logで分類し、応答しない（長すぎる行を含む。仕様の「Transport」の既知の逸脱、「Error code」） |
 //!
@@ -25,19 +25,19 @@
 //!
 //! `get_status`への`status: ok`のACKと`status`は、1つのbufferへ連結し、1回の[`write_line`]で
 //! 送信のring bufferへ積む。Pi linkのUARTへ書くのは、このmoduleの応答と`BootSession`の`boot`の
-//! 1回の送出と、製品build／`tap-21`試験buildが[`send_event`]で送る`tapped`と`shaken`（揺れの設定に値が入ったときだけ）と、製品buildが同じく送る`head_touched`と`environment`だけであり、どれもmain loopの同じtaskから呼ぶ。そのため、連結した2行の間に他の行は
+//! 1回の送出と、製品build／`tap-21`試験buildが[`send_event`]で送る`tapped`と`shaken`（揺れの設定に値が入ったときだけ）と、製品buildが同じく送る`head_touched`と`environment`と、首の動きが時間の上限に達したときの`servo_fault`だけであり、どれもmain loopの同じtaskから呼ぶ。そのため、連結した2行の間に他の行は
 //! 入らない。health snapshot（`main.rs`の`emit_health_snapshot`）はUART0のlogであり、Pi linkへ
 //! `status`を送らない。
 //!
 //! # `play_motion`
 //!
-//! `MotionDispatch`のcatalogは`MotionCatalog::empty()`のままで、**これを変更する経路は無い**（motion名は
+//! `MotionDispatch`のcatalogは空（`crate::servo_path::motion_catalog`）で、**これを変更する経路は無い**（motion名は
 //! 未確定。仕様の「`play_motion`」）。そのため、現在の`sid`の`play_motion`は、それまでに受けた最大より大きい`id`なら
 //! `invalid_payload`（`MotionCatalog`に無い名前）で拒否して最大の`id`を進め、最大以下の`id`（同じ`id`の再送を含む）は
 //! `duplicate_expired`で拒む。現在のsessionでない`sid`は
 //! `stale_session`で、最大の`id`は進めない。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`admit`は`UnknownMotion`で拒否し、
 //! `LimitedServo`も`Limiter`も呼ばない。****そのため`busy`は返らない。**
-//! catalogに名前がある場合も、servoへ渡す経路が無いので`invalid_payload`で拒否し、logに残す。
+//! この間は、catalogに名前があっても`invalid_payload`で拒否し、logに残す。
 //!
 //! 最大の`id`を戻すのは、`hello`が新しいPi sessionを確立したとき（`HelloOutcome::Established`）だけである。
 //! Session・duplicate・catalogの判定はhostでも試せる`MotionDispatch`と共用する。
@@ -58,12 +58,12 @@
 use deskcat_core::face::DisplayState;
 use deskcat_core::protocol::{
     encode_line, Ack, AckStatus, Cause, ErrorCode, Frame, HelloOutcome, LineReceiver, Message,
-    Outcome, PiSession, PlayMotion, Rejection,
+    Outcome, PiSession, PlayMotion, Rejection, ServoFault,
 };
 use deskcat_core::safety::{
     admit_pi, drive_tick, fail_safe_on_loss, stop_on_new_session, Drive, DriveOutcome,
-    LimiterCounters, LinkWatch, MotionCatalog, MotionDispatch, MotionSession, MotionSink, PiMotion,
-    TickSchedule,
+    LimiterCounters, LinkWatch, MotionDispatch, MotionSession, MotionSink, PiMotion, RunEnd,
+    TickSchedule, Touch,
 };
 #[cfg(feature = "link-gap-20")]
 use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
@@ -72,7 +72,9 @@ use esp_idf_svc::hal::uart::UartDriver;
 use crate::boot_session::BootSession;
 use crate::face::{FaceDrawer, FaceState};
 use crate::health::Health;
-use crate::servo_path::{resolve_target, tick_period_ms, ServoPath, LINK_LOSS_TIMEOUT_MS};
+use crate::servo_path::{
+    motion_catalog, play_limits, resolve_plan, tick_period_ms, ServoPath, LINK_LOSS_TIMEOUT_MS,
+};
 
 /// Pi linkが参照するLCDの状態と描画器。表情を持たない試験構成では描画器を持たない。
 pub struct FaceTargets<'a, 'd> {
@@ -140,7 +142,7 @@ impl PiLink {
             link_gap_header_logged: false,
             receiver: LineReceiver::with_protocol_limit(),
             pi: PiSession::new(),
-            motion_dispatch: MotionDispatch::new(MotionCatalog::empty()),
+            motion_dispatch: MotionDispatch::new(motion_catalog()),
         }
     }
 
@@ -288,13 +290,38 @@ impl PiLink {
         );
     }
 
-    /// main loopの1周ごとに呼ぶ。Piからの受信が途切れたと最初に判定したとき、`stop`してlogへ残す。
+    /// touchを読んだ直後に、読んだ時刻と一緒に呼ぶ。同じ周にこの後で届く指令を、触れている間や、読みが途切れた直後に
+    /// 始めないためである（`ServoRunner::note_touch`）。
+    #[cfg(deskcat_reads_touch)]
+    pub fn note_touch(&mut self, touch: Touch, read_at_ms: u64) {
+        if let Some(path) = self.servo.as_mut() {
+            path.note_touch(touch, read_at_ms);
+        }
+    }
+
+    /// main loopの1周ごとに、指令を渡す前に呼ぶ。Piからの受信が途切れたと最初に判定したとき、`stop`してlogへ残す。
+    /// 続けて、動きの時間の上限、列の終わり、画面に触れているかを見る（`ServoRunner::poll`）。
     /// `stop`が失敗したら、`tick_servo`が試し直す。
-    pub fn check_link(&mut self, now_ms: u64) {
-        let Some(path) = self.servo.as_mut() else {
-            return;
-        };
+    ///
+    /// 動きが時間の上限に達していたら、Piへ送る知らせを返す（`Ended::fault`）。**`stop`を呼んだ後である。**
+    /// 受信の途切れ・sessionの置き換え・`tick`の失敗で止めたときは、上限を超えていても返さない。
+    /// 呼び出し側は、[`PiLink::tick_servo`]の後に、Pi sessionが確立しているときだけ[`send_event`]で送る。
+    #[must_use = "Piへ送る"]
+    pub fn check_link(
+        &mut self,
+        now_ms: u64,
+        touch: Touch,
+        touch_read_at_ms: u64,
+    ) -> Option<ServoFault> {
+        let path = self.servo.as_mut()?;
+        let was_holding = path.is_holding();
         if let Some(result) = fail_safe_on_loss(&mut self.link_watch, path, now_ms) {
+            if was_holding {
+                log::warn!(
+                    "servo_held_motion_discarded reason=link_lost now_ms={now_ms} discards={}",
+                    path.held_discards()
+                );
+            }
             log::error!(
                 "pi_link_lost now_ms={now_ms} losses={}",
                 self.link_watch.losses()
@@ -306,6 +333,68 @@ impl PiLink {
                 );
             }
         }
+        let was_holding = path.is_holding();
+        let ended = path.poll(now_ms, touch, touch_read_at_ms);
+        if was_holding && !path.is_holding() {
+            if path.is_running() {
+                log::info!("servo_held_motion_started now_ms={now_ms}");
+            } else if ended.is_none() {
+                let reason = if touch == Touch::Unknown {
+                    "touch_unknown"
+                } else {
+                    "expired"
+                };
+                log::warn!(
+                    "servo_held_motion_discarded reason={reason} now_ms={now_ms} discards={}",
+                    path.held_discards()
+                );
+            }
+        }
+        let ended = ended?;
+        match ended.reason {
+            RunEnd::Completed | RunEnd::Touched => {
+                let level = if ended.over_ms > 0 {
+                    log::Level::Warn
+                } else {
+                    log::Level::Info
+                };
+                let event = if ended.reason == RunEnd::Touched {
+                    "servo_motion_touched"
+                } else {
+                    "servo_motion_completed"
+                };
+                log::log!(
+                    level,
+                    "{event} now_ms={now_ms} ran_ms={} over_ms={} late_ends={}",
+                    ended.ran_ms,
+                    ended.over_ms,
+                    path.late_ends()
+                );
+            }
+            RunEnd::TimeLimit => log::error!(
+                "servo_motion_time_limit now_ms={now_ms} ran_ms={} over_ms={} time_stops={}",
+                ended.ran_ms,
+                ended.over_ms,
+                path.time_stops()
+            ),
+            RunEnd::TouchUnknown => log::warn!(
+                "servo_motion_touch_unknown now_ms={now_ms} ran_ms={} over_ms={} late_ends={} touch_lost_stops={}",
+                ended.ran_ms,
+                ended.over_ms,
+                path.late_ends(),
+                path.touch_lost_stops()
+            ),
+            RunEnd::PointRejected(rejection) => {
+                log::error!("servo_motion_point_rejected reason={rejection}");
+            }
+        }
+        if let Err(err) = ended.stop {
+            log::error!(
+                "servo_stop_failed error={err} stop_failures={}",
+                path.stop_failures()
+            );
+        }
+        ended.fault()
     }
 
     /// main loopの1周ごとに呼ぶ。**期限が来たときだけ`tick`する**（制御周期。blockingしない）。`LimitedServo`が無ければ何もしない。
@@ -407,7 +496,7 @@ impl PiLink {
                     handled.outcome
                 );
                 // 新しいPi sessionの確立は、旧sessionの最大の`id`を戻す唯一の経路である。
-                // 別のsessionを置き換え、出力の口が一度でもmotionを受けていたときは、ACKを返す前にservoも止める。
+                // 別のsessionを置き換え、出力の口が一度でもmotionを始めていたときは、ACKを返す前にservoも止める。
                 let established = match handled.outcome {
                     HelloOutcome::Established { replaced, .. } => Some(replaced),
                     _ => None,
@@ -415,12 +504,17 @@ impl PiLink {
                 if let Some(replaced) = established {
                     match self.servo.as_mut() {
                         Some(path) => {
-                            let has_admitted = path.has_admitted();
+                            let has_started = path.has_started();
+                            if path.is_holding() {
+                                log::warn!(
+                                    "servo_held_motion_discarded reason=new_session sid={sid} replaced={replaced:?}"
+                                );
+                            }
                             if let Some(result) = stop_on_new_session(
                                 &mut self.motion_dispatch,
                                 path,
                                 replaced,
-                                has_admitted,
+                                has_started,
                             ) {
                                 log::warn!(
                                     "servo_stop_on_new_session sid={sid} replaced={replaced:?}"
@@ -552,12 +646,16 @@ impl PiLink {
             &mut self.motion_dispatch,
             MotionSession::new(self.pi.pi_sid()),
             PiMotion { sid, id, command },
-            resolve_target,
+            play_limits(),
+            resolve_plan,
             sink,
         );
         match outcome.code() {
             None => {
-                log::info!("pi_rx_play_motion sid={sid} id={id} outcome={outcome:?}");
+                log::info!(
+                    "pi_rx_play_motion sid={sid} id={id} outcome={outcome:?} held={:?}",
+                    self.servo.as_ref().map(ServoPath::is_holding)
+                );
                 Message::Ack(Ack {
                     reply_sid: sid,
                     reply_to: id,
@@ -568,8 +666,10 @@ impl PiLink {
             }
             Some(code) => {
                 log::error!(
-                    "pi_rx_play_motion_rejected sid={sid} id={id} code={} outcome={outcome:?}",
-                    code.as_str()
+                    "pi_rx_play_motion_rejected sid={sid} id={id} code={} outcome={outcome:?} touch_refusals={:?} touch_unknown_refusals={:?}",
+                    code.as_str(),
+                    self.servo.as_ref().map(ServoPath::touch_refusals),
+                    self.servo.as_ref().map(ServoPath::touch_unknown_refusals)
                 );
                 rejection_ack(sid, id, code)
             }
@@ -606,7 +706,6 @@ fn rejection_ack(reply_sid: u32, reply_to: u32, code: ErrorCode) -> Message {
 /// logにだけ残る（`pi_uart_write_failed`か`pi_uart_write_stalled`）。
 ///
 /// Pi sessionが確立している（[`PiLink::session_established`]）ことは、呼び出し側が確かめる。
-#[cfg_attr(not(feature = "tap-21"), allow(dead_code))]
 pub fn send_event(
     message: Message,
     boot: &mut BootSession,

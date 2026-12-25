@@ -109,10 +109,10 @@ PROBES = [
     ("P14", "PSU の−の端子の金属", "N4"),
 ]
 
-# ESP32 から出る2本（`hardware/breadboard-rebuild/wiring-table.md` の X4・X5。段0のまま）
+# ESP32 から出る2本（`hardware/breadboard-rebuild/wiring-table.md` の X4・X5）
 ESP_LINES = [
-    ("X4", "B1 D7", "servo の plug の黄（段1。窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ）", "SERVO_SIG", "黄"),
-    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の段1でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節1・9）", "GND", "黒"),
+    ("X4", "B1 D7", "servo の plug の黄（窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ）", "SERVO_SIG", "黄"),
+    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節1・9）", "GND", "黒"),
 ]
 
 
@@ -231,7 +231,7 @@ def build_table():
     for pid, name, n in PROBES:
         L.append(f"| {pid} | {name} | {n} |")
     L.append("")
-    L.append("## ESP32 から出る線（`breadboard-rebuild/wiring-table.md` の X4・X5。段0のまま）")
+    L.append("## ESP32 から出る線（`breadboard-rebuild/wiring-table.md` の X4・X5）")
     L.append("")
     L.append("| ID | 板の端 | 板の外の端 | 信号 | 色 |")
     L.append("|---|---|---|---|---|")
@@ -338,10 +338,10 @@ def build_svg():
     text(140, 566, "X4: D7（SERVO_SIG、黄）", 11, "middle")
     text(140, 584, "X5: −30（GND、黒）", 11, "middle")
     line([(240, 566), (bx + 100, 566), (bx + 100, 400)], COLORS["黄"], 3)
-    text(300, 558, "X4 → servo の plug の黄（段1）", 11, fill="#555")
+    text(300, 558, "X4 → servo の plug の黄", 11, fill="#555")
     line([(240, 584), (xS - 60, 584), (xS - 60, yL + 20), (xS - 6, yL + 20)], COLORS["黒"], 3, "3 3")
     text(300, 602, "X5 → クリップで、S− の穴に入ったシャントの足1を挟む（穴の導体を増やさない）", 11, fill="#555")
-    text(300, 619, "(A) と、9 の判断の後の段1でつなぐ。(C)〜(D) の間は外す（小節1・9）", 11, fill="#555")
+    text(300, 619, "(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（小節1・9）", 11, fill="#555")
     # 穴（線の上）とラベル
     hole(xA, yH, "A 赤", xA, yH - 18, "middle")
     hole(xA, yL, "A 黒", xA - 16, yL + 26, "end")

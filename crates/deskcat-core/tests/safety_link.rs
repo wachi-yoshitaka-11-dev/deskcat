@@ -4,7 +4,7 @@
 
 use deskcat_core::safety::{
     Applied, CommandSource, Drive, LimiterCounters, LinkVerdict, LinkWatch, MotionRequest,
-    MotionSink, Rejection, StopLatch, fail_safe_on_loss,
+    MotionSink, PlanRequest, Rejection, StopLatch, fail_safe_on_loss,
 };
 
 /// **test用の値。**
@@ -124,6 +124,10 @@ impl MotionSink for FakeDrive {
             Ok(())
         }
     }
+    fn admit_plan(&mut self, _request: &PlanRequest) -> Result<(), Rejection> {
+        unreachable!("this file sends single targets only")
+    }
+    fn record_refusal(&mut self, _rejection: Rejection) {}
     fn counters(&self) -> LimiterCounters {
         LimiterCounters::default()
     }
@@ -135,6 +139,7 @@ impl Drive for FakeDrive {
     fn tick(&mut self) -> Result<Option<Applied>, ()> {
         Ok(None)
     }
+    fn discard_held(&mut self) {}
     fn stop(&mut self) -> Result<(), ()> {
         self.stops += 1;
         self.stopped = true;

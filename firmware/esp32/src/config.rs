@@ -111,6 +111,11 @@ pub const SERVO_PWM_FREQUENCY_HZ: u32 = 50;
 #[allow(dead_code)]
 pub const SERVO_OUTPUT_DECIMATION_TICKS: u32 = 3;
 
+/// 新しいdutyを書いてから、次の`set_duty`が待たされなくなるまでの時間（ms）。PWMの周期の2つ分に、
+/// 周期の端数（分周の丸めで約20.12 msまで伸びる）と時刻のmsの切り捨ての分として2 msを足す。
+#[allow(dead_code)]
+pub const SERVO_DUTY_SETTLE_MS: u32 = 2 * 1000_u32.div_ceil(SERVO_PWM_FREQUENCY_HZ) + 2;
+
 /// 間引きの間隔（制御周期の数）が、LEDCの更新の遅れの**必要条件**を満たすか。
 /// `n × 制御周期(ms) × PWM周波数(Hz) ≥ 2000`、つまり`n × 制御周期 ≥ PWMの周期 × 2`。
 ///

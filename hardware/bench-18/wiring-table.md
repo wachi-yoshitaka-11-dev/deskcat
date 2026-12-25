@@ -64,10 +64,10 @@
 | P13 | A黒の端子の金属 | N4 |
 | P14 | PSU の−の端子の金属 | N4 |
 
-## ESP32 から出る線（`breadboard-rebuild/wiring-table.md` の X4・X5。段0のまま）
+## ESP32 から出る線（`breadboard-rebuild/wiring-table.md` の X4・X5）
 
 | ID | 板の端 | 板の外の端 | 信号 | 色 |
 |---|---|---|---|---|
-| X4 | B1 D7 | servo の plug の黄（段1。窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ） | SERVO_SIG | 黄 |
-| X5 | B1 −30 | クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の段1でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節1・9） | GND | 黒 |
+| X4 | B1 D7 | servo の plug の黄（窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ） | SERVO_SIG | 黄 |
+| X5 | B1 −30 | クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節1・9） | GND | 黒 |
 

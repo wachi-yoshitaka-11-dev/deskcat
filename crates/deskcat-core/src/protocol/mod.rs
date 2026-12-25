@@ -10,7 +10,7 @@
 //!
 //! - envelopeと最小message type（`boot`、`hello`、`ping`、
 //!   `get_status`、`status`、`ack`）、および`set_expression`、
-//!   `show_text`、`head_touched`、`tapped`、`environment`、
+//!   `show_text`、`head_touched`、`tapped`、`environment`、`servo_fault`、
 //!   `play_motion`、`shaken`
 //! - error codeと、それを計上するcounterへの対応付け
 //! - 1 lineのdecodeとencode、および検証順序
@@ -67,7 +67,7 @@ pub use framing::{Framed, LineFramer, Progress};
 pub use message::{
     Ack, AckStatus, Boot, DisplayStatus, Environment, ExpressionName, FiniteF32, HeadTouched,
     Hello, HelloReason, LimiterStatus, Message, PlayMotion, ProtocolCounters, SensorStatus,
-    ServoStatus, SetExpression, ShowText, Status,
+    ServoFault, ServoStatus, SetExpression, ShowText, Status,
 };
 pub use pi_session::{HelloHandled, HelloOutcome, PiRejection, PiSession};
 pub use receiver::{Cause, LineReceiver, Outcome, Received, Rejection};
