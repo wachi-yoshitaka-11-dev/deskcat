@@ -156,7 +156,7 @@ AIは準備だけを行い、実行と判定は人間が行う。(1)〜(6)をす
 - [ ] (2) `bringup-i2c-15-16`だけを付けたbuild。この手順で通電してよいのはこのbuildだけである
 - [ ] (3) 電流の計算（`3V3 pinの限界（2026-12-06）`の表の「センサ2つだけ」。約101.5 mA）を確認した
 - [ ] (4) `DISP-01`が`3V3` pinへ接続されていない
-- [ ] (5) gpio-assignment.mdの`module電源pinの独立性`／`pin header対応`（センサの分）と、`競合check`のI2Cの項目
+- [ ] (5) gpio-assignment.mdの`module電源pinの独立性`／`pin header対応`（つなぐmoduleの分）
 - [ ] (6) 人間が通電してよいと明示した
 
 1. [人間] 無給電で配線する。`VDD`／`Vs`→`3V3`、`GND`→`GND`、`SDA`→GPIO25、`SCL`→GPIO26、`CS`→`VDD`（ADXL345）、`SDO`→`GND`（両方）。`CSB`は配線しない（`J3`で`VDD`へつながる前提）。`ACCEL-IRQ`も配線しない。
@@ -167,7 +167,7 @@ AIは準備だけを行い、実行と判定は人間が行う。(1)〜(6)をす
 6. [人間] 給電を止めるまでの待機時間の上限を決める。
 7. [人間] (6)を確認する。
 8. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`は、人間が監視していれば実機LinuxのAIが実行してよい（[#489][issue-489]）。USBの接続と、給電を止める判断は人間が行う。
-9. [人間] 次のどれかで、直ちにUSB cableを抜く：異音／発熱（module、ESP32 board、`U2`）／火花・変色・異臭／待機時間の上限まで`run_i2c_bringup`のlogが何も出ない／`ENV-01`のlogが成功も失敗も出ない。
+9. [人間] 次のどれかで、直ちにUSB cableを抜く：異音／発熱（module、ESP32 board、`U2`）／火花・変色・異臭／待機時間の上限まで`run_i2c_bringup`のlogが何も出ない／`ENV-01`のlogが成功も失敗も出ない、または`env_chip_id`の読み出しが失敗した（`J3`が外れていると、GNDにつないだ`SDO`が出力になりうる）。
 10. [人間] `accel_device_id`（期待`0xE5`）と`env_chip_id`（期待`0x60`）を記録する。読み出しは有限timeoutなので、応答が無くても失敗のlogが出る。`env_chip_id`が失敗したら、`J3`の導通を含めて配線を疑う。両方が出たら給電を止める。
 11. [人間] `VCC`–`GND`間の抵抗を測り直す。低いまま動かなければ再開しない。
 12. [AI] 結果をその試験のIssueへ記録する。
@@ -175,7 +175,7 @@ AIは準備だけを行い、実行と判定は人間が行う。(1)〜(6)をす
 ### `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）
 
 AIは準備だけを行い、実行と判定は人間が行う。前の節の手順で`ACCEL-01`／`ENV-01`をつないだ台へ、`DISP-01`を同じrailに足す手順である。`DISP-01`だけの接続には使わない。
-`#461`が認めたのは接続だけで、`run_display_bringup`（backlightの点灯を含む）の実行は(7)で別に承認を得る。(1)〜(7)と、その下の`HW-TBD-042`の受け入れをすべて満たすまで通電しない。人間の現場の判断で省けることがあるのは(5)だけである。
+`#461`が認めたのは接続だけで、`run_display_bringup`（backlightの点灯を含む）の実行は(7)で別に承認を得る。(1)〜(7)と、その下の`HW-TBD-042`・`043`の受け入れをすべて満たすまで通電しない。人間の現場の判断で省けることがあるのは(5)だけである。
 
 - [ ] (1) gpio-assignment.mdの`電源pinの短絡・誤配線の確認（非通電）`の項目1〜4（`DISP-01`）。項目4は、`3V3` pinの1系統だけから受電し、USBの5 V・外部の3.3 V電源が同時に届かないこと
 - [ ] (2) `--features bringup-display-13`のbuild（commandは[検証済みコマンド](../toolchains/verified-commands.md)）
@@ -203,7 +203,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 5. [人間] 待機時間の上限を決める（表示を保つ時間`DISPLAY_HOLD_MS`と描画の時間を含める）。
 6. [人間] (7)と、その下の受け入れを確認する。GPIO18・23を駆動するimageが入っている記録が無ければ始めない。
 7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。書き込みを始められないか失敗したら、USB cableを抜く。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
-8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／`display_driver_new_failed`か`touch_device_new_failed`のlogが出た／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ない。故障のとき、`TSD`（typ 150 ℃）まで約9 ℃しかない。
+8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／`display_driver_new_failed`か`touch_device_new_failed`のlogが出た／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ないか、その読み出しが失敗した。故障のとき、`TSD`（typ 150 ℃）まで約9 ℃しかない。
 9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)（手順8の2つのlogを除く）、(c)の背景、`i2c_driver_new_failed`の失敗で後が出ないのは停止条件にせず、未達として記録する。出そろったら給電を止める。
 10. [人間] `VCC`–`GND`間の抵抗を測り直し、手順2の値と比べる。低いまま動かなければ再開しない。
 11. [AI] 結果をその試験のIssueへ記録する。測った値はその値の正本へ書く。
@@ -223,7 +223,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 
 #### touchを読まない製品build（`no-touch-487`）の通電の条件
 
-`no-touch-487`のbuildと、`link-gap-20`か`led-no-touch-514`を併せたbuildは、**そのままでは通電しない（`TBD`、[台帳](tbd-register.md)の`HW-TBD-042`）。**
+`no-touch-487`のbuildと、`link-gap-20`か`led-no-touch-514`を併せたbuildは、**そのままでは通電しない（`TBD`、[台帳](tbd-register.md)の`HW-TBD-042`・`043`）。**
 
 - **`XPT2046`の電流。**次は、`IdleTouch`を持つbuildのすべてに当てる（`firmware/esp32/README.md`の`build構成と通電`）。
   - `IdleTouch`は起動時に`PD`＝00の制御byteを1回送るが、届いたかは確かめられない（#996より前のimageは送らない）。届かない間は、referenceがonのままでありうる。
