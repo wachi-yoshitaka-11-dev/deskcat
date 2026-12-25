@@ -220,7 +220,7 @@ OFFBOARD = [
     ("X2", "B1:D6", "PI_RXD", "Pi の header pin 10（GPIO15 `RXD`）",
      "板の側を挿す。Pi の header 側は挿していない（EXP-052）"),
     ("X3", "B1:A18", "GND", "Pi の header pin 39（GND）",
-     "A18 側を抜いておく。挿す前に、gpio-assignment.md の `信号線をつないでよい条件` の6の開放側の値を読む"),
+     "A18 側を抜いておく。挿したら通電の前に、gpio-assignment.md の `信号線をつないでよい条件` の6を行う"),
     ("X4", "B1:D7", "SERVO_SIG", "サーボの plug の黄の穴",
      "D7 側を抜いておく。挿すのは、docs/hardware/servo-safety-limits.md のこの線を使う手順と、その回の実行承認に従うときだけ"),
     ("X5", "B1:-30", "GND", "共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず universal-board/plan.md の A7 のとおりつなぐ）",
