@@ -167,7 +167,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 - 起動時の位置（`INITIAL_POSITION`）は 90 とする。
 - servoとほかの部品を同時につないでよい。`3V3`の負荷は、LEDと信号の線（最大 11.5 mA）を含め、ふだんで 281.4 mA である（`XPT2046`の分を除く。限界は 538.8 mA）。
 - 通電（画面を点け、touchを読む）は、所有者の1件ごとの[受け入れ](power-budget.md#製品buildfeatureなしの通電の条件)の下で行う。段3の校正buildの2つの版（時間切れで期限と`START_DEG`を変えた版を含む。同じ文書の`no-touch-487`の節の`XPT2046`の箇条に従う）と、窓の初めの LCD の電圧の測りで動く今の版（`72def39f`）も同じ。出所は[段3](#段3頭を載せて決めた範囲の内側で速さと加速度を測る)の初めの承認。`HW-TBD-042`は閉じない。
-- 指令ごとの合図と記録は、出力をONにする前の1回で代え、後は頭、電圧と電流、CCのLEDを見続ける。停止基準の`servo_calib_18_motion_done`は、このbuildの`servo_motion_`で始まる動きの終わりのlogか、動きを止めたlog（`pi_link_lost`、`servo_stop_on_new_session`、`servo_tick_failed_stopped`、`servo_command_withdrawn`、`servo_wdt_feed_failed`）と読む。`servo_stop_failed`、`stop=Err`なら、すぐ出力をOFFにする。起動logに`servo_output_off_failed`が出たら、出力をONにせず、USBを抜いて報告する。
+- 指令ごとの合図と記録は、出力をONにする前の1回で代え、後は頭、電圧と電流、CCのLEDを見続ける。停止基準の`servo_calib_18_motion_done`は、このbuildの`servo_motion_`で始まる動きの終わりのlogか、動きを止めたlog（`pi_link_lost`、`servo_stop_on_new_session`、`servo_tick_failed_stopped`、`servo_command_withdrawn`、`servo_wdt_feed_failed`）と読む。`servo_stop_failed`、`stop=Err`なら、すぐ出力をOFFにする。起動logに`servo_output_off_failed`が出たら、出力をOFFのままにするか、すぐOFFにし、止めて報告する。
 - 真ん中で終わって頭が前から 10° を超えてずれて見えれば、止めて報告する。
 - 画面に触れる手は、離したらすぐ頭の回る範囲の外へ出す。触れている間、このbuildは動きを始めず、動いていれば止める。
 
