@@ -19,7 +19,7 @@
 //! **受信の時刻は、main loopが読んだ時刻である。**受信bufferに残っていた行にも読んだ時の時刻が付くので、通信断の判定は
 //! main loopの遅れの分だけ延びる。
 //!
-//! 製品buildは値が決まるまで[`ServoTask::start`]が`None`を返し、threadを作らない。**実機で動かしていない。**
+//! `crate::servo_path`の値が1つでも無ければ、[`ServoTask::start`]が`None`を返し、threadを作らない。**実機で動かしていない。**
 
 // 値が無い間、`ServoTask`は作られない。
 #![allow(dead_code)]

@@ -207,8 +207,8 @@
 //! 度からpulse幅への変換は、下の一般値による線形変換のままであり、**calibration済みの
 //! 変換ではない**（`HW-TBD-026`／`010`）。
 //!
-//! **既定build（`bench-servo-calib-18`を付けないbuild）は、`crate::servo_path`の値が
-//! 決まるまで、このmoduleを呼ばない**（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
+//! 既定build（`bench-servo-calib-18`を付けないbuild）は、`crate::servo_path`の仮の値で
+//! このmoduleを呼ぶ（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
 //! `サーボ出力を有効化してよい条件`が正本）。`bench-servo-calib-18` feature付きbuild
 //! が[`servo_calib::run`](../../../firmware/esp32/src/servo_calib.rs)経由で呼ぶ
@@ -223,7 +223,7 @@
 //! `HW-TBD-026`／`010`の範囲。詳細は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の`角度規約`節を参照。
 
-// 値が決まるまで、既定buildではdead_codeになる（module doc参照）。
+// 製品の経路でないbuildではdead_codeになる。
 // `LimitedServo`、`Stopped`、`ServoFaultCounters`は、`bench-servo-calib-18`付きのbuild（`crate::servo_calib`）と`crate::servo_path`だけが呼ぶ。
 #![allow(dead_code)]
 
