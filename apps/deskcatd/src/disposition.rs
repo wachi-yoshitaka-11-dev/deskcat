@@ -17,7 +17,7 @@ pub enum Request {
     GetStatus,
     /// `set_expression`（仕様の「`set_expression`」）。
     SetExpression,
-    /// `ping`（仕様の「`ping`」）。生きている印（`PROTO-TBD-010`の案）。ACKの内容に依らず、次の間隔で新しい`ping`を送る。
+    /// `ping`（仕様の「`ping`」）。生きている印。ACKの内容に依らず、次の間隔で新しい`ping`を送る。
     Ping,
     /// `play_motion`（仕様の「`play_motion`」）。扱いは[`crate::motion`]の「断られたとき」に書く。
     PlayMotion,
@@ -93,7 +93,7 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
         // 状態設定commandはidempotentである（仕様の「Retryとduplicate処理」）ので、結果が不明でも新しい`id`で送り直してよい。
         (Request::SetExpression, Answer::NoResponse) => Disposition::RetryLater,
 
-        // `ping`は結果を読むために送るのではなく、送ること自体が印である（`PROTO-TBD-010`の案）。
+        // `ping`は結果を読むために送るのではなく、送ること自体が印である。
         // `stale_session`は、通常commandと同じく終了する（上の腕）。他の拒否と無応答は、ESP32が行を読んだか
         // 読めなかったかの違いでしかなく、再送も終了もせず、次の間隔の`ping`に任せる。
         (Request::Ping, Answer::Rejected(_) | Answer::NoResponse) => Disposition::NextInterval,
