@@ -19,7 +19,7 @@ controllerは`ILI9341 Datasheet V1.11`（[Adafruitのmirror](https://cdn-shop.ad
 | 寸法 | PCB 50.0×86.0 mm、AA 43.2×57.6 mm |
 | 向き | firmwareは横向き（320×240、14pinの`J2`のheaderが右の辺）で使う |
 | 供給電圧 | VCC 3.3–5 V |
-| Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
+| Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする（例外は[5 V へ移してよい条件](power-budget.md#lcdのvccを5vへ移してよい条件)） |
 | Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の資料）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**実機では色が正しく表示された（`EXP-018`。`DC/RS`の向きだけを単独で確かめた記録ではない） |
 | Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは制御信号線であり、電源ラインではない（下の9pinの表の8番）。**回路と電流は未公開**（`msp2807.pdf`の`Power Consumption`欄は`TBD`）。**2026-09-05の非通電導通測定：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO、刻印`662K`／`UMW S4T`）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`、1本が`GND`と導通し、残る1本を消去法で出力とした。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、確定できない**（`R5`〔6.8Ω〕は両側と非導通と読めたが信頼性が低く、`Q1`〔SOT-23、刻印`J3Y`〕はこの方法で判定できない）。**LED個数と電流経路は、カプトンテープに隠れて未確認のまま**（分解を要するため確認しない）。配線規則は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
 
