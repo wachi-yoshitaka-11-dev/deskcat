@@ -734,6 +734,7 @@ module check_layout() {
             ["電源の基板の後ろの上の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
             // J5 の口の前の曲げの始まり（渡りの高さから下がり始める所）。上の「J5 の口の前の線の曲げ」の箱より高いのは、壁ぎわだけ
             ["J5 の口の前の線の曲げの始まり", [[m12_run[0][1] - 1.5 * POWER_CABLE_D, BODY_IN.x], [j5_mouth_y, j5_claw_y0], [J5_ROUTE_Z[1], m12_run[2][1]]]],
+            ["電源の線の Pi の上の弧", m12001_boxes()[2][1]],
         ];
         pads = [for (p = PROTO02_MOUNT) if (proto02_on_groove(p)) let(b = proto02_pad(p)) [[BODY_IN.x - PROTO02_PAD_T, BODY_IN.x], b[0], b[1]]];
         // 柱の台：電源の基板の部品の箱（台は基板の裏の、壁と基板の間）と、J5 の道（立ち上がり・渡り・爪・口の前の曲げ）から離れる
@@ -741,15 +742,15 @@ module check_layout() {
         for (b = pads, k = [13, 14, 15, 17, 22]) assert(!hits(b, items[k][1]), str("柱の台と ", items[k][0], " が重なる"));
         // 基板の後ろの縁より後ろへ出た台は、基板の後ろの縁の外の線（J5 の口の前の曲げ）と離れる（上の k = 17 で見る）
         // 挿してつながっている組（B1 と USB のプラグ、B3 と ENV-01）と、線を受ける組（曲げの空きの中に置く
-        // USB の線の受け）と、電源の線の続いた区間（立ち上がり・渡り・爪）と、電源の基板を分けた3つの箱は、
+        // USB の線の受け）と、電源の線の続いた区間（立ち上がり・渡り・爪・弧）と、電源の基板を分けた3つの箱は、
         // 互いに接するか中にあるので比べない
-        joined = [[0, 4], [2, 3], [4, 5], [13, 14], [14, 15], [12, 17], [8, 19], [8, 20], [19, 20]];
+        joined = [[0, 4], [2, 3], [4, 5], [13, 14], [14, 15], [12, 17], [8, 19], [8, 20], [19, 20], [14, 23]];
         for (i = [0 : len(items) - 1], j = [0 : len(items) - 1])
             if (i < j && len([for (k = joined) if (k == [i, j]) k]) == 0)
                 assert(!hits(items[i][1], items[j][1]), str(items[i][0], " と ", items[j][0], " が重なる"));
         // 電源の線の受け（wire-support.scad）と、109314（J7 から Pi へ）の道が、胴の中の箱に重ならない。受けは、受ける線
-        // （items の 13・14）と、載る爪（15）とは比べない。109314 は、挿さる Pi のプラグ（7）とは比べない
-        for (b = support_boxes(), k = [0 : len(items) - 1]) if (k != 13 && k != 14 && k != 15)
+        // （items の 13・14・23）と、載る爪（15）とは比べない。109314 は、挿さる Pi のプラグ（7）とは比べない
+        for (b = support_boxes(), k = [0 : len(items) - 1]) if (k != 13 && k != 14 && k != 15 && k != 23)
             assert(!hits(b[1], items[k][1]), str("電源の線の受けの", b[0], " と ", items[k][0], " が重なる"));
         for (b = pi_wire_boxes(), k = [0 : len(items) - 1]) if (k != 7)
             assert(!hits(b[1], items[k][1]), str("109314 の", b[0], " と ", items[k][0], " が重なる"));

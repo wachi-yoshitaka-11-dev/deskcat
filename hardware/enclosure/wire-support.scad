@@ -14,7 +14,8 @@ PI_WIRE_D = 3.8;              // [資料] 109314 の外径（hardware-bom.md の
 BEND = 5;                     // [選択] 曲げ半径の下限（外径の倍数。判断：TL）
 R1 = BEND * POWER_CABLE_D;    // [計算] M-12001
 R2 = BEND * PI_WIRE_D;        // [計算] 109314
-// M-12001 の渡りの中心の高さ。Pi の左の端の上で、線の下の端を J5_ROUTE_Z の下の端（44）より上にする（44 は目安）。
+// M-12001 の渡りの中心の高さ。線の下の面は、Pi の左の端（x 96）の上で約 43.7、x 97.5 で約 45.2［計算］。
+// J5_ROUTE_Z の 44 は目安で、守るのは Pi のピンの線の余裕の上の端（41。body.scad の check_layout が見る）。
 // 上は、右の壁の吐く穴の下の端（54.5）まで
 RUN_Z = 51.7;                 // [選択]
 RISE = [89.5, 126];           // [選択] 床から立ち上がった線の中心 [x, y]
@@ -51,9 +52,13 @@ function support_boxes() = let(top = BODY_IN.z - LID_GAP, y0 = CLAWS[0] - 0.8) [
     ["109314 をはめる溝", [[TOWER_X[0], 93], [92.4, 98.6], [48, lip_z(PI_RUN_Z, PI_WIRE_D)]]],
     ["ふたの下まで立つ柱（左）", [[88, 93], [105.5, FACE_Y], [DECK_Z[1], top]]],
     ["ふたの下まで立つ柱（右。爪の柱にかぶさる）", [[119.5, 124.8], [120.8, FACE_Y], [DECK_Z[0], top]]]];
+// 渡りの弧の内の面（下の面）の、x が px より右でいちばん低い高さ。線の太さの分は低い側に見る
+function m12001_low(px) = let(r = POWER_CABLE_D / 2, u = (px - RISE.x - r * sin(TILT)) / cos(TILT))
+    RUN_Z - R1 + sqrt(max(0, pow(R1 - r, 2) - pow(max(0, R1 - u), 2)));
 function m12001_boxes() = let(r = POWER_CABLE_D / 2) [
     ["立ち上がり", [[RISE.x - r, RISE.x + r], [RISE.y - r, REAR_LIP_Y0], [0, RUN_Z + r]]],
-    ["渡り", [[RISE.x - r, WALL_X + r], [J5_CLAW_Y[0] - USB_CLAW_T / 2, RISE.y + r], [RUN_Z - r, RUN_Z + r]]]];
+    ["渡り", [[RISE.x - r, WALL_X + r], [J5_CLAW_Y[0] - USB_CLAW_T / 2, RISE.y + r], [RUN_Z - r, RUN_Z + r]]],
+    ["Pi の上の弧", [[PI_POS.x, RUN_END.x], [RUN_END.y - r, RISE.y + r], [m12001_low(PI_POS.x), RUN_Z]]]];
 // J7 の口から左へ渡り、Pi の給電のプラグの左の先で U の字に下りる。下りる所は、支えの無い見込みの箱
 function pi_wire_boxes() = let(r = PI_WIRE_D / 2, x = PI_ARC.x - R2 - r) [
     ["渡り", [[x, BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T], [PROTO02_POS[0] + PROTO02_SIZE.x, PI_ARC.y + R2 + r], [PI_RUN_Z - r, PI_RUN_Z + r]]],
