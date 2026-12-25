@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1930 1600" font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">
 <rect width="1930" height="1600" fill="#fff"/>
-<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512。2026-10-31 に組んだ）</text>
+<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512）</text>
 <text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py。hardware/breadboard/layout.svg はこの図と同じ内容。</text>
 <rect x="290" y="560" width="718" height="464" rx="10" fill="#f4f4f0" stroke="#888"/>
 <text x="290" y="1046" font-size="17" font-weight="bold">B1 主板 EIC-3901（6穴版）</text>
@@ -1272,11 +1272,11 @@
 <rect x="5" y="466" width="228" height="274" rx="6" fill="#f4f4f4" stroke="#555" stroke-dasharray="5 3" opacity="0.5"/>
 <text x="12" y="479" font-size="10" font-weight="bold" fill="#333">板の外（Pi・サーボの信号・共通 GND）</text>
 <text x="60" y="1070" font-size="15" font-weight="bold">凡例と注意</text>
-<text x="60" y="1096" font-size="12.5">この図は組み直した後の配置（#512。2026-10-31 に組んだ。EXP-052）。組み直す前の配線の図は Git の履歴にある。</text>
+<text x="60" y="1096" font-size="12.5">この図は組み直した後の配置（#512、EXP-052）。</text>
 <text x="60" y="1118" font-size="12.5">結線表と出所・TBD は hardware/breadboard-rebuild/ の wiring-table.md と README.md。図と表は generate.py から生成する。</text>
 <text x="60" y="1140" font-size="12.5">硬いジャンパーの色は長さで決まる（1穴分＝灰、2穴分＝赤、3穴分＝橙、4穴分＝黄、6穴分＝青）。</text>
 <text x="60" y="1162" font-size="12.5">柔らかい線は、同じ板の中の短い線が青・橙・緑・黄だけ、板をまたぐ長い線はどの色でもよい。赤＝3V3、黒＝GND。</text>
-<text x="60" y="1184" font-size="12.5">LCD へ行く長い線は同じ信号の LCD の線の色。それ以外は、手持ちと挿し済みの線に合わせて振った。色は線の ID で決め、結線表の `色` 欄と同じ。</text>
+<text x="60" y="1184" font-size="12.5">LCD へ行く長い線は同じ信号の LCD の線の色。色は線の ID で決め、結線表の `色` 欄と同じ。</text>
 <text x="60" y="1206" font-size="12.5">灰の四角＝穴。金の丸＝ピン。ベージュ＝抵抗（板に沿わせて寝かせる）。太い線＝硬いジャンパー（被覆あり）。</text>
 <text x="60" y="1228" font-size="12.5">白丸と曲線＝柔らかい線（S番号、両端に同じ番号）。点線の曲線＝組み直した直後は ESP32 側を抜いておく線。</text>
 <text x="60" y="1250" font-size="12.5">板の外へ出る線（X番号）は、線の色の曲線で左の枠（板の外）へ向かう。白抜きの丸＝板の端を抜いたままの線。点線の曲線＝抜いたまま、または板の外の側を挿していない線。紫の丸＝首を通る LCD の線（数字は LCD の pin 番号）。</text>
