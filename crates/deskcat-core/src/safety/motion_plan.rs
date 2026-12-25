@@ -28,7 +28,7 @@ pub struct OutputTiming {
 impl OutputTiming {
     /// `points`個の点を動かすときに、点の時間のほかに要る時間（ms）。点ごとの最初の出力までの待ち、動き始めの
     /// 時刻の基準を取る`tick`の分（間隔1つ分で見る）、終わりの[`OutputTiming::settle_ms`]の和。
-    /// **main loopの遅れは含まない**（遅れて収まらなければ、時間の上限が切る）。
+    /// **呼ぶ側の遅れは含まない**（遅れて収まらなければ、時間の上限が切る）。
     #[must_use]
     pub fn overhead_ms(self, points: u64) -> u64 {
         points

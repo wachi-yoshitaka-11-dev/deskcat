@@ -34,7 +34,7 @@ Protocol channelから送信するすべてのbyteは、有効にframe化され�
 
 - (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、`(sid, id)`を取り出さないため、§8の相関ACKを返さない。commandごとの今の扱いは`firmware/esp32/src/pi_link.rs`のmodule docの表が持つ。
 - (ii) §7のParser counterによる区別を`log`でだけ行う。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
-- (iii) 応答を送信bufferへ積み終えるまで、main loopが止まる（§8の手順13に反する）。止まる長さと、servoの制御への影響は測っていない（[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
+- (iii) 応答を送信bufferへ積み終えるまで、main loopが止まり、通信断の判定も遅れる（§8の手順13に反する）。長さは測っていない（[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
 
 ## 3. Envelope
 
@@ -249,7 +249,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 1. 送信元の`sid`を現在のPi sessionとして記録し、それまでの`sid`を直前の1件として覚える（§3.1）。
 2. `play_motion`の受けた最大の`id`を戻す（§9）。この`hello`の`(id, ACK)`を保持し、前のsessionの`hello`の保持を捨てる。
 3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつ出力の口がESP32の起動後に一度でもmotionを始めていた**ときは、servoの出力を止める（Piとdebugの経路を問わない。拒んだmotionと、預かったままのmotionは数えない）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない。**預かったmotionは、止めないときも捨てる。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
-4. ACKを返す。
+4. ACKを返す。3が時間内に終わらなければ返さず、再送のときに確かめ直す。
 
 **Pi sessionは`hello`だけで確立する。**ESP32は、`hello`でPi sessionが確立した後にだけ、次を行う。確立の前は、Pi commandを`stale_session`で拒否する。
 
@@ -322,7 +322,7 @@ Piはraw pulse widthではなく、名前付きの高水準motionを送信する
 
 Firmwareは、motion名と、数値が有限であることを検証し、正規化されたspeed、repeat count、単位時間あたりの受理数、連続動作時間の上限と、hard angle、velocity、accelerationのlimitを適用する。要求をrejectするか、clampしたことを報告する。
 
-受理するmotion名はfirmwareのmotion catalogが決め、サーボ機構のcalibrationが完了するまで`TBD`とする。未知の`name`（catalogが空なら全部）は、`invalid_payload`で拒否する。`hardware_unavailable`は、下の表のほかは、サーボ出力の有効化条件が決まってから扱う。
+受理するmotion名はfirmwareのmotion catalogが決め、サーボ機構のcalibrationが完了するまで`TBD`とする。未知の`name`（catalogが空なら全部）は、`invalid_payload`で拒否する。
 
 **型があることは、motionを実行してよいことを意味しない。catalogが空でなくなる前に、`speed`と`repeat`の上限（`PROTO-TBD-008`）が決まっていることを、[サーボ出力の有効化条件](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)とは別の条件とする。**
 
@@ -332,7 +332,7 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 |---|---|
 | 単位時間あたりの受理数 | `rate_limited` |
 | 動作中、休み、停止後、預かり中 | `busy` |
-| 画面の接触を読めない（`busy`より優先。動作中は止める） | `hardware_unavailable` |
+| 画面の接触を読めない（`busy`より優先。動作中は止める）、首の制御が時間内に答えない | `hardware_unavailable` |
 | 値そのものが許容範囲外 | `out_of_range` |
 
 **`busy`は、そのrequestの最終拒否結果である。**motionは、画面に触れない状態が続くまで1つだけ預かる（暫定10秒で捨てる。`PROTO-TBD-013`）。途中で触れれば止める。`ok`は動いたことを示さず、捨てても止めても知らせない。
@@ -420,7 +420,7 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | Code | 意味 |
 |---|---|
 | `busy` | 初期化済みのresourceが塞がっている。停止後の首を除き、待てば受け付けられる |
-| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、画面の接触を読めない間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
+| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、画面の接触を読めないか首の制御が答えない間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
 | `duplicate_expired` | duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
 | `rate_limited` | [Servo Safety Limits](../hardware/servo-safety-limits.md)の秒あたり受理motion command数を超過した |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |

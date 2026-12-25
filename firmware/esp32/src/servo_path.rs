@@ -16,7 +16,7 @@
 //! 1. [`output_off_at_start`]が、`main()`の初めにLEDCをduty 0で設定する。前の起動がdutyを残したままresetしても、LCDやI2Cの
 //!    初期化を待たずに止めるためである。
 //! 2. main taskをtask watchdogへ登録する。
-//! 3. [`product`]が、登録できたときだけ[`ServoPath`]を作る。最初の出力は、起動の休みの後に受けた動きからである。
+//! 3. `crate::servo_task`が、登録できたときだけ[`ServoPath`]を作り、首のthreadを起こして、そのthreadも登録する。できなければ手放す。最初の出力は、起動の休みの後に受けた動きからである。
 //!
 //! **GPIO27。**1より前は、このfirmwareは設定しない。1では、ESP-IDF v5.5.3の`ledc_channel_config`（`ledc.c`）が、duty 0を
 //! 書いてからpinをLEDCへつなぐ。新しいdutyが効くのは次のPWM周期からなので、前の起動のdutyが残っていれば、古いpulseが1回出うる。
@@ -56,7 +56,7 @@ pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
 /// 根拠の水準はAとして扱い、満たすのは下限側（誤って断と判定しない側）だけである。上限側（`HW-TBD-020`の
 /// 連続動作時間の上限より十分短いこと）は、servo出力の有効化の前に確かめる
 /// （`docs/hardware/servo-safety-limits.md`の「通信断時動作」）。
-/// 見張りは`hello`でPi sessionが確立してから始める（`PiLink`）。
+/// 見張りは`hello`でPi sessionが確立してから始める（`PiLink`）。判定は首のthreadが行う（`crate::servo_task`）。
 ///
 /// 何を「受信」とみなすか（heartbeatの方式。PROTO-TBD-010）は案であり、`PiLink`の仮置きである。
 pub const LINK_LOSS_TIMEOUT_MS: Option<u32> = Some(7_000);
@@ -90,11 +90,12 @@ pub const TOUCH_CLEAR_MS: u32 = 1000;
 
 /// 触れていない状態が続いているとみなす、接触の読みの間隔の上限（ms）。[`ServoRunner::new`]へ渡す。
 ///
-/// **暫定の一般値であり、安全制限ではない。この値があっても出力は有効にならない**（[`product`]は`None`のまま）。超えたら数え直すだけである。
+/// **暫定の一般値であり、安全制限ではない。この値があっても出力は有効にならない**（[`product`]は`None`のまま）。
+/// 始める前なら数え直すだけだが、**動いている間に読みがこれより古くなったら止める**（main loopが固まったときも、これで止まる）。
 /// 接触の読みの間は、読む間隔20 ms、2つの周にまたがる処理（109 ms × 2）、待ちの切り上げ10 msの和で、最大248 msと見積もった。
 /// 109 msは`max_read_gap_ms`（`crate::health`）の観測した最大である（EXP-066）。touchの読み出しとLEDの更新を含まないbuildの
 /// 記録から計算したもので、上限の保証ではない。実機で、touchを読む製品buildの`max_read_gap_ms`の2倍＋30 msが収まるかを見て決め直す。
-/// 長いほど、間に触れて離れた手を見落としやすい。短すぎると、数え直しが続いて首が動き始めない。
+/// 長いほど、間に触れて離れた手を見落としやすい。短すぎると、数え直しが続いて首が動き始めず、動いても途中で止まる。
 pub const TOUCH_MAX_READ_GAP_MS: u32 = 250;
 const _: () = assert!(TOUCH_MAX_READ_GAP_MS < TOUCH_CLEAR_MS);
 
@@ -188,23 +189,16 @@ pub fn output_off_at_start(
 
 /// 製品buildが持つ`ServoPath`。**値が無い間は`None`（`LimitedServo`を作らない）。**
 ///
-/// `permit`が無ければ作らない。main loopが固まったときに、信号が出続けるのを限る手段が無いためである。
+/// `permit`は借りるだけである（この後、首のthreadが自分の登録に使う）。
 /// 作らなかった`Sg90`は、dropでLEDCを止める。
 #[cfg(deskcat_product_mode)]
 #[must_use]
-pub fn product(
-    servo: Option<Sg90<'static>>,
-    permit: Option<ServoPermit>,
-) -> Option<ServoPath<'static>> {
+pub fn product(servo: Option<Sg90<'static>>, permit: &ServoPermit) -> Option<ServoPath<'static>> {
     let servo = servo?;
     let values = values()?;
-    let Some(permit) = permit else {
-        log::error!("servo_disabled reason=watchdog_unavailable");
-        return None;
-    };
     let port = LimitedServoPort::new(
         servo,
-        &permit,
+        permit,
         values.limits,
         values.period,
         values.catalog,
@@ -333,7 +327,6 @@ impl ServoPort for LimitedServoPort<'_> {
                         Ok(())
                     }
                     Err((stopped, err)) => {
-                        log::error!("servo_resume_failed error={err}");
                         self.state = State::Stopped(stopped);
                         Err(err)
                     }
