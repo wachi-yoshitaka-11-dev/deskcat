@@ -807,10 +807,17 @@ impl Daemon {
                 }
                 _ => {
                     self.counters.motions_rejected += 1;
-                    // `busy`は最終の拒否で、後から動かない（仕様の「`play_motion`」）。ほかのcodeは、撫で続けても
-                    // 繰り返すとは限らないので、動いたものとして数える（無視が長くなる側）。
-                    if ack.code == Some(ErrorCode::Busy)
-                        && let Some(link) = &mut self.companion
+                    // 受理されず、後からも動かない拒否（仕様の「`play_motion`」）。ほかは、動きかけた場合が
+                    // ありうるか、分からないので、動いたものとして数える（無視が長くなる側）。
+                    if matches!(
+                        ack.code,
+                        Some(
+                            ErrorCode::Busy
+                                | ErrorCode::InvalidPayload
+                                | ErrorCode::OutOfRange
+                                | ErrorCode::RateLimited
+                        )
+                    ) && let Some(link) = &mut self.companion
                     {
                         link.companion.note_neck_refused(ack.reply_to);
                     }

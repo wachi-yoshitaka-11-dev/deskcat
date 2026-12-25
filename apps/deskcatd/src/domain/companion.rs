@@ -11,7 +11,7 @@
 //! - **揺れ**: [`Companion::on_shake`]で目を回す表情と首振りを出す。**首振りを送ってから
 //!   `motion_settle_ms`の間の揺れは、自分の振動として無視する。**首振りの完了eventは無いため、
 //!   起点は、呼び出し側が[`Companion::note_neck_sent`]で知らせる送信の時刻である。撫でられて始まる
-//!   首振り（[`crate::domain::Mind`]）も含む。送らなかった首振りと、`busy`で断られた首振りでは無視しない
+//!   首振り（[`crate::domain::Mind`]）も含む。送らなかった首振りと、断られて動かないと分かった首振りでは無視しない
 //! - **休憩**: 起きている間、`rest_interval_ms`ごとに吹き出しと首振りを出す
 //! - **寝起き**: 夜の時間帯は寝顔にして、吹き出しも首振りも出さない。朝の時間帯で起きる
 //!
@@ -210,9 +210,9 @@ impl Config {
         ambient_hold_ms: 5 * 1000,
         dizzy_hold_ms: 3 * 1000,
         // 暫定。ESP32が首振りを預かる最大の10秒（`firmware/esp32/src/servo_path.rs`の`MAX_HOLD_MS`。暫定）に、
-        // 1回の動きの上限3500 ms（ESP32の仮の値）と、揺れの収まりの一般値500 msを足した。
+        // 1回の動きの上限4300 ms（ESP32の仮の値）と、揺れの収まりの一般値700 msを足した。
         // 確定させる手段：実機で、首振りの後に`shaken`が最後に届くまでの時間を測って、それより長くする。
-        motion_settle_ms: 10_000 + 3_500 + 500,
+        motion_settle_ms: 10_000 + 4_300 + 700,
         shake_cooldown_ms: 5 * 1000,
         rest_interval_ms: 25 * 60 * 1000,
         sleep_at: LocalMinutes(22 * 60),

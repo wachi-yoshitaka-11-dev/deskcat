@@ -1916,7 +1916,28 @@ fn busy_motions_during_a_long_touch_do_not_extend_the_settle_time() {
     assert_eq!(play_motions(&t.sent()).len(), 1);
 }
 
-/// `busy`のほかの拒否では、揺れを無視する時間を取り消さない。
+/// ESP32が動きを受理しない間は、揺れを無視しない。
+#[test]
+fn a_play_motion_that_is_not_accepted_does_not_hide_the_next_shake() {
+    for code in [
+        ErrorCode::InvalidPayload,
+        ErrorCode::OutOfRange,
+        ErrorCode::RateLimited,
+    ] {
+        let (mut d, mut t) = with_companion_and_motion(12);
+        let _ = t.sent();
+        let id = find_id(&touch(&mut d, &mut t), |m| {
+            matches!(m, Message::PlayMotion(_))
+        })
+        .expect("送った");
+        t.feed(rejected(id, code), ESP_SID, 5);
+        t.feed(Message::Shaken, ESP_SID, 6);
+        assert_eq!(run(&mut d, &mut t, 1_000), Step::Continue);
+        assert_eq!(play_motions(&t.sent()).len(), 1, "{code:?}");
+    }
+}
+
+/// `hardware_unavailable`では、揺れを無視する時間を取り消さない。
 #[test]
 fn a_play_motion_rejected_as_unavailable_still_hides_shakes() {
     let settle_ms = CompanionConfig::MVP.motion_settle_ms;
