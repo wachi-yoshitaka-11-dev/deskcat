@@ -1513,7 +1513,9 @@ class MergePromptTests(unittest.TestCase):
             "A=1 " * 9 + "timeout 5 gh pr merge 5", "timeout 5 env A='1' gh pr merge 5",
             "echo 5 | xargs -I{} gh pr merge {} --squash", "echo 5 | xargs -I % gh pr merge % --squash",
             "case $x in\na) gh pr merge 5 ;;\nesac", "f(){ gh pr merge 5; }; f",
-            'x="$(gh pr merge 5)"; cat <<< "$x"',
+            'x="$(gh pr merge 5)"; cat <<< "$x"', 'x="a\n$(gh pr merge 5)"',
+            "timeout 5 gh pr --subject 'a)b' merge 5", "timeout 5 gh --repo o\\)r pr merge 5",
+            "cat <<< x; ((i=1)); echo ${v/ #/}; gh pr merge 5",
         ):
             with self.subTest(command=command):
                 self.assertIn(self._decision(command)[0], ("ask", "deny"))
@@ -5177,7 +5179,8 @@ class ReservedWordTests(unittest.TestCase):
 
         gh を起動しうる merge には、gh_metadata_guard だけが確認の画面を出す（`merge_in_unread_place`。#977）。
         """
-        asked = ("echo if gh pr merge 5", "2>/dev/null gh pr merge 5", "env -i gh pr merge 5", "timeout 5 gh pr merge 5")
+        asked = ("echo if gh pr merge 5", "2>/dev/null gh pr merge 5", "env -i gh pr merge 5", "timeout 5 gh pr merge 5",
+                 "<(echo) gh pr merge 5", '"2>/dev/null" gh pr merge 5')
         for command in (
             "echo if gh pr merge 5",
             "grep -n gh scripts/hooks/*.py",

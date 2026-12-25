@@ -159,10 +159,9 @@ def merge_in_unread_place(command):
 
     if _starts_with_merge("\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))):
         return True
-    if re.search(r"(?<!<)<<(?!<)", command):  # heredoc。`<<<`は本文を持たない。
-        unsure = "((" in command
-    else:
-        unsure = "$'" in command or re.search(r'"[^"\n]*(?:\$\(|`)', command)
+    unsure = "<<" in command and "((" in command
+    if not re.search(r"(?<!<)<<(?!<)", command):  # heredoc が無い。`<<<`は本文を持たない。
+        unsure = unsure or "$'" in command or re.search(r'"[^"]*(?:\$\(|`)', command)
     return bool(unsure) and _starts_with_merge(command)
 
 
@@ -173,7 +172,8 @@ def _starts_with_merge(command):
     """
     text = re.sub(r"\\\n", "", command)
     text = re.sub(r"&?[0-9]?[<>]&?[ \t]*[^\s;&|()<>`]+", " ", text)  # redirect
-    for part in re.split(r"[\n;&|()`]", text):
+    # `)`で切る片と切らない片の両方を見る。切ると、値に`)`がある option の後ろを見落とす。
+    for part in (*re.split(r"[\n;&|(`]", text), *re.split(r"[\n;&|()`]", text)):
         words = [re.sub(r"""^(['"])(.*)\1$""", r"\2", word).replace("\\", "") for word in part.split()]
         # `gh`の前の語（`timeout 5`、`env -i`、`A=1`など）は、字も数も見ない。
         start = next((n for n, word in enumerate(words) if re.fullmatch(r"(?:[\w./-]*/)?gh", word)), None)
