@@ -14,7 +14,7 @@
 
 ## 基板の向き
 
-- 胴の右の壁の内側の前寄りに、図から 180 度回して立てる（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md)の`物理的な完成形`、[`params.scad`](../enclosure/params.scad) の `PROTO02_POS`）。部品面を胴の内側へ向ける。列1が後ろ、行1が上（ふたの側）、行17が下（床の側）になる。
+- 胴の右の壁の内側の前寄りに、図の向きのまま立てる（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md)の`物理的な完成形`、[`params.scad`](../enclosure/params.scad) の `PROTO02_POS`）。部品面は胴の内側、列1が後ろ、行1が上（ふたの側）、行17が下（床の側）になる。
 - 基板は四隅とも同じ形なので、下にする辺（行17の縁）を、はんだ付けの前に油性ペンで印す。**同じペンで、J5 の横に「J5 入力」、J7 の横に「J7 Pi」と書く。**
 
 ## 部品と向き
@@ -61,7 +61,7 @@
 
 GND の決まりは power-budget.md の`GND topology`が持つ。この基板では次のとおり。
 
-- **star point は B（R20 の足2 (4,12)）の node** である。servo の戻りは J6− → A → R20 → B と流れ、B で初めてほかの GND に合流する。J8−、J7− と R18 の足2、C の−は、別々の導体で B の穴につく。
+- **star point は B（R20 の足2 (4,12)）の node** である。servo の戻りは J6− → A → R20 → B と流れ、B で初めてほかの GND に合流する。
 - **B と J5− の間の短い導体（5.08 mm）には、全部の戻り（servo・Pi・ESP32・Gate・C の−）が一緒に流れる。**
 - 上の並びは [`check_star_point.py`](check_star_point.py) が基板ファイルを読んで確かめる（`python3 -I hardware/universal-board/check_star_point.py`）。
 - **案Bの構成では、gpio-assignment.md の`信号線をつないでよい条件`の5との関係が #809 で決まるまで、X3（UART の GND の線）と UART の信号線をつながない**（power-budget.md の`ESP32の給電経路`）。

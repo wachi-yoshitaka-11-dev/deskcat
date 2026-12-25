@@ -48,8 +48,8 @@ function support_boxes() = let(top = BODY_IN.z - LID_GAP, y0 = CLAWS[0] - 0.8) [
     ["橋の板", [[TOWER_X[0], 127.4], [y0, FACE_Y], DECK_Z]],
     ["右の壁ぞいの受け", [[POST_X[1] + CLAW_FIT, 127.4], [y0, FACE_Y], [DECK_Z[0], RUN_Z - 1.5]]],
     ["M-12001 をはめる溝", [[105.5, 111.5], [118, FACE_Y], [DECK_Z[0], lip_z(RUN_Z, POWER_CABLE_D)]]],
-    ["109314 への腕", [[TOWER_X[0], 93], [92.4, FACE_Y], [48, 52.4]]],
-    ["109314 をはめる溝", [[TOWER_X[0], 93], [92.4, 98.6], [48, lip_z(PI_RUN_Z, PI_WIRE_D)]]],
+    ["109314 への腕", [[TOWER_X[0], 93], [89, FACE_Y], [48, 52.4]]],
+    ["109314 をはめる溝", [[TOWER_X[0], 93], [89, 98.6], [48, lip_z(PI_RUN_Z, PI_WIRE_D)]]],
     ["ふたの下まで立つ柱（左）", [[88, 93], [105.5, FACE_Y], [DECK_Z[1], top]]],
     ["ふたの下まで立つ柱（右。爪の柱にかぶさる）", [[119.5, 124.8], [120.8, FACE_Y], [DECK_Z[0], top]]]];
 // 渡りの弧の内の面（下の面）の、x が px より右でいちばん低い高さ。線の太さの分は低い側に見る
@@ -86,7 +86,7 @@ module support() {
         union() {
             for (b = support_boxes()) box([for (r = b[1]) r[0]], [for (r = b[1]) r[1]]);
             hull() {                                                                          // 109314 をはめる溝の後ろを 45° で下げる
-                box([TOWER_X[0], 92.4, 48], [93, 98.6, lip_z(PI_RUN_Z, PI_WIRE_D)]);
+                box([TOWER_X[0], 89, 48], [93, 98.6, lip_z(PI_RUN_Z, PI_WIRE_D)]);
                 box([TOWER_X[0], 98.6, 48], [93, 98.6 + lip_z(PI_RUN_Z, PI_WIRE_D) - 52.4, 52.4]);
             }
         }

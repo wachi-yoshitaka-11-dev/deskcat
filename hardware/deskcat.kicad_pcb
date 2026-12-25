@@ -7036,7 +7036,7 @@
 			)
 		)
 	)
-	(gr_text "Component side. Col 1 = rear, col 27 = front, row 1 = floor, row 17 = lid."
+	(gr_text "Component side. Col 1 = rear, col 27 = front, row 1 = lid, row 17 = floor."
 		(at 136 106.3 0)
 		(layer "Cmts.User")
 		(uuid "4b1d7452-a389-4791-9b09-dd97d83cfe8f")
