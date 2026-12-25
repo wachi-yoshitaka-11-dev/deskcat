@@ -62,7 +62,7 @@
 GND の決まりは power-budget.md の`GND topology`が持つ。この基板では次のとおり。
 
 - **star point は B（R20 の足2 (4,12)）の node** である。servo の戻りは J6− → A → R20 → B と流れ、B で初めてほかの GND に合流する。J7−・J8−・R18 の足2・C の−は、別々の導体で B の node につく。
-- **B と J5− の間の短い導体（5.08 mm）には、Pi 以外の戻り（servo・ESP32・Gate・C の−）が一緒に流れる。**Pi の戻りは J5− の穴へ直接入る。
+- **B と J5− の間の短い導体（5.08 mm）には、Pi 以外の戻り（servo・ESP32・Gate・C の−）が一緒に流れる。**
 - 上の並びは [`check_star_point.py`](check_star_point.py) が基板ファイルを読んで確かめる（`python3 -I hardware/universal-board/check_star_point.py`）。
 - **案Bの構成では、gpio-assignment.md の`信号線をつないでよい条件`の5との関係が #809 で決まるまで、X3（UART の GND の線）と UART の信号線をつながない**（power-budget.md の`ESP32の給電経路`）。
 - X3 をつなぐ構成になったときは、Pi GND → J7− → J5− → B → J8− → X5 → ESP32 board の GND → B1 の GND → X3 → Pi GND の輪ができる（Pi の戻りの一部が J8− と X5 を通る。J5− と B の間は servo の戻りも通るので、その一部も輪へ回る）。輪の扱いは #809（条件5）と #803（`HW-TBD-036`）が持つ。

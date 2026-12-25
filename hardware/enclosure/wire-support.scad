@@ -41,6 +41,24 @@ DECK_Z = [J5_ROUTE_Z[0], J5_ROUTE_Z[0] + 3.2]; // [選択] 橋の板。爪の底
 // 線の下の側の溝が、口の幅（外径 − GRIP）になる高さ
 function lip_z(z, d) = z + sqrt(pow(d / 2 + GROOVE, 2) - pow((d - GRIP) / 2, 2));
 
+// 受けを作る箱と、線の道の箱：[名前, [[x0, x1], [y0, y1], [z0, z1]]]。body.scad の check_layout も、この箱で重なりを見る
+function support_boxes() = let(top = BODY_IN.z - LID_GAP, y0 = CLAWS[0] - 0.8) [
+    ["塔", [TOWER_X, [107, FACE_Y], [0, DECK_Z[1]]]],
+    ["橋の板", [[TOWER_X[0], 127.4], [y0, FACE_Y], DECK_Z]],
+    ["右の壁ぞいの受け", [[POST_X[1] + CLAW_FIT, 127.4], [y0, FACE_Y], [DECK_Z[0], RUN_Z - 1.5]]],
+    ["M-12001 をはめる溝", [[105.5, 111.5], [118, FACE_Y], [DECK_Z[0], lip_z(RUN_Z, POWER_CABLE_D)]]],
+    ["109314 への腕", [[TOWER_X[0], 93], [92.4, FACE_Y], [48, 52.4]]],
+    ["109314 をはめる溝", [[TOWER_X[0], 93], [92.4, 98.6], [48, lip_z(PI_RUN_Z, PI_WIRE_D)]]],
+    ["ふたの下まで立つ柱（左）", [[88, 93], [105.5, FACE_Y], [DECK_Z[1], top]]],
+    ["ふたの下まで立つ柱（右。爪の柱にかぶさる）", [[119.5, 124.8], [120.8, FACE_Y], [DECK_Z[0], top]]]];
+function m12001_boxes() = let(r = POWER_CABLE_D / 2) [
+    ["立ち上がり", [[RISE.x - r, RISE.x + r], [RISE.y - r, REAR_LIP_Y0], [0, RUN_Z + r]]],
+    ["渡り", [[RISE.x - r, WALL_X + r], [J5_CLAW_Y[0] - USB_CLAW_T / 2, RISE.y + r], [RUN_Z - r, RUN_Z + r]]]];
+// J7 の口から左へ渡り、Pi の給電のプラグの左の先で U の字に下りる。下りる所は、支えの無い見込みの箱
+function pi_wire_boxes() = let(r = PI_WIRE_D / 2, x = PI_ARC.x - R2 - r) [
+    ["渡り", [[x, BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T], [PROTO02_POS[0] + PROTO02_SIZE.x, PI_ARC.y + R2 + r], [PI_RUN_Z - r, PI_RUN_Z + r]]],
+    ["下りる所", [[PI_PLUG_SPACE[0][0] - R2, x], [90 - r, 90 + r], [PI_STANDOFF_H, PI_RUN_Z + r]]]]; // y 90 は Pi の給電の口（PI_POS の注記）
+
 assert(RUN_Z + POWER_CABLE_D / 2 < VENT_SIDE_UP[2][1], "M-12001 が右の壁の吐く穴に掛かる");
 assert(TOWER_X[0] > B3_POS.x + B3_PLAN.x + BOARD_GAP + GUIDE_T && TOWER_X[1] < PI_POS.x - 1, "塔が B3 の縁か Pi に当たる");
 assert(DECK_Z[0] >= PI_STANDOFF_H + PI_H_HEADER + PI_WIRE_SPACE, "橋が Pi のピンの線の余裕に入る");
@@ -59,20 +77,13 @@ module m12001() {
 module pi_wire() translate([PI_ARC.x, PI_ARC.y, PI_RUN_Z]) rotate([0, 0, 90]) arc(R2, PI_WIRE_D, 60);
 
 module support() {
-    top = BODY_IN.z - LID_GAP;
     difference() {
         union() {
-            box([TOWER_X[0], 107, 0], [TOWER_X[1], FACE_Y, DECK_Z[1]]);                       // 塔
-            box([TOWER_X[0], CLAWS[0] - 0.8, DECK_Z[0]], [127.4, FACE_Y, DECK_Z[1]]);         // 橋の板
-            box([POST_X[1] + CLAW_FIT, CLAWS[0] - 0.8, DECK_Z[0]], [127.4, FACE_Y, RUN_Z - 1.5]); // 右の壁ぞいの受け
-            box([105.5, 118, DECK_Z[0]], [111.5, FACE_Y, lip_z(RUN_Z, POWER_CABLE_D)]);       // M-12001 をはめる溝
-            box([TOWER_X[0], 92.4, 48], [93, FACE_Y, 52.4]);                                  // 109314 への腕
-            hull() {                                                                          // 109314 をはめる溝。後ろは 45° で下げる
+            for (b = support_boxes()) box([for (r = b[1]) r[0]], [for (r = b[1]) r[1]]);
+            hull() {                                                                          // 109314 をはめる溝の後ろを 45° で下げる
                 box([TOWER_X[0], 92.4, 48], [93, 98.6, lip_z(PI_RUN_Z, PI_WIRE_D)]);
                 box([TOWER_X[0], 98.6, 48], [93, 98.6 + lip_z(PI_RUN_Z, PI_WIRE_D) - 52.4, 52.4]);
             }
-            box([88, 105.5, DECK_Z[1]], [93, FACE_Y, top]);                                   // ふたの下まで立つ柱（左）
-            box([119.5, 120.8, DECK_Z[0]], [124.8, FACE_Y, top]);                             // 同（右。爪の柱にかぶさる）
         }
         m12001();
         pi_wire();

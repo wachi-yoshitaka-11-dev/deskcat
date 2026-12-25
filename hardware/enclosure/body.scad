@@ -9,6 +9,7 @@
 
 include <params.scad>
 include <lib.scad>
+use <wire-support.scad>
 
 PART = "assembly";
 
@@ -701,6 +702,7 @@ module check_layout() {
         cx = (USB_SPACE[0][0] + USB_SPACE[0][1]) / 2;
         servo_y = SERVO_AXIS.y - SG90_SHAFT_OFFSET;
         box = function (p, s, z) [[p.x - g, p.x + s.x + g], [p.y - g, p.y + s.y + g], z];
+        m12_run = m12001_boxes()[1][1];
         items = [
             ["B1（ESP32 を挿した大きい板）", box(B1_POS, B1_PLAN, [0, B1_SIZE.z + he])],
             ["B2（LCD の板）", box(B2_POS, B2_PLAN, [0, BB601_SIZE.z])],
@@ -715,12 +717,10 @@ module check_layout() {
             ["LED の筒・本体・脚", [[min(LED_X) - r_led, max(LED_X) + r_led], [0, LED_BODY_BACK + LED_LEG_SPACE], [LED_Z - r_led, LED_Z + r_led]]],
             ["後ろの壁の差し込みの縁", [[0, BODY_IN.x], [REAR_LIP_Y0, BODY_IN.y], [0, REAR_LIP_T]]],
             ["Pi のピンの線の余裕", [[PI_POS.x, PI_POS.x + PI_PLAN.x], [PI_POS.y, PI_POS.y + PI_PLAN.y], [PI_STANDOFF_H + hp, PI_STANDOFF_H + hp + wp]]],
-            // 電源の線（J5 へ）：切り欠きの前で立ち上がり、後ろの壁の手前を右の壁へ渡り、右の壁の爪に沿って前へ。
-            // この3つの箱は前の道のまま。新しい道（README の「#405 の後の M-12001」。切り欠きの前で上がり、Pi の上を斜めに渡る道）は README の記述だけ。#405 の前の受けの PR で、道を箱にして
-            // J5_ROUTE_Z を確かめる（判断：TL、2026-12-07）
-            ["電源の線の立ち上がり", [[NOTCH_X - POWER_CABLE_D / 2, NOTCH_X + POWER_CABLE_D / 2], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], [0, J5_ROUTE_Z[1]]]],
-            ["電源の線の渡り", [[NOTCH_X - POWER_CABLE_D / 2, BODY_IN.x], [REAR_LIP_Y0 - POWER_CABLE_D, REAR_LIP_Y0], J5_ROUTE_Z]],
-            ["電源の線の右の壁の爪と線", [[BODY_IN.x - POWER_CABLE_D - 1 - USB_CLAW_T, BODY_IN.x], [min(J5_CLAW_Y) - USB_CLAW_T / 2, max(J5_CLAW_Y) + USB_CLAW_T / 2], [J5_ROUTE_Z[0] - USB_CLAW_T, J5_ROUTE_Z[1]]]],
+            // 電源の線（M-12001。J5 へ）の道。wire-support.scad の線の道から出す
+            ["電源の線の立ち上がり", m12001_boxes()[0][1]],
+            ["電源の線の渡り", m12_run],
+            ["電源の線の右の壁の爪", [[BODY_IN.x - POWER_CABLE_D - 1 - USB_CLAW_T, BODY_IN.x], [min(J5_CLAW_Y) - USB_CLAW_T / 2, max(J5_CLAW_Y) + USB_CLAW_T / 2], [J5_ROUTE_Z[0] - USB_CLAW_T, J5_ROUTE_Z[1]]]],
             ["電源の基板の下の線の曲げの空き", [[BODY_IN.x - PROTO02_TB_DEPTH, BODY_IN.x], [PROTO02_POS[0], PROTO02_POS[0] + PROTO02_SIZE.x], [0, PROTO02_POS[1]]]],
             // J5 の口（列1 の縁、y＝基板の後ろの縁）から爪の前の縁までの、まっすぐ挿す所と S 字の曲げ
             ["J5 の口の前の線の曲げ", [[BODY_IN.x - PROTO02_DEPTH, BODY_IN.x], [j5_mouth_y, j5_claw_y0], [j5_mouth_z[0] - J5_COND_R / 4, J5_ROUTE_Z[1]]]],
@@ -732,11 +732,13 @@ module check_layout() {
             ["電源の基板の前の上の角の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_POS[0], PROTO02_UPPER_Y0], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
             // 電源の基板の後ろの上（部品のある所）の、基板と柱だけの箱（部品と線は上の items[19]）
             ["電源の基板の後ろの上の基板と柱", [[BODY_IN.x - PROTO02_STANDOFF_H - PROTO02_PCB_T, BODY_IN.x], [PROTO02_UPPER_Y0, PROTO02_POS[0] + PROTO02_SIZE.x], [PROTO02_UPPER_Z0, PROTO02_POS[1] + PROTO02_SIZE.y]]],
+            // J5 の口の前の曲げの始まり（渡りの高さから下がり始める所）。上の「J5 の口の前の線の曲げ」の箱より高いのは、壁ぎわだけ
+            ["J5 の口の前の線の曲げの始まり", [[m12_run[0][1] - 1.5 * POWER_CABLE_D, BODY_IN.x], [j5_mouth_y, j5_claw_y0], [J5_ROUTE_Z[1], m12_run[2][1]]]],
         ];
         pads = [for (p = PROTO02_MOUNT) if (proto02_on_groove(p)) let(b = proto02_pad(p)) [[BODY_IN.x - PROTO02_PAD_T, BODY_IN.x], b[0], b[1]]];
         // 柱の台：電源の基板の部品の箱（台は基板の裏の、壁と基板の間）と、J5 の道（立ち上がり・渡り・爪・口の前の曲げ）から離れる
         // （台の内の面と基板の裏の離れは、上の PROTO02_SOLDER_SIDE の assert が見る）
-        for (b = pads, k = [13, 14, 15, 17]) assert(!hits(b, items[k][1]), str("柱の台と ", items[k][0], " が重なる"));
+        for (b = pads, k = [13, 14, 15, 17, 22]) assert(!hits(b, items[k][1]), str("柱の台と ", items[k][0], " が重なる"));
         // 基板の後ろの縁より後ろへ出た台は、基板の後ろの縁の外の線（J5 の口の前の曲げ）と離れる（上の k = 17 で見る）
         // 挿してつながっている組（B1 と USB のプラグ、B3 と ENV-01）と、線を受ける組（曲げの空きの中に置く
         // USB の線の受け）と、電源の線の続いた区間（立ち上がり・渡り・爪）と、電源の基板を分けた3つの箱は、
@@ -745,6 +747,12 @@ module check_layout() {
         for (i = [0 : len(items) - 1], j = [0 : len(items) - 1])
             if (i < j && len([for (k = joined) if (k == [i, j]) k]) == 0)
                 assert(!hits(items[i][1], items[j][1]), str(items[i][0], " と ", items[j][0], " が重なる"));
+        // 電源の線の受け（wire-support.scad）と、109314（J7 から Pi へ）の道が、胴の中の箱に重ならない。受けは、受ける線
+        // （items の 13・14）と、載る爪（15）とは比べない。109314 は、挿さる Pi のプラグ（7）とは比べない
+        for (b = support_boxes(), k = [0 : len(items) - 1]) if (k != 13 && k != 14 && k != 15)
+            assert(!hits(b[1], items[k][1]), str("電源の線の受けの", b[0], " と ", items[k][0], " が重なる"));
+        for (b = pi_wire_boxes(), k = [0 : len(items) - 1]) if (k != 7)
+            assert(!hits(b[1], items[k][1]), str("109314 の", b[0], " と ", items[k][0], " が重なる"));
         // 後ろの壁の脚と舌（床の帯は items の「後ろの壁の差し込みの縁」）が、胴の中の箱と左右の壁の爪に重ならない。
         // 後ろの壁は y の向きにまっすぐ差し込むので、通る所は最後の位置の箱と同じ（下の辺を支点に倒して入れても、
         // 脚と舌の前の面は最後の位置より前へ出ない）。帯の箱（11）とは接するので比べない
@@ -797,7 +805,7 @@ module check_layout() {
         // 爪の前の縁と口の間に収まる。d は、壁ぎわの線の中心から口までの、x と z のずれを合わせた量。
         // 口の x は分からない（端子台の口の高さは M4 で未確認）ので、部品の先（いちばん内側）とみなす（厳しい側）
         j5_d = norm([(BODY_IN.x - (POWER_CABLE_D + 1) / 2) - (BODY_IN.x - PROTO02_DEPTH),
-                     (J5_ROUTE_Z[0] + POWER_CABLE_D / 2) - (j5_mouth_z[0] + j5_mouth_z[1]) / 2]);
+                     (m12_run[2][0] + POWER_CABLE_D / 2) - (j5_mouth_z[0] + j5_mouth_z[1]) / 2]);
         j5_need = J5_STRAIGHT + (j5_d < 2 * J5_COND_R ? sqrt(j5_d * (4 * J5_COND_R - j5_d)) : 2 * J5_COND_R);
         assert(j5_need + J5_BEND_MARGIN <= j5_claw_y0 - j5_mouth_y,
                str("J5 の口の前の線の曲げが、余裕 ", J5_BEND_MARGIN, " を残して爪と口の間に収まらない：", j5_need, " > ", j5_claw_y0 - j5_mouth_y));
