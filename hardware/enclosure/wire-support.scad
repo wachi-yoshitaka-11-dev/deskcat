@@ -92,9 +92,10 @@ module support() {
         }
         m12001();
         pi_wire();
-        // 線が橋の板の高さを斜めに横切る所は、板を後ろへ開ける（薄い底を残さない）
-        translate([RISE.x, RISE.y, 0]) rotate([0, 0, -TILT])
-            box([TOWER_X[0] - RISE.x + 2, -POWER_CABLE_D / 2 - GROOVE, RUN_Z - R1], [11.5, 6, DECK_Z[1] + 1]);
+        // 線が橋の板の高さを斜めに横切る所は、板を後ろへ開ける（薄い底を残さない）。刷るときの天井は、ベッドから 45° の山形
+        translate([RISE.x, RISE.y, RUN_Z - R1]) rotate([0, 0, -TILT]) linear_extrude(DECK_Z[1] + 1 - RUN_Z + R1)
+            let(x0 = TOWER_X[0] - RISE.x + 2, x1 = 11.5, y0 = -POWER_CABLE_D / 2 - GROOVE, a = tan(45 - TILT), b = tan(45 + TILT), x = (a * x0 + b * x1) / (a + b))
+                polygon([[x0, 6], [x0, y0], [x, y0 - a * (x - x0)], [x1, y0], [x1, 6]]);
         // 爪の外の柱（上の端は J5_ROUTE_Z の上の端）を上からかわす穴
         for (y = CLAWS) box([POST_X[0] - CLAW_FIT, y - USB_CLAW_T / 2 - CLAW_FIT, DECK_Z[0] - 1],
                             [POST_X[1] + CLAW_FIT, y + USB_CLAW_T / 2 + CLAW_FIT, J5_ROUTE_Z[1] + 1]);

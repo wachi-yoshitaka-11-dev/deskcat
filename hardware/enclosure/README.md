@@ -51,7 +51,7 @@ openscad -D 'PART="lid"' -o body-lid.stl body.scad
 | `head-back.stl` | 板の外の面（STL はこの向き） |
 | `head-clamp.stl` | 筒の細い側の端（肩が上、穴の軸が縦。STL はこの向き）。サポートは要らない |
 | `head-clamp-washer.stl` | どちらかの面（両面とも同じ形。STL はこの向き）。サポートは要らない |
-| `wire-support.stl` | 組んだときの後ろの面（STL はこの向き）。塔の後ろの切り欠きの天井（ベッドから 2〜5）にサポートを付ける |
+| `wire-support.stl` | 組んだときの後ろの面（STL はこの向き）。サポートは要らない［計算］ |
 
 設定は次の値で始める。**どれも [一般値] で、測っていない。**刷った結果で直し、直した値はここへ書き戻す。
 
