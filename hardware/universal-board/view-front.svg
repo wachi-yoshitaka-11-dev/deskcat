@@ -617,21 +617,26 @@
 <g data-ftrack="/GND:133.48,136.47-128.4,136.47" data-layer="B.Cu"><line x1="650.0" y1="555.9" x2="606.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:138.56,136.47-133.48,136.47" data-layer="B.Cu"><line x1="694.0" y1="555.9" x2="650.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:115.7,118.69-115.7,121.23" data-layer="B.Cu"><line x1="496.0" y1="401.9" x2="496.0" y2="423.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
+<g data-ftrack="/GND:108.08,133.93-110.62,133.93" data-layer="B.Cu"><line x1="430.0" y1="533.9" x2="452.0" y2="533.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:128.4,136.47-123.32,136.47" data-layer="B.Cu"><line x1="606.0" y1="555.9" x2="562.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:110.62,126.31-110.62,131.39" data-layer="B.Cu"><line x1="452.0" y1="467.9" x2="452.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:113.16,131.39-110.62,131.39" data-layer="B.Cu"><line x1="474.0" y1="511.9" x2="452.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,126.31-103,128.85" data-layer="B.Cu"><line x1="386.0" y1="467.9" x2="386.0" y2="489.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
+<g data-ftrack="/GND:103,131.39-103,133.93" data-layer="B.Cu"><line x1="386.0" y1="511.9" x2="386.0" y2="533.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:120.78,108.53-115.7,108.53" data-layer="B.Cu"><line x1="540.0" y1="313.9" x2="496.0" y2="313.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:113.16,123.77-113.16,128.85" data-layer="B.Cu"><line x1="474.0" y1="445.9" x2="474.0" y2="489.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:128.4,123.77-123.32,123.77" data-layer="B.Cu"><line x1="606.0" y1="445.9" x2="562.0" y2="445.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:148.72,123.77-153.8,123.77" data-layer="B.Cu"><line x1="782.0" y1="445.9" x2="826.0" y2="445.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
+<g data-ftrack="/GND:113.16,136.47-113.16,133.93" data-layer="B.Cu"><line x1="474.0" y1="555.9" x2="474.0" y2="533.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:108.08,111.07-105.54,111.07" data-layer="B.Cu"><line x1="430.0" y1="335.9" x2="408.0" y2="335.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,121.23-103,123.77" data-layer="B.Cu"><line x1="386.0" y1="423.9" x2="386.0" y2="445.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
-<g data-ftrack="/GND:113.16,136.47-108.08,136.47" data-layer="B.Cu"><line x1="474.0" y1="555.9" x2="430.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
+<g data-ftrack="/GND:113.16,133.93-110.62,131.39" data-layer="B.Cu"><line x1="474.0" y1="533.9" x2="452.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,111.07-103,113.61" data-layer="B.Cu"><line x1="386.0" y1="335.9" x2="386.0" y2="357.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:118.24,136.47-113.16,136.47" data-layer="B.Cu"><line x1="518.0" y1="555.9" x2="474.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:143.64,123.77-148.72,123.77" data-layer="B.Cu"><line x1="738.0" y1="445.9" x2="782.0" y2="445.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:133.48,121.23-133.48,123.77" data-layer="B.Cu"><line x1="650.0" y1="423.9" x2="650.0" y2="445.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
+<g data-ftrack="/GND:103,133.93-105.54,133.93" data-layer="B.Cu"><line x1="386.0" y1="533.9" x2="408.0" y2="533.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
+<g data-ftrack="/GND:105.54,133.93-108.08,133.93" data-layer="B.Cu"><line x1="408.0" y1="533.9" x2="430.0" y2="533.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,116.15-103,118.69" data-layer="B.Cu"><line x1="386.0" y1="379.9" x2="386.0" y2="401.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,123.77-103,126.31" data-layer="B.Cu"><line x1="386.0" y1="445.9" x2="386.0" y2="467.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:143.64,136.47-138.56,136.47" data-layer="B.Cu"><line x1="738.0" y1="555.9" x2="694.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
@@ -640,17 +645,16 @@
 <g data-ftrack="/GND:110.62,121.23-110.62,126.31" data-layer="B.Cu"><line x1="452.0" y1="423.9" x2="452.0" y2="467.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:153.8,128.85-153.8,133.93" data-layer="B.Cu"><line x1="826.0" y1="489.9" x2="826.0" y2="533.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:123.32,123.77-118.24,123.77" data-layer="B.Cu"><line x1="562.0" y1="445.9" x2="518.0" y2="445.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
+<g data-ftrack="/GND:110.62,133.93-110.62,131.39" data-layer="B.Cu"><line x1="452.0" y1="533.9" x2="452.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,113.61-103,116.15" data-layer="B.Cu"><line x1="386.0" y1="357.9" x2="386.0" y2="379.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:115.7,108.53-115.7,113.61" data-layer="B.Cu"><line x1="496.0" y1="313.9" x2="496.0" y2="357.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:153.8,133.93-153.8,136.47" data-layer="B.Cu"><line x1="826.0" y1="533.9" x2="826.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:148.72,136.47-143.64,136.47" data-layer="B.Cu"><line x1="782.0" y1="555.9" x2="738.0" y2="555.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:133.48,123.77-128.4,123.77" data-layer="B.Cu"><line x1="650.0" y1="445.9" x2="606.0" y2="445.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
-<g data-ftrack="/GND:103,131.39-105.54,131.39" data-layer="B.Cu"><line x1="386.0" y1="511.9" x2="408.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:113.16,128.85-113.16,131.39" data-layer="B.Cu"><line x1="474.0" y1="489.9" x2="474.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:115.7,121.23-110.62,121.23" data-layer="B.Cu"><line x1="496.0" y1="423.9" x2="452.0" y2="423.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,128.85-103,131.39" data-layer="B.Cu"><line x1="386.0" y1="489.9" x2="386.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:105.54,131.39-110.62,131.39" data-layer="B.Cu"><line x1="408.0" y1="511.9" x2="452.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
-<g data-ftrack="/GND:108.08,136.47-108.08,131.39" data-layer="B.Cu"><line x1="430.0" y1="555.9" x2="430.0" y2="511.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:105.54,111.07-103,111.07" data-layer="B.Cu"><line x1="408.0" y1="335.9" x2="386.0" y2="335.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:115.7,113.61-115.7,118.69" data-layer="B.Cu"><line x1="496.0" y1="357.9" x2="496.0" y2="401.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
 <g data-ftrack="/GND:103,118.69-103,121.23" data-layer="B.Cu"><line x1="386.0" y1="401.9" x2="386.0" y2="423.9" stroke="#111111" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g>
@@ -739,7 +743,7 @@
 <text x="60" y="993.4173228346457" font-size="12.5">線は、はんだ面の芯線（111641、導体外径 0.75）を部品面の図の上に重ねて描いたもの。色はブレッドボードの図の決まりに合わせる。</text>
 <text x="60" y="1015.4173228346457" font-size="12.5">赤＝＋（5 V の経路：J5 → F1 → Q1 → 分岐点 → J6・J7・J8・C1・C2）、黒＝GND、緑＝Gate（Q1 の G → R18）、紫＝ADC-SHUNT（shunt の servo の側の node。J6−・W1）。</text>
 <text x="60" y="1037.4173228346458" font-size="12.5">C1・C2 の−は GND（黒）で、B の node へ、Pi・ESP32・R18 と共有しない別の導体でつく（servo の過渡電流は shunt を必ず通る）。</text>
-<text x="60" y="1059.4173228346458" font-size="12.5">GND：J7−（Pi）・J8−（ESP32）・R18 は、別々の導体で shunt の B の node（B と J5− を結ぶ短い導体）へ直接つく。J7− がつくのは J5− の穴。</text>
+<text x="60" y="1059.4173228346458" font-size="12.5">GND：J7−（Pi）・J8−（ESP32）・R18 は、別々の導体で shunt の B の node（B と J5− を結ぶ短い導体）へ直接つく。</text>
 <text x="60" y="1081.4173228346458" font-size="12.5">servo の戻りは J6− → A → R20 → B と流れ、B で初めてほかの GND に合流する（check_star_point.py が確かめる）。</text>
 <text x="60" y="1103.4173228346458" font-size="12.5">金の丸＝足の穴（＋・−・a・b・G・D・S・1・2・A・B は足の名前）。灰の四角＝穴。太い線＝はんだ面の芯線。</text>
 <text x="60" y="1125.4173228346458" font-size="12.5">R18 は足が2本で、縦の2つの穴（1・2）に入る。現物は立てて挿すが、図は2つの穴の間に本体を置いた記号で描く（ブレッドボードの図の抵抗と同じ）。</text>
