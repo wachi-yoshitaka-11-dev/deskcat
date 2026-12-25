@@ -111,7 +111,6 @@ addressは一般値で開始してよい側である（[値の決め方](../gove
 
 - **両moduleとも`SDO`は基板上でどこにも固定されていない。配線しなければaddressが定まらないので、未接続のまま通電しない。**
 - 今の板は、両方とも`SDO`→GNDである（[結線表][wiring-table]）。ADXL345は`0x53`、BME280は`0x76`になり、firmwareもこの値を使う。VDD側（`0x1D`／`0x77`）を含むどの組み合わせでも衝突しない。
-- `0x76`はmodule資料が「既定」と記す側である。
 
 ## ESP32の使用制限pin（Espressif公式資料より、この基板に適用）
 
@@ -139,7 +138,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | LCD-CS | DISP-01 | Output | GPIO22 | 外部pull-up `10 kΩ` | Active-low | firmware初期化前もHigh（inactive）に保ち、起動直後のbus contentionを防ぐ。Output設定前にinactiveにする |
 | LCD-DC | DISP-01 | Output | GPIO17 | 外部pull不要 | Device固有（要現物確認） | Data／command |
 | LCD-RST | DISP-01 | Output | GPIO16 | 外部pull-up `10 kΩ` | Active-low。Pulse timingは現物確認後に決定 | [2つの注意](#lcd-rstの2つの注意)を守る |
-| LCD-BL | DISP-01 | Output | GPIO4 | 外部pull-down `4.7 kΩ` | `active-high`、digital on/off | 外部pull-downがfirmware初期化前もOffに定める。firmwareまたは外部pullが確定させるまでOffを保証しない。**確認できたのはESP32側の信号レベルまでである**（`EXP-011`）。外部pull-downの存在そのものの確認と、LCD接続後の物理的なbacklight消灯確認の両方が残る（[競合check](#競合check)）。直接大電流をdriveしない（module側で電流制限されている前提、現物確認要） |
+| LCD-BL | DISP-01 | Output | GPIO4 | 外部pull-down `4.7 kΩ` | `active-high`、digital on/off | 外部pull-downがfirmware初期化前もOffに定める。firmwareまたは外部pullが確定させるまでOffを保証しない。**確認できたのはESP32側の信号レベルまでである**（`EXP-011`。残る2点は[競合check](#競合check)）。直接大電流をdriveしない（module側で電流制限されている前提、現物確認要） |
 | TOUCH-CS | TOUCH-01 | Output | GPIO21 | 外部pull-up `10 kΩ`（LCD-CSと同じ理由） | Active-low | DISP-01とSCLK／MOSI／MISOを共有 |
 | TOUCH-IRQ | TOUCH-01 | Input | GPIO34 | **外部pullを付けない**（付けると[有害](#touch-irqへ外部pull-upを付けてはならない)） | Edge／level要確認 | touch検出 |
 | ACCEL-SDA | ACCEL-01 | Bidirectional | GPIO25 | 外部pull-up `4.7 kΩ`（一般値での開始値。導出された確定値ではない） | 100 kHz（[Standard-mode](#初回bring-upのmode決定)） | ENV-01と共有。ADXL345はI2C／SPI選択式で、Interface選択jumperの現物確認が必要 |

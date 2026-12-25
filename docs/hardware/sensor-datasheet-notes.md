@@ -122,7 +122,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 | Interface | I2C（最大3.4 MHz）または SPI（最大10 MHz）。DeskCatはI2Cで使う |
 | 供給／logic電圧（動作範囲） | VDD 1.71–3.6 V、VDDIO 1.2–3.6 V。**module上でVDDとVDDIOは接続済み**のため実効は1.71–3.6 V。**絶対最大定格ではない** |
 | 絶対最大定格 | `Voltage at any supply pin`（VDDとVDDIO）は**−0.3 V to +4.25 V**、`Voltage at any interface pin`は−0.3 V to `VDDIO` + 0.3 V（Table 5、page 13）。**電流の上限はこの表に記載が無い**（`HW-TBD-025`(b)） |
-| Address／select pin | I2C: `0x76`（`SDO`→GND、既定）／`0x77`（`SDO`→VDD）。DeskCatは`SDO`を`GND`へ配線した（`EXP-015`） |
+| Address／select pin | I2C: `0x76`（`SDO`→GND、既定）／`0x77`（`SDO`→VDD） |
 | Device ID | register `0xD0`、reset値 `0x60`。`EXP-015`で生byte `0x60`を読んだ（**一致の判定はしていない**） |
 | 起動時間 | `t_startup` 2 ms（VDD > 1.58 V かつ VDDIO > 0.65 V を満たしてから最初の通信まで） |
 | 測定range | 温度 -40〜+85 ℃、湿度 0〜100 %、気圧 300〜1100 hPa |
