@@ -64,7 +64,7 @@ ESP32 Series Datasheet v5.3 Appendix `IO_MUX`による。resetの間は全pinが
 | `TOUCH-IRQ` | **外部pullを付けない** | — |
 | `LED-COMM`、`LED-REACT` | pull-down | 10 kΩ |
 
-部品は[hardware-bom.md](hardware-bom.md)の`RES-PULL-01`。LEDの2本の根拠は[回路案](led-514-demo.md)の`起動時の電位`が持つ。
+部品は[hardware-bom.md](hardware-bom.md)の`RES-PULL-01`。
 
 #### `SERVO-PWM`を4.7 kΩにした理由
 
@@ -128,7 +128,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 
 今の板の配線は[結線表][wiring-table]が持つ。`Pull`列の抵抗は、分圧器を除き各1本である。
 
-起動時の状態は、7信号を[reset時のpin状態](#reset時のpin状態io_muxから)が、`PI-UART-*`を下の行が持つ。ほかは、`LCD-SCLK`／`LCD-MOSI`／`LCD-MISO`がfloating（CSがinactiveの間はbus上で無害）、`LCD-DC`と`TOUCH-IRQ`がfloating、I2Cの2線がfloating（open-drain想定）、`ADC-*`がhigh-Zである。GPIO34／35／36は入力専用である。
+起動時の状態は、7信号を[reset時のpin状態](#reset時のpin状態io_muxから)が、`PI-UART-*`を下の行が持つ。ほかは、`LCD-SCLK`／`LCD-MOSI`／`LCD-MISO`がfloating（CSがinactiveの間はbus上で無害）、`LCD-DC`と`TOUCH-IRQ`がfloating、I2Cの2線がfloating（open-drain想定）、`ADC-*`がhigh-Zである。
 
 | Signal ID | Device | ESP32側の方向 | GPIO | Pull | Bus設定 | 制約／根拠 |
 |---|---|---|---|---|---|---|
@@ -167,7 +167,7 @@ PiとESP32の間は、最終の製品構成でもGPIO UARTで直接つなぐ（2
 |---|---|
 | 物理接続 | ESP32のGPIO13（`PI-UART-TX`）→ PiのGPIO15（header pin 10、`RXD`）。PiのGPIO14（header pin 8、`TXD`）→ ESP32のGPIO14（`PI-UART-RX`）。GNDを共通にする |
 | ESP32側の経路 | UART0以外のUARTを、GPIO matrixでGPIO13／GPIO14へ割り当てる |
-| Pi側のdevice | PL011を`dtoverlay=disable-bt`でGPIO14／GPIO15へ出す（Bluetoothは止める）。login consoleはserialから外す。hostが開くdeviceは`/dev/serial0`（下の`Pi側の設定`） |
+| Pi側のdevice | PL011を`dtoverlay=disable-bt`でGPIO14／GPIO15へ出す（Bluetoothは止める）。login consoleはserialから外す（下の`Pi側の設定`） |
 | 追加部品 | jumper wireと、条件1の直列抵抗（手持ちの`RES-PULL-01`） |
 
 GPIO13／GPIO14に基板上の部品がつながっていないことは、公式回路図で確かめた（[記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5865068972)）。現物の導通は測っていない。
