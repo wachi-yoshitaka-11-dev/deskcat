@@ -13,7 +13,7 @@ harness = false # do not use the built-in cargo test harness -> resolve rust-ana
 
 [features]
 # **製品buildは既定build（featureなし）である**。Pi link、LCDの表情描画、
-# tap入力、heartbeat／health snapshotを1本のmain loopで回す。安全値がTBDのservo出力はまだ有効にしない。
+# tap入力、heartbeat／health snapshotを1本のmain loopで回す。Piの`play_motion`でservoを駆動する（値は仮。`src/servo_path.rs`）。
 # 下に列挙した試験featureを指定すると既存の試験構成を選ぶ。各試験featureは加える向きにする。
 # 例外としてPi linkを外すfeatureがある。どれかは`src/main.rs`のmodule doc「buildの構成」節が持つ。
 # 構成の一覧は`src/main.rs`のmodule doc「buildの構成」節が持つ。
@@ -72,7 +72,7 @@ led-no-touch-514 = []
 mem-probe-23 = []
 # UART0のconsoleから`MOTION <name> <target>`の行を読み、Pi由来の`play_motion`と同じ
 # `MotionDispatch`のcatalogへ渡す（`src/debug_motion.rs`）。**製品buildには入らない**（既定buildはfeatureなし）。
-# `src/servo_path.rs`の値がそろうまでは、servoを駆動せず、debugの指示も全て拒否する。そろえば、製品buildと同じに駆動する。Pi linkを持つ。
+# 製品buildと同じにservoを駆動する。Pi linkを持つ。
 # **単独なら製品buildと同じ経路で、touchも読む（`build.rs`）。LCDとタッチをつないだ構成が前提である。**
 # `no-touch-487`・`link-gap-20`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・
 # `bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`main.rs`の`compile_error!`）。
