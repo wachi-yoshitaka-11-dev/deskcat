@@ -21,7 +21,7 @@
 //!   状態機械で撫でを判定し、`hello`でPi sessionが確立した後に`head_touched`を送る（`crate::touch::StrokeDetector`。
 //!   送る条件は仕様の「`head_touched`」）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
 //!   **この型の製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。**
-//!   既定buildは、`crate::servo_path`の値が決まるまで、[`crate::servo`]を呼ばない。
+//!   既定buildは、`crate::servo_path`の仮の値で、[`crate::servo`]を通してservoを駆動する。
 //!   製品buildと`bringup-display-13`／`face-21`の試験buildは、
 //!   [`run_display_bringup`]経由でLCDを初期化してbacklightを点ける。`bringup-display-13`は単色fill・四隅patternを
 //!   main loopの中で1段ずつ進め、`face-21`は点けたまま`set_expression`の表情を描く（`crate::face`）（`crate::display_test`。
