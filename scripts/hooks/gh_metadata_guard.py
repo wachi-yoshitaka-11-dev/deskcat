@@ -801,7 +801,7 @@ def _changed_files(repo, number, deadline):
     return _gh_json([
         "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
         "--jq", ".[] | .filename, (.previous_filename // empty)",
-    ], deadline).split()
+    ], deadline).splitlines()
 
 
 def _review_targets(files):

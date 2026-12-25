@@ -1243,6 +1243,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         fixture["commits"]["a"]["check_runs"] = [self.DONE]
         self.assertAllowed(fixture)
         self.assertDenied({**fixture, "comments": []}, "承認のコメントが無い")
+        self.assertAllowed({**self._pr(["docs/x AGENTS.md"], a=[self.SKIPPED]), "comments": []})
 
     def test_every_target_path_is_checked(self):
         """対象のどれか1つに当たればdenyし、理由に当たったfileと状態を出す。"""
@@ -3911,10 +3912,8 @@ class CodeRabbitGateTests(unittest.TestCase):
         self.assertNotIn("permissionDecision", self._state(self.FIRST, fixture)["hookSpecificOutput"])
 
     def test_first_full_review_reads_changed_files_like_the_merge_checks(self):
-        for change in ({"files": ["docs/a.md"], "before": ["AGENTS.md"]}, {"files": ["docs/x AGENTS.md"]}):
-            with self.subTest(change=change):
-                output = self._state(self.FIRST, self._first(**change))["hookSpecificOutput"]
-                self.assertNotIn("permissionDecision", output)
+        fixture = self._first(files=["docs/a.md"], before=["AGENTS.md"])
+        self.assertNotIn("permissionDecision", self._state(self.FIRST, fixture)["hookSpecificOutput"])
 
     def test_other_full_review_requests_still_ask(self):
         """初めての依頼と確かめられないか、決めた形でなければ`ask`のまま（#977）。"""
@@ -3929,7 +3928,7 @@ class CodeRabbitGateTests(unittest.TestCase):
             ("依頼のコメントがある", self._first(comments=["@coderabbitai full review"])),
             ("コメントを読めない", self._first(comments=None)),
             ("本文に非公開がある", self._first(body="## 指摘の重さ\n\n- 非公開\n")),
-            ("pathの一部だけが当たるfile名", self._first(files=["docs/xAGENTS.md"])),
+            ("pathの一部だけが当たるfile名", self._first(files=["docs/x AGENTS.md"])),
             *((f"依頼が{kind}にある", self._first(other_comments={kind: [
                 {"user": {"type": "User"}, "body": "@coderabbitai full review"}]}))
               for kind in ("issues/comments", "pulls/comments", "pulls/7/reviews", "pulls/7/comments")),
