@@ -1,7 +1,8 @@
 //! Protocolの上限値。
 //!
-//! ここに置く値は、`docs/protocol/esp32-pi-protocol.md`が`Candidate`または`TBD`としている
-//! 段階の暫定値である。実測で確定するまで「検証済み」として扱わない。
+//! [`MAX_LINE_BYTES`]と[`MAX_LINE_BODY_BYTES`]を除き、ここに置く値は、
+//! `docs/protocol/esp32-pi-protocol.md`が`Candidate`または`TBD`としている段階の暫定値である。
+//! 実測で確定するまで「検証済み」として扱わない。
 //!
 //! # string上限は行長を保証しない
 //!
@@ -13,8 +14,6 @@
 //! 超えた行がwireへ出ることはない。しかし「field上限を守れば行長も収まる」とは言えない。
 //! `tests/protocol_limits.rs`が検査しているのは、**escapeが起きない文字での**worst caseだけである。
 //! escapeを含むworst caseは同fileが別testで「検出されること」を固定している。
-//!
-//! escape後のwire sizeまで含めた上限の確定は`PROTO-TBD-002`に含める。
 
 /// 実装が受理するwire protocolのmajor version（`v`）。
 ///
@@ -23,9 +22,6 @@
 pub const PROTOCOL_VERSION: u16 = 1;
 
 /// 改行を含む、encode済み1 lineの最大byte数。
-///
-/// 仕様の「Transport」の候補値であり、`PROTO-TBD-002`で確定する。worst-caseのpayloadとmemory testを
-/// 経るまで確定値として扱わない。
 ///
 /// **正本は仕様の「Transport」の表である。**この定数はその値の写しであり、
 /// 両者の一致を検査する自動化は無い。その表を変えるときはここも同時に変える。
@@ -42,8 +38,7 @@ pub const MAX_LINE_BYTES: usize = 1024;
 ///
 /// CRLFで終わる行では、`\r`もbodyとして数える。改行の直前の`\r`は改行を受けた時点で
 /// 取り除くが、それまではbufferを占めるためである。したがってCRLFの行は`\n`だけの行より
-/// body予算を1 byte多く使う。仕様は上限に`\r`を含めるかを書いていないため、
-/// この振る舞いは`PROTO-TBD-002`への入力として記録する。
+/// body予算を1 byte多く使う。
 pub const MAX_LINE_BODY_BYTES: usize = MAX_LINE_BYTES - 1;
 
 /// `boot.firmware`と`status.firmware`のbyte上限。

@@ -269,7 +269,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--mode", choices=MODES, required=True)
     p.add_argument("--port", help="serial device（--dump では不要）")
-    p.add_argument("--baud", type=int, help="--dump では不要。baud は PROTO-TBD-001 のため既定値を持たせない")
+    p.add_argument("--baud", type=int, help="--dump では不要。既定値を持たせない（baud の正本は Protocol の「Transport」）")
     p.add_argument("--count", type=int, default=100, help="行数（newline-free は KiB）。0 以上。noise・oversize・newline-free は 1 以上、flood は 0〜%d（0 は確認だけを送る）" % (PROBE_ID - 100))
     p.add_argument("--sid", type=int, help="hello の sid。省くと実行ごとにランダムに選ぶ（ESP32 は直前の1件の sid を覚え、その sid の hello を stale_session で拒否するため）")
     p.add_argument("--probe-timeout-s", type=float, default=5.0)

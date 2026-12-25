@@ -1,6 +1,6 @@
 # ESP32–Raspberry Pi Protocol
 
-> 状態: Draft v2 — transport制限、session境界の実装fixtureは引き続き検証が必要
+> 状態: Draft v2 — session境界の実装fixtureは引き続き検証が必要
 > 正本とする情報: serial（UART）／JSON Linesのwire上の動作
 
 ## 1. 適用範囲
@@ -17,8 +17,8 @@
 | 送信時line ending | `\n` | Draft。実機でwireのbyteは測っていない |
 | 受信可能なline ending | `\n`。直前の`\r`は除去する | Draft |
 | UART framing | 8N1、flow controlなし | Candidate |
-| Baud | 115200 bps | Candidate。両端で検証する |
-| Encode済み最大line | 改行を含む1024 bytes | Candidate。検証が必要 |
+| Baud | 115200 bps | Project decision |
+| Encode済み最大line | 改行を含む1024 bytes | Project decision |
 
 Protocol channelから送信するすべてのbyteは、有効にframe化されたmessageの一部でなければならない。自由形式のfirmware logでJSON lineを分断してはならない。
 
@@ -561,8 +561,6 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 
 | ID | 未決の事項 | 必要な根拠 |
 |---|---|---|
-| PROTO-TBD-001 | 最終baud | Pi／ESP32のthroughput・安定性test。対: HW-TBD-014 |
-| PROTO-TBD-002 | 最終最大line byte数 | Worst-caseの上限付きpayloadとmemory test。対: HW-TBD-014 |
 | PROTO-TBD-004 | ACK timeout | 測定latencyとrecovery test |
 | PROTO-TBD-006 | 最終status field（`protocol`のcounterの幅と飽和時の扱いを含む） | 診断要件とencode size test |
 | PROTO-TBD-007 | Textの制限。上限値（20字、884 byte、30000 ms）の妥当性は判定していない | 行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定 |
@@ -578,7 +576,9 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 
 これから解決する`TBD`は、ID、解決日、根拠、解決したfieldをここに書く。
 
-解決済み：`PROTO-TBD-003`・`PROTO-TBD-005`・`PROTO-TBD-017`の全部と、`PROTO-TBD-002`・`PROTO-TBD-011`・`PROTO-TBD-012`の一部。解決日と根拠は[固定した版の表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/protocol/esp32-pi-protocol.md#revision履歴)にある。
+解決済み：`PROTO-TBD-003`・`PROTO-TBD-005`・`PROTO-TBD-017`の全部と、`PROTO-TBD-011`・`PROTO-TBD-012`の一部。解決日と根拠は[固定した版の表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/protocol/esp32-pi-protocol.md#revision履歴)にある。
+
+`PROTO-TBD-001`・`PROTO-TBD-002`の全部（2026-12-25、[#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802#issuecomment-8052602329)）：実機の記録とhostのtest（1024 bytesちょうどはtestだけ）で、115200 bpsと1024 bytesに決めた。
 
 `PROTO-TBD-009`・`PROTO-TBD-015`・`PROTO-TBD-018`の全部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：使っていないので値を決めずに、`head_touched.strength`、Draft schema revisionの表明、`protocol_fault`をやめた。
 
