@@ -3,15 +3,13 @@
 //! 動かす・休ませる・止める判断は`deskcat_core::safety::ServoRunner`が持つ（host testがある）。
 //! ここが持つのは、[`LimitedServo`]と[`Stopped`]の持ち替え（[`LimitedServoPort`]）と、値の置き場だけである。
 //!
-//! **値は[`LINK_LOSS_TIMEOUT_MS`]・[`TOUCH_CLEAR_MS`]・[`TOUCH_MAX_READ_GAP_MS`]・[`MAX_HOLD_MS`]・[`play_limits`]のほかは持たない。**制限・制御周期・初期位置・動きの時間・点の列は、HW-TBD-010／011／019／020と
-//! PROTO-TBD-008が決まるまで`None`であり、[`product`]は`None`を返す（`LimitedServo`を作らない）。[`output_off_at_start`]も`None`を返し、
-//! LEDC timer・channel・GPIO27を設定しない。**この経路の中で、サーボ出力を有効にする
-//! 条件（`servo-safety-limits.md`の`サーボ出力を有効化してよい条件`）を変えない。**
+//! **サーボを動かす値は、実機で確かめる前の仮の値である**（HW-TBD-010／011／019／020、PROTO-TBD-008）。`servo-safety-limits.md`の承認値ではない。
+//! どれか1つでも`None`なら[`product`]は`None`を返し（`LimitedServo`を作らない）、[`output_off_at_start`]もLEDC timer・channel・GPIO27を設定しない。
 //!
 //! 動きの終わりと時間の上限と、途中で画面に触れたか、触れたか読めなくなって止めた後は、休みが過ぎれば`resume`する。通信断・sessionの置き換え・`tick`の失敗・
 //! `stop`の失敗の後は`resume`せず、ESP32を起動し直すまで動かない。`stop`が失敗した間は、成功するまで試し直す。
 //!
-//! # 起動の順（値が全部決まった後）
+//! # 起動の順（値が全部在るとき）
 //!
 //! 1. [`output_off_at_start`]が、`main()`の初めにLEDCをduty 0で設定する。前の起動がdutyを残したままresetしても、LCDやI2Cの
 //!    初期化を待たずに止めるためである。
@@ -23,14 +21,15 @@
 //! 1が失敗したら、信号が残っている恐れがある（`servo_output_off_failed`）。人が電源を切る。**resetから1までの出力は、codeからは
 //! 決まらず、実機で確かめていない**（`crate::servo`のmodule docの「実機での実現は保証しない」）。
 
-// 製品buildは`product()`が`None`を返すため、`ServoPath`の中身は呼ばれない。
+// 製品の経路でないbuildは、`ServoPath`の中身を呼ばない。
 #![allow(dead_code)]
 
 #[cfg(deskcat_product_mode)]
 use deskcat_core::safety::HoldLimits;
 use deskcat_core::safety::{
-    Applied, ControlPeriod, LimiterCounters, MotionCatalog, MotionPlan, MotionRequest,
-    OutputTiming, PlayLimits, Rejection, RunLimits, ServoLimits, ServoPort, ServoRunner,
+    Applied, Cap, ControlPeriod, LimiterCounters, MotionCatalog, MotionPlan, MotionRequest,
+    OutputTiming, PlayLimits, PositionRange, Rejection, RunLimits, ServoLimits, ServoPort,
+    ServoRunner, Waypoint,
 };
 #[cfg(deskcat_product_mode)]
 use esp_idf_svc::hal::{
@@ -45,10 +44,10 @@ use crate::servo::{LimitedServo, LimitedServoError, Stopped, TickError};
 #[cfg(deskcat_product_mode)]
 use crate::task_wdt::ServoPermit;
 
-/// 製品buildの制御周期の公称（ms）。**firmwareの制御周期であり、servoの実測値ではない。TBD。**
-pub const CONTROL_PERIOD_NOMINAL_MS: Option<u32> = None;
-/// 製品buildの制御周期の許容幅（ms）。TBD。
-pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
+/// 製品buildの制御周期の公称（ms）。**firmwareの制御周期であり、servoの実測値ではない。仮の値。**
+pub const CONTROL_PERIOD_NOMINAL_MS: Option<u32> = Some(20);
+/// 製品buildの制御周期の許容幅（ms）。仮の値。threadの刻みは10 msなので、10 msだと1刻みの遅れが境目に当たる。
+pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = Some(12);
 
 /// Piからの受信が途切れたと判定するまでの時間（ms。HW-TBD-017）。
 ///
@@ -76,21 +75,21 @@ pub fn control_period() -> Option<ControlPeriod> {
     ControlPeriod::new(nominal as f32 / 1000.0, tolerance as f32 / 1000.0).ok()
 }
 
-/// 1回の動きの時間の上限（ms。HW-TBD-020）。TBD。上限より長くなる分は`deskcat_core::safety::run_gate`のmodule doc。
-pub const MAX_ON_MS: Option<u32> = None;
-/// 動きの後に必ず取る休み（ms。HW-TBD-020）。TBD。
-pub const MIN_REST_MS: Option<u32> = None;
+/// 1回の動きの時間の上限（ms。HW-TBD-020）。仮の値。上限より長くなる分は`deskcat_core::safety::run_gate`のmodule doc。
+pub const MAX_ON_MS: Option<u32> = Some(4_300);
+/// 動きの後に必ず取る休み（ms。HW-TBD-020）。仮の値。
+pub const MIN_REST_MS: Option<u32> = Some(5_000);
 
 /// 首を動かし始める前に、画面に触れていない状態が続くことを求める時間（ms）。[`ServoRunner::new`]へ渡す。
 ///
-/// **暫定の一般値であり、安全制限ではない。この値があっても出力は有効にならない**（[`product`]は`None`のまま）。
+/// **暫定の一般値であり、安全制限ではない。**
 /// なぞっている間に接触の判定は短く切れるので、離れた判定ですぐ始めると、撫でている途中で動き出す。
 /// 実機で、撫でている間に判定が切れる長さの最大を数え、それより長くする。長いほど、手を離してから動くまでが遅れる。
 pub const TOUCH_CLEAR_MS: u32 = 1000;
 
 /// 触れていない状態が続いているとみなす、接触の読みの間隔の上限（ms）。[`ServoRunner::new`]へ渡す。
 ///
-/// **暫定の一般値であり、安全制限ではない。この値があっても出力は有効にならない**（[`product`]は`None`のまま）。
+/// **暫定の一般値であり、安全制限ではない。**
 /// 始める前なら数え直すだけだが、**動いている間に読みがこれより古くなったら止める**（main loopが固まったときも、これで止まる）。
 /// 接触の読みの間は、読む間隔20 ms、2つの周にまたがる処理（109 ms × 2）、待ちの切り上げ10 msの和で、最大248 msと見積もった。
 /// 109 msは`max_read_gap_ms`（`crate::health`）の観測した最大である（EXP-066）。touchの読み出しとLEDの更新を含まないbuildの
@@ -101,7 +100,7 @@ const _: () = assert!(TOUCH_MAX_READ_GAP_MS < TOUCH_CLEAR_MS);
 
 /// 触れている間に受けた動きを、預かってから捨てるまでの時間（ms）。[`ServoRunner::new`]へ渡す。
 ///
-/// **暫定の一般値であり、安全制限ではない。この値があっても出力は有効にならない**（[`product`]は`None`のまま）。過ぎたら動かさないだけである。`PROTO-TBD-013`が決まれば、その値に替える。
+/// **暫定の一般値であり、安全制限ではない。**過ぎたら動かさないだけである。`PROTO-TBD-013`が決まれば、その値に替える。
 /// 実機で、撫で始めてから手を離すまでの長さを数えて確かめる。短すぎると、長く撫でた後に首を振らない。
 pub const MAX_HOLD_MS: u32 = 10_000;
 const _: () = assert!(MAX_HOLD_MS > TOUCH_CLEAR_MS);
@@ -112,35 +111,75 @@ pub fn run_limits() -> Option<RunLimits> {
     RunLimits::new(MAX_ON_MS?, MIN_REST_MS?)
 }
 
-/// 可動域・速度・加速度・単一commandの最大変化量（HW-TBD-010／011／020）。TBD。
+/// 首の正面（角度規約の度）。仮の値。
+const NEUTRAL_DEG: f32 = 90.0;
+/// 正面から範囲の端まで（角度規約の度）。仮の値。指令と軸の動きの比は約1倍である（頭なしの1回の測定。`deskcat_core::servo_angle`）。
+const RANGE_DEG: f32 = 30.0;
+/// 最大速度（度/s）。仮の値。
+const MAX_VELOCITY_DEG_S: f32 = 60.0;
+/// 最大加速度（度/s²）。仮の値。
+const MAX_ACCELERATION_DEG_S2: f32 = 300.0;
+/// 単一commandの最大変化量（度）。仮の値。端から端の60°に、行き過ぎの6°（`deskcat_core::safety::overshoot`）を足した66°以上が要る。
+const MAX_STEP_DEG: f32 = 67.0;
+
+/// 可動域・速度・加速度・単一commandの最大変化量（HW-TBD-010／011／020）。仮の値。hard boundは承認値と同じにする。
 #[must_use]
 pub fn servo_limits() -> Option<ServoLimits> {
-    None
+    let (min, max) = (NEUTRAL_DEG - RANGE_DEG, NEUTRAL_DEG + RANGE_DEG);
+    let cap = |value, field| Cap::new(value, value, field).ok();
+    ServoLimits::new(
+        PositionRange::new(min, min, max, max).ok()?,
+        NEUTRAL_DEG,
+        cap(MAX_VELOCITY_DEG_S, "max_velocity")?,
+        cap(MAX_ACCELERATION_DEG_S2, "max_acceleration")?,
+        cap(MAX_STEP_DEG, "max_step")?,
+    )
+    .ok()
 }
 
-/// 起動時の初期位置（HW-TBD-019）。TBD。
-pub const INITIAL_POSITION: Option<f32> = None;
+/// 起動時の初期位置（HW-TBD-019）。仮の値。**首がここに無ければ、最初の出力は速度の制限を受けない。**
+pub const INITIAL_POSITION: Option<f32> = Some(NEUTRAL_DEG);
 
 /// `play_motion`の`speed`と`repeat`の上限（PROTO-TBD-008）。
 ///
-/// **暫定の値であり、この値があっても出力は有効にならない**（[`product`]と[`resolve_plan`]は`None`のまま）。`speed`は正規化した値の
+/// **暫定の値である。**`speed`は正規化した値の
 /// 全体を許す。検査だけで、速さを変えない。繰り返しは点の列に書けるので、`repeat`は1とする。どちらも、時間の上限を延ばさない。
 #[must_use]
 pub fn play_limits() -> Option<PlayLimits> {
     PlayLimits::new(1.0, 1)
 }
 
-/// Piの`play_motion`の名前から点の列を引く表。**表は無い**（PROTO-TBD-008とHW-TBD-010の後）。
+/// 首を左右に1回振って正面へ戻る動き。
+const SWAY_NAME: &str = "sway";
+/// 点の時間は、`Limiter`の位置が目標に着くまでをhostで計算した長さである。軸が着くことは確かめていない。
+static SWAY_POINTS: [Waypoint; 3] = [
+    Waypoint {
+        target: NEUTRAL_DEG + RANGE_DEG,
+        dwell_ms: 1_140,
+    },
+    Waypoint {
+        target: NEUTRAL_DEG - RANGE_DEG,
+        dwell_ms: 1_620,
+    },
+    Waypoint {
+        target: NEUTRAL_DEG,
+        dwell_ms: 1_020,
+    },
+];
+
+/// Piの`play_motion`の名前から点の列を引く表（PROTO-TBD-008）。
 #[must_use]
-pub fn resolve_plan(_name: &str) -> Option<MotionPlan> {
-    None
+pub fn resolve_plan(name: &str) -> Option<MotionPlan> {
+    (name == SWAY_NAME)
+        .then(|| MotionPlan::new(SWAY_NAME, &SWAY_POINTS))
+        .flatten()
 }
 
-/// 受けるmotion名。**空であり、どの動きも断る**（PROTO-TBD-008）。`crate::pi_link`の入口と`Limiter`が同じ表を使う。
+/// 受けるmotion名（PROTO-TBD-008）。`crate::pi_link`の入口と`Limiter`が同じ表を使う。
 /// 名前を足すときは、[`resolve_plan`]にも足す。
 #[must_use]
 pub fn motion_catalog() -> MotionCatalog {
-    MotionCatalog::empty()
+    MotionCatalog::new([SWAY_NAME])
 }
 
 /// [`ServoPath`]を作るのに要る値の全部。

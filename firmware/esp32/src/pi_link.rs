@@ -31,13 +31,10 @@
 //!
 //! # `play_motion`
 //!
-//! `MotionDispatch`のcatalogは空（`crate::servo_path::motion_catalog`）で、**これを変更する経路は無い**（motion名は
-//! 未確定。仕様の「`play_motion`」）。そのため、現在の`sid`の`play_motion`は、それまでに受けた最大より大きい`id`なら
-//! `invalid_payload`（`MotionCatalog`に無い名前）で拒否して最大の`id`を進め、最大以下の`id`（同じ`id`の再送を含む）は
-//! `duplicate_expired`で拒む。現在のsessionでない`sid`は
-//! `stale_session`で、最大の`id`は進めない。**`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`admit`は`UnknownMotion`で拒否し、
-//! `LimitedServo`も`Limiter`も呼ばない。****そのため`busy`は返らない。**
-//! この間は、catalogに名前があっても`invalid_payload`で拒否し、logに残す。
+//! 受ける名前は`crate::servo_path::motion_catalog`が持つ。現在の`sid`の`play_motion`は、それまでに受けた最大より大きい`id`なら
+//! 最大の`id`を進めて扱い（`MotionCatalog`に無い名前は`invalid_payload`で拒否する）、最大以下の`id`（同じ`id`の再送を含む）は
+//! `duplicate_expired`で拒む。現在のsessionでない`sid`は`stale_session`で、最大の`id`は進めない。
+//! **`LimitedServo`を作らない間（`crate::servo_path::product`が`None`）は、`LimitedServo`も`Limiter`も呼ばずに拒否する。**
 //!
 //! 最大の`id`を戻すのは、`hello`が新しいPi sessionを確立したとき（`HelloOutcome::Established`）だけである。
 //! Session・duplicate・catalogの判定はhostでも試せる`MotionDispatch`と共用する。
@@ -86,7 +83,7 @@ pub struct FaceTargets<'a, 'd> {
 pub struct PiLink {
     receiver: LineReceiver,
     pi: PiSession,
-    /// 現在のPi sessionの`play_motion`の最大の`id`と空catalog。session遷移で最大の`id`を戻す。
+    /// 現在のPi sessionの`play_motion`の最大の`id`とcatalog。session遷移で最大の`id`を戻す。
     motion_dispatch: MotionDispatch,
     /// 首のthreadの口。製品buildは値が無い間`None`（`crate::servo_path::product`）。
     servo: Option<ServoTask>,
@@ -505,7 +502,7 @@ impl PiLink {
 impl PiLink {
     /// `play_motion`を、session権限→duplicateの順に扱い、返すACKを作る（仕様の「受信動作」の手順8・10）。
     ///
-    /// **`LimitedServo`を作らない間は何も渡さない。**空catalogのため`admit`は呼ばれない。
+    /// **`LimitedServo`を作らない間は何も渡さない。**
     fn on_play_motion(&mut self, sid: u32, id: u32, command: &PlayMotion) -> Message {
         let sink = self
             .servo

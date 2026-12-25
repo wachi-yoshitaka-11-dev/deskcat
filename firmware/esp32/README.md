@@ -40,7 +40,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 ## servo
 
-- **既定buildの`main()`はservoを駆動しない。**limiterへ渡す値（可動域、速度、加速度等）はどれも未確定で、firmwareはまだ持たない。
+- **既定buildは、Piの`play_motion`（`sway`）でservoを駆動する。**limiterへ渡す値（可動域、速度、加速度等）は、実機で確かめる前の仮の値である（`src/servo_path.rs`）。
 
 ## build構成と通電
 
@@ -64,7 +64,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 | `accel-sample-15`（単独） | 触れない | ±2 g・100 Hzの連続測定の設定（tapは止める） | 書かない | 基本 | **不可**（新しい書き込みを含む構成の通電手順と承認は未確定） |
 | `touch-sample-14`（単独） | LCDを初期化せず、`LCD-CS`（GPIO22）をHighに固定する。touchを読む | 書かない | 書かない | 基本 | **不可**（Power Budgetに手順が無い。ユーザーの新たな承認が要る。`XPT2046`はLCDのVCCで動くため、LCDのVCCを抜いたまま起動しない） |
 | `touch-lcd-14`（単独） | 点灯して表情を塗り続け、touchを読む | 書かない | 書かない | 基本。`set_expression`は拒否 | **不可**（Power Budgetに手順が無い。LCDのVCC・9本・touch用5本が挿さった構成の手順と承認が要る） |
-| `debug-motion-19`（単独） | 製品と同じ | 製品と同じ | 製品と同じ | 製品と同じ。consoleの`MOTION`は全て拒否 | **不可**（製品と同じ`TBD`。実機では動かしていない） |
+| `debug-motion-19`（単独） | 製品と同じ | 製品と同じ | 製品と同じ | 製品と同じ。consoleの`MOTION`でも首を動かす | **不可**（製品と同じ`TBD`。実機では動かしていない） |
 | `bench-servo-calib-18`（単独） | 点けない。touchは読まない（`IdleTouch`） | 書かない | 書かない | 無し（Piとの通信を持たない） | **不可**（注1。ほかに、[servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)の`測定のための駆動`の条件と、回ごとの実行承認が要る） |
 | `bringup-display-13` | 点灯し、fillと四隅patternの後に消灯 | 書かない | 書かない | 基本 | **不可**（注1。手順は追加手順） |
 | `face-21` | 点灯したまま表情を描く | 書かない | 書かない | 基本。`set_expression`を受理しうる | **不可**（単体手順も追加手順も当たらない） |
