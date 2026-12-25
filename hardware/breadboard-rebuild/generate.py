@@ -627,7 +627,7 @@ def net_color(net, default):
 
 # 硬いジャンパーの色は長さ（穴の数）で決まる（所有者の申告、2026-10-31）。1穴分＝灰、2穴分＝赤、6穴分＝青（同じ申告）。
 HARD_COLOR = {1: ("灰", COLOR_HEX["灰"]), 2: ("赤", COLOR_HEX["赤"]), 3: ("橙", COLOR_HEX["橙"]), 4: ("黄", COLOR_HEX["黄"]), 6: ("青", COLOR_HEX["青"])}
-HARD_COLOR_UNKNOWN = ("長さで決まる（未回答）", "#9e9e9e")
+HARD_COLOR_UNKNOWN = ("長さで決まる（未確認）", "#9e9e9e")
 
 
 def hard_color(a, b):
@@ -833,11 +833,11 @@ def draw_modules(out):
 
 
 NOTES = [
-    "この図は組み直した後の配置（#512。2026-10-31 に組んだ。EXP-052）。組み直す前の配線の図は Git の履歴にある。",
+    "この図は組み直した後の配置（#512、EXP-052）。",
     "結線表と出所・TBD は hardware/breadboard-rebuild/ の wiring-table.md と README.md。図と表は generate.py から生成する。",
     "硬いジャンパーの色は長さで決まる（1穴分＝灰、2穴分＝赤、3穴分＝橙、4穴分＝黄、6穴分＝青）。",
     "柔らかい線は、同じ板の中の短い線が青・橙・緑・黄だけ、板をまたぐ長い線はどの色でもよい。赤＝3V3、黒＝GND。",
-    "LCD へ行く長い線は同じ信号の LCD の線の色。それ以外は、手持ちと挿し済みの線に合わせて振った。色は線の ID で決め、結線表の `色` 欄と同じ。",
+    "LCD へ行く長い線は同じ信号の LCD の線の色。色は線の ID で決め、結線表の `色` 欄と同じ。",
     "灰の四角＝穴。金の丸＝ピン。ベージュ＝抵抗（板に沿わせて寝かせる）。太い線＝硬いジャンパー（被覆あり）。",
     "白丸と曲線＝柔らかい線（S番号、両端に同じ番号）。点線の曲線＝組み直した直後は ESP32 側を抜いておく線。",
     "板の外へ出る線（X番号）は、線の色の曲線で左の枠（板の外）へ向かう。白抜きの丸＝板の端を抜いたままの線。点線の曲線＝抜いたまま、または板の外の側を挿していない線。紫の丸＝首を通る LCD の線（数字は LCD の pin 番号）。",
@@ -871,7 +871,7 @@ def build_svg():
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SVG_W} {SVG_H}" '
         'font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">',
         f'<rect width="{SVG_W}" height="{SVG_H}" fill="#fff"/>',
-        '<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512。2026-10-31 に組んだ）</text>',
+        '<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512）</text>',
         '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py。hardware/breadboard/layout.svg はこの図と同じ内容。</text>',
     ]
     for b in BOARDS:
@@ -923,7 +923,7 @@ def end_text(e):
 # 柔らかい線の長さ。出所は所有者の申告（2026-12-01、#829 の作業セッション C）。測っていない。
 # 板の外へ出る線は、2本をつないで 40 cm にもできる（同じ申告）。筐体の中で届くかは #829 の作業リストの3で見る。
 SOFT_LEN = "20 cm"
-SOFT_LEN_NOTE = "長さは申告の値（2026-12-01、#829）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。"
+SOFT_LEN_NOTE = "長さは申告の値（#829）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。"
 
 def build_table():
     L = []
@@ -939,7 +939,7 @@ def build_table():
     L.append("|---|---|---|")
     L.append("| ESP32 DevKitC V4（`MCU-01`） | B1。J3（GND 23 22 … CLK）を B 行の12〜30列、J2（3V3 EN VP … 5V）を J 行の12〜30列 | USB を30列の側（板の端）、アンテナを12列の側にする。B 行の上に1穴（A）、J 行の下に2穴（K・L）が残る |")
     L.append("| `ENV-01`（AE-BME280） | B3 の a 行。VDD 10、GND 11、CSB 12、SDI 13、SDO 14、SCK 15 | 本体を板の外（上の辺の外）へ出す向き。ピンの名前の順が逆になる向きしか取れないときは止める（TBD） |")
-    L.append("| `ACCEL-01`（M-06724） | 下段5本を B3 の f 行。SCL 2、SDA 3、SDO 4、INT2 5、INT1 6（基板の印字で左から）。上段4本は 3〜6列の b 行（VDD 3、GND 4、Vs 5、CS 6）。2列の間隔は6穴分（計測、2026-10-31） | 2列が溝をまたぐ向き。上段の上の a 行が空き穴になる |")
+    L.append("| `ACCEL-01`（M-06724） | 下段5本を B3 の f 行。SCL 2、SDA 3、SDO 4、INT2 5、INT1 6（基板の印字で左から）。上段4本は 3〜6列の b 行（VDD 3、GND 4、Vs 5、CS 6）。2列の間隔は6穴分（計測） | 2列が溝をまたぐ向き。上段の上の a 行が空き穴になる |")
     L.append("")
     L.append("## 抵抗（足は切る）")
     L.append("")
