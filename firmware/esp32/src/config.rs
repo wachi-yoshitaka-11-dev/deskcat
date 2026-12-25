@@ -272,7 +272,7 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// interruptが有効な状態で発生する。書き込みは通常`set_u32`1回分だが、
 /// `EspDefaultNvsPartition::take()`が`ESP_ERR_NVS_NO_FREE_PAGES`／
 /// `ESP_ERR_NVS_NEW_VERSION_FOUND`を検知した場合は`nvs_flash_erase()`で
-/// partition全体を消去する経路もある（`generate_sid`のdoc「衝突許容確率」
+/// partition全体を消去する経路もある（`generate_sid`のdoc「衝突」
 /// 節参照。この経路の実在はesp-idf-svcのsourceで確認済み）。**この書き込み・
 /// 消去の間、UART受信interruptが遅延・停止しうるかどうかは一次資料で
 /// 確認しておらず、この版ではその影響を測っていない。**

@@ -430,7 +430,7 @@ fn main() -> ExitCode {
     };
     log::info!("portを開いた");
 
-    // Piの`sid`は起動ごとのOS乱数である（仕様の「Session IDが必要な理由」、`PROTO-TBD-011`）。PIDは使わない。
+    // Piの`sid`は起動ごとのOS乱数である（仕様の「Session IDが必要な理由」）。PIDは使わない。
     let sid = match deskcatd::sid::sid_from_os() {
         Ok(sid) => sid,
         Err(error) => {

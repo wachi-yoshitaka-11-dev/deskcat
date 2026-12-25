@@ -91,17 +91,21 @@ type固有payloadのfieldは次のとおりとする。必須fieldの欠落と�
 
 **PiはESP32の`sid`を1つだけ覚え、旧`sid`を持たない**（§4.1）。
 
-`sid`は、ESP32では不揮発counter（`firmware/esp32/src/main.rs`の`generate_sid`）、Piではprocessの起動ごとのOSの乱数（`apps/deskcatd/src/sid.rs`の`sid_from_os`。Pi実機では未確認）から選ぶ。衝突許容確率は`PROTO-TBD-011`とする。大小や変化から新旧は分からないので、**ESP32は、`sid`の変化を検知しただけでは切り替えない**（§5.1）。
+`sid`は、ESP32では不揮発counter（`firmware/esp32/src/main.rs`の`generate_sid`）、Piではprocessの起動ごとのOSの乱数（`apps/deskcatd/src/sid.rs`の`sid_from_os`。Pi実機では未確認）から選ぶ。大小や変化から新旧は分からないので、**ESP32は、`sid`の変化を検知しただけでは切り替えない**（§5.1）。
+
+Piの新しい`sid`がESP32の覚える`sid`と重なる確率は、偏りの無い乱数なら、1回の起動し直しで2÷2^32であり、これを許す。半分は直前の1件とで、`stale_session`を受けて選び直す。**残りの1÷2^32は今の`sid`とで、検知しない。**処理済みの`hello`の再送とみなされ、sessionが替わらないためである。このとき、新しい`play_motion`は`id`が前の最大を超えるまで`duplicate_expired`で断られ、始まっていた動きは時間の上限（`MAX_ON_MS`）で切れ、預かり中の動きは捨てられない。待たずに直すには、ESP32を起動し直す。
+
+ESP32が、NVSを使えずに再起動の前と同じ`sid`を名乗ると、Piは`boot`では気づかない。次の`ping`が`stale_session`で断られ、processを終えるので、これも許す。
 
 Piは次に従う。
 
 - **`hello`に対して`stale_session`を受けたら、processを終える。**直前の1件の`sid`との衝突である。起動し直したprocessが新しい`sid`を選ぶ。
 - **通常commandが`stale_session`で拒否されたときも、processを終える。**ESP32がPiの`sid`を知らないという意味である。同じ`sid`で`hello`を送り直さない。
-- `hello`が無応答の場合と、`rate_limited`で拒否された場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`。`rate_limited`の後はcooldown）とし、回数には上限を設ける（`PROTO-TBD-012`）。上限を超えたら、processを終える。
+- `hello`が無応答の場合と、`rate_limited`で拒否された場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`。`rate_limited`の後のcooldownも同じ長さ）とし、回数の上限は合わせて3回とする（`apps/deskcatd/src/daemon.rs`の`HELLO_RETRY_LIMIT`）。使い切ったら、processを終える。
 - **processの中で、自動で新しい`sid`の`startup`を送らない。**新しい`sid`を名乗ってよいのは、processを再起動したとき、または運用者が明示的にsession resetを指示したときだけとする。
 - **「運用者の明示的なsession reset」とは、外部からの操作による次のいずれかを指す。**(1) processを再起動する。(2) processを動かしたまま、`id`を初期値へ戻し、新しい`sid`を選び、`hello`で§5.1の遷移確定まで完了させる。**(2)を自動化してはならない。**`apps/deskcatd`は(1)だけを使う。
 
-終えたprocessはsupervisorが起動し直す（§10.2）。`stale_session`を契機とする選び直し（Piのprocessの起動し直し）の回数の上限は`PROTO-TBD-011`に含める。
+終えたprocessはsupervisorが起動し直す（§10.2）。起動し直しの上限は、理由を問わず300秒に30回とする（`deploy/systemd/deskcatd.service`の`StartLimitBurst`）。頻度の上限なので、周期が平均10秒を超えると達しない。一度でも動いた首は、sessionの入れ替わりで止まり、ESP32が起動し直すまで動かない。
 
 ## 4. ESP32からPiへのmessage
 
@@ -281,7 +285,7 @@ session遷移は、最大の`id`の戻しとservoの停止という**取り消�
 | 拒否code | 送信側の動作 |
 |---|---|
 | `invalid_payload`、`unsupported_version` | **終端。**再送で直らない。`hello`の送出を止める。同じ`sid`のままcommandを送らない |
-| `rate_limited` | **終端ではない。**cooldown経過後に**同じ`(sid, id)`で**再送する。回数の上限はACKが無いときの再送と共有する（§3.1） |
+| `rate_limited` | **終端ではない。**同じ`(sid, id)`で再送する。間隔と回数は§3.1に従う |
 | `stale_session` | **終端ではない。**Piはprocessを終え、起動し直して新しい`sid`を選ぶ（§3.1） |
 
 拒否ACKが抑制または喪失した場合は、ACKが無い場合と同じく§3.1に従う。
@@ -481,7 +485,7 @@ serial linkには認証がない。物理accessを得た相手はPiと同等のc
 
 Draft 2のpolicy:
 
-- ACKが必要なcommandはtimeout後に同じ`(sid, id)`で1回retryする。`hello`は§3.1に従って再送し、`play_motion`は再送しない。ACK timeoutの暫定値は`apps/deskcatd/src/serial/config.rs`の`RetryPolicy::provisional`、`hello`の再送回数の暫定値は`apps/deskcatd/src/daemon.rs`の`HELLO_RETRY_LIMIT`が持つ。
+- ACKが必要なcommandはtimeout後に同じ`(sid, id)`で1回retryする。`hello`は§3.1に従って再送し、`play_motion`は再送しない。ACK timeoutの暫定値は`apps/deskcatd/src/serial/config.rs`の`RetryPolicy::provisional`が持つ。
 - retry後もACKが無ければ実行結果を**不明**として扱う。同じ非idempotent commandを新しい`id`で自動再実行せず、linkを安全側へ倒して診断を報告する。sessionが有効なら`get_status`で実stateを再取得してよいが、**その応答を根拠に自動再送しない**。
 - 不明と判定したcommandを別の明示的な要求として再発行するときは、新しい`(sid, id)`の新規commandとして扱い、1回制限を引き継がない。
 - 拒否された通常commandを改めて要求するときは、新しい`id`を割り当てる。
@@ -494,7 +498,7 @@ Draft 2のpolicy:
 - 停止時（§3の`id`の上限）に未ACKで残るcommandの扱いは`PROTO-TBD-013`に従う。
 - Relativeまたは名前付きの物理motionにはduplicate suppressionが必要である。
 
-受け入れ前の`TBD`は、「ACKを必要とするmessage」（eventのACKの要否を含む）と、[§13](#13-未決定事項)の`PROTO-TBD-004`・`PROTO-TBD-006`（`protocol`のcounterの幅と飽和時の扱い）・`PROTO-TBD-011`（`sid`の衝突許容確率）である。
+受け入れ前の`TBD`は、「ACKを必要とするmessage」（eventのACKの要否を含む）と、[§13](#13-未決定事項)の`PROTO-TBD-004`・`PROTO-TBD-006`（`protocol`のcounterの幅と飽和時の扱い）である。
 
 ## 10. Reconnect
 
@@ -549,11 +553,11 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 | Schema | envelope、type固有payload、上限の境界、未知version／type | 共有fixture |
 | Framing／parse | 分割受信、CRLF、invalid UTF-8／JSON、line長境界 | 共有fixture |
 | Session判定 | 遷移の成否、`stale_session`、再送、衝突、process終了、最大の`id`、方向が逆のmessage | 各側のtest。Pi側は`apps/deskcatd/src/serial/`のunit testと`apps/deskcatd/tests/`、ESP32側は`crates/deskcat-core/tests/`の`protocol_pi_session.rs`・`safety_dedup.rs`・`safety_dispatch.rs`・`safety_new_session.rs`。**`firmware/esp32/src/boot_session.rs`の`BootSession`にはtestが無い** |
-| 再送のbudget | `hello`の再送回数の上限とcooldown | **値（`PROTO-TBD-011`／`012`）が決まるまで作らない** |
+| 再送のbudget | `hello`の再送回数の上限とcooldown | Pi側の`apps/deskcatd/tests/daemon.rs` |
 
 type固有payloadの値について、共有fixtureが固定するのは§8の手順7で受理・拒否する範囲である。手順7が持たない上限（§5.2の`transition_ms`、§5.4の`duration_ms`と、行数またはlayout処理量）は手順10の処理で適用する。
 
-共有fixtureに合格したのはhost workspaceのRust実装だけであり、**実機上でのfixture実行はまだ行っていない。**`v: 1`が確定版を意味するのは、共有fixtureの2群に両側のparserが合格し、Session判定を両側のtestが確かめ、再送のbudgetの群を値の確定後に作って合格した時点である。
+共有fixtureに合格したのはhost workspaceのRust実装だけであり、**実機上でのfixture実行はまだ行っていない。**`v: 1`が確定版を意味するのは、共有fixtureの2群に両側のparserが合格し、Session判定を両側のtestが、再送のbudgetをPi側のtestが確かめた時点である。
 
 ## 13. 未決定事項
 
@@ -567,11 +571,9 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 | PROTO-TBD-006 | 最終status field（`protocol`のcounterの幅と飽和時の扱いを含む） | 診断要件とencode size test |
 | PROTO-TBD-007 | Textの制限。上限値（20字、884 byte、30000 ms）の妥当性は判定していない | 行数・改行・layout処理量の上限（LCD layout）、製品build（撫で付き）での絶対のメモリの余裕の測定、link確立と最悪入力によるheapとstackの下がりの切り分け、上限値の判定 |
 | PROTO-TBD-008 | Motion名と範囲（`play_motion`の`speed`と`repeat`の上限を含む） | Servo calibrationと動作設計。**`speed`と`repeat`の上限は、catalogが空でなくなる（motionを受理し始める）前に決める**。この2つは**gate** |
-| PROTO-TBD-011 | `sid`の衝突許容確率（生成方法は確定済み。§3.1）、`stale_session`受信による`sid`選び直し（Piのprocessの起動し直し）の回数の上限 | 再起動試験とRust実装の検討。対: HW-TBD-020。**gate** |
-| PROTO-TBD-012 | `hello`の再送回数の上限（ACKが無いときと`rate_limited`のときで共有する）と`rate_limited`の後のcooldown | protocolの負荷試験（throughput、応答遅延、buffer占有、枯渇の有無）。温度／電流試験では決まらない。対: HW-TBD-020。**gate** |
 | PROTO-TBD-013 | Stale commandの拒否条件（command age、session遷移後の未ACK commandの扱い） | Reconnect試験とfail-safe試験。対: HW-TBD-018の通信断時fail-safe／reconnect条件、HW-TBD-020のCommand timeout（実測値はhardware側、拒否条件はProtocol側を正とする）。**gate** |
 | PROTO-TBD-014 | 実行時安全制限の超過の知らせ。形は§4.4で決めた | 安全の文書と台帳を§4.4に合わせる。対: HW-TBD-020。**gate** |
-| PROTO-TBD-016 | ESP32側のsession判定（`BootSession`）のtestと、実機上でのfirmware側のfixtureの合格確認、再送のbudgetの群のfixture（§12） | `BootSession`はfirmware crateがhostで動かない。実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6)、再送のbudgetの群は`PROTO-TBD-011`／`012`の確定を待つ |
+| PROTO-TBD-016 | ESP32側のsession判定（`BootSession`）のtestと、実機上でのfirmware側のfixtureの合格確認 | `BootSession`はfirmware crateがhostで動かない。実機実行は[#6](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/6) |
 
 ## Revision履歴
 
@@ -584,6 +586,8 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 `PROTO-TBD-012`の一部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：値を決めずに、受理上限、`hello`の受理予約枠、応答の送出上限と集約window、確保する帯域をやめた。
 
 `PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。方式は設計の判断で、EXP-066は`ping`の間隔とloss timeoutの根拠である。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
+
+`PROTO-TBD-011`・`PROTO-TBD-012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：`sid`の衝突、`hello`の再送の上限とcooldown、起動し直しの上限を§3.1に決めた。今の値をそのまま採る設計の判断で、専用の試験はしない。無応答での再送の上限と起動し直しの上限は、EXP-024（`deploy/README.md`が指す記録）でPi実機が達した。`rate_limited`の経路は実機で確かめていない。
 
 ### Draft schemaの互換性
 

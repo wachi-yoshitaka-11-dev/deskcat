@@ -1,4 +1,4 @@
-//! Pi側の`sid`の作り方（`PROTO-TBD-011`のPi側）。
+//! Pi側の`sid`の作り方（仕様の「Session IDが必要な理由」のPi側）。
 //!
 //! processの起動ごとにOSの乱数（`/dev/urandom`の4 byte）から選ぶ。`sid`は`u32`であり、
 //! 仕様の「Envelope」は禁じる値を定めていない（0も正当な値である）。
