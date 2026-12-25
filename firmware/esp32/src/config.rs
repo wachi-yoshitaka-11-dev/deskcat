@@ -161,46 +161,46 @@ pub const SERVO_ANGLE_CONVENTION_MAX_DEG: f32 = deskcat_core::servo_angle::MAX_D
 
 /// limiterの承認値の位置範囲の下端。hard boundも同じ値にする。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_APPROVED_MIN_DEG: Option<f32> = None;
+pub const SERVO_CALIB_18_APPROVED_MIN_DEG: Option<f32> = Some(75.0);
 /// limiterの承認値の位置範囲の上端。hard boundも同じ値にする。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_APPROVED_MAX_DEG: Option<f32> = None;
+pub const SERVO_CALIB_18_APPROVED_MAX_DEG: Option<f32> = Some(105.0);
 /// `LimitedServo::new`へ渡す起動時の位置。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_START_DEG: Option<f32> = None;
+pub const SERVO_CALIB_18_START_DEG: Option<f32> = Some(90.0);
 /// `ServoLimits::new`へ渡すneutral。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_NEUTRAL_DEG: Option<f32> = None;
+pub const SERVO_CALIB_18_NEUTRAL_DEG: Option<f32> = Some(90.0);
 /// 単一commandの最大変化量（`Cap`の承認値。hard boundも同じ値にする）。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_MAX_STEP_DEG: Option<f32> = None;
+pub const SERVO_CALIB_18_MAX_STEP_DEG: Option<f32> = Some(31.0);
 /// limiterの速度上限（`Cap`の承認値。hard boundも同じ値にする）。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_MAX_VELOCITY_DEG_S: Option<f32> = None;
+pub const SERVO_CALIB_18_MAX_VELOCITY_DEG_S: Option<f32> = Some(30.0);
 /// 「目標へ着いた」と判定する、位置と目標の差。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_REACHED_TOLERANCE_DEG: Option<f32> = None;
+pub const SERVO_CALIB_18_REACHED_TOLERANCE_DEG: Option<f32> = Some(0.5);
 /// limiterの加速度上限（`Cap`の承認値。hard boundも同じ値にする）。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_MAX_ACCELERATION_DEG_S2: Option<f32> = None;
+pub const SERVO_CALIB_18_MAX_ACCELERATION_DEG_S2: Option<f32> = Some(150.0);
 /// `ControlPeriod`の公称。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_CONTROL_PERIOD_NOMINAL_MS: Option<u32> = None;
+pub const SERVO_CALIB_18_CONTROL_PERIOD_NOMINAL_MS: Option<u32> = Some(20);
 /// `ControlPeriod`の許容幅。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
+pub const SERVO_CALIB_18_CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = Some(12);
 /// 1 commandの露出の期限（移動時間を含む。制御の周の単位で判定し、厳密な上限ではない）。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_EXPOSURE_MS: Option<u32> = None;
+pub const SERVO_CALIB_18_EXPOSURE_MS: Option<u32> = Some(2000);
 /// 1回の起動で受理するmotion commandの数。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_MAX_COMMANDS: Option<u32> = None;
+pub const SERVO_CALIB_18_MAX_COMMANDS: Option<u32> = Some(10);
 /// 前のcommandが終わってから、次を受けるまでの最短間隔。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_MIN_COMMAND_INTERVAL_MS: Option<u32> = None;
+pub const SERVO_CALIB_18_MIN_COMMAND_INTERVAL_MS: Option<u32> = Some(5000);
 /// `GO18`から回を打ち切るまでの時間。
 #[cfg(feature = "bench-servo-calib-18")]
-pub const SERVO_CALIB_18_MAX_SESSION_S: Option<u32> = None;
+pub const SERVO_CALIB_18_MAX_SESSION_S: Option<u32> = Some(600);
 
 /// `SERVO_CALIB_18_*`の値を取り出す。**`None`（未設定）のとき、定数の評価が失敗し、compileが止まる。**
 /// 失敗の表示は、評価していた定数の名前（`crate::servo_calib`の同名の定数）を指す。
