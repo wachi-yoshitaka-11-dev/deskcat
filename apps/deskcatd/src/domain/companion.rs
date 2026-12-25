@@ -11,7 +11,7 @@
 //! - **揺れ**: [`Companion::on_shake`]で目を回す表情と首振りを出す。**首振りを送ってから
 //!   `motion_settle_ms`の間の揺れは、自分の振動として無視する。**首振りの完了eventは無いため、
 //!   起点は、呼び出し側が[`Companion::note_neck_sent`]で知らせる送信の時刻である。撫でられて始まる
-//!   首振り（[`crate::domain::Mind`]）も含む。送らなかった首振りでは無視しない
+//!   首振り（[`crate::domain::Mind`]）も含む。送らなかった首振りと、`busy`で断られた首振りでは無視しない
 //! - **休憩**: 起きている間、`rest_interval_ms`ごとに吹き出しと首振りを出す
 //! - **寝起き**: 夜の時間帯は寝顔にして、吹き出しも首振りも出さない。朝の時間帯で起きる
 //!
@@ -270,7 +270,10 @@ pub struct Companion {
     face: Face,
     face_since: Millis,
     asleep: bool,
+    /// 動いたかもしれない首振りのうち、最後に送った時刻。
     last_neck_sent_at: Option<Millis>,
+    /// 最後に送った首振りの`id`と時刻。断られれば消し、次を送るときに`last_neck_sent_at`へ移す。
+    latest_neck: Option<(u32, Millis)>,
     last_shake_at: Option<Millis>,
     rest_since: Millis,
     last_now: Millis,
@@ -307,6 +310,7 @@ impl Companion {
             face_since: now,
             asleep: false,
             last_neck_sent_at: None,
+            latest_neck: None,
             last_shake_at: None,
             rest_since: now,
             last_now: now,
@@ -369,9 +373,20 @@ impl Companion {
 
     /// 首振りを送ったことを受け取る。ここから`motion_settle_ms`の間の揺れを無視する。
     ///
-    /// ESP32が断ったか、いつ動き始めたかは分からないので、送った首振りはすべて動きうるものとして扱う。
-    pub const fn note_neck_sent(&mut self, now: Millis) {
-        self.last_neck_sent_at = Some(now);
+    /// いつ動き始めたかは分からない。動かないと分かる（[`Companion::note_neck_refused`]）まで、動きうるものとして扱う。
+    pub const fn note_neck_sent(&mut self, id: u32, now: Millis) {
+        if let Some((_, sent_at)) = self.latest_neck {
+            self.last_neck_sent_at = Some(sent_at);
+        }
+        self.latest_neck = Some((id, now));
+    }
+
+    /// 最後に送った首振りが断られ、後からも動かないことを受け取る。その首振りでは揺れを無視しない。
+    ///
+    /// 前に送った首振りはまだ動いていることがあるので、そちらの`motion_settle_ms`は残す。`id`が最後の首振りでなければ
+    /// 何もしない（無視が長くなる側）。
+    pub fn note_neck_refused(&mut self, id: u32) {
+        self.latest_neck.take_if(|(latest, _)| *latest == id);
     }
 
     /// 揺れを受け取る。目を回す表情と首振りを出す。
@@ -380,7 +395,9 @@ impl Companion {
             return Output::NONE;
         }
         let own_motion = self
-            .last_neck_sent_at
+            .latest_neck
+            .map(|(_, sent_at)| sent_at)
+            .or(self.last_neck_sent_at)
             .is_some_and(|t| now.0.saturating_sub(t.0) < self.config.motion_settle_ms);
         if self.asleep || own_motion {
             self.counters.ignored_shakes = self.counters.ignored_shakes.saturating_add(1);

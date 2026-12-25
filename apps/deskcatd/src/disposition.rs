@@ -19,6 +19,8 @@ pub enum Request {
     SetExpression,
     /// `ping`（仕様の「`ping`」）。生きている印（`PROTO-TBD-010`の案）。ACKの内容に依らず、次の間隔で新しい`ping`を送る。
     Ping,
+    /// `play_motion`（仕様の「`play_motion`」）。扱いは[`crate::motion`]の「断られたとき」に書く。
+    PlayMotion,
 }
 
 /// 要求への結果。
@@ -60,6 +62,8 @@ pub enum Disposition {
     ExitFatal,
     /// 何もしない。`ping`の結果が拒否や無応答でも、次の間隔で新しい`id`の`ping`を送る。
     NextInterval,
+    /// 送り直さない。`play_motion`の次の意図は、新しい`id`の別の要求として送る。
+    NoResend,
 }
 
 /// `request`への`answer`の振る舞い。
@@ -74,7 +78,7 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
 
         (Request::Hello, Answer::Rejected(code)) => hello_rejected(code),
         (
-            Request::GetStatus | Request::SetExpression | Request::Ping,
+            Request::GetStatus | Request::SetExpression | Request::Ping | Request::PlayMotion,
             Answer::Rejected(Some(ErrorCode::StaleSession)),
         ) => Disposition::ExitStale,
         // `get_status`は状態を読むだけで、新しい`id`で送り直しても二重実行の問題は起きない（仕様の「`get_status`」）。
@@ -93,6 +97,10 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
         // `stale_session`は、通常commandと同じく終了する（上の腕）。他の拒否と無応答は、ESP32が行を読んだか
         // 読めなかったかの違いでしかなく、再送も終了もせず、次の間隔の`ping`に任せる。
         (Request::Ping, Answer::Rejected(_) | Answer::NoResponse) => Disposition::NextInterval,
+
+        // 相対的な動きなので、結果が不明でも送り直さない（仕様の「Retryとduplicate処理」）。断りは1回だけのことも
+        // あるので、以後の首振りも止めない。
+        (Request::PlayMotion, Answer::Rejected(_) | Answer::NoResponse) => Disposition::NoResend,
     }
 }
 

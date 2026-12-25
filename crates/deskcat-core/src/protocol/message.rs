@@ -357,9 +357,9 @@ pub struct ProtocolCounters {
     pub out_of_range: u32,
     /// 承認されていない`sid`による拒否。
     pub stale_sessions: u32,
-    /// 初期化が完了していないhardwareへのcommandと、接触を読めない間の`play_motion`の拒否（仕様の「Error code」）。
+    /// 対象hardwareが使えない間（条件は仕様の「Error code」）のcommandの拒否。
     ///
-    /// `busy`と混同しない。前者は待っても受け付けられず、後者は接触を読めるようになれば受け付ける。
+    /// `busy`と混同しない。こちらは、待てば直るとは限らない。
     pub hardware_unavailable: u32,
     /// duplicateを再実行できず拒否した件数。`play_motion`の`id`が、このsessionの`play_motion`で
     /// 受けた最大の`id`以下のときに数える。
