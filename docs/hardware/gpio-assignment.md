@@ -306,4 +306,3 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 [issue-445]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445
 [issue-446-c5863027108]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
 [issue-446-c5863142360]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360
-[issue-803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
