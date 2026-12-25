@@ -131,7 +131,7 @@ const fn set_expression_rejected(code: Option<ErrorCode>) -> Disposition {
         Some(ErrorCode::Busy | ErrorCode::RateLimited | ErrorCode::DuplicateExpired) => {
             Disposition::RetryLater
         }
-        // 内容の拒否。`hardware_unavailable`は「待っても受け付けられない」（仕様の「Error code」）。
+        // 内容の拒否。`hardware_unavailable`は待てば直るとは限らない（仕様の「Error code」）。
         // `unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は
         // 逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。返るなら、内容の拒否として止める。
         _ => Disposition::StopSending,
