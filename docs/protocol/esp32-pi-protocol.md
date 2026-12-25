@@ -584,7 +584,7 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 
 `PROTO-TBD-012`の一部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：値を決めずに、受理上限、`hello`の受理予約枠、応答の送出上限と集約window、確保する帯域をやめた。
 
-`PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。根拠はEXP-066。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
+`PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。方式は設計の判断で、EXP-066は`ping`の間隔とloss timeoutの根拠である。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
 
 ### Draft schemaの互換性
 
