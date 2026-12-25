@@ -280,7 +280,7 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 | 6 | `ACCEL-01`／`ENV-01`限定 | 逆極性・電圧違いpinの確認 | `VDD`／`Vs`が3.3 V系統（ESP32の`3V3` pin）以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pin（`SDA`／`SCL`相当を含む）へ電源ラインが誤配線されていないことを、上記1・5の結果と照らして確認する。I2Cの配線を変えたとき（センサの挿し直しを含む）は、`SDA`・`SCL`から5V railと`3V3`への導通も、DT830Bの2000 Ωレンジで読む | すべて一致し、読んだ導通が2 kΩ未満でないこと。**1本でもずれがあれば通電しない** |
 | 7 | `ACCEL-01`／`ENV-01`限定 | 給電経路の重複確認 | `VDD`／`Vs`が単一の給電源（この2点に限りESP32の`3V3` pin。[#445][issue-445]の2026-09-22承認）だけから受電し、複数の電源（USBの5V、外部3.3V電源等）が同時に到達しないことを確認する | 単一経路であること |
 
-**限界：**今の板では、項目6のI2Cの導通を読まないことにした。2つのmoduleが応答したことは、弱い短絡が無い根拠にならない。GNDとほかの線どうしの短絡も測らない。動きに出ない弱い短絡と、穴の中の接触の不良は、見つけられないまま残る。
+**限界：**今の板では、項目6のI2Cの導通を読んでいない。2つのmoduleが応答したことは、弱い短絡が無い根拠にならない。GNDとほかの線どうしの短絡は測らない。ほかの線の挿し直しでは、テスターで読まず、目視で見る。動きに出ない弱い短絡と、穴の中の接触の不良は、見つけられないまま残る。
 
 **実施者はいずれも人間である。**AIはcommandとchecklistを準備するだけである（[Hardware Safety Policy](../governance/hardware-safety-policy.md#7-人間の監視が必要な操作)）。結果はその試験のIssueへ記録する（この文書には実測値を書かない）。
 
@@ -297,12 +297,9 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 
 - **ESP32のHighは、`U1`出力経由だと、moduleの入力の上限（logicの電源＋0.3 V）を超えうる。**
 - `VCC`直結だと、`VDDI`が資料の範囲の上限3.3 Vを超えうる。
-- `PENIRQ`のLowの保証（`0.35×VCC`）は、ESP32の`VIL`の上限（`0.25×VDD`）より高い。扱いは、`T_IRQ`を読むbuildを作るときに決める。
+- `PENIRQ`のLowの保証（`0.35×VCC`）は、ESP32の`VIL`の上限（`0.25×VDD`）より高い。
 
-[`HW-TBD-043`](tbd-register.md)の(1)は、次の実測と、`VDDI`の扱いの決定で閉じる。**touchを読むbuildの分は閉じない**（変換の間は`T_IRQ`がLowになり、測れない）。
-
-- 測る所：backlightを点けて描画している間の、ESP32の`3V3`と`T_IRQ`の差。`T_IRQ`は、回路図（[power-budget.md](power-budget.md)）では`R4`で`U1`の出力につながる（現物と同じ版かは未確認）。`VCC`の端子では降下が見えない。
-- 合格：0.20 V未満。信号を読み違えない側の境目（`VOH`minが`VIH`minに足りる差`0.0625×VDD`＝約0.20〜0.21 V）から置いた値で、余りはほとんど無い。壊れる側の上限は0.3 Vである。
+[`HW-TBD-043`](tbd-register.md)が持つ。
 
 [experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
 [wiring-table]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
