@@ -95,7 +95,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 | Output data rate | `BW_RATE` register（address `0x2C`）のrate codeで選び、reset値は`00001010`＝100 Hzである（Table 19 page 23）。ICは**0.1–3200 Hz**に対応する（Table 1 page 3） |
 | Interrupt pinと動作 | INT1（pin 8）／INT2（pin 9）。**駆動形式はpush-pull固定である**（page 19）。polarityは`DATA_FORMAT` register（address `0x31`）の`INT_INVERT` bitで選び、既定はactive-highである（page 23、27） |
 | 起動／reset sequence | 電源投入時は**standby mode**である（page 12）。`VS`がonで`VDD I/O`がoffの状態は通信busへ競合を起こすため、**power-up時のこの状態を最短にする**と定めている。software reset registerは無い（page 23） |
-| I2Cアドレスの選択方式 | pin 12 `SDO/ALT ADDRESS`で選ぶ。**7-bit addressは`0x1D`（同pinをhigh）／`0x53`（同pinをGNDへ）**。今の板は`0x53`（下の表） |
+| I2Cアドレスの選択方式 | pin 12 `SDO/ALT ADDRESS`で選ぶ。**7-bit addressは`0x1D`（同pinをhigh）／`0x53`（同pinをGNDへ）** |
 | FIFO、測定の設定、tap・揺れの検出のregister | [crates/deskcat-core/src/sensor/](https://github.com/wachi-yoshitaka-11-dev/deskcat/tree/develop/crates/deskcat-core/src/sensor)の`accel.rs`、`tap/mod.rs`、`tap/shake.rs`のdocが持つ。**公式のRev. Gとは照合していない** |
 
 ### module boardの値（秋月 M-06724）
