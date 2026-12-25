@@ -63,18 +63,7 @@ M-12001（5 V／3 A、単一入力）
 
 **ESP32をPCのUSBから給電する構成では、boardの`3V3` pinから新しい外部負荷を取らない。**認めた接続は、[HW-TBD-023](tbd-register.md#hw-tbd-023)の`妨げる対象`が挙げる例外だけである。
 
-#### 今の接続のまま電流を測る
-
-所有者の決定である（2026-09-28、[#488][issue-488]）。
-
-- 対象は、`ACCEL-01`／`ENV-01`（[#445][issue-445]）と`DISP-01`（[#461][issue-461]）を`3V3` pinにつないだ構成である。両Issueが認めた接続で、外部電源・段階Cへ広げない。
-- `3V3` pinと周辺module3点のrailの間に`MEAS-01`を入れ、両端の電圧を`DT830B`で読む。配線替えの後、通電の前に配線を確かめ、人間が監視する。
-- MSP2807の電流の上限（`HW-TBD-024`）と`U2`の短絡保護（`HW-TBD-023`(c)）が分からないことは、この測定を止めない。**読みを、`U2`の出力の全体が`3V3 pinの限界（2026-12-06）`の内側にある根拠にしない**（[#982](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/982)）。
-- **電流は、`U2`の出力の全体を判定できるまで、数値で止めない。**読みは記録するだけで、合格にも停止にも使わない。判定できるようになった後は、全体が上限（限界の節）に達した時点で中止する。boardのmoduleの外の負荷で全体が上限を超える場合と、読みの確度が無いことは、限界の節の`所有者の承認`に入っておらず、電流では検出もできない。
-- **電圧で止める：**`3V3` railが許容電圧範囲（下の`3.3 V railの許容電圧範囲`）を外れたら、電流の読みによらず中止する。
-- **その他で止める：**ESP32のbrownout・reset、LCDの表示異常、regulator周辺の発熱で中止する。
-- 止めるときは、USB cableをhost側から抜く。手を掛けられる状態で行い、無人で続けない。**人の監視は保護ではない。**
-- 2026-10-01に実施した（[EXP-019][experiment-log-720f407-exp-019]）。backlight点灯・描画・I2Cを続けた定常電流は得ていない。
+周辺module3点の3.3 V側の合計の電流は、2026-10-01に測った（[EXP-019][experiment-log-720f407-exp-019]）。backlight点灯・描画・I2Cを続けた定常電流は得ていない。
 
 ### `3V3` pinの限界（2026-12-06）
 
@@ -103,7 +92,7 @@ M-12001（5 V／3 A、単一入力）
 
 ### 3.3 V railの許容電圧範囲
 
-**3.234–3.366 V**とする。暫定の設計判断で、保証値ではない（`HW-TBD-025`(a)）。**IC単体の動作範囲を、moduleに入れてよい電圧として使わない**（board上のregulatorやlevel shiftで変わるため）。
+**3.234–3.366 V**とする。暫定の設計判断で、保証値ではない（`HW-TBD-025`(a)）。**IC単体の動作範囲を、moduleに入れてよい電圧として使わない**（board上のregulatorやlevel shiftで変わるため）。テスターで読んだ`3V3` railの電圧が3.366 Vを上回ったら、直ちに給電を止める。
 
 | 対象 | 入れてよい電圧 | 根拠 |
 |---|---|---|
@@ -206,7 +195,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 6. [人間] (7)と、その下の受け入れを確認する。GPIO18・23を駆動するimageが入っている記録が無ければ始めない。
 7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。書き込みを始められないか失敗したら、USB cableを抜く。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
 8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／`display_driver_new_failed`か`touch_device_new_failed`のlogが出た／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ない。故障のとき、`TSD`（typ 150 ℃）まで約9 ℃しかない。
-9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)（手順8の2つのlogを除く）、(c)の背景、`i2c_driver_new_failed`の失敗で後が出ないのは停止条件にせず、未達として記録する。出そろったら給電を止める。
+9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)の失敗（手順8の2つのlogを除く）で(b)(c)が、(c)の背景の失敗で(c)が、`i2c_driver_new_failed`で(d)が出ないのは停止条件にせず、未達として記録する。これらは待たず、残りが、失敗のlogを含めて出そろったら給電を止める。
 10. [人間] `VCC`–`GND`間の抵抗を測り直し、手順2の値と比べる。低いまま動かなければ再開しない。
 11. [AI] 結果をその試験のIssueへ記録する。測った値はその値の正本へ書く。
 
@@ -602,7 +591,7 @@ Arduino Uno R3（`ATMEGA328P-PU`）の値である。資料は、[`DS40002061B`]
 
 ##### DT830Bを電流測定に使うときの制約（2026-08-21）
 
-- **`DT830B`の電流端子は使わない。**今の接続の測り直し・servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）・段階Cの電流は、`MEAS-01`（0.1 Ω）の両端の電圧を電圧rangeで読んで求める。測定器は買い足さない（所有者の決定、2026-09-28。[#3][issue-3]、[#488][issue-488]）。端子の上限は[hardware-bom.md](hardware-bom.md)の`MEAS-03`が持つ。
+- **`DT830B`の電流端子は使わない。**servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）・段階Cの電流は、`MEAS-01`（0.1 Ω）の両端の電圧を電圧rangeで読んで求める。測定器は買い足さない（所有者の決定、2026-09-28。[#3][issue-3]、[#488][issue-488]）。端子の上限は[hardware-bom.md](hardware-bom.md)の`MEAS-03`が持つ。
 - **読みを、しきい値との照合に使わない。**range別の確度が資料に無く、読みが下回っても、実際の電流が下回る証明にならない。`3V3` pinの測定では、board自身とGPIOの分の上界が無い間、確度が取れても使わない。確度が無いことを、結果と一緒に記録する。
 - `MEAS-01`は、breadboardに挿して使う間、±5 %、±300 ppm/℃で扱い、校正しない。はんだ付けすると±(2 %＋0.05 Ω)変わりうるので、この扱いを当てない。
 - 5 V railの電圧は20 Vのrangeで読む。読みの不確かさは**少なくとも**10 mV（最小の単位）で、確度ではない。本体と取扱説明書で上限の電圧が違うので、低い方の600 Vを上限とする。
@@ -721,13 +710,11 @@ ESP32のADC loggingの要件である。
 
 | 量 | 測定点 |
 |---|---|
-| 今の接続の測り直し | `3V3` pinと周辺module3点のrailの間（`今の接続のまま電流を測る`） |
 | 段階Cの合計 | `TBD`（[#809][issue-809]）。`MEAS-01`を5 Vの往路に入れる前提で、基板の`R20`とは別の1本を使う。`J5`の手前を選ぶと、測る部品とその接続は`PROT-OC-01`の保護の外になる（評価は#809） |
 
 **段階Cの電流の読みは、合否に使わない。**手持ちの測定器に、読みの確かさを資料の値で示せる物が無い。
 
 [issue-488]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488
-[issue-445]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445
 [issue-461]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461
 [experiment-log-720f407-exp-019]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧
 [umw-ic-a5e0c99c]: https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf
