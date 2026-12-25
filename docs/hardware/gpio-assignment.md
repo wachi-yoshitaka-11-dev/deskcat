@@ -2,7 +2,7 @@
 
 > 正本とする情報: ESP32 boardのpin割り当て
 
-GPIO割り当ての完了と、実機接続・サーボ出力の許可は別の判断である。残る`TBD`は、`DISP-01`のlogic IOの電圧と信号の線を`HW-TBD-043`が、UARTの回り込みを`HW-TBD-036`が持つ（[台帳](tbd-register.md)）。
+GPIO割り当ての完了と、実機接続・サーボ出力の許可は別の判断である。残る`TBD`は、`ADC-5V`の分圧を`HW-TBD-008`が、`DISP-01`のlogic IOの電圧と信号の線を`HW-TBD-043`が、UARTの回り込みを`HW-TBD-036`が持つ（[台帳](tbd-register.md)）。
 サーボ出力の有効化は[専用gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)に従う。
 Firmwareのpin定数は、この文書と同期させる。
 
@@ -237,12 +237,12 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 - [x] UART flashingとboot logを引き続き利用できる（GPIO1/3を変更していない）
 - [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用）
 - [x] ADC測定pinを予約済みで、ADC2をWi-Fi併用下で使っていない（GPIO32/33/36はすべてADC1）
-- [x] 5 Vと3.3 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2、2026-09-07に実装。今の板で入っていることは確かめていない（`ADC-5V`の行）。抵抗の個別実測は、しないと人間と合意した。通電しての起動時電圧の検証はこの項目の対象外）
+- [ ] 5 Vと3.3 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2。**`ADC-5V`の`R11`・`R12`が今の板に入っていることを、USBを挿す前の目視で記録するまで未達である。**抵抗の個別実測は、しないと人間と合意した。通電しての起動時電圧の検証はこの項目の対象外）
 - [x] 共有SPI上の各deviceに個別CSがある（LCD: GPIO22、Touch: GPIO21）
 - [x] I2C deviceのaddressが一意、または明示的な対策がある（[I2C addressの選択](#i2c-addressの選択)）
 - [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録。`Cb`は測っておらず、実効抵抗が規定の範囲内とは主張しない）
-- [x] ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読んだ。`EXP-052`。I2Cの2本から5V rail・GND・`3V3`への短絡は読んでおらず、2つのmoduleが応答したことで、強い短絡は無いと見た。`DISP-01`の信号の線は`HW-TBD-043`が持つ）
+- [x] ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読んだ。`EXP-052`。`DISP-01`の信号の線は`HW-TBD-043`が持つ）
 - [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た。`EXP-011`。達成の取り消しではないが、次の2点が残る。(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である（`EXP-011`はLCD／touch panelを接続せずに行った））
 - [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た。
   2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値（`HW-TBD-026`）にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
@@ -260,7 +260,7 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 | 測定項目 | 測定点 | 計器・レンジ | 判定基準 |
 |---|---|---|---|
 | module電源pinの独立性 | 各moduleの電源pin（`DISP-01`の`VCC`、`ACCEL-01`の`Vs`／`VDD`、`ENV-01`の`VDD`）⇔ ESP32の`3V3` pin | DT830B、2000 Ωレンジ | **2 kΩ未満の値として読めること。5V rail・他の独立電源へは2 kΩ未満の導通が無いこと** |
-| pin header対応 | I2Cの2本。`DISP-01`は測らず、下の項目2の目視で照らす | 同上 | **moduleのheader pinと対応するGPIO pinの間が、2 kΩ未満の値として読めること。次に配線を変えたときは、通電の前に、この2本から5V rail・GND・`3V3`へ、2 kΩ未満の導通が無いことも読む。**ほかの線どうしの短絡は測らない。動きに出ない弱い短絡は、見つけられないまま残る |
+| pin header対応 | I2Cの2本。`DISP-01`は測らず、下の項目2の目視で照らす | 同上 | **moduleのheader pinと対応するGPIO pinの間が、2 kΩ未満の値として読めること。**短絡はこの項目で見ない（下の項目6） |
 
 - 閾値を2 kΩ未満に置くのは、pull-upを経由する経路（最小で約2.42 kΩ）を、数十Ωの桁の直結と分けるためである。**buzzer（導通音）単独では判定しない。**
 - **意図したGPIOへ直結していることの証明にはならない。**直結の同一性を要求する場合はパターン追跡が要る。受動的な抵抗経路の影響も、この項目では確認しない。
@@ -278,8 +278,10 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 | 3 | `DISP-01`限定 | 逆極性・電圧違いpinの確認 | `VCC`が3.3 V系統以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pinへ電源ラインが誤配線されていないことを、上記1・2の結果と照らして確認する | すべて一致すること。**1本でもずれがあれば通電しない** |
 | 4 | `DISP-01`限定 | 給電経路の重複確認 | `VCC`が単一の給電源だけから受電し、複数の電源（USBの5V、`3V3` pin、外部3.3V電源）が同時に到達しないことを確認する。給電元は、ESP32の`3V3` pinである（[power-budget.md](power-budget.md)の`DISP-01`追加接続のbring-upの手順） | 単一経路であること |
 | 5 | `ACCEL-01`／`ENV-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のADXL345の`pin列`とBME280の`pin配列`（`SDI`＝SDA相当、`SCK`＝SCL相当。この行には行単位の出所が無い）へ1本ずつ照らす。`SDA`／`SCL`の4本は`信号inventory`の各行とも照らす | 配線した各pinが表と一致すること。次の3つは未配線ではない。**(a) `SDO`は両方とも`GND`へ配線する**（firmwareのaddress `0x53`／`0x76`の前提）。**(b) ADXL345の`CS`は、I2Cモード選択のためheaderの`VDD`へ配線する**（IC側の`VDD I/O`への直結かは未確認）。**(c) BME280の`CSB`は、I2Cモード選択のため`VDD`へ配線する**（`J3`のはんだジャンパ。状態は同文書の`J3をはんだ付けした（2026-09-07）`節）。`INT1`／`INT2`は、割り込みを使わない段階では両方とも未配線でよい。項目1が拾うのは`VDD`–`GND`間の短絡だけで、未接合や`CSB`以外の隣接pinへの流れは拾わない |
-| 6 | `ACCEL-01`／`ENV-01`限定 | 逆極性・電圧違いpinの確認 | `VDD`／`Vs`が3.3 V系統（ESP32の`3V3` pin）以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pin（`SDA`／`SCL`相当を含む）へ電源ラインが誤配線されていないことを、上記1・5の結果と照らして確認する | すべて一致すること。**1本でもずれがあれば通電しない** |
+| 6 | `ACCEL-01`／`ENV-01`限定 | 逆極性・電圧違いpinの確認 | `VDD`／`Vs`が3.3 V系統（ESP32の`3V3` pin）以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pin（`SDA`／`SCL`相当を含む）へ電源ラインが誤配線されていないことを、上記1・5の結果と照らして確認する。I2Cの配線を変えたときは、`SDA`・`SCL`から5V rail・GND・`3V3`への導通も、DT830Bの2000 Ωレンジで読む | すべて一致し、読んだ導通が2 kΩ未満でないこと。**1本でもずれがあれば通電しない** |
 | 7 | `ACCEL-01`／`ENV-01`限定 | 給電経路の重複確認 | `VDD`／`Vs`が単一の給電源（この2点に限りESP32の`3V3` pin。[#445][issue-445]の2026-09-22承認）だけから受電し、複数の電源（USBの5V、外部3.3V電源等）が同時に到達しないことを確認する | 単一経路であること |
+
+**限界：**今の板では、項目6のI2Cの導通を読まないことにした。2つのmoduleが応答したことは、弱い短絡が無い根拠にならない。ほかの線どうしの短絡も測らない。動きに出ない弱い短絡と、穴の中の接触の不良は、見つけられないまま残る。
 
 **実施者はいずれも人間である。**AIはcommandとchecklistを準備するだけである（[Hardware Safety Policy](../governance/hardware-safety-policy.md#7-人間の監視が必要な操作)）。結果はその試験のIssueへ記録する（この文書には実測値を書かない）。
 
@@ -300,7 +302,14 @@ GNDを共通にしたときのPC–Pi間の電流経路は確認していない�
 - `PENIRQ`のLowの保証（`0.35×VCC`）は、ESP32の`VIL`の上限（`0.25×VDD`）より高い。
 - `VCC`直結だと、`VDDI`が資料の範囲の上限3.3 Vを超えうる。
 
-閉じる条件は[`HW-TBD-043`](tbd-register.md)が持つ。
+[`HW-TBD-043`](tbd-register.md)の(1)は、次の測定で差が値の内にあり、上の`PENIRQ`・`VDDI`と、touchを読むbuildの扱いが決まったときに閉じる。
+
+| 測定 | 条件 |
+|---|---|
+| 点 | ESP32の`3V3`と`T_IRQ`の間の電圧。`T_IRQ`は、[回路図](https://www.lcdwiki.com/res/MSP2807/MSP2807-2.8-SPI.pdf)では`R4`（10 kΩ）で`U1`の出力`VCC3.3`につながる（現物と同じ版かは未確認）。`VCC`の端子では、降下が見えないので測らない |
+| 負荷 | backlightを点けて描画している間 |
+| 値 | 差が0.2 V以内。入力の上限の0.3 Vと、`VOH`minが`VIH`minに足りる差`0.0625×VDD`（約0.20〜0.21 V）の小さい方から置いた値で、資料に書いてある値ではない |
+| 範囲 | touchを読まないbuildだけ。変換の間は`T_IRQ`がLowになり、この方法では測れない |
 
 [experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
 [wiring-table]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
