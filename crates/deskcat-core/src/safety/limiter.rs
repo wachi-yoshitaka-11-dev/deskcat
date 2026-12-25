@@ -27,7 +27,7 @@
 //!
 //! 動いている間、休みの間、画面から手が離れるのを待つ間の占有（[`Rejection::Busy`]）、時間の上限、指令1回の変化の合計は
 //! [`crate::safety::ServoRunner`]が、`speed`と`repeat`の上限は[`crate::safety::PlayLimits`]が見る。
-//! [`Limiter::admit`]はどれも見ない。秒あたりの受理数（`HW-TBD-020`）は、まだどこも見ない。
+//! [`Limiter::admit`]はどれも見ない。
 //!
 //! # clampとrejectの分かれ目は推論である
 //!
