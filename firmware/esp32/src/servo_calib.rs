@@ -16,7 +16,7 @@
 //!
 //! # touch（`XPT2046`）
 //!
-//! 起動のたびに、`GO18`を待つ前に`crate::touch::IdleTouch`を作り、`TOUCH-CS`をHighに保つ。
+//! 起動のたびに、`GO18`を待つ前に、LCDへ行く線を使わない向きに保ってから（[`hold_lcd_lines_idle`]）、`crate::touch::IdleTouch`を作り、`TOUCH-CS`をHighに保つ。
 //! 失敗しても`touch_device_new_failed`のlogを出して続ける。`GO18`は止めないので、人がlogを見て、servo電源を入れずにUSBを抜く
 //! （`docs/hardware/servo-safety-limits.md`の段3の`各通電の前に真であること`）。
 //!
@@ -92,6 +92,7 @@ use deskcat_core::safety::{
     LimitsError, MotionCatalog, MotionRequest, PositionRange, Rejection, ServoLimits,
 };
 use esp_idf_svc::hal::delay::FreeRtos;
+use esp_idf_svc::hal::gpio::{Input, InputPin, Output, OutputPin, PinDriver, Pull};
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::hal::spi::{config::DriverConfig, SpiDriver};
 use esp_idf_svc::hal::task::watchdog::WatchdogSubscription;
@@ -281,7 +282,15 @@ pub fn run() -> ! {
     // **ここまでGPIO27を設定しない**（`GO18`の入力を受けるまで、`Sg90::new`を呼ばない）。
     let peripherals = Peripherals::take().expect("Peripherals::take must succeed exactly once");
     // `run`は戻らないので、`TOUCH-CS`のHighは再起動まで保たれる。pinは`docs/hardware/gpio-assignment.md`の`信号inventory`に従う
-    // （`LCD-SCLK`=18、`LCD-MOSI`=23、`LCD-MISO`=19、`TOUCH-CS`=21）。`LCD-CS`（GPIO22）は触らず、外部pull-upのHighに任せる。
+    // （`LCD-SCLK`=18、`LCD-MOSI`=23、`LCD-MISO`=19、`TOUCH-CS`=21）。
+    // LCDへ行く残りの4本は、SPIを始める前に決める。
+    let _lcd_lines = hold_lcd_lines_idle(
+        peripherals.pins.gpio22,
+        peripherals.pins.gpio16,
+        peripherals.pins.gpio17,
+        peripherals.pins.gpio4,
+    )
+    .inspect_err(|err| log::error!("touch_device_new_failed stage=lcd_lines error={err}"));
     let _touch = SpiDriver::new(
         peripherals.spi3,
         peripherals.pins.gpio18,
@@ -361,6 +370,38 @@ pub fn run() -> ! {
         accel_log.stop();
     }
     ended(&console, Some(held), Some(&mut wdt))
+}
+
+/// [`hold_lcd_lines_idle`]が持ち続けるpin。前は`LCD-CS`・`LCD-RST`、後ろは`LCD-DC`・`LCD-BL`。
+type HeldLcdLines = (
+    [PinDriver<'static, Input>; 2],
+    [PinDriver<'static, Output>; 2],
+);
+
+/// LCDを使わないこのbuildで、LCDへ行く`LCD-CS`・`LCD-RST`をHighに、`LCD-DC`・`LCD-BL`をLowに保つ。
+///
+/// `LCD-DC`は外部pullが無く、何もしないと、LCDを挿したままの構成で`ILI9341`の入力が浮き続ける。
+///
+/// **`LCD-CS`と`LCD-RST`は出力にせず、入力と内部pull-upにする。**`PinDriver`は出力にした後でしかHighにできず、
+/// 出力にした瞬間にLowが出る（`docs/hardware/gpio-assignment.md`の`LCD-CS`行は、出力にする前にinactiveにすると決めている）。
+///
+/// 返り値をdropするとこの保持が外れるので、`run`が持ち続ける。
+fn hold_lcd_lines_idle(
+    cs: impl InputPin + 'static,
+    rst: impl InputPin + 'static,
+    dc: impl OutputPin + 'static,
+    bl: impl OutputPin + 'static,
+) -> Result<HeldLcdLines, EspError> {
+    let pulled_up = [
+        PinDriver::input(cs, Pull::Up)?,
+        PinDriver::input(rst, Pull::Up)?,
+    ];
+    let mut low = [PinDriver::output(dc)?, PinDriver::output(bl)?];
+    for line in &mut low {
+        line.set_low()?;
+    }
+    log::info!("lcd_lines_idle cs=22_pull_up rst=16_pull_up dc=17_low bl=4_low");
+    Ok((pulled_up, low))
 }
 
 /// task watchdogを餌付けする。失敗は握りつぶさずlogへ出す。
