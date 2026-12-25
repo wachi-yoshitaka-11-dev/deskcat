@@ -137,20 +137,24 @@ HELP_OPTIONS = ("--help", "-h")
 # `GIT_`で始まる変数の代入の語。どの変数か、どのgitに掛かるかは見ない。
 GIT_VARIABLE = re.compile(r"(?<!\w)GIT_\w+\+?=")
 
+# `_plan`が見るsubcommand。
+CHECKED_SUBCOMMANDS = ("reset", "clean", "switch", "checkout", "restore")
+
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
 WHOLE_TREE = ()
 
 
-def _ask(reason):
+def _ask(reason, decision="ask"):
     """PreToolUse hookとして、人間へ許可を求めて終了する。
 
-    **`deny`ではない。**理由はmodule docstringが持つ。
+    **破棄は`deny`にしない。**理由はmodule docstringが持つ。`deny`を渡すのは、
+    引数を字句で決められず、書き直させるときだけである（#977）。
     """
     json.dump(
         {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
-                "permissionDecision": "ask",
+                "permissionDecision": decision,
                 "permissionDecisionReason": reason,
             }
         },
@@ -445,6 +449,10 @@ def main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
+    # 引数がどこまでかを字句で決められなければ、treeの状態を見る前に止めて書き直させる（#977）。
+    reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+    if reason:
+        _ask(reason, "deny")
     moved = command_line.changes_directory(command)
     assigned = GIT_VARIABLE.search(command) is not None
     for args in command_line.invocations(command, "git"):

@@ -290,10 +290,10 @@ gh pr view <N> --json headRefOid --jq .headRefOid
 
 ### Merge方式
 
-`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、別のshellを通す形、fileから読ませたquery、GitHubの画面からのmergeには出ず、必ず人に届くとは確かめていない。画面を避けるために、これらの経路を使わない。
+`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、下の形の`develop`へのmerge（版ごとに所有者が承認するpathを除く）、別のshellを通す形、GitHubの画面などには出ない。画面を避ける経路を使わない。
 
 ```bash
-gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
+gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <絶対path> --match-head-commit <headの40桁のSHA>
 ```
 
 - `--subject`・`--body-file`・`--match-head-commit`は省かない。短いoptionは1つずつ分け、`-`で始まる件名は`--subject=-ab`とし、`-R`はsubcommandの後ろに置く。

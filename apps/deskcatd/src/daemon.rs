@@ -30,7 +30,7 @@
 //! | linkが切れた、または致命的なI/O errorで`Session`が停止した | 75 | 上の「linkの断は扱わない」 |
 //! | 覚えたESP32の`sid`と違う`sid`を見た（`boot`、ACK、`status`、event） | 75 | 仕様の「ESP32が再起動した場合」。ESP32が再起動した |
 //! | Piの`hello`が`stale_session`で拒否された | 75 | 仕様の「Session IDが必要な理由」。`sid`の衝突。processの再起動で選び直す |
-//! | `hello`の同じ`(sid, id)`の再送（`rate_limited`の拒否の後、またはACKが無いとき）の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | 仕様の「`hello`」。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
+//! | `hello`の同じ`(sid, id)`の再送（`rate_limited`の拒否の後、またはACKが無いとき）の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | 仕様の「Session IDが必要な理由」。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
 //! | 通常command（`get_status`、`set_expression`、`show_text`、`ping`）が`stale_session`で拒否された | 75 | 仕様の「Piが再起動した場合」。ESP32がPiの`sid`を知らない（下の「`stale_session`」） |
 //! | `get_status`が無応答で取り下げられた連続の回数が上限（[`STATUS_RETRY_LIMIT`]）を超えた | 75 | 下の「応答が無いとき」 |
 //! | `Session`が停止した（`id`空間の枯渇） | 75 | 仕様の「Envelope」。新しいsessionが要る。再起動が復帰の経路である |
@@ -54,19 +54,19 @@
 //! |---|---|---|---|
 //! | `ok` | 確立を確かめた。stateを取り直す（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」の手順6） | `status`を待つ。**待ちにtimeoutを持たない**（仕様の「`get_status`」）。`status`がまだ要るあいだ、ACK timeoutと同じ間隔で、新しい`id`の`get_status`を送る（仕様の「`get_status`」が許す。上限は置かない） | 反映済みとする |
 //! | `stale_session` | 終了75。`sid`の衝突（仕様の「Session IDが必要な理由」） | 終了75（下記。仕様の「Piが再起動した場合」） | 終了75（下記。仕様の「Piが再起動した場合」） |
-//! | `rate_limited` | cooldownの後、**同じ`(sid, id)`**で再送。[`HELLO_RETRY_LIMIT`]の後は終了75（仕様の「`hello`」の拒否code表） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
+//! | `rate_limited` | cooldownの後、**同じ`(sid, id)`**で再送。[`HELLO_RETRY_LIMIT`]の後は終了75（仕様の「Session IDが必要な理由」） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
 //! | `busy` | 終了1（仕様が`hello`の再送を定めない） | cooldownの後、新しい`id`で再要求（上限は置かない。仕様の「Error code」「待てば受け付けられる」） | cooldownの後、新しい`id`で再送（仕様の「Error code」「待てば受け付けられる」）。`rate_limited`と同じ`TRANSIENT_RETRY_LIMIT`（3つのcodeで共有）の後は停止 |
 //! | `duplicate_expired` | 終了1 | cooldownの後、新しい`id`で再要求（結果が不明なだけで、状態を読むだけのcommand。仕様の「`get_status`」） | cooldownの後、新しい`id`で再送。結果が不明なだけで、idempotent（仕様の「Retryとduplicate処理」）。上と同じ上限の後は停止 |
 //! | `invalid_payload` | 終了1（仕様の「`hello`」の拒否code表。終端で、同じ`sid`のままcommandを送らない）。再起動すれば新しい`sid`の`startup`になる（仕様の「Envelope」） | 終了1（決まった拒否。繰り返しても結果は変わらない） | 停止。内容の拒否 |
 //! | `unsupported_version`、`unknown_type`、`invalid_envelope`、`out_of_range`、`line_too_long`、`hardware_unavailable` | 終了1（`unsupported_version`は仕様の「`hello`」が終端。他は再評価しても変わらない拒否） | 終了1（同上） | 停止。`hardware_unavailable`は待てば直るとは限らない（仕様の「Error code」）。`unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。応答なしの行を参照 |
 //! | `code`が無い拒否 | 終了1 | 終了1（仕様は`code`を必須とする。違反は安全側に倒す） | 停止（仕様は`code`を必須とする。違反は安全側に倒す） |
-//! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。`rate_limited`と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「`hello`」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
+//! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。`rate_limited`と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「Session IDが必要な理由」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
 //!
 //! `get_status`の再要求が新しい`id`なのは、状態を読むだけで二重実行の問題が無いため（仕様の「`get_status`」）。
 //! `set_expression`の再送が新しい`id`なのは、通常commandの`rate_limited`は最終的な拒否であり、改めて要求する
 //! 場合は新しい`id`を使うため（仕様の「Retryとduplicate処理」）。`hello`の`rate_limited`の再送とACKが無いときの再送だけが、同じ`(sid, id)`を扱う。
 //!
-//! # `ping`（生きている印。`PROTO-TBD-010`の案）
+//! # `ping`（生きている印）
 //!
 //! ESP32は、現在のPi sessionのdecodeできたframeを受けるたびに通信の生存を記録する（仕様の「`ping`」）。Piは、
 //! 最後にframeを書き出してから[`PING_INTERVAL_MS`]（1000 ms。EXP-066）が空いたら`ping`を1つ送る。**間隔が`None`なら送らない**
@@ -127,14 +127,13 @@
 //! protocolも認証を持たない。`sid`の一致は**sessionの新しさ**であって、認可ではない。
 //! このprocessがeventから起こすのは表情の変更と、サーボを動かす`play_motion`である。**サーボを動かす
 //! 経路は繋いだが、[`crate::motion::MOTION_CONFIG`]が`None`の間は送らない**（`PROTO-TBD-008`が未確定である。
-//! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。繰り返し届くeventは、
+//! `Some`にする前に満たす条件は[`crate::motion`]の「値を入れる前に」にある）。**サーボの安全は、送り手を信じずに
+//! ESP32の制限で守る。**繰り返し届くeventは、
 //! [`crate::domain::Mind`]の同種eventの抑制と、`set_expression`を同時に1件しか応答待ちにしない
 //! こと（[`crate::expression_sync`]）の2段で抑える。**eventには`(sid, id)`のduplicate判定を
 //! 適用しない。**
-//! **eventに特権的な動作（サーボ、電源、設定の変更）を繋ぐ前に（サーボは、送り始める前。
-//! `MOTION_CONFIG`を`Some`にする前）、送り手の認証の境界と、
-//! 繰り返し届くeventの扱いを決めること。**サーボは[`crate::motion`]の「値を入れる前に」が
-//! この条件を持つ。
+//! **サーボのほかの特権的な動作（電源、設定の変更）をeventに繋ぐ前と、network越しに首振りを頼む口を足す前に、
+//! 送り手の認証の境界と、繰り返し届くeventの扱いを決め直すこと。**
 //!
 
 use crate::domain::Output as CompanionOutput;
@@ -164,13 +163,13 @@ pub const STATUS_RETRY_LIMIT: u32 = 3;
 
 /// `hello`が`rate_limited`で拒否されてから、同じ`(sid, id)`で再送してよい回数。**暫定値。**
 ///
-/// 仕様の「`hello`」は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。ACKが無いときの再送も同じ予算を使う。
+/// 仕様の「Session IDが必要な理由」は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。ACKが無いときの再送も同じ予算を使う。
 pub const HELLO_RETRY_LIMIT: u32 = 3;
 
 /// `ping`（仕様の「`ping`」）を送る間隔（ms）。**`None`の間は`ping`を送らない。**
 ///
 /// 1000 msは、EXP-066で到着の間隔を測った条件（Piが1000 msごとに送る）と同じ値である。別の間隔の分布は測っていない。
-/// ESP32の`loss timeout`（7000 ms、`HW-TBD-017`）より十分短い（`PROTO-TBD-010`）。値はこの1か所だけが持つ。
+/// ESP32の`loss timeout`（7000 ms、`HW-TBD-017`）より十分短い。値はこの1か所だけが持つ。
 /// 最後に送ったframe（`ping`に限らない）からこの間隔が空いたら、`ping`を1つ送る。
 pub const PING_INTERVAL_MS: Option<NonZeroU64> = NonZeroU64::new(1_000);
 
@@ -276,6 +275,12 @@ pub struct DaemonCounters {
     pub motions_not_sent: u64,
     /// 送信queueへ入れた`play_motion`。
     pub motions_sent: u64,
+    /// `play_motion`の受理ACK。動いたことは示さない（仕様の「`play_motion`」）。
+    pub motions_accepted: u64,
+    /// 拒否された`play_motion`（`stale_session`を含む）。codeは`serial`がlogへ残す。
+    pub motions_rejected: u64,
+    /// ACKが無いまま取り下げた`play_motion`。動いたかは不明で、送り直さない。
+    pub motions_no_response: u64,
     /// 送信queueへ入れた`ping`（再送を除く）。間隔が`None`の間は0のまま。
     pub ping_sent: u64,
     /// 拒否された`ping`。再送も終了もせず、次の間隔の`ping`に任せる。
@@ -796,6 +801,24 @@ impl Daemon {
                 // 受理された。印はESP32が受け取った時点で成立している。
                 _ => {}
             },
+            // 拒否のcodeは、`serial`がlogへ残している。
+            OutstandingKind::PlayMotion => match disposition(Request::PlayMotion, answer) {
+                Disposition::Proceed => self.counters.motions_accepted += 1,
+                Disposition::ExitStale => {
+                    self.counters.motions_rejected += 1;
+                    self.exit_stale("play_motion");
+                }
+                _ => {
+                    self.counters.motions_rejected += 1;
+                    // `busy`は最終の拒否で、後から動かない（仕様の「`play_motion`」）。ほかのcodeは、撫で続けても
+                    // 繰り返すとは限らないので、動いたものとして数える（無視が長くなる側）。
+                    if ack.code == Some(ErrorCode::Busy)
+                        && let Some(link) = &mut self.companion
+                    {
+                        link.companion.note_neck_refused(ack.reply_to);
+                    }
+                }
+            },
         }
     }
 
@@ -834,7 +857,7 @@ impl Daemon {
         }
     }
 
-    /// `rate_limited`で拒否された`hello`を、cooldownの後に同じ`(sid, id)`で再送する（仕様の「`hello`」）。
+    /// `rate_limited`で拒否された`hello`を、cooldownの後に同じ`(sid, id)`で再送する（仕様の「Session IDが必要な理由」）。
     fn retry_hello(&mut self, now_ms: u64) {
         let Some((id, message)) = self.hello_msg.clone() else {
             return;
@@ -1062,6 +1085,16 @@ impl Daemon {
                         self.counters.ping_no_response += 1;
                         log::warn!("pingに応答が無い。次の間隔で送る: id={id}");
                     }
+                    OutstandingKind::PlayMotion => {
+                        debug_assert_eq!(
+                            disposition(Request::PlayMotion, Answer::NoResponse),
+                            Disposition::NoResend
+                        );
+                        self.counters.motions_no_response += 1;
+                        log::warn!(
+                            "play_motionに応答が無い。動いたかは不明で、送り直さない: id={id}"
+                        );
+                    }
                     OutstandingKind::ShowText if self.speech_in_flight == Some(*id) => {
                         self.speech_in_flight = None;
                         self.speech_disabled = true;
@@ -1166,7 +1199,7 @@ impl Daemon {
         }
     }
 
-    /// 値が決まっているときだけ、意図を`play_motion`にして1回送る。**追跡も再送もしない**（module `motion`の範囲）。
+    /// 値が決まっているときだけ、意図を`play_motion`にして1回送る。ACKは相関するが、**再送しない**（[`crate::motion`]の「断られたとき」）。
     fn send_motion(&mut self, now_ms: u64) {
         // 積んだ後に寝入った（同じ周の`tick_companion`、または送信queueが満杯で持ち越した間）なら送らない。
         if self.motion_pending.is_some() && self.companion_asleep() {
@@ -1195,12 +1228,14 @@ impl Daemon {
             log::error!("play_motionの送信前検査に失敗した。送らない: {err}");
             return;
         }
-        match self.session.send(message, now_ms) {
+        match self.session.send(message.clone(), now_ms) {
             Ok(id) => {
+                let tracked = self.peer.note_sent(id, message, now_ms);
+                debug_assert_eq!(tracked, Some(OutstandingKind::PlayMotion));
                 self.motion_pending = None;
                 self.counters.motions_sent += 1;
                 if let Some(link) = &mut self.companion {
-                    link.companion.note_neck_sent(Millis(now_ms));
+                    link.companion.note_neck_sent(id, Millis(now_ms));
                 }
                 log::info!("play_motion_queued id={id} intent={intent:?} pi_uptime_ms={now_ms}");
             }

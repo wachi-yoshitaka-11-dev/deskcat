@@ -17,7 +17,7 @@
 | HW-TBD-011 | P1 | サーボの速度／加速度制限 | 電流・動作試験 | Motion profile | [#18][i18] | Joint | 010によりBlocked |
 | HW-TBD-013 | P1 | 軽打／持ち上げしきい値 | サーボ動作を含む取得済みraw sample | 軽打／持ち上げ動作の受け入れ | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22) | Joint | 008によりBlocked |
 | HW-TBD-014 | P1 | 最終serial baudと最大line length | Pi／ESP32 transport test | Protocol v1の受け入れ | [#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802) | Joint | 候補値あり |
-| HW-TBD-017 | P0 | 通信断の検知方式（heartbeat source、loss timeout） | Protocol合意＋latency測定。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作)、[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | サーボの実機動作全般 | [#18][i18]、[#20][i20] | Joint | Open。**loss timeoutの値は7000 ms**（2026-11-21、[#20][i20]）。根拠と`ping`の間隔は[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)が持つ。見張りは`hello`によるPi sessionの確立から始める。残り：連続動作時間の上限（`HW-TBD-020`）を7000 msより短く決めること、値を入れたbuildの実機での確認（断と判定しないこと、Piを止めたらloss timeoutで断と判定すること。未実施）、heartbeat方式（`PROTO-TBD-010`。案のまま） |
+| HW-TBD-017 | P0 | 通信断の検知方式（heartbeat source、loss timeout） | Protocol合意＋latency測定。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作)、[protocol](../protocol/esp32-pi-protocol.md#57-ping) | サーボの実機動作全般 | [#18][i18]、[#20][i20] | Joint | Open。**loss timeoutの値は7000 ms**（2026-11-21、[#20][i20]）。根拠と`ping`の間隔は[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)が持つ。見張りは`hello`によるPi sessionの確立から始める。残り：連続動作時間の上限（`HW-TBD-020`）を7000 msより短く決めること、値を入れたbuildの実機での確認（断と判定しないこと、Piを止めたらloss timeoutで断と判定すること。未実施） |
 | HW-TBD-018 | P0 | 通信断時のfail-safe sequenceの選択と検証、および**recovery／reconnect動作**（断からの復帰時にサーボ出力を再有効化してよい条件と手順） | 監視下の機械試験（PWM断時の首の挙動、および復帰時の挙動）。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作) | #20、MVP受け入れ | [#18][i18] | Joint | 010、017、PROTO-TBD-013によりBlocked |
 | HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（PWM driver初期化前のGPIO state、開始mode、enableまでのdelay、Pi未接続時、reset後、driver故障検知時） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電 | [#801][i801] | Joint | 010、027によりBlocked。servoを駆動する製品buildで取る項目（開始mode以降）は、[#20][i20]の作業リスト3の窓で取る。**[サーボ出力を有効化してよい条件](servo-safety-limits.md#サーボ出力を有効化してよい条件)の行がすべて解決するまで製品build（`仮の値の製品build`を除く）でservoの出力を有効にしないため、どの承認の下で取るかは未決であり、#20で決める** |
 | HW-TBD-020 | P1 | 実行時のサーボ安全制御（採用する検知／予防手段、電流しきい値と判定時間、連続動作時間の上限、duty cycle窓と上限、検知時の物理動作、復帰条件、動きの後の休み、単一commandの最大変化量、command timeout） | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | 長時間動作とM6耐久試験 | [#18][i18]（連続動作時間、duty、休み、最大変化量）、[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)（検知・停止・復帰、fault event）、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)（通信の行） | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-011／012／013／014未解決によりBlocked |
@@ -170,9 +170,9 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|
 | 優先度／Owner | P0／Joint |
 | 不足している情報／判断 | **#514のLEDの回路・表示の実機での成立。**回路・部品・表示の意味と、未了の項目は[回路案](led-514-demo.md)が持つ |
-| 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信（`PROTO-TBD-010`）を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（[電源文書](power-budget.md)の`#514のLEDを追加する場合の差分`。計算で、実測の前の値）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（条件は[#525][i525]が持つ）。白が暗い場合は駆動回路を見直す |
+| 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（[電源文書](power-budget.md)の`#514のLEDを追加する場合の差分`。計算で、実測の前の値）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（条件は[#525][i525]が持つ）。白が暗い場合は駆動回路を見直す |
 | 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。用途と本数はユーザーが、抵抗の型番と回路は人間が承認した（2026-11-15、VM側のPMのセッション）。**色の割当てはAIの選定で、人間の承認はまだ無い** |
-| 対応Issue | [#20][i20]（Pi停止後の再接続と`PROTO-TBD-010`）、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)（撫で操作） |
+| 対応Issue | [#20][i20]（Pi停止後の再接続）、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)（撫で操作） |
 | 状態 | Open。通電は2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](../toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
 
 ## 対応Issue列
@@ -201,7 +201,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | このIDの正 | 対応するprotocol側ID | field単位の正 |
 |---|---|---|
 | HW-TBD-014 | PROTO-TBD-001、PROTO-TBD-002 | baudと最大line長の値はProtocol側。実機transport testの実施責任はこの台帳 |
-| HW-TBD-017 | PROTO-TBD-010 | heartbeat方式（何をheartbeatとするか）はProtocol側。loss timeoutの実測値はこの台帳 |
+| HW-TBD-017 | —（`PROTO-TBD-010`は解決済み） | heartbeat方式（何をheartbeatとするか）はProtocol側。loss timeoutの実測値はこの台帳 |
 | HW-TBD-018 | PROTO-TBD-013 | fail-safe sequenceの選択と機械試験、**recovery／reconnect動作（復帰時の物理的な再有効化条件と手順）**はこの台帳。Stale commandの拒否条件はProtocol側であり、復帰時にどのcommandを受理するかは`PROTO-TBD-013`が決める |
 | HW-TBD-019 | — | この台帳 |
 | HW-TBD-020 | PROTO-TBD-011、PROTO-TBD-012、PROTO-TBD-013、PROTO-TBD-014 | [下の表](#hw-tbd-020のfield単位の正)による |
@@ -246,7 +246,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | `hello`の再送回数の上限と、`rate_limited`の後のcooldown | PROTO-TBD-012（protocol負荷試験） | — |
 | fault eventの名前とpayload schema（3原因を区別） | PROTO-TBD-014 | — |
 
-- `HW-TBD-017`は、heartbeat方式とloss timeoutの両方が確定するまでcloseしない。
+- `HW-TBD-017`は、行の「残り」が済むまでcloseしない。
 - `HW-TBD-018`は、fail-safe sequenceとrecovery／reconnect動作の両方が確定するまでcloseしない。
 - `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-011`〜`014`がProtocolの未決定事項表からすべて削除されてRevision履歴に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
 - `HW-TBD-017`〜`020`の4つがすべてcloseしたら、[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)のモデル検査を見送った決定を見直す（決定は自動では反転しない）。

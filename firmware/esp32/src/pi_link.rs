@@ -337,7 +337,7 @@ impl PiLink {
     ) {
         let Frame { envelope, message } = frame;
         let (sid, id) = (envelope.sid, envelope.id);
-        // 仮置き：現在のPi sessionのframeを受信とみなす（heartbeatの方式はPROTO-TBD-010）。
+        // 現在のPi sessionの、decodeできたframeすべてを受信とみなす（仕様の「`ping`」）。
         // 見張りは`hello`でPi sessionが確立してから始まる（現在のPi `sid`があるのは確立の後だけである）。
         let noted_before_hello = self.pi.pi_sid() == Some(sid);
         if noted_before_hello {
