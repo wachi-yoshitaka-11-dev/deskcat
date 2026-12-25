@@ -38,17 +38,26 @@ use deskcat_core::safety::LimiterCounters;
 /// `deskcat_core::protocol::limits::MAX_STATE_NAME_BYTES`（16）に収まる。
 const UNKNOWN_STATE: &str = "unknown";
 
+/// 起動からの時刻を読む時計（[`Health::uptime_ms`]）。
+#[derive(Debug, Clone, Copy)]
+pub struct UptimeClock(Instant);
+
+impl UptimeClock {
+    /// 起動からの経過時間（milliseconds）。
+    pub fn now_ms(self) -> u64 {
+        u64::try_from(self.0.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+}
+
 /// Firmware task の health。
 pub struct Health {
     /// 起動時点。uptime の起点。
-    boot: Instant,
+    boot: UptimeClock,
     /// Heartbeat の連番。起動ごとに 0 から始まる。
     heartbeat_seq: u64,
     /// 期限を 1 周期以上過ぎた回数。
     ///
-    /// **Protocol counter ではない。**[`ProtocolCounters::rate_limited`] を流用しない。
-    /// 仕様の「`status`」は `rate_limited` を、servoの受理command数の超過と
-    /// 定めており、heartbeat の遅延はそれではない。
+    /// **Protocol counter ではない。**[`ProtocolCounters::rate_limited`] を流用しない（拒否の数ではないため）。
     overrun_ticks: u32,
     /// Snapshot の serialize に失敗した回数。**Protocol counter ではない。**
     snapshot_errors: u32,
@@ -81,7 +90,7 @@ impl Health {
     /// 起動時点を起点として作る。
     pub fn new(reset_reason: &'static str) -> Self {
         Self {
-            boot: Instant::now(),
+            boot: UptimeClock(Instant::now()),
             heartbeat_seq: 0,
             overrun_ticks: 0,
             snapshot_errors: 0,
@@ -112,8 +121,14 @@ impl Health {
     /// `Duration::as_millis()` は `u128` を返すので飽和させるが、飽和しても
     /// 単調性は崩れない。到達には `u64::MAX` ミリ秒（約 5.8 億年）を要する。
     pub fn uptime_ms(&self) -> u64 {
-        let elapsed = self.boot.elapsed().as_millis();
-        u64::try_from(elapsed).unwrap_or(u64::MAX)
+        self.boot.now_ms()
+    }
+
+    /// [`Health::uptime_ms`]と同じ時計。別のthreadへ渡すためである。
+    // 製品buildの`crate::servo_task`だけが使う。
+    #[cfg_attr(not(deskcat_product_mode), allow(dead_code))]
+    pub const fn clock(&self) -> UptimeClock {
+        self.boot
     }
 
     /// Heartbeat の連番を 1 つ進めて返す。

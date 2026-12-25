@@ -148,7 +148,7 @@ impl LimiterCounters {
         }
     }
 
-    /// rejectを、対応するwire error codeごとに数える。[`Rejection::Busy`]と[`Rejection::TouchUnavailable`]は数えない。
+    /// rejectを、対応するwire error codeごとに数える。`busy`と`hardware_unavailable`は数えない。
     pub fn record_rejection(&mut self, rejection: Rejection) {
         match rejection.code() {
             ErrorCode::Busy | ErrorCode::HardwareUnavailable => {}
