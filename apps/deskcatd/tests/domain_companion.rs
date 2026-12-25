@@ -152,10 +152,20 @@ fn shake_makes_dizzy_and_sways_the_neck() {
 fn shake_right_after_own_neck_motion_is_ignored() {
     let mut c = Companion::new(C, Millis(0));
     c.on_shake(Millis(10_000));
+    c.note_neck_sent(Millis(10_000));
     // 自分の首振りの振動を、揺れとして拾い直さない。
     assert_eq!(c.on_shake(Millis(11_999)), Output::NONE);
     assert_eq!(c.counters().ignored_shakes, 1);
     assert_eq!(c.on_shake(Millis(12_000)).neck, Some(NeckRequest::Sway));
+}
+
+#[test]
+fn a_neck_request_that_was_not_sent_does_not_hide_the_next_shake() {
+    let mut c = Companion::new(C, Millis(0));
+    c.on_shake(Millis(10_000));
+    // 送っていない首振りは振動を起こさない。`shake_cooldown_ms`（500 ms）だけが効く。
+    assert_eq!(c.on_shake(Millis(10_500)).neck, Some(NeckRequest::Sway));
+    assert_eq!(c.counters().ignored_shakes, 0);
 }
 
 #[test]
