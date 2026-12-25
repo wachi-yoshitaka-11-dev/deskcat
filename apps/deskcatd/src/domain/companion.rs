@@ -369,7 +369,8 @@ impl Companion {
 
     /// 首振りを送ったことを受け取る。ここから`motion_settle_ms`の間の揺れを無視する。
     ///
-    /// ESP32が断ったか、いつ動き始めたかは分からないので、送った首振りはすべて動きうるものとして扱う。
+    /// いつ動き始めたかは分からない。ESP32が断っても、前に送った首振りがまだ動いていることがある（`busy`）ので、
+    /// 送った首振りはすべて動きうるものとして扱い、取り消さない。
     pub const fn note_neck_sent(&mut self, now: Millis) {
         self.last_neck_sent_at = Some(now);
     }

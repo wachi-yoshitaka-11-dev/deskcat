@@ -17,18 +17,14 @@
 //!
 //! # 断られたとき
 //!
-//! `stale_session`のほかは、どのcodeで断られても（`hardware_unavailable`を含む）、processを終えず、送り直さず、次の意図は新しい`id`で送る。
-//! 1回の断りで以後の首振りをやめない。`tests/daemon.rs`の`a_rejected_play_motion_*`が固定する。
+//! `stale_session`なら、ほかのcommandと同じくprocessを終える。そのほかは、どのcodeで断られても（`hardware_unavailable`を含む）、
+//! ACKが無くても、processを終えず、送り直さず、次の意図は新しい`id`で送る。1回の断りで以後の首振りをやめない。
+//! 断られたcodeはlogに出る。`tests/daemon.rs`の`play_motion`のtestが固定する。
 //!
 //! # 値を入れる前に
 //!
 //! **[`MOTION_CONFIG`]を`Some`にする前に、次をすべて満たす。**
 //!
-//! - `Daemon`が`play_motion`のACKを扱う経路（拒否の分類、`stale_session`での終了）を足す。
-//!   **今は`play_motion`を追跡しないため、再送もしない。**
-//! - 送った`play_motion`への正常なACKは、今のままでは相関できず`UnmatchedAck`（仕様の「Acknowledgement」の本物の
-//!   不一致）に数えられる。ACKの相関と、counterの分類を直す。
-//! - 断られた理由のcodeを、logに出す（今は`UnmatchedAck`とだけ出る）。
 //! - 首振りの長さが決まったら、揺れを無視する時間（`domain`の`companion.rs`の`motion_settle_ms`）を見直す。
 //! - 特権的な動作（サーボ）を繋ぐ前の条件として、送り手の認証の境界と、繰り返し届くeventの扱いを
 //!   決める（`daemon`のmodule docの「認証の境界」）。

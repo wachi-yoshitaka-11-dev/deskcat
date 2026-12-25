@@ -481,7 +481,7 @@ impl MotionDiagnostic {
         }
     }
 
-    /// motionと切替用helloのACKはPeerSessionの追跡対象外なので、reply identityをここで照合する。
+    /// motionと切替用helloは`PeerSession`へ記録せずに送るので、reply identityをここで照合する。
     /// 対象のACKを消費した場合だけ`true`を返す。
     fn on_ack(
         &mut self,

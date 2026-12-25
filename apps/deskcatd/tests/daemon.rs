@@ -1665,11 +1665,63 @@ fn with_values_a_touch_sends_one_play_motion_built_from_them() {
     assert!(play_motions(&t.sent()).is_empty());
 }
 
+/// 受理のACKを相関し、本物の不一致（`unmatched_acks`）に数えない。
+#[test]
+fn an_accepted_play_motion_is_correlated() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let motion = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+
+    // 送ってからACK timeoutを1回過ぎた後に届いても、相関できる。
+    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
+    t.feed(ack(motion, AckStatus::Ok, None), ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 800), Step::Continue);
+
+    assert_eq!(d.counters().motions_accepted, 1);
+    assert_eq!(d.counters().motions_rejected, 0);
+    assert_eq!(d.peer_counters().unmatched_acks, 0);
+}
+
+/// ACKが無くても、送り直さず、終了もしない。
+#[test]
+fn an_unanswered_play_motion_is_never_resent() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    assert_eq!(play_motions(&sent).len(), 1);
+    let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 5);
+
+    for now in [200, 700, 1_300, 2_000] {
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        assert_eq!(play_motions(&t.sent()), [], "{now} ms");
+    }
+    assert_eq!(d.counters().motions_no_response, 1);
+}
+
+/// 相手がPiの`sid`を知らないので、ほかのcommandと同じく終了する。
+#[test]
+fn a_play_motion_rejected_with_stale_session_asks_for_a_restart() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let motion = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+    t.feed(rejected(motion, ErrorCode::StaleSession), ESP_SID, 5);
+
+    let step = run(&mut d, &mut t, 200);
+    assert_eq!(step, Step::Exit(ExitReason::StaleSession));
+    assert_eq!(step_code(step), EXIT_SESSION_REDO);
+}
+
 /// 断られても終了せず、次の撫でで新しい`id`の`play_motion`を送る。断られた要求は送り直さない。
 #[test]
 fn a_rejected_play_motion_neither_ends_the_process_nor_stops_later_motions() {
     for code in ErrorCode::ALL {
-        // `stale_session`での終了は、送り始める前に足す（`motion.rs`の「値を入れる前に」）。
+        // 終了する（`a_play_motion_rejected_with_stale_session_asks_for_a_restart`）。
         if code == ErrorCode::StaleSession {
             continue;
         }
@@ -1684,6 +1736,8 @@ fn a_rejected_play_motion_neither_ends_the_process_nor_stops_later_motions() {
         t.feed(rejected(first, code), ESP_SID, 6);
         assert_eq!(run(&mut d, &mut t, 200), Step::Continue, "{code:?}");
         assert!(play_motions(&t.sent()).is_empty(), "{code:?}: 送り直さない");
+        assert_eq!(d.counters().motions_rejected, 1, "{code:?}");
+        assert_eq!(d.peer_counters().unmatched_acks, 0, "{code:?}");
 
         t.feed(
             Message::HeadTouched(HeadTouched { duration_ms: 700 }),
@@ -1828,7 +1882,7 @@ fn a_shake_after_a_sent_motion_is_ignored_until_the_settle_time_ends() {
     assert_eq!(play_motions(&t.sent()).len(), 1);
 }
 
-/// 断られたことはPiに分からないので、首が動かなくても、送った首振りの分の揺れは無視する。
+/// 断られても、前に送った首振りがまだ動いていることがあるので、揺れを無視する時間を取り消さない。
 #[test]
 fn a_rejected_play_motion_still_hides_shakes_for_the_settle_time() {
     let settle_ms = CompanionConfig::MVP.motion_settle_ms;
