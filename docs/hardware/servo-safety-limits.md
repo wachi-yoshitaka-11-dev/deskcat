@@ -168,7 +168,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 - servoとほかの部品を同時につないでよい。`3V3`の負荷は、LEDと信号の線（最大 11.5 mA）を含め、ふだんで 281.4 mA である（`XPT2046`の分を除く。限界は 538.8 mA）。
 - 通電（画面を点け、touchを読む）は、所有者の1件ごとの[受け入れ](power-budget.md#製品buildfeatureなしの通電の条件)の下で行う。段3の校正buildの2つの版（時間切れで期限と`START_DEG`を変えた版を含む。同じ文書の`no-touch-487`の節の`XPT2046`の箇条に従う）と、最初の書き込みの前に動く今の版（`72def39f`）も同じ。出所は[段3](#段3頭を載せて決めた範囲の内側で速さと加速度を測る)の初めの承認。`HW-TBD-042`は閉じない。
 - 画面を点けると、LCD の IC（`ILI9341`・`XPT2046`）の給電が`3V3`より下がり、ESP32 の信号が資料の上限（給電＋0.3 V）を超える疑いがある（計算。測っていない。[#994][issue-994]）。これまでの使い方と同じで、段3で増える危険ではない。
-- 指令ごとの合図と記録は、出力をONにするたびの1回で代える。手と道具が範囲の外に在る合図はONの前、電圧・電流・CCのLEDの読みはONの後、最初の指令の前とする。後は頭、電圧と電流、CCのLEDを見続ける。停止基準の`servo_calib_18_motion_done`は、このbuildの`servo_motion_`で始まる動きの終わりのlogか、動きを止めたlog（`pi_link_lost`、`servo_stop_on_new_session`、`servo_tick_failed_stopped`、`servo_command_withdrawn`、`servo_wdt_feed_failed`）と読む。`servo_stop_failed`、`stop=Err`なら、すぐ出力をOFFにする。起動logに`servo_output_off_failed`が出たら、出力をOFFのままにするか、すぐOFFにし、止めて報告する。
+- 指令ごとの合図と記録は、出力をONにするたびの1回で代える。手と道具が範囲の外に在る合図はONの前、電圧・電流・CCのLEDの読みはONの後、最初の指令の前とする。読む前に動いたら、出力をOFFにして報告する。後は頭、電圧と電流、CCのLEDを見続ける。停止基準の`servo_calib_18_motion_done`は、このbuildの`servo_motion_`で始まる動きの終わりのlogか、動きを止めたlog（`pi_link_lost`、`servo_stop_on_new_session`、`servo_tick_failed_stopped`、`servo_command_withdrawn`、`servo_wdt_feed_failed`）と読む。`servo_stop_failed`、`stop=Err`なら、すぐ出力をOFFにする。起動logに`servo_output_off_failed`が出たら、出力をOFFのままにするか、すぐOFFにし、止めて報告する。
 - 真ん中で終わって頭が前から 10° を超えてずれて見えれば、止めて報告する。
 - 出力 ON の間に範囲へ入れてよいのは、頭が止まって見えてからの、画面か頭に触れる手だけで（段3の手の条件に代える）、触れたらすぐ頭の回る範囲の外へ出す。このbuildは、画面の接触が読めている間は動きを始めない（頭に触れる手は読めない）。動いている間に画面へ触れると、新しい位置は出さないが、`settle_ms`の間は最後の位置を出し続け、その後も勢いで少し動きうる。
 
