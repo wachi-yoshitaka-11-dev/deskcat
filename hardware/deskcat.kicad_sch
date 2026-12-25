@@ -589,7 +589,7 @@
  (instances (project "deskcat" (path "/77da1574-8243-423a-8585-8aedf9ccf9ec" (reference "M1") (unit 1)))))
 (symbol (lib_id "DeskCat:TB_114217") (at 235.00 203.89 0) (unit 1) (in_bom no) (on_board yes) (dnp no) (uuid "2ae45ec1-cece-4a76-8214-8f4961cc3771")
  (property "Reference" "J7" (at 241.50 201.89 0) (effects (font (size 1.27 1.27))))
- (property "Footprint" "DeskCat:TB_114217_WireLid" (at 235.00 203.89 0) (effects (font (size 1.27 1.27)) hide))
+ (property "Footprint" "DeskCat:TB_114217_WireLeft" (at 235.00 203.89 0) (effects (font (size 1.27 1.27)) hide))
  (property "Value" "TB_114217" (at 241.50 204.39 0) (effects (font (size 1.27 1.27)) hide))
  (pin "+" (uuid "fa5cbd94-0964-493d-a262-ddc3e498f746"))
  (pin "-" (uuid "add518c3-df32-45fa-be3d-ed1f2c3bd9cf"))

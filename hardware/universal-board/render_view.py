@@ -461,7 +461,7 @@ FRONT_NOTES = [
     "線は、はんだ面の芯線（111641、導体外径 0.75）を部品面の図の上に重ねて描いたもの。色はブレッドボードの図の決まりに合わせる。",
     "赤＝＋（5 V の経路：J5 → F1 → Q1 → 分岐点 → J6・J7・J8・C1・C2）、黒＝GND、緑＝Gate（Q1 の G → R18）、紫＝ADC-SHUNT（shunt の servo の側の node。J6−・W1）。",
     "C1・C2 の−は GND（黒）で、B の node へ、Pi・ESP32・R18 と共有しない別の導体でつく（servo の過渡電流は shunt を必ず通る）。",
-    "GND：J7−（Pi）・J8−（ESP32）・R18 は、別々の導体で shunt の B の node（B と J5− を結ぶ短い導体）へ直接つく。",
+    "GND：J7−（Pi）・J8−（ESP32）・R18 は、別々の導体で shunt の B の node（B と J5− を結ぶ短い導体）へ直接つく。J7− がつくのは J5− の穴。",
     "servo の戻りは J6− → A → R20 → B と流れ、B で初めてほかの GND に合流する（check_star_point.py が確かめる）。",
     "金の丸＝足の穴（＋・−・a・b・G・D・S・1・2・A・B は足の名前）。灰の四角＝穴。太い線＝はんだ面の芯線。",
     "R18 は足が2本で、縦の2つの穴（1・2）に入る。現物は立てて挿すが、図は2つの穴の間に本体を置いた記号で描く（ブレッドボードの図の抵抗と同じ）。",
@@ -478,7 +478,7 @@ def front_svg(board):
     fr = Frame(edge, BX, BY)
     bottom = BY + fr.h
     W = 1360
-    notes_y0 = bottom + 190
+    notes_y0 = bottom + 140
     lines = [(60, notes_y0, 15, "凡例と注意", True)]
     lines += [(60, notes_y0 + 26 + i * 22, 12.5, t, False) for i, t in enumerate(FRONT_NOTES)]
     H = int(notes_y0 + 26 + len(FRONT_NOTES) * 22 + 30)
@@ -489,7 +489,7 @@ def front_svg(board):
     o.append(f'<text x="{BX:.1f}" y="{BY - 12:.1f}" font-size="17" font-weight="bold">PROTO-02 部品面</text>')
     parts = [fp for fp in board["fps"] if not is_mount_hole(fp)]
     # 板の外へ出る線（端子台の口 → つながる先）：generate.py の draw_soft と同じ。曲線の先は、板の外の破線の枠の縁で終わる
-    box_top_down = {"J6": bottom + 50, "J7": bottom + 100}      # 下へ出る線の枠の上辺
+    box_top_down = {"J6": bottom + 50}      # 下へ出る線の枠の上辺
     for fp in parts:
         if not fp["lib"].startswith("TB_114217"):
             continue
