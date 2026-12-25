@@ -806,6 +806,8 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api https://secretvalue@example.com/x -X PATCH",
             "gh api repos/o/r/issues/7 -X POST -H 'X-HTTP-Method-Override: DELETE'",
             "gh api repos/o/r/issues/7 repos/o/r/issues/8 -X PATCH",
+            "gh api repos/o/r/issues/7 -f title=x -X",
+            "gh api repos/o/r/issues/7 -X PATCH -f title=x -f",
         ):
             with self.subTest(command=command):
                 reason = _reason(_invoke(GH_GUARD, command)[1])

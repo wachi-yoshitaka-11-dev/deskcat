@@ -1454,14 +1454,15 @@ def _split_calls(command):
 def _api_target(args):
     """`gh api`の引数から宛先の語を返す。画面の文だけに使う。
 
-    宛先が path 1つでないか、`API_SAID_OPTIONS`のほかの option（`--hostname`・`-H`など）があれば`None`。
+    宛先が path 1つでないか、`API_SAID_OPTIONS`のほかの option（`--hostname`・`-H`など）か、値の無い option があれば`None`。
     """
     targets = []
     rest = iter(args)
     for arg in rest:
         name, equal, _ = arg.partition("=")
         if arg in API_SAID_OPTIONS:
-            next(rest, None)
+            if next(rest, None) is None:
+                return None
         elif not arg.startswith("-"):
             targets.append(arg)
         elif not (equal and name in API_SAID_OPTIONS):
