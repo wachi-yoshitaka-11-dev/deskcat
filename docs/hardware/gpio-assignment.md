@@ -78,7 +78,7 @@ SG90の`logic閾値`と入力インピーダンスは一次資料に無く（[`H
 
 #### `LCD-BL`を4.7 kΩにした理由
 
-`LED` pinは`active-high`である（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Backlight回路／電流／polarity`行）。pull-downは、firmware初期化前もbacklightを消したままにする。
+`LED` pinは`active-high`である（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Backlight回路／電流／polarity`行）。
 backlight回路の入力impedanceが未確定で上限を計算できないため、`SERVO-PWM`と同じ理由で低い方を一般値として採った。点灯時に流れる電流の上限は未確定である（[`HW-TBD-024`](tbd-register.md)）。
 
 #### `TOUCH-IRQ`へ外部pull-upを付けてはならない
@@ -159,7 +159,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 
 ## Pi–ESP32間のtransport（GPIO UART、2026-09-28に変更）
 
-PiとESP32の間は、最終の製品構成でもGPIO UARTで直接つなぐ（2026-09-28のユーザー決定）。ESP32のUSB portは書き込みとdebug専用にする。検証の構成の給電は、下の`信号線をつないでよい条件`の5による。
+PiとESP32の間は、最終の製品構成でもGPIO UARTで直接つなぐ（2026-09-28のユーザー決定）。ESP32のUSB portは書き込みとdebug専用にする。
 **最終構成でのESP32の給電経路は案Bである**（記録は[power-budget.md](power-budget.md)の`ESP32の給電経路`）。案Bの最終構成ではPiの`J7`とESP32の`J8`が同じ`5V-NODE`で、下の条件5（別々に給電）と両立しない。条件5との関係は#809で決める。それまで、案Bの構成ではPiとESP32のUARTの信号線とGNDの線をつながない。
 決定の記録は、条件5の2つと[pinとPi側のUART](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5864973568)。
 
