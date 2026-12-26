@@ -58,8 +58,7 @@ pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = None;
 /// 連続動作時間の上限（[`MAX_ON_MS`]）がこれより短くなければ、buildを失敗させる
 /// （`docs/hardware/servo-safety-limits.md`の「動作制限」）。
 /// 見張りは`hello`でPi sessionが確立してから始める（`PiLink`）。判定は首のthreadが行う（`crate::servo_task`）。
-///
-/// 何を「受信」とみなすか（heartbeatの方式。PROTO-TBD-010）は案であり、`PiLink`の仮置きである。
+/// 何を「受信」とみなすかは、仕様の「`ping`」が決める。
 pub const LINK_LOSS_TIMEOUT_MS: Option<u32> = Some(7_000);
 
 /// `tick`を刻む周期（ms）。**公称と許容幅の両方が決まるまで`None`**（`ControlPeriod`が作れない間は刻まない）。

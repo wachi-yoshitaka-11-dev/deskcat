@@ -11,7 +11,7 @@ pub const BOARD: &str = "esp32";
 
 /// Heartbeat の周期（milliseconds）。
 ///
-/// **暫定値である。**Protocol §5.7 が決めた `ping`（Pi→ESP32）の間隔とは別のもので（同節）、
+/// **暫定値である。**仕様の「`ping`」が決めた `ping`（Pi→ESP32）の間隔とは別のもので、
 /// この値に一次資料の根拠は無い。
 /// 用途が決まった時点で置き換える。
 ///
@@ -260,7 +260,7 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// 読みに行く間隔の最大値と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`、
 /// `crate::health::UartObservations`）。**eventが数えられなかった場合もありうる**（同関数のdoc）。
 ///
-/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（§5.1）に
+/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（仕様の「`hello`」）に
 /// 続けて`get_status`等の別messageが即座に届く場合（`apps/deskcatd/src/serial/coordinator.rs`参照）を想定し、
 /// hardware FIFO（128 byte）の4倍を確保して複数行分の余裕を見た。この余裕（4倍）は、
 /// main loopが次に`read`を呼ぶまで、受信bufferだけで溢れないための根拠である。

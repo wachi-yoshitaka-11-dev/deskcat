@@ -1,7 +1,7 @@
 //! 1 lineのdecodeとencode。
 //!
-//! 検証の順序は`docs/protocol/esp32-pi-protocol.md`の「受信動作」の手順7、および「`hello`」の
-//! 「遷移は完全な検証を通してから確定する」の手順1〜3に一致させる。
+//! 検証の順序は`docs/protocol/esp32-pi-protocol.md`の「受信動作」の手順7、および「Error code」の
+//! 「単一lineの検証で決まるcodeの対応付け」の表の順に一致させる。
 //! **順序自体がconformanceの対象**であり、入れ替えると返すべきcodeが変わる。
 
 use alloc::borrow::{Cow, ToOwned};
