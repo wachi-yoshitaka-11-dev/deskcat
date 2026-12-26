@@ -858,9 +858,28 @@ class GhMetadataGuardTests(unittest.TestCase):
         # ほかの操作が混ざれば、確認のまま。1つだけの解決で決めた形から外れた物も、確認のまま。
         for body in (merge, delete, f"a: {edit} b: {merge}", f"a: {merge} b: {add}", f"a: {resolve} b: {merge}",
                      f"a: {resolve} b: {resolve} c: {delete}", f"a: {edit} b: {resolve}", f"a: {resolve}",
-                     'minimizeComment(input: {}) { x }', 'deleteProjectV2Item(input: {}) { x }'):
+                     'minimizeComment(input: {}) { x }', 'deleteProjectV2Item(input: {}) { x }',
+                     # 数え落としうる書き方で混ざった操作と、`Status`を`Done`にする値。
+                     f"a: {edit} b: mergePullRequest(,input: {{}}) {{ x }}", f"a: {edit} b: deleteIssue,(input,: {{}}) {{ x }}",
+                     f"a: {edit} b: deleteIssue(#\ninput: {{}}) {{ x }}",
+                     edit.replace('"F"', f'"F", value: {{singleSelectOptionId: "{guard.STATUS_DONE_OPTION_ID}"}}')):
             with self.subTest(body=body):
                 self.assertEqual(self._decision(f"gh api graphql -f query='mutation {{ {body} }}'"), "ask")
+        for command in (
+            f"gh api graphql -f query='mutation($o: String!) {{ {edit} }}' -f o={guard.STATUS_DONE_OPTION_ID}",
+            f"gh api graphql -f query='mutation {{ {edit} }}' -f query='mutation {{ {delete} }}'",
+            # GraphQL でない書き込みの本文と、query でない欄に、同じ字がある。
+            f"gh api repos/o/r/issues/7/comments -f body='mutation {{ {edit} }}'",
+            f"gh api repos/o/r/issues/7/comments -f body='mutation {{ a: {resolve} b: {resolve} }}'",
+            f"gh api graphql -f query='mutation {{ {delete} }}' -f x='mutation {{ {edit} }}'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+        for text in ("a" * 100_000, "あ" * 100_000, "a" * 50_000 + " " * 50_000, "a(" + "," * 100_000, "a " * 50_000):
+            with self.subTest(text=text[:3]):
+                start = time.monotonic()
+                self.assertIsNone(guard._api_rewrite_reason(["api", "graphql", "-f", f"query=mutation {{ {text} }}"]))
+                self.assertLess(time.monotonic() - start, 5)
         for command in (
             f"gh api graphql -f query='mutation {{ {resolve} }}'",
             "gh project item-edit --id I --project-id P --field-id F --date 2026-12-26",

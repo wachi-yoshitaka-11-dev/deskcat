@@ -184,7 +184,8 @@ API_SAID_OPTIONS = (*API_METHOD_OPTIONS, *API_FIELD_OPTIONS, API_INPUT_OPTION, *
 API_TARGET = re.compile(r"[\w./{}?=&%\[\]+,-]+")
 API_MUTATION_NAME = re.compile(r"query=\s*mutation\b[^{\"]*\{\s*(?:\w+\s*:\s*)?(\w+)\s*[({]")
 # mutation に並ぶ操作の名前と、`gh project`の item-edit・item-add で同じことができる操作（`_api_rewrite_reason`。#977）。
-API_MUTATION_CALL = re.compile(r"(\w+)\s*\(\s*input\s*:")
+# 頭の`\b`を外さない。外すと、切れ目の無い長い字の列で長さの2乗の時間がかかる。`,`は GraphQL では空白と同じ。
+API_MUTATION_CALL = re.compile(r"\b(\w+)[\s,]*\([\s,]*input[\s,]*:")
 API_BOARD_WRITES = {"updateProjectV2ItemFieldValue", "addProjectV2ItemById"}
 
 
@@ -1571,9 +1572,16 @@ def _api_rewrite_reason(args):
 
     並ぶ操作が、board の書き込みだけか、thread の解決2つ以上だけのときに限る。ほかの操作が
     1つでも混ざれば`None`を返し、確認の画面のままにする。操作は`<名前>(input:`の字で数え、構文は解かない。
+    `Status`を`Done`にする値があるか、query が1つでないか、数え落としうる`#`があるときも`None`を返す。
     """
-    text = "\n".join(args)
-    operations = API_MUTATION_CALL.findall(text) if API_MUTATION_WORD in text else []
+    import coderabbit_gate
+
+    if args[1:2] != [API_GRAPHQL_ENDPOINT] or any(STATUS_DONE_OPTION_ID in arg for arg in args):
+        return None
+    queries = [field for field in coderabbit_gate._option_values(args, API_FIELD_OPTIONS) if field.startswith("query=")]
+    if len(queries) != 1 or "#" in queries[0] or API_MUTATION_WORD not in queries[0]:
+        return None
+    operations = API_MUTATION_CALL.findall(queries[0])
     if operations and set(operations) <= API_BOARD_WRITES:
         return API_BOARD_REASON
     if len(operations) > 1 and set(operations) == {"resolveReviewThread"}:
@@ -1586,7 +1594,7 @@ API_BOARD_REASON = (
     "欄の値は`gh project item-edit --id <itemのID> --project-id <projectのID> --field-id <欄のID>`に、"
     "`--date`・`--single-select-option-id`・`--text`・`--number`のどれか1つを付ける。"
     "追加は`gh project item-add <boardの番号> --owner <所有者> --url <IssueかPull RequestのURL>`。"
-    "どれも1件ずつ、字のままの値で、別の Bash の呼び出しにする。"
+    "どれも1件ずつ、字のままの値で、別の Bash の呼び出しにする。`Status`を`Done`にする操作は、先に承認が要る。"
 )
 API_RESOLVE_REASON = (
     "gh_metadata_guard: thread の解決を2つ以上並べると確認の画面が出るので、1つずつ、別の Bash の呼び出しにする（#977）。"
