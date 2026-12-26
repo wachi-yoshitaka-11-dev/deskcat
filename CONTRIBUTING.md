@@ -113,7 +113,7 @@ Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`�
 
 ## ハードウェア実験
 
-人が立ち会う操作は[Hardware Safety Policy §7](docs/governance/hardware-safety-policy.md#7-人間の監視が必要な操作)に従う。pinの割り当てか電源の設定だけを変えた後のtestでも、同じにする。faultとreset reasonも記録する。
+人が立ち会う操作は[Hardware Safety Policy §7](docs/governance/hardware-safety-policy.md#7-人間の監視が必要な操作)に従う。動作範囲の拡張と、pinの割り当てか電源の設定だけを変えた後のtestでも、同じにする。faultとreset reasonも記録する。
 
 **配線を変えたら、同じPull Requestで`hardware/README.md`の図も更新する。**現物の配線との照合は人が行う。
 
