@@ -1,7 +1,6 @@
 # ESP32 firmware
 
-ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmwareを置く。LCD、touch・加速度・環境sensor、サーボPWMと強制安全上限、JSON Lines通信、watchdog・診断・fail-safe動作を受け持つ。
-専用のtoolchainを使うため、rootのhost workspaceとは別のCargo workspaceとする。
+ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmwareを置く。
 
 ## 現在の状態
 
@@ -17,30 +16,16 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 
 - 上の版の組み合わせ以外と、長い運転。
 - `bringup-display-13`の段階描画経路の、実機での動作。
-- 製品build（featureなし）のLED（`src/led.rs`）の表示（`HW-TBD-037`）。
-- heartbeatとhealth snapshotの周期（`src/config.rs`）は暫定値で、`ProtocolCounters`はすべて0のままである（`src/health.rs`）。
-- `PiLink`と`BootSession`のhost testはまだ無い。
 
-| 項目 | 確定版 |
-|---|---|
-| Rust target | `xtensa-esp32-espidf` |
-| Rust channel | `esp-1.95.0.0`（Xtensa Rust 1.95.0.0） |
-| ESP-IDF | `v5.5.3`（tools install dirは`workspace`） |
-| linker | `ldproxy` |
-
-採用根拠と導入手順は[ESP32開発端末セットアップ](../../docs/runbooks/esp32-development-machine-setup.md)、この版を実測した環境は[2026-08-06の記録][vr-0806]にある。
+使っている版の置き場、採用根拠、導入手順は[ESP32開発端末セットアップ](../../docs/runbooks/esp32-development-machine-setup.md)、実測した環境は[2026-08-06の記録][vr-0806]にある。
 
 ## Build
 
-commandは[検証済みコマンド](../../docs/toolchains/verified-commands.md)が持つ。ESP32 Build profileの端末で、このディレクトリにて実行する。
+commandは[検証済みコマンド](../../docs/toolchains/verified-commands.md)が持つ。
 ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、出力される`cargo:warning`をVersion Recordの`IDF_PATH present`へ記録する。
 指す先が実在しない場合は、依存の`esp-idf-sys`が先に`could not determine esp-idf version from ...`で失敗し、`build.rs`のmessageは出ない（実測は[2026-08-06の記録][vr-0806]）。
-
-## servo
-
-- **既定buildの`main()`はservoを駆動しない。**limiterへ渡す値（可動域、速度、加速度等）はどれも未確定で、firmwareはまだ持たない。
 
 ## build構成と通電
 

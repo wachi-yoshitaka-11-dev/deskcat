@@ -14,8 +14,7 @@
 - [`show_text_probe`](../../examples/show_text_probe.rs)：`show_text`を1件だけ送り、ACKを表示する。
 
 引数、出力の読み方、期待するACKは、それぞれのmodule docが持つ。**`serial_link`の`--motion-diagnostic`は、同じdocの前提を確かめてから使う。**
-`deskcatd`の依存ごとbuildされるので、Piには`libssl-dev`が要る。`pkg-config`が無いPiでどうなるかは確かめていない。
-Pi上の検証済みのcommandは[検証済みコマンド](../../../../docs/toolchains/verified-commands.md#raspberry-pi)が正本である。
+`pkg-config`が無いPiでbuildがどうなるかは確かめていない。
 
 実portで確かめたことと残りは`mod.rs`の「含まないもの」、`HUPCL`の判断は`device.rs`の「決めていないこと」が持つ。
 

@@ -1,10 +1,6 @@
 # Repository Safety Baseline
 
-> 日付つきの確認の記録と訂正の記録は[消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/718fac3deaa07898bdaa6cfa1c7df9d1750bbfcb/docs/runbooks/repository-safety-baseline.md)にある。
-
 ## 確認済み状態
-
-Marker scanは基本的な予防策であり、任意の内容にsecretがないことの証明ではない。外部公開の前には、毎回staged changeをreviewする。
 
 GitHubのpush protectionは、**検知を保証しない**。2026-07-29のread-back結果（repository levelの設定だけ）は次のとおりである。
 
@@ -23,7 +19,7 @@ secret_scanning_validity_checks        disabled
 
 ## 公開ポリシー
 
-規則は[承認の区分](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)と[Gitと秘密情報](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#gitと秘密情報)が持つ。`.env`、資格情報、key、token、ローカルのsecretをcommitしない。Commit前とpush前にstaged file一覧をreviewする。
+規則は[承認の区分](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#承認の区分)と[Gitと秘密情報](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#gitと秘密情報)が持つ。
 
 ## GitHub認証
 

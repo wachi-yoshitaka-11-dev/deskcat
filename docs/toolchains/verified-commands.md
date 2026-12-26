@@ -55,14 +55,14 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 記録の範囲：製品 build の debug build、この1台の board とこの端末、`espflash` 4.5.0。判定は `Partial`（未達は、CI での再現、firmware の unit test、別の端末での再現、USB の抜き差しでの起動の再現）（[Version Record](version-records/2026-12-07-product-build-flash-native.md)）。
 主張するのは書き込みと起動までで、周辺回路と servo は含まない。
 
-- chip の識別は `esptool` で行う。`espflash` では代わりにならない（[chip 識別の満たし方](../runbooks/esp32-development-machine-setup.md#chip-識別の満たし方)）。
-- USB の抜き差しで電源を入れ直したあと firmware が定常状態に着くこと（`reset_reason=power_on`、3回）は、2026-08-29 に、8月に書き込んだ firmware で確かめた（今の製品 build ではない。[2026-08-29 追加検証](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md#2026-08-29-追加検証usb-の抜き差しによる電源再投入)）。起動の出力そのもの（ROM の boot banner など）は取れない。
+- chip の識別は [chip 識別の満たし方](../runbooks/esp32-development-machine-setup.md#chip-識別の満たし方) による。
+- USB の抜き差しで電源を入れ直したあと firmware が定常状態に着くこと（`reset_reason=power_on`、3回）は、2026-08-29 に、8月に書き込んだ firmware で確かめた（[2026-08-29 追加検証](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md#2026-08-29-追加検証usb-の抜き差しによる電源再投入)）。製品 build では、USB を挿したときの起動だけを見た（[2026-12-15](version-records/2026-12-15-product-build-window-native.md)）。起動の出力そのもの（ROM の boot banner など）は取れない。
 
 ## Raspberry Pi
 
 **今の tree で Pi 上で確かめたコマンドは、`cargo build --locked -p deskcatd`（debug）だけである**（develop `72def39f`、Pi Zero W、2026-12-15。[Version Record](version-records/2026-12-15-product-build-window-native.md)）。ほかのコマンドは、Raspberry Pi Direct Build profile の端末で走らせる場合も、検証済みとして扱わない。
 
-- `-p deskcatd` は Pi Zero W で `cargo build` した記録がある（移す前の tree、`libssl-dev` が要る。[EXP-027](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-027-pi-zero-wでdeskcatdを直接buildしhttps接続とsystemd-credentialと偽esp32での常駐を観察した)（2026-10-15〜2026-10-17））。clippy と test の記録は無い。
+- `-p deskcatd` の build には `libssl-dev` が要る。clippy と test の記録は無い。
 - Pi Zero W の使える memory は 426 MiB である。`-p` で 1 crate ずつ絞る。`--workspace` を一度に回したことは無い。
 - 実際の serial port での ESP32 との通信は、2026-12-15 の窓で、この1台の Pi と1台の board の組で確かめた（[Version Record](version-records/2026-12-15-product-build-window-native.md)）。
 

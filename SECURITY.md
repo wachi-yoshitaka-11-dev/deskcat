@@ -4,7 +4,7 @@
 
 DeskCatは、対応対象となるfirmwareまたはhost softwareのversionをまだreleaseしていない。
 
-現在のsecurity修正はdefault開発branchを対象とする。version付きreleaseの開始時にこの方針を更新する。
+現在のsecurity修正はdefault branchの`main`を対象とする。version付きreleaseの開始時にこの方針を更新する。
 
 ## 脆弱性の報告
 

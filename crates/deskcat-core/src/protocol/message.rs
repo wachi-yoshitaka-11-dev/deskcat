@@ -299,8 +299,7 @@ pub struct ServoStatus {
 /// **field名を短くしたのは、`status`の行が[`limits::MAX_LINE_BYTES`]に収まるためである**
 /// （`limits::MAX_STATE_NAME_BYTES`のdoc）。
 ///
-/// **`servo.limiter`の省略は「このbuildにlimiterが無い」を表し、全て0は「limiterがあり、
-/// 作用が1度も無い」を表す。**0を省略の代わりに出すと「clampが起きていない」と読めてしまうため、
+/// `servo.limiter`の省略と全て0の意味は、仕様の「`status`」が持つ。0を省略の代わりに出すと「clampが起きていない」と読めてしまうため、
 /// limiterを持たないbuildは`servo.limiter`を出さない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LimiterStatus {
@@ -531,7 +530,7 @@ impl ShowText {
 /// `head_touched`のpayload。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeadTouched {
-    /// 触れていた時間（ms）。
+    /// 触れたと判定してから撫でと判定するまでの時間（ms）。
     pub duration_ms: u32,
 }
 

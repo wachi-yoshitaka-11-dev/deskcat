@@ -42,7 +42,3 @@ AIエージェントへの指示は[AGENTS.md](../../AGENTS.md)、開発の規�
 | 検証済みのコマンドと来歴 | `docs/toolchains/verified-commands.md` |
 | 開発・運用手順 | `docs/runbooks/` |
 | Pagesの公開方針 | [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914) |
-
-**この表に足す用語は、3箇所以上の file で説明なしに使われ、かつ決定のIssueに紐づかないものに限る**
-（決定単位の概念は、決定のIssueが持つ。
-[#911](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/911)）。

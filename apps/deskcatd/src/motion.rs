@@ -58,7 +58,7 @@ pub struct MotionConfig {
 
 /// 変換に使う値。**`PROTO-TBD-008`が決まるまで`None`である。**
 ///
-/// 決まったら、根拠（校正の記録とsafety policyの水準）とともに`Some`へ置き換える。
+/// 決まったら、根拠（校正の記録と、safety policyの「値の決め方」）とともに`Some`へ置き換える。
 pub const MOTION_CONFIG: Option<MotionConfig> = None;
 
 /// 変換できなかった理由。
