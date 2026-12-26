@@ -4,7 +4,7 @@
 使い方：python3 scripts/check_markdown_size.py --base <mergeする前> --head <mergeした結果>
 
 2つをそのまま比べる。head に branch の先頭を渡すと、base に先に入った変更の分だけ誤る。
-字数は改行を含む文字の数で、`wc -m` と同じく UTF-8 で読めない byte は数えない。
+字数は改行を含む文字の数で、UTF-8 で読めない byte は数えない。
 """
 
 import argparse

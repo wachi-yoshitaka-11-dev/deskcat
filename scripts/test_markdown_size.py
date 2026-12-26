@@ -68,7 +68,7 @@ class MarkdownSize(unittest.TestCase):
         self.check(1, "BEFORE=4 AFTER=6 DIFF=+2\n")
 
     def test_bytes_that_are_not_utf8_are_not_counted(self):
-        """`wc -m` と同じく、UTF-8 で読めない byte は数えない。"""
+        """UTF-8 で読めない byte は数えない。"""
         self.commit({"docs/new.md": os.fsdecode(b"a\xffb\n")})
         self.check(1, "BEFORE=7 AFTER=10 DIFF=+3\n")
 
