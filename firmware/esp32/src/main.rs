@@ -15,11 +15,11 @@
 //!   （ring bufferの満杯など）を数える（`drain_uart_events`）。制約は`crate::console`の
 //!   module docにまとめてある
 //! - **既定の製品buildは`ENV-01`（BME280）を60 sごとに測り、session確立後に`environment`をPiへ送る**（`crate::env_report`。
-//!   forced・×1・IIR off。変換を待つ間もmain loopを止めない。送る条件は`docs/protocol/esp32-pi-protocol.md`の「`environment`」）。
+//!   forced・×1・IIR off。変換を待つ間もmain loopを止めない。送る条件も同moduleのdocが持つ）。
 //! - **既定の製品buildは`DISP-01`（LCD）を描画し、tap入力を読む。`SERVO-PWM`・`ADC-*`はdriveしない。**
 //!   **`TOUCH-*`のうち`TOUCH-CS`（GPIO21）を使い、LCDと同じbusでtouchを読む。**`TOUCH-IRQ`は取らない。
 //!   状態機械で撫でを判定し、`hello`でPi sessionが確立した後に`head_touched`を送る（`crate::touch::StrokeDetector`。
-//!   送る条件は仕様の「`head_touched`」）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
+//!   送る条件も同じdocが持つ）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
 //!   **この型の製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。**
 //!   既定buildは、`crate::servo_path`の値が決まるまで、[`crate::servo`]を呼ばない。
 //!   製品buildと`bringup-display-13`／`face-21`の試験buildは、

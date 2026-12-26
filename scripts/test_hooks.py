@@ -3307,6 +3307,17 @@ class StopClaimGuardTests(unittest.TestCase):
             ],
         )
 
+    def test_send_claim_with_the_builtin_send_tool_is_allowed(self):
+        """`SendMessage`の呼び出しも、送信の証拠に数える（#977）。"""
+        self.assertAllowed(
+            "送りました",
+            [
+                TRANSCRIPT_HUMAN_STRING,
+                _assistant_tool_use("SendMessage"),
+                TRANSCRIPT_TOOL_RESULT_ONLY,
+            ],
+        )
+
     def test_evidence_across_multiple_assistant_blocks_is_found(self):
         """複数回のtool往復（複数の`requestId`相当）を跨いでも証拠を見つける。
 

@@ -100,7 +100,7 @@ STATE_FILENAME = ".stop_claim_guard_blocked_categories.json"
 CLAIM_CATEGORIES = {
     "送信": {
         "phrases": ("送りました", "送信しました", "連絡しました", "送った", "送信した", "連絡した"),
-        "tool": "mcp__ccd_session_mgmt__send_message",
+        "tools": ("mcp__ccd_session_mgmt__send_message", "SendMessage"),
     },
     "起票": {
         "phrases": ("起票しました", "起票した"),
@@ -308,13 +308,13 @@ def _git_invocation_matches(command, subcommand, disqualifying_flags=()):
 def _category_has_evidence(category, tool_uses):
     """`category`に対応するtool呼び出しが`tool_uses`にあるかを見る。"""
     spec = CLAIM_CATEGORIES[category]
-    tool_name = spec.get("tool")
+    tool_names = spec.get("tools")
     disqualifying_flags = spec.get("disqualifying_flags", ())
     disqualifying_prefixes = spec.get("disqualifying_prefixes", ())
     for block in tool_uses:
         name = block.get("name")
-        if tool_name is not None:
-            if name == tool_name:
+        if tool_names is not None:
+            if name in tool_names:
                 return True
             continue
         if name != "Bash":
