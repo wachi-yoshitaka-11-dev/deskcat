@@ -17,8 +17,10 @@ pub enum Request {
     GetStatus,
     /// `set_expression`（仕様の「`set_expression`」）。
     SetExpression,
-    /// `ping`（仕様の「`ping`」）。生きている印（`PROTO-TBD-010`の案）。ACKの内容に依らず、次の間隔で新しい`ping`を送る。
+    /// `ping`（仕様の「`ping`」）。生きている印。ACKの内容に依らず、次の間隔で新しい`ping`を送る。
     Ping,
+    /// `play_motion`（仕様の「`play_motion`」）。扱いは[`crate::motion`]の「断られたとき」に書く。
+    PlayMotion,
 }
 
 /// 要求への結果。
@@ -44,7 +46,7 @@ pub enum Disposition {
     ExitStale,
     /// `sid`の衝突。processを終了して選び直す（仕様の「Session IDが必要な理由」）。
     RestartCollision,
-    /// `hello`を、同じ`(sid, id)`で再送する（有限のbudget内。仕様の「`hello`」）。`rate_limited`の拒否の後は
+    /// `hello`を、同じ`(sid, id)`で再送する（有限のbudget内。仕様の「Session IDが必要な理由」）。`rate_limited`の拒否の後は
     /// cooldownを待ち、ACKが無い場合はACK timeoutを待つ。
     RetryHelloSameId,
     /// `get_status`を、cooldownの後に新しい`id`で送り直す（仕様の「`get_status`」）。待てば受け付けられる拒否の連続には
@@ -60,13 +62,15 @@ pub enum Disposition {
     ExitFatal,
     /// 何もしない。`ping`の結果が拒否や無応答でも、次の間隔で新しい`id`の`ping`を送る。
     NextInterval,
+    /// 送り直さない。`play_motion`の次の意図は、新しい`id`の別の要求として送る。
+    NoResend,
 }
 
 /// `request`への`answer`の振る舞い。
 #[must_use]
 pub const fn disposition(request: Request, answer: Answer) -> Disposition {
     match (request, answer) {
-        // ACK timeoutまでACKが無い。同じ`(sid, id)`で再送する（仕様の「`hello`」。有限のbudget内）。
+        // ACK timeoutまでACKが無い。同じ`(sid, id)`で再送する（仕様の「Session IDが必要な理由」。有限のbudget内）。
         // `ACK`の喪失で`sid`を選び直さず、新しい`id`の`startup`も送らない（既に処理済みなら
         // 「`startup`なのに`sid`が現在のPi sessionと同じ」になる）。
         (Request::Hello, Answer::NoResponse) => Disposition::RetryHelloSameId,
@@ -74,7 +78,7 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
 
         (Request::Hello, Answer::Rejected(code)) => hello_rejected(code),
         (
-            Request::GetStatus | Request::SetExpression | Request::Ping,
+            Request::GetStatus | Request::SetExpression | Request::Ping | Request::PlayMotion,
             Answer::Rejected(Some(ErrorCode::StaleSession)),
         ) => Disposition::ExitStale,
         // `get_status`は状態を読むだけで、新しい`id`で送り直しても二重実行の問題は起きない（仕様の「`get_status`」）。
@@ -89,10 +93,14 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
         // 状態設定commandはidempotentである（仕様の「Retryとduplicate処理」）ので、結果が不明でも新しい`id`で送り直してよい。
         (Request::SetExpression, Answer::NoResponse) => Disposition::RetryLater,
 
-        // `ping`は結果を読むために送るのではなく、送ること自体が印である（`PROTO-TBD-010`の案）。
+        // `ping`は結果を読むために送るのではなく、送ること自体が印である。
         // `stale_session`は、通常commandと同じく終了する（上の腕）。他の拒否と無応答は、ESP32が行を読んだか
         // 読めなかったかの違いでしかなく、再送も終了もせず、次の間隔の`ping`に任せる。
         (Request::Ping, Answer::Rejected(_) | Answer::NoResponse) => Disposition::NextInterval,
+
+        // 相対的な動きなので、結果が不明でも送り直さない（仕様の「Retryとduplicate処理」）。断りは1回だけのことも
+        // あるので、以後の首振りも止めない。
+        (Request::PlayMotion, Answer::Rejected(_) | Answer::NoResponse) => Disposition::NoResend,
     }
 }
 
@@ -100,7 +108,7 @@ const fn hello_rejected(code: Option<ErrorCode>) -> Disposition {
     match code {
         // 仕様の「Session IDが必要な理由」。`hello`自身の`stale_session`は`sid`の衝突である。
         Some(ErrorCode::StaleSession) => Disposition::RestartCollision,
-        // 仕様の「`hello`」の拒否code表。終端ではなく、同じ`(sid, id)`で再送する。
+        // 仕様の「Session IDが必要な理由」。終端ではなく、同じ`(sid, id)`で再送する。
         Some(ErrorCode::RateLimited) => Disposition::RetryHelloSameId,
         // 表の`invalid_payload`と`unsupported_version`は終端である（仕様の「`hello`」の拒否code表）。
         // 終了すれば、processの再起動で新しい`sid`の`startup`になり（仕様の「Envelope」）、同じ`sid`のまま

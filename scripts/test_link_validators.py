@@ -1675,6 +1675,36 @@ class FixtureCleanupTests(unittest.TestCase):
         _remove_fixture(root)
         self.assertFalse(os.path.exists(root))
 
+    def test_remove_tree_leaves_link_targets_unchanged(self):
+        """配下の link は外すだけで、link の先の権限と中身を変えない（#977）。"""
+        base = os.path.join(_state["temporary_root"], f"cleanup-links-{uuid.uuid4().hex}")
+        root = os.path.join(base, "tree")
+        outside_directory = os.path.join(base, "outside")
+        outside_file = os.path.join(outside_directory, "file")
+        nested = os.path.join(root, "nested")
+        os.makedirs(nested)
+        self.addCleanup(_remove_fixture, base)
+        _write(outside_file, "x")
+        read_only = os.path.join(nested, "read-only")
+        _write(read_only, "x")
+        os.chmod(read_only, stat.S_IREAD)
+        try:
+            for name, target in (("file", outside_file), ("directory", outside_directory),
+                                 ("missing", os.path.join(base, "no-such-target"))):
+                os.symlink(target, os.path.join(nested, f"to-{name}"), target_is_directory=name == "directory")
+        except (OSError, NotImplementedError, AttributeError):
+            self.skipTest("link creation is not permitted")
+        os.chmod(outside_file, stat.S_IREAD)
+        os.chmod(outside_directory, stat.S_IREAD | stat.S_IEXEC)
+        self.addCleanup(os.chmod, outside_directory, stat.S_IRWXU)
+        before = [os.stat(path).st_mode for path in (outside_file, outside_directory)]
+
+        self.assertTrue(guards.remove_tree(root))
+
+        self.assertFalse(os.path.lexists(root))
+        self.assertEqual([os.stat(path).st_mode for path in (outside_file, outside_directory)], before)
+        self.assertEqual(guards.get_file_text(outside_file), "x")
+
     def test_git_fixture_directories_are_removed(self):
         root = os.path.join(_state["temporary_root"], f"cleanup-git-{uuid.uuid4().hex}")
         os.makedirs(root)

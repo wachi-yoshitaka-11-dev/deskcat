@@ -18,10 +18,10 @@
 //!   `get_status`への応答かどうかを分ける（仕様の「`get_status`」）。診断中のmotionと切替用helloのACKだけは
 //!   この実行体がreply identityとESP32 sidを照合し、専用counterへ記録する。
 //! - `--ping-count`を付けたときだけ、`hello`が`ok`でACKされた後に`ping`を1件ずつ最大その件数送る
-//!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。周期は持たない。`PROTO-TBD-010`）。
+//!   （前の`ping`がACKの相関か取り下げで決着してから次を送る。周期は持たない）。
 //! - GPIO UARTの無応答を検出するため、上の診断用pingとは別に、1件ずつ周期的なlink probeを送る。
 //!   相関ACKが再送込みで連続して得られなければlink喪失として停止する。周期と閾値は
-//!   `LinkWatch`の暫定値であり、`PROTO-TBD-010`と実機試験で見直す。
+//!   `LinkWatch`の暫定値であり、実機試験で見直す。
 //! - 通常時はpumpの1周ごとに[`deskcatd::serial::retry_due_requests`]を呼ぶ。ACK timeoutした`ping`と`get_status`を
 //!   同じ`id`で送り直し（仕様の「Retryとduplicate処理」）、確立の直後にqueueへ入れられなかった`get_status`を送る。
 //!
@@ -35,7 +35,7 @@
 //!    `hello`への`ack`を扱うtest）。`ok`なので`get_status`を送る。
 //! 2. ESP32が起動したときの`boot`がまだportに残っていれば届く。覚えた`sid`と同じなら何もしない。
 //! 3. ESP32が`get_status`へACKと`status`を返す。`status`のcounterは0のままである
-//!    （仕様の「Transport」の既知の逸脱(ii)）。
+//!    （`firmware/esp32/src/health.rs`のmodule doc）。
 //!
 //! **3が成り立つのは、ESP32がこの実行体の`hello`を受理し、その後に再起動していない場合だけである。**
 //! それ以外では、ESP32は`get_status`を`stale_session`で拒否し、`status`を返さない
@@ -261,7 +261,7 @@ fn send_hello(
 
 /// `--ping-count`が指す`ping`の送信を、1件ずつ直列に進める状態。
 ///
-/// **周期も間隔も持たない**（heartbeatの送り元は`PROTO-TBD-010`が決める）。ESP32の`sid`を
+/// **周期も間隔も持たない。**ESP32の`sid`を
 /// 覚えたら`total`件を送り始め、直前の`ping`が決着（ACKの相関、または再送予算の使い切りによる
 /// 取り下げ）してから次を送る。未決の`ping`は高々1件である。ACKの相関と、ACK timeoutでの同じ`id`の
 /// 再送は[`handle_frame`]と[`retry_due_requests`]が持つ。ここは回数と直列化と数え上げだけである。
@@ -400,7 +400,7 @@ fn send_ping(session: &mut Session, peer: &mut PeerSession, probe: &mut PingProb
 }
 
 /// GPIO UARTの相手応答を監視する。周期と喪失閾値は実機評価前の暫定値
-/// （PROTO-TBD-010、PROTO-TBD-004）であり、確定したheartbeat仕様ではない。
+/// （`PROTO-TBD-004`）であり、仕様の「`ping`」の間隔ではない。
 /// 1件ずつ送るため、未ACK要求と送信queueは有界のままである。
 struct LinkWatch {
     in_flight: Option<u32>,
@@ -481,7 +481,7 @@ impl MotionDiagnostic {
         }
     }
 
-    /// motionと切替用helloのACKはPeerSessionの追跡対象外なので、reply identityをここで照合する。
+    /// motionと切替用helloは`PeerSession`へ記録せずに送るので、reply identityをここで照合する。
     /// 対象のACKを消費した場合だけ`true`を返す。
     fn on_ack(
         &mut self,
@@ -643,7 +643,7 @@ fn initial_sid() -> std::io::Result<u32> {
 }
 
 impl LinkWatch {
-    const INTERVAL_MS: u64 = 1_000; // 暫定。heartbeatの周期はPROTO-TBD-010。
+    const INTERVAL_MS: u64 = 1_000; // 暫定。診断用で、製品の`ping`の間隔ではない。
     const MISSED_LIMIT: u32 = 2; // 暫定。1回のGaveUpは初回と再送の2回のACK timeout。
 
     fn new() -> Self {

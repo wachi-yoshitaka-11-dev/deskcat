@@ -4,8 +4,8 @@
 The hook inspects literal CLI arguments and readable body files. Shell expansion,
 interactive editors, browser posts, and other clients need the manual command.
 Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
-early exit. A segment where the hook cannot tell whether gh runs is asked (#983; the forms are
-in `command_line.unreadable_command_reason`).
+early exit. A segment that the hook cannot read is denied, to be rewritten, when
+`command_line.unreadable_command_reason` returns a reason (#983, #977).
 Every argument word of every gh call is scanned. Calls outside `POST_COMMANDS` and `gh api` are
 checked by their argument words only; the contents of files passed to them are not scanned.
 When a post takes its text from a file, the whole command string is scanned as well.
@@ -51,6 +51,12 @@ _QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.DOTALL)
 _ESCAPE = re.compile(r"\\(?:u([0-9A-Fa-f]{4})|(.))", re.DOTALL)
 _CONTROL = {"n": "\n", "r": "\n", "t": "\t"}
 _TOKEN_NAME = re.compile(r"(?i)(?<![\w-])(?=token\s*[:=])")
+# 行の途中の `token` の語のうち、後ろ（囲みの字は飛ばす）が8字以上続き、英字と数字の両方を含むもの。
+# 字数の上限は、長い文で hook が時間切れにならないためである。
+_VALUE_CHAR = r"[A-Za-z0-9_+/.~%-]"
+_TOKEN_VALUE = re.compile(
+    r"(?<![A-Za-z0-9_-])(?=(?i:token)\s*[:=]\s*" + r"""["'`*(\[{\\<「『“]{0,4}"""
+    rf"(?={_VALUE_CHAR}{{0,199}}[0-9])(?={_VALUE_CHAR}{{0,199}}[A-Za-z]){_VALUE_CHAR}{{8}})")
 
 
 def deny(reason: str) -> None:
@@ -75,9 +81,10 @@ def _option(args: list[str], long: str, short: str | None = None) -> str | None:
     return value
 
 
-def _literal(value: str) -> str:
-    if "$(" in value or re.search(r"\$[A-Za-z_{]", value):
-        raise ScanError("expanded text cannot be inspected by the hook")
+def _literal(value: str, file_option: str = "`--body-file` に絶対 path の file で") -> str:
+    if "$" in value:
+        raise ScanError(f"`$` のある文は、展開の後の字を検査できない。本文は {file_option}渡し、"
+                        "題名は `$` を使わずに書く")
     return value
 
 
@@ -100,11 +107,11 @@ def _decoded(text: str) -> list[str]:
     return texts
 
 
-def _has_live_backtick(command: str) -> bool:
-    """heredoc の本文と一重引用符の外に、`\\` で消していないバッククォートがあるかを返す。"""
+def _has_live(marks: str, command: str) -> bool:
+    """heredoc の本文と一重引用符の外に、`\\` で消していない `marks` の字があるかを返す。"""
     def visible(match: re.Match) -> str:
         return re.sub(r"\\.", "", match[0], flags=re.DOTALL) if match[0][0] == '"' else ""
-    return any("`" in _QUOTED.sub(visible, segment) for segment in command_line.segments(command))
+    return any(mark in _QUOTED.sub(visible, segment) for segment in command_line.segments(command) for mark in marks)
 
 
 def _body_file(args: list[str], option: str = "--body-file") -> str | None:
@@ -152,7 +159,8 @@ def _api_payloads(args: list[str]) -> list[str]:
             # GraphQL variables use '$' in a literal query. shlex has already
             # removed shell quotes, so treating them as expansion would reject
             # normal read-only and write queries alike.
-            parts.append(field_value if field_name == "query" else _literal(field_value))
+            parts.append(field_value if field_name == "query"
+                         else _literal(field_value, "`-F body=@<絶対 path>` で"))
         if field_name == "query":
             parts += _decoded(field_value)
     return parts
@@ -250,6 +258,27 @@ def _text_files(args: list[str]) -> list[str]:
     return paths
 
 
+def _expanded(args: list[str], command: str) -> str | None:
+    """`POST_COMMANDS` のバッククォートと、`OPTIONAL_TEXT_COMMANDS` の `$` に、止める理由を返す（#977）。
+
+    merge の件名は file で渡せないので、展開されない字なら止めず、`_uncheckable` が人に聞く。
+    `FILE_COMMANDS` も `_uncheckable` がいつも人に聞くので、ここでは見ない。
+    """
+    args = command_line.skip_global_options(args, "gh")
+    head = command_line.gh_command_head(args)
+    if head not in POST_COMMANDS or head in FILE_COMMANDS:
+        return None
+    marks = [mark for mark in ("$`" if head in OPTIONAL_TEXT_COMMANDS else "`")
+             if any(mark in arg for arg in args[2:])]
+    if marks and (_has_live("".join(marks), command)
+                  or (head in OPTIONAL_TEXT_COMMANDS and head != ("pr", "merge"))):
+        return ("`$` かバッククォートがあり、展開された後の字を検査できないので止める（#977）。"
+                "展開をやめて字のまま書く。これらの字を含む本文は、`--body-file` に絶対 path の file で渡す"
+                "（close と reopen の文は、先に `gh issue comment` か `gh pr comment` で投稿する）。"
+                "後ろの command に展開があるなら、command を分ける。script や別の file に移して通さない。")
+    return None
+
+
 def _uncheckable(args: list[str], command: str) -> str | None:
     """`POST_COMMANDS` と `gh api` に、下に並べた確かめられない書き方があれば、人に聞く理由を返す。"""
     args = command_line.skip_global_options(args, "gh")
@@ -270,11 +299,12 @@ def _uncheckable(args: list[str], command: str) -> str | None:
         return "添付する file の中身は検査していない。送る内容を人が確かめる。"
     if head == ("pr", "create") and _option(rest, "--title", "-t") is None:
         return "題名が引数に無く、送られる題名を検査していない。`--title` で渡す。"
-    if any("`" in arg for arg in rest) and _has_live_backtick(command):
+    if api and any("`" in arg for arg in rest) and _has_live("`", command):
         return ("shell が展開するバッククォートがあり、展開された後の字は検査していない。"
                 "一重引用符で囲むか、本文を file で渡す。")
     if head in TEXT_FILE_OPTIONS and any(
-            arg == "-F" or arg.split("=", 1)[0] == TEXT_FILE_OPTIONS[head] for arg in rest):
+            arg == "-F" or arg.split("=", 1)[0] == TEXT_FILE_OPTIONS[head] for arg in rest
+    ) and not command_line.plain_squash_merge(command):  # merge 先は gh_metadata_guard が見る（#977）。
         return "本文の file が、送られる本文と同じ物かは確かめていない。送る本文を人が確かめる。"
     if command_line.changes_directory(command) and any(
             not os.path.isabs(path) for path in _text_files(args)):
@@ -291,14 +321,15 @@ def main() -> int:
     command = command_line.command_from(payload)
     if command is None:
         deny("Publication scan hook command cannot be read")
-    uncheckable = None
+    uncheckable = expanded = None
     # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
     try:
         for args in command_line.invocations(command, "gh"):
             texts = _texts(args)
             if texts is None:
                 continue
-            # すべての gh を走査してから ask にする。先に ask で終えると、後ろの gh の値を見落とす。
+            # すべての gh を走査してから判定を出す。先に終えると、後ろの gh の値を見落とす。
+            expanded = expanded or _expanded(args, command)
             uncheckable = uncheckable or _uncheckable(args, command)
             config = load_config(ROOT)
             print("Publication scan: generic patterns checked; " +
@@ -309,15 +340,20 @@ def main() -> int:
             whole = _decoded(command) if _text_files(args) else []
             for value in texts + _every_word(args) + whole:
                 findings = scan_text(value, config)
+                advice = "run scripts/check_publication.py on the body and check the rest of the command."
+                if not findings and _TOKEN_VALUE.search(value):
+                    findings = scan_text(_TOKEN_VALUE.sub("\n", value), config)
+                    advice = "`token` の後ろの値を消すか、言い換える。"
                 if findings:
                     deny("Publication scan blocked GitHub text: " + findings[0].category +
-                         ". The detected value is hidden; run scripts/check_publication.py on the body"
-                         " and check the rest of the command.")
+                         ". The detected value is hidden; " + advice)
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
-    reason = command_line.unreadable_command_reason(command) or uncheckable
-    if reason:
-        decide(reason, "ask")
+    unreadable = command_line.unreadable_command_reason(command) or expanded
+    if unreadable:
+        deny(unreadable)
+    if uncheckable:
+        decide(uncheckable, "ask")
     return 0
 
 

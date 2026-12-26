@@ -24,8 +24,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    受け付けを確かめる手順をClaudeに伝える（`additionalContext`）。
 5. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
-   **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
-   `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.invocations`が拾った
+   **判定できないことを素通りにしない。**字句で決められない段は、`command_line.unreadable_command_reason`が
+   理由を返せば`deny`にし、書き直させる（#983・#977）。検査するのは`command_line.invocations`が拾った
    `gh`の呼び出しだけで、`gh`の綴りでは先に抜けない。
 
 **`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
@@ -517,10 +517,7 @@ def _is_first_request(command, repo, number, deadline):
     ]:
         return False
     try:
-        files = guard._gh_json([
-            "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
-            "--jq", ".[].filename",
-        ], deadline).split("\n")
+        files = guard._changed_files(repo, number, deadline)
         view = json.loads(guard._gh_json(["pr", "view", str(number), "-R", repo, "--json", "body"], deadline))
         if not guard._review_targets(files) or PRIVATE_WORD in view["body"]:
             return False
@@ -561,7 +558,7 @@ def _tell_acceptance_check(number):
                 "hookEventName": "PreToolUse",
                 "additionalContext": (
                     "CodeRabbitへの依頼は、投稿しただけでは受け付けられたと分からない。"
-                    f"数分のうちに`gh pr checks {number}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
+                    f"数分のうちに`gh pr checks {number} --repo {guard.REPOSITORY}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
                     "passは枠切れでも出うるので、受け付けの証拠にしない。`gh api`で"
                     f"`repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit`の"
                     "started_atとoutputの文を読み、依頼の後に始まったreviewかを見る。"
@@ -683,6 +680,9 @@ def main():
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
     )
+    repeated = command_line.gh_repeated_repo_reason(command, COMMENT_SUBCOMMANDS)
+    if repeated:
+        _deny(repeated)
     for args in command_line.invocations(command, "gh"):
         # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
         global_repo = (
@@ -705,8 +705,10 @@ def main():
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
-    # gh の呼び出しの理由（full review など）を隠さないよう、決められない段の理由は後に回す（#983）。
-    pending_ask = pending_ask or command_line.unreadable_command_reason(command)
+    # 字句で決められない段は、人間に聞くより先に書き直させる（#983・#977）。
+    unreadable = command_line.unreadable_command_reason(command)
+    if unreadable:
+        _deny(unreadable)
     if pending_ask:
         _emit_ask(pending_ask)
     return 0

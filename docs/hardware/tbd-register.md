@@ -16,9 +16,9 @@
 | HW-TBD-010 | P1 | サーボの機械的可動域とneutral。Stall／peak電流と、無負荷・動作時の電流の実測（011と合わせて） | 監視下calibration | 首振り動作の受け入れ | [#18][i18] | Human | 007〜009、026、首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。#18 の段3は[servo-safety-limits](servo-safety-limits.md)の`段3の止め`の扱いのとおり進める |
 | HW-TBD-011 | P1 | サーボの速度／加速度制限 | 電流・動作試験 | Motion profile | [#18][i18] | Joint | 010によりBlocked |
 | HW-TBD-013 | P1 | 軽打／持ち上げしきい値 | サーボ動作を含む取得済みraw sample | 軽打／持ち上げ動作の受け入れ | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22) | Joint | 004、008によりBlocked |
-| HW-TBD-017 | P0 | 通信断の検知方式（heartbeat source、loss timeout） | Protocol合意＋latency測定。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作)、[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | サーボの実機動作全般 | [#18][i18]、[#20][i20] | Joint | Open。**loss timeoutの値は7000 ms**（2026-11-21、[#20][i20]）。根拠と`ping`の間隔は[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)が持つ。見張りは`hello`によるPi sessionの確立から始める。残り：連続動作時間の上限（`HW-TBD-020`）を7000 msより短く決めること、値を入れたbuildの実機での確認（断と判定しないこと、Piを止めたらloss timeoutで断と判定すること。未実施）、heartbeat方式（`PROTO-TBD-010`。案のまま） |
+| HW-TBD-017 | P0 | 通信断の検知方式（heartbeat source、loss timeout） | Protocol合意＋latency測定。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作)、[protocol](../protocol/esp32-pi-protocol.md#57-ping) | サーボの実機動作全般 | [#18][i18]、[#20][i20] | Joint | Open。**loss timeoutの値は7000 ms**（2026-11-21、[#20][i20]）。根拠と`ping`の間隔は[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)が持つ。見張りは`hello`によるPi sessionの確立から始める。残り：連続動作時間の上限（`HW-TBD-020`）を7000 msより短く決めること、値を入れたbuildの実機での確認（断と判定しないこと、Piを止めたらloss timeoutで断と判定すること。未実施） |
 | HW-TBD-018 | P0 | 通信断時のfail-safe sequenceの選択と検証、および**recovery／reconnect動作**（断からの復帰時にサーボ出力を再有効化してよい条件と手順） | 監視下の機械試験（PWM断時の首の挙動、および復帰時の挙動）。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作) | #20、MVP受け入れ | [#18][i18] | Joint | 010、017、PROTO-TBD-013によりBlocked |
-| HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（PWM driver初期化前のGPIO state、開始mode、enableまでのdelay、Pi未接続時、reset後、driver故障検知時） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電 | [#801][i801] | Joint | 010、027によりBlocked。servoを駆動する製品buildで取る項目（開始mode、enableまでのdelay、Pi未接続時、reset後、driver故障時）は、[#20][i20]の作業リスト3の窓で取る。**[サーボ出力を有効化してよい条件](servo-safety-limits.md#サーボ出力を有効化してよい条件)の行がすべて解決するまで製品buildでservoの出力を有効にしないため、どの承認の下で取るかは未決であり、#20で決める** |
+| HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（PWM driver初期化前のGPIO state、開始mode、enableまでのdelay、Pi未接続時、reset後、driver故障検知時） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電 | [#801][i801] | Joint | 010、027によりBlocked。servoを駆動する製品buildで取る項目（開始mode以降）は、[#20][i20]の作業リスト3の窓で取る。**[サーボ出力を有効化してよい条件](servo-safety-limits.md#サーボ出力を有効化してよい条件)の行がすべて解決するまで製品build（`仮の値の製品build`を除く）でservoの出力を有効にしないため、どの承認の下で取るかは未決であり、#20で決める** |
 | HW-TBD-020 | P1 | 実行時のサーボ安全制御（採用する検知／予防手段、電流しきい値と判定時間、連続動作時間の上限、duty cycle窓と上限、検知時の物理動作、復帰条件、動きの後の休み、単一commandの最大変化量、command timeout） | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | 長時間動作とM6耐久試験 | [#18][i18]（連続動作時間、duty、休み、最大変化量）、[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)（検知・停止・復帰、fault event）、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)（通信の行） | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-011／012／013／014未解決によりBlocked |
 | HW-TBD-036 | P2 | PiとESP32の間のUARTで、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路。ESP32の入力の上限はVDD＋0.3 Vで、ESP32の電源が切れているときにPiの送信線がHighだと超える。**流れ込んでよい電流はESP32にもPiにも公開されておらず、計算上の最大約0.7 mAが安全だという保証は無い** | 流れ込み電流の許容値を示す一次資料、または実測 | なし（接続は[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`に従い、この行では止めない） | [#803][i803]、[#809][i809] | Joint | 対策は決定済み（2026-09-28、ユーザー決定。弱点を記録したうえで採った。[#488](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488)）：信号線2本に直列4.7 kΩを入れ、信号線は両方の電源が入っている間だけつなぎ、電源を切る前に外す。**予期しない電源断では手順が働かず、直列抵抗だけが電流を抑える。**案B（[power-budget.md](power-budget.md)の`ESP32の給電経路`）での再評価（J8の線が抜けた場合の片側給電、4.7 kΩとX3の扱い）は[#803][i803]が持つ。案Bは同条件の5（別々に給電）と両立せず、関係は[#809][i809]で決める。**それまで案Bの構成では、UARTの信号線とGNDの線をつながない** |
 | HW-TBD-041 | P1 | **#18 の段3の`範囲と margin`に使う、軸の実移動の上限。**k は回の終わりの軸の角度だけから出し、動いている間の行き過ぎを測っていない（[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)）ため、`D × k` は上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の段3の`範囲と margin` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | `動作制限`の表を埋める Pull Request | なし（未起票） | Joint | Open |
@@ -179,37 +179,30 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|
 | 優先度／Owner | P0／Joint |
 | 不足している情報／判断 | **#514のLEDの回路・表示の実機での成立。**回路・部品・表示の意味と、未了の項目は[回路案](led-514-demo.md)が持つ |
-| 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信（`PROTO-TBD-010`）を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（[電源文書](power-budget.md)の`#514のLEDを追加する場合の差分`。計算で、実測の前の値）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（条件は[#525][i525]が持つ）。白が暗い場合は駆動回路を見直す |
+| 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（[電源文書](power-budget.md)の`#514のLEDを追加する場合の差分`。計算で、実測の前の値）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（条件は[#525][i525]が持つ）。白が暗い場合は駆動回路を見直す |
 | 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。用途と本数はユーザーが、抵抗の型番と回路は人間が承認した（2026-11-15、VM側のPMのセッション）。**色の割当てはAIの選定で、人間の承認はまだ無い** |
-| 対応Issue | [#20][i20]（Pi停止後の再接続と`PROTO-TBD-010`）、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)（撫で操作） |
+| 対応Issue | [#20][i20]（Pi停止後の再接続）、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)（撫で操作） |
 | 状態 | Open。通電は2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](../toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
 
 ## 対応Issue列
 
-- その`TBD`を**解消する側**の、開いているIssueだけを、主従を付けずにすべて書く。解けるのを待つ側は書かない（`妨げる対象`列が表す）。`必要な根拠`が求める作業を範囲に含むかで決める。どれか一つが解決しても行はcloseしない。
-- 無ければ`なし（未起票）`と書き、空欄にしない。
-- **Issueがcloseされても、`TBD`が解決したことにはならない。**[解決手順](#解決手順)の1〜8を満たしていなければ行を残し、残作業を担うIssueが無くなったなら、起票してこの列へ追加する。
-- 本文から`TBD`の字が消えても、行を自動でcloseしない。
-
-`HW-TBD-041`を登録した[#862](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/862)と、`HW-TBD-042`を登録した[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)は、値を得る作業を範囲に持たない。
+その`TBD`を解消する作業を範囲に持つ、開いているIssueを書く。無ければ`なし（未起票）`と書く。
+**Issueがcloseされても、本文から`TBD`の字が消えても、行を自動でcloseしない。**
 
 ## Owner列
 
-**その行に残っている行為を誰が行うかを示す。**`Human`は人間しかできない行為（現物を見る、はんだ付けする、買う、監視下で通電する）だけ、`AI`は机上で閉じる行為だけ、`Joint`は両方が残っている。提案はどの行でもAIが出し、承認は人間が行う。
-**`Owner`を、AIが提案を出さない理由として引用しない。**理由になるのは、一次資料が無いことと、実測が要ることだけである。
-2026-09-07より前に付けた値は、この定義に照らしていない。`対応Issue`を進めるときに合わせる。
+残っている行為を行う者。`Human`は人間しかできない行為だけ、`AI`は机上で閉じる行為だけ、`Joint`は両方。どの行でも、提案はAIが出し、承認は人間が行う。2026-09-07より前に付けた値は、この定義に照らしていない。
 
 ## 登録範囲
 
-- 正本文書の本文に`TBD`と書いた安全・電気・機械項目は、必ずこの台帳へ行を追加し、値を確定させる正本文書へリンクする。表の`TBD`セルだけで管理しない。
-- Protocol側の未決事項は`PROTO-TBD-*`で管理し、ここでは行を重複させない。
-- Issueの着手可否（`status:blocked`）は、**この台帳の`HW-TBD-*`と[Protocol TBD register](../protocol/esp32-pi-protocol.md#13-未決定事項)の`PROTO-TBD-*`の両方**で、そのIssueを妨げる行が解決済みかを見て判断する。両者は同じ強さで扱う。
+- 正本文書に`TBD`と書いた安全・電気・機械項目は、必ずこの台帳へ行を足す。Protocol側の未決事項は`PROTO-TBD-*`で管理する。
+- Issueの着手可否（`status:blocked`）は、**この台帳と[Protocolの未決定事項](../protocol/esp32-pi-protocol.md#13-未決定事項)の両方**で、妨げる行が解決済みかを見て判断する。
 
 両方に関係する項目は、IDではなくfieldの単位で、片方を正、もう片方を参照とする。片方が解決しても、もう片方を自動でcloseしない。
 
 | このIDの正 | 対応するprotocol側ID | field単位の正 |
 |---|---|---|
-| HW-TBD-017 | PROTO-TBD-010 | heartbeat方式（何をheartbeatとするか）はProtocol側。loss timeoutの実測値はこの台帳 |
+| HW-TBD-017 | —（`PROTO-TBD-010`は解決済み） | heartbeat方式（何をheartbeatとするか）はProtocol側。loss timeoutの実測値はこの台帳 |
 | HW-TBD-018 | PROTO-TBD-013 | fail-safe sequenceの選択と機械試験、**recovery／reconnect動作（復帰時の物理的な再有効化条件と手順）**はこの台帳。Stale commandの拒否条件はProtocol側であり、復帰時にどのcommandを受理するかは`PROTO-TBD-013`が決める |
 | HW-TBD-019 | — | この台帳 |
 | HW-TBD-020 | PROTO-TBD-011、PROTO-TBD-012、PROTO-TBD-013、PROTO-TBD-014 | [下の表](#hw-tbd-020のfield単位の正)による |
@@ -254,40 +247,18 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | `hello`の再送回数の上限と、`rate_limited`の後のcooldown | PROTO-TBD-012（protocol負荷試験） | — |
 | fault eventの名前とpayload schema（3原因を区別） | PROTO-TBD-014 | — |
 
-- `HW-TBD-017`は、heartbeat方式とloss timeoutの両方が確定するまでcloseしない。
+- `HW-TBD-017`は、行の「残り」が済むまでcloseしない。
 - `HW-TBD-018`は、fail-safe sequenceとrecovery／reconnect動作の両方が確定するまでcloseしない。
 - `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-011`〜`014`がProtocolの未決定事項表からすべて削除されてRevision履歴に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
 - `HW-TBD-017`〜`020`の4つがすべてcloseしたら、[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)のモデル検査を見送った決定を見直す（決定は自動では反転しない）。
 
 ## 解決手順
 
-### 状態変更時の参照確認
-
-状態を変える前に、対象IDと関連ID・部品IDで`docs/`全体を検索し（例：`rg -n 'HW-TBD-024|HW-TBD-025|DISP-01' docs`。履歴や計画文書も除外しない）、関連Issue／PRの本文・コメントも確認する。
-
-| 分類 | 更新の扱い |
-|---|---|
-| 現在の値・条件・状態の正本 | 該当fieldと判断根拠を更新する。ID全体のcloseと部分解決を区別する |
-| 現在状態を写した派生文（「Xが未解決だからY不可」等） | 適用対象を照合し、状態を重記せず正本のID・節へリンクする |
-| 手順固有の開始・停止条件 | 維持する。状態が変わっても自動解除せず、その手順への適用を判断する |
-| 日付付きの観測・承認・旧判断・Revision行・固定commit引用 | 承認と実測の要点は保持する。旧判断と直した経緯は消してよく、指すときはcommit SHAを固定したリンクにする。一括置換しない |
-
-検索範囲・採否・変更前後・残件は同じIssue／PRに残す。現在の参照には節へのリンク、過去の証拠にはcommit SHAを固定したリンクを使い、行番号だけで引用しない。
-
-`PROTO-TBD-*`は、[Protocol](../protocol/esp32-pi-protocol.md#13-未決定事項)の未決定事項表に行が残っている限り未解決として扱い、
-その`TBD`をfieldに含む`HW-TBD-*`はcloseしない。解決した行を表から削除する前に、同文書のRevision履歴の節へ
-**そのIDそのもの**、解決日、根拠へのlink、解決したfieldを記録する。
-
-次の手順1〜8は`HW-TBD-*`にだけ適用する。
-
-1. 現物の正確な表示を記録する。
-2. 公式文書を添付またはリンクする。
-3. 関連する制限を正本文書へ記録する。
-4. 文書だけでは不十分な場合は必要な測定を実行する。
-5. 試験のIssueをリンクする。
-6. [状態変更時の参照確認](#状態変更時の参照確認)で分類し、影響するGPIO、電源、protocol、安全文書の現在の記述を更新する。
-7. 関連Issueをblockedからreadyへ変更する。
-8. 行を[解決済み項目](#解決済み項目)へ移し、解決内容・根拠・Close日を書く。
+- 状態を変える前に、そのID（`010／011`のような略記も）と関わる部品IDで、repo全体とIssueを検索し、状態を写した文を直す。
+- 手順の開始・停止の条件は、状態が変わっても自動で外さない。
+- 承認と実測の要点は消さない。
+- `PROTO-TBD-*`は、[Protocolの未決定事項](../protocol/esp32-pi-protocol.md#13-未決定事項)に行が残る限り未解決とし、それをfieldに含む`HW-TBD-*`はcloseしない。行を消す前に、同文書のRevision履歴へID、解決日、根拠、解決したfieldを書く。
+- 解決した`HW-TBD-*`の行は、[解決済み項目](#解決済み項目)へ移し、解決内容、根拠、Close日を書く。
 
 ## 解決済み項目
 
