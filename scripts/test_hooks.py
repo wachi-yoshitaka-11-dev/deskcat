@@ -762,6 +762,7 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api -X POST repos/o/r/issues/7/labels -f labels[]=bug",
             "gh api -X DELETE repos/o/r/x?y=1",
             "gh api -X PATCH repos/o/r/issues/7 -f title='cost $5'",
+            f"gh api graphql -f query={json.dumps(self.RESOLVE)}",
             "gh api -X PATCH repos/o/r/issues/7 \\\n -f title=x",
             "cat > /tmp/x.md <<'EOF'\nx\nEOF\ngh api -X 2>&1 | head -2",
         ):
@@ -788,7 +789,8 @@ class GhMetadataGuardTests(unittest.TestCase):
             ("gh api -X PATCH repos/o/r/issues/7 -f title=x", "ask"),
             ("gh api -X POST repos/o/r/issues/7/labels -f 'labels[]=bug'", "ask"),
             ("gh api -X DELETE 'repos/o/r/x?y=1'", "ask"),
-            ("gh api -X PATCH 'repos/{owner}/{repo}/issues/7' --input /tmp/x.json", "ask"),
+            ("gh api -X PATCH repos/o/r/issues/7 -f state=closed -F title=@/tmp/t.md", "ask"),
+            (f"gh api graphql -f query='{self.RESOLVE}'", None),
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), expected)
