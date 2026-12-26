@@ -49,7 +49,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 - 書く欄：この表のbuildは、`bench-servo-calib-18`のほかはどれも、ADXL345とBME280のIDを読む。書くのは、IDが一致したときだけである（ADXL345は`0xE5`、BME280は`0x60`）。`tapped`・`shaken`も、ADXL345のIDが一致したときだけ送る。
 - 送る欄：「基本」は`boot`・ACK・`status`。
-- **注1**：`IdleTouch`を持つbuildの`XPT2046`の電流が`TBD`である（[`HW-TBD-042`](../../docs/hardware/tbd-register.md)。Power Budgetの`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流の箇条）。通電は、[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md#値の決め方)の「値の決め方」の受け入れによる。
+- **注1**：`IdleTouch`を持つbuildの`XPT2046`の電流と、`DISP-01`のlogic IOの電圧が`TBD`である（[`HW-TBD-042`・`043`](../../docs/hardware/tbd-register.md)。電流はPower Budgetの`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流の箇条）。通電は、[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md#値の決め方)の「値の決め方」の受け入れによる。
 
 | build構成（`--features`） | LCD・touch・LED | ADXL345へ書く | BME280へ書く | Piへ送る | 通電 |
 |---|---|---|---|---|---|
