@@ -116,7 +116,16 @@ protection_rules:  branch_policy
 
 `can_admins_bypass`が`true`だと、管理者は`branch_policy`の外からdeployできる。workflow側の`main`限定は、workflowを変えれば外せるので代わりにならない。
 
-公開対象は[`pages/README.md`](../pages/README.md#公開対象)、公開の手順は[GitHub Pages公開](../docs/runbooks/github-pages-publishing.md)が持つ。
+公開対象と`_site/`の検査は[`pages/README.md`](../pages/README.md)が持つ。
+
+`.git`、`.github`、credential、local設定、個人の絶対path、PDF、source、build生成物、tool cacheは公開しない。`docs/`の`.md`はHTMLに加えて`.md`のままでも配信されるので、公開しない内容を`docs/`に置かない。
+
+公開が失敗したとき：
+
+- Workflowを成功扱いにしない。
+- Pages設定をbranch sourceへ切り替えて迂回しない。
+- Actionのmajor tagへ戻して固定を弱めない。
+- Deploy済みsiteに公開禁止情報がある場合は、siteを非公開化または安全なversionへ戻す操作を優先し、原因と影響を記録する。
 
 Wiki: 無効（`has_wiki: false`。[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。中身は消えず、有効に戻せば戻る（[Disabling wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/disabling-wikis)）。
 戻すときは、先にSettings → Features → Wikisの「Restrict editing to collaborators only」が有効かを画面で確かめる（APIで読めず、無効だと誰でもWikiを編集できる）。
@@ -147,19 +156,27 @@ allow_auto_merge:    false
 
 自前の走査を足せば、GitHubが見ないpattern（下の「残る隙間」）も見られる。それでも足さない（判断：#898）。検出器自身のpattern定義とfixtureを通す除外一覧が要り、除外は**最も編集されるfile**を対象にするので、検出力を保てない。同じ条件を2か所で持つ弊害もある。
 
-`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。
+`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。個人pathのpatternは、`gh`の投稿を見るhookも使う。
 
 ### 残る隙間
 
-**個人pathは、公開対象でないfileについては機械的に見ていない。**GitHubのsecret scanningはcredentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す絶対pathは検出しない。
+**GitHubのpush protectionも、commitと投稿の前の検査（[`scripts/README.md`](../scripts/README.md)）も、検知を保証しない。**そのため`.gitignore`とstaged diffのreviewを省略しない。patternの構成を変えたら、ここを更新する。
+
+- non-provider patternとvalidity checkは`disabled`である（2026-07-29に読み戻した）。provider patternの範囲もGitHub側の更新で変わりうる。
+- organization／enterprise levelのcustom patternは未確認である（`TBD`。このrepositoryのAPIからは確認できない）。Wi-Fi PSK、社内APIのendpoint、独自形式の鍵が検知対象かは判断しない。より広い主張を記録する前に、権限のあるscopeで読み戻す。
+- repository levelのcustom patternは利用できない（2026-08-01、`GET /repos/{owner}/{repo}/secret-scanning/custom-patterns`が`404 Feature not available in this repository`を返した）。custom patternはorganizationとenterpriseでも定義でき、push protectionはそれぞれ個別に有効化できる。
+
+**個人pathを機械的に見るのは、Pagesの公開対象と、hookが読む`gh`の投稿の文だけである。**GitHubのsecret scanningはcredentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す絶対pathは検出しない。
 例をここに書かないのは、書けばそれ自身がpatternに一致するためである（patternの正本は`scripts/lib/publish_guards.py`）。
-**この範囲は、`CONTRIBUTING.md`の「Gitと秘密情報」とreviewが担保する。**継続的な機械検査は無い。
+**それ以外（commit messageなど）は、`CONTRIBUTING.md`の「Gitと秘密情報」とreviewが担保する。**
+
+GitHubの認証は期限切れや失効がありうるので、書き込みの前に毎回確かめる。tokenをproject file、文書、commandの引数、logへ書かない。端末名、個人path、shell履歴も記録しない。
 
 ## milestoneの完了条件
 
 ### M0 Development Foundation
 
-- repository安全基準をreview済み
+- [当時のrepository安全基準](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/cbd18fb6a0fe95a8c8e4e541ccdba655ece890c9/docs/runbooks/repository-safety-baseline.md)をreview済み
 - Governanceと`AGENTS.md`が有効
 - [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md)とrepository構成が存在
 - ハードウェア情報の正式文書が存在

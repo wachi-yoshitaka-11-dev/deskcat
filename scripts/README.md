@@ -72,7 +72,7 @@ python3 scripts/prepare_pages.py
 python3 -m unittest discover --start-directory scripts --pattern "test_*.py" --verbose
 ```
 
-生成済みの`_site/`の検査は[GitHub Pages公開](../docs/runbooks/github-pages-publishing.md#ローカルで可能なcheck)が持つ。
+生成済みの`_site/`の検査は[`pages/README.md`](../pages/README.md#検査)が持つ。
 CIのPages buildの環境はlocalと一致しないので、**localの成功をCIの成功の根拠にしない。**
 
 ## 公開物のscan範囲
