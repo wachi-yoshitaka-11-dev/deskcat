@@ -40,7 +40,7 @@ Claude Codeでは`.claude/settings.json`が`publication_guard_hook.py`を起動�
 `gh`の本文引数／読める本文file／API fieldを対象にするが、shell展開、対話editor、
 GitHub UI、MCP、その他のclientはhookから事前検査できない。これらの経路では、
 送信する本文をfileへ保存して手動commandを通す。Codexでも同じ手動commandを使う。
-本文を特定できない`gh`の投稿はhookが拒否する。
+本文を特定できない`gh`の投稿はhookが拒否する。送る文に個人の絶対pathの形（`lib/publish_guards.py`）があれば、hookが止める（手動commandは見ない）。
 
 文書用IPv4範囲は指定のプライベート範囲でないため許可する。プライベートIPv4の例示値を
 広く許可せず、文書ではplaceholderへ置き換える。メールは文書用domain、および

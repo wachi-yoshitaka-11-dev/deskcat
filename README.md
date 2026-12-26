@@ -68,7 +68,7 @@ workspaceの判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/is
 
 ## Buildとtest
 
-文書作成・review専用端末にはRust、ESP-IDF、USB toolを導入しない。[ESP32セットアップrunbook](docs/runbooks/esp32-development-machine-setup.md)または[Raspberry Piセットアップrunbook](docs/runbooks/raspberry-pi-development-machine-setup.md)は、対応profileを割り当てた端末だけで使用し、[version記録template](docs/toolchains/version-record-template.md)で環境を記録する。
+文書作成・review専用端末にはRust、ESP-IDF、USB toolを導入しない。[ESP32セットアップrunbook](docs/runbooks/esp32-development-machine-setup.md)または[Raspberry Piセットアップrunbook](docs/runbooks/raspberry-pi-development-machine-setup.md)は、対応profileを割り当てた端末だけで使用し、[version記録template](docs/toolchains/README.md#version-record-template)で環境を記録する。
 
 コマンドと来歴の正本は[検証済みコマンド](docs/toolchains/verified-commands.md)、ESP32 の toolchain 確定版（target、channel、ESP-IDF、linker）の正本は上のESP32セットアップrunbookである。この README へ写さない。
 

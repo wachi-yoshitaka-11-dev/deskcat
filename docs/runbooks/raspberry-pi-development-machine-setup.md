@@ -2,7 +2,7 @@
 
 > 適用範囲: Raspberry Pi RuntimeとRaspberry Pi Direct Build profile
 
-Raspberry Pi Zero W の target と build の方法の決定と、OS、ABI、Rust host を確かめて native build できるようにする手順を持つ。Raspberry Pi Zero W V1.1 の1台で確かめた（[Version Record](../toolchains/version-records/2026-08-17-pi-direct-build-native.md)）。コマンドと範囲は [検証済みコマンド](../toolchains/verified-commands.md#raspberry-pi) が持つ。細かい説明と出力例は [消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/runbooks/raspberry-pi-development-machine-setup.md) にある。
+Raspberry Pi Zero W の target と build の方法の決定と、OS、ABI、Rust host を確かめて native build できるようにする手順を持つ。Raspberry Pi Zero W V1.1 の1台で確かめた（[Version Record][vr-0817]）。コマンドと範囲は [検証済みコマンド](../toolchains/verified-commands.md#raspberry-pi) が持つ。細かい説明と出力例は [消す直前の版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/runbooks/raspberry-pi-development-machine-setup.md) にある。
 
 ## 構成
 
@@ -14,7 +14,7 @@ Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり
 
 ## 1. BoardとOSの記録
 
-下の表の条件 1〜7 の確認手段を実行し（条件 8 は 3 節で確かめる）、[Version Record Template](../toolchains/version-record-template.md) へ記録する。公開する前に hostname、username、IP address などを除く。
+下の表の条件 1〜7 の確認手段を実行し（条件 8 は 3 節で確かめる）、[Version Record Template](../toolchains/README.md#version-record-template) へ記録する。公開する前に hostname、username、IP address などを除く。
 
 ### `arm-unknown-linux-gnueabihf` を適用してよい条件
 
@@ -75,7 +75,7 @@ Raspberry Pi OS の package で、Git、C compiler と native linker、C library
 
 Pi 上の direct build を続ける。次のどれかを実測して Issue に証拠を残したら、判定をやり直す。
 
-- clean build が開発の周期として許容できない、または `deskcat-serial`（今の tree に無い crate）の 22 分 24 秒（[記録](../toolchains/version-records/2026-08-17-pi-direct-build-native.md)）の倍を超える。`deskcatd`（`72def39f`）は 39分01秒だった（[記録](../toolchains/version-records/2026-12-15-product-build-window-native.md)。この記録に memory の値は無い）
+- clean build が開発の周期として許容できない、または `deskcat-serial`（今の tree に無い crate）の 22 分 24 秒（[記録][vr-0817]）の倍を超える。`deskcatd`（`72def39f`）は 39分01秒だった（[記録][vr-1215]。この記録に memory の値は無い）
 - `--workspace` を回す必要があってそれが memory で通らない、または依存の build が memory 不足で安定しない
 - 配布する Pi が2台以上になる
 - storage の消費や書き込みの負荷が大きい
@@ -86,3 +86,6 @@ Pi 上の direct build を続ける。次のどれかを実測して Issue に�
 
 - [Raspberry Pi computer hardware](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html)
 - [Rust Arm Linux targets](https://doc.rust-lang.org/rustc/platform-support/arm-linux.html)
+
+[vr-0817]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-17-pi-direct-build-native.md
+[vr-1215]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md

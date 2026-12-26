@@ -7,7 +7,7 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 
 **製品build（featureなし）の通電は不可である**（下の「build構成と通電」の表）。
 
-2026-12-15に、所有者の承認で、製品build（develop `72def39f1448631ab8fc8d568309eec0652be6e4`）を実機で2回通電した（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9。承認の範囲は[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7737691792)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738693289)、環境は[Version Record](../../docs/toolchains/version-records/2026-12-15-product-build-window-native.md)）。
+2026-12-15に、所有者の承認で、製品build（develop `72def39f1448631ab8fc8d568309eec0652be6e4`）を実機で2回通電した（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9。承認の範囲は[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7737691792)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738693289)、環境は[Version Record][vr-1215]）。
 
 - 2回目に、同じdevelopの`deskcatd`とつなぎ、LCDの表情、Pi link（`hello`の確立）、`environment`、撫での反応、叩く反応、task watchdog（登録の後、2回の通電の間に`task_wdt`・`panic`・`brownout`のlogが0件）を確かめた。撫でと叩くの反応は、`deskcatd`の寝る時間帯を試験用の引数でずらして確かめた。
 - **電流・電圧・温度は測っていない。**動いたことは通電の条件の根拠にならず、値は`TBD`のまま残る。
@@ -80,4 +80,5 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 flashと実機の通電は、ESP32 Flash / HIL profileの端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)）。
 
+[vr-1215]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md
 [vr-0806]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md

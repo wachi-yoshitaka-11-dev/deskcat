@@ -13,7 +13,7 @@ members = [
 exclude = ["firmware/esp32"]
 
 # `rust-version`は、実際にbuildとtestを通した版だけを宣言する。
-# 引き下げるときは、対象端末での検証記録（docs/toolchains/version-records/）を伴わせる。
+# 引き下げるときは、対象端末での検証記録（対象の Issue のコメント）を伴わせる。
 [workspace.package]
 edition = "2024"
 rust-version = "1.97"
