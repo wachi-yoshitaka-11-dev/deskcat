@@ -84,6 +84,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
    - **この repository のコメントの書き直しと、review thread への返信だけは、決めた形なら通す**
      （`_is_comment_write`。#977）。CONTRIBUTING の「承認の区分」で、承認の要らない書き込みである。
+   - **確認の出ない同じ操作がある mutation だけは、ask でなく deny にして書き直させる**（`_api_rewrite_reason`。#977）。
+     `DESKCAT_SKIP_GH_GUARD=1`なら ask に戻る。
    - coderabbit_gate を読めないか、判定の途中で例外が出たら ask にする。黙って通さない。
    - **限界**：bash の brace 展開（`,`か`..`を伴う`{`）と glob（`[`・`*`・`?`）は見ない。hook は展開の
      後の語を見られず、引用を外した後の語では jq や GraphQL の`{`と区別できないからである。展開で
@@ -181,6 +183,9 @@ API_LINE_CONTINUATION = "\\\n"
 API_SAID_OPTIONS = (*API_METHOD_OPTIONS, *API_FIELD_OPTIONS, API_INPUT_OPTION, *API_JQ_OPTIONS)
 API_TARGET = re.compile(r"[\w./{}?=&%\[\]+,-]+")
 API_MUTATION_NAME = re.compile(r"query=\s*mutation\b[^{\"]*\{\s*(?:\w+\s*:\s*)?(\w+)\s*[({]")
+# mutation に並ぶ操作の名前と、`gh project`の item-edit・item-add で同じことができる操作（`_api_rewrite_reason`。#977）。
+API_MUTATION_CALL = re.compile(r"(\w+)\s*\(\s*input\s*:")
+API_BOARD_WRITES = {"updateProjectV2ItemFieldValue", "addProjectV2ItemById"}
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1561,6 +1566,35 @@ API_MERGE_FIELD_REASON = (
 )
 
 
+def _api_rewrite_reason(args):
+    """確認の出ない同じ操作がある GraphQL の mutation なら、書き直し方を返す（#977）。
+
+    並ぶ操作が、board の書き込みだけか、thread の解決2つ以上だけのときに限る。ほかの操作が
+    1つでも混ざれば`None`を返し、確認の画面のままにする。操作は`<名前>(input:`の字で数え、構文は解かない。
+    """
+    text = "\n".join(args)
+    operations = API_MUTATION_CALL.findall(text) if API_MUTATION_WORD in text else []
+    if operations and set(operations) <= API_BOARD_WRITES:
+        return API_BOARD_REASON
+    if len(operations) > 1 and set(operations) == {"resolveReviewThread"}:
+        return API_RESOLVE_REASON
+    return None
+
+
+API_BOARD_REASON = (
+    "gh_metadata_guard: board の書き込みは、確認の画面が出る GraphQL でなく、次の形で書き直す（#977）。"
+    "欄の値は`gh project item-edit --id <itemのID> --project-id <projectのID> --field-id <欄のID>`に、"
+    "`--date`・`--single-select-option-id`・`--text`・`--number`のどれか1つを付ける。"
+    "追加は`gh project item-add <boardの番号> --owner <所有者> --url <IssueかPull RequestのURL>`。"
+    "どれも1件ずつ、字のままの値で、別の Bash の呼び出しにする。"
+)
+API_RESOLVE_REASON = (
+    "gh_metadata_guard: thread の解決を2つ以上並べると確認の画面が出るので、1つずつ、別の Bash の呼び出しにする（#977）。"
+    "`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: \"<threadのID>\"})"
+    " { thread { isResolved } } }'`の形で、ID を字のまま書けば、確認は出ない。"
+)
+
+
 def main():
     # 全体の期限は、入力を読む前から数える（#822の作業リストの3）。終わったら戻す。同じprocessで
     # 後から検査の関数を呼ぶ（testの）ときに、古い期限を引き継がせない。
@@ -1616,6 +1650,9 @@ def _main():
             try:
                 if args[:1] != list(API_SUBCOMMAND) or _api_may_write(args[1:]):
                     if not _is_comment_write(command):
+                        rewrite = None if skip else _api_rewrite_reason(args)
+                        if rewrite:
+                            _deny(rewrite)
                         api_reason = api_reason or _api_write_reason(command)
                 elif not skip and _only_reads_merge_fields(call, command):
                     _deny(API_MERGE_FIELD_REASON)

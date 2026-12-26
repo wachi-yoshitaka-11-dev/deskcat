@@ -836,6 +836,39 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
 
+    def test_mutations_with_a_silent_form_are_rewritten(self):
+        """**確認の出ない同じ操作がある mutation は、書き直し方を返して止める**（#977）。書き直した形は通す。"""
+        edit = 'updateProjectV2ItemFieldValue(input: {projectId: "P", itemId: "I", fieldId: "F"}) { x }'
+        add = 'addProjectV2ItemById(input:{projectId:"P",contentId:"C"}){item{id}}'
+        resolve = 'resolveReviewThread(input: {threadId: "PRRT_kwDOTg9Ros5xY"}) { thread { isResolved } }'
+        merge, delete = 'mergePullRequest(input: {}) { x }', 'deleteIssue(input: {}) { x }'
+        for body, word in (
+            (edit, "gh project item-edit"), (add, "gh project item-add"), (f"a: {edit} b: {add}", "gh project item-edit"),
+            (f"a: {resolve} b: {resolve}", "1つずつ"), (f"a:{resolve}\nb:{resolve}\nc:{resolve}", "1つずつ"),
+        ):
+            for command in (f"gh api graphql -f query='mutation {{ {body} }}'",
+                            f"gh api graphql -F query='mutation($p: ID!) {{ {body} }}' -f p=x --jq .data",
+                            f"git status; gh api graphql -f query='mutation {{ {body} }}' | cat"):
+                with self.subTest(command=command):
+                    code, output = _invoke(GH_GUARD, command)
+                    self.assertEqual(code, 0)
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                    self.assertIn(word, _reason(output))
+                    self.assertEqual(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+        # ほかの操作が混ざれば、確認のまま。1つだけの解決で決めた形から外れた物も、確認のまま。
+        for body in (merge, delete, f"a: {edit} b: {merge}", f"a: {merge} b: {add}", f"a: {resolve} b: {merge}",
+                     f"a: {resolve} b: {resolve} c: {delete}", f"a: {edit} b: {resolve}", f"a: {resolve}",
+                     'minimizeComment(input: {}) { x }', 'deleteProjectV2Item(input: {}) { x }'):
+            with self.subTest(body=body):
+                self.assertEqual(self._decision(f"gh api graphql -f query='mutation {{ {body} }}'"), "ask")
+        for command in (
+            f"gh api graphql -f query='mutation {{ {resolve} }}'",
+            "gh project item-edit --id I --project-id P --field-id F --date 2026-12-26",
+            "gh project item-add 5 --owner o --url https://github.com/o/r/issues/7",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+
     def test_merge_field_reads_are_rewritten(self):
         """**読む field の名前だけに`merge`の字がある読み取りは、`gh pr view`へ書き直させる**（#977）。"""
         for command in (
