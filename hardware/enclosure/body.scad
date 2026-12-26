@@ -462,7 +462,7 @@ assert(is_undef(LID_GROOVE_PICK) || -REAR_LIP_OUT > -WALL - lid_skirt_gap(LID_GR
 
 // 板と、開口へ差し込む縁。電源の線（M-12001）を入れる切り欠き（cable_notch）を下の辺に開ける。
 // 組んだ現物では、#405 まで後ろの壁を外したまま使い、ESP32 の USB の線を後ろの開口から外へ出す。#405 の後は後ろの壁を戻し、
-// USB の線は胴の中にしまう（README の「組んだ現物との違い」と「安全」）。
+// USB の線は胴の中にしまう（README の「組んだ現物との違い」と、params.scad の「線の通り道と開口」）。
 module rear_panel(with_out = true) {
     difference() {
         union() {
