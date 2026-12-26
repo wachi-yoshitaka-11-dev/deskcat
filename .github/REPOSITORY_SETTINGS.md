@@ -162,7 +162,7 @@ allow_auto_merge:    false
 
 **GitHubのpush protectionも、commitと投稿の前の検査（[`scripts/README.md`](../scripts/README.md)）も、検知を保証しない。**そのため`.gitignore`とstaged diffのreviewを省略しない。patternの構成を変えたら、ここを更新する。
 
-- non-provider patternとvalidity checkは`disabled`である（2026-07-29に読み戻した）。provider patternの範囲もGitHub側の更新で変わりうる。
+- non-provider patternとvalidity checkは`disabled`である（2026-07-29に、repository levelの設定だけを読み戻した。secret scanningとpush protectionは`enabled`だった）。provider patternの範囲もGitHub側の更新で変わりうる。
 - organization／enterprise levelのcustom patternは未確認である（`TBD`。このrepositoryのAPIからは確認できない）。Wi-Fi PSK、社内APIのendpoint、独自形式の鍵が検知対象かは判断しない。より広い主張を記録する前に、権限のあるscopeで読み戻す。
 - repository levelのcustom patternは利用できない（2026-08-01、`GET /repos/{owner}/{repo}/secret-scanning/custom-patterns`が`404 Feature not available in this repository`を返した）。custom patternはorganizationとenterpriseでも定義でき、push protectionはそれぞれ個別に有効化できる。
 
@@ -170,7 +170,7 @@ allow_auto_merge:    false
 例をここに書かないのは、書けばそれ自身がpatternに一致するためである（patternの正本は`scripts/lib/publish_guards.py`）。
 **それ以外（commit messageなど）は、`CONTRIBUTING.md`の「Gitと秘密情報」とreviewが担保する。**
 
-GitHubの認証は期限切れや失効がありうるので、書き込みの前に毎回確かめる。tokenをproject file、文書、commandの引数、logへ書かない。端末名、個人path、shell履歴も記録しない。
+GitHubの認証は期限切れや失効がありうるので、書き込みの前に毎回確かめる。tokenをproject file、文書、commandの引数、logへ書かない。端末名、個人path、token、shell履歴は記録しない。
 
 ## milestoneの完了条件
 

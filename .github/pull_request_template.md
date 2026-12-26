@@ -40,7 +40,7 @@ Closes #
 
 ## 自己レビュー
 
-- [ ] [自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)に従い、build・test・lintの出力を「検証」に示した
+- [ ] [自己レビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#自己レビュー)と[Pull Requestのレビュー](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#pull-requestのレビュー)に従い、build・test・lintの出力を「検証」に示した
 - [ ] `/code-review`（effortを指定し、`--max-findings all`を付けた）で差分をレビューした
 - [ ] `/security-review`を走らせた
 - [ ] [慎重に扱う path](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md#慎重に扱う-path)に触れる場合は、CodeRabbitに`full review`で依頼した（触れないなら「触れない」と書く）
