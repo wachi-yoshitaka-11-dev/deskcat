@@ -84,7 +84,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
    - **この repository のコメントの書き直しと、review thread への返信だけは、決めた形なら通す**
      （`_is_comment_write`。#977）。CONTRIBUTING の「承認の区分」で、承認の要らない書き込みである。
-   - **確認の出ない同じ操作がある mutation だけは、ask でなく deny にして書き直させる**（`_api_rewrite_reason`。#977）。
+   - **打ち直せば画面が要らないか、読める形になる物は、ask でなく deny にして書き直させる**（#977）。確認の出ない同じ操作が
+     ある mutation（`_api_rewrite_reason`）と、読めない形か`gh api`1つだけでない command（`_api_split_reason`）である。
      `DESKCAT_SKIP_GH_GUARD=1`なら ask に戻る。
    - coderabbit_gate を読めないか、判定の途中で例外が出たら ask にする。黙って通さない。
    - **限界**：bash の brace 展開（`,`か`..`を伴う`{`）と glob（`[`・`*`・`?`）は見ない。hook は展開の
@@ -1593,6 +1594,25 @@ def _api_rewrite_reason(args):
     return None
 
 
+def _api_split_reason(command):
+    """`gh api`1つだけの command でないか、値や option を読めない形なら、書き直し方を返す（#977）。
+
+    `gh api`1つだけで値も字のままの command は、書き直しようが無いので`None`を返し、確認の画面のままにする
+    （働きを決められない option がある形も同じ）。
+    """
+    import coderabbit_gate
+
+    words = command_line.plain_words(command) or []
+    if words[:2] == ["gh", *API_SUBCOMMAND] and not coderabbit_gate._unreadable_api_args(words[2:], False):
+        return None
+    return API_SPLIT_REASON
+
+
+API_SPLIT_REASON = (
+    "gh_metadata_guard: `gh api`の呼び出しを読み解けないので止めた（#977）。"
+    "`gh api`だけの command に分け、値をそのまま書いて打ち直す。file への書き出し・ほかの command とは別の呼び出しにする。"
+    "見本の字なら、Write で file に書く。script に移して通さない。直せなければ止めて知らせる。"
+)
 API_BOARD_REASON = (
     "gh_metadata_guard: board の書き込みは、確認の画面が出る GraphQL でなく、次の形で書き直す（#977）。"
     "欄の値は`gh project item-edit --id <itemのID> --project-id <projectのID> --field-id <欄のID>`に、"
@@ -1662,7 +1682,7 @@ def _main():
             try:
                 if args[:1] != list(API_SUBCOMMAND) or _api_may_write(args[1:]):
                     if not _is_comment_write(command):
-                        rewrite = None if skip else _api_rewrite_reason(args)
+                        rewrite = None if skip else _api_rewrite_reason(args) or _api_split_reason(command)
                         if rewrite:
                             _deny(rewrite)
                         api_reason = api_reason or _api_write_reason(command)
