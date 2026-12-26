@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """`check_markdown_size.py` の test。一時の repository で、増える・同じ・減るを確かめる。"""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -28,7 +29,7 @@ class MarkdownSize(unittest.TestCase):
         for name, text in files.items():
             path = self.root / name
             path.parent.mkdir(exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8", errors="surrogateescape")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "t")
 
@@ -65,6 +66,21 @@ class MarkdownSize(unittest.TestCase):
         self.git("switch", "-q", "head")
         self.commit({"docs/new.md": "かき"})
         self.check(1, "BEFORE=4 AFTER=6 DIFF=+2\n")
+
+    def test_bytes_that_are_not_utf8_are_not_counted(self):
+        """`wc -m` と同じく、UTF-8 で読めない byte は数えない。"""
+        self.commit({"docs/new.md": os.fsdecode(b"a\xffb\n")})
+        self.check(1, "BEFORE=7 AFTER=10 DIFF=+3\n")
+
+    def test_file_name_that_is_not_utf8_is_counted(self):
+        self.commit({os.fsdecode(b"docs/\xff.md"): "か"})
+        self.check(1, "BEFORE=7 AFTER=8 DIFF=+1\n")
+
+    def test_submodule_is_not_counted(self):
+        """名前が `.md` で終わっても、submodule は file ではない。"""
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},docs/sub.md")
+        self.git("commit", "-q", "-m", "t")
+        self.check(0, "BEFORE=7 AFTER=7 DIFF=+0\n")
 
 
 if __name__ == "__main__":

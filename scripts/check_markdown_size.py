@@ -4,7 +4,7 @@
 使い方：python3 scripts/check_markdown_size.py --base <mergeする前> --head <mergeした結果>
 
 2つをそのまま比べる。head に branch の先頭を渡すと、base に先に入った変更の分だけ誤る。
-字数は改行を含む文字の数（`wc -m` と同じ）である。
+字数は改行を含む文字の数で、`wc -m` と同じく UTF-8 で読めない byte は数えない。
 """
 
 import argparse
@@ -13,12 +13,17 @@ import sys
 
 
 def git(*args):
-    return subprocess.run(["git", *args], check=True, stdout=subprocess.PIPE).stdout.decode("utf-8")
+    return subprocess.run(["git", *args], check=True, stdout=subprocess.PIPE).stdout
 
 
 def markdown_size(commit):
-    names = git("ls-tree", "-r", "-z", "--name-only", "--full-tree", commit).split("\0")
-    return sum(len(git("cat-file", "blob", f"{commit}:{name}")) for name in names if name.endswith(".md"))
+    size = 0
+    for entry in git("ls-tree", "-r", "-z", "--full-tree", commit).split(b"\0"):
+        # `<mode> <type> <object>\t<path>`。submodule の type は commit で、中身を読めない。
+        fields, _, name = entry.partition(b"\t")
+        if name.endswith(b".md") and fields.split()[1] == b"blob":
+            size += len(git("cat-file", "blob", fields.split()[2]).decode("utf-8", "ignore"))
+    return size
 
 
 def main():
