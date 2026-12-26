@@ -35,7 +35,7 @@
 //!    `hello`への`ack`を扱うtest）。`ok`なので`get_status`を送る。
 //! 2. ESP32が起動したときの`boot`がまだportに残っていれば届く。覚えた`sid`と同じなら何もしない。
 //! 3. ESP32が`get_status`へACKと`status`を返す。`status`のcounterは0のままである
-//!    （仕様の「Transport」の既知の逸脱(ii)）。
+//!    （`firmware/esp32/src/health.rs`のmodule doc）。
 //!
 //! **3が成り立つのは、ESP32がこの実行体の`hello`を受理し、その後に再起動していない場合だけである。**
 //! それ以外では、ESP32は`get_status`を`stale_session`で拒否し、`status`を返さない
