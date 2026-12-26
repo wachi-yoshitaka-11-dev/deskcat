@@ -4,10 +4,7 @@ name: Review coverage
 # head まで途切れずにつながっているかを見る。
 # 手元では `scripts/hooks/gh_metadata_guard.py` が、同じ判定に加えて、本文の範囲が
 # 手元の log の完了した記録と一致するかも見る。CI は手元の log を読めないので、本文だけを見る。
-# 判定は `scripts/review_coverage.py` が持つ。
-#
-# **限界：**所有者が画面から merge する経路では、この job だけが見る。その経路では、
-# 本文に書いた範囲を信じるしかない。
+# 判定と限界は `scripts/review_coverage.py` が持つ。
 on:
   pull_request:
     # 本文に範囲を書き足したら走り直すため、本文の編集（`edited`）でも走らせる。

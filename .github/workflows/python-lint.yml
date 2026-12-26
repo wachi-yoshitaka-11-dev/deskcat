@@ -8,7 +8,7 @@ name: Python lint
 # ruff を入れられないため。docs/toolchains/machine-profiles.md）。
 #
 # **path の指定を置かない。**`develop` と `main` の required status checks にしているため、base が develop か main の
-# PR では path で絞らずに走らせる（`.github/REPOSITORY_SETTINGS.md`）。path で起動を決めると、その path に触れない PR で check が出ず、merge できなくなる。
+# PR では path で絞らずに走らせる（理由は `.github/REPOSITORY_SETTINGS.md`）。
 # job の名前（`Ruff check`）は required の名前になるので、変えない。
 on:
   pull_request:

@@ -40,7 +40,7 @@ Claude Codeでは`.claude/settings.json`が`publication_guard_hook.py`を起動�
 `gh`の本文引数／読める本文file／API fieldを対象にするが、shell展開、対話editor、
 GitHub UI、MCP、その他のclientはhookから事前検査できない。これらの経路では、
 送信する本文をfileへ保存して手動commandを通す。Codexでも同じ手動commandを使う。
-本文を特定できない`gh`の投稿はhookが拒否する。
+本文を特定できない`gh`の投稿は、hookが拒否するか、人に聞く。
 
 文書用IPv4範囲は指定のプライベート範囲でないため許可する。プライベートIPv4の例示値を
 広く許可せず、文書ではplaceholderへ置き換える。メールは文書用domain、および
@@ -81,16 +81,11 @@ CIのPages buildの環境はlocalと一致しないので、**localの成功をC
 `validate_pages_output.py`のsummaryが、その内訳を毎回logへ残す。
 
 `UNSCANNED=`はsecret／個人pathの内容scanが効かない拡張子である。**binaryは内容scanに
-意味が無いため、意図して対象外にしている。** `favicon.ico`は`prepare_pages.py`が
-sourceのASCII art（`FAVICON_ART_32`／`FAVICON_ART_16`）から組み立てるため、
-内容はdiff reviewで読める。`.jpg`はmanifestがSHA-256で固定する。いずれも内容を
-別の手段で押さえている。
+意味が無いため、意図して対象外にしている。** `favicon.ico`と`.jpg`の内容は、
+[公開asset register](../docs/governance/published-asset-register.md)の手段で押さえている。
 
 `_site/`にも`.pages-src/`と同じ拡張子allowlistとsize上限を課す。Jekyllやpluginが
 将来別の拡張子を生成したときに、気付かないまま公開せず止めるために置いている。
-
-`TEXT_EXTENSIONS`へ`.xml`や`.json`を加えることは**しない**。`_site`にそれらは存在せず、
-存在しない拡張子へ備えるのは推測になる。`EXTENSIONS=`が変化したら、その時点で判断する。
 
 ## scriptの規則
 

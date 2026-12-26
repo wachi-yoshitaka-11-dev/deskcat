@@ -83,7 +83,7 @@ debug-motion-19 = []
 # **`src/config.rs`の`SERVO_CALIB_18_*`が1つでも`None`の間は、compileが止まる**（値は回ごとの実行承認が決める。既定値を持たない）。
 # `accel-log-18`以外の試験featureとは併用できない（`main.rs`の`compile_error!`）。実機の結果はhttps://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md のEXP-060（通しの10動作。`accel-log-18`なし）。**回ごとの実行承認なしに駆動しない。手順・停止基準は`docs/hardware/servo-safety-limits.md`の`手順・停止基準・受け入れ条件`節による。**
 bench-servo-calib-18 = []
-# サーボの振動のraw sampleを、校正buildの段2の窓で同時に取る。`bench-servo-calib-18`と**併用する**
+# サーボの振動のraw sampleを、校正buildの窓で同時に取る。`bench-servo-calib-18`と**併用する**
 # （単独ではcompileが止まる。`main.rs`の`compile_error!`）。別threadでADXL345（`ACCEL-01`）のFIFOを読み、raw値をUART0のlogへ出す
 # （`src/accel_log_18.rs`）。servoの制御・limiter・露出・停止の動作と順序は変えない。**校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。**
 # **実機では動かしていない。**

@@ -25,8 +25,7 @@ python3 -I hardware/breadboard-rebuild/generate.py --check
 
 ## 配置の決まり
 
-- 硬いジャンパーと抵抗・LED は縦か横の直線だけにし、互いに交差させず、ほかの足の上を通さない。長い距離と板をまたぐ所は柔らかい線にする。
-- ESP32 のアンテナの下と近く（9〜11列）は使わない。
+- 長い距離と板をまたぐ所は柔らかい線にする。硬いジャンパーと抵抗・LED の置き方と、使わない穴は、`generate.py` が持つ。
 - **5 V は、ESP32 の 5V pin から ADC-5V の分圧へ行く S18 だけである。**GPIO33 へは分圧（R11・R12）を通ってだけ届かせ、5 V の列（B1 の下半分の8列）の両隣を空ける。
 - **サーボの電源と GND の戻り、Pi の給電、`MEAS-01` の shunt はブレッドボードに載せない**（[power-budget.md](../../docs/hardware/power-budget.md) の`大電流経路にbreadboard接点とジャンパー線を使わない`）。サーボを ESP32 から給電しない。
 - LCD の SCK と T_CLK、SDI と T_DIN、SDO と T_DO は、同じ列に挿して共有する（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md) の`頭と胴の14線`）。

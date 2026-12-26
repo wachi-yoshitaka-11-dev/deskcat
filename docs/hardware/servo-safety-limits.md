@@ -6,7 +6,6 @@
 ## 確定しているproject規則
 
 - 電源とGNDは[Hardware Safety Policy §3](../governance/hardware-safety-policy.md#3-電源)に従う。
-- ESP32はRaspberry Piから独立して、hard motion limitを強制する。
 - AIが生成したcommandやdebug commandでもhard limitを迂回できない。
 
 ## サーボ識別情報
@@ -15,9 +14,9 @@
 
 | 項目 | 値 | 根拠 |
 |---|---|---|
-| 定格電圧範囲 | 4.8–6 V | メーカーの回答（2021-11-07）だけに由来する。上限の扱いと、5 V（`M-12001`）で使う決定は[HW-TBD-035](tbd-register.md#解決済み項目)が持つ |
+| 定格電圧範囲 | 4.8–6 V | 出所、上限の扱いと、5 V（`M-12001`）で使う決定は[HW-TBD-035](tbd-register.md#解決済み項目)が持つ |
 | 無負荷電流 | **TBD** | 測定 |
-| 動作電流 | **TBD**（メーカーの回答は0.5–2 Aで、負荷依存）。確定は`HW-TBD-010`／`011`の範囲である | 測定 |
+| 動作電流 | **TBD**（メーカーの回答は[BOM](hardware-bom.md)の`SERVO-01`）。確定は`HW-TBD-010`／`011`の範囲である | 測定 |
 | Stall／peak電流 | **TBD**（実測必須。[HW-TBD-010／011](tbd-register.md)、`power-budget.md`測定計画） | 測定 |
 | 制御logic要件 | **TBD**（ESP32のGPIOは3.3 V）。**3.3 V driveの可否を資料では判定できない。**現物確認するまで、level shifterの要否も決まらない | HW-TBD-026 |
 | PWM周期／rate | **TBD**（一般値の50 Hzは出所を持たず、確定値として採らない） | HW-TBD-026 |
@@ -26,7 +25,7 @@
 | 許容最大pulse | **TBD** | 無負荷試験（HW-TBD-026） |
 | Dead band width | **1 us**（2品の仕様表に共通）。**確定した運用値ではなく、この値からpulse幅の範囲を導かない** | 公式製品ページの仕様表（2026-08-24取得。URLは[BOM](hardware-bom.md)の`SERVO-01`）。`Digital`／`Analog`を分けられていないことは[HW-TBD-026](tbd-register.md#hw-tbd-026)が持つ |
 
-**modelは確定したが、駆動条件はまだ確定していない。**上の表の電流・logic・PWM周期・pulse幅の上下限は、一次資料に記載が無い（動作電流はメーカーの回答だけ）。一般的なhobby servoの値やdatasheetの代表値を確定値として使わない。一次資料から得た値も、確定した運用値ではない。
+上の表の電流・logic・PWM周期・pulse幅の上下限は、一次資料に記載が無い（動作電流はメーカーの回答だけ）。一般的なhobby servoの値やdatasheetの代表値を確定値として使わない。一次資料から得た値も、確定した運用値ではない。
 pulse幅の許容範囲（[HW-TBD-026](tbd-register.md#hw-tbd-026)）は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)で決め、neutralと使うpulseの範囲は、その内側で実機のcalibrationで決める。stall電流は測定で確かめる。
 
 ## 機械組み立て
@@ -73,7 +72,7 @@ firmware が扱う「度」（`Setpoint` の位置、`SERVO_CALIB_18_*_DEG`、`M
 
 ## 拘束（stall）と過負荷
 
-開放loopのhobby servoは、機構が拘束されても最大torqueを出し続け、静かに過熱・焼損する。DeskCatは卓上で人が触る前提のため、「首を手で押さえたままmotion commandが走る」状況を通常起こりうる事象として扱う。
+拘束の危険は[Hardware Safety Policy](../governance/hardware-safety-policy.md#安全要件の5項目)が持つ。DeskCatは卓上で人が触る前提のため、「首を手で押さえたままmotion commandが走る」状況を通常起こりうる事象として扱う。
 
 Firmwareは、正確なservoが確定した後に次を**少なくとも一つ**実装する。
 時間base制限は常に必須であり、電流監視を採用する場合も併用する。
@@ -103,11 +102,11 @@ error codeの返却は報告であって停止ではない。両方を行う。
 
 | 事象 | 物理動作 | 応答（[Protocol](../protocol/esp32-pi-protocol.md)のcode） |
 |---|---|---|
-| 拘束／過負荷の検知 | trajectory中止またはPWM disable | 専用のfault event（`PROTO-TBD-014`） |
+| 拘束／過負荷の検知 | trajectory中止またはPWM disable | [`servo_fault`](../protocol/esp32-pi-protocol.md#44-servo_fault)（`PROTO-TBD-014`） |
 | 最大連続動作時間の超過 | **実行中のtrajectoryを中止する** | 同上 |
 | Duty cycle上限の超過 | **実行中のtrajectoryを中止する** | 同上 |
 
-3事象は同じfault eventで報告するが、**原因は区別できなければならない**（Piの取るべき動作が、干渉の除去と冷却待ちで異なる）。
+3事象の原因は`reason`で区別する（Piの取るべき動作が、干渉の除去と冷却待ちで異なる）。
 
 **(b) commandの受理拒否** — 占有、値の範囲外では、新しいtrajectoryを開始しない（実行中は継続）。返すcodeは[Protocol §5.3](../protocol/esp32-pi-protocol.md)の(a)が持つ。
 
@@ -122,7 +121,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 
 | TBD | 内容 | 解決しないと起きること |
 |---|---|---|
-| `HW-TBD-007` | Piの供給電圧（Raspberry Piの5.1 Vと`M-12001`の5 Vの差） | 供給能力が不明なまま駆動し、brownoutとESP32のresetを招く |
+| `HW-TBD-007` | Piの供給電圧（Raspberry Piの5.1 Vと`M-12001`の5 Vの差） | この差がPiの使い方の内かが決まらないまま駆動し、brownoutとESP32のresetを招く |
 | `HW-TBD-009` | backfeed review | サーボ側からESP32へ電流が回り込む経路を検出できない |
 | `HW-TBD-010` | 機械的可動域とneutral | calibration済みの最小・neutral・最大位置が無いまま駆動し、機械端へ衝突する |
 | `HW-TBD-011` | 速度／加速度制限 | 最大角速度・角加速度が未定のまま駆動する |
@@ -130,11 +129,11 @@ error codeの返却は報告であって停止ではない。両方を行う。
 | `HW-TBD-017` | 通信断の検知方式（heartbeat source、loss timeout） | 断を検知できず、fail-safeが起動しない |
 | `HW-TBD-018`／`PROTO-TBD-013` | 通信断時のfail-safe sequenceと**recovery／reconnect動作** | 断のときに取る動作が無い。断から戻った直後に条件を満たさないまま駆動しうる。断の前後で受理すべきcommandを判別できない |
 | `HW-TBD-019` | 起動時とdriver故障時のサーボ出力状態 | 電源投入直後の挙動が未定。PWM driverの初期化失敗・実行中故障を検知したときの動作も未定 |
-| `HW-TBD-027` | `SERVO-PWM`の外部pull-down（`RES-PULL-01`）の抵抗値と本数 | GPIO27はreset時にhigh-Zであり、pull-downが実装されるまでPWM driver初期化前のservoの動きを止められない。**抵抗値を決めただけではこのgateは開かない。**[HW-TBD-027の証拠契約](tbd-register.md#hw-tbd-027の証拠契約)の4点がすべて揃うまで閉じたままとする。**文書上の選定完了をもって通電しない** |
+| `HW-TBD-027` | `SERVO-PWM`の外部pull-down（`RES-PULL-01`）の、今の板でのreset中の実測 | GPIO27はreset時にhigh-Zであり、pull-downが実装されるまでPWM driver初期化前のservoの動きを止められない。**抵抗値を決めただけではこのgateは開かない。**[HW-TBD-027の証拠契約](tbd-register.md#hw-tbd-027の証拠契約)の4点がすべて揃うまで閉じたままとする。**文書上の選定完了をもって通電しない** |
 | `HW-TBD-020`／`PROTO-TBD-011`／`PROTO-TBD-012`／`PROTO-TBD-013`／`PROTO-TBD-014` | 実行時のサーボ安全制御（検知／予防手段、電流しきい値と判定時間、連続動作時間、duty cycle窓と上限、検知時の物理動作、復帰条件、動きの後の休み、**単一commandの最大変化量**、**command timeout**） | 拘束を検知できず、また休みの長さと、動作時間、1 commandあたりの変化量、timeoutの上限が未定のまま駆動する。**ESP32がPiの`sid`について覚えるのは直前の1件だけである。**これで足りるのは、次の4つが成り立つ間である。(1) Pi→ESP32が1本のUARTである。(2) deskcatの実行体（`deskcatd`、`apps/deskcatd/examples/`、`scripts/link_stress.py`）はportを排他のlockで開き、取れなければprocessを終えるので、portを開くdeskcatのprocessは同時に1つに限られる（advisory lockなので、lockを取らない別のprogramは防げない。そうしたprogramでPi linkのportを開かない）。(3) ESP32は受けた行を受信の順に処理し、完成した行を持ち越さない。(4) PiのOSは1つのttyの送信を書いた順に出す。**(4)は確かめていない前提として置く**（[#1032のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032#issuecomment-7627064118)）。**(1)〜(3)のどれかが崩れたら、または(4)が崩れていると分かったら、このgateを開かない。**遅延した相対移動commandを新規commandとして再実行させない（二重動作を防ぐ）という要件は変えない。さらに`PROTO-TBD-011`の`sid`衝突許容確率と`stale_session`による選び直しの回数の上限（session回復契約）、または`PROTO-TBD-012`の`hello`の再送回数の上限が未解決なら、ACK喪失時の動作を有限に保てないためgateを開かない |
 | `PROTO-TBD-008`の`speed`と`repeat`の上限 | `play_motion`の値の上限。motionを受理し始める前にも要る | 上限の無い値を受けたまま駆動する |
 
-`command timeout`は、timeoutを設ける要件と超過時に取る動作をこの文書が、実測値を[TBD台帳](tbd-register.md#hw-tbd-020のfield単位の正)が、staleとみなす拒否条件をProtocolの`PROTO-TBD-013`が持つ。値だけ決めても、拒否条件が未定なら強制できない。
+`command timeout`の超過時に取る動作はこの文書が持ち、ほかの持ち主は[TBD台帳](tbd-register.md#hw-tbd-020のfield単位の正)の表による。値だけ決めても、拒否条件（`PROTO-TBD-013`）が未定なら強制できない。
 
 **`HW-TBD-*`の解決だけではこのゲートは開かない。**上表の`PROTO-TBD-*`は、field単位でProtocol側が正となる。
 併記したIDのどれがどのfieldを持つかの正本は[TBD台帳の`登録範囲`](tbd-register.md#登録範囲)の、`対応するprotocol側ID`の表である。食い違ったら台帳に従い、この表を直す。
@@ -142,9 +141,10 @@ error codeの返却は報告であって停止ではない。両方を行う。
 **列挙したIDを解決するには、その前提となるIDも解決している必要がある**。
 ここに現れないIDでも、台帳の依存を辿って未解決であれば、ゲートは通らない。
 
+最初のPWM出力の前は、[Hardware Safety Policy §6](../governance/hardware-safety-policy.md#6-サーボ)に従う。
+
 加えて、初回動作時は次を満たす。
 
-- 負荷を外すか、意図的に狭い安全範囲を設定する
 - 人間が立ち会い、直ちにactuator電源を遮断できる（[Hardware Safety Policy §7](../governance/hardware-safety-policy.md#7-人間の監視が必要な操作)）
 
 ### 測定のための駆動（承認の状態の項目6）
@@ -155,7 +155,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 
 駆動してよいのは、次をすべて満たすときだけである。
 
-- **ゲート A:** [技術ガイド](../DeskCat_Microcontroller_Development_Guide.md)が、この例外に当たらないとする場合（基板の初回通電、実測値が承認範囲外）でない。
+- **ゲート A:** [技術ガイド](../DeskCat_Microcontroller_Development_Guide.md)が、この例外に当たらないとする場合でない。
 - **電源:** 項目6の(a)の構成（jumper wire と延長は、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`の2つ目の箇条が挙げる線にだけ使う〔決定があった：決定者 wachi-yoshitaka-11-dev、2026-12-17T04:56Z、PM のセッション〕。シャントは[#18の校正（案）](#18の校正案)の段0の2による）。#18の段3の電源は[段3](#段3頭を載せて決めた範囲の内側で速さと加速度を測る)による。
 - **build:** 測定用のbuildだけを使い、**Piとの通信linkを持たない**（例外は下の`仮の値の製品build`）。 **#18の校正と#19の実機limiter試験で使うbuild（複数のcommandやlimiterを通す駆動）は、その動作と仮の制限をこの文書に書いたうえで、その回の実行承認で範囲を決める。**（#18の分の動作と仮の制限の案は[#18の校正（案）](#18の校正案)。）
 - **負荷:** 初回は無負荷（ホーンを外す）。頭を載せる駆動（#18の校正）は、その回の実行承認で範囲を決める。
@@ -216,7 +216,7 @@ received command
 承認されるまで、安全状態は「未検証の動作出力を行わない」とする。
 
 製品build（featureなし）は、[サーボ出力を有効化してよい条件](#サーボ出力を有効化してよい条件)の行がすべて解決するまで、servoの出力を有効にしない（`firmware/esp32/Cargo.toml`の`[features]`。`仮の値の製品build`を除く）。
-開始mode、enableまでのdelay、Pi未接続時の動作、watchdog・panic・brownout reset後の動作、driver故障を検知したときの動作は、servoを駆動する製品buildができてから[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の作業リスト3の窓で取る。
+上の一覧の2つ目からあとの項目は、servoを駆動する製品buildができてから[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)の作業リスト3の窓で取る。
 **製品buildの信号を、その条件が閉じる前にどの承認の下で取るか（servoをつながずに信号だけを取る形を含む）は、まだ決めていない。**#20の作業リスト3で決める。
 
 ### reset中のSERVO-PWMの読み（#801）
@@ -257,12 +257,10 @@ PWMをdisableにしたときに首が落下したり予期せず動いたりす�
 | 項目 | 値 | 追跡ID |
 |---|---|---|
 | Heartbeat source | [protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping) | HW-TBD-017 |
-| Loss timeout | 値は[HW-TBD-017](tbd-register.md)が持つ。`hello`によるPi sessionの確立から見張る。判定はmain loopの遅れの分だけ延びるが、動いている首への出力は1回の動きの時間の上限で止める | HW-TBD-017 |
+| Loss timeout | 値は[HW-TBD-017](tbd-register.md)が持つ。見張りを始める時は[protocol §5.1](../protocol/esp32-pi-protocol.md#51-hello)が持つ。判定はmain loopの遅れの分だけ延びるが、動いている首への出力は1回の動きの時間の上限で止める | HW-TBD-017 |
 | 選択したfail-safe sequence | TBD | HW-TBD-018 |
 | Recovery／reconnect動作 | TBD | HW-TBD-018（復帰時に受理するcommandは PROTO-TBD-013） |
 | Stale command rejection | TBD | PROTO-TBD-013 |
-
-`HW-TBD-018`は、断の検知、断時の動作、復帰時の動作の3つが揃うまでcloseしない。
 
 再接続後に古いrelative-motion commandを再実行してはならない。
 
@@ -315,7 +313,7 @@ PWMをdisableにしたときに首が落下したり予期せず動いたりす�
        値は[power-budget.md](power-budget.md#過電流保護段階cのgate)の`過電流保護（段階Cのgate）`が持つ。
      - **弱点（ユーザーが記録したうえで採った）:** `M-12001`の出力定格は3 Aである。`MF-R135`に3 Aを流したときのトリップ時間は、typで少なくとも数百秒である（グラフから言える下界。[power-budget.md](power-budget.md#記録するtrip動作)の`記録するtrip動作`）。
        `M-12001`の短絡時の特性は公開されていない（[#17][issue-17]の2026-09-28の調査コメント）。
-       **したがって短絡時に実際に電流を止める手段は、人間が電源を抜くことである。**この試験は人間の監視を前提とし、無人で続けない。
+       **したがって短絡時に実際に電流を止める手段は、人間が電源を抜くことである。**
        **ただし人間が電源を抜くのでは、配線と接点の発熱に間に合わないことがある**（[Hardware Safety Policy](../governance/hardware-safety-policy.md#安全要件の5項目)の「短絡」）。
      - **経路の部品:** 上の弱点を小さくするため、servo電源の経路は`M-12001`の出力定格3 Aに耐える手持ちの部品だけで組む。端子台（`114217`、定格6 A。[hardware-bom.md](hardware-bom.md)の`WIRE-PWR-01`）と線材（`111641`、AWG22相当。値は[power-budget.md](power-budget.md#経路部品と定格)の`経路部品と定格`）を使い、**breadboardをservo電源の経路に使わない。**servoのplugへ行く2本はjumper wireでよい。servoのリード線・connector・jumper wireの限界と、故障のときの値の扱いは、[Hardware Safety Policy](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`による。#18の段の配線は、[#18の校正（案）](#18の校正案)の段0の2による。
      - **サーボの線の並び:** 赤＝＋5 V、茶＝GND、黄＝信号は、**慣行であり、仮説である。**メーカーの資料・袋・同梱物・本体に線の説明は無い。無電源の抵抗と、電流制限つきの通電の読み（[EXP-028][exp-028]）は、**慣行と矛盾しない、までである。並びを確定させる実測は無い。**測定せずに慣行を使うことはユーザーの決定による（[#17のcomment 6222108076](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17#issuecomment-6222108076)）。**この決定は、[Hardware Safety Policy](../governance/hardware-safety-policy.md)が求める一次資料・実測の根拠ではなく、その例外でもない。**並びが違えば、サーボが壊れうるほか、信号の線からESP32のGPIO27へ5 Vが加わりうる（信号用の330 Ωに5.0 Vが加わり、GPIO27がLowを出力している場合、電流は約15.2 mA、記録の5.35 Vなら約16.2 mAとなりうる。これは計算上の可能電流であり、安全な許容電流ではない。ESP32のclamp電流の許容値は未確認）
@@ -326,7 +324,7 @@ PWMをdisableにしたときに首が落下したり予期せず動いたりす�
 
 ## #18の校正（案）
 
-> **案である。まだ誰も承認していない。**[測定のための駆動](#測定のための駆動承認の状態の項目6)の`build`の項が求める、#18の校正で使うbuildの**動作と仮の制限**と、段0・段1から残る決まり、段3の条件を書く。
+> [測定のための駆動](#測定のための駆動承認の状態の項目6)の`build`の項が求める、#18の校正で使うbuildの**動作と仮の制限**と、段0・段1から残る決まり、段3の条件を書く。
 > 承認の状態は[承認の状態](#承認の状態)が持つ。**この節が書いてあることは、駆動してよいことを意味しない。**駆動の回ごとの実行承認（項目6の(c)）が要る。
 > **値は「出所あり」（記録を指す）、「運用上の値」、「TBD」（決め方を書く）に分ける。AIの記憶では決めない。**
 > **「運用上の値」は出所が無く、監視下の測定のための仮の制限であり、回ごとの実行承認が決める。5項目の根拠にはしない**（小さい側・短い側へ倒した。実行承認は小さくしてよい。大きくするときは、直前の回の記録を根拠に示す）。
@@ -509,8 +507,7 @@ jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も�
 - [ ] **定常電流**でingressとconnectorの定格を確認した（[power-budget.md](power-budget.md#経路部品と定格)の`経路部品と定格`）
 - [ ] **peak時**の5 V／3.3 Vの電圧droopを測定し、**ESP32の**brownoutとresetが起きないことを確認した（peakはこの確認にのみ使う）
 - [ ] **（Blocked）**ESP32入力と3.3 V railの電圧が、peak時も許容範囲内に収まることを確認した。**上の項目のbrownout／resetが起きないことは、この項目の代わりにならない。**railはbrownout検出の閾値へ達しないまま動作範囲の下限を割りうるためである。規則と値は[power-budget.mdの受け入れ条件](power-budget.md#受け入れ条件)、閾値は[HW-TBD-028](tbd-register.md#hw-tbd-028)、測定系の限界と合格にできる条件は[HW-TBD-034](tbd-register.md#hw-tbd-034)が持つ。
-- [ ] **承認範囲内の最悪動作**でservo railの**定常電流**を実測し、`動作制限`表の`最大連続電流`の予算（250 mA）以下であることを確認した。超える場合は可動域・速度・duty cycleを締めて再測定した。**[power-budget.md](power-budget.md)でingressの定格を上げただけでは、この項目を合格にしない**
-- [ ] そのとき**強制していた**可動域、最大速度、最大加速度、最大連続動作時間、最大duty cycleを`動作制限`表へ記録した
+- [ ] [power-budget.mdのサーボ試験](power-budget.md#サーボ試験)のうち、最悪動作の定常電流が予算以下であることの確認と、そのとき強制していた制限の`動作制限`表への記録を済ませた
 - [ ] サーボ接続前にPWMを測定した
 - [ ] 機械的neutralを記録した
 - [ ] 両方向の物理的境界を記録した

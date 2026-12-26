@@ -45,11 +45,8 @@ jobs:
           # 保存先はPages workflowの注記を参照する。
           persist-credentials: false
 
-      # サードパーティActionを使わずrustupで導入する。
-      # `.github/REPOSITORY_SETTINGS.md`の現行方針は「GitHub所有Action＋明示的に
-      # 許可した`esp-rs/xtensa-toolchain`」であり、`dtolnay/rust-toolchain`等を
-      # 足すと`patterns_allowed`の変更＝repository設定変更が要る。
-      # rustupはrunner imageに入っているため、shellだけで済む。
+      # サードパーティActionを使わず、runner imageに入っているrustupで導入する
+      # （`.github/REPOSITORY_SETTINGS.md`の`GitHub Actionsの供給元制限`）。
       #
       # 版を固定するのは、root `Cargo.toml`が「`rust-version`は、実際にbuildと
       # testを通した版だけを宣言する」と定めているためである。runner imageの
@@ -79,9 +76,7 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
 
-      # `-D warnings`は付けない。lintの水準はroot `Cargo.toml`の
-      # `[workspace.lints]`が持ち、`clippy::all`が既にdenyである。
-      # commandのoptionで二重に持つと、片方だけ変えたときに水準が食い違う。
+      # `-D warnings`は付けない。lintの水準はroot `Cargo.toml`の`[workspace.lints]`が持つ。
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked
 

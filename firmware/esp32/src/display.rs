@@ -64,8 +64,6 @@
 //!   「The data is applied on the rising edge of the SCL signal.」／
 //!   「The data is outputted on the falling edge of the SCL signal.」）。
 //!   これは`CPOL=0, CPHA=0`（Mode 0）に一致する。
-//!   `docs/hardware/gpio-assignment.md`の`LCD-SCLK`行が「要確認」としていたSPI modeを
-//!   Mode 0で確定する根拠はここにある。
 
 // LCDを使わない`bringup-i2c-15-16`などの試験buildでも、このmoduleをcompileする。
 // `main()`から呼ばれない試験buildではdead_codeになるが、cross-compileを続けるため

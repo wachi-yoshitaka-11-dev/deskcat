@@ -5,7 +5,6 @@
 > 方針: [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914)
 
 公開するbinary assetの出所と再配布許諾を記録する。binaryは内容scanが効かないため、この文書を、公開してよいと確認したassetの根拠を残す唯一の場所とする。
-出所が不明なimageやfontは、[GitHub Pages公開runbook](../runbooks/github-pages-publishing.md)の公開対象外である。
 
 ## 登録の要件
 
@@ -21,7 +20,7 @@ Assetを追加する前に、次をすべて満たす。
 
 許諾の根拠は、assetの由来で書き分ける。
 
-- **権利者がrepository所有者本人の場合**: 本repositoryの[MIT License](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/c69f9a7d7767a6b4572e9f6920939529765316fc/LICENSE)に従って公開・再配布する旨を記録する。個別の許諾文書は不要である。linkはcommit固定にする。`main`を指すと、後の変更で法的根拠が黙って書き換わる。
+- **権利者がrepository所有者本人の場合**: 本repositoryのMIT Licenseに従って公開・再配布する旨を記録する。個別の許諾文書は不要である。linkはcommit固定にする。`main`を指すと、後の変更で法的根拠が黙って書き換わる。
 - **第三者が権利を持つ場合**: license名または書面での許諾と、その取得元を記録する。
 
 いずれかを確認できない場合は、assetをrepositoryへ追加しない。
@@ -50,7 +49,7 @@ Assetを追加する前に、次をすべて満たす。
 | 用途 | 肉球のmotif |
 | 作成方法 | repository所有者がconcept image（mugとnotebookに描かれた肉球）を基に、幾何形状だけで作図 |
 | 確認日 | 2026-08-21 |
-| SHA-256 | 記録しない。text assetであり内容はdiff reviewとscanの対象 |
+| SHA-256 | 記録しない（要件5のtext asset） |
 
 ### `pages/assets/deskcat-paw-tile.svg`
 
@@ -59,7 +58,7 @@ Assetを追加する前に、次をすべて満たす。
 | 用途 | 背景の透かし専用のtile |
 | 作成方法 | repository所有者が`deskcat-paw.svg`の肉球を、720 x 720のtileの中へ90個、seed `20260823`の擬似乱数で位置・角度・大きさを変えて配置した。**新しい図形は描いていない**（`deskcat-paw.svg`の派生） |
 | 確認日 | 2026-08-23 |
-| SHA-256 | 記録しない。text assetであり内容はdiff reviewとscanの対象 |
+| SHA-256 | 記録しない（要件5のtext asset） |
 
 ### `favicon.ico`
 

@@ -5,7 +5,7 @@ Raspberry Pi用のservice（`systemd/deskcatd.service`、`systemd/deskcatd.env.e
 
 ## 導入（Pi上）
 
-Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/docs/hardware/hardware-bom.md)の`PSU-PI-A-02`である（極性と出力電圧は実測していない）。
+Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/docs/hardware/hardware-bom.md)の`PSU-PI-A-02`である。
 **ESP32側の信号線の端を外した状態で行う**（[gpio-assignment.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の条件2）。
 
 1. 対象のcommitの`apps/`、`crates/`、`Cargo.toml`、`Cargo.lock`を、Piの新しいdirへ展開する（`git archive`をsshで流す）。

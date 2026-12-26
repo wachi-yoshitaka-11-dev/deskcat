@@ -106,7 +106,7 @@
 | X2 | B1 D6 | Pi の header pin 10（GPIO15 `RXD`） | PI_RXD（Pi pin 10 RXD 側） | 青 | 20 cm | 板の側を挿す。Pi の header 側は挿していない（EXP-052） |
 | X3 | B1 A18 | Pi の header pin 39（GND） | GND | 黒 | 20 cm | A18 側を抜いておく。挿したら通電の前に、gpio-assignment.md の `信号線をつないでよい条件` の6を行う |
 | X4 | B1 D7 | サーボの plug の黄の穴 | SERVO_SIG（サーボの黄の線の側） | 黄 | 20 cm | D7 側を抜いておく。挿すのは、docs/hardware/servo-safety-limits.md のこの線を使う手順と、その回の実行承認に従うときだけ |
-| X5 | B1 −30 | 共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず universal-board/plan.md の A7 のとおりつなぐ） | GND | 黒 | 20 cm | −30 側を抜いておく。条件は X4 と同じ。ほかに、#801 の reset 中の SERVO-PWM の読み（docs/hardware/servo-safety-limits.md の「reset中のSERVO-PWMの読み（#801）」）の手順と承認に従うときは、−30 側だけを挿し、板の外の端をテスターの黒の線を留める点にする。#18 の試験の間は、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（servo-safety-limits.md の段0の2） |
+| X5 | B1 −30 | 共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず universal-board/plan.md の A7 のとおりつなぐ） | GND | 黒 | 20 cm | −30 側を抜いておく。条件は X4 と同じ。ほかに、#801 の reset 中の SERVO-PWM の読み（docs/hardware/servo-safety-limits.md の「reset中のSERVO-PWMの読み（#801）」）の手順と承認に従うときは、−30 側だけを挿し、板の外の端をテスターの黒の線を留める点にする。#18 の試験の間の板の外の端は、servo-safety-limits.md の段0の2 |
 
 ## 首を通る LCD の14本（メスオス線のオス側を直接挿す）
 
@@ -138,5 +138,5 @@ LCD に付いているメスオス線のメス側を LCD のピンに挿した�
 ## 載せないもの
 
 - `MEAS-02`（Arduino）の線（A0・GND）と、その 10 kΩ 分圧。測定器であり、試験のときに足す。
-- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（universal-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す）。J2-7 の列 B1 K18・L18 を空けてある。
+- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（universal-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`の W1 の項を通す）。J2-7 の列 B1 K18・L18 を空けてある。
 
