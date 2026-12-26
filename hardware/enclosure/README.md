@@ -104,8 +104,8 @@ openscad -D 'PART="clamp_washer"' -o head-clamp-washer.stl head.scad
 
 組んだ現物は、次の点でモデルと違う。「モデル」と書いた数は、現物で確かめた値ではない。
 
-**後ろの壁：**[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で電源の基板ができるまで、外したまま使う。
-#405 の後に戻す（[所有者の承認の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7454165429)）。
+**後ろの壁：**[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で電源の基板ができるまで、外したまま使う（[所有者の承認の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7454165429)）。
+#405 の後に戻す。
 外している間は、後ろへ押されたときにふたが滑りうる（後ろの壁がふたのずれを止める役が欠ける）。
 
 **サーボの向き：**出力軸を後ろへ寄せる向きで、耳を付属のねじで、ふたの上から留めた。
