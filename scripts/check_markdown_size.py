@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Pull Request が、Git が追跡する `.md` 全部の字数の合計を増やしていれば失敗する（#813）。
 
-使い方：python3 scripts/check_markdown_size.py --base <baseのSHA> --head <headのSHA>
+使い方：python3 scripts/check_markdown_size.py --base <mergeする前> --head <mergeした結果>
 
-base との merge-base と head を比べる。字数は改行を含む文字の数（`wc -m` と同じ）である。
+2つをそのまま比べる。head に branch の先頭を渡すと、base に先に入った変更の分だけ誤る。
+字数は改行を含む文字の数（`wc -m` と同じ）である。
 """
 
 import argparse
@@ -25,7 +26,7 @@ def main():
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)
     arguments = parser.parse_args()
-    before = markdown_size(git("merge-base", arguments.base, arguments.head).strip())
+    before = markdown_size(arguments.base)
     after = markdown_size(arguments.head)
     print(f"BEFORE={before} AFTER={after} DIFF={after - before:+d}")
     return 1 if after > before else 0

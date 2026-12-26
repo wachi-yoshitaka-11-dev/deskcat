@@ -52,8 +52,8 @@ jobs:
           # tokenは`$RUNNER_TEMP`配下の別fileへ保存され、`includeIf.gitdir`で
           # 条件付きincludeされる。runner上のfileとして読めるので、この指定が要る。
           persist-credentials: false
-          # `.md`の字数の検査が、baseとのmerge-baseを求める。
-          fetch-depth: 0
+          # `.md`の字数の検査が、mergeした結果のcommitの1つ目の親（base）を読む。
+          fetch-depth: 2
 
       - name: Check instruction entrypoint
         # `CLAUDE.md`のGit index上のmodeと内容を検査する。mode 120000で記録すると、
@@ -118,10 +118,8 @@ jobs:
 
       - name: Check Markdown size
         if: ${{ github.event_name == 'pull_request' }}
-        env:
-          GATE_BASE: ${{ github.event.pull_request.base.sha }}
-          GATE_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/check_markdown_size.py --base "$GATE_BASE" --head "$GATE_HEAD"
+        # Pull Requestのcheckoutは、headをbaseへmergeした結果のcommitである。
+        run: python3 scripts/check_markdown_size.py --base HEAD^1 --head HEAD
 
       - name: Prepare public source
         run: python3 scripts/prepare_pages.py

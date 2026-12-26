@@ -21,7 +21,8 @@ class MarkdownSize(unittest.TestCase):
 
     def git(self, *args):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
-                        "-c", "core.hooksPath=/dev/null", *args], cwd=self.root, check=True)
+                        "-c", "core.hooksPath=/dev/null", *args], cwd=self.root, check=True,
+                       stdout=subprocess.DEVNULL)
 
     def commit(self, files):
         for name, text in files.items():
@@ -32,7 +33,10 @@ class MarkdownSize(unittest.TestCase):
         self.git("commit", "-q", "-m", "t")
 
     def check(self, code, output):
-        result = subprocess.run([sys.executable, str(SCRIPT), "--base", "base", "--head", "head"],
+        """CI の checkout と同じく、head を base へ merge した結果の commit で走らせる。"""
+        self.git("switch", "-q", "--detach", "base")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "head")
+        result = subprocess.run([sys.executable, str(SCRIPT), "--base", "HEAD^1", "--head", "HEAD"],
                                 cwd=self.root, capture_output=True, text=True)
         self.assertEqual((result.returncode, result.stdout), (code, output), result.stderr)
 
@@ -45,12 +49,22 @@ class MarkdownSize(unittest.TestCase):
         self.commit({"a.md": "あ\n", "docs/い.md": "えおかき\n", "code.py": "x = 1\n"})
         self.check(0, "BEFORE=7 AFTER=7 DIFF=+0\n")
 
-    def test_decrease_passes_from_the_merge_base(self):
-        """分かれた後に base が減っても、分かれた所と比べる。"""
+    def test_decrease_passes_after_base_decreased(self):
+        """分かれた後に base が減っても、この Pull Request の分だけを数える。"""
         self.commit({"a.md": "あい\n"})
         self.git("switch", "-q", "base")
         self.commit({"docs/い.md": ""})
-        self.check(0, "BEFORE=7 AFTER=6 DIFF=-1\n")
+        self.check(0, "BEFORE=4 AFTER=3 DIFF=-1\n")
+
+    def test_stacked_increase_fails(self):
+        """下の Pull Request が squash で base に入った後、その削除を、この Pull Request の削除に数えない。"""
+        self.commit({"a.md": "\n"})
+        self.git("switch", "-q", "base")
+        self.git("merge", "-q", "--squash", "head")
+        self.git("commit", "-q", "-m", "squash")
+        self.git("switch", "-q", "head")
+        self.commit({"docs/new.md": "かき"})
+        self.check(1, "BEFORE=4 AFTER=6 DIFF=+2\n")
 
 
 if __name__ == "__main__":
