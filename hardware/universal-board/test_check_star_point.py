@@ -74,6 +74,46 @@ class CheckStarPointTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("が触れている", err)
 
+    def _route(self, *holes):
+        """穴（列, 行）を順に結ぶ /GND の導体。"""
+        return "".join(_segment(csp.hole_mm(*a), csp.hole_mm(*b), self.gnd, 100 + i)
+                       for i, (a, b) in enumerate(zip(holes, holes[1:])))
+
+    def _without_j7_conductor(self):
+        """J7− (3,4) から R18 の導体 (6,4) までの導体を外した写しの本文。"""
+        row = {csp.hole_mm(c, 4) for c in range(3, 7)}
+        text = self.text
+        for seg in list(csp.blocks(self.text, "segment")):
+            ends = [tuple(float(v) for v in csp.re.search(rf"\({k} ([-\d.]+) ([-\d.]+)\)", seg).groups()) for k in ("start", "end")]
+            if set(ends) <= row:
+                text = text.replace("\t" + seg + "\n", "", 1)
+        self.assertNotEqual(text, self.text)
+        return text
+
+    def test_j7_onto_j5_hole_is_rejected(self):
+        # B と J5− の間が切れると、servo の戻りが X5・X3・Pi を通って流れる形
+        route = self._route((3, 4), (1, 4), (1, 12), (2, 12))
+        code, err = self._run(route, self._without_j7_conductor())
+        self.assertEqual(code, 1)
+        self.assertIn("J7− の導体が、B の穴でなく", err)
+
+    def test_j7_onto_both_b_and_j5_is_rejected(self):
+        # B への導体を残したまま、J5− の穴へもつなぐ
+        code, err = self._run(self._route((3, 4), (1, 4), (1, 12), (2, 12)))
+        self.assertEqual(code, 1)
+        self.assertIn("J7− の導体が、B の穴でなく", err)
+
+    def test_j7_sharing_with_capacitor_return_is_rejected(self):
+        route = self._route((3, 4), (1, 4), (1, 14), (4, 14))
+        code, err = self._run(route, self._without_j7_conductor())
+        self.assertEqual(code, 1)
+        self.assertIn("J7− と C1− の導体が、B の手前でつながっている", err)
+
+    def test_capacitor_return_onto_node_midpoint_is_rejected(self):
+        code, err = self._run(self._route((4, 14), (3, 14), (3, 12)))
+        self.assertEqual(code, 1)
+        self.assertIn("C1− の導体が、B の穴でなく", err)
+
     def _with_second_pad(self, ref, num, hole):
         """部品 `ref` に、番号 `num` の足と同じ net の足をもう1つ、穴 `hole`（列, 行）に足した写しの本文。
 

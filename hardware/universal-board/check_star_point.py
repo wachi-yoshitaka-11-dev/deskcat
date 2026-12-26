@@ -11,11 +11,10 @@ star の側の端 B から先。R20 の足2、J5−、J7−、J8−、R18 の足
    J6− → A → shunt → B → C− と流れ、shunt を必ず通る）。Pi・logic・ingress の GND（J5−・J7−・J8−・R18 の足2）も含まない（shunt を通らずに servo の戻りが GND へ流れる道が無い）。
 3. **star point は B（shunt の足2）の node である。**J5−（5 V ingress の GND）は B に短い導体（2 穴以内）で直接つく。
    servo の戻りは J6− → A → shunt → B と流れ、B で初めてほかの GND に合流する。
-4. **J7−（Pi）・J8−（ESP32）・R18 の足2 は、それぞれ別の導体で star point の node（B と J5− の間）へ直接つく。**
-   3 本の導体は互いに穴を共有せず、star point の node を除くと互いにつながらない（Pi と ESP32 の GND の間に、
-   servo の電流が流れる導体も、共有する導体も無い）。
-   したがって J5−・J7−・J8−・R18 と B の間の導体に servo の電流は流れない（B と J5− の間の短い導体だけが、
-   全部の戻りを一緒に運ぶ）。**R18 の足2 の導体は B の穴に直接つく**（B と J5− の間の導体の途中につかない）。C1・C2 の−も、J7−・J8−・R18 と導体を共有しない別の導体で node へつく（C1 と C2 の間は共有してよい）。
+4. **J7−（Pi）・J8−（ESP32）・R18 の足2・C1−・C2− の導体は、B の穴に直接つく**（J5− の穴にも、B と J5− の間の導体の途中にもつかない）。
+   J8− と C の−は、それぞれ別の導体でつき、ほかと穴を共有しない（C1 と C2 の間は共有してよい）。
+   J7− と R18 の足2 は1本を共有してよい（R18 に流れるのは Gate の約 0.5 mA だけで、servo の電流は流れない）。
+   B と J5− の間の短い導体だけが、全部の戻りを一緒に運ぶ。そこが切れれば、全部の戻りが一緒に切れる。
 5. 導体の端と折れ曲がり、通る穴は、基板に実在する穴（`Dwgs.User` の円）の上にある。四隅の穴は無い。
 6. **違う net の導体どうしは触れない**（交わる、重なる、端が乗るのどれも）。**導体の上にある pad は、その導体と同じ net である。**
    net ごとの図は同じ net の導体だけでつくるので、この検査が無いと、違う net の導体が触れて shunt を迂回する形を見逃す。
@@ -225,7 +224,7 @@ def main(pcb=PCB):
                 g[v_].add(u_)
         return g
 
-    def path(g, src, dst, skip=()):
+    def path(g, src, dst):
         if src not in g or dst not in g:
             return None
         prev, q = {src: None}, deque([src])
@@ -238,7 +237,7 @@ def main(pcb=PCB):
                     u_ = prev[u_]
                 return out[::-1]
             for v_ in g[u_]:
-                if v_ not in prev and v_ not in skip:
+                if v_ not in prev:
                     prev[v_] = u_
                     q.append(v_)
         return None
@@ -274,54 +273,39 @@ def main(pcb=PCB):
             if length > 2 * PITCH + 1e-6:
                 errors.append(f"B と J5− の間の導体が {length:.1f} mm で、2 穴（{2 * PITCH:.2f} mm）より長い（servo の電流が長い導体を流れる）")
             nset = set(node)
-            # 4. J7−・J8−・R18 の足2・C1−・C2− は、それぞれ別の導体で node へ（C1− と C2− の間は共有してよい）。node を除くと互いにつながらない
+            # 4. J7−・J8−・R18 の足2・C1−・C2− の導体は、node の穴のうち B だけにつき、許した組のほかは互いにつながらない
             terms = {"J7−": J7, "J8−": J8, "R18 の足2": R2}
             for cref in ("C1", "C2"):
                 if (cref, "-") in pads:
                     terms[cref + "−"] = pads[(cref, "-")]
+            may_share = ({"C1−", "C2−"}, {"J7−", "R18 の足2"})
             branch = {}
             for nm, p in terms.items():
-                # node の穴のどれかに最初に着く経路（B でも J5− の穴でも、node の穴であればよい）
                 if p not in gnd:
                     errors.append(f"{nm} が /GND の導体につながっていない")
                     continue
-                hit = None
-                prev, qd = {p: None}, deque([p])
-                while qd:
-                    u_ = qd.popleft()
-                    if u_ in nset:
-                        hit = u_
-                        break
-                    for v_ in gnd[u_]:
-                        if v_ not in prev:
-                            prev[v_] = u_
-                            qd.append(v_)
-                if hit is None:
-                    errors.append(f"{nm} が star point の node（B と J5− の間）につながっていない")
+                if p in nset:
+                    errors.append(f"{nm} の足が B と J5− の間の導体の上にある（servo の電流が流れる穴）")
                     continue
-                if nm == "R18 の足2" and hit != B:
-                    errors.append("R18 の足2 の導体が B の穴に直接つかず、B と J5− の間の導体の途中につく（Gate の基準が servo の戻りの導体を経由する）")
-                cells, u_ = set(), hit
-                while u_ is not None:
-                    cells.add(u_)
-                    u_ = prev[u_]
-                branch[nm] = cells - nset
+                # node の穴で止まりながら、足からたどれる穴を全部集める
+                cells, hits, qd = {p}, set(), deque([p])
+                while qd:
+                    for v_ in gnd[qd.popleft()]:
+                        if v_ in nset:
+                            hits.add(v_)
+                        elif v_ not in cells:
+                            cells.add(v_)
+                            qd.append(v_)
+                if not hits:
+                    errors.append(f"{nm} が star point の node（B と J5− の間）につながっていない")
+                elif hits != {B}:
+                    errors.append(f"{nm} の導体が、B の穴でなく、J5− の穴か、B と J5− の間の導体の途中につく")
+                branch[nm] = cells
             names = list(branch)
             for a_ in range(len(names)):
                 for b_ in range(a_ + 1, len(names)):
-                    if {names[a_], names[b_]} == {"C1−", "C2−"}:
-                        continue
-                    if branch[names[a_]] & branch[names[b_]]:
-                        errors.append(f"{names[a_]} と {names[b_]} の導体が穴を共有している（戻りが node の手前で合流する）")
-            # node を除くと互いにつながらない（node を迂回する導体が無い）
-            for a_ in range(len(names)):
-                for b_ in range(len(names)):
-                    if a_ != b_ and {names[a_], names[b_]} != {"C1−", "C2−"} and path(gnd, terms[names[a_]], terms[names[b_]], skip=nset) is not None:
-                        errors.append(f"{names[a_]} は node を通らずに {names[b_]} へつながる導体がある（迂回）")
-            # J7−・J8−・R18 の足2・C1−・C2− の足が、B と J5− の間の導体の上にない
-            for nm, p in terms.items():
-                if p in nset:
-                    errors.append(f"{nm} の足が B と J5− の間の導体の上にある（servo の電流が流れる穴）")
+                    if {names[a_], names[b_]} not in may_share and branch[names[a_]] & branch[names[b_]]:
+                        errors.append(f"{names[a_]} と {names[b_]} の導体が、B の手前でつながっている")
     for cref in ("C1", "C2"):
         if (cref, "-") in pads:
             if padnet[(cref, "-")] != "/GND":
