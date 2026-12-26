@@ -163,7 +163,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（[電源文書](power-budget.md)の`#514のLEDを追加する場合の差分`。計算で、実測の前の値）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（電源文書の`電流の測定点と読みの確かさの基準`）。白が暗い場合は駆動回路を見直す |
 | 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。承認は回路案の`判断の出所`が持つ。**色の割当てはAIの選定で、人間の承認はまだ無い** |
 | 対応Issue | [#20][i20]（Pi停止後の再接続）、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)（撫で操作） |
-| 状態 | Open。LEDの2枝を足すことは、2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。通電の承認は、回ごとに別に取る（[led-514-demo.md](led-514-demo.md)の`段階的な確認`）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](../toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
+| 状態 | Open。LEDの2枝を足すことは、2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。書き込みと初回通電の承認は、その都度別に取る（[led-514-demo.md](led-514-demo.md)の`段階的な確認`）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](../toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
 
 ## 対応Issue列
 
