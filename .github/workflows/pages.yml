@@ -52,6 +52,8 @@ jobs:
           # tokenは`$RUNNER_TEMP`配下の別fileへ保存され、`includeIf.gitdir`で
           # 条件付きincludeされる。runner上のfileとして読めるので、この指定が要る。
           persist-credentials: false
+          # `.md`の字数の検査が、1つ目の親（mergeの前）を読む。
+          fetch-depth: 2
 
       - name: Check instruction entrypoint
         # `CLAUDE.md`のGit index上のmodeと内容を検査する。mode 120000で記録すると、
@@ -110,6 +112,10 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: python3 "$GITHUB_WORKSPACE/scripts/test_table_columns.py"
 
+      - name: Test Markdown size check
+        working-directory: ${{ runner.temp }}
+        run: python3 "$GITHUB_WORKSPACE/scripts/test_markdown_size.py"
+
       - name: Prepare public source
         run: python3 scripts/prepare_pages.py
 
@@ -132,6 +138,14 @@ jobs:
         # 解決する。test harness内のexact-path assertionを非root CWDで実行する。
         working-directory: ${{ runner.temp }}
         run: python3 "$GITHUB_WORKSPACE/scripts/test_pages_guards.py"
+
+      # ここで落ちても、前の検査とtestの結果が出るよう、最後に置く。
+      - name: Check Markdown size
+        # 走った後にbaseが進んだPull Requestの増えは、`develop`へのpushで見つける。
+        # HEADは、Pull Requestではbaseへmergeした結果、`develop`ではsquashのcommitで、
+        # どちらも1つ目の親がmergeの前である。
+        if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/develop' }}
+        run: python3 scripts/check_markdown_size.py --base HEAD^1 --head HEAD
 
       - name: Upload Pages artifact
         if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
