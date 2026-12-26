@@ -13,7 +13,6 @@
 | [`overview/`](overview/wiring-table.md) | 最終形の全体の配線のつながり。寸法は表さない。`generate.py` が、回路図から書き出した netlist（[`deskcat-netlist.xml`](overview/deskcat-netlist.xml)。回路図を変えたら `kicad-cli sch export netlist` で書き出し直す）と `breadboard-rebuild/generate.py` のデータから生成し、図の線と netlist が合うことを検査する |
 | [`breadboard/layout.svg`](breadboard/layout.svg)、[`breadboard-rebuild/`](breadboard-rebuild/README.md) | ブレッドボードの最終の配線。`layout.svg` と結線表 [`wiring-table.md`](breadboard-rebuild/wiring-table.md) は `generate.py` のデータから生成する。柔らかい線の色と穴は結線表が正である |
 | [`bench-18/`](bench-18/wiring-table.md) | #18 の窓と段1の servo 電源の経路の bench の図（#18 の試験の間だけの配線）。`generate.py` のデータから生成する。**`breadboard/layout.svg` は置き換えない。** |
-| [`wokwi/esp32-boot-pulls/diagram.json`](wokwi/esp32-boot-pulls/diagram.json) | 外部 pull の論理接続の評価にだけ使う（広げない）。boot mode は再現されないので、起動の安全の確認には使わない。抵抗の `value` は正本の写しなので、値の変更時は正本と同じ PR で照合する |
 
 - Pi との UART の信号線をつないでよい条件は、[GPIO Assignment](../docs/hardware/gpio-assignment.md) の`信号線をつないでよい条件`を毎回参照する。
 - 写真と地図の画像は Git に入れない。大きな製造用生成物、vendor binary、第三者文書は、追跡方法とライセンスを決めずに追加しない。

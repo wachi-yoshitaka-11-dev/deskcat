@@ -9,12 +9,6 @@
 ## 作業の受け渡し
 
 - 次の担当に要ることはIssueかPull Requestに書き、URLを渡す。指示書（`WORK-INSTRUCTIONS-*.md`）はGitに入らないので、唯一の置き場にしない。
-- 次を書く。この文書の中身は写さない。
-  - 基点：base branch、確かめたcommitの40桁のSHA、日時
-  - セッションが走る端末：[Machine Profiles](docs/toolchains/machine-profiles.md)の名前
-  - 触ってよい範囲と、触ってはいけないfile・Pull Request
-  - 誰の判断か（人間・PM・AI）と、未承認のもの
-  - 完了の条件。引き継ぎでは、成果と検証の記録の場所、未実行の確かめ、残件
 - PMは承認の出所（承認者・日時・セッション・範囲）を伝える。
 - 縮める作業では、新しい主張を足さず、範囲はリンクで指し、この作業が加えた目的の外の変更はbaseへ戻す。
 
@@ -97,7 +91,6 @@ Issueのclose後は、close実施者が`Start date`を着手日、`Target date`�
 
 `main`は安定版とPagesの公開元、`develop`は通常開発の統合先で、この2つが共有branchである。他者がpullした可能性のあるbranchと、迷うものも共有として扱う。
 Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
-branch名は`<種類>/<issue>-<short-name>`（`feature`・`fix`・`docs`・`chore`・`experiment`・`hotfix`）を推奨し、一つのIssueに絞る。
 
 ## 実装
 
@@ -111,26 +104,11 @@ branch名は`<種類>/<issue>-<short-name>`（`feature`・`fix`・`docs`・`chor
 
 ### Rust
 
-- 依存とtoolchainのversionの互換性を現在の公式文書で確認し、applicationのlockfileを維持する。
-- 保守対象のコードではwarningをfailureとして扱う。
-- 単位、ID、状態、検証済みの値を型で区別する。
 - real-timeまたは長時間動作するpathでは、上限のないallocationを避ける。
 
 ## 検証マトリクス
 
-commandは[検証済みコマンド](docs/toolchains/verified-commands.md)が持つ。
-
-| 変更種別 | 最低限のcheck |
-|---|---|
-| Markdownのみ | 構造、リンク、参照path、整合性 |
-| 純粋なRust logic | format、lint、unit test |
-| Protocol | 上に加えて、境界値、不正入力、互換性test |
-| ESP32設定 | buildと文書化されたハードウェアreview |
-| Driver | host logic test、ESP32 build、独立したdevice test |
-| Integration | component regression、組み合わせtest、counterとlog |
-| Release | clean build、final profile、受け入れtest、fault test |
-| Servo | [Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)の9節 |
-
+順は[AGENTS.md](AGENTS.md#検証)、commandは[検証済みコマンド](docs/toolchains/verified-commands.md)、サーボの変更の最低限のcheckは[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)が持つ。
 未実行のcheckが受け入れ条件ならIssueをopenのままにする。
 
 ## ハードウェア実験
@@ -143,7 +121,7 @@ commandは[検証済みコマンド](docs/toolchains/verified-commands.md)が持
 
 - 仕様、手順、受け入れ条件を変えたら、正本の文書も更新する。同じ値や決まりを2か所に書かず、正本へリンクする。
 - 複数componentに影響する判断、戻すコストが高い判断、慣例を定める判断は、label `type:decision` のIssueに書いてcloseする。
-- TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
+- TBD変更では[解決手順](docs/hardware/tbd-register.md#解決手順)に従う。
 
 ### 文書言語
 
@@ -252,7 +230,7 @@ Pull Requestを作る前に、作業者が次を行う。
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
 - 通信が切れたときの止め方：`crates/deskcat-core/src/protocol/`、`docs/protocol/esp32-pi-protocol.md`
 
-`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`。
+`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`。
 
 ### Merge前の確認
 
