@@ -1595,10 +1595,10 @@ def _api_rewrite_reason(args):
 
 
 def _api_split_reason(command):
-    """`gh api`1つだけの command でないか、値や option を読めない形なら、書き直し方を返す（#977）。
+    """`gh api`1つだけの command と読めないか、値や option を読めない形なら、書き直し方を返す（#977）。
 
-    `gh api`1つだけで値も字のままの command は、書き直しようが無いので`None`を返し、確認の画面のままにする
-    （働きを決められない option がある形も同じ）。
+    `plain_words`と`_unreadable_api_args`で読めた command は、書き直しても変わらないので`None`を返し、確認の画面のままにする
+    （働きを決められない option がある形も同じ）。`gh api`1つだけでも、引用の外の`[`や値の中の`$`があれば読めない。
     """
     import coderabbit_gate
 
@@ -1611,6 +1611,9 @@ def _api_split_reason(command):
 API_SPLIT_REASON = (
     "gh_metadata_guard: `gh api`の呼び出しを読み解けないので止めた（#977）。"
     "`gh api`だけの command に分け、値をそのまま書いて打ち直す。file への書き出し・ほかの command とは別の呼び出しにする。"
+    "`[ ] { } ? ~`を含む語は引用で囲み、改行の前に backslash を置かない。option は`-X PATCH`のように値と離して`api`の後ろに書き、"
+    "`-R`は外す。`$`・backtick・`\\\"`を含む値は、Write で file に書いて`-F body=@<絶対 path>`か`--input <絶対 path>`で渡す。"
+    "GraphQL の変数は、query に値を直に書く。"
     "見本の字なら、Write で file に書く。script に移して通さない。直せなければ止めて知らせる。"
 )
 API_BOARD_REASON = (

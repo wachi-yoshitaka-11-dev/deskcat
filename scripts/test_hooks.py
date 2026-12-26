@@ -758,6 +758,11 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/issues/7 --jq '\"\\(.id)\"' > /tmp/x.txt; grep -nE x /tmp/x.txt",
             "gh api repos/o/r/issues/7 --jq .id 2>/dev/null; gh api graphql -f query='query { x }' 2>/dev/null",
             "gh api -X DELETE repos/o/r/issues/comments/7; date",
+            # 引用の外の字と、値の中の字で読めない。
+            "gh api -X POST repos/o/r/issues/7/labels -f labels[]=bug",
+            "gh api -X DELETE repos/o/r/x?y=1",
+            "gh api -X PATCH repos/o/r/issues/7 -f title='cost $5'",
+            "gh api -X PATCH repos/o/r/issues/7 \\\n -f title=x",
             "cat > /tmp/x.md <<'EOF'\nx\nEOF\ngh api -X 2>&1 | head -2",
         ):
             with self.subTest(command=command):
@@ -776,6 +781,14 @@ class GhMetadataGuardTests(unittest.TestCase):
             ("gh api -X PUT repos/o/r/pulls/7/merge", "ask"),
             ("gh api -X PATCH repos/o/r/issues/7 -H 'X: y' -f title=x", "ask"),
             ("gh api -X GET search/issues -f q=mutation", "ask"),
+            # 文のとおりに書き直した形。
+            ("gh api graphql -f query='query { x(n: 1) }'", None),
+            ("gh api 'repos/o/r/issues?per_page=100' --jq '.[].id'", None),
+            (f"{self.REPO_API}/issues/comments/12 -X PATCH -F body=@/tmp/b.md", None),
+            ("gh api -X PATCH repos/o/r/issues/7 -f title=x", "ask"),
+            ("gh api -X POST repos/o/r/issues/7/labels -f 'labels[]=bug'", "ask"),
+            ("gh api -X DELETE 'repos/o/r/x?y=1'", "ask"),
+            ("gh api -X PATCH 'repos/{owner}/{repo}/issues/7' --input /tmp/x.json", "ask"),
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), expected)
