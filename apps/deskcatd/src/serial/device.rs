@@ -355,8 +355,7 @@ impl Transport for SerialDevice {
         // `serial2`の`flush`は`tcdrain`であり、byteが物理的に出るまで待つ。
         // `set_raw`がRTS/CTSとXON/XOFFの両方を切っているため、待ち時間は
         // 行長の上限（`deskcat_core::protocol::limits::MAX_LINE_BYTES`）÷ baudで抑えられる。
-        // **値をここへ複製しない。**同定数は`PROTO-TBD-002`待ちのCandidateであり、
-        // 書き写すと片方だけが古くなる。
+        // **値をここへ複製しない。**書き写すと片方だけが古くなる。
         // **flow controlを有効にすると、この上限が無くなる。**
         self.port.flush().map_err(normalize_disconnect)
     }

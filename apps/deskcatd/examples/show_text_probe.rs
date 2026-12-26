@@ -34,7 +34,7 @@
 //! ```
 //!
 //! `--port`、`--baud`は、`serial_link`と同じ理由で
-//! **必須である。**既定値を持たせない（baudは`PROTO-TBD-001`）。
+//! **必須である。**既定値を持たせない（baudの正本は仕様の「Transport」）。
 //! `--seconds`（`show_text`のACKを待つ時間を含む全体の上限）、`--text`、`--duration-ms`も必須である。
 //! `--repeat <n>`は`--text`をn回つないだものを送る（884 byteなどをshellで書かずに作るため。既定は1）。
 //!

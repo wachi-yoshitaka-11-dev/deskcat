@@ -1,7 +1,7 @@
 //! 引数の解析。
 //!
 //! **必須の値は、すべて既定値を持たない。**device名は未確認であり、baudの正本は
-//! `PROTO-TBD-001`で、未確定である。起動の期限に対応するTBDの
+//! `docs/protocol/esp32-pi-protocol.md`の「Transport」である。起動の期限に対応するTBDの
 //! 登録は無く、値の根拠も無い（`ESP32`の起動時間は未測定）。
 //! **確認していない値を既定として固定しない。**足りなければ起動せず、終了1にする（[`CliError`]）。
 //! 値の暫定の置き場所は、`deploy/systemd/deskcatd.service`の1か所だけである。
@@ -30,7 +30,7 @@ pub const USAGE: &str = "usage: deskcatd --port <path> --baud <rate> \
 \n\
 --port、--baud、--startup-deadline-ms は必須である。\
 既定値を持たせない。\n\
-device名は未確認であり、baudの正本は PROTO-TBD-001 である。\
+device名は未確認であり、baudの正本は docs/protocol/esp32-pi-protocol.md の「Transport」である。\
 起動の期限は、値の根拠が無い（ESP32の起動時間は未測定）。\n\
 \n\
 --probe-expression と --probe-interval-ms は実機確認用で、両方と --no-companion が要る。\

@@ -12,7 +12,7 @@ Piの給電は[hardware-bom.md](https://github.com/wachi-yoshitaka-11-dev/deskca
 2. そのdirで`cargo build --locked -p deskcatd`（debug）。非対話のsshでは、先に`. ~/.cargo/env`が要る。
 3. 専用ユーザーが無ければ作る：`sudo useradd --system --no-create-home --shell /usr/sbin/nologin deskcatd`
 4. `sudo install -m 0755 <build先>/target/debug/deskcatd /usr/local/bin/deskcatd`
-5. `sudo install -d -m 0755 /etc/deskcatd`の後、`/etc/deskcatd/deskcatd.env`に`DESKCATD_PORT=/dev/serial0`と`DESKCATD_BAUD=115200`を書く。**この値は実機で通信できた値で、確定値ではない**（baudの正本は`PROTO-TBD-001`）。リポジトリの`deskcatd.env.example`は空のままにする。
+5. `sudo install -d -m 0755 /etc/deskcatd`の後、`/etc/deskcatd/deskcatd.env`に`DESKCATD_PORT=/dev/serial0`と`DESKCATD_BAUD=115200`を書く。この値は実機で通信できた値である（baudの正本はProtocolの「Transport」）。リポジトリの`deskcatd.env.example`は空のままにする。
 6. unitをPiの`/tmp/deskcatd.service`へ`scp`で送り、`sudo install -m 0644 /tmp/deskcatd.service /etc/systemd/system/deskcatd.service`
 7. `sudo systemctl daemon-reload`と`sudo systemctl enable deskcatd`。**startはしない。**
 

@@ -25,7 +25,7 @@ LoadCredential=anthropic-api-key:/etc/deskcatd/anthropic-api-key
 SetCredential=anthropic-api-key:deskcatd-no-api-key
 StateDirectory=deskcatd
 StateDirectoryMode=0700
-# port と baud は未確認の値なので、ここに書かない（baud: `PROTO-TBD-001`）。
+# port と baud はここに書かない（baud の正本は Protocol の「Transport」）。
 EnvironmentFile=/etc/deskcatd/deskcatd.env
 # 起動の期限: 暫定。根拠なし。
 ExecStart=/usr/local/bin/deskcatd \

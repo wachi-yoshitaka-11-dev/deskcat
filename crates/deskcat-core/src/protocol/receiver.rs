@@ -138,7 +138,7 @@ impl LineReceiver {
         }
     }
 
-    /// 仕様の「Transport」の候補値（[`crate::protocol::limits::MAX_LINE_BODY_BYTES`]）で作る。
+    /// 仕様の「Transport」の値（[`crate::protocol::limits::MAX_LINE_BODY_BYTES`]）で作る。
     ///
     /// この容量なら、bufferを通ったlineは必ず[`crate::protocol::decode_line`]の行長判定も通る。
     /// `line_too_long`の出所がframerの1箇所だけになる。

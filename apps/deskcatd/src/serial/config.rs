@@ -56,8 +56,7 @@ impl core::error::Error for ConfigError {}
 /// 設定の既定として固定される。`/dev/serial0`が`ttyAMA0`を指すことは<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`で確かめたが、
 /// 開けることとUARTでの通信は確認されていない。
 ///
-/// baudも同様に呼び出し側が渡す。仕様の「Transport」の`115200`は`Candidate`であり、
-/// 確定値は`PROTO-TBD-001`である。
+/// baudも同様に呼び出し側が渡す。値の正本は仕様の「Transport」である。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SerialConfig {
     /// Serial deviceのpath。
@@ -65,7 +64,7 @@ pub struct SerialConfig {
     /// **この型は値を保持するだけである。**openするのは
     /// [`SerialDevice::open`](crate::serial::SerialDevice::open)であり、そちらがこのpathを使う。
     port: String,
-    /// Baud rate。確定値は`PROTO-TBD-001`。
+    /// Baud rate。値の正本は仕様の「Transport」。
     baud: u32,
     /// 送信queueの容量（message数）。**型として0を排除する。**
     outbox_capacity: NonZeroUsize,

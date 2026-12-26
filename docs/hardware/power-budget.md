@@ -619,7 +619,7 @@ ESP32のADC loggingの要件である。
 | 取得 | RAMへ1回200 ms以上を溜め、止めてからserialで出す（burst capture）。capture中はWi-Fiを止める |
 | log | CSV（`時刻[us],生ADC値`）。換算の式と分圧比を、その試験のIssueへ残す |
 | 出してよい条件 | Protocolが動いていない、専用の測定modeだけ。JSON Linesと混ぜない |
-| baud | linkの値を使う（`HW-TBD-014`／`PROTO-TBD-001`）。変えるなら、Protocol側と揃えて決める |
+| baud | linkの値を使う。変えるなら、Protocol側と揃えて決める |
 
 **1 kSample/sに届かないとき、bufferの長さで代えない。**ADCの側を直すか、根拠を添えて要件を見直す。どちらもできなければ、この手段では電源の承認の根拠を作れない。
 
