@@ -186,7 +186,8 @@ API_MUTATION_NAME = re.compile(r"query=\s*mutation\b[^{\"]*\{\s*(?:\w+\s*:\s*)?(
 # mutation に並ぶ操作の名前と、`gh project`の item-edit・item-add で同じことができる操作（`_api_rewrite_reason`。#977）。
 # 頭の`\b`を外さない。外すと、切れ目の無い長い字の列で長さの2乗の時間がかかる。`,`は GraphQL では空白と同じ。
 API_MUTATION_CALL = re.compile(r"\b(\w+)[\s,]*\([\s,]*input[\s,]*:")
-API_BOARD_WRITES = {"updateProjectV2ItemFieldValue", "addProjectV2ItemById"}
+API_FIELD_UPDATE = "updateProjectV2ItemFieldValue"
+API_BOARD_WRITES = {API_FIELD_UPDATE, "addProjectV2ItemById"}
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1486,8 +1487,10 @@ def _api_write_reason(command):
     """
     import coderabbit_gate
 
+    done = API_DONE_NOTE if all(word in command for word in (API_FIELD_UPDATE, STATUS_DONE_OPTION_ID)) else ""
+
     def unread(why):
-        return f"gh_metadata_guard: `gh api`の呼び出しを読み解けなかったので止めた（{why}）。{API_WRITE_GUIDE}"
+        return f"gh_metadata_guard: `gh api`の呼び出しを読み解けなかったので止めた（{why}）。{done}{API_WRITE_GUIDE}"
 
     words = command_line.plain_words(command) or []
     if words[:2] != ["gh", *API_SUBCOMMAND]:
@@ -1509,7 +1512,7 @@ def _api_write_reason(command):
         if operation is None or "#" in fields[0] or fields[0].count(API_MUTATION_WORD) > 1:
             return unread("GraphQL の本文が、何を書き込むかを決められない")
         return (f"gh_metadata_guard: GraphQL の mutation で GitHub に書き込む（最初の操作は`{operation.group(1)}`。"
-                f"後ろに並ぶ操作は、ここに出ない）。{API_WRITE_GUIDE}")
+                f"後ろに並ぶ操作は、ここに出ない）。{done}{API_WRITE_GUIDE}")
     methods = coderabbit_gate._option_values(args, API_METHOD_OPTIONS)
     # method が無ければ、field か`--input`があるとき`gh`は POST で送る。
     method = (methods[0] if methods else "POST" if fields or has_input else API_READ_METHOD).upper()
@@ -1525,6 +1528,7 @@ def _api_write_reason(command):
             f"（送る物：{'、'.join(what) or 'なし'}）。{API_WRITE_GUIDE}")
 
 
+API_DONE_NOTE = "**board の`Status`を`Done`にする操作で、受け入れ条件が済んでいるかは、この検査では見ていない。**"
 API_WRITE_GUIDE = (
     "`gh api`には、`gh pr merge`などの前の検査が掛からないので、確認の画面で止める（#852）。"
     "同じ操作に gh の subcommand があれば、そちらを使う。"

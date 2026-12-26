@@ -888,6 +888,19 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
 
+    def test_done_by_graphql_says_the_criteria_are_not_checked(self):
+        """**board の`Status`を`Done`にする GraphQL の画面には、受け入れ条件を見ていないと書く**（#977）。"""
+        for value, option, said in (
+            (f'"{guard.STATUS_DONE_OPTION_ID}"', "", True), ("$o", f" -f o={guard.STATUS_DONE_OPTION_ID}", True),
+            ('"47fc9ee4"', " -X POST", False),
+        ):
+            command = ("gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {itemId: \"I\", "
+                       f"value: {{singleSelectOptionId: {value}}}}}) {{ x }} }}'{option}")
+            with self.subTest(command=command):
+                output = _invoke(GH_GUARD, command)[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask" if said else "deny")
+                self.assertEqual("受け入れ条件が済んでいるかは、この検査では見ていない" in _reason(output), said)
+
     def test_merge_field_reads_are_rewritten(self):
         """**読む field の名前だけに`merge`の字がある読み取りは、`gh pr view`へ書き直させる**（#977）。"""
         for command in (
