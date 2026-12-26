@@ -76,7 +76,7 @@
 | 対応Issue | [#809][i809] |
 | 状態 | Open |
 
-**#461は残る危険の受け入れで、上限値やmoduleの保護の証明ではない。**実行の承認と、条件・停止条件は、[電源文書](power-budget.md)の`DISP-01`追加接続の手順が持つ。
+**#461は残る危険の受け入れで、上限値やmoduleの保護の証明ではない。**実行には、人間の当日の判断を得る。実行の承認と、条件・停止条件は、[電源文書](power-budget.md)の`DISP-01`追加接続の手順が持つ。
 featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は、別の`TBD`として[電源文書](power-budget.md#製品buildfeatureなしの通電の条件)が持つ。
 
 今の接続の電流と熱の計算は、[電源文書](power-budget.md#3v3-pinの限界2026-12-06)の`3V3 pinの限界（2026-12-06）`が持つ（LEDの2枝を含む）。その計算の限界：
@@ -223,7 +223,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | PROTO-TBD-014（形は[protocol §4.4](../protocol/esp32-pi-protocol.md#44-servo_fault)） | 実行時の安全制限の超過の知らせ |
 
 - `HW-TBD-017`は、行の「残り」が済むまでcloseしない。
-- `HW-TBD-018`は、fail-safe sequenceとrecovery／reconnect動作の両方が確定するまでcloseしない。
+- `HW-TBD-018`は、断の検知、断時の動作（fail-safe sequence）、復帰時の動作（recovery／reconnect）の3つが確定するまでcloseしない。
 - `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-011`〜`014`がProtocolの未決定事項表からすべて削除されてRevision履歴に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
 - `HW-TBD-017`〜`020`の4つがすべてcloseしたら、[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)のモデル検査を見送った決定を見直す（決定は自動では反転しない）。
 
