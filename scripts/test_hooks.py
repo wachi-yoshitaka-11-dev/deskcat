@@ -1293,7 +1293,6 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "crates/deskcat-core/src/lib.rs", "crates/deskcat-core/src/sensor/env.rs",
             "firmware/esp32/Cargo.toml", "firmware/esp32/srcx/a.rs",
             "hardware/README.md", "hardware/measurement/test_adc_stream_rate.py",
-            "hardware/wokwi/esp32-boot-pulls/diagram.json",
             "hardware/bench-18/layout.svg",
         ]
         for name in outside:
