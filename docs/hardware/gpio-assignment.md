@@ -202,7 +202,7 @@ hostへは`--port /dev/serial0`を渡す（既定値は無い）。
 1. **2本の信号線（`PI-UART-TX`、`PI-UART-RX`）に、それぞれ4.7 kΩを直列に入れる。**
 2. **UARTの信号線は、PiとESP32の両方に電源が入っている間だけつなぐ。**電源を入れるときは両方を
    入れてから信号線をつなぎ、どちらかの電源を切るとき（USBや電源cableを抜くときを含む）は、先に信号線を外す。
-   段3（`仮の値の製品build`を含む）の通電中に線が抜けたときと、段3の`停止基準`で USB も抜くときは、[servo-safety-limits.md](servo-safety-limits.md)の段3の`線の目視`の順による。
+   段3（`仮の値の製品build`を含む）の通電中にLCDの線が抜けたときと、段3の`停止基準`で USB も抜くときは、[servo-safety-limits.md](servo-safety-limits.md)の段3の`LCD の線が抜けるか抜けかけたとき`の順による。
 3. firmwareとhostがこのUARTに対応している。firmwareはPi linkを持つbuild（製品buildである既定buildを含む。持たないbuildの列挙は`firmware/esp32/src/main.rs`のmodule docの「buildの構成」節）が対応する（どのbuildがどれを送る・受理するかは、`firmware/esp32/README.md`の`build構成と通電`の表と、`firmware/esp32/src/pi_link.rs`のmodule docが持つ。同docの「実装していないもの」は対応しない）。このbuildをつなぐのは、次の試験に限る。
    - ユーザーの決定（[#446のコメント][issue-446-c5863027108]。別電源とUARTの構成で、はんだ付け（#405）の前に進める試験を挙げている）が挙げる試験：#446の受け入れ条件4、#11の実portの確認、#12の実機の確認、#13の受け入れ条件6
    - ユーザーが別に承認した試験：#21のデモ（承認：[#21のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21#issuecomment-6077223726)。記録は[experiment-log][experiment-log]の`EXP-021`）と、#23の実機確認（承認：[#23のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23#issuecomment-6145032343)。承認の範囲に限る1件である。記録は`EXP-026`）
