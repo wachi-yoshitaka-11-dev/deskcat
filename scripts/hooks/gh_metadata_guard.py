@@ -84,6 +84,9 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
    - **この repository のコメントの書き直しと、review thread への返信だけは、決めた形なら通す**
      （`_is_comment_write`。#977）。CONTRIBUTING の「承認の区分」で、承認の要らない書き込みである。
+   - **打ち直せば画面が要らないか、読める形になる物は、ask でなく deny にして書き直させる**（#977）。確認の出ない同じ操作が
+     ある mutation（`_api_rewrite_reason`）と、読めない形か`gh api`1つだけでない command（`_api_split_reason`）である。
+     `DESKCAT_SKIP_GH_GUARD=1`なら ask に戻る。
    - coderabbit_gate を読めないか、判定の途中で例外が出たら ask にする。黙って通さない。
    - **限界**：bash の brace 展開（`,`か`..`を伴う`{`）と glob（`[`・`*`・`?`）は見ない。hook は展開の
      後の語を見られず、引用を外した後の語では jq や GraphQL の`{`と区別できないからである。展開で
@@ -181,6 +184,12 @@ API_LINE_CONTINUATION = "\\\n"
 API_SAID_OPTIONS = (*API_METHOD_OPTIONS, *API_FIELD_OPTIONS, API_INPUT_OPTION, *API_JQ_OPTIONS)
 API_TARGET = re.compile(r"[\w./{}?=&%\[\]+,-]+")
 API_MUTATION_NAME = re.compile(r"query=\s*mutation\b[^{\"]*\{\s*(?:\w+\s*:\s*)?(\w+)\s*[({]")
+# mutation に並ぶ操作の名前と、`gh project`の item-edit・item-add で同じことができる操作（`_api_rewrite_reason`。#977）。
+# 頭の`\b`を外さない。外すと、切れ目の無い長い字の列で長さの2乗の時間がかかる。`,`は GraphQL では空白と同じ。
+API_MUTATION_CALL = re.compile(r"\b(\w+)[\s,]*\([\s,]*input[\s,]*:")
+API_FIELD_UPDATE = "updateProjectV2ItemFieldValue"
+API_ITERATION_WORD = "iterationId"
+API_BOARD_WRITES = {API_FIELD_UPDATE, "addProjectV2ItemById"}
 
 
 # 見出しの書き方は揃っていない（`## この Issue の受け入れ条件・成果物`＝#546、
@@ -1480,8 +1489,10 @@ def _api_write_reason(command):
     """
     import coderabbit_gate
 
+    done = API_DONE_NOTE if all(word in command for word in (API_FIELD_UPDATE, STATUS_DONE_OPTION_ID)) else ""
+
     def unread(why):
-        return f"gh_metadata_guard: `gh api`の呼び出しを読み解けなかったので止めた（{why}）。{API_WRITE_GUIDE}"
+        return f"gh_metadata_guard: `gh api`の呼び出しを読み解けなかったので止めた（{why}）。{done}{API_WRITE_GUIDE}"
 
     words = command_line.plain_words(command) or []
     if words[:2] != ["gh", *API_SUBCOMMAND]:
@@ -1503,7 +1514,7 @@ def _api_write_reason(command):
         if operation is None or "#" in fields[0] or fields[0].count(API_MUTATION_WORD) > 1:
             return unread("GraphQL の本文が、何を書き込むかを決められない")
         return (f"gh_metadata_guard: GraphQL の mutation で GitHub に書き込む（最初の操作は`{operation.group(1)}`。"
-                f"後ろに並ぶ操作は、ここに出ない）。{API_WRITE_GUIDE}")
+                f"後ろに並ぶ操作は、ここに出ない）。{done}{API_WRITE_GUIDE}")
     methods = coderabbit_gate._option_values(args, API_METHOD_OPTIONS)
     # method が無ければ、field か`--input`があるとき`gh`は POST で送る。
     method = (methods[0] if methods else "POST" if fields or has_input else API_READ_METHOD).upper()
@@ -1519,6 +1530,7 @@ def _api_write_reason(command):
             f"（送る物：{'、'.join(what) or 'なし'}）。{API_WRITE_GUIDE}")
 
 
+API_DONE_NOTE = "**board の`Status`を`Done`にする操作で、受け入れ条件が済んでいるかは、この検査では見ていない。**"
 API_WRITE_GUIDE = (
     "`gh api`には、`gh pr merge`などの前の検査が掛からないので、確認の画面で止める（#852）。"
     "同じ操作に gh の subcommand があれば、そちらを使う。"
@@ -1558,6 +1570,70 @@ API_MERGE_FIELD_REASON = (
     "（merge の前の`merge_commit_sha`は`potentialMergeCommit`）、"
     "別の Bash の呼び出しで読む（commit から Pull Request を探すときは`gh pr list --state merged --search <SHA>`）。"
     "`gh api`には、ほかに要る field だけを残す。script や file に移して通さない。"
+)
+
+
+def _api_rewrite_reason(args):
+    """確認の出ない同じ操作がある GraphQL の mutation なら、書き直し方を返す（#977）。
+
+    並ぶ操作が、board の書き込みだけか、thread の解決2つ以上だけのときに限る。ほかの操作が
+    1つでも混ざれば`None`を返し、確認の画面のままにする。操作は`<名前>(input:`の字で数え、構文は解かない。
+    `Status`を`Done`にする値か、`iterationId`か、`--input`があるか、query が1つでないか、`mutation`で始まらないか、
+    数え落としうる`#`があるときも`None`を返す。
+    """
+    import coderabbit_gate
+
+    if args[1:2] != [API_GRAPHQL_ENDPOINT] or any(STATUS_DONE_OPTION_ID in arg for arg in args):
+        return None
+    if _has_option(args, API_INPUT_OPTION) or any(API_ITERATION_WORD in arg for arg in args):
+        return None
+    queries = [field for field in coderabbit_gate._option_values(args, API_FIELD_OPTIONS) if field.startswith("query=")]
+    if len(queries) != 1 or "#" in queries[0]:
+        return None
+    if not queries[0].removeprefix("query=").lstrip().startswith(API_MUTATION_WORD):
+        return None
+    operations = API_MUTATION_CALL.findall(queries[0])
+    if operations and set(operations) <= API_BOARD_WRITES:
+        return API_BOARD_REASON
+    if len(operations) > 1 and set(operations) == {"resolveReviewThread"}:
+        return API_RESOLVE_REASON
+    return None
+
+
+def _api_split_reason(command):
+    """`gh api`1つだけの command と読めないか、値や option を読めない形なら、書き直し方を返す（#977）。
+
+    `plain_words`と`_unreadable_api_args`で読めた command は、書き直しても変わらないので`None`を返し、確認の画面のままにする
+    （働きを決められない option がある形も同じ）。`gh api`1つだけでも、引用の外の`[`や値の中の`$`があれば読めない。
+    """
+    import coderabbit_gate
+
+    words = command_line.plain_words(command) or []
+    if words[:2] == ["gh", *API_SUBCOMMAND] and not coderabbit_gate._unreadable_api_args(words[2:], False):
+        return None
+    return API_SPLIT_REASON
+
+
+API_SPLIT_REASON = (
+    "gh_metadata_guard: `gh api`の呼び出しを読み解けないので止めた（#977）。"
+    "`gh api`だけの1行の command に分け、file への書き出し・ほかの command とは別の呼び出しにする。"
+    "option は`-X PATCH`のように値と離して1つずつ書き、値は単引用で囲んで字のまま書く。"
+    "`$`・backtick は使わない。送る文に要るときだけ、その field を`-F <field名>=@<絶対 path>`にする。"
+    "宛先の owner と repository は字のまま書く（`-R`・`{owner}`を使わない）。"
+    "見本の字なら、Write で file に書く。script に移して通さない。直せなければ止めて知らせる。"
+)
+API_BOARD_REASON = (
+    "gh_metadata_guard: board の書き込みは、確認の画面が出る GraphQL でなく、次の形で書き直す（#977）。"
+    "欄の値は`gh project item-edit --id <itemのID> --project-id <projectのID> --field-id <欄のID>`に、"
+    "`--date`・`--single-select-option-id`・`--text`・`--number`のどれか1つを付ける。"
+    "追加は`gh project item-add <boardの番号> --owner <所有者> --url <IssueかPull RequestのURL>`。"
+    "どれも1件ずつ、字のままの値で、別の Bash の呼び出しにする。`Status`を`Done`にする操作は、先に承認が要る。"
+)
+API_RESOLVE_REASON = (
+    "gh_metadata_guard: thread の解決を2つ以上並べると確認の画面が出るので、1つずつ、別の Bash の呼び出しにする（#977）。"
+    "`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: \"<threadのID>\"})"
+    " { thread { isResolved } } }'`の形で、ID を字のまま書けば、確認は出ない（ID の頭が`PRRT_kwDOTg9Ros`のときだけ）。"
+    "閉じてよいかの条件（CONTRIBUTING の「Merge前の確認」）は、画面が出なくても同じ。"
 )
 
 
@@ -1616,6 +1692,9 @@ def _main():
             try:
                 if args[:1] != list(API_SUBCOMMAND) or _api_may_write(args[1:]):
                     if not _is_comment_write(command):
+                        rewrite = None if skip else _api_rewrite_reason(args) or _api_split_reason(command)
+                        if rewrite:
+                            _deny(rewrite)
                         api_reason = api_reason or _api_write_reason(command)
                 elif not skip and _only_reads_merge_fields(call, command):
                     _deny(API_MERGE_FIELD_REASON)
