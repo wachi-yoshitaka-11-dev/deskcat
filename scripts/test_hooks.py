@@ -707,14 +707,11 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/issues --field=title=x",
             "gh api repos/o/r/issues --input body.json",
             "gh api -X GET repos/o/r/issues --input=-",
-            "gh api -X GET -X POST repos/o/r/issues",
-            "gh -R o/r api -F a=b repos/o/r/issues",
             # 宛先は見分けない。`mutation`の字と`@`の値は、method の判定より前に見る。
             "gh api repos/o/r/issues -f title=x -q graphql",
             "gh api -f query='query { x }' graphql",
             "gh api -X GET graphql -f query='mutation { x }'",
             "gh api -X GET /graphql -F query=@q.graphql",
-            "gh api --method=GET graphql?x=1 -f query='mutation { x }'",
             "gh api -X GET repos/o/r/issues -F body=@-",
             # `api`の直後の`graphql`でも、`mutation`の字か`@`の値があれば ask。
             "gh api graphql -f query='mutation { x }'",
@@ -734,8 +731,8 @@ class GhMetadataGuardTests(unittest.TestCase):
                 self.assertEqual(
                     self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
 
-    def test_api_unreadable_args_ask(self):
-        """**hook が読み切れない引数は ask にする**（#852）。基準は coderabbit_gate と同じ。"""
+    def test_api_unreadable_calls_are_sent_back(self):
+        """**読み切れない引数か、`gh api`1つだけでない command は、画面を出さずに書き直させる**（#977）。"""
         for command in (
             "gh api repos/o/r/issues/7 $M",
             "gh api repos/o/r/issues/7 -X \"$M\"",
@@ -749,18 +746,54 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api graphql -f query=\"mut\\\nation { x }\"",
             "gh api repos/o/r/issues -X GET \"--met\\\nhod=POST\"",
             "gh api graphql -f query='query($n: Int!) { x(n: $n) }' -F n=1",
-        ):
-            with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
-
-    def test_api_hidden_behind_misplaced_option_asks(self):
-        """**`api`が読めない option の陰にある形も ask にする**（#852）。"""
-        for command in (
+            "gh api -X GET -X POST repos/o/r/issues",
+            "gh -R o/r api -F a=b repos/o/r/issues",
+            "gh api --method=GET graphql?x=1 -f query='mutation { x }'",
+            # `api`が読めない option の陰にある。
             "gh --method POST api repos/o/r/issues",
             "gh -Ro/r api repos/o/r/issues",
+            # 読むだけでも書き込みでも、後ろの別の command や redirect の語を取り違える。
+            "gh api graphql -f query='query { x }'; date -u; echo x",
+            "gh api rate_limit --jq .rate; ps -eo args | grep x",
+            "gh api repos/o/r/issues/7 --jq '\"\\(.id)\"' > /tmp/x.txt; grep -nE x /tmp/x.txt",
+            "gh api repos/o/r/issues/7 --jq .id 2>/dev/null; gh api graphql -f query='query { x }' 2>/dev/null",
+            "gh api -X DELETE repos/o/r/issues/comments/7; date",
+            # 引用の外の字と、値の中の字で読めない。
+            "gh api -X POST repos/o/r/issues/7/labels -f labels[]=bug",
+            "gh api -X DELETE repos/o/r/x?y=1",
+            "gh api -X PATCH repos/o/r/issues/7 -f title='cost $5'",
+            f"gh api graphql -f query={json.dumps(self.RESOLVE)}",
+            "gh api -X PATCH repos/o/r/issues/7 \\\n -f title=x",
+            "cat > /tmp/x.md <<'EOF'\nx\nEOF\ngh api -X 2>&1 | head -2",
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertEqual(_reason(output), guard.API_SPLIT_REASON)
+                self.assertEqual(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+        # 分けて打ち直せば、読むだけの物は通り、書き込みは確認の画面に出る。書き直しようの無い形も、画面のまま。
+        for command, expected in (
+            ("gh api graphql -f query='query { x }'", None),
+            ("gh api rate_limit --jq .rate", None),
+            ("gh api repos/o/r/issues/7 --jq '\"\\(.id)\"'", None),
+            ("gh api -X DELETE repos/o/r/issues/comments/7", "ask"),
+            ("gh api graphql -f query='mutation { minimizeComment(input: {}) { x } }'", "ask"),
+            ("gh api -X PUT repos/o/r/pulls/7/merge", "ask"),
+            ("gh api -X PATCH repos/o/r/issues/7 -H 'X: y' -f title=x", "ask"),
+            ("gh api -X GET search/issues -f q=mutation", "ask"),
+            # 文のとおりに書き直した形。
+            ("gh api graphql -f query='query { x(n: 1) }'", None),
+            ("gh api 'repos/o/r/issues?per_page=100' --jq '.[].id'", None),
+            (f"{self.REPO_API}/issues/comments/12 -X PATCH -F body=@/tmp/b.md", None),
+            ("gh api -X PATCH repos/o/r/issues/7 -f title=x", "ask"),
+            ("gh api -X POST repos/o/r/issues/7/labels -f 'labels[]=bug'", "ask"),
+            ("gh api -X DELETE 'repos/o/r/x?y=1'", "ask"),
+            ("gh api -X PATCH repos/o/r/issues/7 -f state=closed -F title=@/tmp/t.md", "ask"),
+            (f"gh api graphql -f query='{self.RESOLVE}'", None),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), expected)
 
     def test_api_write_reason_says_what_is_written(self):
         """**書き込みと分かる形は何に何を書き込むかを言い切り、ほかは読み解けなかったと書く**（#977）。"""
@@ -812,7 +845,7 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/issues/7 -X PATCH -f title=x -f",
         ):
             with self.subTest(command=command):
-                reason = _reason(_invoke(GH_GUARD, command)[1])
+                reason = _reason(_invoke(GH_GUARD, command, environment={"DESKCAT_SKIP_GH_GUARD": "1"})[1])
                 self.assertNotIn("secretvalue", reason)
                 self.assertIn("読み解けなかったので止めた", reason)
                 self.assertNotIn("で書き込む", reason)
@@ -835,6 +868,84 @@ class GhMetadataGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
+
+    def test_mutations_with_a_silent_form_are_rewritten(self):
+        """**確認の出ない同じ操作がある mutation は、書き直し方を返して止める**（#977）。書き直した形は通す。"""
+        edit = 'updateProjectV2ItemFieldValue(input: {projectId: "P", itemId: "I", fieldId: "F"}) { x }'
+        add = 'addProjectV2ItemById(input:{projectId:"P",contentId:"C"}){item{id}}'
+        resolve = 'resolveReviewThread(input: {threadId: "PRRT_kwDOTg9Ros5xY"}) { thread { isResolved } }'
+        merge, delete = 'mergePullRequest(input: {}) { x }', 'deleteIssue(input: {}) { x }'
+        for body, word in (
+            (edit, "gh project item-edit"), (add, "gh project item-add"), (f"a: {edit} b: {add}", "gh project item-edit"),
+            (f"a: {resolve} b: {resolve}", "1つずつ"), (f"a:{resolve}\nb:{resolve}\nc:{resolve}", "1つずつ"),
+        ):
+            for command in (f"gh api graphql -f query='mutation {{ {body} }}'",
+                            f"gh api graphql -F query='mutation($p: ID!) {{ {body} }}' -f p=x --jq .data",
+                            f"git status; gh api graphql -f query='mutation {{ {body} }}' | cat"):
+                with self.subTest(command=command):
+                    code, output = _invoke(GH_GUARD, command)
+                    self.assertEqual(code, 0)
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                    self.assertIn(word, _reason(output))
+                    self.assertEqual(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+        # ほかの操作が混ざれば、確認のまま。1つだけの解決で決めた形から外れた物も、確認のまま。
+        for body in (merge, delete, f"a: {edit} b: {merge}", f"a: {merge} b: {add}", f"a: {resolve} b: {merge}",
+                     f"a: {resolve} b: {resolve} c: {delete}", f"a: {edit} b: {resolve}", f"a: {resolve}",
+                     'minimizeComment(input: {}) { x }', 'deleteProjectV2Item(input: {}) { x }',
+                     # 数え落としうる書き方で混ざった操作と、`Status`を`Done`にする値。
+                     f"a: {edit} b: mergePullRequest(,input: {{}}) {{ x }}", f"a: {edit} b: deleteIssue,(input,: {{}}) {{ x }}",
+                     f"a: {edit} b: deleteIssue(#\ninput: {{}}) {{ x }}",
+                     edit.replace('"F"', f'"F", value: {{singleSelectOptionId: "{guard.STATUS_DONE_OPTION_ID}"}}')):
+            with self.subTest(body=body):
+                self.assertEqual(self._decision(f"gh api graphql -f query='mutation {{ {body} }}'"), "ask")
+        for command in (
+            f"gh api graphql -f query='mutation {{ {edit} }}' -f o={guard.STATUS_DONE_OPTION_ID}",
+            f"gh api graphql -f query='mutation {{ {edit} }}' -f query='mutation {{ {delete} }}'",
+            # GraphQL でない書き込みの本文と、query でない欄に、同じ字がある。
+            f"gh api repos/o/r/issues/7/comments -f body='mutation {{ {edit} }}'",
+            f"gh api repos/o/r/issues/7/comments -f body='mutation {{ a: {resolve} b: {resolve} }}'",
+            f"gh api graphql -f query='mutation {{ {delete} }}' -f x='mutation {{ {edit} }}'",
+            # 読むだけの query の、探す字の中にある。
+            "gh api graphql -f query='query { search(type: ISSUE, first: 1, query: "
+            "\"mutation addProjectV2ItemById(input:\") { issueCount } }'",
+            "gh api graphql -f query='{ search(type: ISSUE, first: 1, query: "
+            "\"mutation a: resolveReviewThread(input: b: resolveReviewThread(input:\") { issueCount } }'",
+            # 案内の option に無い値。
+            "gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {itemId: \"I\", "
+            "value: {iterationId: \"T\"}}) { x } }'",
+            # 送る本文が`--input`にもある。
+            f"gh api graphql -f query='mutation {{ {edit} }}' --input /tmp/q.json",
+            f"gh api graphql --input=/tmp/q.json -f query='mutation {{ a: {resolve} b: {resolve} }}'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+        for text in ("a" * 100_000, "あ" * 100_000, "a" * 50_000 + " " * 50_000, "a(" + "," * 100_000, "a " * 50_000):
+            with self.subTest(text=text[:3]):
+                start = time.monotonic()
+                self.assertIsNone(guard._api_rewrite_reason(["api", "graphql", "-f", f"query=mutation {{ {text} }}"]))
+                self.assertLess(time.monotonic() - start, 5)
+        for command in (
+            f"gh api graphql -f query='mutation {{ {resolve} }}'",
+            "gh project item-edit --id I --project-id P --field-id F --date 2026-12-26",
+            "gh project item-add 5 --owner o --url https://github.com/o/r/issues/7",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+        self.assertIn("PRRT_kwDOTg9Ros", guard.API_RESOLVE_REASON)
+        self.assertIn("「Merge前の確認」）は、画面が出なくても同じ", guard.API_RESOLVE_REASON)
+
+    def test_done_by_graphql_says_the_criteria_are_not_checked(self):
+        """**board の`Status`を`Done`にする GraphQL の画面には、受け入れ条件を見ていないと書く**（#977）。"""
+        for value, option, said in (
+            (f'"{guard.STATUS_DONE_OPTION_ID}"', "", True), ('"x"', f" -f o={guard.STATUS_DONE_OPTION_ID}", True),
+            ('"47fc9ee4"', " -X POST", False),
+        ):
+            command = ("gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {itemId: \"I\", "
+                       f"value: {{singleSelectOptionId: {value}}}}}) {{ x }} }}'{option}")
+            with self.subTest(command=command):
+                output = _invoke(GH_GUARD, command)[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask" if said else "deny")
+                self.assertEqual("受け入れ条件が済んでいるかは、この検査では見ていない" in _reason(output), said)
 
     def test_merge_field_reads_are_rewritten(self):
         """**読む field の名前だけに`merge`の字がある読み取りは、`gh pr view`へ書き直させる**（#977）。"""
@@ -870,7 +981,7 @@ class GhMetadataGuardTests(unittest.TestCase):
             ("gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'", "ask"),
             ("gh api graphql -f query='mutation { mergeBranch(input: {}) { x } }'", "ask"),
             ("gh api graphql -F query=@merge.graphql", "ask"),
-            ("gh -R o/r api repos/o/r/pulls/5/merge -X PUT", "ask"),
+            ("gh -R o/r api repos/o/r/pulls/5/merge -X PUT", "deny"),
             # 読む field の名前と混ざった形
             ("gh api -X PUT repos/o/r/pulls/5/merge --jq .merged", "ask"),
             ("gh api graphql -f query='mutation { mergePullRequest(input: {}) { mergeCommit { oid } } }'", "ask"),
@@ -927,8 +1038,8 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
 
-    def test_other_forms_of_comment_writes_still_ask(self):
-        """決めた形から1つでも外れれば、確認のまま（#977）。"""
+    def test_other_forms_of_comment_writes_do_not_pass(self):
+        """決めた形から1つでも外れれば、確認の画面か、書き直し（#977）。"""
         patch, post = f"{self.REPO_API}/issues/comments/12", f"{self.REPO_API}/pulls/7/comments/12/replies"
         for command in (
             # 宛先
@@ -1009,7 +1120,10 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"for i in 1 2; do {patch} -X PATCH -f body=x; done",
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
+                output = _invoke(GH_GUARD, command)[1]
+                if output["hookSpecificOutput"]["permissionDecision"] == "deny":
+                    self.assertEqual(_reason(output), guard.API_SPLIT_REASON)
+                self.assertEqual(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
 
     def test_allowed_comment_writes_are_still_scanned(self):
         """確認なしの形にも、秘密の走査と CodeRabbit への依頼の検査は掛かる（#977）。"""
