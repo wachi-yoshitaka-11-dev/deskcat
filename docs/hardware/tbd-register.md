@@ -11,7 +11,7 @@
 
 | ID | 優先度 | 不足している情報／判断 | 必要な根拠 | 妨げる対象 | 対応Issue | Owner | 状態 |
 |---|---|---|---|---|---|---|---|
-| HW-TBD-008 | P0 | GPIO割り当て。残りは`ADC-5V`の分圧（`R11`・`R12`）が今の板に入っていること。外付けの抵抗の行き先と、reset・backlightの起動時の状態は、組み直す前の板の記録だけである | Board／module回路図＋競合review | すべてのhardware driver | [#803][i803] | Joint | Open |
+| HW-TBD-008 | P0 | GPIO割り当て。`ADC-5V`の分圧（`R11`・`R12`）が今の板に入っていることは未確認。ほかの項目と、どの板の記録かは[競合check](gpio-assignment.md#競合check)が持つ | Board／module回路図＋競合review | すべてのhardware driver | [#803][i803] | Joint | Open |
 | HW-TBD-009 | P0 | 電源予算とbackfeed review | 部品電流＋回路図＋測定計画 | Servoと全体統合 | [#525][i525] | Joint | 007、022、023、024、025、028、030、034によりBlocked。合成給電（段階C）の実測は無い。段階ごとの条件は[power-budget.md](power-budget.md)が持つ |
 | HW-TBD-010 | P1 | サーボの機械的可動域とneutral。Stall／peak電流と、無負荷・動作時の電流の実測（011と合わせて） | 監視下calibration | 首振り動作の受け入れ | [#18][i18] | Human | 007〜009、026、首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。#18 の段3は[servo-safety-limits](servo-safety-limits.md)の`段3の止め`の扱いのとおり進める |
 | HW-TBD-011 | P1 | サーボの速度／加速度制限 | 電流・動作試験 | Motion profile | [#18][i18] | Joint | 010によりBlocked |
