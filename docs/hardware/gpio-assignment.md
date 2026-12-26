@@ -21,7 +21,7 @@ Firmwareのpin定数は、この文書と同期させる。
 
 - この文書で「pull-up」と書いた抵抗は、**すべて3.3Vへ接続する**。5Vへpull-upすると、ESP32のGPIOと周辺module双方が定格超過となり破損しうる。
 - 5V railはservoとlogic基板への給電に使用する。**GPIOへ5Vを直接入力してはならない。**
-- **例外は`ADC-5V`だけである。**5V railの電圧を測るため、**指定した分圧器（10 kΩ／10 kΩ、比1/2）を介して**GPIO33へ入れる。分圧後は約2.5 Vである。**分圧器を省いて直結すると、ADC定格3.3 Vを超えて破損する。**
+- **例外は`ADC-5V`だけである。**5V railの電圧を測るため、**[信号inventory](#信号inventory)が指定する分圧器を介して**GPIO33へ入れる。**分圧器を省いて直結すると、ADC定格3.3 Vを超えて破損する。**
 
 ## 起動時状態を確定させる外部pull
 
@@ -197,7 +197,7 @@ hostへは`--port /dev/serial0`を渡す（既定値は無い）。
 ### 信号線をつないでよい条件
 
 次をすべて守る。守れないときは、PiとESP32の間のUARTの信号線とGNDの線をつながない。
-電源側の条件は、[power-budget.md](power-budget.md)の`5 V ingress`節の`検証の構成の扱い`が持つ。同節はESP32に周辺moduleをつながない構成を定める。周辺moduleをつないだ台は、power-budget.mdの`DISP-01`追加接続のbring-upの手順の条件(3)(a)が、その手順に限って定める。
+電源側の条件は、[power-budget.md](power-budget.md)の`5 V ingress`節の`検証の構成の扱い`が持つ。
 
 1. **2本の信号線（`PI-UART-TX`、`PI-UART-RX`）に、それぞれ4.7 kΩを直列に入れる。**
 2. **UARTの信号線は、PiとESP32の両方に電源が入っている間だけつなぐ。**電源を入れるときは両方を
@@ -235,15 +235,15 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 - [x] UART flashingとboot logを引き続き利用できる（GPIO1/3を変更していない）
 - [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用）
 - [x] ADC測定pinを予約済みで、ADC2をWi-Fi併用下で使っていない（GPIO32/33/36はすべてADC1）
-- [ ] 5 Vと3.3 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2。**未達。**今の板の`ADC-5V`の分は`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した。通電しての起動時電圧の検証はこの項目の対象外）
+- [ ] 5 Vと3.3 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2。**未達。**今の板に2つとも入っているかは未確認で、`HW-TBD-008`が持つ。抵抗の個別実測は、しないと人間と合意した。通電しての起動時電圧の検証はこの項目の対象外）
 - [x] 共有SPI上の各deviceに個別CSがある（LCD: GPIO22、Touch: GPIO21）
 - [x] I2C deviceのaddressが一意、または明示的な対策がある（[I2C addressの選択](#i2c-addressの選択)）
 - [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録）
-- [x] ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（**`DISP-01`の信号の線を除く。`HW-TBD-043`が持つ。**方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読んだ。`EXP-052`）
+- [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読んだ。`EXP-052`）
 - [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た。`EXP-011`。残る2点：(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である（`EXP-011`はLCD／touch panelを接続せずに行った））
 - [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た。
-  2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値（`HW-TBD-026`）にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
+  2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
   **この判定が閉じるのはこの項目だけである。**servoの出力を有効化してよいかの[gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)は依然`Blocked`であり、`HW-TBD-019`もこの1点だけでは閉じない）
 - [x] Touch CS lineが安全な状態（inactive＝High）で起動する（2026-09-07に、`Resetとbacklight line`の項目と同じ`EN`保持の測定で、GPIO21＝3.31 Vを得た）
 
