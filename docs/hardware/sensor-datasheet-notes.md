@@ -66,7 +66,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 | IRQ polarity／type | **touch検出時にlow。**`PENIRQ`は内部pull-up付きの出力（公称50 kΩ、36 k〜67 kΩ。`-90`版は公称90 kΩ）。`X`／`Y`／`Z`測定のあいだは無効でlowになる。**資料は、制御byteを送るあいだ割り込みをmaskするよう勧める**（`PENIRQ Output`、p.24） |
 | Calibration方法 | TBD（資料に記載は無い）。圧力の計算に使う`RX-plate`（`X`面板の抵抗）も未測定でTBD |
 | Reset／起動sequence | **reset端子は無い。**電源投入後は、`CS=0`かつ`DCLK=IOVDD`で立ち上げるのでなければ、制御byteに`PD0=0`を書くまで約20 µAを流す（p.30）。**電源投入後は`PD1=0`の書き込みでreferenceをoffにする必要がある**（p.15。後の書き込みなしにはoffにならない）。**`PD=00`の制御byteを送れば両方を満たす。**`CS`がhighになると変換を打ち切ってpower-downに入る（internal referenceはoffにならない） |
-| 非選択時の`DOUT` | `CS`の立ち上がりから最大200 nsでdisable（`Table 9`。high impedanceになると読める。導出）。**`LCD-MISO`と`TOUCH-DOUT`は同じ線であり、`T_CS`がhighの間に`T_DO`が線を駆動しないことは、実機（`T_CS`の外部pull-upが効くこと）で確認していない** |
+| 非選択時の`DOUT` | `CS`の立ち上がりから最大200 nsでdisable（`Table 9`。high impedanceになると読める。導出）。**実機では確認していない** |
 | Module pull-up | TBD（moduleの回路図は未確認） |
 
 ## Accelerometer
@@ -158,7 +158,6 @@ datasheetの指定だけを持つ。外付けが要るかの判断は、[power-b
 | MSP2807 | **記載が無いことを確認した** | [msp2807.pdf][msp]の`Product Parameters`（2026-08-12確認） |
 
 **`CS`は推奨値の1 µFを採り、実機で不足した場合に10 µF ∥ 0.1 µFへ上げる。**Table 1（page 3）の`CS = 10 µF tantalum`は測定条件であって設計要件ではない。
-**これはICへの指定に対する選択であって、外付け部品を発注する決定ではない。**
 
 ## 共有busの確認
 

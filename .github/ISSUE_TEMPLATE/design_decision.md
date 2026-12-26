@@ -33,15 +33,6 @@ cost／risk:
 - 実測:
 - prototype／test:
 
-## 影響するcomponent
-
-- [ ] ESP32 firmware
-- [ ] Raspberry Pi software
-- [ ] Protocol
-- [ ] Hardware
-- [ ] Safety
-- [ ] Deployment
-
 ## 受け入れ条件
 
 <!-- 承認の後に completed で close する。not planned で閉じた Issue は決定のIssueに当たらない（docs/governance/README.md の「権限の優先順位」）。 -->
@@ -55,7 +46,3 @@ cost／risk:
 <!-- CONTRIBUTINGの「作業リストの決まり」に従って書く。 -->
 
 - [ ]
-
-## 起票時の設定
-
-- [ ] CONTRIBUTINGの「起票時に設定する項目」をすべて設定し、読み戻した
