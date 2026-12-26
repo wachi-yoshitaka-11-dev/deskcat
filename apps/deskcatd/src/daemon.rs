@@ -20,7 +20,7 @@
 //! **Pi自身のprocessの再起動**は、仕様の「Piが再起動した場合」の手順であり、「Envelope」は「protocolはその再起動の
 //! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32は新しいPi sessionへ遷移し、ESP32の起動後に
 //! 出力の口が一度でもmotionを始めていたならservoの出力を止める。止めた後は、ESP32を起動し直すまでmotionを受けない**
-//! （仕様の「Piが再起動した場合」の手順2〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
+//! （仕様の「`hello`」の手順1〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
 //! 待ちの状態が重なる組み合わせを持たない（2b-iの自己レビューで、この組み合わせから欠陥が続けて出た）。
 //!
 //! # 終了する場合（[`ExitReason`]）
@@ -52,7 +52,7 @@
 //!
 //! | 結果 | `hello` | `get_status` | `set_expression` |
 //! |---|---|---|---|
-//! | `ok` | 確立を確かめた。stateを取り直す（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」の手順6） | `status`を待つ。**待ちにtimeoutを持たない**（仕様の「`get_status`」）。`status`がまだ要るあいだ、ACK timeoutと同じ間隔で、新しい`id`の`get_status`を送る（仕様の「`get_status`」が許す。上限は置かない） | 反映済みとする |
+//! | `ok` | 確立を確かめた。stateを取り直す（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」） | `status`を待つ。**待ちにtimeoutを持たない**（仕様の「`get_status`」）。`status`がまだ要るあいだ、ACK timeoutと同じ間隔で、新しい`id`の`get_status`を送る（仕様の「`get_status`」が許す。上限は置かない） | 反映済みとする |
 //! | `stale_session` | 終了75。`sid`の衝突（仕様の「Session IDが必要な理由」） | 終了75（下記。仕様の「Piが再起動した場合」） | 終了75（下記。仕様の「Piが再起動した場合」） |
 //! | `rate_limited` | cooldownの後、**同じ`(sid, id)`**で再送。[`HELLO_RETRY_LIMIT`]の後は終了75（仕様の「Session IDが必要な理由」） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
 //! | `busy` | 終了1（仕様が`hello`の再送を定めない） | cooldownの後、新しい`id`で再要求（上限は置かない。仕様の「Error code」「待てば受け付けられる」） | cooldownの後、新しい`id`で再送（仕様の「Error code」「待てば受け付けられる」）。`rate_limited`と同じ`TRANSIENT_RETRY_LIMIT`（3つのcodeで共有）の後は停止 |
@@ -826,7 +826,7 @@ impl Daemon {
         self.hello_sent = None;
         match disposition(Request::Hello, answer) {
             Disposition::Proceed => {
-                // 確立を確かめた。現在の表示の取り直し（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」の手順6）は、このACKを相関したときに
+                // 確立を確かめた。現在の表示の取り直し（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」）は、このACKを相関したときに
                 // `serial`が`get_status`を送って済ませている。
                 self.hello_msg = None;
                 self.hello_retries = 0;
