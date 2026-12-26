@@ -188,6 +188,7 @@ API_MUTATION_NAME = re.compile(r"query=\s*mutation\b[^{\"]*\{\s*(?:\w+\s*:\s*)?(
 # 頭の`\b`を外さない。外すと、切れ目の無い長い字の列で長さの2乗の時間がかかる。`,`は GraphQL では空白と同じ。
 API_MUTATION_CALL = re.compile(r"\b(\w+)[\s,]*\([\s,]*input[\s,]*:")
 API_FIELD_UPDATE = "updateProjectV2ItemFieldValue"
+API_ITERATION_WORD = "iterationId"
 API_BOARD_WRITES = {API_FIELD_UPDATE, "addProjectV2ItemById"}
 
 
@@ -1577,14 +1578,19 @@ def _api_rewrite_reason(args):
 
     並ぶ操作が、board の書き込みだけか、thread の解決2つ以上だけのときに限る。ほかの操作が
     1つでも混ざれば`None`を返し、確認の画面のままにする。操作は`<名前>(input:`の字で数え、構文は解かない。
-    `Status`を`Done`にする値があるか、query が1つでないか、数え落としうる`#`があるときも`None`を返す。
+    `Status`を`Done`にする値か、`iterationId`か、`--input`があるか、query が1つでないか、`mutation`で始まらないか、
+    数え落としうる`#`があるときも`None`を返す。
     """
     import coderabbit_gate
 
     if args[1:2] != [API_GRAPHQL_ENDPOINT] or any(STATUS_DONE_OPTION_ID in arg for arg in args):
         return None
+    if _has_option(args, API_INPUT_OPTION) or any(API_ITERATION_WORD in arg for arg in args):
+        return None
     queries = [field for field in coderabbit_gate._option_values(args, API_FIELD_OPTIONS) if field.startswith("query=")]
-    if len(queries) != 1 or "#" in queries[0] or API_MUTATION_WORD not in queries[0]:
+    if len(queries) != 1 or "#" in queries[0]:
+        return None
+    if not queries[0].removeprefix("query=").lstrip().startswith(API_MUTATION_WORD):
         return None
     operations = API_MUTATION_CALL.findall(queries[0])
     if operations and set(operations) <= API_BOARD_WRITES:
@@ -1626,7 +1632,8 @@ API_BOARD_REASON = (
 API_RESOLVE_REASON = (
     "gh_metadata_guard: thread の解決を2つ以上並べると確認の画面が出るので、1つずつ、別の Bash の呼び出しにする（#977）。"
     "`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: \"<threadのID>\"})"
-    " { thread { isResolved } } }'`の形で、ID を字のまま書けば、確認は出ない。"
+    " { thread { isResolved } } }'`の形で、ID を字のまま書けば、確認は出ない（ID の頭が`PRRT_kwDOTg9Ros`のときだけ）。"
+    "閉じてよいかの条件（CONTRIBUTING の「Merge前の確認」）は、画面が出なくても同じ。"
 )
 
 

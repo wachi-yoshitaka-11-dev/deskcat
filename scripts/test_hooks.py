@@ -905,6 +905,17 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"gh api repos/o/r/issues/7/comments -f body='mutation {{ {edit} }}'",
             f"gh api repos/o/r/issues/7/comments -f body='mutation {{ a: {resolve} b: {resolve} }}'",
             f"gh api graphql -f query='mutation {{ {delete} }}' -f x='mutation {{ {edit} }}'",
+            # 読むだけの query の、探す字の中にある。
+            "gh api graphql -f query='query { search(type: ISSUE, first: 1, query: "
+            "\"mutation addProjectV2ItemById(input:\") { issueCount } }'",
+            "gh api graphql -f query='{ search(type: ISSUE, first: 1, query: "
+            "\"mutation a: resolveReviewThread(input: b: resolveReviewThread(input:\") { issueCount } }'",
+            # 案内の option に無い値。
+            "gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {itemId: \"I\", "
+            "value: {iterationId: \"T\"}}) { x } }'",
+            # 送る本文が`--input`にもある。
+            f"gh api graphql -f query='mutation {{ {edit} }}' --input /tmp/q.json",
+            f"gh api graphql --input=/tmp/q.json -f query='mutation {{ a: {resolve} b: {resolve} }}'",
         ):
             with self.subTest(command=command):
                 self.assertEqual(self._decision(command), "ask")
@@ -920,6 +931,8 @@ class GhMetadataGuardTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
+        self.assertIn("PRRT_kwDOTg9Ros", guard.API_RESOLVE_REASON)
+        self.assertIn("「Merge前の確認」）は、画面が出なくても同じ", guard.API_RESOLVE_REASON)
 
     def test_done_by_graphql_says_the_criteria_are_not_checked(self):
         """**board の`Status`を`Done`にする GraphQL の画面には、受け入れ条件を見ていないと書く**（#977）。"""
