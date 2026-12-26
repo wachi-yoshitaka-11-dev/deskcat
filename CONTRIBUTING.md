@@ -90,7 +90,7 @@ Issueのclose後は、close実施者が`Start date`を着手日、`Target date`�
 ## Branches
 
 `main`は安定版とPagesの公開元、`develop`は通常開発の統合先で、この2つが共有branchである。他者がpullした可能性のあるbranchと、迷うものも共有として扱う。
-Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
+Pull Requestのbaseは`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
 
 ## 実装
 
@@ -120,6 +120,7 @@ Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`�
 ## 文書
 
 - 仕様、手順、受け入れ条件を変えたら、正本の文書も更新する。同じ値や決まりを2か所に書かず、正本へリンクする。
+- `.md`の字数の合計を増やすPull Requestは入れない（CIが確かめる）。
 - 複数componentに影響する判断、戻すコストが高い判断、慣例を定める判断は、label `type:decision` のIssueに書いてcloseする。
 - TBD変更では[解決手順](docs/hardware/tbd-register.md#解決手順)に従う。
 
@@ -268,7 +269,7 @@ gh pr view <N> --json headRefOid --jq .headRefOid
 
 ### Merge方式
 
-`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、下の形の`develop`へのmerge（版ごとに所有者が承認するpathを除く）、別のshellを通す形、GitHubの画面などには出ない。画面を避ける経路を使わない。
+`develop`へは**squash merge**、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、下の形の`develop`へのmerge（版ごとに所有者が承認するpathを除く）、別のshellを通す形、GitHubの画面などには出ない。画面を避ける経路を使わない。
 
 ```bash
 gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <絶対path> --match-head-commit <headの40桁のSHA>
