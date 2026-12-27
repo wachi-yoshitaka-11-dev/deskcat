@@ -5,9 +5,9 @@
 ## 基本の設定
 
 - Repository: `wachi-yoshitaka-11-dev/deskcat`（public）
-- Default branch: `main`（Stable／Pagesも`main`、Integrationは`develop`。[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）
+- Default branch: `main`（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）
 - Issueは有効。Discussionsは、利用目的が生じるまで無効。`has_projects`は`true`
-- Private vulnerability reporting、Secret scanning、push protectionは有効
+- Private vulnerability reportingは有効
 - labelは`.github/labels.yml`に同期する。milestone（M0–M7）のtitleとdescriptionはGitHubの側だけが持ち、完了条件は下の「milestoneの完了条件」が持つ
 - Repository description、homepage、topicsを設定済み
 - `delete_branch_on_merge`は有効
@@ -28,13 +28,13 @@
 `enforce_admins`:
 
 - `develop`：所有者とAIは同じaccountで動き、`false`だと上の設定がそのaccountを止めない。**管理者の直接pushが実際に拒まれることは、まだ試していない**
-- `main`：**有効化しない。**2026-08-22にrepository所有者が不要と判断した決定であり、driftではないので、照合で未解決として再度上げない。**そのため管理者はforce pushと削除の禁止に拘束されず、`main`でこの2つを止めているのはGovernanceの規約とユーザー承認である**
+- `main`：**有効化しない。**2026-08-22にrepository所有者が不要と判断した決定であり、driftではないので、照合で未解決として再度上げない。**そのため管理者はforce pushと削除の禁止に拘束されず、`main`でforce pushを止めているのは`AGENTS.md`の決まり（依頼があってもしない）、削除を止めているのはユーザー承認である**
 
 requiredのcheckの選び方:
 
 - 存在しないstatus checkを必須にしない。
 - pathで絞らないcheckだけを選ぶ。Pages（`Build and validate`）とHost（`Format, lint, and test`）は、pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるので、requiredにしていない。
-- Firmware（`Format, lint, and build`）は、Pull Requestでは常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる。それがrequiredを満たすことをbase `develop`の[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で、requiredのpassと表示されることをbase `main`の[#1089](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1089)で確かめた。
+- Firmware（`Format, lint, and build`）は、対象の変更が無ければ中のstepを飛ばす（`firmware.yml`）。それがrequiredを満たすことをbase `develop`の[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で、requiredのpassと表示されることをbase `main`の[#1089](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1089)で確かめた。
 - `main`では、base `main`のPull Request（昇格とDependabot security update）でも走る3つだけを選ぶ。ほかの2つはbase `develop`だけで走る。
 - **PRのreopenでcheckが作られるかは未確認である。**
 

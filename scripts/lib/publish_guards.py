@@ -561,6 +561,8 @@ def remove_tree(path):
     for current, directories, files in os.walk(path):
         for name in directories + files:
             target = os.path.join(current, name)
+            if is_reparse_point(target):
+                continue  # chmodはlinkの先に効く。linkを消すのに、先の許可は要らない。
             try:
                 os.chmod(target, os.stat(target).st_mode | stat.S_IWUSR)
             except OSError:

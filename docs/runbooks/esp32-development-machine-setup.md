@@ -1,7 +1,7 @@
 # ESP32開発端末Setup
 
 > 適用範囲: ESP32 Build profileとESP32 Flash / HIL profile
-> 前提OS: 実機のLinux（[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)）。flashは実機Linuxに限る
+> 前提OS: [標準OS](../toolchains/machine-profiles.md#標準os)に従う
 
 ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](../toolchains/machine-profiles.md) に従う。確かめた範囲は [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) が持つ。周辺回路、servo、Protocol、電源品質は含まない。
 
@@ -40,7 +40,6 @@ sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv 
 次の版を導入する。
 
 ```bash
-cargo install cargo-generate --version 0.23.14 --locked
 cargo install ldproxy --version 0.3.5 --locked
 cargo install espup --version 0.17.1 --locked
 ```
@@ -61,7 +60,7 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 
 `firmware/esp32/rust-toolchain.toml` の `channel` が、この版付きの名前を要求する。`--name` を省くと名前が食い違い、build は compile 前に止まる。
 
-**版を上げるときは、`--toolchain-version`、`--name`、`channel` の3か所を同時に変える。**`--toolchain-version` だけを変えると、名前は一致したまま中身が入れ替わり、build は止まらない。
+**版を上げるときは、`--toolchain-version`、`--name`、`channel` と、`.github/workflows/firmware.yml` の `version`・`name` を同時に変える。**`--toolchain-version` だけを変えると、名前は一致したまま中身が入れ替わり、build は止まらない。
 
 新しい terminal ごとに、`espup install` が作る export file を読み込む。読み込まずに build すると失敗する。
 
@@ -69,11 +68,7 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 . "$HOME/export-esp.sh"
 ```
 
-`IDF_PATH` が設定されていると、選んだ ESP-IDF の版を上書きする。`export-esp.sh` は unset しない。扱いは [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build) の Build の節が持つ。
-
-## 5〜6. 生成と生成物のreview
-
-生成し直すときの手順、入力の値、生成物の review は [固定した版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/runbooks/esp32-development-machine-setup.md#5-review済みtemplateから生成) にある。
+`export-esp.sh` は `IDF_PATH` を unset しない。扱いは [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build) の Build の節が持つ。
 
 ## 7. Build-only検証
 
@@ -87,7 +82,7 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 
 **次の前提を満たすまで実行しない。**
 
-- 実機 Linux 端末である。VM と container 上での flash は [#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913) により対象外である
+- 実機 Linux 端末である
 - exact board と USB-UART を確認済み
 - unknown output を駆動しない firmware
 - servo 電源を切り離している

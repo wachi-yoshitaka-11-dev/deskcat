@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """merge の後の片付けの command を順に表示する（[#1078](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1078)）。
 
-**GitHubへ書き込まない。**`gh`で読み、書き込みの本文とplanを`--out`のdirに置き、
+**GitHubへ書き込まない。**`gh`で読み、書き込みの本文を`--out`のdirに置き、
 走らせるcommandを表示するだけである。書き込みは表示した`gh`をBashで走らせて行うので、
 hookがそのcommandを見る。
 
@@ -11,8 +11,8 @@ hookがそのcommandを見る。
   4は、fetchと`gh`を同じcommandに置かないように、別のcommandとして出す（#977）。
   途中で落ちたら、残りのcommandを手で続ける。
   1. Issueの作業リストの、PRが埋める項目をすべてチェックし、行の末に`（PR #N、mergeのSHAの8桁）`を足す（`gh issue edit --body-file`）
-  2. Pull Request itemの`Target date`を実績日にする（`github_metadata.py apply`、`@closed`）
-  3. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）
+  2. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）
+  3. Pull Requestのmetadataの読み戻し（`github_metadata.py check`）
   4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
 - 埋める項目は、PRの本文の「作業リストの項目」の節の行で読む。節の空でない行は、どれも次の形と全体で一致しなければならない：
   `- #N の作業リスト ID`（`- `・`* `は省ける）。後ろに付けてよいのは、`#`と括弧を含まない閉じた`（…）`1つと`。`だけ。
@@ -22,7 +22,7 @@ hookがそのcommandを見る。
   名指しが無いとき、名指した行が未チェックで1行だけ無いとき、節の中のcode fenceの中の`<!--`・`-->`と、節の中で閉じていない`<!--`でも止める。
   節の外のコメントとcode fenceは、fenceの中の見出しを読まないことのほかは見ない。
 - 項目は「作業リスト」を含む見出しの節の中だけで照らす。行の読み方は`issue_checklist.py`と同じである。
-- baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と3を出さない。
+- baseが`main`のPull Request（昇格を含む）では、Issueを省ける。省けば1と2を出さない。
 - 上のcheckoutは`develop`に置くので、baseが`develop`でなければ4を出さない。
 """
 
@@ -231,20 +231,19 @@ def merge_commands(pr):
 
 
 def paths(out, number, issue):
-    """PRごと、本文とコメントはIssueごとにも、別の名前にする。別のPRのjournalを読ませない。"""
-    return {name: out / f"{name}-{number}{ext}" for name, ext in (
-        ("plan", ".local.json"), ("journal", ".local.json"), ("issue-body", f"-{issue}.md"), ("comment", f"-{issue}.md"))}
+    """PRとIssueごとに別の名前にする。"""
+    return {name: out / f"{name}-{number}-{issue}.md" for name in ("issue-body", "comment")}
 
 
 def cleanup_commands(pr, issue, out, top):
     """`issue`が`None`ならIssueの本文とコメントを出さない。baseが`develop`でなければffを出さない。"""
     q, f = shlex.quote, {k: shlex.quote(str(v)) for k, v in paths(out, pr["number"], issue).items()}
     git = f"git -C {q(top)}"
-    apply = f"python3 scripts/github_metadata.py apply --plan {f['plan']} --journal {f['journal']}"
-    remote = " &&\n".join([apply] if issue is None else [
+    check = f"python3 scripts/github_metadata.py check --number {pr['number']}"
+    remote = " &&\n".join([check] if issue is None else [
         f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
-        apply,
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
+        check,
     ])
     if pr["baseRefName"] != "develop":
         return remote
@@ -271,7 +270,7 @@ def main(argv=None):
     parser.add_argument("--rest", help="Issueを渡すときは必須。このmergeの後もIssueにまだ残っていること"
                         "（CONTRIBUTINGの「IssueをcloseしないPull Request」）を作業者が書いて渡す。"
                         "字はそのまま「まだ残っていること：」の後ろに入る。残りが無ければ「残り無し」とだけ渡す")
-    parser.add_argument("--out", required=True, type=Path, help="本文とplanを置くdir（scratchpad）")
+    parser.add_argument("--out", required=True, type=Path, help="本文を置くdir（scratchpad）")
     arguments = parser.parse_intermixed_args(argv)
     if (arguments.issue is None) != (arguments.rest is None) or (arguments.rest is not None and not arguments.rest.strip()):
         parser.error("Issue を渡すときは --rest にまだ残っていること（無ければ「残り無し」）を渡す。Issue を省くときは --rest も省く")
@@ -309,11 +308,6 @@ def main(argv=None):
         f["comment"].write_text(
             f"作業リスト {'、'.join(items)} は PR #{pr['number']} で {pr['baseRefName']} へ merge した（{merged}）。\n\n"
             f"{left}\n", encoding="utf-8")
-    plan = {"repo": REPO, "kind": "pr", "number": pr["number"],
-            "source": f"https://github.com/{REPO}/pull/{pr['number']}",
-            "expected": {"Target date": "@closed"}}
-    f["plan"].write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if arguments.issue is not None:
         print(f"#{arguments.issue} の作業リストでチェックする項目：{'、'.join(items)}")
     print(f"PR #{pr['number']} は merge 済み（{merged}）。中身を確かめて、repo の根で次を順に走らせる：\n")
     print(cleanup_commands(pr, arguments.issue, out, top))

@@ -11,7 +11,7 @@ pub const BOARD: &str = "esp32";
 
 /// Heartbeat の周期（milliseconds）。
 ///
-/// **暫定値である。**Protocol §5.7 が決めた `ping`（Pi→ESP32）の間隔とは別のもので（同節）、
+/// **暫定値である。**仕様の「`ping`」が決めた `ping`（Pi→ESP32）の間隔とは別のもので、
 /// この値に一次資料の根拠は無い。
 /// 用途が決まった時点で置き換える。
 ///
@@ -75,7 +75,7 @@ pub const I2C_TRANSACTION_TIMEOUT_MS: u64 = 100;
 /// いずれにも効かない。外した場合の帰結は「撮り直す」に留まる。**どの値が5項目に効くかの判定は
 /// 同policyが正本であり、ここへ5項目を再掲しない。**この待ちはbacklightの点灯時間を延ばすが、
 /// 流れる電流は変えない。電源の余裕の解析はbacklightが点灯した状態を含む
-/// （`main.rs`のmodule doc「`DISP-01`のbring-upを有効にする手順」節）。
+/// （`docs/hardware/power-budget.md`の`3V3 pinの限界（2026-12-06）`節）。
 ///
 /// 5色とpatternの合計でこの値の6倍だけ、`run_i2c_bringup`のlog（`accel_device_id`・
 /// `env_chip_id`）が遅れて出る。**それに描画の時間と、描画の段ごとの待ち（main loopが
@@ -260,7 +260,7 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// 読みに行く間隔の最大値と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`、
 /// `crate::health::UartObservations`）。**eventが数えられなかった場合もありうる**（同関数のdoc）。
 ///
-/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（§5.1）に
+/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（仕様の「`hello`」）に
 /// 続けて`get_status`等の別messageが即座に届く場合（`apps/deskcatd/src/serial/coordinator.rs`参照）を想定し、
 /// hardware FIFO（128 byte）の4倍を確保して複数行分の余裕を見た。この余裕（4倍）は、
 /// main loopが次に`read`を呼ぶまで、受信bufferだけで溢れないための根拠である。
@@ -333,9 +333,6 @@ pub const LED_LAMP_TEST_HOLD_MS: u32 = 10_000;
 /// `happy`の受理で`LED-REACT`（赤）を点ける時間（milliseconds）。
 ///
 /// **一般値である。**値は[led-514-demo.md](../../../docs/hardware/led-514-demo.md)の`役割と表示`が選んだ
-/// 1秒であり、一次資料に基づかない。表示の長さは流れる電流を変えず（電流は直列抵抗`R`が決める）、
-/// 外した場合の帰結は見え方が変わるだけなので、
-/// [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の安全要件5項目の
-/// いずれにも効かない（**どの値が5項目に効くかの判定は同policyが正本であり、ここへ再掲しない**）。
+/// 1秒である。安全要件5項目に効かない理由は[`LED_BLINK_PERIOD_MS`]と同じである。
 #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
 pub const LED_REACT_PULSE_MS: u32 = 1_000;

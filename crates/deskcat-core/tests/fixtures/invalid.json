@@ -147,7 +147,7 @@
       "name": "unsupported_version_takes_precedence_over_unknown_type",
       "line": "{\"v\":2,\"sid\":41207,\"id\":1,\"ts_ms\":100,\"type\":\"no_such_type\",\"payload\":{}}\n",
       "expect_error": "unsupported_version",
-      "note": "§5.1の手順2（version）が手順3（type固有schema）より先である証拠。順序を入れ替えるとunknown_typeになる。"
+      "note": "「Error code」の対応付けの表で、`v`の判定が`type`の判定より先である証拠。順序を入れ替えるとunknown_typeになる。"
     },
     {
       "name": "hello_reason_not_in_enum",
