@@ -268,8 +268,8 @@ SESSION_ENV = ("CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
 def _hook(payload, cwd, raw=None, session_env=None):
     """記録の hook を、Claude Code と同じく UTF-8 の byte で入力して走らせる。
 
-    既定の文字コードを cp932 にする（Windows の既定）。前に `PYTHONIOENCODING=utf-8` で走らせて
-    いたため、hook が cp932 で読んで ASCII でない本文を落とすことを隠していた（2026-11-28）。
+    既定の文字コードを cp932 にする（Windows の既定）。`PYTHONIOENCODING=utf-8` で走らせると、
+    hook が cp932 で読んで ASCII でない本文を落としても、test で見つからない。
     `session_env` は、hook に見せる `SESSION_ENV` の値である（既定は、どれも無し）。
     """
     data = raw if raw is not None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -417,7 +417,7 @@ class ReviewRecordHookTests(unittest.TestCase):
     def test_background_session_does_not_stop_other_calls(self):
         """止めるのは subagent の中の `code-review` の前の hook だけである。
 
-        main の文脈の実行、ほかの skill、後の hook は、`cli` でも止めない（記録の規則は今までどおり）。
+        main の文脈の実行、ほかの skill、後の hook は、`cli` でも止めない（記録の規則は同じ）。
         """
         session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
         first = self.repo.shas[0]
@@ -458,7 +458,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertEqual(rc.completed_ranges(rc.read_log(self.repo.log)), [(first, last)])
 
     def test_report_with_non_ascii_text_is_recorded(self):
-        # 2026-11-28 に完了の記録を落とした形：cp932 で読めない文字を含む報告の本文。
+        # cp932 で読めない文字を含む報告の本文。
         first, _, last = self.repo.shas
         self._skill("PreToolUse", f"{first[:7]}..HEAD")
         self._skill("PostToolUse", "x", response={

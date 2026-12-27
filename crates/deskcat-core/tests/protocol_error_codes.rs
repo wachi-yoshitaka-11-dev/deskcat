@@ -2,8 +2,7 @@
 //!
 //! `tests/protocol_conformance.rs`の`invalid_fixtures_map_to_a_status_counter`は、
 //! **invalid fixtureに現れるcodeしか走査しない。**そこに現れないcodeの対応漏れは
-//! 検出できない。実際に`hardware_unavailable`と`duplicate_expired`は
-//! `counter_field()`が`None`のまま残っていた。
+//! 検出できない。
 //!
 //! ここでは`ErrorCode::ALL`を走査する。**`ErrorCode`は`#[non_exhaustive]`であり、
 //! この別crateで`match`を書いてもwildcard armが必要になるため、variantを足したときの

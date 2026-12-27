@@ -455,7 +455,7 @@ class SourceValidatorTests(ValidatorAssertions):
             os.remove(other)
 
     def test_a_heading_without_unverified_characters_is_linkable(self):
-        """未確認文字を含まない見出しは、これまでどおりlinkできること。"""
+        """未確認文字を含まない見出しは、linkできること。"""
         _write(
             _state["source_page"],
             "# Existing\n\n## 普通の見出し\n\n[ok](#普通の見出し)",
@@ -748,8 +748,7 @@ class OutputValidatorArtifactTests(OutputValidatorTestCase):
     def test_disallowed_output_file_type_is_rejected(self):
         """`.pages-src`側と同じ拡張子allowlistを`_site`へも課す。
 
-        2026-08-08時点の実`_site`は`.html .md .css .ico .jpg`と`LICENSE`だけであり、
-        この判定は現状no-opである。Jekyllやpluginが将来別の拡張子を生成したときに、
+        `_site`がすべて許可済みの拡張子なら、この判定はno-opである。Jekyllやpluginが将来別の拡張子を生成したときに、
         気付かないまま公開せず止めるために置いている。
         """
         for name, content in (("feed.xml", "<feed/>"), ("app.js", "//"), ("NOTICE", "x")):
@@ -766,7 +765,6 @@ class OutputValidatorArtifactTests(OutputValidatorTestCase):
     def test_oversized_output_file_is_rejected(self):
         """size上限も`.pages-src`側と同じ`FILE_SIZE_LIMIT`を使う。
 
-        実`_site`の最大は205894 byteであり、こちらも現状no-opである。
         testが独自の閾値を持つと、上限を変えたときにtestだけが古い前提で失敗する。
         """
         oversized = self.track(os.path.join(_state["extra_root"], "big.html"))

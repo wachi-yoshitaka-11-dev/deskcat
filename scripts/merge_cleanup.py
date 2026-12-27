@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""merge の後の片付けの command を順に表示する（[#1078](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1078)）。
+"""merge の後の片付けの command を順に表示する。
 
 **GitHubへ書き込まない。**`gh`で読み、書き込みの本文を`--out`のdirに置き、
 走らせるcommandを表示するだけである。書き込みは表示した`gh`をBashで走らせて行うので、

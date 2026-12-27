@@ -358,7 +358,7 @@ class PublicationEntrypoints(unittest.TestCase):
                             self.assertNotIn("someone", result.stdout + result.stderr)
 
     def test_claude_hook_is_not_skipped_by_quoted_spelling(self):
-        """引用符で `gh` の綴りを崩しても、秘密の検査が抜けない（#983）。"""
+        """引用符で `gh` の綴りを崩しても、秘密の検査が抜けない。"""
         value = private_address()
         for command in (f'"g"h issue comment 1 --body "{value}"', f"g''h pr comment 1 --body '{value}'"):
             with self.subTest(command=command.split()[0]):
@@ -599,7 +599,7 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
                 self.assertNotIn("Publication scan", result.stderr)
-        # 前から走査している command の動きは変えない。
+        # 本文を走査する command の判定は変わらない。
         for command, decision in (('gh issue comment 5 --body "$WORD"', "deny"),
                                   ("gh issue comment 5", "deny"), ('gh pr comment 5 --body "safe?"', None),
                                   ("gh issue edit 5 --add-label safe", None)):

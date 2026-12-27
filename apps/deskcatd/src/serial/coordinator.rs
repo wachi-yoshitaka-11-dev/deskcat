@@ -215,7 +215,7 @@ pub enum RetryOutcome {
     Resent(u32, OutstandingKind),
     /// 再送しようとしたが、送信自体が失敗した。**どの条件で`SendError`のどの
     /// variantになるかは、ここへ再掲しない。**[`Session::resend`]の`# Errors`節が
-    /// 正本であり、ここに複製すると片方だけ直る欠陥を作る（実際に一度作った）。
+    /// 正本であり、ここに複製すると片方だけ直る欠陥を作る。
     ResendFailed(u32, OutstandingKind, SendError),
     /// 再送予算を使い切り、要求を取り下げた。
     ///
