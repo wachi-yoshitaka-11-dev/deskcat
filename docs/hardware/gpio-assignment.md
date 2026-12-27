@@ -234,7 +234,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 - [x] Outputがbootstrap要件と競合しない（GPIO2／5は`LED-COMM`／`LED-REACT`。[回路案](led-514-demo.md)の`起動時の電位`。今の板で、2枝をつないだまま書き込みと起動ができた。`EXP-052`。GPIO0／12／15は使っていない）
 - [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用）
 - [x] ADC測定pinを予約済みで、ADC2をWi-Fi併用下で使っていない（GPIO32/33/36はすべてADC1）
-- [ ] 5 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2。**未達。**今の板の`ADC-5V`の分は`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した）
+- [ ] 5 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（**未達。**`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した）
 - [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録）
 - [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読んだ。`EXP-052`）
@@ -282,12 +282,12 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 
 ### MSP2807のlogic IOが3.3Vで動作することを現物で確認した
 
-未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller IC（ILI9341・XPT2046）が`VCC`（3.234–3.366 V）から直接給電されるのか、board上の`U1`（3.3 V LDO。このrail電圧ではdropout領域）の出力から給電されるのかが分からないためである。
+未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller IC（ILI9341・XPT2046）の給電が`VCC`直結かboard上の`U1`経由かが分からないため。
 
 | logic供給node | module側の`VOH`min（`0.8×VDDI`） | ESP32の`VIH`min（0.75×VDD＝2.4255–2.5245 V）との差 |
 |---|---|---|
 | `VCC`直結 | 2.587–2.693 V | 約160–170 mVの余裕 |
-| `U1`出力経由（約2.99 V。導出値で、実測ではない） | 約2.392 V | **約34–133 mV不足**（ESP32が`VOH`をLowと誤読しうる） |
+| `U1`出力経由（約2.99 V。導出値） | 約2.392 V | **約34–133 mV不足**（ESP32が`VOH`をLowと誤読しうる） |
 
 **不足しうるのは、moduleからESP32への向き（touchの`DOUT`／`PENIRQ`等）だけである。**ESP32からmoduleへの向きは、moduleの`VIH`には足りる。
 
