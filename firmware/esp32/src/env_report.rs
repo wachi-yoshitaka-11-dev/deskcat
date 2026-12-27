@@ -52,7 +52,8 @@
 //!
 //! **このmoduleの振る舞いは、host testでは確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
 //! `esp_idf_svc`へ依存するため、host testでは動かせない。範囲の判定は`deskcat_core::sensor::env`のhost testが固定している。
-//! 製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。**tapの検出が遅れないことは確かめていない。**
+//! 製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。**tapの検出が遅れないことは確かめていない。
+//! 変換待ちの実測は無い。**周期は、60秒ごとに`env_reading`が出た記録がある（[EXP-062](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)）。
 
 use deskcat_core::protocol::{Environment, FiniteF32};
 use deskcat_core::sensor::env::{
