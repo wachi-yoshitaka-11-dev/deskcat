@@ -113,13 +113,18 @@ fn log_verdict(verdict: Verdict) {
     match verdict {
         Verdict::Pass => log::info!("divider_check result=pass"),
         Verdict::Fail(fault) => {
-            let reason = match fault {
-                Fault::OverRange => "over_range",
-                Fault::NoSource => "no_source",
-                Fault::Disconnected => "disconnected",
-                Fault::OutOfBand => "out_of_band",
+            let wiring = "5 Vを読む線と抵抗が、配線表のとおりでない";
+            let (reason, cause) = match fault {
+                Fault::OverRange => ("over_range", wiring),
+                Fault::NoSource => ("no_source", wiring),
+                Fault::Disconnected => ("disconnected", wiring),
+                // 正しい分圧でも、内部の引く抵抗が仮の幅の外なら、ここに来る。
+                Fault::OutOfBand => (
+                    "out_of_band",
+                    "配線の誤りか、内部の引く抵抗が仮の幅の外。3つの読みで見分ける",
+                ),
             };
-            log::error!("divider_check result=fail reason={reason} (USBを抜く。5 Vを読む線と抵抗が、配線表のとおりでない)");
+            log::error!("divider_check result=fail reason={reason} (USBを抜く。{cause})");
         }
         Verdict::Unclear(Unclear::ReadFailed) => {
             log::error!("divider_check result=read_failed (合格ではない)");
