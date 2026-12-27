@@ -85,6 +85,10 @@ use crate::spi_port::SpiPort;
 /// 今は読み出しをしない（module doc）が、`LCD-MISO`はbusに残るため値は変えない。
 pub const SPI_CLOCK_HZ: u32 = 6_000_000;
 
+/// 何もしないcommand（§8.2.1 p.89）。最後に送るbitを0にして、待つ間の`LCD-MOSI`をLowに保つために送る。
+/// ESP-IDFの資料は、最後のbitが1のときに線がLowへ戻るとは書いていない。
+/// **`CMD_SWRESET`と`CMD_SLPOUT`の直後には送らない**（どちらも次のcommandまで5 ms待つ）。
+const CMD_NOP: u8 = 0x00;
 const CMD_SWRESET: u8 = 0x01;
 const CMD_SLPOUT: u8 = 0x11;
 const CMD_DISPON: u8 = 0x29;
@@ -210,8 +214,11 @@ impl<'d> Ili9341<'d> {
     /// `cs.set_low()`を呼ぶが既にLowであり、controllerからは前のtransactionの
     /// 続きに見えかねない。**この関数はCSXの解放をbodyの結果と切り離して保証する。**
     /// `body`が失敗した場合はそのerrorを返す（CSX解放自体が別途失敗しても、
-    /// 根本原因である`body`側のerrorを優先し、解放側のerrorは`let _`で無視する）。
-    /// `body`が成功した場合に限り、CSX解放（`cs.set_high()`）の結果をそのまま返す。
+    /// 根本原因である`body`側のerrorを優先し、解放側のerrorは返さない）。
+    /// `body`が成功した場合に限り、CSX解放（`cs.set_high()`）と、下の`dc.set_low()`の結果を返す。
+    ///
+    /// **待つ間のD/CXはLowにする。**信号の電圧がLCDの電源＋0.3 Vの上限を超えうるため（計算。`HW-TBD-043`）、Highの線を減らす。
+    /// 送信に失敗してもLowにする。次の送信は[`Self::write_command_byte`]がD/CXを決め直すので、影響しない。
     fn with_transaction(
         &mut self,
         cmd: u8,
@@ -219,13 +226,9 @@ impl<'d> Ili9341<'d> {
     ) -> Result<(), EspError> {
         self.cs.set_low()?;
         let result = self.write_command_byte(cmd).and_then(|()| body(self));
-        match result {
-            Ok(()) => self.cs.set_high(),
-            Err(err) => {
-                let _ = self.cs.set_high();
-                Err(err)
-            }
-        }
+        let released = self.cs.set_high();
+        let parked = self.dc.set_low();
+        result.and(released).and(parked)
     }
 
     /// command byteを送り、D/CXをHighへ戻す。`with_transaction`の内側専用。
@@ -261,8 +264,7 @@ impl<'d> Ili9341<'d> {
         self.command(CMD_COLMOD, &[COLMOD_16BPP])?;
         self.command(CMD_MADCTL, &[MADCTL_LANDSCAPE])?;
         self.command(CMD_DISPON, &[])?;
-
-        Ok(())
+        self.command(CMD_NOP, &[])
     }
 
     /// Backlightを点灯する。**controller初期化（`init`）が完了した後に呼ぶこと。**
@@ -328,7 +330,8 @@ impl<'d> Ili9341<'d> {
                 remaining -= this_chunk as u32;
             }
             Ok(())
-        })
+        })?;
+        self.command(CMD_NOP, &[])
     }
 
     /// 画面全体を単色で塗る。
@@ -368,6 +371,7 @@ impl<'d> Ili9341<'d> {
             }
         }
         self.set_window(cell.x, cell.y, cell.x + width - 1, cell.y + height - 1)?;
-        self.with_transaction(CMD_RAMWR, |this| this.bus.write(&pixels))
+        self.with_transaction(CMD_RAMWR, |this| this.bus.write(&pixels))?;
+        self.command(CMD_NOP, &[])
     }
 }

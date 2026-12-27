@@ -199,6 +199,25 @@ fn exchange(
     }
 }
 
+/// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、`TOUCH-CS` を High にしてから、[`REFERENCE_OFF_FRAME`] を 1 回送る。
+/// LCD のバックライトより先に送るのは、XPT2046 が最初の byte を受けるまで電流を多く流しうるため（`docs/hardware/power-budget.md` の `XPT2046` の電流）。
+/// 送信だけに失敗したら、log を出して `TOUCH-CS` の High を保つ（`Err` を返すと、drop で High の出力を手放すため）。`Err` は、pin か
+/// device を作れないときと、`TOUCH-CS` を High にできないとき。**`Ok` は、XPT2046 が受け取った証拠ではない**（応答で確かめる手段が無い）。
+fn open_shared(
+    driver: Rc<SpiDriver<'static>>,
+    cs: impl OutputPin + 'static,
+) -> Result<(SpiPort<'static>, PinDriver<'static, Output>), EspError> {
+    let mut cs = PinDriver::output(cs)?;
+    cs.set_high()?;
+    let mut bus = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
+    if let Err(err) = exchange(&mut bus, &mut cs, REFERENCE_OFF_FRAME) {
+        // `exchange` の `Err` は、CS を High へ戻せたかを区別しない。ここで High にし直し、できなければ `Err` を返す。
+        cs.set_high()?;
+        log::error!("touch_device_new_failed stage=reference_off error={err}");
+    }
+    Ok((bus, cs))
+}
+
 /// 1 回の変換の結果（12 bit、straight binary）。
 #[derive(Clone, Copy)]
 struct Raw {
@@ -449,21 +468,12 @@ pub struct IdleTouch {
     allow(dead_code)
 )]
 impl IdleTouch {
-    /// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、`TOUCH-CS` を High にしてから、[`REFERENCE_OFF_FRAME`] を 1 回送る。
-    /// 送信だけに失敗したら、log を出して `TOUCH-CS` の High を保つ（`Err` を返すと、drop で High の出力を手放すため）。`Err` は、pin か
-    /// device を作れないときと、`TOUCH-CS` を High にできないとき。**`Ok` は、XPT2046 が受け取った証拠ではない**（応答で確かめる手段が無い）。
+    /// [`open_shared`] で device を足す。その後は何も送らない。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'static>>,
         cs: impl OutputPin + 'static,
     ) -> Result<Self, EspError> {
-        let mut cs = PinDriver::output(cs)?;
-        cs.set_high()?;
-        let mut device = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
-        if let Err(err) = exchange(&mut device, &mut cs, REFERENCE_OFF_FRAME) {
-            // `exchange` の `Err` は、CS を High へ戻せたかを区別しない。ここで High にし直し、できなければ `Err` を返す。
-            cs.set_high()?;
-            log::error!("touch_device_new_failed stage=reference_off error={err}");
-        }
+        let (device, cs) = open_shared(driver, cs)?;
         Ok(Self {
             _device: device,
             _cs: cs,
@@ -515,15 +525,13 @@ pub struct StrokeDetector {
     allow(dead_code)
 )]
 impl StrokeDetector {
-    /// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、`TOUCH-CS` を High にする。**この段では何も送らない**（最初の転送は `poll`）。
+    /// [`open_shared`] で device を足す。**この段では touch を読まない**（最初の読みは `poll`）。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'static>>,
         cs: impl OutputPin + 'static,
         now_ms: u64,
     ) -> Result<Self, EspError> {
-        let mut cs = PinDriver::output(cs)?;
-        cs.set_high()?;
-        let bus = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
+        let (bus, cs) = open_shared(driver, cs)?;
         Ok(Self {
             bus,
             cs,
