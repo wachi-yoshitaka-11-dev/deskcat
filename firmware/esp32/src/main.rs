@@ -16,7 +16,8 @@
 //!   module docにまとめてある
 //! - **既定の製品buildは`ENV-01`（BME280）を60 sごとに測り、session確立後に`environment`をPiへ送る**（`crate::env_report`。
 //!   forced・×1・IIR off。変換を待つ間もmain loopを止めない。送る条件も同moduleのdocが持つ）。
-//! - **既定の製品buildは`DISP-01`（LCD）を描画し、tap入力を読む。`SERVO-PWM`・`ADC-*`はdriveしない。**
+//! - **既定の製品buildは`DISP-01`（LCD）を描画し、tap入力を読む。`SERVO-PWM`はdriveしない。**
+//!   `ADC-5V`・`ADC-3V3`は、起動時に1回だけ読む（`crate::divider_read`）。
 //!   **`TOUCH-*`のうち`TOUCH-CS`（GPIO21）を使い、LCDと同じbusでtouchを読む。**`TOUCH-IRQ`は取らない。
 //!   状態機械で撫でを判定し、`hello`でPi sessionが確立した後に`head_touched`を送る（`crate::touch::StrokeDetector`。
 //!   送る条件も同じdocが持つ）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
@@ -334,6 +335,8 @@ mod debug_motion;
 mod display;
 #[cfg(feature = "bringup-display-13")]
 mod display_test;
+#[cfg(deskcat_product_mode)]
+mod divider_read;
 mod env;
 #[cfg(deskcat_product_mode)]
 mod env_report;
@@ -715,6 +718,11 @@ fn main() {
     } else {
         "not_driven"
     };
+    let adc_state = if cfg!(deskcat_product_mode) {
+        "read_once"
+    } else {
+        "not_driven"
+    };
     let touch_state = if cfg!(feature = "touch-sample-14") {
         "raw_sample"
     } else if cfg!(feature = "touch-lcd-14") {
@@ -731,7 +739,13 @@ fn main() {
         "not_driven"
     };
     log::info!(
-        "peripherals=taken display={display_state} servo={servo_state} i2c=id_read_attempt pi_link=uart1 adc=not_driven touch={touch_state}"
+        "peripherals=taken display={display_state} servo={servo_state} i2c=id_read_attempt pi_link=uart1 adc={adc_state} touch={touch_state}"
+    );
+    #[cfg(deskcat_product_mode)]
+    divider_read::run(
+        peripherals.adc1,
+        peripherals.pins.gpio33,
+        peripherals.pins.gpio36,
     );
     log::info!(
         "i2c_addresses accel=0x{ACCEL_I2C_ADDRESS:02x} env=0x{ENV_I2C_ADDRESS:02x} baudrate_hz={I2C_BAUDRATE_HZ}"

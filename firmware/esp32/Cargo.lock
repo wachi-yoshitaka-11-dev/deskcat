@@ -363,11 +363,19 @@ name = "deskcat-esp32"
 version = "0.1.0"
 dependencies = [
  "deskcat-core",
+ "deskcat-pulled-adc",
  "embassy-time",
  "embuild",
  "esp-idf-svc",
  "log",
  "serde_json",
+]
+
+[[package]]
+name = "deskcat-pulled-adc"
+version = "0.1.0"
+dependencies = [
+ "esp-idf-svc",
 ]
 
 [[package]]
