@@ -7,13 +7,13 @@
 
 ## 未解決項目
 
-`HW-TBD-007`・`022`〜`028`・`030`・`034`・`037`は、[下の項目別表](#現在状態と根拠の読み方)で読む。
+`HW-TBD-022`〜`028`・`030`・`034`・`037`は、[下の項目別表](#現在状態と根拠の読み方)で読む。
 
 | ID | 優先度 | 不足している情報／判断 | 必要な根拠 | 妨げる対象 | 対応Issue | Owner | 状態 |
 |---|---|---|---|---|---|---|---|
 | HW-TBD-008 | P0 | GPIO割り当て。`ADC-5V`の分圧（`R11`・`R12`。番号はB1の配線表）が今の板に入っていることは未確認。ほかの項目と、どの板の記録かは[競合check](gpio-assignment.md#競合check)が持つ | Board／module回路図＋競合review（どちらも、分圧が今の板に入っていることは示さない。確かめ方は[#803][i803]の作業リスト2が持つ） | すべてのhardware driver | [#803][i803] | Joint | Open |
-| HW-TBD-009 | P0 | 電源予算とbackfeed review | 部品電流＋回路図＋測定計画 | Servoと全体統合 | [#525][i525] | Joint | 007、022、023、024、025、028、030、034によりBlocked。合成給電（段階C）の実測は無い。段階ごとの条件は[power-budget.md](power-budget.md)が持つ |
-| HW-TBD-010 | P1 | サーボの機械的可動域とneutral。Stall／peak電流と、無負荷・動作時の電流の実測（011と合わせて） | 監視下calibration | 首振り動作の受け入れ | [#18][i18] | Human | 007〜009、026、首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。#18 の段3は[servo-safety-limits](servo-safety-limits.md)の`段3の止め`の扱いのとおり進める |
+| HW-TBD-009 | P0 | 電源予算とbackfeed review | 部品電流＋回路図＋測定計画 | Servoと全体統合 | [#525][i525] | Joint | 022、023、024、025、028、030、034によりBlocked。合成給電（段階C）の実測は無い。段階ごとの条件は[power-budget.md](power-budget.md)が持つ |
+| HW-TBD-010 | P1 | サーボの機械的可動域とneutral。Stall／peak電流と、無負荷・動作時の電流の実測（011と合わせて） | 監視下calibration | 首振り動作の受け入れ | [#18][i18] | Human | 008、009、026、首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。#18 の段3は[servo-safety-limits](servo-safety-limits.md)の`段3の止め`の扱いのとおり進める |
 | HW-TBD-011 | P1 | サーボの速度／加速度制限 | 電流・動作試験 | Motion profile | [#18][i18] | Joint | 010によりBlocked |
 | HW-TBD-013 | P1 | 軽打／持ち上げしきい値 | サーボ動作を含む取得済みraw sample | 軽打／持ち上げ動作の受け入れ | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22) | Joint | 008によりBlocked |
 | HW-TBD-014 | P1 | 最終serial baudと最大line length | Pi／ESP32 transport test | Protocol v1の受け入れ | [#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802) | Joint | 候補値あり |
@@ -31,17 +31,6 @@
 値・安全条件の正本は各行のリンク先、状態と妨げる対象はこの台帳が持つ。
 縮める前の行の全文は[固定した版（`6ac05c46`）][old]、その前の経緯と承認の出所は[判断記録（`0354a26f`）][hist]の、同じIDの行・節にある。**固定した版（URLに40桁のcommitを含むリンク）の字は、今の値・安全条件ではない。**今の値は同じ名前の今の文書で読む。
 `HW-TBD-022`・`028`・`030`・`034`の判定は、[#809][i809]で設計を決めたときに書き直す。
-
-### HW-TBD-007
-
-| 項目 | 現在の判定 |
-|---|---|
-| 優先度／Owner | P0／Human |
-| 不足している情報／判断 | **`M-12001`の公称5 Vと無負荷の読み5.35 V（`EXP-013`）を、公式の電源の出力5.1 V±5 %（4.845〜5.355 V）の内なので、Piの使い方の内と読むこと。**残るのは、承認の記録だけである |
-| 必要な根拠 | [公式の電源のproduct brief](https://datasheets.raspberrypi.com/power-supply/micro-usb-power-supply-product-brief.pdf)（2021-11、p.3）。弱い所：±5 %はload regulationの値で、電源の側の仕様である。上端との差は0.005 Vで、読みの確度は無い |
-| 妨げる対象 | 初回統合通電（段階Cの段1を含む） |
-| 対応Issue | [#809][i809] |
-| 状態 | Open |
 
 ### HW-TBD-022
 
@@ -141,7 +130,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 優先度／Owner | P1／Human |
 | 不足している情報／判断 | **逆極性保護の実装と確認。**承認済みの方式と、守らない区間は[逆極性保護のdesign review](power-budget.md#逆極性保護のdesign-review)が持つ |
 | 必要な根拠 | (ii) MOSFET（`PROT-RP-01`）の実装。(iii) 色分けを成立させる接続部材の選定。(iv) `3V3` pin → 周辺module3点の区間に、`通電前の配線確認手順`を実施した記録。ほかに、実回路の`VGS`が−4 Vより深いという根拠が無い |
-| 妨げる対象 | 合成給電（段階C）の配線承認 |
+| 妨げる対象 | 合成給電（段階C）の配線承認（`段階Cの通電の表`の承認は、残りを示して得る） |
 | 対応Issue | [#405][i405]（(ii)(iii)）、[#809][i809]（(iv)と`VGS`） |
 | 状態 | Open。2026-08-26に人間がcloseしないと判断した。closeの条件は、方式が決まったことでなく、守れる状態になったことである。(ii)〜(iv)が解けたら、人間が改めて判断する |
 
@@ -251,6 +240,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|---|---|
 | HW-TBD-002 | **`DISP-01`（MSP2807）のpin配列、電源pin、board上のdecoupling実装を現物で確かめた。**裏面ラベルは左→右に`T_IRQ`〜`VCC`で、datasheetの1=VCC…14=T_IRQとは逆順である。decouplingは`C1`（積層セラミック、`U1`近傍）1個の存在を確認した。容量表記は無く、値は不明のままである。backlight回路のLED接続経路は`HW-TBD-024`の範囲であり、この行には含まれない | pin配列：現物写真（2026-08-13）。電源pin：2026-09-05の非通電導通測定（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のBacklight行）。decoupling：2026-09-05の接写。[縮める前の行][resolved] | 2026-09-06 |
 | HW-TBD-004 | **`ACCEL-01`のI2C addressは`0x53`である**（`SDO`→GND）。moduleへ入れてよい電圧は2.0–3.6 V（人間の承認、2026-09-21）。正しく製造された個体を前提とし、headerからICまでの経路は未確認 | 今の板で`0x53`から`0xE5`を読んだ（`EXP-052`）。電圧の[出所][hist] | 2026-12-25 |
+| HW-TBD-007 | **`M-12001`の公称5 Vと無負荷の読み5.35 V（`EXP-013`）を、公式の電源の出力5.1 V±5 %（4.845〜5.355 V）の内なので、Piの使い方の内と読む。**弱い所：±5 %はload regulationの値で、電源の側の仕様である。上端との差は0.005 Vで、読みの確度は無い | [公式の電源のproduct brief](https://datasheets.raspberrypi.com/power-supply/micro-usb-power-supply-product-brief.pdf)（2021-11、p.3）。承認の記録は、この行を足したPull Requestの本文 | 2026-12-27 |
 | HW-TBD-035 | **`SERVO-01`（TowerPro SG90）は`M-12001`（公称5 V）から給電して使う、と決めた。**上限は、メーカーが答えた4.8–6 Vの6 Vによる。仕様表の`Operating voltage: 4.8v`は、トルクと速度の値を書いた条件の1つの値で、上限ではないと読む（#936の決定1）。**限界：**servoの入力端の電圧は動作中も停止中も測っていない。異常が無かった記録は無負荷の単発の指令（EXP-028、2026-10-17）で、記録された電圧は`M-12001`の無負荷の出力`+5.35 V`（テスターの読み）である。メーカーの答えは`SG90 Digital`のページのReviewsの中にあり、利用者の問いは電流についてだった。現物は`Digital`と`Analog`を分けていない（`HW-TBD-026`）。荷重のある駆動を守るのは電圧ではなく、[servo-safety-limits](servo-safety-limits.md#サーボ出力を有効化してよい条件)の`HW-TBD-020`の電流と時間の上限である | 決定：[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定1。メーカーの答え：[TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)のReviewsの`admin`の答え（2021-11-07、"Voltages from 4.8V – 6V are fine."）。取得 2026-12-11、保存した写しの sha256 `ff8bbc41ff1538d1f679c0dd126610ea3685f49aa03ece06b6ef8d0ddab580a1`（ページは取るたびに関連商品の欄が変わり、取り直しても一致しない）。実測：[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) | 2026-12-02 |
 
 [old]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/hardware/tbd-register.md
