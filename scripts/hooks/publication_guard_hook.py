@@ -58,6 +58,8 @@ PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。h
 _FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
+# shell が別の command の結果で置き換える所の始まり。
+_SUBSTITUTION = re.compile(r"[$<>]\(")
 # 引用でひと続きになる所と、`\` で消した字。
 _QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.DOTALL)
 _ESCAPE = re.compile(r"\\(?:u([0-9A-Fa-f]{4})|(.))", re.DOTALL)
@@ -325,6 +327,23 @@ def _named_before_post(command: str) -> bool:
     return False
 
 
+def _cut(args: list[str]) -> str | None:
+    """`POST_COMMANDS` と `gh api` の引数に、置換の途中で切れた語があれば、止める理由を返す（#977）。
+
+    置換の中は読み解かず、語の中の `(` と `)` の数だけを比べる。引用符で囲まない `$(cat f)` のような、
+    空白で切れた語も当たる。
+    """
+    args = command_line.skip_global_options(args, "gh")
+    if args[:1] != ["api"] and command_line.gh_command_head(args) not in POST_COMMANDS:
+        return None
+    for arg in args:
+        start = _SUBSTITUTION.search(arg)
+        if start and arg.count("(", start.start()) > arg.count(")", start.start()):
+            return ("投稿の command が、置換の途中で切れて読めるので止める（#977）。"
+                    "値は先に別の command で調べ、投稿の command には字のまま書く。")
+    return None
+
+
 def _expanded(args: list[str], command: str) -> str | None:
     """`POST_COMMANDS` のバッククォートと、`OPTIONAL_TEXT_COMMANDS` の `$` に、止める理由を返す（#977）。
 
@@ -398,7 +417,7 @@ def main() -> int:
             if _sends_personal_path(args, texts):
                 deny(PERSONAL_PATH_REASON)
             # すべての gh を走査してから判定を出す。先に終えると、後ろの gh の値を見落とす。
-            expanded = expanded or _expanded(args, command)
+            expanded = expanded or _cut(args) or _expanded(args, command)
             uncheckable = uncheckable or _uncheckable(args, command)
             config = load_config(ROOT)
             print("Publication scan: generic patterns checked; " +

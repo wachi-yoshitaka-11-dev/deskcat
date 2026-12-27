@@ -811,6 +811,35 @@ class PublicationEntrypoints(unittest.TestCase):
                         else:
                             self.assertEqual(result.stdout, "")
 
+    def test_claude_hook_denies_a_post_cut_inside_a_substitution(self):
+        """投稿の引数に、閉じる前に切れた置換があれば止める。囲んだ置換と、投稿でない command は変えない。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "body.txt"
+            body.write_text("safe")
+            denied = (f"gh api repos/o/r/issues/$(echo 5 | head -1)/comments -F body=@{body}",
+                      f"gh api repos/o/r/issues/$(echo 5 ; echo)/comments --input {body}",
+                      f"gh pr edit 5 --add-label $(echo a | head -1) --body-file {body}",
+                      f"gh issue edit 5 --add-label $(echo a && echo) --body-file {body}",
+                      f"gh issue edit 5 --add-label $((1 | 2)) --body-file {body}",
+                      f"gh pr edit 5 --add-label <(echo a | head -1) --body-file {body}",
+                      f"gh pr edit 5 --add-label \"$(echo \"a | b\")\" --body-file {body}")
+            passed = (f"gh pr edit 5 --add-label \"$(echo a | head -1)\" --body-file {body}",
+                      f"gh pr edit 5 --add-label bug --body-file {body}",
+                      "gh pr view $(echo 5 | head -1) --json title",
+                      "gh api repos/o/r/issues/5 --jq '.labels | map(select(.name | test(\"a\"))) | length'")
+            for commands, expected in ((denied, True), (passed, False)):
+                for command in commands:
+                    with self.subTest(command=command, expected=expected):
+                        result = self._hook(command)
+                        self.assertEqual(result.returncode, 0)
+                        if expected:
+                            output = json.loads(result.stdout)["hookSpecificOutput"]
+                            self.assertEqual(output["permissionDecision"], "deny")
+                            self.assertIn("置換の途中で切れて", output["permissionDecisionReason"])
+                            self.assertNotIn(directory, result.stdout)
+                        else:
+                            self.assertEqual(result.stdout, "")
+
     def _decision(self, command):
         result = self._hook(command)
         self.assertEqual(result.returncode, 0)
