@@ -268,7 +268,7 @@ def main(argv=None):
     parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
     parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
     parser.add_argument("--rest", help="Issueを渡すときは必須。このmergeの後もIssueにまだ残っていること"
-                        "（CONTRIBUTINGの「IssueをcloseしないPull Request」）を作業者が書いて渡す。"
+                        "（CONTRIBUTINGの「関連Issueの書き方」）を作業者が書いて渡す。"
                         "字はそのまま「まだ残っていること：」の後ろに入る。残りが無ければ「残り無し」とだけ渡す")
     parser.add_argument("--out", required=True, type=Path, help="本文を置くdir（scratchpad）")
     arguments = parser.parse_intermixed_args(argv)
