@@ -19,23 +19,12 @@ assignees: ""
 
 再現率:
 
-## 範囲
-
-対象:
-
-対象外:
-
 ## 環境
 
 - Git commit:
-- Firmware version／build:
-- Host version／build:
-- ESP32 board／revision:
-- Raspberry Pi model／OS:
 - 影響を受ける正確な部品:
 - 配線revision:
 - 電源／電流制限:
-- Toolchain／SDK:
 
 問題に影響しないことが明らかな項目だけ`N/A`としてください。
 
@@ -48,12 +37,6 @@ assignees: ""
 ```
 
 測定値・capture:
-
-## 変更と試行
-
-- 最後に正常だった状態:
-- 関連する直近の変更:
-- 実施済みの試行:
 
 ## 受け入れ条件
 
@@ -74,7 +57,3 @@ assignees: ""
 - [ ] 資格情報や非公開脆弱性の詳細を含んでいない
 - [ ] 危険な動作があった場合はactuator電源を切った
 - [ ] 追加の再現が安全かつ範囲限定されている
-
-## 起票時の設定
-
-- [ ] CONTRIBUTINGの「起票時に設定する項目」をすべて設定し、読み戻した
