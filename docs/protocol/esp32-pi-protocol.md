@@ -93,7 +93,7 @@ type固有payloadのfieldは次のとおりとする。必須fieldの欠落と�
 
 `sid`は、ESP32では不揮発counter（`firmware/esp32/src/main.rs`の`generate_sid`）、Piではprocessの起動ごとのOSの乱数（`apps/deskcatd/src/sid.rs`の`sid_from_os`）から選ぶ。大小や変化から新旧は分からないので、**ESP32は、`sid`の変化を検知しただけでは切り替えない**（§5.1）。
 
-Piの新しい`sid`は、1回の起動し直しで2÷2^32の確率で、ESP32の覚える2件のどちらかと重なる。これを許す。直前の1件となら、`stale_session`を受けて選び直す。**今の`sid`となら（1÷2^32）、処理済みの`hello`の再送とみなされ、検知しない。**新しい`play_motion`は`id`が前の最大を超えるまで`duplicate_expired`で断られ、始まっていた動きは時間の上限で切れ、預かり中の動きは捨てられない。待たずに直すには、ESP32を起動し直す。
+Piの新しい`sid`は、1回の起動し直しで最大2÷2^32の確率で、ESP32の覚える2件のどちらかと重なる。これを許す。直前の1件となら、`stale_session`を受けて選び直す。**今の`sid`となら（1÷2^32）、処理済みの`hello`の再送とみなされ、検知しない。**新しい`play_motion`は`id`が前の最大を超えるまで`duplicate_expired`で断られ、始まっていた動きは時間の上限で切れ、預かり中の動きは捨てられない。待たずに直すには、ESP32を起動し直す。
 
 ESP32は、NVSを使えないと、再起動の前と同じ`sid`を名乗りうる。Piは`boot`では気づかず、次の`ping`が`stale_session`で断られてprocessを終える。これも許す。
 
@@ -104,7 +104,7 @@ Piは次に従う。
 - `hello`が無応答の場合と、`rate_limited`で拒否された場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`。`rate_limited`の後のcooldownも同じ長さ）とし、回数の上限は合わせて3回とする（`HELLO_RETRY_LIMIT`）。使い切ったら、processを終える。
 - **「運用者の明示的なsession reset」とは、外部からの操作による次のいずれかを指す。**(1) processを再起動する。(2) processを動かしたまま、`id`を初期値へ戻し、新しい`sid`を選び、`hello`で§5.1の遷移確定まで完了させる。**(2)を自動化してはならない。**`apps/deskcatd`は(1)だけを使う。
 
-終えたprocessはsupervisorが起動し直す（§10.2）。上限は、理由を問わず300秒に30回とする（`deploy/systemd/deskcatd.service`の`StartLimitBurst`）。周期が平均10秒を超えると達しないが、一度動いた首はESP32の再起動まで動かない（§5.1の手順3）。
+終えたprocessはsupervisorが起動し直す（§10.2）。上限は、理由を問わず300秒に30回とする（`deploy/systemd/deskcatd.service`の`StartLimitBurst`）。この回数に達しないときの首の扱いは、§5.1の手順3による。
 
 ## 4. ESP32からPiへのmessage
 
