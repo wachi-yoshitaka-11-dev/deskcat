@@ -29,7 +29,7 @@ UTF-8のJSONで、次の4つの配列を持つ。実際の値はこのfileだけ
 
 commit前の自動検査は`.githooks/pre-commit`と`.githooks/commit-msg`が呼ぶ。
 **追跡されているだけではGit hookは動かない。**専用cloneでは
-`git config --local core.hooksPath .githooks`で有効にする。
+`git config --local core.hooksPath .githooks`で有効にする（AIの実行はhookが止めるので、下の`git -c`を使う）。
 複数worktreeが同じGit設定を共有する環境では、他のworktreeにも効くため、
 この設定を無断で変更しない。設定できない場合はcommit時に
 `git -c core.hooksPath=.githooks commit ...`を使い、両hookを起動する。
@@ -80,12 +80,11 @@ CIのPages buildの環境はlocalと一致しないので、**localの成功をC
 実際にGitHub Pagesへuploadされるartifactは`_site/`である。`.pages-src/`ではない。
 `validate_pages_output.py`のsummaryが、その内訳を毎回logへ残す。
 
-`UNSCANNED=`はsecret／個人pathの内容scanが効かない拡張子である。**binaryは内容scanに
-意味が無いため、意図して対象外にしている。** `favicon.ico`と`.jpg`の内容は、
-[公開asset register](../docs/governance/published-asset-register.md)の手段で押さえている。
+`UNSCANNED=`はsecret／個人pathの内容scanが効かない拡張子である。**binaryは意図して対象外にしている**
+（理由は[公開asset register](../docs/governance/published-asset-register.md)）。
 
 `_site/`にも`.pages-src/`と同じ拡張子allowlistとsize上限を課す。Jekyllやpluginが
-将来別の拡張子を生成したときに、気付かないまま公開せず止めるために置いている。
+別の拡張子を生成しても、公開の前に止めるためである。
 
 ## scriptの規則
 

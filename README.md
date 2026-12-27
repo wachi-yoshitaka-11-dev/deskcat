@@ -45,7 +45,7 @@ docs/governance/           安全方針、公開assetの登録、正本の一覧
 docs/hardware/             ハードウェア情報の正式な定義元
 docs/protocol/             wire protocolの正式な定義元
 docs/runbooks/             再現可能な手順
-docs/toolchains/           端末の役割と検証の記録
+docs/toolchains/           端末の役割と検証済みコマンド
 hardware/                  version管理する回路図・CAD source
 pages/                     GitHub Pages固有の入口、設定、404
 scripts/                   再現可能な開発補助script
@@ -58,7 +58,7 @@ workspaceの判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/is
 1. [AGENTS.md](AGENTS.md)を読む。
 2. [Governance一覧](docs/governance/README.md)を読む。
 3. [ハードウェアTBD一覧](docs/hardware/tbd-register.md)を確認する。未確定の物理情報はここが正本である。
-4. bring-upの手順には[マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)を使う。
+4. bring-upの順序とゲートは[マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)で読む。
 5. [ESP32–Pi protocol draft](docs/protocol/esp32-pi-protocol.md)を読む。
 6. 現在の端末の[開発profile](docs/toolchains/machine-profiles.md)を選ぶ。
 

@@ -21,7 +21,7 @@ deskcatd <必須の引数> --no-companion --probe-expression happy --probe-inter
 
 - 送り始めるのは、session確立と`status`の受信の後である。
 - 間隔は、赤の点灯時間（[led-514-demo.md](../../docs/hardware/led-514-demo.md#役割と表示)）より長くする。
-- firmwareは、LEDを持つ製品buildか、`bringup-led-514`と`face-21`を併せたbuildを使う（`no-touch-487`単独はLEDを持たない）。通電の可否は[表](../../firmware/esp32/README.md#build構成と通電)による。撫でるeventを読むbuildでは、`Mind`の表情が混ざる。
+- firmwareは、LEDを持つ製品buildか、`no-touch-487,led-no-touch-514`を使う（`no-touch-487`単独はLEDを持たない）。通電の可否は[表](../../firmware/esp32/README.md#build構成と通電)による。撫でるeventを読むbuildでは、`Mind`の表情が混ざる。
 
 ### Companionの値の上書き（`--companion-*`）
 
