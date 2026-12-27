@@ -34,8 +34,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCHEMATIC = HERE.parent / "deskcat.kicad_sch"
 NETLIST = HERE / "deskcat-netlist.xml"
-SCHEMATIC_SHA256 = "8aceecc4eb30cb28d1e29c48b9c9fdbfa431349dd4907715da4e4f27a1902b22"
-NETLIST_SHA256 = "89d5560a3d11b9718ec9a3e24ff96fc4fbe523047e285eead82a94d3a711463f"
+SCHEMATIC_SHA256 = "991ba726869bfa4f24119214b4cdf55d2258eac3b200406a3e3abae35d51cb86"
+NETLIST_SHA256 = "2704429409e75220337883a754a2c6ac944c227a5b49bb0a18ac84043a2a655a"
 
 # ---------------------------------------------------------------- まとまり（ブロック）
 
