@@ -1178,12 +1178,12 @@ APPROVAL_RE = re.compile(r"承認\s+([0-9a-fA-F]{40})")
 
 
 def _approved(comments, head):
-    """人のコメントに、本文の全体が `承認 <head の 40 桁の SHA>` のものがあるか。"""
+    """所有者のアカウントのコメントに、本文の全体が `承認 <head の 40 桁の SHA>` のものがあるか。"""
     for comment in comments:
         if not isinstance(comment, dict):
             raise TypeError("コメントの形が想定と違う")
         user = comment.get("user") or {}
-        if not isinstance(user, dict) or user.get("type") != "User":
+        if not isinstance(user, dict) or user.get("type") != "User" or comment.get("author_association") != "OWNER":
             continue
         body = comment.get("body") or ""
         if not isinstance(body, str):
