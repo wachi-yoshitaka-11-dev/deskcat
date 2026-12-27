@@ -110,6 +110,30 @@ fn a_wrong_ratio_or_source_resistance_is_out_of_band() {
     }
 }
 
+/// 比の幅は両端を含み、端をわずかでも外れたら（2427/2500は0.9708）合格にしない。
+#[test]
+fn the_ratio_band_ends_are_exact() {
+    let at = |mv: u16| {
+        Some(Reading {
+            raw: 0,
+            mv: Some(mv),
+        })
+    };
+    for (down, verdict) in [
+        (1_999, Verdict::Fail(Fault::OutOfBand)),
+        (2_000, Verdict::Pass),
+        (2_425, Verdict::Pass),
+        (2_427, Verdict::Fail(Fault::OutOfBand)),
+    ] {
+        let readings = Readings {
+            open: at(2_500),
+            down: at(down),
+            up: None,
+        };
+        assert_eq!(judge(readings), verdict, "{down} mV");
+    }
+}
+
 /// 2点校正の値（標準）を持つ個体の、ESP-IDF v5.5.3の換算。raw 2880から上は、誤った値を返す。
 #[allow(clippy::unnecessary_wraps)]
 fn two_point(raw: u16) -> Option<u16> {

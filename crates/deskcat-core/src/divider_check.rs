@@ -132,8 +132,10 @@ pub fn judge(readings: Readings) -> Verdict {
     if open.max(down) > *OPEN_MV.end() {
         return Verdict::Fail(Fault::OverRange);
     }
-    let down_permille = u32::from(down) * 1_000 / u32::from(open.max(1));
-    if OPEN_MV.contains(&open) && DOWN_PERMILLE.contains(&down_permille) {
+    // 割ると端数が落ち、上限をわずかに超えた比が合格になる。かけ算で比べる。
+    let open_mv = u32::from(open);
+    let down_band = DOWN_PERMILLE.start() * open_mv..=DOWN_PERMILLE.end() * open_mv;
+    if OPEN_MV.contains(&open) && down_band.contains(&(u32::from(down) * 1_000)) {
         Verdict::Pass
     } else {
         Verdict::Fail(Fault::OutOfBand)
