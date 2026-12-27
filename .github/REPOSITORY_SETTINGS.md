@@ -35,7 +35,7 @@ requiredのcheckの選び方:
 - 存在しないstatus checkを必須にしない。
 - pathで絞らないcheckだけを選ぶ。Pages（`Build and validate`）とHost（`Format, lint, and test`）は、pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるので、requiredにしていない。
 - Firmware（`Format, lint, and build`）は、対象の変更が無ければ中のstepを飛ばす（`firmware.yml`）。それがrequiredを満たすことをbase `develop`の[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で、requiredのpassと表示されることをbase `main`の[#1089](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1089)で確かめた。
-- `main`では、base `main`のPull Request（昇格とDependabot security update）でも走る3つだけを選ぶ。ほかの2つはbase `develop`だけで走る。
+- `main`では、base `main`のPull Request（昇格、hotfix、Dependabot security update）でも走る3つだけを選ぶ。ほかの2つはbase `develop`だけで走る。
 - **PRのreopenでcheckが作られるかは未確認である。**
 
 設定の前と後の値と戻す手順は、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメントにある。
@@ -156,7 +156,7 @@ allow_auto_merge:    false
 
 自前の走査を足せば、GitHubが見ないpattern（下の「残る隙間」）も見られる。それでも足さない（判断：#898）。検出器自身のpattern定義とfixtureを通す除外一覧が要り、除外は**最も編集されるfile**を対象にするので、検出力を保てない。同じ条件を2か所で持つ弊害もある。
 
-`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。個人pathのpatternは、`gh`の投稿を見るhookも使う。
+`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。秘密のpatternは`gh`の投稿とcommitの前の検査も、個人pathのpatternは`gh`の投稿を見るhookも使う。
 
 ### 残る隙間
 

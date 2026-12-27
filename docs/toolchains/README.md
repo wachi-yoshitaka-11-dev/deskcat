@@ -15,7 +15,7 @@
 
 実際の開発端末で確かめた環境の記録である。対象の Issue のコメントに残し、[検証済みコマンド](verified-commands.md)の「検証」の行から指す。
 
-- 1つの記録は、1台の端末と、その端末が担う profile に対応させる。ある端末の記録を、別の端末の根拠にしない。
+- 1つの記録は、1台の端末と、その端末が担う profile に対応させる。
 - log はコメントの本文へ埋め込む。証拠の file を Markdown 以外の拡張子で `docs/` の下に置かない（Markdown だけが公開の対象である）。
 - file だったときの記録の全文は、[2026-12-01 までの分](https://github.com/wachi-yoshitaka-11-dev/deskcat/tree/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records)と、[2026-12-07 と 2026-12-15 の分](https://github.com/wachi-yoshitaka-11-dev/deskcat/tree/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records)にある。
 
