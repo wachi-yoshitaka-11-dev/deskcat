@@ -282,7 +282,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 
 ### MSP2807のlogic IOが3.3Vで動作することを現物で確認した
 
-未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller IC（ILI9341・XPT2046）の給電が`VCC`直結かboard上の`U1`経由かが分からないため。
+未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller ICの給電が`VCC`直結かboard上の`U1`経由かが分からないため。
 
 | logic供給node | module側の`VOH`min（`0.8×VDDI`） | ESP32の`VIH`min（0.75×VDD＝2.4255–2.5245 V）との差 |
 |---|---|---|
