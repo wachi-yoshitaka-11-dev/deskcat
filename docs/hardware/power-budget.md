@@ -38,7 +38,7 @@ M-12001（5 V／3 A、単一入力）
 |---|---|---|
 | **A** | Piだけを`PSU-PI-A-02`（[hardware-bom.md](hardware-bom.md)）から`PWR IN`へ給電する。GPIOへ何もつながない（例外は下の`検証の構成の扱い`）。**起動しても、Piの電源経路の合格としない** | 不要 |
 | **B-1** | ESP32だけをPCのUSBから給電する。PC hostの過電流保護は未確認で、保護として当てにしない | 不要 |
-| **C** | `M-12001`を端子台で受け、`PROT-OC-01`・`PROT-RP-01`の後の分岐点からPi・ESP32・センサへ給電する。MSP2807はつながない（[#556](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556)） | 端子台・Piへの給電cable・`PROT-OC-01`・`PROT-RP-01`・大電流経路の線材がそろい、`経路部品と定格`に未確定が無く、`記録するtrip動作`があり、ingressで測れるまで行わない |
+| **C** | `M-12001`を端子台で受け、`PROT-OC-01`・`PROT-RP-01`の後の分岐点からPi・ESP32・センサへ給電する。MSP2807はつながない（[#556][issue-556]） | 端子台・Piへの給電cable・`PROT-OC-01`・`PROT-RP-01`・大電流経路の線材がそろい、`経路部品と定格`に未確定が無く、`記録するtrip動作`があり、ingressで測れるまで行わない |
 
 - Piの5 V GPIO pinから、ほかへ配らない。
 - servoの電流をPiのconnectorとPCB traceに通さない。servoをつなぐ前に移す構成と、はんだ付けより前の確認は、`サーボ試験`の節による。分岐は`PROT-OC-01`・`PROT-RP-01`の後だけで行い、保護部品より手前で分けない。PiのUSB OTG portは、Piへの給電に使わない。
@@ -112,7 +112,7 @@ M-12001（5 V／3 A、単一入力）
 - 表は下限だけを見ている。上側は[gpio-assignment.md](gpio-assignment.md#msp2807のlogic-ioが33vで動作することを現物で確認した)が、扱いは[#803のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803#issuecomment-7953796335)が持つ。
 - 表示不良のときは、driverや結線を疑う前に、`VCC`と`U1`の出力の電圧を測る。
 
-### MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、[#556](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556)）
+### MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、[#556][issue-556]）
 
 机上の調査による、PMの判断である（2026-10-27）。
 
@@ -297,7 +297,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 GND戻り）は、公称許容電流のある線材と接続部材で構成する**（`WIRE-PWR-01`）。
 breadboard接点とジャンパー線は、信号線と、ESP32の`3V3` pinから取る小電流branchに限る。
 **例外は、servoのplugへ行く2本（＋5 VとGND）と、servoのplugとこの2本の間に挟む延長である（延長は下の文による）。**servoのplugに挿すjumper wireは、
-[Hardware Safety Policy][value-rule]の`値の決め方`の2つ目の箇条による。電圧が使い方の内であることは、`M-12001`から給電する構成では、[tbd-register.md](tbd-register.md#解決済み項目)の`HW-TBD-035`の解決の行が持つ。
+[値の決め方][value-rule]の2つ目の箇条による。電圧が使い方の内であることは、`M-12001`から給電する構成では、[tbd-register.md](tbd-register.md#解決済み項目)の`HW-TBD-035`の解決の行が持つ。
 延長と、延長に挿す2本は、同じ箇条が延長について挙げる本数と条件に当たるときに限り、同じ箇条の例の線として扱う。延長を挟む組み方では、servoへ給電する前に`通電前の配線確認手順`の延長の行を通す（`J6`からの給電に限らない。`J6`の組み方は同じ行が止める）。
 `J6`の端子台に挟む側の端は、同じ`値の決め方`の1つ目の箇条により、`通電前の配線確認手順`の`J6`の行（締結と保持、導通）と、`J6`の上流の`PROT-OC-01`で扱う。
 **breadboardの接点は、この例外に含めない。**
@@ -694,3 +694,4 @@ ESP32のADC loggingの要件である。
 [issue-3]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3
 [issue-525]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525
 [value-rule]: ../governance/hardware-safety-policy.md#値の決め方
+[issue-556]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/556

@@ -69,7 +69,7 @@
 原因を除去して再測定し、承認範囲内に収まるまで、
 **外部負荷とアクチュエータは切り離したままにする。**測定値が不明な項目についても同じ扱いとする。
 
-LCD・センサ・LED の例外は、power-budget.md の[製品buildの通電の条件](hardware/power-budget.md#製品buildfeatureなしの通電の条件)だけで、その条件に従う。
+LCD・センサ・LED の例外は、[製品buildの通電の条件](hardware/power-budget.md#製品buildfeatureなしの通電の条件)だけで、その条件に従う。
 
 実測値を記録したあとに接続してよいのは、
 **アクチュエータ以外の負荷だけ**である。
