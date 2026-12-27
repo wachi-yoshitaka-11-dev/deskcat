@@ -54,6 +54,8 @@ TEXT_OPTIONS = (("--body", "-b"), ("--comment", "-c"), ("--subject", "-t"), ("--
 PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。home directory までを `<home>` に置き換える。"
                         "それで直らない形（`file://`、Windows の共有の path、github.com の付かない `/users/…`、"
                         "名前だけを替えた path）は、相対 path か言葉に直す。")
+# 投稿の file の path の直前に来る、option と `<名前>=@`。
+_FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
 # 引用でひと続きになる所と、`\` で消した字。
@@ -299,6 +301,30 @@ def _text_files(args: list[str]) -> list[str]:
     return paths
 
 
+def _named_before_post(command: str) -> bool:
+    """投稿に使う file の名前が、その file の最後の投稿より前に、投稿のほかでも出るかを返す（#977）。
+
+    path は読み解かず、最後の `/` の後ろの名前だけで比べる。書くのか読むだけなのかは見分けない。
+    投稿の数より多く出れば、ほかで出たと見なす。
+    """
+    text = command_line.without_quotes(command)
+    names: dict[str, list[str]] = {}
+    for args in command_line.split_invocations(command, "gh"):
+        for path in map(command_line.without_quotes, _text_files(args)):
+            names.setdefault(os.path.basename(path), []).append(path)
+    for name, paths in names.items():
+        if not name or text.count(name) <= len(paths):
+            continue
+        posts = "|".join(re.escape(path) for path in set(paths))
+        ends = [match.end() for match in re.finditer(rf"{_FILE_OPTION}(?:{posts})", text)]
+        end = max(ends, default=len(text))
+        found = re.finditer(rf"(?:(?<![A-Za-z0-9_.-])|(?<=\s-[A-Za-z])){re.escape(name)}"
+                            r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])", text)
+        if sum(match.start() < end for match in found) > len(paths):
+            return True
+    return False
+
+
 def _expanded(args: list[str], command: str) -> str | None:
     """`POST_COMMANDS` のバッククォートと、`OPTIONAL_TEXT_COMMANDS` の `$` に、止める理由を返す（#977）。
 
@@ -395,6 +421,9 @@ def main() -> int:
     unreadable = command_line.unreadable_command_reason(command) or expanded
     if unreadable:
         deny(unreadable)
+    if _named_before_post(command):
+        deny("本文の file を書く command と、投稿する command を分ける（#977）。"
+             "同じ名前の別の file なら、名前を変えるか、command を2つに分ける。")
     if uncheckable:
         decide(uncheckable, "ask")
     return 0
