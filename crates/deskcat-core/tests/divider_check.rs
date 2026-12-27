@@ -1,6 +1,6 @@
 //! 分圧の判定を、回路の計算から作った読みで確かめる。
 
-use deskcat_core::divider_check::{Fault, Reading, Readings, Unclear, Verdict, judge};
+use deskcat_core::divider_check::{Fault, Reading, Readings, Unclear, Verdict, judge, millivolts};
 
 const TOP_OHM: f64 = 10_000.0;
 const BOTTOM_OHM: f64 = 10_000.0;
@@ -29,7 +29,7 @@ fn reading(volt: f64) -> Reading {
     };
     Reading {
         raw: raw as u16,
-        mv: mv as u16,
+        mv: Some(mv as u16),
     }
 }
 
@@ -110,47 +110,103 @@ fn a_wrong_ratio_or_source_resistance_is_out_of_band() {
     }
 }
 
-/// 2点校正の個体では、上限に当たった読みが2314 mVと換算され、合格の幅に入る。
+/// 2点校正の値（標準）を持つ個体の、ESP-IDF v5.5.3の換算。raw 2880から上は、誤った値を返す。
+#[allow(clippy::unnecessary_wraps)]
+fn two_point(raw: u16) -> Option<u16> {
+    Some(match raw {
+        0..=2_879 => u16::try_from((u32::from(raw) * 52_567 + 32_768) / 65_536).unwrap() + 139,
+        2_880..=2_943 => 2_240,
+        2_944..=3_999 => 252,
+        _ => 2_314,
+    })
+}
+
+fn converted(raw: u16, convert: impl Fn(u16) -> Option<u16>) -> Reading {
+    Reading {
+        raw,
+        mv: millivolts(raw, convert),
+    }
+}
+
 #[test]
-fn a_saturated_reading_fails_even_if_converted_into_the_band() {
-    let wrong = Some(Reading {
-        raw: 4_095,
-        mv: 2_314,
-    });
+fn a_correct_divider_passes_on_a_two_point_chip() {
+    // そのままの2.50 Vと、GNDへ引いた2.25 V。
     let readings = Readings {
-        open: wrong,
-        down: wrong,
-        up: wrong,
+        open: Some(converted(2_944, two_point)),
+        down: Some(converted(2_632, two_point)),
+        up: Some(converted(3_044, two_point)),
+    };
+    assert_eq!(readings.open.unwrap().mv, Some(2_500));
+    assert_eq!(judge(readings), Verdict::Pass);
+}
+
+#[test]
+fn the_end_of_scale_fails_on_a_two_point_chip() {
+    let end = Some(converted(4_095, two_point));
+    let readings = Readings {
+        open: end,
+        down: end,
+        up: end,
     };
     assert_eq!(judge(readings), Verdict::Fail(Fault::OverRange));
 
-    // そのままだけが上限に当たり、引くと合格の比に入る場合も、合格にしない。
+    // そのままだけが端に当たり、引くと2.0 Vになる場合も、合格にしない。
     let readings = Readings {
-        down: Some(reading(2.0)),
+        down: Some(converted(2_320, two_point)),
         ..readings
     };
     assert_eq!(judge(readings), Verdict::Fail(Fault::OverRange));
 }
 
-/// 上限に当たらなくても、表を使う範囲の換算が壊れていれば、合否を言わない。
+/// 基準の電圧で校正した個体は、基準が端の1000 mVでも、目盛りの端が合格の幅に入らない。
 #[test]
-fn a_broken_conversion_is_unclear() {
-    let broken = Some(Reading {
-        raw: 3_700,
-        mv: 1_950,
-    });
-    let good = read(&divider(5.0), PULL_OHM, 0.0);
-    for readings in [
-        Readings {
-            open: broken,
-            ..good
-        },
-        Readings {
-            down: broken,
-            ..good
-        },
+fn the_end_of_scale_is_over_the_band_on_vref_chips() {
+    for vref in [1_000_u32, 1_100, 1_200] {
+        let convert = |raw: u16| {
+            assert!(raw < 2_880, "表を使う範囲の換算を呼んだ");
+            let slope = vref * 196_602 / 4_096;
+            u16::try_from((slope * u32::from(raw) + 32_768) / 65_536 + 142).ok()
+        };
+        let end = millivolts(4_095, convert).unwrap();
+        assert!(end >= 3_100, "{vref} mV: {end}");
+    }
+}
+
+/// 2879までは換算の値をそのまま使い、2880からは直線を使う。境で値が跳ばない。
+#[test]
+fn the_line_takes_over_at_raw_2880() {
+    assert_eq!(millivolts(2_879, two_point), two_point(2_879));
+    assert_eq!(millivolts(2_879, two_point), Some(2_448));
+    assert_eq!(millivolts(2_880, two_point), Some(2_448));
+    assert_eq!(millivolts(2_885, two_point), Some(2_452));
+}
+
+/// 直線が作れなければ、合否を言わない。
+#[test]
+fn a_line_that_cannot_be_drawn_is_never_a_pass() {
+    let point =
+        |low: Option<u16>, high: Option<u16>| move |raw: u16| if raw == 1_000 { low } else { high };
+    for (low, high) in [
+        (None, Some(2_448)),
+        (Some(941), None),
+        (Some(2_448), Some(941)),
+        (Some(2_448), Some(2_448)),
     ] {
-        assert_eq!(judge(readings), Verdict::Unclear(Unclear::BadConversion));
+        let broken = converted(2_944, point(low, high));
+        assert_eq!(broken.mv, None, "{low:?}, {high:?}");
+        let good = read(&divider(5.0), PULL_OHM, 0.0);
+        for readings in [
+            Readings {
+                open: Some(broken),
+                ..good
+            },
+            Readings {
+                down: Some(broken),
+                ..good
+            },
+        ] {
+            assert_eq!(judge(readings), Verdict::Unclear(Unclear::BadConversion));
+        }
     }
 }
 

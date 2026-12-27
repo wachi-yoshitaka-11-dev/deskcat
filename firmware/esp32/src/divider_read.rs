@@ -5,7 +5,7 @@
 //!
 //! `ADC-3V3`（GPIO36）も読んでlogに残すが、判定には使わない。
 
-use deskcat_core::divider_check::{judge, Fault, Reading, Readings, Unclear, Verdict};
+use deskcat_core::divider_check::{judge, millivolts, Fault, Reading, Readings, Unclear, Verdict};
 use deskcat_pulled_adc::PulledAdc;
 use esp_idf_svc::hal::adc::attenuation::DB_12;
 use esp_idf_svc::hal::adc::oneshot::config::{AdcChannelConfig, Calibration};
@@ -88,15 +88,19 @@ where
         sum += channel.read_raw()?; // 12 bitを16回足しても、u16に収まる。
     }
     let raw = sum / SAMPLES;
-    let mv = channel.raw_to_mv(raw)?;
+    let mv = millivolts(raw, |raw| channel.raw_to_mv(raw).ok());
     Ok(Reading { raw, mv })
 }
 
 fn log_reading(name: &str, pull: &str, reading: Result<Reading, EspError>) -> Option<Reading> {
     match reading {
-        Ok(Reading { raw, mv }) => {
-            log::info!("divider_read name={name} pull={pull} raw={raw} mv={mv}");
-            Some(Reading { raw, mv })
+        Ok(reading) => {
+            let Reading { raw, mv } = reading;
+            match mv {
+                Some(mv) => log::info!("divider_read name={name} pull={pull} raw={raw} mv={mv}"),
+                None => log::warn!("divider_read name={name} pull={pull} raw={raw} mv=failed"),
+            }
+            Some(reading)
         }
         Err(err) => {
             log::error!("divider_read_failed stage={name} pull={pull} error={err}");
