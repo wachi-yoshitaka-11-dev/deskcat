@@ -19,7 +19,7 @@
 | HW-TBD-017 | P0 | 通信断の検知方式（heartbeat source、loss timeout） | Protocol合意＋latency測定。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作)、[protocol](../protocol/esp32-pi-protocol.md#57-ping) | サーボの実機動作全般 | [#18][i18]、[#20][i20] | Joint | Open。**loss timeoutの値は7000 ms**（2026-11-21、[#20][i20]）。残り：連続動作時間の上限（`HW-TBD-020`）を7000 msより短く決めること、値を入れたbuildの実機での確認（断と判定しないこと、Piを止めたらloss timeoutで断と判定すること。未実施） |
 | HW-TBD-018 | P0 | 通信断時のfail-safe sequenceの選択と検証、および**recovery／reconnect動作**（断からの復帰時にサーボ出力を再有効化してよい条件と手順） | 監視下の機械試験（PWM断時の首の挙動、および復帰時の挙動）。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作) | #20、MVP受け入れ | [#18][i18] | Joint | 010、017、PROTO-TBD-013によりBlocked |
 | HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（項目は正本の節） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電 | [#801][i801] | Joint | 010、027によりBlocked。製品buildで取る項目の窓と、承認の未決は、正本の同節が持つ |
-| HW-TBD-020 | P1 | 実行時のサーボ安全制御 | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | 長時間動作とM6耐久試験 | [#18][i18]（連続動作時間、duty、休み、最大変化量）、[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)（検知・停止・復帰、fault event）、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)（通信の行） | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-011／012／013／014未解決によりBlocked |
+| HW-TBD-020 | P1 | 実行時のサーボ安全制御 | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | 長時間動作とM6耐久試験 | [#18][i18]（連続動作時間、duty、休み、最大変化量）、[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)（検知・停止・復帰、fault event）、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)（通信の行） | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-013／014未解決によりBlocked |
 | HW-TBD-036 | P2 | PiとESP32の間のUARTで、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路。**流れ込んでよい電流はESP32にもPiにも公開されておらず、計算上の最大約0.7 mAが安全だという保証は無い** | 流れ込み電流の許容値を示す一次資料、または実測 | なし（接続は[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`に従い、この行では止めない） | [#803][i803]、[#809][i809] | Joint | 対策は決定済み。中身、決定の記録、限界は、gpio-assignment.mdの`信号線をつないでよい条件`が持つ。案B（[power-budget.md](power-budget.md)の`ESP32の給電経路`）での再評価（J8の線が抜けた場合の片側給電、4.7 kΩとX3の扱い）は[#803][i803]が持つ。同条件の5との関係と、それまで線をつながないことは、同書の`案Bを採る条件`(e)が持つ |
 | HW-TBD-041 | P1 | **#18 の段3の`範囲と margin`に使う、軸の実移動の上限。**k は回の終わりの軸の角度だけから出し、動いている間の行き過ぎを測っていない（[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)）ため、`D × k` は上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の段3の`範囲と margin` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | `動作制限`の表を埋める Pull Request | [#18][i18]（作業リスト4） | Joint | Open |
 | HW-TBD-042 | P0 | **`IdleTouch`を持つbuild（`firmware/esp32/README.md`の「build構成と通電」の表の下の段落）での`XPT2046`（`TOUCH-01`）の電源電流。**5項目に効く値である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`）。正本: [power-budget.md](power-budget.md)の`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流の箇条 | `IdleTouch` を持つ build を、power-budget.md の `XPT2046` の電流の箇条が受け入れの対象とする配線（入力が浮かない配線）で動かしたときの、通電からの 3.3 V での電源電流が、policy の値の決め方で決まること（資料の値か実測） | `IdleTouch`を持つbuildの通電（受け入れによる通電を除く） | なし（未起票） | Joint | Open（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)で登録） |
@@ -185,7 +185,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | HW-TBD-017 | —（`PROTO-TBD-010`は解決済み） | heartbeat方式（何をheartbeatとするか）はProtocol側。loss timeoutの実測値はこの台帳 |
 | HW-TBD-018 | PROTO-TBD-013 | fail-safe sequenceの選択と機械試験、**recovery／reconnect動作（復帰時の物理的な再有効化条件と手順）**はこの台帳。Stale commandの拒否条件と、復帰時に受理するcommandはProtocol側 |
 | HW-TBD-019 | — | この台帳 |
-| HW-TBD-020 | PROTO-TBD-011、PROTO-TBD-012、PROTO-TBD-013、PROTO-TBD-014 | [下の表](#hw-tbd-020のfield単位の正)による |
+| HW-TBD-020 | PROTO-TBD-013、PROTO-TBD-014 | [下の表](#hw-tbd-020のfield単位の正)による |
 
 ### HW-TBD-027の証拠契約
 
@@ -215,14 +215,12 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|
 | [servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)（安全要件） | 採用する検知／予防手段（この台帳は選定試験のevidence）、検知したときの物理動作（trajectory中止かPWM disableか。この台帳は機械試験のevidence）、復帰を許す条件（この台帳は冷却時間の実測値） |
 | この台帳（安全要件側は値を再掲しない） | 電流しきい値と判定時間（電流測定）、連続動作時間の上限（温度試験）、Duty cycle窓と上限（温度試験）、動きの後の休み（温度／電流試験）、単一commandの最大変化量（動作・安全試験）、Command timeout（Protocol／fail-safe試験。stale commandの拒否条件はPROTO-TBD-013） |
-| [protocol §3.1](../protocol/esp32-pi-protocol.md#31-session-idが必要な理由) | ESP32がPiの`sid`について持つ記録（この台帳は値を持たない。足りる条件は[gateの行](servo-safety-limits.md#サーボ出力を有効化してよい条件)が持つ） |
-| PROTO-TBD-011 | `sid`の衝突許容確率と、`stale_session`による選び直しの回数の上限（session回復契約） |
-| PROTO-TBD-012（protocol負荷試験） | `hello`の再送回数の上限と、`rate_limited`の後のcooldown |
+| [protocol §3.1](../protocol/esp32-pi-protocol.md#31-session-idが必要な理由) | ESP32がPiの`sid`について持つ記録、`sid`の衝突、起動し直しと`hello`の再送の上限、`rate_limited`の後のcooldown（この台帳は値を持たない。記録が足りる条件は[gateの行](servo-safety-limits.md#サーボ出力を有効化してよい条件)が持つ） |
 | PROTO-TBD-014（形は[protocol §4.4](../protocol/esp32-pi-protocol.md#44-servo_fault)） | 実行時の安全制限の超過の知らせ |
 
 - `HW-TBD-017`は、行の「残り」が済むまでcloseしない。
 - `HW-TBD-018`は、断の検知、断時の動作（fail-safe sequence）、復帰時の動作（recovery／reconnect）の3つが確定するまでcloseしない。
-- `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-011`〜`014`がProtocolの未決定事項表からすべて削除されてRevision履歴に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
+- `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-013`・`014`がProtocolの未決定事項表からすべて削除されてRevision履歴に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
 - `HW-TBD-017`〜`020`の4つがすべてcloseしたら、[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)のモデル検査を見送った決定を見直す（決定は自動では反転しない）。
 
 ## 解決手順

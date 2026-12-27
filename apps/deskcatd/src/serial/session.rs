@@ -183,7 +183,7 @@ impl Session {
 
     /// 設定と`sid`からsessionを作る。
     ///
-    /// `sid`の生成方法と衝突許容確率は`PROTO-TBD-011`であり、**`serial`は決めない。**
+    /// `sid`の生成方法は仕様の「Session IDが必要な理由」が持ち、**`serial`は決めない。**
     /// 呼び出し側が選んだ値を受け取る。
     #[must_use]
     pub fn new(config: SerialConfig, sid: u32) -> Self {
