@@ -309,8 +309,7 @@ mod tests {
     use super::RetryPolicy;
 
     /// `max_retries`は仕様の「Retryとduplicate処理」のDraft 2 policy（「ACKが必要なcommandはtimeout後に
-    /// 1回retryする」）が確定した値であり、`PROTO-TBD-012`（`hello`の再送）待ちの
-    /// 暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
+    /// 1回retryする」）が確定した値であり、暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
     #[test]
     fn provisional_max_retries_matches_the_confirmed_protocol_value() {
         assert_eq!(

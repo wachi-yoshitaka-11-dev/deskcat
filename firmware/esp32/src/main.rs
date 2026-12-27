@@ -1448,14 +1448,11 @@ fn hold_lcd_lines_low(
     }
 }
 
-/// 起動のたびに新しい`sid`を選ぶ（`PROTO-TBD-011`のうち`sid`の生成方法に
-/// 当たる部分。仕様の「Session IDが必要な理由」参照。生成方法は確定するが、衝突許容確率は未確定のまま
-/// 残る。下の「衝突許容確率」節参照）。
+/// 起動のたびに新しい`sid`を選ぶ（仕様の「Session IDが必要な理由」）。
 ///
 /// # 生成方法: NVSの不揮発counter
 ///
-/// **乱数ではなく不揮発counterを使う。**仕様の「Session IDが必要な理由」は生成方法を「未決定事項」の`PROTO-TBD-011`の行で
-/// 確定済みとしている（ESP32は不揮発counter）。この crate は`mem-probe-23`なしの build で`main.rs`先頭の`forbid(unsafe_code)`
+/// **乱数ではなく不揮発counterを使う。**この crate は`mem-probe-23`なしの build で`main.rs`先頭の`forbid(unsafe_code)`
 /// としており、`esp_random()`／`bootloader_random_enable()`（ESP-IDF v5.5.3
 /// `components/esp_hw_support/include/esp_random.h`・`bootloader_random.h`）は
 /// `unsafe extern "C"` fnであるため直接呼べない。加えて、ESP-IDF公式資料
@@ -1474,9 +1471,9 @@ fn hold_lcd_lines_low(
 /// [`EspNvs::set_u32`]で保存する（保存後に停電しても、次回起動は保存済みの
 /// 値から続くため、このboot分の値が失われるだけで、値の再利用は起きない）。
 ///
-/// # 衝突許容確率
+/// # 衝突
 ///
-/// **0ではない。**`u32`一周（`u32::MAX`回のcommit）は実運用で起こらないが、
+/// **起こりうる。**`u32`一周（`u32::MAX`回のcommit）は実運用で起こらないが、
 /// counterが`0`へ戻る経路が一周以外にもある。
 ///
 /// `EspDefaultNvsPartition::take()`は`take_with(true)`（`reinit=true`）を呼ぶ
@@ -1531,7 +1528,7 @@ fn generate_sid(health: &Health) -> u32 {
             return sid_from_uptime(health.uptime_ms());
         }
     };
-    // **`wrapping_add`のままにする。**`u32`一周（`generate_sid`のdoc「衝突許容確率」
+    // **`wrapping_add`のままにする。**`u32`一周（`generate_sid`のdoc「衝突」
     // 参照）は実運用では起こらないため、その先のsidが`0`や過去の小さい値と
     // 見た目上一致しても、`max(1)`のような補正は入れない。補正を入れると、
     // 一周した直後のsidが常に同じ値（`1`）へ寄せられ、実際に一周する状況では
