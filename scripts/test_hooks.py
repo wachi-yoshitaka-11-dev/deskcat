@@ -142,7 +142,7 @@ elif args[0] == "api":
     elif path.startswith("repos/o/r/issues/7/comments"):
         # 指定が無ければ、head の SHA を書いた承認のコメントが1件ある扱いにする。
         default = ["承認 " + fixture.get("head", here)]
-        print(json.dumps([[{{"user": {{"type": kind}}, "body": body}}
+        print(json.dumps([[{{"user": {{"type": kind}}, "author_association": "OWNER", "body": body}}
                            for kind, bodies in (("User", fixture.get("comments", default)),
                                                 ("Bot", fixture.get("bot_comments", [])))
                            for body in bodies]]))

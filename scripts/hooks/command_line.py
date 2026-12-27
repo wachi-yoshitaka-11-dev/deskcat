@@ -546,6 +546,15 @@ def invocations(command, program, glued_separators=True):
     return found + added + after_reserved
 
 
+def split_invocations(command, program):
+    """区切りをすべて分けた読み方だけで、`program`の呼び出しを1つずつ返す。数えるために使う（#977）。
+
+    `invocations`は、同じ呼び出しを2つの形で返すことがある。
+    """
+    return [args for segment in segments(command)
+            for args in _invocations_in(_split_glued_separators(segment), program, reserved=True)]
+
+
 def _invocations_in(command, program, reserved=False):
     """改行を含まない1つのcommandから、`program`の呼び出しを取り出す。`reserved`は`_stages`へ渡す。"""
     return [args for head, args, _ in _stages(tokenize(command), program, reserved=reserved)
