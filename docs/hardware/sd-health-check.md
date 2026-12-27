@@ -41,4 +41,4 @@ Pi へ書き込む前の健全性の確かめの記録である。
 - `csd`はCSD Version 2.0（Table 5-3。容量と併せてSDHC）、`scr`はPhysical Layer Specification Version 3.0X（Table 5-19）
 - `ssr`はClass 10（Table 4-45）、`U1`（Table 4-52）、`AU_SIZE` 4 MB（Table 4-47）
 
-**`serial`と、それを含む`cid`は記録しない**（[Version Record Template](../toolchains/version-record-template.md)が個体を識別する値を禁じている）。
+**`serial`と、それを含む`cid`は記録しない**（[Version Record Template](../toolchains/README.md#version-record-template)が個体を識別する値を禁じている）。
