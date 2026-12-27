@@ -30,9 +30,9 @@
 //!
 //! # 確かめていないこと
 //!
-//! **このmoduleの振る舞いは、host testでも実機でも確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
+//! **このmoduleの振る舞いは、host testでは確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
 //! `esp_idf_svc`へ依存するため、host testでは動かせない。判定は`deskcat_core::sensor::tap`のhost testが固定している。
-//! 実機の確認（指で軽く叩いて`tapped`がPiへ届くこと、閾値の適否、誤検出）は#21の実機統合が持つ。`configure`は、測定modeへ入れた直後に`INT_SOURCE`を
+//! 製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。`configure`は、測定modeへ入れた直後に`INT_SOURCE`を
 //! 1回読んで捨てる（過渡でtapのbitが立つかは確かめていない。立っても誤った`tapped`を送らないための備えである）。
 
 // tapを持たない試験buildではdead_codeになる。moduleごと`#[cfg]`で落とさず、

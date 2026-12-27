@@ -28,11 +28,10 @@ use std::time::Instant;
 use deskcat_core::protocol::{DisplayStatus, ProtocolCounters, SensorStatus, ServoStatus, Status};
 use deskcat_core::safety::LimiterCounters;
 
-/// 未初期化の subsystem に使う状態名。
+/// [`Health`] が状態を持たない subsystem に使う状態名。
 ///
-/// **未初期化のものへ状態名を宣言しない。**仕様の「`status`」の例が使う `ready`／
-/// `neutral`／`disabled` は初期化を経た状態を指す。この firmware は
-/// `Peripherals::take()` を呼ばず、display も servo も sensor も存在しないため、
+/// 仕様の「`status`」の例が使う `ready`／`neutral`／`disabled` は初期化を経た状態を指す。
+/// [`Health`] は display・servo・sensor の状態を持たないため、
 /// それらの語を使うと実態より強い主張になる。
 ///
 /// `deskcat_core::protocol::limits::MAX_STATE_NAME_BYTES`（16）に収まる。
@@ -164,7 +163,7 @@ impl Health {
     ///
     /// `firmware` は仕様の「`status`」の例に合わせて package version だけを入れる
     /// （`deskcat_core::protocol::limits::MAX_FIRMWARE_BYTES` = 64 に収まる）。
-    /// 未初期化の subsystem は [`UNKNOWN_STATE`] で埋める。
+    /// display・servo・sensor の状態は [`UNKNOWN_STATE`] で埋める。
     ///
     /// **`limiter`は`LimitedServo`を持つbuildだけが`Some`で渡す**（`servo.limiter`、仕様の「`status`」）。持たないbuildは
     /// `None`を渡し、`servo.limiter`は省略される。**0を渡して省略の代わりにしない。**省略は「limiterが
