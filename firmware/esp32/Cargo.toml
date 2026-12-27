@@ -52,8 +52,8 @@ face-21 = []
 # ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読んで、`hello`でPi sessionが確立した後に`tapped`を送る（`src/main.rs`）。
 # 製品buildもこの経路を持つ。`face-21`・`bringup-display-13`とも組み合わせられる。
 tap-21 = []
-# **製品build（featureなし）から、touchを読むことだけを外す。**`TOUCH-CS`（GPIO21）は、LCDを描く試験buildと同じ`IdleTouch`が出力Highにして保つ
-# （`src/touch.rs`）。`StrokeDetector`は作らず、`head_touched`は送らず、首を動かさず、`crate::led`も作らない（GPIO2・GPIO5に触れない）。`build.rs`はこのfeatureを製品経路のcfg（`deskcat_product_mode`）から外さない。
+# **製品build（featureなし）から、touchを読むことだけを外す。**`TOUCH-CS`（GPIO21）は、LCDを描く試験buildと同じくHighに保つ
+# （`src/bus_lines.rs`）。`StrokeDetector`は作らず、`head_touched`は送らず、首を動かさず、`crate::led`も作らない（GPIO2・GPIO5に触れない）。`build.rs`はこのfeatureを製品経路のcfg（`deskcat_product_mode`）から外さない。
 # 他のfeatureと併用すると製品経路が外れるため、`main.rs`の`compile_error!`で止める（例外は、同じく製品経路を外さない`link-gap-20`と`led-no-touch-514`）。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。
 no-touch-487 = []
 # **`no-touch-487`の製品buildに、`crate::led`（GPIO2・GPIO5のLED）だけを戻す。**touchは読まない（`no-touch-487`のまま）。
@@ -127,6 +127,8 @@ opt-level = "z"
 # `Sg90`と`safety`の`Limiter`を1つずつ所有する`crate::servo::LimitedServo`だけである（成立の条件は`src/servo.rs`のmodule doc）。
 # LCD・SPI・I2Cを知らず、hostでtestできる。
 deskcat-core = { path = "../../crates/deskcat-core" }
+# `unsafe`を1か所だけ持つcrate。このcrate（firmware）の`forbid(unsafe_code)`を保つために分ける。
+deskcat-switched-high = { path = "src/switched_high" }
 log = "0.4"
 # health snapshotを`deskcat_core::protocol`の`Status`と同じ形へserializeするために使う。
 # 同crateが既に依存しており、`firmware/esp32/Cargo.lock`にも推移的に入っている。
