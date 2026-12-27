@@ -72,11 +72,13 @@
 
 use std::rc::Rc;
 
+use deskcat_core::select_lines::Chip;
 use esp_idf_svc::hal::delay::{Ets, FreeRtos};
 use esp_idf_svc::hal::gpio::{Level, Output, OutputPin, PinDriver};
 use esp_idf_svc::hal::spi::SpiDriver;
 use esp_idf_svc::sys::{EspError, ESP_ERR_INVALID_ARG};
 
+use crate::bus_lines::BusLines;
 use crate::spi_port::SpiPort;
 
 /// SPI clockの上限。read timing（`trc`最小150ns→最大約6.67 MHz）を基準に、
@@ -143,9 +145,9 @@ pub mod color {
 /// 上げ下げしない。
 pub struct Ili9341<'d> {
     bus: SpiPort<'d>,
-    cs: PinDriver<'d, Output>,
+    /// `LCD-CS`と`LCD-RST`（`TOUCH-CS`とまとめて持つ）。
+    lines: BusLines,
     dc: PinDriver<'d, Output>,
-    rst: PinDriver<'d, Output>,
     bl: PinDriver<'d, Output>,
 }
 
@@ -155,52 +157,37 @@ impl<'d> Ili9341<'d> {
     /// （共有の相手は、`touch-lcd-14`では読み出すtouch、ほかのbuildでは読まないtouchのdevice。`crate::touch`）。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'d>>,
-        cs: impl OutputPin + 'd,
+        lines: BusLines,
         dc: impl OutputPin + 'd,
-        rst: impl OutputPin + 'd,
         bl: impl OutputPin + 'd,
     ) -> Result<Self, EspError> {
         let bus = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
-        Self::with_port(bus, cs, dc, rst, bl)
+        Self::with_port(bus, lines, dc, bl)
     }
 
     fn with_port(
         bus: SpiPort<'d>,
-        cs: impl OutputPin + 'd,
+        lines: BusLines,
         dc: impl OutputPin + 'd,
-        rst: impl OutputPin + 'd,
         bl: impl OutputPin + 'd,
     ) -> Result<Self, EspError> {
-        let mut cs = PinDriver::output(cs)?;
         let mut dc = PinDriver::output(dc)?;
-        let mut rst = PinDriver::output(rst)?;
         let mut bl = PinDriver::output(bl)?;
 
-        // Idle状態。CSはactive-lowのためHighでinactive。RSTはHighで通常動作。
+        // Idle状態。CSとRSTは`lines`がHighにしてある。
         // BLはactive-high（`sensor-datasheet-notes.md`の`Backlight回路／電流／polarity`行）
         // であり、初期化完了までLowに保つ（`gpio-assignment.md`の`LCD-BL`行と同じ理由）。
-        cs.set_high()?;
         dc.set_low()?;
-        rst.set_high()?;
         bl.set_low()?;
 
-        Ok(Self {
-            bus,
-            cs,
-            dc,
-            rst,
-            bl,
-        })
+        Ok(Self { bus, lines, dc, bl })
     }
 
     /// Hardware reset。`tRW`（reset pulse）最小10µs、`tRT`（reset cancel、Sleep In時）
     /// 最小5msに余裕を持たせた値を使う（`module doc`の`§15.4`引用）。
     fn hardware_reset(&mut self) -> Result<(), EspError> {
-        self.rst.set_high()?;
         Ets::delay_us(20);
-        self.rst.set_low()?;
-        Ets::delay_us(50);
-        self.rst.set_high()?;
+        self.lines.reset_lcd(|| Ets::delay_us(50))?;
         FreeRtos::delay_ms(10);
         Ok(())
     }
@@ -211,11 +198,11 @@ impl<'d> Ili9341<'d> {
     /// `command()`／`read_id()`／`fill_rect()`がそれぞれ独立に
     /// `?`でSPIエラーを伝播すると、途中の`self.bus.write`／`self.bus.read`が
     /// 失敗したときにCSXがLow（assert状態）のまま関数を抜ける。次のcommandは
-    /// `cs.set_low()`を呼ぶが既にLowであり、controllerからは前のtransactionの
+    /// CSXをLowにするが既にLowであり、controllerからは前のtransactionの
     /// 続きに見えかねない。**この関数はCSXの解放をbodyの結果と切り離して保証する。**
     /// `body`が失敗した場合はそのerrorを返す（CSX解放自体が別途失敗しても、
     /// 根本原因である`body`側のerrorを優先し、解放側のerrorは返さない）。
-    /// `body`が成功した場合に限り、CSX解放（`cs.set_high()`）と、下の`dc.set_low()`の結果を返す。
+    /// `body`が成功した場合に限り、CSX解放と、下の`dc.set_low()`の結果を返す。
     ///
     /// **待つ間のD/CXはLowにする。**信号の電圧がLCDの電源＋0.3 Vの上限を超えうるため（計算。`HW-TBD-043`）、Highの線を減らす。
     /// 送信に失敗してもLowにする。次の送信は[`Self::write_command_byte`]がD/CXを決め直すので、影響しない。
@@ -224,11 +211,11 @@ impl<'d> Ili9341<'d> {
         cmd: u8,
         body: impl FnOnce(&mut Self) -> Result<(), EspError>,
     ) -> Result<(), EspError> {
-        self.cs.set_low()?;
-        let result = self.write_command_byte(cmd).and_then(|()| body(self));
-        let released = self.cs.set_high();
-        let parked = self.dc.set_low();
-        result.and(released).and(parked)
+        let lines = self.lines.clone();
+        lines.transfer(Chip::Lcd, || {
+            let result = self.write_command_byte(cmd).and_then(|()| body(self));
+            result.and(self.dc.set_low())
+        })
     }
 
     /// command byteを送り、D/CXをHighへ戻す。`with_transaction`の内側専用。

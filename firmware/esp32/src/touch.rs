@@ -74,6 +74,7 @@ use std::time::{Duration, Instant};
 use std::rc::Rc;
 
 use deskcat_core::safety::Touch;
+use deskcat_core::select_lines::Chip;
 use deskcat_core::sensor::touch::{
     decode_12bit, frame, Channel, Sample, TouchConfig, TouchEvent, TouchTracker, FRAME_LEN,
     REFERENCE_OFF_FRAME,
@@ -83,6 +84,7 @@ use esp_idf_svc::hal::spi::config::DriverConfig;
 use esp_idf_svc::hal::spi::{SpiAnyPins, SpiDriver};
 use esp_idf_svc::sys::EspError;
 
+use crate::bus_lines::BusLines;
 use crate::spi_port::SpiPort;
 
 /// 読む間隔（ms）。触れ方を見るための一般値だが、[`MAX_TOUCH_DRIVE_DUTY_PPM`] の検査の入力でもある。
@@ -174,45 +176,77 @@ const STROKE_CONFIG: TouchConfig = match TouchConfig::new(
     Err(_) => panic!("STROKE_* の組み合わせを TouchConfig::new が拒んだ"),
 };
 
+/// `TOUCH-CS` の持ち方。待つ間は High で、転送の間だけ Low にする。
+pub enum ChipSelect {
+    /// この driver だけが持つ。LCD を使わない build（`touch-sample-14`、`bench-servo-calib-18`）。
+    Own(PinDriver<'static, Output>),
+    /// LCD の 2 本とまとめて持つ。LCD を使う build。
+    #[cfg_attr(feature = "touch-sample-14", allow(dead_code))]
+    Shared(BusLines),
+}
+
+impl ChipSelect {
+    /// ピンを作り、すぐ High にする。
+    pub fn own(cs: impl OutputPin + 'static) -> Result<Self, EspError> {
+        let mut cs = PinDriver::output(cs)?;
+        cs.set_high()?;
+        Ok(Self::Own(cs))
+    }
+
+    /// CS を Low にして `body` を実行し、**成否に関わらず** High へ戻す。
+    fn select<T>(&mut self, body: impl FnOnce() -> Result<T, EspError>) -> Result<T, EspError> {
+        match self {
+            Self::Own(cs) => {
+                cs.set_low()?;
+                let result = body();
+                let released = cs.set_high();
+                result.and_then(|value| released.map(|()| value))
+            }
+            Self::Shared(lines) => lines.transfer(Chip::Touch, body),
+        }
+    }
+
+    fn hold_high(&mut self) -> Result<(), EspError> {
+        match self {
+            Self::Own(cs) => cs.set_high(),
+            Self::Shared(lines) => lines.hold_high(),
+        }
+    }
+}
+
 /// 1 回の変換。
 fn convert(
     bus: &mut SpiPort<'static>,
-    cs: &mut PinDriver<'static, Output>,
+    cs: &mut ChipSelect,
     channel: Channel,
 ) -> Result<u16, EspError> {
     exchange(bus, cs, frame(channel)).map(decode_12bit)
 }
 
-/// CS を Low にして 3 byte を転送し、**転送の成否に関わらず** CS を High へ戻す（`crate::display::Ili9341::with_transaction` と同じ）。
+/// CS を Low にして 3 byte を転送する（[`ChipSelect::select`]）。
 fn exchange(
     bus: &mut SpiPort<'static>,
-    cs: &mut PinDriver<'static, Output>,
+    cs: &mut ChipSelect,
     tx: [u8; FRAME_LEN],
 ) -> Result<[u8; FRAME_LEN], EspError> {
-    let mut rx = [0u8; FRAME_LEN];
-    cs.set_low()?;
-    let result = bus.transfer(&mut rx, &tx);
-    let released = cs.set_high();
-    match result {
-        Ok(()) => released.map(|()| rx),
-        Err(err) => Err(err),
-    }
+    cs.select(|| {
+        let mut rx = [0u8; FRAME_LEN];
+        bus.transfer(&mut rx, &tx).map(|()| rx)
+    })
 }
 
-/// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、`TOUCH-CS` を High にしてから、[`REFERENCE_OFF_FRAME`] を 1 回送る。
+/// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、[`REFERENCE_OFF_FRAME`] を 1 回送る。
 /// LCD のバックライトより先に送るのは、XPT2046 が最初の byte を受けるまで電流を多く流しうるため（`docs/hardware/power-budget.md` の `XPT2046` の電流）。
-/// 送信だけに失敗したら、log を出して `TOUCH-CS` の High を保つ（`Err` を返すと、drop で High の出力を手放すため）。`Err` は、pin か
+/// 送信だけに失敗したら、log を出して `TOUCH-CS` の High を保つ（`Err` を返すと、drop で High の出力を手放すため）。`Err` は、
 /// device を作れないときと、`TOUCH-CS` を High にできないとき。**`Ok` は、XPT2046 が受け取った証拠ではない**（応答で確かめる手段が無い）。
 fn open_shared(
     driver: Rc<SpiDriver<'static>>,
-    cs: impl OutputPin + 'static,
-) -> Result<(SpiPort<'static>, PinDriver<'static, Output>), EspError> {
-    let mut cs = PinDriver::output(cs)?;
-    cs.set_high()?;
+    mut cs: ChipSelect,
+) -> Result<(SpiPort<'static>, ChipSelect), EspError> {
     let mut bus = SpiPort::shared(driver, SPI_CLOCK_HZ)?;
     if let Err(err) = exchange(&mut bus, &mut cs, REFERENCE_OFF_FRAME) {
         // `exchange` の `Err` は、CS を High へ戻せたかを区別しない。ここで High にし直し、できなければ `Err` を返す。
-        cs.set_high()?;
+        cs.hold_high()?;
         log::error!("touch_device_new_failed stage=reference_off error={err}");
     }
     Ok((bus, cs))
@@ -460,7 +494,7 @@ impl Marks {
 )]
 pub struct IdleTouch {
     _device: SpiPort<'static>,
-    _cs: PinDriver<'static, Output>,
+    _cs: ChipSelect,
 }
 
 #[cfg_attr(
@@ -471,7 +505,7 @@ impl IdleTouch {
     /// [`open_shared`] で device を足す。その後は何も送らない。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'static>>,
-        cs: impl OutputPin + 'static,
+        cs: ChipSelect,
     ) -> Result<Self, EspError> {
         let (device, cs) = open_shared(driver, cs)?;
         Ok(Self {
@@ -495,7 +529,7 @@ impl IdleTouch {
 )]
 pub struct StrokeDetector {
     bus: SpiPort<'static>,
-    cs: PinDriver<'static, Output>,
+    cs: ChipSelect,
     tracker: TouchTracker,
     next_poll_ms: u64,
     consecutive_errors: u32,
@@ -528,7 +562,7 @@ impl StrokeDetector {
     /// [`open_shared`] で device を足す。**この段では touch を読まない**（最初の読みは `poll`）。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'static>>,
-        cs: impl OutputPin + 'static,
+        cs: ChipSelect,
         now_ms: u64,
     ) -> Result<Self, EspError> {
         let (bus, cs) = open_shared(driver, cs)?;
@@ -698,7 +732,7 @@ impl StrokeDetector {
 
 pub struct TouchSampler {
     bus: SpiPort<'static>,
-    cs: PinDriver<'static, Output>,
+    cs: ChipSelect,
     irq: PinDriver<'static, Input>,
     /// `LCD-CS`。High に固定して LCD を選択させない。値は読まないが、drop で pin が戻らないよう保持する。
     /// LCD と bus を共有する build（`touch-lcd-14`）では LCD の driver が持つので `None`。
@@ -735,7 +769,7 @@ impl TouchSampler {
         let bus = SpiPort::held(driver, SPI_CLOCK_HZ)?;
         let mut lcd_cs = PinDriver::output(lcd_cs)?;
         lcd_cs.set_high()?;
-        Self::with_port(bus, cs, irq, Some(lcd_cs), true, now_ms)
+        Self::with_port(bus, ChipSelect::own(cs)?, irq, Some(lcd_cs), true, now_ms)
     }
 
     /// `touch-lcd-14` 用。**LCD と共有する `driver`** に、[`SPI_CLOCK_HZ`] の device を足して作る。bus は転送ごとに取る
@@ -743,7 +777,7 @@ impl TouchSampler {
     #[cfg_attr(not(feature = "touch-lcd-14"), allow(dead_code))]
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'static>>,
-        cs: impl OutputPin + 'static,
+        cs: ChipSelect,
         irq: impl InputPin + 'static,
         now_ms: u64,
     ) -> Result<Self, EspError> {
@@ -753,15 +787,12 @@ impl TouchSampler {
 
     fn with_port(
         bus: SpiPort<'static>,
-        cs: impl OutputPin + 'static,
+        cs: ChipSelect,
         irq: impl InputPin + 'static,
         lcd_cs: Option<PinDriver<'static, Output>>,
         with_console: bool,
         now_ms: u64,
     ) -> Result<Self, EspError> {
-        let mut cs = PinDriver::output(cs)?;
-        // 外部 pull-up が無い間の浮きを避けるため、driver を作ったらすぐ High にする。
-        cs.set_high()?;
         // `TOUCH-IRQ` は外部 pull を付けない（`gpio-assignment.md`）。XPT2046 の `PENIRQ` が内部 pull-up 付きの出力なので、ESP32 側も pull しない。
         let irq = PinDriver::input(irq, Pull::Floating)?;
         Ok(Self {
