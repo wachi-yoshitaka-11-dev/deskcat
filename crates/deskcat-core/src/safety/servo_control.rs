@@ -5,7 +5,7 @@
 //! - **main loopを待たない。**mailboxは待たずに借り（[`ShareMailbox::try_with`]）、取れなければ前の値を使う。main loopが固まっても
 //!   （mailboxを借りたままでも）、接触の読みが古くなって止まる（[`crate::safety::ServoRunner`]のmodule doc）。
 //! - 時刻は、値を受け取った後に読む。
-//! - 失敗した`stop`は、`tick`の期限を待たず、毎周試し直す。
+//! - 失敗した`stop`は、`tick`の期限を待たず、毎周試し直す。sessionの入れ替わりで要った`stop`なら、成功するまで、入れ替わりを済ませたと伝えない。
 //! - 受けた指令は、答えを渡せるまで出力しない。渡せなければ取り消す。
 //!
 //! ここではlogへ出さない。起きたことは[`ServoReport`]で返す。
@@ -25,7 +25,12 @@ pub struct ServoControl<P: ServoPort> {
     inbox: Inbox,
     /// 最後に見張りへ伝えた受信の時刻。
     noted_rx_ms: Option<u64>,
+    /// 切り替えたsession。旧sessionの列を捨て、要れば`stop`を呼んだ（成否は問わない）。
+    session_switched: u32,
+    /// 要った`stop`も成功したsession。main loopへ、済ませた印として渡す。
     session_done: u32,
+    /// 入れ替わりで要った`stop`が失敗し、まだ成功していないか。
+    is_session_stop_due: bool,
     /// まだ渡せていない答え。
     reply: Option<Reply>,
     /// 答えを渡せなかった指令の取り消しが要るか。
@@ -150,7 +155,9 @@ impl<P: ServoPort> ServoControl<P> {
             link,
             inbox: Inbox::new(),
             noted_rx_ms: None,
+            session_switched: 0,
             session_done: 0,
+            is_session_stop_due: false,
             reply: None,
             must_withdraw: false,
         }
@@ -211,7 +218,7 @@ impl<P: ServoPort> ServoControl<P> {
         let stop_was_pending = self.runner.stop_pending();
         let request = self.inbox.request.take();
         // 新しい指令かsessionが来たなら、main loopは前の指令の答えを待っていない。
-        let is_abandoned = request.is_some() || self.inbox.session != self.session_done;
+        let is_abandoned = request.is_some() || self.inbox.session != self.session_switched;
         let withdrawn = (self.must_withdraw || (is_abandoned && self.has_accepted()))
             .then(|| self.runner.withdraw());
         if withdrawn.is_some() {
@@ -268,9 +275,13 @@ impl<P: ServoPort> ServoControl<P> {
                 stop,
             });
         }
+        self.is_session_stop_due &= self.runner.stop_pending();
+        if !self.is_session_stop_due {
+            self.session_done = self.session_switched;
+        }
 
         if let Some(request) = request {
-            let result = if request.session == self.session_done {
+            let result = if request.session == self.session_switched {
                 self.admit(request.command)
             } else {
                 Err(Rejection::ServoUnavailable)
@@ -300,13 +311,14 @@ impl<P: ServoPort> ServoControl<P> {
     }
 
     fn change_session(&mut self) -> Option<SessionChange<P::StopError>> {
-        if self.inbox.session == self.session_done {
+        if self.inbox.session == self.session_switched {
             return None;
         }
-        self.session_done = self.inbox.session;
+        self.session_switched = self.inbox.session;
         let discarded = self.runner.is_holding();
         let has_started = self.runner.has_started();
         let stop = stop_on_new_session(&mut self.runner, self.inbox.has_replaced, has_started);
+        self.is_session_stop_due |= matches!(stop, Some(Err(_)));
         (discarded || stop.is_some()).then_some(SessionChange { discarded, stop })
     }
 
