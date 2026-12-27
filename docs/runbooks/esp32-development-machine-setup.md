@@ -3,14 +3,12 @@
 > 適用範囲: ESP32 Build profileとESP32 Flash / HIL profile
 > 前提OS: [標準OS](../toolchains/machine-profiles.md#標準os)に従う
 
-ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](../toolchains/machine-profiles.md) に従う。確かめた範囲は [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) が持つ。周辺回路、servo、Protocol、電源品質は含まない。
+ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](../toolchains/machine-profiles.md) に従う。build の command と確かめた範囲は [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) が持つ。周辺回路、servo、Protocol、電源品質は含まない。
 
 ## 構成
 
 ESP32 firmware は、`std` を使える ESP-IDF ベースの Rust 構成にする。classic ESP32 は Xtensa なので、`espup` が導入する Espressif Rust toolchain を使う。target は `xtensa-esp32-espidf` である。
 
-- module：ESP-WROOM-32D（識別は [hardware-bom.md](../hardware/hardware-bom.md) の MCU-01）。中核は `ESP32-D0WD`、Xtensa dual-core 32-bit LX6。PSRAM を内蔵する variant は無い（[ESP32-WROOM-32D & ESP32-WROOM-32U Datasheet v2.7](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf)）
-- target の出典：[esp-idf-template `08115a06` の `pre-script.rhai`](https://github.com/esp-rs/esp-idf-template/blob/08115a069d167a5ee37363e84f168a565f17bbca/cargo/pre-script.rhai)（MCU `esp32`、gcc target `xtensa-esp32-elf`）。`firmware/esp32` もこの template から生成した
 - 使っている版は、`firmware/esp32/` の `rust-toolchain.toml`（Rust の版付きの `channel`）、`.cargo/config.toml` の `[env]`（ESP-IDF。`force = true`）、`Cargo.lock`（依存。`--locked`）が持つ
 
 ## 1. Host事前要件
@@ -32,8 +30,6 @@ sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv 
 ## 2. Rust host環境
 
 [rustup.rs](https://rustup.rs/) の公式 installer を使う。第三者配布の Rust package と混在させない。
-
-`rustfmt` と Clippy は installer の既定 profile に含まれる。
 
 ## 3. Rust on ESP tool
 
@@ -67,16 +63,6 @@ espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 ```bash
 . "$HOME/export-esp.sh"
 ```
-
-`export-esp.sh` は `IDF_PATH` を unset しない。扱いは [firmware/esp32/README.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/README.md#build) の Build の節が持つ。
-
-## 7. Build-only検証
-
-[検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) のとおりに実行する。初回は ESP-IDF 本体を取得するため長い。この段階では flash しない。
-
-## 8. 証拠
-
-[Version Record Template](../toolchains/README.md#version-record-template) を使って記録する。
 
 ## 9. Flashへの移行
 

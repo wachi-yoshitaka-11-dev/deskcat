@@ -35,7 +35,7 @@ Hardware写真は置かない。
 1. [公開asset register](../docs/governance/published-asset-register.md)の要件を満たして登録する。
 2. Imageは表示寸法の2倍程度へ縮小する。
 3. `pages/assets-manifest.json`へpathを追加する。
-4. Gitへ追跡させる。`.githooks`の検査はbinaryを止め、通す手順は決めていない。追跡外のfileをmanifestへ書くと、staging全体が止まる。
+4. Gitへ追跡させる。`.githooks`の検査はbinaryを止め、通す手順は決めていない。止まったら人に確認する。追跡外のfileをmanifestへ書くと、staging全体が止まる。
 
 ## Layoutとstylesheet
 

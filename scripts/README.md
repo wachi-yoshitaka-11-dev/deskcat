@@ -29,7 +29,7 @@ UTF-8のJSONで、次の4つの配列を持つ。実際の値はこのfileだけ
 
 commit前の自動検査は`.githooks/pre-commit`と`.githooks/commit-msg`が呼ぶ。
 **追跡されているだけではGit hookは動かない。**専用cloneでは
-`git config --local core.hooksPath .githooks`で有効にする（AIの実行はhookが止めるので、下の`git -c`を使う）。
+`git config --local core.hooksPath .githooks`で有効にする（Claude Codeの実行はhookが止めるので、下の`git -c`を使う）。
 複数worktreeが同じGit設定を共有する環境では、他のworktreeにも効くため、
 この設定を無断で変更しない。設定できない場合はcommit時に
 `git -c core.hooksPath=.githooks commit ...`を使い、両hookを起動する。
