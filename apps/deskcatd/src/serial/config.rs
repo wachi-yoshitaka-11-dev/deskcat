@@ -68,7 +68,7 @@ pub struct SerialConfig {
     baud: u32,
     /// 送信queueの容量（message数）。**型として0を排除する。**
     outbox_capacity: NonZeroUsize,
-    /// 再接続の方針。
+    /// portを開き直す方針。
     reconnect: ReconnectPolicy,
     /// ACK timeoutと再送の方針。
     retry: RetryPolicy,
@@ -121,7 +121,7 @@ impl SerialConfig {
         Ok(self)
     }
 
-    /// 再接続方針を差し替える。
+    /// portを開き直す方針を差し替える。
     #[must_use]
     pub fn with_reconnect(mut self, reconnect: ReconnectPolicy) -> Self {
         self.reconnect = reconnect;
@@ -153,7 +153,7 @@ impl SerialConfig {
         self.outbox_capacity
     }
 
-    /// 再接続方針。
+    /// portを開き直す方針。
     #[must_use]
     pub const fn reconnect(&self) -> &ReconnectPolicy {
         &self.reconnect
@@ -166,10 +166,7 @@ impl SerialConfig {
     }
 }
 
-/// 再接続の上限とrate limit。
-///
-/// **受け入れ条件は「Reconnectに上限とrate limitがある」ことであり、
-/// 具体的な数値は`serial`が決めない。**
+/// portを開き直す回数の上限とrate limit。
 ///
 /// [`Self::provisional`]が返す値は暫定であり、確定値として扱わない。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,7 +219,7 @@ impl ReconnectPolicy {
         }
     }
 
-    /// 再接続試行の上限回数。
+    /// portを開き直す試行の上限回数。
     #[must_use]
     pub const fn max_attempts(&self) -> u32 {
         self.max_attempts
@@ -244,8 +241,8 @@ impl ReconnectPolicy {
 
 /// ACK timeoutと、同じ`(sid, id)`での再送回数の上限。
 ///
-/// **[`ReconnectPolicy`]とは別の量である。**引き金も単位も違う。前者はtransportの
-/// 再接続（portを開き直す回数と間隔）、こちらはmessageの再送（ACKが返らないことの
+/// **[`ReconnectPolicy`]とは別の量である。**引き金も単位も違う。前者は
+/// portを開き直す回数と間隔、こちらはmessageの再送（ACKが返らないことの
 /// 検知と、同じ`id`での送り直し）を扱う。1つの型に混ぜると、片方の暫定値を
 /// 動かしたときにもう片方が巻き添えになる。
 ///
