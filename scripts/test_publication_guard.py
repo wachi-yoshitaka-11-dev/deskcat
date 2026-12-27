@@ -714,6 +714,8 @@ class PublicationEntrypoints(unittest.TestCase):
                         self.assertNotIn(value, result.stdout + result.stderr)
                         reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"] \
                             if result.stdout else ""
+                        if denied:
+                            self.assertIn('"permissionDecision": "deny"', result.stdout)
                         # `named` の投稿は、書いた file と別の file を送る。
                         self.assertEqual("detected value" in reason, denied)
                         self.assertEqual(SPLIT in reason, not denied and str(named) not in post)
@@ -742,6 +744,8 @@ class PublicationEntrypoints(unittest.TestCase):
                         self.assertEqual(result.returncode, 0)
                         self.assertNotIn(token, result.stdout + result.stderr)
                         reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+                        if denied:
+                            self.assertIn('"permissionDecision": "deny"', result.stdout)
                         self.assertEqual("detected value" in reason, denied)
                         self.assertEqual(SPLIT in reason, not denied)
             escaped = "".join(f"\\u{ord(char):04x}" for char in address)
