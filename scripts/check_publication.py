@@ -96,7 +96,7 @@ def staged_text(root: Path = ROOT) -> str:
     # unchanged historical examples whenever an unrelated line is edited.
     additions = []
     in_hunk = False
-    for line in diff.splitlines():
+    for line in diff.split("\n"):  # Git ends diff lines with "\n" only.
         if line.startswith("diff --git "):
             in_hunk = False
         elif line.startswith("@@ "):

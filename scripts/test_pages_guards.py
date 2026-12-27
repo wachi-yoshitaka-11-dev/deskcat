@@ -792,6 +792,14 @@ class StagedContentGuardTests(PublishGuardTestCase):
             "Secret-like content detected: 404.md", forbidden_messages=(secret,)
         )
 
+    def test_secret_like_content_after_any_line_separator(self):
+        assignment = "token" + ": synthetic-value"
+        for mark in ("\n", "\r\n", *"\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
+            with self.subTest(mark=ascii(mark)):
+                self.assertTrue(guards.secret_like(f"safe{mark}{assignment}{mark}safe"))
+                self.assertTrue(guards.secret_like(f"safe\n{assignment.replace(' ', mark)}"))
+                self.assertFalse(guards.secret_like(f"safe{mark}safe {assignment}"))
+
     def test_personal_path_fails_without_exposing_values(self):
         for personal_path in ("/home/exampleuser/staged.md", "/tmp/x/-home-exampleuser-work/staged.md"):
             with self.subTest(personal_path=personal_path):
