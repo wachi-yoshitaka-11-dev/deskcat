@@ -58,5 +58,3 @@ gh api graphql -f query='query { repository(owner:"wachi-yoshitaka-11-dev", name
 ```bash
 python3 scripts/merge_cleanup.py -h
 ```
-
-Issueをcloseしたら、boardの`Target date`をJSTのclose実績日へ設定する。
