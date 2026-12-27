@@ -104,7 +104,7 @@ Piは次に従う。
 - `hello`が無応答の場合と、`rate_limited`で拒否された場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`。`rate_limited`の後のcooldownも同じ長さ）とし、回数の上限は合わせて3回とする（`HELLO_RETRY_LIMIT`）。使い切ったら、processを終える。
 - **「運用者の明示的なsession reset」とは、外部からの操作による次のいずれかを指す。**(1) processを再起動する。(2) processを動かしたまま、`id`を初期値へ戻し、新しい`sid`を選び、`hello`で§5.1の遷移確定まで完了させる。**(2)を自動化してはならない。**`apps/deskcatd`は(1)だけを使う。
 
-終えたprocessはsupervisorが起動し直す（§10.2）。上限は、理由を問わず300秒に30回とする（`deploy/systemd/deskcatd.service`の`StartLimitBurst`）。周期が平均10秒を超えると達しない。
+終えたprocessはsupervisorが起動し直す（§10.2）。上限は、理由を問わず300秒に30回とする（`deploy/systemd/deskcatd.service`の`StartLimitBurst`）。周期が平均10秒を超えると達しないが、一度動いた首は止まったままになる（§5.1の手順3）。
 
 ## 4. ESP32からPiへのmessage
 
