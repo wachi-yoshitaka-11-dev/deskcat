@@ -25,7 +25,7 @@ LoadCredential=anthropic-api-key:/etc/deskcatd/anthropic-api-key
 SetCredential=anthropic-api-key:deskcatd-no-api-key
 StateDirectory=deskcatd
 StateDirectoryMode=0700
-# port と baud は確定値ではないので、ここに書かない（`deploy/README.md`の導入の手順5）。
+# port は確定値ではない。port と baud はここに書かない（`deploy/README.md`の導入の手順5）。
 EnvironmentFile=/etc/deskcatd/deskcatd.env
 # 起動の期限: 暫定。根拠なし。
 ExecStart=/usr/local/bin/deskcatd \
