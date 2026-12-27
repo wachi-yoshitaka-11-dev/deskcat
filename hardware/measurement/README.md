@@ -20,7 +20,6 @@ Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/mach
 
 ## `rail_logger.py`（Pi 側）
 
-- **毎行 SD へ書く。測定窓の外で回し続けない**
 - `# session end` 行の欠落は異常終了の印になる
 - **引数の検証を持たない。**再利用するときは値（特に `--interval`）を確かめること
 
@@ -33,8 +32,7 @@ Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/mach
 
 CSV の時刻のほかは、[power-budget.md](../../docs/hardware/power-budget.md) の `測定計画` が正本である。
 
-- **`sample間` の未観測区間は残る。**「電源過渡をすべて実測済み」とは扱わない
 - **CSV の時刻は復元値である。**sample 毎の実測時刻ではない
-- **基準電圧の校正は別作業である。**生値のままでは絶対電圧の閾値と照合できない
+- **基準電圧の校正は別作業である**
 - **DeskCat 側へ接続する場合は `GND topology` の確定が先である。**PC の GND が経路へ入る影響も別に評価する。
   5 V rail は、`測定計画` の条件を満たすまで直結しない

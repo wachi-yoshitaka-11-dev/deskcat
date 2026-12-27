@@ -6,20 +6,18 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 
 | file | 中身 |
 |---|---|
-| [`params.scad`](params.scad) | **寸法の正本。**値ごとに出所（資料、正本、計算、一般値、選択）か `TBD` を書く |
+| [`params.scad`](params.scad) | **寸法の正本。**値の出所と `TBD` の扱いは冒頭にある |
 | [`lib.scad`](lib.scad) | 胴と頭で使う形の部品。寸法の値は持たない |
 | [`body.scad`](body.scad) | 胴の殻、後ろの壁、ふた |
 | [`head.scad`](head.scad) | 頭の殻、背のふた、頭留めの筒と座金 |
 | [`wire-support.scad`](wire-support.scad) | #405 の後の電源の線2本の受けと、線の道 |
 | [`misc/`](misc/README.md) | 本線の外の部品（手元の線の抜けを止める押さえ） |
-| [`assembly.scad`](assembly.scad) | 頭と胴を首の高さで組んだ形。隙間・傾き・線の離れを `ECHO` に出し、`assert` で確かめる。印刷しない |
+| [`assembly.scad`](assembly.scad) | 頭と胴を組んだ形の確かめ。印刷しない |
 | `*.stl` | 印刷用の STL（8）。**`.scad` から作った生成物で、手で直さない** |
 
-## `TBD` の扱い
-
-値の無い所の扱いは [`params.scad`](params.scad) の冒頭にある。形だけを見る `-D ALLOW_TBD=true` で出した STL は印刷しない。
-
 ## 出力
+
+形だけを見る `-D ALLOW_TBD=true` で出した STL は印刷しない。
 
 胴の殻・後ろの壁・ふた、頭の殻・背のふたの command は[検証済みコマンド](../../docs/toolchains/verified-commands.md#筐体の-3d-モデルopenscad)にある。
 頭留めの2つは、この directory で次を実行する。
@@ -76,8 +74,7 @@ openscad -D 'PART="clamp_washer"' -o head-clamp-washer.stl head.scad
 
 ## 頭留めの筒と座金
 
-頭をホーンの真ん中のねじで留める部品。
-ねじの頭が筒の底の縁をホーンへ押し付け、頭は筒の肩が座金に当たるところで止まる（抜け止め）。座金が横へ片寄ると、肩が先に座金に当たることがある。そのときは座金と床を通して頭がホーンへ押し付けられ、縁は少し浮く。
+頭をホーンの真ん中のねじで留める部品。留まり方は `params.scad` の「頭留めの筒と座金」の節にある。
 
 **刷る物：**`head-clamp.stl` と `head-clamp-washer.stl` を1回ずつ。
 
@@ -98,19 +95,17 @@ openscad -D 'PART="clamp_washer"' -o head-clamp-washer.stl head.scad
 ## 組んだ現物との違い
 
 胴の殻は `e620b36` の STL で刷ってあり、刷り直さない（[#829 issuecomment-7451759175](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7451759175)。判断：TL）。
-次の4つは、今の STL で刷ってある。
+次の4つは、今の STL で刷ってあり、このまま使う（リンクは所有者の申告の記録）。
 
-- 頭の殻：刷る承認は 2026-12-20。ホーンが受けの奥まで入ったと、2026-12-22 に所有者の申告があった。上の組む手順2・3 は、この頭で組む（[issuecomment-7896823347](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7896823347)、[issuecomment-7956428920](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956428920)）
-- ふた：2026-12-15 に所有者の申告で閉まった。左右で閉まり具合が違い、片方は緩いが、このふたで進める（[issuecomment-7737725802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7737725802)）
-- 後ろの壁：2026-12-20 に所有者の申告ではまり、問題なし（[issuecomment-7888502274](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7888502274)）
-- 頭の背のふた：2026-12-22 に所有者の申告で問題なし（[issuecomment-7956391978](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956391978)）
+- [頭の殻](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956428920)：上の組む手順2・3 は、この頭で組む
+- [ふた](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7737725802)：左右で閉まり具合が違い、片方は緩い
+- [後ろの壁](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7888502274)
+- [頭の背のふた](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956391978)
 
 組んだ現物は、次の点でモデルと違う。「モデル」と書いた数は、現物で確かめた値ではない。
 
-**後ろの壁：**[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で電源の基板ができるまで、外したまま使う。
-#405 の後に戻す。承認：所有者、2026-12-06T08:08:24Z、PM のセッションの選択肢の画面。範囲は、PM が出した問い
-「#405 までの間、後ろの壁を外したまま使ってよいか」のとおり
-（[#829 issuecomment-7454165429](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7454165429)）。
+**後ろの壁：**[#405](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405) で電源の基板ができるまで、外したまま使う（[所有者の承認の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7454165429)）。
+#405 の後に戻す。
 外している間は、後ろへ押されたときにふたが滑りうる（後ろの壁がふたのずれを止める役が欠ける）。
 
 **サーボの向き：**出力軸を後ろへ寄せる向きで、耳を付属のねじで、ふたの上から留めた。
@@ -137,7 +132,7 @@ Pi の左の長い辺の差し口（PWR IN）にまっすぐ挿し、線を左�
 **#405 の後の電源の線：**M-12001 を J5 へ、`CABLE-PI-PWR-01` を J7 へつなぎ、受け（[`wire-support.scad`](wire-support.scad)。線の道も持つ）で支える。
 
 **組む（1 の電圧の確かめのほかは、M-12001 をコンセントから抜いて行う）：**
-1. M-12001 の線は、F1 を付ける前の極性の確かめ（[power-budget.md](../../docs/hardware/power-budget.md) の`サーボ接続前`）で「J5 入力」（行 11・12）に締め、そのまま外さない。線を端まで目でたどってから挿し、電圧は「J5 入力」で読む（出なければ入れ違い）。抜いて F1 を付け（穴は、それまではんだで埋めない）、「J7 Pi」（行 3・4）に、プラグとの対応を測った Pi へ行く線を締める。**入れ違うと、5 V が保護を通らずに ESP32 へ行く。**2本ともたどり、はんだ面で見る2つ（`通電前の配線確認手順`の方法の5）を済ませてから、作業リストの3の10の順で柱へ留める。
+1. M-12001 の線は、外の被覆を、締めたときに口から 21〜23.8 の所まで剥いておき［計算］、F1 を付ける前の極性の確かめ（[power-budget.md](../../docs/hardware/power-budget.md) の`サーボ接続前`）で「J5 入力」（行 11・12）に締め、そのまま外さない。線を端まで目でたどってから挿し、電圧は「J5 入力」で読む（出なければ入れ違い）。抜いて F1 を付け（穴は、それまではんだで埋めない）、「J7 Pi」（行 3・4）に、プラグとの対応を測った Pi へ行く線を締める。**入れ違うと、5 V が保護を通らずに ESP32 へ行く。**2本ともたどり、はんだ面で見る2つ（`通電前の配線確認手順`の方法の5）を済ませてから、作業リストの3の10の順で柱へ留める。
 2. 受けを真上から下ろし、床と、右の壁の前の爪2つに載せる。線はよけておく。
 3. M-12001 を、塔と橋の溝へはめる。
 4. Pi へ行く線を、腕の溝へ上からはめ、プラグを Pi の `PWR IN` へ差す。全部つないで`通電前の配線確認手順`を通し、済むまで M-12001 をコンセントに挿さない。
@@ -163,7 +158,7 @@ LCD の束の留め位置と太さ（`LCD_TIE_HEAD_Y`、`LCD_TIE_SLIT_X`、`LCD_
 通電しない当て合わせ（線が張らないか、束が挟まらないか）をやり直す。**モデルの確かめは、この当て合わせの代わりにならない。**
 そのため、この directory は CONTRIBUTING の「慎重に扱う path」に入れてある。
 
-ESP32 の USB の線は胴の中にしまう。#405 までの出し方は「組んだ現物との違い」にある。`J8` は電源の基板（#405 で作る）の上にある。
+`J8` は電源の基板（#405 で作る）の上にある。
 **書き込みや debug で USB を PC などへつなぐときは、[power-budget.md](../../docs/hardware/power-budget.md) の`ESP32の給電経路`節の条件に従う**（USB と `J8` の両方をつながない条件は、同節の`案Bを採る条件`(c)）。
 
 ## 作業リストの3で見る項目

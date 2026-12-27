@@ -107,8 +107,7 @@ FAVICON_ART_16 = (
     "...oooooooooo...",
 )
 
-# hashで固定しないtext asset。diff reviewと内容scanの対象であり、
-# 編集ごとにhashが変わるだけなのでmanifestへ記録しない。
+# hashで固定しないtext asset（docs/governance/published-asset-register.md の要件5）。
 TEXT_ASSET_EXTENSIONS = (".css", ".scss", ".svg", ".txt")
 
 
