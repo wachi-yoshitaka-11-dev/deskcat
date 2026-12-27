@@ -1001,9 +1001,10 @@ class ReviewCoverageMergeTests(unittest.TestCase):
             if "/files" in path:
                 return "\n".join(files)
             if "/comments" in path:
-                # 文字列は人のコメント、(type, 本文) の組はその type のコメントにする。
-                items = [{"user": {"type": "User"}, "body": c} if isinstance(c, str)
-                         else {"user": {"type": c[0]}, "body": c[1]} for c in comments]
+                # 文字列は所有者のコメント、組は (type, 本文, repository との関係) のコメントにする。
+                items = [{"user": {"type": kind}, "body": body, "author_association": relation}
+                         for kind, body, relation in (("User", c, "OWNER") if isinstance(c, str) else c
+                                                      for c in comments)]
                 return json.dumps([items])
             raise AssertionError(command)
 
@@ -1179,14 +1180,16 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                         f"承認 {head.upper()}", f"     承認 {head}"):
             with self.subTest(comment=comment):
                 self.assertIsNone(self._merge(ranges, files, [comment]))
-        # 他の文があるもの、SHA が 40 桁でないもの、別の commit の SHA、bot のものは数えない。
+        # 他の文があるもの、SHA が 40 桁でないもの、別の commit の SHA、所有者のアカウントでないものは数えない。
         for comment in (f"承認をお願いします {head}", f"確認した。\n承認 {head}",
                         f"```\n承認 {head}\n```", f"承認 {head[:7]}", f"承認 {self.mid}",
-                        ("Bot", f"承認 {head}")):
+                        ("Bot", f"承認 {head}", "OWNER"),
+                        *(("User", f"承認 {head}", relation) for relation in (
+                            "NONE", "CONTRIBUTOR", "COLLABORATOR", "MEMBER", None))):
             with self.subTest(comment=comment):
                 self.assertDenied(self._merge(ranges, files, [comment]), "承認のコメント")
         # 想定と違う形の応答は、落ちずに止める。
-        self.assertDenied(self._merge(ranges, files, [("User", ["x"])]), "確認できなかった")
+        self.assertDenied(self._merge(ranges, files, [("User", ["x"], "OWNER")]), "確認できなかった")
 
     # log に足す、鎖に入りえない範囲の本数。終わりは手元に無い commit（別の clone や rebase の前）。
     STALE_RANGES = 300
@@ -1318,7 +1321,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
 
     def test_other_failures_do_not_mention_the_deadline(self):
         self._log((self.base, self.head))
-        output = self._merge([(self.base, self.head)], ["AGENTS.md"], [("User", ["x"])])
+        output = self._merge([(self.base, self.head)], ["AGENTS.md"], [("User", ["x"], "OWNER")])
         self.assertDenied(output, "確認できなかった")
         self.assertNotIn("期限", _reason(output))
 
