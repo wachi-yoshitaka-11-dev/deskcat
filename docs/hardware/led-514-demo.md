@@ -6,7 +6,7 @@
 
 ## 判断の出所
 
-LEDの2枝を足して通電する承認は、下の`3V3 pinへ負荷を足す条件`が持つ。
+LEDの2枝を足す承認とその範囲は、下の`3V3 pinへ負荷を足す条件`が持つ。
 
 | 判断 | 誰が | 記録 |
 |---|---|---|
@@ -41,7 +41,7 @@ ESP32が両LEDを駆動する。判定の細目は`firmware/esp32/src/led.rs`の
 
 **抵抗`R`。**330 Ω（`J = ± 5%`、70 ℃まで1/4 W）の`CF25J330RB`だけを使い、省略しない（品と資料は[hardware-bom.md](hardware-bom.md)の`RES-LED-01`）。10 kΩは手持ちの`RES-PULL-01`から2本を使う。
 
-**起動時の電位。**[ESP32-WROOM-32D／32U datasheet v2.8](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf)では、strapping pinの既定はGPIO2がpull-down、GPIO5がpull-upである（§3 Table 4）。download bootは「GPIO0＝0かつGPIO2＝0」で、GPIO2のLowはこれと整合する（§3.1 Table 6）。GPIO5が効くのはMTDOとの組でのSDIO slaveのtimingだけで、DeskCatはSDIO slaveを使わない（§3.4 Table 8）。**reset中とreset直後の内部pullは[GPIO Assignment](gpio-assignment.md)の`reset時のpin状態`による。その後、bootloaderが動く区間の実際の電位は確かめていない。**
+**起動時の電位。**[ESP32-WROOM-32D／32U datasheet v2.8](https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf)では、strapping pinの既定はGPIO2がpull-down、GPIO5がpull-upである（§3 Table 4）。download bootは「GPIO0＝0かつGPIO2＝0」で、GPIO2のLowはこれと整合する（§3.1 Table 6）。GPIO5が効くのはMTDOとの組でのSDIO slaveのtimingだけで、DeskCatはSDIO slaveを使わない（§3.4 Table 8）。**reset中とreset直後の内部pullは[GPIO Assignment](gpio-assignment.md)の`reset時のpin状態`による。**
 
 **board上の接続。**[ESP32-DevKitC V4回路図](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf)（この基板に当てる理由は[GPIO Assignment](gpio-assignment.md#board識別情報)）では、IO2とIO5がつながる先はmodule、未実装の`ESP32_WROVER(NC)` footprint、header `J3`だけで、LED、pull抵抗、コンデンサは無い。module内（WROOM-32D datasheet v2.8のFigure 5）でも、GPIO5はpin 29へ出ているだけである。現物の導通は測っていない。
 
@@ -60,14 +60,14 @@ ESP32が両LEDを駆動する。判定の細目は`firmware/esp32/src/led.rs`の
 
 **LEDは`3V3` pinにつながない（GPIO → `R` → LED → GND）。その電流が`3V3` pinを経由するかは記録が無く、安全側の仮定として`3V3`系に数え、この条件の対象に入れる。**
 
-**この条件は、2026-10-12にユーザーが承認して満たした**（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）。承認の範囲は、LEDの2枝を足して通電してよいこと（その電流は安全側の仮定として`3V3`系に数える）である。規則「起動時GPIOが未確認なら実機駆動しない」の例外として、起動時の状態が未確認のまま駆動することと、白が3.3 Vで見えない可能性と、下の残余riskを含む。
+**この条件は、2026-10-12にユーザーが承認して満たした**（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124265343)）。承認の範囲は、LEDの2枝を足し、その電流を`3V3`系に数えることで、書き込みと初回通電の承認は含まない（下の`段階的な確認`）。承認の文に入れた残余riskと規則の例外は、そのコメントが持つ。
 
 ESP32 boardの`3V3` pinから新しい外部負荷を取ることは許可されていない。許可の条件とほかの例外は[HW-TBD-023](tbd-register.md#hw-tbd-023)の`妨げる対象`が持つ。LEDを含む今の接続の電流と上限の比べ、続ける所有者の承認（2026-10-12の承認とは別）と条件・期限は、[Power Budget](power-budget.md)の`3V3 pinの限界（2026-12-06）`の節が持つ。
 
 **残余risk：**
 
 - `U2`の余裕はtyp値を含む見積もりで、worst-caseは未確定である。
-- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（[HW-TBD-024](tbd-register.md#hw-tbd-024)）。LEDの増分を足すと`TJ`は約144.8 ℃で、**`TSD`までの余裕は約9 ℃から約5.2 ℃に縮む**（計算）。**この温度は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている**（受け入れは同節の`所有者の承認`の箇条）。[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
+- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（Power Budgetの同じ節）。LEDの増分を足すと`TJ`は約144.8 ℃で、**`TSD`までの余裕は約9 ℃から約5.2 ℃に縮む**（計算。`XPT2046`の電流を含めた見積もりでは最小3.1 ℃）。**この温度は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている**（受け入れは同節の`所有者の承認`の箇条）。[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
 - firmwareの初期化で、両pinとも、向きの設定と消灯levelの設定の間に出力registerの値が一瞬出る。その値が点灯側（High）か消灯側（Low）かも、長さも確かめていない。電流は`R`で制限される。ESP32 Technical Reference Manual v5.8はresetの値を規定しておらず、ESP-IDF v5.5.3とesp-idf-hal 0.46.2にはレベルを先に設定する経路が無い。ROMの挙動も確かめていない（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124124400)）。
 
 ## 段階的な確認

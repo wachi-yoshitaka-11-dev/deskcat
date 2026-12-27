@@ -34,7 +34,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCHEMATIC = HERE.parent / "deskcat.kicad_sch"
 NETLIST = HERE / "deskcat-netlist.xml"
-SCHEMATIC_SHA256 = "cd585dcc9bb6ab0fbd8c01ff6238bdae4fe8a4fb5f4ec8a6b3ee57d581e87513"
+SCHEMATIC_SHA256 = "8aceecc4eb30cb28d1e29c48b9c9fdbfa431349dd4907715da4e4f27a1902b22"
 NETLIST_SHA256 = "89d5560a3d11b9718ec9a3e24ff96fc4fbe523047e285eead82a94d3a711463f"
 
 # ---------------------------------------------------------------- まとまり（ブロック）
@@ -79,19 +79,19 @@ OFFBOARD_END = {"X1": ("Pi", "J4", "8"), "X2": ("Pi", "J4", "10"), "X3": ("Pi", 
 POWER_WIRES = [
     ("P1", "/5V-IN", ("M-12001", "PS1", "+"), ("PROTO-02", "J5", "+"), "M-12001 の線（Micro-B の手前で切った導体）", "#d62728"),
     ("P2", "/GND", ("M-12001", "PS1", "-"), ("PROTO-02", "J5", "-"), "M-12001 の線（同上）", "#111111"),
-    ("P3", "/5V-NODE", ("PROTO-02", "J6", "+"), ("SERVO", "M1", "red"), "サーボの赤（サーボの plug に挿した jumper wire を J6 に挟む）。J6 から給電する前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す", "#d62728"),
+    ("P3", "/5V-NODE", ("PROTO-02", "J6", "+"), ("SERVO", "M1", "red"), "サーボの赤（サーボの plug に挿した jumper wire を J6 に挟む）。J6 から給電する前に、power-budget.md の`サーボ接続前`の W1 の項を通す", "#d62728"),
     ("P4", "/ADC-SHUNT", ("PROTO-02", "J6", "-"), ("SERVO", "M1", "brown"), "サーボの茶（同上）。節点は shunt のサーボ側（`/ADC-SHUNT`）", "#8c564b"),
     ("P5", "/5V-NODE", ("PROTO-02", "J7", "+"), ("Pi", "J9", "VBUS"), "`CABLE-PI-PWR-01`（`109314` を切った導体）→ Pi の `PWR IN`", "#d62728"),
     ("P6", "/GND", ("PROTO-02", "J7", "-"), ("Pi", "J9", "GND"), "`CABLE-PI-PWR-01`（同上）", "#111111"),
-    ("P7", "/5V-NODE", ("PROTO-02", "J8", "+"), ("B1", "U1", "J2-19"), "ESP32 の 5V pin へ（案B）。線とつなぎは TBD（T3）。決まるまで J8 から ESP32 へ給電しない", "#d62728"),
-    ("X5", "/GND", ("PROTO-02", "J8", "-"), ("B1", "U1", "J2-14"), "共通 GND の戻り（plan.md の A7）。J8− が star point へ直結する。ESP32 board の GND pin へ直接つなぐ。線とつなぎは TBD（T3）。B1 のレールの GND と ESP32 の GND のつなぎには、周辺 module の 3V3 の枝と ADC-5V の分圧の戻り（R9）の電流が流れる（扱いは #809）", "#111111"),
-    ("P8", "/ADC-SHUNT", ("PROTO-02", "W1", "1"), ("B1", "U1", "J2-7"), "`ADC-SHUNT`（GPIO32）へ。`111641` 1本をふた側へ通す（`W1`。道は [plan.md](../universal-board/plan.md#基板から出る線) の W1 の行）。GPIO32 につなぐ前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す", "#7b2d8e"),
+    ("P7", "/5V-NODE", ("PROTO-02", "J8", "+"), ("B1", "U1", "J2-19"), "ESP32 の 5V pin へ（案B）。T3 が決まるまで給電しない", "#d62728"),
+    ("X5", "/GND", ("PROTO-02", "J8", "-"), ("B1", "U1", "J2-14"), "共通 GND の戻り（plan.md の A7）。J8− が star point へ直結する。ESP32 board の GND pin へ直接つなぐ（T3）。B1 のレールの GND と ESP32 の GND のつなぎには、周辺 module の 3V3 の枝と ADC-5V の分圧の戻り（R9）の電流が流れる（扱いは #809）", "#111111"),
+    ("P8", "/ADC-SHUNT", ("PROTO-02", "W1", "1"), ("B1", "U1", "J2-7"), "`ADC-SHUNT`（GPIO32）へ。`111641` 1本をふた側へ通す（`W1`。道は [plan.md](../universal-board/plan.md#基板から出る線) の W1 の行）。GPIO32 につなぐ前に、P3 と同じ項を通す", "#7b2d8e"),
 ]
 
 # 決まっていない所。図に破線と `TBD` で描き、線の検査からは除く。
 TBD = [
-    ("T2", "B2", "LCD", "LCD の VCC（pin 1）の電圧：今の構成（3V3 pin、J1 開放）は #461 の承認範囲で、段階Cへ広げない（段階Cでは DISP-01 を使わない）。最終は、`HW-TBD-024`・`HW-TBD-025`(a) と回路図の版の一致が揃えば #809"),
-    ("T3", "PROTO-02", "B1", "J8 の枝（P7・X5）の線とつなぎの部材（ブレッドボードの接点とジャンパー線は使わない）と、案Bで 5V-NODE に載る B1 上の要素（power-budget.md の`案Bを採る条件`(d)）の扱い：#809。決まるまで J8 から ESP32 へ給電しない"),
+    ("T2", "B2", "LCD", "LCD を最終の構成に載せるときの確認：plan.md の A3。今の構成の承認（#461）は、段階Cへ広げない（`HW-TBD-024`）"),
+    ("T3", "PROTO-02", "B1", "J8 の枝（P7・X5）の線とつなぎの部材と、B1 の上の要素の扱い（power-budget.md の`案Bを採る条件`(d)）：#809。決まるまで J8 から ESP32 へ給電しない"),
 ]
 
 # 線の通り道（まとまりの組 → 途中の点）。ほかの枠の上を横切らないように曲げる。
@@ -267,7 +267,7 @@ def render_svg(wires):
     notes = [("#444", wrap_note("細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md（S と首の線は breadboard-rebuild/wiring-table.md）。赤の破線＝TBD。"
                                 "描かない物：#18 の試験だけの物（端子台S、PSU、試験用の負荷、試験用の shunt。PROTO-02 の R20 とは別）。"))]
     notes += [("#c00", wrap_note(f"{tid}: {what}")) for tid, _a, _b, what in TBD]
-    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す。"))]
+    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`の W1 の項を通す。"))]
     n_lines = sum(len(ls) for _c, ls in notes)
     OX, OY, W, H = 200, 20, 1220, LEGEND_Y + 14 * n_lines + 10
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="sans-serif">',

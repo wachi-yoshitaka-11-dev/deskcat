@@ -53,8 +53,8 @@ impl core::error::Error for ConfigError {}
 ///
 /// **既定値を持たない。**`Default`を実装していないのは意図的である。
 /// device名（`/dev/serial0`など）を「たぶんこれ」で埋めると、確認していない値が
-/// 設定の既定として固定される。`/dev/serial0`が`ttyAMA0`を指すことは<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`で確かめたが、
-/// 開けることとUARTでの通信は確認されていない。
+/// 設定の既定として固定される。`/dev/serial0`が`ttyAMA0`を指すことは<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`で、
+/// 通信できることは実機で確かめたが（`crate::serial`のmodule doc）、確定値ではない。
 ///
 /// baudも同様に呼び出し側が渡す。仕様の「Transport」の`115200`は`Candidate`であり、
 /// 確定値は`PROTO-TBD-001`である。

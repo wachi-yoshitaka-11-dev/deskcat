@@ -27,21 +27,15 @@
 //! 下りないためである。点灯は`PiLink::link_alive`（`LinkWatch::is_alive`）で
 //! 決める。見張りは`hello`の確立から始まり、最後に受信してから`LINK_LOSS_TIMEOUT_MS`が過ぎると点滅へ戻る。
 //! **読むだけで、途切れの判定とservoのstopは変えない**（それは首のthreadが行う。`crate::servo_task`）。
-//! 白の点滅は「成立と継続を確認できていない」の表示であり、
-//! 点灯が無いことを通信の異常と読まない。実機での確認は`HW-TBD-037`が追う。
+//! 白の点滅の読み方はled-514-demo.mdの`役割と表示`が持つ。実機での確認は`HW-TBD-037`が追う。
 //!
 //! # 起動からの状態
 //!
 //! [`Leds::new`]が両pinを出力にし、消灯側（Low）へ設定する。製品buildも同じである。
-//! reset中とreset直後は、IO_MUXの記載どおり内部pull（GPIO2はpull-down、GPIO5はpull-up）が
-//! 有効である。外部10 kΩはどちらもpull-downとして置き、GPIO5も消灯側へ定める
-//! （`gpio-assignment.md`の`reset時のpin状態`と`選定した値と本数`）。
-//! **その後、ROM／2nd-stage bootloaderが動く区間と`main()`の先頭の実際の電位は、一次資料でも
-//! 実機でも確かめていない**（`gpio-assignment.md`の`LED-COMM`／`LED-REACT`行）。**向きの設定（`gpio_set_direction`）と消灯levelの設定の間に、出力registerの
-//! 値が一瞬出る。**両pinとも、その値が点灯側（High）か消灯側（Low）かも、長さも確かめていない。
-//! 電流は直列抵抗`R`で制限される（led-514-demo.mdの`電流の見積もりと残る観察`）。esp-idf-halの
+//! それより前の電位は、`gpio-assignment.md`の`reset時のpin状態`と`LED-COMM`／`LED-REACT`行が持つ。
+//! **向きの設定（`gpio_set_direction`）と消灯levelの設定の間に、出力registerの値が一瞬出る。**esp-idf-halの
 //! `PinDriver`は向きを先に設定する。`unsafe`を使わずにこの区間を無くす方法は見つけていない（試していない）。
-//! Hardware Safety Policyの「Logic信号とGPIO」からの逸脱であり、led-514-demo.mdの残余riskに挙げてある。
+//! Hardware Safety Policyの「Logic信号とGPIO」からの逸脱であり、分かっていない事はled-514-demo.mdの残余riskが持つ。
 //!
 //! drive strengthはESP-IDFの既定のままにする。電流を決めるのは直列の抵抗`R`である
 //! （値はled-514-demo.mdが持つ）。

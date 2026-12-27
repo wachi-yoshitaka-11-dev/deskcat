@@ -1,6 +1,6 @@
 # Sensor and Display Datasheet Notes
 
-> 状態: Blocked — 正確なmoduleの現物確認が必要
+> 状態: Blocked — [部品の受け入れ](hardware-bom.md#部品受け入れchecklist)が未完了
 > 正本とする情報: Driverに必要な、データシート由来のdevice動作
 >
 > 残る`TBD`は、現物確認が要るもの、メーカーが公開していないもの、bench試験で決めるもののいずれかである。**推定で埋めない。**
@@ -21,7 +21,7 @@ controllerは`ILI9341 Datasheet V1.11`（[Adafruitのmirror](https://cdn-shop.ad
 | 供給電圧 | VCC 3.3–5 V |
 | Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
 | Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の資料）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**実機では色が正しく表示された（`EXP-018`。`DC/RS`の向きだけを単独で確かめた記録ではない） |
-| Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは制御信号線であり、電源ラインではない（下の9pinの表の8番）。**回路と電流は未公開**（`msp2807.pdf`の`Power Consumption`欄は`TBD`）。**2026-09-05の非通電導通測定：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO、刻印`662K`／`UMW S4T`）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`、1本が`GND`と導通し、残る1本を消去法で出力とした。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、確定できない**（`R5`〔6.8Ω〕は両側と非導通と読めたが信頼性が低く、`Q1`〔SOT-23、刻印`J3Y`〕はこの方法で判定できない）。**LED個数と電流経路は、カプトンテープに隠れて未確認のまま**（分解を要するため確認しない）。配線規則は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
+| Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは制御信号線であり、電源ラインではない（下の9pinの表の8番）。**回路と電流は未公開**（`msp2807.pdf`の`Power Consumption`欄は`TBD`）。**2026-09-05の非通電導通測定：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`、1本が`GND`と導通し、残る1本を消去法で出力とした。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、確定できない**（`R5`〔6.8Ω〕は両側と非導通と読めたが信頼性が低く、`Q1`〔SOT-23、刻印`J3Y`〕はこの方法で判定できない）。**LED個数と電流経路は、カプトンテープに隠れて未確認のまま**（分解を要するため確認しない）。配線規則は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
 
 touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_CLK`、11=`T_CS`（low有効）、12=`T_DIN`（input）、13=`T_DO`（output）、14=`T_IRQ`（touch検出時low）。
 
@@ -60,7 +60,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 | 項目 | 値 |
 |---|---|
 | 供給／logic電圧 | moduleはMSP2807と同一。ICの`+VCC`は`Specified Performance`で2.7–3.6 V、`Operating Range`で2.2–5.25 V、`IOVDD`は1.5 V〜`VCC`（p.6） |
-| 電源電流（`VCC`と`IOVDD`の合計） | `表1`の条件は`VCC`＝+2.7 V、`fSAMPLE`＝125 kHz、`fCLK`＝2 MHz、内部参考電圧2.5 V。**静止電流**: 内部参考off、typ 280 µA・max 650 µA。内部参考on、780 µA（max欄なし。3.3 Vでの値は資料に無い）。power-down（`CS`＝`DCLK`＝`DIN`＝`IOVDD`）3 µA。図（p.8）は、`VCC`＝3.3 V付近・125 kHzで約280 µA、`IOVDD`側は約30 µA（図から読んだ概数）。**touch panelの駆動**: 駆動switchの導通抵抗`YP`・`XP`が5 Ω、`YN`・`XN`が6 Ω、`X`・`Y`の駆動電流は100 ms保持で50 mA（注2は「50 mAを超えない」）。**touch panelの層の抵抗は、この資料にも本repositoryにも無い** |
+| 電源電流（`VCC`と`IOVDD`の合計） | `表1`の条件は`VCC`＝+2.7 V、`fSAMPLE`＝125 kHz、`fCLK`＝2 MHz、内部参考電圧2.5 V。**静止電流**: 内部参考off、typ 280 µA・max 650 µA。内部参考on、780 µA（max欄なし。3.3 Vでの値は資料に無い）。power-down（`CS`＝`DCLK`＝`DIN`＝`IOVDD`）3 µA。図（p.8）は、`VCC`＝3.3 V付近・125 kHzで約280 µA、`IOVDD`側は約30 µA（図から読んだ概数）。**touch panelの駆動**: 駆動switchの導通抵抗`YP`・`XP`が5 Ω、`YN`・`XN`が6 Ω、`X`・`Y`の駆動電流は100 ms保持で50 mA（注2は「50 mAを超えない」） |
 | SPI mode | **Mode 0（`CPOL=0, CPHA=0`）。導出**（`DIN`は`DCLK`の立ち上がりで取り込まれ、`DOUT`は立ち下がりで出る。p.9。`DCLK`はidle low。Figure 12、p.23） |
 | 検証済み最大bus速度 | **TBD。**資料から導ける上限は**2.5 MHz**（`tCH`・`tCL`とも最小200 ns、`Table 9`。導出）。電気特性表の測定条件は2 MHz |
 | IRQ polarity／type | **touch検出時にlow。**`PENIRQ`は内部pull-up付きの出力（公称50 kΩ、36 k〜67 kΩ。`-90`版は公称90 kΩ）。`X`／`Y`／`Z`測定のあいだは無効でlowになる。**資料は、制御byteを送るあいだ割り込みをmaskするよう勧める**（`PENIRQ Output`、p.24） |
@@ -106,9 +106,9 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 |---|---|
 | pin列 | 上段 `CS` `Vs` `GND` `VDD`、下段 `INT1` `INT2` `SDO` `SDA` `SCL`（headerのsilk）。**`Vs`ピンと`VDD`ピンの間は導通している（2026-09-05の非通電導通測定）。この共通netがICの`VS`／`VDD I/O`へ直結しているか、直列抵抗が入るかは、未解決のまま残る。** |
 | 実装されているinterface（jumper設定） | TBD。**裏面の半田ジャンパ2箇所はいずれもオープンである。**何を選ぶかは不明 |
-| 実装済みI2C address | `0x53`（今の板の`SDO`→GND。`EXP-052`）。**`SDO`は基板上で固定されておらず**、addressは配線で決まる |
+| 実装済みI2C address | `0x53`（今の板の`SDO`→GND。`EXP-052`） |
 | board上のregulatorの有無 | **非搭載（確定）**（IC＋`C1`×2＋抵抗のみで、3端子部品が無い） |
-| moduleへ入れてよい電圧 | 判定は解決済みの`HW-TBD-004`が持つ。**ICの動作上限3.6 Vも絶対最大定格3.9 Vも、boardの許容値と同一視しない。**headerからICまでの経路は未確認である。5 Vへ直結しない（[power-budget.md](power-budget.md)） |
+| moduleへ入れてよい電圧 | 判定は解決済みの`HW-TBD-004`が持つ。**ICの動作上限3.6 Vも絶対最大定格3.9 Vも、boardの許容値と同一視しない。**|
 | Module搭載pull-up | **`01C`（EIA-96で10 kΩ、1%）が4個**（SDAへ2本、SCLへ2本）。ほかに`R2`＝`0`（0 Ωジャンパ）が1個 |
 
 ## Environmental sensor

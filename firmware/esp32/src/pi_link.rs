@@ -45,8 +45,7 @@
 //!
 //! # 実装していないもの
 //!
-//! - `ProtocolCounters`を増やすこと（`health.rs`のmodule doc）。分類はlogだけであり、`get_status`へ返す
-//!   `status`のcounterは0のままである。
+//! - `ProtocolCounters`を増やすこと（仕様の「Pi linkを持つbuildの既知の逸脱」の(ii)、`health.rs`のmodule doc）。
 //!
 //! # 確かめていないこと
 //!
