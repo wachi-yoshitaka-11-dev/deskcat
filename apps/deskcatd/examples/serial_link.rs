@@ -57,7 +57,7 @@
 //! ```
 //!
 //! `--port`と`--baud`は**どちらも必須である。**既定値を持たせない。Pi linkの`/dev/serial0`は
-//! [EXP-029]でopenと往復を観察した。baudの確定は`PROTO-TBD-001`で、115200は`Candidate`である。
+//! [EXP-029]でopenと往復を観察した。baudの正本は仕様の「Transport」である。
 //! **確認していない値を既定として固定しない。**渡した値は記録にそのまま残る。
 //!
 //! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了code（1）で終わる。
@@ -74,7 +74,7 @@
 //! `--motion-diagnostic`はmotionの拒否経路（duplicate・stale）の診断を有効にする。`--seconds`も必須で、
 //! `--ping-count`とは同時に使わない。**実行前にfirmwareがcatalogが空の
 //! 拒否専用buildで、同じ`id`の再送を`duplicate_expired`で拒む版（#1032 の P3 以降）であると確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
-//! 実在しそうなmotion名は使わない。例（baudの115200も`PROTO-TBD-001`の候補値）:
+//! 実在しそうなmotion名は使わない。例:
 //!
 //! ```text
 //! cargo run --example serial_link -- --port /dev/serial0 --baud 115200 \
@@ -133,7 +133,7 @@ fn usage() -> &'static str {
      [--seconds <n>] [--ping-count <n>] [--motion-diagnostic] [--verbose]\n\
      \n\
      --port、--baud は必須である。既定値を持たせない。\n\
-     Pi linkの /dev/serial0 は EXP-029 でopenと往復を観察した。baudの確定は PROTO-TBD-001 である。\n\
+     Pi linkの /dev/serial0 は EXP-029 でopenと往復を観察した。baudの正本は docs/protocol/esp32-pi-protocol.md の「Transport」である。\n\
      --ping-count を省くと診断用pingを送らない。link probeは常に動く。"
 }
 

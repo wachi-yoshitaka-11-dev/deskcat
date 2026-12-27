@@ -90,4 +90,4 @@
   description: 実機ハードウェアの証拠が必要
 - name: needs:decision
   color: "F9D0C4"
-  description: 人間またはADRによる判断が必要
+  description: 人間の判断が必要
