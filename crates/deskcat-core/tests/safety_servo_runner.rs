@@ -2140,6 +2140,60 @@ fn a_lost_link_stops_once_and_latches() {
     }
 }
 
+/// 動いている間に受信が途切れた周まで進める。その`stop`の結果と、次の周の時刻を返す。
+fn lose_the_link_while_running(task: &mut Task<'_>) -> (Result<(), &'static str>, u64) {
+    task.main().note_rx(1120 - u64::from(TEST_LINK_MS));
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+    let lost = task.cycle(1120).link_lost.expect("the link is lost");
+    (lost.stop, 1130)
+}
+
+/// 受信が戻り、触れていない状態が続いても、何も起きず、指令を断る。
+fn assert_stays_stopped(task: &mut Task<'_>, from_ms: u64) {
+    task.main().note_rx(from_ms);
+    for now in (from_ms..1500).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news(), "now={now}");
+    }
+    assert_eq!(task.request(1500), Some(Err(Rejection::Busy)));
+}
+
+/// 受信の途切れでの`stop`が失敗したら、次の周から試し直す。成功し、受信が戻っても、首は動かないままである。
+#[test]
+fn a_failed_stop_on_a_lost_link_is_retried_and_latches() {
+    let mut port = FakePort::new();
+    port.fail_stops = 2;
+    let mut task = Task::ready(&mut port);
+    let (stop, now) = lose_the_link_while_running(&mut task);
+    assert_eq!(stop, Err("stop failed"));
+    assert_eq!(task.cycle(now).stop_retry, Some(Err("stop failed")));
+    assert_eq!(task.cycle(now + 10).stop_retry, Some(Ok(())));
+    assert_stays_stopped(&mut task, now + 20);
+    assert_eq!((port.stops, port.ticks), (3, 1));
+}
+
+/// 受信の途切れで止めた後の置き換えは、止め終えていれば次の周で済み、`stop`が失敗していれば成功するまで済まない。首は動かないままである。
+#[test]
+fn a_session_change_after_a_lost_link_is_done_only_once_stopped() {
+    // 失敗の3回は、途切れた周、置き換えた周の`stop`、同じ周の試し直し。
+    for fail_stops in [0, 3] {
+        let mut port = FakePort::new();
+        port.fail_stops = fail_stops;
+        let mut task = Task::ready(&mut port);
+        let (stop, now) = lose_the_link_while_running(&mut task);
+        assert_eq!(stop.is_err(), fail_stops > 0);
+        task.main().begin_session(true);
+        task.main().note_rx(now);
+        assert!(task.cycle(now).session.is_some());
+        assert_eq!(task.main().is_session_done(), fail_stops == 0);
+        let _ = task.cycle(now + 10);
+        assert!(task.main().is_session_done());
+        assert_stays_stopped(&mut task, now + 20);
+        assert_eq!((port.stops, port.ticks), (1 + fail_stops, 1));
+    }
+}
+
 /// 預かった列が、始まったか、なぜ捨てられたかを報告する。
 #[test]
 fn a_held_plan_reports_what_became_of_it() {
