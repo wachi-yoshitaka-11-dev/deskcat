@@ -1625,6 +1625,48 @@ fn a_gap_between_reads_holds_the_command() {
     }
 }
 
+/// 最後の受信の後に始まる動きは高々1回で、遅くとも通信断の判定で終わり、その後は始まらない。
+#[test]
+fn after_the_last_frame_at_most_one_motion_runs_and_ends_by_the_link_loss() {
+    const LAST_RX_MS: u64 = 1100;
+    let lost_at = LAST_RX_MS + u64::from(TEST_LINK_MS);
+    // 手が離れる時刻、始まる時刻（離れた状態が50 ms続いた後）、終わる時刻（列の長さは80 ms）。
+    for (released_at, started_at, expected_end) in [
+        (1200, Some(1250), 1330),
+        (1430, Some(1480), lost_at),
+        (1450, None, lost_at),
+    ] {
+        let mut port = FakePort::new();
+        let mut task = Task::ready(&mut port);
+        task.main().note_rx(LAST_RX_MS);
+        task.main().note_touch(Touch::Touched, 1100);
+        assert_eq!(task.request(1100), Some(Ok(())));
+
+        let mut started = Vec::new();
+        let mut last_running = None;
+        for now in (1110..3000).step_by(10) {
+            let touch = if now < released_at {
+                Touch::Touched
+            } else {
+                Touch::Clear
+            };
+            task.main().note_touch(touch, now);
+            if task.cycle(now).held == Some(HeldEvent::Started) {
+                started.push(now);
+            }
+            if task.main().status().is_busy {
+                last_running = Some(now);
+            }
+        }
+        assert_eq!(started, Vec::from_iter(started_at));
+        assert_eq!(
+            last_running,
+            started_at.map(|_| expected_end - 10),
+            "released_at={released_at}"
+        );
+    }
+}
+
 /// 触れたことは、同じ周に届いた列より先に効く。始めずに預かり、手が離れた状態が続いてから始める。
 #[test]
 fn a_touch_in_the_same_cycle_holds_the_command() {
