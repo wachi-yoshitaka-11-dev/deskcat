@@ -11,7 +11,7 @@
 
 | ID | 優先度 | 不足している情報／判断 | 必要な根拠 | 妨げる対象 | 対応Issue | Owner | 状態 |
 |---|---|---|---|---|---|---|---|
-| HW-TBD-008 | P0 | GPIO割り当て。`ADC-5V`の分圧（`R11`・`R12`）が今の板に入っていることは未確認。ほかの項目と、どの板の記録かは[競合check](gpio-assignment.md#競合check)が持つ | Board／module回路図＋競合review | すべてのhardware driver | [#803][i803] | Joint | Open |
+| HW-TBD-008 | P0 | GPIO割り当て。`ADC-5V`の分圧（`R11`・`R12`。番号はB1の配線表）が今の板に入っていることは未確認。ほかの項目と、どの板の記録かは[競合check](gpio-assignment.md#競合check)が持つ | Board／module回路図＋競合review（どちらも、分圧が今の板に入っていることは示さない。確かめ方は[#803][i803]の作業リスト2が持つ） | すべてのhardware driver | [#803][i803] | Joint | Open |
 | HW-TBD-009 | P0 | 電源予算とbackfeed review | 部品電流＋回路図＋測定計画 | Servoと全体統合 | [#525][i525] | Joint | 007、022、023、024、025、028、030、034によりBlocked。合成給電（段階C）の実測は無い。段階ごとの条件は[power-budget.md](power-budget.md)が持つ |
 | HW-TBD-010 | P1 | サーボの機械的可動域とneutral。Stall／peak電流と、無負荷・動作時の電流の実測（011と合わせて） | 監視下calibration | 首振り動作の受け入れ | [#18][i18] | Human | 007〜009、026、首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。#18 の段3は[servo-safety-limits](servo-safety-limits.md)の`段3の止め`の扱いのとおり進める |
 | HW-TBD-011 | P1 | サーボの速度／加速度制限 | 電流・動作試験 | Motion profile | [#18][i18] | Joint | 010によりBlocked |
@@ -24,7 +24,7 @@
 | HW-TBD-036 | P2 | PiとESP32の間のUARTで、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路。**流れ込んでよい電流はESP32にもPiにも公開されておらず、計算上の最大約0.7 mAが安全だという保証は無い** | 流れ込み電流の許容値を示す一次資料、または実測 | なし（接続は[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`に従い、この行では止めない） | [#803][i803]、[#809][i809] | Joint | 対策は決定済み。中身、決定の記録、限界は、gpio-assignment.mdの`信号線をつないでよい条件`が持つ。案B（[power-budget.md](power-budget.md)の`ESP32の給電経路`）での再評価（J8の線が抜けた場合の片側給電、4.7 kΩとX3の扱い）は[#803][i803]が持つ。同条件の5との関係と、それまで線をつながないことは、同書の`案Bを採る条件`(e)が持つ |
 | HW-TBD-041 | P1 | **#18 の段3の`範囲と margin`に使う、軸の実移動の上限。**k は回の終わりの軸の角度だけから出し、動いている間の行き過ぎを測っていない（[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)）ため、`D × k` は上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の段3の`範囲と margin` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | `動作制限`の表を埋める Pull Request | なし（未起票） | Joint | Open |
 | HW-TBD-042 | P0 | **`IdleTouch`を持つbuild（`firmware/esp32/README.md`の「build構成と通電」の表の下の段落）での`XPT2046`（`TOUCH-01`）の電源電流。**5項目に効く値である（[hardware-safety-policy.md](../governance/hardware-safety-policy.md#値の決め方)の`値の決め方`）。正本: [power-budget.md](power-budget.md)の`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流の箇条 | `IdleTouch` を持つ build を、power-budget.md の `XPT2046` の電流の箇条が受け入れの対象とする配線（入力が浮かない配線）で動かしたときの、通電からの 3.3 V での電源電流が、policy の値の決め方で決まること（資料の値か実測） | `IdleTouch`を持つbuildの通電（受け入れによる通電を除く） | なし（未起票） | Joint | Open（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)で登録） |
-| HW-TBD-043 | P0 | **`DISP-01`の、(1) [logic IOの電圧](gpio-assignment.md#msp2807のlogic-ioが33vで動作することを現物で確認した)と、(2) `RESET`・`SDO`・`T_IRQ`の線**（今の板でつながっている記録が無い） | (1)を閉じる条件は、#803の作業リスト2で決める。touchを読むbuildの分と、`PENIRQ`・`VDDI`の扱いを含む。(2)は線を挿し直した後の[項目2](gpio-assignment.md#電源pinの短絡誤配線の確認非通電)の目視 | `DISP-01`をつなぐ通電（所有者の1件ごとの受け入れを除く。**危険の中身に、入力の上限を超えて`DISP-01`が傷みうることを書く**）。`HW-TBD-042`が閉じても止める | [#803][i803] | Joint | Open |
+| HW-TBD-043 | P0 | **`DISP-01`の、(1) [logic IOの電圧](gpio-assignment.md#msp2807のlogic-ioが33vで動作することを現物で確認した)と、(2) `RESET`・`SDO`・`T_IRQ`の線**（今の板でつながっている記録が無い） | (1)を閉じる条件は、#803の作業リスト2で決める。touchを読むbuildの分と、`PENIRQ`・`VDDI`の扱いを含む。(2)は線を挿し直した後の[項目2](gpio-assignment.md#電源pinの短絡誤配線の確認非通電)の目視 | `DISP-01`をつなぐ通電（所有者の1件ごとの受け入れを除く。浮く入力は[受け入れの対象にしない](../governance/hardware-safety-policy.md#値の決め方)。**危険の中身に、入力の上限を超えて`DISP-01`が傷みうることを書く**）。`HW-TBD-042`が閉じても止める | [#803][i803] | Joint | Open |
 
 ## 現在状態と根拠の読み方
 
@@ -92,7 +92,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|
 | 優先度／Owner | P0／Human |
 | 不足している情報／判断 | 周辺module3点へ給電する条件。(a) moduleとしての許容電圧範囲、(b) 全moduleの安全な電流の上限（moduleの上の5項目に効く部品の特定と、その部品の資料の値） |
-| 必要な根拠 | (a) [電源文書](power-budget.md#33-v-railの許容電圧範囲)の`3.3 V railの許容電圧範囲`。**条件付きの設計判断で、保証値ではない**（下限を導き直す条件も同節が持つ）。(b) `ACCEL-01`は、5項目に効く部品が載っていないことを刻印と接写で確認済みとしているが、**写真の保管先は`TBD`で、[policy][policy]の「写真で残す」を満たしたかは確かめられていない。**`ENV-01`は、moduleの資料の部品表と回路図で同じことを確かめたが、**刻印での特定を試すまで未了**とする。`DISP-01`は未達 |
+| 必要な根拠 | (a) [電源文書](power-budget.md#33-v-railの許容電圧範囲)。**条件付きの設計判断で、保証値ではない**（下限を導き直す条件も同節が持つ）。(b) `ACCEL-01`は、5項目に効く部品が載っていないことを刻印と接写で確認済みとしているが、**写真の保管先は`TBD`で、[policy][policy]の「写真で残す」を満たしたかは確かめられていない。**`ENV-01`は、moduleの資料の部品表と回路図で同じことを確かめたが、**刻印での特定を試すまで未了**とする。`DISP-01`は未達 |
 | 妨げる対象 | 外部の3.3 V電源から周辺module3点へ給電すること（例外は無い）。給電の構成によらず、[HW-TBD-023](#hw-tbd-023)の例外のほかの接続で周辺module3点へ給電すること。(a)は給電経路に関わらず要る。`HW-TBD-024`の接続の判断と電流の計算を、(b)の代わりにしない |
 | 対応Issue | [#809][i809] |
 | 状態 | Open。`DISP-01`の最終の構成での確認は[#809][i809]が持つ。`ACCEL-01`と`ENV-01`の残りを誰がいつ確かめるかは決めていない |
@@ -163,7 +163,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 必要な根拠 | (1) 回路案の`未了`の項目。(2) protocolの継続通信を実装・検証し、製品buildの`happy`受信と合わせて、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。**`DT830B`の読みは合否に使わない**（電源文書の`電流の測定点と読みの確かさの基準`）。白が暗い場合は駆動回路を見直す |
 | 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。承認は回路案の`判断の出所`が持つ。**色の割当てはAIの選定で、人間の承認はまだ無い** |
 | 対応Issue | [#20][i20]（Pi停止後の再接続）、[#21](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21)（撫で操作） |
-| 状態 | Open。LEDの2枝を足すことは、2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。書き込みと初回通電の承認は、その都度別に取る（[led-514-demo.md](led-514-demo.md)の`段階的な確認`）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](../toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
+| 状態 | Open。LEDの2枝を足すことは、2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。書き込みと初回通電の承認は、その都度別に取る（[led-514-demo.md](led-514-demo.md)の`段階的な確認`）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
 
 ## 対応Issue列
 
