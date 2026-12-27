@@ -82,8 +82,7 @@ impl Reaction {
 /// **`same_kind_cooldown_ms`は[`MotionIntent::Sway`]を出す頻度も決める。**撫でが続くと、
 /// 最短でこの間隔ごとに`Sway`を1回出す。それでも現時点で安全要件の5項目
 /// （docs/governance/hardware-safety-policy.md）に効かないのは、`deskcatd`が
-/// `PROTO-TBD-008`の決定まで`play_motion`を送らないと決めたためである
-/// （<https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/491#issuecomment-5945349700>）。
+/// `PROTO-TBD-008`の決定まで`play_motion`を送らないと決めたためである。
 /// **`play_motion`を送り始める時点で、この判定をやり直す。**
 /// それ以外の点では、値が外れても、表情が不自然な長さになるか、反応しすぎる・反応を
 /// 逃すだけである。

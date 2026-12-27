@@ -1,7 +1,7 @@
 //! `safety::limiter`の`braking_velocity`が使う`libm::sqrtf`と`libm::floorf`が、hostのstdの
 //! `f32::sqrt`と`f32::floor`とビット単位で同じ値を返すことを確かめる。
 //!
-//! 4aは挙動を変えない移動なので、`no_std`にするために置き換えた計算が同じ値を返すことの証拠として置く。
+//! `no_std`にするために置き換えた計算が同じ値を返すことの証拠として置く。
 //!
 //! **確かめた範囲。**`deskcat-core`は`libm`の既定のfeature（`arch`）を切っているので、hostでもESP32と同じ
 //! ソフトの実装を通る。hostの`f32::sqrt`は正しく丸めた値（x86の`sqrtss`）なので、ここでの一致は

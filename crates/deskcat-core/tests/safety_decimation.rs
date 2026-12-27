@@ -2,7 +2,7 @@
 //!
 //! # ここに出てくる数値は test 用である
 //!
-//! `trajectory.rs`と同じく、`TEST_`で始まる値はtestを走らせるためだけに選んだ値であり、
+//! `safety_trajectory.rs`と同じく、`TEST_`で始まる値はtestを走らせるためだけに選んだ値であり、
 //! `servo-safety-limits.md`の承認値ではない。**このfileの値を正本へ写さない。**
 //!
 //! # 何を確かめるか
