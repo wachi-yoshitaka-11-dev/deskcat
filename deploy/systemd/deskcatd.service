@@ -1,5 +1,5 @@
 # port と baud を除く値は、すべて暫定である。根拠は無い。
-# Pi実機で、Piの起動で始まり、ESP32とつながらない間は再起動して約4分でfailedになり、reset-failedとrestartでactiveになった。ESP32のACKは届いたが、deskcatdは未承認のsessionとしてWARNを出した。activeはsessionの確立を示さない（2026-10-12。https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md のEXP-024）。
+# Pi実機での起動とfailedからの戻しは、`deploy/README.md`が持つ。そのとき、ESP32のACKは届いたが、deskcatdは未承認のsessionとしてWARNを出した（2026-10-12。https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md のEXP-024）。
 # PiとESP32を同時に入れて自動でつながることは、確かめていない。
 # 終了コードと値の意味は、`apps/deskcatd/src/main.rs`と`apps/deskcatd/src/daemon.rs`のmodule docを参照する。
 
@@ -25,7 +25,7 @@ LoadCredential=anthropic-api-key:/etc/deskcatd/anthropic-api-key
 SetCredential=anthropic-api-key:deskcatd-no-api-key
 StateDirectory=deskcatd
 StateDirectoryMode=0700
-# port と baud は未確認の値なので、ここに書かない（baud: `PROTO-TBD-001`）。
+# port と baud は確定値ではないので、ここに書かない（`deploy/README.md`の導入の手順5）。
 EnvironmentFile=/etc/deskcatd/deskcatd.env
 # 起動の期限: 暫定。根拠なし。
 ExecStart=/usr/local/bin/deskcatd \

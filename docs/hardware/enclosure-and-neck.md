@@ -39,14 +39,14 @@
 | B3（BB-601。`ENV-01`・`ACCEL-01`） | 床の真ん中の後ろ。`ENV-01` は板の左の縁の外へ出て、左の壁の下の吸う穴の横に来る（Pi の熱から離し、吸う穴の近くに置くため） | 同上。取り付けた後に揺れと叩くの検出の軸と設定（`deskcat_core::sensor::tap::shake::SHAKE` と、`TAP_AXES` などの叩く検出の設定）を取り直すまで、製品 build の揺れと叩くの検出は使えない |
 | 端子台S（#18 の試験の間だけ） | `TBD`（#18 の段3 の後、筐体に入れる前に決める） | 床の L 字の縁（大きさは現物に合わせる）。完成形の servo の枝の終端は power-budget.md のとおり電源の基板の上の端子台 |
 | Pi Zero W | 右の後ろの床に、長い辺を前後にして寝かせる。ピンは上 | 床の柱にねじで留める |
-| 電源の基板（`PROTO-02`） | 右の壁の内側の前寄りに、[plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md) の図の向きのまま立てる（列1が後ろ、行1が上） | 右の壁に刷った柱4本に、四隅の取付穴からねじで留める。ねじと、溝で支えないことは plan.md の A14 |
+| 電源の基板（`PROTO-02`） | 右の壁の内側の前寄りに、[plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md) の「基板の向き」のとおりに立てる | plan.md の A14 |
 
 胴の中の物を留めるのに、テープは使わない。通気の穴の位置と空気の流れは params.scad の通気の節が持つ。
 
 **線の通り道：**
 
 - **LCD の14本：**頭の底の溝から、ふたの切り込みを通して B2 へ。溝は背の縁から、切り込みは右の縁から、線を挿したまま滑り込ませる。束は両端とも留める。留めないと、首を回したときに線が張りうる。溝・切り込み・留める所の位置は params.scad の「線の通り道と開口」と「頭」の節、留め方は hardware/enclosure/README.md が持つ。
-- **線から決まる首の角度の上限：`TBD`**（モデルの値は ±78°。束の太さを測って数え直し、通電せず出力軸も回さずに、ホーンを軸に付けずに（付いていれば外して）、頭を首の軸の位置で回して確かめるまで確定しない）。±78° の余りは下限まで約 0.3 しかない。前提と数え方は params.scad の `NECK_CABLE_MAX`・`LCD_BUNDLE_DS`・`LCD_SLACK_MIN` と、assembly.scad の `lcd_slack_checks` が持つ。
+- **線から決まる首の角度の上限：`TBD`**（モデルの値は ±78°。束の太さを測って数え直し、hardware/enclosure/README.md の「作業リストの3で見る項目」の3で確かめるまで確定しない）。±78° の余りは下限まで約 0.3 しかない。前提と数え方は params.scad の `NECK_CABLE_MAX`・`LCD_BUNDLE_DS`・`LCD_SLACK_MIN` と、assembly.scad の `lcd_slack_checks` が持つ。
 
   **この数は、servo の軸をモデルの軸の位置（`SERVO_AXIS`）とみなした値で、組んだ現物の出力軸の後ろ寄り（量は測っていない）を含まない［未確かめ］。**
 
