@@ -101,7 +101,7 @@ use crate::config::{self, calib_18_required};
 use crate::debug_motion::{ConsoleEvent, DebugConsole};
 use crate::servo::{exact_pulse_width_us_for_angle, LimitedServo, Sg90, Stopped};
 use crate::task_wdt;
-use crate::touch::IdleTouch;
+use crate::touch::{ChipSelect, IdleTouch};
 
 const APPROVED_MIN_DEG: f32 = calib_18_required(config::SERVO_CALIB_18_APPROVED_MIN_DEG);
 const APPROVED_MAX_DEG: f32 = calib_18_required(config::SERVO_CALIB_18_APPROVED_MAX_DEG);
@@ -289,7 +289,9 @@ pub fn run() -> ! {
         Some(peripherals.pins.gpio19),
         &DriverConfig::new(),
     )
-    .and_then(|bus| IdleTouch::with_shared_bus(Rc::new(bus), peripherals.pins.gpio21))
+    .and_then(|bus| {
+        IdleTouch::with_shared_bus(Rc::new(bus), ChipSelect::own(peripherals.pins.gpio21)?)
+    })
     .inspect_err(|err| log::error!("touch_device_new_failed error={err}"));
     let console = DebugConsole::start();
     log_main_thread_info();
