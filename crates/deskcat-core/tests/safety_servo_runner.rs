@@ -1924,7 +1924,7 @@ fn a_replacing_hello_is_not_acknowledged_until_a_failed_stop_succeeds() {
     assert_eq!((port.stops, port.ticks), (6, 1));
 }
 
-/// 要った`stop`が失敗していても、sessionの切り替えはすぐ行う。前のsessionの指令は捨て、新しいsessionの指令には答える。
+/// 要った`stop`が失敗していても、sessionの切り替えはすぐ行う。新しいsessionの指令には、動かさずに`Busy`で答える。
 #[test]
 fn a_failed_stop_does_not_delay_the_session_switch() {
     let mut port = FakePort::new();
