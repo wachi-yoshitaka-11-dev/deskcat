@@ -203,7 +203,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - 層の抵抗を探した資料（2026-12-07）：`MSP2807の電流上限の扱いと、段階Cの測定4`の表の資料と、[LCDWIKIの製品の頁](http://www.lcdwiki.com/2.8inch_SPI_Module_ILI9341_SKU:MSP2807)。panel `HSD028309 A2`のメーカーの資料は見つからなかった。
 - **技術ガイドのゲート A との関係。**LCD・センサ・LEDの、所有者が1件ごとに受け入れた通電（buildによらない）と、そのための承認済みの接続は、ゲート A が未測定の項目（合否を決められない項目を含む）のために不合格の間も、その不合格では止めない。外れない物は、[値の決め方][value-rule]による。
   - これから求める受け入れは、危険の中身に、その未測定の項目を書く。前の受け入れには求めない。
-  - 外部負荷を外した基板の最初の通電が済んでいないとき、実測値が承認範囲か資料の限界の外のとき、段階Cには当てない。今の基板では[済んでいる](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md#2026-08-29-追加検証usb-の抜き差しによる電源再投入)（電圧・電流・起動時のGPIOは測っていない）。
+  - 次のどれかなら当てない：外部負荷を外した基板の最初の通電が済んでいない、実測値が承認範囲か資料の限界の外、段階C。今の基板では[済んでいる](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md#2026-08-29-追加検証usb-の抜き差しによる電源再投入)（電圧・電流・起動時のGPIOは測っていない）。
 
 #### touchを読まない製品build（`no-touch-487`）の通電の条件
 
