@@ -19,7 +19,7 @@
 | HW-TBD-014 | P1 | 最終serial baudと最大line length | Pi／ESP32 transport test | Protocol v1の受け入れ | [#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802) | Joint | 候補値あり |
 | HW-TBD-017 | P0 | 通信断の検知方式（heartbeat source、loss timeout） | Protocol合意＋latency測定。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作)、[protocol](../protocol/esp32-pi-protocol.md#57-ping) | サーボの実機動作全般 | [#18][i18]、[#20][i20] | Joint | Open。**loss timeoutの値は7000 ms**（2026-11-21、[#20][i20]）。根拠と`ping`の間隔は[protocol §5.7](../protocol/esp32-pi-protocol.md#57-ping)が持つ。残り：連続動作時間の上限（`HW-TBD-020`）を7000 msより短く決めること、値を入れたbuildの実機での確認（断と判定しないこと、Piを止めたらloss timeoutで断と判定すること。未実施） |
 | HW-TBD-018 | P0 | 通信断時のfail-safe sequenceの選択と検証、および**recovery／reconnect動作**（断からの復帰時にサーボ出力を再有効化してよい条件と手順） | 監視下の機械試験（PWM断時の首の挙動、および復帰時の挙動）。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作) | #20、MVP受け入れ | [#18][i18] | Joint | 010、017、PROTO-TBD-013によりBlocked |
-| HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（項目は正本の節） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電 | [#801][i801] | Joint | 010、027によりBlocked。製品buildで取る項目の窓と、承認の未決は、正本の同節が持つ |
+| HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（項目は正本の節） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電（段階Cのサーボなしの通電を除く） | [#801][i801] | Joint | 010、027によりBlocked。製品buildで取る項目の窓と、承認の未決は、正本の同節が持つ |
 | HW-TBD-020 | P1 | 実行時のサーボ安全制御 | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol](../protocol/esp32-pi-protocol.md#13-未決定事項) | 長時間動作とM6耐久試験 | [#18][i18]（連続動作時間、duty、休み、最大変化量）、[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)（検知・停止・復帰、fault event）、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)（通信の行） | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-011／012／013／014未解決によりBlocked |
 | HW-TBD-036 | P2 | PiとESP32の間のUARTで、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路。**流れ込んでよい電流はESP32にもPiにも公開されておらず、計算上の最大約0.7 mAが安全だという保証は無い** | 流れ込み電流の許容値を示す一次資料、または実測 | なし（接続は[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`に従い、この行では止めない） | [#803][i803]、[#809][i809] | Joint | 対策は決定済み。中身、決定の記録、限界は、gpio-assignment.mdの`信号線をつないでよい条件`が持つ。案B（[power-budget.md](power-budget.md)の`ESP32の給電経路`）での再評価（J8の線が抜けた場合の片側給電、4.7 kΩとX3の扱い）は[#803][i803]が持つ。同条件の5との関係と、それまで線をつながないことは、同書の`案Bを採る条件`(e)が持つ |
 | HW-TBD-041 | P1 | **#18 の段3の`範囲と margin`に使う、軸の実移動の上限。**k は回の終わりの軸の角度だけから出し、動いている間の行き過ぎを測っていない（[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)）ため、`D × k` は上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の段3の`範囲と margin` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | `動作制限`の表を埋める Pull Request | なし（未起票） | Joint | Open |
@@ -37,9 +37,9 @@
 | 項目 | 現在の判定 |
 |---|---|
 | 優先度／Owner | P0／Human |
-| 不足している情報／判断 | **Raspberry Piの公式文書が求める5.1 Vと、`M-12001`の公称5 Vの差が、Piの使い方の内かどうか。**残るのはこれだけである |
-| 必要な根拠 | Raspberry Piの公式文書の電源の要求と、`M-12001`の公称 |
-| 妨げる対象 | 初回統合通電 |
+| 不足している情報／判断 | **`M-12001`の公称5 Vと無負荷の読み5.35 V（`EXP-013`）を、公式の電源の出力5.1 V±5 %（4.845〜5.355 V）の内なので、Piの使い方の内と読むこと。**残るのは、承認の記録だけである |
+| 必要な根拠 | [公式の電源のproduct brief](https://datasheets.raspberrypi.com/power-supply/micro-usb-power-supply-product-brief.pdf)（2021-11、p.3）。弱い所：±5 %はload regulationの値で、電源の側の仕様である。上端との差は0.005 Vで、読みの確度は無い |
+| 妨げる対象 | 初回統合通電（段階Cの段1を含む） |
 | 対応Issue | [#809][i809] |
 | 状態 | Open |
 
@@ -65,6 +65,8 @@
 | 対応Issue | [#803][i803]、[#809][i809] |
 | 状態 | Open。今の接続で125 ℃を超えうることは、**受け入れた残る危険**である（場合・条件・期限は、(a)の限界と同じ節の`所有者の承認`） |
 
+**段階Cの例外：**サーボなしの通電（[電源文書](power-budget.md#段階cの通電の表)の表）に限り、`ACCEL-01`・`ENV-01`・`DISP-01`・LEDの2枝と、外部pull 5本・`ADC-3V3`の分圧を挿したままにしてよい。本項の値の解決ではない。
+
 ### HW-TBD-024
 
 | 項目 | 現在の判定 |
@@ -72,7 +74,7 @@
 | 優先度／Owner | P0／Human |
 | 不足している情報／判断 | MSP2807（`DISP-01`）が耐えられる電流の上限。`U1`の供給能力だけでは決まらない |
 | 必要な根拠 | 公開資料からも、壊さない方法からも得られていない（`U1`の`Ilimt`はtypのみ。backlightの経路とLEDの個数を確定できない）。分解して確かめない（[測定は現物を改変しない](../governance/hardware-safety-policy.md#測定は現物を改変しない)）。調べた資料は[電源文書](power-budget.md)の`MSP2807の電流上限の扱いと、段階Cの測定4`が持つ |
-| 妨げる対象 | `DISP-01`を、次の通常接続のほかの構成で給電すること。**ESP32の`3V3` pinへの通常接続（backlightの点灯、`ACCEL-01`／`ENV-01`への追加を含む）は、[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の承認範囲である**（2026-09-23、ユーザー承認）。外部電源・段階Cへ広げない |
+| 妨げる対象 | `DISP-01`を、次の通常接続のほかの構成で給電すること。**ESP32の`3V3` pinへの通常接続（backlightの点灯、`ACCEL-01`／`ENV-01`への追加を含む）は、[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の承認範囲である**（2026-09-23、ユーザー承認）。外部電源・段階Cへ広げない（段階Cのサーボなしの通電は、[HW-TBD-023](#hw-tbd-023)の例外による） |
 | 対応Issue | [#809][i809] |
 | 状態 | Open |
 
@@ -117,7 +119,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 優先度／Owner | P0／Human |
 | 不足している情報／判断 | **`RES-PULL-01`（`SERVO-PWM`の外部pull-down）の、今の板でのreset中の実測。**GPIO27はreset時に内部pullの無いhigh-Zなので、外部pull-downは、PWM driverの初期化前にservoが不定pulseを受けないための**必須**部品である |
 | 必要な根拠 | [HW-TBD-027の証拠契約](#hw-tbd-027の証拠契約)の4点 |
-| 妨げる対象 | 初回統合通電、`HW-TBD-019`の起動時状態の確定 |
+| 妨げる対象 | 初回統合通電（段階Cのサーボなしの通電を除く）、`HW-TBD-019`の起動時状態の確定 |
 | 対応Issue | [#801][i801] |
 | 状態 | Open。証拠契約の1〜3は満たし、**4は今の板で未了である** |
 
@@ -149,9 +151,9 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|
 | 優先度／Owner | P1／Human |
 | 不足している情報／判断 | **電源過渡の測定方式と、合格主張を張ってよい範囲。**方式1（独立した外部観測）を採った範囲、値、規則は[電源文書](power-budget.md)の`測定計画`が持つ |
-| 必要な根拠 | closeには次の全部が要る。(2) 方式1の実装。(5) GND topologyへの影響の確認（star point構成の、実配線での確認）。(6) 必要な帯域の一次資料。(6b) Power Treeのschematic粒度の確認（`F1`／`T1`／`OPAMP`の役割、どちらが電源電流の経路に直列でどちらが制御側か、GNDとbackfeedの経路の一致。block図では足りない）。(7b) 実配線に対して、4文書（技術ガイド、[policy](../governance/hardware-safety-policy.md)、power-budget.md、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)）の合格主張を照合し直すこと（(2)と(5)の後） |
+| 必要な根拠 | closeには次の全部が要る。(2) 方式1の実装。(5) GND topologyへの影響の確認（star point構成の、実配線での確認）。(6) 必要な帯域の一次資料。(6b) Power Treeのschematic粒度の確認（`F1`／`T1`／`OPAMP`の役割、どちらが電源電流の経路に直列でどちらが制御側か、GNDとbackfeedの経路の一致。block図では足りない）。(7b) 実配線に対して、4文書（技術ガイド、[policy](../governance/hardware-safety-policy.md)、power-budget.md、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)）の合格主張を照合し直すこと（(5)の後） |
 | 妨げる対象 | **[技術ガイド](../DeskCat_Microcontroller_Development_Guide.md)のゲートA**（起動時の電源過渡の実測）、および`HW-TBD-009` |
-| 対応Issue | [#405][i405]（(5)）、[#525][i525]（(2)(6)(6b)(7b)。段階Cの初回通電の前提）、[#809][i809] |
+| 対応Issue | [#405][i405]（(5)）、[#525][i525]（(7b)は段階Cの初回通電の前提、(2)(6)(6b)は`サーボ接続前`の測りの前提）、[#809][i809] |
 | 状態 | Open。**測定値から受け入れの合否を導けない。実装と文書の整合だけでcloseしない。**(7a) 設計に対する4文書の照合の残りはM1（policyの独立5 Vサーボ電源と、入力1系統の関係）だけで、今の読みは[電源文書](power-budget.md)の`電源rail構成案`が持つ |
 
 ### HW-TBD-037
