@@ -49,11 +49,9 @@
 | 優先度／Owner | P0／Human |
 | 不足している情報／判断 | ESP32 boardのregulator `U2`について、(a) 出力の全体が限界の内側にあると判定する材料（board自身とGPIOの負荷の資料の値の上界と、`3V3` pinから外のmoduleの分を確度の分かる方法で測る手段。または、全体を確度の分かる方法で測る手段）、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
 | 必要な根拠 | (a)の限界は、[電源文書](power-budget.md#3v3-pinの限界2026-12-06)が持つ。**`3V3` pinから外へ出せる量ではない。**周りの温度の上界（[#809][i809]）と、このboardの`Rθja`は未確認である。(c)は電流制限と熱shutdownだけ確定、(d)は個数まで確認 |
-| 妨げる対象 | 給電の構成によらず、`3V3` pinから新しい外部負荷を取ること。**出力の全体が(a)の限界の内側にあると判定でき、かつ(c)が満たされない限り許可しない。**(a)の限界が決まったことは、判定したことではない。例外は、ESP32をPCのUSBから給電する構成での、`ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）、`DISP-01`の通常接続（[HW-TBD-024](#hw-tbd-024)）、LEDの2枝（[承認と条件](led-514-demo.md#3v3-pinへ負荷を足す条件)）である。**どれも本項の値の解決ではない** |
+| 妨げる対象 | 給電の構成によらず、`3V3` pinから新しい外部負荷を取ること。**出力の全体が(a)の限界の内側にあると判定でき、かつ(c)が満たされない限り許可しない。**(a)の限界が決まったことは、判定したことではない。例外は、ESP32をPCのUSBから給電する構成での、`ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）、`DISP-01`の通常接続（[HW-TBD-024](#hw-tbd-024)）、LEDの2枝（[承認と条件](led-514-demo.md#3v3-pinへ負荷を足す条件)）と、段階Cのサーボなしの通電での、[段階Cの通電の表](power-budget.md#段階cの通電の表)の「`3V3`の負荷」である。**どれも本項の値の解決ではない** |
 | 対応Issue | [#803][i803]、[#809][i809] |
 | 状態 | Open。今の接続で125 ℃を超えうることは、**受け入れた残る危険**である（場合・条件・期限は、(a)の限界と同じ節の`所有者の承認`） |
-
-**段階Cの例外：**サーボなしの通電（[電源文書](power-budget.md#段階cの通電の表)の表）に限り、表の「`3V3`の負荷」を挿したままにしてよい。本項の値の解決ではない。
 
 ### HW-TBD-024
 
@@ -141,7 +139,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 不足している情報／判断 | **電源過渡の測定方式と、合格主張を張ってよい範囲。**方式1（独立した外部観測）を採った範囲、値、規則は[電源文書](power-budget.md)の`測定計画`が持つ |
 | 必要な根拠 | closeには次の全部が要る。(2) 方式1の実装。(5) GND topologyへの影響の確認（star point構成の、実配線での確認）。(6) 必要な帯域の一次資料。(6b) Power Treeのschematic粒度の確認（`F1`／`T1`／`OPAMP`の役割、どちらが電源電流の経路に直列でどちらが制御側か、GNDとbackfeedの経路の一致。block図では足りない）。(7b) 実配線に対して、4文書（技術ガイド、[policy](../governance/hardware-safety-policy.md)、power-budget.md、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)）の合格主張を照合し直すこと（(5)の後） |
 | 妨げる対象 | **[技術ガイド](../DeskCat_Microcontroller_Development_Guide.md)のゲートA**（起動時の電源過渡の実測）、および`HW-TBD-009` |
-| 対応Issue | [#405][i405]（(5)）、[#525][i525]（(7b)は段階Cの初回通電の前提、(2)(6)(6b)は[#809][i809]が持つ残りの測りの前提） |
+| 対応Issue | [#405][i405]（(5)）、[#525][i525]（(7b)は段階Cの初回通電の前提、(2)(6)(6b)は[#809][i809]の`段階C で残る測り`の前提） |
 | 状態 | Open。**測定値から受け入れの合否を導けない。実装と文書の整合だけでcloseしない。**(7a) 設計に対する4文書の照合の残りはM1（policyの独立5 Vサーボ電源と、入力1系統の関係）だけで、今の読みは[電源文書](power-budget.md)の`電源rail構成案`が持つ |
 
 ### HW-TBD-037
@@ -240,7 +238,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|---|---|
 | HW-TBD-002 | **`DISP-01`（MSP2807）のpin配列、電源pin、board上のdecoupling実装を現物で確かめた。**裏面ラベルは左→右に`T_IRQ`〜`VCC`で、datasheetの1=VCC…14=T_IRQとは逆順である。decouplingは`C1`（積層セラミック、`U1`近傍）1個の存在を確認した。容量表記は無く、値は不明のままである。backlight回路のLED接続経路は`HW-TBD-024`の範囲であり、この行には含まれない | pin配列：現物写真（2026-08-13）。電源pin：2026-09-05の非通電導通測定（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のBacklight行）。decoupling：2026-09-05の接写。[縮める前の行][resolved] | 2026-09-06 |
 | HW-TBD-004 | **`ACCEL-01`のI2C addressは`0x53`である**（`SDO`→GND）。moduleへ入れてよい電圧は2.0–3.6 V（人間の承認、2026-09-21）。正しく製造された個体を前提とし、headerからICまでの経路は未確認 | 今の板で`0x53`から`0xE5`を読んだ（`EXP-052`）。電圧の[出所][hist] | 2026-12-25 |
-| HW-TBD-007 | **`M-12001`の公称5 Vと無負荷の読み5.35 V（`EXP-013`）を、公式の電源の出力5.1 V±5 %（4.845〜5.355 V）の内なので、Piの使い方の内と読む。**弱い所：±5 %はload regulationの値で、電源の側の仕様である。上端との差は0.005 Vで、読みの確度は無い | [公式の電源のproduct brief](https://datasheets.raspberrypi.com/power-supply/micro-usb-power-supply-product-brief.pdf)（2021-11、p.3）。承認の記録は、この行を足したPull Requestの本文 | 2026-12-27 |
+| HW-TBD-007 | **`M-12001`の公称5 Vと無負荷の読み5.35 V（`EXP-013`）を、公式の電源の出力5.1 V±5 %（4.845〜5.355 V）の内なので、Piの使い方の内と読む。**弱い所：±5 %はload regulationの値で、電源の側の仕様である。上端との差は0.005 Vで、読みの確度は無い。負荷のときの電圧は測っておらず、下端を下回らないことは確かめていない | [公式の電源のproduct brief](https://datasheets.raspberrypi.com/power-supply/micro-usb-power-supply-product-brief.pdf)（2021-11、p.3）。承認の記録は、この行を足したPRの本文 | 2026-12-27 |
 | HW-TBD-035 | **`SERVO-01`（TowerPro SG90）は`M-12001`（公称5 V）から給電して使う、と決めた。**上限は、メーカーが答えた4.8–6 Vの6 Vによる。仕様表の`Operating voltage: 4.8v`は、トルクと速度の値を書いた条件の1つの値で、上限ではないと読む（#936の決定1）。**限界：**servoの入力端の電圧は動作中も停止中も測っていない。異常が無かった記録は無負荷の単発の指令（EXP-028、2026-10-17）で、記録された電圧は`M-12001`の無負荷の出力`+5.35 V`（テスターの読み）である。メーカーの答えは`SG90 Digital`のページのReviewsの中にあり、利用者の問いは電流についてだった。現物は`Digital`と`Analog`を分けていない（`HW-TBD-026`）。荷重のある駆動を守るのは電圧ではなく、[servo-safety-limits](servo-safety-limits.md#サーボ出力を有効化してよい条件)の`HW-TBD-020`の電流と時間の上限である | 決定：[#936](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936)の決定1。メーカーの答え：[TowerPro公式 SG90 Digital](https://towerpro.com.tw/product/sg90-7/)のReviewsの`admin`の答え（2021-11-07、"Voltages from 4.8V – 6V are fine."）。取得 2026-12-11、保存した写しの sha256 `ff8bbc41ff1538d1f679c0dd126610ea3685f49aa03ece06b6ef8d0ddab580a1`（ページは取るたびに関連商品の欄が変わり、取り直しても一致しない）。実測：[EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた) | 2026-12-02 |
 
 [old]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/hardware/tbd-register.md

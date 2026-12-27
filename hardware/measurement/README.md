@@ -1,7 +1,7 @@
 # 測定治具: 電源過渡の独立観測（`HW-TBD-034` 方式1）
 
 [HW-TBD-034](../../docs/hardware/tbd-register.md#hw-tbd-034) の方式1（独立した外部観測）に使う測定治具の source である。**DeskCat firmware ではない。**
-要件値・合格条件・測定結果は [power-budget.md](../../docs/hardware/power-budget.md)、部品は [hardware-bom.md](../../docs/hardware/hardware-bom.md) の `MEAS-01`・`MEAS-02` が持つ。
+要件値・合格条件は [power-budget.md](../../docs/hardware/power-budget.md)、部品は [hardware-bom.md](../../docs/hardware/hardware-bom.md) の `MEAS-01`・`MEAS-02` が持つ。
 Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/machine-profiles.md) の profile は要さない。
 
 各 file の役割、実行の command、定数は、それぞれの冒頭が持つ。
