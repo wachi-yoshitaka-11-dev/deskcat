@@ -51,7 +51,7 @@ jobs:
       # 版を固定するのは、root `Cargo.toml`が「`rust-version`は、実際にbuildと
       # testを通した版だけを宣言する」と定めているためである。runner imageの
       # 既定版に任せると、記録した版と違うもので通ったことになる。
-      # 上げるときはこの値とVersion Recordを同時に変える。
+      # 上げるときは、新しいVersion Recordを残す。
       - name: Install Rust toolchain
         run: |
           rustup toolchain install 1.97.1 --profile minimal --component rustfmt,clippy

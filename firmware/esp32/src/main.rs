@@ -54,7 +54,7 @@
 //! | `touch-sample-14` | `TOUCH-01`（XPT2046）の raw 読み出し。SPI3（GPIO18/23/19）、`TOUCH-CS`＝GPIO21、`TOUCH-IRQ`＝GPIO34 で X・Y・Z1・Z2 を読み、IRQ の level とあわせて UART0 に log（`crate::touch`）。`T_IRQ` の変化の時刻と、console から受けた `MARK` の時刻も log する（操作との突き合わせ用）。LCD は初期化せず、`LCD-CS`（GPIO22）を High に固定する。状態機械は配線しない | 単独指定のみ。Pi link の payload は変更しない |
 //! | `touch-lcd-14` | LCDを初期化して点灯し、表情（neutral→happy→surprised）を帯1本ずつ塗り続けながら、同じSPI host（SPI3）で`TOUCH-01`のrawを読む（「LCD通信による許容できないdata lossがない」ことの観察用、`crate::touch_lcd`）。LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る。帯の途中ではタッチを読まない。console（stdin）は読まず、`MARK`は受け付けない（`T_IRQ`の変化は`touch-sample-14`と同じくlogする）。状態機械は配線しない | 単独指定のみ。**製品buildも同じ共有の型を使う。busを握り続ける型は`touch-sample-14`だけ**（`crate::spi_port`）。`set_expression`は`hardware_unavailable`で拒否する。Pi linkのpayloadは変更しない |
 //! | `bringup-display-13` | LCDの初期化、backlightの点灯、単色fillと四隅pattern | 表情とtapは有効にしない。描画の間のPi linkの受信とheartbeatは`crate::display_test`のmodule docを参照 |
-//! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`IdleTouch`が出力Highにして保ち、touchを読まず、`head_touched`を送らず、首を動かさず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`はこのfeatureを製品経路のcfgから外さない。併用は`link-gap-20`・`led-no-touch-514`以外を`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件` |
+//! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`crate::bus_lines`がHighに保ち、touchを読まず、`head_touched`を送らず、首を動かさず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`はこのfeatureを製品経路のcfgから外さない。併用は`link-gap-20`・`led-no-touch-514`以外を`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件` |
 //! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す。表示は製品buildと同じ | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。`hello`から始める今の版は実機で確かめていない |
 //! | `bringup-led-514` | 追加LED（GPIO2／GPIO5）の点灯試験（赤→白→両方）と、その後の白の表示（`crate::led`）。製品buildにある赤の`happy`点灯も同じ経路を持つ。このfeatureだけのbuildは表情を持たないため`set_expression`を受理せず、赤は点灯試験の区間だけ点く。`face-21`と組み合わせたbuildは`happy`を受理し、赤を1秒点ける（この併用は`compile_error!`で止めていない） | 表情とtapは有効にしない。`bringup-display-13`とも組み合わせられる |
 //! | `face-21` | LCDの初期化とbacklightの点灯を保ち、`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く（`crate::face`） | `bringup-display-13`とも組み合わせられる。**表情を持たない試験buildは`set_expression`を`hardware_unavailable`で拒否する** |
@@ -328,6 +328,7 @@ compile_error!("accel-log-18はbench-servo-calib-18と併用する（単独で�
 compile_error!("bench-wdt-711は単独の試験buildとして使う。他の試験featureとは併用しない。");
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 mod boot_session;
+mod bus_lines;
 mod config;
 mod console;
 #[cfg(any(feature = "debug-motion-19", feature = "bench-servo-calib-18"))]
@@ -384,6 +385,13 @@ mod touch;
 mod touch_lcd;
 
 use esp_idf_svc::hal::delay::FreeRtos;
+#[cfg(any(
+    feature = "bringup-display-13",
+    feature = "face-21",
+    feature = "touch-lcd-14",
+    deskcat_product_mode
+))]
+use esp_idf_svc::hal::gpio::{Gpio16, Gpio21, Gpio22};
 #[cfg(all(
     feature = "bringup-i2c-15-16",
     not(any(feature = "bringup-display-13", feature = "face-21"))
@@ -1603,13 +1611,15 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
     sclk: impl OutputPin + 'static,
     mosi: impl OutputPin + 'static,
     miso: impl InputPin + 'static,
-    cs: impl OutputPin + 'static,
+    cs: Gpio22<'static>,
     dc: impl OutputPin + 'static,
-    rst: impl OutputPin + 'static,
+    rst: Gpio16<'static>,
     bl: impl OutputPin + 'static,
-    touch_cs: impl OutputPin + 'static,
+    touch_cs: Gpio21<'static>,
     now_ms: u64,
 ) -> (Option<Ili9341<'static>>, Option<BusTouch>) {
+    use crate::bus_lines::BusLines;
+    use crate::touch::ChipSelect;
     use esp_idf_svc::hal::spi::config::DriverConfig;
     use esp_idf_svc::hal::spi::SpiDriver;
     use std::rc::Rc;
@@ -1628,8 +1638,16 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
             return (None, None);
         }
     };
-    // **`TOUCH-CS`をHighにするため、touchのdeviceをLCDの初期化より前に作る。**この段で送るのは`IdleTouch`の1回だけで、`StrokeDetector`は何も送らない。
-    // 作れなくてもLCDは続ける（GPIO21の外部pull-upがHighを保つ。`gpio-assignment.md`）。その場合、製品build（`no-touch-487`を除く）は撫でを判定しない。
+    let lines = match BusLines::new(cs, touch_cs, rst) {
+        Ok(lines) => lines,
+        Err(err) => {
+            log::error!("display_driver_new_failed stage=bus_lines error={err}");
+            return (None, None);
+        }
+    };
+    let touch_cs = ChipSelect::Shared(lines.clone());
+    // **点灯より前に内部参考電圧をoffにするため、touchのdeviceをLCDの初期化より前に作る。**この段で送るのは、どちらの型も`touch::open_shared`の1回だけである。
+    // 作れなくてもLCDは続ける（`TOUCH-CS`のHighは`lines`が保つ）。その場合、製品build（`no-touch-487`を除く）は撫でを判定しない。
     #[cfg(deskcat_reads_touch)]
     let created = StrokeDetector::with_shared_bus(Rc::clone(&bus), touch_cs, now_ms);
     #[cfg(not(deskcat_reads_touch))]
@@ -1644,7 +1662,7 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
             None
         }
     };
-    let lcd = match Ili9341::with_shared_bus(bus, cs, dc, rst, bl) {
+    let lcd = match Ili9341::with_shared_bus(bus, lines, dc, bl) {
         Ok(lcd) => lcd,
         Err(err) => {
             log::error!("display_driver_new_failed error={err}");
@@ -1695,14 +1713,16 @@ fn run_touch_lcd<SPI: SpiAnyPins + 'static>(
     sclk: impl OutputPin + 'static,
     mosi: impl OutputPin + 'static,
     miso: impl InputPin + 'static,
-    lcd_cs: impl OutputPin + 'static,
+    lcd_cs: Gpio22<'static>,
     dc: impl OutputPin + 'static,
-    rst: impl OutputPin + 'static,
+    rst: Gpio16<'static>,
     bl: impl OutputPin + 'static,
-    touch_cs: impl OutputPin + 'static,
+    touch_cs: Gpio21<'static>,
     touch_irq: impl InputPin + 'static,
     now_ms: u64,
 ) -> Option<TouchLcd> {
+    use crate::bus_lines::BusLines;
+    use crate::touch::ChipSelect;
     use esp_idf_svc::hal::spi::config::DriverConfig;
     use esp_idf_svc::hal::spi::SpiDriver;
     use std::rc::Rc;
@@ -1714,7 +1734,15 @@ fn run_touch_lcd<SPI: SpiAnyPins + 'static>(
             return None;
         }
     };
-    // **`TOUCH-CS`をHighにするため、タッチのdriverをLCDの初期化より前に作る。**初期化のcommandは共有のSCLK／MOSIへ流れる。
+    // **`TOUCH-CS`をHighにしてから、LCDを初期化する。**初期化のcommandは共有のSCLK／MOSIへ流れる。
+    let lines = match BusLines::new(lcd_cs, touch_cs, rst) {
+        Ok(lines) => lines,
+        Err(err) => {
+            log::error!("touch_lcd_bus_lines_failed error={err}");
+            return None;
+        }
+    };
+    let touch_cs = ChipSelect::Shared(lines.clone());
     let sampler = match TouchSampler::with_shared_bus(Rc::clone(&bus), touch_cs, touch_irq, now_ms)
     {
         Ok(sampler) => sampler,
@@ -1723,7 +1751,7 @@ fn run_touch_lcd<SPI: SpiAnyPins + 'static>(
             return None;
         }
     };
-    let lcd = match Ili9341::with_shared_bus(bus, lcd_cs, dc, rst, bl) {
+    let lcd = match Ili9341::with_shared_bus(bus, lines, dc, bl) {
         Ok(lcd) => lcd,
         Err(err) => {
             log::error!("display_driver_new_failed error={err}");
