@@ -41,8 +41,8 @@
 //!
 //! # 要求の結果と振る舞いの表
 //!
-//! Piが送る要求（`hello`（`startup`だけ）、`get_status`、`set_expression`）と、返りうる結果の
-//! **全数**である。`ping`は表の外で、下の「`ping`」に書く。`play_motion`も表の外で、[`crate::motion`]の「断られたとき」に書く。`show_text`も表の外である。[`crate::disposition::disposition`]が
+//! `hello`（`startup`だけ）、`get_status`、`set_expression`と、返りうる結果の
+//! **全数**である。`ping`は表の外で、下の「`ping`」に書く。`play_motion`も表の外で、[`crate::motion`]の「断られたとき」に書く。[`crate::disposition::disposition`]が
 //! この表を関数にしたもので、`tests/disposition.rs`が`ErrorCode::ALL`の全codeを走査して表と一致することを、
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**

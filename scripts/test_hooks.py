@@ -82,7 +82,7 @@ def _template_sections(path):
 
 
 def _body_with_sections(headings):
-    """指定した見出しだけを持つ本文を作る。hookは中身を見ない。"""
+    """指定した見出しだけを持つ本文を作る。中身は何でもよい。"""
     return "\n".join(f"## {heading}\nx\n" for heading in headings)
 
 
@@ -4935,7 +4935,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 self.assertAtLeastAsk(command)
 
     def test_item1_four_forms(self):
-        """次の形（alias、curl、wget、`{branch}`）は`ask`になる。"""
+        """次の形は`ask`になる。"""
         for name, command in (
             ("alias set", "gh alias set rv " + shlex.quote(
                 'pr comment 5 --body "%s"' % self.REVIEW)),
@@ -6661,7 +6661,7 @@ class GitHookBypassGuardTests(unittest.TestCase):
 class HookPayloadShapeTests(unittest.TestCase):
     """**hookが、mappingでない入力で落ちないことを確かめる**。
 
-    **後から足したhookもこの一覧へ入れる。**一覧に無いhookは、ここでは確かめない。
+    **後から足したhookもこの一覧へ入れる。**
     """
 
     HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD, GIT_HOOK_BYPASS_GUARD,

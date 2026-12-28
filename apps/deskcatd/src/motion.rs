@@ -27,7 +27,7 @@
 //!
 //! - 首振りの長さが決まったら、揺れを無視する時間（`domain`の`companion.rs`の`motion_settle_ms`）を見直す。
 //! - ESP32が動きの後に必ず取る休みの値（`HW-TBD-020`）が決まったら、`same_kind_cooldown_ms`が安全要件の5項目に
-//!   効かないことを確定する（`domain`の`mind.rs`の`Timing`のdoc）。それまでは効く側として扱う。
+//!   効かないことを確定する。それまでは効く側として扱う。
 
 use crate::domain::MotionIntent;
 use deskcat_core::protocol::{FiniteF32, PlayMotion};
