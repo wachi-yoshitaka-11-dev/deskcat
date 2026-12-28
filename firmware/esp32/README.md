@@ -60,7 +60,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 **LCDを点けるbuild（既定・製品、`debug-motion-19`・`link-gap-20`・`no-touch-487`、`bringup-display-13`か`face-21`を含む構成）と`bench-servo-calib-18`は、`TOUCH-CS`（GPIO21）をHighに保つ**（転送の間だけLow）。touchを読むのは、既定・製品と、単独の`debug-motion-19`・`link-gap-20`だけである（ほかは`IdleTouch`）。`touch-sample-14`・`touch-lcd-14`は別の型で読む。
 
-この表に無い組み合わせの通電の可否は、決めていない。
+この表に無い組み合わせの通電の可否は、決めていない。段階Cは、Power Budgetの`段階Cの通電の表`による。
 実機で動かした[当時の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)は、この表の可否を変えない。
 
 flashと実機の通電は、ESP32 Flash / HIL profileの端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)）。

@@ -34,8 +34,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCHEMATIC = HERE.parent / "deskcat.kicad_sch"
 NETLIST = HERE / "deskcat-netlist.xml"
-SCHEMATIC_SHA256 = "8aceecc4eb30cb28d1e29c48b9c9fdbfa431349dd4907715da4e4f27a1902b22"
-NETLIST_SHA256 = "89d5560a3d11b9718ec9a3e24ff96fc4fbe523047e285eead82a94d3a711463f"
+SCHEMATIC_SHA256 = "fbca12bc04e785075f0ba973f53141decab994b395a57f96a87c83e61bf890de"
+NETLIST_SHA256 = "ad1008c2a8f23fb6ff79a40a78814d8b576e5789a09edd1f2d410dbaee4a5170"
 
 # ---------------------------------------------------------------- まとまり（ブロック）
 
@@ -90,7 +90,7 @@ POWER_WIRES = [
 
 # 決まっていない所。図に破線と `TBD` で描き、線の検査からは除く。
 TBD = [
-    ("T2", "B2", "LCD", "LCD を最終の構成に載せるときの確認：plan.md の A3。今の構成の承認（#461）は、段階Cへ広げない（`HW-TBD-024`）"),
+    ("T2", "B2", "LCD", "LCD を最終の構成に載せるときの確認：plan.md の A3。サーボなしの段階Cは、power-budget.md の`段階Cの通電の表`による"),
     ("T3", "PROTO-02", "B1", "J8 の枝（P7・X5）の線とつなぎの部材と、B1 の上の要素の扱い（power-budget.md の`案Bを採る条件`(d)）：#809。決まるまで J8 から ESP32 へ給電しない"),
 ]
 

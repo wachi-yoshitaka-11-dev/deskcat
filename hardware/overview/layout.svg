@@ -68,7 +68,7 @@
 <text x="656" y="533" font-size="9" fill="#555">M1</text>
 <text x="16" y="840" font-size="10" fill="#444">細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md（S と首の線は breadboard-rebuild/wiring-table.md）。赤の破線＝TBD。描かない物：#18 の試験だけの物（端子台S、PSU、試験用の</text>
 <text x="16" y="854" font-size="10" fill="#444">負荷、試験用の shunt。PROTO-02 の R20 とは別）。</text>
-<text x="16" y="868" font-size="10" fill="#c00">T2: LCD を最終の構成に載せるときの確認：plan.md の A3。今の構成の承認（#461）は、段階Cへ広げない（`HW-TBD-024`）</text>
+<text x="16" y="868" font-size="10" fill="#c00">T2: LCD を最終の構成に載せるときの確認：plan.md の A3。サーボなしの段階Cは、power-budget.md の`段階Cの通電の表`による</text>
 <text x="16" y="882" font-size="10" fill="#c00">T3: J8 の枝（P7・X5）の線とつなぎの部材と、B1 の上の要素の扱い（power-budget.md の`案Bを採る条件`(d)）：#809。決まるまで J8 から ESP32 へ給電しない</text>
 <text x="16" y="896" font-size="10" fill="#c00">W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`の W1 の項を通す。</text>
 </svg>
