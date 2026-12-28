@@ -107,9 +107,9 @@ const fn hello_rejected(code: Option<ErrorCode>) -> Disposition {
     match code {
         // 仕様の「Session IDが必要な理由」。`hello`自身の`stale_session`は`sid`の衝突である。
         Some(ErrorCode::StaleSession) => Disposition::RestartCollision,
-        // 表のほかのcodeは終端である（仕様の「`hello`」の拒否code表）。
+        // ほかのcodeは終端である（仕様の「`hello`」の拒否code表）。
         // 終了すれば、processの再起動で新しい`sid`の`startup`になり（仕様の「Envelope」）、同じ`sid`のまま
-        // commandを送らない。表に無いcodeも、再評価しても変わらない拒否として終端に倒す。
+        // commandを送らない。codeを読めないときも、同じ終端に倒す。
         _ => Disposition::ExitFatal,
     }
 }

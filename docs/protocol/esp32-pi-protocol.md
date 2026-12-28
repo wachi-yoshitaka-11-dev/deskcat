@@ -203,7 +203,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 | 拒否code | 送信側の動作 |
 |---|---|
-| `invalid_payload`、`unsupported_version`、`busy`、`rate_limited`、`duplicate_expired` | **終端。**再送せず、processを終える（§10.1の終了code）。同じ`sid`のままcommandを送らない |
+| `stale_session`以外 | **終端。**再送せず、processを終える（§10.1の終了code）。同じ`sid`のままcommandを送らない |
 | `stale_session` | §3.1に従う |
 
 **sessionを確立しないままmotion commandを送らない。**
