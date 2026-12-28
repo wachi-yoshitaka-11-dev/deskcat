@@ -5451,6 +5451,16 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(command_line.gh_repo_variable_reason(command, heads))
 
+    def test_a_program_in_braces_is_denied(self):
+        for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+            with self.subTest(script=Path(script).name):
+                output = _invoke(script, "{gh,pr} merge 5")[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("ので止める", _reason(output))
+        for command in ("gh pr list --json number --jq '.[] | {gh, pr}'", "echo '{gh,pr} x'; gh pr list", "cp a{,b} && gh pr list"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.unreadable_command_reason(command))
+
     def test_doubtful_separators_are_denied(self):
         for word in ("!", "{", "}", "'!'", "'|'", '"&&"', "';'", "'('", r"\;", r"\|", '""\\&'):
             for script in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):

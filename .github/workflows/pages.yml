@@ -6,6 +6,8 @@ on:
     # directoryを列挙すると、component READMEの変更が検査を素通りする。
     # 検査対象と起動条件を一致させるため`**/*.md`で拾う。
     paths:
+      - ".claude/**"
+      - ".githooks/**"
       - "**/*.md"
       - ".github/**"
       - "LICENSE"
@@ -21,6 +23,8 @@ on:
       # `develop`では検証だけが走り、公開はされない。
       - develop
     paths:
+      - ".claude/**"
+      - ".githooks/**"
       - "**/*.md"
       - ".github/**"
       - "LICENSE"

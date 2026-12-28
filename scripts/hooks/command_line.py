@@ -141,8 +141,20 @@ def plain_squash_merge(command):
     return sorted(seen) in (sorted(needed), sorted([*needed, "--repo"]))
 
 
+# command の語の位置にある、`gh`か`git`を並べた中括弧。
+_BRACED_PROGRAM = re.compile(r"(?<![^\s;|&(`])\{(?:[^{}\s]*,)?(?:gh|git)(?:,[^{}\s]*)?\}(?=\s)")
+
 # 引用された文字列。閉じていなければ最後まで。
 _QUOTED = re.compile(r"""'[^']*(?:'|\Z)|"(?:[^"\\]|\\.)*(?:"|\\?\Z)""", re.DOTALL)
+
+
+def _hide_quoted(command):
+    """heredoc の本文を落とし、空白を含む引用を1字に替えた字を返す。"""
+    def hide(quoted):
+        text = quoted[0]
+        return "Q" if re.search(r"\s", text) and len(text) > 1 and text[-1] == text[0] else text
+
+    return "\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))
 
 
 def merge_in_unread_place(command):
@@ -151,11 +163,7 @@ def merge_in_unread_place(command):
     確認の画面を出す側の判定だけが使う。引用の中の文は見ない。引用の読みを間違えうる command だけは、引用を
     読まずに見て、見本の字に当たることを受け入れる。**shell の文法は読み解かない。**見る形を足さない（#947）。
     """
-    def hide(quoted):
-        text = quoted[0]
-        return "Q" if re.search(r"\s", text) and len(text) > 1 and text[-1] == text[0] else text
-
-    if _starts_with_merge("\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))):
+    if _starts_with_merge(_hide_quoted(command)):
         return True
     unsure = "<<" in command and "((" in command
     if not re.search(r"(?<!<)<<(?!<)", command):  # heredoc が無い。`<<<`は本文を持たない。
@@ -671,7 +679,8 @@ def unreadable_command_reason(command):
     操作の語（`CHECKED_GIT_WORD`）の両方が、commandのどこかに在るときだけ理由を返す。
 
     段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
-    **理由を返すのは3つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）、
+    `gh`か`git`を並べた中括弧（`_BRACED_PROGRAM`）があれば止める。
+    **ほかに理由を返すのは3つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）、
     `shlex`が語に分けられない段、gh の引数を区切りと読み違えたおそれのある段
     （`doubtful_separator_reason`）である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
     展開として見るのは、command位置の語のうち`$`かbacktickを含むものだけである（ほかの字による展開と
@@ -686,6 +695,8 @@ def unreadable_command_reason(command):
     has_gh = _mentions(command, GH_WORD)
     if not has_gh and not (_mentions(command, GIT_WORD) and _mentions(command, CHECKED_GIT_WORD)):
         return None
+    if _BRACED_PROGRAM.search(_hide_quoted(command)):
+        return "gh か git の語が中括弧の中にあり、呼び出しかを字句で決められないので止める。" + REWRITE
     for segment in segments(command):
         if not has_gh:
             segment = _without_reading_assignments(segment)

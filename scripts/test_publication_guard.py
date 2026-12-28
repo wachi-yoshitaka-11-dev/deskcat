@@ -791,8 +791,9 @@ class PublicationEntrypoints(unittest.TestCase):
     def test_claude_hook_gives_the_advice_for_the_value_that_was_found(self):
         """`token` の値で止めたときだけ、`token` 用の直し方を書く。"""
         address, token = private_address(), "x1" * 6
-        for value, body, expected in ((address, address, False), (token, f"see token: {token}", True)):
-            with self.subTest(token=expected):
+        for value, body, expected in ((address, address, False), (token, f"see token: {token}", True),
+                                      (token, f"token:\n{token}", True)):
+            with self.subTest(body=body.replace(value, "VALUE")):
                 command = f"gh issue create --title safe --body '{body}'"
                 self._assert_hidden_denial(command, value)
                 reason = json.loads(self._hook(command).stdout)["hookSpecificOutput"]["permissionDecisionReason"]

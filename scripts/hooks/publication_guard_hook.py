@@ -405,13 +405,13 @@ def _uncheckable(args: list[str], command: str) -> str | None:
 def _deny_findings(values: list[str], config, advice: str) -> None:
     """`values` のどれかが走査に当たれば止める。値は出さない。"""
     for value in values:
-        findings, fix = scan_text(value, config), advice
-        if not findings and _TOKEN_VALUE.search(value):
-            findings = scan_text(_TOKEN_VALUE.sub("\n", value), config)
-            fix = "`token` の後ろの値を消すか、言い換える。"
+        findings = scan_text(value, config)
         if findings:
             deny("Publication scan blocked GitHub text: " + findings[0].category +
-                 ". The detected value is hidden; " + fix)
+                 ". The detected value is hidden; " + advice)
+        if _TOKEN_VALUE.search(value):
+            deny("Publication scan blocked GitHub text: secret or certificate"
+                 ". The detected value is hidden; `token` の後ろの値を消すか、言い換える。")
 
 
 def main() -> int:

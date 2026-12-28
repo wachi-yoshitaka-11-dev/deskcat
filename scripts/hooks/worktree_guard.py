@@ -384,7 +384,6 @@ def _reason(form, changes):
         " 失った未commitの変更は戻らない（commitはreflogから戻せるが、"
         "未commitの変更はどこにも残らない）。"
         " 捨ててよいかを確かめる。残すなら先にcommitまたはstashする。"
-        f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
     )
 
 
@@ -401,7 +400,6 @@ def _check(prefix, subcommand, args, moved, assigned):
             " **`git status`では消える対象を数え切れないため、この検査は"
             "作業treeの状態を見ていない。**消してよいかを`git clean -n`で"
             "確かめてから実行する。"
-            f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
         )
     if moved:
         _ask(
@@ -428,7 +426,6 @@ def _check(prefix, subcommand, args, moved, assigned):
             f"`{form}`は未commitの変更を捨てるが、"
             "作業treeの状態を確認できなかった（`git status`が実行できない）。"
             " 捨ててよいかを人が確かめる。"
-            f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
         )
     if changes:
         _ask(_reason(form, changes))

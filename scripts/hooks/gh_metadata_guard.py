@@ -310,8 +310,7 @@ MERGE_VALUE_OPTIONS = (
 # **この逃げ道は`DESKCAT_SKIP_GH_GUARD=1 gh ...`という形では効かない。**hookは対象
 # commandとは別のprocessとして起動されるため、command行頭の代入はhookのenvironmentへ
 # 届かない（2026-08-28に`gh issue create --help`で実測。拒否された）。効かせるには
-# hookのprocessが継ぐenvironmentへ入れる必要がある。**診断文はCONTRIBUTINGの記述に
-# 合わせてあり、記述側の扱いは別途判断する。**
+# hookのprocessが継ぐenvironmentへ入れる必要がある。診断文では案内しない。
 
 
 def _deny(reason):
@@ -621,7 +620,6 @@ def _check_body_sections(subcommand, args, moved=None):
             f"`gh {' '.join(subcommand)}`の本文（{source}）を確認できない。{hint}"
             " templateの節が揃っているか判定できないため、確認できる形で本文を渡す。"
             " `--body-file`にfileのpathを渡すと判定できる。"
-            f" 意図して確認させない場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
         )
     expected, error = _expected_template(subcommand, args)
     if expected is None:
@@ -636,7 +634,6 @@ def _check_body_sections(subcommand, args, moved=None):
             " `--body`はtemplateを丸ごと迂回できる経路であり、欠けた節は記載漏れとして"
             " 残る。欠けている節を本文へ足すか、templateを埋めたfileを用意して"
             " `--body-file`で渡す。"
-            f" 意図して外す場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
         )
 
 
@@ -665,7 +662,6 @@ def _check_project(subcommand, args):
         "（CONTRIBUTINGの「起票時に設定する項目」）。"
         " #204／#205／#206は3件とも作成時に入っておらず後から追加している。"
         " 注意ではなく、作成の一部として強制している。"
-        f" 意図してboardへ入れない場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
     )
 
 
@@ -686,7 +682,6 @@ def _check_base(args):
         " 日常のPull Requestのbaseは`develop`であり、`main`は昇格と`hotfix/`でだけ使う"
         "（CONTRIBUTINGの「Branches」）。"
         " **どちらが正しいかはhookは判定しない。明示することだけを求めている。**"
-        f" 意図して既定へ委ねる場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
     )
 
 
