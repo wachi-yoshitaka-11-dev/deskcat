@@ -10,7 +10,7 @@ Firmwareのpin定数は、この文書と同期させる。
 
 | 項目 | 値 | 根拠 |
 |---|---|---|
-| Board family | ESP-WROOM-32D開発ボード（秋月電子 M-13628）。Espressif ESP32-DevKitC V4 wide版（38pin、flash pin露出タイプ）のpin配置に相当 | [hardware-bom.md](hardware-bom.md) MCU-01、現物写真、基板裏面silk「`ESP32_DevKitc_V4`」 |
+| Board family | Espressif ESP32-DevKitC V4 wide版（38pin、flash pin露出タイプ）のpin配置に相当 | [hardware-bom.md](hardware-bom.md) MCU-01 |
 | 正確なboard revision | 基板自体にrevision表示なし | 現物確認済み |
 | 公式回路図revision | [ESP32-DevKitC V4公式回路図](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf)（title block `ESP32_DevKitc_V4`、2017-12-06）を番号の正とする。現物のsilkは、公式の`J2`／`J3`と全pinで一致した（2026-08-13）。左列 `3V3 EN VP VN 34 35 32 33 25 26 27 14 12 GND 13 D2 D3 CMD 5V`、右列 `GND 23 22 TX RX 21 GND 19 18 5 17 16 4 0 2 15 D1 D0 CLK` | Espressif公式資料、現物確認 |
 | Firmware board configuration ID | `esp32` | `firmware/esp32/src/config.rs`の`BOARD` |
@@ -78,7 +78,6 @@ SG90の`logic閾値`と入力インピーダンスは一次資料に無く（[`H
 
 #### `LCD-BL`を4.7 kΩにした理由
 
-`LED` pinは`active-high`である（[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Backlight回路／電流／polarity`行）。
 backlight回路の入力impedanceが未確定で上限を計算できないため、`SERVO-PWM`と同じ理由で低い方を一般値として採った。点灯時に流れる電流の上限は未確定である（[`HW-TBD-024`](tbd-register.md)）。
 
 #### `TOUCH-IRQ`へ外部pull-upを付けてはならない

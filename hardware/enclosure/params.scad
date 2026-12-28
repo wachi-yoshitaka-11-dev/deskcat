@@ -1,4 +1,4 @@
-// DeskCat の 3D プリントの筐体の寸法（#829）。寸法はこの file だけに置く。
+// DeskCat の 3D プリントの筐体の寸法（#829）。寸法はこの file に置く（[正本] の値は、下の文書が決める）。
 //
 // 単位は mm。各値の行に、出所か状態を書く。
 //   [資料]   メーカー資料の値（製品の袋の表示を含む）。出所は #829 の issuecomment-7249527544 の表か、
@@ -548,8 +548,8 @@ assert(is_list(LCD_BUNDLE_DS) && len(LCD_BUNDLE_DS) > 0, "LCD_BUNDLE_DS は [ ] 
 // この角度までで LCD_SLACK_MIN[1] 以上残る、いちばん大きい角度（SCAN_THETA で 46° から 1° 刻みで探して 79°。両端の縁のずれ
 // LCD_TIE_EDGE_TOL を入れた値。束 5 と 8 で決まる。入れる前は 81° だった）から 1° 下げた
 // （毎回の assert は 5° おき。1° おきは SCAN_THETA のときに assert する）
-// （判断：TL）。`TBD`：モデルの値であり、束の太さを測って数え直し、通電せず出力軸も回さずに、ホーンを軸に付けずに（付いていれば外して）、頭を首の軸の位置で回して確かめるまで確定しない。
-// #18 の可動域の上限の候補ではない（enclosure-and-neck.md）。
+// （判断：TL）。`TBD`：モデルの値である。確定の条件は enclosure-and-neck.md の
+// 「線から決まる首の角度の上限」、確かめ方は README.md の「作業リストの3で見る項目」の3が持つ。
 NECK_CABLE_MAX = 78;       // [計算]
 LCD_HEADER_X = LCD_PCB.x / 2 - 2; // [選択] LCD の header の pin の x（基板の右の端から 2。測っていない）
 LCD_HEADER_PINS = 14;      // [資料] MSP2807 の 14 pin

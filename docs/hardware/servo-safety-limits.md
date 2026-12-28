@@ -10,7 +10,7 @@
 
 ## サーボ識別情報
 
-部品の識別と一次資料の**正本は[hardware-bom.md](hardware-bom.md)のSERVO-01**（TowerPro SG90。公式のdatasheet PDFは無い）、未決の駆動条件の状態は[HW-TBD-026](tbd-register.md#hw-tbd-026)が持つ。
+部品の識別と一次資料の**正本は[hardware-bom.md](hardware-bom.md)のSERVO-01**、未決の駆動条件の状態は[HW-TBD-026](tbd-register.md#hw-tbd-026)が持つ。
 
 | 項目 | 値 | 根拠 |
 |---|---|---|
@@ -26,7 +26,7 @@
 | Dead band width | **1 us**（2品の仕様表に共通）。**確定した運用値ではなく、この値からpulse幅の範囲を導かない** | 公式製品ページの仕様表（2026-08-24取得。URLは[BOM](hardware-bom.md)の`SERVO-01`）。`Digital`／`Analog`を分けられていないことは[HW-TBD-026](tbd-register.md#hw-tbd-026)が持つ |
 
 上の表の電流・logic・PWM周期・pulse幅の上下限は、一次資料に記載が無い（動作電流はメーカーの回答だけ）。一般的なhobby servoの値やdatasheetの代表値を確定値として使わない。一次資料から得た値も、確定した運用値ではない。
-pulse幅の許容範囲（[HW-TBD-026](tbd-register.md#hw-tbd-026)）は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)で決め、neutralと使うpulseの範囲は、その内側で実機のcalibrationで決める。stall電流は測定で確かめる。
+pulse幅の許容範囲（[HW-TBD-026](tbd-register.md#hw-tbd-026)）は[値の決め方](../governance/hardware-safety-policy.md#値の決め方)で決め、neutralと使うpulseの範囲は、その内側で実機のcalibrationで決める。
 
 ## 機械組み立て
 
@@ -261,8 +261,6 @@ PWMをdisableにしたときに首が落下したり予期せず動いたりす�
 | 選択したfail-safe sequence | TBD | HW-TBD-018 |
 | Recovery／reconnect動作 | TBD | HW-TBD-018（復帰時に受理するcommandは PROTO-TBD-013） |
 | Stale command rejection | TBD | PROTO-TBD-013 |
-
-再接続後に古いrelative-motion commandを再実行してはならない。
 
 ## 緊急停止
 
