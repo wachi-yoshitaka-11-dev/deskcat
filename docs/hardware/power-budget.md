@@ -179,8 +179,8 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 5. [人間] 待機時間の上限を決める（表示を保つ時間`DISPLAY_HOLD_MS`と描画の時間を含める）。
 6. [人間] (7)と、その下の受け入れを確認する。GPIO18・23を駆動するimageが入っている記録が無ければ始めない。
 7. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`の扱いは前の節の手順8と同じ。書き込みを始められないか失敗したら、USB cableを抜く。前のimageが、接続の直後にbacklightを点けることがある（backlightとILI9341の分は(3)の計算の内側。`XPT2046`の電流は入っていない）。そのlogは手順9の判定に使わず、手順11に記録する。
-8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／`display_driver_new_failed`か`touch_device_new_failed`のlogが出た／待機時間の上限までに、手順9の(a)のlogが成功も失敗（`display_init_failed`）も出ない、(a)のlogは出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`のlogは出たのに`env_chip_id`のlogだけが出ないか、その読み出しが失敗した。故障のとき、`TSD`（typ 150 ℃）まで約5.2 ℃（`XPT2046`の電流を含めた見積もりでは最小3.1 ℃）しかない。
-9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、panelの目視と写真で判定する。(a)の失敗（手順8の2つのlogを除く）で(b)(c)が、(c)の背景の失敗で(c)が、`i2c_driver_new_failed`で(d)が出ないのは停止条件にせず、未達として記録する。これらは待たず、残りが、失敗のlogを含めて出そろったら給電を止める。`env_chip_id`の読み出しの失敗は、手順8で直ちに抜く。
+8. [人間] 接続の直後から通して、次のどれかで直ちにUSB cableを抜く：異音／発熱（`DISP-01`、`ACCEL-01`、`ENV-01`、ESP32 board〔`U2`周辺〕）／火花・変色・異臭／電圧降下（給電源側で測れるとき）／`display_driver_new_failed`か`touch_device_new_failed`のlogが出た／待機時間の上限までに、手順9の(a)が成功も失敗（`display_init_failed`）も出ない、(a)は出たのにI2C側のlog（`i2c_driver_new_failed`を含む）が何も出ない、または`accel_device_id`は（失敗でも）出たのに`env_chip_id`が出ない／`env_chip_id`の読み出しが失敗した。故障のとき、`TSD`（typ 150 ℃）まで約5.2 ℃（`XPT2046`の電流を含めた見積もりでは最小3.1 ℃）しかない。
+9. [人間] logを確認する。(a) `display_madctl`、(b) `display_fill`×5色、(c) `display_pattern_element`と`display_corner_pattern`（写真は`display_pattern_hold`の間に撮る）、(d) `accel_device_id`・`env_chip_id`。色・四隅・向きは、目視と写真で判定する。(a)の失敗（手順8の2つのlogを除く）で(b)(c)が、(c)の背景の失敗で(c)が、`i2c_driver_new_failed`で(d)が出ないのは停止条件にせず、未達と記録し、待たない。残りが、失敗のlogを含めて出そろうか、手順5の上限に達したら給電を止める。`env_chip_id`の読み出しの失敗は、手順8で直ちに抜く。
 10. [人間] `VCC`–`GND`間の抵抗を測り直し、手順2の値と比べる。低いまま動かなければ再開しない。
 11. [AI] 結果をその試験のIssueへ記録する。測った値はその値の正本へ書く。
 
