@@ -446,7 +446,7 @@ def main() -> int:
         # gh の位置と操作は読まず、gh の字があれば、command の字の全体を走査する。
         parts = command_line.segments(command)
         if any("<<" in part and _SHELL_WORD.search(part) for part in parts):
-            parts = [command]
+            parts = [*parts, command]
         if any(_GH_WORD.search(part) for part in parts):
             _deny_findings([command], load_config(ROOT),
                            "`gh` と同じ command から、その字を除くか、command を分ける。")

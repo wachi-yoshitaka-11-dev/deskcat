@@ -781,6 +781,7 @@ class PublicationEntrypoints(unittest.TestCase):
             with self.subTest(head=head):
                 self._assert_hidden_denial(head.format(body.format(value)), value)
         self._assert_hidden_denial(body.format(value).replace("<<'EOF'", "cat <<'EOF' | bash", 1), value)
+        self._assert_hidden_denial(f"timeout 9 g\\\nh issue comment 5 --body '{value}'\nbash <<'EOF'\necho\nEOF", value)
         for command in ("bash " + body.format("safe"), "cat > note.txt " + body.format(value), "cat > a.sh " + body.format(value),
                         f"bash <<'EOF'\necho {value}\nEOF"):
             with self.subTest(command=command.replace(value, "VALUE")):
