@@ -32,7 +32,7 @@ M-12001（5 V／3 A、単一入力）
 - servoの電流で5 Vが落ちると、Piがbrownoutしうる（[HW-TBD-028](tbd-register.md#hw-tbd-028)の(a)）。resetやstorageの破損につながりうる。
 - servoの枝に保護部品を後から足すには、`PROTO-02`のservoの枝の芯線に手を入れる。
 
-上の判断の後に分かったこと：servoが動くと5 Vが上がり、PiとESP32も同じ5 Vを受ける。Piの電源ICの推奨を超えうる（[`HW-TBD-009`](tbd-register.md)）。
+上の判断の後に分かったこと：servoが動くと5 Vが上がりうる（Piをつながない読みで見た）。PiとESP32も同じ5 Vを受けるので、Piの電源ICの推奨を超えうる（[`HW-TBD-009`](tbd-register.md)）。
 
 ## 5 V ingress（物理的な引き込み経路）
 
