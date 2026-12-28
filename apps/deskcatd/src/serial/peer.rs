@@ -548,6 +548,7 @@ impl PeerSession {
     /// ESP32の起動の理由を、このprocessで初めて知らせるところなら`true`を1回だけ返す。
     ///
     /// 起動の理由は、同じ`sid`の間は変わらない。`status`は繰り返し届くので、logは最初の1回だけにする。
+    /// processを起こし直すと、同じ起動の理由をもう一度書く。行の数を、ESP32が再起動した回数と読まない。
     pub const fn first_reset_reason_report(&mut self) -> bool {
         !core::mem::replace(&mut self.is_reset_reason_reported, true)
     }

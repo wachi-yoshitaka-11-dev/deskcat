@@ -1014,6 +1014,31 @@ mod logging {
         CAPTURE.with_borrow_mut(std::mem::take)
     }
 
+    /// 起動の理由は、同じ`sid`の`boot`が重なっても1回だけ書き、`sid`が変わったら書く。
+    #[test]
+    fn the_reset_reason_is_logged_once_per_esp32_sid() {
+        let boot = |reset_reason: &str| deskcat_core::protocol::Boot {
+            firmware: "0.1.0".to_owned(),
+            board: "esp32".to_owned(),
+            reset_reason: reset_reason.to_owned(),
+        };
+        install();
+        let mut peer = deskcatd::serial::PeerSession::new();
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("power_on"));
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("power_on"));
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_208, boot("brownout"));
+
+        let mut lines = take();
+        lines.retain(|line| line.contains("esp32_reset_reason"));
+        assert_eq!(
+            lines,
+            [
+                "INFO esp32_reset_reason sid=41207 reset_reason=\"power_on\"",
+                "WARN esp32_reset_reason sid=41208 reset_reason=\"brownout\"",
+            ]
+        );
+    }
+
     /// 断られた`play_motion`は、要求の種類と`id`とcodeをlogに残す。
     #[test]
     fn a_rejected_play_motion_is_logged_with_its_code() {
