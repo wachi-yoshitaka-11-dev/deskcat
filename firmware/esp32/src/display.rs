@@ -98,12 +98,6 @@ const CMD_RAMWR: u8 = 0x2C;
 const CMD_MADCTL: u8 = 0x36;
 const CMD_COLMOD: u8 = 0x3A;
 
-/// Reset時のMADCTL既定値（`00h`）。**一次資料の`Default Value`欄そのものであり、
-/// このfirmwareが独自に選んだ値ではない。**module doc参照。
-/// **このfirmwareは初期化時にこの値を書き込まない（下記[`MADCTL_LANDSCAPE`]を書き込む）。**
-/// IC自体のreset時defaultを示す値として残す。
-const MADCTL_RESET_DEFAULT: u8 = 0x00;
-
 /// 初期化で書き込むMADCTL値。`MY=0 MX=0 MV=1 ML=0 BGR=1 MH=0`（`0x28`）。
 ///
 /// bitの意味はILI9341 Datasheet V1.11 §8.2.29 p.127のbit表、`MV`・`MY`・`MX`と
@@ -151,8 +145,8 @@ pub struct Ili9341<'d> {
 
 impl<'d> Ili9341<'d> {
     /// **別のdeviceと共有する`driver`**に、`SPI_CLOCK_HZ`のdeviceを足して作る。**まだ初期化commandは送らない。**
-    /// busは転送ごとに取る（[`SpiPort::Shared`]）。CSは自前のGPIOで扱う。製品buildと、LCDを使うどの試験buildもこの型である
-    /// （共有の相手は、`touch-lcd-14`では読み出すtouch、ほかのbuildでは読まないtouchのdevice。`crate::touch`）。
+    /// busは転送ごとに取る（[`SpiPort`]）。CSは自前のGPIOで扱う。製品buildと、LCDを使うどの試験buildもこの型である
+    /// （共有の相手はtouchのdevice。`crate::touch`）。
     pub fn with_shared_bus(
         driver: Rc<SpiDriver<'d>>,
         lines: BusLines,

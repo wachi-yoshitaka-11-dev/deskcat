@@ -16,7 +16,7 @@
 //!
 //! 測定を始めたら、すぐにmain loopへ戻る。読みに行くのは、変換の時間が過ぎた後の周回である。
 //! 変換の時間は§9.1の式から取る。最大は`1.25 + 2.3·T + (2.3·P + 0.575) + (2.3·H + 0.575)` ms（T・P・Hはoversampling倍率）で、
-//! ×1／×1／×1は9.3 msである（`crate::env_sample`のdocが同じ式を引く）。`deskcat_core::sensor::env::CONVERSION_MAX_MS`はそれを切り上げた値である。
+//! ×1／×1／×1は9.3 msである。`deskcat_core::sensor::env::CONVERSION_MAX_MS`はそれを切り上げた値である。
 //! 読みに行って`measuring`が立っていたら、[`POLL_INTERVAL_MS`]後に読み直し、`deskcat_core::sensor::env::DEADLINE_MS`を過ぎても終わらなければ
 //! `not_ready`として数え、その周期の測定を捨てる。**1周回で行うI2C transactionは3回以下である**（下の「1周回の仕事」）。
 //! 実際に待つのは1 tick（`CONFIG_FREERTOS_HZ=100`で10 ms）単位である。
@@ -45,7 +45,7 @@
 //! # 失敗の扱い
 //!
 //! どの失敗もpanicせず、その周期の測定を捨てて、次の周期にやり直す。種別ごとのcounterをlogへ出す
-//! （`env_fault kind=... stage=... count=N`。`crate::env_sample`と同じ分類）。chip IDが`0x60`以外なら、別のdeviceが
+//! （`env_fault kind=... stage=... count=N`）。chip IDが`0x60`以外なら、別のdeviceが
 //! いるとみなして**何も書かず**、二度と動かさない（`identity`）。
 //!
 //! # 確かめていないこと

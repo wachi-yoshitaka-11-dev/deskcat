@@ -181,7 +181,7 @@ const WORRIED: [Rect; 14] = [
 /// 今の`ExpressionName`のvariantには、すべて`Some`を返す。`ExpressionName`は`non_exhaustive`だが、
 /// 同じcrateの中（`protocol`）にあるため、この`match`には効かない。variantを足すと、ここがcompile errorになる。
 /// `None`は、表情を持たない名前を拒否する将来の防御として型に残している。拒否するのは[`judge`]の経路である
-/// （`ErrorCode::InvalidPayload`を返す）。firmwareの描画（`FaceDrawer::show`、`touch_lcd.rs`）は、
+/// （`ErrorCode::InvalidPayload`を返す）。firmwareの描画（`FaceDrawer::show`）は、
 /// [`Painter::new`]の`None`を拒否しない。
 #[must_use]
 pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {

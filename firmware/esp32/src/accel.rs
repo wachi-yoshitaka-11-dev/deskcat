@@ -63,10 +63,7 @@ const REG_DEVID: u8 = 0x00;
 
 /// `DEVID`のreset値（固定のdevice ID）。`docs/hardware/sensor-datasheet-notes.md`の`Device ID register／value`行が出所である。
 /// tap検出の設定を書く前に、このaddressの先がADXL345であることを、この値で確かめる（`main.rs`の`start_tap`）。
-#[cfg_attr(
-    not(any(feature = "tap-21", feature = "accel-sample-15")),
-    allow(dead_code)
-)]
+#[cfg_attr(not(feature = "tap-21"), allow(dead_code))]
 pub const EXPECTED_DEVICE_ID: u8 = 0xE5;
 
 /// [`Adxl345::read_device_id`]・[`Adxl345::configure_tap`]・[`Adxl345::read_int_source`]・[`Adxl345::configure_sampling`]・[`Adxl345::read_fifo_status`]・[`Adxl345::read_sample_bytes`]の1 transactionのtimeout（tick）。
@@ -141,7 +138,7 @@ impl Adxl345 {
 
     /// 連続測定の設定を書く（`deskcat_core::sensor::accel::SETUP`の順）。最初に失敗した書き込みで止めて`Err`を返す。
     /// 1 transactionごとに[`READ_TIMEOUT_TICKS`]で有限時間に返る。
-    #[cfg_attr(not(feature = "accel-sample-15"), allow(dead_code))]
+    #[cfg_attr(not(feature = "accel-log-18"), allow(dead_code))]
     pub fn configure_sampling(&self, i2c: &mut I2cDriver<'_>) -> Result<(), EspError> {
         for (register, value) in deskcat_core::sensor::accel::SETUP {
             i2c.write(self.address, &[register, value], READ_TIMEOUT_TICKS)?;
@@ -150,7 +147,7 @@ impl Adxl345 {
     }
 
     /// `FIFO_STATUS`（`0x39`）を読む。生byteを返す（entriesは`deskcat_core::sensor::accel::fifo_entries`）。
-    #[cfg_attr(not(feature = "accel-sample-15"), allow(dead_code))]
+    #[cfg_attr(not(feature = "accel-log-18"), allow(dead_code))]
     pub fn read_fifo_status(&self, i2c: &mut I2cDriver<'_>) -> Result<u8, EspError> {
         let mut buf = [0u8; 1];
         i2c.write_read(
@@ -164,7 +161,7 @@ impl Adxl345 {
 
     /// `DATAX0`から6 byteを1 transactionで読む（datasheetは複数byteの一括読み出しを勧める）。
     /// Stream modeでは、読むたびにFIFOの先頭が1件進む。**復号は呼び出し側**（`deskcat_core::sensor::accel::decode_sample`）。
-    #[cfg_attr(not(feature = "accel-sample-15"), allow(dead_code))]
+    #[cfg_attr(not(feature = "accel-log-18"), allow(dead_code))]
     pub fn read_sample_bytes(&self, i2c: &mut I2cDriver<'_>) -> Result<[u8; 6], EspError> {
         let mut buf = [0u8; 6];
         i2c.write_read(

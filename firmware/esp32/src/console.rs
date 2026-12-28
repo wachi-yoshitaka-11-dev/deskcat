@@ -1,7 +1,7 @@
 //! UART0（board上のUSB-UARTブリッジ）をdebug logに使う。
 //!
-//! **UART0は書き込みとdebug log専用である**（ただし3つのbuildだけは、人間が入力する語をstdinから読む。`bench-servo-calib-18`は`GO18`と`MOTION calib <deg>`・`STOP`・`END`を読む（`crate::servo_calib`。読み取りthreadは`crate::debug_motion`を使う）。`debug-motion-19`は`MOTION <name> <target>`の行を読む（`crate::debug_motion`）。
-//! `touch-sample-14`は操作の区切りの`MARK`を別threadで読む（`crate::touch`のmodule doc））。Pi–ESP32 protocol streamは
+//! **UART0は書き込みとdebug log専用である**（ただし2つのbuildだけは、人間が入力する語をstdinから読む。`bench-servo-calib-18`は`GO18`と`MOTION calib <deg>`・`STOP`・`END`を読む（`crate::servo_calib`。読み取りthreadは`crate::debug_motion`を使う）。`debug-motion-19`は`MOTION <name> <target>`の行を読む（`crate::debug_motion`））。
+//! Pi–ESP32 protocol streamは
 //! UART0を使わず、`crate::pi_port`がUART1を`PI-UART-TX`（GPIO13）／
 //! `PI-UART-RX`（GPIO14）へ割り当てて使う（pinと接続の条件の正は
 //! `docs/hardware/gpio-assignment.md`の`Pi–ESP32間のtransport`節）。そのため

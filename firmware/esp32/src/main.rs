@@ -46,21 +46,15 @@
 //! | 試験feature | その試験buildで有効になるもの | 製品buildとの関係 |
 //! |---|---|---|
 //! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDは描かず点けず、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`を出力で、`LCD-MISO`を内部pull-downでLowに保つ（`hold_lcd_lines_low`）。ADXL345へ設定を書かない | I2Cだけの単体bring-up |
-//! | `env-sample-16` | BME280のChip IDが一致した場合だけ補正係数を読み、forced測定を1回行う。raw・補償値・faultはUART0にlog | 単独指定のみ。Pi linkのpayloadは変更しない |
-//! | `env-sample-16-slow` | `env-sample-16`に加え、BME280の温度・気圧・湿度のoversamplingを×16にして変換を遅くする（Bosch §9.1でmax 112.8 ms）。変換の所要時間を`env_conversion`としてlogする | `env-sample-16`を含み、同じく単独指定のみ |
-//! | `env-sample-16-repeat` | `env-sample-16-slow`に加え、×16の変換を最初の変換の開始から30秒、130 ms周期で繰り返し、変換がheartbeatの時刻を何度もまたぐ状態を作る（「遅い変換が上位taskをblockしない」の観察用）。`env_conversion`は毎回`seq`・`started_ms`付きで、`env_raw`・`env_reading`は1回目だけlogする | `env-sample-16-slow`を含み、同じく単独指定のみ |
-//! | `accel-sample-15` | ADXL345のDevice IDが`0xE5`のときだけ、±2 g・100 Hz・FIFO Streamの連続測定を設定し、raw値と窓ごとの統計をUART0にlog（`crate::accel_sample`）。tapの機能は止める（`INT_ENABLE`＝0） | 単独指定のみ。Pi linkのpayloadは変更しない |
-//! | `touch-sample-14` | `TOUCH-01`（XPT2046）の raw 読み出し。SPI3（GPIO18/23/19）、`TOUCH-CS`＝GPIO21、`TOUCH-IRQ`＝GPIO34 で X・Y・Z1・Z2 を読み、IRQ の level とあわせて UART0 に log（`crate::touch`）。`T_IRQ` の変化の時刻と、console から受けた `MARK` の時刻も log する（操作との突き合わせ用）。LCD は初期化せず、`LCD-CS`（GPIO22）を High に固定する。状態機械は配線しない | 単独指定のみ。Pi link の payload は変更しない |
-//! | `touch-lcd-14` | LCDを初期化して点灯し、表情（neutral→happy→surprised）を帯1本ずつ塗り続けながら、同じSPI host（SPI3）で`TOUCH-01`のrawを読む（「LCD通信による許容できないdata lossがない」ことの観察用、`crate::touch_lcd`）。LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る。帯の途中ではタッチを読まない。console（stdin）は読まず、`MARK`は受け付けない（`T_IRQ`の変化は`touch-sample-14`と同じくlogする）。状態機械は配線しない | 単独指定のみ。**製品buildも同じ共有の型を使う。busを握り続ける型は`touch-sample-14`だけ**（`crate::spi_port`）。`set_expression`は`hardware_unavailable`で拒否する。Pi linkのpayloadは変更しない |
 //! | `bringup-display-13` | LCDの初期化、backlightの点灯、単色fillと四隅pattern | 表情とtapは有効にしない。描画の間のPi linkの受信とheartbeatは`crate::display_test`のmodule docを参照 |
 //! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`crate::bus_lines`がHighに保ち、touchを読まず、`head_touched`を送らず、首を動かさず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`はこのfeatureを製品経路のcfgから外さない。併用は`link-gap-20`・`led-no-touch-514`以外を`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件` |
 //! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す。表示は製品buildと同じ | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。`hello`から始める今の版は実機で確かめていない |
 //! | `bringup-led-514` | 追加LED（GPIO2／GPIO5）の点灯試験（赤→白→両方）と、その後の白の表示（`crate::led`）。製品buildにある赤の`happy`点灯も同じ経路を持つ。このfeatureだけのbuildは表情を持たないため`set_expression`を受理せず、赤は点灯試験の区間だけ点く。`face-21`と組み合わせたbuildは`happy`を受理し、赤を1秒点ける（この併用は`compile_error!`で止めていない） | 表情とtapは有効にしない。`bringup-display-13`とも組み合わせられる |
 //! | `face-21` | LCDの初期化とbacklightの点灯を保ち、`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く（`crate::face`） | `bringup-display-13`とも組み合わせられる。**表情を持たない試験buildは`set_expression`を`hardware_unavailable`で拒否する** |
-//! | `tap-21` | ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読み、`hello`でPi sessionが確立した後に`tapped`を送る（`crate::tap`）。ADXL345のDevice IDが`0xE5`のときだけ設定を書き、I2Cのdriverを持ち続ける（一致しなければ何も書かず、driverを手放す） | INT線は使わない（配線は要らない）。`face-21`・`bringup-display-13`とも組み合わせられる。**製品の経路を外す試験buildのうち`tap-21`も`accel-sample-15`も持たないものは、ADXL345へ書き込まず、Device IDを読むだけである**（製品の経路のbuild〔既定、`no-touch-487`、`link-gap-20`、`debug-motion-19`〕は`tap-21`と同じく書く） |
-//! | `mem-probe-23` | health snapshotと同じ周期で、空きheap・起動からの最小の空きheap・main taskのstackのhigh water markを1行logへ出す（`PROTO-TBD-007`の測定用、`crate::mem_probe`）。**このfeatureのbuildだけが`unsafe`を持つ**（`unsafe_code`を`deny`へ下げ、`mem_probe`の3呼び出しだけ`allow`） | logを足すだけで、LCD・Pi link・tapの挙動は変えない。featureを指定すると製品経路のcfgが外れるので、製品buildと同じ構成で測るときは`face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`bringup-display-13`とも組み合わせられる。単独の試験build（`env-sample-16`・`accel-sample-15`・`touch-sample-14`・`touch-lcd-14`）、`bringup-i2c-15-16`、`bringup-led-514`、`debug-motion-19`とは併用できない（`compile_error!`） |
+//! | `tap-21` | ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読み、`hello`でPi sessionが確立した後に`tapped`を送る（`crate::tap`）。ADXL345のDevice IDが`0xE5`のときだけ設定を書き、I2Cのdriverを持ち続ける（一致しなければ何も書かず、driverを手放す） | INT線は使わない（配線は要らない）。`face-21`・`bringup-display-13`とも組み合わせられる。**製品の経路を外す試験buildのうち`tap-21`を持たないものは、ADXL345へ書き込まず、Device IDを読むだけである**（製品の経路のbuild〔既定、`no-touch-487`、`link-gap-20`、`debug-motion-19`〕は`tap-21`と同じく書く） |
+//! | `mem-probe-23` | health snapshotと同じ周期で、空きheap・起動からの最小の空きheap・main taskのstackのhigh water markを1行logへ出す（`PROTO-TBD-007`の測定用、`crate::mem_probe`）。**このfeatureのbuildだけが`unsafe`を持つ**（`unsafe_code`を`deny`へ下げ、`mem_probe`の3呼び出しだけ`allow`） | logを足すだけで、LCD・Pi link・tapの挙動は変えない。featureを指定すると製品経路のcfgが外れるので、製品buildと同じ構成で測るときは`face-21`と`tap-21`を足す（タッチの撫での判定と`ENV-01`の周期測定・`environment`の送出は製品buildだけが持ち、この構成には入らない）。`bringup-display-13`とも組み合わせられる。`bringup-i2c-15-16`、`bringup-led-514`、`debug-motion-19`とは併用できない（`compile_error!`） |
 //! | `link-gap-20` | 現在のPi sessionのframeの到着の間隔を数え、health snapshotと同じ周期で1行logへ出す（`HW-TBD-017`の実測用、`deskcat_core::safety::RxGapStats`、`crate::pi_link::PiLink::log_link_gap`）。**観測だけを足す。**`LINK_LOSS_TIMEOUT_MS`・`LinkWatch`の判定・servo出力・Pi linkの応答は変えない。`unsafe`は持たない | **製品buildの経路を外さない**（`no-touch-487`と同じ扱い。`build.rs`）。LCDの描画・`ENV-01`の周期測定・撫での判定・LEDが製品buildと同じ負荷で動く（`no-touch-487`と併用すると、touchを読まず、撫での判定とLEDは動かない）。併用してよいのは`no-touch-487`だけで、他のfeatureとは併用できない（`compile_error!`） |
-//! | `debug-motion-19` | UART0のconsoleから`MOTION <name> <target>`の行を別threadで読み、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す（`crate::debug_motion`、`crate::pi_link::PiLink::on_debug_line`）。**`crate::servo_path`の値がそろうまでは、servoを駆動せず、`LimitedServo`も`Limiter`も作らず、debugの指示も全て拒否する。そろえば、製品buildと同じに駆動する。同じ`Limiter`（同じcounter）を通ることは、`deskcat_core::safety`のhost testが示す範囲である** | **製品buildには入らない**（featureなし）。**単独なら製品buildと同じ経路で、touchも読む（LCDとタッチをつないだ構成が前提である）。**Pi linkを持つ。`no-touch-487`・`link-gap-20`・`touch-sample-14`・`touch-lcd-14`・`mem-probe-23`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`compile_error!`） |
+//! | `debug-motion-19` | UART0のconsoleから`MOTION <name> <target>`の行を別threadで読み、Pi由来の`play_motion`と同じ`MotionDispatch`のcatalogへ渡す（`crate::debug_motion`、`crate::pi_link::PiLink::on_debug_line`）。**`crate::servo_path`の値がそろうまでは、servoを駆動せず、`LimitedServo`も`Limiter`も作らず、debugの指示も全て拒否する。そろえば、製品buildと同じに駆動する。同じ`Limiter`（同じcounter）を通ることは、`deskcat_core::safety`のhost testが示す範囲である** | **製品buildには入らない**（featureなし）。**単独なら製品buildと同じ経路で、touchも読む（LCDとタッチをつないだ構成が前提である）。**Pi linkを持つ。`no-touch-487`・`link-gap-20`・`mem-probe-23`・`bringup-i2c-15-16`・`bringup-led-514`とは併用できない（`compile_error!`） |
 //! | `bench-servo-calib-18` | サーボの校正build。UART0のconsoleから`GO18`を受けた後、`MOTION calib <deg>`・`STOP`・`END`だけを受け、`LimitedServo`（`Limiter`を通る）だけでservoを駆動する（動作の正は`crate::servo_calib`、値と条件は`servo-safety-limits.md`の`校正buildの仕様（案）`）。NVSのlatchは使わず、起動のたびに`GO18`を待つ。その前に`IdleTouch`を作り、`TOUCH-CS`（GPIO21）をHighに保つ | **Pi link・heartbeat・I2C（`accel-log-18`を足したbuildを除く）・LCDを持たない。専用の`main`を持つ。**`config.rs`の`SERVO_CALIB_18_*`が`None`の間はcompileが止まる（値は回ごとの実行承認が決める）。単独の試験buildで、`accel-log-18`以外の試験featureとは併用できない（`compile_error!`） |
 //! | `accel-log-18` | `bench-servo-calib-18`の校正buildへ足す。別threadでADXL345（`ACCEL-01`）のDevice IDが`0xE5`のときだけ連続測定を設定し、raw値をUART0へlogする（サーボの振動の材料を校正の窓で同時に取る。`crate::accel_log_18`）。servoの制御・limiter・露出・停止の動作と順序は変えない | **`bench-servo-calib-18`と併用する**（単独は`compile_error!`）。校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。実機では動かしていない |
 //! | `bench-wdt-711` | task WDTの検証build。main taskをTWDTへ登録し、**その後は一度もfeedしない**。約timeout（sdkconfigの値）でpanicしてresetし、再起動後の`reset_reason`が`task_watchdog`になることを実機で見る（`crate::task_wdt`） | **servo・LEDC・GPIO27・Pi link・I2C・LCDに触れない。専用の`main`を持つ。**製品buildと校正buildには、hangを起こすcommandを入れていない。単独の試験buildで、他の試験featureとは併用できない（`compile_error!`） |
@@ -68,12 +62,7 @@
 //! **既定buildは、GPIO14のHighが続いてから、GPIO13（`PI-UART-TX`）をUARTのTXとして駆動する（`crate::pi_port`）。**GPIO13／GPIO14の基板上の接続とJTAGの制約は、
 //! `docs/hardware/gpio-assignment.md`の`Pi–ESP32間のtransport`節と`PI-UART-TX`行が持つ。
 //!
-//! 既定buildで`Peripherals::take()`の戻り値から実際にdriverへ渡すのは、I2C関連2本
-//! （`crate::accel`・`crate::env`のmodule doc参照）、Pi link関連（`peripherals.uart1`、GPIO13＝TX、
-//! GPIO14＝RX）、LCD関連6+1本（`crate::display`のmodule doc参照）、`TOUCH-CS`（GPIO21。idleはHigh、touchの転送の間だけLow）である。
-//! LCDに触れない試験buildはLCD関連pinを渡さない（`bringup-i2c-15-16`は、Lowに保つ4本だけを渡す）。`bench-servo-calib-18` feature付きbuildは`SERVO-PWM`（GPIO27）と
-//! `peripherals.ledc.timer0`／`channel0`を追加で渡し、Pi link関連を渡さない。製品buildと`bringup-led-514` feature付きbuildは
-//! GPIO2とGPIO5を`crate::led`へ渡す。製品buildは`ADC-5V`（GPIO33）と`ADC-3V3`（GPIO36）を`divider_read`へ渡す。
+//! pinとperipheralをdriverへ渡す所は、各buildの`main`にある。
 //!
 //! 実機へflashして確認するのは人間の監視下で行う別工程である（[Hardware Safety
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
@@ -185,94 +174,30 @@ compile_error!("link-gap-20は単独で使う。併用してよいのはno-touch
 mod accel;
 #[cfg(feature = "accel-log-18")]
 mod accel_log_18;
-#[cfg(feature = "accel-sample-15")]
-mod accel_sample;
-#[cfg(all(
-    feature = "env-sample-16",
-    any(
-        feature = "bringup-i2c-15-16",
-        feature = "bringup-display-13",
-        feature = "bringup-led-514",
-        feature = "face-21",
-        feature = "tap-21"
-    )
-))]
-compile_error!("env-sample-16 は単独の試験 build として使う");
-#[cfg(all(
-    feature = "accel-sample-15",
-    any(
-        feature = "bringup-i2c-15-16",
-        feature = "bringup-display-13",
-        feature = "bringup-led-514",
-        feature = "face-21",
-        feature = "tap-21",
-        feature = "env-sample-16"
-    )
-))]
-compile_error!("accel-sample-15 は単独の試験 build として使う");
-#[cfg(all(
-    feature = "touch-sample-14",
-    any(
-        feature = "bringup-i2c-15-16",
-        feature = "bringup-display-13",
-        feature = "bringup-led-514",
-        feature = "face-21",
-        feature = "tap-21",
-        feature = "env-sample-16",
-        feature = "accel-sample-15"
-    )
-))]
-compile_error!("touch-sample-14 は単独の試験 build として使う（SPI3 を LCD と共有できない）");
-#[cfg(all(
-    feature = "touch-lcd-14",
-    any(
-        feature = "bringup-i2c-15-16",
-        feature = "bringup-display-13",
-        feature = "bringup-led-514",
-        feature = "face-21",
-        feature = "tap-21",
-        feature = "env-sample-16",
-        feature = "accel-sample-15",
-        feature = "touch-sample-14",
-        feature = "mem-probe-23"
-    )
-))]
-compile_error!("touch-lcd-14 は単独の試験 build として使う");
 #[cfg(all(
     feature = "mem-probe-23",
-    any(
-        feature = "bringup-i2c-15-16",
-        feature = "bringup-led-514",
-        feature = "env-sample-16",
-        feature = "accel-sample-15",
-        feature = "touch-sample-14"
-    )
+    any(feature = "bringup-i2c-15-16", feature = "bringup-led-514")
 ))]
 compile_error!(
     "mem-probe-23は、製品経路（face-21、tap-21、bringup-display-13）と組み合わせる。\
      単独の試験buildや別の試験featureとは併用しない。"
 );
 // `debug-motion-19`は、UART0のconsoleから読んだ行を、Pi linkの`MotionDispatch`へ渡す。
-// UART0のstdinを別の目的で読む`touch-sample-14`、
-// 単独の試験build（`touch-lcd-14`・`env-sample-16`・`accel-sample-15`・`bringup-i2c-15-16`・`bringup-led-514`）、
+// 単独の試験build（`bringup-i2c-15-16`・`bringup-led-514`）、
 // `unsafe`を持つ`mem-probe-23`、touchを読まない`no-touch-487`、製品buildの負荷を測る`link-gap-20`とは併用できない。**製品build（featureなし）には入らない。**
 #[cfg(all(
     feature = "debug-motion-19",
     any(
         feature = "no-touch-487",
         feature = "link-gap-20",
-        feature = "touch-sample-14",
-        feature = "touch-lcd-14",
         feature = "mem-probe-23",
-        feature = "env-sample-16",
-        feature = "accel-sample-15",
         feature = "bringup-i2c-15-16",
         feature = "bringup-led-514"
     )
 ))]
 compile_error!(
     "debug-motion-19は、Pi linkを持ち、UART0のstdinを他の目的で読まないbuildとだけ使う。\
-     no-touch-487、link-gap-20、touch-sample-14、touch-lcd-14、mem-probe-23、env-sample-16、accel-sample-15、\
+     no-touch-487、link-gap-20、mem-probe-23、\
      bringup-i2c-15-16、bringup-led-514とは併用しない。"
 );
 // `bench-servo-calib-18`（サーボの校正build）も、Pi link（`boot_session`、UART1）をcompileしない。
@@ -285,17 +210,13 @@ compile_error!(
         feature = "bringup-led-514",
         feature = "face-21",
         feature = "tap-21",
-        feature = "env-sample-16",
-        feature = "accel-sample-15",
-        feature = "touch-sample-14",
-        feature = "touch-lcd-14",
         feature = "mem-probe-23",
         feature = "debug-motion-19"
     )
 ))]
 compile_error!(
     "bench-servo-calib-18は単独の試験buildとして使う。Pi linkを持たず、UART0のstdinをこのbuildだけが読む。\
-     他の試験feature（bringup-*、*-sample-*、touch-*、face-21、tap-21、\
+     他の試験feature（bringup-*、face-21、tap-21、\
      mem-probe-23、debug-motion-19）とは併用しない。"
 );
 // `accel-log-18`は、`bench-servo-calib-18`の校正buildへ加速度のlogを足すfeatureであり、単独ではbuildしない。
@@ -311,10 +232,6 @@ compile_error!("accel-log-18はbench-servo-calib-18と併用する（単独で�
         feature = "bringup-led-514",
         feature = "face-21",
         feature = "tap-21",
-        feature = "env-sample-16",
-        feature = "accel-sample-15",
-        feature = "touch-sample-14",
-        feature = "touch-lcd-14",
         feature = "mem-probe-23",
         feature = "debug-motion-19"
     )
@@ -338,8 +255,6 @@ mod divider_read;
 mod env;
 #[cfg(deskcat_product_mode)]
 mod env_report;
-#[cfg(feature = "env-sample-16")]
-mod env_sample;
 mod face;
 mod health;
 mod i2c_bus;
@@ -366,28 +281,19 @@ mod tap;
 ))]
 mod task_wdt;
 // 製品buildは`touch::StrokeDetector`、LCDを描く試験build（`bringup-display-13`・`face-21`）・`no-touch-487`・`bench-servo-calib-18`は読まない`touch::IdleTouch`だけを使う。
-// 試験buildの読み出しの型（`TouchSampler`）はdead_codeになる。
 #[cfg(any(
-    feature = "touch-sample-14",
-    feature = "touch-lcd-14",
     feature = "bringup-display-13",
     feature = "face-21",
     feature = "bench-servo-calib-18",
     deskcat_product_mode
 ))]
-#[cfg_attr(
-    not(any(feature = "touch-sample-14", feature = "touch-lcd-14")),
-    allow(dead_code)
-)]
+#[allow(dead_code)]
 mod touch;
-#[cfg(feature = "touch-lcd-14")]
-mod touch_lcd;
 
 use esp_idf_svc::hal::delay::FreeRtos;
 #[cfg(any(
     feature = "bringup-display-13",
     feature = "face-21",
-    feature = "touch-lcd-14",
     deskcat_product_mode
 ))]
 use esp_idf_svc::hal::gpio::{Gpio16, Gpio21, Gpio22};
@@ -402,8 +308,6 @@ use esp_idf_svc::hal::peripherals::Peripherals;
 #[cfg(any(
     feature = "bringup-display-13",
     feature = "face-21",
-    feature = "touch-sample-14",
-    feature = "touch-lcd-14",
     deskcat_product_mode
 ))]
 use esp_idf_svc::hal::spi::SpiAnyPins;
@@ -412,14 +316,11 @@ use esp_idf_svc::hal::uart::UartEventPayload;
 use esp_idf_svc::hal::units::Hertz;
 
 use crate::accel::Adxl345;
-#[cfg(feature = "accel-sample-15")]
-use crate::accel_sample::AccelSampler;
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 use crate::boot_session::BootSession;
 #[cfg(any(
     feature = "bringup-display-13",
     feature = "face-21",
-    feature = "touch-lcd-14",
     deskcat_product_mode
 ))]
 use crate::display::Ili9341;
@@ -428,8 +329,6 @@ use crate::display_test::DisplayBringup;
 use crate::env::Bme280;
 #[cfg(deskcat_product_mode)]
 use crate::env_report::EnvReporter;
-#[cfg(feature = "env-sample-16")]
-use crate::env_sample::EnvSampler;
 #[cfg(any(feature = "face-21", deskcat_product_mode))]
 use crate::face::FaceDrawer;
 use crate::face::FaceState;
@@ -452,10 +351,6 @@ use crate::tap::TapDetector;
 use crate::touch::IdleTouch;
 #[cfg(deskcat_reads_touch)]
 use crate::touch::StrokeDetector;
-#[cfg(any(feature = "touch-sample-14", feature = "touch-lcd-14"))]
-use crate::touch::TouchSampler;
-#[cfg(feature = "touch-lcd-14")]
-use crate::touch_lcd::TouchLcd;
 #[cfg(deskcat_reads_touch)]
 use deskcat_core::protocol::HeadTouched;
 #[cfg(any(feature = "tap-21", deskcat_product_mode))]
@@ -611,7 +506,7 @@ fn main() {
     // implemented by esp-idf-sys might not link properly. See https://github.com/esp-rs/esp-idf-template/issues/71
     esp_idf_svc::sys::link_patches();
 
-    // UART0はdebug logに使う（`touch-sample-14`は`MARK`、`debug-motion-19`は`MOTION`の行も読む。`crate::console`のmodule doc参照）。
+    // UART0はdebug logに使う（`debug-motion-19`は`MOTION`の行も読む。`crate::console`のmodule doc参照）。
     console::init_log_mode();
 
     // **どのbuildでも`Peripherals::take()`を呼ぶ。**1度しか成功しないため`expect`で即座に気付く。
@@ -711,8 +606,6 @@ fn main() {
         "face_enabled"
     } else if cfg!(feature = "bringup-display-13") {
         "bringup_enabled"
-    } else if cfg!(feature = "touch-lcd-14") {
-        "touch_lcd_enabled"
     } else {
         lcd_idle_state
     };
@@ -732,11 +625,7 @@ fn main() {
     } else {
         "not_driven"
     };
-    let touch_state = if cfg!(feature = "touch-sample-14") {
-        "raw_sample"
-    } else if cfg!(feature = "touch-lcd-14") {
-        "raw_sample_with_lcd"
-    } else if cfg!(deskcat_reads_touch) {
+    let touch_state = if cfg!(deskcat_reads_touch) {
         "stroke"
     } else if cfg!(any(
         feature = "no-touch-487",
@@ -844,42 +733,9 @@ fn main() {
     // 製品buildは、tapと`ENV-01`の周期測定が同じI2C busを共有する（`crate::i2c_bus`）。
     #[cfg(deskcat_product_mode)]
     let (mut tap, mut env_reporter) = start_product_sensors(i2c_driver, health.uptime_ms());
-    #[cfg(feature = "env-sample-16")]
-    let mut env_sampler =
-        i2c_driver.map(|bringup| EnvSampler::new(bringup.driver, bringup.env_id, ENV_I2C_ADDRESS));
-    #[cfg(feature = "accel-sample-15")]
-    let mut accel_sampler =
-        i2c_driver.and_then(|bringup| start_accel_sample(bringup, health.uptime_ms()));
-    #[cfg(feature = "touch-sample-14")]
-    let mut touch_sampler = run_touch_sample(
-        peripherals.spi3,
-        peripherals.pins.gpio18,
-        peripherals.pins.gpio23,
-        peripherals.pins.gpio19,
-        peripherals.pins.gpio21,
-        peripherals.pins.gpio34,
-        peripherals.pins.gpio22,
-        health.uptime_ms(),
-    );
-    #[cfg(feature = "touch-lcd-14")]
-    let mut touch_lcd = run_touch_lcd(
-        peripherals.spi3,
-        peripherals.pins.gpio18,
-        peripherals.pins.gpio23,
-        peripherals.pins.gpio19,
-        peripherals.pins.gpio22,
-        peripherals.pins.gpio17,
-        peripherals.pins.gpio16,
-        peripherals.pins.gpio4,
-        peripherals.pins.gpio21,
-        peripherals.pins.gpio34,
-        health.uptime_ms(),
-    );
     #[cfg(all(
         not(any(feature = "tap-21", deskcat_product_mode)),
-        not(feature = "bringup-display-13"),
-        not(feature = "env-sample-16"),
-        not(feature = "accel-sample-15")
+        not(feature = "bringup-display-13")
     ))]
     drop(i2c_driver);
 
@@ -1120,34 +976,6 @@ fn main() {
             }
         }
 
-        // FIFOを読み、窓ごとの統計をUART0へlogする（`crate::accel_sample`）。
-        #[cfg(feature = "accel-sample-15")]
-        if let Some(sampler) = accel_sampler.as_mut() {
-            if sampler.poll(health.uptime_ms()) {
-                accel_sampler = None;
-            }
-        }
-
-        // XPT2046 の raw を1 sample 読み、UART0 へ log する（`crate::touch`）。
-        #[cfg(feature = "touch-sample-14")]
-        if let Some(sampler) = touch_sampler.as_mut() {
-            sampler.poll(health.uptime_ms());
-        }
-
-        // LCDの帯を1本塗り、タッチを1 sample読む（`crate::touch_lcd`）。
-        #[cfg(feature = "touch-lcd-14")]
-        if let Some(touch_lcd) = touch_lcd.as_mut() {
-            touch_lcd.poll(health.uptime_ms());
-        }
-
-        // 変換時間を待たず、1周回で1段だけ進める。UART0 の log のみ。
-        #[cfg(feature = "env-sample-16")]
-        if let Some(sampler) = env_sampler.as_mut() {
-            if sampler.poll(health.uptime_ms()) {
-                env_sampler = None;
-            }
-        }
-
         // 期限を積み直した後の時刻で残りを測る。log の所要時間を待ち時間から差し引く。
         // 期限を足す所が1つも無い試験buildがある。
         #[allow(unused_mut)]
@@ -1180,31 +1008,6 @@ fn main() {
         if let Some(deadline) = env_reporter
             .as_ref()
             .and_then(EnvReporter::next_deadline_ms)
-        {
-            until = until.min(deadline);
-        }
-        #[cfg(feature = "env-sample-16")]
-        if let Some(deadline) = env_sampler.as_ref().and_then(EnvSampler::next_deadline_ms) {
-            until = until.min(deadline);
-        }
-        #[cfg(feature = "accel-sample-15")]
-        if let Some(deadline) = accel_sampler
-            .as_ref()
-            .and_then(AccelSampler::next_deadline_ms)
-        {
-            until = until.min(deadline);
-        }
-        #[cfg(feature = "touch-sample-14")]
-        if let Some(deadline) = touch_sampler
-            .as_ref()
-            .and_then(TouchSampler::next_deadline_ms)
-        {
-            until = until.min(deadline);
-        }
-        #[cfg(feature = "touch-lcd-14")]
-        if let Some(deadline) = touch_lcd
-            .as_ref()
-            .and_then(|t| t.next_deadline_ms(health.uptime_ms()))
         {
             until = until.min(deadline);
         }
@@ -1595,7 +1398,7 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
     // `LCD-RST`=16, `LCD-BL`=4, `TOUCH-CS`=21）。
     // **`Peripherals`全体ではなく個々のfieldを受け取る。**`main()`がI2C用とPi link用の
     // fieldも同じ`Peripherals`から取り出す必要があるため、呼び出し元でfieldを分けてから渡す。
-    // **busは`touch-lcd-14`と同じ共有の型で持つ**（`SpiDriver`を共有し、転送ごとにbusを取る。`crate::spi_port`）。
+    // **busは共有の型で持つ**（`SpiDriver`を共有し、転送ごとにbusを取る。`crate::spi_port`）。
     let bus = match SpiDriver::new(spi3, sclk, mosi, Some(miso), &DriverConfig::new()) {
         Ok(driver) => Rc::new(driver),
         Err(err) => {
@@ -1638,11 +1441,9 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
     (init_lcd(lcd), bus_touch_new)
 }
 
-/// 作ったLCD driverを初期化し、向きの設定をlogへ残し、backlightを点ける。`run_display_bringup`の後半と同じ手順で、
-/// `touch-lcd-14`も使う。失敗したら`log::error!`へ分類して`None`を返す。
+/// 作ったLCD driverを初期化し、向きの設定をlogへ残し、backlightを点ける。失敗したら`log::error!`へ分類して`None`を返す。
 #[cfg(any(
     feature = "bringup-display-13",
-    feature = "touch-lcd-14",
     any(feature = "face-21", deskcat_product_mode)
 ))]
 fn init_lcd(mut lcd: Ili9341<'static>) -> Option<Ili9341<'static>> {
@@ -1665,108 +1466,6 @@ fn init_lcd(mut lcd: Ili9341<'static>) -> Option<Ili9341<'static>> {
     }
 
     Some(lcd)
-}
-
-/// `touch-lcd-14`付きbuildで、LCDを初期化して点灯し、同じSPI hostでタッチを読む準備をする。**タッチへは何も送らない**（最初の転送は`TouchLcd::poll`）。
-///
-/// pinは`docs/hardware/gpio-assignment.md`の`信号inventory`に従う（`LCD-SCLK`=18、`LCD-MOSI`=23、`LCD-MISO`=19、`LCD-CS`=22、`LCD-DC`=17、
-/// `LCD-RST`=16、`LCD-BL`=4、`TOUCH-CS`=21、`TOUCH-IRQ`=34）。`SpiDriver`を1つ作って共有する。失敗してもpanicせず、
-/// `log::error!`へ出して`None`を返す（LCDが描けなければ、タッチだけを読んでも条件の観察にならないため、タッチも始めない）。
-#[cfg(feature = "touch-lcd-14")]
-#[allow(clippy::too_many_arguments)]
-fn run_touch_lcd<SPI: SpiAnyPins + 'static>(
-    spi3: SPI,
-    sclk: impl OutputPin + 'static,
-    mosi: impl OutputPin + 'static,
-    miso: impl InputPin + 'static,
-    lcd_cs: Gpio22<'static>,
-    dc: impl OutputPin + 'static,
-    rst: Gpio16<'static>,
-    bl: impl OutputPin + 'static,
-    touch_cs: Gpio21<'static>,
-    touch_irq: impl InputPin + 'static,
-    now_ms: u64,
-) -> Option<TouchLcd> {
-    use crate::bus_lines::BusLines;
-    use crate::touch::ChipSelect;
-    use esp_idf_svc::hal::spi::config::DriverConfig;
-    use esp_idf_svc::hal::spi::SpiDriver;
-    use std::rc::Rc;
-
-    let bus = match SpiDriver::new(spi3, sclk, mosi, Some(miso), &DriverConfig::new()) {
-        Ok(driver) => Rc::new(driver),
-        Err(err) => {
-            log::error!("touch_lcd_bus_new_failed error={err}");
-            return None;
-        }
-    };
-    // **`TOUCH-CS`をHighにしてから、LCDを初期化する。**初期化のcommandは共有のSCLK／MOSIへ流れる。
-    let lines = match BusLines::new(lcd_cs, touch_cs, rst) {
-        Ok(lines) => lines,
-        Err(err) => {
-            log::error!("touch_lcd_bus_lines_failed error={err}");
-            return None;
-        }
-    };
-    let touch_cs = ChipSelect::Shared(lines.clone());
-    let sampler = match TouchSampler::with_shared_bus(Rc::clone(&bus), touch_cs, touch_irq, now_ms)
-    {
-        Ok(sampler) => sampler,
-        Err(err) => {
-            log::error!("touch_driver_new_failed error={err}");
-            return None;
-        }
-    };
-    let lcd = match Ili9341::with_shared_bus(bus, lines, dc, bl) {
-        Ok(lcd) => lcd,
-        Err(err) => {
-            log::error!("display_driver_new_failed error={err}");
-            return None;
-        }
-    };
-    let lcd = init_lcd(lcd)?;
-    log::info!(
-        "touch_lcd_started lcd_clock_hz={} touch_clock_hz={} band_rows={} stripes_per_window={} poll_interval_ms={}",
-        display::SPI_CLOCK_HZ,
-        touch::SPI_CLOCK_HZ,
-        touch_lcd::BAND_ROWS,
-        touch_lcd::WINDOW_STRIPES,
-        touch::POLL_INTERVAL_MS
-    );
-    Some(TouchLcd::new(lcd, sampler))
-}
-
-/// `touch-sample-14`付きbuildで、`TOUCH-01`（XPT2046）の読み出しを始める。**この段では何も送らない**（最初の転送は`TouchSampler::poll`）。
-///
-/// pinは`docs/hardware/gpio-assignment.md`の`信号inventory`に従う（`LCD-SCLK`=18、`LCD-MOSI`=23、`LCD-MISO`=19、`TOUCH-CS`=21、
-/// `TOUCH-IRQ`=34、`LCD-CS`=22。`LCD-CS`はHighに固定してLCDを選択させない）。失敗してもpanicせず、`log::error!`へ出して`None`を返す。
-#[cfg(feature = "touch-sample-14")]
-#[allow(clippy::too_many_arguments)]
-fn run_touch_sample<SPI: SpiAnyPins + 'static>(
-    spi3: SPI,
-    sclk: impl OutputPin + 'static,
-    mosi: impl OutputPin + 'static,
-    miso: impl InputPin + 'static,
-    touch_cs: impl OutputPin + 'static,
-    touch_irq: impl InputPin + 'static,
-    lcd_cs: impl OutputPin + 'static,
-    now_ms: u64,
-) -> Option<TouchSampler> {
-    match TouchSampler::new(spi3, sclk, mosi, miso, touch_cs, touch_irq, lcd_cs, now_ms) {
-        Ok(sampler) => {
-            log::info!(
-                "touch_sample_started spi_clock_hz={} poll_interval_ms={} window={}",
-                touch::SPI_CLOCK_HZ,
-                touch::POLL_INTERVAL_MS,
-                touch::WINDOW_SAMPLES
-            );
-            Some(sampler)
-        }
-        Err(err) => {
-            log::error!("touch_driver_new_failed error={err}");
-            None
-        }
-    }
 }
 
 /// I2C bring-upが返したdriverで、tap検出を設定して始める（`tap-21`付きbuildだけ。製品buildは`start_product_sensors`）。driverが無い、またはDevice IDが`0xE5`でない（読めなかった場合を含む）ときは、何も書かず`None`を返す。
@@ -1825,37 +1524,11 @@ fn start_product_sensors(
     (tap, Some(EnvReporter::new(bus, ENV_I2C_ADDRESS, now_ms)))
 }
 
-/// `accel-sample-15`付きbuildで、ADXL345のDevice IDが`0xE5`のときだけ連続測定の設定を始める。
-/// 一致しなければ何も書かず、driverを手放す（`start_tap`と同じ形）。**設定の書き込みは`AccelSampler::poll`の最初の周回で行う。**
-#[cfg(feature = "accel-sample-15")]
-fn start_accel_sample(bringup: I2cBringup, now_ms: u64) -> Option<AccelSampler> {
-    if bringup.accel_id != Some(accel::EXPECTED_DEVICE_ID) {
-        let found = bringup
-            .accel_id
-            .map_or_else(|| "none".to_owned(), |raw| format!("0x{raw:02x}"));
-        log::error!(
-            "accel_sample_not_started accel_id={found} expected=0x{:02x}",
-            accel::EXPECTED_DEVICE_ID
-        );
-        return None;
-    }
-    Some(AccelSampler::new(
-        bringup.driver,
-        Adxl345::new(ACCEL_I2C_ADDRESS),
-        now_ms,
-    ))
-}
-
 /// [`run_i2c_bringup`]が返す、I2Cのdriverと、`ACCEL-01`のDevice IDの読み出し結果（読めなければ`None`）。
-#[cfg_attr(
-    not(any(feature = "tap-21", feature = "accel-sample-15", deskcat_product_mode)),
-    allow(dead_code)
-)]
+#[cfg_attr(not(any(feature = "tap-21", deskcat_product_mode)), allow(dead_code))]
 struct I2cBringup {
     driver: I2cDriver<'static>,
     accel_id: Option<u8>,
-    #[cfg(feature = "env-sample-16")]
-    env_id: Result<u8, esp_idf_svc::sys::EspError>,
 }
 
 /// `ACCEL-01`（ADXL345）と`ENV-01`（BME280）のDevice ID／Chip IDを読み、生byteをlogへ出す。
@@ -1944,9 +1617,6 @@ fn run_i2c_bringup(
     let mut i2c = match I2cDriver::new(i2c0, sda, scl, &config) {
         Ok(i2c) => i2c,
         Err(err) => {
-            #[cfg(feature = "env-sample-16")]
-            crate::env_sample::report_bus_init_fault(&err);
-            #[cfg(not(feature = "env-sample-16"))]
             log::error!("i2c_driver_new_failed error={err}");
             return None;
         }
@@ -1966,20 +1636,15 @@ fn run_i2c_bringup(
     service_bringup_step(health, "accel_device_id");
 
     let env = Bme280::new(ENV_I2C_ADDRESS);
-    let env_id = env.read_chip_id(&mut i2c);
-    match &env_id {
+    match env.read_chip_id(&mut i2c) {
         Ok(raw) => log::info!("env_chip_id raw=0x{raw:02x}"),
         Err(err) => log::error!("env_chip_id_read_failed error={err}"),
     }
-    #[cfg(not(feature = "env-sample-16"))]
-    let _ = env_id;
     service_bringup_step(health, "env_chip_id");
     // 製品buildと`tap-21`付きbuildは、Device IDが一致したとき、このdriverでtap検出を続ける（`crate::tap`）。一致しないとき、`tap-21`付きbuildは呼び出し側が手放し、製品buildは`ENV-01`の周期測定が持ち続ける。
     Some(I2cBringup {
         driver: i2c,
         accel_id,
-        #[cfg(feature = "env-sample-16")]
-        env_id,
     })
 }
 
