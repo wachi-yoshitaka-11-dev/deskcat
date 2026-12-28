@@ -18,8 +18,6 @@ deskcat-core = { path = "../../crates/deskcat-core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ureq = { version = "=3.4.3", default-features = false, features = ["json", "native-tls"] }
-# `config`（型付き設定のparseと検証）のTOML parseに使う。
-toml = { workspace = true }
 # **facadeだけに依存する。**loggerの実装はbinary（`src/main.rs`）が選ぶ。
 # libraryが出力先を決めると呼び出し側が制御できない。
 # `tracing`は採らない。`serial`は同期I/Oでasync runtimeもspanの入れ子も持たず、

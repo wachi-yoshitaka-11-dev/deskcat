@@ -72,7 +72,7 @@ pub enum IoDisposition {
     ///
     /// 切断として扱わない。上位のACK timeout（`PROTO-TBD-004`）と混ぜない。
     TimedOut,
-    /// linkが切れた。再接続の対象である。
+    /// linkが切れた。
     Disconnected,
     /// 設定または権限の誤りであり、再接続では直らない。
     Fatal,

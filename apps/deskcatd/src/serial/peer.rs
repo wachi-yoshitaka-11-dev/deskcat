@@ -16,7 +16,7 @@
 use core::time::Duration;
 use std::collections::HashMap;
 
-use deskcat_core::protocol::{Ack, AckStatus, Boot, ErrorCode, Frame, Message, Status};
+use deskcat_core::protocol::{Ack, AckStatus, Boot, ErrorCode, Message, Status};
 
 use crate::serial::config::RetryPolicy;
 
@@ -190,8 +190,7 @@ pub struct PeerSession {
     esp32_sid: Option<u32>,
     /// Piが送った、応答待ちの要求。`session.send`で割り当てた`id`をkeyにする。
     ///
-    /// **容量の上限を持たない。**ACKが返る、[`Self::poll_outstanding`]が取り下げる、
-    /// [`Self::forget_sent`]を呼ぶ、のいずれかで抜けるまで残る。上限が無い代わり、呼び出し側が
+    /// **容量の上限を持たない。**ACKが返るか、[`Self::poll_outstanding`]が取り下げるまで残る。上限が無い代わり、呼び出し側が
     /// [`Self::poll_outstanding`]を一定間隔で呼び続けることに頼っている。
     outstanding: HashMap<u32, OutstandingEntry>,
     /// Piの`hello`の`ok`のACKの後の`get_status`（仕様の「ESP32が再起動した場合」の手順4）を、まだenqueueできていないか。
@@ -348,14 +347,6 @@ impl PeerSession {
     #[must_use]
     pub const fn status_sync_pending(&self) -> bool {
         self.status_sync_pending
-    }
-
-    /// 応答待ちの要求を1件取り下げる。記録していない`id`なら`None`を返す。
-    ///
-    /// **ACK timeoutに基づく自動的な取り下げは[`Self::poll_outstanding`]が行う。**
-    /// こちらは呼び出し側が別の理由で明示的に取り下げるためにある。
-    pub fn forget_sent(&mut self, id: u32) -> Option<OutstandingKind> {
-        self.outstanding.remove(&id).map(|entry| entry.kind)
     }
 
     /// ACK timeoutを超えた応答待ちの要求を判定する。
@@ -554,14 +545,6 @@ impl PeerSession {
     pub fn accept_event(&mut self, envelope_sid: u32) -> Result<(), PeerRejection> {
         self.check_current(envelope_sid)
             .inspect_err(|rejection| self.count_rejection(*rejection))
-    }
-
-    /// 復元した[`Frame`]の送信元`sid`が、覚えたESP32の`sid`と一致するか。
-    ///
-    /// 判定だけを行い、計数しない。ESP32→Piのeventの判定と計数は[`Self::accept_event`]が行う。
-    #[must_use]
-    pub fn is_current_session(&self, frame: &Frame) -> bool {
-        self.esp32_sid == Some(frame.envelope.sid)
     }
 }
 

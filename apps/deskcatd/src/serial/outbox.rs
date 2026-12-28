@@ -126,12 +126,6 @@ impl Outbox {
         self.dropped
     }
 
-    /// 先頭messageの書き出し済みbyte数。
-    #[must_use]
-    pub const fn partial_write_len(&self) -> usize {
-        self.written
-    }
-
     /// 保留分をすべて捨て、捨てた件数を返す。
     ///
     /// 切断時に使う。再接続後に古いmessageを送り直すと、相手から見て新しい
@@ -193,11 +187,9 @@ mod tests {
 
         outbox.advance(2);
         assert_eq!(outbox.peek(), Some(&b"llo"[..]));
-        assert_eq!(outbox.partial_write_len(), 2);
 
         outbox.advance(3);
         assert!(outbox.is_empty(), "書き切ったらqueueから外れる");
-        assert_eq!(outbox.partial_write_len(), 0);
     }
 
     /// 切断による破棄は、溢れによるdropとは別に数える。
