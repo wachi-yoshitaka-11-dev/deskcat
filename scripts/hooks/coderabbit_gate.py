@@ -419,48 +419,12 @@ def _target(subcommand, args, global_repo, deadline):
         ) from error
 
 
-def _commit_coderabbit(repo, sha, deadline):
-    """commit 1つのCodeRabbitの記録を`[{"completed", "pending", "text"}]`で返す。"""
-    runs = json.loads(guard._gh_json([
-        "api", f"repos/{repo}/commits/{sha}/check-runs?per_page=100",
-    ], deadline)).get("check_runs", [])
-    runs = [run for run in runs if run.get("name") == guard.CODERABBIT_CHECK_NAME]
-    if runs:
-        return [
-            {
-                "completed": guard._run_review_completed(run),
-                "pending": run.get("status") != "completed",
-                "text": " ".join(
-                    ((run.get("output") or {}).get("title") or "",
-                     (run.get("output") or {}).get("summary") or "")
-                ).lower(),
-            }
-            for run in runs
-        ]
-    statuses = json.loads(guard._gh_json([
-        "api", f"repos/{repo}/commits/{sha}/statuses?per_page=100",
-    ], deadline))
-    # statusは履歴を全件、新しい順に返す。**進行中は最新の1件だけで見る**
-    # （`Review in progress`の後に`Review rate limited`で止まった記録がある）。
-    statuses = [
-        item for item in statuses if item.get("context") == guard.CODERABBIT_CHECK_NAME
-    ]
-    return [
-        {
-            "completed": item.get("state") == "success"
-            and (item.get("description") or "").startswith(guard.REVIEW_COMPLETED_TEXT),
-            "pending": index == 0 and item.get("state") == "pending",
-            "text": (item.get("description") or "").lower(),
-        }
-        for index, item in enumerate(statuses)
-    ]
-
-
 def _review_state(repo, number, deadline):
     """PRのCodeRabbitの状態を返す。`"ran"`／`"pending"`／`"retryable"`／`"none"`／`"unknown"`。
 
     **どのcommitで完走していてもranである。**対応commitのheadは`Review skipped`になる。
-    `"none"`は、記録が無いか`Review skipped`だけのとき。知らない文言は推測せず`"unknown"`にする。
+    `"none"`は、記録が無いか`Review skipped`だけのとき。知らない文言と、PRの番号を読めない完走は、
+    推測せず`"unknown"`にする。別のPRの記録は数えない（`guard._coderabbit_records`）。
     読めなければ`Undetermined`。
     """
     try:
@@ -472,12 +436,12 @@ def _review_state(repo, number, deadline):
         pool = ThreadPoolExecutor(max_workers=guard.COMMIT_CHECK_WORKERS)
         try:
             futures = [
-                pool.submit(_commit_coderabbit, repo, sha, deadline) for sha in shas
+                pool.submit(guard._coderabbit_records, repo, number, sha, deadline) for sha in shas
             ]
             for future in as_completed(
                 futures, timeout=max(0, deadline - time.monotonic())
             ):
-                records.extend(future.result())
+                records.extend(future.result()[0])
         finally:
             # 走っているworkerは同じ期限で終わる。待たずに抜けると時間切れで判定が捨てられる。
             pool.shutdown(wait=True, cancel_futures=True)
@@ -490,6 +454,8 @@ def _review_state(repo, number, deadline):
         return "ran"
     if any(record["pending"] for record in records):
         return "pending"
+    if any(record["completed"] is None for record in records):
+        return "unknown"
     if any(word in record["text"] for record in records for word in RETRYABLE_TEXTS):
         return "retryable"
     if not shas or any(SKIPPED_TEXT not in record["text"] for record in records):
@@ -609,7 +575,7 @@ def _check_full_review(subcommand, args, global_repo, command):
         " 直前のcheckは枠切れかlock lossで、再依頼の条件に当たりうる。"
         " 間隔（全PRの最新投稿から1時間以上）と投稿直前の再確認を満たすか確かめる。"
         if state == "retryable"
-        else " CodeRabbitのcheckに知らない文言がある。" if state == "unknown"
+        else " CodeRabbitのcheckに、知らない文言か、PRの番号を読めない完走がある。" if state == "unknown"
         else " このPRではreviewがまだ走っていない。"
         " 慎重に扱うpathに触れるPRへの初めての依頼は、直近1時間に`@coderabbitai`の投稿が無く、本文に「非公開」が無ければ、"
         f"`gh pr comment <番号> --repo {guard.REPOSITORY} --body '{FIRST_REQUEST}'`だけの1つのcommandなら、確認は出ない。"

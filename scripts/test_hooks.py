@@ -155,7 +155,9 @@ elif args[0] == "api":
     elif "/check-runs" in path:
         time.sleep(fixture.get("sleep_commits", 0))
         sha = path.split("/commits/")[1].split("/")[0]
-        print(json.dumps({{"check_runs": fixture["commits"][sha].get("check_runs", [])}}))
+        # GitHub と同じく、`filter=all`が無ければ最新の1件だけを返す。fixture は新しい順に並べる。
+        runs = fixture["commits"][sha].get("check_runs", [])
+        print(json.dumps({{"check_runs": runs if "filter=all" in path else runs[:1]}}))
     elif "/statuses" in path:
         time.sleep(fixture.get("sleep_commits", 0))
         sha = path.split("/commits/")[1].split("/")[0]
@@ -1305,13 +1307,20 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
 
     MERGE = f"gh pr merge 7 {PIN} --squash --subject s --body-file {{body}}"
     DONE = {"name": "CodeRabbit", "status": "completed", "conclusion": "success",
-            "output": {"title": "Finished", "summary": "Result: Success - Review completed"}}
+            "output": {"title": "Finished", "summary": "Result: Success - Review completed\n"
+                       "CodeRabbit Review: [Open](https://app.coderabbit.ai/change-stack/o/r/pull/7?scope=x)"}}
     SKIPPED = {"name": "CodeRabbit", "status": "completed", "conclusion": "skipped",
                "output": {"title": "Review skipped", "summary": "Result: Skipped - Review skipped"}}
     LIMITED = {"name": "CodeRabbit", "status": "completed", "conclusion": "success",
                "output": {"title": "Review rate limited", "summary": "Rate limited"}}
     PENDING = {"name": "CodeRabbit", "status": "in_progress", "conclusion": None,
                "output": {"title": "Review in progress", "summary": ""}}
+    @staticmethod
+    def numbered(run, link):
+        """check-runのsummaryのlinkを`link`にした写しを返す。空ならlinkを持たない。"""
+        summary = run["output"]["summary"].split("\n")[0]
+        return {**run, "output": {**run["output"], "summary": f"{summary}\n{link}"}}
+
     # CodeRabbit の検査だけが出す、確認できないときの理由の文（範囲の検査とは区別できる）。
     UNVERIFIABLE = "CodeRabbitのreviewを要する変更かを確認できなかった"
 
@@ -1439,6 +1448,19 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             self._pr(["firmware/esp32/src/a.rs"], a=[self.SKIPPED],
                      b=[self.DONE], c=[self.SKIPPED])
         )
+
+    def test_completed_review_is_matched_by_pull_request_number(self):
+        """完走は、summaryの番号がこのPRの物だけを数える。"""
+        target = ["firmware/esp32/src/a.rs"]
+        for link in ("/o/r/pull/8?scope=x", "/o/r/pull/77", "/o/r/pull/70?scope=x"):
+            with self.subTest(link=link):
+                other = self.numbered(self.DONE, link)
+                self.assertDenied(self._pr(target, a=[other]), "このPRのCodeRabbitの記録なし")
+                self.assertDenied(self._pr(target, a=[other], b=[self.SKIPPED]), "完走していない", "Review skipped")
+                self.assertAllowed(self._pr(target, a=[self.DONE, other], b=[self.SKIPPED]))
+                self.assertAllowed(self._pr(target, a=[self.numbered(self.SKIPPED, link), self.DONE]))
+                self.assertAllowed(self._pr(target, a=[other], b=[self.DONE], c=[self.SKIPPED]))
+        self.assertDenied(self._pr(target, a=[self.numbered(self.DONE, "")], b=[self.SKIPPED]), "番号をsummaryから読めない")
 
     def test_legacy_commit_status_counts_as_completed(self):
         fixture = {"files": ["docs/protocol/esp32-pi-protocol.md"], "commits": {
@@ -3975,6 +3997,26 @@ class CodeRabbitGateTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertDecision("deny", command, fixture, contains="投げ直さない")
+
+    def test_reviews_are_matched_by_pull_request_number(self):
+        """完走・進行中・枠切れは、summaryの番号がこのPRの物だけを数える。番号を読めない完走は人へ確認する。"""
+        numbered = CodeRabbitReviewMergeGateTests.numbered
+        for run in (self.DONE, self.PENDING, self.LIMITED):
+            other, own = numbered(run, "/o/r/pull/77?scope=x"), numbered(run, "/o/r/pull/7?scope=x")
+            with self.subTest(title=run["output"]["title"]):
+                output = self._state(self.FIRST, self._first(commits={
+                    "a": {"check_runs": [other]}, "b": {"check_runs": [self.SKIPPED]}}))["hookSpecificOutput"]
+                self.assertNotIn("permissionDecision", output)
+                self.assertDecision("ask" if run is self.LIMITED else "deny", self.FIRST, self._first((other, own)))
+        # 同じcommitでは、完走の全部と、最新の1件を数える。
+        later = numbered(self.SKIPPED, "/o/r/pull/77?scope=x")
+        for expected, runs in (("deny", (later, self.DONE)), ("deny", (later, self.PENDING)), ("deny", (self.SKIPPED, self.DONE)),
+                               ("ask", (self.LIMITED, self.PENDING)), ("deny", (self.PENDING, self.LIMITED)),
+                               ("deny", ({**self.SKIPPED, "id": 1}, {**self.PENDING, "id": 2}))):
+            self.assertDecision(expected, self.FIRST, self._first(runs))
+        for runs in ((numbered(self.DONE, ""),), (numbered(self.DONE, ""), self.LIMITED, self.SKIPPED)):
+            self.assertDecision("ask", self.FIRST, self._first(runs), contains="番号を読めない完走")
+        self.assertDecision("deny", self.FIRST, self._first((numbered(self.DONE, ""), self.DONE)))
 
     def test_full_review_while_a_review_is_in_progress_is_denied(self):
         fixture = {"commits": {"a": {"check_runs": [self.PENDING]}}}
