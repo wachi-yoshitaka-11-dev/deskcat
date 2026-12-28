@@ -1198,132 +1198,6 @@ mod peer_protocol {
         session
     }
 
-    /// `boot`を受信するとESP32の`sid`を覚える。`boot`には応答しない。
-    #[test]
-    fn a_boot_over_the_wire_establishes_the_esp32_sid() {
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-        let line = boot_line(ESP32_SID, 1);
-        let line_len = line.len();
-        let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
-        let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-
-        let mut peer = PeerSession::new();
-        let Message::Boot(boot) = frame.message else {
-            panic!("Bootを期待した");
-        };
-        let outcome = peer.handle_boot(frame.envelope.sid, boot);
-        assert!(matches!(
-            outcome,
-            BootOutcome::Established { sid: ESP32_SID, .. }
-        ));
-        assert_eq!(peer.esp32_sid(), Some(ESP32_SID));
-    }
-
-    /// `ping`への応答（ACK）を、Piが送った要求と相関できる。
-    #[test]
-    fn pings_ack_is_correlated_with_the_outstanding_request() {
-        let mut peer = PeerSession::new();
-        let _ = peer.handle_boot(ESP32_SID, boot_payload());
-
-        let mut pi = connected_session_with_sid(PI_SID);
-        let id = pi.send(Message::Ping, 500).expect("queueへ入る");
-        let _ = peer.note_sent(id, Message::Ping, 500);
-
-        let ack = Ack {
-            reply_sid: PI_SID,
-            reply_to: id,
-            status: AckStatus::Ok,
-            code: None,
-            detail: None,
-        };
-        let line = ack_line(ESP32_SID, 2, ack);
-        let line_len = line.len();
-        let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-        let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-
-        let Message::Ack(ack) = frame.message else {
-            panic!("Ackを期待した");
-        };
-        let correlated = peer
-            .correlate_ack(frame.envelope.sid, PI_SID, ack)
-            .expect("相関が取れる");
-        assert_eq!(correlated.request, OutstandingKind::Ping);
-    }
-
-    /// `get_status`への応答（ACK＋`status`）を相関し、`status`を受理できる。
-    #[test]
-    fn get_status_ack_and_status_are_accepted_for_the_current_session() {
-        let mut peer = PeerSession::new();
-        let _ = peer.handle_boot(ESP32_SID, boot_payload());
-
-        let mut pi = connected_session_with_sid(PI_SID);
-        let id = pi.send(Message::GetStatus, 500).expect("queueへ入る");
-        let _ = peer.note_sent(id, Message::GetStatus, 500);
-
-        let ack = Ack {
-            reply_sid: PI_SID,
-            reply_to: id,
-            status: AckStatus::Ok,
-            code: None,
-            detail: None,
-        };
-        let ack_line_text = ack_line(ESP32_SID, 2, ack);
-        let ack_line_len = ack_line_text.len();
-        let status_line_text = status_line(ESP32_SID, 3);
-        let status_line_len = status_line_text.len();
-        let mut sim = Sim::with_reads(vec![
-            Ok(ack_line_text.into_bytes()),
-            Ok(status_line_text.into_bytes()),
-        ]);
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-
-        let ack_frame = recv_one_frame(&mut esp32_in, &mut sim, ack_line_len);
-        let Message::Ack(ack) = ack_frame.message else {
-            panic!("Ackを期待した");
-        };
-        assert_eq!(
-            peer.correlate_ack(ack_frame.envelope.sid, PI_SID, ack)
-                .expect("相関が取れる")
-                .request,
-            OutstandingKind::GetStatus
-        );
-
-        let status_frame = recv_one_frame(&mut esp32_in, &mut sim, status_line_len);
-        let Message::Status(status) = status_frame.message else {
-            panic!("Statusを期待した");
-        };
-        assert!(
-            peer.accept_status(status_frame.envelope.sid, *status)
-                .is_ok(),
-            "現在sessionからのstatusは受理する"
-        );
-    }
-
-    /// 覚えたESP32の`sid`と違う`sid`の`boot`は、ESP32の再起動として報告する。
-    #[test]
-    fn a_boot_from_another_esp32_sid_reports_a_reboot() {
-        let mut peer = PeerSession::new();
-        let _ = peer.handle_boot(ESP32_SID, boot_payload());
-
-        let mut esp32_in = connected_session_with_sid(ESP32_SID + 1);
-        let line = boot_line(ESP32_SID + 1, 1);
-        let line_len = line.len();
-        let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
-        let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-        let Message::Boot(boot) = frame.message else {
-            panic!("Bootを期待した");
-        };
-
-        assert_eq!(
-            peer.handle_boot(frame.envelope.sid, boot),
-            BootOutcome::Rebooted {
-                previous: ESP32_SID,
-                sid: ESP32_SID + 1
-            }
-        );
-    }
-
     /// 現在のESP32 sessionを確立していないうちに届いたACKは、
     /// Piの要求と相関しないため遮蔽する（`stale_session`の遮蔽と同じ考え方）。
     #[test]
@@ -1455,19 +1329,6 @@ mod peer_protocol {
             Message::GetStatus,
             "get_statusが実際に出た"
         );
-    }
-
-    /// 覚えた`sid`と同じ`boot`では何も送らない（`BootOutcome::Known`）。
-    #[test]
-    fn a_boot_with_the_known_sid_does_not_resend_get_status() {
-        let mut peer = PeerSession::new();
-        let mut pi = connected_session_with_sid(PI_SID);
-        let _ = establish(&mut pi, &mut peer, ESP32_SID, 500);
-
-        let outcome = handle_boot(&mut peer, ESP32_SID, boot_payload());
-        assert_eq!(outcome, BootOutcome::Known);
-        assert!(drain_sent(&mut pi).is_empty(), "get_statusは増えない");
-        assert_eq!(peer.outstanding_len(), 1, "追跡している要求は増えていない");
     }
 
     /// retryで同じidを使用する。
@@ -1762,6 +1623,7 @@ mod peer_protocol {
             let received = receive(&mut pi, &mut peer, &boot_line(ESP32_SID, 1), now);
             assert_eq!(received, Received::Boot(BootOutcome::Known));
             assert!(drain_sent(&mut pi).is_empty(), "何も送らない");
+            assert_eq!(peer.outstanding_len(), 1, "追跡している要求は増えていない");
         }
         assert_eq!(peer.counters().session_switches, 1);
     }
