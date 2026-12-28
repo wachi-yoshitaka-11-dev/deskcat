@@ -389,7 +389,8 @@ def heading_anchor(heading):
 
 
 def secret_like(content):
-    return SECRET_RE.search(content) is not None
+    # `^`は`\n`の後ろにしか当たらないので、行の区切りをそろえてから見る。
+    return SECRET_RE.search("\n".join(content.splitlines())) is not None
 
 
 def personal_path(content):
