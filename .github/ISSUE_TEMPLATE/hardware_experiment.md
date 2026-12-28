@@ -19,7 +19,7 @@ assignees: ""
 
 ## 試験の条件
 
-<!-- 部品、配線、電源と電流制限、firmwareのcommitとfeature、測定器を書く。 -->
+<!-- 部品、配線、電源と電流制限、firmwareのcommitとfeature、測定器、手順を書く。結果はコメントに書く。 -->
 
 ## 受け入れ条件
 
