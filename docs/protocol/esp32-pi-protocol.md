@@ -101,7 +101,7 @@ Piは次に従う。
 
 - **`hello`に対して`stale_session`を受けたら、processを終える。**直前の1件の`sid`との衝突である。
 - **通常commandが`stale_session`で拒否されたときも、processを終える。**ESP32がPiの`sid`を知らないという意味である。同じ`sid`で`hello`を送り直さない。
-- `hello`が無応答の場合と、`rate_limited`で拒否された場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`。`rate_limited`の後のcooldownも同じ長さ）とし、回数の上限は合わせて3回とする（`HELLO_RETRY_LIMIT`）。使い切ったら、processを終える。
+- `hello`が無応答の場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`）とし、回数の上限は3回とする（`HELLO_RETRY_LIMIT`）。使い切ったら、processを終える。
 - **「運用者の明示的なsession reset」とは、外部からの操作による次のいずれかを指す。**(1) processを再起動する。(2) processを動かしたまま、`id`を初期値へ戻し、新しい`sid`を選び、`hello`で§5.1の遷移確定まで完了させる。**(2)を自動化してはならない。**`apps/deskcatd`は(1)だけを使う。
 
 終えたprocessはsupervisorが起動し直す（§10.2）。上限は、理由を問わず300秒に30回とする（`deploy/systemd/deskcatd.service`の`StartLimitBurst`）。この回数に達しないときの首の扱いは、§5.1の手順3による。
@@ -203,8 +203,8 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 | 拒否code | 送信側の動作 |
 |---|---|
-| `invalid_payload`、`unsupported_version` | **終端。**再送で直らない。`hello`の送出を止める。同じ`sid`のままcommandを送らない |
-| `rate_limited`、`stale_session` | §3.1に従う |
+| `stale_session`以外 | **終端。**再送せず、processを終える（§10.1の終了code）。同じ`sid`のままcommandを送らない |
+| `stale_session` | §3.1に従う |
 
 **sessionを確立しないままmotion commandを送らない。**
 
@@ -316,7 +316,7 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | `busy` | 初期化済みのresourceが塞がっている。停止後の首を除き、待てば受け付けられる |
 | `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、§5.3の(a)の`hardware_unavailable`の行に当たる間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
 | `duplicate_expired` | duplicateを安全に再実行できない（§9） |
-| `rate_limited` | 今は返すものが無い。`hello`が受けたときの扱いは§3.1 |
+| `rate_limited` | 今は返すものが無い |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
 
 ### 単一lineの検証で決まるcodeの対応付け
@@ -430,7 +430,7 @@ Piがserial portを開き、新しい`sid`で`hello`を送信する。ESP32の�
 | Schema | envelope、type固有payload、上限の境界、未知version／type | 共有fixture |
 | Framing／parse | 分割受信、CRLF、invalid UTF-8／JSON、line長境界 | 共有fixture |
 | Session判定 | 遷移の成否、`stale_session`、再送、衝突、process終了、最大の`id`、方向が逆のmessage | 各側のtest。Pi側は`apps/deskcatd/src/serial/`のunit testと`apps/deskcatd/tests/`、ESP32側は`crates/deskcat-core/tests/`の`protocol_pi_session.rs`・`safety_dedup.rs`・`safety_dispatch.rs`・`safety_new_session.rs` |
-| 再送のbudget | `hello`の再送回数の上限とcooldown | Pi側の`apps/deskcatd/tests/daemon.rs` |
+| 再送のbudget | `hello`の再送回数の上限 | Pi側の`apps/deskcatd/tests/daemon.rs` |
 
 type固有payloadの値について、共有fixtureが固定するのは§8の手順7で受理・拒否する範囲である。手順7が持たない上限（§5.2の`transition_ms`、§5.4の`duration_ms`と、行数またはlayout処理量）は手順10の処理で適用する。
 
@@ -464,7 +464,9 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 
 `PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。方式は設計の判断で、EXP-066は`ping`の間隔とloss timeoutの根拠である。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
 
-`PROTO-TBD-011`・`012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：§3.1に、今の値のまま決めた。設計の判断で、専用の試験はしない。無応答での再送と起動し直しの上限には、EXP-024（`deploy/README.md`）でPi実機が達した。`rate_limited`の経路は実機で確かめていない。
+`PROTO-TBD-011`・`012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：§3.1に、今の値のまま決めた。設計の判断で、専用の試験はしない。無応答での再送と起動し直しの上限には、EXP-024（`deploy/README.md`）でPi実機が達した。
+
+`PROTO-TBD-012`の一部（2026-12-28、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：返すものが無いので、`rate_limited`の後の`hello`の再送をやめた。
 
 ### Draft schemaの互換性
 

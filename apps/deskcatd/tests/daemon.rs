@@ -12,8 +12,8 @@ use deskcat_core::protocol::{
     decode_line, encode_line, limits,
 };
 use deskcatd::daemon::{
-    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
-    Identity, PING_INTERVAL_MS, STATUS_RETRY_LIMIT, Step,
+    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, Identity, PING_INTERVAL_MS,
+    STATUS_RETRY_LIMIT, Step,
 };
 use deskcatd::domain::{
     Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
@@ -817,10 +817,11 @@ fn hello_pending_after_boot() -> (Daemon, Fake, u32) {
     (d, t, hello)
 }
 
-/// `hello`が終端として終了する拒否code（`stale_session`と`rate_limited`を除く9つ）。
-const HELLO_FATAL_CODES: [ErrorCode; 9] = [
+/// `hello`が終端として終了する拒否code（`stale_session`を除く10）。
+const HELLO_FATAL_CODES: [ErrorCode; 10] = [
     ErrorCode::InvalidPayload,
     ErrorCode::Busy,
+    ErrorCode::RateLimited,
     ErrorCode::DuplicateExpired,
     ErrorCode::UnsupportedVersion,
     ErrorCode::UnknownType,
@@ -831,16 +832,15 @@ const HELLO_FATAL_CODES: [ErrorCode; 9] = [
 ];
 
 #[test]
-fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
+fn cell_hello_without_an_ack_is_resent_with_the_same_id_and_then_accepted() {
     let (mut d, mut t, hello) = hello_pending_after_boot();
     let _ = t.sent();
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 2);
     assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
     assert!(
         t.sent()
             .iter()
             .all(|f| !matches!(f.message, Message::Hello(_))),
-        "cooldownの間は再送しない"
+        "ACK timeoutまでは再送しない"
     );
     assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
     let resent: Vec<_> = t
@@ -855,35 +855,13 @@ fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
     // 受理されれば、続ける（`get_status`はこのACKを相関したときに送る）。
     t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 3);
     assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
+    assert_eq!(run(&mut d, &mut t, 1_400), Step::Continue);
     assert!(
         t.sent()
             .iter()
             .all(|f| !matches!(f.message, Message::Hello(_))),
         "受理の後にhelloを送らない"
     );
-}
-
-#[test]
-fn cell_hello_rate_limited_budget_is_finite() {
-    let (mut d, mut t, hello) = hello_pending_after_boot();
-    let mut now = 0;
-    for round in 0..HELLO_RETRY_LIMIT {
-        t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 10 + round);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        assert!(
-            t.sent()
-                .iter()
-                .any(|f| matches!(f.message, Message::Hello(_))),
-            "{round}回目の再送"
-        );
-    }
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 99);
-    let step = run(&mut d, &mut t, now + 1);
-    assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
-    assert_eq!(step_code(step), EXIT_SESSION_REDO);
 }
 
 #[test]
@@ -1119,11 +1097,7 @@ fn a_silent_hello_after_the_boot_ends_with_the_retry_budget_and_never_sends_a_ne
     }
     assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
     assert_eq!(step_code(step), EXIT_SESSION_REDO);
-    assert_eq!(
-        seen.len(),
-        usize::try_from(HELLO_RETRY_LIMIT).expect("小さい"),
-        "予算の分だけ再送する"
-    );
+    assert_eq!(seen.len(), 3, "予算の分だけ再送する");
     assert!(
         seen.iter().all(|id| *id == hello),
         "新しいidは出ない: {seen:?}"
@@ -1150,10 +1124,7 @@ fn an_unanswered_startup_hello_is_resent_with_the_same_id_then_asks_for_a_restar
         }
     }
     assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
-    assert_eq!(
-        seen.len(),
-        usize::try_from(HELLO_RETRY_LIMIT).expect("小さい")
-    );
+    assert_eq!(seen.len(), 3);
     assert!(seen.iter().all(|id| *id == hello));
 }
 

@@ -1379,8 +1379,7 @@ mod peer_protocol {
         );
     }
 
-    /// `rejected`の`hello`のACKでは、ESP32の`sid`を覚えても`get_status`を送らない
-    /// （`rate_limited`なら、同じ`(sid, id)`の再送を待つ）。
+    /// `rejected`の`hello`のACKでは、ESP32の`sid`を覚えても`get_status`を送らない。
     #[test]
     fn a_rejected_hello_ack_does_not_send_get_status() {
         let mut peer = PeerSession::new();
@@ -1390,7 +1389,7 @@ mod peer_protocol {
             reply_sid: PI_SID,
             reply_to: hello_id,
             status: AckStatus::Rejected,
-            code: Some(ErrorCode::RateLimited),
+            code: Some(ErrorCode::InvalidPayload),
             detail: None,
         };
 
