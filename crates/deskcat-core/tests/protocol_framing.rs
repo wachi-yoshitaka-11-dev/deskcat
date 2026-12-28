@@ -5,7 +5,7 @@
 //! 同じfileで検証できるようにするためである。
 //!
 //! **各caseは複数の切り方で回す。**期待する結果はchunkの切り方に依存しない、というのが
-//! この群の中心的な不変条件である（受け入れ条件「任意位置で分割したmessageをparseできる」）。
+//! この群の中心的な不変条件である。
 
 use deskcat_core::protocol::{Cause, LineReceiver, Outcome, Rejection, limits};
 use serde::Deserialize;

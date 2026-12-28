@@ -49,7 +49,7 @@ pub struct Reading {
 
 /// rawを電圧（mV）にする。`convert`はESP-IDFの換算で、失敗したら`None`を返す。
 ///
-/// raw 2880以上では`convert`の値を使わず、低い側の2点を通る直線を延ばす。正しい表との差は、raw 2944〜3136で
+/// [`TABLE_FROM_RAW`]以上では`convert`の値を使わず、低い側の2点を通る直線を延ばす。正しい表との差は、raw 2944〜3136で
 /// −18〜＋84 mV、4095で＋82 mV以上（基準1000〜1200 mVの計算）。目盛りの端は3.1 V以上になり、合格の幅に入らない。
 pub fn millivolts(raw: u16, convert: impl Fn(u16) -> Option<u16>) -> Option<u16> {
     if raw < TABLE_FROM_RAW {

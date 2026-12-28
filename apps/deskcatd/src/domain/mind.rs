@@ -80,10 +80,8 @@ impl Reaction {
 /// 時間に関する値。ハードウェアの値ではなく、表示と反応の振る舞いを決める値である。
 ///
 /// **`same_kind_cooldown_ms`は[`MotionIntent::Sway`]を出す頻度も決める。**撫でが続くと、
-/// 最短でこの間隔ごとに`Sway`を1回出す。それでも現時点で安全要件の5項目
-/// （docs/governance/hardware-safety-policy.md）に効かないのは、`deskcatd`が
-/// `PROTO-TBD-008`の決定まで`play_motion`を送らないと決めたためである。
-/// **`play_motion`を送り始める時点で、この判定をやり直す。**
+/// 最短でこの間隔ごとに`Sway`を1回出す。今は`play_motion`を送らないので、この値で首は動かない。
+/// 送り始める前の条件は、`motion.rs`の「値を入れる前に」が持つ。
 /// それ以外の点では、値が外れても、表情が不自然な長さになるか、反応しすぎる・反応を
 /// 逃すだけである。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

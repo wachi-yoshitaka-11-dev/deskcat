@@ -1,4 +1,4 @@
-//! `ServoRunner`（動かす・休ませる・止める判断）の振る舞い。出力の口は偽物で、中身は本物の`Limiter`である。
+//! `ServoRunner`（動かす・休ませる・止める判断）と、それを進める`ServoControl`の振る舞い。出力の口は偽物で、中身は本物の`Limiter`である。
 //!
 //! 値はこのtestだけの入力であり、`servo-safety-limits.md`の値ではない。正本へ写さない。
 
@@ -2247,7 +2247,7 @@ fn a_failed_stop_is_retried_every_cycle_without_the_main_loop() {
     assert_eq!((port.stops, port.ticks), (7, 1));
 }
 
-/// 見張りへの合図に失敗したときの`halt`は、動作中でも、預かり中でも、休みの間でも、止めて戻さない。失敗した`stop`は次の周から試し直す。
+/// 見張りへの合図に失敗したときの`halt`は、動作中でも、預かり中でも、動いていないときでも、止めて戻さない。失敗した`stop`は次の周から試し直す。
 #[test]
 fn a_halt_is_never_released() {
     for (touch, fail_stops) in [
@@ -2260,7 +2260,7 @@ fn a_halt_is_never_released() {
         port.fail_stops = fail_stops;
         let mut task = Task::ready(&mut port);
         task.main().note_touch(touch, 1100);
-        // 動く、預かる、断られる（休みのまま）の3通り。
+        // 動く、預かる、断られるの3通り。
         assert_eq!(
             task.request(1100).map(|r| r.is_ok()),
             Some(touch != Touch::Unknown)

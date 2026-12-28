@@ -44,7 +44,6 @@ log = "0.4"
 #   呼び出しごとのallocationを持たないことである
 # - build負荷（上の項目とは別に記録する。**これが選定の決め手である**）:
 #   Linuxでの推移依存は`cfg-if`と`libc`の2つだけ。
-#   host の`Cargo.lock`は現在FFI crateを1つも持たない純Rustの木であり、
 #   Pi Zero W（公称512 MB、実測の使用可能memoryは**426 MiB**。
 #   `docs/runbooks/raspberry-pi-development-machine-setup.md`と
 #   `docs/toolchains/verified-commands.md`）へ
@@ -59,11 +58,11 @@ log = "0.4"
 # `SerialPort::pair()`（PTYを使ったtest）と`Settings::as_termios_mut()`（`CLOCAL`）に要る。
 serial2 = { version = "0.2.38", features = ["unix"] }
 
-# errno定数とopenのflagを数値で埋め込まないためだけに使う。`serial2`が既に引いているため
+# errno定数と、openとtermiosのflagを数値で埋め込まないためだけに使う。`serial2`が既に引いているため
 # **build graphは増えない**が、直接使う以上は明示する。
 #
 # - 必要性: 切断時のerrno（`EIO`／`ENXIO`／`ENODEV`）と、portを開くときのflag（`O_NOCTTY`／
-#   `O_NONBLOCK`）を名前で書く。数値で書くと、どのheaderの値なのかがcodeから消える
+#   `O_NONBLOCK`／`CLOCAL`）を名前で書く。数値で書くと、どのheaderの値なのかがcodeから消える
 # - 公式性: https://github.com/rust-lang/libc / https://crates.io/crates/libc。rust-lang organization
 # - 保守状況: rust-lang本体が維持している
 # - target と toolchain: 対象とするunix系を覆う

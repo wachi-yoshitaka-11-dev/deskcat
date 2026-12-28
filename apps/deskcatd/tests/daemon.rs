@@ -1,7 +1,6 @@
 //! `Daemon`のtest。実portは開かず、台本どおりに振る舞うfake transportを注入する。
 //!
-//! ここで閉じるのは、受け入れ条件1のうち**表情と、時間でneutralへ戻ること**である。
-//! 首の動き（`PROTO-TBD-008`）と、Pi実機での確認は閉じない。
+//! Pi実機での動きは、ここでは確かめない。
 
 use std::collections::VecDeque;
 use std::io;
@@ -1445,7 +1444,7 @@ fn the_rest_notice_is_a_bubble_and_the_neck_request_is_only_counted() {
 
 #[test]
 fn without_a_valid_clock_the_companion_does_not_tick() {
-    // `ping`（製品の間隔は1000 ms）はCompanionと関係が無いので止め、何も送らないことだけを見る。
+    // `ping`はCompanionと関係が無いので止め、何も送らないことだけを見る。
     let mut d = daemon()
         .with_ping_interval(None)
         .with_companion(Companion::new(CompanionConfig::MVP, Millis(0)), Some(4_000));

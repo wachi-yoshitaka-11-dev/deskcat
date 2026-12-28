@@ -174,7 +174,7 @@ impl ExpressionSync {
         }
     }
 
-    /// 現在の表示が分からなくなった（session確立のやり直し）。再び`status`を受けるまで送らない。
+    /// 現在の表示が分からなくなった。再び`status`を受けるまで送らない。
     pub fn not_ready(&mut self) {
         self.ready = false;
         self.confirmed = None;

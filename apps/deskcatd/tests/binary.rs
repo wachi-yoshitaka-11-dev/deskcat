@@ -1,7 +1,7 @@
 //! `deskcatd`の実行体を、擬似端末（PTY）につないで確かめる。
 //!
-//! 子processとして実binaryを起動し、PTYのmaster側を偽の`ESP32`にする。確かめるのは、終了コードと、
-//! 出力にある行の有無だけである。**確かめないもの**: 実port、Pi・ESP32の実機、systemd上の起動。
+//! 子processとして実binaryを起動し、PTYのmaster側を偽の`ESP32`にする。確かめるのは、終了コード、
+//! 出力にある行の有無、PTYへ書いたframeである。**確かめないもの**: 実port、Pi・ESP32の実機、systemd上の起動。
 //! Linux専用である（slaveのpathを`/proc/self/fd`から得る）。
 
 #![cfg(target_os = "linux")]
@@ -38,7 +38,7 @@ fn args(port: &str, baud: &str, deadline_ms: &str) -> Vec<String> {
         baud,
         "--startup-deadline-ms",
         deadline_ms,
-        // 22:00〜07:00（JST）はCompanionが寝て、Mindの表情を出さない。実際の時刻に依存させない。
+        // 夜はCompanionが寝て、Mindの表情を出さない。実際の時刻に依存させない。
         "--no-companion",
     ]
     .iter()

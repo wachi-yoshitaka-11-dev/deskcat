@@ -24,8 +24,8 @@
 
 - **fenceの判定は開始文字種・長さを見ない。**4個以上のbacktick fenceの内側に
   3個のbacktick行があると、そこで閉じたと誤認する。GFMの厳密な規則ではない。
-  `validate_doc_links.py`の`markdown_outside_fences`と同じ`_FENCE_RE`を意図して
-  共有しており（このscriptだけを直すと、2つのscriptが別の行をfenceと見なし
+  `lib/publish_guards.py`の`markdown_outside_fences`と同じ`_FENCE_RE`に意図して
+  揃えており（このscriptだけを直すと、2つのscriptが別の行をfenceと見なし
   片方だけがfence内の表を走査する不整合を生む）、現在の追跡下Markdownに
   該当する書き方は無い。
 - **パイプを含まない行は、直前まで表であっても表の終わりとして扱う。**GFMの
@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import publish_guards as guards  # noqa: E402
 
 _DELIMITER_RE = re.compile(r"^:?-+:?$")
-# fence判定はvalidate_doc_links.pyの`markdown_outside_fences`と同じ`_FENCE_RE`に
+# fence判定はlib/publish_guards.pyの`markdown_outside_fences`と同じ`_FENCE_RE`に
 # 揃える。2つのscriptが別の行をfenceと見なすと、片方だけがfence内の表を
 # 走査してしまう。
 _FENCE_RE = re.compile(r"^\s*(?:```|~~~)")

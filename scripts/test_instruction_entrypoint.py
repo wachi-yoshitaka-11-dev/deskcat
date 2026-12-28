@@ -90,7 +90,7 @@ class InstructionEntrypointTests(unittest.TestCase):
         return root
 
     def _remove(self, path):
-        # `.git/objects`はread-onlyで作られるため、素のrmtreeでは消えない。
+        # `.git/objects`はread-onlyで作られるため、Windowsでは素のrmtreeで消えない。
         # 削除の中身はpublish_guardsが持つ。harnessごとに複製しない。
         if not guards.remove_tree(path):
             print(

@@ -86,12 +86,9 @@ pub enum OutstandingAction {
 /// 再送回数を持つ。
 ///
 /// **種別（[`OutstandingKind`]）だけでなく、送信した[`Message`]そのものを保持する。**
-/// `ping`／`get_status`はpayloadを持たないため、種別だけからでも`Message::Ping`
-/// ／`Message::GetStatus`を組み直せてしまう。だが将来`OutstandingKind`へ
-/// payloadを持つ種別（例えばmotion command）が加わったとき、種別からの復元は
+/// payloadを持つ種別（`set_expression`など）では、種別からの復元は
 /// 「元と違うpayloadで静かに再送する」という、気づきにくい壊れ方をする。
-/// 実際に送ったmessageを保持しておけば、この種のkindが増えても再送は
-/// 常に元のmessageのままである。
+/// 実際に送ったmessageを保持しておけば、再送は常に元のmessageのままである。
 #[derive(Debug, Clone)]
 struct OutstandingEntry {
     kind: OutstandingKind,
@@ -106,7 +103,7 @@ struct OutstandingEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PeerRejection {
-    /// ESP32の`sid`をまだ覚えていない間に届いた`status`かevent（仕様の「Error code」、「`hello`」の優先順位4）。
+    /// ESP32の`sid`をまだ覚えていない間に届いた`status`かevent（仕様の「Error code」、「Session切り替えは`hello`だけが起こす」）。
     StaleSession,
     /// 覚えたESP32の`sid`と違う`sid`のmessage。ESP32が再起動したとみなす（仕様の「ESP32が再起動した場合」）。
     /// 呼び出し側はprocessを終える。
@@ -522,7 +519,7 @@ impl PeerSession {
         })
     }
 
-    /// `status`を検査する（仕様の「`hello`」の優先順位・「受信動作」）。ESP32からのeventであり、
+    /// `status`を検査する（仕様の「Session切り替えは`hello`だけが起こす」・「受信動作」）。ESP32からのeventであり、
     /// Piは応答を返さない。
     ///
     /// 受理した`status`が`get_status`への応答として待っていたものかを
@@ -553,7 +550,7 @@ impl PeerSession {
     /// # Errors
     ///
     /// envelopeの`sid`が覚えた`sid`でなければ[`PeerRejection`]を返し、`stale_sessions`へ計上する
-    /// （`check_current`、「`hello`」の優先順位4）。
+    /// （`check_current`）。
     pub fn accept_event(&mut self, envelope_sid: u32) -> Result<(), PeerRejection> {
         self.check_current(envelope_sid)
             .inspect_err(|rejection| self.count_rejection(*rejection))

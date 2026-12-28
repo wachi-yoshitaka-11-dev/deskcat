@@ -86,7 +86,7 @@ pub struct ShakeConfig {
 }
 
 impl ShakeConfig {
-    /// 値が使える形か。`THRESH_ACT`が0でなく、ACTの軸が1つ以上あり、窓が正で、回数が2以上であること。
+    /// 値が使える形か。`THRESH_ACT`が0でなく、ACTの軸が1つ以上あり（`link`ならINACTも同じ）、窓が正で、回数が2以上であること。
     #[must_use]
     pub const fn is_valid(&self) -> bool {
         self.thresh_act != 0
@@ -119,7 +119,7 @@ impl ShakeConfig {
 /// - `EXP-061`は水平のsampleで、立てた姿勢のsampleは無い。製品buildは`DATA_FORMAT`を書かず（10 bit）、`EXP-061`はfull-resである。
 /// - servoの振動での誤検出と、`shaken`がPiへ届くこと。
 ///
-/// **確定させる手段：**servoの振動のsample（#18の段2の後）と、B3を立てた姿勢での実機の静止・置き直し・揺らし。
+/// **確定させる手段：**servoの振動のsampleと、B3を立てた姿勢での実機の静止・置き直し・揺らし。
 pub const SHAKE: Option<ShakeConfig> = Some(ShakeConfig {
     thresh_act: 3,
     act_inact_ctl: 0xEE,

@@ -12,9 +12,8 @@
 //!
 //! # 値の扱い
 //!
-//! [`TouchConfig`]のしきい値・連続sample数・撫での移動量は、**このmoduleは値を持たない。**呼び出し側が渡す。実機のraw sample
-//! （idle時のnoiseと、触れたときの値）を取るまで根拠のある値が無く、仮の値をここへ書くと正本の値に見えるためである
-//! （[AGENTS.md](../../../../AGENTS.md)の推測禁止）。testの値は、境界の挙動を見るための入力であり、推奨値ではない。
+//! [`TouchConfig`]のしきい値・連続sample数・撫での移動量は、**このmoduleは値を持たない。**呼び出し側が渡す。製品の値と根拠は
+//! `firmware/esp32/src/touch.rs`の`STROKE_*`が持つ。testの値は、境界の挙動を見るための入力であり、推奨値ではない。
 //! **触覚の感度は安全要件の5項目に効かない。**ただし、触れている間は首を動かさない判定（`crate::safety::Touch`）も使う。
 //! **軽く触れた手は、今の製品のしきい値でも「触れていない」と読まれ、触れていても首が動きうる。**軽く触れる10回で`Pressed`が一度も出なかった観測がある
 //! （`EXP-044`。面に触れていたかは区別できない）。鈍くすると、さらに起こりやすい。
@@ -63,7 +62,7 @@ pub const fn frame(channel: Channel) -> [u8; FRAME_LEN] {
     [control_byte(channel), 0, 0]
 }
 
-/// touchを読まないbuildが、起動時に1回だけ送る3 byte。内部参考電圧をoffにするためで、変換の結果は捨てる。
+/// touchのdeviceを共有のbusに足すbuildが、起動時に1回だけ送る3 byte。内部参考電圧をoffにするためで、変換の結果は捨てる。
 ///
 /// 制御byteは`S`＝1、`A2 A1 A0`＝`000`（TEMP0）、`MODE`＝0、`SER/DFR`＝1、`PD1 PD0`＝`00`。根拠はメーカーのsiteの版
 /// （`docs/hardware/sensor-datasheet-notes.md`の`電源電流`の行の出所）である。TEMP0は`X`・`Y`の駆動がどちらもoffで（12頁の表2。
@@ -82,8 +81,7 @@ pub const fn decode_12bit(rx: [u8; FRAME_LEN]) -> u16 {
     ((((rx[1] as u16) << 8) | rx[2] as u16) >> 3) & 0x0FFF
 }
 
-/// 1回のsample。`pressure`は呼び出し側が決めた「押しの強さ」で、大きいほど強い。**このmoduleは`pressure`の求め方を知らない**
-/// （`Z1`をそのまま使うか、`Z1`と`Z2`と`X`から接触抵抗を求めた値を反転するかは、実機のraw sampleを取ってから決める）。
+/// 1回のsample。`pressure`は呼び出し側が決めた「押しの強さ」で、大きいほど強い。**このmoduleは`pressure`の求め方を知らない。**
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sample {
     /// 押しの強さ（呼び出し側の定義）。
