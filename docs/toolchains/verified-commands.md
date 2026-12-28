@@ -51,7 +51,6 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 ```
 
 記録の範囲：製品 build の debug build、この1台の board とこの端末、`espflash` 4.5.0。判定は `Partial`（未達は、CI での再現、firmware の unit test、別の端末での再現、USB の抜き差しでの起動の再現）（[Version Record][vr-1207]）。
-2026-12-15 の書き込み（develop `72def39f`）は、このコマンドと違い、`--after no-reset` を付け、`--monitor` を付けなかった（[Version Record][vr-1215]）。
 主張するのは書き込みと起動までで、周辺回路と servo は含まない。
 
 - chip の識別は [chip 識別の満たし方](../runbooks/esp32-development-machine-setup.md#chip-識別の満たし方) による。

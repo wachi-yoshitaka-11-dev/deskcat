@@ -21,13 +21,7 @@
 
 ## Version Record Template
 
-次の項目を書く。
-
-- 端末：Record ID、Date、Machine profile、Operator role、Repository commit、Working tree clean（yes / no）、OS name / version、CPU architecture / userspace、Container / VM / native
-- Rust：Rustup、Rust channel / compiler、Rust host / target、Cargo、rustfmt / Clippy、Linker
-- ESP32 だけ：Physical board、Module marking、Board revision、espup version、cargo-generate version、ldproxy version、espflash version、ESP-IDF version、ESP-IDF source/commit、ESP-IDF tools location mode、`IDF_PATH present`（yes / no）、`IDF_TOOLS_PATH present`（yes / no）、Template repository、Template commit、sdkconfig/defaults identity、USB-UART identity
-- Raspberry Pi だけ：Board model / revision、Kernel architecture、libc、Memory / storage before build
-- 結果：Commands run、Expected result、Actual result、Build duration / peak memory / storage delta、Generated artifact identity、Log or evidence path、Known differences from documented profile、Conclusion、Next action
+commit、OS、道具の版、走らせた command、結果、未実行の物を書く。
 
 ### 記録してはいけないもの
 
@@ -51,5 +45,5 @@
 - `Failed`: 再現できる失敗の証拠がある
 - `Incompatible`: support の条件または target が一致しない
 
-未実行の項目が1つでも残るなら `Partial` にし、何が未達かを記録に書く。範囲は `Conclusion` へ書いてよいが、判定語は4つのどれかにする。
+未実行の項目が1つでも残るなら `Partial` にし、何が未達かを記録に書く。範囲も書いてよいが、判定語は4つのどれかにする。
 失敗を手での回避で通したときは、元の失敗と回避の両方を記録する。
