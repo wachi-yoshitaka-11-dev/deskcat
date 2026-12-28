@@ -107,11 +107,9 @@ const fn hello_rejected(code: Option<ErrorCode>) -> Disposition {
     match code {
         // 仕様の「Session IDが必要な理由」。`hello`自身の`stale_session`は`sid`の衝突である。
         Some(ErrorCode::StaleSession) => Disposition::RestartCollision,
-        // 表の`invalid_payload`と`unsupported_version`は終端である（仕様の「`hello`」の拒否code表）。
+        // 表のほかのcodeは終端である（仕様の「`hello`」の拒否code表）。
         // 終了すれば、processの再起動で新しい`sid`の`startup`になり（仕様の「Envelope」）、同じ`sid`のまま
-        // commandを送らない。表に無い他のcodeは、
-        // 再評価しても変わらない拒否（仕様の「`hello`」）として終端に倒す。`busy`・`rate_limited`・`duplicate_expired`も、
-        // `hello`について仕様が再送を定めていないので止める。
+        // commandを送らない。表に無いcodeも、再評価しても変わらない拒否として終端に倒す。
         _ => Disposition::ExitFatal,
     }
 }
