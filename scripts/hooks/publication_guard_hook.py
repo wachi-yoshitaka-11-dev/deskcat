@@ -15,6 +15,7 @@ For `POST_COMMANDS` and `gh api`, the user is asked only about the spellings lis
 `_uncheckable`.
 """
 
+import itertools
 import json
 import os
 from pathlib import Path
@@ -61,6 +62,7 @@ _SHELL_WORD = re.compile(r"(?<![\w.-])(?:ba|da|k|s|z)?sh(?![\w./-])")
 _BODY_FILE = re.compile(r"""(?<![\w-])(?:--body-file|--notes-file)(?:=|\s+)["']?[^\s;|&()<>]""")
 # 二重引用符の中で始まる`gh`の呼び出し。
 _QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)[^)`]{0,200}?(?<![\w.-])gh\s")
+_FAR_QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)(?:(?!(?<!\\)\$\()[^)`])*?(?<![\w.-])gh\s")
 _GH_WORD = re.compile(r"(?<![\w.-])gh(?![\w-])")
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
@@ -312,8 +314,8 @@ def _text_files(args: list[str]) -> list[str]:
 def _quoted_post_reason(command: str) -> str | None:
     """二重引用符の中の`gh`が、本文の file を渡していれば、止める理由を返す。"""
     for segment in command_line.segments(command):
-        for quoted in _QUOTED.finditer(segment):
-            call = _QUOTED_CALL.search(quoted[0]) if quoted[0][0] == '"' else None
+        for quoted, pattern in itertools.product(_QUOTED.finditer(segment), (_QUOTED_CALL, _FAR_QUOTED_CALL)):
+            call = pattern.search(quoted[0]) if quoted[0][0] == '"' else None
             if not call or "<<" in quoted[0][:call.end()]:  # heredoc の本文は見ない。
                 continue
             # 引用が中で割れても読めるよう、引用の後ろも、置換の終わりか区切りまで見る（2000字まで）。

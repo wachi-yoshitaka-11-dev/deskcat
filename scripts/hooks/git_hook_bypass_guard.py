@@ -64,6 +64,7 @@ COMMIT_VALUE_LETTERS = "mFCctuS"
 # この hook が引数を見る subcommand。
 CHECKED_SUBCOMMANDS = ("commit", "push", "config")
 _NO_VERIFY = re.compile(r"(?<![\w-])--no-verify(?![\w-])")
+_SHORT_NO_VERIFY = re.compile(r"(?<![\w-])--no-veri(?:f(?:y)?)?(?![\w-])")
 
 
 def _deny(reason):
@@ -161,7 +162,8 @@ def _check(command):
                   "飛ばしうる。読むだけなら `git config --get core.hooksPath` にする。変える必要があるなら"
                   "所有者に頼む（`scripts/README.md`、#814 の作業リストの10。解除の手段は無い）。")
     reason = (command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
-              or command_line.plain_command_reason(command, "git", _NO_VERIFY))
+              or command_line.plain_command_reason(command, "git", _NO_VERIFY)
+              or command_line.plain_command_reason(command, "git", _SHORT_NO_VERIFY))
     if reason:
         _deny(reason)
 

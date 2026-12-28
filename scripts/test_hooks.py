@@ -5467,6 +5467,10 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
     def test_a_plain_command_is_required_when_the_counts_differ(self):
         """hook の読めた呼び出しと数が合わない command は、確認の画面を出さずに止める。"""
         for script, command in (
+                (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-veri origin a"), (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-verif"),
+                (PUBLICATION_GUARD, f'x="$({" " * 250}gh pr create --title t --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, f'x="$({" " * 250}gh pr view 5 | tail -1) $(gh pr create --title "a b" --body-file /tmp/a.md)"'),
+                (GIT_HOOK_BYPASS_GUARD, 'echo --no-"veri"; timeout 9 git push --no-verify'),
                 (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-verify"), (GIT_HOOK_BYPASS_GUARD, "git commit -m $(a | b) --no-verify"),
                 (WORKTREE_GUARD, "timeout 9 git reset -q --hard"), (WORKTREE_GUARD, "git -C $(a | b) reset --hard"),
                 (WORKTREE_GUARD, "timeout 9 git restore a.txt"), (WORKTREE_GUARD, "x=$(git checkout -- a.txt)"),
@@ -5484,13 +5488,20 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                 self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
                 self.assertIn("単独の command に", _reason(output))
 
+    def test_long_quoted_text_is_read_in_time(self):
+        for unit in ("$(", "$(a ", "$( gh"):
+            with self.subTest(unit=unit):
+                started = time.monotonic()
+                publication_guard_hook._quoted_post_reason('"' + unit * (80000 // len(unit)) + '"')
+                self.assertLess(time.monotonic() - started, 1)
+
     def test_plain_commands_match_the_counts(self):
         """単独で書いた command と、文の中の字は止めない。"""
         for command in ("git commit --no-verify", "cd x && git push --no-verify", "git reset --hard", "(cd x && git reset --hard)",
                         "git reset --hard && git clean -fd", "git -C '/a b' restore 'c d'", "if git restore a; then echo b; fi",
                         "git checkout -- a", "git checkout .", "timeout 9 git restore --staged a", "timeout 9 git clean -n", "timeout 9 git status",
                         "echo 'git reset --hard' > a.txt", "cat > a.md <<'EOF'\ngit reset --hard\nEOF\ngit status",
-                        "git log --grep 'reset --hard'", "echo git reset --hard; echo git push --no-verify", "printf git restore a",
+                        "git log --grep 'reset --hard'", "echo git reset --hard; echo git push --no-verify", "printf git restore a", "timeout 9 git push origin a",
                         "timeout 9 git restore  --staged a", "timeout 9 git clean \\\n  -n", "git log -3; grep -n -- --no-verify a.py",
                         "git status; python3 a.py reset --hard"):
             for pattern in (git_hook_bypass_guard._NO_VERIFY, worktree_guard._DISCARD):
