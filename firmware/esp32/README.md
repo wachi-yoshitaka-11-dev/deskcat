@@ -24,7 +24,7 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 commandは[検証済みコマンド](../../docs/toolchains/verified-commands.md)が持つ。
 ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
-環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、出力される`cargo:warning`をVersion Recordへ記録する。
+環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、上書きしたことをVersion Recordへ記録する（出力される`cargo:warning`の行は、pathが載るので貼らない）。
 指す先が実在しない場合は、依存の`esp-idf-sys`が先に`could not determine esp-idf version from ...`で失敗し、`build.rs`のmessageは出ない（実測は[2026-08-06の記録][vr-0806]）。
 
 ## build構成と通電

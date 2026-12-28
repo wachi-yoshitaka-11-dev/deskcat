@@ -71,8 +71,8 @@ fn main() {
             allowed,
             "IDF_PATH is set to {path}. It overrides the ESP_IDF_VERSION pinned in .cargo/config.toml, so this build would not match the recorded toolchain. Unset IDF_PATH, or set {allow_external}=1 (exactly \"1\") and record the override in a Version Record."
         );
-        // 意図した外部SDKでも黙って通さない。build logへ残し、Version Recordへ
-        // 転記できるようにする。
+        // 意図した外部SDKでも黙って通さない。build logへ残す。Version Recordへは
+        // 上書きしたことだけを書き、pathの載るこの行は貼らない。
         println!("cargo:warning=IDF_PATH={path} overrides the pinned ESP-IDF. Record this override in the Version Record.");
     }
 

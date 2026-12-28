@@ -21,7 +21,7 @@
 
 ## Version Record Template
 
-commit、OS、道具の版、走らせた command、結果、未実行の物を書く。
+日付、profile、board か CPU、commit（working tree の変更の有無も）、OS、道具の版、走らせた command、結果、未実行の物を書く。
 
 ### 記録してはいけないもの
 
