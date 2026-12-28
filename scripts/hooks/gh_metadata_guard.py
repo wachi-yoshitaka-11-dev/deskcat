@@ -31,7 +31,7 @@ mergeもしない。metadataを要求しても誤検知しか生まない。
 `gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
 明示をCONTRIBUTINGが要求しているので、**拒否すると、そのoption名を`--help`で確認できない。**
 
-**`-`で始まる語の直後の`--help`／`-h`は、helpと見なさない**（mergeの3・5・7は#867）。
+**`-`で始まる語の直後の`--help`／`-h`は、helpと見なさない**。
 ほかに、読み切れない形がある。**本当にhelpを求めても、
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
