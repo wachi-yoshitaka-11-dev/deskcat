@@ -90,7 +90,7 @@ fn test_limits() -> ServoLimits {
     .expect("test limits are consistent")
 }
 
-/// sweepで使うtarget。hard範囲の外・境界・内側・反転を含む。**test用の値である。**
+/// sweepで使うtarget。hard範囲の境界・内側・反転を含む。**test用の値である。**
 const SWEEP_TARGETS: [f32; 7] = [
     TEST_APPROVED_MAX,
     TEST_APPROVED_MIN,
@@ -101,7 +101,6 @@ const SWEEP_TARGETS: [f32; 7] = [
     -7.0,
 ];
 
-/// `単一commandの最大変化量`だけ差し替えたlimiter。**値はtest用である。**
 /// `単一commandの最大変化量`を大きくした制限。**test用の値である。**
 /// 1 stepで境界へ届かせ、境界での挙動を試すために使う。
 fn wide_step_limits() -> ServoLimits {
@@ -131,6 +130,7 @@ fn exact_period(nominal_s: f32) -> ControlPeriod {
     ControlPeriod::new(nominal_s, 0.0).expect("test period is positive and finite")
 }
 
+/// `単一commandの最大変化量`だけ差し替えたlimiter。**値はtest用である。**
 fn limiter_with_max_step(max_step: f32, period_s: f32) -> Limiter {
     let limits = ServoLimits::new(
         PositionRange::new(
@@ -203,7 +203,7 @@ fn drive(limiter: &mut Limiter, target: f32, steps: usize) {
     }
 }
 
-/// 受け入れ条件2 の不変条件。position、velocity、accelerationがhard boundを超えない。
+/// 不変条件。position、velocity、accelerationがhard boundを超えない。
 fn assert_invariants(position: f32, velocity: f32, previous_velocity: f32, index: usize) {
     assert!(
         (TEST_HARD_MIN - EPSILON..=TEST_HARD_MAX + EPSILON).contains(&position),
@@ -233,7 +233,7 @@ fn assert_invariants(position: f32, velocity: f32, previous_velocity: f32, index
 }
 
 // ---------------------------------------------------------------------------
-// 受け入れ条件1: 不正な motion を reject する
+// 不正な motion を reject する
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -321,7 +321,7 @@ fn the_name_check_runs_before_the_target_check() {
 }
 
 // ---------------------------------------------------------------------------
-// 受け入れ条件2: hard bound を超えない。clamp より reject を優先する
+// hard bound を超えない。clamp より reject を優先する
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -402,7 +402,7 @@ fn accepts_targets_on_the_approved_bounds_without_clamping() {
 
 #[test]
 fn a_full_travel_to_each_bound_never_leaves_the_bounds() {
-    // 受け入れ条件2 の中心。端から端まで走らせても、position・velocity・acceleration が
+    // 端から端まで走らせても、position・velocity・acceleration が
     // hard bound を超えない。`drive`が毎stepで不変条件を検査する。
     let mut limiter = limiter();
     drive(&mut limiter, TEST_APPROVED_MAX, 200);
@@ -434,7 +434,7 @@ fn braking_starts_before_the_bound_so_the_acceleration_bound_holds() {
 
 #[test]
 fn hard_bounds_hold_across_a_sweep_of_targets_and_reversals() {
-    // 境界の網羅。hard boundの外・境界上・承認値の境界上・内側を順に往復させる。
+    // 境界の網羅。hard boundの境界上・承認値の境界上・内側を順に往復させる。
     let mut limiter = limiter();
     let targets = [
         TEST_APPROVED_MAX,
@@ -536,7 +536,7 @@ fn a_constant_interval_never_exceeds_the_acceleration_bound() {
 
 /// 制御周期の外にある間隔は reject する。**doc の依頼ではなく検査で強制する。**
 ///
-/// review が挙げた再現手順（長い間隔の直後に短い間隔）が、ここで止まる。
+/// 長い間隔の直後に短い間隔が来る列は、ここで止まる。
 #[test]
 fn an_interval_outside_the_control_period_is_rejected() {
     let mut limiter = limiter_with_max_step(80.0, TEST_DT_S);
@@ -544,7 +544,7 @@ fn an_interval_outside_the_control_period_is_rejected() {
         .admit(&request(TEST_APPROVED_MAX, CommandSource::Pi))
         .expect("valid target");
 
-    // review の再現手順の1歩目そのもの。
+    // 1歩目の長い間隔。
     let rejection = limiter
         .step(admitted, 10.0)
         .expect_err("10.0 is not the control period");
@@ -826,7 +826,7 @@ fn a_control_period_whose_upper_bound_overflows_is_refused() {
 }
 
 // ---------------------------------------------------------------------------
-// 受け入れ条件3: Debug command が同じ limiter を使用する
+// Debug command が同じ limiter を使用する
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -894,7 +894,7 @@ fn a_debug_trajectory_is_bounded_exactly_like_a_pi_trajectory() {
 }
 
 // ---------------------------------------------------------------------------
-// 受け入れ条件5: Clamp／rejection counter を観測できる
+// Clamp／rejection counter を観測できる
 // ---------------------------------------------------------------------------
 
 #[test]

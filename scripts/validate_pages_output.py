@@ -40,7 +40,7 @@ RAW_TEXT_ELEMENTS = frozenset(
 
 NAVIGATION_ATTRIBUTES = frozenset({"href", "src", "xlink:href"})
 
-# `Trim()`へ渡すURL前後の文字。ASCII制御文字と空白だけを対象にする。
+# `strip()`へ渡すURL前後の文字。ASCII制御文字と空白だけを対象にする。
 URL_TRIM_CHARACTERS = "".join(chr(code) for code in range(0x00, 0x21))
 
 # layoutとstylesheetは自前で持ち、themeの出力は生成siteへ届かない。

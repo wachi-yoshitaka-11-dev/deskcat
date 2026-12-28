@@ -491,7 +491,7 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(decided(command), (None, ""))
         self.assertEqual(
             decided(f'gh pr close 5 -dcsafe ; gh issue close 6 --comment "{value}"')[0], "deny")
-        # merge の本文の file は、値が見つからなくても人に聞く。
+        # 決めた形でない merge の本文の file は、値が見つからなくても人に聞く。
         merge = "gh pr merge 5 --squash --subject safe"
         with tempfile.TemporaryDirectory() as directory:
             clean, flagged = Path(directory) / "clean.txt", Path(directory) / "body.txt"
@@ -562,7 +562,7 @@ class PublicationEntrypoints(unittest.TestCase):
             with self.subTest(source=source):
                 result = self._hook(f"gh pr merge 5 --squash --subject safe --body-file {source}")
                 self.assertIn("Publication scan could not inspect GitHub text", result.stdout)
-        # `$` とバッククォートは書き直させ、ほかの展開されうる字は人に聞く。理由の文に、引数の中身を写さない。
+        # `$` とバッククォートは書き直させ、展開されない merge の件名、gist・release、ほかの展開されうる字は人に聞く。理由の文に、引数の中身を写さない。
         for decision, reason, commands in (
             ("deny", "展開をやめて字のまま書く",
              ("gh issue close 5 --comment '$WORD'", "gh issue close 5 --comment '`WORD'",
@@ -850,7 +850,7 @@ class PublicationEntrypoints(unittest.TestCase):
         return "deny" if '"permissionDecision": "deny"' in result.stdout else result.stdout
 
     def test_claude_hook_blocks_api_text_whatever_the_value_looks_like(self):
-        """`gh api` の本文では、`token` の語があれば、値の字の種類と置き場によらず止める。"""
+        """`gh api --input` の JSON では、`token` の語があれば、値の字の種類と置き場によらず止める。"""
         name = "token"
         query = "query($" + name + ": String!) { f(x: $" + name + ") { id } }"
         prose = "設定の " + name + ": 認証に使う文字列を書く"
@@ -891,7 +891,7 @@ class PublicationEntrypoints(unittest.TestCase):
             self.assertIn("言い換える", json.loads(reason)["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_claude_hook_asks_about_content_it_does_not_read(self):
-        """中身を読まない file と引数に無い題名は人に聞く。shell が展開する字と、値が見つかった物は止める。"""
+        """中身を読まない file と引数に無い題名は人に聞く。shell が展開する字（`gh api` のバッククォートを除く）と、値が見つかった物は止める。"""
         value = private_address()
         tick = chr(96)
         cases = {

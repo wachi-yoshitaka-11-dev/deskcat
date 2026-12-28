@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`prepare_pages.py`の公開境界が、想定した入力で失敗することを確認する。
 
-各caseは一時fileまたはmanifestの一時改変で異常状態を作り、`tearDown`で必ず元へ戻す。
+各caseは一時fileまたはmanifestの一時改変で異常状態を作り、`addCleanup`か`finally`で必ず元へ戻す。
 Gitのindexは変更しない。追跡状態を操作するcaseは、indexを複製して`GIT_INDEX_FILE`で
 切り替える。環境変数は子processへ引き継がれ、`prepare_pages.py`内の`git ls-files`も
 この複製indexを読む。
@@ -848,8 +848,8 @@ class RequiredSourceTrackingTests(PublishGuardTestCase):
     def test_symlinked_portal_file_and_root_document_fail(self):
         """必須fileの経路でも、symlinkでrepository外の内容を公開しない。
 
-        `.pages-src/`へfileを入れる経路は4つあり、symlinkとreparse pointは
-        どの経路でも同じ理由で拒否する。asset経路だけを塞いでも、portal fileと
+        `.pages-src/`へfileを入れるどの経路でも、symlinkとreparse pointは
+        同じ理由で拒否する。asset経路だけを塞いでも、portal fileと
         root documentから同じことができる。
         """
         outside = self.track(

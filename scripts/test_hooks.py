@@ -82,7 +82,7 @@ def _template_sections(path):
 
 
 def _body_with_sections(headings):
-    """指定した見出しだけを持つ本文を作る。中身は節が空でなければ何でもよい。"""
+    """指定した見出しだけを持つ本文を作る。hookは中身を見ない。"""
     return "\n".join(f"## {heading}\nx\n" for heading in headings)
 
 
@@ -530,13 +530,13 @@ class GhMetadataGuardTests(unittest.TestCase):
         )
 
     def test_merge_message_without_trailers_is_allowed(self):
-        """messageの中身は見ない。trailerが無くても、`--subject`と本文があれば通す。"""
+        """messageの中身は見ない。trailerが無くても、`--subject`と本文があれば`deny`しない。"""
         self.assertMergeAsked(f'gh pr merge 1 {PIN} --squash --subject s --body "本文だけ"')
         self.assertMergeAsked(f'gh pr merge 1 {PIN} --subject s --body "本文だけ"')
         self.assertMergeAsked(f'gh pr merge 1 {PIN} --rebase --subject s --body "本文だけ"')
 
     def test_merge_strategy_allows_main_promotion(self):
-        """`--merge`（`main`昇格）も、`--subject`と本文があれば通す。"""
+        """`--merge`（`main`昇格）も、`--subject`と本文があれば`deny`しない。"""
         self.assertMergeAsked(
             f'gh pr merge 383 {PIN} --merge --subject "s" --body "develop を main へ昇格する"'
         )
@@ -646,11 +646,9 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertIsNone(output)
 
     def test_skip_environment_disables_the_body_section_check(self):
-        """決定3の節検査も`DESKCAT_SKIP_GH_GUARD`で無効化される。
+        """節検査も`DESKCAT_SKIP_GH_GUARD`で無効化される。
 
-        `main()`の先頭で全検査を一括して止める既存の仕組みに乗っているだけだが、
-        新設した検査が実際にその経路を通ることは別途確認する必要がある。
-        （通常なら節が欠けてdenyされる本文で確認する。）
+        通常なら節が欠けてdenyされる本文で確認する。
         """
         code, output = _invoke(
             GH_GUARD,
@@ -1165,7 +1163,7 @@ class GhMetadataGuardTests(unittest.TestCase):
                     self._decision("gh api repos/o/r/pulls/7", script=guard_copy), "ask")
                 self.assertIsNone(self._decision("gh pr view 7", script=guard_copy))
 
-    # --- 決定3: `--body`系の本文がtemplateの節を欠いていないかの検査 ---
+    # --- `--body`系の本文がtemplateの節を欠いていないかの検査 ---
 
     def test_body_option_absent_is_not_checked(self):
         """`--body`系が無い呼び出しは節検査の対象外である。
@@ -1226,8 +1224,7 @@ class GhMetadataGuardTests(unittest.TestCase):
     def test_undeterminable_template_is_denied(self):
         """`--template`も対応する`type:*` labelも無いIssue本文は、素通りさせない。
 
-        **fail-openを選ばない。**存在検査ではなく内容検査へ変えた理由そのものが、
-        「決められないなら安全側で止める」である。素通りは選択肢に無い。
+        **fail-openを選ばない。**決められないなら安全側で止める。
         """
         self.assertDenied(
             'gh issue create --title t --project deskcat --body "## 背景\nx\n"',
@@ -1844,7 +1841,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         return {"files": [self.TARGET], "commits": {"a": {"check_runs": [self.DONE]}}, **extra}
 
     def test_deadline_starts_before_the_first_lookup(self):
-        """3回の事前照会が各1.2秒でも、全体の期限（3秒）を超えたらdenyする。"""
+        """3回の事前照会が各1.2秒でも、検査の期限（3秒）を超えたらdenyする。"""
         elapsed, output = self._timed(self._fixture(sleep=1.2), deadline=3)
         self.assertIsNotNone(output, "期限を超えたのに通した")
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
@@ -2583,7 +2580,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
     def test_hook_in_linked_worktree_is_not_checked(self):
         """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。
 
-        同じ command の git の fetch は、照らさなくても ask にする（docstring の5）。
+        同じ command の git の fetch は、照らさなくても deny にする（docstring の5）。
         """
         self._top_at("trunk")
         shutil.copytree(Path(self.top) / "scripts", Path(self.work) / "scripts",
@@ -3067,7 +3064,7 @@ class WorktreeGuardTests(unittest.TestCase):
         """**`git checkout -b pages`の`pages`をpathspecと読まない。**
 
         読むと、`pages/`が汚れている限りbranch作成が毎回askになる。
-        `git checkout`では`VALUE_OPTIONS`がoptionの値を落とすことで避けている。
+        `git checkout`は、`-b`／`-B`があればpathspecを見ない。
         `git switch`はそもそもpathspecを取らないため、強制optionが無ければ見ない。
         """
         self._dirty_manifest()
@@ -4039,7 +4036,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                 )
 
     def test_full_review_on_a_pr_never_reviewed_is_asked(self):
-        """初回の`full review`は`ask`。"""
+        """決めた形でない初回の`full review`は`ask`。"""
         for fixture in (
             {"commits": {"a": {"check_runs": [self.SKIPPED]}}},
             {"commits": {"a": {"check_runs": []}}},
@@ -4172,7 +4169,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         first = 'gh pr comment 7 --body "@coderabbitai full review"'
         command = f"{first} && {first} && {first}"
         started = _time.monotonic()
-        # 各`gh`が遅く、期限（18秒）を超える。呼び出しごとに期限を持つと30秒を超える。
+        # 各`gh`が遅く、期限を超える。呼び出しごとに期限を持つと30秒を超える。
         output = self._state(command, {"sleep": 8, "commits": {}})
         self.assertLess(_time.monotonic() - started, 30)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
@@ -4318,7 +4315,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         self.assertAllowed('gh pr comment 239 --body "@coderabbitai"')
 
     def test_mention_elsewhere_in_body_is_allowed(self):
-        """`@coderabbitai`の直後以外にある`review`で止めない。
+        """`@coderabbitai`の無い本文の`review`で止めない。
 
         指摘への返信は「reviewで出た指摘を反映した」のような文を含む。
         **返信を塞ぐと、threadの後始末ができなくなる。**
@@ -4399,7 +4396,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                 self.assertAllowed(command)
 
     def test_broken_input_does_not_block(self):
-        """hookの入力が壊れていても止めない。**既存hookと同じ扱いである。**"""
+        """hookの入力が壊れていても止めない。"""
         result = subprocess.run(
             [sys.executable, CODERABBIT_GATE],
             input="{ not json", capture_output=True, text=True,
@@ -4508,7 +4505,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         """`--input`のfileをJSONとして解き、本文の改行で行を分けてから分類する。
 
         **JSONのまま分類すると、改行が`\\n`の2文字になり全体が1行になる。**
-        mentionの行に無関係な文の`review`が入り、正当な`full review`の初回が`bare`で`deny`された。
+        mentionの行に無関係な文の`review`が入り、正当な`full review`の初回が`bare`で`deny`される。
         """
         text = (
             "@coderabbitai full review\n\n"
@@ -4581,7 +4578,7 @@ class CodeRabbitGateTests(unittest.TestCase):
     def test_input_file_that_cannot_be_judged_asks(self):
         """解けないJSON（入れ子が深すぎるものを含む）と、文字列が1つも無いJSONは`ask`。
 
-        **hookが落ちると判定が出ないまま通る。**`json.loads`が`RecursionError`を出すほど深いJSONも`ask`にする。
+        `json.loads`が`RecursionError`を出すほど深いJSONも`ask`にする。
         """
         deep = '{"body": "@coderabbitai review", "x": ' + "[" * 100000 + "]" * 100000 + "}"
         with tempfile.TemporaryDirectory() as directory:
@@ -4717,7 +4714,7 @@ class CodeRabbitGateTests(unittest.TestCase):
     def test_no_bypass_environment_variable(self):
         """**環境変数で無効化できないことを確認する。**
 
-        他のhookは`DESKCAT_SKIP_*`を持つが、このhookは意図して持たない。
+        このhookは`DESKCAT_SKIP_*`を意図して持たない。
         **AIが自分で外せる抑制は抑制ではない。**
         """
         command = 'gh pr comment 239 --body "@coderabbitai full review"'
@@ -4938,7 +4935,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 self.assertAtLeastAsk(command)
 
     def test_item1_four_forms(self):
-        """次の4形（alias、curl、`{branch}`、`cd`と`--input`）は、少なくとも`ask`になる。"""
+        """次の形（alias、curl、wget、`{branch}`）は`ask`になる。"""
         for name, command in (
             ("alias set", "gh alias set rv " + shlex.quote(
                 'pr comment 5 --body "%s"' % self.REVIEW)),
@@ -5328,7 +5325,7 @@ class ReservedWordTests(unittest.TestCase):
     def test_calls_after_reserved_words_come_after_the_other_calls(self):
         """予約語の後ろで見つけた呼び出しは、ほかの呼び出しの後ろに置く。
 
-        最初の作成で決める branch_base_guard の判断を、develop と同じに保つ。
+        最初の作成で決める branch_base_guard の判断を変えない。
         """
         command = "if git checkout -b hotfix/a; then :; fi; true;git checkout -b feature"
         self.assertEqual(
@@ -5748,7 +5745,7 @@ class GhMisplacedOptionTests(unittest.TestCase):
 
 
 class CommandFromTests(unittest.TestCase):
-    """`command_line.command_from`のtest。**5本のhookが共有する入口である。**
+    """`command_line.command_from`のtest。**hookが共有する入口である。**
 
     妥当なJSONでもmappingでない入力で、`AttributeError`を出さないことを見る。
     **hookが例外で落ちると、止めているはずの判定が走らない。**
@@ -5959,7 +5956,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 )
 
     def test_separator_without_a_leading_space_is_not_added_for_evidence(self):
-        """`glued_separators=False`では、前と同じく空白だけで分ける（`stop_claim_guard.py`が使う）。"""
+        """`glued_separators=False`では、空白だけで分ける（`stop_claim_guard.py`が使う）。"""
         self.assertEqual(
             command_line.invocations("cat x;git push origin develop", "git", glued_separators=False),
             [],
@@ -6043,7 +6040,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_command_substitution_on_one_line_is_still_missed(self):
         """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
 
-        `command_line`のdocstringに書いた形である。置換の中の`(`／`)`／`;`で
+        `command_line`のdocstringに書いた形である。置換の中の`(`／`)`で
         語を切ると、閉じの`)`が区切りになり後ろの引数が落ちるので切らない。
         **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
         **直したらこのtestが落ちる。**そのときはdocstringも直す。
@@ -6551,7 +6548,7 @@ class GitHookBypassGuardTests(unittest.TestCase):
             # 値を次の語で取る global option の後ろの subcommand も読む。
             "git --attr-source HEAD commit --no-verify -m x",
             "git --shallow-file x commit --no-verify -m x",
-            # `=` でつないだ形は前から止まる。網羅のために置く（回帰の test ではない）。
+            # `=` でつないだ形も止める。
             "git --attr-source=HEAD commit --no-verify -m x",
             "cd /x && git commit -n -m x",
             "cd /x;git commit -n -m x",
@@ -6664,7 +6661,7 @@ class GitHookBypassGuardTests(unittest.TestCase):
 class HookPayloadShapeTests(unittest.TestCase):
     """**hookが、mappingでない入力で落ちないことを確かめる**。
 
-    **後から足したhookもこの一覧へ入れる。**一覧に無いhookは、壊れても静かに素通りする。
+    **後から足したhookもこの一覧へ入れる。**一覧に無いhookは、ここでは確かめない。
     """
 
     HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD, GIT_HOOK_BYPASS_GUARD,
@@ -6711,7 +6708,7 @@ class SourceCompileWarningTests(unittest.TestCase):
 
         **新しいPythonでは、invalid escape sequenceがSyntaxWarningとしてstderrへ出る。**
         hookの子processのstderrが空であることを確かめるtestがそれで落ち、
-        push前の検査を通せなくなった。**CIでは出ない。**このfileが先に`command_line`を
+        push前の検査を通せなくなる。**CIでは出ない。**このfileが先に`command_line`を
         importして`.pyc`を作るため、子processはsourceをcompileし直さない。
         `PYTHONDONTWRITEBYTECODE=1`の端末でだけ表に出る。
         """
@@ -7037,7 +7034,7 @@ class LaunchLineFailClosedTests(unittest.TestCase):
                      "git commit --no-verify -m x", "git reset --hard", "gh pr merge 5")
 
     def test_real_hooks_decide_the_same(self):
-        """今の8本の判定（exit code と標準出力）を、起動の行が書き換えない。ふだんの git・gh は ask なしで通る。"""
+        """hookの判定（exit code と標準出力）を、起動の行が書き換えない。ふだんの git・gh は ask なしで通る。"""
         decided = 0
         for event, name in self.WRAPPED:
             commands = self.REAL_COMMANDS if event == "pre" else ("",)

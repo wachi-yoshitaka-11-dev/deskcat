@@ -1,7 +1,7 @@
 //! 上限のある送信queue。
 //!
-//! 受け入れ条件は「**上限のないmessage queueが存在しない**」ことである。
-//! したがって`VecDeque::push_back`を無条件に呼ぶ経路を1つも残さない。
+//! **上限のないmessage queueを作らない。**
+//! `VecDeque::push_back`を無条件に呼ぶ経路を1つも残さない。
 //! 溢れは黙って捨てず、**明示的にdropしてcounterを増やす**。
 
 use core::num::NonZeroUsize;

@@ -68,7 +68,7 @@ class UncoveredTests(unittest.TestCase):
         self.assertIsNone(rc.uncovered("h", "h", [], self.ANCESTOR))
 
     def test_a_dead_end_does_not_hide_another_path(self):
-        # m から b1 と b2 に分かれ、b2 だけが h へつながる（merge commit のある履歴）。
+        # m から b1 と b2 に分かれ、範囲は b2 からだけ h へ続く（merge commit のある履歴）。
         edges = {("m", "b1"), ("m", "b2"), ("b2", "h"), ("m", "h"), ("b1", "h")}
 
         def ancestor(a, b):
@@ -370,8 +370,8 @@ class ReviewRecordHookTests(unittest.TestCase):
     def test_background_session_denies_without_calling_git(self):
         """範囲の字句があれば、git を一度も呼ばずに止める。
 
-        前に判定を git の呼び出し（log の場所、SHA への直し、祖先の確かめ）の後へ置いたとき、
-        git が遅いと hook が時間切れになり、止め損ねる形になった。PATH に、呼ばれたら印を
+        判定を git の呼び出しの後へ置くと、
+        git が遅いときに hook が時間切れになり、止め損ねる。PATH に、呼ばれたら印を
         残して失敗する git だけを置いて走らせ、deny が出て、印が残らないことを見る。
         """
         with tempfile.TemporaryDirectory() as shim:

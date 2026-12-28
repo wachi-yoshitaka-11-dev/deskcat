@@ -42,7 +42,7 @@ pub const REG_INT_SOURCE: u8 = 0x30;
 /// `BW_RATE`の値。`0x0A`は**100 Hz**に当たる（`docs/hardware/sensor-datasheet-notes.md`の`Output data rate`行が、Rev. Gの
 /// Table 19 p.23でreset値`00001010`＝100 Hzと記録している。Rev. 0でもp.20が「100 Hz以上にするには`0x0A`以上を書く」と述べる）。reset値と同じだが、
 /// ESP32だけが再起動してADXL345の電源が落ちない場合に、前の設定へ依らないよう明示して書く。
-/// tapは未filterのデータで検出される（p.20）。`firmware/esp32/src/tap.rs`の読み出し間隔（20 ms）は、このデータレート（10 ms）の2倍である。
+/// tapは未filterのデータで検出される（p.20）。
 pub const BW_RATE_100_HZ: u8 = 0x0A;
 
 /// `THRESH_TAP`の出発点。0x18＝24 × 62.5 mg＝**1.5 g**。**暫定の一般値である。**
@@ -101,8 +101,8 @@ pub const MIN_TAP_INTERVAL_MS: u64 = 500;
 /// 叩いてから`Surprised`までが遅れるだけで、何も壊れない）。
 /// **根拠は机上の再集計である。**`EXP-044`の旧buildのlogを実機側が再集計したところ、タッチが「触れた」と判定される前の10〜260 ms
 /// （多くは60〜90 ms）にtapが出ていた（11件）。集計のscriptと原本は、ほかの担当が確かめていない。**実測の窓ではない。**
-/// 叩いてから`Surprised`までが、この分だけ遅れる（遅れは許容と判断した）。**送出は、見つけてから300 ms以上後である。**
-/// 超える分は、tapを読む周期（`firmware/esp32/src/tap.rs`の`POLL_INTERVAL_MS`＝20 ms。実際にpollした時刻から次を積む）とmain loopの遅れによる（上限は保証しない）。**実機の窓で詰める。**
+/// 叩いてから`Surprised`までが、この分だけ遅れる（遅れは許容と判断した）。**送出は、見つけてからこの時間以上後である。**
+/// 超える分は、tapを読む周期（`firmware/esp32/src/tap.rs`の`POLL_INTERVAL_MS`。実際にpollした時刻から次を積む）とmain loopの遅れによる（上限は保証しない）。**実機の窓で詰める。**
 /// [`MIN_TAP_INTERVAL_MS`]以下でなければならない（待つ間の2件目のtapを、最小間隔の判定と矛盾なく捨てるため。下の`const`の検査）。
 pub const TAP_CONFIRM_MS: u64 = 300;
 

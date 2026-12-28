@@ -31,7 +31,7 @@
 //! | 覚えたESP32の`sid`と違う`sid`を見た（`boot`、ACK、`status`、event） | 75 | 仕様の「ESP32が再起動した場合」。ESP32が再起動した |
 //! | Piの`hello`が`stale_session`で拒否された | 75 | 仕様の「Session IDが必要な理由」。`sid`の衝突。processの再起動で選び直す |
 //! | `hello`の同じ`(sid, id)`の再送（`rate_limited`の拒否の後、またはACKが無いとき）の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | 仕様の「Session IDが必要な理由」。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
-//! | 通常command（`get_status`、`set_expression`、`show_text`、`ping`）が`stale_session`で拒否された | 75 | 仕様の「Piが再起動した場合」。ESP32がPiの`sid`を知らない（下の「`stale_session`」） |
+//! | 通常commandが`stale_session`で拒否された | 75 | 仕様の「Piが再起動した場合」。ESP32がPiの`sid`を知らない（下の「`stale_session`」） |
 //! | `get_status`が無応答で取り下げられた連続の回数が上限（[`STATUS_RETRY_LIMIT`]）を超えた | 75 | 下の「応答が無いとき」 |
 //! | `Session`が停止した（`id`空間の枯渇） | 75 | 仕様の「Envelope」。新しいsessionが要る。再起動が復帰の経路である |
 //! | Piの`hello`が上の以外の理由で拒否された、`get_status`が決まった拒否（下の表）を受けた、または`hello`をencodeできない | 1 | 設定か実装の誤り。決まった拒否は再送でも変わらない |
@@ -42,7 +42,7 @@
 //! # 要求の結果と振る舞いの表
 //!
 //! Piが送る要求（`hello`（`startup`だけ）、`get_status`、`set_expression`）と、返りうる結果の
-//! **全数**である。`ping`は表の外で、下の「`ping`」に書く。`play_motion`も表の外で、[`crate::motion`]の「断られたとき」に書く。[`crate::disposition::disposition`]が
+//! **全数**である。`ping`は表の外で、下の「`ping`」に書く。`play_motion`も表の外で、[`crate::motion`]の「断られたとき」に書く。`show_text`も表の外である。[`crate::disposition::disposition`]が
 //! この表を関数にしたもので、`tests/disposition.rs`が`ErrorCode::ALL`の全codeを走査して表と一致することを、
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
@@ -68,7 +68,7 @@
 //! # `ping`（生きている印）
 //!
 //! ESP32は、現在のPi sessionのdecodeできたframeを受けるたびに通信の生存を記録する（仕様の「`ping`」）。Piは、
-//! 最後にframeを書き出してから[`PING_INTERVAL_MS`]（1000 ms。EXP-066）が空いたら`ping`を1つ送る。**間隔が`None`なら送らない**
+//! 最後にframeを書き出してから[`PING_INTERVAL_MS`]が空いたら`ping`を1つ送る。**間隔が`None`なら送らない**
 //! （testが差し替える場合）。`startup`の`hello`が済むまでは送らない。
 //! 結果は[`crate::disposition::disposition`]の`Request::Ping`に従う。`ok`は何もせず、`stale_session`は終了、
 //! 他の拒否と無応答（再送の予算は`serial`が同じ`(sid, id)`で使う）は数えて次の間隔に任せる。
@@ -78,7 +78,7 @@
 //!
 //! 通常commandの`stale_session`は、ESP32がPiの`sid`を知らないという意味である（ESP32が再起動した、または
 //! `hello`が届いていない）。**このprocessは`hello`を送り直さずに終了し（75）、supervisorが新しい`sid`で
-//! 起動し直す**（仕様の「Piが再起動した場合」）。`hello`は起動時の1回と、そのACKが無いときの同じ`(sid, id)`の再送だけである。
+//! 起動し直す**（仕様の「Piが再起動した場合」）。`hello`は起動時の1回と、同じ`(sid, id)`の再送（下の「`hello`」）だけである。
 //!
 //! # `hello`
 //!
@@ -856,7 +856,7 @@ impl Daemon {
         }
     }
 
-    /// `rate_limited`で拒否された`hello`を、cooldownの後に同じ`(sid, id)`で再送する（仕様の「Session IDが必要な理由」）。
+    /// `rate_limited`の拒否の後か、ACKが無いときに、`hello`を同じ`(sid, id)`で再送する（仕様の「Session IDが必要な理由」）。
     fn retry_hello(&mut self, now_ms: u64) {
         let Some((id, message)) = self.hello_msg.clone() else {
             return;

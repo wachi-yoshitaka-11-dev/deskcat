@@ -8,8 +8,7 @@ use crate::config::error::ConfigError;
 /// 秘密情報はTOML fileへ書けないため、version管理下のfileへ秘密情報が入る経路をそもそも作らない。
 ///
 /// **意図的に`Deserialize`を実装しない。**実装すると、この型を含む構造体を
-/// `TOML`からparseした時点で秘密情報が`TOML`のfieldとして書けてしまい、
-/// 「環境変数経由でのみ受け取る」という契約が崩れる。
+/// `TOML`からparseした時点で秘密情報が`TOML`のfieldとして書けてしまう。
 pub struct SecretEnv;
 
 impl SecretEnv {

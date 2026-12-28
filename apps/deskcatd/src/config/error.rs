@@ -43,8 +43,4 @@ impl core::fmt::Display for ConfigError {
     }
 }
 
-// `apps/deskcatd/src/serial/config.rs`のdocstringが、`config`の契約元だと
-// 明記している。同fileの`ConfigError`は`core::error::Error`を実装しており、
-// ここも契約元へ揃えた。**repository全体がこちらへ統一されているわけではない**
-// （`core::`／`std::`は crate ごとに割れている）。
 impl core::error::Error for ConfigError {}

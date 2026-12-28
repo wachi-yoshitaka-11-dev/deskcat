@@ -2,7 +2,7 @@
 //!
 //! # 値は未決である（`PROTO-TBD-008`）
 //!
-//! `speed`と`repeat`の上限は、仕様の「`play_motion`」の表が暫定の値を持つ。**ここへは、ESP32が動きを受け始めるときに入れる。**
+//! `speed`と`repeat`の上限は、仕様の「Envelope」の表が暫定の値を持つ。**ここへは、ESP32が動きを受け始めるときに入れる。**
 //! 値は[`MOTION_CONFIG`]の1か所だけに置き、決まるまで`None`とする。
 //! Piが送るmotion名は`sway`である（[`SWAY_NAME`]）。ESP32が受け付ける名前
 //! （catalog）は仕様の「`play_motion`」と`PROTO-TBD-008`のとおり`TBD`であり、受け付けるまでは届いても拒否される。

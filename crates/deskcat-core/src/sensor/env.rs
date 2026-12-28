@@ -755,9 +755,8 @@ mod tests {
     /// **出し方**（どちらも Python の任意精度整数。この module の Rust 実装とは別の実装）:
     ///
     /// 1. 前 5 列: Bosch BME280 Data sheet Rev. 1.24 §4.2.3 の 32 bit 温度・64 bit 気圧・32 bit 湿度の
-    ///    整数補償式を、`>>`（負数は床方向）で Python に書いて計算した。**datasheet 本文はこの追加の
-    ///    作業では開き直していない。**式の構造は、下の 2. の driver と、各列の差が負の中間値の
-    ///    丸めだけに収まることで確かめた。
+    ///    整数補償式を、`>>`（負数は床方向）で Python に書いて計算した。
+    ///    式の構造は、下の 2. の driver と、各列の差が負の中間値の丸めだけに収まることで確かめた。
     /// 2. 後 2 列と温度の検算: Bosch Sensortec の公開 driver
     ///    （<https://github.com/boschsensortec/BME280_SensorAPI> の `bme280.c` v3.5.1 2020-12-17、
     ///    BSD-3-Clause）の、`BME280_DOUBLE_ENABLE`・`BME280_32BIT_ENABLE` を定義しない既定の整数版

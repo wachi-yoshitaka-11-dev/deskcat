@@ -12,7 +12,7 @@ use Disposition::{
     RetryHelloSameId, RetryLater, StopSending,
 };
 
-/// 表の「応答なし」と「ok」の列。
+/// 表の「応答なし」と「ok」の行。
 #[test]
 fn ok_and_no_response_cells() {
     for request in [

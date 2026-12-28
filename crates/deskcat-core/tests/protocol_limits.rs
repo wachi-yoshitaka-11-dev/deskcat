@@ -514,8 +514,8 @@ fn finite_f32_refuses_non_finite_values() {
 }
 
 /// `status`のworst case（全string fieldを上限まで、全integerを最大値まで、`servo.limiter`を持たせた形）の
-/// 行の長さ。**この値は`limits::MAX_STATE_NAME_BYTES`を32から16へ下げた根拠である**
-/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。
+/// 行の長さ。**この値は`limits::MAX_STATE_NAME_BYTES`の根拠である**
+/// （同定数のdoc）。
 fn worst_case_status_line_len() -> usize {
     let status = worst_case_messages()
         .into_iter()

@@ -334,7 +334,7 @@ impl Client for ClaudeClient {
 ///
 /// # Errors
 ///
-/// 空、制御文字、884 byte超、20文字超、収録外glyphの場合。
+/// 空、制御文字、上限の超過、収録外glyphの場合。
 pub fn validate_text(text: &str, duration_ms: u32) -> Result<(), Failure> {
     Message::ShowText(ShowText {
         text: text.to_owned(),

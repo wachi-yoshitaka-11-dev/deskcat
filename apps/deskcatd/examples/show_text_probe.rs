@@ -210,7 +210,7 @@ fn hello() -> Message {
     })
 }
 
-/// `show_text`を1件だけ送る状態。結果が決まったら`Finished`で止まる。
+/// `show_text`を1件だけ送る状態。結果が決まったら`Acked`か`GaveUp`で止まる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
     /// この実行体の`hello`が`ok`でACKされるのを待っている。
@@ -231,7 +231,7 @@ struct AckResult {
     detail: String,
 }
 
-/// 状態を進める。副作用（queueへの送出）は`main`が持ち、ここは判断だけである。
+/// 状態を進める。副作用（queueへの送出）は呼び出し側が持ち、ここは判断だけである。
 struct Probe {
     step: Step,
     /// この実行体の`hello`が`ok`でACKされたか。

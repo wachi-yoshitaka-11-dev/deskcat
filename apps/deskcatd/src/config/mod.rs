@@ -3,11 +3,10 @@
 //! 責務は、TOMLのparse、値の検証、秘密情報を含まない安全なdefault、
 //! 秘密情報に対する明示的な環境変数override、強制安全上限を外れる値の拒否である。
 //!
-//! # 具体的な設定schemaの移設はこの作業に含まない
+//! # 具体的な設定schemaは持たない
 //!
-//! `apps/deskcatd/src/serial/config.rs`のdocstringに移設の前提がある。
 //! `SerialConfig`／`ConfigError`／`ReconnectPolicy`が、このmoduleが受け持つ形の実例だが、
-//! 移設自体は別作業である。ここにあるのは、「既定値を持たないfieldがどれか、という
+//! `apps/deskcatd/src/serial/config.rs`にある。ここにあるのは、「既定値を持たないfieldがどれか、という
 //! 性質」を型で保つための、schemaに依存しない基盤である（[`Required`]、[`Bounded`]、
 //! [`SecretEnv`]、[`parse_toml`]）。
 //!
@@ -23,7 +22,7 @@
 //! 数値のfield）の中身が秘密情報かどうかは、値そのものを見なければ判定できず、
 //! 構文的な型の性質にできない。この部分はこのmoduleの型やlintでは強制しない。
 //!
-//! 契約は次の運用ルールとして持つ。**秘密情報は`SecretEnv`経由でのみ受け取り、
+//! 契約は次の運用ルールとして持つ。**秘密情報を
 //! 通常のdeserializable fieldとしては持たせない。**`#[serde(default)]`に置く値は、
 //! `apps/deskcatd/src/serial/config.rs`の`ReconnectPolicy::provisional`のように、
 //! 非秘密の定数だけにする。この規約自体を守る責務はreviewにある。

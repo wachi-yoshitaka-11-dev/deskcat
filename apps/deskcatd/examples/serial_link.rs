@@ -261,8 +261,8 @@ fn send_hello(
 
 /// `--ping-count`が指す`ping`の送信を、1件ずつ直列に進める状態。
 ///
-/// **周期も間隔も持たない。**ESP32の`sid`を
-/// 覚えたら`total`件を送り始め、直前の`ping`が決着（ACKの相関、または再送予算の使い切りによる
+/// **周期も間隔も持たない。**`hello`が`ok`で
+/// ACKされたら`total`件を送り始め、直前の`ping`が決着（ACKの相関、または再送予算の使い切りによる
 /// 取り下げ）してから次を送る。未決の`ping`は高々1件である。ACKの相関と、ACK timeoutでの同じ`id`の
 /// 再送は[`handle_frame`]と[`retry_due_requests`]が持つ。ここは回数と直列化と数え上げだけである。
 #[derive(Debug)]
@@ -270,7 +270,7 @@ struct PingProbe {
     total: u32,
     remaining: u32,
     in_flight: Option<u32>,
-    /// ESP32の`sid`を覚えてから、送信に失敗して止めるまでの間だけ`true`。
+    /// `hello`が`ok`でACKされてから、送信に失敗して止めるまでの間だけ`true`。
     armed: bool,
     counters: PingCounters,
 }
@@ -1178,8 +1178,8 @@ fn pump_until_break(
                 .as_ref()
                 .is_some_and(|motion| motion.ready)
         {
-            // ACK timeoutした`ping`／`get_status`を同じ`id`で送り直す（仕様の「Retryとduplicate処理」）。対象は`get_status`と、
-            // `--ping-count`を付けたときの`ping`である。`hello`は対象外
+            // ACK timeoutした`ping`／`get_status`を同じ`id`で送り直す（仕様の「Retryとduplicate処理」）。対象は`get_status`と
+            // `ping`である。`hello`は対象外
             // （`OutstandingKind::Hello`のdoc参照）。
             let retries = retry_due_requests(session, peer, uptime_ms(started));
             log_retries(&retries);
