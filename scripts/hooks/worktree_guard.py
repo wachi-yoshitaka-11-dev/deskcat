@@ -142,7 +142,7 @@ CHECKED_SUBCOMMANDS = ("reset", "clean", "switch", "checkout", "restore")
 # 未commitの変更を捨てうる書き方。字数の上限は、長い文で時間切れにならないためである。
 _DISCARD = re.compile(
     r"(?<![\w-])reset\s(?:[^;|&\n]{0,200}\s)?--hard(?![\w-])"
-    r"|(?<![\w.-])git\s+(?:-C\s+\S+\s+)?(?:restore\s+(?!--staged|-S)|clean\s+(?!-n|--dry-run)"
+    r"|(?<![\w.-])git\s+(?:-C\s+\S+\s+)?(?:restore(?!\s+(?:--staged|-S))\s|clean(?!\s+(?:-n|--dry-run))\s"
     r"|checkout\s(?:[^;|&\n]{0,200}\s)?(?:--|\.)(?![^\s)]))")
 
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。

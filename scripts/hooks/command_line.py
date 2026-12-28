@@ -160,17 +160,26 @@ def _hide_quoted(command):
 def plain_command_reason(command, program, pattern):
     """`pattern`に当たる数が、command の全体と、読めた`program`の引数とで合わなければ、止める理由を返す。
 
-    拒否して書き直させる側の判定だけが使う。引用の中の文と、字を表示するだけの`echo`・`printf`の引数は、
-    止める理由に数えない。shell の文法は読み解かない。
+    拒否して書き直させる側の判定だけが使う。引用の中の文、字を表示するだけの`echo`・`printf`の引数、
+    `program`の語が無い別の command の引数は、止める理由に数えない。shell の文法は読み解かない。
     """
     text = _hide_quoted(command) if pattern.search(command) else ""
-    if not re.search(rf"(?<![\w.-]){program}(?![\w-])", text):
+    named = re.compile(rf"(?<![\w.-]){program}(?![\w-])")
+    if not named.search(text):
         return None
-    # 空白を含む語は、最初の空白から後ろを隠す（`--body-file=/a b`の option は残す）。
-    calls = [" ".join([program, *(re.sub(r"\s.*", "Q", word, flags=re.DOTALL) for word in args)])
-             for args in split_invocations(command, program)]
-    calls += [" ".join(args) for name in ("echo", "printf") for args in split_invocations(command, name)
-              if not re.search(r"[$<>]\(|`", " ".join(args))]
+
+    def joined(args):
+        # 空白を含む語は、最初の空白から後ろを隠す（`--body-file=/a b`の option は残す）。
+        return " ".join(re.sub(r"\s.*", "Q", word, flags=re.DOTALL) for word in args)
+
+    calls = [f"{program} {joined(args)}" for args in split_invocations(command, program)]
+    for segment in segments(command):
+        for head, args, _ in _stages(tokenize(_split_glued_separators(segment)), program, reserved=True):
+            words = joined(args)
+            shown = head in ("echo", "printf") and not re.search(r"[$<>]\(|`", " ".join(args))
+            other = re.fullmatch(r"[\w./+-]+", head) and not re.search(r"[][(){}`]", words) and not named.search(words)
+            if not is_program(head, program) and (shown or other):
+                calls.append(words)
     if len(pattern.findall(text)) <= sum(len(pattern.findall(call)) for call in calls):
         return None
     return (f"`{program}`の操作を、hook が読める形で確かめられないので止める。"

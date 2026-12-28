@@ -312,9 +312,11 @@ def _text_files(args: list[str]) -> list[str]:
 def _quoted_post_reason(command: str) -> str | None:
     """二重引用符の中の`gh`が、本文の file を渡していれば、止める理由を返す。"""
     for segment in command_line.segments(command):
-        for quoted in _QUOTED.findall(segment):
-            call = _QUOTED_CALL.search(quoted) if quoted[0] == '"' else None
-            if call and _BODY_FILE.search(quoted, call.end()):
+        for quoted in _QUOTED.finditer(segment):
+            call = _QUOTED_CALL.search(quoted[0]) if quoted[0][0] == '"' else None
+            # heredoc の本文は見ない。引用が中で割れても読めるよう、置換の終わりまでを見る。
+            if call and "<<" not in quoted[0][:call.end()] and _BODY_FILE.search(
+                    re.split(r"[)`]", segment[quoted.start() + call.end():], maxsplit=1)[0]):
                 return "本文の file を渡す `gh` を、引用の中に置かず、単独の command にする。"
     return None
 
