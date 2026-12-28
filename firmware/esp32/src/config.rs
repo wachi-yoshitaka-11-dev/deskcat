@@ -184,8 +184,8 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// **理論値ではなく見込みである。**Piの`hello`に続けて別のmessageがすぐ届く場合を想定し、hardware FIFOの4倍にした。
 /// 効くのは、1回の`read`から次の`read`までに溜まる量である。`read`は1 byteでも来れば戻る
 /// （esp-idf-hal 0.46.2の`UartRxDriver::read`）ので、渡すtimeoutの長さは効かない。
-/// `read`を呼ばない間に入るのは、`crate::pi_link::PiLink::on_bytes`の処理（応答の書き込みを含む）と、UART0へのlog出力、
-/// `bringup-display-13`付きbuildではLCDの描画の1段とI2Cのbring-upである。
+/// `read`を呼ばない間に入るのは、main loopのほかの処理すべてである。`crate::pi_link::PiLink::on_bytes`の処理（応答の書き込みを含む）、
+/// UART0へのlog出力、製品buildでは表情の描画とtouch・tap・`ENV-01`の読み出し、`bringup-display-13`付きbuildではLCDの描画の1段とI2Cのbring-upを含む。
 ///
 /// **log出力の所要時間とhealth snapshotの1行の長さは測っておらず、512 byteに収まるかは確かめていない。**実機で確かめる項目である（`crate::console`のmodule doc）。
 /// 溢れはUART driverのeventとして数え、`read`の間隔の最大と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`。
