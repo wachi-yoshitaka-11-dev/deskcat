@@ -4014,6 +4014,8 @@ class CodeRabbitGateTests(unittest.TestCase):
                                ("ask", (self.LIMITED, self.PENDING)), ("deny", (self.PENDING, self.LIMITED)),
                                ("deny", ({**self.SKIPPED, "id": 1}, {**self.PENDING, "id": 2}))):
             self.assertDecision(expected, self.FIRST, self._first(runs))
+        self.assertNotIn("permissionDecision",
+                         self._state(self.FIRST, self._first((self.SKIPPED, self.LIMITED)))["hookSpecificOutput"])
         for runs in ((numbered(self.DONE, ""),), (numbered(self.DONE, ""), self.LIMITED, self.SKIPPED)):
             self.assertDecision("ask", self.FIRST, self._first(runs), contains="番号を読めない完走")
         self.assertDecision("deny", self.FIRST, self._first((numbered(self.DONE, ""), self.DONE)))
