@@ -62,8 +62,6 @@ pub const SETUP: [(u8, u8); 7] = [
     (REG_POWER_CTL, POWER_CTL_MEASURE),
 ];
 
-/// 典型のsensitivity（LSB/g。Table 1 の typ）。
-pub const TYPICAL_LSB_PER_G: i32 = 256;
 /// ±2 g・10 bitの最小値と最大値（符号つき）。
 pub const RAW_MIN: i16 = -512;
 /// 同上の最大値。
@@ -117,12 +115,6 @@ pub const fn fifo_entries(fifo_status: u8) -> u8 {
 #[must_use]
 pub const fn is_overrun(int_source: u8) -> bool {
     int_source & 0x01 != 0
-}
-
-/// LSBを、典型のsensitivity（256 LSB/g）でmgへ換算する（四捨五入しない。0へ向けて切り捨て）。
-#[must_use]
-pub const fn lsb_to_mg(lsb: i32) -> i32 {
-    lsb * 1000 / TYPICAL_LSB_PER_G
 }
 
 #[cfg(test)]
@@ -179,12 +171,5 @@ mod tests {
         assert_eq!(fifo_entries(0), 0);
         assert!(is_overrun(0x01));
         assert!(!is_overrun(0x80));
-    }
-
-    #[test]
-    fn lsb_to_mg_typical() {
-        assert_eq!(lsb_to_mg(256), 1000);
-        assert_eq!(lsb_to_mg(-256), -1000);
-        assert_eq!(lsb_to_mg(0), 0);
     }
 }
