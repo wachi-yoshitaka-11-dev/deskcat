@@ -314,9 +314,10 @@ def _quoted_post_reason(command: str) -> str | None:
     for segment in command_line.segments(command):
         for quoted in _QUOTED.finditer(segment):
             call = _QUOTED_CALL.search(quoted[0]) if quoted[0][0] == '"' else None
-            # heredoc の本文は見ない。引用が中で割れても読めるよう、置換の終わりまでを見る。
+            # heredoc の本文は見ない。引用が中で割れても読めるよう、置換の終わりまでを見る（長い文は2000字まで）。
+            start = quoted.start() + call.end() if call else 0
             if call and "<<" not in quoted[0][:call.end()] and _BODY_FILE.search(
-                    re.split(r"[)`]", segment[quoted.start() + call.end():], maxsplit=1)[0]):
+                    re.split(r"[)`]", segment[start:start + 2000], maxsplit=1)[0]):
                 return "本文の file を渡す `gh` を、引用の中に置かず、単独の command にする。"
     return None
 
