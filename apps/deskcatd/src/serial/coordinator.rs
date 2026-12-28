@@ -240,8 +240,7 @@ pub enum RetryOutcome {
     ///
     /// **これは「wireへ実際に出た回数」の話ではない。**[`PeerSession::poll_outstanding`]は
     /// 再送を試みると決めた時点で`retries`を増やし、その後の送信が失敗しても
-    /// 戻さない（[`Session::begin_reconnect`]が接続の成否を問わず試行を数えるのと
-    /// 同じ形）。`GaveUp`単体では「一度もwireへ出ていない」と断定できない。
+    /// 戻さない。`GaveUp`単体では「一度もwireへ出ていない」と断定できない。
     /// それを見分けたい呼び出し側は、同じ`id`への過去の`RetryOutcome`を追う。
     ///
     /// `log::warn!`へも残す。返り値の`Vec`を呼び出し側が読まなくても、logには残る。
@@ -255,8 +254,7 @@ pub enum RetryOutcome {
 /// 呼び出し側が一定間隔で呼ぶ。timeoutの判定と取り下げは
 /// [`PeerSession::poll_outstanding`]が行い、この関数はその結果を受けて
 /// 実際に送信するだけである。再送・ACK timeoutの方針は
-/// `session.config().retry()`から読む（[`Session::begin_reconnect`]が
-/// `self.config.reconnect()`を内部で読むのと同じ形）。呼び出し側が別の方針を
+/// `session.config().retry()`から読む。呼び出し側が別の方針を
 /// ここへ渡して食い違わせる経路は作らない。
 ///
 /// 送信失敗（[`RetryOutcome::ResendFailed`]）と取り下げ（[`RetryOutcome::GaveUp`]）は

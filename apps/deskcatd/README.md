@@ -25,7 +25,7 @@ deskcatd <必須の引数> --no-companion --probe-expression happy --probe-inter
 
 ### Companionの値の上書き（`--companion-*`）
 
-休憩・寝起き・環境の反応を、1回の実機の窓で確かめる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。首振り・motionの経路と安全制限は変えない。
+休憩・寝起きの反応を、1回の実機の窓で確かめる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。首振り・motionの経路と安全制限は変えない。
 
 時刻は日本時間である。片側だけを指定すると、`Config::MVP`の残り片側と矛盾して拒否されることがある。
 

@@ -20,7 +20,7 @@ use deskcat_core::protocol::{
 use deskcatd::cloud_speech::{Client, CloudSpeech, Context, Failure};
 use deskcatd::daemon::{Daemon, EXIT_SESSION_REDO, ExitReason, Identity, Step};
 use deskcatd::domain::{Expression, LOCAL_SPEECH_LINES, Millis, Mind, Timing};
-use deskcatd::runner::{RunEnd, SpeechConfig, run_loop, run_loop_with_cloud, run_loop_with_speech};
+use deskcatd::runner::{RunEnd, SpeechConfig, run_loop};
 use deskcatd::serial::{PeerSession, SerialConfig, Session, Transport};
 use deskcatd::watchdog::StartupWatchdog;
 
@@ -261,7 +261,14 @@ fn ready() -> (Daemon, Fake) {
 fn runner_uses_local_speech_only_with_explicit_config() {
     let (mut d, mut t) = ready();
     assert_eq!(
-        run_loop(&mut d, &mut t, clock(100, 100), StartupWatchdog::new(1_000)),
+        run_loop(
+            &mut d,
+            &mut t,
+            clock(100, 100),
+            StartupWatchdog::new(1_000),
+            None,
+            None
+        ),
         RunEnd::Exited(ExitReason::LinkLost)
     );
     assert!(t.written.is_empty(), "既定はoff");
@@ -272,12 +279,13 @@ fn runner_uses_local_speech_only_with_explicit_config() {
         duration_ms: 500,
     };
     assert_eq!(
-        run_loop_with_speech(
+        run_loop(
             &mut d,
             &mut t,
             clock(100, 100),
             StartupWatchdog::new(1_000),
-            Some(config)
+            Some(config),
+            None,
         ),
         RunEnd::Exited(ExitReason::LinkLost)
     );
@@ -345,7 +353,7 @@ fn cloud_worker_keeps_uart_running_and_failure_shows_local_line() {
         min_interval_ms: NonZeroU64::new(60_000).expect("nonzero"),
         duration_ms: 500,
     };
-    let end = run_loop_with_cloud(
+    let end = run_loop(
         &mut d,
         &mut t,
         || {
@@ -471,7 +479,7 @@ fn cloud_submit_failure_after_worker_death_shows_local_line_and_keeps_uart_runni
         duration_ms: 500,
     };
     let mut now = 100;
-    let end = run_loop_with_cloud(
+    let end = run_loop(
         &mut d,
         &mut t,
         || {
@@ -518,12 +526,13 @@ fn runner_keeps_the_interval_after_each_correlated_ack() {
         duration_ms: 500,
     };
     assert_eq!(
-        run_loop_with_speech(
+        run_loop(
             &mut d,
             &mut t,
             clock(100, 100),
             StartupWatchdog::new(1_000),
-            Some(config)
+            Some(config),
+            None,
         ),
         RunEnd::Exited(ExitReason::LinkLost)
     );
@@ -598,7 +607,14 @@ fn the_watchdog_ends_a_silent_start_with_75_before_the_hello_budget_does() {
     // ACK timeoutは500 ms。helloの再送の予算を使い切るより前に、期限（300 ms）が来る。
     let mut d = daemon();
     let mut t = Fake::default();
-    let end = run_loop(&mut d, &mut t, clock(0, 100), StartupWatchdog::new(300));
+    let end = run_loop(
+        &mut d,
+        &mut t,
+        clock(0, 100),
+        StartupWatchdog::new(300),
+        None,
+        None,
+    );
     assert_eq!(end, RunEnd::StartupDeadline);
     assert_eq!(end.exit_code(), EXIT_SESSION_REDO);
 }
@@ -613,6 +629,8 @@ fn a_daemon_exit_is_returned_not_dropped() {
         &mut t,
         clock(0, 100),
         StartupWatchdog::new(u64::MAX),
+        None,
+        None,
     );
     assert_eq!(end, RunEnd::Exited(ExitReason::HelloRetryExhausted));
     assert_eq!(end.exit_code(), EXIT_SESSION_REDO);
@@ -630,6 +648,8 @@ fn a_link_loss_is_returned_as_the_daemons_own_exit() {
         &mut t,
         clock(0, 100),
         StartupWatchdog::new(u64::MAX),
+        None,
+        None,
     );
     assert_eq!(end, RunEnd::Exited(ExitReason::LinkLost));
 }
@@ -666,7 +686,14 @@ fn a_start_that_completes_in_the_step_past_the_deadline_is_not_expired() {
     // 台本が尽きたら切断する。**完了が立つのは、期限（300 ms）を過ぎた周である**（最初のnowは5000）。
     // 判定は`step`の後に完了を先に見るので、期限切れにならない。
     t.eof = true;
-    let end = run_loop(&mut d, &mut t, clock(5000, 1000), StartupWatchdog::new(300));
+    let end = run_loop(
+        &mut d,
+        &mut t,
+        clock(5000, 1000),
+        StartupWatchdog::new(300),
+        None,
+        None,
+    );
     assert_eq!(end, RunEnd::Exited(ExitReason::LinkLost));
 }
 
@@ -678,7 +705,14 @@ fn a_daemon_exit_wins_over_the_deadline_in_the_same_step() {
         eof: true,
         ..Fake::default()
     };
-    let end = run_loop(&mut d, &mut t, clock(0, 100), StartupWatchdog::new(0));
+    let end = run_loop(
+        &mut d,
+        &mut t,
+        clock(0, 100),
+        StartupWatchdog::new(0),
+        None,
+        None,
+    );
     assert_eq!(end, RunEnd::Exited(ExitReason::LinkLost));
 }
 

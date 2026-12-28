@@ -29,7 +29,7 @@ use deskcatd::cli::{self, Parsed};
 use deskcatd::cloud_speech::{ClaudeClient, CloudSpeech, Failure};
 use deskcatd::daemon::{Daemon, EXIT_FATAL, EXIT_SESSION_REDO, Identity};
 use deskcatd::domain::{Companion, Millis, Mind, Timing};
-use deskcatd::runner::run_loop_with_cloud;
+use deskcatd::runner::run_loop;
 use deskcatd::serial::{PeerSession, SerialConfig, SerialDevice, Session};
 use deskcatd::sid::sid_from_os;
 use deskcatd::watchdog::StartupWatchdog;
@@ -154,7 +154,7 @@ fn main() -> ExitCode {
     } else {
         None
     };
-    let end = run_loop_with_cloud(
+    let end = run_loop(
         &mut daemon,
         &mut device,
         || uptime_ms(started),

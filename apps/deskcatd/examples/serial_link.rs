@@ -1,12 +1,12 @@
 //! 実serial portへ繋いでlinkを確かめる実行体。
 //!
-//! `SerialDevice`を開き、`Session`のpumpを回し、切断したら停止する。openの失敗だけは方針の範囲で再試行する。
+//! `SerialDevice`を開き、`Session`のpumpを回し、openの失敗か切断で停止する。
 //! **`serial`はloopを持たない**（`Session`はtransportを所有せず、pumpの引数で受け取る）
 //! ため、その呼び出し側をここに1つ置く。Pi実機での確認は、これを走らせる。
 //!
 //! # これで確かめられること／確かめられないこと
 //!
-//! 行の層では、open、byteのread／write、行の復元、切断の観測、再接続の上限、partial I/Oを確かめられる。
+//! 行の層では、open、byteのread／write、行の復元、切断の観測、partial I/Oを確かめられる。
 //! protocolの層は、次のように[`deskcatd::serial::PeerSession`]（
 //! `apps/deskcatd/src/serial/peer.rs`と`coordinator.rs`）へつないである。
 //!
@@ -60,8 +60,7 @@
 //! [EXP-029]でopenと往復を観察した。baudの正本は仕様の「Transport」である。
 //! **確認していない値を既定として固定しない。**渡した値は記録にそのまま残る。
 //!
-//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了code（1）で終わる。
-//! portを一度も開けないまま`--seconds`に達した場合も失敗（1）である。
+//! `--seconds`は1以上で、省くとlinkが切れるまで走り続ける。linkが切れたときと、portを開けなかったときは、失敗の終了code（1）で終わる。
 //! openでportのlockに当たったとき（`deskcatd`など、別の実行体がportを使っている）は75で終わる。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
@@ -104,7 +103,6 @@
 
 use std::io::Read;
 use std::process::ExitCode;
-use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use deskcat_core::protocol::{
@@ -169,11 +167,13 @@ fn parse_args() -> Result<Parsed, String> {
                 );
             }
             "--seconds" => {
-                seconds = Some(
-                    value()?
-                        .parse::<u64>()
-                        .map_err(|e| format!("--secondsが数値でない: {e}"))?,
-                );
+                let n = value()?
+                    .parse::<u64>()
+                    .map_err(|e| format!("--secondsが数値でない: {e}"))?;
+                if n == 0 {
+                    return Err("--secondsは1以上である（省けばlinkが切れるまで走る）".to_owned());
+                }
+                seconds = Some(n);
             }
             "--ping-count" => {
                 let n = value()?
@@ -208,17 +208,6 @@ fn parse_args() -> Result<Parsed, String> {
         motion_diagnostic,
         verbose,
     })))
-}
-
-/// backoffを`--seconds`の残りで頭打ちにする。
-///
-/// 頭打ちにしないと、期限が切れているのにbackoffを寝過ごしてから終了する。
-/// `--seconds`を省いた場合（`deadline`が`None`）はbackoffをそのまま使う。
-fn capped_backoff(backoff: Duration, deadline: Option<Instant>) -> Duration {
-    match deadline {
-        Some(d) => backoff.min(d.saturating_duration_since(Instant::now())),
-        None => backoff,
-    }
 }
 
 /// 起動からの経過（milliseconds）。仕様の「Envelope」の`ts_ms`はwall-clock timeではない。
@@ -526,7 +515,6 @@ impl MotionDiagnostic {
             ));
             return true;
         }
-        session.note_peer_responsive();
         log::info!(
             "play_motion診断: ACK reply_sid={} reply_to={} status={:?} code={:?}",
             ack.reply_sid,
@@ -717,14 +705,6 @@ impl LinkWatch {
             Err(error) => log::error!("link probeを送れない: {error}"),
         }
     }
-
-    fn on_disconnect(&mut self, peer: &mut PeerSession) {
-        if let Some(id) = self.in_flight.take() {
-            let _ = peer.forget_sent(id);
-        }
-        self.missed = 0;
-        self.next_probe_ms = 0;
-    }
 }
 
 fn report(session: &Session, peer: &PeerSession, probe: Option<&PingProbe>) {
@@ -743,9 +723,8 @@ fn report(session: &Session, peer: &PeerSession, probe: Option<&PingProbe>) {
         counters.rejected_in
     );
     log::info!(
-        "counters: disconnects={} reconnect_attempts={} timeouts={} retries={}",
+        "counters: disconnects={} timeouts={} retries={}",
         counters.disconnects,
-        counters.reconnect_attempts,
         counters.timeouts,
         counters.retries
     );
@@ -905,33 +884,18 @@ fn main() -> ExitCode {
     let mut link_lost = false;
     // 一度でもportを開けたか。開けないまま終われば失敗にする。
     let mut connected = false;
-    loop {
-        if deadline.is_some_and(|d| Instant::now() >= d) {
-            log::info!("--seconds に達した");
-            break;
-        }
-
-        // **openのerrorをIoDisposition::classifyへ渡さない。**再列挙中の一時的な失敗
-        // （ENOENT／EACCES／EBUSY）をFatalにすると、復帰しようとしている場面で止まる。
+    'run: {
         let mut device = match SerialDevice::open(&config) {
             Ok(device) => device,
-            // **別の実行体（`deskcatd`など）がportのlockを持っている。**開き直しを続けると、その実行体が
-            // 終わった隙にこちらがportを取り、次に起こされた側を締め出す。すぐ止める（集計はloopの外で出す）。
+            // **別の実行体（`deskcatd`など）がportのlockを持っている。**
             Err(error) if SerialDevice::is_port_locked(&error) => {
                 log::error!("portは別の実行体が使っている。先に`deskcatd`を止める: {error}");
                 monitoring.port_locked = true;
-                break;
+                break 'run;
             }
             Err(error) => {
-                log::warn!("openに失敗した: {error}");
-                let Some(backoff) = session.begin_reconnect() else {
-                    log::error!("再接続の上限に達した");
-                    break;
-                };
-                let wait = capped_backoff(backoff, deadline);
-                log::info!("{wait:?} 待って再試行する");
-                sleep(wait);
-                continue;
+                log::error!("openに失敗した。停止する: {error}");
+                break 'run;
             }
         };
 
@@ -957,17 +921,15 @@ fn main() -> ExitCode {
         );
 
         if !disconnected {
-            break; // deadline到達、または停止済み。summaryはloopの外で1度だけ出す
+            break 'run; // deadline到達、または停止済み。summaryはこのblockの外で1度だけ出す
         }
 
-        monitoring.link_watch.on_disconnect(&mut peer);
         if let Some(motion) = monitoring.motion.as_mut() {
             motion.fail("診断中にlinkが切れた。この実行体は停止する");
         }
 
         log::warn!("linkが切れた。再接続せずに停止する（この実行体を起動し直す）");
         link_lost = true;
-        break;
     }
 
     finish_run(
@@ -1003,9 +965,8 @@ fn finish_run(
                 counters.rejected_in
             );
             log::info!(
-                "motion old_session counters: disconnects={} reconnect_attempts={} timeouts={} retries={}",
+                "motion old_session counters: disconnects={} timeouts={} retries={}",
                 counters.disconnects,
-                counters.reconnect_attempts,
                 counters.timeouts,
                 counters.retries
             );
@@ -1084,9 +1045,6 @@ fn process_frames(
             )
         {
             motion.fail("診断中にESP32 sidが変わった");
-        }
-        if matches!(received, Received::Ack(_)) {
-            session.note_peer_responsive();
         }
         log_received(&received);
         if established {

@@ -372,9 +372,6 @@ fn process_frames(
 ) {
     for frame in frames {
         let received = handle_frame(session, peer, frame, uptime_ms(started));
-        if matches!(received, Received::Ack(_)) {
-            session.note_peer_responsive();
-        }
         log_received(&received);
         probe.observe(&received);
     }

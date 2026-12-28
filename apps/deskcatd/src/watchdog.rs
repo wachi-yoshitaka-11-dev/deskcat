@@ -41,12 +41,6 @@ impl StartupWatchdog {
         }
         now_ms >= self.deadline_ms
     }
-
-    /// 解除済みか。
-    #[must_use]
-    pub const fn is_released(&self) -> bool {
-        self.released
-    }
 }
 
 #[cfg(test)]
@@ -71,7 +65,6 @@ mod tests {
     fn complete_releases_even_past_the_deadline() {
         let mut dog = StartupWatchdog::new(1000);
         assert!(!dog.expired(2000, true));
-        assert!(dog.is_released());
     }
 
     #[test]

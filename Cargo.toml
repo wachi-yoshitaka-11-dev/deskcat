@@ -22,9 +22,6 @@ publish = false
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
-# `apps/deskcatd`の`config`のTOML parse専用。「display」(serializer)は責務(parseと検証)に
-# 無いため落とし、build footprintを絞る。
-toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 
 # lint levelをmanifestで持つ。`unsafe_code = "forbid"`は、AGENTS.mdの
 # 「`unsafe`は原則禁止する」を、command optionの付け忘れに関係なくbuildで強制する。
