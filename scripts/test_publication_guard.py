@@ -501,10 +501,11 @@ class PublicationEntrypoints(unittest.TestCase):
 
         # 値で止まらない語は、長さによらず人に聞く。
         for command in ("gh pr close 5 -dcsafe", "gh pr merge 5 -sd", "gh issue close 5 -csafe",
-                        "gh pr close 5; ls -rt", f'gh pr close 5 -dddc"{value}"',
-                        f'gh pr close 5 -ddddc"{value}"'):
+                        "gh pr close 5; ls -rt", "gh pr close 5 -dddcsafe",
+                        "gh pr close 5 -ddddcsafe"):
             asked(command, "`-` と英字で始まる3字以上の語")
-        for command in (f'gh pr close 5 -c"{value}"', f'gh pr close 5 -ddc"{value}"'):
+        for command in (f'gh pr close 5 -c"{value}"', f'gh pr close 5 -ddc"{value}"', f'gh pr close 5 -dddc"{value}"',
+                        f'gh pr close 5 -ddddc"{value}"'):
             with self.subTest(command=command.replace(value, "VALUE")):
                 self.assertEqual(decided(command)[0], "deny")
         for command in ("gh issue close 5 --comment '- done'", "gh issue close 5 --comment -5度"):
@@ -740,11 +741,46 @@ class PublicationEntrypoints(unittest.TestCase):
                         # `named` の投稿は、書いた file と別の file を送る。
                         self.assertEqual("detected value" in reason, denied)
                         self.assertEqual(SPLIT in reason, not denied and str(named) not in post)
-            # file を渡さない呼び出しでは、gh の引数だけを走査する。
+            # file を渡さない呼び出しでも、gh の字があれば command の字の全体を走査する。
             for command in (f'echo "{value}" ; gh issue comment 5 --body safe',
                             f'echo "{value}" ; gh issue view 5'):
                 with self.subTest(command=command.replace(value, "VALUE")):
-                    self.assertEqual(self._hook(command).stdout, "")
+                    self._assert_hidden_denial(command, value)
+
+    def _assert_hidden_denial(self, command, value):
+        result = self._hook(command)
+        self.assertEqual(result.returncode, 0)
+        self.assertNotIn(value, result.stdout + result.stderr)
+        output = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(output["permissionDecision"], "deny")
+        self.assertIn("detected value", output["permissionDecisionReason"])
+
+    def test_claude_hook_scans_the_whole_command_wherever_gh_appears(self):
+        """gh の位置と操作によらず、gh の字があれば command の字の全体を走査する。確認の画面は増やさない。"""
+        post = "gh issue comment 5 --body"
+        for value in (private_address(), "ghp_" + "x" * 24, "token" + ": " + "x1" * 6):
+            for command in (f"timeout 9 {post} '{value}'", f"env -i {post} '{value}'", f"echo 5 | xargs -n1 {post} '{value}'",
+                            f"id=\"$(gh api sample -f 'body={value}')\"", f"x=`{post} '{value}'`", f"bash -c \"{post} '{value}'\"",
+                            f"timeout 9 {post} \"$(cat <<'EOF'\nsafe\n{value}\nEOF\n)\"",
+                            f"timeout 9 gh issue comment 5 --body-file - <<'EOF'\n{value}\nEOF",
+                            f"B='{value}'; timeout 9 {post} \"$B\"", f"/usr/bin/gh issue view 5; echo '{value}'"):
+                with self.subTest(command=command.replace(value, "VALUE")):
+                    self._assert_hidden_denial(command, value)
+        address = private_address()
+        for command in (f"timeout 9 {post} safe", "timeout 9 gh pr view 5 --json title", f"echo {address}", f"ls gh-pages; echo {address}",
+                        f"cat a.gh; echo {address}", f"cat > note.txt <<'EOF'\n{post} {address}\nEOF"):
+            with self.subTest(command=command.replace(address, "VALUE")):
+                self.assertEqual(self._hook(command).stdout, "")
+
+    def test_claude_hook_gives_the_advice_for_the_value_that_was_found(self):
+        """`token` の値で止めたときだけ、`token` 用の直し方を書く。"""
+        address, token = private_address(), "x1" * 6
+        for value, body, expected in ((address, address, False), (token, f"see token: {token}", True)):
+            with self.subTest(token=expected):
+                command = f"gh issue create --title safe --body '{body}'"
+                self._assert_hidden_denial(command, value)
+                reason = json.loads(self._hook(command).stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+                self.assertEqual("`token` の後ろの値を消す" in reason, expected)
 
     def test_claude_hook_scans_decoded_text(self):
         """escape を戻した文と、行の途中の `token` の値も走査する。値が無ければ通す。"""

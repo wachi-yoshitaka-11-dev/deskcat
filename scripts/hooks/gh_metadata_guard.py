@@ -647,7 +647,7 @@ def _moved_body_reason(args, command):
             or not command_line.changes_directory(command):
         return None
     return ("gh_metadata_guard: 作業 directory を移る語と、相対 path の本文 file が同じ command にあり、"
-            "節を確かめた file が送る file と同じかを決められない。file は絶対 path で書く（#977）。")
+            "節を確かめた file が送る file と同じかを決められない。file は絶対 path で書く。")
 
 
 def _option_names(names):
@@ -1397,7 +1397,7 @@ def _merge_ask_reason(command, called, target):
             why = f"版ごとに所有者が承認する path に触れる（`{owned[0]}`など{len(owned)}件）"
         else:
             return None
-    return f"gh_metadata_guard: Pull Request を merge する。{why}ので、人が確かめる（#977）。"
+    return f"gh_metadata_guard: Pull Request を merge する。{why}ので、人が確かめる。"
 
 
 def _api_may_write(args):
@@ -1548,7 +1548,7 @@ API_WRITE_GUIDE = (
     "`gh api`には、`gh pr merge`などの前の検査が掛からないので、確認の画面で止める（#852）。"
     "同じ操作に gh の subcommand があれば、そちらを使う。"
     "この repository のコメントの書き直し（`-X PATCH`）と review thread への返信（`-X POST …/replies`）は、"
-    "宛先・method・本文（`-f body=<文>`か`-F body=@<絶対 path>`）だけの1つの command なら、確認は出ない（#977）。"
+    "宛先・method・本文（`-f body=<文>`か`-F body=@<絶対 path>`）だけの1つの command なら、確認は出ない。"
     "thread を解決する`resolveReviewThread`も、`-f query=…`に ID を直に書いて1つだけ呼ぶなら出ない。"
     "`--jq`は、field の名前だけの形（`.html_url, .body`など）を1つだけ付けてよい。"
 )
@@ -1578,7 +1578,7 @@ def _only_reads_merge_fields(call, command):
 
 
 API_MERGE_FIELD_REASON = (
-    "gh_metadata_guard: 読むだけの`gh api`に merge の状態の field の名前があり、merge を見張る設定の確認が出る（#977）。"
+    "gh_metadata_guard: 読むだけの`gh api`に merge の状態の field の名前があり、merge を見張る設定の確認が出る。"
     "この field は、`gh pr view <N> --json mergeStateStatus,mergeable,mergeCommit,mergedAt,state`のうち要る物を"
     "（merge の前の`merge_commit_sha`は`potentialMergeCommit`）、"
     "別の Bash の呼び出しで読む（commit から Pull Request を探すときは`gh pr list --state merged --search <SHA>`）。"
@@ -1628,7 +1628,7 @@ def _api_split_reason(command):
 
 
 API_SPLIT_REASON = (
-    "gh_metadata_guard: `gh api`の呼び出しを読み解けないので止めた（#977）。"
+    "gh_metadata_guard: `gh api`の呼び出しを読み解けないので止めた。"
     "`gh api`だけの1行の command に分け、file への書き出し・ほかの command とは別の呼び出しにする。"
     "option は`-X PATCH`のように値と離して1つずつ書き、値は単引用で囲んで字のまま書く。"
     "`$`・backtick は使わない。送る文に要るときだけ、その field を`-F <field名>=@<絶対 path>`にする。"
@@ -1636,14 +1636,14 @@ API_SPLIT_REASON = (
     "見本の字なら、Write で file に書く。script に移して通さない。直せなければ止めて知らせる。"
 )
 API_BOARD_REASON = (
-    "gh_metadata_guard: board の書き込みは、確認の画面が出る GraphQL でなく、次の形で書き直す（#977）。"
+    "gh_metadata_guard: board の書き込みは、確認の画面が出る GraphQL でなく、次の形で書き直す。"
     "欄の値は`gh project item-edit --id <itemのID> --project-id <projectのID> --field-id <欄のID>`に、"
     "`--date`・`--single-select-option-id`・`--text`・`--number`のどれか1つを付ける。"
     "追加は`gh project item-add <boardの番号> --owner <所有者> --url <IssueかPull RequestのURL>`。"
     "どれも1件ずつ、字のままの値で、別の Bash の呼び出しにする。`Status`を`Done`にする操作は、先に承認が要る。"
 )
 API_RESOLVE_REASON = (
-    "gh_metadata_guard: thread の解決を2つ以上並べると確認の画面が出るので、1つずつ、別の Bash の呼び出しにする（#977）。"
+    "gh_metadata_guard: thread の解決を2つ以上並べると確認の画面が出るので、1つずつ、別の Bash の呼び出しにする。"
     "`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: \"<threadのID>\"})"
     " { thread { isResolved } } }'`の形で、ID を字のまま書けば、確認は出ない（ID の頭が`PRRT_kwDOTg9Ros`のときだけ）。"
     "閉じてよいかの条件（CONTRIBUTING の「Merge前の確認」）は、画面が出なくても同じ。"
@@ -1679,7 +1679,9 @@ def _main():
     moved_reason = None
     merge_called, merge_target = False, None
     # repository を読む検査の組だけを見る。**skipの指定に関わらず止める**。
-    repeated = command_line.gh_repeated_repo_reason(command, (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND))
+    heads = (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND)
+    repeated = (command_line.gh_repeated_repo_reason(command, heads)
+                or command_line.gh_repo_variable_reason(command, heads))
     if repeated:
         _deny(repeated)
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
@@ -1766,7 +1768,7 @@ def _main():
         _deny(reason)
     if command_line.merge_beside_heredoc(command):
         _deny("heredoc と`gh pr merge`が同じ command にあり、merge の前の検査を掛けられない。本文の file を先に書き、"
-              "gh は単独の command で実行する。見本の字なら、file に置く（#977）。")
+              "gh は単独の command で実行する。見本の字なら、file に置く。")
     reason = api_reason or moved_reason or _merge_ask_reason(command, merge_called, merge_target)
     if reason:
         _decide(reason, "ask")
