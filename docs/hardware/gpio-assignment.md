@@ -109,7 +109,7 @@ XPT2046の`PENIRQ`は内部pull-up付きの出力なので、外部pull-upは不
 addressは一般値で開始してよい側である（[値の決め方](../governance/hardware-safety-policy.md#値の決め方)）。外れてもdeviceが応答しないだけで壊れない。
 
 - **両moduleとも`SDO`は基板上でどこにも固定されていない。配線しなければaddressが定まらないので、未接続のまま通電しない。**
-- 今の板は、両方とも`SDO`→GNDである（[結線表][wiring-table]）。ADXL345は`0x53`、BME280は`0x76`になり、firmwareもこの値を使う。VDD側（`0x1D`／`0x77`）を含むどの組み合わせでも衝突しない。
+- 今の板は、両方とも`SDO`→GNDである（[結線表][wiring]）。ADXL345は`0x53`、BME280は`0x76`になり、firmwareもこの値を使う。VDD側（`0x1D`／`0x77`）を含むどの組み合わせでも衝突しない。
 
 ## ESP32の使用制限pin（Espressif公式資料より、この基板に適用）
 
@@ -125,7 +125,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 
 ## 信号inventory
 
-今の板の配線は[結線表][wiring-table]が持つ。`Pull`列の抵抗は、分圧器を除き各1本である。
+今の板の配線は[結線表][wiring]が持つ。`Pull`列の抵抗は、分圧器を除き各1本である。
 
 起動時の状態は、7信号を[reset時のpin状態](#reset時のpin状態io_muxから)が、`PI-UART-*`を下の行が持つ。ほかは、`LCD-SCLK`／`LCD-MOSI`／`LCD-MISO`がfloating（CSがinactiveの間はbus上で無害）、`LCD-DC`と`TOUCH-IRQ`がfloating、I2Cの2線がfloating（open-drain想定）、`ADC-*`がhigh-Zである。
 
@@ -203,13 +203,13 @@ hostへは`--port /dev/serial0`を渡す（既定値は無い）。
    入れてから信号線をつなぎ、どちらかの電源を切るとき（USBや電源cableを抜くときを含む）は、先に信号線を外す。
    段3（`仮の値の製品build`を含む）の通電中にLCDの線が抜けたときと、段3の`停止基準`で USB も抜くときは、[servo-safety-limits.md](servo-safety-limits.md)の段3の`LCD の線が抜けるか抜けかけたとき`の順による。
 3. firmwareとhostがこのUARTに対応している。firmwareはPi linkを持つbuild（製品buildである既定buildを含む。持たないbuildの列挙は`firmware/esp32/src/main.rs`のmodule docの「buildの構成」節）が対応する（どのbuildがどれを送る・受理するかは、`firmware/esp32/README.md`の`build構成と通電`の表と、`firmware/esp32/src/pi_link.rs`のmodule docが持つ。同docの「実装していないもの」は対応しない）。このbuildをつなぐのは、次の試験に限る。
-   - ユーザーの決定（[#446のコメント][issue-446-c5863027108]。別電源とUARTの構成で、はんだ付け（#405）の前に進める試験を挙げている）が挙げる試験：#446の受け入れ条件4、#11の実portの確認、#12の実機の確認、#13の受け入れ条件6
+   - ユーザーの決定（[#446のコメント][c5863027108]。別電源とUARTの構成で、はんだ付け（#405）の前に進める試験を挙げている）が挙げる試験：#446の受け入れ条件4、#11の実portの確認、#12の実機の確認、#13の受け入れ条件6
    - ユーザーが別に承認した試験：#21のデモ（承認：[#21のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/21#issuecomment-6077223726)。記録は[experiment-log][experiment-log]の`EXP-021`）と、#23の実機確認（承認：[#23のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/23#issuecomment-6145032343)。承認の範囲に限る1件である。記録は`EXP-026`）
    - Pi linkを持つbuildをPiとつないだ、ユーザーが窓ごとに承認した試験（承認の出所と範囲は、同文書の各EXPの`承認`の行）
 
    #13の受け入れ条件6と、#21のデモと#23の実機確認の試験は、`power-budget.md`の`DISP-01`追加接続のbring-upの手順の条件(3)(a)の、Piをつなぐ場合の扱いに従う。**常時接続する製品の構成として使える段階ではない。**理由は`firmware/esp32/src/console.rs`のmodule docが持つ。実portで確かめたことと残りは、`apps/deskcatd/src/serial/mod.rs`の「含まないもの」が持つ。
 4. 初回の接続と通電は、人間が監視する。baud 115200で直列抵抗を入れたまま通信できるかも、初回の接続で確かめる。
-5. **PiとESP32は別々に給電し、GNDを共通にする**（ESP32はPCのUSB、Piは段階Aのadapter。[power-budget.md](power-budget.md)の`検証の構成の扱い`）。**ESP32をPiのUSB OTGから給電した状態では、信号線をつながない。**給電の構成はユーザーの決定である（[#446の決定][issue-446-c5863027108]、[別電源接続の安全][issue-446-c5863142360]）。後半の一文（USB OTG給電ではつながない）は、決定の「別電源にする」から導いたものである。
+5. **PiとESP32は別々に給電し、GNDを共通にする**（ESP32はPCのUSB、Piは段階Aのadapter。[power-budget.md](power-budget.md)の`検証の構成の扱い`）。**ESP32をPiのUSB OTGから給電した状態では、信号線をつながない。**給電の構成はユーザーの決定である（[#446の決定][c5863027108]、[別電源接続の安全][c5863142360]）。後半の一文（USB OTG給電ではつながない）は、決定の「別電源にする」から導いたものである。
 6. **通電の前に、GNDの線と、UARTの2本の線のPiのheader側の端を確かめる。**方法と記録は[power-budget.md](power-budget.md)の`通電前の配線確認手順`の`確認の方法`の1、3(i)(ii)、4による（1は、ESP32のUSBも抜いた状態で始める。4の開放側の値は要らない）。
    - GNDの線：挿した後に、Piのheaderの、線を挿していない別のGNDのpinと、ESP32 boardの、線を挿していない別のGNDのpinの間を、`MEAS-03`の`2000Ω` rangeで1回測る。GND どうしを読むので、電源を全部抜いてあれば、3(i) の 0 V は電圧で読まなくてよい。3(ii)の自己確認も同じrangeで行う。**読みが、3(ii)の短絡の表示と同じ程度で落ち着けば合格とする。**それ以外は通電しない
    - UARTの2本：Piのheader側の端が上の表の`物理接続`のpinに挿さっていることと、条件1の4.7 kΩが入っていることを、目で確かめる。ESP32側の端は、条件2でつなぐ前に、挿す先が`物理接続`のpinであることを目で確かめる
@@ -236,8 +236,8 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 - [ ] 5 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（**未達。**`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した）
 - [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録）
-- [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読んだ。`EXP-052`）
-- [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た。`EXP-011`。残る2点：(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である（`EXP-011`はLCD／touch panelを接続せずに行った））
+- [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pinとI2Cの2本を今の板で読み（`ACCEL-01`の`Vs`はピンの裏側。`VDD`は直接読んでおらず、`Vs`とmodule内の`Vs`–`VDD`の導通〔2026-09-05〕による。ほかはブレッドボードの受け口まで）、期待どおりで、読んだ所に短絡は無かった。`EXP-052`、2026-10-31、`DT830B`の2000 Ωレンジ）
+- [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た（LCD／touch panelは未接続）。`EXP-011`。残る2点：(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である）
 - [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た。
   2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
   **この判定が閉じるのはこの項目だけである。**servoの出力を有効化してよいかの[gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)は依然`Blocked`であり、`HW-TBD-019`もこの1点だけでは閉じない）
@@ -268,7 +268,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 | # | 対象 | 項目 | 手順 | 判定基準 |
 |---|---|---|---|---|
 | 1 | 共通（`DISP-01`／`ACCEL-01`／`ENV-01`） | `VCC`–`GND`間の短絡検出 | 電源off状態（ESP32・moduleとも無給電）で、moduleの`VCC`（`ACCEL-01`は`Vs`／`VDD`、`ENV-01`は`VDD`）pinと`GND` pin間の抵抗をテスターで測り、**プローブを当てた瞬間だけでなく、数秒間読みの変化を観察する** | **低いまま動かない場合だけを短絡とする。**時間とともに上昇する場合と、最初から高い値で安定している場合は、いずれも正常とする。どの挙動を観察したかを記録する |
-| 2 | `DISP-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`pin定義（LCDWiki公式User Manual原文、9pin。touch用5pinを除く）`と`信号inventory`の`LCD-*`各行へ1本ずつ照らす | `VCC`／`GND`／`LCD-CS`／`LCD-RST`／`LCD-DC`／`LCD-MOSI`／`LCD-SCLK`／`LCD-BL`／`LCD-MISO`の9本すべてが表と一致すること。touch用5本（`T_CLK`等）は、これから行う手順が定める配線と一致すること（今の板の配線は[結線表][wiring-table]） |
+| 2 | `DISP-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`pin定義（LCDWiki公式User Manual原文、9pin。touch用5pinを除く）`と`信号inventory`の`LCD-*`各行へ1本ずつ照らす | `VCC`／`GND`／`LCD-CS`／`LCD-RST`／`LCD-DC`／`LCD-MOSI`／`LCD-SCLK`／`LCD-BL`／`LCD-MISO`の9本すべてが表と一致すること。touch用5本（`T_CLK`等）は、これから行う手順が定める配線と一致すること（今の板の配線は[結線表][wiring]） |
 | 3 | `DISP-01`限定 | 逆極性・電圧違いpinの確認 | `VCC`が3.3 V系統以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pinへ電源ラインが誤配線されていないことを、上記1・2の結果と照らして確認する | すべて一致すること。**1本でもずれがあれば通電しない** |
 | 4 | `DISP-01`限定 | 給電経路の重複確認 | `VCC`が単一の給電源だけから受電し、複数の電源（USBの5V、`3V3` pin、外部3.3V電源）が同時に到達しないことを確認する。給電元は、ESP32の`3V3` pinである | 単一経路であること |
 | 5 | `ACCEL-01`／`ENV-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のADXL345の`pin列`とBME280の`pin配列`（`SDI`＝SDA相当、`SCK`＝SCL相当。この行には行単位の出所が無い）へ1本ずつ照らす。`SDA`／`SCL`の4本は`信号inventory`の各行とも照らす | 配線した各pinが表と一致すること。次の2つは未配線ではない。**(a) `SDO`は両方とも`GND`へ配線する**（firmwareのaddress `0x53`／`0x76`の前提）。**(b) ADXL345の`CS`は、I2Cモード選択のためheaderの`VDD`へ配線する**（IC側の`VDD I/O`への直結かは未確認）。**BME280の`CSB`は配線しない**（`J3`のはんだで`VDD`へつながる。状態は同文書の`J3をはんだ付けした（2026-09-07）`節）。`INT1`／`INT2`は、割り込みを使わない段階では両方とも未配線でよい。項目1が拾うのは`VDD`–`GND`間の短絡だけで、未接合や`CSB`以外の隣接pinへの流れは拾わない |
@@ -297,7 +297,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 [`HW-TBD-043`](tbd-register.md)が持つ。
 
 [experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
-[wiring-table]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
+[wiring]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
 [issue-445]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445
-[issue-446-c5863027108]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
-[issue-446-c5863142360]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360
+[c5863027108]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
+[c5863142360]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360

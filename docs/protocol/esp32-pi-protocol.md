@@ -260,7 +260,7 @@ Firmwareは、UTF-8 byte length、display duration、control character（§7）�
 
 `text`のUTF-8 byte長の上限は884 byte（暫定）とする。escapeが起きない文字で§2の行に収まる最大であり、`"`、`\`、`\uXXXX`を含む`text`は上限内でも`line_too_long`になりうる。
 
-firmwareは20字・30000 msも上限とする。この3つの上限は[EXP-046](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-046-mem-probe-23のbuildへshow_textの最悪入力を送りackと描画時間とheapとstackを取りキー無しのcloud-speechの起動を観察した)で計測した後も暫定値である（`PROTO-TBD-007`）。
+firmwareは20字・30000 msも上限とする。この3つの上限は[EXP-046](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で計測した後も暫定値である（`PROTO-TBD-007`）。
 
 Textとface描画の優先順位はUI state machineで定義する。
 
@@ -282,7 +282,7 @@ payloadは`{}`とする。ESP32はACKを返す。
 - **生きている印は、現在のPi sessionの、decodeできたframeすべてとする。**`ping`に限らない。decodeできなかった行、別の`sid`のframeは印にならない。
 - **Piは、ほかに送るものが無い間、`ping`を、首振りを決めるのと同じloopから送る。**最後にframeを書き出してから間隔が空いたら1つ送る。`startup`の`hello`が済むまでは送らない。
 - **`ping`のACKは、生きている印の判定に使わない。**拒否や無応答（§9の再送の後）でも、Piは終了せず、次の間隔で新しい`id`の`ping`を送る。`stale_session`だけは§3.1に従う。
-- **`ping`の間隔は1000 msとする**（`apps/deskcatd`の`PING_INTERVAL_MS`）。根拠は[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)で測った、Pi→ESP32のframeの到着の間隔である。この条件で、定常の最大は3380 ms（Piの負荷あり）だった。ESP32のloss timeoutはその約2倍とし、値は[HW-TBD-017](../hardware/tbd-register.md)が持つ。1000 ms以外の間隔の分布は測っていない。
+- **`ping`の間隔は1000 msとする**（`apps/deskcatd`の`PING_INTERVAL_MS`）。根拠は[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で測った、Pi→ESP32のframeの到着の間隔である。この条件で、定常の最大は3380 ms（Piの負荷あり。2026-11-20、ESP32のlog）だった。ESP32のloss timeoutはその約2倍とし、値は[HW-TBD-017](../hardware/tbd-register.md)が持つ。1000 ms以外の間隔の分布は測っていない。
 - 見張りを始める時は§5.1が持つ。遷移の後は、新しいPi sessionのframeを記録する。
 
 ## 6. Acknowledgement
