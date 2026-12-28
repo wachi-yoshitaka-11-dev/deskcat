@@ -38,7 +38,7 @@ moduleの電気的な値、pin、jumper、データシートは[sensor-datasheet
 
 経路の上限、部品の判定に使う値、配線の条件は[power-budget.md](power-budget.md)が持つ。
 
-- **`EXP-009`で3回ともPiが落ちた、本体表記の無いUSBケーブルは使わない**（判断：PMとTL。[#247の訂正](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247#issuecomment-6017721477)）。
+- **本体表記の無いUSBケーブルは使わない**（`EXP-009`で3回ともPiが落ちた線と見分けられない。判断：PMとTL。[#247の訂正](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/247#issuecomment-6017721477)）。
 - 手持ちのUSB ACアダプター（ELECOM `NY-PW012-0001000`）はPiの給電に使わない。labelの1.0 Aは、公式がZero Wに推奨する1.2 Aを下回る。
 
 | Ref | 機能 | 部品／module | 状態 | 正確なmodel | 定格電圧 | Peak／stall電流 | 公式文書 | 残作業 |
