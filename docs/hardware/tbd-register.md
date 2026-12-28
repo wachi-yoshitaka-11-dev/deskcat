@@ -248,7 +248,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 [i525]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525
 [i801]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801
 [i803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
-[i809]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809
 [i994]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994
+[i809]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809
 [resolved]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6a5a584a06cf1377c2ac539a4fa2e6f0895c3f06/docs/hardware/tbd-register.md#解決済み項目
 [p13]: ../protocol/esp32-pi-protocol.md#13-未決定事項
