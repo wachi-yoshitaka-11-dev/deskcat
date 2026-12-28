@@ -272,7 +272,7 @@ gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <絶対
 
 - `--subject`・`--body-file`・`--match-head-commit`は省かない。短いoptionは1つずつ分け、`-`で始まる件名は`--subject=-ab`とし、`-R`はsubcommandの後ろに置く。
 - commit・Pull Request本文・squashの本文にCo-Authored-Byの行を付けない。
-- squash mergeしたbranchは、Pull Requestが`MERGED`で、`headRefOid`がbranchの先頭と同じと確認してから`-D`する。
+- `develop`へsquash mergeしたbranchは、Pull Requestが`MERGED`で、`headRefOid`が手元の先頭と同じなら`-D`する。
 
 ### 止まったときにどうするか
 
