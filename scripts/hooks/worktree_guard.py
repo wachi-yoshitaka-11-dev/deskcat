@@ -8,10 +8,9 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 **なぜ作るか。**`AGENTS.md`「Gitと公開」は「ユーザーの既存変更を破棄、整形、
 移動しない。**`git reset --hard`と強制checkoutはこの規則で扱う**（履歴書き換えでは
 なく、未commitの変更を失う操作である）。実行前にworking treeを確認する」と定めて
-いるが、**強制する仕組みが無く、モデルが規則を守ることだけに依存していた**
-（[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)の候補1）。
-**`.claude/settings.json`が起動するhookに、捨てる側を見るものが無かった**
-（2026-09-16に`.claude/settings.json`と`scripts/hooks/`を読んで確認した）。
+いる。**モデルが規則を守ることだけに依存させない**
+（[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)）。
+**ほかのhookは、捨てる側を見ない。**
 見ているのは、作る側（`branch_base_guard.py`）、
 申告する側（`gh_metadata_guard.py`／`coderabbit_gate.py`）、主張する側
 （`stop_claim_guard.py`）である。
@@ -27,8 +26,8 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 `git stash drop`／`git stash clear`／`git rm -f`／`git worktree remove --force`／
 `git checkout-index -f`も未commitの変更を失いうるが、対象にしていない。
 
-**working treeが汚れていなければ通す**（#325の「working treeが汚れていない場合の
-扱いを決め、記録する」への決定である）。失うものが無い呼び出しまで毎回askすると、
+**working treeが汚れていなければ通す。**
+失うものが無い呼び出しまで毎回askすると、
 `git checkout <branch>`のような日常の操作が止まり、**hookそのものが無視される側の
 失敗になる**。
 
@@ -148,7 +147,7 @@ def _ask(reason, decision="ask"):
     """PreToolUse hookとして、人間へ許可を求めて終了する。
 
     **破棄は`deny`にしない。**理由はmodule docstringが持つ。`deny`を渡すのは、
-    引数を字句で決められず、書き直させるときだけである（#977）。
+    引数を字句で決められず、書き直させるときだけである。
     """
     json.dump(
         {
@@ -277,10 +276,8 @@ def _is_staged_only(args):
     """`git restore`がindexだけを戻す形かを見る。
 
     **短縮形も同じに扱う。**`-S`は`--staged`、`-W`は`--worktree`の短縮形である。
-    長い形だけを見ていた版では、`git restore --staged <path>`は通るのに
-    `git restore -S <path>`がaskになっていた（2026-09-17実測）。
-    **安全側へ倒れる誤りだったが、同じ意味の2つの書き方で向きが違うのは、
-    docstringが扱った顔をしている範囲の中の食い違いである。**
+    長い形だけを見ると、`git restore --staged <path>`は通るのに
+    `git restore -S <path>`がaskになり、同じ意味の2つの書き方で向きが違う。
 
     **大文字と小文字を取り違えない。**`-s`は`--source`（値を取る）であり、
     `-S`とは別のoptionである。`_has_short_letter`は文字をそのまま見るため区別できる。
@@ -449,7 +446,7 @@ def main():
     command = command_line.command_from(payload)
     if command is None:
         return 0
-    # 引数がどこまでかを字句で決められなければ、treeの状態を見る前に止めて書き直させる（#977）。
+    # 引数がどこまでかを字句で決められなければ、treeの状態を見る前に止めて書き直させる。
     reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
     if reason:
         _ask(reason, "deny")

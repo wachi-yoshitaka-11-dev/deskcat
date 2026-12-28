@@ -72,7 +72,7 @@
 //! [`config::DISPLAY_HOLD_MS`]だけ表示したまま保つ（`display_pattern_hold`の行）。
 //!
 //! **写真の見方。**判定の向きは「横向き（320×240）、14 pinの`J2`のheaderを右の辺にして見た向き」
-//! である（[#13の判断(2)](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5860773100)）。
+//! である。
 //! この向きでpanelを撮り、`J2`のheaderを写真に入れる。`origin`が左上、`x_end`が右上、`y_end`が
 //! 左下、`far`が右下にあり、実線が右へ、破線が下へ伸びていれば、論理の四隅が物理の四隅と
 //! 一致している（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-018`）。向きの値の決め方（MADCTLの`MV`を
@@ -95,7 +95,7 @@ use crate::display::{self, Ili9341};
 /// 表示の内容も変えない）。`HEIGHT`（240）を割り切る値にして、最後の帯を短くしない。
 pub const BAND_ROWS: u16 = 16;
 
-/// 単色fillの順と色。1回で描き切っていた頃の`run_fill_tests`と同じである。
+/// 単色fillの順と色。
 const FILLS: [(&str, u16); 5] = [
     ("black", display::color::BLACK),
     ("red", display::color::RED),
@@ -104,8 +104,7 @@ const FILLS: [(&str, u16); 5] = [
     ("white", display::color::WHITE),
 ];
 
-/// 四隅patternの寸法。1回で描き切っていた頃の`run_corner_pattern`と同じである
-/// （module doc「四隅pattern」）。
+/// 四隅patternの寸法（module doc「四隅pattern」）。
 const ORIGIN: u16 = 48;
 const X_END: u16 = 32;
 const Y_END: u16 = 24;
@@ -181,7 +180,7 @@ impl<'d> DisplayBringup<'d> {
     /// 締切に達していれば1段だけ進める。
     ///
     /// **どの段で失敗してもpanicしない。**errorは`log::error!`へ分類する。失敗の後にどこへ進むかは、
-    /// 1回で描き切っていた頃と同じである（module doc「logの行」）。
+    /// module docの「logの行」が持つ。
     ///
     /// 失敗で終える場合は`None`を返す。driverはここで手放され、backlightが消える。最後の保持が済んだら
     /// 終わった状態（[`DisplayBringup::is_done`]）で返し、呼び出し側が[`DisplayBringup::into_lcd`]で

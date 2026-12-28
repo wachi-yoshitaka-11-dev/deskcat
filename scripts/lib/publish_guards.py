@@ -127,11 +127,6 @@ MARKDOWN_EXTENSIONS = (".md", ".markdown")
 # 上限を超えるfixtureを作るtestもこの値から大きさを決める。testが独自の定数を
 # 持つと、上限を上げたときにtestだけが古い値のまま失敗する。
 #
-# 2026-09-24見直し（`#469`）。旧値`1024 * 1024`（1 MiB）は`b65265b`（`#50`）が
-# 「実測最大205,894 byteに対しno-opとして置いた」値であり、外部の制約から
-# 導いたものではなかった。`docs/hardware/power-budget.md`の伸びによりこの
-# 旧値を超えたため見直した。
-#
 # 実測（再現手順）: 公開中のPagesを直接取得し、対応するcommitのMarkdown source
 # と比較する。ワークフローの追加実行やlocalのJekyll環境を必要としない。
 #   curl -s https://wachi-yoshitaka-11-dev.github.io/deskcat/<path>.html \
@@ -140,15 +135,11 @@ MARKDOWN_EXTENSIONS = (".md", ".markdown")
 # 2026-09-24時点の実測: `docs/hardware/power-budget.md`（`main`、567,807 byte）
 # → render後878,587 byte。この1組（1file・1時点）からrender後/source比率
 # ≈1.547を得た。この比率はfile間で流用しない（表やlinkの密度がfileごとに
-# 違うため）。`develop`（`#468`（`#13`）のPR前、646,722 byte）は比率から
-# 約1.00 MB、`#468`（684,399 byte）は約1.06 MBという見積もりであり、実測
-# ではない。上下はPages CIのsuccess／failureの実績（`develop`はsuccessなので
-# 1,048,576 byte以下、`#468`はfailureなので1,048,576 byte超）で押さえた。
+# 違うため）。
 #
-# 新しい上限は、実測済みの最大（878,587 byte）に対し約4.8倍、`#468`が見込む
-# 大きさ（約1.06 MB）に対し約4倍の余裕を持つ。旧上限が実測最大に対して
-# 持っていた余裕（約5.1倍）と近い比率であり、想定外の巨大fileを止める
-# という本来の検知目的を保ちながら、既知の文書の伸びを吸収する。
+# 上限は、この実測の最大（878,587 byte）に対し約4.8倍の余裕を持つ。
+# 想定外の巨大fileを止めるという本来の検知目的を保ちながら、
+# 既知の文書の伸びを吸収する。
 FILE_SIZE_LIMIT = 4 * 1024 * 1024
 
 
@@ -353,8 +344,8 @@ _ANCHOR_STRIP_RE = re.compile(r"[`*\[\]()!\"'.,:;/|<>?~^{}+=&%$#@]")
 #
 # `（`／`）`と`.`が落ちることは、CIの`Validate output`が返した実物のidで確認した
 # （`## 5 V ingress（物理的な引き込み経路）` -> `5-v-ingress物理的な引き込み経路`）。
-# **`・`は[PR #212](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/212)のCIが落ちて分かった。**
-# `## 配線・保護表`へのanchorが、source側では`配線・保護表`、生成site側では`配線保護表`だった。
+# `・`もCIで確認した。`## 配線・保護表`へのanchorは、source側では`配線・保護表`、
+# 生成site側では`配線保護表`になる。
 _ANCHOR_FULLWIDTH = ("／", "、", "。", "（", "）", "・")
 
 # **kramdownの扱いを確認していない文字。**推測でstripしない。
@@ -365,8 +356,6 @@ _ANCHOR_FULLWIDTH = ("／", "、", "。", "（", "）", "・")
 #
 # **確かめ方はJekyll buildである。**`.pages-src`をbuildして生成HTMLのidを読み、
 # 落ちる文字が分かったら上の`_ANCHOR_FULLWIDTH`へ移す。
-# 現在このrepositoryの見出しに現れるのは`「`／`」`が7件、`–`が3件、`—`が2件である
-# （[#213](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/213)）。
 _ANCHOR_UNVERIFIED = ("「", "」", "–", "—")
 
 

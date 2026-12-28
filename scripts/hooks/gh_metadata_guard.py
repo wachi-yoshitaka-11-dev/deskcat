@@ -7,57 +7,48 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 止める対象は8つ、確認の画面（ask）だけに回す対象は2つ（下の8と10）である。
 
 1. `gh issue create`／`gh pr create`に`--project`が無い。Projects v2 boardへの
-   item追加は`CONTRIBUTING.md`の起票規約で必須だが、**#204／#205／#206は3件とも
-   作成時に入っておらず、5分55秒〜18分29秒後に追加されている**（`added_to_project_v2`の
-   event時刻と作成時刻の差）。文書に書いても実行されないため、作成の一部にする。
+   item追加は`CONTRIBUTING.md`の起票規約で必須だが、
+   文書に書いても実行されないため、作成の一部にする。
 2. `gh pr create`に`--base`が無い。**`gh`は省略時にrepositoryのdefault branchを
-   使い、このrepositoryのdefaultは`main`である。**2026-08-28に
-   [PR #250](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/250)がbase `main`で
-   作られ、baseの変更まで1時間17分かかった（timelineの`base_ref_changed`で実測）。
+   使い、このrepositoryのdefaultは`main`である。**
    **`gh issue create`に`--base`は存在しないため、そちらへは要求しない。**
 3. `gh pr merge`に`--subject`と`--body`／`--body-file`が無い。messageを渡さないと
-   GitHubが合成したmessageでmergeされ、検証の経緯や測定値がcommitに残らない
-   （main昇格の`#383`／`afc86cf`で実際に失われた）。
+   GitHubが合成したmessageでmergeされ、検証の経緯や測定値がcommitに残らない。
 4. `gh issue create`／`gh pr create`に`--body`／`--body-file`が付いており、その
    本文が対応するtemplate（`.github/ISSUE_TEMPLATE/*.md`／
    `.github/pull_request_template.md`）の`## `節を欠いている。`--body`系は
-   templateを丸ごと迂回できる唯一の経路であり、既存Issueの記載漏れの根本原因だった
+   templateを丸ごと迂回できる唯一の経路であり、記載漏れの原因になる
    （[#348](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）。
    **`--body`系が付いていない呼び出し（対話prompt／`-e`）は対象外である。**
    その経路は既にtemplateを経由するため、迂回にならない。
    **本文を特定できない場合（stdin `-`、読めないfile）は素通りさせない。**
-   [#267](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/267)で
-   `coderabbit_gate.py`が同じ理由でfail-openを廃止した前例に倣い、`_body_text`の
+   `coderabbit_gate.py`が読めない本文を素通りさせないのと同じ理由で、`_body_text`の
    「特定できない」は3の`_check_merge`と同じ扱い（`deny`）にする。
    作業 directory を移る語（`command_line.changes_directory`）と、相対 path の本文 file が同じ command に
-   あれば、節が揃っていても ask にする（#977）。
+   あれば、節が揃っていても ask にする。
 
 **helpの表示だけを求める呼び出し（`--help`／`-h`）は、1〜4の対象外にする**（下の5〜7も同じく対象外にする）。helpの表示は何も作らず、
-mergeもしない。metadataを要求しても誤検知しか生まない。**2026-08-28に
-`gh issue create --help`／`gh pr create --help`／`gh pr merge --help`の3つとも
-拒否されることを実測した。**`gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
-明示をCONTRIBUTINGが要求しているのに、**そのoption名を`--help`で確認できなかった。**
+mergeもしない。metadataを要求しても誤検知しか生まない。
+`gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
+明示をCONTRIBUTINGが要求しているので、**拒否すると、そのoption名を`--help`で確認できない。**
 
-**どの検査も、値の位置の`--help`／`-h`では抜けない**（mergeの3・5・7は#867、ほかは#977）。
+**どの検査も、値の位置の`--help`／`-h`では抜けない**（mergeの3・5・7は#867）。
 `-`で始まる語の直後の`--help`／`-h`をhelpと見なさない。**本当にhelpを求めても、
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
 **判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.invocations`が拾った`gh`の
 呼び出しだけで、`gh`の綴りでは先に抜けない。字句で決められない段は、`command_line.unreadable_command_reason`が
-理由を返せば、skip の指定に関わらず deny にし、書き直させる（#983・#977）。
+理由を返せば、skip の指定に関わらず deny にし、書き直させる（#983）。
 
 5. `gh pr merge`の対象Pull Requestが慎重に扱うpath（`REVIEW_TARGET_PREFIXES`・
    `REVIEW_TARGET_FILES`。一覧はCONTRIBUTINGの「慎重に扱う path」と同じ）を含むのに、
-   CodeRabbitのreviewが1度も完走していない（#688）。CONTRIBUTINGの「手動で依頼する前に
-   状態を確認する」が「reviewが完走するまでmergeしない」と定めるが、2026-11-01〜02に
-   #680と#684が`Review skipped`のままmergeされた。人が覚えていても守られなかったため、
+   CodeRabbitのreviewが1度も完走していない（#688）。人が覚えることに頼ると守られないため、
    mergeの時点で止める。**この検査は`DESKCAT_SKIP_GH_GUARD`で無効化できない**
    （`_check_coderabbit_review`）。
 
 6. Issueのcloseの操作（`gh issue close`、およびboardの`Status`を`Done`にする
    `gh project item-edit`）で、そのIssueの`受け入れ条件`の節に`- [ ]`が残っている（#693）。
-   2026-11-02に受け入れ条件を照合せずに#679がcloseされた。走査するとclose済み193件のうち
-   122件に未チェックが残っていた。人が覚えていても守られなかったため、closeの時点で止める。
+   人が覚えることに頼ると守られないため、closeの時点で止める。
    Issueはboardの`Done`で自動closeされるため、`item-edit`が主な経路である。画面からのcloseは見ない。
    **節が無い本文もdenyする**（CONTRIBUTINGの「Issueの範囲」が受け入れ条件を必須と
    しており、無ければ照合できない）。**この検査は`DESKCAT_SKIP_GH_GUARD`で無効化できない**
@@ -66,8 +57,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
 7. `gh pr merge`の対象Pull Requestで、レビューの記録が merge-base から head まで
    途切れずにつながっていない。本文の「自己レビュー」の範囲の欄に書いた範囲が手元の log の完了した
    記録と一致しない。慎重に扱うpathに触れるのに、head の SHA を書いた承認のコメントが無い
-   （#814 の作業リストの9）。#815・#816 でレビューしていない commit を本文に「自己レビューで
-   見た」と書き、#817 ではレビューしていない直しを commit・push した。**この検査は
+   （#814 の作業リストの9）。レビューしていない commit を、本文に「自己レビューで
+   見た」と書いて merge するのを防ぐ。**この検査は
    `DESKCAT_SKIP_GH_GUARD`で無効化できない**（`_check_review_coverage`）。
 
 8. `gh api`の呼び出しが書き込みかもしれない（#852）。上の1〜7は`gh`の subcommand だけを見るので、
@@ -83,8 +74,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
      `--field`・`--raw-field`）があれば、`gh`は POST で送るので ask。
    - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
    - **この repository のコメントの書き直しと、review thread への返信だけは、決めた形なら通す**
-     （`_is_comment_write`。#977）。CONTRIBUTING の「承認の区分」で、承認の要らない書き込みである。
-   - **打ち直せば画面が要らないか、読める形になる物は、ask でなく deny にして書き直させる**（#977）。確認の出ない同じ操作が
+     （`_is_comment_write`）。CONTRIBUTING の「承認の区分」で、承認の要らない書き込みである。
+   - **打ち直せば画面が要らないか、読める形になる物は、ask でなく deny にして書き直させる**。確認の出ない同じ操作が
      ある mutation（`_api_rewrite_reason`）と、読めない形か`gh api`1つだけでない command（`_api_split_reason`）である。
      `DESKCAT_SKIP_GH_GUARD=1`なら ask に戻る。
    - coderabbit_gate を読めないか、判定の途中で例外が出たら ask にする。黙って通さない。
@@ -94,10 +85,10 @@ mergeもしない。metadataを要求しても誤検知しか生まない。**20
    **skipの指定に関わらず ask にする。**同じ command に deny があれば、deny を先に返す。
 
 9. 読むだけの`gh api`の引数で、`merge`の字が、読む field の位置にある決めた名前（`API_MERGE_FIELDS`）の中だけに
-   ある（#977）。`.claude/settings.json`の ask が merge と区別できずに確認の画面を出すので、`gh pr view`へ
+   ある。`.claude/settings.json`の ask が merge と区別できずに確認の画面を出すので、`gh pr view`へ
    書き直させる。`merge`の字がほかに1つでも残るか、8に当たれば何もせず、設定の ask に任せる。
 
-10. `gh pr merge`のある command は、決めた形の`develop`への merge のほかは ask にする（`_merge_ask_reason`。#977）。
+10. `gh pr merge`のある command は、決めた形の`develop`への merge のほかは ask にする（`_merge_ask_reason`）。
 
 **この hook の登録は Bash の tool だけである。**PowerShell の tool の command は見ないので、
 「無効化できない」も Bash の tool での話である（Windows は #913 で support の対象外）。
@@ -149,13 +140,13 @@ API_FIELD_OPTIONS = ("-f", "-F", "--field", "--raw-field")
 API_INPUT_OPTION = "--input"
 API_READ_METHOD = "GET"
 API_MUTATION_WORD = "mutation"
-# 確認なしで通す書き込みの method と宛先（#977）。宛先は字のまま照らす。
+# 確認なしで通す書き込みの method と宛先。宛先は字のまま照らす。
 REPOSITORY = command_line.REPOSITORY
 API_COMMENT_WRITES = {
     "PATCH": re.compile(rf"repos/{REPOSITORY}/(?:issues|pulls)/comments/[0-9]+"),
     "POST": re.compile(rf"repos/{REPOSITORY}/pulls/[0-9]+/comments/[0-9]+/replies"),
 }
-# 確認なしで通す GraphQL の書き込み。review thread を1つ解決するものだけで、答えは解決したかと ID だけを読む（#977）。
+# 確認なしで通す GraphQL の書き込み。review thread を1つ解決するものだけで、答えは解決したかと ID だけを読む。
 # ID の頭の字は、この repository の番号を含む（2026-12-24 に、記録の49個で確かめた）。
 API_THREAD_RESOLVE = re.compile(
     r'query=mutation ?\{ ?resolveReviewThread\(input: ?\{ ?threadId: ?"PRRT_kwDOTg9Ros[A-Za-z0-9_-]+" ?\}\) ?'
@@ -180,11 +171,11 @@ API_MERGE_WORD = re.compile("merge", re.IGNORECASE)
 API_FILE_MARK = "@"
 # 改行の前の backslash。bash は消して前後をつなぐが、hook の語には残る（`command_line.segments`）。
 API_LINE_CONTINUATION = "\\\n"
-# 確認の画面の文で言い切ってよい option と宛先の形、mutation の最初の操作の名前（`_api_write_reason`。#977）。
+# 確認の画面の文で言い切ってよい option と宛先の形、mutation の最初の操作の名前（`_api_write_reason`）。
 API_SAID_OPTIONS = (*API_METHOD_OPTIONS, *API_FIELD_OPTIONS, API_INPUT_OPTION, *API_JQ_OPTIONS)
 API_TARGET = re.compile(r"[\w./{}?=&%\[\]+,-]+")
 API_MUTATION_NAME = re.compile(r"query=\s*mutation\b[^{\"]*\{\s*(?:\w+\s*:\s*)?(\w+)\s*[({]")
-# mutation に並ぶ操作の名前と、`gh project`の item-edit・item-add で同じことができる操作（`_api_rewrite_reason`。#977）。
+# mutation に並ぶ操作の名前と、`gh project`の item-edit・item-add で同じことができる操作（`_api_rewrite_reason`）。
 # 頭の`\b`を外さない。外すと、切れ目の無い長い字の列で長さの2乗の時間がかかる。`,`は GraphQL では空白と同じ。
 API_MUTATION_CALL = re.compile(r"\b(\w+)[\s,]*\([\s,]*input[\s,]*:")
 API_FIELD_UPDATE = "updateProjectV2ItemFieldValue"
@@ -254,7 +245,7 @@ REVIEW_TARGET_FILES = (
 )
 
 # 版ごとに所有者が承認する path（CONTRIBUTINGの「Pull Requestのレビュー」）。触れる Pull Request の merge では、
-# 確認の画面を省かない（`_merge_ask_reason`。#977）。
+# 確認の画面を省かない（`_merge_ask_reason`）。
 OWNER_APPROVAL_PREFIXES = (".github/workflows/", "scripts/hooks/", ".githooks/", ".claude/", "scripts/lib/")
 OWNER_APPROVAL_FILES = (
     "scripts/review_coverage.py", "scripts/check_publication.py", "scripts/precommit_lint.py",
@@ -373,13 +364,12 @@ TEMPLATE_OPTIONS = ("--template", "-T")
 # `_check_review_coverage`（7）の先頭）。
 #
 # `gh <sub> <cmd> --help`は option 一覧の確認に使う。**ここを拒否すると、hookが
-# 要求しているoption名を調べる手段そのものが塞がる。**2026-08-28に
-# `gh issue create --help`が拒否され、`gh help issue create`へ回避した。
-# **規則を守るために要る情報を、規則が隠している状態だった。**
+# 要求しているoption名を調べる手段そのものが塞がる。
+# 規則を守るために要る情報を、規則が隠すことになる。**
 # `gh pr merge`では`--subject`と`--body-file`の名前がそこにある。
 #
 # **完全一致だけを見る。**`_has_option`の連結判定を当てると`-hello`がhelpになる。
-# `--title -h`のような値としての`-h`は、`_is_help`が`-`で始まる語の直後として除く（#867・#977）。
+# `--title -h`のような値としての`-h`は、`_is_help`が`-`で始まる語の直後として除く（#867）。
 HELP_OPTIONS = ("--help", "-h")
 
 
@@ -403,8 +393,8 @@ def _has_option(args, *names):
 def _is_help(args, value_options):
     """helpの表示だけを求める呼び出しかを返す。**完全一致だけを見る。**
 
-    `--help=false`のように値を付けた help は表示を取り消せるので、1つでもあれば help と見なさない（#977）。
-    次の2つを help と見なさない（#867・#977）。
+    `--help=false`のように値を付けた help は表示を取り消せるので、1つでもあれば help と見なさない。
+    次の2つを help と見なさない（#867）。
 
     - `value_options`（値を取る option の一覧）の option の直後の語。値である
       （`--subject --help` の `--help` は件名）。
@@ -448,8 +438,8 @@ def _option_value(args, *names):
 def _repo_option(args, global_repo, value_options):
     """`-R`／`--repo`の値を返す。`-Rowner/repo`（値をつなげた短い形）も読む。
 
-    `_option_value`は連結形を読まないため、`gh issue close 9 -Rowner/target`が
-    別のrepositoryではなく作業中のcheckoutのIssueを検査していた（#751）。
+    `_option_value`は連結形を読まないため、それだけでは`gh issue close 9 -Rowner/target`が
+    別のrepositoryではなく作業中のcheckoutのIssueを検査してしまう（#751）。
     """
     value = _option_value(args, "--repo", "-R")
     if value is None:
@@ -701,7 +691,7 @@ def _check_base(args):
 
 
 def _check_create(subcommand, args, moved=None):
-    # 値を取る option の一覧は持たない。値の位置の`--help`は`_is_help`の`-`の箇条で除く（#977）。
+    # 値を取る option の一覧は持たない。値の位置の`--help`は`_is_help`の`-`の箇条で除く。
     if _is_help(args, ()):
         # helpの表示だけを求める呼び出しは何も作らない。**metadataを要求しない。**
         return
@@ -716,7 +706,7 @@ def _check_merge(args):
     """`gh pr merge`に`--subject`と`--body`／`--body-file`があるかを見る。
 
     messageを渡さないとGitHubが合成したmessageでmergeされ、検証の経緯や測定値が
-    commitに残らない（main昇格の`#383`／`afc86cf`）。strategyを問わず見る。
+    commitに残らない。strategyを問わず見る。
     helpの表示は何もmergeしないため対象外である。
     """
     if _is_help(args, MERGE_VALUE_OPTIONS):
@@ -879,8 +869,8 @@ def _coderabbit_records(repo, number, sha, deadline=None):
 def _check_coderabbit_review(args, global_repo):
     """対象fileを含むPull Requestは、CodeRabbitのreviewが完走するまでmergeさせない。
 
-    **headのcommitだけを見ない。**CONTRIBUTINGは「依頼したreviewが走った後の対応commitは
-    自己レビューで見て、投げ直さない」と定めており、review完走の後に指摘対応のcommitを
+    **headのcommitだけを見ない。**CONTRIBUTINGの「手動で依頼する前に状態を確認する」は、対応commitを
+    自己レビューで見て投げ直さないと定めており、review完走の後に指摘対応のcommitを
     足すとheadは`Review skipped`になる（#678の`0629fc7`）。**Pull Requestのどれかの
     commitで完走していればよい。**commitごとの確認は並列で行い、完走が見つかれば止める。
     数えるのはこのPull Requestの完走だけで、番号を読めない完走は数えない（`_coderabbit_records`）。
@@ -1049,7 +1039,7 @@ def _check_item_done(args):
     `Done`はIssueを自動closeする。Pull Request itemとDraft issueは対象外である。
     既にCLOSEDのIssueは、`Done`が閉じるものが無いため止めない。
     """
-    # `_check_create`と同じく、一覧は持たない（#977）。
+    # `_check_create`と同じく、一覧は持たない。
     if _is_help(args, ()):
         return
     if _option_value(args, "--single-select-option-id") != STATUS_DONE_OPTION_ID:
@@ -1090,11 +1080,11 @@ def _check_promotion_commits(number, repo, base, head, deadline):
 
     `develop` の commit は、PR の squash で入ったものなら、その PR が merge の前に
     `_check_review_chain` を通っている。**`develop` の branch protection は PR を求めておらず、
-    PR を通らずに入った commit がある**（2026-11-28 時点の `main..develop` に `006d12e` と
-    `8137320`）。そうした commit は、`<sha>^..<sha>` を含む範囲の完了した記録があるときだけ通す。
+    PR を通らずに入った commit がある。**
+    そうした commit は、`<sha>^..<sha>` を含む範囲の完了した記録があるときだけ通す。
     **記録の範囲の終わりは、昇格の範囲（`base..head`）の commit でなければならない**（#822）。
     終わりが範囲の外の記録（消えた branch、squash の前の commit）は、log の大きさで git の
-    呼び出しを増やさないために照らさない。判定は前より厳しい（止めすぎの側）。
+    呼び出しを増やさないために照らさない。判定は止めすぎの側に倒れる。
     """
     if not review_coverage.resolve(head, deadline=deadline) \
             or not review_coverage.resolve(base, deadline=deadline):
@@ -1252,7 +1242,7 @@ def _match_head_values(args):
 def _is_short_cluster(arg):
     """`-` 1つの後に2文字以上が続く語（`-st`、`-tSubject`）かを返す。`--` で始まる語は当たらない。
 
-    **gh の解釈を当てに行かず、止める側に倒す**（#870 の CodeRabbit の指摘。判断：TL）。
+    **gh の解釈を当てに行かず、止める側に倒す**（判断：TL）。
     `-st --match-head-commit=H` を gh が `--squash --subject` と読めば、`--match-head-commit=H` は
     件名の値になり、pin が効かない。`_match_head_values` はこの読み方をしないので、hook は pin が
     あると見て通してしまう。gh が実際にそう読むかは確かめていない。値を続けた形（`-ts`、`-Ro/r`）は
@@ -1266,8 +1256,8 @@ def _is_short_cluster(arg):
 def _pinned_head(args):
     """merge を縛る head の SHA を返す。無いか、1つでないか、40 桁でなければ deny する。
 
-    **確認の画面で待つ間に push された commit を、前の承認で merge させない**（#853 の
-    CodeRabbit の指摘）。hook が読む head は、command の開始の時点のものである。
+    **確認の画面で待つ間に push された commit を、前の承認で merge させない。**
+    hook が読む head は、command の開始の時点のものである。
     `gh pr merge` を `.claude/settings.json` で `ask` にすると（#814 の作業リストの11）、hook の後に
     所有者の確認が入り、その間に head が進みうる。`--match-head-commit` を渡すと、gh が実行の時点の head を照らし、
     違えば merge しない。値が2つ以上あると gh がどれを使うかに頼ることになるので、1つに限る。
@@ -1377,7 +1367,7 @@ def _check_review_coverage(args, global_repo):
 
 
 def _merge_ask_reason(command, called, target):
-    """`gh pr merge`のある command で、確認の画面を出す理由を返す。省いてよければ`None`（#977）。
+    """`gh pr merge`のある command で、確認の画面を出す理由を返す。省いてよければ`None`。
 
     省くのは、`gh pr merge --help`（`-h`）だけの command と、決めた形（`command_line.plain_squash_merge`）の、
     この repository の`develop`への merge で、`OWNER_APPROVAL_PREFIXES`・`OWNER_APPROVAL_FILES`に触れないもの
@@ -1438,7 +1428,7 @@ def _api_may_write(args):
 
 
 def _is_comment_write(command):
-    """command の全体が、コメントの書き直しか、review thread への返信か解決の1つだけかを返す（#977）。
+    """command の全体が、コメントの書き直しか、review thread への返信か解決の1つだけかを返す。
 
     解決は、`API_THREAD_RESOLVE`の query を`-f`で渡す形だけを通す。書き直しと返信で
     通すのは、宛先・method・本文が1つずつで、ほかの語が無い形だけである。本文は`-f body=<文>`か、
@@ -1475,7 +1465,7 @@ def _is_comment_write(command):
 
 @functools.lru_cache(maxsize=1)
 def _split_calls(command):
-    """前の語に付いた`;`・`|`・`&&`で切り直した`gh`の呼び出しを返す（`_only_reads_merge_fields`だけに使う。#977）。
+    """前の語に付いた`;`・`|`・`&&`で切り直した`gh`の呼び出しを返す（`_only_reads_merge_fields`だけに使う）。
 
     **書き込みの判定には使わない。**後ろの別の command の語で余分な確認が出ても、確認が消えるよりよい。
     呼び出しごとに解き直すと、行の数の2乗で遅くなるので、1回だけ作る。
@@ -1504,7 +1494,7 @@ def _api_target(args):
 
 
 def _api_write_reason(command):
-    """確認の画面の文を返す（#977）。
+    """確認の画面の文を返す。
 
     **言い切るのは、command の全体が`gh api`1つだけで、引数を全部読めたときだけである。**ほかの command や変数が
     あると、別の command の option や2つ目の書き込みを取り違えるので、読み解けなかったので止めたと書く。
@@ -1565,7 +1555,7 @@ API_WRITE_GUIDE = (
 
 
 def _only_reads_merge_fields(call, command):
-    """`merge`の字があり、どれも、読む field の位置にある決めた名前の中だけにあるかを返す（#977）。構文は解かない。
+    """`merge`の字があり、どれも、読む field の位置にある決めた名前の中だけにあるかを返す。構文は解かない。
 
     読む field の位置は、`"`の外では、`--jq`の値の`.`・`{`・`,`の後ろと GraphQL の query の全体、`"`の中では
     `--jq`の`\\(.名前)`だけである。検索の語、比べる値、
@@ -1597,7 +1587,7 @@ API_MERGE_FIELD_REASON = (
 
 
 def _api_rewrite_reason(args):
-    """確認の出ない同じ操作がある GraphQL の mutation なら、書き直し方を返す（#977）。
+    """確認の出ない同じ操作がある GraphQL の mutation なら、書き直し方を返す。
 
     並ぶ操作が、board の書き込みだけか、thread の解決2つ以上だけのときに限る。ほかの操作が
     1つでも混ざれば`None`を返し、確認の画面のままにする。操作は`<名前>(input:`の字で数え、構文は解かない。
@@ -1624,7 +1614,7 @@ def _api_rewrite_reason(args):
 
 
 def _api_split_reason(command):
-    """`gh api`1つだけの command と読めないか、値や option を読めない形なら、書き直し方を返す（#977）。
+    """`gh api`1つだけの command と読めないか、値や option を読めない形なら、書き直し方を返す。
 
     `plain_words`と`_unreadable_api_args`で読めた command は、書き直しても変わらないので`None`を返し、確認の画面のままにする
     （働きを決められない option がある形も同じ）。`gh api`1つだけでも、引用の外の`[`や値の中の`$`があれば読めない。
@@ -1685,10 +1675,10 @@ def _main():
         return 0
     # `gh api`の ask は、全部の呼び出しを見た後に返す。先に返すと、後ろの deny が ask に弱まる（#852）。
     api_reason = None
-    # 本文 file の ask も、同じく後で返す（#977）。
+    # 本文 file の ask も、同じく後で返す。
     moved_reason = None
     merge_called, merge_target = False, None
-    # repository を読む検査の組だけを見る。**skipの指定に関わらず止める**（#977）。
+    # repository を読む検査の組だけを見る。**skipの指定に関わらず止める**。
     repeated = command_line.gh_repeated_repo_reason(command, (MERGE_SUBCOMMAND, ISSUE_CLOSE_SUBCOMMAND))
     if repeated:
         _deny(repeated)
@@ -1770,7 +1760,7 @@ def _main():
                 hook_input.report("gh_metadata_guard: Issue の close の前の検査の途中で予想しない例外が"
                                   f"出たので止める（{type(error).__name__}: {error}）")
                 return hook_input.BLOCK
-    # 字句で決められない段は、skip の指定に関わらず止めて書き直させる（#983・#977）。
+    # 字句で決められない段は、skip の指定に関わらず止めて書き直させる（#983）。
     reason = command_line.unreadable_command_reason(command)
     if reason:
         _deny(reason)
