@@ -464,7 +464,9 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 
 `PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。方式は設計の判断で、EXP-066は`ping`の間隔とloss timeoutの根拠である。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
 
-`PROTO-TBD-011`・`012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：§3.1に、今の値のまま決めた。設計の判断で、専用の試験はしない。無応答での再送と起動し直しの上限には、EXP-024（`deploy/README.md`）でPi実機が達した。`rate_limited`の後の再送は、返すものが無いのでやめた。
+`PROTO-TBD-011`・`012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：§3.1に、今の値のまま決めた。設計の判断で、専用の試験はしない。無応答での再送と起動し直しの上限には、EXP-024（`deploy/README.md`）でPi実機が達した。
+
+`PROTO-TBD-012`の一部（2026-12-28、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：返すものが無いので、`rate_limited`の後の`hello`の再送をやめた。
 
 ### Draft schemaの互換性
 

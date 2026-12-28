@@ -47,7 +47,7 @@
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
 //!
-//! 「再要求」「再送」はcooldown（ACK timeoutと同じ長さ。仕様はこの長さを決めていない）の後に行う。
+//! 拒否の後の「再要求」「再送」はcooldown（ACK timeoutと同じ長さ。仕様はこの長さを決めていない）の後に行う。
 //!
 //! | 結果 | `hello` | `get_status` | `set_expression` |
 //! |---|---|---|---|
