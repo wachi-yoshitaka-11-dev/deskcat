@@ -1,7 +1,6 @@
 //! Piが送った要求への結果を、その後の振る舞いへ写す**1つの分類**。
 //!
-//! 表（要求の種類 × 返りうる結果 × 振る舞い × 根拠の節）は[`crate::daemon`]のmodule docが持つ。
-//! **この関数は、その表のセルを写したものである。**表と関数を別々に直さない。
+//! **要求の種類 × 返りうる結果 × 振る舞いの正本は、[`disposition`]である。**根拠の節の名は、その`match`の行に書く。
 //! 全`ErrorCode`と全要求の組み合わせが決まった振る舞いを持つことは、testが
 //! `ErrorCode::ALL`を走査して固定している（`tests/disposition.rs`）。
 
@@ -29,7 +28,8 @@ pub enum Request {
 pub enum Answer {
     /// `status: ok`のACK。
     Ok,
-    /// `status: rejected`のACK。`code`は仕様上必須だが、欠けていても扱いを決める。
+    /// `status: rejected`のACK。`code`は仕様上必須で、無い行はふだん受信のdecodeが落とす（応答なしと同じ）。
+    /// 欠けたまま届いたら、`hello`と`get_status`は終了し、`set_expression`は送るのを止める。
     Rejected(Option<ErrorCode>),
     /// ACK timeoutと再送の予算を使い切っても、ACKが無い。
     NoResponse,
@@ -53,7 +53,7 @@ pub enum Disposition {
     AskAgain,
     /// `set_expression`を、cooldownの後に新しい`id`で送り直す（仕様の「Retryとduplicate処理」）。一時的な拒否の連続は有限の回数で
     /// 止める（`ExpressionSync`）。無応答の連続も、`SILENT_RETRY_LIMIT`を超えたら、欲しい表情が変わるまで
-    /// 送らない。
+    /// 送らない（processは終了しない。表情だけのことで、再起動しても直らない）。
     RetryLater,
     /// 表情の内容が受け付けられない。欲しい表情が変わるまで同じ表情を送らない。
     StopSending,
@@ -73,6 +73,7 @@ pub const fn disposition(request: Request, answer: Answer) -> Disposition {
         // `ACK`の喪失で`sid`を選び直さず、新しい`id`の`startup`も送らない（既に処理済みなら
         // 「`startup`なのに`sid`が現在のPi sessionと同じ」になる）。
         (Request::Hello, Answer::NoResponse) => Disposition::RetryHelloSameId,
+        // `get_status`は、この後の`status`を待つtimeoutを持たない（仕様の「`get_status`」）。
         (_, Answer::Ok) => Disposition::Proceed,
 
         (Request::Hello, Answer::Rejected(code)) => hello_rejected(code),

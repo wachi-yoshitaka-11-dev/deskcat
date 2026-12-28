@@ -40,8 +40,6 @@ pub const REG_FIFO_CTL: u8 = 0x38;
 /// `FIFO_STATUS`（address `0x39`）。D5:D0がentries。
 pub const REG_FIFO_STATUS: u8 = 0x39;
 
-/// 出力data rate（Hz）。[`BW_RATE_100_HZ`]に対応する。
-pub const ODR_HZ: u32 = 100;
 /// `DATA_FORMAT`の値。`FULL_RES`（D3）＝1、`Justify`（D2）＝0、`Range`（D1:D0）＝00（±2 g）。
 pub const DATA_FORMAT_FULL_RES_2G: u8 = 0x08;
 /// `FIFO_CTL`の値。Bypass（D7:D6＝00）。FIFOを空にするために先に書く。

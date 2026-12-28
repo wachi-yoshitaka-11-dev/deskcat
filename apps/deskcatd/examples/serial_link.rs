@@ -46,7 +46,7 @@
 //!
 //! [EXP-029]で、Piの`/dev/serial0`から`boot`→ACK→`get_status`→`status`（当時の`boot`にはACKがあった）と、診断用`ping`3件への
 //! ACKを実portで観察した。host（VM）の擬似端末試験はfixtureの行で応える偽のESP32を使う。
-//! 実portで確かめたことと残りは、`apps/deskcatd/src/serial/mod.rs`の「含まないもの」が持つ。
+//! 実portで確かめていないことは、`apps/deskcatd/src/serial/mod.rs`の「含まないもの」が持つ。
 //! 記録するときは「行が通った」と「protocolが成立した」を書き分ける。
 //!
 //! # 使い方
@@ -72,7 +72,7 @@
 //!
 //! `--motion-diagnostic`はmotionの拒否経路（duplicate・stale）の診断を有効にする。`--seconds`も必須で、
 //! `--ping-count`とは同時に使わない。**実行前にfirmwareがcatalogが空の
-//! 拒否専用buildで、同じ`id`の再送を`duplicate_expired`で拒む版（#1032 の P3 以降）であると確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
+//! 拒否専用buildで、同じ`id`の再送を`duplicate_expired`で拒む版であると確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
 //! 実在しそうなmotion名は使わない。例:
 //!
 //! ```text
