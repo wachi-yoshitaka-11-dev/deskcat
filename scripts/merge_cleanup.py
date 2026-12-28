@@ -8,7 +8,7 @@ hookがそのcommandを見る。
 - Pull Requestがまだmergeされていなければ、承認のコメントとmergeのcommandを、
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
 - mergeされていれば、次のcommandを順に表示する。1〜3は`&&`でつなぎ、落ちた所で止まる。
-  4は、fetchと`gh`を同じcommandに置かないように、別のcommandとして出す（#977）。
+  4は、fetchと`gh`を同じcommandに置かないように、別のcommandとして出す。
   途中で落ちたら、残りのcommandを手で続ける。
   1. Issueの作業リストの、PRが埋める項目をすべてチェックし、行の末に`（PR #N、mergeのSHAの8桁）`を足す（`gh issue edit --body-file`）
   2. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）

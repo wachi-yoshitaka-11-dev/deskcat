@@ -6,8 +6,7 @@ Claude Code の PreToolUse hook として、Bash tool 呼び出しの前に走�
 
 **hook は、上の checkout（リポジトリの最上位の作業ツリー）の `scripts/hooks/` の版で走る。**
 `.claude/settings.json` は `$CLAUDE_PROJECT_DIR` から hook を起動し、worktree で作業していても
-そこは上の checkout を指す。2026-12-01 に、上の checkout が merge 済みの古い branch のままで、
-`develop` で直した hook ではなく古い hook が全セッションで効いていたことが分かった。上の checkout は
+そこは上の checkout を指す。上の checkout は
 `develop` の merge ごとに手で進めているが、進め忘れると、直した hook が効かないまま
 `gh` の書き込み（merge、コメント、Issue の編集など）が通る。
 
@@ -31,7 +30,7 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
    でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。起動の行が ask を返す故障の
    場合は除く（command を読まないので、dontAsk では Bash がすべて止まる）。
 5. `gh` の呼び出しと同じ command に、引数のどれかが `fetch`・`pull`・`remote`・`push` の語である
-   `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **deny** にし、分けて書き直させる（#986・#977）。`git` の呼び出しは、
+   `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **deny** にし、分けて書き直させる（#986）。`git` の呼び出しは、
    `gh` と同じく `command_line.invocations` で拾う。改行と、`&&`・`||`・`|`・`;`・`&` などの区切りで分けた
    各段の先頭（`env`・`sudo` などの前置語と `VAR=value` の後ろを含む）にある `git` である。hook は fetch の
    前の ref で照らすので、fetch で `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は
@@ -59,7 +58,7 @@ publication guard の起動の行の exit 2 が先に効く。ask は auto mode 
 いるとき）は、照らさずに通す。**ただし上の5の fetch は deny にする。この file が無い worktree は、上の段落の
 起動の行の ask になる。`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の
 fallback で worktree の hook が起動された場合である。worktree の HEAD は作業の branch なので、照らすと
-すべての `gh` の書き込みが止まる。差分の hook が効いてしまうという別の問題であり、この Issue の対象外とする。
+すべての `gh` の書き込みが止まる。差分の hook が効いてしまうという別の問題であり、この hook では扱わない。
 
 **判定は字句だけで行う。**`gh` の呼び出しの拾い方と、拾えない形（`sh -c` の内側、1行の `$(...)`
 など）は `command_line.py` の docstring が持つ。
@@ -69,7 +68,7 @@ fallback で worktree の hook が起動された場合である。worktree の 
 その HEAD と `origin/develop` が同じなら、上の checkout が遅れていても通してしまう。
 
 **比べるのは commit だけで、上の checkout の未 commit の変更は見ない。**SHA が同じでも、
-`scripts/hooks/` に手の変更があれば、その版で走る。この Issue の対象外とする。
+`scripts/hooks/` に手の変更があれば、その版で走る。この hook では扱わない。
 
 **`gh` の綴りで先に抜けない。**`"g"h pr merge` や `g""h` は、command の文字列に `gh` の綴りが
 無くても、bash は gh として実行し、`command_line.invocations` も呼び出しとして拾う。呼び出しの有無は

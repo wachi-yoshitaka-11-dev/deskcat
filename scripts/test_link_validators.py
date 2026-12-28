@@ -1674,7 +1674,7 @@ class FixtureCleanupTests(unittest.TestCase):
         self.assertFalse(os.path.exists(root))
 
     def test_remove_tree_leaves_link_targets_unchanged(self):
-        """配下の link は外すだけで、link の先の権限と中身を変えない（#977）。"""
+        """配下の link は外すだけで、link の先の権限と中身を変えない。"""
         base = os.path.join(_state["temporary_root"], f"cleanup-links-{uuid.uuid4().hex}")
         root = os.path.join(base, "tree")
         outside_directory = os.path.join(base, "outside")

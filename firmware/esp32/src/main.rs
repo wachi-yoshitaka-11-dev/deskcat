@@ -804,10 +804,10 @@ fn main() {
     }
 
     // **I2Cのbring-upは、`bringup-display-13`付きbuildではLCDのbring-upが終わってから行う。**
-    // 1回で描き切っていた頃と同じlogの順（LCDの初期化、fill、四隅pattern、I2C）を保つため
+    // logの順（LCDの初期化、fill、四隅pattern、I2C）を保つため
     // である。`docs/hardware/power-budget.md`の`DISP-01`追加接続の手順は、この順を前提に
     // 待機時間の上限（手順5）と停止の条件（手順8）を決めている。`bringup-display-13`を
-    // 持たないbuild（`face-21`単独を含む）では、今までどおり起動時に行う。
+    // 持たないbuild（`face-21`単独を含む）では、起動時に行う。
     #[cfg(feature = "bringup-display-13")]
     let mut i2c_pending = Some((
         peripherals.i2c0,
@@ -1465,8 +1465,7 @@ fn hold_lcd_lines_low(
 /// `bootloader_random_enable()`を呼んでいるか、second-stage bootloader実行中の
 /// いずれかを満たさない限り、RNGの出力は「pseudo-random only」と明記する。
 /// このfirmwareはWi-Fi／Bluetoothを一切初期化しない（`Peripherals::take()`は呼ぶが、
-/// Wi-Fi／Bluetoothの初期化は別の話であり行わない。根拠は2026-09-30の走査（語は`wi-fi`・`wifi`・`bluetooth`・`ble`・`bt`・`nimble`・`bluedroid`）で、
-/// `src`・`Cargo.toml`・`sdkconfig.defaults`はcommentを除いて0件だった）。`bootloader_random_enable()`も呼ばない
+/// Wi-Fi／Bluetoothの初期化は別の話であり行わない）。`bootloader_random_enable()`も呼ばない
 /// （呼ぶには`unsafe`が要る）。**したがって乱数側を使っても、
 /// 上記の非衝突要件に対する根拠のある確率は示せない。**
 ///

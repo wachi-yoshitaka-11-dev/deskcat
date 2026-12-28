@@ -7,7 +7,7 @@ Text to be sent is also denied when it has the form of a personal absolute path
 (`publish_guards.personal_path`, shared with the Pages checks).
 Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
 early exit. A segment that the hook cannot read is denied, to be rewritten, when
-`command_line.unreadable_command_reason` returns a reason (#983, #977).
+`command_line.unreadable_command_reason` returns a reason (#983).
 Every argument word of every gh call is scanned. Calls outside `POST_COMMANDS` and `gh api` are
 checked by their argument words only; the contents of files passed to them are not scanned.
 When a post takes its text from a file, the whole command string is scanned as well.
@@ -188,7 +188,7 @@ _PLAIN_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:@%+,=-]*")
 
 
 def _is_help(args: list[str]) -> bool:
-    """help の表示だけを求める呼び出しかを返す（#977）。
+    """help の表示だけを求める呼び出しかを返す。
 
     gh の option を読み解かず、**怪しければ走査を掛ける側に倒す**（#947 の判断）。
     `--help`／`-h` のほかの語が1つでも `_PLAIN_WORD` に合わなければ help と見なさない。
@@ -304,7 +304,7 @@ def _text_files(args: list[str]) -> list[str]:
 
 
 def _named_before_post(command: str) -> bool:
-    """投稿に使う file の名前が、その file の最後の投稿より前に、投稿のほかでも出るかを返す（#977）。
+    """投稿に使う file の名前が、その file の最後の投稿より前に、投稿のほかでも出るかを返す。
 
     path は読み解かず、最後の `/` の後ろの名前だけで比べる。書くのか読むだけなのかは見分けない。
     投稿の数より多く出れば、ほかで出たと見なす。
@@ -328,7 +328,7 @@ def _named_before_post(command: str) -> bool:
 
 
 def _cut(args: list[str]) -> str | None:
-    """`POST_COMMANDS` と `gh api` の引数に、置換の途中で切れた語があれば、止める理由を返す（#977）。
+    """`POST_COMMANDS` と `gh api` の引数に、置換の途中で切れた語があれば、止める理由を返す。
 
     置換の中は読み解かず、語の中の `(` と `)` の数だけを比べる。引用符で囲まない `$(cat f)` のような、
     空白で切れた語も当たる。
@@ -345,7 +345,7 @@ def _cut(args: list[str]) -> str | None:
 
 
 def _expanded(args: list[str], command: str) -> str | None:
-    """`POST_COMMANDS` のバッククォートと、`OPTIONAL_TEXT_COMMANDS` の `$` に、止める理由を返す（#977）。
+    """`POST_COMMANDS` のバッククォートと、`OPTIONAL_TEXT_COMMANDS` の `$` に、止める理由を返す。
 
     merge の件名は file で渡せないので、展開されない字なら止めず、`_uncheckable` が人に聞く。
     `FILE_COMMANDS` も `_uncheckable` がいつも人に聞くので、ここでは見ない。
@@ -390,7 +390,7 @@ def _uncheckable(args: list[str], command: str) -> str | None:
                 "一重引用符で囲むか、本文を file で渡す。")
     if head in TEXT_FILE_OPTIONS and any(
             arg == "-F" or arg.split("=", 1)[0] == TEXT_FILE_OPTIONS[head] for arg in rest
-    ) and not command_line.plain_squash_merge(command):  # merge 先は gh_metadata_guard が見る（#977）。
+    ) and not command_line.plain_squash_merge(command):  # merge 先は gh_metadata_guard が見る。
         return "本文の file が、送られる本文と同じ物かは確かめていない。送る本文を人が確かめる。"
     if command_line.changes_directory(command) and any(
             not os.path.isabs(path) for path in _text_files(args)):

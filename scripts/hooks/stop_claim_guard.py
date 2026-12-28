@@ -14,8 +14,8 @@ tool呼び出しを伴わない応答文だけで起きるこの型を検出で�
 
 ## 主張の検出
 
-`last_assistant_message`だけを見る。**transcriptからは語を拾わない**
-（PMの決定4）。stdinに応答本文がそのまま渡っており、経験則に依存する範囲を
+`last_assistant_message`だけを見る。**transcriptからは語を拾わない。**
+stdinに応答本文がそのまま渡っており、経験則に依存する範囲を
 transcriptの構造解釈（下記）だけに絞るためである。
 
 検出する語は最小構成である（`CLAIM_CATEGORIES`）。引用（`「」`）の中の語、
@@ -31,8 +31,8 @@ transcriptの構造解釈（下記）だけに絞るためである。
 直近の「`type: "user"`かつ`content`が**tool_resultだけで構成されていない**」
 entryより後ろにある、全`type: "assistant"`entryの`tool_use`blockを集める。
 
-判定の軸は「人間の入力かどうか」ではなく「**toolの戻りかどうか**」に置く
-（PMの決定1）。`content`が文字列ならもちろん人間の入力だが、`content`が
+判定の軸は「人間の入力かどうか」ではなく「**toolの戻りかどうか**」に置く。
+`content`が文字列ならもちろん人間の入力だが、`content`が
 listでも`tool_result`以外のblock（`text`、`image`等）を含めば人間の入力として
 扱う。**確認していない形（画像添付等）を、確認しないまま安全に扱える。**
 `content`が`tool_result`だけのlistのときだけ、toolの戻りとして境界にしない。
@@ -41,7 +41,7 @@ listでも`tool_result`以外のblock（`text`、`image`等）を含めば人間
 再実測して見直す。**将来transcriptの形が変わったらtestが落ちる状態にするため、
 `scripts/test_hooks.py`は実際のtranscript行の形をfixtureとして固定している。**
 
-## 判定できない場合は通す（PMの決定2・3）
+## 判定できない場合は通す
 
 境界が見つからない場合はfile全体を対象にする（tool_useを多く集める方向であり、
 blockを減らす安全側である）。**transcriptを読めない、JSONとして壊れている、
@@ -53,14 +53,13 @@ https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
 `gh_metadata_guard`が止めるのはIssue／Pull Requestの作成であり、素通りさせると
 記載漏れが外部に残り取り返しがつかない。`Stop` hookが止めるのは自分の応答で
 あり、素通りさせても失うのは1回の検出機会だけで取り返しがつく。誤検知で
-作業が止まる代償のほうが大きい（指示書「誤検知は門を殺す」）。
+作業が止まる代償のほうが大きい。
 
 ## 完了していない操作を証拠として扱わない
 
 `git push --dry-run`（何も送信しない）と`gh pr merge --auto`（要件が揃うまでの
 予約）は、subcommandだけを見ると証拠に見えるが完了ではない。`CLAIM_CATEGORIES`
-の`disqualifying_flags`に列挙し、これらのflagを伴う呼び出しは証拠として数えない
-（[#355](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/355)の`full review`で見つかった）。
+の`disqualifying_flags`に列挙し、これらのflagを伴う呼び出しは証拠として数えない。
 
 `gh issue create`／`gh issue new`の`--help`・`-h`（helpを出すだけ）と`--web`・`-w`（browserのformを
 開くだけ）も、Issueを作らないので証拠として数えない（#891）。`--help=…`・`--web=…`のように`=`で
@@ -77,8 +76,8 @@ https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
 
 ## 無限loop防止
 
-**同じ主張分類に対してblockするのは1回だけとし、2回目は通す**（PMの訂正3、
-2026-09-04）。`stop_hook_active`は、担当セッションの実測で再block後もfalseの
+**同じ主張分類に対してblockするのは1回だけとし、2回目は通す。**
+`stop_hook_active`は、担当セッションの実測で再block後もfalseの
 ままだったため使わない。状態は`scratchpad_dir`配下のfileに持つ。
 **セッション内で完結する場所であり、セッションをまたいで残る場所（repository内
 等）へ書くと、前のセッションのblockが次のセッションを素通りさせる。**

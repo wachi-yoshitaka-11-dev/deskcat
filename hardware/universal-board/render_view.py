@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`PROTO-02` の「実際の見た目」の図（部品面・はんだ面）を、基板ファイルから作る（#512）。
+"""`PROTO-02` の「実際の見た目」の図（部品面・はんだ面）を、基板ファイルから作る。
 
 入力は `hardware/deskcat.kicad_pcb` だけである。部品の位置・向き（footprint の `at`）、足（pad）、
 外形（footprint の `F.Fab` の矩形）、はんだ面（`B.Cu`）の導体、基板の穴（`Dwgs.User` の円）、
@@ -16,7 +16,7 @@
 [plan.md](plan.md)、部品の資料は hardware-bom.md・power-budget.md である。
 **資料に無い寸法・色は推測で決めず、破線で描き、`TBD` と注記する**（下の `TBD`）。
 
-使い方: `python3 hardware/universal-board/render_view.py`（標準ライブラリだけを使う。#913）。
+使い方: `python3 hardware/universal-board/render_view.py`（標準ライブラリだけを使う）。
 `--check` を付けると、図を書かずに、(1) 生成した内容が file と一致するか、(2) file の中の
 `data-*` から読んだ部品・足・導体が基板ファイルと一致するかを確かめる。
 

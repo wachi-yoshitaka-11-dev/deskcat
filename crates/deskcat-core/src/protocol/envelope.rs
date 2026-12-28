@@ -6,8 +6,7 @@ use crate::protocol::message::Message;
 ///
 /// `type`と`payload`は[`Message`]が保持するため、ここには持たない。
 ///
-/// 各fieldのinteger widthは下の型宣言のとおりで、**正本は仕様の「Envelope」の表である**
-/// （`PROTO-TBD-003`として保留されていたものを、conformance fixtureとあわせて確定した）。
+/// 各fieldのinteger widthは下の型宣言のとおりで、**正本は仕様の「Envelope」の表である**。
 /// 幅を選んだ根拠はここに複製しない。複製すると、片方だけを見た判断が起きる。
 ///
 /// 宣言した幅に収まらない値、負数、非整数は、envelopeとして復元できないため

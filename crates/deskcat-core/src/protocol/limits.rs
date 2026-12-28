@@ -38,7 +38,7 @@ pub const MAX_LINE_BYTES: usize = 1024;
 ///
 /// CRLFで終わる行では、`\r`もbodyとして数える。改行の直前の`\r`は改行を受けた時点で
 /// 取り除くが、それまではbufferを占めるためである。したがってCRLFの行は`\n`だけの行より
-/// body予算を1 byte多く使う（仕様の§2）。
+/// body予算を1 byte多く使う（仕様の「Transport」）。
 pub const MAX_LINE_BODY_BYTES: usize = MAX_LINE_BYTES - 1;
 
 /// `boot.firmware`と`status.firmware`のbyte上限。
