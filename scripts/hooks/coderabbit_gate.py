@@ -517,8 +517,8 @@ def _tell_acceptance_check(number):
                     "CodeRabbitへの依頼は、投稿しただけでは受け付けられたと分からない。"
                     f"数分のうちに`gh pr checks {number} --repo {guard.REPOSITORY}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
                     "passは枠切れでも出うるので、受け付けの証拠にしない。`gh api`で"
-                    f"`repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit`の"
-                    "started_atとoutputの文を読み、依頼の後に始まったreviewかを見る。"
+                    f"`'repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit&filter=all'`の"
+                    "started_atとoutputの文を読み、summaryの`pull/`の番号がこのPRの記録で、依頼の後に始まったreviewかを見る。"
                     "確かめられなければ投げ直さず、PMに知らせる。"
                 ),
             }
@@ -713,7 +713,7 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
                 raise
         if rewrite:
             _deny(
-                "`gh api`の引数か、後ろにつないだcommandに`$`かバッククォートがあり、送る内容をhookで読めない（#977）。"
+                "`gh api`の引数か、後ろにつないだcommandに`$`かバッククォートがあり、送る内容をhookで読めない。"
                 " `gh api`だけの呼び出しに分け、変数・置換・GraphQLやjqの変数を使わず、値をそのまま書いて打ち直す"
                 "（繰り返しは1件ずつに分ける）。"
                 " 本文に字として書く`$`とバッククォートは、絶対pathのJSONのfileに書いて`--input`で渡す。"

@@ -5,12 +5,12 @@ The hook inspects literal CLI arguments and readable body files. Shell expansion
 interactive editors, browser posts, and other clients need the manual command.
 Text to be sent is also denied when it has the form of a personal absolute path
 (`publish_guards.personal_path`, shared with the Pages checks).
-Only gh calls found by `command_line.invocations` are scanned; the spelling "gh" is not an
-early exit. A segment that the hook cannot read is denied, to be rewritten, when
+Only gh calls found by `command_line.invocations` are parsed; the spelling "gh" is not an
+early exit. When "gh" appears in the command, the whole command string is scanned as well.
+A segment that the hook cannot read is denied, to be rewritten, when
 `command_line.unreadable_command_reason` returns a reason (#983).
 Every argument word of every gh call is scanned. Calls outside `POST_COMMANDS` and `gh api` are
 checked by their argument words only; the contents of files passed to them are not scanned.
-When a post takes its text from a file, the whole command string is scanned as well.
 For `POST_COMMANDS` and `gh api`, the user is asked only about the spellings listed in
 `_uncheckable`.
 """
@@ -56,6 +56,9 @@ PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。h
                         "名前だけを替えた path）は、相対 path か言葉に直す。")
 # 投稿の file の path の直前に来る、option と `<名前>=@`。
 _FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
+# heredoc の本文を command として読む shell の語。
+_SHELL_WORD = re.compile(r"(?<![\w.-])(?:ba|da|k|s|z)?sh(?![\w./-])")
+_GH_WORD = re.compile(r"(?<![\w.-])gh(?![\w-])")
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
 # shell が別の command の結果で置き換える所の始まり。
@@ -339,7 +342,7 @@ def _cut(args: list[str]) -> str | None:
     for arg in args:
         start = _SUBSTITUTION.search(arg)
         if start and arg.count("(", start.start()) > arg.count(")", start.start()):
-            return ("投稿の command が、置換の途中で切れて読めるので止める（#977）。"
+            return ("投稿の command が、置換の途中で切れて読めるので止める。"
                     "値は先に別の command で調べ、投稿の command には字のまま書く。")
     return None
 
@@ -358,7 +361,7 @@ def _expanded(args: list[str], command: str) -> str | None:
              if any(mark in arg for arg in args[2:])]
     if marks and (_has_live("".join(marks), command)
                   or (head in OPTIONAL_TEXT_COMMANDS and head != ("pr", "merge"))):
-        return ("`$` かバッククォートがあり、展開された後の字を検査できないので止める（#977）。"
+        return ("`$` かバッククォートがあり、展開された後の字を検査できないので止める。"
                 "展開をやめて字のまま書く。これらの字を含む本文は、`--body-file` に絶対 path の file で渡す"
                 "（close と reopen の文は、先に `gh issue comment` か `gh pr comment` で投稿する）。"
                 "後ろの command に展開があるなら、command を分ける。script や別の file に移して通さない。")
@@ -399,6 +402,18 @@ def _uncheckable(args: list[str], command: str) -> str | None:
     return None
 
 
+def _deny_findings(values: list[str], config, advice: str) -> None:
+    """`values` のどれかが走査に当たれば止める。値は出さない。"""
+    for value in values:
+        findings, fix = scan_text(value, config), advice
+        if not findings and _TOKEN_VALUE.search(value):
+            findings = scan_text(_TOKEN_VALUE.sub("\n", value), config)
+            fix = "`token` の後ろの値を消すか、言い換える。"
+        if findings:
+            deny("Publication scan blocked GitHub text: " + findings[0].category +
+                 ". The detected value is hidden; " + fix)
+
+
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
@@ -408,7 +423,7 @@ def main() -> int:
     if command is None:
         deny("Publication scan hook command cannot be read")
     uncheckable = expanded = None
-    # Only gh calls found by `invocations` are scanned; no early exit on the spelling "gh" (#983).
+    # Only gh calls found by `invocations` are parsed; no early exit on the spelling "gh" (#983).
     try:
         for args in command_line.invocations(command, "gh"):
             texts = _texts(args)
@@ -426,22 +441,22 @@ def main() -> int:
                   file=sys.stderr)
             # 文を file で渡す投稿は、command の字の全体も走査する。
             whole = _decoded(command) if _text_files(args) else []
-            for value in texts + _every_word(args) + whole:
-                findings = scan_text(value, config)
-                advice = "run scripts/check_publication.py on the body and check the rest of the command."
-                if not findings and _TOKEN_VALUE.search(value):
-                    findings = scan_text(_TOKEN_VALUE.sub("\n", value), config)
-                    advice = "`token` の後ろの値を消すか、言い換える。"
-                if findings:
-                    deny("Publication scan blocked GitHub text: " + findings[0].category +
-                         ". The detected value is hidden; " + advice)
+            _deny_findings(texts + _every_word(args) + whole, config,
+                           "run scripts/check_publication.py on the body and check the rest of the command.")
+        # gh の位置と操作は読まず、gh の字があれば、command の字の全体を走査する。
+        parts = command_line.segments(command)
+        if any("<<" in part and _SHELL_WORD.search(part) for part in parts):
+            parts = [*parts, command]
+        if any(_GH_WORD.search(part) for part in parts):
+            _deny_findings([command], load_config(ROOT),
+                           "`gh` と同じ command から、その字を除くか、command を分ける。")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
     unreadable = command_line.unreadable_command_reason(command) or expanded
     if unreadable:
         deny(unreadable)
     if _named_before_post(command):
-        deny("本文の file を書く command と、投稿する command を分ける（#977）。"
+        deny("本文の file を書く command と、投稿する command を分ける。"
              "同じ名前の別の file なら、名前を変えるか、command を2つに分ける。")
     if uncheckable:
         decide(uncheckable, "ask")

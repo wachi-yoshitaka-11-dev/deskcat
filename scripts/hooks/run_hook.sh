@@ -31,7 +31,7 @@ DIR=${0%/*}
 [ "$DIR" = "$0" ] && DIR=.
 
 fail() {
-    reason="hook ${N:-?}.py が$1ので、この呼び出しを確かめていない。scripts/hooks/ の hook と .claude/settings.json の起動の行を確かめ、直らなければ PM に知らせる（#977）。"
+    reason="hook ${N:-?}.py が$1ので、この呼び出しを確かめていない。scripts/hooks/ の hook と .claude/settings.json の起動の行を確かめ、直らなければ PM に知らせる。"
     case "$E" in
         pre)
             printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"$reason\"}}"

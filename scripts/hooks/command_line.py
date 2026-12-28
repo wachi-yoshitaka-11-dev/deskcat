@@ -630,7 +630,7 @@ def doubtful_separator_reason(command, program, subcommands=None):
             rest = skip_global_options(args, program)
             if subcommands is None or not rest or rest[0] in subcommands:
                 return (f"{program} の引数の位置に、区切りにも引数にも読める語（単独の`{{`・`}}`・`!`か、引用した"
-                        "区切り）があり、引数がどこまでかを字句で決められないので止める（#977）。"
+                        "区切り）があり、引数がどこまでかを字句で決められないので止める。"
                         "その語を除くか、本文なら file で渡す。" + REWRITE)
     return None
 
@@ -821,8 +821,29 @@ def gh_repeated_repo_reason(command, heads):
         for args in _invocations_in(_split_glued_separators(segment), "gh", reserved=True):
             named = [arg for arg in args if arg.split("=", 1)[0] == "--repo" or arg.startswith("-R")]
             if len(named) > 1 and gh_command_head(skip_global_options(args, "gh")) in heads:
-                return ("`--repo`／`-R`が2つ以上あり、どの repository への操作かを決められないので止める（#977）。"
+                return ("`--repo`／`-R`が2つ以上あり、どの repository への操作かを決められないので止める。"
                         "repository の指定を1つにして打ち直す。")
+    return None
+
+
+# close と merge で、次の語が文になる option。
+GH_TEXT_OPTIONS = ("--comment", "-c", "--body", "-b", "--subject", "-t")
+
+
+def gh_repo_variable_reason(command, heads):
+    """`GH_REPO`か`GH_REPO=…`の語と`heads`の組の`gh`が同じ command にあれば、止める理由を返す。
+
+    語は引用を外して見る。文の途中の字、値を読む`$GH_REPO`、`gh`へ渡す文（`GH_TEXT_OPTIONS`の値）は数えない。
+    """
+    calls = split_invocations(command, "gh")
+    words = [word for segment in segments(command) for word in tokenize(_split_glued_separators(segment))]
+    texts = [value for call in calls for option, value in zip(call, call[1:]) if option in GH_TEXT_OPTIONS]
+    named, given = (sum(bool(re.match(r"[({]*GH_REPO(?:\+?=|$)", word)) for word in part) for part in (words, texts))
+    if named > given and any(
+            gh_command_head(args) in heads or gh_misplaced_option_hides(args, heads)
+            for args in (skip_global_options(call, "gh") for call in calls)):
+        return ("`GH_REPO`が同じ command にあり、どの repository への操作かを決められないので止める。"
+                "`GH_REPO`をやめ、`--repo`で指定して打ち直す。")
     return None
 
 
