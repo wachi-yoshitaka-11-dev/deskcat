@@ -9,7 +9,6 @@
 - Issueは有効。Discussionsは、利用目的が生じるまで無効。`has_projects`は`true`
 - Private vulnerability reportingは有効
 - labelは`.github/labels.yml`に同期する。milestone（M0–M7）のtitleとdescriptionはGitHubの側だけが持ち、完了条件は下の「milestoneの完了条件」が持つ
-- Repository description、homepage、topicsを設定済み
 - `delete_branch_on_merge`は有効
 
 ## Branch protectionの値
@@ -21,7 +20,7 @@
 | `required_pull_request_reviews` | 有り | 有り | CONTRIBUTINGの「repositoryへの変更は必ずPull Requestを通す」をGitHub側で強制する |
 | `required_approving_review_count` | `0` | `0` | 所有者は自分のPull RequestをGitHubでapproveできない。外部contribution受付時は`1`にする |
 | `dismiss_stale_reviews`、`require_code_owner_reviews`、`require_last_push_approval` | `false` | `false` | — |
-| `required_conversation_resolution` | `true` | `true` | 未解決threadがあると`mergeStateStatus`が`BLOCKED`になる（base `develop`の[PR #88](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/88)で確かめた） |
+| `required_conversation_resolution` | `true` | `true` | 未解決threadがあると`mergeStateStatus`が`BLOCKED`になる（base `develop`の#88で確かめた） |
 | `allow_force_pushes`、`allow_deletions` | `false` | `false` | force pushと削除を禁止する（`develop`の削除はRulesetでも禁止） |
 | `enforce_admins` | `false` | `true` | 下の「`enforce_admins`」 |
 
@@ -34,7 +33,7 @@ requiredのcheckの選び方:
 
 - 存在しないstatus checkを必須にしない。
 - pathで絞らないcheckだけを選ぶ。Pages（`Build and validate`）とHost（`Format, lint, and test`）は、pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるので、requiredにしていない。
-- Firmware（`Format, lint, and build`）は、対象の変更が無ければ中のstepを飛ばす（`firmware.yml`）。それがrequiredを満たすことをbase `develop`の[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で、requiredのpassと表示されることをbase `main`の[#1089](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1089)で確かめた。
+- Firmware（`Format, lint, and build`）は、対象の変更が無ければ中のstepを飛ばす（`firmware.yml`）。それでもrequiredを満たす（`develop`は#965、`main`は#1089で確かめた）。
 - `main`では、base `main`のPull Request（昇格、hotfix、Dependabot security update）でも走る3つだけを選ぶ。ほかの2つはbase `develop`だけで走る。
 - **PRのreopenでcheckが作られるかは未確認である。**
 
@@ -74,6 +73,9 @@ version updateとsecurity updateは役割が異なるため、両方を使う。
 
 - version updateは`develop`へ、security updateはdefault branchの`main`へ来る。security updateを`main`へmergeした場合は、
   [CONTRIBUTING](../CONTRIBUTING.md#branches)の「Branches」のhotfix規則に従う。
+- version updateのPull Requestは、本文に範囲の欄が無いので`Verify review ranges reach the head`が落ちる。
+  [自己レビュー](../CONTRIBUTING.md#自己レビュー)をして、本文の末尾にtemplateの「自己レビュー」の節を足し、範囲を書く（本文を直すとcheckが走り直す）。
+  Dependabotがcommitを作り直したら、新しいmerge-baseからheadまでを見直して範囲を書き直す（足した節が残るかは未確認）。
 - Dependabotの設定はdefault branchの`main`から読まれる。
 - **`firmware/esp32`は、Dependabot Pull Requestを確認できておらず、GitHub側が設定を認識したかは未確認である。**
   custom toolchain（`rust-toolchain.toml`）と`build-std`を使うため、lockfileを更新できずに失敗する可能性がある。その場合はerrorの内容をここへ記録する。
