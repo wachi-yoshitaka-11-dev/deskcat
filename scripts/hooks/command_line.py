@@ -157,6 +157,26 @@ def _hide_quoted(command):
     return "\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))
 
 
+def plain_command_reason(command, program, pattern):
+    """`pattern`に当たる数が、command の全体と、読めた`program`の引数とで合わなければ、止める理由を返す。
+
+    拒否して書き直させる側の判定だけが使う。引用の中の文と、字を表示するだけの`echo`・`printf`の引数は、
+    止める理由に数えない。shell の文法は読み解かない。
+    """
+    text = _hide_quoted(command) if pattern.search(command) else ""
+    if not re.search(rf"(?<![\w.-]){program}(?![\w-])", text):
+        return None
+    # 空白を含む語は、最初の空白から後ろを隠す（`--body-file=/a b`の option は残す）。
+    calls = [" ".join([program, *(re.sub(r"\s.*", "Q", word, flags=re.DOTALL) for word in args)])
+             for args in split_invocations(command, program)]
+    calls += [" ".join(args) for name in ("echo", "printf") for args in split_invocations(command, name)
+              if not re.search(r"[$<>]\(|`", " ".join(args))]
+    if len(pattern.findall(text)) <= sum(len(pattern.findall(call)) for call in calls):
+        return None
+    return (f"`{program}`の操作を、hook が読める形で確かめられないので止める。"
+            f"`{program}`を単独の command にし、値は先に調べて字のまま書く。")
+
+
 def merge_in_unread_place(command):
     """`invocations`が拾わない位置（`timeout 5 gh pr merge 5`、`$(…)`の中など）の`gh pr merge`があるかを返す。
 

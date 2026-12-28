@@ -126,6 +126,10 @@ ITEM_EDIT_SUBCOMMAND = ("project", "item-edit")
 # boardの`Status`fieldの`Done`のoption id（2026-11-02に`gh project field-list 5`で実測した値）。
 # **boardを作り直すと変わり、検査は素通りになる。**`Done`への変更だけを見る。
 STATUS_DONE_OPTION_ID = "98236657"
+# Issue の close と、`Status`を`Done`にする書き方。
+_CLOSE_OR_DONE = re.compile(
+    r"(?<![\w.-])gh\s+(?:(?:-R|--repo)[\s=]\s*\S+\s+)?issue\s+close(?![\w-])"
+    rf"""|--single-select-option-id(?:=|\s+)["']?{STATUS_DONE_OPTION_ID}""")
 
 # 上の検査する組をすべて。subcommandを読み違えて検査が抜ける形を見つけるのに使う（#873）。
 # 別名（`gh pr new` など）の表と、隠れた組を探す判定は `command_line` が持つ（#874）。
@@ -1679,6 +1683,9 @@ def _main():
                 or command_line.gh_repo_variable_reason(command, heads))
     if repeated:
         _deny(repeated)
+    reason = None if skip else command_line.plain_command_reason(command, "gh", _CLOSE_OR_DONE)
+    if reason:
+        _deny(reason)
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する。#983）。
     for call in command_line.invocations(command, "gh"):

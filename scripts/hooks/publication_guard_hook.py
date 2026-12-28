@@ -58,6 +58,9 @@ PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。h
 _FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
 # heredoc の本文を command として読む shell の語。
 _SHELL_WORD = re.compile(r"(?<![\w.-])(?:ba|da|k|s|z)?sh(?![\w./-])")
+_BODY_FILE = re.compile(r"""(?<![\w-])(?:--body-file|--notes-file)(?:=|\s+)["']?[^\s;|&()<>]""")
+# 二重引用符の中で始まる`gh`の呼び出し。
+_QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)[^)`]{0,200}?(?<![\w.-])gh\s")
 _GH_WORD = re.compile(r"(?<![\w.-])gh(?![\w-])")
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
@@ -306,6 +309,16 @@ def _text_files(args: list[str]) -> list[str]:
     return paths
 
 
+def _quoted_post_reason(command: str) -> str | None:
+    """二重引用符の中の`gh`が、本文の file を渡していれば、止める理由を返す。"""
+    for segment in command_line.segments(command):
+        for quoted in _QUOTED.findall(segment):
+            call = _QUOTED_CALL.search(quoted) if quoted[0] == '"' else None
+            if call and _BODY_FILE.search(quoted, call.end()):
+                return "本文の file を渡す `gh` を、引用の中に置かず、単独の command にする。"
+    return None
+
+
 def _named_before_post(command: str) -> bool:
     """投稿に使う file の名前が、その file の最後の投稿より前に、投稿のほかでも出るかを返す。
 
@@ -452,7 +465,9 @@ def main() -> int:
                            "`gh` と同じ command から、その字を除くか、command を分ける。")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
-    unreadable = command_line.unreadable_command_reason(command) or expanded
+    unreadable = (command_line.unreadable_command_reason(command) or expanded
+                  or command_line.plain_command_reason(command, "gh", _BODY_FILE)
+                  or _quoted_post_reason(command))
     if unreadable:
         deny(unreadable)
     if _named_before_post(command):

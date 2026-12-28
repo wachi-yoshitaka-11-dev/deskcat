@@ -47,6 +47,7 @@ git のすべての版の option を網羅したとは確かめていない）�
 """
 
 import json
+import re
 import sys
 
 import command_line
@@ -62,6 +63,7 @@ COMMIT_VALUE_LETTERS = "mFCctuS"
 
 # この hook が引数を見る subcommand。
 CHECKED_SUBCOMMANDS = ("commit", "push", "config")
+_NO_VERIFY = re.compile(r"(?<![\w-])--no-verify(?![\w-])")
 
 
 def _deny(reason):
@@ -158,7 +160,8 @@ def _check(command):
                   "書き換えとみなして止める。書き換えると、後の commit がすべて `.githooks` の検査を"
                   "飛ばしうる。読むだけなら `git config --get core.hooksPath` にする。変える必要があるなら"
                   "所有者に頼む（`scripts/README.md`、#814 の作業リストの10。解除の手段は無い）。")
-    reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+    reason = (command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+              or command_line.plain_command_reason(command, "git", _NO_VERIFY))
     if reason:
         _deny(reason)
 
