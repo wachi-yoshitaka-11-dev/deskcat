@@ -4065,6 +4065,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                     self.assertNotIn("permissionDecision", output)
                     self.assertIn(f"gh pr checks 7 --repo {self.REPO}`", output["additionalContext"])
                     self.assertIn("番号がこのPR", output["additionalContext"])
+                    self.assertIn("check_name=CodeRabbit&filter=all'`", output["additionalContext"])
 
     def test_first_full_review_passes_when_this_pr_only_mentions_coderabbit(self):
         """依頼でない投稿と、本文の無い review があっても、初めての依頼として通す。"""
