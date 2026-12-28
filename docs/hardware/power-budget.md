@@ -96,7 +96,7 @@ M-12001（5 V／3 A、単一入力）
 
 - **3.234–3.366 Vは、`U2`（UMW `LD1117-3.3`）の資料の出力電圧である**（[datasheet][umw-a5]。`IOUT`＝10 mA、`VIN`＝5 V、`TJ`＝25 ℃）。実際の負荷・温度・入力での値は、この値では示されない。
 - 下限は、`DISP-01`の`VCC`の下限3.3 Vを下回る。それを受け入れて運用する。**下回って起きるのは動作の失敗で、安全要件の5項目に当たらない**（[値の決め方][value-rule]）。`DISP-01`が正常に動くことは保証しない。
-- `VCC`へ行く3.3 Vの読みは、組み直す前の板で3.30〜3.34 V（画面が白のときを含む。`EXP-019`、2026-10-01）、今の板で3.34 V（画面は描いていない。`EXP-052`、2026-10-31）で（`DT830B`の20 V）、確度は未取得である。`U1`の出力は測っていない（[#803][issue-803]）。測って範囲を外れたら、その値へ置き換える。
+- `VCC`へ行く3.3 Vの読みは、組み直す前の板で3.30〜3.34 V（画面が白のときを含む。`EXP-019`、2026-10-01）、今の板で3.34 V（画面は描いていない。`EXP-052`、2026-10-31）で（`DT830B`の20 V）、確度は未取得である。`U1`の出力は測っていない（[`HW-TBD-043`](tbd-register.md)）。測って範囲を外れたら、その値へ置き換える。
 - `DISP-01`の上の`U1`（UMW `XC6206P332MR`）は、`VCC`が3.3 Vではdropoutの領域で動く（[datasheet][umw-ic-e442437a]の`Vdrop`はtyp 160／max 240 mV、`Iout`＝50 mA）。ILI9341への給電の経路は、確かめていない。
 
 | ILI9341への経路 | 供給電圧の見積もり | `VCI`の下限2.5 Vへの余裕 |
@@ -105,7 +105,7 @@ M-12001（5 V／3 A、単一入力）
 | `U1`経由 | 約2.99 V（3.234 V − 240 mVの導出値） | 約0.49 V |
 
 - この余裕は、`U1`の負荷が50 mAの場合の値である。backlightの電流が`U1`を通ると決まったら（`HW-TBD-024`）、下限を導き直す。
-- 表は下限だけを見ている。上側は[gpio-assignment.md](gpio-assignment.md#msp2807のlogic-ioの電圧)が、扱いは[#803のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803#issuecomment-7953796335)が持つ。
+- 表は下限だけを見ている。上側は[gpio-assignment.md](gpio-assignment.md#msp2807のlogic-ioの電圧)が、扱いは[`HW-TBD-043`](tbd-register.md)が持つ。
 - 表示不良のときは、driverや結線を疑う前に、`VCC`と`U1`の出力の電圧を測る。
 
 ### MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、[#556][issue-556]）
@@ -650,7 +650,6 @@ servoはまだ繋がない。段階Cで残る測りは[#809][issue-809]の`段�
 [issue-514]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514
 [akizuki-msp2807]: https://akizukidenshi.com/goodsaffix/msp2807.pdf
 [wroom-32d]: https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf
-[issue-803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
 [approval-996]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996#issuecomment-7975073699
 [umw-ic-e442437a]: https://www.umw-ic.com/static/pdf/e442437afc9daa185da86486e2bfe8c5.pdf
 [issue-405]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405
