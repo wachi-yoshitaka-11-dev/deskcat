@@ -25,7 +25,7 @@
 //! [`Bme280`]は自分のI2C addressだけを持ち、各methodは呼び出し側が渡す
 //! `&mut I2cDriver`を借りる。
 //!
-//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節、2026-09-06決定）。ESP32内蔵のweak pull-upは有効にしない。同文書の`I2C busの実効
+//! bus speedはStandard-mode（100 kHz）を使う（同文書「初回bring-upのmode決定」節）。ESP32内蔵のweak pull-upは有効にしない。同文書の`I2C busの実効
 //! pull-up`節が導出したpull-up値（ADXL345側`01C`並列5.00 kΩ ∥ 外部4.7 kΩ ≈ 2.42 kΩ）は
 //! 外部pull-upだけを前提にしており、ESP32内蔵pull-up（typ 45 kΩ）を含めていないため。
 //!

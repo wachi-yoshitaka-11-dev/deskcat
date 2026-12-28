@@ -1,6 +1,6 @@
-//! `ACCEL-01`（ADXL345）の連続測定の設定、生データの復号、静止時の統計。
+//! `ACCEL-01`（ADXL345）の連続測定の設定と、生データの復号。
 //!
-//! I2Cは知らない。レジスタへ書く(address, 値)の列と、読んだbyteの読み方と、集計だけを持ち、
+//! I2Cは知らない。レジスタへ書く(address, 値)の列と、読んだbyteの読み方だけを持ち、
 //! I2Cを動かすのは`firmware/esp32`である（hostでtestできるように分けた）。
 //! tap検出の設定は`sensor::tap`が持つ。**`BW_RATE`・`POWER_CTL`・`INT_ENABLE`・`INT_SOURCE`のaddressと、`BW_RATE_100_HZ`・`POWER_CTL_MEASURE`の値は、
 //! `sensor::tap`の定数をそのまま再利用する**（二重に持たない。出所は同moduleのdoc）。
@@ -125,124 +125,6 @@ pub const fn lsb_to_mg(lsb: i32) -> i32 {
     lsb * 1000 / TYPICAL_LSB_PER_G
 }
 
-/// mLSB（LSBの1/1000）を、典型のsensitivity（256 LSB/g）でmgへ換算する（0へ向けて切り捨て。丸めは1回）。
-/// `mg = LSB × 1000 / 256 = mLSB / 256`。窓の平均（mLSB）のsub-LSBの部分を、換算の前に捨てない。
-#[must_use]
-pub const fn mlsb_to_mg(mlsb: i64) -> i64 {
-    mlsb / TYPICAL_LSB_PER_G as i64
-}
-
-/// 窓の集計の結果（1軸）。平均と標準偏差はmLSB（LSBの1/1000）、最小と最大はLSB。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AxisSummary {
-    /// 平均。
-    pub mean_mlsb: i64,
-    /// 標本標準偏差（n−1）。nが2未満なら0。
-    pub stddev_mlsb: i64,
-    /// 最小（LSB）。
-    pub min: i16,
-    /// 最大（LSB）。
-    pub max: i16,
-}
-
-/// 3軸の和と二乗和を溜める。外れ値を捨てない（捨てる基準を持たない）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Stats {
-    n: u32,
-    sum: [i64; 3],
-    sumsq: [i64; 3],
-    min: [i16; 3],
-    max: [i16; 3],
-}
-
-impl Default for Stats {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Stats {
-    /// 空の集計。
-    #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            n: 0,
-            sum: [0; 3],
-            sumsq: [0; 3],
-            min: [i16::MAX; 3],
-            max: [i16::MIN; 3],
-        }
-    }
-
-    /// 件数。
-    #[must_use]
-    pub const fn count(&self) -> u32 {
-        self.n
-    }
-
-    /// 1件足す。
-    pub fn push(&mut self, s: Sample) {
-        for (i, v) in [s.x, s.y, s.z].into_iter().enumerate() {
-            let w = i64::from(v);
-            self.sum[i] += w;
-            self.sumsq[i] += w * w;
-            self.min[i] = self.min[i].min(v);
-            self.max[i] = self.max[i].max(v);
-        }
-        self.n = self.n.saturating_add(1);
-    }
-
-    /// 軸（0＝X、1＝Y、2＝Z）の集計。1件も無ければ`None`。
-    #[must_use]
-    pub fn axis(&self, axis: usize) -> Option<AxisSummary> {
-        if self.n == 0 || axis > 2 {
-            return None;
-        }
-        let n = i128::from(self.n);
-        let sum = i128::from(self.sum[axis]);
-        let mean_mlsb = i64::try_from(sum * 1000 / n).unwrap_or(i64::MAX);
-        let stddev_mlsb = if self.n < 2 {
-            0
-        } else {
-            // 分散 = (n*Σx² − (Σx)²) / (n*(n−1))。mLSB²にするため 1_000_000 を掛ける。
-            let num = n * i128::from(self.sumsq[axis]) - sum * sum;
-            let var_m2 = u128::try_from(num.max(0) * 1_000_000 / (n * (n - 1))).unwrap_or(0);
-            i64::try_from(isqrt(var_m2)).unwrap_or(i64::MAX)
-        };
-        Some(AxisSummary {
-            mean_mlsb,
-            stddev_mlsb,
-            min: self.min[axis],
-            max: self.max[axis],
-        })
-    }
-}
-
-/// 3軸の平均ベクトルの大きさ（mLSB）。静止なら重力1 g＝約256 LSBになるはずだが、
-/// **これは個体の感度と0 g offsetの合成であり、どちらか一方の根拠にならない。**
-#[must_use]
-pub fn mean_magnitude_mlsb(stats: &Stats) -> Option<u64> {
-    let x = i128::from(stats.axis(0)?.mean_mlsb);
-    let y = i128::from(stats.axis(1)?.mean_mlsb);
-    let z = i128::from(stats.axis(2)?.mean_mlsb);
-    let sq = u128::try_from(x * x + y * y + z * z).unwrap_or(0);
-    Some(u64::try_from(isqrt(sq)).unwrap_or(u64::MAX))
-}
-
-/// 整数の平方根（floor）。
-fn isqrt(n: u128) -> u128 {
-    if n < 2 {
-        return n;
-    }
-    let mut x = n;
-    let mut y = x.div_ceil(2);
-    while y < x {
-        x = y;
-        y = u128::midpoint(x, n / x);
-    }
-    x
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,64 +186,5 @@ mod tests {
         assert_eq!(lsb_to_mg(256), 1000);
         assert_eq!(lsb_to_mg(-256), -1000);
         assert_eq!(lsb_to_mg(0), 0);
-    }
-
-    #[test]
-    fn mlsb_to_mg_keeps_sub_lsb() {
-        // 255.9 LSB は 999 mg（LSBへ丸めてから換算すると 996 mg になる）。
-        assert_eq!(mlsb_to_mg(255_900), 999);
-        assert_eq!(lsb_to_mg(255), 996);
-        assert_eq!(mlsb_to_mg(256_000), 1000);
-        assert_eq!(mlsb_to_mg(-255_900), -999);
-        assert_eq!(mlsb_to_mg(0), 0);
-    }
-
-    #[test]
-    fn stats_mean_and_stddev() {
-        let mut st = Stats::new();
-        assert!(st.axis(0).is_none());
-        // X: 1,2,3,4 → mean 2.5, 標本分散 = 5/3 → σ=1.2909944
-        for v in [1i16, 2, 3, 4] {
-            st.push(Sample {
-                x: v,
-                y: 10,
-                z: -256,
-            });
-        }
-        let x = st.axis(0).unwrap();
-        assert_eq!(x.mean_mlsb, 2500);
-        assert_eq!(x.stddev_mlsb, 1290); // floor(1290.99)
-        assert_eq!((x.min, x.max), (1, 4));
-        let y = st.axis(1).unwrap();
-        assert_eq!((y.mean_mlsb, y.stddev_mlsb), (10_000, 0));
-        let z = st.axis(2).unwrap();
-        assert_eq!(z.mean_mlsb, -256_000);
-        assert!(st.axis(3).is_none());
-        assert_eq!(st.count(), 4);
-    }
-
-    #[test]
-    fn stats_single_sample_has_zero_stddev() {
-        let mut st = Stats::new();
-        st.push(Sample { x: 5, y: 0, z: 256 });
-        assert_eq!(st.axis(0).unwrap().stddev_mlsb, 0);
-    }
-
-    #[test]
-    fn magnitude_of_flat_board() {
-        let mut st = Stats::new();
-        for _ in 0..10 {
-            st.push(Sample { x: 0, y: 0, z: 256 });
-        }
-        assert_eq!(mean_magnitude_mlsb(&st), Some(256_000));
-        assert_eq!(mean_magnitude_mlsb(&Stats::new()), None);
-    }
-
-    #[test]
-    fn isqrt_exact_and_floor() {
-        assert_eq!(isqrt(0), 0);
-        assert_eq!(isqrt(15), 3);
-        assert_eq!(isqrt(16), 4);
-        assert_eq!(isqrt(1_000_000_000_000), 1_000_000);
     }
 }

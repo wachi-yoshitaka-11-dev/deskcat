@@ -94,7 +94,7 @@ const LAMP_TEST_END_MS: u64 = if cfg!(feature = "bringup-led-514") {
 
 // [`outputs_at`]と[`next_change_ms`]は、点滅周期が2以上の偶数で、試験区間が0でないことを前提に
 // 割り算する。configの値を変えてこの前提を崩したらcompileを止める。
-const _: () = assert!(LED_BLINK_PERIOD_MS >= 2 && LED_BLINK_PERIOD_MS % 2 == 0);
+const _: () = assert!(LED_BLINK_PERIOD_MS >= 2 && LED_BLINK_PERIOD_MS.is_multiple_of(2));
 const _: () = assert!(LED_LAMP_TEST_HOLD_MS > 0);
 
 /// 経過時間`elapsed_ms`での区間。`link_up`は`crate::pi_link::PiLink::link_alive`の値で、点灯試験の後だけ効く。

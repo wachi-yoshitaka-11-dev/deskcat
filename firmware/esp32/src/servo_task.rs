@@ -278,7 +278,8 @@ mod start {
             return None;
         }
         // 待ちはtickの単位でしか取れない。倍数でなければ、間隔が公称からずれる。
-        let period_ms = tick_period_ms().filter(|period| *period > 0 && period % TICK_MS == 0);
+        let period_ms =
+            tick_period_ms().filter(|period| *period > 0 && period.is_multiple_of(TICK_MS));
         let Some(period_ms) = period_ms else {
             log::error!("servo_disabled reason=control_period_not_on_tick");
             return None;

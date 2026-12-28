@@ -1,7 +1,6 @@
 //! `DISP-01`（MSP2807、controller ILI9341）のSPI driver。
 //!
 //! controller識別・単色fill・color order・四隅とorientation・更新timingを扱う。
-//! 実機での結果は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-016`〜`EXP-018`にある。
 //!
 //! # 配線の根拠
 //!
@@ -28,29 +27,20 @@
 //!   （MY=MX=MV=ML=BGR=MH=0）。bit配置はparameter byteの`D7..D0`が
 //!   `MY MX MV ML BGR MH 0 0`（同節のbit表）である。**このfirmwareは`0x28`
 //!   （`MV`=`D5`と`BGR`=`D3`だけを立てる）で初期化する**（[`MADCTL_LANDSCAPE`]）。
-//!   - `BGR=1`: reset時default（`BGR=0`）では赤と青が入れ替わって表示された（`EXP-016`）。
-//!     `BGR=1`で入れ替わりが解消した（`EXP-017`の目視、`EXP-018`の写真）。
+//!   - `BGR=1`: reset時default（`BGR=0`）では、実機で赤と青が入れ替わる。
 //!   - `MV=1`、`MY=0`、`MX=0`: 横向き（320×240）で、論理座標の原点が左上、`x`が右、`y`が
-//!     下へ増える。§9.3 MCU to memory write/read direction（p.208）の表と、`EXP-018`の
-//!     写真（`MV=0`で描いた生の座標の向きから決め、`0x28`で四隅が一致した）による。
-//!     実際の物理orientationはmoduleの現物に依存し、一次資料だけからは決まらない
-//!     （[AGENTS.md](../../../AGENTS.md) 推測禁止）。
+//!     下へ増える。§9.3 MCU to memory write/read direction（p.208）の表と、実機の写真
+//!     （[`MADCTL_LANDSCAPE`]のdoc）による。実際の物理orientationはmoduleの現物に依存し、一次資料だけからは決まらない。
 //!   - **判定の向きは「横向き、14 pinの`J2`のheaderを右の辺にして見た向き」である**。
 //!     [#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)の仮筐体で
 //!     頭へのLCDの載せ方が決まったら見直す。向きを変えるときは[`MADCTL_LANDSCAPE`]と
-//!     [`WIDTH`]／[`HEIGHT`]だけを変える。
+//!     `deskcat_core::face`の`SCREEN_WIDTH`／`SCREEN_HEIGHT`を変える。
 //! - Pixel Format Set (3Ah、COLMOD、§8.2.33 p.134)。`DPI`/`DBI` = `101`/`101`で16bit/pixel
 //!   （byte値`0x55`）。
-//! - **このdriverはcontrollerのID（Read ID4＝D3h、Read ID1〜3＝DAh〜DCh）を読まない。**
-//!   D3hは`EXP-016`〜`EXP-018`で、DAh〜DChは`EXP-018`で、期待する値を返さなかった
-//!   （`EXP-018`ではすべて`00`で、値の範囲が80h〜FFhと決まっているID2も範囲外）。読み出しのdataが
-//!   ESP32の`LCD-MISO`へ届いていない見込みがある。原因の候補は`EXP-018`にあり、特定していない。
-//!   その候補の一つとして、§7.1.10（p.38）の4-wire serialの図は、Interface Iでは
-//!   読み出しdataを`SDA`（この配線では`MOSI`の線）へ出すと描いており、その場合は読み出しの
-//!   たびにcontrollerとESP32が同じ線を駆動しうる。moduleをどちらに設定しているかは、
-//!   moduleを改変しない方法では確かめられない。**読んでも識別に使えず、線の衝突の
-//!   おそれだけが残るため、読み出さない。**controllerの識別は、moduleのsilkと資料、およびこの節が挙げるcommandが実機で
-//!   期待どおりに効いたこと（`EXP-018`）で記録する。
+//! - **このdriverはcontrollerのID（Read ID4＝D3h、Read ID1〜3＝DAh〜DCh）を読まない。**実機では期待する値が
+//!   返らず（原因は特定していない）、識別に使えない。§7.1.10（p.38）の4-wire serialの図は、Interface Iでは
+//!   読み出しdataを`SDA`（この配線では`MOSI`の線）へ出すと描いており、読み出しのたびにcontrollerとESP32が
+//!   同じ線を駆動しうる。moduleをどちらに設定しているかは、moduleを改変しない方法では確かめられない。
 //! - Display Serial Interface Timing（4-line SPI system、§18.3.4 p.242）。
 //!   `twc`（write clock cycle）min 100ns → 最大10 MHz、`trc`（read clock cycle）min 150ns
 //!   → 最大約6.67 MHz。**このfirmwareは読み書き共通で1本のSPI clockを使うため、
@@ -103,7 +93,6 @@ const CMD_COLMOD: u8 = 0x3A;
 /// bitの意味はILI9341 Datasheet V1.11 §8.2.29 p.127のbit表、`MV`・`MY`・`MX`と
 /// CASET／PASETの行き先は§9.3 p.208の表による。値は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の
 /// `EXP-018`の写真で決め、この値で横向き（`J2`を右）の四隅が一致することを確かめた。
-/// **向きの値はここと[`WIDTH`]／[`HEIGHT`]だけに置く**。
 pub const MADCTL_LANDSCAPE: u8 = 0x28;
 
 /// 16 bit/pixel（RGB565相当）。`DPI[2:0]=101, DBI[2:0]=101`（module doc参照）。
@@ -114,15 +103,14 @@ const COLMOD_16BPP: u8 = 0x55;
 /// Panelは`hardware-bom.md` DISP-01行、現物silk `2.8 TFT SPI 240X320 V1.2`のとおり
 /// 物理的に240列×320行である。`MV=1`ではCASET（`x`）が物理の行（0〜319）へ、
 /// PASET（`y`）が物理の列（0〜239）へ向かう（§9.3 p.208）ため、幅320・高さ240になる。
-/// **[`MADCTL_LANDSCAPE`]の`MV`を変えるときは、ここも入れ替える。**
-pub const WIDTH: u16 = 320;
-pub const HEIGHT: u16 = 240;
+/// 値は`deskcat_core::face`が持つ。**[`MADCTL_LANDSCAPE`]の`MV`を変えるときは、そちらも入れ替える。**
+pub const WIDTH: u16 = deskcat_core::face::SCREEN_WIDTH;
+pub const HEIGHT: u16 = deskcat_core::face::SCREEN_HEIGHT;
 
 /// RGB565の代表色。**一般値ではなく、色空間の定義そのもの**
 /// （赤・緑・青・白の各chをfull scaleにしただけ）。
 pub mod color {
-    pub const BLACK: u16 = 0x0000;
-    pub const WHITE: u16 = 0xFFFF;
+    pub use deskcat_core::face::color::{BLACK, WHITE};
     pub const RED: u16 = 0xF800;
     pub const GREEN: u16 = 0x07E0;
     pub const BLUE: u16 = 0x001F;
@@ -311,11 +299,6 @@ impl<'d> Ili9341<'d> {
             Ok(())
         })?;
         self.command(CMD_NOP, &[])
-    }
-
-    /// 画面全体を単色で塗る。
-    pub fn fill_screen(&mut self, color: u16) -> Result<(), EspError> {
-        self.fill_rect(0, 0, WIDTH - 1, HEIGHT - 1, color)
     }
 
     /// k8x12 の1文字を2倍に拡大して書く。1 cell 分だけを stack buffer に置く。

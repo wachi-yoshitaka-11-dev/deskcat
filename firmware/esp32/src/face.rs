@@ -22,7 +22,7 @@
 //! **このmoduleの振る舞いは、host testでは確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
 //! `esp_idf_svc`へ依存するため、host testでは動かせない。判定と帯の分け方は`deskcat_core::face`のhost
 //! testが固定している。製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。
-//! 描画と同時に動かしたときの`max_read_gap_ms`（`read`から戻って次の`read`を始めるまでの最大）の実測と、その範囲は、`main.rs`のmodule docの「timeout と、製品 build の loop の1周の長さの関係」が持つ。
+//! 描画と同時に動かしたときの`max_read_gap_ms`（`read`から戻って次の`read`を始めるまでの最大）の観測した最大と、測っていないものは、`main.rs`のmodule docの「timeout と、製品 build の loop の1周の長さの関係」が持つ。
 //! 1帯の所要時間は実機の確認が要る。切り替えの補間はしない。`transition_ms`は上限の検査だけに使い、受けた表情へ
 //! 即座に描き替える。
 
@@ -44,10 +44,6 @@ use crate::display::Ili9341;
 /// 帯1本の行数。**安全要件の5項目に効かない値である**（描画の分け方であり、表示の内容を変えない）。
 /// `crate::display_test::BAND_ROWS`と同じ値であり、1帯は320×16×2 byte（約10 KB）である。
 pub const FACE_BAND_ROWS: u16 = 16;
-
-// `deskcat_core::face`の画面の寸法は、`display`の寸法の複製である。向きを変えたときに食い違えば止める。
-const _: () = assert!(deskcat_core::face::SCREEN_WIDTH == crate::display::WIDTH);
-const _: () = assert!(deskcat_core::face::SCREEN_HEIGHT == crate::display::HEIGHT);
 
 /// `set_expression`の受理状態。
 #[derive(Debug)]
