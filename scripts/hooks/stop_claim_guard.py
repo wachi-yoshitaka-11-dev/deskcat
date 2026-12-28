@@ -73,6 +73,7 @@ https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
 `--help;`が外す語に当たらず、`--body b; ls -h`の後ろのcommandの`-h`で本当の起票が外れる。
 引用の中に区切りの字がある値（`--title "a;b" --web`）はそこで切れ、後ろの`--web`を見ないので、
 数えてしまう側に残る。redirectを続けた形（`--help>out.txt`）も同じく残る。
+起票のほかの操作にも、読み切れずに証拠に数えてしまう形がある。
 
 ## 無限loop防止
 
