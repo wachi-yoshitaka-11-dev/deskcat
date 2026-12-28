@@ -19,7 +19,7 @@
 //! 確かめていない。**ほかの文書と注記は、この段落を参照する。
 //!
 //! **1段の所要時間は測っていない。**帯1本は`WIDTH`×[`BAND_ROWS`]×2 byte（320×16×2＝10,240 byte）
-//! であり、SPI clock 6 MHz（`docs/hardware/gpio-assignment.md`の`LCD-SCLK`行）なら
+//! であり、SPI clock 6 MHz（`crate::display::SPI_CLOCK_HZ`）なら
 //! 転送だけで約14 msになる（計算であり、実測ではない。command・CS・chunkの切れ目の分は含まない）。
 //! **段ごとの所要時間はlogへ出さない。**出すのは、色ごとの帯の合計（`display_fill`の`elapsed_us`）と、
 //! 四隅patternの要素の合計（`display_corner_pattern`の`elapsed_us`）である。

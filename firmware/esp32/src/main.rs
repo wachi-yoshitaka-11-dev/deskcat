@@ -73,7 +73,7 @@
 //! GPIO14＝RX）、LCD関連6+1本（`crate::display`のmodule doc参照）、`TOUCH-CS`（GPIO21。idleはHigh、touchの転送の間だけLow）である。
 //! LCDに触れない試験buildはLCD関連pinを渡さない（`bringup-i2c-15-16`は、Lowに保つ4本だけを渡す）。`bench-servo-calib-18` feature付きbuildは`SERVO-PWM`（GPIO27）と
 //! `peripherals.ledc.timer0`／`channel0`を追加で渡し、Pi link関連を渡さない。製品buildと`bringup-led-514` feature付きbuildは
-//! GPIO2とGPIO5を`crate::led`へ渡す。
+//! GPIO2とGPIO5を`crate::led`へ渡す。製品buildは`ADC-5V`（GPIO33）と`ADC-3V3`（GPIO36）を`divider_read`へ渡す。
 //!
 //! 実機へflashして確認するのは人間の監視下で行う別工程である（[Hardware Safety
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
@@ -1899,7 +1899,7 @@ struct I2cBringup {
 ///
 /// ADXL345は`CS` pinを`VDD I/O`へ配線する必要がある（Analog Devices ADXL345 Data
 /// Sheet **Rev. 0**（SparkFunがhostする版、`docs/hardware/sensor-datasheet-notes.md`
-/// の「Rev. 0（Revision 4までの出典）とRev. Gには差がある」の節が「Revision 4までの出典」と記録する版と同一）「I2C mode is enabled if
+/// の「Rev. 0とRev. Gには差がある」の節のRev. 0と同じ版）「I2C mode is enabled if
 /// the CS pin is tied high to VDD I/O... there is no default mode if the CS pin
 /// is left unconnected」page 8・10。**この版とRev. G（同文書が正とする版）の既知の
 /// 差異一覧（同節「Rev. 0とRev. Gには差がある」以下のtable）にSerial Communications／I2Cの記載は含まれない

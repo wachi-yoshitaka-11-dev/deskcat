@@ -60,7 +60,7 @@ LED_PLA_DENSITY = 1.24e-3; // [一般値] g/mm³
 LED_CLIP_VOL = 1500;    // [計算] led-holder.stl の体積（約 1416 mm³）を切り上げた値（下の assert は、この値の重さで数える）
 LED_CLIP_MU = [0.2, 0.4]; // [一般値] PLA と PLA の摩擦係数の [低い側, 高い側]
 LED_HAND_PUSH = 20;     // [一般値] 指で押し込める力の目安（N）
-LED_CLIP_POS_TOL = 2 * LED_PRINT_ALLOW; // [一般値] 部品の2つの面の間の印刷のずれ（前の形の LED_HOLD_POS_TOL[1] と同じ）
+LED_CLIP_POS_TOL = 2 * LED_PRINT_ALLOW; // [一般値] 部品の2つの面の間の印刷のずれ
 
 // 押さえの部品（led-holder.scad）。x は胴の内側の左から、y は前の壁の内側から（後ろが正）、z は床から。組の中心は LED_X、LED_Z
 // 指：組ごとに3本。隣の組へ向く向き（赤は +x、白は −x）を 0° として、LED_CLIP_FINGER_A の向きに、弧 LED_CLIP_FINGER_W の幅で置く

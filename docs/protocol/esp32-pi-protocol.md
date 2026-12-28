@@ -93,7 +93,7 @@ type固有payloadのfieldは次のとおりとする。必須fieldの欠落と�
 
 `sid`は、ESP32では不揮発counter（`firmware/esp32/src/main.rs`の`generate_sid`）、Piではprocessの起動ごとのOSの乱数（`apps/deskcatd/src/sid.rs`の`sid_from_os`）から選ぶ。大小や変化から新旧は分からないので、**ESP32は、`sid`の変化を検知しただけでは切り替えない**（§5.1）。
 
-Piの新しい`sid`は、1回の起動し直しで最大2÷2^32の確率で、ESP32の覚える2件のどちらかと重なる。これを許す。直前の1件となら、`stale_session`を受けて選び直す。**今の`sid`となら（1÷2^32）、処理済みの`hello`の再送とみなされ、検知しない。**新しい`play_motion`は`id`が前の最大を超えるまで`duplicate_expired`で断られ、始まっていた動きは時間の上限で切れ、預かり中の動きは捨てられない。待たずに直すには、ESP32を起動し直す。
+Piの新しい`sid`は、1回の起動し直しで最大2÷2^32の確率で、ESP32の覚える2件のどちらかと重なる。これを許す。直前の1件となら、`stale_session`を受けて選び直す。**今の`sid`となら（1÷2^32）、処理済みの`hello`の再送とみなされ、検知しない。**新しい`play_motion`は`id`が前の最大を超えるまで`duplicate_expired`で断られ、始まっていた動きは時間の上限で切れ、預かり中の動きは捨てられない。待たずに直すには、ESP32の電源を入れ直す。
 
 ESP32は、NVSを使えないと、再起動の前と同じ`sid`を名乗りうる。Piは`boot`では気づかず、次の`ping`が`stale_session`で断られてprocessを終える。これも許す。
 
@@ -178,13 +178,13 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 
 Piがprocessを起動した直後に、他のcommandより先に一度送信する。
 
-payloadはすべて必須のstringである：`host`（process identity）、`version`（version／build identity）、`reason`（`startup`だけ）。ESP32は、現在のPi sessionと同じ`sid`で、未処理の`id`の`hello`を`invalid_payload`で拒否し、**session stateを変更しない**。
+payloadはすべて必須のstringである：`host`（process identity）、`version`（version／build identity）、`reason`（`startup`だけ）。同じ`sid`の`hello`の扱いは§8の手順8・9による。
 
 ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi sessionとも直前の1件とも異なる場合にだけ、次を実行する。
 
 1. 送信元の`sid`を現在のPi sessionとして記録し、それまでの`sid`を直前の1件として覚える（§3.1）。
 2. `play_motion`の受けた最大の`id`を戻し、保持する`hello`の`(id, ACK)`をこの`hello`の分に替える（§9）。
-3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつ出力の口がESP32の起動後に一度でもmotionを始めていた**ときは、servoの出力を止める（Piとdebugの経路を問わない。拒んだmotionと、預かったままのmotionは数えない）。止めた後は、ESP32を起動し直すまで新しいmotionを受けない（再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない。**預かったmotionは、止めないときも捨てる。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
+3. 現在のPi sessionが在り（別のsessionを置き換えた）、**かつ出力の口がESP32の起動後に一度でもmotionを始めていた**ときは、servoの出力を止める（Piとdebugの経路を問わない。拒んだmotionと、預かったままのmotionは数えない）。止めた後は、ESP32が`power_on`で起動し直すまで新しいmotionを受けない（再開の条件は`HW-TBD-018`）。**起動後の最初の確立では止めない。**預かったmotionは、止めないときも捨てる。判定は`deskcat_core::safety::stop_on_new_session`が持つ。
 4. ACKを返す。3が時間内に終わらなければ返さず、再送のときに確かめ直す。
 
 **Pi sessionは`hello`だけで確立する。**ESP32は、`hello`でPi sessionが確立した後にだけ、次を行う。確立の前は、Pi commandを`stale_session`で拒否する。
@@ -197,7 +197,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 `hello`によるsession stateの変更とservoの停止は、§8の手順7〜9を**すべて通った場合にだけ**行う。
 
-**ESP32は`hello`による遷移に上限とcooldownを設けない。**このため、2回の遷移をまたいで遅れて届いた旧`sid`の`startup`を受理すると（§3.1）、その旧sessionの`play_motion`の遅れた再送を、新しいsessionのcommandとしてもう一度処理しうる。
+**ESP32は`hello`による遷移に上限とcooldownを設けない。**このため、§3.1の拒否できない`hello`を受理すると、その旧sessionの遅れて届いた`play_motion`を、新しいsessionのcommandとしてもう一度処理しうる。
 
 #### `hello`の拒否
 
@@ -243,7 +243,7 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 | 理由 | 返すcode |
 |---|---|
 | 動作中、休み、停止後、預かり中 | `busy` |
-| 画面の接触を読めない（`busy`より優先。動作中は止める）、首の制御が時間内に答えない | `hardware_unavailable` |
+| 画面の接触を読めない（`busy`より優先。動作中は止める）、首の制御が動いていないか、時間内に答えない | `hardware_unavailable` |
 | 値そのものが許容範囲外 | `out_of_range` |
 
 **`busy`は、そのrequestの最終拒否結果である。**motionは、画面に触れない状態が続くまで1つだけ預かる（暫定10秒で捨てる。`PROTO-TBD-013`）。途中で触れれば止める。`ok`は動いたことを示さず、捨てても止めても知らせない。
@@ -262,7 +262,7 @@ Firmwareは、UTF-8 byte length、display duration、control character（§7）�
 
 firmwareは20字・30000 msも上限とする。この3つの上限は[EXP-046](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で計測した後も暫定値である（`PROTO-TBD-007`）。
 
-Textとface描画の優先順位はUI state machineで定義する。
+Textとface描画の優先順位は、`crates/deskcat-core/src/face/mod.rs`と`firmware/esp32/src/face.rs`が持つ。
 
 ### 5.6 `get_status`
 
