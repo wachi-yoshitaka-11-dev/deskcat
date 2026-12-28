@@ -67,7 +67,7 @@ ESP32 boardの`3V3` pinから新しい外部負荷を取ることは許可され
 **残余risk：**
 
 - `U2`の余裕はtyp値を含む見積もりで、worst-caseは未確定である。
-- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（Power Budgetの同じ節）。LEDの増分を足すと`TJ`は約144.8 ℃で、**`TSD`までの余裕は約9 ℃から約5.2 ℃に縮む**（計算。`XPT2046`の電流を含めた見積もりでは最小3.1 ℃）。**この温度は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている**（受け入れは同節の`所有者の承認`の箇条）。[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
+- **故障時の熱の余裕が小さくなる。**`DISP-01`の`R5`の先が短絡した場合、働きうる保護は`U2`の熱shutdown（`TSD` typ 150 ℃）だけである（Power Budgetの同じ節）。LEDの増分を足すと、**`TSD`までの余裕が縮む**（計算。値は、同じ節の表の`R5`先短絡の行と、Power Budgetの`XPT2046`の電流の見積もりが持つ）。**そのときの`TJ`は、Power Budgetの同じ節が決めた限界の`TJ` 125 ℃を超えている**（受け入れは同節の`所有者の承認`の箇条）。[#461](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461)の記録は、`U2`の電流制限（`Ilimit` min 1.25 A）か熱shutdownによるrail低下・reset・表示不良を受け入れたとは書いていない。
 - firmwareの初期化で、両pinとも、向きの設定と消灯levelの設定の間に出力registerの値が一瞬出る。その値が点灯側（High）か消灯側（Low）かも、長さも確かめていない。電流は`R`で制限される。ESP32 Technical Reference Manual v5.8はresetの値を規定しておらず、ESP-IDF v5.5.3とesp-idf-hal 0.46.2にはレベルを先に設定する経路が無い。ROMの挙動も確かめていない（[#514のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514#issuecomment-6124124400)）。
 
 ## 段階的な確認

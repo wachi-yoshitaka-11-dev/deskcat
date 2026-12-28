@@ -90,8 +90,6 @@ M-12001（5 V／3 A、単一入力）
 | `ACCEL-01`（M-06724） | 2.0–3.6 V（ICの範囲と同じ） | boardにregulatorなどの能動部品が無いという判断（解決済みの`HW-TBD-004`）。正しく作られた個体を前提とする。人間の承認2026-09-21。ほかのmoduleへ広げない |
 | ESP32 module | 3.0–3.6 V（推奨動作条件）。絶対最大定格は−0.3〜3.6 V | [ESP32-WROOM-32D datasheet][espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en] Table 13・14 |
 
-**`ACCEL-01`と`ENV-01`は、5 Vへ直結しない。**
-
 `ACCEL-01`の余裕は、消費電流のtyp 140 µAで見た暫定の評価である（最大の値は資料に無い）。
 
 #### 3.3 V rail下限の設計判断（2026-09-06）
@@ -253,8 +251,8 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 | 入力電源 M-12001の出力 | 5 V／3 A（[秋月][akizuki-g112001]。動作温度の上限40 ℃） | 確定 |
 | M-12001に直付けされたcable | 5 V／3 A（同じ製品の一部なので、製品の出力定格に含める。別に買うcableには当てない） | 確定 |
 | M-12001のcableを受ける端子台 | 6 A（`114217`。AWG18〜26。cableは20AWG、赤・黒の2本） | 確定。cableを切り、直接ねじ止めした |
-| 過電流保護部品（`PROT-OC-01`） | `Ihold` 23 ℃ 1.35 A／40 ℃ 1.12 A | 選定済み、未実装。**分かっている値の最小** |
-| 逆極性保護のP-ch MOSFET（`PROT-RP-01`） | `ID` −30 A | 選定済み、未実装 |
+| 過電流保護部品（`PROT-OC-01`） | `Ihold` 23 ℃ 1.35 A／40 ℃ 1.12 A | 選定済み。**分かっている値の最小** |
+| 逆極性保護のP-ch MOSFET（`PROT-RP-01`） | `ID` −30 A | 選定済み |
 | 端子台から分岐点までの5 V線 | 約4.2 A（`111641`。下の条件） | 連続の電流に限り確定 |
 | `CABLE-PI-PWR-01`をrail側で受ける端子台 | 6 A（`114217`。cableの導体は22AWG） | 確定 |
 | 分岐点（`PROTO-02`の上のはんだ接続） | 端子台6 A、節点の導体は`111641`（約4.2 A）。はんだだけで穴と穴を渡さない（[plan.md][universal-board-plan-develop]） | 確定 |
@@ -309,7 +307,7 @@ breadboard接点とジャンパー線は、信号線と、ESP32の`3V3` pinか�
 **ingressを通る定常電流の上限は0.896 A以下**（40 ℃の1.12 A × 0.8。提案PM、承認ユーザー、2026-10-27、[#405][issue-405]）。
 
 - 23 ℃以下でも1.08 Aへ戻さない。**周囲が40 ℃を超えたら、続けずに止める。**測るたびに周囲温度を`MEAS-04`で記録する。
-- 上限を超えたら中止する。これは人の操作で、保護ではない。
+- 上限を超えたら中止する。
 - MSP2807の電流を5 V側へ直した`x`の余地は、LED無しで`840 + x < 896`（56 mA未満）、**#514のLEDを追加する場合の差分**（3.3 V側に約24.4 mA）を入れると`864.4 + x < 896`（31.6 mA未満）。計算の値で、`x`が分からない間は、収まるとは言えない。3.3 V側の読みと直接比べない。
 
 #### 記録するtrip動作
@@ -369,7 +367,7 @@ servoの予算は、[servo-safety-limits.md](servo-safety-limits.md)の動作制
 |---|---|---|
 | Logic regulator／経路 | regulatorは足さない。周辺module3点はESP32の`3V3` pinから取る | Blocked（案Bのgateと、`3V3` pinの供給能力が残る） |
 | Servo regulator／経路 | regulatorは足さない。分岐点から分け、直近にbulk capacitorを置く | Selected |
-| Backfeed防止 | USBと`J8`を同時につながない（`ESP32の給電経路`） | Selected |
+| Backfeed防止 | `ESP32の給電経路` | Selected |
 | Servo bulk capacitor | 470 µF／16 V（[秋月 g108426](https://akizukidenshi.com/catalog/g/g108426/)）。2〜3個を想定し、ADC loggingで決める（[#20][issue-20]） | Candidate（容量・個数は実測待ち） |
 | Connector定格 | `経路部品と定格`の最小値の80 % | Blocked（未確定の行と、段階Cの測定が残る） |
 | 過電流保護 | `PROT-OC-01`（`過電流保護（段階Cのgate）`） | Blocked（未実装） |
@@ -384,7 +382,7 @@ servoの予算は、[servo-safety-limits.md](servo-safety-limits.md)の動作制
 | `ENV-01`（AE-BME280） | **不要** | 0.1 µFが2個載っていて、推奨値100 nFを満たす |
 | `ACCEL-01`（M-06724） | `TBD` | boardの資料が無い |
 | `DISP-01`（MSP2807） | `TBD` | 資料に記載が無い。現物は[解決済みの`HW-TBD-002`](tbd-register.md#解決済み項目) |
-| `MCU-01`（ESP32 board） | `TBD` | 参照設計は`U2`の入出力とも22 µF。現物の事実ではない（`HW-TBD-023`(d)） |
+| `MCU-01`（ESP32 board） | `TBD` | 参照設計の値（[hardware-bom.md][bom]の`MCU-01`）は、現物の事実ではない（`HW-TBD-023`(d)） |
 
 ICへの推奨値を、そのまま外付けで要る部品として扱わない。
 
