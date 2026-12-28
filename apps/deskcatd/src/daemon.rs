@@ -58,7 +58,7 @@
 //! | `duplicate_expired` | 終了1 | cooldownの後、新しい`id`で再要求（結果が不明なだけで、状態を読むだけのcommand。仕様の「`get_status`」） | cooldownの後、新しい`id`で再送。結果が不明なだけで、idempotent（仕様の「Retryとduplicate処理」）。上と同じ上限の後は停止 |
 //! | `invalid_payload` | 終了1（仕様の「`hello`」の拒否code表。終端で、同じ`sid`のままcommandを送らない）。再起動すれば新しい`sid`の`startup`になる（仕様の「Envelope」） | 終了1（決まった拒否。繰り返しても結果は変わらない） | 停止。内容の拒否 |
 //! | `unsupported_version`、`unknown_type`、`invalid_envelope`、`out_of_range`、`line_too_long`、`hardware_unavailable` | 終了1（`unsupported_version`は仕様の「`hello`」が終端。他は再評価しても変わらない拒否） | 終了1（同上） | 停止。`hardware_unavailable`は待てば直るとは限らない（仕様の「Error code」）。`unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。応答なしの行を参照 |
-//! | `code`が無い拒否 | 終了1 | 終了1（仕様は`code`を必須とする。違反は安全側に倒す） | 停止（仕様は`code`を必須とする。違反は安全側に倒す） |
+//! | `code`が無い拒否（ふだんは受信のdecodeが行ごと落とし、応答なしと同じ） | 終了1 | 終了1 | 停止 |
 //! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「Session IDが必要な理由」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
 //!
 //! `get_status`の再要求が新しい`id`なのは、状態を読むだけで二重実行の問題が無いため（仕様の「`get_status`」）。
@@ -168,7 +168,7 @@ pub const HELLO_RETRY_LIMIT: u32 = 3;
 /// `ping`（仕様の「`ping`」）を送る間隔（ms）。**`None`の間は`ping`を送らない。**
 ///
 /// 1000 msは、EXP-066で到着の間隔を測った条件（Piが1000 msごとに送る）と同じ値である。別の間隔の分布は測っていない。
-/// ESP32の`loss timeout`（7000 ms、`HW-TBD-017`）より十分短い。値はこの1か所だけが持つ。
+/// ESP32の`loss timeout`（7000 ms、`HW-TBD-017`）より十分短い。
 /// 最後に送ったframe（`ping`に限らない）からこの間隔が空いたら、`ping`を1つ送る。
 pub const PING_INTERVAL_MS: Option<NonZeroU64> = NonZeroU64::new(1_000);
 

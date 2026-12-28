@@ -109,7 +109,7 @@ const fn hello_rejected(code: Option<ErrorCode>) -> Disposition {
         Some(ErrorCode::StaleSession) => Disposition::RestartCollision,
         // ほかのcodeは終端である（仕様の「`hello`」の拒否code表）。
         // 終了すれば、processの再起動で新しい`sid`の`startup`になり（仕様の「Envelope」）、同じ`sid`のまま
-        // commandを送らない。codeを読めないときも、同じ終端に倒す。
+        // commandを送らない。
         _ => Disposition::ExitFatal,
     }
 }
@@ -121,7 +121,7 @@ const fn get_status_rejected(code: Option<ErrorCode>) -> Disposition {
         Some(ErrorCode::Busy | ErrorCode::RateLimited | ErrorCode::DuplicateExpired) => {
             Disposition::AskAgain
         }
-        // 決まった拒否（`code`が無い違反を含む）。processを終了する。
+        // 決まった拒否。processを終了する。
         _ => Disposition::ExitFatal,
     }
 }
