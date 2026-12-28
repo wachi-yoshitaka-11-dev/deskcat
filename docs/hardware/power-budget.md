@@ -56,7 +56,7 @@ M-12001（5 V／3 A、単一入力）
 
 ### `3V3` pinの限界（2026-12-06）
 
-`U2`（UMW `LD1117-3.3`）の資料（[datasheet][umw-ic-a5e0c99c]、sha256 `5dec5c09027316c375c27108cbac9d088ba94060bebacd614a04a3b8bb18a3d3`）で決めた（[#971][issue-971]）。
+`U2`（UMW `LD1117-3.3`）の資料（[datasheet][umw-a5]、sha256 `5dec5c09027316c375c27108cbac9d088ba94060bebacd614a04a3b8bb18a3d3`）で決めた（[#971][issue-971]）。
 
 - **温度：`TJ` 125 ℃**（推奨動作条件。絶対最大定格は150 ℃）。
 - **電流：`U2`の出力の全体で、USB（5 V）は538.8 mA、段階C（5.35 V）は約445 mA（暫定。入力電圧の上界は`TBD`、#809）。**電気的特性の範囲1 A（資料は定格とは書いていない）の80%（0.8 A）と、`TJ` 125 ℃から出す電流の小さい方。
@@ -94,7 +94,7 @@ M-12001（5 V／3 A、単一入力）
 
 #### 3.3 V rail下限の設計判断（2026-09-06）
 
-- **3.234–3.366 Vは、`U2`（UMW `LD1117-3.3`）の資料の出力電圧である**（[datasheet][umw-ic-a5e0c99c]。`IOUT`＝10 mA、`VIN`＝5 V、`TJ`＝25 ℃）。実際の負荷・温度・入力での値は、この値では示されない。
+- **3.234–3.366 Vは、`U2`（UMW `LD1117-3.3`）の資料の出力電圧である**（[datasheet][umw-a5]。`IOUT`＝10 mA、`VIN`＝5 V、`TJ`＝25 ℃）。実際の負荷・温度・入力での値は、この値では示されない。
 - 下限は、`DISP-01`の`VCC`の下限3.3 Vを下回る。それを受け入れて運用する。**下回って起きるのは動作の失敗で、安全要件の5項目に当たらない**（[値の決め方][value-rule]）。`DISP-01`が正常に動くことは保証しない。
 - `VCC`へ行く3.3 Vの読みは、組み直す前の板で3.30〜3.34 V（画面が白のときを含む。`EXP-019`、2026-10-01）、今の板で3.34 V（画面は描いていない。`EXP-052`、2026-10-31）で（`DT830B`の20 V）、確度は未取得である。`U1`の出力は測っていない（[#803][issue-803]）。測って範囲を外れたら、その値へ置き換える。
 - `DISP-01`の上の`U1`（UMW `XC6206P332MR`）は、`VCC`が3.3 Vではdropoutの領域で動く（[datasheet][umw-ic-e442437a]の`Vdrop`はtyp 160／max 240 mV、`Iout`＝50 mA）。ILI9341への給電の経路は、確かめていない。
@@ -359,7 +359,7 @@ servoの予算は、[servo-safety-limits.md](servo-safety-limits.md)の動作制
 | ESP32の3.3 V | #514のLED 2枝とpull 2本 | `TBD` | 約24.4 mA（計算） | 同左 | [回路案](led-514-demo.md) |
 | Servo 5 V | TowerPro SG90 | 数十〜数百 mA | **250 mA（予算）**。実測は`TBD` | `TBD`（`HW-TBD-010`／`011`） | [hardware-bom.md][bom]の`SERVO-01` |
 
-**ESP32の3.3 Vの負荷は、5 V側の合計にも入れる。**`U2`はLDOなので、入力の電流は`Iin ≒ Iout + Iq`（`Iq`はtyp 5／max 10 mA。[datasheet][umw-ic-a5e0c99c]、`VIN` 4.25〜6.5 V）である。`U2`を通らず`EXT_5V`から直接取る負荷は現物で確かめていないので、この換算値をingressの受け入れの判定に使わない。
+**ESP32の3.3 Vの負荷は、5 V側の合計にも入れる。**`U2`はLDOなので、入力の電流は`Iin ≒ Iout + Iq`（`Iq`はtyp 5／max 10 mA。[datasheet][umw-a5]、`VIN` 4.25〜6.5 V）である。`U2`を通らず`EXT_5V`から直接取る負荷は現物で確かめていないので、この換算値をingressの受け入れの判定に使わない。
 
 ## 配線・保護表
 
@@ -645,7 +645,7 @@ servoはまだ繋がない。段階Cで残る測りは[#809][issue-809]の`段�
 [issue-488]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488
 [issue-461]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461
 [exp-019]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
-[umw-ic-a5e0c99c]: https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf
+[umw-a5]: https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf
 [issue-971]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971
 [issue-514]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514
 [akizuki-msp2807]: https://akizukidenshi.com/goodsaffix/msp2807.pdf
