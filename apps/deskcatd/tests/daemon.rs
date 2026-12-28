@@ -12,8 +12,8 @@ use deskcat_core::protocol::{
     decode_line, encode_line, limits,
 };
 use deskcatd::daemon::{
-    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
-    Identity, PING_INTERVAL_MS, STATUS_RETRY_LIMIT, Step,
+    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, Identity, PING_INTERVAL_MS,
+    STATUS_RETRY_LIMIT, Step,
 };
 use deskcatd::domain::{
     Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
@@ -1097,11 +1097,7 @@ fn a_silent_hello_after_the_boot_ends_with_the_retry_budget_and_never_sends_a_ne
     }
     assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
     assert_eq!(step_code(step), EXIT_SESSION_REDO);
-    assert_eq!(
-        seen.len(),
-        usize::try_from(HELLO_RETRY_LIMIT).expect("小さい"),
-        "予算の分だけ再送する"
-    );
+    assert_eq!(seen.len(), 3, "予算の分だけ再送する");
     assert!(
         seen.iter().all(|id| *id == hello),
         "新しいidは出ない: {seen:?}"
@@ -1128,10 +1124,7 @@ fn an_unanswered_startup_hello_is_resent_with_the_same_id_then_asks_for_a_restar
         }
     }
     assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
-    assert_eq!(
-        seen.len(),
-        usize::try_from(HELLO_RETRY_LIMIT).expect("小さい")
-    );
+    assert_eq!(seen.len(), 3);
     assert!(seen.iter().all(|id| *id == hello));
 }
 
