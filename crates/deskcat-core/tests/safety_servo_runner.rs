@@ -1608,6 +1608,40 @@ fn a_single_target_is_refused_when_the_last_read_is_old() {
     }
 }
 
+/// 列の拒否とclampの累計が、main loopの読む`status`まで届き、動きが終わっても残る。
+#[test]
+fn plan_refusals_and_clamps_reach_the_main_loop() {
+    static OUT_OF_HARD: [Waypoint; 1] = [at(41.0, 20)];
+    // 2点目は、承認値（±30）とhard bound（±40）の間なので、clampされる。
+    static PAST_APPROVED: [Waypoint; 2] = [at(20.0, 20), at(31.0, 20)];
+    let mut port = FakePort::new();
+    let mut task = Task::ready(&mut port);
+    let mut expected = LimiterCounters::default();
+    assert_eq!(task.main().status().limiter, expected);
+
+    let mut request = |points: &'static [Waypoint]| {
+        let ticket = task
+            .main()
+            .post(ServoCommand::Plan(plan(points, 1)))
+            .expect("the servo is not running");
+        assert!(!task.cycle(1100).has_news());
+        let reply = task.main().take_reply(ticket);
+        (reply, task.main().status().limiter)
+    };
+    expected.rejected_out_of_range = 1;
+    let refused = Some(Err(Rejection::TargetOutOfHardRange));
+    assert_eq!(request(&OUT_OF_HARD), (refused, expected));
+    assert_eq!(request(&PAST_APPROVED), (Some(Ok(())), expected));
+
+    let ended = (1110..1300).step_by(10).find_map(|now| {
+        task.main().note_touch(Touch::Clear, now);
+        task.cycle(now).ended
+    });
+    assert_eq!(ended.map(|ended| ended.reason), Some(RunEnd::Completed));
+    expected.clamped_position = 1;
+    assert_eq!(task.main().status().limiter, expected);
+}
+
 /// 読みが途切れた後の周に届いた列は、触れていないと読めていても預かり、途切れの後の読みから数え直して始める。
 #[test]
 fn a_gap_between_reads_holds_the_command() {
