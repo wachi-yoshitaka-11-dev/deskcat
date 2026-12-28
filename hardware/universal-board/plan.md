@@ -53,7 +53,7 @@ GND の決まりは power-budget.md の`GND topology`が持つ。この基板で
 - **star point は B（R20 の足2 (4,12)）の node** である。GND の戻りのつなぎ方の規則と理由は、下の script の冒頭が持つ。
 - 導体の並びは [`check_star_point.py`](check_star_point.py) が基板ファイルを読んで確かめる（`python3 -I hardware/universal-board/check_star_point.py`）。
 - **案Bの構成では、power-budget.md の`案Bを採る条件`(e)の関係が決まるまで、X3（UART の GND の線）と UART の信号線をつながない。**
-- X3 をつなぐ構成になったときは、Pi GND → J7− → B → J8− → X5 → ESP32 board の GND → B1 の GND → X3 → Pi GND の輪ができる（servo の電流は流れないが、Pi の戻りの一部が J8− と X5 を通る）。輪の扱いは #809（条件5）と #803（`HW-TBD-036`）が持つ。
+- X3 をつなぐ構成になったときは、Pi GND → J7− → B → J8− → X5 → ESP32 board の GND → B1 の GND → X3 → Pi GND の輪ができる（servo の電流は流れないが、Pi の戻りの一部が J8− と X5 を通る）。輪の扱いは #809（条件5 と `HW-TBD-036`）が持つ。
 
 ## F1 と Q1 の間隔
 
