@@ -88,7 +88,7 @@ M-12001（5 V／3 A、単一入力）
 | `DISP-01`（MSP2807） | `VCC` 3.3–5 V | [msp2807.pdf][akizuki-msp2807] |
 | `ENV-01`（AE-BME280） | 1.71–3.6 V | [AE-BME280説明書](https://akizukidenshi.com/goodsaffix/AE-BME280_manu_v1.1.pdf) |
 | `ACCEL-01`（M-06724） | 2.0–3.6 V（ICの範囲と同じ） | boardにregulatorなどの能動部品が無いという判断（解決済みの`HW-TBD-004`）。正しく作られた個体を前提とする。人間の承認2026-09-21。ほかのmoduleへ広げない |
-| ESP32 module | 3.0–3.6 V（推奨動作条件）。絶対最大定格は−0.3〜3.6 V | [ESP32-WROOM-32D datasheet][espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en] Table 13・14 |
+| ESP32 module | 3.0–3.6 V（推奨動作条件）。絶対最大定格は−0.3〜3.6 V | [ESP32-WROOM-32D datasheet][wroom-32d] Table 13・14 |
 
 `ACCEL-01`の余裕は、消費電流のtyp 140 µAで見た暫定の評価である（最大の値は資料に無い）。
 
@@ -255,7 +255,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 | 逆極性保護のP-ch MOSFET（`PROT-RP-01`） | `ID` −30 A | 選定済み |
 | 端子台から分岐点までの5 V線 | 約4.2 A（`111641`。下の条件） | 連続の電流に限り確定 |
 | `CABLE-PI-PWR-01`をrail側で受ける端子台 | 6 A（`114217`。cableの導体は22AWG） | 確定 |
-| 分岐点（`PROTO-02`の上のはんだ接続） | 端子台6 A、節点の導体は`111641`（約4.2 A）。はんだだけで穴と穴を渡さない（[plan.md][universal-board-plan-develop]） | 確定 |
+| 分岐点（`PROTO-02`の上のはんだ接続） | 端子台6 A、節点の導体は`111641`（約4.2 A）。はんだだけで穴と穴を渡さない（[plan.md][plan-dev]） | 確定 |
 | `CABLE-PI-PWR-01`と、Micro-B plug・Piの`PWR IN`の嵌合接点 | 資料に無い | 閉じた（下）。最小値へ入れない |
 | servo railの5 V線 | 約4.2 A（`111641`） | 連続の電流に限り確定 |
 | GND戻り経路（各railからstar pointまで） | 約4.2 A（`111641`） | 連続の電流に限り確定。star pointの構成の確認は別に残る（`GND topology`） |
@@ -431,7 +431,7 @@ ICへの推奨値を、そのまま外付けで要る部品として扱わない
 | rail → ESP32の`5V`／`GND` | ESP32 board側のpin表記と線の色 | **守る** |
 | rail → servo rail | servo railへ分岐する2線（+5 VとGND）の割り当て。**servoのsignal線はこの手順の対象ではない** | **守る** |
 | `3V3` pin → 周辺module3点 | module側のsilk表記と、`3V3`側・GND側それぞれの導体の対応。**色で追えないため、確認の方法の3（導通）で読む** | **守る**。**この区間の誤配線は安全要件の`電圧違いのpinへ挿す`に当たる**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`安全要件の5項目`）。**人間の監視は保護機構の代わりにならない** |
-| 分岐点の節点の導体（`PROTO-02`のはんだ面） | [plan.md][universal-board-plan-develop]の`はんだ面の導体`のとおり、`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡していないこと。**目視で見る。**`J5`−と`J7`−のねじの間が導通することを見てから、`J5`＋と`J7`＋のねじを、それぞれ`J7`−との間で読む。表示が落ち着いてから読み（最初はC1・C2の充電で低く出る）、プローブの短絡と同じ程度の表示なら止める | **守る** |
+| 分岐点の節点の導体（`PROTO-02`のはんだ面） | [plan.md][plan-dev]の`はんだ面の導体`のとおり、`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡していないこと。**目視で見る。**`J5`−と`J7`−のねじの間が導通することを見てから、`J5`＋と`J7`＋のねじを、それぞれ`J7`−との間で読む。表示が落ち着いてから読み（最初はC1・C2の充電で低く出る）、プローブの短絡と同じ程度の表示なら止める | **守る** |
 | `J6`（端子台`114217`）に挟んだjumper wireの針（servoのplugへ行く＋・−の2本） | 針が端子のねじで締まり、軽く引いて抜けないこと。端子とservoのplugのpinの間が導通すること（延長を挟むときは端子と延長のservo側のpinの間。plugを挿す前に測る）。`PROTO-02`では、針を締めた後は、servoのplugを挿している間を除き、通電の前に毎回、開いた端（延長を挟むときは延長の端）を1本ずつ、ほかの導体に触れないよう覆う | **守る** |
 | servoの延長の両端の口（plugと延長、延長とjumper wireの針。＋・−の2本） | 挿さり、軽く引いて抜けないこと。導通は`J6`の行で測る。つなぎ目の極性は、servoの線の茶・赤につながる延長の線の色を見て記録し、延長の先のjumper wireが入る端子まで目でたどる。茶がGND、赤が＋5 Vの端子に着けば合格とし、違えば給電しない（この合格は、右の欄の`J6`の止めを解かない）。servoのplugと延長の口は、確認の方法の3aの引いた後の導通を読まず（測る所が隠れる）、`J6`の行の測りの後にplugを1回挿すことを確認の方法の5の抜き差しに数えない | **守る。**`J6`の組み方では`J6`の端子と延長の色の対応の行が入るまでservoへ給電しない |
 | 首の区間のservoの線（ふたの切り込みからservoまで） | 線が留めに収まり、首の動きの範囲で引っ張られない余長があること。**目視で見る。**留めの形は[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829)が決める。決まるまでは、首の範囲で線が引っ張られないことを目視で見る | **守る**（目視。servo自身の線（plugからservoまで）はservoの部品であり、導通は測らない。首の区間の延長とつなぎ目も含める） |
@@ -493,7 +493,7 @@ ICへの推奨値を、そのまま外付けで要る部品として扱わない
 
 ### Pi Zero Wには低電圧検出が無い
 
-低電圧の検出回路は、Zero rangeには無い（[Raspberry Pi公式][raspberrypi-raspberry-pi]の`Power supply warnings`）。
+低電圧の検出回路は、Zero rangeには無い（[Raspberry Pi公式][rpi-docs]の`Power supply warnings`）。
 
 - undervoltageの警告を当てにしない。Piのbrownoutを、softwareで検出できると仮定しない。
 - しきい値4.63 Vは検出回路の動作点なので、Piの電圧の下限に使わない。
@@ -649,7 +649,7 @@ servoはまだ繋がない。段階Cで残る測りは[#809][issue-809]の`段�
 [issue-971]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971
 [issue-514]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514
 [akizuki-msp2807]: https://akizukidenshi.com/goodsaffix/msp2807.pdf
-[espressif-esp32-wroom-32d_esp32-wroom-32u_datasheet_en]: https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf
+[wroom-32d]: https://documentation.espressif.com/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf
 [issue-803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
 [approval-996]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996#issuecomment-7975073699
 [umw-ic-e442437a]: https://www.umw-ic.com/static/pdf/e442437afc9daa185da86486e2bfe8c5.pdf
@@ -659,11 +659,11 @@ servoはまだ繋がない。段階Cで残る測りは[#809][issue-809]の`段�
 [issue-809]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809
 [issue-205]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205
 [akizuki-g112001]: https://akizukidenshi.com/catalog/g/g112001/
-[universal-board-plan-develop]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md
+[plan-dev]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md
 [akizuki-mfr]: https://akizukidenshi.com/goodsaffix/mfr.pdf
 [issue-20]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20
 [akizuki-2sj334]: https://akizukidenshi.com/goodsaffix/2sj334.pdf
-[raspberrypi-raspberry-pi]: https://www.raspberrypi.com/documentation/computers/raspberry-pi.html
+[rpi-docs]: https://www.raspberrypi.com/documentation/computers/raspberry-pi.html
 [issue-3]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3
 [issue-525]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525
 [value-rule]: ../governance/hardware-safety-policy.md#値の決め方
