@@ -32,7 +32,7 @@ Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり
 | 8 | `rustc -Vv` の `host` が `arm-unknown-linux-gnueabihf` である | `rustc -Vv` |
 
 - 物理 CPU の根拠に、`uname -m`（kernel 側の値）と `/proc/cpuinfo` の `CPU architecture` を使わない。この機体は `CPU architecture: 7` と表示するが、`CPU part: 0xb76` は ARM1176JZF-S（Armv6）である。
-- 確かめたのは1台だけである。別の機体、別の OS image、入れ直した後は、8条件を確かめ直す。判別できないときは [ABIを判別できなかったとき](#abiを判別できなかったとき)に従う。
+- 別の機体、別の OS image、入れ直した後は、8条件を確かめ直す。判別できないときは [ABIを判別できなかったとき](#abiを判別できなかったとき)に従う。
 
 ### float ABIの判定
 

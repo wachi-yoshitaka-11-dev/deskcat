@@ -165,7 +165,7 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 | `invalid_payloads` | `invalid_payload`で拒否した件数（§8の手順7と手順9） |
 | `oversize_lines` | §8の手順6のoverflow |
 | `unknown_types` | 未知type（§3）。方向を問わない |
-| `rate_limited` | `rate_limited`で拒否した件数。今は数えるものが無い |
+| `rate_limited` | `rate_limited`で拒否した件数（§7） |
 | `unsupported_versions`、`stale_sessions`、`busy`、`out_of_range`、`hardware_unavailable`、`duplicate_expired` | 同じ名前（単数形）のcodeで拒否した件数。**`busy`と`hardware_unavailable`を合算しない** |
 | `session_switches` | 実際に発生したsession遷移（§5.1） |
 | `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数** |
@@ -238,7 +238,7 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 
 **型があることは、motionを実行してよいことを意味しない。**条件は[サーボ出力の有効化条件](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)が持つ。
 
-**(a) commandを受理しない場合** — 新しいtrajectoryを開始せず、実行中の動作は継続する。
+**(a) commandを受理しない場合** — 新しいtrajectoryを開始せず、実行中の動作は継続する（下の表に別の定めが在る場合を除く）。
 
 | 理由 | 返すcode |
 |---|---|
@@ -266,7 +266,7 @@ Textとface描画の優先順位はUI state machineで定義する。
 
 ### 5.6 `get_status`
 
-payloadは`{}`とする。ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`は応答先を示すfieldを持たないため、応答の対応は次の2つの規則で決める。
+payloadは`{}`とする。`status`は応答先を示すfieldを持たないため、応答の対応は次の2つの規則で決める。
 
 1. **送信側（ESP32）:** `get_status`への応答の`status`は、その`get_status`への`status: ok`のACKの**直後**に送る。
 2. **受信側（Pi）:** 現在のESP32 sessionから`get_status`への`status: ok`のACKを受けた後に、同じsessionから最初に届いた`status`を、その`get_status`への応答とみなす。ACKを受けていない間に届いた`status`は、応答とみなさない。
@@ -314,8 +314,8 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | Code | 意味 |
 |---|---|
 | `busy` | 初期化済みのresourceが塞がっている。停止後の首を除き、待てば受け付けられる |
-| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、画面の接触を読めないか首の制御が答えない間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
-| `duplicate_expired` | duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
+| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、§5.3の(a)の`hardware_unavailable`の行に当たる間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
+| `duplicate_expired` | duplicateを安全に再実行できない（§9） |
 | `rate_limited` | 今は返すものが無い。`hello`が受けたときの扱いは§3.1 |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
 
@@ -361,7 +361,7 @@ Receiverは次の手順で動作する。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら拒否し、上の表に従って応答する。
 8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、現在のsessionの`play_motion`は、受けた最大以下の`id`なら`duplicate_expired`で拒む（§9）。どちらもここで終了する。**受けた最大より大きい`id`の`play_motion`は、ここで最大を進めてから手順9へ進める。**拒否しなかったほかのmessageも手順9へ進める。
 9. **未処理の`hello`の`sid`の整合を検証する。**異なる未知の`sid`だけを許す。不整合は`invalid_payload`で拒否する。
-10. `sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`は、§5.3の(a)に当たれば拒否する。
+10. `sid`と`type`に応じて処理する。`hello`の遷移の確定は§5.1、`play_motion`の拒否は§5.3の(a)に従う。
 11. 該当counterを増加させる。
 12. Resetせず後続lineのparseを続ける。
 13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない。
