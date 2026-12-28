@@ -826,15 +826,22 @@ def gh_repeated_repo_reason(command, heads):
     return None
 
 
+# close と merge で、次の語が文になる option。
+GH_TEXT_OPTIONS = ("--comment", "-c", "--body", "-b", "--subject", "-t")
+
+
 def gh_repo_variable_reason(command, heads):
     """`GH_REPO`か`GH_REPO=…`の語と`heads`の組の`gh`が同じ command にあれば、止める理由を返す。
 
-    語は引用を外して見る。文の途中の字と、値を読む`$GH_REPO`は数えない。
+    語は引用を外して見る。文の途中の字、値を読む`$GH_REPO`、`gh`へ渡す文（`GH_TEXT_OPTIONS`の値）は数えない。
     """
+    calls = split_invocations(command, "gh")
     words = [word for segment in segments(command) for word in tokenize(_split_glued_separators(segment))]
-    if any(re.match(r"[({]*GH_REPO(?:\+?=|$)", word) for word in words) and any(
+    texts = [value for call in calls for option, value in zip(call, call[1:]) if option in GH_TEXT_OPTIONS]
+    named, given = (sum(bool(re.match(r"[({]*GH_REPO(?:\+?=|$)", word)) for word in part) for part in (words, texts))
+    if named > given and any(
             gh_command_head(args) in heads or gh_misplaced_option_hides(args, heads)
-            for args in (skip_global_options(call, "gh") for call in split_invocations(command, "gh"))):
+            for args in (skip_global_options(call, "gh") for call in calls)):
         return ("`GH_REPO`が同じ command にあり、どの repository への操作かを決められないので止める。"
                 "`GH_REPO`をやめ、`--repo`で指定して打ち直す。")
     return None

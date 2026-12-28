@@ -770,7 +770,22 @@ class PublicationEntrypoints(unittest.TestCase):
         for command in (f"timeout 9 {post} safe", "timeout 9 gh pr view 5 --json title", f"echo {address}", f"ls gh-pages; echo {address}",
                         f"cat a.gh; echo {address}", f"cat > note.txt <<'EOF'\n{post} {address}\nEOF"):
             with self.subTest(command=command.replace(address, "VALUE")):
-                self.assertEqual(self._hook(command).stdout, "")
+                result = self._hook(command)
+                self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+    def test_claude_hook_scans_a_heredoc_given_to_a_shell(self):
+        """shell が読む heredoc は、本文も走査する。file へ書くだけの本文と、値の無い本文は通す。"""
+        value = private_address()
+        body = "<<'EOF'\ngh issue comment 5 --body {}\nEOF"
+        for head in ("bash {}", "sh -s {}", "/bin/bash {}", "ssh host 'bash -s' {}", "timeout 9 bash {}"):
+            with self.subTest(head=head):
+                self._assert_hidden_denial(head.format(body.format(value)), value)
+        self._assert_hidden_denial(body.format(value).replace("<<'EOF'", "cat <<'EOF' | bash", 1), value)
+        for command in ("bash " + body.format("safe"), "cat > note.txt " + body.format(value), "cat > a.sh " + body.format(value),
+                        f"bash <<'EOF'\necho {value}\nEOF"):
+            with self.subTest(command=command.replace(value, "VALUE")):
+                result = self._hook(command)
+                self.assertEqual((result.returncode, result.stdout), (0, ""))
 
     def test_claude_hook_gives_the_advice_for_the_value_that_was_found(self):
         """`token` の値で止めたときだけ、`token` 用の直し方を書く。"""

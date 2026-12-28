@@ -5432,17 +5432,22 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                         "export GH_REPO=c/d\ngh issue close 5", "env GH_REPO='c/d' gh issue close 5",
                         "GH_REPO=c/d gh pr -R a/b merge 5", f"GH_REPO=c/d {merge}", f"export GH_REPO=c/d; {merge}"):
             with self.subTest(command=command):
-                self.assertEqual(self._decision(GH_GUARD, command)[0], "deny")
+                decision, reason = self._decision(GH_GUARD, command)
+                self.assertEqual(decision, "deny")
+                self.assertIn("`GH_REPO`をやめ", reason)
         heads = (("pr", "merge"), ("issue", "close"))
         for command in ("GH_REPO=c/d gh issue close 5", "GH_REPO+=c/d gh issue close 5",
                         "for GH_REPO in a/b c/d; do export GH_REPO; gh issue close 5; done", "printf -v GH_REPO c/d; gh issue close 5",
-                        "read GH_REPO < f; gh issue close 5", "(GH_REPO=c/d gh issue close 5)", "export 'GH_REPO=c/d'; gh issue close 5"):
+                        "read GH_REPO < f; gh issue close 5", "(GH_REPO=c/d gh issue close 5)", "export 'GH_REPO=c/d'; gh issue close 5",
+                        "GH_REPO=c/d gh issue close 5 --comment GH_REPO", "read -t GH_REPO; gh issue close 5 --comment x"):
             with self.subTest(command=command):
                 self.assertIn("GH_REPO", command_line.gh_repo_variable_reason(command, heads))
         for command in ("GH_REPO=c/d gh issue view 5", "export GH_REPO=c/d; gh pr list", "echo $GH_REPO ${GH_REPO}; gh issue close 5",
                         "MY_GH_REPO=c/d; gh issue close 5", "GH_REPO=c/d gh issue list --label close",
                         "gh pr merge 5 --squash --subject 'GH_REPO を止める' --body b",
-                        "gh pr merge 5 --squash --subject 'docs for GH_REPO' --body 'export GH_REPO=c/d の話'"):
+                        "gh pr merge 5 --squash --subject 'docs for GH_REPO' --body 'export GH_REPO=c/d の話'",
+                        "gh issue close 5 --reason 'not planned' --comment GH_REPO", "gh issue close 5 --comment 'GH_REPO=c/d の説明'",
+                        "gh issue close 5 --comment='GH_REPO=c/d の説明'", "gh pr merge 5 --squash --subject 'GH_REPO= の話' -b GH_REPO"):
             with self.subTest(command=command):
                 self.assertIsNone(command_line.gh_repo_variable_reason(command, heads))
 

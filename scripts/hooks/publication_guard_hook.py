@@ -56,6 +56,8 @@ PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。h
                         "名前だけを替えた path）は、相対 path か言葉に直す。")
 # 投稿の file の path の直前に来る、option と `<名前>=@`。
 _FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
+# heredoc の本文を command として読む shell の語。
+_SHELL_WORD = re.compile(r"(?<![\w.-])(?:ba|da|k|s|z)?sh(?![\w./-])")
 _GH_WORD = re.compile(r"(?<![\w.-])gh(?![\w-])")
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
@@ -442,7 +444,10 @@ def main() -> int:
             _deny_findings(texts + _every_word(args) + whole, config,
                            "run scripts/check_publication.py on the body and check the rest of the command.")
         # gh の位置と操作は読まず、gh の字があれば、command の字の全体を走査する。
-        if any(_GH_WORD.search(part) for part in command_line.segments(command)):
+        parts = command_line.segments(command)
+        if any("<<" in part and _SHELL_WORD.search(part) for part in parts):
+            parts = [command]
+        if any(_GH_WORD.search(part) for part in parts):
             _deny_findings([command], load_config(ROOT),
                            "`gh` と同じ command から、その字を除くか、command を分ける。")
     except ScanError as exc:
