@@ -1,7 +1,6 @@
 //! Piの`play_motion`とdebugの指示が同じ入口（[`MotionSink`]）へ届く共通の関数と、
 //! `tick`のエラーで必ず`stop`を呼ぶ関数。
 //!
-//! [`crate::safety::ServoRunner`]と、host testの[`LimiterSink`]が[`MotionSink`]を実装する。
 //! **このmoduleは値を持たない。**名前→点の列の表と、`speed`・`repeat`の上限は呼び出し側が渡す
 //! （値はPROTO-TBD-008とHW-TBD-010の後）。sinkが無い（`None`）ときは、catalogが空でないbuildでも`UnknownMotion`で拒否する。
 

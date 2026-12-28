@@ -235,7 +235,7 @@ fn exchange(
     })
 }
 
-/// **LCD と共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、[`REFERENCE_OFF_FRAME`] を 1 回送る。
+/// **共有する `driver`** に [`SPI_CLOCK_HZ`] の device を足し、[`REFERENCE_OFF_FRAME`] を 1 回送る。
 /// LCD のバックライトより先に送るのは、XPT2046 が最初の byte を受けるまで電流を多く流しうるため（`docs/hardware/power-budget.md` の `XPT2046` の電流）。
 /// 送信だけに失敗したら、log を出して `TOUCH-CS` の High を保つ（`Err` を返すと、drop で High の出力を手放すため）。`Err` は、
 /// device を作れないときと、`TOUCH-CS` を High にできないとき。**`Ok` は、XPT2046 が受け取った証拠ではない**（応答で確かめる手段が無い）。
@@ -252,7 +252,7 @@ fn open_shared(
     Ok((bus, cs))
 }
 
-/// 1 回の変換の結果（12 bit、straight binary）。
+/// 1 sample（4 回の変換）の結果（各 12 bit、straight binary）。
 #[derive(Clone, Copy)]
 struct Raw {
     x: u16,
@@ -486,7 +486,7 @@ impl Marks {
     }
 }
 
-/// LCD と bus を共有し、touch の device を持つが読まない（module doc「配線と bus の共有」）。値は読まないが、drop で pin と device が
+/// touch の device を持つが読まない（module doc「配線と bus の共有」）。値は読まないが、drop で pin と device が
 /// 戻らないよう保持する。
 #[cfg_attr(
     any(feature = "touch-sample-14", feature = "touch-lcd-14"),
@@ -522,7 +522,7 @@ impl IdleTouch {
 /// 呼び出し側はそれを `head_touched` の `duration_ms` として送る（`docs/protocol/esp32-pi-protocol.md`の「`head_touched`」）。`Stroke` は 1 回の接触につき
 /// 1 回しか出ないので、送るのも接触 1 回につき 1 回である（転送の失敗で接触の状態を捨てると、その後は別の接触として数えるので、
 /// 指を置いたままの 1 回の操作で 2 回送りうる）。session が無いときの `Stroke` は送らずに捨て、件数を数える。
-/// UART0 の log は event の 3 種類（`touch_event kind=pressed|stroke|released`）と失敗だけで、raw は出さない。
+/// UART0 の log に raw は出さない。
 #[cfg_attr(
     any(feature = "touch-sample-14", feature = "touch-lcd-14"),
     allow(dead_code)

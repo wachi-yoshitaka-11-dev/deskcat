@@ -8,9 +8,9 @@ Text to be sent is also denied when it has the form of a personal absolute path
 Only gh calls found by `command_line.invocations` are parsed; the spelling "gh" is not an
 early exit. When "gh" appears in the command, the whole command string is scanned as well.
 A segment that the hook cannot read is denied, to be rewritten, when
-`command_line.unreadable_command_reason` returns a reason (#983).
-Every argument word of every gh call is scanned. Calls outside `POST_COMMANDS` and `gh api` are
-checked by their argument words only; the contents of files passed to them are not scanned.
+`command_line.unreadable_command_reason` returns a reason.
+Every argument word of every gh call is scanned. The contents of files passed to calls outside
+`POST_COMMANDS` and `gh api` are not scanned.
 For `POST_COMMANDS` and `gh api`, the user is asked only about the spellings listed in
 `_uncheckable`.
 """
@@ -35,7 +35,7 @@ OPTIONAL_TEXT_COMMANDS = {
     ("issue", "close"), ("issue", "reopen"), ("pr", "close"), ("pr", "reopen"),
     ("pr", "revert"),
 }
-# file の中身や tag から取る文を送る command。中身は読まず、いつも人に聞く。
+# file の中身や tag から取る文を送る command。いつも人に聞く。
 FILE_COMMANDS = {("release", "create"), ("release", "edit"), ("release", "upload"),
                  ("gist", "create"), ("gist", "edit")}
 OPTIONAL_TEXT_COMMANDS |= FILE_COMMANDS
@@ -193,7 +193,7 @@ _PLAIN_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:@%+,=-]*")
 def _is_help(args: list[str]) -> bool:
     """help の表示だけを求める呼び出しかを返す。
 
-    gh の option を読み解かず、**怪しければ走査を掛ける側に倒す**（#947 の判断）。
+    gh の option を読み解かず、**怪しければ走査を掛ける側に倒す**。
     `--help`／`-h` のほかの語が1つでも `_PLAIN_WORD` に合わなければ help と見なさない。
     `-` で始まる語（値を取る option の直後の `--help` は値として読まれる。後の `--help=false`）と、
     shell が書き換えうる語（redirect の先、展開、glob、tilde）は、どれもこれで help から外れる。
@@ -254,7 +254,7 @@ def _texts(args: list[str]) -> list[str] | None:
     args = list(command_line.skip_global_options(args, "gh"))
     hidden = command_line.gh_misplaced_option_hides(args, tuple(sorted(POST_COMMANDS)) + (("api",),))
     if hidden:
-        # 読めない形は、秘密を読まずに通さない（#874。判断：TL）。
+        # 読めない形は、秘密を読まずに通さない（判断：TL）。
         raise ScanError(command_line.gh_misplaced_option_reason(hidden))
     head = command_line.gh_command_head(args)
     if head in POST_COMMANDS:
@@ -423,7 +423,7 @@ def main() -> int:
     if command is None:
         deny("Publication scan hook command cannot be read")
     uncheckable = expanded = None
-    # Only gh calls found by `invocations` are parsed; no early exit on the spelling "gh" (#983).
+    # Only gh calls found by `invocations` are parsed; no early exit on the spelling "gh".
     try:
         for args in command_line.invocations(command, "gh"):
             texts = _texts(args)

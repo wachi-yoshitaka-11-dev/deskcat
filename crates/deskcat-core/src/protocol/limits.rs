@@ -1,7 +1,7 @@
 //! Protocolの上限値。
 //!
-//! [`MAX_LINE_BYTES`]と[`MAX_LINE_BODY_BYTES`]を除き、ここに置く値は、
-//! `docs/protocol/esp32-pi-protocol.md`が`Candidate`または`TBD`としている段階の暫定値である。
+//! [`MAX_LINE_BYTES`]と[`MAX_LINE_BODY_BYTES`]を除き、ここに置く上限は、
+//! 仕様が確定していない段階の暫定値である。
 //! 実測で確定するまで「検証済み」として扱わない。
 //!
 //! # string上限は行長を保証しない
@@ -66,8 +66,8 @@ pub const MAX_DETAIL_BYTES: usize = 128;
 /// 列挙値そのものは`PROTO-TBD-006`（最終status field）と`PROTO-TBD-008`（motion名）で
 /// 確定するため、ここでは長さだけを縛る。
 ///
-/// **16にする。**`status.servo.limiter`（8個の`u32` counter）を含めて全string fieldを
-/// 上限まで詰めた`status`の行は、32では[`MAX_LINE_BYTES`]（1024、改行込み）を超える
+/// **この長さにする。**`status.servo.limiter`（8個の`u32` counter）を含めて全string fieldを
+/// 上限まで詰めた`status`の行は、32では[`MAX_LINE_BYTES`]を超える
 /// （field名を短くしてもなお超える）。state名はこの上限が6か所（`display.state`・`display.expression`・
 /// `servo.state`・`sensors`の3つ）に効くため、下げると行長の余裕が最も大きく空く。
 /// **既知のstate名とexpression名の最長は`surprised`（9 byte）である**

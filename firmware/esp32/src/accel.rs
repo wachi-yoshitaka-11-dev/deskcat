@@ -1,10 +1,6 @@
 //! `ACCEL-01`（ADXL345）のI2C driver。
 //!
-//! このmoduleは、ADXL345の仕事
-//! （Device IDと正確な変換の検証、offsetとnoiseの測定など）のうち、
-//! **Device ID (register `0x00`) の読み出しに加え、`accel-sample-15`のための連続測定の設定とFIFOの読み出し**
-//! （`configure_sampling`・`read_fifo_status`・`read_sample_bytes`）**を扱う**（[AGENTS.md](../../../AGENTS.md)
-//! 「最終形を一度に作らず、単体から統合へ進める」）。calibration（offsetの補正）は別途進める。
+//! ADXL345の設定とregisterの読み出しを扱う。calibration（offsetの補正）は別途進める。
 //!
 //! # 配線の根拠
 //!

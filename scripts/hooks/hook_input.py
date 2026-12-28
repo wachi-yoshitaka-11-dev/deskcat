@@ -6,9 +6,9 @@
 **入力は UTF-8 と明示して読む。**`json.load(sys.stdin)` は、Python の既定の文字コードで読む。
 Windows の既定（cp932）では、レビューの報告のような ASCII でない本文を読めないことがある。
 読めないまま進むと、`review_record.py` は完了の記録を黙って落とし、
-`gh_metadata_guard.py` は何も検査せずに通す（#814 の作業リストの9）。
+`gh_metadata_guard.py` は何も検査せずに通す。
 
-**読めないときの動きは、hook の役割で決める。**止める側の hook（PreToolUse の guard）は、
+**読めないときの動きは、hook の役割で決める。**止めるときは、
 `BLOCK`（exit 2）で止める。Claude Code では exit 2 か JSON の deny だけが tool を止め、
 それ以外の終わり方は止めない。記録や通知の側の hook は、`NOTICE`（exit 3）で失敗を出すだけにする。
 exit 1 にしないのは、Python の例外と import の失敗が exit 1 で終わり、起動の行（`run_hook.sh`）が

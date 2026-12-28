@@ -157,7 +157,7 @@ RESISTORS = [
     ("R18", "10 kΩ", "MEAS-01 分圧用", "B3:h14", "GPIO36", "B3:h11", "GND", "ADC-3V3 分圧の下"),
 ]
 
-# (id, 品, アノード, カソード)
+# (id, 品, アノード, カソード, アノードの信号)
 LEDS = [
     ("D1", "白 LED-COMM-01（OSPW5111B-QR）", "B1:L1", "B1:-1", "LED_W_A"),
     ("D2", "赤 LED-REACT-01（OSHR5161A-QR）", "B1:L6", "B1:-6", "LED_R_A"),
@@ -317,7 +317,7 @@ def covered_holes():
 
 
 def flat_parts():
-    """板の上に寝かせる部品と硬いジャンパー: (id, 端1, 端2, 裸の金属か)。"""
+    """板の上に寝かせる部品と硬いジャンパー: (id, 端1, 端2)。"""
     parts = []
     for rid, _v, _p, a, _na, b, _nb, _u in RESISTORS:
         parts.append((rid, parse_hole(a), parse_hole(b)))
@@ -876,7 +876,7 @@ def build_svg():
     draw_parts(out)
     draw_soft(out)
     draw_external(out)
-    # 板（B1・B3 の下端は y=1024）より下に、凡例と板の外へ出る線を縦に並べる（横に並べると長い行が重なる）
+    # 板より下に、凡例と板の外へ出る線を縦に並べる（横に並べると長い行が重なる）
     lines = [(60, 1070, 15, "凡例と注意", True)]
     lines += [(60, 1096 + i * 22, 12.5, line, False) for i, line in enumerate(NOTES)]
     y2 = 1096 + len(NOTES) * 22 + 20

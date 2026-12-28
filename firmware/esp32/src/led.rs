@@ -35,7 +35,7 @@
 //! それより前の電位は、`gpio-assignment.md`の`reset時のpin状態`と`LED-COMM`／`LED-REACT`行が持つ。
 //! **向きの設定（`gpio_set_direction`）と消灯levelの設定の間に、出力registerの値が一瞬出る。**esp-idf-halの
 //! `PinDriver`は向きを先に設定する。`unsafe`を使わずにこの区間を無くす方法は見つけていない（試していない）。
-//! Hardware Safety Policyの「Logic信号とGPIO」からの逸脱であり、分かっていない事はled-514-demo.mdの残余riskが持つ。
+//! 分かっていない事はled-514-demo.mdの残余riskが持つ。
 //!
 //! drive strengthはESP-IDFの既定のままにする。電流を決めるのは直列の抵抗`R`である
 //! （値はled-514-demo.mdが持つ）。
