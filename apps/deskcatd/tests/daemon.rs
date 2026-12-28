@@ -817,10 +817,11 @@ fn hello_pending_after_boot() -> (Daemon, Fake, u32) {
     (d, t, hello)
 }
 
-/// `hello`が終端として終了する拒否code（`stale_session`と`rate_limited`を除く9つ）。
-const HELLO_FATAL_CODES: [ErrorCode; 9] = [
+/// `hello`が終端として終了する拒否code（`stale_session`を除く10）。
+const HELLO_FATAL_CODES: [ErrorCode; 10] = [
     ErrorCode::InvalidPayload,
     ErrorCode::Busy,
+    ErrorCode::RateLimited,
     ErrorCode::DuplicateExpired,
     ErrorCode::UnsupportedVersion,
     ErrorCode::UnknownType,
@@ -831,16 +832,15 @@ const HELLO_FATAL_CODES: [ErrorCode; 9] = [
 ];
 
 #[test]
-fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
+fn cell_hello_without_an_ack_is_resent_with_the_same_id_and_then_accepted() {
     let (mut d, mut t, hello) = hello_pending_after_boot();
     let _ = t.sent();
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 2);
     assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
     assert!(
         t.sent()
             .iter()
             .all(|f| !matches!(f.message, Message::Hello(_))),
-        "cooldownの間は再送しない"
+        "ACK timeoutまでは再送しない"
     );
     assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
     let resent: Vec<_> = t
@@ -855,35 +855,13 @@ fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
     // 受理されれば、続ける（`get_status`はこのACKを相関したときに送る）。
     t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 3);
     assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
+    assert_eq!(run(&mut d, &mut t, 1_400), Step::Continue);
     assert!(
         t.sent()
             .iter()
             .all(|f| !matches!(f.message, Message::Hello(_))),
         "受理の後にhelloを送らない"
     );
-}
-
-#[test]
-fn cell_hello_rate_limited_budget_is_finite() {
-    let (mut d, mut t, hello) = hello_pending_after_boot();
-    let mut now = 0;
-    for round in 0..HELLO_RETRY_LIMIT {
-        t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 10 + round);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        assert!(
-            t.sent()
-                .iter()
-                .any(|f| matches!(f.message, Message::Hello(_))),
-            "{round}回目の再送"
-        );
-    }
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 99);
-    let step = run(&mut d, &mut t, now + 1);
-    assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
-    assert_eq!(step_code(step), EXIT_SESSION_REDO);
 }
 
 #[test]

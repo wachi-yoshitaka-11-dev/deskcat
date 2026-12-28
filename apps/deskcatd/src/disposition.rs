@@ -46,8 +46,7 @@ pub enum Disposition {
     ExitStale,
     /// `sid`の衝突。processを終了して選び直す（仕様の「Session IDが必要な理由」）。
     RestartCollision,
-    /// `hello`を、同じ`(sid, id)`で再送する（有限のbudget内。仕様の「Session IDが必要な理由」）。`rate_limited`の拒否の後は
-    /// cooldownを待ち、ACKが無い場合はACK timeoutを待つ。
+    /// ACK timeoutまでACKが無い`hello`を、同じ`(sid, id)`で再送する（有限のbudget内。仕様の「Session IDが必要な理由」）。
     RetryHelloSameId,
     /// `get_status`を、cooldownの後に新しい`id`で送り直す（仕様の「`get_status`」）。待てば受け付けられる拒否の連続には
     /// 上限を置かない。無応答の連続だけは、`daemon`が数えて上限を置く。
@@ -108,12 +107,10 @@ const fn hello_rejected(code: Option<ErrorCode>) -> Disposition {
     match code {
         // 仕様の「Session IDが必要な理由」。`hello`自身の`stale_session`は`sid`の衝突である。
         Some(ErrorCode::StaleSession) => Disposition::RestartCollision,
-        // 仕様の「Session IDが必要な理由」。終端ではなく、同じ`(sid, id)`で再送する。
-        Some(ErrorCode::RateLimited) => Disposition::RetryHelloSameId,
         // 表の`invalid_payload`と`unsupported_version`は終端である（仕様の「`hello`」の拒否code表）。
         // 終了すれば、processの再起動で新しい`sid`の`startup`になり（仕様の「Envelope」）、同じ`sid`のまま
         // commandを送らない。表に無い他のcodeは、
-        // 再評価しても変わらない拒否（仕様の「`hello`」）として終端に倒す。`busy`と`duplicate_expired`も、
+        // 再評価しても変わらない拒否（仕様の「`hello`」）として終端に倒す。`busy`・`rate_limited`・`duplicate_expired`も、
         // `hello`について仕様が再送を定めていないので止める。
         _ => Disposition::ExitFatal,
     }

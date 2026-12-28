@@ -47,7 +47,6 @@ fn ok_and_no_response_cells() {
 fn expected_hello(code: ErrorCode) -> Disposition {
     match code {
         ErrorCode::StaleSession => RestartCollision,
-        ErrorCode::RateLimited => RetryHelloSameId,
         ErrorCode::InvalidPayload
         | ErrorCode::UnsupportedVersion
         | ErrorCode::UnknownType
@@ -55,6 +54,7 @@ fn expected_hello(code: ErrorCode) -> Disposition {
         | ErrorCode::OutOfRange
         | ErrorCode::LineTooLong
         | ErrorCode::Busy
+        | ErrorCode::RateLimited
         | ErrorCode::HardwareUnavailable
         | ErrorCode::DuplicateExpired => ExitFatal,
         other => panic!("表に無いcode: {other:?}。表とこのtestに行を足す"),
