@@ -13,7 +13,7 @@ module rounded_plan(size, rf, rb) {
     }
 }
 
-// 基板の外形の位置決め。四隅に L 字の低い縁を立てる（テープで貼る面の目印）。
+// 基板の外形の位置決め。四隅に L 字の低い縁を立てる。
 // origin は基板の角、size は基板の [長さ, 幅]。面は z=0、縁は +z へ立つ。
 module corner_guides(size, h = 1.2, len = 6, t = 1.2) {
     g = BOARD_GAP;

@@ -319,8 +319,6 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | `rate_limited` | 今は返すものが無い。`hello`が受けたときの扱いは§3.1 |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
 
-Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown type、oversize line、rate limit超過、session不一致を区別する。
-
 ### 単一lineの検証で決まるcodeの対応付け
 
 **この表が定めるのは「どのcodeに分類するか」だけである。**相手へ返すかどうかは、方向（§8の表）に従う。共有fixture（§12）が次の対応を固定している。変更する場合はfixtureも同時に変える。

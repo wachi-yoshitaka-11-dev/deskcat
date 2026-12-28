@@ -94,7 +94,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 必要な根拠 | 無負荷試験と実測。**メーカー資料では埋まらない**：datasheet PDFは無く、製品ページの仕様表（[hardware-bom.md](hardware-bom.md)の`SERVO-01`）と[Download](https://towerpro.com.tw/download/)（2026-08-24取得）に3項目の記載が無い。Q&A欄の可動域0〜150度（2022-03-02）は値に採らない。第三者掲載の`Soldered_101246.pdf`を一次資料に採らない |
 | 妨げる対象 | `SERVO-PWM`の駆動条件の確定、servoの実機動作全般。未決のままservoを駆動するときの扱いは、[測定のための駆動](servo-safety-limits.md#測定のための駆動承認の状態の項目6)の表にある |
 | 対応Issue | [#801][i801] |
-| 状態 | Open（007／009によりBlocked。値は1つも確定していない）。level shifterの要否と、どちらの品かは、人間が判断する |
+| 状態 | Open（009によりBlocked。値は1つも確定していない）。level shifterの要否と、どちらの品かは、人間が判断する |
 
 **品の特定：**現物は`SG90 360 degree`ではない（高さの実測27 mm。2026-08-28、巻尺で筐体の底面から出力軸側の最上部まで、誤差は校正していない。[#257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。仕様表は`Digital`／`Analog`が29 mm、`360 degree`が22 mm）。**`Digital`と`Analog`は寸法が同じで分けられず、どちらかは未確定である。**確定させずに初回動作へ進めることは、2026-09-22に所有者が承認した（[出所][hist]）。
 
