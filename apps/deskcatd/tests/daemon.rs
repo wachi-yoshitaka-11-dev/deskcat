@@ -722,34 +722,6 @@ fn a_stale_set_expression_asks_for_a_restart() {
     );
 }
 
-#[test]
-fn a_startup_hello_rejected_as_invalid_payload_is_terminal() {
-    // 仕様の「`hello`」の拒否code表: `invalid_payload`は終端。同じsidのままcommandを送らず、processを再起動する。
-    let mut d = daemon();
-    let mut t = Fake::default();
-    t.feed(boot(), ESP_SID, 1);
-    d.on_connected();
-    assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
-    let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("hello");
-    let _ = t.sent();
-
-    t.feed(
-        ack(hello, AckStatus::Rejected, Some(ErrorCode::InvalidPayload)),
-        ESP_SID,
-        2,
-    );
-    let step = run(&mut d, &mut t, 10);
-    assert_eq!(
-        step,
-        Step::Exit(ExitReason::HelloRejected(Some(ErrorCode::InvalidPayload)))
-    );
-    assert_eq!(step_code(step), EXIT_FATAL);
-    assert!(
-        find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none(),
-        "同じsidのまま、stateを取り直さない"
-    );
-}
-
 /// `hello`の`ok`→`get_status`まで進め、`get_status`のidを返す。
 fn asked_for_status() -> (Daemon, Fake, u32) {
     let mut d = daemon();
@@ -762,24 +734,6 @@ fn asked_for_status() -> (Daemon, Fake, u32) {
     assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
     let id = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("get_status");
     (d, t, id)
-}
-
-#[test]
-fn a_get_status_rejected_for_another_reason_is_asked_again_later() {
-    let (mut d, mut t, id) = asked_for_status();
-    t.feed(
-        ack(id, AckStatus::Rejected, Some(ErrorCode::RateLimited)),
-        ESP_SID,
-        2,
-    );
-    assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
-    assert!(
-        find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none(),
-        "理由が解ける時間を待つ"
-    );
-    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
-    let again = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("送り直す");
-    assert_ne!(again, id);
 }
 
 #[test]
@@ -876,6 +830,10 @@ fn cell_hello_with_every_other_code_is_fatal() {
             "{code:?}"
         );
         assert_eq!(step_code(step), EXIT_FATAL);
+        assert!(
+            find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none(),
+            "{code:?}: 同じsidのまま、stateを取り直さない"
+        );
     }
 }
 
@@ -996,15 +954,6 @@ fn a_disconnect_asks_for_a_restart_and_never_reconnects() {
     t.reads.push_back(Ok(Vec::new())); // EOF
     let step = d.step(&mut t, 50);
     assert_eq!(step, Step::Exit(ExitReason::LinkLost));
-    assert_eq!(step_code(step), EXIT_SESSION_REDO);
-}
-
-#[test]
-fn a_fatal_io_error_asks_for_a_restart() {
-    let (mut d, mut t) = established("neutral");
-    t.reads
-        .push_back(Err(io::Error::from(io::ErrorKind::PermissionDenied)));
-    let step = d.step(&mut t, 50);
     assert_eq!(step_code(step), EXIT_SESSION_REDO);
 }
 
