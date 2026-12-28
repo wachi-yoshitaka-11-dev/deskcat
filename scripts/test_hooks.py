@@ -5474,6 +5474,8 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                 (PUBLICATION_GUARD, "gh pr edit 5 --add-label ${x:-a | b} --body-file /tmp/a.md"),
                 (PUBLICATION_GUARD, 'x="$(gh pr create --title t --body-file /tmp/a.md)"'),
                 (PUBLICATION_GUARD, 'x="$(gh pr create --title "a b" --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, 'x="$(gh pr create --title "fix(a): b" --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, "x=$(gh pr create --title t --body-file /tmp/a.md | tail -1)"),
                 (WORKTREE_GUARD, "echo 'git reset --hard' ; timeout 9 git reset --hard"),
                 (GH_GUARD, "timeout 9 gh issue close 5"),
                 (GH_GUARD, "timeout 9 gh project item-edit --id a --single-select-option-id 98236657")):
@@ -5504,7 +5506,7 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                 with self.subTest(command=command, pattern=pattern.pattern[:20]):
                     self.assertIsNone(command_line.plain_command_reason(command, "gh", pattern))
         for command in ("echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", 'x="$(gh pr view 5)"; gh pr edit 5 --body-file /tmp/a.md',
-                        "echo 'a `gh pr edit 5 --body-file x`'",
+                        "echo 'a `gh pr edit 5 --body-file x`'", 'x="$(gh pr view 5) a"; gh pr edit 5 --body-file /tmp/a.md',
                         "git commit -m \"$(cat <<'EOF'\n`gh pr edit 5 --body-file x` の話\nEOF\n)\""):
             with self.subTest(command=command):
                 self.assertIsNone(publication_guard_hook._quoted_post_reason(command))

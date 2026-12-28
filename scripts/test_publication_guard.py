@@ -782,7 +782,10 @@ class PublicationEntrypoints(unittest.TestCase):
                 self._assert_hidden_denial(head.format(body.format(value)), value)
         self._assert_hidden_denial(body.format(value).replace("<<'EOF'", "cat <<'EOF' | bash", 1), value)
         self._assert_hidden_denial(f"timeout 9 g\\\nh issue comment 5 --body '{value}'\nbash <<'EOF'\necho\nEOF", value)
-        for command in ("bash " + body.format("safe"), "cat > note.txt " + body.format(value), "cat > a.sh " + body.format(value),
+        for text in ("cat > /tmp/a.sh {}\nbash /tmp/a.sh", "cat {} |\nbash", "{{ cat {}\n}} | bash"):
+            with self.subTest(text=text):
+                self._assert_hidden_denial(text.format(body.format(value)), value)
+        for command in ("python3 - " + body.format(value) + "\nbash a.sh", "bash " + body.format("safe"), "cat > note.txt " + body.format(value), "cat > a.sh " + body.format(value),
                         f"bash <<'EOF'\necho {value}\nEOF"):
             with self.subTest(command=command.replace(value, "VALUE")):
                 result = self._hook(command)

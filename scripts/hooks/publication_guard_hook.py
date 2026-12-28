@@ -314,10 +314,12 @@ def _quoted_post_reason(command: str) -> str | None:
     for segment in command_line.segments(command):
         for quoted in _QUOTED.finditer(segment):
             call = _QUOTED_CALL.search(quoted[0]) if quoted[0][0] == '"' else None
-            # heredoc の本文は見ない。引用が中で割れても読めるよう、置換の終わりまでを見る（長い文は2000字まで）。
-            start = quoted.start() + call.end() if call else 0
-            if call and "<<" not in quoted[0][:call.end()] and _BODY_FILE.search(
-                    re.split(r"[)`]", segment[start:start + 2000], maxsplit=1)[0]):
+            if not call or "<<" in quoted[0][:call.end()]:  # heredoc の本文は見ない。
+                continue
+            # 引用が中で割れても読めるよう、引用の後ろも、置換の終わりか区切りまで見る（2000字まで）。
+            start = quoted.start() + call.end()
+            rest = re.split(r"""[)`]"|[;&|]""", segment[start:start + 2000], maxsplit=1)[0]
+            if _BODY_FILE.search(quoted[0], call.end()) or _BODY_FILE.search(rest):
                 return "本文の file を渡す `gh` を、引用の中に置かず、単独の command にする。"
     return None
 
@@ -461,11 +463,12 @@ def main() -> int:
                            "run scripts/check_publication.py on the body and check the rest of the command.")
         # gh の位置と操作は読まず、gh の字があれば、command の字の全体を走査する。
         parts = command_line.segments(command)
-        if any("<<" in part and _SHELL_WORD.search(part) for part in parts):
+        shells = [part for part in parts if _SHELL_WORD.search(part)]
+        if shells and any("<<" in part and (part in shells or "python" not in part) for part in parts):
             parts = [*parts, command]
         if any(_GH_WORD.search(part) for part in parts):
             _deny_findings([command], load_config(ROOT),
-                           "`gh` と同じ command から、その字を除くか、command を分ける。")
+                           "`gh` と同じ command（heredoc の本文を含む）から、その字を除くか、command を分ける。")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
     unreadable = (command_line.unreadable_command_reason(command) or expanded
