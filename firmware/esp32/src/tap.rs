@@ -23,7 +23,7 @@
 //! I2Cの読み出しが失敗しても止まらない（1 transactionは有限時間で返る。上限は`config::I2C_TRANSACTION_TIMEOUT_MS`の100 ms）。
 //! **設定（`configure`）は、Device IDが一致したときだけ走る**（一致しなければ`start_product_sensors`／`start_tap`が`tap_not_started`をlogへ出す）。
 //! **設定（`configure`）が走る場所はbuildで違う。**`bringup-display-13`を持たないbuildは、起動時のI2C bring-upの直後、
-//! main loopの前で走る（`BootSession::start`の前でもあるため、`configure`の時間が最初の`boot`の送出を遅らせうる）。
+//! main loopの前で走る（`BootSession::send_boot`の前でもあるため、`configure`の時間が最初の`boot`の送出を遅らせうる）。
 //! `bringup-display-13`付きbuildは、LCDのbring-upが済んだ後にmain loopの1周回の中で走る（その1周回が、`configure`の時間だけ延びうる）。
 //! 読み出しは、いずれのbuildでもmain loopの1周回に乗る。[`MAX_CONSECUTIVE_ERRORS`]回続けて失敗したら、
 //! 検出をやめる（bus固着のとき、main loopを毎周回I2C timeoutで塞がないため）。やめたことはlogへ出す。
