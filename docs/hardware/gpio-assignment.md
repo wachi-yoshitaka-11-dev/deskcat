@@ -236,7 +236,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 - [ ] 5 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（**未達。**`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した）
 - [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録）
-- [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読み、期待どおりで、読んだ所に短絡は無かった。`EXP-052`、2026-10-31、`DT830B`の抵抗レンジ）
+- [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読み、期待どおりで、読んだ所に短絡は無かった。`EXP-052`、2026-10-31、`DT830B`の2000 Ω）
 - [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た。`EXP-011`。残る2点：(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である（`EXP-011`はLCD／touch panelを接続せずに行った））
 - [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た。
   2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
