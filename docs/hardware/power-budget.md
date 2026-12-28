@@ -353,7 +353,7 @@ servoの予算は、[servo-safety-limits.md](servo-safety-limits.md)の動作制
 |---|---|---:|---:|---:|---|
 | Logic 5 V | ESP32 board | 約80〜100 mA（Wi-Fi idle） | 約240 mA（Wi-Fi送信） | 約500 mA | [ESP32の資料](https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf)ほか |
 | Logic 5 V | Raspberry Pi Zero W | 約140 mA | `TBD` | 約350 mA（stress時の報告例） | [公式の仕様](https://www.raspberrypi.com/products/raspberry-pi-zero-w/)ほか |
-| ESP32の3.3 V | MSP2807 | `TBD` | `TBD`（`HW-TBD-024`） | `TBD` | メーカー未公開。[EXP-019][experiment-log-720f407-exp-019]の読みは3点の合計で、単独の値でも、点灯・描画・I2Cを続けた定常の値でもない |
+| ESP32の3.3 V | MSP2807 | `TBD` | `TBD`（`HW-TBD-024`） | `TBD` | メーカー未公開。[EXP-019][exp-019]の読みは3点の合計で、単独の値でも、点灯・描画・I2Cを続けた定常の値でもない |
 | ESP32の3.3 V | ADXL345 | 140 µA typ | `TBD`（`HW-TBD-025`(b)） | `TBD` | [sensor-datasheet-notes.md](sensor-datasheet-notes.md) |
 | ESP32の3.3 V | BME280 | 1 mA未満 | 約1.4 mA（3つの測定の最大の和） | — | 同上 |
 | ESP32の3.3 V | #514のLED 2枝とpull 2本 | `TBD` | 約24.4 mA（計算） | 同左 | [回路案](led-514-demo.md) |
@@ -644,7 +644,7 @@ servoはまだ繋がない。段階Cで残る測りは[#809][issue-809]の`段�
 
 [issue-488]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/488
 [issue-461]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/461
-[experiment-log-720f407-exp-019]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-019-段階b-2今の接続のまま-b-2aの周辺-module-3点の-33-v-側の電流と電圧
+[exp-019]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
 [umw-ic-a5e0c99c]: https://www.umw-ic.com/static/pdf/a5e0c99cefdefaf03cfa7777b369e45b.pdf
 [issue-971]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/971
 [issue-514]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/514

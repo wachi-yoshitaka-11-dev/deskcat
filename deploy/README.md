@@ -1,7 +1,7 @@
 # 配置・運用
 
 Raspberry Pi用のservice（`systemd/deskcatd.service`、`systemd/deskcatd.env.example`）を置く。
-**「導入」と「電源を入れる順序と、failedからの戻し」の手順は、2026-10-12にPi Zero Wで1回行った内容の記録であり、検証済みコマンドではない**（観察は[EXP-024](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-024-deskcatdの常駐systemdをpiへ導入し電源投入での起動とfailedからの戻しを確かめた)）。
+**「導入」と「電源を入れる順序と、failedからの戻し」の手順は、2026-10-12にPi Zero Wで1回行った内容の記録であり、検証済みコマンドではない**（観察は[EXP-024](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)）。
 
 ## 導入（Pi上）
 
