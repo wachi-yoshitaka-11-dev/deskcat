@@ -14,6 +14,7 @@
 //! - main loopは、指令と入れ替わりの答えを[`REPLY_LIMIT_MS`]まで待つ。指令に答えが無ければ断り、後から動かさない。
 //!   入れ替わりを済ませた印が無ければ、`hello`へのACKを返さない（`crate::pi_link`）。
 //! - main loopと首のthreadの両方をtask watchdogに登録する。**どちらかができなければ、servoを動かさない**（[`ServoTask::start`]）。
+//! - `power_on`のほかで起動したら、servoを動かさない（`deskcat_core::safety::may_drive_after_reset`）。戻すには、電源を入れ直すか`EN`を押す。
 //! - `tick`の間隔は`LimitedServo`が自分で測り、許容の外なら止めて戻さない。遅れた周を短い時間として進めない。
 //!
 //! **受信の時刻は、main loopが読んだ時刻である。**受信bufferに残っていた行にも読んだ時の時刻が付くので、通信断の判定は
@@ -216,7 +217,9 @@ mod start {
     use std::sync::mpsc::{sync_channel, SyncSender};
     use std::sync::{Arc, Mutex};
 
-    use deskcat_core::safety::{LimiterCounters, LinkWatch, ServoControl, ServoMailbox};
+    use deskcat_core::safety::{
+        may_drive_after_reset, LimiterCounters, LinkWatch, ServoControl, ServoMailbox,
+    };
     use esp_idf_svc::hal::cpu::Core;
     use esp_idf_svc::hal::delay::FreeRtos;
     use esp_idf_svc::hal::task::thread::ThreadSpawnConfiguration;
@@ -236,16 +239,18 @@ mod start {
     impl ServoTask {
         /// servoの経路を作り、首のthreadを起こす。**値が無い間は`None`で、threadも作らない。**
         ///
-        /// `permit`（main taskの登録）が無いか、首のthreadがwatchdogに登録できないなど、起動できなければ、指令を断る口を返す。
+        /// `permit`（main taskの登録）が無いか、首のthreadがwatchdogに登録できないなど、起動できないか、
+        /// `reset_reason`が`power_on`でなければ、指令を断る口を返す。
         /// 使わなかった`Sg90`は、dropでLEDCを止める。
         #[must_use]
         pub fn start(
             servo: Option<Sg90<'static>>,
             permit: Option<ServoPermit>,
             clock: UptimeClock,
+            reset_reason: &str,
         ) -> Option<Self> {
             has_values().then(|| Self {
-                link: start(servo, permit, clock),
+                link: start(servo, permit, clock, reset_reason),
                 refused: LimiterCounters::default(),
             })
         }
@@ -255,7 +260,12 @@ mod start {
         servo: Option<Sg90<'static>>,
         permit: Option<ServoPermit>,
         clock: UptimeClock,
+        reset_reason: &str,
     ) -> Option<Link> {
+        if !may_drive_after_reset(reset_reason) {
+            log::error!("servo_disabled reason=abnormal_reset reset_reason={reset_reason}");
+            return None;
+        }
         let Some(permit) = permit else {
             log::error!("servo_disabled reason=watchdog_unavailable");
             return None;
