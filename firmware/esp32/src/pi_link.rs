@@ -67,11 +67,11 @@ use deskcat_core::safety::{
 };
 #[cfg(feature = "link-gap-20")]
 use deskcat_core::safety::{RxGapStats, RX_GAP_BIN_UPPER_MS};
-use esp_idf_svc::hal::uart::UartDriver;
 
 use crate::boot_session::BootSession;
 use crate::face::{FaceDrawer, FaceState};
 use crate::health::Health;
+use crate::pi_port::PiPort;
 use crate::servo_path::{motion_catalog, play_limits, resolve_plan, LINK_LOSS_TIMEOUT_MS};
 use crate::servo_task::{Report, ServoEvent, ServoTask};
 
@@ -314,7 +314,7 @@ impl PiLink {
         boot: &mut BootSession,
         health: &Health,
         face: &mut FaceTargets<'_, '_>,
-        uart: &mut UartDriver<'_>,
+        uart: &mut PiPort,
     ) {
         // `drain`のclosureは`&mut self`を借りられないため、結果を受信の順に集めてから扱う。
         let mut outcomes: Vec<Outcome> = Vec::new();
@@ -334,7 +334,7 @@ impl PiLink {
         boot: &mut BootSession,
         health: &Health,
         face: &mut FaceTargets<'_, '_>,
-        uart: &mut UartDriver<'_>,
+        uart: &mut PiPort,
     ) {
         let Frame { envelope, message } = frame;
         let (sid, id) = (envelope.sid, envelope.id);
@@ -645,12 +645,7 @@ fn rejection_ack(reply_sid: u32, reply_to: u32, code: ErrorCode) -> Message {
 /// logにだけ残る（`pi_uart_write_failed`か`pi_uart_write_stalled`）。
 ///
 /// Pi sessionが確立している（[`PiLink::session_established`]）ことは、呼び出し側が確かめる。
-pub fn send_event(
-    message: Message,
-    boot: &mut BootSession,
-    health: &Health,
-    uart: &mut UartDriver<'_>,
-) {
+pub fn send_event(message: Message, boot: &mut BootSession, health: &Health, uart: &mut PiPort) {
     send(vec![message], boot, health, uart);
 }
 
@@ -658,12 +653,7 @@ pub fn send_event(
 ///
 /// `id`を払い出せない、またはencodeできないmessageがあれば、そこから後ろは書かない
 /// （`get_status`のACKを書けないときに、`status`だけを書かないため。仕様の「`get_status`」）。
-fn send(
-    messages: Vec<Message>,
-    boot: &mut BootSession,
-    health: &Health,
-    uart: &mut UartDriver<'_>,
-) {
+fn send(messages: Vec<Message>, boot: &mut BootSession, health: &Health, uart: &mut PiPort) {
     let mut out = String::new();
     let mut sent: Vec<(&'static str, u32)> = Vec::new();
     for message in messages {
@@ -690,7 +680,7 @@ fn send(
 
 /// encode済みの1行、または連結した複数行を、Pi linkのUARTの送信のring bufferへ積む。
 /// 全byteを積めたら`true`を返す。
-pub fn write_line(uart: &mut UartDriver<'_>, bytes: &[u8]) -> bool {
+pub fn write_line(uart: &mut PiPort, bytes: &[u8]) -> bool {
     // 仕様の「Transport」は行の分断を禁じている。この保証は、esp-idf-hal
     // `UartDriver::write`が呼ぶ`uart_write_bytes`→`uart_tx_all`が
     // `portMAX_DELAY`でblockし、1回の呼び出しで渡した全byteを

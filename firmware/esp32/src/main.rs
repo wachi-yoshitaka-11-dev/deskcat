@@ -10,8 +10,8 @@
 //!   log を読む人間の責務とする（[`run_i2c_bringup`]参照）。**ただし製品buildと`tap-21`付きbuildでは、呼び出し側（`start_product_sensors`、`start_tap`）が
 //!   `ACCEL-01`のDevice IDを`0xE5`と比べ、一致したときだけtapの設定を書く。**
 //!   **製品buildは、起動後にこのbusを`ENV-01`の周期測定と共有する**（`crate::i2c_bus`、`crate::env_report`）。
-//! - Pi link（UART1、`PI-UART-TX`＝GPIO13、`PI-UART-RX`＝GPIO14）で起動後に`boot`を1回送る
-//!   （`crate::boot_session`）。受信の異常
+//! - Pi link（UART1、`PI-UART-TX`＝GPIO13、`PI-UART-RX`＝GPIO14）で、Piの送信線がHighで落ち着いた後に`boot`を1回送る
+//!   （`crate::pi_port`、`crate::boot_session`）。受信の異常
 //!   （ring bufferの満杯など）を数える（`drain_uart_events`）。制約は`crate::console`の
 //!   module docにまとめてある
 //! - **既定の製品buildは`ENV-01`（BME280）を60 sごとに測り、session確立後に`environment`をPiへ送る**（`crate::env_report`。
@@ -65,7 +65,7 @@
 //! | `accel-log-18` | `bench-servo-calib-18`の校正buildへ足す。別threadでADXL345（`ACCEL-01`）のDevice IDが`0xE5`のときだけ連続測定を設定し、raw値をUART0へlogする（サーボの振動の材料を校正の窓で同時に取る。`crate::accel_log_18`）。servoの制御・limiter・露出・停止の動作と順序は変えない | **`bench-servo-calib-18`と併用する**（単独は`compile_error!`）。校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。実機では動かしていない |
 //! | `bench-wdt-711` | task WDTの検証build。main taskをTWDTへ登録し、**その後は一度もfeedしない**。約timeout（sdkconfigの値）でpanicしてresetし、再起動後の`reset_reason`が`task_watchdog`になることを実機で見る（`crate::task_wdt`） | **servo・LEDC・GPIO27・Pi link・I2C・LCDに触れない。専用の`main`を持つ。**製品buildと校正buildには、hangを起こすcommandを入れていない。単独の試験buildで、他の試験featureとは併用できない（`compile_error!`） |
 //!
-//! **既定buildは、起動のたびにGPIO13（`PI-UART-TX`）をUARTのTXとして駆動する。**GPIO13／GPIO14の基板上の接続とJTAGの制約は、
+//! **既定buildは、GPIO14のHighが続いてから、GPIO13（`PI-UART-TX`）をUARTのTXとして駆動する（`crate::pi_port`）。**GPIO13／GPIO14の基板上の接続とJTAGの制約は、
 //! `docs/hardware/gpio-assignment.md`の`Pi–ESP32間のtransport`節と`PI-UART-TX`行が持つ。
 //!
 //! 既定buildで`Peripherals::take()`の戻り値から実際にdriverへ渡すのは、I2C関連2本
@@ -351,6 +351,8 @@ mod led;
 mod mem_probe;
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 mod pi_link;
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
+mod pi_port;
 mod servo;
 #[cfg(feature = "bench-servo-calib-18")]
 mod servo_calib;
@@ -408,7 +410,7 @@ use esp_idf_svc::hal::peripherals::Peripherals;
 ))]
 use esp_idf_svc::hal::spi::SpiAnyPins;
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
-use esp_idf_svc::hal::uart::{config::Config as UartConfig, UartDriver, UartEventPayload};
+use esp_idf_svc::hal::uart::UartEventPayload;
 use esp_idf_svc::hal::units::Hertz;
 
 use crate::accel::Adxl345;
@@ -438,6 +440,8 @@ use crate::health::Health;
 use crate::led::Leds;
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 use crate::pi_link::{FaceTargets, PiLink};
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
+use crate::pi_port::PiPort;
 #[cfg(any(feature = "tap-21", deskcat_product_mode))]
 use crate::tap::TapDetector;
 #[cfg(any(
@@ -622,6 +626,14 @@ fn main() {
         peripherals.ledc.channel0,
         peripherals.pins.gpio27,
     );
+
+    // **ほかの初期化より前に、Piへの送信線を切る。**Piの送信線がHighで落ち着くまで、送り始めない（`crate::pi_port`）。
+    let mut uart = PiPort::hold(
+        peripherals.uart1,
+        peripherals.pins.gpio13,
+        peripherals.pins.gpio14,
+    )
+    .expect("PiPort::hold must succeed: GPIO13 and GPIO14 are valid inputs");
 
     // **ほかの初期化より前に、LCDとつながる4本をLowにする。**dropするとpinが浮くので、`main`が終わらないかぎり持ち続ける。
     #[cfg(all(
@@ -892,51 +904,13 @@ fn main() {
     #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
     let led_start_ms = bringup_done_ms;
 
-    // Pi linkの送信も受信も、protocol専用の`UartDriver`経由に揃える。**UART0は使わない**
-    // （debug log専用。`crate::console`のmodule doc参照）。UART0以外のUARTをGPIO matrixで
-    // `PI-UART-TX`＝GPIO13、`PI-UART-RX`＝GPIO14へ割り当てる（`docs/hardware/gpio-assignment.md`の
-    // `Pi–ESP32間のtransport`節。同節は「UART0以外」とだけ定める。UART1とUART2のどちらでもよく、
-    // 番号の小さいUART1を使う。UART1の既定のpinはTX＝GPIO10、RX＝GPIO9で、どちらもflash用の
-    // 使用禁止pinである（ESP-IDF v5.5.3 `soc/esp32/include/soc/uart_pins.h`20〜21行、
-    // gpio-assignment.mdの`ESP32の使用制限pin`節）。`UartDriver::new`は渡したGPIO13／GPIO14だけを
-    // 設定し、既定のpinには触れない。esp-idf-hal 0.46.2 `uart.rs`2023行〜の`new_common`が
-    // `uart_set_pin`へ渡すのはこの2本だけであり、ESP-IDF v5.5.3 `esp_driver_uart/src/uart.c`819行〜の
-    // `uart_set_pin`は負の番号のpinを設定しない）。8N1でflow control（RTS／CTS）なし
-    // （`esp32-pi-protocol.md`の「Transport」の`UART framing`、`Candidate`）は`UartConfig::default()`のまま得る
-    // （esp-idf-hal 0.46.2 `uart.rs`579〜596行の`Config::new`）。baudは
-    // `config::PI_PROTOCOL_UART_BAUDRATE_HZ`、ring buffer容量は
-    // `config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`、event queueの長さは
-    // `config::PI_PROTOCOL_UART_EVENT_QUEUE_LEN`のdoc参照。
-    let mut uart = {
-        let uart_config = UartConfig::default()
-            .baudrate(Hertz(config::PI_PROTOCOL_UART_BAUDRATE_HZ))
-            .rx_fifo_size(config::PI_PROTOCOL_UART_RX_BUFFER_BYTES)
-            .tx_fifo_size(config::PI_PROTOCOL_UART_TX_BUFFER_BYTES)
-            .queue_size(config::PI_PROTOCOL_UART_EVENT_QUEUE_LEN);
-        UartDriver::new(
-            peripherals.uart1,
-            peripherals.pins.gpio13,
-            peripherals.pins.gpio14,
-            Option::<esp_idf_svc::hal::gpio::AnyIOPin>::None,
-            Option::<esp_idf_svc::hal::gpio::AnyIOPin>::None,
-            &uart_config,
-        )
-        .expect("UartDriver::new for the Pi link UART must succeed exactly once")
-    };
-    // event queueが無ければ、受信の異常を数えられない（`drain_uart_events`のdoc「数えられない場合」）。
-    // 起動時に1回だけ確かめてlogへ出す。
-    if uart.event_queue().is_none() {
-        log::error!("pi_uart_event_queue_missing (受信の異常を数えない)");
-    }
-
-    // `boot`を1回送る（`crate::boot_session`参照）。`sid`は起動のたびに1回だけ選び、processの中で変えない（仕様の「Envelope」）。
-    let mut boot_session =
-        BootSession::start(generate_sid(&health), reset_reason, &health, &mut uart);
+    // `sid`は起動のたびに1回だけ選び、processの中で変えない（仕様の「Envelope」）。`boot`は、Pi linkが開いた周に1回送る。
+    let mut boot_session = BootSession::new(generate_sid(&health), reset_reason);
     // 受信を読みに行く間隔を測る起点（`crate::health::UartObservations::max_read_gap_ms`）。
     let mut last_read_ms = health.uptime_ms();
 
     // main taskをtask watchdogへ登録する（`crate::task_wdt::ProductWatchdog`）。
-    // **初期化（LCD・I2C・Pi linkのdriver・`boot`の最初の送信）の後、servoの経路を作る前**であり、初期化の間は登録していない
+    // **初期化（LCD・I2C・`sid`の採番）の後、servoの経路を作る前**であり、初期化の間は登録していない
     // （初期化の所要時間はtimeoutに含めない。この間もIDLE taskの監視は効く）。購読を手放さない（dropすると外れる）。
     #[cfg(deskcat_product_mode)]
     let mut twdt = None;
@@ -966,6 +940,10 @@ fn main() {
         #[cfg(deskcat_product_mode)]
         product_wdt.feed();
         let now = health.uptime_ms();
+        // Piの送信線が落ち着いたら、Pi linkを開いて`boot`を1回送る。それまでも、この周の残りは進める。
+        if uart.poll_open(now) {
+            boot_session.send_boot(&health, &mut uart);
+        }
         // 首のthreadで起きたことをlogへ出し、時間の上限に達していればPiへ知らせる。止める処理は済んでいる。
         // 首が動き始めるにはPi sessionが要り、一度確立したsessionは消えないので、知らせがあるときsessionは必ずある
         // （入れ替わっていれば、前のsessionの動きの知らせも、今のsessionへ送る）。
@@ -1362,7 +1340,7 @@ const _: () = {
 /// # 数えられない場合
 ///
 /// **event queueが作れなかった場合は何も数えない**（`config::PI_PROTOCOL_UART_EVENT_QUEUE_LEN`は0では
-/// ないため作られる見込みだが、無ければ起動時に`pi_uart_event_queue_missing`を1回出す）。
+/// ないため作られる見込みだが、無ければ`crate::pi_port`が`pi_uart_event_queue_missing`を1回出す）。
 ///
 /// **ここで数えた回数は、起きた回数の下限である。**ESP-IDFのUART driverは、event queueが
 /// 満杯の間に起きたeventを捨てる（ESP-IDF v5.5.3 `esp_driver_uart/src/uart.c`の`UART event queue full`）。main loopが
@@ -1374,7 +1352,7 @@ const _: () = {
 /// `rx_buffer_full_flg`）。FIFOも溢れたbyteは失われる。どちらの場合も、行が壊れれば
 /// `crate::pi_link::PiLink::on_bytes`が壊れた行として捨てる。
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
-fn drain_uart_events(uart: &UartDriver<'_>, health: &mut Health) {
+fn drain_uart_events(uart: &PiPort, health: &mut Health) {
     let Some(queue) = uart.event_queue() else {
         return;
     };
