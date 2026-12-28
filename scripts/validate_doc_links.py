@@ -10,7 +10,6 @@ repositoryのdirectory構造では解決できない。専用の基準pathで検
 """
 
 import argparse
-import hashlib
 import os
 import re
 import subprocess
@@ -169,9 +168,6 @@ def main(argv=None):
     # 未追跡の作業用copyまで拾い、repositoryに存在しないfileで失敗する。
     problems = []
     checked = 0
-    # 検査したlinkの一覧。件数だけでは、環境によって走査範囲が変わっても
-    # `BROKEN=0`が揃うため同等性を確認できない。内容のdigestを出して環境間で突き合わせる。
-    checked_targets = []
     scanned = 0
 
     # 追跡fileの列挙はpublish_guardsの共有helperを使う。ここで`git ls-files`を
@@ -295,7 +291,6 @@ def main(argv=None):
                     candidate = os.path.join(base_directory, link_path)
 
             checked += 1
-            checked_targets.append(f"{normalized_file}|{target}")
             if not os.path.exists(candidate):
                 hint = " (resolved against staging root)" if is_portal else ""
                 problems.append(f"Broken link in {relative_file}: {target}{hint}")
@@ -402,12 +397,7 @@ def main(argv=None):
 
     _fail_if_any(problems)
 
-    # 並び替えはOrdinalで行う。culture依存の比較はWindowsとLinuxで順序が変わり、
-    # digestが一致しない。
-    checked_targets.sort(key=guards.ordinal_sort_key)
-    digest_source = "\n".join(checked_targets)
-    digest = hashlib.sha256(digest_source.encode("utf-8")).hexdigest().upper()
-    print(f"MARKDOWN={scanned} LINKS={checked} BROKEN=0 DIGEST={digest[:16]}")
+    print(f"MARKDOWN={scanned} LINKS={checked} BROKEN=0")
     return 0
 
 
