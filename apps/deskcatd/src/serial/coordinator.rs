@@ -108,7 +108,7 @@ pub fn handle_frame(
         Message::Status(status) => match peer.accept_status(envelope.sid, *status) {
             Ok(accepted) => {
                 // Piが後から起動すると`boot`は届かない。
-                if peer.first_reset_reason_report() {
+                if peer.is_new_reset_reason(envelope.sid, &accepted.status.reset_reason) {
                     log_reset_reason(envelope.sid, &accepted.status.reset_reason);
                 }
                 Received::Status(Box::new(accepted))
@@ -150,14 +150,10 @@ fn reject(type_str: &'static str, sid: u32, id: u32, rejection: PeerRejection) -
 /// `boot`を1件処理する。**ACKは返さず、`get_status`も送らない**（仕様の「`boot`」）。現在状態の要求は、Piの`hello`が
 /// `ok`でACKされてからである（[`handle_frame`]）。
 pub fn handle_boot(peer: &mut PeerSession, sid: u32, boot: Boot) -> BootOutcome {
-    let reset_reason = boot.reset_reason.clone();
-    let is_first = peer.first_reset_reason_report();
-    let outcome = peer.handle_boot(sid, boot);
-    // `sid`が変わったときは、別の起動なので、もう一度書く。
-    if is_first || matches!(outcome, BootOutcome::Rebooted { .. }) {
-        log_reset_reason(sid, &reset_reason);
+    if peer.is_new_reset_reason(sid, &boot.reset_reason) {
+        log_reset_reason(sid, &boot.reset_reason);
     }
-    outcome
+    peer.handle_boot(sid, boot)
 }
 
 /// ESP32の起動の理由を残す。ESP32が首を動かさない理由（[`may_drive_after_reset`]）なら、警告にする。

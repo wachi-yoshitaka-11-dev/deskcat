@@ -1014,9 +1014,9 @@ mod logging {
         CAPTURE.with_borrow_mut(std::mem::take)
     }
 
-    /// 起動の理由は、同じ`sid`の`boot`が重なっても1回だけ書き、`sid`が変わったら書く。
+    /// 起動の理由は、同じ`boot`が重なっても1回だけ書き、理由か`sid`が変わったら書く。
     #[test]
-    fn the_reset_reason_is_logged_once_per_esp32_sid() {
+    fn the_reset_reason_is_logged_only_when_it_changes() {
         let boot = |reset_reason: &str| deskcat_core::protocol::Boot {
             firmware: "0.1.0".to_owned(),
             board: "esp32".to_owned(),
@@ -1026,6 +1026,7 @@ mod logging {
         let mut peer = deskcatd::serial::PeerSession::new();
         let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("power_on"));
         let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("power_on"));
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("panic"));
         let _ = deskcatd::serial::handle_boot(&mut peer, 41_208, boot("brownout"));
 
         let mut lines = take();
@@ -1034,6 +1035,7 @@ mod logging {
             lines,
             [
                 "INFO esp32_reset_reason sid=41207 reset_reason=\"power_on\"",
+                "WARN esp32_reset_reason sid=41207 reset_reason=\"panic\"",
                 "WARN esp32_reset_reason sid=41208 reset_reason=\"brownout\"",
             ]
         );
