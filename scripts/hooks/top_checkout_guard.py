@@ -88,7 +88,6 @@ PM に知らせるよう書く。示す command の path は `shlex.quote` で�
 自動では進めない。
 """
 
-import json
 import os
 import shlex
 import subprocess
@@ -130,19 +129,7 @@ def _write_subcommands():
 
 
 def _decide(decision, reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": decision,
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-        ensure_ascii=False,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, decision, ensure_ascii=False)
 
 
 class GitError(Exception):

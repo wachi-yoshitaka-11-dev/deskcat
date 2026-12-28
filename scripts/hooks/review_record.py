@@ -155,18 +155,7 @@ SHELL_TOOLS = ("Bash", "PowerShell")
 
 
 def _deny(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny")
 
 
 def _is_review_skill(tool_input):

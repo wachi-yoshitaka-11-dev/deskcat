@@ -71,7 +71,7 @@ mergeもしない。metadataを要求しても誤検知しか生まない。
      要るからである。宛先の見分けはこの通す側の1点だけで、綴りや位置を変えた形は下の判定（止める側）へ落ちる。
    - それ以外は、method（`-X`／`--method`）に`GET`以外があれば ask。method が無く、field（`-f`・`-F`・
      `--field`・`--raw-field`）があれば、`gh`は POST で送るので ask。
-   - option の値は、coderabbit_gate の`_option_values`と同じく、`=`の後ろか直後の1語として読む。
+   - option の値は、`command_line.option_values`で、`=`の後ろか直後の1語として読む。
    - **この repository のコメントの書き直しと、review thread への返信だけは、決めた形なら通す**
      （`_is_comment_write`）。CONTRIBUTING の「承認の区分」で、承認の要らない書き込みである。
    - **打ち直せば画面が要らないか、読める形になる物は、ask でなく deny にして書き直させる**。確認の出ない同じ操作が
@@ -318,23 +318,7 @@ MERGE_VALUE_OPTIONS = (
 
 def _deny(reason):
     """PreToolUse hookの拒否を出力して終了する。"""
-    _decide(reason, "deny")
-
-
-def _decide(reason, decision):
-    """PreToolUse hookの判定（`deny`か`ask`）を出力して終了する。"""
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": decision,
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny")
 
 
 # `--project`の短縮形。`gh issue create`と`gh pr create`はどちらも`-p, --project`を持つ
@@ -459,29 +443,6 @@ def _repo_option(args, global_repo, value_options):
     return value or global_repo
 
 
-def _option_values(args, *names):
-    """`--name value`／`--name=value`の値を、繰り返し分すべて返す。
-
-    `_option_value`は最初の1つしか返さない。`--label`のような繰り返し可能な
-    optionは、2回目以降を見落とすと存在するlabelを見落とす。
-    """
-    values = []
-    index = 0
-    while index < len(args):
-        arg = args[index]
-        for name in names:
-            if arg == name:
-                if index + 1 < len(args):
-                    values.append(args[index + 1])
-                index += 1
-                break
-            if arg.startswith(name + "="):
-                values.append(arg[len(name) + 1:])
-                break
-        index += 1
-    return values
-
-
 def _body_text(args):
     """`--body`系optionで渡された本文を返す。
 
@@ -582,7 +543,7 @@ def _expected_template(subcommand, args):
 
     type_labels = [
         label.strip()
-        for value in _option_values(args, *LABEL_OPTIONS)
+        for value in command_line.option_values(args, LABEL_OPTIONS)
         for label in value.split(",")
         if label.strip().startswith("type:")
     ]
@@ -1399,7 +1360,7 @@ def _api_may_write(args):
 
     **構文は解かない。**GraphQL の本文は`mutation`の字の有無だけを見る。宛先は、`api`の直後の語が
     ちょうど`graphql`なら通す、の1点だけに使う。
-    読めない形の判定と値の読み方は coderabbit_gate のものを使う。coderabbit_gate は
+    読めない形の判定は coderabbit_gate のものを使う。coderabbit_gate は
     ここで初めて読む。読めなければ例外になり、呼び出し側が ask にする。
     """
     import coderabbit_gate
@@ -1410,12 +1371,12 @@ def _api_may_write(args):
         return True
     if any(API_MUTATION_WORD in arg or arg.startswith(API_FILE_MARK) for arg in args):
         return True
-    fields = coderabbit_gate._option_values(args, API_FIELD_OPTIONS)
+    fields = command_line.option_values(args, API_FIELD_OPTIONS)
     if any(value.partition("=")[2].startswith(API_FILE_MARK) for value in fields):
         return True
     if args[:1] == [API_GRAPHQL_ENDPOINT]:
         return False
-    methods = coderabbit_gate._option_values(args, API_METHOD_OPTIONS)
+    methods = command_line.option_values(args, API_METHOD_OPTIONS)
     if methods:
         return any(method.upper() != API_READ_METHOD for method in methods)
     return _has_option(args, *API_FIELD_OPTIONS)
@@ -1508,7 +1469,7 @@ def _api_write_reason(command):
     reasons = coderabbit_gate._unreadable_api_args(args, False)
     if reasons:
         return unread("、".join(reasons))
-    fields = coderabbit_gate._option_values(args, API_FIELD_OPTIONS)
+    fields = command_line.option_values(args, API_FIELD_OPTIONS)
     names = [name for name, equal, _ in (field.partition("=") for field in fields)
              if equal and re.fullmatch(r"[\w\[\]]+", name)]
     target = _api_target(args)
@@ -1522,7 +1483,7 @@ def _api_write_reason(command):
             return unread("GraphQL の本文が、何を書き込むかを決められない")
         return (f"gh_metadata_guard: GraphQL の mutation で GitHub に書き込む（最初の操作は`{operation.group(1)}`。"
                 f"後ろに並ぶ操作は、ここに出ない）。{done}{API_WRITE_GUIDE}")
-    methods = coderabbit_gate._option_values(args, API_METHOD_OPTIONS)
+    methods = command_line.option_values(args, API_METHOD_OPTIONS)
     # method が無ければ、field か`--input`があるとき`gh`は POST で送る。
     method = (methods[0] if methods else "POST" if fields or has_input else API_READ_METHOD).upper()
     if method == API_READ_METHOD or not re.fullmatch("[A-Z]+", method):
@@ -1588,13 +1549,11 @@ def _api_rewrite_reason(args):
     `Status`を`Done`にする値か、`iterationId`か、`--input`があるか、query が1つでないか、`mutation`で始まらないか、
     数え落としうる`#`があるときも`None`を返す。
     """
-    import coderabbit_gate
-
     if args[1:2] != [API_GRAPHQL_ENDPOINT] or any(STATUS_DONE_OPTION_ID in arg for arg in args):
         return None
     if _has_option(args, API_INPUT_OPTION) or any(API_ITERATION_WORD in arg for arg in args):
         return None
-    queries = [field for field in coderabbit_gate._option_values(args, API_FIELD_OPTIONS) if field.startswith("query=")]
+    queries = [field for field in command_line.option_values(args, API_FIELD_OPTIONS) if field.startswith("query=")]
     if len(queries) != 1 or "#" in queries[0]:
         return None
     if not queries[0].removeprefix("query=").lstrip().startswith(API_MUTATION_WORD):
@@ -1765,7 +1724,7 @@ def _main():
               "gh は単独の command で実行する。見本の字なら、file に置く。")
     reason = api_reason or moved_reason or _merge_ask_reason(command, merge_called, merge_target)
     if reason:
-        _decide(reason, "ask")
+        hook_input.decide(reason, "ask")
     return 0
 
 

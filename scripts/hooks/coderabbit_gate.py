@@ -70,6 +70,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 
 import command_line
 import gh_metadata_guard as guard
+import hook_input
 
 # `@coderabbitai`を呼ぶ本文が渡されうるsubcommand。`gh`の呼び出しに続く2語で見る。
 # `gh api`は1語だが、`gh api ... -f body=@coderabbitai ...`の形で投げられるため含める。
@@ -129,39 +130,13 @@ def _ask(reason):
     raise AskStop(reason)
 
 
-def _emit_ask(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "ask",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
-
-
 def _deny(reason):
     """PreToolUse hookとして、人間の許可も求めずに拒否して終了する。
 
-    **規則に反すると字句と記録で決まるものと、書き直せば判定できるものだけに使う。**`ask`が人間に届かなかった
-    と見られる事例があり、届かないなら`ask`はAIの判断で通る。
+    **規則に反すると字句と記録で決まるものと、書き直せば判定できるものだけに使う。**`ask`は、
+    人間に届かなければAIの判断で通る。
     """
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny")
 
 
 # `full review`。`full-review`の表記の揺れも`full`付きとして扱う（`ask`の側に残す）。
@@ -216,29 +191,6 @@ INPUT_OPTIONS = ("--input",)
 # そのため`@`の展開はこの2つの綴りにだけ当てる。**`-f body=@x`をfileとして読むと、
 # 実際には送られない内容でaskを出すことになる。**
 FIELD_FILE_OPTIONS = ("-F", "--field")
-
-
-def _option_values(args, names):
-    """`--name value`と`--name=value`の値を**全件**返す。
-
-    短縮形の連結（`-fbody=...`）は拾わない。`gh`はこの形を受けるが、
-    **拾おうとすると`-F`のような別optionの値まで巻き込む。**取りこぼす側へ倒す。
-    """
-    found = []
-    index = 0
-    while index < len(args):
-        arg = args[index]
-        for name in names:
-            if arg == name:
-                if index + 1 < len(args):
-                    found.append(args[index + 1])
-                index += 1
-                break
-            if arg.startswith(name + "="):
-                found.append(arg[len(name) + 1:])
-                break
-        index += 1
-    return found
 
 
 def _read_body(path, source):
@@ -342,18 +294,18 @@ def _texts(args, is_api=False):
     if not is_api:
         body_options = tuple(o for o in BODY_OPTIONS if o != "-F")
         body_file_options = BODY_FILE_OPTIONS + ("-F",)
-    found = _option_values(args, body_options)
+    found = command_line.option_values(args, body_options)
     unreadable = []
     for option, reader in (
         (body_file_options, _read_body), (INPUT_OPTIONS, _read_input_body),
     ):
-        for path in _option_values(args, option):
+        for path in command_line.option_values(args, option):
             texts, reasons = reader(path, option[0])
             found.extend(texts)
             unreadable.extend(reasons)
     # `-F key=@path`は値をfileから読む。**`key=@path`という文字列のままでは
     # `@coderabbitai`を含まないため、読まないと素通りする**（2026-08-28に実測）。
-    for value in _option_values(args, FIELD_FILE_OPTIONS if is_api else ()):
+    for value in command_line.option_values(args, FIELD_FILE_OPTIONS if is_api else ()):
         _, separator, right = value.partition("=")
         if separator and right.startswith("@"):
             texts, reasons = _read_body(right[1:], FIELD_FILE_OPTIONS[0])
@@ -666,7 +618,7 @@ def main():
     if unreadable:
         _deny(unreadable)
     if pending_ask:
-        _emit_ask(pending_ask)
+        hook_input.decide(pending_ask, "ask")
     return 0
 
 
@@ -688,13 +640,13 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
     elif tuple(args[:1]) == API_SUBCOMMAND:
         rest = args[1:]
         unreadable = _unreadable_api_args(rest, changes_dir)
-        methods = [m.lower() for m in _option_values(rest, METHOD_OPTIONS)]
+        methods = [m.lower() for m in command_line.option_values(rest, METHOD_OPTIONS)]
         # **最後の`-X`が効く。**`gh`のmethodは単一の文字列option
         # （`gh api --help`の`-X, --method string`）であり、複数回渡すと後勝ちになる。
         # **`any()`で見ると`-X GET -X POST`が読み取り扱いになって素通りする**
         # （2026-08-28に実測）。**渡されていなければ見る側へ倒す。**
         # **hookが読み切れない引数があれば、早く抜けない**。つなげた`-XPOST`は
-        # `_option_values`に拾われず、`-X GET`だけが見えて読み取り扱いになる。
+        # `command_line.option_values`に拾われず、`-X GET`だけが見えて読み取り扱いになる。
         # **`graphql`の宛先も早く抜けない。**`-X GET`でもmutationを書けるためである。
         if (
             not unreadable
@@ -789,13 +741,13 @@ def _unreadable_api_args(args, changes_dir):
         reasons.append("`-X`／`--method`が2つ以上ある")
     if any(
         placeholder in value
-        for value in _option_values(args, FIELD_FILE_OPTIONS)
+        for value in command_line.option_values(args, FIELD_FILE_OPTIONS)
         for placeholder in PLACEHOLDERS
     ):
         reasons.append("`-F`の値に`gh`が置き換える`{owner}`・`{repo}`・`{branch}`がある")
     if changes_dir and any(
         path != "-" and not os.path.isabs(path)
-        for path in _option_values(args, INPUT_OPTIONS)
+        for path in command_line.option_values(args, INPUT_OPTIONS)
     ):
         reasons.append("同じcommandの中に`cd`があり、`--input`が相対pathである")
     # 同じ理由を重ねて書かない（順は残す）。

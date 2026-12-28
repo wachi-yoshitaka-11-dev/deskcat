@@ -62,6 +62,7 @@ import sys
 import time
 
 import command_line
+import hook_input
 
 SKIP_ENV = "DESKCAT_SKIP_WORKTREE_GUARD"
 
@@ -148,18 +149,7 @@ def _ask(reason, decision="ask"):
     **破棄は`deny`にしない。**理由はmodule docstringが持つ。`deny`を渡すのは、
     引数を字句で決められず、書き直させるときだけである。
     """
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": decision,
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, decision)
 
 
 def _remaining_budget():
