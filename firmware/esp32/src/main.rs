@@ -945,8 +945,12 @@ fn main() {
 
     // servoの経路と、それを動かすthread（`crate::servo_task`）。製品build以外は持たない。
     #[cfg(deskcat_product_mode)]
-    let servo =
-        servo_task::ServoTask::start(servo_off, product_wdt.take_servo_permit(), health.clock());
+    let servo = servo_task::ServoTask::start(
+        servo_off,
+        product_wdt.take_servo_permit(),
+        health.clock(),
+        reset_reason,
+    );
     #[cfg(not(deskcat_product_mode))]
     let servo = None;
     // Pi→ESP32方向の受信を振り分ける（`crate::pi_link`）。

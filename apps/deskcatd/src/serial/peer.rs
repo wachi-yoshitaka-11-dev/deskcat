@@ -216,6 +216,8 @@ pub struct PeerSession {
     /// `outstanding`と分けるのは、[`Self::poll_outstanding`]の再送の対象にしないためである
     /// （[`OutstandingKind::Hello`]のdoc参照）。
     pending_hello: Option<u32>,
+    /// 最後に知らせた、ESP32の`sid`と起動の理由（[`Self::is_new_reset_reason`]）。
+    reported_reset_reason: Option<(u32, String)>,
     counters: PeerCounters,
 }
 
@@ -235,6 +237,7 @@ impl PeerSession {
             status_sync_pending: false,
             status_awaited: false,
             pending_hello: None,
+            reported_reset_reason: None,
             counters: PeerCounters::default(),
         }
     }
@@ -542,6 +545,21 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
+    /// ESP32の起動の理由が、前に知らせたものと違えば`true`を返し、覚える。
+    ///
+    /// `status`は繰り返し届くので、logは変わったときだけにする。同じ`sid`・同じ理由の再起動は見分けられない。
+    /// processを起こし直すと、同じ起動の理由をもう一度書く。行の数を、ESP32が再起動した回数と読まない。
+    pub fn is_new_reset_reason(&mut self, sid: u32, reset_reason: &str) -> bool {
+        let is_known = self
+            .reported_reset_reason
+            .as_ref()
+            .is_some_and(|(s, r)| *s == sid && r == reset_reason);
+        if !is_known {
+            self.reported_reset_reason = Some((sid, reset_reason.to_owned()));
+        }
+        !is_known
+    }
+
     /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）を
     /// 受けてよいかを判定する。
     ///
@@ -750,6 +768,15 @@ mod tests {
             peer.accept_status(99_999, status),
             Err(PeerRejection::Esp32SidChanged)
         );
+    }
+
+    #[test]
+    fn the_reset_reason_is_new_only_when_it_or_the_sid_changes() {
+        let mut peer = PeerSession::new();
+        assert!(peer.is_new_reset_reason(41_207, "power_on"));
+        assert!(!peer.is_new_reset_reason(41_207, "power_on"));
+        assert!(peer.is_new_reset_reason(41_207, "brownout"));
+        assert!(peer.is_new_reset_reason(41_208, "brownout"));
     }
 
     fn sample_status() -> Status {
