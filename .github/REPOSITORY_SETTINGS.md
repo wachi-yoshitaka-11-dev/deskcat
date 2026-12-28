@@ -77,8 +77,7 @@ version updateとsecurity updateは役割が異なるため、両方を使う。
   [自己レビュー](../CONTRIBUTING.md#自己レビュー)をして、本文の末尾にtemplateの「自己レビュー」の節を足し、範囲を書く（本文を直すとcheckが走り直す）。
   Dependabotがcommitを作り直したら、新しいmerge-baseからheadまでを見直して範囲を書き直す（足した節が残るかは未確認）。
 - Dependabotの設定はdefault branchの`main`から読まれる。
-- **`firmware/esp32`は、Dependabot Pull Requestを確認できておらず、GitHub側が設定を認識したかは未確認である。**
-  custom toolchain（`rust-toolchain.toml`）と`build-std`を使うため、lockfileを更新できずに失敗する可能性がある。その場合はerrorの内容をここへ記録する。
+- **`firmware/esp32`のversion updateは失敗し、Pull Requestは来ない。**設定は認識されるが、custom toolchain（`esp-1.95.0.0`）がDependabotの環境に無いので止まる（2026-12-04のrunで確かめた）。依存は手で上げる。
 
 ### GitHub Actionsの供給元制限
 
