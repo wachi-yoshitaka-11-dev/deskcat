@@ -37,6 +37,7 @@ python3 scripts/test_hooks.py
 python3 scripts/test_link_validators.py && python3 scripts/test_pages_guards.py
 python3 scripts/test_instruction_entrypoint.py
 python3 scripts/validate_doc_links.py && python3 scripts/validate_instruction_entrypoint.py
+python3 scripts/validate_table_columns.py
 python3 scripts/prepare_pages.py && git status --short
 ```
 

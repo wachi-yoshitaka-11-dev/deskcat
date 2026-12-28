@@ -2,7 +2,7 @@
 
 > 正本とする情報: ESP32 boardのpin割り当て
 
-GPIO割り当ての完了と、実機接続・サーボ出力の許可は別の判断である。残る`TBD`は、`HW-TBD-008`・`036`・`043`である（[台帳](tbd-register.md)）。
+GPIO割り当ての完了と、実機接続・サーボ出力の許可は別の判断である。割り当てに残る`TBD`は、`HW-TBD-008`・`036`・`043`である（[台帳](tbd-register.md)）。
 サーボ出力の有効化は[専用gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)に従う。
 Firmwareのpin定数は、この文書と同期させる。
 
@@ -132,7 +132,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 
 | Signal ID | Device | ESP32側の方向 | GPIO | Pull | Bus設定 | 制約／根拠 |
 |---|---|---|---|---|---|---|
-| LCD-SCLK | DISP-01 | Output | GPIO18 | 外部pull不要 | VSPI、SPI Mode 0、clock 6 MHz固定（一次資料から導いた値で、実測ではない。根拠は`firmware/esp32/src/display.rs`のmodule doc） | TOUCH-01と共有 |
+| LCD-SCLK | DISP-01 | Output | GPIO18 | 外部pull不要 | VSPI、SPI Mode 0、LCDのclockは6 MHz固定（一次資料から導いた値で、実測ではない。根拠は`firmware/esp32/src/display.rs`のmodule doc）。touchは1 MHz（`touch.rs`） | TOUCH-01と共有 |
 | LCD-MOSI | DISP-01 | Output | GPIO23 | 外部pull不要 | 同上 | TOUCH-01と共有 |
 | LCD-MISO | DISP-01 | Input | GPIO19 | 外部pull不要 | 同上 | TOUCH-01と共有。読むのは`XPT2046`だけである。**ILI9341からの読み出しは期待する値を返さず、原因は特定していない**（[experiment-log][experiment-log]の`EXP-016`〜`EXP-018`） |
 | LCD-CS | DISP-01 | Output | GPIO22 | 外部pull-up `10 kΩ` | Active-low | 初期化前もHighに保ち、起動直後のbusの衝突を防ぐ。Output設定前にinactiveにする。LCDを使うbuildの待つ間は弱いHigh（LCD-RSTも。`bus_lines.rs`） |
@@ -140,10 +140,10 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | LCD-RST | DISP-01 | Output | GPIO16 | 外部pull-up `10 kΩ` | Active-low。timingは`display.rs`のdoc | [2つの注意](#lcd-rstの2つの注意)を守る |
 | LCD-BL | DISP-01 | Output | GPIO4 | 外部pull-down `4.7 kΩ` | `active-high`、digital on/off | 外部pull-downがfirmware初期化前もOffに定める。firmwareまたは外部pullが確定させるまでOffを保証しない。**確認できたのはESP32側の信号レベルまでである**（`EXP-011`。残る2点は[競合check](#競合check)）。直接大電流をdriveしない（module側で電流制限されている前提、現物確認要） |
 | TOUCH-CS | TOUCH-01 | Output | GPIO21 | 外部pull-up `10 kΩ` | Active-low | LCD-CSと同じ |
-| TOUCH-IRQ | TOUCH-01 | Input | GPIO34 | **外部pullを付けない**（付けると[有害](#touch-irqへ外部pull-upを付けてはならない)） | Edge／level要確認 | touch検出 |
+| TOUCH-IRQ | TOUCH-01 | Input | GPIO34 | **外部pullを付けない**（付けると[有害](#touch-irqへ外部pull-upを付けてはならない)） | 試験buildだけがpollでlevelを読む | touch検出 |
 | ACCEL-SDA | ACCEL-01 | Bidirectional | GPIO25 | 外部pull-up `4.7 kΩ`（一般値での開始値。導出された確定値ではない） | 100 kHz（[Standard-mode](#初回bring-upのmode決定)） | ENV-01と共有。ADXL345はI2C／SPI選択式 |
 | ACCEL-SCL | ACCEL-01 | Bidirectional | GPIO26 | 同上 | 同上 | 同上 |
-| ACCEL-IRQ | ACCEL-01 | Input | GPIO35 | **外部pull要確認**（未配線） | Edge想定 | tap／free-fall検出。ICの出力は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Interrupt pinと動作`行が持つ。**ICの事実からmoduleの配線条件を導かない。**外部pullの要否とheaderで観測されるpolarityは、現物確認まで確定しない |
+| ACCEL-IRQ | ACCEL-01 | Input | GPIO35 | **外部pull要確認**（未配線） | 今のfirmwareは使わない | tap／free-fall検出。ICの出力は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Interrupt pinと動作`行が持つ。**ICの事実からmoduleの配線条件を導かない。**外部pullの要否とheaderで観測されるpolarityは、現物確認まで確定しない |
 | ENV-SDA | ENV-01 | Bidirectional | GPIO25（ACCEL-01と共有） | ACCEL-SDAと同じ1本 | ACCEL-SDAと同じ | BME280の選択jumper（`J1`／`J2`／`J3`）の状態は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`jumper（AE-BME280）`節が持つ |
 | ENV-SCL | ENV-01 | Bidirectional | GPIO26（ACCEL-01と共有） | ACCEL-SCLと同じ1本 | ACCEL-SCLと同じ | 同上 |
 | SERVO-PWM | SERVO-01 | Output | GPIO27 | **外部pull-down必須**（推奨ではない）`4.7 kΩ`×1（[値の根拠](#servo-pwmを47-kωにした理由)）。**実装済みだが、今の板でのreset中の実測は未了である**（[`HW-TBD-027`](tbd-register.md#hw-tbd-027)） | 周期とpulse幅は[servo-safety-limits.md](servo-safety-limits.md)に従う | 外部pull-downが確定させるまで、servoは不定pulseを受けうる。Lowと仮定しない。**`PROTO-02`の構成では、shunt（R20）が開放になると、servoの信号入力から`SERVO-SIG`とR19（回路図の番号。B1の配線表のR6）を通って、3.3 Vを超えうる電位がこのpinへ回りうる。**`PROTO-02`の`J6`からservoへ給電する前に、[power-budget.md](power-budget.md)の`サーボ接続前`のW1の項を通す。起動時とdriver故障時の状態は`HW-TBD-019`で検討する |
@@ -271,7 +271,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 | 1 | 共通（`DISP-01`／`ACCEL-01`／`ENV-01`） | `VCC`–`GND`間の短絡検出 | 電源off状態（ESP32・moduleとも無給電）で、moduleの`VCC`（`ACCEL-01`は`Vs`／`VDD`、`ENV-01`は`VDD`）pinと`GND` pin間の抵抗をテスターで測り、**プローブを当てた瞬間だけでなく、数秒間読みの変化を観察する** | **低いまま動かない場合だけを短絡とする。**時間とともに上昇する場合と、最初から高い値で安定している場合は、いずれも正常とする。どの挙動を観察したかを記録する |
 | 2 | `DISP-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`pin定義（LCDWiki公式User Manual原文、9pin。touch用5pinを除く）`と`信号inventory`の`LCD-*`各行へ1本ずつ照らす | `VCC`／`GND`／`LCD-CS`／`LCD-RST`／`LCD-DC`／`LCD-MOSI`／`LCD-SCLK`／`LCD-BL`／`LCD-MISO`の9本すべてが表と一致すること。touch用5本（`T_CLK`等）は、これから行う手順が定める配線と一致すること（今の板の配線は[結線表][wiring-table]） |
 | 3 | `DISP-01`限定 | 逆極性・電圧違いpinの確認 | `VCC`が3.3 V系統以外（5V rail等）へ、`GND`がGND以外へ繋がっていないこと、信号pinへ電源ラインが誤配線されていないことを、上記1・2の結果と照らして確認する | すべて一致すること。**1本でもずれがあれば通電しない** |
-| 4 | `DISP-01`限定 | 給電経路の重複確認 | `VCC`が単一の給電源だけから受電し、複数の電源（USBの5V、`3V3` pin、外部3.3V電源）が同時に到達しないことを確認する。給電元は、ESP32の`3V3` pinである（[power-budget.md](power-budget.md)の`DISP-01`追加接続のbring-upの手順） | 単一経路であること |
+| 4 | `DISP-01`限定 | 給電経路の重複確認 | `VCC`が単一の給電源だけから受電し、複数の電源（USBの5V、`3V3` pin、外部3.3V電源）が同時に到達しないことを確認する。給電元は、ESP32の`3V3` pinである | 単一経路であること |
 | 5 | `ACCEL-01`／`ENV-01`限定 | 一覧との目視照合 | 実際の配線を、[sensor-datasheet-notes.md](sensor-datasheet-notes.md)のADXL345の`pin列`とBME280の`pin配列`（`SDI`＝SDA相当、`SCK`＝SCL相当。この行には行単位の出所が無い）へ1本ずつ照らす。`SDA`／`SCL`の4本は`信号inventory`の各行とも照らす | 配線した各pinが表と一致すること。次の2つは未配線ではない。**(a) `SDO`は両方とも`GND`へ配線する**（firmwareのaddress `0x53`／`0x76`の前提）。**(b) ADXL345の`CS`は、I2Cモード選択のためheaderの`VDD`へ配線する**（IC側の`VDD I/O`への直結かは未確認）。**BME280の`CSB`は配線しない**（`J3`のはんだで`VDD`へつながる。状態は同文書の`J3をはんだ付けした（2026-09-07）`節）。`INT1`／`INT2`は、割り込みを使わない段階では両方とも未配線でよい。項目1が拾うのは`VDD`–`GND`間の短絡だけで、未接合や`CSB`以外の隣接pinへの流れは拾わない |
 | 6 | `ACCEL-01`／`ENV-01`限定 | 逆極性・電圧違いpinの確認 | 項目3の確認を、`VCC`を`VDD`／`Vs`に読み替え、上記1・5の結果と照らして行う（信号pinは`SDA`／`SCL`相当を含む）。I2Cの配線を変えたとき（センサの挿し直しを含む）は、`SDA`・`SCL`から5V railと`3V3`への導通も、DT830Bの2000 Ωレンジで読む | すべて一致し、読んだ導通が2 kΩ未満でないこと。**1本でもずれがあれば通電しない** |
 | 7 | `ACCEL-01`／`ENV-01`限定 | 給電経路の重複確認 | 項目4の確認を、`VDD`／`Vs`に読み替えて行う。給電元は、この2点に限りESP32の`3V3` pinである（[#445][issue-445]の2026-09-22承認） | 単一経路であること |
@@ -280,9 +280,9 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 
 **実施者はいずれも人間である。**AIはcommandとchecklistを準備するだけである（[Hardware Safety Policy](../governance/hardware-safety-policy.md#7-人間の監視が必要な操作)）。結果はその試験のIssueへ記録する（この文書には実測値を書かない）。
 
-### MSP2807のlogic IOが3.3Vで動作することを現物で確認した
+### MSP2807のlogic IOの電圧
 
-未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller ICの給電が`VCC`直結かboard上の`U1`経由かが分からないため。
+3.3 Vで動作することの現物での確認は、未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller ICの給電が`VCC`直結かboard上の`U1`経由かが分からないため。
 
 | logic供給node | module側の`VOH`min（`0.8×VDDI`） | ESP32の`VIH`min（0.75×VDD＝2.4255–2.5245 V）との差 |
 |---|---|---|
