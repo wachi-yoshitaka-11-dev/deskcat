@@ -30,7 +30,6 @@
 //!   `bench-servo-calib-18` feature付きbuildが`crate::servo_calib`経由で、servoを呼ぶ（詳細は[`crate::servo`]のdoc参照）。
 //! - **追加LED（`LED-COMM`＝GPIO2、`LED-REACT`＝GPIO5）は`crate::led`が駆動する。**
 //!   表示の規則と点灯試験は、同moduleのdocが持つ。`bringup-led-514`は`bringup-display-13`とも組み合わせられる（pinが重ならない）。
-//!   製品buildの表示を実機で確かめたかは、[README](../README.md)の「現在の状態」が持つ。
 //!
 //! # buildの構成
 //!
@@ -80,7 +79,7 @@
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
 //! 操作」）。
 //!
-//! **Protocol sessionはまだ確立を主張しない。**`boot`の送出と採番は`crate::boot_session`が持つ。
+//! `boot`の送出と採番は`crate::boot_session`が持つ。
 //! Pi→ESP32方向の受信は、main loopから`crate::pi_link::PiLink`へ渡す。
 //!
 //! **Task Watchdog Timer の timeout は ESP-IDF の既定値のままである。**`sdkconfig.defaults` が足した watchdog の項目は
@@ -479,24 +478,16 @@ type BusTouch = IdleTouch;
 /// の`Accelerometer`節`ICの値`表の`I2Cアドレスの選択方式`行）。
 /// **`EXP-015`は、この配線でこのaddress（`0x53`）にDevice ID `0xE5`（期待値と同じ値）の読み出しを得た記録である**
 /// （記録は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>が正本であり、ここへ再掲しない）。
-/// addressは一般値で開始してよい側であり
-/// （[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
-/// `I2C addressの選択`節「addressは一般値で開始してよい側である」（節が無くなる前のhardware-safety-policy.mdの
-/// 対応表に基づく分類。今は同policyの`値の決め方`がaddressを5項目に効かない値に挙げている））、`SDO`配線を決める側（現物作業）がこの値と異なる配線を選ぶ場合は、この
-/// 定数を実際の配線へ合わせて直す。`ENV-01`側も`GND`側を前提にした
-/// （[`ENV_I2C_ADDRESS`]参照）。
+/// `SDO`の配線は[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)の
+/// `I2C addressの選択`節が持つ。この値と異なる配線にする場合は、この定数を実際の配線へ合わせて直す。
 const ACCEL_I2C_ADDRESS: u8 = 0x53;
 
 /// `ENV-01`（BME280）のI2C address。**`SDO`を`GND`へ配線する前提の値である。**
 ///
 /// `SDO`をGNDへ配線すると`0x76`になる
 /// （[`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)
-/// の`Environmental sensor`節の`Address／select pin`行）。module資料の既定でもある
-/// （[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)の
-/// `I2C addressの選択`節「`0x76`はmodule資料が「既定」と記す側である」行）。
-/// [`ACCEL_I2C_ADDRESS`]と同じ根拠（一般値で開始してよい側、`gpio-assignment.md`の
-/// `I2C addressの選択`節「addressは一般値で開始してよい側である」行）で、GND側を
-/// 前提にした。**現物確認まで確定しない点も`ACCEL_I2C_ADDRESS`と同じである。**
+/// の`Environmental sensor`節の`Address／select pin`行）。
+/// `SDO`の配線と、異なる配線にする場合の扱いは[`ACCEL_I2C_ADDRESS`]と同じである。
 const ENV_I2C_ADDRESS: u8 = 0x76;
 
 /// I2C busのbaudrate。Standard-mode（100 kHz）。
@@ -1903,7 +1894,6 @@ struct I2cBringup {
 /// この関数の中で1つだけ作り、両方のdriverへ順に貸す（`crate::accel`・`crate::env`
 /// のmodule docが定める設計）。**どの段階で失敗しても、この関数はpanicしない。**
 ///
-/// **両deviceがI2Cモードでbusに応答する前提は、まだ現物で確定していない。**
 /// ADXL345は`CS` pinを`VDD I/O`へ配線する必要がある（Analog Devices ADXL345 Data
 /// Sheet **Rev. 0**（SparkFunがhostする版、`docs/hardware/sensor-datasheet-notes.md`
 /// の「Rev. 0（Revision 4までの出典）とRev. Gには差がある」の節が「Revision 4までの出典」と記録する版と同一）「I2C mode is enabled if
@@ -1915,15 +1905,13 @@ struct I2cBringup {
 /// 裏面はんだジャンパ2箇所は開放だが何を選ぶ設定かboard資料が無く不明
 /// （[`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)
 /// の`module boardの値（秋月 M-06724）`の表の`実装されているinterface（jumper設定）`行「TBD」）。BME280側の`J3`（`CSB`→`VDD`）は
-/// **はんだ付けされた**（実施日・状態・根拠の水準は
+/// **はんだ付けされた**（実施日、状態、導通の測定値が無いことは
 /// [`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)の
 /// `jumper（AE-BME280）`節が正であり、ここへ再掲しない。実施の記録は
-/// <https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-014`）。**ただしこの記述を書いたAIセッションは閉を確認しておらず、
-/// 測定値も無い。**
+/// <https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-014`）。
 /// **したがってこの関数の読み出しが失敗（`Err`）しても、原因をdriverやbus配線に限らない。**
-/// 上に挙げた`CS`の配線要求が満たされていない場合がありうる。`J3`についても、はんだ付け済みという記述は
-/// ユーザーの申告であって測定で確かめられておらず、**付いていない場合と、付いていても
-/// 品質に問題がある場合の両方が残る。**
+/// 上に挙げた`CS`の配線要求が満たされていない場合と、
+/// `J3`のはんだの品質に問題がある場合がありうる。
 ///
 /// 生byteの解釈は、この前提込みでlogを読む人間の判断とする。
 ///
