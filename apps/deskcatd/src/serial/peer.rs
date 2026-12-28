@@ -216,6 +216,8 @@ pub struct PeerSession {
     /// `outstanding`と分けるのは、[`Self::poll_outstanding`]の再送の対象にしないためである
     /// （[`OutstandingKind::Hello`]のdoc参照）。
     pending_hello: Option<u32>,
+    /// ESP32の起動の理由を、もう知らせたか（[`Self::first_reset_reason_report`]）。
+    is_reset_reason_reported: bool,
     counters: PeerCounters,
 }
 
@@ -235,6 +237,7 @@ impl PeerSession {
             status_sync_pending: false,
             status_awaited: false,
             pending_hello: None,
+            is_reset_reason_reported: false,
             counters: PeerCounters::default(),
         }
     }
@@ -542,6 +545,13 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
+    /// ESP32の起動の理由を、このprocessで初めて知らせるところなら`true`を1回だけ返す。
+    ///
+    /// 起動の理由は、同じ`sid`の間は変わらない。`status`は繰り返し届くので、logは最初の1回だけにする。
+    pub const fn first_reset_reason_report(&mut self) -> bool {
+        !core::mem::replace(&mut self.is_reset_reason_reported, true)
+    }
+
     /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）を
     /// 受けてよいかを判定する。
     ///
@@ -750,6 +760,13 @@ mod tests {
             peer.accept_status(99_999, status),
             Err(PeerRejection::Esp32SidChanged)
         );
+    }
+
+    #[test]
+    fn the_reset_reason_is_reported_only_once() {
+        let mut peer = PeerSession::new();
+        assert!(peer.first_reset_reason_report());
+        assert!(!peer.first_reset_reason_report());
     }
 
     fn sample_status() -> Status {
