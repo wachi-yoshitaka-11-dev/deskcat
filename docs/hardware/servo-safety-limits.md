@@ -121,7 +121,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 
 | TBD | 内容 | 解決しないと起きること |
 |---|---|---|
-| `HW-TBD-007` | Piの供給電圧（Raspberry Piの5.1 Vと`M-12001`の5 Vの差） | この差がPiの使い方の内かが決まらないまま駆動し、brownoutとESP32のresetを招く |
+| `HW-TBD-007` | Piの供給電圧（Raspberry Piの5.1 Vと`M-12001`の5 Vの差）。servoが動く間は未解決（#809） | この差がPiの使い方の内かが決まらないまま駆動し、brownoutとESP32のresetを招く |
 | `HW-TBD-009` | backfeed review | サーボ側からESP32へ電流が回り込む経路を検出できない |
 | `HW-TBD-010` | 機械的可動域とneutral | calibration済みの最小・neutral・最大位置が無いまま駆動し、機械端へ衝突する |
 | `HW-TBD-011` | 速度／加速度制限 | 最大角速度・角加速度が未定のまま駆動する |
