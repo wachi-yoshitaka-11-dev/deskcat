@@ -127,7 +127,8 @@ opt-level = "z"
 # `Sg90`と`safety`の`Limiter`を1つずつ所有する`crate::servo::LimitedServo`だけである（成立の条件は`src/servo.rs`のmodule doc）。
 # LCD・SPI・I2Cを知らず、hostでtestできる。
 deskcat-core = { path = "../../crates/deskcat-core" }
-# `unsafe`を1か所だけ持つcrate。このcrate（firmware）の`forbid(unsafe_code)`を保つために分ける。
+# `unsafe`を1か所ずつ持つ2つのcrate。このcrate（firmware）の`forbid(unsafe_code)`を保つために分ける。
+deskcat-pulled-adc = { path = "src/pulled_adc" }
 deskcat-switched-high = { path = "src/switched_high" }
 log = "0.4"
 # health snapshotを`deskcat_core::protocol`の`Status`と同じ形へserializeするために使う。
