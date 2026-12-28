@@ -4,7 +4,7 @@
 |---|---|
 | 含むもの・含まないもの、wire仕様の正本、暫定値 | [`mod.rs`](mod.rs)のmodule doc |
 | 実deviceのbackend（errorの正規化、portの排他、openの失敗の扱い、`HUPCL`） | [`device.rs`](device.rs) |
-| 設定の型、既定値を持たない理由、`config`へ移す前提 | [`config.rs`](config.rs) |
+| 設定の型、既定値を持たない理由 | [`config.rs`](config.rs) |
 | `id`の採番と上限 | [`ids.rs`](ids.rs) |
 | `serial2`の選定 | [`Cargo.toml`](../../Cargo.toml)のcomment |
 

@@ -1,6 +1,6 @@
 //! 実serial portへ繋いでlinkを確かめる実行体。
 //!
-//! `SerialDevice`を開き、`Session`のpumpを回し、切断したら停止する。openの失敗だけは方針の範囲で再試行する。
+//! `SerialDevice`を開き、`Session`のpumpを回し、openの失敗か切断で停止する。
 //! **`serial`はloopを持たない**（`Session`はtransportを所有せず、pumpの引数で受け取る）
 //! ため、その呼び出し側をここに1つ置く。Pi実機での確認は、これを走らせる。
 //!
@@ -60,8 +60,7 @@
 //! [EXP-029]でopenと往復を観察した。baudの正本は仕様の「Transport」である。
 //! **確認していない値を既定として固定しない。**渡した値は記録にそのまま残る。
 //!
-//! `--seconds`を省くと、linkが切れるか、openの再試行が上限に達するまで走り続ける。どちらも失敗の終了code（1）で終わる。
-//! portを一度も開けないまま`--seconds`に達した場合も失敗（1）である。
+//! `--seconds`は1以上で、省くとlinkが切れるまで走り続ける。linkが切れたときと、portを開けなかったときは、失敗の終了code（1）で終わる。
 //! openでportのlockに当たったとき（`deskcatd`など、別の実行体がportを使っている）は75で終わる。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
@@ -168,11 +167,13 @@ fn parse_args() -> Result<Parsed, String> {
                 );
             }
             "--seconds" => {
-                seconds = Some(
-                    value()?
-                        .parse::<u64>()
-                        .map_err(|e| format!("--secondsが数値でない: {e}"))?,
-                );
+                let n = value()?
+                    .parse::<u64>()
+                    .map_err(|e| format!("--secondsが数値でない: {e}"))?;
+                if n == 0 {
+                    return Err("--secondsは1以上である（省けばlinkが切れるまで走る）".to_owned());
+                }
+                seconds = Some(n);
             }
             "--ping-count" => {
                 let n = value()?
