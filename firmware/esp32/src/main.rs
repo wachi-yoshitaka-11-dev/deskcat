@@ -48,7 +48,7 @@
 //! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDは描かず点けず、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`を出力で、`LCD-MISO`を内部pull-downでLowに保つ（`hold_lcd_lines_low`）。ADXL345へ設定を書かない | I2Cだけの単体bring-up |
 //! | `bringup-display-13` | LCDの初期化、backlightの点灯、単色fillと四隅pattern | 表情とtapは有効にしない。描画の間のPi linkの受信とheartbeatは`crate::display_test`のmodule docを参照 |
 //! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`crate::bus_lines`がHighに保ち、touchを読まず、`head_touched`を送らず、首を動かさず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`はこのfeatureを製品経路のcfgから外さない。併用は`link-gap-20`・`led-no-touch-514`以外を`compile_error!`で止める |
-//! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す。表示は製品buildと同じ | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める |
+//! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す。表示は製品buildと同じ | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める。`hello`から始める今の版は実機で確かめていない |
 //! | `bringup-led-514` | 追加LED（GPIO2／GPIO5）の点灯試験（赤→白→両方）と、その後の白の表示（`crate::led`）。製品buildにある赤の`happy`点灯も同じ経路を持つ。このfeatureだけのbuildは表情を持たないため`set_expression`を受理せず、赤は点灯試験の区間だけ点く。`face-21`と組み合わせたbuildは`happy`を受理し、赤を1秒点ける（この併用は`compile_error!`で止めていない） | 表情とtapは有効にしない。`bringup-display-13`とも組み合わせられる |
 //! | `face-21` | LCDの初期化とbacklightの点灯を保ち、`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く（`crate::face`） | `bringup-display-13`とも組み合わせられる。**表情を持たない試験buildは`set_expression`を`hardware_unavailable`で拒否する** |
 //! | `tap-21` | ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読み、`hello`でPi sessionが確立した後に`tapped`を送る（`crate::tap`）。ADXL345のDevice IDが`0xE5`のときだけ設定を書き、I2Cのdriverを持ち続ける（一致しなければ何も書かず、driverを手放す） | INT線は使わない（配線は要らない）。`face-21`・`bringup-display-13`とも組み合わせられる。**製品の経路を外す試験buildのうち`tap-21`を持たないものは、ADXL345へ書き込まず、Device IDを読むだけである**（製品の経路のbuild〔既定、`no-touch-487`、`link-gap-20`、`debug-motion-19`〕は`tap-21`と同じく書く） |
@@ -121,7 +121,7 @@
     allow(dead_code, unused_imports)
 )]
 
-// 併用できないfeatureの組を止める（組の一覧と理由は、module doc「buildの構成」節の表が持つ）。
+// 併用できないfeatureの組を止める（組の一覧は、module doc「buildの構成」節の表が持つ）。
 // 次の3つは、製品経路（`build.rs`の`deskcat_product_mode`）を外すfeatureと併用しない。
 #[cfg(all(
     any(

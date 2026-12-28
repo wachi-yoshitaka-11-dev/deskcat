@@ -5,7 +5,7 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(deskcat_product_mode)");
     println!("cargo:rustc-check-cfg=cfg(deskcat_reads_touch)");
     println!("cargo:rustc-check-cfg=cfg(deskcat_product_led)");
-    // `no-touch-487`・`link-gap-20`・`led-no-touch-514`・`debug-motion-19`だけは製品経路を外さない（`Cargo.toml`の注記）。
+    // `no-touch-487`・`link-gap-20`・`led-no-touch-514`・`debug-motion-19`だけは製品経路を外さない（`src/main.rs`のmodule doc「buildの構成」）。
     // `link-gap-20`は受信の間隔をlogへ出すだけで、製品buildと同じ負荷の下で測るためである。
     // `debug-motion-19`は、画面に触れている間は首を動かさない守りを、製品buildと同じに働かせるためである。
     let test_mode = std::env::vars_os().any(|(name, _)| {
@@ -26,7 +26,7 @@ fn main() {
             println!("cargo:rustc-cfg=deskcat_reads_touch");
             println!("cargo:rustc-cfg=deskcat_product_led");
         } else if std::env::var_os("CARGO_FEATURE_LED_NO_TOUCH_514").is_some() {
-            // `led-no-touch-514`は、touchを読まない製品buildにLEDだけを戻す（`Cargo.toml`の注記）。
+            // `led-no-touch-514`は、touchを読まない製品buildにLEDだけを戻す（`src/main.rs`のmodule doc「buildの構成」）。
             println!("cargo:rustc-cfg=deskcat_product_led");
         }
     }

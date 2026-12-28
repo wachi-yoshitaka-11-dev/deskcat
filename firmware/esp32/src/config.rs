@@ -43,7 +43,7 @@ pub const I2C_TRANSACTION_TIMEOUT_MS: u64 = 100;
 /// `DISP-01`のbring-upで、単色fillの各色と向きのpatternを表示したまま保つ時間（milliseconds）。
 ///
 /// 人が写真を撮るための待ちである。**一般値で、安全要件の5項目には効かない。**backlightの点灯時間は延びるが、流れる電流は変わらない。
-/// 5色とpatternの合計でこの値の6倍と、描画の時間だけ、`run_i2c_bringup`のlogが遅れて出る。
+/// 5色とpatternの合計でこの値の6倍と、描画の時間と、描画の段ごとの待ち（1段で最大1 tick＝10 ms、約100段）だけ、`run_i2c_bringup`のlogが遅れて出る（計算で、実測ではない）。
 #[cfg(feature = "bringup-display-13")]
 pub const DISPLAY_HOLD_MS: u32 = 3_000;
 
