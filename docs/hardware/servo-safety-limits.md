@@ -176,7 +176,7 @@ error codeの返却は報告であって停止ではない。両方を行う。
 
 | TBD | この駆動での扱い |
 |---|---|
-| `HW-TBD-007`（電源とpower budget） | 項目6の(a)の構成で電源を分け、servoの電流でESP32の電源が落ちる経路を作らない |
+| `HW-TBD-007`（Piの供給電圧） | 項目6の(a)の構成で電源を分け、servoの電流でESP32の電源が落ちる経路を作らない |
 | `HW-TBD-009`（backfeed） | 解決しない。servoとESP32が共有するのは信号線とGNDだけである。**残余risk：**servoの内部回路図が非公開のため、机上reviewで排除できない。電源を分けた構成は、片方だけ電源が落ちる状況をむしろ生みうる。遮断する対策は無く、人間の監視だけに委ねる |
 | `HW-TBD-010`／`HW-TBD-011`（可動域、速度・加速度） | この駆動が測る対象である。値が決まるまでは、狭い仮の制限で駆動する（そのbuildに書く仮の制限） |
 | `HW-TBD-035`（servoへ入れてよい電圧） | [#936][issue-936]で決めた（`M-12001`から給電して使う）。**段1（`PSU-BENCH-01`）では、入れる電圧は小節の4が持つ**（回ごとの承認が置く値で、上限は5 V） |
@@ -261,6 +261,8 @@ PWMをdisableにしたときに首が落下したり予期せず動いたりす�
 | 選択したfail-safe sequence | TBD | HW-TBD-018 |
 | Recovery／reconnect動作 | TBD | HW-TBD-018（復帰時に受理するcommandは PROTO-TBD-013） |
 | Stale command rejection | TBD | PROTO-TBD-013 |
+
+再接続後に古いrelative-motion commandを再実行してはならない。
 
 ## 緊急停止
 
