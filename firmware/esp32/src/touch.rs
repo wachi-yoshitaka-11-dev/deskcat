@@ -522,7 +522,7 @@ impl IdleTouch {
 /// 呼び出し側はそれを `head_touched` の `duration_ms` として送る（`docs/protocol/esp32-pi-protocol.md`の「`head_touched`」）。`Stroke` は 1 回の接触につき
 /// 1 回しか出ないので、送るのも接触 1 回につき 1 回である（転送の失敗で接触の状態を捨てると、その後は別の接触として数えるので、
 /// 指を置いたままの 1 回の操作で 2 回送りうる）。session が無いときの `Stroke` は送らずに捨て、件数を数える。
-/// UART0 の log に raw は出さない。
+/// UART0 の log に全部の raw は出さない。触れ始めの `x`・`y`・`Z1` だけを出す（`touch_event kind=pressed`）。
 #[cfg_attr(
     any(feature = "touch-sample-14", feature = "touch-lcd-14"),
     allow(dead_code)

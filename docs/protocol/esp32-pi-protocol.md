@@ -24,7 +24,7 @@ Protocol channelから送信するすべてのbyteは、有効にframe化され�
 
 **Pi linkはUART0を使わない**（[#487](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/487)）。UART0の使い道は[GPIO Assignment](../hardware/gpio-assignment.md#信号inventory)の`信号inventory`が持つ。
 
-例外（ESP32→Pi方向）：UART1のdriverの初期化時のglitchを、Piが不正なbyteとして受けうる。resetからdriverの初期化までの区間（ROM／2nd-stage bootloader）にGPIO13へ出力が向くか、panic handlerの出力がUART1へ出るかは、確かめていない。
+例外（ESP32→Pi方向）：UART1のdriverの初期化時のglitchを、Piが不正なbyteとして受けうる。resetからfirmwareの設定までの区間（ROM／2nd-stage bootloader）にGPIO13へ出力が向くか、panic handlerの出力がUART1へ出るかは、確かめていない。
 
 受信側は、化けたbyte列の後、改行境界で再同期する。改行を含まない不正byte列は後続frameの先頭（最初の`boot`行を含む）へ連結し、その行は壊れた行として捨てられる。**どちらも実機では未検証である。**
 
@@ -114,7 +114,7 @@ Pi sessionの確立（§5.1）より前のeventは捨てる（`environment`だ�
 
 ### 4.1 `boot`
 
-ESP32は、Protocol taskの準備完了後に、起動ごとに1回だけ送信する。
+ESP32は、Piの送信線がHighで落ち着くと、起動ごとに1回だけ送る。
 
 payloadはすべて必須のstringである：`firmware`（version／build identity）、`board`（board-configuration ID）、`reset_reason`（machine-readableなreset reason）。Secretまたは生のenvironment dataを公開しない。
 

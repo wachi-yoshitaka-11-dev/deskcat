@@ -113,14 +113,12 @@
 //! 超えないことも示していない。**超えれば、製品 build は panic して reset する（その回数は `reset_reason` の `task_watchdog` で数えられる）。
 //! 実機で観測する項目は、製品 build を動かす窓で、`reset_reason=task_watchdog` が0件であることである（`max_read_gap_ms` は read の待ちを含まず、feed の間隔そのものではない）。
 //!
-//! heartbeat loop は
-//! [`FreeRtos::delay_ms`] で待つ。同 API は
+//! main loop は`PiPort::read`で待ち、dataを返した周は[`FreeRtos::delay_ms`]で譲る。同 API は
 //! 「Delays bigger than `1000 /` `TICK_RATE_HZ` milliseconds … used in a loop would
 //! starve the FreeRTOS IDLE tasks as they are low prio tasks and hence the IDLE task's
 //! watchdog could trigger. **This delayer avoids that by yielding to the OS during the
 //! delay.**」と doc に明記しており、これが「logging が watchdog の進行を block しない」
-//! 根拠である。Pi linkを持つbuildは、[`FreeRtos::delay_ms`]の代わりに`UartDriver::read`の
-//! timeoutで待つ（main loop参照）。どちらもbusy wait をしないよう、待ち時間は必ず 1 ms 以上へ
+//! 根拠である。どちらもbusy wait をしないよう、待ち時間は必ず 1 ms 以上へ
 //! 丸める（IDLE taskへ時間が回る条件とあわせて、main loopのcomment参照）。LCDのbring-up（`bringup-display-13`
 //! feature付きbuild）は描画を1段ずつ進め、段と段の間でmain loopへ戻る（`crate::display_test`）。
 //!
@@ -1228,7 +1226,7 @@ fn main() {
             }
         }
 
-        // sleepの代わりに`UartDriver::read`へ残り時間をtimeoutとして渡す。data到着があれば
+        // sleepの代わりに`PiPort::read`へ残り時間をtimeoutとして渡す。data到着があれば
         // timeoutいっぱいまで待たず即座に戻る（`config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`の
         // doc「容量の根拠」参照）ため、busy-waitにならずcommandへの反応latencyも下がる。
         //
@@ -1344,7 +1342,7 @@ const _: () = {
 ///
 /// **ここで数えた回数は、起きた回数の下限である。**ESP-IDFのUART driverは、event queueが
 /// 満杯の間に起きたeventを捨てる（ESP-IDF v5.5.3 `esp_driver_uart/src/uart.c`の`UART event queue full`）。main loopが
-/// 長く戻らない間（LCDの1段、NVSの書き込み、長いlog）にqueueが`UART_DATA`で埋まると、その後の
+/// 長く戻らない間（LCDの1段、長いlog）にqueueが`UART_DATA`で埋まると、その後の
 /// 溢れのeventは数えられない。**0件でも、溢れなかったことの証明にはならない。**
 ///
 /// **ring bufferが満杯になったとき、ESP-IDFのdriverは受信のinterruptを止め、`read`で空きが
