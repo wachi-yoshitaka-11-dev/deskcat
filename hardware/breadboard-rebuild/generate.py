@@ -855,7 +855,7 @@ def build_svg():
         'font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">',
         f'<rect width="{SVG_W}" height="{SVG_H}" fill="#fff"/>',
         '<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512）</text>',
-        '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py。hardware/breadboard/layout.svg はこの図と同じ内容。</text>',
+        '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py</text>',
     ]
     for b in BOARDS:
         draw_board(out, b)

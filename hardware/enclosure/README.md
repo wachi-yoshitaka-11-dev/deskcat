@@ -177,7 +177,7 @@ LCD の束の留め位置と太さ（`LCD_TIE_HEAD_Y`、`LCD_TIE_SLIT_X`、`LCD_
    押さえの部品は [`misc/`](misc/README.md) にある。
    **差し替えは通電していないときに行い、向き（アノードとカソード）を
    [wiring-table.md](../breadboard-rebuild/wiring-table.md) の LED の表で確かめてから**行う。
-   ブレッドボードの配線図（`hardware/breadboard/`）へ反映するかは、作業リストの4の PR で決める
+   ブレッドボードの配線図（`hardware/breadboard-rebuild/`）へ反映するかは、作業リストの4の PR で決める
 5. B3 を床に寝かせた向きと、ENV-01 の位置。ENV-01 の本体が、床の左の吸う穴（本体の前の縁のすぐ前）の近くに来るかを見る。
    **B3 と ENV-01 の差し替えは、通電していないときに行う**
 6. 床の吸う穴の限界（`params.scad` の通気の節）。

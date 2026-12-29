@@ -218,7 +218,6 @@ REVIEW_TARGET_PREFIXES = (
     ".claude/agents/",
     "hardware/kicad/",
     "hardware/overview/",
-    "hardware/breadboard/",
     "hardware/breadboard-rebuild/",
     "hardware/power-board/",
     "hardware/enclosure/",
@@ -246,6 +245,7 @@ REVIEW_TARGET_FILES = (
 REVIEW_TARGET_MOVED = (
     "hardware/DeskCat.pretty/",
     "hardware/universal-board/",
+    "hardware/breadboard/",
     "hardware/deskcat.kicad_pcb",
     "hardware/deskcat.kicad_sch",
     "hardware/deskcat.kicad_pro",

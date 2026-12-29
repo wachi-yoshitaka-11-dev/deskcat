@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1930 1600" font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">
 <rect width="1930" height="1600" fill="#fff"/>
 <text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512）</text>
-<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py。hardware/breadboard/layout.svg はこの図と同じ内容。</text>
+<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py</text>
 <rect x="290" y="560" width="718" height="464" rx="10" fill="#f4f4f0" stroke="#888"/>
 <text x="290" y="1046" font-size="17" font-weight="bold">B1 主板 EIC-3901（6穴版）</text>
 <text x="330" y="590" text-anchor="middle" font-size="10" fill="#666">1</text>
