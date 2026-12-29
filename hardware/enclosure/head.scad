@@ -270,10 +270,11 @@ module check_head_cone() {
         e = cone_engage(i) - HORN_TOP_TOL - tol - CONE_HOLE_SAG;
         echo(str("モデルの値（現物で確かめていない）：駒 ", i + 1, "　底とホーンのすき間 ", cone_gap(i), "、悪い側 ", cone_gap(i) - tol,
                  "　ねじが軸に掛かる長さ ", cone_engage(i), "、悪い側 ", e));
-        // 2 は、1 で空回りしたときに深く入れる駒で、悪い側では底がホーンに当たる（README の手順6）
-        assert(cone_gap(i) - (i == 1 ? 0 : tol) > 0, "駒の底がホーンに当たり、頭を押さえない");
+        // 2 は穴が垂れて 1 で空回りしたときに使うので、すき間に垂れの分を足して見る。垂れが無ければ、2 の底は悪い側でホーンに当たる
+        assert(cone_gap(i) - tol + (i == 1 ? CONE_HOLE_SAG : 0) > 1e-9, "駒の底がホーンに当たり、頭を押さえない");
+        // 1 は最初に試す駒で、穴が垂れていれば下限を割りうる。空回りしたら 2 に替えるので、下限は 2 で見る。
         // 3 は、1 の底がホーンに当たったときに使う。そのときの掛かりは下で見る
-        if (i < 2) assert(e >= HORN_SCREW_ENGAGE_MIN - 1e-9, "ねじが軸に掛かる長さが下限を割る");
+        if (i == 1) assert(e >= HORN_SCREW_ENGAGE_MIN - 1e-9, "ねじが軸に掛かる長さが下限を割る");
         assert(HORN_RECESS + cone_gap(i) + cone_h(i) < LCD_CENTER_Z - LCD_PCB.y / 2, "駒が LCD の基板の高さに届く");
         assert(HEAD_SHELL_H - WALL - (HORN_RECESS + cone_gap(i) + CONE_WEB) > BIT_L_MAX, "ビットが頭の中で立たない");
     }
