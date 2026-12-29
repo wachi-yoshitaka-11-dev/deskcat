@@ -152,7 +152,9 @@ pub const HELLO_RETRY_LIMIT: u32 = 3;
 pub const PING_INTERVAL_MS: Option<NonZeroU64> = NonZeroU64::new(1_000);
 
 /// 終了コード: sessionをやり直すための再起動を求める（`EX_TEMPFAIL`）。
-pub const EXIT_SESSION_REDO: u8 = 75;
+///
+/// `deskcatd`はportのlockの失敗もこのcodeで終えるので、診断の実行体の終了codeと同じ定数を使う。
+pub const EXIT_SESSION_REDO: u8 = crate::serial::PORT_LOCKED_EXIT;
 
 /// 終了コード: 再起動で直るとは限らない失敗。
 pub const EXIT_FATAL: u8 = 1;

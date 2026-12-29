@@ -177,7 +177,7 @@ fn main() -> ExitCode {
 /// stderrへ出すlogger。journaldがstderrを拾う。
 ///
 /// **libraryは`log` facadeだけに依存し、実装の選択は呼び出し側に残す**（`Cargo.toml`の方針）。
-/// 依存を増やさないため、`examples/serial_link.rs`と同じ形で自前で書く。
+/// 依存を増やさないため、`examples/common/mod.rs`と同じ形で自前で書く。
 mod logger {
     use std::io::Write as _;
     use std::sync::atomic::{AtomicU64, Ordering};
