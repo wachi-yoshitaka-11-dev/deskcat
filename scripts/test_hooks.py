@@ -58,7 +58,10 @@ sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
 
 import gh_metadata_guard as guard  # noqa: E402
 import coderabbit_gate  # noqa: E402
+import git_hook_bypass_guard  # noqa: E402
+import publication_guard_hook  # noqa: E402
 import top_checkout_guard  # noqa: E402
+import worktree_guard  # noqa: E402
 
 
 
@@ -5450,6 +5453,74 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                         "gh issue close 5 --comment='GH_REPO=c/d の説明'", "gh pr merge 5 --squash --subject 'GH_REPO= の話' -b GH_REPO"):
             with self.subTest(command=command):
                 self.assertIsNone(command_line.gh_repo_variable_reason(command, heads))
+
+    def test_a_program_in_braces_is_denied(self):
+        for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+            with self.subTest(script=Path(script).name):
+                output = _invoke(script, "{gh,pr} merge 5")[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("ので止める", _reason(output))
+        for command in ("gh pr list --json number --jq '.[] | {gh, pr}'", "echo '{gh,pr} x'; gh pr list", "cp a{,b} && gh pr list"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.unreadable_command_reason(command))
+
+    def test_a_plain_command_is_required_when_the_counts_differ(self):
+        """hook の読めた呼び出しと数が合わない command は、確認の画面を出さずに止める。"""
+        for script, command in (
+                (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-veri origin a"), (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-verif"),
+                (PUBLICATION_GUARD, f'x="$({" " * 250}gh pr create --title t --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, f'x="$({" " * 250}gh pr view 5 | tail -1) $(gh pr create --title "a b" --body-file /tmp/a.md)"'),
+                (GIT_HOOK_BYPASS_GUARD, 'echo --no-"veri"; timeout 9 git push --no-verify'),
+                (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-verify"), (GIT_HOOK_BYPASS_GUARD, "git commit -m $(a | b) --no-verify"),
+                (WORKTREE_GUARD, "timeout 9 git reset -q --hard"), (WORKTREE_GUARD, "git -C $(a | b) reset --hard"),
+                (WORKTREE_GUARD, "timeout 9 git restore a.txt"), (WORKTREE_GUARD, "x=$(git checkout -- a.txt)"),
+                (PUBLICATION_GUARD, "timeout 9 gh issue comment 5 --body-file /tmp/a.md"),
+                (PUBLICATION_GUARD, "gh pr edit 5 --add-label ${x:-a | b} --body-file /tmp/a.md"),
+                (PUBLICATION_GUARD, 'x="$(gh pr create --title t --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, 'x="$(gh pr create --title "a b" --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, 'x="$(gh pr create --title "fix(a): b" --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, "x=$(gh pr create --title t --body-file /tmp/a.md | tail -1)"),
+                (WORKTREE_GUARD, "echo 'git reset --hard' ; timeout 9 git reset --hard"),
+                (GH_GUARD, "timeout 9 gh issue close 5"),
+                (GH_GUARD, "timeout 9 gh project item-edit --id a --single-select-option-id 98236657")):
+            with self.subTest(script=Path(script).name, command=command):
+                output = _invoke(script, command)[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("単独の command に", _reason(output))
+
+    def test_long_quoted_text_is_read_in_time(self):
+        for unit in ("$(", "$(a ", "$( gh"):
+            with self.subTest(unit=unit):
+                started = time.monotonic()
+                publication_guard_hook._quoted_post_reason('"' + unit * (80000 // len(unit)) + '"')
+                self.assertLess(time.monotonic() - started, 1)
+
+    def test_plain_commands_match_the_counts(self):
+        """単独で書いた command と、文の中の字は止めない。"""
+        for command in ("git commit --no-verify", "cd x && git push --no-verify", "git reset --hard", "(cd x && git reset --hard)",
+                        "git reset --hard && git clean -fd", "git -C '/a b' restore 'c d'", "if git restore a; then echo b; fi",
+                        "git checkout -- a", "git checkout .", "timeout 9 git restore --staged a", "timeout 9 git clean -n", "timeout 9 git status",
+                        "echo 'git reset --hard' > a.txt", "cat > a.md <<'EOF'\ngit reset --hard\nEOF\ngit status",
+                        "git log --grep 'reset --hard'", "echo git reset --hard; echo git push --no-verify", "printf git restore a", "timeout 9 git push origin a",
+                        "timeout 9 git restore  --staged a", "timeout 9 git clean \\\n  -n", "git log -3; grep -n -- --no-verify a.py",
+                        "git status; python3 a.py reset --hard"):
+            for pattern in (git_hook_bypass_guard._NO_VERIFY, worktree_guard._DISCARD):
+                with self.subTest(command=command, pattern=pattern.pattern[:20]):
+                    self.assertIsNone(command_line.plain_command_reason(command, "git", pattern))
+        for command in ("gh pr edit 5 --body-file /tmp/a.md", "gh pr edit 5 --body-file='/a b/c.md' 2>&1 | tail -1",
+                        "for n in 5 6; do gh issue comment $n --body-file \\\n '/a b.md'; done", "gh issue close 5; gh issue close 6",
+                        "echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", "gh pr create --help | grep -- --body-file",
+                        "gh issue comment 5 --body '`gh issue close 5` を --body-file x で'", "timeout 9 gh issue view 5",
+                        "gh -R a/b issue close 5", "gh project field-list 5 | grep 98236657",
+                        "python3 x.py --body-file a.md; gh pr view 5"):
+            for pattern in (publication_guard_hook._BODY_FILE, guard._CLOSE_OR_DONE):
+                with self.subTest(command=command, pattern=pattern.pattern[:20]):
+                    self.assertIsNone(command_line.plain_command_reason(command, "gh", pattern))
+        for command in ("echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", 'x="$(gh pr view 5)"; gh pr edit 5 --body-file /tmp/a.md',
+                        "echo 'a `gh pr edit 5 --body-file x`'", 'x="$(gh pr view 5) a"; gh pr edit 5 --body-file /tmp/a.md',
+                        "git commit -m \"$(cat <<'EOF'\n`gh pr edit 5 --body-file x` の話\nEOF\n)\""):
+            with self.subTest(command=command):
+                self.assertIsNone(publication_guard_hook._quoted_post_reason(command))
 
     def test_doubtful_separators_are_denied(self):
         for word in ("!", "{", "}", "'!'", "'|'", '"&&"', "';'", "'('", r"\;", r"\|", '""\\&'):

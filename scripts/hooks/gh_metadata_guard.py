@@ -31,8 +31,8 @@ mergeもしない。metadataを要求しても誤検知しか生まない。
 `gh pr merge`はとりわけ効く。`--subject`と`--body-file`の
 明示をCONTRIBUTINGが要求しているので、**拒否すると、そのoption名を`--help`で確認できない。**
 
-**どの検査も、値の位置の`--help`／`-h`では抜けない**（mergeの3・5・7は#867）。
-`-`で始まる語の直後の`--help`／`-h`をhelpと見なさない。**本当にhelpを求めても、
+**`-`で始まる語の直後の`--help`／`-h`は、helpと見なさない**（mergeの3・5・7は#867）。
+ほかに、読み切れない形がある。**本当にhelpを求めても、
 `gh pr merge 7 --squash --help`はわざと止める**（optionの名前は`gh pr merge --help`で調べる）。
 
 **判定は字句だけで行う。**意味は判定しない。検査するのは`command_line.invocations`が拾った`gh`の
@@ -125,6 +125,10 @@ ITEM_EDIT_SUBCOMMAND = ("project", "item-edit")
 # boardの`Status`fieldの`Done`のoption id（2026-11-02に`gh project field-list 5`で実測した値）。
 # **boardを作り直すと変わり、検査は素通りになる。**`Done`への変更だけを見る。
 STATUS_DONE_OPTION_ID = "98236657"
+# Issue の close と、`Status`を`Done`にする書き方。
+_CLOSE_OR_DONE = re.compile(
+    r"(?<![\w.-])gh\s+(?:(?:-R|--repo)[\s=]\s*\S+\s+)?issue\s+close(?![\w-])"
+    rf"""|--single-select-option-id(?:=|\s+)["']?{STATUS_DONE_OPTION_ID}""")
 
 # 上の検査する組をすべて。subcommandを読み違えて検査が抜ける形を見つけるのに使う。
 # 別名（`gh pr new` など）の表と、隠れた組を探す判定は `command_line` が持つ。
@@ -309,8 +313,7 @@ MERGE_VALUE_OPTIONS = (
 # **この逃げ道は`DESKCAT_SKIP_GH_GUARD=1 gh ...`という形では効かない。**hookは対象
 # commandとは別のprocessとして起動されるため、command行頭の代入はhookのenvironmentへ
 # 届かない（2026-08-28に`gh issue create --help`で実測。拒否された）。効かせるには
-# hookのprocessが継ぐenvironmentへ入れる必要がある。**診断文はCONTRIBUTINGの記述に
-# 合わせてあり、記述側の扱いは別途判断する。**
+# hookのprocessが継ぐenvironmentへ入れる必要がある。診断文では案内しない。
 
 
 def _deny(reason):
@@ -619,7 +622,6 @@ def _check_body_sections(subcommand, args, moved=None):
             f"`gh {' '.join(subcommand)}`の本文（{source}）を確認できない。{hint}"
             " templateの節が揃っているか判定できないため、確認できる形で本文を渡す。"
             " `--body-file`にfileのpathを渡すと判定できる。"
-            f" 意図して確認させない場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
         )
     expected, error = _expected_template(subcommand, args)
     if expected is None:
@@ -634,7 +636,6 @@ def _check_body_sections(subcommand, args, moved=None):
             " `--body`はtemplateを丸ごと迂回できる経路であり、欠けた節は記載漏れとして"
             " 残る。欠けている節を本文へ足すか、templateを埋めたfileを用意して"
             " `--body-file`で渡す。"
-            f" 意図して外す場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
         )
 
 
@@ -663,7 +664,6 @@ def _check_project(subcommand, args):
         "（CONTRIBUTINGの「起票時に設定する項目」）。"
         " #204／#205／#206は3件とも作成時に入っておらず後から追加している。"
         " 注意ではなく、作成の一部として強制している。"
-        f" 意図してboardへ入れない場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
     )
 
 
@@ -684,7 +684,6 @@ def _check_base(args):
         " 日常のPull Requestのbaseは`develop`であり、`main`は昇格と`hotfix/`でだけ使う"
         "（CONTRIBUTINGの「Branches」）。"
         " **どちらが正しいかはhookは判定しない。明示することだけを求めている。**"
-        f" 意図して既定へ委ねる場合は{SKIP_ENV}=1を付けて実行し、理由を残す。"
     )
 
 
@@ -1679,6 +1678,9 @@ def _main():
                 or command_line.gh_repo_variable_reason(command, heads))
     if repeated:
         _deny(repeated)
+    reason = None if skip else command_line.plain_command_reason(command, "gh", _CLOSE_OR_DONE)
+    if reason:
+        _deny(reason)
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
     # （`"g"h pr merge`も bash は gh として実行する）。
     for call in command_line.invocations(command, "gh"):

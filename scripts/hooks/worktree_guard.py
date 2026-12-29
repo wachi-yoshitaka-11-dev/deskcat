@@ -132,6 +132,12 @@ GIT_VARIABLE = re.compile(r"(?<!\w)GIT_\w+\+?=")
 # `_plan`が見るsubcommand。
 CHECKED_SUBCOMMANDS = ("reset", "clean", "switch", "checkout", "restore")
 
+# 未commitの変更を捨てうる書き方。字数の上限は、長い文で時間切れにならないためである。
+_DISCARD = re.compile(
+    r"(?<![\w-])reset\s(?:[^;|&\n]{0,200}\s)?--hard(?![\w-])"
+    r"|(?<![\w.-])git\s+(?:-C\s+\S+\s+)?(?:restore(?!\s+(?:--staged|-S))\s|clean(?!\s+(?:-n|--dry-run))\s"
+    r"|checkout\s(?:[^;|&\n]{0,200}\s)?(?:--|\.)(?![^\s)]))")
+
 # 作業tree全体を対象にすることを表す。pathspecの空listと区別する。
 WHOLE_TREE = ()
 
@@ -377,7 +383,6 @@ def _reason(form, changes):
         " 失った未commitの変更は戻らない（commitはreflogから戻せるが、"
         "未commitの変更はどこにも残らない）。"
         " 捨ててよいかを確かめる。残すなら先にcommitまたはstashする。"
-        f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
     )
 
 
@@ -394,7 +399,6 @@ def _check(prefix, subcommand, args, moved, assigned):
             " **`git status`では消える対象を数え切れないため、この検査は"
             "作業treeの状態を見ていない。**消してよいかを`git clean -n`で"
             "確かめてから実行する。"
-            f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
         )
     if moved:
         _ask(
@@ -421,7 +425,6 @@ def _check(prefix, subcommand, args, moved, assigned):
             f"`{form}`は未commitの変更を捨てるが、"
             "作業treeの状態を確認できなかった（`git status`が実行できない）。"
             " 捨ててよいかを人が確かめる。"
-            f" 誤検知で頻発する場合は{SKIP_ENV}=1で無効化し、理由を残す。"
         )
     if changes:
         _ask(_reason(form, changes))
@@ -440,7 +443,8 @@ def main():
     if command is None:
         return 0
     # 引数がどこまでかを字句で決められなければ、treeの状態を見る前に止めて書き直させる。
-    reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+    reason = (command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+              or command_line.plain_command_reason(command, "git", _DISCARD))
     if reason:
         _ask(reason, "deny")
     moved = command_line.changes_directory(command)

@@ -134,8 +134,43 @@ def plain_squash_merge(command):
     return sorted(seen) in (sorted(needed), sorted([*needed, "--repo"]))
 
 
+# command の語の位置にある、`gh`か`git`を並べた中括弧。
+_BRACED_PROGRAM = re.compile(r"(?<![^\s;|&(`])\{(?:[^{}\s]*,)?(?:gh|git)(?:,[^{}\s]*)?\}(?=\s)")
+
 # 引用された文字列。閉じていなければ最後まで。
 _QUOTED = re.compile(r"""'[^']*(?:'|\Z)|"(?:[^"\\]|\\.)*(?:"|\\?\Z)""", re.DOTALL)
+
+
+def _hide_quoted(command):
+    """heredoc の本文を落とし、空白を含む引用を1字に替えた字を返す。"""
+    def hide(quoted):
+        text = quoted[0]
+        return "Q" if re.search(r"\s", text) and len(text) > 1 and text[-1] == text[0] else text
+
+    return "\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))
+
+
+# 引数の字を操作として実行しない道具。
+_TEXT_TOOLS = ("echo", "grep", "printf", "python3", "rg")
+
+
+def plain_command_reason(command, program, pattern):
+    """`pattern`に当たる数が、command の全体と、読めた引数とで合わなければ、止める理由を返す。
+
+    読む引数は`program`と`_TEXT_TOOLS`のものである。拒否して書き直させる側の判定だけが使う。
+    引用の中の文は数えない。shell の文法は読み解かない。
+    """
+    text = _hide_quoted(command) if pattern.search(command) else ""
+    if not re.search(rf"(?<![\w.-]){program}(?![\w-])", text):
+        return None
+    # 空白を含む語は、最初の空白から後ろを隠す（`--body-file=/a b`の option は残す）。
+    calls = [" ".join([name, *(re.sub(r"\s.*", "Q", word, flags=re.DOTALL) for word in args)])
+             for name in (program, *_TEXT_TOOLS) for args in split_invocations(command, name)
+             if name == program or not re.search(r"[$<>]\(|`", " ".join(args))]
+    if len(pattern.findall(text)) <= sum(len(pattern.findall(call)) for call in calls):
+        return None
+    return (f"`{program}`の操作を、hook が読める形で確かめられないので止める。"
+            f"`{program}`を単独の command にし、値は先に調べて字のまま書く。")
 
 
 def merge_in_unread_place(command):
@@ -144,11 +179,7 @@ def merge_in_unread_place(command):
     確認の画面を出す側の判定だけが使う。引用の中の文は見ない。引用の読みを間違えうる command だけは、引用を
     読まずに見て、見本の字に当たることを受け入れる。**shell の文法は読み解かない。**見る形を足さない。
     """
-    def hide(quoted):
-        text = quoted[0]
-        return "Q" if re.search(r"\s", text) and len(text) > 1 and text[-1] == text[0] else text
-
-    if _starts_with_merge("\n".join(_QUOTED.sub(hide, segment) for segment in segments(command))):
+    if _starts_with_merge(_hide_quoted(command)):
         return True
     unsure = "<<" in command and "((" in command
     if not re.search(r"(?<!<)<<(?!<)", command):  # heredoc が無い。`<<<`は本文を持たない。
@@ -505,7 +536,7 @@ def invocations(command, program, glued_separators=True):
     `glued_separators`が真なら、前の語に付いた`;`／`&&`／`||`／`|`で区切って見つかった
     呼び出しのうち、空白だけで分けたときに無いものを、**全行の前の呼び出しの後ろに足す**（`_split_glued_separators`）。**空白だけで分けた呼び出しは、引数も含めてそのまま全部残る。**まったく同じ
     呼び出しは足さない。**置換の中かどうかは見ない。**置換の中の`|`／`;`で切れた呼び出しも足すので、
-    欠けたoptionを理由に止めすぎることがある。denyの文は、置換の中で切れたとは書かない。置換の中で
+    欠けたoptionを理由に止めすぎることも、欠けたoptionを読めずに止めないこともある。denyの文は、置換の中で切れたとは書かない。置換の中で
     `|`／`;`を使わない書き方（先に変数へ入れる、`--body-file`にfileを渡す）にすれば通る。
     置換の切れ目は見分けない。見分ける手当ては、置換の書き方ごとに別の形で外れるためである。
     足した分は引数が欠けることがあるので、止める側の hook だけが使う。
@@ -661,7 +692,8 @@ def unreadable_command_reason(command):
     操作の語（`CHECKED_GIT_WORD`）の両方が、commandのどこかに在るときだけ理由を返す。
 
     段の読み方は`invocations`と同じである（`segments`と、前の語に付いた区切りを分けた形）。
-    **理由を返すのは3つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）、
+    `gh`か`git`を並べた中括弧（`_BRACED_PROGRAM`）があれば止める。
+    **ほかに理由を返すのは3つの段だけである。**command位置の語に`$`かbacktickがある段（展開で決まる語）、
     `shlex`が語に分けられない段、gh の引数を区切りと読み違えたおそれのある段
     （`doubtful_separator_reason`）である。引用符と`\\`で崩した語は`shlex`が外し、`invocations`が拾う。
     展開として見るのは、command位置の語のうち`$`かbacktickを含むものだけである（ほかの字による展開と
@@ -676,6 +708,8 @@ def unreadable_command_reason(command):
     has_gh = _mentions(command, GH_WORD)
     if not has_gh and not (_mentions(command, GIT_WORD) and _mentions(command, CHECKED_GIT_WORD)):
         return None
+    if _BRACED_PROGRAM.search(_hide_quoted(command)):
+        return "gh か git の語が中括弧の中にあり、呼び出しかを字句で決められないので止める。" + REWRITE
     for segment in segments(command):
         if not has_gh:
             segment = _without_reading_assignments(segment)
