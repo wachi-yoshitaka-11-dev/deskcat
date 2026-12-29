@@ -31,7 +31,7 @@ pub enum Answer {
     /// `status: rejected`のACK。`code`は仕様上必須で、無い行はふだん受信のdecodeが落とす（応答なしと同じ）。
     /// 欠けたまま届いたら、`hello`と`get_status`は終了し、`set_expression`は送るのを止める。
     Rejected(Option<ErrorCode>),
-    /// ACK timeoutと再送の予算を使い切っても、ACKが無い。
+    /// ACKが無い。`hello`はACK timeoutが過ぎるたびに、ほかの要求は再送の予算も使い切ったときに、これになる。
     NoResponse,
 }
 
