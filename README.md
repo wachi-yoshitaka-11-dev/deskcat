@@ -19,7 +19,7 @@ DeskCat は、机上で静かに振る舞う猫型ペットロボットです。
 
 ```mermaid
 flowchart LR
-    User[User] -->|Touch / tap / choices| ESP[ESP32]
+    User[User] -->|Touch / tap / shake| ESP[ESP32]
     Sensors[Sensors] --> ESP
     ESP -->|JSON Lines over UART| Pi[Raspberry Pi Zero W]
     Pi -->|Expression / text / motion commands| ESP

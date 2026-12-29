@@ -91,7 +91,7 @@ Firmwareは、正確なservoが確定した後に次を**少なくとも一つ**
 | 復帰条件 | この文書 | 拘束の検知とdutyの超過の後はTBD。ほかは下 |
 
 - 点の列の終わり、時間の上限、画面の接触（読めないときを含む）で止めた後は、休み（長さはTBD）の後に次の動きを受ける。上の`採用する検知／予防手段`の決定に従う。
-- 通信断、Pi sessionの置き換え、点の拒否、出力の失敗、watchdogへの合図の失敗で止めた後は、ESP32を起動し直すまで受けない（通信断とsessionの置き換えは、`HW-TBD-018`が決まるまで）。
+- 通信断、Pi sessionの置き換え、点の拒否、出力の失敗、watchdogへの合図の失敗で止めた後は、ESP32が`power_on`で起動し直す（電源を入れる、`EN`のreset。書き込みと、serial portを開いたときを含む）まで受けない（通信断とsessionの置き換えは、`HW-TBD-018`が決まるまで）。
 
 **拘束または過負荷を検知した場合は、必ず物理的に停止する。**
 error codeの返却は報告であって停止ではない。両方を行う。
@@ -208,10 +208,10 @@ received command
 - PWMをdisabledで開始するか、calibration済みneutralで開始するか
 - Actuator enableまでのdelay
 - Pi未接続時の動作
-- Watchdog、panic、brownout reset後の動作
+- Watchdog、panic、brownout reset後の動作（今は`servo_task.rs`の経路だけが、`power_on`のほかの起動では動かさない。限りは`reset_gate.rs`。実機で未確認）
 - **PWM driverの初期化失敗または実行中の故障を検知したときの動作**
 
-最後の項目は起動時に限らない（[Hardware Safety Policy](../governance/hardware-safety-policy.md)の必須強制項目）。故障を検知できるか、検知できない場合に何を安全側の既定とするかも、この項目に含める。
+最後の項目は起動時に限らない。故障を検知できるか、検知できない場合に何を安全側の既定とするかも、この項目に含める。
 
 承認されるまで、安全状態は「未検証の動作出力を行わない」とする。
 

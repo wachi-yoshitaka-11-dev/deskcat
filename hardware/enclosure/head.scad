@@ -144,7 +144,7 @@ check_horn_boss_gap();
 function horn_boss_x() = HORN_ARM_SHORT + HOLD_SHORT_CLR + HOLD_BOSS_WALL;
 
 // 底の右の、線を通す切り欠き。前の端（出口）は (HEAD_CABLE_X, HEAD_CABLE_Y) で、そこから背の縁まで前後に
-// まっすぐ開け、頭の中の束を背の開口から挿したまま滑り込ませる。header は横向きの右の辺にある（sensor-datasheet-notes.md）。
+// まっすぐ開け、頭の中の束を背の開口から挿したまま滑り込ませる。header は横向きの右の辺にある（firmware/esp32/src/display.rs）。
 // 束は、溝の右の床に前後に並べた穴2つの間の橋へ結束バンドで留め、溝の右の縁へ寄せる（留め位置は LCD_TIE_HEAD_Y）。
 module cable_slot() {
     w = need(HEAD_CABLE_SLOT, "HEAD_CABLE_SLOT");
@@ -341,7 +341,7 @@ function clamp_gap_table() = let (
     ["ねじが軸に掛かる長さ（肩が先に当たったとき）", engage, engage - CLAMP_HORN_TOP_TOL - CLAMP_TOL_Z - lip_float, CLAMP_ENGAGE_MIN],
 
     // 力の通り道の各つなぎで、面が載る幅（片側、水平に見た幅）。締める力は ねじの頭 → 縁 → ホーン で、ねじの頭 → 縁は上の「ねじの頭の載る幅」の行。
-    // 縁 → ホーンは、ホーンのハブの形が記録に無いので数えていない。下の2行は、頭が浮いて肩が座金に当たったとき（抜け止め）と、
+    // 縁 → ホーンは、まだ数えていない。下の2行は、頭が浮いて肩が座金に当たったとき（抜け止め）と、
     // 肩が先に当たったときの通り道
     // 肩 → すり鉢：肩（半径 CLAMP_OD/2 〜 CLAMP_OD/2＋CLAMP_SHOULDER_H）と上のすり鉢（半径 くびれ/2 〜 cs_d/2）の重なり。45° どうしなので、
     // 径の誤差は筒の高さだけを変え、重なりは肩が細く・すり鉢が太く出たときにいちばん狭い。座金が片寄ると、当たる側（すき間が縮む側）では
@@ -350,7 +350,7 @@ function clamp_gap_table() = let (
         min(CLAMP_OD / 2 + CLAMP_SHOULDER_H, cs_d / 2) - max(CLAMP_OD / 2, CLAMP_WASHER_HOLE / 2),
         min(CLAMP_OD / 2 + CLAMP_SHOULDER_H - CLAMP_TOL_D / 2, cs_d / 2 + CLAMP_TOL_D / 2) - max(CLAMP_OD / 2 - CLAMP_TOL_D / 2, CLAMP_WASHER_HOLE / 2 + CLAMP_TOL_D / 2), 0.5],
     // 座金 → 床：座金の下の面の、すり鉢の外の輪のうち、床の上にある幅。座金がいちばん片寄った側で、床の穴が太く、すり鉢が太く、座金が細く出たとき
-    // （床 → ホーンのつなぎは、ホーンの腕の幅と厚みが記録に無いので数えていない。床は受けの溝の天井で腕に載る）
+    // （床 → ホーンのつなぎは、まだ数えていない。床は受けの溝の天井で腕に載る）
     ["載る幅（抜け止め・肩が先に当たったとき）：座金 → 床（片側）",
         CLAMP_WASHER_D / 2 - max(cs_d / 2, HORN_CENTER_HOLE_D / 2),
         CLAMP_WASHER_D / 2 - CLAMP_TOL_D / 2 - max(cs_d / 2 + CLAMP_TOL_D / 2, HORN_CENTER_HOLE_D / 2 + CLAMP_TOL_D / 2 + shift_washer), 1],
@@ -389,7 +389,7 @@ check_head_clamp();
 // 長い腕は2本で形が違うので、溝も別にする。A（長い方）を前（−x）、B（短い方）を後ろ（+x）に置く。B の溝は A より短く狭いので、A は B の溝に入らない（逆には組めない）。
 // 長い腕は、帯（HOLD_BAND_R）の中だけ腕の幅＋fit（負は締める）で締め、帯の外は HOLD_LOOSE の遊びで当てない。
 // 帯の端は片側 45° でつなぐ（立てて刷るとき下を向く段を作らない）。短い腕は締めず、腕の幅と長さに HOLD_SHORT_CLR の遊びで沿わせる（回り止めは長い腕で受ける）。
-// 真ん中の丸い所は、腕の深さの丸い凹みで逃がす。床を抜く真ん中の穴は頭と同じ HORN_CENTER_HOLE_D（頭留めの筒と座金を、留まらなかったときの手として残す）。
+// 真ん中の丸い所は、腕の深さの丸い凹みで逃がす。床を抜く真ん中の穴は頭と同じ HORN_CENTER_HOLE_D（頭留めの筒を通す。座金は床に載る）。
 function horn_w(t, r) = r <= t[0][0] ? t[0][1] : r >= t[len(t) - 1][0] ? t[len(t) - 1][1]
     : let (i = max([for (k = [0 : len(t) - 2]) if (t[k][0] <= r) k]))
       t[i][1] + (t[i + 1][1] - t[i][1]) * (r - t[i][0]) / (t[i + 1][0] - t[i][0]);

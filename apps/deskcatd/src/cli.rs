@@ -27,7 +27,7 @@ pub const USAGE: &str = "usage: deskcatd --port <path> --baud <rate> \
 \n\
 --port、--baud、--startup-deadline-ms は必須である。\
 既定値を持たせない。\n\
-device名は未確認であり、baudの正本は docs/protocol/esp32-pi-protocol.md の「Transport」である。\
+device名は確定値ではなく、baudの正本は docs/protocol/esp32-pi-protocol.md の「Transport」である。\
 起動の期限は、値の根拠が無い（ESP32の起動時間は未測定）。\n\
 \n\
 --probe-expression と --probe-interval-ms は実機確認用で、両方と --no-companion が要る。\

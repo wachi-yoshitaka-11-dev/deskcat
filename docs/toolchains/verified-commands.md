@@ -62,7 +62,7 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 **今の tree で Pi 上で確かめたコマンドは、`cargo build --locked -p deskcatd`（debug）だけである**（develop `72def39f`、Pi Zero W の1台、2026-12-15、判定は `Partial`。[Version Record][vr-1215]）。ほかのコマンドは、Raspberry Pi Direct Build profile の端末で走らせる場合も、検証済みとして扱わない。
 
 - `-p deskcatd` の build には `libssl-dev` が要る。clippy と test の記録は無い。
-- Pi Zero W の使える memory は 426 MiB である。`-p` で 1 crate ずつ絞る。`--workspace` を一度に回したことは無い。
+- Pi Zero W の memory は、総量（`MemTotal`）が約 426 MiB、build の前の空きが約 314 MiB（2026-08-26。[2026-08-17 の記録](README.md#version-record)の再検証）。`-p` で 1 crate ずつ絞る。`--workspace` を一度に回したことは無い。
 - 実際の serial port での ESP32 との通信は、2026-12-15 の窓で、この1台の Pi と1台の board の組で確かめた（[#903 の2回目の通電の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。
 
 ## 筐体の 3D モデル（OpenSCAD）
