@@ -20,10 +20,10 @@
 | HW-TBD-018 | P0 | 通信断時のfail-safe sequenceの選択と検証、および**recovery／reconnect動作**（断からの復帰時にサーボ出力を再有効化してよい条件と手順） | 監視下の機械試験（PWM断時の首の挙動、および復帰時の挙動）。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作) | #20、MVP受け入れ | [#18][i18] | Joint | 010、017、PROTO-TBD-013によりBlocked |
 | HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（項目は正本の節） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電（段階Cのサーボなしの通電を除く） | [#801][i801] | Joint | 010、027によりBlocked。製品buildで取る項目の窓と、承認の未決は、正本の同節が持つ |
 | HW-TBD-020 | P1 | 実行時のサーボ安全制御 | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol][p13] | 長時間動作とM6耐久試験 | [#18][i18]（連続動作時間、duty、休み、最大変化量）、[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)（検知・停止・復帰、fault event）、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)（通信の行） | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-013／014未解決によりBlocked |
-| HW-TBD-036 | P2 | PiとESP32の間のUARTで、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路 | 流れ込み電流の許容値を示す一次資料、または実測 | なし（接続は[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`に従い、この行では止めない） | [#803][i803]、[#809][i809] | Joint | 対策は決定済み。中身、決定の記録、限界は、gpio-assignment.mdの`信号線をつないでよい条件`が持つ。案B（[power-budget.md](power-budget.md)の`ESP32の給電経路`）での再評価（J8の線が抜けた場合の片側給電、4.7 kΩとX3の扱い）は[#803][i803]が持つ。同条件の5との関係と、それまで線をつながないことは、同書の`案Bを採る条件`(e)が持つ |
+| HW-TBD-036 | P2 | PiとESP32の間のUARTで、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路 | 流れ込み電流の許容値を示す一次資料、または実測 | なし（接続は[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`に従い、この行では止めない） | [#809][i809] | Joint | 対策は決定済み。中身、決定の記録、限界は、同じ条件の節が持つ。案B（[power-budget.md](power-budget.md)の`ESP32の給電経路`）での再評価（J8の線が抜けた場合の片側給電、4.7 kΩとX3の扱い）が残る。同条件の5との関係と、それまで線をつながないことは、同書の`案Bを採る条件`(e)が持つ |
 | HW-TBD-041 | P1 | **#18 の段3の`範囲と margin`に使う、軸の実移動の上限。**k は回の終わりの軸の角度だけから出し、動いている間の行き過ぎを測っていない（[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)）ため、`D × k` は上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の段3の`範囲と margin` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | `動作制限`の表を埋める Pull Request | [#18][i18]（作業リスト4） | Joint | Open |
 | HW-TBD-042 | P0 | **`IdleTouch`を持つbuild（`firmware/esp32/README.md`の「build構成と通電」の表の下の段落）での`XPT2046`（`TOUCH-01`）の電源電流。**5項目に効く値である（[hardware-safety-policy.md][policy]の`値の決め方`）。正本: [power-budget.md](power-budget.md)の`touchを読まない製品build（no-touch-487）の通電の条件`の`XPT2046`の電流の箇条 | `IdleTouch` を持つ build を、power-budget.md の `XPT2046` の電流の箇条が受け入れの対象とする配線（入力が浮かない配線）で動かしたときの、通電からの 3.3 V での電源電流が、policy の値の決め方で決まること（資料の値か実測） | `IdleTouch`を持つbuildの通電（受け入れによる通電を除く） | なし（未起票） | Joint | Open（2026-12-07、[#996](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/996)で登録） |
-| HW-TBD-043 | P0 | **`DISP-01`の、(1) [logic IOの電圧](gpio-assignment.md#msp2807のlogic-ioの電圧)と、(2) `RESET`・`SDO`・`T_IRQ`の線**（今の板でつながっている記録が無い） | (1)を閉じる条件は、#803の作業リスト2で決める。touchを読むbuildの分と、`PENIRQ`・`VDDI`の扱いを含む。(2)は線を挿し直した後の[項目2](gpio-assignment.md#電源pinの短絡誤配線の確認非通電)の目視 | `DISP-01`をつなぐ通電（所有者の1件ごとの受け入れを除く。浮く入力は[受け入れの対象にしない][policy]。**危険の中身に、入力の上限を超えて`DISP-01`が傷みうることを書く**）。`HW-TBD-042`が閉じても止める | [#803][i803] | Joint | Open |
+| HW-TBD-043 | P0 | **`DISP-01`の、(1) [logic IOの電圧](gpio-assignment.md#msp2807のlogic-ioの電圧)と、(2) `RESET`・`SDO`・`T_IRQ`の線**（今の板でつながっている記録が無い） | (1)を閉じる条件は、#994の作業リスト2で決める。touchを読むbuildの分と、`PENIRQ`・`VDDI`の扱いを含む。(2)は線を挿し直した後の[項目2](gpio-assignment.md#電源pinの短絡誤配線の確認非通電)の目視 | `DISP-01`をつなぐ通電（所有者の1件ごとの受け入れを除く。浮く入力は[受け入れの対象にしない][policy]。**危険の中身に、入力の上限を超えて`DISP-01`が傷みうることを書く**）。`HW-TBD-042`が閉じても止める | [#994][i994] | Joint | Open |
 
 ## 現在状態と根拠の読み方
 
@@ -50,7 +50,7 @@
 | 不足している情報／判断 | ESP32 boardのregulator `U2`について、(a) 出力の全体が限界の内側にあると判定する材料（board自身とGPIOの負荷の資料の値の上界と、`3V3` pinから外のmoduleの分を確度の分かる方法で測る手段。または、全体を確度の分かる方法で測る手段）、(c) 短絡・折り返し特性、(d) decouplingの内訳・容量。(b) LDO種別は確定 |
 | 必要な根拠 | (a)の限界は、[電源文書](power-budget.md#3v3-pinの限界2026-12-06)が持つ。**`3V3` pinから外へ出せる量ではない。**周りの温度の上界（[#809][i809]）と、このboardの`Rθja`は未確認である。(c)は電流制限と熱shutdownだけ確定、(d)は個数まで確認 |
 | 妨げる対象 | 給電の構成によらず、`3V3` pinから新しい外部負荷を取ること。**出力の全体が(a)の限界の内側にあると判定でき、かつ(c)が満たされない限り許可しない。**(a)の限界が決まったことは、判定したことではない。例外は、ESP32をPCのUSBから給電する構成での、`ACCEL-01`／`ENV-01`（[#445](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445)）、`DISP-01`の通常接続（[HW-TBD-024](#hw-tbd-024)）、LEDの2枝（[承認と条件](led-514-demo.md#3v3-pinへ負荷を足す条件)）と、段階Cのサーボなしの通電での、[段階Cの通電の表](power-budget.md#段階cの通電の表)の「`3V3`の負荷」である。**どれも本項の値の解決ではない** |
-| 対応Issue | [#803][i803]、[#809][i809] |
+| 対応Issue | [#809][i809] |
 | 状態 | Open。今の接続で125 ℃を超えうることは、**受け入れた残る危険**である（場合・条件・期限は、(a)の限界と同じ節の`所有者の承認`） |
 
 ### HW-TBD-024
@@ -248,6 +248,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 [i525]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525
 [i801]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801
 [i803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
+[i994]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994
 [i809]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809
 [resolved]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6a5a584a06cf1377c2ac539a4fa2e6f0895c3f06/docs/hardware/tbd-register.md#解決済み項目
 [p13]: ../protocol/esp32-pi-protocol.md#13-未決定事項

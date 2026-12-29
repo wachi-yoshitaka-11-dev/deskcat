@@ -105,7 +105,7 @@ M-12001（5 V／3 A、単一入力）
 | `U1`経由 | 約2.99 V（3.234 V − 240 mVの導出値） | 約0.49 V |
 
 - この余裕は、`U1`の負荷が50 mAの場合の値である。backlightの電流が`U1`を通ると決まったら（`HW-TBD-024`）、下限を導き直す。
-- 表は下限だけを見ている。上側は[gpio-assignment.md](gpio-assignment.md#msp2807のlogic-ioの電圧)が、扱いは[#803のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803#issuecomment-7953796335)が持つ。
+- 表は下限だけを見ている。上側は[gpio-assignment.md](gpio-assignment.md#msp2807のlogic-ioの電圧)が、扱いは[`HW-TBD-043`](tbd-register.md)が持つ。
 - 表示不良のときは、driverや結線を疑う前に、`VCC`と`U1`の出力の電圧を測る。
 
 ### MSP2807の電流上限の扱いと、段階Cの測定4（2026-10-27、[#556][issue-556]）
