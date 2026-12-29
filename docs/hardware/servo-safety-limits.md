@@ -442,7 +442,7 @@ jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も�
 **`I_lim`：**回ごとの実行承認が、表示 0.800 以下で置く。0.800 は今の赤・茶の jumper wire に 30 分流した値で（[EXP-064][e64]。限界の根拠にはしない）、経路で定格が最も低い`MF-R135`の 40 ℃の`Ihold`の0.8倍（0.896 A。[power-budget.md の`経路部品と定格`](power-budget.md#経路部品と定格)）の内である。小節の2の「補足の2の値」は当てない。置いた後は窓の中で動かさない。servo が目標に着かなければ、止めて報告する。
 
 **各通電の前に真であること：**どれかが真でなければ、その通電を行わず、報告する。
-- 受け入れ条件1 を取り、組む手順の8（頭が抜けないこと）まで済んでいる。窓の始めに、最初の書き込みで ESP32 の USB だけを挿すときは、頭を載せる前でよい。
+- 受け入れ条件1 を取り、組む手順の6（頭が抜けないこと）まで済んでいる。窓の始めに、最初の書き込みで ESP32 の USB だけを挿すときは、頭を載せる前でよい。
 - 窓の始めの、電源を入れる前に、Pi との通信の線 S21（黄）・S22（橙）を両端とも板から抜いて除け、`X3`（GND）が A18 から抜けているのを見てある。Pi か ESP32 に電源が入っていれば、先に S21・S22 の ESP32 側の端（K23・K26）を抜き、両方の電源を切ってから残りを抜く（`信号線をつないでよい条件`の2）。最初の書き込みの後は、どの電源も切れているときに、`X3`を挿し、信号の線の ESP32 側と Pi 側も、先に板へ挿しておいてよい（同じ条件の6を行う）。信号の線は途中で離したままにし、離した端は何にも触れさせない（Pi の電源は校正後まで入れない。この間、配線表の S21・S22・X3 の「抜いておく」と、`PSU-BENCH-01`の使い方の、Pi を外す・つながない2か所は当てない）。
 - GND の読み（仮の値の製品build でも行う）：最初の書き込みの後、どの電源も切れているときに`X3`を挿し、挿した後、どの電源も入れる前に、[信号線をつないでよい条件](gpio-assignment.md#信号線をつないでよい条件)の6の GND の読みを、ESP32 の側を`X5`の外の端に当てて行う。servo の電源は、この読みが済むまで入れない。`H2`もこの読みに入る。GND が共通であることの目視は、`X5`の外の端までを、これで代える。その先の、シャントの足と S の−までは、目で見る。
 - servo の plug と`X5`のクリップを付け外しするのは、次のどちらかのときだけである。(ア) PSU の POWER と ESP32 の USB が、どちらも入っていない。(イ) POWER が入ったままなら、出力が OFF、USB が抜けている、端子台の P6・P9 に留めたテスターの表示が 0.00、の3つがそろっている（テスターのクリップは窓の始めに出力 OFF で留め、出力 ON の間に 0.00 でない値を示したものだけを使う）。servo の plug は、CV を見た後、USB を挿す前に、(イ) で挿す。
@@ -521,7 +521,7 @@ jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も�
 
 [e45]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-045-sg90の90度指令と105度指令で端子台に付けたシャントの両端電圧をarduinoで記録しac投入時と動作時の読みとreset回数を取った
 [e60]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-060-段1の前の窓と段1task-wdt-の-panic-resetpsu-の負極と-esp32-の-gnd-の読みi_limの平坦部4-countを取り段1で-servo-へ指令を出し発熱の実測は行わなかった
-[enc]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/README.md#頭留めの筒と座金
+[enc]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/enclosure/README.md#頭留めの駒
 [old3]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/395d5567caa3e1ff0f31e530eb101219ea8b08e2/docs/hardware/servo-safety-limits.md
 [old2]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/hardware/servo-safety-limits.md
 [b18]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/2c45c27d3f6e9b227ef2f4e0fd77aaa8417e5e41/hardware/bench-18/wiring-table.md
