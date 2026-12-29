@@ -162,7 +162,7 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 | Counter | 数えるもの |
 |---|---|
 | `parse_errors` | UTF-8／JSON／envelope不正（§8）。`sid`／`id`を復元できず相関ACKを構成できなかったmessageを含む |
-| `invalid_payloads` | `invalid_payload`で拒否した件数（§8の手順7と手順9） |
+| `invalid_payloads` | `invalid_payload`で拒否した件数 |
 | `oversize_lines` | §8の手順6のoverflow |
 | `unknown_types` | 未知type（§3）。方向を問わない |
 | `rate_limited` | `rate_limited`で拒否した件数（§7） |
@@ -314,7 +314,7 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | Code | 意味 |
 |---|---|
 | `busy` | 初期化済みのresourceが塞がっている。停止後の首を除き、待てば受け付けられる |
-| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、§5.3の(a)の`hardware_unavailable`の行に当たる間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
+| `hardware_unavailable` | displayの初期化が未完了の間に受けたdisplay command、または§5.3の(a)の同じcodeの行に当たるmotion command。待てば直るとは限らない |
 | `duplicate_expired` | duplicateを安全に再実行できない（§9） |
 | `rate_limited` | 今は返すものが無い |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
