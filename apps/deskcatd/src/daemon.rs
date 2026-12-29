@@ -41,7 +41,7 @@
 //!
 //! # 要求の結果と振る舞い
 //!
-//! 要求の種類と返りうる結果ごとの振る舞いは、[`crate::disposition::disposition`]が正本である。
+//! [`crate::disposition::Request`]に並ぶ要求の、返りうる結果ごとの振る舞いは、[`crate::disposition::disposition`]が正本である。
 //! 拒否の後の再要求・再送は、cooldown（ACK timeoutと同じ長さ。仕様はこの長さを決めていない）の後に行う。
 //!
 //! # `ping`（生きている印）

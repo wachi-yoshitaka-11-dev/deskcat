@@ -1,6 +1,6 @@
 //! Piが送った要求への結果を、その後の振る舞いへ写す**1つの分類**。
 //!
-//! **要求の種類 × 返りうる結果 × 振る舞いの正本は、[`disposition`]である。**根拠の節の名は、その`match`の行に書く。
+//! **要求の種類 × 返りうる結果 × 振る舞いの正本は、[`disposition`]である。**根拠の節の名は、その`match`の行か[`Disposition`]の説明に書く。
 //! 全`ErrorCode`と全要求の組み合わせが決まった振る舞いを持つことは、testが
 //! `ErrorCode::ALL`を走査して固定している（`tests/disposition.rs`）。
 
@@ -31,7 +31,8 @@ pub enum Answer {
     /// `status: rejected`のACK。`code`は仕様上必須で、無い行はふだん受信のdecodeが落とす（応答なしと同じ）。
     /// 欠けたまま届いたら、`hello`と`get_status`は終了し、`set_expression`は送るのを止める。
     Rejected(Option<ErrorCode>),
-    /// ACKが無い。`hello`はACK timeoutが過ぎるたびに、ほかの要求は再送の予算も使い切ったときに、これになる。
+    /// ACKが無い。`hello`はACK timeoutが過ぎるたびに、ほかの要求は取り下げたときに、これになる。
+    /// 取り下げるのは再送の予算を使い切ったときで、再送しない`play_motion`も同じ長さだけ待つ。
     NoResponse,
 }
 

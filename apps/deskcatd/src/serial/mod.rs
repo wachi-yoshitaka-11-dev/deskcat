@@ -25,7 +25,9 @@
 //! 含まないもの:
 //!
 //! - **実portを開いての確認。**このmoduleのtestはhost上であり、擬似端末
-//!   （`SerialPort::pair`）までである。
+//!   （`SerialPort::pair`）までである。実portでは、`serial_link`の当時の版で、Piの`/dev/serial0`でのopenと往復（`EXP-029`）と、
+//!   link probeのACKの不在による喪失判定（`EXP-032`）を観察した
+//!   （<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>）。
 //!   **実portでの、切断後の停止、deviceのerrorやEOFによる切断の検出、partial I/Oは確かめていない。**
 //! - **domain動作。**感情、性格、行動判断、独り言はこのmoduleに入らない。
 //!   仕様の「ESP32が再起動した場合」の手順6（実際のstateとdesired stateの比較）とstep7（安全な状態設定command
