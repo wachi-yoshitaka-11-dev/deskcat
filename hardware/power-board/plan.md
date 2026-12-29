@@ -4,11 +4,11 @@
 
 ## データの形式と正本
 
-- **正本は KiCad の基板ファイル [`../deskcat.kicad_pcb`](../deskcat.kicad_pcb)** である。下の表と穴の位置が食い違ったら、基板ファイルが正である。編集は KiCad で行う。
+- **正本は KiCad の基板ファイル [`../kicad/deskcat.kicad_pcb`](../kicad/deskcat.kicad_pcb)** である。下の表と穴の位置が食い違ったら、基板ファイルが正である。編集は KiCad で行う。
 - 既製のユニバーサル基板なので、銅のパターンは作らない。`B.Cu` の配線は、はんだ面に沿わせる `111641` の芯線を表す。ランドははんだ面だけにある。
 - [`plan-front.svg`](plan-front.svg)（部品面）と [`plan-back.svg`](plan-back.svg)（はんだ面。左右を裏返した向き）は、`kicad-cli pcb export svg` で書き出す（部品面は `F.Cu,F.SilkS,F.Fab,Edge.Cuts,Dwgs.User,Cmts.User`、はんだ面は `B.Cu,Edge.Cuts,Dwgs.User` に `--mirror`。どちらも `--page-size-mode 2 --exclude-drawing-sheet`）。手で直さない。
 - 見た目の図 [`view-front.svg`](view-front.svg)（部品面）と [`view-back.svg`](view-back.svg)（はんだ面）は、[`render_view.py`](render_view.py) が基板ファイルから書く。手で直さない。寸法の正本ではない。描き方と色の出所は、同 script の冒頭が持つ。
-- 回路図との照合は `kicad-cli pcb drc --schematic-parity --severity-all hardware/deskcat.kicad_pcb` で行う。2026-12-25 に KiCad 8.0.9 で、違反 0、未接続 0、回路図との食い違い 0、回路図の ERC は Errors 0（Warnings 168）だった。
+- 回路図との照合は `kicad-cli pcb drc --schematic-parity --severity-all hardware/kicad/deskcat.kicad_pcb` で行う。2026-12-25 に KiCad 8.0.9 で、違反 0、未接続 0、回路図との食い違い 0、回路図の ERC は Errors 0（Warnings 168）だった。
 
 穴は（列, 行）で呼ぶ。列は 1〜27、行は 1〜17 で、番号は図の外側に振ってある。
 
@@ -51,7 +51,7 @@
 GND の決まりは power-budget.md の`GND topology`が持つ。この基板では次のとおり。
 
 - **star point は B（R20 の足2 (4,12)）の node** である。GND の戻りのつなぎ方の規則と理由は、下の script の冒頭が持つ。
-- 導体の並びは [`check_star_point.py`](check_star_point.py) が基板ファイルを読んで確かめる（`python3 -I hardware/universal-board/check_star_point.py`）。
+- 導体の並びは [`check_star_point.py`](check_star_point.py) が基板ファイルを読んで確かめる（`python3 -I hardware/power-board/check_star_point.py`）。
 - **案Bの構成では、power-budget.md の`案Bを採る条件`(e)の関係が決まるまで、X3（UART の GND の線）と UART の信号線をつながない。**
 - X3 をつなぐ構成になったときは、Pi GND → J7− → B → J8− → X5 → ESP32 board の GND → B1 の GND → X3 → Pi GND の輪ができる（servo の電流は流れないが、Pi の戻りの一部が J8− と X5 を通る）。輪の扱いは #809（条件5 と `HW-TBD-036`）が持つ。
 

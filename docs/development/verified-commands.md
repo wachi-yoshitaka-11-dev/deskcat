@@ -44,7 +44,7 @@ feature の意味と、併用できない組み合わせ（`compile_error!`）�
 
 ### flash と serial monitor
 
-ESP32 Flash / HIL profile の端末に限る。実機を駆動するので、[Hardware Safety Policy](../governance/hardware-safety-policy.md) の条件と、[ESP32 開発端末セットアップの「9. Flashへの移行」](../runbooks/esp32-development-machine-setup.md#9-flashへの移行) の前提を満たしてから行う。
+ESP32 Flash / HIL profile の端末に限る。実機を駆動するので、[Hardware Safety Policy](../governance/hardware-safety-policy.md) の条件と、[ESP32 開発端末セットアップの「9. Flashへの移行」](esp32-development-machine-setup.md#9-flashへの移行) の前提を満たしてから行う。
 
 ```bash
 espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
@@ -54,7 +54,7 @@ espflash flash --monitor --port <port> --chip esp32 --non-interactive <ELF>
 2026-12-15 の書き込み（develop `72def39f`）は、このコマンドと違い、`--after no-reset` を付け、`--monitor` を付けなかった（[Version Record][vr-1215]）。
 主張するのは書き込みと起動までで、周辺回路と servo は含まない。
 
-- chip の識別は [chip 識別の満たし方](../runbooks/esp32-development-machine-setup.md#chip-識別の満たし方) による。
+- chip の識別は [chip 識別の満たし方](esp32-development-machine-setup.md#chip-識別の満たし方) による。
 - USB の抜き差しで電源を入れ直したあと firmware が定常状態に着くこと（`reset_reason=power_on`、3回）は、2026-08-29 に、8月に書き込んだ firmware で確かめた（[2026-08-29 追加検証](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-20-esp32-flash-boot-native.md#2026-08-29-追加検証usb-の抜き差しによる電源再投入)）。製品 build では、USB を挿したときの起動だけを見た（[2026-12-15][vr-1215]）。起動の出力そのもの（ROM の boot banner など）は取れない。
 
 ## Raspberry Pi

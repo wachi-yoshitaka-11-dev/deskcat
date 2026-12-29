@@ -1,4 +1,4 @@
 # `espup`が導入するtoolchainの名前を、版込みで指定する。導入のcommandと、版を上げるときに
-# 同時に変える所は、docs/runbooks/esp32-development-machine-setup.mdの「4. Espressif Rust toolchain」が持つ。
+# 同時に変える所は、docs/development/esp32-development-machine-setup.mdの「4. Espressif Rust toolchain」が持つ。
 [toolchain]
 channel = "esp-1.95.0.0"

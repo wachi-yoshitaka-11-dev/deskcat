@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`PROTO-02` の「実際の見た目」の図（部品面・はんだ面）を、基板ファイルから作る。
 
-入力は `hardware/deskcat.kicad_pcb` だけである。部品の位置・向き（footprint の `at`）、足（pad）、
+入力は `hardware/kicad/deskcat.kicad_pcb` だけである。部品の位置・向き（footprint の `at`）、足（pad）、
 外形（footprint の `F.Fab` の矩形）、はんだ面（`B.Cu`）の導体、基板の穴（`Dwgs.User` の円）、
 基板の外形（`Edge.Cuts`）を読み、2 枚の SVG を書く。
 
@@ -16,7 +16,7 @@
 [plan.md](plan.md)、部品の資料は hardware-bom.md・power-budget.md である。
 **資料に無い寸法・色は推測で決めず、破線で描き、`TBD` と注記する**（下の `TBD`）。
 
-使い方: `python3 hardware/universal-board/render_view.py`（標準ライブラリだけを使う）。
+使い方: `python3 hardware/power-board/render_view.py`（標準ライブラリだけを使う）。
 `--check` を付けると、図を書かずに、(1) 生成した内容が file と一致するか、(2) file の中の
 `data-*` から読んだ部品・足・導体が基板ファイルと一致するかを確かめる。
 
@@ -47,7 +47,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PCB = HERE.parent / "deskcat.kicad_pcb"
+PCB = HERE.parent / "kicad" / "deskcat.kicad_pcb"
 OUT = {"front": HERE / "view-front.svg", "back": HERE / "view-back.svg"}
 PITCH = 2.54
 
@@ -442,7 +442,7 @@ def lines_fit(lines, width, height):
 
 FRONT_NOTES = [
     "この基板は、完成形の電源（段階C）で、M-12001 の 5 V を servo・Pi・B1 へ分ける基板。まだはんだ付けしていない（未実装）。",
-    "はんだ付けは #405、初回通電は #525。この図は PROTO-02 の実装の計画で、基板ファイル hardware/deskcat.kicad_pcb から render_view.py が生成する。",
+    "はんだ付けは #405、初回通電は #525。この図は PROTO-02 の実装の計画で、基板ファイル hardware/kicad/deskcat.kicad_pcb から render_view.py が生成する。",
     "F1 PTC＝過電流の保護（PROT-OC-01、Bourns MF-R135）。Q1 MOSFET 2SJ334＝電源の逆接の保護（PROT-RP-01。方式の判断は tbd-register.md の HW-TBD-030）。",
     "R18＝Q1 の Gate の抵抗 10 kΩ（plan.md の部品表の R18 の行）。J5〜J8＝端子台 114217（WIRE-PWR-01）：J5＝M-12001 の入力、J6＝servo、J7＝Pi、J8＝logic（B1 の ESP32 の 5V pin へ。案B）。",
     "R20＝servo の戻りだけに入れる shunt（MEAS-01。0.1 Ω 5 W。power-budget.md の GND topology）。W1＝ADC-SHUNT の線の出口。",
@@ -475,7 +475,7 @@ def front_svg(board):
     H = int(notes_y0 + 26 + len(FRONT_NOTES) * 22 + 30)
     lines_fit(lines, W, H)
     o = svg_open(W, H, "PROTO-02 の実装の計画（部品面。真上から見る）",
-                 "生成元: hardware/universal-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図（hardware/breadboard-rebuild/generate.py）と同じ。")
+                 "生成元: hardware/power-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図（hardware/breadboard-rebuild/generate.py）と同じ。")
     draw_board(o, fr, board, back=False)
     o.append(f'<text x="{BX:.1f}" y="{BY - 12:.1f}" font-size="17" font-weight="bold">PROTO-02 部品面</text>')
     parts = [fp for fp in board["fps"] if not is_mount_hole(fp)]
@@ -594,7 +594,7 @@ def back_svg(board):
     H = int(bottom + 76 + len(BACK_NOTES) * 22 + 30)
     lines_fit(lines, W, H)
     o = svg_open(W, H, "PROTO-02 の実装の計画（はんだ面。真上から、左右を裏返した向き）",
-                 "生成元: hardware/universal-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図と同じ。")
+                 "生成元: hardware/power-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図と同じ。")
     draw_board(o, fr, board, back=True)
     o.append(f'<text x="{BX:.1f}" y="{bottom + 22:.1f}" font-size="17" font-weight="bold">PROTO-02 はんだ面</text>')
     solder = set()

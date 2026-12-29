@@ -23,10 +23,10 @@ star の側の端 B から先。R20 の足2、J5−、J7−、J8−、R18 の足
    KiCad では同じ番号の足が複数あってよいので、ほかの部品の同じ番号の足は受け入れ、規則6と図はすべての足を見る。
    名前で引く足は、規則が「ここが1点」と置いている所なので、2つあれば NG にする。
 
-基板ファイル（`hardware/deskcat.kicad_pcb`）の `B.Cu` の導体と、部品の pad の位置・net だけを読む。導体は直線（`segment`）だけを読み、`B.Cu` 以外の層の `segment` と、`arc`・`via`・`zone` が1つでもあれば NG にする（片面基板で、芯線は直線だけのため）。
+基板ファイル（`hardware/kicad/deskcat.kicad_pcb`）の `B.Cu` の導体と、部品の pad の位置・net だけを読む。導体は直線（`segment`）だけを読み、`B.Cu` 以外の層の `segment` と、`arc`・`via`・`zone` が1つでもあれば NG にする（片面基板で、芯線は直線だけのため）。
 KiCad は使わず、標準ライブラリだけで動く。90 度の倍数の回転を読む（KiCad の向き：画面で反時計回り）。
 
-使い方: `python3 -I hardware/universal-board/check_star_point.py`。規則を満たせば `OK` を出して 0 で終わる。
+使い方: `python3 -I hardware/power-board/check_star_point.py`。規則を満たせば `OK` を出して 0 で終わる。
 """
 
 import re
@@ -34,7 +34,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-PCB = Path(__file__).resolve().parent.parent / "deskcat.kicad_pcb"
+PCB = Path(__file__).resolve().parent.parent / "kicad" / "deskcat.kicad_pcb"
 ORIGIN = (100.0, 100.0)          # 基板の左上の角（基板ファイルの座標）
 X0, Y0, PITCH = 3.0, 3.45, 2.54  # 穴の格子
 SHUNT = "R20"                    # 足1＝servo の側 A、足2＝star の側 B

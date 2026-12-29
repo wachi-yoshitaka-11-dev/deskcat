@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read back GitHub metadata; explicit, resumable local writes. Standard library only.
 
-Policy: CONTRIBUTING metadata sections. See docs/runbooks/github-metadata.md.
+Policy: CONTRIBUTING metadata sections. See docs/development/github-metadata.md.
 No shell hooks, token storage, merge, settings changes or background writer.
 
 使い方:

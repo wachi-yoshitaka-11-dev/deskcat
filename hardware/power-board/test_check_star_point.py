@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`check_star_point.py` の test。基板ファイルの写しに導体を足し、検査が止めるかを確かめる。
 
-使い方: `python3 -I hardware/universal-board/test_check_star_point.py`。標準ライブラリだけで動く。
+使い方: `python3 -I hardware/power-board/test_check_star_point.py`。標準ライブラリだけで動く。
 """
 
 import contextlib

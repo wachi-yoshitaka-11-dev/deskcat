@@ -94,5 +94,5 @@ GPIO割り当てと電源budgetを承認するためのgateである。`状態`�
 - [ ] 入手性と代替リスクを記録した
 - [ ] `gpio-assignment.md`と`power-budget.md`を更新した
 
-[plan]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md
+[plan]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/power-board/plan.md
 [exp-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md

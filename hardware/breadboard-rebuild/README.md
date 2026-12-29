@@ -5,7 +5,7 @@
 
 | file | 中身 |
 |---|---|
-| [`layout.svg`](layout.svg) | 配置図（3枚の板と、板の外へ出る線）。`../breadboard/layout.svg` はこの写し |
+| [`layout.svg`](layout.svg) | 配置図（3枚の板と、板の外へ出る線） |
 | [`wiring-table.md`](wiring-table.md) | 結線表 |
 | [`generate.py`](generate.py) | 配置の正本のデータ。図と結線表をここから生成し、手で直さない。何を検査するかは、同 file の冒頭が持つ |
 
