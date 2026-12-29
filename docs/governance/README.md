@@ -15,7 +15,7 @@ AIエージェントへの指示は[AGENTS.md](../../AGENTS.md)、開発の規�
 2. 承認済みの安全制限、GPIO割り当て、プロトコル仕様、決定のIssue
 3. メーカーのデータシート、ボード回路図、公式SDK文書
 4. 再現可能な測定結果と実験記録
-5. [DeskCat マイコン開発技術ガイド](../DeskCat_Microcontroller_Development_Guide.md)
+5. [DeskCat マイコン開発技術ガイド](../development/DeskCat_Microcontroller_Development_Guide.md)
 6. Issue、Pull Request、コードコメント
 7. 一般知識またはAIによる推論
 
@@ -37,8 +37,8 @@ AIエージェントへの指示は[AGENTS.md](../../AGENTS.md)、開発の規�
 | 安全要件の5項目 | [Hardware Safety Policy](hardware-safety-policy.md#安全要件の5項目) |
 | ハードウェアTBDの状態と解決手順 | `docs/hardware/tbd-register.md` |
 | ESP32–Pi間のwire protocol | `docs/protocol/esp32-pi-protocol.md` |
-| 開発端末の役割 | `docs/toolchains/machine-profiles.md` |
-| toolchain選定 | `docs/runbooks/`の開発端末のセットアップ2本 |
-| 検証済みのコマンドと来歴 | `docs/toolchains/verified-commands.md` |
-| 開発・運用手順 | `docs/runbooks/` |
+| 開発端末の役割 | `docs/development/machine-profiles.md` |
+| toolchain選定 | `docs/development/`の開発端末のセットアップ2本 |
+| 検証済みのコマンドと来歴 | `docs/development/verified-commands.md` |
+| 開発・運用手順 | `docs/development/` |
 | Pagesの公開方針 | [#914](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/914) |

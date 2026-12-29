@@ -82,8 +82,7 @@ REQUIRED_HTML = (
     "docs/governance/hardware-safety-policy.html",
     "docs/hardware/index.html",
     "docs/protocol/index.html",
-    "docs/runbooks/index.html",
-    "docs/toolchains/index.html",
+    "docs/development/index.html",
 )
 
 REQUIRED_ASSETS = ("favicon.ico", "assets/css/style.css", "assets/deskcat-concept.jpg")

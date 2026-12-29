@@ -19,7 +19,7 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 
 形だけを見る `-D ALLOW_TBD=true` で出した STL は印刷しない。
 
-胴の殻・後ろの壁・ふた、頭の殻・背のふたの command は[検証済みコマンド](../../docs/toolchains/verified-commands.md#筐体の-3d-モデルopenscad)にある。
+胴の殻・後ろの壁・ふた、頭の殻・背のふたの command は[検証済みコマンド](../../docs/development/verified-commands.md#筐体の-3d-モデルopenscad)にある。
 頭留めの2つは、この directory で次を実行する。
 
 ```bash

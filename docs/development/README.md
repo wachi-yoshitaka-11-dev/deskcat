@@ -8,8 +8,9 @@
 |---|---|
 | [検証済みコマンド](verified-commands.md) | build／lint／test／flash の実行コマンドと来歴の正本 |
 | [Machine Profiles](machine-profiles.md) | 端末の役割と、役割ごとの最小要件 |
-| [ESP32 開発端末セットアップ](../runbooks/esp32-development-machine-setup.md) | ESP32 の target と構成の決定 |
-| [Raspberry Pi 開発端末セットアップ](../runbooks/raspberry-pi-development-machine-setup.md) | Pi Zero W の target と build の方法の決定 |
+| [ESP32 開発端末セットアップ](esp32-development-machine-setup.md) | ESP32 の target と構成の決定 |
+| [Raspberry Pi 開発端末セットアップ](raspberry-pi-development-machine-setup.md) | Pi Zero W の target と build の方法の決定 |
+| [GitHub metadata](github-metadata.md) | 操作と読み戻し |
 
 ## Version Record
 

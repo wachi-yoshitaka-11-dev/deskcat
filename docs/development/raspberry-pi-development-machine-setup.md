@@ -2,7 +2,7 @@
 
 > 適用範囲: Raspberry Pi RuntimeとRaspberry Pi Direct Build profile
 
-Raspberry Pi Zero W の target と build の方法の決定と、OS、ABI、Rust host を確かめて native build できるようにする手順を持つ。Raspberry Pi Zero W V1.1 の1台で確かめた（[Version Record][vr-0817]）。コマンドと範囲は [検証済みコマンド](../toolchains/verified-commands.md#raspberry-pi) が持つ。
+Raspberry Pi Zero W の target と build の方法の決定と、OS、ABI、Rust host を確かめて native build できるようにする手順を持つ。Raspberry Pi Zero W V1.1 の1台で確かめた（[Version Record][vr-0817]）。コマンドと範囲は [検証済みコマンド](verified-commands.md#raspberry-pi) が持つ。
 
 ## 構成
 
@@ -14,7 +14,7 @@ Raspberry Pi Zero W は BCM2835（single-core Arm11 / Armv6、512 MB）であり
 
 ## 1. BoardとOSの記録
 
-下の表の条件 1〜7 の確認手段を実行し（条件 8 は 3 節で確かめる）、[Version Record Template](../toolchains/README.md#version-record-template) へ記録する。
+下の表の条件 1〜7 の確認手段を実行し（条件 8 は 3 節で確かめる）、[Version Record Template](README.md#version-record-template) へ記録する。
 
 ### `arm-unknown-linux-gnueabihf` を適用してよい条件
 
@@ -62,7 +62,7 @@ readelf -l /bin/sh
 
 ## 2. Native build事前要件
 
-Raspberry Pi OS の package で、Git、C compiler と native linker、C library の development files、CA certificate、`binutils`（`readelf`）を用意する。dependency が求める library は [検証済みコマンド](../toolchains/verified-commands.md#raspberry-pi) を参照する。
+Raspberry Pi OS の package で、Git、C compiler と native linker、C library の development files、CA certificate、`binutils`（`readelf`）を用意する。dependency が求める library は [検証済みコマンド](verified-commands.md#raspberry-pi) を参照する。
 
 ## 3. Rust stable
 

@@ -44,8 +44,7 @@ deploy/                    Raspberry Pi deployment artifact
 docs/governance/           安全方針、公開assetの登録、正本の一覧
 docs/hardware/             ハードウェア情報の正式な定義元
 docs/protocol/             wire protocolの正式な定義元
-docs/runbooks/             再現可能な手順
-docs/toolchains/           端末の役割と検証済みコマンド
+docs/development/          端末の役割、検証済みコマンド、再現可能な手順
 hardware/                  version管理する回路図・CAD source
 pages/                     GitHub Pages固有の入口、設定、404
 scripts/                   再現可能な開発補助script
@@ -58,17 +57,17 @@ workspaceの判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/is
 1. [AGENTS.md](AGENTS.md)を読む。
 2. [Governance一覧](docs/governance/README.md)を読む。
 3. [ハードウェアTBD一覧](docs/hardware/tbd-register.md)を確認する。未確定の物理情報はここが正本である。
-4. bring-upの順序とゲートは[マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)で読む。
+4. bring-upの順序とゲートは[マイコン開発技術ガイド](docs/development/DeskCat_Microcontroller_Development_Guide.md)で読む。
 5. [ESP32–Pi protocol draft](docs/protocol/esp32-pi-protocol.md)を読む。
-6. 現在の端末の[開発profile](docs/toolchains/machine-profiles.md)を選ぶ。
+6. 現在の端末の[開発profile](docs/development/machine-profiles.md)を選ぶ。
 
 確定した部品識別情報は[Hardware BOM](docs/hardware/hardware-bom.md)にある。**例の候補値をfirmwareへ転記しない。**
 
 ## Buildとtest
 
-[ESP32セットアップrunbook](docs/runbooks/esp32-development-machine-setup.md)または[Raspberry Piセットアップrunbook](docs/runbooks/raspberry-pi-development-machine-setup.md)は、対応profileを割り当てた端末だけで使用し、[version記録template](docs/toolchains/README.md#version-record-template)で環境を記録する。
+[ESP32セットアップrunbook](docs/development/esp32-development-machine-setup.md)または[Raspberry Piセットアップrunbook](docs/development/raspberry-pi-development-machine-setup.md)は、対応profileを割り当てた端末だけで使用し、[version記録template](docs/development/README.md#version-record-template)で環境を記録する。
 
-コマンドと来歴の正本は[検証済みコマンド](docs/toolchains/verified-commands.md)である。この README へ写さない。
+コマンドと来歴の正本は[検証済みコマンド](docs/development/verified-commands.md)である。この README へ写さない。
 
 ## 参考資料と生成data
 

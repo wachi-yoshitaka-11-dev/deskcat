@@ -1,6 +1,6 @@
 # Workflow
 
-開発者が手元で実行する command の正本は[検証済みコマンド](../../docs/toolchains/verified-commands.md)である。
+開発者が手元で実行する command の正本は[検証済みコマンド](../../docs/development/verified-commands.md)である。
 
 ## 現在のworkflow
 

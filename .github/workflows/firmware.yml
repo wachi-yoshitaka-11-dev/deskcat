@@ -171,7 +171,7 @@ jobs:
       # 製品buildのほか、下の一覧の試験構成・デモ・測定用build・task WDTの検証buildを
       # compileだけ確かめる。flashはしない。
       # `bench-servo-calib-18`と`accel-log-18`は入れない。`src/config.rs`の`SERVO_CALIB_18_*`が`None`の間は、
-      # `calib_18_required`で設計どおりcompileが止まる（`docs/toolchains/verified-commands.md`の「ESP32 firmware」節の`bench-servo-calib-18`の段落）。
+      # `calib_18_required`で設計どおりcompileが止まる（`docs/development/verified-commands.md`の「ESP32 firmware」節の`bench-servo-calib-18`の段落）。
       - name: Build test modes
         if: steps.scope.outputs.run == 'true'
         run: |

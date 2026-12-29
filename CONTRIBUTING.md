@@ -85,7 +85,7 @@ titleは概要だけの説明文にし、`[Bug]`のようなprefixや連番のID
 | `Start date`／`Target date` | 着手と完了の予定日（JST）。空欄にしない。変わったら更新する |
 
 Issueのclose後は、close実施者が`Start date`を着手日、`Target date`をclose日にする。日付の更新のためにCIへ長期secretを置かない。
-作成・更新・close・reopenの後は、[metadata操作手順](docs/runbooks/github-metadata.md)で実値を読み戻す。
+作成・更新・close・reopenの後は、[metadata操作手順](docs/development/github-metadata.md)で実値を読み戻す。
 
 ## Branches
 
@@ -108,7 +108,7 @@ Pull Requestのbaseは`develop`にする。Releaseかmilestoneの基準を満た
 
 ## 検証マトリクス
 
-順は[AGENTS.md](AGENTS.md#検証)、commandは[検証済みコマンド](docs/toolchains/verified-commands.md)、サーボの変更の最低限のcheckは[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)が持つ。
+順は[AGENTS.md](AGENTS.md#検証)、commandは[検証済みコマンド](docs/development/verified-commands.md)、サーボの変更の最低限のcheckは[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)が持つ。
 未実行のcheckが受け入れ条件ならIssueをopenのままにする。
 
 ## ハードウェア実験

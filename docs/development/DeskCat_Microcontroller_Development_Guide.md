@@ -30,19 +30,19 @@
 
 **ゲート A: 基板の初回通電（step 1–8）**
 
-- 通電する各 device について、Hardware Safety Policy の[接続前に確かめること](governance/hardware-safety-policy.md#2-接続前に確かめること)と
-  [値の決め方](governance/hardware-safety-policy.md#値の決め方)に従って確かめてある。
+- 通電する各 device について、Hardware Safety Policy の[接続前に確かめること](../governance/hardware-safety-policy.md#2-接続前に確かめること)と
+  [値の決め方](../governance/hardware-safety-policy.md#値の決め方)に従って確かめてある。
   下の合格条件で使う絶対最大定格と、通常時・ピーク時の消費電流も揃っている。**電圧の確認だけでゲート A を通さない。**
 - 各 device の供給電圧とロジック電圧を、公式資料で確認済みである
 - 電源経路と backfeed の有無を確認済みである。**配線レビューだけを根拠にしない。**
   内部保護経路の有無は外形からは判断できないため、**メーカー資料の記述、または
   制御した条件下での実測**を根拠とする。どちらも示せない device は、
-  接続前に[TBD台帳](hardware/tbd-register.md)へ記録し、未解決のまま接続しない
+  接続前に[TBD台帳](../hardware/tbd-register.md)へ記録し、未解決のまま接続しない
 - 人間が立ち会い、直ちに電源を遮断できる
 - 停止条件（異音、発熱、brownout、過電流）を事前に定義してある
 
 起動時 GPIO 状態は初回通電前には実測できない。データシートと board 回路図で
-**予測**したうえで通電し、初回通電時に実測して[GPIO Assignment](hardware/gpio-assignment.md)へ記録する。
+**予測**したうえで通電し、初回通電時に実測して[GPIO Assignment](../hardware/gpio-assignment.md)へ記録する。
 
 **この初回通電では、外部負荷とアクチュエータをすべて切り離す。**
 予測できた pin であっても、実測前に負荷を接続すれば、
@@ -63,26 +63,26 @@
 
 - 供給電圧、ロジック電圧、消費電流、起動時の電源過渡、起動時 GPIO 状態を**すべて実測**してある
 - 各実測値が、絶対最大定格と通常時・ピーク時の消費電流に照らして**承認範囲内**である
-- 実測値を、供給電圧・消費電流・電源過渡は[電源予算](hardware/power-budget.md)へ、ロジック電圧と起動時 GPIO 状態は[GPIO Assignment](hardware/gpio-assignment.md)へ記録してある
+- 実測値を、供給電圧・消費電流・電源過渡は[電源予算](../hardware/power-budget.md)へ、ロジック電圧と起動時 GPIO 状態は[GPIO Assignment](../hardware/gpio-assignment.md)へ記録してある
 
 **未測定の項目が一つでもある場合、または実測値が承認範囲外だった場合、ゲート A は不合格である。**
 原因を除去して再測定し、承認範囲内に収まるまで、
 **外部負荷とアクチュエータは切り離したままにする。**測定値が不明な項目についても同じ扱いとする。
 
-LCD・センサ・LED の例外は、[製品buildの通電の条件](hardware/power-budget.md#製品buildfeatureなしの通電の条件)だけで、その条件に従う。
+LCD・センサ・LED の例外は、[製品buildの通電の条件](../hardware/power-budget.md#製品buildfeatureなしの通電の条件)だけで、その条件に従う。
 
 実測値を記録したあとに接続してよいのは、
 **アクチュエータ以外の負荷だけ**である。
 
 **サーボの電源線と信号線は、ゲート B を満たすまで接続も通電もしない。**例外は、Servo Safety Limits の
-[測定のための駆動](hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)だけで、その条件に従う。
+[測定のための駆動](../hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)だけで、その条件に従う。
 ゲート A が未測定の項目のために不合格の間も、この例外は当たる。基板の初回通電と、実測値が承認範囲外のときには当たらない。
 
 **ゲート B: サーボ電源投入と初回動作（step 9）**
 
-ゲート A に加えて、[Servo Safety Limits の有効化条件](hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)を**すべて**満たす。
+ゲート A に加えて、[Servo Safety Limits の有効化条件](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)を**すべて**満たす。
 
-サーボ初回動作は、必ず[Servo Safety Limits](hardware/servo-safety-limits.md#calibration手順)の手順に従う。
+サーボ初回動作は、必ず[Servo Safety Limits](../hardware/servo-safety-limits.md#calibration手順)の手順に従う。
 本書の順序を根拠に、これを省略してはならない。
 
 ---

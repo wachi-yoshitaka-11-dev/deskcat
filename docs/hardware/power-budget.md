@@ -156,7 +156,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 `#461`が認めたのは接続だけで、`run_display_bringup`（backlightの点灯を含む）の実行は(7)で別に承認を得る。(1)〜(7)と、その下の`HW-TBD-042`・`043`の受け入れをすべて満たすまで通電しない。人間の現場の判断で省けることがあるのは(5)だけである。
 
 - [ ] (1) gpio-assignment.mdの`電源pinの短絡・誤配線の確認（非通電）`の項目1〜4（`DISP-01`）
-- [ ] (2) `--features bringup-display-13`のbuild（commandは[検証済みコマンド](../toolchains/verified-commands.md)）
+- [ ] (2) `--features bringup-display-13`のbuild（commandは[検証済みコマンド](../development/verified-commands.md)）
 - [ ] (3) 電流の計算（`3V3 pinの限界（2026-12-06）`の表の「今の接続」。ふだん 約269.9 mA、`R5`の先の短絡 約671.0 mA）の前提4点がすべて成り立つ。1点でも違えば通電しない
   - (a) `3V3` railの負荷はESP32・`ACCEL-01`・`ENV-01`・`DISP-01`だけ。servoとほかのmoduleは、同時につながない。LEDの2枝は[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`による。Piは、別電源で給電し、UARTの信号線2本とGNDだけでつなぎ、gpio-assignment.mdの`信号線をつないでよい条件`をすべて守るときだけつないでよい（増える負荷の上界は3.366 V ÷ 4.7 kΩ ≈ 0.72 mA。抵抗の許容差の記録が無いので半分と置いても約1.43 mA）。`HW-TBD-036`の2点と、両方の電源が入っている間にPiのTXの電位がESP32の電源の電位を上回るかは、確かめていない
   - (b) ESP32はPCのUSBから給電する
