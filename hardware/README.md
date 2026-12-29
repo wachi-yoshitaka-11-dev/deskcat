@@ -8,8 +8,8 @@
 
 | データ | 対象と状態 |
 | --- | --- |
-| [`deskcat.kicad_pro`](deskcat.kicad_pro)、[`deskcat.kicad_sch`](deskcat.kicad_sch) | 論理回路。信号の側と、`PROTO-02` の電源の経路（未実装の計画）。抵抗の `Value` は値の正本文書名を示す（`R19` だけは下の節）。symbol は [`DeskCat.kicad_sym`](DeskCat.kicad_sym) |
-| [`universal-board/`](universal-board/plan.md)、[`deskcat.kicad_pcb`](deskcat.kicad_pcb) | `PROTO-02`（電源の基板）の**実装の計画（未実装）。完成図ではない。**工場へ出す基板ではない（Gerber 等は作らない）。footprint は [`DeskCat.pretty/`](DeskCat.pretty) |
+| [`deskcat.kicad_pro`](kicad/deskcat.kicad_pro)、[`deskcat.kicad_sch`](kicad/deskcat.kicad_sch) | 論理回路。信号の側と、`PROTO-02` の電源の経路（未実装の計画）。抵抗の `Value` は値の正本文書名を示す（`R19` だけは下の節）。symbol は [`DeskCat.kicad_sym`](kicad/DeskCat.kicad_sym) |
+| [`power-board/`](power-board/plan.md)、[`deskcat.kicad_pcb`](kicad/deskcat.kicad_pcb) | `PROTO-02`（電源の基板）の**実装の計画（未実装）。完成図ではない。**工場へ出す基板ではない（Gerber 等は作らない）。footprint は [`DeskCat.pretty/`](kicad/DeskCat.pretty) |
 | [`overview/`](overview/wiring-table.md) | 最終形の全体の配線のつながり。寸法は表さない。入力、検査、回路図を変えたときの netlist の書き出し直しは、[`generate.py`](overview/generate.py) の冒頭が持つ |
 | [`breadboard/layout.svg`](breadboard/layout.svg)、[`breadboard-rebuild/`](breadboard-rebuild/README.md) | ブレッドボードの今の配線。柔らかい線の色と穴は結線表 [`wiring-table.md`](breadboard-rebuild/wiring-table.md) が正である |
 | [`bench-18/`](bench-18/wiring-table.md) | #18 の窓と段1の servo 電源の経路の bench の図（#18 の試験の間だけの配線）。`generate.py` のデータから生成する。**`breadboard/layout.svg` は置き換えない。** |
@@ -25,7 +25,7 @@
 
 ## KiCad の ERC
 
-ERC と DRC の結果は [`plan.md`](universal-board/plan.md) の`データの形式と正本`に、警告の内訳は [Version Record](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-01-kicad-netlist-container.md) にある。
+ERC と DRC の結果は [`plan.md`](power-board/plan.md) の`データの形式と正本`に、警告の内訳は [Version Record](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-01-kicad-netlist-container.md) にある。
 
 **この ERC が保証しないこと：**symbol の pin はすべて passive なので、出力どうしの衝突のような pin の種別の検査は効かない。GUI の窓での表示は確かめていない。描画は作業セッション（AI）が画像にして確かめ、**人は見ていない。**
 

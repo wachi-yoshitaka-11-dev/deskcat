@@ -216,11 +216,11 @@ REVIEW_TARGET_PREFIXES = (
     "scripts/hooks/",
     ".githooks/",
     ".claude/agents/",
-    "hardware/DeskCat.pretty/",
+    "hardware/kicad/",
     "hardware/overview/",
     "hardware/breadboard/",
     "hardware/breadboard-rebuild/",
-    "hardware/universal-board/",
+    "hardware/power-board/",
     "hardware/enclosure/",
 )
 REVIEW_TARGET_FILES = (
@@ -239,10 +239,17 @@ REVIEW_TARGET_FILES = (
     "docs/hardware/power-budget.md",
     "docs/hardware/servo-safety-limits.md",
     "docs/governance/hardware-safety-policy.md",
+)
+
+# #992 で移す前の path。移す前に切った branch の Pull Request も対象にする（前方一致で見る）。
+# 開いている branch が全部、移した後の develop を含んだら消す。
+REVIEW_TARGET_MOVED = (
+    "hardware/DeskCat.pretty/",
+    "hardware/universal-board/",
     "hardware/deskcat.kicad_pcb",
     "hardware/deskcat.kicad_sch",
-    "hardware/DeskCat.kicad_sym",
     "hardware/deskcat.kicad_pro",
+    "hardware/DeskCat.kicad_sym",
     "hardware/fp-lib-table",
     "hardware/sym-lib-table",
 )
@@ -767,7 +774,7 @@ def _changed_files(repo, number, deadline):
 def _review_targets(files):
     return [
         name for name in files
-        if name in REVIEW_TARGET_FILES or name.startswith(REVIEW_TARGET_PREFIXES)
+        if name in REVIEW_TARGET_FILES or name.startswith(REVIEW_TARGET_PREFIXES + REVIEW_TARGET_MOVED)
     ]
 
 

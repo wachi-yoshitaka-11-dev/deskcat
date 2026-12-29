@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 1265" font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">
 <rect width="1360" height="1265" fill="#fff"/>
 <text x="30" y="36" font-size="22" font-weight="bold">PROTO-02 の実装の計画（部品面。真上から見る）</text>
-<text x="30" y="62" fill="#444">生成元: hardware/universal-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図（hardware/breadboard-rebuild/generate.py）と同じ。</text>
+<text x="30" y="62" fill="#444">生成元: hardware/power-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図（hardware/breadboard-rebuild/generate.py）と同じ。</text>
 <rect x="360.0" y="240.0" width="623.6" height="411.4" rx="10" fill="#dcd69c" stroke="#888"/>
 <text x="386.0" y="254.0" text-anchor="middle" font-size="10" fill="#666">1</text>
 <text x="408.0" y="254.0" text-anchor="middle" font-size="10" fill="#666">2</text>
@@ -722,7 +722,7 @@
 <circle cx="694.0" cy="467.9" r="2.5" fill="#666"/>
 <text x="60" y="791.4173228346457" font-size="15" font-weight="bold">凡例と注意</text>
 <text x="60" y="817.4173228346457" font-size="12.5">この基板は、完成形の電源（段階C）で、M-12001 の 5 V を servo・Pi・B1 へ分ける基板。まだはんだ付けしていない（未実装）。</text>
-<text x="60" y="839.4173228346457" font-size="12.5">はんだ付けは #405、初回通電は #525。この図は PROTO-02 の実装の計画で、基板ファイル hardware/deskcat.kicad_pcb から render_view.py が生成する。</text>
+<text x="60" y="839.4173228346457" font-size="12.5">はんだ付けは #405、初回通電は #525。この図は PROTO-02 の実装の計画で、基板ファイル hardware/kicad/deskcat.kicad_pcb から render_view.py が生成する。</text>
 <text x="60" y="861.4173228346457" font-size="12.5">F1 PTC＝過電流の保護（PROT-OC-01、Bourns MF-R135）。Q1 MOSFET 2SJ334＝電源の逆接の保護（PROT-RP-01。方式の判断は tbd-register.md の HW-TBD-030）。</text>
 <text x="60" y="883.4173228346457" font-size="12.5">R18＝Q1 の Gate の抵抗 10 kΩ（plan.md の部品表の R18 の行）。J5〜J8＝端子台 114217（WIRE-PWR-01）：J5＝M-12001 の入力、J6＝servo、J7＝Pi、J8＝logic（B1 の ESP32 の 5V pin へ。案B）。</text>
 <text x="60" y="905.4173228346457" font-size="12.5">R20＝servo の戻りだけに入れる shunt（MEAS-01。0.1 Ω 5 W。power-budget.md の GND topology）。W1＝ADC-SHUNT の線の出口。</text>

@@ -1385,17 +1385,17 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "AGENTS.md",
             "CLAUDE.md",
             "CONTRIBUTING.md",
-            "hardware/deskcat.kicad_pcb",
-            "hardware/deskcat.kicad_sch",
-            "hardware/DeskCat.kicad_sym",
-            "hardware/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
+            "hardware/kicad/deskcat.kicad_pcb",
+            "hardware/kicad/deskcat.kicad_sch",
+            "hardware/kicad/DeskCat.kicad_sym",
+            "hardware/kicad/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
             "hardware/overview/deskcat-netlist.xml",
             "hardware/breadboard/layout.svg",
             "hardware/breadboard-rebuild/generate.py",
-            "hardware/universal-board/check_star_point.py",
-            "hardware/deskcat.kicad_pro",
-            "hardware/fp-lib-table",
-            "hardware/sym-lib-table",
+            "hardware/power-board/check_star_point.py",
+            "hardware/kicad/deskcat.kicad_pro",
+            "hardware/kicad/fp-lib-table",
+            "hardware/kicad/sym-lib-table",
         ]
         for name in targets:
             with self.subTest(name=name):
@@ -1403,6 +1403,25 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
                     self._pr(["README.md", name], a=[self.SKIPPED]),
                     f"`{name}`", "Review skipped",
                 )
+
+    def test_paths_before_the_move_are_still_checked(self):
+        """移す前に切ったbranchが、古いpathのfileだけを変えたPull Requestも対象にする（#992）。"""
+        old = [
+            "hardware/deskcat.kicad_pcb",
+            "hardware/deskcat.kicad_sch",
+            "hardware/deskcat.kicad_pro",
+            "hardware/DeskCat.kicad_sym",
+            "hardware/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
+            "hardware/fp-lib-table",
+            "hardware/sym-lib-table",
+            "hardware/universal-board/plan.md",
+        ]
+        for name in old:
+            with self.subTest(name=name):
+                self.assertDenied(self._pr([name], a=[self.SKIPPED]), f"`{name}`", "Review skipped")
+                done = self._pr([name], a=[self.DONE])
+                self.assertDenied({**done, "comments": []}, "承認のコメントが無い")
+                self.assertAllowed(done)
 
     def test_files_outside_the_targets_are_allowed(self):
         """対象外は、CodeRabbitの状態によらず通す（広げない範囲）。"""

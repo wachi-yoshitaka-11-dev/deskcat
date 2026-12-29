@@ -210,7 +210,7 @@ Pull Requestを作る前に、作業者が次を行う。
 ### 慎重に扱う path
 
 次のpathに触れるPull Requestは、CodeRabbitの`full review`の完走（どれか1つのcommitで）と所有者の承認が要る。承認を得たら、本文の全体が`承認 <mergeするheadの40桁のSHA>`の1行だけのコメントを残し（上の例外でも）、承認の記録は別に書く。`gh pr merge`の前にhookが確かめるのは記録だけで、承認そのものではない。
-この一覧とhookの一覧は一致させる。`/`で終わるものはその配下のすべてである。
+この一覧とhookの一覧は一致させる。`/`で終わるものはその配下のすべてである。移す前のpath（hookの`REVIEW_TARGET_MOVED`）も同じに扱う。
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`、
@@ -218,10 +218,9 @@ Pull Requestを作る前に、作業者が次を行う。
 - 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`
-- 基板（KiCadのfile）：`hardware/deskcat.kicad_pcb`、`hardware/deskcat.kicad_sch`、`hardware/deskcat.kicad_pro`、
-  `hardware/DeskCat.kicad_sym`、`hardware/DeskCat.pretty/`、`hardware/fp-lib-table`、`hardware/sym-lib-table`
+- 基板（KiCadのfile）：`hardware/kicad/`
 - 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、`hardware/breadboard/`、
-  `hardware/breadboard-rebuild/`、`hardware/universal-board/`
+  `hardware/breadboard-rebuild/`、`hardware/power-board/`
 - 筐体のモデル（頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）

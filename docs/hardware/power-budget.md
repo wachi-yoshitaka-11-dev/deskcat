@@ -661,7 +661,7 @@ servoはまだ繋がない。段階Cで残る測りは[#809][i809]の`段階C �
 [i809]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809
 [i205]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/205
 [akizuki-g112001]: https://akizukidenshi.com/catalog/g/g112001/
-[plan-dev]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md
+[plan-dev]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/power-board/plan.md
 [akizuki-mfr]: https://akizukidenshi.com/goodsaffix/mfr.pdf
 [i20]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20
 [akizuki-2sj334]: https://akizukidenshi.com/goodsaffix/2sj334.pdf
