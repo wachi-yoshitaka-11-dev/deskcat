@@ -1,11 +1,10 @@
 # Repositoryに適用するlabelの定義。
-# このfile単体ではlabelを作成しない。2026-07-28にGitHubへ適用済み。
+# このfile単体ではlabelを作成しない。
 #
 # DeskCatのIssueでは、下段の`area:`／`type:`／`priority:`／`status:`／`needs:`を使用する。
 # GitHub標準labelは、外部からのIssueやGitHubのUIが前提とするため削除せず残すが、
 # `bug`／`type:bug`、`documentation`／`area:docs`、`enhancement`／`type:feature`の
 # 重複を避けるため、DeskCat側の体系を優先する。
-# 2026-07-28時点で、標準labelを付与したIssueは存在しない。
 
 # GitHub標準label。名称を維持し、descriptionを日本語化する。
 - name: bug
@@ -90,4 +89,4 @@
   description: 実機ハードウェアの証拠が必要
 - name: needs:decision
   color: "F9D0C4"
-  description: 人間またはADRによる判断が必要
+  description: 人間の判断が必要

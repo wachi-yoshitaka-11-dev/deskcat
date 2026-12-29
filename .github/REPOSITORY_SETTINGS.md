@@ -5,11 +5,10 @@
 ## 基本の設定
 
 - Repository: `wachi-yoshitaka-11-dev/deskcat`（public）
-- Default branch: `main`（Stable／Pagesも`main`、Integrationは`develop`。[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）
+- Default branch: `main`（[#909](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/909)）
 - Issueは有効。Discussionsは、利用目的が生じるまで無効。`has_projects`は`true`
-- Private vulnerability reporting、Secret scanning、push protectionは有効
+- Private vulnerability reportingは有効
 - labelは`.github/labels.yml`に同期する。milestone（M0–M7）のtitleとdescriptionはGitHubの側だけが持ち、完了条件は下の「milestoneの完了条件」が持つ
-- Repository description、homepage、topicsを設定済み
 - `delete_branch_on_merge`は有効
 
 ## Branch protectionの値
@@ -21,21 +20,21 @@
 | `required_pull_request_reviews` | 有り | 有り | CONTRIBUTINGの「repositoryへの変更は必ずPull Requestを通す」をGitHub側で強制する |
 | `required_approving_review_count` | `0` | `0` | 所有者は自分のPull RequestをGitHubでapproveできない。外部contribution受付時は`1`にする |
 | `dismiss_stale_reviews`、`require_code_owner_reviews`、`require_last_push_approval` | `false` | `false` | — |
-| `required_conversation_resolution` | `true` | `true` | 未解決threadがあると`mergeStateStatus`が`BLOCKED`になる（base `develop`の[PR #88](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/88)で確かめた） |
+| `required_conversation_resolution` | `true` | `true` | 未解決threadがあると`mergeStateStatus`が`BLOCKED`になる（base `develop`の#88で確かめた） |
 | `allow_force_pushes`、`allow_deletions` | `false` | `false` | force pushと削除を禁止する（`develop`の削除はRulesetでも禁止） |
 | `enforce_admins` | `false` | `true` | 下の「`enforce_admins`」 |
 
 `enforce_admins`:
 
 - `develop`：所有者とAIは同じaccountで動き、`false`だと上の設定がそのaccountを止めない。**管理者の直接pushが実際に拒まれることは、まだ試していない**
-- `main`：**有効化しない。**2026-08-22にrepository所有者が不要と判断した決定であり、driftではないので、照合で未解決として再度上げない。**そのため管理者はforce pushと削除の禁止に拘束されず、`main`でこの2つを止めているのはGovernanceの規約とユーザー承認である**
+- `main`：**有効化しない。**2026-08-22にrepository所有者が不要と判断した決定であり、driftではないので、照合で未解決として再度上げない。**そのため管理者はforce pushと削除の禁止に拘束されず、`main`でforce pushを止めているのは`AGENTS.md`の決まり（依頼があってもしない）、削除を止めているのはユーザー承認である**
 
 requiredのcheckの選び方:
 
 - 存在しないstatus checkを必須にしない。
 - pathで絞らないcheckだけを選ぶ。Pages（`Build and validate`）とHost（`Format, lint, and test`）は、pathに触れないPull Requestではcheckが作られず、Pendingのままmergeを止めるので、requiredにしていない。
-- Firmware（`Format, lint, and build`）は、Pull Requestでは常に起動し、firmwareのbuildに効く変更が無ければ中のstepを飛ばしてsuccessで終わる。それがrequiredを満たすことをbase `develop`の[#965](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/965)で、requiredのpassと表示されることをbase `main`の[#1089](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/1089)で確かめた。
-- `main`では、base `main`のPull Request（昇格とDependabot security update）でも走る3つだけを選ぶ。ほかの2つはbase `develop`だけで走る。
+- Firmware（`Format, lint, and build`）は、対象の変更が無ければ中のstepを飛ばす（`firmware.yml`）。それでもrequiredを満たす（`develop`は#965、`main`は#1089で確かめた）。
+- `main`では、base `main`のPull Request（昇格、hotfix、Dependabot security update）でも走る3つだけを選ぶ。ほかの2つはbase `develop`だけで走る。
 - **PRのreopenでcheckが作られるかは未確認である。**
 
 設定の前と後の値と戻す手順は、[#814](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/814)のコメントにある。
@@ -74,9 +73,11 @@ version updateとsecurity updateは役割が異なるため、両方を使う。
 
 - version updateは`develop`へ、security updateはdefault branchの`main`へ来る。security updateを`main`へmergeした場合は、
   [CONTRIBUTING](../CONTRIBUTING.md#branches)の「Branches」のhotfix規則に従う。
+- version updateのPull Requestは、本文に範囲の欄が無いので`Verify review ranges reach the head`が落ちる。
+  [自己レビュー](../CONTRIBUTING.md#自己レビュー)をして、本文の末尾にtemplateの「自己レビュー」の節を足し、範囲を書く（本文を直すとcheckが走り直す）。
+  Dependabotがcommitを作り直したら、新しいmerge-baseからheadまでを見直して範囲を書き直す（足した節が残るかは未確認）。
 - Dependabotの設定はdefault branchの`main`から読まれる。
-- **`firmware/esp32`は、Dependabot Pull Requestを確認できておらず、GitHub側が設定を認識したかは未確認である。**
-  custom toolchain（`rust-toolchain.toml`）と`build-std`を使うため、lockfileを更新できずに失敗する可能性がある。その場合はerrorの内容をここへ記録する。
+- **`firmware/esp32`のversion updateは失敗し、Pull Requestは来ない。**設定は認識されるが、custom toolchain（`esp-1.95.0.0`）がDependabotの環境に無いので止まる（2026-12-04のrunで確かめた）。依存は手で上げる。
 
 ### GitHub Actionsの供給元制限
 
@@ -116,7 +117,16 @@ protection_rules:  branch_policy
 
 `can_admins_bypass`が`true`だと、管理者は`branch_policy`の外からdeployできる。workflow側の`main`限定は、workflowを変えれば外せるので代わりにならない。
 
-公開対象は[`pages/README.md`](../pages/README.md#公開対象)、公開の手順は[GitHub Pages公開](../docs/runbooks/github-pages-publishing.md)が持つ。
+公開対象と`_site/`の検査は[`pages/README.md`](../pages/README.md)が持つ。
+
+`.git`、`.github`、credential、local設定、個人の絶対path、PDF、source、build生成物、tool cacheは公開しない。`docs/`の`.md`はHTMLに加えて`.md`のままでも配信されるので、公開しない内容を`docs/`に置かない。
+
+公開が失敗したとき：
+
+- Workflowを成功扱いにしない。
+- Pages設定をbranch sourceへ切り替えて迂回しない。
+- Actionのmajor tagへ戻して固定を弱めない。
+- Deploy済みsiteに公開禁止情報がある場合は、siteを非公開化または安全なversionへ戻す操作を優先し、原因と影響を記録する。
 
 Wiki: 無効（`has_wiki: false`。[#884](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/884)）。中身は消えず、有効に戻せば戻る（[Disabling wikis](https://docs.github.com/en/communities/documenting-your-project-with-wikis/disabling-wikis)）。
 戻すときは、先にSettings → Features → Wikisの「Restrict editing to collaborators only」が有効かを画面で確かめる（APIで読めず、無効だと誰でもWikiを編集できる）。
@@ -147,19 +157,27 @@ allow_auto_merge:    false
 
 自前の走査を足せば、GitHubが見ないpattern（下の「残る隙間」）も見られる。それでも足さない（判断：#898）。検出器自身のpattern定義とfixtureを通す除外一覧が要り、除外は**最も編集されるfile**を対象にするので、検出力を保てない。同じ条件を2か所で持つ弊害もある。
 
-`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。
+`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。秘密のpatternは`gh`の投稿とcommitの前の検査も、個人pathのpatternは`gh`の投稿を見るhookも使う。
 
 ### 残る隙間
 
-**個人pathは、公開対象でないfileについては機械的に見ていない。**GitHubのsecret scanningはcredentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す絶対pathは検出しない。
+**GitHubのpush protectionも、commitと投稿の前の検査（[`scripts/README.md`](../scripts/README.md)）も、検知を保証しない。**そのため`.gitignore`とstaged diffのreviewを省略しない。patternの構成を変えたら、ここを更新する。
+
+- non-provider patternとvalidity checkは`disabled`である（2026-07-29に、repository levelの設定だけを読み戻した。secret scanningとpush protectionは`enabled`だった）。provider patternの範囲もGitHub側の更新で変わりうる。
+- organization／enterprise levelのcustom patternは未確認である（`TBD`。このrepositoryのAPIからは確認できない）。Wi-Fi PSK、社内APIのendpoint、独自形式の鍵が検知対象かは判断しない。より広い主張を記録する前に、権限のあるscopeで読み戻す。
+- repository levelのcustom patternは利用できない（2026-08-01、`GET /repos/{owner}/{repo}/secret-scanning/custom-patterns`が`404 Feature not available in this repository`を返した）。custom patternはorganizationとenterpriseでも定義でき、push protectionはそれぞれ個別に有効化できる。
+
+**個人pathを機械的に見るのは、Pagesの公開対象と、hookが読む`gh`の投稿の文だけである。**GitHubのsecret scanningはcredentialを対象とし、Linuxのhome配下やWindowsのUsers配下を指す絶対pathは検出しない。
 例をここに書かないのは、書けばそれ自身がpatternに一致するためである（patternの正本は`scripts/lib/publish_guards.py`）。
-**この範囲は、`CONTRIBUTING.md`の「Gitと秘密情報」とreviewが担保する。**継続的な機械検査は無い。
+**それ以外（commit messageなど）は、`CONTRIBUTING.md`の「Gitと秘密情報」とreviewが担保する。**
+
+GitHubの認証は期限切れや失効がありうるので、書き込みの前に毎回確かめる。tokenをproject file、文書、commandの引数、logへ書かない。端末名、個人path、token、shell履歴は記録しない。
 
 ## milestoneの完了条件
 
 ### M0 Development Foundation
 
-- repository安全基準をreview済み
+- [当時のrepository安全基準](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/cbd18fb6a0fe95a8c8e4e541ccdba655ece890c9/docs/runbooks/repository-safety-baseline.md)をreview済み
 - Governanceと`AGENTS.md`が有効
 - [当時のmonorepo構成の決定の文書](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/44ec171c36b1175e6308465663268004876c1fe8/docs/decisions/0001-monorepo-layout.md)とrepository構成が存在
 - ハードウェア情報の正式文書が存在

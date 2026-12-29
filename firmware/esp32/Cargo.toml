@@ -19,7 +19,7 @@ harness = false # do not use the built-in cargo test harness -> resolve rust-ana
 # 構成の一覧は`src/main.rs`のmodule doc「buildの構成」節が持つ。
 default = []
 # ACCEL-01／ENV-01のID読み出しだけを試す。
-# LCD関連pinとADXL345の設定には触れない。Pi linkとhealthは維持する。
+# LCDは描かず点けず、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`・`LCD-MISO`をLowに保つ。ADXL345の設定には触れない。Pi linkとhealthは維持する。
 bringup-i2c-15-16 = []
 # BME280 の raw／補償値観測専用。BME280 の ID 一致後だけ forced 測定を書き込む。
 env-sample-16 = []
@@ -41,8 +41,7 @@ accel-sample-15 = []
 # Pi linkの受信とheartbeatは、同fileのmodule docを参照）。
 bringup-display-13 = []
 # 追加LED（`LED-COMM`＝白／GPIO2、`LED-REACT`＝赤／GPIO5）を駆動する。
-# 既定ではoff（製品buildも`crate::led`を持つ）。起動時に点灯試験
-# （赤→白→両方）を行い、その後は白を通信の状態で点灯／点滅させる（`src/led.rs`のmodule doc）。
+# 既定ではoff（製品buildも`crate::led`を持つ）。点灯試験と表示の規則は`src/led.rs`のmodule docが持つ。
 # 配線と試験の手順は`docs/hardware/led-514-demo.md`。`bringup-display-13`とも組み合わせられる。
 bringup-led-514 = []
 # LCDを初期化してbacklightを点け、そのまま点けておき、PiからのExpression command
@@ -50,15 +49,15 @@ bringup-led-514 = []
 # `bringup-display-13`とも組み合わせられる（その場合、bring-upが終わった後に
 # driverを手放さず、表情の描画へ渡す。bring-upの試験手順は変えない）。
 face-21 = []
-# ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読んで、`hello`でPi sessionが確立した後に`tapped`を送る（`src/main.rs`）。
+# ADXL345のtap検出を設定し、`INT_SOURCE`をI2Cで読んで、`hello`でPi sessionが確立した後に`tapped`を送る（`src/tap.rs`と`src/main.rs`）。
 # 製品buildもこの経路を持つ。`face-21`・`bringup-display-13`とも組み合わせられる。
 tap-21 = []
-# **製品build（featureなし）から、touchを読むことだけを外す。**`TOUCH-CS`（GPIO21）は、LCDを描く試験buildと同じ`IdleTouch`が出力Highにして保つ
-# （`src/touch.rs`）。`StrokeDetector`は作らず、`head_touched`は送らず、首を動かさず、`crate::led`も作らない（GPIO2・GPIO5に触れない）。`build.rs`はこのfeatureを製品経路のcfg（`deskcat_product_mode`）から外さない。
+# **製品build（featureなし）から、touchを読むことだけを外す。**`TOUCH-CS`（GPIO21）は、LCDを描く試験buildと同じくHighに保つ
+# （`src/bus_lines.rs`）。`StrokeDetector`は作らず、`head_touched`は送らず、首を動かさず、`crate::led`も作らない（GPIO2・GPIO5に触れない）。`build.rs`はこのfeatureを製品経路のcfg（`deskcat_product_mode`）から外さない。
 # 他のfeatureと併用すると製品経路が外れるため、`main.rs`の`compile_error!`で止める（例外は、同じく製品経路を外さない`link-gap-20`と`led-no-touch-514`）。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。
 no-touch-487 = []
 # **`no-touch-487`の製品buildに、`crate::led`（GPIO2・GPIO5のLED）だけを戻す。**touchは読まない（`no-touch-487`のまま）。
-# 白は、Piからの受信の見張り（`LinkWatch`）が生きている間は点灯、それ以外は点滅する。赤は`happy`の受理で1秒点く（製品buildと同じ）。
+# 表示の規則は`src/led.rs`のmodule docが持つ（製品buildと同じ）。
 # `build.rs`はこのfeatureを製品経路のcfg（`deskcat_product_mode`）から外さず、`no-touch-487`と併せたときだけ`deskcat_product_led`を出す。
 # `no-touch-487`なしでは`main.rs`の`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。
 led-no-touch-514 = []
@@ -83,7 +82,7 @@ debug-motion-19 = []
 # **`src/config.rs`の`SERVO_CALIB_18_*`が1つでも`None`の間は、compileが止まる**（値は回ごとの実行承認が決める。既定値を持たない）。
 # `accel-log-18`以外の試験featureとは併用できない（`main.rs`の`compile_error!`）。実機の結果はhttps://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md のEXP-060（通しの10動作。`accel-log-18`なし）。**回ごとの実行承認なしに駆動しない。手順・停止基準は`docs/hardware/servo-safety-limits.md`の`手順・停止基準・受け入れ条件`節による。**
 bench-servo-calib-18 = []
-# サーボの振動のraw sampleを、校正buildの段2の窓で同時に取る。`bench-servo-calib-18`と**併用する**
+# サーボの振動のraw sampleを、校正buildの窓で同時に取る。`bench-servo-calib-18`と**併用する**
 # （単独ではcompileが止まる。`main.rs`の`compile_error!`）。別threadでADXL345（`ACCEL-01`）のFIFOを読み、raw値をUART0のlogへ出す
 # （`src/accel_log_18.rs`）。servoの制御・limiter・露出・停止の動作と順序は変えない。**校正buildのうち、このfeatureを付けたbuildだけがI2C（GPIO25／GPIO26）を持つ。**
 # **実機では動かしていない。**
@@ -128,6 +127,9 @@ opt-level = "z"
 # `Sg90`と`safety`の`Limiter`を1つずつ所有する`crate::servo::LimitedServo`だけである（成立の条件は`src/servo.rs`のmodule doc）。
 # LCD・SPI・I2Cを知らず、hostでtestできる。
 deskcat-core = { path = "../../crates/deskcat-core" }
+# `unsafe`を1か所ずつ持つ2つのcrate。このcrate（firmware）の`forbid(unsafe_code)`を保つために分ける。
+deskcat-pulled-adc = { path = "src/pulled_adc" }
+deskcat-switched-high = { path = "src/switched_high" }
 log = "0.4"
 # health snapshotを`deskcat_core::protocol`の`Status`と同じ形へserializeするために使う。
 # 同crateが既に依存しており、`firmware/esp32/Cargo.lock`にも推移的に入っている。

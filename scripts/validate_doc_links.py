@@ -10,7 +10,6 @@ repositoryのdirectory構造では解決できない。専用の基準pathで検
 """
 
 import argparse
-import hashlib
 import os
 import re
 import subprocess
@@ -114,7 +113,6 @@ def _collect_anchors(markdown_files, file_texts):
 
     linkのfragmentがここに無ければ、生成siteでpage内jumpが解決しない。
     fileが存在するだけでは検出できないため、link先の存在確認とは別に突き合わせる。
-    過去に見出しの改名で2度壊している。
 
     **anchorを計算できたと主張できない見出しは、別に返す。**kramdownがその文字を
     落とすかを確認していない場合、source側と生成site側の判定がずれる。**どちらへ外しても
@@ -134,7 +132,6 @@ def _collect_anchors(markdown_files, file_texts):
         seen = {}
         # fenced code block内の`#`で始まる行はshell commentであり見出しではない。
         # 数えると偽のanchorが増え、同名見出しの`-1`／`-2`採番がずれる。
-        # このrepositoryのgithub-wiki-home.mdは、実際にbash commentを10行以上含む。
         for line in guards.markdown_outside_fences(file_texts[path]):
             match = HEADING_RE.match(line)
             if not match:
@@ -171,9 +168,6 @@ def main(argv=None):
     # 未追跡の作業用copyまで拾い、repositoryに存在しないfileで失敗する。
     problems = []
     checked = 0
-    # 検査したlinkの一覧。件数だけでは、環境によって走査範囲が変わっても
-    # `BROKEN=0`が揃うため同等性を確認できない。内容のdigestを出して環境間で突き合わせる。
-    checked_targets = []
     scanned = 0
 
     # 追跡fileの列挙はpublish_guardsの共有helperを使う。ここで`git ls-files`を
@@ -182,7 +176,7 @@ def main(argv=None):
     # 重複するpathもここで解消される。
     #
     # 拡張子の絞り込みはgitのpathspecに任せず、script側で行う。
-    # 過去のLinux CIでglob pathspecを渡したhelperの結果が0件になったため、
+    # glob pathspecを渡すと、環境によって結果が0件になることがあるため、
     # pathspecのglob解釈や引数展開に依存しない形にして、環境差で走査対象が消えるのを防ぐ。
     tracked_symlinks = guards.get_tracked_symlinks(root)
     tracked_all = guards.get_tracked_files(root, ".")
@@ -297,7 +291,6 @@ def main(argv=None):
                     candidate = os.path.join(base_directory, link_path)
 
             checked += 1
-            checked_targets.append(f"{normalized_file}|{target}")
             if not os.path.exists(candidate):
                 hint = " (resolved against staging root)" if is_portal else ""
                 problems.append(f"Broken link in {relative_file}: {target}{hint}")
@@ -404,12 +397,7 @@ def main(argv=None):
 
     _fail_if_any(problems)
 
-    # 並び替えはOrdinalで行う。culture依存の比較はWindowsとLinuxで順序が変わり、
-    # digestが一致しない。
-    checked_targets.sort(key=guards.ordinal_sort_key)
-    digest_source = "\n".join(checked_targets)
-    digest = hashlib.sha256(digest_source.encode("utf-8")).hexdigest().upper()
-    print(f"MARKDOWN={scanned} LINKS={checked} BROKEN=0 DIGEST={digest[:16]}")
+    print(f"MARKDOWN={scanned} LINKS={checked} BROKEN=0")
     return 0
 
 

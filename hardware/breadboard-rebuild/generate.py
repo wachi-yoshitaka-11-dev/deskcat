@@ -24,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------- 板
 
-# 行の縦位置（ピッチ単位）。溝の幅と電源列までの距離は写真からの目安であり、TBD である。
+# 行の縦位置（ピッチ単位）。出所と TBD は README.md。
 B1_ROWS = {r: i for i, r in enumerate("ABCDEF")}
 B1_ROWS.update({r: 8 + i for i, r in enumerate("GHIJKL")})
 B1_ROWS.update({"-": 16, "+": 17})
@@ -79,7 +79,7 @@ def strip_of(hole):
     board, row, col = hole
     spec = BOARDS[board]
     if row in spec["rails"]:
-        # 赤（＋）の列は14と17の間で分かれる構造で、写真では赤い部品でつないである。つないだまま使う。
+        # 赤（＋）の列は、14と17の間を赤い部品でつないだまま使う（出所は README.md）。
         return (board, row)
     half = "T" if row in spec["top"] else "B"
     return (board, half, col)
@@ -157,7 +157,7 @@ RESISTORS = [
     ("R18", "10 kΩ", "MEAS-01 分圧用", "B3:h14", "GPIO36", "B3:h11", "GND", "ADC-3V3 分圧の下"),
 ]
 
-# (id, 品, アノード, カソード)
+# (id, 品, アノード, カソード, アノードの信号)
 LEDS = [
     ("D1", "白 LED-COMM-01（OSPW5111B-QR）", "B1:L1", "B1:-1", "LED_W_A"),
     ("D2", "赤 LED-REACT-01（OSHR5161A-QR）", "B1:L6", "B1:-6", "LED_R_A"),
@@ -223,14 +223,13 @@ OFFBOARD = [
      "A18 側を抜いておく。挿したら通電の前に、gpio-assignment.md の `信号線をつないでよい条件` の6を行う"),
     ("X4", "B1:D7", "SERVO_SIG", "サーボの plug の黄の穴",
      "D7 側を抜いておく。挿すのは、docs/hardware/servo-safety-limits.md のこの線を使う手順と、その回の実行承認に従うときだけ"),
-    ("X5", "B1:-30", "GND", "共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず universal-board/plan.md の A7 のとおりつなぐ）",
-     "−30 側を抜いておく。条件は X4 と同じ。ほかに、#801 の reset 中の SERVO-PWM の読み（docs/hardware/servo-safety-limits.md の「reset中のSERVO-PWMの読み（#801）」）の手順と承認に従うときは、−30 側だけを挿し、板の外の端をテスターの黒の線を留める点にする。#18 の試験の間は、板の外の端を端子台S の − の穴へ挿さず、クリップ付コードで端子台S の − に入ったシャントの足を挟む（servo-safety-limits.md の段0の2）"),
+    ("X5", "B1:-30", "GND", "共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず power-board/plan.md の A7 のとおりつなぐ）",
+     "−30 側を抜いておく。条件は X4 と同じ。ほかに、#801 の reset 中の SERVO-PWM の読み（docs/hardware/servo-safety-limits.md の「reset中のSERVO-PWMの読み（#801）」）の手順と承認に従うときは、−30 側だけを挿し、板の外の端をテスターの黒の線を留める点にする。#18 の試験の間の板の外の端は、servo-safety-limits.md の段0の2"),
 ]
 
 # 首を通る14本（LCD 側は MSP2807 の pin 番号。#34 の決定）。
-# 胴側は、仮組で LCD に付いているメスオス線のオス側を直接挿す（実機側の PM の判断、2026-10-31）。
-# 線の色（LCD に付いている線）。1〜9番は所有者の申告（#512 のコメント、2026-10-02）、10〜14番は所有者の申告（EXP-038）
-# （挿した順（紫、青、緑、黄、灰）に作業セッションが対応を付けた）。2026-10-31 の組み直しで、色は記録どおり（所有者の申告）。
+# 胴側は、仮組で LCD に付いているメスオス線のオス側を直接挿す。
+# 線の色（LCD に付いている線）は申告の値。1〜9番は #512 のコメント、10〜14番は EXP-038。
 NECK_COLOR = {1: "赤", 2: "黒", 3: "茶", 4: "橙", 5: "黄", 6: "緑", 7: "青", 8: "紫", 9: "灰",
               10: "紫", 11: "青", 12: "緑", 13: "黄", 14: "灰"}
 NECK = [
@@ -250,14 +249,12 @@ MODULE_PINS = [
     ("ACCEL-01", "SDO", "B3:f4", "GND"), ("ACCEL-01", "INT2", "B3:f5", "使わない:ACCEL-INT2"),
     ("ACCEL-01", "INT1", "B3:f6", "使わない:ACCEL-INT1"),
 ]
-# 2026-10-31 の組み直しで、実物の基板の印字は左から下段 SCL SDA SDO INT2 INT1、上段 VDD GND Vs CS だった
-# （当初の読みの左右反転。CS が INT1 の上、VDD が SDA の上という関係は同じ）。2列の間隔は6穴分で、上段は b 行になる。
+# 上段の列。並びと2列の間隔（6穴分）の出所は README.md。上段は b 行になる。
 ACCEL_UPPER = [("VDD", "3V3"), ("GND", "GND"), ("Vs", "3V3"), ("CS", "3V3")]
 ACCEL_UPPER_COL0 = 3
-# module の中でつながっている pin。ACCEL-01 の Vs と VDD は、2026-09-05 の非通電の導通測定で同じ net
+# module の中でつながっている pin。ACCEL-01 の Vs と VDD は、非通電の導通測定で同じ net
 # （sensor-datasheet-notes.md の `module boardの値（秋月 M-06724）`）。
-# ESP32 の GND の3本（J2-14、J3-1、J3-7）は、公式回路図（gpio-assignment.md の `Board識別情報`）で同じ GND。
-# 現物の導通は測っていない。
+# ESP32 の GND の3本（J2-14、J3-1、J3-7）の出所と限界は README.md。
 MODULE_INTERNAL = [
     ("ACCEL:Vs", "ACCEL:VDD"),
     (f"B1:{ESP_J2_ROW}{ESP_FIRST_COL + 13}", f"B1:{ESP_J3_ROW}{ESP_FIRST_COL}"),
@@ -320,7 +317,7 @@ def covered_holes():
 
 
 def flat_parts():
-    """板の上に寝かせる部品と硬いジャンパー: (id, 端1, 端2, 裸の金属か)。"""
+    """板の上に寝かせる部品と硬いジャンパー: (id, 端1, 端2)。"""
     parts = []
     for rid, _v, _p, a, _na, b, _nb, _u in RESISTORS:
         parts.append((rid, parse_hole(a), parse_hole(b)))
@@ -495,7 +492,7 @@ OFFBOARD_ALLOWED = {"PI_TXD", "PI_RXD", "GND", "SERVO_SIG"}
 
 
 def check_5v(ck, find, node, used, parts):
-    """5 V の安全（VM 側の PM の指定、2026-10-23）を検査する。
+    """5 V の安全を検査する。
 
     1. GPIO33 へは 5V → 10 kΩ → 分圧点（GPIO33）→ 10 kΩ → GND の順でだけ届く。
     2. 5 V の列の両隣の列は空いている（ESP32 自身のピンを除く）。5 V の列と両隣の穴の上を、
@@ -563,8 +560,7 @@ P = 22  # 1ピッチの px
 BOARD_POS = {"B1": (290, 560), "B2": (290, 130), "B3": (1130, 560)}
 SVG_W, SVG_H = 1930, 1600
 
-# 柔らかい線の色。手持ちの10色（赤 黒 白 灰 茶 橙 黄 緑 青 紫。#512 の旧配線の記録にある色）から選ぶ。
-# 旧配線の色に合わせることより、同じ色を使い過ぎずバランスよく使うことを優先した。
+# 柔らかい線の色。手持ちの10色（赤 黒 白 灰 茶 橙 黄 緑 青 紫。#512 の記録にある色）から選ぶ。
 # 赤＝3V3、黒＝GND。信号の線の色は下の WIRE_ID_COLOR が線の ID ごとに決める（信号ごとの色は、ID の指定が無い線だけに使う）。
 # 線は結線表の ID で識別する。
 COLOR_HEX = {'赤': '#d62728', '黒': '#111111', '白': '#bdbdbd', '灰': '#7f7f7f', '茶': '#8c564b', '橙': '#ff7f0e', '黄': '#f2c500', '緑': '#2ca02c', '青': '#1f77d4', '紫': '#9467bd'}
@@ -596,10 +592,9 @@ WIRE_COLOR = {
 }
 
 
-# 柔らかい線の色。同じ板の中の短い線は 青・橙・緑・黄だけ。板をまたぐ長い線はどの色でもよい。
-# 赤＝3V3、黒＝GND。LCD の板へ行く長い信号線（S5〜S13）は、同じ信号の LCD の線（NECK_COLOR）の色に合わせた（記録は EXP-052）。
-# SCK と T_CLK のように LCD の線の色が違う組は SCK 側（T_CLK 側にすると紫が増える）。LCD に無い S14〜S16 と短い線は、手持ちと挿し済みの線に合わせて振った。色は線の ID で決める（同じ信号でも、短い線と長い線で色が違う）。
-# 挿し済みの S18＝青、S17＝緑（灰から差し替え）は変えていない。S20 は緑の短い線が足りず黄に変えた（所有者の申告、2026-10-31）。
+# 柔らかい線の色。決まりは NOTES。LCD の線の色は NECK_COLOR（S5〜S13 が合わせる。記録は EXP-052）。
+# SCK と T_CLK のように LCD の線の色が違う組は SCK 側（T_CLK 側にすると紫が増える）。色は線の ID で決める（同じ信号でも、短い線と長い線で色が違う）。
+# S20 の黄は申告の値。
 WIRE_ID_COLOR = {
     "S5": "茶", "S6": "橙", "S7": "黄", "S8": "緑", "S9": "青", "S10": "紫",
     "S11": "灰", "S12": "青", "S13": "灰", "S14": "白", "S15": "茶", "S16": "白",
@@ -617,25 +612,13 @@ def id_color(wid, net):
     return WIRE_COLOR.get(net, ("", "#2f6fb0"))
 
 
-WIRE_OVERRIDE = {}
-WIRE_OVERRIDE_HEX = {}
-
-
-def net_color(net, default):
-    return WIRE_COLOR.get(net, (None, default))[1]
-
-
-# 硬いジャンパーの色は長さ（穴の数）で決まる（所有者の申告、2026-10-31）。1穴分＝灰、2穴分＝赤、6穴分＝青（同じ申告）。
+# 硬いジャンパーの色は長さ（穴の数）で決まる（申告の値）。
 HARD_COLOR = {1: ("灰", COLOR_HEX["灰"]), 2: ("赤", COLOR_HEX["赤"]), 3: ("橙", COLOR_HEX["橙"]), 4: ("黄", COLOR_HEX["黄"]), 6: ("青", COLOR_HEX["青"])}
-HARD_COLOR_UNKNOWN = ("長さで決まる（未回答）", "#9e9e9e")
+HARD_COLOR_UNKNOWN = ("長さで決まる（未確認）", "#9e9e9e")
 
 
 def hard_color(a, b):
     return HARD_COLOR.get(pitch_length(parse_hole(a), parse_hole(b)), HARD_COLOR_UNKNOWN)
-
-
-def wire_name(net):
-    return WIRE_COLOR.get(net, ("", ""))[0]
 
 
 def hole_xy(hole):
@@ -806,7 +789,7 @@ def draw_external(out):
 
 
 def draw_modules(out):
-    # ENV-01: 1列6本。本体の向きと大きさは TBD（図は仮）。
+    # ENV-01: 1列6本。本体の形は TBD（図は仮）。
     x1, y = hole_xy(("B3", "a", 10))
     x2, _ = hole_xy(("B3", "a", 15))
     out.append(f'<rect x="{x1 - 12}" y="{y - 82}" width="{x2 - x1 + 24}" height="60" rx="6" fill="#b9e3c6" stroke="#333" stroke-dasharray="5 3"/>')
@@ -833,11 +816,11 @@ def draw_modules(out):
 
 
 NOTES = [
-    "この図は組み直した後の配置（#512。2026-10-31 に組んだ。EXP-052）。組み直す前の配線の図は Git の履歴にある。",
+    "この図は組み直した後の配置（#512、EXP-052）。",
     "結線表と出所・TBD は hardware/breadboard-rebuild/ の wiring-table.md と README.md。図と表は generate.py から生成する。",
     "硬いジャンパーの色は長さで決まる（1穴分＝灰、2穴分＝赤、3穴分＝橙、4穴分＝黄、6穴分＝青）。",
     "柔らかい線は、同じ板の中の短い線が青・橙・緑・黄だけ、板をまたぐ長い線はどの色でもよい。赤＝3V3、黒＝GND。",
-    "LCD へ行く長い線は同じ信号の LCD の線の色。それ以外は、手持ちと挿し済みの線に合わせて振った。色は線の ID で決め、結線表の `色` 欄と同じ。",
+    "LCD へ行く長い線は同じ信号の LCD の線の色。色は線の ID で決め、結線表の `色` 欄と同じ。",
     "灰の四角＝穴。金の丸＝ピン。ベージュ＝抵抗（板に沿わせて寝かせる）。太い線＝硬いジャンパー（被覆あり）。",
     "白丸と曲線＝柔らかい線（S番号、両端に同じ番号）。点線の曲線＝組み直した直後は ESP32 側を抜いておく線。",
     "板の外へ出る線（X番号）は、線の色の曲線で左の枠（板の外）へ向かう。白抜きの丸＝板の端を抜いたままの線。点線の曲線＝抜いたまま、または板の外の側を挿していない線。紫の丸＝首を通る LCD の線（数字は LCD の pin 番号）。",
@@ -871,8 +854,8 @@ def build_svg():
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SVG_W} {SVG_H}" '
         'font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">',
         f'<rect width="{SVG_W}" height="{SVG_H}" fill="#fff"/>',
-        '<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512。2026-10-31 に組んだ）</text>',
-        '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py。hardware/breadboard/layout.svg はこの図と同じ内容。</text>',
+        '<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512）</text>',
+        '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py</text>',
     ]
     for b in BOARDS:
         draw_board(out, b)
@@ -881,7 +864,7 @@ def build_svg():
     draw_parts(out)
     draw_soft(out)
     draw_external(out)
-    # 板（B1・B3 の下端は y=1024）より下に、凡例と板の外へ出る線を縦に並べる（横に並べると長い行が重なる）
+    # 板より下に、凡例と板の外へ出る線を縦に並べる（横に並べると長い行が重なる）
     lines = [(60, 1070, 15, "凡例と注意", True)]
     lines += [(60, 1096 + i * 22, 12.5, line, False) for i, line in enumerate(NOTES)]
     y2 = 1096 + len(NOTES) * 22 + 20
@@ -920,10 +903,10 @@ def end_text(e):
 
 
 
-# 柔らかい線の長さ。出所は所有者の申告（2026-12-01、#829 の作業セッション C）。測っていない。
+# 柔らかい線の長さは申告の値（#829）で、測っていない。
 # 板の外へ出る線は、2本をつないで 40 cm にもできる（同じ申告）。筐体の中で届くかは #829 の作業リストの3で見る。
 SOFT_LEN = "20 cm"
-SOFT_LEN_NOTE = "長さは申告の値（2026-12-01、#829）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。"
+SOFT_LEN_NOTE = "長さは申告の値（#829）で、測っていない。板の外へ出る線は2本をつないで 40 cm にもできる。"
 
 def build_table():
     L = []
@@ -938,8 +921,8 @@ def build_table():
     L.append("| 何 | どこへ | 向き |")
     L.append("|---|---|---|")
     L.append("| ESP32 DevKitC V4（`MCU-01`） | B1。J3（GND 23 22 … CLK）を B 行の12〜30列、J2（3V3 EN VP … 5V）を J 行の12〜30列 | USB を30列の側（板の端）、アンテナを12列の側にする。B 行の上に1穴（A）、J 行の下に2穴（K・L）が残る |")
-    L.append("| `ENV-01`（AE-BME280） | B3 の a 行。VDD 10、GND 11、CSB 12、SDI 13、SDO 14、SCK 15 | 本体を板の外（上の辺の外）へ出す向き。ピンの名前の順が逆になる向きしか取れないときは止める（TBD） |")
-    L.append("| `ACCEL-01`（M-06724） | 下段5本を B3 の f 行。SCL 2、SDA 3、SDO 4、INT2 5、INT1 6（基板の印字で左から）。上段4本は 3〜6列の b 行（VDD 3、GND 4、Vs 5、CS 6）。2列の間隔は6穴分（計測、2026-10-31） | 2列が溝をまたぐ向き。上段の上の a 行が空き穴になる |")
+    L.append("| `ENV-01`（AE-BME280） | B3 の a 行。VDD 10、GND 11、CSB 12、SDI 13、SDO 14、SCK 15 | 本体を板の外（上の辺の外）へ出す向き。ピンの名前の順が逆になる向きしか取れないときは止める |")
+    L.append("| `ACCEL-01`（M-06724） | 下段5本を B3 の f 行。SCL 2、SDA 3、SDO 4、INT2 5、INT1 6（基板の印字で左から）。上段4本は 3〜6列の b 行（VDD 3、GND 4、Vs 5、CS 6）。2列の間隔は6穴分（計測） | 2列が溝をまたぐ向き。上段の上の a 行が空き穴になる |")
     L.append("")
     L.append("## 抵抗（足は切る）")
     L.append("")
@@ -1003,7 +986,7 @@ def build_table():
     L.append("## 載せないもの")
     L.append("")
     L.append("- `MEAS-02`（Arduino）の線（A0・GND）と、その 10 kΩ 分圧。測定器であり、試験のときに足す。")
-    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（universal-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す）。J2-7 の列 B1 K18・L18 を空けてある。")
+    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（power-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`の W1 の項を通す）。J2-7 の列 B1 K18・L18 を空けてある。")
     L.append("")
     return "\n".join(L) + "\n"
 

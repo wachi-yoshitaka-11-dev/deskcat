@@ -1,7 +1,6 @@
 //! `Daemon`のtest。実portは開かず、台本どおりに振る舞うfake transportを注入する。
 //!
-//! ここで閉じるのは、受け入れ条件1のうち**表情と、時間でneutralへ戻ること**である。
-//! 首の動き（`PROTO-TBD-008`）と、Pi実機での確認は閉じない。
+//! Pi実機での動きは、ここでは確かめない。
 
 use std::collections::VecDeque;
 use std::io;
@@ -13,8 +12,8 @@ use deskcat_core::protocol::{
     decode_line, encode_line, limits,
 };
 use deskcatd::daemon::{
-    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, HELLO_RETRY_LIMIT,
-    Identity, PING_INTERVAL_MS, STATUS_RETRY_LIMIT, Step,
+    Daemon, EXIT_FATAL, EXIT_SESSION_REDO, ExitReason, ExpressionProbe, Identity, PING_INTERVAL_MS,
+    STATUS_RETRY_LIMIT, Step,
 };
 use deskcatd::domain::{
     Companion, Config as CompanionConfig, Expression, LOCAL_SPEECH_LINES, LocalMinutes, Millis,
@@ -723,34 +722,6 @@ fn a_stale_set_expression_asks_for_a_restart() {
     );
 }
 
-#[test]
-fn a_startup_hello_rejected_as_invalid_payload_is_terminal() {
-    // 仕様の「`hello`」の拒否code表: `invalid_payload`は終端。同じsidのままcommandを送らず、processを再起動する。
-    let mut d = daemon();
-    let mut t = Fake::default();
-    t.feed(boot(), ESP_SID, 1);
-    d.on_connected();
-    assert_eq!(run(&mut d, &mut t, 0), Step::Continue);
-    let hello = find_id(&t.sent(), |m| matches!(m, Message::Hello(_))).expect("hello");
-    let _ = t.sent();
-
-    t.feed(
-        ack(hello, AckStatus::Rejected, Some(ErrorCode::InvalidPayload)),
-        ESP_SID,
-        2,
-    );
-    let step = run(&mut d, &mut t, 10);
-    assert_eq!(
-        step,
-        Step::Exit(ExitReason::HelloRejected(Some(ErrorCode::InvalidPayload)))
-    );
-    assert_eq!(step_code(step), EXIT_FATAL);
-    assert!(
-        find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none(),
-        "同じsidのまま、stateを取り直さない"
-    );
-}
-
 /// `hello`の`ok`→`get_status`まで進め、`get_status`のidを返す。
 fn asked_for_status() -> (Daemon, Fake, u32) {
     let mut d = daemon();
@@ -763,24 +734,6 @@ fn asked_for_status() -> (Daemon, Fake, u32) {
     assert_eq!(run(&mut d, &mut t, 10), Step::Continue);
     let id = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("get_status");
     (d, t, id)
-}
-
-#[test]
-fn a_get_status_rejected_for_another_reason_is_asked_again_later() {
-    let (mut d, mut t, id) = asked_for_status();
-    t.feed(
-        ack(id, AckStatus::Rejected, Some(ErrorCode::RateLimited)),
-        ESP_SID,
-        2,
-    );
-    assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
-    assert!(
-        find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none(),
-        "理由が解ける時間を待つ"
-    );
-    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
-    let again = find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).expect("送り直す");
-    assert_ne!(again, id);
 }
 
 #[test]
@@ -801,7 +754,7 @@ fn a_status_that_never_follows_the_ack_is_asked_for_again() {
     assert!(find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none());
 }
 
-// ---- 表のセルごとのtest（`daemon.rs`のmodule docの表） ----
+// ---- 要求の種類と結果の組ごとのtest（正本は`src/disposition.rs`） ----
 
 fn rejected(reply_to: u32, code: ErrorCode) -> Message {
     ack(reply_to, AckStatus::Rejected, Some(code))
@@ -818,10 +771,11 @@ fn hello_pending_after_boot() -> (Daemon, Fake, u32) {
     (d, t, hello)
 }
 
-/// `hello`が終端として終了する拒否code（`stale_session`と`rate_limited`を除く9つ）。
-const HELLO_FATAL_CODES: [ErrorCode; 9] = [
+/// `hello`が終端として終了する拒否code（`stale_session`を除く10）。
+const HELLO_FATAL_CODES: [ErrorCode; 10] = [
     ErrorCode::InvalidPayload,
     ErrorCode::Busy,
+    ErrorCode::RateLimited,
     ErrorCode::DuplicateExpired,
     ErrorCode::UnsupportedVersion,
     ErrorCode::UnknownType,
@@ -832,16 +786,15 @@ const HELLO_FATAL_CODES: [ErrorCode; 9] = [
 ];
 
 #[test]
-fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
+fn cell_hello_without_an_ack_is_resent_with_the_same_id_and_then_accepted() {
     let (mut d, mut t, hello) = hello_pending_after_boot();
     let _ = t.sent();
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 2);
     assert_eq!(run(&mut d, &mut t, 20), Step::Continue);
     assert!(
         t.sent()
             .iter()
             .all(|f| !matches!(f.message, Message::Hello(_))),
-        "cooldownの間は再送しない"
+        "ACK timeoutまでは再送しない"
     );
     assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
     let resent: Vec<_> = t
@@ -856,35 +809,13 @@ fn cell_hello_rate_limited_is_resent_with_the_same_id_after_the_cooldown() {
     // 受理されれば、続ける（`get_status`はこのACKを相関したときに送る）。
     t.feed(ack(hello, AckStatus::Ok, None), ESP_SID, 3);
     assert_eq!(run(&mut d, &mut t, 710), Step::Continue);
+    assert_eq!(run(&mut d, &mut t, 1_400), Step::Continue);
     assert!(
         t.sent()
             .iter()
             .all(|f| !matches!(f.message, Message::Hello(_))),
         "受理の後にhelloを送らない"
     );
-}
-
-#[test]
-fn cell_hello_rate_limited_budget_is_finite() {
-    let (mut d, mut t, hello) = hello_pending_after_boot();
-    let mut now = 0;
-    for round in 0..HELLO_RETRY_LIMIT {
-        t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 10 + round);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        now += 700;
-        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
-        assert!(
-            t.sent()
-                .iter()
-                .any(|f| matches!(f.message, Message::Hello(_))),
-            "{round}回目の再送"
-        );
-    }
-    t.feed(rejected(hello, ErrorCode::RateLimited), ESP_SID, 99);
-    let step = run(&mut d, &mut t, now + 1);
-    assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
-    assert_eq!(step_code(step), EXIT_SESSION_REDO);
 }
 
 #[test]
@@ -899,6 +830,10 @@ fn cell_hello_with_every_other_code_is_fatal() {
             "{code:?}"
         );
         assert_eq!(step_code(step), EXIT_FATAL);
+        assert!(
+            find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none(),
+            "{code:?}: 同じsidのまま、stateを取り直さない"
+        );
     }
 }
 
@@ -1023,15 +958,6 @@ fn a_disconnect_asks_for_a_restart_and_never_reconnects() {
 }
 
 #[test]
-fn a_fatal_io_error_asks_for_a_restart() {
-    let (mut d, mut t) = established("neutral");
-    t.reads
-        .push_back(Err(io::Error::from(io::ErrorKind::PermissionDenied)));
-    let step = d.step(&mut t, 50);
-    assert_eq!(step_code(step), EXIT_SESSION_REDO);
-}
-
-#[test]
 fn waiting_for_the_status_after_an_ok_ack_has_no_timeout_and_asks_again_with_new_ids() {
     // 仕様の「`get_status`」: Piは、応答のstatusを待つtimeoutを持たない。失敗として数えず、終了もしない。
     let (mut d, mut t, mut id) = asked_for_status();
@@ -1120,11 +1046,7 @@ fn a_silent_hello_after_the_boot_ends_with_the_retry_budget_and_never_sends_a_ne
     }
     assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
     assert_eq!(step_code(step), EXIT_SESSION_REDO);
-    assert_eq!(
-        seen.len(),
-        usize::try_from(HELLO_RETRY_LIMIT).expect("小さい"),
-        "予算の分だけ再送する"
-    );
+    assert_eq!(seen.len(), 3, "予算の分だけ再送する");
     assert!(
         seen.iter().all(|id| *id == hello),
         "新しいidは出ない: {seen:?}"
@@ -1151,10 +1073,7 @@ fn an_unanswered_startup_hello_is_resent_with_the_same_id_then_asks_for_a_restar
         }
     }
     assert_eq!(step, Step::Exit(ExitReason::HelloRetryExhausted));
-    assert_eq!(
-        seen.len(),
-        usize::try_from(HELLO_RETRY_LIMIT).expect("小さい")
-    );
+    assert_eq!(seen.len(), 3);
     assert!(seen.iter().all(|id| *id == hello));
 }
 
@@ -1445,7 +1364,7 @@ fn the_rest_notice_is_a_bubble_and_the_neck_request_is_only_counted() {
 
 #[test]
 fn without_a_valid_clock_the_companion_does_not_tick() {
-    // `ping`（製品の間隔は1000 ms）はCompanionと関係が無いので止め、何も送らないことだけを見る。
+    // `ping`はCompanionと関係が無いので止め、何も送らないことだけを見る。
     let mut d = daemon()
         .with_ping_interval(None)
         .with_companion(Companion::new(CompanionConfig::MVP, Millis(0)), Some(4_000));
@@ -1665,11 +1584,63 @@ fn with_values_a_touch_sends_one_play_motion_built_from_them() {
     assert!(play_motions(&t.sent()).is_empty());
 }
 
+/// 受理のACKを相関し、本物の不一致（`unmatched_acks`）に数えない。
+#[test]
+fn an_accepted_play_motion_is_correlated() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let motion = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+
+    // 送ってからACK timeoutを1回過ぎた後に届いても、相関できる。
+    assert_eq!(run(&mut d, &mut t, 700), Step::Continue);
+    t.feed(ack(motion, AckStatus::Ok, None), ESP_SID, 5);
+    assert_eq!(run(&mut d, &mut t, 800), Step::Continue);
+
+    assert_eq!(d.counters().motions_accepted, 1);
+    assert_eq!(d.counters().motions_rejected, 0);
+    assert_eq!(d.peer_counters().unmatched_acks, 0);
+}
+
+/// ACKが無くても、送り直さず、終了もしない。
+#[test]
+fn an_unanswered_play_motion_is_never_resent() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    assert_eq!(play_motions(&sent).len(), 1);
+    let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 5);
+
+    for now in [200, 700, 1_300, 2_000] {
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        assert_eq!(play_motions(&t.sent()), [], "{now} ms");
+    }
+    assert_eq!(d.counters().motions_no_response, 1);
+}
+
+/// 相手がPiの`sid`を知らないので、ほかのcommandと同じく終了する。
+#[test]
+fn a_play_motion_rejected_with_stale_session_asks_for_a_restart() {
+    let (mut d, mut t) =
+        established_with(daemon().with_motion_config(Some(TEST_MOTION)), "neutral");
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let motion = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+    t.feed(rejected(motion, ErrorCode::StaleSession), ESP_SID, 5);
+
+    let step = run(&mut d, &mut t, 200);
+    assert_eq!(step, Step::Exit(ExitReason::StaleSession));
+    assert_eq!(step_code(step), EXIT_SESSION_REDO);
+}
+
 /// 断られても終了せず、次の撫でで新しい`id`の`play_motion`を送る。断られた要求は送り直さない。
 #[test]
 fn a_rejected_play_motion_neither_ends_the_process_nor_stops_later_motions() {
     for code in ErrorCode::ALL {
-        // `stale_session`での終了は、送り始める前に足す（`motion.rs`の「値を入れる前に」）。
+        // 終了する（`a_play_motion_rejected_with_stale_session_asks_for_a_restart`）。
         if code == ErrorCode::StaleSession {
             continue;
         }
@@ -1684,6 +1655,8 @@ fn a_rejected_play_motion_neither_ends_the_process_nor_stops_later_motions() {
         t.feed(rejected(first, code), ESP_SID, 6);
         assert_eq!(run(&mut d, &mut t, 200), Step::Continue, "{code:?}");
         assert!(play_motions(&t.sent()).is_empty(), "{code:?}: 送り直さない");
+        assert_eq!(d.counters().motions_rejected, 1, "{code:?}");
+        assert_eq!(d.peer_counters().unmatched_acks, 0, "{code:?}");
 
         t.feed(
             Message::HeadTouched(HeadTouched { duration_ms: 700 }),
@@ -1828,9 +1801,44 @@ fn a_shake_after_a_sent_motion_is_ignored_until_the_settle_time_ends() {
     assert_eq!(play_motions(&t.sent()).len(), 1);
 }
 
-/// 断られたことはPiに分からないので、首が動かなくても、送った首振りの分の揺れは無視する。
+/// 撫で続けて`busy`で断られても、揺れを無視する時間は、受けられた首振りから延びない。
 #[test]
-fn a_rejected_play_motion_still_hides_shakes_for_the_settle_time() {
+fn busy_motions_during_a_long_touch_do_not_extend_the_settle_time() {
+    let settle_ms = CompanionConfig::MVP.motion_settle_ms;
+    let (mut d, mut t) = with_companion_and_motion(12);
+    let _ = t.sent();
+    let sent = touch(&mut d, &mut t);
+    let first = find_id(&sent, |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+    let face = find_id(&sent, |m| matches!(m, Message::SetExpression(_))).expect("送った");
+    t.feed(ack(first, AckStatus::Ok, None), ESP_SID, 5);
+    t.feed(ack(face, AckStatus::Ok, None), ESP_SID, 6);
+
+    let mut esp_id = 7;
+    for now in (2_100..=10_100).step_by(2_000) {
+        t.feed(
+            Message::HeadTouched(HeadTouched { duration_ms: 700 }),
+            ESP_SID,
+            esp_id,
+        );
+        assert_eq!(run(&mut d, &mut t, now), Step::Continue);
+        let id = find_id(&t.sent(), |m| matches!(m, Message::PlayMotion(_))).expect("送った");
+        t.feed(rejected(id, ErrorCode::Busy), ESP_SID, esp_id + 1);
+        assert_eq!(run(&mut d, &mut t, now + 10), Step::Continue);
+        esp_id += 2;
+    }
+    assert_eq!(d.counters().motions_rejected, 5);
+
+    t.feed(Message::Shaken, ESP_SID, esp_id);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms - 1), Step::Continue);
+    assert_eq!(play_motions(&t.sent()), [], "受けられた首振りの分は残る");
+    t.feed(Message::Shaken, ESP_SID, esp_id + 1);
+    assert_eq!(run(&mut d, &mut t, 100 + settle_ms), Step::Continue);
+    assert_eq!(play_motions(&t.sent()).len(), 1);
+}
+
+/// `busy`のほかの拒否では、揺れを無視する時間を取り消さない。
+#[test]
+fn a_play_motion_rejected_as_unavailable_still_hides_shakes() {
     let settle_ms = CompanionConfig::MVP.motion_settle_ms;
     let (mut d, mut t) = with_companion_and_motion(12);
     let _ = t.sent();

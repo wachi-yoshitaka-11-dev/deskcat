@@ -23,5 +23,5 @@
 ## 範囲と未確定事項
 
 - この glyph は独り言の**文字**を表示するための文字データであり、初期 MVP に含めない画像アセットではない。
-- 描き方と表情との優先順位は `crates/deskcat-core/src/face/text.rs` と `firmware/esp32/src/face.rs` が持つ。
+- 描き方と表情との優先順位は `text.rs`、`mod.rs`、`firmware/esp32/src/face.rs` が持つ。
 - 表示時間を受理時刻から数えるのは暫定で、最終値と起算点は決めていない。

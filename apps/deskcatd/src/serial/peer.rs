@@ -16,7 +16,7 @@
 use core::time::Duration;
 use std::collections::HashMap;
 
-use deskcat_core::protocol::{Ack, AckStatus, Boot, ErrorCode, Frame, Message, Status};
+use deskcat_core::protocol::{Ack, AckStatus, Boot, ErrorCode, Message, Status};
 
 use crate::serial::config::RetryPolicy;
 
@@ -35,6 +35,9 @@ pub enum OutstandingKind {
     SetExpression,
     /// `show_text`（仕様の「`show_text`」）。ACKを相関し、応答が無ければ同じ要求を再送する。
     ShowText,
+    /// `play_motion`（仕様の「`play_motion`」）。ACKを相関するためだけに持ち、**再送しない**（仕様の「Retryとduplicate処理」）。
+    /// ほかの要求が再送を終えて取り下げるまでと同じ長さだけACKを待ち、無ければ取り下げる。
+    PlayMotion,
     /// Pi自身の`hello`（仕様の「`hello`」）。**[`PeerSession::note_hello_sent`]だけが記録し、
     /// [`PeerSession::poll_outstanding`]の対象にしない**（`hello`の再送と回数は`crate::daemon`が持つ）。
     /// [`CorrelatedAck::request`]にだけ現れる。
@@ -56,8 +59,14 @@ impl OutstandingKind {
             Message::GetStatus => Some(Self::GetStatus),
             Message::SetExpression(_) => Some(Self::SetExpression),
             Message::ShowText(_) => Some(Self::ShowText),
+            Message::PlayMotion(_) => Some(Self::PlayMotion),
             _ => None,
         }
+    }
+
+    /// ACKが無いとき、同じ`(sid, id)`で再送してよいか。
+    const fn is_resent(self) -> bool {
+        !matches!(self, Self::PlayMotion)
     }
 }
 
@@ -77,19 +86,16 @@ pub enum OutstandingAction {
 /// 再送回数を持つ。
 ///
 /// **種別（[`OutstandingKind`]）だけでなく、送信した[`Message`]そのものを保持する。**
-/// `ping`／`get_status`はpayloadを持たないため、種別だけからでも`Message::Ping`
-/// ／`Message::GetStatus`を組み直せてしまう。だが将来`OutstandingKind`へ
-/// payloadを持つ種別（例えばmotion command）が加わったとき、種別からの復元は
+/// payloadを持つ種別（`set_expression`など）では、種別からの復元は
 /// 「元と違うpayloadで静かに再送する」という、気づきにくい壊れ方をする。
-/// 実際に送ったmessageを保持しておけば、この種のkindが増えても再送は
-/// 常に元のmessageのままである。
+/// 実際に送ったmessageを保持しておけば、再送は常に元のmessageのままである。
 #[derive(Debug, Clone)]
 struct OutstandingEntry {
     kind: OutstandingKind,
     message: Message,
     /// 最後に送信した（または再送した）時刻。
     sent_at_ms: u64,
-    /// これまでの再送回数。最初の送信では0。
+    /// これまでの再送回数。最初の送信では0。再送しない種別（`play_motion`）では、待ち直した回数。
     retries: u32,
 }
 
@@ -97,7 +103,7 @@ struct OutstandingEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PeerRejection {
-    /// ESP32の`sid`をまだ覚えていない間に届いた`status`かevent（仕様の「Error code」、「`hello`」の優先順位4）。
+    /// ESP32の`sid`をまだ覚えていない間に届いた`status`かevent（仕様の「Error code」、「Session切り替えは`hello`だけが起こす」）。
     StaleSession,
     /// 覚えたESP32の`sid`と違う`sid`のmessage。ESP32が再起動したとみなす（仕様の「ESP32が再起動した場合」）。
     /// 呼び出し側はprocessを終える。
@@ -184,8 +190,7 @@ pub struct PeerSession {
     esp32_sid: Option<u32>,
     /// Piが送った、応答待ちの要求。`session.send`で割り当てた`id`をkeyにする。
     ///
-    /// **容量の上限を持たない。**ACKが返る、[`Self::poll_outstanding`]が取り下げる、
-    /// [`Self::forget_sent`]を呼ぶ、のいずれかで抜けるまで残る。上限が無い代わり、呼び出し側が
+    /// **容量の上限を持たない。**ACKが返るか、[`Self::poll_outstanding`]が取り下げるまで残る。上限が無い代わり、呼び出し側が
     /// [`Self::poll_outstanding`]を一定間隔で呼び続けることに頼っている。
     outstanding: HashMap<u32, OutstandingEntry>,
     /// Piの`hello`の`ok`のACKの後の`get_status`（仕様の「ESP32が再起動した場合」の手順4）を、まだenqueueできていないか。
@@ -210,6 +215,8 @@ pub struct PeerSession {
     /// `outstanding`と分けるのは、[`Self::poll_outstanding`]の再送の対象にしないためである
     /// （[`OutstandingKind::Hello`]のdoc参照）。
     pending_hello: Option<u32>,
+    /// 最後に知らせた、ESP32の`sid`と起動の理由（[`Self::is_new_reset_reason`]）。
+    reported_reset_reason: Option<(u32, String)>,
     counters: PeerCounters,
 }
 
@@ -229,6 +236,7 @@ impl PeerSession {
             status_sync_pending: false,
             status_awaited: false,
             pending_hello: None,
+            reported_reset_reason: None,
             counters: PeerCounters::default(),
         }
     }
@@ -278,7 +286,7 @@ impl PeerSession {
     ///
     /// **`kind`は`message`から導く**（呼び出し側が別々に指定する経路は無い。
     /// `OutstandingKind::classify`参照）。`message`が`ping`／`get_status`／
-    /// `set_expression`／`show_text`のいずれでもない場合は追跡せず`None`を返す。
+    /// `set_expression`／`show_text`／`play_motion`のいずれでもない場合は追跡せず`None`を返す。
     ///
     /// **`message`が`get_status`なら、[`Self::status_sync_pending`]も
     /// 合わせて`false`にする。**呼び出し側へ2手を強いると対が崩れうるため、
@@ -344,14 +352,6 @@ impl PeerSession {
         self.status_sync_pending
     }
 
-    /// 応答待ちの要求を1件取り下げる。記録していない`id`なら`None`を返す。
-    ///
-    /// **ACK timeoutに基づく自動的な取り下げは[`Self::poll_outstanding`]が行う。**
-    /// こちらは呼び出し側が別の理由で明示的に取り下げるためにある。
-    pub fn forget_sent(&mut self, id: u32) -> Option<OutstandingKind> {
-        self.outstanding.remove(&id).map(|entry| entry.kind)
-    }
-
     /// ACK timeoutを超えた応答待ちの要求を判定する。
     ///
     /// timeoutに達していない要求は対象にしない。timeoutに達した要求のうち、
@@ -360,6 +360,8 @@ impl PeerSession {
     /// [`OutstandingAction::Retry`]として返す。予算を使い切ったものは取り下げ、
     /// [`OutstandingAction::GaveUp`]として返す。**再送そのものは行わない**
     /// （送信はtransportを持つ[`crate::serial::Session`]の役割。module doc参照）。
+    ///
+    /// `play_motion`には[`OutstandingAction::Retry`]を返さない。同じ長さだけ待って取り下げる。
     ///
     /// `now_ms`は[`Self::note_sent`]へ渡した`sent_at_ms`と同じ時計（送信側の
     /// uptime。仕様の「Envelope」）で、単調に増加する値を渡す（巻き戻るとそのentryがtimeoutを
@@ -387,10 +389,12 @@ impl PeerSession {
             } else {
                 entry.retries += 1;
                 entry.sent_at_ms = now_ms;
-                due.push((
-                    id,
-                    OutstandingAction::Retry(entry.kind, entry.message.clone()),
-                ));
+                if entry.kind.is_resent() {
+                    due.push((
+                        id,
+                        OutstandingAction::Retry(entry.kind, entry.message.clone()),
+                    ));
+                }
                 true
             }
         });
@@ -509,7 +513,7 @@ impl PeerSession {
         })
     }
 
-    /// `status`を検査する（仕様の「`hello`」の優先順位・「受信動作」）。ESP32からのeventであり、
+    /// `status`を検査する（仕様の「Session切り替えは`hello`だけが起こす」・「受信動作」）。ESP32からのeventであり、
     /// Piは応答を返さない。
     ///
     /// 受理した`status`が`get_status`への応答として待っていたものかを
@@ -532,6 +536,21 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
+    /// ESP32の起動の理由が、前に知らせたものと違えば`true`を返し、覚える。
+    ///
+    /// `status`は繰り返し届くので、logは変わったときだけにする。同じ`sid`・同じ理由の再起動は見分けられない。
+    /// processを起こし直すと、同じ起動の理由をもう一度書く。行の数を、ESP32が再起動した回数と読まない。
+    pub fn is_new_reset_reason(&mut self, sid: u32, reset_reason: &str) -> bool {
+        let is_known = self
+            .reported_reset_reason
+            .as_ref()
+            .is_some_and(|(s, r)| *s == sid && r == reset_reason);
+        if !is_known {
+            self.reported_reset_reason = Some((sid, reset_reason.to_owned()));
+        }
+        !is_known
+    }
+
     /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）を
     /// 受けてよいかを判定する。
     ///
@@ -540,18 +559,10 @@ impl PeerSession {
     /// # Errors
     ///
     /// envelopeの`sid`が覚えた`sid`でなければ[`PeerRejection`]を返し、`stale_sessions`へ計上する
-    /// （`check_current`、「`hello`」の優先順位4）。
+    /// （`check_current`）。
     pub fn accept_event(&mut self, envelope_sid: u32) -> Result<(), PeerRejection> {
         self.check_current(envelope_sid)
             .inspect_err(|rejection| self.count_rejection(*rejection))
-    }
-
-    /// 復元した[`Frame`]の送信元`sid`が、覚えたESP32の`sid`と一致するか。
-    ///
-    /// 判定だけを行い、計数しない。ESP32→Piのeventの判定と計数は[`Self::accept_event`]が行う。
-    #[must_use]
-    pub fn is_current_session(&self, frame: &Frame) -> bool {
-        self.esp32_sid == Some(frame.envelope.sid)
     }
 }
 
@@ -742,6 +753,15 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_reset_reason_is_new_only_when_it_or_the_sid_changes() {
+        let mut peer = PeerSession::new();
+        assert!(peer.is_new_reset_reason(41_207, "power_on"));
+        assert!(!peer.is_new_reset_reason(41_207, "power_on"));
+        assert!(peer.is_new_reset_reason(41_207, "brownout"));
+        assert!(peer.is_new_reset_reason(41_208, "brownout"));
+    }
+
     fn sample_status() -> Status {
         Status {
             firmware: "0.1.0".to_owned(),
@@ -779,9 +799,10 @@ mod tests {
         assert_eq!(peer.outstanding_len(), 1, "取り下げていない");
     }
 
-    /// `play_motion`は追跡せず、ACKが来なくても送り直さない（届かなかったmotionは行われない側へ倒す）。
+    /// `play_motion`はACKを待つが、来なくても送り直さず、ほかの要求と同じ長さで取り下げる
+    /// （届かなかったmotionは行われない側へ倒す）。
     #[test]
-    fn play_motion_is_not_tracked_and_never_resent() {
+    fn play_motion_is_tracked_but_never_resent() {
         let mut peer = PeerSession::new();
         let frame = deskcat_core::protocol::decode_line(
             r#"{"v":1,"sid":7,"id":1,"ts_ms":0,"type":"play_motion","payload":{"name":"test","speed":0.5,"repeat":1}}"#,
@@ -789,13 +810,22 @@ mod tests {
         .expect("test line decodes");
         assert!(matches!(frame.message, super::Message::PlayMotion(_)));
 
-        assert_eq!(peer.note_sent(1, frame.message, 1_000), None);
-        assert_eq!(peer.outstanding_len(), 0);
         assert_eq!(
-            peer.poll_outstanding(10_000, &retry_policy(500, 3)),
-            Vec::new(),
-            "送り直す要求が無い"
+            peer.note_sent(1, frame.message, 1_000),
+            Some(OutstandingKind::PlayMotion)
         );
+        let policy = retry_policy(500, 1);
+        assert_eq!(
+            peer.poll_outstanding(1_500, &policy),
+            [],
+            "ほかの要求なら再送する時刻でも、送り直さない"
+        );
+        assert_eq!(peer.outstanding_len(), 1, "遅れたACKをまだ相関できる");
+        assert_eq!(
+            peer.poll_outstanding(2_000, &policy),
+            [(1, OutstandingAction::GaveUp(OutstandingKind::PlayMotion))]
+        );
+        assert_eq!(peer.outstanding_len(), 0);
     }
 
     /// timeoutを超え、再送予算が残っていれば`Retry`を返し、送信時刻を更新する。
@@ -905,10 +935,9 @@ mod tests {
         );
     }
 
-    /// 追跡対象外の`message`（`ping`／`get_status`／`set_expression`／`show_text`以外）は記録しない。
+    /// 追跡対象外の`message`（`ping`／`get_status`／`set_expression`／`show_text`／`play_motion`以外）は記録しない。
     ///
-    /// `kind`を`message`から導くようにしたのは、呼び出し側が`kind`と`message`を
-    /// 食い違う組み合わせで渡せてしまう経路を無くすためである
+    /// `kind`は`message`から導く。呼び出し側が食い違う組み合わせを渡せないようにするためである
     /// （[`OutstandingKind::classify`]のdoc参照）。分類できない`message`を
     /// 黙って追跡してしまうと、同じ食い違いが別の形で戻ってくる。
     #[test]

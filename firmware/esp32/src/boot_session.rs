@@ -1,7 +1,7 @@
 //! ESP32の`boot`の1回の送出（仕様の「`boot`」）と、ESP32の`(sid, id)`の採番。
 //!
 //! Pi linkを持つbuild（どのbuildが持つかは`main.rs`のmodule doc「buildの構成」節）で使う。`main.rs`の`generate_sid`が
-//! 選んだ`sid`で、起動後に`boot`を1回だけ送る。**ACKを待たず、再送しない。**Piとのsessionは、Piの`hello`
+//! 選んだ`sid`で、Pi linkが開いたとき（`crate::pi_port`）に`boot`を1回だけ送る。**ACKを待たず、再送しない。**Piとのsessionは、Piの`hello`
 //! だけで確立する（`crate::pi_link`）。`boot`が失われても、Piは`hello`のACKのEnvelopeからESP32の`sid`を知る。
 //!
 //! # ESP32の`(sid, id)`の採番
@@ -21,9 +21,9 @@ use std::time::Duration;
 
 use deskcat_core::protocol::{encode_line, limits, Boot, Envelope, Frame, Message};
 use esp_idf_svc::hal::delay::TickType;
-use esp_idf_svc::hal::uart::UartDriver;
 
 use crate::health::Health;
+use crate::pi_port::PiPort;
 
 /// `boot`の`id`（仕様の「`boot`」。`sid`ごとに固定）。
 const BOOT_ID: u32 = 1;
@@ -37,20 +37,13 @@ pub struct BootSession {
 }
 
 impl BootSession {
-    /// `sid`で`boot`を1回送る。
-    pub fn start(
-        sid: u32,
-        reset_reason: &'static str,
-        health: &Health,
-        uart: &mut UartDriver<'_>,
-    ) -> Self {
-        let session = Self {
+    /// `sid`で採番を始める。まだ何も送らない。
+    pub fn new(sid: u32, reset_reason: &'static str) -> Self {
+        Self {
             sid,
             reset_reason,
             next_id: BOOT_ID + 1,
-        };
-        session.send_boot(health, uart);
-        session
+        }
     }
 
     /// `boot`以外のmessageに使う、新しい`(sid, id)`のEnvelopeを払い出す
@@ -70,7 +63,8 @@ impl BootSession {
         })
     }
 
-    fn send_boot(&self, health: &Health, uart: &mut UartDriver<'_>) {
+    /// `boot`を送る。**Pi linkが開いた回に1回だけ呼ぶ。**
+    pub fn send_boot(&self, health: &Health, uart: &mut PiPort) {
         let boot = Boot {
             firmware: env!("CARGO_PKG_VERSION").to_owned(),
             board: crate::config::BOARD.to_owned(),

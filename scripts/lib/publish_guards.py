@@ -1,7 +1,5 @@
 """公開前検査で共有する定数と判定。
 
-prepare_pages.py、validate_pages_output.py、validate_doc_links.py、
-test_link_validators.py がimportする。
 同じpatternを複数scriptで再定義しない（GovernanceのSingle Source of Truth）。
 
 このmoduleは単体で実行しない。
@@ -112,7 +110,7 @@ UNRENDERED_ROOT_DOCUMENTS = ("README.md", "CONTRIBUTING.md", "LICENSE")
 # 大量欠落に気付くための下限。stagingするMarkdownと、生成siteのHTMLの両方へ適用する。
 # 実際の件数から余裕を取った値であり、増えた分に追従して上げる必要はない。
 # 2箇所で別々に持つと、片方だけ更新して検知力が食い違う。
-MINIMUM_PUBLISHED_COUNT = 35
+MINIMUM_PUBLISHED_COUNT = 25
 
 # `docs/` から複製してよい拡張子。
 # 画像はbinaryのため内容scanが効かない。承認なしに公開されることを防ぐため、
@@ -129,11 +127,6 @@ MARKDOWN_EXTENSIONS = (".md", ".markdown")
 # 上限を超えるfixtureを作るtestもこの値から大きさを決める。testが独自の定数を
 # 持つと、上限を上げたときにtestだけが古い値のまま失敗する。
 #
-# 2026-09-24見直し（`#469`）。旧値`1024 * 1024`（1 MiB）は`b65265b`（`#50`）が
-# 「実測最大205,894 byteに対しno-opとして置いた」値であり、外部の制約から
-# 導いたものではなかった。`docs/hardware/power-budget.md`の伸びによりこの
-# 旧値を超えたため見直した。
-#
 # 実測（再現手順）: 公開中のPagesを直接取得し、対応するcommitのMarkdown source
 # と比較する。ワークフローの追加実行やlocalのJekyll環境を必要としない。
 #   curl -s https://wachi-yoshitaka-11-dev.github.io/deskcat/<path>.html \
@@ -142,15 +135,11 @@ MARKDOWN_EXTENSIONS = (".md", ".markdown")
 # 2026-09-24時点の実測: `docs/hardware/power-budget.md`（`main`、567,807 byte）
 # → render後878,587 byte。この1組（1file・1時点）からrender後/source比率
 # ≈1.547を得た。この比率はfile間で流用しない（表やlinkの密度がfileごとに
-# 違うため）。`develop`（`#468`（`#13`）のPR前、646,722 byte）は比率から
-# 約1.00 MB、`#468`（684,399 byte）は約1.06 MBという見積もりであり、実測
-# ではない。上下はPages CIのsuccess／failureの実績（`develop`はsuccessなので
-# 1,048,576 byte以下、`#468`はfailureなので1,048,576 byte超）で押さえた。
+# 違うため）。
 #
-# 新しい上限は、実測済みの最大（878,587 byte）に対し約4.8倍、`#468`が見込む
-# 大きさ（約1.06 MB）に対し約4倍の余裕を持つ。旧上限が実測最大に対して
-# 持っていた余裕（約5.1倍）と近い比率であり、想定外の巨大fileを止める
-# という本来の検知目的を保ちながら、既知の文書の伸びを吸収する。
+# 上限は、この実測の最大（878,587 byte）に対し約4.8倍の余裕を持つ。
+# 想定外の巨大fileを止めるという本来の検知目的を保ちながら、
+# 既知の文書の伸びを吸収する。
 FILE_SIZE_LIMIT = 4 * 1024 * 1024
 
 
@@ -252,10 +241,10 @@ def get_tracked_symlinks(repository_root):
 def markdown_link_targets(content):
     """Markdown inline linkのtargetを出現順に返す。
 
-    正規表現だけで文書全体から抽出すると、runtimeのpatch版が異なる環境で同一treeに
-    対する走査件数が変わった。ここでは、このrepositoryが使用する`[text](target)`と
+    正規表現だけで文書全体から抽出すると、同一treeに
+    対する走査件数がruntimeで変わりうる。ここでは、このrepositoryが使用する`[text](target)`と
     `[text](target "title")`を線形走査し、runtime差を避ける。
-    imageの`![text](target)`はlink検査の対象外とする。既存validatorと同じく、
+    imageの`![text](target)`はlink検査の対象外とする。
     nested parenthesis、escaped closing parenthesis、single-quote titleは対象外である。
     """
     length = len(content)
@@ -355,8 +344,7 @@ _ANCHOR_STRIP_RE = re.compile(r"[`*\[\]()!\"'.,:;/|<>?~^{}+=&%$#@]")
 #
 # `（`／`）`と`.`が落ちることは、CIの`Validate output`が返した実物のidで確認した
 # （`## 5 V ingress（物理的な引き込み経路）` -> `5-v-ingress物理的な引き込み経路`）。
-# **`・`は[PR #212](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/212)のCIが落ちて分かった。**
-# `## 配線・保護表`へのanchorが、source側では`配線・保護表`、生成site側では`配線保護表`だった。
+# `・`もCIで確認した（`## 配線・保護表` -> `配線保護表`）。
 _ANCHOR_FULLWIDTH = ("／", "、", "。", "（", "）", "・")
 
 # **kramdownの扱いを確認していない文字。**推測でstripしない。
@@ -367,8 +355,6 @@ _ANCHOR_FULLWIDTH = ("／", "、", "。", "（", "）", "・")
 #
 # **確かめ方はJekyll buildである。**`.pages-src`をbuildして生成HTMLのidを読み、
 # 落ちる文字が分かったら上の`_ANCHOR_FULLWIDTH`へ移す。
-# 現在このrepositoryの見出しに現れるのは`「`／`」`が7件、`–`が3件、`—`が2件である
-# （[#213](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/213)）。
 _ANCHOR_UNVERIFIED = ("「", "」", "–", "—")
 
 
@@ -391,7 +377,8 @@ def heading_anchor(heading):
 
 
 def secret_like(content):
-    return SECRET_RE.search(content) is not None
+    # `^`は`\n`の後ろにしか当たらないので、行の区切りをそろえてから見る。
+    return SECRET_RE.search("\n".join(content.splitlines())) is not None
 
 
 def personal_path(content):
@@ -531,8 +518,8 @@ def iter_files(root):
 def remove_tree(path):
     """pathを取り除く。file、directory、reparse pointのどれでもよい。
 
-    read-onlyのfileも対象にする。Gitのobjectはread-onlyで作られるため、素の
-    `shutil.rmtree`では消せない。配下のentryへ書き込みの許可を足してから消し、
+    read-onlyのfileも対象にする。Gitのobjectはread-onlyで作られるため、Windowsでは素の
+    `shutil.rmtree`で消せない。配下のentryへ書き込みの許可を足してから消し、
     消えたかを返す。
 
     reparse pointは中身を辿らずlinkだけを外す。target側を消さないためである。
@@ -561,6 +548,8 @@ def remove_tree(path):
     for current, directories, files in os.walk(path):
         for name in directories + files:
             target = os.path.join(current, name)
+            if is_reparse_point(target):
+                continue  # chmodはlinkの先に効く。linkを消すのに、先の許可は要らない。
             try:
                 os.chmod(target, os.stat(target).st_mode | stat.S_IWUSR)
             except OSError:

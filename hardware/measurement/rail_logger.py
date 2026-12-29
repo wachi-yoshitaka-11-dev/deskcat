@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Piのrail電圧と低電圧flagを、再起動をまたいで残すためのpolling logger。
 
-Issue #247 の測定計画3節に対応する。標準ライブラリだけを使う。
+標準ライブラリだけを使う。
 
 **この logger が答えられること**: Pi の software が動いていた区間の
 `get_throttled` と `measure_volts` の推移。
@@ -40,7 +40,7 @@ FIELDS = (
 
 # get_throttled の bit。Raspberry Pi の公式 documentation が定める割り当てである。
 # **この logger は bit を解釈して合否を出さない。**raw 値をそのまま残し、
-# 解釈は読む側へ委ねる（`HW-TBD-023` が未確定であり、判定基準が無い）。
+# 解釈は読む側へ委ねる。
 THROTTLED_BITS = {
     0: "under-voltage detected",
     1: "arm frequency capped",

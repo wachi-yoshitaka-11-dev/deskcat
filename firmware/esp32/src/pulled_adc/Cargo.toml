@@ -1,0 +1,17 @@
+[package]
+name = "deskcat-pulled-adc"
+version = "0.1.0"
+description = "ADC1のピンを、内部の抵抗で引いた状態で読む"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+esp-idf-svc = "0.52.1"
+
+# firmwareのcrateは`forbid`のまま保つ。`unsafe`は`lib.rs`の1か所だけが`allow`する。
+[lints.rust]
+unsafe_code = "deny"

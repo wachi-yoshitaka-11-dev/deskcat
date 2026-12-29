@@ -82,8 +82,7 @@ REQUIRED_HTML = (
     "docs/governance/hardware-safety-policy.html",
     "docs/hardware/index.html",
     "docs/protocol/index.html",
-    "docs/runbooks/index.html",
-    "docs/toolchains/index.html",
+    "docs/development/index.html",
 )
 
 REQUIRED_ASSETS = ("favicon.ico", "assets/css/style.css", "assets/deskcat-concept.jpg")
@@ -127,7 +126,7 @@ def run_validator(script_path, arguments=(), timeout_seconds=20):
     """validatorを子processとして実行し、結果とlocal pathの一覧を返す。
 
     stdoutとstderrを同時に読み、pipe bufferの飽和でwaitがdeadlockしないようにする。
-    timeoutではprocess treeを終了させ、設定値だけのtimeoutにしない。
+    timeoutでは子processを終了させ、設定値だけのtimeoutにしない。
     """
     effective = list(arguments)
     if script_path == VALIDATE_OUTPUT and "--pages-config-path" not in effective:
@@ -455,7 +454,7 @@ class SourceValidatorTests(ValidatorAssertions):
             os.remove(other)
 
     def test_a_heading_without_unverified_characters_is_linkable(self):
-        """未確認文字を含まない見出しは、これまでどおりlinkできること。"""
+        """未確認文字を含まない見出しは、linkできること。"""
         _write(
             _state["source_page"],
             "# Existing\n\n## 普通の見出し\n\n[ok](#普通の見出し)",
@@ -748,8 +747,7 @@ class OutputValidatorArtifactTests(OutputValidatorTestCase):
     def test_disallowed_output_file_type_is_rejected(self):
         """`.pages-src`側と同じ拡張子allowlistを`_site`へも課す。
 
-        2026-08-08時点の実`_site`は`.html .md .css .ico .jpg`と`LICENSE`だけであり、
-        この判定は現状no-opである。Jekyllやpluginが将来別の拡張子を生成したときに、
+        `_site`がすべて許可済みの拡張子なら、この判定はno-opである。Jekyllやpluginが将来別の拡張子を生成したときに、
         気付かないまま公開せず止めるために置いている。
         """
         for name, content in (("feed.xml", "<feed/>"), ("app.js", "//"), ("NOTICE", "x")):
@@ -766,7 +764,6 @@ class OutputValidatorArtifactTests(OutputValidatorTestCase):
     def test_oversized_output_file_is_rejected(self):
         """size上限も`.pages-src`側と同じ`FILE_SIZE_LIMIT`を使う。
 
-        実`_site`の最大は205894 byteであり、こちらも現状no-opである。
         testが独自の閾値を持つと、上限を変えたときにtestだけが古い前提で失敗する。
         """
         oversized = self.track(os.path.join(_state["extra_root"], "big.html"))
@@ -1361,7 +1358,7 @@ class OutputValidatorBaseUrlTests(OutputValidatorTestCase):
             ("empty for root Pages", 'baseurl: ""', root_link),
             ("empty before a comment", "baseurl: # root Pages", root_link),
             # colonの後ろが空のkeyは、YAMLではnull＝空文字列であり、Jekyllも
-            # root Pagesとして扱う。Python実装は`baseurl: ""`と同じく受理する。
+            # root Pagesとして扱う。validatorは`baseurl: ""`と同じく受理する。
             ("bare key with no value", "baseurl:", root_link),
         )
         for name, config, html in cases:
@@ -1652,7 +1649,7 @@ class FixtureCleanupTests(unittest.TestCase):
     """後始末が read-only file を残さないこと。
 
     このharnessはgit repositoryをfixtureとして作る。Gitのobjectはread-onlyで
-    作られるため、素の`shutil.rmtree`では消えず、`ignore_errors=True`と組み合わせると
+    作られるため、Windowsでは素の`shutil.rmtree`で消えず、`ignore_errors=True`と組み合わせると
     失敗が握りつぶされて一時directoryへ溜まり続ける。
     """
 
@@ -1674,6 +1671,36 @@ class FixtureCleanupTests(unittest.TestCase):
             )
         _remove_fixture(root)
         self.assertFalse(os.path.exists(root))
+
+    def test_remove_tree_leaves_link_targets_unchanged(self):
+        """配下の link は外すだけで、link の先の権限と中身を変えない。"""
+        base = os.path.join(_state["temporary_root"], f"cleanup-links-{uuid.uuid4().hex}")
+        root = os.path.join(base, "tree")
+        outside_directory = os.path.join(base, "outside")
+        outside_file = os.path.join(outside_directory, "file")
+        nested = os.path.join(root, "nested")
+        os.makedirs(nested)
+        self.addCleanup(_remove_fixture, base)
+        _write(outside_file, "x")
+        read_only = os.path.join(nested, "read-only")
+        _write(read_only, "x")
+        os.chmod(read_only, stat.S_IREAD)
+        try:
+            for name, target in (("file", outside_file), ("directory", outside_directory),
+                                 ("missing", os.path.join(base, "no-such-target"))):
+                os.symlink(target, os.path.join(nested, f"to-{name}"), target_is_directory=name == "directory")
+        except (OSError, NotImplementedError, AttributeError):
+            self.skipTest("link creation is not permitted")
+        os.chmod(outside_file, stat.S_IREAD)
+        os.chmod(outside_directory, stat.S_IREAD | stat.S_IEXEC)
+        self.addCleanup(os.chmod, outside_directory, stat.S_IRWXU)
+        before = [os.stat(path).st_mode for path in (outside_file, outside_directory)]
+
+        self.assertTrue(guards.remove_tree(root))
+
+        self.assertFalse(os.path.lexists(root))
+        self.assertEqual([os.stat(path).st_mode for path in (outside_file, outside_directory)], before)
+        self.assertEqual(guards.get_file_text(outside_file), "x")
 
     def test_git_fixture_directories_are_removed(self):
         root = os.path.join(_state["temporary_root"], f"cleanup-git-{uuid.uuid4().hex}")

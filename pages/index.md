@@ -12,7 +12,7 @@ title: DeskCat 公開ドキュメント
 DeskCatは、ESP32とRaspberry Pi Zero Wで構成する、机上で静かに振る舞う猫型ペットロボットです。
 {: .dc-lead}
 
-> 正確なmodule、GPIO、電源、サーボ制限が確定するまで、未確認値を使った実機駆動は行いません。
+> 実機への通電と駆動は、[Hardware Safety Policy](docs/governance/hardware-safety-policy.md)に従って行います。
 {: .dc-notice}
 
 開発の進行状況は[GitHub Issues](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues)で管理しており、このsiteでは複製しません。
@@ -39,15 +39,14 @@ DeskCatは、ESP32とRaspberry Pi Zero Wで構成する、机上で静かに振�
 - [Hardware正本文書](docs/hardware/README.md)
 - [Hardware TBD一覧](docs/hardware/tbd-register.md)
 - [ESP32–Pi protocol](docs/protocol/README.md)
-- [マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)
+- [マイコン開発技術ガイド](docs/development/DeskCat_Microcontroller_Development_Guide.md)
 {: .dc-cards .dc-tone-3}
 
 ## 開発環境と手順
 {: .dc-tone-4}
 
-- [Toolchainと端末profile](docs/toolchains/README.md)
-- [検証済みコマンド](docs/toolchains/verified-commands.md)
-- [Runbook](docs/runbooks/README.md)
+- [Toolchainと端末profile](docs/development/README.md)
+- [検証済みコマンド](docs/development/verified-commands.md)
 - [Contribution方法](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/main/CONTRIBUTING.md)
 - [Security](SECURITY.md)
 {: .dc-cards .dc-tone-4}

@@ -27,9 +27,9 @@
 #[cfg(deskcat_product_mode)]
 use deskcat_core::safety::HoldLimits;
 use deskcat_core::safety::{
-    Applied, Cap, ControlPeriod, LimiterCounters, MotionCatalog, MotionPlan, MotionRequest,
-    OutputTiming, PlayLimits, PositionRange, Rejection, RunLimits, ServoLimits, ServoPort,
-    ServoRunner, Waypoint,
+    is_run_shorter_than_link_loss, Applied, Cap, ControlPeriod, LimiterCounters, MotionCatalog,
+    MotionPlan, MotionRequest, OutputTiming, PlayLimits, PositionRange, Rejection, RunLimits,
+    ServoLimits, ServoPort, ServoRunner, Waypoint,
 };
 #[cfg(deskcat_product_mode)]
 use esp_idf_svc::hal::{
@@ -51,13 +51,11 @@ pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = Some(12);
 
 /// Piからの受信が途切れたと判定するまでの時間（ms。HW-TBD-017）。
 ///
-/// 7000 msは、EXP-066で測った定常の到着の間隔の最大（3380 ms、Piが1000 msごとに送る条件）の約2倍である。
-/// 根拠の水準はAとして扱い、満たすのは下限側（誤って断と判定しない側）だけである。`HW-TBD-020`の
-/// 連続動作時間の上限をこれより短くすることは、servo出力の有効化の前に確かめる
+/// 値の根拠は、仕様の「`ping`」が持つ。根拠が満たすのは下限側（誤って断と判定しない側）だけである。`HW-TBD-020`の
+/// 連続動作時間の上限（[`MAX_ON_MS`]）がこれより短くなければ、buildを失敗させる
 /// （`docs/hardware/servo-safety-limits.md`の「動作制限」）。
 /// 見張りは`hello`でPi sessionが確立してから始める（`PiLink`）。判定は首のthreadが行う（`crate::servo_task`）。
-///
-/// 何を「受信」とみなすか（heartbeatの方式。PROTO-TBD-010）は案であり、`PiLink`の仮置きである。
+/// 何を「受信」とみなすかは、仕様の「`ping`」が決める。
 pub const LINK_LOSS_TIMEOUT_MS: Option<u32> = Some(7_000);
 
 /// `tick`を刻む周期（ms）。**公称と許容幅の両方が決まるまで`None`**（`ControlPeriod`が作れない間は刻まない）。
@@ -79,6 +77,10 @@ pub fn control_period() -> Option<ControlPeriod> {
 pub const MAX_ON_MS: Option<u32> = Some(4_300);
 /// 動きの後に必ず取る休み（ms。HW-TBD-020）。仮の値。
 pub const MIN_REST_MS: Option<u32> = Some(5_000);
+const _: () = assert!(
+    is_run_shorter_than_link_loss(MAX_ON_MS, LINK_LOSS_TIMEOUT_MS),
+    "MAX_ON_MS must be shorter than LINK_LOSS_TIMEOUT_MS"
+);
 
 /// 首を動かし始める前に、画面に触れていない状態が続くことを求める時間（ms）。[`ServoRunner::new`]へ渡す。
 ///

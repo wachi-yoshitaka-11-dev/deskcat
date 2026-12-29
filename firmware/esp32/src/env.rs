@@ -32,8 +32,7 @@
 //! # I2C addressについて
 //!
 //! **このmoduleはaddressを定数で持たない。**`0x76`（`SDO`→GND）／`0x77`（`SDO`→VDD）の
-//! どちらになるかは配線で決まり、まだ配線していない（同文書「I2C addressの選択」節。
-//! 安全要件5項目に効かない一般値扱いであり、未確定でも着手を止めない）。呼び出し側が
+//! どちらになるかは配線で決まる（同文書「I2C addressの選択」節）。呼び出し側が
 //! [`Bme280::new`]へ渡す。
 //!
 //! # register・timingの根拠
@@ -87,7 +86,7 @@ const CTRL_HUM: u8 = 0x05;
 #[cfg(feature = "env-sample-16-slow")]
 const CTRL_MEAS_FORCED: u8 = 0xB5;
 
-/// [`Bme280::read_chip_id`]の1 transactionのtimeout（tick）。
+/// [`Bme280`]の1 transactionのtimeout（tick）。
 ///
 /// **`esp_idf_svc::hal::delay::BLOCK`（無期限）を使わない。**理由と値の正本は
 /// [`crate::accel`]側の同名定数と同じであり（`SDA`固着時に呼び出しが返らないと、

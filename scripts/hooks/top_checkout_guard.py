@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""hook を走らせる上の checkout が `origin/develop` と違うときに、`gh` の書き込みを止める（#877）。
+"""hook を走らせる上の checkout が `origin/develop` と違うときに、`gh` の書き込みを止める。
 
 Claude Code の PreToolUse hook として、Bash tool 呼び出しの前に走る。stdin から hook の
 入力 JSON を読み、`tool_input.command` だけを見る。実行はしない。
 
 **hook は、上の checkout（リポジトリの最上位の作業ツリー）の `scripts/hooks/` の版で走る。**
 `.claude/settings.json` は `$CLAUDE_PROJECT_DIR` から hook を起動し、worktree で作業していても
-そこは上の checkout を指す。2026-12-01 に、上の checkout が merge 済みの古い branch のままで、
-`develop` で直した hook ではなく古い hook が全セッションで効いていたことが分かった。上の checkout は
+そこは上の checkout を指す。上の checkout は
 `develop` の merge ごとに手で進めているが、進め忘れると、直した hook が効かないまま
 `gh` の書き込み（merge、コメント、Issue の編集など）が通る。
 
@@ -25,17 +24,17 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
    （`command_line.gh_misplaced_option_hides`）があれば **deny** する。理由の文で、上の
    checkout を進めるよう知らせる。
 3. 違うとき、それ以外の `gh` の呼び出し（`gh api`、`gh pr view`、`gh label create` など）は
-   **ask** にする。gh の読みと書きの区別を、この hook の中で作り直さない（#947 の方針：怪しければ
+   **ask** にする。gh の読みと書きの区別を、この hook の中で作り直さない（怪しければ
    ask）。読むだけの呼び出しも、上の checkout を進めるまでは確認が出る。
 4. 照らせないとき（`origin/develop` の ref が無い、git が失敗する、上の checkout が git の作業ツリー
    でない）は、`gh` の呼び出しをすべて **ask** にする。確かめずに通さない。起動の行が ask を返す故障の
    場合は除く（command を読まないので、dontAsk では Bash がすべて止まる）。
 5. `gh` の呼び出しと同じ command に、引数のどれかが `fetch`・`pull`・`remote`・`push` の語である
-   `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **deny** にし、分けて書き直させる（#986・#977）。`git` の呼び出しは、
+   `git` の呼び出しがあれば、HEAD が `origin/develop` と同じでも **deny** にし、分けて書き直させる。`git` の呼び出しは、
    `gh` と同じく `command_line.invocations` で拾う。改行と、`&&`・`||`・`|`・`;`・`&` などの区切りで分けた
    各段の先頭（`env`・`sudo` などの前置語と `VAR=value` の後ろを含む）にある `git` である。hook は fetch の
    前の ref で照らすので、fetch で `origin/develop` が進んでも後ろの `gh` はそのまま走る。git の option は
-   読み解かない（#947 の方針）。それ以外の経路（`(git fetch)` のような空白の無い括弧、`$(git pull)` のような
+   読み解かない。それ以外の経路（`(git fetch)` のような空白の無い括弧、`$(git pull)` のような
    置換、`sh -c`、alias、script、gh の中の fetch など）は拾わない。
 
 **この hook は fetch しない。**全 Bash 呼び出しの前に走るので速さが要り、network が無いときにも
@@ -49,9 +48,9 @@ worktree の HEAD（cwd の HEAD）は見ない。worktree の HEAD は作業の
 であり、`develop` で review を経た版ではない（AGENTS.md の「指示として有効な `AGENTS.md`」と同じく、
 merge されていない版を規則として効かせない）。HEAD が `origin/develop` より進んでいる場合も、同じ理由で
 止める。比べるのは commit の SHA の一致だけで、branch の名前は見ない（detached HEAD でも、SHA が
-同じなら通す）。この file が無い（#984 より前の branch。fallback で起動した worktree を含む）、`$R` が空、
+同じなら通す）。この file が無い（fallback で起動した worktree を含む）、`$R` が空、
 python3 が無い、この hook が 0 と 2 以外で終わる、のどれかのときは、`.claude/settings.json` の起動の行が
-command を読まずに、gh の有無によらずすべての Bash の呼び出しに **ask** を返す（#986）。0 と 2 は、この hook の判定としてそのまま返す。`$R` が空のときと python3 が無いときは、
+command を読まずに、gh の有無によらずすべての Bash の呼び出しに **ask** を返す。0 と 2 は、この hook の判定としてそのまま返す。`$R` が空のときと python3 が無いときは、
 publication guard の起動の行の exit 2 が先に効く。ask は auto mode でも確認が出て、dontAsk では
 拒否になる（Bash がすべて止まる）。bypassPermissions では、資料の例外の一覧に hook の ask が無いので、通ると読む（試していない）。
 
@@ -59,7 +58,7 @@ publication guard の起動の行の exit 2 が先に効く。ask は auto mode 
 いるとき）は、照らさずに通す。**ただし上の5の fetch は deny にする。この file が無い worktree は、上の段落の
 起動の行の ask になる。`$CLAUDE_PROJECT_DIR` が無く、`git rev-parse --show-toplevel` の
 fallback で worktree の hook が起動された場合である。worktree の HEAD は作業の branch なので、照らすと
-すべての `gh` の書き込みが止まる。差分の hook が効いてしまうという別の問題であり、この Issue の対象外とする。
+すべての `gh` の書き込みが止まる。差分の hook が効いてしまうという別の問題であり、この hook では扱わない。
 
 **判定は字句だけで行う。**`gh` の呼び出しの拾い方と、拾えない形（`sh -c` の内側、1行の `$(...)`
 など）は `command_line.py` の docstring が持つ。
@@ -69,14 +68,14 @@ fallback で worktree の hook が起動された場合である。worktree の 
 その HEAD と `origin/develop` が同じなら、上の checkout が遅れていても通してしまう。
 
 **比べるのは commit だけで、上の checkout の未 commit の変更は見ない。**SHA が同じでも、
-`scripts/hooks/` に手の変更があれば、その版で走る。この Issue の対象外とする。
+`scripts/hooks/` に手の変更があれば、その版で走る。この hook では扱わない。
 
 **`gh` の綴りで先に抜けない。**`"g"h pr merge` や `g""h` は、command の文字列に `gh` の綴りが
 無くても、bash は gh として実行し、`command_line.invocations` も呼び出しとして拾う。呼び出しの有無は
 `invocations` で決める。
 
 **照らす途中の失敗で通さない。**git の呼び出しは合わせて `GIT_BUDGET_SECONDS` の中に収め、
-`.claude/settings.json` の timeout（30秒）より先に終える。timeout や git の失敗は「照らせない」として
+`.claude/settings.json` の timeout より先に終える。timeout や git の失敗は「照らせない」として
 ask にし、理由に git の失敗の文を出す。そろえ方を決める途中で git が失敗したときは、branch の状態を
 推して書かず、そろえ方を決められなかったと書く。予想しない例外（書き込みの組を借りる module の import
 の失敗を含む）は exit 2 で止める。
@@ -89,7 +88,6 @@ PM に知らせるよう書く。示す command の path は `shlex.quote` で�
 自動では進めない。
 """
 
-import json
 import os
 import shlex
 import subprocess
@@ -104,9 +102,9 @@ import hook_input
 CHECKOUT_ROOT = Path(__file__).resolve().parent.parent.parent
 TRUNK = "origin/develop"
 TRUNK_BRANCH = "develop"
-# 同じ command の中にあれば deny にする、`git` の引数の語（#986）。option は読み解かない。
+# 同じ command の中にあれば deny にする、`git` の引数の語。option は読み解かない。
 FETCH_WORDS = frozenset({"fetch", "pull", "remote", "push"})
-# git の呼び出しの合計の上限（秒）。settings.json の timeout（30秒）より短くする。
+# git の呼び出しの合計の上限（秒）。settings.json の timeout より短くする。
 GIT_BUDGET_SECONDS = 15
 # git の読み先（repository・作業ツリー・index・object・ref・設定）を変える環境変数。hook の process が
 # 受け継いでいると、`git -C CHECKOUT_ROOT` でも別の repository を読む。
@@ -131,19 +129,7 @@ def _write_subcommands():
 
 
 def _decide(decision, reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": decision,
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-        ensure_ascii=False,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, decision, ensure_ascii=False)
 
 
 class GitError(Exception):

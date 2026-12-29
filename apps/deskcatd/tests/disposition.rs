@@ -1,18 +1,18 @@
 //! 要求の種類 × 返りうる結果 の全数が、決まった振る舞いを持つことの固定。
 //!
-//! 期待は`daemon.rs`のmodule docの表を、ここで独立に書き写したものである。表を直したら、
-//! ここも直す（食い違えばtestが落ちる）。`ErrorCode::ALL`を走査するので、codeが増えると
+//! 期待は、`src/disposition.rs`の`disposition`と独立にここへ書いたものである。片方を直したら、
+//! もう片方も直す（食い違えばtestが落ちる）。`ErrorCode::ALL`を走査するので、codeが増えると
 //! このtestが「期待を足せ」と落ちる。
 
 use deskcat_core::protocol::ErrorCode;
 use deskcatd::disposition::{Answer, Disposition, Request, disposition};
 
 use Disposition::{
-    AskAgain, ExitFatal, ExitStale, NextInterval, Proceed, RestartCollision, RetryHelloSameId,
-    RetryLater, StopSending,
+    AskAgain, ExitFatal, ExitStale, NextInterval, NoResend, Proceed, RestartCollision,
+    RetryHelloSameId, RetryLater, StopSending,
 };
 
-/// 表の「応答なし」と「ok」の列。
+/// 「応答なし」と「ok」。
 #[test]
 fn ok_and_no_response_cells() {
     for request in [
@@ -20,6 +20,7 @@ fn ok_and_no_response_cells() {
         Request::GetStatus,
         Request::SetExpression,
         Request::Ping,
+        Request::PlayMotion,
     ] {
         assert_eq!(disposition(request, Answer::Ok), Proceed, "{request:?}");
     }
@@ -36,13 +37,16 @@ fn ok_and_no_response_cells() {
         RetryLater
     );
     assert_eq!(disposition(Request::Ping, Answer::NoResponse), NextInterval);
+    assert_eq!(
+        disposition(Request::PlayMotion, Answer::NoResponse),
+        NoResend
+    );
 }
 
 /// `hello`の11 codeを1つずつ。
 fn expected_hello(code: ErrorCode) -> Disposition {
     match code {
         ErrorCode::StaleSession => RestartCollision,
-        ErrorCode::RateLimited => RetryHelloSameId,
         ErrorCode::InvalidPayload
         | ErrorCode::UnsupportedVersion
         | ErrorCode::UnknownType
@@ -50,9 +54,10 @@ fn expected_hello(code: ErrorCode) -> Disposition {
         | ErrorCode::OutOfRange
         | ErrorCode::LineTooLong
         | ErrorCode::Busy
+        | ErrorCode::RateLimited
         | ErrorCode::HardwareUnavailable
         | ErrorCode::DuplicateExpired => ExitFatal,
-        other => panic!("表に無いcode: {other:?}。表とこのtestに行を足す"),
+        other => panic!("期待に無いcode: {other:?}。`disposition`とこのtestに行を足す"),
     }
 }
 
@@ -67,7 +72,7 @@ fn expected_get_status(code: ErrorCode) -> Disposition {
         | ErrorCode::OutOfRange
         | ErrorCode::LineTooLong
         | ErrorCode::HardwareUnavailable => ExitFatal,
-        other => panic!("表に無いcode: {other:?}。表とこのtestに行を足す"),
+        other => panic!("期待に無いcode: {other:?}。`disposition`とこのtestに行を足す"),
     }
 }
 
@@ -82,7 +87,7 @@ fn expected_set_expression(code: ErrorCode) -> Disposition {
         | ErrorCode::OutOfRange
         | ErrorCode::LineTooLong
         | ErrorCode::HardwareUnavailable => StopSending,
-        other => panic!("表に無いcode: {other:?}。表とこのtestに行を足す"),
+        other => panic!("期待に無いcode: {other:?}。`disposition`とこのtestに行を足す"),
     }
 }
 
@@ -114,6 +119,15 @@ fn every_code_for_every_request_has_the_documented_disposition() {
             },
             "ping × {code:?}"
         );
+        assert_eq!(
+            disposition(Request::PlayMotion, rejected),
+            if code == ErrorCode::StaleSession {
+                ExitStale
+            } else {
+                NoResend
+            },
+            "play_motion × {code:?}"
+        );
     }
 }
 
@@ -125,6 +139,7 @@ fn a_rejection_without_a_code_falls_to_the_safe_side() {
     assert_eq!(disposition(Request::GetStatus, rejected), ExitFatal);
     assert_eq!(disposition(Request::SetExpression, rejected), StopSending);
     assert_eq!(disposition(Request::Ping, rejected), NextInterval);
+    assert_eq!(disposition(Request::PlayMotion, rejected), NoResend);
 }
 
 /// `ExitStale`を返すのは、通常commandの`stale_session`だけである（`hello`は返さない）。
@@ -139,5 +154,9 @@ fn only_stale_session_on_a_command_resumes() {
             code == ErrorCode::StaleSession
         );
         assert_eq!(resumes(Request::Ping), code == ErrorCode::StaleSession);
+        assert_eq!(
+            resumes(Request::PlayMotion),
+            code == ErrorCode::StaleSession
+        );
     }
 }

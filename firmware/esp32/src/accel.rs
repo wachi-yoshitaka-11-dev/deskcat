@@ -1,10 +1,6 @@
 //! `ACCEL-01`（ADXL345）のI2C driver。
 //!
-//! このmoduleは、ADXL345の仕事
-//! （Device IDと正確な変換の検証、offsetとnoiseの測定など）のうち、
-//! **Device ID (register `0x00`) の読み出しに加え、`accel-sample-15`のための連続測定の設定とFIFOの読み出し**
-//! （`configure_sampling`・`read_fifo_status`・`read_sample_bytes`）**を扱う**（[AGENTS.md](../../../AGENTS.md)
-//! 「最終形を一度に作らず、単体から統合へ進める」）。calibration（offsetの補正）は別途進める。
+//! ADXL345の設定とregisterの読み出しを扱う。calibration（offsetの補正）は別途進める。
 //!
 //! # 配線の根拠
 //!
@@ -26,7 +22,7 @@
 //!
 //! **このmoduleはaddressを定数で持たない。**`SDO`（`ALT ADDRESS`）の配線で
 //! `0x1D`（`SDO`→VDD）／`0x53`（`SDO`→GND）のどちらになるかが決まる（同文書「I2C addressの選択」節。
-//! 安全要件5項目に効かない一般値扱いであり、未確定でも着手を止めない。台帳は`HW-TBD-004`）。
+//! 今の板は`SDO`→GND）。
 //! 呼び出し側（`main.rs`の`ACCEL_I2C_ADDRESS`）が[`Adxl345::new`]へ渡す。
 //!
 //! # register・timingの根拠

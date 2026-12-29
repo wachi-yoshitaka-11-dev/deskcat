@@ -5,15 +5,12 @@
 黙って吸収する。ここで検出しなければ、review・自己レビュー・昇格の照合の
 いずれも気付かないまま`main`へ入る。
 
-この検査は過去2回、手で数えて逆向きに外れている。書き直すならこの2点を先に読むこと。
+この検査を書き直すならこの2点を先に読むこと。
 
 - `\\|`はセル内の文字であり、区切りではない。GFMではセル内にパイプを書くには
-  `\\|`とエスケープする。これを区切りとして数えると、存在しない不整合を報告する
-  （2026-08-31に`gpio-assignment.md`へ2件そう報告された）。
+  `\\|`とエスケープする。これを区切りとして数えると、存在しない不整合を報告する。
 - 末尾のパイプは省略できる。`|`の数から1を引く数え方は、末尾パイプが無い行で
-  1セルずれる。これで実在した破損を「誤検知」と判定した（2026-08-28。
-  `hardware-bom.md`の10セル目が落ち、短絡安全の断り書きが描画されないまま
-  昇格しかけた）。
+  1セルずれる。実在する破損を「誤検知」と判定する原因になる。
 
 方向が逆の2つの誤りなので、注意の向きを変えても直らない。セルを1文字ずつ
 割ることで両方を同時に扱う。
@@ -27,8 +24,8 @@
 
 - **fenceの判定は開始文字種・長さを見ない。**4個以上のbacktick fenceの内側に
   3個のbacktick行があると、そこで閉じたと誤認する。GFMの厳密な規則ではない。
-  `validate_doc_links.py`の`markdown_outside_fences`と同じ`_FENCE_RE`を意図して
-  共有しており（このscriptだけを直すと、2つのscriptが別の行をfenceと見なし
+  `lib/publish_guards.py`の`markdown_outside_fences`と同じ`_FENCE_RE`に意図して
+  揃えており（このscriptだけを直すと、2つのscriptが別の行をfenceと見なし
   片方だけがfence内の表を走査する不整合を生む）、現在の追跡下Markdownに
   該当する書き方は無い。
 - **パイプを含まない行は、直前まで表であっても表の終わりとして扱う。**GFMの
@@ -52,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import publish_guards as guards  # noqa: E402
 
 _DELIMITER_RE = re.compile(r"^:?-+:?$")
-# fence判定はvalidate_doc_links.pyの`markdown_outside_fences`と同じ`_FENCE_RE`に
+# fence判定はlib/publish_guards.pyの`markdown_outside_fences`と同じ`_FENCE_RE`に
 # 揃える。2つのscriptが別の行をfenceと見なすと、片方だけがfence内の表を
 # 走査してしまう。
 _FENCE_RE = re.compile(r"^\s*(?:```|~~~)")

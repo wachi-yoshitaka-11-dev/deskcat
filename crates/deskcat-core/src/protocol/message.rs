@@ -297,10 +297,9 @@ pub struct ServoStatus {
 /// （変換は`crate::safety`の`From<LimiterCounters>`が持つ。全fieldを書かないとcompileが通らない）。
 /// 各fieldの意味と飽和の扱いは`LimiterCounters`が正本である。
 /// **field名を短くしたのは、`status`の行が[`limits::MAX_LINE_BYTES`]に収まるためである**
-/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。対応表は仕様の「`status`」にある。
+/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。
 ///
-/// **`servo.limiter`の省略は「このbuildにlimiterが無い」を表し、全て0は「limiterがあり、
-/// 作用が1度も無い」を表す。**0を省略の代わりに出すと「clampが起きていない」と読めてしまうため、
+/// `servo.limiter`の省略と全て0の意味は、仕様の「`status`」が持つ。0を省略の代わりに出すと「clampが起きていない」と読めてしまうため、
 /// limiterを持たないbuildは`servo.limiter`を出さない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LimiterStatus {
@@ -357,9 +356,9 @@ pub struct ProtocolCounters {
     pub out_of_range: u32,
     /// 承認されていない`sid`による拒否。
     pub stale_sessions: u32,
-    /// 初期化が完了していないhardwareへのcommandと、接触を読めない間の`play_motion`の拒否（仕様の「Error code」）。
+    /// 対象hardwareが使えない間（条件は仕様の「Error code」）のcommandの拒否。
     ///
-    /// `busy`と混同しない。前者は待っても受け付けられず、後者は接触を読めるようになれば受け付ける。
+    /// `busy`と混同しない。こちらは、待てば直るとは限らない。
     pub hardware_unavailable: u32,
     /// duplicateを再実行できず拒否した件数。`play_motion`の`id`が、このsessionの`play_motion`で
     /// 受けた最大の`id`以下のときに数える。
@@ -372,7 +371,7 @@ pub struct ProtocolCounters {
 
 /// `status`のpayload。
 ///
-/// field集合は`PROTO-TBD-006`で確定する。現在は仕様の「`status`」が例示するgroupに合わせている。
+/// field集合は`PROTO-TBD-006`で確定する。現在は仕様の「`status`」が指すfixtureのgroupに合わせている。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     /// Firmware version／build identity。
@@ -514,7 +513,7 @@ pub struct ShowText {
 impl ShowText {
     fn check_bounds(&self) -> Result<(), DecodeError> {
         check_len("text", &self.text, limits::MAX_TEXT_BYTES)?;
-        // 制御文字の上限は0である（仕様の「Error code」。「`show_text`」は上限を設けると定めるが値を書いていない）。
+        // 制御文字の上限は0である（仕様の「Error code」）。
         if let Some(control) = self.text.chars().find(|c| c.is_control()) {
             return Err(DecodeError::new(
                 ErrorCode::OutOfRange,
@@ -531,7 +530,7 @@ impl ShowText {
 /// `head_touched`のpayload。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeadTouched {
-    /// 触れていた時間（ms）。
+    /// 触れたと判定してから撫でと判定するまでの時間（ms）。
     pub duration_ms: u32,
 }
 

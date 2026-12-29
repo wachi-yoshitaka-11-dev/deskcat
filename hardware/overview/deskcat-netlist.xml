@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <export version="E">
   <design>
-    <source>hardware/deskcat.kicad_sch</source>
-    <date>2026-12-01T09:32:03+0900</date>
+    <source>hardware/kicad/deskcat.kicad_sch</source>
+    <date>2026-12-27T12:12:31+0900</date>
     <tool>Eeschema 8.0.9-8.0.9-0~ubuntu24.04.1</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
@@ -10,7 +10,7 @@
         <company/>
         <rev>EXP-019 + EXP-022 + EXP-025 + EXP-038</rev>
         <date/>
-        <source>hardware/deskcat.kicad_sch</source>
+        <source>hardware/kicad/deskcat.kicad_sch</source>
         <comment number="1" value=""/>
         <comment number="2" value=""/>
         <comment number="3" value=""/>
@@ -191,9 +191,9 @@
     </comp>
     <comp ref="J7">
       <value>TB_114217</value>
-      <footprint>DeskCat:TB_114217_WireLid</footprint>
+      <footprint>DeskCat:TB_114217_WireLeft</footprint>
       <fields>
-        <field name="Footprint">DeskCat:TB_114217_WireLid</field>
+        <field name="Footprint">DeskCat:TB_114217_WireLeft</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>

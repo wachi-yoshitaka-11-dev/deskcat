@@ -13,12 +13,12 @@
 //! # 正規化1: 切断を表すerrno
 //!
 //! [`IoDisposition::classify`](crate::serial::IoDisposition::classify)は[`std::io::ErrorKind`]だけで判定し、
-//! **知らないkindは意図的に[`Fatal`](crate::serial::IoDisposition::Fatal)へ落とす。**`Fatal`は再接続せずに
+//! **知らないkindは意図的に[`Fatal`](crate::serial::IoDisposition::Fatal)へ落とす。**`Fatal`は
 //! sessionを止める。
 //!
 //! ところが、USB serialのadapterをLinux上で抜くと、下層は`EIO`／`ENXIO`／`ENODEV`を返す。
 //! standard libraryはこれらに対応する`ErrorKind`を持たず`Uncategorized`にするため、
-//! **そのままでは切断が`Fatal`になり、再接続の経路へ入らない。**
+//! **そのままでは切断が`Fatal`になる。**
 //!
 //! この3つを[`std::io::ErrorKind::BrokenPipe`]へ包み直し、`classify`が
 //! [`Disconnected`](crate::serial::IoDisposition::Disconnected)と読めるようにする。`read`／`write`／`flush`の
@@ -26,7 +26,7 @@
 //! 「flush中に抜かれた」だけが`Fatal`になる。
 //!
 //! `EBADF`と`ENOTTY`は**写さない。**前者はこちらのfd管理の誤り、後者はtty以外のpathを
-//! 設定した誤りであり、いずれも再接続では直らない。`Fatal`が正しい。
+//! 設定した誤りであり、いずれもportを開き直しても直らない。`Fatal`が正しい。
 //!
 //! 正規化を[`classify`](crate::serial::IoDisposition::classify)側へ入れない理由は2つある。errnoの意味はdeviceの
 //! 種別に依存する（regular fileの`EIO`は切断ではない）こと、そして`classify`はtestの
@@ -54,7 +54,7 @@
 //!
 //! 既定では、portをcloseするときに`DTR`が落ちる。**本projectの`ESP32` boardで
 //! `DTR`／`RTS`が自動resetへ繋がっているかは確認していない。**繋がっていれば、
-//! 再接続のたびに`ESP32`が再起動することになり、`boot`／`hello`のhandshake
+//! portを開き直すたびに`ESP32`が再起動することになり、`boot`／`hello`のhandshake
 //! に直接効く。
 //!
 //! **確認していない以上、ここでは決めない。**現物の確認と、再起動させるか否かの判断は
@@ -116,7 +116,7 @@ impl std::error::Error for PortLocked {}
 /// portのlockが取れずに終わる実行体の終了code。
 ///
 /// 75はsysexitsの`EX_TEMPFAIL`（一時的な失敗。少し待てばまた試せる）で、`deskcatd`の
-/// `EXIT_SESSION_REDO`（同じ75）も、lockの失敗もその意味に合う。値が同じなので、終了codeだけでは
+/// `EXIT_SESSION_REDO`（この定数を指す）も、lockの失敗もその意味に合う。値が同じなので、終了codeだけでは
 /// 2つを見分けない（見分けはlogで）。`scripts/link_stress.py`の`PORT_LOCKED_EXIT`も同じ値である。
 pub const PORT_LOCKED_EXIT: u8 = 75;
 
@@ -185,57 +185,33 @@ impl SerialDevice {
     /// まだ無い）、`EACCES`（`udev`のruleが当たる前）、`EBUSY`はいずれもUSBの再列挙中に
     /// 起きる一時的なものだが、`classify`はこれらを[`IoDisposition::Fatal`](crate::serial::IoDisposition::Fatal)にする。
     /// **復帰しようとしているまさにその場面でsessionを永久に止めることになる。**
-    /// 再接続のloopは、lockの失敗を除くopenの失敗を、[`Session::begin_reconnect`](crate::serial::Session::begin_reconnect)が
-    /// `None`を返すまで単純に再試行する。下の例がその形である。
+    /// 呼び出し側は、openの失敗で終了する（起こし直すのは`systemd`などの外側である）。
     ///
     /// # 例
     ///
-    /// 呼び出し側のloop。**`serial`はloopを持たない**（[`Session`](crate::serial::Session)はtransportを
+    /// 呼び出し側の形。**`serial`はloopを持たない**（[`Session`](crate::serial::Session)はtransportを
     /// 所有せず、pumpの引数で受け取る）。実portを開くため`no_run`である。
     ///
     /// ```no_run
-    /// use std::thread::sleep;
-    ///
     /// use deskcatd::serial::{Pump, SerialConfig, SerialDevice, Session};
     ///
     /// // device名は呼び出し側が設定として渡す。**ここに実機の名前を書かない。**
-    /// // 実機のdevice名は現物で確かめていない。
     /// let config = SerialConfig::new("/dev/example", 115_200)?;
-    /// let mut session = Session::new(config.clone(), 90_312);
+    /// let mut device = SerialDevice::open(&config)?;
+    /// let mut session = Session::new(config, 90_312);
+    /// session.note_connected();
     ///
     /// loop {
-    ///     // openの失敗はclassifyへ渡さない。lockの失敗なら終わり、ほかは予算が尽きるまで再試行する。
-    ///     let mut device = match SerialDevice::open(&config) {
-    ///         Ok(device) => device,
-    ///         Err(error) if SerialDevice::is_port_locked(&error) => break,
-    ///         Err(_) => {
-    ///             let Some(backoff) = session.begin_reconnect() else {
-    ///                 break; // 上限に達した。session側がStoppedになっている
-    ///             };
-    ///             sleep(backoff);
-    ///             continue;
-    ///         }
-    ///     };
+    ///     let read = session.pump_read(&mut device, |outcome| {
+    ///         let _ = outcome; // 上位（`PeerSession`）が受け取る
+    ///     });
+    ///     let write = session.pump_write(&mut device);
     ///
-    ///     session.note_connected();
-    ///
-    ///     loop {
-    ///         let read = session.pump_read(&mut device, |outcome| {
-    ///             let _ = outcome; // 上位（`PeerSession`）が受け取る
-    ///         });
-    ///         let write = session.pump_write(&mut device);
-    ///
-    ///         if matches!(read, Pump::Disconnected | Pump::Fatal)
-    ///             || matches!(write, Pump::Disconnected | Pump::Fatal)
-    ///         {
-    ///             break;
-    ///         }
-    ///     }
-    ///
-    ///     let Some(backoff) = session.begin_reconnect() else {
+    ///     if matches!(read, Pump::Disconnected | Pump::Fatal)
+    ///         || matches!(write, Pump::Disconnected | Pump::Fatal)
+    ///     {
     ///         break;
-    ///     };
-    ///     sleep(backoff);
+    ///     }
     /// }
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
@@ -282,7 +258,7 @@ impl SerialDevice {
             // あり`unsafe`を要さない（workspaceは`unsafe_code = "forbid"`である）。
             //
             // **VM上では確認できない。**driverが`CLOCAL`を受け付けなければ、
-            // `serial2`の読み戻し検証がopenを失敗させる。実機では確かめていない。
+            // `serial2`の読み戻し検証がopenを失敗させる。
             #[cfg(unix)]
             {
                 settings.as_termios_mut().c_cflag |= libc::CLOCAL;
@@ -355,8 +331,7 @@ impl Transport for SerialDevice {
         // `serial2`の`flush`は`tcdrain`であり、byteが物理的に出るまで待つ。
         // `set_raw`がRTS/CTSとXON/XOFFの両方を切っているため、待ち時間は
         // 行長の上限（`deskcat_core::protocol::limits::MAX_LINE_BYTES`）÷ baudで抑えられる。
-        // **値をここへ複製しない。**同定数は`PROTO-TBD-002`待ちのCandidateであり、
-        // 書き写すと片方だけが古くなる。
+        // **値をここへ複製しない。**書き写すと片方だけが古くなる。
         // **flow controlを有効にすると、この上限が無くなる。**
         self.port.flush().map_err(normalize_disconnect)
     }
@@ -533,8 +508,7 @@ mod tests {
     ///
     /// 対の片側を落とすと、Linuxのtty層は`EIO`を返す。standard libraryはこれに
     /// 対応する`ErrorKind`を持たないため、正規化しなければ
-    /// [`crate::serial::IoDisposition::classify`]の既定に従って`Fatal`になり、
-    /// **切断が再接続の経路へ入らない。**
+    /// [`crate::serial::IoDisposition::classify`]の既定に従って`Fatal`になる。
     ///
     /// errnoではなく[`Pump`]で判定する。BSDはこの場面で`Ok(0)`を返すため、
     /// errnoで書くと移植性を失う。どちらでも「切断として観測できる」ことが要件である。
@@ -625,10 +599,9 @@ mod normalization_tests {
         }
     }
 
-    /// **再接続で直らないerrnoは移さない。**
+    /// **portを開き直しても直らないerrnoは移さない。**
     ///
     /// `EBADF`はこちらのfd管理の誤り、`ENOTTY`はtty以外のpathを設定した誤りである。
-    /// 切断として扱うと、直らない状態のまま上限まで再接続を繰り返す。
     #[test]
     fn errnos_that_reconnecting_cannot_fix_are_left_alone() {
         for errno in [libc::EBADF, libc::ENOTTY] {

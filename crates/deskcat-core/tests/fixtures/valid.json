@@ -168,7 +168,7 @@
         "sid": 90312,
         "id": 901
       },
-      "note": "§5.2の例。"
+      "note": "代表の例。"
     },
     {
       "name": "set_expression_each_initial_name_neutral",
@@ -256,7 +256,7 @@
         "sid": 90312,
         "id": 902
       },
-      "note": "§5.3の例。`name`の値はcatalogが決めるため、例の`sway`は型の検査にだけ使う。"
+      "note": "代表の例。`name`の値はcatalogが決めるため、例の`sway`は型の検査にだけ使う。"
     },
     {
       "name": "play_motion_repeat_max_and_zero_speed",
@@ -278,7 +278,7 @@
         "sid": 90312,
         "id": 903
       },
-      "note": "§5.4の例。"
+      "note": "代表の例。"
     },
     {
       "name": "show_text_at_byte_limit",
@@ -387,7 +387,7 @@
         "sid": 41207,
         "id": 25
       },
-      "note": "§4.5の例。"
+      "note": "代表の例。"
     },
     {
       "name": "environment_single_quantity",

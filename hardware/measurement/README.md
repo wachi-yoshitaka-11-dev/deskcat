@@ -1,8 +1,8 @@
 # 測定治具: 電源過渡の独立観測（`HW-TBD-034` 方式1）
 
 [HW-TBD-034](../../docs/hardware/tbd-register.md#hw-tbd-034) の方式1（独立した外部観測）に使う測定治具の source である。**DeskCat firmware ではない。**
-要件値・合格条件・測定結果は [power-budget.md](../../docs/hardware/power-budget.md)、部品は [hardware-bom.md](../../docs/hardware/hardware-bom.md) の `MEAS-01`・`MEAS-02` が持つ。
-Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/machine-profiles.md) の profile は要さない。
+要件値・合格条件は [power-budget.md](../../docs/hardware/power-budget.md)、部品は [hardware-bom.md](../../docs/hardware/hardware-bom.md) の `MEAS-01`・`MEAS-02` が持つ。
+Arduino は測定器なので、[machine-profiles.md](../../docs/development/machine-profiles.md) の profile は要さない。
 
 各 file の役割、実行の command、定数は、それぞれの冒頭が持つ。
 
@@ -20,10 +20,8 @@ Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/mach
 
 ## `rail_logger.py`（Pi 側）
 
-- **毎行 SD へ書く。測定窓の外で回し続けない**
 - `# session end` 行の欠落は異常終了の印になる
 - **引数の検証を持たない。**再利用するときは値（特に `--interval`）を確かめること
-- `SBC-01`（Pi Zero W）には低電圧検出回路が無いため、`under-voltage` 系の bit は期待できない
 
 ## 入力の配線（作業1）
 
@@ -34,8 +32,7 @@ Arduino は測定器なので、[machine-profiles.md](../../docs/toolchains/mach
 
 CSV の時刻のほかは、[power-budget.md](../../docs/hardware/power-budget.md) の `測定計画` が正本である。
 
-- **`sample間` の未観測区間は残る。**「電源過渡をすべて実測済み」とは扱わない
 - **CSV の時刻は復元値である。**sample 毎の実測時刻ではない
-- **基準電圧の校正は別作業である。**生値のままでは絶対電圧の閾値と照合できない
+- **基準電圧の校正は別作業である**
 - **DeskCat 側へ接続する場合は `GND topology` の確定が先である。**PC の GND が経路へ入る影響も別に評価する。
   5 V rail は、`測定計画` の条件を満たすまで直結しない

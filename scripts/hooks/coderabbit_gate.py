@@ -4,12 +4,12 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-**止めるのはreviewを起動するものだけである。**判定は「`@coderabbitai`と同じ行に
-`review`という語があるか」の1点で入る。**枠を消費する操作の名前はどれも`review`を含む。**
+reviewを起動するかは、「`@coderabbitai`と同じ行に
+`review`という語があるか」で見る。**枠を消費する操作の名前はどれも`review`を含む。**
 `rate limit`、`resolve`、`help`は素通りする。**免除listを持たせると、`rate limit`で
 始めて後ろに`full review`を置く形で抜ける**（実測した）。
 
-**返す判定は次のとおりである**（#781・#977）。
+**返す判定は次のとおりである**。
 
 1. **`full`の付かない`review`は`deny`。**CONTRIBUTINGの「手動で依頼する前に状態を確認する」は
    初回を`full review`と定め、`review`は新しい変更だけを見るため、reviewがまだ走っていない
@@ -19,16 +19,16 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
    （`Review completed`）、または進行中（`Review in progress`）のcommitが1つでもあれば走っている。
    **例外は、走っていない原因がcheckの説明文の`Review rate limited`か
    `Review stopped after lock loss`だけのとき**で、この場合は下の`ask`に戻る。
-3. **`gh api`の引数に`$`かバッククォートがあれば`deny`。**値を書けば読めるので、人間に聞かずに書き直させる（#977）。
-4. **初めての`full review`の依頼は、決めた形なら確認なしで通す**（`_is_first_request`。#977）。通すときは、
+3. **`gh api`の引数に`$`かバッククォートがあれば`deny`。**値を書けば読めるので、人間に聞かずに書き直させる。
+4. **初めての`full review`の依頼は、決めた形なら確認なしで通す**（`_is_first_request`）。通すときは、
    受け付けを確かめる手順をClaudeに伝える（`additionalContext`）。
 5. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
-   **判定できないことを素通りにしない。**gh かを字句で決められない段も`ask`にする（#983。その段の形は
-   `command_line.unreadable_command_reason`が持つ）。検査するのは`command_line.invocations`が拾った
+   **判定できないことを素通りにしない。**字句で決められない段は、`command_line.unreadable_command_reason`が
+   理由を返せば`deny`にし、書き直させる。検査するのは`command_line.invocations`が拾った
    `gh`の呼び出しだけで、`gh`の綴りでは先に抜けない。
 
-**`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
+**`ask`は人間に届くか**（2026-11-20に公式資料で確認した）。
 https://code.claude.com/docs/en/permission-modes は、hookによる`ask`には
 「auto modeでもpromptを出す」と書く（hookの`ask`にはclassifierが関与しない）。
 https://code.claude.com/docs/en/hooks は、auto modeのhookの`ask`は
@@ -41,27 +41,18 @@ https://code.claude.com/docs/en/hooks は、auto modeのhookの`ask`は
 判定できない場合）と、本文を読めず判定できない経路だけを`ask`にする。**確認のために実際に`@coderabbitai`へ投稿はしていない。**
 
 **環境変数によるバイパスを設けていない。**他のhookの`SKIP_ENV`に当たるものが無いのは
-意図である。**AIが自分で外せる抑制は抑制ではない。**この判断は#240で人間が決めた。
+意図である。**AIが自分で外せる抑制は抑制ではない。**この判断は人間が決めた。
 
-**2026-08-28に、承認を経ずに通る経路を3つ塞いだ**（PR #254のreviewで出た）。
-`-X GET -X POST`の後勝ち、`--input <file>`、`-F key=@<path>`。**3つとも実測で再現した。**
+**承認を経ずに通りうる経路を3つ見る。**
+`-X GET -X POST`の後勝ち、`--input <file>`、`-F key=@<path>`（2026-08-28に実測で再現した）。
 
-**2026-08-29に、本文を読めない場合の扱いを素通りからaskへ変えた。**
-**`-F body=@-`は意図して選べる経路であり、外したい側が自分で選べる穴だった。**
+**本文を読めない場合はaskにする。**
+**`-F body=@-`は意図して選べる経路であり、素通りさせると外したい側が自分で選べる穴になる。**
 誤検知の代償は人への確認1回で、見逃しの代償はこのhookが在る理由そのものである。
 
-なぜ必要か。**AIはこの型の失敗を繰り返した。**
-
-1. #153（1 file、+2 −1）に対し、誰も頼んでいないreviewを取りに行き`rate limit`を投げた
-2. PR #146／#148／#150。待ち時間を告げられているのに`rate limit`を約60秒ごとに
-   投げ続け、**34件**のゴミコメントを積んだ
-3. PR #238／#239。承認なしに`full review`を連投し、2本目が`Review rate limited`で
-   空振りして安全に関わる変更のreviewが59分止まった
-4. 2026-11-19。規則を開かずに`@coderabbitai review`を3回投げた（#781）。うち2回は
-   reviewが走った後の直しの commit、1回は初回で空振りした。
-
-**AI側の記憶には禁止規則が既にあり、すべて破った。**記憶は参照するかどうかが
-AIの判断に依存する。**同じ型を記憶では止められていない。**そのため機構で止める。
+なぜ必要か。**空振りや連投の依頼は枠を使い、安全に関わる変更のreviewを止める。**
+AI側の記憶に禁止規則があっても、記憶は参照するかどうかがAIの判断に依存し、
+**同じ型を記憶では止められない。**そのため機構で止める。
 
 **判定は字句と、対象PRのcheck-runの状態で行う。**意味は判定しない。
 GitHubの読み方と、読めないときに通さない扱いは
@@ -79,6 +70,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 
 import command_line
 import gh_metadata_guard as guard
+import hook_input
 
 # `@coderabbitai`を呼ぶ本文が渡されうるsubcommand。`gh`の呼び出しに続く2語で見る。
 # `gh api`は1語だが、`gh api ... -f body=@coderabbitai ...`の形で投げられるため含める。
@@ -88,13 +80,13 @@ API_SUBCOMMAND = ("api",)
 # `gh api`で読み取りと明示されたmethod。**この場合はcommentを投げられない。**
 # `-f`を付けると`gh`は既定でPOSTになるが、`-X GET`を明示すると読み取りのままである。
 # **endpointのwhitelistは作らない。**`gh api graphql`のmutationでもcommentは投げられ、
-# **endpoint名からは判別できない。**methodだけで絞る。
+# **endpoint名からは判別できない。**
 READ_ONLY_METHODS = ("get", "head")
 METHOD_OPTIONS = ("-X", "--method")
 
 # 止める対象。**`review`という語が現れたら止める。**
 # `full review`は完全なreview、`review`はincrementalで、**どちらも枠を1件消費する。**
-# incrementalは#910の決定で自動reviewを無効にしているこのrepositoryでは必ず空振りするが、
+# incrementalは自動reviewを無効にしているこのrepositoryでは必ず空振りするが、
 # **空振りでも枠は消える**（2026-08-24に実測）。
 #
 # **語の並びを列挙するのではなく、`review`の1語だけを見る。**列挙すると
@@ -138,39 +130,13 @@ def _ask(reason):
     raise AskStop(reason)
 
 
-def _emit_ask(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "ask",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
-
-
 def _deny(reason):
     """PreToolUse hookとして、人間の許可も求めずに拒否して終了する。
 
-    **規則に反すると字句と記録で決まるものと、書き直せば判定できるものだけに使う。**`ask`が人間に届かなかった
-    と見られる事例があり（#781）、届かないなら`ask`はAIの判断で通る。
+    **規則に反すると字句と記録で決まるものと、書き直せば判定できるものだけに使う。**`ask`は、
+    人間に届かなければAIの判断で通る。
     """
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny")
 
 
 # `full review`。`full-review`の表記の揺れも`full`付きとして扱う（`ask`の側に残す）。
@@ -216,8 +182,8 @@ BODY_OPTIONS = ("--body", "-b", "-f", "--field", "--raw-field", "-F")
 BODY_FILE_OPTIONS = ("--body-file",)
 
 # `gh api`はbody全体をfileから読める（`-`はstdin）。**`BODY_OPTIONS`では拾えない。**
-# 値がpathであって本文ではないためである。**塞ぐまでは`--input`に本文を置けば
-# 素通りした**（2026-08-28に実測）。
+# 値がpathであって本文ではないためである。**読まないと、`--input`に本文を置けば
+# 素通りする**（2026-08-28に実測）。
 INPUT_OPTIONS = ("--input",)
 
 # `-F`／`--field`は値の`@<path>`をfileとして読む（`@-`はstdin）。
@@ -227,34 +193,11 @@ INPUT_OPTIONS = ("--input",)
 FIELD_FILE_OPTIONS = ("-F", "--field")
 
 
-def _option_values(args, names):
-    """`--name value`と`--name=value`の値を**全件**返す。
-
-    短縮形の連結（`-fbody=...`）は拾わない。`gh`はこの形を受けるが、
-    **拾おうとすると`-F`のような別optionの値まで巻き込む。**取りこぼす側へ倒す。
-    """
-    found = []
-    index = 0
-    while index < len(args):
-        arg = args[index]
-        for name in names:
-            if arg == name:
-                if index + 1 < len(args):
-                    found.append(args[index + 1])
-                index += 1
-                break
-            if arg.startswith(name + "="):
-                found.append(arg[len(name) + 1:])
-                break
-        index += 1
-    return found
-
-
 def _read_body(path, source):
     """fileから本文を読む。戻りは`(本文のlist, 読めなかった理由のlist)`。
 
-    **読めなかったことを呼び出し側へ返す。**以前は空を返して素通りさせていたが、
-    **それは外したい側が自分で選べる穴だった**（`-F body=@-`と書けば検査を抜けられる）。
+    **読めなかったことを呼び出し側へ返す。**空を返して素通りさせると、
+    **外したい側が自分で選べる穴になる**（`-F body=@-`と書けば検査を抜けられる）。
     扱いは`_check`が決める。
 
     **握りつぶさない。**分類してstderrへ残す
@@ -276,7 +219,7 @@ def _read_body(path, source):
         _note(f"{reason}ため判定できない")
         return [], [reason]
     except UnicodeDecodeError as error:
-        # **`OSError`ではない。**捕まえないとhookが落ち、判定が出ないまま通った。
+        # **`OSError`ではない。**別に捕まえる。
         reason = f"`{source}`のfileをUTF-8として読めない: {error}"
         _note(f"{reason}ため判定できない")
         return [], [reason]
@@ -309,7 +252,7 @@ def _read_input_body(path, source):
 
     **`--input`のfileはrequestのbodyそのもの（JSON）である。**JSONのまま分類すると、
     本文の改行が`\\n`の2文字になって全体が1行になり、mentionの行に無関係な文の`review`まで
-    入る。**正当な`full review`の初回が`bare`として`deny`されうる**（#863 の指摘8。関数で再現した）。
+    入る。**正当な`full review`の初回が`bare`として`deny`されうる**。
 
     **形を問わず、JSONの中の文字列を全件返す。**本文はtop levelの`body`だけでなく、
     GraphQLの`query`・`variables`や、PRのreviewの`comments[].body`にも置ける。
@@ -342,7 +285,7 @@ def _texts(args, is_api=False):
 
     **fileから読む経路は3つある**（`--body-file`／`--input`／`-F key=@path`）。
     **読めなかった経路を、読んで何も見つからなかったのと同じに扱わない。**
-    以前は同じに扱っており、**`-F body=@-`と書けば検査を抜けられた。**
+    同じに扱うと、**`-F body=@-`と書けば検査を抜けられる。**
     """
     # `gh pr comment`／`gh issue comment`／`gh pr review`の`-F`は`--body-file`の短い形である
     # （`gh pr comment --help`で確認した）。`gh api`の`-F`はfieldである。
@@ -351,18 +294,18 @@ def _texts(args, is_api=False):
     if not is_api:
         body_options = tuple(o for o in BODY_OPTIONS if o != "-F")
         body_file_options = BODY_FILE_OPTIONS + ("-F",)
-    found = _option_values(args, body_options)
+    found = command_line.option_values(args, body_options)
     unreadable = []
     for option, reader in (
         (body_file_options, _read_body), (INPUT_OPTIONS, _read_input_body),
     ):
-        for path in _option_values(args, option):
+        for path in command_line.option_values(args, option):
             texts, reasons = reader(path, option[0])
             found.extend(texts)
             unreadable.extend(reasons)
     # `-F key=@path`は値をfileから読む。**`key=@path`という文字列のままでは
     # `@coderabbitai`を含まないため、読まないと素通りする**（2026-08-28に実測）。
-    for value in _option_values(args, FIELD_FILE_OPTIONS if is_api else ()):
+    for value in command_line.option_values(args, FIELD_FILE_OPTIONS if is_api else ()):
         _, separator, right = value.partition("=")
         if separator and right.startswith("@"):
             texts, reasons = _read_body(right[1:], FIELD_FILE_OPTIONS[0])
@@ -384,7 +327,7 @@ CONTRIBUTING_SECTION = "CONTRIBUTINGの「手動で依頼する前に状態を�
 _DEADLINE = None
 
 
-# 確認なしで通す依頼の本文と、CodeRabbitが走っていないと読む文言（#977）。
+# 確認なしで通す依頼の本文と、CodeRabbitが走っていないと読む文言。
 FIRST_REQUEST = f"{MENTION} full review"
 SKIPPED_TEXT = "review skipped"
 PRIVATE_WORD = "非公開"
@@ -419,48 +362,12 @@ def _target(subcommand, args, global_repo, deadline):
         ) from error
 
 
-def _commit_coderabbit(repo, sha, deadline):
-    """commit 1つのCodeRabbitの記録を`[{"completed", "pending", "text"}]`で返す。"""
-    runs = json.loads(guard._gh_json([
-        "api", f"repos/{repo}/commits/{sha}/check-runs?per_page=100",
-    ], deadline)).get("check_runs", [])
-    runs = [run for run in runs if run.get("name") == guard.CODERABBIT_CHECK_NAME]
-    if runs:
-        return [
-            {
-                "completed": guard._run_review_completed(run),
-                "pending": run.get("status") != "completed",
-                "text": " ".join(
-                    ((run.get("output") or {}).get("title") or "",
-                     (run.get("output") or {}).get("summary") or "")
-                ).lower(),
-            }
-            for run in runs
-        ]
-    statuses = json.loads(guard._gh_json([
-        "api", f"repos/{repo}/commits/{sha}/statuses?per_page=100",
-    ], deadline))
-    # statusは履歴を全件、新しい順に返す。**進行中は最新の1件だけで見る**
-    # （`Review in progress`の後に`Review rate limited`で止まった記録がある）。
-    statuses = [
-        item for item in statuses if item.get("context") == guard.CODERABBIT_CHECK_NAME
-    ]
-    return [
-        {
-            "completed": item.get("state") == "success"
-            and (item.get("description") or "").startswith(guard.REVIEW_COMPLETED_TEXT),
-            "pending": index == 0 and item.get("state") == "pending",
-            "text": (item.get("description") or "").lower(),
-        }
-        for index, item in enumerate(statuses)
-    ]
-
-
 def _review_state(repo, number, deadline):
     """PRのCodeRabbitの状態を返す。`"ran"`／`"pending"`／`"retryable"`／`"none"`／`"unknown"`。
 
     **どのcommitで完走していてもranである。**対応commitのheadは`Review skipped`になる。
-    `"none"`は、記録が無いか`Review skipped`だけのとき。知らない文言は推測せず`"unknown"`にする。
+    `"none"`は、記録が無いか`Review skipped`だけのとき。知らない文言と、PRの番号を読めない完走は、
+    推測せず`"unknown"`にする。別のPRの記録は数えない（`guard._coderabbit_records`）。
     読めなければ`Undetermined`。
     """
     try:
@@ -472,12 +379,12 @@ def _review_state(repo, number, deadline):
         pool = ThreadPoolExecutor(max_workers=guard.COMMIT_CHECK_WORKERS)
         try:
             futures = [
-                pool.submit(_commit_coderabbit, repo, sha, deadline) for sha in shas
+                pool.submit(guard._coderabbit_records, repo, number, sha, deadline) for sha in shas
             ]
             for future in as_completed(
                 futures, timeout=max(0, deadline - time.monotonic())
             ):
-                records.extend(future.result())
+                records.extend(future.result()[0])
         finally:
             # 走っているworkerは同じ期限で終わる。待たずに抜けると時間切れで判定が捨てられる。
             pool.shutdown(wait=True, cancel_futures=True)
@@ -490,6 +397,8 @@ def _review_state(repo, number, deadline):
         return "ran"
     if any(record["pending"] for record in records):
         return "pending"
+    if any(record["completed"] is None for record in records):
+        return "unknown"
     if any(word in record["text"] for record in records for word in RETRYABLE_TEXTS):
         return "retryable"
     if not shas or any(SKIPPED_TEXT not in record["text"] for record in records):
@@ -498,7 +407,7 @@ def _review_state(repo, number, deadline):
 
 
 def _is_first_request(command, repo, number, deadline):
-    """確認なしで通せる、初めての`full review`の依頼かを返す（#977）。checkが未実施と読めた後に呼ぶ。
+    """確認なしで通せる、初めての`full review`の依頼かを返す。checkが未実施と読めた後に呼ぶ。
 
     command の全体が、このrepositoryのPRへの依頼1つだけで、次をすべて満たすときだけ通す。1つでも
     読めなければ、人間へ確認する。
@@ -517,10 +426,7 @@ def _is_first_request(command, repo, number, deadline):
     ]:
         return False
     try:
-        files = guard._gh_json([
-            "api", "--paginate", f"repos/{repo}/pulls/{number}/files?per_page=100",
-            "--jq", ".[].filename",
-        ], deadline).split("\n")
+        files = guard._changed_files(repo, number, deadline)
         view = json.loads(guard._gh_json(["pr", "view", str(number), "-R", repo, "--json", "body"], deadline))
         if not guard._review_targets(files) or PRIVATE_WORD in view["body"]:
             return False
@@ -554,17 +460,17 @@ def _is_first_request(command, repo, number, deadline):
 
 
 def _tell_acceptance_check(number):
-    """判定を付けずに、依頼の後に受け付けを確かめる手順だけをClaudeに伝える（#977）。"""
+    """判定を付けずに、依頼の後に受け付けを確かめる手順だけをClaudeに伝える。"""
     json.dump(
         {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "additionalContext": (
                     "CodeRabbitへの依頼は、投稿しただけでは受け付けられたと分からない。"
-                    f"数分のうちに`gh pr checks {number}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
+                    f"数分のうちに`gh pr checks {number} --repo {guard.REPOSITORY}`で、CodeRabbitのcheckが進行中（pending）に変わったかを確かめる。"
                     "passは枠切れでも出うるので、受け付けの証拠にしない。`gh api`で"
-                    f"`repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit`の"
-                    "started_atとoutputの文を読み、依頼の後に始まったreviewかを見る。"
+                    f"`'repos/{guard.REPOSITORY}/commits/<headのSHA>/check-runs?check_name=CodeRabbit&filter=all'`の"
+                    "started_atとoutputの文を読み、summaryの`pull/`の番号がこのPRの記録で、依頼の後に始まったreviewかを見る。"
                     "確かめられなければ投げ直さず、PMに知らせる。"
                 ),
             }
@@ -579,7 +485,7 @@ def _check_full_review(subcommand, args, global_repo, command):
     """`full review`の依頼を、対象PRの状態で`deny`か`ask`に振り分ける。初めての依頼は通しうる。"""
     label = " ".join(subcommand)
     # **hook全体で1つの期限を共有する**（最初の呼び出しで始める）。呼び出しごとに持つと、
-    # `full review`が複数ある1つのcommandで合計がhookの30秒を超え、時間切れで判定が捨てられる
+    # `full review`が複数ある1つのcommandで合計がhookのtimeoutを超え、時間切れで判定が捨てられる
     # （`gh_metadata_guard.py`と同じ）。期限を過ぎた照会は`Undetermined`になり`ask`へ倒れる。
     global _DEADLINE
     if _DEADLINE is None:
@@ -612,7 +518,7 @@ def _check_full_review(subcommand, args, global_repo, command):
         " 直前のcheckは枠切れかlock lossで、再依頼の条件に当たりうる。"
         " 間隔（全PRの最新投稿から1時間以上）と投稿直前の再確認を満たすか確かめる。"
         if state == "retryable"
-        else " CodeRabbitのcheckに知らない文言がある。" if state == "unknown"
+        else " CodeRabbitのcheckに、知らない文言か、PRの番号を読めない完走がある。" if state == "unknown"
         else " このPRではreviewがまだ走っていない。"
         " 慎重に扱うpathに触れるPRへの初めての依頼は、直近1時間に`@coderabbitai`の投稿が無く、本文に「非公開」が無ければ、"
         f"`gh pr comment <番号> --repo {guard.REPOSITORY} --body '{FIRST_REQUEST}'`だけの1つのcommandなら、確認は出ない。"
@@ -648,7 +554,7 @@ def _check(subcommand, args, command, global_repo=None):
     if unreadable:
         # **読めない本文を「reviewではない」と扱わない。**判定はaskであり、人が通せる。
         # **誤検知の代償は確認1回、見逃しの代償はこのgateが在る理由そのものである。**
-        # `-F body=@-`は意図して選べる経路であり、**外したい側が自分で選べる穴だった。**
+        # `-F body=@-`は意図して選べる経路であり、**素通りさせると外したい側が自分で選べる穴になる。**
         _ask(
             f"`{' '.join(subcommand)}`の本文をhookから読めない"
             f"（{'／'.join(unreadable)}）。"
@@ -666,25 +572,27 @@ def main():
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         # hookの入力を読めないことを、対象commandの問題として扱わない。
-        # **素通りさせるが、握りつぶさない。**既存hookはここを黙って返すが、
-        # `_note()`を用意した以上この経路だけ黙るのは筋が通らない。**return codeとstdoutは変えない。**
+        # **素通りさせるが、握りつぶさない。return codeとstdoutは変えない。**
         _note(f"hookの入力を読めなかったため判定できない: {error}")
         return 0
     command = command_line.command_from(payload)
     if command is None:
         # 妥当なJSONでもmappingでないことがある（`[]`／`{"tool_input": ["x"]}`）。
-        # **判定は`command_line.command_from`が持つ。**5本のhookへ複製しない（#242）。
+        # **判定は`command_line.command_from`が持つ。**各hookへ複製しない。
         _note("hookの入力からcommandを取り出せなかったため判定できない")
         return 0
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
-    # （`"g"h pr comment`も bash は gh として実行する。#983）。
+    # （`"g"h pr comment`も bash は gh として実行する）。
     pending_ask = _outside_gh_reason(command)
-    # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える（#963）。
+    # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える。
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
     )
+    repeated = command_line.gh_repeated_repo_reason(command, COMMENT_SUBCOMMANDS)
+    if repeated:
+        _deny(repeated)
     for args in command_line.invocations(command, "gh"):
-        # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
+        # global optionを外す。理由は`gh_metadata_guard.py`と同じである。
         global_repo = (
             command_line.global_option_value(args, "gh", "--repo")
             or command_line.global_option_value(args, "gh", "-R")
@@ -694,7 +602,7 @@ def main():
             args, COMMENT_SUBCOMMANDS + (API_SUBCOMMAND,) + ALIAS_SUBCOMMANDS + TOKEN_SUBCOMMANDS
         )
         if hidden:
-            # **本文を見ずに`deny`する**（#874。判断：TL）。この形では宛先も本文も
+            # **本文を見ずに`deny`する**（判断：TL）。この形では宛先も本文も
             # 読み違えるため、`@coderabbitai`の有無を判定できない。`ask`にしないのは、
             # 字句だけで決まる形であり、`-R`を後ろへ置けば同じ操作ができるからである。
             # `publication_guard_hook.py`も同じ形を止める。
@@ -705,10 +613,12 @@ def main():
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
-    # gh の呼び出しの理由（full review など）を隠さないよう、決められない段の理由は後に回す（#983）。
-    pending_ask = pending_ask or command_line.unreadable_command_reason(command)
+    # 字句で決められない段は、人間に聞くより先に書き直させる。
+    unreadable = command_line.unreadable_command_reason(command)
+    if unreadable:
+        _deny(unreadable)
     if pending_ask:
-        _emit_ask(pending_ask)
+        hook_input.decide(pending_ask, "ask")
     return 0
 
 
@@ -718,7 +628,7 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
         _check(head, args[2:], command, global_repo)
     elif head in ALIAS_SUBCOMMANDS:
         # **aliasの中身は読まない。**作った後の`gh <alias>`は、hookから依頼かどうかを
-        # 判定できない（#963 の作業リスト1で、alias経由の依頼の素通りを実測した）。
+        # 判定できない。
         _ask(
             f"`gh {' '.join(head)}`でaliasを作ろうとしている。"
             f" **aliasを経た呼び出しは、`{MENTION}`へreviewを投げるかをhookで判定できない**（#963）。"
@@ -730,14 +640,14 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
     elif tuple(args[:1]) == API_SUBCOMMAND:
         rest = args[1:]
         unreadable = _unreadable_api_args(rest, changes_dir)
-        methods = [m.lower() for m in _option_values(rest, METHOD_OPTIONS)]
+        methods = [m.lower() for m in command_line.option_values(rest, METHOD_OPTIONS)]
         # **最後の`-X`が効く。**`gh`のmethodは単一の文字列option
         # （`gh api --help`の`-X, --method string`）であり、複数回渡すと後勝ちになる。
         # **`any()`で見ると`-X GET -X POST`が読み取り扱いになって素通りする**
         # （2026-08-28に実測）。**渡されていなければ見る側へ倒す。**
-        # **hookが読み切れない引数があれば、早く抜けない**（#963）。つなげた`-XPOST`は
-        # `_option_values`に拾われず、`-X GET`だけが見えて読み取り扱いになった。
-        # **`graphql`の宛先も早く抜けない。**`-X GET`でもmutationを書けるためである（#963）。
+        # **hookが読み切れない引数があれば、早く抜けない**。つなげた`-XPOST`は
+        # `command_line.option_values`に拾われず、`-X GET`だけが見えて読み取り扱いになる。
+        # **`graphql`の宛先も早く抜けない。**`-X GET`でもmutationを書けるためである。
         if (
             not unreadable
             and methods and methods[-1] in READ_ONLY_METHODS
@@ -754,7 +664,7 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
                 raise
         if rewrite:
             _deny(
-                "`gh api`の引数か、後ろにつないだcommandに`$`かバッククォートがあり、送る内容をhookで読めない（#977）。"
+                "`gh api`の引数か、後ろにつないだcommandに`$`かバッククォートがあり、送る内容をhookで読めない。"
                 " `gh api`だけの呼び出しに分け、変数・置換・GraphQLやjqの変数を使わず、値をそのまま書いて打ち直す"
                 "（繰り返しは1件ずつに分ける）。"
                 " 本文に字として書く`$`とバッククォートは、絶対pathのJSONのfileに書いて`--input`で渡す。"
@@ -774,13 +684,13 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
         _ask_if_backslash_in_body(rest)
 
 
-# aliasを作るsubcommand（#963）。
+# aliasを作るsubcommand。
 ALIAS_SUBCOMMANDS = (("alias", "set"), ("alias", "import"))
 
-# 作業dirを変えるcommand（#963）。
+# 作業dirを変えるcommand。
 DIRECTORY_CHANGERS = ("cd", "pushd")
 
-# `gh api`の値を取るoption（`gh api --help`）。値が`-`で始まる形は、hookが読み違える（#963）。
+# `gh api`の値を取るoption（`gh api --help`）。値が`-`で始まる形は、hookが読み違える。
 API_VALUE_OPTIONS = (
     "-f", "--raw-field", "-F", "--field", "-H", "--header", "-X", "--method",
     "--input", "-q", "--jq", "-t", "--template", "--cache", "--hostname",
@@ -802,7 +712,7 @@ EXPANSION_REASON = "`$`かバッククォートによる展開がある"
 
 
 def _unreadable_api_args(args, changes_dir):
-    """`gh api`の引数のうち、hookが読み切れないものの説明を返す（#963。判断：TL）。
+    """`gh api`の引数のうち、hookが読み切れないものの説明を返す（判断：TL）。
 
     **読み解かない。**bashの展開もghの読み方も再現せず、読み違えうる印があれば挙げる。
     呼び出し側は、`$`とバッククォート（`EXPANSION_REASON`）なら`deny`、ほかは`ask`にする（止めすぎの側）。
@@ -831,20 +741,20 @@ def _unreadable_api_args(args, changes_dir):
         reasons.append("`-X`／`--method`が2つ以上ある")
     if any(
         placeholder in value
-        for value in _option_values(args, FIELD_FILE_OPTIONS)
+        for value in command_line.option_values(args, FIELD_FILE_OPTIONS)
         for placeholder in PLACEHOLDERS
     ):
         reasons.append("`-F`の値に`gh`が置き換える`{owner}`・`{repo}`・`{branch}`がある")
     if changes_dir and any(
         path != "-" and not os.path.isabs(path)
-        for path in _option_values(args, INPUT_OPTIONS)
+        for path in command_line.option_values(args, INPUT_OPTIONS)
     ):
         reasons.append("同じcommandの中に`cd`があり、`--input`が相対pathである")
     # 同じ理由を重ねて書かない（順は残す）。
     return list(dict.fromkeys(reasons))
 
 
-# `curl`・`wget`でGitHubのAPIへ書けば、このhookの`gh`の見張りを通らない（#963）。
+# `curl`・`wget`でGitHubのAPIへ書けば、このhookの`gh`の見張りを通らない。
 HTTP_CLIENTS = ("curl", "wget")
 GITHUB_API_HOST = "api.github.com"
 # 引用の中（`"$(gh auth token)"`）は`gh`の呼び出しとして取れないので、生の文字列でも探す（止めすぎの側）。
@@ -872,7 +782,7 @@ def _shows_token(head, args):
 
 
 def _outside_gh_reason(command):
-    """`gh`の見張りを経ずにGitHubへ書きうるcommandなら、`ask`の理由を返す（#963。判断：TL）。
+    """`gh`の見張りを経ずにGitHubへ書きうるcommandなら、`ask`の理由を返す（判断：TL）。
 
     **宛先やmethodを読み解かない。**`curl`・`wget`で`api.github.com`へ向かう形と、
     `gh auth token`でtokenを取り出す形は、読むだけでも`ask`にする（止めすぎの側）。
@@ -891,12 +801,12 @@ def _outside_gh_reason(command):
     )
 
 
-# `gh api`の本文の値にbackslashが1つでもあれば、少なくとも`ask`にする（#947。判断：TL）。
+# `gh api`の本文の値にbackslashが1つでもあれば、少なくとも`ask`にする（判断：TL）。
 BACKSLASH = "\\"
 
 
 def _ask_if_backslash_in_body(args):
-    """`gh api`の本文の値にbackslashが1つでもあれば、語の有無によらず`ask`にする（#947。判断：TL）。
+    """`gh api`の本文の値にbackslashが1つでもあれば、語の有無によらず`ask`にする（判断：TL）。
 
     **`_check`がdenyもaskも出さなかったときにだけ届く**（denyはその場で終わり、askは`AskStop`で抜ける）。
     **見るのは本文の値だけである**（`_texts`が返すもの）。`-f`／`--raw-field`／`-F`／`--field`の値、
@@ -907,17 +817,17 @@ def _ask_if_backslash_in_body(args):
 
     **GraphQLやghの読み方をhookの中で再現しない。escapeの種類も数えない。**GraphQLの`query`の
     文字列リテラルのescape（`\\u0072eview`、語そのものを書く`@\\u0063oderabbitai`など）で今の判定を
-    すり抜ける形は、読み解いて判定しきろうとすると、読み方の境目の読み違いのたびに片側の誤りが戻った
-    （自己レビューで5巡収まらなかった）。**読み解かず、escapeの印（backslash）があれば人間へ確認する。**
+    すり抜ける形は、読み解いて判定しきろうとすると、読み方の境目の読み違いのたびに片側の誤りが戻る。
+    **読み解かず、escapeの印（backslash）があれば人間へ確認する。**
     GraphQLのescapeはJSONを解いた後も`\\u0072`のまま残るので、`--input`でも当たる。
-    **backslashの無い呼び出しは、今までどおり判定する。**
+    **backslashの無い呼び出しは、本文の語で判定する。**
 
     **意図どおり**（判断：TL）：backslashを含む`gh api`の本文は、`coderabbit`の語が無くても`ask`になる
     （escapeを説明する本文、Windowsのpathなど。止めすぎの側）。
     **読むだけのGraphQLのqueryも当たる。**`gh api graphql`は読むだけのqueryもPOSTで送るので、
     文字列にbackslashがあれば（`search(query: "label:\\"x\\"")`の`\\"`など）`ask`になる。
     **残る形**（判断：TL）：escapeを含む正当な`full review`をGraphQLで出すと、生の文の`review`で
-    `deny`になることがある（直す前から）。
+    `deny`になることがある。
     """
     raw, _ = _texts(args, is_api=True)
     if any(BACKSLASH in text for text in raw):

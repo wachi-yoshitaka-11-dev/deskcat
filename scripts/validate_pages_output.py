@@ -24,8 +24,7 @@ REQUIRED_FILES = (
     "docs/governance/hardware-safety-policy.html",
     "docs/hardware/index.html",
     "docs/protocol/index.html",
-    "docs/runbooks/index.html",
-    "docs/toolchains/index.html",
+    "docs/development/index.html",
 )
 
 # HTML tokenizerがseparatorとして扱うASCII whitespaceだけを受理する。
@@ -40,7 +39,7 @@ RAW_TEXT_ELEMENTS = frozenset(
 
 NAVIGATION_ATTRIBUTES = frozenset({"href", "src", "xlink:href"})
 
-# `Trim()`へ渡すURL前後の文字。ASCII制御文字と空白だけを対象にする。
+# `strip()`へ渡すURL前後の文字。ASCII制御文字と空白だけを対象にする。
 URL_TRIM_CHARACTERS = "".join(chr(code) for code in range(0x00, 0x21))
 
 # layoutとstylesheetは自前で持ち、themeの出力は生成siteへ届かない。
@@ -812,13 +811,12 @@ def main(argv=None):
         # 一方、pathのcontainment、base path、存在するfileの突き合わせはcase-sensitiveにする。
         extension = guards.get_extension(path).lower()
         if extension == ".pdf":
-            # allowlistでも弾けるが、専用の診断を残す。PDFは過去に明示的な拒否対象と
-            # されており、理由の分かるmessageで落とす方が調べやすい。
+            # allowlistでも弾けるが、専用の診断を残す。理由の分かるmessageで
+            # 落とす方が調べやすい。
             problems.append(f"PDF output is not allowed: {relative_file}")
         elif extension not in guards.ALLOWED_EXTENSIONS and not _is_license(path):
-            # `.pages-src`側と同じallowlistを最終artifactへも課す。2026-08-08時点の
-            # `_site`は`.html .md .css .ico .jpg`と`LICENSE`だけであり、すべて許可済みの
-            # ためこの判定は現状no-opである。Jekyllやpluginが将来別の拡張子を生成した
+            # `.pages-src`側と同じallowlistを最終artifactへも課す。`_site`が
+            # すべて許可済みの拡張子なら、この判定はno-opである。Jekyllやpluginが将来別の拡張子を生成した
             # ときに、気付かないまま公開せずfail-closedで止めるために置く。
             problems.append(f"File type is not approved for Pages: {relative_file}")
 
@@ -832,8 +830,7 @@ def main(argv=None):
             problems.append(f"File metadata could not be read: {relative_file}")
         else:
             if size > guards.FILE_SIZE_LIMIT:
-                # 上限は`.pages-src`側と同じ`FILE_SIZE_LIMIT`を使う。2026-08-08時点の
-                # `_site`の最大は205894 byteであり、こちらも現状no-opである。
+                # 上限は`.pages-src`側と同じ`FILE_SIZE_LIMIT`を使う。
                 problems.append(f"File exceeds the Pages size limit: {relative_file}")
 
     # 存在確認だけではWindows上でcase違いのfileを存在扱いにする。実際に列挙した

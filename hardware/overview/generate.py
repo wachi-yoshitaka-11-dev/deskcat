@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """最終形の全体の配線図（ブレッドボード B1・B2・B3、PROTO-02、Pi、サーボ、LCD、M-12001）を作る。
 
-つながりの正本は KiCad の回路図 `hardware/deskcat.kicad_sch` である。この図は、回路図から書き出した
+つながりの正本は KiCad の回路図 `hardware/kicad/deskcat.kicad_sch` である。この図は、回路図から書き出した
 netlist（`deskcat-netlist.xml`）を入力にして生成し、手で直さない。図に描く線は次の2つから取る。
 
 - 板どうしの線（B1–B2、B1–B3）と首の14本（B2–LCD）、板の外へ出る線（X1〜X4）は、
@@ -20,8 +20,8 @@ netlist（`deskcat-netlist.xml`）を入力にして生成し、手で直さな�
 使い方: `python3 -I hardware/overview/generate.py`（標準ライブラリだけ）。
 `--check` を付けると、検査し、生成した内容が file と一致するかを確かめる。
 netlist の書き出し（回路図を変えたら行う）:
-`kicad-cli sch export netlist --format kicadxml -o hardware/overview/deskcat-netlist.xml hardware/deskcat.kicad_sch`
-の後、`<source>` を `hardware/deskcat.kicad_sch` に、library の `<uri>` を `${KIPRJMOD}/DeskCat.kicad_sym` に置き換え（書き出した端末の絶対 path を残さない）、`SCHEMATIC_SHA256` を回路図の、`NETLIST_SHA256` を置き換え後の netlist の sha256 に直す。
+`kicad-cli sch export netlist --format kicadxml -o hardware/overview/deskcat-netlist.xml hardware/kicad/deskcat.kicad_sch`
+の後、`<source>` を `hardware/kicad/deskcat.kicad_sch` に、library の `<uri>` を `${KIPRJMOD}/DeskCat.kicad_sym` に置き換え（書き出した端末の絶対 path を残さない）、`SCHEMATIC_SHA256` を回路図の、`NETLIST_SHA256` を置き換え後の netlist の sha256 に直す。
 """
 
 import argparse
@@ -32,10 +32,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCHEMATIC = HERE.parent / "deskcat.kicad_sch"
+SCHEMATIC = HERE.parent / "kicad" / "deskcat.kicad_sch"
 NETLIST = HERE / "deskcat-netlist.xml"
-SCHEMATIC_SHA256 = "0f556716542264335b4d069eea8c59c1e96aa6580ff0d9446fc4cc1a0a3d325d"
-NETLIST_SHA256 = "e4c609e472e0514fdeedec3da52fcc80de61b9e5c56754c15250790604ba9616"
+SCHEMATIC_SHA256 = "62cf512163210c4acbb5866b01e3b4464c7ddc80887c26410cdcb114b5f3c7ff"
+NETLIST_SHA256 = "7e539629fbc6fa4a4e833ffafe9bd6133e96b08bcb3694cb2732b6917bf8fa5d"
 
 # ---------------------------------------------------------------- まとまり（ブロック）
 
@@ -54,8 +54,8 @@ BLOCK_OF = {
 
 BLOCKS = {
     # 名前: (題, 置き場所（enclosure-and-neck.md の物理的な完成形）, 図の上の矩形 x, y, w, h)
-    "LCD": ("LCD（DISP-01）", "頭。背板の前の面（ふたの上、サーボの前寄り）", 420, 585, 200, 55),
-    "SERVO": ("サーボ（SERVO-01）", "ふたの上の天板。軸は幅の真ん中の前寄り", 450, 430, 140, 60),
+    "LCD": ("LCD（DISP-01）", "頭。前の面の窓の内側", 420, 585, 200, 55),
+    "SERVO": ("サーボ（SERVO-01）", "ふたの上。軸は幅の真ん中の前寄り", 450, 430, 140, 60),
     "PROTO-02": ("電源の基板 PROTO-02", "右の壁の内側の前寄りに立てる", 60, 170, 130, 300),
     "M-12001": ("AC アダプター M-12001", "後ろの壁の下の右寄りの切り欠きから線が入る", -150, 160, 150, 50),
     "Pi": ("Raspberry Pi Zero W", "右の後ろの床に寝かせる", 860, 170, 120, 180),
@@ -79,19 +79,19 @@ OFFBOARD_END = {"X1": ("Pi", "J4", "8"), "X2": ("Pi", "J4", "10"), "X3": ("Pi", 
 POWER_WIRES = [
     ("P1", "/5V-IN", ("M-12001", "PS1", "+"), ("PROTO-02", "J5", "+"), "M-12001 の線（Micro-B の手前で切った導体）", "#d62728"),
     ("P2", "/GND", ("M-12001", "PS1", "-"), ("PROTO-02", "J5", "-"), "M-12001 の線（同上）", "#111111"),
-    ("P3", "/5V-NODE", ("PROTO-02", "J6", "+"), ("SERVO", "M1", "red"), "サーボの赤（サーボの plug に挿した jumper wire を J6 に挟む）。J6 から給電する前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す", "#d62728"),
+    ("P3", "/5V-NODE", ("PROTO-02", "J6", "+"), ("SERVO", "M1", "red"), "サーボの赤（サーボの plug に挿した jumper wire を J6 に挟む）。J6 から給電する前に、power-budget.md の`サーボ接続前`の W1 の項を通す", "#d62728"),
     ("P4", "/ADC-SHUNT", ("PROTO-02", "J6", "-"), ("SERVO", "M1", "brown"), "サーボの茶（同上）。節点は shunt のサーボ側（`/ADC-SHUNT`）", "#8c564b"),
     ("P5", "/5V-NODE", ("PROTO-02", "J7", "+"), ("Pi", "J9", "VBUS"), "`CABLE-PI-PWR-01`（`109314` を切った導体）→ Pi の `PWR IN`", "#d62728"),
     ("P6", "/GND", ("PROTO-02", "J7", "-"), ("Pi", "J9", "GND"), "`CABLE-PI-PWR-01`（同上）", "#111111"),
-    ("P7", "/5V-NODE", ("PROTO-02", "J8", "+"), ("B1", "U1", "J2-19"), "ESP32 の 5V pin へ（案B）。線とつなぎは TBD（T3）。決まるまで J8 から ESP32 へ給電しない", "#d62728"),
-    ("X5", "/GND", ("PROTO-02", "J8", "-"), ("B1", "U1", "J2-14"), "共通 GND の戻り（plan.md の A7）。J8− が star point へ直結する。ESP32 board の GND pin へ直接つなぐ。線とつなぎは TBD（T3）。B1 のレールの GND と ESP32 の GND のつなぎには、周辺 module の 3V3 の枝と ADC-5V の分圧の戻り（R9）の電流が流れる（扱いは #809）", "#111111"),
-    ("P8", "/ADC-SHUNT", ("PROTO-02", "W1", "1"), ("B1", "U1", "J2-7"), "`ADC-SHUNT`（GPIO32）へ。`111641` 1本をふた側へ通す（`W1`。道は [plan.md](../universal-board/plan.md#基板から出る線) の W1 の行）。GPIO32 につなぐ前に、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す", "#7b2d8e"),
+    ("P7", "/5V-NODE", ("PROTO-02", "J8", "+"), ("B1", "U1", "J2-19"), "ESP32 の 5V pin へ（案B）。T3 が決まるまで給電しない", "#d62728"),
+    ("X5", "/GND", ("PROTO-02", "J8", "-"), ("B1", "U1", "J2-14"), "共通 GND の戻り（plan.md の A7）。ブレッドボードの B1 −30 は通さない。J8− が star point へ直結する。ESP32 board の GND pin へ直接つなぐ（T3）。B1 のレールの GND と ESP32 の GND のつなぎには、周辺 module の 3V3 の枝と ADC-5V の分圧の戻り（R9）の電流が流れる（扱いは #809）", "#111111"),
+    ("P8", "/ADC-SHUNT", ("PROTO-02", "W1", "1"), ("B1", "U1", "J2-7"), "`ADC-SHUNT`（GPIO32）へ。`111641` 1本をふた側へ通す（`W1`。道は [plan.md](../power-board/plan.md#基板から出る線) の W1 の行）。GPIO32 につなぐ前に、P3 と同じ項を通す", "#7b2d8e"),
 ]
 
 # 決まっていない所。図に破線と `TBD` で描き、線の検査からは除く。
 TBD = [
-    ("T2", "B2", "LCD", "LCD の VCC（pin 1）の電圧：今の構成（3V3 pin、J1 開放）は #461 の承認範囲で、段階Cへ広げない（段階Cでは DISP-01 を使わない）。最終は、`HW-TBD-024`・`HW-TBD-025`(a) と回路図の版の一致が揃えば #809"),
-    ("T3", "PROTO-02", "B1", "J8 の枝（P7・X5）の線とつなぎの部材（ESP32 board の `5V` pin・GND pin へ。ブレッドボードの接点とジャンパー線は使わない）と、案Bで 5V-NODE に載る B1 の上の要素（`J2-19` の列の接点、ADC-5V の分圧の上の抵抗（回路図の R8、B1 の配線表の R11）とその接点・線（B1 の配線表の S18 を含む））の扱い：#809。決まるまで J8 から ESP32 へ給電しない"),
+    ("T2", "B2", "LCD", "LCD を最終の構成に載せるときの確認：plan.md の A3。サーボなしの段階Cは、power-budget.md の`段階Cの通電の表`による"),
+    ("T3", "PROTO-02", "B1", "J8 の枝（P7・X5）の線とつなぎの部材と、B1 の上の要素の扱い（power-budget.md の`案Bを採る条件`(d)）：#809。決まるまで J8 から ESP32 へ給電しない"),
 ]
 
 # 線の通り道（まとまりの組 → 途中の点）。ほかの枠の上を横切らないように曲げる。
@@ -264,10 +264,10 @@ def wrap_note(text, limit=112):
 
 def render_svg(wires):
     LEGEND_Y = 840  # 凡例の1行目。下端のまとまり（B3）の枠の下に置く
-    notes = [("#444", wrap_note("細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md。赤の破線＝TBD。"
+    notes = [("#444", wrap_note("細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md（S と首の線は breadboard-rebuild/wiring-table.md）。赤の破線＝TBD。"
                                 "描かない物：#18 の試験だけの物（端子台S、PSU、試験用の負荷、試験用の shunt。PROTO-02 の R20 とは別）。"))]
     notes += [("#c00", wrap_note(f"{tid}: {what}")) for tid, _a, _b, what in TBD]
-    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（HW-TBD-038 は解決済み）。"))]
+    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`の W1 の項を通す。"))]
     n_lines = sum(len(ls) for _c, ls in notes)
     OX, OY, W, H = 200, 20, 1220, LEGEND_Y + 14 * n_lines + 10
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="sans-serif">',
@@ -275,7 +275,7 @@ def render_svg(wires):
          '<text x="16" y="22" font-size="15" font-weight="bold">DeskCat 全体の配線（最終形のつながり。#512）</text>',
          '<text x="16" y="40" font-size="11" fill="#444">位置は胴の中の位置関係（上＝後ろ、下＝前、左＝左の壁。enclosure-and-neck.md の物理的な完成形）だけを表し、寸法は表さない。'
          '線は netlist から生成。電源の基板は未実装の計画（#405）。</text>',
-         '<text x="16" y="56" font-size="11" fill="#c00">矩形の並びは #829 の版9 の前の置き方のまま。置き場所は「まとまりと置き場所」の表の文を正とする。</text>']
+         '<text x="16" y="56" font-size="11" fill="#c00">矩形の並びは今の置き場所と違う。置き場所は「まとまりと置き場所」の表の文を正とする。</text>']
 
     def P(x, y):
         return x + OX, y + OY + 40
@@ -348,10 +348,10 @@ def render_md(wires):
          "# 全体の配線（最終形のつながり）",
          "",
          "ブレッドボード（B1・B2・B3）、電源の基板 `PROTO-02`、Pi、サーボ、LCD、AC アダプター M-12001 の、**最終形のつながり**である。この表は配線・通電の許可ではない。"
-         "つながりの正本は回路図 [`../deskcat.kicad_sch`](../deskcat.kicad_sch) で、この表と [`layout.svg`](layout.svg) は、回路図から書き出した netlist（[`deskcat-netlist.xml`](deskcat-netlist.xml)）から生成する。"
+         "つながりの正本は回路図 [`../kicad/deskcat.kicad_sch`](../kicad/deskcat.kicad_sch) で、この表と [`layout.svg`](layout.svg) は、回路図から書き出した netlist（[`deskcat-netlist.xml`](deskcat-netlist.xml)）から生成する。"
          "位置は胴の中の位置関係（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md) の`物理的な完成形`）だけで、寸法は表さない。"
-         "電源の基板は未実装の計画である（[universal-board/plan.md](../universal-board/plan.md)、#405）。"
-         "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では、gpio-assignment.md の`信号線をつないでよい条件`の5との関係が #809 で決まるまでつながない（power-budget.md の`ESP32の給電経路`。X3 の扱いは #803）。",
+         "電源の基板は未実装の計画である（[power-board/plan.md](../power-board/plan.md)、#405）。"
+         "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では #809 で決まるまでつながない（power-budget.md の`案Bを採る条件`の(e)）。",
          "",
          "**描かない物：**#18 の試験の間だけの物（端子台S、`PSU-BENCH-01`、試験用の負荷、試験用の shunt）。[`../bench-18/`](../bench-18/wiring-table.md) にある。",
          "",
@@ -362,16 +362,19 @@ def render_md(wires):
     for blk, (title, place, *_r) in BLOCKS.items():
         refs = sorted([r for r, bl in BLOCK_OF.items() if bl == blk], key=lambda r: (r[0], int(r[1:]) if r[1:].isdigit() else 0))
         L.append(f"| {blk} | {title} | {place} | {'、'.join(refs)} |")
-    L += ["", "## 線（まとまりの間）", "", "| ID | 節点 | 端1 | 端2 | 線 |", "|---|---|---|---|---|"]
+    L += ["", "## 線（まとまりの間）", "",
+          "板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../breadboard-rebuild/wiring-table.md)にある。",
+          "", "| ID | 節点 | 端1 | 端2 | 線 |", "|---|---|---|---|---|"]
 
     def end(e):
         blk, ref, pin = e
         return f"{blk}" + (f"（{ref} pin {pin}）" if ref else "")
 
     for wid, net, a, b, what, _c, *_ in wires:
+        if wid[0] in "SN":
+            continue
         L.append(f"| {wid} | `{net.lstrip('/')}` | {end(a)} | {end(b)} | {what} |")
-    L += ["", "サーボの3本：黄（信号）は B1 から X4、赤（5 V）と茶（GND）は PROTO-02 の J6 から（P3・P4）。",
-          "", "## 決まっていない所（TBD）", "", "| ID | 間 | 何 |", "|---|---|---|"]
+    L += ["", "## 決まっていない所（TBD）", "", "| ID | 間 | 何 |", "|---|---|---|"]
     for tid, a, b, what in TBD:
         L.append(f"| {tid} | {a} – {b} | {what} |")
     L.append("")

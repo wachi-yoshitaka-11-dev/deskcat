@@ -31,22 +31,9 @@ fn main() {
         }
     }
 
-    // `IDF_PATH`が設定されていると、`.cargo/config.toml`が`force = true`で固定した
-    // `ESP_IDF_VERSION`（v5.5.3）より優先され、Version Recordが識別していないESP-IDFで
-    // buildされる。生成物は記録と対応しなくなるが、buildは成功するため気づけない。
-    //
-    // `[env]`ではこの変数を保護できない。managed installを前提としており`IDF_PATH`を
-    // 固定値にできないためである。build前の手での確認は
-    // 付け忘れるので、ここで止める。manifestへ`unsafe_code = "forbid"`を
-    // 置いたのと同じ考え方で、人の注意に依存させない。
-    //
-    // **このguardが効くのは`IDF_PATH`が実在するESP-IDFを指す場合である**（実測した）。
-    // 依存の`esp-idf-sys`のbuild scriptが先に走り、`IDF_PATH`を検出すると
-    // `ESP_IDF_VERSION`のpinを破棄する。指す先が実在しなければ`esp-idf-sys`が
-    // 先に失敗するため、ここへは到達しない。**そちらはbuildが止まるので安全側であり、
-    // 差は診断messageの分かりやすさだけである。**実害があるのは「実在する別のESP-IDFで
-    // 黙ってbuildが通る」経路であり、それはこのguardが止める。
-    // 依存のbuild scriptの実行順はCargoが決めるため、ここでは変えられない。
+    // `IDF_PATH`があると、依存の`esp-idf-sys`が`.cargo/config.toml`の`ESP_IDF_VERSION`のpinを破棄し、
+    // 記録と違うESP-IDFで黙ってbuildが通る。managed installが前提で`[env]`では固定できないため、ここで止める。
+    // 指す先が実在しないか空文字なら、先に走る`esp-idf-sys`がbuildを止める。
     let allow_external = "DESKCAT_ALLOW_EXTERNAL_IDF_PATH";
 
     // 環境変数の変化でbuild scriptを再実行させる。これが無いと、`IDF_PATH`を設定した
@@ -54,11 +41,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=IDF_PATH");
     println!("cargo:rerun-if-env-changed={allow_external}");
 
-    // 空文字は未設定として扱う。ただし**この分岐へ実buildで到達しない**（実測した）。
-    // `export IDF_PATH=`だけが走った端末では、ここより先に`esp-idf-sys`が空文字を
-    // 「空pathのcustom repository」（`idf_path: Some("")`）と解釈して失敗する。
-    // どのみちbuildできないため、この`filter`はbuild script単体での意味づけに留まる。
-    // 外さないのは、guard単体の意味（未設定と空文字を同じに扱う）を保つためである。
+    // 空文字は未設定として扱う。
     let external = std::env::var("IDF_PATH")
         .ok()
         .filter(|p| !p.trim().is_empty());
@@ -71,9 +54,9 @@ fn main() {
             allowed,
             "IDF_PATH is set to {path}. It overrides the ESP_IDF_VERSION pinned in .cargo/config.toml, so this build would not match the recorded toolchain. Unset IDF_PATH, or set {allow_external}=1 (exactly \"1\") and record the override in a Version Record."
         );
-        // 意図した外部SDKでも黙って通さない。build logへ残し、Version Recordの
-        // `IDF_PATH present`へ転記できるようにする。
-        println!("cargo:warning=IDF_PATH={path} overrides the pinned ESP-IDF. Record this override in the Version Record.");
+        // 意図した外部SDKでも黙って通さない。build logへ残す。Version Recordへは
+        // 上書きしたことと、使ったESP-IDFの版とcommitを書く。`IDF_PATH`の値が載る行は貼らない。
+        println!("cargo:warning=IDF_PATH={path} overrides the pinned ESP-IDF. Record this override and the ESP-IDF version and commit in the Version Record. Do not paste this line: it contains a local path.");
     }
 
     embuild::espidf::sysenv::output();

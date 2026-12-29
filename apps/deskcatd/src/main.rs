@@ -12,9 +12,9 @@
 //! | **起動の期限を過ぎた**（sessionの確立と`hello`の結果がそろわない） | 75（`EXIT_SESSION_REDO`） |
 //!
 //! 起動の期限の値は引数で与える。**値の根拠は無い**（`ESP32`の起動時間は未測定。対応するTBDの登録は無い）。
-//! 置く場所は`deploy/systemd/deskcatd.service`の1か所だけである。ACK timeoutと再接続の方針は
-//! `SerialConfig::new`が持つ暫定値（`RetryPolicy::provisional`など）を、`hello`の再送回数などは`daemon`の暫定の定数
-//! （`HELLO_RETRY_LIMIT`など）を使い、ここでは値を足さない。いずれも根拠は無い。
+//! 置く場所は`deploy/systemd/deskcatd.service`の1か所だけである。ACK timeoutの方針は
+//! `SerialConfig::new`が持つ暫定値（`RetryPolicy::provisional`など。根拠は無い）を、`hello`の再送回数などは`daemon`の定数
+//! （`HELLO_RETRY_LIMIT`など）を使い、ここでは値を足さない。
 //!
 //! SIGTERMは既定の動作のままにする（handlerには`unsafe`か新しい依存が要る）。
 //! 標準出力と標準エラーへの書き込みの失敗は捨てる（終了コードを変えない）。
@@ -29,7 +29,7 @@ use deskcatd::cli::{self, Parsed};
 use deskcatd::cloud_speech::{ClaudeClient, CloudSpeech, Failure};
 use deskcatd::daemon::{Daemon, EXIT_FATAL, EXIT_SESSION_REDO, Identity};
 use deskcatd::domain::{Companion, Millis, Mind, Timing};
-use deskcatd::runner::run_loop_with_cloud;
+use deskcatd::runner::run_loop;
 use deskcatd::serial::{PeerSession, SerialConfig, SerialDevice, Session};
 use deskcatd::sid::sid_from_os;
 use deskcatd::watchdog::StartupWatchdog;
@@ -154,7 +154,7 @@ fn main() -> ExitCode {
     } else {
         None
     };
-    let end = run_loop_with_cloud(
+    let end = run_loop(
         &mut daemon,
         &mut device,
         || uptime_ms(started),
@@ -177,7 +177,7 @@ fn main() -> ExitCode {
 /// stderrへ出すlogger。journaldがstderrを拾う。
 ///
 /// **libraryは`log` facadeだけに依存し、実装の選択は呼び出し側に残す**（`Cargo.toml`の方針）。
-/// 依存を増やさないため、`examples/serial_link.rs`と同じ形で自前で書く。
+/// 依存を増やさないため、`examples/common/mod.rs`と同じ形で自前で書く。
 mod logger {
     use std::io::Write as _;
     use std::sync::atomic::{AtomicU64, Ordering};

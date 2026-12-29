@@ -4,10 +4,7 @@ name: Review coverage
 # head まで途切れずにつながっているかを見る。
 # 手元では `scripts/hooks/gh_metadata_guard.py` が、同じ判定に加えて、本文の範囲が
 # 手元の log の完了した記録と一致するかも見る。CI は手元の log を読めないので、本文だけを見る。
-# 判定は `scripts/review_coverage.py` が持つ。
-#
-# **限界：**所有者が画面から merge する経路では、この job だけが見る。その経路では、
-# 本文に書いた範囲を信じるしかない。
+# 判定と限界は `scripts/review_coverage.py` が持つ。
 on:
   pull_request:
     # 本文に範囲を書き足したら走り直すため、本文の編集（`edited`）でも走らせる。
@@ -49,23 +46,16 @@ jobs:
           GATE_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
         # 判定の script は base の版を使う。script だけを書き換えた PR が、自分の検査を通せない
-        # ようにする。base にまだ無いとき（この判定を足す PR）だけ、PR の版を使う。
+        # ようにする。base から読めないときは、PR の版へ切り替えずに失敗させる。
         # **限界：**この workflow の file そのものは PR 側の版で動く（`pull_request` の event）。
         # workflow を書き換えた PR は、この検査を変えられる。`.github/` は慎重に扱う path なので、
         # その PR には所有者の承認が要る（CONTRIBUTING の「慎重に扱う path」）。
         run: |
           script="$RUNNER_TEMP/review_coverage.py"
-          # base の commit そのものを読めないときは、PR の版へ切り替えずに失敗させる。
           if ! git cat-file -e "$GATE_BASE^{commit}"; then
             echo "::error::base の commit（${GATE_BASE:0:7}）を clone の中で読めない。"
             exit 1
           fi
-          if git cat-file -e "$GATE_BASE:scripts/review_coverage.py" 2>/dev/null; then
-            # base に有るのに読めないときは、PR の版へ切り替えずに失敗させる。
-            git show "$GATE_BASE:scripts/review_coverage.py" > "$script"
-            echo "base（${GATE_BASE:0:7}）の版の判定を使う。"
-          else
-            cp scripts/review_coverage.py "$script"
-            echo "base に判定が無いので、PR の版を使う。"
-          fi
+          git show "$GATE_BASE:scripts/review_coverage.py" > "$script"
+          echo "base（${GATE_BASE:0:7}）の版の判定を使う。"
           python3 "$script" --base "$GATE_BASE" --head "$GATE_HEAD" --pr-body-env PR_BODY

@@ -5,7 +5,6 @@
 //!
 //! ESP32の`sid`の判定は**この層では扱わない**（`peer`が持つ）。
 
-use core::time::Duration;
 use std::io;
 
 use deskcat_core::protocol::{
@@ -21,7 +20,7 @@ use crate::serial::transport::{IoDisposition, IoOp, Transport};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ConnectionState {
-    /// 未接続。再接続の対象である。
+    /// 未接続。
     Disconnected,
     /// 接続済み。
     Connected,
@@ -31,15 +30,13 @@ pub enum ConnectionState {
 
 /// 停止した理由。
 ///
-/// いずれも仕様が定める停止状態に対応する。復帰はprocessの再起動、または
+/// 復帰はprocessの再起動、または
 /// 運用者の明示的なsession resetによる（仕様の「Session IDが必要な理由」）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StopReason {
     /// `id`空間を使い切った（仕様の「Envelope」、`PROTO-TBD-003`）。
     IdSpaceExhausted,
-    /// 再接続の試行回数が上限に達した。
-    ReconnectExhausted,
     /// 再接続で直らないI/O error（権限、device不在など）。
     Fatal,
 }
@@ -85,8 +82,6 @@ pub struct SessionCounters {
     pub discarded_on_disconnect: u64,
     /// 切断を検知した回数。
     pub disconnects: u64,
-    /// 再接続を試みた回数。
-    pub reconnect_attempts: u64,
     /// timeoutした回数。
     pub timeouts: u64,
     /// 進捗が無く再試行になった回数。
@@ -170,7 +165,6 @@ pub struct Session {
     /// 停止した理由。停止していなければ`None`。
     stopped: Option<StopReason>,
     counters: SessionCounters,
-    reconnect_attempts: u32,
     read_buf: Vec<u8>,
 }
 
@@ -183,7 +177,7 @@ impl Session {
 
     /// 設定と`sid`からsessionを作る。
     ///
-    /// `sid`の生成方法と衝突許容確率は`PROTO-TBD-011`であり、**`serial`は決めない。**
+    /// `sid`の生成方法は仕様の「Session IDが必要な理由」が持ち、**`serial`は決めない。**
     /// 呼び出し側が選んだ値を受け取る。
     #[must_use]
     pub fn new(config: SerialConfig, sid: u32) -> Self {
@@ -208,7 +202,6 @@ impl Session {
             flush_pending: false,
             stopped: None,
             counters: SessionCounters::default(),
-            reconnect_attempts: 0,
             read_buf: vec![0_u8; Self::READ_CHUNK],
         }
     }
@@ -260,19 +253,12 @@ impl Session {
     ///
     /// **実deviceのopenは`serial`が行わない。**呼び出し側がtransportを用意し、
     /// ここでstateを揃える。
-    ///
-    /// **再接続の予算はここでresetしない。**openが成功しただけでは、相手が
-    /// 応答する証拠にならない。device nodeは列挙されるが応答しない状態がある。
-    /// ここでresetすると、
-    /// 「open成功 → 予算が戻る → すぐ切断 → 再試行」が延々と回り、
-    /// **[`ReconnectPolicy::max_attempts`](crate::serial::ReconnectPolicy::max_attempts)に永久に到達せず、backoffも初期値から
-    /// 伸びない。**予算が戻るのは[`Self::note_peer_responsive`]で相関ACKを記録したときである。
     pub fn note_connected(&mut self) {
         if self.stopped.is_some() {
             return;
         }
         self.link_connected = true;
-        // port再openとreconnectでは受信中の断片を捨てる（仕様の「Reconnect」）。
+        // portを開き直したときは受信中の断片を捨てる。
         // 途中まで読んだlineの続きが、新しい接続の先頭と繋がってはならない。
         self.receiver.reset();
     }
@@ -289,16 +275,6 @@ impl Session {
         }
     }
 
-    /// 相関が取れた相手のACKを確認したとき、再接続の予算を戻す。
-    ///
-    /// `pump_read`でbyteを読めただけでは戻さない。不正なbyteや無関係なframeでも
-    /// 予算が戻ると、UARTが開いたまま応答しない状態で再接続を無制限に繰り返す。
-    pub fn note_peer_responsive(&mut self) {
-        if self.link_connected {
-            self.reconnect_attempts = 0;
-        }
-    }
-
     /// 切断を記録する。
     fn note_disconnected(&mut self) {
         if self.link_connected {
@@ -306,8 +282,7 @@ impl Session {
         }
         self.link_connected = false;
         self.receiver.reset();
-        // 切断したlinkへはflushできない。保留を持ち越すと再接続後に
-        // 別のlinkへ対して意味のないflushを1回呼ぶことになる。
+        // 切断したlinkへはflushできない。
         self.flush_pending = false;
         self.counters.discarded_on_disconnect += self.outbox.clear();
     }
@@ -323,34 +298,6 @@ impl Session {
     /// `id`枯渇で停止していても、queueへ積んだmessageは書き切る。
     const fn can_pump(&self) -> bool {
         self.link_connected
-    }
-
-    /// 次の再接続まで待つ時間を返す。上限に達していれば`None`。
-    ///
-    /// `None`を返したときsessionは[`StopReason::ReconnectExhausted`]で停止する。
-    /// **上限後も自動試行を続けると、上限が実質的に無くなる。**
-    ///
-    /// 予算は[`Self::note_peer_responsive`]で相関ACKを確認した時点で戻る。
-    /// [`Self::note_connected`]では戻らない（理由は同methodのdocにある）。
-    pub fn begin_reconnect(&mut self) -> Option<Duration> {
-        if self.stopped.is_some() {
-            return None;
-        }
-        let policy = self.config.reconnect();
-        if self.reconnect_attempts >= policy.max_attempts() {
-            self.stop(StopReason::ReconnectExhausted);
-            return None;
-        }
-        let backoff = policy.backoff(self.reconnect_attempts);
-        self.reconnect_attempts += 1;
-        self.counters.reconnect_attempts += 1;
-        Some(backoff)
-    }
-
-    /// これまでの再接続試行回数。
-    #[must_use]
-    pub const fn reconnect_attempts(&self) -> u32 {
-        self.reconnect_attempts
     }
 
     /// messageを送信queueへ入れる。割り当てた`id`を返す。
@@ -392,9 +339,8 @@ impl Session {
     ///
     /// **判定は`stopped`と`link_connected`の両方を見る。`stopped`していない、
     /// またはlinkが繋がっているなら積む。`stopped`していて、かつlinkが
-    /// 繋がっていなければ積まない。**設計の理由はPull Request本文を参照
-    /// （このdocが持つのは契約だけであり、理由はcodeの変更に追随する必要が
-    /// 無いため別に置く）。
+    /// 繋がっていなければ積まない。**停止した後は再接続せず、pumpはlinkが繋がっている間だけ回るので、
+    /// 積んでも送られないためである。
     ///
     /// # Errors
     ///

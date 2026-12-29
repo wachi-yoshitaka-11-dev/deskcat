@@ -1,7 +1,7 @@
 //! 引数の解析。
 //!
-//! **必須の値は、すべて既定値を持たない。**device名は未確認であり、baudの正本は
-//! `PROTO-TBD-001`で、未確定である。起動の期限に対応するTBDの
+//! **必須の値は、すべて既定値を持たない。**device名は確定値ではなく、baudの正本は
+//! `docs/protocol/esp32-pi-protocol.md`の「Transport」である。起動の期限に対応するTBDの
 //! 登録は無く、値の根拠も無い（`ESP32`の起動時間は未測定）。
 //! **確認していない値を既定として固定しない。**足りなければ起動せず、終了1にする（[`CliError`]）。
 //! 値の暫定の置き場所は、`deploy/systemd/deskcatd.service`の1か所だけである。
@@ -23,14 +23,11 @@ pub const USAGE: &str = "usage: deskcatd --port <path> --baud <rate> \
 [--speech-min-interval-ms <ms> --speech-duration-ms <ms>] [--cloud-speech] [--no-companion] \
 [--probe-expression <name> --probe-interval-ms <ms>] [--verbose]\n\
 [Companionの試験用の上書き: --companion-rest-interval-ms <ms> --companion-sleep-at <HH:MM> \
---companion-wake-at <HH:MM> --companion-hot-on-c <v> --companion-hot-off-c <v> \
---companion-cold-on-c <v> --companion-cold-off-c <v> --companion-dry-on-pct <v> \
---companion-dry-off-pct <v> --companion-pressure-drop-on-hpa <v> \
---companion-pressure-drop-off-hpa <v>]\n\
+--companion-wake-at <HH:MM>]\n\
 \n\
 --port、--baud、--startup-deadline-ms は必須である。\
 既定値を持たせない。\n\
-device名は未確認であり、baudの正本は PROTO-TBD-001 である。\
+device名は確定値ではなく、baudの正本は docs/protocol/esp32-pi-protocol.md の「Transport」である。\
 起動の期限は、値の根拠が無い（ESP32の起動時間は未測定）。\n\
 \n\
 --probe-expression と --probe-interval-ms は実機確認用で、両方と --no-companion が要る。\
@@ -39,7 +36,6 @@ neutral は指定できない。運用では付けない。\n\
 \n\
 --companion-* は実機確認用で、指定した項目だけ Config::MVP を上書きする。指定が無ければ Config::MVP と同じである。\
 運用では付けない。--no-companion とは併用できない。\
-入る側と戻る側のしきい値の関係（hot/pressure は off < on、cold/dry は off > on）、\
 間隔が 0 でないこと、時刻が HH:MM（00:00..=23:59）であること、寝る時刻と起きる時刻が異なることを検査する。";
 
 /// 解析した引数。
@@ -125,29 +121,11 @@ struct CompanionOverrides {
     rest_interval_ms: Option<u64>,
     sleep_at: Option<LocalMinutes>,
     wake_at: Option<LocalMinutes>,
-    hot_on_c: Option<f32>,
-    hot_off_c: Option<f32>,
-    cold_on_c: Option<f32>,
-    cold_off_c: Option<f32>,
-    dry_on_pct: Option<f32>,
-    dry_off_pct: Option<f32>,
-    pressure_drop_on_hpa: Option<f32>,
-    pressure_drop_off_hpa: Option<f32>,
 }
 
 impl CompanionOverrides {
     fn any(&self) -> bool {
-        self.rest_interval_ms.is_some()
-            || self.sleep_at.is_some()
-            || self.wake_at.is_some()
-            || self.hot_on_c.is_some()
-            || self.hot_off_c.is_some()
-            || self.cold_on_c.is_some()
-            || self.cold_off_c.is_some()
-            || self.dry_on_pct.is_some()
-            || self.dry_off_pct.is_some()
-            || self.pressure_drop_on_hpa.is_some()
-            || self.pressure_drop_off_hpa.is_some()
+        self.rest_interval_ms.is_some() || self.sleep_at.is_some() || self.wake_at.is_some()
     }
 }
 
@@ -158,46 +136,15 @@ impl CompanionOverrides {
             "--companion-rest-interval-ms" => "--companion-rest-interval-ms",
             "--companion-sleep-at" => "--companion-sleep-at",
             "--companion-wake-at" => "--companion-wake-at",
-            "--companion-hot-on-c" => "--companion-hot-on-c",
-            "--companion-hot-off-c" => "--companion-hot-off-c",
-            "--companion-cold-on-c" => "--companion-cold-on-c",
-            "--companion-cold-off-c" => "--companion-cold-off-c",
-            "--companion-dry-on-pct" => "--companion-dry-on-pct",
-            "--companion-dry-off-pct" => "--companion-dry-off-pct",
-            "--companion-pressure-drop-on-hpa" => "--companion-pressure-drop-on-hpa",
-            "--companion-pressure-drop-off-hpa" => "--companion-pressure-drop-off-hpa",
             _ => return Ok(false),
         };
         let raw = value?;
         match name {
             "--companion-rest-interval-ms" => self.rest_interval_ms = Some(number(name, &raw)?),
             "--companion-sleep-at" => self.sleep_at = Some(clock(name, &raw)?),
-            "--companion-wake-at" => self.wake_at = Some(clock(name, &raw)?),
-            "--companion-hot-on-c" => self.hot_on_c = Some(finite(name, &raw)?),
-            "--companion-hot-off-c" => self.hot_off_c = Some(finite(name, &raw)?),
-            "--companion-cold-on-c" => self.cold_on_c = Some(finite(name, &raw)?),
-            "--companion-cold-off-c" => self.cold_off_c = Some(finite(name, &raw)?),
-            "--companion-dry-on-pct" => self.dry_on_pct = Some(finite(name, &raw)?),
-            "--companion-dry-off-pct" => self.dry_off_pct = Some(finite(name, &raw)?),
-            "--companion-pressure-drop-on-hpa" => {
-                self.pressure_drop_on_hpa = Some(finite(name, &raw)?);
-            }
-            _ => self.pressure_drop_off_hpa = Some(finite(name, &raw)?),
+            _ => self.wake_at = Some(clock(name, &raw)?),
         }
         Ok(true)
-    }
-}
-
-/// 有限の小数を読む。`NaN`と無限大は、比較が常に偽になるため受け付けない。
-fn finite(flag: &'static str, raw: &str) -> Result<f32, CliError> {
-    let v = number::<f32>(flag, raw)?;
-    if v.is_finite() {
-        Ok(v)
-    } else {
-        Err(CliError::Invalid {
-            flag,
-            reason: "有限の数でない".to_owned(),
-        })
     }
 }
 
@@ -221,16 +168,6 @@ fn clock(flag: &'static str, raw: &str) -> Result<LocalMinutes, CliError> {
 fn build_companion(o: &CompanionOverrides) -> Result<CompanionConfig, CliError> {
     let base = CompanionConfig::MVP;
     let config = CompanionConfig {
-        hot_on_c: o.hot_on_c.unwrap_or(base.hot_on_c),
-        hot_off_c: o.hot_off_c.unwrap_or(base.hot_off_c),
-        cold_on_c: o.cold_on_c.unwrap_or(base.cold_on_c),
-        cold_off_c: o.cold_off_c.unwrap_or(base.cold_off_c),
-        dry_on_pct: o.dry_on_pct.unwrap_or(base.dry_on_pct),
-        dry_off_pct: o.dry_off_pct.unwrap_or(base.dry_off_pct),
-        pressure_drop_on_hpa: o.pressure_drop_on_hpa.unwrap_or(base.pressure_drop_on_hpa),
-        pressure_drop_off_hpa: o
-            .pressure_drop_off_hpa
-            .unwrap_or(base.pressure_drop_off_hpa),
         rest_interval_ms: o.rest_interval_ms.unwrap_or(base.rest_interval_ms),
         sleep_at: o.sleep_at.unwrap_or(base.sleep_at),
         wake_at: o.wake_at.unwrap_or(base.wake_at),
@@ -242,30 +179,6 @@ fn build_companion(o: &CompanionOverrides) -> Result<CompanionConfig, CliError> 
     };
     if config.rest_interval_ms == 0 {
         return Err(bad("--companion-rest-interval-ms", "0は間隔にならない"));
-    }
-    if config.hot_off_c >= config.hot_on_c {
-        return Err(bad(
-            "--companion-hot-off-c",
-            "戻る側は入る側（hot-on-c）より低くする",
-        ));
-    }
-    if config.cold_off_c <= config.cold_on_c {
-        return Err(bad(
-            "--companion-cold-off-c",
-            "戻る側は入る側（cold-on-c）より高くする",
-        ));
-    }
-    if config.dry_off_pct <= config.dry_on_pct {
-        return Err(bad(
-            "--companion-dry-off-pct",
-            "戻る側は入る側（dry-on-pct）より高くする",
-        ));
-    }
-    if config.pressure_drop_off_hpa >= config.pressure_drop_on_hpa {
-        return Err(bad(
-            "--companion-pressure-drop-off-hpa",
-            "戻る側は入る側（pressure-drop-on-hpa）より小さくする",
-        ));
     }
     if config.sleep_at == config.wake_at {
         return Err(bad(
@@ -764,14 +677,6 @@ mod tests {
             "13:05",
             "--companion-wake-at",
             "13:30",
-            "--companion-hot-on-c",
-            "26.5",
-            "--companion-hot-off-c",
-            "25",
-            "--companion-pressure-drop-on-hpa",
-            "1",
-            "--companion-pressure-drop-off-hpa",
-            "0.5",
         ]) else {
             panic!("実行になる");
         };
@@ -782,10 +687,6 @@ mod tests {
                 rest_interval_ms: 60_000,
                 sleep_at: LocalMinutes::new(13, 5).expect("範囲内"),
                 wake_at: LocalMinutes::new(13, 30).expect("範囲内"),
-                hot_on_c: 26.5,
-                hot_off_c: 25.0,
-                pressure_drop_on_hpa: 1.0,
-                pressure_drop_off_hpa: 0.5,
                 ..mvp
             }
         );
@@ -793,7 +694,7 @@ mod tests {
 
     #[test]
     fn companion_overrides_reject_bad_values() {
-        let cases: [&[&str]; 17] = [
+        let cases: [&[&str]; 10] = [
             &["--companion-sleep-at", "7:05"],
             &["--companion-wake-at", "+7:00"],
             &["--companion-wake-at", "007:00"],
@@ -803,14 +704,7 @@ mod tests {
             &["--companion-wake-at", "7"],
             &["--companion-wake-at", "ab:cd"],
             &["--companion-sleep-at", "07:00"],
-            &["--companion-hot-on-c", "nan"],
-            &["--companion-hot-on-c", "inf"],
-            &["--companion-hot-on-c", "20"],
-            &["--companion-cold-off-c", "10"],
-            &["--companion-dry-off-pct", "30"],
-            &["--companion-pressure-drop-off-hpa", "4"],
             &["--companion-rest-interval-ms", "-1"],
-            &["--companion-hot-off-c", "hot"],
         ];
         for extra in cases {
             assert!(

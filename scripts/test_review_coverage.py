@@ -68,7 +68,7 @@ class UncoveredTests(unittest.TestCase):
         self.assertIsNone(rc.uncovered("h", "h", [], self.ANCESTOR))
 
     def test_a_dead_end_does_not_hide_another_path(self):
-        # m から b1 と b2 に分かれ、b2 だけが h へつながる（merge commit のある履歴）。
+        # m から b1 と b2 に分かれ、範囲は b2 からだけ h へ続く（merge commit のある履歴）。
         edges = {("m", "b1"), ("m", "b2"), ("b2", "h"), ("m", "h"), ("b1", "h")}
 
         def ancestor(a, b):
@@ -268,8 +268,8 @@ SESSION_ENV = ("CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
 def _hook(payload, cwd, raw=None, session_env=None):
     """記録の hook を、Claude Code と同じく UTF-8 の byte で入力して走らせる。
 
-    既定の文字コードを cp932 にする（Windows の既定）。前に `PYTHONIOENCODING=utf-8` で走らせて
-    いたため、hook が cp932 で読んで ASCII でない本文を落とすことを隠していた（2026-11-28）。
+    既定の文字コードを cp932 にする（Windows の既定）。`PYTHONIOENCODING=utf-8` で走らせると、
+    hook が cp932 で読んで ASCII でない本文を落としても、test で見つからない。
     `session_env` は、hook に見せる `SESSION_ENV` の値である（既定は、どれも無し）。
     """
     data = raw if raw is not None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -370,8 +370,8 @@ class ReviewRecordHookTests(unittest.TestCase):
     def test_background_session_denies_without_calling_git(self):
         """範囲の字句があれば、git を一度も呼ばずに止める。
 
-        前に判定を git の呼び出し（log の場所、SHA への直し、祖先の確かめ）の後へ置いたとき、
-        git が遅いと hook が時間切れになり、止め損ねる形になった。PATH に、呼ばれたら印を
+        判定を git の呼び出しの後へ置くと、
+        git が遅いときに hook が時間切れになり、止め損ねる。PATH に、呼ばれたら印を
         残して失敗する git だけを置いて走らせ、deny が出て、印が残らないことを見る。
         """
         with tempfile.TemporaryDirectory() as shim:
@@ -417,7 +417,7 @@ class ReviewRecordHookTests(unittest.TestCase):
     def test_background_session_does_not_stop_other_calls(self):
         """止めるのは subagent の中の `code-review` の前の hook だけである。
 
-        main の文脈の実行、ほかの skill、後の hook は、`cli` でも止めない（記録の規則は今までどおり）。
+        main の文脈の実行、ほかの skill、後の hook は、`cli` でも止めない（記録の規則は同じ）。
         """
         session_env = {"CLAUDE_CODE_ENTRYPOINT": "cli"}
         first = self.repo.shas[0]
@@ -458,7 +458,7 @@ class ReviewRecordHookTests(unittest.TestCase):
         self.assertEqual(rc.completed_ranges(rc.read_log(self.repo.log)), [(first, last)])
 
     def test_report_with_non_ascii_text_is_recorded(self):
-        # 2026-11-28 に完了の記録を落とした形：cp932 で読めない文字を含む報告の本文。
+        # cp932 で読めない文字を含む報告の本文。
         first, _, last = self.repo.shas
         self._skill("PreToolUse", f"{first[:7]}..HEAD")
         self._skill("PostToolUse", "x", response={
@@ -1001,9 +1001,10 @@ class ReviewCoverageMergeTests(unittest.TestCase):
             if "/files" in path:
                 return "\n".join(files)
             if "/comments" in path:
-                # 文字列は人のコメント、(type, 本文) の組はその type のコメントにする。
-                items = [{"user": {"type": "User"}, "body": c} if isinstance(c, str)
-                         else {"user": {"type": c[0]}, "body": c[1]} for c in comments]
+                # 文字列は所有者のコメント、組は (type, 本文, repository との関係) のコメントにする。
+                items = [{"user": {"type": kind}, "body": body, "author_association": relation}
+                         for kind, body, relation in (("User", c, "OWNER") if isinstance(c, str) else c
+                                                      for c in comments)]
                 return json.dumps([items])
             raise AssertionError(command)
 
@@ -1179,14 +1180,16 @@ class ReviewCoverageMergeTests(unittest.TestCase):
                         f"承認 {head.upper()}", f"     承認 {head}"):
             with self.subTest(comment=comment):
                 self.assertIsNone(self._merge(ranges, files, [comment]))
-        # 他の文があるもの、SHA が 40 桁でないもの、別の commit の SHA、bot のものは数えない。
+        # 他の文があるもの、SHA が 40 桁でないもの、別の commit の SHA、所有者のアカウントでないものは数えない。
         for comment in (f"承認をお願いします {head}", f"確認した。\n承認 {head}",
                         f"```\n承認 {head}\n```", f"承認 {head[:7]}", f"承認 {self.mid}",
-                        ("Bot", f"承認 {head}")):
+                        ("Bot", f"承認 {head}", "OWNER"),
+                        *(("User", f"承認 {head}", relation) for relation in (
+                            "NONE", "CONTRIBUTOR", "COLLABORATOR", "MEMBER", None))):
             with self.subTest(comment=comment):
                 self.assertDenied(self._merge(ranges, files, [comment]), "承認のコメント")
         # 想定と違う形の応答は、落ちずに止める。
-        self.assertDenied(self._merge(ranges, files, [("User", ["x"])]), "確認できなかった")
+        self.assertDenied(self._merge(ranges, files, [("User", ["x"], "OWNER")]), "確認できなかった")
 
     # log に足す、鎖に入りえない範囲の本数。終わりは手元に無い commit（別の clone や rebase の前）。
     STALE_RANGES = 300
@@ -1318,7 +1321,7 @@ class ReviewCoverageMergeTests(unittest.TestCase):
 
     def test_other_failures_do_not_mention_the_deadline(self):
         self._log((self.base, self.head))
-        output = self._merge([(self.base, self.head)], ["AGENTS.md"], [("User", ["x"])])
+        output = self._merge([(self.base, self.head)], ["AGENTS.md"], [("User", ["x"], "OWNER")])
         self.assertDenied(output, "確認できなかった")
         self.assertNotIn("期限", _reason(output))
 

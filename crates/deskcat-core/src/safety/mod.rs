@@ -37,7 +37,9 @@
 //! - `state and clamp-counter report`のcounter（[`LimiterCounters`]、[`ClampReport`]）
 //! - 同じcommandの再送や古いcommandでmotionを二重に始めない層（[`MotionDedup`]。現在sessionの`play_motion`で受けた最大の`id`を1つ持つ）
 //! - 受信後のsession・duplicate・catalog判定（[`MotionDispatch`]）
+//! - Piから受けたframeを受信の見張りと首へ伝える順序、`hello`のACKを首の停止まで待つこと（[`PiReceive`]）
 //! - 1回の動きの時間の上限とその後の休み（[`RunGate`]）、点の列（[`MotionPlan`]）、それらと画面に触れているかで動かし・止める判断（[`ServoRunner`]）
+//! - 異常で再起動した後はservoを動かさない判断（[`may_drive_after_reset`]）
 //!
 //! firmwareの`pi_link.rs`は[`MotionDispatch`]を通して`MotionDedup`を呼ぶ。
 //! `play_motion`の型は`crate::protocol`にあるが、受信と振り分けはfirmwareの`pi_link.rs`が行う。
@@ -104,6 +106,8 @@ pub mod limiter;
 pub mod limits;
 pub mod link;
 pub mod motion_plan;
+pub mod pi_receive;
+pub mod reset_gate;
 pub mod run_gate;
 pub mod servo_control;
 pub mod servo_mailbox;
@@ -128,7 +132,9 @@ pub use link::{
     LinkVerdict, LinkWatch, RX_GAP_BIN_UPPER_MS, RX_GAP_BINS, RxGapStats, fail_safe_on_loss,
 };
 pub use motion_plan::{MotionPlan, OutputTiming, Waypoint, check_command_delta, overshoot};
-pub use run_gate::{RunGate, RunLimits};
+pub use pi_receive::{HelloReceived, PiReceive, ServoSession};
+pub use reset_gate::may_drive_after_reset;
+pub use run_gate::{RunGate, RunLimits, is_run_shorter_than_link_loss};
 pub use servo_control::{
     HeldEvent, LinkLost, ServoControl, ServoCounts, ServoReport, SessionChange, ShareMailbox,
     TickFailed,

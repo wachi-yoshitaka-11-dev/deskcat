@@ -1,11 +1,11 @@
-//! Pi側の`sid`の作り方（`PROTO-TBD-011`のPi側）。
+//! Pi側の`sid`の作り方（仕様の「Session IDが必要な理由」のPi側）。
 //!
 //! processの起動ごとにOSの乱数（`/dev/urandom`の4 byte）から選ぶ。`sid`は`u32`であり、
 //! 仕様の「Envelope」は禁じる値を定めていない（0も正当な値である）。
 //!
-//! **衝突は完全には排除できない。**衝突したときの回復（hello自身が`stale_session`で拒否された
-//! 場合にprocessを再起動して選び直す）は[`crate::daemon`]が持つ。
-//!
+//! **衝突は完全には排除できない。**直前の1件の`sid`と重なれば、`hello`が`stale_session`で拒否され、
+//! processを再起動して選び直す（[`crate::daemon`]が持つ）。**今の`sid`と重なれば、検知しない。**
+//! 起きることと確率は、仕様の同じ節が持つ。
 
 use std::fs::File;
 use std::io::{self, Read};

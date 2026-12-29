@@ -5,7 +5,7 @@
 //! 同じfileで検証できるようにするためである。
 //!
 //! **各caseは複数の切り方で回す。**期待する結果はchunkの切り方に依存しない、というのが
-//! この群の中心的な不変条件である（受け入れ条件「任意位置で分割したmessageをparseできる」）。
+//! この群の中心的な不変条件である。
 
 use deskcat_core::protocol::{Cause, LineReceiver, Outcome, Rejection, limits};
 use serde::Deserialize;
@@ -27,7 +27,7 @@ struct FramingCase {
     name: String,
     #[allow(dead_code, reason = "fixtureの意図を人が読むためのfieldである")]
     note: String,
-    /// bodyの最大byte数。省略時は仕様の候補値を使う。
+    /// bodyの最大byte数。省略時は仕様の値を使う。
     capacity: Option<usize>,
     chunks: Vec<Chunk>,
     expect: Vec<ExpectedOutcome>,

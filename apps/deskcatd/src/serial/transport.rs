@@ -24,7 +24,7 @@ use std::io;
 ///   （[`crate::serial::device::SerialDevice`]がそうしている）。
 /// - 切断を[`IoDisposition::classify`]が`Disconnected`と読めるkindで返す。
 ///   下層のerrnoが`ErrorKind`へ写らない場合（Linuxの`EIO`等）、**実装側で移す。**
-///   移さないと`classify`の既定に従って`Fatal`になり、再接続の経路へ入らない。
+///   移さないと`classify`の既定に従って`Fatal`になり、sessionが停止する。
 /// - `write`は要求より少ないbyte数を返してよい。呼び出し側が進捗を管理する。
 pub trait Transport {
     /// `buf`へ読み込む。`Ok(0)`はEOF（切断）を表す。
@@ -53,7 +53,7 @@ pub trait Transport {
     /// # Errors
     ///
     /// [`Self::write`]と同じ。切断のerrnoの書き換えは**flushにも掛ける。**
-    /// hangup中のflushも切断であり、ここだけ`Fatal`にすると再接続の経路へ入らない。
+    /// hangup中のflushも切断であり、ここだけ`Fatal`にするとsessionが停止する。
     fn flush(&mut self) -> io::Result<()>;
 }
 
@@ -72,7 +72,7 @@ pub enum IoDisposition {
     ///
     /// 切断として扱わない。上位のACK timeout（`PROTO-TBD-004`）と混ぜない。
     TimedOut,
-    /// linkが切れた。再接続の対象である。
+    /// linkが切れた。
     Disconnected,
     /// 設定または権限の誤りであり、再接続では直らない。
     Fatal,

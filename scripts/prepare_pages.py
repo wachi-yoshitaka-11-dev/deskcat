@@ -32,7 +32,7 @@ PORTAL_FILES = ("_config.yml", "index.md", "404.md")
 #
 # `default.html`は必須である。`jekyll-default-layout`はfront matterを持たない
 # Markdownへ`page`が無ければ`default`を割り当てるため、これが欠けると`docs/`
-# 配下の約40 pageがlayoutなしで生成される。
+# 配下のpageがlayoutなしで生成される。
 LAYOUT_DIRECTORY = "_layouts"
 PORTAL_LAYOUTS = ("default.html", "home.html", "page.html")
 
@@ -107,8 +107,7 @@ FAVICON_ART_16 = (
     "...oooooooooo...",
 )
 
-# hashで固定しないtext asset。diff reviewと内容scanの対象であり、
-# 編集ごとにhashが変わるだけなのでmanifestへ記録しない。
+# hashで固定しないtext asset（docs/governance/published-asset-register.md の要件5）。
 TEXT_ASSET_EXTENSIONS = (".css", ".scss", ".svg", ".txt")
 
 
@@ -142,8 +141,7 @@ def is_unsafe_manifest_path(relative):
 def link_rejection(repository_relative, source, tracked_symlinks):
     """copyしてよいsourceかを判定し、駄目なら理由を返す。問題なければNone。
 
-    `.pages-src/`へfileを入れる経路は4つある（portal file、asset、root document、
-    `docs/`）。どの経路でも、symlinkとreparse pointは同じ理由で拒否する。
+    `.pages-src/`へfileを入れるどの経路でも、symlinkとreparse pointは同じ理由で拒否する。
     `os.path.isfile`はlinkを辿り、copyはtarget側の内容を書き出す。staging先は通常file
     になるため、stagingの最後にあるreparse point検査では捕まらない。binaryのSHA-256も
     辿った先から計算されて一致する。link 1本でrepository外の内容が公開できてしまう。

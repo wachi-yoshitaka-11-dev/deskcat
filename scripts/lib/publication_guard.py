@@ -20,6 +20,7 @@ MAX_LOCAL_ENTRIES = 256
 INPUT_LIMIT = 4 * 1024 * 1024
 CONFIG_FIELDS = ("names", "emails", "ssids", "identifiers")
 
+LINE_BREAK_RE = re.compile(r"\r\n|\r|\n")
 IP_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
 PRIVATE_NETWORKS = tuple(ipaddress.ip_network((address, prefix)) for address, prefix in (
     (0x0A000000, 8), (0xAC100000, 12), (0xC0A80000, 16)
@@ -141,7 +142,10 @@ def scan_text(text: str, config: Configuration) -> list[Finding]:
     if size > INPUT_LIMIT:
         raise ScanError("input is too large")
     findings = set()
-    for number, line in enumerate(text.splitlines(), 1):
+    # Check each line whole and in the parts that str.splitlines() makes of it.
+    lines = ((number, line) for number, whole in enumerate(LINE_BREAK_RE.split(text), 1)
+             for line in {whole, *whole.splitlines()})
+    for number, line in lines:
         for match in IP_RE.finditer(line):
             try:
                 address = ipaddress.ip_address(match.group())

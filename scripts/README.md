@@ -29,7 +29,7 @@ UTF-8のJSONで、次の4つの配列を持つ。実際の値はこのfileだけ
 
 commit前の自動検査は`.githooks/pre-commit`と`.githooks/commit-msg`が呼ぶ。
 **追跡されているだけではGit hookは動かない。**専用cloneでは
-`git config --local core.hooksPath .githooks`で有効にする。
+`git config --local core.hooksPath .githooks`で有効にする（Claude Codeの実行はhookが止めるので、下の`git -c`を使う）。
 複数worktreeが同じGit設定を共有する環境では、他のworktreeにも効くため、
 この設定を無断で変更しない。設定できない場合はcommit時に
 `git -c core.hooksPath=.githooks commit ...`を使い、両hookを起動する。
@@ -40,7 +40,7 @@ Claude Codeでは`.claude/settings.json`が`publication_guard_hook.py`を起動�
 `gh`の本文引数／読める本文file／API fieldを対象にするが、shell展開、対話editor、
 GitHub UI、MCP、その他のclientはhookから事前検査できない。これらの経路では、
 送信する本文をfileへ保存して手動commandを通す。Codexでも同じ手動commandを使う。
-本文を特定できない`gh`の投稿はhookが拒否する。
+本文を特定できない`gh`の投稿は、hookが拒否するか、人に聞く。送る文に個人の絶対pathの形（`lib/publish_guards.py`）があれば、hookが止める（手動commandは見ない）。
 
 文書用IPv4範囲は指定のプライベート範囲でないため許可する。プライベートIPv4の例示値を
 広く許可せず、文書ではplaceholderへ置き換える。メールは文書用domain、および
@@ -72,7 +72,7 @@ python3 scripts/prepare_pages.py
 python3 -m unittest discover --start-directory scripts --pattern "test_*.py" --verbose
 ```
 
-生成済みの`_site/`の検査は[GitHub Pages公開](../docs/runbooks/github-pages-publishing.md#ローカルで可能なcheck)が持つ。
+生成済みの`_site/`の検査は[`pages/README.md`](../pages/README.md#検査)が持つ。
 CIのPages buildの環境はlocalと一致しないので、**localの成功をCIの成功の根拠にしない。**
 
 ## 公開物のscan範囲
@@ -80,17 +80,11 @@ CIのPages buildの環境はlocalと一致しないので、**localの成功をC
 実際にGitHub Pagesへuploadされるartifactは`_site/`である。`.pages-src/`ではない。
 `validate_pages_output.py`のsummaryが、その内訳を毎回logへ残す。
 
-`UNSCANNED=`はsecret／個人pathの内容scanが効かない拡張子である。**binaryは内容scanに
-意味が無いため、意図して対象外にしている。** `favicon.ico`は`prepare_pages.py`が
-sourceのASCII art（`FAVICON_ART_32`／`FAVICON_ART_16`）から組み立てるため、
-内容はdiff reviewで読める。`.jpg`はmanifestがSHA-256で固定する。いずれも内容を
-別の手段で押さえている。
+`UNSCANNED=`はsecret／個人pathの内容scanが効かない拡張子である。**binaryは意図して対象外にしている**
+（理由は[公開asset register](../docs/governance/published-asset-register.md)）。
 
 `_site/`にも`.pages-src/`と同じ拡張子allowlistとsize上限を課す。Jekyllやpluginが
-将来別の拡張子を生成したときに、気付かないまま公開せず止めるために置いている。
-
-`TEXT_EXTENSIONS`へ`.xml`や`.json`を加えることは**しない**。`_site`にそれらは存在せず、
-存在しない拡張子へ備えるのは推測になる。`EXTENSIONS=`が変化したら、その時点で判断する。
+別の拡張子を生成しても、公開の前に止めるためである。
 
 ## scriptの規則
 

@@ -1,16 +1,31 @@
 // DeskCat 電源過渡の独立観測: Arduino Uno R3 側の連続streaming sketch
 //
 // 用途は `HW-TBD-034` 方式1（独立した外部観測）の実効sample rate測定である。
-// 正本は docs/hardware/power-budget.md の次の節であり、値も規則もここへ再掲しない。
-//   - `Sample rateとlog形式`
-//   - `手持ち候補に固有の制約: SRAMと取得方式`
+// 要件の正本は docs/hardware/power-budget.md の `Sample rateとlog形式` であり、ここへ再掲しない。
+// 記録係の値と制約の正本は、下の `記録係の値と制約` である（ほかの file はここを指す）。
 //
 // これは測定治具であって DeskCat firmware ではない。DeskCat の Protocol とは無関係であり、
 // このUSB serialは測定に専有する。
 //
 // 一次資料: ATmega48A/PA/88A/PA/168A/PA/328/P Data Sheet `DS40002061B`
+//   https://ww1.microchip.com/downloads/en/DeviceDoc/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf
 //   sha256 b9b9d83cda56a95d999ea8d54fe5a540748ae9020e5e7ae19b913d384ba9320e
-//   （sha256の記録は docs/hardware/hardware-bom.md の `MEAS-02` 行にある）
+// 回路図: https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf
+//   sha256 2c1041200352485393108e03c5117a07d4ea03954654485526c2c56cd01f7a42
+//
+// 記録係の値と制約（Arduino Uno R3、`ATMEGA328P-PU`）:
+//   - 取得の方式: SRAMが2 KBで、200 msのburstは収まらない。ArduinoのUSBはProtocolと無関係なので、連続で送る。
+//   - 既定の速さ: ADC clock 125 kHz。2 ch同時で1 chあたり4808.9 Sample/s（間隔 約208 µs）、取りこぼし0（`EXP-001`）。
+//   - 250 kHz: 1 chあたり9618.4 Sample/s。最大の分解能の条件（50〜200 kHz）の外なので、既定にしない。
+//     必要な帯域が決まったら選び直せる。
+//   - baud: 500000以上。115200は取りこぼす。
+//   - 基準電圧: 内蔵の基準の実値 `V_INT` は 1.1122 V、不確かさは**少なくとも** ±0.0033 V
+//     （`EXP-002`・`EXP-005`。AVCC 5.04 V、23.4 ℃）。別のAVCCへ持ち込まない。温度の依存は、資料に無い。
+//   - 換算: `V_INT = VBGの生ADC値 ÷ 1024 × AVCCの実測`。分母は1024。
+//   - 捨てる変換: 基準かchannelを切り替えた直後の変換を、余裕を持った数だけ捨てる。
+//   - `AVCC`（pin 20）を直接プローブするときは、隣がpin 19とpin 21であり、**プローブが滑れば短絡する。**
+// `EXP-xxx` は、消す前の版の記録である:
+//   https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
 //
 // compile（board 不要）と upload（<port> は `arduino-cli board list` で確かめる）:
 //   arduino-cli compile --fqbn arduino:avr:uno --warnings all hardware/measurement/arduino-transient-logger

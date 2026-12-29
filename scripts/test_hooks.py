@@ -11,6 +11,7 @@ hookを子processとして起動し、stdinへhookの入力JSONを渡して、**
 
 import atexit
 import contextlib
+import fnmatch
 import io
 import itertools
 import json
@@ -57,7 +58,10 @@ sys.path.insert(0, str(SCRIPTS_ROOT / "hooks"))
 
 import gh_metadata_guard as guard  # noqa: E402
 import coderabbit_gate  # noqa: E402
+import git_hook_bypass_guard  # noqa: E402
+import publication_guard_hook  # noqa: E402
 import top_checkout_guard  # noqa: E402
+import worktree_guard  # noqa: E402
 
 
 
@@ -81,7 +85,7 @@ def _template_sections(path):
 
 
 def _body_with_sections(headings):
-    """指定した見出しだけを持つ本文を作る。中身は節が空でなければ何でもよい。"""
+    """指定した見出しだけを持つ本文を作る。中身は何でもよい。"""
     return "\n".join(f"## {heading}\nx\n" for heading in headings)
 
 
@@ -122,9 +126,10 @@ if args[:2] == ["pr", "view"]:
     # 範囲を要さずに通る。ただし本文の範囲の欄は、つなぐものが無くても要るので、
     # 本文を指定しない fixture では、空の範囲の欄だけを持つ本文にする。
     # 記録の検査そのものは ReviewCoverageMergeTests が見る。
-    print(json.dumps({{"number": 7, "url": f"https://github.com/{{repo}}/pull/7",
+    print(json.dumps({{"number": 7, "url": f"https://{{fixture.get('host', 'github.com')}}/{{repo}}/pull/7",
                       "baseRefOid": fixture.get("base", here),
                       "headRefOid": fixture.get("head", here),
+                      "baseRefName": fixture.get("base_name"),
                       "body": fixture.get("body", "## 自己レビュー\\n<!-- review-ranges -->\\n"
                                                   "<!-- /review-ranges -->\\n")}}))
 elif args[:2] == ["issue", "view"]:
@@ -134,11 +139,13 @@ elif args[:2] == ["api", "graphql"]:
 elif args[0] == "api":
     path = [a for a in args[1:] if a.startswith("repos/")][0].replace(f"repos/{{repo}}/", "repos/o/r/", 1)
     if path.startswith("repos/o/r/pulls/7/files"):
-        print("\\n".join(fixture.get("files", ["README.md"])))
+        # 前の名前は、照会が求めたときだけ返す。
+        before = fixture.get("before", []) if "previous_filename" in args[-1] else []
+        print("\\n".join(fixture.get("files", ["README.md"]) + before))
     elif path.startswith("repos/o/r/issues/7/comments"):
         # 指定が無ければ、head の SHA を書いた承認のコメントが1件ある扱いにする。
         default = ["承認 " + fixture.get("head", here)]
-        print(json.dumps([[{{"user": {{"type": kind}}, "body": body}}
+        print(json.dumps([[{{"user": {{"type": kind}}, "author_association": "OWNER", "body": body}}
                            for kind, bodies in (("User", fixture.get("comments", default)),
                                                 ("Bot", fixture.get("bot_comments", [])))
                            for body in bodies]]))
@@ -151,7 +158,9 @@ elif args[0] == "api":
     elif "/check-runs" in path:
         time.sleep(fixture.get("sleep_commits", 0))
         sha = path.split("/commits/")[1].split("/")[0]
-        print(json.dumps({{"check_runs": fixture["commits"][sha].get("check_runs", [])}}))
+        # GitHub と同じく、`filter=all`が無ければ最新の1件だけを返す。fixture は新しい順に並べる。
+        runs = fixture["commits"][sha].get("check_runs", [])
+        print(json.dumps({{"check_runs": runs if "filter=all" in path else runs[:1]}}))
     elif "/statuses" in path:
         time.sleep(fixture.get("sleep_commits", 0))
         sha = path.split("/commits/")[1].split("/")[0]
@@ -217,6 +226,13 @@ class GhMetadataGuardTests(unittest.TestCase):
         code, output = _invoke(GH_GUARD, command)
         self.assertEqual(code, 0, command)
         self.assertIsNone(output, f"止めてしまった: {command}")
+
+    def assertMergeAsked(self, command):
+        """拒否せず、merge の確認の画面だけを出す（`MergePromptTests`）。"""
+        code, output = _invoke(GH_GUARD, command)
+        self.assertEqual(code, 0, command)
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask", command)
+        self.assertIn("Pull Request を merge する", _reason(output))
 
     def test_global_options_do_not_hide_the_subcommand(self):
         """**subcommandより前のglobal optionで検査が抜けない**。
@@ -362,8 +378,7 @@ class GhMetadataGuardTests(unittest.TestCase):
         """`--base`が無いPull Request作成を止める。
 
         **`gh`は省略時にrepositoryのdefault branchを使い、このrepositoryのdefaultは
-        `main`である。**2026-08-28にPR #250がbase `main`で作られ、baseの変更まで
-        1時間17分かかった。**機構は何も止めなかった。**
+        `main`である。**baseの書き忘れをここで止める。
         """
         for command in (
             "gh pr create --title t --project deskcat",
@@ -426,9 +441,7 @@ class GhMetadataGuardTests(unittest.TestCase):
 
         **何も作らない呼び出しである。**boardへのitem追加漏れは起きようがない。
         **ここを拒否すると、hookが要求しているoption名を`--help`で調べる手段そのものが
-        塞がる。**2026-08-28に`gh issue create --help`が実際に拒否され、
-        `gh help issue create`へ回避してoption一覧を確認した。
-        **規則を守るために要る情報を、規則が隠している状態だった。**
+        塞がる。規則を守るために要る情報を、規則が隠すことになる。**
         """
         for command in (
             "gh pr create --help",
@@ -444,8 +457,8 @@ class GhMetadataGuardTests(unittest.TestCase):
         """`gh pr merge --help`へsquash messageを要求しない。
 
         **helpの表示はmergeしない。**この検査でとりわけ効く。`--subject`と
-        `--body-file`の明示をCONTRIBUTINGが要求しているのに、**そのoption名を
-        `--help`で確認できなかった**（2026-08-28に実測。拒否された）。
+        `--body-file`の明示をCONTRIBUTINGが要求しているので、**拒否すると、そのoption名を
+        `--help`で確認できない。**
         """
         for command in (
             "gh pr merge --help",
@@ -469,7 +482,7 @@ class GhMetadataGuardTests(unittest.TestCase):
                 self.assertDenied(command, contains=reason)
 
     def test_help_as_an_option_value_does_not_skip_the_create_checks(self):
-        """値を取る option の直後の `--help`／`-h` で、作成の検査（1・2・4）が抜けない（#977）。"""
+        """値を取る option の直後の `--help`／`-h` で、作成の検査（1・2・4）が抜けない。"""
         for command in (
             "gh issue create --title --help",
             "gh pr create --title -h",
@@ -520,17 +533,17 @@ class GhMetadataGuardTests(unittest.TestCase):
         )
 
     def test_merge_message_without_trailers_is_allowed(self):
-        """messageの中身は見ない。trailerが無くても、`--subject`と本文があれば通す。"""
-        self.assertAllowed(f'gh pr merge 1 {PIN} --squash --subject s --body "本文だけ"')
-        self.assertAllowed(f'gh pr merge 1 {PIN} --subject s --body "本文だけ"')
-        self.assertAllowed(f'gh pr merge 1 {PIN} --rebase --subject s --body "本文だけ"')
+        """messageの中身は見ない。trailerが無くても、`--subject`と本文があれば`deny`しない。"""
+        self.assertMergeAsked(f'gh pr merge 1 {PIN} --squash --subject s --body "本文だけ"')
+        self.assertMergeAsked(f'gh pr merge 1 {PIN} --subject s --body "本文だけ"')
+        self.assertMergeAsked(f'gh pr merge 1 {PIN} --rebase --subject s --body "本文だけ"')
 
     def test_merge_strategy_allows_main_promotion(self):
-        """`--merge`（`main`昇格）も、`--subject`と本文があれば通す。"""
-        self.assertAllowed(
+        """`--merge`（`main`昇格）も、`--subject`と本文があれば`deny`しない。"""
+        self.assertMergeAsked(
             f'gh pr merge 383 {PIN} --merge --subject "s" --body "develop を main へ昇格する"'
         )
-        self.assertAllowed(f'gh pr merge 383 {PIN} -m --subject s --body "本文"')
+        self.assertMergeAsked(f'gh pr merge 383 {PIN} -m --subject s --body "本文"')
 
     def test_merge_strategy_still_requires_a_message(self):
         """**`--merge`でも、messageの指定そのものは省略できない。**
@@ -567,10 +580,10 @@ class GhMetadataGuardTests(unittest.TestCase):
                 f"gh pr merge 383 {PIN} -m --body-file {body}",
                 contains="`--subject`が無い",
             )
-            self.assertAllowed(
+            self.assertMergeAsked(
                 f'gh pr merge 383 {PIN} --merge --subject "s" --body-file {body}'
             )
-            self.assertAllowed(f"gh pr merge 383 {PIN} -m -t s -F {body}")
+            self.assertMergeAsked(f"gh pr merge 383 {PIN} -m -t s -F {body}")
 
     def test_squash_strategy_requires_subject_too(self):
         """**`--squash`も`--subject`が無ければ拒否する。**
@@ -593,7 +606,7 @@ class GhMetadataGuardTests(unittest.TestCase):
                 f"gh pr merge 1 {PIN} -s --body-file {body}",
                 contains="`--subject`が無い",
             )
-            self.assertAllowed(f"gh pr merge 1 {PIN} -s -t s --body-file {body}")
+            self.assertMergeAsked(f"gh pr merge 1 {PIN} -s -t s --body-file {body}")
 
     def test_subject_short_form_with_attached_value_is_denied(self):
         """**`-ts`（`-t`＋値の結合形）は、merge では止める**（判断：TL）。
@@ -636,11 +649,9 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertIsNone(output)
 
     def test_skip_environment_disables_the_body_section_check(self):
-        """決定3の節検査も`DESKCAT_SKIP_GH_GUARD`で無効化される。
+        """節検査も`DESKCAT_SKIP_GH_GUARD`で無効化される。
 
-        `main()`の先頭で全検査を一括して止める既存の仕組みに乗っているだけだが、
-        新設した検査が実際にその経路を通ることは別途確認する必要がある。
-        （通常なら節が欠けてdenyされる本文で確認する。）
+        通常なら節が欠けてdenyされる本文で確認する。
         """
         code, output = _invoke(
             GH_GUARD,
@@ -673,12 +684,12 @@ class GhMetadataGuardTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         decision = json.loads(result.stdout.decode("utf-8"))
         self.assertEqual(decision["hookSpecificOutput"]["permissionDecision"], "deny")
-        # shlex が読めない段は、gh かを判定できないので ask にする（#983）。
+        # gh の字があって shlex が読めない段は、止めて書き直させる。
         code, output = _invoke(GH_GUARD, 'gh pr create --title "閉じていない')
         self.assertEqual(code, 0)
-        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
-    # --- #852: `gh api`の書き込みかもしれない呼び出しは ask にする ---
+    # --- `gh api`の書き込みかもしれない呼び出しは ask にする ---
 
     def _decision(self, command, environment=None, script=GH_GUARD):
         code, output = _invoke(script, command, environment=environment)
@@ -686,7 +697,7 @@ class GhMetadataGuardTests(unittest.TestCase):
         return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
 
     def test_api_write_asks(self):
-        """**REST の書き込みと、GraphQL の mutation か本文を読めない形を ask にする**（#852）。"""
+        """**REST の書き込みと、GraphQL の mutation か本文を読めない形を ask にする。**"""
         for command in (
             "gh api -X PUT repos/o/r/pulls/7/merge",
             "gh api --method=PATCH repos/o/r/issues/7",
@@ -696,14 +707,11 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api repos/o/r/issues --field=title=x",
             "gh api repos/o/r/issues --input body.json",
             "gh api -X GET repos/o/r/issues --input=-",
-            "gh api -X GET -X POST repos/o/r/issues",
-            "gh -R o/r api -F a=b repos/o/r/issues",
             # 宛先は見分けない。`mutation`の字と`@`の値は、method の判定より前に見る。
             "gh api repos/o/r/issues -f title=x -q graphql",
             "gh api -f query='query { x }' graphql",
             "gh api -X GET graphql -f query='mutation { x }'",
             "gh api -X GET /graphql -F query=@q.graphql",
-            "gh api --method=GET graphql?x=1 -f query='mutation { x }'",
             "gh api -X GET repos/o/r/issues -F body=@-",
             # `api`の直後の`graphql`でも、`mutation`の字か`@`の値があれば ask。
             "gh api graphql -f query='mutation { x }'",
@@ -723,8 +731,8 @@ class GhMetadataGuardTests(unittest.TestCase):
                 self.assertEqual(
                     self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
 
-    def test_api_unreadable_args_ask(self):
-        """**hook が読み切れない引数は ask にする**（#852）。基準は coderabbit_gate と同じ。"""
+    def test_api_unreadable_calls_are_sent_back(self):
+        """**読み切れない引数か、`gh api`1つだけでない command は、画面を出さずに書き直させる**。"""
         for command in (
             "gh api repos/o/r/issues/7 $M",
             "gh api repos/o/r/issues/7 -X \"$M\"",
@@ -738,21 +746,112 @@ class GhMetadataGuardTests(unittest.TestCase):
             "gh api graphql -f query=\"mut\\\nation { x }\"",
             "gh api repos/o/r/issues -X GET \"--met\\\nhod=POST\"",
             "gh api graphql -f query='query($n: Int!) { x(n: $n) }' -F n=1",
-        ):
-            with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
-
-    def test_api_hidden_behind_misplaced_option_asks(self):
-        """**`api`が読めない option の陰にある形も ask にする**（#852）。"""
-        for command in (
+            "gh api -X GET -X POST repos/o/r/issues",
+            "gh -R o/r api -F a=b repos/o/r/issues",
+            "gh api --method=GET graphql?x=1 -f query='mutation { x }'",
+            # `api`が読めない option の陰にある。
             "gh --method POST api repos/o/r/issues",
             "gh -Ro/r api repos/o/r/issues",
+            # 読むだけでも書き込みでも、後ろの別の command や redirect の語を取り違える。
+            "gh api graphql -f query='query { x }'; date -u; echo x",
+            "gh api rate_limit --jq .rate; ps -eo args | grep x",
+            "gh api repos/o/r/issues/7 --jq '\"\\(.id)\"' > /tmp/x.txt; grep -nE x /tmp/x.txt",
+            "gh api repos/o/r/issues/7 --jq .id 2>/dev/null; gh api graphql -f query='query { x }' 2>/dev/null",
+            "gh api -X DELETE repos/o/r/issues/comments/7; date",
+            # 引用の外の字と、値の中の字で読めない。
+            "gh api -X POST repos/o/r/issues/7/labels -f labels[]=bug",
+            "gh api -X DELETE repos/o/r/x?y=1",
+            "gh api -X PATCH repos/o/r/issues/7 -f title='cost $5'",
+            f"gh api graphql -f query={json.dumps(self.RESOLVE)}",
+            "gh api -X PATCH repos/o/r/issues/7 \\\n -f title=x",
+            "cat > /tmp/x.md <<'EOF'\nx\nEOF\ngh api -X 2>&1 | head -2",
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertEqual(_reason(output), guard.API_SPLIT_REASON)
+                self.assertEqual(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+        # 分けて打ち直せば、読むだけの物は通り、書き込みは確認の画面に出る。書き直しようの無い形も、画面のまま。
+        for command, expected in (
+            ("gh api graphql -f query='query { x }'", None),
+            ("gh api rate_limit --jq .rate", None),
+            ("gh api repos/o/r/issues/7 --jq '\"\\(.id)\"'", None),
+            ("gh api -X DELETE repos/o/r/issues/comments/7", "ask"),
+            ("gh api graphql -f query='mutation { minimizeComment(input: {}) { x } }'", "ask"),
+            ("gh api -X PUT repos/o/r/pulls/7/merge", "ask"),
+            ("gh api -X PATCH repos/o/r/issues/7 -H 'X: y' -f title=x", "ask"),
+            ("gh api -X GET search/issues -f q=mutation", "ask"),
+            # 文のとおりに書き直した形。
+            ("gh api graphql -f query='query { x(n: 1) }'", None),
+            ("gh api 'repos/o/r/issues?per_page=100' --jq '.[].id'", None),
+            (f"{self.REPO_API}/issues/comments/12 -X PATCH -F body=@/tmp/b.md", None),
+            ("gh api -X PATCH repos/o/r/issues/7 -f title=x", "ask"),
+            ("gh api -X POST repos/o/r/issues/7/labels -f 'labels[]=bug'", "ask"),
+            ("gh api -X DELETE 'repos/o/r/x?y=1'", "ask"),
+            ("gh api -X PATCH repos/o/r/issues/7 -f state=closed -F title=@/tmp/t.md", "ask"),
+            (f"gh api graphql -f query='{self.RESOLVE}'", None),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), expected)
+
+    def test_api_write_reason_says_what_is_written(self):
+        """**書き込みと分かる形は何に何を書き込むかを言い切り、ほかは読み解けなかったと書く**。"""
+        for command, words in (
+            ("gh api repos/o/r/issues/7 -X PATCH -f title=secretvalue -F body=@/tmp/b.md",
+             ("`repos/o/r/issues/7`に、`PATCH`で書き込む", "送る物：`title`、`body`）")),
+            ("gh api -X DELETE repos/o/r/issues/comments/7", ("に、`DELETE`で書き込む（送る物：なし）",)),
+            ("gh api repos/o/r/issues -f title=x", ("`repos/o/r/issues`に、`POST`で書き込む",)),
+            ("gh api repos/o/r/issues --input b.json", ("`POST`で書き込む（送る物：`--input`の中身）",)),
+            ("gh api graphql -f query='mutation { closeIssue(input: {}) { x } }'",
+             ("GraphQL の mutation で GitHub に書き込む（最初の操作は`closeIssue`。",)),
+            ("gh api -X POST 'repos/o/r/dispatches?a=secretvalue'",
+             ("`repos/o/r/dispatches`に、`POST`で書き込む（送る物：宛先の`?`の後ろ）",)),
+        ):
+            with self.subTest(command=command):
+                reason = _reason(_invoke(GH_GUARD, command)[1])
+                for word in words:
+                    self.assertIn(word, reason)
+                self.assertNotIn("読み解けなかったので止めた", reason)
+                self.assertNotIn("secretvalue", reason)
+        for command in (
+            "gh api graphql -F query=@q.graphql",
+            "gh api graphql -f query='query { x(mutation: 1) }'",
+            "gh api /graphql -f query='query { x }'",
+            "gh api -XPATCH repos/o/r/issues/7",
+            "gh api repos/o/r/issues -t -X GET -f title=x",
+            "gh api -X GET repos/o/r/issues -F body=@-",
+            "gh api repos/o/r/issues/7 -X \"$M\"",
+            "gh --method POST api repos/o/r/issues",
+            # ほかの command があれば、別の option や2つ目の書き込みを取り違えるので言い切らない。
+            "gh api repos/o/r/issues/7 -X PATCH -f title=x; gh api -X DELETE repos/o/r/git/refs/heads/y",
+            "gh api repos/o/r/issues/7 --jq .body > \"$F\"; git commit -F \"$F\"",
+            "gh api repos/o/r/pulls/7 -q .a& gh api repos/o/r/x -X DELETE",
+            "gh api repos/o/r/issues/$N -X PATCH -f title=x",
+            "gh api repos/o/r/issues/7 -X PATCH -f secretvalue",
+            "gh api repos/o/r/issues/7 -X PATCH -f title=x --hostname example.com",
+            "gh api graphql -f query='mutation #{ addStar\n{ deleteRef(input: {}) { x } }'",
+            "gh api graphql -f query='mutation A { addStar } mutation B { deleteRef }' -f operationName=B",
+            "gh api graphql -f query='mutation { addStar }' -f query='{ x }'",
+            "gh api graphql -f query='mutation { addStar(input: {}) { x } }' --input /tmp/x.json",
+            "gh api graphql -f query='mutation { addStar,:deleteRef(input: {}) { x } }'",
+            "gh api graphql -f query='mutation @a(b: \"{ addStar(\") { deleteRef(input: {}) { x } }'",
+            "gh api -X DELETE repos/o/r/git/refs/heads/graphql -f query='mutation { addStar(input: {}) { x } }'",
+            "gh api https://example.com/graphql -f query='mutation { addStar(input: {}) { x } }'",
+            "gh api https://secretvalue@example.com/x -X PATCH",
+            "gh api repos/o/r/issues/7 -X POST -H 'X-HTTP-Method-Override: DELETE'",
+            "gh api repos/o/r/issues/7 repos/o/r/issues/8 -X PATCH",
+            "gh api repos/o/r/issues/7 -f title=x -X",
+            "gh api repos/o/r/issues/7 -X PATCH -f title=x -f",
+        ):
+            with self.subTest(command=command):
+                reason = _reason(_invoke(GH_GUARD, command, environment={"DESKCAT_SKIP_GH_GUARD": "1"})[1])
+                self.assertNotIn("secretvalue", reason)
+                self.assertIn("読み解けなかったので止めた", reason)
+                self.assertNotIn("で書き込む", reason)
 
     def test_api_read_is_allowed(self):
-        """書き込みでないと読める`gh api`は通す（#852）。"""
+        """書き込みでないと読める`gh api`は通す。"""
         for command in (
             "gh api repos/o/r/pulls/7",
             "gh api --paginate repos/o/r/pulls/7/files --jq '.[].filename'",
@@ -770,11 +869,155 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
 
+    def test_mutations_with_a_silent_form_are_rewritten(self):
+        """**確認の出ない同じ操作がある mutation は、書き直し方を返して止める**。書き直した形は通す。"""
+        edit = 'updateProjectV2ItemFieldValue(input: {projectId: "P", itemId: "I", fieldId: "F"}) { x }'
+        add = 'addProjectV2ItemById(input:{projectId:"P",contentId:"C"}){item{id}}'
+        resolve = 'resolveReviewThread(input: {threadId: "PRRT_kwDOTg9Ros5xY"}) { thread { isResolved } }'
+        merge, delete = 'mergePullRequest(input: {}) { x }', 'deleteIssue(input: {}) { x }'
+        for body, word in (
+            (edit, "gh project item-edit"), (add, "gh project item-add"), (f"a: {edit} b: {add}", "gh project item-edit"),
+            (f"a: {resolve} b: {resolve}", "1つずつ"), (f"a:{resolve}\nb:{resolve}\nc:{resolve}", "1つずつ"),
+        ):
+            for command in (f"gh api graphql -f query='mutation {{ {body} }}'",
+                            f"gh api graphql -F query='mutation($p: ID!) {{ {body} }}' -f p=x --jq .data",
+                            f"git status; gh api graphql -f query='mutation {{ {body} }}' | cat"):
+                with self.subTest(command=command):
+                    code, output = _invoke(GH_GUARD, command)
+                    self.assertEqual(code, 0)
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                    self.assertIn(word, _reason(output))
+                    self.assertEqual(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
+        # ほかの操作が混ざれば、確認のまま。1つだけの解決で決めた形から外れた物も、確認のまま。
+        for body in (merge, delete, f"a: {edit} b: {merge}", f"a: {merge} b: {add}", f"a: {resolve} b: {merge}",
+                     f"a: {resolve} b: {resolve} c: {delete}", f"a: {edit} b: {resolve}", f"a: {resolve}",
+                     'minimizeComment(input: {}) { x }', 'deleteProjectV2Item(input: {}) { x }',
+                     # 数え落としうる書き方で混ざった操作と、`Status`を`Done`にする値。
+                     f"a: {edit} b: mergePullRequest(,input: {{}}) {{ x }}", f"a: {edit} b: deleteIssue,(input,: {{}}) {{ x }}",
+                     f"a: {edit} b: deleteIssue(#\ninput: {{}}) {{ x }}",
+                     edit.replace('"F"', f'"F", value: {{singleSelectOptionId: "{guard.STATUS_DONE_OPTION_ID}"}}')):
+            with self.subTest(body=body):
+                self.assertEqual(self._decision(f"gh api graphql -f query='mutation {{ {body} }}'"), "ask")
+        for command in (
+            f"gh api graphql -f query='mutation {{ {edit} }}' -f o={guard.STATUS_DONE_OPTION_ID}",
+            f"gh api graphql -f query='mutation {{ {edit} }}' -f query='mutation {{ {delete} }}'",
+            # GraphQL でない書き込みの本文と、query でない欄に、同じ字がある。
+            f"gh api repos/o/r/issues/7/comments -f body='mutation {{ {edit} }}'",
+            f"gh api repos/o/r/issues/7/comments -f body='mutation {{ a: {resolve} b: {resolve} }}'",
+            f"gh api graphql -f query='mutation {{ {delete} }}' -f x='mutation {{ {edit} }}'",
+            # 読むだけの query の、探す字の中にある。
+            "gh api graphql -f query='query { search(type: ISSUE, first: 1, query: "
+            "\"mutation addProjectV2ItemById(input:\") { issueCount } }'",
+            "gh api graphql -f query='{ search(type: ISSUE, first: 1, query: "
+            "\"mutation a: resolveReviewThread(input: b: resolveReviewThread(input:\") { issueCount } }'",
+            # 案内の option に無い値。
+            "gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {itemId: \"I\", "
+            "value: {iterationId: \"T\"}}) { x } }'",
+            # 送る本文が`--input`にもある。
+            f"gh api graphql -f query='mutation {{ {edit} }}' --input /tmp/q.json",
+            f"gh api graphql --input=/tmp/q.json -f query='mutation {{ a: {resolve} b: {resolve} }}'",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), "ask")
+        for text in ("a" * 100_000, "あ" * 100_000, "a" * 50_000 + " " * 50_000, "a(" + "," * 100_000, "a " * 50_000):
+            with self.subTest(text=text[:3]):
+                start = time.monotonic()
+                self.assertIsNone(guard._api_rewrite_reason(["api", "graphql", "-f", f"query=mutation {{ {text} }}"]))
+                self.assertLess(time.monotonic() - start, 5)
+        for command in (
+            f"gh api graphql -f query='mutation {{ {resolve} }}'",
+            "gh project item-edit --id I --project-id P --field-id F --date 2026-12-26",
+            "gh project item-add 5 --owner o --url https://github.com/o/r/issues/7",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command))
+        self.assertIn("PRRT_kwDOTg9Ros", guard.API_RESOLVE_REASON)
+        self.assertIn("「Merge前の確認」）は、画面が出なくても同じ", guard.API_RESOLVE_REASON)
+
+    def test_done_by_graphql_says_the_criteria_are_not_checked(self):
+        """**board の`Status`を`Done`にする GraphQL の画面には、受け入れ条件を見ていないと書く**。"""
+        for value, option, said in (
+            (f'"{guard.STATUS_DONE_OPTION_ID}"', "", True), ('"x"', f" -f o={guard.STATUS_DONE_OPTION_ID}", True),
+            ('"47fc9ee4"', " -X POST", False),
+        ):
+            command = ("gh api graphql -f query='mutation { updateProjectV2ItemFieldValue(input: {itemId: \"I\", "
+                       f"value: {{singleSelectOptionId: {value}}}}}) {{ x }} }}'{option}")
+            with self.subTest(command=command):
+                output = _invoke(GH_GUARD, command)[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask" if said else "deny")
+                self.assertEqual("受け入れ条件が済んでいるかは、この検査では見ていない" in _reason(output), said)
+
+    def test_merge_field_reads_are_rewritten(self):
+        """**読む field の名前だけに`merge`の字がある読み取りは、`gh pr view`へ書き直させる**。"""
+        for command in (
+            "gh api graphql -f query='{ x(number: 1) { headRefOid mergeStateStatus } }' --jq '.data.x.mergeStateStatus'",
+            "gh api graphql -f query='{ x { mergeCommit { oid } mergedAt } }'",
+            "gh api repos/o/r/pulls/7 --jq '{mergeable,mergeable_state}'",
+            "gh api repos/o/r/pulls/7 --jq '{ title, mergeable, state: .mergeable_state }'",
+            "gh api repos/o/r/pulls/7 --jq=.merged_at",
+            "gh api repos/o/r/pulls/7 --jq '.data | \"\\(.a.mergeable) \\(.merged_at)\", .mergeable'",
+            "gh api graphql --raw-field=query='{ x { mergeable } }'",
+            "gh api repos/o/r/pulls/7 --jq '[.merge_commit_sha,.merged_at]|@tsv'",
+            "gh -R o/r api repos/o/r/pulls/7 -q .merged_at",
+            "git status; gh api repos/o/r/pulls/7 -q .merged_at",
+            "gh api repos/o/r/pulls/7 --jq .title; gh api repos/o/r/pulls/7 -q .merged_at; echo merge",
+            "gh api repos/o/r/pulls/7 -q .merged_at|cat",
+        ):
+            with self.subTest(command=command):
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("gh pr view <N> --json", _reason(output))
+                self.assertIsNone(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}))
+
+    def test_other_merge_words_are_left_to_the_settings(self):
+        """**`merge`の字がほかに残れば deny せず、設定の ask に任せる**。書き込みは8の ask のまま。"""
+        for command, expected in (
+            # merge する形
+            ("gh api -X PUT repos/o/r/pulls/5/merge", "ask"),
+            ("gh api repos/o/r/pulls/5/\"merge\" -X PUT", "ask"),
+            ("gh api repos/o/r/merges -f base=a", "ask"),
+            ("gh api graphql -f query='mutation { mergePullRequest(input: {}) { x } }'", "ask"),
+            ("gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'", "ask"),
+            ("gh api graphql -f query='mutation { mergeBranch(input: {}) { x } }'", "ask"),
+            ("gh api graphql -F query=@merge.graphql", "ask"),
+            ("gh -R o/r api repos/o/r/pulls/5/merge -X PUT", "deny"),
+            # 読む field の名前と混ざった形
+            ("gh api -X PUT repos/o/r/pulls/5/merge --jq .merged", "ask"),
+            ("gh api graphql -f query='mutation { mergePullRequest(input: {}) { mergeCommit { oid } } }'", "ask"),
+            ("gh api graphql -f query='mutation { mergeBranch(input: {}) { mergeCommit { oid } } }'", "ask"),
+            ("gh api graphql -f query='mutation { x { merged } }'", "ask"),
+            ("gh api graphql -f query='{ x { mergePullRequest mergeStateStatus } }'", None),
+            ("gh api repos/o/r/pulls/5/merge --jq .merged", None),
+            ("gh api repos/o/r/pulls/5 --jq '\"merge=\\(.mergeable)\"'", None),
+            ("gh api repos/o/r --jq '{allow_auto_merge,delete_branch_on_merge}'", None),
+            # `merge`の字が無い（後ろの別の command にはある）
+            ("gh api repos/o/r/pulls/5 --jq .title; gh pr view 5 --json mergedAt", None),
+            ("gh api repos/o/r/pulls/5 --jq .title;gh pr view 5 --json mergedAt", None),
+            ("gh api repos/o/r/pulls/5 --jq .title&& gh pr view 5 --json mergedAt", None),
+            ("gh api repos/o/r/pulls/5 --jq .title| grep mergedAt", None),
+            # 名前が、読む field の位置に無い
+            ("gh api 'search/code?q=mergeStateStatus+repo:o/r'", None),
+            ("gh api repos/o/r/issues/7/comments --jq '.[] | select(.body | test(\"mergeable\"))'", None),
+            ("gh api repos/o/r/issues/7/comments --jq '.[] | select(.body | test(\"clean, mergeable\"))'", None),
+            ("gh api repos/o/r/issues/7/comments --jq '\"\\(.a)\", (.b | test(\"x,mergeable .mergeable\"))'", None),
+            ("gh api graphql -f query='{ search(query: \"\\\"mergeable\\\" in:title\") { issueCount } }'", None),
+            ("gh api repos/o/r/pulls/7 --jq .title > merged_at.txt", None),
+            ("gh api graphql -f query='{ search(query: \"mergeable\") { issueCount } }'", None),
+            ("gh api -X GET search/code -f query=mergeable", None),
+            # `merged`は値にもなる
+            ("gh api repos/o/r/pulls/5 -q .merged", None),
+            ("gh api 'repos/o/r/issues?labels=merged'", None),
+            ("gh api graphql -f query='{ x(states: OPEN) { headRefOid } }'", None),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), expected)
+
     REPO_API = "gh api repos/" + guard.REPOSITORY
     RESOLVE = 'mutation{resolveReviewThread(input:{threadId:"PRRT_kwDOTg9Ros5xY"}){thread{isResolved}}}'
 
     def test_comment_rewrite_and_thread_reply_are_allowed(self):
-        """**この repository のコメントの書き直しと、review thread への返信・解決だけは、確認なしで通す**（#977）。"""
+        """**この repository のコメントの書き直しと、review thread への返信・解決だけは、確認なしで通す**。"""
         patch, post = f"{self.REPO_API}/issues/comments/12", f"{self.REPO_API}/pulls/7/comments/12/replies"
         for command in (
             f"{patch} -X PATCH -f body=x",
@@ -795,8 +1038,8 @@ class GhMetadataGuardTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIsNone(self._decision(command))
 
-    def test_other_forms_of_comment_writes_still_ask(self):
-        """決めた形から1つでも外れれば、確認のまま（#977）。"""
+    def test_other_forms_of_comment_writes_do_not_pass(self):
+        """決めた形から1つでも外れれば、確認の画面か、書き直し。"""
         patch, post = f"{self.REPO_API}/issues/comments/12", f"{self.REPO_API}/pulls/7/comments/12/replies"
         for command in (
             # 宛先
@@ -877,10 +1120,13 @@ class GhMetadataGuardTests(unittest.TestCase):
             f"for i in 1 2; do {patch} -X PATCH -f body=x; done",
         ):
             with self.subTest(command=command):
-                self.assertEqual(self._decision(command), "ask")
+                output = _invoke(GH_GUARD, command)[1]
+                if output["hookSpecificOutput"]["permissionDecision"] == "deny":
+                    self.assertEqual(_reason(output), guard.API_SPLIT_REASON)
+                self.assertEqual(self._decision(command, environment={"DESKCAT_SKIP_GH_GUARD": "1"}), "ask")
 
     def test_allowed_comment_writes_are_still_scanned(self):
-        """確認なしの形にも、秘密の走査と CodeRabbit への依頼の検査は掛かる（#977）。"""
+        """確認なしの形にも、秘密の走査と CodeRabbit への依頼の検査は掛かる。"""
         patch = f"{self.REPO_API}/issues/comments/12 -X PATCH"
         token = "token" + ": " + "x" * 12
         with tempfile.TemporaryDirectory() as directory:
@@ -896,11 +1142,11 @@ class GhMetadataGuardTests(unittest.TestCase):
                     self.assertEqual(self._decision(f"{patch} {option}", script=script), expected)
 
     def test_api_ask_does_not_weaken_a_later_deny(self):
-        """**`gh api`の ask を先に返さない。**同じ command の deny を ask へ弱めない（#852）。"""
+        """**`gh api`の ask を先に返さない。**同じ command の deny を ask へ弱めない。"""
         self.assertEqual(self._decision("gh api -X PUT repos/o/r/x && gh pr merge 7"), "deny")
 
     def test_api_asks_when_coderabbit_gate_cannot_be_read(self):
-        """**coderabbit_gate が無いか壊れていれば、`gh api`を ask にする。**黙って通さない（#852）。
+        """**coderabbit_gate が無いか壊れていれば、`gh api`を ask にする。**黙って通さない。
 
         読む`gh api`でも ask になる。`gh api`を含まない command は、coderabbit_gate を読まずに検査する。
         """
@@ -920,7 +1166,7 @@ class GhMetadataGuardTests(unittest.TestCase):
                     self._decision("gh api repos/o/r/pulls/7", script=guard_copy), "ask")
                 self.assertIsNone(self._decision("gh pr view 7", script=guard_copy))
 
-    # --- 決定3: `--body`系の本文がtemplateの節を欠いていないかの検査 ---
+    # --- `--body`系の本文がtemplateの節を欠いていないかの検査 ---
 
     def test_body_option_absent_is_not_checked(self):
         """`--body`系が無い呼び出しは節検査の対象外である。
@@ -981,8 +1227,7 @@ class GhMetadataGuardTests(unittest.TestCase):
     def test_undeterminable_template_is_denied(self):
         """`--template`も対応する`type:*` labelも無いIssue本文は、素通りさせない。
 
-        **fail-openを選ばない。**存在検査ではなく内容検査へ変えた理由そのものが、
-        「決められないなら安全側で止める」である。素通りは選択肢に無い。
+        **fail-openを選ばない。**決められないなら安全側で止める。
         """
         self.assertDenied(
             'gh issue create --title t --project deskcat --body "## 背景\nx\n"',
@@ -1020,7 +1265,7 @@ class GhMetadataGuardTests(unittest.TestCase):
         )
 
     def test_relative_body_file_asks_when_the_directory_changes(self):
-        """作業 directory を移る語と相対 path の本文 file が同じ command にあれば、ask にする（#977）。"""
+        """作業 directory を移る語と相対 path の本文 file が同じ command にあれば、ask にする。"""
         template = ".github/pull_request_template.md"
         create = "gh pr create --title t --project deskcat --base develop "
         for command in (
@@ -1062,13 +1307,20 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
 
     MERGE = f"gh pr merge 7 {PIN} --squash --subject s --body-file {{body}}"
     DONE = {"name": "CodeRabbit", "status": "completed", "conclusion": "success",
-            "output": {"title": "Finished", "summary": "Result: Success - Review completed"}}
+            "output": {"title": "Finished", "summary": "Result: Success - Review completed\n"
+                       "CodeRabbit Review: [Open](https://app.coderabbit.ai/change-stack/o/r/pull/7?scope=x)"}}
     SKIPPED = {"name": "CodeRabbit", "status": "completed", "conclusion": "skipped",
                "output": {"title": "Review skipped", "summary": "Result: Skipped - Review skipped"}}
     LIMITED = {"name": "CodeRabbit", "status": "completed", "conclusion": "success",
                "output": {"title": "Review rate limited", "summary": "Rate limited"}}
     PENDING = {"name": "CodeRabbit", "status": "in_progress", "conclusion": None,
                "output": {"title": "Review in progress", "summary": ""}}
+    @staticmethod
+    def numbered(run, link):
+        """check-runのsummaryのlinkを`link`にした写しを返す。空ならlinkを持たない。"""
+        summary = run["output"]["summary"].split("\n")[0]
+        return {**run, "output": {**run["output"], "summary": f"{summary}\n{link}"}}
+
     # CodeRabbit の検査だけが出す、確認できないときの理由の文（範囲の検査とは区別できる）。
     UNVERIFIABLE = "CodeRabbitのreviewを要する変更かを確認できなかった"
 
@@ -1094,13 +1346,24 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             self.assertIn(text, _reason(output))
 
     def assertAllowed(self, fixture, **kwargs):
+        """拒否しないことを見る。merge の確認の画面（`MergePromptTests`）は出てよい。"""
         code, output = self._run(fixture, **kwargs)
         self.assertEqual(code, 0)
-        self.assertIsNone(output, f"止めてしまった: {output}")
+        if output is not None:
+            self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask", output)
+            self.assertIn("Pull Request を merge する", _reason(output))
 
     def _pr(self, files, **commits):
         return {"files": files, "commits": {
             sha: {"check_runs": runs} for sha, runs in commits.items()}}
+
+    def test_changed_files_are_read_the_same_way_in_both_checks(self):
+        fixture = {**self._pr(["docs/a.md"], a=[self.SKIPPED]), "before": ["AGENTS.md"]}
+        self.assertDenied(fixture, "reviewが完走していない", "AGENTS.md")
+        fixture["commits"]["a"]["check_runs"] = [self.DONE]
+        self.assertAllowed(fixture)
+        self.assertDenied({**fixture, "comments": []}, "承認のコメントが無い")
+        self.assertAllowed({**self._pr(["docs/x AGENTS.md"], a=[self.SKIPPED]), "comments": []})
 
     def test_every_target_path_is_checked(self):
         """対象のどれか1つに当たればdenyし、理由に当たったfileと状態を出す。"""
@@ -1122,17 +1385,16 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "AGENTS.md",
             "CLAUDE.md",
             "CONTRIBUTING.md",
-            "hardware/deskcat.kicad_pcb",
-            "hardware/deskcat.kicad_sch",
-            "hardware/DeskCat.kicad_sym",
-            "hardware/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
+            "hardware/kicad/deskcat.kicad_pcb",
+            "hardware/kicad/deskcat.kicad_sch",
+            "hardware/kicad/DeskCat.kicad_sym",
+            "hardware/kicad/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
             "hardware/overview/deskcat-netlist.xml",
-            "hardware/breadboard/layout.svg",
             "hardware/breadboard-rebuild/generate.py",
-            "hardware/universal-board/check_star_point.py",
-            "hardware/deskcat.kicad_pro",
-            "hardware/fp-lib-table",
-            "hardware/sym-lib-table",
+            "hardware/power-board/check_star_point.py",
+            "hardware/kicad/deskcat.kicad_pro",
+            "hardware/kicad/fp-lib-table",
+            "hardware/kicad/sym-lib-table",
         ]
         for name in targets:
             with self.subTest(name=name):
@@ -1140,6 +1402,26 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
                     self._pr(["README.md", name], a=[self.SKIPPED]),
                     f"`{name}`", "Review skipped",
                 )
+
+    def test_paths_before_the_move_are_still_checked(self):
+        """移す前に切ったbranchが、古いpathのfileだけを変えたPull Requestも対象にする（#992）。"""
+        old = [
+            "hardware/deskcat.kicad_pcb",
+            "hardware/deskcat.kicad_sch",
+            "hardware/deskcat.kicad_pro",
+            "hardware/DeskCat.kicad_sym",
+            "hardware/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
+            "hardware/fp-lib-table",
+            "hardware/sym-lib-table",
+            "hardware/universal-board/plan.md",
+            "hardware/breadboard/layout.svg",
+        ]
+        for name in old:
+            with self.subTest(name=name):
+                self.assertDenied(self._pr([name], a=[self.SKIPPED]), f"`{name}`", "Review skipped")
+                done = self._pr([name], a=[self.DONE])
+                self.assertDenied({**done, "comments": []}, "承認のコメントが無い")
+                self.assertAllowed(done)
 
     def test_files_outside_the_targets_are_allowed(self):
         """対象外は、CodeRabbitの状態によらず通す（広げない範囲）。"""
@@ -1150,7 +1432,6 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "crates/deskcat-core/src/lib.rs", "crates/deskcat-core/src/sensor/env.rs",
             "firmware/esp32/Cargo.toml", "firmware/esp32/srcx/a.rs",
             "hardware/README.md", "hardware/measurement/test_adc_stream_rate.py",
-            "hardware/wokwi/esp32-boot-pulls/diagram.json",
             "hardware/bench-18/layout.svg",
         ]
         for name in outside:
@@ -1187,6 +1468,19 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
                      b=[self.DONE], c=[self.SKIPPED])
         )
 
+    def test_completed_review_is_matched_by_pull_request_number(self):
+        """完走は、summaryの番号がこのPRの物だけを数える。"""
+        target = ["firmware/esp32/src/a.rs"]
+        for link in ("/o/r/pull/8?scope=x", "/o/r/pull/77", "/o/r/pull/70?scope=x"):
+            with self.subTest(link=link):
+                other = self.numbered(self.DONE, link)
+                self.assertDenied(self._pr(target, a=[other]), "このPRのCodeRabbitの記録なし")
+                self.assertDenied(self._pr(target, a=[other], b=[self.SKIPPED]), "完走していない", "Review skipped")
+                self.assertAllowed(self._pr(target, a=[self.DONE, other], b=[self.SKIPPED]))
+                self.assertAllowed(self._pr(target, a=[self.numbered(self.SKIPPED, link), self.DONE]))
+                self.assertAllowed(self._pr(target, a=[other], b=[self.DONE], c=[self.SKIPPED]))
+        self.assertDenied(self._pr(target, a=[self.numbered(self.DONE, "")], b=[self.SKIPPED]), "番号をsummaryから読めない")
+
     def test_legacy_commit_status_counts_as_completed(self):
         fixture = {"files": ["docs/protocol/esp32-pi-protocol.md"], "commits": {
             "a": {"statuses": [{"context": "CodeRabbit", "state": "success",
@@ -1219,7 +1513,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
         self.assertDenied(self._pr(["firmware/esp32/src/a.rs"], **commits), "Review skipped")
 
     def test_gh_failure_is_denied(self):
-        # 「確認できないまま通さない」は範囲の検査も出す。CodeRabbit の検査だけが出す文で見る（#977）。
+        # 「確認できないまま通さない」は範囲の検査も出す。CodeRabbit の検査だけが出す文で見る。
         self.assertDenied({"fail": True}, self.UNVERIFIABLE)
 
     def test_skip_environment_does_not_disable_this_check(self):
@@ -1276,6 +1570,169 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             self._pr(["README.md"], a=[self.SKIPPED]), "--match-head-commit",
             command="gh pr merge 7 --squash --subject --help --body-file {body}",
         )
+
+
+class MergePromptTests(unittest.TestCase):
+    """`gh pr merge`の確認の画面を省くのは、決めた形の`develop`への merge だけである。"""
+
+    REPO = "wachi-yoshitaka-11-dev/deskcat"
+    DEVELOP = {"repo": REPO, "base_name": "develop"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls._tmp.cleanup)
+        body = Path(cls._tmp.name) / "body.txt"
+        body.write_text("本文\n", encoding="utf-8")
+        cls.BODY = str(body)
+        cls.MERGE = f'gh pr merge 7 --squash --subject "#977: 題 (x)" --body-file {body} {PIN}'
+
+    def _decision(self, command=None, fixture=None, environment=None):
+        """（gh_metadata_guard、publication_guard_hook）の判定を返す。"""
+        env = {"DESKCAT_TEST_GH": json.dumps(fixture or self.DEVELOP), **(environment or {})}
+        decisions = []
+        for script in (GH_GUARD, PUBLICATION_GUARD):
+            code, output = _invoke(script, command or self.MERGE, environment=env)
+            self.assertEqual(code, 0)
+            decisions.append(output and output["hookSpecificOutput"]["permissionDecision"])
+        return tuple(decisions)
+
+    def test_plain_merge_into_develop_is_not_asked(self):
+        for command in (self.MERGE, f"gh pr merge {PIN} --body-file {self.BODY} --subject s --squash 7",
+                        f"{self.MERGE} --repo {self.REPO}", f"{self.MERGE} -R {self.REPO}",
+                        self.MERGE.replace("--subject ", "--subject="),
+                        self.MERGE.replace('--subject "#977: 題 (x)"', "--subject=--body-file=/x"),
+                        "gh pr merge --help", "gh pr merge -h"):
+            with self.subTest(command=command):
+                self.assertEqual(self._decision(command), (None, None))
+
+    def test_other_targets_are_asked(self):
+        for change in ({"base_name": "main"}, {"base_name": None}, {"base_name": "release/x"}, {"repo": "o/r"},
+                       {"host": "github.example.com"},
+                       {"files": []}, {"files": [f"a{n}" for n in range(3000)]}):
+            with self.subTest(change=str(change)[:40]):
+                self.assertEqual(self._decision(fixture={**self.DEVELOP, **change})[0], "ask")
+
+    def test_owner_approval_paths_are_asked(self):
+        done = {"check_runs": [CodeRabbitReviewMergeGateTests.DONE]}
+        for path in ("scripts/hooks/x.py", ".claude/skills/a/SKILL.md", ".github/workflows/ci.yml", "SECURITY.md",
+                     "scripts/lib/x.py", "scripts/precommit_lint.py", "CONTRIBUTING.md"):
+            with self.subTest(path=path):
+                fixture = {**self.DEVELOP, "files": ["README.md", path], "commits": {"a": done}}
+                self.assertEqual(self._decision(fixture=fixture)[0], "ask")
+
+    def test_owner_approval_paths_match_contributing(self):
+        """CONTRIBUTING が「版ごとに所有者が承認する」と書く path を、hook がすべて持つ。"""
+        text = (REPO_ROOT_FOR_TEMPLATES / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        section = text.split("### 慎重に扱う path\n", 1)[1].split("\n### ", 1)[0]
+        paths = []
+        for name in ("CIのworkflow", "hook", "指示と規則"):
+            paths += re.findall(r"`([^`]+)`", re.search(rf"^- {name}：(.*(?:\n  .*)*)", section, re.MULTILINE)[1])
+        rule = re.search(r"^  - 慎重に扱う pathの.*版ごとに所有者が承認する。", text, re.MULTILINE)[0]
+        paths += re.findall(r"`([^`]+)`", rule)
+        self.assertGreater(len(paths), 12)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue(path in guard.OWNER_APPROVAL_FILES
+                                or path.startswith(guard.OWNER_APPROVAL_PREFIXES))
+
+    def test_other_shapes_are_asked(self):
+        """形が1つでも外れれば、どちらかの hook が確認の画面を出す（拒否でもよい）。"""
+        merge = self.MERGE
+        for command in (
+            merge.replace("--squash", "--merge"), merge.replace("--squash", "--rebase"),
+            merge.replace("--squash", "-m"), merge.replace("--squash", "-r"), merge.replace("--squash", "-s"),
+            merge.replace("--squash ", ""), merge + " --merge", merge + " --admin", merge + " --auto",
+            merge + " --delete-branch", merge + " --repo o/r", merge + " --repo", merge + " --squash", merge + " 8",
+            merge + f" --repo {self.REPO} -R {self.REPO}", merge + f" --repo {self.REPO} --admin",
+            merge.replace("merge 7", "merge"), merge.replace("merge 7", "merge my-branch"),
+            merge.replace(self.BODY, "README.md"), merge.replace(f"--body-file {self.BODY}", "--body x"),
+            merge.replace(PIN, ""), merge.replace("gh pr", "gh -R o/r pr"),
+            merge + "; true", "cd x && " + merge, merge + " | cat", merge + " > a.txt", merge + "\ntrue",
+            merge.replace('--subject "#977: 題 (x)"', "--subject --body-file=/x"), merge + " --subject=a",
+            merge.replace('--subject "#977: 題 (x)"', "--subject="),
+            merge + " --help --help=false", merge.replace("merge 7", "merge 7 --help --help=false"),
+            "gh pr merge --help --help=false 7 --squash --admin", "gh pr merge -h --help=false 7 --squash",
+            "gh pr merge -h -h=false 7", "gh pr merge --help 7",
+            "A=1 " + merge, merge + " &", merge + "\n" + merge, "x=$(" + merge + ")", merge + " $X",
+        ):
+            with self.subTest(command=command):
+                self.assertTrue({"ask", "deny"} & set(self._decision(command)))
+
+    def test_merge_in_places_the_checks_do_not_read_is_asked(self):
+        """`invocations`が拾わない位置の merge も、確認の画面を出す。"""
+        for command in (
+            "timeout 5 gh pr merge 5 --squash", "nice -n 5 gh pr merge 5", "env -i gh pr merge 5",
+            "xargs gh pr merge < a", "x=$(gh pr merge 5)", 'x="$(gh pr merge 5)"', "echo `gh pr merge 5`",
+            "(gh pr merge 5)", "2>/dev/null gh pr merge 5", "timeout 5 /usr/bin/gh pr merge 5;true",
+            'echo "$(echo "a #b")"; gh pr merge 7 --squash', "echo $'it\\'s #1'; gh pr merge 7 --squash",
+            "echo $((1 << 2))\ngh pr merge 7 --squash\n2",
+            'echo "it\'s $(gh pr merge 5 --squash) isn\'t"', 'x="$(gh pr \'merge\' 5)"',
+            "timeout 60 gh pr --subject gh merge 7", "timeout 60 gh pr --subject '!' merge 7",
+            "timeout 60 gh pr --subject git merge 7", "timeout 60 gh pr -R o/gh merge 7",
+            "timeout 5 gh pr>/dev/null merge 5", "timeout 5 gh </dev/null pr merge 5",
+            "A='' timeout 5 gh pr merge 5", 'A="$T" timeout 5 gh pr merge 5', "A=a,b timeout 5 gh pr merge 5",
+            "A=1 " * 9 + "timeout 5 gh pr merge 5", "timeout 5 env A='1' gh pr merge 5",
+            "echo 5 | xargs -I{} gh pr merge {} --squash", "echo 5 | xargs -I % gh pr merge % --squash",
+            "case $x in\na) gh pr merge 5 ;;\nesac", "f(){ gh pr merge 5; }; f",
+            'x="$(gh pr merge 5)"; cat <<< "$x"', 'x="a\n$(gh pr merge 5)"',
+            "timeout 5 gh pr --subject 'a)b' merge 5", "timeout 5 gh --repo o\\)r pr merge 5",
+            "cat <<< x; ((i=1)); echo ${v/ #/}; gh pr merge 5",
+            'timeout 5 g""h pr merge 5', "timeout 5 gh pr mer'ge' 5",
+        ):
+            with self.subTest(command=command):
+                self.assertIn(self._decision(command)[0], ("ask", "deny"))
+
+    def test_skip_environment_is_asked(self):
+        for value in ("1", "0", ""):
+            with self.subTest(value=value):
+                self.assertEqual(self._decision(environment={"DESKCAT_SKIP_GH_GUARD": value})[0], "ask")
+
+    def test_commands_that_do_not_merge_are_not_asked(self):
+        for command in ("gh pr view 5", "gh pr list --state merged", "git merge x", "gh pr checks 5; git merge x",
+                        'git commit -m "gh pr merge の説明"', "grep -n 'gh pr merge' a.md",
+                        "echo '(gh pr merge 5)'", "cat <<'EOF'\ngh pr merge 5\nEOF",
+                        "for c in 'timeout 5 gh pr merge 5' 'a; gh pr merge 5'; do echo x; done",
+                        "gh pr view 5 --json state; git merge x"):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command)[0])
+
+    def test_merge_beside_a_heredoc_is_denied(self):
+        heredoc = "cat > /tmp/b.md <<'EOF'\n本文\nEOF\n"
+        for command in (f'{heredoc}out="$(gh pr merge 5 --squash)"', f"{heredoc}out=$(gh pr merge 5)",
+                        f'out="$( gh  pr merge 5)"\n{heredoc}'):
+            for environment in ({}, {"DESKCAT_SKIP_GH_GUARD": "1"}):
+                with self.subTest(command=command, environment=environment):
+                    self.assertEqual(self._decision(command, environment=environment)[0], "deny")
+        for command in (f'{heredoc}out="$(gh pr view 5)"', f"{heredoc}git log"):
+            with self.subTest(command=command):
+                self.assertIsNone(self._decision(command)[0])
+
+    def test_merge_reading_stays_linear(self):
+        for text in ("gh pr " * 40000, "gh -a " * 40000, "nice " * 40000, " " * 200000, "gh;" * 60000,
+                     "1" * 200000, "<" * 200000, "'" * 200000, "\\\n" * 100000, '"$(' * 60000, "$( gh " * 40000,
+                     '\\"' * 100000 + "$(", '"' + "\\" * 100001):
+            with self.subTest(text=text[:8]):
+                start = time.monotonic()
+                command_line._starts_with_merge(text)
+                command_line._QUOTED.sub("", text)
+                command_line.merge_beside_heredoc("<<" + text)
+                self.assertLess(time.monotonic() - start, 2)
+
+    def test_settings_keep_asking_without_the_hook(self):
+        """hook が時間切れでも、`--merge`・`--rebase`（短い形も）・`--admin`・`--auto`の merge は設定の ask に当たる。"""
+        settings = json.loads((REPO_ROOT_FOR_TEMPLATES / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        rules = [rule[len("Bash("):-1] for rule in settings["permissions"]["ask"]]
+
+        def asked(command):
+            return any(fnmatch.fnmatchcase(command, rule) for rule in rules)
+
+        for flag in ("--merge", "--rebase", "-m", "-r", "--admin", "--auto"):
+            for command in (f"gh pr merge 5 {flag} --subject s", f"gh pr merge 5 --subject s {flag}",
+                            f"gh pr merge {flag} 5", f"gh -R o/r pr merge 5 {flag}", f"gh pr -R o/r merge 5 {flag}"):
+                with self.subTest(command=command):
+                    self.assertTrue(asked(command))
+        self.assertFalse(asked(self.MERGE))
 
 
 class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
@@ -1406,7 +1863,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         return {"files": [self.TARGET], "commits": {"a": {"check_runs": [self.DONE]}}, **extra}
 
     def test_deadline_starts_before_the_first_lookup(self):
-        """3回の事前照会が各1.2秒でも、全体の期限（3秒）を超えたらdenyする。"""
+        """3回の事前照会が各1.2秒でも、検査の期限（3秒）を超えたらdenyする。"""
         elapsed, output = self._timed(self._fixture(sleep=1.2), deadline=3)
         self.assertIsNotNone(output, "期限を超えたのに通した")
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
@@ -1420,7 +1877,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         """
         with tempfile.TemporaryDirectory() as directory:
             fixture = self._fixture(
-                cold_marker=str(Path(directory) / "cold"), cold_sleep=11)
+                cold_marker=str(Path(directory) / "cold"), cold_sleep=11, **MergePromptTests.DEVELOP)
             elapsed, output = self._timed(fixture)
         self.assertIsNone(output, f"最初の遅れだけで止めた: {output}")
         self.assertGreaterEqual(elapsed, 11)
@@ -1466,7 +1923,7 @@ class GhHookRepositoryAndDeadlineTests(unittest.TestCase):
         終わる。全体の期限を merge ごとに作り直すと、3つとも通ってしまう。merge 1つの側に約4秒の
         余裕を取り、遅い runner で merge 1つが止まらないようにする。
         """
-        fixture = self._fixture(sleep=0.5)
+        fixture = self._fixture(sleep=0.5, **MergePromptTests.DEVELOP)
         elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=1)
         self.assertIsNone(output, f"merge 1つで止めた: {output}")
         elapsed, output = self._timed(fixture, deadline=10, timeout=10, hook_deadline=8, merges=3)
@@ -1581,7 +2038,7 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
 
     CLOSE = "gh issue close 9"
     # close と item-edit の検査だけが出す文（`_unverifiable_close`）。「確認できないまま通さない」は
-    # merge の前の検査も出すので、そちらで見ない（#977）。
+    # merge の前の検査も出すので、そちらで見ない。
     UNVERIFIABLE = "受け入れ条件を満たしているかを確認できなかった"
     DONE_EDIT = ("gh project item-edit --id PVTI_x --project-id P --field-id F"
                  " --single-select-option-id 98236657")
@@ -1804,7 +2261,7 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
                 self.assertAllowed({"fail": True}, command)
 
     def test_help_as_an_option_value_is_checked(self):
-        """値を取る option の直後の `--help`／`-h` で、close と item-edit の検査が抜けない（#977）。"""
+        """値を取る option の直後の `--help`／`-h` で、close と item-edit の検査が抜けない。"""
         for command in (
             "gh issue close 9 --comment --help",
             "gh issue close 9 -c -h",
@@ -2145,7 +2602,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
     def test_hook_in_linked_worktree_is_not_checked(self):
         """hook が linked worktree の版で走るときは照らさない。worktree の HEAD は作業の branch である。
 
-        同じ command の git の fetch は、照らさなくても ask にする（docstring の5）。
+        同じ command の git の fetch は、照らさなくても deny にする（docstring の5）。
         """
         self._top_at("trunk")
         shutil.copytree(Path(self.top) / "scripts", Path(self.work) / "scripts",
@@ -2192,7 +2649,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
         return str(bin_dir)
 
     def test_launch_line_runs_guard_when_present(self):
-        """上の checkout に guard があれば、その判定をそのまま返す（#986）。"""
+        """上の checkout に guard があれば、その判定をそのまま返す。"""
         self._top_at("trunk")
         self.assertEqual(self._launch(self.top, self.work), (0, ""))
         self._top_at(self.old)
@@ -2214,9 +2671,9 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertNotIn("merge --ff-only", decision["permissionDecisionReason"])
 
     def test_launch_line_asks_when_guard_unavailable(self):
-        """guard が無い、`$R` が空、python3 が無いときは、command を読まずに ask を返す（#986）。
+        """guard が無い、`$R` が空、python3 が無いときは、command を読まずに ask を返す。
 
-        #984 より前の branch に切り替えた上の checkout、`$CLAUDE_PROJECT_DIR` が無く git も失敗する
+        guard が入る前の branch に切り替えた上の checkout、`$CLAUDE_PROJECT_DIR` が無く git も失敗する
         （作業ツリーの外の cwd）場合、python3 の無い PATH。gh の有無で分けない。
         """
         bare = str(Path(self.directory) / "bare")
@@ -2232,7 +2689,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
                     self.assertLaunchAsks(self._launch(project_dir, cwd, command, path=path))
 
     def test_publication_line_blocks_first(self):
-        """`$R` が空のときと python3 が無いときは、publication guard の起動の行が exit 2 で止める（#986）。
+        """`$R` が空のときと python3 が無いときは、publication guard の起動の行が exit 2 で止める。
 
         top_checkout_guard の起動の行の ask より、こちらの exit 2 が効く。
         """
@@ -2247,7 +2704,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
                     self._launch(project_dir, cwd, script="publication_guard_hook.py", path=path)[0], 2)
 
     def test_launch_line_asks_when_guard_fails(self):
-        """guard が 0 と 2 以外で終わったら、標準出力を捨てて ask を返す（#986）。"""
+        """guard が 0 と 2 以外で終わったら、標準出力を捨てて ask を返す。"""
         self._top_at("trunk")
         for body in ("raise SystemExit(1)\n", "print('{}')\nraise SystemExit(1)\n"):
             Path(self.hook).write_text(body, encoding="utf-8")
@@ -2256,7 +2713,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
                     self.assertLaunchAsks(self._launch(self.top, self.work, command))
 
     def test_launch_line_keeps_guard_block(self):
-        """guard が自分で exit 2 を返したら、gh の語が無い command でも exit 2 のまま返す（#986）。"""
+        """guard が自分で exit 2 を返したら、gh の語が無い command でも exit 2 のまま返す。"""
         self._top_at("trunk")
         Path(self.hook).write_text("raise SystemExit(2)\n", encoding="utf-8")
         for command in self.LAUNCH_COMMANDS:
@@ -2264,7 +2721,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
                 self.assertEqual(self._launch(self.top, self.work, command)[0], 2)
 
     def test_non_gh_command_returns_before_git(self):
-        """gh を含まない command は、git を呼ぶ前に 0 で抜ける（#986）。
+        """gh を含まない command は、git を呼ぶ前に 0 で抜ける。
 
         git が失敗しても、すべての Bash が止まる経路は無い。起動の行が ask を返す故障の場合は除く
         （dontAsk では Bash がすべて止まる）。gh を含む command は、同じ状態で照らせないとして ask になる
@@ -2286,10 +2743,9 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertIn("照らせない", _reason(output))
 
     def test_fetch_in_same_command_is_denied(self):
-        """同じ command の中に git の fetch と gh があれば、HEAD が同じでも deny にし、分けさせる（#986・#977）。
+        """同じ command の中に git の fetch と gh があれば、HEAD が同じでも deny にし、分けさせる。
 
-        hook は fetch の前の ref で照らす。git の option は読み解かず、git の呼び出しの引数の語だけを見る
-        （#947）。
+        hook は fetch の前の ref で照らす。git の option は読み解かず、git の呼び出しの引数の語だけを見る。
         """
         self._top_at("trunk")
         for command in (
@@ -2305,7 +2761,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
                 self.assertAllowed(command)
 
     def test_remedy_on_git_failure_does_not_guess_state(self):
-        """そろえ方を決める途中で git が失敗したら、detached HEAD などと推して書かない（#986）。"""
+        """そろえ方を決める途中で git が失敗したら、detached HEAD などと推して書かない。"""
         class FailingGit:
             def run(self, *args, check=True):
                 raise top_checkout_guard.GitError("git symbolic-ref: 終了コード 128（壊れた）")
@@ -2318,7 +2774,7 @@ class TopCheckoutGuardTests(unittest.TestCase):
         self.assertIn("PM に知らせる", reason)
 
     def test_remedy_quotes_checkout_path(self):
-        """理由の文が示す `merge --ff-only` の path を引用する（#986）。空白を含む path でも別の dir を指さない。"""
+        """理由の文が示す `merge --ff-only` の path を引用する。空白を含む path でも別の dir を指さない。"""
         class BehindGit:
             def run(self, *args, check=True):
                 return "develop" if args[0] == "symbolic-ref" else ""
@@ -2389,10 +2845,9 @@ class WorktreeGuardTests(unittest.TestCase):
     def test_global_options_do_not_hide_the_subcommand(self):
         """**subcommandの前のglobal optionで素通りしない**。
 
-        `command_line.skip_global_options`が`-C`しか知らなかった版では、
+        `command_line.skip_global_options`が`-C`しか知らないと、
         `git --no-pager reset --hard`と`git -c key=value reset --hard`は
-        `remaining[0]`がoptionになり、**検査ごと素通りしていた**
-        （2026-09-16実測）。
+        `remaining[0]`がoptionになり、**検査ごと素通りする。**
         """
         self._dirty_note()
         for command in (
@@ -2631,7 +3086,7 @@ class WorktreeGuardTests(unittest.TestCase):
         """**`git checkout -b pages`の`pages`をpathspecと読まない。**
 
         読むと、`pages/`が汚れている限りbranch作成が毎回askになる。
-        `git checkout`では`VALUE_OPTIONS`がoptionの値を落とすことで避けている。
+        `git checkout`は、`-b`／`-B`があればpathspecを見ない。
         `git switch`はそもそもpathspecを取らないため、強制optionが無ければ見ない。
         """
         self._dirty_manifest()
@@ -2646,8 +3101,8 @@ class WorktreeGuardTests(unittest.TestCase):
     def test_staged_only_restore_is_allowed(self):
         """`git restore --staged`はindexだけを戻す。**作業treeのfileは残る。**
 
-        **短縮形`-S`も同じに扱う。**長い形だけを見ていた版では、同じ意味の
-        `git restore -S <path>`がaskになっていた（2026-09-17実測）。
+        **短縮形`-S`も同じに扱う。**長い形だけを見ると、同じ意味の
+        `git restore -S <path>`がaskになる。
         """
         self._dirty_note()
         _git(self.directory, "add", "note.md")
@@ -2834,7 +3289,7 @@ class WorktreeGuardTests(unittest.TestCase):
 
 STOP_CLAIM_GUARD = str(SCRIPTS_ROOT / "hooks" / "stop_claim_guard.py")
 
-# transcript行の最小形。**PMの決定5により、判定の対象となる形をfixtureとして
+# transcript行の最小形。**判定の対象となる形をfixtureとして
 # 固定する。**Claude Codeのtranscript形式が変わればこのtestが落ちる。
 TRANSCRIPT_HUMAN_STRING = {"type": "user", "message": {"role": "user", "content": "何か送って"}}
 TRANSCRIPT_TOOL_RESULT_ONLY = {
@@ -2915,7 +3370,7 @@ class StopClaimGuardTests(unittest.TestCase):
                 )
 
     def test_control_flow_on_one_line_is_not_evidence(self):
-        """証拠として数える側は予約語を飛ばさず、1行の制御の中を数えない（develop と同じ。#977）。
+        """証拠として数える側は予約語を飛ばさず、1行の制御の中を数えない（develop と同じ）。
 
         bash が走らせない中を数えると、やっていない push や merge の主張を通す側へ倒れる。
         """
@@ -2998,6 +3453,17 @@ class StopClaimGuardTests(unittest.TestCase):
             [
                 TRANSCRIPT_HUMAN_STRING,
                 _assistant_tool_use("mcp__ccd_session_mgmt__send_message"),
+                TRANSCRIPT_TOOL_RESULT_ONLY,
+            ],
+        )
+
+    def test_send_claim_with_the_builtin_send_tool_is_allowed(self):
+        """`SendMessage`の呼び出しも、送信の証拠に数える。"""
+        self.assertAllowed(
+            "送りました",
+            [
+                TRANSCRIPT_HUMAN_STRING,
+                _assistant_tool_use("SendMessage"),
                 TRANSCRIPT_TOOL_RESULT_ONLY,
             ],
         )
@@ -3096,7 +3562,7 @@ class StopClaimGuardTests(unittest.TestCase):
                         )
 
     def test_ordinary_issue_create_is_still_evidence(self):
-        """ふつうの起票は、今までどおり証拠に数える。
+        """ふつうの起票は、証拠に数える。
 
         `--web` で form を開いた後に、同じ回でふつうに起票していれば、そちらを証拠に数える。
         `--label help-wanted` のように、語の一部に help や web を含むだけの引数では外さない。
@@ -3139,7 +3605,7 @@ class StopClaimGuardTests(unittest.TestCase):
     def test_help_does_not_disqualify_other_categories(self):
         """`--help`・`--web` を外すのは起票だけで、ほかの組の証拠の判定は変えない。
 
-        語に付いた区切りで切るのも起票だけである。merge の `--auto;` は、今までどおり外れない。
+        語に付いた区切りで切るのも起票だけである。merge の `--auto;` は外れない。
         """
         for index, command in enumerate(("gh pr merge 1 --squash --subject --help",
                                          "gh pr merge 1 --auto; echo done")):
@@ -3261,7 +3727,7 @@ class StopClaimGuardTests(unittest.TestCase):
     def test_human_turn_boundary_uses_tool_result_only_rule(self):
         """境界判定は「文字列か」ではなく「tool_resultだけで構成されていないか」で行う。
 
-        **PMの決定1（2026-09-06）。**画像添付等、人間の入力でも`content`が
+        画像添付等、人間の入力でも`content`が
         listになる形（`tool_result`以外のblockを含むlist）を、境界として正しく
         扱えることを確かめる。
         """
@@ -3460,7 +3926,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                 self.assertIn("subcommand として読めない option", _reason(output))
 
     def test_repo_option_after_the_subcommand_is_still_asked(self):
-        """`-R` を subcommand の後ろに置けば、今までどおり`ask`で止まる。"""
+        """`-R` を subcommand の後ろに置けば、`ask`で止まる。"""
         self.assertAsked('gh pr comment 7 -R o/r --body "@coderabbitai full review"')
         self.assertAllowed("gh pr -R o/r list")
         self.assertAllowed("gh -Ro/r pr view 7")
@@ -3551,6 +4017,28 @@ class CodeRabbitGateTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDecision("deny", command, fixture, contains="投げ直さない")
 
+    def test_reviews_are_matched_by_pull_request_number(self):
+        """完走・進行中・枠切れは、summaryの番号がこのPRの物だけを数える。番号を読めない完走は人へ確認する。"""
+        numbered = CodeRabbitReviewMergeGateTests.numbered
+        for run in (self.DONE, self.PENDING, self.LIMITED):
+            other, own = numbered(run, "/o/r/pull/77?scope=x"), numbered(run, "/o/r/pull/7?scope=x")
+            with self.subTest(title=run["output"]["title"]):
+                output = self._state(self.FIRST, self._first(commits={
+                    "a": {"check_runs": [other]}, "b": {"check_runs": [self.SKIPPED]}}))["hookSpecificOutput"]
+                self.assertNotIn("permissionDecision", output)
+                self.assertDecision("ask" if run is self.LIMITED else "deny", self.FIRST, self._first((other, own)))
+        # 同じcommitでは、完走の全部と、最新の1件を数える。
+        later = numbered(self.SKIPPED, "/o/r/pull/77?scope=x")
+        for expected, runs in (("deny", (later, self.DONE)), ("deny", (later, self.PENDING)), ("deny", (self.SKIPPED, self.DONE)),
+                               ("ask", (self.LIMITED, self.PENDING)), ("deny", (self.PENDING, self.LIMITED)),
+                               ("deny", ({**self.SKIPPED, "id": 1}, {**self.PENDING, "id": 2}))):
+            self.assertDecision(expected, self.FIRST, self._first(runs))
+        self.assertNotIn("permissionDecision",
+                         self._state(self.FIRST, self._first((self.SKIPPED, self.LIMITED)))["hookSpecificOutput"])
+        for runs in ((numbered(self.DONE, ""),), (numbered(self.DONE, ""), self.LIMITED, self.SKIPPED)):
+            self.assertDecision("ask", self.FIRST, self._first(runs), contains="番号を読めない完走")
+        self.assertDecision("deny", self.FIRST, self._first((numbered(self.DONE, ""), self.DONE)))
+
     def test_full_review_while_a_review_is_in_progress_is_denied(self):
         fixture = {"commits": {"a": {"check_runs": [self.PENDING]}}}
         self.assertDecision("deny", self.FULL, fixture)
@@ -3562,7 +4050,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         self.assertDecision("deny", self.FULL, fixture)
 
     def test_full_review_after_rate_limit_or_lock_loss_is_asked_not_denied(self):
-        """例外。走っていない原因が枠切れ・lock lossなら、今までどおり`ask`。"""
+        """例外。走っていない原因が枠切れ・lock lossなら`ask`。"""
         for run in (self.LIMITED, self.LOCK_LOSS):
             with self.subTest(title=run["output"]["title"]):
                 self.assertDecision(
@@ -3570,7 +4058,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                 )
 
     def test_full_review_on_a_pr_never_reviewed_is_asked(self):
-        """初回の`full review`は今までどおり`ask`。"""
+        """決めた形でない初回の`full review`は`ask`。"""
         for fixture in (
             {"commits": {"a": {"check_runs": [self.SKIPPED]}}},
             {"commits": {"a": {"check_runs": []}}},
@@ -3590,23 +4078,29 @@ class CodeRabbitGateTests(unittest.TestCase):
                     {"user": {"type": "Bot"}, "body": "@coderabbitai full review"}]}, **changes}
 
     def test_first_full_review_passes_and_tells_how_to_confirm(self):
-        """慎重に扱うpathに触れるPRへの、初めての`full review`は通し、受け付けの確かめ方を伝える（#977）。"""
+        """慎重に扱うpathに触れるPRへの、初めての`full review`は通し、受け付けの確かめ方を伝える。"""
         body = " --body '@coderabbitai full review'"
         for command in (self.FIRST, f"gh pr comment 7{body}", f"gh pr comment 7{body} --repo {self.REPO}"):
             for runs in ((self.SKIPPED,), ()):
                 with self.subTest(command=command, runs=runs):
                     output = self._state(command, self._first(runs))["hookSpecificOutput"]
                     self.assertNotIn("permissionDecision", output)
-                    self.assertIn("gh pr checks 7", output["additionalContext"])
+                    self.assertIn(f"gh pr checks 7 --repo {self.REPO}`", output["additionalContext"])
+                    self.assertIn("番号がこのPR", output["additionalContext"])
+                    self.assertIn("check_name=CodeRabbit&filter=all'`", output["additionalContext"])
 
     def test_first_full_review_passes_when_this_pr_only_mentions_coderabbit(self):
-        """依頼でない投稿と、本文の無い review があっても、初めての依頼として通す（#977）。"""
+        """依頼でない投稿と、本文の無い review があっても、初めての依頼として通す。"""
         fixture = self._first(comments=["@coderabbitai resolve"], other_comments={
             "pulls/7/reviews": [{"user": None, "body": None}, {"user": {"type": "User"}, "body": ""}]})
         self.assertNotIn("permissionDecision", self._state(self.FIRST, fixture)["hookSpecificOutput"])
 
+    def test_first_full_review_reads_changed_files_like_the_merge_checks(self):
+        fixture = self._first(files=["docs/a.md"], before=["AGENTS.md"])
+        self.assertNotIn("permissionDecision", self._state(self.FIRST, fixture)["hookSpecificOutput"])
+
     def test_other_full_review_requests_still_ask(self):
-        """初めての依頼と確かめられないか、決めた形でなければ`ask`のまま（#977）。"""
+        """初めての依頼と確かめられないか、決めた形でなければ`ask`のまま。"""
         unknown = {**self.SKIPPED, "output": {"title": "Something new", "summary": ""}}
         for name, fixture in (
             ("慎重に扱うpathに触れない", self._first(files=["README.md"])),
@@ -3663,7 +4157,7 @@ class CodeRabbitGateTests(unittest.TestCase):
             'gh api graphql -f query="mutation { x }" -f body="@coderabbitai full review"',
             completed, contains="判定できない",
         )
-        # 本文を読めない経路は従来どおり`ask`。
+        # 本文を読めない経路は`ask`。
         self.assertDecision("ask", "gh pr comment 7 --body-file -", completed)
 
     def test_text_without_review_still_passes_with_a_completed_review(self):
@@ -3699,7 +4193,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         first = 'gh pr comment 7 --body "@coderabbitai full review"'
         command = f"{first} && {first} && {first}"
         started = _time.monotonic()
-        # 各`gh`が遅く、期限（18秒）を超える。呼び出しごとに期限を持つと30秒を超える。
+        # 各`gh`が遅く、期限を超える。呼び出しごとに期限を持つと30秒を超える。
         output = self._state(command, {"sleep": 8, "commits": {}})
         self.assertLess(_time.monotonic() - started, 30)
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
@@ -3780,8 +4274,7 @@ class CodeRabbitGateTests(unittest.TestCase):
 
         bashは`\\`と改行を消して1行へ繋ぐため、**この形は依頼として投稿される。**
         `segments`は引用の中を素通しし、`_review_kinds`は行ごとに見るため、
-        `@coderabbitai`と`review`が別の行になる。
-        **#389より前から同じである**（2026-09-14に実測）。
+        `@coderabbitai`と`review`が別の行になる（2026-09-14に実測）。
         `command_line.segments`のdocstringに書いた形であり、
         **直したらこのtestが落ちる。**そのときはdocstringも直す。
         """
@@ -3792,8 +4285,7 @@ class CodeRabbitGateTests(unittest.TestCase):
 
         **bodyを落とすとhookから本文が読めなくなるが、素通りはしない。**
         `--body-file -`はstdinであり、このhookは読めない本文をaskへ倒す
-        （`_read_body`／`_check`の`unreadable`）。**#389の前後で判定は変わらない**
-        （2026-09-14に実測）。
+        （`_read_body`／`_check`の`unreadable`。2026-09-14に実測）。
         **「bashが実行しないから落としてよい」は、本文を読む判定には直接効かない。**
         ここが素通りに変わらないことを固定する。
         """
@@ -3847,7 +4339,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         self.assertAllowed('gh pr comment 239 --body "@coderabbitai"')
 
     def test_mention_elsewhere_in_body_is_allowed(self):
-        """`@coderabbitai`の直後以外にある`review`で止めない。
+        """`@coderabbitai`の無い本文の`review`で止めない。
 
         指摘への返信は「reviewで出た指摘を反映した」のような文を含む。
         **返信を塞ぐと、threadの後始末ができなくなる。**
@@ -3928,7 +4420,7 @@ class CodeRabbitGateTests(unittest.TestCase):
                 self.assertAllowed(command)
 
     def test_broken_input_does_not_block(self):
-        """hookの入力が壊れていても止めない。**既存hookと同じ扱いである。**"""
+        """hookの入力が壊れていても止めない。"""
         result = subprocess.run(
             [sys.executable, CODERABBIT_GATE],
             input="{ not json", capture_output=True, text=True,
@@ -3991,8 +4483,8 @@ class CodeRabbitGateTests(unittest.TestCase):
     def test_later_write_method_is_not_masked_by_an_earlier_read(self):
         """`-X GET -X POST`を読み取り扱いにしない。**`gh`は最後の`-X`を使う。**
 
-        `any()`で見ると先頭の`get`が後ろの`post`を隠し、**承認を経ずに素通りした**
-        （2026-08-28に実測。PR #254のreviewで出た）。
+        `any()`で見ると先頭の`get`が後ろの`post`を隠し、**承認を経ずに素通りする**
+        （2026-08-28に実測）。
         """
         self.assertAsked(
             "gh api -X GET -X POST repos/o/r/issues/1/comments"
@@ -4015,7 +4507,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         """`gh api --input <file>`の本文を読む。
 
         **値がpathであって本文ではないため、`BODY_OPTIONS`では拾えない。**
-        塞ぐまでは`--input`へ本文を置けば素通りした（2026-08-28に実測）。
+        見ないと、`--input`へ本文を置けば素通りする（2026-08-28に実測）。
         """
         with tempfile.TemporaryDirectory() as directory:
             body = Path(directory) / "body.json"
@@ -4037,7 +4529,7 @@ class CodeRabbitGateTests(unittest.TestCase):
         """`--input`のfileをJSONとして解き、本文の改行で行を分けてから分類する。
 
         **JSONのまま分類すると、改行が`\\n`の2文字になり全体が1行になる。**
-        mentionの行に無関係な文の`review`が入り、正当な`full review`の初回が`bare`で`deny`された。
+        mentionの行に無関係な文の`review`が入り、正当な`full review`の初回が`bare`で`deny`される。
         """
         text = (
             "@coderabbitai full review\n\n"
@@ -4110,7 +4602,7 @@ class CodeRabbitGateTests(unittest.TestCase):
     def test_input_file_that_cannot_be_judged_asks(self):
         """解けないJSON（入れ子が深すぎるものを含む）と、文字列が1つも無いJSONは`ask`。
 
-        **hookが落ちると判定が出ないまま通る。**`json.loads`が`RecursionError`を出すほど深いJSONも`ask`にする。
+        `json.loads`が`RecursionError`を出すほど深いJSONも`ask`にする。
         """
         deep = '{"body": "@coderabbitai review", "x": ' + "[" * 100000 + "]" * 100000 + "}"
         with tempfile.TemporaryDirectory() as directory:
@@ -4246,7 +4738,7 @@ class CodeRabbitGateTests(unittest.TestCase):
     def test_no_bypass_environment_variable(self):
         """**環境変数で無効化できないことを確認する。**
 
-        他のhookは`DESKCAT_SKIP_*`を持つが、このhookは意図して持たない。
+        このhookは`DESKCAT_SKIP_*`を意図して持たない。
         **AIが自分で外せる抑制は抑制ではない。**
         """
         command = 'gh pr comment 239 --body "@coderabbitai full review"'
@@ -4288,10 +4780,7 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
         return None if output is None else output["hookSpecificOutput"]["permissionDecision"]
 
     def test_escaped_bodies_are_not_passed(self):
-        """Issue #947 の再現の例A〜Fと、自己レビューで出た形。どれも素通りしない。
-
-        `08ffa98f`ではA・B・block string・まとめたoption・`graphql?x=1`が素通りした。
-        """
+        """escapeを含む本文と、読み方を誤りやすい書き方。どれも素通りしない。"""
         B = self.B
         a = self._query("@coderabbitai " + B + "u0072eview")
         for name, command, expected in (
@@ -4337,7 +4826,7 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
                     self.assertEqual(self._decision(command), "ask")
 
     def test_word_without_backslash_is_judged_as_before(self):
-        """語はあるがbackslashが無い`gh api`は、今までどおり判定する（`rate limit`は素通り）。"""
+        """語はあるがbackslashが無い`gh api`は、本文の語で判定する（`rate limit`は素通り）。"""
         with tempfile.TemporaryDirectory() as directory:
             payload = Path(directory) / "r.json"
             payload.write_text('{"body": "@coderabbitai rate limit"}', encoding="utf-8")
@@ -4358,8 +4847,8 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
     def test_backslash_outside_the_body_is_not_read(self):
         """本文でない値（`--jq`）のbackslashと、`--input`のJSONのescapeでは`ask`にしない（TLの判断）。
 
-        CodeRabbitの状態を読むだけの呼び出しと、複数行の本文の`--input`は、今までどおり通る。
-        GraphQLの`query`の`\\u0072`は、JSONを解いた後も残るので今までどおり`ask`になる。
+        CodeRabbitの状態を読むだけの呼び出しと、複数行の本文の`--input`は通る。
+        GraphQLの`query`の`\\u0072`は、JSONを解いた後も残るので`ask`になる。
         """
         for command in (
             "gh api \"repos/o/r/commits/abc/check-runs\" --jq "
@@ -4410,7 +4899,7 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
                 self.assertEqual(self._decision(command), "ask")
 
     def test_api_without_backslash_is_allowed(self):
-        """backslashも`coderabbit`の語も無い`gh api`は、今までどおり通る。"""
+        """backslashも`coderabbit`の語も無い`gh api`は通る。"""
         with tempfile.TemporaryDirectory() as directory:
             body = Path(directory) / "n.json"
             body.write_text(json.dumps({"body": "日本語の本文\n二行目"}), encoding="utf-8")
@@ -4424,7 +4913,7 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
                 self.assertIsNone(self._decision(command))
 
     def test_read_only_api_is_still_allowed(self):
-        """読み取りと明示した`gh api`は、`coderabbit`の語があっても見ない（今までどおり）。"""
+        """読み取りと明示した`gh api`は、`coderabbit`の語があっても見ない。"""
         self.assertIsNone(self._decision(
             "gh api -X GET repos/o/r/commits/abc/check-runs -f 'check_name=CodeRabbit'"
         ))
@@ -4433,8 +4922,7 @@ class CodeRabbitGateBackslashTests(unittest.TestCase):
 class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
     """hookが読み切れない形は、読み解かずに少なくとも`ask`にする（判断：TL）。
 
-    Issue #963 の本文の6形と、作業リスト1（issuecomment-7432067299）で実測した4形の再現である。
-    本文の6形のうち`$'...'`は、backslashの`ask`でも止まる。
+    `$'...'`の形は、backslashの`ask`でも止まる。
     """
 
     REVIEW = "@coderabbitai review"
@@ -4449,7 +4937,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
         self.assertIn(self._decision(command, cwd), ("ask", "deny"), command)
 
     def test_issue_body_six_forms(self):
-        """本文の1〜6の形は、少なくとも`ask`になる。"""
+        """次の1〜6の形は、少なくとも`ask`になる。"""
         mutation = (
             'query=mutation { addComment(input: {subjectId: "PR_x", body: "%s"}) '
             "{ clientMutationId } }" % self.REVIEW
@@ -4471,7 +4959,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 self.assertAtLeastAsk(command)
 
     def test_item1_four_forms(self):
-        """作業リスト1の4形（alias、curl、`{branch}`、`cd`と`--input`）は、少なくとも`ask`になる。"""
+        """次の形は`ask`になる。"""
         for name, command in (
             ("alias set", "gh alias set rv " + shlex.quote(
                 'pr comment 5 --body "%s"' % self.REVIEW)),
@@ -4488,7 +4976,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                 self.assertEqual(self._decision(command), "ask", command)
 
     def test_self_review_round1_forms(self):
-        """自己レビューの1巡目で出た形（aliasの前のoption、`{owner}`・`{repo}`、tokenの別の出し方）。"""
+        """aliasの前後のoption、`{owner}`・`{repo}`、tokenの別の出し方も通さない。"""
         for name, command, expected in (
             ("alias の後の option", "gh alias --help=false set rv 'pr view 5'", "deny"),
             ("alias の前の option", "gh --flag alias set rv 'pr view 5'", "deny"),
@@ -4511,7 +4999,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             (root / "sub").mkdir()
             (root / "in.json").write_text(json.dumps({"body": "hello"}), encoding="utf-8")
             (root / "sub" / "in.json").write_text(json.dumps({"body": self.FULL}), encoding="utf-8")
-            # `cd`が無ければ、今までどおり作業dirのfileを読んで通す。
+            # `cd`が無ければ、作業dirのfileを読んで通す。
             self.assertIsNone(self._decision(
                 "gh api repos/o/r/issues/5/comments --input in.json", cwd=directory))
             for command in (
@@ -4566,7 +5054,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
                     self.assertIsNone(self._decision(command))
 
     def test_any_expansion_in_api_is_denied_even_when_reading(self):
-        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`deny`にし、書き直させる（#977）。
+        """`gh api`の引数に`$`かバッククォートがあれば、読むだけの呼び出しでも`deny`にし、書き直させる。
 
         読むだけの変数を許す線（書き込みになりうる呼び出しだけで見る、素の変数だけを許す）は、
         新しい素通りを生む。`shlex`は`$'raw-field'`を
@@ -4583,7 +5071,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             'gh api repos/o/r/issues/5/comments -f "body=$X"',
             'gh api repos/$R/issues/5/comments -F "body=@$F"',
             "gh api graphql -f 'query=query($o:String!){repository(owner:$o,name:\"r\"){id}}' -F o=x",
-            # 3巡目：置換・バッククォートの中の書き込み、固定の綴りで作るoption。
+            # 置換・バッククォートの中の書き込み、固定の綴りで作るoption。
             f'gh api "repos/o/r/pulls/$({inner})"',
             f'gh api repos/o/r/pulls/5 --jq "$({inner})"',
             f'gh api "repos/o/r/pulls/`{inner}`"',
@@ -4592,7 +5080,7 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             "gh api repos/o/r/issues/5/comments $\"-f\" 'body=hello'",
             "gh api repos/o/r/issues/5/comments${IFS}-f${IFS}body=hello",
             "gh api repos/o/r/issues/5/comments $'-X' $'POST'",
-            # 4巡目：中身が英字で始まる`$'…'`・`$"…"`、括弧の無い`$IFS`、optionを入れた変数。
+            # 中身が英字で始まる`$'…'`・`$"…"`、括弧の無い`$IFS`、optionを入れた変数。
             "gh api repos/o/r/issues/5/comments --$'raw-field' 'body=hello'",
             "gh api repos/o/r/issues/5/comments --$\"raw-field\" 'body=hello'",
             "gh api $\"graphql\" --$'raw-field' 'query={viewer{login}}'",
@@ -4617,13 +5105,16 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
 
 
 class GhSpellingEarlyExitTests(unittest.TestCase):
-    """3つの hook は、`gh` の綴りで先に抜けない（#983）。
+    """3つの hook は、`gh` の綴りで先に抜けない。
 
     検査するのは `command_line.invocations` が拾った gh の呼び出しだけである。command の位置の語に
-    `$` か backtick がある段と、`shlex` が語に分けられない段は、gh かを決められないので ask にする。
+    `$` か backtick がある段と、`shlex` が語に分けられない段は、gh か、git と見張る操作の字があれば
+    止めて書き直させ、無ければ通す。
     """
 
     HOOKS = (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE)
+    # 読めない段を止める側に置くために足す、見張る操作の git。
+    WATCHED = "\ngit push origin x"
 
     def _decision(self, script, command):
         code, output = _invoke(script, command)
@@ -4642,9 +5133,25 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
             with self.subTest(script=script, command=command):
                 self.assertEqual(self._decision(script, command), "deny")
 
-    def test_unreadable_command_word_is_asked(self):
-        """command の位置の語が展開で決まる段と、語に分けられない段は、3つとも ask にする。"""
+    def test_unreadable_command_word_is_denied(self):
+        """command の位置の語が展開で決まる段と、語に分けられない段は、3つとも止めて書き直させる。"""
         for command in (
+            "G=git; $G reset --hard",
+            "$(echo git) clean -fd",
+            "${CLI:-gh} pr merge 5",
+            "${CLI-gh} pr merge 5",
+            "${CLI[0]:-gh} pr merge 5",
+            "${@:-git} push --no-verify",
+            "$SHELL -c $'cd /x\\ngh pr merge 5'",
+            "$SHELL -c $'cd /x\\x20git\\tpush --no-verify'",
+            "$GH_BIN pr merge 5",
+            '"$D"gh pr merge 5',
+            "echo a\\\\\ngh pr merge 5 --subject $'it\\'s'",
+            "${CLI:-git} push --no-verify",
+            '"${GIT_BIN}" reset --hard',
+            '"$X" y; git commit -m x',
+            "$X -c core.hooksPath=/x merge y; git log",
+            "$X https://api.github.com/x",
             "$(echo gh) pr merge 5",
             "`echo gh` pr merge 5",
             '"$GH" pr merge 5',
@@ -4658,10 +5165,39 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
-                    self.assertEqual(self._decision(script, command), "ask")
+                    code, output = _invoke(script, command)
+                    self.assertEqual(code, 0)
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                    self.assertIn("展開をやめて字のまま書いて", _reason(output))
+                    self.assertIn("script や別の file に移して通さない", _reason(output))
 
-    def test_arguments_of_reading_substitution_are_not_asked(self):
-        """代入の置換で読むだけの command に渡した引数は、command の位置の語と読まない（#977）。"""
+    def test_unreadable_commands_without_gh_or_watched_git_pass(self):
+        """gh・GitHub の API の字が無く、git の見張る操作の字も無ければ、読めなくても通す。"""
+        for command in (
+            '"$X" y',
+            "$S/check.sh 5",
+            "t=$(( $(date +%s) - 5 )); sleep $t",
+            "for f in $(git diff --name-only a b); do echo $(($(git show a:$f | wc -m) - 1)); done",
+            "G=git; $G status",
+            "echo 'x",
+            "$X --hard; reset",
+        ):
+            for script in self.HOOKS:
+                with self.subTest(script=script, command=command):
+                    self.assertIsNone(self._decision(script, command))
+
+    def test_checked_git_words_cover_the_git_hooks(self):
+        import branch_base_guard
+        import git_hook_bypass_guard
+        import worktree_guard
+        words = {*git_hook_bypass_guard.CHECKED_SUBCOMMANDS, *worktree_guard.CHECKED_SUBCOMMANDS,
+                 *(verb for verb, _ in branch_base_guard.CREATE_FORMS), git_hook_bypass_guard.HOOKS_PATH_KEY}
+        for word in words:
+            with self.subTest(word=word):
+                self.assertIsNotNone(command_line.CHECKED_GIT_WORD.fullmatch(word))
+
+    def test_arguments_of_reading_substitution_are_not_denied(self):
+        """代入の置換で読むだけの command に渡した引数は、command の位置の語と読まない。"""
         for command in (
             'n=$(basename "$f")',
             'n=$(basename "$f" .py); echo "$n"',
@@ -4675,10 +5211,10 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
-                    self.assertIsNone(self._decision(script, command))
+                    self.assertIsNone(self._decision(script, command + self.WATCHED))
 
-    def test_other_expansions_near_a_substitution_are_asked(self):
-        """上の形から1つでも外れれば、ask のままにする（#977）。"""
+    def test_other_expansions_near_a_substitution_are_not_passed(self):
+        """上の形から1つでも外れれば、読めない段のままにする。"""
         for command in (
             'n=$(basename "$f") gh pr merge 5',
             'n=$(basename "$f") "$X" y',
@@ -4713,34 +5249,32 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
         ):
             for script in self.HOOKS:
                 with self.subTest(script=script, command=command):
-                    self.assertIsNotNone(self._decision(script, command))
+                    self.assertIsNotNone(self._decision(script, command + self.WATCHED))
         # 後ろの gh の検査は変わらない。
         self.assertEqual(self._decision(GH_GUARD, 'n=$(cat "$f"); gh pr merge 5'), "deny")
 
     def test_reading_assignment_is_read_as_true(self):
-        """読むだけの代入の前後の確認は、代入を `true` と書いたときと同じになる（#977）。"""
+        """読むだけの代入の前後の判定は、代入を `true` と書いたときと同じになる。"""
         for before, after in itertools.product(("", "cd a;", "cd a && ", "if ", "A=1 ", "`x` | "), (
             "", "; y", ";y=$X", '; "$X"', ';"$X"', '|"$X"', ' || $X y', ';x=$("$X" y)',
             '&&x=$(timeout 5 "$X" y)', "; x=`$X y`", '\n"$X" y',
         )):
             with self.subTest(before=before, after=after):
                 self.assertEqual(
-                    command_line.unreadable_command_reason(before + 'n=$(cat "$f" "a b")' + after),
-                    command_line.unreadable_command_reason(before + "true" + after),
+                    command_line.unreadable_command_reason(before + 'n=$(cat "$f" "a b")' + after + self.WATCHED),
+                    command_line.unreadable_command_reason(before + "true" + after + self.WATCHED),
                 )
 
     def test_expansion_before_command_keeps_invocations(self):
-        """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（ask にもなる）。"""
+        """`${X:=} git push` の git は、ほかの hook が使う `invocations` から消えない（止める理由にもなる）。"""
         command = "${REVIEW_EMPTY:=} git push origin x"
         self.assertEqual(command_line.invocations(command, "git"), [["push", "origin", "x"]])
         self.assertIsNotNone(command_line.unreadable_command_reason(command))
 
-    def test_gh_reason_is_not_hidden_by_unreadable_reason(self):
-        """coderabbit_gate は、同じ command の決められない段より、gh の呼び出しの ask の理由を出す。"""
-        code, output = _invoke(CODERABBIT_GATE, 'gh alias set x "pr view"; $X')
-        self.assertEqual(code, 0)
-        self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
-        self.assertIn("alias", _reason(output))
+    def test_unreadable_segment_is_denied_before_asking(self):
+        """coderabbit_gate は、同じ command の gh の呼び出しを人に聞くより先に、読めない段を書き直させる。"""
+        self.assertEqual(self._decision(CODERABBIT_GATE, 'gh alias set x "pr view"; $X'), "deny")
+        self.assertEqual(self._decision(CODERABBIT_GATE, 'gh alias set x "pr view"'), "ask")
 
     def test_ordinary_commands_pass(self):
         """gh を呼ばない普通の command は、今のとおり通る。"""
@@ -4761,7 +5295,7 @@ class GhSpellingEarlyExitTests(unittest.TestCase):
 
 
 class ReservedWordTests(unittest.TestCase):
-    """止める側は、予約語の後ろの語を command の位置として読む（#977）。"""
+    """止める側は、予約語の後ろの語を command の位置として読む。"""
 
     FORMS = (
         "if gh pr merge 5; then :; fi",
@@ -4815,7 +5349,7 @@ class ReservedWordTests(unittest.TestCase):
     def test_calls_after_reserved_words_come_after_the_other_calls(self):
         """予約語の後ろで見つけた呼び出しは、ほかの呼び出しの後ろに置く。
 
-        最初の作成で決める branch_base_guard の判断を、develop と同じに保つ。
+        最初の作成で決める branch_base_guard の判断を変えない。
         """
         command = "if git checkout -b hotfix/a; then :; fi; true;git checkout -b feature"
         self.assertEqual(
@@ -4835,8 +5369,8 @@ class ReservedWordTests(unittest.TestCase):
         )
         self.assertEqual(_invoke(GH_GUARD, f"if {call}; then echo ok; fi"), _invoke(GH_GUARD, call))
 
-    def test_expanding_prefix_redirect_asks(self):
-        """前置した redirect は飛ばさない。展開のある redirect の語は決められない側（ask）に残る。"""
+    def test_expanding_prefix_redirect_is_denied(self):
+        """前置した redirect は飛ばさない。展開のある redirect の語は決められない側（deny）に残る。"""
         for command in (">$(gh pr merge 1 --admin) true",):
             with self.subTest(command=command):
                 self.assertIsNotNone(command_line.unreadable_command_reason(command))
@@ -4844,10 +5378,15 @@ class ReservedWordTests(unittest.TestCase):
                     code, output = _invoke(script, command)
                     self.assertEqual(code, 0)
                     self.assertIsNotNone(output, f"通してしまった: {script}")
-                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "ask")
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
 
     def test_words_outside_command_position_stay_arguments(self):
-        """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。"""
+        """引数の中の予約語・gh、前置した redirect の後ろ、command を取る command の引数の後ろは、呼び出しとして拾わない。
+
+        gh を起動しうる merge には、gh_metadata_guard だけが確認の画面を出す（`merge_in_unread_place`）。
+        """
+        asked = ("echo if gh pr merge 5", "2>/dev/null gh pr merge 5", "env -i gh pr merge 5", "timeout 5 gh pr merge 5",
+                 "<(echo) gh pr merge 5", '"2>/dev/null" gh pr merge 5')
         for command in (
             "echo if gh pr merge 5",
             "grep -n gh scripts/hooks/*.py",
@@ -4861,8 +5400,202 @@ class ReservedWordTests(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 self.assertEqual(command_line.invocations(command, "gh"), [])
-                for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+                for script in (PUBLICATION_GUARD, CODERABBIT_GATE):
                     self.assertEqual(_invoke(script, command), (0, None))
+                code, output = _invoke(GH_GUARD, command)
+                self.assertEqual(code, 0)
+                self.assertEqual(output and output["hookSpecificOutput"]["permissionDecision"],
+                                 "ask" if command in asked else None)
+
+
+class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
+    """repository の指定が2つ以上あれば止め、引数か区切りかを決められない語も止める。"""
+
+    def _decision(self, script, command):
+        code, output = _invoke(script, command)
+        self.assertEqual(code, 0)
+        return (output["hookSpecificOutput"]["permissionDecision"], _reason(output)) if output else (None, "")
+
+    def test_two_repositories_are_denied(self):
+        merge = "pr merge 5 --squash --subject s --body b"
+        for script, command in (
+            (GH_GUARD, f"gh --repo a/b -R c/d {merge}"),
+            (GH_GUARD, f"gh -R a/b --repo= {merge}"),
+            (GH_GUARD, f"gh --repo a/b {merge} -R c/d"),
+            (GH_GUARD, f"gh {merge} -Ra/b --repo=c/d"),
+            (GH_GUARD, "gh issue close 5 --repo a/b -R c/d"),
+            (CODERABBIT_GATE, "gh pr comment 5 --repo a/b -R c/d --body x"),
+        ):
+            with self.subTest(command=command):
+                decision, reason = self._decision(script, command)
+                self.assertEqual(decision, "deny")
+                self.assertIn("どの repository", reason)
+
+    def test_one_repository_is_not_repeated(self):
+        heads = (("pr", "merge"), ("issue", "close"), ("pr", "comment"))
+        for command in ("gh pr merge 5", "gh -R a/b pr merge 5", "gh pr merge 5 -Ra/b",
+                        "gh pr comment 5 --repo=a/b --body '--repo と -R の話'",
+                        "gh issue close 5 --repo a/b; gh issue close 6 --repo a/b",
+                        "gh issue close 5 --repo a/b;gh issue close 6 --repo a/b",
+                        "gh issue close 5 --repo a/b&& ls -R",
+                        "gh issue close 5 --repo a/b\ngh issue close 6 --repo a/b"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.gh_repeated_repo_reason(command, heads))
+
+    def test_reading_commands_may_name_two_repositories(self):
+        """`gh search` は repository を繰り返せる。"""
+        command = "gh search issues x --repo a/b --repo c/d"
+        for script in (GH_GUARD, CODERABBIT_GATE):
+            self.assertIsNone(_invoke(script, command)[1])
+
+    def test_repository_variable_is_denied(self):
+        merge = "gh pr merge 5 --squash --subject s --body b"
+        for command in ("GH_REPO=c/d gh issue close 5", "export GH_REPO=c/d; gh issue close 5",
+                        "export GH_REPO=c/d\ngh issue close 5", "env GH_REPO='c/d' gh issue close 5",
+                        "GH_REPO=c/d gh pr -R a/b merge 5", f"GH_REPO=c/d {merge}", f"export GH_REPO=c/d; {merge}"):
+            with self.subTest(command=command):
+                decision, reason = self._decision(GH_GUARD, command)
+                self.assertEqual(decision, "deny")
+                self.assertIn("`GH_REPO`をやめ", reason)
+        heads = (("pr", "merge"), ("issue", "close"))
+        for command in ("GH_REPO=c/d gh issue close 5", "GH_REPO+=c/d gh issue close 5",
+                        "for GH_REPO in a/b c/d; do export GH_REPO; gh issue close 5; done", "printf -v GH_REPO c/d; gh issue close 5",
+                        "read GH_REPO < f; gh issue close 5", "(GH_REPO=c/d gh issue close 5)", "export 'GH_REPO=c/d'; gh issue close 5",
+                        "GH_REPO=c/d gh issue close 5 --comment GH_REPO", "read -t GH_REPO; gh issue close 5 --comment x"):
+            with self.subTest(command=command):
+                self.assertIn("GH_REPO", command_line.gh_repo_variable_reason(command, heads))
+        for command in ("GH_REPO=c/d gh issue view 5", "export GH_REPO=c/d; gh pr list", "echo $GH_REPO ${GH_REPO}; gh issue close 5",
+                        "MY_GH_REPO=c/d; gh issue close 5", "GH_REPO=c/d gh issue list --label close",
+                        "gh pr merge 5 --squash --subject 'GH_REPO を止める' --body b",
+                        "gh pr merge 5 --squash --subject 'docs for GH_REPO' --body 'export GH_REPO=c/d の話'",
+                        "gh issue close 5 --reason 'not planned' --comment GH_REPO", "gh issue close 5 --comment 'GH_REPO=c/d の説明'",
+                        "gh issue close 5 --comment='GH_REPO=c/d の説明'", "gh pr merge 5 --squash --subject 'GH_REPO= の話' -b GH_REPO"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.gh_repo_variable_reason(command, heads))
+
+    def test_a_program_in_braces_is_denied(self):
+        for script in (GH_GUARD, PUBLICATION_GUARD, CODERABBIT_GATE):
+            with self.subTest(script=Path(script).name):
+                output = _invoke(script, "{gh,pr} merge 5")[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("ので止める", _reason(output))
+        for command in ("gh pr list --json number --jq '.[] | {gh, pr}'", "echo '{gh,pr} x'; gh pr list", "cp a{,b} && gh pr list"):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.unreadable_command_reason(command))
+
+    def test_a_plain_command_is_required_when_the_counts_differ(self):
+        """hook の読めた呼び出しと数が合わない command は、確認の画面を出さずに止める。"""
+        for script, command in (
+                (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-veri origin a"), (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-verif"),
+                (PUBLICATION_GUARD, f'x="$({" " * 250}gh pr create --title t --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, f'x="$({" " * 250}gh pr view 5 | tail -1) $(gh pr create --title "a b" --body-file /tmp/a.md)"'),
+                (GIT_HOOK_BYPASS_GUARD, 'echo --no-"veri"; timeout 9 git push --no-verify'),
+                (GIT_HOOK_BYPASS_GUARD, "timeout 9 git push --no-verify"), (GIT_HOOK_BYPASS_GUARD, "git commit -m $(a | b) --no-verify"),
+                (WORKTREE_GUARD, "timeout 9 git reset -q --hard"), (WORKTREE_GUARD, "git -C $(a | b) reset --hard"),
+                (WORKTREE_GUARD, "timeout 9 git restore a.txt"), (WORKTREE_GUARD, "x=$(git checkout -- a.txt)"),
+                (PUBLICATION_GUARD, "timeout 9 gh issue comment 5 --body-file /tmp/a.md"),
+                (PUBLICATION_GUARD, "gh pr edit 5 --add-label ${x:-a | b} --body-file /tmp/a.md"),
+                (PUBLICATION_GUARD, 'x="$(gh pr create --title t --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, 'x="$(gh pr create --title "a b" --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, 'x="$(gh pr create --title "fix(a): b" --body-file /tmp/a.md)"'),
+                (PUBLICATION_GUARD, "x=$(gh pr create --title t --body-file /tmp/a.md | tail -1)"),
+                (WORKTREE_GUARD, "echo 'git reset --hard' ; timeout 9 git reset --hard"),
+                (GH_GUARD, "timeout 9 gh issue close 5"),
+                (GH_GUARD, "timeout 9 gh project item-edit --id a --single-select-option-id 98236657")):
+            with self.subTest(script=Path(script).name, command=command):
+                output = _invoke(script, command)[1]
+                self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("単独の command に", _reason(output))
+
+    def test_long_quoted_text_is_read_in_time(self):
+        for unit in ("$(", "$(a ", "$( gh"):
+            with self.subTest(unit=unit):
+                started = time.monotonic()
+                publication_guard_hook._quoted_post_reason('"' + unit * (80000 // len(unit)) + '"')
+                self.assertLess(time.monotonic() - started, 1)
+
+    def test_plain_commands_match_the_counts(self):
+        """単独で書いた command と、文の中の字は止めない。"""
+        for command in ("git commit --no-verify", "cd x && git push --no-verify", "git reset --hard", "(cd x && git reset --hard)",
+                        "git reset --hard && git clean -fd", "git -C '/a b' restore 'c d'", "if git restore a; then echo b; fi",
+                        "git checkout -- a", "git checkout .", "timeout 9 git restore --staged a", "timeout 9 git clean -n", "timeout 9 git status",
+                        "echo 'git reset --hard' > a.txt", "cat > a.md <<'EOF'\ngit reset --hard\nEOF\ngit status",
+                        "git log --grep 'reset --hard'", "echo git reset --hard; echo git push --no-verify", "printf git restore a", "timeout 9 git push origin a",
+                        "timeout 9 git restore  --staged a", "timeout 9 git clean \\\n  -n", "git log -3; grep -n -- --no-verify a.py",
+                        "git status; python3 a.py reset --hard"):
+            for pattern in (git_hook_bypass_guard._NO_VERIFY, worktree_guard._DISCARD):
+                with self.subTest(command=command, pattern=pattern.pattern[:20]):
+                    self.assertIsNone(command_line.plain_command_reason(command, "git", pattern))
+        for command in ("gh pr edit 5 --body-file /tmp/a.md", "gh pr edit 5 --body-file='/a b/c.md' 2>&1 | tail -1",
+                        "for n in 5 6; do gh issue comment $n --body-file \\\n '/a b.md'; done", "gh issue close 5; gh issue close 6",
+                        "echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", "gh pr create --help | grep -- --body-file",
+                        "gh issue comment 5 --body '`gh issue close 5` を --body-file x で'", "timeout 9 gh issue view 5",
+                        "gh -R a/b issue close 5", "gh project field-list 5 | grep 98236657",
+                        "python3 x.py --body-file a.md; gh pr view 5"):
+            for pattern in (publication_guard_hook._BODY_FILE, guard._CLOSE_OR_DONE):
+                with self.subTest(command=command, pattern=pattern.pattern[:20]):
+                    self.assertIsNone(command_line.plain_command_reason(command, "gh", pattern))
+        for command in ("echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", 'x="$(gh pr view 5)"; gh pr edit 5 --body-file /tmp/a.md',
+                        "echo 'a `gh pr edit 5 --body-file x`'", 'x="$(gh pr view 5) a"; gh pr edit 5 --body-file /tmp/a.md',
+                        "git commit -m \"$(cat <<'EOF'\n`gh pr edit 5 --body-file x` の話\nEOF\n)\""):
+            with self.subTest(command=command):
+                self.assertIsNone(publication_guard_hook._quoted_post_reason(command))
+
+    def test_doubtful_separators_are_denied(self):
+        for word in ("!", "{", "}", "'!'", "'|'", '"&&"', "';'", "'('", r"\;", r"\|", '""\\&'):
+            for script in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
+                with self.subTest(word=word, script=script):
+                    decision, reason = self._decision(script, f"gh pr view 5 {word} --json title")
+                    self.assertEqual(decision, "deny")
+                    self.assertIn("引数がどこまでか", reason)
+
+    def test_doubtful_separators_are_denied_in_the_git_hooks(self):
+        """それぞれの hook が見る subcommand と、subcommand の前で切れた形だけを止める。"""
+        for script, forms in (
+            (GIT_HOOK_BYPASS_GUARD, ("commit -m {}", "push origin {}", "config user.name {}", "-c {} commit")),
+            (WORKTREE_GUARD, ("reset {}", "clean -n {}", "switch {}", "checkout {} -b x", "restore {}")),
+        ):
+            for form in forms:
+                for word in ("!", "{", "}", "'|'", r"\;"):
+                    command = "git " + form.format(word)
+                    with self.subTest(command=command, script=script):
+                        decision, reason = self._decision(script, command)
+                        self.assertEqual(decision, "deny")
+                        self.assertIn("git の引数の位置", reason)
+
+    def test_doubtful_separator_is_denied_before_asking_about_a_discard(self):
+        """捨てる操作でも、引数を字句で決められなければ、人に聞くより先に書き直させる。"""
+        with tempfile.TemporaryDirectory() as directory:
+            _git(directory, "init", "--quiet", ".")
+            with open(os.path.join(directory, "dirty.txt"), "w", encoding="utf-8") as handle:
+                handle.write("x")
+            for command, expected in (("git clean -fd", "ask"), ("git clean -fd '|' x", "deny"),
+                                      ("git reset --hard {", "deny")):
+                with self.subTest(command=command):
+                    _, output = _invoke(WORKTREE_GUARD, command, cwd=directory)
+                    self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], expected)
+
+    def test_plain_git_calls_are_not_denied(self):
+        for command in ("git grep -n -e '&&' -- scripts", "git log --grep '|'", "{ git commit -m x; }",
+                        "! git push origin x", "git commit -m 'a | b ; c'", "git commit -m x || { echo y; exit 1; }",
+                        "git switch x && git push", "(git commit -m x)", "if ! git push; then echo x; fi",
+                        "git commit -m x; echo '|'"):
+            for script in (GIT_HOOK_BYPASS_GUARD, WORKTREE_GUARD):
+                with self.subTest(command=command, script=script):
+                    self.assertIsNone(_invoke(script, command)[1])
+
+    def test_plain_separators_are_not_denied(self):
+        for command in (
+            "{ gh pr view 5; }", "{ gh pr view 5 ; } 2>&1", "( gh pr view 5 )", "! gh pr view 5",
+            "if ! gh pr view 5; then echo x; fi", "gh pr view 5 || { echo x; exit 1; }",
+            "gh pr view 5 | jq '{' ", "gh pr view 5 & wait", "gh pr view 5 && ! false",
+            "gh pr view 5 --jq '{a: .b} | !c'", 'gh pr view 5 --jq "a ; b"', "gh pr view 5 '' --json title",
+            "find . -name '!' -exec ls {} \\;", "find . \\( -name a \\) ; gh pr view 5",
+            "f() { gh pr view 5; }", "while ! gh pr view 5; do sleep 1; done", "gh pr view 5 # } !",
+            "{\ngh pr view 5\n}",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(command_line.unreadable_command_reason(command))
 
 
 class GlobalOptionTests(unittest.TestCase):
@@ -4934,7 +5667,7 @@ class GhMisplacedOptionTests(unittest.TestCase):
         """gh では知らない `--` 始まりを飛ばさず、隠れた組として止める。
 
         gh は `gh --method GET api …` を実行する（2026-12-01 に実測）。1語として飛ばすと、
-        値の `POST` を先頭の語と読み、隠れた `api` を見つけない。git は今までどおり飛ばす。
+        値の `POST` を先頭の語と読み、隠れた `api` を見つけない。git は飛ばす。
         """
         skip = command_line.skip_global_options
         self.assertEqual(skip(["--method", "POST", "api", "x"], "gh")[0], "--method")
@@ -4957,7 +5690,7 @@ class GhMisplacedOptionTests(unittest.TestCase):
                 )
 
     def test_version_help_and_options_after_the_subcommand_still_pass(self):
-        """`gh --version`、`gh --help`、subcommand の後ろの option は、今までどおり通す。"""
+        """`gh --version`、`gh --help`、subcommand の後ろの option は通す。"""
         hooks = (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD)
         for command in ("gh --version", "gh --help"):
             for hook in hooks:
@@ -5033,7 +5766,7 @@ class GhMisplacedOptionTests(unittest.TestCase):
                 self.assertEqual(
                     output["hookSpecificOutput"]["permissionDecision"], "deny", command
                 )
-        # 照らす組でなければ、空の引数があっても今までどおり通す。
+        # 照らす組でなければ、空の引数があっても通す。
         for command in ('gh pr "" view 5', 'gh issue "" list'):
             for hook in (GH_GUARD, CODERABBIT_GATE, PUBLICATION_GUARD):
                 with self.subTest(hook=hook, command=command):
@@ -5129,7 +5862,7 @@ class GhMisplacedOptionTests(unittest.TestCase):
 
 
 class CommandFromTests(unittest.TestCase):
-    """`command_line.command_from`のtest。**5本のhookが共有する入口である。**
+    """`command_line.command_from`のtest。**hookが共有する入口である。**
 
     妥当なJSONでもmappingでない入力で、`AttributeError`を出さないことを見る。
     **hookが例外で落ちると、止めているはずの判定が走らない。**
@@ -5313,7 +6046,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 )
 
     def test_control_flow_written_on_one_line_is_detected(self):
-        """1行で書いた条件分岐の中も拾う。予約語（`then`など）の後ろをcommand位置として読む（#977）。"""
+        """1行で書いた条件分岐の中も拾う。予約語（`then`など）の後ろをcommand位置として読む。"""
         for command in (
             "if false; then git push origin develop; fi",
             "if false ; then git push origin develop ; fi",
@@ -5340,7 +6073,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
                 )
 
     def test_separator_without_a_leading_space_is_not_added_for_evidence(self):
-        """`glued_separators=False`では、前と同じく空白だけで分ける（`stop_claim_guard.py`が使う）。"""
+        """`glued_separators=False`では、空白だけで分ける（`stop_claim_guard.py`が使う）。"""
         self.assertEqual(
             command_line.invocations("cat x;git push origin develop", "git", glued_separators=False),
             [],
@@ -5424,7 +6157,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
     def test_command_substitution_on_one_line_is_still_missed(self):
         """**1行に収めた`$(...)`と`eval`の内側は今も素通りする。**
 
-        `command_line`のdocstringに書いた形である。置換の中の`(`／`)`／`;`で
+        `command_line`のdocstringに書いた形である。置換の中の`(`／`)`で
         語を切ると、閉じの`)`が区切りになり後ろの引数が落ちるので切らない。
         **改行を挟んだ`$( )`の中の行は、行として拾う。**その差を並べて固定する。
         **直したらこのtestが落ちる。**そのときはdocstringも直す。
@@ -5637,7 +6370,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         """引用符が閉じていないcommandから、`invocations`は呼び出しを返さない。
 
         引用の中で切らないため、後ろの行も引用の中として読む。`tokenize`が失敗し、
-        `invocations`は空を返す。止める側の hook は、この段を ask にする（#983）。
+        `invocations`は空を返す。gh か、見張る操作の git の字があれば、止める理由になる。
         """
         self.assertIsNotNone(
             command_line.unreadable_command_reason("echo 'x\ngit push origin develop")
@@ -5665,7 +6398,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         )
 
     def test_substitution_keeps_the_following_arguments(self):
-        """置換の後ろの引数を、前と同じく呼び出しの引数に残す。
+        """置換の後ろの引数を、呼び出しの引数に残す。
 
         置換の中の`)`で語を切ると、`--hard`や`--body`が検査から落ちる。**前の分け方の呼び出しは
         先頭に必ず残る**ので、先頭を見る（足した呼び出しは後ろに並ぶ）。
@@ -5693,7 +6426,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         )
 
     def test_redirect_stays_one_word(self):
-        """redirectは前と同じく1語のままにする。
+        """redirectは1語のままにする。
 
         `2>/dev/null`を`2`、`>`、`/dev/null`に分けると、`gh issue close 2>/dev/null 12`の
         対象を#2と読み、`git checkout main 2>/dev/null`の`2`と`/dev/null`をpathspecと読む。
@@ -5842,7 +6575,7 @@ class CommandLineSegmentsTests(unittest.TestCase):
         # 条件分岐。bashは走らせないが、字句だけで見るこちらは1件返す。
         ("if false; then\ngit push origin develop\nfi",
          [], [["push", "origin", "develop"]]),
-        # 1行の条件分岐も同じ。予約語の後ろをcommand位置として読む（#977）。
+        # 1行の条件分岐も同じ。予約語の後ろをcommand位置として読む。
         ("if false; then git push origin develop; fi",
          [], [["push", "origin", "develop"]]),
     )
@@ -5932,7 +6665,7 @@ class GitHookBypassGuardTests(unittest.TestCase):
             # 値を次の語で取る global option の後ろの subcommand も読む。
             "git --attr-source HEAD commit --no-verify -m x",
             "git --shallow-file x commit --no-verify -m x",
-            # `=` でつないだ形は前から止まる。網羅のために置く（回帰の test ではない）。
+            # `=` でつないだ形も止める。
             "git --attr-source=HEAD commit --no-verify -m x",
             "cd /x && git commit -n -m x",
             "cd /x;git commit -n -m x",
@@ -5972,7 +6705,7 @@ class GitHookBypassGuardTests(unittest.TestCase):
                 self.assertDenied(command, "hook の場所を変えている")
 
     def test_hooks_path_through_the_environment_is_not_checked(self):
-        """環境変数の形は止めない（module の docstring。3巡で収まらず限界にした）。"""
+        """環境変数の形は止めない（module の docstring に書いた限界）。"""
         for command in (
             "GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m x",
             "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x",
@@ -6045,7 +6778,7 @@ class GitHookBypassGuardTests(unittest.TestCase):
 class HookPayloadShapeTests(unittest.TestCase):
     """**hookが、mappingでない入力で落ちないことを確かめる**。
 
-    **後から足したhookもこの一覧へ入れる。**一覧に無いhookは、壊れても静かに素通りする。
+    **後から足したhookもこの一覧へ入れる。**
     """
 
     HOOKS = (GH_GUARD, BASE_GUARD, CODERABBIT_GATE, WORKTREE_GUARD, GIT_HOOK_BYPASS_GUARD,
@@ -6092,7 +6825,7 @@ class SourceCompileWarningTests(unittest.TestCase):
 
         **新しいPythonでは、invalid escape sequenceがSyntaxWarningとしてstderrへ出る。**
         hookの子processのstderrが空であることを確かめるtestがそれで落ち、
-        push前の検査を通せなくなった。**CIでは出ない。**このfileが先に`command_line`を
+        push前の検査を通せなくなる。**CIでは出ない。**このfileが先に`command_line`を
         importして`.pyc`を作るため、子processはsourceをcompileし直さない。
         `PYTHONDONTWRITEBYTECODE=1`の端末でだけ表に出る。
         """
@@ -6115,10 +6848,10 @@ class SourceCompileWarningTests(unittest.TestCase):
 
 
 class LaunchLineFailClosedTests(unittest.TestCase):
-    """hook が走れなかったとき、起動の行が黙って通さない（#977 作業リスト8）。
+    """hook が走れなかったとき、起動の行が黙って通さない。
 
     Claude Code は hook の 0 と 2 以外の終わり方を「止めない誤り」として扱い、tool をそのまま走らせる。
-    publication guard（exit 2）と top_checkout_guard（#986 の ask）を除く8行は、
+    publication guard（exit 2）と top_checkout_guard（ask）を除く8行は、
     `scripts/hooks/run_hook.sh` を通して起動する。run_hook.sh は hook の 0・2 と、記録の側の hook が
     意図して返す 3（`hook_input.NOTICE`）をそのまま返す。それ以外は PreToolUse で ask、PostToolUse で
     exit 2 に倒す。Stop は止めずに exit 1 と理由を返す（stop_claim_guard は判定できなければ通す方針）。
@@ -6263,7 +6996,7 @@ class LaunchLineFailClosedTests(unittest.TestCase):
                         self.assertFailsClosed(event, name, self._run(event, name))
 
     def test_missing_shared_module_fails_closed(self):
-        """実際の hook で、共通の module が無いときに黙って通らない（issuecomment-7897157637 の形）。"""
+        """実際の hook で、共通の module が無いときに黙って通らない。"""
         cases = (("command_line", [pair for pair in self.WRAPPED if pair[1] != "review_record"]),
                  ("hook_input", [pair for pair in self.WRAPPED if pair[1] == "review_record"]))
         for module, pairs in cases:
@@ -6418,7 +7151,7 @@ class LaunchLineFailClosedTests(unittest.TestCase):
                      "git commit --no-verify -m x", "git reset --hard", "gh pr merge 5")
 
     def test_real_hooks_decide_the_same(self):
-        """今の8本の判定（exit code と標準出力）を、起動の行が書き換えない。ふだんの git・gh は ask なしで通る。"""
+        """hookの判定（exit code と標準出力）を、起動の行が書き換えない。ふだんの git・gh は ask なしで通る。"""
         decided = 0
         for event, name in self.WRAPPED:
             commands = self.REAL_COMMANDS if event == "pre" else ("",)

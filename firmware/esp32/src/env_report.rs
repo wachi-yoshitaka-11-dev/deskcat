@@ -40,7 +40,7 @@
 //! （古い1件は`superseded`へ数えて捨てる）、sessionが確立した後の最初の周回で送る。**送った後は持たない**（同じ値を送り直さない）。
 //! **欠測の周期（失敗、範囲外のみ、送れる量が無い周期）は、持っている未送出の1件も捨てる**（`stale_dropped`）。値は測定時刻を持たないため、
 //! 前の周期の値を、欠測の後の値として送らないためである。
-//! 送る条件・周期・欠測・範囲は`docs/protocol/esp32-pi-protocol.md`の「`environment`」が正本である（**ここへ再掲しない**）。
+//! 送る条件・周期・欠測・範囲は、このmoduleのdocが正本である（範囲の値は[`deskcat_core::sensor::env::Publishable`]）。
 //!
 //! # 失敗の扱い
 //!
@@ -50,10 +50,10 @@
 //!
 //! # 確かめていないこと
 //!
-//! **このmoduleの振る舞いは、host testでも実機でも確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
+//! **このmoduleの振る舞いは、host testでは確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
 //! `esp_idf_svc`へ依存するため、host testでは動かせない。範囲の判定は`deskcat_core::sensor::env`のhost testが固定している。
-//! 実機の確認（`ENV-01`が周期どおりに測れること、`environment`がPiへ届くこと、tapの検出が遅れないこと）は、
-//! 実機の統合が持つ。**周期と変換待ちの実測は無い。**
+//! 製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。**tapの検出が遅れないことは確かめていない。
+//! 変換待ちの実測は無い。**周期は、60秒ごとに`env_reading`が出た記録がある（[EXP-062](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)）。
 
 use deskcat_core::protocol::{Environment, FiniteF32};
 use deskcat_core::sensor::env::{

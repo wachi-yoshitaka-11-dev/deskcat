@@ -20,19 +20,20 @@
 //!
 //! # 失敗の扱い
 //!
-//! I2Cの読み出しが失敗しても止まらない（1 transactionは有限時間で返る。上限は`config::I2C_TRANSACTION_TIMEOUT_MS`の100 ms）。
+//! I2Cの読み出しが失敗しても止まらない（1 transactionは有限時間で返る。上限は`config::I2C_TRANSACTION_TIMEOUT_MS`）。
 //! **設定（`configure`）は、Device IDが一致したときだけ走る**（一致しなければ`start_product_sensors`／`start_tap`が`tap_not_started`をlogへ出す）。
 //! **設定（`configure`）が走る場所はbuildで違う。**`bringup-display-13`を持たないbuildは、起動時のI2C bring-upの直後、
-//! main loopの前で走る（`BootSession::start`の前でもあるため、`configure`の時間が最初の`boot`の送出を遅らせうる）。
+//! main loopの前で走る（`BootSession::send_boot`の前でもあるため、`configure`の時間が最初の`boot`の送出を遅らせうる）。
 //! `bringup-display-13`付きbuildは、LCDのbring-upが済んだ後にmain loopの1周回の中で走る（その1周回が、`configure`の時間だけ延びうる）。
 //! 読み出しは、いずれのbuildでもmain loopの1周回に乗る。[`MAX_CONSECUTIVE_ERRORS`]回続けて失敗したら、
 //! 検出をやめる（bus固着のとき、main loopを毎周回I2C timeoutで塞がないため）。やめたことはlogへ出す。
 //!
 //! # 確かめていないこと
 //!
-//! **このmoduleの振る舞いは、host testでも実機でも確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
+//! **このmoduleの振る舞いは、host testでは確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
 //! `esp_idf_svc`へ依存するため、host testでは動かせない。判定は`deskcat_core::sensor::tap`のhost testが固定している。
-//! 実機の確認（指で軽く叩いて`tapped`がPiへ届くこと、閾値の適否、誤検出）は#21の実機統合が持つ。`configure`は、測定modeへ入れた直後に`INT_SOURCE`を
+//! 製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。
+//! 閾値の適否と誤検出の実機の確認は、#21の実機統合が持つ。`configure`は、測定modeへ入れた直後に`INT_SOURCE`を
 //! 1回読んで捨てる（過渡でtapのbitが立つかは確かめていない。立っても誤った`tapped`を送らないための備えである）。
 
 // tapを持たない試験buildではdead_codeになる。moduleごと`#[cfg]`で落とさず、
@@ -132,7 +133,7 @@ impl TapDetector {
     }
 
     /// 時刻に達していれば、保留中のtapを決め（`TapFilter::on_tick`）、`INT_SOURCE`を1回読む。**送るべきevent（`tapped`と`shaken`）を[`PollEvents`]で返す。**
-    /// `touch_blocks`は、タッチの接触中か離れた直後か（`deskcat_core::sensor::tap::touch_blocks_tap`。タッチを読まないbuildは`false`）。
+    /// `touch_blocks`は、タッチのためにtapを捨てるか（`deskcat_core::sensor::tap::touch_detection_blocks_tap`。タッチを読まないbuildは`false`）。
     /// 接触中か直後のtapは捨てて`dropped_touch`に数える。保留する構成では、見つけた周期ではなく、保留が明けた周期に`tapped`を`true`にする。
     /// 1周期に`tapped`が`true`なのは高々1回である（保留が明けた周期に新しく見つけたtapは、最小間隔未満として捨てる）。
     /// `session_epoch`は`PiLink::session_epoch`（sessionが入れ替わったら、保留中の1件を捨てる。`TapFilter::on_session`）。
@@ -191,7 +192,7 @@ impl TapDetector {
                 let decision = self
                     .filter
                     .on_tap(now_ms, session_established, touch_blocks);
-                // `uptime_ms`は`poll`の開始時刻で、`face_drawn`の`uptime_ms`と同じESP32の時計。差が検出から描画完了までの時間（#22のrunbookの`B - D`）。
+                // `uptime_ms`は`poll`の開始時刻で、`face_drawn`の`uptime_ms`と同じESP32の時計。差が検出から描画完了までの時間。
                 self.log_decision("tap_detected", decision, Some(int_source), Some(now_ms));
                 events.tapped |= decision == Decision::Send;
                 events

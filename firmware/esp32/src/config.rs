@@ -11,7 +11,7 @@ pub const BOARD: &str = "esp32";
 
 /// Heartbeat の周期（milliseconds）。
 ///
-/// **暫定値である。**Protocol §5.7 が決めた `ping`（Pi→ESP32）の間隔とは別のもので（同節）、
+/// **暫定値である。**仕様の「`ping`」が決めた `ping`（Pi→ESP32）の間隔とは別のもので、
 /// この値に一次資料の根拠は無い。
 /// 用途が決まった時点で置き換える。
 ///
@@ -75,7 +75,7 @@ pub const I2C_TRANSACTION_TIMEOUT_MS: u64 = 100;
 /// いずれにも効かない。外した場合の帰結は「撮り直す」に留まる。**どの値が5項目に効くかの判定は
 /// 同policyが正本であり、ここへ5項目を再掲しない。**この待ちはbacklightの点灯時間を延ばすが、
 /// 流れる電流は変えない。電源の余裕の解析はbacklightが点灯した状態を含む
-/// （`main.rs`のmodule doc「`DISP-01`のbring-upを有効にする手順」節）。
+/// （`docs/hardware/power-budget.md`の`3V3 pinの限界（2026-12-06）`節）。
 ///
 /// 5色とpatternの合計でこの値の6倍だけ、`run_i2c_bringup`のlog（`accel_device_id`・
 /// `env_chip_id`）が遅れて出る。**それに描画の時間と、描画の段ごとの待ち（main loopが
@@ -215,8 +215,7 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 }
 
 /// Pi link（`PI-UART-TX`／`PI-UART-RX`）のbaud（Hz）。
-/// **確定値ではない。**`docs/protocol/esp32-pi-protocol.md`§2の`Baud`行が`Candidate`
-/// （両端で検証する）とする115200 bpsを使う（`PROTO-TBD-001`、最終baudは未確定）。
+/// 正本は`docs/protocol/esp32-pi-protocol.md`の「Transport」の`Baud`行である。
 /// 直列4.7 kΩを入れたままこのbaudで通信できるかは、初回の接続で確かめる
 /// （`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`4）。
 /// Pi linkはUART0のconsoleとは別のUARTであり、console（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える必要は無い。
@@ -260,22 +259,13 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// 読みに行く間隔の最大値と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`、
 /// `crate::health::UartObservations`）。**eventが数えられなかった場合もありうる**（同関数のdoc）。
 ///
-/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（§5.1）に
+/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（仕様の「`hello`」）に
 /// 続けて`get_status`等の別messageが即座に届く場合（`apps/deskcatd/src/serial/coordinator.rs`参照）を想定し、
 /// hardware FIFO（128 byte）の4倍を確保して複数行分の余裕を見た。この余裕（4倍）は、
 /// main loopが次に`read`を呼ぶまで、受信bufferだけで溢れないための根拠である。
 /// **このring bufferが実機で溢れないことはbuildでは示せない。**実機確認の項目とする
-/// （`console.rs`のmodule doc参照）。**`generate_sid`が行うNVSへの書き込み・
-/// 消去（flash操作）の間、UART受信interruptが遅延・停止しうるかどうかは
-/// 確認していない。**`generate_sid`は起動直後に1回だけ呼ぶ（`main.rs`の
-/// `BootSession::start`の引数評価）。`UartDriver`のinstall後に評価されるため、受信
-/// interruptが有効な状態で発生する。書き込みは通常`set_u32`1回分だが、
-/// `EspDefaultNvsPartition::take()`が`ESP_ERR_NVS_NO_FREE_PAGES`／
-/// `ESP_ERR_NVS_NEW_VERSION_FOUND`を検知した場合は`nvs_flash_erase()`で
-/// partition全体を消去する経路もある（`generate_sid`のdoc「衝突許容確率」
-/// 節参照。この経路の実在はesp-idf-svcのsourceで確認済み）。**この書き込み・
-/// 消去の間、UART受信interruptが遅延・停止しうるかどうかは一次資料で
-/// 確認しておらず、この版ではその影響を測っていない。**
+/// （`console.rs`のmodule doc参照）。`generate_sid`のNVSへの書き込み・消去は、
+/// UART driverを作る前（`crate::pi_port`）に終わるので、受信と重ならない。
 pub const PI_PROTOCOL_UART_RX_BUFFER_BYTES: usize = 512;
 
 /// Pi link UARTの送信ring buffer容量（byte）。受信側ほど余裕を必要と
@@ -333,9 +323,6 @@ pub const LED_LAMP_TEST_HOLD_MS: u32 = 10_000;
 /// `happy`の受理で`LED-REACT`（赤）を点ける時間（milliseconds）。
 ///
 /// **一般値である。**値は[led-514-demo.md](../../../docs/hardware/led-514-demo.md)の`役割と表示`が選んだ
-/// 1秒であり、一次資料に基づかない。表示の長さは流れる電流を変えず（電流は直列抵抗`R`が決める）、
-/// 外した場合の帰結は見え方が変わるだけなので、
-/// [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の安全要件5項目の
-/// いずれにも効かない（**どの値が5項目に効くかの判定は同policyが正本であり、ここへ再掲しない**）。
+/// 1秒である。安全要件5項目に効かない理由は[`LED_BLINK_PERIOD_MS`]と同じである。
 #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
 pub const LED_REACT_PULSE_MS: u32 = 1_000;

@@ -202,7 +202,6 @@ fn worst_case_lines_without_escapes_fit_in_the_line_limit() {
 ///
 /// このとき`encode_line`が[`ErrorCode::LineTooLong`]を返し、上限を超えた行が黙って
 /// wireへ出ることはない。**field上限は行長の十分条件ではない**という事実をここで固定する。
-/// escape後のwire sizeまで含めた上限の確定は`PROTO-TBD-002`に含める。
 #[test]
 fn strings_needing_json_escapes_can_exceed_the_line_limit() {
     let message = Message::Status(Box::new(Status {
@@ -515,8 +514,8 @@ fn finite_f32_refuses_non_finite_values() {
 }
 
 /// `status`のworst case（全string fieldを上限まで、全integerを最大値まで、`servo.limiter`を持たせた形）の
-/// 行の長さ。**この値は`limits::MAX_STATE_NAME_BYTES`を32から16へ下げた根拠である**
-/// （`limits::MAX_STATE_NAME_BYTES`のdoc）。
+/// 行の長さ。**この値は`limits::MAX_STATE_NAME_BYTES`の根拠である**
+/// （同定数のdoc）。
 fn worst_case_status_line_len() -> usize {
     let status = worst_case_messages()
         .into_iter()

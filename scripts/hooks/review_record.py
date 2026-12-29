@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""`/code-review` の実行を手元の log に残し、log への書き込みを止める hook（#814 の作業リストの9）。
+"""`/code-review` の実行を手元の log に残し、log への書き込みを止める hook。
 
-登録は `.claude/settings.json` の PreToolUse と PostToolUse である。役目は2つある。
+登録は `.claude/settings.json` の PreToolUse と PostToolUse である。役目は次のとおり。
 
 1. **記録する。**Skill の前と後の hook のうち、`agent_id` を持つもの（subagent の中の実行）で、
    skill が `code-review` のものだけを記録する。
@@ -9,14 +9,14 @@
      A が B の祖先であることを確かめて、`started` の行を書く。範囲が無い、2つ以上ある、
      SHA に直せない、A が B の祖先でない、のどれでも記録しない。**範囲を使えないことでは、
      実行を止めない。**Skill の呼び出しを止めるのは、下の「数えられない実行は、前の hook で
-     止める」（#828）の場合だけである（log を守る役目2は、別に Write や Bash を止める）。
+     止める」の場合だけである（log を守る役目2は、別に Write や Bash を止める）。
      記録しない理由は stderr に出し、exit 3（`hook_input.NOTICE`）で終える（黙って落とさない）。
    - 後の hook：`completed` の行に、完了の状態（`success`、`report`、`status`）を書く。
      `report` は、報告が指摘の一覧の形だったか（`review_coverage.is_findings_report`）。
    - 前と後は `tool_use_id` で組にする。判定は `scripts/review_coverage.py` が持つ。
    main の文脈での実行（`agent_id` が無い）は記録しない。2026-11-28 の実験で、
    main の文脈の Skill の後の hook には結果が届かず、レビューが終わったかを知る手段が無かった。
-   - **数えられない実行は、前の hook で止める**（#828）。ターミナルの対話のセッション
+   - **数えられない実行は、前の hook で止める**。ターミナルの対話のセッション
      （`CLAUDE_CODE_ENTRYPOINT` が `cli`）では、`context: fork` の skill は既定で background で走る。
      そのとき Skill の結果はレビューの報告ではなく起動の知らせになり、`report` が偽になる。
      `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` で起動したセッションでは待つ形で走り、数えられる。
@@ -24,7 +24,7 @@
      取れる subagent の中の `code-review` を deny する。この script の中では git を呼ぶ前に見る（時間切れで止め損ねない。
      `.claude/settings.json` の起動の command は、`CLAUDE_PROJECT_DIR` が無いときだけ git で root を探す）。
      範囲が commit に直せるかは見ない（git が要る）。直せない範囲も止め、env を付けて起動し直した後に、
-     今までどおり「記録しない」理由が stderr に出る。範囲を取れない実行（PR 番号での実行、`...`、
+     「記録しない」理由が stderr に出る。範囲を取れない実行（PR 番号での実行、`...`、
      先頭が `..` の path など）は、もともと記録に数えないので止めない。途中に `..` を含む path
      （`scripts/../X`）は、ref の名前（`origin/develop..HEAD`）と見分けられず、範囲として取るので止める。
      レビューを走らせても記録に残らず、merge の前の検査で初めて気付くのを防ぐ。数えられない実行を
@@ -47,14 +47,14 @@
        通る）。
 2. **log を守る。**log の path への Write／Edit／MultiEdit／NotebookEdit と、log の file 名を
    含む Bash／PowerShell を拒否する。log を書くのはこの hook だけである。
-3. **レビューの間、subagent に作業ツリーを変えさせない**（#828 の作業リストの4）。subagent の中の
+3. **レビューの間、subagent に作業ツリーを変えさせない**。subagent の中の
    Skill（`code-review`）の前の hook で、git の共通の dir の `REVIEW_WINDOW_DIR` に、Skill の
    `tool_use_id` ごとの印の file（session、時刻、Skill を呼んだ cwd の worktree の状態の写し）を作る。
    写しは、HEAD、追跡の外も含む `git status --porcelain`、追跡している file の変更の中身の hash、
    index の中身（次の commit に入る中身）の hash、ref と stash の名前、worktree の path の一覧。`--fix` の実行（直しを書く）では窓を開かない。一時の名前に書いてから
    置き換え、作る・消すだけにする（同時に書いても、書きかけを読んでも、印が壊れない）。切れた印は、
    新しい印を置くときに消す。
-   - **止める：**印がある間（`REVIEW_WINDOW_SECONDS`、30分）、同じ session の subagent（`agent_id`
+   - **止める：**印がある間（`REVIEW_WINDOW_SECONDS`）、同じ session の subagent（`agent_id`
      がある）からの Write／Edit／MultiEdit／NotebookEdit で、path（realpath で比べる）がこの
      repository の worktree のどれか、または git の共通の dir の中にあるもの。scratchpad や `/tmp`
      など、作業ツリーの外への書き込みは止めない（レビュー役が、commit の写しや指摘の JSON を置くため）。
@@ -62,10 +62,10 @@
      走らせ、この検査で例外が出ても log の保護は抜けない。
    - **知らせる：**後の hook で写しを取り直して比べ、違えば exit 2（`CHANGED_NOTICE`）で、変わった
      ものを stderr に出す。PostToolUse の exit 2 の stderr は Claude に届く。tool はもう走った後なので
-     止めはせず、変えたものは残る（#828 の2件、file の書き換えと一時の worktree は、どちらも後から
-     気付けば戻せる形だった）。
-   - Bash は見ない。字句で git を見分けて止める形は、止める一覧でも許す一覧でも穴が出た（#834 の
-     後の PR のレビューの1巡目と2巡目。`git branch -v foo`、`git apply --check --apply`、
+     止めはせず、変えたものは残る（file の書き換えと一時の worktree は、後から
+     気付けば戻せる）。
+   - Bash は見ない。字句で git を見分けて止める形は、止める一覧でも許す一覧でも穴が出る
+     （`git branch -v foo`、`git apply --check --apply`、
      `git diff --output=x`、作業ツリーの外の repository の git まで止める、など）。前後の比べなら、
      redirect や `python -c` での変化も見つかる。
    - 見分けずに時間の窓で止める理由：hook の入力には、Skill が起こした subagent を指す値が無い
@@ -81,21 +81,20 @@
        である。ref と stash は repository の全体で共通なので、ほかの worktree の作業でも知らせが出うる。ほかの worktree の
        中の file を Bash で変えても見つからない（Write 系は、どの worktree でも止める）。
      - 誤って知らせることがある。同じ worktree で別の session か main の会話が、レビューの間に
-       作業すれば、その変化も知らせる（例：確かめ専用のセッション D は #824 の worktree でレビューを
-       走らせ、同じ worktree で B が作業している）。止めないので、害は読み違えだけである。知らせの文に
+       作業すれば、その変化も知らせる。
+       止めないので、害は読み違えだけである。知らせの文に
        そのことを書く。
-     - 印は30分で切れたものとして扱う（2026-11-29 のレビューは長くて約9分だった）。切れた後は止め
-       ない側に倒れ、30分を超えるレビューは途中から守られない。Esc での中断や Skill の失敗で後の
-       hook が来ないと、印が最長30分残り、その間は同じ session の subagent の Write 系が止まる
+     - 印は`REVIEW_WINDOW_SECONDS`で切れたものとして扱う（2026-11-29 のレビューは長くて約9分だった）。切れた後は止め
+       ない側に倒れ、それを超えるレビューは途中から守られない。Esc での中断や Skill の失敗で後の
+       hook が来ないと、印がその時間まで残り、その間は同じ session の subagent の Write 系が止まる
        （main の文脈は止まらない。deny の文に印の file の場所を書く）。知らせもその場合は出ない。
-     - 窓の検査の git は、1回ごとに `WINDOW_GIT_TIMEOUT_SECONDS`（5秒）、hook ごとの合計を
-       `WINDOW_TOTAL_SECONDS`（15秒）で切り、index の lock を取らない（`GIT_OPTIONAL_LOCKS=0`）。切れたら止めない
+     - 窓の検査の git は、1回ごとに `WINDOW_GIT_TIMEOUT_SECONDS`、hook ごとの合計を
+       `WINDOW_TOTAL_SECONDS`で切り、index の lock を取らない（`GIT_OPTIONAL_LOCKS=0`）。切れたら止めない
        側に倒れる（hook ごとの時間切れも同じ）。cwd が repository の外の subagent は見ない。
      - `.gitignore` で無視された file（`.claude/settings.local.json`、`.env` など）は、Bash で変えても
        見つけない（status に出ない）。Write 系での書き込みは、path で止める。
      - 追跡の外の file は、できた・消えたは見つけるが（status の行）、前から在る file の中身の書き換え
-       は見つけない。中身まで比べる形は、file の数や大きさ、symlink で時間切れや見逃しが続いたので外した
-       （#828 の作業リストの4の PR のレビューの3〜5巡目）。
+       は見つけない。中身まで比べる形は、file の数や大きさ、symlink で時間切れや見逃しが出るので採らない。
      - 写しの git が時間切れになると、その実行では止めも知らせもしない（黙らず、時間切れと stderr に
        出す）。
      - background で走った skill は後の hook がすぐ来るので、窓がすぐ閉じ、比べても変化は出ない
@@ -113,7 +112,7 @@ hook の入力を読めないとき、git が使えないときは、何も記�
 exit 3 は、Claude Code では tool を止めないエラーとして扱われ、その stderr がモデルへ届くとは
 限らない。人が画面で見る前提で書く（モデルに確実に知らせる手段ではない）。
 入力は `hook_input.read_payload` で UTF-8 として読む。既定の文字コード（Windows の cp932）で
-読んでいたとき、ASCII でない報告の本文を読めず、完了の記録を黙って落としていた（2026-11-28）。
+読むと、ASCII でない報告の本文を読めず、完了の記録を黙って落とす。
 """
 
 import datetime
@@ -132,14 +131,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import review_coverage  # noqa: E402
 
 SKILL_NAME = "code-review"
-# background で走ることを確かめた entrypoint（#828）。ここに無いものは止めない（確かめていない）。
+# background で走ることを確かめた entrypoint。ここに無いものは止めない（確かめていない）。
 BACKGROUND_ENTRYPOINTS = ("cli",)
 FOREGROUND_ENV = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"
-# レビューの間の印（#828 の作業リストの4）。log と同じく git の共通の dir の下に、Skill の tool_use_id
+# レビューの間の印。log と同じく git の共通の dir の下に、Skill の tool_use_id
 # ごとの file として置く。作る・消すだけにして、読み直して書き戻すことをしない（同時に書いても消えない）。
 REVIEW_WINDOW_DIR = "deskcat-review-window"
 REVIEW_WINDOW_SECONDS = 30 * 60
-# 窓の検査で呼ぶ git の1回の上限と、1回の hook の中の窓の検査の git の合計の上限。hook の上限（30秒）
+# 窓の検査で呼ぶ git の1回の上限と、1回の hook の中の窓の検査の git の合計の上限。hook の上限
 # より十分に短くする。切れたら止めない側に倒れる（理由は stderr に出す）。
 WINDOW_GIT_TIMEOUT_SECONDS = 5
 WINDOW_TOTAL_SECONDS = 15
@@ -156,18 +155,7 @@ SHELL_TOOLS = ("Bash", "PowerShell")
 
 
 def _deny(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny")
 
 
 def _is_review_skill(tool_input):
@@ -176,7 +164,7 @@ def _is_review_skill(tool_input):
 
 
 def _runs_in_background(environ=None):
-    """このセッションで、subagent の中の `code-review` が background で走るか（#828）。"""
+    """このセッションで、subagent の中の `code-review` が background で走るか。"""
     environ = os.environ if environ is None else environ
     return (environ.get("CLAUDE_CODE_ENTRYPOINT") in BACKGROUND_ENTRYPOINTS
             and environ.get(FOREGROUND_ENV) != "1")
@@ -301,7 +289,7 @@ def _window_timeout(args):
 
 
 _common_dir_error = ""
-# 後の hook が印を消したか。窓の検査が時間切れになったとき、印が残るかを知らせ分ける（#868）。
+# 後の hook が印を消したか。窓の検査が時間切れになったとき、印が残るかを知らせ分ける。
 _window_marker_removed = False
 
 
@@ -347,7 +335,7 @@ def _snapshot(cwd):
     notes の ref の名前と stash の一覧、worktree の path の一覧。status の行だけでは、前から変更のあった
     file をさらに書き換えても変わらないので、追跡している file は中身も比べる。`git diff HEAD` は
     HEAD と作業ツリーを比べ、index を見ないので、次の commit に入る中身（index）は別に比べる（`MM` の
-    file の staged の版だけを変えても、status の行と `git diff HEAD` は変わらない。#868）。追跡の外の
+    file の staged の版だけを変えても、status の行と `git diff HEAD` は変わらない）。追跡の外の
     file の中身は比べない（限界）。
     """
     # `git diff` と `ls-files` は cwd の下に限られうる（`diff.relative` の設定、`ls-files` の既定）ので、
@@ -391,7 +379,7 @@ def _changes(before, after):
     # 新しい `??` の行に隠れないように）。
     if before.get("tracked") != after.get("tracked"):
         lines.append("追跡している file の中身が変わった（`git diff` で確かめる）")
-    # 前の写しに index が無い印（この比べを足す前の版が置いた印）では比べない（無い値との違いで知らせない）。
+    # 前の写しに index が無い印では比べない（無い値との違いで知らせない）。
     if "index" in before and before.get("index") != after.get("index"):
         lines.append("次の commit に入る中身（index）が変わった（`git diff --cached` で確かめる）")
     if before.get("worktrees") != after.get("worktrees"):
@@ -423,7 +411,7 @@ def _sweep(directory, now):
 
 
 def _review_window(payload, event):
-    """subagent の中の Skill（`code-review`）の前で印と写しを置き、後で比べて消す（#828 の作業リストの4）。
+    """subagent の中の Skill（`code-review`）の前で印と写しを置き、後で比べて消す。
 
     後の hook で写しが違えば、知らせの文を返す（main が exit 2 で stderr に出す）。違わなければ None。
     """
@@ -520,7 +508,7 @@ def _inside(candidate, roots, cwd):
 
 
 def _guard_review_window(payload, tool, tool_input):
-    """レビューの間、同じ session の subagent に作業ツリーへ Write 系で書かせない（#828）。
+    """レビューの間、同じ session の subagent に作業ツリーへ Write 系で書かせない。
 
     Bash は見ない（字句で git を見分ける形は、止める一覧でも許す一覧でも穴が出た）。Bash での
     変化は、後の hook が写しを比べて知らせる（`_review_window`）。
@@ -625,7 +613,7 @@ def main():
                     hint = ("。窓の検査の git が時間切れになった（大きな worktree や遅い disk で、前後の写しに"
                             "時間がかかることがある）。この実行では前後を比べない")
                     # 後の hook は印を消してから2つ目の写しを取る。印が残りうるのは、消す前に時間切れに
-                    # なったときだけである（前の hook では、写しの後に印を置くので残らない。#868）。
+                    # なったときだけである（前の hook では、写しの後に印を置くので残らない）。
                     # そこでは git の共通の dir が分からず、前の hook が印を置いたか（`--fix` や前の hook の
                     # 失敗では置かない）を確かめられないので、「置いていれば」と書く。
                     if event == "PostToolUse" and not _window_marker_removed:

@@ -14,6 +14,7 @@
 //! - main loopは、指令と入れ替わりの答えを[`REPLY_LIMIT_MS`]まで待つ。指令に答えが無ければ断り、後から動かさない。
 //!   入れ替わりを済ませた印が無ければ、`hello`へのACKを返さない（`crate::pi_link`）。
 //! - main loopと首のthreadの両方をtask watchdogに登録する。**どちらかができなければ、servoを動かさない**（[`ServoTask::start`]）。
+//! - `power_on`のほかで起動したら、servoを動かさない（`deskcat_core::safety::may_drive_after_reset`）。戻すには、電源を入れ直すか`EN`を押す。
 //! - `tick`の間隔は`LimitedServo`が自分で測り、許容の外なら止めて戻さない。遅れた周を短い時間として進めない。
 //!
 //! **受信の時刻は、main loopが読んだ時刻である。**受信bufferに残っていた行にも読んだ時の時刻が付くので、通信断の判定は
@@ -30,7 +31,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use deskcat_core::safety::{
     wait_for, LimiterCounters, MotionRequest, MotionSink, PlanRequest, Rejection, ServoCommand,
-    ServoMailbox, ServoReport, ServoStatus, ShareMailbox, Touch,
+    ServoMailbox, ServoReport, ServoSession, ServoStatus, ShareMailbox, Touch,
 };
 use esp_idf_svc::hal::delay::{FreeRtos, TICK_RATE_HZ};
 use esp_idf_svc::sys::EspError;
@@ -56,7 +57,8 @@ const EVENT_QUEUE_CAPACITY: usize = 8;
 /// 首のthreadの優先度。main task（1）とRustのthreadの既定（5）より高く、ESP-IDFのtimerとIPC（22以上）より低い。一般値。
 #[cfg(deskcat_product_mode)]
 const THREAD_PRIORITY: u8 = 10;
-/// 首のthreadのstack（byte）。logを出さない。足りるかは実機で確かめていない。
+/// 首のthreadのstack（byte）。logを出さない。ELFの各関数の`entry`から数えた最大は約3.2 KBである（debug build、割り込みの退避を含む）。
+/// この数え方だけが根拠で、実機では残りを測っていない。
 #[cfg(deskcat_product_mode)]
 const THREAD_STACK_BYTES: usize = 6144;
 
@@ -134,33 +136,6 @@ impl ServoTask {
         }
     }
 
-    /// Piから受信した時刻を伝える。
-    pub fn note_rx(&self, now_ms: u64) {
-        if let Some(link) = &self.link {
-            link.mailbox.lock().note_rx(now_ms);
-        }
-    }
-
-    /// 新しいPi sessionの確立と、その`hello`を受信した時刻を伝える。待たない（[`ServoTask::wait_session_done`]）。
-    ///
-    /// 1回借りる間に両方を渡す。時刻だけが先に見えると、首のthreadが前のsessionの列を始めうる。
-    pub fn begin_session(&self, is_replaced: bool, now_ms: u64) {
-        if let Some(link) = &self.link {
-            let mut mailbox = link.mailbox.lock();
-            mailbox.begin_session(is_replaced);
-            mailbox.note_rx(now_ms);
-        }
-    }
-
-    /// 首のthreadが、伝えた入れ替わりを済ませる（要れば止める）まで待つ。上限までに済まなければ`false`。
-    #[must_use = "済んでいなければ、helloへのACKを返さない"]
-    pub fn wait_session_done(&self) -> bool {
-        self.link.as_ref().is_none_or(|link| {
-            link.wait(|mailbox| mailbox.is_session_done().then_some(()))
-                .is_some()
-        })
-    }
-
     /// 首の状態の写し。
     pub fn status(&self) -> Option<ServoStatus> {
         self.link.as_ref().map(|link| link.mailbox.lock().status())
@@ -185,6 +160,30 @@ impl ServoTask {
         link.wait(|mailbox| mailbox.take_reply(ticket))
             .or_else(|| link.mailbox.lock().give_up(ticket))
             .unwrap_or(Err(Rejection::ServoUnavailable))
+    }
+}
+
+impl ServoSession for ServoTask {
+    fn note_rx(&self, now_ms: u64) {
+        if let Some(link) = &self.link {
+            link.mailbox.lock().note_rx(now_ms);
+        }
+    }
+
+    fn begin_session(&self, is_replaced: bool, now_ms: u64) {
+        if let Some(link) = &self.link {
+            let mut mailbox = link.mailbox.lock();
+            mailbox.begin_session(is_replaced);
+            mailbox.note_rx(now_ms);
+        }
+    }
+
+    /// 起動できなかった首は動かないので、待たない。
+    fn wait_session_done(&self) -> bool {
+        self.link.as_ref().is_none_or(|link| {
+            link.wait(|mailbox| mailbox.is_session_done().then_some(()))
+                .is_some()
+        })
     }
 }
 
@@ -219,7 +218,9 @@ mod start {
     use std::sync::mpsc::{sync_channel, SyncSender};
     use std::sync::{Arc, Mutex};
 
-    use deskcat_core::safety::{LimiterCounters, LinkWatch, ServoControl, ServoMailbox};
+    use deskcat_core::safety::{
+        may_drive_after_reset, LimiterCounters, LinkWatch, ServoControl, ServoMailbox,
+    };
     use esp_idf_svc::hal::cpu::Core;
     use esp_idf_svc::hal::delay::FreeRtos;
     use esp_idf_svc::hal::task::thread::ThreadSpawnConfiguration;
@@ -239,16 +240,18 @@ mod start {
     impl ServoTask {
         /// servoの経路を作り、首のthreadを起こす。**値が無い間は`None`で、threadも作らない。**
         ///
-        /// `permit`（main taskの登録）が無いか、首のthreadがwatchdogに登録できないなど、起動できなければ、指令を断る口を返す。
+        /// `permit`（main taskの登録）が無いか、首のthreadがwatchdogに登録できないなど、起動できないか、
+        /// `reset_reason`が`power_on`でなければ、指令を断る口を返す。
         /// 使わなかった`Sg90`は、dropでLEDCを止める。
         #[must_use]
         pub fn start(
             servo: Option<Sg90<'static>>,
             permit: Option<ServoPermit>,
             clock: UptimeClock,
+            reset_reason: &str,
         ) -> Option<Self> {
             has_values().then(|| Self {
-                link: start(servo, permit, clock),
+                link: start(servo, permit, clock, reset_reason),
                 refused: LimiterCounters::default(),
             })
         }
@@ -258,7 +261,12 @@ mod start {
         servo: Option<Sg90<'static>>,
         permit: Option<ServoPermit>,
         clock: UptimeClock,
+        reset_reason: &str,
     ) -> Option<Link> {
+        if !may_drive_after_reset(reset_reason) {
+            log::error!("servo_disabled reason=abnormal_reset reset_reason={reset_reason}");
+            return None;
+        }
         let Some(permit) = permit else {
             log::error!("servo_disabled reason=watchdog_unavailable");
             return None;
@@ -292,14 +300,15 @@ mod start {
             log::error!("servo_disabled reason=thread_config_failed error={err}");
             return None;
         }
-        let thread = Thread {
+        // `Box`を外すと、起動の処理がこの値をthreadのstackへ何度も写し、`THREAD_STACK_BYTES`を越える。
+        let mut thread = Box::new(Thread {
             control: ServoControl::new(runner, link_watch),
             mailbox: mailbox.clone(),
             clock,
             cycles_per_tick: period_ms / TICK_MS,
             events: event_tx,
             lost_events: Arc::clone(&lost_events),
-        };
+        });
         let spawned = std::thread::Builder::new()
             .name("servo".into())
             .stack_size(THREAD_STACK_BYTES)
@@ -346,7 +355,7 @@ mod start {
 
     impl Thread {
         /// watchdogに登録できれば戻らない。
-        fn run(mut self, permit: ServoPermit, ready: &SyncSender<Result<(), EspError>>) {
+        fn run(&mut self, permit: ServoPermit, ready: &SyncSender<Result<(), EspError>>) {
             let mut driver = permit.into_driver();
             let mut watchdog = match driver.watch_current_task() {
                 Ok(watchdog) => watchdog,

@@ -34,7 +34,7 @@
 //! ```
 //!
 //! `--port`、`--baud`は、`serial_link`と同じ理由で
-//! **必須である。**既定値を持たせない（baudは`PROTO-TBD-001`）。
+//! **必須である。**既定値を持たせない（baudの正本は仕様の「Transport」）。
 //! `--seconds`（`show_text`のACKを待つ時間を含む全体の上限）、`--text`、`--duration-ms`も必須である。
 //! `--repeat <n>`は`--text`をn回つないだものを送る（884 byteなどをshellで書かずに作るため。既定は1）。
 //!
@@ -67,16 +67,20 @@
 //! `out_of_range`は来ない。
 //! **期待するACKは、現版のfirmwareを読んだ予想であり、実機で測った結果ではない。**測るのが目的である。
 
+mod common;
+
 use std::process::ExitCode;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use deskcat_core::protocol::{
-    AckStatus, Frame, Hello, HelloReason, Message, Outcome, ShowText, limits,
-};
+use deskcat_core::protocol::{AckStatus, Frame, Hello, HelloReason, Message, ShowText, limits};
 use deskcatd::serial::{
     ConnectionState, OutstandingKind, PORT_LOCKED_EXIT, PeerSession, Pump, Received, RetryOutcome,
     SendError, SerialConfig, SerialDevice, Session, handle_frame, retry_due_requests,
+};
+
+use common::{
+    collect_frame, install_logger, log_received, log_retries, report_log_failures, uptime_ms,
 };
 
 /// 呼び出し側の引数。
@@ -197,11 +201,6 @@ fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Parsed, String> 
     })))
 }
 
-/// 起動からの経過（milliseconds）。仕様の「Envelope」の`ts_ms`はwall-clock timeではない。飽和させる（`serial_link`と同じ理由）。
-fn uptime_ms(started: Instant) -> u64 {
-    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
 fn hello() -> Message {
     Message::Hello(Hello {
         host: "show_text_probe".to_owned(),
@@ -210,7 +209,7 @@ fn hello() -> Message {
     })
 }
 
-/// `show_text`を1件だけ送る状態。結果が決まったら`Finished`で止まる。
+/// `show_text`を1件だけ送る状態。結果が決まったら`Acked`か`GaveUp`で止まる。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Step {
     /// この実行体の`hello`が`ok`でACKされるのを待っている。
@@ -231,7 +230,7 @@ struct AckResult {
     detail: String,
 }
 
-/// 状態を進める。副作用（queueへの送出）は`main`が持ち、ここは判断だけである。
+/// 状態を進める。副作用（queueへの送出）は呼び出し側が持ち、ここは判断だけである。
 struct Probe {
     step: Step,
     /// この実行体の`hello`が`ok`でACKされたか。
@@ -302,41 +301,6 @@ impl Probe {
     }
 }
 
-fn log_received(received: &Received) {
-    match received {
-        Received::Boot(outcome) => log::info!("bootを処理した: outcome={outcome:?}"),
-        Received::Ack(correlated) => log::info!(
-            "ackを相関した: request={:?} reply_to={} status={:?} code={:?}",
-            correlated.request,
-            correlated.ack.reply_to,
-            correlated.ack.status,
-            correlated.ack.code
-        ),
-        Received::Status(accepted) => {
-            log::info!("statusを受理した: solicited={}", accepted.solicited);
-        }
-        Received::Event(frame) => log::info!(
-            "eventを受けた: type={} id={}",
-            frame.message.type_str(),
-            frame.envelope.id
-        ),
-        // 拒否と無視は`handle_frame`自身が`log::warn!`へ残している。
-        Received::Rejected { .. } | Received::UndefinedType(_) => {}
-        // `Received`は`#[non_exhaustive]`である。増えたvariantを黙って捨てない。
-        other => log::warn!("未知のReceived: {other:?}"),
-    }
-}
-
-fn log_retries(outcomes: &[RetryOutcome]) {
-    for outcome in outcomes {
-        match outcome {
-            RetryOutcome::Resent(id, kind) => log::info!("再送した: id={id} kind={kind:?}"),
-            RetryOutcome::ResendFailed(..) | RetryOutcome::GaveUp(..) => {}
-            other => log::warn!("未知のRetryOutcome: {other:?}"),
-        }
-    }
-}
-
 /// `show_text`をqueueへ入れ、ACKを相関させるために記録する。
 fn send_show_text(
     session: &mut Session,
@@ -372,23 +336,9 @@ fn process_frames(
 ) {
     for frame in frames {
         let received = handle_frame(session, peer, frame, uptime_ms(started));
-        if matches!(received, Received::Ack(_)) {
-            session.note_peer_responsive();
-        }
         log_received(&received);
         probe.observe(&received);
     }
-}
-
-fn install_logger(verbose: bool) -> Result<(), ()> {
-    let level = if verbose {
-        log::LevelFilter::Debug
-    } else {
-        log::LevelFilter::Info
-    };
-    logger::install(level).map_err(|error| {
-        eprintln!("loggerを入れられない: {error}");
-    })
 }
 
 fn main() -> ExitCode {
@@ -430,7 +380,7 @@ fn main() -> ExitCode {
     };
     log::info!("portを開いた");
 
-    // Piの`sid`は起動ごとのOS乱数である（仕様の「Session IDが必要な理由」、`PROTO-TBD-011`）。PIDは使わない。
+    // Piの`sid`は起動ごとのOS乱数である（仕様の「Session IDが必要な理由」）。PIDは使わない。
     let sid = match deskcatd::sid::sid_from_os() {
         Ok(sid) => sid,
         Err(error) => {
@@ -487,22 +437,7 @@ fn pump_until_done(
     while Instant::now() < deadline && !probe.finished() {
         // frameを集めてから`handle_frame`へ渡す（`session`の二重可変借用を避ける。`serial_link`と同じ）。
         let mut frames: Vec<Frame> = Vec::new();
-        let read = session.pump_read(device, |outcome| match outcome {
-            Outcome::Frame(frame) => {
-                let (sid, id) = frame.envelope.identity();
-                log::info!(
-                    "行を復元した: sid={sid} id={id} type={}",
-                    frame.message.type_str()
-                );
-                frames.push(frame);
-            }
-            Outcome::Rejected(rejection) => log::warn!(
-                "行を拒否した: code={:?} cause={:?} detail={}",
-                rejection.code(),
-                rejection.cause(),
-                rejection.detail()
-            ),
-        });
+        let read = session.pump_read(device, |outcome| collect_frame(outcome, &mut frames));
         process_frames(frames, session, peer, probe, started);
 
         if !matches!(read, Pump::Disconnected) {
@@ -578,61 +513,8 @@ fn finish(session: &Session, probe: &Probe, started: Instant) -> ExitCode {
         }
     };
 
-    // **握りつぶしていないことをここで示す。**0件でも出す。
-    let failures = logger::write_failures();
-    if failures > 0 {
-        eprintln!("log出力の失敗: {failures} 件");
-    } else {
-        log::info!("log出力の失敗: 0 件");
-    }
+    report_log_failures();
     code
-}
-
-/// 出力先を持たない最小のlogger（`serial_link`と同じ。libraryは`log` facadeだけに依存し、実装は呼び出し側が選ぶ）。
-mod logger {
-    use std::io::Write as _;
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    /// 出力に失敗した件数。loggerの失敗をlogへ書けないため、counterへ落として終了時に1度読む。
-    static WRITE_FAILURES: AtomicU64 = AtomicU64::new(0);
-
-    pub fn write_failures() -> u64 {
-        WRITE_FAILURES.load(Ordering::Relaxed)
-    }
-
-    struct Stderr;
-
-    impl log::Log for Stderr {
-        fn enabled(&self, _metadata: &log::Metadata<'_>) -> bool {
-            true
-        }
-
-        fn log(&self, record: &log::Record<'_>) {
-            let mut err = std::io::stderr().lock();
-            if writeln!(err, "[{:5}] {}", record.level(), record.args()).is_err() {
-                WRITE_FAILURES.fetch_add(1, Ordering::Relaxed);
-            }
-        }
-
-        fn flush(&self) {
-            if std::io::stderr().lock().flush().is_err() {
-                WRITE_FAILURES.fetch_add(1, Ordering::Relaxed);
-            }
-        }
-    }
-
-    static LOGGER: Stderr = Stderr;
-
-    /// loggerを1度だけ入れる。
-    ///
-    /// # Errors
-    ///
-    /// 既にloggerが入っている場合に[`log::SetLoggerError`]を返す。
-    pub fn install(level: log::LevelFilter) -> Result<(), log::SetLoggerError> {
-        log::set_logger(&LOGGER)?;
-        log::set_max_level(level);
-        Ok(())
-    }
 }
 
 /// openの失敗の終了code。別の実行体（`deskcatd`など）がportのlockを持っていれば
@@ -653,46 +535,11 @@ mod tests {
 
     use super::*;
 
-    /// 一時fileのlockを別の`File`で持ったまま、`SerialDevice::open`が返すerrorを作る。
-    fn locked_open_error(name: &str) -> std::io::Error {
-        /// 一時fileを、panicしても消す。
-        struct TempPath(std::path::PathBuf);
-        impl Drop for TempPath {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_file(&self.0);
-            }
-        }
-
-        // 前の実行がSIGKILLで残したfileと名前が当たらないよう、実行ごとに違う時刻を足す。
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        let path = std::env::temp_dir().join(format!(
-            "deskcat-{name}-{}-{:?}-{nanos}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        // 既に在るpath（symlinkを含む）は開かない。自分で作れたpathだけを、後で消す。
-        let holder = std::fs::File::options()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .expect("一時fileを新しく作れる");
-        let temp = TempPath(path);
-        holder.try_lock().expect("1つ目のlockは取れる");
-        let config = SerialConfig::new(temp.0.to_str().expect("utf-8 path"), 115_200).unwrap();
-        let Err(error) = SerialDevice::open(&config) else {
-            panic!("lockを持たれたportは開けない");
-        };
-        error
-    }
-
     /// portのlockが取れなければ75、それ以外のopenの失敗は1で終わる。
     #[test]
     fn a_locked_port_ends_with_the_lock_exit_code_and_other_open_errors_with_one() {
         assert_eq!(
-            open_failure_exit_code(&locked_open_error("probe")),
+            open_failure_exit_code(&common::locked_open_error("probe")),
             PORT_LOCKED_EXIT
         );
         let missing = std::io::Error::from(std::io::ErrorKind::NotFound);

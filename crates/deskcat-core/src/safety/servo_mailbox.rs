@@ -159,7 +159,7 @@ impl ServoMailbox {
         self.waiting = None;
     }
 
-    /// 首のthreadが、伝えた入れ替わりを全部済ませたか。
+    /// 首のthreadが、伝えた入れ替わりを全部済ませたか。要った`stop`が失敗している間は`false`。
     #[must_use]
     pub const fn is_session_done(&self) -> bool {
         self.session_done == self.inbox.session

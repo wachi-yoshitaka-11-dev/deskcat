@@ -9,12 +9,6 @@
 ## 作業の受け渡し
 
 - 次の担当に要ることはIssueかPull Requestに書き、URLを渡す。指示書（`WORK-INSTRUCTIONS-*.md`）はGitに入らないので、唯一の置き場にしない。
-- 次を書く。この文書の中身は写さない。
-  - 基点：base branch、確かめたcommitの40桁のSHA、日時
-  - セッションが走る端末：[Machine Profiles](docs/toolchains/machine-profiles.md)の名前
-  - 触ってよい範囲と、触ってはいけないfile・Pull Request
-  - 誰の判断か（人間・PM・AI）と、未承認のもの
-  - 完了の条件。引き継ぎでは、成果と検証の記録の場所、未実行の確かめ、残件
 - PMは承認の出所（承認者・日時・セッション・範囲）を伝える。
 - 縮める作業では、新しい主張を足さず、範囲はリンクで指し、この作業が加えた目的の外の変更はbaseへ戻す。
 
@@ -91,13 +85,12 @@ titleは概要だけの説明文にし、`[Bug]`のようなprefixや連番のID
 | `Start date`／`Target date` | 着手と完了の予定日（JST）。空欄にしない。変わったら更新する |
 
 Issueのclose後は、close実施者が`Start date`を着手日、`Target date`をclose日にする。日付の更新のためにCIへ長期secretを置かない。
-作成・更新・close・reopenの後は、[metadata操作手順](docs/runbooks/github-metadata.md)で実値を読み戻す。
+作成・更新・close・reopenの後は、[metadata操作手順](docs/development/github-metadata.md)で実値を読み戻す。
 
 ## Branches
 
 `main`は安定版とPagesの公開元、`develop`は通常開発の統合先で、この2つが共有branchである。他者がpullした可能性のあるbranchと、迷うものも共有として扱う。
-Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
-branch名は`<種類>/<issue>-<short-name>`（`feature`・`fix`・`docs`・`chore`・`experiment`・`hotfix`）を推奨し、一つのIssueに絞る。
+Pull Requestのbaseは`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
 
 ## 実装
 
@@ -111,39 +104,25 @@ branch名は`<種類>/<issue>-<short-name>`（`feature`・`fix`・`docs`・`chor
 
 ### Rust
 
-- 依存とtoolchainのversionの互換性を現在の公式文書で確認し、applicationのlockfileを維持する。
-- 保守対象のコードではwarningをfailureとして扱う。
-- 単位、ID、状態、検証済みの値を型で区別する。
 - real-timeまたは長時間動作するpathでは、上限のないallocationを避ける。
 
 ## 検証マトリクス
 
-commandは[検証済みコマンド](docs/toolchains/verified-commands.md)が持つ。
-
-| 変更種別 | 最低限のcheck |
-|---|---|
-| Markdownのみ | 構造、リンク、参照path、整合性 |
-| 純粋なRust logic | format、lint、unit test |
-| Protocol | 上に加えて、境界値、不正入力、互換性test |
-| ESP32設定 | buildと文書化されたハードウェアreview |
-| Driver | host logic test、ESP32 build、独立したdevice test |
-| Integration | component regression、組み合わせtest、counterとlog |
-| Release | clean build、final profile、受け入れtest、fault test |
-| Servo | [Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)の9節 |
-
+順は[AGENTS.md](AGENTS.md#検証)、commandは[検証済みコマンド](docs/development/verified-commands.md)、サーボの変更の最低限のcheckは[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)が持つ。
 未実行のcheckが受け入れ条件ならIssueをopenのままにする。
 
 ## ハードウェア実験
 
-初回通電、初回サーボ動作、動作範囲拡張、電源・GPIO変更後のtestでは、人間がactuator電源を切れる状態にする。faultとreset reasonも記録する。
+人が立ち会う操作は[Hardware Safety Policy §7](docs/governance/hardware-safety-policy.md#7-人間の監視が必要な操作)に従う。動作範囲の拡張と、pinの割り当てか電源の設定だけを変えた後のtestでも、同じにする。faultとreset reasonも記録する。
 
-**配線を変えたら、同じPull Requestでブレッドボード配線図も更新する**（作り方は`hardware/README.md`）。CIは生成物と写しの一致だけを検査する。現物の配線との照合は人が行う。
+**配線を変えたら、同じPull Requestで`hardware/README.md`の図も更新する。**現物の配線との照合は人が行う。
 
 ## 文書
 
 - 仕様、手順、受け入れ条件を変えたら、正本の文書も更新する。同じ値や決まりを2か所に書かず、正本へリンクする。
+- `.md`の字数の合計を増やすPull Requestは入れない（CIが確かめる）。
 - 複数componentに影響する判断、戻すコストが高い判断、慣例を定める判断は、label `type:decision` のIssueに書いてcloseする。
-- TBD変更では[状態変更時の参照確認](docs/hardware/tbd-register.md#状態変更時の参照確認)を行う。
+- TBD変更では[解決手順](docs/hardware/tbd-register.md#解決手順)に従う。
 
 ### 文書言語
 
@@ -151,11 +130,7 @@ commandは[検証済みコマンド](docs/toolchains/verified-commands.md)が持
 
 ## Pull request
 
-本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabelを設定し、boardへ追加して`Status`と日付を設定する。
-
-- `area:*`は、Pull Requestでは必須である。Issueに無ければ、変えたfileのcomponentのlabel（無ければ`area:docs`）をPull Requestにだけ付け、`scripts/github_metadata.py`のplanに`related_issues`を書かない。
-- `status:blocked`／`needs:*`は写さず、そのPull Requestに当てはまるときだけ付ける。
-- `Start date`は作成日で、変えない。`Target date`はmergeを見込む日で、mergeかcloseの後に実施者が実績日へ直す。reopenしたら新しい見込み日へ戻す。
+本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeを設定し、boardへ追加して`Status`を設定する。
 
 ### 関連Issueの書き方
 
@@ -235,7 +210,7 @@ Pull Requestを作る前に、作業者が次を行う。
 ### 慎重に扱う path
 
 次のpathに触れるPull Requestは、CodeRabbitの`full review`の完走（どれか1つのcommitで）と所有者の承認が要る。承認を得たら、本文の全体が`承認 <mergeするheadの40桁のSHA>`の1行だけのコメントを残し（上の例外でも）、承認の記録は別に書く。`gh pr merge`の前にhookが確かめるのは記録だけで、承認そのものではない。
-この一覧とhookの一覧は一致させる。`/`で終わるものはその配下のすべてである。
+この一覧とhookの一覧は一致させる。`/`で終わるものはその配下のすべてである。移す前のpath（hookの`REVIEW_TARGET_MOVED`）も同じに扱う。
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`、
@@ -243,16 +218,15 @@ Pull Requestを作る前に、作業者が次を行う。
 - 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`
-- 基板（KiCadのfile）：`hardware/deskcat.kicad_pcb`、`hardware/deskcat.kicad_sch`、`hardware/deskcat.kicad_pro`、
-  `hardware/DeskCat.kicad_sym`、`hardware/DeskCat.pretty/`、`hardware/fp-lib-table`、`hardware/sym-lib-table`
-- 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、`hardware/breadboard/`、
-  `hardware/breadboard-rebuild/`、`hardware/universal-board/`
+- 基板（KiCadのfile）：`hardware/kicad/`
+- 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、
+  `hardware/breadboard-rebuild/`、`hardware/power-board/`
 - 筐体のモデル（頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
 - 通信が切れたときの止め方：`crates/deskcat-core/src/protocol/`、`docs/protocol/esp32-pi-protocol.md`
 
-`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`、`hardware/wokwi/`。
+`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`。
 
 ### Merge前の確認
 
@@ -282,27 +256,26 @@ PR担当のセッションが、[慎重に扱う path](#慎重に扱う-path)に
 git fetch origin
 promotion_head="$(git rev-parse origin/develop)"
 python3 scripts/report_promotion_closing_keywords.py --base origin/main --head "$promotion_head"
-gh pr view <N> --json headRefOid --jq .headRefOid
 ```
 
-**作成直後とmergeの直前の2回、`headRefOid`が走査したSHAと同じかを照合する。**食い違ったらmergeせず、走査からやり直す。
+**作成直後とmergeの直前の2回、`gh pr view <N> --json headRefOid`の値が走査したSHAと同じかを照合する。**食い違ったらmergeせず、走査からやり直す。
 走査で見つけたIssueは、CLOSEDでもIssue itemの`Status`を実測し、`Done`でなければmergeの前に`Done`にする。更新できない場合はmergeしない。
 
 ### Merge方式
 
-`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、別のshellを通す形、fileから読ませたquery、GitHubの画面からのmergeには出ず、必ず人に届くとは確かめていない。画面を避けるために、これらの経路を使わない。
+`develop`へは**squash merge**（1 Issue = 1 commit）、`main`へは**squashせずmerge commit**にする（squashすると両branchが別系列になる）。mergeの前の確認の画面は、下の形の`develop`へのmerge（版ごとに所有者が承認するpathを除く）、別のshellを通す形、GitHubの画面などには出ない。画面を避ける経路を使わない。
 
 ```bash
-gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <path> --match-head-commit <headの40桁のSHA>
+gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <絶対path> --match-head-commit <headの40桁のSHA>
 ```
 
 - `--subject`・`--body-file`・`--match-head-commit`は省かない。短いoptionは1つずつ分け、`-`で始まる件名は`--subject=-ab`とし、`-R`はsubcommandの後ろに置く。
 - commit・Pull Request本文・squashの本文にCo-Authored-Byの行を付けない。
-- squash mergeしたbranchは、`git diff <branch> origin/develop`が空であることを確認してから`-D`する。
+- `develop`へsquash mergeしたbranchは、Pull Requestが`MERGED`で、`headRefOid`が手元の先頭と同じなら`-D`する。
 
 ### 止まったときにどうするか
 
-hookに止められたら、まず指摘が当たっているかを見て、足りないものを足す。**誤検知なら、所有者の承認を得て通す。**`DESKCAT_SKIP_*`をcommand行頭に書いても効かない。
+hookに止められたら、まず指摘が当たっているかを見て、足りないものを足す。**誤検知なら、所有者の承認を得て通す。**解除の手段が無いhookでは、そのhookが案内する形に書き直す。案内が無ければ止めて人に確認する。`DESKCAT_SKIP_*`をcommand行頭に書いても効かない。
 **hookを「通った」ことを「正しい」と読まない。hookで安全要件を代替しない。**
 
 ## Gitと秘密情報
@@ -314,4 +287,4 @@ hookに止められたら、まず指摘が当たっているかを見て、足�
 - 外部のsource、font、image、design assetの出所とlicenseを確かめる。
 - 未使用に見えるという理由だけで不明なfileを削除しない。
 - 可能な限り復元可能な操作を使い、指示なしにユーザーのcommitをamendまたはrewriteしない。
-- 脆弱性や秘密情報をpublic Issueで開示しない。[SECURITY.md](SECURITY.md)に従う。
+- 脆弱性や秘密情報は[SECURITY.md](SECURITY.md)に従う。

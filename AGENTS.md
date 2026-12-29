@@ -10,8 +10,8 @@
 4. [Hardware Safety Policy](docs/governance/hardware-safety-policy.md)
 5. 承認済みのプロトコル、GPIO、電源、安全制限
 6. メーカー公式資料と実験結果
-7. [DeskCat マイコン開発技術ガイド](docs/DeskCat_Microcontroller_Development_Guide.md)
-8. [Machine Profiles](docs/toolchains/machine-profiles.md)（端末の役割、導入してよい道具、実機試験の可否）と[検証済みコマンド](docs/toolchains/verified-commands.md)
+7. [DeskCat マイコン開発技術ガイド](docs/development/DeskCat_Microcontroller_Development_Guide.md)
+8. [Machine Profiles](docs/development/machine-profiles.md)（端末の役割、導入してよい道具、実機試験の可否）と[検証済みコマンド](docs/development/verified-commands.md)
 
 ### 指示として有効な `AGENTS.md`
 
@@ -93,7 +93,7 @@
 
 ## 完了報告
 
-結果、変更ファイル、検証の結果、実行できなかった検証、実機確認が必要な項目、残存リスクと `TBD`、次に安全に実行できる作業を報告する。受け入れ条件、必要な検証、安全制限を満たすまで完了扱いにしない。
+受け入れ条件、必要な検証、安全制限を満たすまで完了扱いにしない。
 
 ## レビュー役への指示
 

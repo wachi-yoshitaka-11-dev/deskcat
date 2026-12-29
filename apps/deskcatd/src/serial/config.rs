@@ -2,10 +2,6 @@
 //!
 //! **port名とbaudはsecretではなく設定として扱う**。
 //! `serial`は値を埋め込まず、呼び出し側から受け取る。
-//!
-//! `config`（型付き設定と検証。`apps/deskcatd/src/config/`）へは、まだ移していない。将来そちらへ移す前提で、
-//! 当面は`serial`の中に置く。移すときも、**既定値を持たないfieldがどれか**という
-//! 性質は保つ。
 
 use core::num::NonZeroUsize;
 use core::time::Duration;
@@ -24,10 +20,6 @@ pub enum ConfigError {
     ZeroBaud,
     /// 送信queueの容量が0である。0容量のqueueは送信を常にdropする。
     ZeroOutboxCapacity,
-    /// backoffの初期値が0である。**0にするとrate limitが実質的に無くなる。**
-    ZeroInitialBackoff,
-    /// backoffの初期値が上限を超えている。
-    BackoffBoundsInverted,
     /// ACK timeoutが0である。**0にすると、ACKを受け取る前に即timeoutし、
     /// 送るそばから再送することになる。**
     ZeroAckTimeout,
@@ -39,8 +31,6 @@ impl core::fmt::Display for ConfigError {
             Self::EmptyPort => "port pathが空である",
             Self::ZeroBaud => "baudが0である",
             Self::ZeroOutboxCapacity => "送信queueの容量が0である",
-            Self::ZeroInitialBackoff => "backoffの初期値が0である",
-            Self::BackoffBoundsInverted => "backoffの初期値が上限を超えている",
             Self::ZeroAckTimeout => "ACK timeoutが0である",
         };
         f.write_str(text)
@@ -53,11 +43,10 @@ impl core::error::Error for ConfigError {}
 ///
 /// **既定値を持たない。**`Default`を実装していないのは意図的である。
 /// device名（`/dev/serial0`など）を「たぶんこれ」で埋めると、確認していない値が
-/// 設定の既定として固定される。`/dev/serial0`が`ttyAMA0`を指すことは<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`で確かめたが、
-/// 開けることとUARTでの通信は確認されていない。
+/// 設定の既定として固定される。`/dev/serial0`が`ttyAMA0`を指すことは<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-020`で、
+/// 通信できることは実機で確かめたが（`crate::serial`のmodule doc）、確定値ではない。
 ///
-/// baudも同様に呼び出し側が渡す。仕様の「Transport」の`115200`は`Candidate`であり、
-/// 確定値は`PROTO-TBD-001`である。
+/// baudも同様に呼び出し側が渡す。値の正本は仕様の「Transport」である。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SerialConfig {
     /// Serial deviceのpath。
@@ -65,12 +54,10 @@ pub struct SerialConfig {
     /// **この型は値を保持するだけである。**openするのは
     /// [`SerialDevice::open`](crate::serial::SerialDevice::open)であり、そちらがこのpathを使う。
     port: String,
-    /// Baud rate。確定値は`PROTO-TBD-001`。
+    /// Baud rate。値の正本は仕様の「Transport」。
     baud: u32,
     /// 送信queueの容量（message数）。**型として0を排除する。**
     outbox_capacity: NonZeroUsize,
-    /// 再接続の方針。
-    reconnect: ReconnectPolicy,
     /// ACK timeoutと再送の方針。
     retry: RetryPolicy,
 }
@@ -78,9 +65,8 @@ pub struct SerialConfig {
 impl SerialConfig {
     /// port名とbaudを指定して設定を作る。
     ///
-    /// `outbox_capacity`と`reconnect`は[`Self::with_outbox_capacity`]と
-    /// [`Self::with_reconnect`]で置き換える。既定は[`ReconnectPolicy::provisional`]と
-    /// [`Self::DEFAULT_OUTBOX_CAPACITY`]であり、**いずれも暫定値である。**
+    /// `outbox_capacity`は[`Self::with_outbox_capacity`]で置き換える。既定の
+    /// [`Self::DEFAULT_OUTBOX_CAPACITY`]は**暫定値である。**
     ///
     /// # Errors
     ///
@@ -99,7 +85,6 @@ impl SerialConfig {
             port,
             baud,
             outbox_capacity: Self::DEFAULT_OUTBOX_CAPACITY,
-            reconnect: ReconnectPolicy::provisional(),
             retry: RetryPolicy::provisional(),
         })
     }
@@ -120,13 +105,6 @@ impl SerialConfig {
         self.outbox_capacity =
             NonZeroUsize::new(capacity).ok_or(ConfigError::ZeroOutboxCapacity)?;
         Ok(self)
-    }
-
-    /// 再接続方針を差し替える。
-    #[must_use]
-    pub fn with_reconnect(mut self, reconnect: ReconnectPolicy) -> Self {
-        self.reconnect = reconnect;
-        self
     }
 
     /// ACK timeoutと再送の方針を差し替える。
@@ -154,12 +132,6 @@ impl SerialConfig {
         self.outbox_capacity
     }
 
-    /// 再接続方針。
-    #[must_use]
-    pub const fn reconnect(&self) -> &ReconnectPolicy {
-        &self.reconnect
-    }
-
     /// ACK timeoutと再送の方針。
     #[must_use]
     pub const fn retry(&self) -> &RetryPolicy {
@@ -167,94 +139,12 @@ impl SerialConfig {
     }
 }
 
-/// 再接続の上限とrate limit。
-///
-/// **受け入れ条件は「Reconnectに上限とrate limitがある」ことであり、
-/// 具体的な数値は`serial`が決めない。**
-///
-/// [`Self::provisional`]が返す値は暫定であり、確定値として扱わない。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReconnectPolicy {
-    max_attempts: u32,
-    initial_backoff: Duration,
-    max_backoff: Duration,
-}
-
-impl ReconnectPolicy {
-    /// 上限とbackoffを指定して方針を作る。
-    ///
-    /// # Errors
-    ///
-    /// `initial_backoff`が0なら[`ConfigError::ZeroInitialBackoff`]を返す。
-    /// **0を許すと[`Self::backoff`]が常に0を返し、rate limitが消える。**
-    /// `initial_backoff`が`max_backoff`を超える場合は
-    /// [`ConfigError::BackoffBoundsInverted`]を返す。
-    pub fn new(
-        max_attempts: u32,
-        initial_backoff: Duration,
-        max_backoff: Duration,
-    ) -> Result<Self, ConfigError> {
-        if initial_backoff.is_zero() {
-            return Err(ConfigError::ZeroInitialBackoff);
-        }
-        if initial_backoff > max_backoff {
-            return Err(ConfigError::BackoffBoundsInverted);
-        }
-        Ok(Self {
-            max_attempts,
-            initial_backoff,
-            max_backoff,
-        })
-    }
-
-    /// 暫定の既定値を返す。
-    ///
-    /// **確定値ではない。**
-    /// 「上限が有限である」「試行間隔が単調に伸びる」という性質だけを満たす。
-    /// 数値そのものに根拠は無い。
-    #[must_use]
-    pub const fn provisional() -> Self {
-        // ここの値は規則（初期値が0でなく、上限以下）を満たすことが自明なため、
-        // [`Self::new`]を通さず直接組む。**panicしうる経路を作らない。**
-        Self {
-            max_attempts: 5,
-            initial_backoff: Duration::from_millis(100),
-            max_backoff: Duration::from_secs(5),
-        }
-    }
-
-    /// 再接続試行の上限回数。
-    #[must_use]
-    pub const fn max_attempts(&self) -> u32 {
-        self.max_attempts
-    }
-
-    /// `attempt`回目（0起点）の試行前に待つ時間。
-    ///
-    /// `initial_backoff`を2倍ずつ伸ばし、`max_backoff`で頭打ちにする。
-    /// これがrate limitである。上限に達した後も一定間隔で試行し続けないよう、
-    /// 回数の上限は[`Self::max_attempts`]が別に持つ。
-    #[must_use]
-    pub fn backoff(&self, attempt: u32) -> Duration {
-        let factor = 1_u32.checked_shl(attempt).unwrap_or(u32::MAX);
-        self.initial_backoff
-            .saturating_mul(factor)
-            .min(self.max_backoff)
-    }
-}
-
 /// ACK timeoutと、同じ`(sid, id)`での再送回数の上限。
-///
-/// **[`ReconnectPolicy`]とは別の量である。**引き金も単位も違う。前者はtransportの
-/// 再接続（portを開き直す回数と間隔）、こちらはmessageの再送（ACKが返らないことの
-/// 検知と、同じ`id`での送り直し）を扱う。1つの型に混ぜると、片方の暫定値を
-/// 動かしたときにもう片方が巻き添えになる。
 ///
 /// **2つの値の確定状況は異なる。**ACK timeoutの数値は`PROTO-TBD-004`が未確定であり、
 /// [`Self::provisional`]の`ack_timeout`は暫定値である。一方、再送回数の上限は
-/// `docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」のDraft 2 policyが「ACKが必要なcommandは
-/// timeout後に1回retryする」と既に確定している（`boot`は対象外）。
-/// `ping`／`get_status`はどちらもACKを要する通常commandであり、この1回制限の
+/// `docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」で確定している（`boot`は対象外）。
+/// `ping`／`get_status`はどちらもACKを要する通常commandであり、同節の1回制限の
 /// 対象である。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetryPolicy {
@@ -284,11 +174,11 @@ impl RetryPolicy {
     /// 決まるまでの仮置きであり、数値そのものに根拠は無い。
     ///
     /// **`max_retries`は確定値である。**`docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」が
-    /// 定める「ACKが必要なcommandはtimeout後に1回retryする」に従う（`ping`／
+    /// 定める1回の再送に従う（`ping`／
     /// `get_status`はどちらもこれに当たる）。
     #[must_use]
     pub const fn provisional() -> Self {
-        // [`ReconnectPolicy::provisional`]と同じ理由で、[`Self::new`]を通さず直接組む。
+        // 値が規則（ACK timeoutが0でない）を満たすことは自明なので、[`Self::new`]を通さず直接組む。
         Self {
             ack_timeout: Duration::from_millis(500),
             max_retries: 1,
@@ -312,9 +202,7 @@ impl RetryPolicy {
 mod tests {
     use super::RetryPolicy;
 
-    /// `max_retries`は仕様の「Retryとduplicate処理」のDraft 2 policy（「ACKが必要なcommandはtimeout後に
-    /// 1回retryする」）が確定した値であり、`PROTO-TBD-012`（`hello`の再送）待ちの
-    /// 暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
+    /// `max_retries`は仕様の「Retryとduplicate処理」で確定した値であり、暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
     #[test]
     fn provisional_max_retries_matches_the_confirmed_protocol_value() {
         assert_eq!(

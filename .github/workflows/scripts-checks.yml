@@ -1,6 +1,6 @@
 name: Hardware scripts
 
-# GND の star point の検査と、その検査・overview の生成・link stress・ADC stream の parser の test を走らせる。
+# GND の star point の検査と、その検査・overview の生成・link stress・ADC stream の parser・Issue の作業リストの表示・merge の後の片付けの test を走らせる。
 # 走らせる script は下の step で名前を挙げる。新しい test は、受け持つ workflow に step を足したときだけ走る。
 # **path で絞らない。**`develop` と `main` の required status checks にしている（`.github/REPOSITORY_SETTINGS.md`）。
 # path で絞った workflow を required にすると、走らない Pull Request で check が出ず、
@@ -34,14 +34,14 @@ jobs:
       # repository root を current directory として暗黙に要求しないことも確かめるため、
       # `runner.temp` から絶対 path で、`python3 -I` で起動する。
       - name: Check GND star point
-        # GND の star point の規則を、基板ファイル `hardware/deskcat.kicad_pcb` から確かめる。
+        # GND の star point の規則を、基板ファイル `hardware/kicad/deskcat.kicad_pcb` から確かめる。
         working-directory: ${{ runner.temp }}
-        run: python3 -I "$GITHUB_WORKSPACE/hardware/universal-board/check_star_point.py"
+        run: python3 -I "$GITHUB_WORKSPACE/hardware/power-board/check_star_point.py"
 
       - name: Test GND star point checker
         # 基板ファイルの写しに違う net の導体を足し、上の検査が止めることを確かめる。
         working-directory: ${{ runner.temp }}
-        run: python3 -I "$GITHUB_WORKSPACE/hardware/universal-board/test_check_star_point.py"
+        run: python3 -I "$GITHUB_WORKSPACE/hardware/power-board/test_check_star_point.py"
 
       - name: Test overview generator
         working-directory: ${{ runner.temp }}
@@ -55,3 +55,11 @@ jobs:
         # board を使わず、合成した byte 列で parser を確かめる。
         working-directory: ${{ runner.temp }}
         run: python3 -I "$GITHUB_WORKSPACE/hardware/measurement/test_adc_stream_rate.py"
+
+      - name: Test issue checklist
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$GITHUB_WORKSPACE/scripts/test_issue_checklist.py"
+
+      - name: Test merge cleanup
+        working-directory: ${{ runner.temp }}
+        run: python3 -I "$GITHUB_WORKSPACE/scripts/test_merge_cleanup.py"

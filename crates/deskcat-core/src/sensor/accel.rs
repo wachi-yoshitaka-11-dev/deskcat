@@ -1,7 +1,7 @@
 //! `ACCEL-01`（ADXL345）の連続測定の設定、生データの復号、静止時の統計。
 //!
 //! I2Cは知らない。レジスタへ書く(address, 値)の列と、読んだbyteの読み方と、集計だけを持ち、
-//! I2Cを動かすのは`firmware/esp32`の`crate::accel`・`crate::accel_sample`である（hostでtestできるように分けた）。
+//! I2Cを動かすのは`firmware/esp32`である（hostでtestできるように分けた）。
 //! tap検出の設定は`sensor::tap`が持つ。**`BW_RATE`・`POWER_CTL`・`INT_ENABLE`・`INT_SOURCE`のaddressと、`BW_RATE_100_HZ`・`POWER_CTL_MEASURE`の値は、
 //! `sensor::tap`の定数をそのまま再利用する**（二重に持たない。出所は同moduleのdoc）。
 //!
@@ -40,8 +40,6 @@ pub const REG_FIFO_CTL: u8 = 0x38;
 /// `FIFO_STATUS`（address `0x39`）。D5:D0がentries。
 pub const REG_FIFO_STATUS: u8 = 0x39;
 
-/// 出力data rate（Hz）。[`BW_RATE_100_HZ`]に対応する。
-pub const ODR_HZ: u32 = 100;
 /// `DATA_FORMAT`の値。`FULL_RES`（D3）＝1、`Justify`（D2）＝0、`Range`（D1:D0）＝00（±2 g）。
 pub const DATA_FORMAT_FULL_RES_2G: u8 = 0x08;
 /// `FIFO_CTL`の値。Bypass（D7:D6＝00）。FIFOを空にするために先に書く。
@@ -50,7 +48,7 @@ pub const FIFO_CTL_BYPASS: u8 = 0x00;
 pub const FIFO_CTL_STREAM: u8 = 0x80;
 /// `POWER_CTL`の値。standby（`Measure`＝0）。
 pub const POWER_CTL_STANDBY: u8 = 0x00;
-/// `INT_ENABLE`の値。全部無効。**tapの機能も止まる。**前のbuild（`tap-21`）が書いた値は電源が落ちるまで残るため、明示して書く。
+/// `INT_ENABLE`の値。全部無効。**tapの機能も止まる。**前のbuildが書いた値は電源が落ちるまで残るため、明示して書く。
 pub const INT_ENABLE_NONE: u8 = 0x00;
 
 /// 測定を始めるために書く(address, 値)の列。**この順に書く。**standbyで設定し、FIFOを空にしてからStreamにし、最後に測定を始める。
