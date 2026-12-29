@@ -57,7 +57,8 @@ const EVENT_QUEUE_CAPACITY: usize = 8;
 /// 首のthreadの優先度。main task（1）とRustのthreadの既定（5）より高く、ESP-IDFのtimerとIPC（22以上）より低い。一般値。
 #[cfg(deskcat_product_mode)]
 const THREAD_PRIORITY: u8 = 10;
-/// 首のthreadのstack（byte）。logを出さない。足りるかは実機で確かめていない。
+/// 首のthreadのstack（byte）。logを出さない。ELFの各関数の`entry`から数えた最大は約3.2 KBである（debug build、割り込みの退避を含む）。
+/// この数え方だけが根拠で、実機では残りを測っていない。
 #[cfg(deskcat_product_mode)]
 const THREAD_STACK_BYTES: usize = 6144;
 
@@ -299,14 +300,15 @@ mod start {
             log::error!("servo_disabled reason=thread_config_failed error={err}");
             return None;
         }
-        let thread = Thread {
+        // `Box`を外すと、起動の処理がこの値をthreadのstackへ何度も写し、`THREAD_STACK_BYTES`を越える。
+        let mut thread = Box::new(Thread {
             control: ServoControl::new(runner, link_watch),
             mailbox: mailbox.clone(),
             clock,
             cycles_per_tick: period_ms / TICK_MS,
             events: event_tx,
             lost_events: Arc::clone(&lost_events),
-        };
+        });
         let spawned = std::thread::Builder::new()
             .name("servo".into())
             .stack_size(THREAD_STACK_BYTES)
@@ -353,7 +355,7 @@ mod start {
 
     impl Thread {
         /// watchdogに登録できれば戻らない。
-        fn run(mut self, permit: ServoPermit, ready: &SyncSender<Result<(), EspError>>) {
+        fn run(&mut self, permit: ServoPermit, ready: &SyncSender<Result<(), EspError>>) {
             let mut driver = permit.into_driver();
             let mut watchdog = match driver.watch_current_task() {
                 Ok(watchdog) => watchdog,
