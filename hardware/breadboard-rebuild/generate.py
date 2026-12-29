@@ -612,14 +612,6 @@ def id_color(wid, net):
     return WIRE_COLOR.get(net, ("", "#2f6fb0"))
 
 
-WIRE_OVERRIDE = {}
-WIRE_OVERRIDE_HEX = {}
-
-
-def net_color(net, default):
-    return WIRE_COLOR.get(net, (None, default))[1]
-
-
 # 硬いジャンパーの色は長さ（穴の数）で決まる（申告の値）。
 HARD_COLOR = {1: ("灰", COLOR_HEX["灰"]), 2: ("赤", COLOR_HEX["赤"]), 3: ("橙", COLOR_HEX["橙"]), 4: ("黄", COLOR_HEX["黄"]), 6: ("青", COLOR_HEX["青"])}
 HARD_COLOR_UNKNOWN = ("長さで決まる（未確認）", "#9e9e9e")
@@ -627,10 +619,6 @@ HARD_COLOR_UNKNOWN = ("長さで決まる（未確認）", "#9e9e9e")
 
 def hard_color(a, b):
     return HARD_COLOR.get(pitch_length(parse_hole(a), parse_hole(b)), HARD_COLOR_UNKNOWN)
-
-
-def wire_name(net):
-    return WIRE_COLOR.get(net, ("", ""))[0]
 
 
 def hole_xy(hole):
