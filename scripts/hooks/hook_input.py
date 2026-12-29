@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude Code の hook が受け取る入力（stdin の JSON）を読み、失敗を stderr へ出す。
+"""Claude Code の hook が受け取る入力（stdin の JSON）を読み、判定を stdout へ、失敗を stderr へ出す。
 
 `hooks/` 配下の hook が使う。**読み方を各 hook へ複製しない。**
 
@@ -53,3 +53,23 @@ def report(message):
     """
     sys.stderr.buffer.write((message + "\n").encode("utf-8"))
     sys.stderr.buffer.flush()
+
+
+def decide(reason, decision, ensure_ascii=True):
+    """PreToolUse hook の判定（`deny` か `ask`）を stdout へ JSON で出して終了する。
+
+    `ensure_ascii=False` は、日本語を `\\u` の形にせずそのまま出す。どちらで出すかは呼ぶ hook が決める。
+    """
+    json.dump(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": decision,
+                "permissionDecisionReason": reason,
+            }
+        },
+        sys.stdout,
+        ensure_ascii=ensure_ascii,
+    )
+    sys.stdout.write("\n")
+    raise SystemExit(0)

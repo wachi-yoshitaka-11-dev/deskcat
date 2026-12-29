@@ -28,6 +28,7 @@ import subprocess
 import sys
 
 import command_line
+import hook_input
 
 TRUNK = "origin/develop"
 HOTFIX_PREFIX = "hotfix/"
@@ -44,18 +45,7 @@ CREATE_FORMS = (
 
 
 def _deny(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny")
 
 
 def _git(args):

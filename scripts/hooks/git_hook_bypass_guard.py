@@ -46,7 +46,6 @@ git のすべての版の option を網羅したとは確かめていない）�
 前提にしない。
 """
 
-import json
 import re
 import sys
 
@@ -68,19 +67,7 @@ _SHORT_NO_VERIFY = re.compile(r"(?<![\w-])--no-veri(?:f(?:y)?)?(?![\w-])")
 
 
 def _deny(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-        ensure_ascii=False,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny", ensure_ascii=False)
 
 
 def _skips_verify(word):

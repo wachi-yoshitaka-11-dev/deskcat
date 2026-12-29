@@ -835,6 +835,28 @@ def global_option_value(tokens, program, option):
     return values.get(option)
 
 
+def option_values(args, names):
+    """`--name value`と`--name=value`の値を**全件**返す。
+
+    短縮形の連結（`-fbody=...`）は拾わない。拾おうとすると、`-F`のような別optionの値まで巻き込む。
+    """
+    found = []
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        for name in names:
+            if arg == name:
+                if index + 1 < len(args):
+                    found.append(args[index + 1])
+                index += 1
+                break
+            if arg.startswith(name + "="):
+                found.append(arg[len(name) + 1:])
+                break
+        index += 1
+    return found
+
+
 def gh_repeated_repo_reason(command, heads):
     """`heads`の組の`gh`の1つに repository の指定が2つ以上あれば、止める理由を返す。無ければ`None`。
 
