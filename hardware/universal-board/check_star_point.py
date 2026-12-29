@@ -36,7 +36,7 @@ from pathlib import Path
 
 PCB = Path(__file__).resolve().parent.parent / "deskcat.kicad_pcb"
 ORIGIN = (100.0, 100.0)          # 基板の左上の角（基板ファイルの座標）
-X0, Y0, PITCH = 3.0, 3.45, 2.54  # 穴の格子（plan.md の`寸法の出所`）
+X0, Y0, PITCH = 3.0, 3.45, 2.54  # 穴の格子
 SHUNT = "R20"                    # 足1＝servo の側 A、足2＝star の側 B
 J5M, J6M, J7M, J8M, R18_2 = ("J5", "-"), ("J6", "-"), ("J7", "-"), ("J8", "-"), ("R18", "2")
 
@@ -330,7 +330,7 @@ def main(pcb=PCB):
         for k in (J6M, ("W1", "1")):
             if path(A, pads[(SHUNT, "1")], pads[k]) is None:
                 errors.append(f"R20 の足1 から {k[0]} の足 {k[1]} まで /ADC-SHUNT の導体がつながっていない")
-    # 2'. ADC-SHUNT の導体は、J5−・J7−・J8−・R18 の足2 を含まない（C1・C2 の−は下で別に確かめる）
+    # 2'. ADC-SHUNT の導体は、J5−・J7−・J8−・R18 の足2 を含まない（C1・C2 の−は上で別に確かめる）
     for k in (J5M, J7M, J8M, R18_2):
         if pads[k] in A:
             errors.append(f"{k[0]} の足が /ADC-SHUNT の導体の上にある")

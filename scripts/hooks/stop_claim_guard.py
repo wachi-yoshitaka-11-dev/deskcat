@@ -6,10 +6,8 @@ Claude CodeのStop hookとして、応答の生成が終わるたびに走る。
 （会話全体の記録）を見る。
 
 **なぜ作るか。**セッションが「送りました」「起票しました」のように完了を過去形で
-主張しながら、対応するtool呼び出しが実際には無い事例が繰り返している
-（[#350](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/350)）。
-既存hookは全て`PreToolUse`／`PostToolUse`の`matcher: "Bash"`であり、
-`mcp__ccd_session_mgmt__send_message`のようなMCP tool呼び出しや、
+主張しながら、対応するtool呼び出しが実際には無い事例が繰り返している。
+ほかのhookはtool呼び出しごとに走るので、
 tool呼び出しを伴わない応答文だけで起きるこの型を検出できない。
 
 ## 主張の検出
@@ -18,7 +16,7 @@ tool呼び出しを伴わない応答文だけで起きるこの型を検出で�
 stdinに応答本文がそのまま渡っており、経験則に依存する範囲を
 transcriptの構造解釈（下記）だけに絞るためである。
 
-検出する語は最小構成である（`CLAIM_CATEGORIES`）。引用（`「」`）の中の語、
+検出する語は最小構成である（`CLAIM_CATEGORIES`）。引用の中の語、
 否定形、未来形・意志形は主張として数えない。**これらの区別は、固定した語の
 完全一致で足りる。**「送りました」と「送っていません」／「送ります」は
 文字列として重ならない（日本語の活用がそもそも別の文字列になるため）。
@@ -47,10 +45,9 @@ listでも`tool_result`以外のblock（`text`、`image`等）を含めば人間
 blockを減らす安全側である）。**transcriptを読めない、JSONとして壊れている、
 想定外の形の場合はblockせず通す。**
 
-`gh_metadata_guard.py`の「特定できない場合はdeny」（[#348](
-https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
+`gh_metadata_guard.py`の「特定できない場合はdeny」とは逆の
 方針だが、矛盾ではない。**分かれ目は「素通りの帰結が外に残るか」である。**
-`gh_metadata_guard`が止めるのはIssue／Pull Requestの作成であり、素通りさせると
+`gh_metadata_guard`が止めるのはGitHubへの書き込みであり、素通りさせると
 記載漏れが外部に残り取り返しがつかない。`Stop` hookが止めるのは自分の応答で
 あり、素通りさせても失うのは1回の検出機会だけで取り返しがつく。誤検知で
 作業が止まる代償のほうが大きい。
@@ -62,7 +59,7 @@ https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/348)）とは逆の
 の`disqualifying_flags`に列挙し、これらのflagを伴う呼び出しは証拠として数えない。
 
 `gh issue create`／`gh issue new`の`--help`・`-h`（helpを出すだけ）と`--web`・`-w`（browserのformを
-開くだけ）も、Issueを作らないので証拠として数えない（#891）。`--help=…`・`--web=…`のように`=`で
+開くだけ）も、Issueを作らないので証拠として数えない。`--help=…`・`--web=…`のように`=`で
 つないだ形も数えない（`disqualifying_prefixes`）。**値を取るoptionは読み解かない。**引数のどこかに
 これらの語があれば数えないので、`--title -h`のように値がたまたま同じ語のときも数えない。
 このhookでは、数えない側が安全側である（証拠を求めるだけで、誤って通さない）。
@@ -104,10 +101,10 @@ CLAIM_CATEGORIES = {
     "起票": {
         "phrases": ("起票しました", "起票した"),
         "gh_subcommand": ("issue", "create"),
-        # helpを出すだけ、browserのformを開くだけの呼び出しは、Issueを作らない（#891）。
+        # helpを出すだけ、browserのformを開くだけの呼び出しは、Issueを作らない。
         "disqualifying_flags": ("--help", "-h", "--web", "-w"),
         "disqualifying_prefixes": ("--help=", "--web="),
-        # 語に付いた区切りまでだけを見る。起票だけに限る（ほかの組は #891 の対象外）。
+        # 語に付いた区切りまでだけを見る。起票だけに限る。
         "stop_at_separator": True,
     },
     "merge": {
@@ -244,7 +241,7 @@ GLUED_SEPARATOR = re.compile(r";|&&|\|\||\|")
 
 
 def _until_separator(args):
-    """区切りを含む最初の語までの`args`を返す。その語は、区切りの前の部分だけを残す（#891）。
+    """区切りを含む最初の語までの`args`を返す。その語は、区切りの前の部分だけを残す。
 
     **引用の中かどうかは見ない。**語に分けた後なので、引用は残っていない。
     """
@@ -266,15 +263,15 @@ def _gh_invocation_matches(command, subcommand, disqualifying_flags=(),
     `disqualifying_flags`のいずれかを伴う呼び出しは、subcommandが一致しても
     証拠として数えない（`gh pr merge --auto`は要件が揃うまでの予約であり、
     mergeの完了ではない）。`disqualifying_prefixes`のいずれかで始まる語を伴う
-    呼び出しも数えない（`gh issue create --web=true`。#891）。
+    呼び出しも数えない（`gh issue create --web=true`）。
     `stop_at_separator`が真なら、外す語を、区切りを含む最初の語までの範囲で探す。
     """
     for args in command_line.invocations(command, "gh", glued_separators=False):
-        # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
+        # global optionを外す。理由は`gh_metadata_guard.py`と同じである。
         # **このhookは「やった証拠」として読む側である。**外さないと、実際に
         # 実行したmergeを証拠として数えない側へ倒れる。
         args = command_line.skip_global_options(args, "gh")
-        # 別名（`gh issue new`）も、元の組の証拠として数える（#874）。
+        # 別名（`gh issue new`）も、元の組の証拠として数える。
         if command_line.gh_command_head(args) != subcommand:
             continue
         if stop_at_separator:
@@ -293,7 +290,7 @@ def _git_invocation_matches(command, subcommand, disqualifying_flags=()):
     （`git push --dry-run`は実際には何も送信しない）。
     """
     for args in command_line.invocations(command, "git", glued_separators=False):
-        # global optionを外す。**`gh`側と同じ理由である**（#325）。
+        # global optionを外す。**`gh`側と同じ理由である**。
         # `git -C <path> push`は実際にpushしている。**外さないと、実際に押した後の
         # 「pushしました」を証拠なしとして止める側へ倒れる。**
         args = command_line.skip_global_options(args, "git")
@@ -361,8 +358,7 @@ def _record_blocked_category(state_path, category, already):
         state_path.write_text(json.dumps(sorted(already)), encoding="utf-8")
     except OSError:
         # 状態を書けなくても、判定そのものは進める。**書けないことを理由に
-        # 主張の検査自体を止めない。**次回も同じcategoryをblockするだけであり、
-        # 無限loopにはならない（blockはユーザーの新しい入力を挟むため）。
+        # 主張の検査自体を止めない。**次回も同じcategoryをblockしうる。
         pass
 
 

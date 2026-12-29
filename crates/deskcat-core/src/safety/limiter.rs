@@ -44,7 +44,7 @@
 //! # 境界への近づき方も推論である
 //!
 //! **正本は「境界へどう近づくか」を定めていない。**`Command処理`節が定めるのは処理の順序と
-//! clampよりrejectを優先することだけであり、`動作制限`表が持つのは上限の値（すべて`TBD`）だけである。
+//! clampよりrejectを優先することだけであり、`動作制限`表が持つのは上限の値だけである。
 //!
 //! [`Limiter::step`]が使う減速則——`承認値`の位置範囲の端へ向かう速度を、
 //! 「いま`最大加速度`で減速を始めれば残り距離の内側で止まれる速度」で抑える——は、
@@ -77,7 +77,7 @@ use crate::safety::limits::{ControlPeriod, LimitsError, ServoLimits};
 /// 「サーボ安全制限をデバッグ経路からも迂回させない」と定め、
 /// `servo-safety-limits.md`の`確定しているproject規則`が
 /// `AIが生成したcommandやdebug commandでもhard limitを迂回できない`と定めている。
-/// 出所は報告のために持ち回るだけである（受け入れ条件3）。
+/// 出所は報告のために持ち回るだけである。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CommandSource {
@@ -89,8 +89,8 @@ pub enum CommandSource {
 
 /// 受理するmotion名の集合。
 ///
-/// **既定の集合を持たない。**Protocol が「初期に受け入れるmotion名は、
-/// サーボ機構のcalibrationが完了するまで`TBD`とする」と定めているためである。
+/// **既定の集合を持たない。**Protocol が、受理するmotion名を
+/// サーボ機構のcalibrationが完了するまで`TBD`と定めているためである。
 /// [`MotionCatalog::empty`]は何も受理しない。**motion名が未確定な間の安全側の状態がこれである。**
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MotionCatalog {
@@ -221,7 +221,7 @@ impl core::error::Error for Rejection {}
 ///
 /// **この型を呼び出し側で作れない。**fieldはprivateであり、公開constructorも無い。
 /// [`Limiter::step`]はこの型しか受け取らないため、`admit`を飛ばしてtrajectoryを
-/// 進める経路が存在しない（受け入れ条件3）。
+/// 進める経路が存在しない。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AdmittedTarget {
     target: f32,
@@ -285,8 +285,7 @@ impl Setpoint {
     /// このstepの終端位置（command単位）。
     ///
     /// **`承認値`の位置範囲の内側であることが型の契約である。**
-    /// `承認値`の範囲は`設定可能なhard bound`の内側なので、hard boundも超えない
-    /// （受け入れ条件2）。
+    /// `承認値`の範囲は`設定可能なhard bound`の内側なので、hard boundも超えない。
     #[must_use]
     pub const fn position(&self) -> f32 {
         self.position
@@ -418,7 +417,7 @@ impl Limiter {
         })
     }
 
-    /// 累計counter（受け入れ条件5）。
+    /// 累計counter。
     #[must_use]
     pub const fn counters(&self) -> LimiterCounters {
         self.counters
@@ -450,8 +449,7 @@ impl Limiter {
 
     /// `motion-name/target validation`と`hard range clamp or rejection`。
     ///
-    /// **[`CommandSource`]で分岐しない。**Pi由来でもdebug由来でも同じ判定を通る
-    /// （受け入れ条件3）。
+    /// **[`CommandSource`]で分岐しない。**Pi由来でもdebug由来でも同じ判定を通る。
     ///
     /// # Errors
     ///
@@ -559,8 +557,7 @@ impl Limiter {
         // 位置境界へ向けた減速。
         //
         // これを入れないと、`承認値`の位置範囲の端に達したstepで最後の位置clampが
-        // 速度を一気に落とし、**`最大加速度`を超える**。受け入れ条件2が
-        // 「Position、velocity、acceleration が hard bound を超えない」を要求しているため、
+        // 速度を一気に落とし、**`最大加速度`を超える**。
         // 端へ着いてから止まるのでは足りず、着く前に減速を始める必要がある。
         //
         // 上限は「いま`最大加速度`で減速を始めれば残り距離の内側で止まれる速度」である。

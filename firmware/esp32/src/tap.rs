@@ -20,7 +20,7 @@
 //!
 //! # 失敗の扱い
 //!
-//! I2Cの読み出しが失敗しても止まらない（1 transactionは有限時間で返る。上限は`config::I2C_TRANSACTION_TIMEOUT_MS`の100 ms）。
+//! I2Cの読み出しが失敗しても止まらない（1 transactionは有限時間で返る。上限は`config::I2C_TRANSACTION_TIMEOUT_MS`）。
 //! **設定（`configure`）は、Device IDが一致したときだけ走る**（一致しなければ`start_product_sensors`／`start_tap`が`tap_not_started`をlogへ出す）。
 //! **設定（`configure`）が走る場所はbuildで違う。**`bringup-display-13`を持たないbuildは、起動時のI2C bring-upの直後、
 //! main loopの前で走る（`BootSession::send_boot`の前でもあるため、`configure`の時間が最初の`boot`の送出を遅らせうる）。
@@ -133,7 +133,7 @@ impl TapDetector {
     }
 
     /// 時刻に達していれば、保留中のtapを決め（`TapFilter::on_tick`）、`INT_SOURCE`を1回読む。**送るべきevent（`tapped`と`shaken`）を[`PollEvents`]で返す。**
-    /// `touch_blocks`は、タッチの接触中か離れた直後か（`deskcat_core::sensor::tap::touch_blocks_tap`。タッチを読まないbuildは`false`）。
+    /// `touch_blocks`は、タッチのためにtapを捨てるか（`deskcat_core::sensor::tap::touch_detection_blocks_tap`。タッチを読まないbuildは`false`）。
     /// 接触中か直後のtapは捨てて`dropped_touch`に数える。保留する構成では、見つけた周期ではなく、保留が明けた周期に`tapped`を`true`にする。
     /// 1周期に`tapped`が`true`なのは高々1回である（保留が明けた周期に新しく見つけたtapは、最小間隔未満として捨てる）。
     /// `session_epoch`は`PiLink::session_epoch`（sessionが入れ替わったら、保留中の1件を捨てる。`TapFilter::on_session`）。

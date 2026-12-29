@@ -241,10 +241,10 @@ def get_tracked_symlinks(repository_root):
 def markdown_link_targets(content):
     """Markdown inline linkのtargetを出現順に返す。
 
-    正規表現だけで文書全体から抽出すると、runtimeのpatch版が異なる環境で同一treeに
-    対する走査件数が変わった。ここでは、このrepositoryが使用する`[text](target)`と
+    正規表現だけで文書全体から抽出すると、同一treeに
+    対する走査件数がruntimeで変わりうる。ここでは、このrepositoryが使用する`[text](target)`と
     `[text](target "title")`を線形走査し、runtime差を避ける。
-    imageの`![text](target)`はlink検査の対象外とする。既存validatorと同じく、
+    imageの`![text](target)`はlink検査の対象外とする。
     nested parenthesis、escaped closing parenthesis、single-quote titleは対象外である。
     """
     length = len(content)
@@ -344,8 +344,7 @@ _ANCHOR_STRIP_RE = re.compile(r"[`*\[\]()!\"'.,:;/|<>?~^{}+=&%$#@]")
 #
 # `（`／`）`と`.`が落ちることは、CIの`Validate output`が返した実物のidで確認した
 # （`## 5 V ingress（物理的な引き込み経路）` -> `5-v-ingress物理的な引き込み経路`）。
-# `・`もCIで確認した。`## 配線・保護表`へのanchorは、source側では`配線・保護表`、
-# 生成site側では`配線保護表`になる。
+# `・`もCIで確認した（`## 配線・保護表` -> `配線保護表`）。
 _ANCHOR_FULLWIDTH = ("／", "、", "。", "（", "）", "・")
 
 # **kramdownの扱いを確認していない文字。**推測でstripしない。
@@ -519,8 +518,8 @@ def iter_files(root):
 def remove_tree(path):
     """pathを取り除く。file、directory、reparse pointのどれでもよい。
 
-    read-onlyのfileも対象にする。Gitのobjectはread-onlyで作られるため、素の
-    `shutil.rmtree`では消せない。配下のentryへ書き込みの許可を足してから消し、
+    read-onlyのfileも対象にする。Gitのobjectはread-onlyで作られるため、Windowsでは素の
+    `shutil.rmtree`で消せない。配下のentryへ書き込みの許可を足してから消し、
     消えたかを返す。
 
     reparse pointは中身を辿らずlinkだけを外す。target側を消さないためである。

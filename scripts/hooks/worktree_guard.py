@@ -5,15 +5,9 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 入力JSONを読み、`tool_input.command`と、必要なら`git status`だけを見る。
 **破棄そのものは実行しない。**
 
-**なぜ作るか。**`AGENTS.md`「Gitと公開」は「ユーザーの既存変更を破棄、整形、
-移動しない。**`git reset --hard`と強制checkoutはこの規則で扱う**（履歴書き換えでは
-なく、未commitの変更を失う操作である）。実行前にworking treeを確認する」と定めて
-いる。**モデルが規則を守ることだけに依存させない**
-（[#325](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/325)）。
+**なぜ作るか。**`AGENTS.md`の「Git と公開」が、実行前にworking treeを確認すると定めて
+いる。**モデルが規則を守ることだけに依存させない。**
 **ほかのhookは、捨てる側を見ない。**
-見ているのは、作る側（`branch_base_guard.py`）、
-申告する側（`gh_metadata_guard.py`／`coderabbit_gate.py`）、主張する側
-（`stop_claim_guard.py`）である。
 
 **失った未commitの変更は戻らない。**commit済みのものはreflogから戻せるが、
 未commitの変更はどこにも残らない。**この検査が守るのはその差である。**
@@ -71,7 +65,7 @@ import command_line
 
 SKIP_ENV = "DESKCAT_SKIP_WORKTREE_GUARD"
 
-# `git status`1回あたりの制限。**`.claude/settings.json`のhook timeout（30秒）より
+# `git status`1回あたりの制限。**`.claude/settings.json`のhook timeoutより
 # 十分小さく取る**（同値だと、遅い環境でhook自体が先に
 # 殺され、`_check`のfail-closedなaskへ到達しないまま素通りする）。
 TIMEOUT = 10
@@ -85,8 +79,8 @@ TOTAL_BUDGET = 20.0
 # 予算の起点。`main`が設定する。
 _started = None
 
-# 破棄しても失うものが無いpath。**生成物だけを入れる。**
-# `pages/assets-manifest.json`は`scripts/prepare_pages.py`が書き換える生成物であり、
+# 確認なしで戻してよいpath。
+# `pages/assets-manifest.json`は`scripts/test_pages_guards.py`がin-placeで書き換えるfileであり、
 # `deskcat-preflight` skillが「`git status`が汚れていたら`git restore`」と
 # 指示している経路そのものである。**この経路を止めると、push前の手順が回らない。**
 # **広げない。**ここへ入れた分だけ、この検査は効かなくなる。
@@ -128,9 +122,8 @@ OTHER_COMMAND = re.compile(r"(?!(?:\d*[<>]&[\d-]+|&>>?[^&(`]*)\Z).*[&(`]", re.DO
 # 対象が分からないため、作業tree全体を見る側へ倒す。
 PATHSPEC_FROM_FILE = "--pathspec-from-file"
 
-# helpの表示だけを求める呼び出し。**何も捨てない。**既存hookと同じ扱いに揃える。
-# **位置は見ない。**引数のどこかに`-h`という語があれば検査ごと飛ばす
-# （**字句だけで値と区別する手立てが無い。**）
+# helpの表示だけを求める呼び出し。**何も捨てない。**
+# **位置は見ない。**引数のどこかに`-h`という語があれば検査ごと飛ばす。
 HELP_OPTIONS = ("--help", "-h")
 
 # `GIT_`で始まる変数の代入の語。どの変数か、どのgitに掛かるかは見ない。
@@ -239,7 +232,7 @@ def _pathspecs(args, subcommand):
 
     **逆向きの誤検知は残る。**汚れたdirectoryと同名のbranchへ移動する
     `git checkout pages`はaskになる。**字句では区別できない。**
-    `git checkout -b pages`の側は`VALUE_OPTIONS`で落としてあるが、
+    `git checkout -b pages`の側は`_plan`が先に外すが、
     位置引数として書かれた同名のbranchは落とせない。
     """
     if "--" in args:

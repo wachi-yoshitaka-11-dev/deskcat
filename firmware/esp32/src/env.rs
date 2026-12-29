@@ -86,7 +86,7 @@ const CTRL_HUM: u8 = 0x05;
 #[cfg(feature = "env-sample-16-slow")]
 const CTRL_MEAS_FORCED: u8 = 0xB5;
 
-/// [`Bme280::read_chip_id`]の1 transactionのtimeout（tick）。
+/// [`Bme280`]の1 transactionのtimeout（tick）。
 ///
 /// **`esp_idf_svc::hal::delay::BLOCK`（無期限）を使わない。**理由と値の正本は
 /// [`crate::accel`]側の同名定数と同じであり（`SDA`固着時に呼び出しが返らないと、

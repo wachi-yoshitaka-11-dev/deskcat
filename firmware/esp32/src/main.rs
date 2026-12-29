@@ -103,7 +103,7 @@
 //! 最大 86、90、91、107、109 ms、[EXP-062](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の窓 B（`no-touch-487`、Pi が不正な行を114行送った後）で最大 71 ms である。
 //! **これは観測した最大であり、上限ではない。**
 //! 1周を長くしうるもので、実測の最大に入っていないか、所要時間を測っていないものは次のとおり。
-//! - I2C の1 transaction は `config::I2C_TRANSACTION_TIMEOUT_MS`（100 ms）で返る（`crate::i2c_bus`）。1周に複数回あれば、その分が足される。
+//! - I2C の1 transaction は `config::I2C_TRANSACTION_TIMEOUT_MS`で返る（`crate::i2c_bus`）。1周に複数回あれば、その分が足される。
 //!   EXP-065 では `tap_read_failed` が4件（`ESP_ERR_TIMEOUT` が1件、`ESP_FAIL` が3件）出たが、同じ窓の `max_read_gap_ms` は EXP-065 の記録に無い。
 //! - 実測はどれも `no-touch-487` の build である。touch を読む build（既定）の touch の1 sample の読み出し（SPI）と、LED を駆動する build の LED の更新は、
 //!   実測に入っていない。
@@ -132,8 +132,8 @@
 //! featureなしの製品buildもLCDを使う。`bringup-display-13`は、
 //! 試験構成で単色fill・四隅patternを描くモードを選ぶ。
 //!
-//! `3V3` pin経路での手順、`#461`が認めた範囲、電流の計算は、[power-budget.md](../../../docs/hardware/power-budget.md)の
-//! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ。**`#461`が認めたのは接続だけで、
+//! `3V3` pin経路での手順、承認された範囲、電流の計算は、[power-budget.md](../../../docs/hardware/power-budget.md)の
+//! `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）節が持つ。**承認されたのは接続だけで、
 //! `run_display_bringup`の実行は、別に承認を得る。**
 //! `3V3` pin経路の初回接続は、人間の監視下で行い、異音・発熱・変色・異臭を
 //! 認めたら直ちに停止する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)
@@ -157,8 +157,8 @@
 // `mem_probe`の中の`#![allow(unsafe_code)]`が3つの`unsafe`を許す。他のmoduleの`unsafe`は`deny`で止まる。
 #![cfg_attr(not(feature = "mem-probe-23"), forbid(unsafe_code))]
 #![cfg_attr(feature = "mem-probe-23", deny(unsafe_code))]
-// `bench-servo-calib-18`のbuildは専用の`main`（`servo_calib::run`）を持ち、このfileの製品経路の`main`と
-// それだけが呼ぶmodule・importを使わない。使われない分の警告だけをこのfeatureで止める
+// 次のfeatureのbuildは専用の`main`を持ち、このfileの製品経路の`main`と
+// それだけが呼ぶmodule・importを使わない。使われない分の警告だけをこれらのfeatureで止める
 // （他のbuildの水準は変えない）。
 #![cfg_attr(
     any(feature = "bench-servo-calib-18", feature = "bench-wdt-711"),
@@ -189,9 +189,6 @@ mod accel;
 mod accel_log_18;
 #[cfg(feature = "accel-sample-15")]
 mod accel_sample;
-// Pi link（UART1）の`boot`の送出と採番。**Pi linkを持たないbuild（module doc「buildの構成」節）は持たない。**
-// `bench-servo-calib-18`が持たないのは、正本`docs/hardware/servo-safety-limits.md`の
-// `測定のための駆動（承認の状態の項目6）`節が、測定用のbuildは「Piとの通信linkを持たない」と定めているためである。
 #[cfg(all(
     feature = "env-sample-16",
     any(
@@ -325,6 +322,9 @@ compile_error!("accel-log-18はbench-servo-calib-18と併用する（単独で�
     )
 ))]
 compile_error!("bench-wdt-711は単独の試験buildとして使う。他の試験featureとは併用しない。");
+// Pi link（UART1）の`boot`の送出と採番。**Pi linkを持たないbuild（module doc「buildの構成」節）は持たない。**
+// `bench-servo-calib-18`が持たないのは、正本`docs/hardware/servo-safety-limits.md`の
+// `測定のための駆動（承認の状態の項目6）`節が、測定用のbuildは「Piとの通信linkを持たない」と定めているためである。
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 mod boot_session;
 mod bus_lines;
@@ -498,7 +498,7 @@ const ENV_I2C_ADDRESS: u8 = 0x76;
 ///
 /// [`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
 /// `初回bring-upのmode決定`節「2026-09-06に、初回bring-upで採るmodeをStandard-mode（100 kHz）と決定した」。
-/// 同節が根拠（実効pull-up 約2.42 kΩは規定`Cb`上限でもStandard-modeの
+/// 根拠は同文書の`I2C busの実効pull-up`節（実効pull-up 約2.42 kΩは規定`Cb`上限でもStandard-modeの
 /// rise time制約を満たす。Fast-modeは成立しない）。**`Cb`は測っておらず、実効抵抗が
 /// 規定の範囲内にあるとは確かめていない。**
 const I2C_BAUDRATE_HZ: u32 = 100_000;
@@ -784,7 +784,7 @@ fn main() {
         peripherals.pins.gpio21,
         health.uptime_ms(),
     );
-    // `set_expression`を受理できるか（`crate::face`）。LCDを描けるbuild（`face-21`）だけが立てる。
+    // `set_expression`を受理できるか（`crate::face`）。LCDを描けるbuildだけが立てる。
     let mut face = FaceState::new();
     #[cfg(feature = "bringup-display-13")]
     let mut display = lcd.map(DisplayBringup::new);
@@ -1230,7 +1230,7 @@ fn main() {
 
         // sleepの代わりに`UartDriver::read`へ残り時間をtimeoutとして渡す。data到着があれば
         // timeoutいっぱいまで待たず即座に戻る（`config::PI_PROTOCOL_UART_RX_BUFFER_BYTES`の
-        // doc「容量の根拠」参照）ため、busy-waitにならずACK受信への反応latencyも下がる。
+        // doc「容量の根拠」参照）ため、busy-waitにならずcommandへの反応latencyも下がる。
         //
         // **必ず1 ms以上を渡す**。LCDのbring-upの描く段は、締切を
         // 「すぐ」として返す（`crate::display_test::DisplayBringup::next_deadline_ms`）。0 tickの
@@ -1569,7 +1569,6 @@ fn service_bringup_step(health: &mut Health, step: &str) {
 ///
 /// **製品buildと、`bringup-display-13`か`face-21`の試験buildだけがこの関数を持つ。**
 /// LCDを持たない試験buildはこの関数をcompileせず、`main()`から呼ばない。
-/// そのbuildは`LCD-BL`（GPIO4）を含むLCD関連pinへ触れない（`bringup-i2c-15-16`がLowに保つ4本を除く。[`hold_lcd_lines_low`]）。
 #[cfg(any(
     feature = "bringup-display-13",
     any(feature = "face-21", deskcat_product_mode)
@@ -1927,7 +1926,7 @@ struct I2cBringup {
 /// ことになる。**上限の保証は上のtick数側で取るため、その必要が無い。
 ///
 /// **実機で`Err`が返るまでの実測時間は、まだ取っていない。**上の上限はESP-IDF実装を
-/// 読んだ結果であって実機観測ではない（この変更の検証は`cargo build`までである）。
+/// 読んだ結果であって実機観測ではない。
 fn run_i2c_bringup(
     i2c0: I2C0<'static>,
     sda: impl InputPin + OutputPin + 'static,

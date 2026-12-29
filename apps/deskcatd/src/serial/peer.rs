@@ -937,8 +937,7 @@ mod tests {
 
     /// 追跡対象外の`message`（`ping`／`get_status`／`set_expression`／`show_text`／`play_motion`以外）は記録しない。
     ///
-    /// `kind`を`message`から導くようにしたのは、呼び出し側が`kind`と`message`を
-    /// 食い違う組み合わせで渡せてしまう経路を無くすためである
+    /// `kind`は`message`から導く。呼び出し側が食い違う組み合わせを渡せないようにするためである
     /// （[`OutstandingKind::classify`]のdoc参照）。分類できない`message`を
     /// 黙って追跡してしまうと、同じ食い違いが別の形で戻ってくる。
     #[test]

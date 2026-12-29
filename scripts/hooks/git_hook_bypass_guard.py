@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """git の hook（`.githooks/`）を飛ばす操作を止める。
 
-Claude Code の PreToolUse hook として、Bash の tool の command の前に走る（#814 の作業リストの10）。
+Claude Code の PreToolUse hook として、Bash の tool の command の前に走る。
 `.githooks/pre-commit` と `.githooks/commit-msg` は、commit の前に公開前の検査を走らせる。
 `--no-verify` などで git の hook を飛ばすと、この検査が抜ける。
 
@@ -41,7 +41,7 @@ Bash の tool を通らない git（Python の subprocess の中など）、`git
 `--rename-section core …`／`remove-section`／`rename-section`（key の名前を書かずに消す・移す）、`include.path` や `GIT_CONFIG_GLOBAL`
 で別の設定 file を読ませること、`git -C <別の tree> -c core.hooksPath=.githooks`（別の tree の
 `.githooks` を走らせる）、値を次の語で取る git の global option のうち `command_line.GLOBAL_VALUE_OPTIONS`
-に無いものの後ろの command（値を subcommand と読む。表に足したのは git 2.43.0 で確かめたものだけで、
+に無いものの後ろの command（値を subcommand と読む。表にあるのは手元の git で確かめたものだけで、
 git のすべての版の option を網羅したとは確かめていない）。この hook は、うっかり hook を飛ばすことを止めるもので、意図した回避は
 前提にしない。
 """
