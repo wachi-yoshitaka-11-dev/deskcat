@@ -20,55 +20,19 @@ serde_json = { workspace = true }
 ureq = { version = "=3.4.3", default-features = false, features = ["json", "native-tls"] }
 # **facadeだけに依存する。**loggerの実装はbinary（`src/main.rs`）が選ぶ。
 # libraryが出力先を決めると呼び出し側が制御できない。
-# `tracing`は採らない。`serial`は同期I/Oでasync runtimeもspanの入れ子も持たず、
-# 利点が効かないまま重くなる。将来projectが`tracing`を採る場合も、
-# `tracing-log`で`log`のrecordを吸えるため選択を潰さない。
 log = "0.4"
 
-# 実serial deviceのbackend（`src/serial/device.rs`）に要る。`unsafe_code = "forbid"`のため
-# termiosを自前で叩けず、standard libraryだけでは実現できない。
-#
-# - 必要性: `std::fs::File`はbaud、character size、parity、raw modeを設定できない。
-#   設定しないまま開くと、直前に誰が使ったかで振る舞いが変わる
-# - 公式性: https://github.com/de-vri-es/serial2-rs / https://crates.io/crates/serial2
-# - 保守状況: 0.2.38は2026-07-31 release。直近90日のdownloadは約520万（2026-08-24時点のcrates.io）
-# - target と toolchain: `libc`経由でunixを広く覆う。Pi側のtarget
-#   `arm-unknown-linux-gnueabihf`もその範囲にある
-# - license: `BSD-2-Clause OR Apache-2.0`。repositoryのMITとどちらも permissive で衝突しない
-# - security: buildscriptを持たない。`unsafe`はcrate内部のsyscall呼び出しにあり、
-#   workspaceの`unsafe_code = "forbid"`はこちらのcodeにのみ効く（依存の内部には及ばない）
-# - binary sizeとruntimeへの影響: **どちらも測っていない**。runtimeについて言えるのは、
-#   sourceを読んだ範囲で`read`／`write`が`poll`1回とsyscall 1回であり、
-#   呼び出しごとのallocationを持たないことである
-# - build負荷（上の項目とは別に記録する。**これが選定の決め手である**）:
-#   Linuxでの推移依存は`cfg-if`と`libc`の2つだけ。
-#   Pi Zero W（memoryの実測は`docs/development/verified-commands.md`）へ
-#   持ち込む量を最小にする
-# - 代替: `serialport` 4.9.0を検討して**採らなかった**。MPL-2.0（file単位のweak copyleft）で、
-#   `bitflags`＋`nix 0.26`＋`scopeguard`＋`unescaper`を引き、default featureではCの`libudev`が要る。
-#   port列挙は本projectに不要であり、その重さを負う理由が無い。
-#   `nix`／`rustix`を直接使う案も検討したが、termios設定を自前で組むことになり、
-#   `serial2`が既に持つ設定の読み戻し検証を再実装することになる
-#
-# `unix` featureを有効にする。**追加のcrateは引かない**（`unix = []`）。
-# `SerialPort::pair()`（PTYを使ったtest）と`Settings::as_termios_mut()`（`CLOCAL`）に要る。
+# 実serial deviceのbackend（`src/serial/device.rs`）。`std::fs::File`はbaud・character size・parity・raw modeを設定できず、
+# `unsafe_code = "forbid"`のためtermiosを自前で叩けない。Linuxでの推移依存は`cfg-if`と`libc`の2つだけである。
+# `serialport`は採らない。MPL-2.0（file単位のweak copyleft）で、`bitflags`・`nix`・`scopeguard`・`unescaper`を引き、
+# default featureではCの`libudev`が要る。
+# `unix` featureは、`SerialPort::pair()`（PTYを使ったtest）と`Settings::as_termios_mut()`（`CLOCAL`）に要る。
+# license: `BSD-2-Clause OR Apache-2.0`
 serial2 = { version = "0.2.38", features = ["unix"] }
 
-# errno定数と、openとtermiosのflagを数値で埋め込まないためだけに使う。`serial2`が既に引いているため
-# **build graphは増えない**が、直接使う以上は明示する。
-#
-# - 必要性: 切断時のerrno（`EIO`／`ENXIO`／`ENODEV`）と、portを開くときのflag（`O_NOCTTY`／
-#   `O_NONBLOCK`／`CLOCAL`）を名前で書く。数値で書くと、どのheaderの値なのかがcodeから消える
-# - 公式性: https://github.com/rust-lang/libc / https://crates.io/crates/libc。rust-lang organization
-# - 保守状況: rust-lang本体が維持している
-# - target と toolchain: 対象とするunix系を覆う
-# - license: `MIT OR Apache-2.0`
-# - security: 定数の参照だけに使う。`unsafe`な関数は呼ばない
-# - binary sizeとruntimeへの影響: 増分なし。定数への参照はcompile時に解決され、
-#   codeも呼び出しも生まない
-# - build負荷: 増分なし（`serial2`経由で既に木にある）
-# - 代替: 定数を自前で`const`にする案。値自体はLinuxのABIで安定だが、
-#   名前と出典がcodeから失われるため採らない
+# 切断時のerrno（`EIO`／`ENXIO`／`ENODEV`）と、portを開くときのflag（`O_NOCTTY`／`O_NONBLOCK`／`CLOCAL`）を、
+# 数値でなく名前で書くために使う。`unsafe`な関数は呼ばない。`serial2`が既に引いている。
+# license: `MIT OR Apache-2.0`
 libc = "0.2"
 
 # exampleの単体testは、既定では`cargo test`が実行しない。`serial_link`は`ping`の送信の

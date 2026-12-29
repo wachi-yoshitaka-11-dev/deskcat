@@ -116,7 +116,7 @@ impl std::error::Error for PortLocked {}
 /// portのlockが取れずに終わる実行体の終了code。
 ///
 /// 75はsysexitsの`EX_TEMPFAIL`（一時的な失敗。少し待てばまた試せる）で、`deskcatd`の
-/// `EXIT_SESSION_REDO`（同じ75）も、lockの失敗もその意味に合う。値が同じなので、終了codeだけでは
+/// `EXIT_SESSION_REDO`（この定数を指す）も、lockの失敗もその意味に合う。値が同じなので、終了codeだけでは
 /// 2つを見分けない（見分けはlogで）。`scripts/link_stress.py`の`PORT_LOCKED_EXIT`も同じ値である。
 pub const PORT_LOCKED_EXIT: u8 = 75;
 
