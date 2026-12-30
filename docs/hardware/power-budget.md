@@ -150,7 +150,7 @@ AIは準備だけを行い、実行と判定は人間が行う。`ACCEL-01`／`E
 - backlightが起動時に消えていることの、物理的な確認。
 - GPIO4から`DISP-01`の`LED` pinへ流れる電流。値の記録が無く、(3)の計算に入っていない。推定して足さない。
 
-1. [人間] 無給電で、touchを含む14本を、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の`首を通る LCD の14本`の`信号`の列のとおり、ESP32の`3V3`・`GND`・各GPIOまでつなぐ（間の線・ジャンパー・抵抗も同じ配線表。`T_CS`の外部10 kΩを含む）。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあれば、`電源pinの短絡・誤配線の確認（非通電）`の項目1・5・6・7も行う。
+1. [人間] 無給電で、touchを含む14本を、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)の`首を通る LCD の14本`の`信号`の列のとおり、ESP32の`3V3`・`GND`・各GPIOまでつなぐ（間の線・ジャンパー・抵抗も同じ配線表。`T_CS`の外部10 kΩを含む）。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあるか、個体を替えたか、`J3`のはんだをやり直したら、`電源pinの短絡・誤配線の確認（非通電）`の項目1・5・6・7も行う。
 2. [人間] (1)を行う。
 3. [人間] (5)を行う。
 4. [人間] USB cableをすぐ抜ける状態にする。
