@@ -9,7 +9,7 @@
 //! # 表示
 //!
 //! 起動時のbring-upが終わった時刻（`main.rs`の`bringup_done_ms`）からの経過時間と、Piからの受信の見張りの状態で決める
-//! （[`outputs_at`]）。その後、main loopに入るまでの分だけ、最初の区間が短くなる。
+//! （[`outputs_at`]）。その後、最初のLED更新までの分だけ、最初の区間が短くなる。
 //! `bringup-display-13`付きbuildでは、LCDの描画とI2Cのbring-upがmain loopの中で進み、点灯試験は
 //! それと並行して進む。
 //!
