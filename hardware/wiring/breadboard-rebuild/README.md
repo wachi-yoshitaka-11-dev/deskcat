@@ -1,13 +1,7 @@
 # ブレッドボードの組み直し配置（#512）
 
-2026-10-31 に組んだ、今のブレッドボードの配置である（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)。通電前の導通20項目は期待どおり）。
+2026-10-31 に組んだ、今のブレッドボードの[配置](layout.svg)である（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)。通電前の導通20項目は期待どおり）。
 この文書は配線の許可ではない。通電、書き込み、UART の信号線の接続、サーボの駆動は、それぞれの正本の条件と承認に従う。
-
-| file | 中身 |
-|---|---|
-| [`layout.svg`](layout.svg) | 配置図（3枚の板と、板の外へ出る線） |
-| [`wiring-table.md`](wiring-table.md) | 結線表 |
-| [`generate.py`](generate.py) | 配置の正本のデータ。図と結線表をここから生成し、手で直さない。何を検査するかは、同 file の冒頭が持つ |
 
 ```bash
 python3 -I hardware/wiring/breadboard-rebuild/generate.py --check
