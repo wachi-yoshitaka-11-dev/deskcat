@@ -88,7 +88,7 @@
 //!   （`duty_start`を立ててから2回目のPWMの周期の頭。立てた位相に依って約20〜40 ms後）、critical sectionの中でbusy-waitする
 //!   （ESP-IDF v5.5.3 `components/hal/esp32/include/hal/ledc_ll.h:483-489`、`components/esp_driver_ledc/src/ledc.c:1596-1611`）。
 //!   制御周期20 ms・PWM 50 Hzでは、2回目の出力から`set_duty`が最大約23 ms止まり、間隔が約30〜40 msになる
-//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定。
+//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。
 //!   **この実装は`set_duty`をN tickに1回へ間引く**（下の「出力の間引き」）。
 //!   **間引いて`tick`の間隔が許容の内側に戻ることは、実機（校正の段0）で確かめるまで主張しない**
 //! - **`Limiter::step`の後にPWMの出力が失敗した**（[`TickError::Output`]）。`Limiter`だけが1 step進み、
@@ -116,7 +116,7 @@
 //! 取り直さない。**したがって、一度動き始めたら、targetに着いた後も制御周期で`tick`を呼び続ける。**
 //! 呼ぶのを止めてから再開すると、測った間隔が制御周期の外になり、latchする。
 //!
-//! # 出力の間引き（#915 の間引きの決定）
+//! # 出力の間引き
 //!
 //! **`Limiter::step`は出力する`tick`（[`crate::config::SERVO_OUTPUT_DECIMATION_TICKS`]（N）回の`tick`に1回）でだけ進め、
 //! その`dt`には窓（最後の出力から今回の出力までに測った時間）を渡す。LEDCへの出力（`set_duty`）もその`tick`だけである。**
@@ -143,8 +143,8 @@
 //!   超えるかは、PWMの周期がLEDCのtimer分周の丸めで決まる（約20.06〜20.12 ms）ことと、「2回目の周期の頭」で落ちる理由が
 //!   TRMで未確認なことから、compile時には検査できない。**出力した`tick`の時間をlogに残して確かめる**
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
-//! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする
-//!   （#915 の間引きの決定の「残るリスク」）。製品の経路の`ServoRunner`は、動きの終わりの手前と、画面に触れて止める手前で出力をやめて避ける。
+//! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする。
+//!   製品の経路の`ServoRunner`は、動きの終わりの手前と、画面に触れて止める手前で出力をやめて避ける。
 //!   `Drive::stop`（通信断、sessionの置き換え、失敗）では残る
 //!
 //! # 止めた後の再開

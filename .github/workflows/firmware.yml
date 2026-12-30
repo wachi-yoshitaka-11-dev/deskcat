@@ -177,9 +177,6 @@ jobs:
         run: |
           for features in \
             bringup-i2c-15-16 \
-            env-sample-16 \
-            env-sample-16-slow \
-            env-sample-16-repeat \
             bringup-display-13 \
             bringup-led-514 \
             bringup-display-13,bringup-led-514 \
@@ -192,9 +189,6 @@ jobs:
             link-gap-20 \
             link-gap-20,no-touch-487 \
             mem-probe-23,face-21,tap-21 \
-            accel-sample-15 \
-            touch-sample-14 \
-            touch-lcd-14 \
             debug-motion-19 \
             debug-motion-19,face-21,tap-21 \
             bench-wdt-711; do

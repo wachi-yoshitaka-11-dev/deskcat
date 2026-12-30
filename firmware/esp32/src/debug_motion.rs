@@ -11,8 +11,7 @@
 //! **製品buildと同じに、起動でLEDCを設定し、指示でservoを駆動する**（値は`crate::servo_path`）。debugの指示がPi由来と同じ`Limiter`（同じcounter）へ
 //! 届くことは、`deskcat_core::safety`のhost testが示す範囲である。
 //!
-//! **別threadで読む。**`stdin.read`が入力を待つのか`WouldBlock`を返すのかは、`crate::touch`と同じく
-//! どちらでもmain loopが止まらないようにするためである
+//! **別threadで読む。**`stdin.read`が入力を待っても`WouldBlock`を返しても、main loopが止まらないようにするためである
 //! （この読み取りthreadそのものは実機で動かしていない）。
 
 use std::io::{ErrorKind, Read};
@@ -31,7 +30,7 @@ const IDLE_SLEEP_MS: u64 = 20;
 const EVENT_QUEUE_CAPACITY: usize = 16;
 /// main loopが1周に取り出す件数の上限。
 pub const MAX_EVENTS_PER_PASS: usize = 16;
-/// 読み取りthreadのstack（byte）。`crate::touch`のconsole threadと同じ大きさで、足りるかは実機で確かめていない。
+/// 読み取りthreadのstack（byte）。足りるかは実機で確かめていない。
 const THREAD_STACK_BYTES: usize = 6144;
 
 /// consoleから受けた事象。

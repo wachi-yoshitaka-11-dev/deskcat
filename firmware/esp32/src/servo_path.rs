@@ -3,7 +3,7 @@
 //! 動かす・休ませる・止める判断は`deskcat_core::safety::ServoRunner`が持つ（host testがある）。
 //! ここが持つのは、[`LimitedServo`]と[`Stopped`]の持ち替え（[`LimitedServoPort`]）と、値の置き場だけである。
 //!
-//! **サーボを動かす値は、実機で確かめる前の仮の値である**（HW-TBD-010／011／019／020、PROTO-TBD-008）。`servo-safety-limits.md`の承認値ではない。
+//! **サーボを動かす値は、仮の値である**（HW-TBD-010／011／019／020、PROTO-TBD-008）。`servo-safety-limits.md`の承認値ではない。
 //! どれか1つでも`None`なら[`product`]は`None`を返し（`LimitedServo`を作らない）、[`output_off_at_start`]もLEDC timer・channel・GPIO27を設定しない。
 //!
 //! 動きの終わりと時間の上限と、途中で画面に触れたか、触れたか読めなくなって止めた後は、休みが過ぎれば`resume`する。通信断・sessionの置き換え・`tick`の失敗・

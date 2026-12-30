@@ -14,7 +14,7 @@
 //! - **指令の向き**（左右）は、下に挙げる正本が持つ。
 //!
 //! それより前の規約は`0`〜`180`度が同じpulse幅へ対応していた（1度＝約5.556 µs）。前の規約の度`a`と同じpulseに
-//! なるこの規約の度は`40 + a × 5/9`で、差は× 5/9 になる（[`degrees_from_previous_convention`]）。
+//! なるこの規約の度は`40 + a × 5/9`で、差は× 5/9 になる。
 //! 正本は`docs/hardware/servo-safety-limits.md`の`角度規約`節である。
 
 /// 角度規約の下端（度）。[`PULSE_WIDTH_MIN_US`]に対応する。
@@ -66,14 +66,6 @@ pub fn pulse_width_us(angle_deg: f32) -> u32 {
     libm::roundf(exact_pulse_width_us(angle_deg)) as u32
 }
 
-/// 前の規約（`0`〜`180`度が同じpulse幅へ対応）の度を、同じpulseになるこの規約の度へ直す（`40 + a × 5/9`）。
-///
-/// 前の規約の範囲（`0`〜`180`度）の外の度は、この規約の範囲の外の度になる（[`exact_pulse_width_us`]が飽和する）。
-#[must_use]
-pub fn degrees_from_previous_convention(previous_deg: f32) -> f32 {
-    MIN_DEG + previous_deg * ((MAX_DEG - MIN_DEG) / 180.0)
-}
-
 #[cfg(test)]
 #[allow(
     clippy::cast_precision_loss,
@@ -82,13 +74,6 @@ pub fn degrees_from_previous_convention(previous_deg: f32) -> f32 {
 )]
 mod tests {
     use super::*;
-
-    /// 前の規約（`0`〜`180`度 ↔ 1000〜2000 µs）の変換。比べるためだけに置く。
-    fn previous_exact_pulse_width_us(previous_deg: f32) -> f32 {
-        let previous_deg = previous_deg.clamp(0.0, 180.0);
-        PULSE_WIDTH_MIN_US as f32
-            + previous_deg / 180.0 * (PULSE_WIDTH_MAX_US - PULSE_WIDTH_MIN_US) as f32
-    }
 
     #[test]
     fn ends_and_neutral_map_to_pulse_limits() {
@@ -133,42 +118,6 @@ mod tests {
                 (single - double).abs() < 1e-3,
                 "{angle}: {single} vs {double}"
             );
-        }
-    }
-
-    /// 前の規約の度で出していたpulseの列が、`degrees_from_previous_convention`で直した度で同じになる。
-    /// 列は、2026-12-14の窓の回（R1〜B2）の指令と最後の`position_deg`、#17の90°・105°、段2の範囲の端、
-    /// 前の規約の両端と、値の表の運用上の値の差（2°・1.5°）を含む。
-    #[test]
-    fn converted_degrees_reproduce_previous_pulses() {
-        let previous = [
-            0.0, 75.0, 76.0, 76.24039, 88.5, 90.0, 90.57151, 90.57191, 91.5, 92.0, 104.42786,
-            104.42829, 105.0, 180.0,
-        ];
-        for previous_deg in previous {
-            let before = previous_exact_pulse_width_us(previous_deg);
-            let after = exact_pulse_width_us(degrees_from_previous_convention(previous_deg));
-            assert!(
-                (before - after).abs() < 1e-3,
-                "{previous_deg}: {before} vs {after}"
-            );
-            assert_eq!(
-                libm::roundf(before) as u32,
-                libm::roundf(after) as u32,
-                "{previous_deg}"
-            );
-        }
-    }
-
-    /// 差（歩幅・速さ・加速度のような度の差）は× 5/9 で同じpulseの差になる。
-    #[test]
-    fn converted_differences_reproduce_previous_pulse_differences() {
-        for previous_step in [1.5_f32, 2.0, 10.0, 15.0] {
-            let before = previous_exact_pulse_width_us(90.0 + previous_step)
-                - previous_exact_pulse_width_us(90.0);
-            let after = exact_pulse_width_us(NEUTRAL_DEG + previous_step * 5.0 / 9.0)
-                - exact_pulse_width_us(NEUTRAL_DEG);
-            assert!((before - after).abs() < 1e-3, "{previous_step}");
         }
     }
 }

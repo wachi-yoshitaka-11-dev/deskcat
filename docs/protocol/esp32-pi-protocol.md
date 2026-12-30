@@ -153,7 +153,7 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 
 `servo`は、servo limiterのclampとrejectionの累計を持つ`limiter` objectを省略可で持つ。
 
-**省略は「limiterが無い」ことを、全て0は「limiterがあり、作用が1度も無い」ことを表す。現在のfirmwareは常に省略する。**
+**省略は「limiterが無い」ことを、全て0は「limiterがあり、作用が1度も無い」ことを表す。**
 
 field（`pos`、`step`、`vel`、`brake`、`acc`、`conceded`、`rej_payload`、`rej_range`）は`u32`で、飽和加算する。意味の正本は`deskcat_core::safety`の`LimiterCounters`で、対応は`From<LimiterCounters>`が持つ。
 

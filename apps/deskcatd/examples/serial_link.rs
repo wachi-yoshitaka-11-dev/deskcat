@@ -71,8 +71,8 @@
 //! 別に記録する。
 //!
 //! `--motion-diagnostic`はmotionの拒否経路（duplicate・stale）の診断を有効にする。`--seconds`も必須で、
-//! `--ping-count`とは同時に使わない。**実行前にfirmwareがcatalogが空の
-//! 拒否専用buildで、同じ`id`の再送を`duplicate_expired`で拒む版であると確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
+//! `--ping-count`とは同時に使わない。**実行前に、firmwareが同じ`id`の
+//! 再送を`duplicate_expired`で拒む版であり、下の名前をcatalogに持たないことを確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
 //! 実在しそうなmotion名は使わない。例:
 //!
 //! ```text
@@ -87,7 +87,7 @@
 //! `motion: first_rejected=1 duplicate_expired=1 stale_session=1 complete=true`。
 //! firmware logでも同じidentityの`code=invalid_payload`、`code=duplicate_expired`、旧sidの`stale_session`を突き合わせる。
 //! firmwareの`status.payload.protocol` counterは現版では0固定なので、診断の根拠にしない。
-//! 空catalogとservoへ渡さない経路の下での拒否試験であり、実motionの非二重実行を実機で
+//! catalogに無い名前の拒否試験であり、実motionの非二重実行を実機で
 //! 観測したことにはならない。未確定の`PROTO-TBD-008`・`013`は残る。
 //!
 //! `--verbose`を付けない限り`Info`までを出す。`Debug`まで上げるとread timeoutごとに
@@ -401,7 +401,7 @@ struct Monitoring {
     port_locked: bool,
 }
 
-/// 空catalogに存在しない診断専用名。実行するfirmwareのcatalogが空であることを先に確認する。
+/// catalogに存在しない診断専用名。実行するfirmwareのcatalogに無いことを先に確認する。
 const DIAGNOSTIC_MOTION_NAME: &str = "__deskcat_issue_12_reject_only_probe__";
 
 fn diagnostic_motion() -> Message {

@@ -32,55 +32,18 @@ pub const HEALTH_SNAPSHOT_PERIOD_MS: u32 = 10_000;
 /// I2Cの1 transactionのtimeout（milliseconds）。`crate::accel`・`crate::env`が
 /// tick数へ換算して`I2cDriver::write_read`へ渡す。
 ///
-/// **一般値である。一次資料に基づく値ではない。**I2C読み出しのtimeout値は
-/// [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の
-/// 安全要件5項目のいずれにも効かないため、同policyの`値の決め方`により一般値で
-/// 開始してよい（[AGENTS.md](../../../AGENTS.md)「推測禁止」の後段。**`TBD`にしない。**）。
-/// **どの値が5項目に効くかの判定は同policyが正本であり、ここへ5項目を再掲しない。**
+/// **一般値である。一次資料に基づく値ではない。**安全要件の5項目には効かない
+/// （[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の`値の決め方`）。
 ///
-/// # 導出
-///
-/// **「安全な秒数」ではなく「正常なら確実に終わっている時間」として決める。**
-///
-/// - 1 byte registerの読み出し（`write_read`）は`START`＋`addr+W`＋`reg`＋
-///   `repeated START`＋`addr+R`＋`data`＋`STOP`であり、ACK／NACKを含めて約36 bit時間
-///   である。bus speedは`main.rs`の`I2C_BAUDRATE_HZ`＝100 kHz（Standard-mode）なので
-///   1 bitは10 µs、合計は約0.36 msである。START／repeated START／STOPの分を足しても
-///   1 msに満たない。
-/// - FreeRTOSのtickは10 msである。`sdkconfig.defaults`が`CONFIG_FREERTOS_HZ`を
-///   設定しておらず、ESP-IDF v5.5.3の`components/freertos/Kconfig`の既定値100が効く
-///   （build生成物の`sdkconfig`で`CONFIG_FREERTOS_HZ=100`を確認した）。
-///   `write_read`のtimeoutはtick単位であるため、10 msが分解能の下限である。
-/// - この値は10 tickであり、上の所要時間のおよそ250倍の余裕がある。**正常な読み出しが
-///   この値で打ち切られることはない。**
-/// - 上限側は、人がlogを読んで状況を判断できる長さに収めるために置く。sensorは2つ
-///   （`ACCEL-01`／`ENV-01`）あるため、両方が固着した場合の「待ち」はこの値の2回分で
-///   ある。**bring-upからmain loopまでの実際の遅れはそれより長い。**timeout検出後の
-///   bus clear待ちが1回ごとに加わるためであり、その分は`main.rs`の`run_i2c_bringup`の
-///   doc commentが持つ。**ここへ再掲しない。**いずれにせよ秒のorderには達しない。
-///
-/// 上限が何によって効くか（ESP-IDFのどの機構が`Err`を返すか）と、
-/// `esp_idf_svc::hal::i2c::config::Config`の`timeout`フィールドを設定しない理由は、
-/// `main.rs`の`run_i2c_bringup`のdoc commentが持つ。**ここへ再掲しない。**
+/// 「正常なら確実に終わっている時間」として決めた。100 kHzで1 byteのregisterを読むのは約0.36 ms（計算）、
+/// timeoutの分解能はFreeRTOSの1 tick＝10 ms（ESP-IDF v5.5.3の`CONFIG_FREERTOS_HZ`の既定値100）で、この値は10 tickである。
+/// 戻るまでの時間がこの値より長くなる分と、`Config`の`timeout`を設定しない理由は、`main.rs`の`run_i2c_bringup`のdocが持つ。
 pub const I2C_TRANSACTION_TIMEOUT_MS: u64 = 100;
 
 /// `DISP-01`のbring-upで、単色fillの各色と向きのpatternを表示したまま保つ時間（milliseconds）。
 ///
-/// bring-upの確認（単色fill、color order、四隅とorientation）を写真で残すための待ちである。
-/// 待たないと、各色を描いた直後に次の色を描き、patternも描いた直後にdriverのDropでbacklightが消える（<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-017`。sourceの読解による説明であり実測ではない）ので、
-/// 人が撮る時間が無い。
-///
-/// **一般値である。一次資料に基づく値ではない。**表示を保つ時間は
-/// [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の安全要件5項目の
-/// いずれにも効かない。外した場合の帰結は「撮り直す」に留まる。**どの値が5項目に効くかの判定は
-/// 同policyが正本であり、ここへ5項目を再掲しない。**この待ちはbacklightの点灯時間を延ばすが、
-/// 流れる電流は変えない。電源の余裕の解析はbacklightが点灯した状態を含む
-/// （`docs/hardware/power-budget.md`の`3V3 pinの限界（2026-12-06）`節）。
-///
-/// 5色とpatternの合計でこの値の6倍だけ、`run_i2c_bringup`のlog（`accel_device_id`・
-/// `env_chip_id`）が遅れて出る。**それに描画の時間と、描画の段ごとの待ち（main loopが
-/// 1段ごとに最大1 tick＝0〜10 ms待つ。描く段は約100。`crate::display_test`）が加わる**（計算であり、
-/// 実測ではない。待ちは上限の見積もりである）。
+/// 人が写真を撮るための待ちである。**一般値で、安全要件の5項目には効かない。**backlightの点灯時間は延びるが、流れる電流は変わらない。
+/// 5色とpatternの合計でこの値の6倍と、描画の時間と、描画の段ごとの待ち（1段で最大1 tick＝10 ms、約100段）だけ、`run_i2c_bringup`のlogが遅れて出る（計算で、実測ではない）。
 #[cfg(feature = "bringup-display-13")]
 pub const DISPLAY_HOLD_MS: u32 = 3_000;
 
@@ -88,7 +51,7 @@ pub const DISPLAY_HOLD_MS: u32 = 3_000;
 /// [gpio-assignment.md](../../../docs/hardware/gpio-assignment.md)の`信号inventory`。
 /// `esp-idf-hal`はpinをtype levelで選ぶためpin選択には使えず、確認用途のみ
 /// （呼び出し側との一致を[`crate::servo::Sg90::new`]の`debug_assert_eq!`で確認）。
-/// 既定buildでは未到達のため`#[allow(dead_code)]`（本fileの他のservo定数も同じ理由）。
+/// servoを動かさないbuildでは使わないため`#[allow(dead_code)]`（本fileの他のservo定数も同じ理由）。
 #[allow(dead_code)]
 pub const SERVO_PWM_GPIO: u8 = 27;
 
@@ -99,7 +62,6 @@ pub const SERVO_PWM_GPIO: u8 = 27;
 pub const SERVO_PWM_FREQUENCY_HZ: u32 = 50;
 
 /// LEDCへの出力（`set_duty`）と`Limiter`の1 stepを、N tick（制御周期）に1回にするときのN。
-/// [#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定。
 ///
 /// **回ごとの実行承認の値ではなく、設計の定数である。**ESP32のLEDCは`ledc_set_duty_and_update`が
 /// 前の更新の効くまで（約40.1〜40.2 ms。2回目のPWMの周期の頭）critical sectionの中でbusy-waitする
@@ -131,16 +93,8 @@ pub const fn decimation_meets_pwm_floor(
     (n as u64) * (control_period_ms as u64) * (pwm_frequency_hz as u64) >= 2_000
 }
 
-/// パルス幅の下限（マイクロ秒、約1 ms）。一般値。根拠は`SERVO_PWM_FREQUENCY_HZ`と同じ。値は`deskcat_core::servo_angle`が持つ（host testのため）。
-#[allow(dead_code)]
-pub const SERVO_PULSE_WIDTH_MIN_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_MIN_US;
-
-/// パルス幅の上限（マイクロ秒、約2 ms）。一般値。根拠は`SERVO_PWM_FREQUENCY_HZ`と同じ。値は`deskcat_core::servo_angle`が持つ。
-#[allow(dead_code)]
-pub const SERVO_PULSE_WIDTH_MAX_US: u32 = deskcat_core::servo_angle::PULSE_WIDTH_MAX_US;
-
 /// `angle_deg`から制御pulse幅への変換に用いる角度規約（`40`〜`140`度が
-/// [`SERVO_PULSE_WIDTH_MIN_US`]〜[`SERVO_PULSE_WIDTH_MAX_US`]へ線形対応、1度＝10 µs、`90`度が中央）。
+/// `deskcat_core::servo_angle`の`PULSE_WIDTH_MIN_US`〜`PULSE_WIDTH_MAX_US`へ線形対応、1度＝10 µs、`90`度が中央）。
 /// この個体の機械的可動域（`HW-TBD-010`）ではない。値と、前の規約（`0`〜`180`度）からの直し方は
 /// `deskcat_core::servo_angle`が持つ。
 #[allow(dead_code)]
@@ -221,51 +175,20 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 /// Pi linkはUART0のconsoleとは別のUARTであり、console（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える必要は無い。
 pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 
-/// Pi link UARTの受信ring buffer容量（byte）。`UartDriver`（interrupt駆動）が
-/// hardware FIFOから継続的に吸い上げる先であり、hardware FIFO自体
-/// （`SOC_UART_FIFO_LEN`＝128 byte、ESP32の`soc_caps.h`）より大きくなければ
-/// `uart_driver_install`が`ESP_FAIL`を返す（ESP-IDF v5.5.3の
-/// `esp_driver_uart/src/uart.c`の`rx_buffer_size > UART_HW_FIFO_LEN`検査）。
+/// Pi link UARTの受信ring buffer容量（byte）。hardware FIFO（`SOC_UART_FIFO_LEN`＝128 byte）より大きくなければ、
+/// `uart_driver_install`が`ESP_FAIL`を返す（ESP-IDF v5.5.3の`esp_driver_uart/src/uart.c`）。
 ///
 /// # 容量の根拠
 ///
-/// `main()`のloopは、次の締切（heartbeat、health snapshotなど）までの
-/// 残り時間を`UartDriver::read`のtimeoutへ渡す。
-/// interrupt駆動のring bufferはこの待ちの間もhardware FIFOから継続的に吸い上げる
-/// ため、**待ち時間の長さ（heartbeatの`1_000` msなど）そのものはring buffer容量に
-/// 効かない。**効くのは、1回の`read`呼び出しから次の呼び出しまでの間にどれだけ
-/// 溜まりうるかであり、`read`はdataが来ればtimeoutを待たずに戻る
-/// （esp-idf-hal 0.46.2の`UartRxDriver::read`（`uart.rs`1179〜1246行）が、
-/// まずnon-blockingで試し、無ければ**1 byteだけ**を実際のtimeoutでblocking
-/// 読みし、来たら残りをnon-blockingで拾う、という2段構えの実装になっている
-/// ため。「1 byteだけ」の要求に対して、ESP-IDF v5.5.3の`uart.c`の
-/// `uart_read_bytes`（1662〜1701行）内部の`xRingbufferReceiveUpTo`は、
-/// その1 byteが来た時点で満たされ即座に戻る。同じ`uart_read_bytes`を
-/// buffer全長で呼んだ場合は、要求量を満たすかtimeoutまで戻らない
-/// （hal側がこの2段構えを採る理由）ため、通常は小さい。**ただし`crate::pi_link::PiLink::on_bytes`の
-/// 処理中（応答の書き込みを含む）はこの`read`を呼ばないため、
-/// その間はring bufferが貯まり続ける。
+/// **理論値ではなく見込みである。**Piの`hello`に続けて別のmessageがすぐ届く場合を想定し、hardware FIFOの4倍にした。
+/// 効くのは、1回の`read`から次の`read`までに溜まる量である。`read`は1 byteでも来れば戻る
+/// （esp-idf-hal 0.46.2の`UartRxDriver::read`）ので、渡すtimeoutの長さは効かない。
+/// `read`を呼ばない間に入るのは、main loopのほかの処理すべてである。`crate::pi_link::PiLink::on_bytes`の処理（応答の書き込みを含む）、
+/// UART0へのlog出力、製品buildでは表情の描画とtouch・tap・`ENV-01`の読み出し、`bringup-display-13`付きbuildではLCDの描画の1段とI2Cのbring-upを含む。
 ///
-/// **`read`と`read`の間にUART0へのdebug log出力も入る。**Pi linkを持つbuildも
-/// loggingを止めないためである（`crate::console`参照）。`bringup-display-13`付きbuildでは、
-/// LCDの描画の1段（`crate::display_test`）と、LCDのbring-upの後に1回だけ走るI2Cのbring-up（`main.rs`の`i2c_pending`）も入る。heartbeat、health snapshot
-/// （JSON 1行）、`boot_tx`等のlogを書いている間も、この`read`は呼ばれない。**log出力の
-/// 所要時間は測っていない。**consoleがbyteを送り終えるまで戻らない場合、所要時間は
-/// logのbyte数に比例する。UART0のbaudは生成された`sdkconfig`の`CONFIG_ESP_CONSOLE_UART_BAUDRATE`
-/// で`115200`と確かめた（ESP-IDF v5.5.3、debug profileのbuild出力）。Pi linkも115200 bpsであるため、その間にPi linkへ
-/// 届きうるbyte数はlogのbyte数と同程度になる（計算であり、実測ではない）。health snapshotの
-/// 1行の長さも測っていない。**この見込みが512 byteに収まるかは確かめていない。**
-/// 溢れはUART driverのevent（`UART_BUFFER_FULL`／`UART_FIFO_OVF`）として数え、
-/// 読みに行く間隔の最大値と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`、
-/// `crate::health::UartObservations`）。**eventが数えられなかった場合もありうる**（同関数のdoc）。
-///
-/// **この値は理論値ではなく安全側の見込みである。**Piの`hello`（仕様の「`hello`」）に
-/// 続けて`get_status`等の別messageが即座に届く場合（`apps/deskcatd/src/serial/coordinator.rs`参照）を想定し、
-/// hardware FIFO（128 byte）の4倍を確保して複数行分の余裕を見た。この余裕（4倍）は、
-/// main loopが次に`read`を呼ぶまで、受信bufferだけで溢れないための根拠である。
-/// **このring bufferが実機で溢れないことはbuildでは示せない。**実機確認の項目とする
-/// （`console.rs`のmodule doc参照）。`generate_sid`のNVSへの書き込み・消去は、
-/// UART driverを作る前（`crate::pi_port`）に終わるので、受信と重ならない。
+/// **log出力の所要時間とhealth snapshotの1行の長さは測っておらず、512 byteに収まるかは確かめていない。**実機で確かめる項目である（`crate::console`のmodule doc）。
+/// 溢れはUART driverのeventとして数え、`read`の間隔の最大と一緒にhealth snapshotの行へ出す（`main.rs`の`drain_uart_events`。
+/// **数えられない場合もある**）。
 pub const PI_PROTOCOL_UART_RX_BUFFER_BYTES: usize = 512;
 
 /// Pi link UARTの送信ring buffer容量（byte）。受信側ほど余裕を必要と
@@ -280,8 +203,7 @@ pub const PI_PROTOCOL_UART_TX_BUFFER_BYTES: usize = 512;
 /// Ring buffer容量（[`PI_PROTOCOL_UART_RX_BUFFER_BYTES`]）より小さくてよい
 /// （`read`は複数回に分けて呼ばれ、`crate::pi_link::PiLink`の`LineReceiver`が
 /// 受信済みbyteを跨いで行を組み立てる）。stack上に置くため小さく抑えた
-/// （ring buffer容量の半分）。**`main()`の他のlocal変数と合わせた合計stack使用量は
-/// 測っていない。**task stack sizeを圧迫しないという主張はしない。
+/// （ring buffer容量の半分）。main taskのstackの見積もりは`sdkconfig.defaults`にある。
 pub const PI_PROTOCOL_UART_READ_CHUNK_BYTES: usize = 256;
 
 /// Pi link UARTのevent queueの長さ（件）。受信の異常（ring bufferの満杯、FIFOの溢れ）を
