@@ -274,6 +274,7 @@ module check_head_cone() {
         // 2 と 3 は、1 の底がホーンに当たって頭が上がるときに使う。1 の底が当たるとき、ねじの頭はホーンから CONE_WEB 上にあり、替えるとすき間の差だけ上がる
         assert((i == 0 ? e : HORN_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP - CONE_WEB - (cone_gap(i) - cone_gap(0)) - HORN_TOP_TOL - 2 * CONE_TOL) >= HORN_SCREW_ENGAGE_MIN - 1e-9,
                "ねじが軸に掛かる長さが下限を割る");
+        if (i > 0) assert(cone_gap(i) - tol > 1e-9, "駒の底がホーンに当たり、頭を押さえない");
         assert(HORN_RECESS + cone_gap(i) + cone_h(i) < LCD_CENTER_Z - LCD_PCB.y / 2, "駒が LCD の基板の高さに届く");
         assert(HEAD_SHELL_H - WALL - (HORN_RECESS + cone_gap(i) + CONE_WEB) > BIT_L_MAX, "ビットが頭の中で立たない");
     }
