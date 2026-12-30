@@ -8,6 +8,7 @@ fn main() {
     // `no-touch-487`・`link-gap-20`・`led-no-touch-514`・`debug-motion-19`だけは製品経路を外さない（`src/main.rs`のmodule doc「buildの構成」）。
     // `link-gap-20`は受信の間隔をlogへ出すだけで、製品buildと同じ負荷の下で測るためである。
     // `debug-motion-19`は、画面に触れている間は首を動かさない守りを、製品buildと同じに働かせるためである。
+    // 今は、4つとも首の値を持たず、首を動かさない（`src/servo_path.rs`の`servo_limits`）。
     let test_mode = std::env::vars_os().any(|(name, _)| {
         name.to_str().is_some_and(|name| {
             name.starts_with("CARGO_FEATURE_")

@@ -3,7 +3,6 @@
 //! Firmwareの`pi_link.rs`とhost testが同じ判定を使う。`admit`は現在sessionで、それまでに受けた
 //! 最大より大きい`id`だけで呼ばれる。実際のservo出力へ接続する実行側は、`admit`が`Ok`を返す前に
 //! motion名以外の`PROTO-TBD-008`の上限とservoの安全制限を検査する必要がある。
-//! 現在のfirmwareは空catalogを渡すため、`admit`へ到達しない。
 //! command ageの拒否条件は`PROTO-TBD-013`のままである。この型は判定しない。
 //! Piの`sid`の判定は、`hello`・`ping`・`get_status`では[`crate::protocol::PiSession`]が扱う。
 //! `play_motion`では[`MotionDispatch::handle`]も、commandの`sid`を現在のPi sessionの`sid`と照らし、

@@ -8,10 +8,8 @@
 //! catalogを判定しない。**debug経路だけが飛ばせる検査は、Piのsession（`sid`）とduplicate（`id`）だけである
 //! （`handle_debug`のdoc）。
 //!
-//! **`crate::servo_path`の値と受ける名前がそろうまでは、このbuildもservoを駆動しない。**`LimitedServo`も`Limiter`も作らず、
-//! `Sg90`・LEDC・`SERVO-PWM`（GPIO27）にも触れず、**debugの指示も全て`UnknownMotion`で拒否し、logに残す。**
-//! **そろえば、製品buildと同じに、起動でLEDCを設定し、指示で駆動する。**debugの指示がPi由来と同じ`Limiter`（同じcounter）へ
-//! 届くことは、`deskcat_core::safety`のhost testが示す範囲である。
+//! **`debug-motion-19`のbuildは首の値を持たず（`crate::servo_path::servo_limits`）、servoを駆動しない。**`Sg90`・LEDC・`SERVO-PWM`（GPIO27）に触れず、
+//! 指示を全て拒否し、logに残す。
 //!
 //! **別threadで読む。**`stdin.read`が入力を待っても`WouldBlock`を返しても、main loopが止まらないようにするためである
 //! （この読み取りthreadそのものは実機で動かしていない）。

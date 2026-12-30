@@ -51,7 +51,7 @@ pub const DISPLAY_HOLD_MS: u32 = 3_000;
 /// [gpio-assignment.md](../../../docs/hardware/gpio-assignment.md)の`信号inventory`。
 /// `esp-idf-hal`はpinをtype levelで選ぶためpin選択には使えず、確認用途のみ
 /// （呼び出し側との一致を[`crate::servo::Sg90::new`]の`debug_assert_eq!`で確認）。
-/// 既定buildでは未到達のため`#[allow(dead_code)]`（本fileの他のservo定数も同じ理由）。
+/// servoを動かさないbuildでは使わないため`#[allow(dead_code)]`（本fileの他のservo定数も同じ理由）。
 #[allow(dead_code)]
 pub const SERVO_PWM_GPIO: u8 = 27;
 
