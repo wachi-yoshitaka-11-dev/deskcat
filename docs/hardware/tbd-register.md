@@ -209,7 +209,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 
 - `HW-TBD-017`は、行の「残り」が済むまでcloseしない。
 - `HW-TBD-018`は、断の検知、断時の動作（fail-safe sequence）、復帰時の動作（recovery／reconnect）の3つが確定するまでcloseしない。
-- `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-013`・`014`がProtocolの未決定事項表からすべて削除されてRevision履歴に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
+- `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-013`・`014`がProtocolの未決定事項表からすべて削除されて「解決した TBD」に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
 - `HW-TBD-017`〜`020`の4つがすべてcloseしたら、[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)のモデル検査を見送った決定を見直す（決定は自動では反転しない）。
 
 ## 解決手順
@@ -217,7 +217,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 - 状態を変える前に、そのID（`010／011`のような略記も）と関わる部品IDで、repo全体とIssueを検索し、状態を写した文を直す。
 - 手順の開始・停止の条件は、状態が変わっても自動で外さない。
 - 承認と実測の要点は消さない。
-- `PROTO-TBD-*`は、[Protocolの未決定事項][p13]に行が残る限り未解決とし、それをfieldに含む`HW-TBD-*`はcloseしない。行を消す前に、同文書のRevision履歴へ書く。
+- `PROTO-TBD-*`は、[Protocolの未決定事項][p13]に行が残る限り未解決とし、それをfieldに含む`HW-TBD-*`はcloseしない。行を消す前に、同文書の「解決した TBD」へ書く。
 - 解決した`HW-TBD-*`の行は、[解決済み項目](#解決済み項目)へ移し、解決内容、根拠、Close日を書く。
 
 ## 解決済み項目
@@ -226,7 +226,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 
 `HW-TBD-001`・`003`・`005`・`006`・`012`・`015`・`016`・`021`・`029`・`031`・`032`・`038`・`039`・`040`。
 
-`HW-TBD-014`（Close日 2026-12-25）の解決内容と根拠は、[Protocol](../protocol/esp32-pi-protocol.md#revision履歴)の`PROTO-TBD-001`・`002`の段落にある。
+`HW-TBD-014`（Close日 2026-12-25）の解決内容と根拠は、[Protocol](../protocol/esp32-pi-protocol.md#解決した-tbd)の`PROTO-TBD-001`・`002`の段落にある。
 
 `HW-TBD-012`で採った値を後で変える場合は、製品buildを書き込む実機の窓で判定の回数を数える（`EXP-044`と同じ形）。
 
