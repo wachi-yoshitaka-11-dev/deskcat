@@ -20,7 +20,7 @@
 
 ## 線（まとまりの間）
 
-板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../breadboard-rebuild/wiring-table.md)にある。
+板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../wiring/breadboard-rebuild/wiring-table.md)にある。
 
 | ID | 節点 | 端1 | 端2 | 線 |
 |---|---|---|---|---|

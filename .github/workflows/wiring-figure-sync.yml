@@ -31,7 +31,7 @@ jobs:
 
       - name: Check generated layout and wiring table
         # 配置の検査を通り、`layout.svg`と`wiring-table.md`が生成し直した内容と一致すること。
-        run: python3 -I hardware/breadboard-rebuild/generate.py --check
+        run: python3 -I hardware/wiring/breadboard-rebuild/generate.py --check
 
       - name: Check overall wiring figure and table
         run: python3 -I hardware/overview/generate.py --check

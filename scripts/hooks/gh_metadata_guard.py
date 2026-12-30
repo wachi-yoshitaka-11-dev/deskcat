@@ -218,7 +218,7 @@ REVIEW_TARGET_PREFIXES = (
     ".claude/agents/",
     "hardware/kicad/",
     "hardware/overview/",
-    "hardware/breadboard-rebuild/",
+    "hardware/wiring/breadboard-rebuild/",
     "hardware/power-board/",
     "hardware/enclosure/",
 )
@@ -252,6 +252,7 @@ REVIEW_TARGET_MOVED = (
     "hardware/DeskCat.kicad_sym",
     "hardware/fp-lib-table",
     "hardware/sym-lib-table",
+    "hardware/breadboard-rebuild/",
 )
 
 # 版ごとに所有者が承認する path（CONTRIBUTINGの「Pull Requestのレビュー」）。触れる Pull Request の merge では、

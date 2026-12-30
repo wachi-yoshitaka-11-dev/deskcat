@@ -5,7 +5,7 @@
 netlist（`deskcat-netlist.xml`）を入力にして生成し、手で直さない。図に描く線は次の2つから取る。
 
 - 板どうしの線（B1–B2、B1–B3）と首の14本（B2–LCD）、板の外へ出る線（X1〜X4）は、
-  `hardware/breadboard-rebuild/generate.py` のデータを読み込む（ここに写さない）。同じデータの X5 は使わない
+  `hardware/wiring/breadboard-rebuild/generate.py` のデータを読み込む（ここに写さない）。同じデータの X5 は使わない
   （案Bの構成の X5 は B1 のレールを通らないため、下の `POWER_WIRES` に置く）。
 - PROTO-02 から出る線（M-12001、サーボの赤・茶、Pi の PWR IN、J8 から ESP32 の 5V pin と GND pin〔P7・X5〕、
   W1 から ESP32 の GPIO32〔P8〕）は、下の `POWER_WIRES` に書く。
@@ -106,7 +106,7 @@ SERVO_COLOR = {"yellow": "#f2c500", "red": "#d62728", "brown": "#8c564b"}
 # ---------------------------------------------------------------- 入力
 
 def load_breadboard():
-    path = HERE.parent / "breadboard-rebuild" / "generate.py"
+    path = HERE.parent / "wiring" / "breadboard-rebuild" / "generate.py"
     spec = importlib.util.spec_from_file_location("breadboard_rebuild", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -363,7 +363,7 @@ def render_md(wires):
         refs = sorted([r for r, bl in BLOCK_OF.items() if bl == blk], key=lambda r: (r[0], int(r[1:]) if r[1:].isdigit() else 0))
         L.append(f"| {blk} | {title} | {place} | {'、'.join(refs)} |")
     L += ["", "## 線（まとまりの間）", "",
-          "板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../breadboard-rebuild/wiring-table.md)にある。",
+          "板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../wiring/breadboard-rebuild/wiring-table.md)にある。",
           "", "| ID | 節点 | 端1 | 端2 | 線 |", "|---|---|---|---|---|"]
 
     def end(e):

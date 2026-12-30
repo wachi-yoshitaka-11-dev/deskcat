@@ -12,7 +12,7 @@
   逆に、同じ信号名の端はすべて1つの導体につながる（断線しない）。
 - 5 V の安全（`check_5v` の3点）。
 
-使い方: `python3 hardware/breadboard-rebuild/generate.py`（標準ライブラリだけを使う）。
+使い方: `python3 hardware/wiring/breadboard-rebuild/generate.py`（標準ライブラリだけを使う）。
 `--check` を付けると、検査だけを行い、生成した内容が file と一致するかを確かめる。
 """
 
@@ -817,7 +817,7 @@ def draw_modules(out):
 
 NOTES = [
     "この図は組み直した後の配置（#512、EXP-052）。",
-    "結線表と出所・TBD は hardware/breadboard-rebuild/ の wiring-table.md と README.md。図と表は generate.py から生成する。",
+    "結線表と出所・TBD は hardware/wiring/breadboard-rebuild/ の wiring-table.md と README.md。図と表は generate.py から生成する。",
     "硬いジャンパーの色は長さで決まる（1穴分＝灰、2穴分＝赤、3穴分＝橙、4穴分＝黄、6穴分＝青）。",
     "柔らかい線は、同じ板の中の短い線が青・橙・緑・黄だけ、板をまたぐ長い線はどの色でもよい。赤＝3V3、黒＝GND。",
     "LCD へ行く長い線は同じ信号の LCD の線の色。色は線の ID で決め、結線表の `色` 欄と同じ。",
@@ -855,7 +855,7 @@ def build_svg():
         'font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">',
         f'<rect width="{SVG_W}" height="{SVG_H}" fill="#fff"/>',
         '<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512）</text>',
-        '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py</text>',
+        '<text x="30" y="62" fill="#444">生成元: hardware/wiring/breadboard-rebuild/generate.py</text>',
     ]
     for b in BOARDS:
         draw_board(out, b)

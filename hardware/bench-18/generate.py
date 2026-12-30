@@ -2,7 +2,7 @@
 """#18 の窓（WDT、GND、I_lim）と段1の servo 電源の経路の、図と結線表を1つのデータから作る。
 
 配線の正本はこのファイルのデータである。結線表 `wiring-table.md`（節点の表）と `layout.svg` は
-そこから生成し、手で直さない。`hardware/breadboard-rebuild/generate.py` と同じ作りである。
+そこから生成し、手で直さない。`hardware/wiring/breadboard-rebuild/generate.py` と同じ作りである。
 
 描くもの: PSU の出力端子 → 新しい線 → 端子台 A・B・S の6穴（各穴の2本）→ MF-R135 → シャント →
 jumper wire → 窓の (D) の負荷（両端メスの jumper wire 2本と MEAS-01 の予備）／段1の servo の
@@ -109,7 +109,7 @@ PROBES = [
     ("P14", "PSU の−の端子の金属", "N4"),
 ]
 
-# ESP32 から出る2本（`hardware/breadboard-rebuild/wiring-table.md` の X4・X5）
+# ESP32 から出る2本（`hardware/wiring/breadboard-rebuild/wiring-table.md` の X4・X5）
 ESP_LINES = [
     ("X4", "B1 D7", "servo の plug の黄（窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ）", "SERVO_SIG", "黄"),
     ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節9）", "GND", "黒"),
