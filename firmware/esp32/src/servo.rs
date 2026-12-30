@@ -208,7 +208,7 @@
 //! 度からpulse幅への変換は、下の一般値による線形変換のままであり、**calibration済みの
 //! 変換ではない**（`HW-TBD-026`／`010`）。
 //!
-//! 既定build（`bench-servo-calib-18`を付けないbuild）は、`crate::servo_path`の仮の値で
+//! 既定build（featureなし）は、`crate::servo_path`の仮の値で
 //! このmoduleを呼ぶ（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
 //! `サーボ出力を有効化してよい条件`が正本）。`bench-servo-calib-18` feature付きbuild

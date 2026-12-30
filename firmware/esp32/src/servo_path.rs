@@ -127,6 +127,10 @@ const MAX_STEP_DEG: f32 = 67.0;
 /// 可動域・速度・加速度・単一commandの最大変化量（HW-TBD-010／011／020）。仮の値。hard boundは承認値と同じにする。
 #[must_use]
 pub fn servo_limits() -> Option<ServoLimits> {
+    // `servo-safety-limits.md`の`仮の値の製品build`が許すのは、製品buildをPiの`play_motion`で動かすことだけである。
+    if cfg!(any(feature = "debug-motion-19", feature = "link-gap-20")) {
+        return None;
+    }
     let (min, max) = (NEUTRAL_DEG - RANGE_DEG, NEUTRAL_DEG + RANGE_DEG);
     let cap = |value, field| Cap::new(value, value, field).ok();
     ServoLimits::new(
