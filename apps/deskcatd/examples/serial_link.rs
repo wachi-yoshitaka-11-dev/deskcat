@@ -73,7 +73,10 @@
 //! `--motion-diagnostic`はmotionの拒否経路（duplicate・stale）の診断を有効にする。`--seconds`も必須で、
 //! `--ping-count`とは同時に使わない。**実行前に、firmwareが同じ`id`の
 //! 再送を`duplicate_expired`で拒む版であり、下の名前をcatalogに持たないことを確認する。**送る名前は`__deskcat_issue_12_reject_only_probe__`だけで、
-//! 実在しそうなmotion名は使わない。例:
+//! 実在しそうなmotion名は使わない。
+//!
+//! 首が一度でも動いた後に、このexampleが`hello`でsessionを置き換えると、ESP32はservoを止め、起動し直すまで動かさない。
+//! 戻すには、ESP32の電源を入れ直すか`EN`を押す。例:
 //!
 //! ```text
 //! cargo run --example serial_link -- --port /dev/serial0 --baud 115200 \

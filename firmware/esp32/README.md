@@ -4,7 +4,7 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 
 ## 現在の状態
 
-**製品build（featureなし）の通電は不可である**（下の「build構成と通電」の表）。
+**製品build（featureなし）の通電は不可である**（下の表）。
 
 2026-12-15に、所有者の承認で、製品build（develop `72def39f1448631ab8fc8d568309eec0652be6e4`）を実機で2回通電した（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9。承認の範囲は[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7737691792)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738693289)、環境は[Version Record][vr-1215]）。
 
@@ -24,12 +24,12 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 commandは[検証済みコマンド](../../docs/development/verified-commands.md)が持つ。
 ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
-環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、上書きと、使ったESP-IDFの版とcommitをVersion Recordへ記録する（`IDF_PATH`の値が載る出力の行は貼らない）。
+環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**外部SDKを使うときだけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、上書きと、使ったESP-IDFの版とcommitをVersion Recordへ記録する（`IDF_PATH`の値が載る出力の行は貼らない）。
 指す先が無ければ、依存の`esp-idf-sys`が先に`could not determine esp-idf version from ...`で失敗し、`build.rs`のmessageは出ない（実測は[2026-08-06の記録][vr-0806]）。
 
 ## build構成と通電
 
-どのbuildが何に触れ、通電してよいかは、この表が持つ。ほかの文書は、この表を指す。featureの意味と併用の可否は`src/main.rs`のmodule doc「buildの構成」節が持つ。
+どのbuildが何に触れ、通電してよいかは、この表が持ち、ほかの文書はこれを指す。featureの意味と併用の可否は`src/main.rs`のmodule doc「buildの構成」節が持つ。
 「通電」の欄は、[Power Budget](../../docs/hardware/power-budget.md)の手順と条件を各buildに当てた結果である。**単体手順**は同書の`ACCEL-01`／`ENV-01`単体bring-upの手順（`bringup-i2c-15-16`単独だけ）、**追加手順**は`DISP-01`追加接続のbring-upの手順（`bringup-display-13`付きだけ）を指す。
 
 - 書く欄：この表のbuildは、`bench-servo-calib-18`のほかは、ADXL345とBME280のIDを読む。書くのは、IDが一致したときだけである（ADXL345は`0xE5`、BME280は`0x60`）。`tapped`・`shaken`も、ADXL345のIDが一致したときだけ送る。
@@ -39,7 +39,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 | build構成（`--features`） | LCD・touch・LED | ADXL345へ書く | BME280へ書く | Piへ送る | 通電 |
 |---|---|---|---|---|---|
 | （既定・製品） | 点灯したまま表情を描く。touchを20 msごとに読み、撫でを判定する。LEDを駆動する。Piの`sway`で首を動かす（値は仮） | tapと揺れの設定 | 60 sごとに1回のforced測定 | 基本、`tapped`、`shaken`、`head_touched`、`environment`（測れた量だけ）、`servo_fault` | **不可**（`TBD`。Power Budgetの`製品build（featureなし）の通電の条件`と[`仮の値の製品build`][ssl]） |
-| `no-touch-487`（単独） | 製品と同じ。ただしtouchを読まず、首を動かさず、LED（GPIO2・GPIO5）に触れない | 製品と同じ | 製品と同じ | 製品と同じ。`head_touched`は送らない | **不可**（注1） |
+| `no-touch-487`（単独） | 製品と同じ。ただしtouchを読まず、首を動かさず、LED（GPIO2・GPIO5）に触れない | 製品と同じ | 製品と同じ | `head_touched`・`servo_fault`のほかは製品と同じ | **不可**（注1） |
 | `no-touch-487,led-no-touch-514` | `no-touch-487`にLEDを戻す | 製品と同じ | 製品と同じ | `no-touch-487`と同じ | **不可**（注1。LEDの2枝が足す電流と熱の余裕は、[led-514-demo.md](../../docs/hardware/led-514-demo.md)の`3V3 pinへ負荷を足す条件`のとおり） |
 | `link-gap-20`（単独、または`no-touch-487`と併用） | 相手と同じ（単独は製品）。UART0に受信の間隔のlogを足すだけ | 同左 | 同左 | 同左 | **不可**（単独は製品と同じ`TBD`。`no-touch-487`付きは注1） |
 | `bringup-i2c-15-16` | 描かず点けない。`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`・`LCD-MISO`をLowに保つ | 書かない | 書かない | 基本 | 単体手順で可 |
