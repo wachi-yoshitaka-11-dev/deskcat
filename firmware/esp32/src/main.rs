@@ -45,7 +45,7 @@
 //!
 //! | 試験feature | その試験buildで有効になるもの | 製品buildとの関係 |
 //! |---|---|---|
-//! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDは描かず点けず、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`を出力で、`LCD-MISO`を内部pull-downでLowに保つ（`hold_lcd_lines_low`）。ADXL345へ設定を書かない | I2Cだけの単体bring-up |
+//! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDは描かず点けず、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`を出力で、`LCD-MISO`を内部pull-downでLowに保つ（`hold_lcd_lines_low`）。ADXL345へ設定を書かない。単独なら、製品buildと同じ`crate::divider_read`で`ADC-5V`・`ADC-3V3`を起動時に1回読む | I2Cの単体bring-up |
 //! | `bringup-display-13` | LCDの初期化、backlightの点灯、単色fillと四隅pattern | 表情とtapは有効にしない。描画の間のPi linkの受信とheartbeatは`crate::display_test`のmodule docを参照 |
 //! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`crate::bus_lines`がHighに保ち、touchを読まず、`head_touched`を送らず、首の値を持たず（`crate::servo_path::servo_limits`）、servoを駆動せず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`はこのfeatureを製品経路のcfgから外さない。併用は`link-gap-20`・`led-no-touch-514`以外を`compile_error!`で止める |
 //! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す。表示は製品buildと同じ | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める。`hello`から始める今の版は実機で確かめていない |
@@ -191,7 +191,7 @@ mod debug_motion;
 mod display;
 #[cfg(feature = "bringup-display-13")]
 mod display_test;
-#[cfg(deskcat_product_mode)]
+#[cfg(deskcat_reads_divider)]
 mod divider_read;
 mod env;
 #[cfg(deskcat_product_mode)]
@@ -561,7 +561,7 @@ fn main() {
     } else {
         "not_driven"
     };
-    let adc_state = if cfg!(deskcat_product_mode) {
+    let adc_state = if cfg!(deskcat_reads_divider) {
         "read_once"
     } else {
         "not_driven"
@@ -580,7 +580,7 @@ fn main() {
     log::info!(
         "peripherals=taken display={display_state} servo={servo_state} i2c=id_read_attempt pi_link=uart1 adc={adc_state} touch={touch_state}"
     );
-    #[cfg(deskcat_product_mode)]
+    #[cfg(deskcat_reads_divider)]
     divider_read::run(
         peripherals.adc1,
         peripherals.pins.gpio33,

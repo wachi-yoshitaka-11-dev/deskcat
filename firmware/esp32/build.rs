@@ -5,6 +5,7 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(deskcat_product_mode)");
     println!("cargo:rustc-check-cfg=cfg(deskcat_reads_touch)");
     println!("cargo:rustc-check-cfg=cfg(deskcat_product_led)");
+    println!("cargo:rustc-check-cfg=cfg(deskcat_reads_divider)");
     // `no-touch-487`・`link-gap-20`・`led-no-touch-514`・`debug-motion-19`だけは製品経路を外さない（`src/main.rs`のmodule doc「buildの構成」）。
     // `link-gap-20`は受信の間隔をlogへ出すだけで、製品buildと同じ負荷の下で測るためである。
     // `debug-motion-19`は、画面に触れている間は首を動かさない守りを、製品buildと同じに働かせるためである。
@@ -30,6 +31,19 @@ fn main() {
             // `led-no-touch-514`は、touchを読まない製品buildにLEDだけを戻す（`src/main.rs`のmodule doc「buildの構成」）。
             println!("cargo:rustc-cfg=deskcat_product_led");
         }
+    }
+
+    // 分圧を起動時に読むbuild。製品経路と、`bringup-i2c-15-16`だけを付けたbuildである（ほかのfeatureと併せると読まない）。
+    let only_i2c_bringup = std::env::var_os("CARGO_FEATURE_BRINGUP_I2C_15_16").is_some()
+        && !std::env::vars_os().any(|(name, _)| {
+            name.to_str().is_some_and(|name| {
+                name.starts_with("CARGO_FEATURE_")
+                    && name != "CARGO_FEATURE_DEFAULT"
+                    && name != "CARGO_FEATURE_BRINGUP_I2C_15_16"
+            })
+        });
+    if !test_mode || only_i2c_bringup {
+        println!("cargo:rustc-cfg=deskcat_reads_divider");
     }
 
     // `IDF_PATH`があると、依存の`esp-idf-sys`が`.cargo/config.toml`の`ESP_IDF_VERSION`のpinを破棄し、
