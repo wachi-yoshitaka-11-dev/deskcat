@@ -7,23 +7,22 @@
 //!
 //! 矩形の座標と色、[`MAX_TRANSITION_MS`]は**表示の見た目と受理の上限であり、安全要件の5項目に効かない。**
 //! 最小の図形で始めた暫定の値である。デザインは後で決める（コンセプト画像に沿う）。
-//! 画面の寸法は`firmware/esp32/src/display.rs`の`WIDTH`／`HEIGHT`の複製であり、firmware側が
-//! 一致を検査する。
+//! 画面の寸法は、`firmware/esp32/src/display.rs`もこの値を使う。向きを変えるときは同fileの`MADCTL_LANDSCAPE`と一緒に変える。
 
 use crate::protocol::{ErrorCode, ExpressionName, SetExpression};
 
 pub mod text;
 
-/// 論理座標での画面の幅（`firmware/esp32/src/display.rs`の`WIDTH`と同じ。firmwareが一致を検査する）。
+/// 論理座標での画面の幅。
 pub const SCREEN_WIDTH: u16 = 320;
-/// 論理座標での画面の高さ（同`HEIGHT`）。
+/// 論理座標での画面の高さ。
 pub const SCREEN_HEIGHT: u16 = 240;
 
 /// `transition_ms`の上限（ms）。Protocolは上限をdisplay実装で定義するとしている。
 /// **暫定の一般値である。**今の描画は切り替えを補間せず、受けた表情へ即座に描き替える。
 pub const MAX_TRANSITION_MS: u32 = 2_000;
 
-/// RGB565の色。`firmware/esp32/src/display.rs`の`color`と同じく、各chをfull scaleにした値と、
+/// RGB565の色。各chをfull scaleにした値と、
 /// 見た目だけのための色を持つ。
 pub mod color {
     /// 黒。
@@ -181,7 +180,7 @@ const WORRIED: [Rect; 14] = [
 /// 今の`ExpressionName`のvariantには、すべて`Some`を返す。`ExpressionName`は`non_exhaustive`だが、
 /// 同じcrateの中（`protocol`）にあるため、この`match`には効かない。variantを足すと、ここがcompile errorになる。
 /// `None`は、表情を持たない名前を拒否する将来の防御として型に残している。拒否するのは[`judge`]の経路である
-/// （`ErrorCode::InvalidPayload`を返す）。firmwareの描画（`FaceDrawer::show`、`touch_lcd.rs`）は、
+/// （`ErrorCode::InvalidPayload`を返す）。firmwareの描画（`FaceDrawer::show`）は、
 /// [`Painter::new`]の`None`を拒否しない。
 #[must_use]
 pub fn shapes(name: ExpressionName) -> Option<&'static [Rect]> {

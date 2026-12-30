@@ -38,7 +38,7 @@
 //!
 //! # 書き込み
 //!
-//! `deskcat_core::sensor::accel::SETUP`の順に書く（`accel-sample-15`と同じ。`INT_ENABLE`を0にするので、tapの機能も止まる）。**Device IDが`0xE5`のときだけ書く。**
+//! `deskcat_core::sensor::accel::SETUP`の順に書く（`INT_ENABLE`を0にするので、tapの機能も止まる）。**Device IDが`0xE5`のときだけ書く。**
 //! 一致しなければ何も書かず、threadを終える。`POWER_CTL`をstandbyへ戻す書き込みは足さない（電源が落ちるまで測定が続く）。
 //!
 //! # 確かめていないこと
@@ -47,7 +47,7 @@
 //! - 別threadの優先度・core固定が、servoの周期（`tick_min_ms`／`tick_max_ms`）に影響しないこと。
 //! - 1行のlogがUART0（115200 baud想定）へ出る時間。poll 1回の読み出しが最大8件のとき、1行が長くなり、連続して出すと、
 //!   他のthreadのlogを遅らせうる（main taskは動作中にlogを出さない）。
-//! - warm-upの件数は`accel_sample`と同じ一般値であり、安全要件の5項目に効かない。
+//! - warm-upの件数は一般値であり、安全要件の5項目に効かない。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -64,13 +64,13 @@ use esp_idf_svc::sys::{EspError, ESP_ERR_TIMEOUT};
 
 use crate::accel::{Adxl345, EXPECTED_DEVICE_ID};
 
-/// `FIFO_STATUS`を読む間隔（ms）。FIFOの保持時間（32件÷100 Hz＝320 ms）より十分短い。`accel_sample`と同じ。
+/// `FIFO_STATUS`を読む間隔（ms）。FIFOの保持時間（32件÷100 Hz＝320 ms）より十分短い。
 const POLL_INTERVAL_MS: u32 = 20;
-/// 1回のpollで読む最大件数。`accel_sample`と同じ。
+/// 1回のpollで読む最大件数。
 const MAX_READS_PER_POLL: u8 = 8;
-/// 設定後に捨てる件数（100 Hzで100 ms）。`accel_sample`と同じ。
+/// 設定後に捨てる件数（100 Hzで100 ms）。
 const WARMUP_SAMPLES: u32 = 10;
-/// 続けて失敗したら止める回数。`accel_sample`と同じ。
+/// 続けて失敗したら止める回数。
 const MAX_CONSECUTIVE_ERRORS: u32 = 5;
 /// threadのstack（byte）。`format!`とlogに足りる一般値で、安全要件の5項目に効かない。
 const THREAD_STACK_BYTES: usize = 6144;
@@ -246,7 +246,7 @@ fn poll(
         Ok(status) => fifo_entries(status),
         Err(err) => return io_fault("fifo_status", &err, counters, consecutive_errors),
     };
-    // Overrunは、FIFOの内容を読むと消える。**読み出しの前に**確かめる（`accel_sample`と同じ）。
+    // Overrunは、FIFOの内容を読むと消える。**読み出しの前に**確かめる。
     match sensor.read_int_source(driver) {
         Ok(src) if is_overrun(src) => {
             counters.overrun_polls = counters.overrun_polls.saturating_add(1);
@@ -293,7 +293,7 @@ fn poll(
         }
     }
     flush(&line, started, first_n, kept);
-    // 1周回のI/O（FIFO_STATUS・INT_SOURCE・各件の読み出し）が全部成功したときだけ数え直す（`accel_sample`と同じ）。
+    // 1周回のI/O（FIFO_STATUS・INT_SOURCE・各件の読み出し）が全部成功したときだけ数え直す。
     *consecutive_errors = 0;
     Poll::Ok
 }
