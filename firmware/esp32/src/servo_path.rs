@@ -4,7 +4,7 @@
 //! ここが持つのは、[`LimitedServo`]と[`Stopped`]の持ち替え（[`LimitedServoPort`]）と、値の置き場だけである。
 //!
 //! **サーボを動かす値は、仮の値である**（HW-TBD-010／011／019／020、PROTO-TBD-008）。`servo-safety-limits.md`の承認値ではない。
-//! どれか1つでも`None`なら[`product`]は`None`を返し（`LimitedServo`を作らない）、[`output_off_at_start`]もLEDC timer・channel・GPIO27を設定しない。
+//! どれか1つでも`None`なら[`product`]は`None`を返し（`LimitedServo`を作らない）、[`output_off_at_start`]もLEDC timer・channel・GPIO27を設定しない。`debug-motion-19`・`link-gap-20`・`no-touch-487`のbuildは、[`servo_limits`]が`None`なので、これに当たる。
 //!
 //! 動きの終わりと時間の上限と、途中で画面に触れたか、触れたか読めなくなって止めた後は、休みが過ぎれば`resume`する。通信断・sessionの置き換え・`tick`の失敗・
 //! `stop`の失敗の後は`resume`せず、ESP32を起動し直すまで動かない。`stop`が失敗した間は、成功するまで試し直す。
@@ -128,7 +128,11 @@ const MAX_STEP_DEG: f32 = 67.0;
 #[must_use]
 pub fn servo_limits() -> Option<ServoLimits> {
     // `servo-safety-limits.md`の`仮の値の製品build`が許すのは、製品buildをPiの`play_motion`で動かすことだけである。
-    if cfg!(any(feature = "debug-motion-19", feature = "link-gap-20")) {
+    if cfg!(any(
+        feature = "debug-motion-19",
+        feature = "link-gap-20",
+        feature = "no-touch-487"
+    )) {
         return None;
     }
     let (min, max) = (NEUTRAL_DEG - RANGE_DEG, NEUTRAL_DEG + RANGE_DEG);
