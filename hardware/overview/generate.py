@@ -353,7 +353,7 @@ def render_md(wires):
          "電源の基板は未実装の計画である（[power-board/plan.md](../power-board/plan.md)、#405）。"
          "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では #809 で決まるまでつながない（power-budget.md の`案Bを採る条件`の(e)）。",
          "",
-         "**描かない物：**#18 の試験の間だけの物（端子台S、`PSU-BENCH-01`、試験用の負荷、試験用の shunt）。[`../bench-18/`](../bench-18/wiring-table.md) にある。",
+         "**描かない物：**#18 の試験の間だけの物（端子台S、`PSU-BENCH-01`、試験用の負荷、試験用の shunt）。[`../wiring/bench-18/`](../wiring/bench-18/wiring-table.md) にある。",
          "",
          "## まとまりと置き場所",
          "",

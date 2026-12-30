@@ -37,7 +37,7 @@ jobs:
         run: python3 -I hardware/overview/generate.py --check
 
       - name: Check bench-18 wiring figure and table
-        run: python3 -I hardware/bench-18/generate.py --check
+        run: python3 -I hardware/wiring/bench-18/generate.py --check
 
       - name: Check universal board figures
         run: python3 -I hardware/power-board/render_view.py --check
