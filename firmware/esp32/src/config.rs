@@ -95,8 +95,7 @@ pub const fn decimation_meets_pwm_floor(
 
 /// `angle_deg`から制御pulse幅への変換に用いる角度規約（`40`〜`140`度が
 /// `deskcat_core::servo_angle`の`PULSE_WIDTH_MIN_US`〜`PULSE_WIDTH_MAX_US`へ線形対応、1度＝10 µs、`90`度が中央）。
-/// この個体の機械的可動域（`HW-TBD-010`）ではない。値と、前の規約（`0`〜`180`度）からの直し方は
-/// `deskcat_core::servo_angle`が持つ。
+/// この個体の機械的可動域（`HW-TBD-010`）ではない。値は`deskcat_core::servo_angle`が持つ。
 #[allow(dead_code)]
 pub const SERVO_ANGLE_CONVENTION_MIN_DEG: f32 = deskcat_core::servo_angle::MIN_DEG;
 #[allow(dead_code)]

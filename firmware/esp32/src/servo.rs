@@ -90,7 +90,8 @@
 //!   制御周期20 ms・PWM 50 Hzでは、2回目の出力から`set_duty`が最大約23 ms止まり、間隔が約30〜40 msになる
 //!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。
 //!   **この実装は`set_duty`をN tickに1回へ間引く**（下の「出力の間引き」）。
-//!   **間引いて`tick`の間隔が許容の内側に戻ることは、実機（校正の段0）で確かめるまで主張しない**
+//!   servoをつながない校正buildでは、間引いた後の各`tick`の間隔は18.44〜21.55 msで、その回の許容（20±10 ms）の内側だった
+//!   （[EXP-059](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)）。**製品buildの間隔を測った記録は無い**
 //! - **`Limiter::step`の後にPWMの出力が失敗した**（[`TickError::Output`]）。`Limiter`だけが1 step進み、
 //!   LEDCに設定した位置は前の値のまま残る（esp-idf-hal 0.46.2の`LedcDriver::set_duty`が呼ぶ
 //!   ESP-IDFの`ledc_set_duty_and_update`は、失敗をregisterへ書く前の検査で返す。source を読んだ結果）。
@@ -169,8 +170,8 @@
 //! # 実機での実現は保証しない
 //!
 //! 次は型でも、ESP-IDFのsourceを読むことでも確かめきれない。**量を主張しない。**
-//! 段3の監視下の試験（#19の受け入れ条件7）の項目として扱う（[#19のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5891754488)に記録し、
-//! 保証の範囲と再開の位置は[訂正のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5909603268)で置き換えた）。
+//! 段3の監視下の試験（#19の受け入れ条件7）の項目として扱う（[#19のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5891754488)。
+//! 保証の範囲と再開の位置は[別のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5909603268)が持つ）。
 //!
 //! - **dutyへの量子化。**設定するdutyは`Setpoint`の位置を最も近い整数へ丸めた値であり、
 //!   その刻みの分だけ、設定する列の速度と加速度は`Limiter`の制限からずれうる（位置は上の範囲に収まる）。
