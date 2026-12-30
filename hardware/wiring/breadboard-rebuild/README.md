@@ -1,6 +1,6 @@
 # ブレッドボードの組み直し配置（#512）
 
-2026-10-31 に組んだ、今のブレッドボードの[配置](layout.svg)である（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)。通電前の導通20項目は期待どおり）。
+2026-10-31 に組んだ、今の[配置](layout.svg)である（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)。通電前の導通20項目は期待どおり）。
 この文書は配線の許可ではない。通電、書き込み、UART の信号線の接続、サーボの駆動は、それぞれの正本の条件と承認に従う。
 
 ```bash
@@ -47,5 +47,5 @@ ESP32 の pin の並びと信号の値は [gpio-assignment.md](../../../docs/har
 
 - 組み直しは電源を切った状態で行う（ESP32 の USB、Pi、サーボの電源を外す）。初回通電と回路変更後の試験は人間が監視する（[Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)）。
 - 通電の前に、ESP32 の向きを基板の silk で確かめる。J2-1（3V3）が B1 の J 行・12列、J2-19（5V）が J 行・30列、J3-1（GND）が B 行・12列に挿さっていること。逆向き（180度回した向き）に挿すと、H1（3V3）が J3-19（CLK、flash 用）に、H2（GND）が J3-6（GPIO21）につながる。
-- 組み直した直後に抜いておく線は、結線表の`組み直した直後`欄にある。挿すのは、それぞれの正本の条件を満たしたときだけである。
+- 組み直した直後に抜いておく線は、[結線表](wiring-table.md)の`組み直した直後`欄にある。挿すのは、それぞれの正本の条件を満たしたときだけである。
 - 配置を変えたら `generate.py` を直し、`配線revision` を試験の Issue へ記録する（図の写しの決まりは [hardware/README.md](../../README.md)）。
