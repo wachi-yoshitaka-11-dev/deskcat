@@ -24,12 +24,12 @@ M-12001（5 V／3 A、単一入力）
    └─ servo（SERVO-01。直近にbulk capacitor）
 ```
 
-**入力は`M-12001`の1系統に決めた**（ユーザーの決定、2026-12-13。[#809のコメント（7667854062）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7667854062)）。servoの電流がESP32のGPIO・3.3 V rail・board regulatorを通らないので、[Hardware Safety Policy](../governance/hardware-safety-policy.md)の「独立した5 Vのサーボ電源」を満たすと読む（PMとTLの判断、2026-12-13。[同7669698056](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7669698056)）。servo専用の電源ではない。
+**入力は`M-12001`の1系統に決めた**（ユーザーの決定、2026-12-13。[#809のコメント（7667854062）](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7667854062)）。servoの電流がESP32のGPIO・3.3 V rail・board regulatorを通らないので、[Hardware Safety Policy][pol]の「独立した5 Vのサーボ電源」を満たすと読む（PMとTLの判断、2026-12-13。[同7669698056](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7669698056)）。servo専用の電源ではない。
 
 残る危険（PMとTLの判断、2026-12-13。[同7671655654](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809#issuecomment-7671655654)）：
 
 - servoの電流で`PROT-OC-01`が切れうる（過負荷に限らない）。切れると、Pi・ESP32も落ちる。
-- servoの電流で5 Vが落ちると、Piがbrownoutしうる（[HW-TBD-028](tbd-register.md#hw-tbd-028)の(a)）。resetやstorageの破損につながりうる。
+- servoの電流で5 Vが落ちると、Piがbrownoutしうる（[HW-TBD-028][t28]の(a)）。resetやstorageの破損につながりうる。
 - servoの枝に保護部品を後から足すには、`PROTO-02`のservoの枝の芯線に手を入れる。
 
 上の判断の後に分かったこと：servoが動くと5 Vが上がりうる（Piをつながない読みで見た）。PiとESP32も同じ5 Vを受けるので、Piの電源ICの推奨を超えうる（[`HW-TBD-009`][tbd]）。
@@ -145,7 +145,7 @@ AIは準備だけを行い、実行と判定は人間が行う。(1)〜(6)をす
 6. [人間] 給電を止めるまでの待機時間の上限を決める。
 7. [人間] (6)を確認する。
 8. [人間] USBをつなぎ、書き込む。**この接続が最初の通電である。**`espflash`は、人間が監視していれば実機LinuxのAIが実行してよい（[#489][i489]）。USBの接続と、給電を止める判断は人間が行う。
-9. [人間] 次のどれかで、直ちにUSB cableを抜く：異音／発熱（module、ESP32 board、`U2`）／火花・変色・異臭／待機時間の上限まで`run_i2c_bringup`のlogが何も出ない／`ENV-01`のlogが成功も失敗も出ない、または`env_chip_id`の読み出しが失敗した（`J3`が外れていると、GNDにつないだ`SDO`が出力になりうる）。
+9. [人間] 次のどれかで、直ちにUSB cableを抜く：異音／発熱（module、ESP32 board、`U2`）／火花・変色・異臭／待機時間の上限まで`run_i2c_bringup`のlogが何も出ない／`divider_check`が不合格（分圧をつないでいない台に限り、数えない）／`ENV-01`のlogが成功も失敗も出ない、または`env_chip_id`の読み出しが失敗した（`J3`が外れていると、GNDにつないだ`SDO`が出力になりうる）。
 10. [人間] `accel_device_id`（期待`0xE5`）と`env_chip_id`（期待`0x60`）を記録する。読み出しは有限timeoutなので、応答が無くても失敗のlogが出る。`env_chip_id`が失敗したら、`J3`の導通を含めて配線を疑う。両方が出たら給電を止める。
 11. [人間] `VCC`–`GND`間の抵抗を測り直す。低いまま動かなければ再開しない。
 12. [AI] 結果をその試験のIssueへ記録する。
@@ -432,7 +432,7 @@ ICへの推奨値を、そのまま外付けで要る部品として扱わない
 | **rail → Piの`PWR IN`**（`CABLE-PI-PWR-01`のrail側終端。直付け・ねじ止め） | 加工したcableのどちらの導体がPiの`VBUS`へ行くか。**被覆の色はplug内の結線を保証しないため、導通で確認する** | **守る。ただし導体とplug pinの対応を導通で確認した記録が要る** |
 | rail → ESP32の`5V`／`GND` | ESP32 board側のpin表記と線の色 | **守る** |
 | rail → servo rail | servo railへ分岐する2線（+5 VとGND）の割り当て。**servoのsignal線はこの手順の対象ではない** | **守る** |
-| `3V3` pin → 周辺module3点 | module側のsilk表記と、`3V3`側・GND側それぞれの導体の対応。**色で追えないため、確認の方法の3（導通）で読む** | **守る**。**この区間の誤配線は安全要件の`電圧違いのpinへ挿す`に当たる**（[hardware-safety-policy.md](../governance/hardware-safety-policy.md)の`安全要件の5項目`）。**人間の監視は保護機構の代わりにならない** |
+| `3V3` pin → 周辺module3点 | module側のsilk表記と、`3V3`側・GND側それぞれの導体の対応。**色で追えないため、確認の方法の3（導通）で読む** | **守る**。**この区間の誤配線は安全要件の`電圧違いのpinへ挿す`に当たる**（[hardware-safety-policy.md][pol]の`安全要件の5項目`）。**人間の監視は保護機構の代わりにならない** |
 | 分岐点の節点の導体（`PROTO-02`のはんだ面） | [plan.md][plan-dev]の`はんだ面の導体`のとおり、`111641`の芯線が穴の上を通り、はんだだけで穴と穴を渡していないこと。**目視で見る。**`J5`−と`J7`−のねじの間が導通することを見てから、`J5`＋と`J7`＋のねじを、それぞれ`J7`−との間で読む。表示が落ち着いてから読み（最初はC1・C2の充電で低く出る）、プローブの短絡と同じ程度の表示なら止める | **守る** |
 | `J6`（端子台`114217`）に挟んだjumper wireの針（servoのplugへ行く＋・−の2本） | 針が端子のねじで締まり、軽く引いて抜けないこと。端子とservoのplugのpinの間が導通すること（延長を挟むときは端子と延長のservo側のpinの間。plugを挿す前に測る）。`PROTO-02`では、針を締めた後は、servoのplugを挿している間を除き、通電の前に毎回、開いた端（延長を挟むときは延長の端）を1本ずつ、ほかの導体に触れないよう覆う | **守る** |
 | servoの延長の両端の口（plugと延長、延長とjumper wireの針。＋・−の2本） | 挿さり、軽く引いて抜けないこと。導通は`J6`の行で測る。つなぎ目の極性は、servoの線の茶・赤につながる延長の線の色を見て記録し、延長の先のjumper wireが入る端子まで目でたどる。茶がGND、赤が＋5 Vの端子に着けば合格とし、違えば給電しない（この合格は、右の欄の`J6`の止めを解かない）。servoのplugと延長の口は、確認の方法の3aの引いた後の導通を読まず（測る所が隠れる）、`J6`の行の測りの後にplugを1回挿すことを確認の方法の5の抜き差しに数えない | **守る。**`J6`の組み方では`J6`の端子と延長の色の対応の行が入るまでservoへ給電しない |
@@ -623,7 +623,7 @@ servoはまだ繋がない。段階Cで残る測りは[#809][i809]の`段階C �
 
 ## 受け入れ条件
 
-電源の品質の5項目（[HW-TBD-028](tbd-register.md#hw-tbd-028)）の規則と値である。**今は、どれも合否を判定しない。**測った値は記録してよいが、合否を導かない。
+電源の品質の5項目（[HW-TBD-028][t28]）の規則と値である。**今は、どれも合否を判定しない。**測った値は記録してよいが、合否を導かない。
 
 | 項目 | 規則と値 | 合否を判定しない理由 |
 |---|---|---|
@@ -679,3 +679,5 @@ servoはまだ繋がない。段階Cで残る測りは[#809][i809]の`段階C �
 [ssl]: servo-safety-limits.md
 [sensor]: sensor-datasheet-notes.md
 [led]: led-514-demo.md
+[pol]: ../governance/hardware-safety-policy.md
+[t28]: tbd-register.md#hw-tbd-028
