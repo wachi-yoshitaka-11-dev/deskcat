@@ -12,10 +12,7 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 - **電流・電圧・温度は測っていない。**動いたことは通電の条件の根拠にならず、値は`TBD`のまま残る。
 - **[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の6は行わなかった。**承認はこの2回に限る。条件1（2本の線に直列の4.7 kΩ）を確かめた記録は、ESP32→Piの線の導通の読みだけで、Pi→ESP32の線には無い。
 
-確かめていないこと、暫定のこと:
-
-- 上の版の組み合わせ以外と、長い運転。
-- `bringup-display-13`の段階描画経路の、実機での動作。
+確かめていないこと：上の版の組み合わせ以外、長い運転、`bringup-display-13`の段階描画経路の実機での動作。
 
 使っている版の置き場、採用根拠、導入手順は[ESP32開発端末セットアップ](../../docs/development/esp32-development-machine-setup.md)、実測した環境は[2026-08-06の記録][vr-0806]にある。
 
@@ -44,12 +41,12 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 | `link-gap-20`（単独、または`no-touch-487`と併用） | 相手と同じ（単独は製品）。UART0に受信の間隔のlogを足すだけ | 同左 | 同左 | 同左 | **不可**（単独は製品と同じ`TBD`。`no-touch-487`付きは注1） |
 | `bringup-i2c-15-16` | 描かず点けない。`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`・`LCD-MISO`をLowに保つ | 書かない | 書かない | 基本 | 単体手順で可 |
 | `debug-motion-19`（単独） | 製品と同じ | 製品と同じ | 製品と同じ | 製品と同じ。consoleの`MOTION`でも動かす | **不可**（製品と同じ`TBD`。実機では動かしていない） |
-| `bench-servo-calib-18`（単独） | 点けない。touchは読まない（`IdleTouch`） | 書かない | 書かない | 無し（Piとの通信を持たない） | **不可**（注1。ほかに、[servo-safety-limits.md][ssl]の`測定のための駆動`の条件と、回ごとの実行承認が要る） |
+| `bench-servo-calib-18`（単独） | 点けない | 書かない | 書かない | 無し（Piとの通信を持たない） | **不可**（注1。ほかに、[servo-safety-limits.md][ssl]の`測定のための駆動`の条件と、回ごとの実行承認が要る） |
 | `bringup-display-13` | 点灯し、fillと四隅patternの後に消灯 | 書かない | 書かない | 基本 | **不可**（注1。手順は追加手順） |
 | `face-21` | 点灯したまま表情を描く | 書かない | 書かない | 基本。`set_expression`を受理しうる | **不可**（単体手順も追加手順も当たらない） |
 | `face-21,bringup-display-13` | bring-upの後も点灯のまま表情を描く | 書かない | 書かない | 基本。bring-upの間は`set_expression`を`busy`で拒否 | **不可**（注1。手順は追加手順） |
 | `tap-21` | 触れない | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken` | **不可**（単体手順が当たらない） |
-| `mem-probe-23,face-21,tap-21` | 点灯したまま表情を描く。touchは読まない。memoryのlogを足す | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken`。`show_text`と`set_expression`を受理 | **不可**（追加手順が当たらず、`製品build（featureなし）の通電の条件`の対象でもない。通電はユーザーの承認が要る） |
+| `mem-probe-23,face-21,tap-21` | 点灯したまま表情を描く。memoryのlogを足す | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken`。`show_text`と`set_expression`を受理 | **不可**（追加手順が当たらず、`製品build（featureなし）の通電の条件`の対象でもない。通電はユーザーの承認が要る） |
 | `tap-21,face-21,bringup-display-13`（デモ用） | `face-21,bringup-display-13`と同じ | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken` | **不可**（注1。手順は追加手順） |
 
 **LCDを点けるbuild（既定・製品、`debug-motion-19`・`link-gap-20`・`no-touch-487`、`bringup-display-13`か`face-21`を含む構成）と`bench-servo-calib-18`は、`TOUCH-CS`（GPIO21）をHighに保つ**（転送の間だけLow）。touchを読むのは、既定・製品と、単独の`debug-motion-19`・`link-gap-20`だけである（ほかは`IdleTouch`）。
