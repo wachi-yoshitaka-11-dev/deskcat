@@ -58,7 +58,7 @@ pub const CONTROL_PERIOD_TOLERANCE_MS: Option<u32> = Some(12);
 /// 何を「受信」とみなすかは、仕様の「`ping`」が決める。
 pub const LINK_LOSS_TIMEOUT_MS: Option<u32> = Some(7_000);
 
-/// `tick`を刻む周期（ms）。**公称と許容幅の両方が決まるまで`None`**（`ControlPeriod`が作れない間は刻まない）。
+/// `tick`を刻む周期（ms）。**公称か許容幅が`None`なら`None`**（`ControlPeriod`を作れず、刻まない）。
 #[must_use]
 pub fn tick_period_ms() -> Option<u32> {
     control_period()?;

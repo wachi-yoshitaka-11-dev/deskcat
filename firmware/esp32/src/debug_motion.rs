@@ -12,7 +12,7 @@
 //! 指示を全て拒否し、logに残す。
 //!
 //! **別threadで読む。**`stdin.read`が入力を待っても`WouldBlock`を返しても、main loopが止まらないようにするためである
-//! （この読み取りthreadそのものは実機で動かしていない）。
+//! （校正buildの実機で行を受けた。EXP-059）。
 
 use std::io::{ErrorKind, Read};
 use std::sync::mpsc;
