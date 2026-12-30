@@ -169,8 +169,7 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 
 /// Pi link（`PI-UART-TX`／`PI-UART-RX`）のbaud（Hz）。
 /// 正本は`docs/protocol/esp32-pi-protocol.md`の「Transport」の`Baud`行である。
-/// 直列4.7 kΩを入れたままこのbaudで通信できるかは、初回の接続で確かめる
-/// （`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`4）。
+/// 直列4.7 kΩを入れた構成で、`ping` 2000件の全部にACKが返った（EXP-022）。
 /// Pi linkはUART0のconsoleとは別のUARTであり、console（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える必要は無い。
 pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 
