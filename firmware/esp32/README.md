@@ -27,7 +27,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 ## build構成と通電
 
 どのbuildが何に触れ、通電してよいかは、この表が持ち、ほかの文書はこれを指す。featureの意味と併用の可否は`src/main.rs`のmodule doc「buildの構成」節が持つ。
-「通電」の欄は、[Power Budget](../../docs/hardware/power-budget.md)の手順と条件を各buildに当てた結果である。**単体手順**は同書の`ACCEL-01`／`ENV-01`単体bring-upの手順（`bringup-i2c-15-16`単独だけ）、**追加手順**は`DISP-01`追加接続のbring-upの手順（`bringup-display-13`付きだけ）を指す。
+「通電」の欄は、[Power Budget](../../docs/hardware/power-budget.md)の手順と条件を各buildに当てた結果である。**追加手順**は同書の`DISP-01`追加接続のbring-upの手順（`bringup-display-13`付きだけ）を指す。
 
 - 書く欄：この表のbuildは、`bench-servo-calib-18`のほかは、ADXL345とBME280のIDを読む。書くのは、IDが一致したときだけである（ADXL345は`0xE5`、BME280は`0x60`）。`tapped`・`shaken`も、ADXL345のIDが一致したときだけ送る。
 - 送る欄：「基本」は`boot`・ACK・`status`。
@@ -39,13 +39,13 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 | `no-touch-487`（単独） | 製品と同じ。ただしtouchを読まず、首を動かさず、LED（GPIO2・GPIO5）に触れない | 製品と同じ | 製品と同じ | `head_touched`のほかは製品と同じ | **不可**（注1） |
 | `no-touch-487,led-no-touch-514` | `no-touch-487`にLEDを戻す | 製品と同じ | 製品と同じ | `no-touch-487`と同じ | **不可**（注1。LEDの2枝が足す電流と熱の余裕は、[led-514-demo.md](../../docs/hardware/led-514-demo.md)の`3V3 pinへ負荷を足す条件`のとおり） |
 | `link-gap-20`（単独、または`no-touch-487`と併用） | 相手と同じ（単独は製品）。首は動かさない。受信の間隔のlogを足す | 同左 | 同左 | 同左 | **不可**（単独は製品と同じ`TBD`。`no-touch-487`付きは注1） |
-| `bringup-i2c-15-16` | 描かず点けない。LCDの信号4本をLowに保つ。単独なら起動時に分圧を読む | 書かない | 書かない | 基本 | 単体手順で可 |
+| `bringup-i2c-15-16` | 描かず点けない。LCDの信号4本をLowに保つ。単独なら起動時に分圧を読む | 書かない | 書かない | 基本 | 単独で、`段階Cの通電の表`の行に限り可 |
 | `debug-motion-19`（単独） | 製品と同じ。首は動かさない | 製品と同じ | 製品と同じ | 製品と同じ。consoleの`MOTION`は全て拒否 | **不可**（製品と同じ`TBD`。実機では動かしていない） |
 | `bench-servo-calib-18`（単独） | 点けない | 書かない | 書かない | 無し（Piとの通信を持たない） | **不可**（注1。ほかに、[servo-safety-limits.md][ssl]の`測定のための駆動`の条件と、回ごとの実行承認が要る） |
 | `bringup-display-13` | 点灯し、fillと四隅patternの後に消灯 | 書かない | 書かない | 基本 | **不可**（注1。手順は追加手順） |
-| `face-21` | 点灯したまま表情を描く | 書かない | 書かない | 基本。`set_expression`を受理しうる | **不可**（単体手順も追加手順も当たらない） |
+| `face-21` | 点灯したまま表情を描く | 書かない | 書かない | 基本。`set_expression`を受理しうる | **不可**（追加手順が当たらない） |
 | `face-21,bringup-display-13` | bring-upの後も点灯のまま表情を描く | 書かない | 書かない | 基本。bring-upの間は`set_expression`を`busy`で拒否 | **不可**（注1。手順は追加手順） |
-| `tap-21` | 触れない | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken` | **不可**（単体手順が当たらない） |
+| `tap-21` | 触れない | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken` | **不可**（当たる手順が無い） |
 | `mem-probe-23,face-21,tap-21` | 点灯したまま表情を描く。memoryのlogを足す | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken`。`show_text`と`set_expression`を受理 | **不可**（追加手順が当たらず、`製品build（featureなし）の通電の条件`の対象でもない。通電はユーザーの承認が要る） |
 | `tap-21,face-21,bringup-display-13`（デモ用） | `face-21,bringup-display-13`と同じ | tapと揺れの設定 | 書かない | 基本、`tapped`、`shaken` | **不可**（注1。手順は追加手順） |
 
