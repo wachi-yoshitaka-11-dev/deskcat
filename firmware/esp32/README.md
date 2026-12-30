@@ -24,12 +24,8 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 commandは[検証済みコマンド](../../docs/development/verified-commands.md)が持つ。
 ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
-環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、上書きしたことと、使ったESP-IDFの版とcommitをVersion Recordへ記録する（`IDF_PATH`の値が載る出力の行は貼らない）。
-指す先が実在しない場合は、依存の`esp-idf-sys`が先に`could not determine esp-idf version from ...`で失敗し、`build.rs`のmessageは出ない（実測は[2026-08-06の記録][vr-0806]）。
-
-## servo
-
-既定buildはPiの`sway`でservoを動かす。値は仮（`src/servo_path.rs`）。条件は[`仮の値の製品build`](../../docs/hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)。
+環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、上書きと、使ったESP-IDFの版とcommitをVersion Recordへ記録する（`IDF_PATH`の値が載る出力の行は貼らない）。
+指す先が無ければ、依存の`esp-idf-sys`が先に`could not determine esp-idf version from ...`で失敗し、`build.rs`のmessageは出ない（実測は[2026-08-06の記録][vr-0806]）。
 
 ## build構成と通電
 
@@ -42,13 +38,13 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 | build構成（`--features`） | LCD・touch・LED | ADXL345へ書く | BME280へ書く | Piへ送る | 通電 |
 |---|---|---|---|---|---|
-| （既定・製品） | 点灯したまま表情を描く。touchを20 msごとに読み、撫でを判定する。LEDを駆動する | tapと揺れの設定 | 60 sごとに1回のforced測定 | 基本、`tapped`、`shaken`、`head_touched`、`environment`（測れた量だけ）、`servo_fault` | **不可**（`TBD`。Power Budgetの`製品build（featureなし）の通電の条件`と上の`servo`節） |
+| （既定・製品） | 点灯したまま表情を描く。touchを20 msごとに読み、撫でを判定する。LEDを駆動する。Piの`sway`で首を動かす（値は仮） | tapと揺れの設定 | 60 sごとに1回のforced測定 | 基本、`tapped`、`shaken`、`head_touched`、`environment`（測れた量だけ）、`servo_fault` | **不可**（`TBD`。Power Budgetの`製品build（featureなし）の通電の条件`と[`仮の値の製品build`][ssl]） |
 | `no-touch-487`（単独） | 製品と同じ。ただしtouchを読まず、首を動かさず、LED（GPIO2・GPIO5）に触れない | 製品と同じ | 製品と同じ | 製品と同じ。`head_touched`は送らない | **不可**（注1） |
 | `no-touch-487,led-no-touch-514` | `no-touch-487`にLEDを戻す | 製品と同じ | 製品と同じ | `no-touch-487`と同じ | **不可**（注1。LEDの2枝が足す電流と熱の余裕は、[led-514-demo.md](../../docs/hardware/led-514-demo.md)の`3V3 pinへ負荷を足す条件`のとおり） |
 | `link-gap-20`（単独、または`no-touch-487`と併用） | 相手と同じ（単独は製品）。UART0に受信の間隔のlogを足すだけ | 同左 | 同左 | 同左 | **不可**（単独は製品と同じ`TBD`。`no-touch-487`付きは注1） |
 | `bringup-i2c-15-16` | 描かず点けない。`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`・`LCD-MISO`をLowに保つ | 書かない | 書かない | 基本 | 単体手順で可 |
 | `debug-motion-19`（単独） | 製品と同じ | 製品と同じ | 製品と同じ | 製品と同じ。consoleの`MOTION`でも動かす | **不可**（製品と同じ`TBD`。実機では動かしていない） |
-| `bench-servo-calib-18`（単独） | 点けない。touchは読まない（`IdleTouch`） | 書かない | 書かない | 無し（Piとの通信を持たない） | **不可**（注1。ほかに、[servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6)の`測定のための駆動`の条件と、回ごとの実行承認が要る） |
+| `bench-servo-calib-18`（単独） | 点けない。touchは読まない（`IdleTouch`） | 書かない | 書かない | 無し（Piとの通信を持たない） | **不可**（注1。ほかに、[servo-safety-limits.md][ssl]の`測定のための駆動`の条件と、回ごとの実行承認が要る） |
 | `bringup-display-13` | 点灯し、fillと四隅patternの後に消灯 | 書かない | 書かない | 基本 | **不可**（注1。手順は追加手順） |
 | `face-21` | 点灯したまま表情を描く | 書かない | 書かない | 基本。`set_expression`を受理しうる | **不可**（単体手順も追加手順も当たらない） |
 | `face-21,bringup-display-13` | bring-upの後も点灯のまま表情を描く | 書かない | 書かない | 基本。bring-upの間は`set_expression`を`busy`で拒否 | **不可**（注1。手順は追加手順） |
@@ -63,5 +59,6 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 flashと実機の通電は、ESP32 Flash / HIL profileの端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)）。
 
+[ssl]: ../../docs/hardware/servo-safety-limits.md#測定のための駆動承認の状態の項目6
 [vr-1215]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md
 [vr-0806]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md
