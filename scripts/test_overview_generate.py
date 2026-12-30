@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""`hardware/overview/generate.py` の板の中継の検査の回帰test。
+"""`hardware/wiring/overview/generate.py` の板の中継の検査の回帰test。
 
 板（B1〜B3）は pin を持たない節点の線を中継できるが、中継を認めるのは、その板の上の線の端が
 すべて同じ strip にある場合だけである。`/LCD-CS` の余分な線を B1 から B3 へ2本足し、
@@ -11,7 +11,7 @@ import sys
 import unittest
 from pathlib import Path
 
-PATH = Path(__file__).resolve().parent.parent / "hardware" / "overview" / "generate.py"
+PATH = Path(__file__).resolve().parent.parent / "hardware" / "wiring" / "overview" / "generate.py"
 spec = importlib.util.spec_from_file_location("overview_generate", PATH)
 g = importlib.util.module_from_spec(spec)
 sys.modules["overview_generate"] = g

@@ -1389,7 +1389,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "hardware/kicad/deskcat.kicad_sch",
             "hardware/kicad/DeskCat.kicad_sym",
             "hardware/kicad/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
-            "hardware/overview/deskcat-netlist.xml",
+            "hardware/wiring/overview/deskcat-netlist.xml",
             "hardware/wiring/breadboard-rebuild/generate.py",
             "hardware/power-board/check_star_point.py",
             "hardware/kicad/deskcat.kicad_pro",
@@ -1415,6 +1415,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "hardware/sym-lib-table",
             "hardware/universal-board/plan.md",
             "hardware/breadboard/layout.svg",
+            "hardware/overview/deskcat-netlist.xml",
             "hardware/breadboard-rebuild/generate.py",
         ]
         for name in old:

@@ -17,10 +17,10 @@ netlist（`deskcat-netlist.xml`）を入力にして生成し、手で直さな�
 - netlist の各節点について、その節点の pin を持つ部品のまとまり（板・Pi・サーボなど）が、
   図の同じ節点の線だけでつながっている（線の抜け・余分の検出）。決まっていない所（`TBD`）は除く。
 
-使い方: `python3 -I hardware/overview/generate.py`（標準ライブラリだけ）。
+使い方: `python3 -I hardware/wiring/overview/generate.py`（標準ライブラリだけ）。
 `--check` を付けると、検査し、生成した内容が file と一致するかを確かめる。
 netlist の書き出し（回路図を変えたら行う）:
-`kicad-cli sch export netlist --format kicadxml -o hardware/overview/deskcat-netlist.xml hardware/kicad/deskcat.kicad_sch`
+`kicad-cli sch export netlist --format kicadxml -o hardware/wiring/overview/deskcat-netlist.xml hardware/kicad/deskcat.kicad_sch`
 の後、`<source>` を `hardware/kicad/deskcat.kicad_sch` に、library の `<uri>` を `${KIPRJMOD}/DeskCat.kicad_sym` に置き換え（書き出した端末の絶対 path を残さない）、`SCHEMATIC_SHA256` を回路図の、`NETLIST_SHA256` を置き換え後の netlist の sha256 に直す。
 """
 
@@ -32,9 +32,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCHEMATIC = HERE.parent / "kicad" / "deskcat.kicad_sch"
+SCHEMATIC = HERE.parent.parent / "kicad" / "deskcat.kicad_sch"
 NETLIST = HERE / "deskcat-netlist.xml"
-SCHEMATIC_SHA256 = "62cf512163210c4acbb5866b01e3b4464c7ddc80887c26410cdcb114b5f3c7ff"
+SCHEMATIC_SHA256 = "ce3c905528bf503c3688b78058dd11aad4fd8fb4648bd4f65a31958de3923ad2"
 NETLIST_SHA256 = "7e539629fbc6fa4a4e833ffafe9bd6133e96b08bcb3694cb2732b6917bf8fa5d"
 
 # ---------------------------------------------------------------- まとまり（ブロック）
@@ -85,7 +85,7 @@ POWER_WIRES = [
     ("P6", "/GND", ("PROTO-02", "J7", "-"), ("Pi", "J9", "GND"), "`CABLE-PI-PWR-01`（同上）", "#111111"),
     ("P7", "/5V-NODE", ("PROTO-02", "J8", "+"), ("B1", "U1", "J2-19"), "ESP32 の 5V pin へ（案B）。T3 が決まるまで給電しない", "#d62728"),
     ("X5", "/GND", ("PROTO-02", "J8", "-"), ("B1", "U1", "J2-14"), "共通 GND の戻り（plan.md の A7）。ブレッドボードの B1 −30 は通さない。J8− が star point へ直結する。ESP32 board の GND pin へ直接つなぐ（T3）。B1 のレールの GND と ESP32 の GND のつなぎには、周辺 module の 3V3 の枝と ADC-5V の分圧の戻り（R9）の電流が流れる（扱いは #809）", "#111111"),
-    ("P8", "/ADC-SHUNT", ("PROTO-02", "W1", "1"), ("B1", "U1", "J2-7"), "`ADC-SHUNT`（GPIO32）へ。`111641` 1本をふた側へ通す（`W1`。道は [plan.md](../power-board/plan.md#基板から出る線) の W1 の行）。GPIO32 につなぐ前に、P3 と同じ項を通す", "#7b2d8e"),
+    ("P8", "/ADC-SHUNT", ("PROTO-02", "W1", "1"), ("B1", "U1", "J2-7"), "`ADC-SHUNT`（GPIO32）へ。`111641` 1本をふた側へ通す（`W1`。道は [plan.md](../../power-board/plan.md#基板から出る線) の W1 の行）。GPIO32 につなぐ前に、P3 と同じ項を通す", "#7b2d8e"),
 ]
 
 # 決まっていない所。図に破線と `TBD` で描き、線の検査からは除く。
@@ -106,7 +106,7 @@ SERVO_COLOR = {"yellow": "#f2c500", "red": "#d62728", "brown": "#8c564b"}
 # ---------------------------------------------------------------- 入力
 
 def load_breadboard():
-    path = HERE.parent / "wiring" / "breadboard-rebuild" / "generate.py"
+    path = HERE.parent / "breadboard-rebuild" / "generate.py"
     spec = importlib.util.spec_from_file_location("breadboard_rebuild", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -348,12 +348,12 @@ def render_md(wires):
          "# 全体の配線（最終形のつながり）",
          "",
          "ブレッドボード（B1・B2・B3）、電源の基板 `PROTO-02`、Pi、サーボ、LCD、AC アダプター M-12001 の、**最終形のつながり**である。この表は配線・通電の許可ではない。"
-         "つながりの正本は回路図 [`../kicad/deskcat.kicad_sch`](../kicad/deskcat.kicad_sch) で、この表と [`layout.svg`](layout.svg) は、回路図から書き出した netlist（[`deskcat-netlist.xml`](deskcat-netlist.xml)）から生成する。"
-         "位置は胴の中の位置関係（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md) の`物理的な完成形`）だけで、寸法は表さない。"
-         "電源の基板は未実装の計画である（[power-board/plan.md](../power-board/plan.md)、#405）。"
+         "つながりの正本は回路図 [`../../kicad/deskcat.kicad_sch`](../../kicad/deskcat.kicad_sch) で、この表と [`layout.svg`](layout.svg) は、回路図から書き出した netlist（[`deskcat-netlist.xml`](deskcat-netlist.xml)）から生成する。"
+         "位置は胴の中の位置関係（[enclosure-and-neck.md](../../../docs/hardware/enclosure-and-neck.md) の`物理的な完成形`）だけで、寸法は表さない。"
+         "電源の基板は未実装の計画である（[power-board/plan.md](../../power-board/plan.md)、#405）。"
          "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では #809 で決まるまでつながない（power-budget.md の`案Bを採る条件`の(e)）。",
          "",
-         "**描かない物：**#18 の試験の間だけの物（端子台S、`PSU-BENCH-01`、試験用の負荷、試験用の shunt）。[`../wiring/bench-18/`](../wiring/bench-18/wiring-table.md) にある。",
+         "**描かない物：**#18 の試験の間だけの物（端子台S、`PSU-BENCH-01`、試験用の負荷、試験用の shunt）。[`../bench-18/`](../bench-18/wiring-table.md) にある。",
          "",
          "## まとまりと置き場所",
          "",
@@ -363,7 +363,7 @@ def render_md(wires):
         refs = sorted([r for r, bl in BLOCK_OF.items() if bl == blk], key=lambda r: (r[0], int(r[1:]) if r[1:].isdigit() else 0))
         L.append(f"| {blk} | {title} | {place} | {'、'.join(refs)} |")
     L += ["", "## 線（まとまりの間）", "",
-          "板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../wiring/breadboard-rebuild/wiring-table.md)にある。",
+          "板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../breadboard-rebuild/wiring-table.md)にある。",
           "", "| ID | 節点 | 端1 | 端2 | 線 |", "|---|---|---|---|---|"]
 
     def end(e):

@@ -217,7 +217,7 @@ REVIEW_TARGET_PREFIXES = (
     ".githooks/",
     ".claude/agents/",
     "hardware/kicad/",
-    "hardware/overview/",
+    "hardware/wiring/overview/",
     "hardware/wiring/breadboard-rebuild/",
     "hardware/power-board/",
     "hardware/enclosure/",
@@ -252,6 +252,7 @@ REVIEW_TARGET_MOVED = (
     "hardware/DeskCat.kicad_sym",
     "hardware/fp-lib-table",
     "hardware/sym-lib-table",
+    "hardware/overview/",
     "hardware/breadboard-rebuild/",
 )
 

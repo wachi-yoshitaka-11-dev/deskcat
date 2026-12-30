@@ -10,7 +10,7 @@
 | --- | --- |
 | [`deskcat.kicad_pro`](kicad/deskcat.kicad_pro)、[`deskcat.kicad_sch`](kicad/deskcat.kicad_sch) | 論理回路。信号の側と、`PROTO-02` の電源の経路（未実装の計画）。抵抗の `Value` は値の正本文書名を示す（`R19` だけは下の節）。symbol は [`DeskCat.kicad_sym`](kicad/DeskCat.kicad_sym) |
 | [`power-board/`](power-board/plan.md)、[`deskcat.kicad_pcb`](kicad/deskcat.kicad_pcb) | `PROTO-02`（電源の基板）の**実装の計画（未実装）。完成図ではない。**工場へ出す基板ではない（Gerber 等は作らない）。footprint は [`DeskCat.pretty/`](kicad/DeskCat.pretty) |
-| [`overview/`](overview/wiring-table.md) | 最終形の全体の配線のつながり。寸法は表さない。入力、検査、回路図を変えたときの netlist の書き出し直しは、[`generate.py`](overview/generate.py) の冒頭が持つ |
+| [`wiring/overview/`](wiring/overview/wiring-table.md) | 最終形の全体の配線のつながり。寸法は表さない。入力、検査、回路図を変えたときの netlist の書き出し直しは、[`generate.py`](wiring/overview/generate.py) の冒頭が持つ |
 | [`wiring/breadboard-rebuild/`](wiring/breadboard-rebuild/README.md) | ブレッドボードの今の配線。柔らかい線の色と穴は結線表 [`wiring-table.md`](wiring/breadboard-rebuild/wiring-table.md) が正である |
 | [`wiring/bench-18/`](wiring/bench-18/wiring-table.md) | #18 の窓と段1の servo 電源の経路の bench の図（#18 の試験の間だけの配線）。`generate.py` のデータから生成する。**`wiring/breadboard-rebuild/layout.svg` は置き換えない。** |
 
