@@ -90,7 +90,7 @@ Issueのclose後は、close実施者が`Start date`を着手日、`Target date`�
 ## Branches
 
 `main`は安定版とPagesの公開元、`develop`は通常開発の統合先で、この2つが共有branchである。他者がpullした可能性のあるbranchと、迷うものも共有として扱う。
-Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
+Pull Requestのbaseは`develop`にする。Releaseかmilestoneの基準を満たしたら`develop`から`main`へPull Requestする。`hotfix/`だけは`main`から作り、同じ修正を直ちに`develop`にも入れる。
 
 ## 実装
 
@@ -113,13 +113,14 @@ Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`�
 
 ## ハードウェア実験
 
-初回通電、初回サーボ動作、動作範囲拡張、電源・GPIO変更後のtestでは、人間がactuator電源を切れる状態にする。faultとreset reasonも記録する。
+人が立ち会う操作は[Hardware Safety Policy §7](docs/governance/hardware-safety-policy.md#7-人間の監視が必要な操作)に従う。動作範囲の拡張と、pinの割り当てか電源の設定だけを変えた後のtestでも、同じにする。faultとreset reasonも記録する。
 
-**配線を変えたら、同じPull Requestでブレッドボード配線図も更新する**（作り方は`hardware/README.md`）。CIは生成物と写しの一致だけを検査する。現物の配線との照合は人が行う。
+**配線を変えたら、同じPull Requestで`hardware/README.md`の図も更新する。**現物の配線との照合は人が行う。
 
 ## 文書
 
 - 仕様、手順、受け入れ条件を変えたら、正本の文書も更新する。同じ値や決まりを2か所に書かず、正本へリンクする。
+- `.md`の字数の合計を増やすPull Requestは入れない（CIが確かめる）。
 - 複数componentに影響する判断、戻すコストが高い判断、慣例を定める判断は、label `type:decision` のIssueに書いてcloseする。
 - TBD変更では[解決手順](docs/hardware/tbd-register.md#解決手順)に従う。
 
@@ -288,4 +289,4 @@ hookに止められたら、まず指摘が当たっているかを見て、足�
 - 外部のsource、font、image、design assetの出所とlicenseを確かめる。
 - 未使用に見えるという理由だけで不明なfileを削除しない。
 - 可能な限り復元可能な操作を使い、指示なしにユーザーのcommitをamendまたはrewriteしない。
-- 脆弱性や秘密情報をpublic Issueで開示しない。[SECURITY.md](SECURITY.md)に従う。
+- 脆弱性や秘密情報は[SECURITY.md](SECURITY.md)に従う。

@@ -91,7 +91,7 @@ impl LineFramer {
         }
     }
 
-    /// 仕様の「Transport」の候補値（[`limits::MAX_LINE_BODY_BYTES`]）で作る。
+    /// 仕様の「Transport」の値（[`limits::MAX_LINE_BODY_BYTES`]）で作る。
     #[must_use]
     pub fn with_protocol_limit() -> Self {
         Self::new(limits::MAX_LINE_BODY_BYTES)

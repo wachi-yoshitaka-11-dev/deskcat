@@ -48,7 +48,7 @@ log = "0.4"
 #   Pi Zero W（公称512 MB、実測の使用可能memoryは**426 MiB**。**依存を伴うbuildが
 #   memory不足で安定しないかは未評価のまま残っている。**
 #   `docs/runbooks/raspberry-pi-development-machine-setup.md`と
-#   `docs/toolchains/version-records/2026-08-17-pi-direct-build-native.md`）へ
+#   `docs/toolchains/verified-commands.md`）へ
 #   持ち込む量を最小にする
 # - 代替: `serialport` 4.9.0を検討して**採らなかった**。MPL-2.0（file単位のweak copyleft）で、
 #   `bitflags`＋`nix 0.26`＋`scopeguard`＋`unescaper`を引き、default featureではCの`libudev`が要る。

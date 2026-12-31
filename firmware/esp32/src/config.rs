@@ -75,7 +75,7 @@ pub const I2C_TRANSACTION_TIMEOUT_MS: u64 = 100;
 /// いずれにも効かない。外した場合の帰結は「撮り直す」に留まる。**どの値が5項目に効くかの判定は
 /// 同policyが正本であり、ここへ5項目を再掲しない。**この待ちはbacklightの点灯時間を延ばすが、
 /// 流れる電流は変えない。電源の余裕の解析はbacklightが点灯した状態を含む
-/// （`main.rs`のmodule doc「`DISP-01`のbring-upを有効にする手順」節）。
+/// （`docs/hardware/power-budget.md`の`3V3 pinの限界（2026-12-06）`節）。
 ///
 /// 5色とpatternの合計でこの値の6倍だけ、`run_i2c_bringup`のlog（`accel_device_id`・
 /// `env_chip_id`）が遅れて出る。**それに描画の時間と、描画の段ごとの待ち（main loopが
@@ -215,8 +215,7 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 }
 
 /// Pi link（`PI-UART-TX`／`PI-UART-RX`）のbaud（Hz）。
-/// **確定値ではない。**`docs/protocol/esp32-pi-protocol.md`§2の`Baud`行が`Candidate`
-/// （両端で検証する）とする115200 bpsを使う（`PROTO-TBD-001`、最終baudは未確定）。
+/// 正本は`docs/protocol/esp32-pi-protocol.md`の「Transport」の`Baud`行である。
 /// 直列4.7 kΩを入れたままこのbaudで通信できるかは、初回の接続で確かめる
 /// （`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`4）。
 /// Pi linkはUART0のconsoleとは別のUARTであり、console（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える必要は無い。
@@ -333,9 +332,6 @@ pub const LED_LAMP_TEST_HOLD_MS: u32 = 10_000;
 /// `happy`の受理で`LED-REACT`（赤）を点ける時間（milliseconds）。
 ///
 /// **一般値である。**値は[led-514-demo.md](../../../docs/hardware/led-514-demo.md)の`役割と表示`が選んだ
-/// 1秒であり、一次資料に基づかない。表示の長さは流れる電流を変えず（電流は直列抵抗`R`が決める）、
-/// 外した場合の帰結は見え方が変わるだけなので、
-/// [Hardware Safety Policy](../../../docs/governance/hardware-safety-policy.md)の安全要件5項目の
-/// いずれにも効かない（**どの値が5項目に効くかの判定は同policyが正本であり、ここへ再掲しない**）。
+/// 1秒である。安全要件5項目に効かない理由は[`LED_BLINK_PERIOD_MS`]と同じである。
 #[cfg(any(feature = "bringup-led-514", deskcat_product_led))]
 pub const LED_REACT_PULSE_MS: u32 = 1_000;

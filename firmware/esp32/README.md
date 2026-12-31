@@ -1,13 +1,12 @@
 # ESP32 firmware
 
-ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmwareを置く。LCD、touch・加速度・環境sensor、サーボPWMと強制安全上限、JSON Lines通信、watchdog・診断・fail-safe動作を受け持つ。
-専用のtoolchainを使うため、rootのhost workspaceとは別のCargo workspaceとする。
+ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmwareを置く。
 
 ## 現在の状態
 
 **製品build（featureなし）の通電は不可である**（下の「build構成と通電」の表）。
 
-2026-12-15に、所有者の承認で、製品build（develop `72def39f1448631ab8fc8d568309eec0652be6e4`）を実機で2回通電した（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9。承認の範囲は[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7737691792)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738693289)、環境は[Version Record](../../docs/toolchains/version-records/2026-12-15-product-build-window-native.md)）。
+2026-12-15に、所有者の承認で、製品build（develop `72def39f1448631ab8fc8d568309eec0652be6e4`）を実機で2回通電した（[#903](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903)の作業リスト9。承認の範囲は[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7737691792)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738693289)、環境は[Version Record][vr-1215]）。
 
 - 2回目に、同じdevelopの`deskcatd`とつなぎ、LCDの表情、Pi link（`hello`の確立）、`environment`、撫での反応、叩く反応、task watchdog（登録の後、2回の通電の間に`task_wdt`・`panic`・`brownout`のlogが0件）を確かめた。撫でと叩くの反応は、`deskcatd`の寝る時間帯を試験用の引数でずらして確かめた。
 - **電流・電圧・温度は測っていない。**動いたことは通電の条件の根拠にならず、値は`TBD`のまま残る。
@@ -17,30 +16,16 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 
 - 上の版の組み合わせ以外と、長い運転。
 - `bringup-display-13`の段階描画経路の、実機での動作。
-- 製品build（featureなし）のLED（`src/led.rs`）の表示（`HW-TBD-037`）。
-- heartbeatとhealth snapshotの周期（`src/config.rs`）は暫定値で、`ProtocolCounters`はすべて0のままである（`src/health.rs`）。
-- `PiLink`と`BootSession`のhost testはまだ無い。
 
-| 項目 | 確定版 |
-|---|---|
-| Rust target | `xtensa-esp32-espidf` |
-| Rust channel | `esp-1.95.0.0`（Xtensa Rust 1.95.0.0） |
-| ESP-IDF | `v5.5.3`（tools install dirは`workspace`） |
-| linker | `ldproxy` |
-
-採用根拠と導入手順は[ESP32開発端末セットアップ](../../docs/runbooks/esp32-development-machine-setup.md)、この版を実測した環境は[2026-08-06の記録][vr-0806]にある。
+使っている版の置き場、採用根拠、導入手順は[ESP32開発端末セットアップ](../../docs/runbooks/esp32-development-machine-setup.md)、実測した環境は[2026-08-06の記録][vr-0806]にある。
 
 ## Build
 
-commandは[検証済みコマンド](../../docs/toolchains/verified-commands.md)が持つ。ESP32 Build profileの端末で、このディレクトリにて実行する。
+commandは[検証済みコマンド](../../docs/toolchains/verified-commands.md)が持つ。
 ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、出力される`cargo:warning`をVersion Recordの`IDF_PATH present`へ記録する。
 指す先が実在しない場合は、依存の`esp-idf-sys`が先に`could not determine esp-idf version from ...`で失敗し、`build.rs`のmessageは出ない（実測は[2026-08-06の記録][vr-0806]）。
-
-## servo
-
-- **既定buildの`main()`はservoを駆動しない。**limiterへ渡す値（可動域、速度、加速度等）はどれも未確定で、firmwareはまだ持たない。
 
 ## build構成と通電
 
@@ -80,4 +65,5 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 flashと実機の通電は、ESP32 Flash / HIL profileの端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)）。
 
+[vr-1215]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md
 [vr-0806]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/toolchains/version-records/2026-08-06-esp32-build-linux.md

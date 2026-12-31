@@ -202,7 +202,6 @@ fn worst_case_lines_without_escapes_fit_in_the_line_limit() {
 ///
 /// このとき`encode_line`が[`ErrorCode::LineTooLong`]を返し、上限を超えた行が黙って
 /// wireへ出ることはない。**field上限は行長の十分条件ではない**という事実をここで固定する。
-/// escape後のwire sizeまで含めた上限の確定は`PROTO-TBD-002`に含める。
 #[test]
 fn strings_needing_json_escapes_can_exceed_the_line_limit() {
     let message = Message::Status(Box::new(Status {

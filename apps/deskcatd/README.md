@@ -1,6 +1,6 @@
 # deskcatd
 
-Raspberry Pi Zero W（V1.1）向けのRustサービスである。ESP32とのシリアル接続と状態同期、感情・性格の状態、行動のスケジューリング、コマンド生成、独り言、設定・API・ストレージの統合を受け持つ。
+Raspberry Pi Zero W（V1.1）向けのRustサービスである。
 
 - Pi上のtoolchainの状態：[Raspberry Pi開発端末Setup](../../docs/runbooks/raspberry-pi-development-machine-setup.md)（targetを実機で確定したことを指し、`deskcatd`の動作の検証ではない）
 - Pi上で検証済みのcommandと範囲：[検証済みコマンド](../../docs/toolchains/verified-commands.md#raspberry-pi)
@@ -19,8 +19,9 @@ Raspberry Pi Zero W（V1.1）向けのRustサービスである。ESP32とのシ
 deskcatd <必須の引数> --no-companion --probe-expression happy --probe-interval-ms <ms>
 ```
 
+- 送り始めるのは、session確立と`status`の受信の後である。
 - 間隔は、赤の点灯時間（[led-514-demo.md](../../docs/hardware/led-514-demo.md#役割と表示)）より長くする。
-- firmwareは、LEDを持つ製品buildか、`bringup-led-514`と`face-21`を併せたbuildを使う（`no-touch-487`単独はLEDを持たない）。撫でるeventを読むbuildでは、`Mind`の表情が混ざる。
+- firmwareは、LEDを持つ製品buildか、`bringup-led-514`と`face-21`を併せたbuildを使う（`no-touch-487`単独はLEDを持たない）。通電の可否は[表](../../firmware/esp32/README.md#build構成と通電)による。撫でるeventを読むbuildでは、`Mind`の表情が混ざる。
 
 ### Companionの値の上書き（`--companion-*`）
 
