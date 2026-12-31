@@ -184,7 +184,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|---|---|---|
 | 1 | 抵抗値と本数の選定 | [gpio-assignment.md](gpio-assignment.md#信号inventory)の`SERVO-PWM`行 | 値・本数と、ESP32のGPIO駆動能力およびservo側入力インピーダンスから導いた根拠 | `4.7 kΩ`×`1本`（2026-08-25）。一般値で始めてよい側に置くことは、2026-08-26に人間が承認した（[出所と範囲][hist]） |
 | 2 | 購入 | [hardware-bom.md](hardware-bom.md)の`RES-PULL-01` | 型番と入手日 | 済み |
-| 3 | 実装 | この表 | 実装日と接続先（`SERVO-PWM`とGNDの間であること） | `R3`。2026-10-31の板の組み直しで、`SERVO-PWM`（GPIO27）とGNDの間に実装した（[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)） |
+| 3 | 実装 | この表 | 実装日と接続先（`SERVO-PWM`とGNDの間であること） | `R3`。2026-10-31の板の組み直しで、`SERVO-PWM`（GPIO27）とGNDの間に実装した（[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md)） |
 | 4 | reset中の実測 | この表 | 下の測定条件と、測定した電圧値 | **未了。**組み直す前の板では0.00 V（2026-08-29、`DT830B`の20 Vレンジ。servoとservo電源は無し、ENを押し続けてresetに保持）。[#801][i801]の作業リスト3の窓で取り直す（[手順](servo-safety-limits.md#reset中のservo-pwmの読み801)） |
 
 測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**

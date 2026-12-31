@@ -2,7 +2,7 @@
 """#18 の窓（WDT、GND、I_lim）と段1の servo 電源の経路の、図と結線表を1つのデータから作る。
 
 配線の正本はこのファイルのデータである。結線表 `wiring-table.md`（節点の表）と `layout.svg` は
-そこから生成し、手で直さない。`hardware/breadboard-rebuild/generate.py` と同じ作りである。
+そこから生成し、手で直さない。`hardware/wiring/breadboard-rebuild/generate.py` と同じ作りである。
 
 描くもの: PSU の出力端子 → 新しい線 → 端子台 A・B・S の6穴（各穴の2本）→ MF-R135 → シャント →
 jumper wire → 窓の (D) の負荷（両端メスの jumper wire 2本と MEAS-01 の予備）／段1の servo の
@@ -17,7 +17,7 @@ plug、X4・X5 の行き先。
 - プローブを当てる点の名前が節点の表の点と同じなら、同じ節点にある。点を順にたどると、
   節点は N1→N2→N3→N4 の順に進み、戻らない。
 
-使い方: `python3 -I hardware/bench-18/generate.py`（標準ライブラリだけを使う）。
+使い方: `python3 -I hardware/wiring/bench-18/generate.py`（標準ライブラリだけを使う）。
 `--check` を付けると、検査だけを行い、生成した内容が file と一致するかを確かめる。
 """
 
@@ -109,7 +109,7 @@ PROBES = [
     ("P14", "PSU の−の端子の金属", "N4"),
 ]
 
-# ESP32 から出る2本（`hardware/breadboard-rebuild/wiring-table.md` の X4・X5）
+# ESP32 から出る2本（`hardware/wiring/breadboard-rebuild/wiring-table.md` の X4・X5）
 ESP_LINES = [
     ("X4", "B1 D7", "servo の plug の黄（窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ）", "SERVO_SIG", "黄"),
     ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節9）", "GND", "黒"),
@@ -190,8 +190,8 @@ def build_table():
     L.append("# #18 の窓と段1の servo 電源の経路の結線表")
     L.append("")
     L.append("`PSU-BENCH-01` から端子台 A・B・S、`MF-R135`、シャント、jumper wire まで。"
-             "`MEAS-02`（Arduino）の線は、測定のためだけの一時配線なので描かない（[hardware/README.md](../README.md)）。"
-             "この表は配線の許可ではない。通電と駆動は [servo-safety-limits.md](../../docs/hardware/servo-safety-limits.md) の条件と、その回の実行承認に従う。")
+             "`MEAS-02`（Arduino）の線は、測定のためだけの一時配線なので描かない（[hardware/README.md](../../README.md)）。"
+             "この表は配線の許可ではない。通電と駆動は [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md) の条件と、その回の実行承認に従う。")
     L.append("")
     L.append("## 節点（電気的に同じ点）")
     L.append("")
@@ -253,7 +253,7 @@ def build_svg():
     a(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">')
     a(f'<rect width="{W}" height="{H}" fill="#fff"/>')
     a('<text x="30" y="34" font-size="20" font-weight="bold">#18 の窓と段1の servo 電源の経路</text>')
-    a('<text x="30" y="58" fill="#444">生成元: hardware/bench-18/generate.py（正本はそのデータ。結線表は wiring-table.md）。MEAS-02 の線は描かない。#405 の図とは別物。</text>')
+    a('<text x="30" y="58" fill="#444">生成元: hardware/wiring/bench-18/generate.py（正本はそのデータ。結線表は wiring-table.md）。MEAS-02 の線は描かない。#405 の図とは別物。</text>')
 
     def text(x, y, s, size=13, anchor="start", fill="#222", bold=False):
         w = ' font-weight="bold"' if bold else ""

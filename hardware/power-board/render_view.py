@@ -6,7 +6,7 @@
 基板の外形（`Edge.Cuts`）を読み、2 枚の SVG を書く。
 
 - `view-front.svg`：部品面。**真上から見る。**板・穴・部品・文字・凡例の描き方、線の色、線の太さ、文字の大きさは
-  ブレッドボードの図（`hardware/breadboard-rebuild/generate.py`）に合わせた（1 ピッチの画素 `P`、
+  ブレッドボードの図（`hardware/wiring/breadboard-rebuild/generate.py`）に合わせた（1 ピッチの画素 `P`、
   色 `COLOR_HEX`、`esc`、`text_width` はその file から読み込んで同じものを使う）。はんだ面の芯線
   （`111641`）を、部品面の図の上に色の付いた線で重ねて描く（赤＝＋、黒＝GND、緑＝Gate、紫＝ADC-SHUNT）。
   端子台の口の向きと、つながる先は、ブレッドボードの図の「板の外へ出る線」と同じ描き方にした。
@@ -54,7 +54,7 @@ PITCH = 2.54
 
 def _load_breadboard():
     """ブレッドボードの図の generate.py を、定数と関数を共有するために読み込む（実行はしない）。"""
-    path = HERE.parent / "breadboard-rebuild" / "generate.py"
+    path = HERE.parent / "wiring" / "breadboard-rebuild" / "generate.py"
     spec = importlib.util.spec_from_file_location("breadboard_generate", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -337,7 +337,7 @@ def draw_mosfet(out, fr, fp):
 
 
 def draw_resistor(out, fr, fp):
-    """R18：足の2つの穴を茶の線で結び、その間に本体を置いて描く（breadboard-rebuild/generate.py の draw_parts の抵抗と同じ描き方・色。帯は R18_BANDS）。
+    """R18：足の2つの穴を茶の線で結び、その間に本体を置いて描く（wiring/breadboard-rebuild/generate.py の draw_parts の抵抗と同じ描き方・色。帯は R18_BANDS）。
     現物は立てて挿す（足の間隔 2 穴）。図の本体は、足が2本あり2つの穴に入ることを示す記号で、寸法どおりではない
     （本体の大きさは慣行の値で暫定。plan.md の A12）。"""
     p1, p2 = sorted(fp["pads"], key=lambda p: p["name"])
@@ -475,7 +475,7 @@ def front_svg(board):
     H = int(notes_y0 + 26 + len(FRONT_NOTES) * 22 + 30)
     lines_fit(lines, W, H)
     o = svg_open(W, H, "PROTO-02 の実装の計画（部品面。真上から見る）",
-                 "生成元: hardware/power-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図（hardware/breadboard-rebuild/generate.py）と同じ。")
+                 "生成元: hardware/power-board/render_view.py（基板ファイルから）。描き方はブレッドボードの図（hardware/wiring/breadboard-rebuild/generate.py）と同じ。")
     draw_board(o, fr, board, back=False)
     o.append(f'<text x="{BX:.1f}" y="{BY - 12:.1f}" font-size="17" font-weight="bold">PROTO-02 部品面</text>')
     parts = [fp for fp in board["fps"] if not is_mount_hole(fp)]
