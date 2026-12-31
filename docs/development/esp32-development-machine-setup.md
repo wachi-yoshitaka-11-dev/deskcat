@@ -23,7 +23,7 @@ sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv 
 
 - `pkg-config` は ESP-IDF の公式一覧に無い。3 節の `cargo install` に要る。
 - `python3-venv` は必須である（`esp-idf-sys` が build 中に使う）。CMake は 3.16 以上が要る。
-- Flash profile では、[`espflash` の公式手順](https://github.com/esp-rs/espflash/blob/v4.5.0/espflash/README.md#permissions-on-linux)のとおり、`sudo usermod -a -G dialout $USER` で serial port を開く権限を付ける。login し直し、`ls -l <port>` に出る group が `id -nG` にもあることを確かめる。
+- Flash profile では、`ls -l <port>` に出る group（Ubuntu は `dialout`、Arch は `uucp`）へ `sudo usermod -a -G <group> $USER` で自分を足す。login し直し、`id -nG` で確かめる（[`espflash`](https://github.com/esp-rs/espflash/blob/v4.5.0/espflash/README.md#permissions-on-linux)）。
 
 ## 2. Rust host環境
 
