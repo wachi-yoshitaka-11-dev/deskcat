@@ -219,14 +219,14 @@ Pull Requestを作る前に、作業者が次を行う。
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`
 - 基板（KiCadのfile）：`hardware/kicad/`
-- 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、
-  `hardware/breadboard-rebuild/`、`hardware/power-board/`
+- 配線図、結線表、netlistとその生成の道具：`hardware/wiring/overview/`、
+  `hardware/wiring/breadboard-rebuild/`、`hardware/power-board/`
 - 筐体のモデル（頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）
 - 通信が切れたときの止め方：`crates/deskcat-core/src/protocol/`、`docs/protocol/esp32-pi-protocol.md`
 
-`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/bench-18/`。
+`hardware/`のうち対象外は次だけである（承認は要る）：`hardware/README.md`、`hardware/.gitignore`、`hardware/measurement/`、`hardware/wiring/bench-18/`。
 
 ### Merge前の確認
 

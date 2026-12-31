@@ -60,8 +60,8 @@
 //!   `position_max_deg`・`reached`の判定・`stop`の後の位置は、出力したtickの位置だけで更新する**（間引いたtickには位置が作られない）。
 //!   したがって`reached`は、出力した位置が`REACHED_TOLERANCE_DEG`の内側に`REACHED_TICKS`回続いたとき（出力の数で数える）である。
 //!   **出力したtickは`servo_calib_18_output_trace`（`tick=`：`tick_trace`の何番目か、0始まり）で分かる。**そのtickの
-//!   `after_tick_us − at_us`が、`set_duty`を含む`tick`の時間である。**busy-waitが消えたことの確認は、段0でこれが全部小さいことを
-//!   実機側が見て行う**（閾値の案は`servo-safety-limits.md`の「#18の校正（案）」に書いた。PCでは確かめていない）。
+//!   `after_tick_us − at_us`が、`set_duty`を含む`tick`の時間である。busy-waitが残れば、これが長くなる。EXP-059（servoは未接続）では
+//!   最大632 µsだった（閾値は`servo-safety-limits.md`の「#18の校正（案）」にある案で、未確定）。
 //! - **時刻の記録（`servo_calib_18_tick_trace`・`servo_calib_18_wake_trace`）。**`tick_min_ms`／`tick_max_ms`は最小と最大だけで、
 //!   どの周が伸びたかが分からないため、`motion_start`からの時刻（µs）を固定長の配列へ残し、`stop`の後にlogへ出す。
 //!   `tick_trace`（`at_us=`）は各tickの時刻で、基準のtickと間隔の検査でrejectしたtickも含む。時刻は、このloopが`servo.tick()`を呼ぶ

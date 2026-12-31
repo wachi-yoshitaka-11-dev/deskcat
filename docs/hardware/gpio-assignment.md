@@ -296,7 +296,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 [`HW-TBD-043`](tbd-register.md)が持つ。
 
 [experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
-[wiring]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
+[wiring]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md
 [issue-445]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445
 [c5863027108]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
 [c5863142360]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360

@@ -95,8 +95,7 @@ pub const fn decimation_meets_pwm_floor(
 
 /// `angle_deg`から制御pulse幅への変換に用いる角度規約（`40`〜`140`度が
 /// `deskcat_core::servo_angle`の`PULSE_WIDTH_MIN_US`〜`PULSE_WIDTH_MAX_US`へ線形対応、1度＝10 µs、`90`度が中央）。
-/// この個体の機械的可動域（`HW-TBD-010`）ではない。値と、前の規約（`0`〜`180`度）からの直し方は
-/// `deskcat_core::servo_angle`が持つ。
+/// この個体の機械的可動域（`HW-TBD-010`）ではない。値は`deskcat_core::servo_angle`が持つ。
 #[allow(dead_code)]
 pub const SERVO_ANGLE_CONVENTION_MIN_DEG: f32 = deskcat_core::servo_angle::MIN_DEG;
 #[allow(dead_code)]
@@ -170,8 +169,7 @@ pub const fn calib_18_required<T: Copy>(value: Option<T>) -> T {
 
 /// Pi link（`PI-UART-TX`／`PI-UART-RX`）のbaud（Hz）。
 /// 正本は`docs/protocol/esp32-pi-protocol.md`の「Transport」の`Baud`行である。
-/// 直列4.7 kΩを入れたままこのbaudで通信できるかは、初回の接続で確かめる
-/// （`docs/hardware/gpio-assignment.md`の`信号線をつないでよい条件`4）。
+/// 直列4.7 kΩを入れた構成で、`ping` 2000件の全部にACKが返った（EXP-022）。
 /// Pi linkはUART0のconsoleとは別のUARTであり、console（`CONFIG_ESP_CONSOLE_UART_BAUDRATE`）と揃える必要は無い。
 pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 

@@ -1389,8 +1389,8 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "hardware/kicad/deskcat.kicad_sch",
             "hardware/kicad/DeskCat.kicad_sym",
             "hardware/kicad/DeskCat.pretty/R_Vertical_P5.08.kicad_mod",
-            "hardware/overview/deskcat-netlist.xml",
-            "hardware/breadboard-rebuild/generate.py",
+            "hardware/wiring/overview/deskcat-netlist.xml",
+            "hardware/wiring/breadboard-rebuild/generate.py",
             "hardware/power-board/check_star_point.py",
             "hardware/kicad/deskcat.kicad_pro",
             "hardware/kicad/fp-lib-table",
@@ -1415,6 +1415,8 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "hardware/sym-lib-table",
             "hardware/universal-board/plan.md",
             "hardware/breadboard/layout.svg",
+            "hardware/overview/deskcat-netlist.xml",
+            "hardware/breadboard-rebuild/generate.py",
         ]
         for name in old:
             with self.subTest(name=name):
@@ -1432,7 +1434,7 @@ class CodeRabbitReviewMergeGateTests(unittest.TestCase):
             "crates/deskcat-core/src/lib.rs", "crates/deskcat-core/src/sensor/env.rs",
             "firmware/esp32/Cargo.toml", "firmware/esp32/srcx/a.rs",
             "hardware/README.md", "hardware/measurement/test_adc_stream_rate.py",
-            "hardware/bench-18/layout.svg",
+            "hardware/wiring/bench-18/layout.svg",
         ]
         for name in outside:
             with self.subTest(name=name):

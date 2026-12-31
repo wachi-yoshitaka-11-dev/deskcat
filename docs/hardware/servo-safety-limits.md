@@ -542,7 +542,7 @@ jumper wire の定格も、最悪値になる`M-12001`の短絡時の電流も�
 [i17]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17
 [i829]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829
 [i936]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/936
-[wir]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
+[wir]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md
 [i994]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994
 [r3]: #段3の結果2026-12-29
 [s3]: #段3頭を載せて決めた範囲の内側で速さと加速度を測る

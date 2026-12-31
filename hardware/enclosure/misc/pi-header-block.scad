@@ -13,7 +13,7 @@ include <../params.scad>
 // y＝並びの向き（pin 1 が +y。胴の座標と同じ向き）、z＝上。
 HDR_PITCH = 2.54;             // [資料] Pololu #1900 の寸法図の口のピッチ。header に挿さるので header のピッチと同じ
 HDR_BASE = [2 * HDR_PITCH, 20 * HDR_PITCH]; // [一般値] header の樹脂の外形（5.08 × 50.8）
-HDR_USED = [8, 10, 39];       // [正本] hardware/breadboard-rebuild/wiring-table.md の X1〜X3 の Pi の端
+HDR_USED = [8, 10, 39];       // [正本] hardware/wiring/breadboard-rebuild/wiring-table.md の X1〜X3 の Pi の端
 HDR_BLK_WALL = 0.6;           // [選択] 縁と外の壁の厚み
 HDR_BLK_INNER_MIN = 0.4;      // [一般値] 口の穴と pin の逃げのあいだの壁の下限（ノズルの線1本）
 HDR_BLK_SKIRT = 1.7;          // [選択] 縁が樹脂の上の面から下がる長さ
