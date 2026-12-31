@@ -18,7 +18,7 @@
 | HW-TBD-013 | P1 | 軽打／持ち上げしきい値 | サーボ動作を含む取得済みraw sample | 軽打／持ち上げ動作の受け入れ | [#22](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/22) | Joint | 008によりBlocked |
 | HW-TBD-017 | P0 | 通信断の検知方式（heartbeat source、loss timeout） | Protocol合意＋latency測定。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作)、[protocol](../protocol/esp32-pi-protocol.md#57-ping) | サーボの実機動作全般 | [#18][i18]、[#20][i20] | Joint | Open。**loss timeoutの値は7000 ms**（2026-11-21、[#20][i20]）。残り：連続動作時間の上限（`HW-TBD-020`）を7000 msより短く決めること、今のbuildの実機での確認（断と判定しないこと、Piを止めたらloss timeoutで断と判定すること。前のbuildは、Piを止めた後に断と判定した。`EXP-069`） |
 | HW-TBD-018 | P0 | 通信断時のfail-safe sequenceの選択と検証、および**recovery／reconnect動作**（断からの復帰時にサーボ出力を再有効化してよい条件と手順） | 監視下の機械試験（PWM断時の首の挙動、および復帰時の挙動）。正本: [servo-safety-limits](servo-safety-limits.md#通信断時動作) | #20、MVP受け入れ | [#18][i18] | Joint | 010、017、PROTO-TBD-013によりBlocked |
-| HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（項目は正本の節） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電（段階Cのサーボなしの通電を除く） | [#809][i809]、[#20][i20] | Joint | 010、027によりBlocked。製品buildで取る項目の窓と、承認の未決は、正本の同節が持つ |
+| HW-TBD-019 | P0 | 起動時とdriver故障時のサーボ出力状態（項目は正本の節） | 無負荷でのPWM測定＋起動時glitch確認。正本: [servo-safety-limits](servo-safety-limits.md#起動時とdriver故障時の動作) | 初回統合通電（段階Cのサーボなしの通電を除く） | [#809][i809] | Joint | 010、027によりBlocked。製品buildで取る項目の窓と、承認の未決は、正本の同節が持つ |
 | HW-TBD-020 | P1 | 実行時のサーボ安全制御 | 電流測定手段の選定＋温度／電流試験。**正はfield単位**で[下表](#hw-tbd-020のfield単位の正)に定める。要件は[servo-safety-limits](servo-safety-limits.md#拘束stallと過負荷)、link側は[protocol][p13] | 長時間動作とM6耐久試験 | [#18][i18]（連続動作時間、duty、休み、最大変化量）、[#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19)（検知・停止・復帰、fault event）、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)（通信の行） | Joint | 009、全fieldのresolution evidence未記録、およびPROTO-TBD-013／014未解決によりBlocked |
 | HW-TBD-036 | P2 | PiとESP32の間のUARTで、片方だけ電源が入っているときの回り込みについて、採った対策が安全だという根拠と、GNDを共通にしたときのPC–Pi間の電流経路 | 流れ込み電流の許容値を示す一次資料、または実測 | なし（接続は[gpio-assignment.md](gpio-assignment.md)の`信号線をつないでよい条件`に従い、この行では止めない） | [#809][i809] | Joint | 対策は決定済み。中身、決定の記録、限界は、同じ条件の節が持つ。案B（[power-budget.md](power-budget.md)の`ESP32の給電経路`）での再評価（J8の線が抜けた場合の片側給電、4.7 kΩとX3の扱い）が残る。同条件の5との関係と、それまで線をつながないことは、同書の`案Bを採る条件`(e)が持つ |
 | HW-TBD-041 | P1 | **#18 の段3の`範囲と margin`に使う、軸の実移動の上限。**k は回の終わりの軸の角度だけから出し、動いている間の行き過ぎを測っていない（[#18 の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-7702865204)）ため、`D × k` は上限ではない。正本: [servo-safety-limits.md](servo-safety-limits.md)の段3の`範囲と margin` | 軸の実移動の上限を与える方法と、その値の根拠（一次資料または実測）。出所は無い | `動作制限`の表を埋める Pull Request | [#18][i18]（作業リスト4） | Joint | Open |
@@ -150,7 +150,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 不足している情報／判断 | **#514のLEDの回路・表示の実機での成立。**回路・部品・表示の意味と、未了の項目は[回路案](led-514-demo.md)が持つ |
 | 必要な根拠 | (1) 回路案の`未了`の項目。(2) 製品buildで、`happy`受信、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（電源文書の`#514のLEDを追加する場合の差分`）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（電源文書の`電流の測定点と読みの確かさの基準`）。白が暗い場合は駆動回路を見直す |
 | 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。承認は回路案の`判断の出所`が持つ。**色の割当てはAIの選定で、人間の承認はまだ無い** |
-| 対応Issue | [#20][i20]（(2)）、[#809][i809]（(3)） |
+| 対応Issue | [#20][i20]（(1)(2)）、[#809][i809]（(3)） |
 | 状態 | Open。LEDの2枝を足すことは、2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。書き込みと初回通電の承認は、その都度別に取る（[led-514-demo.md](led-514-demo.md)の`段階的な確認`）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
 
 ## 対応Issue列
@@ -185,7 +185,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 1 | 抵抗値と本数の選定 | [gpio-assignment.md](gpio-assignment.md#信号inventory)の`SERVO-PWM`行 | 値・本数と、ESP32のGPIO駆動能力およびservo側入力インピーダンスから導いた根拠 | `4.7 kΩ`×`1本`（2026-08-25）。一般値で始めてよい側に置くことは、2026-08-26に人間が承認した（[出所と範囲][hist]） |
 | 2 | 購入 | [hardware-bom.md](hardware-bom.md)の`RES-PULL-01` | 型番と入手日 | 済み |
 | 3 | 実装 | この表 | 実装日と接続先（`SERVO-PWM`とGNDの間であること） | `R3`。2026-10-31の板の組み直しで、`SERVO-PWM`（GPIO27）とGNDの間に実装した（[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md)） |
-| 4 | reset中の実測 | この表 | 下の測定条件と、測定した電圧値 | **未了。**組み直す前の板では0.00 V（2026-08-29、`DT830B`の20 Vレンジ。servoとservo電源は無し、ENを押し続けてresetに保持）。取り直すかは[#809][i809]で決める（[手順](servo-safety-limits.md#reset中のservo-pwmの読み801)） |
+| 4 | reset中の実測 | この表 | 下の測定条件と、測定した電圧値 | **未了。**組み直す前の板では0.00 V（2026-08-29、`DT830B`の20 Vレンジ。servoとservo電源は無し、ENを押し続けてresetに保持）。取り直すまで満たさない。要らないと決めるには、所有者の承認が要る（[#809][i809]。[手順](servo-safety-limits.md#reset中のservo-pwmの読み801)） |
 
 測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**
 
