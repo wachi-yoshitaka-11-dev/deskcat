@@ -205,6 +205,26 @@ fn a_rejected_hello_does_not_change_which_sid_is_remembered() {
     );
 }
 
+/// 一度確立したsessionは、どの`hello`の後も無くならない。首の動きは確立の後にだけ始まるので、
+/// `servo_fault`を送る時にはsessionが必ずある。
+#[test]
+fn an_established_session_never_disappears() {
+    // 今・直前・初めての`sid`と、同じ・新しい`id`の、4回までの全部の並び。
+    let hellos: Vec<(u32, u32)> = (5..=7).flat_map(|sid| [(sid, 1), (sid, 2)]).collect();
+    let mut sessions = vec![established(5, 1)];
+    for _ in 0..4 {
+        sessions = sessions
+            .iter()
+            .flat_map(|session| hellos.iter().map(move |&hello| (session.clone(), hello)))
+            .map(|(mut session, (sid, id))| {
+                session.handle_hello(sid, id);
+                assert!(session.pi_sid().is_some(), "sid={sid} id={id}");
+                session
+            })
+            .collect();
+    }
+}
+
 #[test]
 fn rejection_codes_are_stale_session_and_invalid_payload() {
     assert_eq!(PiRejection::StaleSession.code(), ErrorCode::StaleSession);

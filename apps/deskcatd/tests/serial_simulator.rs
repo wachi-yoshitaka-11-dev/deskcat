@@ -1018,6 +1018,56 @@ mod logging {
         CAPTURE.with_borrow_mut(std::mem::take)
     }
 
+    /// 断られた`play_motion`は、要求の種類と`id`とcodeをlogに残す。
+    #[test]
+    fn a_rejected_play_motion_is_logged_with_its_code() {
+        use deskcat_core::protocol::{Ack, AckStatus, Envelope, ErrorCode, Frame, Message};
+
+        install();
+        let mut session = connected_session();
+        let mut peer = deskcatd::serial::PeerSession::new();
+        let _ = peer.handle_boot(
+            41_207,
+            deskcat_core::protocol::Boot {
+                firmware: "0.1.0".to_owned(),
+                board: "esp32".to_owned(),
+                reset_reason: "power_on".to_owned(),
+            },
+        );
+        let motion = deskcat_core::protocol::decode_line(
+            r#"{"v":1,"sid":7,"id":1,"ts_ms":0,"type":"play_motion","payload":{"name":"test","speed":0.5,"repeat":1}}"#,
+        )
+        .expect("復元できる")
+        .message;
+        let _ = peer.note_sent(7, motion, 0);
+        let ack = Message::Ack(Ack {
+            reply_sid: session.sid(),
+            reply_to: 7,
+            status: AckStatus::Rejected,
+            code: Some(ErrorCode::HardwareUnavailable),
+            detail: None,
+        });
+        let envelope = Envelope {
+            v: 1,
+            sid: 41_207,
+            id: 2,
+            ts_ms: 1,
+        };
+        let _ = take();
+
+        let _ =
+            deskcatd::serial::handle_frame(&mut session, &mut peer, Frame::new(envelope, ack), 10);
+
+        let lines = take();
+        assert!(
+            lines.iter().any(|l| l.starts_with("WARN")
+                && l.contains("id 7")
+                && l.contains("PlayMotion")
+                && l.contains("HardwareUnavailable")),
+            "{lines:?}"
+        );
+    }
+
     /// 停止した`Session`へは`get_status`を送り直さず、logも出し続けない。
     ///
     /// 予約そのものは残る。

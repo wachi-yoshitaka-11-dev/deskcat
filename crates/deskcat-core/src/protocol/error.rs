@@ -26,12 +26,12 @@ pub enum ErrorCode {
     LineTooLong,
     /// 上限のあるresourceがcommandを受け入れられない。
     Busy,
-    /// 必要なhardwareの準備が未完了。
+    /// 対象hardwareが使えない。条件は仕様の「Error code」が持つ。
     HardwareUnavailable,
     /// duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた
     /// 最大の`id`以下のときに返す（再実行しない）。
     DuplicateExpired,
-    /// servoの秒あたりの受理command数を超過。
+    /// 受ける数の超過。今は返すものが無い。
     RateLimited,
     /// 現在のsessionとして承認されていない`sid`のmessageを受信した。
     StaleSession,

@@ -96,9 +96,7 @@ pub struct Timing {
     /// 同じ種類のeventを抑える間隔（ミリ秒）。直前に受け付けた同じ種類のeventから
     /// この時間が経っていなければ抑える。ちょうど経ったものは受け付ける。
     ///
-    /// **サーボの受理上限の代わりにしない。**単位時間あたりに受理するmotion command数は
-    /// firmwareが強制する（docs/governance/hardware-safety-policy.md の「サーボ」）。値は`HW-TBD-020`で
-    /// 未確定である（docs/hardware/servo-safety-limits.md）。
+    /// **サーボの休みの代わりにしない。**動きの後の休みは、ESP32が強制する（`HW-TBD-020`）。
     pub same_kind_cooldown_ms: u64,
 }
 

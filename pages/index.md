@@ -12,7 +12,7 @@ title: DeskCat 公開ドキュメント
 DeskCatは、ESP32とRaspberry Pi Zero Wで構成する、机上で静かに振る舞う猫型ペットロボットです。
 {: .dc-lead}
 
-> 正確なmodule、GPIO、電源、サーボ制限が確定するまで、未確認値を使った実機駆動は行いません。
+> 実機への通電と駆動は、[Hardware Safety Policy](docs/governance/hardware-safety-policy.md)に従って行います。
 {: .dc-notice}
 
 開発の進行状況は[GitHub Issues](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues)で管理しており、このsiteでは複製しません。

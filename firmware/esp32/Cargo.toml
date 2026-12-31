@@ -19,7 +19,7 @@ harness = false # do not use the built-in cargo test harness -> resolve rust-ana
 # 構成の一覧は`src/main.rs`のmodule doc「buildの構成」節が持つ。
 default = []
 # ACCEL-01／ENV-01のID読み出しだけを試す。
-# LCD関連pinとADXL345の設定には触れない。Pi linkとhealthは維持する。
+# LCDは描かず点けず、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`・`LCD-MISO`をLowに保つ。ADXL345の設定には触れない。Pi linkとhealthは維持する。
 bringup-i2c-15-16 = []
 # BME280 の raw／補償値観測専用。BME280 の ID 一致後だけ forced 測定を書き込む。
 env-sample-16 = []

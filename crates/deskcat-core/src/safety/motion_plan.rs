@@ -28,7 +28,7 @@ pub struct OutputTiming {
 impl OutputTiming {
     /// `points`個の点を動かすときに、点の時間のほかに要る時間（ms）。点ごとの最初の出力までの待ち、動き始めの
     /// 時刻の基準を取る`tick`の分（間隔1つ分で見る）、終わりの[`OutputTiming::settle_ms`]の和。
-    /// **main loopの遅れは含まない**（遅れて収まらなければ、時間の上限が切る）。
+    /// **呼ぶ側の遅れは含まない**（遅れて収まらなければ、時間の上限が切る）。
     #[must_use]
     pub fn overhead_ms(self, points: u64) -> u64 {
         points
@@ -156,8 +156,7 @@ pub fn overshoot(limits: &ServoLimits) -> f32 {
 
 /// 指令1回の変化の**合計**が、`単一commandの最大変化量`の`承認値`以下か。
 ///
-/// `Limiter::step`の同じ名前の制限は1 stepごとなので、指令全体の大きさは止めない。
-/// 上限が1 stepあたりか1 commandあたりかは正本が決めておらず、両方に使うのは実装の選択である。
+/// `Limiter::step`は同じ値を1 stepごとに使うので、指令全体の大きさは止めない。
 /// 測るのは目標までの1区間で、行き過ぎ（[`overshoot`]）も、列の区間を足した長さも含まない。
 /// `target`が有限でなければ通す（`Limiter::admit`が[`Rejection::NonFiniteTarget`]で拒む）。
 ///

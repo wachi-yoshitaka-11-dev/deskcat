@@ -2,8 +2,8 @@
 //!
 //! # 値は未決である（`PROTO-TBD-008`）
 //!
-//! `speed`、`repeat`、および`speed`と`repeat`の上限は、サーボの校正（#18）の後に決まる。
-//! **記憶や推測で置かない。**値は[`MOTION_CONFIG`]の1か所だけに置き、決まるまで`None`とする。
+//! `speed`と`repeat`の上限は、仕様の「`play_motion`」の表が暫定の値を持つ。**ここへは、ESP32が動きを受け始めるときに入れる。**
+//! 値は[`MOTION_CONFIG`]の1か所だけに置き、決まるまで`None`とする。
 //! Piが送るmotion名は`sway`である（[`SWAY_NAME`]）。ESP32が受け付ける名前
 //! （catalog）は仕様の「`play_motion`」と`PROTO-TBD-008`のとおり`TBD`であり、受け付けるまでは届いても拒否される。
 //! **`None`の間は`play_motion`を送らない**（`Daemon`が数えるだけである）。これは`mind.rs`の
@@ -12,21 +12,22 @@
 //! # 範囲
 //!
 //! この変換は、firmwareの検査の**代わりではない**。受理する名前、上限、速度・角度・加速度、
-//! 単位時間あたりの受理数は、ESP32が強制する（仕様の「`play_motion`」）。ここで見るのは、Pi側が
+//! 動きの後の休みは、ESP32が強制する（仕様の「`play_motion`」）。ここで見るのは、Pi側が
 //! 意味の決まっていない値を送らないための前段だけである。
+//!
+//! # 断られたとき
+//!
+//! `stale_session`なら、ほかのcommandと同じくprocessを終える。そのほかは、どのcodeで断られても（`hardware_unavailable`を含む）、
+//! ACKが無くても、processを終えず、送り直さず、次の意図は新しい`id`で送る。1回の断りで以後の首振りをやめない。
+//! 断られたcodeはlogに出る。`tests/daemon.rs`の`play_motion`のtestが固定する。
 //!
 //! # 値を入れる前に
 //!
 //! **[`MOTION_CONFIG`]を`Some`にする前に、次をすべて満たす。**
 //!
-//! - `Daemon`が`play_motion`のACKを扱う経路（拒否の分類、`stale_session`での終了）を足す。
-//!   **今は`play_motion`を追跡しないため、再送もしない。**
-//! - 送った`play_motion`への正常なACKは、今のままでは相関できず`UnmatchedAck`（仕様の「Acknowledgement」の本物の
-//!   不一致）に数えられる。ACKの相関と、counterの分類を直す。
-//! - 特権的な動作（サーボ）を繋ぐ前の条件として、送り手の認証の境界と、繰り返し届くeventの扱いを
-//!   決める（`daemon`のmodule docの「認証の境界」）。
-//! - `same_kind_cooldown_ms`が安全要件の5項目に効くかを、やり直して判定する
-//!   （`domain`の`mind.rs`の`Timing`のdoc）。
+//! - 首振りの長さが決まったら、揺れを無視する時間（`domain`の`companion.rs`の`motion_settle_ms`）を見直す。
+//! - ESP32が動きの後に必ず取る休みの値（`HW-TBD-020`）が決まったら、`same_kind_cooldown_ms`が安全要件の5項目に
+//!   効かないことを確定する（`domain`の`mind.rs`の`Timing`のdoc）。それまでは効く側として扱う。
 
 use crate::domain::MotionIntent;
 use deskcat_core::protocol::{FiniteF32, PlayMotion};

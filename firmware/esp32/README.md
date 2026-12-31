@@ -11,7 +11,7 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 
 - 2回目に、同じdevelopの`deskcatd`とつなぎ、LCDの表情、Pi link（`hello`の確立）、`environment`、撫での反応、叩く反応、task watchdog（登録の後、2回の通電の間に`task_wdt`・`panic`・`brownout`のlogが0件）を確かめた。撫でと叩くの反応は、`deskcatd`の寝る時間帯を試験用の引数でずらして確かめた。
 - **電流・電圧・温度は測っていない。**動いたことは通電の条件の根拠にならず、値は`TBD`のまま残る。
-- **[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の6は行わなかった。**承認はこの2回に限る。条件6の見直しは#903の作業リスト10が持ち、それまでは次の窓にも条件6が当たる。条件1（2本の線に直列の4.7 kΩ）を確かめた記録は、ESP32→Piの線の導通の読みだけで、Pi→ESP32の線には無い。
+- **[gpio-assignment.md](../../docs/hardware/gpio-assignment.md)の`信号線をつないでよい条件`の6は行わなかった。**承認はこの2回に限る。条件1（2本の線に直列の4.7 kΩ）を確かめた記録は、ESP32→Piの線の導通の読みだけで、Pi→ESP32の線には無い。
 
 確かめていないこと、暫定のこと:
 
@@ -57,7 +57,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 | `no-touch-487`（単独） | 製品と同じ。ただしtouchを読まず、首を動かさず、LED（GPIO2・GPIO5）に触れない | 製品と同じ | 製品と同じ | 製品と同じ。`head_touched`は送らない | **不可**（注1） |
 | `no-touch-487,led-no-touch-514` | `no-touch-487`にLEDを戻す | 製品と同じ | 製品と同じ | `no-touch-487`と同じ | **不可**（注1。LEDの2枝が足す電流と熱の余裕は、[led-514-demo.md](../../docs/hardware/led-514-demo.md)の`3V3 pinへ負荷を足す条件`のとおり） |
 | `link-gap-20`（単独、または`no-touch-487`と併用） | 相手と同じ（単独は製品）。UART0に受信の間隔のlogを足すだけ | 同左 | 同左 | 同左 | **不可**（単独は製品と同じ`TBD`。`no-touch-487`付きは注1） |
-| `bringup-i2c-15-16` | 触れない | 書かない | 書かない | 基本 | 単体手順で可 |
+| `bringup-i2c-15-16` | 描かず点けない。`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`・`LCD-MISO`をLowに保つ | 書かない | 書かない | 基本 | 単体手順で可 |
 | `env-sample-16`（単独） | 触れない | 書かない | forced測定を1回 | 基本 | **不可**（新しい書き込みを含む構成の通電手順と承認は未確定） |
 | `env-sample-16-slow`（単独） | 触れない | 書かない | 同上を×16で | 基本 | **不可**（実機未確認） |
 | `env-sample-16-repeat`（単独） | 触れない | 書かない | 同上（×16）を30秒、130 ms周期で繰り返す | 基本 | **不可**（実機未確認） |
@@ -75,7 +75,7 @@ ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 **LCDを点けるbuild（既定・製品、`debug-motion-19`・`link-gap-20`・`no-touch-487`、`bringup-display-13`か`face-21`を含む構成）と`bench-servo-calib-18`は、`TOUCH-CS`（GPIO21）をHighに保つ**（転送の間だけLow）。touchを読むのは、既定・製品と、単独の`debug-motion-19`・`link-gap-20`だけである（ほかは`IdleTouch`）。`touch-sample-14`・`touch-lcd-14`は別の型で読む。
 
-この表に無い組み合わせ（`bringup-led-514`、`debug-motion-19`と`face-21`・`tap-21`・`bringup-display-13`との組み合わせなど）の通電の可否は、この表では決めていない。
+この表に無い組み合わせの通電の可否は、決めていない。
 実機で動かした[当時の記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)は、この表の可否を変えない。
 
 flashと実機の通電は、ESP32 Flash / HIL profileの端末と人間の監視を要する（[Hardware Safety Policy](../../docs/governance/hardware-safety-policy.md)）。

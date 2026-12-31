@@ -48,7 +48,7 @@
 //!
 //! | 試験feature | その試験buildで有効になるもの | 製品buildとの関係 |
 //! |---|---|---|
-//! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDに触れず、ADXL345へ設定を書かない | I2Cだけの単体bring-up |
+//! | `bringup-i2c-15-16` | ACCEL-01／ENV-01のID読み出し。LCDは描かず点けず、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`を出力で、`LCD-MISO`を内部pull-downでLowに保つ（`hold_lcd_lines_low`）。ADXL345へ設定を書かない | I2Cだけの単体bring-up |
 //! | `env-sample-16` | BME280のChip IDが一致した場合だけ補正係数を読み、forced測定を1回行う。raw・補償値・faultはUART0にlog | 単独指定のみ。Pi linkのpayloadは変更しない |
 //! | `env-sample-16-slow` | `env-sample-16`に加え、BME280の温度・気圧・湿度のoversamplingを×16にして変換を遅くする（Bosch §9.1でmax 112.8 ms）。変換の所要時間を`env_conversion`としてlogする | `env-sample-16`を含み、同じく単独指定のみ |
 //! | `env-sample-16-repeat` | `env-sample-16-slow`に加え、×16の変換を最初の変換の開始から30秒、130 ms周期で繰り返し、変換がheartbeatの時刻を何度もまたぐ状態を作る（「遅い変換が上位taskをblockしない」の観察用）。`env_conversion`は毎回`seq`・`started_ms`付きで、`env_raw`・`env_reading`は1回目だけlogする | `env-sample-16-slow`を含み、同じく単独指定のみ |
@@ -76,7 +76,7 @@
 //! 既定buildで`Peripherals::take()`の戻り値から実際にdriverへ渡すのは、I2C関連2本
 //! （`crate::accel`・`crate::env`のmodule doc参照）、Pi link関連（`peripherals.uart1`、GPIO13＝TX、
 //! GPIO14＝RX）、LCD関連6+1本（`crate::display`のmodule doc参照）、`TOUCH-CS`（GPIO21。idleはHigh、touchの転送の間だけLow）である。
-//! LCDに触れない試験buildはLCD関連pinを渡さない。`bench-servo-calib-18` feature付きbuildは`SERVO-PWM`（GPIO27）と
+//! LCDに触れない試験buildはLCD関連pinを渡さない（`bringup-i2c-15-16`は、Lowに保つ4本だけを渡す）。`bench-servo-calib-18` feature付きbuildは`SERVO-PWM`（GPIO27）と
 //! `peripherals.ledc.timer0`／`channel0`を追加で渡し、Pi link関連を渡さない。製品buildと`bringup-led-514` feature付きbuildは
 //! GPIO2とGPIO5を`crate::led`へ渡す。
 //!
@@ -90,7 +90,7 @@
 //! **Task Watchdog Timer の timeout は ESP-IDF の既定値のままである。**`sdkconfig.defaults` が足した watchdog の項目は
 //! `CONFIG_ESP_TASK_WDT_PANIC=y` だけである（
 //! 発火したら警告で止めず panic して reset する）。**全ての build が同じ `sdkconfig` を使うので、この設定は全 build に効く**
-//! （製品 build を含む）。登録するのは idle task（既定。両 core）と、main task である。
+//! （製品 build を含む）。登録するのは idle task（既定。両 core）と、main task と、servo を動かすときの首の thread（`crate::servo_task`）である。
 //! **main task を登録する build は、`bench-servo-calib-18`、`bench-wdt-711`（servo に触れない）、そして製品 build
 //! （`deskcat_product_mode`。既定、`no-touch-487`、`led-no-touch-514`、`link-gap-20`、`debug-motion-19`。servo は駆動しない）である**
 //! （`crate::task_wdt`）。製品 build は、初期化の後・servo の経路を作る前に登録し、
@@ -367,6 +367,8 @@ mod servo;
 #[cfg(feature = "bench-servo-calib-18")]
 mod servo_calib;
 mod servo_path;
+#[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
+mod servo_task;
 mod spi_port;
 mod tap;
 #[cfg(any(
@@ -394,6 +396,11 @@ mod touch;
 mod touch_lcd;
 
 use esp_idf_svc::hal::delay::FreeRtos;
+#[cfg(all(
+    feature = "bringup-i2c-15-16",
+    not(any(feature = "bringup-display-13", feature = "face-21"))
+))]
+use esp_idf_svc::hal::gpio::{Input, Output, PinDriver, Pull};
 use esp_idf_svc::hal::gpio::{InputPin, OutputPin};
 use esp_idf_svc::hal::i2c::{I2cConfig, I2cDriver, I2C0};
 use esp_idf_svc::hal::peripherals::Peripherals;
@@ -454,8 +461,8 @@ use crate::touch::TouchSampler;
 use crate::touch_lcd::TouchLcd;
 #[cfg(deskcat_reads_touch)]
 use deskcat_core::protocol::HeadTouched;
+#[cfg(any(feature = "tap-21", deskcat_product_mode))]
 use deskcat_core::protocol::Message;
-use deskcat_core::safety::Touch;
 
 /// `run_display_bringup`がLCDと同じbusに足すtouchの型。製品buildは撫でを判定し、LCDを描く試験buildは読まない（`crate::touch`）。
 #[cfg(deskcat_reads_touch)]
@@ -633,6 +640,18 @@ fn main() {
         peripherals.pins.gpio27,
     );
 
+    // **ほかの初期化より前に、LCDとつながる4本をLowにする。**dropするとpinが浮くので、`main`が終わらないかぎり持ち続ける。
+    #[cfg(all(
+        feature = "bringup-i2c-15-16",
+        not(any(feature = "bringup-display-13", feature = "face-21"))
+    ))]
+    let lcd_lines = hold_lcd_lines_low(
+        peripherals.pins.gpio18,
+        peripherals.pins.gpio23,
+        peripherals.pins.gpio17,
+        peripherals.pins.gpio19,
+    );
+
     // build identity。profile は `Cargo.toml` の `[profile.dev]`／`[profile.release]` に対応する。
     // **`esp_app_desc!()` は使わない。**`#[no_mangle]`／`#[link_section]` を展開するため
     // `main.rs` 先頭の `forbid(unsafe_code)`（`mem-probe-23` なしの build）に触れる。
@@ -676,6 +695,20 @@ fn main() {
     // **bring-up経路ごとに1 fieldで出す。**行ごと`#[cfg]`で分けると、featureの組み合わせの数
     // だけ同じ行を書くことになる。`cfg!`はcompile時に定数へ畳まれるため、有効でない経路の
     // 文字列が実行時に選ばれることはない。
+    #[cfg(all(
+        feature = "bringup-i2c-15-16",
+        not(any(feature = "bringup-display-13", feature = "face-21"))
+    ))]
+    let lcd_idle_state = if lcd_lines.is_some() {
+        "lines_low"
+    } else {
+        "lines_low_failed"
+    };
+    #[cfg(not(all(
+        feature = "bringup-i2c-15-16",
+        not(any(feature = "bringup-display-13", feature = "face-21"))
+    )))]
+    let lcd_idle_state = "not_driven";
     let display_state = if cfg!(all(
         any(feature = "face-21", deskcat_product_mode),
         feature = "bringup-display-13"
@@ -688,7 +721,7 @@ fn main() {
     } else if cfg!(feature = "touch-lcd-14") {
         "touch_lcd_enabled"
     } else {
-        "not_driven"
+        lcd_idle_state
     };
     #[cfg(deskcat_product_mode)]
     let servo_ready = servo_off.is_some();
@@ -916,13 +949,14 @@ fn main() {
     #[cfg(deskcat_product_mode)]
     let mut product_wdt = task_wdt::ProductWatchdog::register(&mut twdt, peripherals.twdt);
 
-    // servoの経路。製品build以外は持たない。
+    // servoの経路と、それを動かすthread（`crate::servo_task`）。製品build以外は持たない。
     #[cfg(deskcat_product_mode)]
-    let servo = servo_path::product(servo_off, product_wdt.servo_permit());
+    let servo =
+        servo_task::ServoTask::start(servo_off, product_wdt.take_servo_permit(), health.clock());
     #[cfg(not(deskcat_product_mode))]
     let servo = None;
     // Pi→ESP32方向の受信を振り分ける（`crate::pi_link`）。
-    let mut pi_link = PiLink::new(servo, health.uptime_ms());
+    let mut pi_link = PiLink::new(servo);
     // debug consoleの読み取り（`crate::debug_motion`。`debug-motion-19`付きのbuildだけ）。
     #[cfg(feature = "debug-motion-19")]
     let debug_console = debug_motion::DebugConsole::start();
@@ -934,28 +968,11 @@ fn main() {
         #[cfg(deskcat_product_mode)]
         product_wdt.feed();
         let now = health.uptime_ms();
-        // ここで使う接触は、前の周に読んだ値である。touchを読まないbuildと、touchを作れなかったときは「分からない」とし、首を動かさない。
-        #[cfg(deskcat_reads_touch)]
-        let (touch, touch_read_at_ms) = bus_touch
-            .as_ref()
-            .map_or((Touch::Unknown, now), |detector| {
-                (detector.touch(), detector.last_read_at_ms())
-            });
-        #[cfg(not(deskcat_reads_touch))]
-        let (touch, touch_read_at_ms) = (Touch::Unknown, now);
-        let servo_fault = pi_link.check_link(now, touch, touch_read_at_ms);
-        // 制御周期の期限が来たときだけ`tick`する。`LimitedServo`が無い間は何もしない（`PiLink::tick_servo`）。
-        pi_link.tick_servo(now);
-        // 知らせは`tick_servo`の後に送る。送信は送信bufferが空くまで待つので、先に送ると、この周に期限が来ている`stop`の試し直しが遅れる
-        // （期限がまだの周では、送信が待った分だけ遅れうる）。
-        // 首が動き始めるにはPi sessionが要り、一度確立したsessionは消えないので、知らせがあるときsessionは必ずある。
-        if let Some(fault) = servo_fault {
-            pi_link::send_event(
-                Message::ServoFault(fault),
-                &mut boot_session,
-                &health,
-                &mut uart,
-            );
+        // 首のthreadで起きたことをlogへ出し、時間の上限に達していればPiへ知らせる。止める処理は済んでいる。
+        // 首が動き始めるにはPi sessionが要り、一度確立したsessionは消えないので、知らせがあるときsessionは必ずある
+        // （入れ替わっていれば、前のsessionの動きの知らせも、今のsessionへ送る）。
+        for fault in pi_link.take_servo_faults() {
+            pi_link::send_event(fault, &mut boot_session, &health, &mut uart);
         }
         // debug consoleの行を、Pi由来と同じ`MotionDispatch`へ渡す（`PiLink::on_debug_line`）。
         // 入力が続いても、1周の件数を限って餌付けへ戻る。残りはqueueに残る。
@@ -1099,9 +1116,10 @@ fn main() {
         // 製品buildでtouchを1 sample読み、撫でと判定して送ってよいときだけ`head_touched`を送る（`crate::touch::StrokeDetector`）。
         #[cfg(deskcat_reads_touch)]
         if let Some(detector) = bus_touch.as_mut() {
-            if let Some(duration_ms) =
-                detector.poll(health.uptime_ms(), pi_link.session_established())
-            {
+            let stroke = detector.poll(health.uptime_ms(), pi_link.session_established());
+            // 送信を待つ前に、首のthreadへ伝える。
+            pi_link.note_touch(detector.touch(), detector.last_read_at_ms());
+            if let Some(duration_ms) = stroke {
                 pi_link::send_event(
                     Message::HeadTouched(HeadTouched { duration_ms }),
                     &mut boot_session,
@@ -1109,7 +1127,6 @@ fn main() {
                     &mut uart,
                 );
             }
-            pi_link.note_touch(detector.touch(), detector.last_read_at_ms());
         }
 
         // 製品buildで`ENV-01`の測定を1段進め、sessionが確立していれば、測れた`environment`を送る（`crate::env_report`）。
@@ -1158,15 +1175,9 @@ fn main() {
         }
 
         // 期限を積み直した後の時刻で残りを測る。log の所要時間を待ち時間から差し引く。
+        // 期限を足す所が1つも無い試験buildがある。
+        #[allow(unused_mut)]
         let mut until = next_heartbeat.min(next_snapshot);
-        // `tick`の期限（制御周期）。待ちはこの下のUART read timeoutで行い、blockingしない。
-        if let Some(deadline) = pi_link.next_servo_deadline_ms() {
-            until = until.min(deadline);
-        }
-        // Piからの受信が途切れたと判定する時刻。
-        if let Some(deadline) = pi_link.next_link_deadline_ms() {
-            until = until.min(deadline);
-        }
         #[cfg(feature = "bringup-display-13")]
         if let Some(bringup) = &display {
             until = until.min(bringup.next_deadline_ms(health.uptime_ms()));
@@ -1393,6 +1404,61 @@ const SID_NVS_NAMESPACE: &str = "pi_session";
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 const SID_NVS_KEY_NEXT: &str = "next_sid";
 
+/// [`hold_lcd_lines_low`]が持ち続けるpin。前は`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`、後ろは`LCD-MISO`。
+#[cfg(all(
+    feature = "bringup-i2c-15-16",
+    not(any(feature = "bringup-display-13", feature = "face-21"))
+))]
+type HeldLcdLines = ([PinDriver<'static, Output>; 3], PinDriver<'static, Input>);
+
+/// LCDを使わない`bringup-i2c-15-16`のbuildで、`LCD-SCLK`・`LCD-MOSI`・`LCD-DC`・`LCD-MISO`をLowに保つ。
+///
+/// この4本は外部pullが無く、ESP32もreset後は出力せず内部pullも持たない。何もしないと、LCDを挿したままの構成で、
+/// 前の3本では`ILI9341`と`XPT2046`の入力が、`LCD-MISO`ではESP32の入力が浮く。
+///
+/// **`LCD-MISO`は出力にせず、入力と内部pull-downにする。**`ILI9341`と`XPT2046`が出力しうる線なので、出力にするとぶつかりうる。
+/// GPIO19は内部pull-downを持つ（ESP32 Series Datasheet v5.3。持たないのはGPIO34〜39で、`RPD`はtyp 45 kΩ）。
+///
+/// `LCD-CS`・`LCD-RST`・`TOUCH-CS`・`LCD-BL`は外部pullが決めるので触れない。
+/// `bringup-display-13`か`face-21`と併せたbuildは、LCDのdriverが4本を使うのでこの関数を持たない。
+///
+/// **resetからこの関数までは浮いている。**ROMと2nd-stage bootloaderとESP-IDFの起動の間であり、
+/// ここでは縮められない。終わりの時刻は`lcd_lines_low`の行のlogの時刻で読む。
+///
+/// 失敗しても止めず、`None`を返して起動のlogに`display=lines_low_failed`を出す。そのとき4本は浮いたままである。
+#[cfg(all(
+    feature = "bringup-i2c-15-16",
+    not(any(feature = "bringup-display-13", feature = "face-21"))
+))]
+fn hold_lcd_lines_low(
+    sclk: impl OutputPin + 'static,
+    mosi: impl OutputPin + 'static,
+    dc: impl OutputPin + 'static,
+    miso: impl InputPin + 'static,
+) -> Option<HeldLcdLines> {
+    let hold = || -> Result<HeldLcdLines, esp_idf_svc::sys::EspError> {
+        let mut lines = [
+            PinDriver::output(sclk)?,
+            PinDriver::output(mosi)?,
+            PinDriver::output(dc)?,
+        ];
+        for line in &mut lines {
+            line.set_low()?;
+        }
+        Ok((lines, PinDriver::input(miso, Pull::Down)?))
+    };
+    match hold() {
+        Ok(lines) => {
+            log::info!("lcd_lines_low sclk=18 mosi=23 dc=17 miso=19_pull_down");
+            Some(lines)
+        }
+        Err(err) => {
+            log::error!("lcd_lines_low_error err={err}");
+            None
+        }
+    }
+}
+
 /// 起動のたびに新しい`sid`を選ぶ（`PROTO-TBD-011`のうち`sid`の生成方法に
 /// 当たる部分。仕様の「Session IDが必要な理由」参照。生成方法は確定するが、衝突許容確率は未確定のまま
 /// 残る。下の「衝突許容確率」節参照）。
@@ -1531,7 +1597,7 @@ fn service_bringup_step(health: &mut Health, step: &str) {
 ///
 /// **製品buildと、`bringup-display-13`か`face-21`の試験buildだけがこの関数を持つ。**
 /// LCDを持たない試験buildはこの関数をcompileせず、`main()`から呼ばない。
-/// そのbuildは`LCD-BL`（GPIO4）を含むLCD関連pinへ触れない。
+/// そのbuildは`LCD-BL`（GPIO4）を含むLCD関連pinへ触れない（`bringup-i2c-15-16`がLowに保つ4本を除く。[`hold_lcd_lines_low`]）。
 #[cfg(any(
     feature = "bringup-display-13",
     any(feature = "face-21", deskcat_product_mode)

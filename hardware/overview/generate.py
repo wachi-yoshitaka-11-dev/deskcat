@@ -34,8 +34,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCHEMATIC = HERE.parent / "deskcat.kicad_sch"
 NETLIST = HERE / "deskcat-netlist.xml"
-SCHEMATIC_SHA256 = "0f556716542264335b4d069eea8c59c1e96aa6580ff0d9446fc4cc1a0a3d325d"
-NETLIST_SHA256 = "e4c609e472e0514fdeedec3da52fcc80de61b9e5c56754c15250790604ba9616"
+SCHEMATIC_SHA256 = "cd585dcc9bb6ab0fbd8c01ff6238bdae4fe8a4fb5f4ec8a6b3ee57d581e87513"
+NETLIST_SHA256 = "89d5560a3d11b9718ec9a3e24ff96fc4fbe523047e285eead82a94d3a711463f"
 
 # ---------------------------------------------------------------- まとまり（ブロック）
 
@@ -267,7 +267,7 @@ def render_svg(wires):
     notes = [("#444", wrap_note("細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md。赤の破線＝TBD。"
                                 "描かない物：#18 の試験だけの物（端子台S、PSU、試験用の負荷、試験用の shunt。PROTO-02 の R20 とは別）。"))]
     notes += [("#c00", wrap_note(f"{tid}: {what}")) for tid, _a, _b, what in TBD]
-    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す（HW-TBD-038 は解決済み）。"))]
+    notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す。"))]
     n_lines = sum(len(ls) for _c, ls in notes)
     OX, OY, W, H = 200, 20, 1220, LEGEND_Y + 14 * n_lines + 10
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="sans-serif">',
@@ -275,7 +275,7 @@ def render_svg(wires):
          '<text x="16" y="22" font-size="15" font-weight="bold">DeskCat 全体の配線（最終形のつながり。#512）</text>',
          '<text x="16" y="40" font-size="11" fill="#444">位置は胴の中の位置関係（上＝後ろ、下＝前、左＝左の壁。enclosure-and-neck.md の物理的な完成形）だけを表し、寸法は表さない。'
          '線は netlist から生成。電源の基板は未実装の計画（#405）。</text>',
-         '<text x="16" y="56" font-size="11" fill="#c00">矩形の並びは #829 の版9 の前の置き方のまま。置き場所は「まとまりと置き場所」の表の文を正とする。</text>']
+         '<text x="16" y="56" font-size="11" fill="#c00">矩形の並びは今の置き場所と違う。置き場所は「まとまりと置き場所」の表の文を正とする。</text>']
 
     def P(x, y):
         return x + OX, y + OY + 40

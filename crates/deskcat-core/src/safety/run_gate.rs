@@ -10,11 +10,11 @@
 //!
 //! # 上限が効かない場合と、遅れ
 //!
-//! - **main loopが固まると、この上限は効かない。**[`RunGate::poll`]が呼ばれないためである。task watchdogのresetは
+//! - **[`RunGate::poll`]を呼ぶ側（firmwareの首のthread）が固まると、この上限は効かない。**task watchdogのresetは
 //!   実測で約5秒後だが、**resetの後に出力が止まるかは確かめていない**（firmwareの`servo.rs`のmodule doc）。次の起動でservoの
 //!   初期化がdutyを0にするまで続くと見込む。起動の途中で止まったときや、watchdogの登録が途中で外れたときは、
 //!   人が電源を切るまで続きうる（登録できなければ、firmwareはservoの経路を作らない）。
-//! - 切れるのは、上限に達した後の最初の[`RunGate::poll`]である。main loopの1周と、出力を止める呼び出しの
+//! - 切れるのは、上限に達した後の最初の[`RunGate::poll`]である。呼ぶ間隔と、出力を止める呼び出しの
 //!   待ち（firmwareの`servo.rs`のmodule doc）の分だけ、上限より長くなる。値を決めるときに見込む。
 //! - **止めるのはpulseだけである。**pulseを止めても、servoが駆動を止める保証は無い（firmwareの`Sg90::stop`のdoc）。
 //!
@@ -86,7 +86,7 @@ impl RunGate {
         }
     }
 
-    /// main loopの1周ごとに呼ぶ。動いていて上限に達したら`true`を返す（呼び出し側が出力を止める）。
+    /// 制御周期ごとに呼ぶ。動いていて上限に達したら`true`を返す（呼び出し側が出力を止める）。
     ///
     /// 時刻が戻ったら、動いている間は達したとみなし、休みの間は数え直す。
     pub fn poll(&mut self, now_ms: u64) -> bool {

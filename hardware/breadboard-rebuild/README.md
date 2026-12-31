@@ -42,7 +42,7 @@ ESP32 の pin の並びと信号の値は [gpio-assignment.md](../../docs/hardwa
 | EIC-3901 の行・列（30行、6×2列、電源1組） | [秋月 112366](https://akizukidenshi.com/catalog/g/g112366/)（2026-10-23取得）。電源列は各6穴×4組（1〜6・9〜14・17〜22・25〜30 列）、L 行側が −、外側が ＋、赤の列は14と17の間を赤い部品でつなぐ（写真の読み。商品ページの「5×4」とは違う） |
 | BB-601（17行、5×2列、45×34.5 mm） | [秋月 105155](https://akizukidenshi.com/catalog/g/g105155/)（白の品。2026-10-23取得）。手持ちはスケルトンの品で、同じ型番として扱った |
 | `ACCEL-01` の上段の列（CS が INT1 の上、VDD が SDA の上）と2列の間隔（6穴分） | 現物の印字と計測（2026-10-31）。メーカーの資料には無い |
-| サーボ信号の直列 330 Ω（R6） | [EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)。値を [#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19) の作業リスト 1-2 で決めるまで外さない |
+| サーボ信号の直列 330 Ω（R6） | [EXP-028](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-028-sg90の初回のサーボ動作の試み測定用buildジャンパー線の接続2回試みた)。値を [#19](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19) の作業リスト 1-2 で決めるまで外さない（試しはサーボの文書） |
 
 ## 残った `TBD`
 

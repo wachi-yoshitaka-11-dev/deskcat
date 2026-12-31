@@ -22,7 +22,7 @@ ESP32が両LEDを駆動する。判定の細目は`firmware/esp32/src/led.rs`の
 
 | LED | デモで表示する状態 |
 |---|---|
-| 白 `LED-COMM-01` | Piとの通信が未成立・喪失なら1秒周期で点滅（0.5秒ずつ）。通信が継続して成立すれば点灯。成立・喪失を決めるheartbeat／timeoutは[PROTO-TBD-010](../protocol/esp32-pi-protocol.md)と[HW-TBD-017](tbd-register.md)に依存する |
+| 白 `LED-COMM-01` | Piとの通信が未成立・喪失なら1秒周期で点滅（0.5秒ずつ）。通信が継続して成立すれば点灯。成立・喪失を決めるheartbeat／timeoutは[仕様](../protocol/esp32-pi-protocol.md#57-ping)と[HW-TBD-017](tbd-register.md)に依存する |
 | 赤 `LED-REACT-01` | Piが撫でられた反応として`happy`を指示し、ESP32が受理したら1秒点灯する（一般値）。通常時は消灯。拒否された`happy`では点かない |
 
 白の点滅は「通信の成立と継続を確認できていない」の表示であり、点灯が無いことを通信の異常と読まない。ESP32の電源断は消灯にしか見えないので、白の消灯を「通信正常」と読まない。

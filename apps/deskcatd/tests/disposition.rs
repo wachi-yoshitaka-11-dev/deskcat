@@ -8,8 +8,8 @@ use deskcat_core::protocol::ErrorCode;
 use deskcatd::disposition::{Answer, Disposition, Request, disposition};
 
 use Disposition::{
-    AskAgain, ExitFatal, ExitStale, NextInterval, Proceed, RestartCollision, RetryHelloSameId,
-    RetryLater, StopSending,
+    AskAgain, ExitFatal, ExitStale, NextInterval, NoResend, Proceed, RestartCollision,
+    RetryHelloSameId, RetryLater, StopSending,
 };
 
 /// 表の「応答なし」と「ok」の列。
@@ -20,6 +20,7 @@ fn ok_and_no_response_cells() {
         Request::GetStatus,
         Request::SetExpression,
         Request::Ping,
+        Request::PlayMotion,
     ] {
         assert_eq!(disposition(request, Answer::Ok), Proceed, "{request:?}");
     }
@@ -36,6 +37,10 @@ fn ok_and_no_response_cells() {
         RetryLater
     );
     assert_eq!(disposition(Request::Ping, Answer::NoResponse), NextInterval);
+    assert_eq!(
+        disposition(Request::PlayMotion, Answer::NoResponse),
+        NoResend
+    );
 }
 
 /// `hello`の11 codeを1つずつ。
@@ -114,6 +119,15 @@ fn every_code_for_every_request_has_the_documented_disposition() {
             },
             "ping × {code:?}"
         );
+        assert_eq!(
+            disposition(Request::PlayMotion, rejected),
+            if code == ErrorCode::StaleSession {
+                ExitStale
+            } else {
+                NoResend
+            },
+            "play_motion × {code:?}"
+        );
     }
 }
 
@@ -125,6 +139,7 @@ fn a_rejection_without_a_code_falls_to_the_safe_side() {
     assert_eq!(disposition(Request::GetStatus, rejected), ExitFatal);
     assert_eq!(disposition(Request::SetExpression, rejected), StopSending);
     assert_eq!(disposition(Request::Ping, rejected), NextInterval);
+    assert_eq!(disposition(Request::PlayMotion, rejected), NoResend);
 }
 
 /// `ExitStale`を返すのは、通常commandの`stale_session`だけである（`hello`は返さない）。
@@ -139,5 +154,9 @@ fn only_stale_session_on_a_command_resumes() {
             code == ErrorCode::StaleSession
         );
         assert_eq!(resumes(Request::Ping), code == ErrorCode::StaleSession);
+        assert_eq!(
+            resumes(Request::PlayMotion),
+            code == ErrorCode::StaleSession
+        );
     }
 }

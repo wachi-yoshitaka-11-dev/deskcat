@@ -39,7 +39,7 @@
 | B3（BB-601。`ENV-01`・`ACCEL-01`） | 床の真ん中の後ろ。`ENV-01` は板の左の縁の外へ出て、左の壁の下の吸う穴の横に来る（Pi の熱から離し、吸う穴の近くに置くため） | 同上。取り付けた後に揺れと叩くの検出の軸と設定（`deskcat_core::sensor::tap::shake::SHAKE` と、`TAP_AXES` などの叩く検出の設定）を取り直すまで、製品 build の揺れと叩くの検出は使えない |
 | 端子台S（#18 の試験の間だけ） | `TBD`（#18 の段3 の後、筐体に入れる前に決める） | 床の L 字の縁（大きさは現物に合わせる）。完成形の servo の枝の終端は power-budget.md のとおり電源の基板の上の端子台 |
 | Pi Zero W | 右の後ろの床に、長い辺を前後にして寝かせる。ピンは上 | 床の柱にねじで留める |
-| 電源の基板（`PROTO-02`） | 右の壁の内側の前寄りに、[plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md) の図から 180 度回して立てる（列1が後ろ、行1が上） | 右の壁に刷った柱4本に、四隅の取付穴からねじで留める。ねじと、溝で支えないことは plan.md の A14 |
+| 電源の基板（`PROTO-02`） | 右の壁の内側の前寄りに、[plan.md](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/universal-board/plan.md) の図の向きのまま立てる（列1が後ろ、行1が上） | 右の壁に刷った柱4本に、四隅の取付穴からねじで留める。ねじと、溝で支えないことは plan.md の A14 |
 
 胴の中の物を留めるのに、テープは使わない。通気の穴の位置と空気の流れは params.scad の通気の節が持つ。
 

@@ -18,8 +18,8 @@
 //! **`単一commandの最大変化量`は、この保証に入れていない。**`Limiter::step`がそれで制限するのは、
 //! 加速度のclampより前の要求値だけであり、測った間隔が制御周期の許容幅の中で揺れると、1 stepの
 //! 移動量はそれを超えうる（`deskcat_core::safety`のdocが保つと書くのも位置・速度・加速度の3つである）。
-//! 1 stepあたりか1 commandあたりかも、正本がまだ決めていない。製品の経路の`ServoRunner`は、同じ値で
-//! 指令1回の変化も拒む（[#19の残件](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5892732352)）。
+//! 正本の意味は1回の指令の中の幅で、製品の経路では`ServoRunner`が拒む。その幅に合わせた値では1 stepの制限はほとんど働かず、
+//! 1 stepの動きを抑えるのは速度と加速度の上限である。
 //!
 //! **この保証はcodeを読んで立てたものである。**`LimitedServo`、dutyの量子化、latchを実行して
 //! 確かめた試験は、hostにもtargetにも無い（testがあるのは`deskcat_core::safety`の`Limiter`だけである）。
@@ -137,9 +137,8 @@
 //!   窓の許容が広い分、境界への接近の見積もりが保守的になること（違反ではなく遅さ）
 //! - **上限の判定は`Limiter`の内部状態（`Setpoint::velocity`）で数える。**出力した位置の差分から求めると、f32の
 //!   分解能（100付近で約7.6e-6）の丸めで、公称の周期でも50.011のような値が出る
-//! - **Nの下限。**N ≥ 1はこのmoduleがcompile時に検査する。`N × 制御周期 ≥ PWMの周期 × 2`は、
-//!   [`crate::config::decimation_meets_pwm_floor`]を使って**校正build（`servo_calib`）だけ**がcompile時に検査する
-//!   （製品の制御周期はまだ無い。#19の後続が自分で検査する）。**必要条件であり、十分条件ではない。**実際の更新の遅れ（約40.1〜40.2 ms）を
+//! - **Nの下限。**N ≥ 1と、製品の`N × 制御周期 ≥ PWMの周期 × 2`は、このmoduleがcompile時に検査する（校正buildの制御周期は`servo_calib`が同じ関数で検査する）。
+//!   **必要条件であり、十分条件ではない。**実際の更新の遅れ（約40.1〜40.2 ms）を
 //!   超えるかは、PWMの周期がLEDCのtimer分周の丸めで決まる（約20.06〜20.12 ms）ことと、「2回目の周期の頭」で落ちる理由が
 //!   TRMで未確認なことから、compile時には検査できない。**出力した`tick`の時間をlogに残して確かめる**
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
@@ -486,6 +485,19 @@ const NEW_DECIMATOR: OutputDecimator =
         Some(decimator) => decimator,
         None => panic!("SERVO_OUTPUT_DECIMATION_TICKSは1以上にする"),
     };
+
+// 製品の制御周期が短すぎればcompileを止める。値が`None`の間は通す（出力が始まらない）。
+const _: () = assert!(
+    match crate::servo_path::CONTROL_PERIOD_NOMINAL_MS {
+        Some(period_ms) => crate::config::decimation_meets_pwm_floor(
+            crate::config::SERVO_OUTPUT_DECIMATION_TICKS,
+            period_ms,
+            crate::config::SERVO_PWM_FREQUENCY_HZ
+        ),
+        None => true,
+    },
+    "SERVO_OUTPUT_DECIMATION_TICKS × 製品の制御周期がPWMの周期の2倍に満たない"
+);
 
 /// 制限がservoの角度規約とdutyの刻みに収まるかを確かめ、速度0の`Limiter`と、
 /// 承認値の位置範囲をdutyの内側へ丸めた範囲を作る。

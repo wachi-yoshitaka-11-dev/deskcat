@@ -105,7 +105,8 @@ pub mod limits;
 pub mod link;
 pub mod motion_plan;
 pub mod run_gate;
-pub mod schedule;
+pub mod servo_control;
+pub mod servo_mailbox;
 pub mod servo_runner;
 pub mod sink;
 
@@ -128,7 +129,11 @@ pub use link::{
 };
 pub use motion_plan::{MotionPlan, OutputTiming, Waypoint, check_command_delta, overshoot};
 pub use run_gate::{RunGate, RunLimits};
-pub use schedule::TickSchedule;
+pub use servo_control::{
+    HeldEvent, LinkLost, ServoControl, ServoCounts, ServoReport, SessionChange, ShareMailbox,
+    TickFailed,
+};
+pub use servo_mailbox::{ServoCommand, ServoMailbox, ServoStatus, Ticket, wait_for};
 pub use servo_runner::{Ended, HoldLimits, RunEnd, ServoPort, ServoRunner, Touch};
 pub use sink::{
     Drive, DriveOutcome, LimiterSink, MotionSink, PiMotion, PlanRequest, PlayLimits, StopLatch,
