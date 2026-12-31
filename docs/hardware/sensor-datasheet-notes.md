@@ -20,7 +20,7 @@ controllerは`ILI9341 Datasheet V1.11`（[Adafruitのmirror](https://cdn-shop.ad
 | 供給電圧 | VCC 3.3–5 V |
 | Logic電圧 | **3.3 V TTL**。5 V給電時の出力levelがメーカー資料で不明なため3.3 V給電とする |
 | Data／command動作 | `DC/RS` pin。**`low`＝command、`high`＝data**（ILI9341の資料）。**MSP2807のメーカーdatasheetは逆に記載しているが、採らない。**実機では色が正しく表示された（`EXP-018`。`DC/RS`の向きだけを単独で確かめた記録ではない） |
-| Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは制御信号線であり、電源ラインではない（下の9pinの表の8番）。**公開の回路図が現物と同じ版かは未確定で（`power-budget.md`）、moduleの電流は未公開**（`msp2807.pdf`の`Power Consumption`欄は`TBD`）。**2026-09-05の非通電導通測定：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`、1本が`GND`と導通し、残る1本を消去法で出力とした。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、確定できない**（`R5`〔6.8Ω〕は両側と非導通と読めたが信頼性が低く、`Q1`〔SOT-23、刻印`J3Y`〕はこの方法で判定できない）。**LED個数と電流経路は、カプトンテープに隠れて未確認のまま**（分解を要するため確認しない）。配線規則は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
+| Backlight回路／電流／polarity | **highで点灯**（datasheet記載）。`LED` pinは制御信号線であり、電源ラインではない（下の9pinの表の8番）。**公開の回路図が現物と同じ版かは未確定で（`power-budget.md`）、moduleの電流は未公開**（`msp2807.pdf`の`Power Consumption`欄は`TBD`）。**2026-09-05の非通電導通測定（[記録][rec]）：**`LED` pinは、`VCC` pinとも`U1`（3.3V LDO）の3本の足とも導通しない（オーバーレンジ）。`U1`の足は、1本が`VCC`、1本が`GND`と導通し、残る1本を消去法で出力とした。**LEDへ電力を供給するライン（`R5`の先）が`VCC`側か`U1`出力側かは、確定できない**（`R5`〔6.8Ω〕は両側と非導通と読めたが信頼性が低く、`Q1`〔SOT-23、刻印`J3Y`〕はこの方法で判定できない）。**LED個数と電流経路は、カプトンテープに隠れて未確認のまま**（分解を要するため確認しない）。配線規則は[power-budget.md](power-budget.md)、接続可否は[HW-TBD-024](tbd-register.md#hw-tbd-024)が持つ |
 
 touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_CLK`、11=`T_CS`（low有効）、12=`T_DIN`（input）、13=`T_DO`（output）、14=`T_IRQ`（touch検出時low）。
 
@@ -135,7 +135,7 @@ touch用の5pin（`msp2807.pdf`。1〜9番は下の表と同じ並び）: 10=`T_
 | `J2` | SCLへmodule上の4.7 kΩ（`R2`）のpull-upが付く | **開放のまま** |
 | `J3` | `CSB`(pin3)が`VDD`(pin1)へ繋がる（I2C時にはんだでジャンパする） | **はんだ付け済み**（下の節） |
 
-**はんだ付けの前の実測（2026-08-22、`MEAS-03`）：**モジュール単体、電源を接続しない状態で、pin間の抵抗を測った（`Ω`の`20k`レンジ、最小単位10 Ω）。
+**はんだ付けの前の実測（2026-08-22、`MEAS-03`、[記録][rec]）：**モジュール単体、電源を接続しない状態で、pin間の抵抗を測った（`Ω`の`20k`レンジ、最小単位10 Ω）。
 `VDD`↔`SDI`（`J1`）、`VDD`↔`SCK`（`J2`）、`VDD`↔`CSB`（`J3`）、`VDD`↔`GND`、`SDO`↔`VDD`、`SDO`↔`GND`は、すべて開放だった。開放か導通かの判定であり、`4.7 kΩ`の実測値は得ていない。
 
 #### J3をはんだ付けした（2026-09-07）
@@ -169,4 +169,5 @@ datasheetの指定だけを持つ。外付けが要るかの判断は、[power-b
 
 [ae]: https://akizukidenshi.com/goodsaffix/AE-BME280_manu_v1.1.pdf
 [log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
+[rec]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/59283d8a09606a87664814f334f9cc5a7ba4c280/docs/hardware/sensor-datasheet-notes.md
 [msp]: https://akizukidenshi.com/goodsaffix/msp2807.pdf

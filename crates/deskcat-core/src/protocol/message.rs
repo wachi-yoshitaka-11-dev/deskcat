@@ -11,7 +11,6 @@
 //! 受理する名前は、firmwareのmotion catalogが持つ方針である。motion名をこのmoduleに書くと
 //! `PROTO-TBD-008`を先取りするためである。`speed`と`repeat`の上限値も、ここでは決めない。
 //! 型の幅が縛るだけである。firmwareの`pi_link.rs`は`crate::safety::admit_pi`を通し、名前は`MotionDispatch`が、上限は`PlayLimits`が判定する。
-//! **製品buildはcatalogが空で、servoの経路も無いので、どの`play_motion`も拒否する。**
 //! `speed`／`repeat`の上限は、暫定の値をfirmwareの`servo_path.rs`が持つ。
 //! 上限値は、決める前に、安全要件の5項目に効くかを`docs/governance/hardware-safety-policy.md`で
 //! 判定する。上限が決まる前にmotionを受理しない（仕様の「`play_motion`」の有効化の条件）。

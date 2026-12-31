@@ -5,8 +5,7 @@
 そこから生成し、手で直さない。`hardware/wiring/breadboard-rebuild/generate.py` と同じ作りである。
 
 描くもの: PSU の出力端子 → 新しい線 → 端子台 A・B・S の6穴（各穴の2本）→ MF-R135 → シャント →
-jumper wire → 窓の (D) の負荷（両端メスの jumper wire 2本と MEAS-01 の予備）／段1の servo の
-plug、X4・X5 の行き先。
+jumper wire → 段1の servo の plug、X4・X5 の行き先。
 描かないもの: MEAS-02（Arduino）の線。測定のためだけの一時配線である（hardware/README.md の規則）。
 
 生成の前に、次を機械で確かめる（崩れると生成せずに止まる）。
@@ -64,23 +63,16 @@ LINKS = [
     ("L4", "赤い線 W+", "赤い線 W+（B1側）", "赤い線 W+（S＋側）", "赤", "B1 の穴と S＋の穴の間"),
     ("L5", "黒い線 W−", "黒い線 W−（S−側）", "黒い線 W−（A黒側）", "黒", "S−の穴と A黒の穴の間"),
     ("L6", "シャント（`MEAS-01`）", "シャントの足2", "シャントの足1", "—", "B2 の穴と S−の穴の間"),
-    ("L7", "赤の jumper wire（両端オス）", "赤の jumper wire の針（S＋側）", "赤の jumper wire の針（負荷側）", "赤", "(D) では両端メスの jumper wire（赤側）へ、段1では servo の plug の赤へ"),
-    ("L8", "茶の jumper wire（両端オス）", "茶の jumper wire の針（B2側）", "茶の jumper wire の針（負荷側）", "茶", "(D) では両端メスの jumper wire（茶側）へ、段1では servo の plug の茶へ"),
+    ("L7", "赤の jumper wire（両端オス）", "赤の jumper wire の針（S＋側）", "赤の jumper wire の針（負荷側）", "赤", "段1では servo の plug の赤へ"),
+    ("L8", "茶の jumper wire（両端オス）", "茶の jumper wire の針（B2側）", "茶の jumper wire の針（負荷側）", "茶", "段1では servo の plug の茶へ"),
 ]
 
 # 線の針のように、1つの導体が両端で同じ節点にあるもの（線の中は導通する）は、
 # 端1と端2が同じ節点でなければならない。部品（MF-R135・シャント）は節点をまたぐ。
 THROUGH = {"L1", "L2", "L4", "L5", "L7", "L8"}
 
-# 窓の (D) の負荷と、段1の servo の plug（どちらも N2 と N3 の間に入る）
+# 段1の servo の plug（N2 と N3 の間に入る）
 LOAD_STEPS = [
-    ("窓の (D)", [
-        "赤い jumper wire の針（負荷側、N2）",
-        "両端メスの jumper wire（赤側）",
-        "`MEAS-01` の予備（セメント抵抗。赤側の足 → 茶側の足）",
-        "両端メスの jumper wire（茶側）",
-        "茶の jumper wire の針（負荷側、N3）",
-    ]),
     ("段1", [
         "赤の jumper wire の針（負荷側、N2）",
         "servo の plug の赤",
@@ -91,7 +83,7 @@ LOAD_STEPS = [
 ]
 
 # プローブを当てる点（`DT830B` のプローブが届く金属だけ）。PSU の＋から−への順に並べる。
-# 穴の中の導体（線の導体、jumper wire の針、メス側の接点）には届かない。
+# 穴の中の導体（線の導体、jumper wire の針）には届かない。
 PROBES = [
     ("P1", "PSU の＋の端子の金属", "N1"),
     ("P2", "A赤の端子の金属", "N1"),
@@ -99,8 +91,6 @@ PROBES = [
     ("P4", "MF-R135 の足2", "N2"),
     ("P5", "B穴1の端子の金属", "N2"),
     ("P6", "S＋の端子の金属", "N2"),
-    ("P7", "抵抗（`MEAS-01` の予備）の赤側の足", "N2"),
-    ("P8", "抵抗（`MEAS-01` の予備）の茶側の足", "N3"),
     ("P9", "B穴2の端子の金属", "N3"),
     ("P10", "シャントの足2", "N3"),
     ("P11", "シャントの足1", "N4"),
@@ -111,8 +101,8 @@ PROBES = [
 
 # ESP32 から出る2本（`hardware/wiring/breadboard-rebuild/wiring-table.md` の X4・X5）
 ESP_LINES = [
-    ("X4", "B1 D7", "servo の plug の黄（窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ）", "SERVO_SIG", "黄"),
-    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節9）", "GND", "黒"),
+    ("X4", "B1 D7", "servo の plug の黄", "SERVO_SIG", "黄"),
+    ("X5", "B1 −30", "クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。servo をつなぐ段でつなぐ（servo-safety-limits.md の小節9）", "GND", "黒"),
 ]
 
 
@@ -160,11 +150,11 @@ def run_checks():
     # - 名前の検査は、PROBES の点の名前が NETS の点の名前と完全に一致する点（今は P3・P4・
     #   P10・P11 の4点）にだけ効く。名前が変わると、何も言わずに外れる（例：MF-R135 の足2 の
     #   名前を3つの表とも変え、P4 を N1 にすると、誤りは0件になる）。
-    # - P5〜P9 の節点（N2 か N3 か）は、順が戻らない限り、N2 と N3 の分け目がどこにあっても
-    #   拾えない（例：P7 を N3、P8 を N2、P5・P6・P7 をまとめて N3 にしても、誤りは0件）。
+    # - P5・P6・P9 の節点（N2 か N3 か）は、順が戻らない限り、N2 と N3 の分け目がどこにあっても
+    #   拾えない（例：P5・P6 をまとめて N3 にしても、誤りは0件）。
     #   名前で節点が決まるのは、その両側の P4（N2）と P10（N3）だけだからである。
-    if [p for p, _, _ in PROBES] != [f"P{i}" for i in range(1, 15)]:
-        errors.append("点の識別子が P1〜P14 の順にそろっていない")
+    if [p for p, _, _ in PROBES] != [f"P{i}" for i in range(1, 15) if i not in (7, 8)]:
+        errors.append("点の識別子が P1〜P14（P7・P8 は無い）の順にそろっていない")
     for pid, name, n in PROBES:
         if name in point_net and point_net[name] != n:
             errors.append(f"{pid}: 節点が節点の表と違う（{n}、表では {point_net[name]}）")
@@ -217,14 +207,12 @@ def build_table():
     L.append("")
     L.append("## 負荷（N2 と N3 の間）")
     L.append("")
-    L.append("窓の (D) と段1は、同じ2本の jumper wire の負荷側の針に、別の物をつなぐ。**両端メスの jumper wire は窓の (D) の間だけ使い、段1では外して servo の plug を jumper wire の針に挿す。**")
-    L.append("")
     for name, chain in LOAD_STEPS:
         L.append(f"- **{name}：**" + " → ".join(chain))
     L.append("")
     L.append("## プローブを当てる点")
     L.append("")
-    L.append("`DT830B` のプローブが届く金属だけを点にする。穴の中の導体（線の導体、jumper wire の針、メス側の接点）には届かない。")
+    L.append("`DT830B` のプローブが届く金属だけを点にする。穴の中の導体（線の導体、jumper wire の針）には届かない。")
     L.append("")
     L.append("| 点 | 何 | 節点 |")
     L.append("|---|---|---|")
@@ -313,35 +301,21 @@ def build_svg():
     yBr = yW + 50
     line([(xB, yL), (xB, yBr), (bx + bw + 25, yBr), (bx + bw + 25, 150), (bx + bw, 150)], COLORS["茶"], 4)
     text(xB + 14, yBr - 10, "茶の jumper wire", 12, fill=COLORS["茶"], bold=True)
-    a(f'<rect x="{bx}" y="100" width="{bw}" height="100" rx="8" fill="#fbf7ea" stroke="#556" stroke-dasharray="6 4"/>')
-    text(bx, 88, "窓の (D) の負荷（plug の代わりの点）", 13, bold=True)
-    a(f'<rect x="{bx + 20}" y="135" width="60" height="30" fill="#e8e8e8" stroke="#555"/>')
-    text(bx + 50, 128, "両端メス", 10, "middle", fill="#555")
-    text(bx + 50, 154, "赤側", 11, "middle")
-    a(f'<rect x="{bx + 100}" y="135" width="90" height="30" fill="#fff" stroke="#222" stroke-width="2"/>')
-    text(bx + 145, 154, "MEAS-01 予備", 11, "middle", bold=True)
-    a(f'<rect x="{bx + 210}" y="135" width="60" height="30" fill="#e8e8e8" stroke="#555"/>')
-    text(bx + 240, 128, "両端メス", 10, "middle", fill="#555")
-    text(bx + 240, 154, "茶側", 11, "middle")
-    line([(bx + 80, 150), (bx + 100, 150)], "#222", 2)
-    line([(bx + 190, 150), (bx + 210, 150)], "#222", 2)
-    text(bx, 222, "段1ではこの負荷を外し、servo の plug を", 11, fill="#555")
-    text(bx, 238, "jumper wire の針に挿す", 11, fill="#555")
-    a(f'<rect x="{bx}" y="290" width="{bw}" height="110" rx="8" fill="#eef6ee" stroke="#556" stroke-dasharray="6 4"/>')
-    text(bx + 10, 312, "段1: servo の plug", 13, bold=True)
-    text(bx + 10, 334, "赤 → 赤の jumper wire の針", 11)
-    text(bx + 10, 352, "茶 → 茶の jumper wire の針", 11)
-    text(bx + 10, 370, "黄 → X4（ESP32）", 11)
+    a(f'<rect x="{bx}" y="100" width="{bw}" height="110" rx="8" fill="#eef6ee" stroke="#556" stroke-dasharray="6 4"/>')
+    text(bx + 10, 122, "段1: servo の plug", 13, bold=True)
+    text(bx + 10, 144, "赤 → 赤の jumper wire の針", 11)
+    text(bx + 10, 162, "茶 → 茶の jumper wire の針", 11)
+    text(bx + 10, 180, "黄 → X4（ESP32）", 11)
     # ESP32
     a('<rect x="40" y="520" width="200" height="90" rx="8" fill="#f2f2ea" stroke="#556"/>')
     text(140, 545, "ESP32（B1）", 14, "middle", bold=True)
     text(140, 566, "X4: D7（SERVO_SIG、黄）", 11, "middle")
     text(140, 584, "X5: −30（GND、黒）", 11, "middle")
-    line([(240, 566), (bx + 100, 566), (bx + 100, 400)], COLORS["黄"], 3)
+    line([(240, 566), (bx + 100, 566), (bx + 100, 210)], COLORS["黄"], 3)
     text(300, 558, "X4 → servo の plug の黄", 11, fill="#555")
     line([(240, 584), (xS - 60, 584), (xS - 60, yL + 20), (xS - 6, yL + 20)], COLORS["黒"], 3, "3 3")
     text(300, 602, "X5 → クリップで、S− の穴に入ったシャントの足1を挟む（穴の導体を増やさない）", 11, fill="#555")
-    text(300, 619, "(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（小節9）", 11, fill="#555")
+    text(300, 619, "servo をつなぐ段でつなぐ（小節9）", 11, fill="#555")
     # 穴（線の上）とラベル
     hole(xA, yH, "A 赤", xA, yH - 18, "middle")
     hole(xA, yL, "A 黒", xA - 16, yL + 26, "end")

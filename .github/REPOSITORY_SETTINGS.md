@@ -157,7 +157,7 @@ allow_auto_merge:    false
 
 自前の走査を足せば、GitHubが見ないpattern（下の「残る隙間」）も見られる。それでも足さない（判断：#898）。検出器自身のpattern定義とfixtureを通す除外一覧が要り、除外は**最も編集されるfile**を対象にするので、検出力を保てない。同じ条件を2か所で持つ弊害もある。
 
-`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。秘密のpatternは`gh`の投稿とcommitの前の検査も、個人pathのpatternは`gh`の投稿を見るhookも使う。
+`scripts/lib/publish_guards.py`のpatternが担うのは**公開境界**である。`prepare_pages.py`と`validate_pages_output.py`が公開対象に適用し、GitHub Pagesへ出る内容を止める。この役割は変えない。秘密のpatternは`gh`の投稿とcommitの前の検査も使う。
 
 ### 残る隙間
 
