@@ -130,7 +130,7 @@ Pull Requestのbaseは`develop`にする。Releaseかmilestoneの基準を満た
 
 ## Pull request
 
-本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeを設定し、boardへ追加して`Status`を設定する。
+本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeと、`area:*`・`type:*`・`priority:*`のlabelを設定し、boardへ追加して`Status`と日付を設定する。labelと日付は空欄にしない。`area:*`がIssueに無ければ、変えたfileから決める。`Start date`は作成日、`Target date`はmergeを見込む日で、mergeかcloseの後に実績日へ直す。
 
 ### 関連Issueの書き方
 
