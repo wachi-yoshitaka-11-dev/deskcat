@@ -33,19 +33,16 @@
 | L4 | 赤い線 W+ | 赤い線 W+（B1側）（N2） | 赤い線 W+（S＋側）（N2） | 赤 | B1 の穴と S＋の穴の間 |
 | L5 | 黒い線 W− | 黒い線 W−（S−側）（N4） | 黒い線 W−（A黒側）（N4） | 黒 | S−の穴と A黒の穴の間 |
 | L6 | シャント（`MEAS-01`） | シャントの足2（N3） | シャントの足1（N4） | — | B2 の穴と S−の穴の間 |
-| L7 | 赤の jumper wire（両端オス） | 赤の jumper wire の針（S＋側）（N2） | 赤の jumper wire の針（負荷側）（N2） | 赤 | (D) では両端メスの jumper wire（赤側）へ、段1では servo の plug の赤へ |
-| L8 | 茶の jumper wire（両端オス） | 茶の jumper wire の針（B2側）（N3） | 茶の jumper wire の針（負荷側）（N3） | 茶 | (D) では両端メスの jumper wire（茶側）へ、段1では servo の plug の茶へ |
+| L7 | 赤の jumper wire（両端オス） | 赤の jumper wire の針（S＋側）（N2） | 赤の jumper wire の針（負荷側）（N2） | 赤 | 段1では servo の plug の赤へ |
+| L8 | 茶の jumper wire（両端オス） | 茶の jumper wire の針（B2側）（N3） | 茶の jumper wire の針（負荷側）（N3） | 茶 | 段1では servo の plug の茶へ |
 
 ## 負荷（N2 と N3 の間）
 
-窓の (D) と段1は、同じ2本の jumper wire の負荷側の針に、別の物をつなぐ。**両端メスの jumper wire は窓の (D) の間だけ使い、段1では外して servo の plug を jumper wire の針に挿す。**
-
-- **窓の (D)：**赤い jumper wire の針（負荷側、N2） → 両端メスの jumper wire（赤側） → `MEAS-01` の予備（セメント抵抗。赤側の足 → 茶側の足） → 両端メスの jumper wire（茶側） → 茶の jumper wire の針（負荷側、N3）
 - **段1：**赤の jumper wire の針（負荷側、N2） → servo の plug の赤 → （servo 本体） → servo の plug の茶 → 茶の jumper wire の針（負荷側、N3）
 
 ## プローブを当てる点
 
-`DT830B` のプローブが届く金属だけを点にする。穴の中の導体（線の導体、jumper wire の針、メス側の接点）には届かない。
+`DT830B` のプローブが届く金属だけを点にする。穴の中の導体（線の導体、jumper wire の針）には届かない。
 
 | 点 | 何 | 節点 |
 |---|---|---|
@@ -55,8 +52,6 @@
 | P4 | MF-R135 の足2 | N2 |
 | P5 | B穴1の端子の金属 | N2 |
 | P6 | S＋の端子の金属 | N2 |
-| P7 | 抵抗（`MEAS-01` の予備）の赤側の足 | N2 |
-| P8 | 抵抗（`MEAS-01` の予備）の茶側の足 | N3 |
 | P9 | B穴2の端子の金属 | N3 |
 | P10 | シャントの足2 | N3 |
 | P11 | シャントの足1 | N4 |
@@ -68,6 +63,6 @@
 
 | ID | 板の端 | 板の外の端 | 信号 | 色 |
 |---|---|---|---|---|
-| X4 | B1 D7 | servo の plug の黄（窓の (A) では `MEAS-02` の A0 を `X4` の servo 側の端につなぐ） | SERVO_SIG | 黄 |
-| X5 | B1 −30 | クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。(A) と、9 の判断の後の、servo をつなぐ段でつなぐ。(C)〜(D) の間は外す（servo-safety-limits.md の小節9） | GND | 黒 |
+| X4 | B1 D7 | servo の plug の黄 | SERVO_SIG | 黄 |
+| X5 | B1 −30 | クリップ付コード（`PROTO-01`）で、S− の穴に入ったシャントの足1（N4）を、穴と本体のあいだの金属で挟む。servo をつなぐ段でつなぐ（servo-safety-limits.md の小節9） | GND | 黒 |
 
