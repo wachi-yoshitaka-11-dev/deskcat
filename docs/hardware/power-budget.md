@@ -128,7 +128,7 @@ M-12001（5 V／3 A、単一入力）
 
 ### `DISP-01`追加接続のbring-upの手順（ESP32`3V3` pin給電、`#461`承認範囲）
 
-AIは準備だけを行い、実行と判定は人間が行う。`ACCEL-01`／`ENV-01`をつなぎ、両方が応答した台へ、`DISP-01`を同じrailに足す手順である。`DISP-01`だけの接続には使わない。
+AIは準備だけを行い、実行と判定は人間が行う。`ACCEL-01`／`ENV-01`をつないだ台へ、`DISP-01`を同じrailに足す手順である。`DISP-01`だけの接続には使わない。
 `#461`が認めたのは接続だけで、`run_display_bringup`（backlightの点灯を含む）の実行は(7)で別に承認を得る。(1)〜(7)と、その下の`HW-TBD-042`・`043`の受け入れをすべて満たすまで通電しない。人間の現場の判断で省けることがあるのは(5)だけである。
 
 - [ ] (1) gpio-assignment.mdの`電源pinの短絡・誤配線の確認（非通電）`の項目1〜4（`DISP-01`）
@@ -150,7 +150,7 @@ AIは準備だけを行い、実行と判定は人間が行う。`ACCEL-01`／`E
 - backlightが起動時に消えていることの、物理的な確認。
 - GPIO4から`DISP-01`の`LED` pinへ流れる電流。値の記録が無く、(3)の計算に入っていない。推定して足さない。
 
-1. [人間] 無給電で、touchを含む14本を、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md)の`首を通る LCD の14本`の`信号`の列のとおり、ESP32の`3V3`・`GND`・各GPIOまでつなぐ（間の線・ジャンパー・抵抗も同じ配線表。`T_CS`の外部10 kΩを含む）。`ACCEL-01`／`ENV-01`の配線が変わった疑いがあるか、個体を替えたか、`J3`のはんだをやり直したら、`電源pinの短絡・誤配線の確認（非通電）`の項目1・5・6・7も行う。
+1. [人間] 無給電で、touchを含む14本を、[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md)の`首を通る LCD の14本`の`信号`の列のとおり、ESP32の`3V3`・`GND`・各GPIOまでつなぐ（間の線・ジャンパー・抵抗も同じ配線表。`T_CS`の外部10 kΩを含む）。`ACCEL-01`／`ENV-01`を初めてつないだか、配線が変わった疑いがあるか、個体を替えたか、`J3`のはんだをやり直したら、`電源pinの短絡・誤配線の確認（非通電）`の項目1・5・6・7も行う。
 2. [人間] (1)を行う。
 3. [人間] (5)を行う。
 4. [人間] USB cableをすぐ抜ける状態にする。
