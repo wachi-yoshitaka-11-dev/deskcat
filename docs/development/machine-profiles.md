@@ -13,7 +13,7 @@ Docker 上の Linux を使ってよいのは、USB を必要としない作業�
 | Docs / Review | 文書、Issue、差分、設計レビュー | Git、Markdown を扱えるエディタ、`python3`（標準ライブラリのみ） | Rust、ESP-IDF、USB ドライバ、実機 |
 | Host Rust Development | 純粋ロジック、Pi 側 crate、シミュレータ | Docs / Review 要件、Rust stable、Cargo、linker、rustfmt、Clippy | ESP32 Xtensa toolchain、実機 |
 | ESP32 Build | firmware 生成、format、lint、build | Host Rust 要件、`espup`、`ldproxy`、ESP-IDF の前提ツール | USB 接続は build-only なら不要 |
-| ESP32 Flash / HIL | flash、serial monitor、実機検証 | ESP32 Build 要件、`espflash`、`libudev` と USB permission、対象ボード、人間の監視 | 未確認の周辺回路やサーボ出力 |
+| ESP32 Flash / HIL | flash、serial monitor、実機検証 | ESP32 Build 要件、`espflash`、USB permission、対象ボード、人間の監視 | 未確認の周辺回路やサーボ出力 |
 | Raspberry Pi Runtime | `deskcatd` の実行、実機ログ | Pi Zero W、対応 Raspberry Pi OS、Rust 実行物、Git または配布物 | ESP32 toolchain |
 | Raspberry Pi Direct Build | Pi 上での最小 build 検証 | Runtime 要件、Rust stable、Cargo、native linker、空き容量 | Cross compiler |
 | CAD（候補） | 筐体の 3D モデル（`hardware/enclosure/`）の編集と、印刷用の STL の出力 | Docs / Review 要件、OpenSCAD（CLI で STL を出す） | Rust、ESP-IDF、USB ドライバ、実機、slicer と印刷機（印刷は人が行う） |
