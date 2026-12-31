@@ -33,7 +33,7 @@ Protocol channelから送信するすべてのbyteは、有効にframe化され�
 **Pi linkを持つbuildの既知の逸脱：**
 
 - (i) decodeで拒否した行（未対応のtype、payloadやenvelopeの不正）には、`(sid, id)`を取り出さないため、§8の相関ACKを返さない。commandごとの今の扱いは`firmware/esp32/src/pi_link.rs`のmodule docの表が持つ。
-- (ii) §7のParser counterによる区別を`log`でだけ行う。`ProtocolCounters`は増やさず、`get_status`へ返す`status`のcounterは0のままである。
+- (ii) `status`の`protocol`のcounterを増やさず、0のままである（`firmware/esp32/src/health.rs`のmodule doc）。
 - (iii) 応答を送信bufferへ積み終えるまで、main loopが止まり、通信断の判定も遅れる（§8の手順13に反する）。長さは測っていない（[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）。
 
 ## 3. Envelope
@@ -41,6 +41,8 @@ Protocol channelから送信するすべてのbyteは、有効にframe化され�
 ```json
 {"v":1,"sid":41207,"id":1234,"ts_ms":456789,"type":"head_touched","payload":{"duration_ms":720}}
 ```
+
+ほかのmessageの例は`crates/deskcat-core/tests/fixtures/valid.json`が持つ。
 
 | Field | 型 | 必須 | 意味 |
 |---|---|---:|---|
@@ -111,10 +113,6 @@ Piは次に従う。
 
 ESP32は、Protocol taskの準備完了後に、起動ごとに1回だけ送信する。
 
-```json
-{"v":1,"sid":41207,"id":1,"ts_ms":100,"type":"boot","payload":{"firmware":"0.1.0","board":"esp32","reset_reason":"power_on"}}
-```
-
 payloadはすべて必須のstringである：`firmware`（version／build identity）、`board`（board-configuration ID）、`reset_reason`（machine-readableなreset reason）。Secretまたは生のenvironment dataを公開しない。
 
 - PiはESP32の`sid`を、最初に届いた`boot`のenvelopeか、Piの`hello`へのACKのenvelopeの、どちらか先に届いた方で覚える。**Piは`boot`へACKを返さず**、`boot`で`sid`を覚えただけでは`get_status`を送らない（送るのは§10.1の手順4）。
@@ -124,56 +122,27 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 
 ### 4.2 `head_touched`
 
-```json
-{"v":1,"sid":41207,"id":22,"ts_ms":8400,"type":"head_touched","payload":{"duration_ms":720}}
-```
-
-製品buildは、撫でと判定した時点で、離れるのを待たずに、1回の接触につき1回送る（接触の途中でSPIの転送が失敗すると、2回送りうる）。`duration_ms`は、触れたと判定してから撫でと判定するまでの時間（ms）である。判定の値は`firmware/esp32/src/touch.rs`が持つ。
+撫でられたことを知らせる。`duration_ms`は、触れたと判定してから撫でと判定するまでの時間（ms）である。製品buildが送る時点と回数、判定の値は[`touch.rs`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/touch.rs)が持つ。
 
 ### 4.3 `tapped`
 
-```json
-{"v":1,"sid":41207,"id":23,"ts_ms":9300,"type":"tapped","payload":{}}
-```
+軽く叩かれたことを、**空のpayload（`{}`）**で知らせる。
 
-**空のpayload（`{}`）**を送る。
-
-次のtapは送らず捨てる。値は暫定の一般値で、`deskcat_core::sensor::tap`と`firmware/esp32/src/touch.rs`が持つ。
-
-- 前の`tapped`から最小間隔未満のtap。
-- **製品buildだけ:** タッチ（§4.2）が触れている間と、離れてから一定の間のtap。タッチの検出が止まった後は、すべてのtap。
-- **製品buildだけ:** 見つけたtapは一定の間保留してから送る。保留の間にタッチの接触が始まるか、tap検出が止まるか、Pi sessionが入れ替わったら、そのtap。保留の間の2件目は、最小間隔未満として捨てる。
+送らず捨てるtapの条件（最小間隔、タッチの接触、保留）と暫定の値は、[`sensor/tap/mod.rs`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/crates/deskcat-core/src/sensor/tap/mod.rs)と§4.2の`touch.rs`が持つ。
 
 ### 4.3a `shaken`
-
-```json
-{"v":1,"sid":41207,"id":28,"ts_ms":9500,"type":"shaken","payload":{}}
-```
 
 揺すられたことを、**空のpayload（`{}`）**で知らせる（[#685](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/685)）。`ACCEL-01`（ADXL345）のActivityが、窓の中で一定の回数（2以上）立ったときに送る。前の`shaken`から最小間隔未満の揺れは捨てる。§4.3のタッチ・保留の条件は持たない。暫定の値と、確かめていないこと（servoの振動での誤検出を含む）は`deskcat_core::sensor::tap::shake`の`SHAKE`が持つ。
 
 ### 4.4 `servo_fault`
 
-```json
-{"v":1,"sid":41207,"id":29,"ts_ms":9800,"type":"servo_fault","payload":{"reason":"time_limit"}}
-```
-
 首の動きが実行時の安全制限（§5.3の(b)）に達したら、止める処理の後に1回送る（通信断などで先に止めれば送らない）。**止まったことの保証ではない。**`reason`（必須。16 byte以下のstring）は`time_limit`（連続動作時間）、`duty_limit`（duty cycle）、`overload`（拘束／過負荷）で、今送るのは`time_limit`だけである。Piは記録だけし、知らない`reason`も受ける。
 
 ### 4.5 `environment`
 
-```json
-{"v":1,"sid":41207,"id":25,"ts_ms":15000,"type":"environment","payload":{"temperature_c":27.4,"humidity_pct":55.1,"pressure_hpa":1008.3}}
-```
+測った気温（℃）、相対湿度（%）、気圧（hPa）を知らせる。選定したsensorが対応する測定量だけを含める。各実装はfreshnessとdevice errorを追跡しなければならない。
 
-選定したsensorが対応する測定量だけを含める。各実装はfreshnessとdevice errorを追跡しなければならない。
-
-製品buildは`ENV-01`（BME280）を測り、次の条件で送る（値は一般値で、安全要件の5項目に効かない）。
-
-- **周期:** 測定の開始から次の開始まで60 s。
-- **確立前:** 測れた値は、最新の1件だけ持ち、確立後の最初の周回で送る。**送った値は持たず、送り直さない。**
-- **欠測:** I2Cの失敗、不正な生値、補償の失敗、変換が終わらなかった周期、送れる量が1つも無い周期は送らない（次の周期にやり直す）。種別ごとにcounterとlogへ残す。**欠測の周期は、持っている未送出の値も捨てる。**
-- **範囲:** [測定range](../hardware/sensor-datasheet-notes.md)（端の値は範囲内）の外にある量は省き、数える。範囲内の量だけを送る。
+製品buildは`ENV-01`（BME280）を測る。周期、確立前と欠測の扱い、送る範囲（どれも一般値で、安全要件の5項目に効かない）は[`env_report.rs`](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/firmware/esp32/src/env_report.rs)のmodule docが持つ。
 
 ### 4.6 `status`
 
@@ -201,13 +170,9 @@ payloadはすべて必須のstringである：`firmware`（version／build ident
 
 `servo`は、servo limiterのclampとrejectionの累計を持つ`limiter` objectを省略可で持つ。
 
-```json
-"servo":{"state":"disabled","limiter":{"pos":0,"step":0,"vel":0,"brake":0,"acc":0,"conceded":0,"rej_payload":0,"rej_range":0}}
-```
-
 **省略は「limiterが無い」ことを、全て0は「limiterがあり、作用が1度も無い」ことを表す。現在のfirmwareは常に省略する。**
 
-各fieldは`u32`で、飽和加算する。意味の正本は`deskcat_core::safety`の`LimiterCounters`で、対応は`From<LimiterCounters>`が持つ。
+field（`pos`、`step`、`vel`、`brake`、`acc`、`conceded`、`rej_payload`、`rej_range`）は`u32`で、飽和加算する。意味の正本は`deskcat_core::safety`の`LimiterCounters`で、対応は`From<LimiterCounters>`が持つ。
 
 state名とexpression名は、§2の行長に収めるため16 byte以下とする。payloadは`PROTO-TBD-006`で確定するまでDraftである。最終schemaは、意味が安定し、encode後のsizeに上限を設けられるfieldだけに絞る。
 
@@ -230,10 +195,6 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 
 Piがprocessを起動した直後に、他のcommandより先に一度送信する。
 
-```json
-{"v":1,"sid":90312,"id":1,"ts_ms":40,"type":"hello","payload":{"host":"deskcatd","version":"0.1.0","reason":"startup"}}
-```
-
 payloadはすべて必須のstringである：`host`（process identity）、`version`（version／build identity）、`reason`（`startup`だけ）。ESP32は、現在のPi sessionと同じ`sid`で、未処理の`id`の`hello`を`invalid_payload`で拒否し、**session stateを変更しない**。
 
 ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi sessionとも直前の1件とも異なる場合にだけ、次を実行する。
@@ -251,16 +212,7 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 `hello`はACKを必要とする。`ok`の後は§10.1の手順4へ進む。
 
-#### 遷移は完全な検証を通してから確定する
-
-session遷移は、最大の`id`の戻しとservoの停止という**取り消せない副作用**を伴う。次の順で処理し、session stateの変更と副作用は最後のstepでだけ起こす。
-
-1. Envelopeを検証する（`v`、`sid`、`id`、`ts_ms`、`type`、`payload`のtypeと必須性）。
-2. `v`が対応するmajor versionか確認する。対応外なら`unsupported_version`を返す。
-3. **`type`に対応するschemaで**payloadを検証する。
-4. Session権限を判定する。処理済みの`hello`の再送なら保持したACKを返して終了する。
-5. 未処理の`hello`の`sid`の整合を検証する。不整合なら`invalid_payload`で拒否する。
-6. ここまで**すべて通った場合にだけ**遷移を確定し、最大の`id`の戻しと、上の手順3の条件のときのservoの停止を行う。
+`hello`によるsession stateの変更とservoの停止は、§8の手順7〜9を**すべて通った場合にだけ**行う。
 
 **ESP32は`hello`による遷移に上限とcooldownを設けない。**このため、2回の遷移をまたいで遅れて届いた旧`sid`の`startup`を受理すると（§3.1）、その旧sessionの`play_motion`の遅れた再送を、新しいsessionのcommandとしてもう一度処理しうる。
 
@@ -269,8 +221,7 @@ session遷移は、最大の`id`の戻しとservoの停止という**取り消�
 | 拒否code | 送信側の動作 |
 |---|---|
 | `invalid_payload`、`unsupported_version` | **終端。**再送で直らない。`hello`の送出を止める。同じ`sid`のままcommandを送らない |
-| `rate_limited` | **終端ではない。同じ`(sid, id)`で**再送する（§3.1） |
-| `stale_session` | **終端ではない。**Piはprocessを終える（§3.1） |
+| `rate_limited`、`stale_session` | §3.1に従う |
 
 **sessionを確立しないままmotion commandを送らない。**
 
@@ -290,19 +241,11 @@ session遷移は、最大の`id`の戻しとservoの停止という**取り消�
 
 ### 5.2 `set_expression`
 
-```json
-{"v":1,"sid":90312,"id":901,"ts_ms":52000,"type":"set_expression","payload":{"name":"happy","transition_ms":300}}
-```
-
 初期のexpression名: `neutral`、`happy`、`surprised`、`dizzy`、`sleeping`、`hot`、`cold`、`worried`
 
 Firmwareは未知の名前をrejectする。Transition durationにはdisplay実装で定義する上限を設ける。
 
 ### 5.3 `play_motion`
-
-```json
-{"v":1,"sid":90312,"id":902,"ts_ms":52200,"type":"play_motion","payload":{"name":"sway","speed":0.45,"repeat":1}}
-```
 
 Piはraw pulse widthではなく、名前付きの高水準motionを送信する。**wireは角度を運ばない。**角度と指令の向きは[Servo Safety Limits](../hardware/servo-safety-limits.md#角度規約)の`角度規約`が持つ。
 
@@ -330,10 +273,6 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 
 ### 5.4 `show_text`
 
-```json
-{"v":1,"sid":90312,"id":903,"ts_ms":52300,"type":"show_text","payload":{"text":"なでてくれて、ありがと。","duration_ms":5000}}
-```
-
 Firmwareは、UTF-8 byte length、display duration、control character（§7）、line countまたはlayout処理量に上限を設ける。
 
 `text`のUTF-8 byte長の上限は884 byte（暫定）とする。escapeが起きない文字で§2の行に収まる最大であり、`"`、`\`、`\uXXXX`を含む`text`は上限内でも`line_too_long`になりうる。
@@ -344,11 +283,7 @@ Textとface描画の優先順位はUI state machineで定義する。
 
 ### 5.6 `get_status`
 
-```json
-{"v":1,"sid":90312,"id":906,"ts_ms":53500,"type":"get_status","payload":{}}
-```
-
-ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`は応答先を示すfieldを持たないため、応答の対応は次の2つの規則で決める。
+payloadは`{}`とする。ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`は応答先を示すfieldを持たないため、応答の対応は次の2つの規則で決める。
 
 1. **送信側（ESP32）:** `get_status`への応答の`status`は、その`get_status`への`status: ok`のACKの**直後**に送る。
 2. **受信側（Pi）:** 現在のESP32 sessionから`get_status`への`status: ok`のACKを受けた後に、同じsessionから最初に届いた`status`を、その`get_status`への応答とみなす。ACKを受けていない間に届いた`status`は、応答とみなさない。
@@ -357,11 +292,7 @@ ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`�
 
 ### 5.7 `ping`
 
-```json
-{"v":1,"sid":90312,"id":907,"ts_ms":54000,"type":"ping","payload":{}}
-```
-
-ESP32はACKを返す。
+payloadは`{}`とする。ESP32はACKを返す。
 
 **Heartbeatの方式:**
 
@@ -372,10 +303,6 @@ ESP32はACKを返す。
 - 見張りを始める時は§5.1が持つ。遷移の後は、新しいPi sessionのframeを記録する。
 
 ## 6. Acknowledgement
-
-```json
-{"v":1,"sid":41207,"id":905,"ts_ms":53100,"type":"ack","payload":{"reply_sid":90312,"reply_to":903,"status":"ok"}}
-```
 
 必須payload:
 
@@ -499,12 +426,7 @@ Piがprocessを終えるときの終了codeと、起動し直す条件は`apps/d
 
 ### 10.2 Piが再起動した場合
 
-1. Piがserial portを開き、新しい`sid`で`hello`を送信する。
-2. ESP32が遷移を確定する（§5.1の手順1〜2）。
-3. §5.1の手順3の条件のとき、ESP32がservoの出力を止める。
-4. ESP32がACKを返し、Pi commandの受理とeventの送出、通信断の見張りを始める（§5.1、§5.7）。
-5. PiがACKのenvelopeからESP32の`sid`を覚える（§4.1）。`boot`で既に覚えていれば照らす（§5.1）。
-6. Piが§10.1の手順4〜8へ進む。
+Piがserial portを開き、新しい`sid`で`hello`を送信する。ESP32の動作は§5.1、Piが`sid`を覚えて照らす動作は§4.1と§5.1に従い、その後Piが§10.1の手順4〜8へ進む。
 
 `hello`が失われた場合と、通常commandが`stale_session`で拒否された場合は、§3.1に従う。
 

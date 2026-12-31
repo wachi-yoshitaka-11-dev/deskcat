@@ -30,7 +30,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use deskcat_core::safety::{
     wait_for, LimiterCounters, MotionRequest, MotionSink, PlanRequest, Rejection, ServoCommand,
-    ServoMailbox, ServoReport, ServoStatus, ShareMailbox, Touch,
+    ServoMailbox, ServoReport, ServoSession, ServoStatus, ShareMailbox, Touch,
 };
 use esp_idf_svc::hal::delay::{FreeRtos, TICK_RATE_HZ};
 use esp_idf_svc::sys::EspError;
@@ -134,33 +134,6 @@ impl ServoTask {
         }
     }
 
-    /// Piから受信した時刻を伝える。
-    pub fn note_rx(&self, now_ms: u64) {
-        if let Some(link) = &self.link {
-            link.mailbox.lock().note_rx(now_ms);
-        }
-    }
-
-    /// 新しいPi sessionの確立と、その`hello`を受信した時刻を伝える。待たない（[`ServoTask::wait_session_done`]）。
-    ///
-    /// 1回借りる間に両方を渡す。時刻だけが先に見えると、首のthreadが前のsessionの列を始めうる。
-    pub fn begin_session(&self, is_replaced: bool, now_ms: u64) {
-        if let Some(link) = &self.link {
-            let mut mailbox = link.mailbox.lock();
-            mailbox.begin_session(is_replaced);
-            mailbox.note_rx(now_ms);
-        }
-    }
-
-    /// 首のthreadが、伝えた入れ替わりを済ませる（要れば止める）まで待つ。上限までに済まなければ`false`。
-    #[must_use = "済んでいなければ、helloへのACKを返さない"]
-    pub fn wait_session_done(&self) -> bool {
-        self.link.as_ref().is_none_or(|link| {
-            link.wait(|mailbox| mailbox.is_session_done().then_some(()))
-                .is_some()
-        })
-    }
-
     /// 首の状態の写し。
     pub fn status(&self) -> Option<ServoStatus> {
         self.link.as_ref().map(|link| link.mailbox.lock().status())
@@ -185,6 +158,30 @@ impl ServoTask {
         link.wait(|mailbox| mailbox.take_reply(ticket))
             .or_else(|| link.mailbox.lock().give_up(ticket))
             .unwrap_or(Err(Rejection::ServoUnavailable))
+    }
+}
+
+impl ServoSession for ServoTask {
+    fn note_rx(&self, now_ms: u64) {
+        if let Some(link) = &self.link {
+            link.mailbox.lock().note_rx(now_ms);
+        }
+    }
+
+    fn begin_session(&self, is_replaced: bool, now_ms: u64) {
+        if let Some(link) = &self.link {
+            let mut mailbox = link.mailbox.lock();
+            mailbox.begin_session(is_replaced);
+            mailbox.note_rx(now_ms);
+        }
+    }
+
+    /// 起動できなかった首は動かないので、待たない。
+    fn wait_session_done(&self) -> bool {
+        self.link.as_ref().is_none_or(|link| {
+            link.wait(|mailbox| mailbox.is_session_done().then_some(()))
+                .is_some()
+        })
     }
 }
 

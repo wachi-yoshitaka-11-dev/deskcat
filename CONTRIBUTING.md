@@ -129,11 +129,7 @@ Issue branchは最新の`develop`から作り、Pull Requestのbaseも`develop`�
 
 ## Pull request
 
-本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeと`type:*`・`priority:*`・`area:*`のlabelを設定し、boardへ追加して`Status`と日付を設定する。
-
-- `area:*`は、Pull Requestでは必須である。Issueに無ければ、変えたfileのcomponentのlabel（無ければ`area:docs`）をPull Requestにだけ付け、`scripts/github_metadata.py`のplanに`related_issues`を書かない。
-- `status:blocked`／`needs:*`は写さず、そのPull Requestに当てはまるときだけ付ける。
-- `Start date`は作成日で、変えない。`Target date`はmergeを見込む日で、mergeかcloseの後に実施者が実績日へ直す。reopenしたら新しい見込み日へ戻す。
+本文は`.github/pull_request_template.md`に従う。作成直後に、対応するIssueと同じassigneeを設定し、boardへ追加して`Status`を設定する。
 
 ### 関連Issueの書き方
 

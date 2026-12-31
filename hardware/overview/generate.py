@@ -91,7 +91,7 @@ POWER_WIRES = [
 # 決まっていない所。図に破線と `TBD` で描き、線の検査からは除く。
 TBD = [
     ("T2", "B2", "LCD", "LCD の VCC（pin 1）の電圧：今の構成（3V3 pin、J1 開放）は #461 の承認範囲で、段階Cへ広げない（段階Cでは DISP-01 を使わない）。最終は、`HW-TBD-024`・`HW-TBD-025`(a) と回路図の版の一致が揃えば #809"),
-    ("T3", "PROTO-02", "B1", "J8 の枝（P7・X5）の線とつなぎの部材（ESP32 board の `5V` pin・GND pin へ。ブレッドボードの接点とジャンパー線は使わない）と、案Bで 5V-NODE に載る B1 の上の要素（`J2-19` の列の接点、ADC-5V の分圧の上の抵抗（回路図の R8、B1 の配線表の R11）とその接点・線（B1 の配線表の S18 を含む））の扱い：#809。決まるまで J8 から ESP32 へ給電しない"),
+    ("T3", "PROTO-02", "B1", "J8 の枝（P7・X5）の線とつなぎの部材（ブレッドボードの接点とジャンパー線は使わない）と、案Bで 5V-NODE に載る B1 上の要素（power-budget.md の`案Bを採る条件`(d)）の扱い：#809。決まるまで J8 から ESP32 へ給電しない"),
 ]
 
 # 線の通り道（まとまりの組 → 途中の点）。ほかの枠の上を横切らないように曲げる。
@@ -264,7 +264,7 @@ def wrap_note(text, limit=112):
 
 def render_svg(wires):
     LEGEND_Y = 840  # 凡例の1行目。下端のまとまり（B3）の枠の下に置く
-    notes = [("#444", wrap_note("細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md。赤の破線＝TBD。"
+    notes = [("#444", wrap_note("細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md（S と首の線は breadboard-rebuild/wiring-table.md）。赤の破線＝TBD。"
                                 "描かない物：#18 の試験だけの物（端子台S、PSU、試験用の負荷、試験用の shunt。PROTO-02 の R20 とは別）。"))]
     notes += [("#c00", wrap_note(f"{tid}: {what}")) for tid, _a, _b, what in TBD]
     notes += [("#c00", wrap_note("W1 を（P8） GPIO32 につなぐ前と J6 から servo へ給電する前に（P3）、power-budget.md の`サーボ接続前`が求める`通電前の配線確認手順`の行を通す。"))]
@@ -351,7 +351,7 @@ def render_md(wires):
          "つながりの正本は回路図 [`../deskcat.kicad_sch`](../deskcat.kicad_sch) で、この表と [`layout.svg`](layout.svg) は、回路図から書き出した netlist（[`deskcat-netlist.xml`](deskcat-netlist.xml)）から生成する。"
          "位置は胴の中の位置関係（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md) の`物理的な完成形`）だけで、寸法は表さない。"
          "電源の基板は未実装の計画である（[universal-board/plan.md](../universal-board/plan.md)、#405）。"
-         "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では、gpio-assignment.md の`信号線をつないでよい条件`の5との関係が #809 で決まるまでつながない（power-budget.md の`ESP32の給電経路`。X3 の扱いは #803）。",
+         "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では #809 で決まるまでつながない（power-budget.md の`案Bを採る条件`の(e)。X3 の扱いは #803）。",
          "",
          "**描かない物：**#18 の試験の間だけの物（端子台S、`PSU-BENCH-01`、試験用の負荷、試験用の shunt）。[`../bench-18/`](../bench-18/wiring-table.md) にある。",
          "",
@@ -362,16 +362,19 @@ def render_md(wires):
     for blk, (title, place, *_r) in BLOCKS.items():
         refs = sorted([r for r, bl in BLOCK_OF.items() if bl == blk], key=lambda r: (r[0], int(r[1:]) if r[1:].isdigit() else 0))
         L.append(f"| {blk} | {title} | {place} | {'、'.join(refs)} |")
-    L += ["", "## 線（まとまりの間）", "", "| ID | 節点 | 端1 | 端2 | 線 |", "|---|---|---|---|---|"]
+    L += ["", "## 線（まとまりの間）", "",
+          "板どうしの線（S）と、LCD への首の14本（番号は `J1` の pin）は、[結線表](../breadboard-rebuild/wiring-table.md)にある。",
+          "", "| ID | 節点 | 端1 | 端2 | 線 |", "|---|---|---|---|---|"]
 
     def end(e):
         blk, ref, pin = e
         return f"{blk}" + (f"（{ref} pin {pin}）" if ref else "")
 
     for wid, net, a, b, what, _c, *_ in wires:
+        if wid[0] in "SN":
+            continue
         L.append(f"| {wid} | `{net.lstrip('/')}` | {end(a)} | {end(b)} | {what} |")
-    L += ["", "サーボの3本：黄（信号）は B1 から X4、赤（5 V）と茶（GND）は PROTO-02 の J6 から（P3・P4）。",
-          "", "## 決まっていない所（TBD）", "", "| ID | 間 | 何 |", "|---|---|---|"]
+    L += ["", "## 決まっていない所（TBD）", "", "| ID | 間 | 何 |", "|---|---|---|"]
     for tid, a, b, what in TBD:
         L.append(f"| {tid} | {a} – {b} | {what} |")
     L.append("")

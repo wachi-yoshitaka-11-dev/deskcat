@@ -26,7 +26,7 @@
 //!
 //! **このmoduleはaddressを定数で持たない。**`SDO`（`ALT ADDRESS`）の配線で
 //! `0x1D`（`SDO`→VDD）／`0x53`（`SDO`→GND）のどちらになるかが決まる（同文書「I2C addressの選択」節。
-//! 安全要件5項目に効かない一般値扱いであり、未確定でも着手を止めない。台帳は`HW-TBD-004`）。
+//! 今の板は`SDO`→GND）。
 //! 呼び出し側（`main.rs`の`ACCEL_I2C_ADDRESS`）が[`Adxl345::new`]へ渡す。
 //!
 //! # register・timingの根拠

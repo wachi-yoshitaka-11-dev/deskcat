@@ -38,7 +38,7 @@ pub struct IdAllocator {
 impl IdAllocator {
     /// 初期値`1`から採番を始める。
     ///
-    /// 仕様の例（「Envelope」、「`hello`」）は`id: 1`から始まる`hello`を示している。
+    /// `crates/deskcat-core/tests/fixtures/valid.json`の`hello`の例も`id: 1`から始まる。
     #[must_use]
     pub const fn new() -> Self {
         Self::starting_at(1)
