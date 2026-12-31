@@ -93,7 +93,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 不足している情報／判断 | **SG90の電気的駆動条件。**(a) 制御logic要件（3.3 V driveで確実に動くかと、level shifterの要否）、(b) PWM周期／rate、(c) 許容最小／最大pulse幅（機械的可動域は`HW-TBD-010`）。今の値と要件は[servo-safety-limits.md](servo-safety-limits.md#サーボ識別情報)の識別情報表が持つ |
 | 必要な根拠 | 無負荷試験と実測。**メーカー資料では埋まらない**：datasheet PDFは無く、製品ページの仕様表（[hardware-bom.md](hardware-bom.md)の`SERVO-01`）と[Download](https://towerpro.com.tw/download/)（2026-08-24取得）に3項目の記載が無い。Q&A欄の可動域0〜150度（2022-03-02）は値に採らない。第三者掲載の`Soldered_101246.pdf`を一次資料に採らない |
 | 妨げる対象 | `SERVO-PWM`の駆動条件の確定、servoの実機動作全般。未決のままservoを駆動するときの扱いは、[測定のための駆動](servo-safety-limits.md#測定のための駆動承認の状態の項目6)の表にある |
-| 対応Issue | [#809][i809] |
+| 対応Issue | [#809][i809]（(a)(b)）、[#18][i18]（(c)） |
 | 状態 | Open（009によりBlocked。値は1つも確定していない）。level shifterの要否と、どちらの品かは、人間が判断する |
 
 **品の特定：**現物は`SG90 360 degree`ではない（高さの実測27 mm。2026-08-28、巻尺で筐体の底面から出力軸側の最上部まで、誤差は校正していない。[#257](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/257)。仕様表は`Digital`／`Analog`が29 mm、`360 degree`が22 mm）。**`Digital`と`Analog`は寸法が同じで分けられず、どちらかは未確定である。**確定させずに初回動作へ進めることは、2026-09-22に所有者が承認した（[出所][hist]）。
@@ -150,7 +150,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 不足している情報／判断 | **#514のLEDの回路・表示の実機での成立。**回路・部品・表示の意味と、未了の項目は[回路案](led-514-demo.md)が持つ |
 | 必要な根拠 | (1) 回路案の`未了`の項目。(2) 製品buildで、`happy`受信、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（電源文書の`#514のLEDを追加する場合の差分`）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（電源文書の`電流の測定点と読みの確かさの基準`）。白が暗い場合は駆動回路を見直す |
 | 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。承認は回路案の`判断の出所`が持つ。**色の割当てはAIの選定で、人間の承認はまだ無い** |
-| 対応Issue | [#20][i20] |
+| 対応Issue | [#20][i20]（(2)）、[#809][i809]（(3)） |
 | 状態 | Open。LEDの2枝を足すことは、2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。書き込みと初回通電の承認は、その都度別に取る（[led-514-demo.md](led-514-demo.md)の`段階的な確認`）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
 
 ## 対応Issue列
@@ -185,7 +185,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 1 | 抵抗値と本数の選定 | [gpio-assignment.md](gpio-assignment.md#信号inventory)の`SERVO-PWM`行 | 値・本数と、ESP32のGPIO駆動能力およびservo側入力インピーダンスから導いた根拠 | `4.7 kΩ`×`1本`（2026-08-25）。一般値で始めてよい側に置くことは、2026-08-26に人間が承認した（[出所と範囲][hist]） |
 | 2 | 購入 | [hardware-bom.md](hardware-bom.md)の`RES-PULL-01` | 型番と入手日 | 済み |
 | 3 | 実装 | この表 | 実装日と接続先（`SERVO-PWM`とGNDの間であること） | `R3`。2026-10-31の板の組み直しで、`SERVO-PWM`（GPIO27）とGNDの間に実装した（[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md)） |
-| 4 | reset中の実測 | この表 | 下の測定条件と、測定した電圧値 | **未了。**組み直す前の板では0.00 V（2026-08-29、`DT830B`の20 Vレンジ。servoとservo電源は無し、ENを押し続けてresetに保持）。[#801][i801]の作業リスト3の窓で取り直す（[手順](servo-safety-limits.md#reset中のservo-pwmの読み801)） |
+| 4 | reset中の実測 | この表 | 下の測定条件と、測定した電圧値 | **未了。**組み直す前の板では0.00 V（2026-08-29、`DT830B`の20 Vレンジ。servoとservo電源は無し、ENを押し続けてresetに保持）。取り直すかは[#809][i809]で決める（[手順](servo-safety-limits.md#reset中のservo-pwmの読み801)） |
 
 測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**
 
@@ -246,7 +246,6 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 [i20]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20
 [i405]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/405
 [i525]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/525
-[i801]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/801
 [i803]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/803
 [i994]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/994
 [i809]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/809
