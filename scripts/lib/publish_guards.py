@@ -40,8 +40,10 @@ SECRET_PATTERN = "|".join(
         r"xox[baprs]-[A-Za-z0-9-]{10,}",
         r"glpat-[A-Za-z0-9_\-]{20,}",
         r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----",
-        r"(?i:^\s*(?:password|passwd|secret|api[_-]?key|access[_-]?token|token)"
+        r"(?i:^\s*(?:export\s+)?(?:(?:[\w-]*[_-])?(?:password|passwd|secret|api[_-]?key|access[_-]?token)|token)"
         r"\s*[:=]\s*\S{8,})",
+        # 前に語の付いた`token`は、英字と数字の両方がある値だけを見る（`max_token: required`を止めない）。
+        r"(?i:^\s*(?:export\s+)?[\w-]*[_-]token\s*[:=]\s*(?=\S*[0-9])(?=\S*[a-z])\S{8,})",
     ]
 )
 SECRET_RE = re.compile(SECRET_PATTERN, re.MULTILINE)

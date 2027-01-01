@@ -59,6 +59,12 @@ class PublicationPatterns(unittest.TestCase):
         self.assertIn("secret or certificate", self.categories("Authorization: Bearer " + "a" * 20))
         self.assertNotIn("secret or certificate", self.categories("password" + "=<placeholder>"))
         self.assertIn("secret or certificate", self.categories("password" + "=<synthetic-secret-value>"))
+        for left in ("WIFI_", "db-", "export A_B_"):
+            with self.subTest(left=left):
+                self.assertIn("secret or certificate", self.categories(left + "PASSWORD" + "=synthetic-value"))
+                self.assertIn("secret or certificate", self.categories(left + "TOKEN" + "=" + "x1" * 6))
+                self.assertNotIn("secret or certificate", self.categories(left + "PASSWORD" + "=<placeholder>"))
+        self.assertNotIn("secret or certificate", self.categories("WIFI_" + "PASSWORD" + '=os.getenv("SYNTHETIC")'))
         reference = "password" + '=os.getenv("SYNTHETIC")'
         self.assertNotIn("secret or certificate", self.categories(reference))
         self.assertIn("secret or certificate", self.categories(reference + " + literal"))
@@ -350,6 +356,10 @@ class PublicationEntrypoints(unittest.TestCase):
                       f'gh release create v1 -t "{value}"', f"gh release create v1 --notes-file {flagged}",
                       f'gh gist create a.txt --desc "{value}"', f'gh gist edit 5 -d "{value}"',
                       f'gh issue comment 5 --body safe && gh issue comment 6 --body "{value}"',
+                      f'gh project item-create 5 --owner o --title t --body "{value}"',
+                      f'gh project item-edit --id a --text "{value}"', f'gh label create a -d "{value}"',
+                      f'gh repo edit --description="{value}"', f"timeout 9 gh issue comment 5 --body 'log: {value}'",
+                      f'x=$(gh project item-create 5 --body "{value}")', f"timeout 9 gh api sample -f body='{value}'",
                       f'gh issue comment 5 --body "log: {value.replace("/", "-")}"',
                       # `<home>` への置き換えでは直らない形。
                       'gh issue comment 5 --body "file://<home>/x.log"',
@@ -363,7 +373,9 @@ class PublicationEntrypoints(unittest.TestCase):
                       f"gh gist create {local}/a.txt --desc safe",
                       f"gh api sample --input {lines}",
                       f"gh run download 5 --dir {local}", f"gh api sample --cache 1h > {local}/out.json",
-                      f'gh search code "{value}"', f"cat {flagged} ; gh pr view 5 --json body",
+                      f'gh search code "{value}"', f"timeout 9 gh issue comment 5 --body safe > {local}/out.txt",
+                      f"timeout 9 gh pr view 5 --json body | tee {local}/a",
+                      f"gh api sample -F body=@{clean}", f"cp {local}/a b; timeout 9 gh pr view 5", f"cat {flagged} ; gh pr view 5 --json body",
                       'gh issue comment 5 --body "<home>/work/x.log"', "gh issue comment 5 --body '<home>\\x.log'",
                       'gh issue comment 5 --body "https://github.com/users/someone/projects/5"')
             for commands, expected in ((denied, True), (passed, False)):
@@ -950,7 +962,9 @@ class PublicationEntrypoints(unittest.TestCase):
         texts += [(f"safe {name}: {word}", False) for word in (
             "required for login", "placeholder", "認証に使う文字列", "2026-12-24 まで", "$0.000015",
             "https://example.com/issues/963", "x1x1")]
-        texts += [(f"https://example.com/?{name}=&page=12", False), (f"max_{name}: {value}", False)]
+        texts += [(f"https://example.com/?{name}=&page=12", False), (f"max_{name}: 4096", False),
+                  (f"max_{name}: required for login", False)]
+        texts += [(f"safe {left}{name}: {value}", True) for left in ("GITHUB_", "api-", "x_y-")]
         with tempfile.TemporaryDirectory() as directory:
             body = Path(directory) / "body.txt"
             for text, denied in texts:

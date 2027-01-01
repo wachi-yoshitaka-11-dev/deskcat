@@ -51,6 +51,8 @@ POST_COMMANDS = OPTIONAL_TEXT_COMMANDS | {
 # `OPTIONAL_TEXT_COMMANDS` のうち、引数で送る文を渡す option。
 TEXT_OPTIONS = (("--body", "-b"), ("--comment", "-c"), ("--subject", "-t"), ("--title", "-t"),
                 ("--notes", "-n"))
+# 投稿のほかの command（project・label・repo など）で、送る文を渡す option。
+OTHER_TEXT_OPTIONS = ("--body", "--title", "--text", "--description", "--readme")
 # 仮の名前の例示（`/home/user` など）も止める。
 PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。home directory までを `<home>` に置き換える。"
                         "それで直らない形（`file://`、Windows の共有の path、github.com の付かない `/users/…`、"
@@ -60,6 +62,16 @@ _FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
 # heredoc の本文を command として読む shell の語。
 _SHELL_WORD = re.compile(r"(?<![\w.-])(?:ba|da|k|s|z)?sh(?![\w./-])")
 _BODY_FILE = re.compile(r"""(?<![\w-])(?:--body-file|--notes-file)(?:=|\s+)["']?[^\s;|&()<>]""")
+# 短い option と `gh api` で、送る file を渡す`gh`の操作。1つの呼び出しを1つと数える。
+_SENT_FILE = re.compile(
+    r"(?<![\w.-])gh\s+(?:[^\s;|&]+\s+){0,6}?(?:"
+    r"api\s(?:(?!gh\s)[^;|&\n]|\\\n){0,2000}?(?<![\w-])(?:--input[\s=]|(?:-F|--field)[\s=]+[^\s;|&]*=@)"
+    r"|(?:create|new|comment|review|edit|merge|revert)\s(?:(?!gh\s)[^;|&\n]|\\\n){0,2000}?(?<![\w-])-F\s)")
+# `gh` の後ろで、送る文を渡す option とその値。
+_SENT_VALUE = re.compile(
+    r"(?<![\w-])(?:(?:-b|--(?:body|title|comment|subject|notes|desc|description|text))[\s=]+"
+    r"|(?:-[fF]|--(?:raw-)?field)[\s=]+(?=[\"']?\w+=(?!@)))"
+    r"(\"(?:[^\"\\]|\\.)*\"|'[^']*'|[^\s;|&]+)", re.DOTALL)
 # 二重引用符の中で始まる`gh`の呼び出し。
 _QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)[^)`]{0,200}?(?<![\w.-])gh\s")
 _FAR_QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)(?:(?!(?<!\\)\$\()[^)`])*?(?<![\w.-])gh\s")
@@ -77,7 +89,7 @@ _TOKEN_NAME = re.compile(r"(?i)(?<![\w-])(?=token\s*[:=])")
 # 字数の上限は、長い文で hook が時間切れにならないためである。
 _VALUE_CHAR = r"[A-Za-z0-9_+/.~%-]"
 _TOKEN_VALUE = re.compile(
-    r"(?<![A-Za-z0-9_-])(?=(?i:token)\s*[:=]\s*" + r"""["'`*(\[{\\<「『“]{0,4}"""
+    r"(?<![A-Za-z0-9])(?=(?i:token)\s*[:=]\s*" + r"""["'`*(\[{\\<「『“]{0,4}"""
     rf"(?={_VALUE_CHAR}{{0,199}}[0-9])(?={_VALUE_CHAR}{{0,199}}[A-Za-z]){_VALUE_CHAR}{{8}})")
 
 
@@ -236,8 +248,21 @@ def _sends_personal_path(args: list[str], texts: list[str]) -> bool:
         options = TEXT_OPTIONS + ((("--desc", "-d"),) if args[0] == "gist" else ())
         values = [_option(args[2:], *names) for names in options]
         texts = texts + [value for value in values if value is not None]
+    elif command_line.gh_command_head(args) not in POST_COMMANDS:
+        short = "-d" if args[:1] in (["label"], ["repo"]) else None
+        values = [_option(args[2:], "--description", short)] + [_option(args[2:], name) for name in OTHER_TEXT_OPTIONS]
+        texts = texts + [value for value in values if value is not None]
     # 引用した code と GraphQL の中では `\` が二重になるので、1つに直した形も見る。
     return any(personal_path(text) or personal_path(text.replace("\\\\", "\\")) for text in texts)
+
+
+def _personal_path_after_gh(parts: list[str]) -> bool:
+    """`gh` の字の後ろで option に渡す文に、個人の絶対 path の形があるか。`gh` の前に付いた command は読み解かない。"""
+    for part in parts:
+        start = _GH_WORD.search(part)
+        if start and any(personal_path(match[1]) for match in _SENT_VALUE.finditer(part, start.end())):
+            return True
+    return False
 
 
 def _every_word(args: list[str]) -> list[str]:
@@ -469,12 +494,15 @@ def main() -> int:
         if shells and any("<<" in part and (part in shells or "python" not in part) for part in parts):
             parts = [*parts, command]
         if any(_GH_WORD.search(part) for part in parts):
+            if _personal_path_after_gh(parts):
+                deny(PERSONAL_PATH_REASON)
             _deny_findings([command], load_config(ROOT),
                            "`gh` と同じ command（heredoc の本文を含む）から、その字を除くか、command を分ける。")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
     unreadable = (command_line.unreadable_command_reason(command) or expanded
                   or command_line.plain_command_reason(command, "gh", _BODY_FILE)
+                  or command_line.plain_command_reason(command, "gh", _SENT_FILE)
                   or _quoted_post_reason(command))
     if unreadable:
         deny(unreadable)
