@@ -60,7 +60,7 @@
 //! [EXP-029]でopenと往復を観察した。baudの正本は仕様の「Transport」である。
 //! **確認していない値を既定として固定しない。**渡した値は記録にそのまま残る。
 //!
-//! `--seconds`は1以上で、省くとlinkが切れるまで走り続ける。linkが切れたときと、portを開けなかったときは、失敗の終了code（1）で終わる。
+//! `--seconds`は1以上で、省くとlinkが切れるまで走り続ける。linkが切れたとき、portを開けなかったとき、ESP32の`sid`が変わったと気づいたときは、失敗の終了code（1）で終わる。
 //! openでportのlockに当たったとき（`deskcatd`など、別の実行体がportを使っている）は75で終わる。
 //!
 //! `--ping-count <n>`は1以上で、省くと診断用`ping`を送らない（link probeは動く）。終了時の`counters: pings_sent=… ping_acks=…
@@ -402,6 +402,8 @@ struct Monitoring {
     motion: Option<MotionDiagnostic>,
     /// portのlockが取れずに止まったか。
     port_locked: bool,
+    /// ESP32の`sid`が変わった（再起動した）ことに気づいたか。
+    esp32_restarted: bool,
 }
 
 /// catalogに存在しない診断専用名。実行するfirmwareのcatalogに無いことを先に確認する。
@@ -827,6 +829,7 @@ fn main() -> ExitCode {
         link_watch: LinkWatch::new(),
         motion: args.motion_diagnostic.then(|| MotionDiagnostic::new(sid)),
         port_locked: false,
+        esp32_restarted: false,
     };
 
     // linkが切れて止まったか。切れたら再接続しないので、終了codeを失敗にする。
@@ -933,6 +936,7 @@ fn finish_run(
     report_log_failures();
 
     let failed = failed_run
+        || monitoring.esp32_restarted
         || matches!(session.state(), ConnectionState::Stopped(_))
         || monitoring
             .motion
@@ -977,17 +981,18 @@ fn process_frames(
         {
             motion.ready = true;
         }
-        if let Some(motion) = monitoring.motion.as_mut()
-            && matches!(
-                &received,
-                Received::Boot(BootOutcome::Rebooted { .. })
-                    | Received::Rejected {
-                        rejection: PeerRejection::Esp32SidChanged,
-                        ..
-                    }
-            )
-        {
-            motion.fail("診断中にESP32 sidが変わった");
+        if matches!(
+            &received,
+            Received::Boot(BootOutcome::Rebooted { .. })
+                | Received::Rejected {
+                    rejection: PeerRejection::Esp32SidChanged,
+                    ..
+                }
+        ) {
+            monitoring.esp32_restarted = true;
+            if let Some(motion) = monitoring.motion.as_mut() {
+                motion.fail("診断中にESP32 sidが変わった");
+            }
         }
         log_received(&received);
         if established {
@@ -1131,7 +1136,7 @@ fn pump_until_break(
 #[cfg(test)]
 mod simulator_tests {
     use super::*;
-    use deskcat_core::protocol::{Ack, Envelope, decode_line, limits};
+    use deskcat_core::protocol::{Ack, Boot, Envelope, decode_line, limits};
     use std::io::{self, Cursor};
 
     struct PartialWire {
@@ -1290,6 +1295,50 @@ mod simulator_tests {
         assert_eq!(diagnostic.first_rejections, 0);
     }
 
+    /// 期限が来る前にlinkの喪失と判定されなくても、再起動に気づいた実行は失敗で終わる。
+    #[test]
+    fn an_esp32_restart_fails_a_run_without_the_motion_diagnostic() {
+        let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
+        let mut session = Session::new(config, 7);
+        session.note_connected();
+        let mut peer = PeerSession::new();
+        let mut monitoring = Monitoring {
+            probe: None,
+            link_watch: LinkWatch::new(),
+            motion: None,
+            port_locked: false,
+            esp32_restarted: false,
+        };
+        let started = Instant::now();
+        for (sid, restarted) in [(42, false), (42, false), (43, true), (42, true)] {
+            let boot = Frame::new(
+                Envelope {
+                    v: limits::PROTOCOL_VERSION,
+                    sid,
+                    id: 1,
+                    ts_ms: 0,
+                },
+                Message::Boot(Boot {
+                    firmware: "test".to_owned(),
+                    board: "test".to_owned(),
+                    reset_reason: "power_on".to_owned(),
+                }),
+            );
+            process_frames(
+                vec![boot],
+                &mut session,
+                &mut peer,
+                &mut monitoring,
+                started,
+            );
+            assert_eq!(monitoring.esp32_restarted, restarted);
+        }
+        assert_eq!(
+            finish_run(&session, &peer, &monitoring, started, false),
+            ExitCode::FAILURE
+        );
+    }
+
     #[test]
     fn old_and_new_sessions_do_not_interleave_partial_lines() {
         let config = SerialConfig::new("/dev/simulated", 115_200).unwrap();
@@ -1306,6 +1355,7 @@ mod simulator_tests {
             link_watch: LinkWatch::new(),
             motion: Some(motion),
             port_locked: false,
+            esp32_restarted: false,
         };
         let mut wire = PartialWire { bytes: Vec::new() };
         for _ in 0..200 {

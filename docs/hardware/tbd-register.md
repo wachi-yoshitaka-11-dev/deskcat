@@ -139,7 +139,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 不足している情報／判断 | **電源過渡の測定方式と、合格主張を張ってよい範囲。**方式1（独立した外部観測）を採った範囲、値、規則は[電源文書](power-budget.md)の`測定計画`が持つ |
 | 必要な根拠 | closeには次の全部が要る。(2) 方式1の実装。(5) GND topologyへの影響の確認（star point構成の、実配線での確認）。(6) 必要な帯域の一次資料。(6b) Power Treeのschematic粒度の確認（`F1`／`T1`／`OPAMP`の役割、どちらが電源電流の経路に直列でどちらが制御側か、GNDとbackfeedの経路の一致。block図では足りない）。(7b) 実配線に対して、4文書（技術ガイド、[policy](../governance/hardware-safety-policy.md)、power-budget.md、[#3](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/3)）の合格主張を照合し直すこと（(5)の後） |
 | 妨げる対象 | **[技術ガイド](../development/DeskCat_Microcontroller_Development_Guide.md)のゲートA**（起動時の電源過渡の実測）、および`HW-TBD-009` |
-| 対応Issue | [#405][i405]（(5)）、[#525][i525]（(7b)は段階Cの初回通電の前提、(2)(6)(6b)は[#809][i809]の`段階C で残る測り`の前提） |
+| 対応Issue | [#405][i405]（(5)）、[#525][i525]（(7b)は段階Cの段2の前提、(2)(6)(6b)は[#809][i809]の`段階C で残る測り`の前提） |
 | 状態 | Open。**測定値から受け入れの合否を導けない。実装と文書の整合だけでcloseしない。**(7a) 設計に対する4文書の照合の残りはM1（policyの独立5 Vサーボ電源と、入力1系統の関係）だけで、今の読みは[電源文書](power-budget.md)の`電源rail構成案`が持つ |
 
 ### HW-TBD-037

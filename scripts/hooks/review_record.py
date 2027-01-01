@@ -62,8 +62,8 @@
      走らせ、この検査で例外が出ても log の保護は抜けない。
    - **知らせる：**後の hook で写しを取り直して比べ、違えば exit 2（`CHANGED_NOTICE`）で、変わった
      ものを stderr に出す。PostToolUse の exit 2 の stderr は Claude に届く。tool はもう走った後なので
-     止めはせず、変えたものは残る（file の書き換えと一時の worktree は、後から
-     気付けば戻せる）。
+     止めはせず、変えたものは残る。commit か index に無い中身を上書きされたら、
+     git からは戻せない。
    - Bash は見ない。字句で git を見分けて止める形は、止める一覧でも許す一覧でも穴が出る
      （`git branch -v foo`、`git apply --check --apply`、
      `git diff --output=x`、作業ツリーの外の repository の git まで止める、など）。前後の比べなら、

@@ -542,6 +542,8 @@ railの波形を、監視する相手とは別の電源で動く記録係で読�
 
 ### Sample rateとlog形式
 
+`取得`・`出してよい条件`・`baud`の行は、ESP32のADCで取るときだけに当てる。記録係（Arduino）は、`arduino-transient-logger.ino`の頭の`記録係の値と制約`による。
+
 | 項目 | 要件 |
 |---|---|
 | sample rate | **1 kSample/s以上。**目標の5〜10 kSample/sは、受け入れの根拠にしない |

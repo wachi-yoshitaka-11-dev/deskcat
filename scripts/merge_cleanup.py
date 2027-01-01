@@ -10,7 +10,8 @@ hookがそのcommandを見る。
 - mergeされていれば、次のcommandを順に表示する。1〜3は`&&`でつなぎ、落ちた所で止まる。
   4は、fetchと`gh`を同じcommandに置かないように、別のcommandとして出す。
   途中で落ちたら、残りのcommandを手で続ける。
-  1. Issueの作業リストの、PRが埋める項目をすべてチェックし、行の末に`（PR #N、mergeのSHAの8桁）`を足す（`gh issue edit --body-file`）
+  1. Issueの作業リストの、PRが埋める項目をすべてチェックし、行の末に`（PR #N、mergeのSHAの8桁）`を足す（`gh issue edit --body-file`）。
+     その前に本文を読み直し、作ったときから変わっていれば止める（間の変更を上書きしない）
   2. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）
   3. Pull Requestのmetadataの読み戻し（`github_metadata.py check`）
   4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
@@ -64,8 +65,12 @@ def _run(command):
 
 
 def _gh_json(arguments):
+    return _load_json(_run(["gh", *arguments]))
+
+
+def _load_json(text):
     try:
-        return json.loads(_run(["gh", *arguments]))
+        return json.loads(text)
     except ValueError as error:
         raise CleanupError(f"gh の応答を読めない: {error}") from error
 
@@ -232,7 +237,12 @@ def merge_commands(pr):
 
 def paths(out, number, issue):
     """PRとIssueごとに別の名前にする。"""
-    return {name: out / f"{name}-{number}-{issue}.md" for name in ("issue-body", "comment")}
+    return {name: out / f"{name}-{number}-{issue}.md" for name in ("issue-before", "issue-body", "comment")}
+
+
+def issue_view(issue):
+    """Issueの本文を読む引数。作るときと書く直前に同じ物で読み、応答をそのまま比べる。"""
+    return ["issue", "view", str(issue), "--repo", REPO, "--json", "body"]
 
 
 def cleanup_commands(pr, issue, out, top):
@@ -241,6 +251,7 @@ def cleanup_commands(pr, issue, out, top):
     git = f"git -C {q(top)}"
     check = f"python3 scripts/github_metadata.py check --number {pr['number']}"
     remote = " &&\n".join([check] if issue is None else [
+        f"gh {' '.join(issue_view(issue))} | cmp - {f['issue-before']}",
         f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
         check,
@@ -289,7 +300,8 @@ def main(argv=None):
         if arguments.issue is None and pr["baseRefName"] != "main":
             raise CleanupError("base が main でない PR では、Issue を渡す")
         if arguments.issue is not None:
-            body = _gh_json(["issue", "view", str(arguments.issue), "--repo", REPO, "--json", "body"])["body"]
+            before = _run(["gh", *issue_view(arguments.issue)])
+            body = _load_json(before)["body"]
             items, cited = named_items(pr["body"], arguments.issue)
             new_body = check_items(body, items, f"（PR #{pr['number']}、{pr['mergeCommit']['oid'][:8]}）")
         top = top_checkout() if pr["baseRefName"] == "develop" else None
@@ -302,6 +314,7 @@ def main(argv=None):
     merged = f"{pr['mergeCommit']['oid']}、{jst_date(pr['mergedAt'])}"
     f = paths(out, pr["number"], arguments.issue)
     if arguments.issue is not None:
+        f["issue-before"].write_text(before, encoding="utf-8", newline="")
         f["issue-body"].write_text(new_body, encoding="utf-8", newline="")
         rest = arguments.rest
         left = "残り無し。" if rest == "残り無し" else f"まだ残っていること：{rest}"

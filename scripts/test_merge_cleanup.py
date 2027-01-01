@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -177,22 +178,40 @@ class MainTest(unittest.TestCase):
         self.assertIn(MERGE, files["comment-9-5.md"])
         self.assertIn("2026-12-18", files["comment-9-5.md"])  # JST
         self.assertIn("まだ残っていること：作業リストの 1b-0、3\n", files["comment-9-5.md"])
-        self.assertEqual(set(files), {"issue-body-9-5.md", "comment-9-5.md"})
+        self.assertEqual(files["issue-before-9-5.md"], json.dumps({"body": BODY}))
+        self.assertEqual(set(files), {"issue-before-9-5.md", "issue-body-9-5.md", "comment-9-5.md"})
         parts = out.split("\n\n")
         block, ff = parts[1].strip().split("\n"), parts[3]
-        self.assertEqual((len(parts), len(block)), (5, 3))
+        self.assertEqual((len(parts), len(block)), (5, 4))
         self.assertEqual(parts[2], "上が通ったら、別の Bash の呼び出しで走らせる：")
         self.assertTrue(out.endswith("\n\n引いているだけの行（チェックしない。その Issue の片付けは、Issue ごとに走らせる）：無し\n"))
-        self.assertTrue(block[0].startswith("gh issue edit 5 --repo"))
-        self.assertEqual([line.endswith(" &&") for line in block], [True, True, False])
-        self.assertTrue(block[1].startswith("gh issue comment 5 --repo"))
-        self.assertEqual(block[2], "python3 scripts/github_metadata.py check --number 9")
+        self.assertRegex(block[0], r"^gh issue view 5 --repo \S+ --json body \| cmp - \S+/issue-before-9-5\.md &&$")
+        self.assertTrue(block[1].startswith("gh issue edit 5 --repo"))
+        self.assertEqual([line.endswith(" &&") for line in block], [True, True, True, False])
+        self.assertTrue(block[2].startswith("gh issue comment 5 --repo"))
+        self.assertEqual(block[3], "python3 scripts/github_metadata.py check --number 9")
         self.assertNotIn("fetch", parts[1])  # fetch と gh を同じ command に置かない
         self.assertNotIn("gh ", ff)
         self.assertIn("diff --quiet HEAD -- &&", ff)
         self.assertIn(" fetch origin develop && ", ff)
         self.assertTrue(ff.endswith("|| { echo 'ff を止めた。上の出力と、上の checkout の branch と未 commit の変更を見る'; false; }; }"))
         self.assertNotIn("cd ", out)
+
+    def test_changed_issue_body_stops_before_the_edit(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mc, "_run", fake_run(pr())), \
+                redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(mc.main(["9", "5", "--out", tmp, "--rest", "残り無し"]), 0)
+            block = out.getvalue().split("\n\n")[1]
+            for body, calls in ((BODY, ["view", "edit", "comment"]), (BODY + "間の変更", ["view"])):
+                with self.subTest(calls=calls):
+                    log = Path(tmp) / "calls"
+                    log.write_text("", encoding="utf-8")
+                    fake = ('gh() { echo "$2" >> "$LOG"; if [ "$2" = view ]; then printf %s "$NOW"; fi; }\n'
+                            "python3() { :; }\n")
+                    result = subprocess.run(["bash", "-c", fake + block], capture_output=True, text=True,
+                                            env={**os.environ, "LOG": str(log), "NOW": json.dumps({"body": body})})
+                    self.assertEqual(result.returncode == 0, body == BODY, result.stderr)
+                    self.assertEqual(log.read_text("utf-8").split(), calls)
 
     def test_relative_out_is_shown_absolute(self):
         out = io.StringIO()
