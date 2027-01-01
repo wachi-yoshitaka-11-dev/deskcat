@@ -67,12 +67,12 @@ _SENT_FILE = re.compile(
     rf"(?<![\w.-])gh{_GAP}(?:[^\s;|&]+{_GAP}){{0,6}}?(?:"
     rf"api[ \t]{_REST}(?:--input[\s=]|(?:-F|--field)(?:[ \t=]|\\\n)+(?![\s=])[^\s;|&]*=@)"
     rf"|(?:create|new|comment|review|edit|merge|revert)[ \t]{_REST}-F\s)")
-# 1つの呼び出しの終わり（引用の外の区切り）まで。
-_CALL = re.compile(r"(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[<>]&|[^;|&\"'\\])*", re.DOTALL)
+# 1つの呼び出しの終わり（引用の外の区切りと改行）まで。
+_CALL = re.compile(r"(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[<>]&|[^;|&\n\"'\\])*", re.DOTALL)
 # 送る文を渡す option とその値。値は、引用した所とほかの字が続く限り1つに読む。
 _SENT_VALUE = re.compile(
     r"(?<![\w-])(?:(?:-[bcdnt]|--(?:body|title|comment|subject|notes|desc|description|text|readme))[\s=]+"
-    r"|(?:-[fF]|--(?:raw-)?field)[\s=]+(?=[\"']?[\w\[\].]+=(?!@)))"
+    r"|(?:-[fF]|--(?:raw-)?field)[\s=]+(?=[\"']?[\w\[\].-]+=(?!@)))"
     r"((?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[^\s\"'\\])+)", re.DOTALL)
 # 二重引用符の中で始まる`gh`の呼び出し。
 _QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)[^)`]{0,200}?(?<![\w.-])gh\s")

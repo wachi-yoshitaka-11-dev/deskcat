@@ -15,6 +15,9 @@ import subprocess
 import unicodedata
 import urllib.parse
 
+# 前に語の付いた名前の値として見る字。参照と文を値と読まないよう、`.`・`$`・括弧・日本語を含めない。
+_SECRET_CHAR = r"[A-Za-z0-9_+/~!@#%^&*=?:|-]"
+
 # Provider既知のtoken形式と秘密鍵。
 # GitHubのsecret scanningと重複するが、ここではPagesへ出す直前の最終確認として使う。
 #
@@ -28,9 +31,8 @@ import urllib.parse
 # 入力長を16倍にしても横ばいで、指数的増加は観測されない。
 # 反復部の文字クラスへ`-`を追加する場合は曖昧になるため、この前提が崩れる。
 #
-# 最後の1件だけがcase-insensitiveかつ行頭起点である。Pythonは式の途中のglobal flagを
-# 許さないため、scoped group `(?i:...)`でその1件へ限定し、`^`のためにMULTILINEをmodule全体へ与える。
-_SECRET_CHAR = r"[^\s\"'`<>(){}$,;]"
+# 名前と値の組を見る最後の2件だけがcase-insensitiveで、そのうち前の1件は行頭起点である。Pythonは式の途中の
+# global flagを許さないため、scoped group `(?i:...)`でその2件へ限定し、`^`のためにMULTILINEをmodule全体へ与える。
 SECRET_PATTERN = "|".join(
     [
         r"gh[pousr]_[A-Za-z0-9]{20,}",
@@ -41,7 +43,7 @@ SECRET_PATTERN = "|".join(
         r"xox[baprs]-[A-Za-z0-9-]{10,}",
         r"glpat-[A-Za-z0-9_\-]{20,}",
         r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----",
-        r"(?i:^\s*(?:password|passwd|secret|api[_-]?key|access[_-]?token|token)"
+        r"(?i:^\s*(?:export\s+)?(?:password|passwd|secret|api[_-]?key|access[_-]?token|token)"
         r"\s*[:=]\s*\S{8,})",
         # 前に語の付いた名前（`WIFI_PASSWORD`など）は、英字と数字の両方がある値だけを見る。
         # 型名、環境変数の参照、`max_token: required`のような文を止めないためである。
