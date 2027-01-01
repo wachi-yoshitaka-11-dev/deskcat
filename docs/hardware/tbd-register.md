@@ -147,9 +147,9 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 | 項目 | 現在の判定 |
 |---|---|
 | 優先度／Owner | P0／Joint |
-| 不足している情報／判断 | **#514のLEDの回路・表示の実機での成立。**回路・部品・表示の意味と、未了の項目は[回路案](led-514-demo.md)が持つ |
-| 必要な根拠 | (1) 回路案の`未了`の項目。(2) 製品buildで、`happy`受信、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（電源文書の`#514のLEDを追加する場合の差分`）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（電源文書の`電流の測定点と読みの確かさの基準`）。白が暗い場合は駆動回路を見直す |
-| 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。承認は回路案の`判断の出所`が持つ。**色の割当てはAIの選定で、人間の承認はまだ無い** |
+| 不足している情報／判断 | **#514のLEDの回路・表示の実機での成立。**回路・部品・表示の意味と、未了の項目は[LEDの回路](led-514-demo.md)が持つ |
+| 必要な根拠 | (1) LEDの回路の`未了`の項目。(2) 製品buildで、`happy`受信、Pi停止・再接続・撫で操作でのLEDの表示を実機で確認する。(3) 段階Cの境界（電源文書の`#514のLEDを追加する場合の差分`）を、LED電流の実測の後に見直す。**`DT830B`の読みは合否に使わない**（電源文書の`電流の測定点と読みの確かさの基準`）。白が暗い場合は駆動回路を見直す |
+| 妨げる対象 | LEDの配線・通電・hardware依存driver・統合表示。承認はLEDの回路の`判断の出所`が持つ。**色の割当てはAIの選定で、人間の承認はまだ無い** |
 | 対応Issue | [#20][i20]（(1)(2)）、[#809][i809]（(3)） |
 | 状態 | Open。LEDの2枝を足すことは、2026-10-12にユーザーが承認した（[HW-TBD-023](#hw-tbd-023)の例外）。書き込みと初回通電の承認は、その都度別に取る（[led-514-demo.md](led-514-demo.md)の`段階的な確認`）。`no-touch-487,led-no-touch-514`のbuildでは、白の点灯・点滅の切り替えと、`happy`での赤の1秒点灯を実機で見た（2026-11-22）。製品build（featureなし）は2026-12-15に2回通電し、撫でてLCDが`Happy`になる所までを見た（[Version Record](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/ee1a62ceabc0fd525f1a97927c0585f61f41714e/docs/toolchains/version-records/2026-12-15-product-build-window-native.md)、#903の[1回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738465516)と[2回目](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/903#issuecomment-7738966144)）。**製品buildでLEDの表示を確かめた記録は無い** |
 
@@ -226,7 +226,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 
 `HW-TBD-001`・`003`・`005`・`006`・`012`・`015`・`016`・`021`・`029`・`031`・`032`・`038`・`039`・`040`。
 
-`HW-TBD-014`（Close日 2026-12-25）の解決内容と根拠は、[Protocol](../protocol/esp32-pi-protocol.md#解決した-tbd)の`PROTO-TBD-001`・`002`の段落にある。
+`HW-TBD-014`（Close日 2026-12-25）の解決内容と根拠は、[Protocolの固定した版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/a801ec7a468bf8246a61eda0dec959d8f31d5672/docs/protocol/esp32-pi-protocol.md#解決した-tbd)の`PROTO-TBD-001`・`002`の段落にある。
 
 `HW-TBD-012`で採った値を後で変える場合は、製品buildを書き込む実機の窓で判定の回数を数える（`EXP-044`と同じ形）。
 

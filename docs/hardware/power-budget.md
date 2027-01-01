@@ -158,7 +158,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - [ ] (1) gpio-assignment.mdの`電源pinの短絡・誤配線の確認（非通電）`の項目1〜4（`DISP-01`）
 - [ ] (2) `--features bringup-display-13`のbuild（commandは[検証済みコマンド](../development/verified-commands.md)）
 - [ ] (3) 電流の計算（`3V3 pinの限界（2026-12-06）`の表の「今の接続」。ふだん 約269.9 mA、`R5`の先の短絡 約671.0 mA）の前提4点がすべて成り立つ。1点でも違えば通電しない
-  - (a) `3V3` railの負荷はESP32・`ACCEL-01`・`ENV-01`・`DISP-01`だけ。servoとほかのmoduleは、同時につながない。LEDの2枝は[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`による。Piは、別電源で給電し、UARTの信号線2本とGNDだけでつなぎ、gpio-assignment.mdの`信号線をつないでよい条件`をすべて守るときだけつないでよい（増える負荷の上界は3.366 V ÷ 4.7 kΩ ≈ 0.72 mA。抵抗の許容差の記録が無いので半分と置いても約1.43 mA）。`HW-TBD-036`の2点と、両方の電源が入っている間にPiのTXの電位がESP32の電源の電位を上回るかは、確かめていない
+  - (a) `3V3` railの負荷はESP32・`ACCEL-01`・`ENV-01`・`DISP-01`だけ。servoとほかのmoduleは、同時につながない。LEDの2枝は[LEDの回路](led-514-demo.md)の`3V3 pinへ負荷を足す条件`による。Piは、別電源で給電し、UARTの信号線2本とGNDだけでつなぎ、gpio-assignment.mdの`信号線をつないでよい条件`をすべて守るときだけつないでよい（増える負荷の上界は3.366 V ÷ 4.7 kΩ ≈ 0.72 mA。抵抗の許容差の記録が無いので半分と置いても約1.43 mA）。`HW-TBD-036`の2点と、両方の電源が入っている間にPiのTXの電位がESP32の電源の電位を上回るかは、確かめていない
   - (b) ESP32はPCのUSBから給電する
   - (c) 周囲温度は40 ℃以下（仮定）
   - (d) Wi-Fi／Bluetoothを使わない
@@ -212,7 +212,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
   - 通電は、所有者の1件ごとの受け入れによる。`DISP-01`追加接続の手順の条件(7)の承認とは別。
   - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**挿した線の、初期化までと書き込みの間は数えない（[承認][approval-996]）。touchの5本を挿し、`TOUCH-CS`（GPIO21）を、外部10 kΩのpull-upとfirmwareの出力でHighに保つ（LCDを使うbuildの待つ間は、強く出さない低いHigh）。
 - **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下と2つのlog、10、11の記録の形だけを当てる。
-- **`led-no-touch-514`を併せたbuild。**承認（2026-10-12）、前提の配線、熱の余裕は、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
+- **`led-no-touch-514`を併せたbuild。**承認（2026-10-12）、前提の配線、熱の余裕は、[LEDの回路](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
 
 ### ESP32の給電経路
 
@@ -358,7 +358,7 @@ servoの予算は、[servo-safety-limits.md](servo-safety-limits.md)の動作制
 | ESP32の3.3 V | MSP2807 | `TBD` | `TBD`（`HW-TBD-024`） | `TBD` | メーカー未公開。[EXP-019][exp-019]の読みは3点の合計で、単独の値でも、点灯・描画・I2Cを続けた定常の値でもない |
 | ESP32の3.3 V | ADXL345 | 140 µA typ | `TBD`（`HW-TBD-025`(b)） | `TBD` | [sensor-datasheet-notes.md](sensor-datasheet-notes.md) |
 | ESP32の3.3 V | BME280 | 1 mA未満 | 約1.4 mA（3つの測定の最大の和） | — | 同上 |
-| ESP32の3.3 V | #514のLED 2枝とpull 2本 | `TBD` | 約24.4 mA（計算） | 同左 | [回路案](led-514-demo.md) |
+| ESP32の3.3 V | #514のLED 2枝とpull 2本 | `TBD` | 約24.4 mA（計算） | 同左 | [LEDの回路](led-514-demo.md) |
 | Servo 5 V | TowerPro SG90 | 数十〜数百 mA | **250 mA（予算）**。実測は`TBD` | `TBD`（`HW-TBD-010`／`011`） | [hardware-bom.md][bom]の`SERVO-01` |
 
 **ESP32の3.3 Vの負荷は、5 V側の合計にも入れる。**`U2`はLDOなので、入力の電流は`Iin ≒ Iout + Iq`（`Iq`はtyp 5／max 10 mA。[datasheet][umw-a5]、`VIN` 4.25〜6.5 V）である。`U2`を通らず`EXT_5V`から直接取る負荷は現物で確かめていないので、この換算値をingressの受け入れの判定に使わない。

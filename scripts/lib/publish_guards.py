@@ -567,16 +567,6 @@ def remove_tree(path):
     return not os.path.exists(path)
 
 
-def ordinal_sort_key(value):
-    """`[StringComparer]::Ordinal`と同じ順序を与えるsort key。
-
-    .NETのOrdinal比較はUTF-16 code unit単位である。Pythonの既定はcode point順で、
-    BMP外の文字とU+E000..U+FFFFの相対順が食い違う。並び順はどの環境でも
-    同じであれば足りるが、この定義を変えると、同じ入力のdigestが変わる。
-    """
-    return value.encode("utf-16-be", errors="surrogatepass")
-
-
 def sort_unique(items):
     """`Sort-Object -Unique`と同じく、case非依存で重複を除いて並べる。
 
