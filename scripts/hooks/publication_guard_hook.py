@@ -60,6 +60,23 @@ _FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
 # heredoc の本文を command として読む shell の語。
 _SHELL_WORD = re.compile(r"(?<![\w.-])(?:ba|da|k|s|z)?sh(?![\w./-])")
 _BODY_FILE = re.compile(r"""(?<![\w-])(?:--body-file|--notes-file)(?:=|\s+)["']?[^\s;|&()<>]""")
+# 短い option と `gh api` で、送る file を渡す`gh`の操作。1つの呼び出しを1つと数える。改行の先は読まない。
+_GAP = r"(?:[ \t]|\\\n)+"
+_REST = r"(?:(?!gh\s)[^;|&\n]|\\\n){0,2000}?(?<![\w-])"
+_SENT_FILE = re.compile(
+    rf"(?<![\w.-])gh{_GAP}(?:[^\s;|&]+{_GAP}){{0,6}}?(?:"
+    rf"api[ \t]{_REST}(?:--input[\s=]|(?:-F|--field)(?:[ \t=]|\\\n)+(?![\s=])[^\s;|&]*=@)"
+    rf"|(?:create|new|comment|review|edit|merge|revert)[ \t]{_REST}-F\s)")
+# 1つの呼び出しの終わり（引用の外の区切りと改行）まで。
+_CALL = re.compile(r"(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[<>]&|[^;|&\n\"'\\])*", re.DOTALL)
+# 送る文を渡す option とその値。値は、引用した所とほかの字が続く限り1つに読む。
+_SENT_VALUE = re.compile(
+    r"(?<![\w-])(?:(?P<option>-[bcdnt]|--(?:body|title|comment|subject|notes|desc|description|text|readme))[\s=]+"
+    r"|(?:-[fF]|--(?:raw-)?field)[\s=]+(?=[\"']?[\w\[\].-]+=(?!@)))"
+    r"(?P<value>(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[^\s\"'\\])+)", re.DOTALL)
+# `-d` が説明文、`-t` が題名になる操作。ほかの操作では、下書きや表示の形の option である。
+_SHORT_TEXT = {"-d": re.compile(r"\s+(?:\S+\s+){0,2}?(?:label|repo|project|gist)\s"),
+               "-t": re.compile(r"\s+(?:\S+\s+){1,3}?(?:create|new|edit|merge|revert)\s")}
 # 二重引用符の中で始まる`gh`の呼び出し。
 _QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)[^)`]{0,200}?(?<![\w.-])gh\s")
 _FAR_QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)(?:(?!(?<!\\)\$\()[^)`])*?(?<![\w.-])gh\s")
@@ -238,6 +255,24 @@ def _sends_personal_path(args: list[str], texts: list[str]) -> bool:
         texts = texts + [value for value in values if value is not None]
     # 引用した code と GraphQL の中では `\` が二重になるので、1つに直した形も見る。
     return any(personal_path(text) or personal_path(text.replace("\\\\", "\\")) for text in texts)
+
+
+def _personal_path_after_gh(parts: list[str]) -> bool:
+    """`gh` の字の後ろで option に渡す文に、個人の絶対 path の形があるか。gh の操作と、前に付いた command は読み解かない。"""
+    for part in parts:
+        end = 0
+        # 文として引用した`gh`は、その引用の終わりまでを見る。引用の中の置換は、引用の外と同じに見る。
+        quotes = [match.span() for match in _QUOTED.finditer(part)]
+        while start := _GH_WORD.search(part, end):
+            stop = next((right - 1 for left, right in quotes if left < start.start() < right
+                         and not re.search(r"\$\(|`", part[left:start.start()])), len(part))
+            call = _CALL.match(part, start.end(), stop)
+            end = call.end()
+            for match in _SENT_VALUE.finditer(call[0]):
+                operation = _SHORT_TEXT.get(match["option"])
+                if personal_path(match["value"]) and (operation is None or operation.match(call[0])):
+                    return True
+    return False
 
 
 def _every_word(args: list[str]) -> list[str]:
@@ -469,12 +504,15 @@ def main() -> int:
         if shells and any("<<" in part and (part in shells or "python" not in part) for part in parts):
             parts = [*parts, command]
         if any(_GH_WORD.search(part) for part in parts):
+            if _personal_path_after_gh(parts):
+                deny(PERSONAL_PATH_REASON)
             _deny_findings([command], load_config(ROOT),
                            "`gh` と同じ command（heredoc の本文を含む）から、その字を除くか、command を分ける。")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
     unreadable = (command_line.unreadable_command_reason(command) or expanded
                   or command_line.plain_command_reason(command, "gh", _BODY_FILE)
+                  or command_line.plain_command_reason(command, "gh", _SENT_FILE)
                   or _quoted_post_reason(command))
     if unreadable:
         deny(unreadable)

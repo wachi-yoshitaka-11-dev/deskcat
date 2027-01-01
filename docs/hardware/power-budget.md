@@ -158,7 +158,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
 - [ ] (1) gpio-assignment.mdの`電源pinの短絡・誤配線の確認（非通電）`の項目1〜4（`DISP-01`）
 - [ ] (2) `--features bringup-display-13`のbuild（commandは[検証済みコマンド](../development/verified-commands.md)）
 - [ ] (3) 電流の計算（`3V3 pinの限界（2026-12-06）`の表の「今の接続」。ふだん 約269.9 mA、`R5`の先の短絡 約671.0 mA）の前提4点がすべて成り立つ。1点でも違えば通電しない
-  - (a) `3V3` railの負荷はESP32・`ACCEL-01`・`ENV-01`・`DISP-01`だけ。servoとほかのmoduleは、同時につながない。LEDの2枝は[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`による。Piは、別電源で給電し、UARTの信号線2本とGNDだけでつなぎ、gpio-assignment.mdの`信号線をつないでよい条件`をすべて守るときだけつないでよい（増える負荷の上界は3.366 V ÷ 4.7 kΩ ≈ 0.72 mA。抵抗の許容差の記録が無いので半分と置いても約1.43 mA）。`HW-TBD-036`の2点と、両方の電源が入っている間にPiのTXの電位がESP32の電源の電位を上回るかは、確かめていない
+  - (a) `3V3` railの負荷はESP32・`ACCEL-01`・`ENV-01`・`DISP-01`だけ。servoとほかのmoduleは、同時につながない。LEDの2枝は[LEDの回路](led-514-demo.md)の`3V3 pinへ負荷を足す条件`による。Piは、別電源で給電し、UARTの信号線2本とGNDだけでつなぎ、gpio-assignment.mdの`信号線をつないでよい条件`をすべて守るときだけつないでよい（増える負荷の上界は3.366 V ÷ 4.7 kΩ ≈ 0.72 mA。抵抗の許容差の記録が無いので半分と置いても約1.43 mA）。`HW-TBD-036`の2点と、両方の電源が入っている間にPiのTXの電位がESP32の電源の電位を上回るかは、確かめていない
   - (b) ESP32はPCのUSBから給電する
   - (c) 周囲温度は40 ℃以下（仮定）
   - (d) Wi-Fi／Bluetoothを使わない
@@ -212,7 +212,7 @@ AIは準備だけを行い、実行と判定は人間が行う。前の節の手
   - 通電は、所有者の1件ごとの受け入れによる。`DISP-01`追加接続の手順の条件(7)の承認とは別。
   - **`T_CS`を挿さず入力が浮く配線は、受け入れの対象にならない。**挿した線の、初期化までと書き込みの間は数えない（[承認][approval-996]）。touchの5本を挿し、`TOUCH-CS`（GPIO21）を、外部10 kΩのpull-upとfirmwareの出力でHighに保つ（LCDを使うbuildの待つ間は、強く出さない低いHigh）。
 - **当てる手順。**`DISP-01`追加接続のbring-upの手順の、条件(1)・(3)〜(7)、手順1〜4・6、imageをこのbuildに置き換えた7、8のうち異音・発熱・火花・変色・異臭・電圧降下と2つのlog、10、11の記録の形だけを当てる。
-- **`led-no-touch-514`を併せたbuild。**承認（2026-10-12）、前提の配線、熱の余裕は、[回路案](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
+- **`led-no-touch-514`を併せたbuild。**承認（2026-10-12）、前提の配線、熱の余裕は、[LEDの回路](led-514-demo.md)の`3V3 pinへ負荷を足す条件`が持つ。
 
 ### ESP32の給電経路
 
@@ -358,7 +358,7 @@ servoの予算は、[servo-safety-limits.md](servo-safety-limits.md)の動作制
 | ESP32の3.3 V | MSP2807 | `TBD` | `TBD`（`HW-TBD-024`） | `TBD` | メーカー未公開。[EXP-019][exp-019]の読みは3点の合計で、単独の値でも、点灯・描画・I2Cを続けた定常の値でもない |
 | ESP32の3.3 V | ADXL345 | 140 µA typ | `TBD`（`HW-TBD-025`(b)） | `TBD` | [sensor-datasheet-notes.md](sensor-datasheet-notes.md) |
 | ESP32の3.3 V | BME280 | 1 mA未満 | 約1.4 mA（3つの測定の最大の和） | — | 同上 |
-| ESP32の3.3 V | #514のLED 2枝とpull 2本 | `TBD` | 約24.4 mA（計算） | 同左 | [回路案](led-514-demo.md) |
+| ESP32の3.3 V | #514のLED 2枝とpull 2本 | `TBD` | 約24.4 mA（計算） | 同左 | [LEDの回路](led-514-demo.md) |
 | Servo 5 V | TowerPro SG90 | 数十〜数百 mA | **250 mA（予算）**。実測は`TBD` | `TBD`（`HW-TBD-010`／`011`） | [hardware-bom.md][bom]の`SERVO-01` |
 
 **ESP32の3.3 Vの負荷は、5 V側の合計にも入れる。**`U2`はLDOなので、入力の電流は`Iin ≒ Iout + Iq`（`Iq`はtyp 5／max 10 mA。[datasheet][umw-a5]、`VIN` 4.25〜6.5 V）である。`U2`を通らず`EXT_5V`から直接取る負荷は現物で確かめていないので、この換算値をingressの受け入れの判定に使わない。
@@ -514,15 +514,15 @@ railの波形を、監視する相手とは別の電源で動く記録係で読�
 - 決めたのは記録係の役割だけで、必要な帯域を満たすとは言わない。必要な帯域は`TBD`で、servoの起動の過渡の公開値が無い（`HW-TBD-034`(6)）。
 - 給電の経路は、回路図では監視する相手のrailを通らない。給電されていない間に分圧とGNDから回り込む経路は、確かめていない。監視する相手と一緒に止まると分かったら、この採用は覆る（`HW-TBD-034`(6b)）。
 - **5 V railをADCへ直結しない。**ArduinoのAV<sub>CC</sub>と監視する5 Vは別の電源で、railが超えると、飽和するか入力の保護へ電流が流れる。直結するには、入力の保護と余裕の予算を一次資料で裏付ける（`TBD`）。
-- 残りは[HW-TBD-034](tbd-register.md#hw-tbd-034)の(2)(5)(6)(6b)(7b)である。**済むまで、読みを受け入れに使わない。**済んでも、sampleの間は見えない。
-- 記録係の値と制約（SRAM、ADC clock、baud、`V_INT`、換算）は、`hardware/measurement/arduino-transient-logger/arduino-transient-logger.ino`の頭が持つ。
+- 残りは[HW-TBD-034](tbd-register.md#hw-tbd-034)の(2)(5)(6)(6b)(7b)である。**済むまで、読みを受け入れに使わない。**済んでもsampleの間は見えない。
+- 記録係の値と制約は、`hardware/measurement/arduino-transient-logger/arduino-transient-logger.ino`の頭が持つ。
 
 ##### DT830Bを電流測定に使うときの制約（2026-08-21）
 
-- **`DT830B`の電流端子は使わない。**servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）・段階Cの電流は、`MEAS-01`（0.1 Ω）の両端の電圧を電圧rangeで読んで求める。測定器は買い足さない（所有者の決定、2026-09-28。[#3][issue-3]、[#488][i488]）。端子の上限は[hardware-bom.md][bom]の`MEAS-03`が持つ。
+- **`DT830B`の電流端子は使わない。**servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）・段階Cの電流は、`MEAS-01`（0.1 Ω）の両端の電圧を電圧rangeで読んで求める。測定器は買い足さない（所有者の決定、2026-09-28。[#3][issue-3]、[#488][i488]）。端子の上限、電圧の上限、読みの最小の単位は[hardware-bom.md][bom]の`MEAS-03`が持つ。
 - **読みを、しきい値との照合に使わない。**range別の確度が資料に無く、読みが下回っても、実際の電流が下回る証明にならない。`3V3` pinの測定では、board自身とGPIOの分の上界が無い間、確度が取れても使わない。確度が無いことを、結果と一緒に記録する。
 - `MEAS-01`は、breadboardに挿して使う間、±5 %、±300 ppm/℃で扱い、校正しない。はんだ付けすると±(2 %＋0.05 Ω)変わりうるので、この扱いを当てない。
-- 5 V railの電圧は20 Vのrangeで読む。電圧の上限と読みの最小の単位は、`MEAS-03`の行が持つ。
+- 5 V railの電圧は20 Vのrangeで読む。
 
 ### GND topology（測定前に必ず確定させる）
 
@@ -534,13 +534,15 @@ railの波形を、監視する相手とは別の電源で動く記録係で読�
 ```
 
 - **shuntはservoの戻り専用**で、star pointとservo GND端子の間だけに入れる。
-- **ESP32のGNDはstar pointへ直結**し、shuntを通さない。logic GNDとstar pointの間に直列の抵抗を入れない（0 Ω）。
+- **ESP32のGNDはstar pointへ直結**する（直列の抵抗を入れない）。
 - `ADC-SHUNT`は、servo GND端子の側をstar pointを基準に読む（`I_servo × 0.1 Ω`）。正になる向きを、配線のときに記録する。
 - 許すGNDのoffsetは最大0.2 V（2 A × 0.1 Ω）で、servoの側にだけ出ること。電源を切って導通で確かめる（[#405][i405]の受け入れ条件）。
 
 **この形が組めなければ、測定しない。**段階B-1で得た結果を、段階Cのtopologyの検証として扱わない。GNDの直結は、記録係との間のoffsetを0にしない（`EXP-004`）。
 
 ### Sample rateとlog形式
+
+`取得`・`出してよい条件`・`baud`の行はESP32のADCだけに当てる。
 
 | 項目 | 要件 |
 |---|---|

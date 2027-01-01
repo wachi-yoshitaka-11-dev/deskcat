@@ -116,7 +116,7 @@ addressは一般値で開始してよい側である（[値の決め方](../gove
 | 区分 | GPIO | 制約 |
 |---|---|---|
 | Flash通信専用（**使用禁止**） | 6, 7, 8, 9, 10, 11（`CLK`／`D0`／`D1`／`D2`／`D3`／`CMD`） | 外部回路から絶対に使用しない |
-| Strapping pin（起動modeを決定。用途を厳選） | 0, 2, 5, 12, 15 | GPIO0: boot button。GPIO2: download mode判定。GPIO12(MTDI): flash電圧選択（Highだと起動しない可能性）。GPIO15(MTDO): boot logのsilence制御。GPIO5: SDIO slaveのtiming（使わない）。GPIO2／5はLEDに割り当てた（承認の記録と起動条件は[回路案](led-514-demo.md)の`判断の出所`、`起動時の電位`、`board上の接続`） |
+| Strapping pin（起動modeを決定。用途を厳選） | 0, 2, 5, 12, 15 | GPIO0: boot button。GPIO2: download mode判定。GPIO12(MTDI): flash電圧選択（Highだと起動しない可能性）。GPIO15(MTDO): boot logのsilence制御。GPIO5: SDIO slaveのtiming（使わない）。GPIO2／5はLEDに割り当てた（承認の記録と起動条件は[LEDの回路](led-514-demo.md)の`判断の出所`、`起動時の電位`、`board上の接続`） |
 | UART0（board上USB-UARTブリッジ専用） | 1（TX）, 3（RX） | 下の`UART-TX`・`UART-RX`の行による |
 | Input-only（出力不可） | 34, 35, 36（VP）, 39（VN） | GPIO39は、SAR ADCの電源投入時に入力が約80 ns Lowに引かれるため、ADC1を使うこの設計ではUARTの受信に使えない（[ESP32 Series SoC Errata](https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/esp-chip-errata-en-master-esp32.pdf) v3.0の`[GPIO-3.11]`） |
 | WROOM/SOLO-1専用（WROVERでは予約） | 16, 17 | 今回のmoduleはESP-WROOM-32Dのため使用可 |
@@ -152,8 +152,8 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | UART-TX | Firmware flashingとdebug log（どのbuildでも） | Output | GPIO1（固定、board上USB-UARTブリッジへ内部接続） | 変更不可（chip内蔵UART0） | ESP-IDFのconsole設定（起動logを出力） | 新たな外部配線用のGPIOとして使用しない |
 | UART-RX | Firmware flashing。applicationがstdin（UART0）を読むbuildは`firmware/esp32/src/console.rs`のmodule docが持つ | Input | GPIO3（固定） | 変更不可 | 同上 | 同上 |
 | PI-UART-TX | SBC-01（`RXD`） | Output | GPIO13（`MTCK`） | 外部pullは付けない（5項目に効かない。初期化前の不正なbyteは改行境界で再同期する前提で、**初期化時のglitchそのものは確かめていない**。[protocol](../protocol/esp32-pi-protocol.md)の「Transport」） | UART1。baudとframingは同「Transport」 | 接続は[信号線をつないでよい条件](#信号線をつないでよい条件)に従う。reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpd`（`IO_MUX`）。**resetからfirmwareの設定までの状態は未確認**（同protocolの「Transport」）。`MTCK`・`MTMS`を使うため、JTAG debugは使えない。**Pi linkを持つbuild（既定buildを含む）は、GPIO14のHighが続いてから、このpinをTXとして駆動する（`PI-UART-RX`の行）。** |
-| PI-UART-RX | SBC-01（`TXD`） | Input | GPIO14（`MTMS`） | 外部pullは付けない（同上） | 同上 | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpu`。firmwareは、内部pull-downで読んでHighが続いてから、UARTを始める（それまでGPIO13も入力。`pi_port.rs`。実機では未確認）。resetからfirmwareの設定までは未確認。接続の条件と回り込みの弱点は[信号線をつないでよい条件](#信号線をつないでよい条件) |
-| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down | GPIO | 通信状態の表示。直列に330 Ωを入れる（[回路案](led-514-demo.md)）。Strapping pin。リセット中の電位は0（`EXP-072`）。解除からfirmwareの設定までは未確認。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
+| PI-UART-RX | SBC-01（`TXD`） | Input | GPIO14（`MTMS`） | 外部pullは付けない（同上） | 同上 | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpu`。firmwareは、内部pull-downで間を置いて読み、Highが続いてから、UARTを始める（読みの間の短いLowには気づかない。`pi_port.rs`。実機では未確認）。resetからfirmwareの設定までは未確認。接続の条件と回り込みの弱点は[信号線をつないでよい条件](#信号線をつないでよい条件) |
+| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down | GPIO | 通信状態の表示。直列に330 Ωを入れる（[LEDの回路](led-514-demo.md)）。Strapping pin。リセット中の電位は0（`EXP-072`）。解除からfirmwareの設定までは未確認。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
 | LED-REACT | LED-REACT-01（赤） | Output（Highで点灯） | GPIO5（J3-10） | 外部pull-down | GPIO | 猫の反応の表示。330 Ω、Strapping pin、起動時の電位、駆動するbuildは同上 |
 
 ## Pi–ESP32間のtransport（GPIO UART、2026-09-28に変更）
@@ -229,7 +229,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 `[x]`の根拠の実装と実測は、「今の板」と書いたもののほか、2026-10-31に組み直す前の板の記録である。`EXP-*`は[experiment-log][experiment-log]にある。
 
 - [x] 割り当てたpinがmodule flash用に予約されていない（GPIO6-11を使用していない）
-- [x] Outputがbootstrap要件と競合しない（GPIO2／5は`LED-COMM`／`LED-REACT`。[回路案](led-514-demo.md)の`起動時の電位`。今の板で、2枝をつないだまま書き込みと起動ができた。`EXP-052`。GPIO0／12／15は使っていない）
+- [x] Outputがbootstrap要件と競合しない（GPIO2／5は`LED-COMM`／`LED-REACT`。[LEDの回路](led-514-demo.md)の`起動時の電位`。今の板で、2枝をつないだまま書き込みと起動ができた。`EXP-052`。GPIO0／12／15は使っていない）
 - [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用）
 - [x] ADC測定pinを予約済みで、ADC2をWi-Fi併用下で使っていない（GPIO32/33/36はすべてADC1）
 - [ ] 5 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（**未達。**`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した）

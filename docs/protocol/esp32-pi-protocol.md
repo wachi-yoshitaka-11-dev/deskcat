@@ -454,19 +454,7 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 
 これから解決する`TBD`は、ID、解決日、根拠、解決したfieldをここに書く。
 
-解決済み：`PROTO-TBD-003`・`PROTO-TBD-005`・`PROTO-TBD-017`の全部と、`PROTO-TBD-002`・`PROTO-TBD-011`・`PROTO-TBD-012`の一部。解決日と根拠は[固定した版の表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/6ac05c46a6afdca989aed2a821f8aec0a3ec042f/docs/protocol/esp32-pi-protocol.md#revision履歴)にある。
-
-`PROTO-TBD-001`の全部と、`PROTO-TBD-002`の残り（2026-12-25、[#802](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/802#issuecomment-8052602329)）：実機の記録（応答した行は最長約984 bytes）とhostのtest（1024 bytesちょうど）で、115200 bpsと1024 bytesに決めた。
-
-`PROTO-TBD-009`・`PROTO-TBD-015`・`PROTO-TBD-018`の全部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：使っていないので値を決めずにやめた。`head_touched.strength`、Draft schema revisionの表明、`protocol_fault`。
-
-`PROTO-TBD-012`の一部（2026-12-23、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：値を決めずにやめた。受理上限、`hello`の受理予約枠、応答の送出上限と集約window、確保する帯域。
-
-`PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。方式は設計の判断で、EXP-066は`ping`の間隔とloss timeoutの根拠である。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
-
-`PROTO-TBD-011`・`012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：§3.1に、今の値のまま決めた。設計の判断で、専用の試験はしない。無応答での再送と起動し直しの上限には、EXP-024（`deploy/README.md`）でPi実機が達した。
-
-`PROTO-TBD-012`の一部（2026-12-28、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：返すものが無いのでやめた。`rate_limited`の後の`hello`の再送。
+解決済み：`PROTO-TBD-001`・`002`・`003`・`005`・`009`・`010`・`011`・`012`・`015`・`017`・`018`。解決日、根拠、やめた項目は[固定した版](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/a801ec7a468bf8246a61eda0dec959d8f31d5672/docs/protocol/esp32-pi-protocol.md#解決した-tbd)にある。
 
 ## Draft schemaの互換性
 

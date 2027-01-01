@@ -14,7 +14,7 @@
 //!
 //! **serial linkの断（EOF、切断のI/O error、致命的なI/O error）は、すべてprocessの終了（75）で扱う。**
 //! 再接続を持たない。supervisorが新しい`sid`でprocessを起動し直し、
-//! 仕様の「Piが再起動した場合」の手順に入る（仕様の「Envelope」は「protocolはその再起動の自動化を禁じない」とする）。
+//! 仕様の「Piが再起動した場合」の手順に入る。
 //! このprocessの設計はlink断をESP32の再起動とは扱わない（覚えたESP32の`sid`は、process終了とともにPiの側で捨てる。
 //! ESP32は再起動していないので`sid`は変わらず、新しいPi processは`hello`のACKからその`sid`を知る。仕様の「Piが再起動した場合」）。
 //! **Pi自身のprocessの再起動**は、仕様の「Piが再起動した場合」の手順であり、「Envelope」は「protocolはその再起動の

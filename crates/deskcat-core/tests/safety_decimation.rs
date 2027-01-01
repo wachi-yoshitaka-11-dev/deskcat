@@ -83,8 +83,6 @@ impl Lcg {
 struct Worst {
     /// `max(|v_k − v_(k−1)| − 2·VELOCITY_ULP, 0) / T_k`の最大（f32の丸めを引いた値）。
     acceleration: f64,
-    /// 参考：`|v_k − v_(k−1)| / ((T_k + T_(k−1)) / 2)`の最大（窓の中心どうしの間隔）。
-    acceleration_by_mean: f64,
     /// `|v_k|`の最大。
     velocity: f64,
     /// 出力した回数。
@@ -123,7 +121,7 @@ fn run(n: u32, jitter: Jitter, seed: u64, switch_every: usize, ticks: usize) -> 
     let mut rng = Lcg(seed + 1);
     let mut worst = Worst::default();
     let mut window = 0.0f64;
-    let mut previous: Option<(f64, f64)> = None;
+    let mut previous_velocity = 0.0f64;
     for index in 0..ticks {
         let slot = (index / switch_every) as u64 + seed;
         let target = TARGETS[usize::try_from(slot % TARGETS.len() as u64).expect("< 7")];
@@ -164,17 +162,13 @@ fn run(n: u32, jitter: Jitter, seed: u64, switch_every: usize, ticks: usize) -> 
         );
         let elapsed = f64::from(window_s);
         let velocity = f64::from(setpoint.velocity());
-        let (previous_velocity, previous_elapsed) = previous.unwrap_or((0.0, elapsed));
         let delta = (velocity - previous_velocity).abs();
         worst.acceleration = worst
             .acceleration
             .max((delta - 2.0 * VELOCITY_ULP).max(0.0) / elapsed);
-        worst.acceleration_by_mean = worst
-            .acceleration_by_mean
-            .max(delta / f64::midpoint(elapsed, previous_elapsed));
         worst.velocity = worst.velocity.max(velocity.abs());
         worst.outputs += 1;
-        previous = Some((velocity, elapsed));
+        previous_velocity = velocity;
         window = 0.0;
     }
     worst
@@ -255,24 +249,4 @@ fn jitter_inside_the_tolerance_never_exceeds_the_bounds() {
         reached >= TEST_MAX_ACCELERATION * 0.99,
         "sweepの最大の加速度 {reached} が上限に届いていない"
     );
-}
-
-/// 参考：窓の中心の間隔で数えた加速度。`Limiter`は窓の間隔`T_k`で制限するので、中心の間隔で数えると
-/// 上限を超えうる（間引かない`Limiter`も、step自身の間隔で制限するため同じ）。値を出すだけで、上限は主張しない。
-#[test]
-fn centre_interval_acceleration_is_reported_for_reference() {
-    for tolerance in [0.002f32, 0.01] {
-        let mut worst_mean = 0.0f64;
-        for n in [1u32, 3] {
-            for seed in 0..40u64 {
-                for switch_every in 3usize..40 {
-                    let worst = run(n, Jitter::Within(tolerance), seed, switch_every, 300);
-                    worst_mean = worst_mean.max(worst.acceleration_by_mean);
-                }
-            }
-        }
-        println!(
-            "tolerance {tolerance}: worst acceleration by the centre interval {worst_mean:.3}"
-        );
-    }
 }
