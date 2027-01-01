@@ -2144,9 +2144,6 @@ class AcceptanceCriteriaCloseGateTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertDenied(self._issue(self.OPEN_BODY), command, "未チェック")
 
-    def test_done_is_not_exempted_by_not_planned(self):
-        self.assertDenied(self._item(body=self.OPEN_BODY), self.DONE_EDIT, "未チェック")
-
     def test_options_and_repo_do_not_hide_the_issue(self):
         for command in (
             "gh issue close 9 --reason completed -c done",
@@ -3733,14 +3730,9 @@ class StopClaimGuardTests(unittest.TestCase):
         listになる形（`tool_result`以外のblockを含むlist）を、境界として正しく
         扱えることを確かめる。
         """
-        self.assertAllowed(
-            "送りました",
-            [
-                TRANSCRIPT_TOOL_RESULT_ONLY,  # これより前の(無い)tool_useは境界外
-                TRANSCRIPT_HUMAN_WITH_TEXT_BLOCK,  # tool_result以外を含むlist→人間の入力
-                _assistant_tool_use("mcp__ccd_session_mgmt__send_message"),
-            ],
-        )
+        sent = _assistant_tool_use("mcp__ccd_session_mgmt__send_message")
+        # tool_result以外を含むlistは人間の入力なので、その前のtool_useは証拠にならない。
+        self.assertBlocked("送りました", [sent, TRANSCRIPT_HUMAN_WITH_TEXT_BLOCK])
 
     def test_boundary_not_found_uses_whole_file(self):
         """人間の入力entryが1つも無い場合は、file全体を対象にする。

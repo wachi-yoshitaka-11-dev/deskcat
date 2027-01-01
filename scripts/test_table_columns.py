@@ -150,7 +150,8 @@ class FindMismatchesTests(unittest.TestCase):
         text = "\n".join([
             "```text",
             "| A | B |",
-            "| --- |",
+            "| --- | --- |",
+            "| 1 |",
             "```",
         ])
         mismatches, tables, rows = check.find_mismatches(text)
@@ -280,7 +281,7 @@ class CommandLineTests(unittest.TestCase):
         """`git add`していないfileは検査対象に入らない。"""
         self._commit("docs/tracked.md", "テキストのみ\n")
         untracked = Path(self.directory) / "docs" / "untracked.md"
-        untracked.write_text("| A | B |\n| --- |\n| 1 |\n", encoding="utf-8")
+        untracked.write_text("| A | B |\n| --- | --- |\n| 1 |\n", encoding="utf-8")
         result = _run(self.directory)
         self.assertEqual(result.returncode, 0, result.stderr)
 

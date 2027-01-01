@@ -69,7 +69,7 @@ pub enum Message {
     /// Pi→ESP32。名前付きの高水準motionを要求する。
     ///
     /// **型があることは、motionを実行してよいことを意味しない。**受理する名前と
-    /// `speed`／`repeat`の上限は、firmwareが持つ方針である。名前の判定はfirmwareの`pi_link.rs`が行い（catalogが空の間は
+    /// `speed`／`repeat`の上限は、firmwareが持つ方針である。名前の判定はfirmwareの`pi_link.rs`が行い（catalogに無い名前は
     /// `invalid_payload`）、上限の判定はservoの経路があるときだけ動く（module doc）。
     PlayMotion(PlayMotion),
 }
@@ -626,7 +626,7 @@ pub struct PlayMotion {
     ///
     /// 閉じたenumにしない。**受理する名前は、firmwareのmotion catalogが持つ方針である**
     /// （module doc）。byte長に、このmoduleでは数を置かない。行の最大長
-    /// （[`limits::MAX_LINE_BYTES`]）が縛る。未知の名前とcatalogが空の間は、`invalid_payload`で
+    /// （[`limits::MAX_LINE_BYTES`]）が縛る。未知の名前は、`invalid_payload`で
     /// 拒否すると仕様の「`play_motion`」が定める。firmwareは`pi_link.rs`で、現在のsessionの`play_motion`をこの拒否として扱う。
     pub name: String,
     /// 正規化されたspeed。
