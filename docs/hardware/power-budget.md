@@ -514,15 +514,15 @@ railの波形を、監視する相手とは別の電源で動く記録係で読�
 - 決めたのは記録係の役割だけで、必要な帯域を満たすとは言わない。必要な帯域は`TBD`で、servoの起動の過渡の公開値が無い（`HW-TBD-034`(6)）。
 - 給電の経路は、回路図では監視する相手のrailを通らない。給電されていない間に分圧とGNDから回り込む経路は、確かめていない。監視する相手と一緒に止まると分かったら、この採用は覆る（`HW-TBD-034`(6b)）。
 - **5 V railをADCへ直結しない。**ArduinoのAV<sub>CC</sub>と監視する5 Vは別の電源で、railが超えると、飽和するか入力の保護へ電流が流れる。直結するには、入力の保護と余裕の予算を一次資料で裏付ける（`TBD`）。
-- 残りは[HW-TBD-034](tbd-register.md#hw-tbd-034)の(2)(5)(6)(6b)(7b)である。**済むまで、読みを受け入れに使わない。**済んでも、sampleの間は見えない。
-- 記録係の値と制約（SRAM、ADC clock、baud、`V_INT`、換算）は、`hardware/measurement/arduino-transient-logger/arduino-transient-logger.ino`の頭が持つ。
+- 残りは[HW-TBD-034](tbd-register.md#hw-tbd-034)の(2)(5)(6)(6b)(7b)である。**済むまで、読みを受け入れに使わない。**済んでもsampleの間は見えない。
+- 記録係の値と制約は、`hardware/measurement/arduino-transient-logger/arduino-transient-logger.ino`の頭が持つ。
 
 ##### DT830Bを電流測定に使うときの制約（2026-08-21）
 
-- **`DT830B`の電流端子は使わない。**servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）・段階Cの電流は、`MEAS-01`（0.1 Ω）の両端の電圧を電圧rangeで読んで求める。測定器は買い足さない（所有者の決定、2026-09-28。[#3][issue-3]、[#488][i488]）。端子の上限は[hardware-bom.md][bom]の`MEAS-03`が持つ。
+- **`DT830B`の電流端子は使わない。**servoの確認（[#17](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/17)）・段階Cの電流は、`MEAS-01`（0.1 Ω）の両端の電圧を電圧rangeで読んで求める。測定器は買い足さない（所有者の決定、2026-09-28。[#3][issue-3]、[#488][i488]）。端子の上限、電圧の上限、読みの最小の単位は[hardware-bom.md][bom]の`MEAS-03`が持つ。
 - **読みを、しきい値との照合に使わない。**range別の確度が資料に無く、読みが下回っても、実際の電流が下回る証明にならない。`3V3` pinの測定では、board自身とGPIOの分の上界が無い間、確度が取れても使わない。確度が無いことを、結果と一緒に記録する。
 - `MEAS-01`は、breadboardに挿して使う間、±5 %、±300 ppm/℃で扱い、校正しない。はんだ付けすると±(2 %＋0.05 Ω)変わりうるので、この扱いを当てない。
-- 5 V railの電圧は20 Vのrangeで読む。電圧の上限と読みの最小の単位は、`MEAS-03`の行が持つ。
+- 5 V railの電圧は20 Vのrangeで読む。
 
 ### GND topology（測定前に必ず確定させる）
 
@@ -534,13 +534,15 @@ railの波形を、監視する相手とは別の電源で動く記録係で読�
 ```
 
 - **shuntはservoの戻り専用**で、star pointとservo GND端子の間だけに入れる。
-- **ESP32のGNDはstar pointへ直結**し、shuntを通さない。logic GNDとstar pointの間に直列の抵抗を入れない（0 Ω）。
+- **ESP32のGNDはstar pointへ直結**する（直列の抵抗を入れない）。
 - `ADC-SHUNT`は、servo GND端子の側をstar pointを基準に読む（`I_servo × 0.1 Ω`）。正になる向きを、配線のときに記録する。
 - 許すGNDのoffsetは最大0.2 V（2 A × 0.1 Ω）で、servoの側にだけ出ること。電源を切って導通で確かめる（[#405][i405]の受け入れ条件）。
 
 **この形が組めなければ、測定しない。**段階B-1で得た結果を、段階Cのtopologyの検証として扱わない。GNDの直結は、記録係との間のoffsetを0にしない（`EXP-004`）。
 
 ### Sample rateとlog形式
+
+`取得`・`出してよい条件`・`baud`の行はESP32のADCだけに当てる。
 
 | 項目 | 要件 |
 |---|---|
