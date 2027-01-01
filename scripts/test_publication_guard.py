@@ -69,7 +69,8 @@ class PublicationPatterns(unittest.TestCase):
         self.assertIn("secret or certificate", self.categories("export " + "TOKEN=" + "x1" * 6))
         for text in ("WIFI_PASSWORD=<placeholder>", "export WIFI_PASSWORD=${WIFI_PASSWORD2}", 'WIFI_PASSWORD="${WIFI_PASSWORD2}"',
                      "GITHUB_TOKEN=${{secrets.S3_TOKEN}}", "pub wifi_password: String,", 'let wifi_password = env!("WIFI_PASSWORD2");',
-                     "next_token = parse_token(line2)", "client_secret: 未設定", "WIFI_PASSWORD: 8文字以上のASCIIの値",
+                     "next_token = parse_token(line2)", "client_secret: 未設定", "export TOKEN=<placeholder>", "export TOKEN=${GITHUB_TOKEN}",
+                     "export TOKEN=your-token-here", "WIFI_PASSWORD: 8文字以上のASCIIの値",
                      "DB_PASSWORD=process.env.DB_PASSWORD2", "AWS_SECRET=config.s3_secret_name", "next_token = tokens[index1]", "max_token: 4096", "WIFI_PASSWORD=changeme"):
             with self.subTest(text=text):
                 self.assertEqual(self.categories(text), set())
