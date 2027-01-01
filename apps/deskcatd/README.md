@@ -2,8 +2,8 @@
 
 Raspberry Pi Zero W（V1.1）向けのRustサービスである。
 
-- Pi上のtoolchainの状態：[Raspberry Pi開発端末Setup](../../docs/runbooks/raspberry-pi-development-machine-setup.md)（targetを実機で確定したことを指し、`deskcatd`の動作の検証ではない）
-- Pi上で検証済みのcommandと範囲：[検証済みコマンド](../../docs/toolchains/verified-commands.md#raspberry-pi)
+- Pi上のtoolchainの状態：[Raspberry Pi開発端末Setup](../../docs/development/raspberry-pi-development-machine-setup.md)（targetを実機で確定したことを指し、`deskcatd`の動作の検証ではない）
+- Pi上で検証済みのcommandと範囲：[検証済みコマンド](../../docs/development/verified-commands.md#raspberry-pi)
 - 導入と運用、独り言の有効化：[deploy/README.md](../../deploy/README.md)
 - moduleの一覧は`src/lib.rs`、終了の規則は`src/daemon.rs`、引数は`src/cli.rs`（`--help`）が持つ。
 

@@ -754,7 +754,7 @@ fn a_status_that_never_follows_the_ack_is_asked_for_again() {
     assert!(find_id(&t.sent(), |m| matches!(m, Message::GetStatus)).is_none());
 }
 
-// ---- 表のセルごとのtest（`daemon.rs`のmodule docの表） ----
+// ---- 要求の種類と結果の組ごとのtest（正本は`src/disposition.rs`） ----
 
 fn rejected(reply_to: u32, code: ErrorCode) -> Message {
     ack(reply_to, AckStatus::Rejected, Some(code))

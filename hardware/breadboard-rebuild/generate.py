@@ -223,7 +223,7 @@ OFFBOARD = [
      "A18 側を抜いておく。挿したら通電の前に、gpio-assignment.md の `信号線をつないでよい条件` の6を行う"),
     ("X4", "B1:D7", "SERVO_SIG", "サーボの plug の黄の穴",
      "D7 側を抜いておく。挿すのは、docs/hardware/servo-safety-limits.md のこの線を使う手順と、その回の実行承認に従うときだけ"),
-    ("X5", "B1:-30", "GND", "共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず universal-board/plan.md の A7 のとおりつなぐ）",
+    ("X5", "B1:-30", "GND", "共通 GND（ESP32 の GND をサーボの GND と共通にする線。`PROTO-02` を使う最終の構成（案B）では、この穴を通さず power-board/plan.md の A7 のとおりつなぐ）",
      "−30 側を抜いておく。条件は X4 と同じ。ほかに、#801 の reset 中の SERVO-PWM の読み（docs/hardware/servo-safety-limits.md の「reset中のSERVO-PWMの読み（#801）」）の手順と承認に従うときは、−30 側だけを挿し、板の外の端をテスターの黒の線を留める点にする。#18 の試験の間の板の外の端は、servo-safety-limits.md の段0の2"),
 ]
 
@@ -855,7 +855,7 @@ def build_svg():
         'font-family="Noto Sans CJK JP, Hiragino Sans, Meiryo, sans-serif" font-size="13">',
         f'<rect width="{SVG_W}" height="{SVG_H}" fill="#fff"/>',
         '<text x="30" y="36" font-size="22" font-weight="bold">ブレッドボードの組み直し後の配置（#512）</text>',
-        '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py。hardware/breadboard/layout.svg はこの図と同じ内容。</text>',
+        '<text x="30" y="62" fill="#444">生成元: hardware/breadboard-rebuild/generate.py</text>',
     ]
     for b in BOARDS:
         draw_board(out, b)
@@ -986,7 +986,7 @@ def build_table():
     L.append("## 載せないもの")
     L.append("")
     L.append("- `MEAS-02`（Arduino）の線（A0・GND）と、その 10 kΩ 分圧。測定器であり、試験のときに足す。")
-    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（universal-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`の W1 の項を通す）。J2-7 の列 B1 K18・L18 を空けてある。")
+    L.append("- `MEAS-01` の shunt と GPIO32（`ADC-SHUNT`）の線。GPIO32 の線は今の配線に無い。最終の構成では `PROTO-02` の W1 から J2-7 へつなぐ（power-board/plan.md の A6。つなぐ前に、power-budget.md の`サーボ接続前`の W1 の項を通す）。J2-7 の列 B1 K18・L18 を空けてある。")
     L.append("")
     return "\n".join(L) + "\n"
 

@@ -85,7 +85,7 @@ titleは概要だけの説明文にし、`[Bug]`のようなprefixや連番のID
 | `Start date`／`Target date` | 着手と完了の予定日（JST）。空欄にしない。変わったら更新する |
 
 Issueのclose後は、close実施者が`Start date`を着手日、`Target date`をclose日にする。日付の更新のためにCIへ長期secretを置かない。
-作成・更新・close・reopenの後は、[metadata操作手順](docs/runbooks/github-metadata.md)で実値を読み戻す。
+作成・更新・close・reopenの後は、[metadata操作手順](docs/development/github-metadata.md)で実値を読み戻す。
 
 ## Branches
 
@@ -108,7 +108,7 @@ Pull Requestのbaseは`develop`にする。Releaseかmilestoneの基準を満た
 
 ## 検証マトリクス
 
-順は[AGENTS.md](AGENTS.md#検証)、commandは[検証済みコマンド](docs/toolchains/verified-commands.md)、サーボの変更の最低限のcheckは[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)が持つ。
+順は[AGENTS.md](AGENTS.md#検証)、commandは[検証済みコマンド](docs/development/verified-commands.md)、サーボの変更の最低限のcheckは[Hardware Safety Policy](docs/governance/hardware-safety-policy.md#9-サーボの変更の最低限のcheck)が持つ。
 未実行のcheckが受け入れ条件ならIssueをopenのままにする。
 
 ## ハードウェア実験
@@ -210,7 +210,7 @@ Pull Requestを作る前に、作業者が次を行う。
 ### 慎重に扱う path
 
 次のpathに触れるPull Requestは、CodeRabbitの`full review`の完走（どれか1つのcommitで）と所有者の承認が要る。承認を得たら、本文の全体が`承認 <mergeするheadの40桁のSHA>`の1行だけのコメントを残し（上の例外でも）、承認の記録は別に書く。`gh pr merge`の前にhookが確かめるのは記録だけで、承認そのものではない。
-この一覧とhookの一覧は一致させる。`/`で終わるものはその配下のすべてである。
+この一覧とhookの一覧は一致させる。`/`で終わるものはその配下のすべてである。移す前のpath（hookの`REVIEW_TARGET_MOVED`）も同じに扱う。
 
 - CIのworkflow：`.github/workflows/`
 - hook：`scripts/hooks/`、`.githooks/`、`.claude/settings.json`、`scripts/review_coverage.py`、
@@ -218,10 +218,9 @@ Pull Requestを作る前に、作業者が次を行う。
 - 指示と規則：`AGENTS.md`、`CLAUDE.md`、`CONTRIBUTING.md`
 - 安全・電気・サーボの制限・ピンの割り当て・電源の正本の文書：`docs/governance/hardware-safety-policy.md`、
   `docs/hardware/servo-safety-limits.md`、`docs/hardware/gpio-assignment.md`、`docs/hardware/power-budget.md`
-- 基板（KiCadのfile）：`hardware/deskcat.kicad_pcb`、`hardware/deskcat.kicad_sch`、`hardware/deskcat.kicad_pro`、
-  `hardware/DeskCat.kicad_sym`、`hardware/DeskCat.pretty/`、`hardware/fp-lib-table`、`hardware/sym-lib-table`
-- 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、`hardware/breadboard/`、
-  `hardware/breadboard-rebuild/`、`hardware/universal-board/`
+- 基板（KiCadのfile）：`hardware/kicad/`
+- 配線図、結線表、netlistとその生成の道具：`hardware/overview/`、
+  `hardware/breadboard-rebuild/`、`hardware/power-board/`
 - 筐体のモデル（頭が胴や線に当たって servo が拘束されるかを決める）：`hardware/enclosure/`
 - ピンと安全の強制：`firmware/esp32/src/`
 - サーボの制限：`crates/deskcat-core/src/safety/`、`crates/deskcat-core/Cargo.toml`（libm の feature が limiter の計算の経路を決める。#903）

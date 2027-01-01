@@ -30,9 +30,6 @@ use crate::domain::Millis;
 pub struct LocalMinutes(u16);
 
 impl LocalMinutes {
-    /// 1日の分数。
-    pub const PER_DAY: u16 = 24 * 60;
-
     /// 時・分から作る。範囲外は`None`。
     #[must_use]
     pub const fn new(hour: u8, minute: u8) -> Option<Self> {

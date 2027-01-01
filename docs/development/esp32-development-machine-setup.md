@@ -1,9 +1,9 @@
 # ESP32開発端末Setup
 
 > 適用範囲: ESP32 Build profileとESP32 Flash / HIL profile
-> 前提OS: [標準OS](../toolchains/machine-profiles.md#標準os)に従う
+> 前提OS: [標準OS](machine-profiles.md#標準os)に従う
 
-ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](../toolchains/machine-profiles.md) に従う。build の command と確かめた範囲は [検証済みコマンド](../toolchains/verified-commands.md#esp32-firmware) が持つ。周辺回路、servo、Protocol、電源品質は含まない。
+ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](machine-profiles.md) に従う。build の command と確かめた範囲は [検証済みコマンド](verified-commands.md#esp32-firmware) が持つ。周辺回路、servo、Protocol、電源品質は含まない。
 
 ## 構成
 

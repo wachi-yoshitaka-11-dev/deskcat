@@ -20,7 +20,7 @@
 
 ## 検証
 
-**commandの正本は[検証済みコマンド](../../../../docs/toolchains/verified-commands.md)である。**
+**commandの正本は[検証済みコマンド](../../../../docs/development/verified-commands.md)である。**
 
 `Cargo.toml`の`[lints] workspace = true`を消さない。workspace lintはmemberへ
 自動継承されず、消すと`unsafe_code = "forbid"`、`missing_docs = "warn"`、

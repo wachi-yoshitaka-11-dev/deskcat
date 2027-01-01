@@ -17,11 +17,11 @@ ESP32 board（[`MCU-01`](../../docs/hardware/hardware-bom.md)）用のRust firmw
 - 上の版の組み合わせ以外と、長い運転。
 - `bringup-display-13`の段階描画経路の、実機での動作。
 
-使っている版の置き場、採用根拠、導入手順は[ESP32開発端末セットアップ](../../docs/runbooks/esp32-development-machine-setup.md)、実測した環境は[2026-08-06の記録][vr-0806]にある。
+使っている版の置き場、採用根拠、導入手順は[ESP32開発端末セットアップ](../../docs/development/esp32-development-machine-setup.md)、実測した環境は[2026-08-06の記録][vr-0806]にある。
 
 ## Build
 
-commandは[検証済みコマンド](../../docs/toolchains/verified-commands.md)が持つ。
+commandは[検証済みコマンド](../../docs/development/verified-commands.md)が持つ。
 ESP-IDF本体とmanaged toolは`.embuild/`（約4.4 GB）へ展開される。
 
 環境に`IDF_PATH`があると、`.cargo/config.toml`で選んだESP-IDFの版を上書きするため、**`build.rs`がbuildを止める。**意図した外部SDKを使う場合だけ`DESKCAT_ALLOW_EXTERNAL_IDF_PATH=1`（値は厳密に`1`）で通し、上書きしたことと、使ったESP-IDFの版とcommitをVersion Recordへ記録する（`IDF_PATH`の値が載る出力の行は貼らない）。

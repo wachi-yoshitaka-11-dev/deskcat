@@ -1,7 +1,7 @@
 //! 要求の種類 × 返りうる結果 の全数が、決まった振る舞いを持つことの固定。
 //!
-//! 期待は`daemon.rs`のmodule docの表を、ここで独立に書き写したものである。表を直したら、
-//! ここも直す（食い違えばtestが落ちる）。`ErrorCode::ALL`を走査するので、codeが増えると
+//! 期待は、`src/disposition.rs`の`disposition`と独立にここへ書いたものである。片方を直したら、
+//! もう片方も直す（食い違えばtestが落ちる）。`ErrorCode::ALL`を走査するので、codeが増えると
 //! このtestが「期待を足せ」と落ちる。
 
 use deskcat_core::protocol::ErrorCode;
@@ -12,7 +12,7 @@ use Disposition::{
     RetryHelloSameId, RetryLater, StopSending,
 };
 
-/// 表の「応答なし」と「ok」の行。
+/// 「応答なし」と「ok」。
 #[test]
 fn ok_and_no_response_cells() {
     for request in [
@@ -57,7 +57,7 @@ fn expected_hello(code: ErrorCode) -> Disposition {
         | ErrorCode::RateLimited
         | ErrorCode::HardwareUnavailable
         | ErrorCode::DuplicateExpired => ExitFatal,
-        other => panic!("表に無いcode: {other:?}。表とこのtestに行を足す"),
+        other => panic!("期待に無いcode: {other:?}。`disposition`とこのtestに行を足す"),
     }
 }
 
@@ -72,7 +72,7 @@ fn expected_get_status(code: ErrorCode) -> Disposition {
         | ErrorCode::OutOfRange
         | ErrorCode::LineTooLong
         | ErrorCode::HardwareUnavailable => ExitFatal,
-        other => panic!("表に無いcode: {other:?}。表とこのtestに行を足す"),
+        other => panic!("期待に無いcode: {other:?}。`disposition`とこのtestに行を足す"),
     }
 }
 
@@ -87,7 +87,7 @@ fn expected_set_expression(code: ErrorCode) -> Disposition {
         | ErrorCode::OutOfRange
         | ErrorCode::LineTooLong
         | ErrorCode::HardwareUnavailable => StopSending,
-        other => panic!("表に無いcode: {other:?}。表とこのtestに行を足す"),
+        other => panic!("期待に無いcode: {other:?}。`disposition`とこのtestに行を足す"),
     }
 }
 

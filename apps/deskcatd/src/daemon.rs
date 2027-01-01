@@ -20,7 +20,7 @@
 //! **Pi自身のprocessの再起動**は、仕様の「Piが再起動した場合」の手順であり、「Envelope」は「protocolはその再起動の
 //! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32は新しいPi sessionへ遷移し、ESP32の起動後に
 //! 出力の口が一度でもmotionを始めていたならservoの出力を止める。止めた後は、ESP32が`power_on`で起動し直すまでmotionを受けない**
-//! （仕様の「`hello`」の手順1〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
+//! （仕様の「`hello`」の手順1〜3）。首の動きの値（[`crate::motion::MOTION_CONFIG`]）が無い間はmotionを送らないので、失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
 //! 待ちの状態が重なる組み合わせを持たない（この組み合わせは欠陥を生みやすい）。
 //!
 //! # 終了する場合（[`ExitReason`]）
@@ -34,36 +34,15 @@
 //! | 通常commandが`stale_session`で拒否された | 75 | 仕様の「Piが再起動した場合」。ESP32がPiの`sid`を知らない（下の「`stale_session`」） |
 //! | `get_status`が無応答で取り下げられた連続の回数が上限（[`STATUS_RETRY_LIMIT`]）を超えた | 75 | 下の「応答が無いとき」 |
 //! | `Session`が停止した（`id`空間の枯渇） | 75 | 仕様の「Envelope」。新しいsessionが要る。再起動が復帰の経路である |
-//! | Piの`hello`が上の以外の理由で拒否された、`get_status`が決まった拒否（下の表）を受けた、または`hello`をencodeできない | 1 | 設定か実装の誤り。決まった拒否は再送でも変わらない |
+//! | Piの`hello`が上の以外の理由で拒否された、`get_status`が決まった拒否（[`crate::disposition`]）を受けた、または`hello`をencodeできない | 1 | 設定か実装の誤り。決まった拒否は再送でも変わらない |
 //!
 //! **再起動の回数の上限はsupervisor（systemdの`StartLimitBurst`）が持つ。**このcrateは持たない。
 //! 値はunit（`deploy/systemd/deskcatd.service`）が持つ。達するかどうかは、起動の周期による。
 //!
-//! # 要求の結果と振る舞いの表
+//! # 要求の結果と振る舞い
 //!
-//! `hello`（`startup`だけ）、`get_status`、`set_expression`と、返りうる結果の
-//! **全数**である。`ping`は表の外で、下の「`ping`」に書く。`play_motion`も表の外で、[`crate::motion`]の「断られたとき」に書く。[`crate::disposition::disposition`]が
-//! この表を関数にしたもので、`tests/disposition.rs`が`ErrorCode::ALL`の全codeを走査して表と一致することを、
-//! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
-//! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
-//!
-//! 拒否の後の「再要求」「再送」はcooldown（ACK timeoutと同じ長さ。仕様はこの長さを決めていない）の後に行う。
-//!
-//! | 結果 | `hello` | `get_status` | `set_expression` |
-//! |---|---|---|---|
-//! | `ok` | 確立を確かめた。stateを取り直す（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」） | `status`を待つ。**待ちにtimeoutを持たない**（仕様の「`get_status`」）。`status`がまだ要るあいだ、ACK timeoutと同じ間隔で、新しい`id`の`get_status`を送る（仕様の「`get_status`」が許す。上限は置かない） | 反映済みとする |
-//! | `stale_session` | 終了75。`sid`の衝突（仕様の「Session IDが必要な理由」） | 終了75（下記。仕様の「Piが再起動した場合」） | 終了75（下記。仕様の「Piが再起動した場合」） |
-//! | `rate_limited` | 終了1（仕様の「`hello`」の拒否code表） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
-//! | `busy` | 終了1（仕様の「`hello`」の拒否code表） | cooldownの後、新しい`id`で再要求（上限は置かない。仕様の「Error code」「待てば受け付けられる」） | cooldownの後、新しい`id`で再送（仕様の「Error code」「待てば受け付けられる」）。`rate_limited`と同じ`TRANSIENT_RETRY_LIMIT`（3つのcodeで共有）の後は停止 |
-//! | `duplicate_expired` | 終了1 | cooldownの後、新しい`id`で再要求（結果が不明なだけで、状態を読むだけのcommand。仕様の「`get_status`」） | cooldownの後、新しい`id`で再送。結果が不明なだけで、idempotent（仕様の「Retryとduplicate処理」）。上と同じ上限の後は停止 |
-//! | `invalid_payload` | 終了1（仕様の「`hello`」の拒否code表。終端で、同じ`sid`のままcommandを送らない）。再起動すれば新しい`sid`の`startup`になる（仕様の「Envelope」） | 終了1（決まった拒否。繰り返しても結果は変わらない） | 停止。内容の拒否 |
-//! | `unsupported_version`、`unknown_type`、`invalid_envelope`、`out_of_range`、`line_too_long`、`hardware_unavailable` | 終了1（`unsupported_version`は仕様の「`hello`」が終端。他は再評価しても変わらない拒否） | 終了1（同上） | 停止。`hardware_unavailable`は待てば直るとは限らない（仕様の「Error code」）。`unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。応答なしの行を参照 |
-//! | `code`が無い拒否（ふだんは受信のdecodeが行ごと落とし、応答なしと同じ） | 終了1 | 終了1 | 停止 |
-//! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「Session IDが必要な理由」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
-//!
-//! `get_status`の再要求が新しい`id`なのは、状態を読むだけで二重実行の問題が無いため（仕様の「`get_status`」）。
-//! `set_expression`の再送が新しい`id`なのは、通常commandの`rate_limited`は最終的な拒否であり、改めて要求する
-//! 場合は新しい`id`を使うため（仕様の「Retryとduplicate処理」）。ACKが無い`hello`の再送だけが、同じ`(sid, id)`を扱う。
+//! [`crate::disposition::Request`]に並ぶ要求の、返りうる結果ごとの振る舞いは、[`crate::disposition::disposition`]が正本である。
+//! 拒否の後の再要求・再送は、cooldown（ACK timeoutと同じ長さ。仕様はこの長さを決めていない）の後に行う。
 //!
 //! # `ping`（生きている印）
 //!
@@ -173,7 +152,9 @@ pub const HELLO_RETRY_LIMIT: u32 = 3;
 pub const PING_INTERVAL_MS: Option<NonZeroU64> = NonZeroU64::new(1_000);
 
 /// 終了コード: sessionをやり直すための再起動を求める（`EX_TEMPFAIL`）。
-pub const EXIT_SESSION_REDO: u8 = 75;
+///
+/// `deskcatd`はportのlockの失敗もこのcodeで終えるので、診断の実行体の終了codeと同じ定数を使う。
+pub const EXIT_SESSION_REDO: u8 = crate::serial::PORT_LOCKED_EXIT;
 
 /// 終了コード: 再起動で直るとは限らない失敗。
 pub const EXIT_FATAL: u8 = 1;
@@ -719,7 +700,7 @@ impl Daemon {
         }
     }
 
-    /// 要求への結果を、[`disposition`]（module docの表）に従って処理する。
+    /// 要求への結果を、[`disposition`]に従って処理する。
     fn on_ack(&mut self, correlated: &CorrelatedAck, now_ms: u64) {
         let ack = &correlated.ack;
         let answer = if ack.status == AckStatus::Ok {
@@ -834,7 +815,7 @@ impl Daemon {
                 );
                 self.exit = Some(ExitReason::HelloCollided);
             }
-            // `hello`の拒否について、表の他の振る舞いは返らない（testが固定している）。
+            // `hello`の拒否について、ほかの振る舞いは返らない（testが固定している）。
             _ => {
                 log::error!("helloが拒否された: code={code:?}");
                 self.exit = Some(ExitReason::HelloRejected(code));
