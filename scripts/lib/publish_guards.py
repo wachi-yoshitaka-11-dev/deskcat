@@ -1,7 +1,5 @@
 """公開前検査で共有する定数と判定。
 
-prepare_pages.py、validate_pages_output.py、validate_doc_links.py、
-test_link_validators.py がimportする。
 同じpatternを複数scriptで再定義しない（GovernanceのSingle Source of Truth）。
 
 このmoduleは単体で実行しない。

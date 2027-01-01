@@ -135,11 +135,11 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | LCD-SCLK | DISP-01 | Output | GPIO18 | 外部pull不要 | VSPI、SPI Mode 0、clock 6 MHz固定（一次資料から導いた値で、実測ではない。根拠は`firmware/esp32/src/display.rs`のmodule doc） | TOUCH-01と共有 |
 | LCD-MOSI | DISP-01 | Output | GPIO23 | 外部pull不要 | 同上 | TOUCH-01と共有 |
 | LCD-MISO | DISP-01 | Input | GPIO19 | 外部pull不要 | 同上 | TOUCH-01と共有。読むのは`XPT2046`だけである。**ILI9341からの読み出しは期待する値を返さず、原因は特定していない**（[experiment-log][experiment-log]の`EXP-016`〜`EXP-018`） |
-| LCD-CS | DISP-01 | Output | GPIO22 | 外部pull-up `10 kΩ` | Active-low | firmware初期化前もHigh（inactive）に保ち、起動直後のbus contentionを防ぐ。Output設定前にinactiveにする |
+| LCD-CS | DISP-01 | Output | GPIO22 | 外部pull-up `10 kΩ` | Active-low | 初期化前もHighに保ち、起動直後のbusの衝突を防ぐ。Output設定前にinactiveにする。LCDを使うbuildの待つ間は弱いHigh（LCD-RSTも。`bus_lines.rs`） |
 | LCD-DC | DISP-01 | Output | GPIO17 | 外部pull不要 | [Data／command動作](sensor-datasheet-notes.md#lcd-module) | Data／command |
 | LCD-RST | DISP-01 | Output | GPIO16 | 外部pull-up `10 kΩ` | Active-low。timingは`display.rs`のdoc | [2つの注意](#lcd-rstの2つの注意)を守る |
 | LCD-BL | DISP-01 | Output | GPIO4 | 外部pull-down `4.7 kΩ` | `active-high`、digital on/off | 外部pull-downがfirmware初期化前もOffに定める。firmwareまたは外部pullが確定させるまでOffを保証しない。**確認できたのはESP32側の信号レベルまでである**（`EXP-011`。残る2点は[競合check](#競合check)）。直接大電流をdriveしない（module側で電流制限されている前提、現物確認要） |
-| TOUCH-CS | TOUCH-01 | Output | GPIO21 | 外部pull-up `10 kΩ`（LCD-CSと同じ理由） | Active-low | DISP-01とSCLK／MOSI／MISOを共有 |
+| TOUCH-CS | TOUCH-01 | Output | GPIO21 | 外部pull-up `10 kΩ` | Active-low | LCD-CSと同じ |
 | TOUCH-IRQ | TOUCH-01 | Input | GPIO34 | **外部pullを付けない**（付けると[有害](#touch-irqへ外部pull-upを付けてはならない)） | Edge／level要確認 | touch検出 |
 | ACCEL-SDA | ACCEL-01 | Bidirectional | GPIO25 | 外部pull-up `4.7 kΩ`（一般値での開始値。導出された確定値ではない） | 100 kHz（[Standard-mode](#初回bring-upのmode決定)） | ENV-01と共有。ADXL345はI2C／SPI選択式 |
 | ACCEL-SCL | ACCEL-01 | Bidirectional | GPIO26 | 同上 | 同上 | 同上 |
@@ -148,7 +148,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | ENV-SCL | ENV-01 | Bidirectional | GPIO26（ACCEL-01と共有） | ACCEL-SCLと同じ1本 | ACCEL-SCLと同じ | 同上 |
 | SERVO-PWM | SERVO-01 | Output | GPIO27 | **外部pull-down必須**（推奨ではない）`4.7 kΩ`×1（[値の根拠](#servo-pwmを47-kωにした理由)）。**実装済みだが、今の板でのreset中の実測は未了である**（[`HW-TBD-027`](tbd-register.md#hw-tbd-027)） | 周期とpulse幅は[servo-safety-limits.md](servo-safety-limits.md)に従う | 外部pull-downが確定させるまで、servoは不定pulseを受けうる。Lowと仮定しない。**`PROTO-02`の構成では、shunt（R20）が開放になると、servoの信号入力から`SERVO-SIG`とR19（回路図の番号。B1の配線表のR6）を通って、3.3 Vを超えうる電位がこのpinへ回りうる。**`PROTO-02`の`J6`からservoへ給電する前に、[power-budget.md](power-budget.md)の`サーボ接続前`のW1の項を通す。起動時とdriver故障時の状態は`HW-TBD-019`で検討する |
 | ADC-SHUNT | MEAS-01 | Input（ADC1_CH4） | GPIO32 | 外部pull不要（shunt両端が電位を決める） | ADC1、減衰0 dB（0–1.1 V）。0.1 Ω×最大2 A＝0.2 V | Servo rail低側shuntの電圧。`PROTO-02`のW1でつなぐ前に、`SERVO-PWM`の行と同じ項を通す。低電流側の精度限界は[power-budget.md](power-budget.md)の測定計画を参照 |
-| ADC-5V | MEAS-01 | Input（ADC1_CH5） | GPIO33 | **分圧器10 kΩ／10 kΩ（比1/2）。**分圧後の最大は約2.5 V | ADC1、減衰11 dB（約0–3.1 V） | 5 V railの電圧。**分圧が入っていることは、今の板で確かめていない**（`EXP-052`） |
+| ADC-5V | MEAS-01 | Input（ADC1_CH5） | GPIO33 | **分圧器10 kΩ／10 kΩ（比1/2）。**分圧後の最大は約2.5 V | ADC1、減衰11 dB（約0–3.1 V） | 5 V railの電圧（`HW-TBD-008`） |
 | ADC-3V3 | MEAS-01 | Input（ADC1_CH0） | GPIO36（VP） | 分圧器10 kΩ／10 kΩ（比1/2）。分圧後の最大は約1.65 V | ADC1、減衰11 dB | ESP32の3.3 V railの電圧。3.3 Vは減衰11 dBのfull scale（約3.1 V）を超えるため直結しない |
 | UART-TX | Firmware flashingとdebug log（どのbuildでも） | Output | GPIO1（固定、board上USB-UARTブリッジへ内部接続） | 変更不可（chip内蔵UART0） | ESP-IDFのconsole設定（起動logを出力） | 新たな外部配線用のGPIOとして使用しない |
 | UART-RX | Firmware flashing。applicationがstdin（UART0）を読むbuildは`firmware/esp32/src/console.rs`のmodule docが持つ | Input | GPIO3（固定） | 変更不可 | 同上 | 同上 |
@@ -234,7 +234,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 - [x] Outputがbootstrap要件と競合しない（GPIO2／5は`LED-COMM`／`LED-REACT`。[回路案](led-514-demo.md)の`起動時の電位`。今の板で、2枝をつないだまま書き込みと起動ができた。`EXP-052`。GPIO0／12／15は使っていない）
 - [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用）
 - [x] ADC測定pinを予約済みで、ADC2をWi-Fi併用下で使っていない（GPIO32/33/36はすべてADC1）
-- [ ] 5 Vと3.3 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（分圧比1/2。**未達。**今の板の`ADC-5V`の分は`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した。通電しての起動時電圧の検証はこの項目の対象外）
+- [ ] 5 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（**未達。**`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した）
 - [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録）
 - [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pin（`DISP-01`はブレッドボードの受け口まで）とI2Cの2本を今の板で読んだ。`EXP-052`）
@@ -282,12 +282,12 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 
 ### MSP2807のlogic IOが3.3Vで動作することを現物で確認した
 
-未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller IC（ILI9341・XPT2046）が`VCC`（3.234–3.366 V）から直接給電されるのか、board上の`U1`（3.3 V LDO。このrail電圧ではdropout領域）の出力から給電されるのかが分からないためである。
+未達である。メーカー資料の「Logic IO port voltage: 3.3 V TTL」だけでは足りない。controller ICの給電が`VCC`直結かboard上の`U1`経由かが分からないため。
 
 | logic供給node | module側の`VOH`min（`0.8×VDDI`） | ESP32の`VIH`min（0.75×VDD＝2.4255–2.5245 V）との差 |
 |---|---|---|
 | `VCC`直結 | 2.587–2.693 V | 約160–170 mVの余裕 |
-| `U1`出力経由（約2.99 V。導出値で、実測ではない） | 約2.392 V | **約34–133 mV不足**（ESP32が`VOH`をLowと誤読しうる） |
+| `U1`出力経由（約2.99 V。導出値） | 約2.392 V | **約34–133 mV不足**（ESP32が`VOH`をLowと誤読しうる） |
 
 **不足しうるのは、moduleからESP32への向き（touchの`DOUT`／`PENIRQ`等）だけである。**ESP32からmoduleへの向きは、moduleの`VIH`には足りる。
 

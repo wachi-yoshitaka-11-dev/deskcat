@@ -114,7 +114,6 @@ def _collect_anchors(markdown_files, file_texts):
 
     linkのfragmentがここに無ければ、生成siteでpage内jumpが解決しない。
     fileが存在するだけでは検出できないため、link先の存在確認とは別に突き合わせる。
-    過去に見出しの改名で2度壊している。
 
     **anchorを計算できたと主張できない見出しは、別に返す。**kramdownがその文字を
     落とすかを確認していない場合、source側と生成site側の判定がずれる。**どちらへ外しても
@@ -134,7 +133,6 @@ def _collect_anchors(markdown_files, file_texts):
         seen = {}
         # fenced code block内の`#`で始まる行はshell commentであり見出しではない。
         # 数えると偽のanchorが増え、同名見出しの`-1`／`-2`採番がずれる。
-        # このrepositoryのgithub-wiki-home.mdは、実際にbash commentを10行以上含む。
         for line in guards.markdown_outside_fences(file_texts[path]):
             match = HEADING_RE.match(line)
             if not match:
@@ -182,7 +180,7 @@ def main(argv=None):
     # 重複するpathもここで解消される。
     #
     # 拡張子の絞り込みはgitのpathspecに任せず、script側で行う。
-    # 過去のLinux CIでglob pathspecを渡したhelperの結果が0件になったため、
+    # glob pathspecを渡すと、環境によって結果が0件になることがあるため、
     # pathspecのglob解釈や引数展開に依存しない形にして、環境差で走査対象が消えるのを防ぐ。
     tracked_symlinks = guards.get_tracked_symlinks(root)
     tracked_all = guards.get_tracked_files(root, ".")

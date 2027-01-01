@@ -13,12 +13,12 @@
 //! # 正規化1: 切断を表すerrno
 //!
 //! [`IoDisposition::classify`](crate::serial::IoDisposition::classify)は[`std::io::ErrorKind`]だけで判定し、
-//! **知らないkindは意図的に[`Fatal`](crate::serial::IoDisposition::Fatal)へ落とす。**`Fatal`は再接続せずに
+//! **知らないkindは意図的に[`Fatal`](crate::serial::IoDisposition::Fatal)へ落とす。**`Fatal`は
 //! sessionを止める。
 //!
 //! ところが、USB serialのadapterをLinux上で抜くと、下層は`EIO`／`ENXIO`／`ENODEV`を返す。
 //! standard libraryはこれらに対応する`ErrorKind`を持たず`Uncategorized`にするため、
-//! **そのままでは切断が`Fatal`になり、再接続の経路へ入らない。**
+//! **そのままでは切断が`Fatal`になる。**
 //!
 //! この3つを[`std::io::ErrorKind::BrokenPipe`]へ包み直し、`classify`が
 //! [`Disconnected`](crate::serial::IoDisposition::Disconnected)と読めるようにする。`read`／`write`／`flush`の
@@ -26,7 +26,7 @@
 //! 「flush中に抜かれた」だけが`Fatal`になる。
 //!
 //! `EBADF`と`ENOTTY`は**写さない。**前者はこちらのfd管理の誤り、後者はtty以外のpathを
-//! 設定した誤りであり、いずれも再接続では直らない。`Fatal`が正しい。
+//! 設定した誤りであり、いずれもportを開き直しても直らない。`Fatal`が正しい。
 //!
 //! 正規化を[`classify`](crate::serial::IoDisposition::classify)側へ入れない理由は2つある。errnoの意味はdeviceの
 //! 種別に依存する（regular fileの`EIO`は切断ではない）こと、そして`classify`はtestの
@@ -54,7 +54,7 @@
 //!
 //! 既定では、portをcloseするときに`DTR`が落ちる。**本projectの`ESP32` boardで
 //! `DTR`／`RTS`が自動resetへ繋がっているかは確認していない。**繋がっていれば、
-//! 再接続のたびに`ESP32`が再起動することになり、`boot`／`hello`のhandshake
+//! portを開き直すたびに`ESP32`が再起動することになり、`boot`／`hello`のhandshake
 //! に直接効く。
 //!
 //! **確認していない以上、ここでは決めない。**現物の確認と、再起動させるか否かの判断は
@@ -185,7 +185,7 @@ impl SerialDevice {
     /// まだ無い）、`EACCES`（`udev`のruleが当たる前）、`EBUSY`はいずれもUSBの再列挙中に
     /// 起きる一時的なものだが、`classify`はこれらを[`IoDisposition::Fatal`](crate::serial::IoDisposition::Fatal)にする。
     /// **復帰しようとしているまさにその場面でsessionを永久に止めることになる。**
-    /// 再接続のloopは、lockの失敗を除くopenの失敗を、[`Session::begin_reconnect`](crate::serial::Session::begin_reconnect)が
+    /// portを開き直すloopは、lockの失敗を除くopenの失敗を、[`Session::begin_reconnect`](crate::serial::Session::begin_reconnect)が
     /// `None`を返すまで単純に再試行する。下の例がその形である。
     ///
     /// # 例
@@ -532,8 +532,7 @@ mod tests {
     ///
     /// 対の片側を落とすと、Linuxのtty層は`EIO`を返す。standard libraryはこれに
     /// 対応する`ErrorKind`を持たないため、正規化しなければ
-    /// [`crate::serial::IoDisposition::classify`]の既定に従って`Fatal`になり、
-    /// **切断が再接続の経路へ入らない。**
+    /// [`crate::serial::IoDisposition::classify`]の既定に従って`Fatal`になる。
     ///
     /// errnoではなく[`Pump`]で判定する。BSDはこの場面で`Ok(0)`を返すため、
     /// errnoで書くと移植性を失う。どちらでも「切断として観測できる」ことが要件である。
@@ -624,10 +623,9 @@ mod normalization_tests {
         }
     }
 
-    /// **再接続で直らないerrnoは移さない。**
+    /// **portを開き直しても直らないerrnoは移さない。**
     ///
     /// `EBADF`はこちらのfd管理の誤り、`ENOTTY`はtty以外のpathを設定した誤りである。
-    /// 切断として扱うと、直らない状態のまま上限まで再接続を繰り返す。
     #[test]
     fn errnos_that_reconnecting_cannot_fix_are_left_alone() {
         for errno in [libc::EBADF, libc::ENOTTY] {

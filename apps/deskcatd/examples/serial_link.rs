@@ -89,7 +89,7 @@
 //! firmware logでも同じidentityの`code=invalid_payload`、`code=duplicate_expired`、旧sidの`stale_session`を突き合わせる。
 //! firmwareの`status.payload.protocol` counterは現版では0固定なので、診断の根拠にしない。
 //! 空catalogとservoへ渡さない経路の下での拒否試験であり、実motionの非二重実行を実機で
-//! 観測したことにはならない。未確定の`PROTO-TBD-008`・`012`・`013`は残る。
+//! 観測したことにはならない。未確定の`PROTO-TBD-008`・`013`は残る。
 //!
 //! `--verbose`を付けない限り`Info`までを出す。`Debug`まで上げるとread timeoutごとに
 //! 1行出るため（既定50 msなので毎秒20行）、長時間の観察では本当のeventが埋まる。
@@ -636,7 +636,7 @@ fn random_sid_except(excluded: u32) -> std::io::Result<u32> {
     }
 }
 
-/// processを起こすたびにOS乱数からsidを選ぶ（`PROTO-TBD-011`の行）。
+/// processを起こすたびにOS乱数からsidを選ぶ（仕様の「Session IDが必要な理由」）。
 /// PIDを使うと、PIDが繰り返される環境で2回続けて走らせたとき、2回目の`hello`が今のsessionと同じ`sid`になる。
 fn initial_sid() -> std::io::Result<u32> {
     deskcatd::sid::sid_from_os()

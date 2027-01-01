@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""merge の後の片付けの command を順に表示する（[#1078](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1078)）。
+"""merge の後の片付けの command を順に表示する。
 
 **GitHubへ書き込まない。**`gh`で読み、書き込みの本文を`--out`のdirに置き、
 走らせるcommandを表示するだけである。書き込みは表示した`gh`をBashで走らせて行うので、
@@ -268,7 +268,7 @@ def main(argv=None):
     parser.add_argument("pr", type=_positive_int, help="Pull Requestの番号")
     parser.add_argument("issue", nargs="?", type=_positive_int, help="Issueの番号（baseがmainなら省ける）")
     parser.add_argument("--rest", help="Issueを渡すときは必須。このmergeの後もIssueにまだ残っていること"
-                        "（CONTRIBUTINGの「IssueをcloseしないPull Request」）を作業者が書いて渡す。"
+                        "（CONTRIBUTINGの「関連Issueの書き方」）を作業者が書いて渡す。"
                         "字はそのまま「まだ残っていること：」の後ろに入る。残りが無ければ「残り無し」とだけ渡す")
     parser.add_argument("--out", required=True, type=Path, help="本文を置くdir（scratchpad）")
     arguments = parser.parse_intermixed_args(argv)

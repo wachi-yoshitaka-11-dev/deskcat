@@ -1880,6 +1880,109 @@ fn a_replacing_hello_is_acknowledged_only_after_the_real_stop() {
     assert_eq!((port.stops, port.ticks), (1, 2));
 }
 
+/// 入れ替わりで要った`stop`が失敗している間は、再送にも、さらに別の`hello`にもACKを出さない。成功した後の再送で出し、首は動かないままである。
+#[test]
+fn a_replacing_hello_is_not_acknowledged_until_a_failed_stop_succeeds() {
+    let mut port = FakePort::new();
+    port.fail_stops = 5;
+    let mut pi = PiSession::new();
+    let mut motion_dispatch = MotionDispatch::new(MotionCatalog::new([TEST_MOTION]));
+    let mut link_watch = LinkWatch::new(Some(TEST_LINK_MS));
+    let mut servo = WaitingTask {
+        task: RefCell::new(Task::ready(&mut port)),
+        now_ms: 1100,
+    };
+    let mut hello = |servo: &WaitingTask<'_>, sid| {
+        PiReceive {
+            pi: &mut pi,
+            motion_dispatch: &mut motion_dispatch,
+            link_watch: &mut link_watch,
+            servo: Some(servo),
+        }
+        .on_hello(sid, 1, servo.now_ms, |_| {})
+        .reply
+    };
+    assert!(hello(&servo, 10).is_some());
+    let task = servo.task.get_mut();
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+
+    // 確立（1回失敗）、再送（1回失敗）、別の`sid`での確立（2回失敗）、その再送（1回失敗）。
+    for (now_ms, sid) in [(1120, 11), (1130, 11), (1140, 12), (1150, 12)] {
+        servo.now_ms = now_ms;
+        assert_eq!(hello(&servo, sid), None, "now={now_ms}");
+    }
+    servo.now_ms = 1160;
+    assert!(hello(&servo, 12).is_some());
+
+    let task = servo.task.get_mut();
+    for now in (1170..1550).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news(), "now={now}");
+    }
+    assert_eq!(task.request(1550), Some(Err(Rejection::Busy)));
+    assert_eq!((port.stops, port.ticks), (6, 1));
+}
+
+/// 要った`stop`が失敗していても、sessionの切り替えはすぐ行う。新しいsessionの指令には、動かさずに`Busy`で答える。
+#[test]
+fn a_failed_stop_does_not_delay_the_session_switch() {
+    let mut port = FakePort::new();
+    port.fail_stops = u32::MAX;
+    let (mut task, now) = ready_after_a_motion_with_a_failed_stop(&mut port);
+    assert!(!task.main().is_session_done());
+    let ticket = task.post();
+    let _ = task.cycle(now);
+    assert_eq!(task.main().take_reply(ticket), Some(Err(Rejection::Busy)));
+    assert!(!task.main().is_session_done());
+    assert_eq!(port.ticks, 1);
+}
+
+/// 止めることを求めない確立は、前からの`stop`の失敗が残っていても、次の周で済む。
+#[test]
+fn a_session_change_that_needs_no_stop_is_done_at_once() {
+    let mut port = FakePort::new();
+    port.fail_stops = u32::MAX;
+    let mut task = Task::ready(&mut port);
+    assert!(task.control.halt().is_err());
+    for is_replaced in [false, true] {
+        task.main().begin_session(is_replaced);
+        assert_eq!(task.cycle(1110).session, None);
+        assert!(task.main().is_session_done());
+    }
+}
+
+/// 済ませた印は、同じsessionの後の`stop`の失敗では戻らない。
+#[test]
+fn a_later_failed_stop_does_not_undo_a_finished_session_change() {
+    let mut port = FakePort::new();
+    port.fail_ticks = true;
+    port.fail_stops = u32::MAX;
+    let mut task = Task::ready(&mut port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    let failed = task.cycle(1110).tick_failed.expect("the tick fails");
+    assert_eq!(failed.stop, Err("stop failed"));
+    assert!(task.main().is_session_done());
+    let _ = task.cycle(1120);
+    assert!(task.main().is_session_done());
+}
+
+/// 動いている間に別のsessionが置き換え、`stop`が失敗した状態にする。
+fn ready_after_a_motion_with_a_failed_stop(port: &mut FakePort) -> (Task<'_>, u64) {
+    let mut task = Task::ready(port);
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+    task.main().begin_session(true);
+    assert_eq!(
+        task.cycle(1120).session,
+        Some(SessionChange {
+            discarded: false,
+            stop: Some(Err("stop failed")),
+        })
+    );
+    (task, 1130)
+}
+
 /// `port`を、一度動いて休みが済み、`now`まで触れていないと読んだ状態にする。
 fn ready_after_a_motion(port: &mut FakePort) -> (Task<'_>, u64) {
     let mut task = Task::ready(port);
@@ -2034,6 +2137,60 @@ fn a_lost_link_stops_once_and_latches() {
         task.main().note_touch(Touch::Clear, 1900);
         assert_eq!(task.request(1900), Some(Err(Rejection::Busy)));
         assert_eq!(port.stops, 1);
+    }
+}
+
+/// 動いている間に受信が途切れた周まで進める。その`stop`の結果と、次の周の時刻を返す。
+fn lose_the_link_while_running(task: &mut Task<'_>) -> (Result<(), &'static str>, u64) {
+    task.main().note_rx(1120 - u64::from(TEST_LINK_MS));
+    assert_eq!(task.request(1100), Some(Ok(())));
+    assert!(!task.cycle(1110).has_news());
+    let lost = task.cycle(1120).link_lost.expect("the link is lost");
+    (lost.stop, 1130)
+}
+
+/// 受信が戻り、触れていない状態が続いても、何も起きず、指令を断る。
+fn assert_stays_stopped(task: &mut Task<'_>, from_ms: u64) {
+    task.main().note_rx(from_ms);
+    for now in (from_ms..1500).step_by(10) {
+        task.main().note_touch(Touch::Clear, now);
+        assert!(!task.cycle(now).has_news(), "now={now}");
+    }
+    assert_eq!(task.request(1500), Some(Err(Rejection::Busy)));
+}
+
+/// 受信の途切れでの`stop`が失敗したら、次の周から試し直す。成功し、受信が戻っても、首は動かないままである。
+#[test]
+fn a_failed_stop_on_a_lost_link_is_retried_and_latches() {
+    let mut port = FakePort::new();
+    port.fail_stops = 2;
+    let mut task = Task::ready(&mut port);
+    let (stop, now) = lose_the_link_while_running(&mut task);
+    assert_eq!(stop, Err("stop failed"));
+    assert_eq!(task.cycle(now).stop_retry, Some(Err("stop failed")));
+    assert_eq!(task.cycle(now + 10).stop_retry, Some(Ok(())));
+    assert_stays_stopped(&mut task, now + 20);
+    assert_eq!((port.stops, port.ticks), (3, 1));
+}
+
+/// 受信の途切れで止めた後の置き換えは、止め終えていれば次の周で済み、`stop`が失敗していれば成功するまで済まない。首は動かないままである。
+#[test]
+fn a_session_change_after_a_lost_link_is_done_only_once_stopped() {
+    // 失敗の3回は、途切れた周、置き換えた周の`stop`、同じ周の試し直し。
+    for fail_stops in [0, 3] {
+        let mut port = FakePort::new();
+        port.fail_stops = fail_stops;
+        let mut task = Task::ready(&mut port);
+        let (stop, now) = lose_the_link_while_running(&mut task);
+        assert_eq!(stop.is_err(), fail_stops > 0);
+        task.main().begin_session(true);
+        task.main().note_rx(now);
+        assert!(task.cycle(now).session.is_some());
+        assert_eq!(task.main().is_session_done(), fail_stops == 0);
+        let _ = task.cycle(now + 10);
+        assert!(task.main().is_session_done());
+        assert_stays_stopped(&mut task, now + 20);
+        assert_eq!((port.stops, port.ticks), (1 + fail_stops, 1));
     }
 }
 

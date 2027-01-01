@@ -21,7 +21,7 @@
 //! 自動化を禁じない」とする。ただし**再起動のたびに、ESP32は新しいPi sessionへ遷移し、ESP32の起動後に
 //! 出力の口が一度でもmotionを始めていたならservoの出力を止める。止めた後は、ESP32を起動し直すまでmotionを受けない**
 //! （仕様の「`hello`」の手順1〜3）。このprocessはmotionを送らないので今失うものは表情の同期だけだが、linkが切れるたびにそうなる。この代償と引き換えに、再接続と`hello`の
-//! 待ちの状態が重なる組み合わせを持たない（2b-iの自己レビューで、この組み合わせから欠陥が続けて出た）。
+//! 待ちの状態が重なる組み合わせを持たない（この組み合わせは欠陥を生みやすい）。
 //!
 //! # 終了する場合（[`ExitReason`]）
 //!
@@ -37,8 +37,7 @@
 //! | Piの`hello`が上の以外の理由で拒否された、`get_status`が決まった拒否（下の表）を受けた、または`hello`をencodeできない | 1 | 設定か実装の誤り。決まった拒否は再送でも変わらない |
 //!
 //! **再起動の回数の上限はsupervisor（systemdの`StartLimitBurst`）が持つ。**このcrateは持たない。
-//! 選び直しの回数の上限は`PROTO-TBD-011`が未確定である。unit（`deploy/systemd/deskcatd.service`）の
-//! `StartLimitBurst`（暫定。根拠は無い）に達するかどうかは、起動の周期による。
+//! 値はunit（`deploy/systemd/deskcatd.service`）が持つ。達するかどうかは、起動の周期による。
 //!
 //! # 要求の結果と振る舞いの表
 //!
@@ -48,7 +47,7 @@
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
 //!
-//! 「再要求」「再送」はcooldown（ACK timeoutと同じ長さ。**根拠は無い**。`PROTO-TBD-012`が未確定である）の後に行う。
+//! 「再要求」「再送」はcooldown（ACK timeoutと同じ長さ。仕様が決めたのは`hello`の分だけ）の後に行う。
 //!
 //! | 結果 | `hello` | `get_status` | `set_expression` |
 //! |---|---|---|---|
@@ -103,7 +102,7 @@
 //!
 //! **`ESP32`と`Pi`の起動の順は保証されない。**`ESP32`が未起動、起動中、未接続のあいだは、`hello`にACKが無い。
 //! `hello`を同じ`(sid, id)`で[`HELLO_RETRY_LIMIT`]回再送し、さらにACK timeoutを待っても無ければ、終了する（75）。
-//! **この待ちの長さは、`HELLO_RETRY_LIMIT`とACK timeoutの積（暫定値の組で、約2秒）であり、根拠は無い。**
+//! **この待ちの長さは、`HELLO_RETRY_LIMIT`とACK timeout（暫定値）で決まり、約2秒である。**
 //! その後はsupervisor（systemdの`Restart=`）が新しい`sid`で起動し直すが、再起動の回数が`StartLimitBurst`に
 //! 達すると、ESP32が後から起動しても復帰しない。unit（`deploy/systemd/deskcatd.service`）の再起動の間隔と上限、
 //! および起動を待つ間隔は、unitが受け持つ。**起動の期限（引数）は、この待ちを延ばさない。**
@@ -158,12 +157,12 @@ use crate::motion::{MOTION_CONFIG, MotionConfig, play_motion};
 
 /// `get_status`が無応答で取り下げられてから、送り直してよい連続の回数。**暫定値。**
 ///
-/// 根拠は無い。「有限である」という性質だけを満たす。`PROTO-TBD-011`の数ではない。
+/// 根拠は無い。「有限である」という性質だけを満たす。
 pub const STATUS_RETRY_LIMIT: u32 = 3;
 
-/// `hello`が`rate_limited`で拒否されてから、同じ`(sid, id)`で再送してよい回数。**暫定値。**
+/// `hello`が`rate_limited`で拒否されてから、同じ`(sid, id)`で再送してよい回数。
 ///
-/// 仕様の「Session IDが必要な理由」は有限のbudgetを求め、値を`PROTO-TBD-012`に委ねる。根拠は無い。ACKが無いときの再送も同じ予算を使う。
+/// 仕様の「Session IDが必要な理由」が決めた値である。ACKが無いときの再送も同じ予算を使う。
 pub const HELLO_RETRY_LIMIT: u32 = 3;
 
 /// `ping`（仕様の「`ping`」）を送る間隔（ms）。**`None`の間は`ping`を送らない。**

@@ -6,9 +6,7 @@ base が`main`のPull Requestでは、範囲内commit（squash mergeで`develop`
 `closingIssuesReferences`はPull Request**本文**からしか計算されないため、範囲内の
 個々のcommit messageに書かれたclosing keywordは、本文を見るだけでは検出できない。
 
-実例: 2026-09-01の[#300](https://github.com/wachi-yoshitaka-11-dev/deskcat/pull/300)で
-範囲内commitに`Closes #294`／`Closes #298`／`Closes #296`があり、3件とも対象Issueが
-`CLOSED`だったため無害だった。`main`昇格ではこの型が繰り返しうる。
+`main`昇格ではこの型が繰り返しうる。
 
 **このscriptは報告のみで、何も止めない。**検出しても消せない
 （共有branchの履歴を書き換えない）。できるのは、発火を知ってboardを
@@ -80,8 +78,8 @@ def _issue_state(number, root):
 
     **`root`を作業ディレクトリとして渡す。**`gh`は対象repositoryをcwdのgit remoteから
     推定するため、渡さないとlauncherのcwdの側を見る。`--repository-root`へ別のpathを
-    渡す運用は実在し（`git archive`で展開したscriptsから実repositoryを測る形。
-    `AGENTS.md`の検証手順にある）、**commitを読むrepositoryとIssueを問い合わせる
+    渡す使い方（`git archive`で展開したscriptsから実repositoryを測る形）では、
+    **commitを読むrepositoryとIssueを問い合わせる
     repositoryが食い違う。**別repositoryの同番号を返すか、`未確認`になる。
     """
     if shutil.which("gh") is None:

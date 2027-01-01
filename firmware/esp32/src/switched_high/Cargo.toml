@@ -1,0 +1,18 @@
+[package]
+name = "deskcat-switched-high"
+version = "0.1.0"
+description = "作り終えたPinDriverを受け取り、Highを強く出すか外付けの抵抗に任せるかを切り替える"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+deskcat-core = { path = "../../../../crates/deskcat-core" }
+esp-idf-svc = "0.52.1"
+
+# firmwareのcrateは`forbid`のまま保つ。`unsafe`は`lib.rs`の1か所だけが`allow`する。
+[lints.rust]
+unsafe_code = "deny"

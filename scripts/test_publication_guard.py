@@ -18,6 +18,7 @@ from lib.publication_guard import (
 
 ROOT = Path(__file__).resolve().parent.parent
 EMPTY = Configuration(False, ())
+SPLIT = "本文の file を書く command と、投稿する command を分ける"
 # CLI と hook は、自分の path から決めた repository root の `.publication.local.json` を読む。
 # 手元にこの file があっても結果が変わらないよう、file の無い一時の root へ写して走らせる。
 ISOLATED_FILES = ("scripts/check_publication.py", "scripts/lib/publication_guard.py",
@@ -357,7 +358,7 @@ class PublicationEntrypoints(unittest.TestCase):
                             self.assertNotIn("someone", result.stdout + result.stderr)
 
     def test_claude_hook_is_not_skipped_by_quoted_spelling(self):
-        """引用符で `gh` の綴りを崩しても、秘密の検査が抜けない（#983）。"""
+        """引用符で `gh` の綴りを崩しても、秘密の検査が抜けない。"""
         value = private_address()
         for command in (f'"g"h issue comment 1 --body "{value}"', f"g''h pr comment 1 --body '{value}'"):
             with self.subTest(command=command.split()[0]):
@@ -598,7 +599,7 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(result.returncode, 0)
                 self.assertEqual(result.stdout, "")
                 self.assertNotIn("Publication scan", result.stderr)
-        # 前から走査している command の動きは変えない。
+        # 本文を走査する command の判定は変わらない。
         for command, decision in (('gh issue comment 5 --body "$WORD"', "deny"),
                                   ("gh issue comment 5", "deny"), ('gh pr comment 5 --body "safe?"', None),
                                   ("gh issue edit 5 --add-label safe", None)):
@@ -694,7 +695,7 @@ class PublicationEntrypoints(unittest.TestCase):
                             self.assertIn(f'"permissionDecision": "{decision}"', result.stdout)
 
     def test_claude_hook_scans_the_whole_command_when_a_file_is_posted(self):
-        """本文を file で渡す投稿は、command の字の全体も走査する。値が無ければ通す。"""
+        """本文を file で渡す投稿は、command の字の全体も走査する。値が無ければ、値の理由では止めない。"""
         value = private_address()
         with tempfile.TemporaryDirectory() as directory:
             body = Path(directory) / "body.txt"
@@ -711,10 +712,13 @@ class PublicationEntrypoints(unittest.TestCase):
                         result = self._hook(f"cat > {body} <<'EOF'\n{text}\nEOF\n{post}")
                         self.assertEqual(result.returncode, 0)
                         self.assertNotIn(value, result.stdout + result.stderr)
+                        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"] \
+                            if result.stdout else ""
                         if denied:
                             self.assertIn('"permissionDecision": "deny"', result.stdout)
-                        else:
-                            self.assertEqual(result.stdout, "")
+                        # `named` の投稿は、書いた file と別の file を送る。
+                        self.assertEqual("detected value" in reason, denied)
+                        self.assertEqual(SPLIT in reason, not denied and str(named) not in post)
             # file を渡さない呼び出しでは、gh の引数だけを走査する。
             for command in (f'echo "{value}" ; gh issue comment 5 --body safe',
                             f'echo "{value}" ; gh issue view 5'):
@@ -739,9 +743,11 @@ class PublicationEntrypoints(unittest.TestCase):
                         result = self._hook(command)
                         self.assertEqual(result.returncode, 0)
                         self.assertNotIn(token, result.stdout + result.stderr)
-                        self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
-                        if not denied:
-                            self.assertEqual(result.stdout, "")
+                        reason = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+                        if denied:
+                            self.assertIn('"permissionDecision": "deny"', result.stdout)
+                        self.assertEqual("detected value" in reason, denied)
+                        self.assertEqual(SPLIT in reason, not denied)
             escaped = "".join(f"\\u{ord(char):04x}" for char in address)
             query = 'mutation { sample(body: "safe\\n%s") }'
             cases = ((json.dumps({"body": token}), True), (json.dumps({"body": "safe\n" + token}), True),
@@ -765,6 +771,78 @@ class PublicationEntrypoints(unittest.TestCase):
                         result = self._hook(command)
                         self.assertEqual(result.returncode, 0)
                         self.assertEqual('"permissionDecision": "deny"' in result.stdout, denied)
+
+    def test_claude_hook_denies_a_post_whose_file_is_named_before_it(self):
+        """投稿に使う file の名前が、最後の投稿より前に投稿のほかでも出れば止める。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body, other, quoted = (Path(directory) / name for name in ("body.txt", "other.txt", "a\\b.txt"))
+            for path in (body, other, quoted):
+                path.write_text("safe")
+            post = f"gh issue comment 5 --body-file {body}"
+            denied = (f"cat {other} > {body} ; {post}", f"cat {other} >{body} && {post}",
+                      f"cp {other} {body} && {post}", f"cat > {body} <<'EOF'\nsafe\nEOF\n{post}",
+                      f"python3 edit.py {body} && {post}", f"python3 edit.py --input {body} ; {post}",
+                      f"{post} ; cp {other} {body} ; {post}", f'cp {other} "{directory}"/body.txt ; {post}',
+                      f"wc -m {body} ; {post}",
+                      # path の書き方が違っても、file の名前で見る。
+                      f"cd {directory} ; cp other.txt body.txt ; {post}", f"cp {other} {directory}//body.txt ; {post}",
+                      f"D={directory} ; cp {other} $D/body.txt ; {post}", f"sort {other} -o{body} ; {post}",
+                      f"cat {directory}/sub/body.txt ; {post}",
+                      f"cp {other} '{quoted}' ; gh issue comment 5 --body-file \"{quoted}\"",
+                      # 後ろの区切りが前の語に付いても、投稿を2回と数えない。
+                      f"python3 edit.py --input {body} ; {post} --repo o/r; echo done",
+                      *(f"cp {other} {body} ; {last}" for last in (
+                          f"gh api sample -F body=@{body}", f"gh api sample --field=body=@{body}",
+                          f"gh api sample --input {body}", f"gh api sample --input={body}",
+                          f"gh pr edit 5 --body-file={body}", f"gh pr create --title t -F {body}",
+                          f"gh pr merge 5 --squash --body-file {body}", f'gh issue comment 5 --body-file "{body}"',
+                          f"gh release create v1 --notes-file {body}")))
+            passed = (post, f"{post} && cat {body}", f"{post} ; {post}", f"cat {other} ; {post}",
+                      f"cat {body}.bak ; {post}", f"cat {directory}/my-body.txt ; {post}",
+                      f"gh issue view 5 ; {post}", f"cat {body} ; gh issue view 5", f"{post} --repo o/r; echo done",
+                      f"gh api sample -F a=@{body} -F b=@{other}", f"gh api sample -F a=@{body} -F b=@{body}",
+                      f"for n in 5 6; do gh issue comment 5 --body-file {body} ; done")
+            for commands, expected in ((denied, True), (passed, False)):
+                for command in commands:
+                    with self.subTest(command=command, expected=expected):
+                        result = self._hook(command)
+                        self.assertEqual(result.returncode, 0)
+                        if expected:
+                            output = json.loads(result.stdout)["hookSpecificOutput"]
+                            self.assertEqual(output["permissionDecision"], "deny")
+                            self.assertIn(SPLIT, output["permissionDecisionReason"])
+                            self.assertNotIn(directory, result.stdout)
+                        else:
+                            self.assertEqual(result.stdout, "")
+
+    def test_claude_hook_denies_a_post_cut_inside_a_substitution(self):
+        """投稿の引数に、閉じる前に切れた置換があれば止める。囲んだ置換と、投稿でない command は変えない。"""
+        with tempfile.TemporaryDirectory() as directory:
+            body = Path(directory) / "body.txt"
+            body.write_text("safe")
+            denied = (f"gh api repos/o/r/issues/$(echo 5 | head -1)/comments -F body=@{body}",
+                      f"gh api repos/o/r/issues/$(echo 5 ; echo)/comments --input {body}",
+                      f"gh pr edit 5 --add-label $(echo a | head -1) --body-file {body}",
+                      f"gh issue edit 5 --add-label $(echo a && echo) --body-file {body}",
+                      f"gh issue edit 5 --add-label $((1 | 2)) --body-file {body}",
+                      f"gh pr edit 5 --add-label <(echo a | head -1) --body-file {body}",
+                      f"gh pr edit 5 --add-label \"$(echo \"a | b\")\" --body-file {body}")
+            passed = (f"gh pr edit 5 --add-label \"$(echo a | head -1)\" --body-file {body}",
+                      f"gh pr edit 5 --add-label bug --body-file {body}",
+                      "gh pr view $(echo 5 | head -1) --json title",
+                      "gh api repos/o/r/issues/5 --jq '.labels | map(select(.name | test(\"a\"))) | length'")
+            for commands, expected in ((denied, True), (passed, False)):
+                for command in commands:
+                    with self.subTest(command=command, expected=expected):
+                        result = self._hook(command)
+                        self.assertEqual(result.returncode, 0)
+                        if expected:
+                            output = json.loads(result.stdout)["hookSpecificOutput"]
+                            self.assertEqual(output["permissionDecision"], "deny")
+                            self.assertIn("置換の途中で切れて", output["permissionDecisionReason"])
+                            self.assertNotIn(directory, result.stdout)
+                        else:
+                            self.assertEqual(result.stdout, "")
 
     def _decision(self, command):
         result = self._hook(command)

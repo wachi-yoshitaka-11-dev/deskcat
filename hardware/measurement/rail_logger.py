@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Piのrail電圧と低電圧flagを、再起動をまたいで残すためのpolling logger。
 
-Issue #247 の測定計画3節に対応する。標準ライブラリだけを使う。
+標準ライブラリだけを使う。
 
 **この logger が答えられること**: Pi の software が動いていた区間の
 `get_throttled` と `measure_volts` の推移。

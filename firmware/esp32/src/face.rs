@@ -15,15 +15,15 @@
 //! - `FaceDrawer`: LCD driverを持ち、受けた表情を帯1本ずつ塗る。コメントは下の帯
 //!   （`deskcat_core::face::TEXT_BAND_TOP`から下）だけに描き、表情は帯より上だけを塗るため、コメントの間も顔は消えず、
 //!   表情の変更は反映される。期限が来たら帯だけを消す。1回の`FaceDrawer::poll`で帯かglyphを1本だけ
-//!   塗ってmain loopへ戻るため、描画の間もheartbeatとPi linkの受信は止まらない見込みである
-//!   （`crate::display_test`の同じ方式。**実機では確かめていない**）。
+//!   塗ってmain loopへ戻る（描画の間もheartbeatとPi linkの受信を止めないため。`crate::display_test`と同じ方式）。
 //!
 //! # 確かめていないこと
 //!
-//! **このmoduleの振る舞いは、実機でも確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
+//! **このmoduleの振る舞いは、host testでは確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
 //! `esp_idf_svc`へ依存するため、host testでは動かせない。判定と帯の分け方は`deskcat_core::face`のhost
-//! testが固定している。LCDに表情が出ること、1帯の所要時間、描画中の受信は実機の確認が要る
-//! （#21の実機統合）。切り替えの補間はしない。`transition_ms`は上限の検査だけに使い、受けた表情へ
+//! testが固定している。製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。
+//! 描画と同時に動かしたmain loopの1周の実測と、その範囲は、`main.rs`のmodule docの「timeout と、製品 build の loop の1周の長さの関係」が持つ。
+//! 1帯の所要時間は実機の確認が要る。切り替えの補間はしない。`transition_ms`は上限の検査だけに使い、受けた表情へ
 //! 即座に描き替える。
 
 // 表情を持たない試験buildは`FaceDrawer`を使わないためdead_codeになる。

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """`validate_table_columns.py`の回帰test。
 
-この検査は過去2回、手で数えて逆向きに外れている。**単体testはその2つの穴
-（エスケープしたパイプを区切りと数える／末尾パイプ省略で1セルずれる）を、
-実在した事故の形で再現する。**関数を直接importするcaseと、子processとして起動し
+**単体testは、数え方を誤りやすい2つの穴
+（エスケープしたパイプを区切りと数える／末尾パイプ省略で1セルずれる）を
+再現する。**関数を直接importするcaseと、子processとして起動し
 exit codeと診断出力まで検査するcaseの両方を持つ。
 
 fixtureは実際にGitへcommitする。`get_tracked_files`はGitの追跡状態を見るため、
@@ -60,8 +60,7 @@ class SplitCellsTests(unittest.TestCase):
     def test_escaped_pipe_is_not_a_separator(self):
         """`\\|`はセル内の文字として残り、区切りにならない。
 
-        2026-08-31に、これを区切りと数えて`gpio-assignment.md`へ存在しない
-        不整合2件が報告された。
+        区切りと数えると、存在しない不整合を報告する。
         """
         cells = [cell.strip() for cell in check.split_cells(r"| a\|b | c |")]
         self.assertEqual(cells, ["a|b", "c"])
@@ -69,8 +68,7 @@ class SplitCellsTests(unittest.TestCase):
     def test_missing_trailing_pipe_does_not_shift_count(self):
         """末尾のパイプは省略できる。パイプ数から1を引く数え方は1セルずれる。
 
-        2026-08-28に、この数え方で`hardware-bom.md`の実在する破損を
-        「誤検知」と判定した。ここでは3列headerに対応する3セルの行が、
+        実在する破損を「誤検知」と判定する原因になる。ここでは3列headerに対応する3セルの行が、
         末尾パイプの有無によらず3セルと数えられることを確認する。
         """
         with_trailing = [c.strip() for c in check.split_cells("| x | y | z |")]

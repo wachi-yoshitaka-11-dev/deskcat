@@ -105,7 +105,7 @@ class TestParser(unittest.TestCase):
             b = asr.BlockParser().feed(blk)[0]
             self.assertEqual(b.ref, ref)
             self.assertEqual(asr.REF_NAMES[b.ref], name)
-            # bit0-3 は基準によらず従来どおり
+            # bit0-3 は基準によらない
             self.assertEqual(b.adps, 7)
             self.assertEqual(b.nch, 2)
 

@@ -645,7 +645,6 @@ fn a_session_stopped_by_id_exhaustion_still_flushes_what_it_already_queued() {
 }
 
 /// `id`空間の枯渇で停止した後も、linkが繋がっていれば既存`id`での再送はできる。
-/// 設計の理由はPull Request本文を参照。
 #[test]
 fn resend_still_works_after_the_session_stops_from_id_exhaustion() {
     let mut session = Session::with_first_id(config(), 90_312, u32::MAX);
@@ -671,7 +670,7 @@ fn resend_still_works_after_the_session_stops_from_id_exhaustion() {
 }
 
 /// `id`空間の枯渇で停止し、かつlinkが切れていれば、`resend`は積まない。
-/// 上のtestとの対比。設計の理由はPull Request本文を参照。
+/// 上のtestとの対比。
 #[test]
 fn resend_does_not_enqueue_after_id_exhaustion_while_disconnected() {
     let mut session = Session::with_first_id(config(), 90_312, u32::MAX);
@@ -715,7 +714,6 @@ fn a_fatal_error_drops_the_link_as_well_as_stopping_the_session() {
 }
 
 /// `Fatal`で停止した後は、`resend`がqueueへ積まない。
-/// 設計の理由はPull Request本文を参照。
 #[test]
 fn resend_does_not_enqueue_after_a_fatal_stop() {
     let mut sim = Sim::with_reads(vec![Err(io::Error::from(io::ErrorKind::PermissionDenied))]);
@@ -741,7 +739,7 @@ fn resend_does_not_enqueue_after_a_fatal_stop() {
 /// `ReconnectExhausted`で停止した後も、実際に切断していれば`resend`がqueueへ積まない。
 /// `deskcatd::serial::device`（`SerialDevice::open`のdoc example）が示す参照loopの
 /// 慣行どおり、`pump_read`が`Disconnected`を処理してから`begin_reconnect`を
-/// 呼ぶ順序で構成する。設計の理由はPull Request本文を参照。
+/// 呼ぶ順序で構成する。
 #[test]
 fn resend_does_not_enqueue_after_reconnect_exhausted_while_disconnected() {
     let config = config().with_reconnect(
@@ -772,7 +770,6 @@ fn resend_does_not_enqueue_after_reconnect_exhausted_while_disconnected() {
 /// 停止した時点でlinkが実際にはまだ繋がっているなら、`resend`は積む。
 /// 上のtestが前提とする呼び出し順序（切断処理の後に`begin_reconnect`を呼ぶ）を
 /// 踏まずに状態を作っている（`begin_reconnect`はその順序を強制しない）。
-/// 設計の理由はPull Request本文を参照。
 #[test]
 fn resend_still_enqueues_when_reconnect_exhausted_but_the_link_is_still_connected() {
     let config = config().with_reconnect(

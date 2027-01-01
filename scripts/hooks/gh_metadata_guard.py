@@ -270,6 +270,9 @@ PULL_FILES_LIMIT = 3000
 # commit statusの`Review completed`で残るため、両方を見る。
 CODERABBIT_CHECK_NAME = "CodeRabbit"
 REVIEW_COMPLETED_TEXT = "Review completed"
+# check-runのsummaryにあるreviewのlink（`…/deskcat/pull/<番号>`）。commitは複数のPull Requestに入りうるので、
+# どのPull Requestのreviewかをこの番号で見分ける。
+CODERABBIT_PULL_NUMBER = re.compile(r"/pull/([0-9]+)")
 
 # ghを待つ上限（秒）。超えたら確認できなかったものとして扱いdenyする。
 # **hook全体の上限は`.claude/settings.json`の60秒である。**超えるとhookが落ち、
@@ -820,40 +823,57 @@ def _review_targets(files):
     ]
 
 
-def _run_review_completed(run):
-    """check-runが完走を示すかを返す。**`success`かつsummaryが`Review completed`。**"""
-    output = run.get("output") or {}
-    return (
-        run.get("status") == "completed"
-        and run.get("conclusion") == "success"
-        and REVIEW_COMPLETED_TEXT in (output.get("summary") or "")
-    )
+def _coderabbit_records(repo, number, sha, deadline=None):
+    """commit 1つにある、Pull Request `number`のCodeRabbitの記録を`(記録の一覧, 表示用の文字列)`で返す。
 
-
-def _commit_review_state(repo, sha, deadline=None):
-    """commit 1つのCodeRabbitの状態を`(完走か, 表示用の文字列)`で返す。"""
+    記録は`{"completed", "pending", "text"}`。完走は`success`かつsummaryが`Review completed`。
+    **別のPull Requestの番号を持つcheck-runは、無いものとして扱う。**番号を読めない完走は、どのPull Requestの
+    物か分からないので`completed`を`None`にする。進行中とそのほかは、番号を読めなくても数える。
+    同じcommitのcheck-runは全件を読み（既定では、後の別のPull Requestの1件だけが返りうる）、完走の全部と、
+    最新の1件を数える。終わった後も`in_progress`のまま残る古い記録がある。
+    commit statusには番号が無いので照らさない。
+    """
     runs = json.loads(_gh_json([
-        "api", f"repos/{repo}/commits/{sha}/check-runs?per_page=100",
+        "api", f"repos/{repo}/commits/{sha}/check-runs?check_name={CODERABBIT_CHECK_NAME}&filter=all&per_page=100",
     ], deadline)).get("check_runs", [])
     runs = [run for run in runs if run.get("name") == CODERABBIT_CHECK_NAME]
+    runs.sort(key=lambda run: run.get("id") or 0, reverse=True)
     if runs:
-        done = any(_run_review_completed(run) for run in runs)
-        title = (runs[-1].get("output") or {}).get("title") or runs[-1].get("conclusion")
-        return done, f"check-run `{title}`"
+        records, shown = [], "このPRのCodeRabbitの記録なし"
+        for run in runs:
+            output = run.get("output") or {}
+            title, summary = output.get("title") or "", output.get("summary") or ""
+            pull = CODERABBIT_PULL_NUMBER.search(summary)
+            if pull and int(pull.group(1)) != number:
+                continue
+            completed = (run.get("status") == "completed" and run.get("conclusion") == "success"
+                         and REVIEW_COMPLETED_TEXT in summary)
+            if records and not completed:
+                continue
+            shown = shown if records else f"check-run `{title or run.get('conclusion')}`"
+            records.append({
+                "completed": None if completed and not pull else completed,
+                "pending": run.get("status") != "completed",
+                "text": f"{title} {summary}".lower(),
+            })
+        return records, shown
     statuses = json.loads(_gh_json([
         "api", f"repos/{repo}/commits/{sha}/statuses?per_page=100",
     ], deadline))
+    # statusは履歴を全件、新しい順に返す。**進行中は最新の1件だけで見る**
+    # （`Review in progress`の後に`Review rate limited`で止まった記録がある）。
     statuses = [
         item for item in statuses if item.get("context") == CODERABBIT_CHECK_NAME
     ]
-    if statuses:
-        done = any(
-            item.get("state") == "success"
-            and (item.get("description") or "").startswith(REVIEW_COMPLETED_TEXT)
-            for item in statuses
-        )
-        return done, f"status `{statuses[0].get('description')}`"
-    return False, "CodeRabbitの記録なし"
+    return [
+        {
+            "completed": item.get("state") == "success"
+            and (item.get("description") or "").startswith(REVIEW_COMPLETED_TEXT),
+            "pending": index == 0 and item.get("state") == "pending",
+            "text": (item.get("description") or "").lower(),
+        }
+        for index, item in enumerate(statuses)
+    ], f"status `{statuses[0].get('description')}`" if statuses else "CodeRabbitの記録なし"
 
 
 def _check_coderabbit_review(args, global_repo):
@@ -863,6 +883,7 @@ def _check_coderabbit_review(args, global_repo):
     自己レビューで見て、投げ直さない」と定めており、review完走の後に指摘対応のcommitを
     足すとheadは`Review skipped`になる（#678の`0629fc7`）。**Pull Requestのどれかの
     commitで完走していればよい。**commitごとの確認は並列で行い、完走が見つかれば止める。
+    数えるのはこのPull Requestの完走だけで、番号を読めない完走は数えない（`_coderabbit_records`）。
 
     **確認できない場合もdenyする。**`gh`が失敗する、応答を読めない、のいずれでも
     「完走している」とは言えない。**逃げ道は足さない**（`DESKCAT_SKIP_GH_GUARD`も効かない）。
@@ -890,20 +911,21 @@ def _check_coderabbit_review(args, global_repo):
             "api", "--paginate", f"repos/{repo}/pulls/{number}/commits?per_page=100",
             "--jq", ".[].sha",
         ], deadline).split()
-        head_state = None
+        head_state, unnumbered = None, False
         # 新しいcommitから順に並列で見る。完走が1つでもあれば通す。
         pool = ThreadPoolExecutor(max_workers=COMMIT_CHECK_WORKERS)
         try:
             futures = {
-                pool.submit(_commit_review_state, repo, sha, deadline): sha
+                pool.submit(_coderabbit_records, repo, number, sha, deadline): sha
                 for sha in reversed(shas)
             }
             for future in as_completed(
                 futures, timeout=max(0, deadline - time.monotonic())
             ):
-                done, state = future.result()
-                if done:
+                records, state = future.result()
+                if any(record["completed"] for record in records):
                     return
+                unnumbered = unnumbered or any(record["completed"] is None for record in records)
                 if futures[future] == shas[-1]:
                     head_state = state
         finally:
@@ -925,6 +947,7 @@ def _check_coderabbit_review(args, global_repo):
         "どのcommitでもreviewが完走していない。"
         f" 対象file: {shown}{more}。"
         f" CodeRabbitの状態（head）: {head_state or 'commitを取得できない'}。"
+        f"{' 完走の記録はあるが、どのPRのreviewかを示す番号をsummaryから読めない。' if unnumbered else ''}"
         " CONTRIBUTINGの「慎重に扱う path」に触れる変更は、reviewの完走までmergeしない。"
         " `@coderabbitai full review`の依頼は手順に従い、完走を待つ。"
         " この検査に解除の手段は無い（#688）。"
@@ -1178,12 +1201,12 @@ APPROVAL_RE = re.compile(r"承認\s+([0-9a-fA-F]{40})")
 
 
 def _approved(comments, head):
-    """人のコメントに、本文の全体が `承認 <head の 40 桁の SHA>` のものがあるか。"""
+    """所有者のアカウントのコメントに、本文の全体が `承認 <head の 40 桁の SHA>` のものがあるか。"""
     for comment in comments:
         if not isinstance(comment, dict):
             raise TypeError("コメントの形が想定と違う")
         user = comment.get("user") or {}
-        if not isinstance(user, dict) or user.get("type") != "User":
+        if not isinstance(user, dict) or user.get("type") != "User" or comment.get("author_association") != "OWNER":
             continue
         body = comment.get("body") or ""
         if not isinstance(body, str):

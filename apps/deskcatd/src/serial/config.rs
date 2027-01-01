@@ -68,7 +68,7 @@ pub struct SerialConfig {
     baud: u32,
     /// 送信queueの容量（message数）。**型として0を排除する。**
     outbox_capacity: NonZeroUsize,
-    /// 再接続の方針。
+    /// portを開き直す方針。
     reconnect: ReconnectPolicy,
     /// ACK timeoutと再送の方針。
     retry: RetryPolicy,
@@ -121,7 +121,7 @@ impl SerialConfig {
         Ok(self)
     }
 
-    /// 再接続方針を差し替える。
+    /// portを開き直す方針を差し替える。
     #[must_use]
     pub fn with_reconnect(mut self, reconnect: ReconnectPolicy) -> Self {
         self.reconnect = reconnect;
@@ -153,7 +153,7 @@ impl SerialConfig {
         self.outbox_capacity
     }
 
-    /// 再接続方針。
+    /// portを開き直す方針。
     #[must_use]
     pub const fn reconnect(&self) -> &ReconnectPolicy {
         &self.reconnect
@@ -166,10 +166,7 @@ impl SerialConfig {
     }
 }
 
-/// 再接続の上限とrate limit。
-///
-/// **受け入れ条件は「Reconnectに上限とrate limitがある」ことであり、
-/// 具体的な数値は`serial`が決めない。**
+/// portを開き直す回数の上限とrate limit。
 ///
 /// [`Self::provisional`]が返す値は暫定であり、確定値として扱わない。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,7 +219,7 @@ impl ReconnectPolicy {
         }
     }
 
-    /// 再接続試行の上限回数。
+    /// portを開き直す試行の上限回数。
     #[must_use]
     pub const fn max_attempts(&self) -> u32 {
         self.max_attempts
@@ -244,16 +241,15 @@ impl ReconnectPolicy {
 
 /// ACK timeoutと、同じ`(sid, id)`での再送回数の上限。
 ///
-/// **[`ReconnectPolicy`]とは別の量である。**引き金も単位も違う。前者はtransportの
-/// 再接続（portを開き直す回数と間隔）、こちらはmessageの再送（ACKが返らないことの
+/// **[`ReconnectPolicy`]とは別の量である。**引き金も単位も違う。前者は
+/// portを開き直す回数と間隔、こちらはmessageの再送（ACKが返らないことの
 /// 検知と、同じ`id`での送り直し）を扱う。1つの型に混ぜると、片方の暫定値を
 /// 動かしたときにもう片方が巻き添えになる。
 ///
 /// **2つの値の確定状況は異なる。**ACK timeoutの数値は`PROTO-TBD-004`が未確定であり、
 /// [`Self::provisional`]の`ack_timeout`は暫定値である。一方、再送回数の上限は
-/// `docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」のDraft 2 policyが「ACKが必要なcommandは
-/// timeout後に1回retryする」と既に確定している（`boot`は対象外）。
-/// `ping`／`get_status`はどちらもACKを要する通常commandであり、この1回制限の
+/// `docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」で確定している（`boot`は対象外）。
+/// `ping`／`get_status`はどちらもACKを要する通常commandであり、同節の1回制限の
 /// 対象である。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RetryPolicy {
@@ -283,7 +279,7 @@ impl RetryPolicy {
     /// 決まるまでの仮置きであり、数値そのものに根拠は無い。
     ///
     /// **`max_retries`は確定値である。**`docs/protocol/esp32-pi-protocol.md`の「Retryとduplicate処理」が
-    /// 定める「ACKが必要なcommandはtimeout後に1回retryする」に従う（`ping`／
+    /// 定める1回の再送に従う（`ping`／
     /// `get_status`はどちらもこれに当たる）。
     #[must_use]
     pub const fn provisional() -> Self {
@@ -311,9 +307,7 @@ impl RetryPolicy {
 mod tests {
     use super::RetryPolicy;
 
-    /// `max_retries`は仕様の「Retryとduplicate処理」のDraft 2 policy（「ACKが必要なcommandはtimeout後に
-    /// 1回retryする」）が確定した値であり、`PROTO-TBD-012`（`hello`の再送）待ちの
-    /// 暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
+    /// `max_retries`は仕様の「Retryとduplicate処理」で確定した値であり、暫定値ではない。暫定の値（5など）へ戻す誤りを防ぐ。
     #[test]
     fn provisional_max_retries_matches_the_confirmed_protocol_value() {
         assert_eq!(

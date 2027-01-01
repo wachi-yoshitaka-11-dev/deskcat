@@ -183,7 +183,7 @@ impl Session {
 
     /// 設定と`sid`からsessionを作る。
     ///
-    /// `sid`の生成方法と衝突許容確率は`PROTO-TBD-011`であり、**`serial`は決めない。**
+    /// `sid`の生成方法は仕様の「Session IDが必要な理由」が持ち、**`serial`は決めない。**
     /// 呼び出し側が選んだ値を受け取る。
     #[must_use]
     pub fn new(config: SerialConfig, sid: u32) -> Self {
@@ -392,9 +392,8 @@ impl Session {
     ///
     /// **判定は`stopped`と`link_connected`の両方を見る。`stopped`していない、
     /// またはlinkが繋がっているなら積む。`stopped`していて、かつlinkが
-    /// 繋がっていなければ積まない。**設計の理由はPull Request本文を参照
-    /// （このdocが持つのは契約だけであり、理由はcodeの変更に追随する必要が
-    /// 無いため別に置く）。
+    /// 繋がっていなければ積まない。**停止した後は再接続せず、pumpはlinkが繋がっている間だけ回るので、
+    /// 積んでも送られないためである。
     ///
     /// # Errors
     ///

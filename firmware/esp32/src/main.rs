@@ -16,7 +16,8 @@
 //!   module docにまとめてある
 //! - **既定の製品buildは`ENV-01`（BME280）を60 sごとに測り、session確立後に`environment`をPiへ送る**（`crate::env_report`。
 //!   forced・×1・IIR off。変換を待つ間もmain loopを止めない。送る条件も同moduleのdocが持つ）。
-//! - **既定の製品buildは`DISP-01`（LCD）を描画し、tap入力を読む。`SERVO-PWM`・`ADC-*`はdriveしない。**
+//! - **既定の製品buildは`DISP-01`（LCD）を描画し、tap入力を読む。`SERVO-PWM`はdriveしない。**
+//!   `ADC-5V`・`ADC-3V3`は、起動時に1回だけ読む（`crate::divider_read`）。
 //!   **`TOUCH-*`のうち`TOUCH-CS`（GPIO21）を使い、LCDと同じbusでtouchを読む。**`TOUCH-IRQ`は取らない。
 //!   状態機械で撫でを判定し、`hello`でPi sessionが確立した後に`head_touched`を送る（`crate::touch::StrokeDetector`。
 //!   送る条件も同じdocが持つ）。busは`SpiDriver`を共有し、転送ごとに取る（`crate::spi_port`）。
@@ -29,7 +30,6 @@
 //!   `bench-servo-calib-18` feature付きbuildが`crate::servo_calib`経由で、servoを呼ぶ（詳細は[`crate::servo`]のdoc参照）。
 //! - **追加LED（`LED-COMM`＝GPIO2、`LED-REACT`＝GPIO5）は`crate::led`が駆動する。**
 //!   表示の規則と点灯試験は、同moduleのdocが持つ。`bringup-led-514`は`bringup-display-13`とも組み合わせられる（pinが重ならない）。
-//!   製品buildの表示を実機で確かめたかは、[README](../README.md)の「現在の状態」が持つ。
 //!
 //! # buildの構成
 //!
@@ -53,7 +53,7 @@
 //! | `touch-sample-14` | `TOUCH-01`（XPT2046）の raw 読み出し。SPI3（GPIO18/23/19）、`TOUCH-CS`＝GPIO21、`TOUCH-IRQ`＝GPIO34 で X・Y・Z1・Z2 を読み、IRQ の level とあわせて UART0 に log（`crate::touch`）。`T_IRQ` の変化の時刻と、console から受けた `MARK` の時刻も log する（操作との突き合わせ用）。LCD は初期化せず、`LCD-CS`（GPIO22）を High に固定する。状態機械は配線しない | 単独指定のみ。Pi link の payload は変更しない |
 //! | `touch-lcd-14` | LCDを初期化して点灯し、表情（neutral→happy→surprised）を帯1本ずつ塗り続けながら、同じSPI host（SPI3）で`TOUCH-01`のrawを読む（「LCD通信による許容できないdata lossがない」ことの観察用、`crate::touch_lcd`）。LCDとタッチは`SpiDriver`を共有し、busは転送ごとに取る。帯の途中ではタッチを読まない。console（stdin）は読まず、`MARK`は受け付けない（`T_IRQ`の変化は`touch-sample-14`と同じくlogする）。状態機械は配線しない | 単独指定のみ。**製品buildも同じ共有の型を使う。busを握り続ける型は`touch-sample-14`だけ**（`crate::spi_port`）。`set_expression`は`hardware_unavailable`で拒否する。Pi linkのpayloadは変更しない |
 //! | `bringup-display-13` | LCDの初期化、backlightの点灯、単色fillと四隅pattern | 表情とtapは有効にしない。描画の間のPi linkの受信とheartbeatは`crate::display_test`のmodule docを参照 |
-//! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`IdleTouch`が出力Highにして保ち、touchを読まず、`head_touched`を送らず、首を動かさず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`はこのfeatureを製品経路のcfgから外さない。併用は`link-gap-20`・`led-no-touch-514`以外を`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件` |
+//! | `no-touch-487` | 製品buildと同じ。ただし`TOUCH-CS`（GPIO21）は`crate::bus_lines`がHighに保ち、touchを読まず、`head_touched`を送らず、首を動かさず、LED（GPIO2・GPIO5）に触れない（`led-no-touch-514`と併せるとLEDだけを戻す） | 単独で使う。`build.rs`はこのfeatureを製品経路のcfgから外さない。併用は`link-gap-20`・`led-no-touch-514`以外を`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件` |
 //! | `led-no-touch-514` | `no-touch-487`の製品buildに`crate::led`（GPIO2・GPIO5）だけを戻す。表示は製品buildと同じ | **`no-touch-487`と併せて使う**（`no-touch-487,led-no-touch-514`）。`build.rs`は製品経路のcfgから外さず、`deskcat_product_led`を出す。`no-touch-487`なし、またはそれ以外のfeature（`link-gap-20`を含む）との併用は`compile_error!`で止める。通電の条件は`docs/hardware/power-budget.md`の`touchを読まない製品build（no-touch-487）の通電の条件`。`hello`から始める今の版は実機で確かめていない |
 //! | `bringup-led-514` | 追加LED（GPIO2／GPIO5）の点灯試験（赤→白→両方）と、その後の白の表示（`crate::led`）。製品buildにある赤の`happy`点灯も同じ経路を持つ。このfeatureだけのbuildは表情を持たないため`set_expression`を受理せず、赤は点灯試験の区間だけ点く。`face-21`と組み合わせたbuildは`happy`を受理し、赤を1秒点ける（この併用は`compile_error!`で止めていない） | 表情とtapは有効にしない。`bringup-display-13`とも組み合わせられる |
 //! | `face-21` | LCDの初期化とbacklightの点灯を保ち、`set_expression`の表情を描く。Pi commandを受けなくても、描ける状態になった時点で`neutral`を1回描く（`crate::face`） | `bringup-display-13`とも組み合わせられる。**表情を持たない試験buildは`set_expression`を`hardware_unavailable`で拒否する** |
@@ -79,7 +79,7 @@
 //! Policy](../../../docs/governance/hardware-safety-policy.md)「人間の監視が必要な
 //! 操作」）。
 //!
-//! **Protocol sessionはまだ確立を主張しない。**`boot`の送出と採番は`crate::boot_session`が持つ。
+//! `boot`の送出と採番は`crate::boot_session`が持つ。
 //! Pi→ESP32方向の受信は、main loopから`crate::pi_link::PiLink`へ渡す。
 //!
 //! **Task Watchdog Timer の timeout は ESP-IDF の既定値のままである。**`sdkconfig.defaults` が足した watchdog の項目は
@@ -327,6 +327,7 @@ compile_error!("accel-log-18はbench-servo-calib-18と併用する（単独で�
 compile_error!("bench-wdt-711は単独の試験buildとして使う。他の試験featureとは併用しない。");
 #[cfg(not(any(feature = "bench-servo-calib-18", feature = "bench-wdt-711")))]
 mod boot_session;
+mod bus_lines;
 mod config;
 mod console;
 #[cfg(any(feature = "debug-motion-19", feature = "bench-servo-calib-18"))]
@@ -334,6 +335,8 @@ mod debug_motion;
 mod display;
 #[cfg(feature = "bringup-display-13")]
 mod display_test;
+#[cfg(deskcat_product_mode)]
+mod divider_read;
 mod env;
 #[cfg(deskcat_product_mode)]
 mod env_report;
@@ -381,6 +384,13 @@ mod touch;
 mod touch_lcd;
 
 use esp_idf_svc::hal::delay::FreeRtos;
+#[cfg(any(
+    feature = "bringup-display-13",
+    feature = "face-21",
+    feature = "touch-lcd-14",
+    deskcat_product_mode
+))]
+use esp_idf_svc::hal::gpio::{Gpio16, Gpio21, Gpio22};
 #[cfg(all(
     feature = "bringup-i2c-15-16",
     not(any(feature = "bringup-display-13", feature = "face-21"))
@@ -468,24 +478,16 @@ type BusTouch = IdleTouch;
 /// の`Accelerometer`節`ICの値`表の`I2Cアドレスの選択方式`行）。
 /// **`EXP-015`は、この配線でこのaddress（`0x53`）にDevice ID `0xE5`（期待値と同じ値）の読み出しを得た記録である**
 /// （記録は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>が正本であり、ここへ再掲しない）。
-/// addressは一般値で開始してよい側であり
-/// （[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)
-/// `I2C addressの選択`節「addressは一般値で開始してよい側である」（節が無くなる前のhardware-safety-policy.mdの
-/// 対応表に基づく分類。今は同policyの`値の決め方`がaddressを5項目に効かない値に挙げている））、`SDO`配線を決める側（現物作業）がこの値と異なる配線を選ぶ場合は、この
-/// 定数を実際の配線へ合わせて直す。`ENV-01`側も`GND`側を前提にした
-/// （[`ENV_I2C_ADDRESS`]参照）。
+/// `SDO`の配線は[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)の
+/// `I2C addressの選択`節が持つ。この値と異なる配線にする場合は、この定数を実際の配線へ合わせて直す。
 const ACCEL_I2C_ADDRESS: u8 = 0x53;
 
 /// `ENV-01`（BME280）のI2C address。**`SDO`を`GND`へ配線する前提の値である。**
 ///
 /// `SDO`をGNDへ配線すると`0x76`になる
 /// （[`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)
-/// の`Environmental sensor`節の`Address／select pin`行）。module資料の既定でもある
-/// （[`docs/hardware/gpio-assignment.md`](../../../docs/hardware/gpio-assignment.md)の
-/// `I2C addressの選択`節「`0x76`はmodule資料が「既定」と記す側である」行）。
-/// [`ACCEL_I2C_ADDRESS`]と同じ根拠（一般値で開始してよい側、`gpio-assignment.md`の
-/// `I2C addressの選択`節「addressは一般値で開始してよい側である」行）で、GND側を
-/// 前提にした。**現物確認まで確定しない点も`ACCEL_I2C_ADDRESS`と同じである。**
+/// の`Environmental sensor`節の`Address／select pin`行）。
+/// `SDO`の配線と、異なる配線にする場合の扱いは[`ACCEL_I2C_ADDRESS`]と同じである。
 const ENV_I2C_ADDRESS: u8 = 0x76;
 
 /// I2C busのbaudrate。Standard-mode（100 kHz）。
@@ -715,6 +717,11 @@ fn main() {
     } else {
         "not_driven"
     };
+    let adc_state = if cfg!(deskcat_product_mode) {
+        "read_once"
+    } else {
+        "not_driven"
+    };
     let touch_state = if cfg!(feature = "touch-sample-14") {
         "raw_sample"
     } else if cfg!(feature = "touch-lcd-14") {
@@ -731,7 +738,13 @@ fn main() {
         "not_driven"
     };
     log::info!(
-        "peripherals=taken display={display_state} servo={servo_state} i2c=id_read_attempt pi_link=uart1 adc=not_driven touch={touch_state}"
+        "peripherals=taken display={display_state} servo={servo_state} i2c=id_read_attempt pi_link=uart1 adc={adc_state} touch={touch_state}"
+    );
+    #[cfg(deskcat_product_mode)]
+    divider_read::run(
+        peripherals.adc1,
+        peripherals.pins.gpio33,
+        peripherals.pins.gpio36,
     );
     log::info!(
         "i2c_addresses accel=0x{ACCEL_I2C_ADDRESS:02x} env=0x{ENV_I2C_ADDRESS:02x} baudrate_hz={I2C_BAUDRATE_HZ}"
@@ -1440,14 +1453,11 @@ fn hold_lcd_lines_low(
     }
 }
 
-/// 起動のたびに新しい`sid`を選ぶ（`PROTO-TBD-011`のうち`sid`の生成方法に
-/// 当たる部分。仕様の「Session IDが必要な理由」参照。生成方法は確定するが、衝突許容確率は未確定のまま
-/// 残る。下の「衝突許容確率」節参照）。
+/// 起動のたびに新しい`sid`を選ぶ（仕様の「Session IDが必要な理由」）。
 ///
 /// # 生成方法: NVSの不揮発counter
 ///
-/// **乱数ではなく不揮発counterを使う。**仕様の「Session IDが必要な理由」は生成方法を「未決定事項」の`PROTO-TBD-011`の行で
-/// 確定済みとしている（ESP32は不揮発counter）。この crate は`mem-probe-23`なしの build で`main.rs`先頭の`forbid(unsafe_code)`
+/// **乱数ではなく不揮発counterを使う。**この crate は`mem-probe-23`なしの build で`main.rs`先頭の`forbid(unsafe_code)`
 /// としており、`esp_random()`／`bootloader_random_enable()`（ESP-IDF v5.5.3
 /// `components/esp_hw_support/include/esp_random.h`・`bootloader_random.h`）は
 /// `unsafe extern "C"` fnであるため直接呼べない。加えて、ESP-IDF公式資料
@@ -1466,9 +1476,9 @@ fn hold_lcd_lines_low(
 /// [`EspNvs::set_u32`]で保存する（保存後に停電しても、次回起動は保存済みの
 /// 値から続くため、このboot分の値が失われるだけで、値の再利用は起きない）。
 ///
-/// # 衝突許容確率
+/// # 衝突
 ///
-/// **0ではない。**`u32`一周（`u32::MAX`回のcommit）は実運用で起こらないが、
+/// **起こりうる。**`u32`一周（`u32::MAX`回のcommit）は実運用で起こらないが、
 /// counterが`0`へ戻る経路が一周以外にもある。
 ///
 /// `EspDefaultNvsPartition::take()`は`take_with(true)`（`reinit=true`）を呼ぶ
@@ -1523,7 +1533,7 @@ fn generate_sid(health: &Health) -> u32 {
             return sid_from_uptime(health.uptime_ms());
         }
     };
-    // **`wrapping_add`のままにする。**`u32`一周（`generate_sid`のdoc「衝突許容確率」
+    // **`wrapping_add`のままにする。**`u32`一周（`generate_sid`のdoc「衝突」
     // 参照）は実運用では起こらないため、その先のsidが`0`や過去の小さい値と
     // 見た目上一致しても、`max(1)`のような補正は入れない。補正を入れると、
     // 一周した直後のsidが常に同じ値（`1`）へ寄せられ、実際に一周する状況では
@@ -1589,13 +1599,15 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
     sclk: impl OutputPin + 'static,
     mosi: impl OutputPin + 'static,
     miso: impl InputPin + 'static,
-    cs: impl OutputPin + 'static,
+    cs: Gpio22<'static>,
     dc: impl OutputPin + 'static,
-    rst: impl OutputPin + 'static,
+    rst: Gpio16<'static>,
     bl: impl OutputPin + 'static,
-    touch_cs: impl OutputPin + 'static,
+    touch_cs: Gpio21<'static>,
     now_ms: u64,
 ) -> (Option<Ili9341<'static>>, Option<BusTouch>) {
+    use crate::bus_lines::BusLines;
+    use crate::touch::ChipSelect;
     use esp_idf_svc::hal::spi::config::DriverConfig;
     use esp_idf_svc::hal::spi::SpiDriver;
     use std::rc::Rc;
@@ -1614,8 +1626,16 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
             return (None, None);
         }
     };
-    // **`TOUCH-CS`をHighにするため、touchのdeviceをLCDの初期化より前に作る。**この段で送るのは`IdleTouch`の1回だけで、`StrokeDetector`は何も送らない。
-    // 作れなくてもLCDは続ける（GPIO21の外部pull-upがHighを保つ。`gpio-assignment.md`）。その場合、製品build（`no-touch-487`を除く）は撫でを判定しない。
+    let lines = match BusLines::new(cs, touch_cs, rst) {
+        Ok(lines) => lines,
+        Err(err) => {
+            log::error!("display_driver_new_failed stage=bus_lines error={err}");
+            return (None, None);
+        }
+    };
+    let touch_cs = ChipSelect::Shared(lines.clone());
+    // **点灯より前に内部参考電圧をoffにするため、touchのdeviceをLCDの初期化より前に作る。**この段で送るのは、どちらの型も`touch::open_shared`の1回だけである。
+    // 作れなくてもLCDは続ける（`TOUCH-CS`のHighは`lines`が保つ）。その場合、製品build（`no-touch-487`を除く）は撫でを判定しない。
     #[cfg(deskcat_reads_touch)]
     let created = StrokeDetector::with_shared_bus(Rc::clone(&bus), touch_cs, now_ms);
     #[cfg(not(deskcat_reads_touch))]
@@ -1630,7 +1650,7 @@ fn run_display_bringup<SPI: SpiAnyPins + 'static>(
             None
         }
     };
-    let lcd = match Ili9341::with_shared_bus(bus, cs, dc, rst, bl) {
+    let lcd = match Ili9341::with_shared_bus(bus, lines, dc, bl) {
         Ok(lcd) => lcd,
         Err(err) => {
             log::error!("display_driver_new_failed error={err}");
@@ -1681,14 +1701,16 @@ fn run_touch_lcd<SPI: SpiAnyPins + 'static>(
     sclk: impl OutputPin + 'static,
     mosi: impl OutputPin + 'static,
     miso: impl InputPin + 'static,
-    lcd_cs: impl OutputPin + 'static,
+    lcd_cs: Gpio22<'static>,
     dc: impl OutputPin + 'static,
-    rst: impl OutputPin + 'static,
+    rst: Gpio16<'static>,
     bl: impl OutputPin + 'static,
-    touch_cs: impl OutputPin + 'static,
+    touch_cs: Gpio21<'static>,
     touch_irq: impl InputPin + 'static,
     now_ms: u64,
 ) -> Option<TouchLcd> {
+    use crate::bus_lines::BusLines;
+    use crate::touch::ChipSelect;
     use esp_idf_svc::hal::spi::config::DriverConfig;
     use esp_idf_svc::hal::spi::SpiDriver;
     use std::rc::Rc;
@@ -1700,7 +1722,15 @@ fn run_touch_lcd<SPI: SpiAnyPins + 'static>(
             return None;
         }
     };
-    // **`TOUCH-CS`をHighにするため、タッチのdriverをLCDの初期化より前に作る。**初期化のcommandは共有のSCLK／MOSIへ流れる。
+    // **`TOUCH-CS`をHighにしてから、LCDを初期化する。**初期化のcommandは共有のSCLK／MOSIへ流れる。
+    let lines = match BusLines::new(lcd_cs, touch_cs, rst) {
+        Ok(lines) => lines,
+        Err(err) => {
+            log::error!("touch_lcd_bus_lines_failed error={err}");
+            return None;
+        }
+    };
+    let touch_cs = ChipSelect::Shared(lines.clone());
     let sampler = match TouchSampler::with_shared_bus(Rc::clone(&bus), touch_cs, touch_irq, now_ms)
     {
         Ok(sampler) => sampler,
@@ -1709,7 +1739,7 @@ fn run_touch_lcd<SPI: SpiAnyPins + 'static>(
             return None;
         }
     };
-    let lcd = match Ili9341::with_shared_bus(bus, lcd_cs, dc, rst, bl) {
+    let lcd = match Ili9341::with_shared_bus(bus, lines, dc, bl) {
         Ok(lcd) => lcd,
         Err(err) => {
             log::error!("display_driver_new_failed error={err}");
@@ -1864,7 +1894,6 @@ struct I2cBringup {
 /// この関数の中で1つだけ作り、両方のdriverへ順に貸す（`crate::accel`・`crate::env`
 /// のmodule docが定める設計）。**どの段階で失敗しても、この関数はpanicしない。**
 ///
-/// **両deviceがI2Cモードでbusに応答する前提は、まだ現物で確定していない。**
 /// ADXL345は`CS` pinを`VDD I/O`へ配線する必要がある（Analog Devices ADXL345 Data
 /// Sheet **Rev. 0**（SparkFunがhostする版、`docs/hardware/sensor-datasheet-notes.md`
 /// の「Rev. 0（Revision 4までの出典）とRev. Gには差がある」の節が「Revision 4までの出典」と記録する版と同一）「I2C mode is enabled if
@@ -1876,15 +1905,13 @@ struct I2cBringup {
 /// 裏面はんだジャンパ2箇所は開放だが何を選ぶ設定かboard資料が無く不明
 /// （[`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)
 /// の`module boardの値（秋月 M-06724）`の表の`実装されているinterface（jumper設定）`行「TBD」）。BME280側の`J3`（`CSB`→`VDD`）は
-/// **はんだ付けされた**（実施日・状態・根拠の水準は
+/// **はんだ付けされた**（実施日、状態、導通の測定値が無いことは
 /// [`docs/hardware/sensor-datasheet-notes.md`](../../../docs/hardware/sensor-datasheet-notes.md)の
 /// `jumper（AE-BME280）`節が正であり、ここへ再掲しない。実施の記録は
-/// <https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-014`）。**ただしこの記述を書いたAIセッションは閉を確認しておらず、
-/// 測定値も無い。**
+/// <https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の`EXP-014`）。
 /// **したがってこの関数の読み出しが失敗（`Err`）しても、原因をdriverやbus配線に限らない。**
-/// 上に挙げた`CS`の配線要求が満たされていない場合がありうる。`J3`についても、はんだ付け済みという記述は
-/// ユーザーの申告であって測定で確かめられておらず、**付いていない場合と、付いていても
-/// 品質に問題がある場合の両方が残る。**
+/// 上に挙げた`CS`の配線要求が満たされていない場合と、
+/// `J3`のはんだの品質に問題がある場合がありうる。
 ///
 /// 生byteの解釈は、この前提込みでlogを読む人間の判断とする。
 ///

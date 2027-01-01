@@ -109,7 +109,7 @@ class LinkStressTest(unittest.TestCase):
             self.assertEqual(out.stdout, b"", mode)
 
     def test_zero_count_is_rejected_where_count_is_the_stress(self):
-        # count が stress の量になる mode では 0 も拒む。flood の 0 は確認だけを送り直す使い方（runbook）があるので通す
+        # count が stress の量になる mode では 0 も拒む。flood の 0 は確認だけを送り直す使い方があるので通す
         for mode in ("noise", "oversize", "newline-free"):
             self.assertFalse(self._accepted(mode, 0), mode)
             self.assertTrue(self._accepted(mode, 1), mode)
