@@ -9,22 +9,17 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 | [`params.scad`](params.scad) | **寸法の正本。**値の出所と `TBD` の扱いは冒頭にある |
 | [`lib.scad`](lib.scad) | 胴と頭で使う形の部品。寸法の値は持たない |
 | [`body.scad`](body.scad) | 胴の殻、後ろの壁、ふた |
-| [`head.scad`](head.scad) | 頭の殻、背のふた、頭留めの駒 |
+| [`head.scad`](head.scad) | 頭の殻、背のふた |
 | [`wire-support.scad`](wire-support.scad) | #405 の後の電源の線2本の受けと、線の道 |
 | [`misc/`](misc/README.md) | 本線の外の部品（手元の線の抜けを止める押さえ） |
 | [`assembly.scad`](assembly.scad) | 頭と胴を組んだ形の確かめ。印刷しない |
-| `*.stl` | 印刷用の STL（7）。**`.scad` から作った生成物で、手で直さない** |
+| `*.stl` | 印刷用の STL（6）。**`.scad` から作った生成物で、手で直さない** |
 
 ## 出力
 
 形だけを見る `-D ALLOW_TBD=true` で出した STL は印刷しない。
 
 胴の殻・後ろの壁・ふた、頭の殻・背のふたの command は[検証済みコマンド](../../docs/development/verified-commands.md#筐体の-3d-モデルopenscad)にある。
-頭留めの駒は、この directory で次を実行する。
-
-```bash
-openscad -D 'PART="cone"' -o head-cone.stl head.scad
-```
 
 ふたは、`params.scad` の `LID_GROOVE_PICK` の番号の溝の幅で出る。`wire-support.stl` の command は `wire-support.scad` の冒頭にある。
 
@@ -37,9 +32,8 @@ openscad -D 'PART="cone"' -o head-cone.stl head.scad
 | `body-shell.stl` | 脚の平らな底（開いた上を上に） |
 | `body-rear.stl` | 板の外の面（差し込む縁を上に） |
 | `body-lid.stl` | ふたの上の面（差し込む縁と外の出っ張りを上に）。STL は組んだ向きなので、slicer で裏返す |
-| `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に） |
+| `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に）。留め方が決まるまで刷らない |
 | `head-back.stl` | 板の外の面（STL はこの向き） |
-| `head-cone.stl` | 駒3つの細い側（くぼみのある面を上に。STL はこの向き）。サポートは要らない |
 | `wire-support.stl` | 組んだときの後ろの面（STL はこの向き）。サポートは要らない［計算］ |
 
 設定は次の値で始める。**どれも [一般値] で、測っていない。**刷った結果で直し、直した値はここへ書き戻す。
@@ -66,30 +60,20 @@ openscad -D 'PART="cone"' -o head-cone.stl head.scad
 
 **開ける：**ふたの左右の縁を持って、真上へ引き上げる。
 
-## 頭留めの駒
+## 頭の付け外し
 
-頭をホーンの真ん中のねじで留める。留まり方は `params.scad` の「頭留めの駒」にある。**留まるかは、現物で確かめていない。**
+頭とホーンの留め方と、組む手順は、[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829) の作業リスト16 で決める。どの留め方でも、頭と背のふたの付け外しは、servo の電源と ESP32 の USB を抜いてから行い、次を守る。
 
-**刷る物：**`head-cone.stl` を1回。高さの違う駒が3つできる。くぼみの数が番号で、1 から使う。
-
-背のふたは手順1の後に外し、手順6の後に戻す。どちらも殻を手で支え、LCD の窓を押さず、servo の軸に力を掛けず、軸を回さない。外すときは左右の溝に爪を掛け、まっすぐ引く。途中で動かなくなったら止めて知らせる。
-
-**組む（servo の電源と ESP32 の USB が抜けた状態で）：**
-1. 頭が首に載っていれば、線を引っ張らない所まで横へ下ろす。servo の本体と羽を手で押さえたまま、羽を留めているねじを外し、羽を真上へ抜く。servo の軸は手で回さない。
-2. 十字のホーンを、ねじを付けずに頭の底の受けへ押し込む。長い腕のうち穴が7つの方を頭の前（LCD の側）へ向ける。servo には付けない。
-3. 頭を、ホーンごと、頭の前を胴の前へ向けて、servo の軸の真上に載せる。頭の上を真下へ押して、ホーンを軸に押し込む（押す力はホーンに直に掛かる）。押しても頭がそれ以上沈まなくなったら止める。軸は回さない。
-4. 駒の1を、細い側を下にして、頭の中の床の中心の穴に置く。
-5. servo の付属の短いねじを、先を下にして駒の穴へ落とす。頭を手で押さえて回らないようにし、プラスのビットを指で回す。ねじの頭が駒の底に着き、指の軽い力では回らなくなったら止める。servo の軸は手で回さない。空回りする、またはねじの頭が駒から浮いて止まるなら、通電せずに知らせる。
-6. 通電の前に、頭の真ん中を指でつまんで真上に軽く持ち上げる。強くは引かない。上がらなければよい（駒が床を押さえているかは分からない。特に1は、押さえないことがある）。上がるなら、次の番号に替えて5からやり直す。3で上がる、またはホーンの腕が頭の底の受けから外れるなら、通電せずに知らせる。
-
-**組んだ後：**[servo-safety-limits.md の段3](../../docs/hardware/servo-safety-limits.md#段3頭を載せて決めた範囲の内側で速さと加速度を測る)の`取る受け入れ条件`の受け入れ条件1 を行う。servo に載せた頭を手で回してよいのは、この確かめだけである。
+- 頭を載せるときと外すときは、servo の軸を手で回さない。ホーンを軸に留めるねじは、ホーンか、ホーンに留めてある頭を手で押さえて、回らないようにし、指で回す。締めるときは、指の軽い力で回らなくなったら止める。外した頭は、LCD の線を引っ張らない所へ下ろす。
+- 背のふたを付け外しするときは、殻を手で支え、LCD の窓を押さず、servo の軸に力を掛けず、軸を回さない。外すときは左右の溝に爪を掛け、まっすぐ引く。途中で動かなくなったら止めて知らせる。
+- 頭を載せたら、そのたびに、通電の前に [servo-safety-limits.md の段3](../../docs/hardware/servo-safety-limits.md#段3頭を載せて決めた範囲の内側で速さと加速度を測る)の受け入れ条件1 を行う。
 
 ## 組んだ現物との違い
 
 胴の殻は `e620b36` の STL で刷ってあり、刷り直さない（[#829 issuecomment-7451759175](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7451759175)。判断：TL）。
-次の4つは、今の STL で刷ってあり、このまま使う（リンクは所有者の申告の記録）。
+頭の殻も[今の STL で刷ってある](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956428920)が、頭とホーンの留め方を決めてから刷り直す。**それまで、今の頭の STL は刷らない。**
+次の3つは、今の STL で刷ってあり、このまま使う（リンクは所有者の申告の記録）。
 
-- [頭の殻](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956428920)：上の組む手順2・3 は、この頭で組む
 - [ふた](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7737725802)：左右で閉まり具合が違い、片方は緩い
 - [後ろの壁](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7888502274)
 - [頭の背のふた](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956391978)
