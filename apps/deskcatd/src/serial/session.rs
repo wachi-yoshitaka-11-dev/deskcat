@@ -31,7 +31,7 @@ pub enum ConnectionState {
 
 /// 停止した理由。
 ///
-/// いずれも仕様が定める停止状態に対応する。復帰はprocessの再起動、または
+/// 復帰はprocessの再起動、または
 /// 運用者の明示的なsession resetによる（仕様の「Session IDが必要な理由」）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -272,7 +272,7 @@ impl Session {
             return;
         }
         self.link_connected = true;
-        // port再openとreconnectでは受信中の断片を捨てる（仕様の「Reconnect」）。
+        // port再openとreconnectでは受信中の断片を捨てる。
         // 途中まで読んだlineの続きが、新しい接続の先頭と繋がってはならない。
         self.receiver.reset();
     }

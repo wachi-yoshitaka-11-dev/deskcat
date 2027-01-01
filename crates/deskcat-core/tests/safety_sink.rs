@@ -249,7 +249,7 @@ fn play_limits_need_a_finite_positive_speed_and_a_repeat() {
     }
 }
 
-/// `tick`と`stop`の呼び出しを数える。
+/// `tick`は台本の結果を返し、`stop`は呼び出しを数える。
 struct FakeDrive {
     ticks: Vec<Result<Option<()>, &'static str>>,
     stop_result: Result<(), &'static str>,

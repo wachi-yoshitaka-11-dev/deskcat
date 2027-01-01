@@ -17,7 +17,6 @@
 //! 一次資料は**ILI9341 Datasheet V1.11**
 //! （<https://cdn-shop.adafruit.com/datasheets/ILI9341.pdf>、
 //! sha256 `a9bbfdf6d078f54a6aca7a56cba91246905358d3a4ed738817bfd3f582b5741c`、2026-09-17取得。
-//! 2026-09-28に取り直して同じsha256であることを確かめた。
 //! `docs/hardware/gpio-assignment.md`が§18.2.1・§12.1／§12.2を既に引用しているものと同一文書）。
 //!
 //! - Software Reset (01h、§8.2.2 p.90)。**書込み後5msec待つ**（同節`Restriction`）。
@@ -36,8 +35,7 @@
 //!     写真（`MV=0`で描いた生の座標の向きから決め、`0x28`で四隅が一致した）による。
 //!     実際の物理orientationはmoduleの現物に依存し、一次資料だけからは決まらない
 //!     （[AGENTS.md](../../../AGENTS.md) 推測禁止）。
-//!   - **判定の向きは「横向き、14 pinの`J2`のheaderを右の辺にして見た向き」である**
-//!     （[#13の判断(2)](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/13#issuecomment-5860773100)）。
+//!   - **判定の向きは「横向き、14 pinの`J2`のheaderを右の辺にして見た向き」である**。
 //!     [#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)の仮筐体で
 //!     頭へのLCDの載せ方が決まったら見直す。向きを変えるときは[`MADCTL_LANDSCAPE`]と
 //!     [`WIDTH`]／[`HEIGHT`]だけを変える。

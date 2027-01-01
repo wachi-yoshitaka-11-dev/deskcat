@@ -127,7 +127,7 @@ def run_validator(script_path, arguments=(), timeout_seconds=20):
     """validatorを子processとして実行し、結果とlocal pathの一覧を返す。
 
     stdoutとstderrを同時に読み、pipe bufferの飽和でwaitがdeadlockしないようにする。
-    timeoutではprocess treeを終了させ、設定値だけのtimeoutにしない。
+    timeoutでは子processを終了させ、設定値だけのtimeoutにしない。
     """
     effective = list(arguments)
     if script_path == VALIDATE_OUTPUT and "--pages-config-path" not in effective:
@@ -1359,7 +1359,7 @@ class OutputValidatorBaseUrlTests(OutputValidatorTestCase):
             ("empty for root Pages", 'baseurl: ""', root_link),
             ("empty before a comment", "baseurl: # root Pages", root_link),
             # colonの後ろが空のkeyは、YAMLではnull＝空文字列であり、Jekyllも
-            # root Pagesとして扱う。Python実装は`baseurl: ""`と同じく受理する。
+            # root Pagesとして扱う。validatorは`baseurl: ""`と同じく受理する。
             ("bare key with no value", "baseurl:", root_link),
         )
         for name, config, html in cases:
@@ -1650,7 +1650,7 @@ class FixtureCleanupTests(unittest.TestCase):
     """後始末が read-only file を残さないこと。
 
     このharnessはgit repositoryをfixtureとして作る。Gitのobjectはread-onlyで
-    作られるため、素の`shutil.rmtree`では消えず、`ignore_errors=True`と組み合わせると
+    作られるため、Windowsでは素の`shutil.rmtree`で消えず、`ignore_errors=True`と組み合わせると
     失敗が握りつぶされて一時directoryへ溜まり続ける。
     """
 
@@ -1674,7 +1674,7 @@ class FixtureCleanupTests(unittest.TestCase):
         self.assertFalse(os.path.exists(root))
 
     def test_remove_tree_leaves_link_targets_unchanged(self):
-        """配下の link は外すだけで、link の先の権限と中身を変えない（#977）。"""
+        """配下の link は外すだけで、link の先の権限と中身を変えない。"""
         base = os.path.join(_state["temporary_root"], f"cleanup-links-{uuid.uuid4().hex}")
         root = os.path.join(base, "tree")
         outside_directory = os.path.join(base, "outside")

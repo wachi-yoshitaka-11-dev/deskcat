@@ -1,5 +1,5 @@
 #!/bin/sh
-# hook を起動し、hook が走れなかったときに黙って通さない（#977 作業リスト8）。
+# hook を起動し、hook が走れなかったときに黙って通さない。
 #
 # 使い方：sh run_hook.sh <event> <hook の名前>
 #   event：pre（PreToolUse）・post（PostToolUse）・stop（Stop）

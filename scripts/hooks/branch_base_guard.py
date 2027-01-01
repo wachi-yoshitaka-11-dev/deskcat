@@ -8,8 +8,6 @@ Claude CodeのPreToolUse hookとして、`git checkout -b`／`git switch -c`の�
 誤りがPull Request本文として公開される。**遅れているかどうかは、遅れている側からは
 見えない。**だからbranchを作る時点で機械が見る。
 
-このhookを入れたsession自身、開始時のHEADが`origin/develop`から4 commit遅れていた。
-
 **この検査は`git fetch`を伴う。**fetchしなければ、localの`origin/develop`自体が
 古いままで一致してしまい、**本当の失敗（remoteから遅れていること）を検出できない。**
 branchを作る頻度は低いため、その都度fetchする方を採る。

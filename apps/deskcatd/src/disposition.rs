@@ -7,7 +7,7 @@
 
 use deskcat_core::protocol::ErrorCode;
 
-/// Piが送る要求の種類。
+/// この分類が扱う要求の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Request {

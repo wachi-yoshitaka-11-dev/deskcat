@@ -199,7 +199,6 @@ impl SerialDevice {
     /// use deskcatd::serial::{Pump, SerialConfig, SerialDevice, Session};
     ///
     /// // device名は呼び出し側が設定として渡す。**ここに実機の名前を書かない。**
-    /// // 実機のdevice名は現物で確かめていない。
     /// let config = SerialConfig::new("/dev/example", 115_200)?;
     /// let mut session = Session::new(config.clone(), 90_312);
     ///
@@ -282,7 +281,7 @@ impl SerialDevice {
             // あり`unsafe`を要さない（workspaceは`unsafe_code = "forbid"`である）。
             //
             // **VM上では確認できない。**driverが`CLOCAL`を受け付けなければ、
-            // `serial2`の読み戻し検証がopenを失敗させる。実機では確かめていない。
+            // `serial2`の読み戻し検証がopenを失敗させる。
             #[cfg(unix)]
             {
                 settings.as_termios_mut().c_cflag |= libc::CLOCAL;

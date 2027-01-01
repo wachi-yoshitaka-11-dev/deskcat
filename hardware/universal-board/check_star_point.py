@@ -2,7 +2,7 @@
 """`PROTO-02` の基板ファイルの GND の star point と shunt の規則を確かめる。
 
 規則（docs/hardware/power-budget.md の`GND topology`と、`実装方法を決定した（2026-09-03）`の
-「Gate は共通 GND 戻り（star point）へ抵抗を介してつなぐ」）。基板の net は次のとおり：
+「Gate」の項）。基板の net は次のとおり：
 `/ADC-SHUNT`（shunt `R20` の servo の側の端 A の node。J6−、`W1`）と `/GND`（shunt の
 star の側の端 B から先。R20 の足2、J5−、J7−、J8−、R18 の足2、C1・C2 の−）。
 
@@ -24,7 +24,7 @@ star の側の端 B から先。R20 の足2、J5−、J7−、J8−、R18 の足
    名前で引く足は、規則が「ここが1点」と置いている所なので、2つあれば NG にする。
 
 基板ファイル（`hardware/deskcat.kicad_pcb`）の `B.Cu` の導体と、部品の pad の位置・net だけを読む。導体は直線（`segment`）だけを読み、`B.Cu` 以外の層の `segment` と、`arc`・`via`・`zone` が1つでもあれば NG にする（片面基板で、芯線は直線だけのため）。
-KiCad は使わず、標準ライブラリだけで動く（#913）。90 度の倍数の回転を読む（KiCad の向き：画面で反時計回り）。
+KiCad は使わず、標準ライブラリだけで動く。90 度の倍数の回転を読む（KiCad の向き：画面で反時計回り）。
 
 使い方: `python3 -I hardware/universal-board/check_star_point.py`。規則を満たせば `OK` を出して 0 で終わる。
 """

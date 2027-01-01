@@ -1,6 +1,6 @@
 //! Serial simulator test。
 //!
-//! 受け入れ条件は「**Serial simulator testで一般的なfailureを網羅する**」であり、
+//! 一般的なfailureを網羅し、
 //! 「動く場合」だけのtestにしない。ここで再現するのは次である。
 //!
 //! - 1byteずつしか読めない／書けない（partial I/O）
@@ -99,8 +99,7 @@ impl Transport for Sim {
 }
 
 fn config() -> SerialConfig {
-    // device名は台本の中だけの値である。実機のdevice名は未確認であり、
-    // ここで確定させない。
+    // device名は台本の中だけの値である。
     SerialConfig::new("/dev/simulated", 115_200).expect("設定は妥当である")
 }
 
@@ -320,8 +319,8 @@ fn a_debug_log_line_interleaved_with_a_protocol_line_does_not_corrupt_the_next_f
 }
 
 /// baud不一致等で生じる不正byte列（invalid UTF-8）が混ざっても、続く正常なframeは
-/// 拒否されずに復元される。**仕様の「Transport」が明記する既知の例外（UART1のdriverの初期化時の
-/// glitch、ROM／bootloader・panic handlerの出力）でもない、一般的な通信noiseへの耐性を確認する。**確認したいのはbaudの
+/// 拒否されずに復元される。**仕様の「Transport」が例外とする、UART1のdriverの初期化時の
+/// glitchではない、一般的な通信noiseへの耐性を確認する。**確認したいのはbaudの
 /// 値ではなく、化けたbyte列の後に受信側が復帰できるかである。これは実機・
 /// 一次資料の両方に依存せず、host側のreceiverだけで確定できる。
 #[test]
@@ -1184,7 +1183,7 @@ mod logging {
 /// device nodeは列挙されるが応答しない、という状態は実際に起きる（USB adapterの
 /// 半挿し、相手の電源断）。予算のresetを`note_connected`（＝openが成功しただけ）で
 /// 行うと、「open成功 → 予算が戻る → すぐ切断 → 再試行」が延々と回り、
-/// 受け入れ条件「Reconnectに上限とrate limitがある」が実質的に無効になる。
+/// reconnectの上限が実質的に無効になる。
 ///
 /// 既存の`reconnect_stops_at_the_attempt_limit`はこの経路を踏まない。
 /// あちらはfakeに再openが無く、`note_connected`を1度しか呼ばないためである。
@@ -1279,12 +1278,12 @@ fn the_reconnect_budget_is_restored_by_peer_response_not_by_bytes() {
     );
 }
 
-/// [`PeerSession`]の受け入れ条件: `boot`のsession遷移、`ping`／
+/// [`PeerSession`]の、`boot`で覚える`sid`、`ping`／
 /// `get_status`への応答の相関、`stale_session`の遮蔽。
 ///
 /// `Session`はbyte<->frameの往復だけを持つ（`peer.rs`のmodule doc参照）。ここでは
-/// `Session::pump_read`で復元した[`Frame`]を[`PeerSession`]へ渡し、返ってきた
-/// 応答を別の`Session::send`／`pump_write`で実際にwireへ乗せるところまで確認する。
+/// `Session::pump_read`で復元した[`Frame`]を[`PeerSession`]へ渡し、送る
+/// messageが`Session::send`／`pump_write`で実際にwireへ乗るところまで確認する。
 mod peer_protocol {
     use core::time::Duration;
 
@@ -1370,7 +1369,7 @@ mod peer_protocol {
     /// 受信したlineから、`PeerSession`へ渡す1件のframeを取り出す。
     /// 1件のframeが復元できるまで`pump_read`を回す。
     ///
-    /// `status`のような長いlineは`Session::READ_CHUNK`（512 byte）を超えることがあり、
+    /// `status`のような長いlineは`Session::READ_CHUNK`を超えることがあり、
     /// 1回の`pump_read`では改行まで届かない。複数回のreadにまたがっても
     /// 復元されることは他のtest（`a_line_delivered_one_byte_at_a_time_is_reassembled`）
     /// と同じ性質である。**`line_len`はこれから読むlineのbyte長を渡す。**1回の
@@ -1398,7 +1397,7 @@ mod peer_protocol {
         session
     }
 
-    /// 受け入れ条件: `boot`を受信するとESP32の`sid`を覚える。`boot`には応答しない。
+    /// `boot`を受信するとESP32の`sid`を覚える。`boot`には応答しない。
     #[test]
     fn a_boot_over_the_wire_establishes_the_esp32_sid() {
         let mut esp32_in = connected_session_with_sid(ESP32_SID);
@@ -1419,7 +1418,7 @@ mod peer_protocol {
         assert_eq!(peer.esp32_sid(), Some(ESP32_SID));
     }
 
-    /// 受け入れ条件: `ping`への応答（ACK）を、Piが送った要求と相関できる。
+    /// `ping`への応答（ACK）を、Piが送った要求と相関できる。
     #[test]
     fn pings_ack_is_correlated_with_the_outstanding_request() {
         let mut peer = PeerSession::new();
@@ -1451,7 +1450,7 @@ mod peer_protocol {
         assert_eq!(correlated.request, OutstandingKind::Ping);
     }
 
-    /// 受け入れ条件: `get_status`への応答（ACK＋`status`）を相関し、`status`を受理できる。
+    /// `get_status`への応答（ACK＋`status`）を相関し、`status`を受理できる。
     #[test]
     fn get_status_ack_and_status_are_accepted_for_the_current_session() {
         let mut peer = PeerSession::new();
@@ -1500,7 +1499,7 @@ mod peer_protocol {
         );
     }
 
-    /// 受け入れ条件: 覚えたESP32の`sid`と違う`sid`の`boot`は、ESP32の再起動として報告する。
+    /// 覚えたESP32の`sid`と違う`sid`の`boot`は、ESP32の再起動として報告する。
     #[test]
     fn a_boot_from_another_esp32_sid_reports_a_reboot() {
         let mut peer = PeerSession::new();
@@ -1524,7 +1523,7 @@ mod peer_protocol {
         );
     }
 
-    /// 受け入れ条件: 現在のESP32 sessionを確立していないうちに届いたACKは、
+    /// 現在のESP32 sessionを確立していないうちに届いたACKは、
     /// Piの要求と相関しないため遮蔽する（`stale_session`の遮蔽と同じ考え方）。
     #[test]
     fn an_ack_before_any_session_is_established_is_screened_out() {
@@ -1607,7 +1606,7 @@ mod peer_protocol {
     /// `hello`の`ok`の後の`get_status`がqueueへ入らなくても、送れなかったことを覚えておき、
     /// outboxが空けば次のtickで送り切る。
     ///
-    /// 仕様の「ESP32が再起動した場合」の最初の一歩（step4）がoutbox輻輳で静かに失敗し、二度と送られないのでは
+    /// 仕様の「ESP32が再起動した場合」の手順4がoutbox輻輳で静かに失敗し、二度と送られないのでは
     /// 「Reconnect時に現在状態を同期する」を満たさない。
     #[test]
     fn a_pending_status_sync_is_retried_and_sent_once_the_outbox_has_room() {
@@ -1745,8 +1744,8 @@ mod peer_protocol {
         let mut peer = PeerSession::new();
         let _ = peer.handle_boot(ESP32_SID, boot_payload());
 
-        // configへ持たせたのは50ms timeout。既定のprovisional値（500ms）のままなら、
-        // 30ms経過時点ではまだtimeoutしていないはずである。
+        // configへ持たせたのは50ms timeout。既定値ではなく、
+        // この値でtimeoutすることを見る。
         let config = config()
             .with_retry(RetryPolicy::new(Duration::from_millis(50), 1).expect("妥当な設定"));
         let mut pi = Session::new(config, PI_SID);
@@ -1908,7 +1907,7 @@ mod peer_protocol {
 
     /// 覚えたESP32の`sid`と違う`boot`は再起動として報告し、覚えた`sid`は替えない。
     ///
-    /// Piはprocessを終えて起動し直す（`crate::daemon`）。新しい`sid`のframeは、その前に受けても
+    /// Piはprocessを終えて起動し直す（`deskcatd::daemon`）。新しい`sid`のframeは、その前に受けても
     /// [`PeerRejection::Esp32SidChanged`]で拒否する。
     #[test]
     fn a_boot_with_another_sid_is_reported_and_its_frames_are_rejected() {

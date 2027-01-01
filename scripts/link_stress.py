@@ -95,7 +95,7 @@ def oversize_lines(count):
 
 
 def build_payload(mode, count, sid):
-    """送る byte 列のリスト（`hello` を除く）と、その数え方の説明を返す。"""
+    """送る byte 列のリスト（`hello` を除く）を返す。"""
     if mode == "corpus":
         return corpus_lines()
     if mode == "noise":

@@ -32,13 +32,13 @@ fn main() {
     }
 
     // `IDF_PATH`が設定されていると、`.cargo/config.toml`が`force = true`で固定した
-    // `ESP_IDF_VERSION`（v5.5.3）より優先され、Version Recordが識別していないESP-IDFで
+    // `ESP_IDF_VERSION`より優先され、Version Recordが識別していないESP-IDFで
     // buildされる。生成物は記録と対応しなくなるが、buildは成功するため気づけない。
     //
     // `[env]`ではこの変数を保護できない。managed installを前提としており`IDF_PATH`を
     // 固定値にできないためである。build前の手での確認は
-    // 付け忘れるので、ここで止める。manifestへ`unsafe_code = "forbid"`を
-    // 置いたのと同じ考え方で、人の注意に依存させない。
+    // 付け忘れるので、ここで止める。
+    // 人の注意に依存させない。
     //
     // **このguardが効くのは`IDF_PATH`が実在するESP-IDFを指す場合である**（実測した）。
     // 依存の`esp-idf-sys`のbuild scriptが先に走り、`IDF_PATH`を検出すると

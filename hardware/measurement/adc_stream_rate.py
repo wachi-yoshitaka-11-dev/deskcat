@@ -4,8 +4,8 @@
 `HW-TBD-034` 方式1（独立した外部観測）の作業1で使う。対になる sketch は
 `arduino-transient-logger/arduino-transient-logger.ino` である。
 
-正本は docs/hardware/power-budget.md の `Sample rateとlog形式` と
-`手持ち候補に固有の制約: SRAMと取得方式` であり、合格条件も要件値もここへ再掲しない。
+正本は docs/hardware/power-budget.md の `Sample rateとlog形式` と、
+上の sketch の頭の `記録係の値と制約` であり、合格条件も要件値もここへ再掲しない。
 
 Python 3 の標準ライブラリだけを使う。pyserial は導入しない。
 

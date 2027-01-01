@@ -233,7 +233,7 @@ pub enum DisplayState {
 /// - `ErrorCode::InvalidPayload`: 名前に対応する表情が無い。今のvariantはすべて表情を持つので、この経路には届かない
 ///   （[`shapes`]の`None`と同じく、将来の防御として残している）。
 /// - `ErrorCode::StaleSession`: `sid`が現在のPi sessionでない。
-/// - `ErrorCode::HardwareUnavailable`: 表情を描かない構成である（`face-21`を持たないbuild。待っても受け付けられない）。
+/// - `ErrorCode::HardwareUnavailable`: 表情を描けない（[`DisplayState::Unavailable`]）。
 /// - `ErrorCode::Busy`: LCDがbring-upの試験で塞がっている（終われば受け付けられる）。
 pub fn judge(
     command: &SetExpression,

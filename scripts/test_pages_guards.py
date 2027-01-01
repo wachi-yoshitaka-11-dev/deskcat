@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`prepare_pages.py`の公開境界が、想定した入力で失敗することを確認する。
 
-各caseは一時fileまたはmanifestの一時改変で異常状態を作り、`tearDown`で必ず元へ戻す。
+各caseは一時fileまたはmanifestの一時改変で異常状態を作り、`addCleanup`か`finally`で必ず元へ戻す。
 Gitのindexは変更しない。追跡状態を操作するcaseは、indexを複製して`GIT_INDEX_FILE`で
 切り替える。環境変数は子processへ引き継がれ、`prepare_pages.py`内の`git ls-files`も
 この複製indexを読む。
@@ -792,6 +792,14 @@ class StagedContentGuardTests(PublishGuardTestCase):
             "Secret-like content detected: 404.md", forbidden_messages=(secret,)
         )
 
+    def test_secret_like_content_after_any_line_separator(self):
+        assignment = "token" + ": synthetic-value"
+        for mark in ("\n", "\r\n", *"\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
+            with self.subTest(mark=ascii(mark)):
+                self.assertTrue(guards.secret_like(f"safe{mark}{assignment}{mark}safe"))
+                self.assertTrue(guards.secret_like(f"safe\n{assignment.replace(' ', mark)}"))
+                self.assertFalse(guards.secret_like(f"safe{mark}safe {assignment}"))
+
     def test_personal_path_fails_without_exposing_values(self):
         for personal_path in ("/home/exampleuser/staged.md", "/tmp/x/-home-exampleuser-work/staged.md"):
             with self.subTest(personal_path=personal_path):
@@ -848,8 +856,8 @@ class RequiredSourceTrackingTests(PublishGuardTestCase):
     def test_symlinked_portal_file_and_root_document_fail(self):
         """必須fileの経路でも、symlinkでrepository外の内容を公開しない。
 
-        `.pages-src/`へfileを入れる経路は4つあり、symlinkとreparse pointは
-        どの経路でも同じ理由で拒否する。asset経路だけを塞いでも、portal fileと
+        `.pages-src/`へfileを入れるどの経路でも、symlinkとreparse pointは
+        同じ理由で拒否する。asset経路だけを塞いでも、portal fileと
         root documentから同じことができる。
         """
         outside = self.track(

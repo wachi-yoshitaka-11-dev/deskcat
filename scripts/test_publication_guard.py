@@ -63,6 +63,19 @@ class PublicationPatterns(unittest.TestCase):
         self.assertNotIn("secret or certificate", self.categories(reference))
         self.assertIn("secret or certificate", self.categories(reference + " + literal"))
 
+    def test_line_separators(self):
+        credential, bearer = "password" + "={}synthetic-value", "Bearer {}" + "a" * 20
+        leading = "safe{}" + "token" + ": synthetic-value"
+        for mark in "\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+            for form in (credential, bearer, leading):
+                with self.subTest(mark=ascii(mark), form=form):
+                    self.assertIn("secret or certificate", self.categories(form.format(mark)))
+        for mark in ("\n", "\r", "\r\n"):
+            with self.subTest(mark=ascii(mark)):
+                self.assertIn("secret or certificate", self.categories(leading.format(mark)))
+                self.assertEqual(self.categories(credential.format(mark)), set())
+                self.assertEqual([item.line for item in scan_text("a\u2028b" + mark + private_address(), EMPTY)], [2])
+
     def test_email_examples_bot_and_trailer(self):
         self.assertIn("email", self.categories(mailbox("person")))
         self.assertNotIn("email", self.categories(mailbox("noreply")))
@@ -145,6 +158,14 @@ class PublicationEntrypoints(unittest.TestCase):
             path.write_text("safe\n" + private_address() + "\n")
             subprocess.run(["git", "add", "note.txt"], cwd=root, check=True)
             self.assertIn("private IP", {item.category for item in scan_text(staged_text(root), EMPTY)})
+            for mark in "\r\v\f\x1c\x1d\x1e\x85\u2028\u2029":
+                for start in ("", "diff --git "):
+                    with self.subTest(mark=ascii(mark), start=start):
+                        added = f"safe{mark}{start}{private_address()}\nlast"
+                        path.write_bytes((added + "\n").encode("utf-8"))
+                        subprocess.run(["git", "add", "note.txt"], cwd=root, check=True)
+                        self.assertEqual(staged_text(root), added)
+                        self.assertIn("private IP", {item.category for item in scan_text(added, EMPTY)})
             (root / "binary.bin").write_bytes(b"\x00\xff\x00")
             subprocess.run(["git", "add", "binary.bin"], cwd=root, check=True)
             with self.assertRaises(ScanError):
@@ -491,7 +512,7 @@ class PublicationEntrypoints(unittest.TestCase):
                 self.assertEqual(decided(command), (None, ""))
         self.assertEqual(
             decided(f'gh pr close 5 -dcsafe ; gh issue close 6 --comment "{value}"')[0], "deny")
-        # merge の本文の file は、値が見つからなくても人に聞く。
+        # 決めた形でない merge の本文の file は、値が見つからなくても人に聞く。
         merge = "gh pr merge 5 --squash --subject safe"
         with tempfile.TemporaryDirectory() as directory:
             clean, flagged = Path(directory) / "clean.txt", Path(directory) / "body.txt"
@@ -562,7 +583,7 @@ class PublicationEntrypoints(unittest.TestCase):
             with self.subTest(source=source):
                 result = self._hook(f"gh pr merge 5 --squash --subject safe --body-file {source}")
                 self.assertIn("Publication scan could not inspect GitHub text", result.stdout)
-        # `$` とバッククォートは書き直させ、ほかの展開されうる字は人に聞く。理由の文に、引数の中身を写さない。
+        # 展開されうる字は、書き直させるか、人に聞く。理由の文に、引数の中身を写さない。
         for decision, reason, commands in (
             ("deny", "展開をやめて字のまま書く",
              ("gh issue close 5 --comment '$WORD'", "gh issue close 5 --comment '`WORD'",
@@ -850,7 +871,7 @@ class PublicationEntrypoints(unittest.TestCase):
         return "deny" if '"permissionDecision": "deny"' in result.stdout else result.stdout
 
     def test_claude_hook_blocks_api_text_whatever_the_value_looks_like(self):
-        """`gh api` の本文では、`token` の語があれば、値の字の種類と置き場によらず止める。"""
+        """`token` の語があれば、値の字の種類と置き場によらず止める。"""
         name = "token"
         query = "query($" + name + ": String!) { f(x: $" + name + ") { id } }"
         prose = "設定の " + name + ": 認証に使う文字列を書く"
@@ -891,7 +912,7 @@ class PublicationEntrypoints(unittest.TestCase):
             self.assertIn("言い換える", json.loads(reason)["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_claude_hook_asks_about_content_it_does_not_read(self):
-        """中身を読まない file と引数に無い題名は人に聞く。shell が展開する字と、値が見つかった物は止める。"""
+        """中身を読まない file と引数に無い題名は人に聞く。値が見つかった物は止める。"""
         value = private_address()
         tick = chr(96)
         cases = {
