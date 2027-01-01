@@ -66,12 +66,14 @@ class PublicationPatterns(unittest.TestCase):
                 with self.subTest(text=text.replace(value, "VALUE")):
                     self.assertIn("secret or certificate", self.categories(text))
                     self.assertTrue(secret_like("safe\n" + text))
+        self.assertIn("secret or certificate", self.categories("X_" + "TOKEN=eyJ" + "x1" * 6 + ".x1x1"))
         self.assertIn("secret or certificate", self.categories("export " + "TOKEN=" + "x1" * 6))
         for text in ("WIFI_PASSWORD=<placeholder>", "export WIFI_PASSWORD=${WIFI_PASSWORD2}", 'WIFI_PASSWORD="${WIFI_PASSWORD2}"',
                      "GITHUB_TOKEN=${{secrets.S3_TOKEN}}", "pub wifi_password: String,", 'let wifi_password = env!("WIFI_PASSWORD2");',
                      "next_token = parse_token(line2)", "client_secret: 未設定", "export TOKEN=<placeholder>", "export TOKEN=${GITHUB_TOKEN}",
                      "export TOKEN=your-token-here", "WIFI_PASSWORD: 8文字以上のASCIIの値",
-                     "DB_PASSWORD=process.env.DB_PASSWORD2", "AWS_SECRET=config.s3_secret_name", "next_token = tokens[index1]", "max_token: 4096", "WIFI_PASSWORD=changeme"):
+                     "DB_PASSWORD=process.env.DB_PASSWORD2", "AWS_SECRET=config.s3_secret_name", "next_token = tokens[index1]",
+                     "next_token = parse_token2(line)", "next_token = response2.next_token", "max_token: 4096", "WIFI_PASSWORD=changeme"):
             with self.subTest(text=text):
                 self.assertEqual(self.categories(text), set())
                 self.assertFalse(secret_like(text))
@@ -371,6 +373,7 @@ class PublicationEntrypoints(unittest.TestCase):
                       f'gh repo edit --description="{value}"', f"timeout 9 gh issue comment 5 --body 'log: {value}'",
                       f'x=$(gh project item-create 5 --body "{value}")', f"timeout 9 gh api sample -f body='log: {value}'",
                       f"timeout 9 gh issue comment 5 --body $'log: {value}'", f"timeout 9 gh issue close 5 -c '{value}'",
+                      f"timeout 9 gh -R a/b pr create -t '{value}'", f"timeout 9 gh label create a -d '{value}'",
                       f"timeout 9 gh api sample -f 'a[][body]={value}'", f"timeout 9 gh workflow run x.yml -f log-path={value}", f'gh project edit 5 -d "{value}"',
                       f'gh project edit 5 --readme "{value}"', f'x="$(gh pr comment 5 --body "{value}")"',
 
@@ -391,6 +394,7 @@ class PublicationEntrypoints(unittest.TestCase):
                       f"timeout 9 gh pr view 5 --json body | tee {local}/a",
                       f"gh api sample -F body=@{clean}", f"gh pr view 5 > b && python3 tool.py --text {local}/a",
                       f"echo \"gh pr comment 5 --body 'safe'\" > c; cd {local}; echo \"gh pr view\"",
+                      f"gh pr view 5 --json title -t {local}/a", f"timeout 9 gh pr view 5 --json title -t {local}/a",
                       f"gh pr view 5; tool --title {local}/a", f"bash <<'EOF'\ngh pr view 5\nmktemp -d {local}/t\nEOF", f"gh pr view 5 2>&1 | grep -b {local}/a", f"cp {local}/a b; timeout 9 gh pr view 5", f"cat {flagged} ; gh pr view 5 --json body",
                       'gh issue comment 5 --body "<home>/work/x.log"', "gh issue comment 5 --body '<home>\\x.log'",
                       'gh issue comment 5 --body "https://github.com/users/someone/projects/5"')
@@ -1002,7 +1006,7 @@ class PublicationEntrypoints(unittest.TestCase):
         value = private_address()
         tick = chr(96)
         cases = {
-            "ask": ("gh gist create sample.txt", "gh gist new sample.txt", "gh gist create -",
+            "ask": ("gh gist create sample.txt", "gh release create v1 -d /" + "home/someone/a.zip", "gh gist new sample.txt", "gh gist create -",
                     "gh gist edit 5 sample.txt", "gh gist edit 5 --add sample.txt",
                     "gh release upload v1 sample.txt",
                     "gh issue create --title t --body safe --attach sample.png",

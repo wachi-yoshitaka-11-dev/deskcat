@@ -776,7 +776,7 @@ _TOKEN_REASON = (
 def _shows_token(head, args):
     """`gh auth status`に`-t`／`--show-token`が付いているか。"""
     return head[:1] == ("auth",) and "status" in args and any(
-        re.match(r"-a*t|--show-token(?:=|$)", arg) for arg in args
+        re.fullmatch(r"-a*ta*|(?:-a*t|--show-token)=.*", arg) or arg == "--show-token" for arg in args
     )
 
 

@@ -46,9 +46,11 @@ SECRET_PATTERN = "|".join(
         r"(?i:^\s*(?:password|passwd|secret|api[_-]?key|access[_-]?token|token)"
         r"\s*[:=]\s*\S{8,})",
         # 前に語か`export`の付いた名前（`WIFI_PASSWORD`など）は、英字と数字の両方がある値だけを見る。
-        # 型名、環境変数の参照、`max_token: required`のような文を止めないためである。
+        # 型名、環境変数の参照、`max_token: required`のような文を止めないためである。関数の呼び出しと`a1.b`の形の
+        # 参照も除く（`eyJ`で始まる値は`.`でつながっても見る）。
         rf"(?i:(?<![\w-])(?:[\w-]*[_-]|export\s+)(?:password|passwd|secret|api[_-]?key|access[_-]?token|token)[\"']?\s*[:=]\s*"
-        rf"[\"'`]{{0,2}}(?={_SECRET_CHAR}{{0,199}}[0-9])(?={_SECRET_CHAR}{{0,199}}[a-z]){_SECRET_CHAR}{{8}})",
+        rf"[\"'`]{{0,2}}(?!{_SECRET_CHAR}{{0,199}}[(\[]|(?!eyJ)[a-z_]\w*\.[a-z_])"
+        rf"(?={_SECRET_CHAR}{{0,199}}[0-9])(?={_SECRET_CHAR}{{0,199}}[a-z]){_SECRET_CHAR}{{8}})",
     ]
 )
 SECRET_RE = re.compile(SECRET_PATTERN, re.MULTILINE)

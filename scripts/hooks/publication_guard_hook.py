@@ -71,9 +71,12 @@ _SENT_FILE = re.compile(
 _CALL = re.compile(r"(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[<>]&|[^;|&\n\"'\\])*", re.DOTALL)
 # 送る文を渡す option とその値。値は、引用した所とほかの字が続く限り1つに読む。
 _SENT_VALUE = re.compile(
-    r"(?<![\w-])(?:(?:-[bcdnt]|--(?:body|title|comment|subject|notes|desc|description|text|readme))[\s=]+"
+    r"(?<![\w-])(?:(?P<option>-[bcdnt]|--(?:body|title|comment|subject|notes|desc|description|text|readme))[\s=]+"
     r"|(?:-[fF]|--(?:raw-)?field)[\s=]+(?=[\"']?[\w\[\].-]+=(?!@)))"
-    r"((?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[^\s\"'\\])+)", re.DOTALL)
+    r"(?P<value>(?:\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[^\s\"'\\])+)", re.DOTALL)
+# `-d` が説明文、`-t` が題名になる操作。ほかの操作では、下書きや表示の形の option である。
+_SHORT_TEXT = {"-d": re.compile(r"\s+(?:\S+\s+){0,2}?(?:label|repo|project|gist)\s"),
+               "-t": re.compile(r"\s+(?:\S+\s+){1,3}?(?:create|new|edit|merge|revert)\s")}
 # 二重引用符の中で始まる`gh`の呼び出し。
 _QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)[^)`]{0,200}?(?<![\w.-])gh\s")
 _FAR_QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)(?:(?!(?<!\\)\$\()[^)`])*?(?<![\w.-])gh\s")
@@ -265,8 +268,10 @@ def _personal_path_after_gh(parts: list[str]) -> bool:
                          and not re.search(r"\$\(|`", part[left:start.start()])), len(part))
             call = _CALL.match(part, start.end(), stop)
             end = call.end()
-            if any(personal_path(match[1]) for match in _SENT_VALUE.finditer(call[0])):
-                return True
+            for match in _SENT_VALUE.finditer(call[0]):
+                operation = _SHORT_TEXT.get(match["option"])
+                if personal_path(match["value"]) and (operation is None or operation.match(call[0])):
+                    return True
     return False
 
 

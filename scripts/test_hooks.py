@@ -4994,7 +4994,8 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertEqual(self._decision(command), expected, command)
         # tokenを出さない`gh auth status`は通る。
-        for command in ("gh auth status", "gh auth status -a", "gh auth status -h github.com"):
+        for command in ("gh auth status", "gh auth status -a", "gh auth status -h github.com",
+                        "gh auth status --json hosts --template '-total: {{len .hosts}}'"):
             self.assertIsNone(self._decision(command))
 
     def test_cd_and_relative_input(self):
