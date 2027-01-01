@@ -16,7 +16,7 @@
 use core::time::Duration;
 use std::collections::HashMap;
 
-use deskcat_core::protocol::{Ack, AckStatus, Boot, ErrorCode, Frame, Message, Status};
+use deskcat_core::protocol::{Ack, AckStatus, Boot, ErrorCode, Message, Status};
 
 use crate::serial::config::RetryPolicy;
 
@@ -190,8 +190,7 @@ pub struct PeerSession {
     esp32_sid: Option<u32>,
     /// Piが送った、応答待ちの要求。`session.send`で割り当てた`id`をkeyにする。
     ///
-    /// **容量の上限を持たない。**ACKが返る、[`Self::poll_outstanding`]が取り下げる、
-    /// [`Self::forget_sent`]を呼ぶ、のいずれかで抜けるまで残る。上限が無い代わり、呼び出し側が
+    /// **容量の上限を持たない。**ACKが返るか、[`Self::poll_outstanding`]が取り下げるまで残る。上限が無い代わり、呼び出し側が
     /// [`Self::poll_outstanding`]を一定間隔で呼び続けることに頼っている。
     outstanding: HashMap<u32, OutstandingEntry>,
     /// Piの`hello`の`ok`のACKの後の`get_status`（仕様の「ESP32が再起動した場合」の手順4）を、まだenqueueできていないか。
@@ -216,6 +215,8 @@ pub struct PeerSession {
     /// `outstanding`と分けるのは、[`Self::poll_outstanding`]の再送の対象にしないためである
     /// （[`OutstandingKind::Hello`]のdoc参照）。
     pending_hello: Option<u32>,
+    /// 最後に知らせた、ESP32の`sid`と起動の理由（[`Self::is_new_reset_reason`]）。
+    reported_reset_reason: Option<(u32, String)>,
     counters: PeerCounters,
 }
 
@@ -235,6 +236,7 @@ impl PeerSession {
             status_sync_pending: false,
             status_awaited: false,
             pending_hello: None,
+            reported_reset_reason: None,
             counters: PeerCounters::default(),
         }
     }
@@ -348,14 +350,6 @@ impl PeerSession {
     #[must_use]
     pub const fn status_sync_pending(&self) -> bool {
         self.status_sync_pending
-    }
-
-    /// 応答待ちの要求を1件取り下げる。記録していない`id`なら`None`を返す。
-    ///
-    /// **ACK timeoutに基づく自動的な取り下げは[`Self::poll_outstanding`]が行う。**
-    /// こちらは呼び出し側が別の理由で明示的に取り下げるためにある。
-    pub fn forget_sent(&mut self, id: u32) -> Option<OutstandingKind> {
-        self.outstanding.remove(&id).map(|entry| entry.kind)
     }
 
     /// ACK timeoutを超えた応答待ちの要求を判定する。
@@ -542,6 +536,21 @@ impl PeerSession {
         Ok(AcceptedStatus { status, solicited })
     }
 
+    /// ESP32の起動の理由が、前に知らせたものと違えば`true`を返し、覚える。
+    ///
+    /// `status`は繰り返し届くので、logは変わったときだけにする。同じ`sid`・同じ理由の再起動は見分けられない。
+    /// processを起こし直すと、同じ起動の理由をもう一度書く。行の数を、ESP32が再起動した回数と読まない。
+    pub fn is_new_reset_reason(&mut self, sid: u32, reset_reason: &str) -> bool {
+        let is_known = self
+            .reported_reset_reason
+            .as_ref()
+            .is_some_and(|(s, r)| *s == sid && r == reset_reason);
+        if !is_known {
+            self.reported_reset_reason = Some((sid, reset_reason.to_owned()));
+        }
+        !is_known
+    }
+
     /// ESP32→Piのevent（`head_touched`、`tapped`、`shaken`、`environment`、`servo_fault`）を
     /// 受けてよいかを判定する。
     ///
@@ -554,14 +563,6 @@ impl PeerSession {
     pub fn accept_event(&mut self, envelope_sid: u32) -> Result<(), PeerRejection> {
         self.check_current(envelope_sid)
             .inspect_err(|rejection| self.count_rejection(*rejection))
-    }
-
-    /// 復元した[`Frame`]の送信元`sid`が、覚えたESP32の`sid`と一致するか。
-    ///
-    /// 判定だけを行い、計数しない。ESP32→Piのeventの判定と計数は[`Self::accept_event`]が行う。
-    #[must_use]
-    pub fn is_current_session(&self, frame: &Frame) -> bool {
-        self.esp32_sid == Some(frame.envelope.sid)
     }
 }
 
@@ -750,6 +751,15 @@ mod tests {
             peer.accept_status(99_999, status),
             Err(PeerRejection::Esp32SidChanged)
         );
+    }
+
+    #[test]
+    fn the_reset_reason_is_new_only_when_it_or_the_sid_changes() {
+        let mut peer = PeerSession::new();
+        assert!(peer.is_new_reset_reason(41_207, "power_on"));
+        assert!(!peer.is_new_reset_reason(41_207, "power_on"));
+        assert!(peer.is_new_reset_reason(41_207, "brownout"));
+        assert!(peer.is_new_reset_reason(41_208, "brownout"));
     }
 
     fn sample_status() -> Status {

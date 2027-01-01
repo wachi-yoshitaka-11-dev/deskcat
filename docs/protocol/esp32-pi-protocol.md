@@ -101,7 +101,7 @@ Piは次に従う。
 
 - **`hello`に対して`stale_session`を受けたら、processを終える。**直前の1件の`sid`との衝突である。
 - **通常commandが`stale_session`で拒否されたときも、processを終える。**ESP32がPiの`sid`を知らないという意味である。同じ`sid`で`hello`を送り直さない。
-- `hello`が無応答の場合と、`rate_limited`で拒否された場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`。`rate_limited`の後のcooldownも同じ長さ）とし、回数の上限は合わせて3回とする（`HELLO_RETRY_LIMIT`）。使い切ったら、processを終える。
+- `hello`が無応答の場合は、**現在の`sid`のまま**、同じ`(sid, id)`で再送する。ACKだけが失われていた場合に`sid`を選び直すと、2回目の遷移が起きるためである。間隔はACK timeout（`PROTO-TBD-004`）とし、回数の上限は3回とする（`HELLO_RETRY_LIMIT`）。使い切ったら、processを終える。
 - **「運用者の明示的なsession reset」とは、外部からの操作による次のいずれかを指す。**(1) processを再起動する。(2) processを動かしたまま、`id`を初期値へ戻し、新しい`sid`を選び、`hello`で§5.1の遷移確定まで完了させる。**(2)を自動化してはならない。**`apps/deskcatd`は(1)だけを使う。
 
 終えたprocessはsupervisorが起動し直す（§10.2）。上限は、理由を問わず300秒に30回とする（`deploy/systemd/deskcatd.service`の`StartLimitBurst`）。この回数に達しないときの首の扱いは、§5.1の手順3による。
@@ -165,7 +165,7 @@ state名とexpression名は、§2の行長に収めるため16 byte以下とす�
 | `invalid_payloads` | `invalid_payload`で拒否した件数（§8の手順7と手順9） |
 | `oversize_lines` | §8の手順6のoverflow |
 | `unknown_types` | 未知type（§3）。方向を問わない |
-| `rate_limited` | `rate_limited`で拒否した件数。今は数えるものが無い |
+| `rate_limited` | `rate_limited`で拒否した件数（§7） |
 | `unsupported_versions`、`stale_sessions`、`busy`、`out_of_range`、`hardware_unavailable`、`duplicate_expired` | 同じ名前（単数形）のcodeで拒否した件数。**`busy`と`hardware_unavailable`を合算しない** |
 | `session_switches` | 実際に発生したsession遷移（§5.1） |
 | `suppressed_responses` | **ESP32が受信機会に即時送出しなかった応答の総数** |
@@ -203,8 +203,8 @@ ESP32は`startup`の`hello`を受信したとき、`sid`が現在のPi session�
 
 | 拒否code | 送信側の動作 |
 |---|---|
-| `invalid_payload`、`unsupported_version` | **終端。**再送で直らない。`hello`の送出を止める。同じ`sid`のままcommandを送らない |
-| `rate_limited`、`stale_session` | §3.1に従う |
+| `stale_session`以外 | **終端。**再送せず、processを終える（§10.1の終了code）。同じ`sid`のままcommandを送らない |
+| `stale_session` | §3.1に従う |
 
 **sessionを確立しないままmotion commandを送らない。**
 
@@ -238,7 +238,7 @@ Firmwareは、motion名と、数値が有限であることを検証し、正規
 
 **型があることは、motionを実行してよいことを意味しない。**条件は[サーボ出力の有効化条件](../hardware/servo-safety-limits.md#サーボ出力を有効化してよい条件)が持つ。
 
-**(a) commandを受理しない場合** — 新しいtrajectoryを開始せず、実行中の動作は継続する。
+**(a) commandを受理しない場合** — 新しいtrajectoryを開始せず、実行中の動作は継続する（下の表に別の定めが在る場合を除く）。
 
 | 理由 | 返すcode |
 |---|---|
@@ -260,13 +260,13 @@ Firmwareは、UTF-8 byte length、display duration、control character（§7）�
 
 `text`のUTF-8 byte長の上限は884 byte（暫定）とする。escapeが起きない文字で§2の行に収まる最大であり、`"`、`\`、`\uXXXX`を含む`text`は上限内でも`line_too_long`になりうる。
 
-firmwareは20字・30000 msも上限とする。この3つの上限は[EXP-046](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-046-mem-probe-23のbuildへshow_textの最悪入力を送りackと描画時間とheapとstackを取りキー無しのcloud-speechの起動を観察した)で計測した後も暫定値である（`PROTO-TBD-007`）。
+firmwareは20字・30000 msも上限とする。この3つの上限は[EXP-046](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で計測した後も暫定値である（`PROTO-TBD-007`）。
 
 Textとface描画の優先順位はUI state machineで定義する。
 
 ### 5.6 `get_status`
 
-payloadは`{}`とする。ESP32はcommandへacknowledgeし、`status` snapshotを送信する。`status`は応答先を示すfieldを持たないため、応答の対応は次の2つの規則で決める。
+payloadは`{}`とする。`status`は応答先を示すfieldを持たないため、応答の対応は次の2つの規則で決める。
 
 1. **送信側（ESP32）:** `get_status`への応答の`status`は、その`get_status`への`status: ok`のACKの**直後**に送る。
 2. **受信側（Pi）:** 現在のESP32 sessionから`get_status`への`status: ok`のACKを受けた後に、同じsessionから最初に届いた`status`を、その`get_status`への応答とみなす。ACKを受けていない間に届いた`status`は、応答とみなさない。
@@ -282,7 +282,7 @@ payloadは`{}`とする。ESP32はACKを返す。
 - **生きている印は、現在のPi sessionの、decodeできたframeすべてとする。**`ping`に限らない。decodeできなかった行、別の`sid`のframeは印にならない。
 - **Piは、ほかに送るものが無い間、`ping`を、首振りを決めるのと同じloopから送る。**最後にframeを書き出してから間隔が空いたら1つ送る。`startup`の`hello`が済むまでは送らない。
 - **`ping`のACKは、生きている印の判定に使わない。**拒否や無応答（§9の再送の後）でも、Piは終了せず、次の間隔で新しい`id`の`ping`を送る。`stale_session`だけは§3.1に従う。
-- **`ping`の間隔は1000 msとする**（`apps/deskcatd`の`PING_INTERVAL_MS`）。根拠は[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-066-受信の間隔の-log-を足した製品-buildlink-gap-20no-touch-487でpi-が送る-frame-の到着の間隔をlcd-の描画センサーの読み出しpi-の負荷と同時に測った)で測った、Pi→ESP32のframeの到着の間隔である。この条件で、定常の最大は3380 ms（Piの負荷あり）だった。ESP32のloss timeoutはその約2倍とし、値は[HW-TBD-017](../hardware/tbd-register.md)が持つ。1000 ms以外の間隔の分布は測っていない。
+- **`ping`の間隔は1000 msとする**（`apps/deskcatd`の`PING_INTERVAL_MS`）。根拠は[EXP-066](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)で測った、Pi→ESP32のframeの到着の間隔である。この条件で、定常の最大は3380 ms（Piの負荷あり。2026-11-20、ESP32のlog）だった。ESP32のloss timeoutはその約2倍とし、値は[HW-TBD-017](../hardware/tbd-register.md)が持つ。1000 ms以外の間隔の分布は測っていない。
 - 見張りを始める時は§5.1が持つ。遷移の後は、新しいPi sessionのframeを記録する。
 
 ## 6. Acknowledgement
@@ -314,12 +314,10 @@ ACKは、commandが検証され、処理対象として受け入れられたこ�
 | Code | 意味 |
 |---|---|
 | `busy` | 初期化済みのresourceが塞がっている。停止後の首を除き、待てば受け付けられる |
-| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、画面の接触を読めないか首の制御が答えない間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
-| `duplicate_expired` | duplicateを安全に再実行できない。`play_motion`の`id`が、このsessionの`play_motion`で受けた最大の`id`以下である（§9） |
-| `rate_limited` | 今は返すものが無い。`hello`が受けたときの扱いは§3.1 |
+| `hardware_unavailable` | 対象hardwareの初期化が未完了の間か、§5.3の(a)の`hardware_unavailable`の行に当たる間（motionだけ）に受けたdisplay／motion command。待てば直るとは限らない |
+| `duplicate_expired` | duplicateを安全に再実行できない（§9） |
+| `rate_limited` | 今は返すものが無い |
 | `stale_session` | **現在のsessionとして承認されていない**`sid`のmessageを受信した（直前の1件の`sid`、および`hello`を経ていない未知の`sid`を含む）。時系列の新旧を意味しない |
-
-Parser counterでは、invalid UTF-8、invalid JSON、invalid envelope、unknown type、oversize line、rate limit超過、session不一致を区別する。
 
 ### 単一lineの検証で決まるcodeの対応付け
 
@@ -363,7 +361,7 @@ Receiverは次の手順で動作する。
 7. Envelopeと、`type`に対応するpayload schemaを検証する。不正なら拒否し、上の表に従って応答する。
 8. **session権限を判定する**（§5.1の優先順位）。処理済みの`hello`の再送には保持したACKを返し、現在のsessionの`play_motion`は、受けた最大以下の`id`なら`duplicate_expired`で拒む（§9）。どちらもここで終了する。**受けた最大より大きい`id`の`play_motion`は、ここで最大を進めてから手順9へ進める。**拒否しなかったほかのmessageも手順9へ進める。
 9. **未処理の`hello`の`sid`の整合を検証する。**異なる未知の`sid`だけを許す。不整合は`invalid_payload`で拒否する。
-10. `sid`と`type`に応じて処理する。`hello`で`sid`が現在のsessionと異なる場合だけ遷移を確定する（§5.1）。`play_motion`は、§5.3の(a)に当たれば拒否する。
+10. `sid`と`type`に応じて処理する。`hello`の遷移の確定は§5.1、`play_motion`の拒否は§5.3の(a)に従う。
 11. 該当counterを増加させる。
 12. Resetせず後続lineのparseを続ける。
 13. Protocol出力によってsensor、motion safety、watchdogの進行をblockしない。
@@ -432,7 +430,7 @@ Piがserial portを開き、新しい`sid`で`hello`を送信する。ESP32の�
 | Schema | envelope、type固有payload、上限の境界、未知version／type | 共有fixture |
 | Framing／parse | 分割受信、CRLF、invalid UTF-8／JSON、line長境界 | 共有fixture |
 | Session判定 | 遷移の成否、`stale_session`、再送、衝突、process終了、最大の`id`、方向が逆のmessage | 各側のtest。Pi側は`apps/deskcatd/src/serial/`のunit testと`apps/deskcatd/tests/`、ESP32側は`crates/deskcat-core/tests/`の`protocol_pi_session.rs`・`safety_dedup.rs`・`safety_dispatch.rs`・`safety_new_session.rs` |
-| 再送のbudget | `hello`の再送回数の上限とcooldown | Pi側の`apps/deskcatd/tests/daemon.rs` |
+| 再送のbudget | `hello`の再送回数の上限 | Pi側の`apps/deskcatd/tests/daemon.rs` |
 
 type固有payloadの値について、共有fixtureが固定するのは§8の手順7で受理・拒否する範囲である。手順7が持たない上限（§5.2の`transition_ms`、§5.4の`duration_ms`と、行数またはlayout処理量）は手順10の処理で適用する。
 
@@ -466,7 +464,9 @@ type固有payloadの値について、共有fixtureが固定するのは§8の�
 
 `PROTO-TBD-010`の全部（2026-12-25、[#20](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/20)）：§5.7に決めた。方式は設計の判断で、EXP-066は`ping`の間隔とloss timeoutの根拠である。実機での確認は`HW-TBD-017`、断のときの動作の試験は`HW-TBD-018`が持つ。
 
-`PROTO-TBD-011`・`012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：§3.1に、今の値のまま決めた。設計の判断で、専用の試験はしない。無応答での再送と起動し直しの上限には、EXP-024（`deploy/README.md`）でPi実機が達した。`rate_limited`の経路は実機で確かめていない。
+`PROTO-TBD-011`・`012`の残り（2026-12-25、[#1032](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/1032)）：§3.1に、今の値のまま決めた。設計の判断で、専用の試験はしない。無応答での再送と起動し直しの上限には、EXP-024（`deploy/README.md`）でPi実機が達した。
+
+`PROTO-TBD-012`の一部（2026-12-28、[#991](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/991)）：返すものが無いので、`rate_limited`の後の`hello`の再送をやめた。
 
 ### Draft schemaの互換性
 

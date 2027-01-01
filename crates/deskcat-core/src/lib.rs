@@ -8,6 +8,7 @@
 //! - [`face`]：`set_expression`の表情の図形と受理の判定、独り言の文字の帯
 //! - [`safety`]：servoのhard limitとtrajectory limiting、通信断の検知、motionの振り分け（値は呼び出し側から受け取る）
 //! - [`divider_check`]：5 Vを読む分圧が板に入っているかの、起動時の読みからの判定
+//! - [`line_wait`]：Piの送信線がHighで落ち着いたかの判定（ESP32が送り始める前に見る）
 //! - [`select_lines`]：LCDとタッチの`CS`とLCDの`RESET`の、Highの強さを切り替える順番
 //! - [`servo_angle`]：首のservoの角度規約（度と制御pulse幅の対応。安全制限でもcalibrationでもない）
 //!
@@ -20,6 +21,7 @@ extern crate alloc;
 
 pub mod divider_check;
 pub mod face;
+pub mod line_wait;
 pub mod protocol;
 pub mod safety;
 pub mod select_lines;

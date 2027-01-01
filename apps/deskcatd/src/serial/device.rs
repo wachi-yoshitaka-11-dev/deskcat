@@ -185,56 +185,33 @@ impl SerialDevice {
     /// まだ無い）、`EACCES`（`udev`のruleが当たる前）、`EBUSY`はいずれもUSBの再列挙中に
     /// 起きる一時的なものだが、`classify`はこれらを[`IoDisposition::Fatal`](crate::serial::IoDisposition::Fatal)にする。
     /// **復帰しようとしているまさにその場面でsessionを永久に止めることになる。**
-    /// portを開き直すloopは、lockの失敗を除くopenの失敗を、[`Session::begin_reconnect`](crate::serial::Session::begin_reconnect)が
-    /// `None`を返すまで単純に再試行する。下の例がその形である。
+    /// 呼び出し側は、openの失敗で終了する（起こし直すのは`systemd`などの外側である）。
     ///
     /// # 例
     ///
-    /// 呼び出し側のloop。**`serial`はloopを持たない**（[`Session`](crate::serial::Session)はtransportを
+    /// 呼び出し側の形。**`serial`はloopを持たない**（[`Session`](crate::serial::Session)はtransportを
     /// 所有せず、pumpの引数で受け取る）。実portを開くため`no_run`である。
     ///
     /// ```no_run
-    /// use std::thread::sleep;
-    ///
     /// use deskcatd::serial::{Pump, SerialConfig, SerialDevice, Session};
     ///
     /// // device名は呼び出し側が設定として渡す。**ここに実機の名前を書かない。**
     /// let config = SerialConfig::new("/dev/example", 115_200)?;
-    /// let mut session = Session::new(config.clone(), 90_312);
+    /// let mut device = SerialDevice::open(&config)?;
+    /// let mut session = Session::new(config, 90_312);
+    /// session.note_connected();
     ///
     /// loop {
-    ///     // openの失敗はclassifyへ渡さない。lockの失敗なら終わり、ほかは予算が尽きるまで再試行する。
-    ///     let mut device = match SerialDevice::open(&config) {
-    ///         Ok(device) => device,
-    ///         Err(error) if SerialDevice::is_port_locked(&error) => break,
-    ///         Err(_) => {
-    ///             let Some(backoff) = session.begin_reconnect() else {
-    ///                 break; // 上限に達した。session側がStoppedになっている
-    ///             };
-    ///             sleep(backoff);
-    ///             continue;
-    ///         }
-    ///     };
+    ///     let read = session.pump_read(&mut device, |outcome| {
+    ///         let _ = outcome; // 上位（`PeerSession`）が受け取る
+    ///     });
+    ///     let write = session.pump_write(&mut device);
     ///
-    ///     session.note_connected();
-    ///
-    ///     loop {
-    ///         let read = session.pump_read(&mut device, |outcome| {
-    ///             let _ = outcome; // 上位（`PeerSession`）が受け取る
-    ///         });
-    ///         let write = session.pump_write(&mut device);
-    ///
-    ///         if matches!(read, Pump::Disconnected | Pump::Fatal)
-    ///             || matches!(write, Pump::Disconnected | Pump::Fatal)
-    ///         {
-    ///             break;
-    ///         }
-    ///     }
-    ///
-    ///     let Some(backoff) = session.begin_reconnect() else {
+    ///     if matches!(read, Pump::Disconnected | Pump::Fatal)
+    ///         || matches!(write, Pump::Disconnected | Pump::Fatal)
+    ///     {
     ///         break;
-    ///     };
-    ///     sleep(backoff);
+    ///     }
     /// }
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```

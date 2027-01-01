@@ -11,8 +11,7 @@
 //! - byte列を運ぶ層の境界（[`Transport`]）とI/O errorの分類（[`IoDisposition`]）
 //! - 上限のある送信queue（[`Outbox`]）。溢れは明示的にdropしてcounterへ計上する
 //! - 送信側の`id`採番（[`IdAllocator`]）。仕様の「Envelope」の`PROTO-TBD-003`をそのまま実装する
-//! - 接続stateとcounter（[`Session`]）。partial I/O、切断の観測、
-//!   再接続の上限とrate limitを含む
+//! - 接続stateとcounter（[`Session`]）。partial I/Oと切断の観測を含む
 //! - 実serial portの上で[`Transport`]を満たす型（[`SerialDevice`]）。
 //!   `serial2`を使ってportを開き、切断のerrnoと読みのtimeoutを契約どおりに正規化する
 //! - ESP32 peer sessionの状態（[`PeerSession`]）。ESP32の`sid`の記録、`stale_session`判定、
@@ -36,9 +35,8 @@
 //!
 //! # 暫定値について
 //!
-//! 再接続の回数上限とbackoff、送信queueの容量は**設定parameterとして受け取る。**
-//! [`ReconnectPolicy::provisional`]と[`SerialConfig::DEFAULT_OUTBOX_CAPACITY`]が
-//! 返す値は**暫定であり、確定値ではない。**[`RetryPolicy::provisional`]の
+//! 送信queueの容量は**設定parameterとして受け取る。**[`SerialConfig::DEFAULT_OUTBOX_CAPACITY`]の
+//! 値は**暫定であり、確定値ではない。**[`RetryPolicy::provisional`]の
 //! `ack_timeout`も同様に暫定であり、正本は`PROTO-TBD-004`である。**`max_retries`は
 //! 確定値であり暫定ではない**（`RetryPolicy`のdoc参照）。
 //!
@@ -73,7 +71,7 @@ pub mod peer;
 pub mod session;
 pub mod transport;
 
-pub use config::{ConfigError, ReconnectPolicy, RetryPolicy, SerialConfig};
+pub use config::{ConfigError, RetryPolicy, SerialConfig};
 pub use coordinator::{Received, RetryOutcome, handle_boot, handle_frame, retry_due_requests};
 pub use device::{PORT_LOCKED_EXIT, SerialDevice};
 pub use ids::{IdAllocator, IdSpaceExhausted};

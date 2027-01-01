@@ -47,36 +47,9 @@ impl RunEnd {
 /// 終了するまで`step`を回す。`clock`は起動からの経過ms（単調）を返す。
 ///
 /// 各周で、先に`step`の結果を見て、その後に期限を調べる。`Daemon`の終了が期限より優先される。
+///
+/// `speech_config`が無ければ独り言を送らない。クラウドは別workerで試し、結果が届くまでUARTの`step`を回す。
 pub fn run_loop<T, C>(
-    daemon: &mut Daemon,
-    transport: &mut T,
-    clock: C,
-    watchdog: StartupWatchdog,
-) -> RunEnd
-where
-    T: Transport,
-    C: FnMut() -> u64,
-{
-    run_loop_with_speech(daemon, transport, clock, watchdog, None)
-}
-
-/// 独り言を有効にしたrunner。設定が無ければ送らない。
-pub fn run_loop_with_speech<T, C>(
-    daemon: &mut Daemon,
-    transport: &mut T,
-    clock: C,
-    watchdog: StartupWatchdog,
-    speech_config: Option<SpeechConfig>,
-) -> RunEnd
-where
-    T: Transport,
-    C: FnMut() -> u64,
-{
-    run_loop_with_cloud(daemon, transport, clock, watchdog, speech_config, None)
-}
-
-/// クラウドは別workerで試し、結果が届くまでUARTの`step`を回す。
-pub fn run_loop_with_cloud<T, C>(
     daemon: &mut Daemon,
     transport: &mut T,
     mut clock: C,

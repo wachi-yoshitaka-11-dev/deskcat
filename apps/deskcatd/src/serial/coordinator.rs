@@ -18,6 +18,7 @@
 //! module docが定める「domain動作は`serial`に入らない」という範囲の外にある。
 
 use deskcat_core::protocol::{AckStatus, Boot, Frame, Message};
+use deskcat_core::safety::may_drive_after_reset;
 
 use crate::serial::peer::{
     AcceptedStatus, BootOutcome, CorrelatedAck, OutstandingAction, OutstandingKind, PeerRejection,
@@ -105,7 +106,13 @@ pub fn handle_frame(
             Err(rejection) => reject(type_str, envelope.sid, envelope.id, rejection),
         },
         Message::Status(status) => match peer.accept_status(envelope.sid, *status) {
-            Ok(accepted) => Received::Status(Box::new(accepted)),
+            Ok(accepted) => {
+                // Piが後から起動すると`boot`は届かない。
+                if peer.is_new_reset_reason(envelope.sid, &accepted.status.reset_reason) {
+                    log_reset_reason(envelope.sid, &accepted.status.reset_reason);
+                }
+                Received::Status(Box::new(accepted))
+            }
             Err(rejection) => reject(type_str, envelope.sid, envelope.id, rejection),
         },
         event @ (Message::HeadTouched(_)
@@ -143,7 +150,19 @@ fn reject(type_str: &'static str, sid: u32, id: u32, rejection: PeerRejection) -
 /// `boot`を1件処理する。**ACKは返さず、`get_status`も送らない**（仕様の「`boot`」）。現在状態の要求は、Piの`hello`が
 /// `ok`でACKされてからである（[`handle_frame`]）。
 pub fn handle_boot(peer: &mut PeerSession, sid: u32, boot: Boot) -> BootOutcome {
+    if peer.is_new_reset_reason(sid, &boot.reset_reason) {
+        log_reset_reason(sid, &boot.reset_reason);
+    }
     peer.handle_boot(sid, boot)
+}
+
+/// ESP32の起動の理由を残す。ESP32が首を動かさない理由（[`may_drive_after_reset`]）なら、警告にする。
+fn log_reset_reason(sid: u32, reset_reason: &str) {
+    if may_drive_after_reset(reset_reason) {
+        log::info!("esp32_reset_reason sid={sid} reset_reason={reset_reason:?}");
+    } else {
+        log::warn!("esp32_reset_reason sid={sid} reset_reason={reset_reason:?}");
+    }
 }
 
 /// `get_status`の送信が`err`で失敗したあと、予約を残すか。
@@ -221,8 +240,7 @@ pub enum RetryOutcome {
     ///
     /// **これは「wireへ実際に出た回数」の話ではない。**[`PeerSession::poll_outstanding`]は
     /// 再送を試みると決めた時点で`retries`を増やし、その後の送信が失敗しても
-    /// 戻さない（[`Session::begin_reconnect`]が接続の成否を問わず試行を数えるのと
-    /// 同じ形）。`GaveUp`単体では「一度もwireへ出ていない」と断定できない。
+    /// 戻さない。`GaveUp`単体では「一度もwireへ出ていない」と断定できない。
     /// それを見分けたい呼び出し側は、同じ`id`への過去の`RetryOutcome`を追う。
     ///
     /// `log::warn!`へも残す。返り値の`Vec`を呼び出し側が読まなくても、logには残る。
@@ -236,8 +254,7 @@ pub enum RetryOutcome {
 /// 呼び出し側が一定間隔で呼ぶ。timeoutの判定と取り下げは
 /// [`PeerSession::poll_outstanding`]が行い、この関数はその結果を受けて
 /// 実際に送信するだけである。再送・ACK timeoutの方針は
-/// `session.config().retry()`から読む（[`Session::begin_reconnect`]が
-/// `self.config.reconnect()`を内部で読むのと同じ形）。呼び出し側が別の方針を
+/// `session.config().retry()`から読む。呼び出し側が別の方針を
 /// ここへ渡して食い違わせる経路は作らない。
 ///
 /// 送信失敗（[`RetryOutcome::ResendFailed`]）と取り下げ（[`RetryOutcome::GaveUp`]）は

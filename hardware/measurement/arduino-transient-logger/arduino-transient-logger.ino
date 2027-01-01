@@ -10,7 +10,6 @@
 // 一次資料: ATmega48A/PA/88A/PA/168A/PA/328/P Data Sheet `DS40002061B`
 //   https://ww1.microchip.com/downloads/en/DeviceDoc/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf
 //   sha256 b9b9d83cda56a95d999ea8d54fe5a540748ae9020e5e7ae19b913d384ba9320e
-//   （sha256の記録は docs/hardware/hardware-bom.md の `MEAS-02` 行にもある）
 // 回路図: https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf
 //   sha256 2c1041200352485393108e03c5117a07d4ea03954654485526c2c56cd01f7a42
 //

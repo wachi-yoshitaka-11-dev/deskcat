@@ -8,12 +8,10 @@
 //! - `WouldBlock`／`Interrupted`／`TimedOut`／`BrokenPipe`／`PermissionDenied`
 //! - 行長上限を超えた行が流れてくる
 //! - 送信queue満杯時のdropとcounter増加
-//! - reconnect試行が上限に達して停止する
 //! - JSON化されていない行（debug logの見た目、invalid UTF-8）が混ざる
 //!
 //! 実deviceは開かない。[`Transport`]へfakeを注入する。
 
-use core::time::Duration;
 use std::collections::VecDeque;
 use std::io;
 
@@ -23,8 +21,8 @@ use deskcat_core::protocol::{
     encode_line, limits,
 };
 use deskcatd::serial::{
-    ConfigError, ConnectionState, Enqueued, Outbox, Pump, ReconnectPolicy, SendError, SerialConfig,
-    Session, StopReason, Transport,
+    ConfigError, ConnectionState, Enqueued, Outbox, Pump, SendError, SerialConfig, Session,
+    StopReason, Transport,
 };
 
 /// 台本どおりに振る舞うfake transport。
@@ -200,13 +198,10 @@ fn timed_out_is_distinguished_from_a_disconnect() {
 }
 
 /// GPIO `UART`の信号線喪失ではdevice errorが無い。ACK監視から明示的に
-/// 喪失を通知した後だけ、既存の有界な再接続経路へ進む。
+/// 喪失を通知した後だけ、切断になる。
 #[test]
-fn silent_peer_loss_disconnects_and_uses_the_bounded_reconnect_policy() {
-    let policy =
-        ReconnectPolicy::new(2, Duration::from_millis(100), Duration::from_millis(400)).unwrap();
-    let mut session = Session::new(config().with_reconnect(policy), 90_312);
-    session.note_connected();
+fn silent_peer_loss_disconnects_once() {
+    let mut session = connected_session();
     let mut sim = Sim::with_reads(vec![Err(io::Error::from(io::ErrorKind::TimedOut))]);
     assert_eq!(session.pump_read(&mut sim, |_| {}), Pump::TimedOut);
     assert_eq!(session.counters().disconnects, 0);
@@ -220,23 +215,9 @@ fn silent_peer_loss_disconnects_and_uses_the_bounded_reconnect_policy() {
         1,
         "同じ喪失を二重計上しない"
     );
-
-    assert_eq!(session.begin_reconnect(), Some(Duration::from_millis(100)));
-    session.note_connected(); // device openだけでは応答確認にならない
-    session.note_peer_unresponsive();
-    assert_eq!(session.begin_reconnect(), Some(Duration::from_millis(200)));
-    session.note_connected();
-    session.note_peer_unresponsive();
-    assert_eq!(session.begin_reconnect(), None);
-    assert_eq!(
-        session.state(),
-        ConnectionState::Stopped(StopReason::ReconnectExhausted)
-    );
-    assert_eq!(session.counters().disconnects, 3);
-    assert_eq!(session.counters().reconnect_attempts, 2);
 }
 
-/// `BrokenPipe`は再接続の対象、`PermissionDenied`は再接続で直らない。
+/// `BrokenPipe`は切断、`PermissionDenied`は停止になる。
 #[test]
 fn broken_pipe_disconnects_while_permission_denied_stops_the_session() {
     let mut sim = Sim::with_reads(vec![Err(io::Error::from(io::ErrorKind::BrokenPipe))]);
@@ -504,43 +485,6 @@ fn a_wouldblock_during_write_keeps_the_partial_progress() {
     assert_eq!(session.state(), ConnectionState::Connected);
 }
 
-/// 再接続は上限に達したら止まる。上限後も試行し続けない。
-#[test]
-fn reconnect_stops_at_the_attempt_limit() {
-    let policy = ReconnectPolicy::new(
-        3,
-        core::time::Duration::from_millis(10),
-        core::time::Duration::from_millis(40),
-    )
-    .expect("方針は妥当である");
-    let mut session = Session::new(config().with_reconnect(policy), 90_312);
-    session.note_connected();
-
-    let mut sim = Sim::with_reads(vec![Ok(Vec::new())]);
-    assert_eq!(session.pump_read(&mut sim, |_| {}), Pump::Disconnected);
-
-    let mut backoffs = Vec::new();
-    while let Some(delay) = session.begin_reconnect() {
-        backoffs.push(delay);
-    }
-
-    assert_eq!(backoffs.len(), 3, "上限回数までしか試行しない");
-    assert!(
-        backoffs.windows(2).all(|w| w[0] <= w[1]),
-        "間隔が縮まない: {backoffs:?}"
-    );
-    assert_eq!(
-        *backoffs.last().expect("3件ある"),
-        core::time::Duration::from_millis(40),
-        "max_backoffで頭打ちになる"
-    );
-    assert_eq!(
-        session.state(),
-        ConnectionState::Stopped(StopReason::ReconnectExhausted)
-    );
-    assert_eq!(session.counters().reconnect_attempts, 3);
-}
-
 /// 切断で保留中の送信を捨て、捨てた分をcounterへ計上する。
 #[test]
 fn a_disconnect_discards_pending_sends_and_counts_them() {
@@ -735,67 +679,6 @@ fn resend_does_not_enqueue_after_a_fatal_stop() {
     );
 }
 
-/// `ReconnectExhausted`で停止した後も、実際に切断していれば`resend`がqueueへ積まない。
-/// `deskcatd::serial::device`（`SerialDevice::open`のdoc example）が示す参照loopの
-/// 慣行どおり、`pump_read`が`Disconnected`を処理してから`begin_reconnect`を
-/// 呼ぶ順序で構成する。
-#[test]
-fn resend_does_not_enqueue_after_reconnect_exhausted_while_disconnected() {
-    let config = config().with_reconnect(
-        ReconnectPolicy::new(0, Duration::from_millis(1), Duration::from_millis(1))
-            .expect("妥当な設定"),
-    );
-    let mut session = Session::new(config, 90_312);
-    session.note_connected();
-
-    let mut sim = Sim::with_reads(vec![Ok(Vec::new())]);
-    assert_eq!(session.pump_read(&mut sim, |_| {}), Pump::Disconnected);
-    assert!(!session.link_connected(), "EOFで切断済み");
-
-    assert_eq!(session.begin_reconnect(), None, "上限0なので即座に尽きる");
-    assert_eq!(
-        session.state(),
-        ConnectionState::Stopped(StopReason::ReconnectExhausted)
-    );
-
-    assert_eq!(
-        session.resend(1, Message::Ping, 100),
-        Err(SendError::Stopped(StopReason::ReconnectExhausted))
-    );
-    assert_eq!(session.pending_out(), 0);
-}
-
-/// `begin_reconnect`自身は`link_connected`を変更しない。`ReconnectExhausted`で
-/// 停止した時点でlinkが実際にはまだ繋がっているなら、`resend`は積む。
-/// 上のtestが前提とする呼び出し順序（切断処理の後に`begin_reconnect`を呼ぶ）を
-/// 踏まずに状態を作っている（`begin_reconnect`はその順序を強制しない）。
-#[test]
-fn resend_still_enqueues_when_reconnect_exhausted_but_the_link_is_still_connected() {
-    let config = config().with_reconnect(
-        ReconnectPolicy::new(0, Duration::from_millis(1), Duration::from_millis(1))
-            .expect("妥当な設定"),
-    );
-    let mut session = Session::new(config, 90_312);
-    session.note_connected();
-
-    assert_eq!(session.begin_reconnect(), None, "上限0なので即座に尽きる");
-    assert_eq!(
-        session.state(),
-        ConnectionState::Stopped(StopReason::ReconnectExhausted)
-    );
-    assert!(
-        session.link_connected(),
-        "begin_reconnectはlink_connectedへ触れない"
-    );
-
-    assert_eq!(
-        session.resend(1, Message::Ping, 100),
-        Ok(()),
-        "linkが繋がっている限り、停止理由だけでは積むのを止めない"
-    );
-    assert_eq!(session.pending_out(), 1);
-}
-
 /// 不正な設定はpanicではなく分類されたerrorになる。
 #[test]
 fn invalid_configuration_is_reported_as_a_typed_error() {
@@ -810,15 +693,6 @@ fn invalid_configuration_is_reported_as_a_typed_error() {
     assert_eq!(
         config().with_outbox_capacity(0).unwrap_err(),
         ConfigError::ZeroOutboxCapacity
-    );
-    assert_eq!(
-        ReconnectPolicy::new(3, Duration::ZERO, Duration::from_secs(1)).unwrap_err(),
-        ConfigError::ZeroInitialBackoff,
-        "0のbackoffはrate limitを消すため受け付けない"
-    );
-    assert_eq!(
-        ReconnectPolicy::new(3, Duration::from_secs(2), Duration::from_secs(1)).unwrap_err(),
-        ConfigError::BackoffBoundsInverted
     );
 }
 
@@ -1014,6 +888,33 @@ mod logging {
         CAPTURE.with_borrow_mut(std::mem::take)
     }
 
+    /// 起動の理由は、同じ`boot`が重なっても1回だけ書き、理由か`sid`が変わったら書く。
+    #[test]
+    fn the_reset_reason_is_logged_only_when_it_changes() {
+        let boot = |reset_reason: &str| deskcat_core::protocol::Boot {
+            firmware: "0.1.0".to_owned(),
+            board: "esp32".to_owned(),
+            reset_reason: reset_reason.to_owned(),
+        };
+        install();
+        let mut peer = deskcatd::serial::PeerSession::new();
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("power_on"));
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("power_on"));
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_207, boot("panic"));
+        let _ = deskcatd::serial::handle_boot(&mut peer, 41_208, boot("brownout"));
+
+        let mut lines = take();
+        lines.retain(|line| line.contains("esp32_reset_reason"));
+        assert_eq!(
+            lines,
+            [
+                "INFO esp32_reset_reason sid=41207 reset_reason=\"power_on\"",
+                "WARN esp32_reset_reason sid=41207 reset_reason=\"panic\"",
+                "WARN esp32_reset_reason sid=41208 reset_reason=\"brownout\"",
+            ]
+        );
+    }
+
     /// 断られた`play_motion`は、要求の種類と`id`とcodeをlogに残す。
     #[test]
     fn a_rejected_play_motion_is_logged_with_its_code() {
@@ -1178,106 +1079,6 @@ mod logging {
     }
 }
 
-/// **openは成功するがlinkが死んでいる場合でも、再接続の上限は効く。**
-///
-/// device nodeは列挙されるが応答しない、という状態は実際に起きる（USB adapterの
-/// 半挿し、相手の電源断）。予算のresetを`note_connected`（＝openが成功しただけ）で
-/// 行うと、「open成功 → 予算が戻る → すぐ切断 → 再試行」が延々と回り、
-/// reconnectの上限が実質的に無効になる。
-///
-/// 既存の`reconnect_stops_at_the_attempt_limit`はこの経路を踏まない。
-/// あちらはfakeに再openが無く、`note_connected`を1度しか呼ばないためである。
-#[test]
-fn a_link_that_opens_but_never_carries_bytes_still_exhausts_the_reconnect_budget() {
-    let policy = ReconnectPolicy::new(3, Duration::from_millis(10), Duration::from_millis(40))
-        .expect("方針は妥当である");
-    let config = SerialConfig::new("/dev/simulated", 115_200)
-        .expect("設定は妥当である")
-        .with_reconnect(policy);
-    let mut session = Session::new(config, 90_312);
-
-    let mut backoffs = Vec::new();
-    for round in 0..16 {
-        assert!(round < 15, "上限に達せず再接続が止まらない");
-
-        // 「openは成功した」。だがlinkは死んでおり、すぐEOFになる。
-        session.note_connected();
-        let mut dead = Sim::with_reads(vec![Ok(Vec::new())]);
-        assert_eq!(session.pump_read(&mut dead, |_| {}), Pump::Disconnected);
-
-        match session.begin_reconnect() {
-            Some(backoff) => backoffs.push(backoff),
-            None => break,
-        }
-    }
-
-    assert_eq!(backoffs.len(), 3, "上限は3回である");
-    assert_eq!(
-        backoffs,
-        vec![
-            Duration::from_millis(10),
-            Duration::from_millis(20),
-            Duration::from_millis(40),
-        ],
-        "予算が戻っているとbackoffが初期値のまま伸びない"
-    );
-    assert_eq!(
-        session.state(),
-        ConnectionState::Stopped(StopReason::ReconnectExhausted)
-    );
-}
-
-/// 予算が戻るのは、相手の相関ACKを受理したときである。
-///
-/// 上のtestの裏側。**正当な復帰まで塞いでいないこと**を固定する。
-#[test]
-fn the_reconnect_budget_is_restored_by_peer_response_not_by_bytes() {
-    let policy = ReconnectPolicy::new(3, Duration::from_millis(10), Duration::from_millis(40))
-        .expect("方針は妥当である");
-    let config = SerialConfig::new("/dev/simulated", 115_200)
-        .expect("設定は妥当である")
-        .with_reconnect(policy);
-    let mut session = Session::new(config, 90_312);
-
-    session.note_connected();
-    let mut dead = Sim::with_reads(vec![Ok(Vec::new())]);
-    assert_eq!(session.pump_read(&mut dead, |_| {}), Pump::Disconnected);
-    assert!(session.begin_reconnect().is_some());
-    assert_eq!(session.reconnect_attempts(), 1);
-
-    // 再open。openしただけでは戻らない。
-    session.note_connected();
-    assert_eq!(
-        session.reconnect_attempts(),
-        1,
-        "openが成功しただけでは予算は戻らない"
-    );
-
-    // byteが流れても、まだ相手からの有効な応答と確認していない。
-    let incoming = ping_line(1);
-    let mut healthy = Sim::with_reads(vec![Ok(incoming.as_bytes().to_vec())]);
-    assert!(matches!(
-        session.pump_read(&mut healthy, |_| {}),
-        Pump::Progress(_)
-    ));
-    assert_eq!(
-        session.reconnect_attempts(),
-        1,
-        "byteだけでは予算を戻さない"
-    );
-    session.note_peer_responsive();
-    assert_eq!(
-        session.reconnect_attempts(),
-        0,
-        "相関ACKを確認したら予算は戻る"
-    );
-    assert_eq!(
-        session.counters().reconnect_attempts,
-        1,
-        "累計のcounterはresetしない"
-    );
-}
-
 /// [`PeerSession`]の、`boot`で覚える`sid`、`ping`／
 /// `get_status`への応答の相関、`stale_session`の遮蔽。
 ///
@@ -1397,132 +1198,6 @@ mod peer_protocol {
         session
     }
 
-    /// `boot`を受信するとESP32の`sid`を覚える。`boot`には応答しない。
-    #[test]
-    fn a_boot_over_the_wire_establishes_the_esp32_sid() {
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-        let line = boot_line(ESP32_SID, 1);
-        let line_len = line.len();
-        let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
-        let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-
-        let mut peer = PeerSession::new();
-        let Message::Boot(boot) = frame.message else {
-            panic!("Bootを期待した");
-        };
-        let outcome = peer.handle_boot(frame.envelope.sid, boot);
-        assert!(matches!(
-            outcome,
-            BootOutcome::Established { sid: ESP32_SID, .. }
-        ));
-        assert_eq!(peer.esp32_sid(), Some(ESP32_SID));
-    }
-
-    /// `ping`への応答（ACK）を、Piが送った要求と相関できる。
-    #[test]
-    fn pings_ack_is_correlated_with_the_outstanding_request() {
-        let mut peer = PeerSession::new();
-        let _ = peer.handle_boot(ESP32_SID, boot_payload());
-
-        let mut pi = connected_session_with_sid(PI_SID);
-        let id = pi.send(Message::Ping, 500).expect("queueへ入る");
-        let _ = peer.note_sent(id, Message::Ping, 500);
-
-        let ack = Ack {
-            reply_sid: PI_SID,
-            reply_to: id,
-            status: AckStatus::Ok,
-            code: None,
-            detail: None,
-        };
-        let line = ack_line(ESP32_SID, 2, ack);
-        let line_len = line.len();
-        let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-        let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-
-        let Message::Ack(ack) = frame.message else {
-            panic!("Ackを期待した");
-        };
-        let correlated = peer
-            .correlate_ack(frame.envelope.sid, PI_SID, ack)
-            .expect("相関が取れる");
-        assert_eq!(correlated.request, OutstandingKind::Ping);
-    }
-
-    /// `get_status`への応答（ACK＋`status`）を相関し、`status`を受理できる。
-    #[test]
-    fn get_status_ack_and_status_are_accepted_for_the_current_session() {
-        let mut peer = PeerSession::new();
-        let _ = peer.handle_boot(ESP32_SID, boot_payload());
-
-        let mut pi = connected_session_with_sid(PI_SID);
-        let id = pi.send(Message::GetStatus, 500).expect("queueへ入る");
-        let _ = peer.note_sent(id, Message::GetStatus, 500);
-
-        let ack = Ack {
-            reply_sid: PI_SID,
-            reply_to: id,
-            status: AckStatus::Ok,
-            code: None,
-            detail: None,
-        };
-        let ack_line_text = ack_line(ESP32_SID, 2, ack);
-        let ack_line_len = ack_line_text.len();
-        let status_line_text = status_line(ESP32_SID, 3);
-        let status_line_len = status_line_text.len();
-        let mut sim = Sim::with_reads(vec![
-            Ok(ack_line_text.into_bytes()),
-            Ok(status_line_text.into_bytes()),
-        ]);
-        let mut esp32_in = connected_session_with_sid(ESP32_SID);
-
-        let ack_frame = recv_one_frame(&mut esp32_in, &mut sim, ack_line_len);
-        let Message::Ack(ack) = ack_frame.message else {
-            panic!("Ackを期待した");
-        };
-        assert_eq!(
-            peer.correlate_ack(ack_frame.envelope.sid, PI_SID, ack)
-                .expect("相関が取れる")
-                .request,
-            OutstandingKind::GetStatus
-        );
-
-        let status_frame = recv_one_frame(&mut esp32_in, &mut sim, status_line_len);
-        let Message::Status(status) = status_frame.message else {
-            panic!("Statusを期待した");
-        };
-        assert!(
-            peer.accept_status(status_frame.envelope.sid, *status)
-                .is_ok(),
-            "現在sessionからのstatusは受理する"
-        );
-    }
-
-    /// 覚えたESP32の`sid`と違う`sid`の`boot`は、ESP32の再起動として報告する。
-    #[test]
-    fn a_boot_from_another_esp32_sid_reports_a_reboot() {
-        let mut peer = PeerSession::new();
-        let _ = peer.handle_boot(ESP32_SID, boot_payload());
-
-        let mut esp32_in = connected_session_with_sid(ESP32_SID + 1);
-        let line = boot_line(ESP32_SID + 1, 1);
-        let line_len = line.len();
-        let mut sim = Sim::with_reads(vec![Ok(line.into_bytes())]);
-        let frame = recv_one_frame(&mut esp32_in, &mut sim, line_len);
-        let Message::Boot(boot) = frame.message else {
-            panic!("Bootを期待した");
-        };
-
-        assert_eq!(
-            peer.handle_boot(frame.envelope.sid, boot),
-            BootOutcome::Rebooted {
-                previous: ESP32_SID,
-                sid: ESP32_SID + 1
-            }
-        );
-    }
-
     /// 現在のESP32 sessionを確立していないうちに届いたACKは、
     /// Piの要求と相関しないため遮蔽する（`stale_session`の遮蔽と同じ考え方）。
     #[test]
@@ -1578,8 +1253,7 @@ mod peer_protocol {
         );
     }
 
-    /// `rejected`の`hello`のACKでは、ESP32の`sid`を覚えても`get_status`を送らない
-    /// （`rate_limited`なら、同じ`(sid, id)`の再送を待つ）。
+    /// `rejected`の`hello`のACKでは、ESP32の`sid`を覚えても`get_status`を送らない。
     #[test]
     fn a_rejected_hello_ack_does_not_send_get_status() {
         let mut peer = PeerSession::new();
@@ -1589,7 +1263,7 @@ mod peer_protocol {
             reply_sid: PI_SID,
             reply_to: hello_id,
             status: AckStatus::Rejected,
-            code: Some(ErrorCode::RateLimited),
+            code: Some(ErrorCode::InvalidPayload),
             detail: None,
         };
 
@@ -1655,19 +1329,6 @@ mod peer_protocol {
             Message::GetStatus,
             "get_statusが実際に出た"
         );
-    }
-
-    /// 覚えた`sid`と同じ`boot`では何も送らない（`BootOutcome::Known`）。
-    #[test]
-    fn a_boot_with_the_known_sid_does_not_resend_get_status() {
-        let mut peer = PeerSession::new();
-        let mut pi = connected_session_with_sid(PI_SID);
-        let _ = establish(&mut pi, &mut peer, ESP32_SID, 500);
-
-        let outcome = handle_boot(&mut peer, ESP32_SID, boot_payload());
-        assert_eq!(outcome, BootOutcome::Known);
-        assert!(drain_sent(&mut pi).is_empty(), "get_statusは増えない");
-        assert_eq!(peer.outstanding_len(), 1, "追跡している要求は増えていない");
     }
 
     /// retryで同じidを使用する。
@@ -1736,8 +1397,7 @@ mod peer_protocol {
     /// `retry_due_requests`は`session.config().retry()`が持つ方針を実際に読む。
     ///
     /// 方針を別の引数で受け取ると`SerialConfig`の`RetryPolicy`と食い違いうるため、
-    /// `session.config()`から読む（[`Session::begin_reconnect`]が
-    /// `self.config.reconnect()`を読むのと同じ形）。ここでは、`with_retry`で
+    /// `session.config()`から読む。ここでは、`with_retry`で
     /// configへ持たせた短いACK timeoutが実際に効くことを確認する。
     #[test]
     fn retry_due_requests_reads_the_policy_from_session_config() {
@@ -1963,6 +1623,7 @@ mod peer_protocol {
             let received = receive(&mut pi, &mut peer, &boot_line(ESP32_SID, 1), now);
             assert_eq!(received, Received::Boot(BootOutcome::Known));
             assert!(drain_sent(&mut pi).is_empty(), "何も送らない");
+            assert_eq!(peer.outstanding_len(), 1, "追跡している要求は増えていない");
         }
         assert_eq!(peer.counters().session_switches, 1);
     }

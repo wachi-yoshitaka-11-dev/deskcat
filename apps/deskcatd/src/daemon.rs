@@ -30,7 +30,7 @@
 //! | linkが切れた、または致命的なI/O errorで`Session`が停止した | 75 | 上の「linkの断は扱わない」 |
 //! | 覚えたESP32の`sid`と違う`sid`を見た（`boot`、ACK、`status`、event） | 75 | 仕様の「ESP32が再起動した場合」。ESP32が再起動した |
 //! | Piの`hello`が`stale_session`で拒否された | 75 | 仕様の「Session IDが必要な理由」。`sid`の衝突。processの再起動で選び直す |
-//! | `hello`の同じ`(sid, id)`の再送（`rate_limited`の拒否の後、またはACKが無いとき）の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | 仕様の「Session IDが必要な理由」。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
+//! | ACKが無い`hello`の、同じ`(sid, id)`の再送の回数が、上限（[`HELLO_RETRY_LIMIT`]）を超えた | 75 | 仕様の「Session IDが必要な理由」。有限のbudgetを使い切った。**ESP32が起動していないと、約2秒でここに至る**（下の「ESP32が応答しないとき」） |
 //! | 通常commandが`stale_session`で拒否された | 75 | 仕様の「Piが再起動した場合」。ESP32がPiの`sid`を知らない（下の「`stale_session`」） |
 //! | `get_status`が無応答で取り下げられた連続の回数が上限（[`STATUS_RETRY_LIMIT`]）を超えた | 75 | 下の「応答が無いとき」 |
 //! | `Session`が停止した（`id`空間の枯渇） | 75 | 仕様の「Envelope」。新しいsessionが要る。再起動が復帰の経路である |
@@ -47,23 +47,23 @@
 //! `tests/daemon.rs`の`cell_*`が振る舞いを固定している（固定していない組み合わせは、`disposition`単体の
 //! testだけが固定する）。**表を直すときは関数とtestを一緒に直す。**
 //!
-//! 「再要求」「再送」はcooldown（ACK timeoutと同じ長さ。仕様が決めたのは`hello`の分だけ）の後に行う。
+//! 拒否の後の「再要求」「再送」はcooldown（ACK timeoutと同じ長さ。仕様はこの長さを決めていない）の後に行う。
 //!
 //! | 結果 | `hello` | `get_status` | `set_expression` |
 //! |---|---|---|---|
 //! | `ok` | 確立を確かめた。stateを取り直す（仕様の「ESP32が再起動した場合」の手順4、「Piが再起動した場合」） | `status`を待つ。**待ちにtimeoutを持たない**（仕様の「`get_status`」）。`status`がまだ要るあいだ、ACK timeoutと同じ間隔で、新しい`id`の`get_status`を送る（仕様の「`get_status`」が許す。上限は置かない） | 反映済みとする |
 //! | `stale_session` | 終了75。`sid`の衝突（仕様の「Session IDが必要な理由」） | 終了75（下記。仕様の「Piが再起動した場合」） | 終了75（下記。仕様の「Piが再起動した場合」） |
-//! | `rate_limited` | cooldownの後、**同じ`(sid, id)`**で再送。[`HELLO_RETRY_LIMIT`]の後は終了75（仕様の「Session IDが必要な理由」） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
-//! | `busy` | 終了1（仕様が`hello`の再送を定めない） | cooldownの後、新しい`id`で再要求（上限は置かない。仕様の「Error code」「待てば受け付けられる」） | cooldownの後、新しい`id`で再送（仕様の「Error code」「待てば受け付けられる」）。`rate_limited`と同じ`TRANSIENT_RETRY_LIMIT`（3つのcodeで共有）の後は停止 |
+//! | `rate_limited` | 終了1（仕様の「`hello`」の拒否code表） | cooldownの後、新しい`id`で再要求（上限は置かない） | cooldownの後、新しい`id`で再送（仕様の「Retryとduplicate処理」）。[`crate::expression_sync::TRANSIENT_RETRY_LIMIT`]の後は停止 |
+//! | `busy` | 終了1（仕様の「`hello`」の拒否code表） | cooldownの後、新しい`id`で再要求（上限は置かない。仕様の「Error code」「待てば受け付けられる」） | cooldownの後、新しい`id`で再送（仕様の「Error code」「待てば受け付けられる」）。`rate_limited`と同じ`TRANSIENT_RETRY_LIMIT`（3つのcodeで共有）の後は停止 |
 //! | `duplicate_expired` | 終了1 | cooldownの後、新しい`id`で再要求（結果が不明なだけで、状態を読むだけのcommand。仕様の「`get_status`」） | cooldownの後、新しい`id`で再送。結果が不明なだけで、idempotent（仕様の「Retryとduplicate処理」）。上と同じ上限の後は停止 |
 //! | `invalid_payload` | 終了1（仕様の「`hello`」の拒否code表。終端で、同じ`sid`のままcommandを送らない）。再起動すれば新しい`sid`の`startup`になる（仕様の「Envelope」） | 終了1（決まった拒否。繰り返しても結果は変わらない） | 停止。内容の拒否 |
 //! | `unsupported_version`、`unknown_type`、`invalid_envelope`、`out_of_range`、`line_too_long`、`hardware_unavailable` | 終了1（`unsupported_version`は仕様の「`hello`」が終端。他は再評価しても変わらない拒否） | 終了1（同上） | 停止。`hardware_unavailable`は待てば直るとは限らない（仕様の「Error code」）。`unknown_type`のACKは、Piが送る要求には現行のfirmwareから返らない（`firmware/esp32/src/pi_link.rs`は逆向きの`boot`にだけ返し、扱わないtypeには応答しない）。応答なしの行を参照 |
 //! | `code`が無い拒否 | 終了1 | 終了1（仕様は`code`を必須とする。違反は安全側に倒す） | 停止（仕様は`code`を必須とする。違反は安全側に倒す） |
-//! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。`rate_limited`と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「Session IDが必要な理由」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
+//! | 応答なし（ACK timeoutまでACKが無い） | **同じ`(sid, id)`**で再送。予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了75（仕様の「Session IDが必要な理由」。ACKの喪失で`sid`を選び直さない） | 新しい`id`で再要求。連続が[`STATUS_RETRY_LIMIT`]を超えたら終了75 | 新しい`id`で送り直す。結果は不明だが、状態設定commandはidempotent（仕様の「Retryとduplicate処理」）。**連続が[`crate::expression_sync::SILENT_RETRY_LIMIT`]を超えたら、欲しい表情が変わるまで送らない**（終了しない。表情だけで、再起動しても直らない）。止めたときは`log::error!`と`set_expression_stopped_silent`で報告する（仕様の「Retryとduplicate処理」「診断を報告する」） |
 //!
 //! `get_status`の再要求が新しい`id`なのは、状態を読むだけで二重実行の問題が無いため（仕様の「`get_status`」）。
 //! `set_expression`の再送が新しい`id`なのは、通常commandの`rate_limited`は最終的な拒否であり、改めて要求する
-//! 場合は新しい`id`を使うため（仕様の「Retryとduplicate処理」）。`hello`の`rate_limited`の再送とACKが無いときの再送だけが、同じ`(sid, id)`を扱う。
+//! 場合は新しい`id`を使うため（仕様の「Retryとduplicate処理」）。ACKが無い`hello`の再送だけが、同じ`(sid, id)`を扱う。
 //!
 //! # `ping`（生きている印）
 //!
@@ -83,7 +83,7 @@
 //! # `hello`
 //!
 //! **前の`hello`のACKが届かなかったとき**は、同じ`(sid, id)`で再送する（ESP32は処理済みの`hello`に保持したACKを返す。仕様の「`hello`」、「Retryとduplicate処理」）。
-//! ACK timeoutを待って再送し、`rate_limited`の再送と同じ予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了する。
+//! ACK timeoutを待って再送し、予算（[`HELLO_RETRY_LIMIT`]）を使い切れば終了する。
 //! **新しい`id`の`startup`は送らない。**`hello`が既に処理済みで、ACKだけが失われていた場合に、
 //! 「`startup`なのに`sid`が現在のPi sessionと同じ」（仕様の「`hello`」の整合規則）で`invalid_payload`になるためである。
 //! `serial`の`PeerSession::note_hello_sent`は`hello`を自動再送の対象にしないが、それは
@@ -160,9 +160,9 @@ use crate::motion::{MOTION_CONFIG, MotionConfig, play_motion};
 /// 根拠は無い。「有限である」という性質だけを満たす。
 pub const STATUS_RETRY_LIMIT: u32 = 3;
 
-/// `hello`が`rate_limited`で拒否されてから、同じ`(sid, id)`で再送してよい回数。
+/// ACKが無い`hello`を、同じ`(sid, id)`で再送してよい回数。
 ///
-/// 仕様の「Session IDが必要な理由」が決めた値である。ACKが無いときの再送も同じ予算を使う。
+/// 仕様の「Session IDが必要な理由」が決めた値である。
 pub const HELLO_RETRY_LIMIT: u32 = 3;
 
 /// `ping`（仕様の「`ping`」）を送る間隔（ms）。**`None`の間は`ping`を送らない。**
@@ -192,7 +192,7 @@ pub enum ExitReason {
     HelloCollided,
     /// 通常commandが`stale_session`で拒否された。ESP32がPiの`sid`を知らない（仕様の「Piが再起動した場合」）。
     StaleSession,
-    /// `hello`の再送（`rate_limited`の拒否、またはACKの喪失）の回数が[`HELLO_RETRY_LIMIT`]を超えた。
+    /// ACKが無い`hello`の再送の回数が[`HELLO_RETRY_LIMIT`]を超えた。
     HelloRetryExhausted,
     /// `get_status`が無応答で取り下げられた連続の回数が[`STATUS_RETRY_LIMIT`]を超えた。
     StatusUnanswered,
@@ -394,8 +394,7 @@ pub struct Daemon {
     hello_sent: Option<u64>,
     /// 最後に送った`hello`の`id`とmessage。結果が決まるまで持ち、同じ`(sid, id)`の再送に使う。
     hello_msg: Option<(u32, Message)>,
-    /// `rate_limited`で拒否された`hello`を、この時刻に再送する。
-    hello_retry_due: Option<u64>,
+    /// ACKが無い`hello`を再送した回数。
     hello_retries: u32,
     /// ACK timeout（ms）。送ってあるのにACKを受けていない`hello`を待つ長さ。
     ack_timeout_ms: u64,
@@ -432,7 +431,6 @@ impl Daemon {
             hello_to_send: None,
             hello_sent: None,
             hello_msg: None,
-            hello_retry_due: None,
             hello_retries: 0,
             ack_timeout_ms,
             status_unanswered: 0,
@@ -730,7 +728,7 @@ impl Daemon {
             Answer::Rejected(ack.code)
         };
         match correlated.request {
-            OutstandingKind::Hello => self.on_hello_answer(answer, ack.code, now_ms),
+            OutstandingKind::Hello => self.on_hello_answer(answer, ack.code),
             OutstandingKind::GetStatus => {
                 // 応答があった（無応答の連続ではない）。
                 self.status_unanswered = 0;
@@ -821,7 +819,7 @@ impl Daemon {
         }
     }
 
-    fn on_hello_answer(&mut self, answer: Answer, code: Option<ErrorCode>, now_ms: u64) {
+    fn on_hello_answer(&mut self, answer: Answer, code: Option<ErrorCode>) {
         self.hello_sent = None;
         match disposition(Request::Hello, answer) {
             Disposition::Proceed => {
@@ -829,7 +827,6 @@ impl Daemon {
                 // `serial`が`get_status`を送って済ませている。
                 self.hello_msg = None;
                 self.hello_retries = 0;
-                self.hello_retry_due = None;
             }
             Disposition::RestartCollision => {
                 log::error!(
@@ -837,18 +834,7 @@ impl Daemon {
                 );
                 self.exit = Some(ExitReason::HelloCollided);
             }
-            Disposition::RetryHelloSameId => {
-                if self.hello_retries >= HELLO_RETRY_LIMIT {
-                    log::error!(
-                        "helloのrate_limitedによる再送が上限（{HELLO_RETRY_LIMIT}）に達した。再起動を求める"
-                    );
-                    self.exit = Some(ExitReason::HelloRetryExhausted);
-                } else {
-                    self.hello_retries += 1;
-                    self.hello_retry_due = Some(now_ms.saturating_add(self.ack_timeout_ms));
-                }
-            }
-            // `hello`について、表の他の振る舞いは返らない（testが固定している）。
+            // `hello`の拒否について、表の他の振る舞いは返らない（testが固定している）。
             _ => {
                 log::error!("helloが拒否された: code={code:?}");
                 self.exit = Some(ExitReason::HelloRejected(code));
@@ -856,23 +842,19 @@ impl Daemon {
         }
     }
 
-    /// `rate_limited`の拒否の後か、ACKが無いときに、`hello`を同じ`(sid, id)`で再送する（仕様の「Session IDが必要な理由」）。
+    /// ACKが無い`hello`を、ACK timeoutの後に同じ`(sid, id)`で再送する（仕様の「Session IDが必要な理由」）。
     fn retry_hello(&mut self, now_ms: u64) {
         let Some((id, message)) = self.hello_msg.clone() else {
             return;
         };
-        // `rate_limited`の拒否の後はcooldown、ACKが無い場合はACK timeoutを待つ。
-        let after_rejection = self.hello_retry_due.is_some_and(|due| now_ms >= due);
-        let after_silence = self.hello_retry_due.is_none()
-            && self.hello_sent.is_some_and(|sent_at| {
-                now_ms.saturating_sub(sent_at) >= self.ack_timeout_ms
-                    && disposition(Request::Hello, Answer::NoResponse)
-                        == Disposition::RetryHelloSameId
-            });
-        if !(after_rejection || after_silence) {
+        let after_silence = self.hello_sent.is_some_and(|sent_at| {
+            now_ms.saturating_sub(sent_at) >= self.ack_timeout_ms
+                && disposition(Request::Hello, Answer::NoResponse) == Disposition::RetryHelloSameId
+        });
+        if !after_silence {
             return;
         }
-        if after_silence && self.hello_retries >= HELLO_RETRY_LIMIT {
+        if self.hello_retries >= HELLO_RETRY_LIMIT {
             log::error!(
                 "helloのACKが無いまま、再送が上限（{HELLO_RETRY_LIMIT}）に達した。再起動を求める"
             );
@@ -881,12 +863,9 @@ impl Daemon {
         }
         match self.session.resend(id, message, now_ms) {
             Ok(()) => {
-                if after_silence {
-                    self.hello_retries += 1;
-                }
+                self.hello_retries += 1;
                 self.peer.note_hello_sent(id);
                 self.hello_sent = Some(now_ms);
-                self.hello_retry_due = None;
                 log::info!("helloを同じ(sid, id)で再送した: id={id}");
             }
             Err(SendError::Dropped) => log::debug!("helloを再送できなかった。次の周で再試行する"),
@@ -1142,7 +1121,6 @@ impl Daemon {
                 self.hello_sent = Some(now_ms);
                 self.hello_msg = Some((id, hello));
                 self.hello_retries = 0;
-                self.hello_retry_due = None;
                 self.hello_to_send = None;
                 log::info!("hello({reason:?})を送った: id={id}");
             }

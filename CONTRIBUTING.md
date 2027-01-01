@@ -257,10 +257,9 @@ PR担当のセッションが、[慎重に扱う path](#慎重に扱う-path)に
 git fetch origin
 promotion_head="$(git rev-parse origin/develop)"
 python3 scripts/report_promotion_closing_keywords.py --base origin/main --head "$promotion_head"
-gh pr view <N> --json headRefOid --jq .headRefOid
 ```
 
-**作成直後とmergeの直前の2回、`headRefOid`が走査したSHAと同じかを照合する。**食い違ったらmergeせず、走査からやり直す。
+**作成直後とmergeの直前の2回、`gh pr view <N> --json headRefOid`の値が走査したSHAと同じかを照合する。**食い違ったらmergeせず、走査からやり直す。
 走査で見つけたIssueは、CLOSEDでもIssue itemの`Status`を実測し、`Done`でなければmergeの前に`Done`にする。更新できない場合はmergeしない。
 
 ### Merge方式
@@ -273,11 +272,11 @@ gh pr merge <N> --squash --subject "<Pull Requestの題名>" --body-file <絶対
 
 - `--subject`・`--body-file`・`--match-head-commit`は省かない。短いoptionは1つずつ分け、`-`で始まる件名は`--subject=-ab`とし、`-R`はsubcommandの後ろに置く。
 - commit・Pull Request本文・squashの本文にCo-Authored-Byの行を付けない。
-- squash mergeしたbranchは、`git diff <branch> origin/develop`が空であることを確認してから`-D`する。
+- `develop`へsquash mergeしたbranchは、Pull Requestが`MERGED`で、`headRefOid`が手元の先頭と同じなら`-D`する。
 
 ### 止まったときにどうするか
 
-hookに止められたら、まず指摘が当たっているかを見て、足りないものを足す。**誤検知なら、所有者の承認を得て通す。**`DESKCAT_SKIP_*`をcommand行頭に書いても効かない。
+hookに止められたら、まず指摘が当たっているかを見て、足りないものを足す。**誤検知なら、所有者の承認を得て通す。**解除の手段が無いhookでは、そのhookが案内する形に書き直す。案内が無ければ止めて人に確認する。`DESKCAT_SKIP_*`をcommand行頭に書いても効かない。
 **hookを「通った」ことを「正しい」と読まない。hookで安全要件を代替しない。**
 
 ## Gitと秘密情報

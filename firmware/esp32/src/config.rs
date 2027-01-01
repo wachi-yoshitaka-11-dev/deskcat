@@ -264,17 +264,8 @@ pub const PI_PROTOCOL_UART_BAUDRATE_HZ: u32 = 115_200;
 /// hardware FIFO（128 byte）の4倍を確保して複数行分の余裕を見た。この余裕（4倍）は、
 /// main loopが次に`read`を呼ぶまで、受信bufferだけで溢れないための根拠である。
 /// **このring bufferが実機で溢れないことはbuildでは示せない。**実機確認の項目とする
-/// （`console.rs`のmodule doc参照）。**`generate_sid`が行うNVSへの書き込み・
-/// 消去（flash操作）の間、UART受信interruptが遅延・停止しうるかどうかは
-/// 確認していない。**`generate_sid`は起動直後に1回だけ呼ぶ（`main.rs`の
-/// `BootSession::start`の引数評価）。`UartDriver`のinstall後に評価されるため、受信
-/// interruptが有効な状態で発生する。書き込みは通常`set_u32`1回分だが、
-/// `EspDefaultNvsPartition::take()`が`ESP_ERR_NVS_NO_FREE_PAGES`／
-/// `ESP_ERR_NVS_NEW_VERSION_FOUND`を検知した場合は`nvs_flash_erase()`で
-/// partition全体を消去する経路もある（`generate_sid`のdoc「衝突」
-/// 節参照。この経路の実在はesp-idf-svcのsourceで確認済み）。**この書き込み・
-/// 消去の間、UART受信interruptが遅延・停止しうるかどうかは一次資料で
-/// 確認しておらず、この版ではその影響を測っていない。**
+/// （`console.rs`のmodule doc参照）。`generate_sid`のNVSへの書き込み・消去は、
+/// UART driverを作る前（`crate::pi_port`）に終わるので、受信と重ならない。
 pub const PI_PROTOCOL_UART_RX_BUFFER_BYTES: usize = 512;
 
 /// Pi link UARTの送信ring buffer容量（byte）。受信側ほど余裕を必要と
