@@ -32,7 +32,7 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 | `body-shell.stl` | 脚の平らな底（開いた上を上に） |
 | `body-rear.stl` | 板の外の面（差し込む縁を上に） |
 | `body-lid.stl` | ふたの上の面（差し込む縁と外の出っ張りを上に）。STL は組んだ向きなので、slicer で裏返す |
-| `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に） |
+| `head-shell.stl` | 前の面（LCD の窓の面。開いた背を上に）。留め方が決まるまで刷らない |
 | `head-back.stl` | 板の外の面（STL はこの向き） |
 | `wire-support.stl` | 組んだときの後ろの面（STL はこの向き）。サポートは要らない［計算］ |
 
@@ -60,10 +60,17 @@ OpenSCAD で書き、印刷用の STL をそこから作る。部品の配置と
 
 **開ける：**ふたの左右の縁を持って、真上へ引き上げる。
 
+## 頭の付け外し
+
+頭とホーンの留め方と、組む手順は、[#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829) の作業リスト16 で決める。どの留め方でも、次を守る。
+
+- 頭を載せるときと外すときは、servo の電源と ESP32 の USB を抜いておく。servo の軸は手で回さない。
+- 背のふたを付け外しするときは、殻を手で支え、LCD の窓を押さず、servo の軸に力を掛けず、軸を回さない。外すときは左右の溝に爪を掛け、まっすぐ引く。途中で動かなくなったら止めて知らせる。
+
 ## 組んだ現物との違い
 
 胴の殻は `e620b36` の STL で刷ってあり、刷り直さない（[#829 issuecomment-7451759175](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7451759175)。判断：TL）。
-頭の殻も[今の STL で刷ってある](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956428920)が、頭とホーンの留め方を [#829](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829) の作業リスト16 で決めてから刷り直す。**それまで、今の頭の STL は刷らない。**
+頭の殻も[今の STL で刷ってある](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7956428920)が、頭とホーンの留め方を決めてから刷り直す。**それまで、今の頭の STL は刷らない。**
 次の3つは、今の STL で刷ってあり、このまま使う（リンクは所有者の申告の記録）。
 
 - [ふた](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/829#issuecomment-7737725802)：左右で閉まり具合が違い、片方は緩い
