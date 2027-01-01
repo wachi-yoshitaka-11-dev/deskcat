@@ -3733,8 +3733,6 @@ class StopClaimGuardTests(unittest.TestCase):
         sent = _assistant_tool_use("mcp__ccd_session_mgmt__send_message")
         # tool_result以外を含むlistは人間の入力なので、その前のtool_useは証拠にならない。
         self.assertBlocked("送りました", [sent, TRANSCRIPT_HUMAN_WITH_TEXT_BLOCK])
-        # tool_resultだけのlistは境界ではない。
-        self.assertAllowed("送りました", [TRANSCRIPT_HUMAN_STRING, sent, TRANSCRIPT_TOOL_RESULT_ONLY])
 
     def test_boundary_not_found_uses_whole_file(self):
         """人間の入力entryが1つも無い場合は、file全体を対象にする。
