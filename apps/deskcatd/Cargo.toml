@@ -17,7 +17,7 @@ doc = false
 deskcat-core = { path = "../../crates/deskcat-core" }
 serde = { workspace = true }
 serde_json = { workspace = true }
-ureq = { version = "=3.4.3", default-features = false, features = ["json", "native-tls"] }
+ureq = { version = "=3.6.1", default-features = false, features = ["json", "native-tls"] }
 # **facadeだけに依存する。**loggerの実装はbinary（`src/main.rs`）が選ぶ。
 # libraryが出力先を決めると呼び出し側が制御できない。
 log = "0.4"
