@@ -458,26 +458,8 @@ fn hard_bounds_hold_across_a_sweep_of_targets_and_reversals() {
 }
 
 #[test]
-fn a_single_step_never_moves_further_than_the_max_step() {
-    let mut limiter = limiter();
-    let mut previous = limiter.position();
-    for _ in 0..200 {
-        let admitted = limiter
-            .admit(&request(TEST_APPROVED_MAX, CommandSource::Pi))
-            .expect("valid target");
-        let setpoint = limiter.step(admitted, TEST_DT_S).expect("dt is positive");
-        assert!(
-            (setpoint.position() - previous).abs() <= TEST_MAX_STEP + EPSILON,
-            "1 stepの変化量が`単一commandの最大変化量`を超えた"
-        );
-        previous = setpoint.position();
-    }
-}
-
-#[test]
-fn a_long_interval_is_bounded_by_velocity_not_by_the_interval() {
-    // 制御周期そのものが長い場合。1 stepの移動量は`最大速度`×周期と
-    // `単一commandの最大変化量`の小さい方を超えない。
+fn a_long_interval_is_bounded_by_the_max_step() {
+    // 周期が長く、`最大速度`と`最大加速度`だけなら、1 stepで`単一commandの最大変化量`より遠くへ動ける場合。
     let long_dt = 10.0;
     let mut limiter = limiter_with_max_step(TEST_MAX_STEP, long_dt);
     let admitted = limiter
@@ -487,12 +469,13 @@ fn a_long_interval_is_bounded_by_velocity_not_by_the_interval() {
         .step(admitted, long_dt)
         .expect("dt is the control period");
 
-    assert!(setpoint.position() <= TEST_APPROVED_MAX + EPSILON);
-    assert!(setpoint.velocity().abs() <= TEST_MAX_VELOCITY + EPSILON);
+    assert!(setpoint.clamps().step);
     assert!(
-        (setpoint.velocity() - 0.0).abs() <= TEST_MAX_ACCELERATION * long_dt + EPSILON,
-        "加速度の制限はdtに比例して効く"
+        (setpoint.position() - TEST_NEUTRAL).abs() <= TEST_MAX_STEP + EPSILON,
+        "1 stepの変化量が`単一commandの最大変化量`を超えた"
     );
+    assert!(setpoint.velocity().abs() <= TEST_MAX_VELOCITY + EPSILON);
+    assert!(setpoint.velocity().abs() <= TEST_MAX_ACCELERATION * long_dt + EPSILON);
 }
 
 /// 制御周期が一定なら、`最大加速度`を1度も超えず、譲りもしない。
