@@ -764,7 +764,6 @@ GH_AUTH_TOKEN = re.compile(
 
 # tokenを出す`gh`のsubcommand。`gh auth status`は`-t`／`--show-token`のときだけ出す。
 TOKEN_SUBCOMMANDS = (("auth", "token"),)
-SHOW_TOKEN_OPTIONS = ("-t", "--show-token")
 
 _TOKEN_REASON = (
     "`gh`のtokenを取り出そうとしている。"
@@ -776,8 +775,8 @@ _TOKEN_REASON = (
 
 def _shows_token(head, args):
     """`gh auth status`に`-t`／`--show-token`が付いているか。"""
-    return head == ("auth", "status") and any(
-        arg in SHOW_TOKEN_OPTIONS or arg.startswith("--show-token=") for arg in args[2:]
+    return head[:1] == ("auth",) and "status" in args and any(
+        re.fullmatch(r"-a*ta*|(?:-a*t|--show-token)=.*", arg) or arg == "--show-token" for arg in args
     )
 
 

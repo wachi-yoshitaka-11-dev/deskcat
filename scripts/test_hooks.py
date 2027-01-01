@@ -4987,12 +4987,16 @@ class CodeRabbitGateUnreadableFormsTests(unittest.TestCase):
             ("auth の引用", 'gh auth "token"', "ask"),
             ("auth status -t", "gh auth status -t", "ask"),
             ("auth status --show-token", "gh auth status --show-token", "ask"),
+            ("auth status -at", "gh auth status -at", "ask"),
+            ("status の前の option", "gh auth --help=false status --show-token", "ask"),
             ("置換の中の status -t", 'python3 x.py "$(gh auth status --show-token 2>&1)"', "ask"),
         ):
             with self.subTest(case=name):
                 self.assertEqual(self._decision(command), expected, command)
         # tokenを出さない`gh auth status`は通る。
-        self.assertIsNone(self._decision("gh auth status"))
+        for command in ("gh auth status", "gh auth status -a", "gh auth status -h github.com",
+                        "gh auth status --json hosts --template '-total: {{len .hosts}}'"):
+            self.assertIsNone(self._decision(command))
 
     def test_cd_and_relative_input(self):
         """`cd`の先の相対pathの`--input`を、hookの作業dirの無害なfileで読み違えない。"""
@@ -5497,6 +5501,9 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                 (WORKTREE_GUARD, "timeout 9 git restore a.txt"), (WORKTREE_GUARD, "x=$(git checkout -- a.txt)"),
                 (PUBLICATION_GUARD, "timeout 9 gh issue comment 5 --body-file /tmp/a.md"),
                 (PUBLICATION_GUARD, "gh pr edit 5 --add-label ${x:-a | b} --body-file /tmp/a.md"),
+                (PUBLICATION_GUARD, "timeout 9 gh pr comment 5 -F /tmp/a.md"),
+                (PUBLICATION_GUARD, "timeout 9 gh api x \\\n --input /tmp/a.json"),
+                (PUBLICATION_GUARD, "timeout 9 gh api x -F body=@/tmp/a.md"), (PUBLICATION_GUARD, "x=$(gh issue create --title t -F /tmp/a.md)"),
                 (PUBLICATION_GUARD, 'x="$(gh pr create --title t --body-file /tmp/a.md)"'),
                 (PUBLICATION_GUARD, 'x="$(gh pr create --title "a b" --body-file /tmp/a.md)"'),
                 (PUBLICATION_GUARD, 'x="$(gh pr create --title "fix(a): b" --body-file /tmp/a.md)"'),
@@ -5514,6 +5521,11 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
             with self.subTest(unit=unit):
                 started = time.monotonic()
                 publication_guard_hook._quoted_post_reason('"' + unit * (80000 // len(unit)) + '"')
+                self.assertLess(time.monotonic() - started, 1)
+        for unit in ("gh api ", "gh pr create ", "gh --body ", "gh api x -F " + "=" * 79988):
+            with self.subTest(unit=unit):
+                started = time.monotonic()
+                publication_guard_hook._SENT_FILE.findall(unit * (80000 // len(unit)))
                 self.assertLess(time.monotonic() - started, 1)
 
     def test_plain_commands_match_the_counts(self):
@@ -5533,8 +5545,10 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                         "echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", "gh pr create --help | grep -- --body-file",
                         "gh issue comment 5 --body '`gh issue close 5` を --body-file x で'", "timeout 9 gh issue view 5",
                         "gh -R a/b issue close 5", "gh project field-list 5 | grep 98236657",
-                        "python3 x.py --body-file a.md; gh pr view 5"):
-            for pattern in (publication_guard_hook._BODY_FILE, guard._CLOSE_OR_DONE):
+                        "python3 x.py --body-file a.md; gh pr view 5", "awk -F , a.csv; gh pr view 5", "gh pr view 5\ngit merge a -F /tmp/m.txt",
+                        "gh pr view 5\ngrep -n review -F a.md", "timeout 9 gh pr view 5 --json body",
+                        "timeout 9 gh issue comment 5 --body 'a b'", "timeout 9 gh api graphql -F n=5 -f query='{a}'", "gh api x --jq '.a|.b' -f a=b | head -1", "x=$(gh pr view 5 --json title); gh pr edit 5 -t a"):
+            for pattern in (publication_guard_hook._BODY_FILE, publication_guard_hook._SENT_FILE, guard._CLOSE_OR_DONE):
                 with self.subTest(command=command, pattern=pattern.pattern[:20]):
                     self.assertIsNone(command_line.plain_command_reason(command, "gh", pattern))
         for command in ("echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", 'x="$(gh pr view 5)"; gh pr edit 5 --body-file /tmp/a.md',
