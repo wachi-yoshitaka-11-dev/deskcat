@@ -8,13 +8,14 @@ Text to be sent is also denied when it has the form of a personal absolute path
 Only gh calls found by `command_line.invocations` are parsed; the spelling "gh" is not an
 early exit. When "gh" appears in the command, the whole command string is scanned as well.
 A segment that the hook cannot read is denied, to be rewritten, when
-`command_line.unreadable_command_reason` returns a reason (#983).
-Every argument word of every gh call is scanned. Calls outside `POST_COMMANDS` and `gh api` are
-checked by their argument words only; the contents of files passed to them are not scanned.
+`command_line.unreadable_command_reason` returns a reason.
+Every argument word of every gh call is scanned. The contents of files passed to calls outside
+`POST_COMMANDS` and `gh api` are not scanned.
 For `POST_COMMANDS` and `gh api`, the user is asked only about the spellings listed in
 `_uncheckable`.
 """
 
+import itertools
 import json
 import os
 from pathlib import Path
@@ -35,7 +36,7 @@ OPTIONAL_TEXT_COMMANDS = {
     ("issue", "close"), ("issue", "reopen"), ("pr", "close"), ("pr", "reopen"),
     ("pr", "revert"),
 }
-# file の中身や tag から取る文を送る command。中身は読まず、いつも人に聞く。
+# file の中身や tag から取る文を送る command。いつも人に聞く。
 FILE_COMMANDS = {("release", "create"), ("release", "edit"), ("release", "upload"),
                  ("gist", "create"), ("gist", "edit")}
 OPTIONAL_TEXT_COMMANDS |= FILE_COMMANDS
@@ -58,6 +59,10 @@ PERSONAL_PATH_REASON = ("送る文に、個人の絶対 path の形がある。h
 _FILE_OPTION = r"(?:(?:--body-file|--notes-file|--input|-F)[\s=]*|=@)"
 # heredoc の本文を command として読む shell の語。
 _SHELL_WORD = re.compile(r"(?<![\w.-])(?:ba|da|k|s|z)?sh(?![\w./-])")
+_BODY_FILE = re.compile(r"""(?<![\w-])(?:--body-file|--notes-file)(?:=|\s+)["']?[^\s;|&()<>]""")
+# 二重引用符の中で始まる`gh`の呼び出し。
+_QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)[^)`]{0,200}?(?<![\w.-])gh\s")
+_FAR_QUOTED_CALL = re.compile(r"(?<!\\)(?:\$\(|`)(?:(?!(?<!\\)\$\()[^)`])*?(?<![\w.-])gh\s")
 _GH_WORD = re.compile(r"(?<![\w.-])gh(?![\w-])")
 # shell が展開しうる字。引用の有無は語に残らないので、展開されない字も当たる。
 _EXPANDABLE = re.compile(r"[$`{~*?\[]")
@@ -193,7 +198,7 @@ _PLAIN_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:@%+,=-]*")
 def _is_help(args: list[str]) -> bool:
     """help の表示だけを求める呼び出しかを返す。
 
-    gh の option を読み解かず、**怪しければ走査を掛ける側に倒す**（#947 の判断）。
+    gh の option を読み解かず、**怪しければ走査を掛ける側に倒す**。
     `--help`／`-h` のほかの語が1つでも `_PLAIN_WORD` に合わなければ help と見なさない。
     `-` で始まる語（値を取る option の直後の `--help` は値として読まれる。後の `--help=false`）と、
     shell が書き換えうる語（redirect の先、展開、glob、tilde）は、どれもこれで help から外れる。
@@ -254,7 +259,7 @@ def _texts(args: list[str]) -> list[str] | None:
     args = list(command_line.skip_global_options(args, "gh"))
     hidden = command_line.gh_misplaced_option_hides(args, tuple(sorted(POST_COMMANDS)) + (("api",),))
     if hidden:
-        # 読めない形は、秘密を読まずに通さない（#874。判断：TL）。
+        # 読めない形は、秘密を読まずに通さない（判断：TL）。
         raise ScanError(command_line.gh_misplaced_option_reason(hidden))
     head = command_line.gh_command_head(args)
     if head in POST_COMMANDS:
@@ -304,6 +309,21 @@ def _text_files(args: list[str]) -> list[str]:
         paths += [value.split("=@", 1)[1] for option, value in pairs
                   if option in ("--field", "-F") and "=@" in value]
     return paths
+
+
+def _quoted_post_reason(command: str) -> str | None:
+    """二重引用符の中の`gh`が、本文の file を渡していれば、止める理由を返す。"""
+    for segment in command_line.segments(command):
+        for quoted, pattern in itertools.product(_QUOTED.finditer(segment), (_QUOTED_CALL, _FAR_QUOTED_CALL)):
+            call = pattern.search(quoted[0]) if quoted[0][0] == '"' else None
+            if not call or "<<" in quoted[0][:call.end()]:  # heredoc の本文は見ない。
+                continue
+            # 引用が中で割れても読めるよう、引用の後ろも、置換の終わりか区切りまで見る（2000字まで）。
+            start = quoted.start() + call.end()
+            rest = re.split(r"""[)`]"|[;&|]""", segment[start:start + 2000], maxsplit=1)[0]
+            if _BODY_FILE.search(quoted[0], call.end()) or _BODY_FILE.search(rest):
+                return "本文の file を渡す `gh` を、引用の中に置かず、単独の command にする。"
+    return None
 
 
 def _named_before_post(command: str) -> bool:
@@ -405,13 +425,13 @@ def _uncheckable(args: list[str], command: str) -> str | None:
 def _deny_findings(values: list[str], config, advice: str) -> None:
     """`values` のどれかが走査に当たれば止める。値は出さない。"""
     for value in values:
-        findings, fix = scan_text(value, config), advice
-        if not findings and _TOKEN_VALUE.search(value):
-            findings = scan_text(_TOKEN_VALUE.sub("\n", value), config)
-            fix = "`token` の後ろの値を消すか、言い換える。"
+        findings = scan_text(value, config)
         if findings:
             deny("Publication scan blocked GitHub text: " + findings[0].category +
-                 ". The detected value is hidden; " + fix)
+                 ". The detected value is hidden; " + advice)
+        if _TOKEN_VALUE.search(value):
+            deny("Publication scan blocked GitHub text: secret or certificate"
+                 ". The detected value is hidden; `token` の後ろの値を消すか、言い換える。")
 
 
 def main() -> int:
@@ -423,7 +443,7 @@ def main() -> int:
     if command is None:
         deny("Publication scan hook command cannot be read")
     uncheckable = expanded = None
-    # Only gh calls found by `invocations` are parsed; no early exit on the spelling "gh" (#983).
+    # Only gh calls found by `invocations` are parsed; no early exit on the spelling "gh".
     try:
         for args in command_line.invocations(command, "gh"):
             texts = _texts(args)
@@ -445,14 +465,17 @@ def main() -> int:
                            "run scripts/check_publication.py on the body and check the rest of the command.")
         # gh の位置と操作は読まず、gh の字があれば、command の字の全体を走査する。
         parts = command_line.segments(command)
-        if any("<<" in part and _SHELL_WORD.search(part) for part in parts):
+        shells = [part for part in parts if _SHELL_WORD.search(part)]
+        if shells and any("<<" in part and (part in shells or "python" not in part) for part in parts):
             parts = [*parts, command]
         if any(_GH_WORD.search(part) for part in parts):
             _deny_findings([command], load_config(ROOT),
-                           "`gh` と同じ command から、その字を除くか、command を分ける。")
+                           "`gh` と同じ command（heredoc の本文を含む）から、その字を除くか、command を分ける。")
     except ScanError as exc:
         deny("Publication scan could not inspect GitHub text: " + str(exc))
-    unreadable = command_line.unreadable_command_reason(command) or expanded
+    unreadable = (command_line.unreadable_command_reason(command) or expanded
+                  or command_line.plain_command_reason(command, "gh", _BODY_FILE)
+                  or _quoted_post_reason(command))
     if unreadable:
         deny(unreadable)
     if _named_before_post(command):

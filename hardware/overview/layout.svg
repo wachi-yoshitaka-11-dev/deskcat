@@ -60,11 +60,11 @@
 <text x="846" y="793" font-size="9" fill="#555">J2 J3 R10 R11</text>
 <rect x="620" y="645" width="200" height="55" rx="6" fill="#fff3dd" fill-opacity="0.9" stroke="#335" stroke-dasharray="5 3"/>
 <text x="626" y="661" font-size="11" font-weight="bold">LCD（DISP-01）</text>
-<text x="626" y="675" font-size="9" fill="#555">頭。背板の前の面（ふたの上、サーボの前寄り）</text>
+<text x="626" y="675" font-size="9" fill="#555">頭。前の面の窓の内側</text>
 <text x="626" y="688" font-size="9" fill="#555">J1</text>
 <rect x="650" y="490" width="140" height="60" rx="6" fill="#fff3dd" fill-opacity="0.9" stroke="#335" stroke-dasharray="5 3"/>
 <text x="656" y="506" font-size="11" font-weight="bold">サーボ（SERVO-01）</text>
-<text x="656" y="520" font-size="9" fill="#555">ふたの上の天板。軸は幅の真ん中の前寄り</text>
+<text x="656" y="520" font-size="9" fill="#555">ふたの上。軸は幅の真ん中の前寄り</text>
 <text x="656" y="533" font-size="9" fill="#555">M1</text>
 <text x="16" y="840" font-size="10" fill="#444">細い線＝1本ずつ（ID。サーボは黄・赤・茶）。太い線＝束（本数）。各線の節点と端は wiring-table.md（S と首の線は breadboard-rebuild/wiring-table.md）。赤の破線＝TBD。描かない物：#18 の試験だけの物（端子台S、PSU、試験用の</text>
 <text x="16" y="854" font-size="10" fill="#444">負荷、試験用の shunt。PROTO-02 の R20 とは別）。</text>

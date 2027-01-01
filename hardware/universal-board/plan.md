@@ -53,7 +53,7 @@ GND の決まりは power-budget.md の`GND topology`が持つ。この基板で
 - **star point は B（R20 の足2 (4,12)）の node** である。GND の戻りのつなぎ方の規則と理由は、下の script の冒頭が持つ。
 - 導体の並びは [`check_star_point.py`](check_star_point.py) が基板ファイルを読んで確かめる（`python3 -I hardware/universal-board/check_star_point.py`）。
 - **案Bの構成では、power-budget.md の`案Bを採る条件`(e)の関係が決まるまで、X3（UART の GND の線）と UART の信号線をつながない。**
-- X3 をつなぐ構成になったときは、Pi GND → J7− → B → J8− → X5 → ESP32 board の GND → B1 の GND → X3 → Pi GND の輪ができる（servo の電流は流れないが、Pi の戻りの一部が J8− と X5 を通る）。輪の扱いは #809（条件5）と #803（`HW-TBD-036`）が持つ。
+- X3 をつなぐ構成になったときは、Pi GND → J7− → B → J8− → X5 → ESP32 board の GND → B1 の GND → X3 → Pi GND の輪ができる（servo の電流は流れないが、Pi の戻りの一部が J8− と X5 を通る）。輪の扱いは #809（条件5 と `HW-TBD-036`）が持つ。
 
 ## F1 と Q1 の間隔
 
@@ -68,7 +68,7 @@ F1 と Q1 の本体の間は 3 mm 以上にする。F1 の中心は列6、Q1 は
 | 端子台・出口 | 線 | 行き先 | 注意 |
 |---|---|---|---|
 | J5 | M-12001 の線（Micro-B の手前で切った導体） | 後ろの壁の下の右寄りの切り欠きから入る | **下の端子台（行 11・12）。J7 へ締めると、5 V が F1 と Q1 を通らずに分岐点へ入る。**極性は、F1 以降をつなぐ前に、符号つきの電圧で決める（power-budget.md の`段階Cの通電の表`） |
-| J6 | servo の plug に挿す jumper wire（両端オス、＋と−の2本） | servo 自身の線がふたの切り込みを通り、その plug に胴の中で jumper wire を挿す（enclosure-and-neck.md の`線の通り道`）。J6 に届くかは #829 で確かめる | jumper wire の針を J6 の端子に挟む。J6 から servo へ給電する前に、power-budget.md の`サーボ接続前`の W1 の項を通す |
+| J6 | servo の plug に挿す jumper wire（両端オス、＋と−の2本） | servo 自身の線の plug に、胴の中で jumper wire を挿す（enclosure-and-neck.md の`線の通り道`） | jumper wire の針を J6 の端子に挟む。J6 から servo へ給電する前に、power-budget.md の`サーボ接続前`の W1 の項を通す |
 | J7 | `CABLE-PI-PWR-01`（`109314` を切った導体。被覆印字 `22AWG/2C`） | 右の後ろの床の Pi の `PWR IN` へ | 上の端子台（行 3・4）。＋と−の取り違えは Pi へ逆電圧を掛ける（power-budget.md の`逆接可否表`） |
 | J8 | logic の枝。**往路・戻りの線とつなぎは TBD（#809）。**条件は power-budget.md の`ESP32の給電経路`の「`J8`の枝」 | ＋は ESP32 board の `5V` pin（`J2-19`）、−は ESP32 board の GND pin（`J2-14`。`X5`。B1 のレールを通さない） | **決まるまで、J8 から ESP32 へ給電しない。**案B の条件は power-budget.md の`案Bを採る条件`が持つ |
 | W1 | ADC-SHUNT の線（`111641` を1本） | B1 の `J2-7`（GPIO32）へ | B1 側の配線は #405 で足す。分圧・filter・増幅は入れない。GPIO32 につなぐ前に、J6 の行と同じ項を通す |

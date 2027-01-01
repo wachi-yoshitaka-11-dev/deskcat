@@ -103,7 +103,7 @@ LABELS = {
 # 端子台の行き先（出所：plan.md の「基板から出る線」）
 FAR = {
     "J5": "M-12001（5 V の入力。赤＝＋、黒＝GND）",
-    "J6": "servo（赤＝5 V、茶＝GND。ふたの切り込みから。サーボの plug に挿した jumper wire を挟む。給電の前に通電前の確かめを通す）",
+    "J6": "servo（赤＝5 V、茶＝GND。サーボの plug に挿した jumper wire を挟む。給電の前に通電前の確かめを通す）",
     "J7": "Pi（PWR IN。CABLE-PI-PWR-01）",
     "J8": "ESP32 の 5V pin へ（線とつなぎは TBD、#809。決まるまで給電しない）。J8− は ESP32 の GND の戻り",
     "W1": "B1 の GPIO32（ADC-SHUNT。線はふたの側へ。つなぐ前に通電前の確かめを通す）",

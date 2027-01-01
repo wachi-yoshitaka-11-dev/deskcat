@@ -2,8 +2,8 @@
 //!
 //! | 終わり方 | その後 |
 //! |---|---|
-//! | 列の終わり、時間の上限、途中で画面に触れたか、触れたか分からなくなった | 休み（[`RunLimits::min_rest_ms`]）が過ぎれば、次の動きを受ける |
-//! | [`Drive::stop`]（通信断、sessionの置き換え、task watchdogへの合図の失敗）、`tick`の失敗、`stop`の失敗、再開の失敗 | ESP32を起動し直すまで動かない |
+//! | 列の終わり、時間の上限、途中で画面に触れたか、触れたか分からなくなった、[`ServoRunner::withdraw`] | 休み（[`RunLimits::min_rest_ms`]）が過ぎれば、次の動きを受ける |
+//! | [`Drive::stop`]、[`RunEnd::PointRejected`]、再開（`resume`）の失敗。上の行でも、`stop`が失敗したか、前に`tick`が失敗していたとき | ESP32を起動し直すまで動かない |
 //!
 //! **時間は[`ServoRunner::poll`]が見る。`tick`では見ない。**`tick`は、間引きや目標なしで早く戻るためである。
 //! 休みはPi sessionが替わっても消えない（このmoduleはsessionを知らない）。一度も動きを始めていなければ、

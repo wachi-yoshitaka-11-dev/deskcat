@@ -9,7 +9,7 @@
 //! # 表示
 //!
 //! 起動時のbring-upが終わった時刻（`main.rs`の`bringup_done_ms`）からの経過時間と、Piからの受信の見張りの状態で決める
-//! （[`outputs_at`]）。その後のPi linkのUART初期化と`boot`送信の分だけ、最初の区間が短くなる。
+//! （[`outputs_at`]）。その後、main loopに入るまでの分だけ、最初の区間が短くなる。
 //! `bringup-display-13`付きbuildでは、LCDの描画とI2Cのbring-upがmain loopの中で進み、点灯試験は
 //! それと並行して進む。
 //!
@@ -35,7 +35,7 @@
 //! それより前の電位は、`gpio-assignment.md`の`reset時のpin状態`と`LED-COMM`／`LED-REACT`行が持つ。
 //! **向きの設定（`gpio_set_direction`）と消灯levelの設定の間に、出力registerの値が一瞬出る。**esp-idf-halの
 //! `PinDriver`は向きを先に設定する。`unsafe`を使わずにこの区間を無くす方法は見つけていない（試していない）。
-//! Hardware Safety Policyの「Logic信号とGPIO」からの逸脱であり、分かっていない事はled-514-demo.mdの残余riskが持つ。
+//! 分かっていない事はled-514-demo.mdの残余riskが持つ。
 //!
 //! drive strengthはESP-IDFの既定のままにする。電流を決めるのは直列の抵抗`R`である
 //! （値はled-514-demo.mdが持つ）。

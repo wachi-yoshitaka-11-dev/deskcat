@@ -2,8 +2,7 @@
 //! `env::Bme280` は各 transaction の間だけ借りる。
 //!
 //! Bosch BME280 Data Sheet BST-BME280-DS001-24 Rev. 1.24 §4.1, §4.2.2,
-//! §5.4.3–5.4.9, §9.1 に従う。現時点の証拠は VM の ESP32 build・Clippy と
-//! host test まで。raw／変換値と reference の実機比較は未実施。
+//! §5.4.3–5.4.9, §9.1 に従う。raw／変換値と reference の実機比較は未実施。
 //!
 //! 各 poll は有限 timeout の I2C transaction だけを行い、変換時間は待たずに
 //! main loop へ戻す。log は `crate::console` により UART0 へ出す。

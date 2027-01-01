@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """git の hook（`.githooks/`）を飛ばす操作を止める。
 
-Claude Code の PreToolUse hook として、Bash の tool の command の前に走る（#814 の作業リストの10）。
+Claude Code の PreToolUse hook として、Bash の tool の command の前に走る。
 `.githooks/pre-commit` と `.githooks/commit-msg` は、commit の前に公開前の検査を走らせる。
 `--no-verify` などで git の hook を飛ばすと、この検査が抜ける。
 
@@ -41,12 +41,12 @@ Bash の tool を通らない git（Python の subprocess の中など）、`git
 `--rename-section core …`／`remove-section`／`rename-section`（key の名前を書かずに消す・移す）、`include.path` や `GIT_CONFIG_GLOBAL`
 で別の設定 file を読ませること、`git -C <別の tree> -c core.hooksPath=.githooks`（別の tree の
 `.githooks` を走らせる）、値を次の語で取る git の global option のうち `command_line.GLOBAL_VALUE_OPTIONS`
-に無いものの後ろの command（値を subcommand と読む。表に足したのは git 2.43.0 で確かめたものだけで、
+に無いものの後ろの command（値を subcommand と読む。表にあるのは手元の git で確かめたものだけで、
 git のすべての版の option を網羅したとは確かめていない）。この hook は、うっかり hook を飛ばすことを止めるもので、意図した回避は
 前提にしない。
 """
 
-import json
+import re
 import sys
 
 import command_line
@@ -62,22 +62,12 @@ COMMIT_VALUE_LETTERS = "mFCctuS"
 
 # この hook が引数を見る subcommand。
 CHECKED_SUBCOMMANDS = ("commit", "push", "config")
+_NO_VERIFY = re.compile(r"(?<![\w-])--no-verify(?![\w-])")
+_SHORT_NO_VERIFY = re.compile(r"(?<![\w-])--no-veri(?:f(?:y)?)?(?![\w-])")
 
 
 def _deny(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-        ensure_ascii=False,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny", ensure_ascii=False)
 
 
 def _skips_verify(word):
@@ -158,7 +148,9 @@ def _check(command):
                   "書き換えとみなして止める。書き換えると、後の commit がすべて `.githooks` の検査を"
                   "飛ばしうる。読むだけなら `git config --get core.hooksPath` にする。変える必要があるなら"
                   "所有者に頼む（`scripts/README.md`、#814 の作業リストの10。解除の手段は無い）。")
-    reason = command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+    reason = (command_line.doubtful_separator_reason(command, "git", CHECKED_SUBCOMMANDS)
+              or command_line.plain_command_reason(command, "git", _NO_VERIFY)
+              or command_line.plain_command_reason(command, "git", _SHORT_NO_VERIFY))
     if reason:
         _deny(reason)
 

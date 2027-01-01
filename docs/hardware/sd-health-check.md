@@ -27,7 +27,7 @@ Pi へ書き込む前の健全性の確かめの記録である。
 
 ## 確認していないこと
 
-- **PiへのOS imageの書き込み、Piでのbootと動作、PiのSD host controllerとの組合せでの互換性・速度。**
+- **PiのSD host controllerとの組合せでの互換性・速度。**
   測定はx86_64のUbuntu host（内蔵SDHCI、`f3` 8.0、FAT32の単一partition）で行った。**「Piのbootに使ってよい」という判断は、この記録だけでは下せない**
 - literalな全セクタの読み書き、耐久性（寿命）、書込み速度の各要因（card・host controller・file system）の寄与率
 - `manfid`＝`0x1b`がSamsungであること（社名との対応表が公開されていない。追跡は打ち切った）

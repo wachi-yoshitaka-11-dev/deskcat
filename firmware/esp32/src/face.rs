@@ -66,7 +66,7 @@ impl Default for FaceState {
 }
 
 impl FaceState {
-    /// 表情を描かない状態（`face-21`を持たないbuild）で作る。
+    /// `set_expression`を受理しない状態で作る。
     #[must_use]
     pub const fn new() -> Self {
         Self {

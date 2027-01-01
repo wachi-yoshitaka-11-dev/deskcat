@@ -1,4 +1,4 @@
-//! Clampとrejectionのcounter（受け入れ条件5）。
+//! Clampとrejectionのcounter。
 //!
 //! # Protocol counterではない
 //!

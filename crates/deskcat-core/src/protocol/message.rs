@@ -371,7 +371,7 @@ pub struct ProtocolCounters {
 
 /// `status`のpayload。
 ///
-/// field集合は`PROTO-TBD-006`で確定する。現在は仕様の「`status`」が例示するgroupに合わせている。
+/// field集合は`PROTO-TBD-006`で確定する。現在は仕様の「`status`」が指すfixtureのgroupに合わせている。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     /// Firmware version／build identity。
@@ -513,7 +513,7 @@ pub struct ShowText {
 impl ShowText {
     fn check_bounds(&self) -> Result<(), DecodeError> {
         check_len("text", &self.text, limits::MAX_TEXT_BYTES)?;
-        // 制御文字の上限は0である（仕様の「Error code」。「`show_text`」は上限を設けると定めるが値を書いていない）。
+        // 制御文字の上限は0である（仕様の「Error code」）。
         if let Some(control) = self.text.chars().find(|c| c.is_control()) {
             return Err(DecodeError::new(
                 ErrorCode::OutOfRange,

@@ -54,8 +54,8 @@ BLOCK_OF = {
 
 BLOCKS = {
     # 名前: (題, 置き場所（enclosure-and-neck.md の物理的な完成形）, 図の上の矩形 x, y, w, h)
-    "LCD": ("LCD（DISP-01）", "頭。背板の前の面（ふたの上、サーボの前寄り）", 420, 585, 200, 55),
-    "SERVO": ("サーボ（SERVO-01）", "ふたの上の天板。軸は幅の真ん中の前寄り", 450, 430, 140, 60),
+    "LCD": ("LCD（DISP-01）", "頭。前の面の窓の内側", 420, 585, 200, 55),
+    "SERVO": ("サーボ（SERVO-01）", "ふたの上。軸は幅の真ん中の前寄り", 450, 430, 140, 60),
     "PROTO-02": ("電源の基板 PROTO-02", "右の壁の内側の前寄りに立てる", 60, 170, 130, 300),
     "M-12001": ("AC アダプター M-12001", "後ろの壁の下の右寄りの切り欠きから線が入る", -150, 160, 150, 50),
     "Pi": ("Raspberry Pi Zero W", "右の後ろの床に寝かせる", 860, 170, 120, 180),
@@ -351,7 +351,7 @@ def render_md(wires):
          "つながりの正本は回路図 [`../deskcat.kicad_sch`](../deskcat.kicad_sch) で、この表と [`layout.svg`](layout.svg) は、回路図から書き出した netlist（[`deskcat-netlist.xml`](deskcat-netlist.xml)）から生成する。"
          "位置は胴の中の位置関係（[enclosure-and-neck.md](../../docs/hardware/enclosure-and-neck.md) の`物理的な完成形`）だけで、寸法は表さない。"
          "電源の基板は未実装の計画である（[universal-board/plan.md](../universal-board/plan.md)、#405）。"
-         "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では #809 で決まるまでつながない（power-budget.md の`案Bを採る条件`の(e)。X3 の扱いは #803）。",
+         "X1〜X3（Pi との UART の2本と GND の線）は、案Bの構成では #809 で決まるまでつながない（power-budget.md の`案Bを採る条件`の(e)）。",
          "",
          "**描かない物：**#18 の試験の間だけの物（端子台S、`PSU-BENCH-01`、試験用の負荷、試験用の shunt）。[`../bench-18/`](../bench-18/wiring-table.md) にある。",
          "",

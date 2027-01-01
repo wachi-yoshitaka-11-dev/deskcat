@@ -4,12 +4,12 @@
 Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。stdinからhookの
 入力JSONを読み、`tool_input.command`だけを見る。実行はしない。
 
-**止めるのはreviewを起動するものだけである。**判定は「`@coderabbitai`と同じ行に
-`review`という語があるか」の1点で入る。**枠を消費する操作の名前はどれも`review`を含む。**
+reviewを起動するかは、「`@coderabbitai`と同じ行に
+`review`という語があるか」で見る。**枠を消費する操作の名前はどれも`review`を含む。**
 `rate limit`、`resolve`、`help`は素通りする。**免除listを持たせると、`rate limit`で
 始めて後ろに`full review`を置く形で抜ける**（実測した）。
 
-**返す判定は次のとおりである**（#781）。
+**返す判定は次のとおりである**。
 
 1. **`full`の付かない`review`は`deny`。**CONTRIBUTINGの「手動で依頼する前に状態を確認する」は
    初回を`full review`と定め、`review`は新しい変更だけを見るため、reviewがまだ走っていない
@@ -25,10 +25,10 @@ Claude CodeのPreToolUse hookとして、Bash tool呼び出しの前に走る。
 5. **それ以外の`full review`は`ask`。**対象のPR番号やcheckの状態を判定できないとき
    （`gh`の失敗、graphqlなど宛先を読めない`gh api`、本文を読めない経路）も`ask`である。
    **判定できないことを素通りにしない。**字句で決められない段は、`command_line.unreadable_command_reason`が
-   理由を返せば`deny`にし、書き直させる（#983）。検査するのは`command_line.invocations`が拾った
+   理由を返せば`deny`にし、書き直させる。検査するのは`command_line.invocations`が拾った
    `gh`の呼び出しだけで、`gh`の綴りでは先に抜けない。
 
-**`ask`は人間に届くか**（#781。2026-11-20に公式資料で確認した）。
+**`ask`は人間に届くか**（2026-11-20に公式資料で確認した）。
 https://code.claude.com/docs/en/permission-modes は、hookによる`ask`には
 「auto modeでもpromptを出す」と書く（hookの`ask`にはclassifierが関与しない）。
 https://code.claude.com/docs/en/hooks は、auto modeのhookの`ask`は
@@ -41,7 +41,7 @@ https://code.claude.com/docs/en/hooks は、auto modeのhookの`ask`は
 判定できない場合）と、本文を読めず判定できない経路だけを`ask`にする。**確認のために実際に`@coderabbitai`へ投稿はしていない。**
 
 **環境変数によるバイパスを設けていない。**他のhookの`SKIP_ENV`に当たるものが無いのは
-意図である。**AIが自分で外せる抑制は抑制ではない。**この判断は#240で人間が決めた。
+意図である。**AIが自分で外せる抑制は抑制ではない。**この判断は人間が決めた。
 
 **承認を経ずに通りうる経路を3つ見る。**
 `-X GET -X POST`の後勝ち、`--input <file>`、`-F key=@<path>`（2026-08-28に実測で再現した）。
@@ -70,6 +70,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 
 import command_line
 import gh_metadata_guard as guard
+import hook_input
 
 # `@coderabbitai`を呼ぶ本文が渡されうるsubcommand。`gh`の呼び出しに続く2語で見る。
 # `gh api`は1語だが、`gh api ... -f body=@coderabbitai ...`の形で投げられるため含める。
@@ -79,13 +80,13 @@ API_SUBCOMMAND = ("api",)
 # `gh api`で読み取りと明示されたmethod。**この場合はcommentを投げられない。**
 # `-f`を付けると`gh`は既定でPOSTになるが、`-X GET`を明示すると読み取りのままである。
 # **endpointのwhitelistは作らない。**`gh api graphql`のmutationでもcommentは投げられ、
-# **endpoint名からは判別できない。**methodだけで絞る。
+# **endpoint名からは判別できない。**
 READ_ONLY_METHODS = ("get", "head")
 METHOD_OPTIONS = ("-X", "--method")
 
 # 止める対象。**`review`という語が現れたら止める。**
 # `full review`は完全なreview、`review`はincrementalで、**どちらも枠を1件消費する。**
-# incrementalは#910の決定で自動reviewを無効にしているこのrepositoryでは必ず空振りするが、
+# incrementalは自動reviewを無効にしているこのrepositoryでは必ず空振りするが、
 # **空振りでも枠は消える**（2026-08-24に実測）。
 #
 # **語の並びを列挙するのではなく、`review`の1語だけを見る。**列挙すると
@@ -129,39 +130,13 @@ def _ask(reason):
     raise AskStop(reason)
 
 
-def _emit_ask(reason):
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "ask",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
-
-
 def _deny(reason):
     """PreToolUse hookとして、人間の許可も求めずに拒否して終了する。
 
-    **規則に反すると字句と記録で決まるものと、書き直せば判定できるものだけに使う。**`ask`が人間に届かなかった
-    と見られる事例があり（#781）、届かないなら`ask`はAIの判断で通る。
+    **規則に反すると字句と記録で決まるものと、書き直せば判定できるものだけに使う。**`ask`は、
+    人間に届かなければAIの判断で通る。
     """
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    sys.stdout.write("\n")
-    raise SystemExit(0)
+    hook_input.decide(reason, "deny")
 
 
 # `full review`。`full-review`の表記の揺れも`full`付きとして扱う（`ask`の側に残す）。
@@ -218,29 +193,6 @@ INPUT_OPTIONS = ("--input",)
 FIELD_FILE_OPTIONS = ("-F", "--field")
 
 
-def _option_values(args, names):
-    """`--name value`と`--name=value`の値を**全件**返す。
-
-    短縮形の連結（`-fbody=...`）は拾わない。`gh`はこの形を受けるが、
-    **拾おうとすると`-F`のような別optionの値まで巻き込む。**取りこぼす側へ倒す。
-    """
-    found = []
-    index = 0
-    while index < len(args):
-        arg = args[index]
-        for name in names:
-            if arg == name:
-                if index + 1 < len(args):
-                    found.append(args[index + 1])
-                index += 1
-                break
-            if arg.startswith(name + "="):
-                found.append(arg[len(name) + 1:])
-                break
-        index += 1
-    return found
-
-
 def _read_body(path, source):
     """fileから本文を読む。戻りは`(本文のlist, 読めなかった理由のlist)`。
 
@@ -267,7 +219,7 @@ def _read_body(path, source):
         _note(f"{reason}ため判定できない")
         return [], [reason]
     except UnicodeDecodeError as error:
-        # **`OSError`ではない。**捕まえないとhookが落ち、判定が出ないまま通った。
+        # **`OSError`ではない。**別に捕まえる。
         reason = f"`{source}`のfileをUTF-8として読めない: {error}"
         _note(f"{reason}ため判定できない")
         return [], [reason]
@@ -342,18 +294,18 @@ def _texts(args, is_api=False):
     if not is_api:
         body_options = tuple(o for o in BODY_OPTIONS if o != "-F")
         body_file_options = BODY_FILE_OPTIONS + ("-F",)
-    found = _option_values(args, body_options)
+    found = command_line.option_values(args, body_options)
     unreadable = []
     for option, reader in (
         (body_file_options, _read_body), (INPUT_OPTIONS, _read_input_body),
     ):
-        for path in _option_values(args, option):
+        for path in command_line.option_values(args, option):
             texts, reasons = reader(path, option[0])
             found.extend(texts)
             unreadable.extend(reasons)
     # `-F key=@path`は値をfileから読む。**`key=@path`という文字列のままでは
     # `@coderabbitai`を含まないため、読まないと素通りする**（2026-08-28に実測）。
-    for value in _option_values(args, FIELD_FILE_OPTIONS if is_api else ()):
+    for value in command_line.option_values(args, FIELD_FILE_OPTIONS if is_api else ()):
         _, separator, right = value.partition("=")
         if separator and right.startswith("@"):
             texts, reasons = _read_body(right[1:], FIELD_FILE_OPTIONS[0])
@@ -533,7 +485,7 @@ def _check_full_review(subcommand, args, global_repo, command):
     """`full review`の依頼を、対象PRの状態で`deny`か`ask`に振り分ける。初めての依頼は通しうる。"""
     label = " ".join(subcommand)
     # **hook全体で1つの期限を共有する**（最初の呼び出しで始める）。呼び出しごとに持つと、
-    # `full review`が複数ある1つのcommandで合計がhookの30秒を超え、時間切れで判定が捨てられる
+    # `full review`が複数ある1つのcommandで合計がhookのtimeoutを超え、時間切れで判定が捨てられる
     # （`gh_metadata_guard.py`と同じ）。期限を過ぎた照会は`Undetermined`になり`ask`へ倒れる。
     global _DEADLINE
     if _DEADLINE is None:
@@ -620,20 +572,19 @@ def main():
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, UnicodeDecodeError) as error:
         # hookの入力を読めないことを、対象commandの問題として扱わない。
-        # **素通りさせるが、握りつぶさない。**既存hookはここを黙って返すが、
-        # `_note()`を用意した以上この経路だけ黙るのは筋が通らない。**return codeとstdoutは変えない。**
+        # **素通りさせるが、握りつぶさない。return codeとstdoutは変えない。**
         _note(f"hookの入力を読めなかったため判定できない: {error}")
         return 0
     command = command_line.command_from(payload)
     if command is None:
         # 妥当なJSONでもmappingでないことがある（`[]`／`{"tool_input": ["x"]}`）。
-        # **判定は`command_line.command_from`が持つ。**5本のhookへ複製しない（#242）。
+        # **判定は`command_line.command_from`が持つ。**各hookへ複製しない。
         _note("hookの入力からcommandを取り出せなかったため判定できない")
         return 0
     # **検査するのは`invocations`が拾った`gh`の呼び出しだけである。**`gh`の綴りで先に抜けない
-    # （`"g"h pr comment`も bash は gh として実行する。#983）。
+    # （`"g"h pr comment`も bash は gh として実行する）。
     pending_ask = _outside_gh_reason(command)
-    # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える（#963）。
+    # 同じcommandの中の`cd`の後では、相対pathのfileをhookの作業dirから読み違える。
     changes_dir = any(
         command_line.invocations(command, name) for name in DIRECTORY_CHANGERS
     )
@@ -641,7 +592,7 @@ def main():
     if repeated:
         _deny(repeated)
     for args in command_line.invocations(command, "gh"):
-        # global optionを外す。理由は`gh_metadata_guard.py`と同じである（#325）。
+        # global optionを外す。理由は`gh_metadata_guard.py`と同じである。
         global_repo = (
             command_line.global_option_value(args, "gh", "--repo")
             or command_line.global_option_value(args, "gh", "-R")
@@ -651,7 +602,7 @@ def main():
             args, COMMENT_SUBCOMMANDS + (API_SUBCOMMAND,) + ALIAS_SUBCOMMANDS + TOKEN_SUBCOMMANDS
         )
         if hidden:
-            # **本文を見ずに`deny`する**（#874。判断：TL）。この形では宛先も本文も
+            # **本文を見ずに`deny`する**（判断：TL）。この形では宛先も本文も
             # 読み違えるため、`@coderabbitai`の有無を判定できない。`ask`にしないのは、
             # 字句だけで決まる形であり、`-R`を後ろへ置けば同じ操作ができるからである。
             # `publication_guard_hook.py`も同じ形を止める。
@@ -662,12 +613,12 @@ def main():
         except AskStop as stop:
             # 最初の`ask`を残して次の呼び出しも見る。`deny`はその場で終了する。
             pending_ask = pending_ask or stop.reason
-    # 字句で決められない段は、人間に聞くより先に書き直させる（#983）。
+    # 字句で決められない段は、人間に聞くより先に書き直させる。
     unreadable = command_line.unreadable_command_reason(command)
     if unreadable:
         _deny(unreadable)
     if pending_ask:
-        _emit_ask(pending_ask)
+        hook_input.decide(pending_ask, "ask")
     return 0
 
 
@@ -677,7 +628,7 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
         _check(head, args[2:], command, global_repo)
     elif head in ALIAS_SUBCOMMANDS:
         # **aliasの中身は読まない。**作った後の`gh <alias>`は、hookから依頼かどうかを
-        # 判定できない（#963 の作業リスト1で、alias経由の依頼の素通りを実測した）。
+        # 判定できない。
         _ask(
             f"`gh {' '.join(head)}`でaliasを作ろうとしている。"
             f" **aliasを経た呼び出しは、`{MENTION}`へreviewを投げるかをhookで判定できない**（#963）。"
@@ -689,14 +640,14 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
     elif tuple(args[:1]) == API_SUBCOMMAND:
         rest = args[1:]
         unreadable = _unreadable_api_args(rest, changes_dir)
-        methods = [m.lower() for m in _option_values(rest, METHOD_OPTIONS)]
+        methods = [m.lower() for m in command_line.option_values(rest, METHOD_OPTIONS)]
         # **最後の`-X`が効く。**`gh`のmethodは単一の文字列option
         # （`gh api --help`の`-X, --method string`）であり、複数回渡すと後勝ちになる。
         # **`any()`で見ると`-X GET -X POST`が読み取り扱いになって素通りする**
         # （2026-08-28に実測）。**渡されていなければ見る側へ倒す。**
-        # **hookが読み切れない引数があれば、早く抜けない**（#963）。つなげた`-XPOST`は
-        # `_option_values`に拾われず、`-X GET`だけが見えて読み取り扱いになった。
-        # **`graphql`の宛先も早く抜けない。**`-X GET`でもmutationを書けるためである（#963）。
+        # **hookが読み切れない引数があれば、早く抜けない**。つなげた`-XPOST`は
+        # `command_line.option_values`に拾われず、`-X GET`だけが見えて読み取り扱いになる。
+        # **`graphql`の宛先も早く抜けない。**`-X GET`でもmutationを書けるためである。
         if (
             not unreadable
             and methods and methods[-1] in READ_ONLY_METHODS
@@ -733,13 +684,13 @@ def _dispatch(head, args, global_repo, command, changes_dir=False):
         _ask_if_backslash_in_body(rest)
 
 
-# aliasを作るsubcommand（#963）。
+# aliasを作るsubcommand。
 ALIAS_SUBCOMMANDS = (("alias", "set"), ("alias", "import"))
 
-# 作業dirを変えるcommand（#963）。
+# 作業dirを変えるcommand。
 DIRECTORY_CHANGERS = ("cd", "pushd")
 
-# `gh api`の値を取るoption（`gh api --help`）。値が`-`で始まる形は、hookが読み違える（#963）。
+# `gh api`の値を取るoption（`gh api --help`）。値が`-`で始まる形は、hookが読み違える。
 API_VALUE_OPTIONS = (
     "-f", "--raw-field", "-F", "--field", "-H", "--header", "-X", "--method",
     "--input", "-q", "--jq", "-t", "--template", "--cache", "--hostname",
@@ -761,7 +712,7 @@ EXPANSION_REASON = "`$`かバッククォートによる展開がある"
 
 
 def _unreadable_api_args(args, changes_dir):
-    """`gh api`の引数のうち、hookが読み切れないものの説明を返す（#963。判断：TL）。
+    """`gh api`の引数のうち、hookが読み切れないものの説明を返す（判断：TL）。
 
     **読み解かない。**bashの展開もghの読み方も再現せず、読み違えうる印があれば挙げる。
     呼び出し側は、`$`とバッククォート（`EXPANSION_REASON`）なら`deny`、ほかは`ask`にする（止めすぎの側）。
@@ -790,20 +741,20 @@ def _unreadable_api_args(args, changes_dir):
         reasons.append("`-X`／`--method`が2つ以上ある")
     if any(
         placeholder in value
-        for value in _option_values(args, FIELD_FILE_OPTIONS)
+        for value in command_line.option_values(args, FIELD_FILE_OPTIONS)
         for placeholder in PLACEHOLDERS
     ):
         reasons.append("`-F`の値に`gh`が置き換える`{owner}`・`{repo}`・`{branch}`がある")
     if changes_dir and any(
         path != "-" and not os.path.isabs(path)
-        for path in _option_values(args, INPUT_OPTIONS)
+        for path in command_line.option_values(args, INPUT_OPTIONS)
     ):
         reasons.append("同じcommandの中に`cd`があり、`--input`が相対pathである")
     # 同じ理由を重ねて書かない（順は残す）。
     return list(dict.fromkeys(reasons))
 
 
-# `curl`・`wget`でGitHubのAPIへ書けば、このhookの`gh`の見張りを通らない（#963）。
+# `curl`・`wget`でGitHubのAPIへ書けば、このhookの`gh`の見張りを通らない。
 HTTP_CLIENTS = ("curl", "wget")
 GITHUB_API_HOST = "api.github.com"
 # 引用の中（`"$(gh auth token)"`）は`gh`の呼び出しとして取れないので、生の文字列でも探す（止めすぎの側）。
@@ -831,7 +782,7 @@ def _shows_token(head, args):
 
 
 def _outside_gh_reason(command):
-    """`gh`の見張りを経ずにGitHubへ書きうるcommandなら、`ask`の理由を返す（#963。判断：TL）。
+    """`gh`の見張りを経ずにGitHubへ書きうるcommandなら、`ask`の理由を返す（判断：TL）。
 
     **宛先やmethodを読み解かない。**`curl`・`wget`で`api.github.com`へ向かう形と、
     `gh auth token`でtokenを取り出す形は、読むだけでも`ask`にする（止めすぎの側）。
@@ -850,12 +801,12 @@ def _outside_gh_reason(command):
     )
 
 
-# `gh api`の本文の値にbackslashが1つでもあれば、少なくとも`ask`にする（#947。判断：TL）。
+# `gh api`の本文の値にbackslashが1つでもあれば、少なくとも`ask`にする（判断：TL）。
 BACKSLASH = "\\"
 
 
 def _ask_if_backslash_in_body(args):
-    """`gh api`の本文の値にbackslashが1つでもあれば、語の有無によらず`ask`にする（#947。判断：TL）。
+    """`gh api`の本文の値にbackslashが1つでもあれば、語の有無によらず`ask`にする（判断：TL）。
 
     **`_check`がdenyもaskも出さなかったときにだけ届く**（denyはその場で終わり、askは`AskStop`で抜ける）。
     **見るのは本文の値だけである**（`_texts`が返すもの）。`-f`／`--raw-field`／`-F`／`--field`の値、

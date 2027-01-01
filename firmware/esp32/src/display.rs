@@ -10,7 +10,7 @@
 //! `LCD-MISO`(GPIO19)／`LCD-CS`(GPIO22)／`LCD-DC`(GPIO17)／`LCD-RST`(GPIO16)の6本だけを
 //! 扱う。`TOUCH-CS`(GPIO21)は同一SPI busを共有するが、touch driverは`crate::touch`であり、
 //! このmoduleは触れない。`LCD-BL`(GPIO4)はbacklightの点灯／消灯だけを扱う
-//! （PWM調光は将来検討、`信号inventory`の同行）。
+//! （`信号inventory`の同行）。
 //!
 //! # commandとtimingの根拠
 //!
@@ -87,7 +87,7 @@ pub const SPI_CLOCK_HZ: u32 = 6_000_000;
 
 /// 何もしないcommand（§8.2.1 p.89）。最後に送るbitを0にして、待つ間の`LCD-MOSI`をLowに保つために送る。
 /// ESP-IDFの資料は、最後のbitが1のときに線がLowへ戻るとは書いていない。
-/// **`CMD_SWRESET`と`CMD_SLPOUT`の直後には送らない**（どちらも次のcommandまで5 ms待つ）。
+/// **`CMD_SWRESET`と`CMD_SLPOUT`の直後には送らない**（どちらも次のcommandまで待つ）。
 const CMD_NOP: u8 = 0x00;
 const CMD_SWRESET: u8 = 0x01;
 const CMD_SLPOUT: u8 = 0x11;
@@ -109,7 +109,7 @@ const MADCTL_RESET_DEFAULT: u8 = 0x00;
 /// bitの意味はILI9341 Datasheet V1.11 §8.2.29 p.127のbit表、`MV`・`MY`・`MX`と
 /// CASET／PASETの行き先は§9.3 p.208の表による。値は<https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md>の
 /// `EXP-018`の写真で決め、この値で横向き（`J2`を右）の四隅が一致することを確かめた。
-/// **向きの値はここと[`WIDTH`]／[`HEIGHT`]だけに置く**（開発ガイドの「設定値」の「LCD の寸法と向き」）。
+/// **向きの値はここと[`WIDTH`]／[`HEIGHT`]だけに置く**。
 pub const MADCTL_LANDSCAPE: u8 = 0x28;
 
 /// 16 bit/pixel（RGB565相当）。`DPI[2:0]=101, DBI[2:0]=101`（module doc参照）。
@@ -193,8 +193,8 @@ impl<'d> Ili9341<'d> {
     /// commandを送り、CSXをlowにする。`body`をその中で実行し、`body`の成否に
     /// 関わらずCSXを解放する。
     ///
-    /// `command()`／`read_id()`／`fill_rect()`がそれぞれ独立に
-    /// `?`でSPIエラーを伝播すると、途中の`self.bus.write`／`self.bus.read`が
+    /// 呼び出し側がそれぞれ独立に
+    /// `?`でSPIエラーを伝播すると、途中の`self.bus.write`が
     /// 失敗したときにCSXがLow（assert状態）のまま関数を抜ける。次のcommandは
     /// CSXをLowにするが既にLowであり、controllerからは前のtransactionの
     /// 続きに見えかねない。**この関数はCSXの解放をbodyの結果と切り離して保証する。**
@@ -297,7 +297,7 @@ impl<'d> Ili9341<'d> {
         let pixel_count = u32::from(x1 - x0 + 1) * u32::from(y1 - y0 + 1);
         let [hi, lo] = color.to_be_bytes();
 
-        // 16bit/pixel(RGB565)をbig-endianで送る（module doc `16bpp Frame Memory Write`表）。
+        // 16bit/pixel(RGB565)をbig-endianで送る。
         // chunkにまとめてbus呼び出し回数を抑える。**heap allocationはしない**
         // （ISR文脈ではないが、firmwareのallocation方針を`main`側の関数と揃える）。
         const CHUNK_PIXELS: usize = 64;

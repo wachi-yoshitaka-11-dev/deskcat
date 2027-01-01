@@ -3,7 +3,7 @@
 //! - [`SpiPort::Held`]: `SpiBusDriver`。作った時点でbus lockを取り、手放すまで握り続ける。
 //!   **`touch-sample-14`だけがこちらである**。1つのdriverがhostを専有し、転送ごとのbusの取り直しがない。
 //! - [`SpiPort::Shared`]: `SpiDeviceDriver`（hardware CSなし）。busを転送ごとに取り、`Rc<SpiDriver>`を共有する。
-//!   LCDを使うbuild（製品build、`bringup-display-13`、`face-21`、`touch-lcd-14`）が使い、LCDとタッチが同じhostにdeviceを持つ。
+//!   SPIを使うほかのbuildが使い、LCDとタッチが同じhostにdeviceを持てる。
 //!   `touch-lcd-14`と製品buildはタッチを読み、`bringup-display-13`・`face-21`はタッチのdeviceを持つが読まない（`crate::touch`）。
 //!
 //! どちらも`spi_transmit`へ渡す転送は同じで、CSは持たない（呼び出し側が自前のGPIOで扱う）。

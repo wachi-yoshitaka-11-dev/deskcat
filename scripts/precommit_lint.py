@@ -16,7 +16,7 @@ Ruff check と rustfmt が止める。
   root の workspace と、`firmware/esp32`（別の workspace で、esp の toolchain が要る）を分ける。
 
 **道具が無い端末では、走らせなかったことを1行出して通す。**Docs / Review の端末には ruff も
-Rust も入れられない（docs/toolchains/machine-profiles.md）。止めると、その端末で commit
+Rust も入れない（docs/toolchains/machine-profiles.md）。止めると、その端末で commit
 できなくなる。漏れた分は CI（`.github/workflows/python-lint.yml`、host.yml、firmware.yml）が拾う。
 
 clippy は走らせない。workspace の build が要り、commit のたびに走らせる重さに見合わないため、

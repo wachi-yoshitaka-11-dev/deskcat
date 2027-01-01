@@ -5,7 +5,7 @@ name: Python lint
 # `--isolated` で、ほかの設定の file を読ませない。hook（scripts/precommit_lint.py の RUFF_ARGS）と同じ option にする。
 # hook は警告だけで commit を止めない。止めるのはこの job である。`ruff format --check` は入れない。
 # 全体の format は、ruff を入れた開発端末で行うまで入れない（Docs / Review の端末には
-# ruff を入れられないため。docs/toolchains/machine-profiles.md）。
+# ruff を入れないため。docs/toolchains/machine-profiles.md）。
 #
 # **path の指定を置かない。**`develop` と `main` の required status checks にしているため、base が develop か main の
 # PR では path で絞らずに走らせる（理由は `.github/REPOSITORY_SETTINGS.md`）。

@@ -21,7 +21,7 @@
 //!   **残り**（`uxTaskGetStackHighWaterMark(NULL)`）。単位は byte（ESP-IDF の FreeRTOS は
 //!   `StackType_t`が`uint8_t`）。値が小さいほど stack を使っている。
 //!
-//! **測れないもの。**firmware は main loop 1本で、thread を使わない。読むのは main task だけである。
+//! **測れないもの。**この build は main loop 1本で、thread を使わない。読むのは main task だけである。
 //! ESP-IDF 内部の task の stack は読まない（`uxTaskGetSystemState`は
 //! `CONFIG_FREERTOS_USE_TRACE_FACILITY`の sdkconfig 変更が要り、製品 build の設定に触れるため採らない）。
 //! heap の `min_free_heap`は全体の最小であり、どの処理が下げたかは分からない。
