@@ -5,7 +5,7 @@
 - [Hardware Safety Policy](hardware-safety-policy.md)：部品を壊さない・燃やさないための最低限の安全規則と、値の決め方
 - [公開asset register](published-asset-register.md)：公開するbinary assetの出所と再配布許諾
 
-AIエージェントへの指示は[AGENTS.md](../../AGENTS.md)、開発の規則は[CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md)が持つ。
+AIエージェントへの指示は[AGENTS.md](../../AGENTS.md)が持つ。
 
 ## 権限の優先順位
 
@@ -30,6 +30,7 @@ AIエージェントへの指示は[AGENTS.md](../../AGENTS.md)、開発の規�
 | 情報 | 正本 |
 |---|---|
 | アーキテクチャ判断 | 決定のIssue |
+| 開発の規則 | [CONTRIBUTING](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/CONTRIBUTING.md) |
 | 部品識別情報とデータシート根拠 | `docs/hardware/hardware-bom.md` |
 | GPIO割り当て | `docs/hardware/gpio-assignment.md` |
 | 電源構成と電流予算 | `docs/hardware/power-budget.md` |

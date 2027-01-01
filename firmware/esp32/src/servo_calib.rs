@@ -55,13 +55,13 @@
 //!   LEDCが最後のdutyを出し続けることを、timeout（sdkconfigの値）で限る）。**登録は`Sg90::new`の後**であり、`GO18`を待つ間（期限が無い）は登録しない。
 //!   登録後の待ちは`IDLE_POLL_MS`（20 ms）・制御周期・tick単位の待ちだけで、`session`・`run_motion`・`ended`の各loopの周ごとに餌付けする。
 //!   tickの間隔の実測は18.44〜21.55 ms（EXP-059）で、timeout（既定5 s）より2桁小さい。実機の通し（10動作）で誤ってresetしないことは[EXP-060](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)の(A)で確かめた。**calibがhangしたときに止まることは確かめていない。**
-//! - **LEDCへの出力は、N tickに1回へ間引く**（`config::SERVO_OUTPUT_DECIMATION_TICKS`、#915 の間引きの決定。Nは`servo_calib_18_confirmed`の
+//! - **LEDCへの出力は、N tickに1回へ間引く**（`config::SERVO_OUTPUT_DECIMATION_TICKS`。Nは`servo_calib_18_confirmed`の
 //!   `output_decimation_ticks=`に出す。回ごとの実行承認の値ではない）。`Limiter`は出力するtickでだけ進み、窓（最後の出力からの時間）の間隔で制限する（`servo.rs`のmodule doc）。**`position_deg`・`position_min_deg`・
 //!   `position_max_deg`・`reached`の判定・`stop`の後の位置は、出力したtickの位置だけで更新する**（間引いたtickには位置が作られない）。
 //!   したがって`reached`は、出力した位置が`REACHED_TOLERANCE_DEG`の内側に`REACHED_TICKS`回続いたとき（出力の数で数える）である。
 //!   **出力したtickは`servo_calib_18_output_trace`（`tick=`：`tick_trace`の何番目か、0始まり）で分かる。**そのtickの
-//!   `after_tick_us − at_us`が、`set_duty`を含む`tick`の時間である。**busy-waitが消えたことの確認は、段0でこれが全部小さいことを
-//!   実機側が見て行う**（閾値の案は`servo-safety-limits.md`の「#18の校正（案）」に書いた。PCでは確かめていない）。
+//!   `after_tick_us − at_us`が、`set_duty`を含む`tick`の時間である。busy-waitが残れば、これが長くなる。EXP-059（servoは未接続）では
+//!   最大632 µsだった（閾値は`servo-safety-limits.md`の「#18の校正（案）」にある案で、未確定）。
 //! - **時刻の記録（`servo_calib_18_tick_trace`・`servo_calib_18_wake_trace`）。**`tick_min_ms`／`tick_max_ms`は最小と最大だけで、
 //!   どの周が伸びたかが分からないため、`motion_start`からの時刻（µs）を固定長の配列へ残し、`stop`の後にlogへ出す。
 //!   `tick_trace`（`at_us=`）は各tickの時刻で、基準のtickと間隔の検査でrejectしたtickも含む。時刻は、このloopが`servo.tick()`を呼ぶ
@@ -122,7 +122,7 @@ const MIN_COMMAND_INTERVAL_MS: u32 =
     calib_18_required(config::SERVO_CALIB_18_MIN_COMMAND_INTERVAL_MS);
 const MAX_SESSION_S: u32 = calib_18_required(config::SERVO_CALIB_18_MAX_SESSION_S);
 /// LEDCへの出力を間引く間隔（制御周期の数）。**回ごとの実行承認の値ではなく、設計の定数**
-/// （`config::SERVO_OUTPUT_DECIMATION_TICKS`、#915 の間引きの決定）。
+/// （`config::SERVO_OUTPUT_DECIMATION_TICKS`）。
 const OUTPUT_DECIMATION_TICKS: u32 = config::SERVO_OUTPUT_DECIMATION_TICKS;
 
 // Nの下限の必要条件（`N × 制御周期 ≥ PWMの周期 × 2`）。十分条件は検査できない（`config::decimation_meets_pwm_floor`のdoc）。

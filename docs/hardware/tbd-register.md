@@ -11,7 +11,7 @@
 
 | ID | 優先度 | 不足している情報／判断 | 必要な根拠 | 妨げる対象 | 対応Issue | Owner | 状態 |
 |---|---|---|---|---|---|---|---|
-| HW-TBD-008 | P0 | GPIO割り当て。`ADC-5V`の分圧（`R11`・`R12`。番号はB1の配線表）が今の板に入っていることは未確認。ほかの項目は[競合check](gpio-assignment.md#競合check)が持つ | 競合reviewと、分圧の読み（条件は[#803][i803]の`HW-TBD-008`を閉じる項目） | すべてのhardware driver | [#803][i803] | Joint | Open |
+| HW-TBD-008 | P0 | GPIO割り当て。`ADC-5V`の分圧（`R11`・`R12`。番号はB1の配線表）が今の板に入っていることは未確認。ほかの項目は[競合check](gpio-assignment.md#競合check)が持つ | 競合reviewと、分圧の読み（条件は[#803][i803]の`HW-TBD-008`を閉じる項目） | すべてのhardware driver（`段階Cの通電の表`のUSBの行を除く） | [#803][i803] | Joint | Open |
 | HW-TBD-009 | P0 | 電源予算とbackfeed review。servoが動く間の5 Vの上がり | 部品電流＋回路図＋測定計画。上がりは、その値（資料か実測）、Pi・ESP32の部品の限界の値と出所、扱いを決めた記録 | Servoと全体統合 | [#525][i525]、[#809][i809]（上がり） | Joint | 022、023、024、025、028、030、034によりBlocked。合成給電（段階C）の実測は無い。servoをつないだときのPiの5 Vは確かめていない。上がり：`007`の行の`EXP-030`（3回、約208 µsごと。Pi・ESP32・コンデンサは同じ5 Vに無い）で、541カウントを5.35 Vと置くと5.52〜5.62 Vまで上がり、1回の動きで5.50 V以上が合計6.7〜71.6 ms、続いて最長5.8〜40.6 ms在った（数え直し、2026-12-28。確度は無い）。Piの電源IC（[公式回路図](https://datasheets.raspberrypi.com/rpizero/raspberry-pi-zero-w-reduced-schematics.pdf) Rev 1.1の`PAM2306AYPKE`。手元の板では見ていない）の入力は、推奨5.5 Vまで、絶対最大6.5 V（[Diodes](https://www.diodes.com/assets/Datasheets/PAM2306.pdf) p.3）。段階ごとの条件は[power-budget.md](power-budget.md)が持つ |
 | HW-TBD-010 | P1 | サーボの機械的可動域とneutral。Stall／peak電流と、無負荷・動作時の電流の実測（011と合わせて） | 監視下calibration | 首振り動作の受け入れ | [#18][i18] | Human | 008、009、026、首機構（[#34](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/34)）によりBlocked。#18 の段3は[servo-safety-limits](servo-safety-limits.md)の`段3の止め`の扱いのとおり進める |
 | HW-TBD-011 | P1 | サーボの速度／加速度制限 | 電流・動作試験 | Motion profile | [#18][i18] | Joint | 010によりBlocked |
@@ -184,7 +184,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 |---|---|---|---|---|
 | 1 | 抵抗値と本数の選定 | [gpio-assignment.md](gpio-assignment.md#信号inventory)の`SERVO-PWM`行 | 値・本数と、ESP32のGPIO駆動能力およびservo側入力インピーダンスから導いた根拠 | `4.7 kΩ`×`1本`（2026-08-25）。一般値で始めてよい側に置くことは、2026-08-26に人間が承認した（[出所と範囲][hist]） |
 | 2 | 購入 | [hardware-bom.md](hardware-bom.md)の`RES-PULL-01` | 型番と入手日 | 済み |
-| 3 | 実装 | この表 | 実装日と接続先（`SERVO-PWM`とGNDの間であること） | `R3`。2026-10-31の板の組み直しで、`SERVO-PWM`（GPIO27）とGNDの間に実装した（[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md)） |
+| 3 | 実装 | この表 | 実装日と接続先（`SERVO-PWM`とGNDの間であること） | `R3`。2026-10-31の板の組み直しで、`SERVO-PWM`（GPIO27）とGNDの間に実装した（[配線表](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md)） |
 | 4 | reset中の実測 | この表 | 下の測定条件と、測定した電圧値 | **未了。**組み直す前の板では0.00 V（2026-08-29、`DT830B`の20 Vレンジ。servoとservo電源は無し、ENを押し続けてresetに保持）。[#801][i801]の作業リスト3の窓で取り直す（[手順](servo-safety-limits.md#reset中のservo-pwmの読み801)） |
 
 測定条件は次を満たす。**満たさない測定はこの行の根拠にしない。**
@@ -209,7 +209,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 
 - `HW-TBD-017`は、行の「残り」が済むまでcloseしない。
 - `HW-TBD-018`は、断の検知、断時の動作（fail-safe sequence）、復帰時の動作（recovery／reconnect）の3つが確定するまでcloseしない。
-- `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-013`・`014`がProtocolの未決定事項表からすべて削除されてRevision履歴に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
+- `HW-TBD-020`は、上表の**全field**について、確定した要件または値、根拠へのlink、適用条件、review結果が正本に記録され、`PROTO-TBD-013`・`014`がProtocolの未決定事項表からすべて削除されて「解決した TBD」に解決根拠が残るまで、closeしない。**一つでも欠ける場合は、サーボ出力の有効化gateを開かない。**
 - `HW-TBD-017`〜`020`の4つがすべてcloseしたら、[#913](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/913)のモデル検査を見送った決定を見直す（決定は自動では反転しない）。
 
 ## 解決手順
@@ -217,7 +217,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 - 状態を変える前に、そのID（`010／011`のような略記も）と関わる部品IDで、repo全体とIssueを検索し、状態を写した文を直す。
 - 手順の開始・停止の条件は、状態が変わっても自動で外さない。
 - 承認と実測の要点は消さない。
-- `PROTO-TBD-*`は、[Protocolの未決定事項][p13]に行が残る限り未解決とし、それをfieldに含む`HW-TBD-*`はcloseしない。行を消す前に、同文書のRevision履歴へ書く。
+- `PROTO-TBD-*`は、[Protocolの未決定事項][p13]に行が残る限り未解決とし、それをfieldに含む`HW-TBD-*`はcloseしない。行を消す前に、同文書の「解決した TBD」へ書く。
 - 解決した`HW-TBD-*`の行は、[解決済み項目](#解決済み項目)へ移し、解決内容、根拠、Close日を書く。
 
 ## 解決済み項目
@@ -226,7 +226,7 @@ featureなしの製品buildで`XPT2046`が`touch panel`へ流す駆動電流は�
 
 `HW-TBD-001`・`003`・`005`・`006`・`012`・`015`・`016`・`021`・`029`・`031`・`032`・`038`・`039`・`040`。
 
-`HW-TBD-014`（Close日 2026-12-25）の解決内容と根拠は、[Protocol](../protocol/esp32-pi-protocol.md#revision履歴)の`PROTO-TBD-001`・`002`の段落にある。
+`HW-TBD-014`（Close日 2026-12-25）の解決内容と根拠は、[Protocol](../protocol/esp32-pi-protocol.md#解決した-tbd)の`PROTO-TBD-001`・`002`の段落にある。
 
 `HW-TBD-012`で採った値を後で変える場合は、製品buildを書き込む実機の窓で判定の回数を数える（`EXP-044`と同じ形）。
 

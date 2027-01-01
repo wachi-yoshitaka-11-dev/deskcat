@@ -20,7 +20,7 @@
 //! **受信の時刻は、main loopが読んだ時刻である。**受信bufferに残っていた行にも読んだ時の時刻が付くので、通信断の判定は
 //! main loopの遅れの分だけ延びる。
 //!
-//! 製品buildは値が決まるまで[`ServoTask::start`]が`None`を返し、threadを作らない。**実機で動かしていない。**
+//! `crate::servo_path`の値が1つでも無ければ、[`ServoTask::start`]が`None`を返し、threadを作らない。
 
 // 値が無い間、`ServoTask`は作られない。
 #![allow(dead_code)]
@@ -278,7 +278,8 @@ mod start {
             return None;
         }
         // 待ちはtickの単位でしか取れない。倍数でなければ、間隔が公称からずれる。
-        let period_ms = tick_period_ms().filter(|period| *period > 0 && period % TICK_MS == 0);
+        let period_ms =
+            tick_period_ms().filter(|period| *period > 0 && period.is_multiple_of(TICK_MS));
         let Some(period_ms) = period_ms else {
             log::error!("servo_disabled reason=control_period_not_on_tick");
             return None;

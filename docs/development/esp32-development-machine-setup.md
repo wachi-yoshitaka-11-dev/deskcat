@@ -3,7 +3,7 @@
 > 適用範囲: ESP32 Build profileとESP32 Flash / HIL profile
 > 前提OS: [標準OS](machine-profiles.md#標準os)に従う
 
-ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](machine-profiles.md) に従う。build の command と確かめた範囲は [検証済みコマンド](verified-commands.md#esp32-firmware) が持つ。周辺回路、servo、Protocol、電源品質は含まない。
+ESP32 firmware の構成の決定と、開発端末へその build 環境を導入する手順を持つ。端末の役割と導入の承認は [Machine Profiles](machine-profiles.md) に従う。build の command と確かめた範囲は [検証済みコマンド](verified-commands.md#esp32-firmware) が持つ。
 
 ## 構成
 
@@ -13,9 +13,7 @@ ESP32 firmware は、`std` を使える ESP-IDF ベースの Rust 構成にす�
 
 ## 1. Host事前要件
 
-ESP-IDF Programming Guide が対象 distribution に指定する package を導入する。
-
-Ubuntu 22.04 では、[ESP-IDF v5.5.3 の公式手順](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32/get-started/linux-macos-setup.html)（2026-08-06 取得）が列挙する次の package で検証した。
+[ESP-IDF v5.5.3 の公式手順](https://docs.espressif.com/projects/esp-idf/en/v5.5.3/esp32/get-started/linux-macos-setup.html)（2026-08-06 取得）が対象 distribution に指定する package を導入する。Ubuntu 22.04 では次で検証した。
 
 ```bash
 sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv \
@@ -25,7 +23,7 @@ sudo apt-get install git wget flex bison gperf python3 python3-pip python3-venv 
 
 - `pkg-config` は ESP-IDF の公式一覧に無い。3 節の `cargo install` に要る。
 - `python3-venv` は必須である（`esp-idf-sys` が build 中に使う）。CMake は 3.16 以上が要る。
-- Flash profile では、`espflash` に要る `libudev` の development package と USB permission も確認する。
+- Flash profile では、`ls -l <port>` に出る group（Ubuntu は `dialout`、Arch は `uucp`）へ `sudo usermod -a -G <group> $USER` で自分を足す。login し直し、`id -nG` で確かめる（[`espflash`](https://github.com/esp-rs/espflash/blob/v4.5.0/espflash/README.md#permissions-on-linux)）。
 
 ## 2. Rust host環境
 
@@ -54,11 +52,11 @@ cargo install espflash --version 4.5.0 --locked
 espup install --toolchain-version 1.95.0.0 --targets esp32 --name esp-1.95.0.0
 ```
 
-`firmware/esp32/rust-toolchain.toml` の `channel` が、この版付きの名前を要求する。`--name` を省くと名前が食い違い、build は compile 前に止まる。
+`--name` を省くと `channel` と名前が食い違い、build は compile 前に止まる。
 
 **版を上げるときは、`--toolchain-version`、`--name`、`channel` と、`.github/workflows/firmware.yml` の `version`・`name` を同時に変える。**`--toolchain-version` だけを変えると、名前は一致したまま中身が入れ替わり、build は止まらない。
 
-新しい terminal ごとに、`espup install` が作る export file を読み込む。読み込まずに build すると失敗する。
+新しい terminal ごとに、`espup install` が作る export file を読み込む。
 
 ```bash
 . "$HOME/export-esp.sh"

@@ -139,7 +139,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | LCD-RST | DISP-01 | Output | GPIO16 | 外部pull-up | Active-low。timingは`display.rs`のdoc | [2つの注意](#lcd-rstの2つの注意)を守る |
 | LCD-BL | DISP-01 | Output | GPIO4 | 外部pull-down | `active-high`、digital on/off | 外部pull-downがfirmware初期化前もOffに定める。firmwareまたは外部pullが確定させるまでOffを保証しない。**確認できたのはESP32側の信号レベルまでである**（`EXP-011`。残る2点は[競合check](#競合check)）。直接大電流をdriveしない（module側で電流制限されている前提、現物確認要） |
 | TOUCH-CS | TOUCH-01 | Output | GPIO21 | 外部pull-up | Active-low | LCD-CSと同じ |
-| TOUCH-IRQ | TOUCH-01 | Input | GPIO34 | **外部pullを付けない**（付けると[有害](#touch-irqへ外部pull-upを付けてはならない)） | 試験buildだけがpollでlevelを読む | touch検出 |
+| TOUCH-IRQ | TOUCH-01 | Input | GPIO34 | **外部pullを付けない**（付けると[有害](#touch-irqへ外部pull-upを付けてはならない)） | どのbuildも読まない | touch検出 |
 | ACCEL-SDA | ACCEL-01 | Bidirectional | GPIO25 | 外部pull-up `4.7 kΩ`（一般値での開始値。導出された確定値ではない） | 100 kHz（[Standard-mode](#初回bring-upのmode決定)） | ENV-01と共有。ADXL345はI2C／SPI選択式 |
 | ACCEL-SCL | ACCEL-01 | Bidirectional | GPIO26 | 同上 | 同上 | 同上 |
 | ACCEL-IRQ | ACCEL-01 | Input | GPIO35 | **外部pull要確認**（未配線） | 今のfirmwareは使わない | tap／free-fall検出。ICの出力は[sensor-datasheet-notes.md](sensor-datasheet-notes.md)の`Interrupt pinと動作`行が持つ。**ICの事実からmoduleの配線条件を導かない。**外部pullの要否とheaderで観測されるpolarityは、現物確認まで確定しない |
@@ -153,8 +153,8 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | UART-RX | Firmware flashing。applicationがstdin（UART0）を読むbuildは`firmware/esp32/src/console.rs`のmodule docが持つ | Input | GPIO3（固定） | 変更不可 | 同上 | 同上 |
 | PI-UART-TX | SBC-01（`RXD`） | Output | GPIO13（`MTCK`） | 外部pullは付けない（5項目に効かない。初期化前の不正なbyteは改行境界で再同期する前提で、**初期化時のglitchそのものは確かめていない**。[protocol](../protocol/esp32-pi-protocol.md)の「Transport」） | UART1。baudとframingは同「Transport」 | 接続は[信号線をつないでよい条件](#信号線をつないでよい条件)に従う。reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpd`（`IO_MUX`）。**resetからfirmwareの設定までの状態は未確認**（同protocolの「Transport」）。`MTCK`・`MTMS`を使うため、JTAG debugは使えない。**Pi linkを持つbuild（既定buildを含む）は、GPIO14のHighが続いてから、このpinをTXとして駆動する（`PI-UART-RX`の行）。** |
 | PI-UART-RX | SBC-01（`TXD`） | Input | GPIO14（`MTMS`） | 外部pullは付けない（同上） | 同上 | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpu`。firmwareは、内部pull-downで読んでHighが続いてから、UARTを始める（それまでGPIO13も入力。`pi_port.rs`。実機では未確認）。resetからfirmwareの設定までは未確認。接続の条件と回り込みの弱点は[信号線をつないでよい条件](#信号線をつないでよい条件) |
-| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down `10 kΩ` | GPIO | 通信状態の表示。直列に330 Ωを入れる（[回路案](led-514-demo.md)）。Strapping pin。リセット中の電位は0（`EXP-072`）。解除からfirmwareの設定までは未確認。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
-| LED-REACT | LED-REACT-01（赤） | Output（Highで点灯） | GPIO5（J3-10） | 外部pull-down `10 kΩ` | GPIO | 猫の反応の表示。330 Ω、Strapping pin、起動時の電位、駆動するbuildは同上 |
+| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down | GPIO | 通信状態の表示。直列に330 Ωを入れる（[回路案](led-514-demo.md)）。Strapping pin。リセット中の電位は0（`EXP-072`）。解除からfirmwareの設定までは未確認。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
+| LED-REACT | LED-REACT-01（赤） | Output（Highで点灯） | GPIO5（J3-10） | 外部pull-down | GPIO | 猫の反応の表示。330 Ω、Strapping pin、起動時の電位、駆動するbuildは同上 |
 
 ## Pi–ESP32間のtransport（GPIO UART、2026-09-28に変更）
 
@@ -237,7 +237,7 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録）
 - [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pinとI2Cの2本を今の板で読み（`ACCEL-01`の`Vs`はピンの裏側。`VDD`は直接読んでおらず、`Vs`とmodule内の`Vs`–`VDD`の導通〔2026-09-05〕による。ほかはブレッドボードの受け口まで）、期待どおりで、読んだ所に短絡は無かった。`EXP-052`、2026-10-31、`DT830B`の2000 Ωレンジ）
 - [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た（LCD／touch panelは未接続）。`EXP-011`。残る2点：(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である）
-- [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た。
+- [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た（[記録][hist]）。
   2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。
   **この判定が閉じるのはこの項目だけである。**servoの出力を有効化してよいかの[gate](servo-safety-limits.md#サーボ出力を有効化してよい条件)は依然`Blocked`であり、`HW-TBD-019`もこの1点だけでは閉じない）
 - [x] Touch CS lineが安全な状態（inactive＝High）で起動する（2026-09-07に、`Resetとbacklight line`の項目と同じ`EN`保持の測定で、GPIO21＝3.31 Vを得た）
@@ -296,7 +296,8 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 [`HW-TBD-043`](tbd-register.md)が持つ。
 
 [experiment-log]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md
-[wiring]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/breadboard-rebuild/wiring-table.md
+[hist]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/e7ee26ec0ad1ca3fdf9446bbc8cca98c6101bdfa/docs/hardware/gpio-assignment-history.md
+[wiring]: https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/develop/hardware/wiring/breadboard-rebuild/wiring-table.md
 [issue-445]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/445
 [c5863027108]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863027108
 [c5863142360]: https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/446#issuecomment-5863142360

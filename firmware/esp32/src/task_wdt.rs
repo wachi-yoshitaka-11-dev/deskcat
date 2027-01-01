@@ -3,8 +3,7 @@
 //! **servoを駆動するbuildは、[`register_main_task`]で登録する。**main taskが止まったまま、LEDCが最後のdutyを
 //! 出し続けてservoを拘束し続けることを、timeoutで限るためである。`bench-servo-calib-18`
 //! （`crate::servo_calib`）が呼ぶ。**製品build（`deskcat_product_mode`。既定、`no-touch-487`、
-//! `led-no-touch-514`、`link-gap-20`、`debug-motion-19`単独）も、servoを駆動しないが、同じ設定で登録する**（[`ProductWatchdog`]。servoを出すより前に、
-//! main loopが止まったときにresetする経路を、servoの無い構成で先に動かすためである）。
+//! `led-no-touch-514`、`link-gap-20`、`debug-motion-19`単独）も、同じ設定で登録する**（[`ProductWatchdog`]）。
 //!
 //! **この関数は設定を決めない。**timeout・idle taskの監視・panicは、`TWDTConfig::new()`＝sdkconfigの値のままである
 //! （`CONFIG_ESP_TASK_WDT_TIMEOUT_S`、`CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU*`、`CONFIG_ESP_TASK_WDT_PANIC`）。

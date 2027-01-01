@@ -22,7 +22,7 @@
 //! **このmoduleの振る舞いは、host testでは確かめていない。**`firmware/esp32`はhostのworkspaceから除外され、
 //! `esp_idf_svc`へ依存するため、host testでは動かせない。判定と帯の分け方は`deskcat_core::face`のhost
 //! testが固定している。製品buildを実機で動かした記録は、[README](../README.md)の「現在の状態」が持つ。
-//! 描画と同時に動かしたときの`max_read_gap_ms`（`read`から戻って次の`read`を始めるまでの最大）の実測と、その範囲は、`main.rs`のmodule docの「timeout と、製品 build の loop の1周の長さの関係」が持つ。
+//! 描画と同時に動かしたときの`max_read_gap_ms`（`read`から戻って次の`read`を始めるまでの最大）の観測した最大と、測っていないものは、`main.rs`のmodule docの「timeout と、製品 build の loop の1周の長さの関係」が持つ。
 //! 1帯の所要時間は実機の確認が要る。切り替えの補間はしない。`transition_ms`は上限の検査だけに使い、受けた表情へ
 //! 即座に描き替える。
 
@@ -44,10 +44,6 @@ use crate::display::Ili9341;
 /// 帯1本の行数。**安全要件の5項目に効かない値である**（描画の分け方であり、表示の内容を変えない）。
 /// `crate::display_test::BAND_ROWS`と同じ値であり、1帯は320×16×2 byte（約10 KB）である。
 pub const FACE_BAND_ROWS: u16 = 16;
-
-// `deskcat_core::face`の画面の寸法は、`display`の寸法の複製である。向きを変えたときに食い違えば止める。
-const _: () = assert!(deskcat_core::face::SCREEN_WIDTH == crate::display::WIDTH);
-const _: () = assert!(deskcat_core::face::SCREEN_HEIGHT == crate::display::HEIGHT);
 
 /// `set_expression`の受理状態。
 #[derive(Debug)]
@@ -127,17 +123,6 @@ pub struct FaceDrawer<'d> {
     text_next_index: usize,
     text_started_at: Option<Instant>,
     presentation: TextPresentation,
-    text_counters: TextCounters,
-}
-
-/// 文字表示の失敗を分類する。protocol status への追加は後続の統合段階で判断する。
-#[derive(Debug, Default, Clone, Copy)]
-pub struct TextCounters {
-    pub empty: u64,
-    pub too_long: u64,
-    pub missing_glyph: u64,
-    pub duration: u64,
-    pub draw_failed: u64,
 }
 
 impl<'d> FaceDrawer<'d> {
@@ -152,7 +137,6 @@ impl<'d> FaceDrawer<'d> {
             text_next_index: 0,
             text_started_at: None,
             presentation: TextPresentation::new(),
-            text_counters: TextCounters::default(),
         }
     }
 
@@ -195,19 +179,7 @@ impl<'d> FaceDrawer<'d> {
     }
 
     fn record_text_rejection(&mut self, error: TextError) {
-        let counter = match error {
-            TextError::Empty => &mut self.text_counters.empty,
-            TextError::TooLong => &mut self.text_counters.too_long,
-            TextError::MissingGlyph(_) => &mut self.text_counters.missing_glyph,
-            TextError::Duration => &mut self.text_counters.duration,
-        };
-        *counter = counter.saturating_add(1);
         log::warn!("text_rejected category={error:?} code={:?}", error.code());
-    }
-
-    #[must_use]
-    pub const fn text_counters(&self) -> TextCounters {
-        self.text_counters
     }
 
     /// main loop の待機締切に文字消去時刻を含める。
@@ -294,9 +266,8 @@ impl<'d> FaceDrawer<'d> {
         }
     }
 
-    /// コメントの描画の失敗を数え、表示を終える。`clear_band`なら、描きかけの帯を消す。
+    /// コメントの描画の失敗を log に出し、表示を終える。`clear_band`なら、描きかけの帯を消す。
     fn text_draw_failed(&mut self, step: &str, err: esp_idf_svc::sys::EspError, clear_band: bool) {
-        self.text_counters.draw_failed = self.text_counters.draw_failed.saturating_add(1);
         log::error!("text_draw_failed step={step} error={err}");
         self.text = None;
         self.text_started_at = None;

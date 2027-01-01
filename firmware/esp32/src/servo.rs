@@ -1,6 +1,6 @@
 //! `SERVO-01`（SG90首振りサーボ）のPWM driver。
 //!
-//! 首振り、fail-safe、拘束検知は別途進める。
+//! 首振りと、通信断・失敗・時間の上限での停止は、`crate::servo_path`と`crate::servo_task`が持つ。拘束検知は無い。
 //!
 //! # 型が保証すること
 //!
@@ -30,7 +30,7 @@
 //! 制限を受ける。**`Limiter`が測っていないのは、止める直前の速度から0への不連続と、duty 0の間である。**
 //!
 //! **実機がdutyの列をどう実現するか（PWMのframe、servo内部の追従、resetの後）は保証しない。**
-//! 下の「実機での実現は保証しない」に列挙し、段3の監視下の試験（#19の受け入れ条件7）で確かめる。
+//! 下の「実機での実現は保証しない」に列挙する。
 //!
 //! # 角度を出せるのは、limiterを所有する[`LimitedServo`]だけである
 //!
@@ -88,9 +88,10 @@
 //!   （`duty_start`を立ててから2回目のPWMの周期の頭。立てた位相に依って約20〜40 ms後）、critical sectionの中でbusy-waitする
 //!   （ESP-IDF v5.5.3 `components/hal/esp32/include/hal/ledc_ll.h:483-489`、`components/esp_driver_ledc/src/ledc.c:1596-1611`）。
 //!   制御周期20 ms・PWM 50 Hzでは、2回目の出力から`set_duty`が最大約23 ms止まり、間隔が約30〜40 msになる
-//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。判断は[#915](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/915) の間引きの決定。
+//!   （系統的な伸びで、必ず起きる）。止まっている間は、そのcoreの割り込みも止まる。
 //!   **この実装は`set_duty`をN tickに1回へ間引く**（下の「出力の間引き」）。
-//!   **間引いて`tick`の間隔が許容の内側に戻ることは、実機（校正の段0）で確かめるまで主張しない**
+//!   servoをつながない校正buildでは、間引いた後の各`tick`の間隔は18.44〜21.55 msで、その回の許容（20±10 ms）の内側だった
+//!   （[EXP-059](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)）。**製品buildの間隔を測った記録は無い**
 //! - **`Limiter::step`の後にPWMの出力が失敗した**（[`TickError::Output`]）。`Limiter`だけが1 step進み、
 //!   LEDCに設定した位置は前の値のまま残る（esp-idf-hal 0.46.2の`LedcDriver::set_duty`が呼ぶ
 //!   ESP-IDFの`ledc_set_duty_and_update`は、失敗をregisterへ書く前の検査で返す。source を読んだ結果）。
@@ -116,7 +117,7 @@
 //! 取り直さない。**したがって、一度動き始めたら、targetに着いた後も制御周期で`tick`を呼び続ける。**
 //! 呼ぶのを止めてから再開すると、測った間隔が制御周期の外になり、latchする。
 //!
-//! # 出力の間引き（#915 の間引きの決定）
+//! # 出力の間引き
 //!
 //! **`Limiter::step`は出力する`tick`（[`crate::config::SERVO_OUTPUT_DECIMATION_TICKS`]（N）回の`tick`に1回）でだけ進め、
 //! その`dt`には窓（最後の出力から今回の出力までに測った時間）を渡す。LEDCへの出力（`set_duty`）もその`tick`だけである。**
@@ -143,8 +144,8 @@
 //!   超えるかは、PWMの周期がLEDCのtimer分周の丸めで決まる（約20.06〜20.12 ms）ことと、「2回目の周期の頭」で落ちる理由が
 //!   TRMで未確認なことから、compile時には検査できない。**出力した`tick`の時間をlogに残して確かめる**
 //!   （`servo_calib_18_phase_trace`の`after_tick_us − at_us`。出力した`tick`は`servo_calib_18_output_trace`）
-//! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする
-//!   （#915 の間引きの決定の「残るリスク」）。製品の経路の`ServoRunner`は、動きの終わりの手前と、画面に触れて止める手前で出力をやめて避ける。
+//! - **STOPのCPUの停止は残る。**出力した`tick`の直後の`stop`は、前の更新が効くまで最大約40 ms busy-waitする。
+//!   製品の経路の`ServoRunner`は、動きの終わりの手前と、画面に触れて止める手前で出力をやめて避ける。
 //!   `Drive::stop`（通信断、sessionの置き換え、失敗）では残る
 //!
 //! # 止めた後の再開
@@ -169,8 +170,7 @@
 //! # 実機での実現は保証しない
 //!
 //! 次は型でも、ESP-IDFのsourceを読むことでも確かめきれない。**量を主張しない。**
-//! 段3の監視下の試験（#19の受け入れ条件7）の項目として扱う（[#19のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5891754488)に記録し、
-//! 保証の範囲と再開の位置は[訂正のコメント](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/19#issuecomment-5909603268)で置き換えた）。
+//! 実機でも確かめ終えていない（監視下試験の合格を求める#19の受け入れ条件は、開いている）。
 //!
 //! - **dutyへの量子化。**設定するdutyは`Setpoint`の位置を最も近い整数へ丸めた値であり、
 //!   その刻みの分だけ、設定する列の速度と加速度は`Limiter`の制限からずれうる（位置は上の範囲に収まる）。
@@ -182,7 +182,7 @@
 //!   #18の段0（[EXP-058](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md#exp-058-段0の4回目の窓書き直さない校正buildで動作1回ごとのパルスの本数をarduinoで数え同じ回のlogと並べた)）のパルス数（4本・4本・2本）は、**待ちの前に書いた値が、`duty_start`が立っている間、周期の頭ごとに出力に出る**と読むと合った（観察からの当てはめで、TRMは未確認）。
 //!   この読みなら`stop`（`set_duty(0)`）が効くのは、呼んだ次の周期の頭（最大1周期）で、`stop`が戻るのは前の更新が効いた後になる。**STOPの同期した実測はまだ無い。**servoがpulseをどの刻みで読むかは確かめていない。制御周期とPWMの
 //!   周期の関係によって、実機が受け取る列はLEDCへ設定した列と時間の刻みが違いうる。
-//!   **制御周期は段3で決める**（このmoduleは値を持たない）
+//!   製品buildの制御周期は、`crate::servo_path`が仮の値を持つ（このmoduleは値を持たない）
 //! - **servoが受け取った位置へどう追従するか**（速さ、遅れ、行き過ぎ）は確かめていない
 //! - **[`LimitedServo::stop`]の後にservoがどう止まるか。**信号を止めてもservo側が駆動を止める
 //!   保証は無い（[`Sg90::stop`]のdoc）
@@ -208,8 +208,8 @@
 //! 度からpulse幅への変換は、下の一般値による線形変換のままであり、**calibration済みの
 //! 変換ではない**（`HW-TBD-026`／`010`）。
 //!
-//! **既定build（`bench-servo-calib-18`を付けないbuild）は、`crate::servo_path`の値が
-//! 決まるまで、このmoduleを呼ばない**（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
+//! 既定build（featureなし）は、`crate::servo_path`の仮の値で
+//! このmoduleを呼ぶ（gate状態は[TBD台帳](../../../docs/hardware/tbd-register.md)、理由は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の
 //! `サーボ出力を有効化してよい条件`が正本）。`bench-servo-calib-18` feature付きbuild
 //! が[`servo_calib::run`](../../../firmware/esp32/src/servo_calib.rs)経由で呼ぶ
@@ -224,7 +224,7 @@
 //! `HW-TBD-026`／`010`の範囲。詳細は
 //! [servo-safety-limits.md](../../../docs/hardware/servo-safety-limits.md)の`角度規約`節を参照。
 
-// 値が決まるまで、既定buildではdead_codeになる（module doc参照）。
+// 製品の経路でないbuildではdead_codeになる。
 // `LimitedServo`、`Stopped`、`ServoFaultCounters`は、`bench-servo-calib-18`付きのbuild（`crate::servo_calib`）と`crate::servo_path`だけが呼ぶ。
 #![allow(dead_code)]
 
