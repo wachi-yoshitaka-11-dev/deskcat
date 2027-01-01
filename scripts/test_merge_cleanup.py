@@ -185,7 +185,7 @@ class MainTest(unittest.TestCase):
         self.assertEqual((len(parts), len(block)), (5, 4))
         self.assertEqual(parts[2], "上が通ったら、別の Bash の呼び出しで走らせる：")
         self.assertTrue(out.endswith("\n\n引いているだけの行（チェックしない。その Issue の片付けは、Issue ごとに走らせる）：無し\n"))
-        self.assertRegex(block[0], r"^gh issue view 5 --repo \S+ --json body \| cmp - \S+/issue-before-9-5\.md &&$")
+        self.assertRegex(block[0], r"^\{ gh issue view 5 --repo \S+ --json body \| cmp - \S+/issue-before-9-5\.md \|\| ")
         self.assertTrue(block[1].startswith("gh issue edit 5 --repo"))
         self.assertEqual([line.endswith(" &&") for line in block], [True, True, True, False])
         self.assertTrue(block[2].startswith("gh issue comment 5 --repo"))
@@ -212,6 +212,7 @@ class MainTest(unittest.TestCase):
                                             env={**os.environ, "LOG": str(log), "NOW": json.dumps({"body": body})})
                     self.assertEqual(result.returncode == 0, body == BODY, result.stderr)
                     self.assertEqual(log.read_text("utf-8").split(), calls)
+                    self.assertEqual("走らせ直す" in result.stdout, body != BODY)
 
     def test_relative_out_is_shown_absolute(self):
         out = io.StringIO()

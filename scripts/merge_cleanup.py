@@ -9,9 +9,10 @@ hookがそのcommandを見る。
   headの40桁のSHAを入れて表示し、exit 1で止める（打たない）。
 - mergeされていれば、次のcommandを順に表示する。1〜3は`&&`でつなぎ、落ちた所で止まる。
   4は、fetchと`gh`を同じcommandに置かないように、別のcommandとして出す。
-  途中で落ちたら、残りのcommandを手で続ける。
+  1の本文の照らしより後で落ちたら、残りのcommandを手で続ける。
   1. Issueの作業リストの、PRが埋める項目をすべてチェックし、行の末に`（PR #N、mergeのSHAの8桁）`を足す（`gh issue edit --body-file`）。
-     その前に本文を読み直し、作ったときから変わっていれば止める（間の変更を上書きしない）
+     その前に本文を読み直し、作ったときから変わっていれば止める。
+     止まったら続けず、このscriptを走らせ直す（続けると、間の変更を上書きする）
   2. 済んだことと、`--rest`で受け取った残りのコメント（`gh issue comment --body-file`）
   3. Pull Requestのmetadataの読み戻し（`github_metadata.py check`）
   4. 上のcheckoutのff（未commitの変更が無く、baseのbranchにいるときだけ`--ff-only`。できなければ止め、exitを0にしない）
@@ -251,7 +252,8 @@ def cleanup_commands(pr, issue, out, top):
     git = f"git -C {q(top)}"
     check = f"python3 scripts/github_metadata.py check --number {pr['number']}"
     remote = " &&\n".join([check] if issue is None else [
-        f"gh {' '.join(issue_view(issue))} | cmp - {f['issue-before']}",
+        f"{{ gh {' '.join(issue_view(issue))} | cmp - {f['issue-before']}"
+        " || { echo '止めた。Issue の本文が変わったか、読めない。下を続けず、merge_cleanup.py を走らせ直す'; false; }; }",
         f"gh issue edit {issue} --repo {REPO} --body-file {f['issue-body']}",
         f"gh issue comment {issue} --repo {REPO} --body-file {f['comment']}",
         check,
