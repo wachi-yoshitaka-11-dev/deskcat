@@ -29,7 +29,7 @@ MAC_RE = re.compile(r"(?<![\da-fA-F])(?:[\da-fA-F]{2}([:-]))(?:[\da-fA-F]{2}\1){
 MAC_DOTTED_RE = re.compile(r"(?<![\da-fA-F])[\da-fA-F]{4}(?:\.[\da-fA-F]{4}){2}(?![\da-fA-F])")
 EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![\w.-])")
 CERT_RE = re.compile("-----BEGIN " + "CERTIFICATE-----")
-PASSWORD_RE = re.compile(r"(?i)(?<![\w-])(?:[\w-]*[_-])?(?:password|passwd|api[_-]?key|access[_-]?token|secret)\s*[:=]\s*([^\s,;]+)")
+PASSWORD_RE = re.compile(r"(?i)\b(?:password|passwd|api[_-]?key|access[_-]?token|secret)\s*[:=]\s*([^\s,;]+)")
 BEARER_RE = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{12,}")
 PLACEHOLDERS = frozenset({"example", "sample", "dummy", "placeholder", "redacted", "tbd", "changeme"})
 DOC_DOMAINS = frozenset({"example.com", "example.net", "example.org"})

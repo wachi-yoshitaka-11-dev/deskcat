@@ -5521,7 +5521,7 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                 started = time.monotonic()
                 publication_guard_hook._quoted_post_reason('"' + unit * (80000 // len(unit)) + '"')
                 self.assertLess(time.monotonic() - started, 1)
-        for unit in ("gh api ", "gh pr create ", "gh --body "):
+        for unit in ("gh api ", "gh pr create ", "gh --body ", "gh api x -F " + "=" * 79988):
             with self.subTest(unit=unit):
                 started = time.monotonic()
                 publication_guard_hook._SENT_FILE.findall(unit * (80000 // len(unit)))
@@ -5544,7 +5544,8 @@ class RepeatedRepoAndDoubtfulSeparatorTests(unittest.TestCase):
                         "echo \"gh pr edit 5 --body-file $S/a.md\" > pc.txt", "gh pr create --help | grep -- --body-file",
                         "gh issue comment 5 --body '`gh issue close 5` を --body-file x で'", "timeout 9 gh issue view 5",
                         "gh -R a/b issue close 5", "gh project field-list 5 | grep 98236657",
-                        "python3 x.py --body-file a.md; gh pr view 5", "awk -F , a.csv; gh pr view 5", "timeout 9 gh pr view 5 --json body",
+                        "python3 x.py --body-file a.md; gh pr view 5", "awk -F , a.csv; gh pr view 5", "gh pr view 5\ngit merge a -F /tmp/m.txt",
+                        "gh pr view 5\ngrep -n review -F a.md", "timeout 9 gh pr view 5 --json body",
                         "timeout 9 gh issue comment 5 --body 'a b'", "timeout 9 gh api graphql -F n=5 -f query='{a}'", "gh api x --jq '.a|.b' -f a=b | head -1", "x=$(gh pr view 5 --json title); gh pr edit 5 -t a"):
             for pattern in (publication_guard_hook._BODY_FILE, publication_guard_hook._SENT_FILE, guard._CLOSE_OR_DONE):
                 with self.subTest(command=command, pattern=pattern.pattern[:20]):

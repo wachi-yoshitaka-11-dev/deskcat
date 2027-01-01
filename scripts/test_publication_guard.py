@@ -14,6 +14,7 @@ from check_publication import _without_verified_verbose_diff, staged_text
 from lib.publication_guard import (
     CONFIG_NAME, Configuration, ScanError, load_config, read_text, scan_text,
 )
+from lib.publish_guards import secret_like
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,12 +60,18 @@ class PublicationPatterns(unittest.TestCase):
         self.assertIn("secret or certificate", self.categories("Authorization: Bearer " + "a" * 20))
         self.assertNotIn("secret or certificate", self.categories("password" + "=<placeholder>"))
         self.assertIn("secret or certificate", self.categories("password" + "=<synthetic-secret-value>"))
-        for left in ("WIFI_", "db-", "export A_B_"):
-            with self.subTest(left=left):
-                self.assertIn("secret or certificate", self.categories(left + "PASSWORD" + "=synthetic-value"))
-                self.assertIn("secret or certificate", self.categories(left + "TOKEN" + "=" + "x1" * 6))
-                self.assertNotIn("secret or certificate", self.categories(left + "PASSWORD" + "=<placeholder>"))
-        self.assertNotIn("secret or certificate", self.categories("WIFI_" + "PASSWORD" + '=os.getenv("SYNTHETIC")'))
+        for name in ("WIFI_PASSWORD", "db-password", "export A_B_TOKEN", "- GITHUB_TOKEN", '{"MY_API_KEY', "client_secret"):
+            value = "x1" * 6
+            for text in (f"{name}={value}", f'{name}: "{value}"', f'{name}": "{value}"'):
+                with self.subTest(text=text.replace(value, "VALUE")):
+                    self.assertIn("secret or certificate", self.categories(text))
+                    self.assertTrue(secret_like("safe\n" + text))
+        for text in ("WIFI_PASSWORD=<placeholder>", "export WIFI_PASSWORD=${WIFI_PASSWORD2}", 'WIFI_PASSWORD="${WIFI_PASSWORD2}"',
+                     "GITHUB_TOKEN=${{secrets.S3_TOKEN}}", "pub wifi_password: String,", 'let wifi_password = env!("WIFI_PASSWORD2");',
+                     "next_token = parse_token(line2)", "client_secret: 未設定", "max_token: 4096", "WIFI_PASSWORD=changeme"):
+            with self.subTest(text=text):
+                self.assertEqual(self.categories(text), set())
+                self.assertFalse(secret_like(text))
         reference = "password" + '=os.getenv("SYNTHETIC")'
         self.assertNotIn("secret or certificate", self.categories(reference))
         self.assertIn("secret or certificate", self.categories(reference + " + literal"))
@@ -359,7 +366,11 @@ class PublicationEntrypoints(unittest.TestCase):
                       f'gh project item-create 5 --owner o --title t --body "{value}"',
                       f'gh project item-edit --id a --text "{value}"', f'gh label create a -d "{value}"',
                       f'gh repo edit --description="{value}"', f"timeout 9 gh issue comment 5 --body 'log: {value}'",
-                      f'x=$(gh project item-create 5 --body "{value}")', f"timeout 9 gh api sample -f body='{value}'",
+                      f'x=$(gh project item-create 5 --body "{value}")', f"timeout 9 gh api sample -f body='log: {value}'",
+                      f"timeout 9 gh issue comment 5 --body $'log: {value}'", f"timeout 9 gh issue close 5 -c '{value}'",
+                      f"timeout 9 gh api sample -f 'a[][body]={value}'", f'gh project edit 5 -d "{value}"',
+                      f'gh project edit 5 --readme "{value}"', f'x="$(gh pr comment 5 --body "{value}")"',
+
                       f'gh issue comment 5 --body "log: {value.replace("/", "-")}"',
                       # `<home>` への置き換えでは直らない形。
                       'gh issue comment 5 --body "file://<home>/x.log"',
@@ -375,7 +386,9 @@ class PublicationEntrypoints(unittest.TestCase):
                       f"gh run download 5 --dir {local}", f"gh api sample --cache 1h > {local}/out.json",
                       f'gh search code "{value}"', f"timeout 9 gh issue comment 5 --body safe > {local}/out.txt",
                       f"timeout 9 gh pr view 5 --json body | tee {local}/a",
-                      f"gh api sample -F body=@{clean}", f"cp {local}/a b; timeout 9 gh pr view 5", f"cat {flagged} ; gh pr view 5 --json body",
+                      f"gh api sample -F body=@{clean}", f"gh pr view 5 > b && python3 tool.py --text {local}/a",
+                      f"echo \"gh pr comment 5 --body 'safe'\" > c; cd {local}; echo \"gh pr view\"",
+                      f"gh pr view 5; tool --title {local}/a", f"gh pr view 5 2>&1 | grep -b {local}/a", f"cp {local}/a b; timeout 9 gh pr view 5", f"cat {flagged} ; gh pr view 5 --json body",
                       'gh issue comment 5 --body "<home>/work/x.log"', "gh issue comment 5 --body '<home>\\x.log'",
                       'gh issue comment 5 --body "https://github.com/users/someone/projects/5"')
             for commands, expected in ((denied, True), (passed, False)):

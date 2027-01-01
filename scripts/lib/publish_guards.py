@@ -30,6 +30,7 @@ import urllib.parse
 #
 # 最後の1件だけがcase-insensitiveかつ行頭起点である。Pythonは式の途中のglobal flagを
 # 許さないため、scoped group `(?i:...)`でその1件へ限定し、`^`のためにMULTILINEをmodule全体へ与える。
+_SECRET_CHAR = r"[^\s\"'`<>(){}$,;]"
 SECRET_PATTERN = "|".join(
     [
         r"gh[pousr]_[A-Za-z0-9]{20,}",
@@ -40,10 +41,12 @@ SECRET_PATTERN = "|".join(
         r"xox[baprs]-[A-Za-z0-9-]{10,}",
         r"glpat-[A-Za-z0-9_\-]{20,}",
         r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----",
-        r"(?i:^\s*(?:export\s+)?(?:(?:[\w-]*[_-])?(?:password|passwd|secret|api[_-]?key|access[_-]?token)|token)"
+        r"(?i:^\s*(?:password|passwd|secret|api[_-]?key|access[_-]?token|token)"
         r"\s*[:=]\s*\S{8,})",
-        # 前に語の付いた`token`は、英字と数字の両方がある値だけを見る（`max_token: required`を止めない）。
-        r"(?i:^\s*(?:export\s+)?[\w-]*[_-]token\s*[:=]\s*(?=\S*[0-9])(?=\S*[a-z])\S{8,})",
+        # 前に語の付いた名前（`WIFI_PASSWORD`など）は、英字と数字の両方がある値だけを見る。
+        # 型名、環境変数の参照、`max_token: required`のような文を止めないためである。
+        rf"(?i:(?<![\w-])[\w-]*[_-](?:password|passwd|secret|api[_-]?key|access[_-]?token|token)[\"']?\s*[:=]\s*"
+        rf"[\"'`]{{0,2}}(?={_SECRET_CHAR}{{0,199}}[0-9])(?={_SECRET_CHAR}{{0,199}}[a-z]){_SECRET_CHAR}{{8}})",
     ]
 )
 SECRET_RE = re.compile(SECRET_PATTERN, re.MULTILINE)
