@@ -2835,6 +2835,7 @@ class WorktreeGuardTests(unittest.TestCase):
         for command in (
             "git reset --hard",
             "git reset --hard HEAD",
+            "git reset --har",
             "/usr/bin/git reset --hard",
             "git -C . reset --hard",
         ):
@@ -3187,13 +3188,13 @@ class WorktreeGuardTests(unittest.TestCase):
         `-x`が消す無視fileは`git status --porcelain`に出ない。
         **確かめられない対象で、確かめた顔をしない。**
         """
-        for command in ("git clean -fd", "git clean -f", "git clean -fdx", "git clean"):
+        for command in ("git clean -fd", "git clean -f", "git clean -fdx", "git clean", "git clean -fd -enode_modules"):
             with self.subTest(command=command):
                 self.assertAsked(command)
 
     def test_clean_dry_run_is_allowed(self):
         """`-n`／`--dry-run`は何も消さない。**確認そのものを止めない。**"""
-        for command in ("git clean -n", "git clean -nd", "git clean --dry-run"):
+        for command in ("git clean -n", "git clean -nd", "git clean -ne x", "git clean --dry-run"):
             with self.subTest(command=command):
                 self.assertAllowed(command)
 

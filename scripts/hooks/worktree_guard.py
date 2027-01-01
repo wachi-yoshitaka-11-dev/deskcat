@@ -285,13 +285,16 @@ def _plan(subcommand, args):
     （空）なら作業tree全体を見る。
     """
     if subcommand == "reset":
-        if _has_long_option(args, ("--hard",)):
+        # gitは、長いoptionの末尾を略した形も受ける。
+        if any(len(arg) > 2 and "--hard".startswith(arg) for arg in args):
             return "git reset --hard", WHOLE_TREE
         # `--soft`／`--mixed`／`--merge`／`--keep`は対象外である。
         # **`--merge`と`--keep`は、衝突する未commitの変更があると中止する。**
         return None
     if subcommand == "clean":
-        if _has_long_option(args, ("--dry-run",)) or _has_short_letter(args, "n"):
+        # `-e`の後ろに続く字は、除くpatternであってoptionではない。
+        if _has_long_option(args, ("--dry-run",)) \
+                or _has_short_letter([arg if arg.startswith("--") else arg.split("e")[0] for arg in args], "n"):
             return None
         return "git clean", WHOLE_TREE
     if subcommand == "switch":
