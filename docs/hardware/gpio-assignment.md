@@ -116,7 +116,7 @@ addressは一般値で開始してよい側である（[値の決め方](../gove
 | 区分 | GPIO | 制約 |
 |---|---|---|
 | Flash通信専用（**使用禁止**） | 6, 7, 8, 9, 10, 11（`CLK`／`D0`／`D1`／`D2`／`D3`／`CMD`） | 外部回路から絶対に使用しない |
-| Strapping pin（起動modeを決定。用途を厳選） | 0, 2, 5, 12, 15 | GPIO0: boot button。GPIO2: download mode判定。GPIO12(MTDI): flash電圧選択（Highだと起動しない可能性）。GPIO15(MTDO): boot logのsilence制御。GPIO5: SDIO slaveのtiming（使わない）。GPIO2／5はLEDに割り当てた（承認の記録と起動条件は[回路案](led-514-demo.md)の`判断の出所`、`起動時の電位`、`board上の接続`） |
+| Strapping pin（起動modeを決定。用途を厳選） | 0, 2, 5, 12, 15 | GPIO0: boot button。GPIO2: download mode判定。GPIO12(MTDI): flash電圧選択（Highだと起動しない可能性）。GPIO15(MTDO): boot logのsilence制御。GPIO5: SDIO slaveのtiming（使わない）。GPIO2／5はLEDに割り当てた（承認の記録と起動条件は[LEDの回路](led-514-demo.md)の`判断の出所`、`起動時の電位`、`board上の接続`） |
 | UART0（board上USB-UARTブリッジ専用） | 1（TX）, 3（RX） | 下の`UART-TX`・`UART-RX`の行による |
 | Input-only（出力不可） | 34, 35, 36（VP）, 39（VN） | GPIO39は、SAR ADCの電源投入時に入力が約80 ns Lowに引かれるため、ADC1を使うこの設計ではUARTの受信に使えない（[ESP32 Series SoC Errata](https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32/esp-chip-errata-en-master-esp32.pdf) v3.0の`[GPIO-3.11]`） |
 | WROOM/SOLO-1専用（WROVERでは予約） | 16, 17 | 今回のmoduleはESP-WROOM-32Dのため使用可 |
@@ -153,7 +153,7 @@ ADC2はWi-Fi有効時に使えないので割り当てない。
 | UART-RX | Firmware flashing。applicationがstdin（UART0）を読むbuildは`firmware/esp32/src/console.rs`のmodule docが持つ | Input | GPIO3（固定） | 変更不可 | 同上 | 同上 |
 | PI-UART-TX | SBC-01（`RXD`） | Output | GPIO13（`MTCK`） | 外部pullは付けない（5項目に効かない。初期化前の不正なbyteは改行境界で再同期する前提で、**初期化時のglitchそのものは確かめていない**。[protocol](../protocol/esp32-pi-protocol.md)の「Transport」） | UART1。baudとframingは同「Transport」 | 接続は[信号線をつないでよい条件](#信号線をつないでよい条件)に従う。reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpd`（`IO_MUX`）。**resetからfirmwareの設定までの状態は未確認**（同protocolの「Transport」）。`MTCK`・`MTMS`を使うため、JTAG debugは使えない。**Pi linkを持つbuild（既定buildを含む）は、GPIO14のHighが続いてから、このpinをTXとして駆動する（`PI-UART-RX`の行）。** |
 | PI-UART-RX | SBC-01（`TXD`） | Input | GPIO14（`MTMS`） | 外部pullは付けない（同上） | 同上 | reset中`oe=0, ie=0`、reset直後`oe=0, ie=1, wpu`。firmwareは、内部pull-downで間を置いて読み、Highが続いてから、UARTを始める（読みの間の短いLowには気づかない。`pi_port.rs`。実機では未確認）。resetからfirmwareの設定までは未確認。接続の条件と回り込みの弱点は[信号線をつないでよい条件](#信号線をつないでよい条件) |
-| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down | GPIO | 通信状態の表示。直列に330 Ωを入れる（[回路案](led-514-demo.md)）。Strapping pin。リセット中の電位は0（`EXP-072`）。解除からfirmwareの設定までは未確認。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
+| LED-COMM | LED-COMM-01（白） | Output（Highで点灯） | GPIO2（J3-15） | 外部pull-down | GPIO | 通信状態の表示。直列に330 Ωを入れる（[LEDの回路](led-514-demo.md)）。Strapping pin。リセット中の電位は0（`EXP-072`）。解除からfirmwareの設定までは未確認。駆動するbuildは`firmware/esp32/src/main.rs`のmodule docが持つ |
 | LED-REACT | LED-REACT-01（赤） | Output（Highで点灯） | GPIO5（J3-10） | 外部pull-down | GPIO | 猫の反応の表示。330 Ω、Strapping pin、起動時の電位、駆動するbuildは同上 |
 
 ## Pi–ESP32間のtransport（GPIO UART、2026-09-28に変更）
@@ -229,13 +229,13 @@ High（UARTの待機状態）だと上限を超える。4.7 kΩを入れると�
 `[x]`の根拠の実装と実測は、「今の板」と書いたもののほか、2026-10-31に組み直す前の板の記録である。`EXP-*`は[experiment-log][experiment-log]にある。
 
 - [x] 割り当てたpinがmodule flash用に予約されていない（GPIO6-11を使用していない）
-- [x] Outputがbootstrap要件と競合しない（GPIO2／5は`LED-COMM`／`LED-REACT`。[回路案](led-514-demo.md)の`起動時の電位`。今の板で、2枝をつないだまま書き込みと起動ができた。`EXP-052`。GPIO0／12／15は使っていない）
+- [x] Outputがbootstrap要件と競合しない（GPIO2／5は`LED-COMM`／`LED-REACT`。[LEDの回路](led-514-demo.md)の`起動時の電位`。今の板で、2枝をつないだまま書き込みと起動ができた。`EXP-052`。GPIO0／12／15は使っていない）
 - [x] Input-only制約を守っている（GPIO34/35/36は入力専用として使用）
 - [x] ADC測定pinを予約済みで、ADC2をWi-Fi併用下で使っていない（GPIO32/33/36はすべてADC1）
 - [ ] 5 V railのADC入力に分圧器が実装され、ADC定格3.3 Vを超えない（**未達。**`HW-TBD-008`。抵抗の個別実測は、しないと人間と合意した）
 - [x] すべての外部pull-upが3.3Vへ接続され、5Vへ接続されていない（`LCD-CS`／`LCD-RST`／`TOUCH-CS`は接続を確認済み。`ACCEL-SDA`／`ACCEL-SCL`は2026-09-07に3V3帯へ実装した）
 - [x] 今の板で、2つのI2C moduleが100 kHzで応答する（`EXP-052`。起動1回だけ`ACCEL-01`が読めなかった記録がある。`EXP-071`、原因は未記録）
-- [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD と、閉じた項目`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pinとI2Cの2本を今の板で読み（`ACCEL-01`の`Vs`はピンの裏側。`VDD`は直接読んでおらず、`Vs`とmodule内の`Vs`–`VDD`の導通〔2026-09-05〕による。ほかはブレッドボードの受け口まで）、期待どおりで、読んだ所に短絡は無かった。`EXP-052`、2026-10-31、`DT830B`の2000 Ωレンジ）
+- [x] **`DISP-01`の信号の線を除き、**ESP32の電源投入前に外部moduleがESP32 pinをdriveしない（除いた線のつながりのうち、`HW-TBD-043`が持つのは`RESET`・`SDO`・`T_IRQ`だけ。ほかの線の記録は`hardware/README.md`の`残っている TBD`。方法は[下の節](#esp32の電源投入前に外部moduleがesp32-pinをdriveしない)。電源pinとI2Cの2本を今の板で読み（`ACCEL-01`の`Vs`はピンの裏側。`VDD`は直接読んでおらず、`Vs`とmodule内の`Vs`–`VDD`の導通〔2026-09-05〕による。ほかはブレッドボードの受け口まで）、期待どおりで、読んだ所に短絡は無かった。`EXP-052`、2026-10-31、`DT830B`の2000 Ωレンジ）
 - [x] Resetとbacklight lineが安全な状態で起動する（外部pull-upは2026-08-27に、`LCD-BL`の外部pull-downは2026-09-07に実装した。2026-09-07に`EN`を押し続けてresetに保持し、`LCD-CS`＝3.31 V、`LCD-RST`＝3.31 V、`LCD-BL`＝0.00 Vを得た（LCD／touch panelは未接続）。`EXP-011`。残る2点：(1) `LCD-BL`の0.00 Vは、外部pull-downの存在を内部weak pull-downから切り分けない。(2) 実機LCDを接続した状態での物理的な消灯そのものは未確認である）
 - [x] Servo PWMがdisabledまたは承認済みの安全状態で起動する（外部pull-downを**必須**とした。2026-08-29の通電で、servo・LCD本体を接続していない状態でGPIO27＝0 Vを得た（[記録][hist]）。
   2026-09-06の机上判定：RC servoは周期的なedgeとpulse幅で位置commandを受けるので、edgeを持たないDC levelは有効なPWM pulseとして復号されない。この論はservoの接続有無にも、SG90の`VIH`／`VIL`の値にも依存しない。firmware初期化後のactiveなpulseが`HIGH`と認識されるかは別の判定で、そちらに`HW-TBD-026`が要る。

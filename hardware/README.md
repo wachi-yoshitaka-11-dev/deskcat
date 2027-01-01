@@ -29,8 +29,7 @@ ERC と DRC の結果は [`plan.md`](power-board/plan.md) の`データの形式
 
 **この ERC が保証しないこと：**symbol の pin はすべて passive なので、出力どうしの衝突のような pin の種別の検査は効かない。GUI の窓での表示は確かめていない。描画は作業セッション（AI）が画像にして確かめ、**人は見ていない。**
 
-## 残っている TBD と、閉じた項目
+## 残っている TBD
 
 - **LCD の信号線と touch の線（2026-10-31 の組み直し後）：**この行の記録は 2026-12-15 までの物で、その後に LCD を新しい頭へ付け替えた（日は未確認。線は、LCD の側からも小さいブレッドボードの側からも抜いていない：所有者の申告、2026-12-25、[記録](https://github.com/wachi-yoshitaka-11-dev/deskcat/issues/18#issuecomment-8068193854)）。今の線は、まだ配線表と照らしていない。導通を測ったのは電源2本と短絡だけである（[EXP-052](https://github.com/wachi-yoshitaka-11-dev/deskcat/blob/720f4076df62763260bf48d6b9b5552f361210e3/docs/hardware/experiment-log.md)。ほかの番号も同じ記録）。`CS`・`DC`・`SDI`・`SCK`・`LED` は LCD が描かれたこと（EXP-062 など）で、`T_CLK`・`T_DIN`・`T_DO` は撫でを読めたこと（#903 のコメント）で確かめた。`T_CS` もつながっていた見込みである（受け口までの線だけが切れて Low に落ちた場合は除けない）。**`RESET`・`SDO`・`T_IRQ` は、組み直し後の確認が無い**（`RESET` は、`display.rs` が SWRESET を送るので、描画だけでは線の有無を断定できない）。この3本は [`HW-TBD-043`](../docs/hardware/tbd-register.md) が持つ。
 - **回路図の `R19`（サーボ信号の直列抵抗）：**`Value` は現在組んである値（ブレッドボードの `R6`。出所は [breadboard-rebuild/README.md](wiring/breadboard-rebuild/README.md#値と並びの出所)）で、**設計値の正本ではない。**
-- **`ENV-01` の `CSB`–`VDD` はんだジャンパ `J3` の導通：測らずに閉じた**（所有者の承認、2026-12-25、PM のセッション）。根拠は、はんだ付け済みの記録（EXP-014）と、BME280 が I2C で読めたことである。
