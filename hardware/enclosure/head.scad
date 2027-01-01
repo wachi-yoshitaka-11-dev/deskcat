@@ -3,8 +3,7 @@
 // 部品：
 //   head_shell()  頭の殻（前の面に LCD の窓、内側に LCD のボス、底にホーンの受け、上に耳）
 //   head_back()   背のふた（差し込む。LCD と線へ触れるときに外す）
-//   head_cone(i)  頭留めの駒（床の中心の穴に置き、ホーンの真ん中のねじで頭をホーンへ押さえる。i は番号−1）
-// 出力は PART で選ぶ（"shell"、"back"、"cone"、"assembly"）。
+// 出力は PART で選ぶ（"shell"、"back"、"assembly"）。
 // 頭の座標：x＝servo の軸から右、y＝軸から後ろ、z＝頭の底の下面から上。
 
 include <params.scad>
@@ -114,7 +113,7 @@ module lcd_bosses() {
 
 // 底の下面の、ホーンの受け。溝と凹みを、帯の差 HOLD_FIT で掘る。長い腕は前後の向き、A（長い方）を前に置く。
 // 受けの深さは腕の厚み（HORN_T）。床の上の面と受けの天井（z＝HORN_RECESS）は動かさず、受けのまわりの台（horn_boss）で底を HEAD_FLOOR_DROP 下げる。
-// 中心には、ねじを通し、頭留めの駒を受ける穴を通す。
+// 中心には、ねじとドライバーを通す穴を開ける。
 module horn_seat() {
     if (!is_undef(need(HORN_ARM_LONG, "HORN_ARM_LONG")))
         translate([0, 0, -HEAD_FLOOR_DROP - 0.1]) linear_extrude(HORN_T + 0.1) rotate([0, 0, 90]) hold_seat_2d(HOLD_FIT);
@@ -244,52 +243,12 @@ module back_print() {
     translate([0, 0, HY1]) rotate([-90, 0, 0]) head_back();
 }
 
-// 頭留めの駒。頭の座標で組んだ位置に置く。
-function cone_gap(i) = (CONE_BASE_D[i] - HORN_CENTER_HOLE_D) / 2 + FLOOR - HORN_RECESS; // 駒の底とホーンの上の面のすき間（45° なので、半径の差が高さの差）
-function cone_h(i) = (CONE_TOP_D - CONE_BASE_D[i]) / 2 + CONE_RIM_H;
-function cone_engage(i) = HORN_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP - CONE_WEB - cone_gap(i); // ねじが軸に掛かる長さ
-module head_cone(i) {
-    translate([0, 0, HORN_RECESS + cone_gap(i)]) difference() {
-        union() {
-            cylinder(d1 = CONE_BASE_D[i], d2 = CONE_TOP_D, h = cone_h(i) - CONE_RIM_H, $fn = 96);
-            translate([0, 0, cone_h(i) - CONE_RIM_H]) cylinder(d = CONE_TOP_D, h = CONE_RIM_H, $fn = 96);
-        }
-        translate([0, 0, -1]) cylinder(d = CONE_HOLE, h = CONE_WEB + 2, $fn = 64);
-        translate([0, 0, CONE_WEB]) cylinder(d = CONE_BORE, h = cone_h(i), $fn = 64);
-        for (k = [0 : i]) rotate((k - i / 2) * CONE_MARK[2] - 90) translate([CONE_MARK[1], 0, cone_h(i) - CONE_RIM_H]) cylinder(d = CONE_MARK[0], h = CONE_RIM_H + 1, $fn = 24);
-    }
-}
-// 刷る向き：底をベッドに着け、番号の順に並べる
-module cone_print() {
-    for (i = [0 : len(CONE_BASE_D) - 1]) translate([i * CONE_PITCH, 0, -HORN_RECESS - cone_gap(i)]) head_cone(i);
-}
-// 駒の数。悪い側は、床と駒の高さ、床の穴と円すいの径の誤差を、悪い向きに重ねた値。掛かる長さは、穴の垂れの分も引く。ホーンの真ん中の上の面が腕より高いかは測っていないので、同じ高さとして数える。
-module check_head_cone() {
-    tol = 2 * CONE_TOL + 2 * CONE_TOL / 2;
-    for (i = [0 : len(CONE_BASE_D) - 1]) {
-        e = cone_engage(i) - HORN_TOP_TOL - tol - CONE_HOLE_SAG;
-        echo(str("モデルの値（現物で確かめていない）：駒 ", i + 1, "　底とホーンのすき間 ", cone_gap(i), "、悪い側 ", cone_gap(i) - tol,
-                 "　ねじが軸に掛かる長さ ", cone_engage(i), "、悪い側 ", e));
-        // 1 の底は、悪い側でホーンに当たりうる。当たっても頭は外れない。ねじは深く掛かったままで、駒の上の径は床の穴より太く、穴を抜けない
-        // 2 と 3 は、1 の底がホーンに当たって頭が上がるときに使う。1 の底が当たるとき、ねじの頭はホーンから CONE_WEB 上にあり、替えるとすき間の差だけ上がる
-        assert((i == 0 ? e : HORN_SCREW_L - HORN_TOP_ABOVE_SHAFT_TIP - CONE_WEB - (cone_gap(i) - cone_gap(0)) - HORN_TOP_TOL - 2 * CONE_TOL) >= HORN_SCREW_ENGAGE_MIN - 1e-9,
-               "ねじが軸に掛かる長さが下限を割る");
-        if (i > 0) assert(cone_gap(i) - tol > 1e-9, "駒の底がホーンに当たり、頭を押さえない");
-        assert(HORN_RECESS + cone_gap(i) + cone_h(i) < LCD_CENTER_Z - LCD_PCB.y / 2, "駒が LCD の基板の高さに届く");
-        assert(HEAD_SHELL_H - WALL - (HORN_RECESS + cone_gap(i) + CONE_WEB) > BIT_L_MAX, "ビットが頭の中で立たない");
-    }
-    assert(CONE_TOP_D - CONE_TOL > HORN_CENTER_HOLE_D + CONE_TOL, "駒が床の穴を抜ける");
-    assert((HORN_SCREW_HEAD_D - CONE_HOLE - CONE_TOL) / 2 >= 0.5, "ねじの頭が駒の底に載る幅が狭い");
-    assert(CONE_MARK[1] - CONE_MARK[0] / 2 > CONE_BORE / 2 && CONE_MARK[1] + CONE_MARK[0] / 2 < CONE_TOP_D / 2, "番号のくぼみが、内の穴か外の縁に掛かる");
-}
-check_head_cone();
-
 // --- ホーンを抱える形 ---------------------------------------------------
 // 1片の座標：x＝長い腕の向き（−x＝頭の前）、y＝短い腕の向き、z＝頭の底の下面から上（頭の中へ）。溝の深さは腕の厚みと同じで、腕の上の面は床の天井に載る。
 // 長い腕は2本で形が違うので、溝も別にする。A（長い方）を前（−x）、B（短い方）を後ろ（+x）に置く。B の溝は A より短く狭いので、A は B の溝に入らない（逆には組めない）。
 // 長い腕は、帯（HOLD_BAND_R）の中だけ腕の幅＋fit（負は締める）で締め、帯の外は HOLD_LOOSE の遊びで当てない。
 // 帯の端は片側 45° でつなぐ（立てて刷るとき下を向く段を作らない）。短い腕は締めず、腕の幅と長さに HOLD_SHORT_CLR の遊びで沿わせる（回り止めは長い腕で受ける）。
-// 真ん中の丸い所は、腕の深さの丸い凹みで逃がす。床を抜く真ん中の穴は頭と同じ HORN_CENTER_HOLE_D（上の縁に頭留めの駒が載る）。
+// 真ん中の丸い所は、腕の深さの丸い凹みで逃がす。床を抜く真ん中の穴は頭と同じ HORN_CENTER_HOLE_D。
 function horn_w(t, r) = r <= t[0][0] ? t[0][1] : r >= t[len(t) - 1][0] ? t[len(t) - 1][1]
     : let (i = max([for (k = [0 : len(t) - 2]) if (t[k][0] <= r) k]))
       t[i][1] + (t[i + 1][1] - t[i][1]) * (r - t[i][0]) / (t[i + 1][0] - t[i][0]);
@@ -324,10 +283,8 @@ module check_hold_arm(t, tip, fit, name) {
 }
 
 if (PART == "shell") head_shell();
-else if (PART == "cone") cone_print();
 else if (PART == "back") back_print();
 else if (PART == "assembly") {
     color("ivory") head_shell();
     color("wheat") head_back();
-    color("tan") head_cone(0);
 } else if (PART != "none") assert(false, str("PART が不明: ", PART));
